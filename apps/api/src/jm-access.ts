@@ -72,15 +72,7 @@ export class JmAccess {
     const tokenConfig = this.identity.serviceJwtConfig()
     const traceId = platformTraceId(currentTraceId())
     const mediaScopes = tokenConfig
-      ? [
-          ...new Set([
-            ...tokenConfig.scope.split(/\s+/u),
-            'media.execute',
-            'media.worker',
-            'storage.read',
-            'storage.write',
-          ]),
-        ]
+      ? [...new Set([...tokenConfig.scope.split(/\s+/u), 'media.execute', 'storage.read', 'storage.write'])]
           .filter((scope) => scope.length > 0)
           .join(' ')
       : ''

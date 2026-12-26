@@ -112,7 +112,7 @@ export function clientFor(
         tenantId: 'tenant-1',
         ownerNamespace: namespace,
         actorId: 'user-1',
-        scope: 'media.execute media.worker',
+        scope: 'media.execute',
       }),
   })
 }

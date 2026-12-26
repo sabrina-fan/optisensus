@@ -8,7 +8,7 @@ import {
 
 export type { PlatformAdminJwtConfig }
 
-const MODEL_ADMIN_SCOPE = 'model.admin'
+const FORBIDDEN_BUSINESS_SCOPES = ['model.admin', 'media.worker', 'storage.admin'] as const
 
 export type ServiceJwtConfig = {
   privateKey: KeyObject
@@ -160,11 +160,9 @@ const configHelpers = {
 
 function readBusinessScope(env: Env): string {
   const scope = nonEmpty(env.OPTISENSUS_SERVICE_JWT_SCOPE, 'OPTISENSUS_SERVICE_JWT_SCOPE', 'platform.probe')
-  if (scope.split(/\s+/u).includes(MODEL_ADMIN_SCOPE)) {
-    configError(
-      'OPTISENSUS_SERVICE_JWT_SCOPE',
-      '业务服务身份禁止配置 model.admin，请使用独立的平台管理员身份',
-    )
+  const forbidden = FORBIDDEN_BUSINESS_SCOPES.find((item) => scope.split(/\s+/u).includes(item))
+  if (forbidden !== undefined) {
+    configError('OPTISENSUS_SERVICE_JWT_SCOPE', `业务服务身份禁止配置 ${forbidden}，请使用独立服务身份`)
   }
   return scope
 }

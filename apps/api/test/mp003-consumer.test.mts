@@ -83,7 +83,7 @@ function clientFor(namespace: string, requestTimeout = 400): PlatformMediaClient
         tenantId: 'tenant-1',
         ownerNamespace: namespace,
         actorId: 'user-1',
-        scope: 'media.execute media.worker',
+        scope: 'media.execute',
       }),
   })
 }

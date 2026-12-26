@@ -6,6 +6,7 @@ import { resolveTools } from '../render/engine-support.ts'
 import { buildSandboxEnv } from '../render/sandbox-policy.ts'
 import { cleanupSandboxScratch, createSandboxScratch } from '../render/scratch.ts'
 import { createSandboxJob } from '../render/sandbox-runtime.ts'
+import type { ProbeResultV3 } from '../mp-003-contract.js'
 import type { RemakeReferenceRecord } from '../remake-store.js'
 import { applyDepthToShots } from './controls.ts'
 import { RemakePlanError } from './errors.ts'
@@ -219,6 +220,7 @@ export class RemakePlanAnalysisService {
     reference: RemakeReferenceRecord
     cuts?: readonly number[]
     rawBytes: Buffer
+    sourceProbe: ProbeResultV3
     scratch: Awaited<ReturnType<typeof createSandboxScratch>>
     ctx: ReturnType<typeof buildMediaCtx>
   }) {
@@ -228,6 +230,7 @@ export class RemakePlanAnalysisService {
       sourcePath: rawPath,
       outputPath: join(input.scratch.workDir, 'source-30.mp4'),
       ctx: input.ctx,
+      sourceProbe: input.sourceProbe,
     })
     const { id: referenceId, assetId, sourceVersionId, sourceObjectVersion, sha256 } = input.reference
     const analyzed = await analyzeNormalizedVideo({
@@ -251,12 +254,14 @@ export class RemakePlanAnalysisService {
     ocrProfileKey?: string
     speechOptions?: Record<string, unknown>
     rawBytes: Buffer
+    sourceProbe: ProbeResultV3
     scratch: Awaited<ReturnType<typeof createSandboxScratch>>
   }): Promise<ReferenceAnalysisResult> {
     const ctx = buildMediaCtx(input.scratch)
     const { video, analyzed } = await this.analyzeMedia({
       reference: input.reference,
       rawBytes: input.rawBytes,
+      sourceProbe: input.sourceProbe,
       scratch: input.scratch,
       ctx,
       ...(input.cuts === undefined ? {} : { cuts: input.cuts }),
@@ -307,6 +312,7 @@ export class RemakePlanAnalysisService {
     speechOptions?: Record<string, unknown>
   }): Promise<ReferenceAnalysisResult> {
     const actor = { ownerNamespace: input.scope.ownerNamespace, userId: input.scope.userId }
+    const sourceProbe = await this.platform.probeSource(actor, input.reference)
     const downloaded = await this.platform.assets.downloadInput(
       this.platform.assets.callerOf(actor),
       input.reference.sourceVersionId,
@@ -314,7 +320,13 @@ export class RemakePlanAnalysisService {
     )
     const scratch = await createSandboxScratch()
     try {
-      return await this.runPipeline({ ...input, actor, rawBytes: downloaded.bytes, scratch })
+      return await this.runPipeline({
+        ...input,
+        actor,
+        rawBytes: downloaded.bytes,
+        sourceProbe,
+        scratch,
+      })
     } finally {
       await cleanupSandboxScratch(scratch).catch(() => undefined)
     }

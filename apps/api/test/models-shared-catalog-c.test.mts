@@ -51,11 +51,21 @@ function assertInvalidAdminIdentity(overrides: Record<string, string | undefined
   )
 }
 
-test('MP-005-C 业务身份配置禁止包含 model.admin，管理员身份必须独立 clientId 与私钥', () => {
+test('业务身份配置禁止包含管理员或 Worker 特权 scope，管理员身份必须独立 clientId 与私钥', () => {
   assert.throws(
     () => resolveIdentityConfig(baseBizEnv({ OPTISENSUS_SERVICE_JWT_SCOPE: 'platform.probe model.admin' })),
     (error: unknown) => error instanceof IdentityConfigError,
     '业务身份 scope 包含 model.admin 必须拒绝',
+  )
+  assert.throws(
+    () => resolveIdentityConfig(baseBizEnv({ OPTISENSUS_SERVICE_JWT_SCOPE: 'media.worker' })),
+    (error: unknown) => error instanceof IdentityConfigError,
+    '业务身份 scope 包含 media.worker 必须拒绝',
+  )
+  assert.throws(
+    () => resolveIdentityConfig(baseBizEnv({ OPTISENSUS_SERVICE_JWT_SCOPE: 'storage.admin' })),
+    (error: unknown) => error instanceof IdentityConfigError,
+    '业务身份 scope 包含 storage.admin 必须拒绝',
   )
 
   assertInvalidAdminIdentity(

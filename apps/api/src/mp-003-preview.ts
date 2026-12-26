@@ -134,7 +134,14 @@ function orientationOf(width: number, height: number): PreviewGeometry['orientat
   return 'square'
 }
 
-export function previewGeometryOf(probe: ProbeResultV3): PreviewGeometry | PreviewFailure {
+export type PreviewGeometryOptions = {
+  readonly requireDisplayGeometryMatch?: boolean
+}
+
+function probeGeometryFailure(
+  probe: ProbeResultV3,
+  requireDisplayGeometryMatch: boolean,
+): PreviewFailure | undefined {
   if (!validProbeDimensions(probe) || !validProbeTimeFields(probe) || !validProbeCursor(probe)) {
     return { ok: false, code: 'INVALID_PROBE', reason: '探测参数不完整' }
   }
@@ -144,17 +151,27 @@ export function previewGeometryOf(probe: ProbeResultV3): PreviewGeometry | Previ
   const swapped = isQuarterTurn(probe.rotation)
   const expectedWidth = swapped ? probe.codedHeight : probe.codedWidth
   const expectedHeight = swapped ? probe.codedWidth : probe.codedHeight
-  if (probe.width !== expectedWidth || probe.height !== expectedHeight) {
+  if (requireDisplayGeometryMatch && (probe.width !== expectedWidth || probe.height !== expectedHeight)) {
     return { ok: false, code: 'INVALID_PROBE', reason: '展示尺寸与编码尺寸和旋转不一致' }
   }
+  return undefined
+}
+
+export function previewGeometryOf(
+  probe: ProbeResultV3,
+  options: PreviewGeometryOptions = {},
+): PreviewGeometry | PreviewFailure {
+  const failure = probeGeometryFailure(probe, options.requireDisplayGeometryMatch ?? true)
+  if (failure !== undefined) return failure
+  const rotation = probe.rotation as 0 | 90 | 180 | 270
   return {
     ok: true,
     width: probe.width,
     height: probe.height,
     codedWidth: probe.codedWidth,
     codedHeight: probe.codedHeight,
-    rotation: probe.rotation,
-    swapped,
+    rotation,
+    swapped: isQuarterTurn(rotation),
     orientation: orientationOf(probe.width, probe.height),
   }
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { accessFail } from '../access-policy.ts'
 import type { JmTailFrameReleaseItem } from '../jm-store-types.ts'
 import type { PlatformUpload, PlatformVersion } from '../platform-assets.client.ts'
+import { probeMediaSource, type MediaPrimitiveFailure } from '../media-primitives.ts'
 import { JmError } from './errors.ts'
 import {
   callerOf,
@@ -112,32 +113,39 @@ async function resolveUploadedVersion(
   return version
 }
 
+function probeFailureCode(failure: MediaPrimitiveFailure): string {
+  return failure.platformCode ?? failure.code
+}
+
 async function probeVideoSize(
   deps: JmOperationDeps,
   context: JmProjectContext,
   version: PlatformVersion,
 ): Promise<{ width: number; height: number }> {
-  const grant = await deps.platform.issueReadGrant(callerOf(context), version.versionId, 'transfer')
-  const outcome = await deps.media.probeMedia({
-    contractVersion: '0.2.0',
+  const caller = callerOf(context)
+  const result = await probeMediaSource({
+    platform: deps.platform,
+    media: deps.media,
+    caller,
     context: deps.mediaContextFor(context),
-    assetVersionId: version.versionId,
     source: {
-      role: 'source',
-      url: grant.url,
-      expiresAt: grant.expiresAt,
+      assetVersionId: version.versionId,
+      ownerNamespace: caller.ownerNamespace,
       sha256: version.sha256,
       byteSize: version.byteSize,
       objectVersion: version.versionId,
     },
+    purpose: 'transfer',
+    requireEndConfirmed: false,
+    requireDisplayGeometryMatch: false,
   })
-  if (outcome.kind !== 'found') {
-    throw new JmError('JM_TAIL_FRAME_FAILED', `首段视频探测失败：${outcome.code}`)
+  if (result.kind === 'error') {
+    throw new JmError('JM_TAIL_FRAME_FAILED', `首段视频探测失败：${probeFailureCode(result)}`)
   }
-  if (outcome.value.width < 1 || outcome.value.height < 1) {
+  if (result.probe.width < 1 || result.probe.height < 1) {
     throw new JmError('JM_TAIL_FRAME_FAILED', '无法读取首段视频画面尺寸')
   }
-  return { width: outcome.value.width, height: outcome.value.height }
+  return { width: result.probe.width, height: result.probe.height }
 }
 
 function isSameSource(oldSource: JmFirstSegmentSource | null, next: JmFirstSegmentSource): boolean {

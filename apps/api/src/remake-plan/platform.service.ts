@@ -1,17 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { DepthDatabaseService } from '../depth-database.service.js'
 import type { DepthTrajectory } from '../depth/types.ts'
+import type { ProbeResultV3 } from '../mp-003-contract.js'
+import { IdentityConfigError } from '../identity-config.js'
 import { IdentityService } from '../identity.service.js'
+import { PlatformMediaClient } from '../mp-003-client.js'
+import { probeMediaSource, type MediaPrimitiveFailure } from '../media-primitives.js'
 import { ModelGatewayClient } from '../model-gateway.client.js'
 import { parseOcrOutput } from '../mp-005-ocr.ts'
 import { platformTraceId } from '../mp-006-contract.ts'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
 import { currentTraceId } from '../observability-context.js'
 import { PopostPlatformService } from '../popost/platform.service.ts'
-import { PlatformAssetsClient } from '../platform-assets.client.js'
-import { resolveApiConfig } from '../platform-readiness.js'
+import { PlatformAssetsClient, type PlatformCaller } from '../platform-assets.client.js'
+import { platformRequestTimeoutMs, resolveApiConfig } from '../platform-readiness.js'
+import { createServiceToken } from '../service-token.js'
 import { SpeechGatewayClient } from '../speech-gateway.client.js'
 import { RemakePlanError } from './errors.ts'
+import type { RemakeReferenceRecord } from '../remake-store.js'
 import type {
   RemakeOcrLine,
   RemakePlanScope,
@@ -47,6 +53,23 @@ function toSpeechSnapshot(view: SpeechAnalysisView): RemakeSpeechAnalysisSnapsho
   }
 }
 
+function probeError(failure: MediaPrimitiveFailure): RemakePlanError {
+  if (failure.code === 'MEDIA_PROBE_INDETERMINATE') {
+    return new RemakePlanError('REMAKE_SOURCE_INDETERMINATE', '参考片结束位置未确认')
+  }
+  if (
+    failure.code === 'MEDIA_PROBE_UNAVAILABLE' ||
+    failure.code === 'MEDIA_PROBE_TIMEOUT' ||
+    failure.code === 'MEDIA_PROBE_CANCELLED' ||
+    failure.code === 'MEDIA_GRANT_UNAVAILABLE' ||
+    failure.code === 'MEDIA_GRANT_EXPIRED' ||
+    failure.code === 'MEDIA_CONTRACT_UNSUPPORTED'
+  ) {
+    return new RemakePlanError('REMAKE_PLAN_PLATFORM_FAILED', '参考片探测服务暂不可用，请稍后重试')
+  }
+  return new RemakePlanError('REMAKE_MEDIA_INVALID', '参考片无法读取或不支持')
+}
+
 function replacementMediaType(raw: string): { contentType: string; kind: 'image' | 'video' } {
   const contentType = raw.toLowerCase().split(';')[0]?.trim() ?? ''
   if (contentType.startsWith('video/')) return { contentType, kind: 'video' }
@@ -72,6 +95,61 @@ export class RemakePlanPlatformService {
 
   private assetsClient(): PlatformAssetsClient {
     return new PlatformAssetsClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  }
+  private mediaClient(caller: PlatformCaller): PlatformMediaClient {
+    const config = this.identity.serviceJwtConfig()
+    if (!config) {
+      throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
+    }
+    const platform = resolveApiConfig(process.env).platform
+    const scopes = [...new Set([...config.scope.split(/\s+/u), 'media.execute'])].filter(
+      (scope) => scope.length > 0,
+    )
+    return new PlatformMediaClient({
+      baseUrl: platform.baseUrl,
+      timeoutMs: platformRequestTimeoutMs(platform),
+      authorization: () =>
+        createServiceToken(config, {
+          ownerNamespace: caller.ownerNamespace,
+          actorId: caller.actorId,
+          scope: scopes.join(' '),
+        }).token,
+    })
+  }
+
+  async probeSource(
+    actor: { ownerNamespace: string; userId: string },
+    reference: RemakeReferenceRecord,
+  ): Promise<ProbeResultV3> {
+    const config = this.identity.serviceJwtConfig()
+    if (!config) {
+      throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
+    }
+    const caller = this.assets.callerOf(actor)
+    const result = await probeMediaSource({
+      platform: this.assetsClient(),
+      media: this.mediaClient(caller),
+      caller,
+      context: {
+        clientId: config.clientId,
+        environment: config.environment ?? '',
+        tenantId: config.tenantId,
+        namespace: caller.ownerNamespace,
+        actorId: caller.actorId,
+        traceId: this.trace(),
+      },
+      source: {
+        assetVersionId: reference.sourceVersionId,
+        ownerNamespace: caller.ownerNamespace,
+        sha256: reference.sha256,
+        byteSize: reference.byteSize,
+        objectVersion: reference.sourceObjectVersion,
+      },
+      purpose: 'transfer',
+      requireEndConfirmed: true,
+    })
+    if (result.kind === 'error') throw probeError(result)
+    return result.probe
   }
 
   async verifyReplacement(

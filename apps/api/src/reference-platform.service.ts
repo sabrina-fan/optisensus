@@ -5,8 +5,8 @@ import { frameMediaRuntime, type FrameMediaRuntime } from './canvas-frame-job.js
 import { IdentityService } from './identity.service.js'
 import type { ExecutionV2, FrameRequestV2, ProbeResultV3 } from './mp-003-contract.js'
 import { MP003_CONTRACT, validateOutputForRequest } from './mp-003-contract.js'
-import { MP003_V3_CONTRACT } from './mp-003-contract-v3.js'
 import type { VersionLinkRecord } from './asset-records.js'
+import { probeMediaSource, type MediaPrimitiveFailure } from './media-primitives.js'
 import { normalizedContentType } from './animation/values.js'
 import { PlatformAssetsClient, type PlatformReadGrant } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
@@ -18,7 +18,6 @@ import type {
   ReferencePlayback,
   ReferenceScope,
 } from './reference-proposals/types.js'
-import { validateProbeResultV3 } from './remake-domain.js'
 
 const JPEG_MIME = 'image/jpeg'
 const FRAME_MAX_BYTES = 8 * 1024 * 1024
@@ -62,6 +61,13 @@ function submitFailure(
   throw new ReferenceError('CY_REFERENCE_FRAME_FAILED', `平台拒绝关键帧提取：${outcome.code}`)
 }
 
+const UNAVAILABLE_PROBE_FAILURES = new Set<MediaPrimitiveFailure['code']>([
+  'MEDIA_GRANT_UNAVAILABLE',
+  'MEDIA_GRANT_EXPIRED',
+  'MEDIA_PROBE_UNAVAILABLE',
+  'MEDIA_PROBE_TIMEOUT',
+])
+
 @Injectable()
 export class ReferencePlatformService {
   constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
@@ -82,30 +88,51 @@ export class ReferencePlatformService {
     })
   }
 
-  async probe(scope: ReferenceScope & { userId: string }, link: VersionLinkRecord): Promise<ProbeResultV3> {
-    const runtime = this.runtime(scope)
-    const grant = await runtime.platform.issueReadGrant(runtime.caller, link.platformVersionId, 'preview')
-    const source = this.sourceGrant(grant, link, 'CY_REFERENCE_PROBE_FAILED')
-    const outcome = await runtime.media.probeMediaV3({
-      contractVersion: MP003_V3_CONTRACT.version,
-      context: runtime.mediaContext,
-      assetVersionId: link.platformVersionId,
-      source,
-    })
-    if (outcome.kind !== 'found') {
-      if (outcome.retryable || outcome.status === null || outcome.status >= 500) {
-        throw new ReferenceError('CY_REFERENCE_PROBE_UNAVAILABLE', '参考片探测服务暂不可用，请稍后重试')
-      }
-      throw new ReferenceError('CY_REFERENCE_PROBE_FAILED', `参考片探测失败：${outcome.code}`)
+  private probeFailure(failure: MediaPrimitiveFailure): never {
+    if (UNAVAILABLE_PROBE_FAILURES.has(failure.code)) {
+      throw new ReferenceError('CY_REFERENCE_PROBE_UNAVAILABLE', '参考片探测服务暂不可用，请稍后重试')
     }
-    const shape = validateProbeResultV3(outcome.value)
-    if (!shape.ok || shape.probe.assetVersionId !== link.platformVersionId) {
+    if (failure.code === 'MEDIA_PROBE_INVALID' || failure.code === 'MEDIA_PROBE_INDETERMINATE') {
       throw new ReferenceError('CY_REFERENCE_PROBE_INVALID', '参考片探测结果与来源不一致')
     }
-    if (shape.probe.sourceObjectVersion !== link.platformVersionId) {
-      throw new ReferenceError('CY_REFERENCE_PROBE_INVALID', '参考片对象版本与来源不一致')
+    if (failure.code === 'MEDIA_PROBE_CANCELLED') {
+      throw new ReferenceError('CY_REFERENCE_PROBE_FAILED', '参考片探测已取消')
     }
-    return shape.probe
+    if (failure.code === 'MEDIA_PROBE_REJECTED') {
+      throw new ReferenceError(
+        'CY_REFERENCE_PROBE_FAILED',
+        `参考片探测失败：${failure.platformCode ?? failure.reason}`,
+      )
+    }
+    if (failure.code === 'MEDIA_PROBE_MISMATCH') {
+      throw new ReferenceError(
+        'CY_REFERENCE_PROBE_INVALID',
+        failure.reason === 'probe_object_version_mismatch'
+          ? '参考片对象版本与来源不一致'
+          : '参考片探测结果与来源不一致',
+      )
+    }
+    throw new ReferenceError('CY_REFERENCE_PROBE_FAILED', '中台读取授权无效')
+  }
+
+  async probe(scope: ReferenceScope & { userId: string }, link: VersionLinkRecord): Promise<ProbeResultV3> {
+    const runtime = this.runtime(scope)
+    const result = await probeMediaSource({
+      platform: runtime.platform,
+      media: runtime.media,
+      caller: runtime.caller,
+      context: runtime.mediaContext,
+      source: {
+        assetVersionId: link.platformVersionId,
+        ownerNamespace: scope.ownerNamespace,
+        sha256: link.sha256,
+        byteSize: link.byteSize,
+        objectVersion: link.platformVersionId,
+      },
+      purpose: 'preview',
+    })
+    if (result.kind === 'error') this.probeFailure(result)
+    return result.probe
   }
 
   private sourceGrant(

@@ -7,6 +7,9 @@ import {
   type PreviewTimeMapping,
 } from './mp-003-preview.ts'
 import { hasExactKeys, isRecord, matchesSha, nonEmpty } from './mp-003-validation-common.ts'
+import { validateProbeResultV3 } from './mp-003-probe-result.ts'
+
+export { validateProbeResultV3 }
 import { validateOutputForRequest } from './mp-003-validation.ts'
 import { compareRational, formatRational, reduce, type Rational } from './remake-rational.ts'
 
@@ -34,26 +37,6 @@ const IDENTITY_FIELDS = new Set([
 ])
 const IMPORT_KEYS = ['assetId', 'versionId'] as const
 const FRAME_KEYS = ['timeSeconds', 'requestKey'] as const
-const PROBE_REQUIRED_KEYS = [
-  'assetVersionId',
-  'sourceObjectVersion',
-  'width',
-  'height',
-  'codedWidth',
-  'codedHeight',
-  'rotation',
-  'firstPts',
-  'durationPts',
-  'timeBaseNumerator',
-  'timeBaseDenominator',
-  'frameRateNumerator',
-  'frameRateDenominator',
-  'endConfirmed',
-  'hasAudio',
-  'videoCodec',
-  'formatName',
-] as const
-const PROBE_OPTIONAL_KEYS = ['endReason', 'audioCodec'] as const
 const OUTPUT_KEYS = [
   'byteSize',
   'sha256',
@@ -120,55 +103,6 @@ export function parseRemakeFrameBody(body: unknown): ParsedValue<RemakeFrameInpu
       ...(requestKey === undefined ? {} : { requestKey }),
     },
   }
-}
-
-type ProbeShapeFailure = {
-  readonly ok: false
-  readonly reason: string
-}
-
-export type ProbeShapeResult = { readonly ok: true; readonly probe: ProbeResultV3 } | ProbeShapeFailure
-
-function probeVersionFailure(value: Record<string, unknown>): string | undefined {
-  return nonEmpty(value.assetVersionId) && nonEmpty(value.sourceObjectVersion)
-    ? undefined
-    : 'probe_version_missing'
-}
-
-function probeCodecFailure(value: Record<string, unknown>): string | undefined {
-  return nonEmpty(value.videoCodec) && nonEmpty(value.formatName) ? undefined : 'probe_codec_missing'
-}
-
-function probeOptionalTextFailure(value: Record<string, unknown>): string | undefined {
-  if (typeof value.hasAudio !== 'boolean') return 'probe_audio_flag_invalid'
-  if (value.endReason !== undefined && !nonEmpty(value.endReason)) return 'probe_end_reason_invalid'
-  if (value.audioCodec !== undefined && !nonEmpty(value.audioCodec)) {
-    return 'probe_audio_codec_invalid'
-  }
-  return undefined
-}
-
-function probeCompletionFailure(value: Record<string, unknown>): string | undefined {
-  if (typeof value.endConfirmed !== 'boolean') return 'probe_end_flag_invalid'
-  if (!value.endConfirmed) return 'source_end_not_confirmed'
-  return undefined
-}
-
-export function validateProbeResultV3(value: unknown): ProbeShapeResult {
-  if (!isRecord(value)) return { ok: false, reason: 'probe_not_object' }
-  if (!hasExactKeys(value, PROBE_REQUIRED_KEYS, PROBE_OPTIONAL_KEYS)) {
-    return { ok: false, reason: 'probe_fields_invalid' }
-  }
-  const failure =
-    probeVersionFailure(value) ??
-    probeCodecFailure(value) ??
-    probeOptionalTextFailure(value) ??
-    probeCompletionFailure(value)
-  if (failure !== undefined) return { ok: false, reason: failure }
-  const probe = value as unknown as ProbeResultV3
-  const geometry = previewGeometryOf(probe)
-  if (!geometry.ok) return { ok: false, reason: geometry.reason }
-  return { ok: true, probe }
 }
 
 export type LockedProbeSource = {
