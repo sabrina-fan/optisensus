@@ -1,7 +1,11 @@
-import { parseEditorDetail, parseEditorState, parsePauseTrimAnalysis } from './editor-model.ts'
+import {
+  parseEditorDetail,
+  parseEditorState,
+  parsePauseTrimAnalysis,
+  type savePayloadOf,
+} from './editor-model.ts'
 import type {
   EditorPauseTrimAnalysisView,
-  EditorPauseTrimRequest,
   EditorRevisionDetail,
   EditorState,
   InitEditorForm,
@@ -91,12 +95,7 @@ export async function initializeEditor(
 
 export async function saveEditorDraft(
   base: string,
-  body: {
-    expectedRevision: number
-    replacements: { fromFrame: number; toFrame: number; assetId: string; versionId: string }[]
-    subtitles: { id?: string; fromFrame: number; toFrame: number; text: string }[]
-    pauseTrim?: EditorPauseTrimRequest
-  },
+  body: ReturnType<typeof savePayloadOf>,
 ): Promise<EditorState> {
   const payload = await requestObject(`${base}/revisions`, postJson(body), '工程修订保存失败')
   return parseEditorState(payload)
