@@ -177,6 +177,9 @@ export async function reserveSegmentBudget(
       }
       return { task, requestId: existing.idempotencyKey, replayed: true }
     }
+    if (await tx.reservationForTaskKey(ledgerTaskKey)) {
+      throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '该预留键已有原单，不能跨轮次重复使用')
+    }
     const prepared = await prepareFreshReserve(tx, deps, context, task, input)
     const now = deps.now()
     const reserved = await reserveInLedger({
@@ -201,7 +204,7 @@ export async function reserveSegmentBudget(
       reservation: reserved.reservation,
       nowIso: now.toISOString(),
     })
-    await tx.updateReservationMetadata(ledgerTaskKey, { ...request }, now)
+    await tx.updateReservationMetadata(ledgerTaskKey, { ...request, roundNumber: task.roundNumber }, now)
     const saved = await tx.hydrateTask(task)
     return { task: saved, requestId: request.idempotencyKey, replayed: reserved.kind === 'replayed' }
   })

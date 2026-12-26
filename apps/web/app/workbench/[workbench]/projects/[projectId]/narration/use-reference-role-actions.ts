@@ -176,9 +176,18 @@ function usePreviewAction(storage: ReferenceStorage, options: RoleActionOptions)
 }
 
 export function useReferenceRoleActions(storage: ReferenceStorage, options: RoleActionOptions) {
-  const runRoleMutation = useRoleMutation(storage, options)
-  const upload = useUploadAction(options, runRoleMutation)
-  const { attach, remove } = useAttachRemoveActions(options, runRoleMutation)
+  const task = options.currentTask
+  // 服务端还会核对未决生成记录与账本。切换任务或刷新参考列表期间，任务本身的锁仍生效。
+  const locked =
+    task !== null &&
+    ((storage.state?.taskId === task.id && storage.state.locked) ||
+      task.tour.locked ||
+      task.spent > 0 ||
+      task.segments.some((segment) => Boolean(segment.file)))
+  const writeOptions = { ...options, canWrite: options.canWrite && !locked }
+  const runRoleMutation = useRoleMutation(storage, writeOptions)
+  const upload = useUploadAction(writeOptions, runRoleMutation)
+  const { attach, remove } = useAttachRemoveActions(writeOptions, runRoleMutation)
   const preview = usePreviewAction(storage, options)
-  return { upload, attach, remove, preview }
+  return { locked, upload, attach, remove, preview }
 }

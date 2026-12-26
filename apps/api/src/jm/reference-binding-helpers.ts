@@ -1,9 +1,11 @@
+import { withBudgetTaskLock } from './budget-settle.ops.js'
 import { randomUUID } from 'node:crypto'
 import type { PlatformCaller } from '../platform-assets.client.js'
 import { JmError } from './errors.js'
 import { releaseQuietly, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
 import { drainOutbox } from './outbox.js'
 import {
+  assertReferenceEditable,
   planReferenceChange,
   REFERENCE_LOCK_MESSAGE,
   type JmReferenceRole,
@@ -70,12 +72,24 @@ type BindingPlanInput = {
   nowIso: string
 }
 
-type ApplyBindingInput = {
-  deps: JmOperationDeps
-  caller: PlatformCaller
-  processed: JmReferenceProcessedRecord
-  holderId: string
-  binding: JmApplyReferenceBindingInput
+export function withEditableReferences<T>(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  write: () => Promise<T>,
+): Promise<T> {
+  // 预留入账与任务版本递增分两步完成，不能仅依赖版本。仅在落库阶段与预留和回片串行。
+  return withBudgetTaskLock(
+    deps,
+    context,
+    task.id,
+    async (_tx, latest) => {
+      assertReferenceEditable(latest)
+      assertTaskVersion(latest, task.version)
+      return write()
+    },
+    { lockGeneration: true },
+  )
 }
 
 export function assertTaskVersion(task: JmTaskRecord, expectedVersion: number): void {
@@ -97,19 +111,6 @@ export async function currentReferencePair(
   const current = references.find((entry) => entry.role === role) ?? null
   const active = current !== null && current.status === 'active' ? current : null
   return { current, active }
-}
-
-export function assertReplaceAllowed(task: JmTaskRecord, role: JmReferenceRole, nowIso: string): void {
-  const prePlan = planReferenceChange({
-    segments: task.segments,
-    role,
-    mode: 'replace',
-    now: nowIso,
-    tour: task.kind === 'tour',
-  })
-  if (prePlan.blocked) {
-    throw new JmError('JM_TASK_LOCKED', prePlan.message ?? REFERENCE_LOCK_MESSAGE)
-  }
 }
 
 export function nextReferenceIdentity(current: JmTaskReferenceRecord | null): {
@@ -170,6 +171,7 @@ function bindingProvenance(input: BindingProvenanceInput): {
 function referenceBindingPlan(input: BindingPlanInput): ReferenceChangePlan {
   return planReferenceChange({
     segments: input.task.segments,
+    spent: input.task.spent,
     role: input.role,
     mode: input.active !== null ? 'replace' : 'bind',
     nextRevision: input.nextRevision,
@@ -179,9 +181,14 @@ function referenceBindingPlan(input: BindingPlanInput): ReferenceChangePlan {
   })
 }
 
-async function applyBindingWithRelease(input: ApplyBindingInput): Promise<ReferenceBindingResult> {
+async function applyBindingWithRelease(
+  input: CommitReferenceBindingInput,
+  binding: JmApplyReferenceBindingInput,
+): Promise<ReferenceBindingResult> {
   try {
-    return await input.deps.store.applyReferenceBinding(input.binding)
+    return await withEditableReferences(input.deps, input.context, input.task, () =>
+      input.deps.store.applyReferenceBinding(binding),
+    )
   } catch (error) {
     await releaseQuietly(input.deps.platform, input.caller, input.processed.platformVersionId, input.holderId)
     throw error
@@ -291,13 +298,7 @@ export async function commitReferenceBinding(
     nowIso: input.nowIso,
     staleIndexes: plan.staleIndexes,
   })
-  const result = await applyBindingWithRelease({
-    deps: input.deps,
-    caller: input.caller,
-    processed: input.processed,
-    holderId: input.holderId,
-    binding: bindingWriteInput(input, plan, provenance),
-  })
+  const result = await applyBindingWithRelease(input, bindingWriteInput(input, plan, provenance))
   await drainOutbox(input.deps, input.context)
   return referenceChangeResult(input.deps, input.context, result, input.active !== null, plan)
 }

@@ -10,7 +10,7 @@ import { libraryStoreOperations } from './jm-store-library.js'
 import { outboxStoreOperations } from './jm-store-outbox.js'
 import { recycleStoreOperations } from './jm-store-recycle.js'
 import { referenceStoreOperations } from './jm-store-references.js'
-import { roundStoreOperations } from './jm-store-rounds.js'
+import { archivedBudgetReader, roundStoreOperations } from './jm-store-rounds.js'
 import { segmentStoreOperations } from './jm-store-segments.js'
 import { taskStoreOperations } from './jm-store-task.js'
 import { templateStoreOperations } from './jm-store-templates.js'
@@ -43,7 +43,7 @@ export async function connectJmStore(jmUrl: string, budgetUrl: string = jmUrl): 
       await Promise.allSettled([jmClient.$disconnect(), budgetClient.$disconnect()])
     },
   }
-  return { ...operations, ...withTaskBudgets(operations, budgetClient) }
+  return { ...operations, ...withTaskBudgets(operations, budgetClient, jmClient) }
 }
 
 type TaskResult = JmTaskRecord | JmTaskRecord[] | { task: JmTaskRecord } | null
@@ -58,11 +58,15 @@ function tasksOf(result: TaskResult): JmTaskRecord[] {
 }
 
 // 只在明确返回任务的存储接口投影账本。草稿、模型参数和其他用户 JSON 原样返回。
-function withTaskBudgets(store: JmStore, client: BusinessModels): Pick<JmStore, TaskMethods> {
+function withTaskBudgets(
+  store: JmStore,
+  client: BusinessModels,
+  jmClient: BusinessModels,
+): Pick<JmStore, TaskMethods> {
   function project<A extends unknown[], R extends TaskResult>(op: (...args: A) => Promise<R>) {
     return async (...args: A): Promise<R> => {
       const result = await op(...args)
-      await hydrateTasks(client, tasksOf(result))
+      await hydrateTasks(client, tasksOf(result), archivedBudgetReader(jmClient))
       return result
     }
   }

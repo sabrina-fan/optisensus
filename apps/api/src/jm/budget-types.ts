@@ -1,6 +1,7 @@
 type JmBudgetRequestStatus = 'reserved' | 'review_required' | 'settled' | 'released' | 'cancelled'
 
 export type JmBudgetRequestMetadata = {
+  roundNumber?: number
   idempotencyKey: string
   requestDigest: string
   ledgerTaskKey: string

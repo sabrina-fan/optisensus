@@ -8,7 +8,7 @@ import type {
   JmWardrobeExtractionRecord,
 } from './reference-types.js'
 import type { JmAppearanceCopyRecord } from './reference-types.js'
-import { wardrobeUsages, type WardrobeUsage } from './reference-policy.js'
+import { referencesLocked, wardrobeUsages, type WardrobeUsage } from './reference-policy.js'
 import { pendingReconfirmIndexes } from './reference-reconfirm.js'
 import type { JmFirstSegmentSource, JmTaskRecord } from './types.js'
 
@@ -266,6 +266,7 @@ export async function referenceStateResponse(
   return {
     task_id: task.id,
     task_version: task.version,
+    locked: referencesLocked(task),
     references: {
       person: byRole('person'),
       product: byRole('product'),

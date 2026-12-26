@@ -22,6 +22,7 @@ type WardrobeDependencyInput = {
 
 export type ReferenceReconfirmPlan = {
   changed: boolean
+  rebindsRole: boolean
   segments: JmSegment[]
   changedIndexes: number[]
   unchangedIndexes: number[]
@@ -76,10 +77,16 @@ function roleApplicable(
   return first !== undefined && outfitKeyOf(segment) === outfitKeyOf(first)
 }
 
+function sameBinding(previous: Record<string, unknown> | undefined, active: JmTaskReferenceRecord): boolean {
+  return (
+    previous?.revision === active.revision &&
+    previous.platform_version_id === active.processed.platformVersionId
+  )
+}
+
 function roleDependencyCurrent(previous: Record<string, unknown>, active: JmTaskReferenceRecord): boolean {
   return (
-    previous.revision === active.revision &&
-    previous.platform_version_id === active.processed.platformVersionId &&
+    sameBinding(previous, active) &&
     previous.stale === false &&
     previous.stale_reason === undefined &&
     previous.stale_at === undefined
@@ -151,8 +158,9 @@ function applyRoles(input: {
   first: JmSegment | undefined
   segment: JmSegment
   now: string
-}): boolean {
+}): { changed: boolean; rebindsRole: boolean } {
   let changed = false
+  let rebindsRole = false
   for (const role of ROLES) {
     if (!roleApplicable(input.taskKind, input.first, input.segment, role)) continue
     const active = activeReference(input.references, role)
@@ -162,11 +170,13 @@ function applyRoles(input: {
       }
       continue
     }
+    // 替换时已写入新修订号和资产版本。清除该版本的待确认标记不会更换任务素材。
+    rebindsRole ||= !sameBinding(input.deps[role], active)
     if (reconfirmedRoleDependency({ deps: input.deps, active, role, now: input.now })) {
       changed = true
     }
   }
-  return changed
+  return { changed, rebindsRole }
 }
 
 function sameOutfitAsFirst(first: JmSegment | undefined, segment: JmSegment): boolean {
@@ -181,9 +191,10 @@ function applySegment(input: {
   extraction: JmWardrobeExtractionRecord | null
   sourceSha256: string | null
   now: string
-}): { segment: JmSegment; changed: boolean } {
+}): { segment: JmSegment; changed: boolean; rebindsRole: boolean } {
   const deps = dependenciesOf(input.segment)
-  let changed = applyRoles({ ...input, deps })
+  const roles = applyRoles({ ...input, deps })
+  let changed = roles.changed
   if (
     input.taskKind === 'tour' &&
     sameOutfitAsFirst(input.first, input.segment) &&
@@ -196,7 +207,11 @@ function applySegment(input: {
   ) {
     changed = true
   }
-  return { segment: changed ? withDependencies(input.segment, deps) : input.segment, changed }
+  return {
+    segment: changed ? withDependencies(input.segment, deps) : input.segment,
+    changed,
+    rebindsRole: roles.rebindsRole,
+  }
 }
 
 function roleNeedsReconfirm(
@@ -254,6 +269,7 @@ export function pendingReconfirmIndexes(input: ReferenceReconfirmInput): number[
 export function planReferenceReconfirm(input: ReferenceReconfirmInput): ReferenceReconfirmPlan {
   const nextSegments = cloneSegments(input.segments)
   const first = nextSegments[0]
+  let rebindsRole = false
   const changedIndexes: number[] = []
   const unchangedIndexes: number[] = []
   for (let position = 0; position < nextSegments.length; position += 1) {
@@ -271,11 +287,13 @@ export function planReferenceReconfirm(input: ReferenceReconfirmInput): Referenc
       sourceSha256: input.sourceSha256,
       now: input.now,
     })
+    rebindsRole ||= applied.rebindsRole
     nextSegments[position] = applied.segment
     if (applied.changed) changedIndexes.push(position)
     else unchangedIndexes.push(position)
   }
   return {
+    rebindsRole,
     changed: changedIndexes.length > 0,
     segments: nextSegments,
     changedIndexes,

@@ -19,7 +19,7 @@ export const PERSON_MIN_SECONDS = 2
 const WARDROBE_CACHE_VERSION = 'wardrobe-v1'
 
 export const REFERENCE_LOCK_MESSAGE =
-  '本轮已有生成或提交记录，后续片段需要沿用当前参考；请点击“在当前任务重新制作”，原视频会保留'
+  '本轮已有花费、视频或提交记录，不能更换参考素材。请点击“在当前任务重新制作”或复制换装，原视频会保留'
 
 export const WARDROBE_LOW_QUALITY_MESSAGE =
   '首段没有检测到足够清楚的单人上衣画面，请重新选取首段视频或服装参考图'

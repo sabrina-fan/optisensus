@@ -12,14 +12,22 @@ import { useReferencePanelDrafts, type ReferencePanelDraftState } from './use-re
 import type { ReferenceEditorState } from './use-reference-state.ts'
 import styles from './narration.module.css'
 
-function ReferencePanelHead({ canWrite }: { canWrite: boolean }) {
+function ReferencePanelHead({ canWrite, lockedTask }: { canWrite: boolean; lockedTask: JmTask | null }) {
   return (
-    <div className={styles.panelHead}>
+    <div className={styles.panelHead} data-testid="jm-reference-header">
       <div>
         <h3>人物、产品与同服装参考</h3>
-        <p className={styles.metaText}>
-          参考素材只会绑定到当前用户与当前工作空间可用的处理后资产版本；替换仅影响真正受影响的后续分段。
-        </p>
+        {lockedTask ? (
+          <p className={styles.readonlyNote} role="status" data-testid="jm-reference-locked">
+            本轮已有费用、视频或提交记录，人物、产品和服装参考已锁定，无法上传、绑定或移除。
+            {canWrite ? '如需更换，请在「剪辑稿导出与同任务重新制作」中选择「重新制作（保存历史）」。' : null}
+            {canWrite && lockedTask.kind === 'tour' ? '也可在下方「复制换装」中选择「复制为新任务」。' : null}
+          </p>
+        ) : (
+          <p className={styles.metaText}>
+            请在生成或导入分段视频前选好参考素材。本轮产生费用或已有分段视频后，全部参考素材将锁定。
+          </p>
+        )}
       </div>
       {!canWrite ? (
         <span className={styles.readonlyNote} data-testid="jm-reference-readonly">
@@ -83,7 +91,8 @@ function RoleCardBinding(props: {
       lastResult={reference.lastResults[role]}
       previewUrl={reference.previewUrls[role]}
       error={reference.roleErrors[role]}
-      disabled={disabled}
+      disabled={disabled || reference.locked}
+      previewDisabled={disabled}
       crop={drafts.crops[role]}
       trim={role === 'wardrobe' ? undefined : drafts.trims[role]}
       file={drafts.files[role]}
@@ -208,14 +217,14 @@ function ReferencePanelInner(props: ReferencePanelInnerProps) {
   const state = reference.state
   return (
     <section className={styles.sectionBlock} data-testid="jm-reference-panel">
-      <ReferencePanelHead canWrite={canWrite} />
+      <ReferencePanelHead canWrite={canWrite} lockedTask={reference.locked ? currentTask : null} />
       <ReferencePanelStatus currentTask={currentTask} reference={reference} busy={busy} />
       {currentTask && state ? (
         <ReferencePanelContent
           currentTask={currentTask}
           state={state}
           reference={reference}
-          disabled={disabled}
+          disabled={reference.locked ? busy || !canWrite : disabled}
           drafts={drafts}
           actions={actions}
           onOpenTask={onOpenTask}
@@ -233,5 +242,6 @@ export function ReferencePanel(props: {
   disabled: boolean
   onOpenTask: (taskId: string) => void
 }) {
-  return <ReferencePanelInner key={props.currentTask?.id ?? 'none'} {...props} />
+  const task = props.currentTask
+  return <ReferencePanelInner key={task ? `${task.id}:${task.round_key}` : 'none'} {...props} />
 }

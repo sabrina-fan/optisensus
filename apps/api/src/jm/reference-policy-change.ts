@@ -1,3 +1,5 @@
+import { activeGenerationRecord, type JmGenerationState } from './generation-types.ts'
+import { JmError } from './errors.ts'
 import { isFrozenSegment, readTourData } from './tour/segment-model.ts'
 import { outfitKeyOf, REFERENCE_LOCK_MESSAGE, type JmReferenceRole } from './reference-policy-base.ts'
 import type { JmSegment } from './types.ts'
@@ -120,20 +122,43 @@ function dependencyUpdate(
   return { entry: removedDependency(previous, context), stale: true }
 }
 
-export function planReferenceChange(input: {
+type ReferenceRound = {
   segments: readonly JmSegment[]
-  role: JmReferenceRole
-  mode: 'bind' | 'replace' | 'remove'
-  nextRevision?: number
-  platformVersionId?: string
-  now: string
-  tour?: boolean
-}): ReferenceChangePlan {
+  spent?: number
+  generationState?: JmGenerationState | null
+  budgetRequests?: readonly { settledAmount: number }[]
+}
+
+function lockedPositions(round: ReferenceRound): number[] | null {
+  const frozen = round.segments.flatMap((segment, i) => (isFrozenSegment(segment) ? [i] : []))
+  const running = round.generationState && activeGenerationRecord(round.generationState)
+  const charged = round.budgetRequests?.some((request) => request.settledAmount > 0)
+  return frozen.length > 0 || (round.spent ?? 0) > 0 || charged || running ? frozen : null
+}
+
+export function referencesLocked(round: ReferenceRound): boolean {
+  return lockedPositions(round) !== null
+}
+
+export function assertReferenceEditable(round: ReferenceRound): void {
+  if (referencesLocked(round)) throw new JmError('JM_TASK_LOCKED', REFERENCE_LOCK_MESSAGE)
+}
+
+export function planReferenceChange(
+  input: ReferenceRound & {
+    role: JmReferenceRole
+    mode: 'bind' | 'replace' | 'remove'
+    nextRevision?: number
+    platformVersionId?: string
+    now: string
+    tour?: boolean
+  },
+): ReferenceChangePlan {
   const { segments, role, mode, now } = input
+  // 整轮锁定与草稿失效范围分开判断，首段和不同服装的回片也保护原任务。
+  const blocked = lockedPositions(input)
+  if (blocked) return blockedReferencePlan(segments, blocked)
   const candidates = affectedPositions({ segments, role, tour: input.tour })
-  const blockedIndexes =
-    mode === 'bind' ? [] : candidates.filter((position) => isFrozenSegment(segments[position]!))
-  if (blockedIndexes.length > 0) return blockedReferencePlan(segments, blockedIndexes)
   const context: ReferenceChangeContext = {
     mode,
     nextRevision: input.nextRevision,

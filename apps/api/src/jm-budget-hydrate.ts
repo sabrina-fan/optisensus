@@ -1,3 +1,5 @@
+import { JmError } from './jm/errors.ts'
+import { currentRoundRequests, type RoundBudgetSource } from './jm/budget-rounds.js'
 import type { BusinessModels } from '@optisensus/database'
 import type { BudgetReservationRecord, LedgerEntryRecord } from './budget-records.ts'
 import { taskCommittedAmount } from './jm/budget-estimate.ts'
@@ -6,6 +8,9 @@ import type { JmBudgetRequestMetadata, JmBudgetRequestRecord, JmTaskRecord } fro
 
 function metadataOf(record: JmBudgetRequestRecord | JmBudgetRequestMetadata): JmBudgetRequestMetadata {
   return {
+    ...(Number.isSafeInteger(record.roundNumber) && (record.roundNumber ?? 0) > 0
+      ? { roundNumber: record.roundNumber }
+      : {}),
     idempotencyKey: record.idempotencyKey,
     requestDigest: record.requestDigest,
     ledgerTaskKey: record.ledgerTaskKey,
@@ -183,6 +188,10 @@ function hasRequestFields(value: Record<string, unknown>): boolean {
   )
 }
 
+function validProviderRequestId(id: unknown): boolean {
+  return id === undefined || id === null || typeof id === 'string'
+}
+
 function isRequestMetadata(value: Record<string, unknown> | null): value is JmBudgetRequestMetadata {
   return (
     value !== null &&
@@ -192,7 +201,7 @@ function isRequestMetadata(value: Record<string, unknown> | null): value is JmBu
     value.aspectRatio === '9:16' &&
     (value.mode === 'standard' || value.mode === 'draft') &&
     value.unit === 'provider_fee_micros' &&
-    (value.providerRequestId === null || typeof value.providerRequestId === 'string')
+    validProviderRequestId(value.providerRequestId)
   )
 }
 
@@ -264,7 +273,10 @@ function reservationMetadataOf(
     if (!reservationBelongsToTask(reservation, task, legacyKeys)) continue
     matched.add(reservation.taskId)
     const meta = reservationMetadata(reservation, legacyMeta)
-    if (meta !== null) output.push({ reservation, meta })
+    if (meta === null) {
+      throw new JmError('JM_STATE_INCONSISTENT', '预算原单缺少可核对的请求信息，请先核对账本')
+    }
+    output.push({ reservation, meta })
   }
   for (const entry of legacy) {
     if (!matched.has(entry.ledgerTaskKey)) output.push({ meta: metadataOf(entry) })
@@ -272,20 +284,24 @@ function reservationMetadataOf(
   return output
 }
 
-function deriveTaskBudget(
+async function deriveTaskBudget(
   task: JmTaskRecord,
   reservations: readonly BudgetReservationRecord[],
   entries: readonly LedgerEntryRecord[],
-): JmTaskRecord {
+  rounds: RoundBudgetSource,
+): Promise<JmTaskRecord> {
   const legacy = task.budgetRequests
   const legacyStored = legacyStoredByKey(legacy)
   const requestMeta = reservationMetadataOf(reservations, task, legacy)
-  const requests = requestMeta.map(({ reservation, meta }) => {
+  const all = requestMeta.map(({ reservation, meta }) => {
     const stored = legacyStored.get(meta.ledgerTaskKey) ?? {}
     if (reservation === undefined) return fallbackRecord(meta, stored)
     return deriveRecord(meta, reservation, entries, stored)
   })
-  const spent = requests.length > 0 ? taskCommittedAmount(requests) : task.spent
+  const requests = await currentRoundRequests(task, all, rounds)
+  // 旧任务可能自带未关联账本的实耗。二次投影时只替换原单覆盖的部分。
+  const carried = Math.max(0, task.spent - taskCommittedAmount(legacy))
+  const spent = carried + taskCommittedAmount(requests)
   return { ...task, budgetRequests: requests, spent }
 }
 
@@ -340,10 +356,14 @@ async function loadBudgetRows(
   return { reservations: reservationList, entries }
 }
 
-export async function hydrateTasks(client: BusinessModels, tasks: readonly JmTaskRecord[]): Promise<void> {
+export async function hydrateTasks(
+  client: BusinessModels,
+  tasks: readonly JmTaskRecord[],
+  rounds: RoundBudgetSource,
+): Promise<void> {
   if (tasks.length === 0) return
   const { reservations, entries } = await loadBudgetRows(client, tasks)
   for (const task of tasks) {
-    Object.assign(task, deriveTaskBudget(task, reservations, entries))
+    Object.assign(task, await deriveTaskBudget(task, reservations, entries, rounds))
   }
 }

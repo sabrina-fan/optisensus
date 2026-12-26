@@ -52,6 +52,9 @@ test('参考状态解析：严格构造并剥离内部持有者与用户字段',
   const parsed = parseReferenceStateEnvelope(deepFreeze(stateFixture()))
   assert.ok(parsed)
   assertParsedReferenceState(parsed)
+  assert.equal(parseReferenceStateEnvelope(stateFixture({ locked: true }))?.locked, true)
+  assert.equal(parseReferenceStateEnvelope(stateFixture({ locked: false }))?.locked, false)
+  assert.equal(parseReferenceStateEnvelope(stateFixture({ locked: 'false' })), undefined)
 })
 
 test('参考状态解析拒绝缺字段、非法枚举与非法嵌套结构', () => {

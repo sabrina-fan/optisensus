@@ -18,7 +18,6 @@ import {
   generationOf,
   generationResponseOf,
   getGeneration,
-  invocationSubmitBodies,
   NARRATION_SEGMENTS,
   RATE_480,
   readBudget,
@@ -31,6 +30,7 @@ import {
 } from './jm-010-generation-fixtures.mts'
 import {
   assertProcessedReference,
+  assertSecondRequestMatches,
   attemptReference,
   reconfirmJmReferences,
   removeJmReference,
@@ -40,6 +40,8 @@ import {
 } from './jm-010-generation-jm008-helpers.mts'
 import {
   assertFrozenReferenceProtection,
+  assertConfirmationBoundary,
+  assertRestartEditable,
   assertReconfirmIsolation,
   assertStaleSubmitBlocked,
 } from './jm-010-generation-jm008-narration-isolation.mts'
@@ -158,7 +160,6 @@ async function replacePersonAndReconfirm(
     assert.equal(dep.stale_reason, 'reference_replaced')
   }
   assert.deepEqual(segmentDeps(staleTask, 0), {})
-  await assertStaleSubmitBlocked(base, 'jmg-jm008-stale-person', /人物.*重新确认/u)
   const versionBefore = staleTask.version
   const reconfirm = await reconfirmJmReferences(base)
   assert.equal(reconfirm.changed, true)
@@ -193,7 +194,6 @@ function assertWardrobeRemovalDeps(
 }
 
 async function assertReconfirmRejectedWhileRemoved(base: GenerationBase, version: number): Promise<void> {
-  await assertStaleSubmitBlocked(base, 'jmg-jm008-stale-removed', /移除|重新绑定/u)
   const rejected = await sendReconfirmJmReferences(base, version)
   assertJmError(rejected, base.group, 409, 'JM_GENERATION_REFERENCE_INVALID')
   assert.match(errorMessage(rejected), /移除|重新绑定/u)
@@ -280,7 +280,6 @@ async function replaceProductAndReconfirm(
   }
   assert.equal(spentBefore, staleTask.spent)
   assert.deepEqual(await readBudget(base), budgetBefore)
-  await assertStaleSubmitBlocked(base, 'jmg-jm008-stale-product', /产品.*重新确认/u)
   const reconfirm = await reconfirmJmReferences(base)
   assert.equal(reconfirm.changed, true)
   assert.deepEqual(reconfirm.confirmed_segment_indexes, [1, 2])
@@ -321,34 +320,6 @@ function assertSecondAttemptReferences(
   assert.equal(tailRef.digest, tail.cache!.image_sha256)
   assert.equal(tailRef.mediaType, 'image/png')
   assert.ok(tailRef.platformVersionId.length > 0)
-}
-
-function assertSecondRequestMatches(base: GenerationBase, attempt: GenerationAttemptView): void {
-  const body = invocationSubmitBodies(base).at(-1)!
-  assertNormalizedGenerationParameters(body.parameters as Record<string, unknown>, true)
-  const generation = (
-    body.input as {
-      generation: {
-        resolution: string
-        aspectRatio: string
-        references: { role: string; sample: { assetVersionId: string; digest: string; mediaType: string } }[]
-      }
-    }
-  ).generation
-  assert.equal(generation.resolution, '480p')
-  assert.equal(generation.aspectRatio, '9:16')
-  assert.deepEqual(
-    generation.references,
-    attempt.references.map((reference) => ({
-      role: reference.role,
-      sample: {
-        assetVersionId: reference.platformVersionId,
-        digest: reference.digest,
-        mediaType: reference.mediaType,
-      },
-    })),
-  )
-  assert.equal(submitOperations(base), 2)
 }
 
 async function assertSecondPersistence(
@@ -394,14 +365,44 @@ async function generateSecondNarration(
 }
 
 export async function runNarrationReferenceScenario(env: ApiHttpTestEnvironment): Promise<void> {
+  for (const role of ['person', 'product', 'wardrobe'] as const) await staleBeforeFirst(env, role)
   const base = await narrationBase(env, 'jm008-narr-refs', { segments: NARRATION_SEGMENTS })
   const initial = await uploadInitialReferences(base)
-  const { tail } = await generateAndConfirmFirstNarration(base, initial)
   const person = await replacePersonAndReconfirm(base, initial.person)
   const wardrobe = await removeAndRebindWardrobe(base, initial.wardrobe)
   const product = await replaceProductAndReconfirm(base, initial.product)
   const refs: ReferenceSet = { person, product, wardrobe }
+  const { tail } = await generateAndConfirmFirstNarration(base, refs)
+  await assertFrozenReferenceProtection(base, 1)
   await generateSecondNarration(base, refs, tail)
   await assertFrozenReferenceProtection(base)
   await assertReconfirmIsolation(base)
+  await assertRestartEditable(base, env)
+}
+
+async function staleBeforeFirst(env: ApiHttpTestEnvironment, role: 'person' | 'product' | 'wardrobe') {
+  const base = await narrationBase(env, 'jm008-stale-' + role, { segments: NARRATION_SEGMENTS })
+  const refs = await uploadInitialReferences(base)
+  if (role === 'wardrobe') {
+    assert.equal((await removeJmReference(base, role)).status, 200)
+  } else if (role === 'person') {
+    await uploadJmReference(base, role, {
+      fileName: '人物B.mp4',
+      contentType: 'video/mp4',
+      bytes: syntheticVideo({ width: 720, height: 1280, seconds: 3, color: 'teal' }),
+      crop: PERSON_CROP,
+    })
+  } else {
+    await uploadJmReference(base, role, {
+      fileName: '产品B.png',
+      contentType: 'image/png',
+      bytes: syntheticPng(800, 600, [20, 170, 110]),
+      crop: { x: 40, y: 30, width: 300, height: 220 },
+    })
+  }
+  await generateAndConfirmFirstNarration(base, refs)
+  if (role === 'person') await assertStaleSubmitBlocked(base, 'jmg-jm008-stale-person', /人物.*重新确认/u)
+  if (role === 'product') await assertStaleSubmitBlocked(base, 'jmg-jm008-stale-product', /产品.*重新确认/u)
+  if (role === 'wardrobe') await assertStaleSubmitBlocked(base, 'jmg-jm008-stale-removed', /移除|重新绑定/u)
+  else await assertConfirmationBoundary(base, env, role, refs[role].processed.platform_version_id)
 }

@@ -1,3 +1,4 @@
+import { archivedBudgetReader } from './jm-store-rounds.js'
 import { hydrateTasks } from './jm-budget-hydrate.js'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
@@ -161,7 +162,7 @@ export function generationLockOperations(
         const task = row ? toJmTaskRecord(row as Row) : null
         if (task) {
           storedGenerationState(task.generationState)
-          await hydrateTasks(budgetClient, [task])
+          await hydrateTasks(budgetClient, [task], archivedBudgetReader(transaction))
         }
         const tx: JmTaskGenerationTx = {
           async readTask() {
@@ -170,14 +171,14 @@ export function generationLockOperations(
           async saveGenerationState(state, now) {
             if (!task) throw new JmStoreConflictError('task_not_found')
             const saved = await saveGeneration(transaction, task, scope, state, now)
-            await hydrateTasks(budgetClient, [saved])
+            await hydrateTasks(budgetClient, [saved], archivedBudgetReader(transaction))
             return saved
           },
           async activateGeneratedSegment(input) {
             if (!task) throw new JmStoreConflictError('task_not_found')
             if (input.taskId !== taskId) throw new JmStoreConflictError('generation_conflict')
             const activated = await activateSegment(transaction, input, task, dbNull)
-            await hydrateTasks(budgetClient, [activated.task])
+            await hydrateTasks(budgetClient, [activated.task], archivedBudgetReader(transaction))
             return activated
           },
         }

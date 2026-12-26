@@ -53,7 +53,7 @@ function parseStateHeader(
 
 function parseStateCore(body: JsonRecord): ReferenceState | undefined {
   const header = parseStateHeader(body)
-  if (!header) return undefined
+  if (!header || (body.locked !== undefined && typeof body.locked !== 'boolean')) return undefined
   const references = parseReferenceMap(body.references)
   const firstSegmentWardrobe = parseFirstSegmentWardrobe(body.first_segment_wardrobe)
   const pending = parseIndexListFields(body, ['pending_reconfirm_segment_indexes'] as const)
@@ -63,6 +63,7 @@ function parseStateCore(body: JsonRecord): ReferenceState | undefined {
   return {
     taskId: header.taskId,
     taskVersion: header.taskVersion,
+    locked: body.locked === true,
     references,
     firstSegmentWardrobe,
     pendingReconfirmSegmentIndexes: pending.pending_reconfirm_segment_indexes,

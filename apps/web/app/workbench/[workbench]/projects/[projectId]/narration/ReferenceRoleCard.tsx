@@ -26,6 +26,7 @@ type RoleCardProps = {
   previewUrl: string | undefined
   error: string | null
   disabled: boolean
+  previewDisabled: boolean
   crop: ReferenceCropDraft
   trim?: ReferenceTrimDraft | undefined
   file: File | undefined
@@ -165,6 +166,7 @@ function RoleBindActions(props: {
   role: ReferenceRole
   view: ReferenceView | null
   disabled: boolean
+  previewDisabled: boolean
   attachVersion: string
   onAttachVersionChange: (value: string) => void
   onAttach: () => void
@@ -209,7 +211,7 @@ function RoleBindActions(props: {
         className={styles.ghostButton}
         type="button"
         data-testid={`jm-ref-${role}-preview`}
-        disabled={disabled || !active}
+        disabled={props.previewDisabled || !active}
         onClick={onPreview}
       >
         预览{label}参考
@@ -280,6 +282,7 @@ export function RoleCard(props: RoleCardProps) {
         role={role}
         view={view}
         disabled={disabled}
+        previewDisabled={props.previewDisabled}
         attachVersion={attachVersion}
         onAttachVersionChange={props.onAttachVersionChange}
         onAttach={props.onAttach}

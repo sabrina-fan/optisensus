@@ -63,7 +63,12 @@ async function uploadProductViaUi(page: Page): Promise<void> {
   })
 }
 
-async function submitBlockedSecondSegment(page: Page, taskId: string): Promise<void> {
+async function submitBlockedSecondSegment(
+  page: Page,
+  taskId: string,
+  expectedCode: 'JM_SEGMENT_REVIEW_REQUIRED' | 'JM_GENERATION_REFERENCE_INVALID',
+): Promise<void> {
+  const reason = expectedCode === 'JM_SEGMENT_REVIEW_REQUIRED' ? '复核确认' : '重新确认'
   const responsePromise = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
@@ -73,10 +78,10 @@ async function submitBlockedSecondSegment(page: Page, taskId: string): Promise<v
   const response = await responsePromise
   expect(response.status()).toBe(409)
   const body = (await response.json()) as { code?: string; message?: string }
-  expect(body.code).toBe('JM_GENERATION_REFERENCE_INVALID')
-  expect(body.message).toContain('重新确认')
+  expect(body.code).toBe(expectedCode)
+  expect(body.message).toContain(reason)
   await expect(page.getByTestId('narration-generation-notice')).toHaveAttribute('data-tone', 'error')
-  await expect(page.getByTestId('narration-generation-notice')).toContainText('重新确认')
+  await expect(page.getByTestId('narration-generation-notice')).toContainText(reason)
 }
 
 async function reconfirmThroughUi(
@@ -194,10 +199,33 @@ async function createAndPrepareReferenceTask(page: Page, services: NarrationWebS
   await expect(page.getByTestId('jm-ref-person-status')).toHaveText('已绑定 r1')
   await uploadProductViaUi(page)
   await expect(page.getByTestId('jm-ref-product-status')).toHaveText('已绑定 r1')
-  const panel = page.getByTestId('narration-generation-panel')
-  const attempt1 = await submitFirstNarrationSegment(page, services, taskId, panel)
-  await extractTailFrameForSecondSegment(page, services, taskId, panel, attempt1)
   return taskId
+}
+
+function submitCount(services: NarrationWebServices): number {
+  return services.simulator.operations.filter((operation) => operation.kind === 'submit').length
+}
+
+async function generationEffects(services: NarrationWebServices, taskId: string) {
+  return {
+    spent: (await getTaskViaApi(services, taskId)).spent,
+    budget: await getBudgetViaApi(services, taskId),
+    attempts: (await getGenerationViaApi(services, taskId)).attempts,
+    reviews: (await getSegmentReviewsViaApi(services, taskId)).segments,
+    submits: submitCount(services),
+  }
+}
+
+async function assertReferencesLocked(page: Page): Promise<void> {
+  await expect(page.getByTestId('jm-reference-locked')).toContainText('重新制作')
+  for (const role of ['person', 'product', 'wardrobe']) {
+    for (const action of ['input', 'upload', 'attach-version', 'attach', 'remove']) {
+      await expect(page.getByTestId(`jm-ref-${role}-${action}`)).toBeDisabled()
+    }
+  }
+  await expect(page.getByTestId('jm-ref-person-preview')).toBeEnabled()
+  await expect(page.getByTestId('jm-ref-product-preview')).toBeEnabled()
+  await expect(page.getByTestId('narration-task-restart')).toBeEnabled()
 }
 
 export async function runGenerationReferenceReconfirmWebScenario(
@@ -206,9 +234,11 @@ export async function runGenerationReferenceReconfirmWebScenario(
 ): Promise<string> {
   const taskId = await createAndPrepareReferenceTask(page, services)
   const taskBefore = await getTaskViaApi(services, taskId)
-  const budgetBefore = await getBudgetViaApi(services, taskId)
-  const generationBefore = await getGenerationViaApi(services, taskId)
-  const reviewsBefore = await getSegmentReviewsViaApi(services, taskId)
+  const before = await generationEffects(services, taskId)
+  assert.equal(before.spent, 0)
+  assert.deepEqual(before.attempts, [])
+  const original = recordAt(recordAt(await getReferenceStateApi(services, taskId), 'references'), 'person')
+  await expect(page.getByTestId('jm-ref-person-input')).toBeEnabled()
   await uploadPersonViaUi(page, 'gold')
   await expect(page.getByTestId('jm-ref-person-status')).toHaveText('已绑定 r2')
   await expect(page.getByTestId('jm-reference-reconfirm-status')).toContainText('待重新确认分段：第 2 段')
@@ -217,21 +247,34 @@ export async function runGenerationReferenceReconfirmWebScenario(
   assert.deepEqual(staleState.pending_reconfirm_segment_indexes, [1])
   const taskAfter = await getTaskViaApi(services, taskId)
   assert.equal(taskAfter.version, Number(taskBefore.version) + 1)
-  assert.equal(taskAfter.spent, taskBefore.spent)
-  assert.deepEqual(await getBudgetViaApi(services, taskId), budgetBefore)
-  assert.deepEqual((await getGenerationViaApi(services, taskId)).attempts, generationBefore.attempts)
-  assert.deepEqual((await getSegmentReviewsViaApi(services, taskId)).segments, reviewsBefore.segments)
+  const updated = recordAt(recordAt(staleState, 'references'), 'person')
+  const processed = recordAt(updated, 'processed')
+  assert.notEqual(processed.platform_version_id, recordAt(original, 'processed').platform_version_id)
+  assert.deepEqual(await generationEffects(services, taskId), before)
   await page.getByTestId('jm-reference-reconfirm').scrollIntoViewIfNeeded()
   await services.screenshot(page, '10-reference-reconfirm-stale.png')
   await captureElement(page, services, 'jm-reference-reconfirm', '10-reference-reconfirm-stale-focus.png')
 
   await expect(page.getByTestId('narration-generation-submit-2')).toBeEnabled()
-  await submitBlockedSecondSegment(page, taskId)
-  assert.deepEqual((await getGenerationViaApi(services, taskId)).attempts, generationBefore.attempts)
-  assert.deepEqual(await getBudgetViaApi(services, taskId), budgetBefore)
+  // 口播先校验首段确认和尾帧，再校验后段参考。
+  await submitBlockedSecondSegment(page, taskId, 'JM_SEGMENT_REVIEW_REQUIRED')
+  assert.deepEqual(await generationEffects(services, taskId), before)
+  const panel = page.getByTestId('narration-generation-panel')
+  const attempt1 = await submitFirstNarrationSegment(page, services, taskId, panel)
+  await assertReferencesLocked(page)
+  await extractTailFrameForSecondSegment(page, services, taskId, panel, attempt1)
+  const ready = await generationEffects(services, taskId)
+  assert.equal(ready.submits, before.submits + 1)
+  const first = await getTaskViaApi(services, taskId)
+  const tail = recordAt(recordAt(first, 'tail_frame'), 'cache')
+  await expect(page.getByTestId('jm-reference-reconfirm-button')).toBeEnabled()
+  await submitBlockedSecondSegment(page, taskId, 'JM_GENERATION_REFERENCE_INVALID')
+  assert.deepEqual(await generationEffects(services, taskId), ready)
   assert.deepEqual((await getReferenceStateApi(services, taskId)).pending_reconfirm_segment_indexes, [1])
 
-  await reconfirmThroughUi(page, taskId, Number(taskAfter.version))
+  await reconfirmThroughUi(page, taskId, Number(first.version))
+  await assertReferencesLocked(page)
+  assert.deepEqual(await generationEffects(services, taskId), ready)
   const confirmedState = await getReferenceStateApi(services, taskId)
   assert.deepEqual(confirmedState.pending_reconfirm_segment_indexes, [])
   await page.getByTestId('jm-reference-reconfirm').scrollIntoViewIfNeeded()
@@ -239,7 +282,10 @@ export async function runGenerationReferenceReconfirmWebScenario(
   await captureElement(page, services, 'jm-reference-reconfirm', '11-reference-reconfirmed-focus.png')
 
   await expect(page.getByTestId('narration-generation-submit-2')).toBeEnabled()
-  await submitSecondAndAssertReferences(page, services, taskId)
+  const second = await submitSecondAndAssertReferences(page, services, taskId)
+  assert.equal(second.references[0]!.platformVersionId, processed.platform_version_id)
+  assert.equal(second.references[3]!.digest, tail.image_sha256)
+  assert.equal(submitCount(services), before.submits + 2)
   await expect(page.getByTestId('narration-generation-reference-trace-2')).toBeVisible()
   await page.getByTestId('narration-generation-reference-trace-2').scrollIntoViewIfNeeded()
   await services.screenshot(page, '12-reference-generated.png')

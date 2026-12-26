@@ -1,3 +1,4 @@
+import { withEditableReferences } from './reference-binding-helpers.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { JmError, JmStoreConflictError } from './errors.js'
 import type { ReadyLibraryMedia } from './media.ops.js'
@@ -239,23 +240,30 @@ export async function updateTaskRecord(
   task: JmTaskRecord,
   input: UpdateTaskOpInput,
 ): Promise<AppliedTaskResult> {
-  const updated = await deps.store.updateTask({
-    taskId: task.id,
-    expectedVersion: input.expectedVersion,
-    scope: context.scope,
-    name: input.name,
-    script: input.script,
-    scene: input.scene,
-    speed: input.speed,
-    budget: input.budget,
-    ...timingUpdatePatch(input),
-    ...promptUpdatePatch(input),
-    ...tourUpdatePatch(input),
-    modelProfileKey: input.modelProfileKey,
-    modelConfigVersion: input.modelConfigVersion,
-    modelParameters: input.modelParameters,
-    now: deps.now(),
-  })
+  const styleChanged =
+    (input.shootingMode ?? task.shootingMode) !== task.shootingMode ||
+    (input.wardrobe ?? task.wardrobe) !== task.wardrobe
+  const userPlan = input.tour !== undefined && input.tour.source !== 'optimize_pending'
+  const write = () =>
+    deps.store.updateTask({
+      taskId: task.id,
+      expectedVersion: input.expectedVersion,
+      scope: context.scope,
+      name: input.name,
+      script: input.script,
+      scene: input.scene,
+      speed: input.speed,
+      budget: input.budget,
+      ...timingUpdatePatch(input),
+      ...promptUpdatePatch(input),
+      ...tourUpdatePatch(input),
+      modelProfileKey: input.modelProfileKey,
+      modelConfigVersion: input.modelConfigVersion,
+      modelParameters: input.modelParameters,
+      now: deps.now(),
+    })
+  const updated =
+    styleChanged || userPlan ? await withEditableReferences(deps, context, task, write) : await write()
   const media = await deps.store.taskMediaFor(updated.id, context.scope)
   return { task: updated, media }
 }

@@ -22,6 +22,8 @@ export {
 } from './reference-policy-crop.ts'
 export type { WardrobeRegionResult } from './reference-policy-crop.ts'
 export {
+  assertReferenceEditable,
+  referencesLocked,
   planFirstSegmentWardrobe,
   planReferenceChange,
   segmentDependency,

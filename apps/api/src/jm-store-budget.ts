@@ -1,3 +1,4 @@
+import { archivedBudgetReader } from './jm-store-rounds.js'
 import { hydrateTasks } from './jm-budget-hydrate.ts'
 import { JmStoreConflictError } from './jm/errors.ts'
 import { toJmTaskRecord } from './jm-store-records.ts'
@@ -19,7 +20,7 @@ export function budgetLockOperations(client: ConnectedBusinessClient, budgetClie
           })
           if (!row) return null
           const task = toJmTaskRecord(row)
-          await hydrateTasks(budgetClient, [task])
+          await hydrateTasks(budgetClient, [task], archivedBudgetReader(transaction))
           return task
         }
         const tx: JmTaskBudgetTx = {

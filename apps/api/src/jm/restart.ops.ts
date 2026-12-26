@@ -1,3 +1,4 @@
+import { withBudgetTaskLock } from './budget-settle.ops.js'
 import { randomUUID } from 'node:crypto'
 import { roundHalfEven, weightedCount } from './balanced-segments.js'
 import { JmError } from './errors.js'
@@ -247,6 +248,21 @@ export async function restartTaskOp(
   if (input.id !== null && input.id !== task.id) {
     throw new JmError('INVALID_JM_INPUT', '重新制作任务标识不匹配', 'invalid_jm_input')
   }
+  return withBudgetTaskLock(
+    deps,
+    context,
+    taskId,
+    async (_tx, latest) => restartLocked(deps, context, latest, input),
+    { lockGeneration: true },
+  )
+}
+
+async function restartLocked(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  input: RestartInput,
+): Promise<RestartOutcome> {
   const existing = await deps.store.roundByRequestKey(task.id, input.requestKey, context.scope)
   const media = await deps.store.taskMediaFor(task.id, context.scope)
   if (existing) {

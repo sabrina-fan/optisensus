@@ -240,6 +240,7 @@ export async function sendReferenceUpload(
     contentType: input.contentType,
     byteSize: input.bytes.length,
   })
+  if (created.status === 409) return { response: created, sha256: sha256Hex(input.bytes) }
   assert.equal(created.status, 201, `创建参考上传失败: ${created.text}`)
   const upload = (
     created.body as {

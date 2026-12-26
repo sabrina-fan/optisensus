@@ -50,7 +50,7 @@ function jmBudgetTransaction(
     updateReservationMetadata: (ledgerTaskKey, patch, now) =>
       updateJmReservationMetadata(transaction, ledgerTaskKey, patch, now),
     hydrateTask: async (task) => {
-      await hydrateTasks(transaction, [task])
+      await hydrateTasks(transaction, [task], 'projected')
       return task
     },
   }
