@@ -1,3 +1,4 @@
+import type { JmBeginTranscriptionStoreInput } from './jm-store-types.js'
 import { storedModelParameters } from './jm/task-policy.js'
 import {
   JM_WORKBENCH,
@@ -220,6 +221,25 @@ export function toJmTaskBenchmarkRecord(row: Row): JmTaskBenchmarkRecord {
   }
 }
 
+export function queuedFields(input: JmBeginTranscriptionStoreInput, dbNull: object) {
+  return {
+    id: input.id,
+    createdByUserId: input.createdByUserId,
+    status: 'queued',
+    profileKey: input.profileKey,
+    requestDigest: input.requestDigest ?? null,
+    profileDigest: input.profileDigest ?? null,
+    modelParameters: input.modelParameters,
+    transcribeModel: input.transcribeModel,
+    keywords: input.keywords,
+    platformTranscriptionId: null,
+    progress: input.progress,
+    error: dbNull,
+    completedAt: null,
+    updatedAt: input.now,
+  }
+}
+
 export function toJmTranscriptionRecord(row: Row): JmTranscriptionRecord {
   const timeline = nullableObject(row.timeline, 'timeline')
   return {
@@ -231,6 +251,8 @@ export function toJmTranscriptionRecord(row: Row): JmTranscriptionRecord {
     projectId: text(row, 'projectId'),
     status: statusValue(row.status),
     profileKey: optionalText(row, 'profileKey'),
+    requestDigest: optionalText(row, 'requestDigest'),
+    profileDigest: optionalText(row, 'profileDigest'),
     parameters: storedModelParameters(row.modelParameters),
     transcribeModel: transcribeModelValue(row.transcribeModel),
     keywords: text(row, 'keywords'),

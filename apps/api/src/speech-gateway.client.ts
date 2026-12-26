@@ -15,6 +15,7 @@ import {
   parseTranscriptionResponse,
   type SpeechSynthesisView,
   type SpeechTranscriptionView,
+  type SpeechSourceView,
 } from './mp-006-views.js'
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 import { failPlatformContentTypeIfDenied } from './platform-upstream-failures.js'
@@ -30,6 +31,10 @@ import {
 export type SpeechGatewayCaller = {
   readonly ownerNamespace: string
   readonly actorId: string
+}
+
+export type SpeechLookupInput = Omit<SpeechSubmitInput, 'source'> & {
+  readonly source: { readonly readGrant: SpeechSourceView }
 }
 
 type GatewayScope = 'speech.read' | 'speech.execute'
@@ -196,13 +201,35 @@ export class SpeechGatewayClient {
     input: SpeechSubmitInput,
     traceId: string,
   ): Promise<SpeechTranscriptionView> {
+    return this.transcriptionRequest(caller, input, traceId, false)
+  }
+
+  async lookupTranscription(
+    caller: SpeechGatewayCaller,
+    input: SpeechLookupInput,
+    traceId: string,
+  ): Promise<SpeechTranscriptionView> {
+    // 预算预检拒绝时传入的可能是完整提交，查单绝不转发临时授权。
+    const { objectVersion, sha256, byteSize } = input.source.readGrant
+    const source = { readGrant: { objectVersion, sha256, byteSize } }
+    return this.transcriptionRequest(caller, { ...input, source }, traceId, true)
+  }
+
+  private async transcriptionRequest(
+    caller: SpeechGatewayCaller,
+    input: SpeechSubmitInput | SpeechLookupInput,
+    traceId: string,
+    lookup: boolean,
+  ): Promise<SpeechTranscriptionView> {
     const context = this.contextOf(caller)
     const resolvedTrace = platformTraceId(traceId)
-    const result = await this.request('POST', MP006_PATHS.transcriptions, {
-      scope: 'speech.execute',
+    const path = lookup ? MP006_PATHS.transcriptions + '/lookup' : MP006_PATHS.transcriptions
+    const result = await this.request('POST', path, {
+      scope: lookup ? 'speech.read' : 'speech.execute',
       caller,
       traceId: resolvedTrace,
       body: {
+        ...input,
         contractVersion: MP006_CONTRACT.version,
         context: {
           clientId: context.config.clientId,
@@ -212,13 +239,10 @@ export class SpeechGatewayClient {
           actorId: caller.actorId,
           traceId: resolvedTrace,
         },
-        idempotencyKey: input.idempotencyKey,
-        source: input.source,
-        ...(input.normalization === undefined ? {} : { normalization: input.normalization }),
-        model: input.model,
       },
     })
-    const transcription = result.status === 202 ? parseTranscriptionResponse(result.payload) : undefined
+    const transcription =
+      result.status === (lookup ? 200 : 202) ? parseTranscriptionResponse(result.payload) : undefined
     if (transcription === undefined) responseInvalid()
     return transcription
   }

@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from 'node:util'
 import { Inject, Injectable } from '@nestjs/common'
-import { accessFail } from './access-policy.js'
+import { AccessError, accessFail } from './access-policy.js'
 import {
   BudgetedCallService,
   invocationStatusIsTerminal,
@@ -30,7 +31,7 @@ import {
   type PlatformGatewayScope,
   type SpeechGatewayApi,
 } from './platform-gateway-types.js'
-import type { SpeechGatewayCaller } from './speech-gateway.client.js'
+import type { SpeechGatewayCaller, SpeechLookupInput } from './speech-gateway.client.js'
 
 export type { ModelGatewayApi, PlatformGatewayScope, SpeechGatewayApi } from './platform-gateway-types.js'
 
@@ -224,6 +225,7 @@ export class PlatformGatewayService {
     input: {
       readonly idempotencyKey: string
       readonly model: Pick<ModelInvocationInput, 'purpose' | 'profileKey'>
+      readonly lookup?: () => Promise<T>
       readonly submit: (
         client: SpeechGatewayClient,
         effective: SpeechGatewayCaller,
@@ -234,20 +236,31 @@ export class PlatformGatewayService {
     const effective = this.callerOfBound(bound, caller)
     const client = this.speechClient()
     const trace = this.traceOf(traceId)
-    const handle = await this.budgeted.reserve({
-      scope: bound.scope,
-      userId: effective.actorId,
-      taskKind: 'speech',
-      resolveModel: () => authorizedBudgetModel(this.modelClient(), effective, input.model, trace),
-      operation: input.model.purpose,
-      idempotencyKey: input.idempotencyKey,
-    })
+    let handle: BudgetedCallHandle
+    try {
+      handle = await this.budgeted.reserve({
+        scope: bound.scope,
+        userId: effective.actorId,
+        taskKind: 'speech',
+        resolveModel: () => authorizedBudgetModel(this.modelClient(), effective, input.model, trace),
+        operation: input.model.purpose,
+        idempotencyKey: input.idempotencyKey,
+      })
+    } catch (error) {
+      if (input.lookup && error instanceof AccessError && [403, 404, 409, 502, 503].includes(error.status))
+        return input.lookup()
+      throw error
+    }
     let view: T
     try {
       view = await input.submit(client, effective, trace)
     } catch (error) {
       // 本次重放被拒绝不能否定之前已受理的原单。
-      if (handle.reservations.some((r) => r.metadata?.speechOrder || r.usageId || r.executionId)) throw error
+      if (
+        input.lookup ||
+        handle.reservations.some((r) => r.metadata?.speechOrder || r.usageId || r.executionId)
+      )
+        throw error
       return bound.onSubmitError(handle, error)
     }
     await this.budgeted.reconcileSpeech({
@@ -283,12 +296,47 @@ export class PlatformGatewayService {
     return view
   }
 
+  private async lookupTranscription(
+    bound: SpeechBound,
+    caller: SpeechGatewayCaller,
+    input: SpeechLookupInput,
+    traceId: string,
+  ) {
+    const effective = this.callerOfBound(bound, caller)
+    if (!effective.actorId || effective.actorId !== bound.userId)
+      accessFail('SPEECH_ACCESS_DENIED', '无权访问语音转写', 403, 'speech_access_denied')
+    const trace = this.traceOf(traceId)
+    const client = this.speechClient()
+    const view = await client.lookupTranscription(effective, input, trace)
+    const source = input.source.readGrant
+    if (
+      view.purpose !== input.model.purpose ||
+      view.profileKey !== input.model.profileKey ||
+      !isDeepStrictEqual(view.parameters, input.model.parameters) ||
+      view.source.objectVersion !== source.objectVersion ||
+      view.source.sha256 !== source.sha256 ||
+      view.source.byteSize !== source.byteSize
+    ) {
+      accessFail('PLATFORM_RESPONSE_INVALID', '转写回执与原请求不符', 502, 'speech_receipt_mismatch')
+    }
+    await this.budgeted.reconcileSpeech({
+      scope: bound.scope,
+      replay: { userId: effective.actorId, idempotencyKey: input.idempotencyKey },
+      view,
+      readDetail: (usageId) => client.getUsageDetail(effective, usageId, trace),
+    })
+    return view
+  }
+
   private boundedSpeechApi(bound: SpeechBound): SpeechGatewayApi {
     return {
-      submitTranscription: (caller, input, traceId) =>
+      lookupTranscription: (caller, input, traceId) =>
+        this.lookupTranscription(bound, caller, input, traceId),
+      submitTranscription: (caller, input, traceId, recovery) =>
         this.submitSpeechOperation(bound, caller, traceId, {
           idempotencyKey: input.idempotencyKey,
           model: input.model,
+          ...(recovery && { lookup: () => this.lookupTranscription(bound, caller, input, traceId) }),
           submit: (client, effective, trace) => client.submitTranscription(effective, input, trace),
         }),
       getTranscription: (caller, id, traceId) =>

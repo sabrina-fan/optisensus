@@ -1,6 +1,4 @@
 export type SimSpeechSource = {
-  readonly url: string
-  readonly expiresAt: string
   readonly sha256: string
   readonly byteSize: number
   readonly objectVersion: string

@@ -1,6 +1,10 @@
 import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
-import { toJmTaskBenchmarkRecord, toJmTranscriptionRecord } from './jm-store-transcription-records.js'
+import {
+  queuedFields,
+  toJmTaskBenchmarkRecord,
+  toJmTranscriptionRecord,
+} from './jm-store-transcription-records.js'
 import { dateValue, toJmTaskRecord } from './jm-store-records.js'
 import { insertReleaseOutbox, lockTaskMedia } from './jm-store-outbox.js'
 import { appendScriptBackup, isActiveTranscription } from './jm/transcription-policy.js'
@@ -146,23 +150,6 @@ async function completeBenchmarkTransaction(
     })
   }
   return requiredRow(await transaction.jmTaskBenchmark.findUnique({ where: { id: input.uploadId } }))
-}
-
-function queuedFields(input: JmBeginTranscriptionStoreInput, dbNull: object) {
-  return {
-    id: input.id,
-    createdByUserId: input.createdByUserId,
-    status: 'queued',
-    profileKey: input.profileKey,
-    modelParameters: input.modelParameters,
-    transcribeModel: input.transcribeModel,
-    keywords: input.keywords,
-    platformTranscriptionId: null,
-    progress: input.progress,
-    error: dbNull,
-    completedAt: null,
-    updatedAt: input.now,
-  }
 }
 
 async function reactivateTranscription(

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   SimHttpError,
@@ -53,28 +54,52 @@ function newRecord(
   }
 }
 
+function semantics({
+  purpose,
+  profileKey,
+  parameters,
+  normalization,
+  source,
+}: ParsedSubmitBase | SimSpeechRecord) {
+  return { purpose, profileKey, parameters, normalization, source }
+}
+
+function requireOriginal(
+  saved: SimSpeechRecord | undefined,
+  parsed: ParsedSubmitBase,
+  claims: SimRequestClaims,
+) {
+  if (!saved || saved.ownerNamespace !== claims.ownerNamespace || saved.actorId !== claims.actorId)
+    throw new SimHttpError(404, 'SPEECH_NOT_FOUND')
+  if (!isDeepStrictEqual(semantics(saved), semantics(parsed)))
+    throw new SimHttpError(409, 'SPEECH_IDEMPOTENCY_CONFLICT')
+  return saved
+}
+
 async function handleSubmit(
   state: SimulatorState,
   request: IncomingMessage,
   response: ServerResponse,
   record: SimRequestRecord,
 ): Promise<void> {
-  const claims = authenticate(request, state, 'speech.execute')
+  const reading = record.path === '/v1/speech/transcriptions/lookup'
+  const claims = authenticate(request, state, reading ? 'speech.read' : 'speech.execute')
   record.claims = claims
   const traceId = traceOf(record)
   const body = await readJson(request)
   record.body = body
-  const parsed = parseSubmitBase(body, ['normalization'])
+  const parsed = parseSubmitBase(body, ['normalization'], reading)
   assertContextMatches(parsed.context, claims, traceId)
   const key = recordKey(claims, parsed.idempotencyKey)
   const existingId = state.speech.idempotency.get(key)
   let saved = existingId === undefined ? undefined : state.speech.records.get(existingId)
-  if (saved === undefined) {
+  if (reading) saved = requireOriginal(saved, parsed, claims)
+  else if (saved === undefined) {
     saved = newRecord(state, claims, parsed, new Date().toISOString())
     state.speech.records.set(saved.id, saved)
     state.speech.idempotency.set(key, saved.id)
   }
-  sendJson(response, 202, {
+  sendJson(response, reading ? 200 : 202, {
     contractVersion: VERSION,
     traceId,
     transcription: speechView(saved, state.speech),
@@ -235,7 +260,7 @@ async function routeSpeech(ctx: SpeechRouteInput): Promise<void> {
     await handleAnalysisSimulatorRequest(state, request, response, url, record)
     return
   }
-  if (url.pathname === '/v1/speech/transcriptions') {
+  if (url.pathname === '/v1/speech/transcriptions' || url.pathname === '/v1/speech/transcriptions/lookup') {
     requireMethod(method, 'POST')
     await handleSubmit(state, request, response, record)
     return

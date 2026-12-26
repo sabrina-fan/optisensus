@@ -183,6 +183,8 @@ export type JmBeginTranscriptionStoreInput = {
   taskId: string
   scope: JmProjectScope
   profileKey: string
+  requestDigest?: string
+  profileDigest?: string
   modelParameters: JmJsonObject
   transcribeModel: JmTranscribeModel
   keywords: string

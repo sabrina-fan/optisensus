@@ -360,6 +360,8 @@ export type JmTranscriptionRecord = {
   projectId: string
   status: JmTranscriptionStatus
   profileKey: string | null
+  requestDigest: string | null
+  profileDigest: string | null
   parameters: JmJsonObject
   transcribeModel: JmTranscribeModel
   keywords: string

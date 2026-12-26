@@ -11,7 +11,8 @@ export const SPEECH_KEY = KEY
 export const SPEECH_VOICE = /^[A-Za-z0-9._:-]{1,128}$/u
 const SHA256 = /^[0-9a-f]{64}$/u
 const CONTEXT_KEYS = ['clientId', 'environment', 'tenantId', 'namespace', 'actorId', 'traceId']
-const GRANT_KEYS = ['url', 'expiresAt', 'sha256', 'byteSize', 'objectVersion']
+const ASSET_KEYS = ['sha256', 'byteSize', 'objectVersion']
+const GRANT_KEYS = ['url', 'expiresAt', ...ASSET_KEYS]
 
 export type ParsedSubmitBase = {
   readonly context: Record<string, string>
@@ -79,19 +80,24 @@ function parseNormalization(value: unknown): SimSpeechNormalization {
   return { sampleRate, channels }
 }
 
-function parseGrant(value: unknown): SimSpeechSource {
-  if (!isRecord(value) || !exactKeys(value, GRANT_KEYS)) invalid()
-  const url = text(value.url)
-  const expiresAt = text(value.expiresAt)
-  if (Number.isNaN(Date.parse(expiresAt))) invalid()
+function parseGrant(value: unknown, lookup: boolean): SimSpeechSource {
+  if (!isRecord(value) || !exactKeys(value, lookup ? ASSET_KEYS : GRANT_KEYS)) invalid()
+  if (!lookup) {
+    text(value.url)
+    if (Number.isNaN(Date.parse(text(value.expiresAt)))) invalid()
+  }
   const sha256 = pattern(value.sha256, SHA256)
   const byteSize = value.byteSize
   if (typeof byteSize !== 'number' || !Number.isSafeInteger(byteSize) || byteSize < 1) invalid()
   const objectVersion = text(value.objectVersion)
-  return { url, expiresAt, sha256, byteSize, objectVersion }
+  return { sha256, byteSize, objectVersion }
 }
 
-export function parseSubmitBase(body: unknown, optional: readonly string[]): ParsedSubmitBase {
+export function parseSubmitBase(
+  body: unknown,
+  optional: readonly string[],
+  lookup = false,
+): ParsedSubmitBase {
   if (
     !isRecord(body) ||
     !exactKeys(body, ['contractVersion', 'context', 'idempotencyKey', 'source', 'model'], optional) ||
@@ -102,7 +108,7 @@ export function parseSubmitBase(body: unknown, optional: readonly string[]): Par
   const context = parseContext(body.context)
   const idempotencyKey = pattern(body.idempotencyKey, KEY)
   if (!isRecord(body.source) || !exactKeys(body.source, ['readGrant'])) invalid()
-  const source = parseGrant(body.source.readGrant)
+  const source = parseGrant(body.source.readGrant, lookup)
   const normalization = parseNormalization(body.normalization)
   if (!isRecord(body.model) || !exactKeys(body.model, ['purpose', 'profileKey', 'parameters'])) {
     invalid()

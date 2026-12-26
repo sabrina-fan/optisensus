@@ -1297,6 +1297,8 @@ model JmTranscription {
   projectId             String    @map("project_id")
   status                String    @default("queued")
   profileKey            String?   @map("profile_key")
+  requestDigest         String?   @map("request_digest")
+  profileDigest         String?   @map("profile_digest")
   modelParameters       Json      @map("model_parameters")
   transcribeModel       String    @default("medium") @map("transcribe_model")
   keywords              String    @default("")

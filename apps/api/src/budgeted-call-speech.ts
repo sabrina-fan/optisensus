@@ -1,4 +1,4 @@
-import { groupHandle } from './budgeted-call-reconcile.js'
+import { callTaskIdOf, groupHandle } from './budgeted-call-reconcile.js'
 import type { BudgetedCallHandle, BudgetedCallScope, UsageDetailReader } from './budgeted-call-types.ts'
 import { errorCode } from './budgeted-call-errors.js'
 import type { TaskCallBudgetStore } from './task-budget-call-ops.ts'
@@ -18,6 +18,7 @@ function subject(view: SpeechResult) {
 export type SpeechObservation = {
   scope: BudgetedCallScope
   view: SpeechResult
+  replay?: { userId: string; idempotencyKey: string }
   submitted?: BudgetedCallHandle
   requestedId?: string
   readDetail: UsageDetailReader
@@ -34,6 +35,10 @@ async function originalOrder(store: SpeechStore, input: SpeechObservation) {
     orderKey: `${kind}:${id}`,
     purpose: view.purpose,
     usageId: view.usageId,
+    ...(input.replay && {
+      submittedTaskId: callTaskIdOf({ ...input.replay, scope, taskKind: 'speech', operation: view.purpose }),
+      replayUserId: input.replay.userId,
+    }),
     ...(submitted && { submittedTaskId: submitted.taskId }),
   })
   const first = rows[0]

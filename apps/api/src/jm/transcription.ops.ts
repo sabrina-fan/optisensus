@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { isDeepStrictEqual } from 'node:util'
+import { requestDigestOf } from '../observability-digest.ts'
 import { AccessError, accessFail } from '../access-policy.ts'
+import type { ModelCapabilityView } from '../mp-005-views.ts'
 import type { SpeechTranscriptionView } from '../mp-006-views.ts'
 import { JmError } from './errors.ts'
 import { callerOf, requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
@@ -43,17 +44,26 @@ export type TranscriptionState = {
   benchmark: JmBenchmarkView | null
 }
 
-async function resolveSpeechModel(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  input: TranscribeInput,
-): Promise<{ profileKey: string; parameters: JmJsonObject }> {
+function profileDigest({ provider, modelId, configVersion, parameters }: ModelCapabilityView) {
+  return requestDigestOf({ provider, modelId, configVersion, parameters })
+}
+
+async function speechProfile(deps: JmOperationDeps, context: JmProjectContext, key: string | null) {
   const profiles = await deps.models.listCapabilities(
     callerOf(context),
     { purpose: JM_SPEECH_PURPOSE },
     deps.traceId,
   )
-  const profile = profiles.find((entry) => entry.profileKey === input.modelProfileKey)
+  const matches = profiles.filter((entry) => entry.profileKey === key && entry.purpose === JM_SPEECH_PURPOSE)
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+async function resolveSpeechModel(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  input: TranscribeInput,
+): Promise<{ profileKey: string; parameters: JmJsonObject; digest: string }> {
+  const profile = await speechProfile(deps, context, input.modelProfileKey)
   if (!profile) throw new JmError('JM_MODEL_NOT_FOUND', '所选语音模型不存在或尚未发布')
   const unavailable = modelAvailabilityError(profile)
   if (unavailable) throw unavailable
@@ -62,14 +72,14 @@ async function resolveSpeechModel(
     keywords: input.keywords,
   })
   if (!merged.ok) throw new JmError('JM_MODEL_PARAMETERS_INVALID', merged.message, 'invalid_jm_input')
-  return { profileKey: profile.profileKey, parameters: merged.value }
+  return { profileKey: profile.profileKey, parameters: merged.value, digest: profileDigest(profile) }
 }
 
 async function transferGrantFor(
   deps: JmOperationDeps,
   context: JmProjectContext,
   versionId: string,
-): Promise<{ url: string; expiresAt: string; versionId: string }> {
+): Promise<{ url: string; expiresAt: string }> {
   const grant = await deps.platform.issueReadGrant(callerOf(context), versionId, 'transfer')
   const valid =
     grant.versionId === versionId &&
@@ -80,7 +90,7 @@ async function transferGrantFor(
   if (!valid) {
     accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_grant_mismatch')
   }
-  return { url: grant.url, expiresAt: grant.expiresAt, versionId: grant.versionId }
+  return { url: grant.url, expiresAt: grant.expiresAt }
 }
 
 function statusAfterSubmit(view: SpeechTranscriptionView): JmTranscriptionStatus {
@@ -105,6 +115,20 @@ function progressAfterSubmit(
 // 旧记录使用未落库的随机键，不能为它们猜测新键。
 const ATTEMPT_PREFIX = 'jmtx2_'
 
+async function requiresLookup(deps: JmOperationDeps, context: JmProjectContext, row: JmTranscriptionRecord) {
+  // 旧记录可还原原键和提交内容，但无法证明档案仍是原版本。
+  if (!row.requestDigest || !row.profileDigest) return true
+  try {
+    const profile = await speechProfile(deps, context, row.profileKey)
+    return (
+      !profile || modelAvailabilityError(profile) !== null || profileDigest(profile) !== row.profileDigest
+    )
+  } catch (error) {
+    if (error instanceof AccessError && [502, 503].includes(error.status)) return true
+    throw error
+  }
+}
+
 function canRecover(row: JmTranscriptionRecord, context: JmProjectContext) {
   return (
     row.status === 'queued' &&
@@ -126,30 +150,33 @@ async function submitSpeechRequest(
   deps: JmOperationDeps,
   context: JmProjectContext,
   row: JmTranscriptionRecord,
+  initial: boolean,
   transfer: { benchmark: { byteSize: number }; versionId: string; sha256: string },
 ): Promise<SpeechTranscriptionView> {
   if (!row.profileKey) throw new JmError('JM_MODEL_NOT_FOUND', '转写模型不存在')
+  const caller = callerOf(context)
+  const readGrant = {
+    objectVersion: transfer.versionId,
+    sha256: transfer.sha256,
+    byteSize: transfer.benchmark.byteSize,
+  }
+  const request = {
+    idempotencyKey: `jm-${row.id.split(':')[0]}`,
+    model: {
+      purpose: JM_SPEECH_PURPOSE,
+      profileKey: row.profileKey,
+      parameters: row.parameters,
+    },
+  }
+  if (!initial && (await requiresLookup(deps, context, row))) {
+    return deps.speech.lookupTranscription(caller, { ...request, source: { readGrant } }, deps.traceId)
+  }
   const grant = await transferGrantFor(deps, context, transfer.versionId)
   return deps.speech.submitTranscription(
-    callerOf(context),
-    {
-      idempotencyKey: `jm-${row.id.split(':')[0]}`,
-      source: {
-        readGrant: {
-          url: grant.url,
-          expiresAt: grant.expiresAt,
-          sha256: transfer.sha256,
-          byteSize: transfer.benchmark.byteSize,
-          objectVersion: grant.versionId,
-        },
-      },
-      model: {
-        purpose: JM_SPEECH_PURPOSE,
-        profileKey: row.profileKey,
-        parameters: row.parameters,
-      },
-    },
+    caller,
+    { ...request, source: { readGrant: { ...readGrant, ...grant } } },
     deps.traceId,
+    initial ? undefined : 'retry-original',
   )
 }
 
@@ -181,7 +208,7 @@ async function submitToSpeech(
   }
   let view: SpeechTranscriptionView
   try {
-    view = await submitSpeechRequest(deps, context, row, transfer)
+    view = await submitSpeechRequest(deps, context, row, initial, transfer)
   } catch (error) {
     // 只有首发明确被拒才能结束本次尝试，换签重放被拒不能否定原单。
     if (initial && error instanceof AccessError && [400, 403, 404].includes(error.status)) {
@@ -220,8 +247,12 @@ async function retryTranscription(
     row.transcribeModel !== input.transcribeModel
   )
     throw conflict
-  const retry = await resolveSpeechModel(deps, context, input)
-  if (!isDeepStrictEqual(retry.parameters, row.parameters)) throw conflict
+  if (row.requestDigest !== null) {
+    if (row.requestDigest !== requestDigestOf(input)) throw conflict
+  } else {
+    const { keywords: _keywords, transcribeModel: _model, ...parameters } = row.parameters
+    if (requestDigestOf(parameters) !== requestDigestOf(input.modelParameters)) throw conflict
+  }
   return transcriptionView(await submitToSpeech(deps, context, row, false))
 }
 
@@ -245,6 +276,8 @@ export async function startTranscription(
   const now = deps.now()
   const row = await deps.store.beginTranscription({
     id: `${ATTEMPT_PREFIX}${randomUUID()}:${benchmark.id}`,
+    requestDigest: requestDigestOf(input),
+    profileDigest: selection.digest,
     taskId,
     scope: context.scope,
     profileKey: selection.profileKey,

@@ -119,6 +119,7 @@ export type SpeechOrder = {
   readonly purpose: string
   readonly usageId: string | null
   readonly submittedTaskId?: string
+  readonly replayUserId?: string
 }
 
 function speechTenant({ workspaceId, ownerNamespace, workbench }: SpeechScope) {
@@ -200,6 +201,16 @@ export async function bindSpeechOrder(
   if (!taskId) return []
   const group = await speechReservations(tx, scope, taskId)
   if (!group) return []
+  if (
+    input.replayUserId !== undefined &&
+    group.rows.some(
+      (row) =>
+        row.taskId !== submittedTaskId ||
+        row.userId !== input.replayUserId ||
+        row.projectId !== scope.projectId,
+    )
+  )
+    return []
   if (
     group.operation !== input.purpose ||
     (order && order.taskId !== taskId) ||
