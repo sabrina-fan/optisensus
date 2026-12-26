@@ -1,6 +1,5 @@
 'use client'
 
-import { portOptions } from './graph-actions.ts'
 import {
   GraphConnectionForm,
   GraphDeleteFeedback,
@@ -35,8 +34,8 @@ export function GraphPanel(props: GraphPanelProps) {
       <GraphConnectionForm
         fromValue={panel.fromValue}
         toValue={panel.toValue}
-        sourceOptions={portOptions(document, 'output')}
-        targetOptions={portOptions(document, 'input')}
+        sourceOptions={panel.sourceOptions}
+        targetOptions={panel.targetOptions}
         feedback={panel.connectFeedback}
         onFromChange={panel.setFromValue}
         onToChange={panel.setToValue}
@@ -51,7 +50,7 @@ export function GraphPanel(props: GraphPanelProps) {
           onDelete={panel.handleDelete}
           onSplit={(node) => void panel.handleSplit(node)}
         />
-        <GraphEdgeMediaLists document={document} />
+        <GraphEdgeMediaLists document={document} onDisconnect={panel.handleDisconnect} />
       </div>
     </section>
   )

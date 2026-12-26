@@ -1,7 +1,7 @@
 'use client'
 
 import { metadataSummary, type PortOption } from './graph-actions.ts'
-import type { LabDocument, LabNode } from './model.ts'
+import type { LabDocument, LabEdge, LabNode } from './model.ts'
 import type { PanelFeedback } from './AudioTrimParts.tsx'
 import styles from './MediaLab.module.css'
 
@@ -63,6 +63,7 @@ export function GraphConnectionForm(props: {
           type="button"
           className={styles.primaryButton}
           data-testid="graph-connect"
+          disabled={!props.fromValue || !props.toValue}
           onClick={props.onConnect}
         >
           建立连线
@@ -142,7 +143,28 @@ export function GraphNodeList(props: {
   )
 }
 
-export function GraphEdgeMediaLists(props: { document: LabDocument }) {
+function EdgeCard({ edge, onDisconnect }: { edge: LabEdge; onDisconnect: (id: string) => void }) {
+  const endpoints = `${edge.fromNodeId}:${edge.fromPortId} → ${edge.toNodeId}:${edge.toPortId}`
+  return (
+    <li className={styles.card} data-testid={`graph-edge-${edge.id}`}>
+      <div className={styles.cardTop}>
+        <span>
+          <span className={styles.mono}>{edge.id}</span> {endpoints}
+        </span>
+        <button
+          type="button"
+          className={styles.dangerButton}
+          aria-label={`断开 ${endpoints}`}
+          onClick={() => onDisconnect(edge.id)}
+        >
+          断开
+        </button>
+      </div>
+    </li>
+  )
+}
+
+export function GraphEdgeMediaLists(props: { document: LabDocument; onDisconnect: (id: string) => void }) {
   return (
     <div>
       <h3 className={styles.muted}>连线</h3>
@@ -151,10 +173,7 @@ export function GraphEdgeMediaLists(props: { document: LabDocument }) {
           <li className={styles.muted}>暂无连线</li>
         ) : (
           props.document.edges.map((edge) => (
-            <li key={edge.id} className={styles.card} data-testid={`graph-edge-${edge.id}`}>
-              <span className={styles.mono}>{edge.id}</span> {edge.fromNodeId}:{edge.fromPortId} →{' '}
-              {edge.toNodeId}:{edge.toPortId}
-            </li>
+            <EdgeCard key={edge.id} edge={edge} onDisconnect={props.onDisconnect} />
           ))
         )}
       </ul>

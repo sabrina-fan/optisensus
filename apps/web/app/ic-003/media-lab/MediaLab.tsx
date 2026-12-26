@@ -1,13 +1,15 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { TrimRange } from './audio-trim-runtime.ts'
 import { AudioTrimPanel } from './AudioTrimPanel.tsx'
 import { GraphPanel } from './GraphPanel.tsx'
 import type { LabConnectionInput } from './connection-rules.ts'
+import { parseGraphSnapshot } from './graph-snapshot.ts'
 import { initialLabDocument } from './document.ts'
 import {
   connectLabNodes,
+  disconnectLabEdge,
   deleteLabNodes,
   deriveLabMedia,
   type ConnectResult,
@@ -39,21 +41,43 @@ function LabHeader() {
   )
 }
 
-export function MediaLab() {
+const GRAPH_KEY = 'ic-003:media-lab:graph:v1'
+
+function useLabDocument() {
   const [document, setDocument] = useState<LabDocument>(() => initialLabDocument())
   const documentRef = useRef(document)
   documentRef.current = document
-  const [videoDuration, setVideoDuration] = useState(INITIAL_VIDEO_DURATION)
-  const [videoSelection, setVideoSelection] = useState<TrimRange>(() =>
-    fullVideoRange(INITIAL_VIDEO_DURATION),
-  )
-
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(GRAPH_KEY)
+      if (!saved) return
+      const restored = parseGraphSnapshot(saved)
+      if (!restored) {
+        sessionStorage.removeItem(GRAPH_KEY)
+        return
+      }
+      documentRef.current = restored
+      setDocument(restored)
+    } catch {
+      // 无会话存储时继续使用内存中的样例。
+    }
+  }, [])
   const commitDocument = (next: LabDocument): void => {
     documentRef.current = next
     setDocument(next)
+    try {
+      sessionStorage.setItem(GRAPH_KEY, JSON.stringify(next))
+    } catch {
+      // 浏览器未开放存储或已超额时，本次编辑仍生效。
+    }
   }
   const handleConnect = (input: LabConnectionInput): ConnectResult => {
     const result = connectLabNodes(documentRef.current, input)
+    if (result.ok) commitDocument(result.document)
+    return result
+  }
+  const handleDisconnect = (edgeId: string): ConnectResult => {
+    const result = disconnectLabEdge(documentRef.current, edgeId)
     if (result.ok) commitDocument(result.document)
     return result
   }
@@ -67,6 +91,16 @@ export function MediaLab() {
     commitDocument(result.document)
     return result
   }
+  return { document, handleConnect, handleDisconnect, handleDerive, handleDelete }
+}
+
+export function MediaLab() {
+  const { document, handleConnect, handleDisconnect, handleDerive, handleDelete } = useLabDocument()
+  const [videoDuration, setVideoDuration] = useState(INITIAL_VIDEO_DURATION)
+  const [videoSelection, setVideoSelection] = useState<TrimRange>(() =>
+    fullVideoRange(INITIAL_VIDEO_DURATION),
+  )
+
   const handleVideoDuration = (duration: number): void => {
     if (!Number.isFinite(duration) || duration <= 0) return
     setVideoDuration(duration)
@@ -79,6 +113,7 @@ export function MediaLab() {
       <GraphPanel
         document={document}
         onConnect={handleConnect}
+        onDisconnect={handleDisconnect}
         onDerive={handleDerive}
         onDelete={handleDelete}
       />
