@@ -92,6 +92,13 @@
       "role": "identity_app"
     },
     {
+      "owner": "platform/identity",
+      "schema": "business",
+      "table": "ic_system_prompts",
+      "model": "icSystemPrompts",
+      "role": "identity_app"
+    },
+    {
       "owner": "platform/project",
       "schema": "business",
       "table": "projects",

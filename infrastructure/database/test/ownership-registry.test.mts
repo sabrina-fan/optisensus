@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { originalCounts } from './pre-ic-prompt-counts.mts'
 import { OWNERSHIP } from '../src/roles.mts'
 import {
   validateRealTableRegistry,
@@ -55,8 +56,27 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
   const current = registry()
   assert.doesNotThrow(() => validateRegistry(current))
   assert.doesNotThrow(() => validateRealTableRegistry(current, evidence()))
-  assert.equal(current.tables.length, 138)
-  assert.equal(OWNERSHIP.length, 138)
+  const originalTables = Object.keys(originalCounts).sort()
+  assert.equal(originalTables.length, 138)
+  for (const entries of [current.tables, OWNERSHIP]) {
+    const names = entries.map(({ schema, table }) => `${schema}.${table}`)
+    assert.deepEqual(names.filter((name) => name !== 'business.ic_system_prompts').sort(), originalTables)
+    assert.equal(names.length, 139)
+  }
+  const registration = {
+    schema: 'business',
+    table: 'ic_system_prompts',
+    owner: 'platform/identity',
+    role: 'identity_app',
+  }
+  assert.deepEqual(
+    current.tables.filter((row) => row.table === registration.table),
+    [{ ...registration, model: 'icSystemPrompts' }],
+  )
+  assert.deepEqual(
+    OWNERSHIP.filter((row) => row.table === registration.table),
+    [{ ...registration, model: 'IcSystemPrompts', delegate: 'icSystemPrompts' }],
+  )
   const owners = [...new Set(current.tables.map((row) => row.owner))].sort()
   assert.deepEqual(owners, [
     'platform/assets',

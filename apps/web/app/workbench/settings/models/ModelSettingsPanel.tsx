@@ -8,6 +8,7 @@ import {
 } from '../../../../lib/model-settings-client.ts'
 import type { ModelCapability, ModelWorkbenchSelection } from '../../../../lib/model-settings-model.ts'
 import { ROLE_LABELS, type WorkbenchDetail } from '../../../../lib/workbench-model.ts'
+import { IcSystemPromptsPanel } from './IcSystemPromptsPanel.tsx'
 import { ModelMemberPanel } from './ModelMemberPanel.tsx'
 import { ModelSelectionPanel } from './ModelSelectionPanel.tsx'
 import styles from './ModelSettingsPanel.module.css'
@@ -181,10 +182,12 @@ export function ModelSettingsPanel({ detail }: { detail: WorkbenchDetail }) {
   const base = modelSettingsBase(detail.workspace.id, detail.workbench)
   const canManage = isModelManager(detail)
   const state = useModelSettingsData(base)
+  const [refresh, setRefresh] = useState(0)
   const [notice, setNotice] = useState<ModelNotice | null>(null)
 
   async function manualRefresh(): Promise<void> {
     try {
+      setRefresh((value) => value + 1)
       await state.manualRefresh()
       setNotice({ tone: 'ok', text: '已刷新模型配置' })
     } catch (error) {
@@ -207,6 +210,9 @@ export function ModelSettingsPanel({ detail }: { detail: WorkbenchDetail }) {
         <p className={styles.noticeError} data-testid="model-settings-error" role="alert">
           {state.loadError}
         </p>
+      ) : null}
+      {detail.workbench === 'ic' ? (
+        <IcSystemPromptsPanel key={`${base}:${detail.role}:${refresh}`} base={base} canManage={canManage} />
       ) : null}
       <PanelBody
         detail={detail}

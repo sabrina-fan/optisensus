@@ -33,6 +33,9 @@ export type BusinessModels = {
   invitation: RecordDelegate
   workbenchEntitlement: RecordDelegate
   workbenchModelSelection: RecordDelegate
+  icSystemPrompts: RecordDelegate & {
+    upsert(args: { where: Row; create: Row; update: Row }): Promise<Row>
+  }
   project: RecordDelegate
   projectEditingRevision: RecordDelegate
   projectPauseTrimAnalysis: RecordDelegate

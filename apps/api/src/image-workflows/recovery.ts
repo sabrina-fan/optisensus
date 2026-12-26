@@ -3,35 +3,19 @@ import type { BudgetedCallService } from '../budgeted-call.service.js'
 import { modelTrace } from '../model-gateway-budget.js'
 import type { PlatformGatewayService } from '../platform-gateway.service.js'
 import type { ImageWorkflowStore } from '../image-workflow-store.js'
-import type { ModelGatewayService } from '../model-gateway.service.js'
-import { imageWorkflowModelRoute } from './access.js'
+import type { WorkflowModels } from './model.js'
+import { generateItem, verifyGeneration } from './generation.js'
 import {
-  submissionBody,
   newItemRecord,
   requireRun,
   requireItem,
   summarizeRun,
   invocationPatch,
-  parseGenerationBody,
   type ImageWorkflowGenerationBody,
   submissionKey,
   type ImageWorkflowRuntime,
 } from './runtime.js'
 import type { ImageWorkflowItemRecord, ImageWorkflowRunRecord } from './store-records.js'
-
-export async function supportsPrompt(
-  gateway: PlatformGatewayService,
-  runtime: ImageWorkflowRuntime,
-  profileKey: string,
-): Promise<boolean> {
-  const client = gateway.forModel({ ...runtime.scope, workbench: 'ic' }, runtime.userId)
-  const profiles = await client.listCapabilities(
-    { ownerNamespace: runtime.scope.ownerNamespace, actorId: runtime.userId },
-    { purpose: 'media.generate' },
-    modelTrace(),
-  )
-  return profiles.find((profile) => profile.profileKey === profileKey)?.parameters.prompt?.type === 'string'
-}
 
 export async function recoverInvocation(
   deps: { gateway: PlatformGatewayService; budget: BudgetedCallService },
@@ -56,6 +40,7 @@ export async function recoverInvocation(
           'invocation_mismatch',
         )
       }
+      verifyGeneration(run, item, invocation)
       return invocation
     },
     (id) => client.getUsageDetail(caller, id, trace),
@@ -74,7 +59,7 @@ export function canDispatch(item: ImageWorkflowItemRecord): boolean {
 }
 
 export async function submitItem(
-  models: ModelGatewayService,
+  models: WorkflowModels,
   runtime: ImageWorkflowRuntime,
   store: ImageWorkflowStore,
   run: ImageWorkflowRunRecord,
@@ -86,11 +71,7 @@ export async function submitItem(
   if (!(await store.updateItem(item, claim))) return
   let body: ImageWorkflowGenerationBody
   try {
-    const result = await models.generateProjectArtifacts(
-      imageWorkflowModelRoute(runtime),
-      submissionBody(run, item),
-    )
-    body = parseGenerationBody(result)
+    body = await generateItem(models, runtime, run, item)
   } catch (error) {
     if (!(error instanceof AccessError)) throw error
     const uncertain = [
@@ -116,7 +97,7 @@ export async function submitItem(
 }
 
 export async function retryFailed(
-  models: ModelGatewayService,
+  models: WorkflowModels,
   runtime: ImageWorkflowRuntime,
   store: ImageWorkflowStore,
   runId: string,

@@ -3225,3 +3225,21 @@ model JmEditorDraft {
   @@map("jm_editor_drafts")
   @@schema("business")
 }
+
+model IcSystemPrompts {
+  id              String   @id @default(uuid())
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  image           String
+  video           String
+  text            String
+  workflow        String
+  workflowAgent   String   @map("workflow_agent")
+  updatedByUserId String   @map("updated_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace])
+  @@map("ic_system_prompts")
+  @@schema("business")
+}

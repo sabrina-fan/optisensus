@@ -1,18 +1,18 @@
-import { prepareBatch } from './image-workflows/batch.js'
+import { IdentityService } from './identity.service.js'
+import { collectItem, cancelRemote } from './image-workflows/generation.js'
+import { AccessDatabaseService } from './access-database.service.js'
+import { AssetDatabaseService } from './asset-database.service.js'
+import { startBatch } from './image-workflows/start.js'
 import { draftWorkflow } from './image-workflows/planning.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
-import { AccessError, accessFail, type AccessResult } from './access-policy.js'
+import { accessFail, type AccessResult } from './access-policy.js'
 import { BudgetedCallService } from './budgeted-call.service.js'
 import { PlatformGatewayService } from './platform-gateway.service.js'
 import { canDispatch, retryFailed, recoverInvocation, submitItem } from './image-workflows/recovery.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import type { CanvasDocument } from './canvas/index.js'
-import {
-  authorizeImageWorkflow,
-  imageWorkflowModelRoute,
-  type ImageWorkflowRoute,
-} from './image-workflows/access.js'
+import { authorizeImageWorkflow, type ImageWorkflowRoute } from './image-workflows/access.js'
 import { parseImageWorkflowConfig } from './image-workflows/config.js'
 import {
   ImageWorkflowError,
@@ -20,23 +20,19 @@ import {
   type ImageWorkflowConfig,
 } from './image-workflows/domain.js'
 import { mapImageWorkflowError, parseInput } from './image-workflows/error-map.js'
-import { parseActionBody, parseBindingBody, parseRunBody, runRequestHash } from './image-workflows/policy.js'
+import { parseActionBody, parseBindingBody } from './image-workflows/policy.js'
 import {
   invocationPatch,
   isFinalItem,
-  parseGenerationBody,
-  replayRun,
   requireItem,
   requireRun,
   summarizeRun,
   withBindingMetadata,
-  type ImageWorkflowGenerationBody,
   type ImageWorkflowRuntime,
 } from './image-workflows/runtime.js'
 import { bindingView, runView } from './image-workflows/views.js'
 import { ImageWorkflowDatabaseService } from './image-workflow-database.service.js'
 import type { ImageWorkflowItemRecord, ImageWorkflowRunRecord } from './image-workflow-store.js'
-import { modelTrace } from './model-gateway-budget.js'
 import { ModelGatewayService } from './model-gateway.service.js'
 import { TemplateDatabaseService } from './template-database.service.js'
 import type { JsonValue } from './templates/types.js'
@@ -70,6 +66,9 @@ type PersistBindingInput = {
 
 @Injectable()
 export class ImageWorkflowService {
+  @Inject(IdentityService) private readonly identity!: IdentityService
+  @Inject(AccessDatabaseService) private readonly access!: AccessDatabaseService
+  @Inject(AssetDatabaseService) private readonly assets!: AssetDatabaseService
   @Inject(PlatformGatewayService) private readonly gateway!: PlatformGatewayService
   @Inject(BudgetedCallService) private readonly budget!: BudgetedCallService
 
@@ -220,36 +219,44 @@ export class ImageWorkflowService {
     })
   }
 
+  private async prompts(runtime: Runtime) {
+    return (await this.access.store()).icSystemPrompts.read({ ...runtime.scope, workbench: 'ic' })
+  }
+
+  private get workflowModels() {
+    return { models: this.models, gateway: this.gateway, assets: this.assets, identity: this.identity }
+  }
+
   async draft(route: ImageWorkflowRoute, body: unknown): Promise<AccessResult> {
     return this.handle(async () => {
       const runtime = await this.authorize(route, 'draft_image_workflow', true)
-      return draftWorkflow(this.models, this.gateway, await this.database.store(), runtime, body)
+      return draftWorkflow(
+        this.workflowModels,
+        await this.database.store(),
+        runtime,
+        body,
+        await this.prompts(runtime),
+      )
     })
   }
 
-  async createRun(route: ImageWorkflowRoute, body: unknown): Promise<AccessResult> {
+  async createRun(route: ImageWorkflowRoute, body: unknown, preview = false): Promise<AccessResult> {
     return this.handle(async () => {
-      const runtime = await this.authorize(route, 'create_image_workflow_run', true)
-      const input = parseInput(parseRunBody(body))
+      const runtime = await this.authorize(
+        route,
+        preview ? 'preview_image_workflow_run' : 'create_image_workflow_run',
+        true,
+      )
       const store = await this.database.store()
-      const hash = runRequestHash(input)
-      const replay = (run: ImageWorkflowRunRecord) =>
-        replayRun(store, runtime, run, hash, (item) => this.syncItem(runtime, store, run, item))
-      const existing = await store.findRunByKey(runtime.scope, input.idempotencyKey)
-      if (existing) return replay(existing)
-      const binding = await store.findBinding(runtime.scope, input.bindingId)
-      if (!binding) {
-        throw new ImageWorkflowError('IMAGE_WORKFLOW_BINDING_NOT_FOUND', '图片工作流绑定不存在或无权访问')
-      }
-      const { run, items } = await prepareBatch(this.gateway, runtime, binding, input, hash)
-      const created = await store.createRunWithItems(run, items)
-      if (!created.created) return replay(created.run)
-      for (const item of created.items) await submitItem(this.models, runtime, store, run, item)
-      const summary = await summarizeRun(store, runtime, run)
-      return {
-        status: 202,
-        body: { status: 'ok', replayed: false, run: runView(summary.run, summary.items) },
-      }
+      return startBatch({
+        runtime,
+        store,
+        models: this.workflowModels,
+        body,
+        preview,
+        prompts: () => this.prompts(runtime),
+        sync: (run, item) => this.syncItem(runtime, store, run, item),
+      })
     })
   }
 
@@ -293,7 +300,13 @@ export class ImageWorkflowService {
       const runtime = await this.authorize(route, 'retry_image_workflow_item', true)
       if (!parseActionBody(body))
         throw new ImageWorkflowError('INVALID_IMAGE_WORKFLOW_INPUT', '请求参数不合法')
-      const result = await retryFailed(this.models, runtime, await this.database.store(), runId, itemId)
+      const result = await retryFailed(
+        this.workflowModels,
+        runtime,
+        await this.database.store(),
+        runId,
+        itemId,
+      )
       return { status: 200, body: { status: 'ok', run: runView(result.run, result.items) } }
     })
   }
@@ -348,43 +361,12 @@ export class ImageWorkflowService {
   ): Promise<void> {
     const id = item.invocationId ?? (await this.lookup(runtime, run, item))
     if (id === null) {
-      await submitItem(this.models, runtime, store, run, item)
+      await submitItem(this.workflowModels, runtime, store, run, item)
       return
     }
     const now = new Date().toISOString()
-    const body = await this.collect(runtime, run, id)
+    const body = await collectItem(this.workflowModels, runtime, run, item, id)
     await store.updateItem(item, invocationPatch(body, now, item.submittedAt ?? now))
-  }
-
-  private async collect(runtime: Runtime, run: ImageWorkflowRunRecord, id: string) {
-    const result = await this.models.collectGeneratedArtifacts(imageWorkflowModelRoute(runtime), id, {
-      kind: run.config.kind,
-      count: String(run.config.count ?? 1),
-    })
-    return parseGenerationBody(result)
-  }
-
-  private async cancelRemote(
-    runtime: Runtime,
-    run: ImageWorkflowRunRecord,
-    id: string,
-  ): Promise<ImageWorkflowGenerationBody> {
-    const client = this.gateway.forModel({ ...runtime.scope, workbench: 'ic' }, runtime.userId)
-    try {
-      const invocation = await client.cancelInvocation(
-        { ownerNamespace: runtime.scope.ownerNamespace, actorId: runtime.userId },
-        id,
-        modelTrace(),
-      )
-      return invocation.status === 'succeeded'
-        ? await this.collect(runtime, run, id)
-        : { invocation, generation: null, registered: [] }
-    } catch (error) {
-      if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_CANCELLABLE') throw error
-      const body = await this.collect(runtime, run, id)
-      if (!isFinalItem(body.invocation.status)) throw error
-      return body
-    }
   }
 
   private async cancelInvocation(
@@ -397,7 +379,7 @@ export class ImageWorkflowService {
     if (id === null && !canDispatch(item)) {
       throw new ImageWorkflowError('IMAGE_WORKFLOW_ITEM_NOT_CANCELLABLE', '提交结果尚未确认，请稍后查单')
     }
-    const body = id === null ? null : await this.cancelRemote(runtime, run, id)
+    const body = id === null ? null : await cancelRemote(this.workflowModels, runtime, run, item, id)
     const now = new Date().toISOString()
     const patch = body
       ? invocationPatch(body, now, item.submittedAt ?? now)

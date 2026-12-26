@@ -1,9 +1,8 @@
 import { planningReferences } from './references.js'
-import type { PlatformGatewayService } from '../platform-gateway.service.js'
+import { submitDraft, type WorkflowModels } from './model.js'
 import { parseSeries } from './series-response.js'
 import { assistant } from './assistant.js'
 import type { ImageWorkflowStore } from '../image-workflow-store.js'
-import type { ModelGatewayService } from '../model-gateway.service.js'
 import type { ImageWorkflowRuntime } from './runtime.js'
 import { imageWorkflowModelRoute } from './access.js'
 import { parseImageWorkflowTemplate, renderImageWorkflowItem } from './domain.js'
@@ -65,18 +64,19 @@ async function series(store: ImageWorkflowStore, runtime: ImageWorkflowRuntime, 
 }
 
 export async function draftWorkflow(
-  models: ModelGatewayService,
-  gateway: PlatformGatewayService,
+  deps: WorkflowModels,
   store: ImageWorkflowStore,
   runtime: ImageWorkflowRuntime,
   body: unknown,
+  prompts: { workflow: string; workflowAgent: string },
 ) {
-  const plan =
-    isRecord(body) && Object.hasOwn(body, 'prompt') ? assistant(body) : await series(store, runtime, body)
-  const references = await planningReferences(gateway, runtime, plan.input)
+  const design = isRecord(body) && Object.hasOwn(body, 'prompt')
+  const plan = design ? assistant(body) : await series(store, runtime, body)
+  const references = await planningReferences(deps.gateway, runtime, plan.input)
+  const override = (design ? prompts.workflowAgent : prompts.workflow).trim()
+  const system = override || plan.system
   const messages = [{ role: 'user', content: plan.user }]
-  if (plan.system) messages.unshift({ role: 'system', content: plan.system })
-  const route = imageWorkflowModelRoute(runtime)
+  if (system) messages.unshift({ role: 'system', content: system })
   const request = {
     purpose: 'text.generate',
     profileKey: plan.input.profileKey,
@@ -84,10 +84,9 @@ export async function draftWorkflow(
     parameters: plan.parameters,
     input: { messages },
   }
-  const result = references.length
-    ? await models.visionProjectSample(route, { ...request, references })
-    : await models.submitInvocation(route, request)
-  const { invocation } = result.body as { invocation: { status: string; output: unknown } }
+  const invocation = override
+    ? await submitDraft(deps, runtime, request, references)
+    : await defaultDraft(deps, runtime, request, references)
   if (
     invocation.status !== 'succeeded' ||
     !isRecord(invocation.output) ||
@@ -95,4 +94,17 @@ export async function draftWorkflow(
   )
     fail('INVALID_IMAGE_WORKFLOW_INPUT', '未取得文本结果，请检查模型调用记录')
   return { status: 200, body: plan.parse(invocation.output.text) }
+}
+
+async function defaultDraft(
+  deps: WorkflowModels,
+  runtime: ImageWorkflowRuntime,
+  request: object,
+  references: readonly unknown[],
+) {
+  const route = imageWorkflowModelRoute(runtime)
+  const result = references.length
+    ? await deps.models.visionProjectSample(route, { ...request, references })
+    : await deps.models.submitInvocation(route, request)
+  return (result.body as { invocation: { status: string; output: unknown } }).invocation
 }

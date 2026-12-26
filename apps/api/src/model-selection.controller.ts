@@ -4,11 +4,26 @@ import { executeHttpResult, routeParam } from './http-result.js'
 import { modelRouteOf } from './model-http.js'
 import { ModelSelectionService } from './model-selection.service.js'
 
-const base = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/models/selections'
+const models = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/models'
+const base = `${models}/selections`
 
 @Controller()
 export class ModelSelectionController {
   constructor(@Inject(ModelSelectionService) private readonly selections: ModelSelectionService) {}
+
+  @Get(`${models}/system-prompts`)
+  readSystemPrompts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'models.system_prompts_failed', () =>
+      this.selections.readSystemPrompts(modelRouteOf(request)),
+    )
+  }
+
+  @Put(`${models}/system-prompts`)
+  saveSystemPrompts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'models.system_prompts_failed', () =>
+      this.selections.saveSystemPrompts(modelRouteOf(request), request.body),
+    )
+  }
 
   @Get(base)
   listSelections(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {

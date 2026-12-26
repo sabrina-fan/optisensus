@@ -93,6 +93,8 @@ function reservationRow(seed: UsageSeed, ruleId: string, spec: ReservationSpec):
     projectId: `project-${seed.label}-ic`,
     unit: spec.unit,
     taskId: `task-${seed.label}-${TASK_ID_SUFFIX}`,
+    jmTaskId: null,
+    metadata: null,
     pricingRuleId: ruleId,
     status: 'settled',
     estimatedAmount: spec.estimated,

@@ -1,3 +1,5 @@
+import { holdOutboxDefaults } from './fixture-hold-outbox.mts'
+import { icPromptFixture } from './ic-prompt-fixture.mts'
 import type { RuntimeDatabase } from './prisma.mts'
 import { seedSyntheticRows } from './fixture-seeder.mts'
 import { templateFixtureRows } from './fixture-templates.mts'
@@ -92,6 +94,7 @@ export type SyntheticBatch = {
     holdOutbox: Row[]
     observabilityRecords: Row[]
     modelSelections: Row[]
+    icSystemPrompts: Row[]
   } & GeneratedFixtureRows
 }
 
@@ -207,8 +210,7 @@ function seedHoldOutbox(seed: AssetSeed): Row {
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
     completedAt: null,
-    leaseOwner: null,
-    leaseExpiresAt: null,
+    ...holdOutboxDefaults,
   }
 }
 
@@ -302,6 +304,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...popostFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
     modelSelections: [seedModelSelection(seed)],
+    icSystemPrompts: [icPromptFixture(seed.label, seedBase(seed, 'ic'))],
   }
 }
 
@@ -352,6 +355,7 @@ function workspaceBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.delivery_archives': batch.business.deliveryArchives,
     'business.delivery_items': batch.business.deliveryItems,
     'business.delivery_download_grants': batch.business.deliveryDownloadGrants,
+    'business.ic_system_prompts': batch.business.icSystemPrompts,
     'business.workbench_model_selections': batch.business.modelSelections,
   }
 }

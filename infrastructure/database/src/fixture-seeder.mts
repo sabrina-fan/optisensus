@@ -8,6 +8,7 @@ type Seeder = {
 }
 
 const NULL_FIELDS_BY_TABLE: Record<string, readonly string[]> = {
+  budget_reservations: ['metadata'],
   remake_frame_bases: ['resultJson', 'errorJson'],
   depth_jobs: ['resultJson', 'errorJson', 'writebackJson'],
   image_workflow_items: ['invocationMetaJson', 'resultJson', 'errorJson'],

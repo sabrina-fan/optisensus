@@ -1,3 +1,4 @@
+import { icPromptOperations } from './ic-system-prompts.js'
 import {
   connectGeneratedClient,
   type BusinessModels,
@@ -82,6 +83,7 @@ export type WorkspaceTransaction = {
 type WorkspaceTransactionResult<T> = { locked: true; value: T } | { locked: false }
 
 export type AccessStore = WorkspaceTransaction & {
+  icSystemPrompts: ReturnType<typeof icPromptOperations>
   workspacesForUser(userId: string): Promise<WorkspaceSummary[]>
   entitlementByNamespace(ownerNamespace: string): Promise<EntitlementRecord | null>
   createWorkspaceWithOwner(input: {
@@ -294,6 +296,7 @@ export async function connectAccessStore(identityUrl: string, projectUrl: string
     ...invitationOperations(identityClient),
     ...projectOperations(projectClient),
     ...modelSelectionOperations(identityClient),
+    icSystemPrompts: icPromptOperations(identityClient),
     async disconnect() {
       await Promise.all([
         identityClient.$disconnect().catch(() => undefined),

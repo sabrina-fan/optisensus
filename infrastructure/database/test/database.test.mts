@@ -16,6 +16,7 @@ import {
   type SyntheticBatch,
   type TestSpace,
 } from '../src/index.mts'
+import { originalCounts } from './pre-ic-prompt-counts.mts'
 import { startTestPostgres, type TestPostgres } from '../support/container.mts'
 import { createRolePasswords } from '../support/passwords.mts'
 import { packageDirectory, runStartScript } from '../support/process.mts'
@@ -42,12 +43,23 @@ after(async () => {
 })
 
 test('从空库迁移、重复迁移不产生重复数据并读回合成记录', async () => {
-  assert.equal(expectedTotal(batch), 163)
+  const counts = { ...originalCounts, 'business.ic_system_prompts': 1 }
+  assert.deepEqual(expectedTableCounts(batch), counts)
+  assert.equal(expectedTotal(batch), 164)
   assert.ok(existsSync(join(packageDirectory(), 'generated/auth/client.ts')))
   assert.ok(existsSync(join(packageDirectory(), 'generated/business/client.ts')))
   const beforeSummary = await summarizeSpace(container.adminUrl, database)
   assert.equal(beforeSummary.totalCount, expectedTotal(batch))
-  assert.deepEqual(Object.keys(beforeSummary.tables).sort(), Object.keys(expectedTableCounts(batch)).sort())
+  const actualCounts = Object.fromEntries(
+    Object.entries(beforeSummary.tables).map(([name, table]) => [name, table.count]),
+  )
+  const { 'business.ic_system_prompts': prompts, ...existing } = actualCounts
+  assert.deepEqual(existing, originalCounts)
+  assert.equal(
+    Object.values(existing).reduce((total, n) => total + n, 0),
+    163,
+  )
+  assert.equal(prompts, 1)
 
   const repeated = await migrateAll(space.migrationEnv)
   assert.match(repeated.auth, /No pending migrations to apply/)
@@ -74,6 +86,29 @@ test('从空库迁移、重复迁移不产生重复数据并读回合成记录',
       workflows: 'workflows_app',
     })
     await assertSeededReadback(db, batch)
+  } finally {
+    await db.disconnect()
+  }
+})
+
+test('SH-004 独立提示词表只含一条 IC 合成配置，五项及归属逐字段读回', async () => {
+  const db = await createRuntimeDatabase(space.runtimeEnv)
+  try {
+    assert.deepEqual(await db.identity.icSystemPrompts.findMany(), [
+      {
+        id: 'ic-prompts-a1',
+        workspaceId: 'workspace-a1',
+        ownerNamespace: 'synthetic-owner-a1-ic',
+        image: 'synthetic',
+        video: '',
+        text: '',
+        workflow: '',
+        workflowAgent: '',
+        updatedByUserId: 'user-a1',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      },
+    ])
   } finally {
     await db.disconnect()
   }

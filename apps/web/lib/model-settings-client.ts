@@ -1,4 +1,4 @@
-import { readJsonRecord, safeErrorMessage } from './identity-client.ts'
+import { asRecord, readJsonRecord, safeErrorMessage } from './identity-client.ts'
 import {
   parseCapabilitiesEnvelope,
   parseErrorEnvelope,
@@ -148,4 +148,30 @@ export function resetModelSelection(base: string, purpose: string): Promise<void
     (payload) => (payload && typeof payload === 'object' ? true : undefined),
     '重置工作台模型选择响应异常',
   ).then(() => undefined)
+}
+
+export type IcSystemPrompts = Record<'image' | 'video' | 'text' | 'workflow' | 'workflowAgent', string>
+
+function parseIcSystemPrompts(payload: unknown): IcSystemPrompts | undefined {
+  const envelope = asRecord(payload)
+  const prompts = asRecord(envelope?.systemPrompts)
+  if (envelope?.status !== 'ok' || !prompts) return undefined
+  const { image, video, text, workflow, workflowAgent } = prompts
+  if (
+    typeof image !== 'string' ||
+    typeof video !== 'string' ||
+    typeof text !== 'string' ||
+    typeof workflow !== 'string' ||
+    typeof workflowAgent !== 'string'
+  )
+    return undefined
+  return { image, video, text, workflow, workflowAgent }
+}
+
+export function fetchIcSystemPrompts(base: string) {
+  return request(`${base}/system-prompts`, 'GET', undefined, parseIcSystemPrompts, '系统提示词响应异常')
+}
+
+export function saveIcSystemPrompts(base: string, prompts: IcSystemPrompts) {
+  return request(`${base}/system-prompts`, 'PUT', prompts, parseIcSystemPrompts, '系统提示词响应异常')
 }

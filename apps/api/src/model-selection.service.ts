@@ -50,6 +50,33 @@ export class ModelSelectionService {
     return scope
   }
 
+  async readSystemPrompts(route: ModelRoute): Promise<AccessResult> {
+    const scope = await this.workbench.authorizeScope(
+      route.workspaceId,
+      route.workbench,
+      route.cookieHeader,
+      'models.system_prompts.read',
+    )
+    const store = await this.database.store()
+    const systemPrompts = await store.icSystemPrompts.read(scope)
+    return { status: 200, body: { status: 'ok', systemPrompts } }
+  }
+
+  async saveSystemPrompts(route: ModelRoute, body: unknown): Promise<AccessResult> {
+    const action = 'models.system_prompts.save'
+    const scope = await this.authorizeManager(route, action)
+    const store = await this.database.store()
+    const systemPrompts = await store.icSystemPrompts.save(scope, body)
+    this.guard.log('models.audit', {
+      outcome: 'ok',
+      action,
+      userId: scope.userId,
+      workspaceId: scope.workspaceId,
+      workbench: scope.workbench,
+    })
+    return { status: 200, body: { status: 'ok', systemPrompts } }
+  }
+
   async selectedFor(
     scope: Pick<AuthorizedWorkbenchScope, 'workspaceId' | 'ownerNamespace'>,
     purpose: string,

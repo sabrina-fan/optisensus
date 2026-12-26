@@ -46,6 +46,13 @@ export class ImageWorkflowController {
     )
   }
 
+  @Post(`${base}/runs/preview`)
+  previewRun(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'image_workflows.request_failed', () =>
+      this.workflows.createRun(routeOf(request), request.body, true),
+    )
+  }
+
   @Post(`${base}/runs`)
   createRun(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'image_workflows.request_failed', () =>

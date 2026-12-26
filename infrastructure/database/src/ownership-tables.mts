@@ -65,6 +65,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     role: 'identity_app',
   },
   {
+    owner: 'platform/identity',
+    schema: 'business',
+    table: 'ic_system_prompts',
+    model: 'IcSystemPrompts',
+    delegate: 'icSystemPrompts',
+    role: 'identity_app',
+  },
+  {
     owner: 'platform/project',
     schema: 'business',
     table: 'projects',

@@ -1,3 +1,4 @@
+import { holdOutboxDefaults } from './fixture-hold-outbox.mts'
 import { seedTourOperation, seedTourRouteVersion } from './fixture-jm-tour.mts'
 import { seedFinalComposition } from './fixture-jm-composition.mts'
 import { seedTaskDeletion } from './fixture-jm-recycle.mts'
@@ -171,8 +172,7 @@ function seedOutbox(seed: JmSeed, ownerNamespace: string): Row {
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
     completedAt: UPDATED_AT,
-    leaseOwner: null,
-    leaseExpiresAt: null,
+    ...holdOutboxDefaults,
   }
 }
 
@@ -228,6 +228,8 @@ function seedTranscription(seed: JmSeed, ownerNamespace: string): Row {
     projectId: `project-${seed.label}-jm`,
     status: 'succeeded',
     profileKey: 'speech-transcribe-seed',
+    requestDigest: null,
+    profileDigest: null,
     modelParameters: { language: 'zh' },
     transcribeModel: 'medium',
     keywords: '合成',

@@ -1,3 +1,4 @@
+import type { ModelInvocationInput } from '../mp-005-contract.js'
 import type { ImageWorkflowConfig, ImageWorkflowItemStatus, ImageWorkflowRunStatus } from './domain.js'
 import type { JsonValue } from '../templates/types.js'
 
@@ -82,7 +83,9 @@ export type ImageWorkflowRunRecord = {
   readonly templateName: string
   readonly templateSnapshot: JsonValue
   readonly templateSnapshotHash: string
-  readonly config: ImageWorkflowConfig
+  readonly config: ImageWorkflowConfig & {
+    readonly expectedModel?: NonNullable<ModelInvocationInput['expectedModel']>
+  }
   readonly canvasBaseVersion: number
   readonly idempotencyKey: string
   readonly requestHash: string
