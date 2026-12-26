@@ -219,13 +219,7 @@ export function createPlatformClients(input: {
   const { platformApiBase, manifest, runtimeSecrets } = input
   return {
     platformVersion: async (versionId, ownerNamespace, actorId) => {
-      const token = businessToken(
-        runtimeSecrets,
-        manifest,
-        ownerNamespace,
-        actorId,
-        `${FULL_SERVICE_SCOPE} storage.read`,
-      )
+      const token = businessToken(runtimeSecrets, manifest, ownerNamespace, actorId, FULL_SERVICE_SCOPE)
       const { body, text } = await fetchPlatformRecord(
         `${platformApiBase}/v1/storage/assets/${encodeURIComponent(versionId)}`,
         { Authorization: `Bearer ${token}` },

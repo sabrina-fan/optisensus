@@ -233,3 +233,12 @@ test('合成 PNG、哈希与预检缺依赖检查项可报告', () => {
   const marked = parseDoctorOutput(0, '✗ Redis　未运行', '')
   expect(marked.failedChecks).toHaveLength(1)
 })
+
+test('业务联调身份只有业务探活、媒体调用和对象读写，Worker 另用独立凭据', () => {
+  expect(FULL_SERVICE_SCOPE.split(' ')).toEqual([
+    'platform.probe',
+    'media.execute',
+    'storage.read',
+    'storage.write',
+  ])
+})

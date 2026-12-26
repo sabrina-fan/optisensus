@@ -115,6 +115,8 @@ function platformApiEnv(setup: LocalStackSetup, adminPublic: string): Record<str
   return {
     ...buildPlatformApiEnv(setup.target),
     PLATFORM_EXECUTION_DISPATCH: 'inline',
+    // 合成模型提供方与素材代理均由该测试批次在回环接口启动。
+    PLATFORM_MEDIA_ALLOW_PRIVATE_NETWORK: 'true',
     PLATFORM_API_TRUST_PROXY: 'true',
     PLATFORM_STORAGE_PART_SIZE_BYTES: '1048576',
     PLATFORM_STORAGE_MAX_OBJECT_BYTES: '1073741824',
@@ -138,6 +140,7 @@ function businessApiEnv(setup: LocalStackSetup, tlsProxyBase: string): Record<st
     OPTISENSUS_SERVICE_JWT_SCOPE: FULL_SERVICE_SCOPE,
     OPTISENSUS_SERVICE_JWT_MAX_TTL_SECONDS: '60',
     NODE_EXTRA_CA_CERTS: setup.certs.caPath,
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     HYPIT_CHROMIUM_PATH: chromiumPathForTests(),
     OPTISENSUS_RENDER_FFMPEG: ffmpegPathForTests(),
     OPTISENSUS_RENDER_FFPROBE: ffprobePathForTests(),
@@ -188,7 +191,12 @@ function spawnStackServices(setup: LocalStackSetup, runtime: StackRuntime): Mana
     name: 'platformWorker',
     entry: resolve(runtimeRoot, 'platform/workers/media/dist/main.js'),
     cwd: runtimeRoot,
-    env: { ...buildWorkerEnv(target), NODE_EXTRA_CA_CERTS: setup.certs.caPath },
+    env: {
+      ...buildWorkerEnv(target),
+      // 此合成批次的媒体代理只监听回环地址。
+      PLATFORM_MEDIA_ALLOW_PRIVATE_NETWORK: 'true',
+      NODE_EXTRA_CA_CERTS: setup.certs.caPath,
+    },
   })
   spawnService({
     children,

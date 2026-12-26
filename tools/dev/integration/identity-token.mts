@@ -1,7 +1,7 @@
 import type { RuntimeManifest, RuntimeSecrets } from './runtime-files.mts'
 import { signServiceToken, type ServiceTokenClaims, type ServiceTokenInput } from './jwt.mts'
 
-export const FULL_SERVICE_SCOPE = 'platform.probe media.execute media.worker storage.read storage.write'
+export const FULL_SERVICE_SCOPE = 'platform.probe media.execute storage.read storage.write'
 
 type ActorName = 'primary' | 'second'
 
