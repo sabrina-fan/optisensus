@@ -61,6 +61,7 @@ test('IC-010 仅选中授权笔记，出口逐字保留引用和正文，排除�
   assert.equal(result.status, 200, result.text)
   const sent = harness.simulator.requests.at(-1)?.body as { input: unknown }
   assert.deepEqual(sent.input, {
+    historyRange: { start: 1, end: 1 },
     tools: [
       {
         name: 'get_node',
@@ -338,6 +339,7 @@ test('IC-010 普通对话无画布数据，历史不能跨画布或由客户端�
   assert.equal(response.status, 200, response.text)
   const sent = harness.simulator.requests.at(-1)?.body as { input: unknown }
   assert.deepEqual(sent.input, {
+    historyRange: { start: 1, end: 1 },
     messages: [
       { role: 'system', content: system.replace('授权工具：get_node', '授权工具：无') },
       { role: 'user', content: '聊聊创意' },

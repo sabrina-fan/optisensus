@@ -71,6 +71,7 @@ function assertRequest(sent: Record<string, unknown>, id: string, text: string, 
     '比较\n两段？\n\n本次输入中的节点占位与真实节点一一对应，请按占位分别理解和操作：文本2 → 节点 text-2（第二段）\n\n【当前真实画布上下文 JSON】\n' +
     JSON.stringify(context)
   assert.deepEqual(sent.input, {
+    historyRange: { start: 1, end: 1 },
     messages: [
       { role: 'system', content: system },
       { role: 'user', content },
@@ -153,7 +154,11 @@ test('IC-010 写提案两轮均核对完整工具与角色，未确认前画布�
     assert.equal(post.profileKey, 'canvas-update')
     assert.equal(post.purpose, 'text.generate')
     assert.deepEqual(post.parameters, { prompt: '合成画布助手请求' })
-    assert.deepEqual(post.input, { tools: [updateTool], messages: i === 0 ? history.slice(0, 2) : history })
+    assert.deepEqual(post.input, {
+      historyRange: i === 0 ? { start: 1, end: 1 } : { start: 1, end: 4 },
+      tools: [updateTool],
+      messages: i === 0 ? history.slice(0, 2) : history,
+    })
   }
   assert.deepEqual(
     (await listChanges(h, sc, id)).map((c) => c.status),

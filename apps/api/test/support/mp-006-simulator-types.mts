@@ -25,7 +25,7 @@ export type SimSpeechRecord = {
   createdAt: string
   updatedAt: string
   completedAt: string | null
-  readonly scenario: SimSpeechScenario | undefined
+  scenario: SimSpeechScenario | undefined
   getCount: number
 }
 
@@ -89,7 +89,7 @@ export type SimAnalysisRecord = {
   createdAt: string
   updatedAt: string
   completedAt: string | null
-  readonly scenario: SimAnalysisScenario | undefined
+  scenario: SimAnalysisScenario | undefined
   getCount: number
 }
 

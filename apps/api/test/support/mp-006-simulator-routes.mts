@@ -162,7 +162,10 @@ function handleGet(
   assertIdentityHeaders(request, claims)
   const saved = lookup(state, claims, id)
   const failure = saved.scenario?.getFailure
-  if (failure) throw new SimHttpError(failure.status, failure.code)
+  if (failure) {
+    saved.scenario = saved.scenario ? { ...saved.scenario, getFailure: null } : saved.scenario
+    throw new SimHttpError(failure.status, failure.code)
+  }
   advanceScenario(saved)
   sendJson(response, 200, {
     contractVersion: VERSION,

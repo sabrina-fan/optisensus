@@ -111,6 +111,11 @@ test('JM-012 取消已受理的重做不切换片头或成片，预留释放', a
     await remakeGeneration(base, await order(base, 'qa-cancel-remake')),
   ).attempt!
   assert.equal(waiting.status, 'pending')
+  assert.ok(waiting.invocationId)
+  const invocation = base.models.invocation(base.group.namespace, waiting.invocationId)
+  assert.ok(invocation)
+  // 取消只确认任务状态；用户预留按独立用量查单确认已释放后释放。
+  base.models.setUsageOverride(invocation.usageId, { state: 'released' })
   const stopped = generationResponseOf(await stopGeneration(base, { reason: '合成取消' })).attempt!
   assert.equal(stopped.status, 'cancelled')
   const segment = (await currentTask(base)).segments[0]!

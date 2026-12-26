@@ -144,6 +144,7 @@ function assertRequest(
   assert.match(String(traceId), /^[a-f0-9-]{36}$/u)
   assert.deepEqual(body, {
     contractVersion: '0.7.0',
+    expectedModel: { modelId: base.modelId, configVersion: 1 },
     context: {
       actorId: base.group.account.userId,
       namespace: base.group.namespace,

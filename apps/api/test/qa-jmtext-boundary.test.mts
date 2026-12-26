@@ -164,7 +164,7 @@ test('JM-013 转写查询失败不发分析，重试同片后按顺序复核末�
   const requests = posts()
   assert.deepEqual(
     requests.map((r) => r.path),
-    ['/v1/speech/transcriptions', '/v1/speech/transcriptions', '/v1/speech/analyses'],
+    ['/v1/speech/transcriptions', '/v1/speech/transcriptions/lookup', '/v1/speech/analyses'],
   )
   const digest = createHash('sha256').update(bytes).digest('hex')
   for (const [index, r] of requests.entries()) {
