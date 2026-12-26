@@ -205,7 +205,31 @@ export type RemakePlanHttpScope = RemakePlanScope & {
   readonly canWrite: boolean
 }
 
+export type OcrDispatch = {
+  key: string
+  frameTimeMs: number
+  assetVersionId: string
+  digest: string
+  invocationId?: string
+  resubmitted?: boolean
+}
+
+export type Acceptance = {
+  initial: boolean
+  previousStatus: RemakePlanAnalysisStatus
+  actor: string
+  hash: string
+  leaseUntil: number
+  token: string
+  ocr: OcrDispatch[]
+  speechKey?: string
+  analysisId?: string
+}
+
+export type PendingAnalysis = { acceptance: Acceptance; previous: RemakeAnalysisSummary | null }
+
 export type RemakePlanRecord = {
+  readonly acceptance?: Acceptance
   readonly id: string
   readonly scope: RemakePlanScope
   readonly referenceId: string

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import type { AnalysisWork } from './acceptance.ts'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Inject, Injectable } from '@nestjs/common'
@@ -10,7 +10,12 @@ import type { ProbeResultV3 } from '../mp-003-contract.js'
 import type { RemakeReferenceRecord } from '../remake-store.js'
 import { applyDepthToShots } from './controls.ts'
 import { RemakePlanError } from './errors.ts'
-import { analyzeNormalizedVideo, extractShotMidpointPng, normalizeWorkingVideo } from './motion.ts'
+import {
+  analyzeNormalizedVideo,
+  extractShotMidpointPng,
+  normalizeWorkingVideo,
+  type NormalizedReference,
+} from './motion.ts'
 import { RemakePlanPlatformService } from './platform.service.ts'
 import { auditSpeechAnalysis } from './voice-audit.ts'
 import type {
@@ -104,6 +109,7 @@ export class RemakePlanAnalysisService {
   constructor(@Inject(RemakePlanPlatformService) private readonly platform: RemakePlanPlatformService) {}
 
   private async runOptionalSpeech(input: {
+    work?: AnalysisWork | undefined
     actor: RemakePlanHttpScope
     reference: RemakeReferenceRecord
     hasAudio: boolean
@@ -124,20 +130,43 @@ export class RemakePlanAnalysisService {
       }
     if (input.speechProfileKey === undefined)
       return { speech: null, voiceAudit: null, status: 'ready', notes: [] }
-    const speech = await this.platform.submitSpeechAnalysis({
-      actor: input.actor,
-      sourceVersionId: input.reference.sourceVersionId,
-      sha256: input.reference.sha256,
-      byteSize: input.reference.byteSize,
-      profileKey: input.speechProfileKey,
-      idempotencyKey: `remake-speech-${randomUUID()}`,
-      ...(input.speechOptions === undefined ? {} : { analysisOptions: input.speechOptions }),
-    })
+    const { work } = input
+    if (!work) throw new RemakePlanError('REMAKE_PLAN_ANALYSIS_CONFLICT', '缺少语音受理记录')
+    // MP-006 only supports GET by analysis ID. A caller resuming a lost POST
+    // must replay its original scoped key, never the expired read grant.
+    const key = await work.speechKey()
+    const speech = work.state.analysisId
+      ? await this.platform.getSpeechAnalysis(input.actor, work.state.analysisId)
+      : await this.platform.submitSpeechAnalysis({
+          actor: input.actor,
+          sourceVersionId: input.reference.sourceVersionId,
+          sha256: input.reference.sha256,
+          byteSize: input.reference.byteSize,
+          profileKey: input.speechProfileKey,
+          idempotencyKey: key,
+          ...(input.speechOptions === undefined ? {} : { analysisOptions: input.speechOptions }),
+        })
+    if (!work.state.analysisId) {
+      work.state.analysisId = speech.analysisId
+      await work.save()
+    }
+    return this.speechOutcome(speech)
+  }
+
+  private speechOutcome(speech: RemakeSpeechAnalysisSnapshot) {
+    if (speech.status === 'failed' || speech.status === 'cancelled') {
+      return {
+        speech,
+        voiceAudit: null,
+        status: speech.status,
+        notes: [speech.status === 'failed' ? '人声区间分析失败。' : '人声区间分析已取消。'],
+      }
+    }
     if (speech.status !== 'succeeded') {
       return {
         speech,
         voiceAudit: null,
-        status: 'analyzing',
+        status: 'analyzing' as const,
         notes: ['已提交 MP-006-V 人声区间分析，等待结果协调。'],
       }
     }
@@ -145,26 +174,28 @@ export class RemakePlanAnalysisService {
     return {
       speech,
       voiceAudit,
-      status: voiceAudit.reviewRequired ? 'flagged' : 'ready',
+      status: voiceAudit.reviewRequired ? ('flagged' as const) : ('ready' as const),
       notes: [...voiceAudit.notes],
     }
   }
 
   private async runOptionalOcr(input: {
+    work?: AnalysisWork | undefined
     actor: RemakePlanHttpScope
     profileKey: string | undefined
-    videoPath: string
+    video: NormalizedReference
     shots: RemakeShot[]
     workDir: string
     ctx: ReturnType<typeof buildMediaCtx>
   }): Promise<{ shots: RemakeShot[]; notes: string[] }> {
     if (input.profileKey === undefined) return { shots: input.shots, notes: ['未启用 OCR 字幕识别。'] }
+    if (!input.work) throw new RemakePlanError('REMAKE_PLAN_ANALYSIS_CONFLICT', '缺少 OCR 受理记录')
     const nextShots: RemakeShot[] = []
     const notes: string[] = []
     for (const shot of input.shots) {
       const pngPath = join(input.workDir, `ocr-${shot.index}.png`)
       const frameTimeMs = await extractShotMidpointPng({
-        videoPath: input.videoPath,
+        video: input.video,
         shot,
         outputPath: pngPath,
         ctx: input.ctx,
@@ -176,7 +207,8 @@ export class RemakePlanAnalysisService {
         fileName: `remake-ocr-${shot.index}.png`,
         frameTimeMs,
         profileKey: input.profileKey,
-        idempotencyKey: `remake-ocr-${randomUUID()}`,
+        work: input.work,
+        index: shot.index,
       })
       if (ocr.blocked !== null) notes.push(`第 ${shot.index + 1} 镜 OCR 阻断：${ocr.blocked}`)
       nextShots.push({ ...shot, ocrText: ocr.lines, ocrBlocked: ocr.blocked })
@@ -244,6 +276,7 @@ export class RemakePlanAnalysisService {
   }
 
   private async runPipeline(input: {
+    work?: AnalysisWork | undefined
     actor: RemakePlanHttpScope
     scope: RemakePlanHttpScope
     reference: RemakeReferenceRecord
@@ -266,23 +299,25 @@ export class RemakePlanAnalysisService {
       ctx,
       ...(input.cuts === undefined ? {} : { cuts: input.cuts }),
     })
-    const ocrOut = await this.runOptionalOcr({
-      actor: input.actor,
-      profileKey: input.ocrProfileKey,
-      videoPath: video.path,
-      shots: analyzed.shots,
-      workDir: input.scratch.workDir,
-      ctx,
-    })
     const depthOut = await this.applyOptionalDepth({
       scope: input.scope,
       referenceId: input.reference.id,
       frames: analyzed.frames,
-      shots: ocrOut.shots,
+      shots: analyzed.shots,
       depthJobId: input.depthJobId,
       requireDepth: input.requireDepth,
     })
+    const ocrOut = await this.runOptionalOcr({
+      work: input.work,
+      actor: input.actor,
+      profileKey: input.ocrProfileKey,
+      video,
+      shots: depthOut.shots,
+      workDir: input.scratch.workDir,
+      ctx,
+    })
     const speechOut = await this.runOptionalSpeech({
+      work: input.work,
       actor: input.actor,
       reference: input.reference,
       hasAudio: analyzed.hasAudio,
@@ -291,7 +326,7 @@ export class RemakePlanAnalysisService {
     })
     return finalizeAnalysisResult({
       analyzed,
-      shots: depthOut.shots,
+      shots: ocrOut.shots,
       depth: depthOut.depth,
       speech: speechOut.speech,
       voiceAudit: speechOut.voiceAudit,
@@ -302,6 +337,7 @@ export class RemakePlanAnalysisService {
   }
 
   async analyzeReference(input: {
+    work?: AnalysisWork | undefined
     scope: RemakePlanHttpScope
     reference: RemakeReferenceRecord
     cuts?: readonly number[]

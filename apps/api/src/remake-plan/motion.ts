@@ -339,16 +339,25 @@ export async function analyzeNormalizedVideo(input: {
   }
 }
 
+function roundHalfEven(value: number): number {
+  const lower = Math.floor(value)
+  return value - lower === 0.5 && lower % 2 === 0 ? lower : Math.round(value)
+}
+
 export async function extractShotMidpointPng(input: {
-  videoPath: string
+  video: Pick<NormalizedReference, 'path' | 'width' | 'height'>
   shot: Pick<RemakeShot, 'startFrame' | 'endFrame'>
   outputPath: string
   ctx: MediaContext
 }): Promise<number> {
-  const midFrame = Math.min(
-    input.shot.endFrame - 1,
-    input.shot.startFrame + Math.floor((input.shot.endFrame - input.shot.startFrame) * 0.55),
-  )
+  const { startFrame, endFrame } = input.shot
+  // Round the relative offset before adding the shot origin.
+  const offset = roundHalfEven((endFrame - startFrame) * 0.55)
+  const midFrame = Math.min(endFrame - 1, startFrame + offset)
+  const { width, height, path } = input.video
+  const scale = Math.min(1, 840 / Math.max(width, height))
+  const targetWidth = Math.max(1, roundHalfEven(width * scale))
+  const targetHeight = Math.max(1, roundHalfEven(height * scale))
   await ffmpegRun(
     input.ctx,
     [
@@ -359,7 +368,9 @@ export async function extractShotMidpointPng(input: {
       '-ss',
       (midFrame / 30).toFixed(6),
       '-i',
-      input.videoPath,
+      path,
+      '-vf',
+      `scale=${targetWidth}:${targetHeight}:flags=area`,
       '-frames:v',
       '1',
       '-update',

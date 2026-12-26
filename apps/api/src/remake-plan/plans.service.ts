@@ -1,3 +1,4 @@
+import { digestOf } from '../popost/canonical.ts'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { isUniqueViolation } from '../delivery-failures.js'
@@ -8,7 +9,14 @@ import { RemakePlanAnalysisService } from './analysis.service.ts'
 import { applyShotReview, updatePlanShots } from './controls.ts'
 import { RemakePlanDatabaseService } from './database.service.ts'
 import { RemakePlanError } from './errors.ts'
-import { buildInitialPlan, reconciledStatusOf } from './plan-builders.ts'
+import { AnalysisWork, conflict, busy } from './acceptance.ts'
+import {
+  speechFailure,
+  buildReanalysisVersion,
+  buildInitialPlan,
+  reservePlan,
+  reconciledStatusOf,
+} from './plan-builders.ts'
 import { RemakePlanPlatformService } from './platform.service.ts'
 import {
   parseAnalyzePlanBody,
@@ -113,47 +121,51 @@ export class RemakePlanService {
     const input = parseCreatePlanBody(body)
     const planScope = this.scopeOnly(scope)
     const store = await this.database.store()
-    const requestHash = planRequestHash({
-      referenceId: input.referenceId,
-      name: input.name,
-      requireDepth: input.requireDepth,
-      ...(input.cuts === undefined ? {} : { cuts: input.cuts }),
-      ...(input.depthJobId === undefined ? {} : { depthJobId: input.depthJobId }),
-    })
+    const requestHash = planRequestHash(input)
     const existing = await store.findPlanByRequestKey(planScope, input.requestKey)
-    if (existing) {
-      if (existing.requestHash !== requestHash) {
-        throw new RemakePlanError('REMAKE_PLAN_REQUEST_CONFLICT', '请求标识与已有复刻计划冲突')
-      }
+    if (existing && existing.requestHash !== requestHash) conflict()
+    if (existing && !existing.acceptance?.initial) {
       return { status: 200, body: { status: 'ok', reused: true, ...(await this.detailOf(scope, existing)) } }
     }
     const reference = await this.loadLockedReference(scope, input.referenceId)
-    const analyzed = await this.analyzer.analyzeReference({
-      scope,
-      reference,
-      requireDepth: input.requireDepth,
-      ...optionalAnalysisArgs(input),
-    })
-    const { plan, version } = buildInitialPlan({
-      scope,
-      planScope,
-      reference,
-      parsed: input,
-      requestHash,
-      analyzed,
-    })
-    try {
-      await store.createPlanWithVersion(plan, version)
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error
-      const raced = await store.findPlanByRequestKey(planScope, input.requestKey)
-      if (!raced) throw error
-      return { status: 200, body: { status: 'ok', reused: true, ...(await this.detailOf(scope, raced)) } }
+    const prepare = async (work?: AnalysisWork) => {
+      const analyzed = await this.analyzer.analyzeReference({
+        scope,
+        reference,
+        work,
+        requireDepth: input.requireDepth,
+        ...optionalAnalysisArgs(input),
+      })
+      const { plan, version } = buildInitialPlan({
+        scope,
+        planScope,
+        reference,
+        parsed: input,
+        requestHash,
+        analyzed,
+        ...(work && { reserved: work.plan }),
+      })
+      if (work) await work.finish(version, plan)
+      else
+        try {
+          await store.createPlanWithVersion(plan, version)
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error
+          const raced = await store.findPlanByRequestKey(planScope, input.requestKey)
+          if (!raced) throw error
+          if (raced.requestHash !== requestHash) conflict()
+          if (raced.acceptance?.initial) busy()
+          return { status: 200, body: { status: 'ok', reused: true, ...(await this.detailOf(scope, raced)) } }
+        }
+      return {
+        status: 201,
+        body: { status: 'ok', reused: false, ...(await this.detailOf(scope, plan, version)) },
+      }
     }
-    return {
-      status: 201,
-      body: { status: 'ok', reused: false, ...(await this.detailOf(scope, plan, version)) },
-    }
+    if (!input.ocrProfileKey && !input.speechProfileKey) return prepare()
+    const pending = existing ?? reservePlan(scope, planScope, input, requestHash)
+    const work = await AnalysisWork.acquire(store, pending, scope, requestHash, !existing)
+    return work.run(() => prepare(work))
   }
 
   private async resolveShotPatches(
@@ -275,46 +287,46 @@ export class RemakePlanService {
     const current = await store.findVersion(planScope, planId, plan.latestVersion)
     if (!current) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划版本不存在')
     const reference = await this.loadLockedReference(scope, plan.referenceId)
-    const analyzed = await this.analyzer.analyzeReference({
-      scope,
-      reference,
-      requireDepth: input.requireDepth,
-      ...optionalAnalysisArgs(input),
-    })
-    const nextSnapshot: RemakePlanSnapshot = {
-      ...current.snapshot,
-      width: analyzed.width,
-      height: analyzed.height,
-      frames: analyzed.frames,
-      durationSeconds: analyzed.durationSeconds,
-      depth: analyzed.depth,
-      shots: analyzed.shots,
+    const prepare = async (work?: AnalysisWork) => {
+      const analyzed = await this.analyzer.analyzeReference({
+        scope,
+        work,
+        reference,
+        requireDepth: input.requireDepth,
+        ...optionalAnalysisArgs(input),
+      })
+      const version = buildReanalysisVersion(current, analyzed, scope.userId)
+      if (work) {
+        await work.finish(version, {
+          ...plan,
+          analysis: analyzed.analysis,
+          analysisStatus: analyzed.analysisStatus,
+          analysisGeneration: plan.analysisGeneration + 1,
+          analysisError: speechFailure(analyzed.analysisStatus),
+          activeAnalysisId: analyzed.activeAnalysisId,
+        })
+        return this.detail(scope, planId)
+      }
+      const updated = await store.appendVersion({
+        scope: planScope,
+        planId,
+        expectedVersion: current.version,
+        name: current.name,
+        version,
+        analysis: analyzed.analysis,
+        analysisStatus: analyzed.analysisStatus,
+        activeAnalysisId: analyzed.activeAnalysisId,
+        analysisError: null,
+        bumpGeneration: true,
+      })
+      if (!updated)
+        throw new RemakePlanError('REMAKE_PLAN_VERSION_CONFLICT', '复刻计划已更新，请刷新后再分析')
+      return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, updated, version)) } }
     }
-    const version: RemakePlanVersionRecord = {
-      id: `rmv_${randomUUID()}`,
-      scope: planScope,
-      planId,
-      version: current.version + 1,
-      name: current.name,
-      snapshot: nextSnapshot,
-      snapshotDigest: snapshotDigestOf(nextSnapshot),
-      createdByUserId: scope.userId,
-      createdAt: new Date().toISOString(),
-    }
-    const updated = await store.appendVersion({
-      scope: planScope,
-      planId,
-      expectedVersion: current.version,
-      name: current.name,
-      version,
-      analysis: analyzed.analysis,
-      analysisStatus: analyzed.analysisStatus,
-      activeAnalysisId: analyzed.activeAnalysisId,
-      analysisError: null,
-      bumpGeneration: true,
-    })
-    if (!updated) throw new RemakePlanError('REMAKE_PLAN_VERSION_CONFLICT', '复刻计划已更新，请刷新后再分析')
-    return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, updated, version)) } }
+    if (!plan.acceptance && !input.ocrProfileKey && !input.speechProfileKey) return prepare()
+    const hash = digestOf({ input, source: reference.sourceVersionId, version: current.version })
+    const work = await AnalysisWork.acquire(store, plan, scope, hash)
+    return work.run(() => prepare(work))
   }
 
   private async applyReconciledSpeech(
@@ -331,8 +343,7 @@ export class RemakePlanService {
             sound: { ...plan.analysis.sound, speech, voiceAudit },
             notes: [...plan.analysis.notes, ...(voiceAudit?.notes ?? [])],
           }
-    const analysisError =
-      speech.status === 'failed' ? { code: 'SPEECH_ANALYSIS_FAILED', message: '人声区间分析失败' } : null
+    const analysisError = speechFailure(speech.status)
     return { analysisStatus, analysis: nextAnalysis, analysisError }
   }
 
@@ -350,7 +361,6 @@ export class RemakePlanService {
     }
     const patch = await this.applyReconciledSpeech(plan, speech)
     const saved = await store.updateAnalysisGuarded(planScope, planId, plan.analysisGeneration, patch, [
-      'pending',
       'analyzing',
     ])
     const finalPlan = saved ?? (await store.findPlan(planScope, planId)) ?? plan
@@ -362,16 +372,26 @@ export class RemakePlanService {
     const planScope = this.scopeOnly(scope)
     const plan = await store.findPlan(planScope, planId)
     if (!plan) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划不存在或无权访问')
+    // While dispatch is unresolved, activeAnalysisId belongs to the previous version.
+    // Cancelling it or discarding the receipt would allow a second paid submission.
+    if (plan.acceptance) busy()
     if (plan.activeAnalysisId !== null && plan.analysisStatus === 'analyzing') {
       await this.platform.cancelSpeechAnalysis(scope, plan.activeAnalysisId).catch((error: unknown) => {
         logBudgetReconcileFailure('budget.remake_cancel_analysis_failed', error)
       })
     }
-    const updated = await store.startNewAnalysis(planScope, planId, {
-      analysisStatus: 'cancelled',
-      activeAnalysisId: null,
-      analysisError: { code: 'ANALYSIS_CANCELLED', message: '人声区间分析已取消' },
-    })
+    const updated = await store.updateAnalysisGuarded(
+      planScope,
+      planId,
+      plan.analysisGeneration,
+      {
+        bumpGeneration: true,
+        analysisStatus: 'cancelled',
+        activeAnalysisId: null,
+        analysisError: { code: 'ANALYSIS_CANCELLED', message: '人声区间分析已取消' },
+      },
+      [plan.analysisStatus],
+    )
     const finalPlan = updated ?? (await store.findPlan(planScope, planId)) ?? plan
     return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, finalPlan)) } }
   }

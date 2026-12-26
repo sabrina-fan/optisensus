@@ -45,11 +45,12 @@ export function buildInitialPlan(input: {
     sha256: string
   }
   parsed: ReturnType<typeof parseCreatePlanBody>
+  reserved?: RemakePlanRecord
   requestHash: string
   analyzed: Awaited<ReturnType<RemakePlanAnalysisService['analyzeReference']>>
 }): { plan: RemakePlanRecord; version: RemakePlanVersionRecord } {
   const now = new Date().toISOString()
-  const planId = `rmp_${randomUUID()}`
+  const planId = input.reserved?.id ?? `rmp_${randomUUID()}`
   const snapshot = buildInitialSnapshot(input.reference, input.parsed, input.analyzed)
   const plan: RemakePlanRecord = {
     id: planId,
@@ -63,9 +64,9 @@ export function buildInitialPlan(input: {
     analysisGeneration: 1,
     activeAnalysisId: input.analyzed.activeAnalysisId,
     analysis: input.analyzed.analysis,
-    analysisError: null,
+    analysisError: speechFailure(input.analyzed.analysisStatus),
     createdByUserId: input.scope.userId,
-    createdAt: now,
+    createdAt: input.reserved?.createdAt ?? now,
     updatedAt: now,
   }
   const version: RemakePlanVersionRecord = {
@@ -89,4 +90,61 @@ export function reconciledStatusOf(
   if (speechStatus === 'cancelled') return 'cancelled'
   if (speechStatus === 'failed') return 'failed'
   return reviewRequired ? 'flagged' : 'ready'
+}
+
+export function reservePlan(
+  scope: RemakePlanHttpScope,
+  planScope: RemakePlanScope,
+  input: ReturnType<typeof parseCreatePlanBody>,
+  requestHash: string,
+): RemakePlanRecord {
+  const now = new Date().toISOString()
+  return {
+    id: `rmp_${randomUUID()}`,
+    scope: planScope,
+    referenceId: input.referenceId,
+    requestKey: input.requestKey,
+    requestHash,
+    name: input.name,
+    latestVersion: 1,
+    analysisStatus: 'pending',
+    analysisGeneration: 1,
+    activeAnalysisId: null,
+    analysis: null,
+    analysisError: null,
+    createdByUserId: scope.userId,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export function buildReanalysisVersion(
+  current: RemakePlanVersionRecord,
+  analyzed: Awaited<ReturnType<RemakePlanAnalysisService['analyzeReference']>>,
+  userId: string,
+): RemakePlanVersionRecord {
+  const nextSnapshot: RemakePlanSnapshot = {
+    ...current.snapshot,
+    width: analyzed.width,
+    height: analyzed.height,
+    frames: analyzed.frames,
+    durationSeconds: analyzed.durationSeconds,
+    depth: analyzed.depth,
+    shots: analyzed.shots,
+  }
+  return {
+    id: `rmv_${randomUUID()}`,
+    scope: current.scope,
+    planId: current.planId,
+    version: current.version + 1,
+    name: current.name,
+    snapshot: nextSnapshot,
+    snapshotDigest: snapshotDigestOf(nextSnapshot),
+    createdByUserId: userId,
+    createdAt: new Date().toISOString(),
+  }
+}
+
+export function speechFailure(status: string) {
+  return status === 'failed' ? { code: 'SPEECH_ANALYSIS_FAILED', message: '人声区间分析失败' } : null
 }

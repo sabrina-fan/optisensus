@@ -1,3 +1,7 @@
+import { isUniqueViolation } from './delivery-failures.ts'
+import type { RemakePlanStore, AnalysisPatch, RunCompletionPatch } from './remake-plan/store-types.ts'
+export type { RemakePlanStore } from './remake-plan/store-types.ts'
+import { busy, conflict } from './remake-plan/acceptance.ts'
 import {
   businessDbNull,
   connectGeneratedClient,
@@ -14,105 +18,17 @@ import {
   toRunRecord,
 } from './remake-plan/records.ts'
 import type {
-  RemakeAnalysisSummary,
+  Acceptance,
+  PendingAnalysis,
   RemakePlanAnalysisStatus,
   RemakePlanRecord,
   RemakePlanScope,
   RemakePlanVersionRecord,
-  RemakeReviewReport,
   RemakeRunRecord,
   RemakeRunStatus,
 } from './remake-plan/types.ts'
 
 type Row = Record<string, unknown>
-
-type AnalysisPatch = {
-  readonly analysisStatus: RemakePlanAnalysisStatus
-  readonly activeAnalysisId?: string | null
-  readonly analysis?: RemakeAnalysisSummary | null
-  readonly analysisError?: { readonly code: string; readonly message: string } | null
-  readonly bumpGeneration?: boolean
-}
-
-type RunCompletionPatch = {
-  readonly status: 'succeeded' | 'failed'
-  readonly outputVersionId?: string | null
-  readonly outputSha256?: string | null
-  readonly outputBytes?: number | null
-  readonly fileName?: string | null
-  readonly contentType?: string | null
-  readonly manifest?: Record<string, unknown>
-  readonly review?: RemakeReviewReport | null
-  readonly errorCode?: string | null
-  readonly errorMessage?: string | null
-}
-
-export type RemakePlanStore = {
-  createPlanWithVersion(plan: RemakePlanRecord, version: RemakePlanVersionRecord): Promise<void>
-  findPlan(scope: RemakePlanScope, planId: string): Promise<RemakePlanRecord | null>
-  findPlanByRequestKey(scope: RemakePlanScope, requestKey: string): Promise<RemakePlanRecord | null>
-  listPlans(scope: RemakePlanScope, referenceId?: string): Promise<RemakePlanRecord[]>
-  listVersions(scope: RemakePlanScope, planId: string): Promise<RemakePlanVersionRecord[]>
-  findVersion(
-    scope: RemakePlanScope,
-    planId: string,
-    version: number,
-  ): Promise<RemakePlanVersionRecord | null>
-  appendVersion(input: {
-    scope: RemakePlanScope
-    planId: string
-    expectedVersion: number
-    name: string
-    version: RemakePlanVersionRecord
-    analysis?: RemakeAnalysisSummary | null
-    analysisStatus?: RemakePlanAnalysisStatus
-    bumpGeneration?: boolean
-    activeAnalysisId?: string | null
-    analysisError?: { readonly code: string; readonly message: string } | null
-  }): Promise<RemakePlanRecord | null>
-  updateAnalysisGuarded(
-    scope: RemakePlanScope,
-    planId: string,
-    expectedGeneration: number,
-    patch: AnalysisPatch,
-    allowedStatuses?: readonly RemakePlanAnalysisStatus[],
-  ): Promise<RemakePlanRecord | null>
-  startNewAnalysis(
-    scope: RemakePlanScope,
-    planId: string,
-    patch: Omit<AnalysisPatch, 'bumpGeneration'>,
-  ): Promise<RemakePlanRecord | null>
-  createRun(record: RemakeRunRecord): Promise<RemakeRunRecord>
-  findRun(scope: RemakePlanScope, planId: string, runId: string): Promise<RemakeRunRecord | null>
-  findRunByRequestKey(
-    scope: RemakePlanScope,
-    planId: string,
-    requestKey: string,
-  ): Promise<RemakeRunRecord | null>
-  listRuns(scope: RemakePlanScope, planId: string): Promise<RemakeRunRecord[]>
-  transitionRunStatus(
-    scope: RemakePlanScope,
-    runId: string,
-    from: readonly RemakeRunStatus[],
-    data: {
-      status: RemakeRunStatus
-      attempt?: number
-      cancelRequested?: boolean
-      errorCode?: string | null
-      errorMessage?: string | null
-      startedAt?: Date | null
-      completedAt?: Date | null
-    },
-  ): Promise<RemakeRunRecord | null>
-  completeRunGuarded(
-    scope: RemakePlanScope,
-    runId: string,
-    expectedAttempt: number,
-    patch: RunCompletionPatch,
-  ): Promise<RemakeRunRecord | null>
-  markInFlightInterrupted(now: Date): Promise<number>
-  disconnect(): Promise<void>
-}
 
 function analysisColumns(patch: AnalysisPatch, dbNull: object, now: Date): Row {
   return {
@@ -150,7 +66,12 @@ async function appendVersionTx(
           now,
         )
   const updated = await tx.remakePlan.updateMany({
-    where: { ...planScopeWhere(input.scope), id: input.planId, latestVersion: input.expectedVersion },
+    where: {
+      ...planScopeWhere(input.scope),
+      id: input.planId,
+      latestVersion: input.expectedVersion,
+      analysisStatus: { not: 'pending' },
+    },
     data: { latestVersion: input.version.version, name: input.name, updatedAt: now, ...extra },
   })
   if (updated.count === 0) return null
@@ -195,6 +116,105 @@ function completionColumns(patch: RunCompletionPatch, dbNull: object, now: Date)
   }
 }
 
+function fence(plan: RemakePlanRecord, token: string) {
+  return {
+    ...planScopeWhere(plan.scope),
+    id: plan.id,
+    latestVersion: plan.latestVersion,
+    analysisGeneration: plan.analysisGeneration,
+    analysisStatus: 'pending',
+    analysisJson: { path: ['acceptance', 'token'], equals: token },
+  }
+}
+
+async function reserve(
+  client: ConnectedBusinessClient,
+  dbNull: object,
+  plan: RemakePlanRecord,
+  acceptance: Acceptance,
+  fresh: boolean,
+) {
+  const analysisJson: PendingAnalysis = { acceptance, previous: plan.analysis }
+  if (fresh) {
+    try {
+      await client.remakePlan.create({ data: { ...planRowData(plan, dbNull), analysisJson } })
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error
+      const existing = await client.remakePlan.findFirst({
+        where: { ...planScopeWhere(plan.scope), requestKey: plan.requestKey },
+      })
+      if (existing && existing.requestHash !== plan.requestHash) conflict()
+      busy()
+    }
+    return
+  }
+  const where = plan.acceptance
+    ? {
+        ...fence(plan, plan.acceptance.token),
+        analysisJson: { equals: { acceptance: plan.acceptance, previous: plan.analysis } },
+      }
+    : {
+        ...planScopeWhere(plan.scope),
+        id: plan.id,
+        latestVersion: plan.latestVersion,
+        analysisGeneration: plan.analysisGeneration,
+        analysisStatus: plan.analysisStatus,
+      }
+  const saved = await client.remakePlan.updateMany({
+    where,
+    data: { analysisJson, analysisStatus: 'pending' },
+  })
+  if (!saved.count) busy()
+}
+
+function acceptanceStore(client: ConnectedBusinessClient, dbNull: object) {
+  return {
+    reserve: (plan: RemakePlanRecord, state: Acceptance, fresh: boolean) =>
+      reserve(client, dbNull, plan, state, fresh),
+    discard: async (plan: RemakePlanRecord, state: Acceptance) => {
+      const where = fence(plan, state.token)
+      if (state.initial) await client.remakePlan.deleteMany({ where })
+      else
+        await client.remakePlan.updateMany({
+          where,
+          data: { analysisJson: plan.analysis ?? dbNull, analysisStatus: state.previousStatus },
+        })
+    },
+    checkpoint: async (plan: RemakePlanRecord, acceptance: Acceptance) => {
+      const saved = await client.remakePlan.updateMany({
+        where: fence(plan, acceptance.token),
+        data: {
+          analysisJson: { acceptance, previous: plan.analysis },
+        },
+      })
+      if (!saved.count) busy()
+    },
+    finish: async (
+      plan: RemakePlanRecord,
+      token: string,
+      version: RemakePlanVersionRecord,
+      result: RemakePlanRecord,
+    ) => {
+      await client.$transaction(async (tx) => {
+        const saved = await tx.remakePlan.updateMany({
+          where: fence(plan, token),
+          data: {
+            latestVersion: version.version,
+            updatedAt: new Date(version.createdAt),
+            analysisJson: result.analysis ?? dbNull,
+            analysisStatus: result.analysisStatus,
+            analysisGeneration: result.analysisGeneration,
+            activeAnalysisId: result.activeAnalysisId,
+            analysisErrorJson: result.analysisError ?? dbNull,
+          },
+        })
+        if (!saved.count) busy()
+        await tx.remakePlanVersion.create({ data: planVersionRowData(version) })
+      })
+    },
+  }
+}
+
 function planReadOps(client: ConnectedBusinessClient) {
   return {
     findPlan: async (scope: RemakePlanScope, planId: string) => {
@@ -207,7 +227,11 @@ function planReadOps(client: ConnectedBusinessClient) {
     },
     listPlans: async (scope: RemakePlanScope, referenceId?: string) => {
       const rows = await client.remakePlan.findMany({
-        where: { ...planScopeWhere(scope), ...(referenceId === undefined ? {} : { referenceId }) },
+        where: {
+          ...planScopeWhere(scope),
+          versions: { some: {} },
+          ...(referenceId === undefined ? {} : { referenceId }),
+        },
         orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       })
       return rows.map(toPlanRecord)
@@ -356,6 +380,7 @@ export async function connectRemakePlanStore(canvasUrl: string): Promise<RemakeP
   const client = await connectGeneratedClient('business', canvasUrl)
   const dbNull = await businessDbNull()
   return {
+    ...acceptanceStore(client, dbNull),
     ...planReadOps(client),
     ...planWriteOps(client, dbNull),
     ...runReadOps(client),

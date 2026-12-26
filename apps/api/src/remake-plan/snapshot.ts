@@ -10,6 +10,10 @@ export function snapshotDigestOf(snapshot: RemakePlanSnapshot): string {
 }
 
 export function planRequestHash(input: {
+  readonly fontFamily?: string
+  readonly speechProfileKey?: string
+  readonly ocrProfileKey?: string
+  readonly speechOptions?: Record<string, unknown>
   readonly referenceId: string
   readonly name: string
   readonly cuts?: readonly number[]
@@ -18,6 +22,10 @@ export function planRequestHash(input: {
 }): string {
   return digestOf({
     referenceId: input.referenceId,
+    ...(input.fontFamily && input.fontFamily !== 'Noto Sans CJK SC' ? { fontFamily: input.fontFamily } : {}),
+    ocrProfileKey: input.ocrProfileKey,
+    speechProfileKey: input.speechProfileKey,
+    speechOptions: input.speechOptions,
     name: input.name,
     cuts: input.cuts ?? null,
     depthJobId: input.depthJobId ?? null,

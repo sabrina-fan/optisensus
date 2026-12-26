@@ -1,3 +1,4 @@
+import { BudgetedCallService } from '../budgeted-call.service.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { DepthDatabaseService } from '../depth-database.service.js'
 import type { DepthTrajectory } from '../depth/types.ts'
@@ -6,7 +7,7 @@ import { IdentityConfigError } from '../identity-config.js'
 import { IdentityService } from '../identity.service.js'
 import { PlatformMediaClient } from '../mp-003-client.js'
 import { probeMediaSource, type MediaPrimitiveFailure } from '../media-primitives.js'
-import { parseOcrOutput } from '../mp-005-ocr.ts'
+import { recognizeFrame, type OcrFrame } from './ocr-dispatch.ts'
 import { platformTraceId } from '../mp-006-contract.ts'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
 import { currentTraceId } from '../observability-context.js'
@@ -17,12 +18,7 @@ import { createServiceToken } from '../service-token.js'
 import { PlatformGatewayService } from '../platform-gateway.service.js'
 import { RemakePlanError } from './errors.ts'
 import type { RemakeReferenceRecord } from '../remake-store.js'
-import type {
-  RemakeOcrLine,
-  RemakePlanScope,
-  RemakeShotReplacement,
-  RemakeSpeechAnalysisSnapshot,
-} from './types.ts'
+import type { RemakePlanScope, RemakeShotReplacement, RemakeSpeechAnalysisSnapshot } from './types.ts'
 
 function toSpeechSnapshot(view: SpeechAnalysisView): RemakeSpeechAnalysisSnapshot {
   const analysis = view.analysis
@@ -79,6 +75,7 @@ function replacementMediaType(raw: string): { contentType: string; kind: 'image'
 @Injectable()
 export class RemakePlanPlatformService {
   constructor(
+    @Inject(BudgetedCallService) private readonly budget: BudgetedCallService,
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
     @Inject(PopostPlatformService) readonly assets: PopostPlatformService,
@@ -236,46 +233,13 @@ export class RemakePlanPlatformService {
     return toSpeechSnapshot(view)
   }
 
-  async runOcrOnFrame(input: {
-    actor: RemakePlanScope & { userId: string }
-    pngBytes: Buffer
-    fileName: string
-    frameTimeMs: number
-    profileKey: string
-    idempotencyKey: string
-  }): Promise<{ lines: RemakeOcrLine[]; blocked: string | null }> {
-    const caller = this.assets.callerOf(input.actor)
-    const uploaded = await this.assets.uploadOutput(caller, input.pngBytes, input.fileName, 'image/png')
-    const submitted = await this.modelApi(input.actor).submitInvocation(
-      caller,
-      {
-        purpose: 'vision.ocr',
-        profileKey: input.profileKey,
-        idempotencyKey: input.idempotencyKey,
-        parameters: {},
-        input: {
-          ocr: {
-            sample: {
-              assetVersionId: uploaded.version.versionId,
-              digest: uploaded.version.sha256,
-              mediaType: 'image/png',
-            },
-            frameTimeMs: input.frameTimeMs,
-            minConfidence: 0.65,
-          },
-        },
-      },
-      this.trace(),
-    )
-    if (submitted.invocation.status !== 'succeeded') {
-      return {
-        lines: [],
-        blocked: submitted.invocation.error?.code ?? 'MODEL_OCR_BLOCKED',
-      }
-    }
-    const parsed = parseOcrOutput(submitted.invocation.output, input.frameTimeMs)
-    if (parsed === undefined) return { lines: [], blocked: 'MODEL_OCR_OUTPUT_INVALID' }
-    return { lines: [...parsed.lines], blocked: null }
+  async runOcrOnFrame(input: OcrFrame) {
+    return recognizeFrame(input, this.assetsClient(), {
+      model: this.modelApi(input.actor),
+      caller: this.assets.callerOf(input.actor),
+      trace: this.trace(),
+      budget: this.budget,
+    })
   }
 
   async loadDepthTrajectory(

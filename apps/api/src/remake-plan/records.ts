@@ -74,6 +74,10 @@ export function planScopeWhere(scope: RemakePlanScope): Row {
 }
 
 export function toPlanRecord(row: Row): RemakePlanRecord {
+  const pending =
+    row.analysisStatus === 'pending'
+      ? objectOrNull<import('./types.ts').PendingAnalysis>(row.analysisJson)
+      : null
   return {
     id: textValue(row, 'id'),
     scope: scopeOf(row),
@@ -85,7 +89,9 @@ export function toPlanRecord(row: Row): RemakePlanRecord {
     analysisStatus: textValue(row, 'analysisStatus') as RemakePlanAnalysisStatus,
     analysisGeneration: intValue(row.analysisGeneration, 'analysisGeneration'),
     activeAnalysisId: optionalText(row, 'activeAnalysisId'),
-    analysis: objectOrNull<RemakeAnalysisSummary>(row.analysisJson),
+    ...(pending?.acceptance
+      ? { acceptance: pending.acceptance, analysis: pending.previous }
+      : { analysis: objectOrNull<RemakeAnalysisSummary>(row.analysisJson) }),
     analysisError: objectOrNull<{ code: string; message: string }>(row.analysisErrorJson),
     createdByUserId: textValue(row, 'createdByUserId'),
     createdAt: isoValue(row.createdAt),

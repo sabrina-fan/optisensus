@@ -10,6 +10,7 @@ export type RemakePlanErrorCode =
   | 'REMAKE_PLAN_RUN_NOT_RETRYABLE'
   | 'REMAKE_PLAN_RUN_NOT_CANCELLABLE'
   | 'REMAKE_PLAN_RUN_NOT_READY'
+  | 'REMAKE_PLAN_ANALYSIS_PENDING'
   | 'REMAKE_PLAN_ANALYSIS_CONFLICT'
   | 'REMAKE_DEPTH_REQUIRED'
   | 'REMAKE_DEPTH_MISMATCH'
@@ -51,6 +52,7 @@ export const REMAKE_PLAN_FAILURES: Readonly<
   REMAKE_PLAN_RUN_NOT_RETRYABLE: { status: 409, message: '当前运行记录不可恢复重试' },
   REMAKE_PLAN_RUN_NOT_CANCELLABLE: { status: 409, message: '当前运行记录不可取消' },
   REMAKE_PLAN_RUN_NOT_READY: { status: 409, message: '请先完成成功的预览或导出结果' },
+  REMAKE_PLAN_ANALYSIS_PENDING: { status: 503, message: '分析受理结果待确认，请按原请求继续查询' },
   REMAKE_PLAN_ANALYSIS_CONFLICT: { status: 409, message: '当前分析任务已变更，请刷新' },
   REMAKE_DEPTH_REQUIRED: { status: 422, message: '已要求深度辅助，但缺少有效深度结果' },
   REMAKE_DEPTH_MISMATCH: { status: 422, message: '深度任务与参考片或帧数不匹配' },
