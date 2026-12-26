@@ -2,6 +2,7 @@ import { renderFail } from './errors.ts'
 import { assertVideoInputUsable, probeMediaFile, type MediaToolDeps } from './media.ts'
 import { runSandboxCommand } from './process.ts'
 import type { RenderRecipe } from './recipe.ts'
+import type { SandboxJob } from './sandbox-types.ts'
 import type { SandboxScratch } from './scratch.ts'
 
 export type FfmpegRenderInput = {
@@ -12,6 +13,7 @@ export type FfmpegRenderInput = {
   env: NodeJS.ProcessEnv
   tools: MediaToolDeps
   deadline: number
+  job: SandboxJob
 }
 
 export type FfmpegRenderOutput = {
@@ -82,6 +84,7 @@ export async function renderFfmpeg(input: FfmpegRenderInput): Promise<FfmpegRend
   const probe = await probeMediaFile({
     path: input.inputPath,
     deps: input.tools,
+    job: input.job,
     env: input.env,
     timeoutMs: remainingMs(input.deadline),
     countFrames: false,
@@ -91,10 +94,12 @@ export async function renderFfmpeg(input: FfmpegRenderInput): Promise<FfmpegRend
   const stagePath = input.stagePath
   await runSandboxCommand({
     command: input.tools.ffmpegPath,
+    toolRole: 'ffmpeg',
     args: ffmpegRecipeArgs(input.recipe, input.inputPath, stagePath),
     env: input.env,
     timeoutMs: remainingMs(input.deadline),
     label: 'ffmpeg 固定配方转码',
+    job: input.job,
     missingCode: 'RENDER_DEPENDENCY_MISSING',
     timeoutCode: 'RENDER_TIMEOUT',
     failureCode: 'RENDER_FAILED',

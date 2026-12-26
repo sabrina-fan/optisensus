@@ -14,6 +14,7 @@ import { defaultRenderApprovals } from './license.ts'
 import { readToolVersions } from './media.ts'
 import { buildManifest } from './manifest.ts'
 import { buildSandboxEnv } from './sandbox-policy.ts'
+import { createSandboxJob } from './sandbox-runtime.ts'
 import {
   assertPublishPath,
   cleanupSandboxScratch,
@@ -42,10 +43,14 @@ async function renderIntoStage(input: RenderIntoStageInput): Promise<RenderManif
     configDir: scratch.configDir,
     cacheDir: scratch.cacheDir,
   })
+  const job = createSandboxJob(scratch, {
+    extraMounts: [{ hostPath: stage.stageDir, sandboxPath: '/work/stage-out', readOnly: false }],
+  })
   const toolVersions = await readToolVersions(
     { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
     env,
     remainingMs(deadline, '工具版本检查'),
+    job,
   )
   if (prepared.fragment !== undefined) {
     await materializeFragment(prepared.fragment.source, scratch.inputDir)
@@ -54,6 +59,7 @@ async function renderIntoStage(input: RenderIntoStageInput): Promise<RenderManif
     prepared,
     verified,
     scratch,
+    job,
     stagePath: stage.stagePath,
     env,
     tools,
@@ -62,6 +68,7 @@ async function renderIntoStage(input: RenderIntoStageInput): Promise<RenderManif
   const output = await verifyOutputFile({
     stagePath: engineResult.stagePath,
     recipe: prepared.recipe,
+    job,
     tools,
     env,
     deadline,

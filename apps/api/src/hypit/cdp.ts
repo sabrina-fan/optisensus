@@ -1,3 +1,5 @@
+import type { Readable, Writable } from 'node:stream'
+
 export type CdpEvent = {
   method: string
   params: Record<string, unknown> | undefined
@@ -19,6 +21,11 @@ type MessageRecord = {
   error?: { code?: number; message?: string }
 }
 
+type CdpTransport = {
+  send(payload: string): void
+  close(): void
+}
+
 function parseMessage(raw: unknown): MessageRecord | undefined {
   if (typeof raw !== 'string') return undefined
   try {
@@ -30,21 +37,24 @@ function parseMessage(raw: unknown): MessageRecord | undefined {
 }
 
 export class CdpClient {
-  private readonly socket: WebSocket
+  private readonly transport: CdpTransport
   private nextId = 1
   private closed = false
   private readonly pending = new Map<number, Pending>()
   private readonly listeners = new Set<(event: CdpEvent) => void>()
 
-  private constructor(socket: WebSocket) {
-    this.socket = socket
-    socket.addEventListener('message', (event) => {
-      this.handleMessage(parseMessage(event.data as unknown))
-    })
-    socket.addEventListener('close', () => {
-      this.closed = true
-      this.rejectAll(new Error('CDP 连接已关闭'))
-    })
+  private constructor(transport: CdpTransport) {
+    this.transport = transport
+  }
+
+  private handleText(text: string): void {
+    this.handleMessage(parseMessage(text))
+  }
+
+  private handleClosed(): void {
+    if (this.closed) return
+    this.closed = true
+    this.rejectAll(new Error('CDP 连接已关闭'))
   }
 
   static connect(url: string, timeoutMs: number): Promise<CdpClient> {
@@ -58,7 +68,17 @@ export class CdpClient {
         'open',
         () => {
           clearTimeout(timer)
-          resolve(new CdpClient(socket))
+          const client = new CdpClient({
+            send: (payload) => socket.send(payload),
+            close: () => socket.close(),
+          })
+          socket.addEventListener('message', (event) => {
+            client.handleText(event.data as string)
+          })
+          socket.addEventListener('close', () => {
+            client.handleClosed()
+          })
+          resolve(client)
         },
         { once: true },
       )
@@ -71,6 +91,42 @@ export class CdpClient {
         { once: true },
       )
     })
+  }
+
+  static fromPipe(readable: Readable, writable: Writable): CdpClient {
+    let pending: Buffer<ArrayBufferLike> = Buffer.alloc(0)
+    const client = new CdpClient({
+      send: (payload) => {
+        writable.write(`${payload}\0`)
+      },
+      close: () => {
+        writable.end()
+        readable.destroy()
+      },
+    })
+    readable.on('data', (chunk: Buffer) => {
+      pending = pending.length === 0 ? chunk : Buffer.concat([pending, chunk])
+      let boundary = pending.indexOf(0)
+      while (boundary !== -1) {
+        const text = pending.subarray(0, boundary).toString('utf8')
+        pending = pending.subarray(boundary + 1)
+        if (text.length > 0) client.handleText(text)
+        boundary = pending.indexOf(0)
+      }
+    })
+    readable.on('end', () => {
+      client.handleClosed()
+    })
+    readable.on('close', () => {
+      client.handleClosed()
+    })
+    readable.on('error', () => {
+      client.handleClosed()
+    })
+    writable.on('error', () => {
+      client.handleClosed()
+    })
+    return client
   }
 
   private handleMessage(message: MessageRecord | undefined): void {
@@ -118,7 +174,13 @@ export class CdpClient {
         reject(new Error(`CDP 命令超时：${method}`))
       }, timeoutMs)
       this.pending.set(id, { resolve, reject, timer })
-      this.socket.send(JSON.stringify(payload))
+      try {
+        this.transport.send(JSON.stringify(payload))
+      } catch (error) {
+        this.pending.delete(id)
+        clearTimeout(timer)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      }
     })
   }
 
@@ -133,6 +195,6 @@ export class CdpClient {
     if (this.closed) return
     this.closed = true
     this.rejectAll(new Error('CDP 连接已关闭'))
-    this.socket.close()
+    this.transport.close()
   }
 }

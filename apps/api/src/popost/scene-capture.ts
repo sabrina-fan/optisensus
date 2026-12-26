@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { verifyRenderedFonts, type FontCheckResult } from '../render/card-template.js'
 import {
   captureSandboxFrames,
-  launchSandboxChromium,
   openSandboxPage,
   readRenderedFonts,
   type SandboxChromium,
@@ -167,7 +166,7 @@ export async function captureScenes(input: SceneCaptureInput): Promise<SceneCapt
   const folder = input.spec.format === 'video' ? 'scenes' : 'pages'
   const htmlDir = join(input.projectRoot, folder)
   await mkdir(htmlDir, { recursive: true })
-  const chromium = await launchSandboxChromium({
+  const chromium = await input.ctx.job.launchChromium({
     chromiumPath: input.chromiumPath,
     profileDir: input.profileDir,
     env: input.env,

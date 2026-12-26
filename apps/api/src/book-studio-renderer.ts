@@ -4,12 +4,7 @@ import { buildBookHtml } from './book-studio-html.js'
 import { assertFilmProbe, filmDecodeArgs, filmEncodeArgs } from './book-studio-film-check.js'
 import { BookError } from './books/errors.js'
 import type { StudioCaption, StudioPalette, StudioScene } from './books/studio.js'
-import {
-  captureSandboxFrames,
-  launchSandboxChromium,
-  openSandboxPage,
-  type SandboxChromium,
-} from './render/chromium.js'
+import { captureSandboxFrames, openSandboxPage, type SandboxChromium } from './render/chromium.js'
 import { RenderError, isRenderError } from './render/errors.js'
 import { resolveTools } from './render/engine-support.js'
 import {
@@ -22,6 +17,8 @@ import { probeMediaFile } from './render/media.js'
 import { runSandboxCommand } from './render/process.js'
 import { buildSandboxEnv } from './render/sandbox-policy.js'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from './render/scratch.js'
+import { createSandboxJob } from './render/sandbox-runtime.js'
+import type { SandboxJob } from './render/sandbox-types.js'
 
 export type LayoutPreviewInput = {
   scenes: readonly StudioScene[]
@@ -73,6 +70,19 @@ const PREVIEW_PALETTES: readonly { option: 0 | 1 | 2; palette: Omit<StudioPalett
   { option: 1, palette: { bg: '#111e2b', ink: '#f2f0e6', accent: '#edb35d', paper: '#233548' } },
   { option: 2, palette: { bg: '#f4f5f9', ink: '#282d45', accent: '#6055be', paper: '#ffffff' } },
 ]
+
+function previewHtml(input: LayoutPreviewInput, palette: Omit<StudioPalette, 'option' | 'label'>): string {
+  return buildBookHtml({
+    title: '排版预览',
+    scenes: input.scenes,
+    captions: input.captions,
+    frames: input.frames,
+    fps: input.fps,
+    width: input.width,
+    height: input.height,
+    palette,
+  })
+}
 
 function renderFailure(error: unknown): never {
   if (error instanceof BookError) throw error
@@ -151,19 +161,25 @@ async function captureFilmFrames(
   checkBlocked(chromium)
 }
 
-async function encodeFilm(
-  input: FilmRenderInput,
-  scratch: SandboxScratch,
-  env: NodeJS.ProcessEnv,
-  tools: ReturnType<typeof resolveTools>,
-  deadline: number,
-): Promise<{ outputPath: string; duration: number }> {
+type FilmEncodeContext = {
+  input: FilmRenderInput
+  scratch: SandboxScratch
+  job: SandboxJob
+  env: NodeJS.ProcessEnv
+  tools: ReturnType<typeof resolveTools>
+  deadline: number
+}
+
+async function encodeFilm(context: FilmEncodeContext): Promise<{ outputPath: string; duration: number }> {
+  const { input, scratch, job, env, tools, deadline } = context
   const audioPath = join(scratch.inputDir, `audio${audioExtension(input.audioContentType)}`)
   await writeFile(audioPath, input.audio)
   const outputPath = join(scratch.outputDir, 'film.mp4')
   const duration = input.frames / input.fps
   await runSandboxCommand({
     command: tools.ffmpegPath,
+    toolRole: 'ffmpeg',
+    job,
     args: filmEncodeArgs(input.fps, { framesDir: scratch.framesDir, audioPath, outputPath }, duration),
     env,
     timeoutMs: Math.max(1_000, deadline - Date.now()),
@@ -177,12 +193,14 @@ async function encodeFilm(
 
 async function verifyFilm(
   input: FilmRenderInput,
+  job: SandboxJob,
   tools: ReturnType<typeof resolveTools>,
   env: NodeJS.ProcessEnv,
   output: { outputPath: string; duration: number; deadline: number },
 ): Promise<{ bytes: Buffer; duration: number }> {
   const probed = await probeMediaFile({
     path: output.outputPath,
+    job,
     deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
     env,
     timeoutMs: Math.max(1_000, output.deadline - Date.now()),
@@ -192,6 +210,8 @@ async function verifyFilm(
   assertFilmProbe(input, probed, output.duration)
   await runSandboxCommand({
     command: tools.ffmpegPath,
+    toolRole: 'ffmpeg',
+    job,
     args: filmDecodeArgs(output.outputPath),
     env,
     timeoutMs: Math.max(1_000, output.deadline - Date.now()),
@@ -209,12 +229,14 @@ export class BookStudioRenderer {
     let scratch: SandboxScratch | undefined
     try {
       scratch = await createSandboxScratch()
+      const job = createSandboxJob(scratch)
       const env = sandboxEnv(scratch)
       const tools = resolveTools(undefined)
       const audioPath = join(scratch.inputDir, 'audio.bin')
       await writeFile(audioPath, bytes)
       const probed = await probeMediaFile({
         path: audioPath,
+        job,
         deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
         env,
         timeoutMs: AUDIO_PROBE_TIMEOUT_MS,
@@ -244,10 +266,11 @@ export class BookStudioRenderer {
     let chromium: SandboxChromium | undefined
     try {
       scratch = await createSandboxScratch()
+      const job = createSandboxJob(scratch)
       const env = sandboxEnv(scratch)
       const tools = resolveTools(undefined)
       const deadline = Date.now() + PREVIEW_TIMEOUT_MS
-      chromium = await launchSandboxChromium({
+      chromium = await job.launchChromium({
         chromiumPath: tools.chromiumPath,
         profileDir: scratch.profileDir,
         env,
@@ -260,18 +283,8 @@ export class BookStudioRenderer {
         if (Date.now() >= deadline) {
           throw new BookError('BOOK_RENDER_FAILED', '排版预览生成超时，请稍后重试。')
         }
-        const html = buildBookHtml({
-          title: '排版预览',
-          scenes: input.scenes,
-          captions: input.captions,
-          frames: input.frames,
-          fps: input.fps,
-          width: input.width,
-          height: input.height,
-          palette: entry.palette,
-        })
         const page = await openSandboxPage(chromium, {
-          html,
+          html: previewHtml(input, entry.palette),
           width: input.width,
           height: input.height,
           deadline,
@@ -309,10 +322,11 @@ export class BookStudioRenderer {
     let chromium: SandboxChromium | undefined
     try {
       scratch = await createSandboxScratch()
+      const job = createSandboxJob(scratch)
       const env = sandboxEnv(scratch)
       const tools = resolveTools(undefined)
       const deadline = Date.now() + FILM_TIMEOUT_MS
-      chromium = await launchSandboxChromium({
+      chromium = await job.launchChromium({
         chromiumPath: tools.chromiumPath,
         profileDir: scratch.profileDir,
         env,
@@ -323,8 +337,8 @@ export class BookStudioRenderer {
       await captureFilmFrames(chromium, input, scratch, deadline)
       await chromium.close()
       chromium = undefined
-      const encoded = await encodeFilm(input, scratch, env, tools, deadline)
-      const verified = await verifyFilm(input, tools, env, {
+      const encoded = await encodeFilm({ input, scratch, job, env, tools, deadline })
+      const verified = await verifyFilm(input, job, tools, env, {
         ...encoded,
         deadline,
       })

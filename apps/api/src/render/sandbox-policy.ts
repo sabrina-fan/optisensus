@@ -1,4 +1,8 @@
 import { renderFail } from './errors.ts'
+import { SANDBOX_LIMITS } from './sandbox-config.ts'
+import { dockerSandboxRunArgs } from './sandbox-docker.ts'
+
+export { SANDBOX_LIMITS }
 
 export const SANDBOX_PROFILE = 'optisensus-render-sandbox@1'
 
@@ -14,14 +18,6 @@ export const SANDBOX_ENV_ALLOWLIST = [
 ] as const
 
 export const SANDBOX_NETWORK_ALLOWLIST = ['data:', 'about:'] as const
-
-export const SANDBOX_LIMITS = {
-  cpus: 1,
-  memoryBytes: 1024 * 1024 * 1024,
-  pids: 64,
-  tempDiskBytes: 1024 * 1024 * 1024,
-  maxWallClockMs: 120_000,
-} as const
 
 type SandboxMount = {
   source: 'job-input' | 'job-output'
@@ -157,42 +153,12 @@ function assertMountPath(value: string, label: string): string {
 export function sandboxDockerArgs(options: DockerSandboxOptions): string[] {
   const inputDir = assertMountPath(options.inputDir, 'inputDir')
   const outputDir = assertMountPath(options.outputDir, 'outputDir')
-  const env: Record<string, string> = {
-    PATH: '/usr/bin:/bin',
-    LANG: 'C.UTF-8',
-    LC_ALL: 'C.UTF-8',
-    TMPDIR: '/tmp',
-    HOME: '/tmp',
-    XDG_CONFIG_HOME: '/tmp',
-    XDG_CACHE_HOME: '/tmp',
-    NODE_ENV: 'production',
-  }
-  assertSandboxEnv(env)
-  const envArgs = Object.entries(env).flatMap(([key, value]) => ['--env', `${key}=${value}`])
-  return [
-    'run',
-    '--rm',
-    '--network=none',
-    '--read-only',
-    '--cap-drop=ALL',
-    '--security-opt',
-    'no-new-privileges',
-    '--pids-limit',
-    String(SANDBOX_LIMITS.pids),
-    '--memory',
-    `${Math.round(SANDBOX_LIMITS.memoryBytes / (1024 * 1024))}m`,
-    '--cpus',
-    String(SANDBOX_LIMITS.cpus),
-    '--user',
-    '65534:65534',
-    '-v',
-    `${inputDir}:/work/input:ro`,
-    '-v',
-    `${outputDir}:/work/output:rw`,
-    '--tmpfs',
-    '/tmp:rw,noexec,nosuid,nodev,size=64m',
-    ...envArgs,
-    options.image,
-    ...options.command,
-  ]
+  return dockerSandboxRunArgs({
+    image: options.image,
+    mounts: [
+      { hostPath: inputDir, sandboxPath: '/work/input', readOnly: true },
+      { hostPath: outputDir, sandboxPath: '/work/output', readOnly: false },
+    ],
+    command: options.command,
+  })
 }

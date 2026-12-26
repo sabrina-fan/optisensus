@@ -204,7 +204,8 @@ function envInput(): TaskEnvInput {
   return {
     runtimeEnv: ctx.space.runtimeEnv,
     simulatorUrl: ctx.simulator.url,
-    extraEnv: ctx.extraEnv,
+    // 测试 API 使用受控本机沙箱；生产 NODE_ENV 的 fail-closed 由 render-runtime 测试覆盖。
+    extraEnv: { NODE_ENV: 'test', ...ctx.extraEnv },
   }
 }
 

@@ -1,10 +1,11 @@
-import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
 import { buildSandboxEnv } from './render/sandbox-policy.js'
 import { isRenderError, type RenderErrorCode } from './render/errors.js'
 import { resolveTools } from './render/engine-support.js'
 import { probeMediaFile, type MediaToolDeps, type ProbedMedia } from './render/media.js'
 import { runSandboxCommand } from './render/process.js'
+import { createSandboxJob } from './render/sandbox-runtime.js'
+import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from './render/scratch.js'
+import type { SandboxJob } from './render/sandbox-types.js'
 import { SoundError } from './sound/errors.js'
 import type { SoundFrameSignature } from './sound/types.js'
 import { decodeStereoPcm, frameSignatureOf } from './sound-media-support.js'
@@ -16,9 +17,16 @@ export const MAX_PCM_STDOUT_BYTES = 512 * 1024 * 1024
 const COMMAND_TIMEOUT_MS = 60_000
 
 export type MediaEnv = {
+  inputRoot: string
   workRoot: string
   env: NodeJS.ProcessEnv
   tools: MediaToolDeps
+  job: SandboxJob
+}
+
+export type MediaWorkspace = {
+  media: MediaEnv
+  scratch: SandboxScratch
 }
 
 export function mapRenderError(
@@ -36,20 +44,38 @@ function probeErrorCode(code: RenderErrorCode): 'SOUND_MEDIA_INVALID' | 'SOUND_O
   return code === 'RENDER_OUTPUT_INVALID' ? 'SOUND_OUTPUT_INVALID' : 'SOUND_MEDIA_INVALID'
 }
 
-export async function makeEnv(workRoot: string): Promise<MediaEnv> {
-  const paths = {
-    tmpDir: join(workRoot, 'tmp'),
-    homeDir: join(workRoot, 'home'),
-    configDir: join(workRoot, 'config'),
-    cacheDir: join(workRoot, 'cache'),
+export async function openMediaWorkspace(): Promise<MediaWorkspace> {
+  const scratch = await createSandboxScratch()
+  try {
+    const job = createSandboxJob(scratch)
+    const tools = resolveTools(undefined)
+    const env = buildSandboxEnv({
+      tmpDir: scratch.tmpDir,
+      homeDir: scratch.homeDir,
+      configDir: scratch.configDir,
+      cacheDir: scratch.cacheDir,
+    })
+    return {
+      scratch,
+      media: {
+        inputRoot: scratch.inputDir,
+        workRoot: scratch.workDir,
+        env,
+        tools: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
+        job,
+      },
+    }
+  } catch (error) {
+    await cleanupSandboxScratch(scratch).catch(() => undefined)
+    if (isRenderError(error)) {
+      throw new SoundError('SOUND_RENDER_FAILED', `音效工作区初始化失败（${error.code}）：${error.message}`)
+    }
+    throw error
   }
-  await Promise.all(Object.values(paths).map((path) => mkdir(path, { recursive: true })))
-  const tools = resolveTools(undefined)
-  return {
-    workRoot,
-    env: buildSandboxEnv(paths),
-    tools: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
-  }
+}
+
+export async function closeMediaWorkspace(workspace: MediaWorkspace): Promise<void> {
+  await cleanupSandboxScratch(workspace.scratch).catch(() => undefined)
 }
 
 async function runFfmpeg(
@@ -64,6 +90,8 @@ async function runFfmpeg(
   try {
     const result = await runSandboxCommand({
       command: media.tools.ffmpegPath,
+      toolRole: 'ffmpeg',
+      job: media.job,
       args,
       env: media.env,
       timeoutMs: COMMAND_TIMEOUT_MS,
@@ -83,6 +111,7 @@ export async function probe(media: MediaEnv, path: string, output: boolean): Pro
   try {
     return await probeMediaFile({
       path,
+      job: media.job,
       deps: media.tools,
       env: media.env,
       timeoutMs: COMMAND_TIMEOUT_MS,

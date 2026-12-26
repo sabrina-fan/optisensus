@@ -13,6 +13,8 @@ import {
   type SandboxChromium,
 } from '../src/render/chromium.ts'
 import { buildSandboxEnv } from '../src/render/sandbox-policy.ts'
+import { createSandboxJob } from '../src/render/sandbox-runtime.ts'
+import { createSandboxScratch } from '../src/render/scratch.ts'
 import { expectRenderError, expectRenderRejection, renderTools, tempDir } from './support/render-fixtures.mts'
 
 type CleanupContext = { after(fn: () => Promise<void> | void): void }
@@ -20,7 +22,24 @@ type CleanupContext = { after(fn: () => Promise<void> | void): void }
 async function launchTestChromium(dir: string): Promise<SandboxChromium> {
   const profileDir = join(dir, 'profile')
   await mkdir(profileDir)
+  const job = createSandboxJob(
+    {
+      root: dir,
+      inputDir: join(dir, 'input'),
+      workDir: join(dir, 'work'),
+      outputDir: join(dir, 'output'),
+      tmpDir: join(dir, 'tmp'),
+      homeDir: join(dir, 'home'),
+      configDir: join(dir, 'config'),
+      cacheDir: join(dir, 'cache'),
+      profileDir,
+      framesDir: join(dir, 'frames'),
+      stageDir: join(dir, 'stage'),
+    },
+    { extraMounts: [] },
+  )
   return launchSandboxChromium({
+    job,
     chromiumPath: renderTools().chromiumPath,
     profileDir,
     env: buildSandboxEnv({ tmpDir: dir, homeDir: dir, configDir: dir, cacheDir: dir }),
@@ -107,16 +126,25 @@ test('固定卡片模板转义标题并只引用本地数据', () => {
   assert.ok(html.includes('__renderSandboxFrame'))
 })
 
-test('Chromium 启动参数保留自身沙箱并关闭后台外联', () => {
+test('Chromium 启动参数经管道传输 CDP 并关闭后台外联', () => {
   const args = sandboxChromiumArgs({ profileDir: '/tmp/profile', width: 320, height: 180 })
   assert.ok(args.includes('--disable-background-networking'))
   assert.ok(args.includes('--host-resolver-rules=MAP * ~NOTFOUND'))
-  assert.ok(args.includes('--remote-debugging-port=0'))
+  assert.ok(args.includes('--remote-debugging-pipe'))
+  assert.equal(
+    args.some((arg) => arg.startsWith('--remote-debugging-port')),
+    false,
+  )
   assert.ok(args.includes('--user-data-dir=/tmp/profile'))
   assert.ok(args.includes('--window-size=320,180'))
   assert.ok(args.includes('about:blank'))
   assert.ok(args.includes('--disable-features=Translate,MediaRouter,OptimizationHints'))
   assert.equal(args.includes('--no-sandbox'), process.getuid?.() === 0)
+  assert.ok(
+    sandboxChromiumArgs({ profileDir: '/tmp/profile', width: 320, height: 180, noSandbox: true }).includes(
+      '--no-sandbox',
+    ),
+  )
 })
 
 test('Chromium 启动拒绝非白名单环境与缺失依赖', async (t) => {
@@ -130,8 +158,10 @@ test('Chromium 启动拒绝非白名单环境与缺失依赖', async (t) => {
     cacheDir: dir,
   })
   const tools = renderTools()
+  const job = createSandboxJob(await createSandboxScratch(dir))
   await expectRenderRejection(
     launchSandboxChromium({
+      job,
       chromiumPath: tools.chromiumPath,
       profileDir,
       env: { ...env, AWS_SECRET_ACCESS_KEY: 'x' },
@@ -144,6 +174,7 @@ test('Chromium 启动拒绝非白名单环境与缺失依赖', async (t) => {
   )
   await expectRenderRejection(
     launchSandboxChromium({
+      job,
       chromiumPath: join(dir, 'no-such-chromium'),
       profileDir,
       env,

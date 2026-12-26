@@ -5,6 +5,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { resolveTools } from '../render/engine-support.ts'
 import { buildSandboxEnv } from '../render/sandbox-policy.ts'
 import { cleanupSandboxScratch, createSandboxScratch } from '../render/scratch.ts'
+import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import type { RemakeReferenceRecord } from '../remake-store.js'
 import { applyDepthToShots } from './controls.ts'
 import { RemakePlanError } from './errors.ts'
@@ -45,6 +46,7 @@ function buildMediaCtx(scratch: Awaited<ReturnType<typeof createSandboxScratch>>
     deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
     env,
     deadline: Date.now() + 90_000,
+    job: createSandboxJob(scratch),
   }
 }
 
@@ -153,7 +155,7 @@ export class RemakePlanAnalysisService {
     videoPath: string
     shots: RemakeShot[]
     workDir: string
-    ctx: { deps: { ffmpegPath: string; ffprobePath: string }; env: NodeJS.ProcessEnv; deadline: number }
+    ctx: ReturnType<typeof buildMediaCtx>
   }): Promise<{ shots: RemakeShot[]; notes: string[] }> {
     if (input.profileKey === undefined) return { shots: input.shots, notes: ['未启用 OCR 字幕识别。'] }
     const nextShots: RemakeShot[] = []

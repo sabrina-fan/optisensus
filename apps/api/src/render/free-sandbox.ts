@@ -3,18 +3,15 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assertFilmProbe, filmDecodeArgs, filmEncodeArgs } from '../book-studio-film-check.ts'
 import { BookError } from '../books/errors.ts'
-import {
-  captureSandboxFrames,
-  launchSandboxChromium,
-  openSandboxPage,
-  type SandboxChromium,
-} from './chromium.ts'
+import { captureSandboxFrames, openSandboxPage, type SandboxChromium } from './chromium.ts'
 import { RenderError, isRenderError, renderFail } from './errors.ts'
 import { resolveTools } from './engine-support.ts'
 import { buildFreeHtml, type FreeHtmlCaption } from './free-html.ts'
 import { probeMediaFile } from './media.ts'
 import { runSandboxCommand } from './process.ts'
 import { SANDBOX_PROFILE, buildSandboxEnv, buildSandboxPlan, type SandboxPlan } from './sandbox-policy.ts'
+import { createSandboxJob } from './sandbox-runtime.ts'
+import type { SandboxJob } from './sandbox-types.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from './scratch.ts'
 
 const FREE_RENDER_TIMEOUT_MS = 360_000
@@ -124,6 +121,7 @@ function mapFreeFailure(error: unknown): never {
 
 type EncodeContext = {
   scratch: SandboxScratch
+  job: SandboxJob
   tools: ReturnType<typeof resolveTools>
   env: NodeJS.ProcessEnv
   deadline: number
@@ -132,22 +130,25 @@ type EncodeContext = {
 }
 
 async function encodeAndVerify(context: EncodeContext): Promise<{ bytes: Buffer; duration: number }> {
-  const { scratch, tools, env, deadline, input, duration } = context
+  const { scratch, job, tools, env, deadline, input, duration } = context
   const audioPath = join(scratch.inputDir, `audio${audioExtension(input.audioContentType)}`)
   await writeFile(audioPath, input.audio)
   const outputPath = join(scratch.outputDir, 'free.mp4')
   await runSandboxCommand({
     command: tools.ffmpegPath,
+    toolRole: 'ffmpeg',
     args: filmEncodeArgs(input.fps, { framesDir: scratch.framesDir, audioPath, outputPath }, duration),
     env,
     timeoutMs: remainingMs(deadline, FREE_RENDER_TIMEOUT_MS),
     label: 'ffmpeg 自由创作成片编码',
+    job,
     missingCode: 'RENDER_DEPENDENCY_MISSING',
     timeoutCode: 'RENDER_TIMEOUT',
     failureCode: 'RENDER_FAILED',
   })
   const probed = await probeMediaFile({
     path: outputPath,
+    job,
     deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
     env,
     timeoutMs: remainingMs(deadline, FREE_RENDER_TIMEOUT_MS),
@@ -157,10 +158,12 @@ async function encodeAndVerify(context: EncodeContext): Promise<{ bytes: Buffer;
   assertFilmProbe(input, probed, duration)
   await runSandboxCommand({
     command: tools.ffmpegPath,
+    toolRole: 'ffmpeg',
     args: filmDecodeArgs(outputPath),
     env,
     timeoutMs: remainingMs(deadline, FREE_RENDER_TIMEOUT_MS),
     label: 'ffmpeg 自由创作成片完整解码校验',
+    job,
     missingCode: 'RENDER_DEPENDENCY_MISSING',
     timeoutCode: 'RENDER_TIMEOUT',
     failureCode: 'RENDER_OUTPUT_INVALID',
@@ -171,6 +174,7 @@ async function encodeAndVerify(context: EncodeContext): Promise<{ bytes: Buffer;
 
 type FreeCapture = {
   scratch: SandboxScratch
+  job: SandboxJob
   tools: ReturnType<typeof resolveTools>
   env: NodeJS.ProcessEnv
   chromiumInfo: FreeSandboxEvidence['chromium']
@@ -198,9 +202,10 @@ async function captureFreeArtifacts(
   remainingMs(deadline)
   const scratch = await createSandboxScratch(options.scratchRoot)
   state.scratch = scratch
+  const job = createSandboxJob(scratch)
   const env = sandboxEnv(scratch)
   const tools = resolveTools(undefined)
-  const chromium = await launchSandboxChromium({
+  const chromium = await job.launchChromium({
     chromiumPath: tools.chromiumPath,
     profileDir: scratch.profileDir,
     env,
@@ -231,7 +236,7 @@ async function captureFreeArtifacts(
   await chromium.close()
   delete state.chromium
   if (Date.now() >= deadline) renderFail('RENDER_TIMEOUT', '自由创作渲染超过硬超时')
-  return { scratch, tools, env, chromiumInfo, blockedRequests }
+  return { scratch, job, tools, env, chromiumInfo, blockedRequests }
 }
 
 export async function renderFreeSandbox(
@@ -245,6 +250,7 @@ export async function renderFreeSandbox(
     const captured = await captureFreeArtifacts(input, deadline, options, state)
     const verified = await encodeAndVerify({
       scratch: captured.scratch,
+      job: captured.job,
       tools: captured.tools,
       env: captured.env,
       deadline,
