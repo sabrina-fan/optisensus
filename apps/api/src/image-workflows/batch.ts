@@ -1,4 +1,4 @@
-import type { ModelParameterFieldView } from '../mp-005-views.js'
+import type { ModelCapabilityView, ModelParameterFieldView } from '../mp-005-views.js'
 import { fail } from './shared.js'
 import type { PlatformGatewayService } from '../platform-gateway.service.js'
 import type { ImageWorkflowBindingRecord, ImageWorkflowItemRecord } from './store-records.js'
@@ -29,7 +29,6 @@ type Preparation = {
   input: RunPayload
   hash: string
   workflow: string
-  reviewing: boolean
 }
 
 function effectiveTemplate(template: ImageWorkflowTemplate, configured: string) {
@@ -37,20 +36,39 @@ function effectiveTemplate(template: ImageWorkflowTemplate, configured: string) 
   return { ...template, systemPrompt: configured }
 }
 
-async function imageSettings(args: Preparation, config: ImageWorkflowConfig) {
+function supportsPrompt(profile: ModelCapabilityView | undefined) {
+  return profile?.parameters.prompt?.type === 'string'
+}
+
+function promptProfile(
+  profile: ModelCapabilityView | undefined,
+  acceptsPrompt: boolean,
+  config: ImageWorkflowConfig,
+) {
+  if (!profile?.available || !acceptsPrompt || config.kind !== 'image')
+    fail('IMAGE_WORKFLOW_CONFIG_INVALID', '请选择支持提示词的可用图片模型')
+  return profile
+}
+
+async function imageSettings(
+  args: Preparation,
+  config: ImageWorkflowConfig,
+  template: ImageWorkflowTemplate,
+) {
   const { client, caller, trace } = modelContext(args.gateway, args.runtime)
   const profiles = await client.listCapabilities(caller, { purpose: 'media.generate' }, trace)
   const profile = profiles.find((entry) => entry.profileKey === config.profileKey)
-  const acceptsPrompt = profile?.parameters.prompt?.type === 'string'
+  const acceptsPrompt = supportsPrompt(profile)
   const configured = config.kind === 'image' ? args.workflow.trim() : ''
-  if (!args.reviewing && !configured) return { acceptsPrompt, configured }
-  if (!profile?.available || !acceptsPrompt || config.kind !== 'image')
-    fail('IMAGE_WORKFLOW_CONFIG_INVALID', '请选择支持提示词的可用图片模型')
+  const hasSystemPrompt = Boolean(configured || template.systemPrompt?.trim())
+  if (!hasSystemPrompt) return { acceptsPrompt, configured }
+  const selected = promptProfile(profile, acceptsPrompt, config)
   return {
     acceptsPrompt,
     configured,
-    field: profile.parameters.prompt,
-    pin: { modelId: profile.modelId, configVersion: profile.configVersion },
+    hasSystemPrompt,
+    field: selected.parameters.prompt,
+    pin: { modelId: selected.modelId, configVersion: selected.configVersion },
   }
 }
 
@@ -71,7 +89,11 @@ export async function prepareBatch(args: Preparation) {
     fail('IMAGE_WORKFLOW_CONFIG_INVALID', '单次生成仅支持图片配置')
   const now = new Date().toISOString()
   const series = input.items.some((entry) => entry.seriesPrompt !== undefined)
-  const { acceptsPrompt, configured, pin, field } = await imageSettings(args, config)
+  const { acceptsPrompt, configured, hasSystemPrompt, pin, field } = await imageSettings(
+    args,
+    config,
+    template,
+  )
   const effective = effectiveTemplate(template, configured)
   validateSeries(template.targetCount, series, acceptsPrompt, config.kind, input)
   const copies = !series && config.kind === 'image' ? (config.count ?? 1) : 1
@@ -95,5 +117,5 @@ export async function prepareBatch(args: Preparation) {
     if (field) validatePrompt(rendered.parameters.prompt, field)
     return newItemRecord(runtime, run.id, now, { position: index, label: entry.label, rendered })
   })
-  return { run, items }
+  return { run, items, acceptsPrompt, hasSystemPrompt: Boolean(hasSystemPrompt) }
 }

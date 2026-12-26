@@ -5,7 +5,6 @@ import {
   retryImageWorkflowItem,
   checkImageWorkflowItem,
   createImageWorkflowBinding,
-  createImageWorkflowRun,
   fetchImageWorkflowBindings,
   fetchImageWorkflowRuns,
   fetchTemplateVersion,
@@ -15,13 +14,9 @@ import {
   refreshImageWorkflowRun,
 } from '../../../../../../lib/image-workflow-client.ts'
 import type {
-  CanvasDetail,
-  CanvasSummary,
   DraftRunItem,
   ImageWorkflowBinding,
   ImageWorkflowRun,
-  WorkflowTemplateDetail,
-  WorkflowTemplateSummary,
 } from '../../../../../../lib/image-workflow-types.ts'
 import {
   firstBindingId,
@@ -40,41 +35,19 @@ import {
   statusLabel,
 } from './image-format.ts'
 
-type ImageWorkflowErrorView = { code: string; message: string }
+import { useRunSubmission } from './use-run-submission.ts'
 
-export type ImageWorkflowUiState = {
-  templates: WorkflowTemplateSummary[]
-  canvases: CanvasSummary[]
-  bindings: ImageWorkflowBinding[]
-  runs: ImageWorkflowRun[]
-  selectedTemplateId: string
-  selectedCanvasId: string
-  selectedNodeId: string
-  selectedBindingId: string | null
-  selectedRunId: string | null
-  templateDetail: WorkflowTemplateDetail | null
-  canvasDetail: CanvasDetail | null
-  draftItems: DraftRunItem[]
-  idempotencyKey: string
-  loading: boolean
-  busy: string | null
-  error: ImageWorkflowErrorView | null
-  notice: string | null
-}
-
-type WorkspaceInput = {
-  base: string
-  templatesBase: string
-  canvasesBase: string
-  canWrite: boolean
-}
-
-type Patch = (next: Partial<ImageWorkflowUiState>) => void
-type RunTask = (key: string, task: () => Promise<void>) => Promise<void>
-type ActionDeps = WorkspaceInput & { state: ImageWorkflowUiState; patch: Patch; runTask: RunTask }
+import type {
+  ImageWorkflowErrorView,
+  WorkspaceInput,
+  RunTask,
+  ActionDeps,
+  ImageWorkflowUiState,
+} from './workspace-types.ts'
 
 function initialUiState(): ImageWorkflowUiState {
   return {
+    retry: null,
     templates: [],
     canvases: [],
     bindings: [],
@@ -274,29 +247,6 @@ function createRemoveItem({ canWrite, state, patch }: ActionDeps) {
   }
 }
 
-async function submitBatch(
-  { base, canWrite, state, patch }: ActionDeps,
-  draftItems: DraftRunItem[],
-  idempotencyKey: string,
-  remaining?: DraftRunItem[],
-) {
-  const binding = selectedBindingOf(state)
-  if (!canWrite || !binding) return
-  const result = await createImageWorkflowRun(base, {
-    bindingId: binding.bindingId,
-    idempotencyKey,
-    items: draftItems,
-  })
-  const notice = result.replayed ? '已按幂等键重放已有运行' : '运行已提交'
-  patch({
-    ...runPatch(state, result.run, notice),
-    idempotencyKey: newIdempotencyKey(),
-    ...(draftItems[0]?.seriesPrompt === undefined
-      ? {}
-      : { draftItems: remaining ?? defaultDraftItems(state.templateDetail) }),
-  })
-}
-
 function createSelectRun({ patch }: ActionDeps) {
   return (runId: string) => {
     patch({ selectedRunId: runId, error: null, notice: null })
@@ -376,9 +326,11 @@ function useWorkspaceData(base: string, templatesBase: string, canvasesBase: str
 
 export function useImageWorkflowWorkspace(input: WorkspaceInput) {
   const { state, patch, runTask } = useWorkspaceData(input.base, input.templatesBase, input.canvasesBase)
-  const deps: ActionDeps = { ...input, state, patch, runTask }
+  const deps = { ...input, state, patch, runTask }
+  const submission = useRunSubmission(deps, selectedBindingOf(state), runPatch)
   return {
     state,
+    ...submission,
     base: input.base,
     templatesBase: input.templatesBase,
     runTask,
@@ -398,18 +350,6 @@ export function useImageWorkflowWorkspace(input: WorkspaceInput) {
     setItemVariable: createSetItemVariable(deps),
     addItem: createAddItem(deps),
     removeItem: createRemoveItem(deps),
-    submitDraft(index: number) {
-      const selected = state.draftItems[index]
-      if (!selected?.seriesPrompt || state.draftItems.length < 2) return
-      const remaining = state.draftItems.filter((_, i) => i !== index)
-      void runTask('run', () => submitBatch(deps, [selected], state.idempotencyKey, remaining))
-    },
-    submitRun: () => void runTask('run', () => submitBatch(deps, state.draftItems, state.idempotencyKey)),
-    async submitSeries(draftItems: DraftRunItem[], planningKey: string) {
-      const idempotencyKey = planningKey + '-series'
-      patch({ draftItems, idempotencyKey })
-      await submitBatch(deps, draftItems, idempotencyKey)
-    },
     selectRun: createSelectRun(deps),
     refreshActive: createRefreshActive(deps),
     checkItem: itemAction(deps, 'check'),

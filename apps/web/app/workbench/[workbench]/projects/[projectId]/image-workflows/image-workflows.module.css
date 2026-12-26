@@ -515,3 +515,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.finalPrompts {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+}
+.finalPrompts .promptBlock {
+  max-height: 15rem;
+  overflow: auto;
+}

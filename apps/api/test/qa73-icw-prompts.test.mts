@@ -152,6 +152,72 @@ test('IC-006 系列草稿预览与提交共用最终参数，管理员改词后�
   assert.equal(submissions().length, before + 1)
 })
 
+test('IC-006 空系统词预览后首次配置，旧指纹拒绝且重新预览才放行', async () => {
+  const { state, post, request } = await pictures()
+  const before = submissions().length
+  const emptyResult = await post('/runs/preview', request)
+  assert.equal(emptyResult.status, 200, emptyResult.text)
+  const empty = emptyResult.body as {
+    previewFingerprint: string
+    acceptsPrompt: boolean
+    hasSystemPrompt: boolean
+    items: { prompt: string }[]
+  }
+  assert.equal(empty.acceptsPrompt, true)
+  assert.equal(empty.hasSystemPrompt, false)
+  assert.equal(empty.items[0]?.prompt, '水彩风格的海岸')
+  await configure(state, '首次配置')
+  const configuredResult = await post('/runs/preview', request)
+  assert.equal(configuredResult.status, 200, configuredResult.text)
+  const configured = configuredResult.body as {
+    previewFingerprint: string
+    acceptsPrompt: boolean
+    hasSystemPrompt: boolean
+    items: { prompt: string }[]
+  }
+  assert.equal(configured.acceptsPrompt, true)
+  assert.equal(configured.hasSystemPrompt, true)
+  assert.equal(configured.items[0]?.prompt, '首次配置\n\n水彩风格的海岸')
+  assert.notEqual(configured.previewFingerprint, empty.previewFingerprint)
+  const stale = await post('/runs', { ...request, previewFingerprint: empty.previewFingerprint })
+  assert.equal(stale.status, 409, stale.text)
+  assert.equal(submissions().length, before)
+  assert.equal((await summary(state.sc)).reservations.length, 0)
+  const saved = runOf(
+    await post('/runs', { ...request, previewFingerprint: configured.previewFingerprint }),
+    202,
+  )
+  assert.equal(saved.status, 'succeeded')
+  assert.equal(sent().parameters.prompt, configured.items[0]?.prompt)
+  assert.equal(submissions().length, before + 1)
+})
+
+test('IC-006 无系统词时兼容不接收提示词的图片模型，预览不伪造实发词', async () => {
+  const { state, post, request, modelId } = await pictures()
+  harness.simulator.publish(state.sc.group.namespace, 'image-default', { modelId, parameters: {} })
+  const before = submissions().length
+  const result = await post('/runs/preview', request)
+  assert.equal(result.status, 200, result.text)
+  const preview = result.body as {
+    acceptsPrompt: boolean
+    hasSystemPrompt: boolean
+    previewFingerprint: string
+    items: { prompt: string }[]
+  }
+  assert.equal(preview.acceptsPrompt, false)
+  assert.equal(preview.hasSystemPrompt, false)
+  assert.equal(preview.items[0]?.prompt, '水彩风格的海岸')
+  const run = runOf(await post('/runs', { ...request, previewFingerprint: preview.previewFingerprint }), 202)
+  assert.equal(run.status, 'succeeded')
+  assert.equal(submissions().length, before + 1)
+  const sent = submissions().at(-1)?.body as {
+    expectedModel?: unknown
+    parameters: Record<string, unknown>
+  }
+  assert.equal(sent.expectedModel, undefined)
+  assert.equal(Object.hasOwn(sent.parameters, 'prompt'), false)
+})
+
 test('IC-006 助手使用工作空间长 Unicode 系统词，清空恢复原版默认指纹，未授权不发单', async () => {
   const { state, post, modelId, plan } = await scenario()
   const viewer = await harness.addViewer(state.sc)

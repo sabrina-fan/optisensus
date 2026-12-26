@@ -8,6 +8,7 @@ import type {
 import { Planning } from './Planning.tsx'
 import { variablesOf } from './image-format.ts'
 import type { ImageWorkflowController } from './image-workflow-state.ts'
+import { FinalPrompts } from './FinalPrompts.tsx'
 import styles from './image-workflows.module.css'
 
 function optionsFor(variable: ImageWorkflowVariable) {
@@ -143,6 +144,10 @@ function BindingSummary({ binding }: { binding: ImageWorkflowBinding }) {
   )
 }
 
+function runLabel(count: number, binding: ImageWorkflowBinding) {
+  return count === 1 ? '生成 ' + (binding.config.count ?? 1) + ' 张' : `批量运行 ${count} 项`
+}
+
 function ComposerActions({
   wf,
   canWrite,
@@ -160,7 +165,7 @@ function ComposerActions({
   const image = binding.config.kind === 'image'
   const minimum = image ? 1 : 2
   const canRun = !locked && count >= minimum
-  const label = count === 1 ? '生成 ' + (binding.config.count ?? 1) + ' 张' : `批量运行 ${count} 项`
+  const label = runLabel(count, binding)
   return (
     <div className={styles.composerActions}>
       <div className={styles.toolbar}>
@@ -177,7 +182,7 @@ function ComposerActions({
           type="button"
           className="os-button os-button--primary"
           data-testid="image-workflow-run-button"
-          disabled={!canRun}
+          disabled={!canRun || wf.checking}
           onClick={wf.submitRun}
         >
           {wf.state.busy === 'run' ? '提交运行中…' : label}
@@ -199,6 +204,24 @@ function visibleItems(wf: ImageWorkflowController) {
 function ordinary(wf: ImageWorkflowController) {
   return wf.state.templateDetail !== null && wf.state.draftItems[0]?.seriesPrompt === undefined
 }
+function ReplayPanel({ wf }: { wf: ImageWorkflowController }) {
+  return (
+    <section className={styles.panel} data-testid="image-workflow-composer">
+      <strong>运行回执未确认</strong>
+      <FinalPrompts wf={wf} />
+      <p className={styles.panelNote}>将按原请求重试，保留提交时的提示词和幂等键。</p>
+      <button
+        type="button"
+        className="os-button os-button--primary"
+        onClick={() => wf.replay()}
+        disabled={wf.state.busy !== null}
+      >
+        重试原请求
+      </button>
+    </section>
+  )
+}
+
 export function RunComposer({
   wf,
   canWrite,
@@ -208,6 +231,7 @@ export function RunComposer({
   canWrite: boolean
   binding: ImageWorkflowBinding | null
 }) {
+  if (wf.state.retry) return <ReplayPanel wf={wf} />
   const locked = !canWrite || wf.state.busy !== null
   const variables = variablesOf(wf.state.templateDetail)
   const items = visibleItems(wf)
@@ -245,6 +269,7 @@ export function RunComposer({
               />
             ))}
           </div>
+          <FinalPrompts wf={wf} />
           <ComposerActions wf={wf} canWrite={canWrite} binding={binding} count={wf.state.draftItems.length} />
         </>
       ) : null}

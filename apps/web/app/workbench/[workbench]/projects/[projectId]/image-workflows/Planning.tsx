@@ -10,9 +10,15 @@ import {
 import type { DraftRunItem, ImageWorkflowBinding } from '../../../../../../lib/image-workflow-types.ts'
 import { defaultDraftItems, newIdempotencyKey } from './image-format.ts'
 import type { ImageWorkflowController } from './image-workflow-state.ts'
+import { FinalPrompts } from './FinalPrompts.tsx'
 import styles from './image-workflows.module.css'
 
 type Props = { wf: ImageWorkflowController; binding: ImageWorkflowBinding | null }
+
+function selectedDraft(wf: ImageWorkflowController) {
+  if (wf.state.draftItems.length < 2 || wf.preview?.input.items.length !== 1) return undefined
+  return wf.preview.input.items[0]
+}
 
 function Review({ wf }: { wf: ImageWorkflowController }) {
   const { draftItems: items, busy } = wf.state
@@ -44,9 +50,11 @@ function Review({ wf }: { wf: ImageWorkflowController }) {
               onChange={(e) => edit(index, { seriesPrompt: e.target.value })}
             />
           </label>
+          {selectedDraft(wf) === item && <FinalPrompts wf={wf} />}
           <DraftActions wf={wf} index={index} />
         </div>
       ))}
+      {!selectedDraft(wf) && <FinalPrompts wf={wf} />}
       <ReviewActions wf={wf} />
     </div>
   )
@@ -58,6 +66,7 @@ function readyDraft(item: DraftRunItem) {
 function DraftActions({ wf, index }: { wf: ImageWorkflowController; index: number }) {
   const { draftItems: items, busy } = wf.state
   const locked = busy !== null
+  const selected = selectedDraft(wf)
   function move() {
     const next = [...items]
     const row = next.splice(index, 1)[0]
@@ -79,10 +88,10 @@ function DraftActions({ wf, index }: { wf: ImageWorkflowController; index: numbe
       {items.length > 1 && (
         <button
           className={styles.smallButton}
-          disabled={locked || !readyDraft(items[index]!)}
+          disabled={locked || wf.checking || !readyDraft(items[index]!)}
           onClick={() => wf.submitDraft(index)}
         >
-          只生成第 {index + 1} 张
+          {selected === items[index] ? '确认' : ''}只生成第 {index + 1} 张
         </button>
       )}
     </div>
@@ -137,7 +146,7 @@ function ReviewActions({ wf }: { wf: ImageWorkflowController }) {
         <button
           className="os-button os-button--primary"
           data-testid="image-workflow-run-button"
-          disabled={locked || !ready}
+          disabled={locked || wf.checking || !ready}
           onClick={wf.submitRun}
         >
           确认生成 {items.length} 张

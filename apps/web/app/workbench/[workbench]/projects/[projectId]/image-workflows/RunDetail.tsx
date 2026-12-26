@@ -156,7 +156,9 @@ function RunItemCard({
       </div>
       <p className={styles.promptBlock}>
         <span className={styles.miniLabel}>渲染提示词</span>
-        <span data-testid="image-workflow-run-item-prompt">{item.prompt}</span>
+        <span className={styles.designPreview} data-testid="image-workflow-run-item-prompt">
+          {typeof item.parameters.prompt === 'string' ? item.parameters.prompt : item.prompt}
+        </span>
       </p>
       <ItemInvocation item={item} />
       <div className={styles.archiveBlock}>

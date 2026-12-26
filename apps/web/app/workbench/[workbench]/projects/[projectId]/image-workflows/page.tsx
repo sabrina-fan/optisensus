@@ -192,6 +192,7 @@ function ImageWorkflowsPageView({
         </div>
         <ImageWorkflowsPageMeta detail={detail} project={project} />
         <ImageWorkflowWorkspace
+          key={base}
           base={base}
           templatesBase={templatesBase}
           canvasesBase={canvasesBase}
