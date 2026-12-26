@@ -12,7 +12,7 @@ import {
   type ExecutionAttempt,
   type PlatformResponse,
 } from './platform.mts'
-import { platformBaseUrlOf, providerToken, type KeyChoice, type ProviderCaller } from './provider-auth.mts'
+import { platformBaseUrlOf, providerToken, workerToken, type ProviderCaller } from './provider-auth.mts'
 
 export type ProviderAttemptResult = {
   readonly status: number
@@ -26,11 +26,10 @@ export async function providerClaim(input: {
   readonly executionId: string
   readonly leaseOwner: string
   readonly leaseTtlMs?: number
-  readonly key?: KeyChoice
 }): Promise<ProviderAttemptResult> {
   return claimExecution({
     baseUrl: platformBaseUrlOf(input.env),
-    token: providerToken(input.env, input.caller, input.key === undefined ? {} : { key: input.key }),
+    token: workerToken(input.env, input.caller),
     executionId: input.executionId,
     leaseOwner: input.leaseOwner,
     ...(input.leaseTtlMs === undefined ? {} : { leaseTtlMs: input.leaseTtlMs }),
@@ -43,11 +42,10 @@ export async function providerProgress(input: {
   readonly executionId: string
   readonly attempt: ExecutionAttempt
   readonly progress: number
-  readonly key?: KeyChoice
 }): Promise<PlatformResponse> {
   return executionProgress({
     baseUrl: platformBaseUrlOf(input.env),
-    token: providerToken(input.env, input.caller, input.key === undefined ? {} : { key: input.key }),
+    token: workerToken(input.env, input.caller),
     executionId: input.executionId,
     attemptId: input.attempt.attemptId,
     fencingToken: input.attempt.fencingToken,
@@ -65,7 +63,6 @@ export async function providerUsageReceipt(input: {
     readonly source: 'measured'
     readonly quantity: number
   }[]
-  readonly key?: KeyChoice
   readonly sequence?: number
 }): Promise<PlatformResponse> {
   const meters = input.meters ?? [
@@ -75,7 +72,7 @@ export async function providerUsageReceipt(input: {
   const suffix = `a${String(input.attempt.attemptNumber)}`
   return executionUsageReceipt({
     baseUrl: platformBaseUrlOf(input.env),
-    token: providerToken(input.env, input.caller, input.key === undefined ? {} : { key: input.key }),
+    token: workerToken(input.env, input.caller),
     executionId: input.executionId,
     attemptId: input.attempt.attemptId,
     providerRequestId: `synthetic-provider-${input.executionId.slice(-8)}-${suffix}`,
@@ -90,11 +87,10 @@ export async function providerComplete(input: {
   readonly executionId: string
   readonly attempt: ExecutionAttempt
   readonly output: JsonRecord
-  readonly key?: KeyChoice
 }): Promise<PlatformResponse> {
   return executionComplete({
     baseUrl: platformBaseUrlOf(input.env),
-    token: providerToken(input.env, input.caller, input.key === undefined ? {} : { key: input.key }),
+    token: workerToken(input.env, input.caller),
     executionId: input.executionId,
     attemptId: input.attempt.attemptId,
     fencingToken: input.attempt.fencingToken,
@@ -183,10 +179,6 @@ export async function providerLookup(input: {
 export async function providerReap(input: {
   readonly env: RecoveryEnvironment
   readonly caller: ProviderCaller
-  readonly key?: KeyChoice
 }): Promise<{ status: number; reaped: readonly JsonRecord[]; response: PlatformResponse }> {
-  return reapExecutions(
-    platformBaseUrlOf(input.env),
-    providerToken(input.env, input.caller, input.key === undefined ? {} : { key: input.key }),
-  )
+  return reapExecutions(platformBaseUrlOf(input.env), workerToken(input.env, input.caller))
 }

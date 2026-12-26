@@ -4,7 +4,7 @@ import type { RuntimeManifest, RuntimeSecrets } from '../integration/runtime-fil
 import type { RecoveryComposePorts, RecoveryComposeSecrets } from './compose.mts'
 import type { FaultProxy } from './proxy.mts'
 
-export type RotatedKey = {
+export type RecoveryKey = {
   readonly keyId: string
   readonly clientId: string
   readonly privateKeyPem: string
@@ -47,7 +47,9 @@ export type RecoveryEnvironment = {
   readonly evidenceDir: string
   readonly storageRoot: string
   readonly passwords: RecoveryComposeSecrets
-  readonly rotatedKey: RotatedKey
+  readonly rotatedKey: RecoveryKey
+  readonly workerKey: RecoveryKey
+  readonly cleanupKey: RecoveryKey
   readonly tls: RecoveryTls
   secrets: BatchSecrets
   manifest: RuntimeManifest

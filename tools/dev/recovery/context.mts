@@ -26,7 +26,7 @@ import {
   type RecoveryComposePorts,
   type RecoveryComposeSecrets,
 } from './compose.mts'
-import type { PrepareInput, RecoveryEnvironment, RecoveryTls, RotatedKey } from './context-types.mts'
+import type { PrepareInput, RecoveryEnvironment, RecoveryTls, RecoveryKey } from './context-types.mts'
 
 export * from './context-types.mts'
 export * from './context-env.mts'
@@ -70,12 +70,12 @@ function composeUrls(
   return { adminUrl, redisUrl }
 }
 
-function createRotatedKey(clientId: string, runId: string): RotatedKey {
+function createRecoveryKey(clientId: string, runId: string, role: string): RecoveryKey {
   const pair = generateKeyPairSync('ed25519')
   const privateKeyPem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
   const publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString()
   return {
-    keyId: `qa-rec-${runId.slice(-6)}-rot`,
+    keyId: `qa-rec-${runId.slice(-6)}-${role}`,
     clientId,
     privateKeyPem,
     publicKeyPem,
@@ -194,7 +194,7 @@ type SeededWorkspace = {
   readonly runtimeSecrets: Awaited<ReturnType<typeof readRuntimeSecrets>>
   readonly state: BatchState
   readonly storageRoot: string
-  readonly rotatedKey: RotatedKey
+  readonly rotatedKey: RecoveryKey
 }
 
 async function seedInitialWorkspace(
@@ -235,7 +235,7 @@ async function seedInitialWorkspace(
     runtimeSecrets,
     state,
     storageRoot: resolve(paths.workspaceA, manifest.storageRoot),
-    rotatedKey: createRotatedKey(manifest.identity.primary.clientId, runId),
+    rotatedKey: createRecoveryKey(manifest.identity.primary.clientId, runId, 'rot'),
   }
 }
 
@@ -287,6 +287,8 @@ export async function prepareRecoveryEnvironment(input: PrepareInput): Promise<R
     state: seeded.state,
     storageRoot: seeded.storageRoot,
     rotatedKey: seeded.rotatedKey,
+    workerKey: createRecoveryKey('qa-rec-worker', runId, 'worker'),
+    cleanupKey: createRecoveryKey('qa-rec-cleanup', runId, 'cleanup'),
     activeWorkspace: paths.workspaceA,
     topologyLabel: 'A',
     authMode: 'old',

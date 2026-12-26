@@ -1,4 +1,4 @@
-import { secretValuesOf } from '../integration/safety.mts'
+import { redactionSecretsOf } from './context-env.mts'
 import type { UploadedAsset } from './business.mts'
 import type { RecoveryEnvironment } from './context.mts'
 import type { SyntheticClip, SyntheticJpeg } from './media-fixtures.mts'
@@ -45,9 +45,7 @@ export function buildInitialState(
     timeline: [],
     checks: [],
     phases: {},
-    secretList: secretValuesOf(env.secrets, env.runtimeSecrets, env.rotatedKey).filter(
-      (value) => value.length >= 4,
-    ),
+    secretList: redactionSecretsOf(env),
     scope: fixtureScope,
     caller: callerOfScope(fixtureScope),
     // Placeholder until login; overwritten before use.

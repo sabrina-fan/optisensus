@@ -9,6 +9,7 @@ import {
   releaseHold,
   runStorageCleanup,
   storageAdminTokenInput,
+  storageTokenInput,
 } from './provider.mts'
 import { check, type DrillState } from './state.mts'
 import { stringOf } from './values.mts'
@@ -17,7 +18,6 @@ type VersionResult = { readonly version?: Record<string, unknown> }
 type ReadBytesResult = Awaited<ReturnType<typeof providerReadVersionBytes>>
 
 type TempContext = {
-  readonly adminToken: ReturnType<typeof storageAdminTokenInput>
   readonly tempNoHoldId: string
   readonly tempHeldId: string
   readonly tempAPath: string | undefined
@@ -42,13 +42,13 @@ async function createTempObjects(state: DrillState): Promise<TempContext> {
   const mediaDir = resolve(state.env.runRoot, 'media')
   const tempA = await generateSyntheticJpeg(mediaDir, 'temp-a', 'green')
   const tempB = await generateSyntheticJpeg(mediaDir, 'temp-b', 'yellow')
-  const adminToken = storageAdminTokenInput(state.env, state.caller)
-  const tempNoHold = await createCompletedWriteVersion(adminToken, tempA.bytes, {
+  const storage = storageTokenInput(state.env, state.caller)
+  const tempNoHold = await createCompletedWriteVersion(storage, tempA.bytes, {
     contentType: 'image/jpeg',
     retentionClass: 'temp',
     fileName: tempA.fileName,
   })
-  const tempHeld = await createCompletedWriteVersion(adminToken, tempB.bytes, {
+  const tempHeld = await createCompletedWriteVersion(storage, tempB.bytes, {
     contentType: 'image/jpeg',
     retentionClass: 'temp',
     fileName: tempB.fileName,
@@ -61,7 +61,6 @@ async function createTempObjects(state: DrillState): Promise<TempContext> {
     `holdStatus=${String(tempHeld.holdStatus)}`,
   )
   return {
-    adminToken,
     tempNoHoldId: tempNoHold.versionId,
     tempHeldId: tempHeld.versionId,
     tempAPath: await objectPathBySha(state, tempA.sha256),
@@ -112,7 +111,7 @@ function firstCleanupKept(
 }
 
 async function verifyFirstCleanup(state: DrillState, context: HoldContext) {
-  const cleanup1 = await runStorageCleanup(context.adminToken, 'all')
+  const cleanup1 = await runStorageCleanup(storageAdminTokenInput(state.env, state.caller), 'all')
   const tempNoHoldAfter = await providerVersion(state.env, state.caller, context.tempNoHoldId)
   const tempHeldAfter = await providerVersion(state.env, state.caller, context.tempHeldId)
   const formalAfter = await Promise.all(
@@ -152,9 +151,13 @@ function finalBytesOk(
 }
 
 async function verifySecondCleanup(state: DrillState, context: HoldContext) {
-  const release = await releaseHold(context.adminToken, context.tempHeldId, 'qa-rec-temp-hold')
+  const release = await releaseHold(
+    storageTokenInput(state.env, state.caller),
+    context.tempHeldId,
+    'qa-rec-temp-hold',
+  )
   check(state, '释放临时对象持有成功', release.status === 200, `status=${release.status}`)
-  const cleanup2 = await runStorageCleanup(context.adminToken, 'all')
+  const cleanup2 = await runStorageCleanup(storageAdminTokenInput(state.env, state.caller), 'all')
   const tempHeldAfter2 = await providerVersion(state.env, state.caller, context.tempHeldId)
   const formalAfter2 = await Promise.all(
     context.formalVersionIds.map((versionId) => providerVersion(state.env, state.caller, versionId)),

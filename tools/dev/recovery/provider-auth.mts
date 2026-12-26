@@ -85,6 +85,16 @@ export function providerToken(
   })
 }
 
+export function workerToken(env: RecoveryEnvironment, caller: ProviderCaller): string {
+  return signActor({
+    auth: authOf(env),
+    ownerNamespace: caller.ownerNamespace,
+    actorId: caller.actorId,
+    scope: 'media.worker',
+    override: env.workerKey,
+  })
+}
+
 export function storageTokenInput(
   env: RecoveryEnvironment,
   caller: ProviderCaller,
@@ -96,17 +106,16 @@ export function storageTokenInput(
   }
 }
 
-export function storageAdminTokenInput(
-  env: RecoveryEnvironment,
-  caller: ProviderCaller,
-  options: ProviderTokenOptions = {},
-): StorageTokenInput {
+export function storageAdminTokenInput(env: RecoveryEnvironment, caller: ProviderCaller): StorageTokenInput {
   return {
     baseUrl: platformBaseUrlOf(env),
     nextToken: () =>
-      providerToken(env, caller, {
-        ...options,
-        scope: `${FULL_SERVICE_SCOPE} storage.admin`,
+      signActor({
+        auth: authOf(env),
+        ownerNamespace: caller.ownerNamespace,
+        actorId: caller.actorId,
+        scope: 'storage.admin',
+        override: env.cleanupKey,
       }),
   }
 }
