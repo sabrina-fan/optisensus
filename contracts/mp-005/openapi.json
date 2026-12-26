@@ -24,6 +24,16 @@
               "type": "string",
               "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
             }
+          },
+          {
+            "name": "includeGeneration",
+            "in": "query",
+            "required": false,
+            "description": "显式传 true 时随模型返回已发布的生成约束。省略或为 false 时维持原有响应。",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -2845,6 +2855,9 @@
           },
           "authorization": {
             "$ref": "#/components/schemas/Authorization"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/GenerationConfig"
           }
         },
         "required": [
