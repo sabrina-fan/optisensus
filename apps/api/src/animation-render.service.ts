@@ -59,6 +59,7 @@ export class AnimationRenderService {
     scope: AnimationHttpScope,
     snapshotId: string,
     mode: AnimationMode,
+    layout?: AnimationRenderPlan['recipe']['layout'],
   ): Promise<AnimationRenderOutcome> {
     const store = await this.database.store()
     const animationScope = animationScopeOf(scope)
@@ -66,7 +67,7 @@ export class AnimationRenderService {
     if (!snapshot) {
       throw new AnimationError('ANIMATION_SNAPSHOT_NOT_FOUND', '动画快照不存在或无权访问')
     }
-    const plan = renderPlanForSnapshot(snapshot.snapshot, snapshot.snapshotDigest)
+    const plan = renderPlanForSnapshot(snapshot.snapshot, snapshot.snapshotDigest, layout)
     const caller = this.platform.callerOf(scope)
     const inputBytes = await this.platform.downloadInput(
       caller,
@@ -126,7 +127,7 @@ export class AnimationRenderService {
     if (!snapshot) {
       throw new AnimationError('ANIMATION_RENDER_NOT_FOUND', '动画渲染结果不存在或无权访问')
     }
-    const plan = renderPlanForSnapshot(snapshot.snapshot, snapshot.snapshotDigest)
+    const plan = renderPlanForSnapshot(snapshot.snapshot, snapshot.snapshotDigest, record.manifest.layout)
     const outputBytes = await this.platform.downloadOutput(
       this.platform.callerOf(scope),
       record.outputVersionId,

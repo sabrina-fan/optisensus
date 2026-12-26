@@ -1,9 +1,12 @@
+import type { CardLayout } from './render/card-layout.js'
+import { isDeepStrictEqual } from 'node:util'
 import { Inject, Injectable } from '@nestjs/common'
 import { AnimationPlatformService, type AnimationPlayback } from './animation-platform.service.js'
 import { AnimationRenderService } from './animation-render.service.js'
 import { ReferencePlatformService } from './reference-platform.service.js'
 import type { ReferencePlayback } from './reference-proposals/types.js'
 import { artifactFromRender, renderError, renderPlaybackError } from './edit-approval/artifacts.js'
+import { digestWithoutSnapshot } from './edit-approval/selection.js'
 import { EditApprovalError } from './edit-approval/errors.js'
 import type { EditApprovalHttpScope } from './edit-approval-http-support.js'
 import type { EditFlowSnapshot, LockedScreenshotSnapshot, RenderArtifact } from './edit-approval/types.js'
@@ -21,6 +24,26 @@ type RenderActor = {
   approval?: FinalApproval
 }
 
+function lockedLayout(flow: EditFlowSnapshot, snapshot: LockedScreenshotSnapshot) {
+  if (
+    digestWithoutSnapshot(snapshot) !== snapshot.digest ||
+    !isDeepStrictEqual(snapshot.binding, flow.state.binding) ||
+    snapshot.mode !== flow.state.screenshotMode ||
+    (snapshot.mode === 'layouts') !== Boolean(snapshot.layout)
+  ) {
+    throw new EditApprovalError('EDIT_APPROVAL_RENDER_FAILED', '截图快照与当前输入不一致')
+  }
+  const selected = snapshot.layout
+  return selected
+    ? {
+        layoutKey: selected.layoutKey,
+        variant: selected.variant,
+        palette: selected.palette,
+        screenshotDigest: snapshot.digest,
+      }
+    : undefined
+}
+
 @Injectable()
 export class EditApprovalRenderService {
   constructor(
@@ -29,6 +52,26 @@ export class EditApprovalRenderService {
     @Inject(ReferencePlatformService) private readonly references: ReferencePlatformService,
   ) {}
 
+  private async verifySample(
+    scope: EditApprovalHttpScope,
+    sample: RenderArtifact | null,
+    snapshotId: string,
+    layout: CardLayout,
+  ) {
+    if (!sample) throw new EditApprovalError('EDIT_APPROVAL_RENDER_FAILED', '缺少已确认样片')
+    const { record, verification } = await this.renders.verify(scope, sample.renderId)
+    if (
+      !verification.ok ||
+      record.mode !== 'preview' ||
+      record.snapshotId !== snapshotId ||
+      record.outputSha256 !== sample.outputSha256 ||
+      record.outputVersionId !== sample.outputVersionId ||
+      !isDeepStrictEqual(record.manifest.layout, layout)
+    ) {
+      throw new EditApprovalError('EDIT_APPROVAL_RENDER_FAILED', '样片与确认排版不一致，请重新确认画面')
+    }
+  }
+
   async renderArtifact(
     scope: EditApprovalHttpScope,
     flow: EditFlowSnapshot,
@@ -36,12 +79,17 @@ export class EditApprovalRenderService {
     mode: 'sample' | 'final',
     actor: RenderActor,
   ): Promise<RenderArtifact> {
+    const layout = lockedLayout(flow, snapshot)
     let outcome: Awaited<ReturnType<AnimationRenderService['render']>>
     try {
+      if (layout && mode === 'final') {
+        await this.verifySample(scope, flow.state.sample, snapshot.binding.animationSnapshotId, layout)
+      }
       outcome = await this.renders.render(
         scope,
         flow.state.binding.animationSnapshotId,
         mode === 'sample' ? 'preview' : 'final',
+        layout,
       )
     } catch (error) {
       throw renderError(error)

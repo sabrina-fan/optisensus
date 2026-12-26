@@ -204,6 +204,7 @@ export class AnimationHttpService {
       const caller = this.platform.callerOf(scope)
       const renderViews: Record<string, unknown>[] = []
       for (const render of renders) {
+        if (render.manifest.layout) continue
         const playback = await this.platform.playback(caller, render.outputVersionId)
         renderViews.push(renderView(render, playback))
       }
@@ -284,8 +285,8 @@ export class AnimationHttpService {
         throw new AnimationError('ANIMATION_SNAPSHOT_NOT_FOUND', '动画快照不存在或无权访问')
       }
       const plan = renderPlanForSnapshot(snapshot.snapshot, snapshot.snapshotDigest)
-      const preview = await store.latestRender(animationScope, snapshotId, 'preview')
-      const final = await store.latestRender(animationScope, snapshotId, 'final')
+      const preview = await store.latestRender(animationScope, snapshotId, 'preview', plan.recipeDigest)
+      const final = await store.latestRender(animationScope, snapshotId, 'final', plan.recipeDigest)
       if (!preview || !final) {
         throw new AnimationError('ANIMATION_RENDERS_INCOMPLETE', '预览与正式渲染尚未全部完成，无法核对一致性')
       }

@@ -473,56 +473,38 @@
 }
 
 .layoutPreview {
-  aspect-ratio: 16/9;
-  border-bottom: 4px solid;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
+  position: relative;
+  container-type: size;
+  width: 100%;
   overflow: hidden;
-  padding: 8px;
-  gap: 6px;
-  font-size: 14px;
-  overflow-wrap: anywhere;
+}
+.layoutPreview img,
+.layoutPreview strong,
+.layoutPreview span {
+  position: absolute;
 }
 .layoutPreview img {
-  width: 48%;
-  height: 100%;
   object-fit: contain;
-  min-height: 0;
-}
-.layoutPreview[data-layout='index-board'] {
-  flex-direction: column;
-}
-.layoutPreview[data-layout='index-board'] img {
-  width: 90%;
-  height: 65%;
-}
-.layoutPreview[data-layout='stage-dark'] {
-  position: relative;
 }
 .layoutPreview[data-layout='stage-dark'] img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
   opacity: 0.55;
   object-fit: cover;
 }
-.layoutPreview[data-layout='stage-dark'] strong {
-  position: relative;
-  background: #111c;
-  color: white;
-  padding: 5px;
+.layoutPreview strong {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font:
+    700 min(6cqw, 12cqh)/1.15 'Noto Sans CJK SC',
+    'PingFang SC',
+    'Hiragino Sans GB',
+    sans-serif;
 }
-.layoutPreview[data-round='1'] {
-  flex-direction: row-reverse;
-}
-.layoutPreview[data-round='1'][data-layout='index-board'] {
-  flex-direction: column-reverse;
-}
-.layoutPreview[data-round='1'][data-layout='stage-dark'] {
-  align-items: flex-end;
-}
-.layoutPreview[data-round='2'] {
-  align-items: flex-start;
-  padding: 14px;
+.layoutPreview span {
+  bottom: 0;
+  left: 0;
+  width: 15%;
+  height: 4%;
 }

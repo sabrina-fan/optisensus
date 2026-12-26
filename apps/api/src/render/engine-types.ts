@@ -73,6 +73,7 @@ export type RenderManifest = {
   format: 'optisensus.render-manifest@1'
   version: 1
   ok: true
+  layout?: RenderRecipe['layout']
   recipeDigest: string
   engine: RenderEngineId
   license: EngineAccess

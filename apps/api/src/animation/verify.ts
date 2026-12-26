@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { createHash } from 'node:crypto'
 import type { RenderManifest } from '../render/engine-types.ts'
 import { recipeDigest, RENDER_RECIPE_FORMAT } from '../render/recipe.ts'
@@ -81,7 +82,10 @@ export function verifyAnimationRender(input: VerifyAnimationInput): AnimationVer
         manifestChecksPass(manifest),
     ),
     renderRecipeDigest: safeCheck(
-      () => manifest.recipeDigest === plan.recipeDigest && recipeDigest(plan.recipe) === plan.recipeDigest,
+      () =>
+        isDeepStrictEqual(manifest.layout, plan.recipe.layout) &&
+        manifest.recipeDigest === plan.recipeDigest &&
+        recipeDigest(plan.recipe) === plan.recipeDigest,
     ),
     recipeVersion: safeCheck(() => manifest.versions.recipe === RENDER_RECIPE_FORMAT),
     engine: safeCheck(

@@ -1,3 +1,4 @@
+import { cardBoxes, type CardLayout } from './card-layout.ts'
 import { MACOS_CJK_FALLBACKS, fontManifestEntry } from './templates.ts'
 import { renderFail } from './errors.ts'
 
@@ -25,7 +26,7 @@ const CARD_SCRIPT = `
   window.__RENDER_FN__ = function(frame){
     var n = Number(frame);
     var span = Math.max(1, frames - 1);
-    var x = Math.round((n / span) * (width - 24));
+    var x = Math.round((n / span) * (width - __BAR__));
     if (bar) bar.style.left = x + 'px';
     if (frameEl) frameEl.textContent = String(n + 1) + '/' + String(frames);
     return new Promise(function(resolve){
@@ -44,6 +45,7 @@ export type CardDocumentOptions = {
   frames: number
   fontFamily: string
   title: string
+  layout?: CardLayout | undefined
   dataUrl: string
 }
 
@@ -67,12 +69,14 @@ function fillStyle(options: CardDocumentOptions): string {
 }
 
 function fillScript(options: CardDocumentOptions): string {
-  return CARD_SCRIPT.replaceAll('__FRAMES__', String(options.frames))
+  return CARD_SCRIPT.replaceAll('__BAR__', options.layout ? 'width * 0.15' : '24')
+    .replaceAll('__FRAMES__', String(options.frames))
     .replaceAll('__W__', String(options.width))
     .replaceAll('__RENDER_FN__', CARD_RENDER_FUNCTION)
 }
 
 export function buildCardHtml(options: CardDocumentOptions): string {
+  if (options.layout) return layoutHtml(options, options.layout)
   const title = escapeHtml(options.title)
   const style = fillStyle(options)
   const script = fillScript(options)
@@ -129,4 +133,27 @@ export function verifyRenderedFonts(
     approved: true,
     license: manifest.license,
   }
+}
+
+function boxStyle([left, top, width, height]: readonly number[]): string {
+  return `position:absolute;left:${left}%;top:${top}%;width:${width}%;height:${height}%`
+}
+
+function layoutHtml(options: CardDocumentOptions, layout: CardLayout): string {
+  const boxes = cardBoxes(layout)
+  const [background, foreground, accent = foreground] = layout.palette
+  const stage = layout.layoutKey === 'stage-dark'
+  const size = Math.min(options.width * 0.06, options.height * 0.12)
+  const style = `
+  body{margin:0;overflow:hidden;background:${background}}
+  #render-source{${boxStyle(boxes.image)};object-fit:${stage ? 'cover' : 'contain'};opacity:${stage ? 0.55 : 1}}
+  #render-caption{${boxStyle(boxes.title)};display:grid;place-items:center;overflow:hidden;text-align:center;
+    overflow-wrap:anywhere;font:700 ${size}px/1.15 "${options.fontFamily}","PingFang SC","Hiragino Sans GB",sans-serif;
+    background:${stage ? background + 'cc' : 'transparent'};color:${foreground}}
+  #render-motion{position:absolute;bottom:0;width:15%;height:4%;background:${accent}}
+  `
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${style}</style></head>
+  <body><img id="render-source" src="${options.dataUrl}" alt="">
+  <div id="render-caption">${escapeHtml(options.title)}</div><div id="render-motion"></div>
+  <script>${fillScript(options)}</script></body></html>`
 }

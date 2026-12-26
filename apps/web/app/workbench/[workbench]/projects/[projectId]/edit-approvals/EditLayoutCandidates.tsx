@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { requestEditorAssetReadUrl } from '../../../../../../lib/editor-client.ts'
 import { useSnapshotInput } from './EditCreatePanel.tsx'
 import type { EditLayoutCandidate, EditLayoutSlot } from '../../../../../../lib/edit-approval-types.ts'
@@ -26,18 +26,18 @@ function LayoutFacts({ candidate }: { candidate: EditLayoutCandidate }) {
         </dd>
       </div>
       <div>
-        <dt>字体</dt>
+        <dt>字体建议</dt>
         <dd>{candidate.typography}</dd>
       </div>
       <div>
-        <dt>动效</dt>
+        <dt>动效建议</dt>
         <dd>{candidate.motionNotes.join('；')}</dd>
       </div>
     </dl>
   )
 }
 
-type Preview = { url: string; title: string }
+type Preview = { url: string; title: string; aspectRatio: number }
 function usePreview(snapshotId: string, digest: string) {
   const { snapshot, assetsBase } = useSnapshotInput(snapshotId, digest)
   const asset = snapshot?.input.asset
@@ -45,37 +45,67 @@ function usePreview(snapshotId: string, digest: string) {
   useEffect(() => {
     if (!asset) return
     let cancelled = false
-    void requestEditorAssetReadUrl(assetsBase, asset.assetId, asset.versionId).then(
-      (url) => {
-        if (!cancelled) setImage({ url, digest })
-      },
-      () => {
-        if (!cancelled) setImage(null)
-      },
-    )
+    async function loadImage(url: string) {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      return url
+    }
+    void requestEditorAssetReadUrl(assetsBase, asset.assetId, asset.versionId)
+      .then(loadImage)
+      .then(
+        (url) => {
+          if (!cancelled) setImage({ url, digest })
+        },
+        () => {
+          if (!cancelled) setImage(null)
+        },
+      )
     return () => {
       cancelled = true
     }
   }, [assetsBase, asset, digest])
-  return snapshot && image?.digest === digest ? { url: image.url, title: snapshot.title } : null
+  return snapshot && image?.digest === digest
+    ? {
+        url: image.url,
+        title: snapshot.title,
+        aspectRatio: snapshot.timeline.width / snapshot.timeline.height,
+      }
+    : null
+}
+
+function boxStyle([left, top, width, height]: number[]) {
+  return { left: left + '%', top: top + '%', width: width + '%', height: height + '%' }
+}
+
+function previewStyles(candidate: EditLayoutCandidate, aspectRatio: number) {
+  const [background, foreground, accent = foreground] = candidate.palette
+  if (!candidate.boxes) return null
+  return {
+    stage: { backgroundColor: background, color: foreground, aspectRatio },
+    image: boxStyle(candidate.boxes.image),
+    title: {
+      ...boxStyle(candidate.boxes.title),
+      backgroundColor: candidate.layoutKey === 'stage-dark' ? background + 'cc' : undefined,
+    },
+    bar: { backgroundColor: accent },
+  }
 }
 
 function LayoutPreview({ candidate, preview }: { candidate: EditLayoutCandidate; preview: Preview }) {
-  const [background, foreground, accent] = candidate.palette
-  const colors = useMemo(
-    () => ({ backgroundColor: background, color: foreground, borderColor: accent ?? foreground }),
-    [background, foreground, accent],
-  )
+  const stylesForPreview = previewStyles(candidate, preview.aspectRatio)
+  if (!stylesForPreview) return null
   return (
     <div
       className={styles.layoutPreview}
       data-testid="edit-layout-preview"
       data-layout={candidate.layoutKey}
       data-round={candidate.variant}
-      style={colors}
+      style={stylesForPreview.stage}
     >
-      <img src={preview.url} alt={preview.title} />
-      <strong>{preview.title}</strong>
+      <img src={preview.url} alt={preview.title} style={stylesForPreview.image} />
+      <strong style={stylesForPreview.title}>{preview.title}</strong>
+      <span style={stylesForPreview.bar} />
     </div>
   )
 }
@@ -111,7 +141,7 @@ function LayoutCard({
           </span>
         ) : null}
       </div>
-      {preview ? (
+      {preview && candidate.boxes ? (
         <LayoutPreview candidate={candidate} preview={preview} />
       ) : (
         <p className={styles.hint}>素材预览暂不可用</p>
@@ -128,7 +158,7 @@ function LayoutCard({
         data-testid="edit-select-layout"
         data-slot={candidate.slot}
         data-layout-key={candidate.layoutKey}
-        disabled={disabled}
+        disabled={disabled || !preview || !candidate.boxes}
         onClick={() => onChoose(candidate.slot)}
       >
         {locked ? '重新确认并生成新样片' : '确认此画面并生成样片'}

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { parseCardLayout, type CardLayout } from './card-layout.ts'
 import { renderFail } from './errors.ts'
 import { RENDER_ENGINES, type RenderEngineId } from './license.ts'
 import {
@@ -54,6 +55,7 @@ export type RenderRecipe = {
   audio: { mode: RenderAudioMode }
   timeoutMs: number
   font?: { family: string }
+  layout?: CardLayout
   title?: string
   fragment?: string
 }
@@ -322,7 +324,7 @@ export function parseRecipe(value: unknown): RenderRecipe {
   assertKeys(
     record,
     ['format', 'version', 'engine', 'template', 'input', 'output', 'audio'],
-    ['font', 'title', 'fragment', 'timeoutMs'],
+    ['font', 'title', 'fragment', 'timeoutMs', 'layout'],
     'recipe',
   )
   const identity = parseIdentity(record)
@@ -345,6 +347,9 @@ export function parseRecipe(value: unknown): RenderRecipe {
     audio,
     timeoutMs,
     ...(font === undefined ? {} : { font }),
+    ...(record.layout === undefined
+      ? {}
+      : { layout: parseCardLayout(assertRecord(record.layout, 'layout'), template.id) }),
     ...(title === undefined ? {} : { title }),
     ...(fragment === undefined ? {} : { fragment }),
   }

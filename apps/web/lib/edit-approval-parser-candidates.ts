@@ -60,6 +60,14 @@ export function parseBinding(value: unknown): EditBinding | undefined {
   }
 }
 
+function validBox(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length === 4 &&
+    value.every((v) => typeof v === 'number' && v >= 0 && v <= 100)
+  )
+}
+
 export function parseLayoutCandidate(value: Rec): EditLayoutCandidate | undefined {
   const slot = oneOf(value.slot, ['A', 'B', 'C'] as const)
   const strings = pickStrings(value, ['id', 'layoutKey', 'name', 'family', 'description', 'typography'])
@@ -67,7 +75,12 @@ export function parseLayoutCandidate(value: Rec): EditLayoutCandidate | undefine
   const motionNotes = strList(value.motionNotes)
   const variant = num(value.variant)
   if (!slot || !strings || !palette || !motionNotes || variant === undefined) return undefined
-  return { kind: 'layout', slot, ...strings, palette, motionNotes, variant }
+  const boxes = value.boxes
+  const geometry =
+    isRecord(boxes) && validBox(boxes.image) && validBox(boxes.title)
+      ? { boxes: { image: boxes.image, title: boxes.title } }
+      : {}
+  return { kind: 'layout', slot, ...strings, palette, motionNotes, variant, ...geometry }
 }
 
 export function parseFrameCandidate(value: unknown): EditFrameCandidate | undefined {

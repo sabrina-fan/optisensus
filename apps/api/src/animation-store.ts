@@ -25,6 +25,7 @@ export type AnimationStore = {
     scope: AnimationScope,
     snapshotId: string,
     mode: AnimationMode,
+    recipeDigest: string,
   ): Promise<AnimationRenderRecord | null>
   disconnect(): Promise<void>
 }
@@ -106,9 +107,9 @@ export async function connectAnimationStore(projectUrl: string): Promise<Animati
       })
       return row ? animationRenderRecord(row) : null
     },
-    async latestRender(scope, snapshotId, mode) {
+    async latestRender(scope, snapshotId, mode, recipeDigest) {
       const row: Row | null = await client.projectAnimationRender.findFirst({
-        where: { ...scopeWhere(checkedScope(scope)), snapshotId, mode },
+        where: { ...scopeWhere(checkedScope(scope)), snapshotId, mode, recipeDigest },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       })
       return row ? animationRenderRecord(row) : null

@@ -1,3 +1,4 @@
+import { cardBoxes } from './render/card-layout.js'
 import type { AnimationPlayback } from './animation-platform.service.js'
 import { frameCandidateOf } from './edit-approval/candidates.js'
 import type { EditPlaybackBundle } from './edit-approval-render.service.js'
@@ -40,6 +41,7 @@ function layoutCandidateView(candidate: EditCandidate): Record<string, unknown> 
     typography: candidate.typography,
     motionNotes: [...candidate.motionNotes],
     variant: candidate.variant,
+    boxes: cardBoxes(candidate),
   }
 }
 

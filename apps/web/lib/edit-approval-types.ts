@@ -63,6 +63,7 @@ export type EditLayoutCandidate = {
   palette: string[]
   typography: string
   motionNotes: string[]
+  boxes?: { image: number[]; title: number[] }
   variant: number
 }
 

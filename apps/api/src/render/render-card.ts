@@ -135,6 +135,7 @@ export async function renderCard(input: CardRenderInput): Promise<CardRenderOutp
     frames: input.recipe.output.frames,
     fontFamily: input.fontFamily,
     title: input.title,
+    layout: input.recipe.layout,
     dataUrl: input.inputDataUrl,
   })
   const captured = await captureCardPage(input, html)

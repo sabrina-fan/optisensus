@@ -61,6 +61,7 @@ export function buildManifest(input: ManifestInput): RenderManifest {
     format: 'optisensus.render-manifest@1',
     version: 1,
     ok: true,
+    ...(prepared.recipe.layout ? { layout: prepared.recipe.layout } : {}),
     recipeDigest: prepared.digest,
     engine: prepared.recipe.engine,
     license: prepared.license,

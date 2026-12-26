@@ -150,7 +150,11 @@ export type AnimationRenderPlan = {
   recipeDigest: string
 }
 
-function renderRecipeFromPlan(payload: AnimationSnapshotPayload, whitelist: AnimationRecipe): RenderRecipe {
+function renderRecipeFromPlan(
+  payload: AnimationSnapshotPayload,
+  whitelist: AnimationRecipe,
+  layout?: RenderRecipe['layout'],
+): RenderRecipe {
   const candidate: RenderRecipe = {
     format: RENDER_RECIPE_FORMAT,
     version: 1,
@@ -172,6 +176,7 @@ function renderRecipeFromPlan(payload: AnimationSnapshotPayload, whitelist: Anim
     timeoutMs: whitelist.timeoutMs,
     font: { family: whitelist.font.family },
     title: payload.title,
+    ...(layout ? { layout } : {}),
   }
   try {
     return parseRecipe(candidate)
@@ -192,14 +197,18 @@ function isForbiddenRenderError(code: string): boolean {
   )
 }
 
-export function renderPlanForSnapshot(value: unknown, expectedDigest?: string): AnimationRenderPlan {
+export function renderPlanForSnapshot(
+  value: unknown,
+  expectedDigest?: string,
+  layout?: RenderRecipe['layout'],
+): AnimationRenderPlan {
   const { payload, digest } = validateAnimationSnapshot(value)
   if (expectedDigest !== undefined && expectedDigest !== digest) {
     snapshotInvalid('动画快照摘要不一致')
   }
   const whitelist = findAnimationRecipe(payload.recipe.id, payload.recipe.version)
   if (!whitelist) throw new AnimationError('ANIMATION_RECIPE_FORBIDDEN', '动画配方未获授权')
-  const recipe = renderRecipeFromPlan(payload, whitelist)
+  const recipe = renderRecipeFromPlan(payload, whitelist, layout)
   return {
     payload,
     snapshotDigest: digest,
