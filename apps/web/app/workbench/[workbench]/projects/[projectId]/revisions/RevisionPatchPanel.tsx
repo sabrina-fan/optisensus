@@ -103,7 +103,7 @@ function usePatchDraft(props: Props) {
       replacementAsset: parseReplacementKey(uploader.replacementKey),
     })
     if (!ok) return
-    setPrompt('')
+    setPrompt((current) => (current === prompt ? '' : current))
     uploader.reset()
   }
   const toggleAnnotation = (id: string, checked: boolean) =>
@@ -206,7 +206,7 @@ export function RevisionPatchPanel(props: Props) {
       />
       <ReplacementAssetPicker
         data={data}
-        canWrite={canWrite}
+        canWrite={canWrite && busy !== 'generate'}
         uploading={s.uploader.uploading}
         replacementKey={s.uploader.replacementKey}
         uploadedAsset={s.uploader.uploadedAsset}

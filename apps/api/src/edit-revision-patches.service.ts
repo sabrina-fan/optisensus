@@ -25,6 +25,7 @@ import {
 import {
   applyOperationsToDraft,
   assertCanUndo,
+  assertSelectedAsset,
   assertRevisionFresh,
   computeRecipePatchDiff,
   parseRecipePatchOutput,
@@ -116,6 +117,7 @@ export class EditRevisionPatchesService {
         ? { assetId: replacement.assetId, versionId: replacement.versionId, fileName: replacement.fileName }
         : null,
     })
+    assertSelectedAsset(generated.patch.operations, parsed.replacementAsset)
     const replaceOp = generated.patch.operations.find((op) => op.op === 'replace_asset')
     const effectiveAsset = replaceOp
       ? await this.resources.resolveImageAsset(scope, {
@@ -155,17 +157,21 @@ export class EditRevisionPatchesService {
     const { scope, flow, current, body, started } = input
     const parsed = parseGeneratePatchBody(body)
     const store = await this.context.store()
-    const existing = await store.findPatchByIdempotency(
-      editApprovalScopeOf(scope),
-      flow.id,
-      parsed.idempotencyKey,
-    )
+    const findExisting = () =>
+      store.findPatchByIdempotency(editApprovalScopeOf(scope), flow.id, parsed.idempotencyKey)
+    const existing = await findExisting()
     if (existing) return this.replayOrConflict(existing, parsed)
-    assertRevisionFresh(
-      { revision: current.revision, flowVersion: flow.version },
-      { expectedRevision: parsed.expectedRevision, expectedFlowVersion: parsed.expectedFlowVersion },
-    )
-    const saved = await store.createPatch(await this.invokeAndBuildPatch(scope, flow, current, parsed))
+    assertRevisionFresh({ revision: current.revision, flowVersion: flow.version }, parsed)
+    const preview = await this.invokeAndBuildPatch(scope, flow, current, parsed)
+    let saved: EditPatchRecord
+    try {
+      saved = await store.createPatch(preview)
+    } catch (error) {
+      // 两个会话可能同时读到空记录，按流程与幂等键回读唯一胜出的预览。
+      const winner = await findExisting()
+      if (!winner) throw error
+      return this.replayOrConflict(winner, parsed)
+    }
     await this.context.audit(scope, 'generate_edit_patch', {
       resourceType: 'edit_patch',
       resourceId: saved.id,
@@ -239,10 +245,7 @@ export class EditRevisionPatchesService {
     patchId: string,
     parsed: ApplyPatchBody,
   ): Promise<EditPatchRecord> {
-    assertRevisionFresh(
-      { revision: current.revision, flowVersion: flow.version },
-      { expectedRevision: parsed.expectedRevision, expectedFlowVersion: parsed.expectedFlowVersion },
-    )
+    assertRevisionFresh({ revision: current.revision, flowVersion: flow.version }, parsed)
     const store = await this.context.store()
     const patch = await store.findPatch(editApprovalScopeOf(scope), flow.id, patchId)
     if (!patch) throw new EditRevisionError('EDIT_REVISION_PATCH_NOT_FOUND', '配方补丁不存在或无权访问')
@@ -254,6 +257,7 @@ export class EditRevisionPatchesService {
       { expectedRevision: patch.baseRevision, expectedFlowVersion: patch.baseFlowVersion },
     )
     parseRecipePatchOutput({ summary: patch.summary, operations: patch.operations })
+    assertSelectedAsset(patch.operations, patch.modelInvocation.replacementAsset)
     return patch
   }
 
@@ -367,10 +371,7 @@ export class EditRevisionPatchesService {
   }): Promise<{ revision: EditRevisionRecord; flow: EditApprovalFlowRecord }> {
     const { scope, flow, revisions, body, started } = input
     const parsed = parseUndoRevisionBody(body)
-    const parent = assertCanUndo(revisions, {
-      expectedRevision: parsed.expectedRevision,
-      expectedFlowVersion: parsed.expectedFlowVersion,
-    })
+    const parent = assertCanUndo(revisions, parsed, flow.version)
     const latest = revisions.at(-1)!
     const now = new Date().toISOString()
     const savedFlow = await this.resources.reviseLinkedFlow(scope, flow, parent.animationSnapshotId, now)

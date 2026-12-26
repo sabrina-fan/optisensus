@@ -210,6 +210,7 @@ export function ReplacementAssetPicker({
       <label className={styles.field}>
         <span>或选择已有替换素材</span>
         <select
+          disabled={!canWrite || uploading}
           value={replacementKey}
           onChange={(event) => onSelect(event.target.value)}
           data-testid="rev-replace-select"

@@ -138,6 +138,7 @@ export type PatchModelTrace = {
   replacementAsset?: { assetId: string; versionId: string } | null
   status: string
   invocationId: string
+  usageId?: string | null
   purpose: string
   profileKey: string
   configVersion: number

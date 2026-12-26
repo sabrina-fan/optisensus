@@ -139,6 +139,7 @@ function traceOf(
   return {
     status: invocation.status,
     invocationId: invocation.invocationId,
+    usageId: invocation.usageId,
     purpose: invocation.purpose,
     profileKey: invocation.profileKey,
     configVersion: invocation.configVersion,
@@ -221,6 +222,12 @@ export class EditRevisionModelService {
     }
     const submitted = await submitGenerationWithLookup(client, caller, request, traceId)
     const invocation = await waitTerminal(client, caller, key, traceId, submitted.invocation)
+    if (invocation.status === 'unknown') {
+      throw new EditRevisionError('EDIT_REVISION_MODEL_PENDING', '模型结果尚未确认，请按原要求重试')
+    }
+    if (invocation.cancelRequested) {
+      throw new EditRevisionError('EDIT_REVISION_MODEL_FAILED', '模型已收到取消请求，未生成补丁')
+    }
     if (invocation.status !== 'succeeded') {
       const code = invocation.error?.code ?? invocation.status
       throw new EditRevisionError('EDIT_REVISION_MODEL_FAILED', `配方补丁模型调用失败：${code}`)

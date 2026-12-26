@@ -4,6 +4,7 @@ import { EditRevisionError } from './errors.ts'
 import { assertNoForbiddenShellInValue } from './shell-guard.ts'
 import type {
   EditRevisionRecord,
+  PatchModelTrace,
   RecipePatchDiffEntry,
   RecipePatchOperation,
   RecipePatchOutput,
@@ -130,6 +131,20 @@ export function parseRecipePatchOutput(output: unknown): RecipePatchOutput {
   }
   const operations = payload.operations.map(parseOperation)
   return { summary: payload.summary.trim(), operations }
+}
+
+export function assertSelectedAsset(
+  operations: readonly RecipePatchOperation[],
+  selected: PatchModelTrace['replacementAsset'],
+) {
+  for (const op of operations) {
+    if (
+      op.op === 'replace_asset' &&
+      (op.assetId !== selected?.assetId || op.versionId !== selected.versionId)
+    ) {
+      throw new EditRevisionError('EDIT_REVISION_PATCH_INVALID', '补丁只能使用本次指定的替换素材版本')
+    }
+  }
 }
 
 export type PatchDraft = {
@@ -270,10 +285,14 @@ export function assertRevisionFresh(
 export function assertCanUndo(
   revisions: readonly EditRevisionRecord[],
   expected: { expectedRevision: number; expectedFlowVersion: number },
+  currentFlowVersion?: number,
 ): EditRevisionRecord {
   const latest = revisions.at(-1)
   if (!latest) throw new EditRevisionError('EDIT_REVISION_CANNOT_UNDO', '没有可撤销的修订记录')
-  assertRevisionFresh({ revision: latest.revision, flowVersion: latest.flowVersion }, expected)
+  assertRevisionFresh(
+    { revision: latest.revision, flowVersion: currentFlowVersion ?? latest.flowVersion },
+    expected,
+  )
   if (latest.revision <= 1 || latest.parentRevision === null) {
     throw new EditRevisionError('EDIT_REVISION_CANNOT_UNDO', '当前已是初始修订，无法继续撤销')
   }

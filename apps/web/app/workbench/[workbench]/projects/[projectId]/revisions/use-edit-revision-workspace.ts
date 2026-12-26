@@ -1,23 +1,24 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   EditRevisionApiError,
   applyRevisionPatch,
   createRevisionAnnotation,
   fetchRevisionWorkspace,
-  generateRevisionPatch,
   rejectRevisionPatch,
   removeRevisionAttachment,
   revisionErrorText,
   undoRevision,
   type CreateAnnotationRequest,
 } from '../../../../../../lib/edit-revision-client.ts'
+import { currentCyActor } from '../../../../../../lib/cy-attempt.ts'
+import { submitRevisionDraft } from '../../../../../../lib/edit-revision-retry.ts'
 import type { RevisionWorkspaceData } from '../../../../../../lib/edit-revision-types.ts'
 
 type Runner = (
   label: string,
-  action: () => Promise<RevisionWorkspaceData>,
+  action: () => Promise<RevisionWorkspaceData | { workspace: RevisionWorkspaceData; notice: string }>,
   successText: string,
   fallbackText: string,
 ) => Promise<boolean>
@@ -44,9 +45,10 @@ function useRevisionRunner(
       setError('')
       setNotice('')
       try {
-        setData(await action())
+        const result = await action()
+        setData('workspace' in result ? result.workspace : result)
         if (label === 'annotation') setConflictPrompt(false)
-        setNotice(successText)
+        setNotice('notice' in result ? result.notice : successText)
         return true
       } catch (cause) {
         if (cause instanceof EditRevisionApiError && cause.code === 'EDIT_REVISION_VERSION_CONFLICT') {
@@ -62,8 +64,7 @@ function useRevisionRunner(
   )
 }
 
-function useGeneratePatch(base: string, data: RevisionWorkspaceData | null, run: Runner) {
-  const pending = useRef<{ signature: string; key: string } | null>(null)
+function useGeneratePatch(base: string, data: RevisionWorkspaceData | null, run: Runner, actor: string) {
   return useCallback(
     (input: PatchGenerateInput): Promise<boolean> => {
       if (!data) return Promise.resolve(false)
@@ -72,40 +73,19 @@ function useGeneratePatch(base: string, data: RevisionWorkspaceData | null, run:
         expectedRevision: data.currentRevision.revision,
         expectedFlowVersion: data.edit.version,
       }
-      const selected = data.annotations.filter((item) => input.annotationIds.includes(item.id))
-      const signature = JSON.stringify([base, request, selected.map((item) => item.updatedAt)])
-      if (pending.current?.signature !== signature) {
-        pending.current = { signature, key: `cy007-patch-${crypto.randomUUID()}` }
-      }
-      const attempt = pending.current
       return run(
         'generate',
-        async () => {
-          try {
-            const workspace = await generateRevisionPatch(base, { ...request, idempotencyKey: attempt.key })
-            if (pending.current === attempt) pending.current = null
-            return workspace
-          } catch (error) {
-            // 网络中断或状态未知时沿用原键，明确拒绝或终态失败后才允许新一轮。
-            if (
-              error instanceof EditRevisionApiError &&
-              ((error.status >= 400 && error.status < 500) || error.code === 'EDIT_REVISION_MODEL_FAILED') &&
-              pending.current === attempt
-            )
-              pending.current = null
-            throw error
-          }
-        },
+        () => submitRevisionDraft(actor, base, request, data),
         '已生成结构化配方补丁预览，审批后应用',
         '生成补丁失败',
       )
     },
-    [base, data, run],
+    [actor, base, data, run],
   )
 }
 
-function usePatchActions(base: string, data: RevisionWorkspaceData | null, run: Runner) {
-  const generatePatch = useGeneratePatch(base, data, run)
+function usePatchActions(base: string, data: RevisionWorkspaceData | null, run: Runner, actor: string) {
+  const generatePatch = useGeneratePatch(base, data, run, actor)
   const applyPatch = useCallback(
     (patchId: string, note: string): Promise<boolean> => {
       if (!data) return Promise.resolve(false)
@@ -153,6 +133,7 @@ function usePatchActions(base: string, data: RevisionWorkspaceData | null, run: 
 
 export function useEditRevisionWorkspace(base: string) {
   const [data, setData] = useState<RevisionWorkspaceData | null>(null)
+  const [actor, setActor] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -162,8 +143,11 @@ export function useEditRevisionWorkspace(base: string) {
   useEffect(() => {
     setLoading(true)
     setError('')
-    void fetchRevisionWorkspace(base)
-      .then(setData)
+    void Promise.all([currentCyActor(), fetchRevisionWorkspace(base)])
+      .then(([user, workspace]) => {
+        setActor(user)
+        setData(workspace)
+      })
       .catch((cause) => setError(revisionErrorText(cause, '加载工作区失败')))
       .finally(() => setLoading(false))
   }, [base])
@@ -189,7 +173,7 @@ export function useEditRevisionWorkspace(base: string) {
       ),
     [base, run],
   )
-  const patchActions = usePatchActions(base, data, run)
+  const patchActions = usePatchActions(base, data, run, actor)
 
   return {
     data,
