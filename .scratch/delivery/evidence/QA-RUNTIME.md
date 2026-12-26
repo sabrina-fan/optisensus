@@ -1,12 +1,54 @@
-# QA-RUNTIME 验收证据 · 跨仓契约与执行器验收（R2）
+# QA-RUNTIME 验收证据 · 跨仓契约与执行器验收
 
-版本　Optisensus 工作树 `/Users/tongchong/Desktop/worktrees/optisensus/qa-runtime-r2`（分支 `work/qa-runtime-r2`，基线/HEAD `10725fd1fd21bb6f208081a666c9be05f1affc90`，本轮无业务源码改动；提交 `59fbe9a9` 已由主线合入为 `c9e0d0cf`）；tc-agent-runtime 只读基线 `/Users/tongchong/Desktop/tc-agent-runtime`（当前 HEAD `a4883bf21dbd18b2693d3eb3331c909805aa4ad6`，工作区干净，未修改；更早复跑点 `254c672c5bb1bb00791f7261e974fc44765d6327`）。洁净 Linux 镜像 `optisensus-qa-runtime-r2:base-10725fd1`（镜像 ID `sha256:591b2998ce2af398cf54a2f00c2f8434615f4363b36751e80aa3004d9adc265e`，arm64 Linux），基于 `optisensus-ci:node26.14.0-pw1.66.1-v4`（Ubuntu 26.04.1 LTS，内核 `6.8.0-117-generic aarch64`，Node v26.14.0，FFmpeg/ffprobe `8.0.1-3ubuntu2`，Chrome for Testing `161.0.8219.4` headless shell，字体 `Noto Sans CJK SC`（`NotoSansCJK-Regular.ttc`）），由基线 `10725fd1` 的 `git archive HEAD -- . ':!references'` 构建（5010 个文件，`references/` 为 0；镜像内未安装/复制/运行原版快照）。主线合入 `c9e0d0cf` 后，在主线复跑 `pnpm contract:compare /Users/tongchong/Desktop/tc-agent-runtime/platform` 6/6 一致（含 MP-005 `61be3527…26baf8`）；洁净 Linux 镜像仍对应基线 `10725fd1`，其差异仅为后续 MP-005 契约 pin 同步与文档/测试入口声明，不改变引擎实测结论。Docker 上下文 `colima-optisensus`（aarch64、2 CPU/4 GiB；镜像安装阶段因 4 GiB 内存不足曾临时启用 4 GiB swap；未修改中台服务器）。macOS 业务环境：Node v26.14.0、pnpm 11.21.0、TypeScript 7.0.2、Vitest 4.1.12。仅使用合成样片、合成账号、临时 PostgreSQL 17/Redis 容器、本机模拟供应商与本地 COS 文件系统模拟器；未连接真实腾讯云 COS、真实模型/Seedance 供应商、付费任务、生产数据库或 SCRM；`references/` 全程只读；未 push、未部署、未发 PR。
+## 2026-12-26 当前工作树复验
+
+版本　两仓分支均为 `feature/sunwentong`，开始时工作区干净。Optisensus `f00bb911fdc9230b9722fb49f487787f8bc2df2f`，tc-agent-runtime `b1dc0579cd4d68cb12eea756567163c2d623f570`。Node 26.14.0、pnpm 11.21.0、Vitest 4.1.12，`pnpm run doctor` 退出 0。
+
+交付复核　业务 HEAD 推进至 `0503a9663ccc1b02b636ce93de537552845e5c4b`，中台仍为 `b1dc0579`。`git diff --name-status f00bb911 0503a966` 仅含 QA-SHARED 工单、证据及三张截图。下列定向测试对应 `f00bb911`，代码、测试和契约无变化。在 `0503a966` 复跑契约比较和独立摘要，结果一致。
+
+复跑　业务仓执行 `pnpm contract:compare ../tc-agent-runtime/platform` 和 `shasum -a 256 {.,../tc-agent-runtime/platform}/contracts/mp-00{5,6}/openapi.json`。另对两仓相应 HEAD 执行 `git show HEAD:<路径> | shasum -a 256` 并核对两份 pin 和业务侧 `apps/api/src/mp-00{5,6}-contract.ts`。
+
+结果　六份契约版本、请求与响应版本约束及文件摘要比对通过。下表列出两仓一致的 SHA-256 和最近更新 pin 的提交。请求兼容上一版，响应声明当前版。
+
+| 契约 | 当前 / 上一版 | SHA-256 | 业务 / 平台 pin 提交 |
+| --- | --- | --- | --- |
+| MP-005 | 0.7.0 / 0.6.0 | `ff0e03b89edb6932429ddefc75d7a2ec8788e298184c0e8c84cf5efe810d73e8` | `395ce942` / `c84f8233` |
+| MP-006 | 0.5.0 / 0.4.0 | `c9ba1668bbe990032ec15ab4ce463f1b6384789364224f8556300805f7e185b2` | `2ac9a33f` / `04c47be6` |
+
+### 本机定向复测
+
+默认 Docker 套接字不可用。指定已有的 `DOCKER_CONTEXT=colima-optisensus` 后引擎可用，未切换全局配置。业务仓依次执行 `pnpm --filter @optisensus/database build` 和 `pnpm --filter @optisensus/api build`。下表 Node 各组单独运行 `node --test --test-concurrency=1 --test-timeout=180000 apps/api/test/<组名>-*.test.mts`。
+
+| 入口 | 结果 | 覆盖范围 |
+| --- | --- | --- |
+| 业务仓 `pnpm exec vitest run contracts/mp-005 contracts/mp-006` | 6 文件，70/70 | 模型与语音契约 |
+| 平台 `platform/api` 下 `pnpm exec vitest run --maxWorkers=1 src/{contract-version-compatibility,models-c,models-i,speech-lookup.e2e,speech-realtime.e2e}.test.ts` | 5 文件，39/39 | 版本兼容、共享目录、scope 白名单、命名空间隔离、生成、语音查单与实时转写 |
+| `models` | 28 文件，121/121 | 目录、模型选择、生成、OCR、拒绝与回执 |
+| `speech` | 8 文件，44/44 | 转写、分析、合成与查单恢复 |
+| `qa-policy` | 7 文件，21/21 | 策略变化、隔离、撤权与损坏回源 |
+| `qa-runtime` | 1 文件，3/3 | JM-006 旋转 90°/270° 尾帧及 JM-012 仅重做第二段，前后段和历史资产仍可下载 |
+
+以上各组首轮均退出 0。业务提交 `58eb1687` 已引入 `apps/api/src/policy-fingerprint.ts`。素材预览、图书时间轴与成片、即梦尾帧与服装缓存使用策略指纹，Popost 语音将其纳入幂等键。`4ecae947` 补齐尾帧视图校验，旧缓存缺少 `policyVersion=1` 或有效指纹即失效。模型配置或音色变化产生新键，撤权后拒绝复用。详见 [QA-AI §10](QA-AI.md)。本轮使用合成数据、本地模拟与临时 PostgreSQL，未进行真实外联或付费调用。
+
+按 pstack 的 `principle-prove-it-works` 对照文件、提交和实际测试结果，按 `verify-optisensus` 区分验证范围。只读核对原版 `references/即梦自动生成工作台/app/speech_review.py:14` 的繁简转换、`references/InfiniteCanvas/portable/desktop/popost/voice.ps1:2-3` 的系统语音及 `references/CY-Studio/app/book_batch.py:38` 的内存检查。未运行原版，未重建 R2 镜像。当前阻塞见 §6。
+
+### 工程验证
+
+`python3 docs/check_tickets.py`、`git diff --check` 通过。`pnpm affected --plan` 选择全量。`pnpm verify` 首轮 `8a1d797d641541f5b41942e443d26bca` 和复跑 `2ad114e495244f94a9ffccd65853094c` 的子检查均退出 0。两次运行期间分别有其他工单和证据写入，验证器均返回 `stale`（退出 7），`verify drift` 无有效基线。这两轮不计为全量通过。
+
+输入稳定后，`pnpm verify replay 2ad114e495244f94a9ffccd65853094c` 第三轮退出 0，`previousStatus=stale`、`status=passed`，随即执行 `verify drift` 得到 `changed=[]`。原版回放 16 条通过，新版 74/78 项一致、4 项待定。运行记录 `.cache/verify/da29989528ef459a8c45b655ed032274/summary.json` 对应补录本段前的工作树。
+
+## R2 历史基线与复跑记录
+
+以下至 §4 均为 R2 历史结果。§4.1 的 MP-003 V2、V3 摘要尾码已按平台提交 `254c672c` 的原文件校正。
+
+版本　Optisensus 工作树 `/Users/tongchong/Desktop/worktrees/optisensus/qa-runtime-r2`（分支 `work/qa-runtime-r2`，基线/HEAD `10725fd1fd21bb6f208081a666c9be05f1affc90`，本轮无业务源码改动；提交 `59fbe9a9` 已由主线合入为 `c9e0d0cf`）；tc-agent-runtime 只读基线 `/Users/tongchong/Desktop/tc-agent-runtime`（R2 平台 HEAD `a4883bf21dbd18b2693d3eb3331c909805aa4ad6`，工作区干净，未修改；更早复跑点 `254c672c5bb1bb00791f7261e974fc44765d6327`）。洁净 Linux 镜像 `optisensus-qa-runtime-r2:base-10725fd1`（镜像 ID `sha256:591b2998ce2af398cf54a2f00c2f8434615f4363b36751e80aa3004d9adc265e`，arm64 Linux），基于 `optisensus-ci:node26.14.0-pw1.66.1-v4`（Ubuntu 26.04.1 LTS，内核 `6.8.0-117-generic aarch64`，Node v26.14.0，FFmpeg/ffprobe `8.0.1-3ubuntu2`，Chrome for Testing `161.0.8219.4` headless shell，字体 `Noto Sans CJK SC`（`NotoSansCJK-Regular.ttc`）），由基线 `10725fd1` 的 `git archive HEAD -- . ':!references'` 构建（5010 个文件，`references/` 为 0；镜像内未安装/复制/运行原版快照）。主线合入 `c9e0d0cf` 后，在主线复跑 `pnpm contract:compare /Users/tongchong/Desktop/tc-agent-runtime/platform` 6/6 一致（含 MP-005 `61be3527…26baf8`）；洁净 Linux 镜像仍对应基线 `10725fd1`，其差异仅为后续 MP-005 契约 pin 同步与文档/测试入口声明，不改变引擎实测结论。Docker 上下文 `colima-optisensus`（aarch64、2 CPU/4 GiB；镜像安装阶段因 4 GiB 内存不足曾临时启用 4 GiB swap；未修改中台服务器）。macOS 业务环境：Node v26.14.0、pnpm 11.21.0、TypeScript 7.0.2、Vitest 4.1.12。仅使用合成样片、合成账号、临时 PostgreSQL 17/Redis 容器、本机模拟供应商与本地 COS 文件系统模拟器；未连接真实腾讯云 COS、真实模型/Seedance 供应商、付费任务、生产数据库或 SCRM；`references/` 全程只读；未 push、未部署、未发 PR。
 
 复跑　洁净 Linux 探针：`docker --context colima-optisensus run -i --name qa-r2-evidence --network none -w /work -e HYPIT_CHROMIUM_PATH=/opt/playwright/chromium_headless_shell-1260/chrome-headless-shell-linux-arm64/chrome-headless-shell optisensus-qa-runtime-r2:base-10725fd1 sh -s < .scratch/delivery/evidence/qa-runtime/r2/clean-linux-probe.sh`；洁净 Linux 离线套件：`docker --context colima-optisensus run --rm --network none -w /work -e HYPIT_CHROMIUM_PATH=… sh -c 'node --test --test-concurrency=1 --test-timeout=240000 apps/api/test/{render-ast,render-chromium,render-cli,render-engine-card,render-engine-preflight,render-engine-transcode,render-inputs,render-license,render-output-probe,render-process,render-recipe,render-sandbox,hypit-source-media,hypit-svml-compile,hypit-render-export,popost-domain,edit-approval-domain,edit-approval-domain-reference,edit-approval-domain-rechoose,book-studio-creation-render}.test.mts'`；洁净 Linux HTTP 组：`docker --context colima-optisensus run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock -w /work -e HYPIT_CHROMIUM_PATH=… optisensus-qa-runtime-r2:base-10725fd1 node --test --test-concurrency=1 --test-timeout=240000 apps/api/test/{popost-license-http,popost-http,render-http,edit-approval-http,edit-approval-http-reference,edit-approval-pause-http}.test.mts`（按组分别运行并保存完整日志）；跨仓与平台只读复跑：`pnpm contract:compare /Users/tongchong/Desktop/tc-agent-runtime/platform`、tc-agent-runtime `platform/scripts`（`boundary.test.mjs`、`write-release.test.mjs`、`boundary.mjs`、`verify.mjs`）、`platform/sdk`（`node --test test/*.test.mjs`）、`platform/workers/media`（`pnpm exec vitest run`）、`platform/database`（`pnpm exec vitest run --maxWorkers=1`）、`platform/api`（`pnpm exec vitest run --maxWorkers=1`）、四个 `pnpm exec tsc --noEmit -p tsconfig.json`；业务复跑：`pnpm --filter @optisensus/database build`、`pnpm --filter @optisensus/api build`、`pnpm check`、`pnpm architecture --fitness`、`pnpm test:contract`、`pnpm test:python`、`pnpm test:containers`、`node --test --test-concurrency=1 --test-timeout=180000 apps/api/test/{identity-config,identity-http,permissions-http,asset-contract,assets-http}.test.mts`、`{mp003-consumer,mp003-legacy,mp003-preview,mp003-composition,mp003-v3-contract,mp003-v3-consumer,mp003-v3-compose,mp003-v3-lifecycle,canvas-frame-domain,canvas-frame-http}.test.mts`、`{frame-studio-policy,frame-studio-http,frame-studio-access-http,frame-studio-lifecycle-http,remake-domain,remake-http,remake-plan-domain,remake-plan-http,remake-plan-media}.test.mts`、`{tasks-http,tasks-policy-http,tasks-history-http,tasks-usage-http,tasks-usage-ledger-http,executor-policy,executor-http,observability-http,frame-jobs-submit-http,frame-jobs-recovery-http,frame-jobs-events-http,frame-jobs-settlement-http}.test.mts`、`models-*.test.mts`、`speech-*.test.mts`、`{depth-domain,depth-http,depth-http-failures,depth-http-auth,jm-009-budget-http,jm-010-generation-http,jm-011-recovery-http,jm-011-remake-http}.test.mts`、`git diff --check`。完整脱敏日志、探针输出与截图见 `.scratch/delivery/evidence/qa-runtime/r2/`（`clean-linux-*.txt`、`clean-linux-summary.json`、`clean-linux-card-frame.png`、`platform-results-a4883bf2.txt`、`business-targeted-macos.txt`、`gates-macos.txt`）。
 
-结果　**洁净 Linux 洁净室/自研引擎实测通过**：探针 10/10 检查项通过；离线套件 20 文件 **89/89**（35.1s）；HTTP 组 `popost-license-http` **1/1**、`popost-http` **5/5**、`render-http + edit-approval-http` **12/12**、`edit-approval-http-reference + edit-approval-pause-http` **10/10** 全部通过。平台只读复跑：SDK 13/13、脚本 14/14、boundary 退出 0、verify 10/10、media 66/66、database 49/49、API 314/314、类型检查 4/4 退出 0；业务定向组 338/338、`test:contract` 205/205、`test:python` 22/22、`test:containers` 通过、`pnpm check` 通过、`pnpm architecture --fitness` 通过（28 项、`newDebt=0`）、`git diff --check` 通过。主线同步 MP-005 契约后，当前 `contract:compare` 6/6 一致（MP-005 SHA-256 `61be352796ef7f14de2fcb00eec9ed8a5c938c3f5bb2073df35abba58426baf8`）。上游 Hypit 0.3.8、上游 Popost 4.6.28、Remotion Player 4.0.484、Remotion 自动渲染 4.0.484、商业字体仍保持阻断且未运行；无真实 COS/Seedance/付费任务；旧 `policyFingerprint` 仍未接入业务缓存路径，不计为通过。故 QA-RUNTIME 保持 `in-progress`，只勾选已完成且无外部阻塞的边界项（见工单），不宣称全部通过、不具备直接进入 QA-FINAL 的条件。
+结果　**洁净 Linux 洁净室/自研引擎实测通过**：探针 10/10 检查项通过；离线套件 20 文件 **89/89**（35.1s）；HTTP 组 `popost-license-http` **1/1**、`popost-http` **5/5**、`render-http + edit-approval-http` **12/12**、`edit-approval-http-reference + edit-approval-pause-http` **10/10** 全部通过。平台只读复跑：SDK 13/13、脚本 14/14、boundary 退出 0、verify 10/10、media 66/66、database 49/49、API 314/314、类型检查 4/4 退出 0；业务定向组 338/338、`test:contract` 205/205、`test:python` 22/22、`test:containers` 通过、`pnpm check` 通过、`pnpm architecture --fitness` 通过（28 项、`newDebt=0`）、`git diff --check` 通过。R2 合入主线后，`contract:compare` 6/6 一致（MP-005 SHA-256 `61be352796ef7f14de2fcb00eec9ed8a5c938c3f5bb2073df35abba58426baf8`）。上游 Hypit 0.3.8、上游 Popost 4.6.28、Remotion Player 4.0.484、Remotion 自动渲染 4.0.484、商业字体仍保持阻断且未运行；无真实 COS/Seedance/付费任务；当时尚未验证业务策略指纹。故 QA-RUNTIME 保持 `in-progress`，只勾选已完成且无外部阻塞的边界项（见工单），不宣称全部通过、不具备直接进入 QA-FINAL 的条件。
 
-## 1. 验收范围与许可/授权边界（逐条核对）
+## 1. R2 验收范围与当时的许可及授权边界
 
 | 对象 | 分类与准确边界 | R2 洁净 Linux 实测/核对 | 结论 |
 | --- | --- | --- | --- |
@@ -66,11 +108,11 @@
 
 **审批与旧审批结论**：`edit-approval` 域/HTTP 测试实际覆盖撤销后旧确认全部失效、换版后旧确认不能放行、驳回失效、版本过期暂停/恢复拒绝、旧检查点失效拒绝；`render-http` 覆盖越界/过期/非法配方和禁用字体拒绝；探针覆盖非法配方与默认许可阻断。无“旧审批放行”通过路径。
 
-## 4. MP-001～012 跨仓矩阵与平台只读复跑
+## 4. R2 的 MP-001～012 跨仓矩阵与平台只读复跑
 
 ### 4.1 契约对照（历史失配已解除）
 
-- 在平台 `254c672c5bb1bb00791f7261e974fc44765d6327` 上首次执行 `pnpm contract:compare /Users/tongchong/Desktop/tc-agent-runtime/platform`：**6/6 一致**（MP-002 `0.1.0` `a516…8367`、MP-003 `0.1.0` `1d94…512`、MP-003-V2 `0.2.0` `9746…d1f7`、MP-003-V3 `0.3.0` `63b0…b6b6`、MP-005 `0.6.0` `013a…fe5d`、MP-006 `0.4.0` `2f16…2465`）。
+- 在平台 `254c672c5bb1bb00791f7261e974fc44765d6327` 上首次执行 `pnpm contract:compare /Users/tongchong/Desktop/tc-agent-runtime/platform`：**6/6 一致**（MP-002 `0.1.0` `a516…8367`、MP-003 `0.1.0` `1d94…512`、MP-003-V2 `0.2.0` `9746…7a0c`、MP-003-V3 `0.3.0` `63b0…e6b6`、MP-005 `0.6.0` `013a…fe5d`、MP-006 `0.4.0` `2f16…2465`）。
 - 平台随后推进到只读 HEAD `a4883bf21dbd18b2693d3eb3331c909805aa4ad6`（其中 `e21e5cf28f75e71282fdb9f8a8b7a7e76f524c66` 更新 MP-005 契约）；在 R2 基线 `10725fd1` 上首次复跑时，MP-005 实际 SHA-256 `61be352796ef7f14de2fcb00eec9ed8a5c938c3f5bb2073df35abba58426baf8` 与旧业务 pin `013a86fb60e54cd35df42db878b3e1124596e2b4564f4d49166550637c3afe5d` 不一致。该失配按验收边界未由 R2 擅改，已如实记录并交主线处理。
 - 主线后续在 `cc9c1028` 同步 MP-005 契约，R2 提交 `c9e0d0cf` 合入主线后，于主线复跑同一命令：**6/6 一致**（含 MP-005 `0.6.0` `61be352796ef7f14de2fcb00eec9ed8a5c938c3f5bb2073df35abba58426baf8`、MP-006 `0.4.0` `2f1652b376cf8330d286b6fac1ea57371adad46ab63c7f0173077dd1a5ab2465`）。旧失配日志保留为问题发现与关闭依据，不再列为当前阻断。
 
@@ -87,7 +129,7 @@
 | platform API | `cd platform/api && pnpm exec vitest run --maxWorkers=1` | **39 文件 314/314 通过**（67.27s；有非致命 `MaxListenersExceededWarning`） |
 | 类型检查 | 四个目录 `pnpm exec tsc --noEmit -p tsconfig.json` | `platform/api`、`platform/workers/media`、`platform/database`、`platform/tsconfig.json` 全部退出 0 |
 
-平台工作区 `git status --short` 为空；未修改平台源码、dist 或契约。历史平台修复（`ab3aa290` 超时中止原因映射、`f233b745` inline usage/WebM、`254c672c` UTC 会话）在当前 HEAD 的复跑中均通过；本轮未发现需要记录的新平台代码缺陷。R2 首次复跑所见 MP-005 契约失配已由主线同步并复测通过（见 4.1）。
+平台工作区 `git status --short` 为空；未修改平台源码、dist 或契约。历史平台修复（`ab3aa290` 超时中止原因映射、`f233b745` inline usage/WebM、`254c672c` UTC 会话）在 R2 平台版本的复跑中均通过；本轮未发现需要记录的新平台代码缺陷。R2 首次复跑所见 MP-005 契约失配已由主线同步并复测通过（见 4.1）。
 
 ### 4.3 业务定向测试与本地门禁
 
@@ -115,7 +157,7 @@
 | 编号 | R2 复核结论 | 证据/缺口 |
 | --- | --- | --- |
 | MP-001 身份权限 | 业务身份/工作台/权限测试 16/16；平台 API 含 service/resource auth 全部通过；未连真实身份供应商 | 第 4.3 节；真实身份未连 |
-| MP-002 文件存储 | 素材/契约测试通过；平台 API 与边界测试通过；仅本地 COS 模拟器 | 真实腾讯云 COS 未验证（阻断项） |
+| MP-002 文件存储 | 素材/契约测试通过；平台 API 与边界测试通过；仅本地 COS 模拟器 | 真实腾讯云 COS 另见 ENG-COS |
 | MP-003 媒体处理 | 业务 38/38 + 取帧/重做 44/44；平台 media worker 66/66；旧版本/失配/时间点/旋转/尾帧由测试覆盖 | 真实解码产物人工审片未做；无真实 COS |
 | MP-004 任务调度 | 任务/执行器/帧任务/观测 36/36；平台 API 通过；本轮未重跑旧跨仓 HTTP 联调 | 仅 mock 供应商；旧联调为历史记录 |
 | MP-005 模型与共享目录 | 业务 models 114/114、平台 API 314/314 覆盖共享目录/命名空间/scope/Seedance 守卫；主线同步后跨仓 MP-005 契约 6/6 一致 | 真实 Seedance/付费未进行 |
@@ -128,21 +170,15 @@
 | MP-012 日志与监控 | observability 36/36 组内通过；平台 verify 10/10（日志不含 token、traceId 回显）；平台 API 测试通过 | 未接真实 Langfuse/OTLP 外部服务 |
 | QA-RUNTIME / QA-RENDER | R2 洁净 Linux 可用引擎、许可门禁、沙箱与审批通过；主线同步后六份跨仓契约全部一致；真实 COS/Seedance 与上游授权未完成 | 保持 `in-progress`，不具备进入 QA-FINAL 条件 |
 
-## 5. 历史缺陷、旧 `policyFingerprint` 与缺口
+## 5. 历史记录的适用范围
 
-1. **历史平台缺陷（已由主线程修复，本票只读复核通过）**：上一轮 `platform/workers/media/src/engine/read-cache.ts` 超时/取消竞态被 `ab3aa290` 修复；本轮当前 HEAD media **66/66**、verify 10/10、boundary/typecheck 通过。`platform/api` 4 GiB 下需 `--maxWorkers=1`（本轮 314/314 通过）；根 `pnpm test:python` 既有夹具失败已修复（22/22）。这些是历史/环境事实，当前剩余阻断见外部授权条目。
-2. **旧 `policyFingerprint`**：仅存在于 `packages/storage-driver/src/scope.mts` 与其测试，未接入业务缓存路径；R2 未把它写成已通过，也不作为 QA-RUNTIME 通过依据。
-3. **未重跑的真实联调**：上一轮 `tools/dev/integration.mts` 的跨仓 HTTP 联调记录对应旧提交（`qa-runtime` `e0cd4f8a` / 平台 `9a150439`），R2 为只读复跑契约/平台测试与洁净 Linux 引擎验证，未重新执行真实跨仓联调；平台当前 HEAD 已更新 dist，正式验收前应在当前锁版上重跑联调。上一轮记录中本地模拟结果不等于真实 COS/真实供应商。
-4. **未执行项边界**：真实腾讯云 COS、真实 Seedance/模型供应商/付费任务、真实身份供应商、真实火山语音、真实深度模型/独立 VAD、真实 Langfuse/OTLP、真实远程队列容量压测、人工审片均未执行；商业字体、上游 Hypit/Popost、Remotion Player/自动渲染均未运行。
+- 平台 `ab3aa290` 修复媒体 Worker 的超时与取消竞态。§4 的 media 66/66、API 314/314 均来自平台 `a4883bf2`。早期跨仓 HTTP 记录对应业务 `e0cd4f8a`、平台 `9a150439`。[QA-FRAME](QA-FRAME.md) 的跨机取帧使用平台 `254c672c`。这些记录均需按最终锁版复验。
+- [ENG-ENV](ENG-ENV.md) 留存了平台 `21c80b2a` 的百炼文本、TTS、文件转写、OCR 和火山实时 ASR 合成样片实测。业务侧实时转写接入仍待验证。
+- [视频回执](QA-AI/happywan-smoke-20261226.json) 记录了 Seedance 预检被拦截且未提交，另一次在平台 `1cb06e44` 提交返回 403。平台 `15b296d7` 经明确选择 HappyWan 后完成一次无参考、带水印的纯文本视频生成，回读一致且已清理。用量为 `unknown`，`feeVerified=false`。带参考生成、最终费用和 Seedance 成功回片均无此项证据。
 
-## 6. 缺口与阻塞（精确剩余项）
+## 6. 当前缺口与阻塞
 
-1. **已解除：MP-005 跨仓契约失配**：主线 `cc9c1028` 已把业务 pin 同步为 `61be3527…26baf8`，R2 合入主线后复跑 `contract:compare` 6/6 通过。该记录只保留为验收发现与关闭证据。
-2. **真实外部联调未执行**：无真实腾讯云 COS（仅本地 COS 文件系统模拟器）；无真实 Seedance/即梦、真实模型供应商、付费任务、真实身份/语音/深度服务；无真实 Langfuse/OTLP。需主线程/负责人提供隔离测试环境、书面授权与凭据后另测，不能以本地模拟结果冒充。
-3. **上游许可/字体/数据授权未放行**：
-   - 上游 Hypit 0.3.8、上游 Popost 4.6.28：无书面授权；责任人：无限画布业务仓 + 项目负责人（采购/法务具名待定）。洁净室 Hypit 兼容实现与 `self` Popost 已通过洁净 Linux 验证；`internal-popost` 仍默认阻断，测试合成批准不构成生产授权。
-   - Remotion Player 4.0.484、Remotion 自动渲染 4.0.484：无 Company License/免费资格确认，遥测/用量义务未解决；责任人待指定（需项目负责人协调采购/法务）。默认阻断 `remotion:ENG-RIGHTS#04:license-blocked`。
-   - 商业字体：Microsoft YaHei/SimSun/Consolas 等未授权；仅 `Noto Sans CJK SC` OFL-1.1 等清单字体可实测；责任人：各工作台/镜像负责人 + 项目负责人（具名待定）。
-   - Seedance/即梦真实接口：未获书面授权/未开通、无合同/计费/生产凭据；责任人：JM 工作台 + MP-005/MP-010 + 项目负责人。
-   - 真人资料：仅合成样例；责任人：JM-002/JM-008 + 项目负责人/法务。
-4. **QA-FINAL 结论**：不具备进入 QA-FINAL 条件。跨仓契约已一致，仍需按授权情况处理上游引擎/商业字体/真实 Seedance/COS 验收，并等待其余 QA 工单收口；在此之前保持 `in-progress`，不把未放行项写成通过。
+1. **最终版本复验**　按同一对版本复跑 MP-001～012 提供方与调用方、测试环境 HTTP 联调、身份和作用域、计量与追踪。IC-015、CY-007、JM-012 仍需逐样片核对时间点、旋转、尾帧与产物。隔离 Linux 需逐引擎复核音画、字体、整片重渲染、审批快照和人工审片。
+2. **外部服务**　[ENG-COS](ENG-COS.md) 已有驱动与回环测试，真实桶、三台浏览器上传、续传、授权回退和清理仍待独立验收。本轮仅用本地模拟。真实身份、深度模型、独立 VAD、Langfuse/OTLP、远程队列容量及远端模型、音色、授权切换均未在本版复测。
+3. **授权**　按 [ENG-RIGHTS](ENG-RIGHTS.md) 保留上游 Hypit、Popost、Remotion Player 与自动渲染、商业字体及真人资料的独立门禁。模拟批准不授予实际使用权。Seedance 需核对接口权限、授权范围和费用后再测。
+4. **签收**　保持 `in-progress`，尚不能签收 QA-RUNTIME 或进入 QA-FINAL。历史首败、旧版契约和 R2 产物保留供追溯。
