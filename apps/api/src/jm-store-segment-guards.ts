@@ -3,15 +3,15 @@ import { JmStoreConflictError } from './jm/errors.js'
 import { storedSegments } from './jm/segments.js'
 import type { JmProjectScope } from './jm-store-types.js'
 import type { JmCompleteSegmentUploadStoreInput } from './jm-store-types.js'
-import { numberValue, scopeFields, type Row } from './jm-store-segment-records.js'
+import { numberValue, requiredRow, scopeFields, type Row } from './jm-store-segment-records.js'
 import type { JmSegment } from './jm/types.js'
 
-export async function segmentsForSegment(
+export async function taskSegmentsForSegment(
   transaction: BusinessModels,
   taskId: string,
   scope: JmProjectScope,
   segmentIndex: number,
-): Promise<JmSegment[]> {
+): Promise<{ task: Row; segments: JmSegment[] }> {
   const task = await transaction.jmTask.findFirst({
     where: { id: taskId, ...scopeFields(scope), deletedAt: null },
   })
@@ -20,7 +20,16 @@ export async function segmentsForSegment(
   if (segmentIndex < 0 || segmentIndex >= segments.length) {
     throw new JmStoreConflictError('segment_not_found')
   }
-  return segments
+  return { task: task as Row, segments }
+}
+
+export async function segmentsForSegment(
+  transaction: BusinessModels,
+  taskId: string,
+  scope: JmProjectScope,
+  segmentIndex: number,
+): Promise<JmSegment[]> {
+  return (await taskSegmentsForSegment(transaction, taskId, scope, segmentIndex)).segments
 }
 
 export async function pendingUploadOf(
@@ -71,4 +80,26 @@ export async function deactivateSegmentVersions(
     },
     data: { isActive: false, updatedAt: now },
   })
+}
+
+export async function updateTaskSegments(
+  transaction: BusinessModels,
+  input: { taskId: string; scope: JmProjectScope; now: Date },
+  task: Row,
+  segments: JmSegment[],
+): Promise<Row> {
+  const updated = await transaction.jmTask.updateMany({
+    where: {
+      id: input.taskId,
+      ...scopeFields(input.scope),
+      deletedAt: null,
+      version: numberValue(task, 'version'),
+    },
+    data: { segments, version: { increment: 1 }, updatedAt: input.now },
+  })
+  if (updated.count !== 1) throw new JmStoreConflictError('task_conflict')
+  const latest = await transaction.jmTask.findFirst({
+    where: { id: input.taskId, deletedAt: null },
+  })
+  return requiredRow(latest as Row | null)
 }

@@ -68,8 +68,8 @@ export type TranscriptionOutcome = {
 export type OutcomeInput = {
   timeline: TimelineInput
   speed: number
-  existingScript: string
-  existingBackups: readonly JmTranscriptionBackupRecord[]
+  existingScript?: string
+  existingBackups?: readonly JmTranscriptionBackupRecord[]
   now: Date
   backupHex?: string
 }
@@ -191,7 +191,7 @@ export function buildTranscriptionOutcome(input: OutcomeInput): TranscriptionOut
     },
     reviewCount: segments.filter((segment) => segment.needsReview).length,
     note: warning === null ? TRANSCRIPTION_BASE_NOTE : `${TRANSCRIPTION_BASE_NOTE}${warning}`,
-    backups: appendScriptBackup(input.existingBackups, input.existingScript, input.now, hex),
+    backups: appendScriptBackup(input.existingBackups ?? [], input.existingScript ?? '', input.now, hex),
     scriptToSave: originalText,
   }
 }

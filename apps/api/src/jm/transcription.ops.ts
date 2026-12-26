@@ -184,6 +184,9 @@ async function submitToSpeech(
     taskId: row.taskId,
     scope: context.scope,
     now: deps.now(),
+    expectedStatus: row.status,
+    expectedPlatformTranscriptionId: row.platformTranscriptionId,
+    expectedUpdatedAt: row.updatedAt,
     ...updateAfterSubmit(view, row, now),
   })
 }

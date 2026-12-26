@@ -2,13 +2,9 @@ import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/databa
 import { JmStoreConflictError } from './jm/errors.js'
 import { storedGenerationState } from './jm/generation-types.js'
 import type { JmGenerationState } from './jm/generation-types.js'
-import { storedSegments } from './jm/segments.js'
+import { commitTaskEdit } from './jm-store-task-edit.js'
 import { toJmTaskRecord } from './jm-store-records.js'
-import {
-  deactivateSegmentVersions,
-  nextSegmentVersionNumber,
-  segmentsForSegment,
-} from './jm-store-segment-guards.js'
+import { deactivateSegmentVersions, nextSegmentVersionNumber } from './jm-store-segment-guards.js'
 import { scopeFields, toJmSegmentVersionRecord, type Row } from './jm-store-segment-records.js'
 import { jsonOrNull, requiredRow } from './jm-store-task-values.js'
 import { insertReleaseOutbox } from './jm-store-outbox.js'
@@ -18,44 +14,36 @@ import type { JmTaskGenerationTx } from './jm-store-generation-types.js'
 import type { JmSegmentVersionRecord } from './jm/segment-types.js'
 import type { JmTaskRecord } from './jm/types.js'
 
-type RawTx = {
-  $queryRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<unknown>
-}
-
 type ActivationInput = Parameters<JmTaskGenerationTx['activateGeneratedSegment']>[0]
 
 async function saveGeneration(
   transaction: BusinessModels,
-  taskId: string,
+  task: JmTaskRecord,
   scope: JmProjectScope,
   state: JmGenerationState,
   now: Date,
 ): Promise<JmTaskRecord> {
   const updated = await transaction.jmTask.updateMany({
-    where: { id: taskId, ...scopeFields(scope), deletedAt: null },
+    where: { id: task.id, ...scopeFields(scope), deletedAt: null, version: task.version },
     data: {
       generationState: state,
       version: { increment: 1 },
       updatedAt: now,
     },
   })
-  if (updated.count !== 1) throw new JmStoreConflictError('task_not_found')
+  if (updated.count !== 1) throw new JmStoreConflictError('task_conflict')
   const row = await transaction.jmTask.findFirst({
-    where: { id: taskId, ...scopeFields(scope), deletedAt: null },
+    where: { id: task.id, ...scopeFields(scope), deletedAt: null },
   })
   return toJmTaskRecord(requiredRow(row as Row | null))
 }
 
-async function readActivationTask(
+async function assertActivationVersion(
   transaction: BusinessModels,
   input: ActivationInput,
-): Promise<{ segments: unknown }> {
-  const task = await transaction.jmTask.findFirst({
-    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
-  })
-  if (!task) throw new JmStoreConflictError('task_not_found')
-  const segments = await segmentsForSegment(transaction, input.taskId, input.scope, input.segmentIndex)
-  if (input.segmentIndex >= segments.length) throw new JmStoreConflictError('segment_not_found')
+  task: JmTaskRecord,
+): Promise<void> {
+  if (!task.segments[input.segmentIndex]) throw new JmStoreConflictError('segment_not_found')
   const active = await transaction.jmSegmentVersion.findFirst({
     where: {
       taskId: input.taskId,
@@ -67,7 +55,6 @@ async function readActivationTask(
   const conflict =
     input.baseVersionId === null ? active !== null : !active || String(active.id) !== input.baseVersionId
   if (conflict) throw new JmStoreConflictError('generation_version_conflict')
-  return { segments: task.segments }
 }
 
 async function createActivationVersion(
@@ -120,18 +107,19 @@ async function releaseActivationOutbox(transaction: BusinessModels, input: Activ
 async function activateSegment(
   transaction: BusinessModels,
   input: ActivationInput,
+  task: JmTaskRecord,
   dbNull: object,
 ): Promise<{ task: JmTaskRecord; version: JmSegmentVersionRecord }> {
-  const { segments } = await readActivationTask(transaction, input)
+  await assertActivationVersion(transaction, input, task)
   const versionNumber = await nextSegmentVersionNumber(transaction, {
     taskId: input.taskId,
     scope: input.scope,
     segmentIndex: input.segmentIndex,
   })
   const version = await createActivationVersion(transaction, input, versionNumber)
-  const nextSegments = mirrorUploadedSegment(storedSegments(segments), input.segmentIndex, version)
+  const nextSegments = mirrorUploadedSegment(task.segments, input.segmentIndex, version)
   const updated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null, version: task.version },
     data: {
       segments: nextSegments,
       generationState: activationStateOf(input, versionNumber),
@@ -142,7 +130,7 @@ async function activateSegment(
       updatedAt: input.now,
     },
   })
-  if (updated.count !== 1) throw new JmStoreConflictError('task_not_found')
+  if (updated.count !== 1) throw new JmStoreConflictError('task_conflict')
   await releaseActivationOutbox(transaction, input)
   const [latestTask, latestVersion] = await Promise.all([
     transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
@@ -161,25 +149,24 @@ export function generationLockOperations(client: ConnectedBusinessClient, dbNull
       scope: JmProjectScope,
       fn: (tx: JmTaskGenerationTx) => Promise<T>,
     ): Promise<T> {
-      return client.$transaction(async (transaction) => {
-        const raw = transaction as unknown as RawTx
-        await raw.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`jm_generation:${taskId}`})::bigint)::text)`
+      return commitTaskEdit(client, taskId, async (transaction) => {
+        const row = await transaction.jmTask.findFirst({
+          where: { id: taskId, ...scopeFields(scope), deletedAt: null },
+        })
+        const task = row ? toJmTaskRecord(row as Row) : null
+        if (task) storedGenerationState(task.generationState)
         const tx: JmTaskGenerationTx = {
           async readTask() {
-            const row = await transaction.jmTask.findFirst({
-              where: { id: taskId, ...scopeFields(scope), deletedAt: null },
-            })
-            if (!row) return null
-            const record = toJmTaskRecord(row as Row)
-            storedGenerationState(record.generationState)
-            return record
+            return task
           },
           async saveGenerationState(state, now) {
-            return saveGeneration(transaction, taskId, scope, state, now)
+            if (!task) throw new JmStoreConflictError('task_not_found')
+            return saveGeneration(transaction, task, scope, state, now)
           },
           async activateGeneratedSegment(input) {
+            if (!task) throw new JmStoreConflictError('task_not_found')
             if (input.taskId !== taskId) throw new JmStoreConflictError('generation_conflict')
-            return activateSegment(transaction, input, dbNull)
+            return activateSegment(transaction, input, task, dbNull)
           },
         }
         return fn(tx)

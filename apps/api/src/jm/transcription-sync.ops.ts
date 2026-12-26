@@ -1,6 +1,7 @@
+import { randomBytes } from 'node:crypto'
 import type { SpeechTranscriptionView } from '../mp-006-views.ts'
 import { JmError } from './errors.ts'
-import { callerOf, requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
+import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import {
   advanceProgress,
   completeProgress,
@@ -42,15 +43,14 @@ async function completeFromTimeline(
 ): Promise<JmTranscriptionRecord> {
   const { row, taskSpeed, view, now } = request
   if (!view.timeline) return markEmptyFailure(deps, context, row, now)
+  const backupHex = randomBytes(3).toString('hex')
   let outcome: ReturnType<typeof buildTranscriptionOutcome>
   try {
-    const task = await requireTask(deps.store, row.taskId, context.scope)
     outcome = buildTranscriptionOutcome({
       timeline: view.timeline as unknown as TimelineInput,
       speed: taskSpeed,
-      existingScript: task.script,
-      existingBackups: row.backups,
       now,
+      backupHex,
     })
   } catch (error) {
     if (emptyError(error)) return markEmptyFailure(deps, context, row, now)
@@ -69,7 +69,7 @@ async function completeFromTimeline(
     timeline: view.timeline as unknown as JmJsonObject,
     reviewCount: outcome.reviewCount,
     note: outcome.note,
-    backups: outcome.backups,
+    backupHex,
     progress: completeProgress(row.progress, now, totalSecondsOf(view)),
     now,
   })
@@ -88,6 +88,9 @@ function cancelledTranscription(
     taskId: row.taskId,
     scope: context.scope,
     now,
+    expectedStatus: row.status,
+    expectedPlatformTranscriptionId: row.platformTranscriptionId,
+    expectedUpdatedAt: row.updatedAt,
     status: 'cancelled',
     progress,
     completedAt: now.toISOString(),
@@ -110,6 +113,9 @@ function savingTranscription(
     taskId: row.taskId,
     scope: context.scope,
     now,
+    expectedStatus: row.status,
+    expectedPlatformTranscriptionId: row.platformTranscriptionId,
+    expectedUpdatedAt: row.updatedAt,
     status: 'saving',
     platformTranscriptionId: view.transcriptionId,
     progress,
@@ -128,6 +134,9 @@ function remoteStatusTranscription(
     taskId: row.taskId,
     scope: context.scope,
     now,
+    expectedStatus: row.status,
+    expectedPlatformTranscriptionId: row.platformTranscriptionId,
+    expectedUpdatedAt: row.updatedAt,
     status: view.status,
     platformTranscriptionId: view.transcriptionId,
     progress,

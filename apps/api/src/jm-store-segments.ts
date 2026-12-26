@@ -1,3 +1,4 @@
+import { commitTaskEdit } from './jm-store-task-edit.js'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
 import { toJmTaskRecord } from './jm-store-records.js'
@@ -6,6 +7,8 @@ import {
   nextSegmentVersionNumber,
   pendingUploadOf,
   segmentsForSegment,
+  taskSegmentsForSegment,
+  updateTaskSegments,
 } from './jm-store-segment-guards.js'
 import { listSegmentOperations } from './jm-store-segment-reads.js'
 import {
@@ -27,7 +30,6 @@ import {
   mirrorUploadedSegment,
   objectCheck,
 } from './jm/segment-state.js'
-import { storedSegments } from './jm/segments.js'
 import type {
   JmBeginSegmentReviewStoreInput,
   JmCompleteSegmentReviewStoreInput,
@@ -80,7 +82,12 @@ async function completeUploadTransaction(
   transaction: BusinessModels,
   input: JmCompleteSegmentUploadStoreInput,
 ): Promise<{ task: Row; version: Row; upload: Row }> {
-  const segments = await segmentsForSegment(transaction, input.taskId, input.scope, input.segmentIndex)
+  const { task, segments } = await taskSegmentsForSegment(
+    transaction,
+    input.taskId,
+    input.scope,
+    input.segmentIndex,
+  )
   const upload = await pendingUploadOf(transaction, input)
   const versionNumber = await nextSegmentVersionNumber(transaction, input)
   await deactivateSegmentVersions(transaction, input.taskId, input.segmentIndex, input.scope, input.now)
@@ -88,18 +95,13 @@ async function completeUploadTransaction(
   await markUploadRegistered(transaction, input)
   const version = toJmSegmentVersionRecord(createdVersion as Row)
   const nextSegments = mirrorUploadedSegment(segments, input.segmentIndex, version)
-  const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
-    data: { segments: nextSegments, version: { increment: 1 }, updatedAt: input.now },
-  })
-  if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
-  const [latestTask, latestVersion, latestUpload] = await Promise.all([
-    transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
+  const latestTask = await updateTaskSegments(transaction, input, task, nextSegments)
+  const [latestVersion, latestUpload] = await Promise.all([
     transaction.jmSegmentVersion.findUnique({ where: { id: input.versionId } }),
     transaction.jmSegmentUpload.findUnique({ where: { id: input.uploadId } }),
   ])
   return {
-    task: requiredRow(latestTask),
+    task: latestTask,
     version: requiredRow(latestVersion),
     upload: requiredRow(latestUpload),
   }
@@ -177,25 +179,28 @@ async function completeReviewTransaction(
     },
   })
   if (updated.count !== 1) throw new JmStoreConflictError('review_conflict')
-  const task = await transaction.jmTask.findFirst({
-    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
-  })
-  if (!task) throw new JmStoreConflictError('task_not_found')
-  const segments = mirrorCheckedSegment(
-    storedSegments(task.segments),
-    numberValue(review as Row, 'segmentIndex'),
-    input.check,
+  const segmentIndex = numberValue(review as Row, 'segmentIndex')
+  const { task, segments } = await taskSegmentsForSegment(
+    transaction,
+    input.taskId,
+    input.scope,
+    segmentIndex,
   )
-  const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
-    data: { segments, version: { increment: 1 }, updatedAt: input.now },
+  const active = await transaction.jmSegmentVersion.findFirst({
+    where: {
+      taskId: input.taskId,
+      segmentIndex,
+      isActive: true,
+      ...scopeFields(input.scope),
+    },
   })
-  if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
-  const [latestTask, latestReview] = await Promise.all([
-    transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
-    transaction.jmSegmentReview.findUnique({ where: { id: input.id } }),
-  ])
-  return { task: requiredRow(latestTask), review: requiredRow(latestReview) }
+  let latestTask = task
+  if (active && String(active.id) === String(review.versionId)) {
+    const nextSegments = mirrorCheckedSegment(segments, segmentIndex, input.check)
+    latestTask = await updateTaskSegments(transaction, input, task, nextSegments)
+  }
+  const latestReview = await transaction.jmSegmentReview.findUnique({ where: { id: input.id } })
+  return { task: latestTask, review: requiredRow(latestReview as Row | null) }
 }
 
 async function activeConfirmVersion(
@@ -263,30 +268,35 @@ async function confirmTransaction(
   transaction: BusinessModels,
   input: JmConfirmSegmentStoreInput,
 ): Promise<{ task: Row; confirmation: Row }> {
-  const segments = await segmentsForSegment(transaction, input.taskId, input.scope, input.segmentIndex)
+  const { task, segments } = await taskSegmentsForSegment(
+    transaction,
+    input.taskId,
+    input.scope,
+    input.segmentIndex,
+  )
   await activeConfirmVersion(transaction, input)
   const confirmationRow = await upsertConfirmation(transaction, input)
   const latestReview = await latestCompletedReviewOf(transaction, input.versionId, input.scope)
   const latestCheck = latestReview ? objectCheck(latestReview.checkJson) : null
   const confirmedAt = dateValue(confirmationRow.confirmedAt ?? input.confirmedAt, 'confirmedAt')
   const nextSegments = mirrorConfirmedSegment(segments, input.segmentIndex, latestCheck, confirmedAt)
-  const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
-    data: { segments: nextSegments, version: { increment: 1 }, updatedAt: input.now },
+  const latestTask = await updateTaskSegments(transaction, input, task, nextSegments)
+  const latestConfirmation = await transaction.jmSegmentConfirmation.findUnique({
+    where: { id: String(confirmationRow.id) },
   })
-  if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
-  const [latestTask, latestConfirmation] = await Promise.all([
-    transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
-    transaction.jmSegmentConfirmation.findUnique({ where: { id: String(confirmationRow.id) } }),
-  ])
-  return { task: requiredRow(latestTask), confirmation: requiredRow(latestConfirmation) }
+  return { task: latestTask, confirmation: requiredRow(latestConfirmation as Row | null) }
 }
 
 async function restoreTransaction(
   transaction: BusinessModels,
   input: JmRestoreSegmentVersionStoreInput,
 ): Promise<{ task: Row; version: Row }> {
-  const segments = await segmentsForSegment(transaction, input.taskId, input.scope, input.segmentIndex)
+  const { task, segments } = await taskSegmentsForSegment(
+    transaction,
+    input.taskId,
+    input.scope,
+    input.segmentIndex,
+  )
   const target = await transaction.jmSegmentVersion.findFirst({
     where: {
       id: input.versionId,
@@ -313,23 +323,20 @@ async function restoreTransaction(
     latestReview ? objectCheck(latestReview.checkJson) : null,
     confirmation ? dateValue(confirmation.confirmedAt, 'confirmedAt') : null,
   )
-  const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
-    data: { segments: nextSegments, version: { increment: 1 }, updatedAt: input.now },
+  const latestTask = await updateTaskSegments(transaction, input, task, nextSegments)
+  const latestVersion = await transaction.jmSegmentVersion.findUnique({
+    where: { id: input.versionId },
   })
-  if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
-  const [latestTask, latestVersion] = await Promise.all([
-    transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
-    transaction.jmSegmentVersion.findUnique({ where: { id: input.versionId } }),
-  ])
-  return { task: requiredRow(latestTask), version: requiredRow(latestVersion) }
+  return { task: latestTask, version: requiredRow(latestVersion as Row | null) }
 }
 
 export function segmentStoreOperations(client: ConnectedBusinessClient, dbNull: object) {
   return {
     ...listSegmentOperations(client),
     async completeSegmentUpload(input: JmCompleteSegmentUploadStoreInput) {
-      const result = await client.$transaction((transaction) => completeUploadTransaction(transaction, input))
+      const result = await commitTaskEdit(client, input.taskId, (transaction) =>
+        completeUploadTransaction(transaction, input),
+      )
       return {
         task: toJmTaskRecord(result.task),
         version: toJmSegmentVersionRecord(result.version),
@@ -343,21 +350,27 @@ export function segmentStoreOperations(client: ConnectedBusinessClient, dbNull: 
       return toJmSegmentReviewRecord(row)
     },
     async completeSegmentReview(input: JmCompleteSegmentReviewStoreInput) {
-      const result = await client.$transaction((transaction) => completeReviewTransaction(transaction, input))
+      const result = await commitTaskEdit(client, input.taskId, (transaction) =>
+        completeReviewTransaction(transaction, input),
+      )
       return {
         task: toJmTaskRecord(result.task),
         review: toJmSegmentReviewRecord(result.review),
       }
     },
     async confirmSegment(input: JmConfirmSegmentStoreInput) {
-      const result = await client.$transaction((transaction) => confirmTransaction(transaction, input))
+      const result = await commitTaskEdit(client, input.taskId, (transaction) =>
+        confirmTransaction(transaction, input),
+      )
       return {
         task: toJmTaskRecord(result.task),
         confirmation: toJmSegmentConfirmationRecord(result.confirmation),
       }
     },
     async restoreSegmentVersion(input: JmRestoreSegmentVersionStoreInput) {
-      const result = await client.$transaction((transaction) => restoreTransaction(transaction, input))
+      const result = await commitTaskEdit(client, input.taskId, (transaction) =>
+        restoreTransaction(transaction, input),
+      )
       return {
         task: toJmTaskRecord(result.task),
         version: toJmSegmentVersionRecord(result.version),

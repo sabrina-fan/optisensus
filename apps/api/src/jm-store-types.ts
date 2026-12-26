@@ -22,7 +22,6 @@ import type {
   JmTranscriptionErrorRecord,
   JmTranscriptionProgressRecord,
   JmTranscriptionRecord,
-  JmTranscriptionBackupRecord,
   JmTranscriptionSegmentRecord,
   JmPunctuationChangeRecord,
   JmTranscriptionTimelineSummaryRecord,
@@ -196,6 +195,9 @@ export type JmUpdateTranscriptionStoreInput = {
   taskId: string
   scope: JmProjectScope
   now: Date
+  expectedStatus: JmTranscriptionRecord['status']
+  expectedPlatformTranscriptionId: string | null
+  expectedUpdatedAt: string
   status?: JmTranscriptionRecord['status']
   platformTranscriptionId?: string | null
   progress?: JmTranscriptionProgressRecord | null
@@ -216,7 +218,7 @@ export type JmCompleteTranscriptionStoreInput = {
   timeline: JmJsonObject
   reviewCount: number
   note: string
-  backups: readonly JmTranscriptionBackupRecord[]
+  backupHex: string
   progress: JmTranscriptionProgressRecord
   now: Date
 }

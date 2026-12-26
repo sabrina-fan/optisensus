@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { databaseAdminUrl } from '@optisensus/database'
+import { interleaveJmTaskWrite } from '../../../../infrastructure/database/support/jm-write-concurrency-probe.mts'
+import { concurrencySegments, assertConcurrencySegmentsPreserved } from './jm-write-concurrency-fixtures.mts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import { assertJmError } from './jm-http-flow.mts'
 import { readSegmentState } from './jm-013-segment-review-fixtures.mts'
@@ -206,4 +209,20 @@ export async function runAsyncRefreshScenario(env: ApiHttpTestEnvironment): Prom
   const pending = await submitAsyncPending(base)
   const succeeded = await refreshAsyncSuccess(base, pending)
   await assertRefreshIdempotentAndDone(base, pending, succeeded)
+}
+
+export async function runConcurrentActivationScenario(env: ApiHttpTestEnvironment): Promise<void> {
+  const base = await narrationBase(env, 'concurrent-activation', {
+    profileKey: GENERATION_ASYNC_PROFILE,
+    segments: FIRST_TWO_SEGMENTS,
+  })
+  const pending = await submitAsyncPending(base)
+  const task = await currentTask(base)
+  const { result } = await interleaveJmTaskWrite(
+    databaseAdminUrl(env.container.adminUrl, env.space.database),
+    { taskId: task.id, segments: concurrencySegments(task) },
+    () => refreshAsyncSuccess(base, pending),
+  )
+  assertConcurrencySegmentsPreserved(await currentTask(base))
+  await assertRefreshIdempotentAndDone(base, pending, result)
 }

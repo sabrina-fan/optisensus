@@ -63,6 +63,7 @@ export type {
   AuthModels,
   AuthTransaction,
   BusinessModels,
+  BusinessTransaction,
   ConnectedAuthClient,
   ConnectedBusinessClient,
   GeneratedClient,

@@ -1,6 +1,10 @@
 import { after, before, test } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
-import { runLostReceiptScenario, runAsyncRefreshScenario } from './support/jm-010-generation-api-async.mts'
+import {
+  runLostReceiptScenario,
+  runAsyncRefreshScenario,
+  runConcurrentActivationScenario,
+} from './support/jm-010-generation-api-async.mts'
 import { runUsageReviewScenario } from './support/jm-010-generation-api-usage.mts'
 import { runNarrationTwoSegmentFlow } from './support/jm-010-generation-api-flow.mts'
 import { runSubmitGuardScenario } from './support/jm-010-generation-api-guards.mts'
@@ -82,4 +86,8 @@ test('JM-008 参考联调（带看）：首段替换后旧上衣失效、重提�
 
 test('样片模式边界：显式 1080p/720p 覆盖统一按 480p 样片估算与预留，提交按实际档案拒绝且无副作用', async () => {
   await runProfileBoundaryScenario(env)
+})
+
+test('生成结果写回遇到并发手改，保留新文案与时长且只生成一个版本并结算一次', async () => {
+  await runConcurrentActivationScenario(env)
 })

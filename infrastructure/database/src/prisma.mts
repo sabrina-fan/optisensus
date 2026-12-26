@@ -169,6 +169,7 @@ export type RawQueryClient = {
 }
 
 export type AuthTransaction = AuthModels & RawQueryClient
+export type BusinessTransaction = BusinessModels & RawQueryClient
 
 export type ConnectedAuthClient = GeneratedClient &
   AuthModels &
@@ -177,7 +178,7 @@ export type ConnectedAuthClient = GeneratedClient &
   }
 export type ConnectedBusinessClient = GeneratedClient &
   BusinessModels & {
-    $transaction<T>(fn: (tx: BusinessModels) => Promise<T>): Promise<T>
+    $transaction<T>(fn: (tx: BusinessTransaction) => Promise<T>): Promise<T>
   }
 
 export type RuntimeDatabase = {

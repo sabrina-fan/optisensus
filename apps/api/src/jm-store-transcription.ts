@@ -3,7 +3,7 @@ import { JmStoreConflictError } from './jm/errors.js'
 import { toJmTaskBenchmarkRecord, toJmTranscriptionRecord } from './jm-store-transcription-records.js'
 import { toJmTaskRecord } from './jm-store-records.js'
 import { insertReleaseOutbox } from './jm-store-outbox.js'
-import { isActiveTranscription } from './jm/transcription-policy.js'
+import { appendScriptBackup, isActiveTranscription } from './jm/transcription-policy.js'
 import type {
   JmBeginTranscriptionStoreInput,
   JmCompleteBenchmarkStoreInput,
@@ -13,6 +13,7 @@ import type {
   JmUpdateTranscriptionStoreInput,
 } from './jm-store-types.js'
 import { taskBenchmarkHolderId, type JmTranscriptionRecord } from './jm/types.js'
+import { commitTaskEdit } from './jm-store-task-edit.js'
 
 type Row = Record<string, unknown>
 
@@ -32,10 +33,6 @@ function scopeFields(scope: JmProjectScope): JmProjectScope {
     workbench: scope.workbench,
     projectId: scope.projectId,
   }
-}
-
-function toJmTaskRecordFromRow(row: Row) {
-  return toJmTaskRecord(row)
 }
 
 function requiredRow(row: Row | null): Row {
@@ -100,6 +97,51 @@ async function completeBenchmarkTransaction(
   return requiredRow(await transaction.jmTaskBenchmark.findUnique({ where: { id: input.uploadId } }))
 }
 
+function queuedFields(input: JmBeginTranscriptionStoreInput, dbNull: object) {
+  return {
+    status: 'queued',
+    profileKey: input.profileKey,
+    modelParameters: input.modelParameters,
+    transcribeModel: input.transcribeModel,
+    keywords: input.keywords,
+    platformTranscriptionId: null,
+    progress: input.progress,
+    error: dbNull,
+    completedAt: null,
+    updatedAt: input.now,
+  }
+}
+
+async function reactivateTranscription(
+  transaction: BusinessModels,
+  input: JmBeginTranscriptionStoreInput,
+  existing: Row,
+  dbNull: object,
+): Promise<Row> {
+  if (isActiveTranscription(String(existing.status))) {
+    throw new JmStoreConflictError('transcription_active')
+  }
+  const data = queuedFields(input, dbNull)
+  const updated = await transaction.jmTranscription.updateMany({
+    where: {
+      id: String(existing.id),
+      ...scopeFields(input.scope),
+      status: String(existing.status),
+      platformTranscriptionId: existing.platformTranscriptionId,
+      updatedAt: existing.updatedAt as Date,
+    },
+    data,
+  })
+  const latest = await transaction.jmTranscription.findUnique({ where: { id: String(existing.id) } })
+  if (updated.count !== 1) {
+    if (latest && isActiveTranscription(String(latest.status))) {
+      throw new JmStoreConflictError('transcription_active')
+    }
+    throw new JmStoreConflictError('state_conflict')
+  }
+  return requiredRow(latest as Row | null)
+}
+
 async function beginTranscriptionTransaction(
   transaction: BusinessModels,
   input: JmBeginTranscriptionStoreInput,
@@ -112,35 +154,13 @@ async function beginTranscriptionTransaction(
   const existing = await transaction.jmTranscription.findFirst({
     where: { taskId: input.taskId, ...scopeFields(input.scope) },
   })
-  const data = {
-    status: 'queued',
-    profileKey: input.profileKey,
-    modelParameters: input.modelParameters,
-    transcribeModel: input.transcribeModel,
-    keywords: input.keywords,
-    platformTranscriptionId: null,
-    progress: input.progress,
-    error: dbNull,
-    completedAt: null,
-    updatedAt: input.now,
-  }
-  if (existing) {
-    if (isActiveTranscription(String(existing.status))) {
-      throw new JmStoreConflictError('transcription_active')
-    }
-    const updated = await transaction.jmTranscription.updateMany({
-      where: { id: String(existing.id), ...scopeFields(input.scope) },
-      data,
-    })
-    if (updated.count !== 1) throw new JmStoreConflictError('state_conflict')
-    return requiredRow(await transaction.jmTranscription.findUnique({ where: { id: String(existing.id) } }))
-  }
+  if (existing) return reactivateTranscription(transaction, input, existing as Row, dbNull)
   const created = await transaction.jmTranscription.create({
     data: {
       id: input.id,
       taskId: input.taskId,
       ...scopeFields(input.scope),
-      ...data,
+      ...queuedFields(input, dbNull),
       originalText: null,
       rawText: null,
       beforePunctuation: null,
@@ -158,11 +178,48 @@ async function beginTranscriptionTransaction(
   return created as Row
 }
 
+async function saveCompletedTranscription(
+  transaction: BusinessModels,
+  input: JmCompleteTranscriptionStoreInput,
+  existing: Row,
+  backups: ReturnType<typeof appendScriptBackup>,
+  dbNull: object,
+): Promise<void> {
+  const updated = await transaction.jmTranscription.updateMany({
+    where: {
+      id: String(existing.id),
+      ...scopeFields(input.scope),
+      status: 'saving',
+      platformTranscriptionId: input.platformTranscriptionId,
+    },
+    data: {
+      status: 'succeeded',
+      originalText: input.originalText,
+      rawText: input.rawText,
+      beforePunctuation: input.beforePunctuation,
+      segments: [...input.segments],
+      punctuationChanges: [...input.punctuationChanges],
+      timelineSummary: input.timelineSummary,
+      timeline: input.timeline,
+      reviewCount: input.reviewCount,
+      note: input.note,
+      backups: [...backups],
+      progress: input.progress,
+      error: dbNull,
+      completedAt: input.now,
+      updatedAt: input.now,
+    },
+  })
+  // The transaction is retried from the latest task and transcription. A replay of the same
+  // completed receipt is idempotent, while a different attempt must still be rejected.
+  if (updated.count !== 1) throw new JmStoreConflictError('task_conflict')
+}
+
 async function completeTranscriptionTransaction(
   transaction: BusinessModels,
   input: JmCompleteTranscriptionStoreInput,
   dbNull: object,
-): Promise<{ task: Row; transcription: Row; alreadyCompleted: boolean }> {
+): Promise<{ task: Row; transcription: Row }> {
   const task = await transaction.jmTask.findFirst({
     where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
   })
@@ -175,42 +232,30 @@ async function completeTranscriptionTransaction(
     throw new JmStoreConflictError('state_conflict')
   }
   if (existing.status === 'succeeded') {
-    return { task, transcription: existing, alreadyCompleted: true }
+    return { task: task as Row, transcription: existing as Row }
   }
-  const updated = await transaction.jmTranscription.updateMany({
-    where: { id: String(existing.id), ...scopeFields(input.scope) },
-    data: {
-      status: 'succeeded',
-      originalText: input.originalText,
-      rawText: input.rawText,
-      beforePunctuation: input.beforePunctuation,
-      segments: [...input.segments],
-      punctuationChanges: [...input.punctuationChanges],
-      timelineSummary: input.timelineSummary,
-      timeline: input.timeline,
-      reviewCount: input.reviewCount,
-      note: input.note,
-      backups: [...input.backups],
-      progress: input.progress,
-      error: dbNull,
-      completedAt: input.now,
-      updatedAt: input.now,
-    },
-  })
-  if (updated.count !== 1) throw new JmStoreConflictError('state_conflict')
+  if (existing.status !== 'saving') throw new JmStoreConflictError('state_conflict')
+  const existingRecord = toJmTranscriptionRecord(existing as Row)
+  const currentScript = typeof task.script === 'string' ? task.script : ''
+  const backups = appendScriptBackup(existingRecord.backups, currentScript, input.now, input.backupHex)
+  await saveCompletedTranscription(transaction, input, existing, backups, dbNull)
   const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
+    where: {
+      id: input.taskId,
+      ...scopeFields(input.scope),
+      deletedAt: null,
+      version: Number(task.version),
+    },
     data: { script: input.originalText, version: { increment: 1 }, updatedAt: input.now },
   })
-  if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
+  if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_conflict')
   const [latestTask, latestTranscription] = await Promise.all([
     transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
     transaction.jmTranscription.findUnique({ where: { id: String(existing.id) } }),
   ])
   return {
-    task: requiredRow(latestTask),
-    transcription: requiredRow(latestTranscription),
-    alreadyCompleted: false,
+    task: requiredRow(latestTask as Row | null),
+    transcription: requiredRow(latestTranscription as Row | null),
   }
 }
 
@@ -255,6 +300,29 @@ function benchmarkOperations(client: ConnectedBusinessClient) {
   }
 }
 
+async function updateTranscriptionTransaction(
+  transaction: BusinessModels,
+  input: JmUpdateTranscriptionStoreInput,
+  dbNull: object,
+): Promise<Row> {
+  // A concurrent attempt can win the compare-and-set. Return its current state without replaying the old receipt.
+  await transaction.jmTranscription.updateMany({
+    where: {
+      taskId: input.taskId,
+      ...scopeFields(input.scope),
+      status: input.expectedStatus,
+      platformTranscriptionId: input.expectedPlatformTranscriptionId,
+      updatedAt: new Date(input.expectedUpdatedAt),
+    },
+    data: updateTranscriptionData(input, dbNull),
+  })
+  const row = await transaction.jmTranscription.findFirst({
+    where: { taskId: input.taskId, ...scopeFields(input.scope) },
+  })
+  if (!row) throw new JmStoreConflictError('state_conflict')
+  return row
+}
+
 function transcriptionOperations(client: ConnectedBusinessClient, dbNull: object) {
   return {
     async transcriptionForTask(taskId: string, scope: JmProjectScope) {
@@ -275,22 +343,17 @@ function transcriptionOperations(client: ConnectedBusinessClient, dbNull: object
       }
     },
     async updateTranscription(input: JmUpdateTranscriptionStoreInput): Promise<JmTranscriptionRecord> {
-      const updated = await client.jmTranscription.updateMany({
-        where: { taskId: input.taskId, ...scopeFields(input.scope) },
-        data: updateTranscriptionData(input, dbNull),
-      })
-      if (updated.count !== 1) throw new JmStoreConflictError('state_conflict')
-      const row = await client.jmTranscription.findFirst({
-        where: { taskId: input.taskId, ...scopeFields(input.scope) },
-      })
-      return toJmTranscriptionRecord(requiredRow(row))
+      const row = await client.$transaction((transaction) =>
+        updateTranscriptionTransaction(transaction, input, dbNull),
+      )
+      return toJmTranscriptionRecord(row)
     },
     async completeTranscription(input: JmCompleteTranscriptionStoreInput) {
-      const result = await client.$transaction((transaction) =>
+      const result = await commitTaskEdit(client, input.taskId, (transaction) =>
         completeTranscriptionTransaction(transaction, input, dbNull),
       )
       return {
-        task: toJmTaskRecordFromRow(result.task),
+        task: toJmTaskRecord(result.task),
         transcription: toJmTranscriptionRecord(result.transcription),
       }
     },
