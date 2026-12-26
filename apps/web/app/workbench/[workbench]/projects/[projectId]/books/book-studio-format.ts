@@ -33,15 +33,39 @@ export function errorText(error: unknown): string {
   return error instanceof Error && error.message.length > 0 ? error.message : '操作失败，请稍后重试'
 }
 
+function coverPageOf(value: number | undefined): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : 1
+}
+
 function summaryFromDetail(detail: StudioBookDetail): StudioBookSummary {
-  return {
+  const summary: StudioBookSummary = {
     id: detail.id,
     title: detail.title,
     author: detail.author,
     version: detail.version,
     pageCount: detail.pageCount,
-    coverPage: 1,
+    coverPage: coverPageOf(detail.coverPage),
   }
+  if (detail.created.length > 0) summary.created = detail.created
+  return summary
+}
+
+function shelfStamp(created: string | undefined): string | null {
+  if (created === undefined || created.length === 0) return null
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(created)
+  if (match === null) return null
+  return `${match[2]}-${match[3]} ${match[4]}:${match[5]}`
+}
+
+export function shelfBookLabel(entry: StudioBookSummary, books: readonly StudioBookSummary[]): string {
+  const base = `${entry.title}（${entry.pageCount} 页）`
+  const twins = books.filter((book) => book.title === entry.title && book.pageCount === entry.pageCount)
+  if (twins.length < 2) return base
+  const stamp = shelfStamp(entry.created)
+  const stamped = stamp === null ? base : `${base} · ${stamp}`
+  const sameStamp = twins.filter((book) => shelfStamp(book.created) === stamp)
+  if (sameStamp.length > 1) return `${stamped} · ${entry.id.slice(-4)}`
+  return stamped
 }
 
 export function mergeBookSummary(

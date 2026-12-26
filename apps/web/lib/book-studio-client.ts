@@ -158,6 +158,7 @@ export type StudioBookDetail = {
   ideas: StudioIdea[]
   drafts: StudioDraft[]
   activeDraft: string | null
+  coverPage?: number
 }
 
 export type StudioBookSummary = {
@@ -167,6 +168,7 @@ export type StudioBookSummary = {
   version: number
   pageCount: number
   coverPage: number
+  created?: string
 }
 
 export const STUDIO_CATEGORIES = [
