@@ -1,3 +1,4 @@
+import { DesignRequest } from './DesignRequest.tsx'
 import { starters } from './image-workflow-starters.ts'
 import { useRef, useState } from 'react'
 import {
@@ -19,16 +20,10 @@ function Review({ wf }: { wf: ImageWorkflowController }) {
   function edit(index: number, patch: Partial<DraftRunItem>) {
     wf.review(items.map((item, i) => (i === index ? { ...item, ...patch } : item)))
   }
-  function move(index: number) {
-    const next = [...items]
-    const row = next.splice(index, 1)[0]
-    if (row) next.splice(index - 1, 0, row)
-    wf.review(next)
-  }
   return (
     <div className={styles.composerItems}>
       <strong>审核系列 · {items.length} 张</strong>
-      <p className={styles.panelNote}>保留 2 至 8 张，每条单独生成一张。请在提交前核对正文。</p>
+      <p className={styles.panelNote}>保留 1 至 20 张，每条单独生成一张。请在提交前核对正文。</p>
       {items.map((item, index) => (
         <div key={index} className={styles.composerItem}>
           <label className={styles.field}>
@@ -49,21 +44,47 @@ function Review({ wf }: { wf: ImageWorkflowController }) {
               onChange={(e) => edit(index, { seriesPrompt: e.target.value })}
             />
           </label>
-          <div className={styles.toolbar}>
-            <button className={styles.smallButton} disabled={locked || !index} onClick={() => move(index)}>
-              上移
-            </button>
-            <button
-              className={styles.smallButtonDanger}
-              disabled={locked || items.length <= 1}
-              onClick={() => wf.review(items.filter((_, i) => index !== i))}
-            >
-              移除
-            </button>
-          </div>
+          <DraftActions wf={wf} index={index} />
         </div>
       ))}
       <ReviewActions wf={wf} />
+    </div>
+  )
+}
+function readyDraft(item: DraftRunItem) {
+  return Boolean(item.seriesPrompt?.trim() && item.seriesPrompt.length <= 4000 && item.label.length <= 60)
+}
+
+function DraftActions({ wf, index }: { wf: ImageWorkflowController; index: number }) {
+  const { draftItems: items, busy } = wf.state
+  const locked = busy !== null
+  function move() {
+    const next = [...items]
+    const row = next.splice(index, 1)[0]
+    if (row) next.splice(index - 1, 0, row)
+    wf.review(next)
+  }
+  return (
+    <div className={styles.toolbar}>
+      <button className={styles.smallButton} disabled={locked || !index} onClick={() => move()}>
+        上移
+      </button>
+      <button
+        className={styles.smallButtonDanger}
+        disabled={locked || items.length <= 1}
+        onClick={() => wf.review(items.filter((_, i) => index !== i))}
+      >
+        移除
+      </button>
+      {items.length > 1 && (
+        <button
+          className={styles.smallButton}
+          disabled={locked || !readyDraft(items[index]!)}
+          onClick={() => wf.submitDraft(index)}
+        >
+          只生成第 {index + 1} 张
+        </button>
+      )}
     </div>
   )
 }
@@ -78,10 +99,7 @@ function ReviewActions({ wf }: { wf: ImageWorkflowController }) {
   const { draftItems: items, busy } = wf.state
   const [append, setAppend] = useState('')
   const locked = busy !== null
-  const ready =
-    items.length >= 2 &&
-    items.length <= 8 &&
-    items.every((i) => i.seriesPrompt?.trim() && i.seriesPrompt.length <= 4000 && i.label.length <= 60)
+  const ready = items.length >= 1 && items.length <= 20 && items.every(readyDraft)
   return (
     <div className={styles.formGrid}>
       <label className={styles.field}>
@@ -106,7 +124,7 @@ function ReviewActions({ wf }: { wf: ImageWorkflowController }) {
         </button>
         <button
           className={styles.smallButton}
-          disabled={locked || items.length >= 8}
+          disabled={locked || items.length >= 10}
           onClick={() =>
             wf.review([...items, { variables: items[0]?.variables ?? {}, label: '', seriesPrompt: '' }])
           }
@@ -130,7 +148,6 @@ function ReviewActions({ wf }: { wf: ImageWorkflowController }) {
 }
 
 function Design({ wf, request }: { wf: ImageWorkflowController; request: (input: object) => object }) {
-  const [prompt, setPrompt] = useState('')
   const [draft, setDraft] = useState<WorkflowDesign>()
   const locked = wf.state.busy !== null
   return (
@@ -147,31 +164,10 @@ function Design({ wf, request }: { wf: ImageWorkflowController; request: (input:
           </button>
         ))}
       </div>
-      <details>
-        <summary>工作流助手 · 起草模板</summary>
-        <div className={styles.formGrid}>
-          <label className={styles.field}>
-            工作流需求
-            <textarea
-              value={prompt}
-              maxLength={4000}
-              disabled={locked}
-              onChange={(e) => setPrompt(e.target.value)}
-            />
-          </label>
-          <button
-            className={styles.smallButton}
-            disabled={locked || !prompt.trim()}
-            onClick={() =>
-              void wf.runTask('design', async () => {
-                setDraft(await requestDesign(wf.base, request({ prompt })))
-              })
-            }
-          >
-            起草模板
-          </button>
-        </div>
-      </details>
+      <DesignRequest
+        wf={wf}
+        onDraft={async (input) => setDraft(await requestDesign(wf.base, request(input)))}
+      />
       {draft ? <DesignPreview wf={wf} draft={draft} setDraft={setDraft} /> : null}
     </div>
   )
@@ -223,7 +219,7 @@ type SeriesFormProps = {
   wf: ImageWorkflowController
   bindingId: string
   first: DraftRunItem
-  request: (input: object) => object
+  request: (input: object) => { idempotencyKey: string }
   enabled: boolean
   complete: () => void
 }
@@ -237,19 +233,20 @@ function SeriesForm({ wf, bindingId, first, request, enabled, complete }: Series
       '围绕同一主题拆分成封面图、核心信息图、场景图和总结图；每张图需要画面重点不同但视觉风格一致。',
   )
   const [systemPrompt, setSystem] = useState('')
-  async function plan() {
-    const drafts = await planSeries(
-      wf.base,
-      request({ bindingId, count, instruction, systemPrompt, variables: first.variables }),
-    )
-    wf.review(drafts.map((d) => ({ variables: first.variables, seriesPrompt: d.prompt, label: d.title })))
+  const [reviewRequired, setReviewRequired] = useState(true)
+  const validCount = Number.isInteger(count) && count >= 1 && count <= 20
+  async function plan(review: boolean) {
+    setReviewRequired(true)
+    const input = request({ bindingId, count, instruction, systemPrompt, variables: first.variables })
+    const drafts = await planSeries(wf.base, input)
+    const items = drafts.map((d) => ({ variables: first.variables, seriesPrompt: d.prompt, label: d.title }))
     complete()
+    if (review || items.length !== count) wf.review(items)
+    else await wf.submitSeries(items, input.idempotencyKey)
   }
   return (
     <>
-      <p className={styles.panelNote}>
-        按下方第 1 项变量规划系列。规划仅调用文本模型，每批审核后提交 2 至 8 张。
-      </p>
+      <p className={styles.panelNote}>按下方第 1 项变量规划 1 至 20 张，每条提示词生成一张。</p>
       <div className={styles.formGrid}>
         <label className={styles.field}>
           目标张数
@@ -259,7 +256,10 @@ function SeriesForm({ wf, bindingId, first, request, enabled, complete }: Series
             max={20}
             disabled={locked}
             value={count}
-            onChange={(e) => setCount(Number(e.target.value))}
+            onChange={(e) => {
+              setCount(Number(e.target.value))
+              setReviewRequired(true)
+            }}
           />
         </label>
         <label className={styles.field}>
@@ -271,13 +271,14 @@ function SeriesForm({ wf, bindingId, first, request, enabled, complete }: Series
           <textarea value={systemPrompt} disabled={locked} onChange={(e) => setSystem(e.target.value)} />
         </label>
       </div>
-      <button
-        className={styles.smallButton}
-        disabled={locked || !enabled}
-        onClick={() => void wf.runTask('plan', plan)}
-      >
-        规划系列
-      </button>
+      <PlanActions
+        locked={locked}
+        enabled={enabled && validCount}
+        count={count}
+        reviewRequired={reviewRequired}
+        setReviewRequired={setReviewRequired}
+        onPlan={(review) => void wf.runTask('plan', () => plan(review))}
+      />
     </>
   )
 }
@@ -335,6 +336,56 @@ function DesignPreview({
       >
         保存为工作台模板
       </button>
+    </>
+  )
+}
+
+function PlanActions({
+  locked,
+  enabled,
+  count,
+  reviewRequired,
+  setReviewRequired,
+  onPlan,
+}: {
+  locked: boolean
+  enabled: boolean
+  count: number
+  reviewRequired: boolean
+  setReviewRequired: (next: boolean) => void
+  onPlan: (review: boolean) => void
+}) {
+  return (
+    <>
+      <label>
+        <input
+          type="checkbox"
+          checked={reviewRequired}
+          disabled={locked || count < 2}
+          onChange={(e) => setReviewRequired(e.target.checked)}
+        />{' '}
+        生成前审核提示词{count === 1 ? '（默认）' : ''}
+      </label>
+      <p className={styles.panelNote}>
+        {reviewRequired
+          ? '仅调用文本模型，确认草稿后再生成。'
+          : '本次将直接调用图片模型并消耗额度。返回张数不符时先审核。'}
+      </p>
+      <button
+        className={styles.smallButton}
+        disabled={locked || !enabled}
+        onClick={() => onPlan(reviewRequired)}
+      >
+        {reviewRequired ? '规划系列' : '规划并直接生成 ' + count + ' 张'}
+      </button>
+      {count === 1 && (
+        <div className={styles.toolbar}>
+          <button className={styles.smallButton} disabled={locked || !enabled} onClick={() => onPlan(false)}>
+            规划并直接生成 1 张
+          </button>
+          <span className={styles.panelNote}>跳过本次审核，消耗图片模型额度。</span>
+        </div>
+      )}
     </>
   )
 }

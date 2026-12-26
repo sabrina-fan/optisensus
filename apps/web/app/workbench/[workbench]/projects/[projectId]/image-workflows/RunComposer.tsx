@@ -75,14 +75,14 @@ function ComposerItem({
   item,
   variables,
   locked,
-  count,
+  canRemove,
 }: {
   wf: ImageWorkflowController
   index: number
   item: DraftRunItem
   variables: ImageWorkflowVariable[]
   locked: boolean
-  count: number
+  canRemove: boolean
 }) {
   return (
     <div className={styles.composerItem} data-testid="image-workflow-run-item-input" data-index={index}>
@@ -92,7 +92,7 @@ function ComposerItem({
           type="button"
           className={styles.smallButton}
           data-testid={`image-workflow-remove-item-${index}`}
-          disabled={locked || count <= 2}
+          disabled={locked || !canRemove}
           onClick={() => {
             wf.removeItem(index)
           }}
@@ -151,13 +151,16 @@ function ComposerActions({
 }: {
   wf: ImageWorkflowController
   canWrite: boolean
-  binding: ImageWorkflowBinding | null
+  binding: ImageWorkflowBinding
   count: number
 }) {
-  if (wf.state.templateDetail?.snapshot.targetCount !== undefined) return null
+  if (!wf.state.templateDetail || wf.state.templateDetail.snapshot.targetCount !== undefined) return null
   const busy = wf.state.busy !== null
   const locked = !canWrite || busy
-  const canRun = !locked && binding !== null && wf.state.templateDetail !== null && count >= 2
+  const image = binding.config.kind === 'image'
+  const minimum = image ? 1 : 2
+  const canRun = !locked && count >= minimum
+  const label = count === 1 ? '生成 ' + (binding.config.count ?? 1) + ' 张' : `批量运行 ${count} 项`
   return (
     <div className={styles.composerActions}>
       <div className={styles.toolbar}>
@@ -165,7 +168,7 @@ function ComposerActions({
           type="button"
           className={styles.smallButton}
           data-testid="image-workflow-add-item"
-          disabled={locked || count >= 8 || wf.state.templateDetail === null}
+          disabled={locked || count >= 8}
           onClick={wf.addItem}
         >
           新增一项
@@ -177,11 +180,11 @@ function ComposerActions({
           disabled={!canRun}
           onClick={wf.submitRun}
         >
-          {wf.state.busy === 'run' ? '提交运行中…' : `批量运行 ${count} 项`}
+          {wf.state.busy === 'run' ? '提交运行中…' : label}
         </button>
       </div>
       <p className={styles.panelNote}>
-        至少 2 项、最多 8 项；幂等键{' '}
+        {minimum} 至 8 项 · 幂等键{' '}
         <code data-testid="image-workflow-idempotency-key">{wf.state.idempotencyKey}</code>
       </p>
     </div>
@@ -212,7 +215,7 @@ export function RunComposer({
     <section className={styles.panel} data-testid="image-workflow-composer">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>批量运行 · 至少两项</p>
+          <p className={styles.eyebrow}>图片工作流 · 系列可先预览</p>
           <h2>提交图片工作流运行</h2>
           <p className={styles.panelNote}>每一项按冻结的模板快照渲染提示词，并复用模型网关生成与归档版本。</p>
         </div>
@@ -238,7 +241,7 @@ export function RunComposer({
                 item={item}
                 variables={variables}
                 locked={locked}
-                count={wf.state.draftItems.length}
+                canRemove={items.length > (binding.config.kind === 'image' ? 1 : 2)}
               />
             ))}
           </div>

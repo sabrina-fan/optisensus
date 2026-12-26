@@ -1,3 +1,5 @@
+import { planningReferences } from './references.js'
+import type { PlatformGatewayService } from '../platform-gateway.service.js'
 import { parseSeries } from './series-response.js'
 import { assistant } from './assistant.js'
 import type { ImageWorkflowStore } from '../image-workflow-store.js'
@@ -55,27 +57,36 @@ async function series(store: ImageWorkflowStore, runtime: ImageWorkflowRuntime, 
     parameters: {},
     system: optional(input.systemPrompt).trim(),
     user: sections.join('\n\n'),
-    parse: (answer: string) => ({ drafts: parseSeries(answer, count, item.prompt) }),
+    parse(answer: string) {
+      if (!answer.trim()) fail('IMAGE_WORKFLOW_TEMPLATE_INVALID', '没有返回内容')
+      return { drafts: parseSeries(answer, count, item.prompt) }
+    },
   }
 }
 
 export async function draftWorkflow(
   models: ModelGatewayService,
+  gateway: PlatformGatewayService,
   store: ImageWorkflowStore,
   runtime: ImageWorkflowRuntime,
   body: unknown,
 ) {
   const plan =
     isRecord(body) && Object.hasOwn(body, 'prompt') ? assistant(body) : await series(store, runtime, body)
+  const references = await planningReferences(gateway, runtime, plan.input)
   const messages = [{ role: 'user', content: plan.user }]
   if (plan.system) messages.unshift({ role: 'system', content: plan.system })
-  const result = await models.submitInvocation(imageWorkflowModelRoute(runtime), {
+  const route = imageWorkflowModelRoute(runtime)
+  const request = {
     purpose: 'text.generate',
     profileKey: plan.input.profileKey,
     idempotencyKey: plan.input.idempotencyKey,
     parameters: plan.parameters,
     input: { messages },
-  })
+  }
+  const result = references.length
+    ? await models.visionProjectSample(route, { ...request, references })
+    : await models.submitInvocation(route, request)
   const { invocation } = result.body as { invocation: { status: string; output: unknown } }
   if (
     invocation.status !== 'succeeded' ||

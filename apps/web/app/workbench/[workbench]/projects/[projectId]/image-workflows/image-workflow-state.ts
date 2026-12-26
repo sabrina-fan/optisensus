@@ -268,39 +268,33 @@ function createAddItem({ canWrite, state, patch }: ActionDeps) {
 
 function createRemoveItem({ canWrite, state, patch }: ActionDeps) {
   return (index: number) => {
-    if (!canWrite || state.draftItems.length <= 2) return
+    const minimum = selectedBindingOf(state)?.config.kind === 'image' ? 1 : 2
+    if (!canWrite || state.draftItems.length <= minimum) return
     patch({ draftItems: state.draftItems.filter((_, itemIndex) => itemIndex !== index) })
   }
 }
 
-function createSubmitRun({ base, canWrite, state, patch, runTask }: ActionDeps) {
-  return () => {
-    const binding = selectedBindingOf(state)
-    if (!canWrite || !binding) return
-    const items = state.draftItems.map((item) => {
-      const label = item.label.trim()
-      return {
-        ...(item.seriesPrompt === undefined ? {} : { seriesPrompt: item.seriesPrompt }),
-        ...(label.length > 0 ? { label } : {}),
-        variables: item.variables,
-      }
-    })
-    void runTask('run', async () => {
-      const result = await createImageWorkflowRun(base, {
-        bindingId: binding.bindingId,
-        idempotencyKey: state.idempotencyKey,
-        items,
-      })
-      const notice = result.replayed ? '已按幂等键重放已有运行' : '批量运行已提交'
-      patch({
-        ...runPatch(state, result.run, notice),
-        idempotencyKey: newIdempotencyKey(),
-        ...(state.draftItems[0]?.seriesPrompt === undefined
-          ? {}
-          : { draftItems: defaultDraftItems(state.templateDetail) }),
-      })
-    })
-  }
+async function submitBatch(
+  { base, canWrite, state, patch }: ActionDeps,
+  draftItems: DraftRunItem[],
+  idempotencyKey: string,
+  remaining?: DraftRunItem[],
+) {
+  const binding = selectedBindingOf(state)
+  if (!canWrite || !binding) return
+  const result = await createImageWorkflowRun(base, {
+    bindingId: binding.bindingId,
+    idempotencyKey,
+    items: draftItems,
+  })
+  const notice = result.replayed ? '已按幂等键重放已有运行' : '运行已提交'
+  patch({
+    ...runPatch(state, result.run, notice),
+    idempotencyKey: newIdempotencyKey(),
+    ...(draftItems[0]?.seriesPrompt === undefined
+      ? {}
+      : { draftItems: remaining ?? defaultDraftItems(state.templateDetail) }),
+  })
 }
 
 function createSelectRun({ patch }: ActionDeps) {
@@ -404,7 +398,18 @@ export function useImageWorkflowWorkspace(input: WorkspaceInput) {
     setItemVariable: createSetItemVariable(deps),
     addItem: createAddItem(deps),
     removeItem: createRemoveItem(deps),
-    submitRun: createSubmitRun(deps),
+    submitDraft(index: number) {
+      const selected = state.draftItems[index]
+      if (!selected?.seriesPrompt || state.draftItems.length < 2) return
+      const remaining = state.draftItems.filter((_, i) => i !== index)
+      void runTask('run', () => submitBatch(deps, [selected], state.idempotencyKey, remaining))
+    },
+    submitRun: () => void runTask('run', () => submitBatch(deps, state.draftItems, state.idempotencyKey)),
+    async submitSeries(draftItems: DraftRunItem[], planningKey: string) {
+      const idempotencyKey = planningKey + '-series'
+      patch({ draftItems, idempotencyKey })
+      await submitBatch(deps, draftItems, idempotencyKey)
+    },
     selectRun: createSelectRun(deps),
     refreshActive: createRefreshActive(deps),
     checkItem: itemAction(deps, 'check'),

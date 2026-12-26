@@ -45,7 +45,7 @@ const identityFields = new Set([
 
 const identifierPattern = /^[A-Za-z0-9._:-]{1,128}$/u
 const MAX_ITEMS = 8
-const MIN_ITEMS = 2
+const MAX_SERIES_ITEMS = 20
 
 function recordOf(value: unknown): RecordValue | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -129,23 +129,45 @@ function runItemOf(value: unknown): RunItemPayload | undefined {
   }
 }
 
+function validBatchSize(items: RunItemPayload[]) {
+  if (items.every((item) => item.seriesPrompt !== undefined))
+    return items.length >= 1 && items.length <= MAX_SERIES_ITEMS
+  return items.length >= 2 && items.length <= MAX_ITEMS
+}
+
 export function parseRunBody(body: unknown): ImageWorkflowParseResult<RunPayload> {
-  const parsed = allowedRecord(body, ['bindingId', 'idempotencyKey', 'items'])
+  const single = Object.hasOwn(recordOf(body) ?? {}, 'item')
+  const parsed = allowedRecord(body, ['bindingId', 'idempotencyKey', single ? 'item' : 'items'])
   if (!parsed.ok) return parsed
   const bindingId = identifierOf(parsed.value.bindingId)
   const idempotencyKey = identifierOf(parsed.value.idempotencyKey)
-  if (bindingId === undefined || idempotencyKey === undefined || !Array.isArray(parsed.value.items)) {
+  if (bindingId === undefined || idempotencyKey === undefined) return { ok: false, tampered: false }
+  if (single) {
+    const item = runItemOf(parsed.value.item)
+    if (!item) return { ok: false, tampered: false }
+    return { ok: true, value: { bindingId, idempotencyKey, items: [item] } }
+  }
+  return parseBatchItems(parsed.value.items, bindingId, idempotencyKey)
+}
+
+function parseBatchItems(
+  rawItems: unknown,
+  bindingId: string,
+  idempotencyKey: string,
+): ImageWorkflowParseResult<RunPayload> {
+  if (!Array.isArray(rawItems)) {
     return { ok: false, tampered: false }
   }
-  if (parsed.value.items.length < MIN_ITEMS || parsed.value.items.length > MAX_ITEMS) {
+  if (rawItems.length < 1 || rawItems.length > MAX_SERIES_ITEMS) {
     return { ok: false, tampered: false }
   }
   const items: RunItemPayload[] = []
-  for (const raw of parsed.value.items) {
+  for (const raw of rawItems) {
     const item = runItemOf(raw)
     if (!item) return { ok: false, tampered: false }
     items.push(item)
   }
+  if (!validBatchSize(items)) return { ok: false, tampered: false }
   return { ok: true, value: { bindingId, idempotencyKey, items } }
 }
 

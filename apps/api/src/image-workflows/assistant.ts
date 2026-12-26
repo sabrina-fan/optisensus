@@ -90,15 +90,18 @@ export function assistant(body: unknown) {
   const input = exactRecord(
     body,
     ['profileKey', 'idempotencyKey', 'prompt'],
-    [],
+    ['systemPrompt', 'references'],
     'INVALID_IMAGE_WORKFLOW_INPUT',
     '助手请求不合法',
   )
   if (!validText(input.prompt, 1, 4000) || !input.prompt.trim())
     fail('INVALID_IMAGE_WORKFLOW_INPUT', '请输入工作流需求')
+  const configured = input.systemPrompt ?? instruction
+  if (!validText(configured, 0, 4000) || input.systemPrompt === null)
+    fail('INVALID_IMAGE_WORKFLOW_INPUT', '工作流助手专用词不合法')
   return {
     input,
-    system: instruction,
+    system: configured.trim() || '你是一个创意工作流设计助手。根据用户描述生成一个JSON格式的工作流模板。',
     user: input.prompt.trim(),
     parse: readDesign,
     parameters: { temperature: 0.2 },

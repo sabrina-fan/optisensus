@@ -29,6 +29,8 @@ export async function prepareBatch(
 ) {
   const template = parseImageWorkflowTemplate(binding.templateSnapshot)
   const config = parseImageWorkflowConfig(binding.config)
+  if (input.items.length === 1 && config.kind !== 'image')
+    fail('IMAGE_WORKFLOW_CONFIG_INVALID', '单次生成仅支持图片配置')
   const now = new Date().toISOString()
   const series = input.items.some((entry) => entry.seriesPrompt !== undefined)
   const acceptsPrompt = await supportsPrompt(gateway, runtime, config.profileKey)

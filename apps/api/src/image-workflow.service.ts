@@ -223,7 +223,7 @@ export class ImageWorkflowService {
   async draft(route: ImageWorkflowRoute, body: unknown): Promise<AccessResult> {
     return this.handle(async () => {
       const runtime = await this.authorize(route, 'draft_image_workflow', true)
-      return draftWorkflow(this.models, await this.database.store(), runtime, body)
+      return draftWorkflow(this.models, this.gateway, await this.database.store(), runtime, body)
     })
   }
 

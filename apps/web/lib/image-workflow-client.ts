@@ -135,15 +135,19 @@ export async function fetchImageWorkflowRuns(base: string): Promise<ImageWorkflo
   return items as ImageWorkflowRun[]
 }
 
+type RunInputItem = { label?: string; variables: Record<string, string>; seriesPrompt?: string }
+
 export async function createImageWorkflowRun(
   base: string,
-  input: {
-    bindingId: string
-    idempotencyKey: string
-    items: { label?: string; variables: Record<string, string> }[]
-  },
+  input: { bindingId: string; idempotencyKey: string; items: RunInputItem[] },
 ): Promise<{ replayed: boolean; run: ImageWorkflowRun }> {
-  const payload = await requestObject(`${base}/runs`, postJson(input), '批量运行图片工作流失败')
+  const { bindingId, idempotencyKey } = input
+  const items = input.items.map(({ label, ...item }) =>
+    label?.trim() ? { ...item, label: label.trim() } : item,
+  )
+  const single = items.length === 1 && items[0]?.seriesPrompt === undefined
+  const body = { bindingId, idempotencyKey, ...(single ? { item: items[0] } : { items }) }
+  const payload = await requestObject(`${base}/runs`, postJson(body), '运行图片工作流失败')
   return {
     replayed: payload.replayed === true,
     run: requiredField<ImageWorkflowRun>(payload, 'run', '图片工作流运行响应异常'),
@@ -221,5 +225,25 @@ export async function retryImageWorkflowItem(base: string, runId: string, itemId
     await requestObject(path, postJson({}), '重试失败'),
     'run',
     '重试响应异常',
+  )
+}
+
+type ProjectImage = {
+  id: string
+  name: string
+  status: string
+  currentVersion: { versionId: string; contentType: string } | null
+}
+
+export async function projectImages(base: string) {
+  const assets = (await requestList(
+    base.replace(/\/image-workflows$/u, '/assets'),
+    'assets',
+    '参考图加载失败',
+  )) as ProjectImage[]
+  return assets.flatMap(({ id, name, currentVersion: version, status }) =>
+    status === 'active' && version && /^image\/(png|jpe?g|webp)(;|$)/iu.test(version.contentType)
+      ? [{ assetId: id, name, versionId: version.versionId }]
+      : [],
   )
 }
