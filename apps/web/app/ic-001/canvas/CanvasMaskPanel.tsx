@@ -1,3 +1,4 @@
+import { useIcGenerationPrompt } from '../../../lib/use-ic-generation-prompt.ts'
 import { editTarget } from '../../../lib/image-creation-edit.ts'
 import { useEffect, useState } from 'react'
 import type { CanvasNode, CanvasProject } from '../../../lib/canvas-archive-types.ts'
@@ -78,27 +79,35 @@ function useEditOptions({ node, workspaceId, projects }: Controls) {
 }
 function EditControls(props: Controls) {
   const options = useEditOptions(props)
+  const system = useIcGenerationPrompt(props.workspaceId, 'image')
   const { target } = options
   const { canvas, node, disabled, run } = props
   return (
     <>
       <EditOptions options={options} />
-      {target ? (
+      {system.error ? <p role="alert">{system.error}</p> : null}
+      {target && system.value !== undefined ? (
         <div key={JSON.stringify(target)} className={styles.fieldGroup}>
           <p className={styles.hint}>
             原图版本 {target.versionId} · 改视角仅引用原图 · 生成 1 张 · 使用工作空间预算
           </p>
           <ImageCreationMask
+            system={system.value}
             target={target}
             disabled={disabled}
             onConfirm={(edit) =>
-              run(() => beginEdit(canvas, node, target, edit, edit.prompt.trim().slice(0, 32)))
+              run(() =>
+                beginEdit(canvas, node, target, { ...edit, title: edit.prompt.trim().slice(0, 32) }, system),
+              )
             }
           />
           <CanvasAngle
+            system={system.value}
             target={target}
             submit={(prompt, title) =>
-              void run(() => beginEdit(canvas, node, target, { prompt }, title)).catch(() => undefined)
+              void run(() => beginEdit(canvas, node, target, { prompt, title }, system)).catch(
+                () => undefined,
+              )
             }
           />
         </div>
@@ -199,13 +208,9 @@ function EditHistory({
   )
 }
 
-export function CanvasMaskPanel(props: Props) {
-  const { canvas, workspaceId, projects, onSaved } = props
-  const [id, setId] = useState('')
+function useEditAction(props: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const nodes = canvas.document.nodes.filter((n) => imageSource(n))
-  const selected = nodes.find((n) => n.id === id)
   const disabled = props.disabled || busy
   async function run(action: () => Promise<void>) {
     if (disabled) return
@@ -213,7 +218,7 @@ export function CanvasMaskPanel(props: Props) {
     setError('')
     try {
       await action()
-      await onSaved()
+      await props.onSaved()
     } catch (e) {
       setError(e instanceof Error ? e.message : '图片编辑失败，请刷新核对原单')
       throw e
@@ -221,6 +226,15 @@ export function CanvasMaskPanel(props: Props) {
       setBusy(false)
     }
   }
+  return { run, busy, error, disabled }
+}
+
+export function CanvasMaskPanel(props: Props) {
+  const { canvas, workspaceId, projects } = props
+  const [id, setId] = useState('')
+  const nodes = canvas.document.nodes.filter((n) => imageSource(n))
+  const selected = nodes.find((n) => n.id === id)
+  const { run, busy, error, disabled } = useEditAction(props)
   if (!nodes.length) return null
   return (
     <fieldset className={styles.subPanel} disabled={disabled} data-testid="canvas-image-edit">
@@ -236,7 +250,15 @@ export function CanvasMaskPanel(props: Props) {
           ))}
         </select>
       </label>
-      {selected ? <EditControls {...props} key={id} node={selected} run={run} disabled={disabled} /> : null}
+      {selected ? (
+        <EditControls
+          {...props}
+          key={JSON.stringify([workspaceId, canvas.id, id])}
+          node={selected}
+          run={run}
+          disabled={disabled}
+        />
+      ) : null}
       {busy ? <p role="status">正在处理图片任务…</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {canvas.document.nodes.map((node) => {

@@ -1,3 +1,4 @@
+import { prefixedPrompt } from './ic-generation-prompt.ts'
 import { asRecord } from './identity-client.ts'
 import { fetchImageAssets, fetchImageProjects } from './image-creation-client.ts'
 import { fetchImageCapabilities } from './image-creation-capabilities.ts'
@@ -64,12 +65,24 @@ export async function readEditImage(source: EditSource) {
   return createImageBitmap(await result.blob())
 }
 
-export async function prepareImageEdit(target: EditTarget, edit: ImageEdit): Promise<ImageCreationRequest> {
+export function markedPrompt(prompt: string, system = '') {
+  return prefixedPrompt(blueInstruction + prompt.trim(), system)
+}
+
+export function editPrompt(edit: ImageEdit) {
+  return edit.marked ? markedPrompt(edit.prompt) : edit.prompt
+}
+
+export async function prepareImageEdit(
+  target: EditTarget,
+  edit: ImageEdit,
+  system = '',
+): Promise<ImageCreationRequest> {
   const { workspaceId, projectId, profileKey, configVersion, aspectRatio, assetId, versionId } = target
   const asset = await currentImage(target)
   const profiles = await fetchImageCapabilities(workspaceId)
   if (!profiles.ok) throw new Error(profiles.error.message)
-  const prompt = edit.marked ? blueInstruction + edit.prompt.trim() : edit.prompt
+  const prompt = editPrompt(edit)
   const check = validateImageCreation(
     {
       prompt,
@@ -80,6 +93,7 @@ export async function prepareImageEdit(target: EditTarget, edit: ImageEdit): Pro
     },
     profiles.value,
     [asset],
+    system,
   )
   if (!check.ok) throw new Error(check.error.message)
   if (check.profile.modelId !== target.modelId || check.profile.configVersion !== configVersion)

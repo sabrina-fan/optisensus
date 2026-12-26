@@ -68,6 +68,7 @@ export function VideoWorkspace({
       <LoadStatus loading={state.loading} error={state.loadError} onRetry={() => void state.reload()} />
       <div className={styles.layout}>
         <VideoModelPanel
+          wire={state.wire}
           policies={state.policies}
           selectedPolicy={state.selectedPolicy}
           draft={state.draft}

@@ -1,10 +1,11 @@
 'use client'
+import { useNodePrompt } from './use-node-prompt.ts'
 import { useEffect, useState } from 'react'
 import type { CanvasProject, CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import type { CanvasProjectOption } from './canvas-archive-model.ts'
 import { VideoSettings, ProjectSelect } from './canvas-node-options.tsx'
-import { nodeRequest, supportsVision, type VideoOptions } from './canvas-node-request.ts'
+import { describeRequest, nodeRequest, supportsVision, type VideoOptions } from './canvas-node-request.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { field, nodeDraft, nodeKind, planNode, textTargetCount } from './canvas-node-plan.ts'
 import { nodeProfiles, runNodes, saveNodeText, type NodeRun } from './canvas-node-client.ts'
@@ -99,20 +100,16 @@ function useNodeForm({ workspaceId, canvas, node, projects, disabled }: FormProp
   const { busy, error, result, submit, setError, change } = useSubmission(disabled)
   const available = useProfiles(workspaceId, kind, setError)
   const options = { systemPrompt, textCount, videoOptions }
-  const plan = preview(
-    canvas,
-    node,
-    draft,
-    available.find((p) => p.profileKey === selection),
-    options,
-  )
-  const { vision, profiles, profile, media, project } = modelSelection(plan, available, selection, {
-    kind,
-    projects,
-    projectId,
-  })
-  const context = { workspaceId, canvas, nodeId: node.id, draft, projectId: project }
-  const run = profile ? { ...context, profile, ...options } : undefined
+  const chosen = available.find((p) => p.profileKey === selection)
+  const source = preview(canvas, node, draft, chosen, options)
+  const scope = { kind, projects, projectId }
+  const { vision, profiles, profile, media, project } = modelSelection(source, available, selection, scope)
+  const context = { workspaceId, canvas, nodeId: node.id, draft, projectId: project, ...options }
+  const request = typeof source === 'string' ? undefined : source.body
+  const { run, effectiveSystem, issue } = useNodePrompt(context, profile, kind, request)
+  const plan = effectiveSystem
+    ? preview(canvas, node, draft, profile, { ...options, systemPrompt: effectiveSystem })
+    : source
   return {
     node,
     projects,
@@ -123,7 +120,7 @@ function useNodeForm({ workspaceId, canvas, node, projects, disabled }: FormProp
     selection: profile?.profileKey ?? '',
     projectId: project,
     busy,
-    error,
+    error: issue || error,
     result: error ? undefined : result,
     plan,
     profile,
@@ -131,6 +128,7 @@ function useNodeForm({ workspaceId, canvas, node, projects, disabled }: FormProp
     locked: disabled || busy,
     run,
     ...options,
+    effectiveSystem,
     kind,
     changeDraft: change(setDraft),
     changeVideo: change(setVideoOptions),
@@ -252,6 +250,12 @@ function NodePreview({ state }: { state: FormState }) {
           </span>
         ))}
       </div>
+      {state.kind === 'text' && state.effectiveSystem ? (
+        <div className={styles.status}>
+          system{'\n'}
+          {state.effectiveSystem}
+        </div>
+      ) : null}
       <div className={styles.status}>
         下发文本{'\n'}
         {field(asRecord(plan.body.parameters)?.prompt) || plan.prompt}
@@ -278,7 +282,7 @@ function NodeActions({ state }: { state: FormState }) {
         <button
           type="button"
           className={styles.primaryButton}
-          disabled={locked || !profile || typeof plan === 'string' || (media && !projectId)}
+          disabled={locked || !state.run || !profile || typeof plan === 'string' || (media && !projectId)}
           onClick={() => void submit()}
         >
           {busy ? '请求中…' : result ? '查询原单' : '提交生成'}
@@ -323,7 +327,9 @@ export function CanvasNodeGeneration(props: Props) {
           ))}
         </select>
       </label>
-      {selected ? <NodeForm key={id} {...props} node={selected} /> : null}
+      {selected ? (
+        <NodeForm key={JSON.stringify([props.workspaceId, props.canvas.id, id])} {...props} node={selected} />
+      ) : null}
     </section>
   )
 }
@@ -379,20 +385,4 @@ function SaveText({ canvas, node, state, onSaved }: FormProps & { state: FormSta
       {failure ? <p role="alert">{failure}</p> : null}
     </div>
   )
-}
-
-function describeRequest(body: Record<string, unknown>) {
-  const speech = asRecord(body.synthesis)
-  if (speech) return '音色 ' + field(speech.voice) + ' · 语速 ' + Number(speech.rate)
-  if (!body.kind) return ''
-  const parameters = asRecord(body.parameters)
-  const duration = parameters?.durationSec ?? parameters?.duration
-  return [
-    field(body.aspectRatio),
-    field(body.resolution),
-    Number(body.count) + ' 份',
-    duration ? Number(duration) + ' 秒' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
 }

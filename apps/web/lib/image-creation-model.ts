@@ -1,3 +1,4 @@
+import { prefixedPrompt } from './ic-generation-prompt.ts'
 import { panoramaPrompt } from './camera/panorama-prompt.ts'
 import { applyCameraPrompt } from './camera/camera-control.ts'
 import type { ModelCapability, ModelParameterField } from './model-settings-types.ts'
@@ -122,14 +123,20 @@ function validateOptions(draft: ImageCreationDraft): {
   return { value: { count, aspectRatio: draft.panorama ? '2:1' : draft.aspectRatio } }
 }
 
+export function imagePrompt(draft: ImageCreationDraft, system = '') {
+  const prompt = draft.panorama
+    ? panoramaPrompt(draft.prompt, draft.references.length > 0)
+    : applyCameraPrompt(draft.prompt.trim(), draft.camera)
+  return prompt ? prefixedPrompt(prompt, system) : ''
+}
+
 export function validateImageCreation(
   draft: ImageCreationDraft,
   capabilities: readonly ModelCapability[],
   assets: readonly ImageCreationAsset[],
+  system = '',
 ): ImageCreationValidation {
-  const prompt = draft.panorama
-    ? panoramaPrompt(draft.prompt, draft.references.length > 0)
-    : applyCameraPrompt(draft.prompt.trim(), draft.camera)
+  const prompt = imagePrompt(draft, system)
   const model = validateModel(draft, capabilities)
   if (model.error !== undefined || model.profile === undefined) {
     return { ok: false, error: model.error ?? { code: 'IMAGE_MODEL_UNAVAILABLE', message: '模型不可用' } }

@@ -29,6 +29,7 @@ export type VideoWorkspaceController = {
   selectedPolicy: VideoModelPolicy | undefined
   assets: VideoAsset[]
   draft: VideoFormDraft | null
+  wire: { ready: boolean; error: string | undefined; preview: string }
   formErrors: string[]
   tasks: VideoTaskRecord[]
   busyKey: string | null

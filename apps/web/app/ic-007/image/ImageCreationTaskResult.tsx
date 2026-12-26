@@ -43,6 +43,11 @@ function ArchivedArtifact({
   )
 }
 
+function editDisabled(controller: ImageCreationController) {
+  if (!controller.canWrite || controller.busy || !controller.hydrated) return true
+  return controller.system.value === undefined
+}
+
 export function ImageCreationTaskResult({
   task,
   controller,
@@ -86,8 +91,9 @@ export function ImageCreationTaskResult({
               <ArchivedArtifact key={artifact.index} artifact={artifact} registration={registration} />
               <ImageEditPreview source={target} />
               <ImageCreationMask
+                system={controller.system.value}
                 target={target}
-                disabled={!controller.canWrite || controller.busy || !controller.hydrated}
+                disabled={editDisabled(controller)}
                 onConfirm={(edit) => controller.handleEdit(target, edit)}
               />
             </div>

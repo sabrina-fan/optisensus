@@ -22,6 +22,9 @@ export type NodeRun = {
   nodeId: string
   draft: string
   systemPrompt?: string
+  workspacePrompt?: string
+  previewSystem?: string
+  verifyPrompt?: () => Promise<void>
   textCount?: number
   videoOptions?: VideoOptions
   profile: ModelCapability
@@ -79,7 +82,12 @@ async function synthesize(base: string, body: Record<string, unknown>, id: strin
   return { id: key, status: field(value.status), output }
 }
 
-async function generate(run: NodeRun, body: Record<string, unknown>, id: string | null) {
+async function generate(
+  run: NodeRun,
+  body: Record<string, unknown>,
+  id: string | null,
+  reserve: () => Promise<void>,
+) {
   const { workspaceId, projectId, profile } = run
   if (!projectId) throw new Error('请选择可写项目')
   const path = imageCreationProjectBase(workspaceId, projectId) + '/models/generate'
@@ -88,6 +96,7 @@ async function generate(run: NodeRun, body: Record<string, unknown>, id: string 
     await preflight(path, body, profile)
     await authorizedProfile(run, field(body.kind))
     await currentCanvas(run)
+    await reserve()
   }
   if (body.kind === 'video') return generateVideo(run, body, id)
   const payload = id
@@ -98,9 +107,16 @@ async function generate(run: NodeRun, body: Record<string, unknown>, id: string 
   return receipt(result.invocation, profile, id, result.registered.map((r) => r.versionId).join('、'))
 }
 
-async function dispatch(run: NodeRun, kind: string, body: Record<string, unknown>, id: string | null) {
+async function dispatch(
+  run: NodeRun,
+  kind: string,
+  body: Record<string, unknown>,
+  id: string | null,
+  reserve: () => Promise<void>,
+) {
   const base = modelSettingsBase(run.workspaceId, 'ic')
   if (kind === 'audio') return synthesize(base.slice(0, -'/models'.length), body, id)
+  if (kind === 'text' && !id) await reserve()
   if (kind === 'text' && body.references) return vision(run, body, id)
   if (kind === 'text') {
     const invocation = id
@@ -108,7 +124,7 @@ async function dispatch(run: NodeRun, kind: string, body: Record<string, unknown
       : (await submitModelInvocation(base, body as Parameters<typeof submitModelInvocation>[1])).invocation
     return receipt(invocation, run.profile, id, field(asRecord(invocation.output)?.text))
   }
-  return generate(run, body, id)
+  return generate(run, body, id, reserve)
 }
 
 async function authorizedProfile({ workspaceId, profile }: NodeRun, kind: string) {
@@ -149,18 +165,40 @@ export async function runNodes(run: NodeRun, previous?: NodeResult[]) {
 
 type NodeResult = Awaited<ReturnType<typeof dispatch>>
 
+// 用未加工作空间词的旧指纹找原单。发送前固定当时的词，回执丢失仍按原正文和原键恢复。
+async function nodeOrder(run: NodeRun, prepared: Awaited<ReturnType<typeof prepare>>, index: number) {
+  const { actor, plan, requestBody, node } = prepared
+  const source = await requestKey(run, requestBody, index, actor)
+  const slot = source + ':system'
+  const pinned = pinnedSystem(source)
+  const configured = pinned ?? run.workspacePrompt ?? ''
+  const system = configured || run.systemPrompt?.trim() || ''
+  if (run.previewSystem !== undefined && run.previewSystem !== system)
+    throw new Error('原单系统提示词已变化，请重新核对输入')
+  const body = system ? nodeRequest(plan, node.metadata, run.profile, system, run.videoOptions) : requestBody
+  const key = body === requestBody ? source : await requestKey(run, body, index, actor)
+  async function reserve() {
+    if (run.workspacePrompt === undefined) return
+    if (!run.verifyPrompt) throw new Error('请先核对系统提示词')
+    await run.verifyPrompt()
+    if (pinned === null && system === run.workspacePrompt) sessionStorage.setItem(slot, run.workspacePrompt)
+  }
+  return { body, key, reserve }
+}
+
 async function execute(
   run: NodeRun,
-  { actor, plan, requestBody }: Awaited<ReturnType<typeof prepare>>,
+  prepared: Awaited<ReturnType<typeof prepare>>,
   index: number,
   knownId?: string,
 ) {
-  const key = await requestKey(run, requestBody, index, actor)
+  const { actor, plan } = prepared
+  const { body, key, reserve } = await nodeOrder(run, prepared, index)
   const id = sessionStorage.getItem(key)
   if (knownId && id !== knownId) throw new Error('原单与当前节点请求不一致')
   if (plan.kind === 'text' || plan.kind === 'audio') await currentCanvas(run)
   if (actor) await checkActor(run, actor)
-  const result = await dispatch(run, plan.kind, { ...requestBody, idempotencyKey: key }, id)
+  const result = await dispatch(run, plan.kind, { ...body, idempotencyKey: key }, id, reserve)
   if (actor) await checkActor(run, actor)
   sessionStorage.setItem(key, result.id)
   if (result.status === 'succeeded' && !result.output.trim())
@@ -199,7 +237,7 @@ async function generateVideo(run: NodeRun, body: Record<string, unknown>, id: st
   return receipt(result.invocation, profile, id, ok ? versions.join('、') : '')
 }
 
-async function requestKey(run: NodeRun, requestBody: Record<string, unknown>, index: number, actor?: string) {
+export function nodeScope(run: NodeRun, requestBody: Record<string, unknown>) {
   const { workspaceId, canvas, nodeId, profile } = run
   const scope = [
     workspaceId,
@@ -211,6 +249,20 @@ async function requestKey(run: NodeRun, requestBody: Record<string, unknown>, in
     profile.configVersion,
     requestBody,
   ]
+  return scope
+}
+
+function pinnedSystem(source: string) {
+  return sessionStorage.getItem(source + ':system') ?? (sessionStorage.getItem(source) ? '' : null)
+}
+export async function savedSystem(scope: string, visionProject: string) {
+  const actor = visionProject ? await visionActor({ projectId: visionProject }) : undefined
+  return pinnedSystem(await scopedKey(JSON.parse(scope), 0, actor))
+}
+function requestKey(run: NodeRun, requestBody: Record<string, unknown>, index: number, actor?: string) {
+  return scopedKey(nodeScope(run, requestBody), index, actor)
+}
+async function scopedKey(scope: unknown[], index: number, actor?: string) {
   if (actor) scope.push({ actor })
   if (index) scope.push(index)
   return 'ic003-' + (await sha256Hex(new TextEncoder().encode(JSON.stringify(scope))))
@@ -282,7 +334,7 @@ export async function saveNodeText(run: NodeRun, previous: NodeResult[]) {
   if (!saved.ok) throw new Error(saved.error.message)
 }
 
-async function visionActor(run: NodeRun) {
+async function visionActor(run: Pick<NodeRun, 'projectId'>) {
   if (!run.projectId) throw new Error('请选择图片所在的可写项目')
   const reply = await requestImageJson('/api/auth/get-session')
   const id = reply.ok && field(asRecord(reply.payload.user)?.id)

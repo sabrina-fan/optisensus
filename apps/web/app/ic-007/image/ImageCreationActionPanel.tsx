@@ -11,6 +11,7 @@ function generateLabel(controller: ImageCreationController): string {
 
 function generateDisabled(controller: ImageCreationController): boolean {
   return (
+    controller.system.value === undefined ||
     !controller.canWrite ||
     controller.busy ||
     !controller.hydrated ||
@@ -32,6 +33,15 @@ export function ImageCreationActionPanel({ controller }: { controller: ImageCrea
       <p className={styles.fieldHint}>
         提示词、参考图、比例和数量随每次请求保留；非法数量、缺失提示词或不属于当前项目的参考图会在派发前拦截。
       </p>
+      {controller.system.error ? <p role="alert">{controller.system.error}</p> : null}
+      {controller.preview ? (
+        <div>
+          下发文本
+          <p data-testid="image-wire-prompt" className={styles.snapshotPrompt}>
+            {controller.preview}
+          </p>
+        </div>
+      ) : null}
       {controller.splitPlan ? (
         <SplitPlan controller={controller} />
       ) : (

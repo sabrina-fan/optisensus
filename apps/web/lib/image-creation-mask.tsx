@@ -1,9 +1,20 @@
 'use client'
 import { useMemo, useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
-import { readEditImage, type EditTarget, type EditSource, type ImageEdit } from './image-creation-edit.ts'
+import {
+  markedPrompt,
+  readEditImage,
+  type EditTarget,
+  type EditSource,
+  type ImageEdit,
+} from './image-creation-edit.ts'
 import styles from './image-creation-mask.module.css'
 
-type Props = { target: EditTarget; disabled: boolean; onConfirm: (edit: ImageEdit) => Promise<void> }
+type Props = {
+  system?: string | undefined
+  target: EditTarget
+  disabled: boolean
+  onConfirm: (edit: ImageEdit) => Promise<void>
+}
 type Point = { x: number; y: number }
 
 function surface(width: number, height: number) {
@@ -89,6 +100,7 @@ function MaskForm({
   target,
   disabled,
   onConfirm,
+  system,
   close,
 }: Props & { image: ImageBitmap; close: () => void }) {
   const brush = useBrush(image)
@@ -115,6 +127,7 @@ function MaskForm({
         修改要求
         <textarea rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       </label>
+      {system && prompt.trim() ? <p className={styles.prompt}>{markedPrompt(prompt, system)}</p> : null}
       <small>
         仅上传蓝色标记图 · {target.profileKey} v{target.configVersion} · {target.aspectRatio} · 1 张 ·
         使用工作空间预算

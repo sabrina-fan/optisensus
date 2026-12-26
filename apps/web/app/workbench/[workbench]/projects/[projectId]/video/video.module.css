@@ -507,3 +507,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.wirePrompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -1,3 +1,4 @@
+import { prefixedPrompt } from '../../../lib/ic-generation-prompt.ts'
 import type { EditTarget } from '../../../lib/image-creation-edit.ts'
 import { ImageEditPreview } from '../../../lib/image-creation-mask.tsx'
 import { useState } from 'react'
@@ -5,8 +6,10 @@ import styles from './CanvasArchive.module.css'
 
 export function CanvasAngle({
   target,
+  system,
   submit,
 }: {
+  system: string
   target: EditTarget
   submit: (prompt: string, title: string) => void
 }) {
@@ -49,7 +52,7 @@ export function CanvasAngle({
           广角
         </label>
       </div>
-      <p className={styles.status}>{prompt}</p>
+      <p className={styles.status}>{prefixedPrompt(prompt, system)}</p>
       <div className={styles.inlineControls}>
         <button type="button" className={styles.button} onClick={() => setOpen(false)}>
           取消

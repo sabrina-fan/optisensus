@@ -8,7 +8,8 @@ import {
 } from '../../../lib/image-creation-edit.ts'
 import { useRef, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { collectImageGeneration, submitImageGeneration } from '../../../lib/image-creation-client.ts'
-import { validateImageCreation } from '../../../lib/image-creation-model.ts'
+import { useIcGenerationPrompt } from '../../../lib/use-ic-generation-prompt.ts'
+import { imagePrompt, validateImageCreation } from '../../../lib/image-creation-model.ts'
 import type {
   ImageCreationAsset,
   ImageCreationDraft,
@@ -32,6 +33,7 @@ export type ImageGenerationBindings = {
   capabilities: readonly ImageProfile[]
   assets: readonly ImageCreationAsset[]
   storeTask: StoreTask
+  system: ReturnType<typeof useIcGenerationPrompt>
   setAction: SetAction
   reloadAssets: () => Promise<void>
 }
@@ -75,13 +77,9 @@ function rejectedCollectTask(task: ImageCreationTask, error: NonNullable<ImageCr
   }
 }
 
-async function runSubmit(
-  bindings: ImageGenerationBindings,
-  spec: SubmitSpec,
-  message: string,
-): Promise<ImageCreationTask> {
-  bindings.setAction(idleWorking(message))
-  if (spec.snapshot.configVersion !== undefined) {
+function reserveSubmission(bindings: ImageGenerationBindings, spec: SubmitSpec) {
+  const configured = !spec.previousKey && bindings.system.value
+  if (spec.snapshot.configVersion !== undefined || configured) {
     const createdAt = spec.createdAt ?? new Date().toISOString()
     const reservation: ImageCreationTask = {
       id: spec.taskId,
@@ -92,10 +90,19 @@ async function runSubmit(
       status: 'uncertain',
       registered: [],
     }
-    if (spec.snapshot.split)
+    if (spec.snapshot.split || configured)
       reserveImagePart(bindings.workspaceId, bindings.projectId, reservation, spec.previousKey)
     bindings.storeTask(reservation)
   }
+}
+async function runSubmit(
+  bindings: ImageGenerationBindings,
+  spec: SubmitSpec,
+  message: string,
+): Promise<ImageCreationTask> {
+  bindings.setAction(idleWorking(message))
+  if (!spec.previousKey) await bindings.system.verify()
+  reserveSubmission(bindings, spec)
   const result = await submitImageGeneration({
     workspaceId: bindings.workspaceId,
     projectId: bindings.projectId,
@@ -133,7 +140,13 @@ function startGenerate(
     bound.setAction(blockedStatus('IMAGE_READONLY', '当前账号不可写入该项目，无法派发生成'))
     return
   }
-  const validation = validateImageCreation(bound.draft, bound.capabilities, bound.assets)
+  if (bound.system.value === undefined) {
+    bound.setAction(
+      blockedStatus('IMAGE_SYSTEM_PROMPT_UNAVAILABLE', bound.system.error ?? '正在读取系统提示词，请稍候'),
+    )
+    return
+  }
+  const validation = validateImageCreation(bound.draft, bound.capabilities, bound.assets, bound.system.value)
   if (!validation.ok) {
     bound.setAction(blockedStatus(validation.error.code, validation.error.message))
     return
@@ -149,7 +162,7 @@ function startGenerate(
     bound,
     { taskId, idempotencyKey, snapshot: validation.request },
     '正在经统一模型网关生成图片…',
-  )
+  ).catch((e: Error) => bound.setAction(blockedStatus('IMAGE_REQUEST_BLOCKED', e.message)))
 }
 
 async function collectTask(bound: ImageGenerationBindings, task: ImageCreationTask): Promise<void> {
@@ -209,14 +222,14 @@ function useSplit(bound: ImageGenerationBindings) {
   const live = useRef('')
   const running = useRef(false)
   useEffect(() => {
-    live.current = bound.projectId
+    live.current = JSON.stringify([bound.workspaceId, bound.projectId])
     return () => {
       live.current = ''
     }
-  }, [bound.projectId])
+  }, [bound.workspaceId, bound.projectId])
   useEffect(() => {
     setPlan(undefined)
-  }, [bound.draft, bound.projectId, bound.capabilities])
+  }, [bound.draft, bound.workspaceId, bound.projectId, bound.capabilities, bound.system.value])
   async function confirm() {
     if (!plan || running.current || !bound.canWrite) return
     running.current = true
@@ -226,7 +239,7 @@ function useSplit(bound: ImageGenerationBindings) {
       const status = await generateSplit({
         ...bound,
         ...plan,
-        active: () => live.current === bound.projectId,
+        active: () => live.current === JSON.stringify([bound.workspaceId, bound.projectId]),
         submit: (snapshot, message) =>
           runSubmit(
             bound,
@@ -234,7 +247,7 @@ function useSplit(bound: ImageGenerationBindings) {
             message,
           ),
       })
-      if (live.current === bound.projectId) {
+      if (live.current === JSON.stringify([bound.workspaceId, bound.projectId])) {
         bound.setAction(status)
         void bound.reloadAssets()
       }
@@ -250,18 +263,22 @@ function useSplit(bound: ImageGenerationBindings) {
   }
 }
 
-export function useImageGenerationActions(bindings: Omit<ImageGenerationBindings, 'setAction'>) {
+export function useImageGenerationActions(bindings: Omit<ImageGenerationBindings, 'setAction' | 'system'>) {
   const [action, setAction] = useState<ImageActionStatus>({ state: 'idle', code: '', message: '' })
-  const bound: ImageGenerationBindings = { ...bindings, setAction }
+  const system = useIcGenerationPrompt(bindings.workspaceId, 'image')
+  const bound: ImageGenerationBindings = { ...bindings, setAction, system }
   const split = useSplit(bound)
   return {
     action,
+    system,
+    preview: system.value ? imagePrompt(bindings.draft, system.value) : '',
     async handleEdit(target: EditTarget, edit: ImageEdit) {
       if (!bound.canWrite || target.projectId !== bound.projectId || target.workspaceId !== bound.workspaceId)
         throw new Error('项目不可写')
       setAction(idleWorking('正在登记标记图…'))
       try {
-        const snapshot = await prepareImageEdit(target, edit)
+        await system.verify()
+        const snapshot = await prepareImageEdit(target, edit, system.value)
         await runSubmit(
           bound,
           { taskId: nextLocalId('task'), idempotencyKey: nextLocalId('idem'), snapshot },

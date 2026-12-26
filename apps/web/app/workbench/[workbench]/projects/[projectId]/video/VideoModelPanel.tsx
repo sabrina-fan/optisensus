@@ -19,6 +19,7 @@ import {
 import styles from './video.module.css'
 
 type ModelFormCallbacks = {
+  wire: import('./video-workspace-types.ts').VideoWorkspaceController['wire']
   onCameraChange: (camera: NonNullable<VideoFormDraft['camera']>) => void
   onParameterChange: (name: string, value: string | boolean) => void
   onAspectRatioChange: (value: string) => void
@@ -327,11 +328,17 @@ function ModelForm({
         disabled={disabled}
         callbacks={callbacks}
       />
+      {callbacks.wire.error ? <p role="alert">{callbacks.wire.error}</p> : null}
+      {callbacks.wire.preview ? (
+        <div>
+          下发文本<p className={styles.wirePrompt}>{callbacks.wire.preview}</p>
+        </div>
+      ) : null}
       <FormErrors errors={formErrors} />
       <SubmitActions
         available={policy.profile.available}
         busy={busy}
-        disabled={disabled}
+        disabled={disabled || !callbacks.wire.ready}
         onSubmit={callbacks.onSubmit}
       />
     </>

@@ -5,6 +5,7 @@ import { collectImageGeneration, submitImageGeneration } from '../../../lib/imag
 import {
   verifyEditRetry,
   prepareImageEdit,
+  editPrompt,
   type EditTarget,
   type ImageEdit,
 } from '../../../lib/image-creation-edit.ts'
@@ -52,7 +53,7 @@ async function save(
   return result.value
 }
 
-function childNode(source: CanvasNode, request: Request, title: string): CanvasNode {
+function childNode(source: CanvasNode, request: Request, title: string, prompt: string): CanvasNode {
   return {
     id: request.taskId,
     type: 'image',
@@ -66,7 +67,7 @@ function childNode(source: CanvasNode, request: Request, title: string): CanvasN
     ],
     metadata: {
       status: 'loading',
-      prompt: request.snapshot.prompt,
+      prompt,
       imageEdit: request,
       aspectRatio: request.snapshot.aspectRatio,
     },
@@ -81,16 +82,18 @@ export async function beginEdit(
   canvas: CanvasProject,
   source: CanvasNode,
   target: EditTarget,
-  edit: ImageEdit,
-  title: string,
+  edit: ImageEdit & { title: string },
+  system: { value: string | undefined; verify: () => Promise<void> },
 ) {
   const port = source.ports.find(
     (p) => p.direction === 'output' && (p.mediaType === 'image' || p.mediaType === 'any'),
   )
   if (!port) throw new Error('原图缺少图片输出端口')
-  const snapshot = await prepareImageEdit(target, edit)
+  await system.verify()
+  const snapshot = await prepareImageEdit(target, edit, system.value)
+  await system.verify()
   const task = newTask(target.projectId, snapshot)
-  const child = childNode(source, task, title)
+  const child = childNode(source, task, edit.title, editPrompt(edit))
   const edge = {
     id: crypto.randomUUID(),
     fromNodeId: source.id,

@@ -1,3 +1,5 @@
+import { asRecord } from '../../../lib/identity-client.ts'
+import { prefixedPrompt } from '../../../lib/ic-generation-prompt.ts'
 import { applyCameraPrompt, parseCameraControl } from '../../../lib/camera/camera-control.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { field, type planNode } from './canvas-node-plan.ts'
@@ -75,12 +77,12 @@ function cameraDirection(prompt: string, value: unknown) {
   return applyCameraPrompt(prompt, control.value)
 }
 
-function visual(plan: Plan, meta: Meta, profile: Profile) {
+function visual(plan: Plan, meta: Meta, profile: Profile, system: string) {
   const { kind, prompt, references } = plan
   if (!['image', 'video'].includes(kind)) throw new Error('不支持的生成模式')
   if (kind === 'image' && references.some((r) => r.role !== 'reference'))
     throw new Error('图片生成只支持图片参考')
-  const parameters: Meta = { prompt: cameraDirection(prompt, meta.cameraControl) }
+  const parameters: Meta = { prompt: prefixedPrompt(cameraDirection(prompt, meta.cameraControl), system) }
   if (kind === 'video') videoParameters(parameters, meta, profile)
   else if (meta.quality) parameters.quality = field(meta.quality)
   const count = Number(meta.count ?? 1)
@@ -119,7 +121,7 @@ export function nodeRequest(
     return { model: { ...model, parameters }, synthesis }
   }
   const settings = kind === 'video' ? videoSettings(meta, options, profile) : meta
-  return { ...model, ...visual(plan, settings, profile) }
+  return { ...model, ...visual(plan, settings, profile, systemPrompt) }
 }
 
 function seedanceSize(meta: Meta, parameters: Meta, refs: Plan['references'], count: number) {
@@ -277,4 +279,20 @@ function textRequest({ prompt, references }: Plan, profile: Profile, system: str
   if (new TextEncoder().encode(system + prompt).length > 128 * 1024)
     throw new Error('看图文本总长不能超过 128 KiB')
   return { ...request, references: references.map(visionReference) }
+}
+
+export function describeRequest(body: Record<string, unknown>) {
+  const speech = asRecord(body.synthesis)
+  if (speech) return '音色 ' + field(speech.voice) + ' · 语速 ' + Number(speech.rate)
+  if (!body.kind) return ''
+  const parameters = asRecord(body.parameters)
+  const duration = parameters?.durationSec ?? parameters?.duration
+  return [
+    field(body.aspectRatio),
+    field(body.resolution),
+    Number(body.count) + ' 份',
+    duration ? Number(duration) + ' 秒' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }

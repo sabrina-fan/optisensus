@@ -1,3 +1,4 @@
+import { prefixedPrompt } from './ic-generation-prompt.ts'
 import { applyCameraPrompt } from './camera/camera-control.ts'
 import {
   buildMemberParameters,
@@ -233,18 +234,24 @@ function validateCount(policy: VideoModelPolicy, count: number, errors: string[]
   if (!valid) errors.push(`生成数量需在 1 到 ${policy.maxCount} 之间`)
 }
 
+export function videoPrompt(draft: VideoFormDraft, system: string) {
+  const subject = typeof draft.parameterValues.prompt === 'string' ? draft.parameterValues.prompt.trim() : ''
+  const prompt = applyCameraPrompt(subject, draft.camera)
+  return prompt ? prefixedPrompt(prompt, system) : ''
+}
+
 function validateDraftParameters(
   policy: VideoModelPolicy,
   draft: VideoFormDraft,
   errors: string[],
+  system: string,
 ): Record<string, unknown> | undefined {
   if (!policy.profile.available) {
     errors.push(`模型不可用：${unavailableReasonLabel(policy.profile.unavailableReason)}`)
   }
   const values = { ...draft.parameterValues }
-  if (draft.camera?.enabled && policy.profile.parameters.prompt?.type === 'string') {
-    const subject = typeof values.prompt === 'string' ? values.prompt.trim() : ''
-    values.prompt = applyCameraPrompt(subject, draft.camera)
+  if ((system || draft.camera?.enabled) && policy.profile.parameters.prompt?.type === 'string') {
+    values.prompt = videoPrompt(draft, system)
   }
   if (policy.profile.parameters.aspectRatio !== undefined) {
     values.aspectRatio = draft.aspectRatio
@@ -261,9 +268,10 @@ export function validateVideoDraft(
   draft: VideoFormDraft,
   assets: readonly VideoAsset[],
   idempotencyKey: string,
+  system = '',
 ): VideoDraftValidation {
   const errors: string[] = []
-  const parameters = validateDraftParameters(policy, draft, errors)
+  const parameters = validateDraftParameters(policy, draft, errors, system)
   const references = validateReferences(policy, draft, assets, errors)
   if (errors.length > 0 || parameters === undefined) {
     return { ok: false, errors: errors.length > 0 ? errors : ['生成参数不合法'] }

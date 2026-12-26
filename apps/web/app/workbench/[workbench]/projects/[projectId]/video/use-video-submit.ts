@@ -6,7 +6,8 @@ import {
   videoClientErrorOf,
   videoFailureInfoOf,
 } from '../../../../../../lib/video-generation-client.ts'
-import { validateVideoDraft } from '../../../../../../lib/video-generation-model.ts'
+import { useIcGenerationPrompt } from '../../../../../../lib/use-ic-generation-prompt.ts'
+import { videoPrompt, validateVideoDraft } from '../../../../../../lib/video-generation-model.ts'
 import {
   applyVideoSubmitFailure,
   createSubmittingTask,
@@ -22,7 +23,48 @@ import type { VideoTaskStore } from './use-video-task-store.ts'
 
 export type VideoSubmitAction = {
   submit: () => Promise<void>
-  publicState: Pick<VideoWorkspaceController, 'submit'>
+  publicState: Pick<VideoWorkspaceController, 'submit' | 'wire'>
+}
+
+async function verifyVideo(
+  { workspaceId, projectId }: VideoSession,
+  body: Parameters<typeof preflightVideoGeneration>[2],
+  version: number,
+  verify: () => Promise<void>,
+) {
+  await verify()
+  const plan = await preflightVideoGeneration(workspaceId, projectId, body)
+  if (
+    plan.profileKey !== body.profileKey ||
+    plan.configVersion !== version ||
+    plan.parameters.prompt !== body.parameters.prompt
+  )
+    throw new Error('预检模型版本或提示词不匹配，请刷新')
+  await verify()
+}
+function wirePreview(
+  draft: VideoCatalog['draft'],
+  selectedPolicy: VideoCatalog['selectedPolicy'],
+  system: ReturnType<typeof useIcGenerationPrompt>,
+) {
+  const hasPrompt = selectedPolicy?.profile.parameters.prompt?.type === 'string'
+  return {
+    ready: system.value !== undefined,
+    error: system.error,
+    preview: hasPrompt && draft && system.value ? videoPrompt(draft, system.value) : '',
+  }
+}
+
+function rejectUnreadySubmit(
+  system: ReturnType<typeof useIcGenerationPrompt>,
+  form: VideoFormState,
+  session: VideoSession,
+) {
+  if (system.value !== undefined) return false
+  const message = system.error ?? '正在读取系统提示词，请稍候'
+  form.setFormErrors([message])
+  session.setNotice({ tone: 'error', text: message })
+  return true
 }
 
 export function useVideoSubmit(
@@ -33,6 +75,8 @@ export function useVideoSubmit(
 ): VideoSubmitAction {
   const { workspaceId, projectId, canWrite, busyKey, setBusyKey, setNotice } = session
   const { draft, selectedPolicy, assets, reloadAssets } = catalog
+  const system = useIcGenerationPrompt(workspaceId, 'video')
+  const wire = wirePreview(draft, selectedPolicy, system)
   const { setFormErrors } = form
   const { tasksRef, persistTasks, replaceTask } = store
   const finish = (taskId: string, result: VideoSubmitResult) =>
@@ -44,8 +88,9 @@ export function useVideoSubmit(
   }
   const submit = async (): Promise<void> => {
     if (!canWrite || draft === null || selectedPolicy === undefined || busyKey !== null) return
+    if (rejectUnreadySubmit(system, form, session)) return
     const idempotencyKey = newVideoIdempotencyKey()
-    const validation = validateVideoDraft(selectedPolicy, draft, assets, idempotencyKey)
+    const validation = validateVideoDraft(selectedPolicy, draft, assets, idempotencyKey, system.value)
     if (!validation.ok) {
       setFormErrors(validation.errors)
       setNotice(null)
@@ -56,7 +101,7 @@ export function useVideoSubmit(
     setBusyKey('submit')
     let taskId: string | null = null
     try {
-      await preflightVideoGeneration(workspaceId, projectId, validation.body)
+      await verifyVideo(session, validation.body, selectedPolicy.profile.configVersion, system.verify)
       const task = createSubmittingTask({
         request: validation.body,
         profileDisplayName: selectedPolicy.profile.displayName,
@@ -78,5 +123,5 @@ export function useVideoSubmit(
       setBusyKey(null)
     }
   }
-  return { submit, publicState: { submit } }
+  return { submit, publicState: { submit, wire } }
 }
