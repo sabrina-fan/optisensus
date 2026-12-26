@@ -5,7 +5,7 @@ import {
   referenceHistoryLabel,
   referenceResultSummary,
   referenceStatusLabel,
-  REFERENCE_ROLE_LABELS,
+  referenceRoleLabel,
 } from '../../../../../../lib/jm-reference-form.ts'
 import type {
   ReferenceCropDraft,
@@ -42,7 +42,7 @@ type RoleCardProps = {
 }
 
 function RoleCardHeader({ role, view }: { role: ReferenceRole; view: ReferenceView | null }) {
-  const label = REFERENCE_ROLE_LABELS[role]
+  const label = referenceRoleLabel(role)
   const statusClass = view?.status === 'removed' ? styles.dangerBadge : view ? styles.okBadge : styles.badge
   return (
     <div className={styles.subHead}>
@@ -60,7 +60,7 @@ function RoleCardHeader({ role, view }: { role: ReferenceRole; view: ReferenceVi
 }
 
 function RoleCardMetadata({ role, view }: { role: ReferenceRole; view: ReferenceView | null }) {
-  const label = REFERENCE_ROLE_LABELS[role]
+  const label = referenceRoleLabel(role)
   if (!view) {
     return <p className={styles.metaText}>尚未绑定{label}参考素材。</p>
   }
@@ -127,7 +127,7 @@ function RoleFileActions(props: {
   onUpload: () => void
 }) {
   const { role, disabled, file, onFileChange, onUpload } = props
-  const label = REFERENCE_ROLE_LABELS[role]
+  const label = referenceRoleLabel(role)
   return (
     <div className={styles.actions}>
       <label className={styles.field}>
@@ -174,7 +174,7 @@ function RoleBindActions(props: {
   onPreview: () => void
 }) {
   const { role, view, disabled, attachVersion, onAttachVersionChange, onAttach, onRemove, onPreview } = props
-  const label = REFERENCE_ROLE_LABELS[role]
+  const label = referenceRoleLabel(role)
   const active = view !== null && view.status === 'active'
   return (
     <div className={styles.actions}>
@@ -222,7 +222,7 @@ function RoleBindActions(props: {
 
 function RolePreviewMedia(props: { role: ReferenceRole; kind: ReferenceMediaKind; previewUrl: string }) {
   const { role, kind, previewUrl } = props
-  const label = REFERENCE_ROLE_LABELS[role]
+  const label = referenceRoleLabel(role)
   if (kind === 'video') {
     return (
       <video

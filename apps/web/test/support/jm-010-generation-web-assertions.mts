@@ -122,7 +122,7 @@ export function assertSecondAttemptPayload(attempt2: JmGenerationAttempt): void 
   assert.equal(attempt2.artifact.height, 864)
   assert.deepEqual(
     attempt2.references.map((reference) => reference.label),
-    ['person', 'voice', 'tail_frame'],
+    ['person', 'tail_frame', 'voice'],
   )
 }
 
@@ -137,7 +137,7 @@ export async function assertSecondGeneratedPanel(page: Page, attempt2: JmGenerat
   await expect(artifact2).toHaveAttribute('data-platform-version-id', attempt2.artifact!.platformVersionId)
   await expect(page.getByTestId('narration-generation-references-2')).toHaveAttribute(
     'data-reference-labels',
-    'person,voice,tail_frame',
+    'person,tail_frame,voice',
   )
   await expect(page.getByTestId('narration-generation-notice')).toContainText('第2段生成完成')
   await expect(page.getByTestId('narration-generation-notice')).toContainText('480p')

@@ -217,17 +217,21 @@ function assertSecondAttempt(attempt2: GenerationAttemptView, tail: TailFrameVie
     attempt2.references.map((reference) => [reference.role, reference.label]),
     [
       ['reference', 'person'],
-      ['audio_reference', 'voice'],
       ['reference', 'tail_frame'],
+      ['audio_reference', 'voice'],
     ],
   )
-  const tailRef = attempt2.references[2]!
+  const tailRef = attempt2.references[1]!
   assert.equal(tailRef.digest, tail.cache!.image_sha256)
   assert.equal(tailRef.mediaType, 'image/png')
   assert.ok(tailRef.platformVersionId.length > 0)
 }
 
-function assertSecondInvocation(base: GenerationBase, tail: TailFrameView): void {
+function assertSecondInvocation(
+  base: GenerationBase,
+  tail: TailFrameView,
+  attempt2: GenerationAttemptView,
+): void {
   assert.equal(submitOperations(base), 2)
   const submitBody2 = invocationSubmitBodies(base)[1]!
   assert.equal(submitBody2.profileKey, GENERATION_PROFILE)
@@ -240,9 +244,11 @@ function assertSecondInvocation(base: GenerationBase, tail: TailFrameView): void
   }
   assert.equal(generation2.generation.resolution, '480p')
   assert.equal(generation2.generation.references.length, 3)
-  assert.equal(generation2.generation.references[2]!.role, 'reference')
-  assert.equal(generation2.generation.references[2]!.sample.digest, tail.cache!.image_sha256)
-  assert.equal(generation2.generation.references[2]!.sample.mediaType, 'image/png')
+  assert.equal(generation2.generation.references[1]!.role, 'reference')
+  assert.equal(generation2.generation.references[2]!.role, 'audio_reference')
+  assert.equal(generation2.generation.references[2]!.sample.digest, attempt2.references[2]!.digest)
+  assert.equal(generation2.generation.references[1]!.sample.digest, tail.cache!.image_sha256)
+  assert.equal(generation2.generation.references[1]!.sample.mediaType, 'image/png')
   assert.equal(
     generation2.generation.references.some((reference) => reference.role === 'first_frame'),
     false,
@@ -257,7 +263,7 @@ async function submitSecondNarration(
   assert.equal(submitted2.replayed, false)
   const attempt2 = submitted2.attempt!
   assertSecondAttempt(attempt2, tail)
-  assertSecondInvocation(base, tail)
+  assertSecondInvocation(base, tail, attempt2)
   const budget2 = await readBudget(base)
   assertLatestSettled(budget2, 2, {
     resolution: '480p',

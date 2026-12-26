@@ -16,12 +16,7 @@ import {
 import { parseManualSegmentsBody, parseVersionBody } from './jm/planning-policy.js'
 import { parseJm, parseReadGrantBody } from './jm/policy.js'
 import { deleteTaskRoute, listTaskTrashRoute, purgeTaskRoute, restoreTaskRoute } from './jm/recycle.routes.js'
-import {
-  JM_TOUR_LOCKED_MESSAGE,
-  buildTourTaskUpdate,
-  prepareTourCreate,
-  taskLocked,
-} from './jm/tour-task.ops.js'
+import { JM_TOUR_LOCKED_MESSAGE, buildTourTaskUpdate, taskLocked } from './jm/tour-task.ops.js'
 import {
   JM_CALIBRATE_LOCKED_MESSAGE,
   JM_LOCKED_MESSAGE,
@@ -71,19 +66,10 @@ export class JmNarrationService {
         modelParameters: input.modelParameters,
       })
       const timing = createTiming(input)
-      const tour = prepareTourCreate({
-        kind: input.kind,
-        script: input.script,
-        speed: input.speed,
-        ...(input.tourSettingsRaw === undefined ? {} : { tourSettingsRaw: input.tourSettingsRaw }),
-        segments: timing.segments,
-      })
       const created = await createTaskRecord(deps, context, {
         ...input,
         ...timing,
         ...selection,
-        segments: tour.segments,
-        tourSettings: tour.tourSettings,
       })
       const outcome = await applyDefaultLibrary(deps, context, created)
       this.access.audit(action, context, {

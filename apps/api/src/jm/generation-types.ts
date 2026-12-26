@@ -31,6 +31,7 @@ type JmGenerationReferenceLabel =
   | 'tail_frame'
   | 'previous_segment'
   | 'product'
+  | 'location'
   | 'wardrobe'
   | 'first_segment_wardrobe'
 

@@ -270,6 +270,7 @@ export async function referenceStateResponse(
     references: {
       person: byRole('person'),
       product: byRole('product'),
+      ...(task.kind === 'tour' ? { location: byRole('location') } : {}),
       wardrobe: byRole('wardrobe'),
     },
     first_segment_wardrobe: await firstSegmentWardrobeState(store, task, scope),

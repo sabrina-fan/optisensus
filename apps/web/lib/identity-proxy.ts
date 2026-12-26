@@ -194,7 +194,9 @@ function responseHeaders(kind: ProxyKind, upstream: Response): Headers {
 }
 
 function isNarrationPromptsPath(pathname: string): boolean {
-  return /\/jm\/tasks\/[^/]+\/prompts$/u.test(pathname)
+  return /^\/api\/workbench\/workspaces\/[^/]+\/workbenches\/jm\/projects\/[^/]+\/jm\/tasks\/[^/]+\/(?:prompts|tour(?:\/(?:history|optimize))?)$/u.test(
+    pathname,
+  )
 }
 
 function isNarrationDraftPath(pathname: string): boolean {

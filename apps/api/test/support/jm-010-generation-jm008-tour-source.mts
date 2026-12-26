@@ -87,6 +87,8 @@ async function replaceFirstTourSegment(
     [
       ['reference', 'person'],
       ['audio_reference', 'voice'],
+      ['reference', 'product'],
+      ['reference', 'location'],
     ],
   )
   assert.equal(submitOperations(base), 2)
@@ -223,16 +225,18 @@ function assertFinalTourReferences(
     attempt.references.map((reference) => [reference.role, reference.label]),
     [
       ['reference', 'person'],
-      ['reference', 'product'],
-      ['reference', 'wardrobe'],
       ['audio_reference', 'voice'],
+      ['reference', 'product'],
+      ['reference', 'location'],
       ['reference', 'first_segment_wardrobe'],
-      ['reference', 'previous_segment'],
     ],
   )
   assertProcessedReference(attemptReference(attempt, 'person'), refs.person.processed, 1)
   assertProcessedReference(attemptReference(attempt, 'product'), refs.product.processed, 1)
-  assertProcessedReference(attemptReference(attempt, 'wardrobe'), refs.wardrobe.processed, 1)
+  assertProcessedReference(attemptReference(attempt, 'location'), refs.location.processed, 1)
+  assert.ok(
+    !attempt.references.some((r) => r.platformVersionId === refs.wardrobe.processed.platform_version_id),
+  )
   const extraction = newExtraction.extraction
   const firstWardrobe = attemptReference(attempt, 'first_segment_wardrobe')
   assert.equal(firstWardrobe.platformVersionId, extraction.platform_version_id)
@@ -242,14 +246,12 @@ function assertFinalTourReferences(
   assert.equal(firstWardrobe.holderId, `jm-wardrobe:${String(extraction.id)}`)
   assert.equal(firstWardrobe.sourceVersionId, replaceAttempt.artifact!.platformVersionId)
   assert.equal(firstWardrobe.cropVersion, extraction.crop_version)
-  const previous = attemptReference(attempt, 'previous_segment')
-  assert.equal(previous.platformVersionId, replaceAttempt.artifact!.platformVersionId)
-  assert.equal(previous.digest, replaceAttempt.artifact!.digest)
-  assert.equal(previous.mediaType, 'video/mp4')
-  assert.equal(previous.segmentIndex, 1)
+  assert.ok(
+    !attempt.references.some((r) => r.platformVersionId === replaceAttempt.artifact!.platformVersionId),
+  )
   assert.ok(attempt.continuity)
   assert.equal(attempt.continuity.sameOutfit, true)
-  assert.equal(attempt.continuity.referenceIncluded, true)
+  assert.equal(attempt.continuity.referenceIncluded, false)
   assert.equal(attempt.continuity.previousVersionId, replaceAttempt.versionId)
 }
 
@@ -264,7 +266,7 @@ function assertFinalRequestMatches(base: GenerationBase, attempt: GenerationAtte
     }
   ).generation
   assert.equal(generation.resolution, '480p')
-  assert.equal(generation.references.length, 6)
+  assert.equal(generation.references.length, 5)
   assert.deepEqual(
     generation.references,
     attempt.references.map((reference) => ({

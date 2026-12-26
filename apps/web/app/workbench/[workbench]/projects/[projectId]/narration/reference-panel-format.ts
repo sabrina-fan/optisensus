@@ -9,7 +9,7 @@ import type {
 
 export const REFERENCE_ROLES: readonly ReferenceRole[] = ['person', 'product', 'wardrobe']
 
-export type TrimRole = 'person' | 'product'
+export type TrimRole = Exclude<ReferenceRole, 'wardrobe'>
 
 export function processedSummary(processed: ReferenceProcessed): string {
   const media = processed.kind === 'video' ? '视频' : '图片'

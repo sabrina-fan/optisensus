@@ -196,16 +196,18 @@ function assertSecondTourReferences(
     attempt.references.map((reference) => [reference.role, reference.label]),
     [
       ['reference', 'person'],
-      ['reference', 'product'],
-      ['reference', 'wardrobe'],
       ['audio_reference', 'voice'],
+      ['reference', 'product'],
+      ['reference', 'location'],
       ['reference', 'first_segment_wardrobe'],
-      ['reference', 'previous_segment'],
     ],
   )
   assertProcessedReference(attemptReference(attempt, 'person'), refs.person.processed, 1)
   assertProcessedReference(attemptReference(attempt, 'product'), refs.product.processed, 1)
-  assertProcessedReference(attemptReference(attempt, 'wardrobe'), refs.wardrobe.processed, 1)
+  assertProcessedReference(attemptReference(attempt, 'location'), refs.location.processed, 1)
+  assert.ok(
+    !attempt.references.some((r) => r.platformVersionId === refs.wardrobe.processed.platform_version_id),
+  )
   const firstWardrobe = attemptReference(attempt, 'first_segment_wardrobe')
   const extraction = wardrobe.extraction
   assert.equal(firstWardrobe.platformVersionId, extraction.platform_version_id)
@@ -215,14 +217,10 @@ function assertSecondTourReferences(
   assert.equal(firstWardrobe.holderId, `jm-wardrobe:${String(extraction.id)}`)
   assert.equal(firstWardrobe.sourceVersionId, tour1.artifact!.platformVersionId)
   assert.equal(firstWardrobe.cropVersion, extraction.crop_version)
-  const previous = attemptReference(attempt, 'previous_segment')
-  assert.equal(previous.platformVersionId, tour1.artifact!.platformVersionId)
-  assert.equal(previous.digest, tour1.artifact!.digest)
-  assert.equal(previous.mediaType, 'video/mp4')
-  assert.equal(previous.segmentIndex, 1)
+  assert.ok(!attempt.references.some((r) => r.platformVersionId === tour1.artifact!.platformVersionId))
   assert.ok(attempt.continuity)
   assert.equal(attempt.continuity.sameOutfit, true)
-  assert.equal(attempt.continuity.referenceIncluded, true)
+  assert.equal(attempt.continuity.referenceIncluded, false)
   assert.equal(attempt.continuity.previousSegmentIndex, 1)
   assert.equal(attempt.continuity.previousVersionId, tour1.versionId)
 }
@@ -261,7 +259,7 @@ async function generateSecondTour(
   assert.equal(response.replayed, false)
   const attempt = response.attempt!
   assertSecondTourReferences(attempt, refs, tour1, wardrobe)
-  assert.equal(attempt.references.length, 6)
+  assert.equal(attempt.references.length, 5)
   assertRequestMatchesAttempt(base, attempt)
   const task = await currentTask(base)
   const requestRefs = (
@@ -305,32 +303,23 @@ async function submitOutfitChangeTour(
     attempt.references.map((reference) => [reference.role, reference.label]),
     [
       ['reference', 'person'],
-      ['reference', 'product'],
       ['audio_reference', 'voice'],
+      ['reference', 'product'],
+      ['reference', 'location'],
     ],
   )
   assertProcessedReference(attemptReference(attempt, 'person'), refs.person.processed, 1)
   assertProcessedReference(attemptReference(attempt, 'product'), refs.product.processed, 1)
-  assert.equal(
-    attempt.references.some((reference) => reference.label === 'wardrobe'),
-    false,
-  )
-  assert.equal(
-    attempt.references.some((reference) => reference.label === 'first_segment_wardrobe'),
-    false,
-  )
-  assert.equal(
-    attempt.references.some((reference) => reference.label === 'previous_segment'),
-    false,
-  )
-  assert.ok(attempt.prompt.includes('【换装】'))
-  assert.ok(attempt.prompt.includes('深蓝色工装'))
+  assert.ok(!attempt.references.some((r) => r.platformVersionId === tour2.artifact!.platformVersionId))
+  assert.ok(attempt.prompt.includes('本段唯一服装：深蓝色工装。'))
+  assert.ok(!attempt.prompt.includes('【跨段服装】'))
   assert.ok(attempt.continuity)
   assert.equal(attempt.continuity.sameOutfit, false)
   assert.equal(attempt.continuity.referenceIncluded, false)
   assert.equal(attempt.continuity.previousSegmentIndex, 2)
   assert.equal(attempt.continuity.previousVersionId, tour2.versionId)
-  assert.equal(attempt.references.length, 3)
+  assert.equal(attempt.references.length, 4)
+  assertProcessedReference(attemptReference(attempt, 'location'), refs.location.processed, 1)
   assertRequestMatchesAttempt(base, attempt)
   const requestRefs = (
     invocationSubmitBodies(base).at(-1)!.input as {

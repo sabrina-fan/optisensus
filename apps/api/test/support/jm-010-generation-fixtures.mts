@@ -52,6 +52,7 @@ export {
 } from './jm-010-generation-http-helpers.mts'
 
 export const GENERATION_PROFILE = 'video-generation'
+const TOUR_PROFILE = 'video-generation-tour'
 export const GENERATION_ASYNC_PROFILE = 'video-async'
 export const GENERATION_NO_CANCEL_PROFILE = 'video-no-cancel'
 export const GENERATION_TOKENS_ONLY_PROFILE = 'video-tokens-only'
@@ -101,6 +102,7 @@ function seedGenerationProfiles(simulator: Mp005Simulator, namespace: string): v
   })
   for (const [profileKey, modelId, usageShape] of [
     [GENERATION_PROFILE, GENERATION_MODEL_ID, undefined],
+    [TOUR_PROFILE, GENERATION_MODEL_ID, undefined],
     [GENERATION_ASYNC_PROFILE, GENERATION_ASYNC_MODEL_ID, undefined],
     [GENERATION_NO_CANCEL_PROFILE, GENERATION_NO_CANCEL_MODEL_ID, undefined],
     [GENERATION_TOKENS_ONLY_PROFILE, GENERATION_TOKENS_ONLY_MODEL_ID, 'tokens-only' as const],
@@ -113,7 +115,13 @@ function seedGenerationProfiles(simulator: Mp005Simulator, namespace: string): v
       provider: 'seedance',
       credentialAlias: 'vendor-seedance',
       capabilities: ['video.generate', 'media.generate', 'generation.video'],
-      parameters: SEEDANCE_PARAMETERS,
+      parameters:
+        profileKey === TOUR_PROFILE
+          ? {
+              ...SEEDANCE_PARAMETERS,
+              prompt: { type: 'string', required: true, minLength: 1, maxLength: 14500 },
+            }
+          : SEEDANCE_PARAMETERS,
       generation: SEEDANCE_GENERATION,
       ...(usageShape === undefined ? {} : { usageShape }),
     })
@@ -279,7 +287,7 @@ export async function createTourGenerationBase(input: TourGenerationBaseInput): 
   seedGenerationProfiles(models, group.namespace)
   seedSpeechProfiles(models, group.namespace)
   await seedAllBudgets({ ctx, group })
-  const profileKey = options.profileKey ?? GENERATION_PROFILE
+  const profileKey = options.profileKey ?? TOUR_PROFILE
   const modelId = modelIdForProfile(profileKey)
   await seedAllPricing({ ctx, group, project, simulator: models }, modelId)
   const library = await createReadyLibrary(ctx, group, { name: `${label}人物库`, purpose: 'tour' })

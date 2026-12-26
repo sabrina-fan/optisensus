@@ -62,6 +62,8 @@ export type TourCutPolicy = 'continuous' | 'multi_area' | 'long_action' | 'refra
 export type TourEndingPose = 'auto' | 'standing' | 'seated'
 
 export type TourPlanData = {
+  seed?: number
+  wardrobe?: string
   theme: TourThemeId
   area: string
   title: string

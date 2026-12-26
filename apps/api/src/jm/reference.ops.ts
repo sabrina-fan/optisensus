@@ -29,14 +29,29 @@ import {
   uploadReferenceSource,
   verifyCompletedUpload,
 } from './reference-media-helpers.js'
-import { assertReferenceEditable, planReferenceChange, REFERENCE_LOCK_MESSAGE } from './reference-policy.js'
+import { assertReferenceRoleAllowed } from './reference-policy-change.js'
+import {
+  type JmReferenceRole as ReferenceRole,
+  assertReferenceEditable,
+  planReferenceChange,
+  REFERENCE_LOCK_MESSAGE,
+} from './reference-policy.js'
 import { planReferenceReconfirm } from './reference-reconfirm.js'
 import type { JmReferenceHistoryEntry, JmReferenceUploadView } from './reference-types.js'
 import { referenceStateResponse } from './reference-views.js'
 import { downloadVersionBytes } from './review-media.js'
 import { readGrantView, type JmReadGrantView } from './views.js'
 
-type ReferenceRole = 'person' | 'product' | 'wardrobe'
+async function requireRoleTask(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  role: ReferenceRole,
+) {
+  const task = await requireReferenceTask(deps.store, taskId, context.scope)
+  assertReferenceRoleAllowed(role, task.kind === 'tour')
+  return task
+}
 
 type CompleteReferenceUploadArgs = [
   deps: JmOperationDeps,
@@ -95,10 +110,10 @@ export async function createReferenceUpload(
   deps: JmOperationDeps,
   context: JmProjectContext,
   taskId: string,
-  role: 'person' | 'product' | 'wardrobe',
+  role: ReferenceRole,
   input: ReferenceUploadCreateInput,
 ): Promise<JmReferenceUploadView & Record<string, unknown>> {
-  const task = await requireReferenceTask(deps.store, taskId, context.scope)
+  const task = await requireRoleTask(deps, context, taskId, role)
   assertReferenceEditable(task)
   const upload = await deps.platform.createUpload(callerOf(context), {
     fileName: input.fileName,
@@ -127,7 +142,7 @@ export async function completeReferenceUpload(
   ...args: CompleteReferenceUploadArgs
 ): Promise<Record<string, unknown>> {
   const [deps, context, taskId, role, uploadId, input] = args
-  const task = await requireReferenceTask(deps.store, taskId, context.scope)
+  const task = await requireRoleTask(deps, context, taskId, role)
   const upload = await requirePendingReferenceUpload(deps, context, taskId, role, uploadId)
   assertTaskVersion(task, input.expectedVersion)
   const { current, active } = await currentReferencePair(deps, task, context, role)
@@ -187,10 +202,10 @@ export async function attachReference(
   deps: JmOperationDeps,
   context: JmProjectContext,
   taskId: string,
-  role: 'person' | 'product' | 'wardrobe',
+  role: ReferenceRole,
   input: ReferenceAttachInput,
 ): Promise<Record<string, unknown>> {
-  const task = await requireReferenceTask(deps.store, taskId, context.scope)
+  const task = await requireRoleTask(deps, context, taskId, role)
   assertTaskVersion(task, input.expectedVersion)
   const { current, active } = await currentReferencePair(deps, task, context, role)
   if (active !== null && active.processed.platformVersionId === input.platformVersionId) {
@@ -242,10 +257,10 @@ export async function removeReference(
   deps: JmOperationDeps,
   context: JmProjectContext,
   taskId: string,
-  role: 'person' | 'product' | 'wardrobe',
+  role: ReferenceRole,
   input: ReferenceRemoveInput,
 ): Promise<Record<string, unknown>> {
-  const task = await requireReferenceTask(deps.store, taskId, context.scope)
+  const task = await requireRoleTask(deps, context, taskId, role)
   const { active } = await currentReferencePair(deps, task, context, role)
   if (active === null) {
     throw new JmError('JM_REFERENCE_NOT_FOUND', '参考素材不存在或无权访问')
@@ -288,10 +303,10 @@ export async function issueReferenceReadGrant(
   deps: JmOperationDeps,
   context: JmProjectContext,
   taskId: string,
-  role: 'person' | 'product' | 'wardrobe',
+  role: ReferenceRole,
   purpose: 'preview' | 'transfer',
 ): Promise<JmReadGrantView> {
-  const task = await requireReferenceTask(deps.store, taskId, context.scope)
+  const task = await requireRoleTask(deps, context, taskId, role)
   const references = await deps.store.taskReferences(task.id, context.scope)
   const current = references.find((entry) => entry.role === role && entry.status === 'active') ?? null
   if (current === null) {

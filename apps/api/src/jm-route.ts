@@ -18,3 +18,10 @@ export function jmLibraryRouteOf(request: FastifyRequest): JmLibraryRoute {
 export function jmProjectRouteOf(request: FastifyRequest): JmProjectRoute {
   return { ...jmLibraryRouteOf(request), projectId: routeParam(request, 'projectId') }
 }
+
+export type JmTourRoute = JmProjectRoute & { summaryHistory: boolean }
+
+export function jmTourRouteOf(request: FastifyRequest): JmTourRoute {
+  const { history } = request.query as { history?: unknown }
+  return { ...jmProjectRouteOf(request), summaryHistory: history === 'summary' }
+}

@@ -149,14 +149,13 @@ async function submit(
   assert.equal(generation.count, 1)
   assert.equal(generation.aspectRatio, '9:16')
   assert.equal(generation.resolution, index === 1 ? '720p' : '480p')
-  const refs = [
-    ['reference', base.task.media.person!.sha256],
-    ['audio_reference', base.task.media.voice!.sha256],
-  ]
+  // browser_worker.py:591–593 sends the first segment's tail before the timbre.
+  const refs = [['reference', base.task.media.person!.sha256]]
   if (index > 1) {
     const state = await read(base)
     refs.push(['reference', state.tail_frame.cache.image_sha256])
   }
+  refs.push(['audio_reference', base.task.media.voice!.sha256])
   assert.deepEqual(
     generation.references.map((ref) => [ref.role, ref.sample.digest]),
     refs,

@@ -1,4 +1,4 @@
-export type ReferenceRole = 'person' | 'product' | 'wardrobe'
+export type ReferenceRole = 'person' | 'product' | 'location' | 'wardrobe'
 export type ReferenceStatus = 'active' | 'removed'
 export type ReferenceHistoryEvent = 'bound' | 'replaced' | 'removed' | 'copied_from'
 export type ReferenceMediaKind = 'image' | 'video'
@@ -153,6 +153,7 @@ export type ReferenceState = {
   references: {
     person: ReferenceView | null
     product: ReferenceView | null
+    location: ReferenceView | null
     wardrobe: ReferenceView | null
   }
   firstSegmentWardrobe: FirstSegmentWardrobe

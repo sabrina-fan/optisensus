@@ -4,6 +4,9 @@ import { JmError } from './errors.ts'
 import type { JmOperationDeps } from './ops-shared.ts'
 import type { JmProjectContext } from './ops-shared.ts'
 import { isTaskLocked } from './segments.ts'
+import { refreshTourRound } from './tour/generation.ts'
+import { roundStyle } from './tour/round.ts'
+import { refineScenes } from './tour/refine.ts'
 import { compareSegments } from './tour/optimize.ts'
 import { buildTourRouteSnapshot } from './tour/summary.ts'
 import { deepClone, jsonObjectOf } from './tour/json.ts'
@@ -127,7 +130,8 @@ function missingTour(segments: readonly JmSegment[]): boolean {
 }
 
 export type PrepareTourSegmentsInput = {
-  task: Pick<JmTaskRecord, 'script' | 'speed' | 'segments'>
+  task: Pick<JmTaskRecord, 'script' | 'speed' | 'segments'> &
+    Partial<Pick<JmTaskRecord, 'id' | 'roundKey' | 'wardrobe'>>
   previousSettings: TourSettings
   nextSettings: TourSettings
   nextScript: string
@@ -140,6 +144,7 @@ export type PrepareTourSegmentsInput = {
 
 function decorateFor(input: PrepareTourSegmentsInput, segments: readonly JmSegment[]): JmSegment[] {
   return decorateTourSegments({
+    round: roundStyle(input.task),
     script: input.nextScript,
     speed: input.nextSpeed,
     settings: input.nextSettings,
@@ -154,6 +159,7 @@ function applyPlanRows(
 ): JmSegment[] | null {
   if (rows === undefined || rows === null) return null
   return applyTourPlan({
+    round: roundStyle(input.task),
     script: input.nextScript,
     settings: input.nextSettings,
     segments,
@@ -196,6 +202,7 @@ function carryTourPlans(previous: readonly JmSegment[], next: readonly JmSegment
 function reapplyStoredRows(input: PrepareTourSegmentsInput, segments: readonly JmSegment[]): JmSegment[] {
   const cameraChanged = input.previousSettings.camera !== input.nextSettings.camera
   return applyTourPlan({
+    round: roundStyle(input.task),
     script: input.nextScript,
     settings: input.nextSettings,
     segments,
@@ -240,6 +247,26 @@ export function prepareTourSegments(input: PrepareTourSegmentsInput): JmSegment[
   const planned = applyPlanRows(input, segments, input.plan)
   if (planned) return planned
   if (softChange(input, change)) return reapplyStoredRows(input, segments)
+  return refreshChangedRound(input, segments)
+}
+function refreshChangedRound(input: PrepareTourSegmentsInput, segments: JmSegment[]) {
+  const { id, roundKey = '', wardrobe = '' } = input.task
+  if (id && input.task.wardrobe !== undefined) {
+    const round = roundStyle(input.task)
+    const stale = segments.some((segment) => {
+      const row = readTourData(segment)
+      return row?.seed !== round.seed || (row?.wardrobe ?? '') !== wardrobe
+    })
+    if (stale)
+      return refreshTourRound({
+        id,
+        roundKey,
+        wardrobe,
+        script: input.nextScript,
+        tourSettings: input.nextSettings,
+        segments,
+      })
+  }
   return segments
 }
 
@@ -252,6 +279,9 @@ export function prepareTourCreate(input: {
   kind: JmTaskRecord['kind']
   script: string
   speed: number
+  taskId?: string
+  roundKey?: string
+  wardrobe?: string
   tourSettingsRaw?: unknown
   segments: readonly JmSegment[]
 }): PreparedTourCreate {
@@ -259,10 +289,11 @@ export function prepareTourCreate(input: {
   const settings = normalizeTourSettings(input.tourSettingsRaw)
   if (input.segments.length === 0) return { tourSettings: settings, segments: [] }
   const segments = decorateTourSegments({
+    round: roundStyle({ id: input.taskId, roundKey: input.roundKey, wardrobe: input.wardrobe }),
     script: input.script,
     speed: input.speed,
     settings,
-    segments: input.segments,
+    segments: settings.route === 'auto' ? refineScenes(input.segments, settings.theme) : input.segments,
   })
   return { tourSettings: settings, segments }
 }
@@ -325,8 +356,14 @@ export async function buildTourTaskUpdate(
     ? mergeTourSettings(previousSettings, plan.tourSettingsRaw)
     : previousSettings
   const settingsChanged = JSON.stringify(previousSettings) !== JSON.stringify(nextSettings)
-  const baseSegments =
-    plan.mode === 'update' && !plan.segmentsProvided ? task.segments : plan.proposedSegments
+  const proposed =
+    plan.mode !== 'segments' &&
+    plan.segmentsProvided &&
+    nextSettings.route === 'auto' &&
+    missingTour(plan.proposedSegments)
+      ? refineScenes(plan.proposedSegments, nextSettings.theme)
+      : plan.proposedSegments
+  const baseSegments = plan.mode === 'update' && !plan.segmentsProvided ? task.segments : proposed
   const segmentsChanged = segmentsChangedFor(task, plan, baseSegments)
   if (!updateChanged(task, plan, settingsChanged, segmentsChanged)) {
     return { segments: task.segments, tourSettings: nextSettings, routeChanged: false }

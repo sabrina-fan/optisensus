@@ -33,11 +33,13 @@ function useReferencePanelCropDrafts(): CropDrafts {
   const [crops, setCrops] = useState<Record<ReferenceRole, ReferenceCropDraft>>({
     person: emptyReferenceCropDraft(),
     product: emptyReferenceCropDraft(),
+    location: emptyReferenceCropDraft(),
     wardrobe: emptyReferenceCropDraft(),
   })
   const [trims, setTrims] = useState<Record<TrimRole, ReferenceTrimDraft>>({
     person: emptyReferenceTrimDraft(),
     product: emptyReferenceTrimDraft(),
+    location: emptyReferenceTrimDraft(),
   })
   const [wardrobeCrop, setWardrobeCrop] = useState<ReferenceCropDraft>(emptyReferenceCropDraft())
   const setCropField = (role: ReferenceRole, field: keyof ReferenceCropDraft, value: string) => {
@@ -63,6 +65,7 @@ function useReferencePanelFileDrafts(): FileDrafts {
   const [attachVersions, setAttachVersions] = useState<Record<ReferenceRole, string>>({
     person: '',
     product: '',
+    location: '',
     wardrobe: '',
   })
   const setFile = (role: ReferenceRole, file: File | undefined) => {

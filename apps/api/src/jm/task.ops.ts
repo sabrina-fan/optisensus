@@ -34,6 +34,7 @@ import {
 } from './types.js'
 import type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from '../jm-store-tour-types.ts'
 import { jsonObjectOf } from './tour/json.ts'
+import { prepareTourCreate } from './tour-task.ops.js'
 import { buildTourRouteSnapshot } from './tour/summary.ts'
 import type { TourSettings } from './tour/types.ts'
 import { taskSummaryView, type JmTaskSummaryView } from './views.js'
@@ -59,6 +60,7 @@ export type CreateTaskOpInput = {
   timing?: JmTiming | null
   paceProfile?: JmPaceProfile | null
   paceAnalysis?: JmPaceAnalysis | null
+  tourSettingsRaw?: unknown
   tourSettings?: TourSettings | null
   shootingMode?: JmShootingMode
   wardrobe?: string
@@ -161,9 +163,11 @@ function initialSegments(input: CreateTaskOpInput, id: string) {
 export async function createTaskRecord(
   deps: JmOperationDeps,
   context: JmProjectContext,
-  input: CreateTaskOpInput,
+  request: CreateTaskOpInput,
 ): Promise<JmTaskRecord> {
   const id = `jmt_${randomUUID()}`
+  const planned = prepareTourCreate({ ...request, taskId: id, roundKey: JM_INITIAL_ROUND_KEY })
+  const input = { ...request, ...planned }
   const tourFields = tourCreateFields(input, id, context)
   return deps.store.createTask({
     id,

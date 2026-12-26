@@ -67,6 +67,8 @@ export function readTourData(segment: JmSegment): TourPlanData | null {
   const theme = textOr(raw.theme, 'factory') as TourThemeId
   return {
     theme,
+    ...(typeof raw.seed === 'number' ? { seed: raw.seed } : {}),
+    ...(typeof raw.wardrobe === 'string' ? { wardrobe: raw.wardrobe } : {}),
     area: textOr(raw.area),
     title: textOr(raw.title),
     description: textOr(raw.description),

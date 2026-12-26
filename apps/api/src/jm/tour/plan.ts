@@ -72,7 +72,22 @@ function freshPlan(
   }
 }
 
-function decoratedWork(segments: readonly JmSegment[], settings: TourSettings): WorkSegment[] {
+type RoundStyle = Pick<TourPlanData, 'seed' | 'wardrobe'>
+
+function applyRound(tour: TourPlanData, round: RoundStyle, work: WorkSegment[]) {
+  const special = ['sport', 'elegant']
+  if (special.includes(tour.outfit_mode)) {
+    const changed = work.some((item) => special.includes(item.tour.outfit_mode))
+    if (changed || round.seed === undefined || round.seed % 4 !== 0) tour.outfit_mode = 'base'
+  }
+  if (round.seed !== undefined) tour.seed = round.seed
+  if (round.wardrobe !== undefined) tour.wardrobe = round.wardrobe
+}
+function decoratedWork(
+  segments: readonly JmSegment[],
+  settings: TourSettings,
+  round: RoundStyle,
+): WorkSegment[] {
   const seen = new Map<string, Set<string>>()
   const work: WorkSegment[] = []
   let previousTheme: TourThemeId | undefined
@@ -84,13 +99,13 @@ function decoratedWork(segments: readonly JmSegment[], settings: TourSettings): 
     previousTheme = theme
     const areaSeen = seen.get(theme) ?? new Set<string>()
     const route = recommendRoute(theme, text, duration)
-    const chosen = route
-      ? (areaOf(theme, route.start) ?? pickArea(theme, text, position, areaSeen))
-      : pickArea(theme, text, position, areaSeen)
+    const seed = round.seed ?? 0xe3b0c442
+    const chosen = (route && areaOf(theme, route.start)) || pickArea(theme, text, position, areaSeen, seed)
     const areaId = chosen.id
     areaSeen.add(areaId)
     seen.set(theme, areaSeen)
     const tour = freshPlan(theme, chosen, settings, route?.end ?? '')
+    applyRound(tour, round, work)
     work.push({
       raw,
       position,
@@ -120,12 +135,13 @@ function settleWork(work: WorkSegment[], settings: TourSettings, script: string)
 }
 
 export function decorateTourSegments(input: {
+  round?: RoundStyle
   script: string
   speed: number
   settings: TourSettings
   segments: readonly JmSegment[]
 }): JmSegment[] {
-  const work = decoratedWork(input.segments, input.settings)
+  const work = decoratedWork(input.segments, input.settings, input.round ?? {})
   prepareAutoEnding(work, false)
   applyDefaultPacing(work, input.settings.shot_pacing === 'adaptive', chooseShotEnd)
   if (work.at(-1)?.tour.cut_policy === 'reframe' && !work.at(-1)?.tour.shot_end_area) {
@@ -187,7 +203,7 @@ function rowOutfitOf(
   const allowed = allowedOutfits(theme, areaId)
   const outfitMode = allowed.includes(requested) ? requested : outfitFallback(requested, allowed)
   const outfitCustom = inheritedCustom(optionalString(row, 'outfit_custom'), outfitMode, previous).trim()
-  if (outfitCustom.length > 1000 || (outfitMode === 'custom' && outfitCustom.length === 0)) {
+  if (Array.from(outfitCustom).length > 1000 || (outfitMode === 'custom' && outfitCustom.length === 0)) {
     throw new JmError('JM_TOUR_PLAN_INVALID', '自定义服装须填写1至1000字')
   }
   return { outfitMode, outfitCustom }
@@ -211,7 +227,7 @@ function rowBaseOf(
   const area = areaId === undefined ? undefined : areaOf(theme, areaId)
   if (!area) throw new JmError('JM_TOUR_PLAN_INVALID', '请在本段主题中选择区域')
   const notes = (optionalString(row, 'notes') ?? previous?.notes ?? '').trim()
-  if (notes.length > 1000) {
+  if (Array.from(notes).length > 1000) {
     throw new JmError('JM_TOUR_PLAN_INVALID', '本段补充要求最多1000字')
   }
   const { outfitMode, outfitCustom } = rowOutfitOf(row, previous, theme, area.id)
@@ -286,6 +302,8 @@ function planFromRow(
   const endArea = endAreaOfRow(context, movement, duration)
   const cut = cutOfRow(row, previous, unchanged)
   const data: TourPlanData = {
+    ...(previous?.seed === undefined ? {} : { seed: previous.seed }),
+    ...(previous?.wardrobe ? { wardrobe: previous.wardrobe } : {}),
     theme: base.theme,
     area: base.area.id,
     title: base.area.title,
@@ -314,6 +332,7 @@ function planFromRow(
 }
 
 export function applyTourPlan(input: {
+  round?: RoundStyle
   script: string
   settings: TourSettings
   segments: readonly JmSegment[]
@@ -325,6 +344,7 @@ export function applyTourPlan(input: {
   const work = input.segments.map((segment, position) =>
     planFromRow(input.settings, segment, input.rows[position], position),
   )
+  if (input.round) for (const item of work) Object.assign(item.tour, input.round)
   settleWork(work, input.settings, input.script)
   return work.map(segmentFromWork)
 }

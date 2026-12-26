@@ -13,6 +13,7 @@ import type {
 } from './reference-types.js'
 import type { JmReferenceRole } from './reference-policy-base.js'
 import { storedReferenceRowOf } from './reference-views.js'
+import { refreshTourRound } from './tour/generation.js'
 import { jsonObjectOf } from './tour/json.js'
 import { normalizeTourSettings } from './tour/settings.js'
 import { buildTourRouteSnapshot } from './tour/summary.js'
@@ -131,8 +132,19 @@ export function copySegmentsOf(
     const outfit = outfitByPosition.get(position)
     return outfit === undefined ? clone : withOutfit(clone, outfit.outfitMode, outfit.outfitCustom)
   })
+  if (task.kind === 'tour') {
+    return refreshTourRound({
+      id: task.id,
+      roundKey: JM_INITIAL_ROUND_KEY,
+      wardrobe: style.wardrobe,
+      tourSettings: task.tourSettings,
+      script: task.script,
+      segments: cleaned as JmSegment[],
+    })
+  }
   return refreshSegmentPrompts({
-    ...(task.kind === 'narration' ? { id: task.id, roundKey: JM_INITIAL_ROUND_KEY } : {}),
+    id: task.id,
+    roundKey: JM_INITIAL_ROUND_KEY,
     kind: task.kind,
     script: task.script,
     tourSettings: task.tourSettings,

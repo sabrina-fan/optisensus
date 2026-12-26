@@ -16,10 +16,10 @@ function ReferencePanelHead({ canWrite, lockedTask }: { canWrite: boolean; locke
   return (
     <div className={styles.panelHead} data-testid="jm-reference-header">
       <div>
-        <h3>人物、产品与同服装参考</h3>
+        <h3>参考素材</h3>
         {lockedTask ? (
           <p className={styles.readonlyNote} role="status" data-testid="jm-reference-locked">
-            本轮已有费用、视频或提交记录，人物、产品和服装参考已锁定，无法上传、绑定或移除。
+            本轮已有费用、视频或提交记录，全部参考素材已锁定，无法上传、绑定或移除。
             {canWrite ? '如需更换，请在「剪辑稿导出与同任务重新制作」中选择「重新制作（保存历史）」。' : null}
             {canWrite && lockedTask.kind === 'tour' ? '也可在下方「复制换装」中选择「复制为新任务」。' : null}
           </p>
@@ -49,7 +49,7 @@ function ReferencePanelStatus(props: {
     <>
       {!currentTask ? (
         <p className={styles.metaText} data-testid="jm-reference-needs-task">
-          请先保存草稿后再管理人物、产品与服装参考。
+          请先保存草稿后再管理参考素材。
         </p>
       ) : null}
       {currentTask && reference.loading && state === null ? (
@@ -150,6 +150,14 @@ function ReferenceTourSections(props: ReferencePanelContentProps) {
   const { currentTask, state, reference, disabled, drafts, actions, onOpenTask } = props
   return (
     <>
+      <RoleCardBinding
+        role="location"
+        state={state}
+        reference={reference}
+        disabled={disabled}
+        drafts={drafts}
+        actions={actions}
+      />
       <WardrobeSection
         state={state}
         reference={reference}

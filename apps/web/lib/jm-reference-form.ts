@@ -10,16 +10,21 @@ import type {
   WardrobeUsage,
 } from './jm-reference-types.ts'
 
-export const REFERENCE_ROLE_LABELS: Readonly<Record<ReferenceRole, string>> = {
+export const REFERENCE_ROLE_LABELS: Readonly<Record<Exclude<ReferenceRole, 'location'>, string>> = {
   person: '人物',
   product: '产品',
   wardrobe: '服装',
+}
+
+export function referenceRoleLabel(role: ReferenceRole): string {
+  return role === 'location' ? '场地' : REFERENCE_ROLE_LABELS[role]
 }
 
 const ACCEPT_ATTRIBUTES: Readonly<Record<ReferenceRole, string>> = {
   person: 'video/mp4',
   wardrobe: 'image/png,image/jpeg',
   product: 'image/png,image/jpeg,video/mp4',
+  location: 'image/png,image/jpeg,video/mp4',
 }
 
 export function referenceAcceptAttribute(role: ReferenceRole): string {
@@ -179,7 +184,7 @@ export function referenceMutationNotice(
   role: ReferenceRole,
   result: { changed: boolean; replaced: boolean; taskVersion: number },
 ): string {
-  const label = REFERENCE_ROLE_LABELS[role]
+  const label = referenceRoleLabel(role)
   if (!result.changed) return `${label}参考未发生变化（v${result.taskVersion}）`
   return result.replaced
     ? `已替换${label}参考（v${result.taskVersion}）`
@@ -187,7 +192,7 @@ export function referenceMutationNotice(
 }
 
 export function referenceRemoveNotice(role: ReferenceRole, taskVersion: number): string {
-  return `已移除${REFERENCE_ROLE_LABELS[role]}参考（v${taskVersion}）`
+  return `已移除${referenceRoleLabel(role)}参考（v${taskVersion}）`
 }
 
 export function referenceResultSummary(result: {

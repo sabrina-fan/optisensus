@@ -11,7 +11,7 @@ import { runSubmitGuardScenario } from './support/jm-010-generation-api-guards.m
 import { runIsolationScenario } from './support/jm-010-generation-api-isolation.mts'
 import { runReplaceFlowScenario, runStaleGuardScenario } from './support/jm-010-generation-api-replace.mts'
 import { runStopAndTimeoutScenario } from './support/jm-010-generation-api-stop.mts'
-import { runTourRouteScenario } from './support/jm-010-generation-api-tour.mts'
+import { rejectShortTourProfile, runTourRouteScenario } from './support/jm-010-generation-api-tour.mts'
 import { runNarrationReferenceScenario } from './support/jm-010-generation-jm008-narration.mts'
 import { runTourCropReferenceScenario } from './support/jm-010-generation-jm008-tour-crop.mts'
 import { runTourSourceChangeScenario } from './support/jm-010-generation-jm008-tour-source.mts'
@@ -64,7 +64,11 @@ test('旧段不得覆盖新版本：在途替换期间版本切换后结果标�
   await runStaleGuardScenario(env)
 })
 
-test('带看路线：按路线逐段 480p，同服装引用前段成片，换装不引用并写入换装标注', async () => {
+test('原带看提示词超过短档案 4000 字上限时不截断、不送单、不预留', async () => {
+  await rejectShortTourProfile(env)
+})
+
+test('带看路线：按路线逐段 480p，同款只引用首段上衣，换装按原稿且不传前段视频', async () => {
   await runTourRouteScenario(env)
 })
 

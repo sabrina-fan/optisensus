@@ -306,10 +306,10 @@ function assertSecondAttemptReferences(
     attempt.references.map((reference) => [reference.role, reference.label]),
     [
       ['reference', 'person'],
+      ['reference', 'tail_frame'],
+      ['audio_reference', 'voice'],
       ['reference', 'product'],
       ['reference', 'wardrobe'],
-      ['audio_reference', 'voice'],
-      ['reference', 'tail_frame'],
     ],
   )
   assertProcessedReference(attemptReference(attempt, 'person'), refs.person.processed, 2)

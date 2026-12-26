@@ -7,7 +7,7 @@ import {
   buildAppearanceCopyRequest,
   promptHistoryReasonLabel,
   referenceStatusLabel,
-  REFERENCE_ROLE_LABELS,
+  referenceRoleLabel,
 } from '../../../../../../lib/jm-reference-form.ts'
 import type {
   AppearanceCopy,
@@ -177,7 +177,7 @@ function AppearanceCopyReferences(props: { copy: AppearanceCopy }) {
             data-revision={view.revision}
             data-asset-version={view.processed.platformVersionId}
           >
-            {side === 'source' ? '源任务' : '目标任务'} {REFERENCE_ROLE_LABELS[view.role]} r{view.revision} ·
+            {side === 'source' ? '源任务' : '目标任务'} {referenceRoleLabel(view.role)} r{view.revision} ·
             资产版本 {view.processed.platformVersionId} · {view.processed.fileName} ·{' '}
             {referenceStatusLabel(view)}
           </li>

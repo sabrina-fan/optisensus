@@ -37,15 +37,7 @@ function mediaPair(media: readonly JmTaskMediaRecord[]) {
 }
 
 function plannedSegmentsOf(task: JmTaskRecord) {
-  const promptSegments = buildPromptSegmentsView({
-    ...(task.kind === 'narration'
-      ? { id: task.id, roundKey: task.roundKey, tourSettings: task.tourSettings }
-      : {}),
-    shootingMode: task.shootingMode,
-    wardrobe: task.wardrobe,
-    scene: task.scene,
-    segments: task.segments,
-  })
+  const promptSegments = buildPromptSegmentsView(task)
   return promptSegments.map((segment) => ({
     index: segment.index,
     text: segment.text,

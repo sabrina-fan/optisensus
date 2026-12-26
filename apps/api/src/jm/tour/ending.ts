@@ -219,14 +219,21 @@ export function prepareAutoEnding(work: WorkSegment[], preserveCuts = false): vo
 export function endingPrompt(work: readonly WorkSegment[], position: number): string {
   const plan = endingPlan(work, position)
   if (!plan) return ''
+  const common =
+    '【最后两段动作衔接】倒数第二段以' +
+    plan.label +
+    '自然收稳，结尾段从同类姿态开始并保持；可换场景，以自然表情和步伐收稳，不突然起坐或变换机位。场景可换，人物身体状态与动作幅度平缓承接；机位保持相近眼高、人物大小和视线方向，不能靠俯拍突变或突然放大脸来换景。地点改变后光线允许按现场暖光或白光自然变化，不要求跨不同房间锁死同一色温，但脸部与背景始终受同一现场光照影响，避免橙脸蓝背景和曝光跳闪。'
   const item = work[position]!
   const action = actionFor(work, position)
   if (plan.role === 'closing') {
     const editing =
       item.tour.cut_policy === 'reframe'
-        ? '结尾按已确认的两个构图，在整句结束后只硬切一次，保持同类站坐姿态并平缓收束'
+        ? '结尾按已确认的两个构图，在整句结束后只硬切一次，两个镜头都保持同类站坐姿态并平缓收束'
         : '结尾优先采用一个连续镜头'
-    return `【结尾段动作优先】${action}。${editing}，沿当前区域自然收尾。`
+    return common + `【结尾段动作优先】${action}。${editing}，沿当前区域自然收尾，保持眼高平拍与同类姿态。`
   }
-  return `【倒数第二段末尾】按本段确认的活动自然发展，临近末句平缓收稳为${plan.label}；不要突然起坐或大幅甩手。`
+  return (
+    common +
+    `【倒数第二段末尾】按本段确认的活动自然发展，临近末句平缓收稳为${plan.label}；不要为了收尾在最后一秒突然起坐、跑动或大幅甩手。`
+  )
 }

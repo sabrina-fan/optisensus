@@ -73,19 +73,41 @@ export function tourTaskSummary(task: JmTaskRecord): JmTourTaskSummaryView {
   }
 }
 
-export function tourRouteVersionView(record: JmTourRouteVersionRecord): JmTourRouteVersionView {
+// Return immutable full snapshots by default. The history list needs no segment
+// bodies. Its digest identifies the archived original, not the summary projection.
+function historySnapshot(snapshot: JmTourRouteVersionRecord['snapshot'], brief: boolean) {
+  if (!brief) return snapshot
+  return {
+    kind: 'tour_route_summary',
+    digest: snapshot.digest ?? null,
+    route_plan: snapshot.route_plan ?? null,
+  }
+}
+
+export function tourHistoryView(
+  versions: readonly JmTourRouteVersionRecord[],
+  operations: readonly JmTourOperationRecord[],
+  brief: boolean,
+) {
+  return {
+    route_versions: versions.map((version) => tourRouteVersionView(version, brief)),
+    operations: operations.map((operation) => tourOperationView(operation, brief)),
+  }
+}
+
+function tourRouteVersionView(record: JmTourRouteVersionRecord, brief: boolean): JmTourRouteVersionView {
   return {
     id: record.id,
     route_version: record.routeVersion,
     task_version: record.taskVersion,
     source: record.source,
     snapshot_digest: record.snapshotDigest,
-    snapshot: record.snapshot,
+    snapshot: historySnapshot(record.snapshot, brief),
     created_at: record.createdAt,
   }
 }
 
-export function tourOperationView(record: JmTourOperationRecord): JmTourOperationView {
+function tourOperationView(record: JmTourOperationRecord, brief: boolean): JmTourOperationView {
   return {
     id: record.id,
     sequence: record.sequence,
@@ -94,8 +116,8 @@ export function tourOperationView(record: JmTourOperationRecord): JmTourOperatio
     after_task_version: record.afterTaskVersion,
     before_route_version: record.beforeRouteVersion,
     after_route_version: record.afterRouteVersion,
-    before_snapshot: record.beforeSnapshot,
-    after_snapshot: record.afterSnapshot,
+    before_snapshot: record.beforeSnapshot && historySnapshot(record.beforeSnapshot, brief),
+    after_snapshot: historySnapshot(record.afterSnapshot, brief),
     updated_segments: record.updatedSegments,
     unchanged_segments: record.unchangedSegments,
     summary: record.summary,
@@ -108,6 +130,7 @@ export function tourDetailView(
   versions: readonly JmTourRouteVersionRecord[],
   operations: readonly JmTourOperationRecord[],
   summaries: readonly TourSegmentSummary[] = [],
+  summaryHistory = false,
 ): JmTourDetailView {
   const segments = tourSegments(task)
   const latest = versions[0] ?? null
@@ -122,7 +145,6 @@ export function tourDetailView(
     route_version: latest?.routeVersion ?? 0,
     snapshot: latest?.snapshot ?? null,
     segments: [...summaries],
-    route_versions: versions.map(tourRouteVersionView),
-    operations: operations.map(tourOperationView),
+    ...tourHistoryView(versions, operations, summaryHistory),
   }
 }

@@ -1,7 +1,7 @@
 import { JmError } from './errors.js'
 import { hasControlCharacter, JM_MAX_BYTES, normalizedContentType, validContentType } from './policy.js'
 import {
-  isJmReferenceRole,
+  normalizeReferenceRole,
   referenceContentTypeAllowed,
   type CropRegion,
   type JmReferenceRole,
@@ -40,10 +40,15 @@ function parseBodyRecord(body: unknown, allowed: readonly string[]): JmParsed<Re
 }
 
 export function parseReferenceRole(raw: string): JmReferenceRole {
-  if (!isJmReferenceRole(raw)) {
-    throw new JmError('JM_REFERENCE_ROLE_INVALID', '参考素材角色仅支持人物、产品或服装', 'invalid_jm_input')
+  const role = normalizeReferenceRole(raw)
+  if (!role) {
+    throw new JmError(
+      'JM_REFERENCE_ROLE_INVALID',
+      '参考素材角色仅支持人物、产品、场地或服装',
+      'invalid_jm_input',
+    )
   }
-  return raw
+  return role
 }
 
 function parseCrop(raw: unknown): JmParsed<CropRegion> {

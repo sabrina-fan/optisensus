@@ -172,11 +172,11 @@ async function assertThirdSegmentAfterReplace(
     seg3.references.map((reference) => [reference.role, reference.label]),
     [
       ['reference', 'person'],
-      ['audio_reference', 'voice'],
       ['reference', 'tail_frame'],
+      ['audio_reference', 'voice'],
     ],
   )
-  assert.equal(seg3.references[2]!.digest, newTail.image_sha256)
+  assert.equal(seg3.references[1]!.digest, newTail.image_sha256)
   assert.equal(submitOperations(base), submitsBeforeSeg3 + 1)
   const submitBody3 = invocationSubmitBodies(base).at(-1)!
   const generation3 = submitBody3.input as {
@@ -184,8 +184,8 @@ async function assertThirdSegmentAfterReplace(
   }
   assert.equal(generation3.generation.resolution, '480p')
   assert.equal(generation3.generation.references.length, 3)
-  assert.equal(generation3.generation.references[2]!.role, 'reference')
-  assert.equal(generation3.generation.references[2]!.sample.digest, newTail.image_sha256)
+  assert.equal(generation3.generation.references[1]!.role, 'reference')
+  assert.equal(generation3.generation.references[1]!.sample.digest, newTail.image_sha256)
   assert.equal(
     generation3.generation.references.some((reference) => reference.role === 'first_frame'),
     false,

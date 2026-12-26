@@ -68,7 +68,11 @@ async function assertFirstFrozenLocks(base: TourBase, created: JmTaskView, plann
 function assertOptimizedSegments(optimized: JmTaskView, beforeFirst: Record<string, unknown>[]): void {
   assert.deepEqual(jsonOf(optimized.segments[0]), beforeFirst[0])
   for (const index of [1, 2]) {
-    assert.notDeepEqual(routeSignatureOf(optimized.segments[index]!), routeSignatureOf(beforeFirst[index]!))
+    assert.deepEqual(routeSignatureOf(optimized.segments[index]!), routeSignatureOf(beforeFirst[index]!))
+    assert.ok(
+      String(optimized.segments[index]!.prompt).includes('【跨段服装】本段沿用第一段同一套实体衣服。'),
+    )
+    assert.ok(!String(beforeFirst[index]!.prompt).includes('【跨段服装】'))
     assert.equal(optimized.segments[index]!.text, beforeFirst[index]!.text)
     assert.equal(optimized.segments[index]!.duration, beforeFirst[index]!.duration)
   }
@@ -85,7 +89,7 @@ function assertOptimizedHistory(
   assert.equal(optimizedSummaries[0]!.frozen, true)
   assert.equal(optimizedSummaries[0]!.has_file, true)
   assert.equal(optimizedSummaries[0]!.route, beforeSummaries[0]!.route)
-  assert.notEqual(optimizedSummaries[1]!.route, beforeSummaries[1]!.route)
+  assert.equal(optimizedSummaries[1]!.route, beforeSummaries[1]!.route)
   const optimizeOp = (optimizedDetail.operations as Record<string, unknown>[])[0]!
   assert.equal(optimizeOp.kind, 'optimize_pending')
   assert.deepEqual(optimizeOp.updated_segments, [1, 2])
@@ -127,15 +131,10 @@ async function assertSecondOptimize(
   assert.equal(secondResponse.status, 200, secondResponse.text)
   const second = secondResponse.body as Record<string, unknown>
   const secondTask = second.task as JmTaskView
-  assert.deepEqual(second.updated_segments, [1, 2])
-  assert.deepEqual(second.unchanged_segments, [0])
+  assert.deepEqual(second.updated_segments, [])
+  assert.deepEqual(second.unchanged_segments, [0, 1, 2])
   assert.deepEqual(jsonOf(secondTask.segments[0]), beforeFirst[0])
-  for (const index of [1, 2]) {
-    assert.notDeepEqual(
-      routeSignatureOf(secondTask.segments[index]!),
-      routeSignatureOf(optimized.segments[index]!),
-    )
-  }
+  assert.deepEqual(secondTask.segments, optimized.segments)
   validateTourState(
     normalizeTourSettings(taskSettings(secondTask)),
     TOUR_SCRIPT,
@@ -153,12 +152,12 @@ async function assertPartialFrozenScenario(base: TourBase): Promise<void> {
   const partialResponse = await optimizeTour(base, partialTask.id, partialFrozen.version)
   assert.equal(partialResponse.status, 200, partialResponse.text)
   const partialBody = partialResponse.body as Record<string, unknown>
-  assert.deepEqual(partialBody.updated_segments, [0, 2])
-  assert.deepEqual(partialBody.unchanged_segments, [1])
+  assert.deepEqual(partialBody.updated_segments, [])
+  assert.deepEqual(partialBody.unchanged_segments, [0, 1, 2])
   const partialOptimized = partialBody.task as JmTaskView
-  assert.deepEqual(jsonOf(partialOptimized.segments[1]), beforePartial[1])
+  assert.deepEqual(jsonOf(partialOptimized.segments), beforePartial)
   for (const index of [0, 2]) {
-    assert.notDeepEqual(
+    assert.deepEqual(
       routeSignatureOf(partialOptimized.segments[index]!),
       routeSignatureOf(beforePartial[index]!),
     )

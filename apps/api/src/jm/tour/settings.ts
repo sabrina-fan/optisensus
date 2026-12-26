@@ -31,7 +31,7 @@ function enumValue(value: unknown, allowed: ReadonlySet<string>, key: string): s
 }
 
 function textValue(value: unknown): string {
-  if (typeof value !== 'string' || value.length > 1000) {
+  if (typeof value !== 'string' || Array.from(value).length > 1000) {
     settingsError('产品说明与拍摄要求各最多1000字')
   }
   return value
@@ -97,7 +97,7 @@ export function productOf(settings: TourSettings, script: string): TourProductCh
   let process = product.process
   if (key === 'general' && !PET_WORDS.some((word) => text.includes(word))) {
     title = settings.product_details.trim() || '文案所述产品'
-    process = '只展示文案或产品参考中明确存在的成品、检查和包装；未提供制造资料时不臆造具体工序'
+    process = '仅展示文案或产品参考素材中明确存在的成品、检查和包装；未提供制造资料时不臆造具体工序'
   }
   return { id: key, title, process, details: settings.product_details }
 }

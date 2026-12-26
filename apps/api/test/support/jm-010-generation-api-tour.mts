@@ -14,6 +14,7 @@ import {
   currentTask,
   extractTourWardrobe,
   invocationSubmitBodies,
+  GENERATION_PROFILE,
   RATE_480,
   readBudget,
   reviewAndConfirmGenerated,
@@ -115,21 +116,17 @@ function assertSecondTourContinuity(tour2: GenerationAttemptView, tour1: Generat
   assert.equal(tour2.continuity.sameOutfit, true)
   assert.equal(tour2.continuity.previousSegmentIndex, 1)
   assert.equal(tour2.continuity.previousVersionId, tour1.versionId)
-  assert.equal(tour2.continuity.referenceIncluded, true)
+  assert.equal(tour2.continuity.referenceIncluded, false)
   assert.deepEqual(
     tour2.references.map((reference) => [reference.role, reference.label]),
     [
       ['reference', 'person'],
       ['audio_reference', 'voice'],
       ['reference', 'first_segment_wardrobe'],
-      ['reference', 'previous_segment'],
     ],
   )
-  const previousRef = tour2.references[3]!
-  assert.equal(previousRef.platformVersionId, tour1.artifact!.platformVersionId)
-  assert.equal(previousRef.digest, tour1.artifact!.digest)
-  assert.equal(previousRef.mediaType, 'video/mp4')
-  assert.equal(previousRef.segmentIndex, 1)
+  assert.ok(!tour2.references.some((r) => r.platformVersionId === tour1.artifact!.platformVersionId))
+  assert.ok(tour2.prompt.includes('【跨段服装】本段沿用第一段同一套实体衣服。'))
 }
 
 function assertSecondTourRequest(
@@ -147,10 +144,10 @@ function assertSecondTourRequest(
     }
   }
   assert.equal(generation2.generation.resolution, '480p')
-  assert.equal(generation2.generation.references.length, 4)
+  assert.equal(generation2.generation.references.length, 3)
   assert.deepEqual(
     generation2.generation.references.map((reference) => reference.role),
-    ['reference', 'audio_reference', 'reference', 'reference'],
+    ['reference', 'audio_reference', 'reference'],
   )
   assert.equal(generation2.generation.references[2]!.role, 'reference')
   assert.equal(
@@ -159,9 +156,11 @@ function assertSecondTourRequest(
   )
   assert.equal(generation2.generation.references[2]!.sample.digest, wardrobe.extraction.image_sha256)
   assert.equal(generation2.generation.references[2]!.sample.mediaType, 'image/png')
-  assert.equal(generation2.generation.references[3]!.role, 'reference')
-  assert.equal(generation2.generation.references[3]!.sample.assetVersionId, tour1.artifact!.platformVersionId)
-  assert.equal(generation2.generation.references[3]!.sample.digest, tour1.artifact!.digest)
+  assert.ok(
+    !generation2.generation.references.some(
+      (r) => r.sample.assetVersionId === tour1.artifact!.platformVersionId,
+    ),
+  )
 }
 
 async function prepareSecondTourSegment(
@@ -202,7 +201,8 @@ async function runThirdTourSegment(base: GenerationBase, tour2: GenerationAttemp
   assert.equal(tour3.resolution, '480p')
   assert.equal(tour3.durationSec, 20)
   assert.ok(tour3.prompt.includes(TOUR_SEGMENTS[2]!.text))
-  assert.ok(tour3.prompt.includes('【换装】'))
+  assert.ok(tour3.prompt.includes('本段唯一服装：深蓝色工装。'))
+  assert.ok(!tour3.prompt.includes('【跨段服装】'))
   assert.ok(tour3.prompt.includes('深蓝色工装'))
   assertArtifact(tour3, { width: 496, height: 864 })
   assert.ok(tour3.continuity)
@@ -241,6 +241,15 @@ async function runThirdTourSegment(base: GenerationBase, tour2: GenerationAttemp
     measured: 80,
   })
   assert.equal((await readBudget(base)).reconciliation.balanced, true)
+}
+
+export async function rejectShortTourProfile(env: ApiHttpTestEnvironment): Promise<void> {
+  const base = await tourBase(env, 'tour-short-profile', { profileKey: GENERATION_PROFILE })
+  const before = await readBudget(base)
+  assert.ok(String(base.task.segments[0]!.prompt).length > 4000)
+  await assertSubmitBlocked(base, 1, 'jmg-tour-short', 400, 'JM_MODEL_PARAMETERS_INVALID')
+  assert.equal(submitOperations(base), 0)
+  assert.deepEqual(await readBudget(base), before)
 }
 
 export async function runTourRouteScenario(env: ApiHttpTestEnvironment): Promise<void> {

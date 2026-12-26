@@ -265,8 +265,8 @@ async function replaceProductVideo(base: ReferenceBase, task: JmTaskView): Promi
   assert.equal(replaceBody.changed, true)
   assert.equal(replaceBody.replaced, true)
   assert.equal(replaceBody.task_version, 5)
-  assert.deepEqual(replaceBody.stale_segment_indexes, [1, 2])
-  assert.deepEqual(replaceBody.unchanged_segment_indexes, [0])
+  assert.deepEqual(replaceBody.stale_segment_indexes, [0, 1, 2])
+  assert.deepEqual(replaceBody.unchanged_segment_indexes, [])
   const product2 = replaceBody.reference as Record<string, unknown>
   assert.equal(product2.revision, 2)
   const product2Processed = processedOf(product2)
@@ -284,7 +284,7 @@ async function replaceProductVideo(base: ReferenceBase, task: JmTaskView): Promi
   assert.equal(productHistory[0]!.revision, 1)
   assert.equal(productHistory[1]!.revision, 2)
   assert.equal(productHistory[1]!.previous_revision, 1)
-  assert.deepEqual(productHistory[1]!.stale_segment_indexes, [1, 2])
+  assert.deepEqual(productHistory[1]!.stale_segment_indexes, [0, 1, 2])
   assert.equal(productHistory[1]!.platform_version_id, product2Processed.platform_version_id)
   return { processed: product2Processed }
 }
@@ -296,6 +296,11 @@ async function assertProductReplacement(
 ): Promise<void> {
   const afterProduct = await getTourTask(base, task.id)
   assert.equal(afterProduct.version, 5)
+  const openingProduct = segmentDeps(afterProduct, 0).product as Record<string, unknown>
+  assert.equal(openingProduct.revision, 2)
+  assert.equal(openingProduct.platform_version_id, replaced.processed.platform_version_id)
+  assert.equal(openingProduct.stale, true)
+  assert.equal(openingProduct.stale_reason, 'reference_replaced')
   const seg1Product = segmentDeps(afterProduct, 1).product as Record<string, unknown>
   assert.equal(seg1Product.revision, 2)
   assert.equal(seg1Product.platform_version_id, replaced.processed.platform_version_id)

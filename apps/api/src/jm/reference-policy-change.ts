@@ -1,12 +1,24 @@
 import { activeGenerationRecord, type JmGenerationState } from './generation-types.ts'
 import { JmError } from './errors.ts'
+import { hasSameOutfit } from './tour/outfit.ts'
 import { isFrozenSegment, readTourData } from './tour/segment-model.ts'
-import { outfitKeyOf, REFERENCE_LOCK_MESSAGE, type JmReferenceRole } from './reference-policy-base.ts'
+import {
+  appliesToFirstSegment,
+  outfitKeyOf,
+  REFERENCE_LOCK_MESSAGE,
+  type JmReferenceRole,
+} from './reference-policy-base.ts'
 import type { JmSegment } from './types.ts'
 
 function isTourSegments(segments: readonly JmSegment[], tour?: boolean): boolean {
   if (tour !== undefined) return tour
   return readTourData(segments[0] ?? {}) !== null
+}
+
+export function assertReferenceRoleAllowed(role: JmReferenceRole, tour: boolean): void {
+  if (role === 'location' && !tour) {
+    throw new JmError('JM_REFERENCE_ROLE_INVALID', '场地参考仅适用于场景带看', 'invalid_jm_input')
+  }
 }
 
 function affectedPositions(input: {
@@ -16,11 +28,13 @@ function affectedPositions(input: {
 }): number[] {
   const { segments, role } = input
   const tour = isTourSegments(segments, input.tour)
-  const firstKey = outfitKeyOf(segments[0] ?? {})
+  assertReferenceRoleAllowed(role, tour)
+  const first = segments[0] ?? {}
   const positions: number[] = []
-  for (let position = 1; position < segments.length; position += 1) {
+  const start = appliesToFirstSegment(role, tour) ? 0 : 1
+  for (let position = start; position < segments.length; position += 1) {
     const item = segments[position]!
-    if (role === 'wardrobe' && tour && outfitKeyOf(item) !== firstKey) continue
+    if (role === 'wardrobe' && tour && !hasSameOutfit(first, item)) continue
     positions.push(position)
   }
   return positions
@@ -210,7 +224,7 @@ export function planFirstSegmentWardrobe(input: {
   now: string
 }): WardrobePlan {
   const { segments, extractionId, sourceSha256, platformVersionId, now } = input
-  const firstKey = outfitKeyOf(segments[0] ?? {})
+  const first = segments[0] ?? {}
   const applicableIndexes: number[] = []
   const usedIndexes: number[] = []
   const frozenAffectedIndexes: number[] = []
@@ -218,7 +232,7 @@ export function planFirstSegmentWardrobe(input: {
   const nextSegments = segments.map((segment) => ({ ...segment }))
   for (let position = 1; position < nextSegments.length; position += 1) {
     const segment = nextSegments[position]!
-    if (outfitKeyOf(segment) !== firstKey) {
+    if (!hasSameOutfit(first, segment)) {
       unchangedIndexes.push(position)
       continue
     }
@@ -271,11 +285,11 @@ function stringFieldOf(dep: Record<string, unknown> | null, key: string): string
   return typeof value === 'string' ? value : null
 }
 
-function wardrobeUsageOf(segment: JmSegment, position: number, firstKey: string): WardrobeUsage {
+function wardrobeUsageOf(segment: JmSegment, position: number, first: JmSegment): WardrobeUsage {
   const tour = readTourData(segment)
   const key = outfitKeyOf(segment)
   const dep = segmentDependency(segment, 'first_segment_wardrobe')
-  const sameOutfit = key === firstKey
+  const sameOutfit = hasSameOutfit(first, segment)
   return {
     index: position,
     outfit_mode: tour ? tour.outfit_mode : 'base',
@@ -290,10 +304,10 @@ function wardrobeUsageOf(segment: JmSegment, position: number, firstKey: string)
 }
 
 export function wardrobeUsages(segments: readonly JmSegment[]): WardrobeUsage[] {
-  const firstKey = outfitKeyOf(segments[0] ?? {})
+  const first = segments[0] ?? {}
   const usages: WardrobeUsage[] = []
   for (let position = 1; position < segments.length; position += 1) {
-    usages.push(wardrobeUsageOf(segments[position]!, position, firstKey))
+    usages.push(wardrobeUsageOf(segments[position]!, position, first))
   }
   return usages
 }

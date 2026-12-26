@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+import type { JmTourRoute } from './jm-route.js'
 import type { AccessResult } from './access-policy.js'
 import { JmAccess, type JmProjectRoute } from './jm-access.js'
 import { JmError } from './jm/errors.js'
@@ -21,12 +22,7 @@ import {
 import { readTaskRecord, updateTaskRecord } from './jm/task.ops.ts'
 import { requireTask, type JmOperationDeps, type JmProjectContext } from './jm/ops-shared.ts'
 import { taskView } from './jm/views.ts'
-import {
-  tourDetailView,
-  tourOperationView,
-  tourRouteVersionView,
-  type JmTourDetailView,
-} from './jm-tour-views.ts'
+import { tourDetailView, tourHistoryView, type JmTourDetailView } from './jm-tour-views.ts'
 import type { JmTaskRecord } from './jm/types.ts'
 
 function assertVersion(task: JmTaskRecord, expectedVersion: number): void {
@@ -49,13 +45,20 @@ async function detailFor(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
+  summaryHistory: boolean,
 ): Promise<JmTourDetailView> {
   const [versions, operations] = await Promise.all([
     deps.store.tourRouteVersionsFor(task.id, context.scope),
     deps.store.tourOperationsFor(task.id, context.scope),
   ])
   const settings = task.tourSettings ?? normalizeTourSettings(undefined)
-  return tourDetailView(task, versions, operations, summarizeTourSegments(task.segments, settings))
+  return tourDetailView(
+    task,
+    versions,
+    operations,
+    summarizeTourSegments(task.segments, settings),
+    summaryHistory,
+  )
 }
 
 @Injectable()
@@ -69,10 +72,10 @@ export class JmTourService {
     }))
   }
 
-  async readTour(route: JmProjectRoute, taskId: string): Promise<AccessResult> {
+  async readTour(route: JmTourRoute, taskId: string): Promise<AccessResult> {
     return this.access.withProjectScope(route, 'read_jm_tour', false, async (context, deps) => {
       const result = await readTaskRecord(deps, context, taskId)
-      const tour = await detailFor(deps, context, result.task)
+      const tour = await detailFor(deps, context, result.task, route.summaryHistory)
       return {
         status: 200,
         body: { status: 'ok', task: taskView(result.task, result.media), tour },
@@ -80,7 +83,7 @@ export class JmTourService {
     })
   }
 
-  async readHistory(route: JmProjectRoute, taskId: string): Promise<AccessResult> {
+  async readHistory(route: JmTourRoute, taskId: string): Promise<AccessResult> {
     return this.access.withProjectScope(route, 'read_jm_tour_history', false, async (context, deps) => {
       const task = await requireTask(deps.store, taskId, context.scope)
       const [versions, operations] = await Promise.all([
@@ -94,14 +97,13 @@ export class JmTourService {
           task_id: task.id,
           enabled: task.kind === 'tour',
           route_version: versions[0]?.routeVersion ?? 0,
-          route_versions: versions.map(tourRouteVersionView),
-          operations: operations.map(tourOperationView),
+          ...tourHistoryView(versions, operations, route.summaryHistory),
         },
       }
     })
   }
 
-  async savePlan(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
+  async savePlan(route: JmTourRoute, taskId: string, body: unknown): Promise<AccessResult> {
     const action = 'save_jm_tour_plan'
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
       const input = parseJm(parseSaveTourBody(body))
@@ -154,13 +156,13 @@ export class JmTourService {
           task: taskView(result.task, result.media),
           updated_segments: tour.updatedSegments,
           unchanged_segments: tour.unchangedSegments,
-          tour: await detailFor(deps, context, result.task),
+          tour: await detailFor(deps, context, result.task, route.summaryHistory),
         },
       }
     })
   }
 
-  async optimizePending(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
+  async optimizePending(route: JmTourRoute, taskId: string, body: unknown): Promise<AccessResult> {
     const action = 'optimize_jm_tour_pending'
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
       const input = parseJm(parseVersionBody(body))
@@ -208,7 +210,7 @@ export class JmTourService {
           updated_segments: outcome.updatedSegments,
           unchanged_segments: outcome.unchangedSegments,
           pacing: outcome.pacing,
-          tour: await detailFor(deps, context, result.task),
+          tour: await detailFor(deps, context, result.task, route.summaryHistory),
         },
       }
     })

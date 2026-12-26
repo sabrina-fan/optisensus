@@ -24,6 +24,7 @@ import { uploadJmReference, type UploadedReference } from './jm-010-generation-j
 export type TourReferenceSet = {
   person: UploadedReference
   product: UploadedReference
+  location: UploadedReference
   wardrobe: UploadedReference
 }
 
@@ -55,6 +56,12 @@ export async function uploadTourReferences(base: GenerationBase): Promise<TourRe
     bytes: syntheticPng(800, 600, [40, 120, 200]),
     crop: { x: 100, y: 50, width: 200, height: 240 },
   })
+  const location = await uploadJmReference(base, 'location', {
+    fileName: '带看场地.png',
+    contentType: 'image/png',
+    bytes: syntheticPng(640, 480, [72, 100, 179]),
+    crop: { x: 30, y: 40, width: 320, height: 300 },
+  })
   const wardrobe = await uploadJmReference(base, 'wardrobe', {
     fileName: '带看服装.png',
     contentType: 'image/png',
@@ -62,8 +69,12 @@ export async function uploadTourReferences(base: GenerationBase): Promise<TourRe
     crop: WARDROBE_CROP,
   })
   const task = await currentTask(base)
-  assert.deepEqual(segmentDeps(task, 0), {})
+  assert.deepEqual(Object.keys(segmentDeps(task, 0)).sort(), ['location', 'product'])
   for (const [index, role, entry] of [
+    [0, 'product', product],
+    [0, 'location', location],
+    [1, 'location', location],
+    [2, 'location', location],
     [1, 'person', person],
     [1, 'product', product],
     [1, 'wardrobe', wardrobe],
@@ -76,7 +87,7 @@ export async function uploadTourReferences(base: GenerationBase): Promise<TourRe
     assert.equal(dep.stale, false)
   }
   assert.equal(segmentDeps(task, 2).wardrobe, undefined)
-  return { person, product, wardrobe }
+  return { person, product, wardrobe, location }
 }
 
 export async function generateFirstTourSegment(
@@ -96,10 +107,24 @@ export async function generateFirstTourSegment(
     [
       ['reference', 'person'],
       ['audio_reference', 'voice'],
+      ['reference', 'product'],
+      ['reference', 'location'],
     ],
   )
   const task = await currentTask(base)
   assert.equal(tour1.references[0]!.digest, task.media.person!.sha256)
+  for (const [index, role] of [
+    [2, 'product'],
+    [3, 'location'],
+  ] as const) {
+    const dep = segmentDeps(task, 0)[role] as Record<string, unknown>
+    assert.equal(tour1.references[index]!.platformVersionId, dep.platform_version_id)
+    assert.equal(tour1.references[index]!.referenceRevision, dep.revision)
+  }
+  assert.ok(tour1.prompt.includes('场地参考只用于实际布局、材质和光线；镜头不脱离人物。'))
+  assert.ok(
+    tour1.prompt.includes('产品参考只用于确认背景中原有相关产品的形状、颜色和材质；不单独拍摄或让人物拿取。'),
+  )
   assert.equal(submitOperations(base), 1)
   seedGeneratedArtifact(base, tour1)
   await reviewAndConfirmGenerated(base, 0, TOUR_SEGMENTS[0]!.text)

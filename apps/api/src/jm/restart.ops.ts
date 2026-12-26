@@ -8,6 +8,7 @@ import type { JmFinalCompositionRecord } from './composition-types.js'
 import { classifyCompositions } from './composition-view.js'
 import type { JmSegmentVersionRecord } from './segment-types.js'
 import { carryPromptOverrides, refreshSegmentPrompts } from './prompt-edits.js'
+import { refreshTourRound } from './tour/generation.js'
 import { buildRoundSnapshot, roundOutputOf } from './round-snapshot.js'
 import type { JmCreateTaskRoundStoreInput, JmRestartTaskUpdate, JmTaskRoundRecord } from './round-types.js'
 import type { RestartInput } from './restart-policy.js'
@@ -104,8 +105,19 @@ function restartSegments(
   const rows = restartRows(task, input)
   const built = rows.map((row, position) => draftSegment(task.segments[position], row, position))
   const carried = carryPromptOverrides(task.segments, built)
+  if (task.kind === 'tour') {
+    return refreshTourRound({
+      id: task.id,
+      roundKey: input.requestKey,
+      wardrobe: style.wardrobe,
+      tourSettings: task.tourSettings,
+      script,
+      segments: carried,
+    })
+  }
   return refreshSegmentPrompts({
-    ...(task.kind === 'narration' ? { id: task.id, roundKey: input.requestKey } : {}),
+    id: task.id,
+    roundKey: input.requestKey,
     kind: task.kind,
     script,
     tourSettings: task.tourSettings,

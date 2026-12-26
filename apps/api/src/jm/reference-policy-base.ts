@@ -4,7 +4,7 @@ import { MP003_CONTRACT } from '../mp-003-contract.ts'
 import { readTourData } from './tour/segment-model.ts'
 import type { JmFirstSegmentSource, JmSegment } from './types.ts'
 
-const JM_REFERENCE_ROLES = ['person', 'product', 'wardrobe'] as const
+export const JM_REFERENCE_ROLES = ['person', 'product', 'location', 'wardrobe'] as const
 export type JmReferenceRole = (typeof JM_REFERENCE_ROLES)[number]
 
 const JM_REFERENCE_STATUSES = ['active', 'removed'] as const
@@ -32,6 +32,8 @@ export type PolicyResult<T> = { ok: true; value: T } | { ok: false; message: str
 const ROLE_ALIASES: Record<string, JmReferenceRole> = {
   person: 'person',
   person_reference: 'person',
+  location: 'location',
+  location_reference: 'location',
   product: 'product',
   product_reference: 'product',
   wardrobe: 'wardrobe',
@@ -39,7 +41,8 @@ const ROLE_ALIASES: Record<string, JmReferenceRole> = {
 }
 
 export function normalizeReferenceRole(value: string): JmReferenceRole | null {
-  return ROLE_ALIASES[value.trim().toLowerCase()] ?? null
+  const key = value.trim().toLowerCase()
+  return Object.hasOwn(ROLE_ALIASES, key) ? (ROLE_ALIASES[key] ?? null) : null
 }
 
 export function isJmReferenceRole(value: string): value is JmReferenceRole {
@@ -54,6 +57,10 @@ function referenceContentTypes(role: JmReferenceRole): readonly string[] {
 
 export function referenceContentTypeAllowed(role: JmReferenceRole, contentType: string): boolean {
   return referenceContentTypes(role).includes(contentType.trim().toLowerCase())
+}
+
+export function appliesToFirstSegment(role: JmReferenceRole, tour: boolean): boolean {
+  return tour && (role === 'product' || role === 'location')
 }
 
 export function outfitKeyFromValues(

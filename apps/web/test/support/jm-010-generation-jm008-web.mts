@@ -141,7 +141,7 @@ async function submitSecondAndAssertReferences(
   assert.equal(attempt.parameters.omniReferenceTaskType, 'reference')
   assert.deepEqual(
     attempt.references.map((reference) => reference.label),
-    ['person', 'product', 'voice', 'tail_frame'],
+    ['person', 'tail_frame', 'voice', 'product'],
   )
   const personRef = attempt.references[0]!
   assert.equal(personRef.role, 'reference')
@@ -150,20 +150,20 @@ async function submitSecondAndAssertReferences(
   assert.equal(personRef.referenceRevision, 2)
   assert.ok(personRef.referenceId)
   assert.equal(personRef.holderId, `jm-ref:${personRef.referenceId}:2`)
-  const productRef = attempt.references[1]!
+  const productRef = attempt.references[3]!
   assert.equal(productRef.role, 'reference')
   assert.equal(productRef.platformVersionId, productProcessed.platform_version_id)
   assert.equal(productRef.digest, productProcessed.sha256)
   assert.equal(productRef.referenceRevision, 1)
   assert.ok(productRef.referenceId)
   assert.equal(productRef.holderId, `jm-ref:${productRef.referenceId}:1`)
-  const tailRef = attempt.references[3]!
+  const tailRef = attempt.references[1]!
   assert.equal(tailRef.role, 'reference')
   assert.equal(tailRef.label, 'tail_frame')
   await expect(page.getByTestId('narration-generation-state-2')).toHaveAttribute('data-status', 'succeeded')
   await expect(page.getByTestId('narration-generation-references-2')).toHaveAttribute(
     'data-reference-labels',
-    'person,product,voice,tail_frame',
+    'person,tail_frame,voice,product',
   )
   const trace = page.getByTestId('narration-generation-reference-trace-2')
   await expect(trace).toContainText(
@@ -284,7 +284,7 @@ export async function runGenerationReferenceReconfirmWebScenario(
   await expect(page.getByTestId('narration-generation-submit-2')).toBeEnabled()
   const second = await submitSecondAndAssertReferences(page, services, taskId)
   assert.equal(second.references[0]!.platformVersionId, processed.platform_version_id)
-  assert.equal(second.references[3]!.digest, tail.image_sha256)
+  assert.equal(second.references[1]!.digest, tail.image_sha256)
   assert.equal(submitCount(services), before.submits + 2)
   await expect(page.getByTestId('narration-generation-reference-trace-2')).toBeVisible()
   await page.getByTestId('narration-generation-reference-trace-2').scrollIntoViewIfNeeded()

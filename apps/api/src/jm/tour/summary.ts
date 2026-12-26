@@ -115,7 +115,7 @@ export function buildTourRouteSnapshot(input: {
     source: input.source,
     style: input.settings.style,
     theme: input.settings.theme,
-    settings: input.settings,
+    settings: { ...input.settings },
     pacing: pacingSummary(work, input.settings.shot_pacing === 'adaptive'),
     segments: summaries,
     route_plan: {

@@ -1,5 +1,7 @@
 import { JmError } from './errors.ts'
-import { outfitKeyOf, type JmReferenceRole } from './reference-policy.ts'
+import { appliesToFirstSegment, JM_REFERENCE_ROLES } from './reference-policy-base.ts'
+import type { JmReferenceRole } from './reference-policy-base.ts'
+import { hasSameOutfit } from './tour/outfit.ts'
 import type { JmTaskReferenceRecord, JmWardrobeExtractionRecord } from './reference-types.ts'
 import { isFrozenSegment } from './tour/segment-model.ts'
 import type { JmSegment, JmTaskRecord } from './types.ts'
@@ -37,8 +39,6 @@ export type ReferenceReconfirmInput = {
   now: string
 }
 
-const ROLES: readonly JmReferenceRole[] = ['person', 'product', 'wardrobe']
-
 function referenceInvalid(message: string): JmError {
   return new JmError('JM_GENERATION_REFERENCE_INVALID', message)
 }
@@ -73,8 +73,10 @@ function roleApplicable(
   segment: JmSegment,
   role: JmReferenceRole,
 ): boolean {
+  if (!first) return appliesToFirstSegment(role, taskKind === 'tour')
+  if (role === 'location') return taskKind === 'tour'
   if (role !== 'wardrobe' || taskKind !== 'tour') return true
-  return first !== undefined && outfitKeyOf(segment) === outfitKeyOf(first)
+  return hasSameOutfit(first, segment)
 }
 
 function sameBinding(previous: Record<string, unknown> | undefined, active: JmTaskReferenceRecord): boolean {
@@ -161,7 +163,7 @@ function applyRoles(input: {
 }): { changed: boolean; rebindsRole: boolean } {
   let changed = false
   let rebindsRole = false
-  for (const role of ROLES) {
+  for (const role of JM_REFERENCE_ROLES) {
     if (!roleApplicable(input.taskKind, input.first, input.segment, role)) continue
     const active = activeReference(input.references, role)
     if (active === null) {
@@ -180,7 +182,7 @@ function applyRoles(input: {
 }
 
 function sameOutfitAsFirst(first: JmSegment | undefined, segment: JmSegment): boolean {
-  return first !== undefined && outfitKeyOf(segment) === outfitKeyOf(first)
+  return first !== undefined && hasSameOutfit(first, segment)
 }
 
 function applySegment(input: {
@@ -244,7 +246,7 @@ function segmentNeedsReconfirm(
 ): boolean {
   const segment = input.segments[position]!
   const deps = dependenciesOf(segment)
-  const rolesPending = ROLES.some(
+  const rolesPending = JM_REFERENCE_ROLES.some(
     (role) =>
       roleApplicable(input.taskKind, first, segment, role) &&
       roleNeedsReconfirm(deps, input.references, role),
@@ -259,9 +261,9 @@ function segmentNeedsReconfirm(
 export function pendingReconfirmIndexes(input: ReferenceReconfirmInput): number[] {
   const indexes: number[] = []
   const first = input.segments[0]
-  for (let position = 1; position < input.segments.length; position += 1) {
+  for (let position = 0; position < input.segments.length; position += 1) {
     if (isFrozenSegment(input.segments[position]!)) continue
-    if (segmentNeedsReconfirm(input, position, first)) indexes.push(position)
+    if (segmentNeedsReconfirm(input, position, position === 0 ? undefined : first)) indexes.push(position)
   }
   return indexes
 }
@@ -274,14 +276,14 @@ export function planReferenceReconfirm(input: ReferenceReconfirmInput): Referenc
   const unchangedIndexes: number[] = []
   for (let position = 0; position < nextSegments.length; position += 1) {
     const segment = nextSegments[position]!
-    if (position === 0 || isFrozenSegment(segment)) {
+    if (isFrozenSegment(segment)) {
       unchangedIndexes.push(position)
       continue
     }
     const applied = applySegment({
       segment,
       taskKind: input.taskKind,
-      first,
+      first: position === 0 ? undefined : first,
       references: input.references,
       extraction: input.extraction,
       sourceSha256: input.sourceSha256,

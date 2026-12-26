@@ -1,14 +1,15 @@
 import { JmError } from './errors.ts'
 import type { JmGenerationReferenceRecord } from './generation-types.ts'
 import type { JmOperationDeps, JmProjectContext } from './ops-shared.ts'
-import { outfitKeyOf, segmentDependency, type JmReferenceRole } from './reference-policy.ts'
+import { appliesToFirstSegment } from './reference-policy-base.ts'
+import { segmentDependency, type JmReferenceRole } from './reference-policy.ts'
 import type { JmTaskReferenceRecord, JmWardrobeExtractionRecord } from './reference-types.ts'
 import { JM_TAIL_FRAME_CONTENT_TYPE } from './tail-frame.ts'
-import type { JmSegment, JmTaskMediaRecord, JmTaskRecord } from './types.ts'
+import type { JmSegment, JmTaskMediaRecord, JmTaskRecord, JmTailFrameState } from './types.ts'
 
 type RoleLabelMap = Record<JmReferenceRole, string>
 
-const ROLE_LABELS: RoleLabelMap = { person: '人物', product: '产品', wardrobe: '服装' }
+const ROLE_LABELS: RoleLabelMap = { person: '人物', product: '产品', location: '场地', wardrobe: '服装' }
 
 type ReferenceInput = {
   deps: JmOperationDeps
@@ -57,10 +58,21 @@ function activeReference(
 }
 
 function roleApplicable(input: RoleReferenceInput): boolean {
-  if (input.position === 0) return false
-  if (input.role !== 'wardrobe' || input.task.kind !== 'tour') return true
-  const first = input.task.segments[0]
-  return first !== undefined && outfitKeyOf(input.segment) === outfitKeyOf(first)
+  const tour = input.task.kind === 'tour'
+  if (input.position === 0) return appliesToFirstSegment(input.role, tour)
+  return tour ? input.role !== 'wardrobe' : input.role !== 'location'
+}
+
+// Older tour bindings recorded the initial product at task level only for the opening shot.
+// A replacement must go through segment reconfirmation, even if the asset still exists.
+function openingProductBinding(input: RoleReferenceInput, active: JmTaskReferenceRecord) {
+  if (input.position !== 0 || input.task.kind !== 'tour' || input.role !== 'product') return false
+  const latest = active.history.at(-1)
+  return (
+    latest?.event === 'bound' &&
+    latest.revision === active.revision &&
+    latest.platformVersionId === active.processed.platformVersionId
+  )
 }
 
 function staleDependencyMessage(input: DependencyCheckInput): string {
@@ -118,6 +130,8 @@ function roleReference(input: RoleReferenceInput): JmGenerationReferenceRecord |
   if (!roleApplicable(input)) return null
   const active = activeReference(input.references, input.role)
   const dep = segmentDependency(input.segment, input.role)
+  if (dep === null && active && openingProductBinding(input, active))
+    return boundReferenceRecord(input.role, active)
   assertDependencyState({
     dep,
     active,
@@ -194,12 +208,6 @@ async function currentWardrobeExtraction(input: ReferenceInput): Promise<{
   throw referenceInvalid('同服装带看段需先提取首段上衣参考并确认后再生成')
 }
 
-function sameOutfitAsFirst(input: ReferenceInput): boolean {
-  if (input.task.kind !== 'tour' || input.position === 0) return false
-  const first = input.task.segments[0]
-  return first !== undefined && outfitKeyOf(input.segment) === outfitKeyOf(first)
-}
-
 function wardrobeReferenceRecord(extraction: JmWardrobeExtractionRecord): JmGenerationReferenceRecord {
   return {
     role: 'reference',
@@ -214,10 +222,9 @@ function wardrobeReferenceRecord(extraction: JmWardrobeExtractionRecord): JmGene
   }
 }
 
-async function firstSegmentWardrobeReference(
+export async function firstSegmentWardrobeReference(
   input: ReferenceInput,
-): Promise<JmGenerationReferenceRecord | null> {
-  if (!sameOutfitAsFirst(input)) return null
+): Promise<JmGenerationReferenceRecord> {
   const { extraction, sourceSha } = await currentWardrobeExtraction(input)
   const dep = segmentDependency(input.segment, 'first_segment_wardrobe')
   assertWardrobeDependency({
@@ -230,17 +237,31 @@ async function firstSegmentWardrobeReference(
   return wardrobeReferenceRecord(extraction)
 }
 
-export async function generationReferences(input: ReferenceInput): Promise<JmGenerationReferenceRecord[]> {
+export async function generationReferences(
+  input: ReferenceInput,
+  tail: JmTailFrameState['cache'] = null,
+): Promise<JmGenerationReferenceRecord[]> {
   const references = await input.deps.store.taskReferences(input.task.id, input.context.scope)
   const result: JmGenerationReferenceRecord[] = []
   const person = roleReference({ ...input, references, role: 'person' })
   result.push(person ?? libraryPersonReference(input.media.person))
+  if (tail) {
+    result.push({
+      role: 'reference',
+      label: 'tail_frame',
+      platformVersionId: tail.platformVersionId,
+      digest: tail.imageSha256,
+      mediaType: JM_TAIL_FRAME_CONTENT_TYPE,
+    })
+  }
+  result.push(voiceReference(input.media.voice))
   const product = roleReference({ ...input, references, role: 'product' })
   if (product !== null) result.push(product)
-  const wardrobe = roleReference({ ...input, references, role: 'wardrobe' })
-  if (wardrobe !== null) result.push(wardrobe)
-  result.push(voiceReference(input.media.voice))
-  const firstWardrobe = await firstSegmentWardrobeReference(input)
-  if (firstWardrobe !== null) result.push(firstWardrobe)
+  const detail = roleReference({
+    ...input,
+    references,
+    role: input.task.kind === 'tour' ? 'location' : 'wardrobe',
+  })
+  if (detail !== null) result.push(detail)
   return result
 }

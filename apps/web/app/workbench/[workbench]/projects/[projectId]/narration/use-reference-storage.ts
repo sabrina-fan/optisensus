@@ -10,7 +10,7 @@ import type {
 
 export type RoleErrors = Record<ReferenceRole, string | null>
 
-export const EMPTY_ROLE_ERRORS: RoleErrors = { person: null, product: null, wardrobe: null }
+export const EMPTY_ROLE_ERRORS: RoleErrors = { person: null, product: null, location: null, wardrobe: null }
 
 export type ReferenceStorage = {
   state: ReferenceState | null

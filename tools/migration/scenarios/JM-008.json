@@ -2,7 +2,7 @@
   {
     "behavior": "首段上衣只附给同服装后续带看段",
     "kind": "retained",
-    "basis": "references/即梦自动生成工作台/app/wardrobe_reference.py:11 source_segment；首段有视频，按自定义服装相同与否选择，不向首段自身附图。仅验提取后使用范围，位置从零计。",
+    "basis": "references/即梦自动生成工作台/app/wardrobe_reference.py:11–19 与 tour_itinerary.py:75–78。首段有视频时按服装实际描述去首尾空白比较，不向首段自身附图。仅验提取后使用范围，位置从零计。",
     "samples": [
       {
         "name": "白蓝白",
@@ -30,6 +30,40 @@
                   "outfit_custom": "白"
                 },
                 "file": null
+              }
+            ],
+            "extractionId": "e1",
+            "sourceSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platformVersionId": "shirt1",
+            "now": "2026-01-01T00:00:00Z"
+          }
+        },
+        "expected": [null, null, ["shirt1", false]]
+      },
+      {
+        "name": "首段基础服装与第三段自定义文字相同，第二段内部空格不同",
+        "input": {
+          "op": "shirt",
+          "ex": {
+            "segments": [
+              {
+                "tour": {
+                  "outfit_mode": "base",
+                  "wardrobe": "浅色  条纹"
+                },
+                "file": "first.mp4"
+              },
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "浅色 条纹"
+                }
+              },
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": " 浅色  条纹 "
+                }
               }
             ],
             "extractionId": "e1",
@@ -136,10 +170,52 @@
   {
     "behavior": "产品版本更换与移除的失效范围",
     "kind": "adjusted",
-    "basis": "docs/baseline/original-behavior.md JM-008 两段回片后禁止替换与移除。按 .scratch/delivery/issues/JM-008.md 总要求改为资产版本依赖，草稿只失效后续段，全部回片保留旧绑定。核对计划与实际返回依赖，未写库。",
+    "basis": "references/即梦自动生成工作台/app/tour.py:201–206、browser_worker.py:573–593、server.py:177–182。带看产品和场地从首段就发送。口播明确补选的产品保留 Web 后续段扩展。任一回片或已花费锁整单。按 .scratch/delivery/issues/JM-008.md 核对草稿依赖、替换失效与锁定，旧调整样例见 .scratch/delivery/evidence/JM-008/legacy-product-change.json。",
     "samples": [
       {
-        "name": "草稿更换",
+        "name": "口播草稿更换后续段附加产品",
+        "input": {
+          "op": "change",
+          "change": {
+            "segments": [
+              {
+                "file": null
+              },
+              {
+                "reference_dependencies": {
+                  "product": {
+                    "revision": 1,
+                    "platform_version_id": "p1",
+                    "stale": false
+                  }
+                }
+              },
+              {
+                "reference_dependencies": {
+                  "product": {
+                    "revision": 1,
+                    "platform_version_id": "p1",
+                    "stale": false
+                  }
+                }
+              }
+            ],
+            "role": "product",
+            "tour": false,
+            "now": "2026-01-01T00:00:00Z",
+            "mode": "replace",
+            "nextRevision": 2,
+            "platformVersionId": "p2"
+          }
+        },
+        "expected": {
+          "blocked": false,
+          "stale": [1, 2],
+          "deps": [null, ["p2", true], ["p2", true]]
+        }
+      },
+      {
+        "name": "带看旧草稿更换产品时补首段依赖并确认全部受影响段",
         "input": {
           "op": "change",
           "change": {
@@ -176,8 +252,35 @@
         },
         "expected": {
           "blocked": false,
-          "stale": [1, 2],
-          "deps": [null, ["p2", true], ["p2", true]]
+          "stale": [0, 1, 2],
+          "deps": [
+            ["p2", true],
+            ["p2", true],
+            ["p2", true]
+          ]
+        }
+      },
+      {
+        "name": "带看场地从首段起绑定并保留修订",
+        "input": {
+          "op": "change",
+          "change": {
+            "role": "location",
+            "tour": true,
+            "mode": "bind",
+            "now": "2026-01-01T00:00:00Z",
+            "nextRevision": 1,
+            "platformVersionId": "room1",
+            "segments": [{}, {}]
+          }
+        },
+        "expected": {
+          "blocked": false,
+          "stale": [],
+          "deps": [
+            ["room1", false],
+            ["room1", false]
+          ]
         }
       },
       {

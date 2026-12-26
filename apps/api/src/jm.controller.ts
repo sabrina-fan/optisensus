@@ -3,7 +3,14 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { executeHttpResult, routeParam } from './http-result.js'
 import { JmNarrationService } from './jm-narration.service.js'
 import { JmPromptService } from './jm-prompt.service.js'
-import { jmLibraryBase, jmLibraryRouteOf, jmModelsBase, jmProjectRouteOf, jmTaskBase } from './jm-route.js'
+import {
+  jmLibraryBase,
+  jmLibraryRouteOf,
+  jmModelsBase,
+  jmProjectRouteOf,
+  jmTaskBase,
+  jmTourRouteOf,
+} from './jm-route.js'
 import { JmService } from './jm.service.js'
 import { JmTourService } from './jm-tour.service.js'
 import { JmTranscriptionService } from './jm-transcription.service.js'
@@ -374,28 +381,28 @@ export class JmController {
   @Get(`${jmTaskBase}/:taskId/tour`)
   readTour(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.tour.readTour(jmProjectRouteOf(request), routeParam(request, 'taskId')),
+      this.tour.readTour(jmTourRouteOf(request), routeParam(request, 'taskId')),
     )
   }
 
   @Put(`${jmTaskBase}/:taskId/tour`)
   saveTourPlan(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.tour.savePlan(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.tour.savePlan(jmTourRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
   @Post(`${jmTaskBase}/:taskId/tour/optimize`)
   optimizeTourPending(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.tour.optimizePending(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.tour.optimizePending(jmTourRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
   @Get(`${jmTaskBase}/:taskId/tour/history`)
   readTourHistory(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.tour.readHistory(jmProjectRouteOf(request), routeParam(request, 'taskId')),
+      this.tour.readHistory(jmTourRouteOf(request), routeParam(request, 'taskId')),
     )
   }
 }

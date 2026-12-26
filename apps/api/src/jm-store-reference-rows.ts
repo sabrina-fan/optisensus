@@ -1,5 +1,10 @@
 import { numberValue, text, type Row } from './jm-store-segment-records.js'
-import type { CropRegion, JmReferenceRole, JmReferenceStatus, TrimRange } from './jm/reference-policy.js'
+import {
+  isJmReferenceRole,
+  type CropRegion,
+  type JmReferenceStatus,
+  type TrimRange,
+} from './jm/reference-policy.js'
 import type {
   JmAppearanceBudgetView,
   JmAppearanceCopyRecord,
@@ -186,7 +191,7 @@ export function historyToRow(history: readonly JmReferenceHistoryEntry[]): Row[]
 function viewFromRow(raw: unknown): JmReferenceView {
   const row = asRow(raw, 'JM 参考素材视图损坏')
   const role = text(row, 'role')
-  if (role !== 'person' && role !== 'product' && role !== 'wardrobe') {
+  if (!isJmReferenceRole(role)) {
     throw new Error('JM 参考素材角色损坏')
   }
   const status = text(row, 'status') === 'removed' ? 'removed' : 'active'
@@ -204,7 +209,7 @@ function viewFromRow(raw: unknown): JmReferenceView {
 
 export function toReferenceRecord(row: Row): JmTaskReferenceRecord {
   const role = text(row, 'role')
-  if (role !== 'person' && role !== 'product' && role !== 'wardrobe') {
+  if (!isJmReferenceRole(role)) {
     throw new Error('JM 参考素材角色损坏')
   }
   const status = text(row, 'status')
@@ -216,7 +221,7 @@ export function toReferenceRecord(row: Row): JmTaskReferenceRecord {
     ownerNamespace: text(row, 'ownerNamespace'),
     workbench: 'jm',
     projectId: text(row, 'projectId'),
-    role: role as JmReferenceRole,
+    role,
     revision: numberValue(row, 'revision'),
     status: status as JmReferenceStatus,
     source: sourceFromRow(row.source),
@@ -231,7 +236,7 @@ export function toReferenceRecord(row: Row): JmTaskReferenceRecord {
 
 export function toUploadRecord(row: Row): JmReferenceUploadRecord {
   const role = text(row, 'role')
-  if (role !== 'person' && role !== 'product' && role !== 'wardrobe') {
+  if (!isJmReferenceRole(role)) {
     throw new Error('JM 参考上传角色损坏')
   }
   const status = text(row, 'status')

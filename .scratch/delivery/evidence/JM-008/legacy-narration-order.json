@@ -1,0 +1,33 @@
+{
+  "source": "0502c027:tools/migration/scenarios/MP-011.json",
+  "basis": "docs/baseline/original-behavior.md:96（20261219 server.py:373、browser_worker.py:804，仅见缺授权阻断）。docs/Optisensus.md:875 改用业务 API 编排，按 .scratch/delivery/issues/JM-010.md 验收标准、.scratch/delivery/evidence/JM-010.md:54,101 及 apps/api/test/support/jm-010-generation-api-flow.mts:181，人物和声音引用固定版本，首段默认720p，后段仅可用已确认首段对应尾帧。",
+  "sample": {
+    "name": "已确认首段匹配尾帧",
+    "input": {
+      "segmentIndex": 2,
+      "active": "v1",
+      "confirmed": "v1",
+      "tail": "v1"
+    },
+    "expected": {
+      "resolution": "480p",
+      "mode": "draft",
+      "durationSec": 7,
+      "aspectRatio": "9:16",
+      "refs": [
+        [
+          "person",
+          "person-v2"
+        ],
+        [
+          "voice",
+          "voice-v3"
+        ],
+        [
+          "tail_frame",
+          "tail-a"
+        ]
+      ]
+    }
+  }
+}

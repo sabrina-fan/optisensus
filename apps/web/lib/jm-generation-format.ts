@@ -63,6 +63,8 @@ export function referenceLabelOf(reference: JmGenerationReference): string {
       return '第一段尾帧'
     case 'previous_segment':
       return reference.segmentIndex === undefined ? '前段参考' : `前段 #${reference.segmentIndex}`
+    case 'location':
+      return '场地'
     case 'product':
       return '产品'
     case 'wardrobe':

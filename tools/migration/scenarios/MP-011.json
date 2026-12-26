@@ -2,7 +2,7 @@
   {
     "behavior": "Seedance 口播按首段确认与尾帧版本生成两段计划",
     "kind": "adjusted",
-    "basis": "docs/baseline/original-behavior.md:96（20261219 server.py:373、browser_worker.py:804，仅见缺授权阻断）。docs/Optisensus.md:875 改用业务 API 编排，按 .scratch/delivery/issues/JM-010.md 验收标准、.scratch/delivery/evidence/JM-010.md:54,101 及 apps/api/test/support/jm-010-generation-api-flow.mts:181，人物和声音引用固定版本，首段默认720p，后段仅可用已确认首段对应尾帧。",
+    "basis": "references/即梦自动生成工作台/app/browser_worker.py:591–593 明确依次追加人物、非首段使用的首段尾帧、音色。按 .scratch/delivery/issues/JM-010.md 调整为业务 API 编排并固定资产版本，首段默认720p，后段仅可用已确认首段对应尾帧。旧预期见 .scratch/delivery/evidence/JM-008/legacy-narration-order.json。",
     "samples": [
       {
         "name": "首段无需尾帧",
@@ -38,8 +38,8 @@
           "aspectRatio": "9:16",
           "refs": [
             ["person", "person-v2"],
-            ["voice", "voice-v3"],
-            ["tail_frame", "tail-a"]
+            ["tail_frame", "tail-a"],
+            ["voice", "voice-v3"]
           ]
         }
       },

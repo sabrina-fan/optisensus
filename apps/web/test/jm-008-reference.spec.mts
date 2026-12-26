@@ -69,7 +69,7 @@ test('人物/产品/服装参考上传、裁切裁短、替换只失效受影响
   expect(textOf(recordAt(wardrobe, 'processed'), 'version')).toBe('wardrobe-crop-v1')
   const productHistory = listAt(product, 'history').map((entry) => asObject(entry, 'historyEntry'))
   expect(productHistory.map((entry) => textOf(entry, 'event'))).toEqual(['bound', 'replaced'])
-  expect(numberArray(productHistory[1]?.stale_segment_indexes)).toEqual([1, 2])
+  expect(numberArray(productHistory[1]?.stale_segment_indexes)).toEqual([0, 1, 2])
   const task = await getNarrationTaskApi(services, taskId)
   expect(task.version).toBe(7)
   expect(task.budget).toBe(300)
@@ -171,7 +171,7 @@ test('JM-008 带看副本生成前替换产品并重新确认，导入首段后�
     buffer: syntheticReferenceVideo({ width: 320, height: 320, seconds: 3, color: 'green' }),
   })
   await expect(page.getByTestId('jm-ref-product-status')).toHaveText('已绑定 r2')
-  await expect(page.getByTestId('jm-reference-reconfirm-status')).toHaveAttribute('data-stale', '1,2')
+  await expect(page.getByTestId('jm-reference-reconfirm-status')).toHaveAttribute('data-stale', '0,1,2')
   const response = await clickAndConfirm({
     page,
     locator: page.getByTestId('jm-reference-reconfirm-button'),
@@ -180,8 +180,8 @@ test('JM-008 带看副本生成前替换产品并重新确认，导入首段后�
     status: 200,
   })
   expect(await response.json()).toMatchObject({
-    confirmed_segment_indexes: [1, 2],
-    unchanged_segment_indexes: [0],
+    confirmed_segment_indexes: [0, 1, 2],
+    unchanged_segment_indexes: [],
     pending_reconfirm_segment_indexes: [],
   })
   await expect(page.getByTestId('narration-notice')).toContainText('已重新确认受影响分段')

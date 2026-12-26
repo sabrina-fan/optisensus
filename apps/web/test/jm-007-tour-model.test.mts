@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { proxyToBusinessApi } from '../lib/identity-proxy.ts'
+import { WEB_UPLOAD_DEFAULTS } from '../lib/upload-limits.ts'
+import { jsonRequest, withUpstream } from './support/route-upstream.mts'
 import { parseTaskValue } from '../lib/narration-parse.ts'
 import { parseTourCatalogEnvelope } from '../lib/narration-tour-catalog-parse.ts'
 import {
@@ -151,4 +154,61 @@ test('带看详情/写入/历史响应解析校验结构并拒绝缺失字段', 
     undefined,
   )
   assert.equal(parseTourHistoryEnvelope({ status: 'ok', route_version: 1 }), undefined)
+})
+
+test('路线列表支持历史摘要，但拒绝损坏的摘要、冒充完整当前快照及版本指纹不符', () => {
+  const digest = 'a'.repeat(64)
+  const snapshot = { kind: 'tour_route_summary', digest, route_plan: version.snapshot.route_plan }
+  const route = { ...version, snapshot_digest: digest, snapshot }
+  const data = {
+    status: 'ok',
+    task_id: 'jm-task-1',
+    enabled: true,
+    route_version: 1,
+    route_versions: [route],
+    operations: [{ ...operation, after_snapshot: snapshot }],
+  }
+  const parsed = parseTourHistoryEnvelope(data)
+  assert.deepEqual(parsed?.route_versions[0]?.snapshot, snapshot)
+  assert.equal(parsed?.operations[0]?.after_snapshot?.digest, digest)
+  assert.equal(
+    parseTourHistoryEnvelope({ ...data, route_versions: [{ ...route, snapshot_digest: 'b'.repeat(64) }] }),
+    undefined,
+  )
+  assert.equal(
+    parseTourHistoryEnvelope({
+      ...data,
+      operations: [{ ...operation, after_snapshot: { ...snapshot, digest: 'bad' } }],
+    }),
+    undefined,
+  )
+  assert.equal(
+    parseTourReadEnvelope({ status: 'ok', task: taskFixture(), tour: { ...detail(), snapshot } }),
+    undefined,
+  )
+})
+
+test('长带看历史只对即梦指定路径使用提示词上限，普通接口和超限回复仍拦截', async () => {
+  const root = '/api/workbench/workspaces/ws/workbenches/jm/projects/prj/jm/tasks/task'
+  const request = (path: string) => proxyToBusinessApi(jsonRequest(path), 'workbench')
+  let body = JSON.stringify({ text: 'x'.repeat(WEB_UPLOAD_DEFAULTS.workbenchResponseBytes) })
+  await withUpstream(
+    () => ({ status: 200, body }),
+    async () => {
+      for (const action of ['tour?history=summary', 'tour/history', 'tour/optimize', 'prompts']) {
+        const response = await request(root + '/' + action)
+        assert.equal(response.status, 200, action)
+        assert.equal(await response.text(), body)
+      }
+      for (const path of [
+        root + '/tour/nested',
+        root + '/references',
+        root.replace('/workbenches/jm/', '/workbenches/cy/') + '/tour',
+      ]) {
+        assert.equal((await request(path)).status, 502, path)
+      }
+      body = JSON.stringify({ text: 'x'.repeat(WEB_UPLOAD_DEFAULTS.narrationPromptsResponseBytes) })
+      assert.equal((await request(root + '/tour')).status, 502)
+    },
+  )
 })

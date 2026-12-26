@@ -9,7 +9,7 @@ import {
 } from './reference-policy.js'
 import { sha256HexOf } from './reference-platform.js'
 import { evenCeil, invalid, type ProcessedReferenceMedia } from './reference-media-core.js'
-import { processPersonVideo, processProductVideo } from './reference-media-video.js'
+import { processPersonVideo, processSupplementalVideo } from './reference-media-video.js'
 
 export type { ProcessedReferenceMedia }
 
@@ -110,7 +110,7 @@ export async function processReferenceMedia(input: {
   const { role, contentType, bytes } = input
   if (contentType === 'video/mp4') {
     if (role === 'person') return processPersonVideo(input)
-    return processProductVideo(input)
+    return processSupplementalVideo(input)
   }
   return processImage({ role, bytes, fileName: input.fileName, crop: input.crop })
 }

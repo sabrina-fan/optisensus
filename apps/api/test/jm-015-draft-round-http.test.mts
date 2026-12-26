@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
@@ -7,6 +8,7 @@ import type { PermissionContext } from './support/permissions-http-flow.mts'
 import {
   copyAppearance,
   editPrompt,
+  exportEditScript,
   jm015Base,
   promptView,
   readTask,
@@ -70,6 +72,43 @@ test('JM-015 同任务保存历史后重制：任务 ID 不变、历史下载、
   await runRoundScenario(jmContext(), env)
 })
 
+function daylightFor(id: string, key: string) {
+  const seed = Number.parseInt(
+    createHash('sha256')
+      .update(id + key)
+      .digest('hex')
+      .slice(0, 8),
+    16,
+  )
+  return seed % 2 === 1 ? '晴天下午的温和自然光线' : '晴天早晨的清透柔和光线'
+}
+
+test('JM-015 首轮、复制、重制与剪辑稿使用各自的任务日光和服装', async () => {
+  const base = await jm015Base(jmContext(), env, 'tour-light')
+  const source = await createTourTask(base, { wardrobe: '深绿色外套' })
+  const first = String(source.segments[0]?.prompt)
+  assert.ok(first.includes('本段唯一服装：深绿色外套。'))
+  assert.ok(first.includes(daylightFor(source.id, source.round_key)))
+  const copy = taskOf(
+    await copyAppearance(base, source.id, {
+      expectedVersion: source.version,
+      wardrobe: '彩色布衣',
+    }),
+  )
+  const copied = String(copy.segments[0]?.prompt)
+  assert.ok(copied.includes('本段唯一服装：彩色布衣。'))
+  assert.ok(copied.includes(daylightFor(copy.id, copy.round_key)))
+  const exportView = await exportEditScript(base, copy.id)
+  assert.equal(exportView.status, 200)
+  const exported = exportView.body as {
+    export: { planned_segments: { prompt: string; auto_prompt: string }[] }
+  }
+  assert.equal(exported.export.planned_segments[0]?.prompt, copied)
+  assert.equal(exported.export.planned_segments[0]?.auto_prompt, copied)
+  const previous = await readTask(base, source.id)
+  assert.equal(previous.segments[0]?.prompt, first)
+})
+
 test('JM-015 带看换装、手改和重制都使用带看路线，复制不改原稿，重置恢复当前服装', async () => {
   const base = await jm015Base(jmContext(), env, 'copy-tour')
   const source = await createTourTask(base)
@@ -89,9 +128,9 @@ test('JM-015 带看换装、手改和重制都使用带看路线，复制不改�
     assert.match(prompt, /检查样品/)
     return prompt
   }
-  assert.match(secondPrompt(await readTask(base, source.id)), /本段服装：红色连衣裙/)
+  assert.match(secondPrompt(await readTask(base, source.id)), /本段唯一服装：红色连衣裙/)
   const copiedPrompt = secondPrompt(copy)
-  assert.match(copiedPrompt, /本段服装：白色毛衣/)
+  assert.match(copiedPrompt, /本段唯一服装：白色毛衣/)
   assert.doesNotMatch(copiedPrompt, /红色连衣裙/)
   const response = await promptView(base, copy.id)
   assert.equal(response.status, 200)
@@ -116,7 +155,10 @@ test('JM-015 带看换装、手改和重制都使用带看路线，复制不改�
     }),
   )
   assert.equal(next.segments[0]?.prompt, '保留手改镜头')
-  assert.equal(secondPrompt(next), copiedPrompt)
+  const light = daylightFor(copy.id, copy.round_key)
+  const newLight = daylightFor(next.id, next.round_key)
+  assert.ok(copiedPrompt.includes(light))
+  assert.equal(secondPrompt(next), copiedPrompt.replace(light, newLight))
   const reset = taskOf(
     await editPrompt(base, copy.id, {
       expectedVersion: next.version,
@@ -124,6 +166,6 @@ test('JM-015 带看换装、手改和重制都使用带看路线，复制不改�
     }),
     200,
   )
-  assert.equal(reset.segments[0]?.prompt, copy.segments[0]?.prompt)
-  assert.equal(secondPrompt(reset), copiedPrompt)
+  assert.equal(reset.segments[0]?.prompt, String(copy.segments[0]?.prompt).replace(light, newLight))
+  assert.equal(secondPrompt(reset), copiedPrompt.replace(light, newLight))
 })

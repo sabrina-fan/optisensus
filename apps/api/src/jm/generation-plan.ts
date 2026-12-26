@@ -1,16 +1,16 @@
 import { segmentGenerationProfile } from './budget-estimate.ts'
 import type { JmGenerationMode } from './budget-estimate-types.ts'
 import { JmError } from './errors.ts'
-import { generationReferences } from './generation-references.ts'
+import { firstSegmentWardrobeReference, generationReferences } from './generation-references.ts'
 import type { JmGenerationContinuity, JmGenerationReferenceRecord } from './generation-types.ts'
 import type { JmOperationDeps, JmProjectContext } from './ops-shared.ts'
 import { promptFor } from './prompt-rules.ts'
 import type { JmSegmentVersionRecord } from './segment-types.ts'
 import { segmentStateForTask } from './segment-views.ts'
-import { isTailCacheValid, tailFramePolicyFingerprint, JM_TAIL_FRAME_CONTENT_TYPE } from './tail-frame.ts'
-import { DEFAULTS } from './tour/catalog-options.ts'
-import { buildWork, readTourData } from './tour/segment-model.ts'
-import { buildPrompt } from './tour/rules.ts'
+import { isTailCacheValid, tailFramePolicyFingerprint } from './tail-frame.ts'
+import { prepareTourGeneration } from './tour/generation.ts'
+import { hasSameOutfit } from './tour/outfit.ts'
+import { readTourData } from './tour/segment-model.ts'
 import type { JmSegment, JmTaskMediaRecord, JmTaskRecord, JmTailFrameState } from './types.ts'
 
 type SegmentState = ReturnType<typeof segmentStateForTask>
@@ -57,12 +57,6 @@ function outfitOf(data: { outfit_mode: string; outfit_custom: string }): Outfit 
     mode: data.outfit_mode.trim().length > 0 ? data.outfit_mode.trim() : 'base',
     custom: data.outfit_custom.trim(),
   }
-}
-
-function outfitText(outfit: Outfit): string {
-  if (outfit.custom.length > 0) return outfit.custom
-  if (outfit.mode === 'base') return '基础服装'
-  return outfit.mode
 }
 
 function requireConfirmedSegment(state: SegmentState, index: number, message: string): void {
@@ -141,18 +135,6 @@ type PlanInput = {
   media: { person: JmTaskMediaRecord; voice: JmTaskMediaRecord }
 }
 
-function referencesFor(input: PlanInput): Promise<JmGenerationReferenceRecord[]> {
-  return generationReferences({
-    deps: input.deps,
-    context: input.context,
-    task: input.task,
-    segment: input.segment,
-    position: input.position,
-    hasActive: input.hasActive,
-    media: input.media,
-  })
-}
-
 async function narrationPlan(input: PlanInput): Promise<GenerationPlan> {
   const { task, segment, position, segmentIndex, versions, state } = input
   const prompt = promptFor(task, { ...segment, index: segmentIndex })
@@ -167,16 +149,7 @@ async function narrationPlan(input: PlanInput): Promise<GenerationPlan> {
     cache = requireTailCache(task, input.context)
     assertTailMatchesFirst(versions, cache)
   }
-  const references = await referencesFor(input)
-  if (cache !== null) {
-    references.push({
-      role: 'reference',
-      label: 'tail_frame',
-      platformVersionId: cache.platformVersionId,
-      digest: cache.imageSha256,
-      mediaType: JM_TAIL_FRAME_CONTENT_TYPE,
-    })
-  }
+  const references = await generationReferences(input, cache)
   return {
     prompt,
     references,
@@ -217,31 +190,8 @@ function tourContext(input: {
     throw new JmError('JM_TOUR_PLAN_INVALID', '前一段缺少场景分镜，请保存文案重新规划')
   }
   const previousOutfit = outfitOf(previousData)
-  const sameOutfit = outfit.mode === previousOutfit.mode && outfit.custom === previousOutfit.custom
+  const sameOutfit = hasSameOutfit(task.segments[position - 1]!, task.segments[position]!, task.wardrobe)
   return { outfit, previousActive, previousOutfit, sameOutfit }
-}
-
-function tourBasePrompt(task: JmTaskRecord, segment: JmSegment, position: number): string {
-  const override = typeof segment.prompt_override === 'string' ? segment.prompt_override.trim() : ''
-  if (override.length > 0) return segment.prompt_override as string
-  if (typeof segment.prompt === 'string' && segment.prompt.trim().length > 0) return segment.prompt
-  const work = buildWork(task.segments)
-  const settings = task.tourSettings ?? { ...DEFAULTS }
-  return buildPrompt(work, work[position]!, settings, task.script)
-}
-
-function tourPlanPrompt(
-  task: JmTaskRecord,
-  segment: JmSegment,
-  position: number,
-  context: TourContext,
-): string {
-  const prompt = tourBasePrompt(task, segment, position)
-  if (position === 0 || context.sameOutfit || context.previousOutfit === null) return prompt
-  return (
-    `${prompt}\n【换装】本段服装：${outfitText(context.outfit)}（前段：${outfitText(context.previousOutfit)}），` +
-    `与前段服装不同，不引用前段视频。`
-  )
 }
 
 function tourContinuity(position: number, context: TourContext): JmGenerationContinuity | null {
@@ -254,7 +204,7 @@ function tourContinuity(position: number, context: TourContext): JmGenerationCon
     sameOutfit: context.sameOutfit,
     previousSegmentIndex: position,
     previousVersionId: context.previousActive ? context.previousActive.id : null,
-    referenceIncluded: context.sameOutfit,
+    referenceIncluded: false,
   }
 }
 
@@ -270,20 +220,21 @@ async function tourPlan(input: PlanInput): Promise<GenerationPlan> {
     outfit: outfitOf(data),
     versions,
   })
-  const references = await referencesFor(input)
-  if (position > 0 && context.sameOutfit && context.previousActive) {
-    references.push({
-      role: 'reference',
-      label: 'previous_segment',
-      platformVersionId: context.previousActive.platformVersionId,
-      digest: context.previousActive.sha256,
-      mediaType:
-        context.previousActive.contentType.length > 0 ? context.previousActive.contentType : 'video/mp4',
-      segmentIndex: segmentIndex - 1,
-    })
-  }
+  const bound = await generationReferences(input)
+  const prepared = prepareTourGeneration({
+    task,
+    position,
+    hasProductReference: bound.some((r) => r.label === 'product'),
+    hasLocationReference: bound.some((r) => r.label === 'location'),
+  })
+  if (prepared.useFirstWardrobe) bound.push(await firstSegmentWardrobeReference(input))
+  const references = prepared.referenceOrder.map((label) => {
+    const found = bound.find((r) => r.label === label)
+    if (!found) throw new JmError('JM_GENERATION_REFERENCE_INVALID', '带看参考未就绪，请确认参考后再生成')
+    return found
+  })
   return {
-    prompt: tourPlanPrompt(task, segment, position, context),
+    prompt: prepared.prompt,
     references,
     continuity: tourContinuity(position, context),
     durationSec: input.durationSec,

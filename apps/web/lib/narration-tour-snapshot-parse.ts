@@ -11,6 +11,7 @@ import {
 import {
   parseTourSettings,
   type TourPacingSummary,
+  type TourHistorySnapshot,
   type TourRoutePlan,
   type TourSegmentSummary,
   type TourShot,
@@ -210,4 +211,16 @@ export function parseSnapshot(value: unknown): TourSnapshot | null | undefined {
     segments,
     route_plan: routePlan,
   }
+}
+
+export function parseHistorySnapshot(
+  value: unknown,
+  expectedDigest?: string,
+): TourHistorySnapshot | null | undefined {
+  const row = asRecord(value)
+  if (row?.kind !== 'tour_route_summary') return parseSnapshot(value)
+  const plan = parseRoutePlan(row.route_plan)
+  if (!plan || typeof row.digest !== 'string' || !/^[0-9a-f]{64}$/u.test(row.digest)) return undefined
+  if (expectedDigest !== undefined && expectedDigest !== row.digest) return undefined
+  return { kind: 'tour_route_summary', digest: row.digest, route_plan: plan }
 }

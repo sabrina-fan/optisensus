@@ -119,13 +119,21 @@ export type JmTourTaskSummary = {
   pending_segments: number[]
 }
 
+export type TourHistorySnapshot =
+  | TourSnapshot
+  | {
+      kind: 'tour_route_summary'
+      digest: string
+      route_plan: TourRoutePlan
+    }
+
 export type JmTourRouteVersion = {
   id: string
   route_version: number
   task_version: number
   source: string
   snapshot_digest: string
-  snapshot: TourSnapshot | null
+  snapshot: TourHistorySnapshot | null
   created_at: string
 }
 
@@ -137,8 +145,8 @@ export type JmTourOperation = {
   after_task_version: number
   before_route_version: number | null
   after_route_version: number
-  before_snapshot: TourSnapshot | null
-  after_snapshot: TourSnapshot | null
+  before_snapshot: TourHistorySnapshot | null
+  after_snapshot: TourHistorySnapshot | null
   updated_segments: number[]
   unchanged_segments: number[]
   summary: Record<string, unknown>

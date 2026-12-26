@@ -197,5 +197,8 @@ export function parseReferenceMap(value: unknown): ReferenceState['references'] 
   const product = parseNullableReference(record.product)
   const wardrobe = parseNullableReference(record.wardrobe)
   if (person === undefined || product === undefined || wardrobe === undefined) return undefined
-  return { person, product, wardrobe }
+  const location = parseNullableReference(record.location ?? null)
+  if (location === undefined || (location && location.role !== 'location')) return undefined
+  if ([person, product, wardrobe].some((view) => view?.role === 'location')) return undefined
+  return { person, product, location, wardrobe }
 }

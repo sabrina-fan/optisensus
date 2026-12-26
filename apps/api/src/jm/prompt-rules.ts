@@ -8,11 +8,12 @@ import { compactPrompt } from './prompt-budget.ts'
 import { JM_SHOOTING_MODES, type JmSegment, type JmShootingMode, type JmTaskRecord } from './types.ts'
 import { buildPrompt } from './tour/rules.ts'
 import { buildWork, readTourData } from './tour/segment-model.ts'
+import { JM_DEFAULT_WARDROBE } from './tour/outfit.ts'
 import { DEFAULTS } from './tour/catalog-options.ts'
 
 // Match the initial round stored by JmTask and appearance copies.
 export const JM_INITIAL_ROUND_KEY = 'r1'
-export const JM_DEFAULT_WARDROBE = '米白色西装外套，浅色内搭，简洁首饰'
+export { JM_DEFAULT_WARDROBE }
 const EMPHASIS_CUES = [
   '关键',
   '重要',
@@ -173,7 +174,8 @@ export function automaticPrompt(task: PromptTaskContext, segment: JmSegment): st
 
 // Resolve the route once for the entire edit, so the editor, saved task and next round agree.
 export function prepareAutomaticPrompts(task: PromptTaskContext) {
-  if (task.kind === 'tour' && task.segments.every((segment) => readTourData(segment)?.area.trim())) {
+  if (task.kind === 'tour') {
+    if (task.segments.some((segment) => !readTourData(segment)?.area.trim())) return () => ''
     const work = buildWork(task.segments)
     const settings = task.tourSettings ?? DEFAULTS
     return (_segment: JmSegment, position: number) =>

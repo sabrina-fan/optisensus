@@ -1,18 +1,11 @@
 import { weightedCount } from '../balanced-segments.ts'
 import { JmError } from '../errors.ts'
-import { THEMES, allowedOutfits, ambience, areaOf, areaTitle } from './catalog.ts'
-import {
-  actionFor,
-  endingPlan,
-  endingPrompt,
-  endingRole,
-  finishPose,
-  supports,
-  validateEnding,
-} from './ending.ts'
-import { productOf } from './settings.ts'
-import { routeAreasOf, routeText, validateRoute } from './routes.ts'
-import { partitionText, shotOptions, styleLine } from './shots.ts'
+import { THEMES, allowedOutfits, areaOf, areaTitle } from './catalog.ts'
+import { actionFor, endingPlan, endingRole, finishPose, supports, validateEnding } from './ending.ts'
+import { cameraAt } from './camera.ts'
+import { renderTour } from './render.ts'
+import { routeAreasOf, validateRoute } from './routes.ts'
+import { partitionText, shotOptions } from './shots.ts'
 import type { WorkSegment } from './segment-model.ts'
 import type { TourPlanData, TourSettings, TourShot, TourThemeId } from './types.ts'
 
@@ -24,7 +17,7 @@ function fail(message: string): never {
 
 function validateCutFields(data: TourPlanData): void {
   if (!CUT_POLICIES.includes(data.cut_policy)) fail('片段连贯方式无效')
-  if (typeof data.cut_reason !== 'string' || data.cut_reason.length > 300) {
+  if (typeof data.cut_reason !== 'string' || Array.from(data.cut_reason).length > 300) {
     fail('省略过程说明最多300字')
   }
   if (data.cut_policy === 'multi_area' && routeAreasOf(data).length < 3) {
@@ -57,10 +50,10 @@ function validateAreaAndOutfit(data: TourPlanData): void {
     fail('本段服装不适用于所选区域，请重新选择')
   }
   const custom = data.outfit_custom.trim()
-  if (custom.length > 1000 || (data.outfit_mode === 'custom' && custom.length === 0)) {
+  if (Array.from(custom).length > 1000 || (data.outfit_mode === 'custom' && custom.length === 0)) {
     fail('自定义服装须填写1至1000字')
   }
-  if (data.notes.length > 1000) fail('本段补充要求最多1000字')
+  if (Array.from(data.notes).length > 1000) fail('本段补充要求最多1000字')
   if (!['auto', 'standing', 'seated'].includes(data.ending_pose)) fail('收尾姿态无效')
 }
 
@@ -115,12 +108,6 @@ export function validateWork(work: readonly WorkSegment[]): void {
   validateEnding(work)
 }
 
-function cameraText(camera: string, area: string): string {
-  if (camera === 'selfie') return '自拍手持平拍，人物主体清楚，空闲手放松。'
-  if (area === 'pool_edge') return '池外安全位置平视他拍，不贴近池沿。'
-  return '跟随他拍，保持眼高与人物大小稳定，背景随步伐自然变化。'
-}
-
 function shotArea(data: TourPlanData, index: number): string {
   if (index === 0) return data.area
   if (data.cut_policy === 'reframe' && data.shot_end_area) return data.shot_end_area
@@ -135,42 +122,48 @@ function shotDescription(
 ): string {
   const data = item.tour
   const area = shotArea(data, index)
-  const pieces: string[] = []
-  if (count > 1) {
-    if (data.cut_policy === 'reframe') {
-      pieces.push(
-        index === 0
-          ? `第一镜在${areaTitle(data.theme, data.area)}，以人物为主体眼高平拍自然交流。`
-          : `前句完整结束后硬切，第二镜直接在${areaTitle(data.theme, area)}开始，原区域离开画面，从下一整句继续。`,
-      )
-    } else if (data.cut_policy === 'multi_area') {
-      const nodes = routeAreasOf(data).map((key) => areaTitle(data.theme, key))
-      pieces.push(
-        index === 0
-          ? `在起点及中途区域沿真实路线自然交流；路线依次为：${nodes.join(' → ')}。`
-          : `整句结束后硬切至后续区域，跳过中间路程；路线依次为：${nodes.join(' → ')}。`,
-      )
-    } else {
-      pieces.push(
-        index === 0
-          ? '完成省略过程前的完整一句与当前动作，自然收稳。'
-          : '整句结束后硬切到后续位置，再自然讲话。',
-      )
-    }
-    pieces.push('当前镜头内部保持连续，不再加切镜，不省略任何台词。')
-  } else {
-    pieces.push('本镜内手持平拍连续口播，不插入特写、空镜或反打。')
-    if (data.movement === 'walk') pieces.push('沿已确认路线连续走动，保持真实位置与物件状态。')
-  }
-  pieces.push(actionFor(work, item.position, area, index < count - 1))
-  pieces.push(cameraText(data.camera, area))
-  return pieces.join(' ')
+  const intro =
+    count === 1
+      ? '本镜内手持平拍，人物连续口播，不插入特写或反打' +
+        (data.movement === 'walk' ? '；沿已确认路线连续走动，保持真实位置与物件状态，不回到起点' : '')
+      : cutDescription(data, area, index)
+  return [
+    intro,
+    actionFor(work, item.position, area, index < count - 1),
+    cameraAt(data, area).shot(index > 0),
+  ].join('；')
 }
 
+function cutDescription(data: TourPlanData, area: string, index: number) {
+  const target = areaTitle(data.theme, area)
+  const reframe = data.cut_policy === 'reframe' && data.shot_end_area
+  const view = reframe
+    ? index
+      ? '硬切后直接从' + target + '开始，以人物为主体平拍，原区域已经离开画面。'
+      : '从' + data.title + '直接以人物为主体、眼高平拍。'
+    : index
+      ? '从' + target + '的实际可达位置重新开始，背景随人物实际位置自然改变。'
+      : '从' + data.title + '直接取人物眼高构图。'
+  let intro = index ? '整句结束后硬切到后续位置，再自然讲话' : '完成省略过程前的完整一句与当前动作，自然收稳'
+  if (data.cut_policy === 'reframe')
+    intro = index
+      ? '前一句最后一个字完整说完后硬切，第一帧已是确认的第二构图；从下一整句继续，人物身份、服装、光线与物件状态一致，声音自然衔接，不重演上一镜头动作'
+      : '按确认的第一构图连续自然交流，完整说完当前最后一句并收稳动作'
+  if (data.cut_policy === 'multi_area')
+    intro =
+      (index
+        ? '整句结束后硬切至后续区域，跳过中间路程，不重演到达动作'
+        : '在起点及中途区域沿真实路线自然交流') +
+      '；路线依次为：' +
+      routeAreasOf(data).join(' → ')
+  return intro + '；当前镜头内部保持连续，不再加切镜，不省略任何台词；构图：' + view
+}
+
+const shotTime = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, roundingMode: 'halfEven' })
 function shotEnd(start: number, duration: number, weight: number, total: number): number {
   if (total <= 0) return duration
   const raw = start + (duration * weight) / total
-  return Math.min(duration, Math.max(start, Math.round(raw * 100) / 100))
+  return Math.min(duration, Math.max(start, Number(shotTime.format(raw))))
 }
 
 export function buildShots(work: readonly WorkSegment[], item: WorkSegment): TourShot[] {
@@ -194,78 +187,13 @@ export function buildShots(work: readonly WorkSegment[], item: WorkSegment): Tou
   })
 }
 
-function ambienceLine(work: readonly WorkSegment[], item: WorkSegment): string {
-  const data = item.tour
-  if (data.cut_policy === 'reframe' && data.shot_end_area) {
-    return `【逐镜环境声】第一镜：${ambience(data.theme, data.area)}。第二镜：${ambience(data.theme, data.shot_end_area)}。`
-  }
-  if (data.movement === 'walk' && data.end_area) {
-    return `【本段环境声】起点：${ambience(data.theme, data.area)}。终点：${ambience(data.theme, data.end_area)}。`
-  }
-  void work
-  return `【本段环境声】${ambience(data.theme, data.area)}。`
-}
-
-function backgroundText(data: TourPlanData, settings: TourSettings, script: string): string {
-  const area = areaOf(data.theme, data.area)
-  const base = area?.description ?? data.description
-  if (data.theme !== 'factory') return base
-  const product = productOf(settings, script)
-  const details = product.details.trim().length > 0 ? ` 产品说明：${product.details.trim()}。` : ''
-  return `背景仅保留${product.title}的相关陈设。${details}实际工序：${product.process}。${base}`
-}
-
-function requirementsText(settings: TourSettings, data: TourPlanData): string {
-  const extras = settings.extras
-    ? '背景可有符合区域用途的工作人员、顾客或路人，各自自然活动。'
-    : '画面只有主人物出镜。'
-  const outfit =
-    data.outfit_mode === 'custom'
-      ? `本段服装：${data.outfit_custom.trim()}。`
-      : data.outfit_mode === 'base'
-        ? ''
-        : `本段服装按${data.outfit_mode}配置保持完整一致。`
-  const notes = [settings.notes.trim(), data.notes.trim()].filter((entry) => entry.length > 0)
-  const noteText = notes.length > 0 ? `补充要求：${notes.join('；')}。` : ''
-  return `${extras}${outfit}${noteText}`
-}
-
 export function buildPrompt(
   work: readonly WorkSegment[],
   item: WorkSegment,
   settings: TourSettings,
   script: string,
 ): string {
-  const data = item.tour
-  const route = routeText({
-    theme: data.theme,
-    area: data.area,
-    title: data.title,
-    movement: data.movement,
-    end_area: data.end_area,
-  })
-  const reframe =
-    data.cut_policy === 'reframe' && data.shot_end_area
-      ? `【本段两镜头场景推进】第一镜在${areaTitle(data.theme, data.area)}，第二镜硬切到${areaTitle(data.theme, data.shot_end_area)}，只省略两处之间的路程，第二镜遵守该处真实支撑。`
-      : ''
-  const timeline = item.tour.shots
-    .map((shot) => `${shot.start}—${shot.end}秒：${shot.text}（${shot.description}）`)
-    .join('；')
-  const camera = `【镜头】${cameraText(data.camera, data.area)}`
-  return [
-    styleLine(data.theme, settings.style),
-    `【场景】${data.title}：${backgroundText(data, settings, script)}`,
-    `${camera}${requirementsText(settings, data)}`,
-    `【路线】${route}。`,
-    ambienceLine(work, item),
-    `【动作】${data.action}`,
-    endingPrompt(work, item.position),
-    reframe,
-    `【镜头安排（${item.tour.shots.length}镜）】${timeline}。`,
-    `【完整台词】${item.text}`,
-  ]
-    .filter((line) => line.length > 0)
-    .join('\n')
+  return renderTour(work, item, settings, script, { shots: buildShots(work, item) })
 }
 
 export function finalizeWork(work: readonly WorkSegment[], settings: TourSettings, script: string): void {
@@ -276,6 +204,10 @@ export function finalizeWork(work: readonly WorkSegment[], settings: TourSetting
     item.tour.shots = buildShots(work, item)
   }
   for (const item of work) {
-    item.prompt = buildPrompt(work, item, settings, script)
+    const override = item.raw.prompt_override
+    item.prompt =
+      typeof override === 'string' && override.trim()
+        ? override
+        : renderTour(work, item, settings, script, { shots: item.tour.shots })
   }
 }

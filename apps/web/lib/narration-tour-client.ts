@@ -38,7 +38,7 @@ export function fetchTourDetail(
   taskId: string,
 ): Promise<TourReadResult> {
   return requestNarration(
-    tourPath(workspaceId, projectId, taskId),
+    `${tourPath(workspaceId, projectId, taskId)}?history=summary`,
     'GET',
     undefined,
     parseTourReadEnvelope,
@@ -52,7 +52,7 @@ export function fetchTourHistory(
   taskId: string,
 ): Promise<JmTourHistory> {
   return requestNarration(
-    `${tourPath(workspaceId, projectId, taskId)}/history`,
+    `${tourPath(workspaceId, projectId, taskId)}/history?history=summary`,
     'GET',
     undefined,
     parseTourHistoryEnvelope,
@@ -67,7 +67,7 @@ export function saveTourPlan(
   input: SaveTourPlanInput,
 ): Promise<TourWriteResult> {
   return requestNarration(
-    tourPath(workspaceId, projectId, taskId),
+    `${tourPath(workspaceId, projectId, taskId)}?history=summary`,
     'PUT',
     input,
     parseTourWriteEnvelope,
@@ -82,7 +82,7 @@ export function optimizeTourPending(
   expectedVersion: number,
 ): Promise<TourWriteResult> {
   return requestNarration(
-    `${tourPath(workspaceId, projectId, taskId)}/optimize`,
+    `${tourPath(workspaceId, projectId, taskId)}/optimize?history=summary`,
     'POST',
     { expectedVersion },
     parseTourWriteEnvelope,

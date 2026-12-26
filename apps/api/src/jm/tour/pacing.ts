@@ -5,7 +5,7 @@ import type { TourPacingSummary } from './types.ts'
 
 const AUTO_CUT_REASON = '按时长安排两个完整镜头，整句结束后到另一处实际区域，省略中间路程；不是原地换角度'
 
-function targetShotCount(seconds: number): number {
+export function targetShotCount(seconds: number): number {
   return Math.max(1, Math.floor(seconds / 20 + 0.5))
 }
 

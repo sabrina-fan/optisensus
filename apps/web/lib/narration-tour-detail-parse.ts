@@ -9,7 +9,12 @@ import {
   parseList,
   type JsonRecord,
 } from './narration-tour-parse-primitives.ts'
-import { parsePacing, parseSegments, parseSnapshot } from './narration-tour-snapshot-parse.ts'
+import {
+  parsePacing,
+  parseSegments,
+  parseSnapshot,
+  parseHistorySnapshot,
+} from './narration-tour-snapshot-parse.ts'
 import {
   parseTourSettings,
   type JmTourDetail,
@@ -25,7 +30,7 @@ function parseRouteVersion(value: unknown): JmTourRouteVersion | undefined {
   if (!isPositiveInt(record.route_version) || !isPositiveInt(record.task_version)) return undefined
   if (!isText(record.source, 64) || !isText(record.snapshot_digest, 64)) return undefined
   if (!isText(record.created_at, 64)) return undefined
-  const snapshot = parseSnapshot(record.snapshot)
+  const snapshot = parseHistorySnapshot(record.snapshot, record.snapshot_digest)
   if (snapshot === undefined) return undefined
   return {
     id: record.id,
@@ -68,8 +73,8 @@ function parseOperation(value: unknown): JmTourOperation | undefined {
   if (!record) return undefined
   const head = operationHead(record)
   if (!head) return undefined
-  const beforeSnapshot = parseSnapshot(record.before_snapshot)
-  const afterSnapshot = parseSnapshot(record.after_snapshot)
+  const beforeSnapshot = parseHistorySnapshot(record.before_snapshot)
+  const afterSnapshot = parseHistorySnapshot(record.after_snapshot)
   const updated = intArray(record.updated_segments)
   const unchanged = intArray(record.unchanged_segments)
   const summary = asRecord(record.summary)

@@ -25,7 +25,7 @@ export type ReferenceBase = TourBase & {
   mediaSimulator: Mp003Simulator
 }
 
-export type ReferenceRole = 'person' | 'product' | 'wardrobe'
+export type ReferenceRole = 'person' | 'product' | 'location' | 'wardrobe'
 
 export type ReferenceCropInput = { x: number; y: number; width: number; height: number }
 export type ReferenceTrimInput = { start?: number; duration?: number }

@@ -246,8 +246,12 @@ async function assertStaleConflictAndSecondOptimize(page: Page, taskId: string):
   await expect(page.getByTestId('tour-segment-route-1')).toHaveText(frozenRoutes[1] ?? '')
   const result = await lastResultOf(page)
   expect(result.kind).toBe('optimize_pending')
-  expect(result.updated).toEqual([2])
-  expect(result.unchanged).toEqual([0, 1])
+  // The previous optimization filled the remaining cuts. A complete plan stays intact.
+  expect(result.updated).toEqual([])
+  expect(result.unchanged).toEqual([0, 1, 2])
+  const after = taskBody(await getTourTaskApi(services, taskId))
+  expect(Number(after.version)).toBe(7)
+  expect(after.segments).toEqual(taskBody(taskAfterConflict).segments)
   await assertHistoryMatchesApi(page, taskId, result)
   await services.screenshot(page, '06-tour-second-optimize-v7.png')
 }

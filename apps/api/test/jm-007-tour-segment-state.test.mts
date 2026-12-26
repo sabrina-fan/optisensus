@@ -167,7 +167,9 @@ test('重新打开用的片段摘要带回补充要求，且冻结段优化不�
     settings: settings(),
     segments: frozen,
   })
-  assert.deepEqual(optimized.unchangedSegments, [0])
+  assert.deepEqual(optimized.unchangedSegments, [0, 1])
+  assert.deepEqual(optimized.updatedSegments, [])
+  assert.deepEqual(optimized.segments, frozen)
   assert.equal(tourOf(optimized.segments[0]!).outfit_custom, '蓝色工装')
   assert.equal(tourOf(optimized.segments[0]!).notes, '生产区补充说明')
   assert.equal(optimized.segments[0]!.file, 'synthetic-first.mp4')

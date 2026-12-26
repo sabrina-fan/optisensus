@@ -25,15 +25,8 @@ const PRODUCT_VIDEO_VERSION = 'video-crop-v1'
 
 type VideoDimensions = { width: number; height: number }
 
-type PersonVideoRequest = {
+type VideoRequest = {
   role: JmReferenceRole
-  bytes: Buffer
-  fileName: string
-  crop: CropRegion | null
-  trim: TrimRange | null
-}
-
-type ProductVideoRequest = {
   bytes: Buffer
   fileName: string
   crop: CropRegion | null
@@ -159,7 +152,7 @@ async function readProcessedVideo(input: {
 }
 
 async function renderPersonVideo(input: {
-  request: PersonVideoRequest
+  request: VideoRequest
   context: SandboxContext
 }): Promise<ProcessedReferenceMedia> {
   const { request, context } = input
@@ -185,7 +178,7 @@ async function renderPersonVideo(input: {
   })
 }
 
-export async function processPersonVideo(input: PersonVideoRequest): Promise<ProcessedReferenceMedia> {
+export async function processPersonVideo(input: VideoRequest): Promise<ProcessedReferenceMedia> {
   return withSandbox(input.bytes, '.mp4', (context) => renderPersonVideo({ request: input, context }))
 }
 
@@ -215,11 +208,15 @@ function productTrimOf(input: TrimRange | null, sourceSeconds: number): TrimRang
   return { start: round3(start), duration: round3(Math.min(duration, available)) }
 }
 
-function productVideoRegion(input: { video: VideoDimensions | null; crop: CropRegion | null }): CropRegion {
+function supplementalVideoRegion(input: {
+  video: VideoDimensions | null
+  crop: CropRegion | null
+  role: JmReferenceRole
+}): CropRegion {
   const { video } = input
-  if (!video) invalid('产品参考视频缺少视频画面')
+  if (!video) invalid('参考视频缺少视频画面')
   const cropResult = checkReferenceCrop({
-    role: 'product',
+    role: input.role,
     region: input.crop,
     sourceWidth: video.width,
     sourceHeight: video.height,
@@ -245,20 +242,21 @@ function productFfmpegArgs(input: {
   })
 }
 
-async function renderProductVideo(input: {
-  request: ProductVideoRequest
+async function renderSupplementalVideo(input: {
+  request: VideoRequest
   context: SandboxContext
 }): Promise<ProcessedReferenceMedia> {
   const { request, context } = input
-  const probe = await probeOrFail(context.inputPath, context, '产品参考视频')
-  const region = productVideoRegion({ video: probe.video, crop: request.crop })
+  const label = request.role === 'location' ? '场地参考视频' : '产品参考视频'
+  const probe = await probeOrFail(context.inputPath, context, label)
+  const region = supplementalVideoRegion({ video: probe.video, crop: request.crop, role: request.role })
   const trim = productTrimOf(request.trim, probe.durationSeconds)
   const hasAudio = probe.audio !== null
   const outputPath = join(context.workDir, 'output.mp4')
   await runFfmpeg(
     productFfmpegArgs({ inputPath: context.inputPath, outputPath, region, trim, hasAudio }),
     context,
-    '产品参考视频裁切',
+    `${label}裁切`,
   )
   return readProcessedVideo({
     outputPath,
@@ -272,6 +270,6 @@ async function renderProductVideo(input: {
   })
 }
 
-export async function processProductVideo(input: ProductVideoRequest): Promise<ProcessedReferenceMedia> {
-  return withSandbox(input.bytes, '.mp4', (context) => renderProductVideo({ request: input, context }))
+export async function processSupplementalVideo(input: VideoRequest): Promise<ProcessedReferenceMedia> {
+  return withSandbox(input.bytes, '.mp4', (context) => renderSupplementalVideo({ request: input, context }))
 }
