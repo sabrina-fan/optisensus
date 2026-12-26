@@ -1,3 +1,4 @@
+import { modelStreamIdle } from './model-stream-idle.js'
 import { AccessError } from './access-policy.js'
 import type { ServiceJwtConfig } from './identity-config.js'
 import {
@@ -123,10 +124,11 @@ export class ModelGatewayClient {
   private async *streamEvents(
     body: ReadableStream<Uint8Array>,
     signal: AbortSignal | undefined,
-    cleanup: () => void,
+    idle: ReturnType<typeof modelStreamIdle>,
   ): AsyncGenerator<ModelInvocationStreamEvent> {
     try {
       for await (const event of readPlatformModelStream(body)) {
+        idle.signal.throwIfAborted()
         if (event.type === 'chunk') {
           yield {
             type: 'chunk',
@@ -136,6 +138,7 @@ export class ModelGatewayClient {
           }
           continue
         }
+        idle.abort()
         if (event.type === 'completed') {
           yield {
             type: 'completed',
@@ -154,50 +157,27 @@ export class ModelGatewayClient {
       if (signal?.aborted === true) throw error
       this.transport.failUpstream(503, null)
     } finally {
-      cleanup()
-    }
-  }
-
-  private async openStreamFetch(
-    payload: Record<string, unknown>,
-    headers: Record<string, string>,
-    signal: AbortSignal,
-    cleanup: () => void,
-  ): Promise<Response> {
-    try {
-      return await fetch(`${this.platform.baseUrl}${MP005_PATHS.stream}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload),
-        redirect: 'error',
-        signal,
-      })
-    } catch {
-      cleanup()
-      this.transport.failUpstream(503, null)
+      idle.abort()
     }
   }
 
   private async streamResponseBody(
     response: Response,
-    cleanup: () => void,
+    idle: ReturnType<typeof modelStreamIdle>,
   ): Promise<ReadableStream<Uint8Array>> {
+    if (response.body === null) responseInvalid()
+    const body = idle.watch(response.body)
     if (!response.ok) {
       let payloadError: unknown
       try {
-        payloadError = await response.json()
-      } catch {
-        cleanup()
+        payloadError = await new Response(body).json()
+      } catch (error) {
+        if (idle.signal.aborted) throw error
         responseInvalid()
       }
-      cleanup()
       this.transport.failUpstream(response.status, payloadError)
     }
-    const body = response.body
-    if (!isEventStream(response.headers.get('content-type') ?? '') || body === null) {
-      cleanup()
-      responseInvalid()
-    }
+    if (!isEventStream(response.headers.get('content-type') ?? '')) responseInvalid()
     return body
   }
 
@@ -212,22 +192,25 @@ export class ModelGatewayClient {
       'model.execute',
       traceId,
     )
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), platformRequestTimeoutMs(this.platform))
-    const forwardAbort = (): void => controller.abort()
-    signal?.addEventListener('abort', forwardAbort, { once: true })
-    const cleanup = (): void => {
-      clearTimeout(timer)
-      signal?.removeEventListener('abort', forwardAbort)
+    const idle = modelStreamIdle(platformRequestTimeoutMs(this.platform), signal)
+    try {
+      const response = await fetch(`${this.platform.baseUrl}${MP005_PATHS.stream}`, {
+        method: 'POST',
+        headers: streamHeaders(token, resolvedTrace),
+        body: JSON.stringify(invocationPayload({ config, environment }, caller, input, resolvedTrace)),
+        redirect: 'error',
+        signal: idle.signal,
+      })
+      const body = await this.streamResponseBody(response, idle)
+      return { events: idle.cancellable(this.streamEvents(body, signal, idle)), abort: idle.abort }
+    } catch (error) {
+      idle.abort()
+      if (error instanceof AccessError) throw error
+      if (signal?.aborted) throw error
+      this.transport.failUpstream(503, null)
     }
-    const headers = streamHeaders(token, resolvedTrace)
-    const payload = invocationPayload({ config, environment }, caller, input, resolvedTrace)
-    const response = await this.openStreamFetch(payload, headers, controller.signal, cleanup)
-    clearTimeout(timer)
-    const body = await this.streamResponseBody(response, cleanup)
-    const events = this.streamEvents(body, signal, cleanup)
-    return { events, abort: () => controller.abort() }
   }
+
   async getInvocation(
     caller: ModelGatewayCaller,
     invocationId: string,
