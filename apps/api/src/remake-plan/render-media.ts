@@ -25,8 +25,9 @@ async function encodeSingleShot(input: {
     media: input.replacementPath !== null,
   })
   const padTail = Math.max(0, input.outFrames - shot.frames)
-  const tpad = padTail > 0 ? `,tpad=stop_mode=clone:stop_duration=${(padTail / 30).toFixed(6)}` : ''
-  const vf = `fps=30,${motion}${tpad}`
+  // tpad 只在输入结束后补帧。先裁到本镜帧数，重叠段才定格本镜尾帧，而不是下一段画面。
+  const hold = padTail > 0 ? `,tpad=stop_mode=clone:stop=${padTail}` : ''
+  const vf = `fps=30,trim=end_frame=${shot.frames},setpts=PTS-STARTPTS,${motion}${hold}`
   const sourceArgs =
     input.replacementPath === null
       ? ['-ss', (shot.startFrame / 30).toFixed(6), '-i', input.sourceVideoPath]
