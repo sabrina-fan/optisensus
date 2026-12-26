@@ -4,6 +4,8 @@
 
 ## 边界
 
+- 已受理但丢失转写单号时，原发起人可用 `speech.read` 调用 `POST /v1/speech/transcriptions/lookup`。沿用原提交的请求结构和幂等键，可替换临时读取地址及有效期。仅查询已保存的原单，无受理、补交、推进或新计费。主体或范围不匹配与查无原单均返回 404，同一主体同键换参返回 409。请求与回执仍使用 0.5.0 协议，新增查询能力由两仓文件摘要共同锁定。
+
 - 文件转写只通过 `/v1/speech/transcriptions` 提交来源读取授权、标准化参数与模型用途/配置键/参数；来源先经 `media.audio-extract` 统一为标准 WAV，再经 `/v1/models/*` 统一模型网关调用配置的文件转写适配器。
 - 实时转写只通过 `/v1/speech/realtime-transcriptions` 创建/读取/取消会话，并通过 `GET /v1/speech/realtime-transcriptions/{transcriptionId}/stream`（HTTP Upgrade: websocket）建立受 EdDSA 服务 JWT 保护的流式连接；创建、取消与流连接需 `speech.execute`，查询需 `speech.read`，跨作用域统一返回 `404 SPEECH_NOT_FOUND` 不泄露存在性。同一作用域内查询、取消、流连接及幂等重放均校验 `actorId` 与会话属主一致，不匹配返回 `403 FORBIDDEN`；读取接口只读且无副作用。
 - 实时转写不直接调用供应商：创建时仅经统一模型网关准备 `speech.realtime-transcribe` 调用（`prepareRealtimeInvocation`，固定受理时配置版本、模型、参数与加密凭据），WebSocket 首连/宽限期重连再经 `openRealtimeInvocation` 连接上游适配器（`volcengine-agent-plan` 等）；供应商地址、模型、资源 ID、密钥与参数只来自模型配置与加密凭据，业务代码不写死。缺少能力/配置不支持返回 `422 MODEL_REALTIME_UNSUPPORTED`，配置/参数非法返回 `400 MODEL_CONFIG_INVALID`。

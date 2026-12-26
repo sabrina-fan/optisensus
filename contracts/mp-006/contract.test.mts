@@ -69,6 +69,21 @@ for (const [path, methods] of Object.entries(doc.paths)) {
   }
 }
 
+test('按原单查转写沿用完整提交请求和已有回执，不引入第二套格式', async () => {
+  const resolved = await SwaggerParser.dereference(file, { resolve: { external: false } })
+  if (!('openapi' in resolved)) throw new Error('转写契约需要 OpenAPI 3')
+  const paths = resolved.paths
+  const route = '/v1/speech/transcriptions'
+  const lookup = paths?.[route + '/lookup']?.post
+  expect(lookup?.operationId).toBe('lookupSpeechTranscription')
+  expect(lookup?.requestBody).toEqual(paths?.[route]?.post?.requestBody)
+  const read = paths?.[route + '/{transcriptionId}']?.get
+  for (const status of ['200', '400', '401', '403', '404', '503']) {
+    expect(lookup?.responses?.[status]).toEqual(read?.responses?.[status])
+  }
+  expect(lookup?.responses?.['409']).toEqual(paths?.[route]?.post?.responses?.['409'])
+})
+
 const request = compileNamed('SpeechSubmitRequest')
 const submit = doc.paths['/v1/speech/transcriptions']!.post!
 type SubmitExample = {

@@ -341,6 +341,39 @@
         }
       }
     },
+    "/v1/speech/transcriptions/lookup": {
+      "post": {
+        "operationId": "lookupSpeechTranscription",
+        "summary": "按原发起人、原幂等键和原请求核对已受理的转写任务",
+        "description": "仅要求 speech.read，核对调用方、环境、租户、工作台命名空间和原发起人。与受理时相同的摘要不包含临时读取地址及其有效期。此查询只返回已保存的状态，不发起处理、续交或补扣。缺单和主体不匹配返回 404，同一发起人同键换参返回 409。",
+        "requestBody": {
+          "$ref": "#/paths/~1v1~1speech~1transcriptions/post/requestBody"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1v1~1speech~1transcriptions~1%7BtranscriptionId%7D/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/paths/~1v1~1speech~1transcriptions~1%7BtranscriptionId%7D/get/responses/400"
+          },
+          "401": {
+            "$ref": "#/paths/~1v1~1speech~1transcriptions~1%7BtranscriptionId%7D/get/responses/401"
+          },
+          "403": {
+            "$ref": "#/paths/~1v1~1speech~1transcriptions~1%7BtranscriptionId%7D/get/responses/403"
+          },
+          "404": {
+            "$ref": "#/paths/~1v1~1speech~1transcriptions~1%7BtranscriptionId%7D/get/responses/404"
+          },
+          "409": {
+            "$ref": "#/paths/~1v1~1speech~1transcriptions/post/responses/409"
+          },
+          "503": {
+            "$ref": "#/paths/~1v1~1speech~1transcriptions~1%7BtranscriptionId%7D/get/responses/503"
+          }
+        }
+      }
+    },
     "/v1/speech/transcriptions/{transcriptionId}": {
       "get": {
         "operationId": "getSpeechTranscription",
