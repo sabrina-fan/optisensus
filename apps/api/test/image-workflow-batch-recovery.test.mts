@@ -391,3 +391,16 @@ test('IC-006 未确认的 503 不当作供应商明确拒绝，查不到单时�
   assert.equal(submissions(), before)
   assert.equal((await summary(state.sc)).totals.reservedAmount, 100)
 })
+
+test('IC-006 撤权后队列恢复可查已受理原单，未提交项不预留也不发送', async () => {
+  const state = await budgetedBatch()
+  await interruptedBatch(state)
+  const before = submissions()
+  const first = await summary(state.sc)
+  harness.simulator.setAuthorization(state.sc.group.namespace, 'image-default', 'revoked', null)
+  const recovered = runOf(await startRun(harness, state, 'ic006-stop'))
+  assert.equal(recovered.items[0]!.status, 'succeeded')
+  assert.equal(recovered.items[1]!.error?.code, 'MODEL_AUTHORIZATION_REVOKED')
+  assert.equal(submissions(), before)
+  assert.deepEqual((await summary(state.sc)).ledgerEntries, first.ledgerEntries)
+})

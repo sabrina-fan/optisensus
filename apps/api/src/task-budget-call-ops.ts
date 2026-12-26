@@ -1,6 +1,7 @@
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import {
   listReservationsInScope,
+  hasBudgetAccounts,
   releaseBudgetInScope,
   reserveBudget,
   type ReserveInput,
@@ -11,7 +12,9 @@ import {
   listReservationsByReference,
   markBudgetReview,
 } from './budget-reservation-refs.ts'
+import { requirePayableRule } from './budget-access.js'
 import type { BudgetReservationRecord } from './budget-records.ts'
+import { TaskError } from './task-policy.js'
 import { uniqueViolation } from './task-store-codec.ts'
 
 type ReferenceInput = {
@@ -21,7 +24,9 @@ type ReferenceInput = {
 }
 
 export type TaskCallBudgetStore = {
-  reserveCallBudget(input: ReserveInput): Promise<BudgetReservationRecord[]>
+  reserveCallBudget(
+    input: Omit<ReserveInput, 'model'> & { resolveModel: () => Promise<string> },
+  ): Promise<BudgetReservationRecord[]>
   releaseTaskBudgetInScope(
     taskId: string,
     scope: ReservationScope,
@@ -45,17 +50,45 @@ export type TaskCallBudgetStore = {
   ): Promise<BudgetReservationRecord[]>
 }
 
+// 本地仅判断是否存在可支付的价目。即使只剩一种，也不能据此推断档案的模型。
+async function preflightCallBudget(client: ConnectedBusinessClient, input: ReserveInput): Promise<boolean> {
+  const { scope, userId, taskId, request } = input
+  const existing = await listReservationsInScope(client, taskId, scope)
+  if (existing.length > 0) {
+    if (existing.some((r) => r.userId !== userId))
+      throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键作用域不一致')
+    // 重放沿用原预留，不再要求一份可用余额。
+    return true
+  }
+  if (!(await hasBudgetAccounts(client, scope))) return false
+  await requirePayableRule(client, scope, userId, request)
+  return true
+}
+
 export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCallBudgetStore {
   return {
-    reserveCallBudget: async (input) => {
+    reserveCallBudget: async ({ resolveModel, ...input }) => {
+      // 授权目录查询在事务外完成，事务内重新核对精确价目和余额。
+      const model = (await preflightCallBudget(client, input)) ? await resolveModel() : null
+      let reservations: BudgetReservationRecord[]
       try {
-        return await client.$transaction((transaction) => reserveBudget(transaction, input))
+        reservations = await client.$transaction((transaction) =>
+          reserveBudget(transaction, { ...input, model }),
+        )
       } catch (error) {
         if (!uniqueViolation(error)) throw error
         const existing = await listReservationsInScope(client, input.taskId, input.scope)
         if (existing.length === 0) throw error
-        return existing
+        reservations = existing
       }
+      if (
+        reservations.some(
+          (entry) => entry.userId !== input.userId || (model !== null && entry.model !== model),
+        )
+      ) {
+        throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键对应用户或模型不一致')
+      }
+      return reservations
     },
     releaseTaskBudgetInScope: (taskId, scope, reason, now) =>
       client.$transaction((transaction) => releaseBudgetInScope(transaction, taskId, scope, reason, { now })),

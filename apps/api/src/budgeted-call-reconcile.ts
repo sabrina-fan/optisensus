@@ -1,5 +1,27 @@
-import type { BudgetedCallHandle, BudgetedReconcileOutcome, UsageReference } from './budgeted-call-types.ts'
+import { sha256Hex } from './mp-003-contract.js'
+import type {
+  BudgetedCallInput,
+  BudgetedCallHandle,
+  BudgetedReconcileOutcome,
+  UsageReference,
+} from './budgeted-call-types.ts'
 import type { BudgetReservationRecord } from './budget-records.js'
+
+export function callTaskIdOf(input: Omit<BudgetedCallInput, 'resolveModel'>): string {
+  const digest = sha256Hex(
+    JSON.stringify([
+      input.scope.workspaceId,
+      input.scope.ownerNamespace,
+      input.scope.workbench,
+      input.scope.projectId,
+      input.userId,
+      input.taskKind,
+      input.operation,
+      input.idempotencyKey,
+    ]),
+  )
+  return `bcall_${digest.slice(0, 40)}`
+}
 
 export function referenceQuery(reference: UsageReference): { usageId?: string; executionId?: string } | null {
   if (reference.usageId === null && reference.executionId === null) return null

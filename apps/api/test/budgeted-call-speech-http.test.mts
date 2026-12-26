@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseUnifiedUsageDetail } from '../src/unified-usage.ts'
+import { seedLProfile } from './support/mp-005-l-fixtures.mts'
 import { speechApi, speechBody, speechOf } from './support/mp-006-test-support.mts'
 import {
   COMPUTE,
@@ -24,9 +25,15 @@ useBudgetHarness()
 
 async function configureSpeechBudget(
   sc: Awaited<ReturnType<typeof harness.newScenario>>,
-  operation: string,
+  operation: 'speech.transcribe' | 'speech.synthesize',
   extraCompute: boolean,
 ): Promise<void> {
+  seedLProfile(harness.simulator, sc.group.namespace, {
+    purpose: operation,
+    profileKey: operation === 'speech.transcribe' ? 'transcription-default' : 'synthesis-default',
+    modelId: SPEECH_MODEL,
+    parameters: {},
+  })
   await putBudget(sc, SPEECH_MODEL, FEE, 1_000_000)
   if (extraCompute) await putBudget(sc, SPEECH_MODEL, COMPUTE, 1_000_000)
   await createRule(sc, 'speech', operation, SPEECH_MODEL, [

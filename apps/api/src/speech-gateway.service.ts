@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { accessFail, type AccessResult } from './access-policy.js'
 import { BudgetedCallService, type BudgetedCallHandle } from './budgeted-call.service.js'
 import {
+  authorizedBudgetModel,
   authorizeModelCall,
   logBudgetReconcileFailure,
   type ModelCallContext,
@@ -21,6 +22,7 @@ import {
 import { currentTraceId } from './observability-context.js'
 import { speechTerminal } from './platform-gateway-types.js'
 import { resolveApiConfig } from './platform-readiness.js'
+import { ModelGatewayClient } from './model-gateway.client.js'
 import { SpeechGatewayClient } from './speech-gateway.client.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
@@ -72,15 +74,22 @@ export class SpeechGatewayService {
     submit: SpeechOperation<T>,
     terminal = speechTerminal,
   ): Promise<T> {
+    const trace = this.trace()
     const handle = await this.budgeted.reserve({
       scope,
       userId,
       taskKind: 'speech',
       operation: request.model.purpose,
+      resolveModel: () =>
+        authorizedBudgetModel(
+          new ModelGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig()),
+          caller,
+          request.model,
+          trace,
+        ),
       idempotencyKey: request.idempotencyKey,
     })
     const client = this.client()
-    const trace = this.trace()
     let result: T
     try {
       result = await submit(client, trace)

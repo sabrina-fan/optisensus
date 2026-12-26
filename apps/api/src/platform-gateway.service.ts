@@ -6,7 +6,12 @@ import {
   type BudgetedCallScope,
 } from './budgeted-call.service.js'
 import { IdentityService } from './identity.service.js'
-import { detailReader, logBudgetReconcileFailure, reconcileReadSafe } from './model-gateway-budget.ts'
+import {
+  authorizedBudgetModel,
+  detailReader,
+  logBudgetReconcileFailure,
+  reconcileReadSafe,
+} from './model-gateway-budget.ts'
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelCapabilitiesQuery, ModelInvocationInput } from './mp-005-contract.js'
 import type { ModelCapabilityView, ModelInvocationSubmitResult, ModelInvocationView } from './mp-005-views.js'
@@ -123,6 +128,7 @@ export class PlatformGatewayService {
       scope: bound.scope,
       userId: bound.userId,
       taskKind: 'model_invocation',
+      resolveModel: () => authorizedBudgetModel(client, bound.caller, input, trace),
       operation: input.purpose,
       idempotencyKey: input.idempotencyKey,
     })
@@ -246,7 +252,7 @@ export class PlatformGatewayService {
     readonly bound: SpeechBound
     readonly caller: SpeechGatewayCaller
     readonly idempotencyKey: string
-    readonly purpose: string
+    readonly model: Pick<ModelInvocationInput, 'purpose' | 'profileKey'>
     readonly terminal: (status: string) => boolean
     readonly traceId: string
     readonly submit: (client: SpeechGatewayClient, trace: string) => Promise<T>
@@ -263,7 +269,8 @@ export class PlatformGatewayService {
       scope: input.bound.scope,
       userId: effective.actorId,
       taskKind: 'speech',
-      operation: input.purpose,
+      resolveModel: () => authorizedBudgetModel(this.modelClient(), effective, input.model, trace),
+      operation: input.model.purpose,
       idempotencyKey: input.idempotencyKey,
     })
     let view: T
@@ -287,7 +294,7 @@ export class PlatformGatewayService {
     traceId: string,
     request: {
       readonly idempotencyKey: string
-      readonly purpose: string
+      readonly model: Pick<ModelInvocationInput, 'purpose' | 'profileKey'>
       readonly terminal: (status: string) => boolean
       readonly submit: (
         client: SpeechGatewayClient,
@@ -301,7 +308,7 @@ export class PlatformGatewayService {
       bound,
       caller: effective,
       idempotencyKey: request.idempotencyKey,
-      purpose: request.purpose,
+      model: request.model,
       terminal: request.terminal,
       traceId,
       submit: (client, trace) => request.submit(client, effective, trace),
@@ -329,7 +336,7 @@ export class PlatformGatewayService {
       submitTranscription: (caller, input, traceId) =>
         this.submitSpeechOperation(bound, caller, traceId, {
           idempotencyKey: input.idempotencyKey,
-          purpose: input.model.purpose,
+          model: input.model,
           terminal: speechTerminal,
           submit: (client, effective, trace) => client.submitTranscription(effective, input, trace),
         }),
@@ -344,7 +351,7 @@ export class PlatformGatewayService {
       submitAnalysis: (caller, input, traceId) =>
         this.submitSpeechOperation(bound, caller, traceId, {
           idempotencyKey: input.idempotencyKey,
-          purpose: input.model.purpose,
+          model: input.model,
           terminal: speechTerminal,
           submit: (client, effective, trace) => client.submitAnalysis(effective, input, trace),
         }),
@@ -359,7 +366,7 @@ export class PlatformGatewayService {
       submitSynthesis: (caller, input, traceId) =>
         this.submitSpeechOperation(bound, caller, traceId, {
           idempotencyKey: input.idempotencyKey,
-          purpose: input.model.purpose,
+          model: input.model,
           terminal: () => true,
           submit: (client, effective, trace) => client.submitSynthesis(effective, input, trace),
         }),

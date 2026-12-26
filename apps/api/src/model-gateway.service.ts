@@ -4,6 +4,7 @@ import { AssetDatabaseService } from './asset-database.service.js'
 import { BudgetedCallService, invocationStatusIsTerminal } from './budgeted-call.service.js'
 import { IdentityService } from './identity.service.js'
 import {
+  authorizedBudgetModel,
   authorizeModelCall,
   authorizeProjectCall,
   createPlatformAssets,
@@ -95,13 +96,18 @@ export class ModelGatewayService {
 
   private runSubmission(
     context: ModelCallContext,
-    { purpose, idempotencyKey }: Pick<ModelInvocationInput, 'purpose' | 'idempotencyKey'>,
+    {
+      purpose,
+      profileKey,
+      idempotencyKey,
+    }: Pick<ModelInvocationInput, 'purpose' | 'profileKey' | 'idempotencyKey'>,
     execute: (client: ModelGatewayClient, trace: string) => Promise<ModelInvocationSubmitResult>,
   ) {
     return runBudgetedModelCall({
       budgeted: this.budgeted,
       context,
       purpose,
+      profileKey,
       idempotencyKey,
       openClient: () => this.modelClient(),
       trace: modelTrace(),
@@ -114,7 +120,7 @@ export class ModelGatewayService {
     { purpose, profileKey, idempotencyKey, parameters }: Omit<ModelInvocationInput, 'input'>,
     input: ModelInvocationInput['input'],
   ) {
-    return this.runSubmission(call, { purpose, idempotencyKey }, (client, trace) =>
+    return this.runSubmission(call, { purpose, profileKey, idempotencyKey }, (client, trace) =>
       client.submitInvocation(call.caller, { purpose, profileKey, idempotencyKey, parameters, input }, trace),
     )
   }
@@ -162,15 +168,16 @@ export class ModelGatewayService {
     const call = await authorizeModelCall(this.workbench, route, 'models.invocations.stream', true)
     const parsed = parseStreamingInvocationBody(body)
     if (parsed === undefined) invalidInput()
+    const client = this.modelClient()
+    const trace = modelTrace()
     const handle = await this.budgeted.reserve({
       scope: call.scope,
       userId: call.userId,
       taskKind: 'model_invocation',
       operation: parsed.purpose,
+      resolveModel: () => authorizedBudgetModel(client, call.caller, parsed, trace),
       idempotencyKey: parsed.idempotencyKey,
     })
-    const client = this.modelClient()
-    const trace = modelTrace()
     let stream: ModelInvocationStream
     try {
       stream = await client.openStream(call.caller, parsed, trace, signal)

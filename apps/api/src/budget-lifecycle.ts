@@ -1,3 +1,4 @@
+import { unconfiguredBudgetAllowed } from './budget-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { TaskError } from './task-policy.js'
@@ -11,7 +12,7 @@ import {
   type PricingRuleTermRecord,
   type SettleBudgetResult,
 } from './budget-records.js'
-import { casAccount, findActivePricingRule, listReservations } from './budget-access.js'
+import { canReserve, casAccount, findActivePricingRule, listReservations } from './budget-access.js'
 import {
   assertReservationsInScope,
   planSettlement,
@@ -19,14 +20,13 @@ import {
   type ReservationScope,
   type SettlementStep,
 } from './budget-scope.js'
-import { unconfiguredBudgetAllowed } from './budget-policy.js'
 
 export interface ReserveInput {
   readonly scope: TaskScope
   readonly userId: string
   readonly taskId: string
   readonly request: { readonly taskKind: string; readonly operation: string }
-  readonly model?: string
+  readonly model?: string | null
   readonly now: Date
 }
 
@@ -66,7 +66,7 @@ async function claimReservationAccount(
   const accountId = String(accountRow.id)
   await casAccount(client, accountId, input.now, (account) => {
     const nextReserved = account.reservedAmount + term.estimateAmount
-    if (nextReserved + account.settledAmount - account.reversedAmount > account.limitAmount) {
+    if (!canReserve(account, term.estimateAmount)) {
       throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
     }
     return { data: { reservedAmount: BigInt(nextReserved) }, result: null }
@@ -127,6 +127,21 @@ async function reserveTerm(
   return toReservation(reservationRow)
 }
 
+export async function hasBudgetAccounts(client: BusinessModels, scope: TaskScope): Promise<boolean> {
+  const existingAccount = await client.budgetAccount.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: scope.workbench,
+    },
+  })
+  if (existingAccount === null) {
+    if (unconfiguredBudgetAllowed()) return false
+    throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
+  }
+  return true
+}
+
 export async function reserveBudget(
   client: BusinessModels,
   input: ReserveInput,
@@ -140,24 +155,17 @@ export async function reserveBudget(
     }
     return existing
   }
-  const existingAccount = await client.budgetAccount.findFirst({
-    where: {
-      workspaceId: scope.workspaceId,
-      ownerNamespace: scope.ownerNamespace,
-      workbench: scope.workbench,
-    },
-  })
-  if (existingAccount === null) {
-    if (unconfiguredBudgetAllowed()) return []
-    throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
-  }
-  const rule = await findActivePricingRule(
-    client,
-    scope,
-    input.request.taskKind,
-    input.request.operation,
-    input.model,
-  )
+  if (!(await hasBudgetAccounts(client, scope))) return []
+  const rule =
+    input.model === null
+      ? null
+      : await findActivePricingRule(
+          client,
+          scope,
+          input.request.taskKind,
+          input.request.operation,
+          input.model,
+        )
   if (rule === null || rule.terms.length === 0) {
     throw new TaskError('PRICING_RULE_MISSING', '任务定价或结算规则未配置')
   }

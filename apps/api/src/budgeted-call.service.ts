@@ -3,7 +3,6 @@ import { AccessError } from './access-policy.js'
 import type { BudgetReservationRecord, SettleBudgetResult } from './budget-records.js'
 import type { ModelInvocationView } from './mp-005-views.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
-import { sha256Hex } from './mp-003-contract.js'
 import type {
   BudgetedCallHandle,
   BudgetedCallInput,
@@ -21,6 +20,7 @@ import {
 } from './budgeted-call-errors.ts'
 import { TaskDatabaseService } from './task-database.service.js'
 import {
+  callTaskIdOf,
   groupByTaskId,
   groupHandle,
   groupReference,
@@ -45,22 +45,6 @@ export type {
   UsageDetailReader,
   UsageReference,
 } from './budgeted-call-types.ts'
-
-function callTaskIdOf(input: Omit<BudgetedCallInput, 'model'>): string {
-  const digest = sha256Hex(
-    JSON.stringify([
-      input.scope.workspaceId,
-      input.scope.ownerNamespace,
-      input.scope.workbench,
-      input.scope.projectId,
-      input.userId,
-      input.taskKind,
-      input.operation,
-      input.idempotencyKey,
-    ]),
-  )
-  return `bcall_${digest.slice(0, 40)}`
-}
 
 export function invocationStatusIsTerminal(status: ModelInvocationView['status']): boolean {
   return status !== 'pending' && status !== 'running'
@@ -93,7 +77,7 @@ export class BudgetedCallService {
         userId: input.userId,
         taskId,
         request: { taskKind: input.taskKind, operation: input.operation },
-        ...(input.model === undefined ? {} : { model: input.model }),
+        resolveModel: input.resolveModel,
         now: new Date(),
       })
       return { taskId, scope, userId: input.userId, active: reservations.length > 0, reservations }
@@ -325,7 +309,7 @@ export class BudgetedCallService {
 
   // 只找发起人的原预留。恢复时不为当前查单人另建预留，也不覆盖已关联的用量。
   async recoverModelInvocation(
-    call: Omit<BudgetedCallInput, 'taskKind' | 'model'>,
+    call: Omit<BudgetedCallInput, 'taskKind' | 'resolveModel'>,
     lookup: () => Promise<ModelInvocationView>,
     readDetail: UsageDetailReader,
   ): Promise<ModelInvocationView | null> {
@@ -351,6 +335,15 @@ export class BudgetedCallService {
     readonly invocation: ModelInvocationView
     readonly readDetail: UsageDetailReader | undefined
   }): Promise<BudgetedReconcileOutcome> {
+    // 档案可能在查目录和受理之间重新发布。不能把另一模型的回执绑定到原预留。
+    if (input.handle.reservations.some((r) => r.model !== input.invocation.modelId)) {
+      return this.reviewWithReason(
+        input.handle,
+        'model_mismatch',
+        { usageId: null, executionId: null },
+        new Date(),
+      )
+    }
     return this.finish(
       input.handle,
       {

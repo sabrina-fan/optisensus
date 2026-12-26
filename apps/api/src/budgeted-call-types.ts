@@ -15,7 +15,7 @@ export type BudgetedCallInput = {
   readonly taskKind: string
   readonly operation: string
   readonly idempotencyKey: string
-  readonly model?: string
+  readonly resolveModel: () => Promise<string>
 }
 
 export type BudgetedCallHandle = {
