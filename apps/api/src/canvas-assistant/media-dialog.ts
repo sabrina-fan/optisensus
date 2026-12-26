@@ -13,6 +13,8 @@ import { assistantScopeOf } from '../canvas-assistant-http.js'
 import { assistantPrompt, protocol } from '../canvas-assistant-prompt.js'
 import { parseAssistantStep } from '../canvas-assistant-output.js'
 import { invokeModel } from '../canvas-assistant-gateway.js'
+import { assertCanvasContext, instructedSystem } from './context-budget.js'
+import { retainRecentTurns } from './history-window.js'
 import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
 import type { AssistantScope, AssistantGrantRecord } from './types.js'
 import { assistantFail } from './errors.js'
@@ -32,8 +34,8 @@ async function priorTurns(dialog: Dialog, previousId: string | null, version: nu
   let id = previousId
   const turns: Record<string, unknown>[][] = []
   let model = deps.input.expectedModel
-  let budget = 192000
-  while (id && budget > 0) {
+  let loaded = 0
+  while (id && loaded < 512000) {
     const receipt = await store.readTurn({ scope, canvasId: deps.canvasId, id })
     if (
       !receipt ||
@@ -45,13 +47,12 @@ async function priorTurns(dialog: Dialog, previousId: string | null, version: nu
     checkModel(model, savedModel(receipt))
     model ??= savedModel(receipt)
     const messages = receipt.conversation.messages
-    budget -= Buffer.byteLength(JSON.stringify(messages))
-    if (budget < 0) break
+    loaded += Buffer.byteLength(JSON.stringify(messages))
     await authorizeHistory(dialog, receipt.conversation)
     turns.push(messages)
     id = receipt.conversation.previousId
   }
-  return { messages: turns.reverse().flat(), model }
+  return { turns: turns.reverse(), model }
 }
 
 export async function authorizeHistory(
@@ -100,6 +101,42 @@ function permittedTools(grant: AssistantGrantRecord) {
     .map(({ name, parameters, description }) => ({ name, parameters, description }))
 }
 
+async function auditInvalidResponse(
+  deps: AssistantRunDeps,
+  grant: AssistantGrantRecord,
+  invocationId: string,
+) {
+  await deps.auditSafe({
+    action: 'assistant.run',
+    grantId: grant.id,
+    outcome: 'error',
+    details: { invocationId },
+  })
+}
+
+function preparedMessages(
+  dialog: Dialog,
+  canvas: CanvasProject,
+  prompt: ReturnType<typeof assistantPrompt>,
+  tools: ReturnType<typeof permittedTools>,
+  prior: Awaited<ReturnType<typeof priorTurns>>,
+) {
+  const [system, user] = prompt.messages
+  const before = [{ ...system, content: instructedSystem(system.content, dialog.deps.instruction) }]
+  const active = [{ ...user, content: user.content + mediaContext(dialog, canvas) }]
+  const chosen = retainRecentTurns(prior.turns, before, active, {
+    tools,
+    parameters: dialog.deps.input.parameters,
+  })
+  const historyRange = { start: 1, end: 1 + chosen.messages.length }
+  assertCanvasContext([...before, ...chosen.messages, ...active], {
+    tools,
+    parameters: dialog.deps.input.parameters,
+    historyRange,
+  })
+  return { system, active, chosen, historyRange }
+}
+
 type RequestKey = { scope: AssistantScope; canvasId: string; id: string }
 async function ask(
   dialog: Dialog,
@@ -118,7 +155,7 @@ async function ask(
     { ...input, selectedNodeIds: [] },
     tools.map((t) => t.name),
   )
-  const [system, user] = prompt.messages
+  const { system, active, chosen, historyRange } = preparedMessages(dialog, canvas, prompt, tools, prior)
   const recovery = await store.beginTurn({
     ...key,
     fingerprint,
@@ -127,8 +164,9 @@ async function ask(
   })
   const invocation = await invokeModel(deps, scope, {
     tools,
+    historyRange,
     expectedModel: prior.model,
-    messages: [system, ...prior.messages, { ...user, content: user.content + mediaContext(dialog, canvas) }],
+    messages: [system, ...chosen.messages, ...active],
     recovery,
     idempotencyKey: 'asst-' + digest([key.id, fingerprint, canvas.version, 0]),
   })
@@ -141,12 +179,7 @@ async function ask(
     parsed.toolCalls.length > 1 ||
     (!parsed.toolCalls.length && !parsed.text.trim())
   ) {
-    await deps.auditSafe({
-      action: 'assistant.run',
-      grantId: grant.id,
-      outcome: 'error',
-      details: { invocationId: invocation.invocationId },
-    })
+    await auditInvalidResponse(deps, grant, invocation.invocationId)
     return assistantFail('ASSISTANT_INVOCATION_FAILED', '模型调用失败')
   }
   const results = parsed.toolCalls.map((call) =>

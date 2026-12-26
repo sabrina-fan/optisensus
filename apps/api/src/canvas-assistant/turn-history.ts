@@ -3,9 +3,19 @@ import type { CanvasAssistantDatabaseService } from '../canvas-assistant-databas
 import type { RunAssistantPayload } from './policy.js'
 import type { AssistantScope } from './types.js'
 import { assistantFail } from './errors.js'
+import type { CompleteTurn } from './context-budget.js'
 
 type Message = Record<string, unknown>
 type Checkpoint = { through: number; text: string }
+type HistoryRead = {
+  turns: CompleteTurn[]
+  model: Model | undefined
+  checkpoint: Checkpoint | undefined
+  title: string | undefined
+  number: number
+  loaded: number
+  hasSteps: boolean
+}
 type Dependencies = {
   input: RunAssistantPayload
   assistants: CanvasAssistantDatabaseService
@@ -38,15 +48,32 @@ function pinned({ compression, expectedModel }: RunAssistantPayload) {
     ? { modelId: compression.modelId, configVersion: compression.configVersion }
     : expectedModel
 }
-function checkArchive(remaining: number) {
-  if (remaining < -300000)
-    return assistantFail(
-      'ASSISTANT_INVOCATION_FAILED',
-      '待归档原文超过单次摘要预算，原文保留。请取消勾选使用近期窗口。',
-    )
-}
 function nextNumber(data: object) {
   return Number(Reflect.get(data, 'number') ?? 0) + 1
+}
+
+function rememberCurrent(state: HistoryRead, data: object, current: boolean) {
+  if (!current) return
+  state.number = nextNumber(data)
+  state.title = Reflect.get(data, 'title') as string | undefined
+  state.checkpoint = Reflect.get(data, 'checkpoint') as Checkpoint | undefined
+}
+
+function keepTurn(state: HistoryRead, data: object, compression: boolean) {
+  const compact = Reflect.get(data, 'compact') as Message[] | undefined
+  const messages = compact ?? (Reflect.get(data, 'messages') as Message[])
+  state.hasSteps ||= Boolean(compact)
+  state.loaded += Buffer.byteLength(JSON.stringify(messages))
+  if (state.loaded <= 480000) {
+    state.turns.unshift(messages)
+    return true
+  }
+  if (compression)
+    return assistantFail(
+      'ASSISTANT_INVOCATION_FAILED',
+      '待归档原文超过单次摘要容量，原文保留。请取消勾选使用近期窗口。',
+    )
+  return false
 }
 export async function history(
   deps: Dependencies,
@@ -56,66 +83,39 @@ export async function history(
 ) {
   const read = await reader(deps, scope, version)
   const { compression } = deps.input
-  const turns: Message[][] = []
-  const archive: Message[][] = []
-  let id = previousId
-  let model = pinned(deps.input)
-  let checkpoint: Checkpoint | undefined
-  let title: string | undefined
-  let number = 1
-  const sizes: number[] = []
-  let remaining = 192000
-  let through = 0
-  let hasSteps = false
-  while (id) {
-    const receipt = await read(id, model)
-    const data = receipt.conversation
-    if (id === previousId) {
-      model ??= savedModel(receipt)
-      number = nextNumber(data)
-      title = Reflect.get(data, 'title') as string | undefined
-      checkpoint = Reflect.get(data, 'checkpoint') as Checkpoint | undefined
-    }
-    const compact = Reflect.get(data, 'compact') as Message[] | undefined
-    const messages = compact ?? data.messages
-    if (compact) hasSteps = true
-    const bytes = Buffer.byteLength(JSON.stringify(messages))
-    remaining -= bytes
-    if (remaining < 0) {
-      if (!compression) break
-      checkArchive(remaining)
-      through = number - 1 - sizes.length
-      archive.unshift(messages)
-    } else {
-      sizes.push(bytes)
-      turns.unshift(messages)
-    }
-    id = data.previousId
-    if (number - 1 - sizes.length - archive.length === checkpoint?.through) break
+  const state: HistoryRead = {
+    turns: [],
+    model: pinned(deps.input),
+    checkpoint: undefined,
+    title: undefined,
+    number: 1,
+    loaded: 0,
+    hasSteps: false,
   }
+  let id = previousId
+  while (id) {
+    const receipt = await read(id, state.model)
+    const data = receipt.conversation
+    state.model ??= savedModel(receipt)
+    rememberCurrent(state, data, id === previousId)
+    if (!keepTurn(state, data, Boolean(compression))) break
+    id = data.previousId
+    if (state.number - 1 - state.turns.length === state.checkpoint?.through) break
+  }
+  const through = state.checkpoint?.through ?? 0
   return {
-    hasSteps,
-    messages: turns.flat(),
-    model,
-    title,
-    number,
-    sizes,
-    checkpoint,
-    archive: archive.flat(),
+    hasSteps: state.hasSteps,
+    messages: state.turns.flat(),
+    model: state.model,
+    title: state.title,
+    number: state.number,
+    turns: state.turns,
+    checkpoint: state.checkpoint,
+    archive: [] as Message[],
     through,
   }
 }
 
-export function contextStart(
-  prior: Awaited<ReturnType<typeof history>>,
-  messages: Record<string, unknown>[],
-) {
-  let remaining = 192000
-  let start = prior.number + 1
-  for (const size of [Buffer.byteLength(JSON.stringify(messages)), ...prior.sizes]) {
-    remaining -= size
-    if (remaining < 0) break
-    start--
-  }
-  return start
+export function contextStart(prior: Awaited<ReturnType<typeof history>>, retainedTurns: number) {
+  return prior.number - retainedTurns
 }

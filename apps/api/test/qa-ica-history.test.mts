@@ -92,7 +92,7 @@ test('IC-010 超预算保留连续完整轮次，旧原文分页可读，不产�
   type Page = { turns: { question: string; number: number }[]; earlier: string; contextStart: number }
   const latest = first.body as Page
   assert.equal(latest.turns.at(-1)?.number, 26)
-  assert.equal(latest.contextStart, 12)
+  assert.equal(latest.contextStart, 17)
   const early = await history(id, { ...query, turnKey: latest.earlier })
   assert.equal(early.status, 200)
   assert.deepEqual(
@@ -103,12 +103,13 @@ test('IC-010 超预算保留连续完整轮次，旧原文分页可读，不产�
   assert.equal(calls.length, 26)
   const last = calls.at(-1)?.body as {
     expectedModel: unknown
-    input: { messages: { role: string; content: string }[] }
+    input: { historyRange: { start: number; end: number }; messages: { role: string; content: string }[] }
   }
   assert.deepEqual(last.expectedModel, { modelId: 'vendor-l-canvas-chat-v1', configVersion: 1 })
+  assert.deepEqual(last.input.historyRange, { start: 1, end: 19 })
   assert.deepEqual(
     last.input.messages.filter((m) => m.role === 'user').map((m) => m.content),
-    expected.slice(10),
+    expected.slice(16),
   )
   assert.deepEqual(await listChanges(harness, sc, id), [])
 })

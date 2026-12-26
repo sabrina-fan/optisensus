@@ -7,6 +7,7 @@ import { currentTraceId } from './observability-context.js'
 import type { PlatformGatewayService } from './platform-gateway.service.js'
 import type { AssistantScope, RunAssistantPayload } from './canvas-assistant/index.js'
 import type { grantTools } from './canvas-assistant-prompt.js'
+import { checkModel } from './canvas-assistant/turn-history.js'
 
 export type AssistantAuditInput = {
   action: string
@@ -18,14 +19,23 @@ export type AssistantAuditInput = {
   details: Record<string, unknown>
 }
 
-function gatewayInput(messages: Record<string, unknown>[], tools: unknown, instruction: string) {
+function gatewayInput(
+  messages: Record<string, unknown>[],
+  tools: unknown,
+  instruction: string,
+  historyRange?: { start: number; end: number },
+) {
   if (instruction) {
     const [system, ...rest] = messages
     if (system?.role !== 'system' || typeof system.content !== 'string')
       return assistantFail('INVALID_ASSISTANT_INPUT', '缺少助手系统指令')
     messages = [{ ...system, content: instruction + '\n\n' + system.content }, ...rest]
   }
-  return tools === undefined ? { messages } : { tools, messages }
+  return {
+    ...(tools === undefined ? {} : { tools }),
+    ...(historyRange === undefined ? {} : { historyRange }),
+    messages,
+  }
 }
 
 export type InvocationLike = {
@@ -47,6 +57,7 @@ type GatewayRequest = {
   expectedModel?: ModelInvocationInput['expectedModel']
   recovery: TurnMode
   checkedProfile?: Awaited<ReturnType<typeof requireProfile>>
+  historyRange?: { start: number; end: number }
 }
 
 type GatewayDependencies = {
@@ -54,6 +65,50 @@ type GatewayDependencies = {
   gateway: PlatformGatewayService
   input: RunAssistantPayload
   auditSafe: (entry: AssistantAuditInput) => Promise<void>
+}
+
+type InvocationGrant = { id: string } | null
+
+function invocationFailureReason(invocation: { error: { code: string } | null; status: string }): string {
+  return invocation.error?.code ?? `invocation_${invocation.status}`
+}
+
+export async function failInvocation(
+  deps: Pick<GatewayDependencies, 'auditSafe'>,
+  grant: InvocationGrant,
+  invocation: InvocationLike,
+  reason: string,
+  message: string,
+): Promise<never> {
+  await deps.auditSafe({
+    action: 'assistant.run',
+    outcome: 'error',
+    ...(grant ? { grantId: grant.id } : {}),
+    reason,
+    details: {
+      invocationId: invocation.invocationId,
+      profileKey: invocation.profileKey,
+      modelId: invocation.modelId,
+      status: invocation.status,
+      errorCode: reason,
+    },
+  })
+  return assistantFail('ASSISTANT_INVOCATION_FAILED', message)
+}
+
+export async function validateInvocation(
+  deps: GatewayDependencies,
+  grant: InvocationGrant,
+  model: Parameters<typeof checkModel>[0],
+  invocation: InvocationLike,
+) {
+  checkModel(model, invocation)
+  if (invocation.profileKey !== deps.input.profileKey)
+    return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '模型档案不一致')
+  if (invocation.status !== 'succeeded') {
+    const reason = invocationFailureReason(invocation)
+    return failInvocation(deps, grant, invocation, reason, '模型调用未成功：' + reason)
+  }
 }
 
 function connection(gateway: PlatformGatewayService, scope: AssistantScope) {
@@ -139,7 +194,7 @@ export async function invokeModel(
         profileKey: input.profileKey,
         idempotencyKey,
         parameters: input.parameters,
-        input: gatewayInput(messages, tools, deps.instruction),
+        input: gatewayInput(messages, tools, deps.instruction, request.historyRange),
       },
       traceId,
     )

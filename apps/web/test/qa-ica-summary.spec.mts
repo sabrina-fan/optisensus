@@ -27,11 +27,11 @@ async function conversation(page: Page) {
     configVersion: 1,
   })
   await expect(consent).not.toBeChecked()
-  await expect(field('assistant-run-panel')).toContainText('长期检查点已覆盖第 1 轮')
+  await expect(field('assistant-run-panel')).toContainText('长期检查点已覆盖第 1–10 轮')
   await expect(field('assistant-run-panel')).toContainText('本轮摘要调用 1 次')
   await field('assistant-run-panel').screenshot({ path: resolve('../../.cache/qa69/charged.png') })
   await page.reload()
-  await expect(field('assistant-run-panel')).toContainText('长期检查点已覆盖第 1 轮')
+  await expect(field('assistant-run-panel')).toContainText('长期检查点已覆盖第 1–10 轮')
   await expect(consent).not.toBeChecked()
   await page.getByRole('button', { name: '查看更早记录' }).click()
   await expect(field('history-transcript')).toContainText('雪夜1号')

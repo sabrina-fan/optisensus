@@ -29,7 +29,11 @@ function posts(start: number) {
         r.body as {
           expectedModel: unknown
           idempotencyKey: string
-          input: { tools?: unknown; messages: { role: string; content: string }[] }
+          input: {
+            historyRange?: { start: number; end: number }
+            tools?: unknown
+            messages: { role: string; content: string }[]
+          }
         },
     )
 }
@@ -57,7 +61,8 @@ test('IC-010 长期检查点仅压超窗完整轮次，丢回执查单，回看�
   sim.loseNextResponseAfterCommit()
   const r = await runAssistant(harness, sc, id, request)
   assert.equal(r.status, 200, r.text.slice(0, 200))
-  assert.match(r.text, /"checkpointThrough":1/u)
+  assert.match(r.text, /"checkpointThrough":10/u)
+  assert.match(r.text, /"contextStart":11/u)
   assert.match(r.text, /"kind":"checkpoint"/u)
   assert.deepEqual((await runAssistant(harness, sc, id, request)).body, r.body)
   const calls = posts(start)
@@ -71,7 +76,8 @@ test('IC-010 长期检查点仅压超窗完整轮次，丢回执查单，回看�
   )
   assert.match(summary.input.messages[0]!.content, /生成画布 Agent 的长期对话检查点/u)
   assert.match(summary.input.messages[1]!.content, /【旧检查点】\n无[\s\S]*雪夜1号/u)
-  assert.doesNotMatch(JSON.stringify(summary), /雪夜2号|现在继续/u)
+  assert.match(summary.input.messages[1]!.content, /雪夜10号/u)
+  assert.doesNotMatch(JSON.stringify(summary), /雪夜11号|现在继续/u)
   assert.notEqual(calls[1]?.idempotencyKey, summary.idempotencyKey)
   assert.match(calls[1]!.input.messages[1]!.content, /【长期对话检查点】\nsynthetic:/u)
   const history = await apiCall(harness, sc, assistantPath(sc.group, id, '/history'), {
@@ -85,7 +91,7 @@ test('IC-010 长期检查点仅压超窗完整轮次，丢回执查单，回看�
     body: { profileKey, ...model, canvasVersion: 1, turnKey: earlier },
   })
   assert.match(first.text, /雪夜1号/u)
-  assert.match(history.text, /"checkpointThrough":1/u)
+  assert.match(history.text, /"checkpointThrough":10/u)
   assert.doesNotMatch(history.text, /【旧检查点】|invocationId/u)
   assert.equal((await runAssistant(harness, sc, id, { ...request, compression: undefined })).status, 400)
   assert.equal(
@@ -153,7 +159,7 @@ test('IC-010 步骤摘要随上下文续轮，重开仍展示原文和真实回�
     previousTurnKey: 'batch',
   })
   assert.equal(next.status, 200)
-  assert.equal(posts(start).length, 4)
+  assert.equal(posts(start).length, 5)
   const messages = posts(start).at(-1)!.input.messages
   assert.match(messages[1]!.content, /核对雪夜[\s\S]*【本轮执行记录】/u)
   assert.doesNotMatch(JSON.stringify(messages), /call-15/u)
@@ -175,25 +181,27 @@ test('IC-010 超窗只读工具批使用步骤摘要，保留真实回执和本�
   const { id, grant, body, start, r } = await stepDialog()
   assert.equal(r.status, 200, r.text.slice(0, 200))
   const calls = posts(start)
-  assert.equal(calls.length, 3)
-  const summary = calls[1]!.input
-  assert.equal(summary.tools, undefined)
+  assert.equal(calls.length, 4)
+  const summaries = [calls[1]!.input, calls[2]!.input]
+  for (const summary of summaries) assert.equal(summary.tools, undefined)
   assert.equal(
-    createHash('sha256').update(summary.messages[0]!.content).digest('hex'),
+    createHash('sha256').update(summaries[0]!.messages[0]!.content).digest('hex'),
     '64199e11f78c0dfd09028447dffe029b7120292897041f99219c11cd32231f39',
   )
-  assert.match(summary.messages[0]!.content, /续跑摘要/u)
-  assert.match(summary.messages[1]!.content, /【用户需求】\n核对雪夜[\s\S]*"toolCallId":"call-15"/u)
-  assert.doesNotMatch(JSON.stringify(summary), /canvasContext|第二段|text-2/u)
-  const resumed = JSON.stringify(calls[2]?.input.messages)
+  const summaryText = summaries.map((summary) => summary.messages[1]!.content).join('\n')
+  assert.match(summaryText, /【用户需求】\n核对雪夜[\s\S]*"toolCallId":"call-0"/u)
+  assert.match(summaryText, /"toolCallId":"call-15"/u)
+  assert.match(summaries[1]!.messages[1]!.content, /【已有续跑摘要】\n(?!无)/u)
+  assert.doesNotMatch(summaryText, /canvasContext|第二段|text-2/u)
+  const resumed = JSON.stringify(calls[3]?.input.messages)
   assert.match(resumed, /【本轮执行记录】/u)
   assert.match(resumed, /当前真实画布上下文/u)
   assert.doesNotMatch(resumed, /call-15/u)
   assert.equal((r.body as { toolResults: unknown[] }).toolResults.length, 17)
-  assert.match(r.text, /"kind":"steps"/u)
+  assert.match(r.text, /"kind":"steps"/gu)
   await revokeGrant(harness, sc, id, grant.id)
   assert.equal((await runAssistant(harness, sc, id, body)).status, 403)
-  assert.equal(posts(start).length, 3)
+  assert.equal(posts(start).length, 4)
 })
 test('IC-010 缺少同意、档案不一致、其他账号、越权选点和撤权时不发送归档内容', async () => {
   const id = await longDialog()
@@ -251,16 +259,29 @@ test('IC-010 摘要失败停止主调用，原文仍可读，同键重试查原�
     idempotencyKey: 's18',
   }
   assert.equal((await runAssistant(harness, sc, id, next)).status, 200)
-  const updated = await runAssistant(harness, sc, id, {
+  let updated = await runAssistant(harness, sc, id, {
     ...request,
     previousTurnKey: 's18',
     idempotencyKey: 's19',
   })
+  for (let number = 20; number <= 23; number++) {
+    if ((updated.body as { checkpointThrough: number }).checkpointThrough > 10) break
+    updated = await runAssistant(harness, sc, id, {
+      ...request,
+      ...runBody(undefined, profileKey, '后续' + number + '号' + '蓝'.repeat(3980)),
+      previousTurnKey: 's' + (number - 1),
+      idempotencyKey: 's' + number,
+    })
+    assert.equal(updated.status, 200, updated.text.slice(0, 200))
+  }
   assert.equal(updated.status, 200)
-  assert.match(updated.text, /"checkpointThrough":2/u)
+  assert.ok(
+    (updated.body as { checkpointThrough: number }).checkpointThrough > 10,
+    updated.text.slice(0, 200),
+  )
   const archive = posts(start).at(-2)!.input.messages[1]!.content
-  assert.match(archive, /【旧检查点】\nsynthetic:[\s\S]*雪夜2号/u)
-  assert.doesNotMatch(archive, /雪夜1号|雪夜3号/u)
+  assert.match(archive, /【旧检查点】\nsynthetic:[\s\S]*雪夜11号/u)
+  assert.doesNotMatch(archive, /雪夜[1-9]号|雪夜10号/u)
 })
 test('IC-010 拒绝摘要夹带工具、动作、空文和本机路径，不写提案或继续调用', async () => {
   const id = await longDialog()

@@ -1,9 +1,13 @@
-import { history, contextStart, checkModel } from './canvas-assistant/turn-history.js'
+import { history, contextStart } from './canvas-assistant/turn-history.js'
 import { createMemory } from './canvas-assistant/memory.js'
+import { assertCanvasContext, instructedSystem } from './canvas-assistant/context-budget.js'
+import { selectCanvasHistory } from './canvas-assistant/history-window.js'
 import { checkVersion, savedModel } from './canvas-assistant/dialog-history.js'
 import {
   requireProfile,
   invokeModel,
+  failInvocation,
+  validateInvocation,
   type InvocationLike,
   type AssistantAuditInput,
 } from './canvas-assistant-gateway.js'
@@ -48,10 +52,6 @@ export type AssistantRunDeps = {
   readonly auditSafe: (entry: AssistantAuditInput) => Promise<void>
 }
 
-function invocationFailureReason(invocation: { error: { code: string } | null; status: string }): string {
-  return invocation.error?.code ?? `invocation_${invocation.status}`
-}
-
 type LoadedGrant = AssistantGrantRecord | null
 
 async function loadActiveGrant(deps: AssistantRunDeps, scope: AssistantScope): Promise<LoadedGrant> {
@@ -80,29 +80,6 @@ async function loadActiveGrant(deps: AssistantRunDeps, scope: AssistantScope): P
     return assistantFail('ASSISTANT_GRANT_REVOKED', '画布助手授权已撤销')
   }
   return grant
-}
-
-async function failInvocation(
-  deps: AssistantRunDeps,
-  grant: LoadedGrant,
-  invocation: InvocationLike,
-  reason: string,
-  message: string,
-): Promise<never> {
-  await deps.auditSafe({
-    action: 'assistant.run',
-    outcome: 'error',
-    ...(grant ? { grantId: grant.id } : {}),
-    reason,
-    details: {
-      invocationId: invocation.invocationId,
-      profileKey: invocation.profileKey,
-      modelId: invocation.modelId,
-      status: invocation.status,
-      errorCode: reason,
-    },
-  })
-  return assistantFail('ASSISTANT_INVOCATION_FAILED', message)
 }
 
 type PlanResult = {
@@ -194,46 +171,73 @@ async function beginRequest(deps: AssistantRunDeps, turn: TurnInput) {
   })
 }
 
-async function validateInvocation(
+async function prepareStepRun(
   deps: AssistantRunDeps,
-  grant: LoadedGrant,
-  model: ReturnType<typeof savedModel>,
-  invocation: InvocationLike,
+  turn: TurnInput,
+  prior: Awaited<ReturnType<typeof history>>,
 ) {
-  checkModel(model, invocation)
-  if (invocation.profileKey !== deps.input.profileKey)
-    return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '模型档案不一致')
-  if (invocation.status !== 'succeeded') {
-    const reason = invocationFailureReason(invocation)
-    return failInvocation(deps, grant, invocation, reason, '模型调用未成功：' + reason)
-  }
-}
-
-async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<ReturnType<typeof history>>) {
   const { scope, grant, canvas, key, fingerprint } = turn
   const tools = grantTools(grant, deps.input.messages[0].content)
   const prompt = assistantPrompt(canvas, grant, deps.input, tools?.map((tool) => tool.name) ?? [])
   const [system, current] = prompt.messages
   const recovery = await beginRequest(deps, turn)
-  const memory = createMemory(
-    deps,
-    { scope, recovery, key: key.id, fingerprint, recheck: () => recheck(deps, turn) },
+  const runtime = { scope, recovery, key: key.id, fingerprint, recheck: () => recheck(deps, turn) }
+  const budgetSystem = { ...system, content: instructedSystem(system.content, deps.instruction) }
+  const retained = selectCanvasHistory(
     prior,
+    [budgetSystem],
+    [current],
+    { tools, parameters: deps.input.parameters },
+    Boolean(deps.input.compression),
   )
+  const memory = createMemory(deps, runtime, prior)
   await memory.prepare()
+  return { tools, prompt, system, current, recovery, budgetSystem, retained, memory }
+}
+
+async function stepMessages(
+  deps: AssistantRunDeps,
+  prior: Awaited<ReturnType<typeof history>>,
+  prepared: Awaited<ReturnType<typeof prepareStepRun>>,
+  transcript: Record<string, unknown>[],
+  active: Record<string, unknown>[],
+) {
+  const context = prepared.memory.context()
+  const before = [prepared.budgetSystem, ...context, ...prior.messages]
+  const historyRange = { start: 1 + context.length, end: 1 + context.length + prior.messages.length }
+  const next = await prepared.memory.view(transcript, active, prepared.current, before, {
+    tools: prepared.tools,
+    parameters: deps.input.parameters,
+    historyRange,
+  })
+  assertCanvasContext([...before, ...next], {
+    tools: prepared.tools,
+    parameters: deps.input.parameters,
+    historyRange,
+  })
+  return { context, historyRange, active: next }
+}
+
+async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<ReturnType<typeof history>>) {
+  const { scope, grant, canvas, key, fingerprint } = turn
+  const prepared = await prepareStepRun(deps, turn, prior)
+  const { tools, prompt, system, current, recovery, retained, memory } = prepared
   const transcript: Record<string, unknown>[] = [{ role: 'user', content: prompt.user }]
   const results: PlanResult['results'] = []
   const toolInvocationIds: string[] = []
   const seen = new Set<string>()
   let active: Record<string, unknown>[] = [current]
   for (let step = 0; step < 12; step++) {
-    active = await memory.view(transcript, active, current)
+    const selected = await stepMessages(deps, prior, prepared, transcript, active)
+    active = selected.active
+    const { context, historyRange } = selected
     await loadActiveGrant(deps, scope)
     const stepKey = 'asst-' + digest([key.id, fingerprint, canvas.version, step])
     const invocation = await invokeModel(deps, scope, {
       tools,
+      historyRange,
       idempotencyKey: stepKey,
-      messages: [system, ...memory.context(), ...prior.messages, ...active],
+      messages: [system, ...context, ...prior.messages, ...active],
       expectedModel: prior.model,
       recovery,
     })
@@ -246,7 +250,15 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     results.push(...plan.results)
     toolInvocationIds.push(...plan.results.map(() => invocation.invocationId))
     if (parsed.text.trim() || plan.operations.length) {
-      return { memory, toolInvocationIds, transcript, invocation, parsed, planned: { ...plan, results } }
+      return {
+        memory,
+        retained: retained.retained,
+        toolInvocationIds,
+        transcript,
+        invocation,
+        parsed,
+        planned: { ...plan, results },
+      }
     }
     const last = plan.results.at(-1)
     const signature = digest(parsed.toolCalls.map(({ name, arguments: args }) => [name, args]))
@@ -319,7 +331,7 @@ async function saveTurn(
     grantId: grant?.id ?? null,
     messages: transcript,
   }
-  const start = contextStart(prior, conversation.compact ?? transcript)
+  const start = contextStart(prior, completed.retained)
   const response = turnResponse(completed, canvas.version, start)
   const receipt = await store.finishTurn({
     ...key,
