@@ -16,7 +16,7 @@ import {
   type FlowContext,
 } from './identity-http-fixtures.mts'
 import { chromiumPathForTests } from './hypit-fixtures.mts'
-import { seedLProfile } from './mp-005-l-fixtures.mts'
+import { seedBookTranscription } from './mp-005-l-fixtures.mts'
 import { startMp005Simulator, type Mp005Simulator } from './mp-005-simulator.mts'
 import { startPlatformGateway, type PlatformGateway } from './platform-gateway.mts'
 
@@ -105,16 +105,6 @@ function contextFor(base: string, space: TestSpace, running: RunningProcess): Fl
   }
 }
 
-function seedHarnessProfiles(simulator: Mp005Simulator): void {
-  seedLProfile(simulator, 'book-studio-harness', {
-    profileKey: 'transcription-default',
-    modelId: 'synthetic-transcription-v1',
-    purpose: 'speech.transcribe',
-    capabilities: ['speech.transcribe'],
-    parameters: {},
-  })
-}
-
 export async function startBookStudioApiHarness(
   options: BookStudioHarnessOptions = {},
 ): Promise<BookStudioApiHarness> {
@@ -134,7 +124,7 @@ export async function startBookStudioApiHarness(
     publicKey,
     baseScope: identityConfig.scope,
   })
-  seedHarnessProfiles(simulator)
+  seedBookTranscription(simulator, 'book-studio-harness')
   const gateway = await startPlatformGateway({
     routes: [
       { prefix: '/v1/models/', target: simulator.url },

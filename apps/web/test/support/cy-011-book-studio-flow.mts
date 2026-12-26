@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
+import { seedBookTranscription } from '../../../api/test/support/mp-005-l-fixtures.mts'
 import { chromiumPathForTests } from '../../../api/test/support/hypit-fixtures.mts'
 import type { AssetsPlatformStub } from '../../../api/test/support/assets-platform-stub.mts'
 import {
@@ -58,6 +59,8 @@ export async function startStudioWebServices(
     const account = await createSessionAccount(runtime.api.base, email, 'CY-011 图书工作室用户')
     const workspaceId = await createWorkspace(runtime.api.base, email, 'CY-011 图书工作室空间')
     const namespace = await grantEntitlement(runtime.api.base, account.cookie, workspaceId, 'cy')
+    assert.ok(runtime.modelsSimulator)
+    seedBookTranscription(runtime.modelsSimulator, namespace)
     if (options.free === true) {
       await seedFreeCreation(runtime, namespace, account.cookie, workspaceId)
     }
