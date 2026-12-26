@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { expect, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   CANVAS_SOURCE_NODE,
   SOURCE_ASSET,
@@ -212,7 +212,16 @@ async function expectVideoBlock(page: Page, job: DepthJobView): Promise<void> {
   const result = job.result
   assert.ok(result)
   const block = page.getByTestId('depth-video-block')
-  await expect(block).toHaveAttribute('data-ready', 'true', { timeout: 30_000 })
+  const error = page.getByTestId('depth-video-error')
+  await expect(block.or(error)).toBeVisible({ timeout: 30_000 })
+  if (await error.isVisible()) {
+    await test.info().attach('深度视频下载错误', {
+      body: await error.screenshot(),
+      contentType: 'image/png',
+    })
+    assert.fail(`深度视频下载失败：${await error.getAttribute('data-code')} · ${await error.innerText()}`)
+  }
+  await expect(block).toHaveAttribute('data-ready', 'true')
   await expect(block).toHaveAttribute('data-file-name', `depth-${job.id}.avi`)
   await expect(block).toHaveAttribute('data-sha256', result.depthVideo.sha256)
   await expect(block).toHaveAttribute('data-frames', String(result.depthVideo.frameCount))

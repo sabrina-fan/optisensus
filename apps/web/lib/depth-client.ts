@@ -181,20 +181,28 @@ function readSha256(response: Response): string | undefined {
 
 type VideoDownloadHeaders = VideoDownloadMeta & { readonly byteLength: number }
 
+function declaredVideoSize(headers: Headers): number | undefined {
+  const transportLength = headers.get('content-length')
+  const videoLength = headers.get('x-depth-bytes')
+  if (transportLength !== null && videoLength !== null && transportLength !== videoLength) return undefined
+  const size = positiveInteger(videoLength ?? transportLength)
+  return size !== undefined && size <= WEB_UPLOAD_DEFAULTS.depthVideoBytes ? size : undefined
+}
+
 function downloadHeaders(response: Response): VideoDownloadHeaders | undefined {
-  if (!contentTypeOf(response).startsWith('video/x-msvideo')) return undefined
+  if (response.status !== 200 || response.headers.has('content-range')) return undefined
+  if (contentTypeOf(response).split(';', 1)[0]?.trim() !== 'video/x-msvideo') return undefined
   const fileName = fileNameOf(response)
   const frames = positiveInteger(response.headers.get('x-depth-frames'))
   const intervalMs = positiveInteger(response.headers.get('x-depth-interval-ms'))
   const sha256 = readSha256(response)
-  const byteLength = positiveInteger(response.headers.get('content-length'))
+  const byteLength = declaredVideoSize(response.headers)
   if (
     !fileName ||
     frames === undefined ||
     intervalMs === undefined ||
     sha256 === undefined ||
-    byteLength === undefined ||
-    byteLength > WEB_UPLOAD_DEFAULTS.depthVideoBytes
+    byteLength === undefined
   ) {
     return undefined
   }

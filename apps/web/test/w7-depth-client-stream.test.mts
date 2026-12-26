@@ -112,3 +112,65 @@ test('W7 深度客户端拒绝摘要或长度不符并取消响应流', async ()
     restoreOversize()
   }
 })
+
+test('IC-016 分块传输使用 BFF 核验的字节数，完整读取后校验 AVI 和摘要', async () => {
+  const bytes = aviBytes('chunked-depth')
+  const headers = depthHeaders(bytes, {
+    'Content-Length': undefined,
+    'X-Depth-Bytes': String(bytes.length),
+  })
+  const restore = mockFetch(headers, [bytes.subarray(0, 3), bytes.subarray(3)], { cancelled: false })
+  try {
+    const result = await fetchDepthVideo('ws-1', 'ic', 'prj-1', 'job-1')
+    assert.ok(result.ok)
+    assert.deepEqual(result.value.bytes, bytes)
+  } finally {
+    restore()
+  }
+})
+
+test('IC-016 客户端拒绝缺失、冲突或无效的长度，以及截断、超量、类型或摘要错误的分块响应', async () => {
+  const bytes = aviBytes('bounded-depth')
+  const size = String(bytes.length)
+  const chunked = { 'Content-Length': undefined, 'X-Depth-Bytes': size }
+  const cases: [string, Record<string, string | undefined>, boolean][] = [
+    ['无长度', { 'Content-Length': undefined }, false],
+    ['长度冲突', { 'X-Depth-Bytes': String(bytes.length + 1) }, false],
+    ['非法长度', { 'X-Depth-Bytes': 'NaN' }, false],
+    ['声明超限', { ...chunked, 'X-Depth-Bytes': '999999999' }, false],
+    ['实际超量', { ...chunked, 'X-Depth-Bytes': '5' }, true],
+    ['截断', { ...chunked, 'X-Depth-Bytes': String(bytes.length + 1) }, false],
+    ['错误类型', { ...chunked, 'Content-Type': 'video/x-msvideo-extra' }, false],
+    ['摘要不符', { ...chunked, 'X-Depth-Sha256': 'a'.repeat(64) }, false],
+    ['部分内容', { ...chunked, 'Content-Range': 'bytes 0-4/20' }, false],
+  ]
+  for (const [label, overrides, keepOpen] of cases) {
+    const state = { cancelled: false }
+    const restore = mockFetch(depthHeaders(bytes, overrides), [bytes], state, keepOpen)
+    try {
+      const result = await fetchDepthVideo('ws-1', 'ic', 'prj-1', 'job-1')
+      assert.ok(!result.ok, label)
+      assert.equal(result.error.code, 'DEPTH_VIDEO_RESPONSE_INVALID', label)
+      if (keepOpen) assert.equal(state.cancelled, true)
+    } finally {
+      restore()
+    }
+  }
+})
+
+test('IC-016 分块响应即使长度和摘要正确，也必须包含 AVI 文件头', async () => {
+  const bytes = aviBytes('wrong-container')
+  bytes[8] = 0
+  const headers = depthHeaders(bytes, {
+    'Content-Length': undefined,
+    'X-Depth-Bytes': String(bytes.length),
+  })
+  const restore = mockFetch(headers, [bytes], { cancelled: false })
+  try {
+    const result = await fetchDepthVideo('ws-1', 'ic', 'prj-1', 'job-1')
+    assert.ok(!result.ok)
+    assert.equal(result.error.code, 'DEPTH_VIDEO_RESPONSE_INVALID')
+  } finally {
+    restore()
+  }
+})

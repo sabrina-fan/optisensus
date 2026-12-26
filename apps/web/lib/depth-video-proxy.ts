@@ -139,7 +139,7 @@ function videoDepthHeaders(headers: Headers): VideoDepthHeaders | undefined {
 
 function videoCoreHeaders(headers: Headers): Omit<VideoHeaders, 'timeBase'> | undefined {
   const contentType = headers.get('content-type')?.toLowerCase() ?? ''
-  if (!contentType.startsWith('video/x-msvideo')) return undefined
+  if (contentType.split(';', 1)[0]?.trim() !== 'video/x-msvideo') return undefined
   const disposition = headers.get('content-disposition')?.trim() ?? ''
   if (!DISPOSITION_PATTERN.test(disposition)) return undefined
   const byteLength = videoByteLength(headers)
@@ -149,6 +149,7 @@ function videoCoreHeaders(headers: Headers): Omit<VideoHeaders, 'timeBase'> | un
 }
 
 function videoHeadersOf(upstream: Response): VideoHeaders | undefined {
+  if (upstream.status !== 200 || upstream.headers.has('content-range')) return undefined
   const core = videoCoreHeaders(upstream.headers)
   if (core === undefined) return undefined
   const timeBase = videoTimeBaseOf(upstream.headers)
@@ -161,6 +162,8 @@ function videoOutputHeaders(meta: VideoHeaders): Record<string, string> {
     'Content-Type': 'video/x-msvideo',
     'Content-Disposition': meta.disposition,
     'Content-Length': String(meta.byteLength),
+    // Next.js 发送流时会移除 Content-Length，单独传递已核验的完整文件大小。
+    'X-Depth-Bytes': String(meta.byteLength),
     'X-Depth-Frames': meta.frames,
     'X-Depth-Interval-Ms': meta.intervalMs,
     'X-Depth-Sha256': meta.sha256,
