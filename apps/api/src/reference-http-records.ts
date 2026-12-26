@@ -37,7 +37,7 @@ export async function accessibleVideoLink(
       scope.workspaceId,
       scope.ownerNamespace,
     )
-    if (!reference || reference.state !== 'active') {
+    if (!reference || reference.state !== 'active' || reference.platformVersionId !== input.versionId) {
       throw new ReferenceError('CY_REFERENCE_ASSET_UNAVAILABLE', '参考片不存在或无权访问')
     }
   }

@@ -87,6 +87,9 @@ function validateExtractedFrame(
   if (normalizedContentType(output.contentType) !== JPEG_MIME) {
     throw new ReferenceError('CY_REFERENCE_FRAME_OUTPUT_INVALID', '关键帧输出必须是 JPEG')
   }
+  if (request.output.sizing.mode === 'box' && (output.byteSize <= 100 || output.byteSize >= 700000)) {
+    throw new ReferenceError('CY_REFERENCE_FRAME_OUTPUT_INVALID', '视觉帧大小不合法')
+  }
   const timing = validateFrameTiming(probe, plan, output.actual, output.frameInterval)
   if (timing !== undefined) {
     throw new ReferenceError('CY_REFERENCE_FRAME_OUTPUT_INVALID', `关键帧时间不符：${timing}`)
@@ -212,7 +215,7 @@ export class ReferencePlatformService {
     link: VersionLinkRecord,
     readGrant: SourceGrant,
     writeGrant: { writeId: string; url: string; expiresAt: string; maxBytes: number },
-    selection: FrameRequestV2['selection'],
+    { selection, vision }: { selection: FrameRequestV2['selection']; vision: boolean },
   ): FrameRequestV2 {
     return {
       contractVersion: MP003_CONTRACT.version,
@@ -230,7 +233,12 @@ export class ReferencePlatformService {
         },
       },
       selection,
-      output: { format: 'jpeg', sizing: { mode: 'long-edge', maxLongEdge: MAX_LONG_EDGE } },
+      output: {
+        format: 'jpeg',
+        sizing: vision
+          ? { mode: 'box', maxWidth: 640, maxHeight: 960 }
+          : { mode: 'long-edge', maxLongEdge: MAX_LONG_EDGE },
+      },
     }
   }
 
@@ -257,6 +265,7 @@ export class ReferencePlatformService {
     link: VersionLinkRecord,
     probe: ProbeResultV3,
     plan: ReferenceFramePlan,
+    vision = false,
   ): Promise<ReferenceFrame> {
     const runtime = this.runtime(scope)
     const readGrant = this.sourceGrant(
@@ -265,7 +274,10 @@ export class ReferencePlatformService {
       'CY_REFERENCE_FRAME_FAILED',
     )
     const writeGrant = await this.writeGrantOf(runtime)
-    const request = this.frameRequest(runtime, link, readGrant, writeGrant, plan.selection)
+    const request = this.frameRequest(runtime, link, readGrant, writeGrant, {
+      selection: plan.selection,
+      vision,
+    })
     const submitted = await runtime.media.submit(request)
     if (submitted.kind !== 'accepted') submitFailure(submitted)
     const execution = await this.pollExecution(runtime, submitted.executionId)
@@ -300,6 +312,14 @@ export class ReferencePlatformService {
       fileName,
       executionId: execution.executionId,
     }
+  }
+
+  async framePlaybacks(actor: ReferenceScope & { userId: string }, frames: ReferenceFrame[]) {
+    const playbacks = new Map<number, ReferencePlayback>()
+    for (const frame of frames) {
+      playbacks.set(frame.index, await this.playback(actor, frame.versionId))
+    }
+    return playbacks
   }
 
   async playback(scope: ReferenceScope & { userId: string }, versionId: string): Promise<ReferencePlayback> {

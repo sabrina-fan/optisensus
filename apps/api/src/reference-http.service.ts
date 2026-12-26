@@ -40,7 +40,6 @@ import type {
   ProposalRecord,
   ReferenceAnalysisRecord,
   ReferenceFrame,
-  ReferencePlayback,
   ReferenceScope,
   ReferenceState,
 } from './reference-proposals/types.js'
@@ -59,13 +58,12 @@ export class ReferenceHttpService {
     return (await store.findState(scope)) ?? syntheticState(scope)
   }
 
-  private async framePlaybacks(scope: ReferenceHttpScope, frames: ReferenceFrame[]): Promise<FramePlaybacks> {
-    const actor = referenceActorOf(scope)
-    const playbacks = new Map<number, ReferencePlayback>()
-    for (const frame of frames) {
-      playbacks.set(frame.index, await this.platform.playback(actor, frame.versionId))
-    }
-    return playbacks
+  private async framePlaybacks(
+    scope: ReferenceHttpScope,
+    { source, frames }: Pick<ReferenceAnalysisRecord, 'source' | 'frames'>,
+  ): Promise<FramePlaybacks> {
+    await accessibleVideoLink(await this.context.assetStore(), referenceScopeOf(scope), source)
+    return this.platform.framePlaybacks(referenceActorOf(scope), frames)
   }
 
   overview(route: ReferenceRoute): Promise<AccessResult> {
@@ -95,7 +93,7 @@ export class ReferenceHttpService {
     }
     const store = await this.context.store()
     const state = await this.effectiveState(store, referenceScopeOf(scope))
-    const playbacks = await this.framePlaybacks(scope, existing.frames)
+    const playbacks = await this.framePlaybacks(scope, existing)
     return {
       status: 200,
       body: { status: 'ok', replayed: true, analysis: analysisDetailView(existing, state, playbacks) },
@@ -121,7 +119,7 @@ export class ReferenceHttpService {
       frames.push(await this.platform.extractFrame(actor, link, probe, plan))
     }
     const source = sourceSnapshot(asset, link, probe)
-    const playbacks = await this.framePlaybacks(scope, frames)
+    const playbacks = await this.framePlaybacks(scope, { source, frames })
     const stored = await store.createAnalysis({
       id: `cyref-ana-${randomUUID()}`,
       scope: refScope,
@@ -177,7 +175,7 @@ export class ReferenceHttpService {
       const analysis = await store.findAnalysis(refScope, analysisId)
       if (!analysis) throw new ReferenceError('CY_REFERENCE_ANALYSIS_NOT_FOUND', '参考片分析不存在或无权访问')
       const state = await this.effectiveState(store, refScope)
-      const playbacks = await this.framePlaybacks(scope, analysis.frames)
+      const playbacks = await this.framePlaybacks(scope, analysis)
       return {
         status: 200,
         body: { status: 'ok', analysis: analysisDetailView(analysis, state, playbacks) },
@@ -208,6 +206,7 @@ export class ReferenceHttpService {
           parameters: input.parameters,
         })
       }
+      await accessibleVideoLink(await this.context.assetStore(), refScope, analysis.source)
       const result = await this.model.propose({
         scope: refScope,
         userId: scope.userId,

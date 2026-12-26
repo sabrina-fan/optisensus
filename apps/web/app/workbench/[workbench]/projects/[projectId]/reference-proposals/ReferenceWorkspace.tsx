@@ -6,6 +6,7 @@ import {
   referenceBasePath,
   referenceVideoAssetsPath,
 } from '../../../../../../lib/reference-proposal-client.ts'
+import { ReferenceVision } from './ReferenceVision.tsx'
 import { ReferenceAnalyzePanel } from './ReferenceAnalyzePanel.tsx'
 import { ReferenceCurrentSource } from './ReferenceCurrentSource.tsx'
 import { ReferenceFramesPanel } from './ReferenceFramesPanel.tsx'
@@ -113,6 +114,15 @@ export function ReferenceWorkspace({
         <p className={styles.note} data-testid="reference-loading">
           正在加载排版方案、参考片素材、模型配置与提案…
         </p>
+      ) : null}
+      {state.overview ? (
+        <ReferenceVision
+          key={base}
+          base={base}
+          modelsBase={modelsBase}
+          assets={state.assets}
+          canWrite={canWrite}
+        />
       ) : null}
       <WorkspaceBody state={state} canWrite={canWrite} />
       {canWrite &&

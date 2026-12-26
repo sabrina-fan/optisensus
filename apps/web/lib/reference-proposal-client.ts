@@ -11,7 +11,7 @@ import type {
   ReferenceProposalContent,
 } from './reference-proposal-types.ts'
 
-class ReferenceProposalApiError extends Error {
+export class ReferenceProposalApiError extends Error {
   override readonly name = 'ReferenceProposalApiError'
   readonly code: string
   readonly status: number
@@ -161,4 +161,14 @@ export function referenceErrorText(cause: unknown, fallback: string): string {
   if (cause instanceof ReferenceProposalApiError) return `${cause.message}（${cause.code}）`
   if (cause instanceof Error && cause.message.length > 0) return cause.message
   return fallback
+}
+
+export async function visionRequest(base: string, suffix: string, body?: unknown) {
+  const response = await requestObject(
+    base + '/vision' + suffix,
+    body === undefined ? undefined : jsonInit('POST', body),
+    '图文研究请求失败',
+  )
+  if (response.status !== 'ok') throw new Error('图文研究未成功')
+  return response
 }

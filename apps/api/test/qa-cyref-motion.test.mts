@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+const { ReferenceModelService } = (await import(
+  new URL('../dist/reference-model.service.js', import.meta.url).href
+)) as {
+  ReferenceModelService: new (gateway: unknown) => {
+    vision(
+      actor: unknown,
+      input: unknown,
+      frames: unknown,
+    ): Promise<{ status: number; body: { analysis: unknown } }>
+  }
+}
+
+const actor = { workspaceId: 'w', projectId: 'p', ownerNamespace: 'n', workbench: 'cy', userId: 'u' }
+const request = { profileKey: 'vision', idempotencyKey: 'key', reference: { startSeconds: 1, endSeconds: 6 } }
+const motion = { path: '由左至右', easing: '渐慢停留', transition: '渐隐淡出', adaptation: '对应公园段' }
+const analysis = {
+  composition: '居中半身',
+  typography: '粗黑标题',
+  palette: '黑白配色',
+  material: '纸张纹理',
+  motions: [
+    { from: 1, to: 1.2, ...motion },
+    { from: 3, to: 3.4, ...motion },
+  ],
+}
+const first = [1, 1.2, 1.4],
+  second = [3, 3.2, 3.4]
+function tool(seconds: number[], asset = 'reference') {
+  return {
+    text: '',
+    toolCalls: [{ id: 'call-' + seconds[0], name: 'shotcraft_video_frames', arguments: { asset, seconds } }],
+  }
+}
+
+type Part = { type: 'image_asset'; sample: { assetVersionId: string } } | { type: 'text'; text: string }
+
+function run(outputs: unknown[]) {
+  const calls: {
+    input: { messages: { role: string; content: string | Part[] }[] }
+    idempotencyKey: string
+  }[] = []
+  const client = {
+    async listCapabilities() {
+      return [{ profileKey: 'vision', available: true, capabilities: ['text.generate', 'vision.analyze'] }]
+    },
+    async submitInvocation(_caller: unknown, body: (typeof calls)[number]) {
+      calls.push(body)
+      return {
+        replayed: false,
+        invocation: { invocationId: 'test-' + calls.length, status: 'succeeded', output: outputs.shift() },
+      }
+    },
+  }
+  const frames = {
+    video: [1.5, 5.7, 8.3],
+    reference: [1.55, 2.65, 3.8, 4.9, 5.6],
+    prompt: '甲\n乙 ',
+    async recheck() {},
+    async extract(role: string, times: number[]) {
+      return times.map((t) => ({
+        actual: Math.round(t * 100) / 100,
+        image: {
+          type: 'image_asset',
+          sample: {
+            assetVersionId: 'av_' + role + Math.round(t * 100),
+            digest: 'a'.repeat(64),
+            mediaType: 'image/jpeg',
+          },
+        },
+      }))
+    },
+  }
+  const result = new ReferenceModelService({ forModel: () => client }).vision(actor, request, frames)
+  return { calls, result }
+}
+
+test('CY-005 运动分析须由模型实际查看六个不同参考时刻并给出两组可核验的相邻运动', async () => {
+  const { calls, result } = run([tool(first), tool(second), { text: JSON.stringify(analysis) }])
+  const response = await result
+  assert.equal(response.status, 200)
+  assert.deepEqual(response.body.analysis, analysis)
+  assert.equal(new Set(calls.map((c) => c.idempotencyKey)).size, 3)
+  const images = calls[2]!.input.messages
+    .flatMap((m) => (typeof m.content === 'string' ? [] : m.content))
+    .filter((part) => part.type === 'image_asset')
+  assert.deepEqual(
+    images.map((part) => part.sample.assetVersionId),
+    [
+      'av_reference100',
+      'av_reference120',
+      'av_reference140',
+      'av_reference300',
+      'av_reference320',
+      'av_reference340',
+    ],
+  )
+  assert.ok(
+    JSON.stringify(calls[2]!.input.messages).includes(
+      '当前任务画面 reference，依次为 3.000 秒, 3.200 秒, 3.400 秒',
+    ),
+  )
+})
+
+test('CY-005 拒绝越界、未知源、四帧工具、重复时刻、冒用原片和虚构运动', async () => {
+  const final = { structured: analysis }
+  for (const outputs of [
+    [tool([0.2]), final],
+    [tool([6]), final],
+    [tool(first, 'external'), final],
+    [tool([...first, 2]), final],
+    [tool(first), tool(first), final],
+    [tool(first, 'video'), tool(second), final],
+    [tool(first), tool(second), { structured: { ...analysis, material: '' } }],
+    [
+      tool(first),
+      tool(second),
+      { structured: { ...analysis, motions: [analysis.motions[0], analysis.motions[0]] } },
+    ],
+    [
+      tool(first),
+      tool(second),
+      { structured: { ...analysis, motions: [analysis.motions[0], { ...motion, from: 3, to: 3.42 }] } },
+    ],
+    [tool([1, 1.2, 1.2001]), tool([3, 3.4, 3.4001]), final],
+  ]) {
+    await assert.rejects(run(outputs).result, { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
+  }
+})
+
+test('CY-005 空白风格字段不能作为成功结果进入研究历史', async () => {
+  const output = { structured: { ...analysis, composition: '   ' } }
+  await assert.rejects(run([tool(first), tool(second), output]).result, {
+    code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID',
+  })
+})

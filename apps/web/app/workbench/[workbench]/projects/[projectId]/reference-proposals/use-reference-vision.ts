@@ -1,0 +1,250 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { fetchModelCapabilities } from '../../../../../../lib/model-settings-client.ts'
+import type { ModelCapability } from '../../../../../../lib/model-settings-types.ts'
+import type { ReferenceVideoAsset } from '../../../../../../lib/reference-proposal-types.ts'
+import { referenceAssetKey } from '../../../../../../lib/reference-proposal-model.ts'
+import { currentCyActor, cyAttempt } from '../../../../../../lib/cy-attempt.ts'
+import {
+  ReferenceProposalApiError,
+  referenceErrorText,
+  visionRequest,
+} from '../../../../../../lib/reference-proposal-client.ts'
+import { asRecord } from '../../../../../../lib/identity-client.ts'
+
+type Motion = {
+  from: number
+  to: number
+  path: string
+  easing: string
+  transition: string
+  adaptation: string
+}
+type Source = { assetId: string; versionId: string }
+export type Session = {
+  id: string
+  parentId: string | null
+  createdAt: string
+  profileKey: string
+  configVersion: number
+  script: string
+  video: Source
+  reference: Source & { startSeconds: number; endSeconds: number }
+  referenceTimes: number[]
+  invocationIds: string[]
+  analysis: { composition: string; typography: string; palette: string; material: string; motions: Motion[] }
+}
+function present(value: unknown) {
+  return typeof value === 'string' && !!value.trim()
+}
+function validSource(value: unknown) {
+  const source = asRecord(value)
+  return source && present(source.assetId) && present(source.versionId)
+}
+function validMotion(value: unknown) {
+  const row = asRecord(value)
+  return (
+    row &&
+    Number.isFinite(row.from) &&
+    Number.isFinite(row.to) &&
+    [row.path, row.easing, row.transition, row.adaptation].every(present)
+  )
+}
+function validAnalysis(value: unknown) {
+  const a = asRecord(value)
+  return (
+    a &&
+    [a.composition, a.typography, a.palette, a.material].every(present) &&
+    Array.isArray(a.motions) &&
+    a.motions.length >= 2 &&
+    a.motions.every(validMotion)
+  )
+}
+function parseSession(value: unknown): Session {
+  const s = asRecord(value)
+  if (
+    !s ||
+    !present(s.id) ||
+    !present(s.profileKey) ||
+    typeof s.script !== 'string' ||
+    !validSource(s.video) ||
+    !validSource(s.reference) ||
+    !validAnalysis(s.analysis)
+  )
+    throw new Error('图文研究结果不完整')
+  validateEvidence(s)
+  return s as Session
+}
+
+const blank = { video: '', reference: '', start: '0', end: '', script: '', profileKey: '', ack: false }
+function restored(s: Session) {
+  return {
+    video: referenceAssetKey(s.video),
+    reference: referenceAssetKey(s.reference),
+    start: String(s.reference.startSeconds),
+    end: String(s.reference.endSeconds),
+    script: s.script,
+    profileKey: s.profileKey,
+    ack: false,
+  }
+}
+function choose(assets: ReferenceVideoAsset[], key: string) {
+  const found = assets.find((a) => referenceAssetKey(a) === key)
+  return found ? { assetId: found.assetId, versionId: found.versionId } : null
+}
+
+function useStudies(base: string, modelsBase: string) {
+  const [actor, setActor] = useState('')
+  const [draft, setDraft] = useState(blank)
+  const [sessions, setSessions] = useState<Session[]>([])
+  const [selected, setSelected] = useState<Session | null>(null)
+  const [models, setModels] = useState<ModelCapability[]>([])
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    setBusy(true)
+    setActor('')
+    setSelected(null)
+    setDraft(blank)
+    setSessions([])
+    setModels([])
+    setError('')
+    Promise.all([
+      fetchModelCapabilities(modelsBase, 'text.generate'),
+      visionRequest(base, ''),
+      currentCyActor(),
+    ])
+      .then(([profiles, history, user]) => {
+        if (!active) return
+        if (!Array.isArray(history.sessions)) throw new Error('历史记录响应异常')
+        const entries = history.sessions.map(parseSession)
+        setActor(user)
+        setModels(profiles.filter(eligibleStudyModel))
+        setSessions(entries)
+        if (entries[0]) {
+          setSelected(entries[0])
+          setDraft(restored(entries[0]))
+        }
+      })
+      .catch((e: unknown) => {
+        if (active) setError(referenceErrorText(e, '图文研究加载失败'))
+      })
+      .finally(() => {
+        if (active) setBusy(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [base, modelsBase])
+  return {
+    actor,
+    draft,
+    setDraft,
+    sessions,
+    setSessions,
+    selected,
+    setSelected,
+    models,
+    busy,
+    setBusy,
+    error,
+    setError,
+  }
+}
+
+export function useVision(base: string, modelsBase: string, assets: ReferenceVideoAsset[]) {
+  const state = useStudies(base, modelsBase)
+  const { draft, sessions, selected, models, busy, error } = state
+  const { setDraft, setSessions, setSelected, setBusy, setError } = state
+  const video = choose(assets, draft.video),
+    ref = choose(assets, draft.reference)
+  const model = models.find((p) => p.profileKey === draft.profileKey)
+  const startSeconds = Number(draft.start),
+    endSeconds = Number(draft.end)
+  const valid = validInterval(draft)
+  const ready = !!state.actor && !busy && !!video && !!ref && !!model && valid && draft.ack
+  function update(patch: Partial<typeof blank>) {
+    setDraft({ ...draft, ack: false, ...patch })
+    if (!('ack' in patch)) setSelected(null)
+    setError('')
+  }
+  function select(id: string) {
+    const item = sessions.find((s) => s.id === id) ?? null
+    setSelected(item)
+    setDraft(item ? restored(item) : blank)
+    setError('')
+  }
+  const submit = async () => {
+    if (!ready || !model) return
+    setBusy(true)
+    setError('')
+    try {
+      const body = {
+        command: selected ? 'rechoose' : 'start',
+        profileKey: model.profileKey,
+        video,
+        reference: { ...ref, startSeconds, endSeconds },
+        draft: {
+          ack: true,
+          script: draft.script,
+          configVersion: model.configVersion,
+          parentId: selected?.id ?? null,
+        },
+      }
+      const saved = await submitStudy(state.actor, base, body)
+      setSessions([saved, ...sessions.filter((s) => s.id !== saved.id)].slice(0, 20))
+      setSelected(saved)
+    } catch (e) {
+      setError(referenceErrorText(e, '图文研究失败'))
+    } finally {
+      setBusy(false)
+      setDraft({ ...draft, ack: false })
+    }
+  }
+  return { draft, selected, sessions, models, model, busy, ready, valid, error, submit, select, update }
+}
+export type VisionState = ReturnType<typeof useVision>
+
+function validateEvidence(s: Record<string, unknown>) {
+  if (
+    !Array.isArray(s.referenceTimes) ||
+    !s.referenceTimes.every(Number.isFinite) ||
+    new Set(s.referenceTimes).size < 6
+  )
+    throw new Error('缺少参考帧证据')
+  if (!Array.isArray(s.invocationIds) || !s.invocationIds.length || !s.invocationIds.every(present))
+    throw new Error('缺少调用记录')
+}
+
+async function submitStudy(actor: string, base: string, body: Record<string, unknown>) {
+  if ((await currentCyActor()) !== actor) throw new Error('登录账号已切换，请刷新页面后再研究')
+  const attempt = await cyAttempt('cy005', [actor, base, body])
+  try {
+    const response = await visionRequest(base, '', { ...body, idempotencyKey: attempt.key })
+    const saved = parseSession(response.session)
+    attempt.clear()
+    return saved
+  } catch (error) {
+    if (
+      error instanceof ReferenceProposalApiError &&
+      ([400, 404, 422].includes(error.status) || error.code === 'CY_REFERENCE_MODEL_OUTPUT_INVALID')
+    ) {
+      attempt.clear()
+    }
+    throw error
+  }
+}
+
+function eligibleStudyModel(profile: ModelCapability) {
+  return (
+    profile.available &&
+    profile.authorization.authorized &&
+    profile.capabilities.includes('vision.analyze') &&
+    profile.capabilities.includes('text.generate')
+  )
+}
+function validInterval({ start, end }: typeof blank) {
+  return !!start && !!end && Number(start) >= 0 && Number(end) > Number(start) && Number(end) <= 1800
+}

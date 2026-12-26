@@ -1,3 +1,8 @@
+import { history, runVision, sessionFrames } from './reference-proposals/vision-sessions.js'
+import { ReferenceContextService } from './reference-context.service.js'
+import { ReferenceModelService } from './reference-model.service.js'
+import { ReferencePlatformService } from './reference-platform.service.js'
+import { referenceActorOf } from './reference-http-support.js'
 import { Controller, Get, Inject, Patch, Post, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
@@ -18,12 +23,48 @@ function routeOf(request: FastifyRequest): ReferenceRoute {
 
 @Controller()
 export class ReferenceController {
-  constructor(@Inject(ReferenceHttpService) private readonly reference: ReferenceHttpService) {}
+  constructor(
+    @Inject(ReferenceHttpService) private readonly reference: ReferenceHttpService,
+    @Inject(ReferenceContextService) private readonly context: ReferenceContextService,
+    @Inject(ReferenceModelService) private readonly model: ReferenceModelService,
+    @Inject(ReferencePlatformService) private readonly platform: ReferencePlatformService,
+  ) {}
 
   @Get(base)
   overview(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'reference.request_failed', () =>
       this.reference.overview(routeOf(request)),
+    )
+  }
+
+  @Get(`${base}/vision`)
+  visionHistory(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'reference.request_failed', () =>
+      this.context.run(routeOf(request), 'read_reference_vision', false, (scope) =>
+        history(this.context, referenceActorOf(scope)),
+      ),
+    )
+  }
+
+  @Get(`${base}/vision/:id/frames`)
+  visionFrames(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'reference.request_failed', () =>
+      this.context.run(routeOf(request), 'read_reference_vision', false, (scope) =>
+        sessionFrames(this.context, this.platform, referenceActorOf(scope), routeParam(request, 'id')),
+      ),
+    )
+  }
+
+  @Post(`${base}/vision`)
+  vision(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'reference.request_failed', () =>
+      this.context.run(routeOf(request), 'analyze_reference_vision', true, (scope) =>
+        runVision(
+          { context: this.context, platform: this.platform, model: this.model },
+          referenceActorOf(scope),
+          request.body,
+        ),
+      ),
     )
   }
 

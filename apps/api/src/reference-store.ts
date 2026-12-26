@@ -27,6 +27,8 @@ type ProposalUpdate = {
 }
 
 export type ReferenceStore = {
+  replaceVision(record: ReferenceAnalysisRecord, token: string): Promise<boolean>
+  visionHistory(scope: ReferenceScope, userId: string): Promise<ReferenceAnalysisRecord[]>
   createAnalysis(record: ReferenceAnalysisRecord): Promise<ReferenceAnalysisRecord>
   findAnalysis(scope: ReferenceScope, id: string): Promise<ReferenceAnalysisRecord | null>
   findAnalysisByRequestKey(scope: ReferenceScope, requestKey: string): Promise<ReferenceAnalysisRecord | null>
@@ -70,7 +72,7 @@ async function analysesOf(
   scope: ReferenceScope,
 ): Promise<ReferenceAnalysisRecord[]> {
   const rows = await client.projectReferenceAnalysis.findMany({
-    where: scopeWhere(scope),
+    where: { ...scopeWhere(scope), NOT: { id: { startsWith: 'cyref-vis-' } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows.map(referenceAnalysisRecord)
@@ -109,6 +111,7 @@ function analysisOperations(
       return referenceAnalysisRecord(row)
     },
     async findAnalysis(scope, id) {
+      if (id.startsWith('cyref-vis-')) return null
       const row = await client.projectReferenceAnalysis.findFirst({
         where: { ...scopeWhere(checkedScope(scope)), id },
       })
@@ -206,6 +209,37 @@ export async function connectReferenceStore(projectUrl: string): Promise<Referen
   const client = await connectGeneratedClient('business', projectUrl)
   return {
     ...analysisOperations(client),
+    async replaceVision(record, token) {
+      const { count } = await client.projectReferenceAnalysis.updateMany({
+        where: {
+          ...scopeWhere(checkedScope(record.scope)),
+          id: record.id,
+          createdByUserId: record.createdByUserId,
+          requestKey: record.requestKey,
+          bindingKey: record.bindingKey,
+          sourceJson: { path: ['visionRun', 'token'], equals: token },
+        },
+        data: {
+          sourceJson: record.source,
+          framesJson: record.frames,
+          createdAt: new Date(record.createdAt),
+        },
+      })
+      return count === 1
+    },
+    async visionHistory(scope, userId) {
+      const rows = await client.projectReferenceAnalysis.findMany({
+        where: {
+          ...scopeWhere(checkedScope(scope)),
+          createdByUserId: userId,
+          id: { startsWith: 'cyref-vis-' },
+          NOT: { framesJson: { equals: [] } },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 20,
+      })
+      return rows.map(referenceAnalysisRecord)
+    },
     ...proposalOperations(client),
     ...stateOperations(client),
     async disconnect() {

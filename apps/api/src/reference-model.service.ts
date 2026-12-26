@@ -1,3 +1,7 @@
+import { studyMotion } from './reference-proposals/vision-motion.js'
+import { visionText } from './reference-proposals/vision-text.js'
+import type { VisionInput } from './reference-proposals/vision-input.js'
+import type { VisionActor, VisionFrames } from './reference-proposals/vision-frames.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
 import type { ModelGatewayCaller } from './model-gateway.client.js'
@@ -129,6 +133,47 @@ export class ReferenceModelService {
 
   private modelApi(scope: ReferenceScope, userId: string): ModelGatewayApi {
     return this.gateway.forModel(scope, userId)
+  }
+
+  async vision(actor: VisionActor, input: VisionInput, frames: VisionFrames) {
+    const client = this.modelApi(actor, actor.userId)
+    const caller = { ownerNamespace: actor.ownerNamespace, actorId: actor.userId }
+    const trace = platformTraceId(currentTraceId())
+    const purpose = 'text.generate'
+    const profiles = await client.listCapabilities(caller, { purpose }, trace)
+    const profile = profiles.find((p) => p.profileKey === input.profileKey)
+    if (
+      !profile?.available ||
+      (input.session && profile.configVersion !== input.session.configVersion) ||
+      !profile.capabilities.includes(purpose) ||
+      !profile.capabilities.includes('vision.analyze')
+    ) {
+      throw new ReferenceError('CY_REFERENCE_INVALID_INPUT', '请选择有视觉权限的模型')
+    }
+    const invocationIds: string[] = []
+    const study = await studyMotion(input, frames, async (messages, round) => {
+      const order = input.session
+        ? JSON.stringify([actor.userId, input.idempotencyKey])
+        : input.idempotencyKey
+      const key = modelIdempotencyKey(actor, `vision:${round}:${order}`)
+      const result = await submitGenerationWithLookup(
+        client,
+        caller,
+        {
+          purpose,
+          profileKey: input.profileKey,
+          parameters: {},
+          idempotencyKey: key,
+          input: { messages, tools: [visionText.tool] },
+        },
+        trace,
+      )
+      const invocation = await waitTerminal(client, caller, key, trace, result.invocation)
+      if (invocation.status !== 'succeeded') throw invocationError(invocation)
+      invocationIds.push(invocation.invocationId)
+      return invocation.output
+    })
+    return { status: 200, body: { status: 'ok', ...study, invocationIds } }
   }
 
   async propose(input: {

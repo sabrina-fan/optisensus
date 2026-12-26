@@ -130,7 +130,7 @@ type SeedContext = {
   ownerNamespace: string
 }
 
-async function seedReferenceContext(runtime: EditorRuntime): Promise<SeedContext> {
+async function seedReferenceContext(runtime: EditorRuntime, vision = false): Promise<SeedContext> {
   const email = 'web-cy-005-owner@example.test'
   const account = await createSessionAccount(runtime.api.base, email, 'CY-005 参考片研究用户')
   const workspaceId = await createWorkspace(runtime.api.base, email, 'CY-005 参考片研究空间')
@@ -145,8 +145,8 @@ async function seedReferenceContext(runtime: EditorRuntime): Promise<SeedContext
   await configureWebModelBudget(runtime.api.base, account, {
     workbench: 'cy',
     workspaceId,
-    model: proposalModel,
-    operation: 'style.propose',
+    model: vision ? 'cy-vision-offline' : proposalModel,
+    operation: vision ? 'text.generate' : 'style.propose',
   })
   return { email, cookie: account.cookie, workspaceId, projectId: project.id, ownerNamespace }
 }
@@ -189,24 +189,26 @@ function servicesOf(
   }
 }
 
-export async function startReferenceWebServices(): Promise<ReferenceWebServices> {
-  await mkdir(screenshotDir, { recursive: true })
+export async function startReferenceWebServices(visionUrl?: string): Promise<ReferenceWebServices> {
   const runtime = await startEditorRuntime({
     readGrantTtlSeconds: 600,
     apiLabel: 'CY-005 参考片研究 API',
     batchLabel: 'cy005web',
-    models: true,
+    models: !visionUrl,
+    ...(visionUrl ? { extraRoutes: [{ prefix: '/v1/models/', target: visionUrl }] } : {}),
   })
   try {
-    assert.ok(runtime.modelsSimulator, '参考片浏览器测试需启用 MP-005 模型模拟器')
-    const context = await seedReferenceContext(runtime)
-    seedLProfile(runtime.modelsSimulator, context.ownerNamespace, {
-      profileKey: 'style-default',
-      modelId: proposalModel,
-      purpose: 'style.propose',
-      parameters: { tone: { type: 'string', default: 'clean', minLength: 1, maxLength: 20 } },
-      capabilities: ['style.propose'],
-    })
+    const context = await seedReferenceContext(runtime, Boolean(visionUrl))
+    if (!visionUrl) {
+      assert.ok(runtime.modelsSimulator, '参考片浏览器测试需启用 MP-005 模型模拟器')
+      seedLProfile(runtime.modelsSimulator, context.ownerNamespace, {
+        profileKey: 'style-default',
+        modelId: proposalModel,
+        purpose: 'style.propose',
+        parameters: { tone: { type: 'string', default: 'clean', minLength: 1, maxLength: 20 } },
+        capabilities: ['style.propose'],
+      })
+    }
     const videoA = await uploadReferenceVideo(runtime, {
       cookie: context.cookie,
       workspaceId: context.workspaceId,
