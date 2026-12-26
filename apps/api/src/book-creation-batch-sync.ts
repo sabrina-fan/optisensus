@@ -1,9 +1,11 @@
 import type { CreationContext } from './book-creation-planner.js'
 import { enrollBatchItem } from './book-creation-batch-enroll.js'
+import { findCreationEnrollment } from './book-creation-enroll.js'
 import { creationScheduler } from './book-creation-scheduler.js'
 import { BookError } from './books/errors.js'
 import type {
   BatchCasSummary,
+  BatchEnrollView,
   BatchItemRecord,
   BatchLease,
   BatchStatus,
@@ -56,6 +58,7 @@ export function isBatchLocked(key: string): boolean {
 }
 
 export type BatchMutationOptions = {
+  reuseOnly?: boolean
   expectedVersion?: number
   lease?: BatchLease | null
   retried?: number
@@ -94,6 +97,12 @@ async function attemptMutation(input: {
   }
   const items = mutate(batch.items)
   if (items === batch.items) return batch
+  if (options.reuseOnly) {
+    // 复用交接不重新计时，也不改变批次状态、租约或统计。
+    return ctx.store.updateBatch(bookScopeOf(ctx.scope), ctx.bookId, batchId, batch.version, {
+      items: [...items],
+    })
+  }
   const now = new Date()
   const cas = options.cas === undefined ? batch.summary.cas : options.cas
   const summary = summariseBatch({
@@ -145,6 +154,53 @@ export function replaceItem(
   return items.map((item) => (item === current ? { ...item, ...patch } : item))
 }
 
+function matchesFirstEnrollment(item: BatchItemRecord, enrollment: BatchEnrollView): boolean {
+  const first = item.enroll
+  return (
+    first?.status === 'enrolled' &&
+    !first.reused &&
+    first.handoffId === enrollment.handoffId &&
+    first.projectId === enrollment.projectId
+  )
+}
+
+function confirmedExport(item: BatchItemRecord, loaded: LoadedStudio, run: CreationRunRecord) {
+  if (item.draftId !== run.draftId || item.exportId !== run.draftExportId) return
+  const draft = loaded.state.drafts.find((entry) => entry.id === item.draftId)
+  return draft?.exports.find((entry) => entry.id === item.exportId)
+}
+
+async function syncReusedEnrollment(
+  ctx: BatchContext,
+  batch: CreationBatchRecord,
+  item: BatchItemRecord,
+  confirmed: { loaded: LoadedStudio; run: CreationRunRecord },
+): Promise<void> {
+  if (!batch.enroll || item.enroll?.status !== 'enrolled' || item.enroll.reused) return
+  const exported = confirmedExport(item, confirmed.loaded, confirmed.run)
+  if (!exported) return
+  const enroll = await findCreationEnrollment(await ctx.runtime.database.deliveryStore(), ctx.scope, exported)
+  if (!enroll || !matchesFirstEnrollment(item, enroll)) return
+  await mutateBatch(
+    ctx,
+    batch.id,
+    (items) => {
+      const current = items.find((entry) => entry.index === item.index)
+      if (
+        !current ||
+        current.status !== 'completed' ||
+        current.runId !== item.runId ||
+        current.exportId !== item.exportId ||
+        current.draftId !== item.draftId ||
+        !matchesFirstEnrollment(current, enroll)
+      )
+        return items
+      return items.map((entry) => (entry === current ? { ...entry, enroll } : entry))
+    },
+    { reuseOnly: true },
+  )
+}
+
 export async function syncConfirmedFreeBatch(input: {
   ctx: CreationContext
   run: CreationRunRecord
@@ -162,7 +218,8 @@ export async function syncConfirmedFreeBatch(input: {
   const batch = await ctx.store.findBatch(bookScopeOf(ctx.scope), ctx.bookId, confirmed.run.batchId)
   if (batch === null) return
   const item = batch.items.find((entry) => entry.runId === confirmed.run.id)
-  if (item === undefined || item.status === 'completed') return
+  if (item === undefined) return
+  if (item.status === 'completed') return syncReusedEnrollment(base, batch, item, confirmed)
   const exportId = confirmed.run.draftExportId ?? item.exportId
   const enroll = await enrollBatchItem({
     runtime: ctx.runtime,

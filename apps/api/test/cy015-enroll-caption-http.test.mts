@@ -141,19 +141,26 @@ async function assertReuseRetainsEdit(input: {
   batchId: string
   freeRun: FreeConfirm
   enroll: FirstEnroll
+  concurrent: boolean
   edited: EditorStateView
   subtitles: EditableSubtitle[]
 }): Promise<void> {
   const { group, bookId, batchId, freeRun, enroll, edited, subtitles } = input
-  const reconfirmed = await confirmCreation(ctx, group, bookId, freeRun.runId, freeRun.body)
-  assert.equal(reconfirmed.status, 200, reconfirmed.text)
+  const before = batchOf(creationResponseBody(await getCreationBatch(ctx, group, bookId, batchId), 200))
+  const reconfirm = () => confirmCreation(ctx, group, bookId, freeRun.runId, freeRun.body)
+  const reconfirmed = input.concurrent ? await Promise.all([reconfirm(), reconfirm()]) : [await reconfirm()]
+  for (const result of reconfirmed) assert.equal(result.status, 200, result.text)
   const response = await getCreationBatch(ctx, group, bookId, batchId)
   assert.equal(response.status, 200, response.text)
-  const item = batchOf(creationResponseBody(response, 200)).items[0]!
+  const batch = batchOf(creationResponseBody(response, 200))
+  const item = batch.items[0]!
   assert.equal(item.enroll?.status, 'enrolled')
   assert.equal(item.enroll?.reused, true)
   assert.equal(item.enroll?.projectId, enroll.projectId)
   assert.equal(item.enroll?.handoffId, enroll.handoffId)
+  assert.equal(batch.version, before.version + 1)
+  assert.deepEqual(batch.summary, before.summary)
+  assert.deepEqual(item, { ...before.items[0], enroll: item.enroll })
   const retained = editorStateOf(await requestEditor(ctx, group, enroll.projectId, ''), 200)
   assert.equal(retained.currentRevision, edited.currentRevision)
   assert.deepEqual(subtitleFieldsOf(retained), subtitles)
@@ -195,13 +202,13 @@ test('CY-015 图书成片自动入工程保留导出 SRT 并按源帧时间写�
   ])
 })
 
-test('CY-015 同版成片重复入工程复用原工程且不覆盖用户字幕编辑', { timeout: 900000 }, async () => {
-  const group = await cyGroup('enroll-reuse')
+async function checkEnrollmentReuse(concurrent: boolean): Promise<void> {
+  const group = await cyGroup(concurrent ? 'enroll-concurrent' : 'enroll-reuse')
   seedFreeProfiles(harness, group.namespace)
   await createFreePricingRule(ctx, group)
   const book = await importStudioBook(ctx, group, studioPdf())
   const draft = await createDraftWithAudio(ctx, group, book.id)
-  const batchId = 'cy015-enroll-reuse'
+  const batchId = concurrent ? 'cy015-enroll-concurrent' : 'cy015-enroll-reuse'
   const freeRun = await prepareFreeRun(group, book.id, draft.id, batchId)
   const { enroll } = await confirmFirstFreeEnroll(group, book.id, batchId, freeRun)
   const editedSubtitles = [{ fromFrame: 0, toFrame: 90, text: '人工修改字幕' }]
@@ -213,7 +220,16 @@ test('CY-015 同版成片重复入工程复用原工程且不覆盖用户字幕�
     batchId,
     freeRun,
     enroll,
+    concurrent,
     edited,
     subtitles: editedSubtitles,
   })
-})
+}
+
+test('CY-015 同版成片重复入工程复用原工程且不覆盖用户字幕编辑', { timeout: 900000 }, () =>
+  checkEnrollmentReuse(false),
+)
+
+test('CY-015 同版成片并发重复确认只记录一次复用且保留用户字幕编辑', { timeout: 240000 }, () =>
+  checkEnrollmentReuse(true),
+)
