@@ -18,15 +18,12 @@ export function useStudioDraftForm(book: StudioBookDetail | null, draftId: strin
   const [chosenOption, setChosenOption] = useState<number | null>(null)
 
   useEffect(() => {
-    if (!draft) {
-      setScript('')
-      setCategory('mixed')
-      setChosenOption(null)
-      return
-    }
-    setScript(draft.script)
-    setCategory(draft.category)
-    setChosenOption(draft.approved?.option ?? null)
+    setScript(draft?.script ?? '')
+    setCategory(draft?.category ?? 'mixed')
+  }, [draft?.id, draft?.script, draft?.category])
+
+  useEffect(() => {
+    setChosenOption(draft?.approved?.option ?? null)
   }, [draft?.id, draft?.revision, draft?.approved?.option])
 
   return { draft, script, setScript, category, setCategory, chosenOption, setChosenOption }

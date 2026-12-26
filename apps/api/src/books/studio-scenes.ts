@@ -9,12 +9,12 @@ function sceneTokens(text: string): string[] {
   const raw = text
     .split(/[，。！？、：；,!?;:\s]+/u)
     .map((part) => part.trim())
-    .filter((part) => part.length >= 2 && part.length <= 22)
+    .filter((part) => Array.from(part).length >= 2 && Array.from(part).length <= 22)
   if (raw.length > 0) return raw.slice(0, 4)
-  const compact = text.replace(/\s+/gu, '')
+  const compact = Array.from(text)
   const chunks: string[] = []
   for (let index = 0; index < compact.length && chunks.length < 4; index += 12) {
-    chunks.push(compact.slice(index, index + 12))
+    chunks.push(compact.slice(index, index + 12).join(''))
   }
   return chunks
 }
@@ -25,23 +25,33 @@ function sceneTitleOf(text: string, tokens: readonly string[]): string {
   return Array.from(candidate).slice(0, 22).join('')
 }
 
-function preferredMotions(
-  text: string,
-  isFirst: boolean,
-  isLast: boolean,
-): { motions: string[]; reason: string } {
-  if (isLast) return { motions: ['book-close'], reason: '结尾收束到书本' }
-  if (isFirst) return { motions: ['type-reveal'], reason: '开场逐字揭示主题' }
+const motionReasons: Record<string, string> = {
+  'type-reveal': '问题开场，先呈现核心矛盾',
+  'branch-map': '拆分多个并列场景',
+  'step-route': '按先后步骤串起动作',
+  'split-compare': '把两种信息放在同一画面对照',
+  'page-focus': '展示书页证据并引导视线',
+  'keyword-stack': '按语义逐层强调重点',
+  'orbit-detail': '围绕核心概念展开关联',
+  'timeline-path': '沿时间顺序推进流程',
+  'page-turn': '进入对应章节',
+  'mask-uncover': '揭示下一条信息',
+  'grid-explode': '从整体拆到细节',
+  'book-close': '回到图书和购买行动',
+}
+function preferredMotions(text: string, isFirst: boolean, isLast: boolean): string[] {
+  if (isLast) return ['book-close']
+  if (isFirst) return ['type-reveal']
   if (['对比', '不同', '两种', '分别'].some((word) => text.includes(word))) {
-    return { motions: ['split-compare', 'grid-explode'], reason: '段落包含对比关系' }
+    return ['split-compare', 'grid-explode']
   }
   if (['第一', '步骤', '流程', '然后', '接下来'].some((word) => text.includes(word))) {
-    return { motions: ['step-route', 'timeline-path'], reason: '段落包含步骤流程' }
+    return ['step-route', 'timeline-path']
   }
   if (['书里', '书中', '章节', '目录', '这本书'].some((word) => text.includes(word))) {
-    return { motions: ['page-focus', 'page-turn'], reason: '段落引用书中内容' }
+    return ['page-focus', 'page-turn']
   }
-  return { motions: ['branch-map', 'keyword-stack', 'orbit-detail'], reason: '补充知识要点展示' }
+  return ['branch-map', 'keyword-stack', 'orbit-detail']
 }
 
 function groupCaptions(captions: readonly StudioCaption[]): StudioCaption[][] {
@@ -51,7 +61,7 @@ function groupCaptions(captions: readonly StudioCaption[]): StudioCaption[][] {
   for (const caption of captions) {
     current.push(caption)
     const first = current[0]!
-    const endsSentence = /[。！？!?；;]$/u.test(caption.text.trim())
+    const endsSentence = /[。！？!?；;]$/u.test(caption.text)
     if (caption.to - first.from >= threshold && (endsSentence || current.length >= 4)) {
       groups.push(current)
       current = []
@@ -62,11 +72,11 @@ function groupCaptions(captions: readonly StudioCaption[]): StudioCaption[][] {
 }
 
 function chooseMotion(
-  preference: { motions: string[]; reason: string },
+  preference: string[],
   used: Set<string>,
   isLast: boolean,
 ): { motion: string; reason: string } {
-  const candidates = preference.motions.filter((motion) => {
+  const candidates = preference.filter((motion) => {
     if (used.has(motion)) return false
     if (motion === 'book-close' && !isLast) return false
     return true
@@ -76,7 +86,7 @@ function chooseMotion(
   used.add(motion)
   return {
     motion,
-    reason: candidates.length > 0 ? preference.reason : '避开已使用动效，保持主动态唯一',
+    reason: motionReasons[motion]!,
   }
 }
 
@@ -97,7 +107,7 @@ export function buildScenes(locked: StudioLock, pageRefs: readonly number[]): Sc
     const isLast = index === groups.length - 1
     const preference = preferredMotions(text, isFirst, isLast)
     const chosen = chooseMotion(preference, used, isLast)
-    const from = group[0]?.from ?? 0
+    const from = isFirst ? 0 : (group[0]?.from ?? 0)
     const nextFirst = groups[index + 1]?.[0]?.from
     const to = Math.max(from + 1, nextFirst ?? locked.frames)
     const page = pageRefs.length > 0 ? pageRefs[Math.min(index, pageRefs.length - 1)]! : 1

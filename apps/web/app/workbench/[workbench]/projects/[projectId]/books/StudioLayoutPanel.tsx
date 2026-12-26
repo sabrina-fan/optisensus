@@ -112,20 +112,24 @@ function LayoutsGrid({
 }
 
 function LayoutHeader({
+  reference,
   busy,
   canGenerate,
   onGenerate,
 }: {
   busy: string | null
+  reference: boolean
   canGenerate: boolean
   onGenerate: () => void
 }) {
   return (
     <div className={styles.cardHead}>
       <div>
-        <h3>三套排版选一</h3>
+        <h3>{reference ? '参考片分镜预览' : '三套排版选一'}</h3>
         <p className={styles.hint}>
-          生成三套竖屏排版预览，逐套检查选镜、字幕与配色，确认当前版本的排版后再渲染成片。
+          {reference
+            ? '三张预览来自同一套镜头规划，确认后按完整配音渲染。'
+            : '生成三套竖屏排版预览，逐套检查选镜、字幕与配色，确认当前版本的排版后再渲染成片。'}
         </p>
       </div>
       <button
@@ -135,7 +139,7 @@ function LayoutHeader({
         disabled={busy !== null || !canGenerate}
         onClick={onGenerate}
       >
-        {busy === 'layouts' ? '生成预览中…' : '生成三套排版'}
+        {busy === 'layouts' ? '生成预览中…' : reference ? '生成分镜预览' : '生成三套排版'}
       </button>
     </div>
   )
@@ -180,7 +184,8 @@ function ApproveBar({
           data-revision={draft.approved.revision}
           data-layout-version={draft.approved.layoutVersion}
         >
-          已确认：{layoutLabel(draft.approved.option)} · 修订 v{draft.approved.revision}
+          已确认：{draft.layouts[draft.approved.option]?.label ?? layoutLabel(draft.approved.option)} · 修订 v
+          {draft.approved.revision}
         </p>
       ) : (
         <p className={styles.note} data-testid="book-studio-not-approved">
@@ -215,7 +220,12 @@ export function LayoutPanel({
   const canGenerate = canWrite && draft.locked !== null && !layoutStale
   return (
     <div className={styles.subPanel} data-testid="book-studio-layout-panel">
-      <LayoutHeader busy={busy} canGenerate={canGenerate} onGenerate={onGenerate} />
+      <LayoutHeader
+        reference={Boolean(draft.referenceVideo)}
+        busy={busy}
+        canGenerate={canGenerate}
+        onGenerate={onGenerate}
+      />
       {layoutStale ? (
         <p className={styles.warning} data-testid="book-studio-layout-stale">
           文案或配音已变化，原排版预览与确认已失效，请重新生成排版。

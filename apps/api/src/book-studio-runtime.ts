@@ -1,3 +1,8 @@
+import type { AccessDatabaseService } from './access-database.service.js'
+import type { ReferencePlatformService } from './reference-platform.service.js'
+import type { PlatformGatewayService } from './platform-gateway.service.js'
+import type { AssetDatabaseService } from './asset-database.service.js'
+import type { GalleryDatabaseService } from './gallery-database.service.js'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { BookDatabaseService } from './book-database.service.js'
@@ -26,7 +31,9 @@ export type BookStudioAudioPayload = {
   fileNameHeader: string | undefined
 }
 
-export type ServiceScope = AuthorizedWorkbenchScope & { workbench: 'cy' }
+export type ServiceScope = AuthorizedWorkbenchScope & {
+  workbench: 'cy'
+}
 
 export type LoadedStudio = {
   detail: BookDetailRecord
@@ -37,13 +44,48 @@ export type LoadedStudio = {
 export class BookStudioRuntime {
   private readonly guard = new AccessGuard()
 
+  readonly workbench: WorkbenchAccessService
+  readonly database: BookDatabaseService
+  readonly platform: BookStudioPlatformService
+  readonly renderer: BookStudioRenderer
+  readonly studioView: BookStudioViewService
+  readonly assets: AssetDatabaseService
+  readonly gallery: GalleryDatabaseService
+  readonly referenceMedia: ReferencePlatformService
+  readonly gateway: PlatformGatewayService
+  readonly selections: import('./model-selection.service.js').ModelSelectionService
+  readonly access: AccessDatabaseService
+  readonly templates: import('./template-database.service.js').TemplateDatabaseService
   constructor(
-    private readonly workbench: WorkbenchAccessService,
-    readonly database: BookDatabaseService,
-    readonly platform: BookStudioPlatformService,
-    readonly renderer: BookStudioRenderer,
-    private readonly studioView: BookStudioViewService,
-  ) {}
+    services: Pick<
+      BookStudioRuntime,
+      | 'workbench'
+      | 'database'
+      | 'platform'
+      | 'renderer'
+      | 'studioView'
+      | 'assets'
+      | 'gallery'
+      | 'referenceMedia'
+      | 'gateway'
+      | 'access'
+      | 'selections'
+      | 'templates'
+    >,
+  ) {
+    this.workbench = services.workbench
+    this.database = services.database
+    this.platform = services.platform
+    this.renderer = services.renderer
+    this.studioView = services.studioView
+    this.assets = services.assets
+    this.gallery = services.gallery
+    this.referenceMedia = services.referenceMedia
+    this.gateway = services.gateway
+    this.selections = services.selections
+    this.access = services.access
+    this.templates = services.templates
+  }
 
   input<T>(parsed: StudioParseResult<T>): T {
     if (parsed.ok) return parsed.value
@@ -75,6 +117,9 @@ export class BookStudioRuntime {
       const changed = previous === undefined || JSON.stringify(previous) !== JSON.stringify(draft)
       if (!changed) continue
       const index = drafts.findIndex((entry) => entry.id === draft.id)
+      if (previous && index >= 0 && JSON.stringify(drafts[index]) !== JSON.stringify(previous)) {
+        throw new BookError('BOOK_DRAFT_REVISION_CONFLICT', '制作任务已更新，请刷新后操作。')
+      }
       if (index >= 0) drafts[index] = draft
       else drafts.push(draft)
     }

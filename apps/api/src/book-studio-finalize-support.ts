@@ -16,6 +16,12 @@ import type { StudioCreationExport } from './books/creation-types.js'
 import type { BookStudioCaller, BookStudioPlatformService } from './book-studio-platform.service.js'
 import type { FilmRenderInput, FilmRenderOutput } from './book-studio-renderer.js'
 
+export function layoutVariant(draft: StudioDraft, palette: StudioPalette) {
+  if (draft.referenceAnalysis) return { variant: 0 as const }
+  if (draft.styleAnalysis) return { variant: palette.option }
+  return {}
+}
+
 export function filmRenderRequest(
   draft: StudioDraft,
   palette: StudioPalette,
@@ -25,6 +31,7 @@ export function filmRenderRequest(
   const audio = draft.audio!
   return {
     title: draft.title,
+    ...layoutVariant(draft, palette),
     scenes: draft.scenes,
     captions: locked.captions,
     frames: locked.frames,
@@ -70,6 +77,18 @@ export async function verifiedSourceAudio(
   return bytes
 }
 
+function visualSources({ gallery, gallerySummary, styleIds, referenceVideo }: StudioDraft) {
+  return gallery || styleIds.length || referenceVideo
+    ? {
+        visualSources: {
+          ...(gallery ? { gallery } : {}),
+          ...(gallerySummary ? { gallerySummary } : {}),
+          styleIds,
+          referenceVideo,
+        },
+      }
+    : {}
+}
 function projectManifest(input: {
   bookId: string
   draft: StudioDraft
@@ -81,8 +100,10 @@ function projectManifest(input: {
   return {
     bookId: input.bookId,
     draftId: draft.id,
+    ...visualSources(draft),
     revision: draft.revision,
     title: draft.title,
+    ...layoutVariant(draft, palette),
     script: draft.script,
     category: draft.category,
     pageRefs: draft.pageRefs,
@@ -178,6 +199,7 @@ export function buildExportEntry(input: {
   const draft = input.draft
   return {
     id: input.exportId,
+    ...visualSources(draft),
     file: input.names.film,
     srt: input.names.srt,
     source: input.audioVersionId,

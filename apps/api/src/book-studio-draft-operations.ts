@@ -1,3 +1,4 @@
+import { verifyBookReferences } from './book-studio-reference-access.js'
 import type { AccessResult } from './access-policy.js'
 import { uploadBytes } from './book-http-support.js'
 import { normalizedContentType } from './book-gateway-support.js'
@@ -36,6 +37,7 @@ export async function updateDraftOperation(
       throw new BookError('BOOK_DRAFT_REVISION_CONFLICT', '制作任务已更新，请刷新后操作。')
     }
     const updated = applyDraftPatch(draft, parsed.fields)
+    updated.gallerySummary = (await verifyBookReferences(runtime, scope, updated)).summary
     const state = replaceDraftState(loaded.state, index, updated)
     const saved = await runtime.save(store, scope, loaded, state, new Date())
     runtime.audit(scope, 'book_studio_update_draft', bookId, {

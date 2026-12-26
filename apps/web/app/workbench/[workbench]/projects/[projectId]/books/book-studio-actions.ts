@@ -72,14 +72,16 @@ export function productionActionsFor(input: ProductionInput) {
     void run(
       'layouts',
       () => generateStudioLayouts(base, bookId, draft.id),
-      '三套排版预览已生成，请选择一套并确认。',
+      draft.referenceVideo
+        ? '已生成三张文案节点预览，请确认镜头规划。'
+        : '三套排版预览已生成，请选择一套并确认。',
     )
   }
   const approve = (option: number): void => {
     void run(
       'approve',
       () => approveStudioDraft(base, bookId, draft.id, draft.revision, option),
-      `已确认当前版本排版：${layoutLabel(option)}。`,
+      `已确认当前版本排版：${draft.layouts[option]?.label ?? layoutLabel(option)}。`,
     )
   }
   const finalize = (): void => {

@@ -1,3 +1,5 @@
+import { verifyBookReferences } from './book-studio-reference-access.js'
+import { visualLayout } from './book-studio-reference-layout.js'
 import type { AccessResult } from './access-policy.js'
 import type { BookStore } from './book-store.js'
 import { BookError } from './books/errors.js'
@@ -92,17 +94,9 @@ export async function layoutsCore(
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
   const locked = currentLayoutLock(draft)
-  let scenes: StudioScene[]
-  if (input.scenes === undefined) {
-    const built = buildScenes(locked, draft.pageRefs)
-    if (!built.ok) throw new BookError(built.code, built.message)
-    scenes = built.value
-  } else {
-    if (input.scenes.length === 0) {
-      throw new BookError('BOOK_RENDER_FAILED', '延续分镜为空，无法生成排版。')
-    }
-    scenes = input.scenes.map((scene) => ({ ...scene, tokens: [...scene.tokens] }))
-  }
+  const scenes = layoutScenes(input, locked, draft)
+  const { design, loaded: base } = await visualLayout(runtime, scope, loaded, draft, scenes)
+  const nodes = design?.referenceAnalysis ? [0, 1, 2].map((i) => scenes[Math.min(i, scenes.length - 1)]!) : []
   const previewFrame = layoutPreviewFrame(scenes)
   const previews = await runtime.renderer.renderLayoutPreviews({
     scenes,
@@ -111,6 +105,9 @@ export async function layoutsCore(
     fps: STUDIO_FPS,
     width: STUDIO_WIDTH,
     height: STUDIO_HEIGHT,
+    ...(design
+      ? { colors: design.palette, previewFrames: nodes.map((scene) => layoutPreviewFrame([scene])) }
+      : {}),
     previewFrame,
   })
   const layoutVersion = randomHexId()
@@ -120,12 +117,21 @@ export async function layoutsCore(
     draft,
     previews,
     layoutVersion,
+    nodes,
+    ...(design ? { colors: design.palette } : {}),
     frame: previewFrame,
   })
   const now = new Date()
-  const updated = layoutUpdatedDraft(draft, { scenes, layouts, layoutVersion })
-  const state = replaceDraftState(loaded.state, index, updated)
-  const saved = await runtime.save(store, scope, loaded, state, now)
+  const updated = layoutUpdatedDraft(
+    {
+      ...base.state.drafts[index]!,
+      referenceAnalysis: design?.referenceAnalysis ?? null,
+      styleAnalysis: design?.styleAnalysis ?? null,
+    },
+    { scenes, layouts, layoutVersion },
+  )
+  const state = replaceDraftState(base.state, index, updated)
+  const saved = await runtime.save(store, scope, base, state, now)
   runtime.audit(scope, 'book_studio_layouts', bookId, {
     draftId,
     layoutVersion,
@@ -161,6 +167,7 @@ export async function approveCore(
   const index = runtime.draftIndex(loaded.state, input.draftId)
   const draft = loaded.state.drafts[index]!
   assertApprovableDraft(draft, input.revision)
+  await verifyBookReferences(runtime, scope, draft)
   const option = approvalOptionOf(draft, input.option)
   const now = new Date()
   const updated = buildApprovedDraft(draft, option, now)
@@ -221,10 +228,11 @@ type FinalBundleInput = {
 
 async function prepareFinalBundle(input: FinalBundleInput) {
   const { approval, audio } = finalApprovalOf(input.draft)
+  await verifyBookReferences(input.runtime, input.scope, input.draft)
   const unique = motionCheckOf(input.draft)
   const caller = input.runtime.callerOf(input.scope)
   const audioBytes = await verifiedSourceAudio(input.runtime.platform, caller, audio)
-  const palette = PALETTES[approval.option]!
+  const palette = { ...PALETTES[approval.option]!, ...input.draft.layouts[approval.option]!.palette }
   const rendered = await cachedFilm({
     runtime: input.runtime,
     scope: input.scope,
@@ -341,4 +349,22 @@ export async function oneClickDraftOperation(
     runtime.audit(scope, 'book_studio_one_click', bookId, { draftId })
     return runtime.respond(scope, loaded)
   })
+}
+function layoutScenes(
+  input: LayoutsCoreInput,
+  locked: ReturnType<typeof currentLayoutLock>,
+  draft: LoadedStudio['state']['drafts'][number],
+) {
+  let scenes: StudioScene[]
+  if (input.scenes === undefined) {
+    const built = buildScenes(locked, draft.pageRefs)
+    if (!built.ok) throw new BookError(built.code, built.message)
+    scenes = built.value
+  } else {
+    if (input.scenes.length === 0) {
+      throw new BookError('BOOK_RENDER_FAILED', '延续分镜为空，无法生成排版。')
+    }
+    scenes = input.scenes.map((scene) => ({ ...scene, tokens: [...scene.tokens] }))
+  }
+  return scenes
 }

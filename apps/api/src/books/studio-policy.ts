@@ -109,6 +109,7 @@ const DRAFT_PATCH_KEYS = [
   'audio',
   'referenceVideo',
   'styleIds',
+  'gallery',
 ] as const
 
 export function parseStudioDraftPatch(body: unknown): StudioParseResult<StudioDraftPatchBody> {

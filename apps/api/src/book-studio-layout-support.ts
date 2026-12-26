@@ -22,12 +22,15 @@ export async function uploadLayoutPreviews(
     draft: StudioDraft
     previews: LayoutPreviewOutput[]
     layoutVersion: string
+    nodes: StudioScene[]
+    colors?: StudioLayout['palette']
     frame: number
   },
 ): Promise<StudioLayout[]> {
   const layouts: StudioLayout[] = []
   for (const preview of input.previews) {
-    const palette = PALETTES[preview.option]!
+    const palette = { ...PALETTES[preview.option]!, ...input.colors }
+    const node = input.nodes[preview.option]
     const file = `${input.draft.id}-layout-${preview.option + 1}.jpg`
     const version = await platform.upload(caller, {
       bytes: preview.bytes,
@@ -43,9 +46,9 @@ export async function uploadLayoutPreviews(
     layouts.push({
       option: preview.option,
       file,
-      frame: input.frame,
-      label: palette.label,
-      project: `${input.draft.id}-layout-${preview.option + 1}`,
+      frame: node ? layoutPreviewFrame([node]) : input.frame,
+      label: node ? `文案节点 ${preview.option + 1} · ${node.title}` : palette.label,
+      project: node ? input.layoutVersion : `${input.draft.id}-layout-${preview.option + 1}`,
       previewVersionId: version.versionId,
       previewSha256: sha256Hex(preview.bytes),
       previewByteSize: preview.bytes.length,

@@ -20,6 +20,7 @@ import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from
 import { createSandboxJob } from './render/sandbox-runtime.js'
 import type { SandboxJob } from './render/sandbox-types.js'
 
+type StudioLayoutColors = Omit<StudioPalette, 'option' | 'label'>
 export type LayoutPreviewInput = {
   scenes: readonly StudioScene[]
   captions: readonly StudioCaption[]
@@ -28,6 +29,8 @@ export type LayoutPreviewInput = {
   width: number
   height: number
   previewFrame: number
+  previewFrames?: number[]
+  colors?: StudioLayoutColors
 }
 
 export type LayoutPreviewOutput = {
@@ -36,6 +39,7 @@ export type LayoutPreviewOutput = {
 }
 
 export type FilmRenderInput = {
+  variant?: 0 | 1 | 2
   title: string
   scenes: readonly StudioScene[]
   captions: readonly StudioCaption[]
@@ -71,16 +75,17 @@ const PREVIEW_PALETTES: readonly { option: 0 | 1 | 2; palette: Omit<StudioPalett
   { option: 2, palette: { bg: '#f4f5f9', ink: '#282d45', accent: '#6055be', paper: '#ffffff' } },
 ]
 
-function previewHtml(input: LayoutPreviewInput, palette: Omit<StudioPalette, 'option' | 'label'>): string {
+function previewHtml(input: LayoutPreviewInput, entry: (typeof PREVIEW_PALETTES)[number]): string {
   return buildBookHtml({
     title: '排版预览',
+    ...(input.colors ? { variant: input.previewFrames?.length ? 0 : entry.option } : {}),
     scenes: input.scenes,
     captions: input.captions,
     frames: input.frames,
     fps: input.fps,
     width: input.width,
     height: input.height,
-    palette,
+    palette: input.colors ?? entry.palette,
   })
 }
 
@@ -145,6 +150,7 @@ async function captureFilmFrames(
     width: input.width,
     height: input.height,
     palette: input.palette,
+    ...(input.variant === undefined ? {} : { variant: input.variant }),
   })
   const page = await openSandboxPage(chromium, {
     html,
@@ -225,6 +231,49 @@ async function verifyFilm(
 }
 
 export class BookStudioRenderer {
+  async resizeReference(
+    bytes: Buffer,
+    width: 480 | 400,
+    format: 'jpeg' | 'png' | 'webp' = 'jpeg',
+  ): Promise<Buffer> {
+    const scratch = await createSandboxScratch()
+    try {
+      const path = join(scratch.inputDir, 'source.jpg')
+      const out = join(scratch.workDir, 'scaled.jpg')
+      await writeFile(path, bytes)
+      await runSandboxCommand({
+        command: resolveTools(undefined).ffmpegPath,
+        toolRole: 'ffmpeg',
+        job: createSandboxJob(scratch),
+        args: [
+          '-nostdin',
+          '-v',
+          'error',
+          '-f',
+          { jpeg: 'mjpeg', png: 'png_pipe', webp: 'webp_pipe' }[format],
+          '-i',
+          path,
+          '-frames:v',
+          '1',
+          '-vf',
+          'scale=' + width + ':-2',
+          out,
+        ],
+        env: sandboxEnv(scratch),
+        timeoutMs: 60000,
+        label: '参考画面缩放',
+        missingCode: 'RENDER_DEPENDENCY_MISSING',
+        timeoutCode: 'RENDER_TIMEOUT',
+        failureCode: 'RENDER_OUTPUT_INVALID',
+      })
+      return await readFile(out)
+    } catch (error) {
+      return renderFailure(error)
+    } finally {
+      await cleanupSandboxScratch(scratch)
+    }
+  }
+
   async probeAudio(bytes: Buffer): Promise<AudioProbeResult> {
     let scratch: SandboxScratch | undefined
     try {
@@ -284,7 +333,7 @@ export class BookStudioRenderer {
           throw new BookError('BOOK_RENDER_FAILED', '排版预览生成超时，请稍后重试。')
         }
         const page = await openSandboxPage(chromium, {
-          html: previewHtml(input, entry.palette),
+          html: previewHtml(input, entry),
           width: input.width,
           height: input.height,
           deadline,
@@ -294,7 +343,7 @@ export class BookStudioRenderer {
         await captureSandboxFrames(chromium, page.sessionId, {
           framesDir,
           count: 1,
-          renderFunction: `((__unused) => renderBookFrame(${input.previewFrame}))`,
+          renderFunction: `((__unused) => renderBookFrame(${input.previewFrames?.[entry.option] ?? input.previewFrame}))`,
           deadline,
         })
         checkBlocked(chromium)

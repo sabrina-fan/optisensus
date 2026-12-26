@@ -1,3 +1,10 @@
+import { ModelSelectionService } from './model-selection.service.js'
+import { AccessDatabaseService } from './access-database.service.js'
+import { ReferencePlatformService } from './reference-platform.service.js'
+import { PlatformGatewayService } from './platform-gateway.service.js'
+import { AssetDatabaseService } from './asset-database.service.js'
+import { TemplateDatabaseService } from './template-database.service.js'
+import { GalleryDatabaseService } from './gallery-database.service.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { BookDatabaseService } from './book-database.service.js'
@@ -34,16 +41,34 @@ export type { BookStudioAudioPayload, BookStudioRoute } from './book-studio-runt
 
 @Injectable()
 export class BookStudioService {
-  private readonly runtime: BookStudioRuntime
+  @Inject(WorkbenchAccessService) private readonly workbench!: WorkbenchAccessService
+  @Inject(BookDatabaseService) private readonly database!: BookDatabaseService
+  @Inject(BookStudioPlatformService) private readonly platform!: BookStudioPlatformService
+  @Inject(BookStudioRenderer) private readonly renderer!: BookStudioRenderer
+  @Inject(ReferencePlatformService) private readonly media!: ReferencePlatformService
+  @Inject(PlatformGatewayService) private readonly gateway!: PlatformGatewayService
+  @Inject(AssetDatabaseService) private readonly assets!: AssetDatabaseService
+  @Inject(TemplateDatabaseService) private readonly templates!: TemplateDatabaseService
+  @Inject(GalleryDatabaseService) private readonly gallery!: GalleryDatabaseService
+  @Inject(BookStudioViewService) private readonly studioView!: BookStudioViewService
+  @Inject(ModelSelectionService) private readonly selections!: ModelSelectionService
+  @Inject(AccessDatabaseService) private readonly access!: AccessDatabaseService
 
-  constructor(
-    @Inject(WorkbenchAccessService) workbench: WorkbenchAccessService,
-    @Inject(BookDatabaseService) database: BookDatabaseService,
-    @Inject(BookStudioPlatformService) platform: BookStudioPlatformService,
-    @Inject(BookStudioRenderer) renderer: BookStudioRenderer,
-    @Inject(BookStudioViewService) studioView: BookStudioViewService,
-  ) {
-    this.runtime = new BookStudioRuntime(workbench, database, platform, renderer, studioView)
+  private get runtime() {
+    return new BookStudioRuntime({
+      workbench: this.workbench,
+      database: this.database,
+      platform: this.platform,
+      renderer: this.renderer,
+      referenceMedia: this.media,
+      gateway: this.gateway,
+      assets: this.assets,
+      gallery: this.gallery,
+      templates: this.templates,
+      studioView: this.studioView,
+      access: this.access,
+      selections: this.selections,
+    })
   }
 
   async generateIdeas(route: BookStudioRoute, bookId: string, body: unknown): Promise<AccessResult> {

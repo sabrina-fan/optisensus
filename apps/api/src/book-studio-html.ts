@@ -1,7 +1,9 @@
+import { referenceStyles } from './book-studio-reference-template.js'
 import type { StudioCaption, StudioPalette, StudioScene } from './books/studio.js'
 
 export type BookHtmlInput = {
   title: string
+  variant?: 0 | 1 | 2
   scenes: readonly StudioScene[]
   captions: readonly StudioCaption[]
   frames: number
@@ -93,6 +95,7 @@ function bookMarkup(input: BookHtmlInput, data: unknown): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
 <style>
 ${bookStyles(input)}
+${referenceStyles(input.variant)}
 </style>
 </head>
 <body>

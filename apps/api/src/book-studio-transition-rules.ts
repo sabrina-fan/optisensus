@@ -54,6 +54,8 @@ export function buildLockedDraft(
     stage: 'layout',
     layouts: [],
     layoutVersion: null,
+    referenceAnalysis: null,
+    styleAnalysis: null,
     scenes: [],
     approved: null,
     alignmentNotice: null,

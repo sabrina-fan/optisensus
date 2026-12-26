@@ -58,6 +58,7 @@ export type StudioScene = {
   motion: string
   reason: string
   page: number
+  styleSources?: string[]
   media: null
 }
 
@@ -96,6 +97,7 @@ type StudioMotionCheck = {
 }
 
 export type StudioExport = {
+  visualSources?: Pick<StudioDraft, 'gallery' | 'gallerySummary' | 'styleIds' | 'referenceVideo'>
   id: string
   file: string
   srt: string
@@ -140,8 +142,15 @@ export type StudioDraft = {
   layouts: StudioLayout[]
   approved: StudioApproval | null
   exports: StudioExport[]
+  gallery?: import('./studio-gallery.js').BookGallery | null
+  gallerySummary?: import('./studio-gallery.js').GallerySummary
   styleIds: string[]
-  referenceVideo: null
+  referenceVideo: { projectId: string; assetId: string; versionId: string } | null
+  referenceProjectId?: string
+  layoutInputs?: import('./studio-gallery.js').LayoutInputs | null
+  layoutAttempts?: Record<string, number>
+  referenceAnalysis?: Record<string, unknown> | null
+  styleAnalysis?: Record<string, unknown> | null
   alignmentNotice: string | null
 }
 

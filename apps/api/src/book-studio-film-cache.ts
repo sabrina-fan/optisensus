@@ -1,6 +1,6 @@
 import type { LoadedStudio, BookStudioRuntime, ServiceScope } from './book-studio-runtime.js'
 import type { StudioPalette } from './books/studio.js'
-import { filmRenderRequest } from './book-studio-finalize-support.js'
+import { filmRenderRequest, layoutVariant } from './book-studio-finalize-support.js'
 import { casGet, casKeyOf, casPut } from './book-creation-cas.js'
 import { canonicalJson } from './books/creation-free.js'
 import { sha256Hex } from './book-http-support.js'
@@ -30,7 +30,8 @@ function filmKeyOf(
     frames: draft.locked!.frames,
     fps: draft.locked!.fps,
     audio: [audio.sha256, audio.byteSize, audio.contentType],
-    palette: palette.option,
+    palette,
+    ...layoutVariant(draft, palette),
   })
   const contentDigest = sha256Hex(Buffer.from(content))
   const policyFingerprint = bookFilmPolicyFingerprint({

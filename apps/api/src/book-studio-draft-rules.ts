@@ -1,3 +1,6 @@
+import { galleryPatch } from './book-studio-gallery-policy.js'
+import { isRecord } from './mp-005-contract.js'
+import { isIdentifier } from './access-policy.js'
 import { BookError } from './books/errors.js'
 import { STUDIO_CATEGORIES, type StudioAudio, type StudioDraft, type StudioState } from './books/studio.js'
 
@@ -79,15 +82,33 @@ function alignmentNoticeFor(draft: StudioDraft, script: string, audio: StudioAud
   return '文案已更新，原音频已保留，原对齐结果已失效，请重新绑定配音。'
 }
 
+function referenceOf(draft: StudioDraft, fields: DraftFields): StudioDraft['referenceVideo'] {
+  if (!hasField(fields, 'referenceVideo')) return draft.referenceVideo
+  const raw = fields.referenceVideo
+  if (raw === null) return null
+  if (
+    isRecord(raw) &&
+    Object.keys(raw).length === 3 &&
+    isIdentifier(raw.projectId) &&
+    isIdentifier(raw.versionId) &&
+    isIdentifier(raw.assetId) &&
+    (!draft.referenceProjectId || draft.referenceProjectId === raw.projectId)
+  ) {
+    return { projectId: raw.projectId, versionId: raw.versionId, assetId: raw.assetId }
+  }
+  throw new BookError('INVALID_BOOK_INPUT', '请选择当前项目已登记的视频版本。')
+}
+
 export function applyDraftPatch(draft: StudioDraft, fields: DraftFields): StudioDraft {
   const script = patchedScript(draft.script, fields)
   const category = patchedCategory(draft.category, fields)
   const title = patchedTitle(draft.title, fields)
   const styleIds = patchedStyleIds(draft.styleIds, fields)
   const audio = patchedAudio(draft.audio, fields)
-  if (hasField(fields, 'referenceVideo') && fields.referenceVideo !== null) {
-    throw new BookError('INVALID_BOOK_INPUT', '请求参数不合法')
-  }
+  const visualOnly = visualPatch(fields, draft, { script, title, category, audio })
+  const revision = draft.revision + 1
+  const locked =
+    visualOnly && draft.locked?.revision === draft.revision ? { ...draft.locked, revision } : null
   return {
     ...draft,
     title,
@@ -95,15 +116,31 @@ export function applyDraftPatch(draft: StudioDraft, fields: DraftFields): Studio
     script,
     styleIds,
     audio,
-    revision: draft.revision + 1,
-    stage: 'script',
-    locked: null,
+    revision,
+    stage: locked ? 'layout' : 'script',
+    locked,
     layoutVersion: null,
+    layoutAttempts: {},
+    layoutInputs: null,
+    referenceAnalysis: null,
+    styleAnalysis: null,
     scenes: [],
     layouts: [],
     approved: null,
-    alignmentNotice: alignmentNoticeFor(draft, script, audio),
-    referenceVideo: null,
+    alignmentNotice: visualOnly ? draft.alignmentNotice : alignmentNoticeFor(draft, script, audio),
+    ...visualSelection(draft, fields),
+  }
+}
+function visualSelection(draft: StudioDraft, fields: DraftFields) {
+  const referenceVideo = referenceOf(draft, fields)
+  const gallery = hasField(fields, 'gallery')
+    ? galleryPatch(fields.gallery, referenceVideo?.projectId ?? draft.referenceProjectId)
+    : draft.gallery
+  const projectId = referenceVideo?.projectId ?? gallery?.projectId
+  return {
+    referenceVideo,
+    ...(projectId ? { referenceProjectId: projectId } : {}),
+    ...(gallery !== undefined ? { gallery } : {}),
   }
 }
 
@@ -115,6 +152,10 @@ export function applyAudioUpdate(draft: StudioDraft, audio: StudioAudio): Studio
     stage: 'script',
     locked: null,
     layoutVersion: null,
+    layoutAttempts: {},
+    layoutInputs: null,
+    referenceAnalysis: null,
+    styleAnalysis: null,
     scenes: [],
     layouts: [],
     approved: null,
@@ -125,4 +166,18 @@ export function applyAudioUpdate(draft: StudioDraft, audio: StudioAudio): Studio
 export function replaceDraftState(state: StudioState, index: number, draft: StudioDraft): StudioState {
   const drafts = state.drafts.map((entry, position) => (position === index ? draft : entry))
   return { ...state, drafts }
+}
+
+function visualPatch(
+  fields: DraftFields,
+  draft: StudioDraft,
+  patch: Pick<StudioDraft, 'title' | 'category' | 'script' | 'audio'>,
+) {
+  return (
+    (hasField(fields, 'referenceVideo') || hasField(fields, 'styleIds') || hasField(fields, 'gallery')) &&
+    patch.script === draft.script &&
+    patch.audio === draft.audio &&
+    patch.category === draft.category &&
+    patch.title === draft.title
+  )
 }

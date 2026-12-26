@@ -108,6 +108,23 @@ export type StudioExport = {
   projectUrl: string | null
 }
 
+type Selection =
+  | { kind: 'template'; templateId: string; version: number }
+  | { kind: 'task'; taskId: string; itemKey: string }
+  | { kind: 'history'; clipId: string; version: number }
+  | { kind: 'reference'; entryId: string }
+type FileLink = {
+  entryId: string
+  kind: 'source' | 'guide' | 'preview' | 'poster'
+  assetId: string
+  versionId: string
+}
+export type BookGallery = { projectId: string; selection: Selection | null; files: FileLink[] }
+export type GallerySummary = {
+  labels: string[]
+  styles: { id: string; name: string; canPreview: boolean }[]
+  snapshotHash?: string
+}
 export type StudioDraft = {
   id: string
   ideaId: string
@@ -130,8 +147,11 @@ export type StudioDraft = {
   layouts: StudioLayout[]
   approved: StudioApproval | null
   exports: StudioExport[]
+  gallery?: BookGallery | null
+  gallerySummary?: GallerySummary
   styleIds: string[]
-  referenceVideo: null
+  referenceVideo: { projectId: string; assetId: string; versionId: string } | null
+  referenceProjectId?: string
   alignmentNotice: string | null
 }
 

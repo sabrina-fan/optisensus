@@ -3,6 +3,7 @@
 import type { StudioBookDetail, StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import { editingActionsFor, productionActionsFor } from './book-studio-actions.ts'
 import { canPublishDraft, chosenLayoutOf, isLayoutStale } from './book-studio-format.ts'
+import { StudioReferences, type ReferenceScope } from './StudioReferences.tsx'
 import { AudioPanel } from './StudioAudioPanel.tsx'
 import { LayoutPanel } from './StudioLayoutPanel.tsx'
 import { StudioPublishPanel } from './StudioPublishPanel.tsx'
@@ -204,6 +205,7 @@ function DraftEditor(props: DraftEditorProps) {
 }
 
 export function StudioDraftPanel({
+  scope,
   base,
   book,
   draft,
@@ -215,6 +217,7 @@ export function StudioDraftPanel({
 }: {
   base: string
   book: StudioBookDetail
+  scope: ReferenceScope
   draft: StudioDraft | null
   busy: string | null
   canWrite: boolean
@@ -233,15 +236,27 @@ export function StudioDraftPanel({
         <>
           <DraftTabs drafts={book.drafts} activeId={draft?.id ?? null} onSelect={onSelectDraft} />
           {draft ? (
-            <DraftEditor
-              base={base}
-              book={book}
-              draft={draft}
-              busy={busy}
-              canWrite={canWrite}
-              run={run}
-              form={form}
-            />
+            <>
+              {' '}
+              <StudioReferences
+                key={draft.id}
+                scope={scope}
+                base={base}
+                bookId={book.id}
+                draft={draft}
+                disabled={!canWrite || busy !== null}
+                run={run}
+              />{' '}
+              <DraftEditor
+                base={base}
+                book={book}
+                draft={draft}
+                busy={busy}
+                canWrite={canWrite}
+                run={run}
+                form={form}
+              />
+            </>
           ) : null}
         </>
       )}

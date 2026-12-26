@@ -10,7 +10,8 @@ import { StudioStatusMessages } from './StudioStatusMessages.tsx'
 import { useBookStudio } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
 
-function BookStudioContent({ base, canWrite }: { base: string; canWrite: boolean }) {
+type ContentProps = { base: string; canWrite: boolean; scope: { workspaceId: string; projectId: string } }
+function BookStudioContent({ base, canWrite, scope }: ContentProps) {
   const { shelf, form, run, uploadPdf, selectDraft } = useBookStudio(base, canWrite)
   return (
     <div
@@ -46,6 +47,7 @@ function BookStudioContent({ base, canWrite }: { base: string; canWrite: boolean
             run={run}
           />
           <StudioDraftPanel
+            scope={scope}
             base={base}
             book={shelf.book}
             draft={form.draft}
@@ -70,12 +72,14 @@ function BookStudioContent({ base, canWrite }: { base: string; canWrite: boolean
 
 export function BookStudioWorkspace({
   workspaceId,
+  projectId,
   canWrite,
 }: {
   workspaceId: string
   projectId: string
   canWrite: boolean
 }) {
+  const scope = useMemo(() => ({ workspaceId, projectId }), [workspaceId, projectId])
   const base = useMemo(() => bookStudioBasePath(workspaceId), [workspaceId])
-  return <BookStudioContent key={base} base={base} canWrite={canWrite} />
+  return <BookStudioContent scope={scope} key={base + projectId} base={base} canWrite={canWrite} />
 }
