@@ -80,6 +80,8 @@ async function createServerCert(paths: CertPaths): Promise<void> {
     paths.caCert,
     '-CAkey',
     paths.caKey,
+    '-CAserial',
+    paths.caCert + '.srl',
     '-CAcreateserial',
     '-out',
     paths.serverCert,

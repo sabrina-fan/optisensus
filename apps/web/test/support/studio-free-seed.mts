@@ -35,7 +35,10 @@ export async function seedFreeCreation(
       model: profile.modelId,
       operation: 'book.free',
       taskKind: profile.profileKey === 'free-variant' ? 'model_invocation' : 'book_free',
-      estimates: { fee: 2400, compute: 6000 },
+      terms: [
+        { unit: 'provider_fee_micros', estimateAmount: 2400 },
+        { unit: 'compute_ms', estimateAmount: 6000 },
+      ],
     })
   }
 }
