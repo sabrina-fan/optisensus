@@ -3,6 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+// 保留人物视频多分片覆盖，避免默认 8 字节分片使 uploadedParts 回执超限。
+export const REFERENCE_PART_SIZE_BYTES = 64 * 1024
+
 export type SyntheticVideoInput = {
   width: number
   height: number

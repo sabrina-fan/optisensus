@@ -4,6 +4,7 @@ import { adminToken, identityConfig, privatePem, sessionSecret } from './support
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import type { PermissionContext } from './support/permissions-http-flow.mts'
 import { referenceBase, type ReferenceBase } from './support/jm-008-reference-http-flow.mts'
+import { REFERENCE_PART_SIZE_BYTES } from './support/jm-008-reference-http-media.mts'
 import { uploadReferenceScenario } from './support/jm-008-reference-http-upload-scenario.mts'
 import { accessIsolationScenario } from './support/jm-008-reference-http-access-scenario.mts'
 import { replaceReferenceScenario } from './support/jm-008-reference-http-replace-scenario.mts'
@@ -16,6 +17,7 @@ before(async () => {
   env = await startApiHttpTestEnvironment({
     batch: 'jm',
     label: '即梦人物产品与同服装参考 API',
+    partSizeBytes: REFERENCE_PART_SIZE_BYTES,
     media: true,
     models: true,
   })
