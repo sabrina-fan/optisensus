@@ -106,7 +106,9 @@ export class JmTranscriptionService {
 
   async getTranscription(route: JmProjectRoute, taskId: string): Promise<AccessResult> {
     return this.access.withProjectScope(route, 'read_jm_transcription', false, async (context, deps) => {
-      const state = await readTranscriptionOp(deps, context, taskId)
+      const state = await readTranscriptionOp(deps, context, taskId, () =>
+        this.access.withProjectScope(route, 'start_jm_transcription', true, async () => undefined),
+      )
       return { status: 200, body: { status: 'ok', ...state } }
     })
   }

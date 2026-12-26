@@ -56,21 +56,37 @@ export function segmentAt(task: JmTaskView, index = 0): Record<string, unknown> 
 export function concurrencySegments(task: JmTaskView): Record<string, unknown>[] {
   const source: Record<string, unknown>[] =
     task.segments.length >= 2 ? task.segments : [{ text: '并发保留台词一' }, { text: '并发手改台词二' }]
+  // 手改提示与派生展示值分开保存，和原版 unified_save.py 的编辑入口一致。
   return source.map((segment, index) =>
     index === 0
-      ? { ...segment, prompt: '并发保留提示词一', duration: 9, manual: true }
-      : { ...segment, text: '并发手改台词二', prompt: '并发保留提示词二', duration: 12, manual: true },
+      ? {
+          ...segment,
+          prompt: '并发保留提示词一',
+          prompt_override: '并发保留提示词一',
+          duration: 9,
+          manual: true,
+        }
+      : {
+          ...segment,
+          text: '并发手改台词二',
+          prompt: '并发保留提示词二',
+          prompt_override: '并发保留提示词二',
+          duration: 12,
+          manual: true,
+        },
   )
 }
 
 export function assertConcurrencySegmentsPreserved(task: JmTaskView): void {
   const target = segmentAt(task, 0)
   assert.equal(target.prompt, '并发保留提示词一')
+  assert.equal(target.prompt_override, '并发保留提示词一')
   assert.equal(target.duration, 9)
   assert.equal(target.manual, true)
   const other = segmentAt(task, 1)
   assert.equal(other.text, '并发手改台词二')
   assert.equal(other.prompt, '并发保留提示词二')
+  assert.equal(other.prompt_override, '并发保留提示词二')
   assert.equal(other.duration, 12)
   assert.equal(other.manual, true)
 }

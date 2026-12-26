@@ -183,10 +183,13 @@ async function persistBenchmark(
     await drainOutbox(deps, context)
     return { created: true, benchmark: benchmarkView(saved) }
   } catch (error) {
-    await releaseQuietly(deps.platform, callerOf(context), versionId, holderId)
     const latest = await deps.store.benchmarkUploadById(upload.id, taskId, context.scope)
     if (latest && latest.status === 'registered' && latest.sha256 === sha256) {
       return { created: false, benchmark: benchmarkView(latest) }
+    }
+    const current = await deps.store.latestBenchmark(taskId, context.scope)
+    if (current?.platformVersionId !== versionId) {
+      await releaseQuietly(deps.platform, callerOf(context), versionId, holderId)
     }
     throw error
   }
@@ -202,6 +205,7 @@ export async function completeBenchmarkUpload(
   await requireTask(deps.store, taskId, context.scope)
   const upload = await requireUploadRecord(deps, uploadId, taskId, context)
   if (upload.status === 'registered') return registeredOutcome(deps, context, taskId, upload, sha256)
+  await assertCanStartBenchmark(deps, context, taskId)
   const version = await completePlatformBenchmark(deps, context, upload, sha256)
   return persistBenchmark(deps, context, taskId, upload, { versionId: version.versionId, sha256 })
 }

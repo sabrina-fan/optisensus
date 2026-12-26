@@ -1,8 +1,8 @@
-import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
 import { toJmTaskBenchmarkRecord, toJmTranscriptionRecord } from './jm-store-transcription-records.js'
 import { toJmTaskRecord } from './jm-store-records.js'
-import { insertReleaseOutbox } from './jm-store-outbox.js'
+import { insertReleaseOutbox, lockTaskMedia } from './jm-store-outbox.js'
 import { appendScriptBackup, isActiveTranscription } from './jm/transcription-policy.js'
 import type {
   JmBeginTranscriptionStoreInput,
@@ -53,10 +53,48 @@ function updateTranscriptionData(input: JmUpdateTranscriptionStoreInput, dbNull:
   return data
 }
 
+function emptyTranscript(dbNull: object) {
+  return {
+    originalText: null,
+    rawText: null,
+    beforePunctuation: null,
+    segments: [],
+    punctuationChanges: [],
+    timelineSummary: dbNull,
+    timeline: dbNull,
+    reviewCount: 0,
+    note: '',
+  }
+}
+
+// 换片清空旧片回听信息，保留任务文案及跨次备份。并发重识别抢先占位则回滚换片。
+async function clearTranscript(transaction: BusinessModels, row: Row, dbNull: object) {
+  const cleared = await transaction.jmTranscription.updateMany({
+    where: { id: row.id, status: row.status, updatedAt: row.updatedAt },
+    data: {
+      ...emptyTranscript(dbNull),
+      profileKey: null,
+      platformTranscriptionId: null,
+      status: 'cancelled',
+      progress: dbNull,
+      error: dbNull,
+    },
+  })
+  if (cleared.count !== 1) throw new JmStoreConflictError('transcription_active')
+}
+
 async function completeBenchmarkTransaction(
-  transaction: BusinessModels,
+  transaction: BusinessTransaction,
   input: JmCompleteBenchmarkStoreInput,
+  dbNull: object,
 ): Promise<Row> {
+  await lockTaskMedia(transaction, input.taskId)
+  const transcription = await transaction.jmTranscription.findFirst({
+    where: { taskId: input.taskId, ...scopeFields(input.scope) },
+  })
+  if (transcription && isActiveTranscription(String(transcription.status))) {
+    throw new JmStoreConflictError('transcription_active')
+  }
   const upload = await transaction.jmTaskBenchmark.findFirst({
     where: { id: input.uploadId, taskId: input.taskId, ...scopeFields(input.scope) },
   })
@@ -81,6 +119,7 @@ async function completeBenchmarkTransaction(
     },
   })
   if (marked.count !== 1) throw new JmStoreConflictError('benchmark_not_pending')
+  if (transcription) await clearTranscript(transaction, transcription, dbNull)
   if (
     previous &&
     typeof previous.platformVersionId === 'string' &&
@@ -99,6 +138,8 @@ async function completeBenchmarkTransaction(
 
 function queuedFields(input: JmBeginTranscriptionStoreInput, dbNull: object) {
   return {
+    id: input.id,
+    createdByUserId: input.createdByUserId,
     status: 'queued',
     profileKey: input.profileKey,
     modelParameters: input.modelParameters,
@@ -132,7 +173,7 @@ async function reactivateTranscription(
     },
     data,
   })
-  const latest = await transaction.jmTranscription.findUnique({ where: { id: String(existing.id) } })
+  const latest = await transaction.jmTranscription.findUnique({ where: { taskId: input.taskId } })
   if (updated.count !== 1) {
     if (latest && isActiveTranscription(String(latest.status))) {
       throw new JmStoreConflictError('transcription_active')
@@ -143,7 +184,7 @@ async function reactivateTranscription(
 }
 
 async function beginTranscriptionTransaction(
-  transaction: BusinessModels,
+  transaction: BusinessTransaction,
   input: JmBeginTranscriptionStoreInput,
   dbNull: object,
 ): Promise<Row> {
@@ -154,24 +195,23 @@ async function beginTranscriptionTransaction(
   const existing = await transaction.jmTranscription.findFirst({
     where: { taskId: input.taskId, ...scopeFields(input.scope) },
   })
+  // 已有记录通过状态和版本互斥，首次创建与换片共用任务素材锁。
+  if (!existing) await lockTaskMedia(transaction, input.taskId)
+  const benchmark = await transaction.jmTaskBenchmark.findFirst({
+    where: { taskId: input.taskId, ...scopeFields(input.scope), status: 'registered' },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+  })
+  if (!benchmark || !input.id.endsWith(':' + String(benchmark.id))) {
+    throw new JmStoreConflictError('state_conflict')
+  }
   if (existing) return reactivateTranscription(transaction, input, existing as Row, dbNull)
   const created = await transaction.jmTranscription.create({
     data: {
-      id: input.id,
       taskId: input.taskId,
       ...scopeFields(input.scope),
       ...queuedFields(input, dbNull),
-      originalText: null,
-      rawText: null,
-      beforePunctuation: null,
-      segments: [],
-      punctuationChanges: [],
-      timelineSummary: dbNull,
-      timeline: dbNull,
-      reviewCount: 0,
-      note: '',
+      ...emptyTranscript(dbNull),
       backups: [],
-      createdByUserId: input.createdByUserId,
       createdAt: input.now,
     },
   })
@@ -259,7 +299,7 @@ async function completeTranscriptionTransaction(
   }
 }
 
-function benchmarkOperations(client: ConnectedBusinessClient) {
+function benchmarkOperations(client: ConnectedBusinessClient, dbNull: object) {
   return {
     async benchmarkUploadById(uploadId: string, taskId: string, scope: JmProjectScope) {
       const row = await client.jmTaskBenchmark.findFirst({
@@ -294,7 +334,9 @@ function benchmarkOperations(client: ConnectedBusinessClient) {
       return row ? toJmTaskBenchmarkRecord(row as Row) : null
     },
     async completeBenchmark(input: JmCompleteBenchmarkStoreInput) {
-      const row = await client.$transaction((transaction) => completeBenchmarkTransaction(transaction, input))
+      const row = await client.$transaction((transaction) =>
+        completeBenchmarkTransaction(transaction, input, dbNull),
+      )
       return toJmTaskBenchmarkRecord(row)
     },
   }
@@ -329,6 +371,7 @@ function transcriptionOperations(client: ConnectedBusinessClient, dbNull: object
       const row = await client.jmTranscription.findFirst({
         where: { taskId, ...scopeFields(scope) },
       })
+      if (row?.status === 'cancelled' && row.profileKey === null) return null
       return row ? toJmTranscriptionRecord(row as Row) : null
     },
     async beginTranscription(input: JmBeginTranscriptionStoreInput) {
@@ -362,7 +405,7 @@ function transcriptionOperations(client: ConnectedBusinessClient, dbNull: object
 
 export function transcriptionStoreOperations(client: ConnectedBusinessClient, dbNull: object) {
   return {
-    ...benchmarkOperations(client),
+    ...benchmarkOperations(client, dbNull),
     ...transcriptionOperations(client, dbNull),
   }
 }

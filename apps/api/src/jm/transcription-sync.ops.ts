@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { accessFail } from '../access-policy.ts'
 import type { SpeechTranscriptionView } from '../mp-006-views.ts'
 import { JmError } from './errors.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
@@ -9,14 +10,38 @@ import {
   remoteFailureMessage,
   totalSecondsOf,
 } from './transcription-policy.ts'
-import { errorCodeOf, failTranscription } from './transcription-failure.ops.ts'
+import { failTranscription } from './transcription-failure.ops.ts'
 import { buildTranscriptionOutcome, type TimelineInput } from './transcription-outcome.ts'
-import type { JmJsonObject, JmTranscriptionRecord } from './types.ts'
+import {
+  JM_SPEECH_PURPOSE,
+  type JmJsonObject,
+  type JmTaskBenchmarkRecord,
+  type JmTranscriptionRecord,
+} from './types.ts'
 
 type SyncRequest = {
   row: JmTranscriptionRecord
+  benchmark: JmTaskBenchmarkRecord | null
   taskSpeed: number
   now: Date
+}
+
+export function assertSpeechReceipt(
+  row: JmTranscriptionRecord,
+  benchmark: JmTaskBenchmarkRecord | null,
+  view: SpeechTranscriptionView,
+): void {
+  if (
+    !benchmark ||
+    (row.platformTranscriptionId !== null && row.platformTranscriptionId !== view.transcriptionId) ||
+    view.purpose !== JM_SPEECH_PURPOSE ||
+    view.profileKey !== row.profileKey ||
+    view.source.objectVersion !== benchmark.platformVersionId ||
+    view.source.sha256 !== benchmark.sha256 ||
+    view.source.byteSize !== benchmark.byteSize
+  ) {
+    accessFail('PLATFORM_RESPONSE_INVALID', '转写回执与当前任务不符', 502, 'speech_receipt_mismatch')
+  }
 }
 
 function emptyError(error: unknown): error is { code: string } {
@@ -162,19 +187,13 @@ export async function syncActiveTranscription(
 ): Promise<JmTranscriptionRecord> {
   const { row, now } = request
   if (row.platformTranscriptionId === null) return row
-  let view: SpeechTranscriptionView
-  try {
-    view = await deps.speech.getTranscription(callerOf(context), row.platformTranscriptionId, deps.traceId)
-  } catch (error) {
-    if (errorCodeOf(error) === 'SPEECH_NOT_FOUND') {
-      return failTranscription(deps, context, row, {
-        code: 'SPEECH_NOT_FOUND',
-        message: '转写任务不存在',
-        now,
-      })
-    }
-    throw error
-  }
+  // 已有单号时，查单失败不能作为远端转写失败的凭据。
+  const view = await deps.speech.getTranscription(
+    callerOf(context),
+    row.platformTranscriptionId,
+    deps.traceId,
+  )
+  assertSpeechReceipt(row, request.benchmark, view)
   if (view.status === 'failed') {
     return failTranscription(deps, context, row, {
       code: view.error?.code ?? 'SPEECH_FAILED',

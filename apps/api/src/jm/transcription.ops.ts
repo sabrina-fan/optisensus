@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { accessFail } from '../access-policy.ts'
+import { isDeepStrictEqual } from 'node:util'
+import { AccessError, accessFail } from '../access-policy.ts'
 import type { SpeechTranscriptionView } from '../mp-006-views.ts'
 import { JmError } from './errors.ts'
 import { callerOf, requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
@@ -20,7 +21,7 @@ import {
   type TranscribeInput,
 } from './transcription-policy.ts'
 import { errorCodeOf, errorMessageOfSafe, failTranscription } from './transcription-failure.ops.ts'
-import { syncActiveTranscription } from './transcription-sync.ops.ts'
+import { assertSpeechReceipt, syncActiveTranscription } from './transcription-sync.ops.ts'
 import {
   benchmarkView,
   transcriptionView,
@@ -101,11 +102,16 @@ function progressAfterSubmit(
   return progressForRemote(view, now, previous)
 }
 
-type SubmitRequest = {
-  row: JmTranscriptionRecord
-  input: TranscribeInput
-  parameters: JmJsonObject
-  now: Date
+// 旧记录使用未落库的随机键，不能为它们猜测新键。
+const ATTEMPT_PREFIX = 'jmtx2_'
+
+function canRecover(row: JmTranscriptionRecord, context: JmProjectContext) {
+  return (
+    row.status === 'queued' &&
+    row.platformTranscriptionId === null &&
+    row.createdByUserId === context.userId &&
+    row.id.startsWith(ATTEMPT_PREFIX)
+  )
 }
 
 async function requireTransferBenchmark(deps: JmOperationDeps, context: JmProjectContext, taskId: string) {
@@ -119,14 +125,15 @@ async function requireTransferBenchmark(deps: JmOperationDeps, context: JmProjec
 async function submitSpeechRequest(
   deps: JmOperationDeps,
   context: JmProjectContext,
-  submit: SubmitRequest,
+  row: JmTranscriptionRecord,
   transfer: { benchmark: { byteSize: number }; versionId: string; sha256: string },
 ): Promise<SpeechTranscriptionView> {
+  if (!row.profileKey) throw new JmError('JM_MODEL_NOT_FOUND', '转写模型不存在')
   const grant = await transferGrantFor(deps, context, transfer.versionId)
   return deps.speech.submitTranscription(
     callerOf(context),
     {
-      idempotencyKey: `jm-${randomUUID()}`,
+      idempotencyKey: `jm-${row.id.split(':')[0]}`,
       source: {
         readGrant: {
           url: grant.url,
@@ -138,8 +145,8 @@ async function submitSpeechRequest(
       },
       model: {
         purpose: JM_SPEECH_PURPOSE,
-        profileKey: submit.input.modelProfileKey,
-        parameters: submit.parameters,
+        profileKey: row.profileKey,
+        parameters: row.parameters,
       },
     },
     deps.traceId,
@@ -165,30 +172,57 @@ function updateAfterSubmit(view: SpeechTranscriptionView, row: JmTranscriptionRe
 async function submitToSpeech(
   deps: JmOperationDeps,
   context: JmProjectContext,
-  submit: SubmitRequest,
+  row: JmTranscriptionRecord,
+  initial: boolean,
 ): Promise<JmTranscriptionRecord> {
-  const { row, now } = submit
   const transfer = await requireTransferBenchmark(deps, context, row.taskId)
+  if (!row.id.endsWith(':' + transfer.benchmark.id)) {
+    throw new JmError('JM_BENCHMARK_REQUIRED', '对标视频已变更，请重新确认')
+  }
   let view: SpeechTranscriptionView
   try {
-    view = await submitSpeechRequest(deps, context, submit, transfer)
+    view = await submitSpeechRequest(deps, context, row, transfer)
   } catch (error) {
-    await failTranscription(deps, context, row, {
-      code: errorCodeOf(error),
-      message: errorMessageOfSafe(error),
-      now: deps.now(),
-    }).catch(() => undefined)
+    // 只有首发明确被拒才能结束本次尝试，换签重放被拒不能否定原单。
+    if (initial && error instanceof AccessError && [400, 403, 404].includes(error.status)) {
+      await failTranscription(deps, context, row, {
+        code: errorCodeOf(error),
+        message: errorMessageOfSafe(error),
+        now: deps.now(),
+      })
+    }
     throw error
   }
+  assertSpeechReceipt(row, transfer.benchmark, view)
+  const now = deps.now()
   return deps.store.updateTranscription({
     taskId: row.taskId,
     scope: context.scope,
-    now: deps.now(),
+    now,
     expectedStatus: row.status,
     expectedPlatformTranscriptionId: row.platformTranscriptionId,
     expectedUpdatedAt: row.updatedAt,
     ...updateAfterSubmit(view, row, now),
   })
+}
+
+async function retryTranscription(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  row: JmTranscriptionRecord,
+  input: TranscribeInput,
+): Promise<JmTranscriptionView> {
+  const conflict = new JmError('JM_TRANSCRIPTION_ACTIVE', '已有转写任务进行中，请等待完成')
+  if (
+    !canRecover(row, context) ||
+    row.profileKey !== input.modelProfileKey ||
+    row.keywords !== input.keywords ||
+    row.transcribeModel !== input.transcribeModel
+  )
+    throw conflict
+  const retry = await resolveSpeechModel(deps, context, input)
+  if (!isDeepStrictEqual(retry.parameters, row.parameters)) throw conflict
+  return transcriptionView(await submitToSpeech(deps, context, row, false))
 }
 
 export async function startTranscription(
@@ -205,12 +239,12 @@ export async function startTranscription(
   }
   const existing = await deps.store.transcriptionForTask(taskId, context.scope)
   if (existing && isActiveTranscription(existing.status)) {
-    throw new JmError('JM_TRANSCRIPTION_ACTIVE', '已有转写任务进行中，请等待完成')
+    return retryTranscription(deps, context, existing, input)
   }
   const selection = await resolveSpeechModel(deps, context, input)
   const now = deps.now()
   const row = await deps.store.beginTranscription({
-    id: `jmtx_${randomUUID()}`,
+    id: `${ATTEMPT_PREFIX}${randomUUID()}:${benchmark.id}`,
     taskId,
     scope: context.scope,
     profileKey: selection.profileKey,
@@ -221,19 +255,14 @@ export async function startTranscription(
     createdByUserId: context.userId,
     now,
   })
-  const updated = await submitToSpeech(deps, context, {
-    row,
-    input,
-    parameters: selection.parameters,
-    now,
-  })
-  return transcriptionView(updated)
+  return transcriptionView(await submitToSpeech(deps, context, row, true))
 }
 
 export async function readTranscription(
   deps: JmOperationDeps,
   context: JmProjectContext,
   taskId: string,
+  authorizeRecovery: () => Promise<void>,
 ): Promise<TranscriptionState> {
   const task = await requireTask(deps.store, taskId, context.scope)
   const benchmark = await deps.store.latestBenchmark(taskId, context.scope)
@@ -241,10 +270,19 @@ export async function readTranscription(
   if (!row) {
     return { transcription: null, benchmark: benchmark ? benchmarkView(benchmark) : null }
   }
+  if (canRecover(row, context) && !isTaskLocked(task)) {
+    await authorizeRecovery()
+    const recovered = await submitToSpeech(deps, context, row, false)
+    return {
+      transcription: transcriptionView(recovered),
+      benchmark: benchmark ? benchmarkView(benchmark) : null,
+    }
+  }
   const current =
     isActiveTranscription(row.status) && row.platformTranscriptionId !== null
       ? await syncActiveTranscription(deps, context, {
           row,
+          benchmark,
           taskSpeed: task.speed,
           now: deps.now(),
         })
