@@ -34,7 +34,7 @@
 
 ## 尚未关闭的交付项
 
-- 工单盘点：106 张中 100 张 `done`、8 张 `wontfix`；5 张 `in-progress`（`ENG-COS`、`QA-AI`、`QA-JM`、`QA-RUNTIME`、`QA-SHARED`），1 张 `ready-for-human`（`QA-FINAL`）。
+- 工单盘点：114 张记录中，106 张为执行票，另有 8 张 `wontfix`。执行票中 100 张 `done`、5 张 `in-progress`（`ENG-COS`、`QA-AI`、`QA-JM`、`QA-RUNTIME`、`QA-SHARED`）、1 张 `ready-for-human`（`QA-FINAL`）。
 - 真实腾讯云 COS（当前仅本地模拟）、Seedance 直连凭据、HappyWan/视频完整业务验收、真实授权下的跨机取帧记录等仍需按负责人条件收口。当前不能宣称全系统生产签收。
 
 ## AGY 增量复审
