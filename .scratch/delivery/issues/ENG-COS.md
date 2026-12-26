@@ -4,17 +4,25 @@
 
 **Blocked by:** BASE-005、ENG-ENV
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 **原任务归属**　ENG-COS
 
+**负责人**　双仓整合主线程（Codex）
+
+**复用核对**　沿用 BASE-005 的 MP-002 接口、签发与读取授权、分片、引用保护和本地模拟器。存储位置及凭据解析仅在中台执行。
+
+**写入文件**　Optisensus/.scratch/delivery/issues/ENG-COS.md、Optisensus/.scratch/delivery/evidence/ENG-COS.md、tc-agent-runtime/platform/api/src/storage/archive.ts、tc-agent-runtime/platform/api/src/storage/complete-upload.ts、tc-agent-runtime/platform/api/src/storage/config.ts、tc-agent-runtime/platform/api/src/storage/cos-config.test.ts、tc-agent-runtime/platform/api/src/storage/cos-config.ts、tc-agent-runtime/platform/api/src/storage/cos-http.test.ts、tc-agent-runtime/platform/api/src/storage/cos-http.ts、tc-agent-runtime/platform/api/src/storage/cos-signature.ts、tc-agent-runtime/platform/api/src/storage/cos-store.test.ts、tc-agent-runtime/platform/api/src/storage/media-read.ts、tc-agent-runtime/platform/api/src/storage/publication.ts、tc-agent-runtime/platform/api/src/storage/read-grants.ts、tc-agent-runtime/platform/api/src/storage/repository.ts、tc-agent-runtime/platform/api/src/storage/runtime.ts、tc-agent-runtime/platform/api/src/storage/storage-objects.ts、tc-agent-runtime/platform/api/src/storage/writes.ts、tc-agent-runtime/platform/api/test-support/cos-loopback.ts、tc-agent-runtime/platform/api/test-support/memory-storage-repository.ts、tc-agent-runtime/platform/database/src/storage-repository.ts、tc-agent-runtime/platform/deploy/cos.md、tc-agent-runtime/platform/deploy/platform-cos.env.example
+
+**验收证据**　evidence/ENG-COS.md
+
 **执行范围**　双仓 · [范围决定](../../../docs/to-do-list.md#已确认范围与待定事项) · [执行规则](../guide.md)
 
-**准备情况**　已安全保存候选配置，现有服务继续使用本地存储。先完成离线实现与故障测试。真实请求仅在测试范围和费用获准后使用合成文件，禁止操作既有业务对象或修改 SCRM。部署和切换另行确认。
+**准备情况**　[中台驱动与回环故障测试已完成](../evidence/ENG-COS.md)，继续本机模拟。真实请求仅在测试范围和费用获准后使用合成文件，禁止操作既有业务对象或修改 SCRM。部署和切换另行确认。
 
 ## 验收标准
 
-- [ ] 中台显式选择存储驱动，缺省仍为本地模拟。选择 COS 后缺少配置、权限不足或网络异常时明确报错，不静默切换存储。永久凭据不进入业务仓、浏览器、日志、报告或截图。
+- [x] 中台显式选择存储驱动，缺省仍为本地模拟。选择 COS 后缺少配置、权限不足或网络异常时明确报错，不静默切换存储。永久凭据不进入业务仓、浏览器、日志、报告或截图。
 - [ ] 核对目标桶、地域、私有读写、最小权限和允许的浏览器来源。每次联调使用独立测试前缀，按环境、租户、工作台命名空间及运行编号隔离，拒绝越权签发和跨范围读取。
 - [ ] 分别从 IC、CY、JM 使用合成账号完成浏览器直传、分片中断续传、上传确认、预览、Range 读取和下载。核对原始摘要、不可变版本和换片后的旧引用。重复确认不创建重复版本。
 - [ ] 验证临时授权过期、续签、撤权、只读角色、重复请求、失败重试与引用保护。按本次清单清理测试对象和未完成分片，回读确认零残留，保留仍有引用的对象。

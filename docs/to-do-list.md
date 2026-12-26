@@ -12,9 +12,9 @@
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
 
-**开发进度**　106 张执行票中，100 张 `done`，ENG-COS 为 `ready-for-agent`，QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 4 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎，并在同一对提交上重跑双仓和设备矩阵。真实 COS 适配与隔离联调见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
+**开发进度**　106 张执行票中，100 张 `done`，ENG-COS、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 5 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎，并在同一对提交上重跑双仓和设备矩阵。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
 
-**架构整改与交付评审（2026-12-26）**　[首轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-20261226.md)、[第三轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R3-20261226.md)与[第四轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R4-20261226.md)确认工作台和中台的划分可行。业务仓至 `064be38c` 已合入 W2～W4，包含移除特权调用、管理员角色与审计、深度视频对象版本化。W1 涉及中台清理、出站和请求兼容，W6 按 W1 的契约产物校验两仓。W5、W7、W8 分别核对任务恢复与统一预算、媒体流式传输、渲染进程隔离和容量限制。各项须在同一对提交上复测，分支上的测试结果不作签收依据。
+**架构整改与交付评审（2026-12-26）**　[首次评审](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-20261226.md)、[第三轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R3-20261226.md)与[第四轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R4-20261226.md)认可工作台与中台分工。[第六轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R6-20261226.md)核对故障恢复与计量，[第七轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R7-20261226.md)复查并发、身份隔离、请求体和费用。终审前须完成差异处理，并在同一对提交上重跑双仓验收。
 
 **回归范围**　[QA-LOAD](../.scratch/delivery/evidence/QA-LOAD.md) 已按事先登记的本机模拟目标完成 22 项场景、62 项判定，含异常恢复与清理。业务问题按画布、CY、即梦、身份与模型、存储与媒体、预算六个范围复现。主线程核对提交后交独立 AGY 评审架构与底层，按 QA-FINAL 锁定版本终审。
 
@@ -22,7 +22,7 @@
 
 **版本与登录决定**　业务代码和中台代码统一使用 TypeScript，所有类型检查和声明回归必须使用锁定的 TypeScript 7。Node.js、pnpm、Next.js、React、NestJS、Fastify、Prisma 等版本先按锁文件和两仓兼容性验证结果使用，不为追求最新版本提前升级。仓库和三个原始项目尚未提供公司 OIDC/SSO 配置，本项目采用 `tc-agent-runtime` 中 Better Auth 集成的设计作为参考，在 Optisensus 业务仓用 Better Auth + PostgreSQL 管理管理员分配的用户和会话，Better Auth 表和业务表共用 PostgreSQL 实例但分开 schema 和数据库账号，关闭公开注册，用户首次登录后修改初始密码。忘记密码由管理员审核并签发一次性短时重置链接。首版不启用 MFA 和 Passkey。业务工作台负责角色、工作空间和工作台权限。中台不共享用户表或浏览器 Cookie，业务后端统一以短时 EdDSA 非对称 JWT 调用中台。
 
-**COS 阶段决定（2026-12-26）**　负责人确认保存现有凭据并新增 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。凭据已在中台仓本机私密文件、macOS 钥匙串和中台服务器独立配置中核对一致，运行服务尚未加载。保留 BASE-005 的 MP-002 契约与模拟器，日常测试继续使用模拟存储。真实适配器、桶权限、浏览器跨域、隔离前缀联调、清理与回退按新票验收。凭据保存不代表授权切换服务或写入真实桶。
+**COS 阶段决定（2026-12-26）**　[ENG-COS](../.scratch/delivery/evidence/ENG-COS.md) 已按 MP-002 接入可选 COS 驱动。默认使用本地存储。浏览器向中台传输分片，中台校验组装后写入对象存储。本轮仅限本机模拟和回环协议测试。腾讯云原生直传、桶权限、跨域、隔离前缀清理和真实回退尚未验收，未切换线上服务。
 
 **原版对照**　三个项目分别按源码入口、触发条件、处理过程、可见结果和副作用还原需求。先核对当前工作台，涉及共用能力再逐一比对另外两台。保留已确认的 Web 适配及暂缓决定。疑似问题先记录证据和影响，确认是原版缺陷后才改。缺证据时向负责人确认。
 
@@ -265,7 +265,7 @@
 
 ## 工作台专属执行器（业务仓）
 
-- [ ] 【CY·Studio＋无限画布】MP-007 视频渲染。分别验证 Remotion、Popost（单组织内用；对外多租户用自研复刻引擎）与 FFmpeg 输出，保留引擎参数、字体、时长和版本。验证 CY-012 仅允许通过 AST 白名单的纯片段进入无网无凭据 `render-sandbox`，恶意 TSX 读环境变量/访内网/外连/跨目录访问全部被拦，超时后临时目录已清理。当前 Docker 沙箱实际约束：`--network=none`、`--read-only`、`--cap-drop=ALL`、`no-new-privileges`、`--user 65534:65534`、`--pids-limit 256`、`--memory 1024m`、`--cpus 1`、`/tmp` 为 64MiB tmpfs、120 秒父进程超时；输入/输出宿主 bind mount 并调整宿主目录权限；`tempDiskBytes` 仅用于队列资源预留，不硬限制容器磁盘。当前仅 `ffmpeg` 与 `chromium-static` 许可放行且运行时已实现，`remotion` 返回 `RENDER_LICENSE_BLOCKED`（`ENG-RIGHTS#04`）。
+- [ ] 【CY·Studio＋无限画布】MP-007 视频渲染。分别验证 Remotion、Popost（单组织内用；对外多租户用自研复刻引擎）与 FFmpeg 输出，保留引擎参数、字体、时长和版本。验证 CY-012 仅允许通过 AST 白名单的纯片段进入无网无凭据 `render-sandbox`，恶意 TSX 读环境变量/访内网/外连/跨目录访问全部被拦，超时后临时目录已清理。当前 Docker 沙箱实际约束：`--network=none`、`--read-only`、`--cap-drop=ALL`、`no-new-privileges`、非 root UID/GID 默认继承宿主进程，无法取得时回退 65534、`--pids-limit 256`、`--memory 1024m`、`--cpus 1`、`/tmp` 为 512 MiB tmpfs，父进程超时 120 秒。输入输出挂载宿主目录并收紧权限。`tempDiskBytes` 参与资源预留和启动前可用空间预检，执行时每 250 毫秒采样，超限或采样异常即终止。采样间隙仍可能超限。当前仅 `ffmpeg` 与 `chromium-static` 许可放行且运行时已实现，`remotion` 返回 `RENDER_LICENSE_BLOCKED`（`ENG-RIGHTS#04`）。
 - [ ] 【无限画布】MP-008 视觉算法。业务仓调用云深度服务并计算轨迹，验证取消、超时、乱序回执、分段衔接与重复计费保护。工作台保留轨迹应用和复刻规则。
 - [ ] 【即梦自动生成工作台】MP-011 业务仓按选定视频模型实现分段编排。验证固定流程不依赖 Agent 或即梦网页，复用 MP-005、MP-010，按版本管理参考素材、提交、查单、取消与费用。
 
@@ -463,7 +463,7 @@
 | 缺口 | 当前事实 | 收口要求 |
 |---|---|---|
 | 真实表治理 | 阶段 0–1 已登记 `roles.mts` 对应的 21 张真实表、源码映射和管理/测试边界，并将 schema、迁移建表与最小 DML 授权一致性纳入数据库默认测试；Better Auth 动态访问、非常量键和间接包装等静态盲区仍保留说明 | 真实服务端入口继续以临时 PostgreSQL 核对角色与接口；不把静态登记或合成容器测试宣称为真实表治理全部完成 |
-| 中台平台治理 | `tc-agent-runtime/platform` 未统一 lint、格式检查和平台 CI，扩展边界白名单仍待补；迁移已按表授予最小 DML 权限并有跨 schema/域拒绝测试，但 `provision.ts` 未显式设置 `NOINHERIT`，`role.ts` 未核对 `rolinherit` | 补平台 lint、格式、CI 和边界白名单；运行角色显式 `NOINHERIT` 并加继承负例；多实例前为 JWT `jti` 接入共享防重放 |
+| 中台平台治理 | 中台仓的 `platform:check` 脚本 已统一检查包边界、格式、TS7 类型与 lint。`provision.ts` 显式设 `NOINHERIT`，`role.ts` 核对 `rolinherit`，集成测试覆盖角色属性 | 交付复跑中台仓的 `platform:verify` 脚本，远端 CI 单列。多实例前为 JWT `jti` 接入共享防重放 |
 | 排期与保留项 | BASE-006 同时承载契约、SDK、持久执行与恢复；ENG-ENV 排期偏后；PL-004、PL-006 可以按资源延后 | BASE-006 按“契约与 SDK / 持久执行与恢复”两段验收；BASE-004 后先做只读环境核对，完整 ENG-ENV 仍按依赖执行；PL-004、PL-006 保留在交付清单，不删除 |
 | 外部许可 | Remotion 许可与遥测、Seedance 真人 `asset://` 授权、Linux 商业字体尚未放行；Seedance 创建被拒，HappyWan 仅完成非真人纯文本冒烟。真实 COS 另验 | 当前代码仅放行 `ffmpeg` 与 `chromium-static`，`remotion` 阻断码 `RENDER_LICENSE_BLOCKED`；逐项取得书面确认，未获准前不运行对应引擎或付费任务，不阻塞无关工作 |
 

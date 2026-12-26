@@ -18,7 +18,7 @@
 
 **本地验收记录**　evidence/QA-SHARED.md
 
-**阻断**　QA-JM 仍为 `in-progress`：缺少真实 Seedance 凭据、无 `video.generate` 档案且 ENG-RIGHTS 未放行即梦正式接口与真人资料，真实 Seedance/正式 JM 链路未实测且不能用模拟替代；已将 QA-JM 从 Blocked by 调整为签收前置，本地验收可继续但最终签收仍阻断，QA-SHARED 保留 `in-progress`，不伪造完成。真实无独显双设备矩阵未覆盖：本机仅完成 macOS Chromium 161 与 WebKit 2388 软件渲染双引擎实测，Windows 与真实无独显物理设备差异见证据文档。
+**当前进度**　QA-JM 仍在验收。火山直连创建被拒，已按要求验证一次[阿里 HappyWan 非真人纯文本视频](../evidence/QA-AI/happywan-smoke-20261226.json)，未覆盖口播、带看、真人参考与无水印交付。[Windows 视觉基线](../evidence/UI-001.md)和[跨机画布操作](../evidence/QA-IC.md)已有实机记录。仍需锁定双仓提交复跑共享预览、后台任务与硬件差异检查。
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
