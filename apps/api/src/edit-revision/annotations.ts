@@ -16,7 +16,7 @@ import type {
 } from './types.ts'
 
 const FRAME_MARKER_GLOBAL =
-  /\[cy-frame seq=[1-9]\d* seconds=(?:0|[1-9]\d{0,4})\.\d{3} version=[A-Za-z0-9._:-]{1,128}\]/gu
+  /(\[cy-frame seq=[1-9]\d* seconds=(?:0|[1-9]\d{0,4})\.\d{3} version=[A-Za-z0-9._:-]{1,128}\])( ?)/gu
 
 function normalizedSeconds(text: string): string {
   const parsed = parseSeconds(text)
@@ -175,7 +175,14 @@ export function removeAttachmentFromAnnotation(
       label: frameAttachmentLabel(item.savedSeconds, item.fileName),
     }
   })
-  const body = annotation.body.replace(FRAME_MARKER_GLOBAL, (hit) => replacements.get(hit) ?? '').trim()
+  const body = annotation.body
+    .replace(FRAME_MARKER_GLOBAL, (_hit, marker: string, space: string, offset: number) => {
+      const next = replacements.get(marker)
+      if (next) return next + space
+      // 仅合并移除标记后相邻的两个分隔空格，保留原有排版与换行。
+      return annotation.body[offset - 1] === ' ' ? '' : space
+    })
+    .trim()
   const historicalOnly =
     annotation.conflictResolution === 'keep_historical' ? true : attachments.some((item) => item.isHistorical)
   return { body, attachments, historicalOnly, removed }

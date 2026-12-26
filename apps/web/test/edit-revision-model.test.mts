@@ -42,6 +42,17 @@ test('草稿移除附件时同步删标记并重排剩余序号，不留残留',
   assert.equal(removed.items.length, 1)
   assert.equal(removed.items[0]!.sequence, 1)
   assert.equal(removed.items[0]!.marker, '[cy-frame seq=1 seconds=1.250 version=vid-v2]')
+  assert.equal(removed.body, '请修正画面 [cy-frame seq=1 seconds=1.250 version=vid-v2]')
+  const item = { id: 'a1', marker: m1, seconds: '0.042', versionId: 'vid-v1', fileName: 'clip.mp4' }
+  for (const [body, expected] of [
+    ['开场  说明\n\n对比 ' + m1 + ' 和', '开场  说明\n\n对比 和'],
+    ['甲' + m1 + ' 乙', '甲 乙'],
+    ['甲 ' + m1 + '乙', '甲 乙'],
+    ['甲 ' + m1 + '  乙', '甲  乙'],
+    ['甲\n' + m1 + '\n乙', '甲\n\n乙'],
+    ['甲 ' + m1 + ' ' + m1 + ' 乙', '甲 乙'],
+  ] as const)
+    assert.equal(removeMarkerAndRenumber(body, [item], 'a1').body, expected)
   assert.ok(!removed.body.includes('vid-v1'))
   assert.ok(!removed.body.includes('seq=2'))
   assert.ok(removed.body.includes('[cy-frame seq=1 seconds=1.250 version=vid-v2]'))

@@ -13,7 +13,7 @@ export type StorageLike = {
 }
 
 const FRAME_MARKER_RE =
-  /\[cy-frame seq=[1-9]\d* seconds=(?:0|[1-9]\d{0,4})\.\d{3} version=[A-Za-z0-9._:-]{1,128}\]/gu
+  /(\[cy-frame seq=[1-9]\d* seconds=(?:0|[1-9]\d{0,4})\.\d{3} version=[A-Za-z0-9._:-]{1,128}\])( ?)/gu
 
 export function frameMarkerText(sequence: number, savedSeconds: string, versionId: string): string {
   return `[cy-frame seq=${sequence} seconds=${savedSeconds} version=${versionId}]`
@@ -59,7 +59,12 @@ export function removeMarkerAndRenumber(
       replacements.set(item.marker, marker)
       return { ...item, sequence, marker }
     })
-  const nextBody = body.replace(FRAME_MARKER_RE, (hit) => replacements.get(hit) ?? '')
+  const nextBody = body.replace(FRAME_MARKER_RE, (_hit, marker: string, space: string, offset: number) => {
+    const next = replacements.get(marker)
+    if (next) return next + space
+    // 仅合并移除标记后相邻的两个分隔空格，保留原有排版与换行。
+    return body[offset - 1] === ' ' ? '' : space
+  })
   return { body: nextBody.trim(), items: nextItems }
 }
 
