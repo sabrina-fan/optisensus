@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+
+process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = 'local'
 import { preflightFixedRecipe, renderFixedRecipe } from '../src/render/engine.ts'
 import { parseRenderApprovals } from '../src/render/license.ts'
 import { SANDBOX_PROFILE } from '../src/render/sandbox-policy.ts'

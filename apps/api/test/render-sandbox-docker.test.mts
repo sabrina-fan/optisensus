@@ -6,6 +6,7 @@ import { openSandboxPage, evaluatePage, type SandboxChromium } from '../src/rend
 import { probeMediaFile } from '../src/render/media.ts'
 import { runSandboxCommand } from '../src/render/process.ts'
 import { createSandboxJob } from '../src/render/sandbox-runtime.ts'
+import type { SandboxRuntimeConfig } from '../src/render/sandbox-config.ts'
 import { cleanupSandboxScratch, createSandboxScratch } from '../src/render/scratch.ts'
 import { expectRenderRejection } from './support/render-fixtures.mts'
 import {
@@ -34,8 +35,9 @@ const PROBE_SCRIPT = [
   'echo "secret=$(env | grep -c OPTISENSUS_HOST_SECRET_PROBE || true)"',
 ].join('; ')
 
-function assertHardConstraints(out: string, secret: string): void {
-  assert.match(out, /uid=65534 gid=65534/u)
+function assertHardConstraints(out: string, secret: string, config: SandboxRuntimeConfig): void {
+  assert.match(out, new RegExp(`uid=${config.uid} gid=${config.gid}`, 'u'))
+  assert.ok(config.uid > 0 && config.gid > 0)
   assert.match(out, /work=frames,input,output,profile,stage,work,/u)
   assert.match(out, /tmp=writable/u)
   assert.match(out, /rootfs=readonly/u)
@@ -128,7 +130,7 @@ test('容器沙箱：FFmpeg 固定版本、硬约束与宿主凭据隔离', dock
     delete process.env.OPTISENSUS_HOST_SECRET_PROBE
   })
   const out = await runShellProbe(job, env)
-  assertHardConstraints(out, secret)
+  assertHardConstraints(out, secret, config)
   assert.match(await versionOf(job, 'ffmpeg', env), /^ffmpeg version 8\.0\.1-3ubuntu2 /u)
   assert.match(await versionOf(job, 'ffprobe', env), /^ffprobe version 8\.0\.1-3ubuntu2 /u)
   await assertContainerEncode(job, scratch.outputDir, env)

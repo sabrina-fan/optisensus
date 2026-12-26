@@ -204,8 +204,8 @@ function envInput(): TaskEnvInput {
   return {
     runtimeEnv: ctx.space.runtimeEnv,
     simulatorUrl: ctx.simulator.url,
-    // 测试 API 使用受控本机沙箱；生产 NODE_ENV 的 fail-closed 由 render-runtime 测试覆盖。
-    extraEnv: { NODE_ENV: 'test', ...ctx.extraEnv },
+    // 测试 API 显式启用受控本机沙箱；生产 NODE_ENV 与未配置驱动的 fail-closed 由 render-runtime 测试覆盖。
+    extraEnv: { NODE_ENV: 'test', OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local', ...ctx.extraEnv },
   }
 }
 

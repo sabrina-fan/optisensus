@@ -3,6 +3,8 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
+
+process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = 'local'
 import { runSandboxCommand } from '../src/render/process.ts'
 import { expectRenderRejection, tempDir } from './support/render-fixtures.mts'
 

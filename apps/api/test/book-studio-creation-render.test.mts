@@ -3,9 +3,12 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+
 import type { FreeSandboxInput } from '../src/render/free-sandbox.ts'
 import { syntheticSpeechWav } from './support/book-studio-fixture.mts'
 import { chromiumPathForTests } from './support/hypit-fixtures.mts'
+
+process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = 'local'
 
 type RenderFreeSandbox = (
   input: FreeSandboxInput,

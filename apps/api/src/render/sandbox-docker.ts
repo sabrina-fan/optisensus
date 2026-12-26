@@ -1,11 +1,14 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { chmod, lstat, readdir } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import {
   CONTAINER_SANDBOX_ENV,
+  SANDBOX_CONTAINER_LABEL,
+  SANDBOX_JOB_LABEL_PREFIX,
   SANDBOX_LIMITS,
   containerToolCommand,
+  defaultSandboxIdentity,
+  type SandboxIdentity,
   type SandboxRuntimeConfig,
   type SandboxToolRole,
 } from './sandbox-config.ts'
@@ -17,15 +20,31 @@ import {
   type Capture,
 } from './sandbox-capture.ts'
 import { RenderError, renderFail } from './errors.ts'
+import { dockerCliArgs, dockerCliEnv, forceRemoveContainer } from './sandbox-cli.ts'
+import {
+  assertHostDiskCapacity,
+  createSandboxDiskGuard,
+  writableMountRoots,
+  type SandboxDiskGuard,
+  type SandboxDiskOptions,
+} from './sandbox-disk.ts'
+import { prepareDockerMounts } from './sandbox-mounts.ts'
+import {
+  registerActiveSandboxContainer,
+  releaseActiveSandboxContainer,
+  scheduleSandboxOrphanReap,
+} from './sandbox-reaper.ts'
 import type { SandboxCommandInput, SandboxCommandResult, SandboxMount } from './sandbox-types.ts'
 
-export const SANDBOX_CONTAINER_LABEL = 'optisensus.render.sandbox=1'
-export const SANDBOX_JOB_LABEL_PREFIX = 'optisensus.render.job='
-const SANDBOX_USER = '65534:65534'
-const TMPFS_SPEC = '/tmp:rw,noexec,nosuid,nodev,size=64m'
+export { SANDBOX_CONTAINER_LABEL, SANDBOX_JOB_LABEL_PREFIX } from './sandbox-config.ts'
+export { dockerCliArgs, dockerCliEnv, forceRemoveContainer } from './sandbox-cli.ts'
+export { prepareDockerMounts } from './sandbox-mounts.ts'
+
 const MOUNT_PATH_FORBIDDEN = /[:\n\r\0]/u
 const CONTAINER_NAME_PATTERN = /^optisensus-render-[0-9a-z-]+$/u
 const SANDBOX_DRIVER_UNAVAILABLE = 'SANDBOX_DRIVER:docker'
+const MIB = 1024 * 1024
+const MAX_ID = 2_147_483_647
 
 export type DockerSandboxRunOptions = {
   image: string
@@ -35,6 +54,15 @@ export type DockerSandboxRunOptions = {
   stdin?: boolean
   workdir?: string
   labels?: readonly string[]
+  uid?: number
+  gid?: number
+}
+
+type DockerJob = {
+  readonly config: SandboxRuntimeConfig
+  readonly mounts: readonly SandboxMount[]
+  readonly id: string
+  readonly disk?: SandboxDiskOptions
 }
 
 function assertContainerMount(mount: SandboxMount): string[] {
@@ -55,8 +83,25 @@ function assertContainerMount(mount: SandboxMount): string[] {
   return ['-v', `${mount.hostPath}:${mount.sandboxPath}:${mount.readOnly ? 'ro' : 'rw'}`]
 }
 
+function dockerIdentity(options: Pick<DockerSandboxRunOptions, 'uid' | 'gid'>): SandboxIdentity {
+  const fallback = defaultSandboxIdentity()
+  const identity = { uid: options.uid ?? fallback.uid, gid: options.gid ?? fallback.gid }
+  for (const id of [identity.uid, identity.gid]) {
+    if (!Number.isSafeInteger(id) || id <= 0 || id > MAX_ID) {
+      renderFail('RENDER_SANDBOX_UNAVAILABLE', '沙箱容器身份必须为非 root UID/GID', 'CONFIG:SANDBOX_IDENTITY')
+    }
+  }
+  return identity
+}
+
+function tmpfsSpec(): string {
+  const size = Math.round(SANDBOX_LIMITS.tmpfsBytes / MIB)
+  return `/tmp:rw,noexec,nosuid,nodev,size=${size}m`
+}
+
 export function dockerSandboxRunArgs(options: DockerSandboxRunOptions): string[] {
-  const memory = `${Math.round(SANDBOX_LIMITS.memoryBytes / (1024 * 1024))}m`
+  const memory = `${Math.round(SANDBOX_LIMITS.memoryBytes / MIB)}m`
+  const identity = dockerIdentity(options)
   const args = ['run', '--rm', '--pull=never']
   if (options.containerName !== undefined) {
     if (!CONTAINER_NAME_PATTERN.test(options.containerName)) {
@@ -80,10 +125,10 @@ export function dockerSandboxRunArgs(options: DockerSandboxRunOptions): string[]
     '--cpus',
     String(SANDBOX_LIMITS.cpus),
     '--user',
-    SANDBOX_USER,
+    `${identity.uid}:${identity.gid}`,
   )
   for (const mount of options.mounts) args.push(...assertContainerMount(mount))
-  args.push('--tmpfs', TMPFS_SPEC)
+  args.push('--tmpfs', tmpfsSpec())
   if (options.workdir !== undefined) args.push('--workdir', options.workdir)
   for (const label of options.labels ?? []) args.push('--label', label)
   for (const [key, value] of Object.entries(CONTAINER_SANDBOX_ENV)) {
@@ -95,114 +140,6 @@ export function dockerSandboxRunArgs(options: DockerSandboxRunOptions): string[]
 
 export function createContainerName(jobId: string): string {
   return `optisensus-render-${jobId}-${randomBytes(4).toString('hex')}`
-}
-
-export function dockerCliArgs(config: SandboxRuntimeConfig, args: readonly string[]): string[] {
-  return config.dockerContext === undefined ? [...args] : ['--context', config.dockerContext, ...args]
-}
-
-export function dockerCliEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {
-    NODE_ENV: process.env.NODE_ENV ?? 'production',
-    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
-  }
-  for (const key of ['HOME', 'DOCKER_CONFIG', 'DOCKER_HOST', 'XDG_RUNTIME_DIR', 'TMPDIR'] as const) {
-    const value = process.env[key]
-    if (value !== undefined) env[key] = value
-  }
-  return env
-}
-
-async function ensureDirectoryAccessible(dir: string, readOnly: boolean): Promise<void> {
-  const entries = await readdir(dir, { withFileTypes: true })
-  await chmod(dir, readOnly ? 0o755 : 0o777)
-  for (const entry of entries) {
-    if (entry.isSymbolicLink()) continue
-    const child = join(dir, entry.name)
-    if (entry.isDirectory()) {
-      await ensureDirectoryAccessible(child, readOnly)
-      continue
-    }
-    if (!entry.isFile()) continue
-    const info = await lstat(child)
-    if ((info.mode & 0o004) === 0) await chmod(child, (info.mode & 0o777) | 0o044)
-  }
-}
-
-async function prepareMount(mount: SandboxMount): Promise<void> {
-  const info = await lstat(mount.hostPath).catch(() => undefined)
-  if (info === undefined || !info.isDirectory()) {
-    renderFail('RENDER_SANDBOX_UNAVAILABLE', '沙箱挂载目录不可用', `MOUNT:${mount.hostPath}`)
-  }
-  await ensureDirectoryAccessible(mount.hostPath, mount.readOnly)
-}
-
-export async function prepareDockerMounts(mounts: readonly SandboxMount[]): Promise<void> {
-  for (const mount of mounts) await prepareMount(mount)
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-type QuietResult = { code: number | null; stdout: string; stderr: string }
-
-function runDockerQuiet(
-  config: SandboxRuntimeConfig,
-  args: readonly string[],
-  timeoutMs: number,
-): Promise<QuietResult> {
-  return new Promise<QuietResult>((resolve) => {
-    let child: ChildProcess
-    try {
-      child = spawn(config.dockerBin, dockerCliArgs(config, args), {
-        env: dockerCliEnv(),
-        stdio: ['ignore', 'pipe', 'pipe'],
-        detached: process.platform !== 'win32',
-      })
-    } catch (error) {
-      resolve({ code: null, stdout: '', stderr: error instanceof Error ? error.message : String(error) })
-      return
-    }
-    let stdout = ''
-    let stderr = ''
-    let settled = false
-    const timer = setTimeout(() => terminateProcessTree(child), timeoutMs)
-    child.stdout?.on('data', (chunk: Buffer) => {
-      stdout += chunk.toString('utf8')
-    })
-    child.stderr?.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8')
-    })
-    child.on('error', (error) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      resolve({ code: null, stdout, stderr: error.message })
-    })
-    child.on('close', (code) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      resolve({ code, stdout, stderr })
-    })
-  })
-}
-
-export async function forceRemoveContainer(
-  config: SandboxRuntimeConfig,
-  containerName: string,
-  verify: boolean,
-): Promise<void> {
-  const deadline = Date.now() + (verify ? 4_000 : 1_500)
-  for (;;) {
-    await runDockerQuiet(config, ['rm', '-f', containerName], 1_500)
-    if (!verify) return
-    const inspect = await runDockerQuiet(config, ['container', 'inspect', containerName], 1_200)
-    if (inspect.code !== 0) return
-    if (Date.now() >= deadline) return
-    await delay(50)
-  }
 }
 
 const SHELL_COMMANDS: ReadonlySet<string> = new Set(['sh', 'bash', '/bin/sh', '/bin/bash'])
@@ -284,11 +221,7 @@ type RunningDocker = {
 }
 
 function dockerRunArgs(
-  job: {
-    readonly config: SandboxRuntimeConfig
-    readonly mounts: readonly SandboxMount[]
-    readonly id: string
-  },
+  job: DockerJob,
   options: SandboxCommandInput,
   mappedArgs: readonly string[],
   containerName: string,
@@ -311,21 +244,20 @@ function dockerRunArgs(
       containerName,
       workdir: '/tmp',
       labels: [SANDBOX_CONTAINER_LABEL, `${SANDBOX_JOB_LABEL_PREFIX}${job.id}`],
+      uid: config.uid,
+      gid: config.gid,
     }),
   )
 }
 
 async function startDockerCommand(
-  job: {
-    readonly config: SandboxRuntimeConfig
-    readonly mounts: readonly SandboxMount[]
-    readonly id: string
-  },
+  job: DockerJob,
   options: SandboxCommandInput,
   mappedArgs: readonly string[],
   cap: number,
 ): Promise<RunningDocker> {
   await prepareDockerMounts(job.mounts)
+  await assertHostDiskCapacity(job.mounts, job.disk)
   const containerName = createContainerName(job.id)
   const args = dockerRunArgs(job, options, mappedArgs, containerName)
   const capture = emptyCapture()
@@ -348,6 +280,7 @@ async function startDockerCommand(
   child.on('error', (error) => {
     capture.spawnError = error
   })
+  registerActiveSandboxContainer(containerName, job.id)
   return {
     child,
     containerName,
@@ -360,19 +293,60 @@ async function startDockerCommand(
   }
 }
 
+type DockerCompletion = {
+  job: DockerJob
+  options: SandboxCommandInput
+  running: RunningDocker
+  code: number | null
+  guard: SandboxDiskGuard
+}
+
+async function completeDockerRun(completion: DockerCompletion): Promise<SandboxCommandResult> {
+  const { job, options, running, code, guard } = completion
+  await guard.stop().catch(() => undefined)
+  await forceRemoveContainer(job.config, running.containerName, running.needsVerifiedCleanup()).catch(
+    () => undefined,
+  )
+  releaseActiveSandboxContainer(running.containerName)
+  scheduleSandboxOrphanReap(job.config)
+  const capture = running.capture
+  if (capture.spawnError !== undefined || capture.timedOut || capture.exceeded) {
+    throw dockerFailure(options, capture, code)
+  }
+  const diskError = guard.failure()
+  if (diskError !== undefined) throw diskError
+  if (code !== 0) throw dockerFailure(options, capture, code)
+  return {
+    stdout: Buffer.concat(capture.chunks),
+    stderr: capture.stderr.trim(),
+    exitCode: 0,
+  }
+}
+
+function startDockerGuard(
+  job: DockerJob,
+  options: SandboxCommandInput,
+  running: RunningDocker,
+): SandboxDiskGuard {
+  const guard = createSandboxDiskGuard({
+    roots: writableMountRoots(job.mounts),
+    options: job.disk,
+    failureCode: options.failureCode,
+    onExceeded: () => running.kill(),
+  })
+  running.child.once('spawn', () => guard.start())
+  return guard
+}
+
 export async function runDockerCommand(
-  job: {
-    readonly config: SandboxRuntimeConfig
-    readonly mounts: readonly SandboxMount[]
-    readonly id: string
-  },
+  job: DockerJob,
   options: SandboxCommandInput,
   mappedArgs: readonly string[],
   cap: number = DEFAULT_MAX_OUTPUT_BYTES,
 ): Promise<SandboxCommandResult> {
   const running = await startDockerCommand(job, options, mappedArgs, cap)
-  const { config } = job
   return new Promise<SandboxCommandResult>((resolve, reject) => {
+    const guard = startDockerGuard(job, options, running)
     const timer = setTimeout(() => {
       running.capture.timedOut = true
       running.kill()
@@ -382,20 +356,7 @@ export async function runDockerCommand(
       running.capture.settled = true
       clearTimeout(timer)
       if (signal !== null) running.markNeedsCleanup()
-      void forceRemoveContainer(config, running.containerName, running.needsVerifiedCleanup())
-        .catch(() => undefined)
-        .then(() => {
-          const capture = running.capture
-          if (capture.spawnError !== undefined || capture.timedOut || capture.exceeded || code !== 0) {
-            reject(dockerFailure(options, capture, code))
-            return
-          }
-          resolve({
-            stdout: Buffer.concat(capture.chunks),
-            stderr: capture.stderr.trim(),
-            exitCode: 0,
-          })
-        })
+      void completeDockerRun({ job, options, running, code, guard }).then(resolve, reject)
     })
   })
 }

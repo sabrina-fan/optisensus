@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
+
+process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = 'local'
 import { probeMedia, type MediaContext } from '../src/popost/media-run.ts'
 import { resolveTools } from '../src/render/engine-support.ts'
 import { buildSandboxEnv } from '../src/render/sandbox-policy.ts'

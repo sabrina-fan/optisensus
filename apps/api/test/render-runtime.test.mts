@@ -69,12 +69,23 @@ test('生产环境未配置真实沙箱运行时必须 fail closed', () => {
   )
 })
 
-test('非生产测试路径与显式 Docker 配置可解析且不写死本机路径', () => {
-  const local = resolveSandboxRuntimeConfig({ NODE_ENV: 'test' })
+test('非生产未显式配置驱动时拒绝回退宿主机，仅显式 local 才允许本地执行', () => {
+  expectRenderError(
+    () => resolveSandboxRuntimeConfig({ NODE_ENV: 'test' }),
+    'RENDER_SANDBOX_UNAVAILABLE',
+    'SANDBOX_DRIVER:explicit-driver-required',
+  )
+  expectRenderError(
+    () => resolveSandboxRuntimeConfig({}),
+    'RENDER_SANDBOX_UNAVAILABLE',
+    'SANDBOX_DRIVER:explicit-driver-required',
+  )
+  const local = resolveSandboxRuntimeConfig({
+    NODE_ENV: 'test',
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
+  })
   assert.equal(local.driver, 'local')
   assert.equal(local.image, undefined)
-  const testUnset = resolveSandboxRuntimeConfig({})
-  assert.equal(testUnset.driver, 'local')
 
   const docker = resolveSandboxRuntimeConfig({
     NODE_ENV: 'production',
@@ -117,6 +128,66 @@ test('非生产测试路径与显式 Docker 配置可解析且不写死本机路
   assert.equal(overridden.containerTools.chromium, '/opt/test/chromium')
   assert.equal(overridden.containerTools.ffmpeg, '/opt/test/ffmpeg')
   assert.equal(overridden.containerTools.ffprobe, '/opt/test/ffprobe')
+})
+
+test('沙箱容器身份可配置为非 root UID/GID 并拒绝非法值', () => {
+  const identity = resolveSandboxRuntimeConfig({
+    NODE_ENV: 'production',
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'docker',
+    OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
+    OPTISENSUS_RENDER_SANDBOX_UID: '12345',
+    OPTISENSUS_RENDER_SANDBOX_GID: '23456',
+  })
+  assert.equal(identity.uid, 12345)
+  assert.equal(identity.gid, 23456)
+  const defaults = resolveSandboxRuntimeConfig({
+    NODE_ENV: 'production',
+    OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
+  })
+  assert.ok(defaults.uid > 0 && defaults.gid > 0)
+  for (const bad of ['0', '-1', 'abc', '123abc', '']) {
+    expectRenderError(
+      () =>
+        resolveSandboxRuntimeConfig({
+          NODE_ENV: 'production',
+          OPTISENSUS_RENDER_SANDBOX_DRIVER: 'docker',
+          OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
+          OPTISENSUS_RENDER_SANDBOX_UID: bad,
+        }),
+      'RENDER_SANDBOX_UNAVAILABLE',
+      'CONFIG:OPTISENSUS_RENDER_SANDBOX_UID',
+    )
+  }
+  expectRenderError(
+    () =>
+      resolveSandboxRuntimeConfig({
+        NODE_ENV: 'production',
+        OPTISENSUS_RENDER_SANDBOX_DRIVER: 'docker',
+        OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
+        OPTISENSUS_RENDER_SANDBOX_GID: '0',
+      }),
+    'RENDER_SANDBOX_UNAVAILABLE',
+    'CONFIG:OPTISENSUS_RENDER_SANDBOX_GID',
+  )
+})
+
+test('非生产未显式配置驱动时命令与渲染均拒绝宿主机执行', async (t) => {
+  const dir = await tempDir(t, 'render-runtime-nonprod-closed-')
+  const marker = join(dir, 'host-command-ran')
+  await withRuntimeEnv(cleanRuntimeEnv({ NODE_ENV: 'test' }), async () => {
+    await expectRenderRejection(
+      runSandboxCommand({
+        command: '/bin/sh',
+        args: ['-c', `echo ran > ${marker}`],
+        env: cleanChildEnv(),
+        timeoutMs: 5_000,
+        label: '非生产未配置沙箱命令',
+      }),
+      'RENDER_SANDBOX_UNAVAILABLE',
+      'SANDBOX_DRIVER:explicit-driver-required',
+    )
+  })
+  assert.equal(existsSync(marker), false)
 })
 
 test('生产环境无运行时配置时拒绝在宿主机启动命令与渲染', async (t) => {

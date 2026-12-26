@@ -23,7 +23,10 @@ type CliResult = {
 }
 
 function runCli(args: readonly string[], envOverrides: Record<string, string | undefined> = {}): CliResult {
-  const env: NodeJS.ProcessEnv = { ...process.env }
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
+  }
   delete env.OPTISENSUS_RENDER_APPROVALS
   for (const [key, value] of Object.entries(envOverrides)) {
     if (value === undefined) delete env[key]

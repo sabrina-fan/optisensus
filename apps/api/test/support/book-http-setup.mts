@@ -50,8 +50,9 @@ function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
   return {
     ...process.env,
     ...env,
-    // 测试 API 使用受控本机沙箱；生产 NODE_ENV 的 fail-closed 由 render-runtime 测试覆盖。
+    // 测试 API 显式启用受控本机沙箱；生产 NODE_ENV 与未配置驱动的 fail-closed 由 render-runtime 测试覆盖。
     NODE_ENV: 'test',
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     OPTISENSUS_SESSION_SECRET: sessionSecret,

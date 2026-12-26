@@ -2,6 +2,13 @@ import type { CdpClient } from '../hypit/cdp.ts'
 import type { RenderErrorCode } from './errors.ts'
 import type { SandboxRuntimeConfig, SandboxToolRole } from './sandbox-config.ts'
 
+export type SandboxDiskOptions = {
+  directoryBytes?: (roots: readonly string[]) => Promise<number>
+  availableBytes?: (path: string) => Promise<number>
+  limitBytes?: number
+  intervalMs?: number
+}
+
 export type SandboxMount = {
   hostPath: string
   sandboxPath: string
@@ -67,6 +74,7 @@ export type SandboxJob = {
   readonly config: SandboxRuntimeConfig
   readonly mounts: readonly SandboxMount[]
   readonly id: string
+  readonly disk?: SandboxDiskOptions
   mapPath(hostPath: string, label?: string): string
   mapArgs(args: readonly string[]): string[]
   runCommand(options: SandboxCommandInput): Promise<SandboxCommandResult>

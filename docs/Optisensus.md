@@ -519,7 +519,7 @@ Linux 按队列并发、内存与临时盘余量控制负载，从单重任务�
 
 **软件准备**　按 [Hypit 开发指南](https://hypit.ai/guide/develop/)和[构建流程](https://github.com/hypit-ai/hypit/blob/main/docs/quickstart/run.md)从获准上游独立构建并锁定版本。参考包 `@hypit/hypit 0.3.8` 要求 Node.js ≥ 22.15.0，含工作区依赖。禁止直接复制桌面快照。预装 [Linux 版 FFmpeg 与 FFprobe](https://ffmpeg.org/download.html)、所需编解码器、[无头 Chromium](https://developer.chrome.com/docs/chromium/headless)、[系统依赖](https://pptr.dev/troubleshooting)和中文字体。
 
-**执行流程**　[SVML](https://hypit.ai/overview/) 描述视频内容，实际耗时取决于计划调用的工具。联网下载和云模型调用由有权限的独立 Worker 完成，核对预算并固化输入。纯渲染阶段使用非 root、无网、无凭据的沙箱，只读本次输入；Docker 驱动下 Chromium 使用 `--no-sandbox`，由容器作为隔离边界，并保留 CDP 外链拦截。容器 `/tmp` 为 64MiB、输入输出经宿主 bind mount 挂载，宿主目录权限会在启动前调整，详见下表。超时后由父进程终止进程树并清理容器。禁止传入用户浏览器资料或模型密钥。基础媒体处理可先用 CPU，无需为此部署 AI 模型。
+**执行流程**　[SVML](https://hypit.ai/overview/) 描述视频内容，实际耗时取决于计划调用的工具。联网下载和云模型调用由有权限的独立 Worker 完成，核对预算并固化输入。纯渲染阶段使用非 root、无网、无凭据的沙箱，只读本次输入；Docker 驱动下 Chromium 使用 `--no-sandbox`，由容器作为隔离边界，并保留 CDP 外链拦截。容器 `/tmp` 为 512MiB tmpfs、输入输出经宿主 bind mount 挂载，宿主目录权限在启动前收敛为属主最小权限（目录 0700，文件仅保留属主可读/可写位，跳过符号链接），宿主输出目录在执行前检查可用空间并在执行中按有界间隔采样容量，详见下表。超时后由父进程终止进程树并清理容器。禁止传入用户浏览器资料或模型密钥。基础媒体处理可先用 CPU，无需为此部署 AI 模型。
 
 **同机验证**　可与中台在同一 Linux 主机分进程部署，重任务共用整机配额。现有中台主机容量尚未验证。按[渲染测试指南](https://hypit.ai/guide/testing/)用短片、长片和 4K 样片与原版对照，记录帧数、时间戳、字幕、音画同步及取消恢复结果。按第 17 章测吞吐、CPU、峰值内存、临时盘、排队时间与 API P95。短任务和 API 达到约定目标后再提高并发，资源不足时将重任务迁至独立节点。
 
@@ -562,7 +562,7 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 | 本机模型与 GPU | 授权云推理、异步查单、业务侧轨迹计算 | 数据授权、帧数、连续性、取消和费用对账 |
 | Windows 语音包、繁简转换、系统 API 与字体 | 固定 Linux 镜像、可授权字体、统一 TTS 适配器、内置 OpenCC、POSIX 与容器资源限制 | 必查项：① 即梦 `speech_review.py`/`transcription.py` 依赖 Windows `LCMapStringEx` 转繁简（Linux 静默失效）改 OpenCC；② Popost `voice.ps1` PowerShell TTS 改 MP-005/006 TTS；③ CY `book_footage.py` 文件属性、`book_batch.py` `GlobalMemoryStatusEx` 改容器内存限制、`book_free.py` 去除无条件 `CREATE_NO_WINDOW` |
 | 本地密钥、DPAPI、Cookie 与供应商配置 | 服务端模型凭据归 KMS，禁止向浏览器暴露供应商密钥 | 权限隔离、轮换、撤销和敏感日志脱敏 |
-| 本地执行代码、Codex Shell 与工程模板 | 全面废弃服务端 Codex `shell_tool` 与任意源码写权限（原 CY `mxc` 沙箱仅 Windows 有效）。统一收口为声明式配方补丁 + CY-012 白名单 AST 纯片段；控制壳 `render-worker` 拉起一次性 `render-sandbox` 执行打包与渲染 | 当前沙箱为 Docker（`apps/api/src/render/sandbox-docker.ts`、`sandbox-config.ts`）：`--network=none`、`--read-only`、`--cap-drop=ALL`、`--security-opt no-new-privileges`、`--user 65534:65534`、`--pids-limit 256`、`--memory 1024m --memory-swap 1024m`、`--cpus 1`，环境变量仅保留 PATH/LANG/LC_ALL/TMPDIR/HOME/XDG_*/NODE_ENV 白名单，清空平台凭据；`/tmp` 为 `--tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m`（64MiB）；输入/输出经宿主 bind mount 挂到 `/work/...`（只读或读写），宿主目录须预先存在，启动前会调整宿主目录权限（只读目录 0755、可写目录 0777、补文件 world-read）；120 秒墙钟超时由父进程终止进程树，未使用 `--ulimit`；`tempDiskBytes`（1GiB）当前仅参与队列资源预留，不硬限制容器磁盘。保留 CDP 外链拦截，异常退出清理容器 |
+| 本地执行代码、Codex Shell 与工程模板 | 全面废弃服务端 Codex `shell_tool` 与任意源码写权限（原 CY `mxc` 沙箱仅 Windows 有效）。统一收口为声明式配方补丁 + CY-012 白名单 AST 纯片段；目标架构由 `render-worker` 控制壳拉起一次性 `render-sandbox` 执行打包与渲染，**当前 Docker 驱动仍在 `apps/api` 进程内**（`apps/api/src/render/sandbox-docker.ts`、`sandbox-config.ts`、`sandbox-mounts.ts`、`sandbox-disk.ts`、`sandbox-reaper.ts`），进程、队列与部署边界尚未拆分 | 当前 Docker 参数：`--network=none`、`--read-only`、`--cap-drop=ALL`、`--security-opt no-new-privileges`、`--pids-limit 256`、`--memory 1024m --memory-swap 1024m`、`--cpus 1`；非 root 身份默认取宿主进程 UID/GID（无法取得时回退 65534），可由 `OPTISENSUS_RENDER_SANDBOX_UID`/`OPTISENSUS_RENDER_SANDBOX_GID` 覆盖，0 或非法值配置失败；环境变量仅保留 PATH/LANG/LC_ALL/TMPDIR/HOME/XDG_*/NODE_ENV 白名单，清空平台凭据；`/tmp` 为 `--tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m`（由 `SANDBOX_LIMITS.tmpfsBytes` 集中派生，512MiB）；输入/输出经宿主 bind mount 挂到 `/work/...`（只读或读写），宿主目录须预先存在，启动前将目录收敛为 0700、文件仅保留/补齐属主读写位，遇到符号链接跳过且不改链接目标，自定义 UID/GID 时须由部署保证宿主暂存目录归属该身份；仅显式 `OPTISENSUS_RENDER_SANDBOX_DRIVER=docker` 或配置镜像时启用 Docker，`local` 仅非生产且显式配置 `OPTISENSUS_RENDER_SANDBOX_DRIVER=local` 才允许，生产与未配置均拒绝且不隐式回退宿主机；120 秒墙钟超时由父进程终止进程树，未使用 `--ulimit`；`tempDiskBytes`（1GiB）既参与队列预留，也用于宿主可写挂载根的执行前可用空间预检和执行中按 `SANDBOX_LIMITS.diskCheckIntervalMs`（250ms）有界间隔采样目录总字节，达到上限或采样异常时立即终止容器并返回 `RENDER_FAILED`/`TEMP_DISK_INSUFFICIENT`（清理文件后按实际占用判定，不保留历史误报）；容器 `/tmp` 另有 512MiB tmpfs 限制，宿主目录保护是按间隔轮询的估计值，不是内核硬配额；保留 CDP 外链拦截，异常退出清理容器；启动和每次命令/流结束后通过 `scheduleSandboxOrphanReap` 非阻塞回收，仅清理带本系统 sandbox/job 标签、超过宽限期且不在当前进程活跃登记表中的 exited/dead 或 running 容器，活跃登记为进程内状态，多副本与跨进程回收仍待 `render-worker` 拆分 |
 
 ### 账号、隐私与授权
 
@@ -979,10 +979,10 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 | 关注点 | 初期做法 | 上线前验证 |
 |---|---|---|
-| 资源隔离 | 为 API、数据库与系统预留固定 CPU/内存；长渲染从单并发开始；Docker 沙箱按 `--cpus 1`、`--memory 1024m`、`--pids-limit 256` 限制并设 120 秒父进程超时；`/tmp` 为 64MiB tmpfs；`tempDiskBytes` 当前仅用于队列资源预留，不是容器磁盘硬限制；云推理按供应商限制并发 | 同时上传（直传 COS）、预览、30 条图书批渲染、深度捕捉和查进度，记录 API P95 延迟、排队时间、容器内存与宿主资源占用（macOS 无 cgroups RSS 采样）、显存、CAS 命中率与临时盘余量 |
+| 资源隔离 | 为 API、数据库与系统预留固定 CPU/内存；长渲染从单并发开始；Docker 沙箱按 `--cpus 1`、`--memory 1024m`、`--pids-limit 256` 限制并设 120 秒父进程超时；`/tmp` 为 512MiB tmpfs；宿主可写挂载根按 `tempDiskBytes`（1GiB）执行前预检可用空间并按 250ms 间隔采样，超限即终止容器（轮询保护，非内核磁盘硬配额）；云推理按供应商限制并发 | 同时上传（直传 COS）、预览、30 条图书批渲染、深度捕捉和查进度，记录 API P95 延迟、排队时间、容器内存与宿主资源占用（macOS 无 cgroups RSS 采样）、显存、CAS 命中率与临时盘余量 |
 | 云服务与 Linux 兼容性 | 核对云推理接口、数据授权、中文字体、OpenCC、TTS 适配器与 FFmpeg 编解码器 | 核对帧数、时长、抽帧、口播繁简复核与耗时，必需输出不达标则阻塞发布 |
-| 持久化与非持久盘 | 业务数据全落云托管 PostgreSQL，媒体全落腾讯云 COS；Linux 执行节点磁盘仅作只读 CAS 缓存（硬链接映入作业目录）与临时目录，作业前按 `tempDiskBytes` 预留队列资源配额（当前不硬限制容器磁盘） | 在隔离副本中丢弃临时卷并重建，验证历史工程与素材仍可正常打开。模拟临时盘满时新大任务排队 |
-| 网络与沙箱隔离 | 仅经 Nginx 暴露 Web 与 API；数据库与内部 Worker 置于内部网络；`render-sandbox` 强制 `--network=none`、只读 rootfs、`--cap-drop=ALL`、`no-new-privileges` 与零平台环境变量；平台登录会话按用户隔离 | 验证跨租户、同空间跨工作台（403）、恶意 TSX 读环境变量/访内网/读其他作业目录全部被拦截 |
+| 持久化与非持久盘 | 业务数据全落云托管 PostgreSQL，媒体全落腾讯云 COS；Linux 执行节点磁盘仅作只读 CAS 缓存（硬链接映入作业目录）与临时目录，作业前按 `tempDiskBytes` 预留队列资源配额；执行前检查宿主可写挂载可用空间，执行中按有界间隔采样输出与临时根目录字节，达到 `tempDiskBytes` 即终止容器并返回 `TEMP_DISK_INSUFFICIENT`（轮询保护，不是内核磁盘硬配额；容器 `/tmp` 另有 512MiB tmpfs 上限） | 在隔离副本中丢弃临时卷并重建，验证历史工程与素材仍可正常打开。模拟临时盘满时新大任务排队 |
+| 网络与沙箱隔离 | 仅经 Nginx 暴露 Web 与 API；数据库与内部 Worker 置于内部网络；`render-sandbox` 强制 `--network=none`、只读 rootfs、`--cap-drop=ALL`、`no-new-privileges`、非 root UID/GID、属主最小挂载权限与零平台环境变量；孤儿容器按标签、宽限期与活跃登记回收；平台登录会话按用户隔离 | 验证跨租户、同空间跨工作台（403）、恶意 TSX 读环境变量/访内网/读其他作业目录全部被拦截 |
 | 故障恢复 | 依赖云库 PITR 与 COS 版本保护；Worker 按租约轮询 PostgreSQL `outbox` 与执行队列重建投递；Python 监管进程在心跳超时后自动强杀孤儿进程组 | 在隔离演练环境模拟整机失效并在替代主机重拉 Compose 连回云库与 COS，核对资产引用、审批、费用与在途作业恢复；演练 Worker 断连后无残留资源占用、无重复扣费 |
 
 增加计算节点前按片长、分辨率和并发测量成本。若已有服务受影响，先降低并发或停止联调执行器。专属重计算可迁到业务侧独立节点，共用能力继续使用原中台入口。只有可用性目标无法接受单点停机时，才评估多机冗余。

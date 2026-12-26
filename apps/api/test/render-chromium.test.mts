@@ -3,6 +3,8 @@ import { createServer } from 'node:http'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
+
+process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = 'local'
 import { buildCardHtml, escapeHtml, verifyRenderedFonts } from '../src/render/card-template.ts'
 import {
   evaluatePage,

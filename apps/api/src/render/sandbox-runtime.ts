@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { resolveSandboxRuntimeConfig, type SandboxRuntimeConfig } from './sandbox-config.ts'
 import { buildSandboxMounts, mapArgsToSandbox, mapHostPath } from './sandbox-job.ts'
 import { runSandboxCommandInJob } from './sandbox-command.ts'
+import type { SandboxDiskOptions } from './sandbox-disk.ts'
 import type { SandboxCommandInput, SandboxJob, SandboxMount } from './sandbox-types.ts'
 import type { SandboxScratch } from './scratch.ts'
 import { launchSandboxChromium } from './chromium.ts'
@@ -9,17 +10,24 @@ import { launchSandboxChromium } from './chromium.ts'
 export type SandboxJobOptions = {
   extraMounts?: readonly SandboxMount[]
   env?: NodeJS.ProcessEnv
+  disk?: SandboxDiskOptions
 }
 
 function jobId(): string {
   return randomBytes(8).toString('hex')
 }
 
-function buildJob(config: SandboxRuntimeConfig, mounts: readonly SandboxMount[], id: string): SandboxJob {
+function buildJob(
+  config: SandboxRuntimeConfig,
+  mounts: readonly SandboxMount[],
+  id: string,
+  disk?: SandboxDiskOptions,
+): SandboxJob {
   const job: SandboxJob = {
     config,
     mounts,
     id,
+    ...(disk === undefined ? {} : { disk }),
     mapPath(hostPath, label) {
       return mapHostPath(config, mounts, hostPath, label)
     },
@@ -39,7 +47,7 @@ function buildJob(config: SandboxRuntimeConfig, mounts: readonly SandboxMount[],
 export function createSandboxJob(scratch: SandboxScratch, options: SandboxJobOptions = {}): SandboxJob {
   const config = resolveSandboxRuntimeConfig(options.env ?? process.env)
   const mounts = buildSandboxMounts(scratch, options.extraMounts ?? [])
-  return buildJob(config, mounts, jobId())
+  return buildJob(config, mounts, jobId(), options.disk)
 }
 
 export function defaultSandboxJob(): SandboxJob {

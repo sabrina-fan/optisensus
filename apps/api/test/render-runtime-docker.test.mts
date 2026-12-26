@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { buildSandboxEnv, SANDBOX_ENV_ALLOWLIST } from '../src/render/sandbox-policy.ts'
+import { buildSandboxEnv, SANDBOX_ENV_ALLOWLIST, SANDBOX_LIMITS } from '../src/render/sandbox-policy.ts'
+import { resolveSandboxRuntimeConfig } from '../src/render/sandbox-config.ts'
 import { createSandboxJob } from '../src/render/sandbox-runtime.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../src/render/scratch.ts'
 import { expectRenderError, expectRenderRejection, tempDir } from './support/render-fixtures.mts'
@@ -59,6 +60,11 @@ async function runContainerFfmpeg(
 }
 
 function assertDockerFlags(runLine: string): void {
+  const identity = resolveSandboxRuntimeConfig({
+    NODE_ENV: 'production',
+    OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
+  })
+  const tmpfsMib = Math.round(SANDBOX_LIMITS.tmpfsBytes / (1024 * 1024))
   for (const flag of [
     '--rm',
     '--pull=never',
@@ -69,8 +75,8 @@ function assertDockerFlags(runLine: string): void {
     '--pids-limit 256',
     '--memory 1024m',
     '--cpus 1',
-    '--user 65534:65534',
-    '--tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m',
+    `--user ${identity.uid}:${identity.gid}`,
+    `--tmpfs /tmp:rw,noexec,nosuid,nodev,size=${tmpfsMib}m`,
     '--label optisensus.render.sandbox=1',
   ]) {
     assert.ok(runLine.includes(flag), `缺少约束 ${flag}：${runLine}`)
@@ -164,7 +170,8 @@ test('容器沙箱固定约束、最小挂载、路径映射与宿主凭据隔�
     const result = await runContainerFfmpeg(job, hostInput, env)
     assert.equal(result.stdout.toString('utf8'), 'fake-docker-ok')
     assert.equal(result.exitCode, 0)
-    assert.ok((statSync(hostInput).mode & 0o004) !== 0, '输入文件应对容器可读')
+    assert.equal(statSync(hostInput).mode & 0o077, 0, '输入文件不应向组或其他用户开放')
+    assert.ok((statSync(hostInput).mode & 0o400) !== 0, '输入文件应保留属主可读')
     assertDockerInvocation(script, scratch, job)
   })
   assertExtraMountMapping(scratch, dir)

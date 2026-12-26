@@ -14,6 +14,7 @@ import {
   SANDBOX_PROFILE,
   sandboxDockerArgs,
 } from '../src/render/sandbox-policy.ts'
+import { resolveSandboxRuntimeConfig } from '../src/render/sandbox-config.ts'
 import {
   assertPublishPath,
   cleanupSandboxScratch,
@@ -119,6 +120,10 @@ test('Docker 沙箱参数固定无网只读与最小挂载并拒绝可疑路径'
     outputDir: '/work/job/output',
     command: ['node', '/work/app/render.js'],
   })
+  const identity = resolveSandboxRuntimeConfig({
+    NODE_ENV: 'production',
+    OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
+  })
   assert.equal(args[0], 'run')
   assert.equal(args[1], '--rm')
   for (const flag of [
@@ -133,7 +138,7 @@ test('Docker 沙箱参数固定无网只读与最小挂载并拒绝可疑路径'
     '--cpus',
     String(SANDBOX_LIMITS.cpus),
     '--user',
-    '65534:65534',
+    `${identity.uid}:${identity.gid}`,
     '/work/job/input:/work/input:ro',
     '/work/job/output:/work/output:rw',
   ]) {

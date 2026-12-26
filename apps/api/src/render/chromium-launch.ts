@@ -108,6 +108,7 @@ async function browserVersion(client: CdpClient, timeoutMs: number): Promise<Chr
 }
 
 function spawnErrorFor(job: SandboxJob, error: unknown): RenderError {
+  if (error instanceof RenderError) return error
   const message = error instanceof Error ? error.message : String(error)
   if (job.config.driver === 'docker') {
     return new RenderError('RENDER_SANDBOX_UNAVAILABLE', '无法启动容器沙箱运行时', message)
@@ -189,6 +190,11 @@ async function attachPipe(state: PipeLaunchState): Promise<void> {
   }
   if (state.settled) return
   stream.child.once('exit', (code) => {
+    const failure = stream.failure()
+    if (failure !== undefined) {
+      failPipeLaunch(state, failure)
+      return
+    }
     failPipeLaunch(
       state,
       new RenderError(

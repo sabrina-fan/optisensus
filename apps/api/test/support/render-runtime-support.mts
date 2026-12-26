@@ -9,6 +9,8 @@ const SANDBOX_ENV_KEYS = [
   'OPTISENSUS_RENDER_SANDBOX_CHROMIUM_PATH',
   'OPTISENSUS_RENDER_SANDBOX_FFMPEG',
   'OPTISENSUS_RENDER_SANDBOX_FFPROBE',
+  'OPTISENSUS_RENDER_SANDBOX_UID',
+  'OPTISENSUS_RENDER_SANDBOX_GID',
 ] as const
 
 export function cleanRuntimeEnv(overrides: Record<string, string | undefined> = {}): {
@@ -23,6 +25,8 @@ export function cleanRuntimeEnv(overrides: Record<string, string | undefined> = 
     OPTISENSUS_RENDER_SANDBOX_CHROMIUM_PATH: undefined,
     OPTISENSUS_RENDER_SANDBOX_FFMPEG: undefined,
     OPTISENSUS_RENDER_SANDBOX_FFPROBE: undefined,
+    OPTISENSUS_RENDER_SANDBOX_UID: undefined,
+    OPTISENSUS_RENDER_SANDBOX_GID: undefined,
     ...overrides,
   }
   return env as { NODE_ENV: string | undefined } & Record<string, string | undefined>

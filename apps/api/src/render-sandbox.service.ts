@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, type OnApplicationBootstrap } from '@nestjs/common'
 import type { HttpResult } from './http-result.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 import { checkRenderFragment } from './render/ast.js'
@@ -14,6 +14,8 @@ import {
   RENDER_RECIPE_FORMAT,
 } from './render/recipe.js'
 import { buildSandboxPlan } from './render/sandbox-policy.js'
+import { resolveSandboxRuntimeConfig } from './render/sandbox-config.js'
+import { scheduleSandboxOrphanReap } from './render/sandbox-reaper.js'
 import { RENDER_FONT_MANIFEST, RENDER_TEMPLATES } from './render/templates.js'
 
 export type RenderSandboxRoute = {
@@ -33,8 +35,18 @@ type EnginesPayload = {
 }
 
 @Injectable()
-export class RenderSandboxService {
+export class RenderSandboxService implements OnApplicationBootstrap {
   constructor(@Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService) {}
+
+  onApplicationBootstrap(): void {
+    let config
+    try {
+      config = resolveSandboxRuntimeConfig()
+    } catch {
+      return
+    }
+    if (config.driver === 'docker') scheduleSandboxOrphanReap(config)
+  }
 
   private async authorize(route: RenderSandboxRoute, action: string): Promise<void> {
     await this.workbench.authorizeProject(

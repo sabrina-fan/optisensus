@@ -11,23 +11,39 @@ type SandboxContainerTools = {
   shell: string
 }
 
+export type SandboxIdentity = {
+  uid: number
+  gid: number
+}
+
 export type SandboxRuntimeConfig = {
   driver: SandboxDriver
   image?: string
   dockerContext?: string
   dockerBin: string
   containerTools: SandboxContainerTools
+  uid: number
+  gid: number
 }
 
 const DEFAULT_CONTAINER_CHROMIUM_PATH = '/opt/render-sandbox/bin/chromium'
+const MIB = 1024 * 1024
+const TEMP_DISK_BYTES = 1024 * MIB
+const TMPFS_BYTES = 512 * MIB
+const MAX_ID = 2_147_483_647
 
 export const SANDBOX_LIMITS = {
   cpus: 1,
-  memoryBytes: 1024 * 1024 * 1024,
+  memoryBytes: 1024 * MIB,
   pids: 256,
-  tempDiskBytes: 1024 * 1024 * 1024,
+  tempDiskBytes: TEMP_DISK_BYTES,
+  tmpfsBytes: TMPFS_BYTES,
   maxWallClockMs: 120_000,
+  diskCheckIntervalMs: 250,
 } as const
+
+export const SANDBOX_CONTAINER_LABEL = 'optisensus.render.sandbox=1'
+export const SANDBOX_JOB_LABEL_PREFIX = 'optisensus.render.job='
 
 export const CONTAINER_SANDBOX_ENV = {
   PATH: '/usr/bin:/bin',
@@ -43,6 +59,7 @@ export const CONTAINER_SANDBOX_ENV = {
 const IMAGE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/@:-]*$/u
 const CONTEXT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/u
 const COMMAND_PATTERN = /^[^\s\0]+$/u
+const ID_PATTERN = /^\d+$/u
 
 function nonEmpty(value: string | undefined): string | undefined {
   if (value === undefined) return undefined
@@ -84,6 +101,31 @@ function parseDockerBin(raw: string | undefined): string {
   return parseCommand(raw, 'docker', 'OPTISENSUS_RENDER_SANDBOX_DOCKER_BIN')
 }
 
+function processIdentityPart(getter: (() => number) | undefined): number {
+  const value = typeof getter === 'function' ? getter() : 65534
+  return Number.isInteger(value) && value > 0 && value <= MAX_ID ? value : 65534
+}
+
+export function defaultSandboxIdentity(): SandboxIdentity {
+  return {
+    uid: processIdentityPart(process.getuid),
+    gid: processIdentityPart(process.getgid),
+  }
+}
+
+function parseIdentityPart(raw: string | undefined, fallback: number, envKey: string): number {
+  if (raw === undefined) return fallback
+  const trimmed = raw.trim()
+  if (!ID_PATTERN.test(trimmed)) {
+    failConfig(`CONFIG:${envKey}`, '渲染沙箱容器身份配置不合法')
+  }
+  const value = Number(trimmed)
+  if (!Number.isSafeInteger(value) || value <= 0 || value > MAX_ID) {
+    failConfig(`CONFIG:${envKey}`, '渲染沙箱容器身份必须为非 root UID/GID')
+  }
+  return value
+}
+
 function containerTools(env: Record<string, string | undefined>): SandboxContainerTools {
   return {
     ffmpeg: parseCommand(env.OPTISENSUS_RENDER_SANDBOX_FFMPEG, 'ffmpeg', 'OPTISENSUS_RENDER_SANDBOX_FFMPEG'),
@@ -110,7 +152,7 @@ function parseDriver(raw: string | undefined): SandboxDriver | undefined {
   return value
 }
 
-function localConfig(): SandboxRuntimeConfig {
+function localConfig(identity: SandboxIdentity): SandboxRuntimeConfig {
   return {
     driver: 'local',
     dockerBin: 'docker',
@@ -120,6 +162,8 @@ function localConfig(): SandboxRuntimeConfig {
       chromium: DEFAULT_CONTAINER_CHROMIUM_PATH,
       shell: '/bin/sh',
     },
+    uid: identity.uid,
+    gid: identity.gid,
   }
 }
 
@@ -132,12 +176,17 @@ export function resolveSandboxRuntimeConfig(
   const dockerContext = parseContext(env.OPTISENSUS_RENDER_SANDBOX_DOCKER_CONTEXT)
   const dockerBin = parseDockerBin(env.OPTISENSUS_RENDER_SANDBOX_DOCKER_BIN)
   const tools = containerTools(env)
+  const defaults = defaultSandboxIdentity()
+  const identity: SandboxIdentity = {
+    uid: parseIdentityPart(env.OPTISENSUS_RENDER_SANDBOX_UID, defaults.uid, 'OPTISENSUS_RENDER_SANDBOX_UID'),
+    gid: parseIdentityPart(env.OPTISENSUS_RENDER_SANDBOX_GID, defaults.gid, 'OPTISENSUS_RENDER_SANDBOX_GID'),
+  }
   const effective = driver ?? (image === undefined ? undefined : 'docker')
   if (effective === 'local') {
     if (production) {
       failConfig('SANDBOX_DRIVER:local-forbidden-in-production', '生产环境禁止使用宿主机渲染沙箱')
     }
-    return localConfig()
+    return localConfig(identity)
   }
   if (effective === 'docker') {
     if (image === undefined) {
@@ -149,6 +198,8 @@ export function resolveSandboxRuntimeConfig(
       ...(dockerContext === undefined ? {} : { dockerContext }),
       dockerBin,
       containerTools: tools,
+      uid: identity.uid,
+      gid: identity.gid,
     }
   }
   if (production) {
@@ -157,7 +208,7 @@ export function resolveSandboxRuntimeConfig(
       '生产环境未配置真实渲染沙箱运行时，拒绝回退宿主机',
     )
   }
-  return localConfig()
+  return failConfig('SANDBOX_DRIVER:explicit-driver-required', '未显式配置渲染沙箱驱动，拒绝回退宿主机')
 }
 
 export function containerToolCommand(config: SandboxRuntimeConfig, role: SandboxToolRole): string {

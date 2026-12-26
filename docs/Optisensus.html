@@ -1212,7 +1212,7 @@ tc-agent-runtime/     平台工作区
 </tbody>
 </table>
 <p><strong>软件准备</strong>　按 <a href="https://hypit.ai/guide/develop/">Hypit 开发指南</a>和<a href="https://github.com/hypit-ai/hypit/blob/main/docs/quickstart/run.md">构建流程</a>从获准上游独立构建并锁定版本。参考包 <code>@hypit/hypit 0.3.8</code> 要求 Node.js ≥ 22.15.0，含工作区依赖。禁止直接复制桌面快照。预装 <a href="https://ffmpeg.org/download.html">Linux 版 FFmpeg 与 FFprobe</a>、所需编解码器、<a href="https://developer.chrome.com/docs/chromium/headless">无头 Chromium</a>、<a href="https://pptr.dev/troubleshooting">系统依赖</a>和中文字体。</p>
-<p><strong>执行流程</strong>　<a href="https://hypit.ai/overview/">SVML</a> 描述视频内容，实际耗时取决于计划调用的工具。联网下载和云模型调用由有权限的独立 Worker 完成，核对预算并固化输入。纯渲染阶段使用非 root、无网、无凭据的沙箱，只读本次输入；Docker 驱动下 Chromium 使用 <code>--no-sandbox</code>，由容器作为隔离边界，并保留 CDP 外链拦截。容器 <code>/tmp</code> 为 64MiB、输入输出经宿主 bind mount 挂载，宿主目录权限会在启动前调整，详见下表。超时后由父进程终止进程树并清理容器。禁止传入用户浏览器资料或模型密钥。基础媒体处理可先用 CPU，无需为此部署 AI 模型。</p>
+<p><strong>执行流程</strong>　<a href="https://hypit.ai/overview/">SVML</a> 描述视频内容，实际耗时取决于计划调用的工具。联网下载和云模型调用由有权限的独立 Worker 完成，核对预算并固化输入。纯渲染阶段使用非 root、无网、无凭据的沙箱，只读本次输入；Docker 驱动下 Chromium 使用 <code>--no-sandbox</code>，由容器作为隔离边界，并保留 CDP 外链拦截。容器 <code>/tmp</code> 为 512MiB tmpfs、输入输出经宿主 bind mount 挂载，宿主目录权限在启动前收敛为属主最小权限（目录 0700，文件仅保留属主可读/可写位，跳过符号链接），宿主输出目录在执行前检查可用空间并在执行中按有界间隔采样容量，详见下表。超时后由父进程终止进程树并清理容器。禁止传入用户浏览器资料或模型密钥。基础媒体处理可先用 CPU，无需为此部署 AI 模型。</p>
 <p><strong>同机验证</strong>　可与中台在同一 Linux 主机分进程部署，重任务共用整机配额。现有中台主机容量尚未验证。按<a href="https://hypit.ai/guide/testing/">渲染测试指南</a>用短片、长片和 4K 样片与原版对照，记录帧数、时间戳、字幕、音画同步及取消恢复结果。按第 17 章测吞吐、CPU、峰值内存、临时盘、排队时间与 API P95。短任务和 API 达到约定目标后再提高并发，资源不足时将重任务迁至独立节点。</p>
 <h3>文件与数据来源的迁移差异</h3>
 <table>
@@ -1348,8 +1348,8 @@ tc-agent-runtime/     平台工作区
 </tr>
 <tr>
 <td>本地执行代码、Codex Shell 与工程模板</td>
-<td>全面废弃服务端 Codex <code>shell_tool</code> 与任意源码写权限（原 CY <code>mxc</code> 沙箱仅 Windows 有效）。统一收口为声明式配方补丁 + CY-012 白名单 AST 纯片段；控制壳 <code>render-worker</code> 拉起一次性 <code>render-sandbox</code> 执行打包与渲染</td>
-<td>当前沙箱为 Docker（<code>apps/api/src/render/sandbox-docker.ts</code>、<code>sandbox-config.ts</code>）：<code>--network=none</code>、<code>--read-only</code>、<code>--cap-drop=ALL</code>、<code>--security-opt no-new-privileges</code>、<code>--user 65534:65534</code>、<code>--pids-limit 256</code>、<code>--memory 1024m --memory-swap 1024m</code>、<code>--cpus 1</code>，环境变量仅保留 PATH/LANG/LC_ALL/TMPDIR/HOME/XDG_*/NODE_ENV 白名单，清空平台凭据；<code>/tmp</code> 为 <code>--tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m</code>（64MiB）；输入/输出经宿主 bind mount 挂到 <code>/work/...</code>（只读或读写），宿主目录须预先存在，启动前会调整宿主目录权限（只读目录 0755、可写目录 0777、补文件 world-read）；120 秒墙钟超时由父进程终止进程树，未使用 <code>--ulimit</code>；<code>tempDiskBytes</code>（1GiB）当前仅参与队列资源预留，不硬限制容器磁盘。保留 CDP 外链拦截，异常退出清理容器</td>
+<td>全面废弃服务端 Codex <code>shell_tool</code> 与任意源码写权限（原 CY <code>mxc</code> 沙箱仅 Windows 有效）。统一收口为声明式配方补丁 + CY-012 白名单 AST 纯片段；目标架构由 <code>render-worker</code> 控制壳拉起一次性 <code>render-sandbox</code> 执行打包与渲染，<strong>当前 Docker 驱动仍在 <code>apps/api</code> 进程内</strong>（<code>apps/api/src/render/sandbox-docker.ts</code>、<code>sandbox-config.ts</code>、<code>sandbox-mounts.ts</code>、<code>sandbox-disk.ts</code>、<code>sandbox-reaper.ts</code>），进程、队列与部署边界尚未拆分</td>
+<td>当前 Docker 参数：<code>--network=none</code>、<code>--read-only</code>、<code>--cap-drop=ALL</code>、<code>--security-opt no-new-privileges</code>、<code>--pids-limit 256</code>、<code>--memory 1024m --memory-swap 1024m</code>、<code>--cpus 1</code>；非 root 身份默认取宿主进程 UID/GID（无法取得时回退 65534），可由 <code>OPTISENSUS_RENDER_SANDBOX_UID</code>/<code>OPTISENSUS_RENDER_SANDBOX_GID</code> 覆盖，0 或非法值配置失败；环境变量仅保留 PATH/LANG/LC_ALL/TMPDIR/HOME/XDG_*/NODE_ENV 白名单，清空平台凭据；<code>/tmp</code> 为 <code>--tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m</code>（由 <code>SANDBOX_LIMITS.tmpfsBytes</code> 集中派生，512MiB）；输入/输出经宿主 bind mount 挂到 <code>/work/...</code>（只读或读写），宿主目录须预先存在，启动前将目录收敛为 0700、文件仅保留/补齐属主读写位，遇到符号链接跳过且不改链接目标，自定义 UID/GID 时须由部署保证宿主暂存目录归属该身份；仅显式 <code>OPTISENSUS_RENDER_SANDBOX_DRIVER=docker</code> 或配置镜像时启用 Docker，<code>local</code> 仅非生产且显式配置 <code>OPTISENSUS_RENDER_SANDBOX_DRIVER=local</code> 才允许，生产与未配置均拒绝且不隐式回退宿主机；120 秒墙钟超时由父进程终止进程树，未使用 <code>--ulimit</code>；<code>tempDiskBytes</code>（1GiB）既参与队列预留，也用于宿主可写挂载根的执行前可用空间预检和执行中按 <code>SANDBOX_LIMITS.diskCheckIntervalMs</code>（250ms）有界间隔采样目录总字节，达到上限或采样异常时立即终止容器并返回 <code>RENDER_FAILED</code>/<code>TEMP_DISK_INSUFFICIENT</code>（清理文件后按实际占用判定，不保留历史误报）；容器 <code>/tmp</code> 另有 512MiB tmpfs 限制，宿主目录保护是按间隔轮询的估计值，不是内核硬配额；保留 CDP 外链拦截，异常退出清理容器；启动和每次命令/流结束后通过 <code>scheduleSandboxOrphanReap</code> 非阻塞回收，仅清理带本系统 sandbox/job 标签、超过宽限期且不在当前进程活跃登记表中的 exited/dead 或 running 容器，活跃登记为进程内状态，多副本与跨进程回收仍待 <code>render-worker</code> 拆分</td>
 </tr>
 </tbody>
 </table>
@@ -2181,7 +2181,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:&lt;中台内网IP&gt;:400
 <tbody>
 <tr>
 <td>资源隔离</td>
-<td>为 API、数据库与系统预留固定 CPU/内存；长渲染从单并发开始；Docker 沙箱按 <code>--cpus 1</code>、<code>--memory 1024m</code>、<code>--pids-limit 256</code> 限制并设 120 秒父进程超时；<code>/tmp</code> 为 64MiB tmpfs；<code>tempDiskBytes</code> 当前仅用于队列资源预留，不是容器磁盘硬限制；云推理按供应商限制并发</td>
+<td>为 API、数据库与系统预留固定 CPU/内存；长渲染从单并发开始；Docker 沙箱按 <code>--cpus 1</code>、<code>--memory 1024m</code>、<code>--pids-limit 256</code> 限制并设 120 秒父进程超时；<code>/tmp</code> 为 512MiB tmpfs；宿主可写挂载根按 <code>tempDiskBytes</code>（1GiB）执行前预检可用空间并按 250ms 间隔采样，超限即终止容器（轮询保护，非内核磁盘硬配额）；云推理按供应商限制并发</td>
 <td>同时上传（直传 COS）、预览、30 条图书批渲染、深度捕捉和查进度，记录 API P95 延迟、排队时间、容器内存与宿主资源占用（macOS 无 cgroups RSS 采样）、显存、CAS 命中率与临时盘余量</td>
 </tr>
 <tr>
@@ -2191,12 +2191,12 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:&lt;中台内网IP&gt;:400
 </tr>
 <tr>
 <td>持久化与非持久盘</td>
-<td>业务数据全落云托管 PostgreSQL，媒体全落腾讯云 COS；Linux 执行节点磁盘仅作只读 CAS 缓存（硬链接映入作业目录）与临时目录，作业前按 <code>tempDiskBytes</code> 预留队列资源配额（当前不硬限制容器磁盘）</td>
+<td>业务数据全落云托管 PostgreSQL，媒体全落腾讯云 COS；Linux 执行节点磁盘仅作只读 CAS 缓存（硬链接映入作业目录）与临时目录，作业前按 <code>tempDiskBytes</code> 预留队列资源配额；执行前检查宿主可写挂载可用空间，执行中按有界间隔采样输出与临时根目录字节，达到 <code>tempDiskBytes</code> 即终止容器并返回 <code>TEMP_DISK_INSUFFICIENT</code>（轮询保护，不是内核磁盘硬配额；容器 <code>/tmp</code> 另有 512MiB tmpfs 上限）</td>
 <td>在隔离副本中丢弃临时卷并重建，验证历史工程与素材仍可正常打开。模拟临时盘满时新大任务排队</td>
 </tr>
 <tr>
 <td>网络与沙箱隔离</td>
-<td>仅经 Nginx 暴露 Web 与 API；数据库与内部 Worker 置于内部网络；<code>render-sandbox</code> 强制 <code>--network=none</code>、只读 rootfs、<code>--cap-drop=ALL</code>、<code>no-new-privileges</code> 与零平台环境变量；平台登录会话按用户隔离</td>
+<td>仅经 Nginx 暴露 Web 与 API；数据库与内部 Worker 置于内部网络；<code>render-sandbox</code> 强制 <code>--network=none</code>、只读 rootfs、<code>--cap-drop=ALL</code>、<code>no-new-privileges</code>、非 root UID/GID、属主最小挂载权限与零平台环境变量；孤儿容器按标签、宽限期与活跃登记回收；平台登录会话按用户隔离</td>
 <td>验证跨租户、同空间跨工作台（403）、恶意 TSX 读环境变量/访内网/读其他作业目录全部被拦截</td>
 </tr>
 <tr>

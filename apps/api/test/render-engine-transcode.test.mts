@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+
+process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = 'local'
 import { renderFixedRecipe, type RenderManifest } from '../src/render/engine.ts'
 import { ffprobeStreams } from './support/hypit-fixtures.mts'
 import {
