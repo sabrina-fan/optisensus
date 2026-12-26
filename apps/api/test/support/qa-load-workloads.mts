@@ -199,7 +199,9 @@ function expectedReservedBytes(book: BookFixture): number {
 }
 
 function assertBatchItems(batch: CreationBatchView, book: BookFixture): void {
-  assert.equal(batch.status, 'completed')
+  const failures = batch.items.filter(({ status }) => status !== 'completed')
+  const stages = new Set(failures.map(({ mode, stage, errorCode }) => [mode, stage, errorCode].join('/')))
+  assert.equal(batch.status, 'completed', '批次未完成 ' + [...stages].join(', '))
   assert.equal(batch.items.length, 30)
   assert.deepEqual(
     batch.items.map((item) => item.index),

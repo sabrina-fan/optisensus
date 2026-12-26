@@ -111,6 +111,8 @@ async function createServerCert(run: OpensslRun, paths: TlsPaths): Promise<void>
     paths.caCert,
     '-CAkey',
     paths.caKey,
+    '-CAserial',
+    paths.caCert + '.srl',
     '-CAcreateserial',
     '-out',
     paths.serverCert,

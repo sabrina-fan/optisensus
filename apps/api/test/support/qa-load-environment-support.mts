@@ -12,6 +12,7 @@ import {
 import { secretValuesOf } from '../../../../tools/dev/integration/safety.mts'
 import { freePort } from '../../../../tools/dev/services-harness.mts'
 import { RuntimeDb } from '../../../../infrastructure/database/support/qa-load-runtime-db.mts'
+import { configureTestModelBudget } from './model-budget-test-api.mts'
 import { createApiClient } from './identity-http-client.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
 import { chromiumPathForTests } from './hypit-fixtures.mts'
@@ -44,6 +45,32 @@ async function signIn(baseUrl: string, email: string, password: string): Promise
     throw new Error(`合成身份登录失败：${response.status} ${response.text.slice(0, 200)}`)
   }
   return client.sessionFrom(response).cookie
+}
+
+async function configureLoadModels(
+  apiBase: string,
+  group: SyntheticGroup,
+  operation: 'speech.transcribe' | 'vision.depth',
+  keys: readonly string[],
+): Promise<void> {
+  const { account, workspaceId, workbench } = group
+  const catalog = await createApiClient(apiBase).request(
+    `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/models/capabilities?purpose=${operation}`,
+    { cookie: account.cookie },
+  )
+  if (catalog.status !== 200) throw new Error(`容量测试未取得 ${operation} 目录：${catalog.status}`)
+  const { profiles } = catalog.body as { profiles: { profileKey: string; modelId: string }[] }
+  for (const key of keys) {
+    const profile = profiles.find((row) => row.profileKey === key)
+    if (!profile) throw new Error(`容量测试缺少档案 ${key}`)
+    await configureTestModelBudget(apiBase, account, {
+      workspaceId,
+      workbench,
+      model: profile.modelId,
+      operation,
+      taskKind: operation === 'speech.transcribe' ? 'speech' : 'model_invocation',
+    })
+  }
 }
 
 async function fixtureGroup(
@@ -86,6 +113,7 @@ function businessBaseEnv(
 ): Record<string, string> {
   return {
     ...buildBusinessApiEnv(batchTarget(context)),
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'deny',
     TC_PLATFORM_BASE_URL: gatewayUrl,
     OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     OPTISENSUS_RENDER_FFMPEG: 'ffmpeg',
@@ -274,6 +302,8 @@ export async function startQaLoadServices(
     seedBookTranscription(setup.simulator, cy.namespace)
     seedLProfiles(setup.simulator, cy.namespace)
     seedLProfiles(setup.simulator, ic.namespace)
+    await configureLoadModels(setup.urls.businessApi, cy, 'speech.transcribe', ['transcription-default'])
+    await configureLoadModels(setup.urls.businessApi, ic, 'vision.depth', ['depth-track', 'depth-async'])
     return { gateway, baseEnv, secrets, runtimeDb, groups: { cy, ic }, ctx }
   } catch (error) {
     await stopManagedServices(managed)

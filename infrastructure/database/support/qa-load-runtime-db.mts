@@ -1,4 +1,4 @@
-import { Client } from 'pg'
+import { Pool } from 'pg'
 
 export type RuntimeTableCounts = {
   executions: number
@@ -111,22 +111,29 @@ function executionRowOf(row: Record<string, unknown>): RuntimeExecutionRow {
 }
 
 export class RuntimeDb {
-  private readonly client: Client
+  private readonly pool: Pool
   readonly url: string
 
-  private constructor(client: Client, url: string) {
-    this.client = client
+  private constructor(pool: Pool, url: string) {
+    this.pool = pool
     this.url = url
   }
 
   static async connect(url: string): Promise<RuntimeDb> {
-    const client = new Client({ connectionString: url })
-    await client.connect()
-    return new RuntimeDb(client, url)
+    // 回收后并行读取执行、队列和预留状态。独立借用连接，避免同一客户端重叠查询。
+    const pool = new Pool({ connectionString: url, max: 3 })
+    try {
+      const probe = await pool.connect()
+      probe.release()
+      return new RuntimeDb(pool, url)
+    } catch (error) {
+      await pool.end()
+      throw error
+    }
   }
 
   async query<T extends Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
-    const result = await this.client.query<T>(sql, params)
+    const result = await this.pool.query<T>(sql, params)
     return result.rows
   }
 
@@ -271,11 +278,11 @@ export class RuntimeDb {
     const queue =
       executionIds.length === 0
         ? { rowCount: 0 }
-        : await this.client.query(
+        : await this.pool.query(
             'DELETE FROM platform.execution_queue_entries WHERE execution_id = ANY($1::text[])',
             [executionIds],
           )
-    const observability = await this.client.query(
+    const observability = await this.pool.query(
       'DELETE FROM platform.observability_records WHERE starts_with(owner_namespace, $1)',
       [prefix],
     )
@@ -286,6 +293,6 @@ export class RuntimeDb {
   }
 
   async close(): Promise<void> {
-    await this.client.end().catch(() => undefined)
+    await this.pool.end().catch(() => undefined)
   }
 }
