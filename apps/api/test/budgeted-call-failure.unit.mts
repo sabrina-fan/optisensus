@@ -35,6 +35,15 @@ it('只有明确的非平台 4xx 拒绝才被视为确定拒绝', () => {
   expect(isDefiniteRejection(new Error('socket hang up'))).toBe(false)
 })
 
+it('MP-005 接单前换版明确拒绝，其他 409 仍待核对', () => {
+  const rejected = (code: string, status = 409) =>
+    isDefiniteRejection(new AccessError(code, 'changed', status, 'changed'))
+  expect(rejected('MODEL_CONFIG_CHANGED')).toBe(true)
+  expect(rejected('MODEL_CONFIG_CHANGED', 503)).toBe(false)
+  expect(rejected('MODEL_IDEMPOTENCY_CONFLICT')).toBe(false)
+  expect(rejected('LEDGER_IDEMPOTENCY_CONFLICT')).toBe(false)
+})
+
 it('handleError 明确 4xx 释放，未知/429/平台错误保留待核对', async () => {
   const released = fakeStore()
   const denied = new AccessError('MODEL_ACCESS_DENIED', 'denied', 403, 'model_access_denied')
