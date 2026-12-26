@@ -10,7 +10,7 @@ import { environment, soundscape } from './environment.ts'
 import { isJsonRecord } from './json.ts'
 import { journey } from './scene-route.ts'
 import { productOf } from './settings.ts'
-import { styleLine } from './shots.ts'
+import { shotSeconds, styleLine } from './shots.ts'
 import type { WorkSegment } from './segment-model.ts'
 import type { TourPlanData, TourSettings, TourShot } from './types.ts'
 
@@ -78,7 +78,7 @@ function beats(work: readonly WorkSegment[], item: WorkSegment, shots: TourShot[
         : '继续沿安全路线随行，步伐有轻微起伏。人物短停或保持坐姿时摄影者自然侧移，保留视差。句末自然收稳。'
       const length = shot.end - shot.start
       const count = Math.max(1, Math.ceil(length / 7.5))
-      const time = (n: number) => Number((shot.start + (length * n) / count).toFixed(2))
+      const time = (n: number) => shotSeconds(shot.start + (length * n) / count)
       return Array.from(
         { length: count },
         (_, n) => time(n) + '—' + time(n + 1) + '秒：' + (n ? repeat : action),

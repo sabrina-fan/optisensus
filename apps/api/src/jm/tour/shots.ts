@@ -1,8 +1,13 @@
-import { sentences, weightedCount } from '../balanced-segments.ts'
+import { roundHalfEven, sentences, weightedCount } from '../balanced-segments.ts'
 import { THEMES } from './catalog-areas.ts'
 import { outfitsAt, styleOf } from './catalog-options.ts'
 import type { TourThemeId } from './types.ts'
 import { routeDestinations } from './routes.ts'
+
+export function shotSeconds(seconds: number) {
+  // Only odd eighths are exact binary ties between two hundredths.
+  return Number.isInteger(seconds * 8) ? roundHalfEven(seconds, 2) : Number(seconds.toFixed(2))
+}
 
 const PAIRS: Record<string, Record<string, readonly string[]>> = {
   villa: {

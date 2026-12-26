@@ -5,7 +5,7 @@ import { actionFor, endingPlan, endingRole, finishPose, supports, validateEnding
 import { cameraAt } from './camera.ts'
 import { renderTour } from './render.ts'
 import { routeAreasOf, validateRoute } from './routes.ts'
-import { partitionText, shotOptions } from './shots.ts'
+import { partitionText, shotOptions, shotSeconds } from './shots.ts'
 import type { WorkSegment } from './segment-model.ts'
 import type { TourPlanData, TourSettings, TourShot, TourThemeId } from './types.ts'
 
@@ -159,11 +159,10 @@ function cutDescription(data: TourPlanData, area: string, index: number) {
   return intro + '；当前镜头内部保持连续，不再加切镜，不省略任何台词；构图：' + view
 }
 
-const shotTime = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, roundingMode: 'halfEven' })
 function shotEnd(start: number, duration: number, weight: number, total: number): number {
   if (total <= 0) return duration
   const raw = start + (duration * weight) / total
-  return Math.min(duration, Math.max(start, Number(shotTime.format(raw))))
+  return Math.min(duration, Math.max(start, shotSeconds(raw)))
 }
 
 export function buildShots(work: readonly WorkSegment[], item: WorkSegment): TourShot[] {
