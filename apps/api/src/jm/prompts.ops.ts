@@ -7,10 +7,12 @@ import {
   buildApiLimitComparison,
   buildPromptSegmentsView,
   refreshSegmentPrompts,
+  promptBusy,
   type ApiLimitComparison,
   type ApiLimitModelInput,
   type PromptSegmentView,
 } from './prompt-edits.ts'
+import { isFrozenSegment } from './tour/segment-model.ts'
 import { JM_DEFAULT_WARDROBE } from './prompt-rules.ts'
 import { tailFrameView, type JmTailFrameView } from './tail-frame.ts'
 import type { SavePromptsBodyInput } from './prompt-policy.ts'
@@ -93,6 +95,20 @@ export async function readTaskPrompts(
   return buildPromptsPayload(deps, context, task, media)
 }
 
+function promptsForSave(task: JmTaskRecord, segments: JmTaskRecord['segments']) {
+  const refreshed = refreshSegmentPrompts({ ...task, segments })
+  if (task.kind !== 'narration') return refreshed
+  // Submitted text belongs to the recorded take. A new override is for the next take.
+  return refreshed.map((segment, i) => {
+    const original = task.segments[i]!
+    if (isFrozenSegment(original) || promptBusy(task, original, i)) {
+      if (original.prompt === undefined) delete segment.prompt
+      else segment.prompt = original.prompt
+    }
+    return segment
+  })
+}
+
 export async function saveTaskPrompts(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -112,7 +128,7 @@ export async function saveTaskPrompts(
     const media = await deps.store.taskMediaFor(task.id, context.scope)
     return buildPromptsPayload(deps, context, task, media)
   }
-  const nextSegments = refreshSegmentPrompts({ ...promptTask, segments: editOutcome.segments })
+  const nextSegments = promptsForSave(promptTask, editOutcome.segments)
   const nextHistory =
     editOutcome.changes.length > 0
       ? appendPromptHistory(task.promptHistory, editOutcome.changes, {

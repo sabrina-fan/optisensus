@@ -105,6 +105,7 @@ function restartSegments(
   const built = rows.map((row, position) => draftSegment(task.segments[position], row, position))
   const carried = carryPromptOverrides(task.segments, built)
   return refreshSegmentPrompts({
+    ...(task.kind === 'narration' ? { id: task.id, roundKey: input.requestKey } : {}),
     kind: task.kind,
     script,
     tourSettings: task.tourSettings,

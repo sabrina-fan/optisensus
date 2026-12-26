@@ -223,6 +223,7 @@ function plannedFieldsOf(
   })
   const carried = carryPromptOverrides(task.segments, planned.segments)
   const segments = refreshSegmentPrompts({
+    ...(task.kind === 'narration' ? { id: task.id, roundKey: task.roundKey } : {}),
     shootingMode: task.shootingMode,
     wardrobe: task.wardrobe,
     scene: task.scene,

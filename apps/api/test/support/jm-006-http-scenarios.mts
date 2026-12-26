@@ -112,7 +112,7 @@ async function assertPromptSaveBoundaries(
   assert.equal(savedExact.segments[0]?.is_custom, true)
   assert.match(savedExact.segments[0]!.auto_prompt, /浅灰针织衫/u)
   assert.match(savedExact.segments[1]!.auto_prompt, /延续第一段尾帧已有的持机高度/u)
-  assert.match(savedExact.segments[1]!.auto_prompt, /保持服装款式、颜色、配饰与左右位置/u)
+  assert.match(savedExact.segments[1]!.auto_prompt, /保持服装款式、颜色、纽扣、配饰与左右位置/u)
   assert.equal(savedExact.prompt_history.length, 1)
   assert.ok(!('actorUserId' in savedExact.prompt_history[0]!))
 

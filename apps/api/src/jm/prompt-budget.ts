@@ -1,3 +1,4 @@
+import { copy } from './prompt-copy.ts'
 import { JmError } from './errors.ts'
 
 export const JM_MAX_PROMPT_CHARS = 15_000
@@ -13,22 +14,10 @@ const SHOT_TABLE_MARKER = /全片约\d+个完整镜头/u
 const QUOTE_OPEN: Readonly<Record<string, string>> = { '“': '”', '「': '」', '『': '』' }
 
 const RULE_SHORTENERS: readonly (readonly [string, string])[] = [
-  [
-    '【真实拍摄质感】整段是现实生活中用相机实拍的真人口播，人物与环境均为真实写实风格。人物保留与参考视频一致的自然皮肤纹理、毛孔、细微肤色差异、真实发丝与眼睛湿润反光，牙齿和嘴唇质感自然；不过度磨皮、美颜、锐化或柔光，不出现塑料皮肤、蜡像脸、假人、数字人渲染感、卡通或游戏CG质感。衣服有真实织物纹理、自然褶皱与重量，皮革、木材、金属、玻璃和水面按实际材质呈现细节与反射；不出现塑料布景、平面贴图、虚拟棚景或过度光滑的物体。人物与背景的光照方向、接触阴影、反射、透视和景深符合真实物理空间，色彩与曝光自然，人物融入现场，不抠图、不贴脸、不悬浮，不用夸张电影滤镜、虚假泛光或过度虚化掩盖背景。',
-    '【真实拍摄质感】真人与环境均如现实相机实拍，保留自然皮肤纹理、毛孔、发丝与材质褶皱反射；禁过度磨皮、美颜、塑料皮肤、数字人、CG感及抠图悬浮。现场光向、色温、曝光、阴影与景深相容。',
-  ],
-  [
-    '【亲和自然表情】默认像与熟人平常聊天，面部放松、眉眼舒展、有交流感，嘴角允许自然放平，正常讲话时不刻意保持笑容。重要词语可以短暂认真、专注、加重一点，之后回到自然交流，不强行用笑收尾；不皱眉训人、不用命令腔。不全程傻笑、持续提嘴角、露齿或固定咧嘴，不虚假哈哈大笑，不新增笑声、不用笑代替台词，不影响嘴型和说话清晰度。',
-    '【亲和自然表情】像和熟人聊天，眉眼放松、嘴角可放平；重点可短暂认真，不强行笑收尾、不训人，禁固定咧嘴或新增笑声，不影响嘴型清晰度。',
-  ],
-  [
-    '【自然说话起伏】保持参考人物的音色、口音与身份，音色稳定不等于语调平直。音高、轻重、音量和节奏随语义小幅自然起伏：解释时平和，关键字稍加重、语气略坚定，转折处轻微变化，句尾自然收声；疑问句只按原句语义自然扬起，不机械播报、不突然换声线。按标点自然短停，不拖字、不长停、不抢读，不改总台词和分段时长，不新增笑声或感叹词。',
-    '【自然说话起伏】保持参考音色、口音与身份，音高重音随语义小幅起伏，解释平和、重点稍重、句尾收声，禁机械播报或换声线，按标点短停不抢读。',
-  ],
-  [
-    '【人声与环境声层次】人物说话始终近、清楚、位于听觉前景，环境声保持低于人声但清楚可辨；任何瞬时环境声都不遮盖辅音、字句或句尾收声。环境底声自然连续、不突增或抽吸弹回，只保留当前地点真实存在的一两类声源。禁止BGM、配乐、歌曲、节奏音轨、提示音、夸张后期音效、独立旁白或额外可辨认人声；参考音频仅参考音色，不复制其背景杂音。',
-    '【人声与环境声层次】人声近且清楚在前景，环境声低于人声不遮盖字句，自然连续不抽吸；禁止BGM、配乐、提示音、后期音效与额外人声。',
-  ],
+  [copy.realism, copy.shortRealism],
+  [copy.balance, copy.shortBalance],
+  [copy.voice, copy.shortVoice],
+  [copy.friendly, copy.shortFriendly],
 ]
 
 export function utf16Length(text: string): number {
@@ -99,7 +88,7 @@ function splitUnits(text: string): string[] {
 
 function protectStrings(text: string, protectedTexts: readonly string[]) {
   const unique = [...new Set(protectedTexts.filter((value) => value.length > 0))].sort(
-    (left, right) => right.length - left.length,
+    (left, right) => codePointLength(right) - codePointLength(left),
   )
   const saved: [string, string][] = []
   let current = text
@@ -124,7 +113,7 @@ function shortenBoilerplate(text: string): string {
 }
 
 function dedupeRepeatedUnits(text: string): string {
-  if (utf16Length(text) <= JM_PROMPT_DEDUPE_THRESHOLD) return text
+  if (codePointLength(text) <= JM_PROMPT_DEDUPE_THRESHOLD) return text
   const marker = SHOT_TABLE_MARKER.exec(text)
   const cut = marker ? marker.index : text.length
   const prefix = text.slice(0, cut)
@@ -133,7 +122,7 @@ function dedupeRepeatedUnits(text: string): string {
   const kept: string[] = []
   for (const unit of splitUnits(prefix)) {
     const key = unit.trim()
-    if (utf16Length(key) < 16 || !seen.has(key)) kept.push(unit)
+    if (codePointLength(key) < 16 || !seen.has(key)) kept.push(unit)
     seen.add(key)
   }
   return `${kept.join('')}${suffix}`
@@ -143,7 +132,7 @@ export function compactPrompt(text: string, protectedTexts: readonly string[] = 
   const { current, saved } = protectStrings(text, protectedTexts)
   let next = dedupeRepeatedUnits(shortenBoilerplate(current))
   for (const [token, value] of [...saved].reverse()) {
-    next = next.replaceAll(token, value)
+    next = next.replaceAll(token, () => value)
   }
   return next
 }

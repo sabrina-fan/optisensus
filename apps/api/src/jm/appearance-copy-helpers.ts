@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { PlatformCaller } from '../platform-assets.client.js'
 import { JmError } from './errors.js'
 import { releaseQuietly, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
+import { JM_INITIAL_ROUND_KEY } from './prompt-rules.js'
 import { refreshSegmentPrompts } from './prompt-edits.js'
 import type { AppearanceCopyInput } from './reference-input.js'
 import type {
@@ -131,6 +132,7 @@ export function copySegmentsOf(
     return outfit === undefined ? clone : withOutfit(clone, outfit.outfitMode, outfit.outfitCustom)
   })
   return refreshSegmentPrompts({
+    ...(task.kind === 'narration' ? { id: task.id, roundKey: JM_INITIAL_ROUND_KEY } : {}),
     kind: task.kind,
     script: task.script,
     tourSettings: task.tourSettings,
@@ -332,7 +334,7 @@ export function appearanceCopyTaskInput(input: TaskCopyFields): JmCreateAppearan
     libraryName: task.libraryName,
     materialRevision: task.materialRevision,
     roundNumber: 1,
-    roundKey: 'r1',
+    roundKey: JM_INITIAL_ROUND_KEY,
     tailFrameState: null,
     promptHistory: [],
     budgetRequests: [],

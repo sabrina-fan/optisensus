@@ -33,9 +33,9 @@ export async function copyAppearance(
   const active = references.filter((entry) => entry.status === 'active')
   const selected = await selectCopyReferences(deps, caller, active)
   const style = styleOf(task, input)
-  const copySegments = copySegmentsOf(task, input, style, selected.skipped)
-  const copies = appearanceCopyReferences(task, selected.copied, nowIso)
   const newTaskId = `jmt_${randomUUID()}`
+  const copySegments = copySegmentsOf({ ...task, id: newTaskId }, input, style, selected.skipped)
+  const copies = appearanceCopyReferences(task, selected.copied, nowIso)
   const sourceMedia = await deps.store.taskMediaFor(task.id, context.scope)
   const media = mediaSeedsOf(sourceMedia, newTaskId)
   const acquired = await acquireHolds(deps, caller, holdsOf(copies, media))

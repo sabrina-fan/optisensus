@@ -1,4 +1,5 @@
 import type { ModelParameterFieldView } from '../mp-005-views.ts'
+import { activeGenerationRecord } from './generation-types.ts'
 import { JmError } from './errors.ts'
 import {
   codePointLength,
@@ -197,12 +198,19 @@ function locateTargetPosition(
   return segments.findIndex((segment) => textOf(segment) === oldText)
 }
 
+export function promptBusy(task: PromptTaskContext, segment: JmSegment, position: number) {
+  if (typeof segment.status === 'string' && BUSY_STATUSES.has(segment.status)) return true
+  if (task.kind !== 'narration' || !task.generationState) return false
+  return activeGenerationRecord(task.generationState)?.position === position
+}
+
 function resolveValidatedEdit(
+  task: PromptTaskContext,
+  position: number,
   segment: JmSegment,
   edit: PromptEditInput,
 ): { target: number | null; normalized: string; unchanged: boolean } {
-  const status = typeof segment.status === 'string' ? segment.status : 'draft'
-  if (BUSY_STATUSES.has(status)) {
+  if (promptBusy(task, segment, position)) {
     throw new JmError('JM_SEGMENT_BUSY', `第${edit.index}段正在等待已提交结果，取回结果后可修改提示词重做`)
   }
   const normalized = normalizePromptText(edit.text)
@@ -233,6 +241,41 @@ function applyValidatedEdit(
   }
 }
 
+// A combined save may resize or rewrite the script. Never silently drop a
+// manual prompt or attach it to different speech without an explicit edit.
+function checkUneditedOverrides(
+  previous: readonly JmSegment[],
+  next: readonly JmSegment[],
+  edited: ReadonlySet<number>,
+) {
+  const resized = previous.length !== next.length
+  const oldCounts = countByText(previous)
+  const newCounts = countByText(next)
+  for (const [i, segment] of previous.entries()) {
+    if (!promptOverride(segment) || edited.has(i + 1)) continue
+    const text = textOf(segment)
+    const retained = resized
+      ? oldCounts.get(text) === 1 && newCounts.get(text) === 1
+      : textOf(next[i]!) === text
+    if (!retained)
+      throw new JmError(
+        'JM_SEGMENTS_INVALID',
+        `第${i + 1}段的台词分配已变化。请同时更新该段自定义提示词，或点“恢复自动提示词”后再保存。`,
+      )
+  }
+}
+
+function editableSegments(task: PromptTaskContext, previous: readonly JmSegment[]) {
+  const nextSegments = task.segments.map((segment) => ({ ...segment }))
+  if (previous.length !== task.segments.length && task.kind === 'narration') {
+    // Manual rows can retain a positional override. A resized save may
+    // inherit only overrides with a unique match on both sides.
+    for (const segment of nextSegments) delete segment.prompt_override
+    return carryPromptOverrides(previous, nextSegments)
+  }
+  return nextSegments
+}
+
 export function applyPromptEdits(
   task: PromptTaskContext,
   rawEdits: unknown,
@@ -245,16 +288,17 @@ export function applyPromptEdits(
   const seen = new Set<number>()
   const parsed = rawEdits.map((entry) => parseEditEntry(entry, previous.length, seen))
   const resized = previous.length !== task.segments.length
-  const nextSegments = task.segments.map((segment) => ({ ...segment }))
+  const nextSegments = editableSegments(task, previous)
   const pending: { position: number; normalized: string }[] = []
 
   // Validate every edit before mutating any segment so out-of-range edits preserve all old values.
   for (const edit of parsed) {
     const position = locateTargetPosition(nextSegments, previous, edit, resized)
     if (position === null) continue
-    const checked = resolveValidatedEdit(nextSegments[position] as JmSegment, edit)
+    const checked = resolveValidatedEdit(task, position, nextSegments[position] as JmSegment, edit)
     if (!checked.unchanged) pending.push({ position, normalized: checked.normalized })
   }
+  if (previousInput && task.kind === 'narration') checkUneditedOverrides(previous, task.segments, seen)
   if (pending.length === 0) return { changed: false, segments: nextSegments, changes: [] }
   const automatic = prepareAutomaticPrompts(task)
   const changes = pending.map((item) => applyValidatedEdit(automatic, nextSegments, item))
@@ -304,7 +348,7 @@ export function buildPromptSegmentsView(task: PromptTaskContext): PromptSegmentV
       code_point_length: codePointLength(effective),
       remaining_utf16: JM_PROMPT_TEXT_BUDGET - count,
       uses_first_segment_tail_frame: task.kind !== 'tour' && i > 0,
-      editable: !BUSY_STATUSES.has(status),
+      editable: !promptBusy(task, segment, i),
     }
   })
 }

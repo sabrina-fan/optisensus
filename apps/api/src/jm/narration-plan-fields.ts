@@ -48,17 +48,12 @@ export async function selectionForUpdate(
 }
 
 export function withRefreshedPrompts(
-  task: Pick<JmTaskRecord, 'shootingMode' | 'wardrobe' | 'scene'>,
+  task: Pick<JmTaskRecord, 'id' | 'roundKey' | 'shootingMode' | 'wardrobe' | 'scene'>,
   previous: JmTaskRecord['segments'],
   next: JmTaskRecord['segments'],
 ): JmTaskRecord['segments'] {
   const carried = carryPromptOverrides(previous, next)
-  return refreshSegmentPrompts({
-    shootingMode: task.shootingMode,
-    wardrobe: task.wardrobe,
-    scene: task.scene,
-    segments: carried,
-  })
+  return refreshSegmentPrompts({ ...task, segments: carried })
 }
 
 export function createTiming(input: CreateTaskInput): {
@@ -86,14 +81,20 @@ export function createTiming(input: CreateTaskInput): {
     scene: input.scene,
   }
   return {
-    segments: refreshSegmentPrompts({ ...style, segments: planned.segments }),
+    // Narration is rendered in createTaskRecord once its actual ID exists.
+    segments:
+      input.kind === 'narration'
+        ? planned.segments
+        : refreshSegmentPrompts({ ...style, segments: planned.segments }),
     timing: planned.timing,
     durationSource,
     expectedSeconds,
   }
 }
 
-function hasStyleChanged(task: JmTaskRecord, input: UpdateTaskInput): boolean {
+function needsEarlyStyleRefresh(task: JmTaskRecord, input: UpdateTaskInput): boolean {
+  // Whole-task narration prompts are rendered after manual edits are validated.
+  if (task.kind === 'narration' || task.segments.length === 0) return false
   const modeChanged = input.shootingMode !== undefined && input.shootingMode !== task.shootingMode
   const wardrobeChanged = input.wardrobe !== undefined && input.wardrobe !== task.wardrobe
   return modeChanged || wardrobeChanged || input.scene !== task.scene
@@ -121,7 +122,7 @@ export function updateTimingFields(
     scene: input.scene,
   }
   if (!hasExtendedFields(input)) {
-    if (!hasStyleChanged(task, input) || task.segments.length === 0) return { script: input.script }
+    if (!needsEarlyStyleRefresh(task, input)) return { script: input.script }
     return {
       script: input.script,
       segments: refreshSegmentPrompts({ ...style, segments: task.segments }),
@@ -134,9 +135,10 @@ export function updateTimingFields(
     ...(input.expectedSeconds === undefined ? {} : { expectedSeconds: input.expectedSeconds }),
     ...(input.segments === undefined ? {} : { segments: input.segments }),
   })
+  const carried = carryPromptOverrides(task.segments, prepared.segments)
   return {
     script: prepared.script,
-    segments: withRefreshedPrompts(style, task.segments, prepared.segments),
+    segments: task.kind === 'narration' ? carried : refreshSegmentPrompts({ ...style, segments: carried }),
     durationSource: prepared.durationSource,
     expectedSeconds: prepared.expectedSeconds,
     timing: prepared.timing,

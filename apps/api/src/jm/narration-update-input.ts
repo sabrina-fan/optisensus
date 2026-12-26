@@ -1,3 +1,6 @@
+import { JmError } from './errors.js'
+import { referencesLocked } from './reference-policy.js'
+import { JM_LOCKED_MESSAGE } from './segmentation.ops.js'
 import type { ResolvedTaskModel } from './model.ops.js'
 import { type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
 import { baseUpdateInput, tourUpdateInput, updateTimingFields } from './narration-plan-fields.js'
@@ -59,15 +62,16 @@ function updatedSegments(
   initialSegments: JmTaskRecord['segments'] | undefined,
 ): { segments?: JmTaskRecord['segments']; promptHistory?: JmTaskRecord['promptHistory'] } {
   const { deps, context, task, input } = base
-  if (input.promptEdits === undefined) {
+  if (task.kind !== 'narration' && input.promptEdits === undefined) {
     return initialSegments === undefined ? {} : { segments: initialSegments }
   }
+  const promptStyle = task.kind === 'narration' ? { ...task, ...style } : style
   const edits = applyPromptEdits(
-    { ...style, segments: initialSegments ?? task.segments },
-    input.promptEdits,
+    { ...promptStyle, segments: initialSegments ?? task.segments },
+    input.promptEdits ?? [],
     task.segments,
   )
-  const segments = refreshSegmentPrompts({ ...style, segments: edits.segments })
+  const segments = refreshSegmentPrompts({ ...promptStyle, segments: edits.segments })
   const promptHistory =
     edits.changes.length > 0
       ? appendPromptHistory(task.promptHistory, edits.changes, {
@@ -79,6 +83,19 @@ function updatedSegments(
   return { segments, promptHistory }
 }
 
+function wholeTaskTiming(task: JmTaskRecord, input: UpdateTaskInput) {
+  // Legacy whole-task writes can omit all timing fields. Re-plan an existing
+  // narration before checking whether its manual prompts still identify the same lines.
+  const replan =
+    task.kind === 'narration' &&
+    task.segments.length > 0 &&
+    (input.script !== task.script || input.speed !== task.speed)
+  return updateTimingFields(
+    task,
+    replan ? { ...input, durationSource: input.durationSource ?? task.durationSource } : input,
+  )
+}
+
 export async function updatedTaskInput(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -86,8 +103,16 @@ export async function updatedTaskInput(
   input: UpdateTaskInput,
   selection: ResolvedTaskModel,
 ) {
+  // Whole-task saves must also respect legacy submission markers, even
+  // before a file or a settled amount exists. Per-segment edits are separate.
+  if (
+    task.kind === 'narration' &&
+    referencesLocked({ segments: task.segments, spent: task.spent, generationState: task.generationState })
+  ) {
+    throw new JmError('JM_TASK_LOCKED', JM_LOCKED_MESSAGE)
+  }
   const base = { deps, context, task, input }
-  const timing = updateTimingFields(task, input)
+  const timing = wholeTaskTiming(task, input)
   const style = styleOfUpdate(task, input)
   const tour = await updatedTour(base, timing, style)
   const segments = updatedSegments(

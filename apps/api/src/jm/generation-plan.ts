@@ -155,15 +155,7 @@ function referencesFor(input: PlanInput): Promise<JmGenerationReferenceRecord[]>
 
 async function narrationPlan(input: PlanInput): Promise<GenerationPlan> {
   const { task, segment, position, segmentIndex, versions, state } = input
-  const prompt = promptFor(
-    {
-      shootingMode: task.shootingMode,
-      wardrobe: task.wardrobe,
-      scene: task.scene,
-      segments: task.segments,
-    },
-    { ...segment, index: segmentIndex },
-  )
+  const prompt = promptFor(task, { ...segment, index: segmentIndex })
   let cache: NonNullable<JmTailFrameState['cache']> | null = null
   if (position > 0) {
     requireConfirmedSegment(

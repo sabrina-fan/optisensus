@@ -13,6 +13,9 @@ import {
 import { lateCompensationId } from './task-media-lease.js'
 import { drainOutbox } from './outbox.js'
 import { evaluateAuthorization } from './policy.js'
+import { refreshSegmentPrompts } from './prompt-edits.js'
+import { JM_INITIAL_ROUND_KEY } from './prompt-rules.js'
+import { referencesLocked } from './reference-policy.js'
 import { isTaskLocked } from './segments.js'
 import {
   type JmDurationSource,
@@ -147,6 +150,14 @@ function tourCreateFields(
   return { tourSettings, ...(tour === undefined ? {} : { tour }) }
 }
 
+function initialSegments(input: CreateTaskOpInput, id: string) {
+  // Imported history and incomplete template rows are preserved verbatim.
+  if (input.kind !== 'narration' || referencesLocked(input)) return input.segments
+  if (!input.segments.every((row) => typeof row.text === 'string' && typeof row.duration === 'number'))
+    return input.segments
+  return refreshSegmentPrompts({ ...input, id, roundKey: JM_INITIAL_ROUND_KEY })
+}
+
 export async function createTaskRecord(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -164,7 +175,7 @@ export async function createTaskRecord(
     speed: input.speed,
     budget: input.budget,
     spent: input.spent,
-    segments: input.segments,
+    segments: initialSegments(input, id),
     ...taskTimingDefaults(input),
     ...tourFields,
     ...taskStyleDefaults(input),
