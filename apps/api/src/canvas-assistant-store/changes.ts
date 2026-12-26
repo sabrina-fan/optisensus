@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
-import { CanvasError, parseCanvasDocument, type CanvasProject } from '../canvas/index.js'
+import { CanvasError, parseCanvasDocument, type CanvasDocument, type CanvasProject } from '../canvas/index.js'
 import {
+  assertChangeWithinAllowedNodes,
   assistantFail,
   type AssistantChangeStatus,
   type AssistantChangeView,
+  type AssistantGrantRecord,
   type AssistantOperation,
   type AssistantScope,
 } from '../canvas-assistant/index.js'
 import { projectView, scopeWhere as canvasScopeWhere } from '../canvas-store-records.js'
-import { changeDetail, changeView, scopeWhere, type Row } from './records.js'
+import { changeDetail, changeView, grantRecordView, scopeWhere, type Row } from './records.js'
 
 type ChangeClient = BusinessModels
 type ChangeTransaction = BusinessModels
@@ -34,7 +37,7 @@ export type ChangeTargetInput = {
 export type ConfirmChangeInput = ChangeTargetInput & { expectedVersion?: number }
 export type UndoChangeInput = ChangeTargetInput & { expectedVersion?: number }
 
-function changeDataFrom(document: unknown): unknown {
+function changeDataFrom(document: unknown): CanvasDocument {
   try {
     return parseCanvasDocument(document)
   } catch (error) {
@@ -117,13 +120,14 @@ async function activeCanvas(
 async function requireActiveGrant(
   transaction: ChangeTransaction,
   input: { scope: AssistantScope; canvasId: string; grantId: string },
-): Promise<void> {
+): Promise<AssistantGrantRecord> {
   const grant = await transaction.canvasAssistantGrant.findFirst({
     where: { id: input.grantId, ...scopeWhere(input.scope), canvasId: input.canvasId },
   })
   if (!grant || grant.status !== 'active') {
     return assistantFail('ASSISTANT_GRANT_REVOKED', '画布助手授权已撤销，变更不能继续执行')
   }
+  return grantRecordView(grant)
 }
 
 function versionField(row: Row): number {
@@ -202,7 +206,7 @@ export async function confirmChangeRecord(
       return assistantFail('ASSISTANT_CHANGE_STATE_CONFLICT', '只有待确认的变更可以确认')
     }
     const baseVersion = pendingVersion(existing, input.expectedVersion)
-    await requireActiveGrant(transaction, {
+    const grant = await requireActiveGrant(transaction, {
       scope: input.scope,
       canvasId: input.canvasId,
       grantId: String(existing.grantId),
@@ -211,11 +215,17 @@ export async function confirmChangeRecord(
     if (versionField(canvas) !== baseVersion) {
       return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化，请重新生成变更')
     }
+    const beforeDocument = changeDataFrom(canvas.document)
+    if (!isDeepStrictEqual(beforeDocument, changeDataFrom(existing.beforeDocument))) {
+      return assistantFail('ASSISTANT_CHANGE_STALE', '画布原始内容已变化，请重新生成变更')
+    }
+    const afterDocument = changeDataFrom(existing.afterDocument)
+    assertChangeWithinAllowedNodes(beforeDocument, afterDocument, new Set(grant.allowedNodeIds))
     const updatedCanvas = await writeCanvasVersion(transaction, {
       ...input,
       existing: canvas,
       expectedVersion: baseVersion,
-      document: existing.afterDocument,
+      document: afterDocument,
     })
     const now = new Date()
     const change = await writeChangeStatus(transaction, {

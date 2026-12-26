@@ -23,6 +23,7 @@ import {
   type UpdateTextArgs,
 } from './args.js'
 import { assistantToolNamed, isAssistantToolName } from './catalog.js'
+import { assertChangeWithinAllowedNodes } from './diff.js'
 import { AssistantError, assistantFail } from './errors.js'
 import { arrangePositions } from './layout.js'
 import type { AssistantOperation, AssistantToolCall, AssistantToolContext } from './types.js'
@@ -356,9 +357,11 @@ export function planToolCalls(
   calls: readonly AssistantToolCall[],
 ): AssistantToolContext {
   assertCallsValid(calls, context.allowedTools)
+  const beforeDocument = structuredClone(context.document)
   for (const call of calls) {
     try {
       executeCall(context, call)
+      assertChangeWithinAllowedNodes(beforeDocument, context.document, context.allowedNodeIds)
     } catch (error) {
       if (error instanceof AssistantError) error.toolName = call.name
       throw error

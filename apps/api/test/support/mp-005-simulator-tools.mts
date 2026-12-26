@@ -81,6 +81,18 @@ const CANVAS_SCENARIOS: readonly (readonly [string, readonly RawToolCall[]])[] =
     'canvas-delete-connection',
     [{ id: 'call-1', name: 'delete_connection', arguments: { connectionId: 'edge-1' } }],
   ],
+  [
+    'canvas-group-delete-batch',
+    [
+      { id: 'call-1', name: 'delete_node', arguments: { nodeId: 'group-g' } },
+      {
+        id: 'call-2',
+        name: 'create_text_node',
+        arguments: { title: '批内新节点', content: '批内新正文', position: { x: 900, y: 80 } },
+      },
+    ],
+  ],
+  ['canvas-group-delete', [{ id: 'call-1', name: 'delete_node', arguments: { nodeId: 'group-g' } }]],
   ['canvas-delete', [{ id: 'call-1', name: 'delete_node', arguments: { nodeId: 'text-1' } }]],
   [
     'canvas-connect-self',

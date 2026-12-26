@@ -1,4 +1,6 @@
+import { isDeepStrictEqual } from 'node:util'
 import { parseCanvasDocument, type CanvasDocument } from '../canvas/index.ts'
+import { assistantFail } from './errors.js'
 import type { AssistantDiff, AssistantOperation } from './types.ts'
 
 function nodesById(document: CanvasDocument) {
@@ -21,14 +23,14 @@ export function diffDocuments(beforeInput: unknown, afterInput: unknown): Assist
   const updatedNodeIds = [...afterNodes.keys()].filter((id) => {
     const previous = beforeNodes.get(id)
     const next = afterNodes.get(id)
-    return previous !== undefined && next !== undefined && JSON.stringify(previous) !== JSON.stringify(next)
+    return previous !== undefined && next !== undefined && !isDeepStrictEqual(previous, next)
   })
   const addedEdgeIds = [...afterEdges.keys()].filter((id) => !beforeEdges.has(id))
   const removedEdgeIds = [...beforeEdges.keys()].filter((id) => !afterEdges.has(id))
   const updatedEdgeIds = [...afterEdges.keys()].filter((id) => {
     const previous = beforeEdges.get(id)
     const next = afterEdges.get(id)
-    return previous !== undefined && next !== undefined && JSON.stringify(previous) !== JSON.stringify(next)
+    return previous !== undefined && next !== undefined && !isDeepStrictEqual(previous, next)
   })
   return {
     addedNodeIds,
@@ -36,6 +38,19 @@ export function diffDocuments(beforeInput: unknown, afterInput: unknown): Assist
     removedNodeIds,
     addedEdgeIds,
     removedEdgeIds,
+  }
+}
+
+export function assertChangeWithinAllowedNodes(
+  before: CanvasDocument,
+  after: CanvasDocument,
+  allowedNodeIds: ReadonlySet<string>,
+): void {
+  const afterNodes = nodesById(after)
+  for (const node of before.nodes) {
+    if (!allowedNodeIds.has(node.id) && !isDeepStrictEqual(node, afterNodes.get(node.id))) {
+      assistantFail('ASSISTANT_TARGET_FORBIDDEN', `节点不在授权范围：${node.id}`)
+    }
   }
 }
 

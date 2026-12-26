@@ -88,6 +88,52 @@ export function canvasDoc(): CanvasDocument {
   }
 }
 
+export function groupCanvasDoc(): CanvasDocument {
+  const doc = canvasDoc()
+  return {
+    ...doc,
+    nodes: [
+      {
+        id: 'node-a',
+        type: 'text',
+        title: '成员甲',
+        position: { x: 0, y: 0 },
+        width: 340,
+        height: 240,
+        ports: [
+          { id: 'in', direction: 'input', mediaType: 'text' },
+          { id: 'out', direction: 'output', mediaType: 'text' },
+        ],
+        metadata: { content: '成员甲正文', status: 'success', fontSize: 14, groupId: 'group-g' },
+      },
+      {
+        id: 'node-b',
+        type: 'text',
+        title: '成员乙',
+        position: { x: 420, y: 0 },
+        width: 340,
+        height: 240,
+        ports: [
+          { id: 'in', direction: 'input', mediaType: 'text' },
+          { id: 'out', direction: 'output', mediaType: 'text' },
+        ],
+        metadata: { content: '成员乙正文', status: 'success', fontSize: 14, groupId: 'group-g' },
+      },
+      {
+        id: 'group-g',
+        type: 'group',
+        title: '合成分组',
+        position: { x: -40, y: -40 },
+        width: 840,
+        height: 320,
+        ports: [],
+        metadata: { status: 'idle' },
+      },
+    ],
+    edges: [],
+  }
+}
+
 function workspaceBase(group: Pick<ModelScenario['group'], 'workspaceId'>): string {
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/ic`
 }
@@ -115,9 +161,25 @@ export async function createAssistantCanvas(
   sc: ModelScenario,
   name = '合成画布助手验收画布',
 ): Promise<AssistantCanvas> {
+  return createAssistantCanvasWithDocument(harness, sc, canvasDoc(), name)
+}
+
+export async function createGroupAssistantCanvas(
+  harness: ModelHarness,
+  sc: ModelScenario,
+): Promise<AssistantCanvas> {
+  return createAssistantCanvasWithDocument(harness, sc, groupCanvasDoc(), '合成画布助手分组验收画布')
+}
+
+export async function createAssistantCanvasWithDocument(
+  harness: ModelHarness,
+  sc: ModelScenario,
+  document: CanvasDocument,
+  name: string,
+): Promise<AssistantCanvas> {
   const response = await apiCall(harness, sc, canvasBase(sc.group), {
     method: 'POST',
-    body: { name, document: canvasDoc() },
+    body: { name, document },
   })
   assert.equal(response.status, 201, response.text)
   const body = response.body as { status: string; canvas: AssistantCanvas }

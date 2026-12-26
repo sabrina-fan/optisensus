@@ -17,6 +17,8 @@ const profiles: readonly [string, string][] = [
   ['canvas-query', 'vendor-l-canvas-query-v1'],
   ['canvas-get-node', 'vendor-l-canvas-get-node-v1'],
   ['canvas-delete-connection', 'vendor-l-canvas-delete-connection-v1'],
+  ['canvas-group-delete', 'vendor-l-canvas-group-delete-v1'],
+  ['canvas-group-delete-batch', 'vendor-l-canvas-group-delete-batch-v1'],
 ]
 
 export type AssistantSuite = {
