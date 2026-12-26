@@ -2,7 +2,7 @@ import { deflateSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { putPart, sha256Hex, splitParts } from './assets-http-flow.mts'
 import type { ApiResponse } from './identity-http-client.mts'
-import type { Mp003Simulator } from './mp-003-simulator.mts'
+import type { Mp003Simulator, ProbeFixture } from './mp-003-simulator.mts'
 import type { Mp005Simulator } from './mp-005-simulator.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import { jmSend, jmTaskPath } from './jm-http-flow.mts'
@@ -138,6 +138,7 @@ export async function uploadFirstSegmentBytes(
     bytes: Buffer
     probeWidth: number
     probeHeight: number
+    probe?: ProbeFixture
   },
 ): Promise<ApiResponse> {
   const created = await createFirstUpload(base, taskId, {
@@ -157,6 +158,7 @@ export async function uploadFirstSegmentBytes(
     durationPts: 5000,
     timeBaseNumerator: 1,
     timeBaseDenominator: 1000,
+    ...input.probe,
   })
   const parts = splitParts(input.bytes, upload.partSizeBytes)
   for (let i = 0; i < parts.length; i += 1) {

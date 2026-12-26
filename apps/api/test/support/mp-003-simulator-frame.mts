@@ -194,7 +194,10 @@ export async function applyFrameFixture(state: SimulatorState, execution: Simula
     markFailed(state, execution, fail.code, fail.retryable ?? false)
     return
   }
-  if (fixture.hold === true) return
+  if (fixture.hold === true) {
+    fixture.onHeld?.(execution)
+    return
+  }
   await finishFrame(state, execution, request, fixture)
 }
 

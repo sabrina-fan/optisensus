@@ -59,6 +59,7 @@ export type FrameFixture = {
   height?: number
   actual?: MediaTime
   frameInterval?: { index: number; firstPts: number; endPts: number }
+  onHeld?: (execution: SimulatedExecution) => void
   hold?: boolean
   fail?: { code: string; retryable?: boolean }
 }
