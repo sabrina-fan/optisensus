@@ -1,3 +1,4 @@
+import { mediaGrant } from './media-tools.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { parseCanvas } from '../../../lib/canvas-archive-wire.ts'
 import { listCanvases, openCanvas } from '../../../lib/canvas-archive-client.ts'
@@ -70,7 +71,13 @@ async function send<T>(
   }
   const payload = await response.json().catch(() => undefined)
   const record = asRecord(payload)
-  if (!response.ok || record?.status !== 'ok') return responseFailure(response, record)
+  if (
+    !response.ok ||
+    !record ||
+    (record.status !== 'ok' &&
+      !(response.status === 202 && record.status === 'pending' && path.endsWith('/media/confirm')))
+  )
+    return responseFailure(response, record)
   const value = pick(record)
   if (value === undefined) {
     return failure(response.status, 'ASSISTANT_RESPONSE_INVALID', '画布助手响应异常，请稍后重试')
@@ -151,9 +158,10 @@ export function createGrant(
   workspaceId: string,
   canvasId: string,
   input: { allowedTools: string[]; allowedNodeIds: string[] },
-): Promise<AssistantResult<{ grant: AssistantGrant; token: string }>> {
+): Promise<AssistantResult<{ grant: AssistantGrant; token: string | null }>> {
   return send(assistantPath(workspaceId, canvasId, '/grants'), 'POST', input, (record) => {
     const grant = parseGrant(record.grant)
+    if (grant && mediaGrant(grant.allowedTools)) return { grant, token: null }
     const token = text(record.token)
     return grant && token ? { grant, token } : undefined
   })
@@ -271,4 +279,13 @@ export function listAudit(workspaceId: string, canvasId: string): Promise<Assist
     undefined,
     parseList('audit', parseAudit),
   )
+}
+
+export function mediaCommand(
+  workspaceId: string,
+  canvasId: string,
+  action: 'confirm' | 'reject' | 'history',
+  body: JsonRecord,
+) {
+  return send(assistantPath(workspaceId, canvasId, '/media/' + action), 'POST', body, (record) => record)
 }

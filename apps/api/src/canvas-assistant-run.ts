@@ -7,7 +7,7 @@ import {
   nextMessages,
 } from './canvas-assistant-prompt.js'
 import { createHash, randomUUID } from 'node:crypto'
-import { isJsonValue } from './mp-005-contract.js'
+import { parseInvocationOutput, parseAssistantStep, type ParsedOutput } from './canvas-assistant-output.js'
 import type { AssistantHttpScope } from './canvas-assistant-http.js'
 import { assistantScopeOf } from './canvas-assistant-http.js'
 import {
@@ -18,7 +18,6 @@ import {
   planToolCalls,
   type AssistantGrantRecord,
   type AssistantScope,
-  type AssistantToolCall,
 } from './canvas-assistant/index.js'
 import type { CanvasAssistantDatabaseService } from './canvas-assistant-database.service.js'
 import type { CanvasDatabaseService } from './canvas-database.service.js'
@@ -26,6 +25,8 @@ import type { RunAssistantPayload } from './canvas-assistant/index.js'
 import { currentTraceId } from './observability-context.js'
 import type { PlatformGatewayService } from './platform-gateway.service.js'
 import type { CanvasProject } from './canvas/index.ts'
+
+export { parseInvocationOutput, type ParsedOutput }
 
 export type AssistantRunDeps = {
   readonly scope: AssistantHttpScope
@@ -35,40 +36,6 @@ export type AssistantRunDeps = {
   readonly assistants: CanvasAssistantDatabaseService
   readonly gateway: PlatformGatewayService
   readonly auditSafe: (entry: AssistantAuditInput) => Promise<void>
-}
-
-export type ParsedOutput = { text: string; toolCalls: AssistantToolCall[] }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function validCallText(value: unknown): value is string {
-  return typeof value === 'string' && value.length >= 1 && value.length <= 128
-}
-
-function parseToolCall(value: unknown): AssistantToolCall | undefined {
-  if (!isRecord(value)) return undefined
-  if (Object.keys(value).some((key) => key !== 'id' && key !== 'name' && key !== 'arguments')) {
-    return undefined
-  }
-  if (!validCallText(value.id) || !validCallText(value.name)) return undefined
-  if (!isRecord(value.arguments) || !isJsonValue(value.arguments)) return undefined
-  return { id: value.id, name: value.name, arguments: value.arguments }
-}
-
-export function parseInvocationOutput(output: unknown): ParsedOutput | undefined {
-  if (!isRecord(output)) return undefined
-  if (typeof output.text !== 'string' || output.text.length > 20_000) return undefined
-  if (output.toolCalls === undefined) return { text: output.text, toolCalls: [] }
-  if (!Array.isArray(output.toolCalls) || output.toolCalls.length > 16) return undefined
-  const toolCalls: AssistantToolCall[] = []
-  for (const raw of output.toolCalls) {
-    const parsed = parseToolCall(raw)
-    if (!parsed) return undefined
-    toolCalls.push(parsed)
-  }
-  return { text: output.text, toolCalls }
 }
 
 function invocationFailureReason(invocation: { error: { code: string } | null; status: string }): string {
@@ -206,7 +173,9 @@ async function history(deps: AssistantRunDeps, scope: AssistantScope, previousId
   const store = await deps.assistants.store()
   const turns: Record<string, unknown>[][] = []
   let id = previousId
-  while (id && turns.length < 9) {
+  // 沿用原版近期记录约 64k token 的预算，整轮保留，避免拆散调用和回执。
+  let remainingBytes = 64_000 * 3
+  while (id && remainingBytes > 0) {
     const receipt = await store.readTurn({ scope, canvasId: deps.canvasId, id })
     if (
       !receipt ||
@@ -215,7 +184,10 @@ async function history(deps: AssistantRunDeps, scope: AssistantScope, previousId
     ) {
       return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '对话不在当前授权范围')
     }
-    turns.unshift(receipt.conversation.messages)
+    const messages = receipt.conversation.messages
+    remainingBytes -= Buffer.byteLength(JSON.stringify(messages))
+    if (remainingBytes < 0 && turns.length) break
+    turns.unshift(messages)
     id = receipt.conversation.previousId
   }
   return turns.flat()
@@ -259,7 +231,7 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Record<s
       const reason = invocationFailureReason(invocation)
       return failInvocation(deps, grant, invocation, reason, '模型调用未成功：' + reason)
     }
-    const parsed = parseInvocationOutput(invocation.output)
+    const parsed = parseAssistantStep(invocation.output, step, !!tools, prompt.visible)
     if (!parsed) return failInvocation(deps, grant, invocation, 'invalid_response', '模型输出格式不合法')
     const plan = await planCalls(deps, { canvas, grant, parsed, invocation })
     transcript.push(...protocol(parsed, plan.results))

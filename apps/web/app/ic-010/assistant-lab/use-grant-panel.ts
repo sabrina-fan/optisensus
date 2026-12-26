@@ -1,3 +1,4 @@
+import { mediaGrant, mediaTool } from './media-tools.ts'
 import { useEffect, useState } from 'react'
 import { createGrant, listGrants, revokeGrant } from './assistant-api.ts'
 import { ASSISTANT_TOOL_OPTIONS, type AssistantGrant } from './assistant-types.ts'
@@ -58,7 +59,13 @@ function useGrantForm(canvasId: string, nodeIds: readonly string[]) {
     notice,
     setToken,
     setNotice,
-    toggleTool: (name: string) => setSelectedTools((previous) => toggle(previous, name)),
+    toggleTool: (name: string) =>
+      setSelectedTools((previous) =>
+        toggle(
+          previous.filter((item) => !!mediaTool(item) === !!mediaTool(name)),
+          name,
+        ),
+      ),
     toggleNode: (id: string) => setSelectedNodes((previous) => toggle(previous, id)),
   }
 }
@@ -120,8 +127,12 @@ function useGrantCreate(input: GrantFormInput): () => void {
       input.setNotice(errorNotice('授权', result.error.message, result.error.code))
       return
     }
-    input.setToken({ value: result.value.token, grantId: result.value.grant.id })
-    input.setNotice({ state: 'ok', message: '授权已创建，令牌仅显示一次。' })
+    const media = mediaGrant(allowedTools)
+    input.setToken(result.value.token ? { value: result.value.token, grantId: result.value.grant.id } : null)
+    input.setNotice({
+      state: 'ok',
+      message: media ? '媒体授权已创建，请在下方选择授权后提问。' : '授权已创建，令牌仅显示一次。',
+    })
     await input.refreshGrants()
     input.onMutated()
   }

@@ -1,3 +1,4 @@
+import { isMediaTool } from './media.js'
 import { isJsonValue } from '../mp-005-contract.js'
 import { isAssistantToolName } from './catalog.js'
 import type { AssistantChangeStatus } from './types.ts'
@@ -23,6 +24,7 @@ export type ChangeActionPayload = { expectedVersion?: number }
 export type ListChangesQuery = { status?: AssistantChangeStatus; limit: number }
 export type ListAuditQuery = { action?: string; outcome?: 'ok' | 'denied' | 'error'; limit: number }
 
+export const maxContextNodes = 120
 const identifierPattern = /^[A-Za-z0-9._:-]{1,128}$/u
 const profileKeyPattern = /^[A-Za-z0-9._:-]{1,128}$/u
 const identityFields = new Set([
@@ -84,10 +86,19 @@ function uniqueStrings(value: unknown, max: number, check: (item: string) => boo
 export function parseCreateGrantBody(body: unknown): AssistantParseResult<CreateGrantPayload> {
   const parsed = exact(body, ['allowedTools', 'allowedNodeIds'], ['allowedTools'])
   if (!parsed.ok) return parsed
-  const allowedTools = uniqueStrings(parsed.value.allowedTools, 32, isAssistantToolName)
-  if (!allowedTools || allowedTools.length === 0) return { ok: false, tampered: false }
+  const allowedTools = uniqueStrings(
+    parsed.value.allowedTools,
+    32,
+    (name) => isAssistantToolName(name) || isMediaTool(name),
+  )
+  if (
+    !allowedTools ||
+    allowedTools.length === 0 ||
+    (allowedTools.some(isMediaTool) && !allowedTools.every(isMediaTool))
+  )
+    return { ok: false, tampered: false }
   const rawNodes = Object.hasOwn(parsed.value, 'allowedNodeIds') ? parsed.value.allowedNodeIds : []
-  const allowedNodeIds = uniqueStrings(rawNodes, 100, identifier)
+  const allowedNodeIds = uniqueStrings(rawNodes, maxContextNodes, identifier)
   if (!allowedNodeIds) return { ok: false, tampered: false }
   return { ok: true, value: { allowedTools, allowedNodeIds } }
 }
@@ -175,7 +186,7 @@ function parseRunFields(record: RecordValue): RunAssistantPayload | undefined {
   const parameters = parseRunParameters(record.parameters)
   const nodes = uniqueStrings(
     record.selectedNodeIds === undefined ? [] : record.selectedNodeIds,
-    100,
+    maxContextNodes,
     identifier,
   )
   if (!profileKey || !keys || !message || !parameters || !nodes) return undefined

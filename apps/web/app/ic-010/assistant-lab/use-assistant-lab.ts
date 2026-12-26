@@ -39,7 +39,8 @@ function useCanvasCollection(workspaceId: string) {
       if (!active) return
       setError(result.error)
       setCanvases(result.canvases)
-      const first = result.canvases[0]
+      const saved = sessionStorage.getItem('ica-canvas:' + workspaceId)
+      const first = result.canvases.find((c) => c.id === saved) ?? result.canvases[0]
       if (first) setSelectedCanvasId(first.id)
       else setLoading(false)
     })
@@ -48,6 +49,9 @@ function useCanvasCollection(workspaceId: string) {
     }
   }, [workspaceId])
 
+  useEffect(() => {
+    if (selectedCanvasId) sessionStorage.setItem('ica-canvas:' + workspaceId, selectedCanvasId)
+  }, [workspaceId, selectedCanvasId])
   async function reloadCanvases(preferId?: string): Promise<void> {
     const result = await fetchActiveCanvases(workspaceId)
     if (result.error) {

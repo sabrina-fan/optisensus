@@ -1,0 +1,42 @@
+export const mediaTools = [
+  {
+    name: 'hypit_transcribe_video',
+    label: '视频逐词转写',
+    effect: '将授权视频交给所选语音模型，返回文字和时间戳。',
+    purpose: 'speech.transcribe',
+  },
+  {
+    name: 'popost_capture_depth',
+    label: '捕获视频深度',
+    effect: '生成深度视频和运动轨迹，并直接写回当前画布。',
+    purpose: 'vision.depth',
+  },
+  {
+    name: 'hypit_media_inspect',
+    label: '查看视频信息与切点',
+    effect: '在沙箱读取视频参数或检测画面切换，不修改画布。',
+  },
+  {
+    name: 'hypit_build_svml',
+    label: '校验 SVML 工程',
+    effect: '只检查声明式文件和绑定的图片，不运行脚本或渲染。',
+  },
+  {
+    name: 'popost_analyze_reference',
+    label: '分析参考片',
+    effect: '导入项目素材并建立分析计划，保留镜头、运镜和音轨信息。',
+  },
+  {
+    name: 'popost_remake',
+    label: '逐镜复刻草案',
+    effect: '更新所选分析计划的分镜草案。仍需逐镜复核，不自动导出。',
+  },
+  {
+    name: 'popost_render',
+    label: '渲染视频或图文',
+    effect: '创建项目工程并渲染，不合成新配音。工程节点另行确认后加入画布。',
+  },
+  { name: 'popost_get_project', label: '回读工程', effect: '读取已绑定的工程节点和分镜、声音及素材状态。' },
+]
+export const mediaTool = (name: string) => mediaTools.find((t) => t.name === name)
+export const mediaGrant = (names: readonly string[]) => names.some((name) => !!mediaTool(name))

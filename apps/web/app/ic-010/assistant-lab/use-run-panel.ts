@@ -1,3 +1,4 @@
+import { mediaGrant } from './media-tools.ts'
 import { useEffect, useState, useRef } from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { loadTextCapabilities, runAssistant } from './assistant-api.ts'
@@ -43,7 +44,7 @@ function useTextCapabilities(workspaceId: string) {
   return { capabilities, capabilityError, profileKey, setProfileKey }
 }
 
-function turnPayload(
+export function turnPayload(
   profile: ModelCapability,
   grantId: string,
   question: string,
@@ -128,29 +129,56 @@ export function useRunPanelState(props: {
 }) {
   const text = useTextCapabilities(props.workspaceId)
 
-  const [selectedGrantId, setSelectedGrantId] = useState('')
+  const [selectedGrantId, selectGrant] = useState('')
+  const storageKey = 'ica-choice:' + props.workspaceId + ':' + props.canvasId
+  const loaded = useRef('')
+  const { capabilities, setProfileKey } = text
+  function setSelectedGrantId(id: string) {
+    const grant = props.grants.find((item) => item.id === id)
+    selectGrant(id)
+    if (grant && mediaGrant(grant.allowedTools)) {
+      sessionStorage.setItem(storageKey, id)
+      sessionStorage.setItem(storageKey + ':' + id, text.profileKey)
+    } else sessionStorage.removeItem(storageKey)
+  }
   const activeGrants = props.grants.filter(
     (grant) => grant.canvasId === props.canvasId && grant.status === 'active',
   )
 
   useEffect(() => {
-    setSelectedGrantId((previous) =>
+    if (!capabilities.length || !props.grants.some((g) => g.canvasId === props.canvasId)) return
+    if (loaded.current !== storageKey) {
+      loaded.current = storageKey
+      const id = sessionStorage.getItem(storageKey) ?? ''
+      const model = sessionStorage.getItem(storageKey + ':' + id)
+      if (model && capabilities.some((c) => c.profileKey === model)) setProfileKey(model)
+      selectGrant(id)
+    }
+    selectGrant((previous) =>
       props.grants.some(
         (grant) => grant.canvasId === props.canvasId && grant.id === previous && grant.status === 'active',
       )
         ? previous
         : '',
     )
-  }, [props.grants, props.canvasId])
+  }, [props.grants, props.canvasId, storageKey, capabilities, setProfileKey])
 
   const profile = text.capabilities.find((item) => item.profileKey === text.profileKey)
   const grant = activeGrants.find((item) => item.id === selectedGrantId)
-  const readable = grant?.allowedTools.some((name) =>
-    ['get_node', 'get_canvas_summary', 'query_canvas_nodes'].includes(name),
-  )
+  const media = grant && mediaGrant(grant.allowedTools) ? grant : undefined
+  const readable =
+    media ||
+    grant?.allowedTools.some((name) =>
+      ['get_node', 'get_canvas_summary', 'query_canvas_nodes'].includes(name),
+    )
   return {
     ...text,
+    setProfileKey: (key: string) => {
+      if (media) sessionStorage.setItem(storageKey + ':' + media.id, key)
+      setProfileKey(key)
+    },
     profile,
+    media,
     activeGrants,
     selectedGrantId: grant?.id ?? '',
     setSelectedGrantId,

@@ -321,8 +321,11 @@ function executeCall(context: Batch, call: AssistantToolCall): void {
     return
   }
   let result: ArgsRecord
-  if (call.name === 'get_canvas_summary') result = summaryOf(context)
-  else if (call.name === 'query_canvas_nodes')
+  if (call.name === 'get_canvas_summary') {
+    if (Object.keys(call.arguments).length)
+      assistantFail('ASSISTANT_TOOL_ARGUMENTS_INVALID', '画布摘要不接受参数')
+    result = summaryOf(context)
+  } else if (call.name === 'query_canvas_nodes')
     result = queryNodes(context, parseQueryNodesArgs(call.arguments))
   else result = getNode(context, call.arguments)
   context.toolResults.push({ callId: call.id, name: call.name, kind: 'read', result })

@@ -1,0 +1,206 @@
+import { coalesce } from './media-flight.js'
+import type { CanvasProject } from '../canvas/index.js'
+import type { AssistantRoute } from '../canvas-assistant-http.js'
+import type { WorkbenchAccessService } from '../workbench-access.service.js'
+import type { AssetDatabaseService } from '../asset-database.service.js'
+import { resolveAuthorizedSample } from '../mp-005-sample.js'
+import { maxContextNodes } from './policy.js'
+import { createHash } from 'node:crypto'
+import type { AssistantRunDeps } from '../canvas-assistant-run.js'
+import { assistantScopeOf } from '../canvas-assistant-http.js'
+import { assistantPrompt, protocol } from '../canvas-assistant-prompt.js'
+import { parseAssistantStep } from '../canvas-assistant-output.js'
+import { invokeModel } from '../canvas-assistant-gateway.js'
+import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
+import type { AssistantScope, AssistantGrantRecord } from './types.js'
+import { assistantFail } from './errors.js'
+import { deniedMedia, invalidMedia, isMediaTool, mediaDefinitions, mediaProposal } from './media.js'
+
+export function digest(value: unknown) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex')
+}
+export function turnId(scope: AssistantScope, canvasId: string, key: string) {
+  return 'aud_' + digest([scope, canvasId, key])
+}
+type Access = { route: AssistantRoute; workbench: WorkbenchAccessService; assets: AssetDatabaseService }
+type Dialog = {
+  access: Access
+  deps: AssistantRunDeps
+  store: CanvasAssistantStore
+  scope: AssistantScope
+  grant: AssistantGrantRecord
+}
+async function priorTurns(dialog: Dialog, previousId: string | null) {
+  const { deps, store, scope, grant } = dialog
+  let id = previousId
+  const turns: Record<string, unknown>[][] = []
+  let budget = 192000
+  while (id && budget > 0) {
+    const receipt = await store.readTurn({ scope, canvasId: deps.canvasId, id })
+    if (
+      !receipt ||
+      receipt.conversation.grantId !== grant.id ||
+      receipt.body.invocation.profileKey !== deps.input.profileKey
+    )
+      deniedMedia()
+    const messages = receipt.conversation.messages
+    budget -= Buffer.byteLength(JSON.stringify(messages))
+    if (budget < 0 && turns.length) break
+    await authorizeHistory(dialog, receipt.conversation)
+    turns.push(messages)
+    id = receipt.conversation.previousId
+  }
+  return turns.reverse().flat()
+}
+
+export async function authorizeHistory(
+  { scope, access, grant, store, deps }: Omit<Dialog, 'deps'> & { deps: { canvasId: string } },
+  conversation: object,
+) {
+  const binding = Reflect.get(conversation, 'media') as HistoryBinding | undefined
+  if (!binding) return
+  const { projectId, assets, parentGrantId } = binding
+  await access.workbench.authorizeProjectScope(
+    { ...access.route, projectId, action: 'assistant.media.history' },
+    true,
+  )
+  if (parentGrantId) {
+    const parent = await store.getGrant({ scope, canvasId: deps.canvasId, grantId: parentGrantId })
+    if (parent?.status !== 'active') deniedMedia()
+  }
+  for (const { nodeId, assetId, versionId } of assets) {
+    if (!grant.allowedNodeIds.includes(nodeId)) deniedMedia()
+    await resolveAuthorizedSample(await access.assets.store(), { ...scope, projectId }, assetId, versionId)
+  }
+  return binding.analysisKey ? { projectId, key: binding.analysisKey } : undefined
+}
+export type HistoryBinding = {
+  projectId: string
+  assets: { nodeId: string; assetId: string; versionId: string }[]
+  analysisKey?: string
+  parentGrantId?: string
+}
+
+function mediaContext({ grant, deps }: Dialog, canvas: CanvasProject) {
+  const selectedNodeIds = deps.input.selectedNodeIds ?? []
+  const selected = new Set(selectedNodeIds)
+  const allowed = new Set(grant.allowedNodeIds)
+  const nodes = canvas.document.nodes
+    .filter((n) => allowed.has(n.id))
+    .sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)))
+    .slice(0, maxContextNodes)
+    .map(({ id, type, metadata }) => ({ id, type, ready: metadata.status === 'success' }))
+  if (selectedNodeIds.some((id) => !nodes.some((n) => n.id === id))) deniedMedia()
+  return '\n授权媒体节点（所有操作仍需用户单独确认）' + JSON.stringify({ nodes, selectedNodeIds })
+}
+type RequestKey = { scope: AssistantScope; canvasId: string; id: string }
+async function ask(
+  dialog: Dialog,
+  canvas: CanvasProject,
+  key: RequestKey,
+  fingerprint: string,
+  previousId: string | null,
+) {
+  const { deps, grant, scope, store } = dialog
+  const { input } = deps
+  const prior = await priorTurns(dialog, previousId)
+  const tools = mediaDefinitions
+    .filter((tool) => grant.allowedTools.includes(tool.name))
+    .map(({ name, parameters, description }) => ({ name, parameters, description }))
+  const prompt = assistantPrompt(
+    canvas,
+    grant,
+    { ...input, selectedNodeIds: [] },
+    tools.map((t) => t.name),
+  )
+  const [system, user] = prompt.messages
+  const recovering = await store.beginTurn({ ...key, fingerprint, version: canvas.version })
+  const invocation = await invokeModel(deps, scope, {
+    tools,
+    messages: [system, ...prior, { ...user, content: user.content + mediaContext(dialog, canvas) }],
+    recovering,
+    idempotencyKey: 'asst-' + digest([key.id, fingerprint, canvas.version, 0]),
+  })
+  const parsed = parseAssistantStep(invocation.output, 0, true, [])
+  if (
+    invocation.status !== 'succeeded' ||
+    !parsed ||
+    parsed.toolCalls.length > 1 ||
+    (!parsed.toolCalls.length && !parsed.text.trim())
+  ) {
+    await deps.auditSafe({
+      action: 'assistant.run',
+      grantId: grant.id,
+      outcome: 'error',
+      details: { invocationId: invocation.invocationId },
+    })
+    return assistantFail('ASSISTANT_INVOCATION_FAILED', '模型调用失败')
+  }
+  const results = parsed.toolCalls.map((call) =>
+    mediaProposal(
+      {
+        document: canvas.document,
+        allowedTools: new Set(grant.allowedTools),
+        allowedNodeIds: new Set(grant.allowedNodeIds),
+      },
+      call,
+    ),
+  )
+  return { invocation, prompt, parsed, results }
+}
+async function runDialog(dialog: Dialog) {
+  const { deps, scope, grant, store } = dialog
+  const { canvasId, input } = deps
+  if (!input.idempotencyKey) return invalidMedia()
+  const canvas = await (
+    await deps.canvases.store()
+  ).open({
+    scope: { workspaceId: scope.workspaceId, ownerNamespace: scope.ownerNamespace, workbench: 'ic' },
+    projectId: canvasId,
+  })
+  const key = { scope, canvasId, id: turnId(scope, canvasId, input.idempotencyKey) }
+  const fingerprint = digest(input)
+  const previousId = input.previousTurnKey ? turnId(scope, canvasId, input.previousTurnKey) : null
+  const existing = await store.readTurn(key)
+  if (existing) {
+    if (existing.fingerprint !== fingerprint) return invalidMedia()
+    await priorTurns(dialog, previousId)
+    return { status: 200, body: existing.body }
+  }
+  const { invocation, prompt, parsed, results } = await ask(dialog, canvas, key, fingerprint, previousId)
+  const { invocationId, status, profileKey, provider, modelId, usage } = invocation
+  const receipt = await store.finishTurn({
+    ...key,
+    fingerprint,
+    grantId: grant.id,
+    toolInvocationIds: results.map(() => invocationId),
+    conversation: {
+      grantId: grant.id,
+      previousId,
+      messages: [{ role: 'user', content: prompt.user }, ...protocol(parsed, results)],
+    },
+    response: {
+      status: 'ok',
+      canvasVersion: canvas.version,
+      reply: results.length ? '媒体操作等待确认' : parsed.text,
+      invocation: { invocationId, status, profileKey, provider, modelId, usage },
+      toolResults: results,
+    },
+  })
+  return { status: 200, body: receipt.body }
+}
+
+export async function mediaDialog(deps: AssistantRunDeps, access: Access) {
+  const { grantId } = deps.input
+  if (!grantId) return undefined
+  const scope = assistantScopeOf(deps.scope)
+  const store = await deps.assistants.store()
+  const grant = await store.getGrant({ scope, canvasId: deps.canvasId, grantId })
+  if (!grant?.allowedTools.some(isMediaTool)) return undefined
+  if (grant.status !== 'active') return assistantFail('ASSISTANT_GRANT_REVOKED', '授权已撤销')
+  if (!deps.input.idempotencyKey) return invalidMedia()
+  const id = turnId(scope, deps.canvasId, deps.input.idempotencyKey)
+  return askOnce(id, digest(deps.input), () => runDialog({ deps, scope, grant, store, access }))
+}
+
+const askOnce = coalesce<Awaited<ReturnType<typeof runDialog>>>()

@@ -1,8 +1,17 @@
+import { isMediaTool } from './canvas-assistant/media.js'
+import { PopostHttpService } from './popost/http.service.js'
+import { DepthService } from './depth.service.js'
+import { PopostPlatformService } from './popost/platform.service.js'
+import { RemakeService } from './remake.service.js'
+import { RemakePlanHttpService } from './remake-plan/http.service.js'
+import { AssetDatabaseService } from './asset-database.service.js'
+import { mediaDialog } from './canvas-assistant/media-dialog.js'
+import { mediaRequest } from './canvas-assistant/media-history.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import type { AssistantAuditInput } from './canvas-assistant-gateway.js'
-import { runCanvasAssistant } from './canvas-assistant-run.js'
+import { runCanvasAssistant, type AssistantRunDeps } from './canvas-assistant-run.js'
 import {
   auditFieldsOf,
   assistantFailure,
@@ -23,28 +32,23 @@ import {
   type AssistantParseResult,
 } from './canvas-assistant/index.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
-import { CanvasError, type CanvasScope } from './canvas/index.js'
+import { CanvasError } from './canvas/index.js'
 import { PlatformGatewayService } from './platform-gateway.service.js'
 import { currentTraceId } from './observability-context.js'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
 
-const canvasFailureByCode: Readonly<Record<string, { status: number; message: string }>> = {
-  INVALID_CANVAS_INPUT: { status: 400, message: '请求参数不合法' },
-  CANVAS_WORKBENCH_FORBIDDEN: { status: 403, message: '画布仅属于 IC 工作台' },
-  INVALID_CANVAS_DOCUMENT: { status: 400, message: '画布文档不合法' },
-  INVALID_CANVAS_PACKAGE: { status: 400, message: '画布包不合法' },
-  CANVAS_PROJECT_NOT_FOUND: { status: 404, message: '画布项目不存在或无权访问' },
-  CANVAS_VERSION_CONFLICT: { status: 412, message: '画布项目版本已变化' },
-}
-
-function canvasScopeOf(scope: AssistantHttpScope): CanvasScope {
-  return { workspaceId: scope.workspaceId, workbench: 'ic', ownerNamespace: scope.ownerNamespace }
-}
+import { canvasFailureByCode, canvasScopeOf } from './canvas-assistant/http-support.js'
 
 @Injectable()
 export class CanvasAssistantService {
   private readonly guard = new AccessGuard()
 
+  @Inject(DepthService) private readonly depth!: DepthService
+  @Inject(PopostPlatformService) private readonly platform!: PopostPlatformService
+  @Inject(RemakeService) private readonly remake!: RemakeService
+  @Inject(RemakePlanHttpService) private readonly plans!: RemakePlanHttpService
+  @Inject(PopostHttpService) private readonly popost!: PopostHttpService
+  @Inject(AssetDatabaseService) private readonly assets!: AssetDatabaseService
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(CanvasDatabaseService) private readonly canvases: CanvasDatabaseService,
@@ -72,6 +76,7 @@ export class CanvasAssistantService {
         grantId: grant.id,
         details: { allowedTools: grant.allowedTools, allowedNodeIds: grant.allowedNodeIds },
       })
+      if (input.allowedTools.some(isMediaTool)) return { status: 201, body: { status: 'ok', grant } }
       return { status: 201, body: { status: 'ok', grant, token } }
     })
   }
@@ -123,7 +128,7 @@ export class CanvasAssistantService {
   async run(route: AssistantRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'assistant.run', true, async (scope) => {
       const input = this.parse(parseRunAssistantBody(body), scope, 'assistant.run')
-      return runCanvasAssistant({
+      const deps: AssistantRunDeps = {
         scope,
         canvasId,
         input,
@@ -131,7 +136,37 @@ export class CanvasAssistantService {
         assistants: this.assistants,
         gateway: this.gateway,
         auditSafe: (entry) => this.auditSafe(scope, canvasId, entry),
-      })
+      }
+      return (
+        (await mediaDialog(deps, { route, workbench: this.workbench, assets: this.assets })) ??
+        runCanvasAssistant(deps)
+      )
+    })
+  }
+
+  async media(
+    route: AssistantRoute,
+    canvasId: string,
+    body: unknown,
+    action: 'confirm' | 'reject' | 'history',
+  ) {
+    return this.withScope(route, 'assistant.media.' + action, true, async (scope) => {
+      const canvas = await (
+        await this.canvases.store()
+      ).open({ scope: canvasScopeOf(scope), projectId: canvasId })
+      const { popost, depth, platform, remake, plans, assets, gateway } = this
+      return mediaRequest(
+        {
+          canvas,
+          scope: assistantScopeOf(scope),
+          store: await this.assistants.store(),
+          route,
+          workbench: this.workbench,
+          services: { popost, depth, platform, remake, plans, assets, gateway },
+        },
+        body,
+        action,
+      )
     })
   }
 

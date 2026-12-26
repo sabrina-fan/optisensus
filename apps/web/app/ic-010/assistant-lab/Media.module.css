@@ -1,0 +1,71 @@
+.card {
+  margin: 14px 0;
+  padding: 18px 20px;
+  border: 1px solid #bfcee2;
+  border-left: 4px solid #225da9;
+  border-radius: 10px;
+  background: #f7faff;
+  color: #19334d;
+  font:
+    14px/1.6 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.card strong {
+  font-size: 17px;
+}
+.card p {
+  margin: 6px 0;
+}
+.card label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.card input,
+.card select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid #adbed3;
+  border-radius: 6px;
+  padding: 6px;
+  background: white;
+  color: #19334d;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.cost {
+  background: #fff3d8;
+  color: #79440b;
+  border-radius: 6px;
+  padding: 9px 12px;
+}
+.words {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.words span {
+  border-radius: 6px;
+  background: white;
+  padding: 6px 12px;
+  border: 1px solid #d9e4ef;
+}
+.words small {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  color: #425e7b;
+}
+.card pre {
+  white-space: pre-wrap;
+  max-height: 200px;
+  overflow: auto;
+  background: white;
+  padding: 10px;
+}

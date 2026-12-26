@@ -1,5 +1,6 @@
 'use client'
 
+import { mediaTool, mediaGrant } from './media-tools.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { ASSISTANT_TOOL_OPTIONS, formatTime, type AssistantGrant } from './assistant-types.ts'
 import { useGrantPanelState } from './use-grant-panel.ts'
@@ -15,7 +16,7 @@ type Props = {
 }
 
 function GrantForm(props: {
-  nodeIds: readonly string[]
+  nodes: CanvasProject['document']['nodes']
   selectedTools: readonly string[]
   selectedNodes: readonly string[]
   busy: boolean
@@ -24,27 +25,14 @@ function GrantForm(props: {
   onToggleNode: (id: string) => void
   onCreate: () => void
 }) {
-  const { nodeIds, selectedTools, selectedNodes, busy, canWrite } = props
+  const { nodes, selectedTools, selectedNodes, busy, canWrite } = props
   return (
     <div data-testid="grant-form">
-      <h3 className={styles.muted}>工具授权范围</h3>
-      <div className={styles.checkList} data-testid="grant-tool-list">
-        {ASSISTANT_TOOL_OPTIONS.map((tool) => (
-          <label key={tool.name} className={styles.checkItem}>
-            <input
-              type="checkbox"
-              data-testid={`grant-tool-${tool.name}`}
-              checked={selectedTools.includes(tool.name)}
-              onChange={() => props.onToggleTool(tool.name)}
-            />
-            {tool.label}（{tool.name} · {tool.kind === 'read' ? '读' : '写'}）
-          </label>
-        ))}
-      </div>
+      <ToolPicker selectedTools={selectedTools} onToggleTool={props.onToggleTool} />
       <h3 className={styles.muted}>允许访问的节点</h3>
       <div className={styles.checkList} data-testid="grant-node-list">
-        {nodeIds.length === 0 ? <span className={styles.muted}>当前画布无节点</span> : null}
-        {nodeIds.map((id) => (
+        {nodes.length === 0 ? <span className={styles.muted}>当前画布无节点</span> : null}
+        {nodes.map(({ id, title }) => (
           <label key={id} className={styles.checkItem}>
             <input
               type="checkbox"
@@ -52,7 +40,7 @@ function GrantForm(props: {
               checked={selectedNodes.includes(id)}
               onChange={() => props.onToggleNode(id)}
             />
-            {id}
+            {title} · {id}
           </label>
         ))}
       </div>
@@ -64,9 +52,13 @@ function GrantForm(props: {
           disabled={busy || !canWrite || selectedTools.length === 0}
           onClick={props.onCreate}
         >
-          {busy ? '创建中…' : '创建 MCP 授权'}
+          {busy ? '创建中…' : mediaGrant(selectedTools) ? '创建媒体授权' : '创建 MCP 授权'}
         </button>
-        <span className={styles.muted}>创建后令牌仅显示一次；服务端仅保存哈希。</span>
+        <span className={styles.muted}>
+          {mediaGrant(selectedTools)
+            ? '仅允许使用项目已授权的素材。'
+            : '创建后令牌仅显示一次，服务端仅保存哈希。'}
+        </span>
       </div>
     </div>
   )
@@ -205,7 +197,7 @@ export function GrantPanel(props: Props) {
         </p>
       ) : (
         <GrantForm
-          nodeIds={nodeIds}
+          nodes={canvas.document.nodes}
           selectedTools={state.form.selectedTools}
           selectedNodes={state.form.selectedNodes}
           busy={state.busy}
@@ -225,5 +217,31 @@ export function GrantPanel(props: Props) {
       ) : null}
       <GrantRecords grants={state.grants} busy={state.busy} canWrite={canWrite} onRevoke={state.onRevoke} />
     </section>
+  )
+}
+function ToolPicker(props: { selectedTools: readonly string[]; onToggleTool: (name: string) => void }) {
+  const { selectedTools } = props
+  return (
+    <>
+      {' '}
+      <h3 className={styles.muted}>工具授权范围</h3>
+      <p className={styles.hint}>
+        媒体工具仅供画布助手使用，与普通画布工具分开授权。切换类别会清除另一类选择。每次媒体操作都需单独确认。
+      </p>
+      <div className={styles.checkList} data-testid="grant-tool-list">
+        {ASSISTANT_TOOL_OPTIONS.map((tool) => (
+          <label key={tool.name} className={styles.checkItem}>
+            <input
+              type="checkbox"
+              data-testid={`grant-tool-${tool.name}`}
+              checked={selectedTools.includes(tool.name)}
+              onChange={() => props.onToggleTool(tool.name)}
+            />
+            {tool.label}（
+            {mediaTool(tool.name) ? '媒体' : tool.name + ' · ' + (tool.kind === 'read' ? '读' : '写')}）
+          </label>
+        ))}
+      </div>
+    </>
   )
 }

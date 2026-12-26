@@ -88,6 +88,7 @@ function LabPanels(props: { lab: LabState; workspaceId: string; canWrite: boolea
         onMutated={lab.onMutated}
       />
       <RunPanel
+        refresh={() => void lab.reloadCanvases()}
         workspaceId={props.workspaceId}
         canvas={lab.canvas}
         grants={lab.grantList}

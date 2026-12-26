@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useState, useRef } from 'react'
+import type { ModelCapability } from '../../../lib/model-settings-types.ts'
+import { asRecord } from '../../../lib/identity-client.ts'
+import { mediaCommand, runAssistant } from './assistant-api.ts'
+import { turnPayload } from './use-run-panel.ts'
+import type { AssistantToolResult } from './assistant-types.ts'
+
+export type Data = Record<string, unknown>
+export type MediaTurn = {
+  analysis?: { key: string; projectId: string }
+  question: string
+  reply: string
+  tool?: AssistantToolResult
+  canvasVersion: number
+}
+type History = { turnKey: string; turns: MediaTurn[] }
+type Decision = { action: 'confirm' | 'reject'; body: Data }
+type Props = {
+  workspaceId: string
+  canvasId: string
+  grantId: string
+  profile: ModelCapability
+  onMutated: () => void
+  refresh: () => void
+}
+type Cursor = {
+  key: string
+  decision?: Decision | undefined
+  previousTurnKey?: string | undefined
+  submitting?: boolean
+}
+
+function isDecision(action: unknown) {
+  return action === 'confirm' || action === 'reject'
+}
+function cursorOf(name: string): Cursor | undefined {
+  try {
+    const data = asRecord(JSON.parse(sessionStorage.getItem(name) ?? 'null'))
+    if (typeof data?.key !== 'string') return
+    if (data.decision !== undefined) {
+      const decision = asRecord(data.decision)
+      if (!decision || !isDecision(decision.action)) return
+      if (asRecord(decision.body)?.turnKey !== data.key) return
+    }
+    return data as Cursor
+  } catch {
+    return
+  }
+}
+
+function historyOf(record: Data): History | undefined {
+  if (typeof record.turnKey !== 'string' || !Array.isArray(record.turns)) return
+  const turns: MediaTurn[] = []
+  for (const value of record.turns) {
+    const item = asRecord(value)
+    if (
+      !item ||
+      typeof item.question !== 'string' ||
+      typeof item.reply !== 'string' ||
+      typeof item.canvasVersion !== 'number'
+    )
+      return
+    turns.push(item as MediaTurn)
+  }
+  if (turns.length) return { turnKey: record.turnKey, turns }
+  return undefined
+}
+
+function useReceipt(input: Props) {
+  const {
+    workspaceId,
+    canvasId,
+    grantId,
+    profile: { profileKey },
+  } = input
+  const storage = 'ica-media:' + JSON.stringify([workspaceId, canvasId, grantId, profileKey])
+  const [history, setHistory] = useState<History>()
+  const [cursor, setCursor] = useState<Cursor>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(true)
+  const live = useRef(true)
+  const remember = useCallback(
+    (value: Cursor) => {
+      sessionStorage.setItem(storage, JSON.stringify(value))
+      setCursor(value)
+    },
+    [storage],
+  )
+  const restore = useCallback(
+    async (pointer: Cursor) => {
+      const response = await mediaCommand(workspaceId, canvasId, 'history', {
+        turnKey: pointer.key,
+        grantId,
+        profileKey,
+      })
+      if (!live.current) return
+      const data = response.ok ? historyOf(response.value) : undefined
+      if (!data) {
+        setError(
+          pointer.submitting
+            ? '本轮回执暂不可用。可重新输入原问题，按原请求键重试。'
+            : '无法读取本轮记录，请检查授权或刷新页面。',
+        )
+        return
+      }
+      const pending = asRecord(data.turns.at(-1)?.tool?.result)?.status === 'awaiting_confirmation'
+      remember(pending ? { key: pointer.key, decision: pointer.decision } : { key: pointer.key })
+      setHistory(data)
+      setError('')
+    },
+    [workspaceId, canvasId, grantId, profileKey, remember],
+  )
+  useEffect(() => {
+    live.current = true
+    const stored = cursorOf(storage)
+    setCursor(stored)
+    if (stored) void restore(stored).finally(() => setBusy(false))
+    else setBusy(false)
+    return () => {
+      live.current = false
+    }
+  }, [storage, restore])
+  return { history, cursor, error, busy, setBusy, setError, remember, restore, live }
+}
+
+export function useMediaChat(input: Props) {
+  const state = useReceipt(input)
+  const { workspaceId, canvasId, grantId, profile } = input
+  const [message, setMessage] = useState('')
+  const [selectedNodeIds, setSelected] = useState<string[]>([])
+  const { cursor, history, remember, restore, setError } = state
+  const last = history?.turns.at(-1)
+  const pending = asRecord(last?.tool?.result)?.status === 'awaiting_confirmation'
+  const perform = useTask(state)
+  async function ask() {
+    if (pending || !message.trim()) return
+    const pointer = cursor?.submitting
+      ? cursor
+      : { key: crypto.randomUUID(), previousTurnKey: history?.turnKey, submitting: true }
+    remember(pointer)
+    const payload = turnPayload(profile, grantId, message.trim(), selectedNodeIds, pointer.previousTurnKey)
+    const reply = await runAssistant(workspaceId, canvasId, { ...payload, idempotencyKey: pointer.key })
+    if (!reply.ok) {
+      setError(reply.error.message + '。可用相同内容重试原轮。')
+      return
+    }
+    setSelected([])
+    setMessage('')
+    await restore(pointer)
+    input.onMutated()
+  }
+  const decide = mediaDecision(input, state, pending)
+  return {
+    message,
+    setMessage,
+    selectedNodeIds,
+    history,
+    last,
+    cursor,
+    pending,
+    unavailable: !!cursor && !cursor.submitting && !history,
+    error: state.error,
+    running: state.busy,
+    toggle: (id: string) =>
+      setSelected((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])),
+    run: () => void perform(ask),
+    decide: (decision: Decision) => void perform(() => decide(decision)),
+  }
+}
+function useTask(state: ReturnType<typeof useReceipt>) {
+  const lock = useRef(false)
+  const { setError } = state
+  async function perform(task: () => Promise<void>) {
+    if (lock.current || state.busy) return
+    lock.current = true
+    state.setBusy(true)
+    setError('')
+    try {
+      await task()
+    } catch {
+      setError('无法保存或读取本轮状态，请检查浏览器存储和连接。')
+    } finally {
+      lock.current = false
+      state.setBusy(false)
+    }
+  }
+  return perform
+}
+function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pending: boolean) {
+  const { workspaceId, canvasId } = input
+  const { cursor, remember, restore, setError } = state
+  return async function decide(decision: Decision) {
+    if (!pending || !cursor) return
+    const pointer = { ...cursor, decision }
+    remember(pointer)
+    const response = await mediaCommand(workspaceId, canvasId, decision.action, decision.body)
+    if (!response.ok) {
+      setError(response.error.message)
+      if (
+        ([400, 403, 404, 412].includes(response.error.status) ||
+          response.error.code === 'ASSISTANT_CHANGE_STALE') &&
+        !cursor.decision
+      )
+        remember({ key: cursor.key })
+      return
+    }
+    if (response.value.status === 'pending') {
+      setError('操作已受理，等待处理完成。')
+      return
+    }
+    await restore(pointer)
+    if (state.live.current) {
+      input.onMutated()
+      input.refresh()
+    }
+  }
+}

@@ -1,5 +1,10 @@
 'use client'
 
+import { ReferenceFields } from './ReferenceFields.tsx'
+import { useMediaChat } from './use-media-chat.ts'
+import { MediaApproval } from './MediaApproval.tsx'
+import { MediaResult } from './MediaResult.tsx'
+import { mediaTool } from './media-tools.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import type { AssistantGrant, AssistantRunResponse, AssistantToolResult } from './assistant-types.ts'
@@ -12,6 +17,7 @@ type Props = {
   grants: readonly AssistantGrant[]
   canWrite: boolean
   onMutated: () => void
+  refresh: () => void
 }
 
 function formatUsage(usage: unknown): string {
@@ -118,7 +124,11 @@ function GrantField(props: {
         <option value="">不使用授权（普通对话）</option>
         {props.activeGrants.map((grant) => (
           <option key={grant.id} value={grant.id}>
-            {grant.id}（{grant.revision}）
+            {grant.allowedTools
+              .map((n) => mediaTool(n)?.label)
+              .filter(Boolean)
+              .join('、') || grant.id}
+            （{grant.revision}）
           </option>
         ))}
       </select>
@@ -233,6 +243,16 @@ export function RunPanel(props: Props) {
     canvasId: canvas?.id ?? '',
     grants: props.grants,
   })
+  if (state.media && canvas && state.profile)
+    return (
+      <MediaConversation
+        key={JSON.stringify([canvas.id, state.media.id, state.profileKey])}
+        {...props}
+        canvas={canvas}
+        profile={state.profile}
+        settings={state}
+      />
+    )
   return (
     <Conversation
       key={JSON.stringify([
@@ -306,7 +326,6 @@ function TurnContext({
   canvas: CanvasProject | null
   readable: readonly string[]
 }) {
-  const nodes = canvas?.document.nodes.filter((node) => readable.includes(node.id)) ?? []
   return (
     <>
       {state.turns.map((turn, index) => (
@@ -317,22 +336,60 @@ function TurnContext({
           {index < state.turns.length - 1 || !state.result ? <p>{turn.answer}</p> : null}
         </div>
       ))}
-      {nodes.length ? (
-        <div className={styles.row} role="group" aria-label="本轮引用节点">
-          <span className={styles.muted}>本轮引用</span>
-          {nodes.map((node) => (
-            <label className={styles.field} key={node.id}>
-              <input
-                type="checkbox"
-                disabled={state.running}
-                checked={state.selectedNodeIds.includes(node.id)}
-                onChange={() => state.toggle(node.id)}
-              />
-              {node.title}
-            </label>
-          ))}
-        </div>
-      ) : null}
+      <ReferenceFields state={state} canvas={canvas} readable={readable} />
     </>
+  )
+}
+
+function MediaConversation(
+  props: Props & {
+    canvas: CanvasProject
+    profile: ModelCapability
+    settings: ReturnType<typeof useRunPanelState>
+  },
+) {
+  const { canvas, settings, workspaceId, canWrite } = props
+  const chat = useMediaChat({ ...props, canvasId: canvas.id, grantId: settings.selectedGrantId })
+  const turns = chat.history?.turns ?? []
+  return (
+    <section className={styles.panel} data-testid="assistant-run-panel">
+      <h2 className={styles.panelTitle}>3. 画布助手 · 媒体对话</h2>
+      <p className={styles.hint}>每轮提问调用文本模型。媒体操作需要另行确认，刷新只读取已有回执。</p>
+      <RunForm
+        {...settings}
+        running={chat.running}
+        message={chat.message}
+        disabled={!canWrite || chat.pending || chat.unavailable}
+        onProfileChange={settings.setProfileKey}
+        onGrantChange={settings.setSelectedGrantId}
+        onMessageChange={chat.setMessage}
+        onRun={chat.run}
+      >
+        {turns.map((turn, i) => (
+          <div key={i}>
+            <strong>
+              第 {i + 1} 轮 · {turn.question}
+            </strong>
+            <MediaResult turn={turn} current={i === turns.length - 1} />
+          </div>
+        ))}
+        {chat.pending ? (
+          <MediaApproval
+            key={chat.cursor?.key}
+            workspaceId={workspaceId}
+            canvas={canvas}
+            state={chat}
+            allowed={settings.readable}
+            canWrite={canWrite}
+          />
+        ) : null}
+        {chat.error ? (
+          <p role="alert" className={styles.status}>
+            {chat.error}
+          </p>
+        ) : null}
+        <ReferenceFields state={chat} canvas={canvas} readable={settings.readable} />
+      </RunForm>
+    </section>
   )
 }

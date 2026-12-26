@@ -1,3 +1,4 @@
+import { mediaTools } from './media-tools.ts'
 import type { CanvasDocument } from '../../../lib/canvas-archive-types.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 
@@ -24,6 +25,7 @@ export const ASSISTANT_TOOL_OPTIONS: readonly AssistantToolOption[] = [
   { name: 'delete_node', label: '删除节点', kind: 'write' },
   { name: 'create_connection', label: '创建连线', kind: 'write' },
   { name: 'delete_connection', label: '删除连线', kind: 'write' },
+  ...mediaTools.map(({ name, label }) => ({ name, label, kind: 'write' as const })),
   { name: 'arrange_nodes', label: '排列节点', kind: 'write' },
 ]
 

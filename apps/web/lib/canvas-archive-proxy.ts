@@ -76,6 +76,7 @@ function validAssistantList(decoded: readonly string[]): boolean {
 }
 
 function validAssistantChange(decoded: readonly string[]): boolean {
+  if (decoded[4] === 'media') return ['confirm', 'reject', 'history'].includes(decoded[5] ?? '')
   return decoded[4] === 'changes' && decoded[5] !== undefined
 }
 
@@ -161,7 +162,7 @@ function timeoutFor(segments: readonly string[]): number {
   if (segments.length === 5 && segments[3] === 'media' && segments[4] === 'frame') {
     return DEFAULT_FRAME_TIMEOUT_MS
   }
-  if (segments[3] === 'assistant' && segments[4] === 'run') {
+  if (segments[3] === 'assistant' && (segments[4] === 'run' || segments[4] === 'media')) {
     return DEFAULT_ASSISTANT_RUN_TIMEOUT_MS
   }
   if (last === 'archive' || (last === 'import' && previous === 'archive')) {
@@ -307,6 +308,8 @@ function guardCanvasRequest(
       response: jsonError(400, safeCode('INVALID_PATH'), '请求路径不合法'),
     }
   }
+  if (segments[3] === 'assistant' && segments[4] === 'media' && method !== 'POST')
+    return { ok: false, response: jsonError(405, safeCode('METHOD_NOT_ALLOWED'), '需要 POST 请求') }
   return { ok: true, segments }
 }
 

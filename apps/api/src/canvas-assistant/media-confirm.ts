@@ -1,0 +1,200 @@
+import { coalesce } from './media-flight.js'
+import { prepareMedia } from './media-prepare.js'
+import { projectChange } from './media-render.js'
+import { digest, turnId } from './media-dialog.js'
+import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
+import type { AssistantScope } from './types.js'
+import { assistantFail } from './errors.js'
+import { deniedMedia, fields, identifier, invalidMedia, isMediaTool } from './media.js'
+import { type MediaRequest, type Outcome } from './media-action.js'
+
+type Receipt = NonNullable<Awaited<ReturnType<CanvasAssistantStore['readTurn']>>>
+export type MediaBase = Pick<MediaRequest, 'canvas' | 'services'> & {
+  store: CanvasAssistantStore
+  scope: AssistantScope
+}
+type Context = MediaBase & Pick<MediaRequest, 'route'>
+export function parseConfirmation(body: unknown) {
+  const data = fields(body, [
+    'turnKey',
+    'projectId',
+    'expectedVersion',
+    'profileKey',
+    'frameCount',
+    'frameIntervalMs',
+    'images',
+    'analysisTurnKey',
+  ])
+  const { expectedVersion } = data
+  if (typeof expectedVersion !== 'number' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
+    return invalidMedia()
+  const { turnKey, projectId, ...rest } = data
+  const options = Object.fromEntries(
+    ['profileKey', 'frameCount', 'frameIntervalMs', 'images', 'analysisTurnKey']
+      .filter((k) => k in rest)
+      .map((k) => [k, rest[k]]),
+  )
+  return {
+    turnKey: identifier(turnKey),
+    projectId: identifier(projectId),
+    expectedVersion,
+    options,
+  }
+}
+type Confirmation = ReturnType<typeof parseConfirmation>
+function turn(ctx: MediaBase, key: string) {
+  const { scope, canvas } = ctx
+  return { scope, canvasId: canvas.id, id: turnId(scope, canvas.id, key) }
+}
+
+async function loadProposal(ctx: MediaBase, input: { turnKey: string; expectedVersion?: number }) {
+  const { store, scope, canvas } = ctx
+  const origin = turn(ctx, input.turnKey)
+  const receipt = await store.readTurn(origin)
+  const grantId = receipt?.conversation.grantId
+  if (!receipt || !grantId) return deniedMedia()
+  const grant = await store.getGrant({ scope, canvasId: canvas.id, grantId })
+  if (grant?.status !== 'active') return assistantFail('ASSISTANT_GRANT_REVOKED', '授权已失效')
+  const { proposal, args } = proposalOf(receipt, grant.allowedTools)
+  if (input.expectedVersion !== undefined && receipt.body.canvasVersion !== input.expectedVersion)
+    return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
+  return { receipt, proposal, grantId, allowedNodeIds: grant.allowedNodeIds, origin, args }
+}
+function proposalOf(receipt: Receipt, allowedTools: string[]) {
+  const proposal = receipt.body.toolResults.at(-1)
+  if (!proposal || proposal.result.status !== 'awaiting_confirmation' || !isMediaTool(proposal.name))
+    return deniedMedia()
+  if (!allowedTools.includes(proposal.name)) return deniedMedia()
+  const args = proposal.result.arguments
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return invalidMedia()
+  return { proposal, args: args as Record<string, unknown> }
+}
+type Proposal = Awaited<ReturnType<typeof loadProposal>>
+
+function response(turnKey: string, receipt: Receipt, fingerprint: string) {
+  if (receipt.fingerprint !== fingerprint) return invalidMedia()
+  return {
+    status: 200,
+    body: {
+      status: 'ok',
+      turnKey,
+      change: receipt.body.change,
+      result: receipt.body.toolResults.at(-1)?.result,
+    },
+  }
+}
+async function complete(
+  ctx: MediaBase,
+  source: Proposal,
+  outcome: Outcome,
+  req: MediaRequest | undefined,
+  fingerprint: string,
+) {
+  const { receipt, proposal, grantId } = source
+  const turnKey = turnKeyOf(source)
+  const result = { ...proposal, result: outcome }
+  const messages = receipt.conversation.messages.slice(0, -1)
+  messages.push({
+    role: 'tool',
+    name: proposal.name,
+    toolCallId: proposal.callId,
+    content: JSON.stringify(outcome),
+  })
+  const conversation = { ...receipt.conversation, messages, media: req?.binding }
+  const change =
+    req?.name === 'popost_render' && outcome.status === 'succeeded'
+      ? projectChange(req, grantId, outcome)
+      : undefined
+  const saved = await ctx.store.finishTurn({
+    ...turn(ctx, turnKey),
+    grantId,
+    fingerprint,
+    toolInvocationIds: [receipt.body.invocation.invocationId],
+    conversation,
+    ...(change ? { proposal: change } : {}),
+    response: {
+      status: 'ok',
+      reply: '',
+      invocation: receipt.body.invocation,
+      canvasVersion: receipt.body.canvasVersion,
+      toolResults: [result],
+    },
+  })
+  if (outcome.status === 'failed' || outcome.status === 'cancelled') {
+    await ctx.store.appendAudit({
+      scope: ctx.scope,
+      canvasId: ctx.canvas.id,
+      grantId,
+      action: 'media.result',
+      toolName: proposal.name,
+      outcome: 'error',
+      reason: outcome.status,
+      details: { callId: proposal.callId },
+    })
+  }
+  return response(turnKey, saved, fingerprint)
+}
+
+export async function confirmMedia(ctx: Context, input: Confirmation) {
+  const source = await loadProposal(ctx, input)
+  const key = turnKeyOf(source)
+  const fingerprint = digest([source.receipt.fingerprint, input])
+  const target = turn(ctx, key)
+  const name = source.proposal.name
+  const { options, expectedVersion } = input
+  const req: MediaRequest = {
+    binding: { projectId: input.projectId, assets: [] },
+    ...ctx,
+    scope: { ...ctx.scope, projectId: input.projectId },
+    options,
+    key,
+    name,
+    allowedNodeIds: source.allowedNodeIds,
+    args: source.args,
+    recovering: false,
+    expectedVersion,
+  }
+  const execute = await prepareMedia(req)
+  return submitOnce(target.id, fingerprint, () => settle(ctx, source, req, execute, fingerprint))
+}
+const submitOnce = coalesce<Awaited<ReturnType<typeof settle>>>()
+async function settle(
+  ctx: Context,
+  source: Proposal,
+  req: MediaRequest,
+  execute: () => Promise<Outcome>,
+  fingerprint: string,
+) {
+  const { expectedVersion, name, key } = req
+  const target = turn(ctx, key)
+  const existing = await ctx.store.readTurn(target)
+  if (existing) return response(key, existing, fingerprint)
+  if (ctx.canvas.version !== expectedVersion && name !== 'popost_capture_depth')
+    return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
+  req.recovering = await ctx.store.beginTurn({ ...target, fingerprint, version: expectedVersion })
+  if (!req.recovering && ctx.canvas.version !== expectedVersion)
+    return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
+  const grant = await ctx.store.getGrant({
+    scope: ctx.scope,
+    canvasId: ctx.canvas.id,
+    grantId: source.grantId,
+  })
+  if (grant?.status !== 'active') return assistantFail('ASSISTANT_GRANT_REVOKED', '授权已失效')
+  const outcome = await execute()
+  if (outcome.status === 'pending') return { status: 202, body: { status: 'pending', result: outcome } }
+  return complete(ctx, source, outcome, req, fingerprint)
+}
+
+export async function rejectMedia(ctx: MediaBase, body: unknown) {
+  const turnKey = identifier(fields(body, ['turnKey']).turnKey)
+  const source = await loadProposal(ctx, { turnKey })
+  const target = turn(ctx, turnKeyOf(source))
+  const fingerprint = digest(['reject', source.receipt.fingerprint])
+  const existing = await ctx.store.readTurn(target)
+  if (existing) return response(turnKeyOf(source), existing, fingerprint)
+  await ctx.store.beginTurn({ ...target, fingerprint, version: source.receipt.body.canvasVersion })
+  return complete(ctx, source, { status: 'rejected' }, undefined, fingerprint)
+}
+function turnKeyOf(source: Proposal) {
+  return 'media-' + digest(source.origin.id)
+}

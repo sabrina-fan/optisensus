@@ -58,6 +58,27 @@ export class CanvasAssistantController {
     )
   }
 
+  @Post(`${base}/media/confirm`)
+  confirmMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'canvas_assistant.request_failed', () =>
+      this.assistants.media(routeOf(request), routeParam(request, 'canvasId'), request.body, 'confirm'),
+    )
+  }
+
+  @Post(`${base}/media/reject`)
+  rejectMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'canvas_assistant.request_failed', () =>
+      this.assistants.media(routeOf(request), routeParam(request, 'canvasId'), request.body, 'reject'),
+    )
+  }
+
+  @Post(`${base}/media/history`)
+  historyMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'canvas_assistant.request_failed', () =>
+      this.assistants.media(routeOf(request), routeParam(request, 'canvasId'), request.body, 'history'),
+    )
+  }
+
   @Get(`${base}/changes`)
   listChanges(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'canvas_assistant.request_failed', () =>
