@@ -63,8 +63,16 @@ export function stateOf(task: JmTaskRecord): JmGenerationState {
   return task.generationState ?? emptyGenerationState()
 }
 
-export function requestDigest(taskId: string, segmentIndex: number, mode: JmGenerationMode): string {
-  return sha256Hex({ taskId, segmentIndex, mode })
+// expectedVersion 只保护首次提交。重放时任务可能已因回片、结算或换参考而更新。
+export function requestDigest(
+  taskId: string,
+  segmentIndex: number,
+  mode: JmGenerationMode,
+  previewSignature?: string | null,
+): string {
+  const order = { taskId, segmentIndex, mode }
+  // 老记录没有区分普通替换与预览重制。新替换显式保存 null 对应的摘要。
+  return sha256Hex(previewSignature === undefined ? order : { ...order, previewSignature })
 }
 
 function referenceMeta(reference: JmGenerationReferenceRecord): Partial<JmGenerationReferenceRecord> {

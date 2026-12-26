@@ -23,6 +23,9 @@ import type { JmSegmentVersionRecord } from './segment-types.ts'
 import { JM_MODEL_PURPOSE, type JmJsonObject, type JmTaskRecord } from './types.ts'
 import type { GenerationPlan } from './generation-plan.ts'
 
+// 覆盖默认网关提交、超时查单及本地写回。过期后仍须先查原单。
+export const SUBMIT_LEASE_MS = 90_000
+
 type Replay = { task: JmTaskRecord; state: JmGenerationState; record: JmGenerationRecord }
 
 type PreparedSubmit = {
@@ -41,10 +44,14 @@ function findReplay(
   state: JmGenerationState,
   input: GenerationSubmitBodyInput,
   digest: string,
+  mode: JmGenerationMode,
 ): Replay | null {
   const existing = state.records.find((record) => record.idempotencyKey === input.idempotencyKey)
   if (!existing) return null
-  if (existing.requestDigest !== digest) {
+  if (
+    existing.requestDigest !== digest &&
+    existing.requestDigest !== requestDigest(task.id, input.segmentIndex, mode)
+  ) {
     throw new JmError('JM_GENERATION_CONFLICT', '同一幂等键不能用于不同的生成请求')
   }
   return { task, state, record: existing }
@@ -137,6 +144,7 @@ function newAttemptRecord(input: {
     mode,
     idempotencyKey: body.idempotencyKey,
     requestDigest: digest,
+    submitLeaseUntil: Date.parse(nowIso) + SUBMIT_LEASE_MS,
     origin,
     budgetIntent: null,
     reservedAmount: null,
@@ -185,7 +193,7 @@ async function createAttempt(
     const task = await tx.readTask()
     if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
     const state = stateOf(task)
-    const raced = findReplay(task, state, input, digest)
+    const raced = findReplay(task, state, input, digest, mode)
     if (raced) return { kind: 'replayed' as const, replay: raced }
     assertSubmitAllowed(task, state, input)
     if (task.version !== prepared.taskVersion) {
@@ -374,9 +382,9 @@ export async function submitGeneration(
 ): Promise<GenerationSubmitResult> {
   const { mode, input, previewSignature } = request
   const initialTask = await requireTask(deps.store, taskId, context.scope)
-  const digest = requestDigest(taskId, input.segmentIndex, mode)
+  const digest = requestDigest(taskId, input.segmentIndex, mode, previewSignature ?? null)
   const initialState = stateOf(initialTask)
-  const replay = findReplay(initialTask, initialState, input, digest)
+  const replay = findReplay(initialTask, initialState, input, digest, mode)
   if (replay) {
     return {
       replayed: true,

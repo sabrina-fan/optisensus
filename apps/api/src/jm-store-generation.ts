@@ -2,7 +2,7 @@ import { archivedBudgetReader } from './jm-store-rounds.js'
 import { hydrateTasks } from './jm-budget-hydrate.js'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
-import { storedGenerationState } from './jm/generation-types.js'
+import { ACTIVE_GENERATION_STATUSES, storedGenerationState } from './jm/generation-types.js'
 import type { JmGenerationState } from './jm/generation-types.js'
 import { commitTaskEdit } from './jm-store-task-edit.js'
 import { toJmTaskRecord } from './jm-store-records.js'
@@ -144,12 +144,25 @@ async function activateSegment(
   }
 }
 
-export function generationLockOperations(
+export function generationStoreOperations(
   client: ConnectedBusinessClient,
   dbNull: object,
   budgetClient: BusinessModels,
 ) {
   return {
+    async tasksWithGenerationState(): Promise<JmTaskRecord[]> {
+      const rows = await client.jmTask.findMany({
+        // PostgreSQL 的 JSON 包含匹配仅返回在途记录或有未处理账务的终态记录。
+        where: {
+          deletedAt: null,
+          OR: [...ACTIVE_GENERATION_STATUSES.map((status) => ({ status })), { budgetIntent: {} }].map(
+            (record) => ({ generationState: { path: ['records'], array_contains: [record] } }),
+          ),
+        },
+        orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      })
+      return rows.map(toJmTaskRecord)
+    },
     async withTaskGenerationLock<T>(
       taskId: string,
       scope: JmProjectScope,

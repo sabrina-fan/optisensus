@@ -334,13 +334,6 @@ export function taskCreateOperations(client: ConnectedBusinessClient, dbNull: ob
       })
       return rows.map(toJmTaskRecord)
     },
-    async tasksWithGenerationState(): Promise<JmTaskRecord[]> {
-      const rows = await client.jmTask.findMany({
-        where: { deletedAt: null, generationState: { not: dbNull } },
-        orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
-      })
-      return rows.map(toJmTaskRecord)
-    },
     async taskMediaFor(taskId: string, scope: JmProjectScope): Promise<JmTaskMediaRecord[]> {
       const rows = await client.jmTaskMedia.findMany({
         where: { taskId, ...scope },

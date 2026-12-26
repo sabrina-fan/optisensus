@@ -5,7 +5,7 @@ import type { JmTaskRecord } from './jm/types.js'
 import { budgetLockOperations } from './jm-store-budget.js'
 import { compositionStoreOperations } from './jm-store-compositions.js'
 import { draftStoreOperations } from './jm-store-drafts.js'
-import { generationLockOperations } from './jm-store-generation.js'
+import { generationStoreOperations } from './jm-store-generation.js'
 import { libraryStoreOperations } from './jm-store-library.js'
 import { outboxStoreOperations } from './jm-store-outbox.js'
 import { recycleStoreOperations } from './jm-store-recycle.js'
@@ -29,7 +29,7 @@ export async function connectJmStore(jmUrl: string, budgetUrl: string = jmUrl): 
     ...outboxStoreOperations(jmClient),
     ...taskStoreOperations(jmClient, dbNull),
     ...budgetLockOperations(jmClient, budgetClient),
-    ...generationLockOperations(jmClient, dbNull, budgetClient),
+    ...generationStoreOperations(jmClient, dbNull, budgetClient),
     ...transcriptionStoreOperations(jmClient, dbNull),
     ...segmentStoreOperations(jmClient, dbNull),
     ...tourStoreOperations(jmClient),

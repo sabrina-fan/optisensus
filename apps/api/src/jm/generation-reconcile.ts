@@ -19,8 +19,8 @@ import {
   reviewBudget,
   stopUnacceptedSubmission,
 } from './generation-reconcile-marks.js'
-import { invocationInputOf } from './generation-submit.js'
-import { isGenerationActive, type JmGenerationRecord } from './generation-types.js'
+import { invocationInputOf, SUBMIT_LEASE_MS } from './generation-submit.js'
+import { isGenerationActive, replaceGenerationRecord, type JmGenerationRecord } from './generation-types.js'
 import { processRecordBudgetIntent } from './generation-budget-intent.js'
 import { recordOfAttempt, stateOf } from './generation-view.js'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
@@ -67,6 +67,15 @@ async function applyInvocationOrMismatch(input: {
   })
 }
 
+function alreadyUnderReview(task: JmTaskRecord, record: JmGenerationRecord): boolean {
+  if (record.status !== 'uncertain' || record.budgetIntent !== null || record.errorCode === null) return false
+  const request = task.budgetRequests.find((entry) => entry.idempotencyKey === record.budgetRequestKey)
+  return (
+    request?.status === 'review_required' &&
+    request.reviewReason === `uncertain_${record.errorCode}`.slice(0, 256)
+  )
+}
+
 async function handleUncertainLookupFailure(input: {
   deps: JmOperationDeps
   task: JmTaskRecord
@@ -75,6 +84,7 @@ async function handleUncertainLookupFailure(input: {
   error: unknown
 }): Promise<void> {
   const { deps, task, record, context, error } = input
+  if (alreadyUnderReview(task, record)) return
   if (!isNotFound(error)) {
     await markUncertainAndReview({
       deps,
@@ -155,14 +165,45 @@ async function resubmitSubmitting(input: ReconcileInput): Promise<void> {
   }
 }
 
-async function reconcileSubmitting(input: ReconcileInput & { stopped: boolean }): Promise<ReconcileOutcome> {
-  const { deps, task, record, attemptId, context, original, stopped } = input
+// 后台扫描和手动刷新共用任务锁。只在认领时持锁，网关请求在事务外执行。
+async function claimSubmission(input: ReconcileInput): Promise<number | null> {
+  const { deps, task, attemptId, context } = input
+  if ((input.record.submitLeaseUntil ?? 0) > deps.now().getTime()) return null
+  return deps.store.withTaskGenerationLock(task.id, context.scope, async (tx) => {
+    const current = await tx.readTask()
+    if (!current) return null
+    const state = stateOf(current)
+    const record = recordOfAttempt(state, attemptId)
+    const now = deps.now()
+    if (
+      !record ||
+      record.status !== 'submitting' ||
+      record.invocationId !== null ||
+      (record.submitLeaseUntil ?? 0) > now.getTime()
+    )
+      return null
+    const claimed = { ...record, submitLeaseUntil: now.getTime() + SUBMIT_LEASE_MS }
+    await tx.saveGenerationState(replaceGenerationRecord(state, claimed), now)
+    return claimed.submitLeaseUntil
+  })
+}
+
+function ownsSubmission(record: JmGenerationRecord, deadline: number, now: Date): boolean {
+  return record.status === 'submitting' && record.submitLeaseUntil === deadline && deadline > now.getTime()
+}
+
+async function reconcileSubmitting(input: ReconcileInput): Promise<ReconcileOutcome> {
+  const { deps, task, record, attemptId, context, original } = input
+  const claimed = await claimSubmission(input)
+  if (!claimed) return loadOutcome(deps, context, task.id, attemptId)
   const outcome = await lookupSubmitting(input)
   if (outcome === 'failed') return loadOutcome(deps, context, task.id, attemptId)
   if (outcome === 'not_found') {
-    if (stopped) {
+    const fresh = await loadOutcome(deps, context, task.id, attemptId)
+    if (!ownsSubmission(fresh.record, claimed, deps.now())) return fresh
+    if (fresh.state.stoppedAt !== null || fresh.record.stopRequested) {
       await stopUnacceptedSubmission({ deps, task, record, context: original })
-    } else if (!budgetCanResume(task, record)) {
+    } else if (!budgetCanResume(fresh.task, fresh.record)) {
       await markUncertainAndReview({
         deps,
         task,
@@ -178,9 +219,7 @@ async function reconcileSubmitting(input: ReconcileInput & { stopped: boolean })
   return loadOutcome(deps, context, task.id, attemptId)
 }
 
-async function reconcileWithoutInvocationId(
-  input: ReconcileInput & { stopped: boolean },
-): Promise<ReconcileOutcome> {
+async function reconcileWithoutInvocationId(input: ReconcileInput): Promise<ReconcileOutcome> {
   const { deps, task, record, attemptId, context, original } = input
   if (record.status === 'uncertain') return reconcileUncertain(input)
   if (record.status !== 'submitting') {
@@ -243,6 +282,7 @@ async function markGetFailure(input: {
   context: JmProjectContext
   error: unknown
 }): Promise<void> {
+  if (alreadyUnderReview(input.task, input.record)) return
   const code = isNotFound(input.error) ? 'MODEL_INVOCATION_NOT_FOUND' : errorInfo(input.error).code
   await markUncertainAndReview({
     deps: input.deps,
@@ -287,7 +327,6 @@ export async function reconcileGenerationRecord(input: {
   }
   const original = originalContextOf(task, record, context)
   const caller = callerOf(original)
-  const stopped = state.stoppedAt !== null || record.stopRequested
   if (record.invocationId === null) {
     return reconcileWithoutInvocationId({
       deps,
@@ -297,7 +336,6 @@ export async function reconcileGenerationRecord(input: {
       context,
       original,
       caller,
-      stopped,
     })
   }
   return reconcileWithInvocationId({

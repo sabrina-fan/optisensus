@@ -104,6 +104,7 @@ export type JmGenerationRecord = {
   mode: JmGenerationMode
   idempotencyKey: string
   requestDigest: string
+  submitLeaseUntil?: number
   origin: JmGenerationOrigin | null
   reservedAmount: number | null
   status: JmGenerationAttemptStatus
@@ -149,6 +150,8 @@ export function isGenerationActive(status: JmGenerationAttemptStatus): boolean {
   return status === 'submitting' || status === 'pending' || status === 'running' || status === 'uncertain'
 }
 
+export const ACTIVE_GENERATION_STATUSES = JM_GENERATION_ATTEMPT_STATUSES.filter(isGenerationActive)
+
 const MAX_RECORDS = 200
 
 export function appendGenerationRecord(
@@ -163,6 +166,10 @@ export function replaceGenerationRecord(
   state: JmGenerationState,
   record: JmGenerationRecord,
 ): JmGenerationState {
+  if (record.status !== 'submitting' && record.submitLeaseUntil !== undefined) {
+    record = { ...record }
+    delete record.submitLeaseUntil
+  }
   const exists = state.records.some((item) => item.attemptId === record.attemptId)
   if (!exists) return appendGenerationRecord(state, record)
   return {
@@ -209,7 +216,8 @@ function validRecordIdentity(value: Record<string, unknown>): boolean {
     typeof value.position === 'number' &&
     validMode(value.mode) &&
     validString(value.idempotencyKey) &&
-    validString(value.requestDigest)
+    validString(value.requestDigest) &&
+    (value.submitLeaseUntil === undefined || Number.isSafeInteger(value.submitLeaseUntil))
   )
 }
 
