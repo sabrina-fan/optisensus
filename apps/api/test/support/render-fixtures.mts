@@ -10,6 +10,7 @@ import {
   chromiumPathForTests,
   ffmpegPathForTests,
   ffprobePathForTests,
+  mediaTestLimits,
   fixturesDir,
   tempDir,
 } from './hypit-fixtures.mts'
@@ -195,20 +196,24 @@ export function noAudioVideoSpec(inputsRoot: string): {
   kind: 'video'
 } {
   const target = join(inputsRoot, 'no-audio.mp4')
-  execFileSync(renderTools().ffmpegPath, [
-    '-y',
-    '-v',
-    'error',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc=size=160x90:rate=10:duration=2',
-    '-c:v',
-    'libx264',
-    '-pix_fmt',
-    'yuv420p',
-    target,
-  ])
+  execFileSync(
+    renderTools().ffmpegPath,
+    [
+      '-y',
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=size=160x90:rate=10:duration=2',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      target,
+    ],
+    mediaTestLimits,
+  )
   const video = inputSpec(inputsRoot, 'no-audio.mp4', 'video')
   return { ...video, kind: 'video' }
 }

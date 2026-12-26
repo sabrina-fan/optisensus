@@ -95,11 +95,13 @@ type ProbeStream = {
   channels?: number
 }
 
+export const mediaTestLimits = { timeout: 60_000, killSignal: 'SIGKILL' } as const
+
 export function ffprobeStreams(filePath: string): ProbeStream[] {
   const raw = execFileSync(
     ffprobePathForTests(),
     ['-v', 'error', '-print_format', 'json', '-show_streams', filePath],
-    { encoding: 'utf8' },
+    { ...mediaTestLimits, encoding: 'utf8' },
   )
   const parsed = JSON.parse(raw) as { streams?: ProbeStream[] }
   return parsed.streams ?? []
@@ -127,8 +129,9 @@ export function grayStats(
       'rawvideo',
       'pipe:1',
     ],
-    { maxBuffer: 16 * 1024 * 1024 },
+    { ...mediaTestLimits, maxBuffer: 16 * 1024 * 1024 },
   )
+  if (result.error) throw result.error
   if (result.status !== 0) throw new Error(result.stderr.toString('utf8'))
   const raw = result.stdout
   let sum = 0
