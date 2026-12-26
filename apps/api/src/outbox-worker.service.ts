@@ -148,19 +148,18 @@ export class OutboxWorkerService {
         store.renewOutboxLease(row.id, owner, new Date(), new Date(Date.now() + this.config.leaseMs)),
     })
     try {
-      try {
-        await platform.releaseHold(
-          { ownerNamespace: row.ownerNamespace, actorId: OUTBOX_ACTOR_ID },
-          row.platformVersionId,
-          row.holderId,
-        )
-        await store.markOutboxDone(row.id, new Date(), owner)
-      } catch {
-        await store.markOutboxAttempt(row.id, new Date(), owner).catch(() => undefined)
-      }
+      await platform.releaseHold(
+        { ownerNamespace: row.ownerNamespace, actorId: OUTBOX_ACTOR_ID },
+        row.platformVersionId,
+        row.holderId,
+      )
+      await store.markOutboxDone(row.id, new Date(), owner)
+    } catch (error) {
+      await store.markOutboxAttempt(row.id, new Date(), owner)
+      throw error
     } finally {
+      // 完成和失败都在条件写中清租。写入异常时保留租约，等到期后接手。
       stopHeartbeat()
-      await store.releaseOutboxLease(row.id, owner, new Date()).catch(() => undefined)
     }
   }
 
@@ -216,20 +215,19 @@ export class OutboxWorkerService {
     const rows = await store.claimableOutbox(new Date(), this.config.outboxLimit)
     for (const row of rows) {
       if (shouldStop()) return
-      const now = new Date()
-      const claimed = await store.claimOutboxLease(
-        row.id,
-        this.config.workerId,
-        now,
-        new Date(now.getTime() + this.config.leaseMs),
-      )
-      if (claimed === null) continue
       try {
-        await this.drainDepth(store, platform, claimed)
+        const now = new Date()
+        const claimed = await store.claimOutboxLease(
+          row.id,
+          this.config.workerId,
+          now,
+          new Date(now.getTime() + this.config.leaseMs),
+        )
+        if (claimed) await this.drainDepth(store, platform, claimed)
       } catch (error) {
         logStructured('warn', 'worker.depth_outbox_failed', {
           workerId: this.config.workerId,
-          outboxId: claimed.id,
+          outboxId: row.id,
           errorName: error instanceof Error ? error.name : 'Unknown',
           ...(errorCodeOf(error) === undefined ? {} : { errorCode: errorCodeOf(error) }),
         })
