@@ -1,4 +1,4 @@
-import { matchesModelReceipt } from './budgeted-call-reconcile.js'
+import { matchesModelReceipt, missingInvocation, unreceiptedModelRequest } from './budgeted-call-reconcile.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import type { BudgetedCallHandle, BudgetedCallInput, ConfirmedCallPrice } from './budgeted-call-types.js'
 import { AccessError, accessFail } from './access-policy.js'
@@ -149,13 +149,28 @@ async function bindRequest(
   budgeted: BudgetedCallService,
   handle: BudgetedCallHandle,
   request: ModelInvocationInput,
+  beforeResubmit?: () => Promise<void>,
 ) {
-  if (!handle.active) return
-  await budgeted.bindModelRequest(handle, {
+  if (!handle.active) return beforeResubmit?.()
+  const proof = {
     modelRequestDigest: requestDigest(request),
     modelInputDigest: sha256Hex(canonicalJson(request.input)),
     modelProfileKey: request.profileKey,
-  })
+  }
+  if (
+    beforeResubmit &&
+    handle.reservations.some(
+      (r) =>
+        !unreceiptedModelRequest(r) ||
+        r.metadata?.modelRequestDigest !== proof.modelRequestDigest ||
+        r.metadata.modelInputDigest !== proof.modelInputDigest ||
+        r.metadata.modelProfileKey !== proof.modelProfileKey,
+    )
+  )
+    conflict()
+  await budgeted.bindModelRequest(handle, proof)
+  // 已按原键明确查无。授权和摘要通过后，由业务持久化唯一补交资格。
+  await beforeResubmit?.()
 }
 
 // 业务回调持有最终请求。恢复时只允许用该请求核验中台原单，不能退回提交或裸查单。
@@ -185,12 +200,13 @@ function replayClient(client: ModelGatewayClient, handle: BudgetedCallHandle, ke
 async function prepareCall(
   budgeted: BudgetedCallService,
   client: ModelGatewayClient,
-  call: BudgetedCallInput,
+  call: BudgetedCallInput & { resubmitting?: boolean },
 ) {
   try {
     const handle = await budgeted.reserve(call)
     return { handle, client, readOnly: false }
   } catch (error) {
+    if (call.resubmitting) throw error
     if (!(error instanceof AccessError) || ![403, 404, 409, 502, 503].includes(error.status)) throw error
     const handle = await budgeted.pendingModelReplay(call)
     if (!handle) throw error
@@ -215,7 +231,7 @@ function authorizedRetry(
     try {
       return await replay.submitInvocation(caller, request, trace)
     } catch (error) {
-      if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
+      if (!missingInvocation(error)) throw error
       if (
         handle.reservations.some((row) => row.metadata?.modelInvocationId || row.usageId || row.executionId)
       )
@@ -262,6 +278,7 @@ export async function prepareBudgetedStream(
 }
 
 type ModelCall<T> = {
+  readonly beforeResubmit?: () => Promise<void>
   readonly price?: ConfirmedCallPrice
   readonly budgeted: BudgetedCallService
   readonly context: ModelCallContext
@@ -288,8 +305,10 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
     operation: input.purpose,
     resolveModel: () => authorizedBudgetModel(client, input.context.caller, input, input.trace),
     idempotencyKey: input.idempotencyKey,
+    resubmitting: Boolean(input.beforeResubmit),
   })
   const { handle } = prepared
+  const lookupFirst = !input.beforeResubmit && !prepared.readOnly && lostReceipt(handle)
   let binding = false
   const gateway: Pick<ModelGatewayClient, 'submitInvocation' | 'lookupInvocation'> = {
     lookupInvocation: (caller, key, trace) => prepared.client.lookupInvocation(caller, key, trace),
@@ -303,10 +322,9 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
       )
         return conflict()
       binding = true
-      if (!prepared.readOnly) await bindRequest(input.budgeted, handle, request)
+      if (!prepared.readOnly) await bindRequest(input.budgeted, handle, request, input.beforeResubmit)
       binding = false
-      if (!prepared.readOnly && lostReceipt(handle))
-        return authorizedRetry(client, handle, input.idempotencyKey)(caller, request, trace)
+      if (lookupFirst) return authorizedRetry(client, handle, input.idempotencyKey)(caller, request, trace)
       return prepared.client.submitInvocation(caller, request, trace)
     },
   }

@@ -117,11 +117,13 @@ export class PlatformGatewayService {
     caller: ModelGatewayCaller,
     input: ModelInvocationInput,
     traceId: string,
+    beforeResubmit?: () => Promise<void>,
   ): Promise<ModelInvocationSubmitResult> {
     this.callerOfBound(bound, caller)
     if (caller.actorId !== bound.userId)
       accessFail('MODEL_ACCESS_DENIED', '调用人与预算账户不一致', 403, 'actor_mismatch')
     return runBudgetedModelCall({
+      ...(beforeResubmit && { beforeResubmit }),
       budgeted: this.budgeted,
       context: bound,
       ...(bound.price && { price: bound.price }),
@@ -167,9 +169,9 @@ export class PlatformGatewayService {
     return {
       listCapabilities: (caller, query, traceId) =>
         this.modelClient().listCapabilities(this.callerOfBound(bound, caller), query, this.traceOf(traceId)),
-      submitInvocation: (caller, input, traceId) =>
+      submitInvocation: (caller, input, traceId, beforeResubmit) =>
         managed
-          ? this.submitModel(bound, caller, input, traceId)
+          ? this.submitModel(bound, caller, input, traceId, beforeResubmit)
           : this.modelClient().submitInvocation(
               this.callerOfBound(bound, caller),
               input,

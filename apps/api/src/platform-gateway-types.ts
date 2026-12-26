@@ -33,6 +33,7 @@ export type ModelGatewayApi = {
     caller: ModelGatewayCaller,
     input: ModelInvocationInput,
     traceId: string,
+    beforeResubmit?: () => Promise<void>,
   ): Promise<ModelInvocationSubmitResult>
   lookupInvocation(caller: ModelGatewayCaller, key: string, traceId: string): Promise<ModelInvocationView>
   getInvocation(caller: ModelGatewayCaller, id: string, traceId: string): Promise<ModelInvocationView>

@@ -70,7 +70,12 @@ type DispatchContext = {
   budget: BudgetedCallService
 }
 
-async function send(frame: OcrFrame, record: OcrDispatch, { model, caller, trace }: DispatchContext) {
+async function send(
+  frame: OcrFrame,
+  record: OcrDispatch,
+  { model, caller, trace }: DispatchContext,
+  beforeResubmit?: () => Promise<void>,
+) {
   const { invocation } = await model.submitInvocation(
     caller,
     {
@@ -87,6 +92,7 @@ async function send(frame: OcrFrame, record: OcrDispatch, { model, caller, trace
       },
     },
     trace,
+    beforeResubmit,
   )
   return invocation
 }
@@ -119,9 +125,10 @@ async function recover(frame: OcrFrame, record: OcrDispatch, ctx: DispatchContex
   if (found) return found
   // 仅按键明确查无受理且原预留允许时补交。先持久化次数，跨进程也只补一次。
   if (record.resubmitted) pending()
-  record.resubmitted = true
-  await frame.work.save()
-  return send(frame, record, ctx)
+  return send(frame, record, ctx, async () => {
+    record.resubmitted = true
+    await frame.work.save()
+  })
 }
 
 function verifyReceipt(result: ModelInvocationView, frame: OcrFrame, record: OcrDispatch) {

@@ -24,6 +24,7 @@ import {
 import { hasRuleAccounts, requirePayableRule } from './budget-access.js'
 import type { BudgetMode, BudgetWorkspace } from './budget-policy.js'
 import type { BudgetReservationRecord, PricingRuleRecord } from './budget-records.ts'
+import { confirmedRule } from './task-budget-call-policy.js'
 import { TaskError } from './task-policy.js'
 
 type ReferenceInput = {
@@ -111,6 +112,9 @@ async function reserveCallBudget(
     ) {
       throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键对应用户、模型或价目不一致')
     }
+    // 复用已绑定的模型预留可以免查余额，但继续签发前仍须核对当前价目。
+    const bound = key && reservations.find((r) => r.status === 'reserved' && r.metadata?.modelRequestDigest)
+    if (bound) await confirmedRule(tx, { ...input, model, expectedRuleId: bound.pricingRuleId })
     return reservations
   })
 }

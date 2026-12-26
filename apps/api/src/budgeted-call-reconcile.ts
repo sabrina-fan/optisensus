@@ -162,6 +162,14 @@ export async function pendingReplay(store: TaskStore, input: BudgetedCallInput) 
   return groupHandle(taskId, rows)
 }
 
+export function unreceiptedModelRequest(row: BudgetReservationRecord) {
+  return row.status === 'reserved' && !hasModelReceipt(row) && hasBoundRequest(row)
+}
+
+export function missingInvocation(error: unknown) {
+  return error instanceof AccessError && error.status === 404 && error.code === 'MODEL_INVOCATION_NOT_FOUND'
+}
+
 export async function recoverReceipt(
   store: TaskStore,
   call: Omit<BudgetedCallInput, 'taskKind' | 'resolveModel'>,
@@ -184,8 +192,18 @@ export async function recoverReceipt(
   try {
     invocation = await lookup()
   } catch (error) {
-    if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
-    if (reservations.length) throw error
+    if (!missingInvocation(error)) throw error
+    // 查无只说明尚未取号，是否可补交由业务状态决定。已有受理凭据时不能退回未取号。
+    if (
+      reservations.some(
+        (r) =>
+          !unreceiptedModelRequest(r) ||
+          r.userId !== call.userId ||
+          r.metadata?.modelKeyDigest !== modelKeyOf(call) ||
+          (call.price && r.pricingRuleId !== call.price.pricingRuleId),
+      )
+    )
+      throw error
     return null
   }
   if (
