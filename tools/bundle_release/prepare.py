@@ -8,7 +8,7 @@ import os
 import re
 import tempfile
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -91,14 +91,17 @@ def _put(target: Path, data: bytes) -> None:
 
 
 def _validate(item: Item, known: Mapping[str, Member]) -> tuple[Member, ...]:
-    for field in (item.key, item.kind, item.reason):
-        require(bool(KEY.fullmatch(field)) and not SECRET.search(field), "invalid_key")
+    for key in (item.key, item.kind, item.reason):
+        require(bool(KEY.fullmatch(key)) and not SECRET.search(key), "invalid_key")
     require(item.visibility in ("shared", "personal", "hold", "excluded"), "visibility")
     require(
         len(item.media) <= 256 and len({m.key.casefold() for m in item.media}) == len(item.media), "media"
     )
     for ref in item.media:
-        require(bool(KEY.fullmatch(ref.key)) and ref.content_type in TYPES, "media_type")
+        require(
+            bool(KEY.fullmatch(ref.key)) and not SECRET.search(ref.key) and ref.content_type in TYPES,
+            "media_type",
+        )
     selected = (*item.sources, *(ref.member for ref in item.media))
     require(bool(selected), "no_source")
     require(all(known.get(m.id) is m for m in selected), "foreign_source")
@@ -125,27 +128,31 @@ def _decide(item: Item, selected: tuple[Member, ...], bound: bool) -> tuple[Visi
     return item.visibility, "approved"
 
 
-def _materialize(bundle: Bundle, folder: Path, ref: Media, scope: str) -> dict[str, object]:
-    member = ref.member
-    data = bundle.read(member.name)
-    require(digest(data) == member.sha256, "changed")
-    _put(folder / "objects" / member.sha256, data)
+def _asset(ref: Media, scope: str) -> dict[str, object]:
+    require(not ref.member.container and ref.member.size > 0, "invalid_media")
     return {
         "key": ref.key,
         "visibility": scope,
         "contentType": ref.content_type,
-        "sha256": member.sha256,
-        "bytes": len(data),
+        "sha256": ref.member.sha256,
+        "bytes": ref.member.size,
     }
 
 
 def _row(
-    bundle: Bundle, folder: Path, item: Item, known: Mapping[str, Member], bound: bool
+    item: Item, known: Mapping[str, Member], bound: bool, objects: dict[str, Member]
 ) -> dict[str, object]:
     selected = _validate(item, known)
     scope, reason = _decide(item, selected, bound)
     blocked = scope in {"hold", "excluded"}
-    media = [] if blocked else [_materialize(bundle, folder, ref, scope) for ref in item.media]
+    media = []
+    if not blocked:
+        require(bool(item.title.strip()) and len(item.title.encode("utf-16-le")) <= 1024, "title")
+        for ref in item.media:
+            media.append(_asset(ref, scope))
+            objects.setdefault(ref.member.sha256, ref.member)
+    sources = list(dict.fromkeys(m.id for m in selected))
+    require(len(sources) <= 2048, "sources")
     return {
         "key": item.key,
         "kind": item.kind,
@@ -153,21 +160,41 @@ def _row(
         "reason": reason,
         "title": "暂未发布" if blocked else item.title,
         "payload": {} if blocked else dict(item.payload),
-        "sources": list(dict.fromkeys(m.id for m in selected)),
+        "sources": sources,
         "media": media,
     }
 
 
-def prepare(
-    bundle: Bundle, items: Sequence[Item], dest: Path, *, version: int, target_user_id: str | None = None
-) -> str:
-    """Stage reviewed resources. Only the final manifest makes an object eligible for preflight."""
+@dataclass(frozen=True)
+class ReleasePlan:
+    """Freeze every decision before any objects can be written."""
+
+    manifest: bytes = field(repr=False)
+    objects: tuple[Member, ...] = field(repr=False)
+
+    @property
+    def release(self) -> str:
+        return digest(self.manifest)
+
+    def stage(self, bundle: Bundle, dest: Path) -> None:
+        _ensure_root(dest)
+        for member in self.objects:
+            data = bundle.read(member.name)
+            require(len(data) == member.size and digest(data) == member.sha256, "changed")
+            _put(dest / "objects" / member.sha256, data)
+        require(bundle.report()["sha256"] == json.loads(self.manifest)["sourceSha256"], "changed")
+        _put(dest / "manifests" / (self.release + ".json"), self.manifest)
+
+
+def plan(
+    bundle: Bundle, items: Sequence[Item], *, version: int, target_user_id: str | None = None
+) -> ReleasePlan:
     require(type(version) is int and 0 < version < 2**31, "version")
-    require(target_user_id is None or bool(KEY.fullmatch(target_user_id)), "target")
+    require(target_user_id is None or bool(re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", target_user_id)), "target")
     require(0 < len(items) <= 10000 and len({i.key.casefold() for i in items}) == len(items), "unique_keys")
-    _ensure_root(dest)
     known = {m.id: m for m in bundle.members}
-    records = [_row(bundle, dest, item, known, target_user_id is not None) for item in items]
+    objects: dict[str, Member] = {}
+    records = [_row(item, known, target_user_id is not None, objects) for item in items]
     raw = encode(
         {
             "source": bundle.source,
@@ -178,6 +205,13 @@ def prepare(
         }
     )
     require(len(raw) <= 32 * 1024 * 1024, "manifest_size")
-    release = digest(raw)
-    _put(dest / "manifests" / (release + ".json"), raw)
-    return release
+    return ReleasePlan(raw, tuple(objects.values()))
+
+
+def prepare(
+    bundle: Bundle, items: Sequence[Item], dest: Path, *, version: int, target_user_id: str | None = None
+) -> str:
+    """Only the final manifest makes an object eligible for administrator preflight."""
+    release = plan(bundle, items, version=version, target_user_id=target_user_id)
+    release.stage(bundle, dest)
+    return release.release

@@ -81,10 +81,20 @@ Linux 小内存主机上，Knip 的实验性解析模式可能因申请 6 GiB �
 
 ```sh
 .venv/bin/python -B -m tools.bundle_scan --source ic --archive "$ARCHIVE" --report "$NEW_REPORT"
+.venv/bin/python -B -m tools.bundle_release --source ic --archive "$ARCHIVE" --version 1 --report "$PREVIEW"
 .venv/bin/python -B -m pytest -q tools/bundle_scan tools/bundle_release
 ```
 
-目录适配器通过 `scan(source, archive)` 和 `prepare(bundle, items, dest, version=...)` 生成批次。先核实每条来源 ID、原件与衍生引用、许可和归属。仅核准的资料进入私有目录，目录权限 0700。未绑定的个人素材暂缓，共享原件保留。相同字节按摘要复用，引用、可见范围和版本分别保留。业务 API 用 `OPTISENSUS_BUNDLE_ROOT` 指向受控、只读、非静态、仓库外的目录，内含 `manifests/<批次摘要>.json` 和 `objects/<内容摘要>`。保留旧对象供已保存的副本读取。缺配置时预检返回 503，不配置该目录也能使用现有工作台。
+来源可选 `ic`、`tutorial`、`cy` 或 `jm`，各自独立编号。先用预览报告核实批次摘要 `release`、来源 ID、媒体引用、许可和归属。预览不写媒体。只有需要绑定已确认的私人资料时才在两步都传同一 `--target-user-id`。本次四份输入不需绑定。批次与账号、版本、内容及审核结果绑定，任一变化都须重新核对。
+
+核准后才能预置。将已核对的摘要填入 `REVIEWED_RELEASE`，为 `PRIVATE_ROOT` 指定仓库和 Web 静态目录以外的私有绝对路径，报告使用新路径。不得从尚未核对的预览自动提取摘要并发布。
+
+```sh
+.venv/bin/python -B -m tools.bundle_release --source ic --archive "$ARCHIVE" --version 1 \
+  --stage "$PRIVATE_ROOT" --expect "$REVIEWED_RELEASE" --report "$STAGE_REPORT"
+```
+
+预置不发布。仅核准的资料进入私有目录，目录权限 0700。未绑定的个人素材暂缓，共享原件保留。相同字节按摘要复用，引用、可见范围和版本分别保留。业务 API 用 `OPTISENSUS_BUNDLE_ROOT` 指向受控、只读、非静态、仓库外的目录，内含 `manifests/<批次摘要>.json` 和 `objects/<内容摘要>`。保留旧对象供已保存的副本读取。缺配置时预检返回 503，不配置该目录也能使用现有工作台。
 
 平台管理员登录后，在工作台的「资料发布」输入批次摘要。先预检，确认来源、版本、账号、可用数量与待核原因后再发布。校验失败时不能部分提交，修复材料后重新预检。请求超时先查发布记录。更新使用同一来源更高的完整版本，撤回会停止新取用，历史副本仍可读。只能通过已开通工作台取用，不能将目录映射成公共下载地址。原始包、私有目录、未脱敏清单与媒体均不入 Git。见 [DATA-001 证据](../../.scratch/delivery/evidence/DATA-001.md)。
 
