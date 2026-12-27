@@ -1,0 +1,89 @@
+'use client'
+
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
+import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
+import type { JmTask } from '../../../../../../lib/narration-types.ts'
+import { formatAmount, modelStatusText } from '../../../../../../lib/narration-format.ts'
+import type { NarrationGenerationState } from './use-narration-generation.ts'
+
+type Pricing = { budget: JmTaskBudget | null; reason: string | null }
+const PricingContext = createContext<Pricing>({ budget: null, reason: '等待核对授权' })
+
+function useExpired(expiresAt: string | null) {
+  const expiry = expiresAt === null ? Infinity : Date.parse(expiresAt)
+  const [, update] = useState(0)
+  useEffect(() => {
+    if (!Number.isFinite(expiry)) return
+    let timer: ReturnType<typeof setTimeout>
+    function check() {
+      const remaining = expiry - Date.now()
+      if (remaining > 0) timer = setTimeout(check, Math.min(remaining, 2_147_483_647))
+      else update((n) => n + 1)
+    }
+    check()
+    return () => clearTimeout(timer)
+  }, [expiry])
+  return !(expiry > Date.now())
+}
+
+function authorized(model: ModelCapability, expired: boolean) {
+  return !expired && model.authorization.authorized && model.authorization.state === 'active'
+}
+
+function modelIssue(task: JmTask | null, model: ModelCapability | undefined, expired: boolean) {
+  if (!task || !model) return '请先选择可用模型并保存任务，再核对授权。'
+  if (task.modelProfileKey !== model.profileKey || task.modelConfigVersion !== model.configVersion)
+    return '模型或配置有变，请重新保存任务。'
+  if (!model.available) return modelStatusText(model)
+  if (!authorized(model, expired)) return '授权不可用，请刷新模型授权。'
+  if (!task.media.person || !task.media.voice) return '请先套用已授权的人物和音色。'
+  return null
+}
+
+export function GenerationPricing({
+  task,
+  budget,
+  models,
+  profile,
+  children,
+}: {
+  task: JmTask | null
+  budget: JmTaskBudget | null
+  models: readonly ModelCapability[]
+  profile: string
+  children: ReactNode
+}) {
+  const model = models.find((entry) => entry.profileKey === profile)
+  const expired = useExpired(model?.authorization.expiresAt ?? null)
+  const reason = modelIssue(task, model, expired)
+  const value = useMemo(() => ({ budget, reason }), [budget, reason])
+  return <PricingContext.Provider value={value}>{children}</PricingContext.Provider>
+}
+
+function sameVersion(generation: NarrationGenerationState, task: JmTask) {
+  return generation.data?.taskId === task.id && generation.data.taskVersion === task.version
+}
+
+function priceIssue(budget: JmTaskBudget | null, generation: NarrationGenerationState, task: JmTask) {
+  if (generation.loading || generation.error) return '等待核对生成回执，请刷新生成状态。'
+  if (!sameVersion(generation, task)) return '任务版本已变化，请重新打开任务。'
+  if (!budget) return '尚未取得当前版本报价，请刷新费用估算。'
+  if (budget.paused || (budget.shortfall ?? 0) > 0)
+    return budget.pause_message || '预算不足，请核对预算与可用额度。'
+  return null
+}
+
+export function useSegmentPrice(task: JmTask, index: number, generation: NarrationGenerationState) {
+  const { budget, reason } = useContext(PricingContext)
+  const issue = reason ?? priceIssue(budget, generation, task)
+  if (issue) return { ready: false, authorized: false, message: issue }
+  const row = budget?.rows.find((entry) => entry.index === index)
+  if (!row || row.pricing_status !== 'configured' || row.estimated_amount === null)
+    return { ready: false, authorized: true, message: '暂无本段报价，请刷新费用估算。' }
+  return {
+    ready: true,
+    authorized: true,
+    message: `第 ${index} 段预计 ${formatAmount(row.estimated_amount)} 微元 · 任务预算 ${formatAmount(task.budget)} 微元 · 已花费 ${formatAmount(task.spent)} 微元`,
+  }
+}

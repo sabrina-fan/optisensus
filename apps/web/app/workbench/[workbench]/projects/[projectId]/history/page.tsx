@@ -1,3 +1,4 @@
+import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -183,6 +184,7 @@ function HistoryPageView({
           </div>
         </div>
         <HistoryMeta detail={detail} project={project} />
+        <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="history" />
         <HistoryWorkspace
           workspaceId={detail.workspace.id}
           projectId={project.id}

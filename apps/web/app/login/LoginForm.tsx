@@ -55,9 +55,9 @@ export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean
 
   return (
     <AuthShell
-      eyebrow="IDENTITY · 登录"
+      eyebrow="OPTISENSUS　/　创作空间"
       title="登录工作台"
-      lede="公开注册已关闭，仅管理员分配的合成账号可登录；首次登录须先修改初始密码。"
+      lede="请使用管理员分配的账号。首次登录后，请设置新密码。"
       testId="login-page"
     >
       {sessionExpired ? <SessionExpiredNotice /> : null}

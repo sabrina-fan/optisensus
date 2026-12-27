@@ -106,7 +106,7 @@ async function confirmPointReadiness(
   return 'ok'
 }
 
-async function locateAt(deps: LocateActionDeps, secondsText: string): Promise<void> {
+async function locateAt(deps: LocateActionDeps, target: string | FrameMediaTime): Promise<void> {
   const token = deps.player.locateTokenRef.current + 1
   deps.player.locateTokenRef.current = token
   const selectedSource = deps.source.selectedSource
@@ -120,7 +120,10 @@ async function locateAt(deps: LocateActionDeps, secondsText: string): Promise<vo
   deps.notice.setActionError(null)
   deps.player.setLocatingBusy(true)
   deps.player.setProof(null)
-  const parsed = displaySecondsToSourcePoint(secondsText, currentProbe)
+  const parsed =
+    typeof target === 'string'
+      ? displaySecondsToSourcePoint(target, currentProbe)
+      : { ok: true as const, point: target }
   if (!parsed.ok) {
     failPoint(deps, parsed.code, parsed.message)
     return
@@ -130,10 +133,10 @@ async function locateAt(deps: LocateActionDeps, secondsText: string): Promise<vo
     failPoint(deps, resolved.code, resolved.message)
     return
   }
-  deps.player.setMapping(resolved.mapping)
-  deps.player.setPoint(parsed.point)
   const status = await confirmPointReadiness(deps, token, selectedSource, resolved.mapping, parsed.point)
   if (status !== 'ok') return
+  deps.player.setMapping(resolved.mapping)
+  deps.player.setPoint(parsed.point)
   reconcileCurrentAttachment(deps, selectedSource, parsed.point.pts)
   deps.player.setLocatingBusy(false)
   deps.notice.setNoticeSafe(
@@ -142,6 +145,8 @@ async function locateAt(deps: LocateActionDeps, secondsText: string): Promise<vo
 }
 
 function handlePointInput(deps: LocateActionDeps, value: string): void {
+  deps.player.locateTokenRef.current += 1
+  deps.player.setLocatingBusy(false)
   deps.player.setPointInput(value)
   deps.player.setMappingError('')
   deps.player.setProof(null)
@@ -279,6 +284,10 @@ async function runProof(deps: LocateActionDeps, input: ProofInput): Promise<Proo
 export function useStudioLocateActions(deps: LocateActionDeps) {
   return {
     locateAt: (secondsText: string) => locateAt(deps, secondsText),
+    locateFrame: (point: FrameMediaTime) => {
+      deps.player.setPointInput('')
+      void locateAt(deps, point)
+    },
     handlePointInput: (value: string) => handlePointInput(deps, value),
   }
 }

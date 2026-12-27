@@ -77,7 +77,7 @@ function BasicsTextFields({ form, disabled, onFieldChange }: BasicsFieldProps) {
   return (
     <>
       <label className={styles.field}>
-        <span>口播文案</span>
+        <span>口播文案 · {form.script.length} 字</span>
         <textarea
           className={styles.textarea}
           data-testid="narration-task-script"
@@ -104,7 +104,7 @@ function BasicsTextFields({ form, disabled, onFieldChange }: BasicsFieldProps) {
 
 export function BasicsFields(props: BasicsFieldProps) {
   return (
-    <div className={styles.formGrid}>
+    <div className={styles.sectionBlock}>
       <BasicsTopFields {...props} />
       <BasicsTextFields {...props} />
     </div>

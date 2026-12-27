@@ -85,6 +85,16 @@ function EditorStatusBar({ revision, description }: { revision: number | null; d
 type EditorState = ReturnType<typeof useEditorWorkspace>
 type EditorDetail = NonNullable<NonNullable<EditorState['editor']>['active']>
 
+function timelineTools(
+  state: EditorState,
+  assets: ReturnType<typeof editorAssetOptions>,
+  canWrite: boolean,
+  latest: boolean,
+) {
+  if (!canWrite || state.busy || !latest) return undefined
+  return { assets, draft: state.draft, insert: state.addReplacement }
+}
+
 function EditorReadyContent({
   state,
   latest,
@@ -111,6 +121,7 @@ function EditorReadyContent({
       />
       <div className={styles.layout}>
         <EditorPreviewPanel
+          tools={timelineTools(state, assetOptions, canWrite, viewed.revision === latest.revision)}
           assetsBase={assetsBase}
           detail={viewed}
           latestRevision={state.editor?.currentRevision ?? null}

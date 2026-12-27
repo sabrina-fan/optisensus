@@ -14,22 +14,20 @@ import {
   type FrameMapping,
   type FrameMediaTime,
 } from '../../../../../../lib/frame-studio-rational.ts'
+import { FrameViewport, type FrameControls } from './FrameViewport.tsx'
 import styles from './frame-studio.module.css'
 import type { FrameObservation, FrameProofState, SourceSelection } from './frame-studio-workspace-model.ts'
 
-export type PlayerPanelProps = {
+export type PlayerPanelProps = FrameControls & {
   selectedSource: SourceSelection | null
   base: string
   videoRef: RefObject<HTMLVideoElement | null>
   sourceKindLabel: string
   readiness: StudioReadinessResponse | null
-  probe: StudioProbe | null
   display: StudioDisplay | null
   pointInput: string
   onPointInput: (value: string) => void
   onLocate: () => void
-  busy: boolean
-  mapping: FrameMapping | null
   point: FrameMediaTime | null
   mappingError: string
   proof: FrameProofState
@@ -120,11 +118,12 @@ function LocateControls(props: LocateControlsProps) {
   return (
     <div className={styles.locateBox}>
       <label className={styles.field}>
-        <span>精确请求时间（秒，可留作默认 0；接口验收可输入 0.04166 / 0.04167）</span>
+        <span>指定时间（秒）</span>
         <input
           data-testid="studio-point-seconds"
           type="text"
           inputMode="decimal"
+          placeholder="输入秒数定位"
           value={pointInput}
           onChange={(event) => onPointInput(event.target.value)}
           disabled={probe === null}
@@ -134,7 +133,7 @@ function LocateControls(props: LocateControlsProps) {
         type="button"
         className={styles.primaryButton}
         data-testid="studio-locate"
-        disabled={busy || probe === null || !display || mappingError.length > 0}
+        disabled={!pointInput || busy || probe === null || !display || mappingError.length > 0}
         onClick={onLocate}
       >
         定位到精确时间并核对显示帧
@@ -282,13 +281,21 @@ export function PlayerPanel(props: PlayerPanelProps) {
         </div>
       </div>
       <div className={styles.playerGrid}>
-        <PlayerVideoBox
-          selectedSource={props.selectedSource}
-          base={props.base}
-          videoRef={props.videoRef}
-          sourceKindLabel={props.sourceKindLabel}
-          videoError={props.videoError}
-        />
+        <FrameViewport
+          key={props.selectedSource?.versionId}
+          probe={props.probe}
+          mapping={props.mapping}
+          busy={props.busy}
+          onFrame={props.onFrame}
+        >
+          <PlayerVideoBox
+            selectedSource={props.selectedSource}
+            base={props.base}
+            videoRef={props.videoRef}
+            sourceKindLabel={props.sourceKindLabel}
+            videoError={props.videoError}
+          />
+        </FrameViewport>
         <LocateControls {...props} />
       </div>
     </section>

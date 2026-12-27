@@ -1,0 +1,166 @@
+import { seedWorkspaceMembership } from '../../../infrastructure/database/support/workspace-fixtures.mts'
+import { expect, test, type Page } from '@playwright/test'
+import { startWebServices, type WebServices } from './support/identity-web-services.mts'
+import { blockExternal } from './support/identity-web-support.mts'
+import {
+  createWorkspace,
+  grantEntitlement,
+  revokeEntitlement,
+  listProjects,
+  inviteMember,
+  acceptInvitation,
+} from './support/permissions-web-api.mts'
+import { loginBrowserAccount } from './support/permissions-web-browser.mts'
+import { prepareWebPermissions, type WebPermissionData } from './support/permissions-web-setup.mts'
+
+let services: WebServices
+let data: WebPermissionData
+test.beforeAll(async () => {
+  services = await startWebServices()
+  data = await prepareWebPermissions(services.apiBase)
+})
+test.afterAll(async () => {
+  await services?.close()
+})
+test.beforeEach(async ({ page }) => {
+  await blockExternal(page, services.webBase, services.blocked)
+})
+test.afterEach(() => {
+  expect(services.blocked).toEqual([])
+})
+
+async function createFirst(page: Page) {
+  await page.getByRole('button', { name: '新建项目' }).click()
+  const name = page.getByLabel('项目名称')
+  await name.fill('海岸的声音')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: '新建项目' })).toBeFocused()
+  await page.getByRole('button', { name: '新建项目' }).click()
+  await name.fill('海岸的声音')
+  await page.route('**/workbenches/jm/projects', (route) => route.fulfill({ status: 503, json: {} }), {
+    times: 1,
+  })
+  const submit = page.getByRole('button', { name: '创建并打开' })
+  await submit.click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(name).toHaveValue('海岸的声音')
+  await submit.click()
+  await expect(page.getByTestId('narration-project-name')).toHaveText('海岸的声音')
+}
+
+test('UI-003 单台空空间真实创建、刷新、返回、继续与撤权', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const owner = data.accounts.invitee
+  const space = await createWorkspace(apiBase, owner.email, '声音工作室')
+  await grantEntitlement(apiBase, owner.cookie, space, 'jm')
+  await loginBrowserAccount(page, webBase, owner.email)
+  await expect(page.getByTestId('workbench-link')).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: '创作空间' })).toBeVisible()
+  await createFirst(page)
+  const result = await listProjects(apiBase, owner.cookie, space, 'jm')
+  expect(result.projects).toHaveLength(1)
+  const url = webBase + '/workbench/jm/projects/' + result.projects[0]?.id + '/narration?workspaceId=' + space
+  await expect(page).toHaveURL(url)
+  await page.reload()
+  await expect(page.getByTestId('narration-workspace-name')).toHaveText('声音工作室')
+  await page.goBack()
+  await page.getByRole('link', { name: /继续创作.*海岸的声音/ }).click()
+  await expect(page).toHaveURL(url)
+  await revokeEntitlement(apiBase, owner.cookie, space, 'jm')
+  await page.goBack()
+  await expect(page.getByTestId('workbench-empty')).toBeVisible()
+  await expect(page.getByText('海岸的声音')).toHaveCount(0)
+  await page.goto(url)
+  await expect(page.getByTestId('narration-denied')).toBeVisible()
+})
+
+test('UI-003 多台中文作品入口与按需连接诊断', async ({ page }) => {
+  let probes = 0
+  page.on('request', (request) => {
+    if (request.url().endsWith('/platform-probe')) probes++
+  })
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  await expect(page.getByTestId('workbench-link')).toHaveCount(3)
+  for (const name of ['无限画布', 'CY·Studio', '即梦工作台']) {
+    await expect(page.getByTestId('workbench-page').getByText(name, { exact: true })).toBeVisible()
+  }
+  expect(probes).toBe(0)
+  await expect(page.getByTestId('workbench-entry')).toBeHidden()
+  await page.getByRole('button', { name: '连接诊断' }).click()
+  await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'error')
+  await expect(page.getByTestId('workbench-entry')).toBeHidden()
+  await expect(page.getByTestId('probe-service')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await seedWorkspaceMembership(services.identityUrl, {
+    id: 'membership-diagnostic-owner',
+    workspaceId: 'workspace-web',
+    userId: data.accounts.multi.userId,
+    role: 'owner',
+  })
+  await page.getByRole('button', { name: '连接诊断' }).click()
+  await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'ok')
+  await expect(page.getByTestId('workbench-entry')).toBeVisible()
+  expect(probes).toBe(2)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('probe-button')).toBeFocused()
+  await expect(page.getByTestId('probe-service')).toBeHidden()
+  await expect(page.getByTestId('probe-service')).toHaveCount(0)
+})
+
+test('UI-003 只读工作空间不显示创建或管理操作', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const viewer = data.accounts.cy
+  const invitation = await inviteMember(
+    apiBase,
+    data.accounts.jm.cookie,
+    data.workspaces.jm,
+    viewer.email,
+    'viewer',
+  )
+  await acceptInvitation(apiBase, viewer.cookie, invitation)
+  await loginBrowserAccount(page, webBase, viewer.email)
+  const space = page.locator('[data-testid="workspace-item"][data-role="viewer"]')
+  await expect(space.getByRole('link', { name: /查看作品/ })).toBeVisible()
+  await expect(space.getByRole('button', { name: '新建项目' })).toHaveCount(0)
+  await expect(space.getByTestId('workspace-admin-link')).toHaveCount(0)
+  await space.getByRole('link', { name: /查看作品/ }).click()
+  await expect(page.getByTestId('narration-permission')).toHaveText('只读')
+})
+
+test('UI-003 连续切换主题期间作品名和创建操作的文字保持可读', async ({ page }) => {
+  await loginBrowserAccount(page, services.webBase, data.accounts.jm.email)
+  for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+    await page.emulateMedia({ reducedMotion, colorScheme: 'light' })
+    const ratios = await page.evaluate(async () => {
+      function luminance(rgb: string) {
+        const [r = 0, g = 0, b = 0] = (rgb.match(/\d+/gu) ?? [])
+          .map((n) => Number(n) / 255)
+          .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      function contrast(target: Element) {
+        const color = luminance(getComputedStyle(target).color)
+        let bg = target
+        while (getComputedStyle(bg).backgroundColor === 'rgba(0, 0, 0, 0)' && bg.parentElement)
+          bg = bg.parentElement
+        const back = luminance(getComputedStyle(bg).backgroundColor)
+        return (Math.max(color, back) + 0.05) / (Math.min(color, back) + 0.05)
+      }
+      const toggle = document.querySelector<HTMLButtonElement>('[data-testid="theme-toggle"]')
+      const title = document.querySelector('[data-testid="project-item"]')
+      const create = document.querySelector('[data-testid="workbench-link"] button')
+      if (!toggle || !title || !create) throw Error('缺少作品或主题入口')
+      const readings: number[] = []
+      for (let i = 0; i < 3; i++) {
+        toggle.click()
+        const start = performance.now()
+        do {
+          await new Promise(requestAnimationFrame)
+          readings.push(contrast(title), contrast(create))
+        } while (performance.now() - start < 240)
+      }
+      return Math.min(...readings)
+    })
+    expect(ratios, reducedMotion).toBeGreaterThanOrEqual(4.5)
+  }
+})

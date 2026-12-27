@@ -42,7 +42,7 @@ export type EditorContext = NarrationEditorOptions & {
   currentTask: JmTask | null
   busy: boolean
   setForm: Dispatch<SetStateAction<NarrationForm>>
-  setCurrentTask: (task: JmTask | null) => void
+  setCurrentTask: Dispatch<SetStateAction<JmTask | null>>
   setBusy: (busy: boolean) => void
   setFormError: (message: string | null) => void
   segmentation: NarrationSegmentationState
@@ -215,7 +215,9 @@ async function syncTaskAfterGenerationAction(context: EditorContext): Promise<vo
   if (!taskId) return
   await fetchNarrationTask(context.workspaceId, context.projectId, taskId)
     .then(async (task) => {
-      context.setCurrentTask(task)
+      context.setCurrentTask((current) =>
+        current?.id === taskId && task.version >= current.version ? task : current,
+      )
       await context.reloadTasks().catch(() => undefined)
     })
     .catch(() => undefined)

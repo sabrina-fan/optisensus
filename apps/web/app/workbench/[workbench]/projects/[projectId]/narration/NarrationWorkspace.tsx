@@ -19,6 +19,7 @@ function NoticeBar({ notice }: { notice: NarrationNotice | null }) {
   return (
     <p
       className={notice.tone === 'ok' ? styles.noticeOk : styles.noticeError}
+      role={notice.tone === 'ok' ? 'status' : 'alert'}
       data-testid="narration-notice"
       data-tone={notice.tone}
     >
@@ -27,7 +28,7 @@ function NoticeBar({ notice }: { notice: NarrationNotice | null }) {
   )
 }
 
-function WorkspaceStatus({ loading, error }: { loading: boolean; error: string | null }) {
+function WorkspaceStatus({ loading, error, retry }: Pick<NarrationDataState, 'loading' | 'error' | 'retry'>) {
   if (loading) {
     return (
       <p className={styles.metaText} data-testid="narration-loading">
@@ -38,7 +39,10 @@ function WorkspaceStatus({ loading, error }: { loading: boolean; error: string |
   if (!error) return null
   return (
     <p className={styles.noticeError} data-testid="narration-load-error">
-      {error}
+      {error}{' '}
+      <button type="button" className={styles.ghostButton} onClick={retry}>
+        重新加载任务与授权
+      </button>
     </p>
   )
 }
@@ -154,8 +158,7 @@ function WorkspaceContent({
   return (
     <div className={styles.page} data-testid="narration-workspace">
       <NoticeBar notice={notice} />
-      <WorkspaceStatus loading={data.loading} error={data.error} />
-      <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
+      <WorkspaceStatus {...data} />
       <div className={styles.layout}>
         <NarrationTaskList
           tasks={data.tasks}
@@ -184,6 +187,9 @@ function WorkspaceContent({
           setNotice={setNotice}
         />
       </div>
+      <section id="jm-models" tabIndex={-1}>
+        <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
+      </section>
     </div>
   )
 }
