@@ -77,9 +77,11 @@ Linux 小内存主机上，Knip 的实验性解析模式可能因申请 6 GiB �
 
 ## 两仓契约
 
-中台 platform/contracts 与本仓分别保留 mp-002（0.1.0，业务副本位于 `apps/api/contracts/mp-002`）、mp-003（0.1.0）和 mp-003-v2（0.2.0）。每版独立锁定。`pnpm contract:compare` 默认比较相邻的 `../tc-agent-runtime/platform`，也可显式传入另一检出目录的 `platform` 路径。比对不改写任何文件。两仓单独检出时仍可用 `pnpm test:contract` 核对本地副本、固定摘要、请求、结果及异常样例。
+中台 `platform/contracts` 与本仓分别锁定七份契约。MP-002 为 0.1.0，业务副本位于 `apps/api/contracts/mp-002`。MP-003 的原版、v2、v3、v3.1 分别为 0.1.0、0.2.0、0.3.0、0.3.1。MP-005 为 0.7.0，MP-006 为 0.5.0。`pnpm contract:compare` 默认只读比较相邻的 `../tc-agent-runtime/platform`，也可传入另一检出目录的 `platform` 路径。单仓用 `pnpm test:contract` 核对本地副本、固定摘要、请求、结果及异常样例。
 
-更新时先审查提供方协议，核对版本及变动后再同步消费端 JSON 和 `pin.json`。`pnpm contract:types` 通过 Turborepo 运行独立生成工具，输出 `.cache/contracts/mp-003.d.ts` 与 `mp-003-v2.d.ts`。契约生成和生成声明的 TS 7 严格检查复用本地任务缓存。契约源文件、生成工具、Node 版本或锁文件变更时重新执行。普通源码检查、测试、浏览器截图和安全审计每次执行。工具使用 TS 5 的生成 API，依赖扫描使用 TS 6，项目和生成声明均由 TS 7 检查。当前没有建设业务服务，真实鉴权、幂等、授权过期、存储与跨机调用仍需后续联调。
+更新时先审查提供方协议，再同步消费端 JSON 和 `pin.json`。`pnpm contract:types` 通过 Turborepo 在 `.cache/contracts/` 生成四版 MP-003 的 `.d.ts` 声明。生成和 TS 7 严格检查复用本地任务缓存，契约、生成工具、Node 版本或锁文件变化时重新执行。工具使用 TS 5 生成 API，依赖扫描使用 TS 6，项目和生成声明均由 TS 7 检查。
+
+新增 API 或 Web 用例后运行 `pnpm test:registry` 检查测试清单。`pnpm --filter @optisensus/api test:cos` 仅验本机存储模拟。鉴权、幂等、授权过期和跨仓通信见 [QA-RUNTIME](../../.scratch/delivery/evidence/QA-RUNTIME.md)，真实存储的前置和验收范围见 [ENG-COS](../../.scratch/delivery/issues/ENG-COS.md)。
 
 ## 远端测试入口只读核对
 

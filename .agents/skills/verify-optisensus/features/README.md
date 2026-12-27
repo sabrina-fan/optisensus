@@ -8,5 +8,13 @@
 | BASE-001 从网页检查服务、断开后重试 | 依次运行 `pnpm --filter @optisensus/api test`、`pnpm --filter @optisensus/web build`、`pnpm --filter @optisensus/web test` | [模拟与双仓本机验收](../../../../.scratch/delivery/evidence/BASE-001.md)，单仓测试仅使用中台替身 |
 | CY-007 取帧基线 | `pnpm exec vitest run tools/dev/frame-` 单仓合成验证，双仓执行 `node tools/dev/frame-baseline-verify.mts --provider-platform ../tc-agent-runtime/platform` | `.cache/frame-baseline/report.md` 与 `report.json`，仅离线核验 |
 | JM-005、JM-013 语速与语音复核 | 在口播任务中断后刷新、切换账号、重新登录，找回原单。分析明确失败后只补交分析 | `apps/web/test/qa-spjm-resume.spec.mts` 与 `apps/api/test/qa-spjm-recovery-http.test.mts` 核对按钮、版本、预留与单次结算。截图在 `.cache/qa51/` |
+| CY-011 图书工作室选题 | 选书、手动登记或导入、预览确认、重开并选稿 | Web `cy-011-book-reference-browser.test.mts`，API `qa-booktext-references.test.mts`，核对去重、跨书隔离、人工来源及最近十条 |
+| CY-001-B 停顿剪辑 | 关闭再开启复用分析，点重新分析后取消、失败、确认 | Web `cy-001-b-editor-browser.test.mts`，核对旧勾选与导出 |
+| IC-001-B、IC-014 | 窄屏导入画布并重命名，场景编排生成预览和成片 | Web `qa-business-visual.spec.mts`、`ic-014-popost.spec.mts`、`popost-model.test.mts`，检查控件边界及按原单恢复 |
+| IC-010 画布助手 | 为画布授权，区分只读、选区整理与删除目标，确认或撤销提案 | Web `ic-010-assistant.spec.mts`、`ic-010-parity.spec.mts`，API `canvas-assistant-policy.test.mts`，核对撤权与重放 |
+| IC-013 Hypit | 从项目进入工作台，采样、编排、预览、导出及重开 | Web `ic-013-hypit.spec.mts`，API `hypit-production.test.mts`，核对 [IC-013 证据](../../../../.scratch/delivery/evidence/IC-013.md) |
+| JM-004 口播转写 | 百炼提示合计 400 码点通过，超限原文保留且不下单 | Web `qa-ai-transcription.spec.mts`，API `qa-ai-file-asr.test.mts` |
+| JM-010、JM-013 片段复核 | 查看指定片段，换片、复核、确认、重开 | Web `jm-010-generation.spec.mts`、`jm-013-segment-review.spec.mts`，API `jm-segment-review-http.test.mts` |
+| ENG-COS 分片续传 | `pnpm --filter @optisensus/api test:cos` | [本机模拟](../../../../.scratch/delivery/evidence/ENG-COS.md)，真实桶另验 |
 
-建图基于 dd7e9de1c670dca568751a732b61c2b693ef482c 上的未提交工作树。复核 tools/migration/browser.spec.mts、devices/media 和 tools/migration/contracts.mts 的最新差异。此处只登记可操作的离线入口。业务功能清单以 docs/to-do-list.md 为准。
+表内文件名分别位于 `apps/web/test/` 和 `apps/api/test/`。先运行 `pnpm test:registry` 检查登记，再按对应包的测试脚本运行。会覆盖历史截图的套件用隔离副本复验。业务清单见 [待办](../../../../docs/to-do-list.md)。
