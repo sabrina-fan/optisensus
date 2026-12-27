@@ -27,12 +27,9 @@ async function canvas(r: Runtime, video: Video, size: number) {
   assert.equal(res.status, 201)
   return (res.body as { canvas: CanvasView }).canvas
 }
-export async function depthJob(r: Runtime, video: Video, size: number) {
-  const { id, version } = await canvas(r, video, size)
-  const path = `/v1/workbench/workspaces/${r.group.workspaceId}/workbenches/ic/projects/${r.project.id}/depth-jobs`
-  const cookie = r.group.account.cookie
+function canvasRequest(video: Video, { id, version }: Pick<CanvasView, 'id' | 'version'>) {
   const calibration = [0, 29].map((frame) => ({ frame, near: [50 + 2 * frame, 54], far: [330, 146] }))
-  const body = {
+  return {
     trigger: 'canvas',
     canvasId: id,
     sourceNodeId: CANVAS_SOURCE_NODE,
@@ -46,6 +43,13 @@ export async function depthJob(r: Runtime, video: Video, size: number) {
     includeMotionTrack: true,
     parameters: { videoDepth: { calibration, cuts: [30, 60] } },
   }
+}
+
+export async function depthJob(r: Runtime, video: Video, size: number) {
+  const { id, version } = await canvas(r, video, size)
+  const path = `/v1/workbench/workspaces/${r.group.workspaceId}/workbenches/ic/projects/${r.project.id}/depth-jobs`
+  const cookie = r.group.account.cookie
+  const body = canvasRequest(video, { id, version })
   const submit = () => r.ctx.client.request(path, { method: 'POST', cookie, body })
   await checkRevoked(r, submit)
   const empty = await r.ctx.client.request(path, { cookie })

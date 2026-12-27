@@ -13,7 +13,7 @@ import {
   platformJson,
 } from './qa-shared-real-external-common.mts'
 
-export type CleanupCounts = {
+type CleanupCounts = {
   scanned: number
   markedVersions: number
   deletedVersions: number
