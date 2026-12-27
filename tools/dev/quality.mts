@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync }
 import { dirname, resolve, sep } from 'node:path'
 import { verifyCompilerVersion, run, reportCommandFailure } from '../migration/contracts.mts'
 import { lintChanges } from './changed-lint.mts'
+import { checkPreviewTools } from './preview-tools.mts'
 import { compareBaseline } from './baseline.mts'
 import { checkOwnership } from './ownership.mts'
 import { checkImports } from '../migration/inventory.mts'
@@ -98,6 +99,7 @@ async function fixSelected() {
 
 async function check() {
   assert(files.length > 0, '没有可检查的源码')
+  checkPreviewTools()
   const paths = files.map((f) => './' + f)
   const pyPaths = python.map((f) => './' + f)
   for (const path of sources) assert.equal(realpathSync(path), resolve(path), `源码路径不能包含链接 ${path}`)

@@ -3,6 +3,7 @@ import { accessSync, constants, mkdirSync, readFileSync, writeFileSync } from 'n
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
+import { checkPreviewTools } from './preview-tools.mts'
 import { verifyCompilerVersion, runAsync } from '../migration/contracts.mts'
 
 const full = process.argv.includes('--full')
@@ -40,6 +41,10 @@ check('开发依赖', () => {
     if (typeof version === 'string' && /^\d/.test(version)) assert.equal(actual, version, name)
   }
   return 'Oxlint · Oxfmt · Knip · Pyright · Vitest · Turbo'
+})
+check('离线原型开发依赖', () => {
+  checkPreviewTools()
+  return 'Playwright · axe · TypeScript'
 })
 check('Python 工具环境', async () => {
   const python = resolve('.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')

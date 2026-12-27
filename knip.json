@@ -21,11 +21,16 @@
       "ignoreBinaries": ["ffmpeg", "ffprobe", "openssl", "uv", "zipinfo"],
       "ignoreDependencies": ["dependency-cruiser", "oxfmt", "oxlint", "oxlint-tsgolint"]
     },
+    "docs/prototypes/redesign": {
+      "entry": ["{index,ic,cy,jm,workspace}.html"],
+      "playwright": {
+        "config": [],
+        "entry": ["playwright.config.ts", "tests/**/*.@(spec|test).?(c|m)[jt]s?(x)"]
+      },
+      "project": ["**/*.{ts,mts,cts,tsx,js,cjs,mjs,jsx}"]
+    },
     "apps/api": {
-      "entry": [
-        "src/render/run.ts",
-        "test/support/depth-precision.mts"
-      ]
+      "entry": ["src/render/run.ts", "test/support/depth-precision.mts"]
     },
     "apps/web": {
       "entry": [

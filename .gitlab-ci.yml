@@ -11,12 +11,12 @@ verify:
       when: never
     - if: '$CI_COMMIT_BRANCH'
   variables:
-    TURBO_TELEMETRY_DISABLED: "1"
+    TURBO_TELEMETRY_DISABLED: '1'
     # 常规解析模式避免在小型 Linux Runner 上预分配 6 GiB 缓冲区。
-    KNIP_DISABLE_RAW_TRANSFER: "1"
+    KNIP_DISABLE_RAW_TRANSFER: '1'
   cache:
     key:
-      prefix: "contracts-$CI_COMMIT_REF_PROTECTED-$CI_COMMIT_REF_SLUG"
+      prefix: 'contracts-$CI_COMMIT_REF_PROTECTED-$CI_COMMIT_REF_SLUG'
       files:
         - pnpm-lock.yaml
         - turbo.json
@@ -26,6 +26,7 @@ verify:
     # Docker Runner 为 /pnpm 分配持久卷，每次按锁文件重新链接工作区依赖。
     # pnpm 的供应链校验还需要独立于包存储的元数据缓存。
     - XDG_CACHE_HOME=/pnpm/cache pnpm install --frozen-lockfile --ignore-scripts --prefer-offline --store-dir /pnpm/store
+    - XDG_CACHE_HOME=/pnpm/cache pnpm run preview:install --prefer-offline --store-dir /pnpm/store
   script:
     # pip-audit 使用独立环境，避免和 verify 同时同步项目 .venv。
     - pnpm run --no-bail "/^(verify|audit:all)$/"
