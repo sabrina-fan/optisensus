@@ -56,6 +56,8 @@ export async function singleRange() {
     ['bytes=-2', 'bytes 2-3/4'],
     ['bytes=2-9', 'bytes 2-3/4'],
     ['bytes=4-', 'bytes */4'],
+    ['bytes=0-4', 'bytes */4'],
+    ['bytes=-5', 'bytes */4'],
   ] as const
   for (const [range, contentRange] of cases) {
     const status = contentRange.includes('*') ? 416 : 206

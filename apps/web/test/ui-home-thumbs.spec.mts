@@ -24,6 +24,7 @@ let services: WebServices
 let data: WebPermissionData
 test.beforeAll(async () => {
   services = await startWebServices({
+    readThroughPlatform: true,
     apiEnv: {
       NODE_ENV: 'test',
       OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',

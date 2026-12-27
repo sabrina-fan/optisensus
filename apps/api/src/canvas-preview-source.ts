@@ -1,3 +1,4 @@
+import { matchesPreviewGrant } from './asset-preview-grant.ts'
 import { accessFail } from './access-policy.ts'
 import { normalizedContentType } from './asset-views.ts'
 import { sha256Hex } from './imports/index.ts'
@@ -39,30 +40,6 @@ export function safeFormat(type: string) {
 
 function invalid(): never {
   return accessFail('PLATFORM_RESPONSE_INVALID', '媒体预览响应无效', 502, 'canvas_preview_invalid')
-}
-
-function controlledGrant({ grant, baseUrl, source }: ReadInput) {
-  if (
-    !grant.grantId ||
-    grant.versionId !== source.versionId ||
-    grant.method !== 'GET' ||
-    grant.purpose !== 'preview'
-  )
-    return false
-  return trustedUrl(grant, baseUrl)
-}
-
-function trustedUrl(grant: PlatformReadGrant, baseUrl: string) {
-  if (!URL.canParse(grant.url)) return false
-  const url = new URL(grant.url)
-  if (url.username || url.password || url.hash) return false
-  if (url.origin === new URL(baseUrl).origin)
-    return url.pathname === '/v1/cos/grants/' + encodeURIComponent(grant.grantId)
-  return (
-    url.protocol === 'https:' &&
-    !url.port &&
-    /^[a-z0-9-]+-\d+\.cos\.[a-z0-9-]+\.myqcloud\.com$/u.test(url.hostname)
-  )
 }
 
 function validHeaders(response: Response, source: PreviewSource, range: Slice | undefined, length: number) {
@@ -107,7 +84,8 @@ async function checkedBody(response: Response, length: number, source: PreviewSo
 export async function readPreview(input: ReadInput) {
   const { source, range } = input
   const matches = formats.get(source.contentType)
-  if (!controlledGrant(input) || !matches || source.bytes < 12) return invalid()
+  if (!matchesPreviewGrant(input.grant, source.versionId, input.baseUrl) || !matches || source.bytes < 12)
+    return invalid()
   // A seek may omit the file signature. Inspect just the prefix under the same version grant.
   if (range && (range.start !== 0 || range.end < 11)) {
     const head = await readBytes(input, { start: 0, end: 11 })
