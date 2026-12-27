@@ -156,8 +156,22 @@ pnpm --dir platform/api typecheck
 node platform/scripts/check.mjs
 ```
 
-真实分片续传与完成、上传确认、业务层预览与下载、临期续签、撤权与引用保护、只读回退、浏览器原生 COS 直传与 CORS、真实清理均未完成。主线程的桶级隔离探针已证明 PUT/HEAD/GET/Range 200/206 与 DELETE 403，但不等同于 MP-002 完整链路。当前中台产品路径仍是浏览器经 MP-002 短时授权提交到中台、由中台组装后代理写入 COS，没有可验证的 COS 预签名原生直传路径。ENG-COS 保持未签收；需补足桶版本控制查询、CORS 查询/配置和隔离清单逐对象删除权限，并在删除权限开放后按已登记的两个键逐对象清理回查，才能在独立 platform-api 继续真实联调。
+## 2026-12-27 · 浏览器直传与授权边界
+
+业务仓 `9322ea2f`，中台 `ea9f773e`。MP-002 两仓已锁定 0.2.0，SHA-256 为 `68ee6c60eb13569844df30729ad9a5b66baf594e62b63120ff07d53493a5d162`。仅在开启台端直传且浏览器明确声明 `x-upload-client: browser` 时走准备、授权、PUT、回读验证、确认。临时授权为 60 秒，校验失败、失效或超时不能静默改走代理。其他调用方沿用原有入口。
+
+**本机回环**　中台数据库产物过期时 7/9，报 `tx.listDirectDisposals is not a function`。重建后 9/9。切换成由入口先构建指定中台，补了过期重建及失败停止验证。业务仓执行 `OPTISENSUS_RUNTIME_ROOT=/Users/tongchong/Desktop/tc-agent-runtime OPTISENSUS_TEST_REPORTER=spec pnpm --filter @optisensus/api test:cos` 共 11/11。Chromium 使用正式分片客户端，IC、CY、JM 各 22 次模拟桶预检返回 204。核对来源、方法、头、摘要损坏 400 不登记、只读续签 403、旧签名不可复用、续传、重复确认、Range 206、撤权、回退和代理兼容。回收后本轮残留为 0。见[模拟桶浏览器实测](ENG-COS-direct-loopback.png)。
+
+**腾讯云实测**　用现有新桶与 CAM 凭据，只访问本项目本轮随机子目录。去掉会代答预检的浏览器拦截后，`http://localhost:3000` 和 `http://127.0.0.1:3000` 对真实桶的 OPTIONS 都返回 403，错误为 `PreflightMissingAllowOriginHeader`。此前拦截生成的 204 不算真实桶证据。
+
+| 目录，均在 `recordings/optisensus/` 下 | 结果与留存 |
+|---|---|
+| `browser-cors/20261227140844-340e045e/` | `signed-control.txt` 为 34 字节合成文本，签名 PUT、HEAD、GET 均 200，Range 206，字节一致。按授权保留。两个预检失败的 `native-0.txt`、`native-1.txt` 均复核为 404。 |
+| `sts-grant/20261227142854-0d36bcaf/` | 请求限于 `no-write.txt` 的 60 秒临时授权，PostBucketSTS 200，成功解析。未写入，不能据此声称临时密钥已完成 PUT。 |
+| `qa-shared/qaload-261227-4f725ac6/` | 独立测试中台在版本控制预检时返回 `storage_config_invalid`，未进入对象写入。 |
+
+**留存与清理**　加上上文两个旧探针，目前已登记 3 个保留对象。真实验收默认采用 `QA_SHARED_COS_CLEANUP=retain`，回读核对前缀、归属与摘要，不启用删除凭据。只有显式选择 `delete` 才跑逐对象删除和二次零残留核验。任何模式均不得按桶或公共前缀批量清理。
 
 ## 待验
 
-浏览器按 MP-002 短时授权将分片传给中台，中台组装后写入回环模拟桶。真实 COS 的配置、域名、私有读、对象 PUT/HEAD/GET 与 Range 已得到隔离探针证据；`GetBucketVersioning`、`GetBucketCors`、`GetBucketAcl`、`DeleteObject` 仍为 403，两个已登记探针对象无法删除。真实桶版本控制核验、跨域、三台浏览器原生直传、MP-002 完整分片续传与确认、真实撤权、回退及逐对象零残留仍阻断签收。
+真实桶的版本控制状态和来源规则尚未核实，未修改桶策略。需先满足中台读取版本状态及浏览器跨域要求，再在独立子目录完成三台真实分片、续传、确认、读取、换签、撤权及回退。ACL、CORS 查询与删除仍为 403。删除权限不影响获准的隔离留存测试，产品清理能力仍待验。保持 `in-progress`。
