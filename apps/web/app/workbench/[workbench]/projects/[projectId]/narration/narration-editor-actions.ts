@@ -1,3 +1,4 @@
+import { initialAppearance } from './jm-presets.ts'
 import type { Dispatch, SetStateAction } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import {
@@ -110,6 +111,7 @@ async function saveAction(context: EditorContext): Promise<void> {
   await persistSavedTask(context, null, false, () =>
     createNarrationTask(context.workspaceId, context.projectId, {
       ...created.value,
+      ...initialAppearance(context.promptsState),
       ...tourFields,
       kind: context.form.kind,
     }),
@@ -335,6 +337,8 @@ function startNewAction(context: EditorContext): void {
   if (context.busy || !context.canWrite) return
   void context.draft.flush()
   context.draft.reset()
+  context.promptsState.setWardrobe('')
+  context.promptsState.setShootingMode('tripod')
   context.setCurrentTask(null)
   context.setForm(emptyNarrationForm())
   context.setFormError(null)

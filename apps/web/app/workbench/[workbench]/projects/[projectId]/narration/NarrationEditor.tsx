@@ -12,6 +12,7 @@ import type {
   JmTaskPrompts,
   NarrationNotice,
 } from '../../../../../../lib/narration-types.ts'
+import { JmPresetLibrary } from './JmPresetLibrary.tsx'
 import { BasicsFields } from './NarrationBasicsFields.tsx'
 import { NarrationBudgetPanel } from './NarrationBudgetPanel.tsx'
 import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEditorSections.tsx'
@@ -357,6 +358,10 @@ function EditorFields(props: EditorFieldsProps) {
         disabled={disabled}
         kindLocked={currentTask !== null}
         onFieldChange={props.onFieldChange}
+      />
+      <JmPresetLibrary
+        key={[props.workspaceId, props.projectId, currentTask?.id, form.kind].join('/')}
+        {...props}
       />
       <TourFieldsSection {...props} />
       <NarrationTimingPanel
