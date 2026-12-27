@@ -1,4 +1,4 @@
-import { syncPortraitHold } from './generation-portrait.ts'
+import { queuePortraitRelease, drainPortraitRelease } from './generation-portrait-release.ts'
 import { randomUUID } from 'node:crypto'
 import {
   artifactFileName,
@@ -383,12 +383,12 @@ export async function applyInvocationResult(input: {
       now,
       nowIso,
     })
-    if (!isGenerationActive(result.record.status))
-      await syncPortraitHold(deps, context, result.record, taskId)
+    await queuePortraitRelease(tx, result.record, now)
     return result
   })
   if (applied.record.budgetIntent !== null) {
     await processRecordBudgetIntent({ deps, context, taskId, attemptId })
   }
+  await drainPortraitRelease(deps, context, applied.record)
   return applied
 }

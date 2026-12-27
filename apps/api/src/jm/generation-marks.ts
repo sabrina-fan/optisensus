@@ -1,4 +1,4 @@
-import { syncPortraitHold } from './generation-portrait.ts'
+import { queuePortraitRelease } from './generation-portrait-release.ts'
 import type { JmOperationDeps, JmProjectContext } from './ops-shared.ts'
 import {
   isGenerationActive,
@@ -44,8 +44,7 @@ async function updateActiveRecord(
     const next = build(record, nowIso)
     if (next === null) return
     await tx.saveGenerationState(replaceGenerationRecord(state, next), now)
-    if (!isGenerationActive(next.status))
-      await syncPortraitHold(input.deps, input.context, next, input.taskId)
+    await queuePortraitRelease(tx, next, now)
   })
 }
 

@@ -71,6 +71,8 @@ export async function drainOutbox(
 ): Promise<void> {
   const pending = await deps.store.pendingOutbox(context.scope)
   for (const entry of pending) {
+    // 带看取景仅由原单或 Worker 按重试期限领取，不能用其他任务的无租约快照释放。
+    if (entry.holderId.startsWith('jm-portrait:')) continue
     if (ids && !ids.has(entry.id)) continue
     // 同步扫描只拿到可重新领取的快照，不能沿用上一个 Worker 的过期令牌。
     const snapshot = mediaTaskId(entry.holderId) ? { ...entry, leaseOwner: null, leaseToken: null } : entry

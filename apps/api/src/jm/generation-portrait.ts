@@ -1,10 +1,7 @@
+import { AccessError } from '../access-policy.ts'
 import { JmError } from './errors.ts'
 import { originalCallerOf } from './generation-reconcile-context.ts'
-import {
-  isGenerationActive,
-  type JmGenerationRecord,
-  type JmGenerationReferenceRecord,
-} from './generation-types.ts'
+import type { JmGenerationRecord, JmGenerationReferenceRecord } from './generation-types.ts'
 import { checkGenerationReady } from './model.ops.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import { processPersonVideo, PORTRAIT_VERSION } from './reference-media-video.ts'
@@ -37,7 +34,7 @@ async function libraryPerson({ deps, context, task, source }: PortraitInput) {
 }
 
 function cachedPortrait({ context, task, source }: PortraitInput) {
-  for (const record of task.generationState?.records ?? []) {
+  for (const record of (task.generationState?.records ?? []).toReversed()) {
     if (
       record.origin?.actorId !== context.userId ||
       record.origin.ownerNamespace !== context.scope.ownerNamespace ||
@@ -56,19 +53,22 @@ function cachedPortrait({ context, task, source }: PortraitInput) {
   return null
 }
 
-async function requireCachedVersion(
+async function readCachedVersion(
   { deps, context, source }: PortraitInput,
   cached: JmGenerationReferenceRecord,
 ) {
   const caller = callerOf(context)
-  const asset = await deps.platform.getVersion(caller, cached.platformVersionId)
-  if (
-    asset.versionId !== cached.platformVersionId ||
-    asset.versionId === source.platformVersionId ||
-    asset.status !== 'ready' ||
-    asset.sha256 !== cached.digest ||
-    asset.contentType !== cached.mediaType
-  )
+  let asset
+  try {
+    asset = await deps.platform.getVersion(caller, cached.platformVersionId)
+  } catch (error) {
+    // A denied read can also map to ASSET_VERSION_UNAVAILABLE. Never retry that as a miss.
+    if (error instanceof AccessError && error.reason === 'platform_version_unavailable') return null
+    throw error
+  }
+  if (asset.versionId !== cached.platformVersionId || asset.versionId === source.platformVersionId) invalid()
+  if (['pending_delete', 'deleted', 'expired'].includes(asset.status)) return null
+  if (asset.status !== 'ready' || asset.sha256 !== cached.digest || asset.contentType !== cached.mediaType)
     invalid()
   return cached
 }
@@ -89,7 +89,8 @@ async function preparePortrait(input: PortraitInput): Promise<JmGenerationRefere
   )
     invalid()
   const cached = cachedPortrait(input)
-  if (cached) return requireCachedVersion(input, cached)
+  const valid = cached && (await readCachedVersion(input, cached))
+  if (valid) return valid
   const bytes = await downloadVersionBytes(deps.platform, caller, media.platformVersionId, media)
   const portrait = await processPersonVideo({
     role: 'person',
@@ -118,8 +119,16 @@ async function preparePortrait(input: PortraitInput): Promise<JmGenerationRefere
   }
 }
 
-function portraitHolder(record: JmGenerationRecord): string {
-  return 'jm-portrait:' + record.attemptId
+export function portraitHold(record: Pick<JmGenerationRecord, 'attemptId' | 'references'>) {
+  const portrait = record.references.find(
+    (r) => r.label === 'person' && !r.referenceId && r.sourceVersionId && r.cropVersion === PORTRAIT_VERSION,
+  )
+  if (!portrait) return null
+  return {
+    id: 'jmpr_' + record.attemptId,
+    holderId: 'jm-portrait:' + record.attemptId,
+    platformVersionId: portrait.platformVersionId,
+  }
 }
 
 // Share only in-flight work. Durable reuse is limited to this task's generation history.
@@ -156,28 +165,22 @@ export async function prepareTourPortrait(
 
 // The durable attempt owns the hold through pending and uncertain states. A later
 // segment may reuse the same result but must never release a different order's hold.
-export async function syncPortraitHold(
+export async function acquirePortraitHold(
   deps: JmOperationDeps,
   context: JmProjectContext,
   record: JmGenerationRecord,
   taskId: string,
 ) {
-  const holderId = portraitHolder(record)
-  const portrait = record.references.find(
-    (r) => r.label === 'person' && !r.referenceId && r.sourceVersionId && r.cropVersion === PORTRAIT_VERSION,
-  )
-  if (!portrait) return
+  const hold = portraitHold(record)
+  if (!hold) return
+  const portrait = record.references.find((r) => r.label === 'person')!
   const caller = originalCallerOf(record, context)
-  if (isGenerationActive(record.status)) {
-    await deps.platform.acquireHold(caller, portrait.platformVersionId, holderId)
-    // Source transfer, face detection and asset upload can outlive a grant.
-    const task = await deps.store.taskById(taskId, context.scope)
-    if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
-    const media = await deps.store.taskMediaFor(taskId, context.scope)
-    await checkGenerationReady(deps, context, task, media)
-    if (!media.some((item) => item.role === 'person' && item.platformVersionId === portrait.sourceVersionId))
-      invalid()
-  } else {
-    await deps.platform.releaseHold(caller, portrait.platformVersionId, holderId)
-  }
+  await deps.platform.acquireHold(caller, hold.platformVersionId, hold.holderId)
+  // Source transfer, face detection and asset upload can outlive a grant.
+  const task = await deps.store.taskById(taskId, context.scope)
+  if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
+  const media = await deps.store.taskMediaFor(taskId, context.scope)
+  await checkGenerationReady(deps, context, task, media)
+  if (!media.some((item) => item.role === 'person' && item.platformVersionId === portrait.sourceVersionId))
+    invalid()
 }
