@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import { runCommand } from './frame-studio-command.mts'
 import { generateSyntheticClip } from './frame-studio-ffmpeg-clip.mts'
 
@@ -261,7 +260,6 @@ export async function extractFrameJpeg(input: {
   readonly width: number
   readonly height: number
   readonly qualityPercent: number
-  readonly outputPath: string
 }): Promise<Buffer> {
   const result = await runCommand({
     command: FFMPEG_BIN,
@@ -284,14 +282,15 @@ export async function extractFrameJpeg(input: {
       '-q:v',
       String(jpegQualityQscale(input.qualityPercent)),
       '-f',
-      'image2',
-      '-update',
-      '1',
-      input.outputPath,
+      'image2pipe',
+      '-c:v',
+      'mjpeg',
+      'pipe:1',
     ],
   })
   if (result.code !== 0) throw new Error(`ffmpeg 取帧失败: ${result.stderr.slice(0, 200)}`)
-  return readFile(input.outputPath)
+  if (result.stdout.length === 0) throw new Error('ffmpeg 取帧未生成 JPEG')
+  return result.stdout
 }
 
 export { createMinimalJpeg, createMinimalPng, createMinimalWebp } from './frame-studio-image-fixtures.mts'

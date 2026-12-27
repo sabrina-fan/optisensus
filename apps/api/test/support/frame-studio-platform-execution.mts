@@ -1,7 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdtemp } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { MP003_CONTRACT, requestSemanticDigest, validateFrameRequestV2 } from '../../src/mp-003-contract.ts'
 import {
@@ -189,15 +186,12 @@ async function executeWithSource(
     return
   }
   const dims = targetDimensions(data, request.output)
-  const workDir = await mkdtemp(join(tmpdir(), 'frame-studio-out-'))
-  const outputPath = join(workDir, 'frame.jpg')
   const bytes = await extractFrameJpeg({
     sourcePath,
     frameIndex: selected.index,
     width: dims.width,
     height: dims.height,
     qualityPercent: request.output.quality ?? 88,
-    outputPath,
   })
   const mutation = state.outputMutation
   const outputBytes = mutation === 'undecodable' ? Buffer.from('not-a-jpeg-image') : bytes

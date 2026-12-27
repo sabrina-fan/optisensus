@@ -168,7 +168,7 @@ async function verifyProtectionUi(
   await expect(page.getByTestId('preview-recipe')).toHaveText('optisensus-preview-box1280x720-v1:404x720@30')
   await expect(page.getByTestId('preview-source-spec')).toContainText('2160×3840')
   await expect(page.getByTestId('preview-source-spec')).toContainText('旋转 90°')
-  await expect(page.getByTestId('preview-proxy-spec')).toContainText('404×720')
+  await expect(page.getByTestId('preview-proxy-spec')).toContainText('404×720 · 1 秒 · 时基 1/30000')
   const note = page.getByTestId('preview-export-note')
   await expect(note).toHaveAttribute('data-uses-original', 'true')
   await expect(note).toHaveAttribute('data-original-version', services.versionId)
@@ -233,6 +233,7 @@ export async function runPreviewEngineFlow(
   initialHolds: readonly string[],
   windows?: WindowsCheck,
 ): Promise<void> {
+  services.simulator.setTranscodeFixture(services.versionId, services.playbackProxy)
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     serviceWorkers: windows ? 'block' : 'allow',
