@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { buildNarrationPayload, emptyNarrationForm, formFromTask } from '../lib/narration-form.ts'
 import { parseTaskValue } from '../lib/narration-parse.ts'
 import { buildMergedUpdatePayload } from '../lib/narration-save-merge.ts'
+import { roundSpending } from '../lib/narration-spending.ts'
 
 test('新建口播任务拒绝无效微元，保留合法预算和小数语速', () => {
   const form = { ...emptyNarrationForm(), name: '口播', speed: '4.2' }
@@ -74,4 +75,58 @@ test('旧任务原额可读，预算修正前不生成编辑请求', () => {
   assert.equal(corrected.value.expectedVersion, 3)
   assert.equal(corrected.value.script, '下午好。')
   assert.equal(currentTask.budget, 0)
+})
+
+function spendingLedger(reserved: number, settled: number, reversed: number) {
+  const net = settled - reversed
+  return {
+    reserved_total: reserved,
+    actual_spent_total: net,
+    gross_settled_total: settled,
+    reversed_total: reversed,
+    reconciliation: {
+      balanced: true,
+      ledger_reserved_total: reserved,
+      task_reserved_total: reserved,
+      ledger_settled_total: settled,
+      task_settled_total: settled,
+      ledger_reversed_total: reversed,
+      task_reversed_total: reversed,
+      ledger_net_total: net,
+      task_net_total: net,
+      diff_reserved: 0,
+      diff_settled: 0,
+      diff_reversed: 0,
+      entry_count: 3,
+    },
+  }
+}
+
+test('本轮占用向上取整，旧支出保留小数，已花费扣除预留且只冲正一次', () => {
+  assert.deepEqual(roundSpending(380.25, spendingLedger(200, 100, 20)), {
+    used: '381',
+    carried: '100.25',
+    paid: '180.25',
+  })
+  assert.deepEqual(roundSpending(180.1, spendingLedger(0, 100, 20)), {
+    used: '181',
+    carried: '100.1',
+    paid: '180.1',
+  })
+  assert.deepEqual(roundSpending(0, spendingLedger(0, 100, 100)), {
+    used: '0',
+    carried: '0',
+    paid: '0',
+  })
+})
+
+test('缺少支出、预留超过占用或账本不一致时不推算已花费', () => {
+  const budget = spendingLedger(200, 100, 20)
+  assert.equal(roundSpending(NaN, budget), null)
+  assert.equal(roundSpending(279, budget), null)
+  assert.equal(roundSpending(280, { ...budget, reversed_total: 0 }), null)
+  budget.reconciliation.ledger_net_total = 0
+  assert.equal(roundSpending(280, budget), null)
+  budget.reconciliation.balanced = false
+  assert.equal(roundSpending(280, budget), null)
 })

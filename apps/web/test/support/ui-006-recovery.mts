@@ -153,6 +153,21 @@ export async function verifyRecovery(
     const segment = page.getByTestId('narration-generation-segment-1')
     const screenshot = services.screenshotDir + '/recovery-' + order
     await segment.screenshot({ path: screenshot + '-uncertain.png' })
+    const price = segment.getByTestId('jm-price-1')
+    await expect(price).toContainText('预计 500 微元')
+    await price.screenshot({ path: screenshot + '-pending-price.png' })
+    await expect(price).toContainText('本轮占用 500 微元')
+    await expect(price).toContainText('已预留 500 微元')
+    await expect(price).toContainText('净实耗 0 微元')
+    await expect(price).toContainText('已花费 0 微元')
+    if (order === 'manual') {
+      const original = page.viewportSize()!
+      await page.setViewportSize({ width: 390, height: 844 })
+      await expect(price).toBeVisible()
+      expect(await price.evaluate((node) => node.getBoundingClientRect().right <= innerWidth)).toBe(true)
+      await price.screenshot({ path: screenshot + '-narrow.png' })
+      await page.setViewportSize(original)
+    }
     if (order === 'manual') await manualRecovery(page, services, scenario, gate, path)
     else await automaticRecovery(page, services, taskId, gate)
     await expect(page.getByTestId('narration-generation-state-1')).toHaveAttribute('data-status', 'succeeded')
@@ -162,6 +177,9 @@ export async function verifyRecovery(
     expect(submitOperationCount(services)).toBe(before)
     await verifySettlement(services, scenario)
     await expect(segment).toContainText('已花费 80 微元')
+    await expect(price).toContainText('已预留 0 微元')
+    await expect(price).toContainText('净实耗 80 微元')
+    await price.screenshot({ path: screenshot + '-settled-price.png' })
     await segment.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await segment.screenshot({ path: screenshot + '.png', animations: 'disabled' })
     expect(blocked).toEqual([])
