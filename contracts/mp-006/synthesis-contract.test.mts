@@ -27,7 +27,7 @@ const synthesisView = (
 
 test('语音合成请求限定契约版本、文本、授权音色、语速与模型字段', () => {
   expect(doc.components.schemas.SpeechSynthesisSubmitRequest).toMatchObject({
-    properties: { contractVersion: { enum: ['0.5.0', '0.4.0'] } },
+    properties: { contractVersion: { enum: ['0.5.1', '0.5.0', '0.4.0'] } },
   })
   const synthesisExample = doc.paths['/v1/speech/syntheses']!.post!.requestBody!.content['application/json']
     .examples.submit!.value as Record<string, unknown>
@@ -69,6 +69,32 @@ test('语音合成请求限定契约版本、文本、授权音色、语速与�
       model: { ...(synthesisExample.model as Record<string, unknown>), secret: 'synthetic' },
     }),
   ).toBe(false)
+})
+
+test('合成单锁定模型要求 0.5.1，旧请求仅兼容未锁单，响应版本随实际锁定状态返回', () => {
+  const plain = doc.paths['/v1/speech/syntheses']!.post!.requestBody!.content['application/json'].examples
+    .submit!.value as Record<string, unknown>
+  const expectedModel = { modelId: 'demo-voice', configVersion: 2 }
+  const model = { ...(plain.model as object), expectedModel }
+  const response = compileNamed('SpeechSynthesisResponse')
+  for (const contractVersion of ['0.4.0', '0.5.0', '0.5.1', '0.5.2']) {
+    const request = { ...plain, contractVersion }
+    expect(synthesisRequest(request)).toBe(contractVersion !== '0.5.2')
+    expect(synthesisRequest({ ...request, model })).toBe(contractVersion === '0.5.1')
+    const result = { contractVersion, traceId: 'test', synthesis: synthesisView }
+    expect(response(result)).toBe(contractVersion === '0.5.0')
+    const locked = { ...synthesisView, expectedModel }
+    expect(response({ ...result, synthesis: locked })).toBe(contractVersion === '0.5.1')
+  }
+  for (const invalid of [
+    null,
+    { modelId: 'demo' },
+    { ...expectedModel, configVersion: 0 },
+    { ...expectedModel, secret: 'x' },
+  ]) {
+    const broken = { ...model, expectedModel: invalid }
+    expect(synthesisRequest({ ...plain, contractVersion: '0.5.1', model: broken })).toBe(false)
+  }
 })
 
 test('语音合成视图包含音频归档与字符计量，拒绝未知字段和供应商地址泄漏', () => {

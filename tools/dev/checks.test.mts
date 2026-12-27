@@ -33,8 +33,8 @@ function scratch({ onTestFinished }: TestContext) {
   return dir
 }
 
-function placeholderEvidenceLinks(root: string): void {
-  const evidence = join(root, '.scratch/delivery/evidence')
+function placeholderDeliveryLinks(root: string): void {
+  const delivery = join(root, '.scratch/delivery')
   const walk = (directory: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name)
@@ -49,12 +49,15 @@ function placeholderEvidenceLinks(root: string): void {
         const destination = resolve(dirname(path), target)
         const fromRoot = relative(root, destination)
         if (fromRoot.startsWith('..') || isAbsolute(fromRoot) || existsSync(destination)) continue
+        // Only mirror existing targets deliberately omitted from the isolated Git fixture.
+        if (!existsSync(fromRoot)) continue
         mkdirSync(dirname(destination), { recursive: true })
         writeFileSync(destination, '')
       }
     }
   }
-  walk(evidence)
+  walk(join(delivery, 'evidence'))
+  walk(join(delivery, 'issues'))
 }
 
 test('测试启动器为编译后的业务 API 自动加载 production 导出', () => {
@@ -282,7 +285,7 @@ test('纯文档提交只看暂存版本，不能被未暂存修正掩盖', async
       },
     })
   }
-  placeholderEvidenceLinks(cwd)
+  placeholderDeliveryLinks(cwd)
   const ticket = '.scratch/delivery/issues/BASE-006.md'
   const doc = join(cwd, ticket)
   const valid = readFileSync(doc, 'utf8') + '\n补充验收说明。\n'
