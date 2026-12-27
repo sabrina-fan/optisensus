@@ -1,5 +1,6 @@
-import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
+import { finishWardrobes, wardrobeOwners } from './jm-store-recycle-wardrobe.js'
 import { toReferenceRecord } from './jm-store-reference-rows.js'
 import { toJmTaskDeletionRecord } from './jm-store-recycle-records.js'
 import { baseScope, isTaskOwnedHolder, requiredRow, text, type Row } from './jm-store-recycle-shared.js'
@@ -25,6 +26,7 @@ type PurgeSources = {
   taskRow: Row | null
   media: Row[]
   benchmarks: Row[]
+  compositions: Row[]
   references: Row[]
   segmentVersions: Row[]
   outboxRows: Row[]
@@ -61,15 +63,20 @@ async function purgeSources(
   taskId: string,
   scope: ScopeInput,
 ): Promise<PurgeSources> {
-  const [taskRow, media, benchmarks, references, segmentVersions, outboxRows] = await Promise.all([
-    client.jmTask.findFirst({ where: { id: taskId, ...scope } }),
-    client.jmTaskMedia.findMany({ where: { taskId, ...scope } }),
-    client.jmTaskBenchmark.findMany({ where: { taskId, ...scope } }),
-    client.jmTaskReference.findMany({ where: { taskId, ...scope } }),
-    client.jmSegmentVersion.findMany({ where: { taskId, ...scope } }),
-    client.jmHoldOutbox.findMany({ where: { ...baseScope(scope) } }),
-  ])
-  return { taskRow, media, benchmarks, references, segmentVersions, outboxRows }
+  const [taskRow, media, benchmarks, compositions, references, segmentVersions, outboxRows] =
+    await Promise.all([
+      client.jmTask.findFirst({ where: { id: taskId, ...scope } }),
+      client.jmTaskMedia.findMany({ where: { taskId, ...scope } }),
+      client.jmTaskBenchmark.findMany({ where: { taskId, ...scope } }),
+      client.jmFinalComposition.findMany({
+        where: { taskId, ...scope },
+        select: { id: true, holderId: true, platformVersionId: true },
+      }),
+      client.jmTaskReference.findMany({ where: { taskId, ...scope } }),
+      client.jmSegmentVersion.findMany({ where: { taskId, ...scope } }),
+      client.jmHoldOutbox.findMany({ where: { ...baseScope(scope) } }),
+    ])
+  return { taskRow, media, benchmarks, compositions, references, segmentVersions, outboxRows }
 }
 
 function mediaHolds(rows: Row[], holds: JmTaskHoldRef[], seen: Set<string>): void {
@@ -105,7 +112,7 @@ function outboxHolds(taskId: string, rows: Row[], holds: JmTaskHoldRef[], seen: 
     if (!isTaskOwnedHolder(taskId, holderId)) continue
     ids.push(text(row.id))
     if (row.status === 'pending' || row.status === 'dead') {
-      pushHold(holds, seen, { versionId: text(row.platformVersionId), holderId })
+      pushHold(holds, seen, { versionId: text(row.platformVersionId), holderId, releaseOnly: true })
     }
   }
   return ids
@@ -123,6 +130,14 @@ export async function collectPurgeHolds(
   benchmarkHolds(taskId, sources.benchmarks, holds, seen)
   mediaHolds(sources.segmentVersions, holds, seen)
   referenceHolds(sources.references, holds, seen)
+  // 成片的项目资产及交付归档独立持有，保留授权与归档历史。
+  for (const row of sources.compositions) {
+    if (row.holderId !== `jm-final:${text(row.id)}`) throw new Error('JM 成片持有者不匹配')
+    pushHold(holds, seen, { versionId: text(row.platformVersionId), holderId: row.holderId })
+  }
+  for (const { hold, nextTaskId } of await wardrobeOwners(client, taskId, scope)) {
+    if (nextTaskId === null) pushHold(holds, seen, hold)
+  }
   for (const hold of tailFrameHolds(sources.taskRow?.tailFrameState)) pushHold(holds, seen, hold)
   const outboxIds = outboxHolds(taskId, sources.outboxRows, holds, seen)
   return { holds, outboxIds }
@@ -234,6 +249,7 @@ async function clearTaskChildren(
   outboxIds: string[],
 ): Promise<void> {
   await Promise.all([
+    transaction.jmEditorDraft.deleteMany({ where: { taskId: input.taskId, ...input.scope } }),
     transaction.jmTaskReference.deleteMany({ where: { taskId: input.taskId, ...input.scope } }),
     transaction.jmReferenceUpload.deleteMany({ where: { taskId: input.taskId, ...input.scope } }),
     transaction.jmTaskMedia.deleteMany({ where: { taskId: input.taskId, ...input.scope } }),
@@ -252,7 +268,7 @@ async function clearTaskChildren(
 }
 
 export async function finishPurgeTransaction(
-  transaction: BusinessModels,
+  transaction: BusinessTransaction,
   input: JmFinishTaskPurgeInput,
 ): Promise<JmTaskDeletionRecord> {
   const deletionRow = await transaction.jmTaskDeletion.findFirst({
@@ -265,6 +281,7 @@ export async function finishPurgeTransaction(
   const version = await taskVersionForPurge(transaction, input, deletion)
   await markDeletionPurged(transaction, input, deletion, version)
   const outboxIds = await outboxIdsForTask(transaction, input)
+  await finishWardrobes(transaction, input)
   await clearTaskChildren(transaction, input, outboxIds)
   const purged = await transaction.jmTaskDeletion.findFirst({
     where: { id: input.deletionId, ...input.scope },

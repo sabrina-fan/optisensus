@@ -1,3 +1,4 @@
+import type { JmTaskHoldRef } from '../jm-store-recycle-types.js'
 import { isIdentifier } from '../access-policy.js'
 import { JmError } from './errors.js'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
@@ -92,14 +93,19 @@ async function executeClaimedPurge(
   deletion: JmTaskDeletionRecord,
 ): Promise<JmPurgeResultView> {
   const now = deps.now()
+  const recover: JmTaskHoldRef[] = []
+  const caller = callerOf(context)
   try {
     const holds = await deps.store.taskPurgeHolds(taskId, context.scope)
     let releasedHolds = 0
     for (const hold of holds.holds) {
-      await deps.platform.releaseHold(callerOf(context), hold.versionId, hold.holderId)
+      // 网络失败可能发生在释放生效之后。只恢复当前任务引用，不复活旧释放单。
+      if (!hold.releaseOnly) recover.push(hold)
+      await deps.platform.releaseHold(caller, hold.versionId, hold.holderId)
       releasedHolds += 1
     }
     const finished = await deps.store.finishTaskPurge({
+      releasedHolds: holds.holds,
       taskId,
       scope: context.scope,
       deletionId: deletion.id,
@@ -115,6 +121,13 @@ async function executeClaimedPurge(
       purgedAt: finished.purgedAt,
     }
   } catch {
+    const current = await deps.store.taskDeletionFor(taskId, context.scope).catch(() => null)
+    if (current?.state === 'purged') return alreadyPurgedView(current)
+    if (current?.state === 'purging' && current.id === deletion.id) {
+      for (const hold of recover) {
+        await deps.platform.acquireHold(caller, hold.versionId, hold.holderId).catch(() => undefined)
+      }
+    }
     await deps.store
       .abortTaskPurge({
         taskId,

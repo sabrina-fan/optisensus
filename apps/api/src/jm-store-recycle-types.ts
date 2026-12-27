@@ -38,6 +38,7 @@ export type JmTaskPurgeClaim =
   | { kind: 'purging'; deletion: JmTaskDeletionRecord }
 
 export type JmTaskHoldRef = {
+  releaseOnly?: true
   versionId: string
   holderId: string
 }
@@ -48,6 +49,7 @@ export type JmTaskPurgeHolds = {
 }
 
 export type JmFinishTaskPurgeInput = {
+  releasedHolds: readonly JmTaskHoldRef[]
   taskId: string
   scope: RecycleScope
   deletionId: string
