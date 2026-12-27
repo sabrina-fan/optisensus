@@ -88,6 +88,7 @@ export function startWorker(
   script: string,
   extraEnv: Record<string, string | undefined> = {},
   socketName = 'worker.sock',
+  identity?: { uid: number; gid: number },
 ): WorkerProcess {
   const socketPath = join(workRoot, socketName)
   const env = workerParentEnv(workRoot, script, {
@@ -99,6 +100,7 @@ export function startWorker(
     if (value !== undefined) childEnv[key] = value
   }
   const child = spawn(process.execPath, [WORKER_MAIN], {
+    ...identity,
     env: childEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
   })

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { chown, stat } from 'node:fs/promises'
 import { test } from 'node:test'
 import { SANDBOX_LIMITS } from '../src/render/sandbox-config.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../src/render/scratch.ts'
@@ -15,6 +16,7 @@ import {
 import { connectRaw, startWorker } from './support/render-worker-process.mts'
 import {
   commandRequest,
+  mountsOf,
   waitFor,
   waitForReservation,
   waitForReservationCount,
@@ -157,32 +159,94 @@ async function expectCapabilityRejection(
   }
 }
 
-test('渲染工作进程：UID/GID 与挂载属主不一致时拒绝启动容器', async () => {
+test('渲染工作进程：无法对齐挂载 UID/GID 时拒绝启动容器并释放预留', async () => {
   await withTempWorkRoot(async (workRoot) => {
     const script = writeFakeDocker(workRoot)
     setFakeMode(script, 'echo')
-    const worker = startWorker(workRoot, script, {
-      OPTISENSUS_RENDER_SANDBOX_UID: '12345',
-      OPTISENSUS_RENDER_SANDBOX_GID: '23456',
-    })
-    await worker.ready
     const scratch = await createSandboxScratch(workRoot)
+    const owner = await stat(scratch.inputDir)
+    // root 能修正普通的属主差异。仅将工作目录与作业父目录交给降权子进程，保留原挂载属主。
+    const identity = process.getuid?.() === 0 ? { uid: 65534, gid: 65534 } : undefined
+    if (identity) {
+      await chown(scratch.root, identity.uid, identity.gid)
+      await chown(workRoot, identity.uid, identity.gid)
+    }
+    const worker = startWorker(
+      workRoot,
+      script,
+      {
+        OPTISENSUS_RENDER_SANDBOX_UID: owner.uid === 12345 ? '12346' : '12345',
+        OPTISENSUS_RENDER_SANDBOX_GID: '23456',
+      },
+      'm',
+      identity,
+    )
     try {
+      await worker.ready
       const client = await connectRaw(worker.socketPath)
       client.send(commandRequest(scratch))
       const frame = await client.waitFor((entry) => entry.type === 'error')
       assert.equal((frame.error as { code?: string }).code, 'RENDER_SANDBOX_UNAVAILABLE')
-      if (process.getuid?.() === 0) {
-        assert.match(String((frame.error as { detail?: string }).detail ?? ''), /^MOUNT:/u)
-      } else {
-        assert.match(String((frame.error as { detail?: string }).detail ?? ''), /^MOUNT:identity:/u)
-        assert.equal(readLinesIfExists(`${script}.run.log`).length, 0)
-      }
+      assert.equal((frame.error as { detail?: string }).detail, 'MOUNT:identity:' + scratch.inputDir)
+      assert.equal(readLinesIfExists(`${script}.run.log`).length, 0)
+      assert.equal(
+        client.frames.some((entry) => entry.type === 'started'),
+        false,
+      )
+      const current = await stat(scratch.inputDir)
+      assert.equal(current.uid, owner.uid)
+      assert.equal(current.gid, owner.gid)
       client.destroy()
       await waitForReservationCount(workRoot, 0)
     } finally {
-      await cleanupSandboxScratch(scratch).catch(() => undefined)
       await worker.stop()
+      await cleanupSandboxScratch(scratch)
+    }
+  })
+})
+
+test('渲染工作进程：挂载 UID/GID 对齐后只启动一次并回收容器与预留', async () => {
+  await withTempWorkRoot(async (workRoot) => {
+    const script = writeFakeDocker(workRoot)
+    setFakeMode(script, 'echo')
+    const scratch = await createSandboxScratch(workRoot)
+    const owner = await stat(scratch.inputDir)
+    // macOS 的 /tmp 会让普通账号新建的目录继承 wheel 组。容器使用该账号实际的非特权组。
+    const uid = owner.uid === 0 ? 12345 : owner.uid
+    const gid = owner.uid === 0 ? 23456 : (process.getgid?.() ?? owner.gid)
+    const worker = startWorker(
+      workRoot,
+      script,
+      {
+        OPTISENSUS_RENDER_SANDBOX_UID: String(uid),
+        OPTISENSUS_RENDER_SANDBOX_GID: String(gid),
+      },
+      'm',
+    )
+    try {
+      await worker.ready
+      const client = await connectRaw(worker.socketPath)
+      client.send(commandRequest(scratch))
+      const result = await client.waitFor((entry) => entry.type === 'result')
+      assert.equal(result.exitCode, 0)
+      client.destroy()
+      for (const mount of mountsOf(scratch)) {
+        const actual = await stat(mount.hostPath)
+        assert.equal(actual.uid, uid)
+        assert.equal(actual.gid, gid)
+      }
+      const runs = readLinesIfExists(`${script}.run.log`)
+      assert.equal(runs.length, 1)
+      const args = runs[0]!.split(' ')
+      assert.equal(args[args.indexOf('--user') + 1], `${uid}:${gid}`)
+      assert.ok(args.includes('--name'))
+      const name = args[args.indexOf('--name') + 1]
+      assert.ok(name)
+      assert.deepEqual(readLinesIfExists(`${script}.rm.log`), ['-f ' + name])
+      await waitForReservationCount(workRoot, 0)
+    } finally {
+      await worker.stop()
+      await cleanupSandboxScratch(scratch)
     }
   })
 })
