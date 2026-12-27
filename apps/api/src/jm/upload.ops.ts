@@ -75,12 +75,16 @@ export async function createUpload(
   input: CreateUploadInput,
 ): Promise<JmUploadView> {
   await activeLibrary(deps.store, libraryId, context.scope)
-  const upload = await deps.platform.createUpload(callerOf(context), {
-    fileName: input.fileName,
-    contentType: input.contentType,
-    byteSize: input.byteSize,
-    retentionClass: 'original',
-  })
+  const upload = await deps.platform.createUpload(
+    callerOf(context),
+    {
+      fileName: input.fileName,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+      retentionClass: 'original',
+    },
+    'browser',
+  )
   assertTicket(upload, input)
   await deps.store.createUpload({
     id: upload.uploadId,
@@ -107,7 +111,7 @@ export async function renewUploadGrant(
   if (upload.status !== 'pending') {
     throw new JmError('JM_UPLOAD_NOT_PENDING', '上传会话已结束，请重新选择或上传')
   }
-  const renewed = await deps.platform.renewUploadGrant(callerOf(context), upload.id)
+  const renewed = await deps.platform.renewUploadGrant(callerOf(context), upload.id, 'browser')
   assertTicket(renewed, upload)
   return uploadView(renewed, upload.role, libraryId)
 }
