@@ -66,7 +66,8 @@ export function buildPlatformApiEnv(target: ServiceTarget): Record<string, strin
     PLATFORM_STORAGE_ROOT: resolve(workspace, manifest.storageRoot),
     PLATFORM_STORAGE_SIGNING_SECRET: secrets.storageSigningSecret,
     PLATFORM_STORAGE_PART_SIZE_BYTES: '8',
-    PLATFORM_STORAGE_MAX_OBJECT_BYTES: '1048576',
+    // IC-003 在写入前为 MP4 和 WAV 申请完整的 128 MiB 授权，分片仍按小样例验证。
+    PLATFORM_STORAGE_MAX_OBJECT_BYTES: String(128 * 1024 * 1024),
     PLATFORM_SERVICE_JWT_PUBLIC_KEY: manifest.identity.primary.publicKey,
     PLATFORM_SERVICE_JWT_KEY_ID: manifest.identity.primary.keyId,
     PLATFORM_SERVICE_JWT_ISSUER: manifest.identity.issuer,
