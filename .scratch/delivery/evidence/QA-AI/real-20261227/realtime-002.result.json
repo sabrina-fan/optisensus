@@ -1,0 +1,368 @@
+{
+  "interface": "realtime-asr-step-002",
+  "idempotencyKey": "qa-ai-real-20261227-realtime-002",
+  "traceId": "qa-ai-real-20261227-realtime-002-c55df306",
+  "startedAt": "2026-12-27T22:24:30.673Z",
+  "crossRunPostRetryAllowed": false,
+  "clientReadyWaiter": "fixed-returns-event-object",
+  "input": {
+    "file": "source-synthetic.pcm",
+    "format": "pcm_s16le",
+    "sampleRate": 24000,
+    "channels": 1,
+    "byteSize": 105984,
+    "sha256": "41aab76e6899c97611dfcc8c657c2f0fda2c4d6188b8a22b347020219ea3bf15",
+    "durationMs": 2208,
+    "intendedChunkCount": 5
+  },
+  "post": {
+    "httpStatus": 201,
+    "ok": true,
+    "latencyMs": 77,
+    "code": null,
+    "replayed": null
+  },
+  "websocket": {
+    "attempted": true,
+    "handshake": {
+      "statusCode": 101,
+      "resolvedAddress": "124.221.89.232"
+    },
+    "actuallySentAudioBytes": 105984,
+    "actuallySentChunkCount": 5,
+    "ackSequences": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "endSent": true,
+    "terminalEvent": {
+      "type": "end",
+      "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+      "status": "succeeded",
+      "realtimeTranscription": {
+        "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+        "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+        "status": "succeeded",
+        "cancelRequested": false,
+        "purpose": "speech.transcribe.realtime",
+        "profileKey": "volcengine-realtime-asr-default",
+        "parameters": {},
+        "audio": {
+          "format": "pcm_s16le",
+          "sampleRate": 24000,
+          "channels": 1
+        },
+        "modelInvocationId": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+        "stream": {
+          "protocol": "websocket",
+          "path": "/v1/speech/realtime-transcriptions/srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11/stream"
+        },
+        "partial": null,
+        "finals": [
+          {
+            "index": 0,
+            "segmentKey": "seg-4",
+            "text": "这是一次合成语音测试。",
+            "sequence": 2,
+            "startMs": null,
+            "endMs": 2202,
+            "receivedAt": "2026-12-27T22:24:31.495Z"
+          }
+        ],
+        "text": "这是一次合成语音测试。",
+        "usage": null,
+        "receipt": {
+          "finalPackage": true,
+          "providerCode": null,
+          "providerLogId": null,
+          "providerRequestId": null,
+          "receivedAt": "2026-12-27T22:24:31.495Z"
+        },
+        "unconfirmedRanges": [
+          {
+            "startMs": 0,
+            "endMs": 2208,
+            "firstSequence": 1,
+            "lastSequence": 5,
+            "reason": "unconfirmed"
+          }
+        ],
+        "error": null,
+        "createdAt": "2026-12-27T22:24:30.752Z",
+        "updatedAt": "2026-12-27T22:24:31.496Z",
+        "completedAt": "2026-12-27T22:24:31.495Z"
+      }
+    },
+    "close": {
+      "code": 1000,
+      "reason": "client_complete"
+    }
+  },
+  "events": [
+    {
+      "type": "ready",
+      "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+      "status": "streaming",
+      "realtimeTranscription": {
+        "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+        "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+        "status": "streaming",
+        "cancelRequested": false,
+        "purpose": "speech.transcribe.realtime",
+        "profileKey": "volcengine-realtime-asr-default",
+        "parameters": {},
+        "audio": {
+          "format": "pcm_s16le",
+          "sampleRate": 24000,
+          "channels": 1
+        },
+        "modelInvocationId": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+        "stream": {
+          "protocol": "websocket",
+          "path": "/v1/speech/realtime-transcriptions/srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11/stream"
+        },
+        "partial": null,
+        "finals": [],
+        "text": "",
+        "usage": null,
+        "receipt": null,
+        "unconfirmedRanges": [],
+        "error": null,
+        "createdAt": "2026-12-27T22:24:30.752Z",
+        "updatedAt": "2026-12-27T22:24:30.913Z",
+        "completedAt": null
+      }
+    },
+    {
+      "type": "ack",
+      "sequence": 1,
+      "segmentKey": "seg-1",
+      "startMs": 0,
+      "endMs": 500,
+      "replayed": false
+    },
+    {
+      "type": "ack",
+      "sequence": 2,
+      "segmentKey": "seg-2",
+      "startMs": 500,
+      "endMs": 1000,
+      "replayed": false
+    },
+    {
+      "type": "ack",
+      "sequence": 3,
+      "segmentKey": "seg-3",
+      "startMs": 1000,
+      "endMs": 1500,
+      "replayed": false
+    },
+    {
+      "type": "ack",
+      "sequence": 4,
+      "segmentKey": "seg-4",
+      "startMs": 1500,
+      "endMs": 2000,
+      "replayed": false
+    },
+    {
+      "type": "ack",
+      "sequence": 5,
+      "segmentKey": "seg-5",
+      "startMs": 2000,
+      "endMs": 2208,
+      "replayed": false
+    },
+    {
+      "type": "ending",
+      "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+      "status": "ending",
+      "realtimeTranscription": null
+    },
+    {
+      "type": "partial",
+      "text": "这是一次",
+      "sequence": 1,
+      "revision": 1,
+      "startMs": null,
+      "endMs": 989
+    },
+    {
+      "type": "final",
+      "index": 0,
+      "segmentKey": "seg-4",
+      "text": "这是一次合成语音测试。",
+      "sequence": 2,
+      "startMs": null,
+      "endMs": 2202,
+      "receivedAt": "2026-12-27T22:24:31.495Z"
+    },
+    {
+      "type": "receipt",
+      "receipt": {
+        "finalPackage": true,
+        "providerCode": null,
+        "providerLogId": null,
+        "providerRequestId": null,
+        "receivedAt": "2026-12-27T22:24:31.495Z"
+      },
+      "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93"
+    },
+    {
+      "type": "end",
+      "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+      "status": "succeeded",
+      "realtimeTranscription": {
+        "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+        "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+        "status": "succeeded",
+        "cancelRequested": false,
+        "purpose": "speech.transcribe.realtime",
+        "profileKey": "volcengine-realtime-asr-default",
+        "parameters": {},
+        "audio": {
+          "format": "pcm_s16le",
+          "sampleRate": 24000,
+          "channels": 1
+        },
+        "modelInvocationId": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+        "stream": {
+          "protocol": "websocket",
+          "path": "/v1/speech/realtime-transcriptions/srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11/stream"
+        },
+        "partial": null,
+        "finals": [
+          {
+            "index": 0,
+            "segmentKey": "seg-4",
+            "text": "这是一次合成语音测试。",
+            "sequence": 2,
+            "startMs": null,
+            "endMs": 2202,
+            "receivedAt": "2026-12-27T22:24:31.495Z"
+          }
+        ],
+        "text": "这是一次合成语音测试。",
+        "usage": null,
+        "receipt": {
+          "finalPackage": true,
+          "providerCode": null,
+          "providerLogId": null,
+          "providerRequestId": null,
+          "receivedAt": "2026-12-27T22:24:31.495Z"
+        },
+        "unconfirmedRanges": [
+          {
+            "startMs": 0,
+            "endMs": 2208,
+            "firstSequence": 1,
+            "lastSequence": 5,
+            "reason": "unconfirmed"
+          }
+        ],
+        "error": null,
+        "createdAt": "2026-12-27T22:24:30.752Z",
+        "updatedAt": "2026-12-27T22:24:31.496Z",
+        "completedAt": "2026-12-27T22:24:31.495Z"
+      }
+    },
+    {
+      "type": "__close",
+      "code": 1000,
+      "reason": "client_complete"
+    }
+  ],
+  "createdSession": {
+    "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+    "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+    "status": "created",
+    "cancelRequested": false,
+    "purpose": "speech.transcribe.realtime",
+    "profileKey": "volcengine-realtime-asr-default",
+    "parameters": {},
+    "audio": {
+      "format": "pcm_s16le",
+      "sampleRate": 24000,
+      "channels": 1
+    },
+    "modelInvocationId": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+    "stream": {
+      "protocol": "websocket",
+      "path": "/v1/speech/realtime-transcriptions/srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11/stream"
+    },
+    "partial": null,
+    "finals": [],
+    "text": "",
+    "usage": null,
+    "receipt": null,
+    "unconfirmedRanges": [],
+    "error": null,
+    "createdAt": "2026-12-27T22:24:30.752Z",
+    "updatedAt": "2026-12-27T22:24:30.752Z",
+    "completedAt": null
+  },
+  "readView": {
+    "httpStatus": 200,
+    "ok": true,
+    "realtimeTranscription": {
+      "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+      "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+      "status": "succeeded",
+      "cancelRequested": false,
+      "purpose": "speech.transcribe.realtime",
+      "profileKey": "volcengine-realtime-asr-default",
+      "parameters": {},
+      "audio": {
+        "format": "pcm_s16le",
+        "sampleRate": 24000,
+        "channels": 1
+      },
+      "modelInvocationId": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+      "stream": {
+        "protocol": "websocket",
+        "path": "/v1/speech/realtime-transcriptions/srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11/stream"
+      },
+      "partial": null,
+      "finals": [
+        {
+          "index": 0,
+          "segmentKey": "seg-4",
+          "text": "这是一次合成语音测试。",
+          "sequence": 2,
+          "startMs": null,
+          "endMs": 2202,
+          "receivedAt": "2026-12-27T22:24:31.495Z"
+        }
+      ],
+      "text": "这是一次合成语音测试。",
+      "usage": null,
+      "receipt": {
+        "finalPackage": true,
+        "providerCode": null,
+        "providerLogId": null,
+        "providerRequestId": null,
+        "receivedAt": "2026-12-27T22:24:31.495Z"
+      },
+      "unconfirmedRanges": [
+        {
+          "startMs": 0,
+          "endMs": 2208,
+          "firstSequence": 1,
+          "lastSequence": 5,
+          "reason": "unconfirmed"
+        }
+      ],
+      "error": null,
+      "createdAt": "2026-12-27T22:24:30.752Z",
+      "updatedAt": "2026-12-27T22:24:31.496Z",
+      "completedAt": "2026-12-27T22:24:31.495Z"
+    }
+  },
+  "outcome": "succeeded",
+  "error": null,
+  "usageObservation": "provider_usage_not_returned_readback_usage_is_null",
+  "finishedAt": "2026-12-27T22:24:31.520Z"
+}

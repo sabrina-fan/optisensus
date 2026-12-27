@@ -1,0 +1,203 @@
+{
+  "generatedAt": "2026-12-27T22:25:19.302428Z",
+  "target": {
+    "service": "platform-api",
+    "version": "0.1.0",
+    "commit": "14e58961e5d641120ead96d01159c7ba8fd421b1",
+    "releaseId": "14e58961e5d6",
+    "dirty": false
+  },
+  "diagnosis": {
+    "originalFailureClass": "acceptance-client-defect",
+    "platformDefectConfirmed": false,
+    "evidence": [
+      "原始 -001 中服务端发送顶层 type=ready 且 status=streaming；客户端因等待器返回包装对象未识别 ready，随后以 client_done 关闭。",
+      "原始 -001 数据库 chunkCount=0、lastSequence=null、finalCount=0，说明未进入发送 PCM 分支。",
+      "合同 SpeechRealtimeReadyEvent 要求顶层 type/transcriptionId/status/realtimeTranscription，当前服务端实现发送同一结构。"
+    ]
+  },
+  "offlineFixProof": {
+    "command": "node /private/tmp/qa-ai-real-20261227/realtime-002-selfcheck.mjs",
+    "result": "REALTIME_002_OFFLINE_SELF_CHECK_OK",
+    "assertions": [
+      "旧包装对象无法通过 type===ready 判断，复现原断点。",
+      "修复后等待器直接返回事件对象，并且同一事件只消费一次。",
+      "单次尝试回调第一次抛错后调用计数保持 1；第二次使用同一尝试日志在请求前被 POST_ALREADY_ATTEMPTED 拒绝。"
+    ]
+  },
+  "singleAttemptGuard": {
+    "journalFile": "realtime-002.post-attempt.json",
+    "journalExistedBeforeRun": false,
+    "keyPresentBeforeRun": false,
+    "automaticRetryUsed": false,
+    "manualReplayOfKey001": false,
+    "newAuthorizedSessionKeyUsedOnce": true
+  },
+  "post": {
+    "idempotencyKey": "qa-ai-real-20261227-realtime-002",
+    "traceId": "qa-ai-real-20261227-realtime-002-c55df306",
+    "httpStatus": 201,
+    "ok": true,
+    "latencyMs": 77,
+    "postAttemptCountForThisKey": 1
+  },
+  "websocket": {
+    "handshakeStatus": 101,
+    "inputByteSize": 105984,
+    "inputSha256": "41aab76e6899c97611dfcc8c657c2f0fda2c4d6188b8a22b347020219ea3bf15",
+    "inputDurationMs": 2208,
+    "actuallySentAudioBytes": 105984,
+    "actuallySentChunkCount": 5,
+    "ackSequences": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "endSent": true,
+    "close": {
+      "code": 1000,
+      "reason": "client_complete"
+    }
+  },
+  "terminal": {
+    "outcome": "succeeded",
+    "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+    "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+    "modelInvocationId": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+    "status": "succeeded",
+    "invocationStatus": "succeeded",
+    "text": "这是一次合成语音测试。",
+    "finals": [
+      {
+        "index": 0,
+        "segmentKey": "seg-4",
+        "text": "这是一次合成语音测试。",
+        "sequence": 2,
+        "startMs": null,
+        "endMs": 2202,
+        "receivedAt": "2026-12-27T22:24:31.495Z"
+      }
+    ],
+    "receipt": {
+      "finalPackage": true,
+      "providerCode": null,
+      "providerLogId": null,
+      "providerRequestId": null,
+      "receivedAt": "2026-12-27T22:24:31.495Z"
+    },
+    "unconfirmedRanges": [
+      {
+        "startMs": 0,
+        "endMs": 2208,
+        "firstSequence": 1,
+        "lastSequence": 5,
+        "reason": "unconfirmed"
+      }
+    ],
+    "audioChunkCount": 5,
+    "lastSequence": 5,
+    "lastEndMs": 2208,
+    "error": null,
+    "completedAt": "2026-12-28T06:24:31.495+08:00",
+    "invocationStream": {
+      "complete": true,
+      "chunkCount": 2
+    }
+  },
+  "usage": {
+    "providerUsageJson": null,
+    "invocationUsageJson": null,
+    "usageObservation": "provider_usage_not_returned_readback_usage_is_null",
+    "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+    "usageRecordState": "unknown",
+    "usageRecordQuantity": 0,
+    "usageReceiptOutcome": "succeeded",
+    "usageReceiptNote": "该回执是完成回执，不代表供应商费用已结算。",
+    "meterUnit": "provider_fee_micros",
+    "meterSource": "unknown",
+    "meterQuantity": null,
+    "providerFeeStatus": "unknown",
+    "costConclusion": "供应商未返回 usage，数据库 usage_records 为 unknown/0，费用计量 quantity=null/source=unknown；不能推断为零费用。"
+  },
+  "database": {
+    "targetCounts": {
+      "usageRecords": 1,
+      "usageReceipts": 1,
+      "usageMeterEntries": 1,
+      "linkedModelInvocations": 1,
+      "targetRealtimeSessions": 1
+    },
+    "namespaceBefore": {
+      "checkedAt": "2026-12-27T22:24:26.837002",
+      "namespace": "qa-ai-real-20261227",
+      "modelInvocations": 5,
+      "realtimeSessions": 1,
+      "key002AlreadyPresent": false,
+      "invocationKey002AlreadyPresent": false
+    },
+    "namespaceAfter": {
+      "checkedAt": "2026-12-27T22:24:45.092496",
+      "ownerNamespace": "qa-ai-real-20261227",
+      "sessionsByFixedKey": [
+        {
+          "key": "qa-ai-real-20261227-realtime-001",
+          "count": 1
+        },
+        {
+          "key": "qa-ai-real-20261227-realtime-002",
+          "count": 1
+        }
+      ],
+      "modelInvocationsTotal": 6,
+      "realtimeSessionsTotal": 2,
+      "invocationsByTracePrefix": [
+        {
+          "count": 1,
+          "traceId": "qa-ai-real-20261227-realtime-002-c55df306"
+        }
+      ]
+    },
+    "fixedKeyCounts": [
+      {
+        "key": "qa-ai-real-20261227-realtime-001",
+        "count": 1
+      },
+      {
+        "key": "qa-ai-real-20261227-realtime-002",
+        "count": 1
+      }
+    ],
+    "tracePrefixInvocations": [
+      {
+        "count": 1,
+        "traceId": "qa-ai-real-20261227-realtime-002-c55df306"
+      }
+    ]
+  },
+  "observations": [
+    "从 ready 到 ending 再到 final/end 的完整 WebSocket 事件链已实际收到，5 个音频 ack 均为 replayed=false。",
+    "最终文本为「这是一次合成语音测试。」，status=succeeded。",
+    "供应商终稿未提供 startMs（null），因此按既定合同保留未发明时间戳，并留下 [0,2208] unconfirmedRanges。",
+    "模型调用 streamJson 的 chunkCount=2 表示上游输出事件数（partial/final），不是发送的 5 个音频分片。",
+    "供应商未返回 usage，会话与调用的 usage 均为 null；usage_records 保持 unknown、quantity=0，provider_fee_micros 为 null/unknown。"
+  ],
+  "constraints": {
+    "noRepositoryModification": true,
+    "noPush": true,
+    "noCredentialOrSecretPersisted": true,
+    "noAutomaticRetry": true
+  },
+  "evidence": [
+    "realtime-002.result.json",
+    "realtime-002.db-after.json",
+    "realtime-002.namespace-before.json",
+    "realtime-002.namespace-after.json",
+    "realtime-002.post-attempt.json",
+    "realtime-002.selfcheck.log",
+    "realtime-002-lib.mjs",
+    "realtime-002-selfcheck.mjs",
+    "run-realtime-002.mjs"
+  ]
+}

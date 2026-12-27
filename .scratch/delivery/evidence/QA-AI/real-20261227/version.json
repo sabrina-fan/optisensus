@@ -1,0 +1,9 @@
+{
+  "httpStatus": 200,
+  "service": "platform-api",
+  "version": "0.1.0",
+  "commit": "14e58961e5d641120ead96d01159c7ba8fd421b1",
+  "releaseId": "14e58961e5d6",
+  "dirty": false,
+  "builtAt": "2026-12-27T21:35:48.438Z"
+}

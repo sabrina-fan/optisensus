@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "createdAt": "2026-12-27T22:15:09.153Z",
+  "ownerNamespace": "qa-ai-real-20261227",
+  "actorId": "qa-ai-real-auditor",
+  "interfaces": {
+    "chat": {
+      "idempotencyKey": "qa-ai-real-20261227-chat-001",
+      "traceId": "qa-ai-real-20261227-chat-4fdc65b6",
+      "postAttempted": true,
+      "status": "succeeded",
+      "postAttemptedAt": "2026-12-27T22:15:12.372Z",
+      "postHttpStatus": 202,
+      "postLatencyMs": 1080,
+      "postResponseAt": "2026-12-27T22:15:13.454Z",
+      "postError": null,
+      "completedAt": "2026-12-27T22:15:13.459Z",
+      "resultFile": "chat.json"
+    },
+    "tts": {
+      "idempotencyKey": "qa-ai-real-20261227-tts-001",
+      "traceId": "qa-ai-real-20261227-tts-a17215a7",
+      "postAttempted": true,
+      "status": "succeeded",
+      "postAttemptedAt": "2026-12-27T22:15:16.062Z",
+      "postHttpStatus": 202,
+      "postLatencyMs": 1138,
+      "postResponseAt": "2026-12-27T22:15:17.203Z",
+      "postError": null,
+      "completedAt": "2026-12-27T22:15:17.401Z",
+      "resultFile": "tts.json"
+    },
+    "file-asr": {
+      "idempotencyKey": "qa-ai-real-20261227-file-asr-001",
+      "traceId": "qa-ai-real-20261227-file-asr-be4044c3",
+      "postAttempted": true,
+      "status": "succeeded",
+      "postAttemptedAt": "2026-12-27T22:15:20.331Z",
+      "postHttpStatus": 202,
+      "postLatencyMs": 47,
+      "postResponseAt": "2026-12-27T22:15:20.378Z",
+      "postError": null,
+      "completedAt": "2026-12-27T22:18:06.324Z",
+      "resultFile": "file-asr.json",
+      "recoveredReadOnlyAdvance": true
+    },
+    "ocr": {
+      "idempotencyKey": "qa-ai-real-20261227-ocr-001",
+      "traceId": "qa-ai-real-20261227-ocr-6c29f138",
+      "postAttempted": true,
+      "status": "succeeded",
+      "postAttemptedAt": "2026-12-27T22:18:09.074Z",
+      "postHttpStatus": 202,
+      "postLatencyMs": 870,
+      "postResponseAt": "2026-12-27T22:18:09.945Z",
+      "postError": null,
+      "completedAt": "2026-12-27T22:18:09.948Z",
+      "resultFile": "ocr.json"
+    },
+    "realtime": {
+      "idempotencyKey": "qa-ai-real-20261227-realtime-001",
+      "traceId": "qa-ai-real-20261227-realtime-505cd2a0",
+      "postAttempted": true,
+      "status": "disconnected",
+      "postAttemptedAt": "2026-12-27T22:18:39.197Z",
+      "postHttpStatus": 201,
+      "postLatencyMs": 77,
+      "postResponseAt": "2026-12-27T22:18:39.275Z",
+      "postError": null,
+      "completedAt": "2026-12-27T22:18:39.451Z",
+      "resultFile": "realtime.json"
+    }
+  },
+  "assets": {
+    "mp3": {
+      "fileName": "source-synthetic.mp3",
+      "contentType": "audio/mpeg",
+      "byteSize": 44251,
+      "sha256": "1ab29d27fe1c61cfd7d06c6c460d49876eb39937aaaa319500255e57309a35b5",
+      "uploadId": "upl_002ac751-f961-4bfb-a738-54b20a472bbc",
+      "partSizeBytes": 5242880,
+      "partCount": 1,
+      "createdAt": "2026-12-27T22:15:20.145Z",
+      "versionId": "av_ba813189-e9ba-43dc-a2a6-bd0916338bbf",
+      "versionSha256": "1ab29d27fe1c61cfd7d06c6c460d49876eb39937aaaa319500255e57309a35b5",
+      "versionByteSize": 44251,
+      "completedAt": "2026-12-27T22:15:20.311Z"
+    },
+    "ocr-png": {
+      "fileName": "source-synthetic-ocr.png",
+      "contentType": "image/png",
+      "byteSize": 24621,
+      "sha256": "8e9abc5fa4ebc8a7f3190a8e29fe16f163d7f278a73d80113f51616509ec3762",
+      "uploadId": "upl_ee3c3a63-22af-4ad3-b46b-de5d6fdefdce",
+      "partSizeBytes": 5242880,
+      "partCount": 1,
+      "createdAt": "2026-12-27T22:18:08.884Z",
+      "versionId": "av_8be823e8-d068-4ae3-8c32-0f517ebc2c02",
+      "versionSha256": "8e9abc5fa4ebc8a7f3190a8e29fe16f163d7f278a73d80113f51616509ec3762",
+      "versionByteSize": 24621,
+      "completedAt": "2026-12-27T22:18:09.073Z"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+[
+    {
+        "id": "spc_75d2eaec-ee7e-41fb-bcf2-ae01d878c4c5",
+        "error": null,
+        "status": "succeeded",
+        "purpose": "speech.transcribe",
+        "traceId": "qa-ai-real-20261227-file-asr-be4044c3",
+        "createdAt": "2026-12-28T06:15:20.349+08:00",
+        "updatedAt": "2026-12-28T06:18:06.308+08:00",
+        "profileKey": "bailian-file-transcription",
+        "completedAt": "2026-12-28T06:18:06.308+08:00",
+        "sourceSha256": "1ab29d27fe1c61cfd7d06c6c460d49876eb39937aaaa319500255e57309a35b5",
+        "timelineText": "这是一次合成语音测试。",
+        "idempotencyKey": "qa-ai-real-20261227-file-asr-001",
+        "ownerNamespace": "qa-ai-real-20261227",
+        "sourceByteSize": 44251,
+        "normalizedSha256": "70ee3bdbbe226122172de366b861c69fcf599e862739f4bcb2cf9379331c4bca",
+        "timelineGapCount": 0,
+        "modelInvocationId": "5c1973f1-6313-4377-b844-565945cb2b99",
+        "timelineWordCount": 8,
+        "normalizedByteSize": 70752,
+        "normalizedVersionId": "av_6b930a23-be11-4380-a317-7d78c08e3b0d",
+        "sourceObjectVersion": "av_ba813189-e9ba-43dc-a2a6-bd0916338bbf",
+        "normalizationChannels": 1,
+        "timelineSentenceCount": 1,
+        "normalizationSampleRate": 16000
+    }
+]

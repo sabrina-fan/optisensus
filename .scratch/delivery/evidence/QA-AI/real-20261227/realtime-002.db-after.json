@@ -1,0 +1,89 @@
+{
+    "counts": {
+        "usageRecords": 1,
+        "usageReceipts": 1,
+        "usageMeterEntries": 1,
+        "linkedModelInvocations": 1,
+        "targetRealtimeSessions": 1
+    },
+    "queriedAt": "2026-12-27T22:24:39.244692",
+    "usageRecords": [
+        {
+            "id": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+            "state": "unknown",
+            "quantity": 0,
+            "createdAt": "2026-12-28T06:24:30.749+08:00",
+            "subjectId": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+            "updatedAt": "2026-12-28T06:24:31.49+08:00",
+            "subjectKind": "model_invocation"
+        }
+    ],
+    "usageReceipts": [
+        {
+            "id": "urcpt_88e972ae-2089-4e64-ad0f-51f9ec377986",
+            "outcome": "succeeded",
+            "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+            "provider": "volcengine-agent-plan",
+            "sequence": 0,
+            "receivedAt": "2026-12-28T06:24:31.49+08:00",
+            "providerRequestId": "05d80b2d-178a-4834-b44e-8f1cc5364e53"
+        }
+    ],
+    "ownerNamespace": "qa-ai-real-20261227",
+    "modelInvocation": {
+        "id": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+        "status": "succeeded",
+        "modelId": "bigmodel",
+        "purpose": "speech.transcribe.realtime",
+        "traceId": "qa-ai-real-20261227-realtime-002-c55df306",
+        "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+        "provider": "volcengine-agent-plan",
+        "createdAt": "2026-12-28T06:24:30.749+08:00",
+        "errorJson": null,
+        "updatedAt": "2026-12-28T06:24:31.49+08:00",
+        "usageJson": null,
+        "profileKey": "volcengine-realtime-asr-default",
+        "streamJson": "{\"complete\":true,\"chunkCount\":2}",
+        "completedAt": "2026-12-28T06:24:31.49+08:00",
+        "idempotencyKey": "speech-realtime:srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+        "ownerNamespace": "qa-ai-real-20261227",
+        "cancelRequested": false,
+        "providerRequestId": "05d80b2d-178a-4834-b44e-8f1cc5364e53"
+    },
+    "realtimeSession": {
+        "id": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+        "status": "succeeded",
+        "purpose": "speech.transcribe.realtime",
+        "traceId": "qa-ai-real-20261227-realtime-002-c55df306",
+        "createdAt": "2026-12-28T06:24:30.752+08:00",
+        "errorJson": null,
+        "lastEndMs": 2208,
+        "updatedAt": "2026-12-28T06:24:31.496+08:00",
+        "usageJson": null,
+        "chunkCount": 5,
+        "finalsJson": "[{\"index\":0,\"segmentKey\":\"seg-4\",\"text\":\"这是一次合成语音测试。\",\"sequence\":2,\"startMs\":null,\"endMs\":2202,\"receivedAt\":\"2026-12-27T22:24:31.495Z\"}]",
+        "profileKey": "volcengine-realtime-asr-default",
+        "completedAt": "2026-12-28T06:24:31.495+08:00",
+        "partialJson": null,
+        "partialText": null,
+        "receiptJson": "{\"finalPackage\":true,\"providerCode\":null,\"providerLogId\":null,\"providerRequestId\":null,\"receivedAt\":\"2026-12-27T22:24:31.495Z\"}",
+        "lastSequence": 5,
+        "idempotencyKey": "qa-ai-real-20261227-realtime-002",
+        "ownerNamespace": "qa-ai-real-20261227",
+        "cancelRequested": false,
+        "modelInvocationId": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+        "unconfirmedRangesJson": "[{\"startMs\":0,\"endMs\":2208,\"firstSequence\":1,\"lastSequence\":5,\"reason\":\"unconfirmed\"}]"
+    },
+    "usageMeterEntries": [
+        {
+            "id": "umtr_5f929891-01e0-4235-ae07-ccacc598361e",
+            "unit": "provider_fee_micros",
+            "source": "unknown",
+            "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+            "quantity": null,
+            "createdAt": "2026-12-28T06:24:31.49+08:00",
+            "receiptId": "urcpt_88e972ae-2089-4e64-ad0f-51f9ec377986"
+        }
+    ],
+    "fixedIdempotencyKey": "qa-ai-real-20261227-realtime-002"
+}

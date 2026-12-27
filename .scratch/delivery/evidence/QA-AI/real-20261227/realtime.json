@@ -1,0 +1,117 @@
+{
+  "interface": "realtime",
+  "evidenceKind": "derived-reconciliation",
+  "rawClientEvidence": "realtime.raw.json",
+  "idempotencyKey": "qa-ai-real-20261227-realtime-001",
+  "traceId": "qa-ai-real-20261227-realtime-505cd2a0",
+  "post": {
+    "attemptCount": 1,
+    "httpStatus": 201,
+    "ok": true,
+    "latencyMs": 77,
+    "replayed": null
+  },
+  "websocket": {
+    "attempted": true,
+    "handshake": {
+      "statusCode": 101,
+      "resolvedAddress": "124.221.89.232"
+    },
+    "clientError": null,
+    "intendedAudioBytes": 105984,
+    "intendedChunkCount": 5,
+    "actuallySentAudioBytes": 0,
+    "actuallySentChunkCount": 0,
+    "audioSent": false
+  },
+  "clientObservedEvents": [
+    {
+      "type": "ready",
+      "transcriptionId": "srt_66319b85-1ef8-401f-b62d-11b485f6ddbf",
+      "status": "streaming",
+      "realtimeTranscription": {
+        "transcriptionId": "srt_66319b85-1ef8-401f-b62d-11b485f6ddbf",
+        "usageId": "usage_233b5069-088e-4960-80a6-7e6e1198e0c9",
+        "status": "streaming",
+        "cancelRequested": false,
+        "purpose": "[redacted-jwt]",
+        "profileKey": "volcengine-realtime-asr-default",
+        "parameters": {},
+        "audio": {
+          "format": "pcm_s16le",
+          "sampleRate": 24000,
+          "channels": 1
+        },
+        "modelInvocationId": "3ed54181-2ee4-4ae7-b9df-e478dc5b4412",
+        "stream": {
+          "protocol": "websocket",
+          "path": "/v1/speech/realtime-transcriptions/srt_66319b85-1ef8-401f-b62d-11b485f6ddbf/stream"
+        },
+        "partial": null,
+        "finals": [],
+        "text": "",
+        "usage": null,
+        "receipt": null,
+        "unconfirmedRanges": [],
+        "error": null,
+        "createdAt": "2026-12-27T22:18:39.267Z",
+        "updatedAt": "2026-12-27T22:18:39.420Z",
+        "completedAt": null
+      }
+    },
+    {
+      "type": "__close",
+      "code": 1000,
+      "reason": "client_done"
+    }
+  ],
+  "serverState": {
+    "transcriptionId": "srt_66319b85-1ef8-401f-b62d-11b485f6ddbf",
+    "purpose": "speech.transcribe.realtime",
+    "profileKey": "volcengine-realtime-asr-default",
+    "status": "interrupted",
+    "modelInvocationId": "3ed54181-2ee4-4ae7-b9df-e478dc5b4412",
+    "invocationStatus": "interrupted",
+    "errorCode": "MODEL_STREAM_INTERRUPTED",
+    "lastSequence": null,
+    "lastEndMs": null,
+    "chunkCount": 0,
+    "finalCount": 0,
+    "usage": null,
+    "completedAt": "2026-12-28T06:18:44.448+08:00"
+  },
+  "metering": {
+    "usageId": "usage_233b5069-088e-4960-80a6-7e6e1198e0c9",
+    "usageRecordState": "unknown",
+    "usageRecordQuantity": 0,
+    "receiptOutcome": "failed",
+    "providerFee": {
+      "source": "unknown",
+      "quantity": null,
+      "status": "unknown"
+    }
+  },
+  "corrections": [
+    {
+      "field": "websocket.audioBytes",
+      "rawValue": 105984,
+      "correctedValue": 0,
+      "reason": "验收客户端在等待 ready 时发生返回值判断缺陷，未进入读取及发送 PCM 的分支；数据库也显示 chunks=0、last_sequence=null。"
+    },
+    {
+      "field": "websocket.chunkCount",
+      "rawValue": 5,
+      "correctedValue": 0,
+      "reason": "原值为客户端预计算的约定分块数，不是实际发送数。"
+    },
+    {
+      "field": "clientObservedEvents[*].realtimeTranscription.purpose",
+      "rawValue": "[redacted-jwt]",
+      "correctedValue": "speech.transcribe.realtime",
+      "reason": "客户端脱敏规则曾误命中普通 purpose 文本；以数据库原值为准。"
+    }
+  ],
+  "status": "incomplete_client_bug_no_retry",
+  "productDefectConfirmed": false,
+  "streamingTranscriptionVerified": false
+}

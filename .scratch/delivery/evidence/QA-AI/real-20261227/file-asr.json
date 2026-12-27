@@ -1,0 +1,197 @@
+{
+  "interface": "file-asr",
+  "status": "succeeded",
+  "idempotencyKey": "qa-ai-real-20261227-file-asr-001",
+  "traceId": "qa-ai-real-20261227-file-asr-be4044c3",
+  "postAttempted": true,
+  "post": {
+    "httpStatus": 202,
+    "ok": true,
+    "latencyMs": 47,
+    "replayed": false,
+    "error": null
+  },
+  "networkError": null,
+  "sourceAsset": {
+    "versionId": "av_ba813189-e9ba-43dc-a2a6-bd0916338bbf",
+    "sha256": "1ab29d27fe1c61cfd7d06c6c460d49876eb39937aaaa319500255e57309a35b5",
+    "byteSize": 44251,
+    "contentType": "audio/mpeg"
+  },
+  "recovery": {
+    "usedLookup": true,
+    "pollScope": "speech.read speech.execute",
+    "attempts": 1,
+    "elapsedMs": 600,
+    "timedOut": false,
+    "stoppedOnClientError": false,
+    "lastHttpStatus": 200,
+    "error": null
+  },
+  "transcription": {
+    "transcriptionId": "spc_75d2eaec-ee7e-41fb-bcf2-ae01d878c4c5",
+    "usageId": "usage_5085a7af-e490-47e9-b6e1-87c861674fa6",
+    "status": "succeeded",
+    "cancelRequested": false,
+    "purpose": "speech.transcribe",
+    "profileKey": "bailian-file-transcription",
+    "parameters": {
+      "language": "zh"
+    },
+    "source": {
+      "objectVersion": "av_ba813189-e9ba-43dc-a2a6-bd0916338bbf",
+      "sha256": "1ab29d27fe1c61cfd7d06c6c460d49876eb39937aaaa319500255e57309a35b5",
+      "byteSize": 44251
+    },
+    "normalization": {
+      "format": "wav",
+      "sampleRate": 16000,
+      "channels": 1
+    },
+    "normalizedAudio": {
+      "versionId": "av_6b930a23-be11-4380-a317-7d78c08e3b0d",
+      "format": "wav",
+      "contentType": "audio/wav",
+      "sha256": "70ee3bdbbe226122172de366b861c69fcf599e862739f4bcb2cf9379331c4bca",
+      "byteSize": 70752,
+      "durationPts": 35328,
+      "timeBaseNumerator": 1,
+      "timeBaseDenominator": 16000
+    },
+    "normalizationExecutionId": "run_725182d5-df3d-41ad-8153-98c0f6c77429",
+    "modelInvocationId": "5c1973f1-6313-4377-b844-565945cb2b99",
+    "timeline": {
+      "schemaVersion": "1.0",
+      "text": "这是一次合成语音测试。",
+      "simplifiedText": "这是一次合成语音测试。",
+      "normalizedText": "这是一次合成语音测试",
+      "sentences": [
+        {
+          "index": 0,
+          "text": "这是一次合成语音测试。",
+          "simplifiedText": "这是一次合成语音测试。",
+          "normalizedText": "这是一次合成语音测试",
+          "beginMs": 120,
+          "endMs": 2200,
+          "timingGap": false,
+          "timingReason": null,
+          "words": [
+            {
+              "index": 0,
+              "text": "这",
+              "punctuation": "",
+              "simplifiedText": "这",
+              "simplifiedPunctuation": "",
+              "normalizedText": "这",
+              "beginMs": 120,
+              "endMs": 320,
+              "timingGap": false,
+              "timingReason": null,
+              "confidence": null
+            },
+            {
+              "index": 1,
+              "text": "是",
+              "punctuation": "",
+              "simplifiedText": "是",
+              "simplifiedPunctuation": "",
+              "normalizedText": "是",
+              "beginMs": 320,
+              "endMs": 520,
+              "timingGap": false,
+              "timingReason": null,
+              "confidence": null
+            },
+            {
+              "index": 2,
+              "text": "一",
+              "punctuation": "",
+              "simplifiedText": "一",
+              "simplifiedPunctuation": "",
+              "normalizedText": "一",
+              "beginMs": 520,
+              "endMs": 710,
+              "timingGap": false,
+              "timingReason": null,
+              "confidence": null
+            },
+            {
+              "index": 3,
+              "text": "次",
+              "punctuation": "",
+              "simplifiedText": "次",
+              "simplifiedPunctuation": "",
+              "normalizedText": "次",
+              "beginMs": 710,
+              "endMs": 900,
+              "timingGap": false,
+              "timingReason": null,
+              "confidence": null
+            },
+            {
+              "index": 4,
+              "text": "合",
+              "punctuation": "",
+              "simplifiedText": "合",
+              "simplifiedPunctuation": "",
+              "normalizedText": "合",
+              "beginMs": 900,
+              "endMs": 1090,
+              "timingGap": false,
+              "timingReason": null,
+              "confidence": null
+            },
+            {
+              "index": 5,
+              "text": "成",
+              "punctuation": "",
+              "simplifiedText": "成",
+              "simplifiedPunctuation": "",
+              "normalizedText": "成",
+              "beginMs": 1090,
+              "endMs": 1280,
+              "timingGap": false,
+              "timingReason": null,
+              "confidence": null
+            },
+            {
+              "index": 6,
+              "text": "语音",
+              "punctuation": "",
+              "simplifiedText": "语音",
+              "simplifiedPunctuation": "",
+              "normalizedText": "语音",
+              "beginMs": 1280,
+              "endMs": 1640,
+              "timingGap": false,
+              "timingReason": null,
+              "confidence": null
+            },
+            {
+              "index": 7,
+              "text": "测试",
+              "punctuation": "。",
+              "simplifiedText": "测试",
+              "simplifiedPunctuation": "。",
+              "normalizedText": "测试",
+              "beginMs": 1640,
+              "endMs": 2200,
+              "timingGap": false,
+              "timingReason": null,
+              "confidence": null
+            }
+          ]
+        }
+      ],
+      "timingGaps": [],
+      "sentenceCount": 1,
+      "wordCount": 8,
+      "gapCount": 0,
+      "repeatedLinesPreserved": true
+    },
+    "error": null,
+    "createdAt": "2026-12-27T22:15:20.349Z",
+    "updatedAt": "2026-12-27T22:18:06.308Z",
+    "completedAt": "2026-12-27T22:18:06.308Z"
+  }
+}

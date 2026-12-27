@@ -1,0 +1,319 @@
+{
+  "checkedAt": "2026-12-27T22:09:36.996Z",
+  "httpStatus": 200,
+  "contractVersion": "0.8.0",
+  "profiles": [
+    {
+      "profileKey": "bailian-chat-default",
+      "purpose": "text.generate",
+      "provider": "bailian",
+      "modelId": "qwen-plus",
+      "configVersion": 1,
+      "capabilities": [
+        "text.generate"
+      ],
+      "parameters": {},
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "bailian-file-transcription",
+      "purpose": "speech.transcribe",
+      "provider": "bailian",
+      "modelId": "qwen-audio-3.0-asr-flash",
+      "configVersion": 2,
+      "capabilities": [
+        "audio.transcribe"
+      ],
+      "parameters": {
+        "language": {
+          "type": "string",
+          "required": false,
+          "minLength": 2,
+          "maxLength": 16,
+          "default": "zh"
+        }
+      },
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "bailian-ocr-default",
+      "purpose": "vision.ocr",
+      "provider": "bailian",
+      "modelId": "qwen-vl-ocr-2025-11-20",
+      "configVersion": 2,
+      "capabilities": [
+        "vision.ocr"
+      ],
+      "parameters": {},
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "bailian-tts-default",
+      "purpose": "speech.synthesize",
+      "provider": "bailian",
+      "modelId": "qwen-audio-3.1-tts-flash",
+      "configVersion": 2,
+      "capabilities": [
+        "audio.synthesize"
+      ],
+      "parameters": {
+        "voice": {
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "longanlingxin_v3.1"
+          ],
+          "default": "longanlingxin_v3.1"
+        },
+        "rate": {
+          "type": "number",
+          "required": false,
+          "min": 0.5,
+          "max": 2,
+          "default": 1
+        },
+        "format": {
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "wav",
+            "mp3"
+          ],
+          "default": "mp3"
+        },
+        "sample_rate": {
+          "type": "integer",
+          "required": false,
+          "min": 8000,
+          "max": 48000,
+          "default": 24000
+        }
+      },
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "ic-workflow-qwen-plus",
+      "purpose": "text.generate",
+      "provider": "bailian",
+      "modelId": "qwen-plus",
+      "configVersion": 1,
+      "capabilities": [
+        "text.generate"
+      ],
+      "parameters": {
+        "temperature": {
+          "type": "number",
+          "required": true,
+          "min": 0.2,
+          "max": 0.2
+        }
+      },
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "jm-happywan",
+      "purpose": "video.generate",
+      "provider": "happywan",
+      "modelId": "happywan",
+      "configVersion": 1,
+      "capabilities": [
+        "video.generate",
+        "generation.video"
+      ],
+      "parameters": {
+        "prompt": {
+          "type": "string",
+          "required": true,
+          "maxLength": 14500
+        },
+        "durationSec": {
+          "type": "integer",
+          "required": true,
+          "min": 2,
+          "max": 45
+        },
+        "generateAudio": {
+          "type": "boolean",
+          "required": false
+        },
+        "watermark": {
+          "type": "boolean",
+          "required": false
+        },
+        "omniReferenceTaskType": {
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "reference"
+          ]
+        }
+      },
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "mk-detect-voice-activity",
+      "purpose": "speech.vad",
+      "provider": "volcengine-mediakit",
+      "modelId": "detect-voice-activity",
+      "configVersion": 1,
+      "capabilities": [
+        "speech.vad"
+      ],
+      "parameters": {},
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "mk-separate-voice",
+      "purpose": "audio.separation",
+      "provider": "volcengine-mediakit",
+      "modelId": "separate-voice",
+      "configVersion": 1,
+      "capabilities": [
+        "audio.separation"
+      ],
+      "parameters": {},
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "mk-video-depth",
+      "purpose": "vision.depth",
+      "provider": "volcengine-mediakit",
+      "modelId": "video-depth",
+      "configVersion": 1,
+      "capabilities": [
+        "vision.depth"
+      ],
+      "parameters": {},
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "volcengine-realtime-asr-default",
+      "purpose": "speech.transcribe.realtime",
+      "provider": "volcengine-agent-plan",
+      "modelId": "bigmodel",
+      "configVersion": 1,
+      "capabilities": [
+        "speech.realtime-transcribe"
+      ],
+      "parameters": {},
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    },
+    {
+      "profileKey": "volcengine-seedance-2-5-default",
+      "purpose": "video.generate",
+      "provider": "seedance",
+      "modelId": "doubao-seedance-2-5-260628",
+      "configVersion": 3,
+      "capabilities": [
+        "video.generate",
+        "media.generate"
+      ],
+      "parameters": {
+        "prompt": {
+          "type": "string",
+          "required": true,
+          "minLength": 1,
+          "maxLength": 15000
+        },
+        "durationSec": {
+          "type": "integer",
+          "required": true,
+          "min": 4,
+          "max": 30
+        },
+        "watermark": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "generateAudio": {
+          "type": "boolean",
+          "required": false
+        },
+        "draft": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "omniReferenceTaskType": {
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "auto",
+            "reference",
+            "edit",
+            "extend"
+          ]
+        }
+      },
+      "available": true,
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "rateLimit": null
+    }
+  ],
+  "ownerNamespaceForSmoke": "qa-ai-real-20261227"
+}

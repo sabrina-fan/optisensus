@@ -1,0 +1,97 @@
+{
+  "interface": "realtime",
+  "status": "disconnected",
+  "idempotencyKey": "qa-ai-real-20261227-realtime-001",
+  "traceId": "qa-ai-real-20261227-realtime-505cd2a0",
+  "postAttempted": true,
+  "post": {
+    "httpStatus": 201,
+    "ok": true,
+    "latencyMs": 77,
+    "replayed": null,
+    "error": null
+  },
+  "networkError": null,
+  "websocket": {
+    "attempted": true,
+    "handshake": {
+      "statusCode": 101,
+      "resolvedAddress": "124.221.89.232"
+    },
+    "error": null,
+    "audioBytes": 105984,
+    "sampleRate": 24000,
+    "channels": 1,
+    "chunkCount": 5
+  },
+  "events": [
+    {
+      "type": "ready",
+      "transcriptionId": "srt_66319b85-1ef8-401f-b62d-11b485f6ddbf",
+      "status": "streaming",
+      "realtimeTranscription": {
+        "transcriptionId": "srt_66319b85-1ef8-401f-b62d-11b485f6ddbf",
+        "usageId": "usage_233b5069-088e-4960-80a6-7e6e1198e0c9",
+        "status": "streaming",
+        "cancelRequested": false,
+        "purpose": "[redacted-jwt]",
+        "profileKey": "volcengine-realtime-asr-default",
+        "parameters": {},
+        "audio": {
+          "format": "pcm_s16le",
+          "sampleRate": 24000,
+          "channels": 1
+        },
+        "modelInvocationId": "3ed54181-2ee4-4ae7-b9df-e478dc5b4412",
+        "stream": {
+          "protocol": "websocket",
+          "path": "/v1/speech/realtime-transcriptions/srt_66319b85-1ef8-401f-b62d-11b485f6ddbf/stream"
+        },
+        "partial": null,
+        "finals": [],
+        "text": "",
+        "usage": null,
+        "receipt": null,
+        "unconfirmedRanges": [],
+        "error": null,
+        "createdAt": "2026-12-27T22:18:39.267Z",
+        "updatedAt": "2026-12-27T22:18:39.420Z",
+        "completedAt": null
+      }
+    },
+    {
+      "type": "__close",
+      "code": 1000,
+      "reason": "client_done"
+    }
+  ],
+  "realtimeTranscription": {
+    "transcriptionId": "srt_66319b85-1ef8-401f-b62d-11b485f6ddbf",
+    "usageId": "usage_233b5069-088e-4960-80a6-7e6e1198e0c9",
+    "status": "disconnected",
+    "cancelRequested": false,
+    "purpose": "[redacted-jwt]",
+    "profileKey": "volcengine-realtime-asr-default",
+    "parameters": {},
+    "audio": {
+      "format": "pcm_s16le",
+      "sampleRate": 24000,
+      "channels": 1
+    },
+    "modelInvocationId": "3ed54181-2ee4-4ae7-b9df-e478dc5b4412",
+    "stream": {
+      "protocol": "websocket",
+      "path": "/v1/speech/realtime-transcriptions/srt_66319b85-1ef8-401f-b62d-11b485f6ddbf/stream"
+    },
+    "partial": null,
+    "finals": [],
+    "text": "",
+    "usage": null,
+    "receipt": null,
+    "unconfirmedRanges": [],
+    "error": null,
+    "createdAt": "2026-12-27T22:18:39.267Z",
+    "updatedAt": "2026-12-27T22:18:39.438Z",
+    "completedAt": null
+  }
+}

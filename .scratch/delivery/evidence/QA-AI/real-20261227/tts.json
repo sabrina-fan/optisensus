@@ -1,0 +1,71 @@
+{
+  "interface": "tts",
+  "status": "succeeded",
+  "idempotencyKey": "qa-ai-real-20261227-tts-001",
+  "traceId": "qa-ai-real-20261227-tts-a17215a7",
+  "postAttempted": true,
+  "post": {
+    "httpStatus": 202,
+    "ok": true,
+    "latencyMs": 1138,
+    "replayed": null,
+    "error": null
+  },
+  "networkError": null,
+  "polling": null,
+  "synthesis": {
+    "synthesisId": "syn_6f48db57-22ef-4a40-99d2-cecfab3d03a7",
+    "usageId": "usage_d1fdcdee-78c4-4fef-b57b-e9dfa93fe1e6",
+    "status": "succeeded",
+    "purpose": "speech.synthesize",
+    "profileKey": "bailian-tts-default",
+    "parameters": {},
+    "text": "QA-AI 线上版本合成语音测试。",
+    "voice": "longanlingxin_v3.1",
+    "rate": 1,
+    "modelInvocationId": "93818b52-75e0-4873-a27b-08dc023ee7a1",
+    "audio": {
+      "versionId": "av_61eb95bf-4157-4ccd-a238-a9e2a5e9e960",
+      "format": "mp3",
+      "contentType": "audio/mpeg",
+      "sha256": "4dfb34b98161d9ed7213c9a1f8a4dbce4a3561a7c82d820789d2946bc5c30bf1",
+      "byteSize": 68251,
+      "durationPts": 48093696,
+      "timeBaseNumerator": 1,
+      "timeBaseDenominator": 14112000,
+      "sampleRate": 24000,
+      "channels": 1,
+      "codec": "mp3"
+    },
+    "metering": {
+      "characters": 17,
+      "providerCharacters": 27
+    },
+    "error": null,
+    "createdAt": "2026-12-27T22:15:16.133Z",
+    "updatedAt": "2026-12-27T22:15:17.196Z",
+    "completedAt": "2026-12-27T22:15:17.196Z"
+  },
+  "artifact": {
+    "ok": true,
+    "path": "/private/tmp/qa-ai-real-20261227/tts-output.mp3",
+    "byteSize": 68251,
+    "sha256": "4dfb34b98161d9ed7213c9a1f8a4dbce4a3561a7c82d820789d2946bc5c30bf1",
+    "digestMatches": true,
+    "sizeMatches": true
+  },
+  "probe": {
+    "streams": [
+      {
+        "codec_name": "mp3",
+        "sample_rate": "24000",
+        "channels": 1
+      }
+    ],
+    "format": {
+      "format_name": "mp3",
+      "duration": "3.408000",
+      "size": "68251"
+    }
+  }
+}

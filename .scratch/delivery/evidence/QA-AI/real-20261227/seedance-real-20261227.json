@@ -1,0 +1,139 @@
+{
+  "generatedAt": "2026-12-27T22:06:17.225Z",
+  "baseUrl": "https://airesp.tongchongpet.cn/platform-api",
+  "real": true,
+  "scope": {
+    "namespace": "qa-seedance-real-20261227220617",
+    "actor": "qa-seedance-real",
+    "idempotencyKey": "qa-seedance-real-20261227220617-654f5dd8",
+    "purpose": "video.generate",
+    "profileKey": "volcengine-seedance-2-5-default"
+  },
+  "input": {
+    "prompt": "竖屏微距摄影，蓝色陶瓷小碗放在浅色木桌上。温暖的阳光透过树叶，光影在桌面缓慢移动。固定镜头，场景中没有人物、文字或标志。全程静音。",
+    "promptSha256": "c45c74469a074ed4c67a1c3fb7bc8dc6208aab866d33be1573e86c7595b92ed7",
+    "promptLength": 65,
+    "parameters": {
+      "prompt": "竖屏微距摄影，蓝色陶瓷小碗放在浅色木桌上。温暖的阳光透过树叶，光影在桌面缓慢移动。固定镜头，场景中没有人物、文字或标志。全程静音。",
+      "durationSec": 4,
+      "watermark": true,
+      "generateAudio": false,
+      "draft": false
+    },
+    "generation": {
+      "kind": "video",
+      "references": [],
+      "aspectRatio": "9:16",
+      "resolution": "480p",
+      "count": 1
+    },
+    "estimates": {
+      "resolution": "480p",
+      "durationSec": 4,
+      "watermark": true,
+      "generateAudio": false,
+      "references": 0,
+      "expectedSubmissions": 1
+    }
+  },
+  "requests": {
+    "submit": 1,
+    "lookup": 0,
+    "polls": 1
+  },
+  "submit": {
+    "status": 202,
+    "latencyMs": 463,
+    "traceId": "9d26979a-5fc8-4932-a7b5-59c588ab3818",
+    "contractVersion": "0.8.0",
+    "safeError": {},
+    "invocation": {
+      "invocationId": "dac64cd5-7e28-4094-8017-f50b4ec72990",
+      "usageId": "usage_65c912bf-54d2-4498-a780-7d56b3b9f60c",
+      "status": "failed",
+      "purpose": "video.generate",
+      "profileKey": "volcengine-seedance-2-5-default",
+      "configVersion": 3,
+      "provider": "seedance",
+      "modelId": "doubao-seedance-2-5-260628",
+      "parameters": {
+        "prompt": "竖屏微距摄影，蓝色陶瓷小碗放在浅色木桌上。温暖的阳光透过树叶，光影在桌面缓慢移动。固定镜头，场景中没有人物、文字或标志。全程静音。",
+        "durationSec": 4,
+        "watermark": true,
+        "generateAudio": false,
+        "draft": false
+      },
+      "inputDigest": "2ffe0eca6b3166ac3838f05c5fdad2fa4b316677169d5dfb055d2715ffba9fb3",
+      "providerRequestId": null,
+      "cancelRequested": false,
+      "output": null,
+      "error": {
+        "code": "MODEL_PROVIDER_REJECTED",
+        "retryable": false
+      },
+      "usage": null,
+      "stream": null,
+      "createdAt": "2026-12-27T22:06:17.315Z",
+      "updatedAt": "2026-12-27T22:06:17.675Z",
+      "completedAt": "2026-12-27T22:06:17.675Z"
+    }
+  },
+  "ok": false,
+  "poll": [
+    {
+      "attempt": 1,
+      "httpStatus": 200,
+      "latencyMs": 72,
+      "status": "failed",
+      "safeError": {}
+    }
+  ],
+  "latest": {
+    "status": 200,
+    "latencyMs": 72,
+    "traceId": "f2661932-59af-466f-a94b-d66855466ecb",
+    "invocation": {
+      "invocationId": "dac64cd5-7e28-4094-8017-f50b4ec72990",
+      "usageId": "usage_65c912bf-54d2-4498-a780-7d56b3b9f60c",
+      "status": "failed",
+      "purpose": "video.generate",
+      "profileKey": "volcengine-seedance-2-5-default",
+      "configVersion": 3,
+      "provider": "seedance",
+      "modelId": "doubao-seedance-2-5-260628",
+      "parameters": {
+        "prompt": "竖屏微距摄影，蓝色陶瓷小碗放在浅色木桌上。温暖的阳光透过树叶，光影在桌面缓慢移动。固定镜头，场景中没有人物、文字或标志。全程静音。",
+        "durationSec": 4,
+        "watermark": true,
+        "generateAudio": false,
+        "draft": false
+      },
+      "inputDigest": "2ffe0eca6b3166ac3838f05c5fdad2fa4b316677169d5dfb055d2715ffba9fb3",
+      "providerRequestId": null,
+      "cancelRequested": false,
+      "output": null,
+      "error": {
+        "code": "MODEL_PROVIDER_REJECTED",
+        "retryable": false
+      },
+      "usage": null,
+      "stream": null,
+      "createdAt": "2026-12-27T22:06:17.315Z",
+      "updatedAt": "2026-12-27T22:06:17.675Z",
+      "completedAt": "2026-12-27T22:06:17.675Z"
+    },
+    "safeError": {}
+  },
+  "final": {
+    "status": "failed",
+    "providerRequestId": null,
+    "usage": null,
+    "output": null,
+    "error": {
+      "code": "MODEL_PROVIDER_REJECTED",
+      "retryable": false
+    },
+    "completedAt": "2026-12-27T22:06:17.675Z"
+  },
+  "finishedAt": "2026-12-27T22:06:17.762Z"
+}

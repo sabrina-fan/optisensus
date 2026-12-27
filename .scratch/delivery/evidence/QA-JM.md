@@ -376,3 +376,7 @@ git diff --check -- .scratch/delivery/evidence/QA-JM.md
 6. 真实 COS 联调与真实媒体处理服务（本轮仅本地 COS 模拟器与媒体模拟器）。
 
 结论：本票已完成当前 HEAD 可执行的离线独立复核并保留真实首败与缺口；本地模拟项按工单记录勾选，真实条件仍缺失，**不得签收，状态保持 `in-progress`，真实生成、授权、费用、无水印和 COS 门禁均未勾选**。待负责人提供正式档案、参考链接、授权与测试环境后，按同样公开入口复跑真实业务样片、费用、无水印及 COS 证据。
+
+## 当前部署 Seedance 单次尝试（2026-12-27 UTC）
+
+在 `tc-agent-runtime/platform-api 0.1.0`、提交 `14e58961` 的测试部署上，对 `volcengine-seedance-2-5-default` 仅提交一次纯文本、9:16、480p、4 秒、开启水印、静音、无参考的请求，随后只读查询一次，没有重投。脱敏记录在 [QA-AI 共用证据](QA-AI/real-20261227/seedance-real-20261227.json)：调用 463 ms 后以 `MODEL_PROVIDER_REJECTED`、`retryable=false` 失败，无供应商任务号、输出和用量，未形成可验收视频任务。该次结果确认当前供应商账户或凭据仍不能创建任务；不证明口播、带看、参考、真人、音色、无水印或费用链路，QA-JM 维持 `in-progress`。

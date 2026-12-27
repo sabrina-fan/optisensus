@@ -439,6 +439,22 @@ pnpm verify feature JM-004 --json
 
 **独立离线复验（20261227 UTC）**　[逐字差异、实测命令及回环复现](QA-AI/recheck-offline-20261227.md)。22 组片段一致，业务 121/121，页面 1/1，中台两组 77/77、91/91。JM-004 双提示合计 402 码点业务受理后被适配器拒绝，IC-010 手册和工具描述存在原版差异。采样与推理字段、Whisper 替代方案及同版真实联调仍待核。保持 in-progress，六项未签收。
 
+## 当前版最小真实冒烟（2026-12-27 UTC）
+
+**版本与范围**　中台 `platform-api 0.1.0`，提交 `14e58961e5d641120ead96d01159c7ba8fd421b1`，`releaseId=14e58961e5d6`，部署快照 `dirty=false`。按负责人授权，使用独立命名空间 `qa-ai-real-20261227` 和合成文本、合成语音、合成 OCR 图片，仅对已部署中台公开入口做最小真实调用。本次不修改仓库配置，也不替代业务页面、权限、恢复、容量或最终 QA-AI 签收。
+
+**结果**　五类接口均实际通过。Chat `bailian/qwen-plus` 返回「QA-AI 20261227 线上连通正常」，tokens 31/19/50。TTS `qwen-audio-3.1-tts-flash` 返回 24kHz 单声道 MP3，68,251 字节、3.408 秒，下载摘要 `4dfb34b9…c30bf1` 与原产物一致。文件转写 `bailian/qwen-audio-3.0-asr-flash` 返回「这是一次合成语音测试。」，1 句、8 词、0 时间缺口。OCR `bailian/qwen-vl-ocr-2025-11-20` 识别「中台 OCR 测试」「OCR 2026」，tokens 419/86/505。实时 ASR 在修正验收客户端等待器后通过 `-002` 完成真实流式调用。
+
+**实时 ASR 首败与复验**　首次 `-001` 已收到 HTTP 201、WebSocket 101 和合规 `ready/streaming`，失败来自验收客户端把 `{index,event}` 包装对象误判为事件，在发送 PCM 前主动关闭；服务端随即将同一会话置为 `interrupted / MODEL_STREAM_INTERRUPTED`，未确认平台缺陷。离线等待器红绿对照与单次尝试守卫通过，同一尝试日志再次调用会在请求前触发 `POST_ALREADY_ATTEMPTED`。随后使用新固定键 `qa-ai-real-20261227-realtime-002` 仅 POST 一次，实际发送 105,984 字节、5 个 PCM 分片，5 个 ack 均为 `replayed=false`，发送 end 后收到 `succeeded`，终稿「这是一次合成语音测试。」。编号为 transcription `srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11`、invocation `05d80b2d-178a-4834-b44e-8f1cc5364e53`、usage `usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93`。
+
+**费用与时间戳边界**　五个成功接口的供应商费用均 `unknown`，不能据此声称免费或推定为 0。实时 ASR 供应商未返回 usage，记录保持 `unknown/0`、`provider_fee_micros quantity=null, source=unknown`；终稿缺少 `startMs`，平台保留 `null`，因此 `unconfirmedRanges=[{startMs:0,endMs:2208,firstSequence:1,lastSequence:5}]`。Chat 与 OCR 的 token 数、TTS 的字数和文件转写的本地规范化用量仍不替代供应商账单。
+
+**调用与恢复核对**　文件转写初次只用 `speech.read` 轮询时作业停在 `normalizing`，随后仅对同一作业以 `speech.read speech.execute` 执行只读 GET 推进到 `succeeded`，没有再次 POST 或新增模型调用。实时 ASR `-001` 与 `-002` 各使用独立幂等键且数据库各 1 条，无自动重投。该次共 6 条模型调用、2 条实时会话，`-001` 为验收客户端中断，`-002` 成功。
+
+**证据与缺口**　脱敏结果、产物和 SHA-256 清单归档在 [real-20261227](QA-AI/real-20261227/SUMMARY.md)，包含首次与修正后的实时 ASR 摘要及数据库只读对账。该轮只证明中台真实接口受理、取回、解析、保存和用量留存；业务 WebSocket 路由仍未接入，供应商实际费用、跨仓端到端业务页面、失败恢复与全部签收条件仍待验，QA-AI 保持 `in-progress`。
+
+**Seedance 单次真实尝试**　同一已部署版本使用纯文本、9:16、480p、4 秒、开启水印、无音频、无参考的单次 `video.generate` 请求，只提交 1 次并只读查询 1 次。[脱敏记录](QA-AI/real-20261227/seedance-real-20261227.json)显示调用在 463 ms 内以 `MODEL_PROVIDER_REJECTED`、`retryable=false` 失败，`providerRequestId=null`，无输出、无用量，未创建可追踪供应商任务。遵守单次约束未重投，该结果只证明当前账号或凭据被供应商拒绝，不能作为 Seedance 受理、计费或业务验收证据。
+
 ## JM-004 百炼提示合计上限复验
 
 业务 `feature/sunwentong b6b26f3a`、中台 `b1dc0579`，含并行未提交改动。QA-AI 保持 **in-progress**。本次关闭双提示超限在受理后才失败的问题。[旧回环](QA-AI/recheck-offline-20261227.md)记录修复前状态，其中断言 402 码点受理的脚本只适用于当时版本。

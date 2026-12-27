@@ -1,0 +1,43 @@
+{
+  "interface": "chat",
+  "status": "succeeded",
+  "idempotencyKey": "qa-ai-real-20261227-chat-001",
+  "traceId": "qa-ai-real-20261227-chat-4fdc65b6",
+  "postAttempted": true,
+  "post": {
+    "httpStatus": 202,
+    "ok": true,
+    "latencyMs": 1080,
+    "replayed": false,
+    "error": null
+  },
+  "networkError": null,
+  "polling": null,
+  "invocation": {
+    "invocationId": "2b531959-0212-4e2a-a225-9defa5df8ce7",
+    "usageId": "usage_2a382d45-668d-4314-8e86-f11d476c2cd3",
+    "status": "succeeded",
+    "purpose": "text.generate",
+    "profileKey": "bailian-chat-default",
+    "configVersion": 1,
+    "provider": "bailian",
+    "modelId": "qwen-plus",
+    "parameters": {},
+    "inputDigest": "ed6f6e66ee15543a89d3509c6f69d1f75cfd98fed0201c51de5bc1bce62ea6f2",
+    "providerRequestId": "chatcmpl-73a68280-b6cf-93d3-a206-57976c7c056e",
+    "cancelRequested": false,
+    "output": {
+      "text": "QA-AI 20261227 线上连通正常"
+    },
+    "error": null,
+    "usage": {
+      "inputTokens": 31,
+      "outputTokens": 19,
+      "totalTokens": 50
+    },
+    "stream": null,
+    "createdAt": "2026-12-27T22:15:12.445Z",
+    "updatedAt": "2026-12-27T22:15:13.434Z",
+    "completedAt": "2026-12-27T22:15:13.434Z"
+  }
+}

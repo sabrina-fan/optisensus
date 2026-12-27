@@ -1,0 +1,73 @@
+{
+  "interface": "ocr",
+  "status": "succeeded",
+  "idempotencyKey": "qa-ai-real-20261227-ocr-001",
+  "traceId": "qa-ai-real-20261227-ocr-6c29f138",
+  "postAttempted": true,
+  "sourceAsset": {
+    "versionId": "av_8be823e8-d068-4ae3-8c32-0f517ebc2c02",
+    "sha256": "8e9abc5fa4ebc8a7f3190a8e29fe16f163d7f278a73d80113f51616509ec3762",
+    "byteSize": 24621,
+    "contentType": "image/png"
+  },
+  "post": {
+    "httpStatus": 202,
+    "ok": true,
+    "latencyMs": 870,
+    "replayed": false,
+    "error": null
+  },
+  "networkError": null,
+  "polling": null,
+  "invocation": {
+    "invocationId": "56bec50c-cbf2-41f2-8447-cb4e15799682",
+    "usageId": "usage_05c40cd5-5770-469d-aa49-b0f91c1bee88",
+    "status": "succeeded",
+    "purpose": "vision.ocr",
+    "profileKey": "bailian-ocr-default",
+    "configVersion": 2,
+    "provider": "bailian",
+    "modelId": "qwen-vl-ocr-2025-11-20",
+    "parameters": {},
+    "inputDigest": "3dc4e707cc6c41b1ab819c276721de1818e52ac8e67c8b2bda9b30d6030ea9c7",
+    "providerRequestId": "e8dddb01-abe7-9049-bbb6-2d714e8b9af0",
+    "cancelRequested": false,
+    "output": {
+      "frameTimeMs": 0,
+      "lines": [
+        {
+          "frameTimeMs": 0,
+          "text": "中台 OCR 测试",
+          "box": [
+            0.338,
+            0.666667,
+            0.386,
+            0.166667
+          ],
+          "confidence": null
+        },
+        {
+          "frameTimeMs": 0,
+          "text": "OCR 2026",
+          "box": [
+            0.3755,
+            0.759722,
+            0.298,
+            0.141667
+          ],
+          "confidence": null
+        }
+      ]
+    },
+    "error": null,
+    "usage": {
+      "inputTokens": 419,
+      "outputTokens": 86,
+      "totalTokens": 505
+    },
+    "stream": null,
+    "createdAt": "2026-12-27T22:18:09.095Z",
+    "updatedAt": "2026-12-27T22:18:09.935Z",
+    "completedAt": "2026-12-27T22:18:09.935Z"
+  }
+}

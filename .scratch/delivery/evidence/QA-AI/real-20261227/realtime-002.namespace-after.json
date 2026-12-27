@@ -1,0 +1,22 @@
+{
+    "checkedAt": "2026-12-27T22:24:45.092496",
+    "ownerNamespace": "qa-ai-real-20261227",
+    "sessionsByFixedKey": [
+        {
+            "key": "qa-ai-real-20261227-realtime-001",
+            "count": 1
+        },
+        {
+            "key": "qa-ai-real-20261227-realtime-002",
+            "count": 1
+        }
+    ],
+    "modelInvocationsTotal": 6,
+    "realtimeSessionsTotal": 2,
+    "invocationsByTracePrefix": [
+        {
+            "count": 1,
+            "traceId": "qa-ai-real-20261227-realtime-002-c55df306"
+        }
+    ]
+}

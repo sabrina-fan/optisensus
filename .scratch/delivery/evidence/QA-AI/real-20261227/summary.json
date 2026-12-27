@@ -1,0 +1,291 @@
+{
+  "generatedAt": "2026-12-27T22:22:14.016119Z",
+  "target": {
+    "service": "platform-api",
+    "version": "0.1.0",
+    "commit": "14e58961e5d641120ead96d01159c7ba8fd421b1",
+    "releaseId": "14e58961e5d6",
+    "dirty": false,
+    "builtAt": "2026-12-27T21:35:48.438Z",
+    "smokeOwnerNamespace": "qa-ai-real-20261227",
+    "smokeActorId": "qa-ai-real-auditor"
+  },
+  "overall": {
+    "realCloudSmoke": "partial-success",
+    "succeeded": 4,
+    "incomplete": 1,
+    "failed": 0,
+    "completedInterfaces": [
+      "chat",
+      "tts",
+      "file-asr",
+      "ocr"
+    ],
+    "incompleteInterfaces": [
+      "realtime"
+    ],
+    "realtimeConclusion": "创建与 WebSocket 101 握手成功；因验收客户端等待器缺陷，在发送任何 PCM 前主动断开。服务端随后将同一会话置为 interrupted / MODEL_STREAM_INTERRUPTED。遵守单次提交约束，未重投。端到端实时流式转写尚未验证，未确认产品缺陷。"
+  },
+  "constraints": {
+    "eachOfFiveInterfacesPostedOnce": true,
+    "noRetryAfterUncertainOrIncompleteRealtime": true,
+    "noCredentialsOrSignedUrlsPersisted": true,
+    "optisensusAndRuntimeRepositoriesModifiedByThisTask": false,
+    "evidenceDirectory": "/private/tmp/qa-ai-real-20261227",
+    "totalRealtimePostKeysUsed": 2,
+    "automaticRetryUsed": false
+  },
+  "interfaces": {
+    "chat": {
+      "result": "succeeded",
+      "idempotencyKey": "qa-ai-real-20261227-chat-001",
+      "httpStatus": 202,
+      "invocationId": "2b531959-0212-4e2a-a225-9defa5df8ce7",
+      "usageId": "usage_2a382d45-668d-4314-8e86-f11d476c2cd3",
+      "profileKey": "bailian-chat-default",
+      "provider": "bailian",
+      "modelId": "qwen-plus",
+      "outputText": "QA-AI 20261227 线上连通正常",
+      "usage": {
+        "inputTokens": 31,
+        "outputTokens": 19,
+        "totalTokens": 50
+      },
+      "receiptOutcome": "succeeded",
+      "providerFeeStatus": "unknown",
+      "evidence": [
+        "chat.json"
+      ]
+    },
+    "tts": {
+      "result": "succeeded",
+      "idempotencyKey": "qa-ai-real-20261227-tts-001",
+      "httpStatus": 202,
+      "synthesisId": "syn_6f48db57-22ef-4a40-99d2-cecfab3d03a7",
+      "modelInvocationId": "93818b52-75e0-4873-a27b-08dc023ee7a1",
+      "usageId": "usage_d1fdcdee-78c4-4fef-b57b-e9dfa93fe1e6",
+      "profileKey": "bailian-tts-default",
+      "modelId": "qwen-audio-3.1-tts-flash",
+      "metering": {
+        "characters": 17,
+        "providerCharacters": 27
+      },
+      "artifact": {
+        "format": "mp3",
+        "contentType": "audio/mpeg",
+        "sampleRateHz": 24000,
+        "channels": 1,
+        "byteSize": 68251,
+        "sha256": "4dfb34b98161d9ed7213c9a1f8a4dbce4a3561a7c82d820789d2946bc5c30bf1",
+        "downloadedSha256Matches": true,
+        "ffprobeDurationSeconds": 3.408
+      },
+      "receiptOutcome": "succeeded",
+      "providerFeeStatus": "unknown",
+      "evidence": [
+        "tts.json",
+        "tts-output.mp3",
+        "tts-output-probe.json"
+      ]
+    },
+    "fileAsr": {
+      "result": "succeeded",
+      "idempotencyKey": "qa-ai-real-20261227-file-asr-001",
+      "httpStatus": 202,
+      "transcriptionId": "spc_75d2eaec-ee7e-41fb-bcf2-ae01d878c4c5",
+      "modelInvocationId": "5c1973f1-6313-4377-b844-565945cb2b99",
+      "usageId": "usage_5085a7af-e490-47e9-b6e1-87c861674fa6",
+      "profileKey": "bailian-file-transcription",
+      "modelId": "qwen-audio-3.0-asr-flash",
+      "text": "这是一次合成语音测试。",
+      "sentenceCount": 1,
+      "wordCount": 8,
+      "gapCount": 0,
+      "normalization": {
+        "format": "wav",
+        "sampleRate": 16000,
+        "channels": 1
+      },
+      "normalizedAudioByteSize": 70752,
+      "normalizedAudioSha256": "70ee3bdbbe226122172de366b861c69fcf599e862739f4bcb2cf9379331c4bca",
+      "localNormalizationExecution": {
+        "executionId": "run_725182d5-df3d-41ad-8153-98c0f6c77429",
+        "usageState": "settled",
+        "quantity": 1,
+        "note": "本地媒体规范化执行，不是额外模型调用。"
+      },
+      "clientRecovery": {
+        "firstPollScope": "speech.read",
+        "firstPollEffect": "同一作业停在 normalizing；未再次 POST 创建作业",
+        "resumedWithScope": "speech.read speech.execute",
+        "sameJobAdvancedToSucceeded": true
+      },
+      "receiptOutcome": "succeeded",
+      "providerFeeStatus": "unknown",
+      "evidence": [
+        "file-asr.json",
+        "recover-file-asr.mjs"
+      ]
+    },
+    "ocr": {
+      "result": "succeeded",
+      "idempotencyKey": "qa-ai-real-20261227-ocr-001",
+      "httpStatus": 202,
+      "invocationId": "56bec50c-cbf2-41f2-8447-cb4e15799682",
+      "usageId": "usage_05c40cd5-5770-469d-aa49-b0f91c1bee88",
+      "profileKey": "bailian-ocr-default",
+      "provider": "bailian",
+      "modelId": "qwen-vl-ocr-2025-11-20",
+      "outputLines": [
+        "中台 OCR 测试",
+        "OCR 2026"
+      ],
+      "usage": {
+        "inputTokens": 419,
+        "outputTokens": 86,
+        "totalTokens": 505
+      },
+      "receiptOutcome": "succeeded",
+      "providerFeeStatus": "unknown",
+      "evidence": [
+        "ocr.json"
+      ]
+    },
+    "realtimeAsr": {
+      "result": "incomplete-client-bug",
+      "idempotencyKey": "qa-ai-real-20261227-realtime-001",
+      "httpStatus": 201,
+      "websocketHandshakeStatus": 101,
+      "transcriptionId": "srt_66319b85-1ef8-401f-b62d-11b485f6ddbf",
+      "modelInvocationId": "3ed54181-2ee4-4ae7-b9df-e478dc5b4412",
+      "usageId": "usage_233b5069-088e-4960-80a6-7e6e1198e0c9",
+      "purpose": "speech.transcribe.realtime",
+      "profileKey": "volcengine-realtime-asr-default",
+      "modelId": "bigmodel",
+      "provider": "volcengine-agent-plan",
+      "intendedAudioBytes": 105984,
+      "actuallySentAudioBytes": 0,
+      "serverStatus": "interrupted",
+      "serverInvocationStatus": "interrupted",
+      "errorCode": "MODEL_STREAM_INTERRUPTED",
+      "chunkCount": 0,
+      "finalCount": 0,
+      "lastSequence": null,
+      "usage": null,
+      "receiptOutcome": "failed",
+      "providerFeeStatus": "unknown",
+      "retried": false,
+      "streamingTranscriptionVerified": false,
+      "conclusion": "客户端 ready 等待返回值判断错误导致未发送音频；不是已确认的平台产品缺陷。",
+      "evidence": [
+        "realtime.raw.json",
+        "realtime.json",
+        "db-after.json"
+      ]
+    }
+  },
+  "database": {
+    "queriedAt": "2026-12-27T22:20:18.213106",
+    "counts": {
+      "modelInvocations": 6,
+      "realtimeSessions": 2,
+      "realtimeSessionsByKey": [
+        {
+          "key": "qa-ai-real-20261227-realtime-001",
+          "count": 1
+        },
+        {
+          "key": "qa-ai-real-20261227-realtime-002",
+          "count": 1
+        }
+      ],
+      "note": "包含原 -001 客户端断点与授权后的 -002 成功验收，各固定键均只提交一次。"
+    },
+    "assertions": {
+      "expectedCountsMatch": true,
+      "exactlyOneRecordPerFixedIdempotencyKey": true,
+      "uniqueIdempotencyKeys": {
+        "chat": 1,
+        "ocr": 1,
+        "tts": 1,
+        "fileAsr": 1,
+        "realtime": 1
+      },
+      "realtimeInterruptedByServer": true,
+      "realtimeNoChunksOrUsage": true,
+      "successReceipts": 4,
+      "failedReceipts": 1
+    },
+    "providerFeeStatus": {
+      "allUnknown": true,
+      "providerFeeEntryCount": 5,
+      "note": "费项 quantity 为空且 source=unknown；不能推断为零费用。"
+    },
+    "evidence": [
+      "db-after.json",
+      "timeline-after.json"
+    ]
+  },
+  "unresolvedGaps": [
+    "实时 ASR 尚未完成真实 PCM 音频流、分片回执、最终文本和结束事件的端到端验收。",
+    "五个接口的供应商费用均为 unknown；成功调用已有的 token/character 用量不能替代供应商账单。",
+    "本次仅是最小云端冒烟，不替代业务页面、跨仓契约、权限、异常恢复、容量或最终 QA-AI 签收。"
+  ],
+  "evidenceFiles": [
+    "version.json",
+    "capabilities.json",
+    "invocations-before.json",
+    "namespace-before.json",
+    "state.json",
+    "chat.json",
+    "tts.json",
+    "tts-output.mp3",
+    "tts-output-probe.json",
+    "file-asr.json",
+    "recover-file-asr.mjs",
+    "ocr.json",
+    "realtime.raw.json",
+    "realtime.json",
+    "db-after.json",
+    "timeline-after.json"
+  ],
+  "currentCapabilityStatus": {
+    "updatedAt": "2026-12-27T22:25:19.303449Z",
+    "allFiveInterfacesValidated": true,
+    "capabilities": {
+      "chat": "succeeded",
+      "tts": "succeeded",
+      "file-asr": "succeeded",
+      "ocr": "succeeded",
+      "realtimeAsr": "succeeded-in-followup-002"
+    },
+    "historicalIncompleteAttempts": [
+      "realtimeAsr-001: acceptance-client ready waiter bug"
+    ]
+  },
+  "followUpRealtimeAsr002": {
+    "idempotencyKey": "qa-ai-real-20261227-realtime-002",
+    "transcriptionId": "srt_4a963b5f-994b-4fe0-b2e3-2bec6859af11",
+    "modelInvocationId": "05d80b2d-178a-4834-b44e-8f1cc5364e53",
+    "usageId": "usage_88e3d004-e3a5-4e85-8e37-ea304cecfd93",
+    "outcome": "succeeded",
+    "finalText": "这是一次合成语音测试。",
+    "actuallySentAudioBytes": 105984,
+    "actuallySentChunkCount": 5,
+    "ackSequences": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "providerUsage": null,
+    "providerFeeStatus": "unknown",
+    "automaticRetryUsed": false,
+    "newSessionKeyAuthorizedOnce": true,
+    "evidence": [
+      "realtime-002.SUMMARY.md",
+      "realtime-002.summary.json"
+    ]
+  }
+}

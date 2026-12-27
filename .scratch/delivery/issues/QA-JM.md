@@ -57,3 +57,5 @@ Seedance 直连 403，既有 HappyWan 冒烟仅验证无参考的静音视频，
 **配置与签收**　任何模型均通过 MP-005 统一模型网关选择，工作台不得写死供应商或自动换档重投。JM 选择已授权、已发布的 `video.generate` 档案，按模型及版本核对参考能力、真实价目和预算。HappyWan 480P 的独立样片待遇、外部可读的受控参考链接、真人/声纹/音色授权、真实连续性与取回、实扣和官方无水印仍待核验。真实 COS 独立按 ENG-COS 验收。保持 `in-progress`。
 
 **前次进度（2026-12-26，太平洋时间）**　QA-JM 复验修复了未声明 `draft` 的档案在提交前被拒绝的问题，口播两段和带看首段已通过[离线请求转换核对](../evidence/QA-JM.md#happywan-兼容性复验)。`jm-happywan-profile.test.mts` 已覆盖口播首段 720p、口播第二段 480p（尾帧）与带看首段 480p；JM-004 参数边界回归也已收紧。定向 15 文件退出 0，`jm-transcription-policy` 与 `jm-004-recovery-http` 分别通过；共享工作树另有 3 项转写 HTTP 阶段断言失败，详见证据。
+
+**当前真实尝试（20261227 UTC）**　同版中台 `14e58961` 对 Seedance 纯文本 480p 仅提交并查询一次，返回 `MODEL_PROVIDER_REJECTED`、`retryable=false`，无任务号、输出或用量，未重投。见 [脱敏记录](../evidence/QA-AI/real-20261227/seedance-real-20261227.json) 与 [QA-JM 当前尝试](../evidence/QA-JM.md#当前部署-seedance-单次尝试2026-12-27-utc)。供应商账户或凭据不可用仍是外部阻断，不改变 `in-progress` 状态。
