@@ -1,4 +1,5 @@
 export type AnimationErrorCode =
+  | 'ANIMATION_SPOKEN_CONFLICT'
   | 'ANIMATION_INVALID_INPUT'
   | 'ANIMATION_WORKBENCH_FORBIDDEN'
   | 'ANIMATION_RECIPE_FORBIDDEN'
@@ -37,6 +38,7 @@ export class AnimationError extends Error {
 export type AnimationFailure = { status: number; message: string }
 
 export const ANIMATION_FAILURES: Readonly<Record<AnimationErrorCode, AnimationFailure>> = {
+  ANIMATION_SPOKEN_CONFLICT: { status: 409, message: '原片、底稿或工程已变更' },
   ANIMATION_INVALID_INPUT: { status: 400, message: '请求参数不合法' },
   ANIMATION_WORKBENCH_FORBIDDEN: { status: 403, message: '代码动画仅属于 CY 工作台' },
   ANIMATION_RECIPE_FORBIDDEN: { status: 403, message: '动画配方未获授权' },

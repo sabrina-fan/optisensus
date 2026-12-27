@@ -111,6 +111,19 @@ export function reservationRows(
   return { reservation, ledger }
 }
 
+async function reserveTerm(
+  client: BusinessModels,
+  input: ReserveInput,
+  rule: PricingRuleRecord,
+  term: PricingRuleTermRecord,
+  accountId: string,
+): Promise<BudgetReservationRecord> {
+  const rows = reservationRows(input, rule, term, accountId)
+  const reservation = await client.budgetReservation.create({ data: rows.reservation })
+  await client.ledgerEntry.create({ data: rows.ledger })
+  return toReservation(reservation)
+}
+
 export async function budgetMode(client: BusinessModels, scope: BudgetWorkspace): Promise<BudgetMode> {
   const { workspaceId, ownerNamespace, workbench } = scope
   const existingAccount = await client.budgetAccount.findFirst({
@@ -149,10 +162,7 @@ export async function reserveBudget(
   const terms = await reservationAccounts(client, input, rule)
   // 先写本单记录，最后按计价单位顺序短暂锁住共享账户。任何一个单位不足都会回滚整个事务。
   for (const { account, term } of terms) {
-    const rows = reservationRows(input, rule, term, account.id)
-    const reservation = await client.budgetReservation.create({ data: rows.reservation })
-    await client.ledgerEntry.create({ data: rows.ledger })
-    reservations.push(toReservation(reservation))
+    reservations.push(await reserveTerm(client, input, rule, term, account.id))
   }
   for (const { account, term } of terms) {
     await incrementReserved(client, account, term.estimateAmount, input.now)
