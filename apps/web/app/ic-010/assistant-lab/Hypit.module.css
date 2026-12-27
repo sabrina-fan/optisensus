@@ -1,0 +1,76 @@
+.card {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  margin-block: 14px;
+  padding: 16px;
+  background: var(--os-color-surface, white);
+  color: var(--os-color-text, #152230);
+  border: 1px solid var(--os-color-border, #ccd4dc);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.card :is(p, h3, ol) {
+  margin: 0;
+}
+.card label {
+  display: grid;
+  gap: 5px;
+}
+.card :is(select, button) {
+  padding: 8px 10px;
+  border: 1px solid var(--os-color-border, #ced5dc);
+  border-radius: 8px;
+  min-height: 38px;
+}
+.card button {
+  cursor: pointer;
+  background: var(--os-color-surface, white);
+  color: inherit;
+}
+.card button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.card :is(button, a, select):focus-visible {
+  outline: 3px solid var(--os-color-focus, #2483cc);
+  outline-offset: 2px;
+}
+.card button.primary,
+.card a {
+  background: var(--os-color-accent, #2353bf);
+  color: var(--os-color-on-accent, white);
+  border-radius: 8px;
+  padding: 9px 12px;
+  text-decoration: none;
+}
+.card [role='alert'] {
+  border-inline-start: 3px solid var(--os-color-danger, #b74136);
+  padding-inline-start: 10px;
+}
+.card :is(img, video) {
+  width: 100%;
+  max-height: 45vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.card ol {
+  max-height: 9em;
+  overflow: auto;
+  padding-left: 24px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.details {
+  display: grid;
+  gap: 6px;
+  border-block: 1px solid var(--os-color-border, #ddd);
+  padding-block: 10px;
+}

@@ -53,6 +53,7 @@ function Detail({ name, result }: { name: string; result: Data }) {
     case 'popost_get_project':
       return <Project result={result} />
     case 'hypit_build_svml':
+      if (result.checkOnly !== true) return <p role="alert">工程检查回执异常。</p>
       return <p>工程校验通过，输出目标 {text(result.outputs)} 个。未渲染。</p>
     default:
       return null

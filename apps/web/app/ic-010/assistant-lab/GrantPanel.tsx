@@ -1,6 +1,6 @@
 'use client'
 
-import { mediaTool, mediaGrant } from './media-tools.ts'
+import { mediaTool, mediaGrant, hypitPermission } from './media-tools.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { ASSISTANT_TOOL_OPTIONS, formatTime, type AssistantGrant } from './assistant-types.ts'
 import { useGrantPanelState } from './use-grant-panel.ts'
@@ -26,15 +26,16 @@ function GrantForm(props: {
   onCreate: () => void
 }) {
   const { nodes, selectedTools, selectedNodes, busy, canWrite } = props
-  const video = selectedTools.includes('analyze_video')
-  const ready =
-    !video ||
-    nodes.some((n) => n.type === 'video' && n.metadata.status === 'success' && selectedNodes.includes(n.id))
+  const { inspect, video, ready } = videoSelection(nodes, selectedTools, selectedNodes)
   return (
     <div data-testid="grant-form">
       <ToolPicker selectedTools={selectedTools} onToggleTool={props.onToggleTool} />
       <h3 className={styles.muted}>允许访问的节点</h3>
-      {video ? <p>请主动勾选已就绪的视频节点。问答时可指定起止时间和精细采样。</p> : null}
+      {inspect ? (
+        <p>请主动勾选已就绪的视频。每次操作单独确认作业上限，临时结果仅在授权内取回，不写入画布。</p>
+      ) : video ? (
+        <p>请主动勾选已就绪的视频节点。问答时可指定起止时间和精细采样。</p>
+      ) : null}
       <div className={styles.checkList} data-testid="grant-node-list">
         {nodes.length === 0 ? <span className={styles.muted}>当前画布无节点</span> : null}
         {nodes.map(({ id, title }) => (
@@ -250,4 +251,16 @@ function ToolPicker(props: { selectedTools: readonly string[]; onToggleTool: (na
       </div>
     </>
   )
+}
+function videoSelection(
+  nodes: CanvasProject['document']['nodes'],
+  selectedTools: readonly string[],
+  selectedNodes: readonly string[],
+) {
+  const inspect = selectedTools.some(hypitPermission)
+  const video = inspect || selectedTools.includes('analyze_video')
+  const ready =
+    !video ||
+    nodes.some((n) => n.type === 'video' && n.metadata.status === 'success' && selectedNodes.includes(n.id))
+  return { inspect, video, ready }
 }

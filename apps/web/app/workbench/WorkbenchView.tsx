@@ -205,13 +205,12 @@ function Projects({ workspaceId, entry }: { workspaceId: string; entry: Workbenc
         const action = project.canWrite && entry.canWrite ? '继续创作' : '查看作品'
         return (
           <li key={project.id}>
-            <a
-              data-resume-project
-              href={projectHref(entry.workbench, workspaceId, project.id)}
-              aria-label={action + ' · ' + project.name + ' · ' + kind}
-            >
-              <ProjectThumbnail workspaceId={workspaceId} kind={entry.workbench} project={project} />
-              <span>
+            <a data-resume-project href={projectHref(entry.workbench, workspaceId, project.id)}>
+              <span className={styles.continue}>
+                {action}
+                <span className={styles.separator}> · </span>
+              </span>
+              <span className={styles.projectInfo}>
                 <strong
                   data-testid="project-item"
                   data-project-id={project.id}
@@ -223,7 +222,7 @@ function Projects({ workspaceId, entry }: { workspaceId: string; entry: Workbenc
                   {kind} · <time dateTime={project.updatedAt}>{project.updatedAt.slice(0, 10)}</time>
                 </small>
               </span>
-              <span className={styles.continue}>{action}</span>
+              <ProjectThumbnail workspaceId={workspaceId} kind={entry.workbench} project={project} />
               <span aria-hidden="true">↗</span>
             </a>
           </li>

@@ -90,7 +90,7 @@ function canvasRoot(workspaceId: string): string {
   return `/api/ic/canvas/${encodeURIComponent(workspaceId)}/canvases`
 }
 
-function assistantPath(workspaceId: string, canvasId: string, suffix: string): string {
+export function assistantPath(workspaceId: string, canvasId: string, suffix: string): string {
   return `${canvasRoot(workspaceId)}/${encodeURIComponent(canvasId)}/assistant${suffix}`
 }
 

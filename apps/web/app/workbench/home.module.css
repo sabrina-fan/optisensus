@@ -203,7 +203,16 @@ footer.heading {
   border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-md);
 }
+/* 链接先读动作和作品，再读预览状态。视觉上仍将封面放在最左。 */
+.projectInfo {
+  order: -1;
+}
+.separator {
+  position: absolute;
+  clip-path: inset(50%);
+}
 .thumb {
+  order: -2;
   width: 75px;
   flex: none;
   position: relative;

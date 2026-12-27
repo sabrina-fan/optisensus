@@ -6,7 +6,7 @@ import styles from './RecentCanvases.module.css'
 
 type Recent = 'loading' | 'error' | 'denied' | CanvasProjectSummary[]
 
-function CanvasLinks({ workspaceId }: { workspaceId: string }) {
+function useRecentCanvases(workspaceId: string) {
   const [recent, setRecent] = useState<Recent>('loading')
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -31,21 +31,28 @@ function CanvasLinks({ workspaceId }: { workspaceId: string }) {
     }
   }, [workspaceId, attempt])
 
+  function reload() {
+    setRecent('loading')
+    retry((n) => n + 1)
+  }
+  return { recent, reload }
+}
+
+function CanvasLinks({ workspaceId }: { workspaceId: string }) {
+  const { recent, reload } = useRecentCanvases(workspaceId)
   if (recent === 'denied') return null
   return (
     <section className={styles.recent} aria-label="最近画布">
       <strong>最近画布</strong>
-      {recent === 'loading' && <span role="status">正在读取画布…</span>}
+      {recent === 'loading' && (
+        <span data-resume-loading role="status">
+          正在读取画布…
+        </span>
+      )}
       {recent === 'error' && (
         <span role="status">
           暂时无法读取画布。
-          <button
-            type="button"
-            onClick={() => {
-              setRecent('loading')
-              retry((n) => n + 1)
-            }}
-          >
+          <button type="button" onClick={reload}>
             重试
           </button>
         </span>
@@ -53,7 +60,11 @@ function CanvasLinks({ workspaceId }: { workspaceId: string }) {
       {Array.isArray(recent) && recent.length === 0 && <span>暂无画布</span>}
       {Array.isArray(recent) &&
         recent.map(({ id, name }) => (
-          <a key={id} href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: id })}>
+          <a
+            data-resume-project
+            key={id}
+            href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: id })}
+          >
             <span>{name}</span>
             <span aria-hidden="true">↗</span>
           </a>

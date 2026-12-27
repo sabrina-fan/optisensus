@@ -3,14 +3,14 @@
   min-width: 0;
   display: grid;
   gap: 18px;
-  color: var(--os-color-text, inherit);
+  color: var(--os-color-text);
 }
 .status {
   margin: 0;
   padding: 10px 14px;
-  border: 1px solid var(--os-color-border, color-mix(in srgb, currentColor 16%, transparent));
+  border: 1px solid var(--os-color-border);
   border-radius: 12px;
-  background: var(--os-color-surface-muted, color-mix(in srgb, currentColor 5%, transparent));
+  background: var(--os-color-surface-muted);
   font-size: 13px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -33,9 +33,9 @@
 .controlRow,
 .taskPanel {
   min-width: 0;
-  border: 1px solid var(--os-color-border, color-mix(in srgb, currentColor 16%, transparent));
+  border: 1px solid var(--os-color-border);
   border-radius: 16px;
-  background: var(--os-color-surface-raised, color-mix(in srgb, currentColor 3%, transparent));
+  background: var(--os-color-surface-raised);
 }
 .panel {
   display: flex;
@@ -62,7 +62,7 @@
   gap: 12px;
 }
 .dropzone {
-  border: 1px dashed color-mix(in srgb, currentColor 32%, transparent);
+  border: 1px dashed var(--os-color-border-strong);
   border-radius: 12px;
   padding: 14px;
   transition:
@@ -70,11 +70,11 @@
     background 160ms ease;
 }
 .dropzone[data-dragging='true'] {
-  border-color: var(--os-color-accent, #154b45);
-  background: color-mix(in srgb, var(--os-color-accent, #154b45) 10%, transparent);
+  border-color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
 }
 .dropzone small {
-  opacity: 0.72;
+  color: var(--os-color-text-muted);
   line-height: 1.5;
 }
 .panel :is(input:not([type='checkbox']), select, textarea, button),
@@ -90,7 +90,7 @@
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border: 1px solid var(--os-color-border-strong);
   padding: 10px;
   border-radius: 8px;
 }
@@ -119,13 +119,16 @@
 .taskPanel button:disabled,
 .assetItem:disabled,
 .assetItemActive:disabled {
-  opacity: 0.5;
+  opacity: 1;
+  background: var(--os-color-surface-muted);
+  color: var(--os-color-text-muted);
+  border-color: var(--os-color-border);
   cursor: default;
 }
-.panel button:global(.os-button--primary) {
-  background: var(--os-color-accent, #154b45);
+.panel button:global(.os-button--primary):enabled {
+  background: var(--os-color-accent);
   border-color: transparent;
-  color: #fff;
+  color: var(--os-color-on-accent);
   margin-top: auto;
 }
 .panel p {
@@ -167,7 +170,7 @@
   min-width: 0;
 }
 .previewHead span {
-  opacity: 0.72;
+  color: var(--os-color-text-muted);
   font-size: 13px;
 }
 .previewGrid {
@@ -187,7 +190,7 @@
 }
 .videoFrame figcaption {
   font-size: 12px;
-  opacity: 0.72;
+  color: var(--os-color-text-muted);
 }
 .video {
   width: 100%;
@@ -220,7 +223,7 @@
 .assetsHead span,
 .assetGroup,
 .emptyAsset {
-  opacity: 0.72;
+  color: var(--os-color-text-muted);
   font-size: 12px;
 }
 .assetGroup,
@@ -247,13 +250,13 @@
 }
 .assetItem small,
 .assetItemActive small {
-  opacity: 0.7;
+  color: var(--os-color-text-muted);
   font-size: 11.5px;
   overflow-wrap: anywhere;
 }
 .assetItemActive {
-  border-color: var(--os-color-accent, #154b45);
-  background: color-mix(in srgb, var(--os-color-accent, #154b45) 11%, transparent);
+  border-color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
 }
 .confirm,
 .controlRow,
@@ -275,7 +278,7 @@
   line-height: 1.6;
 }
 .controlRow {
-  border-color: var(--os-color-accent, #154b45);
+  border-color: var(--os-color-accent);
 }
 .progressBar {
   position: relative;
@@ -291,7 +294,7 @@
   inset: 0;
   width: 35%;
   border-radius: inherit;
-  background: var(--os-color-accent, #154b45);
+  background: var(--os-color-accent);
   animation: hypitProgress 1.2s ease-in-out infinite alternate;
 }
 @keyframes hypitProgress {
@@ -316,4 +319,10 @@
     animation: none;
     width: 100%;
   }
+}
+
+.studio input::placeholder,
+.studio textarea::placeholder {
+  color: var(--os-color-text-muted);
+  opacity: 1;
 }

@@ -2,9 +2,10 @@
   max-width: 1320px;
   margin: 0 auto;
   padding: 24px 16px 56px;
-  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
-  color: #17212b;
-  background: #f4f7fa;
+  font-family: var(--os-font-sans);
+  overflow-wrap: anywhere;
+  color: var(--os-color-text);
+  background: var(--os-color-bg);
 }
 
 .header {
@@ -15,7 +16,7 @@
   margin: 0 0 4px;
   font-size: 12px;
   letter-spacing: 0.08em;
-  color: #526477;
+  color: var(--os-color-text-muted);
 }
 
 .header h1 {
@@ -29,7 +30,7 @@
   max-width: 90ch;
   font-size: 14px;
   line-height: 1.65;
-  color: #44546a;
+  color: var(--os-color-text-muted);
 }
 
 .toolbar {
@@ -39,8 +40,8 @@
   gap: 10px 14px;
   margin-bottom: 14px;
   padding: 12px 14px;
-  background: #fff;
-  border: 1px solid #d6e0ea;
+  background: var(--os-color-surface-raised);
+  border: 1px solid var(--os-color-border);
   border-radius: 10px;
 }
 
@@ -49,7 +50,7 @@
   display: grid;
   gap: 5px;
   font-size: 13px;
-  color: #44546a;
+  color: var(--os-color-text-muted);
 }
 
 .toolbarField {
@@ -65,13 +66,14 @@
   padding: 6px 9px;
   font: inherit;
   font-size: 13px;
-  color: #17212b;
-  background: #fff;
-  border: 1px solid #b8c6d6;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-raised);
+  border: 1px solid var(--os-color-border-strong);
   border-radius: 5px;
 }
 
 .select {
+  min-width: 0;
   max-width: 240px;
 }
 
@@ -104,7 +106,7 @@
   font-size: 12px;
   font-weight: 600;
   border-radius: 999px;
-  border: 1px solid #b8c6d6;
+  border: 1px solid var(--os-color-border-strong);
   white-space: nowrap;
 }
 
@@ -112,28 +114,28 @@
 .badgeWritable,
 .archiveBadge,
 .countVerified {
-  color: #1c4f9c;
-  background: #eef5ff;
-  border-color: #b9d1f2;
+  color: var(--os-color-info);
+  background: var(--os-color-info-bg);
+  border-color: var(--os-color-info-border);
 }
 
 .badgeReadonly {
-  color: #7a4b00;
-  background: #fff7e6;
-  border-color: #e7c98f;
+  color: var(--os-color-warning);
+  background: var(--os-color-warning-bg);
+  border-color: var(--os-color-warning-border);
 }
 
 .taskStatus[data-status="failed"],
 .taskStatus[data-status="uncertain"] {
-  color: #8f2115;
-  background: #fff4f1;
-  border-color: #e4b2a9;
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border-color: var(--os-color-danger-border);
 }
 
 .taskStatus[data-status="pending"] {
-  color: #7a4b00;
-  background: #fff8ea;
-  border-color: #e7c98f;
+  color: var(--os-color-warning);
+  background: var(--os-color-warning-bg);
+  border-color: var(--os-color-warning-border);
 }
 
 .button,
@@ -150,29 +152,31 @@
 }
 
 .button {
-  color: #17212b;
-  background: #eef3f8;
-  border: 1px solid #b5c4d4;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-border-strong);
 }
 
 .primaryButton {
-  color: #fff;
-  background: #1f62c7;
-  border: 1px solid #1f62c7;
+  color: var(--os-color-on-accent);
+  background: var(--os-color-accent);
+  border: 1px solid var(--os-color-accent);
 }
 
 .smallButton {
   padding: 3px 8px;
   font-size: 12px;
-  color: #17212b;
-  background: #fff;
-  border: 1px solid #b5c4d4;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-raised);
+  border: 1px solid var(--os-color-border-strong);
 }
 
 .button:disabled,
 .primaryButton:disabled,
 .smallButton:disabled {
-  opacity: 0.45;
+  color: var(--os-color-text-muted);
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border);
   cursor: not-allowed;
 }
 
@@ -190,38 +194,38 @@
 .errorBanner,
 .statusBanner[data-state="error"],
 .uploadStatus[data-state="error"] {
-  color: #8f2115;
-  background: #fff4f1;
-  border: 1px solid #e4b2a9;
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border: 1px solid var(--os-color-danger-border);
 }
 
 .notice,
 .statusBanner[data-state="working"],
 .statusBanner[data-state="pending"],
 .uploadStatus[data-state="uploading"] {
-  color: #7a4b00;
-  background: #fff8ea;
-  border: 1px solid #e7c98f;
+  color: var(--os-color-warning);
+  background: var(--os-color-warning-bg);
+  border: 1px solid var(--os-color-warning-border);
 }
 
 .uploadStatus,
 .statusBanner {
-  color: #44546a;
-  background: #f2f6fa;
-  border: 1px solid #d6e0ea;
+  color: var(--os-color-text-muted);
+  background: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-border);
 }
 
 .statusBanner[data-state="success"],
 .uploadStatus[data-state="success"] {
-  color: #14532d;
-  background: #f0fdf4;
-  border-color: #86efac;
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+  border-color: var(--os-color-success-border);
 }
 
 .statusBanner[data-state="blocked"] {
-  color: #8f2115;
-  background: #fff4f1;
-  border-color: #e4b2a9;
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border-color: var(--os-color-danger-border);
 }
 
 .layout {
@@ -233,7 +237,7 @@
 
 @media (max-width: 960px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -247,8 +251,8 @@
 .panel {
   min-width: 0;
   padding: 16px;
-  background: #fff;
-  border: 1px solid #d6e0ea;
+  background: var(--os-color-surface-raised);
+  border: 1px solid var(--os-color-border);
   border-radius: 10px;
 }
 
@@ -270,19 +274,19 @@
 .subHeading {
   margin: 12px 0 6px;
   font-size: 13px;
-  color: #44546a;
+  color: var(--os-color-text-muted);
 }
 
 .fieldHint {
   margin: 6px 0 0;
   font-size: 12px;
   line-height: 1.55;
-  color: #5f7185;
+  color: var(--os-color-text-muted);
 }
 
 .optionsGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
   gap: 10px;
   margin-top: 10px;
 }
@@ -292,11 +296,11 @@
   gap: 3px;
   margin-top: 6px;
   font-size: 12px;
-  color: #526477;
+  color: var(--os-color-text-muted);
 }
 
 .warningText {
-  color: #8f2115;
+  color: var(--os-color-danger);
 }
 
 .uploadRow {
@@ -322,19 +326,21 @@
   font: inherit;
   border-radius: 6px;
   cursor: pointer;
-  border: 1px solid #c9d6e4;
-  background: #f8fbfe;
-  color: #17212b;
+  border: 1px solid var(--os-color-border-strong);
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
 }
 
 .referenceAssetSelected {
-  border-color: #1f62c7;
-  background: #eef5ff;
+  border-color: var(--os-color-accent);
+  background: var(--os-color-info-bg);
 }
 
 .referenceAsset:disabled,
 .referenceAssetSelected:disabled {
-  opacity: 0.55;
+  color: var(--os-color-text-muted);
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border);
   cursor: not-allowed;
 }
 
@@ -345,7 +351,7 @@
 
 .referenceAssetMeta {
   font-size: 11px;
-  color: #5f7185;
+  color: var(--os-color-text-muted);
   word-break: break-all;
 }
 
@@ -361,9 +367,9 @@
   gap: 2px 8px;
   align-items: center;
   padding: 6px 8px;
-  border: 1px dashed #b8c6d6;
+  border: 1px dashed var(--os-color-border-strong);
   border-radius: 6px;
-  background: #fbfdff;
+  background: var(--os-color-surface);
 }
 
 .referenceChip .referenceAssetMeta {
@@ -379,7 +385,7 @@
   margin: 8px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: #5f7185;
+  color: var(--os-color-text-muted);
 }
 
 .taskList {
@@ -395,21 +401,21 @@
   padding: 9px 10px;
   text-align: left;
   font: inherit;
-  border: 1px solid #d6e0ea;
+  border: 1px solid var(--os-color-border);
   border-radius: 7px;
-  background: #fbfdff;
+  background: var(--os-color-surface);
   cursor: pointer;
 }
 
 .taskItemSelected {
-  border-color: #1f62c7;
-  background: #eef5ff;
+  border-color: var(--os-color-accent);
+  background: var(--os-color-info-bg);
 }
 
 .taskPrompt {
   font-size: 13px;
   font-weight: 600;
-  color: #17212b;
+  color: var(--os-color-text);
   overflow-wrap: anywhere;
 }
 
@@ -419,19 +425,19 @@
   align-items: center;
   gap: 4px 10px;
   font-size: 11px;
-  color: #5f7185;
+  color: var(--os-color-text-muted);
 }
 
 .detailBlock {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid #e3ebf2;
+  border-top: 1px solid var(--os-color-border);
 }
 
 .detailBlock h3 {
   margin: 0 0 8px;
   font-size: 13px;
-  color: #17212b;
+  color: var(--os-color-text);
 }
 
 .snapshotPrompt {
@@ -439,8 +445,8 @@
   padding: 8px 10px;
   font-size: 13px;
   line-height: 1.6;
-  background: #f8fbfe;
-  border: 1px solid #e3ebf2;
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
   border-radius: 6px;
   overflow-wrap: anywhere;
 }
@@ -454,8 +460,8 @@
 .snapshotRef {
   padding: 2px 7px;
   font-size: 11px;
-  background: #eef5ff;
-  border: 1px solid #b9d1f2;
+  background: var(--os-color-info-bg);
+  border: 1px solid var(--os-color-info-border);
   border-radius: 999px;
   word-break: break-all;
 }
@@ -471,14 +477,14 @@
 .kvGrid dt,
 .usageGrid dt {
   font-size: 11px;
-  color: #5f7185;
+  color: var(--os-color-text-muted);
 }
 
 .kvGrid dd,
 .usageGrid dd {
   margin: 2px 0 0;
   font-size: 12px;
-  color: #17212b;
+  color: var(--os-color-text);
   overflow-wrap: anywhere;
 }
 
@@ -490,10 +496,10 @@
   padding: 10px;
   font-size: 12px;
   line-height: 1.55;
-  background: #f8fbfe;
-  border: 1px dashed #c9d6e4;
+  background: var(--os-color-surface);
+  border: 1px dashed var(--os-color-border-strong);
   border-radius: 8px;
-  color: #44546a;
+  color: var(--os-color-text-muted);
 }
 
 .actionRow p {
@@ -513,9 +519,9 @@
 .artifactCard {
   min-width: 0;
   padding: 10px;
-  border: 1px solid #d6e0ea;
+  border: 1px solid var(--os-color-border);
   border-radius: 8px;
-  background: #fbfdff;
+  background: var(--os-color-surface);
 }
 
 .artifactHeader {
@@ -531,14 +537,21 @@
 .artifactMeta {
   margin: 3px 0;
   font-size: 12px;
-  color: #44546a;
+  color: var(--os-color-text-muted);
   overflow-wrap: anywhere;
 }
 
 .mono {
   margin: 3px 0 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--os-font-sans);
+  overflow-wrap: anywhere;
   font-size: 11px;
-  color: #526477;
+  color: var(--os-color-text-muted);
   word-break: break-all;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--os-color-text-muted);
+  opacity: 1;
 }

@@ -1,5 +1,5 @@
-import { mediaGrant, mediaTool } from './media-tools.ts'
-import { useEffect, useState } from 'react'
+import { mediaGrant, mediaTool, hypitPermission } from './media-tools.ts'
+import { useEffect, useState, useEffectEvent } from 'react'
 import { createGrant, listGrants, revokeGrant } from './assistant-api.ts'
 import { ASSISTANT_TOOL_OPTIONS, type AssistantGrant } from './assistant-types.ts'
 
@@ -45,9 +45,10 @@ function useGrantForm(canvasId: string, nodeIds: readonly string[]) {
   const [token, setToken] = useState<GrantToken | null>(null)
   const [notice, setNotice] = useState<GrantNotice>(null)
 
+  const initialNodes = useEffectEvent(() => setSelectedNodes([...nodeIds]))
   useEffect(() => {
     setSelectedTools(['get_canvas_summary'])
-    setSelectedNodes([...nodeIds])
+    initialNodes()
     setToken(null)
     setNotice(null)
     // 仅在切换画布时重置授权范围表单。
@@ -61,7 +62,8 @@ function useGrantForm(canvasId: string, nodeIds: readonly string[]) {
     setToken,
     setNotice,
     toggleTool: (name: string) => {
-      if (name === 'analyze_video' && !selectedTools.includes(name)) setSelectedNodes([])
+      if ((name === 'analyze_video' || hypitPermission(name)) && !selectedTools.includes(name))
+        setSelectedNodes([])
       setSelectedTools((previous) =>
         toggle(
           previous.filter((item) => !!mediaTool(item) === !!mediaTool(name)),
@@ -92,6 +94,8 @@ function useGrantRecords(
     void listGrants(workspaceId, canvasId).then((result) => {
       if (!active) return
       if (!result.ok) {
+        setGrants([])
+        onGrantsChange([])
         reportNotice(errorNotice('授权', result.error.message, result.error.code))
         return
       }
@@ -106,10 +110,9 @@ function useGrantRecords(
   async function refreshGrants(): Promise<void> {
     if (!canvasId) return
     const result = await listGrants(workspaceId, canvasId)
-    if (result.ok) {
-      setGrants(result.value)
-      onGrantsChange(result.value)
-    }
+    const updated = result.ok ? result.value : []
+    setGrants(updated)
+    onGrantsChange(updated)
   }
 
   return { grants, refreshGrants }
