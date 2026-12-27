@@ -64,6 +64,20 @@ export function workClock(source: PreviewSourceInfo): CalibrationClock {
   }
 }
 
+// 仅供已校验的原件。与 FFmpeg -noautorotate 一致，工作坐标采用编码方向。
+export function pictureClock(source: PreviewSourceInfo) {
+  const { codedWidth, codedHeight, rotation, width, height } = source
+  const swapped = rotation === 90 || rotation === 270
+  if (
+    ![0, 90, 180, 270].includes(rotation) ||
+    width !== (swapped ? codedHeight : codedWidth) ||
+    height !== (swapped ? codedWidth : codedHeight)
+  )
+    throw Error('无法核实原片显示方向')
+  const clock = workClock({ ...source, width: codedWidth, height: codedHeight, firstPts: 0, rotation: 0 })
+  return { ...clock, rotation, displayWidth: width, displayHeight: height }
+}
+
 export function calibrationOf(marks: Marks[], cuts: number[]) {
   const calibration = marks.toSorted((a, b) => a.frame - b.frame)
   if (

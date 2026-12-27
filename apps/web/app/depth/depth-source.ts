@@ -1,8 +1,9 @@
+import { presentationClock } from './depth-presentation.ts'
 import { fetchVideoAssets, fetchVideoReadGrant } from '../../lib/video-generation-client.ts'
 import { ensurePreviewProxy, previewBasePath, releasePreviewLease } from '../../lib/preview-client.ts'
 import { fetchModelCapabilities, modelSettingsBase } from '../../lib/model-settings-client.ts'
 import { sha256OfBlob } from '../../lib/upload-stream.ts'
-import { workClock, usableProfile } from './depth-calibration.ts'
+import { pictureClock, usableProfile } from './depth-calibration.ts'
 
 export type DepthSource = { workspaceId: string; projectId: string; assetId: string; versionId: string }
 
@@ -26,7 +27,7 @@ export async function currentVersion(s: DepthSource) {
   return asset
 }
 
-async function probe(s: DepthSource) {
+async function probe(s: DepthSource, blob: Blob) {
   const base = previewBasePath(s.workspaceId, 'ic', s.projectId)
   const { preview } = await ensurePreviewProxy(base, s.assetId, s.versionId)
   if (
@@ -37,7 +38,9 @@ async function probe(s: DepthSource) {
     throw Error('预览源版本不一致，请刷新素材')
   if (preview.lease?.id)
     void releasePreviewLease(base, s.assetId, s.versionId, preview.lease.id).catch(() => undefined)
-  return workClock(preview.source)
+  // 服务端 setpts=PTS-STARTPTS。工作帧从零开始，浏览器定位时加回原始起点。
+  const clock = pictureClock(preview.source)
+  return { clock, timing: await presentationClock(blob, preview.source) }
 }
 
 async function previewAddress(s: DepthSource) {
@@ -94,8 +97,8 @@ export async function loadOriginal(s: DepthSource, signal: AbortSignal, file?: F
   if (blob.size !== asset.byteSize || (await sha256OfBlob(blob)) !== asset.sha256)
     throw Error('文件与锁定版本的长度或摘要不符')
   signal.throwIfAborted()
-  const clock = await probe(s)
+  const { clock, timing } = await probe(s, blob)
   signal.throwIfAborted()
-  return { blob, clock, digest: asset.sha256 }
+  return { blob, clock, timing, digest: asset.sha256 }
 }
 export type Original = Awaited<ReturnType<typeof loadOriginal>>

@@ -219,8 +219,11 @@ function CalibrationEditor(props: EditorProps) {
   return (
     <>
       <p>
-        原片 {c.sourceWidth} × {c.sourceHeight} → 工作片 {c.width} × {c.height}（长边最多 1440，向下取偶）。从
-        0 起每秒 30 帧，按帧号 ÷ 30 定位原片，浏览器定位为预览，最终帧由服务端按原片时间戳确定。
+        {c.rotation ? '按原片编码方向选点，画面与播放器显示方向不同。' : ''}原片 {c.sourceWidth} ×{' '}
+        {c.sourceHeight} → 工作片 {c.width} × {c.height}（长边最多 1440，向下取偶）。从 0 起每秒 30 帧。
+        {original.timing.index
+          ? '按原片呈现时间表定位工作帧。'
+          : '按原片时基预览，最终帧由服务端按原片时间戳确定。'}
       </p>
       <p>至少选择两个不同帧。依次点选近景主体、远景背景，两点不能重合。切点标记新镜头首帧。</p>
       <DepthPicture
