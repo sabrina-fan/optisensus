@@ -18,6 +18,8 @@ type VoiceInput = {
   mode: BookTranscriptionMode
 }
 
+type AutoVoiceInput = Omit<VoiceInput, 'mode'>
+
 // 仅在确认终态后推进。轮次随工作室持久化，不能随临时缓存淘汰。
 type VoiceState = StudioState & { speechAttempts?: Record<string, number> }
 
@@ -25,6 +27,10 @@ function cachedAlignment(bytes: Buffer, requestKey: string): TimelineLike | null
   const { checksum, ...timeline } = JSON.parse(bytes.toString('utf8')) as VoiceTimeline & { checksum: string }
   if (checksum !== casKeyOf(requestKey, [JSON.stringify(timeline)])) return null
   return alignmentTimeline(timeline)
+}
+
+export function autoTimelineFor(input: AutoVoiceInput): Promise<TimelineLike> {
+  return timelineFor({ ...input, mode: 'auto' })
 }
 
 export async function timelineFor(input: VoiceInput): Promise<TimelineLike> {

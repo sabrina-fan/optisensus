@@ -41,6 +41,31 @@ function firstDeclared(fields: Record<string, unknown>, names: readonly string[]
   return names.find((name) => Object.hasOwn(fields, name))
 }
 
+function baseParameters(
+  fields: Record<string, unknown>,
+  mode: BookTranscriptionMode,
+): Record<string, unknown> {
+  return {
+    ...(fields.language ? { language: 'zh' } : {}),
+    ...(fields.punctuation ? { punctuation: true } : {}),
+    ...(Object.hasOwn(fields, 'beam_size') ? { beam_size: mode === 'auto' ? 4 : 5 } : {}),
+    ...(Object.hasOwn(fields, 'vad_filter') ? { vad_filter: true } : {}),
+    ...(Object.hasOwn(fields, 'word_timestamps') ? { word_timestamps: true } : {}),
+  }
+}
+
+function vocabularyParameters(
+  fields: Record<string, unknown>,
+  vocabulary: string | null,
+): Record<string, unknown> {
+  if (vocabulary === null) return {}
+  const promptField = firstDeclared(fields, VOCABULARY_FIELDS)
+  return {
+    ...(promptField === undefined ? {} : { [promptField]: vocabulary }),
+    ...(Object.hasOwn(fields, 'condition_on_previous_text') ? { condition_on_previous_text: false } : {}),
+  }
+}
+
 export function bookTranscriptionParameters(
   profile: ModelCapabilityView,
   defaults: Record<string, unknown>,
@@ -48,18 +73,10 @@ export function bookTranscriptionParameters(
 ): BookTranscriptionParameters | undefined {
   const fields = profile.parameters
   const vocabulary = bookTranscriptionVocabulary(policy.mode, policy.title)
-  const parameters: Record<string, unknown> = {
-    ...(fields.language ? { language: 'zh' } : {}),
-    ...(fields.punctuation ? { punctuation: true } : {}),
+  const parameters = {
+    ...baseParameters(fields, policy.mode),
+    ...vocabularyParameters(fields, vocabulary),
   }
-  if (vocabulary !== null) {
-    const promptField = firstDeclared(fields, VOCABULARY_FIELDS)
-    if (promptField !== undefined) parameters[promptField] = vocabulary
-    if (Object.hasOwn(fields, 'condition_on_previous_text')) parameters.condition_on_previous_text = false
-  }
-  if (Object.hasOwn(fields, 'beam_size')) parameters.beam_size = policy.mode === 'auto' ? 4 : 5
-  if (Object.hasOwn(fields, 'vad_filter')) parameters.vad_filter = true
-  if (Object.hasOwn(fields, 'word_timestamps')) parameters.word_timestamps = true
   const normalized = validateSelectionParameters(profile, { ...parameters, ...defaults })
   return normalized === undefined ? undefined : { parameters: normalized, vocabulary }
 }

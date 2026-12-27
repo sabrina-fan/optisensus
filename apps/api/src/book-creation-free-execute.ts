@@ -25,7 +25,7 @@ import {
 import type { CreationContext } from './book-creation-planner.js'
 import { freeModelSnapshot } from './book-creation-support.js'
 import { verifiedSourceAudio } from './book-studio-finalize-support.js'
-import { timelineFor } from './book-studio-voice.js'
+import { autoTimelineFor } from './book-studio-voice.js'
 import { lockableAudio, buildLockedDraft } from './book-studio-transition-rules.js'
 
 function recordOf(value: unknown): Record<string, unknown> | null {
@@ -305,15 +305,7 @@ async function prepareFreeRender(ctx: CreationContext, run: CreationRunRecord): 
   let stage = 'lock'
   try {
     const audio = lockableAudio(source)
-    const timeline = await timelineFor({
-      runtime,
-      store,
-      scope,
-      loaded: current,
-      draft: source,
-      audio,
-      mode: 'auto',
-    })
+    const timeline = await autoTimelineFor({ runtime, store, scope, loaded: current, draft: source, audio })
     // Keep the existing approval intact until this creation succeeds.
     const draft = buildLockedDraft(source, audio, timeline, new Date())
     stage = 'audio'
