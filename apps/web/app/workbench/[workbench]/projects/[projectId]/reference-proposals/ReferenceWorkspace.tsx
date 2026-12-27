@@ -130,7 +130,7 @@ export function ReferenceWorkspace({
       state.selectedProposal.matchesCurrentSource &&
       (state.selectedProposal.kind === 'layouts' || state.selectedAnalysis) ? (
         <a
-          className="os-button os-button--primary"
+          className={`os-button os-button--primary ${styles.handoff}`}
           data-testid="reference-to-sample"
           href={`/workbench/cy/projects/${encodeURIComponent(projectId)}/edit-approvals?${new URLSearchParams({ workspaceId, proposalId: state.selectedProposal.proposalId, revision: String(state.selectedProposal.revision) })}`}
         >

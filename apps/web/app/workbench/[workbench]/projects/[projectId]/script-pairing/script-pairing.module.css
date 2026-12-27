@@ -3,6 +3,8 @@
 }
 
 .page {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   margin-top: 22px;
   display: grid;
   gap: 16px;
@@ -69,12 +71,12 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--os-color-accent-soft);
   color: var(--os-color-accent-soft-text);
   font-size: 11.5px;
   font-weight: 700;
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .warnBadge {
@@ -82,13 +84,13 @@
   display: inline-flex;
   align-items: center;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: 12px;
   border: 1px solid var(--os-color-warning-border);
   background: var(--os-color-warning-bg);
   color: var(--os-color-warning);
   font-size: 11.5px;
   font-weight: 700;
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .mutedBadge {
@@ -96,12 +98,12 @@
   display: inline-flex;
   align-items: center;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--os-color-surface-muted);
   color: var(--os-color-text-muted);
   font-size: 11.5px;
   font-weight: 700;
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .note,
@@ -247,6 +249,7 @@
 
 .videoCard,
 .scriptItem {
+  grid-template-columns: minmax(0, 1fr);
   padding: 14px 16px;
   display: grid;
   gap: 12px;
@@ -431,5 +434,14 @@
   .topGrid,
   .uploadGrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .scriptRename {
+    grid-template-columns: 1fr auto;
+  }
+  .scriptRename input {
+    grid-column: 1 / -1;
   }
 }

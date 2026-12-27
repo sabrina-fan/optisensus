@@ -47,6 +47,7 @@ function FrameCheck({
       <input
         type="checkbox"
         data-testid="edit-frame-toggle"
+        aria-label={`选择此关键帧 · 帧 ${frame.index + 1}`}
         data-index={String(frame.index)}
         checked={checked}
         disabled={disabled}
@@ -135,7 +136,7 @@ function FrameGrid({
           frame={frame}
           candidate={candidate}
           checked={selected.includes(frame.index)}
-          disabled={disabled}
+          disabled={disabled || (selected.length >= 3 && !selected.includes(frame.index))}
           onToggle={onToggle}
         />
       ))}
