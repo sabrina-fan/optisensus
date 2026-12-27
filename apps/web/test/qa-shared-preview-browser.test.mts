@@ -1,4 +1,6 @@
+import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
+import { setImmediate } from 'node:timers/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -33,6 +35,20 @@ async function launchWebkit(): Promise<Browser> {
     return webkit.launch({ headless: true, executablePath })
   }
 }
+
+test('预览测试数据库启动失败时释放全部回环监听', async () => {
+  const listeners = () => process.getActiveResourcesInfo().filter((kind) => kind === 'TCPServerWrap').length
+  const initial = listeners()
+  const failure = new Error('synthetic_database_unavailable')
+  await assert.rejects(
+    startPreviewWebServices(async () => {
+      throw failure
+    }),
+    failure,
+  )
+  await setImmediate()
+  assert.equal(listeners(), initial)
+})
 
 const windows = process.env.QA_SHARED_WINDOWS === '1'
 const engines = windows ? 'Windows Chrome 与 Edge' : 'Chromium 与 WebKit'

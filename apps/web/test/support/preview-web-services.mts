@@ -306,14 +306,16 @@ type PlatformStack = {
   gateway: PlatformGateway
 }
 
-async function startPlatformStack(): Promise<PlatformStack> {
+async function startPlatformStack(parts: CloseParts): Promise<PlatformStack> {
   const platform = await startAssetsPlatformStub({
     ...identity,
     environment: 'test',
     publicKey: keyPair.publicKey,
     partSizeBytes: 8,
   })
+  parts.platform = platform
   const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
+  parts.simulator = simulator
   const gateway = await startPlatformGateway({
     routes: [
       { prefix: '/v3/', target: simulator.url },
@@ -321,19 +323,23 @@ async function startPlatformStack(): Promise<PlatformStack> {
     ],
     fallback: platform.url,
   })
+  parts.gateway = gateway
   return { platform, simulator, gateway }
 }
 
-export async function startPreviewWebServices(): Promise<PreviewWebServices> {
+export async function startPreviewWebServices(
+  startDatabase = startTestPostgres,
+): Promise<PreviewWebServices> {
   await mkdir(screenshotDir, { recursive: true })
   const proxyBytes = await generateProxyBytes()
   const sourceBytes = syntheticSourceBytes()
-  const { platform, simulator, gateway } = await startPlatformStack()
-  const cacheDir = await mkdtemp(join(tmpdir(), 'optisensus-preview-web-'))
-  const container = await startTestPostgres()
-  let api: Started | undefined
-  let web: Started | undefined
+  const parts: CloseParts = {}
   try {
+    const { platform, simulator, gateway } = await startPlatformStack(parts)
+    const cacheDir = await mkdtemp(join(tmpdir(), 'optisensus-preview-web-'))
+    parts.cacheDir = cacheDir
+    const container = await startDatabase()
+    parts.container = container
     const passwords: RolePasswords = createRolePasswords()
     const space = await provisionTestSpace({
       adminUrl: container.adminUrl,
@@ -342,8 +348,10 @@ export async function startPreviewWebServices(): Promise<PreviewWebServices> {
       batch: syntheticBatch('sh002web'),
     })
     const webPort = await freePort()
-    api = await startApi(space, gateway.url, webPort, cacheDir)
-    web = await startWeb(webPort, api.base)
+    const api = await startApi(space, gateway.url, webPort, cacheDir)
+    parts.api = api
+    const web = await startWeb(webPort, api.base)
+    parts.web = web
     const email = 'web-sh-002-owner@example.test'
     const account = await createSessionAccount(api.base, email, 'SH-002 预览用户')
     const workspaceId = await createWorkspace(api.base, email, 'SH-002 预览空间')
@@ -370,11 +378,11 @@ export async function startPreviewWebServices(): Promise<PreviewWebServices> {
       close: async () => {
         if (closed) return
         closed = true
-        await closeParts({ web, api, gateway, simulator, platform, container, cacheDir })
+        await closeParts(parts)
       },
     }
   } catch (error) {
-    await closeParts({ web, api, gateway, simulator, platform, container, cacheDir })
+    await closeParts(parts)
     throw error
   }
 }
