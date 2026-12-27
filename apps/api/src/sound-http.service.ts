@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import type { AssetRecord, VersionLinkRecord } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
+import { EditorDeliveryDatabaseService } from './editor-delivery-database.service.js'
 import { SoundContextService } from './sound-context.service.js'
 import { SoundError } from './sound/errors.js'
 import type { SoundHttpScope, SoundRoute } from './sound-http-support.js'
@@ -164,6 +165,7 @@ function saveAuditSummary(snapshot: SoundSnapshot, revision: number): Record<str
 @Injectable()
 export class SoundHttpService {
   constructor(
+    @Inject(EditorDeliveryDatabaseService) private readonly delivery: EditorDeliveryDatabaseService,
     @Inject(SoundContextService) private readonly context: SoundContextService,
     @Inject(SoundRenderService) private readonly renders: SoundRenderService,
     @Inject(SoundPlatformService) private readonly platform: SoundPlatformService,
@@ -176,6 +178,12 @@ export class SoundHttpService {
     const caller = this.platform.callerOf(scope)
     const views: SoundExportView[] = []
     for (const record of records) {
+      try {
+        await this.renders.authorizeExport(scope, record)
+      } catch (error) {
+        if (error instanceof SoundError && error.code === 'SOUND_ASSET_UNAVAILABLE') continue
+        throw error
+      }
       const playback = await this.platform.playback(caller, record.outputVersionId)
       views.push(soundExportViewOf(record, playback))
     }
@@ -202,20 +210,36 @@ export class SoundHttpService {
       editor: editorInfoOf(editor),
       revisions: revisions.map((record) => record.summary),
       active,
-      plan: await this.effectivePlanOf(editor, activeRecord),
+      plan: await this.effectivePlanOf(scope, editor, activeRecord),
       planEditorRevision: editor?.revision ?? null,
       exporter: 'server-ffmpeg',
       exports,
     }
   }
 
+  private async timelineOf(scope: SoundHttpScope, snapshot: import('./editor/types.js').EditorSnapshot) {
+    const timeline = editorTimelineOf(snapshot)
+    const db = await this.delivery.store()
+    const handoff = await db.findHandoffByTarget(soundScopeOf(scope), scope.projectId)
+    if (handoff?.sourceKind === 'book-draft' && handoff.metadata.bookShotEnds !== undefined) {
+      if (
+        handoff.sourceAsset.assetId !== timeline.assetId ||
+        handoff.sourceAsset.versionId !== timeline.versionId
+      )
+        throw new SoundError('SOUND_INPUT_MISMATCH', '图书成片来源已变化')
+      timeline.bookShotEnds = handoff.metadata.bookShotEnds
+    }
+    return timeline
+  }
+
   private async effectivePlanOf(
+    scope: SoundHttpScope,
     editor: { revision: number; snapshot: import('./editor/types.js').EditorSnapshot } | null,
     active: SoundRevisionRecord | null,
   ): Promise<SoundSnapshot | null> {
     if (editor === null) return null
     if (active !== null && active.editorRevision === editor.revision) return active.snapshot
-    const timeline = editorTimelineOf(editor.snapshot)
+    const timeline = await this.timelineOf(scope, editor.snapshot)
     return buildSoundSnapshot({
       editorRevision: editor.revision,
       timeline,
@@ -238,6 +262,7 @@ export class SoundHttpService {
       const store = await this.context.store()
       const record = await store.findRevision(soundScopeOf(scope), revision)
       if (!record) throw new SoundError('SOUND_REVISION_NOT_FOUND', '音效修订不存在或无权访问')
+      await this.renders.authorizeInputs(scope, record)
       const exports = (await store.listExports(soundScopeOf(scope))).filter(
         (entry) => entry.revisionId === record.id,
       )
@@ -269,7 +294,7 @@ export class SoundHttpService {
     assertRevisionBasis(current, input.expectedRevision)
     const assets = await this.context.assetStore()
     const resolved = await resolveExternal(assets, scope, input.externalSounds)
-    const timeline = editorTimelineOf(editor.snapshot)
+    const timeline = await this.timelineOf(scope, editor.snapshot)
     const { snapshot } = buildSoundSnapshot({
       editorRevision: editor.revision,
       timeline,
@@ -340,6 +365,7 @@ export class SoundHttpService {
       const store = await this.context.store()
       const record = await store.findExport(soundScopeOf(scope), id)
       if (!record) throw new SoundError('SOUND_EXPORT_NOT_FOUND', '混音导出不存在或无权访问')
+      await this.renders.authorizeExport(scope, record)
       const playback = await this.platform.playback(this.platform.callerOf(scope), record.outputVersionId)
       return { status: 200, body: { status: 'ok', soundExport: soundExportViewOf(record, playback) } }
     })

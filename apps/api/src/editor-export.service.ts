@@ -1,3 +1,7 @@
+import { SoundError } from './sound/errors.js'
+import { SoundDatabaseService } from './sound-database.service.js'
+import { SoundRenderService } from './sound-render.service.js'
+import { bindBookSound, frozenBookSound } from './editor-delivery/book-audio.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
@@ -38,6 +42,9 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
 @Injectable()
 export class EditorExportService {
   private readonly guard = new AccessGuard()
+
+  @Inject(SoundDatabaseService) private readonly sounds!: SoundDatabaseService
+  @Inject(SoundRenderService) private readonly mixes!: SoundRenderService
 
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
@@ -115,6 +122,8 @@ export class EditorExportService {
     const store = await this.database.store()
     const handoff = await store.findHandoffByTarget(handoffScopeOf(scope), scope.projectId)
     const record = newExportRecord(scope, target, new Date().toISOString())
+    if (handoff?.sourceKind === 'book-draft')
+      await bindBookSound(await this.sounds.store(), deliveryScopeOf(scope), record, handoff)
     await store.createExport(record)
     const deps = this.itemDepsOf(scope, store)
     const sourceTask = sourceTaskOf(handoff)
@@ -222,6 +231,7 @@ export class EditorExportService {
     ) {
       throw new EditorDeliveryError('EXPORT_ITEM_NOT_READY')
     }
+    if (item.kind === 'video') await this.authorizeBookAudio(scope, record)
     const bytes = await this.platform.downloadExport(this.callerOf(scope), item.platformVersionId)
     if (bytes.length !== item.byteSize || sha256Of(bytes) !== item.sha256) {
       throw new EditorDeliveryError('EXPORT_DOWNLOAD_FAILED')
@@ -237,6 +247,16 @@ export class EditorExportService {
       body: bytes,
       contentType: item.contentType,
       headers: downloadHeadersOf(item),
+    }
+  }
+
+  private async authorizeBookAudio(scope: DeliveryServiceScope, record: ExportRecord) {
+    if (record.snapshot.bookSound === undefined) return
+    const sound = await frozenBookSound(await this.sounds.store(), deliveryScopeOf(scope), record)
+    try {
+      await this.mixes.authorizeInputs(scope, sound)
+    } catch {
+      throw new EditorDeliveryError('EXPORT_ASSET_MISSING')
     }
   }
 
@@ -256,6 +276,16 @@ export class EditorExportService {
   private itemDepsOf(scope: DeliveryServiceScope, store: EditorDeliveryStore): ExportItemDeps {
     return {
       store,
+      renderBookMix: async (record) => {
+        const revision = await frozenBookSound(await this.sounds.store(), deliveryScopeOf(scope), record)
+        try {
+          return (await this.mixes.renderMix(scope, revision)).outputBytes
+        } catch (error) {
+          if (error instanceof SoundError && error.code === 'SOUND_ASSET_UNAVAILABLE')
+            throw new EditorDeliveryError('EXPORT_ASSET_MISSING')
+          throw error
+        }
+      },
       platform: this.platform,
       scope: deliveryScopeOf(scope),
       caller: this.callerOf(scope),

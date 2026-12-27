@@ -93,6 +93,7 @@ function metadataOf(value: unknown): HandoffMetadata {
       coverPage: book.coverPage,
     }
   }
+  readBookTiming(raw, metadata)
   return metadata
 }
 
@@ -237,4 +238,16 @@ const KIND_ORDER: Readonly<Record<ExportItemKind, number>> = { video: 0, subtitl
 
 function byKindOrder(left: ExportItemRecord, right: ExportItemRecord): number {
   return KIND_ORDER[left.kind] - KIND_ORDER[right.kind]
+}
+
+function readBookTiming(raw: Row, metadata: HandoffMetadata) {
+  if (raw.bookShotEnds !== undefined) {
+    if (
+      raw.module !== 'book-draft' ||
+      !Array.isArray(raw.bookShotEnds) ||
+      !raw.bookShotEnds.every((end: unknown): end is number => Number.isSafeInteger(end))
+    )
+      missing('metadataJson.bookShotEnds')
+    metadata.bookShotEnds = raw.bookShotEnds
+  }
 }

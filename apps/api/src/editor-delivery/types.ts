@@ -27,6 +27,7 @@ export type BookHandoffMetadata = {
 }
 
 export type HandoffMetadata = {
+  bookShotEnds?: number[]
   module: HandoffSourceKind
   book?: BookHandoffMetadata
 }
@@ -77,7 +78,7 @@ export type ExportRecord = {
   workbench: 'cy'
   projectId: string
   revision: number
-  snapshot: EditorSnapshot
+  snapshot: EditorSnapshot & { bookSound?: { revision: number; id: string; planDigest: string } }
   summary: EditorRevisionSummary
   createdByUserId: string
   createdAt: string

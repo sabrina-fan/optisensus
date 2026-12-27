@@ -130,8 +130,18 @@ function validTimelineMotion(value: Record<string, unknown>): boolean {
   )
 }
 
+function validShotEnds(ends: unknown, frames: unknown): ends is number[] {
+  return (
+    Array.isArray(ends) &&
+    ends.length > 0 &&
+    ends.at(-1) === frames &&
+    ends.every((end, i) => Number.isSafeInteger(end) && end > (i === 0 ? 0 : ends[i - 1]))
+  )
+}
+
 export function validTimeline(value: unknown): value is SoundTimeline {
   if (!isRecord(value)) return false
+  if (value.bookShotEnds !== undefined && !validShotEnds(value.bookShotEnds, value.frameCount)) return false
   return validTimelineIdentity(value) && validTimelineAsset(value) && validTimelineMotion(value)
 }
 

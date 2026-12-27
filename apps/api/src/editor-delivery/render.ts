@@ -12,6 +12,7 @@ import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from
 import { buildRenderArgs } from './render-plan.ts'
 
 export type ProjectVideoRenderInput = {
+  mix?: Buffer | undefined
   snapshot: EditorSnapshot
   assets: ReadonlyMap<string, Buffer>
 }
@@ -39,11 +40,15 @@ async function writeInputFiles(
   scratch: SandboxScratch,
   snapshot: EditorSnapshot,
   assets: ReadonlyMap<string, Buffer>,
+  mix?: Buffer,
 ): Promise<{ sourcePath: string; replacementPaths: string[] }> {
   const source = snapshot.source.asset
-  const sourceBytes = assets.get(editorAssetKey(source.assetId, source.versionId))
+  const sourceBytes = mix ?? assets.get(editorAssetKey(source.assetId, source.versionId))
   if (!sourceBytes) throw new Error('源素材字节缺失')
-  const sourcePath = join(scratch.inputDir, `source.${extensionOf(source.fileName, 'video')}`)
+  const sourcePath = join(
+    scratch.inputDir,
+    mix ? 'book-mix.mp4' : `source.${extensionOf(source.fileName, 'video')}`,
+  )
   await writeFile(sourcePath, sourceBytes, { mode: 0o444 })
   const replacementPaths: string[] = []
   for (const [index, replacement] of snapshot.replacements.entries()) {
@@ -82,7 +87,7 @@ async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRende
   const env = sandboxEnv(scratch)
   const tools = resolveTools(undefined)
   const job = createSandboxJob(scratch)
-  const { sourcePath, replacementPaths } = await writeInputFiles(scratch, snapshot, input.assets)
+  const { sourcePath, replacementPaths } = await writeInputFiles(scratch, snapshot, input.assets, input.mix)
   const sourceProbe = await probeMediaFile({
     path: sourcePath,
     job,
@@ -96,6 +101,7 @@ async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRende
   const args = buildRenderArgs({
     snapshot,
     sourcePath,
+    bookMix: !!input.mix,
     replacementPaths,
     hasAudio: sourceProbe.audio !== null,
     outputPath,
@@ -127,6 +133,12 @@ async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRende
 }
 
 export async function renderProjectVideo(input: ProjectVideoRenderInput): Promise<Buffer> {
+  if (
+    input.mix &&
+    input.snapshot.replacements.length === 0 &&
+    outputTimelineOf(input.snapshot).removedFrames === 0
+  )
+    return input.mix
   const scratch = await createSandboxScratch()
   try {
     return await renderInScratch(scratch, input)

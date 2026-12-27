@@ -30,6 +30,7 @@ export type AssetLoadDeps = {
 }
 
 export type ExportItemDeps = {
+  renderBookMix: (record: ExportRecord) => Promise<Buffer>
   store: EditorDeliveryStore
   platform: EditorDeliveryPlatformService
   scope: EditorDeliveryScope
@@ -213,11 +214,13 @@ async function buildItemBytes(
   record: ExportRecord,
   assets: ReadonlyMap<string, Buffer>,
   sourceTask: ProjectPackageMetadata['sourceTask'],
+  renderBookMix: ExportItemDeps['renderBookMix'],
 ): Promise<Buffer> {
   if (kind === 'subtitle') return buildSubtitleSrt(record.snapshot)
   try {
     if (kind === 'video') {
-      return await renderProjectVideo({ snapshot: record.snapshot, assets })
+      const mix = record.snapshot.bookSound === undefined ? undefined : await renderBookMix(record)
+      return await renderProjectVideo({ snapshot: record.snapshot, assets, mix })
     }
     return buildProjectPackage({
       snapshot: record.snapshot,
@@ -252,7 +255,7 @@ async function recordItemFailure(
 export async function runExportItem(deps: ExportItemDeps, ctx: ItemRunContext): Promise<ItemRunResult> {
   let bytes: Buffer
   try {
-    bytes = await buildItemBytes(ctx.item.kind, ctx.record, ctx.assets, ctx.sourceTask)
+    bytes = await buildItemBytes(ctx.item.kind, ctx.record, ctx.assets, ctx.sourceTask, deps.renderBookMix)
   } catch (error) {
     const failure =
       error instanceof EditorDeliveryError

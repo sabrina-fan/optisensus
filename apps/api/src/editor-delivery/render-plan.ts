@@ -5,6 +5,7 @@ export type RenderPlanInput = {
   snapshot: EditorSnapshot
   sourcePath: string
   replacementPaths: readonly string[]
+  bookMix?: boolean
   hasAudio: boolean
   outputPath: string
 }
@@ -158,23 +159,23 @@ export function buildRenderArgs(input: RenderPlanInput): string[] {
   const outputDuration = secondsOf(timeline.outputFrameCount, fps)
   const filters: string[] = []
   const videoOut = videoFilterChain(snapshot, timeline, filters)
-  filters.push(audioFilter(snapshot, input.hasAudio, timeline, filters))
+  // A verified mix already contains the entire picture and AAC track. Let both streams reach EOF.
+  const copy = input.bookMix && timeline.removedFrames === 0
+  if (!copy) filters.push(audioFilter(snapshot, input.hasAudio, timeline, filters))
   return [
     '-y',
     '-v',
     'error',
-    ...inputArgsOf('video', sourcePath, fps, sourceDuration),
+    ...(input.bookMix
+      ? ['-protocol_whitelist', 'file', '-i', sourcePath]
+      : inputArgsOf('video', sourcePath, fps, sourceDuration)),
     ...replacementInputs(input),
     '-filter_complex',
     filters.join(';'),
     '-map',
     `[${videoOut}]`,
     '-map',
-    '[aout]',
-    '-frames:v',
-    String(timeline.outputFrameCount),
-    '-t',
-    outputDuration,
+    ...(copy ? ['0:a:0'] : ['[aout]', '-frames:v', String(timeline.outputFrameCount), '-t', outputDuration]),
     '-r',
     String(fps),
     '-c:v',
@@ -186,13 +187,7 @@ export function buildRenderArgs(input: RenderPlanInput): string[] {
     '-threads',
     '1',
     '-c:a',
-    'aac',
-    '-b:a',
-    '128k',
-    '-ar',
-    '48000',
-    '-ac',
-    '2',
+    ...(copy ? ['copy'] : ['aac', '-b:a', '128k', '-ar', '48000', '-ac', '2']),
     '-movflags',
     '+faststart',
     outputPath,

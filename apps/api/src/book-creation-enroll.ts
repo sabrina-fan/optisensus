@@ -78,6 +78,20 @@ function editorRecordOf(input: {
   }
 }
 
+function bookTiming(draft: StudioDraft, exported: StudioExport) {
+  // Follow mode can retain the previous film's rhythm. Only use the actual rendered draft.
+  if (draft.revision !== exported.revision || !draft.scenes.length) return {}
+  const ends = draft.scenes.map((scene) => scene.to)
+  if (
+    ends.at(-1) !== exported.frames ||
+    !draft.scenes.every(
+      (s, i) => Number.isSafeInteger(s.to) && s.from === (i === 0 ? 0 : ends[i - 1]) && s.to > s.from,
+    )
+  )
+    throw new Error('图书分镜时间与成片不一致')
+  return { bookShotEnds: ends }
+}
+
 function handoffRecordOf(input: {
   context: HandoffContext
   handoffId: string
@@ -99,7 +113,7 @@ function handoffRecordOf(input: {
     sourceAsset: source,
     targetProjectId,
     targetProjectName: `${draft.title.slice(0, 197)} · 工程`.slice(0, 200),
-    metadata: { module: 'book-draft', book: { ...book } },
+    metadata: { module: 'book-draft', book: { ...book }, ...bookTiming(draft, exported) },
     createdByUserId: scope.userId,
     createdAt: now,
   }

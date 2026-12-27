@@ -67,8 +67,8 @@ function planInvalid(): never {
 function shotsOf(timeline: SoundTimeline, muted: ReadonlySet<number>): SoundShot[] {
   const length = Math.max(1, Math.round(timeline.fps))
   const shots: SoundShot[] = []
-  for (let start = 0, index = 0; start < timeline.frameCount; start += length, index++) {
-    const toFrame = Math.min(start + length, timeline.frameCount)
+  for (let start = 0, index = 0; start < timeline.frameCount; index++) {
+    const toFrame = timeline.bookShotEnds?.[index] ?? Math.min(start + length, timeline.frameCount)
     shots.push({
       index,
       fromFrame: start,
@@ -77,6 +77,7 @@ function shotsOf(timeline: SoundTimeline, muted: ReadonlySet<number>): SoundShot
       endSeconds: round6(toFrame / timeline.fps),
       muted: muted.has(index),
     })
+    start = toFrame
   }
   return shots
 }
@@ -329,7 +330,7 @@ export function derive(input: BuildSoundSnapshotInput): SoundPlanPayload {
 
 function shotCountOf(timeline: SoundTimeline): number {
   const length = Math.max(1, Math.round(timeline.fps))
-  return Math.ceil(timeline.frameCount / length)
+  return timeline.bookShotEnds?.length ?? Math.ceil(timeline.frameCount / length)
 }
 
 function validateExternalEnvelope(externalSounds: unknown): void {

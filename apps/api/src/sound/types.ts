@@ -10,6 +10,7 @@ export type SoundScope = {
 }
 
 export type SoundTimeline = {
+  bookShotEnds?: number[]
   assetId: string
   versionId: string
   name: string
