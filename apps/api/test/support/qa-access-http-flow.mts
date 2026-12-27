@@ -10,6 +10,7 @@ import {
   jobBody,
   sha256Hex,
   usage,
+  waitForStudioExpiry,
   waitTerminal,
 } from './frame-studio-http-helpers.mts'
 import { projectForbiddenBody } from './permissions-http-flow.mts'
@@ -312,20 +313,16 @@ async function assertDeniedAfterMultiRevocation(
   }
 }
 
-async function waitPastExpiry(expiresAtMs: number): Promise<void> {
-  const waitMs = expiresAtMs - Date.now() + 80
-  if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs))
-}
-
 async function assertMultiRevocation(entry: ScopeEntry, multi: MultiStudioScenario): Promise<void> {
   const { sc, jobId, job } = entry
   const cookie = sc.group.account.cookie
   const base = jobBase(sc, jobId)
   const issued = await request(cookie, 'POST', `${base}/preview-links`)
   assert.equal(issued.status, 200, issued.text)
-  const link = (issued.body as { link: { token: string; expiresAt: string } }).link
+  const link = (issued.body as { link: { token: string; issuedAt: string; expiresAt: string } }).link
   const expiresAtMs = Date.parse(link.expiresAt)
-  const issuedAtMs = Date.now()
+  const issuedAtMs = Date.parse(link.issuedAt)
+  assert.equal(expiresAtMs - issuedAtMs, 2_000)
   const output = job.output as Record<string, unknown>
   const objectVersion = String(output.objectVersion)
   const baselineExecutions = harness().platform.executions.size
@@ -343,14 +340,18 @@ async function assertMultiRevocation(entry: ScopeEntry, multi: MultiStudioScenar
   assert.equal(range.bytes.length, 100)
   assert.equal(harness().platform.executions.size, baselineExecutions)
   await assertDeniedAfterMultiRevocation(entry, multi)
-  await waitPastExpiry(expiresAtMs)
+  await waitForStudioExpiry(link.expiresAt)
   const requestsBefore = harness().platform.assets.requestsFor(objectVersion).length
   const expired = await harness().rawGet(sc, path, {}, cookie)
-  assert.equal(expired.status, 410, expired.bytes.toString('utf8').slice(0, 200))
-  assert.equal(JSON.parse(expired.bytes.toString('utf8')).code, 'PREVIEW_LINK_EXPIRED')
+  assert.equal(expired.status, 410, '撤权后原预览链接到期必须拒绝读取')
+  const expiredBody: unknown = JSON.parse(expired.bytes.toString('utf8'))
+  assert.partialDeepStrictEqual(expiredBody, { code: 'PREVIEW_LINK_EXPIRED' })
   assert.equal(expired.bytes.includes(Buffer.from([0xff, 0xd8, 0xff])), false)
   const expiredRange = await harness().rawGet(sc, path, { Range: 'bytes=0-99' }, cookie)
   assert.equal(expiredRange.status, 410)
+  const expiredRangeBody: unknown = JSON.parse(expiredRange.bytes.toString('utf8'))
+  assert.partialDeepStrictEqual(expiredRangeBody, { code: 'PREVIEW_LINK_EXPIRED' })
+  assert.equal(harness().platform.executions.size, baselineExecutions)
   const requestsAfter = harness().platform.assets.requestsFor(objectVersion).length
   assert.equal(requestsAfter, requestsBefore)
   console.log(
