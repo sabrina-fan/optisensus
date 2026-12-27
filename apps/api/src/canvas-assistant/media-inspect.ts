@@ -7,10 +7,11 @@ import { buildSandboxEnv } from '../render/sandbox-policy.js'
 import { cleanupSandboxScratch, createSandboxScratch } from '../render/scratch.js'
 import { createSandboxJob } from '../render/sandbox-runtime.js'
 import type { MediaRequest, Outcome, Source } from './media-action.js'
-import { deniedMedia } from './media.js'
+import { deniedMedia, invalidMedia } from './media.js'
 
 export async function inspect(req: MediaRequest, source: Source): Promise<Outcome> {
   const { scope, services, args } = req
+  if (args.action !== 'probe' && args.action !== 'boundaries') return invalidMedia()
   const caller = services.platform.callerOf(scope)
   const { bytes, version } = await services.platform.downloadInput(
     caller,

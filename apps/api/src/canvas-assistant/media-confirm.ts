@@ -1,3 +1,4 @@
+import { permissionFor, hypitPermission, isHypitOutput, outputPlan } from './hypit-policy.js'
 import { bindTurn } from '../canvas-assistant-store/turn-binding.js'
 import { coalesce } from './media-flight.js'
 import { prepareMedia } from './media-prepare.js'
@@ -21,6 +22,7 @@ const optionKeys = [
   'profileKey',
   'generationMode',
   'confirmedCount',
+  'confirmedJobs',
   'expectedModel',
   'visionModel',
   'frameCount',
@@ -65,9 +67,13 @@ function proposalOf(receipt: Receipt, allowedTools: string[]) {
   const proposal = receipt.body.toolResults.at(-1)
   if (!proposal || proposal.result.status !== 'awaiting_confirmation' || !isMediaTool(proposal.name))
     return deniedMedia()
-  if (!allowedTools.includes(proposal.name)) return deniedMedia()
   const args = proposal.result.arguments
   if (!args || typeof args !== 'object' || Array.isArray(args)) return invalidMedia()
+  if (
+    hypitPermission(proposal.name) ||
+    !allowedTools.includes(permissionFor(proposal.name, Reflect.get(args, 'action')))
+  )
+    return deniedMedia()
   return { proposal, args: args as Record<string, unknown> }
 }
 type Proposal = Awaited<ReturnType<typeof loadProposal>>
@@ -86,6 +92,12 @@ function response(turnKey: string, receipt: Receipt, fingerprint: string) {
 }
 type Decision = { outcome: Outcome; change?: ReturnType<typeof projectChange> }
 async function prepareAction(req: MediaRequest): Promise<() => Promise<Decision>> {
+  if (isHypitOutput(req.name, req.args.action)) {
+    const plan = outputPlan(req.args)
+    if (fields(req.options, ['confirmedJobs']).confirmedJobs !== plan.maxJobs) return invalidMedia()
+    return assistantFail('ASSISTANT_MEDIA_UNAVAILABLE', '媒体执行依赖尚未就绪')
+  }
+  if ('confirmedJobs' in req.options) return invalidMedia()
   const kind = generationKind(req.name)
   if (kind) return prepareGeneration(req, kind)
   if ('confirmedCount' in req.options) return invalidMedia()
