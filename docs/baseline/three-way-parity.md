@@ -13,66 +13,70 @@
 
 UI-002 维护原版和原型对照，UI-003～006 补正式页面证据，[QA-PARITY](../../.scratch/delivery/issues/QA-PARITY.md) 回填后端证据，[QA-FINAL](../../.scratch/delivery/issues/QA-FINAL.md) 汇总签收。功能与视觉有任一必交项未核实或差异未经批准，均保留阻断。
 
+## 入口核对版本
+
+[UI-002 原型验收](../../.scratch/delivery/evidence/UI-002.md)固定设计 `598d2f2a` 及交互修复 `d025076b`。原版行号对应[实测表](original-behavior.md)，含源码位置、证据文件和未测边界。HTML 列均从「功能导航」按编号实点，括号内为导航动作。正式系统列仅列待复验的入口，`P/` 表示 `/workbench/{工作台}/projects/{项目}/`，另带当前空间参数。新页面改版后由各票补正式操作与证据。入口可达不代表业务、视觉或后端签收。
+
 ## 无限画布（17 项）
 
 | 功能编号与名称 | 原版入口与结果 | HTML 版本与入口 | 正式页面与操作 | 后端证据 | 功能 | 视觉 | 差异与责任票 |
 |---|---|---|---|---|---|---|---|
-| [IC-001](../Optisensus.html#IC-001) 画布项目管理 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-001) | 待核 | 待核 | — |
-| [IC-002](../Optisensus.html#IC-002) 画布视图与编辑 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-002) | 待核 | 待核 | — |
-| [IC-003](../Optisensus.html#IC-003) 媒体节点与连线 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-003) | 待核 | 待核 | — |
-| [IC-004](../Optisensus.html#IC-004) 摄像机与全景图 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-004) | 待核 | 待核 | — |
-| [IC-005](../Optisensus.html#IC-005) 三维导演台 | — | — | — | [缺实现](../../.scratch/delivery/evidence/QA-PARITY.md#ic-005) | 待核 | 待核 | — |
-| [IC-006](../Optisensus.html#IC-006) 图片工作流 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-006) | 待核 | 待核 | — |
-| [IC-007](../Optisensus.html#IC-007) AI 图片创作 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-007) | 待核 | 待核 | — |
-| [IC-008](../Optisensus.html#IC-008) AI 视频创作 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-008) | 待核 | 待核 | — |
-| [IC-009](../Optisensus.html#IC-009) 提示词库 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-009) | 待核 | 待核 | — |
-| [IC-010](../Optisensus.html#IC-010) 画布助手与工具调用 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-010) | 待核 | 待核 | — |
-| [IC-011](../Optisensus.html#IC-011) 我的素材与素材库 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-011) | 待核 | 待核 | — |
-| [IC-012](../Optisensus.html#IC-012) 账号与管理后台 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-012) | 待核 | 待核 | — |
-| [IC-013](../Optisensus.html#IC-013) Hypit 创作入口 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-013) | 待核 | 待核 | — |
-| [IC-014](../Optisensus.html#IC-014) Popost 视频创作 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-014) | 待核 | 待核 | — |
-| [IC-015](../Optisensus.html#IC-015) 视频复刻 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-015) | 待核 | 待核 | — |
-| [IC-016](../Optisensus.html#IC-016) 视频深度捕捉 | — | — | — | [缺实现](../../.scratch/delivery/evidence/QA-PARITY.md#ic-016) | 待核 | 待核 | — |
-| [IC-017](../Optisensus.html#IC-017) 脚本视频与示例工程 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-017) | 待核 | 待核 | — |
+| [IC-001](../Optisensus.html#IC-001) 画布项目管理 | [实测表 L40](original-behavior.md) · 画布库新建、改名、删除副本，ZIP 往返保留节点和媒体 | `index.html`（library） · 画布库、导入导出与多画布 | /ic-001/canvas（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-001) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 零画布与归档导入两条路径都保留 |
+| [IC-002](../Optisensus.html#IC-002) 画布视图与编辑 | [实测表 L41](original-behavior.md) · 工作区拖动、框选、分组、撤销重做，重载保留分组 | `index.html` · 节点、连线、缩放与平移 | 画布编辑（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-002) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 核对 Cmd/Ctrl+G、小地图和缩放锚点 |
+| [IC-003](../Optisensus.html#IC-003) 媒体节点与连线 | [实测表 L42](original-behavior.md) · 媒体节点取帧后连入新节点，裁图四块可拼回 | `index.html`（elements） · 文本、图片、视频、音频、全景、导演台、生成配置 | 画布媒体操作（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-003) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 区分 IC 原尺寸 PNG 与 CY 截图 |
+| [IC-004](../Optisensus.html#IC-004) 摄像机与全景图 | [实测表 L43](original-behavior.md) · 图片节点开相机，切全景旋转、调整焦距后重开 | `index.html`（camera） · 焦距、光圈、水平转向与全景缩放 | 全景与相机（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-004) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 核对手势、参数持久化及转回普通图 |
+| [IC-005](../Optisensus.html#IC-005) 三维导演台 | [实测表 L44](original-behavior.md) · 导演台放角色和机位，取景回写并连线 | `ic.html#director` · 机位、角色与截图回写 | 三维取景（待复验） | [缺实现](../../.scratch/delivery/evidence/QA-PARITY.md#ic-005) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 复测 GLB、FBX 和多机位，示意角色不替代正式模型 |
+| [IC-006](../Optisensus.html#IC-006) 图片工作流 | [实测表 L45](original-behavior.md) · 工作流新建双变量模板，与公开模板并列 | `ic.html#flows` · 模板、批量执行与任务记录 | P/image-workflows（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-006) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 旧格式、个人模板和批量执行分验 |
+| [IC-007](../Optisensus.html#IC-007) AI 图片创作 | [实测表 L46](original-behavior.md) · 生图输入提示词与参考图，选比例及 1～10 张 | `ic.html#image` · 提示词、参考、比例与数量 | /ic-007/image（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-007) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 真实出图和计量由 QA-AI 复核 |
+| [IC-008](../Optisensus.html#IC-008) AI 视频创作 | [实测表 L47](original-behavior.md) · 视频创作添加图、音、视频参考，选择竖屏和时长 | `ic.html#video` · 时长、比例与视频参考 | P/video（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-008) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 核对混合参考、真实回执和取回 |
+| [IC-009](../Optisensus.html#IC-009) 提示词库 | [实测表 L48](original-behavior.md) · 管理页新建系统提示词，普通用户按标签查找并收藏 | `ic.html#prompts` · 分类、引用到生图与素材 | 工作台提示词（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-009) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 复核只读和个人副本权限 |
+| [IC-010](../Optisensus.html#IC-010) 画布助手与工具调用 | [实测表 L49](original-behavior.md) · 画布助手选择上下文与素材，查看工具授权 | `index.html`（assistant） · 上下文、引用素材与 MCP 授权 | 画布助手（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-010) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 仅确认后执行，离线助手不接真实模型 |
+| [IC-011](../Optisensus.html#IC-011) 我的素材与素材库 | [实测表 L50](original-behavior.md) · 我的素材分类筛选、重复导入，删一项不删复用文件 | `ic.html#assets` · 上传、分类、素材包与放入画布 | 个人素材和随包目录（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-011) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 核对旧版临时链接错误、回收与共享归属 |
+| [IC-012](../Optisensus.html#IC-012) 账号与管理后台 | [实测表 L51](original-behavior.md) · 管理员查看账号、积分与模型，用户检索已发布提示词 | `workspace.html#admin` · 登录、审核、成员与日志 | /workbench/admin（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-012) | 待核 | 待核 | [UI-003](../../.scratch/delivery/issues/UI-003.md) · 管理员分配账号、审核重置，普通用户不显示管理入口 |
+| [IC-013](../Optisensus.html#IC-013) Hypit 创作入口 | [实测表 L52](original-behavior.md) · 模型生成导入短片，检测切点、取帧和拼图 | `ic.html#hypit` · 媒体检查与开始复刻 | P/hypit（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-013) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 按许可及服务状态核验，不能用演示代替执行器 |
+| [IC-014](../Optisensus.html#IC-014) Popost 视频创作 | [实测表 L53](original-behavior.md) · Popost 录入两段图文配音，关闭自动配音后出片 | `ic.html#popost` · 工程、分镜与导出 | P/popost（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-014) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 对照 720×1280、300 帧与工程导出 |
+| [IC-015](../Optisensus.html#IC-015) 视频复刻 | [实测表 L54](original-behavior.md) · 复刻选原片和声音，分析三镜后预览、导出工程 | `ic.html#remake` · 参考片、逐镜复刻与声音 | /ic-015/remake（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-015) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 显式深度无轨迹要失败，单镜回退另核 |
+| [IC-016](../Optisensus.html#IC-016) 视频深度捕捉 | [实测表 L55](original-behavior.md) · 深度捕捉 90 帧灰度结果和逐镜轨迹 | `ic.html#depth` · 帧数、进度与轨迹 | 深度任务（待复验） | [缺实现](../../.scratch/delivery/evidence/QA-PARITY.md#ic-016) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 保留 5400 帧上限，区分 29/29/0 样例与云端吊箱 |
+| [IC-017](../Optisensus.html#IC-017) 脚本视频与示例工程 | [实测表 L56](original-behavior.md) · 脚本视频预览两段横竖文案，创建并重开节点图 | `ic.html#script` · 文案成片与示例工程 | P/script-video（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-017) | 待核 | 待核 | [UI-004](../../.scratch/delivery/issues/UI-004.md) · 示例工程和空白新建分别核对 |
 
 ## CY·Studio（16 项）
 
 | 功能编号与名称 | 原版入口与结果 | HTML 版本与入口 | 正式页面与操作 | 后端证据 | 功能 | 视觉 | 差异与责任票 |
 |---|---|---|---|---|---|---|---|
-| [CY-001](../Optisensus.html#CY-001) 工程剪辑 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-001) | 待核 | 待核 | — |
-| [CY-002](../Optisensus.html#CY-002) 本地素材与自动选镜 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-002) | 待核 | 待核 | — |
-| [CY-003](../Optisensus.html#CY-003) 代码动画 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-003) | 待核 | 待核 | — |
-| [CY-004](../Optisensus.html#CY-004) 口播原片与文案配对 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-004) | 待核 | 待核 | — |
-| [CY-005](../Optisensus.html#CY-005) 参考片研究与风格提案 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-005) | 待核 | 待核 | — |
-| [CY-006](../Optisensus.html#CY-006) 截图与样片审批 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-006) | 待核 | 待核 | — |
-| [CY-007](../Optisensus.html#CY-007) 取帧批注与多轮改片 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-007) | 待核 | 待核 | — |
-| [CY-008](../Optisensus.html#CY-008) 暂停续作与历史版本 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-008) | 待核 | 待核 | — |
-| [CY-009](../Optisensus.html#CY-009) 风格图鉴与模板 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-009) | 待核 | 待核 | — |
-| [CY-010](../Optisensus.html#CY-010) 书架与 PDF 导入 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-010) | 待核 | 待核 | — |
-| [CY-011](../Optisensus.html#CY-011) 图书剪辑与一键出片 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-011) | 待核 | 待核 | — |
-| [CY-012](../Optisensus.html#CY-012) 图书创作模式 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-012) | 待核 | 待核 | — |
-| [CY-013](../Optisensus.html#CY-013) 原稿校对与截图插入 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-013) | 待核 | 待核 | — |
-| [CY-014](../Optisensus.html#CY-014) 动作音效与配乐 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-014) | 待核 | 待核 | — |
-| [CY-015](../Optisensus.html#CY-015) 图书批量出片 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-015) | 待核 | 待核 | — |
-| [CY-016](../Optisensus.html#CY-016) 成片、字幕与工程交接 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-016) | 待核 | 待核 | — |
+| [CY-001](../Optisensus.html#CY-001) 工程剪辑 | [实测表 L62](original-behavior.md) · 工程列表进入剪辑，替换首秒并保存，旧修订冲突拒绝 | `cy.html#cy-0` · 选择工程分类并进入剪辑台 | P/editor（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-001) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 保持素材、预览、时间轴与参数区相对位置 |
+| [CY-002](../Optisensus.html#CY-002) 本地素材与自动选镜 | [实测表 L63](original-behavior.md) · 素材库排除隐藏或异书素材，选镜后可释放再选 | `cy.html#cy-edit`（localMedia） · 素材库、自动选镜与替换镜头 | P/library（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-002) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 核对重复素材、损坏文件与换片 |
+| [CY-003](../Optisensus.html#CY-003) 代码动画 | [实测表 L64](original-behavior.md) · 模块网格中选择代码动画，配稿排版或标记长气口 | `cy.html#cy-1` · 口播配对、风格提案与样片审批 | P/animation（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-003) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 三模块顺序不变，无四项暂缓卡片 |
+| [CY-004](../Optisensus.html#CY-004) 口播原片与文案配对 | [实测表 L65](original-behavior.md) · 导入口播，多选配稿，同名优先，有冲突时人工选 | `cy.html#cy-1`（pairing） · 同名优先、按编号匹配 | P/script-pairing（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-004) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 验证顺序、歧义和手动覆盖 |
+| [CY-005](../Optisensus.html#CY-005) 参考片研究与风格提案 | [实测表 L66](original-behavior.md) · 选参考片区间，抽帧分析，短区间或越界拒绝 | `cy.html#cy-1`（reference） · 区间取帧与三帧选择 | P/reference-proposals（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-005) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 保留用户参考片，不恢复已暂缓站点抓取 |
+| [CY-006](../Optisensus.html#CY-006) 截图与样片审批 | [实测表 L67](original-behavior.md) · 选版或同一方案三张关键帧，重复和跨范围帧拒绝 | `cy.html#cy-1`（approve） · 样片审批与排版 | P/edit-approvals（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-006) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 真实样片和授权审批需独立验证 |
+| [CY-007](../Optisensus.html#CY-007) 取帧批注与多轮改片 | [实测表 L68](original-behavior.md) · 剪辑预览停帧，截图批注、改片后切版复核 | `cy.html#cy-frame` · 逐帧、50%–400% 缩放、展开与版本 | P/frame-jobs（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-007) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 核对逐帧、拖动、缩放与后台原片时间 |
+| [CY-008](../Optisensus.html#CY-008) 暂停续作与历史版本 | [实测表 L69](original-behavior.md) · 排版暂停重开续作，历史成片移除后恢复 | `cy.html#cy-edit`（history） · 暂停续作、版本与已删除 | P/history、P/revisions（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-008) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 保留对应版本和原片摘要 |
+| [CY-009](../Optisensus.html#CY-009) 风格图鉴与模板 | [实测表 L70](original-behavior.md) · 图鉴筛选、试用、收藏模板，区分封面和有样片风格 | `cy.html#cy-1`（styles） · 风格选择、保存模板与沿用版式 | 工作台图鉴（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-009) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 目录 1407 项不同于图书候选集 |
+| [CY-010](../Optisensus.html#CY-010) 书架与 PDF 导入 | [实测表 L71](original-behavior.md) · 书架导入 PDF，重开检查页数，损坏文件失败 | `cy.html#cy-2` · 书架、导入 PDF 与页数 | P/books（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-010) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 验证素材版本、失败重试和重复上传 |
+| [CY-011](../Optisensus.html#CY-011) 图书剪辑与一键出片 | [实测表 L72](original-behavior.md) · 图书工作室选书、原稿和配音，预览后交接剪辑 | `cy.html#cy-book`（book0） · 文案配音、版式与一键出片 | P/books（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-011) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 核对字幕、配音、1080×1920 输出 |
+| [CY-012](../Optisensus.html#CY-012) 图书创作模式 | [实测表 L73](original-behavior.md) · 一键、批量及分步确认，五种模式分别选款 | `cy.html#cy-book` · 一键出片、批量出片与分步确认 | P/books（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-012) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 智能和随机用授权全库，指定限选 1～30 款 |
+| [CY-013](../Optisensus.html#CY-013) 原稿校对与截图插入 | [实测表 L74](original-behavior.md) · 原稿校对导入 DOCX/TXT/MD，定时插入截图 | `cy.html#cy-book`（proofread） · 校对、导入文案与截图 | P/manuscript（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-013) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 核对图像从目标帧显示、短读拦截 |
+| [CY-014](../Optisensus.html#CY-014) 动作音效与配乐 | [实测表 L75](original-behavior.md) · 音效面板调强度，关闭单镜音效保留配乐 | `cy.html#cy-book`（soundMix） · 音效、配乐与音量 | P/books、P/editor（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-014) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 复听落点和混音，版权待核素材不发布 |
+| [CY-015](../Optisensus.html#CY-015) 图书批量出片 | [实测表 L76](original-behavior.md) · 批量配稿、冲突选择、失败项补交，保留成功片 | `cy.html#cy-book`（book1） · 批次、补稿与取消 | P/books（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-015) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 批次上限与风格数量分开，重试复核下架 |
+| [CY-016](../Optisensus.html#CY-016) 成片、字幕与工程交接 | [实测表 L77](original-behavior.md) · 历史成片交付 MP4、字幕和工程，重新编辑保留旧版 | `cy.html#cy-edit`（deliver） · 字幕、工程 ZIP 与交接 | P/editor、P/history（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-016) | 待核 | 待核 | [UI-005](../../.scratch/delivery/issues/UI-005.md) · 原版损坏工程只作负例，保留历史下载 |
 
 ## 即梦自动生成工作台（16 项）
 
 | 功能编号与名称 | 原版入口与结果 | HTML 版本与入口 | 正式页面与操作 | 后端证据 | 功能 | 视觉 | 差异与责任票 |
 |---|---|---|---|---|---|---|---|
-| [JM-001](../Optisensus.html#JM-001) 口播任务 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#jm-001) | 待核 | 待核 | — |
-| [JM-002](../Optisensus.html#JM-002) 人物与音色素材库 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-002) | 待核 | 待核 | — |
-| [JM-003](../Optisensus.html#JM-003) 平台登录与模型授权 | — | — | — | [待授权](../../.scratch/delivery/evidence/QA-PARITY.md#jm-003) | 待核 | 待核 | — |
-| [JM-004](../Optisensus.html#JM-004) 语音转写与标点恢复 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-004) | 待核 | 待核 | — |
-| [JM-005](../Optisensus.html#JM-005) 语速校准与均衡分段 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-005) | 待核 | 待核 | — |
-| [JM-006](../Optisensus.html#JM-006) 连续口播与镜头提示词 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-006) | 待核 | 待核 | — |
-| [JM-007](../Optisensus.html#JM-007) 场景带看与路线规划 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-007) | 待核 | 待核 | — |
-| [JM-008](../Optisensus.html#JM-008) 人物、服装与产品参考 | — | — | — | [待授权](../../.scratch/delivery/evidence/QA-PARITY.md#jm-008) | 待核 | 待核 | — |
-| [JM-009](../Optisensus.html#JM-009) API 费用估算与预算上限 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-009) | 待核 | 待核 | — |
-| [JM-010](../Optisensus.html#JM-010) 生成前检查与分段提交 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-010) | 待核 | 待核 | — |
-| [JM-011](../Optisensus.html#JM-011) 中断恢复与停止 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-011) | 待核 | 待核 | — |
-| [JM-012](../Optisensus.html#JM-012) 单段重做 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-012) | 待核 | 待核 | — |
-| [JM-013](../Optisensus.html#JM-013) 语音与片段复核 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-013) | 待核 | 待核 | — |
-| [JM-014](../Optisensus.html#JM-014) 视频合成与保存 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-014) | 待核 | 待核 | — |
-| [JM-015](../Optisensus.html#JM-015) 模板复用与剪辑草稿 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#jm-015) | 待核 | 待核 | — |
-| [JM-016](../Optisensus.html#JM-016) 任务回收站 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-016) | 待核 | 待核 | — |
+| [JM-001](../Optisensus.html#JM-001) 口播任务 | [实测表 L87](original-behavior.md) · 任务侧栏新建口播草稿，默认语速 6.3、预算 600、支出 0 | `jm.html` · 任务侧栏、编辑与分段预览 | P/narration（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#jm-001) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 新建、切换与已保存草稿分验 |
+| [JM-002](../Optisensus.html#JM-002) 人物与音色素材库 | [实测表 L88](original-behavior.md) · 人物与音色可另存、设默认、删除和恢复，不影响已存副本 | `jm.html#personLib` · 人物、音色与回收站 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-002) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 个人副本与随包资源分开 |
+| [JM-003](../Optisensus.html#JM-003) 平台登录与模型授权 | [实测表 L89](original-behavior.md) · 平台登录后核对授权，未授权预检拒绝且不扣费 | `jm.html#platformLogin` · 模拟授权与检查 | P/narration（待复验） | [待授权](../../.scratch/delivery/evidence/QA-PARITY.md#jm-003) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 演示授权不涉及真实登录 |
+| [JM-004](../Optisensus.html#JM-004) 语音转写与标点恢复 | [实测表 L90](original-behavior.md) · 对标音视频识别后回听、改标点，重新识别前保留备份 | `jm.html#transcribe` · 热词、范围、回听校对与历史 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-004) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 真实转写和重复口播漏句另测 |
+| [JM-005](../Optisensus.html#JM-005) 语速校准与均衡分段 | [实测表 L91](original-behavior.md) · 上传语音后手动校准语速，按目标时长均衡分段 | `jm.html#speedPanel` · 测算语速、均衡分段与应用 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-005) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 上传测算不自动覆盖语速 |
+| [JM-006](../Optisensus.html#JM-006) 连续口播与镜头提示词 | [实测表 L92](original-behavior.md) · 长稿生成连续镜头提示，引用上一段实际尾帧 | `jm.html#storyboard` · 分镜、时长与尾帧衔接 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-006) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 视频参考与首尾帧作用分别核对 |
+| [JM-007](../Optisensus.html#JM-007) 场景带看与路线规划 | [实测表 L93](original-behavior.md) · 带看选择主题、路线、镜头密度，空方案不提交 | `jm.html#routePlan` · 路线、拍摄方式与镜头密度 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-007) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 行程重排保留已有成片 |
+| [JM-008](../Optisensus.html#JM-008) 人物、服装与产品参考 | [实测表 L94](original-behavior.md) · 引用人物、服装、地点与产品，替换或复制换装 | `jm.html#costumes` · 换装策略、服装与场景参考 | P/narration（待复验） | [待授权](../../.scratch/delivery/evidence/QA-PARITY.md#jm-008) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 发生支出或已有一段视频时锁定整单 |
+| [JM-009](../Optisensus.html#JM-009) API 费用估算与预算上限 | [实测表 L95](original-behavior.md) · 报价核对剩余额度，修改预算不改变累计支出 | `jm.html#budgetPanel` · 积分预算与提示 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-009) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 真实预留、结算与对账另验 |
+| [JM-010](../Optisensus.html#JM-010) 生成前检查与分段提交 | [实测表 L96](original-behavior.md) · 生成前检查素材和授权，确认费用后逐段提交 | `jm.html#quote` · 报价、开始模拟与中断 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-010) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 严禁用模拟成功签收 |
+| [JM-011](../Optisensus.html#JM-011) 中断恢复与停止 | [实测表 L97](original-behavior.md) · 停止或重开后先查单，仅唯一完整匹配可续作 | `jm.html#recovery` · 查询原单、继续与停止 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-011) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 未知结果不补交，核对跨实例恢复 |
+| [JM-012](../Optisensus.html#JM-012) 单段重做 | [实测表 L98](original-behavior.md) · 指定一段重做，保留其他视频及已发生的费用 | `jm.html#reviewParts` · 片段版本与重做 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-012) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 保留旧段备份和支出 |
+| [JM-013](../Optisensus.html#JM-013) 语音与片段复核 | [实测表 L99](original-behavior.md) · 回听与片段复核，静音 1.50 秒或漏字需要确认 | `jm.html#reviewParts` · 音高、漏词与静音复核 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-013) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 分别核对 Mac 与 Windows 归一化 |
+| [JM-014](../Optisensus.html#JM-014) 视频合成与保存 | [实测表 L100](original-behavior.md) · 片段齐备再合成，6 秒和 4 秒合并为 10 秒成片 | `jm.html#exportTask` · 合成、录制与下载 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-014) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 缺段、真实成片和无水印许可分验 |
+| [JM-015](../Optisensus.html#JM-015) 模板复用与剪辑草稿 | [实测表 L101](original-behavior.md) · 保存历史后重制、复制换装或恢复剪辑草稿，防旧稿覆盖 | `jm.html#templates` · 模板、历史与重制 | P/narration（待复验） | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#jm-015) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 重制、复制换装与旧草稿冲突分验 |
+| [JM-016](../Optisensus.html#JM-016) 任务回收站 | [实测表 L102](original-behavior.md) · 确认删除后移入回收站，恢复时保留文案与预算 | `jm.html#trash` · 恢复与永久清理 | P/narration（待复验） | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-016) | 待核 | 待核 | [UI-006](../../.scratch/delivery/issues/UI-006.md) · 永久清理前复核引用 |
