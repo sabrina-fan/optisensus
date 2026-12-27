@@ -12,6 +12,8 @@ import { resolveWebUploadLimits } from './upload-limits.ts'
 export type ProxyKind = 'auth' | 'workbench'
 
 const UPSTREAM_TIMEOUT_MS = 5000
+// Popost 同步等待渲染（沙箱预算 115 秒）与产物登记。
+const POPOST_RENDER_TIMEOUT_MS = 120_000
 const EDITOR_DELIVERY_TIMEOUT_MS = 120_000
 const EDIT_APPROVAL_TIMEOUT_MS = 120_000
 const NARRATION_CALIBRATION_TIMEOUT_MS = 25_000
@@ -314,8 +316,16 @@ type ForwardContext = {
   streaming: boolean
 }
 
-export function upstreamTimeoutMs(kind: ProxyKind, pathname: string): number {
+export function upstreamTimeoutMs(kind: ProxyKind, pathname: string, method = 'GET'): number {
   if (kind !== 'workbench') return UPSTREAM_TIMEOUT_MS
+  if (
+    method === 'POST' &&
+    /^\/api\/workbench\/workspaces\/[^/]+\/workbenches\/ic\/projects\/[^/]+\/popost\/projects\/[^/]+\/(?:previews|renders(?:\/[^/]+\/retry)?)$/u.test(
+      pathname,
+    )
+  ) {
+    return POPOST_RENDER_TIMEOUT_MS
+  }
   if (/\/editor\/(?:handoffs|exports)(?:\/|$)/u.test(pathname)) return EDITOR_DELIVERY_TIMEOUT_MS
   if (/\/edits(?:\/|$)/u.test(pathname)) return EDIT_APPROVAL_TIMEOUT_MS
   if (
@@ -344,7 +354,7 @@ async function forwardToUpstream(context: ForwardContext): Promise<Response | un
           cache: 'no-store',
           signal: requestSignalWithTimeout(
             context.request,
-            upstreamTimeoutMs(context.kind, context.url.pathname),
+            upstreamTimeoutMs(context.kind, context.url.pathname, context.method),
           ),
         },
         context.streaming,

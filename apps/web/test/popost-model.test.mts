@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import { test } from 'node:test'
 import {
   defaultDraft,
@@ -24,7 +26,13 @@ import {
   parseRetryEnvelope,
   parseSpec,
 } from '../lib/popost-parsers.ts'
-import { parseErrorText, PopostApiError } from '../lib/popost-client.ts'
+import { upstreamTimeoutMs } from '../lib/identity-proxy.ts'
+import {
+  createPopostRender,
+  parseErrorText,
+  PopostApiError,
+  retryPopostRender,
+} from '../lib/popost-client.ts'
 
 const spec = {
   format: 'video',
@@ -338,4 +346,81 @@ test('清单事实提取镜头、字体、音轨与摘要', () => {
   const cloned = draftOfDetail({ project: { name: '工程' }, version: { spec: defaultSpec() } })
   cloned.spec.scenes[0]!.heading = '已改'
   assert.equal(defaultSpec().scenes[0]?.heading, '开场')
+})
+
+test('IC-014 仅同步执行渲染的写请求使用沙箱预算，查询和下载授权仍走普通请求', () => {
+  const base = '/api/workbench/workspaces/ws/workbenches/ic/projects/project/popost/projects/pp_1'
+  for (const path of ['previews', 'renders', 'renders/r1/retry']) {
+    assert.equal(upstreamTimeoutMs('workbench', base + '/' + path, 'POST'), 120_000)
+    assert.equal(upstreamTimeoutMs('workbench', base + '/' + path, 'GET'), 5_000)
+    assert.equal(upstreamTimeoutMs('auth', base + '/' + path, 'POST'), 5_000)
+  }
+  assert.equal(upstreamTimeoutMs('workbench', base + '/renders/r1/download-grants', 'POST'), 5_000)
+  assert.equal(upstreamTimeoutMs('workbench', base.replace('/ic/', '/cy/') + '/renders', 'POST'), 5_000)
+})
+
+test('IC-014 回执丢失只读核对同工程、同请求、同类型与版本的成功记录，不重复提交', async (t) => {
+  const version = {
+    version: 1,
+    name: project.name,
+    snapshotDigest: render.snapshotDigest,
+    createdAt: project.createdAt,
+  }
+  let record = render
+  const requests: string[] = []
+  const server = createServer((req, res) => {
+    req.resume()
+    requests.push(req.method + ' ' + req.url)
+    if (req.method === 'POST') {
+      res.writeHead(503).end(JSON.stringify({ code: 'WORKBENCH_UPSTREAM_UNAVAILABLE' }))
+      return
+    }
+    res.end(
+      JSON.stringify({ project, version: { ...version, spec }, versions: [version], renders: [record] }),
+    )
+  })
+  server.listen(0, '127.0.0.1')
+  t.after(() => {
+    server.close()
+  })
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  const submit = () =>
+    createPopostRender('http://127.0.0.1:' + address.port, 'pp_1', 'render', {
+      requestKey: 'render-1',
+      version: 1,
+      engine: 'self',
+    })
+  const result = await submit()
+  assert.equal(result.render.renderId, 'ppr_1')
+  assert.equal(result.reused, true)
+  for (const mismatch of [
+    { requestKey: 'other' },
+    { popostId: 'pp_other' },
+    { kind: 'preview' },
+    { engine: 'internal-popost' },
+    { version: 2 },
+    { snapshotDigest: 'f'.repeat(64) },
+    { outputVersionId: '' },
+    { status: 'pending' },
+    { status: 'failed' },
+  ]) {
+    record = { ...render, ...mismatch }
+    await assert.rejects(submit(), { code: 'WORKBENCH_UPSTREAM_UNAVAILABLE' })
+  }
+  assert.deepEqual(
+    requests,
+    Array.from({ length: 10 }, () => ['POST /projects/pp_1/renders', 'GET /projects/pp_1']).flat(),
+  )
+  requests.length = 0
+  const retry = () => retryPopostRender('http://127.0.0.1:' + address.port, 'pp_1', result.render)
+  record = render
+  await assert.rejects(retry(), { code: 'WORKBENCH_UPSTREAM_UNAVAILABLE' })
+  record = { ...render, attempt: 2 }
+  assert.equal((await retry()).attempt, 2)
+  assert.deepEqual(
+    requests,
+    Array.from({ length: 2 }, () => ['POST /projects/pp_1/renders/ppr_1/retry', 'GET /projects/pp_1']).flat(),
+  )
 })

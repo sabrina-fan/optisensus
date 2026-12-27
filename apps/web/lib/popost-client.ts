@@ -15,6 +15,7 @@ import type {
   PopostEngine,
   PopostEngineId,
   PopostProject,
+  PopostRender,
   PopostRenderKind,
   PopostRenderResult,
   PopostSpec,
@@ -102,7 +103,7 @@ export function fetchPopostDetail(base: string, popostId: string): Promise<Popos
 
 export type PopostCreateInput = { requestKey: string; name: string; spec: PopostSpec }
 export type PopostPatchInput = { expectedVersion: number; name?: string; spec?: PopostSpec }
-export type PopostRenderInput = { requestKey: string; engine?: PopostEngineId; version?: number }
+export type PopostRenderInput = { requestKey: string; engine: PopostEngineId; version: number }
 
 export function createPopostProject(base: string, input: PopostCreateInput): Promise<PopostCreateResult> {
   return parseOrThrow(
@@ -128,7 +129,36 @@ export function updatePopostProject(
   )
 }
 
-export function createPopostRender(
+// 渲染回执丢失时只读核对原单。明确的业务拒绝不得被历史成功记录掩盖。
+async function recoverRender(
+  error: unknown,
+  base: string,
+  popostId: string,
+  matches: (render: PopostRender) => boolean,
+): Promise<PopostRender> {
+  if (
+    !(error instanceof PopostApiError) ||
+    !['WORKBENCH_UPSTREAM_UNAVAILABLE', 'POPOST_NETWORK_FAILED', 'POPOST_RESPONSE_INVALID'].includes(
+      error.code,
+    )
+  )
+    throw error
+  const detail = await fetchPopostDetail(base, popostId)
+  const render = detail.renders.find(matches)
+  if (
+    detail.project.popostId !== popostId ||
+    !render ||
+    render.popostId !== popostId ||
+    render.status !== 'succeeded' ||
+    !render.outputVersionId ||
+    !render.outputSha256 ||
+    !detail.versions.some((v) => v.version === render.version && v.snapshotDigest === render.snapshotDigest)
+  )
+    throw error
+  return render
+}
+
+export async function createPopostRender(
   base: string,
   popostId: string,
   kind: PopostRenderKind,
@@ -136,27 +166,58 @@ export function createPopostRender(
 ): Promise<PopostRenderResult> {
   const suffix = kind === 'preview' ? 'previews' : 'renders'
   const fallback = kind === 'preview' ? '生成场景预览失败' : '渲染场景成片失败'
-  return parseOrThrow(
-    requestObject(
-      `${base}/projects/${encodeURIComponent(popostId)}/${suffix}`,
-      jsonInit('POST', input),
-      fallback,
-    ),
-    parseRenderEnvelope,
-    '场景渲染响应异常',
-  )
+  try {
+    return await parseOrThrow(
+      requestObject(
+        `${base}/projects/${encodeURIComponent(popostId)}/${suffix}`,
+        jsonInit('POST', input),
+        fallback,
+      ),
+      parseRenderEnvelope,
+      '场景渲染响应异常',
+    )
+  } catch (error) {
+    const render = await recoverRender(
+      error,
+      base,
+      popostId,
+      (item) =>
+        item.requestKey === input.requestKey &&
+        item.kind === kind &&
+        item.engine === input.engine &&
+        item.version === input.version &&
+        item.attempt === 1,
+    )
+    return { reused: true, render }
+  }
 }
 
-export function retryPopostRender(base: string, popostId: string, renderId: string) {
-  return parseOrThrow(
-    requestObject(
-      `${base}/projects/${encodeURIComponent(popostId)}/renders/${encodeURIComponent(renderId)}/retry`,
-      jsonInit('POST', {}),
-      '重试场景渲染失败',
-    ),
-    parseRetryEnvelope,
-    '场景重试响应异常',
-  )
+export async function retryPopostRender(base: string, popostId: string, previous: PopostRender) {
+  try {
+    return await parseOrThrow(
+      requestObject(
+        `${base}/projects/${encodeURIComponent(popostId)}/renders/${encodeURIComponent(previous.renderId)}/retry`,
+        jsonInit('POST', {}),
+        '重试场景渲染失败',
+      ),
+      parseRetryEnvelope,
+      '场景重试响应异常',
+    )
+  } catch (error) {
+    return recoverRender(
+      error,
+      base,
+      popostId,
+      (item) =>
+        item.renderId === previous.renderId &&
+        item.requestKey === previous.requestKey &&
+        item.version === previous.version &&
+        item.snapshotDigest === previous.snapshotDigest &&
+        item.engine === previous.engine &&
+        item.kind === previous.kind &&
+        item.attempt === previous.attempt + 1,
+    )
+  }
 }
 
 export function createPopostDownloadGrant(

@@ -140,6 +140,7 @@ function createPreviewAction(core: PopostWorkspaceCore): Promise<boolean> {
     const result = await createPopostRender(core.base, popostId, 'preview', {
       requestKey: requestKeyOf('preview'),
       engine: current.engine,
+      version: current.detail.version.version,
     })
     const detail = await fetchPopostDetail(core.base, popostId)
     const render = mergedRender(detail, result.render)
@@ -164,6 +165,7 @@ function createRenderAction(core: PopostWorkspaceCore): Promise<boolean> {
     const result = await createPopostRender(core.base, popostId, 'render', {
       requestKey: requestKeyOf('render'),
       engine: current.engine,
+      version: current.detail.version.version,
     })
     const detail = await fetchPopostDetail(core.base, popostId)
     const render = mergedRender(detail, result.render)
@@ -182,7 +184,9 @@ function retryRenderAction(core: PopostWorkspaceCore, renderId: string): Promise
     const current = core.stateRef.current
     if (!current.detail) throw new Error('请先创建或选择场景工程')
     const popostId = current.detail.project.popostId
-    const render = await retryPopostRender(core.base, popostId, renderId)
+    const previous = current.detail.renders.find((entry) => entry.renderId === renderId)
+    if (!previous) throw new Error('找不到待重试的渲染记录，请刷新工程。')
+    const render = await retryPopostRender(core.base, popostId, previous)
     const detail = await fetchPopostDetail(core.base, popostId)
     core.setState((prev) => ({
       ...prev,
