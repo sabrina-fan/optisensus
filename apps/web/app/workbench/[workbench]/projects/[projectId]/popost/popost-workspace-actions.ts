@@ -42,6 +42,7 @@ export type PopostWorkspaceCore = {
 async function openProjectAction(core: PopostWorkspaceCore, popostId: string): Promise<void> {
   core.setState((current) => ({
     ...current,
+    action: { state: 'running', label: '打开工程', message: '正在打开工程…', code: null },
     detail: null,
     previewUrl: null,
     previewRenderId: null,
@@ -54,6 +55,13 @@ async function openProjectAction(core: PopostWorkspaceCore, popostId: string): P
     core.setState((current) => ({
       ...current,
       detail,
+      action: {
+        state: 'succeeded',
+        label: '打开工程',
+        message: '已打开工程「' + detail.project.name + '」',
+        code: null,
+      },
+      transfer: null,
       draft: draftOfDetail(detail),
       inspectRenderId: latestInspectable(detail),
     }))
@@ -70,11 +78,21 @@ function createProjectAction(core: PopostWorkspaceCore): Promise<boolean> {
   return core.run('创建工程', async () => {
     const current = core.stateRef.current
     const result = await createPopostProject(core.base, createInputOf(current.draft, core.createKey.current))
-    const projects = await fetchPopostProjects(core.base)
+    let warning = ''
+    try {
+      current.transfer?.clear()
+    } catch {
+      warning = '本地交接草稿未能清除。'
+    }
     core.createKey.current = requestKeyOf('create')
     core.setState((prev) => ({
       ...prev,
-      projects,
+      projects: [
+        result.project,
+        ...prev.projects.filter((item) => item.popostId !== result.project.popostId),
+      ],
+      transfer: null,
+      error: warning || null,
       detail: result,
       draft: draftOfDetail(result),
       previewUrl: null,
@@ -82,6 +100,12 @@ function createProjectAction(core: PopostWorkspaceCore): Promise<boolean> {
       inspectRenderId: null,
       grant: null,
     }))
+    try {
+      const projects = await fetchPopostProjects(core.base)
+      core.setState((prev) => ({ ...prev, projects }))
+    } catch {
+      core.setState((prev) => ({ ...prev, error: '工程已保存，列表刷新失败，请重新加载。' + warning }))
+    }
     return result.reused
       ? `已复用工程「${result.project.name}」v${result.project.latestVersion}`
       : `已创建工程「${result.project.name}」v1，快照 ${shortDigest(result.version.snapshotDigest, 12)}`

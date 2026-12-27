@@ -10,6 +10,7 @@ import {
   startAndStopGeneration,
   verifyTerminalAnalysisReset,
   verifyTimedOutSubmitRecovery,
+  verifyHandoffLifecycle,
   verifyPopostHandoff,
   verifyReplaceAndRemove,
   verifyTaskResetAndForget,
@@ -94,5 +95,13 @@ test('IC-013 分析终态失败后换键重试，视频参数被拒后可编辑�
   await generate.click()
   await expect(page.getByRole('button', { name: '停止查询' })).toBeVisible()
   expect(capture.generate).toHaveLength(1)
+  expect(blocked).toEqual([])
+})
+
+test('IC-013 → IC-014 刷新、撤权、丢弃与手动创建交接工程', async ({ page }) => {
+  test.setTimeout(180_000)
+  const { blocked, capture } = await openStudio(page, 'hypit-transfer@example.test', '交接草稿空间')
+  await choosePersonalSource(page)
+  await verifyHandoffLifecycle(page, capture)
   expect(blocked).toEqual([])
 })

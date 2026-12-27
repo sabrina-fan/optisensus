@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useDubOptions } from '../../../../../ic-015/remake/DubFields.tsx'
-import type { HypitPopostScope } from '../../../../../../lib/hypit-popost-handoff.ts'
+import type { Transfer } from './handoff-access.ts'
 import { popostBasePath } from '../../../../../../lib/popost-client.ts'
 import { ProjectPanel } from './ProjectPanel.tsx'
 import { RenderPanel } from './RenderPanel.tsx'
@@ -11,7 +11,9 @@ import { usePopostWorkspace } from './use-popost-workspace.ts'
 import styles from './popost.module.css'
 
 export function PopostWorkspace(props: Parameters<typeof ProjectWorkspace>[0]) {
-  return <ProjectWorkspace key={JSON.stringify([props.workspaceId, props.projectId])} {...props} />
+  return (
+    <ProjectWorkspace key={JSON.stringify([props.workspaceId, props.projectId, props.handoff])} {...props} />
+  )
 }
 function ProjectWorkspace({
   handoff,
@@ -19,14 +21,16 @@ function ProjectWorkspace({
   projectId,
   canWrite,
 }: {
-  handoff: HypitPopostScope | null
+  handoff: Transfer | null
   workspaceId: string
   projectId: string
   canWrite: boolean
 }) {
   const base = popostBasePath(workspaceId, projectId)
   const [uploading, setUploading] = useState(false)
-  const controller = usePopostWorkspace(base, canWrite, handoff, uploading)
+  // 外层 key 已包含完整交接范围。相同页面的服务端刷新不应覆盖正在编辑的内容。
+  const [scopeAtMount] = useState(handoff)
+  const controller = usePopostWorkspace(base, canWrite, scopeAtMount, uploading)
   const spec = controller.state.draft.spec
   const draft = spec.dub
     ? {
@@ -55,6 +59,7 @@ function ProjectWorkspace({
               {state.error}
             </p>
           ) : null}
+          <TransferNotice controller={controller} />
           <ProjectPanel controller={controller} />
           <SceneEditorPanel
             controller={controller}
@@ -66,6 +71,19 @@ function ProjectWorkspace({
           <RenderPanel controller={controller} dirty={dirty} blocked={options.issues.length > 0} />
         </>
       ) : null}
+    </div>
+  )
+}
+
+function TransferNotice({ controller }: { controller: ReturnType<typeof usePopostWorkspace> }) {
+  const { state } = controller
+  if (!state.transfer || state.detail) return null
+  return (
+    <div className={styles.buttonRow}>
+      <span>刷新后可在本标签页恢复交接文案、首镜正文和原片版本。其他编排请手动创建工程保存。</span>
+      <button type="button" className={styles.buttonGhost} disabled={state.busy} onClick={controller.discard}>
+        丢弃交接草稿
+      </button>
     </div>
   )
 }
