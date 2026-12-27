@@ -267,6 +267,7 @@ export type SimulatorState = {
   readonly speechFailures: SimFailure[]
   readonly usageOverrides: Map<string, SimUsageOverride>
   readonly usageDetailFailures: SimFailure[]
+  heldModelDetail?: { ownerNamespace: string; usageId?: string }
   nextUsageOverride: SimUsageOverride | undefined
   readonly holds: Map<string, { versionId: string; holderId: string; ownerNamespace: string }>
   override: SimOverride | undefined
@@ -314,6 +315,7 @@ export type SimulatorControls = {
   setNextUsageOverride(value: SimUsageOverride | undefined): void
   setUsageOverride(usageId: string, value: SimUsageOverride | undefined): void
   failNextUsageDetail(status: number, code: string): void
+  holdNextModelDetail(ownerNamespace: string): { readonly usageId?: string; release(): void }
   overrideNext(status: number, body: unknown): void
   setCapabilityExtra(value: Record<string, unknown> | undefined): void
   setAdminExtra(value: SimAdminExtra | undefined): void

@@ -44,6 +44,7 @@ function failureControls(
   | 'setNextUsageOverride'
   | 'setUsageOverride'
   | 'failNextUsageDetail'
+  | 'holdNextModelDetail'
 > {
   return {
     failNext(status, code) {
@@ -64,6 +65,17 @@ function failureControls(
     },
     failNextUsageDetail(status, code) {
       state.usageDetailFailures.push({ status, code })
+    },
+    holdNextModelDetail(ownerNamespace) {
+      assert.equal(state.heldModelDetail, undefined)
+      const hold = {
+        ownerNamespace,
+        release() {
+          if (state.heldModelDetail === hold) delete state.heldModelDetail
+        },
+      }
+      state.heldModelDetail = hold
+      return hold
     },
     overrideNext(status, body) {
       state.override = { status, body }

@@ -416,6 +416,15 @@ export function handleUsageSimulatorRequest(
   const usage = lookupUsage(state, path.usageId)
   if (usage === undefined) throw new SimHttpError(404, 'USAGE_NOT_FOUND')
   if (usage.ownerNamespace !== claims.ownerNamespace) throw new SimHttpError(403, 'USAGE_ACCESS_DENIED')
+  const hold = state.heldModelDetail
+  if (
+    path.detail &&
+    usage.subjectKind === 'model_invocation' &&
+    hold?.ownerNamespace === usage.ownerNamespace
+  ) {
+    hold.usageId ??= path.usageId
+    if (hold.usageId === path.usageId) throw new SimHttpError(503, 'USAGE_DETAIL_UNAVAILABLE')
+  }
   sendUsageResponse(response, usage, path.detail)
   return true
 }

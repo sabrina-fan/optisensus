@@ -37,7 +37,7 @@ export type ApiHttpTestEnvironment = {
   space: TestSpace
   running: RunningProcess
   base: string
-  restart(): Promise<void>
+  restart(afterStop?: () => void): Promise<void>
   stop(): Promise<void>
 }
 
@@ -305,9 +305,10 @@ function assembleEnvironment(input: EnvironmentAssembly): ApiHttpTestEnvironment
     get base() {
       return resources.base
     },
-    async restart() {
+    async restart(afterStop) {
       const previous = resources.running
       await previous.stop()
+      afterStop?.()
       const next = await startApi(`${input.label} 重启`)
       resources.running = next.running
       resources.base = next.base

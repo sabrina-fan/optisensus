@@ -176,25 +176,21 @@ function assertNoNewSubmits(base: GenerationBase, operationOffset: number): void
 
 async function prepareRetainedSettlement(
   env: ApiHttpTestEnvironment,
-  label: string,
+  base: GenerationBase,
   idempotencyKey: string,
-): Promise<Prep> {
-  const base = await narrationBase(env, label, { segments: FIRST_TWO_SEGMENTS })
-  base.models.failNextUsageDetail(503, 'USAGE_DETAIL_UNAVAILABLE')
+): Promise<GenerationAttemptView> {
   const attempt = attemptOfAttempt(await submitCurrent(base, 1, idempotencyKey))
   assert.equal(attempt.status, 'succeeded')
   assert.equal(attempt.versionNumber, 1)
   await assertRetainedIntent(env, base, attempt, 'released', 'succeeded')
   await assertReviewPendingBudget(base)
-  return { base, attempt }
+  return attempt
 }
 
 export async function assertSettlementRetryRecovery(env: ApiHttpTestEnvironment): Promise<void> {
-  const { base, attempt } = await prepareRetainedSettlement(
-    env,
-    'budget-settle-retry',
-    'jmg-budget-settle-retry',
-  )
+  const base = await narrationBase(env, 'budget-settle-retry', { segments: FIRST_TWO_SEGMENTS })
+  base.models.failNextUsageDetail(503, 'USAGE_DETAIL_UNAVAILABLE')
+  const attempt = await prepareRetainedSettlement(env, base, 'jmg-budget-settle-retry')
   const requestOffset = base.models.requests.length
   base.models.failNextUsageDetail(503, 'USAGE_DETAIL_UNAVAILABLE')
   const still = generationOf(await getGeneration(base))
@@ -216,15 +212,32 @@ export async function assertSettlementRetryRecovery(env: ApiHttpTestEnvironment)
   assert.equal(submitOperations(base), 1)
 }
 
+async function restartWithRetainedSettlement(env: ApiHttpTestEnvironment, base: GenerationBase) {
+  // 旧进程的周期扫描也会查明细，故障必须覆盖到它退出。
+  const hold = base.models.holdNextModelDetail(base.group.namespace)
+  try {
+    const attempt = await prepareRetainedSettlement(env, base, 'jmg-budget-settle-restart')
+    assert.equal(hold.usageId, realUsageIdOf(attempt))
+    const operationOffset = base.models.operations.length
+    const requestOffset = base.models.requests.length
+    let restartOffset: number | undefined
+    await env.restart(() => {
+      restartOffset = base.models.requests.length
+      hold.release()
+    })
+    assert.ok(restartOffset !== undefined)
+    return { attempt, operationOffset, requestOffset, restartOffset }
+  } finally {
+    hold.release()
+  }
+}
+
 export async function assertSettlementRestartRecovery(env: ApiHttpTestEnvironment): Promise<void> {
-  const { base, attempt } = await prepareRetainedSettlement(
+  const base = await narrationBase(env, 'budget-settle-restart', { segments: FIRST_TWO_SEGMENTS })
+  const { attempt, operationOffset, requestOffset, restartOffset } = await restartWithRetainedSettlement(
     env,
-    'budget-settle-restart',
-    'jmg-budget-settle-restart',
+    base,
   )
-  const operationOffset = base.models.operations.length
-  const requestOffset = base.models.requests.length
-  await env.restart()
   rebaseContext(base, env)
   const recovered = generationOf(await getGeneration(base))
   assert.equal(attemptOf(recovered, attempt.attemptId).status, 'succeeded')
@@ -234,6 +247,9 @@ export async function assertSettlementRestartRecovery(env: ApiHttpTestEnvironmen
   assert.equal(submitOperations(base), 1)
   assertNoNewSubmits(base, operationOffset)
   assertOwnerUsageAuth(base, usageDetailRequests(base, requestOffset))
+  const details = usageDetailRequests(base, restartOffset)
+  assert.ok(details.length > 0, '新进程必须查回原用量明细')
+  for (const detail of details) assert.equal(detail.path, `/v1/usage/${realUsageIdOf(attempt)}/detail`)
   const snapshot = JSON.stringify(budget)
   await getGeneration(base)
   assert.equal(JSON.stringify(await readBudget(base)), snapshot)
