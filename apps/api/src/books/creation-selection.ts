@@ -4,7 +4,6 @@ import { LAYOUT_NAMES, listCreationStyles } from './creation-styles.ts'
 import type {
   CreationMode,
   CreationPlan,
-  CreationRankingEntry,
   CreationRequest,
   CreationResolveInput,
   CreationSourceSnapshot,
@@ -50,11 +49,17 @@ function pickPlan(input: CreationResolveInput, styles: readonly CreationStyle[],
   }
   const batch = input.request.batchIndex
   const slot =
-    batch === undefined ? scoreOf(seed, `pick:${ids.join('|')}`) % ids.length : (batch - 1) % ids.length
+    batch === undefined
+      ? matchPicked(
+          input,
+          ids.map((id) => map.get(id)!),
+          seed,
+        )
+      : (batch - 1) % ids.length
   const style = map.get(ids[slot]!)!
   const reason =
     batch === undefined
-      ? `按本次请求种子从已选 ${ids.length} 款风格中匹配：${style.name}。`
+      ? `结合历史使用和书稿内容从已选 ${ids.length} 款风格中匹配：${style.name}。`
       : `批量第 ${batch} 条按选择顺序轮换指定风格：${style.name}（第 ${slot + 1}/${ids.length} 款）。`
   return { ...requestBase(input.request, seed), ...styleFields(style), reason }
 }
@@ -68,23 +73,14 @@ function styleFields(style: CreationStyle) {
   }
 }
 
-function rankingPlan(
-  input: CreationResolveInput,
-  styles: readonly CreationStyle[],
-  seed: string,
-): CreationPlan {
-  const ranking = styles
-    .map((style) => ({ styleId: style.id, score: scoreOf(seed, `random:${style.id}`) }))
-    .sort((left, right) => right.score - left.score || left.styleId.localeCompare(right.styleId))
-  const used = new Set(input.batchUsed ?? [])
-  const chosenId = (ranking.find((entry) => !used.has(entry.styleId)) ?? ranking[0]!).styleId
-  const style = styles.find((entry) => entry.id === chosenId)!
-  return {
-    ...requestBase(input.request, seed),
-    ...styleFields(style),
-    reason: `按本次请求种子从全库 ${styles.length} 款风格中可复现随机：${style.name}。`,
-    ranking: ranking.map((entry) => ({ ...entry })),
-  }
+function matchPicked(input: CreationResolveInput, styles: CreationStyle[], seed: string) {
+  const ranked = styles.map((style, index) => ({
+    index,
+    used: input.history?.filter((row) => row.styleId === style.id).length ?? 0,
+    fit: keywordScore(style, input.contextText ?? ''),
+    tie: scoreOf(seed, style.id),
+  }))
+  return ranked.sort((a, b) => a.used - b.used || b.fit - a.fit || b.tie - a.tie)[0]!.index
 }
 
 function keywordScore(style: CreationStyle, contextText: string): number {
@@ -98,7 +94,7 @@ function keywordScore(style: CreationStyle, contextText: string): number {
   return hits
 }
 
-function smartPlan(
+function rankedPlan(
   input: CreationResolveInput,
   styles: readonly CreationStyle[],
   seed: string,
@@ -107,27 +103,38 @@ function smartPlan(
   for (const entry of input.history ?? []) {
     usedCounts.set(entry.styleId, (usedCounts.get(entry.styleId) ?? 0) + 1)
   }
+  const smart = input.request.mode === 'smart'
+  const map = styleMapOf(styles)
+  const layoutCounts = new Map<string, number>()
   const batchCounts = new Map<string, number>()
   for (const styleId of input.batchUsed ?? []) {
+    const name = map.get(styleId)?.layoutName
+    if (name) layoutCounts.set(name, (layoutCounts.get(name) ?? 0) + 1)
     batchCounts.set(styleId, (batchCounts.get(styleId) ?? 0) + 1)
   }
   const contextText = input.contextText ?? ''
   const scored = styles.map((style) => {
-    const keyword = keywordScore(style, contextText)
+    const keyword = smart ? keywordScore(style, contextText) : 0
     const history = usedCounts.get(style.id) ?? 0
     const batch = batchCounts.get(style.id) ?? 0
-    const score = keyword * 35 + (scoreOf(seed, `smart:${style.id}`) % 50) - history * 120 - batch * 80
-    return { style, score, keyword, history, batch }
+    const layoutUses = layoutCounts.get(style.layoutName) ?? 0
+    const random = scoreOf(seed, `${input.request.mode}:${style.id}`)
+    const score = smart ? keyword * 35 + (random % 50) - history * 120 : random
+    return { style, score, keyword, history, batch, layoutUses }
   })
-  const ranking: CreationRankingEntry[] = scored
-    .map((entry) => ({ styleId: entry.style.id, score: entry.score }))
-    .sort((left, right) => right.score - left.score || left.styleId.localeCompare(right.styleId))
-  const best = scored
-    .slice()
-    .sort((left, right) => right.score - left.score || left.style.id.localeCompare(right.style.id))[0]!
+  scored.sort(
+    (a, b) =>
+      a.layoutUses - b.layoutUses ||
+      a.batch - b.batch ||
+      b.score - a.score ||
+      a.style.id.localeCompare(b.style.id),
+  )
+  const ranking = scored.map(({ style, score }) => ({ styleId: style.id, score }))
+  const best = scored[0]!
   const style = best.style
-  const reason =
-    best.keyword > 0
+  const reason = !smart
+    ? `从全库 ${styles.length} 款可复现随机，优先本批少用版式和风格：${style.name}。`
+    : best.keyword > 0
       ? `结合书稿关键词命中 ${best.keyword} 项、历史使用 ${best.history} 次与本次种子匹配：${style.name}。`
       : `结合历史使用 ${best.history} 次与本次种子匹配：${style.name}。`
   return { ...requestBase(input.request, seed), ...styleFields(style), reason, ranking }
@@ -169,8 +176,7 @@ export function resolveCreationPlan(input: CreationResolveInput): CreationPlan {
   const seed = stableSeed(input.seedSource)
   const mode: CreationMode = input.request.mode
   if (mode === 'pick') return pickPlan(input, styles, seed)
-  if (mode === 'random') return rankingPlan(input, styles, seed)
-  if (mode === 'smart') return smartPlan(input, styles, seed)
+  if (mode === 'random' || mode === 'smart') return rankedPlan(input, styles, seed)
   if (mode === 'follow') return followPlan(input, seed)
   return freePlan(input, seed)
 }

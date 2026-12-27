@@ -41,6 +41,7 @@ export type CreationModel = {
 }
 
 type CreationStyle = {
+  library?: string
   id: string
   name: string
   layout: number

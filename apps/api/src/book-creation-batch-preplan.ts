@@ -1,3 +1,4 @@
+import { creationCatalogStyles } from './book-creation-catalog.ts'
 import type { CreationBatchBody } from './books/creation-api.js'
 import { canonicalJson } from './books/creation-free.js'
 import type { CreationPlan, CreationRequest, CreationStyleUse } from './books/creation-types.js'
@@ -66,6 +67,9 @@ async function preplanOne(input: {
 
 export async function preplanBatch(ctx: CreationContext, body: CreationBatchBody): Promise<BatchPreplan> {
   const runs = await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId)
+  const catalog = body.items.some(({ request }) => request.mode !== 'free' && request.mode !== 'follow')
+    ? { styles: await creationCatalogStyles(ctx.runtime, ctx.scope) }
+    : {}
   const history: CreationStyleUse[] = []
   const batchUsed: string[] = []
   const items: PlannedBatchItem[] = []
@@ -75,7 +79,7 @@ export async function preplanBatch(ctx: CreationContext, body: CreationBatchBody
       ctx,
       item,
       index: offset + 1,
-      overrides: { runs, extraHistory: history, extraBatchUsed: batchUsed },
+      overrides: { ...catalog, runs, extraHistory: history, extraBatchUsed: batchUsed },
     })
     items.push(result.planned)
     estimateBytes += estimateItemBytes(result.draftBytes)

@@ -1,6 +1,7 @@
 export type CreationMode = 'smart' | 'random' | 'pick' | 'follow' | 'free'
 
 export type CreationStyle = {
+  library?: string
   id: string
   name: string
   layout: 0 | 1 | 2

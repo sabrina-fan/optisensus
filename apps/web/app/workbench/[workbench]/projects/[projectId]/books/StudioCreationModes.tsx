@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+
 import type { CreationCatalog, CreationModeId } from '../../../../../../lib/book-studio-creation-client.ts'
 import { BillingCard, ModelSummary } from './StudioCreationBilling.tsx'
 import styles from './book-studio.module.css'
@@ -58,12 +60,14 @@ function StyleOption({
     >
       <input type="checkbox" checked={checked} disabled={disabled} onChange={() => onToggle(style.id)} />
       <span>
-        <strong>
-          {style.id} {style.name}
+        <strong title={style.id}>
+          {style.id.startsWith('CY-') ? style.name : style.id + ' ' + style.name}
         </strong>
         <small>
-          版式 {style.layout} · {style.layoutName}
-          {style.tags.length > 0 ? ` · ${style.tags.join(' / ')}` : ''}
+          {style.layoutName} · {style.library ?? '图书内置'}
+          {style.tags.length > 0
+            ? ` · ${style.tags.filter((tag) => tag !== style.layoutName).join(' / ')}`
+            : ''}
         </small>
       </span>
     </label>
@@ -83,6 +87,18 @@ export function StylePicker({
   onToggle: (styleId: string) => void
   onToggleAll: () => void
 }) {
+  const [query, setQuery] = useState('')
+  const [layout, setLayout] = useState('')
+  const [library, setLibrary] = useState('')
+  const layouts = [...new Set(catalog.styles.map((s) => s.layoutName))]
+  const libraries = [...new Set(catalog.styles.map((s) => s.library ?? '图书内置'))]
+  const keyword = query.trim().toLowerCase()
+  const visible = catalog.styles.filter(
+    (s) =>
+      (!layout || s.layoutName === layout) &&
+      (!library || (s.library ?? '图书内置') === library) &&
+      [s.id, s.name, s.layoutName, ...s.tags].some((value) => value.toLowerCase().includes(keyword)),
+  )
   const limit = Math.min(catalog.styles.length, catalog.maxStyles)
   const allSelected = limit > 0 && selected.length === limit
   return (
@@ -96,17 +112,62 @@ export function StylePicker({
           type="button"
           className={styles.smallButton}
           data-testid="creation-select-all-styles"
+          hidden={Boolean(keyword || layout || library)}
           disabled={disabled}
           onClick={onToggleAll}
         >
-          {allSelected ? '清空已选' : `全选 ${limit} 款风格`}
+          {allSelected ? '清空已选' : `选择目录前 ${limit} 款`}
         </button>
       </div>
       <p className={styles.hint}>
-        单条从所选集合匹配一款；批量按选择顺序轮换；超过 {catalog.maxStyles} 款或重复选择会被拒绝。
+        单条优先匹配较少使用的风格，批量按选择顺序轮换。可在视觉参考中套用随包风格，已授权的风格按本地版式排版。
       </p>
+      <div className={styles.creationBlockHead}>
+        <input
+          type="search"
+          className="os-input"
+          aria-label="搜索风格"
+          placeholder="搜索名称、编号或关键词"
+          data-testid="creation-style-search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {libraries.length > 1 ? (
+          <select
+            aria-label="风格库"
+            className="os-input"
+            value={library}
+            onChange={(e) => setLibrary(e.target.value)}
+          >
+            <option value="">全部风格库</option>
+            {libraries.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        ) : null}
+        <select
+          aria-label="版式"
+          className="os-input"
+          data-testid="creation-layout-filter"
+          value={layout}
+          onChange={(e) => setLayout(e.target.value)}
+        >
+          <option value="">全部 {layouts.length} 种版式</option>
+          {layouts.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+        <span aria-live="polite">
+          {visible.length ? `显示 ${visible.length} / ${catalog.styles.length} 款` : '没有匹配的风格'}
+        </span>
+      </div>
+      {selected.length > 0 ? (
+        <p className={styles.hint}>
+          选择顺序为 {selected.map((id) => catalog.styles.find((s) => s.id === id)?.name ?? id).join(' → ')}
+        </p>
+      ) : null}
       <div className={styles.styleGrid}>
-        {catalog.styles.map((style) => (
+        {visible.map((style) => (
           <StyleOption
             key={style.id}
             style={style}

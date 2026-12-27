@@ -11,7 +11,7 @@ import type {
   CreationRunRecord,
   StudioCreationExport,
 } from './books/creation-types.js'
-import { randomHexId, STUDIO_HEIGHT, STUDIO_WIDTH } from './books/studio.js'
+import { buildScenes, randomHexId, STUDIO_HEIGHT, STUDIO_WIDTH } from './books/studio.js'
 import type { StudioDraft, StudioScene } from './books/studio.js'
 import { approveCore, finalizeCore, layoutsCore, lockCore } from './book-studio-production-operations.js'
 
@@ -140,17 +140,24 @@ async function produceCreation(
   current = await lockCore(ctx.runtime, ctx.store, ctx.scope, current, input.draftId)
   const index = ctx.runtime.draftIndex(current.state, input.draftId)
   const lockedDraft = current.state.drafts[index]!
-  let scenesOverride: StudioScene[] | undefined
+  if (!lockedDraft.locked) throw new BookError('BOOK_CREATION_SOURCE_UNAVAILABLE', '无法绑定当前配音。')
+  let scenes: StudioScene[]
   if (input.plan.mode === 'follow' && input.plan.source !== undefined) {
-    if (lockedDraft.locked === null) {
-      throw new BookError('BOOK_CREATION_SOURCE_UNAVAILABLE', '历史成片节奏无法绑定当前配音。')
-    }
-    scenesOverride = remapFollowScenes(input.plan.source, lockedDraft.locked, lockedDraft.pageRefs)
+    scenes = remapFollowScenes(input.plan.source, lockedDraft.locked, lockedDraft.pageRefs)
+  } else {
+    const result = buildScenes(lockedDraft.locked, lockedDraft.pageRefs)
+    if (!result.ok) throw new BookError(result.code, result.message)
+    scenes = result.value
   }
   progress.stage = 'layouts'
   current = await layoutsCore(ctx.runtime, ctx.store, ctx.scope, current, {
     draftId: input.draftId,
-    ...(scenesOverride === undefined ? {} : { scenes: scenesOverride }),
+    // 预览、成片和缓存摘要共同使用同一组分镜。
+    scenes: scenes.map((scene) => ({
+      ...scene,
+      creationLayout: input.plan.layoutName,
+      creationStyle: input.plan.styleId,
+    })),
   })
   progress.stage = 'approve'
   const layoutDraft = current.state.drafts[index]!

@@ -1,3 +1,4 @@
+import { creationCatalogStyles } from './book-creation-catalog.ts'
 import { createHash } from 'node:crypto'
 import type { BookStore } from './book-store.js'
 import type { LoadedStudio, ServiceScope } from './book-studio-runtime.js'
@@ -62,6 +63,7 @@ function seedSourceOf(bookId: string, draftId: string, request: CreationRequest)
 }
 
 export type PlanOverrides = {
+  styles?: Awaited<ReturnType<typeof creationCatalogStyles>>
   runs?: CreationRunRecord[]
   extraHistory?: readonly CreationStyleUse[]
   extraBatchUsed?: readonly string[]
@@ -77,12 +79,16 @@ export async function planForRequest(
   const draft = ctx.loaded.state.drafts[index]!
   const runs = overrides.runs ?? (await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId))
   const source = sourceOf(ctx, request)
+  const usesCatalog = request.mode !== 'free' && request.mode !== 'follow'
   const plan = resolveCreationPlan({
+    ...(usesCatalog
+      ? { styles: overrides.styles ?? (await creationCatalogStyles(ctx.runtime, ctx.scope)) }
+      : {}),
     request,
     seedSource: seedSourceOf(ctx.bookId, draft.id, request),
     history: [...historyOfRuns(runs), ...(overrides.extraHistory ?? [])],
     batchUsed: [...batchUsedOfRuns(runs, request.batchId), ...(overrides.extraBatchUsed ?? [])],
-    contextText: request.mode === 'smart' ? contextTextOf(draft) : '',
+    contextText: request.mode === 'smart' || request.mode === 'pick' ? contextTextOf(draft) : '',
     ...(source === undefined ? {} : { source }),
   })
   return { plan, draftId: draft.id, runs }

@@ -404,3 +404,27 @@ test(
     await verifyModelUnavailableAndRestart(env, draft1, freeRun, evilId)
   },
 )
+
+test('CY-012 同槽位不同版式实际生成不同成片，历史延续沿用版式', { timeout: 160000 }, async () => {
+  const group = await cyGroup('layout')
+  const book = await importStudioBook(ctx, group, studioPdf())
+  const draft = await createDraftWithAudio(ctx, group, book.id)
+  const pick = async (id: string) => {
+    const result = await createCreation(ctx, group, book.id, draft.id, { mode: 'pick', styleIds: [id] })
+    const run = creationRunOf(creationResponseBody(result))
+    assert.equal(run.status, 'completed')
+    const exported = creationDraftOf(creationBookOf(result), draft.id).exports.find(
+      (e) => e.id === run.draftExportId,
+    )!
+    assert.equal(exported.creation?.styleId, id)
+    await verifyPlayableFilm(exported, draft.revision, 0)
+    return exported
+  }
+  const paper = await pick('STY-01')
+  const archive = await pick('STY-04')
+  assert.notEqual(archive.sha256, paper.sha256)
+  assert.equal(paper.creation?.layoutName, '手写批注')
+  assert.equal(archive.creation?.layoutName, '档案索引')
+  const catalog = await fetchCreationCatalog(ctx, group, book.id)
+  assert.equal(catalog.sources.find((s) => s.exportId === archive.id)?.layoutName, '档案索引')
+})

@@ -82,7 +82,7 @@ async function verifySmartAndRandom(env: BatchEnv): Promise<void> {
   assert.deepEqual(smartRun.request, { mode: 'smart' })
   const smartPlan = smartRun.plan as Record<string, unknown>
   assert.deepEqual(smartPlan.request, { mode: 'smart' })
-  assert.equal((smartPlan.ranking as unknown[]).length, 30)
+  assert.equal((smartPlan.ranking as unknown[]).length, 34)
   assert.match(String(smartPlan.seed), /^[0-9a-f]{16}$/u)
   const smartDraft = creationDraftOf(smart.book as CreationBookDetail, env.draft1.id)
   const smartExport = smartDraft.exports.find((entry) => entry.id === smartRun.draftExportId)!
@@ -102,7 +102,7 @@ async function verifySmartAndRandom(env: BatchEnv): Promise<void> {
   assert.deepEqual(randomRun.request, { mode: 'random' })
   const randomPlan = randomRun.plan as Record<string, unknown>
   assert.deepEqual(randomPlan.request, { mode: 'random' })
-  assert.equal((randomPlan.ranking as unknown[]).length, 30)
+  assert.equal((randomPlan.ranking as unknown[]).length, 34)
   const randomDraft = creationDraftOf(random.book as CreationBookDetail, env.draft1.id)
   const randomExport = randomDraft.exports.find((entry) => entry.id === randomRun.draftExportId)!
   assert.ok(randomExport.creation)

@@ -1,3 +1,4 @@
+import { creationLayoutCss } from './books/creation-layouts.ts'
 import type { PageSlot } from './book-studio-pages.js'
 import { referenceStyles } from './book-studio-reference-template.js'
 import type { StudioCaption, StudioPalette, StudioScene } from './books/studio.js'
@@ -137,7 +138,7 @@ function bookMarkup(input: BookHtmlInput, data: unknown): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
 <style>
 ${bookStyles(input)}
-${referenceStyles(input.variant)}
+${referenceStyles(input.variant)}${creationLayoutCss(input.scenes[0])}
 </style>
 </head>
 <body>

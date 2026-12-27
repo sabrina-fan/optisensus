@@ -31,3 +31,121 @@ test(
     }
   },
 )
+
+test('CY-012 筛选版式保留选择顺序并按指定布局实际出片', { timeout: 170000 }, async (t) => {
+  const { bundleFixture, bundleItem } = await import('../../api/test/support/bundle-fixtures.mts')
+  const { permissionApiRequest } = await import('./support/permissions-web-api.mts')
+  const files = bundleFixture()
+  t.after(files.close)
+  const { openStudio, uploadAudio, uploadPdf, verifyFilmPlaying } =
+    await import('./support/cy-011-book-studio-flow.mts')
+  const { STUDIO_SCRIPT } = await import('../../api/test/support/book-studio-fixture.mts')
+  const { expect } = await import('@playwright/test')
+  const services = await startStudioWebServices({ apiEnv: { OPTISENSUS_BUNDLE_ROOT: files.root } })
+  let browser: Browser | undefined
+  try {
+    const release = files.release(
+      [
+        {
+          ...bundleItem('OPUS-demo'),
+          kind: 'cy-style',
+          title: '漫画故事',
+          payload: {
+            kind: 'style',
+            library: 'opus',
+            family: '漫画',
+            note: '故事分格',
+            coverSource: 'source',
+          },
+        },
+      ],
+      1,
+      undefined,
+      'cy',
+    )
+    const post = (path: string, body: object) =>
+      permissionApiRequest(services.apiBase, '/v1/admin/bundles/' + path, {
+        method: 'POST',
+        body,
+        admin: true,
+      })
+    const pre = await post('preflight', { release })
+    expect(pre.status).toBe(200)
+    expect((await post('publish', { release, digest: pre.body.digest, targetUserId: null })).status).toBe(201)
+    browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1080 } })
+    const blocked: string[] = []
+    await blockExternal(page, new URL(services.webBase).origin, blocked, services.allowedOrigins)
+    await openStudio(page, services)
+    await uploadPdf(page)
+    const by = (id: string) => page.getByTestId(id)
+    await by('book-studio-generate-ideas').click()
+    await by('book-studio-idea').first().getByTestId('book-studio-select-idea').click()
+    await by('book-studio-script-input').fill(STUDIO_SCRIPT)
+    await by('book-studio-save-draft').click()
+    await expect(by('book-studio-draft')).toHaveAttribute('data-revision', '1')
+    await uploadAudio(page)
+    await by('creation-mode-pick').click()
+    const layouts = by('creation-layout-filter')
+    await expect(layouts.locator('option')).toHaveCount(21)
+    await layouts.selectOption('档案索引')
+    await by('creation-style-STY-04').click()
+    await layouts.selectOption('手写批注')
+    await by('creation-style-search').fill('STY-01')
+    await expect(by('creation-style-STY-04')).toHaveCount(0)
+    await by('creation-style-STY-01').click()
+    await expect(by('creation-style-count')).toHaveText('已选 2/30')
+    await by('creation-plan').click()
+    await expect(by('creation-plan-request')).toContainText('["STY-04","STY-01"]')
+    await by('creation-style-STY-01').click()
+    await by('creation-style-search').fill('')
+    await layouts.selectOption('档案索引')
+    await expect(by('creation-style-STY-04')).toHaveAttribute('data-selected', 'true')
+    await by('creation-style-picker').screenshot({ path: '.cache/cy-012-style/picker.png' })
+    await by('creation-submit').click()
+    const meta = by('book-studio-export-creation')
+    await expect(meta).toHaveAttribute('data-style-id', 'STY-04', { timeout: 90000 })
+    await expect(meta).toContainText('档案索引')
+    await meta.screenshot({ path: '.cache/cy-012-style/export.png' })
+    await by('creation-style-STY-04').click()
+    await expect(by('creation-style-count')).toHaveText('已选 0/30')
+    await page.getByRole('button', { name: '视觉参考', exact: true }).click()
+    const panel = by('cy-style')
+    await panel.getByText('随包风格', { exact: true }).click()
+    await panel.getByRole('searchbox').fill('OPUS-demo')
+    await panel.getByRole('button', { name: /漫画故事/ }).click()
+    await panel.getByText('套用风格说明').click()
+    await expect(by('book-visual-reference')).toContainText('漫画故事 · OPUS-demo')
+    // 在没有附加参考的另一稿上独立选用，避免把草稿的视觉融合误当成指定风格出片。
+    await by('book-studio-idea').nth(1).getByTestId('book-studio-select-idea').click()
+    await expect(by('book-studio-draft')).toHaveAttribute('data-revision', '0')
+    await by('book-studio-script-input').fill(STUDIO_SCRIPT)
+    await by('book-studio-save-draft').click()
+    await expect(by('book-studio-draft')).toHaveAttribute('data-revision', '1')
+    await uploadAudio(page)
+    await by('creation-mode-pick').click()
+    await layouts.selectOption('漫画分镜')
+    await by('creation-style-picker')
+      .getByLabel('风格库', { exact: true })
+      .selectOption('opus', { timeout: 5000 })
+    const option = page.locator('[data-testid^="creation-style-CY-"]')
+    await expect(option).toContainText('漫画故事')
+    await expect(by('creation-style-STY-04')).toHaveCount(0)
+    await option.click()
+    await by('creation-plan').click()
+    await expect(by('creation-plan-request')).toContainText('CY-')
+    await by('creation-style-picker').screenshot({ path: '.cache/cy-012-style/gallery.png' })
+    await by('creation-submit').click()
+    const comic = meta.filter({ hasText: '漫画故事' })
+    await expect(comic).toHaveAttribute('data-style-id', /^CY-/u, { timeout: 60000 })
+    await expect(comic).toContainText('漫画分镜')
+    const card = by('book-studio-export').filter({ has: comic })
+    await verifyFilmPlaying(card, '2', '2')
+    await card.getByTestId('book-studio-film').screenshot({ path: '.cache/cy-012-style/playback.png' })
+    await comic.screenshot({ path: '.cache/cy-012-style/comic.png' })
+    expect(blocked).toEqual([])
+  } finally {
+    await browser?.close()
+    await services.close()
+  }
+})

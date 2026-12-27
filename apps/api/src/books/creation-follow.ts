@@ -117,7 +117,7 @@ function sourceFromExport(
     styleId: creation.styleId,
     styleName: creation.styleName,
     layout,
-    layoutName: LAYOUT_NAMES[layout],
+    layoutName: creation.layoutName || LAYOUT_NAMES[layout],
     rhythm: creation.rhythm,
     sha256: exported.sha256,
   })
@@ -131,7 +131,7 @@ function sourceFromExport(
       styleId: creation.styleId,
       styleName: creation.styleName,
       layout,
-      layoutName: LAYOUT_NAMES[layout],
+      layoutName: creation.layoutName || LAYOUT_NAMES[layout],
       rhythm: creation.rhythm.map((cut) => ({ ...cut })),
       summary,
     },

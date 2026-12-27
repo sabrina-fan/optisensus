@@ -161,15 +161,16 @@ function bookErrorCode(run: () => unknown): string {
   assert.fail('预期抛出 BookError')
 }
 
-test('CY-012 领域：五种模式与 30 款风格图鉴完整、唯一并覆盖三套版式', () => {
+test('CY-012 领域：五种模式保留 30 款内置风格与三个预览槽，另有四款图书原生风格', () => {
   assert.deepEqual(
     CREATION_MODES.map((mode) => mode.id),
     ['smart', 'random', 'pick', 'follow', 'free'],
   )
   assert.ok(CREATION_MODES.every((mode) => mode.label.length > 0 && mode.description.length > 0))
   const styles = listCreationStyles()
-  assert.equal(styles.length, 30)
-  assert.equal(new Set(styles.map((style) => style.id)).size, 30)
+  assert.equal(styles.filter((style) => style.id.startsWith('STY-')).length, 30)
+  assert.equal(styles.length, 34)
+  assert.equal(new Set(styles.map((style) => style.id)).size, 34)
   assert.equal(new Set(styles.map((style) => style.layout)).size, 3)
   assert.ok(styles.every((style) => style.id.length > 0 && style.name.length > 0 && style.tags.length > 0))
 })
@@ -180,7 +181,7 @@ test('CY-012 领域：指定风格校验 1～30 边界、重复与未知风格',
   const planOne = resolveCreationPlan({ request: one, seedSource: 'book-a:draft-a' })
   assert.equal(planOne.styleId, styles[0]!.id)
 
-  const thirty = normalized({ mode: 'pick', styleIds: styles.map((style) => style.id) })
+  const thirty = normalized({ mode: 'pick', styleIds: styles.slice(0, 30).map((style) => style.id) })
   const planThirty = resolveCreationPlan({ request: thirty, seedSource: 'book-a:draft-a' })
   assert.ok(thirty.styleIds?.includes(planThirty.styleId))
 
@@ -188,7 +189,7 @@ test('CY-012 领域：指定风格校验 1～30 边界、重复与未知风格',
     bookErrorCode(() => normalized({ mode: 'pick', styleIds: [] })),
     'BOOK_CREATION_STYLE_INVALID',
   )
-  const thirtyOne = [...styles.map((style) => style.id), styles[0]!.id]
+  const thirtyOne = styles.slice(0, 31).map((style) => style.id)
   assert.equal(
     bookErrorCode(() => normalized({ mode: 'pick', styleIds: thirtyOne })),
     'BOOK_CREATION_STYLE_INVALID',
@@ -253,7 +254,7 @@ test('CY-012 领域：智能匹配与全库随机可复现、计入历史与批�
   assert.deepEqual(first, second)
   assert.deepEqual(first.request, smartRaw)
   assert.match(first.seed, /^[0-9a-f]{16}$/u)
-  assert.ok(first.ranking && first.ranking.length === 30)
+  assert.ok(first.ranking && first.ranking.length === 34)
   assert.notEqual(first.styleId, styles[0]!.id, '高频使用风格应被降权')
   assert.notEqual(first.styleId, styles[1]!.id, '同批已用风格应被降权')
 
@@ -379,5 +380,59 @@ test('CY-012 领域：历史成片缺失或来源不可用时明确提示且不�
   if (!legacy.ok) {
     assert.equal(legacy.code, 'BOOK_CREATION_SOURCE_UNAVAILABLE')
     assert.match(legacy.message, /无法延续|不可用|缺少/u)
+  }
+})
+
+test('CY-012 指定单条优先同书少用风格，其次按文案匹配，批量仍按用户顺序', () => {
+  const styles = listCreationStyles().slice(0, 2)
+  const ids = styles.map((style) => style.id)
+  const request = normalized({ mode: 'pick', styleIds: ids })
+  for (const style of styles) {
+    const input = { request, styles, seedSource: 'same', contextText: style.name }
+    assert.equal(resolveCreationPlan(input).styleId, style.id)
+    assert.notEqual(resolveCreationPlan({ ...input, history: [{ styleId: style.id }] }).styleId, style.id)
+  }
+})
+
+test('CY-012 随机与智能批量优先未用版式，版式耗尽后优先未用风格', () => {
+  const styles = listCreationStyles().slice(0, 3)
+  const duplicate = { ...styles[0]!, id: 'same-family' }
+  for (const mode of ['smart', 'random']) {
+    const input = {
+      request: normalized({ mode }),
+      seedSource: 'layout',
+      styles: [...styles, duplicate],
+      contextText: duplicate.name,
+    }
+    const first = resolveCreationPlan({ ...input, batchUsed: [styles[0]!.id, styles[1]!.id] })
+    assert.equal(first.styleId, styles[2]!.id)
+    assert.equal(first.ranking?.[0]?.styleId, first.styleId)
+    assert.equal(resolveCreationPlan({ ...input, batchUsed: styles.map((s) => s.id) }).styleId, duplicate.id)
+  }
+})
+
+test('CY-012 创作版式独立于三个预览槽，延续保留成片版式名', () => {
+  const styles = listCreationStyles()
+  const draft = draftWithSource('hist-1')
+  draft.exports[0]!.creation!.layoutName = '档案索引'
+  const lookup = creationSourceOf([draft], 'hist-1')
+  assert.ok(lookup.ok)
+  assert.equal(lookup.source.layoutName, '档案索引')
+  assert.equal(new Set(styles.map((s) => s.layoutName)).size, 20)
+})
+
+test('CY-012 四种原生风格按稳定编号指定，不占用原有 STY 编号', () => {
+  for (const [id, layoutName] of Object.entries({
+    'BOOK-LEDGER': '成本小票',
+    'BOOK-PRISM': '摄影取景器',
+    'BOOK-PAPER': '手写批注',
+    'BOOK-STRIDE': '问答气泡',
+  })) {
+    const plan = resolveCreationPlan({
+      request: normalized({ mode: 'pick', styleIds: [id] }),
+      seedSource: 'book',
+    })
+    assert.equal(plan.styleId, id)
+    assert.equal(plan.layoutName, layoutName)
   }
 })

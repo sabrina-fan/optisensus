@@ -70,11 +70,12 @@ function assertCatalogShape(
     catalog.modes.map((mode) => mode.id),
     ['smart', 'random', 'pick', 'follow', 'free'],
   )
-  assert.equal(catalog.styles.length, 30)
+  assert.equal(catalog.styles.filter((s) => s.id.startsWith('STY-')).length, 30)
+  assert.equal(catalog.styles.length, 34)
   assert.equal(catalog.styles[0]?.id, 'STY-01')
   assert.equal(catalog.styles[29]?.id, 'STY-30')
   assert.equal(new Set(catalog.styles.map((style) => style.layout)).size, 3)
-  assert.equal(catalog.layoutCount, 3)
+  assert.equal(catalog.layoutCount, 20)
   assert.equal(catalog.maxStyles, 30)
   assert.deepEqual(catalog.sources, [])
   assert.deepEqual(catalog.unavailableSources, [])
@@ -114,6 +115,7 @@ async function assertPickPlans(
   assert.deepEqual(await planOf(group, bookId, draftId, { mode: 'pick', styleIds: ids }), pick)
   for (const invalid of [
     { mode: 'pick', styleIds: [] },
+    { mode: 'pick', styleIds: [...ids, 'BOOK-PAPER'] },
     { mode: 'pick', styleIds: [...ids, 'STY-01'] },
     { mode: 'pick', styleIds: ['STY-01', 'STY-01'] },
     { mode: 'pick', styleIds: ['STY-01', 'STY-99'] },
@@ -151,12 +153,12 @@ async function assertReproduciblePlans(
   const random = await planOf(group, bookId, draftId, { mode: 'random' })
   assert.equal(random.mode, 'random')
   assert.deepEqual(random.request, { mode: 'random' })
-  assert.equal((random.ranking as unknown[]).length, 30)
+  assert.equal((random.ranking as unknown[]).length, 34)
   assert.deepEqual(await planOf(group, bookId, draftId, { mode: 'random' }), random)
   const smart = await planOf(group, bookId, draftId, { mode: 'smart' })
   assert.equal(smart.mode, 'smart')
   assert.deepEqual(smart.request, { mode: 'smart' })
-  assert.equal((smart.ranking as unknown[]).length, 30)
+  assert.equal((smart.ranking as unknown[]).length, 34)
   assert.deepEqual(await planOf(group, bookId, draftId, { mode: 'smart' }), smart)
 }
 
@@ -275,7 +277,7 @@ test(
     const draft = await createDraftWithAudio(ctx, group, book.id)
     const catalog = await fetchCreationCatalog(ctx, group, book.id)
     assertCatalogShape(catalog, rule)
-    const ids = catalog.styles.map((style) => style.id)
+    const ids = catalog.styles.slice(0, 30).map((style) => style.id)
     await assertPickPlans(group, book.id, draft.id, ids)
     await assertReproduciblePlans(group, book.id, draft.id)
     await assertFollowErrors(group, book.id, draft.id)
@@ -285,3 +287,38 @@ test(
     await assertCreationAccess(group, book.id, draft.id)
   },
 )
+
+test('CY-012 授权图鉴风格可指定、随机和匹配，排除特效及失效版本', async () => {
+  const { createTemplate, retireTemplate } = await import('./support/gallery-http-client.mts')
+  const group = await cyGroup('catalog-extra')
+  const book = await importStudioBook(ctx, group, studioPdf())
+  const draft = await createDraftWithAudio(ctx, group, book.id)
+  const add = (name: string, kind: string, status = 'authorized') =>
+    createTemplate(ctx, group, {
+      name,
+      style: { name, kind, entryId: null, library: 'opus', family: '漫画', note: '合成插画' },
+      cover: { source: 'source', label: '合成封面' },
+      preview: null,
+      authorization: { status, scope: '图书创作合成样例', licenseId: 'SYNTHETIC', expiresAt: null },
+    })
+  const active = await add('漫画故事', 'style')
+  await add('漫画特效', 'effect')
+  await add('漫画未授权', 'style', 'unauthorized')
+  const read = () => fetchCreationCatalog(ctx, group, book.id)
+  const catalog = await read()
+  assert.equal(catalog.styles.length, 35)
+  const style = catalog.styles.find((s) => s.name === '漫画故事')
+  assert.ok(style)
+  assert.equal(style.layoutName, '漫画分镜')
+  const request = { mode: 'pick', styleIds: [style.id] }
+  const selected = await planOf(group, book.id, draft.id, request)
+  assert.equal(selected.styleId, style.id)
+  assert.equal(selected.layoutName, '漫画分镜')
+  for (const mode of ['smart', 'random']) {
+    const plan = await planOf(group, book.id, draft.id, { mode })
+    assert.ok((plan.ranking as { styleId: string }[]).some((row) => row.styleId === style.id))
+  }
+  assert.equal((await retireTemplate(ctx, group, active.templateId, 1)).status, 200)
+  assert.equal((await read()).styles.length, 34)
+  assertError(await planCreation(ctx, group, book.id, draft.id, request), 400, 'BOOK_CREATION_STYLE_INVALID')
+})

@@ -1,10 +1,5 @@
 import type { ModelCapabilityView } from './mp-005-views.js'
-import {
-  CREATION_MODES,
-  LAYOUT_NAMES,
-  listCreationStyles,
-  MAX_CREATION_STYLES,
-} from './books/creation-styles.js'
+import { CREATION_MODES, MAX_CREATION_STYLES } from './books/creation-styles.js'
 import { creationSourceOf } from './books/creation-follow.js'
 import type {
   CreationPlan,
@@ -165,16 +160,8 @@ export function planView(
   }
 }
 
-export function catalogStyles(): readonly unknown[] {
-  return listCreationStyles()
-}
-
 export function catalogModes(): readonly unknown[] {
   return CREATION_MODES
-}
-
-export function catalogLayoutCount(): number {
-  return LAYOUT_NAMES.length
 }
 
 export function catalogMaxStyles(): number {

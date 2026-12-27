@@ -1,12 +1,11 @@
+import { creationCatalogStyles } from './book-creation-catalog.ts'
 import type { AccessResult } from './access-policy.js'
 import type { CreationContext } from './book-creation-planner.js'
 import { billingRecord, freeSelectionFor, planForRequest, prepareFreeRun } from './book-creation-planner.js'
 import {
-  catalogLayoutCount,
   catalogMaxStyles,
   catalogModes,
   catalogSources,
-  catalogStyles,
   creationRunView,
   freeModelSnapshot,
   planView,
@@ -86,6 +85,7 @@ export async function creationCatalogOperation(
     const runs = await store.listRuns(bookScopeOf(scope), bookId)
     const { sources, unavailableSources } = catalogSources(loaded.state.drafts)
     const models = await freeModelsCatalog(runtime, scope)
+    const styles = await creationCatalogStyles(runtime, scope)
     return {
       status: 200,
       body: {
@@ -93,8 +93,8 @@ export async function creationCatalogOperation(
         creation: {
           bookId,
           modes: catalogModes(),
-          styles: catalogStyles(),
-          layoutCount: catalogLayoutCount(),
+          styles,
+          layoutCount: new Set(styles.map((style) => style.layoutName)).size,
           maxStyles: catalogMaxStyles(),
           sources,
           unavailableSources,
