@@ -74,7 +74,7 @@ export function descriptionValue(value: unknown): string {
 }
 
 export function sourceKindValue(value: unknown): PromptCategorySourceKind {
-  if (value === 'custom' || value === 'external') return value
+  if (value === 'system' || value === 'custom' || value === 'external') return value
   return invalid('分类来源')
 }
 

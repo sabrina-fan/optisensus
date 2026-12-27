@@ -1,6 +1,6 @@
 'use client'
 
-import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { isManagerRole, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { PromptCategoryBar } from './PromptCategoryBar.tsx'
 import { PromptEntryForm } from './PromptEntryForm.tsx'
 import { PromptEntryList } from './PromptEntryList.tsx'
@@ -17,7 +17,7 @@ function PromptPanelHeader({ controller }: { controller: ReturnType<typeof usePr
         <p className={styles.eyebrow}>INFINITE CANVAS · 提示词库</p>
         <h2>提示词分类、检索与生成快照</h2>
         <p className={styles.hint}>
-          按分类查找并引用提示词；生成时保存当时的文本与参数快照，后续编辑或删除条目不改变已保存的生成参数。
+          系统分类由空间管理员维护，其他分类由成员协作。保存快照不会调用模型。生图时可从提示词库填入正文。
         </p>
       </div>
       <span className={styles.countBadge} data-testid="prompt-summary">
@@ -43,7 +43,10 @@ function PromptNoticeBar({ controller }: { controller: ReturnType<typeof useProm
 }
 
 export function PromptPanel({ detail }: { detail: WorkbenchDetail }) {
-  const controller = usePromptController(detail.workspace.id, detail.canWrite)
+  return <WorkspacePrompts key={detail.workspace.id} detail={detail} />
+}
+function WorkspacePrompts({ detail }: { detail: WorkbenchDetail }) {
+  const controller = usePromptController(detail.workspace.id, detail.canWrite, isManagerRole(detail.role))
   return (
     <section
       className={styles.panel}

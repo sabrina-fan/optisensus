@@ -6,8 +6,6 @@ import type { PromptController } from './use-prompt-controller.ts'
 import styles from './PromptPanel.module.css'
 
 function CategoryCreateForm({ controller }: { controller: PromptController }) {
-  const [code, setCode] = useState('')
-  const [name, setName] = useState('')
   if (!controller.canWrite) {
     return (
       <p className={styles.readonlyNote} data-testid="prompt-readonly-note">
@@ -15,10 +13,17 @@ function CategoryCreateForm({ controller }: { controller: PromptController }) {
       </p>
     )
   }
+  return <CategoryFields controller={controller} />
+}
+function CategoryFields({ controller }: { controller: PromptController }) {
+  const [system, setSystem] = useState(false)
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    const created = await controller.createCategory(code.trim(), name.trim())
+    const created = await controller.createCategory(code.trim(), name.trim(), system)
     if (created) {
+      setSystem(false)
       setCode('')
       setName('')
     }
@@ -48,6 +53,17 @@ function CategoryCreateForm({ controller }: { controller: PromptController }) {
         disabled={busy}
         required
       />
+      {controller.canManage && (
+        <label>
+          <input
+            type="checkbox"
+            checked={system}
+            disabled={busy}
+            onChange={(e) => setSystem(e.target.checked)}
+          />
+          系统分类
+        </label>
+      )}
       <button
         type="submit"
         className={styles.primaryButton}
@@ -83,13 +99,14 @@ function CategoryItem({
         aria-pressed={active}
         onClick={() => controller.filterApi.setCategory(active ? undefined : category.code)}
       >
+        {category.sourceKind === 'system' && '系统 · '}
         {category.name}
         <small>{category.code}</small>
       </button>
       <span className={styles.statusTag} data-testid="prompt-category-status">
         {category.enabled ? '启用' : '停用'}
       </span>
-      {controller.canWrite ? (
+      {controller.canWrite && (controller.canManage || category.sourceKind !== 'system') ? (
         <button
           type="button"
           className={styles.smallButton}

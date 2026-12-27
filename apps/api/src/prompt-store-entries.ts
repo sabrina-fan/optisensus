@@ -10,7 +10,7 @@ import {
   type PromptListResult,
   type PromptScope,
 } from './prompts/index.js'
-import { categoryRowByCode } from './prompt-store-categories.js'
+import { categoryRowByCode, requireCategoryWriter } from './prompt-store-categories.js'
 import { categoryView, promptDeletionView, promptView, scopeWhere, type Row } from './prompt-store-records.js'
 
 export type CreatePromptInput = {
@@ -52,6 +52,7 @@ async function requireCategory(
 ): Promise<void> {
   const category = await categoryRowByCode(client, scope, categoryCode)
   if (!category) throw new PromptError('PROMPT_CATEGORY_NOT_FOUND', '提示词分类不存在')
+  requireCategoryWriter(scope, categoryView(category).sourceKind)
 }
 
 async function activePromptRow(client: BusinessModels, scope: PromptScope, promptId: string): Promise<Row> {
@@ -169,6 +170,7 @@ export async function updatePromptRecord(
   return client.$transaction(async (transaction) => {
     const existing = await activePromptRow(transaction, input.scope, input.promptId)
     const current = promptView(existing)
+    await requireCategory(transaction, input.scope, current.categoryCode)
     if (current.version !== input.expectedVersion) {
       throw new PromptError('PROMPT_VERSION_CONFLICT', '提示词版本已变化')
     }
@@ -205,6 +207,7 @@ export async function deletePromptRecord(
   return client.$transaction(async (transaction) => {
     const existing = await activePromptRow(transaction, input.scope, input.promptId)
     const current = promptView(existing)
+    await requireCategory(transaction, input.scope, current.categoryCode)
     if (current.version !== input.expectedVersion) {
       throw new PromptError('PROMPT_VERSION_CONFLICT', '提示词版本已变化')
     }

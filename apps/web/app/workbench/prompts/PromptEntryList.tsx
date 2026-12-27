@@ -3,10 +3,12 @@
 import type { PromptEntryView } from '../../../lib/prompt-library-client.ts'
 import { promptPageWindow } from './prompt-panel-utils.ts'
 import type { PromptController } from './use-prompt-controller.ts'
+import { PersonalPromptCopy } from './PersonalPromptCopy.tsx'
 import styles from './PromptPanel.module.css'
 
 function EntryActions({ entry, controller }: { entry: PromptEntryView; controller: PromptController }) {
   const busy = controller.entries.busy
+  const category = controller.categories.categories.find((c) => c.code === entry.categoryCode)
   return (
     <div className={styles.actions}>
       <button
@@ -18,7 +20,15 @@ function EntryActions({ entry, controller }: { entry: PromptEntryView; controlle
       >
         用于生成
       </button>
-      {controller.canWrite ? (
+      {controller.canWrite && category && (
+        <PersonalPromptCopy
+          key={entry.version}
+          entry={entry}
+          category={category}
+          workspaceId={controller.workspaceId}
+        />
+      )}
+      {controller.canWrite && category && (category.sourceKind !== 'system' || controller.canManage) ? (
         <>
           <button
             type="button"
@@ -63,7 +73,15 @@ function EntryItem({ entry, controller }: { entry: PromptEntryView; controller: 
         <strong data-testid="prompt-item-title">{entry.title}</strong>
         <span className={styles.versionTag}>v{entry.version}</span>
         <span className={styles.statusTag} data-testid="prompt-item-source">
-          {entry.sourceKind === 'external' ? (entry.locallyEdited ? '外部 · 本地已改' : '外部来源') : '本地'}
+          {controller.categories.categories.some(
+            (c) => c.code === entry.categoryCode && c.sourceKind === 'system',
+          )
+            ? '系统'
+            : entry.sourceKind === 'external'
+              ? entry.locallyEdited
+                ? '外部 · 本地已改'
+                : '外部来源'
+              : '本地'}
         </span>
       </div>
       <p className={styles.entryText} data-testid="prompt-item-text">

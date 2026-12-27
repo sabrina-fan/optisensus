@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import type { AccessResult } from './access-policy.js'
+import { canManageWorkspace, type AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { PromptDatabaseService } from './prompt-database.service.js'
 import {
@@ -30,6 +30,7 @@ type PromptHttpScope = AuthorizedWorkbenchScope & { workbench: 'ic' }
 
 function promptScopeOf(scope: PromptHttpScope): PromptScope {
   return {
+    canManage: canManageWorkspace(scope.role),
     workspaceId: scope.workspaceId,
     workbench: scope.workbench,
     ownerNamespace: scope.ownerNamespace,
@@ -40,6 +41,7 @@ const failureByCode: Readonly<Record<PromptErrorCode, { status: number; message:
   INVALID_PROMPT_INPUT: { status: 400, message: '请求参数不合法' },
   INVALID_PROMPT_PARAMETERS: { status: 400, message: '生成参数必须是有限 JSON 对象' },
   PROMPT_WORKBENCH_FORBIDDEN: { status: 403, message: '提示词库仅属于 IC 工作台' },
+  PROMPT_SYSTEM_FORBIDDEN: { status: 403, message: '仅空间管理员可维护系统提示词' },
   PROMPT_CATEGORY_CONFLICT: { status: 409, message: '提示词分类已存在' },
   PROMPT_CATEGORY_NOT_FOUND: { status: 404, message: '提示词分类不存在' },
   PROMPT_CATEGORY_VERSION_CONFLICT: { status: 409, message: '提示词分类版本已变化' },

@@ -1,4 +1,5 @@
 'use client'
+import { NodePromptField } from './NodePromptField.tsx'
 import { useProfiles, useNodePrompt } from './use-node-prompt.ts'
 import { useState } from 'react'
 import type { CanvasProject, CanvasNode } from '../../../lib/canvas-archive-types.ts'
@@ -156,21 +157,19 @@ function useNodeForm({ workspaceId, canvas, node, projects, disabled }: FormProp
 }
 type FormState = ReturnType<typeof useNodeForm>
 function NodeForm(props: FormProps) {
-  const state = useNodeForm(props)
-  const { node, locked, draft, changeDraft } = state
+  const [saving, setSaving] = useState(false)
+  const state = useNodeForm({ ...props, disabled: props.disabled || saving })
   return (
     <div className={styles.fieldGroup}>
       <ModelSelect state={state} />
-      <label htmlFor="node-draft">
-        {node.type === 'text' && node.metadata.content ? '修改要求' : '提示词'}
-      </label>
-      <textarea
-        className={styles.select}
-        id="node-draft"
-        rows={2}
-        disabled={locked}
-        value={draft}
-        onChange={(e) => changeDraft(e.target.value)}
+      <NodePromptField
+        {...props}
+        projectId={state.projectId}
+        draft={state.draft}
+        locked={state.locked}
+        changeDraft={state.changeDraft}
+        saving={saving}
+        setSaving={setSaving}
       />
       {state.kind === 'image' ? (
         <ImageOptions counts={state.counts} locked={state.locked} change={state.changeTotal} />
@@ -180,7 +179,7 @@ function NodeForm(props: FormProps) {
         <VideoSettings
           profile={state.profile}
           options={state.videoOptions}
-          disabled={locked}
+          disabled={state.locked}
           change={state.changeVideo}
         />
       ) : null}

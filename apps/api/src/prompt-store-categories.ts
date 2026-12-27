@@ -57,10 +57,16 @@ export async function categoryRowByCode(
   return client.promptCategory.findFirst({ where: { code, ...scopeWhere(scope) } })
 }
 
+export function requireCategoryWriter(scope: PromptScope, kind: PromptCategorySourceKind) {
+  if (kind === 'system' && !scope.canManage)
+    throw new PromptError('PROMPT_SYSTEM_FORBIDDEN', '无权维护系统提示词')
+}
+
 export async function createCategoryRecord(
   client: ConnectedBusinessClient,
   input: CreateCategoryInput,
 ): Promise<PromptCategory> {
+  requireCategoryWriter(input.scope, input.sourceKind)
   const now = new Date()
   try {
     const row = await client.promptCategory.create({
@@ -97,6 +103,11 @@ export async function updateCategoryRecord(
       where: { code: input.code, ...scopeWhere(input.scope) },
     })
     if (!existing) throw new PromptError('PROMPT_CATEGORY_NOT_FOUND', '提示词分类不存在')
+    const kind = categoryView(existing).sourceKind
+    requireCategoryWriter(input.scope, kind)
+    const target = input.changes.sourceKind ?? kind
+    if ((target === 'system') !== (kind === 'system'))
+      throw new PromptError('PROMPT_CATEGORY_CONFLICT', '不能变更系统分类归属')
     if (categoryVersion(existing) !== input.expectedVersion) {
       throw new PromptError('PROMPT_CATEGORY_VERSION_CONFLICT', '提示词分类版本已变化')
     }

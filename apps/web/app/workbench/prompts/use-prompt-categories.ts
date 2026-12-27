@@ -22,10 +22,18 @@ export function usePromptCategories(workspaceId: string, notify: PromptNoticeHan
   useEffect(() => {
     void reload()
   }, [reload])
-  async function create(code: string, name: string): Promise<PromptCategoryView | undefined> {
+  async function create(
+    code: string,
+    name: string,
+    system: boolean,
+  ): Promise<PromptCategoryView | undefined> {
     setBusy(true)
     try {
-      const created = await createPromptCategory(workspaceId, { code, name })
+      const created = await createPromptCategory(workspaceId, {
+        code,
+        name,
+        ...(system ? { sourceKind: 'system' } : {}),
+      })
       notify('ok', `已创建分类：${created.name}`)
       await reload()
       return created

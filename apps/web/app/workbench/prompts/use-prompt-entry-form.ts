@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useMemo, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { PromptEntryInput } from '../../../lib/prompt-library-client.ts'
 import { parseTagInput, promptCategoryDraftOnCatalogRefresh } from './prompt-panel-utils.ts'
 import type { PromptController } from './use-prompt-controller.ts'
@@ -11,7 +11,11 @@ function initialCategory(list: PromptController['categories']['categories']): st
 
 export function usePromptEntryForm(controller: PromptController) {
   const { editing } = controller
-  const list = controller.categories.categories
+  const { categories } = controller.categories
+  const list = useMemo(
+    () => categories.filter((c) => controller.canManage || c.sourceKind !== 'system'),
+    [categories, controller.canManage],
+  )
   const [title, setTitle] = useState('')
   const [promptText, setPromptText] = useState('')
   const [tagsText, setTagsText] = useState('')

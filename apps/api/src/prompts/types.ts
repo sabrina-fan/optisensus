@@ -1,12 +1,13 @@
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 
 export type PromptScope = {
+  canManage?: boolean
   workspaceId: string
   ownerNamespace: string
   workbench: 'ic'
 }
 
-export type PromptCategorySourceKind = 'custom' | 'external'
+export type PromptCategorySourceKind = 'custom' | 'external' | 'system'
 export type PromptEntrySourceKind = 'local' | 'external'
 
 export type PromptCategory = {

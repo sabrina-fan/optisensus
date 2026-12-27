@@ -77,7 +77,7 @@ export function categoryVersion(row: Row): number {
 
 export function categoryView(row: Row): PromptCategory {
   const sourceKind = row.sourceKind
-  if (sourceKind !== 'custom' && sourceKind !== 'external') {
+  if (sourceKind !== 'system' && sourceKind !== 'custom' && sourceKind !== 'external') {
     throw new Error('提示词分类来源字段损坏')
   }
   return {

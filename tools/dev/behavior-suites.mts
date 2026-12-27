@@ -8,7 +8,7 @@ export const behaviorSuites: Record<string, string[]> = {
   'IC-006': ['api/image-workflow-domain'],
   'IC-007': ['web/image-creation-model'],
   'IC-008': ['api/ic-008-video', 'web/video-generation-tasks'],
-  'IC-009': ['api/prompts-domain'],
+  'IC-009': ['api/prompts-domain', 'api/ic-009-system-prompts', 'web/ic-009-canvas-picks'],
   'IC-010': ['api/canvas-assistant-policy', 'api/canvas-assistant-grant-scope'],
   'IC-011': ['api/personal-assets-http', 'web/personal-assets-route'],
   'IC-012': ['web/admin-console-model'],

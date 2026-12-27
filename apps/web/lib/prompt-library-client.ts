@@ -5,7 +5,7 @@ export type PromptCategoryView = {
   code: string
   name: string
   description: string
-  sourceKind: 'custom' | 'external'
+  sourceKind: 'custom' | 'external' | 'system'
   sourceUrl: string | null
   revision: string
   enabled: boolean
@@ -140,7 +140,7 @@ export async function listPromptCategories(workspaceId: string): Promise<PromptC
 
 export async function createPromptCategory(
   workspaceId: string,
-  input: { code: string; name: string },
+  input: { code: string; name: string; sourceKind?: 'system' },
 ): Promise<PromptCategoryView> {
   return requestPrompt(
     `${basePath(workspaceId)}/categories`,

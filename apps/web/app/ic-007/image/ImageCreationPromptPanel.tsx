@@ -1,5 +1,6 @@
 'use client'
 
+import { PromptPicker } from '../../workbench/prompts/PromptPicker.tsx'
 import { CameraFields } from '../../ic-004/panorama-lab/CameraFields.tsx'
 import type { ImageCreationController } from './use-image-creation-workspace.ts'
 import styles from './ImageCreation.module.css'
@@ -15,6 +16,12 @@ export function ImageCreationPromptPanel({ controller }: { controller: ImageCrea
       <label className={styles.fieldLabel} htmlFor="image-prompt">
         生图提示词
       </label>
+      <PromptPicker
+        key={JSON.stringify([controller.workspaceId, controller.projectId])}
+        workspaceId={controller.workspaceId}
+        disabled={disabled}
+        onSelect={(prompt) => controller.updateDraft({ prompt })}
+      />
       <textarea
         id="image-prompt"
         className={styles.textarea}

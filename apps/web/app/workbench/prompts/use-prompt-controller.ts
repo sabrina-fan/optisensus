@@ -70,8 +70,12 @@ function createPromptActions(
     if (selection.editing?.id === entry.id) selection.setEditing(undefined)
     if (selection.selectedPromptId === entry.id) selection.clearSelectedPrompt()
   }
-  async function createCategory(code: string, name: string): Promise<PromptCategoryView | undefined> {
-    const created = await categories.create(code, name)
+  async function createCategory(
+    code: string,
+    name: string,
+    system: boolean,
+  ): Promise<PromptCategoryView | undefined> {
+    const created = await categories.create(code, name, system)
     if (created) await entries.reload()
     return created
   }
@@ -93,7 +97,7 @@ function createPromptActions(
   }
 }
 
-export function usePromptController(workspaceId: string, canWrite: boolean) {
+export function usePromptController(workspaceId: string, canWrite: boolean, canManage: boolean) {
   const [notice, setNotice] = useState<PromptNotice | undefined>()
   const notify = useCallback<PromptNoticeHandler>((tone, text) => setNotice({ tone, text }), [])
   const categories = usePromptCategories(workspaceId, notify)
@@ -108,7 +112,18 @@ export function usePromptController(workspaceId: string, canWrite: boolean) {
   }, [entries.loading, entries.result.pageSize, entries.result.total, page, setPage])
   const selection = usePromptSelection(entries)
   const actions = createPromptActions(entries, categories, references, selection)
-  return { canWrite, notice, categories, entries, references, filterApi, ...selection, ...actions }
+  return {
+    workspaceId,
+    canManage,
+    canWrite,
+    notice,
+    categories,
+    entries,
+    references,
+    filterApi,
+    ...selection,
+    ...actions,
+  }
 }
 
 export type PromptController = ReturnType<typeof usePromptController>
