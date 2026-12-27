@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
 export async function connections(page: Page, evidence: string) {
   await page.getByRole('button', { name: '125%', exact: true }).click()
@@ -65,19 +65,10 @@ export async function portClearance(page: Page, evidence: string) {
     await expect
       .poll(() => output.evaluate((el) => el.getBoundingClientRect().right))
       .toBeLessThanOrEqual(width)
-    const rail = await page
-      .getByRole('button', { name: '平移', exact: true })
-      .evaluate((el) => el.parentElement!.getBoundingClientRect().right)
-    const rect = await input.evaluate((el) => {
-      const r = el.getBoundingClientRect()
-      const hit = [0.1, 0.5, 0.9].every(
-        (t) => document.elementFromPoint(r.left + r.width * t, r.top + r.height / 2) === el,
-      )
-      return { left: r.left, width: r.width, height: r.height, hit }
-    })
-    const clearance = rect.left - rail
-    results.push({ viewport: width, rail, ...rect, clearance })
+    const { rail, rect, horizontal, clearance } = await measurePort(page, input)
+    results.push({ viewport: width, rail, ...rect, horizontal, clearance })
     console.log('port', JSON.stringify(results.at(-1)))
+    expect(horizontal).toBe(width <= 640)
     expect(clearance).toBeGreaterThanOrEqual(8)
     expect(rect.hit).toBe(true)
     expect(rect.width).toBeGreaterThanOrEqual(23.9)
@@ -97,4 +88,30 @@ export async function portClearance(page: Page, evidence: string) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.reload()
   await expect(page.getByTestId('board-edge')).toHaveCount(1)
+}
+
+async function measurePort(page: Page, input: Locator) {
+  const rail = await page.getByRole('button', { name: '平移', exact: true }).evaluate((el) => {
+    const { x, y, width, height, right, bottom } = el.parentElement!.getBoundingClientRect()
+    return { x, y, width, height, right, bottom }
+  })
+  const rect = await input.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const hit = [0.1, 0.5, 0.9].every(
+      (t) => document.elementFromPoint(r.left + r.width * t, r.top + r.height / 2) === el,
+    )
+    return {
+      left: r.left,
+      top: r.top,
+      right: r.right,
+      bottom: r.bottom,
+      width: r.width,
+      height: r.height,
+      hit,
+    }
+  })
+  const gapX = Math.max(rail.x - (rect.left + rect.width), rect.left - rail.right, 0)
+  const gapY = Math.max(rail.y - rect.top - rect.height, rect.top - rail.bottom, 0)
+  const clearance = gapX && gapY ? Math.hypot(gapX, gapY) : Math.max(gapX, gapY)
+  return { rail, rect, horizontal: rail.width > rail.height, clearance }
 }
