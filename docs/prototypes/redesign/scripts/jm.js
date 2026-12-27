@@ -343,11 +343,15 @@
     view.innerHTML = jmPage(t, parts())
     wireJm(t)
     if (t.waiting) lockEditor()
-    const action = OS.takeAction('jm')
-    if (action) runAction(action)
+  }
+
+  function openRoute() {
+    render()
+    const action = location.hash.slice(1)
+    if (Object.hasOwn(ACTIONS, action)) runAction(action)
   }
 
   jmStudio.render = render
-  window.addEventListener('hashchange', render)
-  render()
+  window.addEventListener('hashchange', openRoute)
+  openRoute()
 })()

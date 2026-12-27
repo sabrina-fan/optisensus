@@ -37,7 +37,7 @@ window.renderWorkspaceAuth = (function () {
     } else {
       body =
         `<p class="lead">申请已记录在本页。切换到管理员体验，在「成员与权限」中通过或拒绝。</p>` +
-        `<button type="button" class="btn primary wide" id="enter">返回登录</button>` +
+        `<button type="submit" class="btn primary wide" id="enter">返回登录</button>` +
         `<p style="margin:14px 0 0"><button type="button" class="text-btn" id="toAdminReview">以管理员身份审核 →</button></p>`
     }
 

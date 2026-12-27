@@ -9,6 +9,7 @@ const url = (file, hash = '') => pathToFileURL(path.resolve(root, file)).href + 
 const browser = await chromium.launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true })
 const page = await ctx.newPage()
+page.setDefaultTimeout(8000)
 const errors = []
 page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`))
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`[console] ${m.text()}`) })
@@ -21,7 +22,8 @@ const step = async (name, fn) => {
     await page.waitForTimeout(120)
     console.log((errors.length > before ? 'FAIL ' : 'ok   ') + name + (errors.length > before ? ' :: ' + errors.slice(before).join(' | ') : ''))
   } catch (e) {
-    console.log('ERR  ' + name + ' :: ' + e.message.split('\n')[0])
+    errors.push(name + ' :: ' + e.message.split('\n')[0])
+    console.log('ERR  ' + errors.at(-1))
   }
 }
 
@@ -39,17 +41,20 @@ await step('ws home tile → cy', async () => {
   await page.goto(url('workspace.html', '#home'))
 })
 await step('ws forgot → waiting', async () => {
-  await page.goto(url('workspace.html', '#forgot'))
+  await page.goto(url('ic.html', '#account'))
+  await page.getByRole('button', { name: '退出登录' }).click()
+  await page.getByRole('button', { name: /忘记密码/ }).click()
   await page.getByRole('button', { name: '提交申请' }).click()
   await page.waitForFunction(() => location.hash === '#waiting')
   await page.getByRole('button', { name: '返回登录' }).click()
 })
 await step('ws admin login → review reset', async () => {
-  await page.goto(url('workspace.html', '#login'))
-  await page.getByRole('button', { name: '管理员体验' }).click()
+  await page.waitForURL(/#login$/)
+  await page.getByRole('radio', { name: '管理员体验' }).check()
   await page.locator('#enter').click()
-  await page.waitForFunction(() => location.hash === '#admin')
-  await page.getByRole('button', { name: '通过' }).click().catch(() => {})
+  await page.getByRole('link', { name: '管理后台', exact: true }).click()
+  await page.getByRole('button', { name: '通过', exact: true }).click()
+  await page.getByText('已通过', { exact: true }).waitFor()
   await page.getByRole('button', { name: /成员与权限/ }).click()
   await page.getByRole('button', { name: '调整角色' }).first().click()
 })
@@ -93,7 +98,7 @@ await step('ic director drag + wheel', async () => {
 })
 await step('ic flows batch', async () => {
   await page.goto(url('ic.html', '#flows'))
-  await page.getByRole('button', { name: /运行|批量|开始/ }).first().click().catch(() => {})
+  await page.getByRole('button', { name: /运行|批量|开始/ }).first().click()
 })
 
 // ── cy
@@ -179,5 +184,8 @@ await step('jm trash + restore', async () => {
 })
 
 console.log('TOTAL ERRORS', errors.length)
-if (errors.length) console.log(errors.join('\n'))
+if (errors.length) {
+  console.error(errors.join('\n'))
+  process.exitCode = 1
+}
 await browser.close()
