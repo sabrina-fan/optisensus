@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
-import { fork } from 'node:child_process'
+import { execFileSync, fork } from 'node:child_process'
 import { once } from 'node:events'
-import { resolve } from 'node:path'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { chromium, type Page } from '@playwright/test'
 import { createTestFlowContext, startApiHttpTestEnvironment } from './support/api-http-test-env.mts'
@@ -41,10 +43,52 @@ async function put(page: Page, url: string, part: number, bytes: Buffer) {
   )
 }
 
+const cosFixturePath = 'platform/api/test-support/cos-server.ts'
+
+function resolveRuntimeRoot(input: {
+  readonly configured?: string
+  readonly repoRoot: string
+  readonly gitCommonDir?: string
+}): string {
+  const configured = input.configured?.trim()
+  if (configured) return resolve(configured)
+  const candidates = [resolve(input.repoRoot, '..', 'tc-agent-runtime')]
+  if (input.gitCommonDir !== undefined)
+    candidates.push(resolve(dirname(input.gitCommonDir), '..', 'tc-agent-runtime'))
+  return (
+    [...new Set(candidates)].find((candidate) => existsSync(resolve(candidate, cosFixturePath))) ??
+    candidates[0]!
+  )
+}
+
+function defaultRuntimeRoot() {
+  const repoRoot = resolve(import.meta.dirname, '../../..')
+  const configured = process.env.OPTISENSUS_RUNTIME_ROOT
+  if (configured?.trim()) return resolveRuntimeRoot({ configured, repoRoot })
+  let rawCommonDir = ''
+  try {
+    rawCommonDir = execFileSync('git', ['rev-parse', '--git-common-dir'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    // 独立快照可以没有 Git 元数据，此时仅使用相邻目录候选。
+  }
+  const gitCommonDir = rawCommonDir ? resolve(repoRoot, rawCommonDir) : undefined
+  return resolveRuntimeRoot({
+    repoRoot,
+    ...(gitCommonDir === undefined ? {} : { gitCommonDir }),
+  })
+}
+
 async function startPlatform(cleanup: CleanupStep[]) {
-  const root =
-    process.env.OPTISENSUS_RUNTIME_ROOT || resolve(import.meta.dirname, '../../../../tc-agent-runtime')
-  const fixture = resolve(root, 'platform/api/test-support/cos-server.ts')
+  const root = defaultRuntimeRoot()
+  const fixture = resolve(root, cosFixturePath)
+  assert.ok(
+    existsSync(fixture),
+    `未找到 ENG-COS 中台回环夹具 ${fixture}；请设置 OPTISENSUS_RUNTIME_ROOT 指向 tc-agent-runtime 检出`,
+  )
   const child = fork(fixture, { execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
   const deadline = setTimeout(() => child.kill(), 170000).unref()
   const exited: Promise<unknown[]> = once(child, 'exit')
@@ -117,6 +161,7 @@ async function uploadAndConfirm(
   page: Page,
   workbench: SyntheticGroup['workbench'],
   bytes: Buffer,
+  platform: PlatformFixture,
 ) {
   const group = await createSyntheticGroup(ctx, 'cos-' + workbench, workbench)
   const project = await createGroupProject(ctx, group, 'COS ' + workbench)
@@ -131,13 +176,25 @@ async function uploadAndConfirm(
     await ctx.client.request(path + '/uploads/' + ticket.uploadId + '/grant', { method: 'POST', cookie }),
     200,
   )
+  assert.notEqual(renewed.uploadGrant.url, ticket.uploadGrant.url)
   assert.deepEqual(
     renewed.uploadedParts.map((part) => part.partNumber),
     [1],
   )
   assert.equal(await put(page, ticket.uploadGrant.url, 2, parts[1]!), 403)
+  await advanceGrantClock(platform)
+  assert.equal(await put(page, renewed.uploadGrant.url, 2, parts[1]!), 403)
+  const resumed = uploadTicketOf(
+    await ctx.client.request(path + '/uploads/' + ticket.uploadId + '/grant', { method: 'POST', cookie }),
+    200,
+  )
+  assert.notEqual(resumed.uploadGrant.url, renewed.uploadGrant.url)
+  assert.deepEqual(
+    resumed.uploadedParts.map((part) => part.partNumber),
+    [1],
+  )
   for (let i = 1; i < parts.length; i++)
-    assert.equal(await put(page, renewed.uploadGrant.url, i + 1, parts[i]!), 200)
+    assert.equal(await put(page, resumed.uploadGrant.url, i + 1, parts[i]!), 200)
   const metadata = { name: 'frame', category: 'image', purpose: 'reference' }
   const body = { ...metadata, sha256: sha256Hex(bytes) }
   if (workbench === 'ic') {
@@ -254,6 +311,42 @@ async function checkReplacementAndDeletion(scenario: UploadScenario, replacement
   assert.deepEqual((await readGrantBytes(download)).bytes, bytes)
 }
 
+test('ENG-COS 中台根目录支持显式指定、仓库相邻目录与 Git worktree', () => {
+  const root = mkdtempSync(join(tmpdir(), 'eng-cos-runtime-root-'))
+  try {
+    const repoRoot = join(root, 'worktrees', 'optisensus')
+    const sibling = join(root, 'worktrees', 'tc-agent-runtime')
+    const mainRuntime = join(root, 'tc-agent-runtime')
+    const configured = join(root, 'configured-runtime')
+    const gitCommonDir = join(root, 'main', '.git')
+    mkdirSync(gitCommonDir, { recursive: true })
+    for (const candidate of [sibling, mainRuntime, configured]) {
+      mkdirSync(dirname(resolve(candidate, cosFixturePath)), { recursive: true })
+      writeFileSync(resolve(candidate, cosFixturePath), '')
+    }
+    assert.equal(
+      resolveRuntimeRoot({ configured, repoRoot, gitCommonDir }),
+      resolve(configured),
+      '显式配置必须优先，即使其他候选也存在',
+    )
+    assert.equal(resolveRuntimeRoot({ repoRoot, gitCommonDir }), resolve(sibling))
+    rmSync(sibling, { recursive: true, force: true })
+    assert.equal(
+      resolveRuntimeRoot({ repoRoot, gitCommonDir }),
+      resolve(mainRuntime),
+      '嵌套 worktree 应通过主仓 Git common dir 找到相邻中台',
+    )
+    const missing = join(root, 'missing-runtime')
+    assert.equal(
+      resolveRuntimeRoot({ configured: missing, repoRoot, gitCommonDir }),
+      resolve(missing),
+      '显式配置不存在时不得静默改用其他中台目录',
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('ENG-COS 三台业务 HTTP 经 MP-002 写入私有模拟桶并读回', { timeout: 180000 }, async (t) => {
   const cleanup: CleanupStep[] = []
   t.after(() => closeResources(cleanup))
@@ -264,7 +357,7 @@ test('ENG-COS 三台业务 HTTP 经 MP-002 写入私有模拟桶并读回', { ti
   const { bytes, replacement } = await makeImages(page)
   for (const workbench of ['ic', 'cy', 'jm'] as const) {
     await t.test(workbench, async () => {
-      const scenario = await uploadAndConfirm(ctx, page, workbench, bytes)
+      const scenario = await uploadAndConfirm(ctx, page, workbench, bytes, platform)
       await checkPreviewAndRange(page, scenario, platform)
       await checkViewerAccess(scenario)
       await checkReplacementAndDeletion(scenario, replacement)
