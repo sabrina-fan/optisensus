@@ -1,3 +1,4 @@
+import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -173,6 +174,7 @@ function AnimationPageView({
           </a>
         </div>
         <AnimationPageMeta detail={detail} project={project} />
+        <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="animation" />
         <AnimationWorkspace
           workspaceId={detail.workspace.id}
           projectId={project.id}

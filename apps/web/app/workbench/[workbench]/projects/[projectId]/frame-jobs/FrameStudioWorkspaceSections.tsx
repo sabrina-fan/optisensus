@@ -90,6 +90,7 @@ function StudioPlayerSection({ view }: { view: StudioWorkspaceView }) {
       pointInput={parts.player.pointInput}
       onPointInput={core.locateActions.handlePointInput}
       onLocate={flow.handlers.locate}
+      onFrame={core.locateActions.locateFrame}
       busy={derived.busy}
       mapping={parts.player.mapping}
       point={parts.player.point}
