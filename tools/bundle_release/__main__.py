@@ -22,7 +22,7 @@ def items(bundle: Bundle) -> list[Item]:
 def summary(release: ReleasePlan, staged: bool) -> dict[str, object]:
     manifest = json.loads(release.manifest)
     counts = dict.fromkeys(("shared", "personal", "hold", "excluded"), 0)
-    rows = []
+    rows: list[dict[str, object]] = []
     references = 0
     for record in manifest["items"]:
         counts[record["visibility"]] += 1

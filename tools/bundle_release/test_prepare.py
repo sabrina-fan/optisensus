@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 import zipfile
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -24,10 +25,12 @@ class PrepareTest(unittest.TestCase):
             data.writestr("private-photo.png", b"\x89PNG\r\n\x1a\nprivate")
             data.writestr(".env", b"synthetic")
             data.writestr("other.png", b"\x89PNG\r\n\x1a\nsynthetic")
-        self.enterContext(
+        contexts = ExitStack()
+        self.addCleanup(contexts.close)
+        contexts.enter_context(
             patch.dict("tools.bundle_scan.reader.PINS", {"ic": hashlib.sha256(path.read_bytes()).hexdigest()})
         )
-        self.bundle = self.enterContext(scan("ic", path))
+        self.bundle = contexts.enter_context(scan("ic", path))
         self.case, self.icon, self.personal, self.excluded, self.same = self.bundle.members
 
     def test_stable_content_distinct_references(self) -> None:

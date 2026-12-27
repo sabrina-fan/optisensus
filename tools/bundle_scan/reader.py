@@ -14,11 +14,14 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import BinaryIO
+from typing import TYPE_CHECKING, BinaryIO
 
 from . import guard
 from .guard import Budget, Names, Payload, ScanError, blocks, local, require
 from .policy import Inspection
+
+if TYPE_CHECKING:
+    from typing import TypeGuard
 
 # docs/baseline/release-sha256.txt at 19f8f7e6, plus the separately supplied tutorial.
 PINS = {
@@ -71,6 +74,14 @@ def stamp(s: os.stat_result) -> tuple[int, ...]:
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
 
 
+def _is_tuple(value: object) -> TypeGuard[tuple[object, ...]]:
+    return isinstance(value, tuple)
+
+
+def _valid_name(value: object) -> bool:
+    return _is_tuple(value) and all(isinstance(component, str) for component in value)
+
+
 class Bundle:
     """Use via scan(). Exact name components denote archive boundaries, not path segments."""
 
@@ -107,6 +118,30 @@ class Bundle:
         require(digest.hexdigest() == self._pin, "digest")
         self._walk(self._file, (), None)
         self._check()
+
+    @staticmethod
+    @contextmanager
+    def scan(source: str, archive: str | Path) -> Generator[Bundle, None, None]:
+        """Verify the complete release before making any member available."""
+        path = Path(archive)
+        try:
+            stream = _open(source, path)
+        except (OSError, ValueError) as exc:
+            if isinstance(exc, ScanError):
+                raise
+            raise ScanError("archive") from None
+        with stream:
+            bundle = Bundle(source, path, stream)
+            try:
+                bundle._load()
+            except ScanError:
+                raise
+            except (*INVALID, ValueError):
+                raise ScanError("invalid_zip") from None
+            try:
+                yield bundle
+            finally:
+                bundle._cache = None
 
     @property
     def members(self) -> tuple[Member, ...]:
@@ -194,7 +229,7 @@ class Bundle:
         """Read exactly one non-excluded file. No basename, Unicode or case fallback."""
         try:
             self._check()
-            require(isinstance(name, tuple) and all(isinstance(p, str) for p in name), "name")
+            require(_valid_name(name), "name")
             require(name in self._index, "not_found")
             member, _ = self._index[name]
             require(not member.container, "container")
@@ -245,25 +280,4 @@ def _open(source: str, path: Path) -> BinaryIO:
         raise
 
 
-@contextmanager
-def scan(source: str, archive: str | Path) -> Generator[Bundle, None, None]:
-    """Verify the complete release before making any member available."""
-    path = Path(archive)
-    try:
-        stream = _open(source, path)
-    except (OSError, ValueError) as exc:
-        if isinstance(exc, ScanError):
-            raise
-        raise ScanError("archive") from None
-    with stream:
-        bundle = Bundle(source, path, stream)
-        try:
-            bundle._load()
-        except ScanError:
-            raise
-        except (*INVALID, ValueError):
-            raise ScanError("invalid_zip") from None
-        try:
-            yield bundle
-        finally:
-            bundle._cache = None
+scan = Bundle.scan

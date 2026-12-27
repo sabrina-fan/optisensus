@@ -5,18 +5,20 @@ import json
 import tempfile
 import unittest
 import zipfile
+from collections.abc import Mapping
 from pathlib import Path
 from unittest.mock import patch
 
 from tools.bundle_release import prepare
 from tools.bundle_release.jm import items
+from tools.bundle_release.prepare import ManifestItem
 from tools.bundle_scan import scan
 
 ROOT = "即梦自动生成工作台/app/style_assets/"
 SVG = '<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient x2="1" y2="0"></linearGradient></defs><rect width="20" height="10"/></svg>'
 
 
-def preset(key: str) -> dict:
+def preset(key: str) -> dict[str, object]:
     return {
         "id": key,
         "title": "合成场景",
@@ -30,7 +32,7 @@ def preset(key: str) -> dict:
 
 
 class JmTest(unittest.TestCase):
-    def release(self, catalog: dict, files: dict[str, str]) -> dict[str, dict]:
+    def release(self, catalog: Mapping[str, object], files: dict[str, str]) -> dict[str, ManifestItem]:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         path = Path(temp.name) / "jm.zip"

@@ -93,9 +93,9 @@ def safe_component(raw: str) -> str:
 
 @dataclass
 class Names:
-    parents: dict[tuple[str, ...], str] = field(default_factory=dict)
-    files: set[tuple[str, ...]] = field(default_factory=set)
-    explicit: set[tuple[str, ...]] = field(default_factory=set)
+    parents: dict[tuple[str, ...], str] = field(default_factory=dict[tuple[str, ...], str])
+    files: set[tuple[str, ...]] = field(default_factory=set[tuple[str, ...]])
+    explicit: set[tuple[str, ...]] = field(default_factory=set[tuple[str, ...]])
 
     def add(self, info: zipfile.ZipInfo) -> None:
         require(info.filename == info.orig_filename, "path")

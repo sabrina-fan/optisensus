@@ -10,7 +10,7 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypedDict
 
 from tools.bundle_scan import Bundle, Member
 from tools.bundle_scan.guard import require
@@ -139,13 +139,22 @@ def _asset(ref: Media, scope: str) -> dict[str, object]:
     }
 
 
-def _row(
-    item: Item, known: Mapping[str, Member], bound: bool, objects: dict[str, Member]
-) -> dict[str, object]:
+class ManifestItem(TypedDict):
+    key: str
+    kind: str
+    visibility: Visibility
+    reason: str
+    title: str
+    payload: dict[str, object]
+    sources: list[str]
+    media: list[dict[str, object]]
+
+
+def _row(item: Item, known: Mapping[str, Member], bound: bool, objects: dict[str, Member]) -> ManifestItem:
     selected = _validate(item, known)
     scope, reason = _decide(item, selected, bound)
     blocked = scope in {"hold", "excluded"}
-    media = []
+    media: list[dict[str, object]] = []
     if not blocked:
         require(bool(item.title.strip()) and len(item.title.encode("utf-16-le")) <= 1024, "title")
         for ref in item.media:

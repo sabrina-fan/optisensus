@@ -6,12 +6,17 @@ import json
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from tools.bundle_scan import Bundle, Member
 from tools.bundle_scan.guard import require
 from tools.bundle_scan.policy import DOUBT, LOCAL, PERSONAL, SECRET, terms
 
 from .prepare import Item, Media
+
+if TYPE_CHECKING:
+    from typing import TypeGuard
 
 ROOT = "即梦自动生成工作台/app/style_assets/"
 KEY = re.compile(r"[a-z0-9][a-z0-9_-]{0,95}")
@@ -96,16 +101,29 @@ def passive(data: bytes) -> bool:
     return not stack and pos == len(text)
 
 
-def checked(row: dict, key: str) -> bool:
+Diagram = tuple[str, str, Mapping[str, object]]
+
+
+def _catalog_record(value: object) -> TypeGuard[dict[str, object]]:
+    # json.loads decodes object keys as strings. Field values are checked separately.
+    return isinstance(value, dict)
+
+
+def _catalog_list(value: object) -> TypeGuard[list[object]]:
+    return isinstance(value, list)
+
+
+def checked(row: Mapping[str, object], key: str) -> bool:
     if set(row) - FIELDS or row.get("image") != f"/assets/styles/{key}.svg":
         return False
     if not all(
-        isinstance(row.get(k), str) and row[k].strip() for k in ("title", "category", "description", "tags")
+        isinstance(text := row.get(k), str) and text.strip()
+        for k in ("title", "category", "description", "tags")
     ):
         return False
     for field, value in row.items():
         if field == "legacy_descriptions":
-            if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            if not _catalog_list(value) or not all(isinstance(v, str) for v in value):
                 return False
         elif field == "open_air":
             if not isinstance(value, bool):
@@ -115,7 +133,7 @@ def checked(row: dict, key: str) -> bool:
     return True
 
 
-def diagram(key: str) -> tuple[str, str, dict] | None:
+def diagram(key: str) -> Diagram | None:
     if key.startswith("camera-"):
         mode = key[7:]
         if mode in CAMERAS:
@@ -139,7 +157,7 @@ def withheld(key: str, reason: str, refs: tuple[Member, ...]) -> Item:
 def entry(
     bundle: Bundle,
     key: str,
-    spec: tuple[str, str, dict] | None,
+    spec: Diagram | None,
     image: Member | None,
     index: Member | None = None,
 ) -> Item:
@@ -177,21 +195,31 @@ def catalog_entries(bundle: Bundle, index: Member, images: dict[str, Member]) ->
     }
     if index.category != "review" or "jm_index" not in index.reasons or set(index.reasons) - allowed:
         return [withheld("invalid.index", "unverified_catalog", (index,))]
-    data = json.loads(bundle.read(index.name))
-    if not isinstance(data, dict) or any(
-        not isinstance(data.get(k, []), list) for k in ("wardrobe", "scene")
-    ):
+    data: object = json.loads(bundle.read(index.name))
+    if not _catalog_record(data):
         return [withheld("invalid.index", "unverified_catalog", (index,))]
-    rows = [(kind, row) for kind in ("wardrobe", "scene") for row in data.get(kind, [])]
-    keys = [row.get("id") if isinstance(row, dict) else None for _, row in rows]
+    rows: list[tuple[str, dict[str, object] | None]] = []
+    for kind in ("wardrobe", "scene"):
+        group = data.get(kind, [])
+        if not _catalog_list(group):
+            return [withheld("invalid.index", "unverified_catalog", (index,))]
+        rows.extend((kind, value if _catalog_record(value) else None) for value in group)
+    keys = [row.get("id") if row is not None else None for _, row in rows]
     counts = Counter(k for k in keys if isinstance(k, str))
-    result = []
+    result: list[Item] = []
     for i, ((kind, row), key) in enumerate(zip(rows, keys)):
-        if not isinstance(key, str) or not KEY.fullmatch(key) or counts[key] != 1 or diagram(key):
+        if (
+            row is None
+            or not isinstance(key, str)
+            or not KEY.fullmatch(key)
+            or counts[key] != 1
+            or diagram(key)
+        ):
             result.append(withheld(f"invalid.{i}", "invalid_reference", (index,)))
             continue
         payload = {k: v for k, v in row.items() if k != "image"}
-        spec = ("jm-" + kind, row["title"], payload) if checked(row, key) else None
+        title = row.get("title")
+        spec = ("jm-" + kind, title, payload) if isinstance(title, str) and checked(row, key) else None
         image = images.pop(key, None)
         text = unicodedata.normalize("NFKC", json.dumps(row, ensure_ascii=False))
         if any(rule.search(text) for rule in (DOUBT, LOCAL, PERSONAL, SECRET)):

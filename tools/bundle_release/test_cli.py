@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 import zipfile
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -45,8 +46,10 @@ class CliTest(unittest.TestCase):
             out.writestr("private-photo.png", b"\x89PNG\r\n\x1a\npersonal")
             out.writestr(".env", b"synthetic")
         pin = hashlib.sha256(self.path.read_bytes()).hexdigest()
-        self.enterContext(patch.dict("tools.bundle_scan.reader.PINS", {"ic": pin}))
-        self.enterContext(patch("tools.bundle_release.__main__.items", synthetic_items))
+        contexts = ExitStack()
+        self.addCleanup(contexts.close)
+        contexts.enter_context(patch.dict("tools.bundle_scan.reader.PINS", {"ic": pin}))
+        contexts.enter_context(patch("tools.bundle_release.__main__.items", synthetic_items))
         self.args = ["--source", "ic", "--archive", str(self.path), "--version", "1"]
 
     def run_cli(self, report: Path, *extra: str) -> int:
@@ -126,8 +129,12 @@ class SourceRoutingTest(unittest.TestCase):
     def test_cli_stages_only_reviewed_contents_for_each_source(self) -> None:
         from tools.bundle_release.test_ic import archive
 
-        project = {"title": "合成", "nodes": [], "connections": []}
-        package = {"app": "infinite-canvas", "version": 3, "projects": [{"project": project, "files": []}]}
+        project: dict[str, object] = {"title": "合成", "nodes": [], "connections": []}
+        package: dict[str, object] = {
+            "app": "infinite-canvas",
+            "version": 3,
+            "projects": [{"project": project, "files": []}],
+        }
         cameras = "即梦自动生成工作台/app/style_assets/"
         inputs = {
             "ic": ({"board.zip": archive({"projects.json": json.dumps(package)})}, "ic-canvas", "shared"),

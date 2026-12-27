@@ -1,5 +1,7 @@
 """Public behavior of the offline scanner. No archive fixtures on disk outside a test directory."""
 
+from __future__ import annotations
+
 import hashlib
 import io
 import json
