@@ -6,6 +6,7 @@ import { bookTimelinePolicyFingerprint } from './book-studio-cache-policy.js'
 import { TerminalTranscriptionError } from './book-studio-voice-request.js'
 import type { BookStudioRuntime, LoadedStudio, ServiceScope } from './book-studio-runtime.js'
 import type { StudioAudio, StudioDraft, StudioState, TimelineLike } from './books/studio.js'
+import type { BookTranscriptionMode } from './book-transcription-policy.js'
 
 type VoiceInput = {
   runtime: BookStudioRuntime
@@ -14,6 +15,7 @@ type VoiceInput = {
   loaded: LoadedStudio
   draft: StudioDraft
   audio: StudioAudio
+  mode: BookTranscriptionMode
 }
 
 // 仅在确认终态后推进。轮次随工作室持久化，不能随临时缓存淘汰。
@@ -26,9 +28,10 @@ function cachedAlignment(bytes: Buffer, requestKey: string): TimelineLike | null
 }
 
 export async function timelineFor(input: VoiceInput): Promise<TimelineLike> {
-  const { runtime, store, scope, loaded, draft, audio } = input
+  const { runtime, store, scope, loaded, draft, audio, mode } = input
   const bookId = loaded.detail.book.id
-  const { capability, model } = await runtime.platform.transcriptionCapability(scope)
+  const policy = { mode, title: loaded.detail.book.title }
+  const { capability, model, vocabulary } = await runtime.platform.transcriptionCapability(scope, policy)
   const fingerprint = bookTimelinePolicyFingerprint({
     scope,
     bookId,
@@ -36,8 +39,9 @@ export async function timelineFor(input: VoiceInput): Promise<TimelineLike> {
     audio,
     capability,
     model,
+    transcription: { mode, vocabulary },
   })
-  const key = casKeyOf('timeline:v3', [fingerprint, String(draft.revision), audio.id])
+  const key = casKeyOf('timeline:v4', [fingerprint, String(draft.revision), audio.id])
   const state: VoiceState = loaded.state
   const attempt = state.speechAttempts?.[key] ?? 0
   const requestKey = casKeyOf('book-speech', [key, String(attempt)])

@@ -137,7 +137,7 @@ async function produceCreation(
 ): Promise<{ loaded: CreationContext['loaded']; exportId: string }> {
   let current = ctx.loaded
   progress.stage = 'lock'
-  current = await lockCore(ctx.runtime, ctx.store, ctx.scope, current, input.draftId)
+  current = await lockCore(ctx.runtime, ctx.store, ctx.scope, current, input.draftId, 'auto')
   const index = ctx.runtime.draftIndex(current.state, input.draftId)
   const lockedDraft = current.state.drafts[index]!
   if (!lockedDraft.locked) throw new BookError('BOOK_CREATION_SOURCE_UNAVAILABLE', '无法绑定当前配音。')

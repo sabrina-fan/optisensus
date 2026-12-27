@@ -8,6 +8,7 @@ import {
 } from './asset-preview-write-platform.js'
 import { BookCreationBillingService, type FreeBillingView } from './book-creation-billing.service.js'
 import { requireTranscriptionCapability } from './book-studio-capability.js'
+import type { BookTranscriptionPolicy } from './book-transcription-policy.js'
 import {
   generateGatewayText,
   type GatewayTextInput,
@@ -303,14 +304,14 @@ export class BookStudioPlatformService {
     return this.gateway.listCapabilities(this.gatewayScope(scope), scope.userId, { purpose }, this.trace())
   }
 
-  async transcriptionCapability(scope: BookStudioScope) {
+  async transcriptionCapability(scope: BookStudioScope, policy: BookTranscriptionPolicy) {
     try {
       const purpose = 'speech.transcribe'
       const [profiles, selection] = await Promise.all([
         this.capabilities(scope, purpose),
         this.selections.selectedFor(scope, purpose),
       ])
-      return requireTranscriptionCapability(profiles, selection)
+      return requireTranscriptionCapability(profiles, selection, policy)
     } catch (error) {
       mapPlatformError(error, 'speech')
     }

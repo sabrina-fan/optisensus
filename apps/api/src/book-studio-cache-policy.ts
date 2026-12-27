@@ -2,6 +2,7 @@ import { policyFingerprintOf } from './policy-fingerprint.ts'
 import { MP006_UNPINNED_VERSION, type SpeechSubmitInput } from './mp-006-contract.ts'
 import { STUDIO_FPS, STUDIO_HEIGHT, STUDIO_WIDTH } from './books/studio-constants.ts'
 import type { ModelCapabilityView } from './mp-005-views.ts'
+import type { BookTranscriptionMode } from './book-transcription-policy.ts'
 
 export type BookCachePolicyScope = {
   readonly userId: string
@@ -25,10 +26,14 @@ export function bookTimelinePolicyFingerprint(input: {
   readonly audio: BookTimelineAudio
   readonly capability: ModelCapabilityView
   readonly model: SpeechSubmitInput['model']
+  readonly transcription: {
+    readonly mode: BookTranscriptionMode
+    readonly vocabulary: string | null
+  }
 }): string {
   const { capability } = input
   return policyFingerprintOf({
-    schema: { cache: 'book-timeline-v3', timelineSchema: '1.0' },
+    schema: { cache: 'book-timeline-v4', timelineSchema: '1.0' },
     scope: input.scope,
     media: {
       kind: 'audio',
@@ -46,6 +51,10 @@ export function bookTimelinePolicyFingerprint(input: {
       configVersion: capability.configVersion,
       parametersSchema: capability.parameters,
       requestParameters: input.model.parameters,
+    },
+    transcription: {
+      mode: input.transcription.mode,
+      vocabulary: input.transcription.vocabulary,
     },
     timeGranularity: {
       unit: 'millisecond',
