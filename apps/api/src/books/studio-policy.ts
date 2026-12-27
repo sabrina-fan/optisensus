@@ -53,6 +53,7 @@ function nonNegativeInt(value: unknown): number | undefined {
 
 export type StudioIdeasBody = {
   mode: 'local' | 'ai'
+  researchRun?: string
   profileKey?: string
   idempotencyKey?: string
 }
@@ -64,12 +65,20 @@ function optionalKey(record: RecordValue, key: string): { ok: true; value?: stri
   return { ok: true, value }
 }
 
+function ideaSelection(record: RecordValue): Pick<StudioIdeasBody, 'mode' | 'researchRun'> | undefined {
+  const { mode = 'local', researchRun } = record
+  if (mode !== 'local' && mode !== 'ai') return undefined
+  if (researchRun === undefined) return { mode }
+  if (mode !== 'ai' || typeof researchRun !== 'string' || !HEX_ID_PATTERN.test(researchRun)) return undefined
+  return { mode, researchRun }
+}
+
 export function parseStudioIdeasBody(body: unknown): StudioParseResult<StudioIdeasBody> {
-  const parsed = allowedRecord(body, ['mode', 'profileKey', 'idempotencyKey'])
+  const parsed = allowedRecord(body, ['mode', 'profileKey', 'idempotencyKey', 'researchRun'])
   if (!parsed.ok) return parsed
   const record = parsed.value
-  const mode = record.mode === undefined ? 'local' : record.mode
-  if (mode !== 'local' && mode !== 'ai') return { ok: false, tampered: false }
+  const selection = ideaSelection(record)
+  if (!selection) return { ok: false, tampered: false }
   const profileKey = optionalKey(record, 'profileKey')
   if (!profileKey.ok) return { ok: false, tampered: false }
   const idempotencyKey = optionalKey(record, 'idempotencyKey')
@@ -77,7 +86,7 @@ export function parseStudioIdeasBody(body: unknown): StudioParseResult<StudioIde
   return {
     ok: true,
     value: {
-      mode,
+      ...selection,
       ...(profileKey.value === undefined ? {} : { profileKey: profileKey.value }),
       ...(idempotencyKey.value === undefined ? {} : { idempotencyKey: idempotencyKey.value }),
     },

@@ -24,7 +24,7 @@ export async function generateIdeasOperation(
     const store = await runtime.database.store()
     const loaded = await runtime.loaded(store, scope, bookId)
     const now = new Date()
-    const refs = ideaReferences(loaded.state)
+    const refs = ideaReferences(loaded.state, parsed.researchRun)
     let ideas: StudioIdea[]
     if (parsed.mode === 'local') {
       ideas = localIdeasOrThrow(loaded.detail.book.title, loaded.detail.pages, now, refs.latest)
@@ -38,10 +38,10 @@ export async function generateIdeasOperation(
         idempotencyKey: parsed.idempotencyKey ?? `book-ideas-${bookId}-${randomHexId()}`,
         bookTitle: loaded.detail.book.title,
         pages: evidence,
-        references: refs.context,
+        references: refs,
       })
       const result = await runtime.platform.generateIdeasText(scope, ai.request)
-      ideas = aiIdeasOrThrow(result.text, ai.allowedPages, now, result.invocationId, refs.allowed)
+      ideas = aiIdeasOrThrow(result.text, ai.allowedPages, now, result.invocationId, refs)
       if (loaded.state.ideas.some((idea) => idea.id === ideas[0]!.id)) {
         runtime.audit(scope, 'book_studio_ideas', bookId, { mode: parsed.mode, count: 0, replayed: true })
         return runtime.respond(scope, loaded)

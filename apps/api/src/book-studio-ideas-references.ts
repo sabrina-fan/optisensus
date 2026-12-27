@@ -29,18 +29,15 @@ const fields = [
 
 type Reference = { id: string; content: string }
 
-function referenceOf(value: unknown): Reference[] {
+function hasText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function referenceOf(value: unknown, researchRun?: string): Reference[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return []
   const row = value as Record<string, unknown>
-  if (
-    typeof row.id !== 'string' ||
-    !row.id ||
-    typeof row.account !== 'string' ||
-    !row.account.trim() ||
-    typeof row.caption !== 'string' ||
-    !row.caption.trim()
-  )
-    return []
+  if (researchRun !== undefined && row.researchRun !== researchRun) return []
+  if (typeof row.id !== 'string' || !row.id || !hasText(row.account) || !hasText(row.caption)) return []
   const pairs = registrationFields(row.researchRun).flatMap((key) => {
     const field = row[key]
     if (typeof field !== 'string' && typeof field !== 'boolean' && field !== null) return []
@@ -49,10 +46,11 @@ function referenceOf(value: unknown): Reference[] {
   return [{ id: row.id, content: '{' + pairs.join(', ') + '}' }]
 }
 
-export function ideaReferences(state: object) {
+export function ideaReferences(state: object, researchRun?: string) {
   const raw: unknown = 'references' in state ? state.references : undefined
-  const entries: Reference[] = Array.isArray(raw) ? raw.flatMap(referenceOf) : []
+  const entries: Reference[] = Array.isArray(raw) ? raw.flatMap((row) => referenceOf(row, researchRun)) : []
   return {
+    researchRun,
     latest: entries.at(-1)?.id,
     allowed: new Set(entries.map((entry) => entry.id)),
     context: entries
