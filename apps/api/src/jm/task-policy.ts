@@ -101,6 +101,11 @@ function parseModelSelection(record: Record<string, unknown>): JmParsed<ModelSel
   return { ok: true, value: { modelProfileKey: key.value, modelParameters: parameters } }
 }
 
+function creationDefaults(record: Record<string, unknown>): Record<string, unknown> {
+  if (record.kind !== 'narration' || Object.hasOwn(record, 'speed')) return record
+  return { ...record, speed: 6.3 }
+}
+
 function validTaskBodyBasics(record: Record<string, unknown>): boolean {
   return (
     validTaskName(record.name) &&
@@ -186,10 +191,11 @@ function tourSettingsField(record: Record<string, unknown>): { tourSettingsRaw?:
 }
 
 export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
-  const record = recordOf(body)
-  if (!record) return failure()
-  const shape = checkAllowed(record, createTaskKeys)
+  const raw = recordOf(body)
+  if (!raw) return failure()
+  const shape = checkAllowed(raw, createTaskKeys)
   if (!shape.ok) return failure(shape.tampered)
+  const record = creationDefaults(raw)
   if (!validTaskBodyBasics(record)) return failure()
   const segments = parseSegments(record.segments)
   if (!segments.ok) return segments

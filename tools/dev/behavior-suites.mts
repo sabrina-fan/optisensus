@@ -33,7 +33,7 @@ export const behaviorSuites: Record<string, string[]> = {
   'CY-014': ['api/sound-domain'],
   'CY-015': ['api/cy015-enroll-caption-domain', 'api/book-batch-pairing'],
   'CY-016': ['api/editor-delivery-domain'],
-  'JM-001': ['api/jm-domain-apply'],
+  'JM-001': ['api/jm-domain-apply', 'api/jm-001-creation-http'],
   'JM-002': ['api/jm-domain', 'api/jm-http'],
   'JM-003': ['web/identity-route', 'web/model-settings-model'],
   'JM-004': ['api/jm-transcription-domain'],
