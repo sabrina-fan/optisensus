@@ -1,3 +1,6 @@
+import { BoardIcon } from './BoardIcon.tsx'
+import { Preview, mediaSource } from './BoardMedia.tsx'
+import { icons } from './BoardTools.tsx'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import { removeNodes, curve, kinds, portPoint, type Kind } from './board-model.ts'
 import type { Board } from './use-board.ts'
@@ -58,15 +61,6 @@ function Ports({ node, b }: { node: CanvasNode; b: Board }) {
     )
   })
 }
-function Preview({ node }: { node: CanvasNode }) {
-  const { dataUrl: src, content, prompt } = node.metadata
-  if (typeof src === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/u.test(src))
-    return <img src={src} alt={node.title} draggable={false} />
-  if (typeof src === 'string' && src.startsWith('data:video/')) return <video src={src} controls />
-  if (typeof src === 'string' && src.startsWith('data:audio/')) return <audio src={src} controls />
-  const text = content || prompt || node.metadata.storageKey
-  return <p>{typeof text === 'string' ? text : '双击编辑 · ' + kinds[node.type as Kind]}</p>
-}
 type Props = { b: Board; nodes: CanvasNode[]; edit: (id: string) => void }
 export function Nodes({ b, nodes, edit }: Props) {
   return nodes.map((node) => {
@@ -85,6 +79,7 @@ export function Nodes({ b, nodes, edit }: Props) {
         data-node={node.id}
         data-kind={node.type}
         data-selected={selected}
+        data-dim={!!b.highlight && node.type !== b.highlight}
         aria-label={node.title}
         tabIndex={0}
         onFocus={(e) => {
@@ -99,6 +94,7 @@ export function Nodes({ b, nodes, edit }: Props) {
         }}
       >
         <header>
+          <i aria-hidden="true">{icons[node.type as Kind]}</i>
           <strong>{node.title}</strong>
           <small>{kinds[node.type as Kind]}</small>
           <button type="button" aria-label={'编辑' + node.title} onClick={() => edit(node.id)}>
@@ -111,22 +107,39 @@ export function Nodes({ b, nodes, edit }: Props) {
             <Ports node={node} b={b} />
           </>
         )}
-        <div className={styles.hover}>
-          <button onClick={() => edit(node.id)}>属性</button>
-          <button
-            disabled={b.locked}
-            onClick={() => {
-              b.commit(removeOne(b, node.id))
-            }}
-          >
-            删除
-          </button>
-        </div>
+        <Actions b={b} node={node} edit={edit} />
       </article>
     )
   })
 }
 
+function Actions({ node, b, edit }: Omit<Props, 'nodes'> & { node: CanvasNode }) {
+  return (
+    <div className={styles.hover}>
+      <button aria-label="属性" title="属性" onClick={() => edit(node.id)}>
+        <BoardIcon name="属性" />
+      </button>
+      <button aria-label="复制" title="复制" disabled={b.locked} onClick={() => b.duplicate(node)}>
+        <BoardIcon name="复制" />
+      </button>
+      {mediaSource(node) && (
+        <a title="下载素材" aria-label="下载素材" download={node.title} href={mediaSource(node)}>
+          <BoardIcon name="下载" />
+        </a>
+      )}
+      <button
+        aria-label="删除节点"
+        title="删除节点"
+        disabled={b.locked}
+        onClick={() => {
+          b.commit(removeOne(b, node.id))
+        }}
+      >
+        <BoardIcon name="删除" />
+      </button>
+    </div>
+  )
+}
 function removeOne(b: Board, id: string) {
   return removeNodes({ ...b.current, selection: [id] })
 }
@@ -145,6 +158,7 @@ export function Edges({ nodes, b }: Omit<Props, 'edit'>) {
           <path
             data-testid="board-edge"
             key={edge.id}
+            data-kind={a.type}
             d={path}
             onDoubleClick={() =>
               b.commit({ ...b.current, edges: b.current.edges.filter((item) => item !== edge) })
@@ -155,6 +169,7 @@ export function Edges({ nodes, b }: Omit<Props, 'edit'>) {
       {from && b.link && (
         <path
           data-testid="link-preview"
+          data-kind={from.type}
           d={curve(portPoint(from, b.link.port), b.link.point)}
           strokeDasharray="6 4"
         />
