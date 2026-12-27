@@ -1,6 +1,10 @@
 import { Controller, Get, Inject, Post, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { AnimationRoute } from './animation-http-support.js'
+import { EditorDatabaseService } from './editor-database.service.js'
+import { ScriptPairingDatabaseService } from './script-pairing-database.service.js'
+import { EditorPauseTrimService } from './editor-pause-trim.service.js'
+import type { SpokenServices } from './animation-spoken.js'
 import { AnimationHttpService } from './animation-http.service.js'
 import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
 
@@ -17,7 +21,23 @@ function routeOf(request: FastifyRequest): AnimationRoute {
 
 @Controller()
 export class AnimationController {
-  constructor(@Inject(AnimationHttpService) private readonly animation: AnimationHttpService) {}
+  private readonly spoken: SpokenServices
+
+  constructor(
+    @Inject(AnimationHttpService) private readonly animation: AnimationHttpService,
+    @Inject(EditorDatabaseService) editor: EditorDatabaseService,
+    @Inject(ScriptPairingDatabaseService) pairing: ScriptPairingDatabaseService,
+    @Inject(EditorPauseTrimService) pauses: EditorPauseTrimService,
+  ) {
+    this.spoken = { editor, pairing, pauses }
+  }
+
+  @Post(`${base}/spoken/prepare`)
+  prepareSpoken(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'animation.request_failed', () =>
+      this.animation.prepareSpoken(routeOf(request), request.body, this.spoken),
+    )
+  }
 
   @Get(`${base}/recipes`)
   recipes(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
