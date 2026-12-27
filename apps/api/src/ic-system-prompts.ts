@@ -1,8 +1,10 @@
-import type { ConnectedBusinessClient } from '@optisensus/database'
+import { replaceIcSkills, type ConnectedBusinessClient } from '@optisensus/database'
 import { accessFail } from './access-policy.js'
 import { isRecord } from './mp-005-contract.js'
+import { parseSkills, skillOptions, skillSnapshot } from './ic-system-skills.js'
 
 const defaults = { image: '', video: '', text: '', workflow: '', workflowAgent: '' }
+const promptFields = { image: true, video: true, text: true, workflow: true, workflowAgent: true }
 type Prompts = typeof defaults
 type Scope = { workspaceId: string; ownerNamespace: string; workbench: string }
 
@@ -29,25 +31,45 @@ function parsePrompts(body: unknown): Prompts {
 }
 
 export function icPromptOperations(client: ConnectedBusinessClient) {
-  const table = client.icSystemPrompts
+  async function configuration(scope: Scope) {
+    const row = await client.icSystemPrompts.findUnique({
+      where: { workspaceId_ownerNamespace: keyOf(scope) },
+      select: { ...promptFields, skills: true, skillsVersion: true },
+    })
+    const { skills: raw, skillsVersion, ...fields } = row ?? { ...defaults, skills: [], skillsVersion: 0n }
+    if (typeof skillsVersion !== 'bigint')
+      accessFail('INVALID_INPUT', '系统技能版本无效', 400, 'invalid_input')
+    const skills = skillSnapshot(raw)
+    return { prompts: parsePrompts(fields), skills, options: skillOptions(scope, skills, skillsVersion) }
+  }
   return {
-    async read(scope: Scope): Promise<Prompts> {
-      const row = await table.findUnique({
+    configuration,
+    async read(scope: Scope) {
+      const row = await client.icSystemPrompts.findUnique({
         where: { workspaceId_ownerNamespace: keyOf(scope) },
-        select: { image: true, video: true, text: true, workflow: true, workflowAgent: true },
+        select: promptFields,
       })
       return row ? parsePrompts(row) : { ...defaults }
     },
-    async save(scope: Scope & { userId: string }, body: unknown): Promise<Prompts> {
+    async save(scope: Scope & { userId: string }, body: unknown) {
       const key = keyOf(scope)
-      const prompts = parsePrompts(body)
+      if (!isRecord(body)) accessFail('INVALID_INPUT', '需要完整的五项系统提示词', 400, 'invalid_input')
+      const { systemSkills, ...fields } = body
+      const skills = parseSkills(systemSkills)
+      const prompts = parsePrompts(fields)
       const data = { ...prompts, updatedByUserId: scope.userId }
-      await table.upsert({
+      const write = {
         where: { workspaceId_ownerNamespace: key },
         create: { ...key, ...data },
         update: data,
-      })
-      return prompts
+      }
+      if (systemSkills === undefined) await client.icSystemPrompts.upsert(write)
+      else
+        await client.$transaction(async (tx) => {
+          const row = await tx.icSystemPrompts.upsert(write)
+          await replaceIcSkills(tx, key, skills, row.updatedAt)
+        })
+      return { ...prompts, ...(skills.length && { systemSkills: JSON.stringify(skills) }) }
     },
   }
 }

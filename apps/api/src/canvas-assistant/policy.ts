@@ -281,6 +281,7 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
       'previousTurnKey',
       'choiceAnswers',
       'approveState',
+      'systemSkill',
       'compression',
       'expectedModel',
       'selectedNodeIds',
@@ -296,6 +297,20 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
   if (!value) return { ok: false, tampered: false }
   if (!applyTurnScope(parsed.value, value) || !parseInteraction(parsed.value, value))
     return { ok: false, tampered: false }
+  if (parsed.value.systemSkill !== undefined) {
+    const selection = parsed.value.systemSkill
+    if (
+      typeof selection !== 'string' ||
+      !/^[a-f0-9]{64}$/u.test(selection) ||
+      !value.grantId ||
+      value.approveState !== undefined ||
+      value.choiceAnswers !== undefined ||
+      (value.turnScope && value.turnScope.mode !== 'read') ||
+      parsed.value.compression !== undefined
+    )
+      return { ok: false, tampered: false }
+    value.systemSkill = selection
+  }
   if (parsed.value.compression !== undefined) {
     const compression = consent(parsed.value.compression)
     if (!compression || !value.idempotencyKey) return { ok: false, tampered: false }

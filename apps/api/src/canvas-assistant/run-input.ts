@@ -6,6 +6,7 @@ export type AssistantMessage = { role: 'user'; content: string }
 export type ModelSelection = NonNullable<ModelInvocationInput['expectedModel']>
 export type Compression = ModelSelection & { accepted: true; canvasVersion: number }
 export type RunAssistantPayload = {
+  systemSkill?: string
   toolMode?: ToolMode
   expectedModel?: ModelSelection
   compression?: Compression

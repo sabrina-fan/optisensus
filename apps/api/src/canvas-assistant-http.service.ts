@@ -1,3 +1,4 @@
+import { selectedSkill } from './canvas-assistant/system-refs.js'
 import { dialogHistory } from './canvas-assistant/dialog-history.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { isMediaTool } from './canvas-assistant/media.js'
@@ -145,9 +146,19 @@ export class CanvasAssistantService {
   async run(route: AssistantRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'assistant.run', true, async (scope) => {
       const input = this.parse(parseRunAssistantBody(body), scope, 'assistant.run')
-      const settings = await (await this.access.store()).icSystemPrompts.read(scope)
+      const settings = (await this.access.store()).icSystemPrompts
+      const selection = input.systemSkill
+      const config = selection ? await settings.configuration(scope) : undefined
+      const prompts = config?.prompts ?? (await settings.read(scope))
       const deps: AssistantRunDeps = {
-        instruction: settings.text.trim(),
+        instruction: prompts.text.trim(),
+        ...(selection &&
+          config && {
+            skill: selectedSkill(selection, config),
+            checkSkill: async () => {
+              selectedSkill(selection, await settings.configuration(scope))
+            },
+          }),
         scope,
         canvasId,
         input,

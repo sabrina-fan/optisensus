@@ -983,6 +983,8 @@
       "infrastructure/database/src/auth-service.mts"
     ],
     "platform/identity": [
+      "apps/api/src/ic-system-prompts.ts",
+      "infrastructure/database/src/ic-system-skills.mts",
       "apps/api/src/access-workspace-store.ts",
       "apps/api/src/access-entitlement-store.ts",
       "apps/api/src/access-invitation-store.ts",

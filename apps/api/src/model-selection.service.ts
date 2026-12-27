@@ -50,7 +50,7 @@ export class ModelSelectionService {
     return scope
   }
 
-  async readSystemPrompts(route: ModelRoute): Promise<AccessResult> {
+  async readSystemPrompts(route: ModelRoute, editSkills = false): Promise<AccessResult> {
     const scope = await this.workbench.authorizeScope(
       route.workspaceId,
       route.workbench,
@@ -58,8 +58,15 @@ export class ModelSelectionService {
       'models.system_prompts.read',
     )
     const store = await this.database.store()
-    const systemPrompts = await store.icSystemPrompts.read(scope)
-    return { status: 200, body: { status: 'ok', systemPrompts } }
+    const { prompts, skills, options } = await store.icSystemPrompts.configuration(scope)
+    const systemPrompts =
+      editSkills && canManageWorkspace(scope.role) && skills.length
+        ? { ...prompts, systemSkills: JSON.stringify(skills) }
+        : prompts
+    return {
+      status: 200,
+      body: { status: 'ok', systemPrompts, ...(options.length && { skillOptions: options }) },
+    }
   }
 
   async saveSystemPrompts(route: ModelRoute, body: unknown): Promise<AccessResult> {

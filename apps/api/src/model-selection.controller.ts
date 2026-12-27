@@ -14,7 +14,10 @@ export class ModelSelectionController {
   @Get(`${models}/system-prompts`)
   readSystemPrompts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'models.system_prompts_failed', () =>
-      this.selections.readSystemPrompts(modelRouteOf(request)),
+      this.selections.readSystemPrompts(
+        modelRouteOf(request),
+        new URL(request.url, 'http://localhost').searchParams.get('editSkills') === '1',
+      ),
     )
   }
 

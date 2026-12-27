@@ -7,6 +7,8 @@ export function icPromptFixture(label: string, base: Record<string, unknown>) {
     text: '',
     workflow: '',
     workflowAgent: '',
+    skills: [],
+    skillsVersion: 0n,
     updatedByUserId: `user-${label}`,
   }
 }

@@ -3235,6 +3235,8 @@ model IcSystemPrompts {
   text            String
   workflow        String
   workflowAgent   String   @map("workflow_agent")
+  skills          Json     @default("[]") @db.JsonB
+  skillsVersion   BigInt   @default(0) @map("skills_version")
   updatedByUserId String   @map("updated_by_user_id")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")

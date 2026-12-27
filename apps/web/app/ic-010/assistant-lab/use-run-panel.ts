@@ -162,6 +162,15 @@ export function useRunExecution(input: RunInput) {
   const [toolMode, setToolMode] = useState<ToolMode>('native')
   const dialog = useDialog({ ...input, toolMode })
   const { running, submit, clear } = useSubmission(input, dialog)
+  const [skill, setSkill] = useState('')
+  const canSelectSkill =
+    input.grant?.allowedTools.includes('get_canvas_summary') &&
+    scope.value.mode === 'read' &&
+    !dialog.interaction.questions &&
+    !approval &&
+    !summary.compression
+  if (!canSelectSkill && skill) setSkill('')
+  const systemSkill = canSelectSkill ? skill : ''
   const busy = running || dialog.loading
   const disabled = !input.canWrite || !input.canvasId || dialog.failed || (!approval && !scope.ready)
   const { questions } = dialog.interaction
@@ -173,6 +182,7 @@ export function useRunExecution(input: RunInput) {
       ...turnPayload(input.profile, input.selectedGrantId, question, fields.selectedNodeIds, dialog.key),
       ...fields,
       ...(toolMode === 'native' ? {} : { toolMode }),
+      ...(systemSkill && { systemSkill }),
     }
     setError(null)
     const sent = await submit(payload)
@@ -186,7 +196,12 @@ export function useRunExecution(input: RunInput) {
     }
     clear()
     reset()
-    dialog.append(key, question, response.value)
+    setSkill('')
+    dialog.append(
+      key,
+      question,
+      systemSkill ? { ...response.value, reply: '系统技能回复仅当次显示。' } : response.value,
+    )
     setResult(response.value)
     input.onMutated()
   }
@@ -197,12 +212,16 @@ export function useRunExecution(input: RunInput) {
     changeMode(value: string) {
       if (busy || (value !== 'native' && value !== 'structured-json' && value !== 'prompt-json')) return
       setToolMode(value)
+      setSkill('')
       setApproval('')
       summary.setAccepted(false)
       setError(null)
       setResult(null)
     },
     running: busy,
+    canSelectSkill,
+    systemSkill,
+    setSkill,
     disabled,
     result,
     error,
@@ -218,6 +237,7 @@ export function useRunExecution(input: RunInput) {
       clear()
       reset()
       setResult(null)
+      setSkill('')
       void dialog.open(key)
     },
     selectedNodeIds: scope.selectedNodeIds,

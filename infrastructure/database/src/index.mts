@@ -94,3 +94,4 @@ export {
   rebuildTestSpace,
 } from './test-space.mts'
 export type { ProvisionTestSpaceOptions, TestSpace } from './test-space.mts'
+export { replaceIcSkills } from './ic-system-skills.mts'

@@ -150,7 +150,9 @@ export function resetModelSelection(base: string, purpose: string): Promise<void
   ).then(() => undefined)
 }
 
-export type IcSystemPrompts = Record<'image' | 'video' | 'text' | 'workflow' | 'workflowAgent', string>
+export type IcSystemPrompts = Record<'image' | 'video' | 'text' | 'workflow' | 'workflowAgent', string> & {
+  systemSkills?: string
+}
 
 function parseIcSystemPrompts(payload: unknown): IcSystemPrompts | undefined {
   const envelope = asRecord(payload)
@@ -165,13 +167,38 @@ function parseIcSystemPrompts(payload: unknown): IcSystemPrompts | undefined {
     typeof workflowAgent !== 'string'
   )
     return undefined
-  return { image, video, text, workflow, workflowAgent }
+  const { systemSkills } = prompts
+  return {
+    image,
+    video,
+    text,
+    workflow,
+    workflowAgent,
+    ...(typeof systemSkills === 'string' && { systemSkills }),
+  }
 }
 
-export function fetchIcSystemPrompts(base: string) {
-  return request(`${base}/system-prompts`, 'GET', undefined, parseIcSystemPrompts, '系统提示词响应异常')
+export function fetchIcSystemPrompts(base: string, editSkills = false) {
+  return request(
+    `${base}/system-prompts` + (editSkills ? '?editSkills=1' : ''),
+    'GET',
+    undefined,
+    parseIcSystemPrompts,
+    '系统提示词响应异常',
+  )
 }
 
 export function saveIcSystemPrompts(base: string, prompts: IcSystemPrompts) {
   return request(`${base}/system-prompts`, 'PUT', prompts, parseIcSystemPrompts, '系统提示词响应异常')
+}
+
+export async function fetchSkillOptions(workspaceId: string) {
+  const { payload } = await send(modelSettingsBase(workspaceId, 'ic') + '/system-prompts', 'GET', undefined)
+  if (!Array.isArray(payload?.skillOptions)) return []
+  return payload.skillOptions.flatMap((item: unknown) => {
+    const row = asRecord(item)
+    return typeof row?.id === 'string' && typeof row.selection === 'string'
+      ? [{ id: row.id, selection: row.selection }]
+      : []
+  })
 }

@@ -17,15 +17,19 @@ const fields = [
 
 function useIcSystemPrompts(base: string) {
   const [draft, setDraft] = useState<IcSystemPrompts>()
+  const [savedSkills, setSavedSkills] = useState<string>()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string>()
 
   useEffect(() => {
     let active = true
-    fetchIcSystemPrompts(base)
+    fetchIcSystemPrompts(base, true)
       .then((value) => {
-        if (active) setDraft(value)
+        if (active) {
+          setDraft(value)
+          setSavedSkills(value.systemSkills)
+        }
       })
       .catch((cause: unknown) => {
         if (active) setError(errorMessage(cause))
@@ -41,7 +45,12 @@ function useIcSystemPrompts(base: string) {
     setError(undefined)
     setSaved(false)
     try {
-      setDraft(await saveIcSystemPrompts(base, draft))
+      const { systemSkills, ...prompts } = draft
+      const changed = systemSkills !== savedSkills
+      const result = await saveIcSystemPrompts(base, changed ? draft : prompts)
+      const nextSkills = changed ? result.systemSkills : savedSkills
+      setDraft({ ...result, ...(nextSkills && { systemSkills: nextSkills }) })
+      setSavedSkills(nextSkills)
       setSaved(true)
     } catch (cause) {
       setError(errorMessage(cause))
@@ -89,6 +98,27 @@ export function IcSystemPromptsPanel({ base, canManage }: { base: string; canMan
           ))}
         </div>
       ) : null}
+      {canManage && draft && (
+        <details>
+          <summary>系统技能与附件</summary>
+          <p className={styles.hint}>
+            填写 JSON 数组，留空清除。每项包含 id（小写字母开头）、enabled（true 或
+            false）、instruction（正文）和 files（附件数组）。附件包含 path 和 content，仅支持正文中点名的 .md
+            或 .txt 文件名，内容直接填纯文本。请勿填写私人资料。
+          </p>
+          <label className={styles.field}>
+            系统技能配置
+            <textarea
+              className={styles.textarea}
+              rows={9}
+              spellCheck={false}
+              value={draft.systemSkills ?? ''}
+              readOnly={saving}
+              onChange={(event) => change('systemSkills', event.target.value)}
+            />
+          </label>
+        </details>
+      )}
       {canManage && draft ? (
         <div className={styles.actions}>
           <button

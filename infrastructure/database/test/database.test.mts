@@ -104,6 +104,8 @@ test('SH-004 独立提示词表只含一条 IC 合成配置，五项及归属逐
         text: '',
         workflow: '',
         workflowAgent: '',
+        skills: [],
+        skillsVersion: 0n,
         updatedByUserId: 'user-a1',
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),

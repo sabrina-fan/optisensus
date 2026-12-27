@@ -1,6 +1,7 @@
 'use client'
 
 import { toolLabel } from './dialog-interaction.ts'
+import { SystemSkillField } from './SystemSkillField.tsx'
 import { TurnScopeFields } from './TurnScopeFields.tsx'
 import { DialogTranscript } from './DialogControls.tsx'
 import { ReferenceFields } from './ReferenceFields.tsx'
@@ -328,6 +329,14 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
         onRun={state.run}
       >
         {settings.grant ? <ToolModeField state={execution} /> : null}
+        {execution.canSelectSkill && (
+          <SystemSkillField
+            workspaceId={props.workspaceId}
+            value={execution.systemSkill}
+            disabled={state.running}
+            onChange={execution.setSkill}
+          />
+        )}
         <TurnContext state={execution} canvas={canvas} readable={settings.readable} />
       </RunForm>
       {state.error ? (

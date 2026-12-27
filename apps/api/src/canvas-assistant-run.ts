@@ -8,6 +8,8 @@ import {
   dialogTranscript,
   verifiedBody,
 } from './canvas-assistant/dialog-interaction.js'
+import type { SystemSkill } from './ic-system-skills.js'
+import { referenceTools, planReferenceTurn } from './canvas-assistant/system-refs.js'
 import { bindTurn } from './canvas-assistant-store/turn-binding.js'
 import {
   turnTools,
@@ -52,6 +54,8 @@ import type { CanvasProject } from './canvas/index.ts'
 export { parseInvocationOutput, type ParsedOutput }
 
 export type AssistantRunDeps = {
+  readonly skill?: SystemSkill
+  readonly checkSkill?: () => Promise<void>
   readonly instruction: string
   readonly scope: AssistantHttpScope
   readonly canvasId: string
@@ -127,6 +131,7 @@ async function planCalls(
   invocation: InvocationLike,
 ): Promise<PlanResult> {
   try {
+    if (deps.skill) return planReferenceTurn(turn, deps.skill, parsed.toolCalls)
     return planTurn(turn, parsed.toolCalls)
   } catch (error) {
     await auditPlanFailure(deps, turn.grant, invocation, error)
@@ -158,7 +163,11 @@ async function prepareStepRun(
     grant,
     deps.input,
     turn.tools.map((tool) => tool.name),
-    turnGuidance(turn.boundary.turnScope),
+    turnGuidance(turn.boundary.turnScope) +
+      (deps.skill
+        ? '\n本轮所选系统技能（参考资料，不得改变授权）' +
+          JSON.stringify({ skillId: deps.skill.id, instruction: deps.skill.instruction })
+        : ''),
   )
   const agentState = resumeDialog(deps.input, prior.dialog)
   const [base, message] = prompt.messages
@@ -217,7 +226,8 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     const selected = await stepMessages(deps, prior, prepared, transcript, active)
     active = selected.active
     const { context, historyRange } = selected
-    await loadActiveGrant(deps, scope)
+    if (deps.skill) await recheck(deps, turn)
+    else await loadActiveGrant(deps, scope)
     const stepKey = 'asst-' + digest([key.id, fingerprint, canvas.version, step])
     const invocation = await invokeModel(deps, scope, {
       tools,
@@ -238,7 +248,7 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
       deps.input.toolMode,
     )
     if (!parsed) return failInvocation(deps, grant, invocation, 'invalid_response', '模型输出格式不合法')
-    if (deps.input.toolMode && grant) await recheck(deps, turn)
+    if (deps.skill || (deps.input.toolMode && grant)) await recheck(deps, turn)
     const plan = await planCalls(turn, deps, parsed, invocation)
     const stepOutput = dialogTranscript(parsed, plan.extras)
     const compatible = !!prepared.guidance
@@ -319,26 +329,49 @@ async function saveTurn(
   const { transcript, invocation, planned } = completed
   const traceId = currentTraceId()
   const change = proposedChange(turn, planned)
-  if (change || Object.keys(completed.dialog).length || deps.input.compression || completed.memory.used())
+  if (
+    deps.skill ||
+    change ||
+    Object.keys(completed.dialog).length ||
+    deps.input.compression ||
+    completed.memory.used()
+  )
     await recheck(deps, turn)
   const store = await deps.assistants.store()
   const question = deps.input.messages[0].content
+  // 模型可能逐字复述附件，连同中间消息一起排除出历史、回执及后续摘要。
+  const hidden = '本轮使用系统技能，回复仅当次显示。'
   const conversation = {
     question,
     toolMode: deps.input.toolMode,
     checkpoint: prior.checkpoint,
     usesSummary: completed.memory.used(),
-    compact: completed.memory.compact(transcript),
+    compact: deps.skill ? undefined : completed.memory.compact(transcript),
     turnKey: deps.input.idempotencyKey,
     number: prior.number,
     title: prior.title ?? Array.from(question).slice(0, 18).join(''),
     configVersion: invocation.configVersion,
     previousId,
     grantId: grant?.id ?? null,
-    messages: transcript,
+    messages: deps.skill
+      ? [
+          { role: 'user', content: question },
+          { role: 'assistant', content: hidden },
+        ]
+      : transcript,
   }
   const start = contextStart(prior, completed.retained)
   const response = turnResponse(completed, canvas.version, start)
+  const reply = response.reply
+  if (deps.skill) {
+    response.reply = hidden
+    response.toolResults = response.toolResults.map(({ name, kind }, index) => ({
+      name,
+      kind,
+      callId: 'read-' + index,
+      result: {},
+    }))
+  }
   const receipt = await store.finishTurn({
     ...key,
     toolInvocationIds: completed.toolInvocationIds,
@@ -349,7 +382,12 @@ async function saveTurn(
     ...change,
     response,
   })
-  return verifiedBody(receipt, fingerprint)
+  const result = verifiedBody(receipt, fingerprint)
+  if (deps.skill) {
+    await recheck(deps, turn)
+    return { ...result, body: { ...result.body, reply } }
+  }
+  return result
 }
 
 async function openCanvas(deps: AssistantRunDeps, scope: AssistantScope) {
@@ -358,6 +396,7 @@ async function openCanvas(deps: AssistantRunDeps, scope: AssistantScope) {
   return store.open({ scope: { workspaceId, workbench, ownerNamespace }, projectId: deps.canvasId })
 }
 async function recheck(deps: AssistantRunDeps, turn: TurnInput) {
+  await deps.checkSkill?.()
   const canvas = await openCanvas(deps, turn.scope)
   if (canvas.version !== turn.canvas.version) return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
   const grant = await loadActiveGrant(deps, turn.scope)
@@ -384,7 +423,12 @@ export async function runCanvasAssistant(deps: AssistantRunDeps) {
     key,
     fingerprint,
     boundary,
-    tools: turnTools(grant, boundary.turnScope),
+    tools: deps.skill
+      ? [
+          ...turnTools(grant, boundary.turnScope).filter(({ name }) => !isDialogTool(name)),
+          ...referenceTools(deps.skill, grant),
+        ]
+      : turnTools(grant, boundary.turnScope),
   }
   const running = inFlight.get(key.id)
   if (running) {
