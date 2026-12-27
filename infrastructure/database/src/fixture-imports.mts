@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 type Row = Record<string, unknown>
 
 type ImportsSeed = {
@@ -55,11 +57,71 @@ function seedProjectImport(seed: ImportsSeed): Row {
   }
 }
 
-export function importsFixtureRows(seed: ImportsSeed): {
+function withdrawnTutorial(seed: ImportsSeed): {
+  bundleBatches: Row[]
+  bundleEntries: Row[]
+  bundleCopies: Row[]
+} {
+  const batchId = createHash('sha256').update(`bundle-batch-${seed.label}`).digest('hex')
+  const entryId = `bundle-entry-${seed.label}`
+  const userId = `user-${seed.label}`
+  const shared = { workbench: 'ic', createdAt: CREATED_AT }
+  return {
+    bundleBatches: [
+      {
+        ...shared,
+        id: batchId,
+        source: 'tutorial',
+        sourceSha256: '6'.repeat(64),
+        version: 1,
+        status: 'withdrawn',
+        createdByUserId: userId,
+        targetUserId: null,
+        report: {
+          counts: { discovered: 1, shared: 1, personal: 0, held: 0, failed: 0, excluded: 0 },
+          rows: [{ key: 'synthetic-entry', status: 'shared', reason: 'approved' }],
+        },
+        withdrawnAt: '2026-01-02T00:00:00.000Z',
+        withdrawnByUserId: userId,
+      },
+    ],
+    bundleEntries: [
+      {
+        ...shared,
+        id: entryId,
+        batchId,
+        sourceKey: 'synthetic-entry',
+        kind: 'project',
+        title: seed.names.project,
+        ownerUserId: null,
+        payload: { sample: 'entry' },
+        media: [],
+      },
+    ],
+    bundleCopies: [
+      {
+        ...shared,
+        id: `bundle-copy-${seed.label}`,
+        entryId,
+        workspaceId: seed.workspaceId,
+        ownerNamespace: seed.ownerNamespace('ic'),
+        userId,
+        requestId: `bundle-request-${seed.label}`,
+        title: '合成副本',
+        payload: { sample: 'copy' },
+        revision: 1,
+        updatedAt: UPDATED_AT,
+      },
+    ],
+  }
+}
+
+export function importsFixtureRows(seed: ImportsSeed): ReturnType<typeof withdrawnTutorial> & {
   importPreflights: Row[]
   projectImports: Row[]
 } {
   return {
+    ...withdrawnTutorial(seed),
     importPreflights: [seedPreflight(seed)],
     projectImports: [seedProjectImport(seed)],
   }

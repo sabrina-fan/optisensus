@@ -81,7 +81,7 @@ export function WorkbenchView({
   entry,
   workspaces,
 }: {
-  user: { id: string; name: string; email: string }
+  user: { id: string; name: string; email: string; platformAdmin: boolean }
   entry: { id: string; protected: boolean }
   workspaces: WorkspaceEntry[]
 }) {
@@ -118,6 +118,11 @@ export function WorkbenchView({
             <h1>工作台</h1>
             <p className="lede">仅完成首次改密且持有有效会话的合成账号可进入。</p>
           </div>
+          {user.platformAdmin ? (
+            <a className="os-button os-button--ghost" href="/admin/bundles">
+              资料发布
+            </a>
+          ) : null}
         </div>
         <WorkbenchMeta user={user} entry={entry} />
         <WorkspaceDirectory workspaces={workspaces} />
@@ -131,7 +136,7 @@ function WorkbenchMeta({
   user,
   entry,
 }: {
-  user: { id: string; name: string; email: string }
+  user: { id: string; name: string; email: string; platformAdmin: boolean }
   entry: { id: string; protected: boolean }
 }) {
   return (

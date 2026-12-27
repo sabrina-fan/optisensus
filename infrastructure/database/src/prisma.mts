@@ -101,6 +101,9 @@ export type BusinessModels = {
   bookCreationBatch: RecordDelegate
   importPreflight: RecordDelegate
   projectImport: RecordDelegate
+  bundleBatch: RecordDelegate
+  bundleEntry: RecordDelegate
+  bundleCopy: RecordDelegate
   deliveryArchive: RecordDelegate
   deliveryItem: RecordDelegate
   deliveryDownloadGrant: RecordDelegate

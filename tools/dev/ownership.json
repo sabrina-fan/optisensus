@@ -470,6 +470,27 @@
       "role": "imports_app"
     },
     {
+      "owner": "platform/imports",
+      "schema": "business",
+      "table": "bundle_batches",
+      "model": "bundleBatch",
+      "role": "imports_app"
+    },
+    {
+      "owner": "platform/imports",
+      "schema": "business",
+      "table": "bundle_entries",
+      "model": "bundleEntry",
+      "role": "imports_app"
+    },
+    {
+      "owner": "platform/imports",
+      "schema": "business",
+      "table": "bundle_copies",
+      "model": "bundleCopy",
+      "role": "imports_app"
+    },
+    {
       "owner": "platform/library",
       "schema": "business",
       "table": "library_items",
@@ -1048,7 +1069,8 @@
       "apps/api/src/book-creation-batch-store.ts"
     ],
     "platform/imports": [
-      "apps/api/src/imports-store.ts"
+      "apps/api/src/imports-store.ts",
+      "apps/api/src/bundle-store.ts"
     ],
     "platform/library": [
       "apps/api/src/library-store.ts"

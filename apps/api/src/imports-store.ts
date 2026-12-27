@@ -1,4 +1,5 @@
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
+import { bundleOperations } from './bundle-store.ts'
 import { rowDate, rowNumber, rowText } from './asset-records.ts'
 import type { ImportWorkbench } from './imports/index.ts'
 
@@ -304,6 +305,7 @@ function importRecordOperations(importsClient: ConnectedBusinessClient) {
 
 function operations(importsClient: ConnectedBusinessClient) {
   return {
+    bundles: bundleOperations(importsClient),
     ...preflightCreateOperations(importsClient),
     ...preflightTransitionOperations(importsClient),
     ...importRecordOperations(importsClient),

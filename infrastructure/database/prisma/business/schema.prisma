@@ -3245,3 +3245,66 @@ model IcSystemPrompts {
   @@map("ic_system_prompts")
   @@schema("business")
 }
+
+model BundleBatch {
+  id                String        @id
+  source            String
+  workbench         String
+  sourceSha256      String        @map("source_sha256")
+  version           Int
+  status            String
+  createdByUserId   String        @map("created_by_user_id")
+  targetUserId      String?       @map("target_user_id")
+  report            Json
+  createdAt         DateTime      @default(now()) @map("created_at")
+  withdrawnAt       DateTime?     @map("withdrawn_at")
+  withdrawnByUserId String?       @map("withdrawn_by_user_id")
+  entries           BundleEntry[]
+
+  // 每来源仅一个 active 批次，由迁移中的部分唯一索引约束。
+  @@unique([source, version])
+  @@unique([id, workbench])
+  @@map("bundle_batches")
+  @@schema("business")
+}
+
+model BundleEntry {
+  id          String       @id
+  batchId     String       @map("batch_id")
+  workbench   String
+  sourceKey   String       @map("source_key")
+  kind        String
+  title       String
+  ownerUserId String?      @map("owner_user_id")
+  payload     Json
+  media       Json
+  createdAt   DateTime     @default(now()) @map("created_at")
+  batch       BundleBatch  @relation(fields: [batchId, workbench], references: [id, workbench], onDelete: Restrict, onUpdate: Restrict)
+  copies      BundleCopy[]
+
+  @@unique([batchId, sourceKey])
+  @@unique([id, workbench])
+  @@index([batchId, workbench, ownerUserId])
+  @@map("bundle_entries")
+  @@schema("business")
+}
+
+model BundleCopy {
+  id             String      @id
+  entryId        String      @map("entry_id")
+  workspaceId    String      @map("workspace_id")
+  ownerNamespace String      @map("owner_namespace")
+  workbench      String
+  userId         String      @map("user_id")
+  requestId      String      @map("request_id")
+  title          String
+  payload        Json
+  revision       Int         @default(1)
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+  entry          BundleEntry @relation(fields: [entryId, workbench], references: [id, workbench], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([ownerNamespace, userId, requestId])
+  @@map("bundle_copies")
+  @@schema("business")
+}

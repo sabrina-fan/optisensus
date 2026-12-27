@@ -220,6 +220,12 @@ function isNarrationDraftPath(pathname: string): boolean {
 function responseBodyLimit(kind: ProxyKind, pathname: string): number {
   const limits = resolveWebUploadLimits()
   if (kind === 'auth') return limits.authResponseBytes
+  if (
+    /^\/api\/workbench\/workspaces\/[\w-]+\/workbenches\/(?:ic|cy|jm)\/bundles(?:\/(?:bnd|bcp)_[a-f0-9-]+(?:\/(?:copy|save))?)?$/u.test(
+      pathname,
+    )
+  )
+    return 8 * 1024 * 1024
   if (isBookStudioPath(pathname)) return limits.bookStudioResponseBytes
   if (isNarrationPromptsPath(pathname)) return limits.narrationPromptsResponseBytes
   if (isNarrationDraftPath(pathname)) return limits.draftResponseBytes

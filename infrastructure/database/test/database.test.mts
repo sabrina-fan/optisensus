@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
+import { Client } from 'pg'
 import {
   connectGeneratedClient,
   connectionUrl,
@@ -42,10 +43,37 @@ after(async () => {
   await container.stop()
 })
 
+function assertFixtureCounts(actualCounts: Record<string, number>) {
+  const {
+    'business.bundle_batches': batches,
+    'business.bundle_entries': entries,
+    'business.bundle_copies': copies,
+    ...previous
+  } = actualCounts
+  assert.deepEqual([batches, entries, copies], [1, 1, 1])
+  assert.equal(
+    Object.values(previous).reduce((sum, n) => sum + n, 0),
+    164,
+  )
+  const { 'business.ic_system_prompts': prompts, ...existing } = previous
+  assert.deepEqual(existing, originalCounts)
+  assert.equal(
+    Object.values(existing).reduce((total, n) => total + n, 0),
+    163,
+  )
+  assert.equal(prompts, 1)
+}
+
 test('从空库迁移、重复迁移不产生重复数据并读回合成记录', async () => {
-  const counts = { ...originalCounts, 'business.ic_system_prompts': 1 }
+  const counts = {
+    ...originalCounts,
+    'business.ic_system_prompts': 1,
+    'business.bundle_batches': 1,
+    'business.bundle_entries': 1,
+    'business.bundle_copies': 1,
+  }
   assert.deepEqual(expectedTableCounts(batch), counts)
-  assert.equal(expectedTotal(batch), 164)
+  assert.equal(expectedTotal(batch), 167)
   assert.ok(existsSync(join(packageDirectory(), 'generated/auth/client.ts')))
   assert.ok(existsSync(join(packageDirectory(), 'generated/business/client.ts')))
   const beforeSummary = await summarizeSpace(container.adminUrl, database)
@@ -53,13 +81,7 @@ test('从空库迁移、重复迁移不产生重复数据并读回合成记录',
   const actualCounts = Object.fromEntries(
     Object.entries(beforeSummary.tables).map(([name, table]) => [name, table.count]),
   )
-  const { 'business.ic_system_prompts': prompts, ...existing } = actualCounts
-  assert.deepEqual(existing, originalCounts)
-  assert.equal(
-    Object.values(existing).reduce((total, n) => total + n, 0),
-    163,
-  )
-  assert.equal(prompts, 1)
+  assertFixtureCounts(actualCounts)
 
   const repeated = await migrateAll(space.migrationEnv)
   assert.match(repeated.auth, /No pending migrations to apply/)
@@ -198,5 +220,140 @@ test('运行时角色跨域跨模块读写与建表被拒，迁移角色不进�
     await assert.rejects(() => wrongClient.workbenchEntitlement.findMany(), /permission denied|42501/i)
   } finally {
     await wrongClient.$disconnect()
+  }
+})
+
+test('DATA-001 原包导入业务约束、跨台引用与撤回保留副本', async () => {
+  const connectionString = space.runtimeEnv.OPTISENSUS_IMPORTS_DATABASE_URL
+  assert.ok(connectionString)
+  const db = new Client({ connectionString })
+  await db.connect()
+  try {
+    await db.query('BEGIN')
+    assert.equal(
+      (await db.query<{ current_user: string }>('SELECT current_user')).rows[0]!.current_user,
+      'imports_app',
+    )
+    await assertBatchPolicy(db)
+    await assertEntryPolicy(db)
+    await assertCopyPolicy(db)
+  } finally {
+    await db.query('ROLLBACK')
+    await db.end()
+  }
+})
+
+async function rejected(db: Client, sql: string, code: string, params: string[] = []) {
+  await db.query('SAVEPOINT probe')
+  await assert.rejects(db.query(sql, params), { code })
+  await db.query('ROLLBACK TO SAVEPOINT probe')
+  await db.query('RELEASE SAVEPOINT probe')
+}
+
+async function assertBatchPolicy(db: Client) {
+  const insert = `INSERT INTO business.bundle_batches
+    (id,source,workbench,source_sha256,version,status,created_by_user_id,report)
+    VALUES ($1,$2,$2,repeat('a',64),$3,'active','synthetic','{}')`
+  await rejected(db, "DELETE FROM business.bundle_batches WHERE source='tutorial'", '23503')
+  await db.query(insert, ['ic', 'ic', 1])
+  await rejected(db, insert, '23505', ['second', 'ic', '2'])
+  for (const field of [
+    "status='other'",
+    'version=0',
+    "source='tutorial', workbench='cy'",
+    "source='unknown'",
+    "source='jm'",
+    "source_sha256=' '",
+  ]) {
+    await rejected(db, `UPDATE business.bundle_batches SET ${field} WHERE id='ic'`, '23514')
+  }
+  await db.query("UPDATE business.bundle_batches SET status='superseded' WHERE id='ic'")
+  await db.query(insert, ['second', 'ic', 2])
+  await rejected(db, "UPDATE business.bundle_batches SET version=1 WHERE id='second'", '23505')
+  for (const source of ['jm', 'cy']) await db.query(insert, [source, source, 1])
+}
+
+async function assertEntryPolicy(db: Client) {
+  const entries = 'business.bundle_entries'
+  await rejected(db, `DELETE FROM ${entries}`, '23503')
+  await rejected(db, `UPDATE ${entries} SET batch_id='cy'`, '23503')
+  await rejected(db, `UPDATE ${entries} SET media='{}'`, '23514')
+  await rejected(db, `UPDATE ${entries} SET source_key=''`, '23514')
+  const insert = `INSERT INTO business.bundle_entries (id,batch_id,workbench,source_key,kind,title,payload,media)
+ SELECT 'other',$1,workbench,source_key,kind,title,payload,media FROM business.bundle_entries`
+  const tutorial = await db.query<{ id: string }>(
+    "SELECT id FROM business.bundle_batches WHERE source='tutorial'",
+  )
+  await rejected(db, insert, '23505', [tutorial.rows[0]!.id])
+  await db.query(insert, ['second'])
+}
+
+async function assertCopyPolicy(db: Client) {
+  const copies = 'business.bundle_copies'
+  await rejected(db, `UPDATE ${copies} SET workbench='cy'`, '23503')
+  await rejected(db, `UPDATE ${copies} SET revision=0`, '23514')
+  await rejected(db, `UPDATE ${copies} SET request_id=''`, '23514')
+  const insert = `INSERT INTO business.bundle_copies
+ (id,entry_id,workspace_id,owner_namespace,workbench,user_id,request_id,title,payload,updated_at)
+ SELECT 'other','other',workspace_id,owner_namespace,workbench,$1,request_id,title,payload,now()
+ FROM business.bundle_copies`
+  await rejected(db, insert, '23505', ['user-a1'])
+  await db.query(insert, ['another'])
+  await db.query(
+    "UPDATE business.bundle_batches SET status='withdrawn',withdrawn_at=now(),withdrawn_by_user_id='synthetic' WHERE id='second'",
+  )
+  assert.deepEqual(
+    (await db.query("SELECT id FROM business.bundle_batches WHERE source='ic' AND status='active'")).rows,
+    [],
+  )
+  await rejected(db, "DELETE FROM business.bundle_batches WHERE id='second'", '23503')
+  await rejected(db, "DELETE FROM business.bundle_entries WHERE id='other'", '23503')
+  assert.deepEqual((await db.query('SELECT revision FROM business.bundle_copies ORDER BY id')).rows, [
+    { revision: 1 },
+    { revision: 1 },
+  ])
+  for (const table of ['bundle_batches', 'bundle_entries', 'bundle_copies']) {
+    await rejected(db, 'TRUNCATE business.' + table + ' CASCADE', '42501')
+  }
+}
+
+test('DATA-001 合成教程已撤回，不占正式来源版本，保留原报告、共享条目和个人副本', async () => {
+  const db = await createRuntimeDatabase(space.runtimeEnv)
+  try {
+    const { bundleBatch, bundleEntry, bundleCopy } = db.imports
+    assert.equal(await bundleBatch.count({ where: { status: 'active' } }), 0)
+    assert.equal(await bundleBatch.count({ where: { source: { in: ['ic', 'cy', 'jm'] } } }), 0)
+    const tutorial = await bundleBatch.findUnique({
+      where: { source_version: { source: 'tutorial', version: 1 } },
+    })
+    assert.ok(tutorial)
+    assert.equal(tutorial.status, 'withdrawn')
+    assert.equal(tutorial.workbench, 'ic')
+    assert.equal(tutorial.withdrawnByUserId, 'user-a1')
+    assert.ok(tutorial.withdrawnAt instanceof Date)
+    assert.deepEqual(tutorial.report, {
+      counts: { discovered: 1, shared: 1, personal: 0, held: 0, failed: 0, excluded: 0 },
+      rows: [{ key: 'synthetic-entry', status: 'shared', reason: 'approved' }],
+    })
+    const entry = await bundleEntry.findUnique({
+      where: { batchId_sourceKey: { batchId: tutorial.id, sourceKey: 'synthetic-entry' } },
+    })
+    assert.ok(entry)
+    assert.equal(entry.ownerUserId, null)
+    assert.deepEqual(entry.media, [])
+    const copy = await bundleCopy.findUnique({
+      where: {
+        ownerNamespace_userId_requestId: {
+          ownerNamespace: 'synthetic-owner-a1-ic',
+          userId: 'user-a1',
+          requestId: 'bundle-request-a1',
+        },
+      },
+    })
+    assert.ok(copy)
+    assert.equal(copy.entryId, entry.id)
+    assert.equal(copy.revision, 1)
+  } finally {
+    await db.disconnect()
   }
 })

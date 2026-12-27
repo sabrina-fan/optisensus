@@ -7,6 +7,7 @@ import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { BundleShelf } from '../bundles/BundleShelf.tsx'
 import { DeliveryPanel } from '../DeliveryPanel.tsx'
 import { DraftPanel } from '../draft/DraftPanel.tsx'
 import { GalleryPanel } from '../gallery/GalleryPanel.tsx'
@@ -350,6 +351,7 @@ function WorkbenchDetailView({
           </div>
           <ProjectRows detail={detail} />
         </div>
+        <BundleShelf key={detail.workspace.id + ':' + detail.workbench} detail={detail} />
         <DeliveryPanel detail={detail} />
         {detail.workbench === 'cy' ? <GalleryPanel detail={detail} /> : null}
         {detail.workbench === 'ic' ? <PromptPanel detail={detail} /> : null}

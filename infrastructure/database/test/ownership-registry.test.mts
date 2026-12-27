@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { originalCounts } from './pre-ic-prompt-counts.mts'
 import { OWNERSHIP } from '../src/roles.mts'
 import {
+  checkAccess,
   validateRealTableRegistry,
   validateRegistry,
   type OwnershipRegistry,
@@ -52,6 +53,36 @@ function cloneRegistry(): OwnershipRegistry {
   return structuredClone(registry())
 }
 
+const bundles = [
+  ['bundle_batches', 'bundleBatch', 'BundleBatch'],
+  ['bundle_entries', 'bundleEntry', 'BundleEntry'],
+  ['bundle_copies', 'bundleCopy', 'BundleCopy'],
+] as const
+const bundleNames = new Set(bundles.map(([table]) => 'business.' + table))
+
+test('DATA-001 三表限 imports_app 及两处导入存储入口', () => {
+  const current = registry()
+  const sources = current.sources['platform/imports']
+  assert.deepEqual(sources, ['apps/api/src/imports-store.ts', 'apps/api/src/bundle-store.ts'])
+  for (const [table, delegate, model] of bundles) {
+    const row = { schema: 'business', table, owner: 'platform/imports', role: 'imports_app' }
+    assert.deepEqual(
+      current.tables.filter((t) => t.table === table),
+      [{ ...row, model: delegate }],
+    )
+    assert.deepEqual(
+      OWNERSHIP.filter((t) => t.table === table),
+      [{ ...row, model, delegate }],
+    )
+    for (const statement of ['tx.' + delegate + '.create({})', 'DELETE FROM business.' + table]) {
+      const check = (file: string) => checkAccess(file, statement, current.tables, current)
+      for (const file of sources) assert.doesNotThrow(() => check(file))
+      for (const file of ['apps/api/src/canvas-store.ts', 'apps/api/src/bundle-store-other.ts'])
+        assert.throws(() => check(file), /数据所有权/)
+    }
+  }
+})
+
 test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权一致', () => {
   const current = registry()
   assert.doesNotThrow(() => validateRegistry(current))
@@ -59,7 +90,9 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
   const originalTables = Object.keys(originalCounts).sort()
   assert.equal(originalTables.length, 138)
   for (const entries of [current.tables, OWNERSHIP]) {
-    const names = entries.map(({ schema, table }) => `${schema}.${table}`)
+    const allNames = entries.map(({ schema, table }) => `${schema}.${table}`)
+    assert.equal(allNames.length, 142)
+    const names = allNames.filter((name) => !bundleNames.has(name))
     assert.deepEqual(names.filter((name) => name !== 'business.ic_system_prompts').sort(), originalTables)
     assert.equal(names.length, 139)
   }

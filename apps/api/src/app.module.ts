@@ -106,6 +106,7 @@ import { IdentityService } from './identity.service.js'
 import { ImageWorkflowDatabaseService } from './image-workflow-database.service.js'
 import { ImageWorkflowService } from './image-workflow.service.js'
 import { ImportsDatabaseService } from './imports-database.service.js'
+import { BundleService } from './bundle.service.js'
 import { ImportsService } from './imports.service.js'
 import { InvitationService } from './invitation.service.js'
 import { JmDatabaseService } from './jm-database.service.js'
@@ -183,6 +184,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     BookStudioViewService,
     BookStudioService,
     ImportsDatabaseService,
+    BundleService,
     ImportsService,
     DeliveryDatabaseService,
     DeliveryService,

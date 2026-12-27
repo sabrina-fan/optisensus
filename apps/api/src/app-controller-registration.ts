@@ -11,6 +11,7 @@ import { CanvasAssistantController } from './canvas-assistant-http.controller.js
 import { McpCanvasController } from './mcp-canvas.controller.js'
 import { PromptController } from './prompt-http.controller.js'
 import { BookController } from './book-http.controller.js'
+import { BundleController } from './bundle.controller.js'
 import { ImportsController } from './imports.controller.js'
 import { DeliveryController } from './delivery.controller.js'
 import { DraftController } from './draft.controller.js'
@@ -68,6 +69,7 @@ export const APP_CONTROLLERS = [
   McpCanvasController,
   PromptController,
   BookController,
+  BundleController,
   ImportsController,
   DeliveryController,
   DraftController,

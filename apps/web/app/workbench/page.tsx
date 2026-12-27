@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic'
 
 type WorkbenchData = {
-  user: { id: string; name: string; email: string }
+  user: { id: string; name: string; email: string; platformAdmin: boolean }
   entry: { id: string; protected: boolean }
 }
 
@@ -29,7 +29,7 @@ function parseUser(value: unknown): WorkbenchData['user'] | undefined {
   const user = asRecord(value)
   if (typeof user?.id !== 'string') return undefined
   if (typeof user.name !== 'string' || typeof user.email !== 'string') return undefined
-  return { id: user.id, name: user.name, email: user.email }
+  return { id: user.id, name: user.name, email: user.email, platformAdmin: user.role === 'platform_admin' }
 }
 
 function parseEntry(value: unknown): WorkbenchData['entry'] | undefined {
