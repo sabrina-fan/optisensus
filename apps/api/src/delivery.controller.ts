@@ -39,6 +39,13 @@ export class DeliveryController {
     )
   }
 
+  @Get(`${base}/cover`)
+  projectCover(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'delivery.request_failed', () =>
+      this.deliveries.projectCover(routeOf(request)),
+    )
+  }
+
   @Get(`${base}/:archiveId`)
   getArchive(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'delivery.request_failed', () =>

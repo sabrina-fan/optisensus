@@ -51,6 +51,15 @@ export type PopostStore = {
   listVersions(scope: PopostOwnerScope, popostId: string): Promise<PopostVersionRecord[]>
   findVersion(scope: PopostOwnerScope, popostId: string, version: number): Promise<PopostVersionRecord | null>
   updateProjectWithVersion(input: ProjectVersionUpdate): Promise<PopostProjectRecord | null>
+  latestPreview(scope: PopostOwnerScope): Promise<
+    | {
+        versionId: string
+        byteSize: number
+        sha256: string
+        contentType: string
+      }
+    | undefined
+  >
   listRenders(scope: PopostOwnerScope, popostId: string): Promise<PopostRenderRecord[]>
   findRender(scope: PopostOwnerScope, popostId: string, renderId: string): Promise<PopostRenderRecord | null>
   findRenderByRequestKey(
@@ -249,6 +258,29 @@ export async function connectPopostStore(projectUrl: string): Promise<PopostStor
     findVersion: (scope, popostId, version) => findVersionIn(client, checkedScope(scope), popostId, version),
     updateProjectWithVersion: (input) =>
       updateProjectIn(client, { ...input, scope: checkedScope(input.scope) }),
+    latestPreview: async (scope) => {
+      const row = await client.popostRender.findFirst({
+        where: {
+          ...scopeWhere(checkedScope(scope)),
+          status: 'succeeded',
+          kind: 'preview',
+          contentType: 'image/jpeg',
+          outputVersionId: { not: null },
+          outputSha256: { not: null },
+          outputBytes: { gt: 0 },
+        },
+        select: { outputVersionId: true, outputSha256: true, outputBytes: true },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      })
+      if (!row || typeof row.outputVersionId !== 'string' || typeof row.outputSha256 !== 'string')
+        return undefined
+      return {
+        versionId: row.outputVersionId,
+        sha256: row.outputSha256,
+        byteSize: Number(row.outputBytes),
+        contentType: 'image/jpeg',
+      }
+    },
     listRenders: (scope, popostId) => listRendersIn(client, checkedScope(scope), popostId),
     findRender: (scope, popostId, renderId) => findRenderIn(client, checkedScope(scope), popostId, renderId),
     findRenderByRequestKey: (scope, popostId, requestKey) =>

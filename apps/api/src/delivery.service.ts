@@ -36,6 +36,8 @@ import {
   type GrantResult,
 } from './delivery-grant-support.js'
 import { uploadPendingItems, type PendingUploadOutcome } from './delivery-uploads.js'
+import { projectCoverResult } from './delivery/project-cover.ts'
+import { PopostDatabaseService } from './popost/database.service.ts'
 import { IdentityService } from './identity.service.js'
 import { PlatformAssetsClient, type PlatformCaller } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
@@ -57,6 +59,7 @@ export class DeliveryService {
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(DeliveryDatabaseService) private readonly database: DeliveryDatabaseService,
+    @Inject(PopostDatabaseService) private readonly popost: PopostDatabaseService,
     @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
 
@@ -103,16 +106,7 @@ export class DeliveryService {
     writable: boolean,
     operation: (context: DeliveryContext) => Promise<T>,
   ): Promise<T> {
-    const authorized = await this.workbench.authorizeProjectScope(
-      {
-        workspaceId: route.workspaceId,
-        workbench: route.workbench,
-        projectId: route.projectId,
-        cookieHeader: route.cookieHeader,
-        action,
-      },
-      writable,
-    )
+    const authorized = await this.workbench.authorizeProjectScope({ ...route, action }, writable)
     const context: DeliveryContext = {
       userId: authorized.userId,
       scope: {
@@ -157,7 +151,7 @@ export class DeliveryService {
     )
   }
 
-  private uploadDeps(context: DeliveryContext, store: DeliveryStore) {
+  private deliveryDeps(context: DeliveryContext, store: DeliveryStore) {
     return {
       store,
       platform: this.platformFor(),
@@ -173,7 +167,7 @@ export class DeliveryService {
     archive: DeliveryArchiveRecord,
     items: readonly DeliveryItemRecord[],
   ): Promise<PendingUploadOutcome> {
-    return uploadPendingItems(this.uploadDeps(context, store), archive, items)
+    return uploadPendingItems(this.deliveryDeps(context, store), archive, items)
   }
 
   async createArchive(route: DeliveryRoute, body: unknown): Promise<AccessResult> {
@@ -252,6 +246,16 @@ export class DeliveryService {
       itemKey: input.item.itemKey,
     })
     return finalArchiveResult(outcome.archive, ids.itemId, input.archiveKey)
+  }
+
+  async projectCover(route: DeliveryRoute): Promise<AccessResult> {
+    return this.withScope(route, 'read_project_cover', false, async (context) =>
+      projectCoverResult(this.deliveryDeps(context, await this.database.store()), async () => {
+        if (context.scope.workbench !== 'ic') return undefined
+        const store = await this.popost.store()
+        return store.latestPreview({ ...context.scope, workbench: 'ic', ownerUserId: context.userId })
+      }),
+    )
   }
 
   async listArchives(route: DeliveryRoute, query: unknown): Promise<AccessResult> {

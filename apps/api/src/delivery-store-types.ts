@@ -20,6 +20,14 @@ export type DeliveryStore = {
   }): Promise<{ archive: DeliveryArchiveRecord; items: DeliveryItemRecord[] }>
   archiveById(id: string, scope: DeliveryScope): Promise<DeliveryArchiveRecord | null>
   archiveByKey(archiveKey: string, scope: DeliveryScope): Promise<DeliveryArchiveRecord | null>
+  coverItem(
+    scope: DeliveryScope,
+    maxBytes: number,
+  ): Promise<{
+    item: DeliveryItemRecord
+    manifest: unknown
+    manifestSha256: string
+  } | null>
   listArchives(
     scope: DeliveryScope,
     archiveDate?: string,

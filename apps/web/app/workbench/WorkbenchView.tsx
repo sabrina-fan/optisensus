@@ -14,6 +14,7 @@ import { WorkbenchShell } from './WorkbenchShell.tsx'
 
 import { ConnectionDiagnostics } from './ConnectionDiagnostics.tsx'
 import { NewProject } from './NewProject.tsx'
+import { ProjectThumbnail } from './ProjectThumbnail.tsx'
 import { ProjectCover } from './ProjectCover.tsx'
 import { projectHref, workbenchNames } from './project-links.ts'
 import styles from './home.module.css'
@@ -47,7 +48,7 @@ export function WorkbenchView({
             </a>
           )}
         </header>
-        <WorkspaceDirectory workspaces={workspaces} />
+        <WorkspaceDirectory key={user.id} workspaces={workspaces} />
         <footer className={styles.heading}>
           <span data-testid="workbench-user">
             {user.name} · {user.email}
@@ -186,7 +187,7 @@ function Projects({ workspaceId, entry }: { workspaceId: string; entry: Workbenc
               href={projectHref(entry.workbench, workspaceId, project.id)}
               aria-label={action + ' · ' + project.name}
             >
-              <ProjectCover kind={entry.workbench} name={project.name} />
+              <ProjectThumbnail workspaceId={workspaceId} kind={entry.workbench} project={project} />
               <span>
                 <strong
                   data-testid="project-item"

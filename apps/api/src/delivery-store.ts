@@ -4,6 +4,7 @@ import {
   archiveRows,
   claimItem as claimItemOp,
   completeArchive as completeArchiveOp,
+  coverItem,
   createArchive as createArchiveOp,
   createGrant as createGrantOp,
   grantById as grantByIdOp,
@@ -28,6 +29,7 @@ export async function connectDeliveryStore(deliveryUrl: string): Promise<Deliver
       return row ? archiveOf(row) : null
     },
     archiveByKey: (archiveKey, scope) => archiveByKeyOp(deliveryClient, archiveKey, scope),
+    coverItem: (scope, maxBytes) => coverItem(deliveryClient, scope, maxBytes),
     listArchives: (scope, archiveDate) => listArchivesOp(deliveryClient, scope, archiveDate),
     itemsFor: (archiveId, scope) => listItemsOp(deliveryClient, archiveId, scope),
     itemById: (archiveId, itemId, scope) => itemByIdOp(deliveryClient, archiveId, itemId, scope),

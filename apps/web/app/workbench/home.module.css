@@ -115,9 +115,20 @@ footer.heading {
   gap: 12px;
   border-radius: var(--os-radius-md);
 }
-.projects svg {
-  width: 68px;
+.thumb {
+  width: 84px;
   flex: none;
+  text-align: center;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+.thumb svg,
+.thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  background: var(--os-color-surface-muted);
   border-radius: var(--os-radius-xs);
 }
 .projects small {

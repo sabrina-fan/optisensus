@@ -89,6 +89,40 @@ export async function archiveByKey(
   return row ? archiveOf(row) : null
 }
 
+// 两张表没有 Prisma 关联。先取有限的已上传图片元数据，再一次匹配最新完整归档。
+export async function coverItem(client: ConnectedBusinessClient, scope: DeliveryScope, maxBytes: number) {
+  const kinds = { ic: ['canvas', 'media'], cy: ['video'], jm: ['final'] }
+  const rows = await client.deliveryItem.findMany({
+    where: {
+      ...scopeWhere(scope),
+      status: 'uploaded',
+      kind: { in: kinds[scope.workbench] },
+      contentType: { in: ['image/png', 'image/jpeg', 'image/webp'] },
+      platformVersionId: { not: null },
+      byteSize: { gt: 0, lte: BigInt(maxBytes) },
+    },
+    omit: { content: true },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+    take: 8,
+  })
+  if (!rows.length) return null
+  const items = rows.map(itemOf)
+  const archive = await client.deliveryArchive.findFirst({
+    where: {
+      ...scopeWhere(scope),
+      status: 'complete',
+      manifestSha256: { not: null },
+      id: { in: items.map((item) => item.archiveId) },
+    },
+    select: { id: true, manifest: true, manifestSha256: true },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+  })
+  if (!archive || typeof archive.manifestSha256 !== 'string') return null
+  const item = items.find((entry) => entry.archiveId === archive.id)
+  if (!item) return null
+  return { item, manifest: archive.manifest, manifestSha256: archive.manifestSha256 }
+}
+
 export async function listArchives(
   deliveryClient: ConnectedBusinessClient,
   scope: DeliveryScope,
