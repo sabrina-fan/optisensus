@@ -140,3 +140,20 @@ export function suspendedClip(dir: string, depth: boolean, floor: boolean, order
   }
   encodeClip(dir, depth, bytes)
 }
+
+// A pair of long, narrow cables spans more rows than the textured payload.
+// The depth estimator loses one cable for a frame, without losing the payload.
+export function riggingClip(dir: string, depth: boolean, order: number[]) {
+  const frames = pixels(depth, order, false)
+  for (const [index, frame] of order.entries()) {
+    const image = frames.subarray(index * 480 * 270, (index + 1) * 480 * 270)
+    image.copyWithin(100 * 480, 0, 170 * 480)
+    image.fill(depth ? 15 : 24, 0, 100 * 480)
+    for (let y = 0; y < 130; y++) {
+      const start = y * 480 + 20 + 2 * frame
+      if (!depth || frame !== 11) image.fill(depth ? 225 : 190, start + 6, start + 8)
+      image.fill(depth ? 225 : 190, start + 82, start + 84)
+    }
+  }
+  encodeClip(dir, depth, frames)
+}
