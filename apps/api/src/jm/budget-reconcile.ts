@@ -5,22 +5,63 @@ import type {
   JmBudgetRowView,
   LedgerTotalsInput,
 } from './budget-estimate-types.ts'
+import { JmError } from './errors.ts'
 import type { JmBudgetRequestRecord } from './types.ts'
+
+type RequestAmounts = Pick<
+  JmBudgetRequestRecord,
+  'status' | 'reservedAmount' | 'settledAmount' | 'reversedAmount'
+>
+
+function ledgerAmount(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new JmError('JM_STATE_INCONSISTENT', '预算原单金额无效')
+  return value
+}
+
+function requestTotals(requests: readonly RequestAmounts[]) {
+  let taskReserved = 0
+  let taskSettled = 0
+  let taskReversed = 0
+  for (const req of requests) {
+    if (req.status === 'reserved' || req.status === 'review_required')
+      taskReserved += ledgerAmount(req.reservedAmount)
+    if (req.status === 'settled') {
+      taskSettled += ledgerAmount(req.settledAmount)
+      taskReversed += ledgerAmount(req.reversedAmount)
+      if (req.reversedAmount > req.settledAmount)
+        throw new JmError('JM_STATE_INCONSISTENT', '预算原单冲正超过结算金额')
+    }
+  }
+  return {
+    taskReserved: ledgerAmount(taskReserved),
+    taskSettled: ledgerAmount(taskSettled),
+    taskReversed: ledgerAmount(taskReversed),
+  }
+}
+
+export function taskCommittedAmount(requests: readonly RequestAmounts[]): number {
+  const { taskReserved, taskSettled, taskReversed } = requestTotals(requests)
+  return ledgerAmount(taskReserved + (taskSettled - taskReversed))
+}
+
+// 旧任务仅在未提供 spent 时按零处理。投影后的 spent 已含本轮账本占用，不能重复相加。
+export function taskBudgetUsed(task: {
+  readonly spent?: unknown
+  readonly budgetRequests: readonly RequestAmounts[]
+}): number {
+  const { spent = 0 } = task
+  if (typeof spent !== 'number' || !Number.isFinite(spent) || spent < 0)
+    throw new JmError('JM_STATE_INCONSISTENT', '任务已有支出无效')
+  // 整数微元上限只向上取整所需额度，不改写旧支出。
+  return Math.max(Math.ceil(spent), taskCommittedAmount(task.budgetRequests))
+}
 
 export function summarizeReconciliation(
   requests: readonly JmBudgetRequestRecord[],
   ledger: LedgerTotalsInput,
 ): JmBudgetReconciliation {
-  let taskReserved = 0
-  let taskSettled = 0
-  let taskReversed = 0
-  for (const req of requests) {
-    if (req.status === 'reserved' || req.status === 'review_required') taskReserved += req.reservedAmount
-    if (req.status === 'settled') {
-      taskSettled += req.settledAmount
-      taskReversed += req.reversedAmount
-    }
-  }
+  const { taskReserved, taskSettled, taskReversed } = requestTotals(requests)
   const diffReserved = taskReserved - ledger.reserved
   const diffSettled = taskSettled - ledger.settled
   const diffReversed = taskReversed - ledger.reversed
