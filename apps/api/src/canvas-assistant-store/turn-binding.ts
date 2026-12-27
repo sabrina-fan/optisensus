@@ -17,7 +17,12 @@ type Proposal = {
 }
 
 // JSONB changes key order. Include the complete documents, not just the displayed diff.
-export function bindTurn(boundary: TurnBoundary, grant: AssistantGrantRecord, proposal: Proposal) {
+export function bindTurn(
+  boundary: TurnBoundary,
+  grant: AssistantGrantRecord,
+  proposal: Proposal,
+  projectName: string,
+) {
   const { revision, allowedTools, allowedNodeIds, id } = grant
   const { baseVersion, beforeDocument, afterDocument, operations } = proposal
   const fingerprint = sha256Hex(
@@ -31,12 +36,18 @@ export function bindTurn(boundary: TurnBoundary, grant: AssistantGrantRecord, pr
       beforeDocument,
       afterDocument,
       operations,
+      ...(operations[0]?.suggestedProjectTitle ? { projectName } : {}),
     }),
   )
   return { boundary, fingerprint }
 }
 
-export async function verifyTurnBinding(tx: BusinessModels, grant: AssistantGrantRecord, row: Row) {
+export async function verifyTurnBinding(
+  tx: BusinessModels,
+  grant: AssistantGrantRecord,
+  row: Row,
+  projectName: string,
+) {
   const audit = await tx.canvasAssistantAudit.findFirst({
     where: {
       ...scopeWhere(grant),
@@ -52,7 +63,9 @@ export async function verifyTurnBinding(tx: BusinessModels, grant: AssistantGran
   const details = audit.details as Record<string, unknown>
   const proof = details.binding as ReturnType<typeof bindTurn> | undefined
   if (!proof) return verifyMediaChange(grant, row)
-  if (proof.fingerprint !== bindTurn(proof.boundary, grant, row as Proposal).fingerprint) forbidden()
+  if (proof.fingerprint !== bindTurn(proof.boundary, grant, row as Proposal, projectName).fingerprint)
+    forbidden()
+  return proof.boundary.turnScope.mode
 }
 
 function verifyMediaChange(grant: AssistantGrantRecord, row: Row) {

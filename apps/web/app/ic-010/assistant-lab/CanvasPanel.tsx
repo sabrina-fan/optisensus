@@ -4,6 +4,7 @@ import styles from './AssistantLab.module.css'
 
 type Props = {
   canvases: readonly CanvasProjectSummaryLite[]
+  focused: string
   selectedId: string
   canvas: CanvasProject | null
   canWrite: boolean
@@ -62,8 +63,9 @@ function CanvasToolbar(props: Props) {
   )
 }
 
-function CanvasNodes({ canvas }: { canvas: CanvasProject }) {
+function CanvasNodes({ canvas, focused }: { canvas: CanvasProject; focused: string }) {
   const { nodes, edges, media } = canvas.document
+  const groups = new Map(nodes.filter((n) => n.type === 'group').map((n) => [n.id, n.title]))
   if (nodes.length === 0) {
     return (
       <p className={styles.hint} data-testid="canvas-empty-nodes">
@@ -75,19 +77,24 @@ function CanvasNodes({ canvas }: { canvas: CanvasProject }) {
     <>
       <div className={styles.columns} data-testid="canvas-nodes">
         {nodes.map((node) => {
-          const content = typeof node.metadata.content === 'string' ? String(node.metadata.content) : '—'
+          const content = typeof node.metadata.content === 'string' ? node.metadata.content : '—'
+          const group =
+            typeof node.metadata.groupId === 'string' ? groups.get(node.metadata.groupId) : undefined
           return (
             <article
               key={node.id}
               className={styles.card}
               data-testid={`canvas-node-${node.id}`}
               data-node-type={node.type}
+              data-selected={String(focused === node.id)}
             >
               <div className={styles.row}>
                 <strong>{node.title}</strong>
+                {focused === node.id ? <span className={styles.badge}>当前选中</span> : null}
                 <span className={styles.badge}>{node.type}</span>
                 <span className={styles.mono}>{node.id}</span>
               </div>
+              {group ? <div className={styles.muted}>所属分组 · {group}</div> : null}
               <div className={styles.muted}>正文：{content}</div>
               <div className={styles.muted}>
                 位置 ({node.position.x}, {node.position.y}) · 尺寸 {node.width}×{node.height}
@@ -160,7 +167,7 @@ export function CanvasPanel(props: Props) {
             </span>
             <span className={styles.mono}>{canvas.id}</span>
           </div>
-          <CanvasNodes canvas={canvas} />
+          <CanvasNodes canvas={canvas} focused={props.focused} />
         </>
       ) : null}
     </section>

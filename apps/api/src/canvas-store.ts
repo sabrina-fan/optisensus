@@ -8,6 +8,7 @@ import {
   CanvasError,
   createCanvasExportPackage,
   createEmptyCanvasDocument,
+  documentForSave,
   parseCanvasDocument,
   parseCanvasPackage,
   type CanvasExportPackage,
@@ -198,8 +199,8 @@ async function saveCanvasDocument(
   const scope = checkedScope(input.scope)
   const projectId = parseProjectId(input.projectId)
   const expectedVersion = parseExpectedVersion(input.expectedVersion)
-  const row = await updateActiveRow(canvasClient, scope, projectId, expectedVersion, () => ({
-    document: parseCanvasDocument(input.document),
+  const row = await updateActiveRow(canvasClient, scope, projectId, expectedVersion, (existing) => ({
+    document: documentForSave(parseCanvasDocument(existing.document), input.document),
     version: expectedVersion + 1,
     updatedAt: new Date(),
   }))

@@ -1,12 +1,17 @@
-import { randomUUID } from 'node:crypto'
 import {
-  CanvasError,
-  deleteCanvasNodes,
-  parseCanvasDocument,
-  type CanvasDocument,
-  type CanvasEdge,
-  type CanvasNode,
-} from '../canvas/index.ts'
+  type Batch,
+  parseGuard,
+  requireNode,
+  requireAllowed,
+  allowedNodes,
+  allowedEdges,
+  nodeSummary,
+  pushOperation,
+  contextError,
+} from './graph-context.js'
+import { writeGraphNode, readGraphNodes } from './graph-actions.js'
+import { randomUUID } from 'node:crypto'
+import { deleteCanvasNodes, type CanvasDocument, type CanvasNode } from '../canvas/index.ts'
 import {
   parseArrangeNodesArgs,
   parseCreateConnectionArgs,
@@ -26,59 +31,11 @@ import { assistantToolNamed, isAssistantToolName } from './catalog.js'
 import { assertChangeWithinAllowedNodes } from './diff.js'
 import { AssistantError, assistantFail } from './errors.js'
 import { arrangePositions } from './layout.js'
-import type { AssistantOperation, AssistantToolCall, AssistantToolContext } from './types.js'
-
-type Batch = AssistantToolContext & {
-  aliases: Map<string, string>
-  arrangeSelection?: readonly string[] | undefined
-}
+import type { AssistantToolCall, AssistantToolContext } from './types.js'
 
 type ArgsRecord = Record<string, unknown>
 
 const MAX_CALLS = 16
-
-function contextError(error: unknown): never {
-  if (error instanceof CanvasError) {
-    return assistantFail('ASSISTANT_ILLEGAL_STRUCTURE', `操作会生成非法画布结构：${error.message}`)
-  }
-  throw error
-}
-
-function parseGuard(document: unknown): CanvasDocument {
-  try {
-    return parseCanvasDocument(document)
-  } catch (error) {
-    contextError(error)
-  }
-}
-
-function requireNode(context: Batch, reference: string): CanvasNode {
-  const nodeId = context.aliases.get(reference) ?? reference
-  requireAllowed(context, nodeId)
-  const node = context.document.nodes.find((item) => item.id === nodeId)
-  if (!node) return assistantFail('ASSISTANT_ILLEGAL_STRUCTURE', `节点不存在：${nodeId}`)
-  return node
-}
-
-function requireAllowed(context: AssistantToolContext, nodeId: string): void {
-  if (!context.allowedNodeIds.has(nodeId)) {
-    assistantFail('ASSISTANT_TARGET_FORBIDDEN', `节点不在授权范围：${nodeId}`)
-  }
-}
-
-function nodeSummary(node: CanvasNode) {
-  return { id: node.id, type: node.type, title: node.title, position: node.position }
-}
-
-function allowedNodes(context: AssistantToolContext): CanvasNode[] {
-  return context.document.nodes.filter((node) => context.allowedNodeIds.has(node.id))
-}
-
-function allowedEdges(context: AssistantToolContext): CanvasEdge[] {
-  return context.document.edges.filter(
-    (edge) => context.allowedNodeIds.has(edge.fromNodeId) && context.allowedNodeIds.has(edge.toNodeId),
-  )
-}
 
 function summaryOf(context: AssistantToolContext): ArgsRecord {
   const nodes = allowedNodes(context)
@@ -126,16 +83,6 @@ function getNode(context: Batch, raw: unknown): ArgsRecord {
     groupId: typeof groupId === 'string' && context.allowedNodeIds.has(groupId) ? groupId : undefined,
   }
   return { node: { ...node, metadata } }
-}
-
-function pushOperation(
-  context: AssistantToolContext,
-  call: AssistantToolCall,
-  operation: Omit<AssistantOperation, 'tool' | 'kind'>,
-  result: ArgsRecord,
-): void {
-  context.operations.push({ tool: call.name, kind: 'write', ...operation })
-  context.toolResults.push({ callId: call.id, name: call.name, kind: 'write', result })
 }
 
 function writeTextNode(context: Batch, call: AssistantToolCall, args: CreateTextArgs): void {
@@ -323,6 +270,7 @@ function executeWrite(context: Batch, call: AssistantToolCall, raw: unknown): vo
   else if (call.name === 'create_connection') createConnection(context, call, parseCreateConnectionArgs(raw))
   else if (call.name === 'delete_connection') deleteConnection(context, call, raw)
   else if (call.name === 'arrange_nodes') arrangeNodes(context, call, parseArrangeNodesArgs(raw))
+  else writeGraphNode(context, call)
 }
 
 function executeCall(context: Batch, call: AssistantToolCall): void {
@@ -332,6 +280,7 @@ function executeCall(context: Batch, call: AssistantToolCall): void {
   }
   if (definition.kind === 'write') {
     executeWrite(context, call, call.arguments)
+    if (context.document.autoTitlePending) context.document = { ...context.document, autoTitlePending: false }
     return
   }
   let result: ArgsRecord
@@ -341,7 +290,8 @@ function executeCall(context: Batch, call: AssistantToolCall): void {
     result = summaryOf(context)
   } else if (call.name === 'query_canvas_nodes')
     result = queryNodes(context, parseQueryNodesArgs(call.arguments))
-  else result = getNode(context, call.arguments)
+  else if (call.name === 'get_node') result = getNode(context, call.arguments)
+  else result = readGraphNodes(context, call)
   context.toolResults.push({ callId: call.id, name: call.name, kind: 'read', result })
 }
 
@@ -396,12 +346,14 @@ export function planToolCalls(
   context: AssistantToolContext,
   calls: readonly AssistantToolCall[],
   arrangeSelection?: readonly string[],
+  turn?: Batch['turn'],
 ): AssistantToolContext {
   assertCallsValid(calls, context.allowedTools)
   const batch: Batch = {
     ...context,
     aliases: new Map(),
     arrangeSelection,
+    turn,
     allowedNodeIds: new Set(context.allowedNodeIds),
     operations: [],
     toolResults: [],

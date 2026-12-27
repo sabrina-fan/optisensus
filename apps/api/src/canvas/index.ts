@@ -1,6 +1,11 @@
 export { CanvasError } from './errors.ts'
 export type { CanvasErrorCode } from './errors.ts'
-export { createEmptyCanvasDocument, exportCanvasDocument, parseCanvasDocument } from './document.ts'
+export {
+  createEmptyCanvasDocument,
+  documentForSave,
+  exportCanvasDocument,
+  parseCanvasDocument,
+} from './document.ts'
 export { captureDirectorFrame } from './director.ts'
 export type { CanvasDirectorCaptureInput } from './director.ts'
 export { parseCanvasDirectorProject } from './director-project.ts'

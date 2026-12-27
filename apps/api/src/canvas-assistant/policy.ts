@@ -1,7 +1,7 @@
 import type { TurnScope } from './turn-scope.js'
 import { isMediaTool } from './media.js'
 import { isJsonValue, MP005_PATTERNS, type ModelInvocationInput } from '../mp-005-contract.js'
-import { isAssistantToolName } from './catalog.js'
+import { isAssistantToolName, maxContextNodes } from './catalog.js'
 import type { AssistantChangeStatus } from './types.ts'
 
 type RecordValue = Record<string, unknown>
@@ -30,7 +30,7 @@ export type ChangeActionPayload = { expectedVersion?: number }
 export type ListChangesQuery = { status?: AssistantChangeStatus; limit: number }
 export type ListAuditQuery = { action?: string; outcome?: 'ok' | 'denied' | 'error'; limit: number }
 
-export const maxContextNodes = 120
+export { maxContextNodes }
 const identifierPattern = /^[A-Za-z0-9._:-]{1,128}$/u
 const profileKeyPattern = /^[A-Za-z0-9._:-]{1,128}$/u
 const identityFields = new Set([
@@ -314,6 +314,18 @@ export function parseChangeActionBody(body: unknown): AssistantParseResult<Chang
     return { ok: false, tampered: false }
   }
   return { ok: true, value: { expectedVersion: value } }
+}
+
+export function parseConfirmationBody(
+  body: unknown,
+): AssistantParseResult<ChangeActionPayload & { adoptSuggestedTitle?: true }> {
+  const parsed = exact(body ?? {}, ['expectedVersion', 'adoptSuggestedTitle'])
+  if (!parsed.ok) return parsed
+  const { adoptSuggestedTitle, ...fields } = parsed.value
+  const action = parseChangeActionBody(fields)
+  if (!action.ok || !Object.hasOwn(parsed.value, 'adoptSuggestedTitle')) return action
+  if (adoptSuggestedTitle !== true) return { ok: false, tampered: false }
+  return { ok: true, value: { ...action.value, adoptSuggestedTitle } }
 }
 
 function parseLimit(record: RecordValue): number | undefined {

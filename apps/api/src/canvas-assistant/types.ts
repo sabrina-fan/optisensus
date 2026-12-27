@@ -16,6 +16,7 @@ export type AssistantToolCall = {
 }
 
 export type AssistantOperation = {
+  readonly suggestedProjectTitle?: string
   readonly tool: string
   readonly kind: 'read' | 'write'
   readonly targetIds: string[]

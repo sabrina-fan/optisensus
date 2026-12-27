@@ -19,6 +19,12 @@ export const ASSISTANT_TOOL_OPTIONS: readonly AssistantToolOption[] = [
   { name: 'get_canvas_summary', label: '读取画布摘要', kind: 'read' },
   { name: 'query_canvas_nodes', label: '筛选画布节点', kind: 'read' },
   { name: 'get_node', label: '读取单个节点', kind: 'read' },
+  { name: 'get_selected_nodes', label: '读取本轮选区摘要', kind: 'read' },
+  { name: 'get_upstream_nodes', label: '查看直接上游', kind: 'read' },
+  { name: 'get_downstream_nodes', label: '查看直接下游', kind: 'read' },
+  { name: 'get_connected_nodes', label: '查看上下游节点', kind: 'read' },
+  { name: 'create_primary_script_node', label: '创建主剧本', kind: 'write' },
+  { name: 'create_group', label: '创建分组', kind: 'write' },
   { name: 'create_text_node', label: '创建文本节点', kind: 'write' },
   { name: 'update_text_node', label: '更新文本节点', kind: 'write' },
   { name: 'update_node', label: '更新节点标题/位置/尺寸', kind: 'write' },
@@ -45,6 +51,7 @@ export type AssistantOperation = {
   tool: string
   kind: 'read' | 'write'
   targetIds: string[]
+  suggestedProjectTitle?: string
   summary: string
 }
 

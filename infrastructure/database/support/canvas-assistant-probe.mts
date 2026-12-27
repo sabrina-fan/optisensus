@@ -43,3 +43,24 @@ export async function overwriteChangeDocuments(
     ],
   )
 }
+
+export async function overwriteCanvasName(client: ConnectedBusinessClient, id: string, name: string) {
+  return (await client.canvasProject.updateMany({ where: { id }, data: { name } })).count
+}
+
+export async function invalidateTitleReceipt(client: ConnectedBusinessClient, changeId: string) {
+  return (
+    await client.canvasAssistantAudit.updateMany({
+      where: { changeId, action: 'change.title' },
+      data: { details: {} },
+    })
+  ).count
+}
+
+export async function overwriteChangeOperations(
+  client: ConnectedBusinessClient,
+  id: string,
+  operations: unknown[],
+) {
+  return (await client.canvasAssistantChange.updateMany({ where: { id }, data: { operations } })).count
+}

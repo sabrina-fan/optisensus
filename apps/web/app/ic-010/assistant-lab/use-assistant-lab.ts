@@ -148,8 +148,33 @@ export function useAssistantLabState(workspaceId: string) {
     collection.setError,
   )
   const creation = useCanvasCreation(workspaceId, collection.reloadCanvases, collection.setError)
+  const [focus, setFocus] = useState<{ canvas: CanvasProject; nodeId: string }>()
+  function applyCanvas(canvas: CanvasProject, nodeId?: string) {
+    document.setCanvas((current) =>
+      current?.id === canvas.id && current.version < canvas.version ? canvas : current,
+    )
+    setFocus(nodeId ? { canvas, nodeId } : undefined)
+  }
+  const canvases = collection.canvases.map((item) => {
+    const current = document.canvas
+    return current && current.id === item.id && current.version > item.version
+      ? { ...item, version: current.version, name: current.name }
+      : item
+  })
+  const focused = focus && focus.canvas === document.canvas ? focus.nodeId : ''
   const [grantList, setGrantList] = useState<AssistantGrant[]>([])
   const [refreshKey, setRefreshKey] = useState(0)
   const onMutated = useCallback(() => setRefreshKey((value) => value + 1), [])
-  return { ...collection, ...document, ...creation, grantList, setGrantList, refreshKey, onMutated }
+  return {
+    ...collection,
+    ...document,
+    ...creation,
+    focused,
+    canvases,
+    applyCanvas,
+    grantList,
+    setGrantList,
+    refreshKey,
+    onMutated,
+  }
 }

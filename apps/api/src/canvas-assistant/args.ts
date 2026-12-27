@@ -1,3 +1,4 @@
+import { maxContextNodes } from './catalog.js'
 import { assistantFail } from './errors.js'
 
 type RecordValue = Record<string, unknown>
@@ -166,8 +167,8 @@ export function parseDeleteConnectionArgs(value: unknown): DeleteConnectionArgs 
   return { connectionId: identifierArg(record.connectionId, '连线 ID') }
 }
 
-function nodeIdList(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 100) fail('节点列表不合法')
+function nodeIdList(value: unknown, max = 100): string[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > max) fail('节点列表不合法')
   const ids = value.map((item) => identifierArg(item, '节点 ID'))
   if (new Set(ids).size !== ids.length) fail('节点列表包含重复 ID')
   return ids
@@ -218,5 +219,25 @@ export function parseQueryNodesArgs(value: unknown) {
     ...(Object.hasOwn(record, 'nodeId') ? { nodeId: identifierArg(record.nodeId, '节点 ID') } : {}),
     ...(Object.hasOwn(record, 'type') ? { type: record.type as string } : {}),
     ...(Object.hasOwn(record, 'keyword') ? { keyword: record.keyword as string } : {}),
+  }
+}
+
+export function parseGroupArgs(value: unknown) {
+  const record = onlyKeys(value, ['nodeIds'], ['title'])
+  const nodeIds = nodeIdList(record.nodeIds, maxContextNodes)
+  if (nodeIds.length < 2) fail('分组至少需要两个节点')
+  return { nodeIds, title: optionalTitle(record) ?? '组' }
+}
+
+export function parsePrimaryScriptArgs(value: unknown) {
+  const record = onlyKeys(value, ['title', 'content', 'projectTitle'], ['sourceNodeIds'])
+  const raw = record.sourceNodeIds
+  const sourceNodeIds =
+    raw === undefined || (Array.isArray(raw) && !raw.length) ? [] : nodeIdList(raw, maxContextNodes)
+  return {
+    title: boundedString(record.title, '标题', 1, 200),
+    content: boundedString(record.content, '剧本正文', 1, 20000),
+    projectTitle: boundedString(record.projectTitle, '项目名称建议', 1, 200),
+    sourceNodeIds,
   }
 }

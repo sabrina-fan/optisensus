@@ -12,7 +12,7 @@ type ActionContext = {
   detail: AssistantChangeDetail
   setBusy: (value: boolean) => void
   setNotice: (value: ChangeNotice) => void
-  onApplied: (canvas: CanvasProject) => void
+  onApplied: (canvas: CanvasProject, nodeId?: string) => void
   onMutated: () => void
 }
 
@@ -86,7 +86,7 @@ function useChangeDetail(
   return detail
 }
 
-async function runChangeAction(ctx: ActionContext, action: ChangeAction): Promise<void> {
+async function runChangeAction(ctx: ActionContext, action: ChangeAction, adoptTitle: boolean): Promise<void> {
   ctx.setBusy(true)
   ctx.setNotice(null)
   if (action === 'reject') {
@@ -103,7 +103,7 @@ async function runChangeAction(ctx: ActionContext, action: ChangeAction): Promis
   }
   const result =
     action === 'confirm'
-      ? await confirmChange(ctx.workspaceId, ctx.canvasId, ctx.detail.id)
+      ? await confirmChange(ctx.workspaceId, ctx.canvasId, ctx.detail.id, adoptTitle)
       : await undoChange(ctx.workspaceId, ctx.canvasId, ctx.detail.id)
   ctx.setBusy(false)
   if (!result.ok) {
@@ -115,7 +115,8 @@ async function runChangeAction(ctx: ActionContext, action: ChangeAction): Promis
     state: 'ok',
     message: action === 'confirm' ? '变更已确认并应用到画布。' : '变更已撤销并恢复到应用前内容。',
   })
-  ctx.onApplied(result.value.canvas)
+  const created = action === 'confirm' ? ctx.detail.preview.addedNodeIds.at(-1) : undefined
+  ctx.onApplied(result.value.canvas, created)
   ctx.onMutated()
 }
 
@@ -123,7 +124,7 @@ export function useChangePanelState(input: {
   workspaceId: string
   canvasId: string
   refreshKey: number
-  onApplied: (canvas: CanvasProject) => void
+  onApplied: (canvas: CanvasProject, nodeId?: string) => void
   onMutated: () => void
 }) {
   const [busy, setBusy] = useState(false)
@@ -137,7 +138,7 @@ export function useChangePanelState(input: {
     setNotice,
   )
 
-  async function runAction(action: ChangeAction): Promise<void> {
+  async function runAction(action: ChangeAction, adoptTitle = false): Promise<void> {
     if (!detail) return
     await runChangeAction(
       {
@@ -150,6 +151,7 @@ export function useChangePanelState(input: {
         onMutated: input.onMutated,
       },
       action,
+      adoptTitle,
     )
   }
 
@@ -163,6 +165,6 @@ export function useChangePanelState(input: {
     detail,
     busy,
     notice,
-    runAction: (action: ChangeAction) => void runAction(action),
+    runAction: (action: ChangeAction, adoptTitle = false) => void runAction(action, adoptTitle),
   }
 }

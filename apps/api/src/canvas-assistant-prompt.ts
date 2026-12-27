@@ -206,6 +206,12 @@ function referenceLabels(nodes: CanvasNode[]) {
   return labels
 }
 
+function graphReferences(tools: ReadonlySet<string>, allowed: readonly string[], selection: string[]) {
+  const reads = ['get_selected_nodes', 'get_upstream_nodes', 'get_downstream_nodes', 'get_connected_nodes']
+  if (!reads.some((name) => tools.has(name))) return []
+  return selection.filter((id) => allowed.includes(id))
+}
+
 function authorizedContext(
   canvas: CanvasProject,
   grant: AssistantGrantRecord | null,
@@ -214,7 +220,12 @@ function authorizedContext(
   const tools = new Set(grant?.allowedTools)
   const detail = tools.has('get_node')
   const summary = tools.has('get_canvas_summary')
-  const allowed = new Set(detail || summary || tools.has('query_canvas_nodes') ? grant?.allowedNodeIds : [])
+  const readable = grant?.allowedNodeIds ?? []
+  const allowed = new Set(
+    detail || summary || tools.has('query_canvas_nodes')
+      ? readable
+      : graphReferences(tools, readable, selectedNodeIds),
+  )
   const visible = canvas.document.nodes.filter((node) => allowed.has(node.id))
   const labels = referenceLabels(visible)
   const byId = new Map(visible.map((node) => [node.id, node]))

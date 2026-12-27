@@ -191,6 +191,7 @@ test('改名与保存文档按乐观版本递增，冲突或非法文档不改�
   })
   assert.equal(saved.version, 3)
   assert.equal(saved.name, '改名')
+  assert.equal(saved.document.autoTitlePending, false)
   assert.equal(saved.document.nodes[0]!.title, '第二版')
   expectCode(
     () =>

@@ -12,7 +12,14 @@ export type TurnBoundary = { turnScope: TurnScope; selectedNodeIds: readonly str
 
 const writes: Record<TurnScope['mode'], readonly string[]> = {
   read: [],
-  edit: ['create_text_node', 'update_text_node', 'update_node', 'create_connection'],
+  edit: [
+    'create_primary_script_node',
+    'create_group',
+    'create_text_node',
+    'update_text_node',
+    'update_node',
+    'create_connection',
+  ],
   selected: ['arrange_nodes'],
   all: ['arrange_nodes'],
   deleteNode: ['delete_node'],
@@ -21,7 +28,7 @@ const writes: Record<TurnScope['mode'], readonly string[]> = {
 
 export function turnTools(grant: AssistantGrantRecord | null, scope: TurnScope) {
   const permitted = writes[scope.mode]
-  const tools = grantedToolDefinitions(grant?.allowedTools ?? []).filter(
+  const tools = grantedToolDefinitions(grant?.allowedTools ?? [], true).filter(
     (tool) => tool.kind === 'read' || permitted.includes(tool.name),
   )
   if (scope.mode !== 'read' && !tools.some((tool) => tool.kind === 'write'))
@@ -89,7 +96,7 @@ export function planTurn(
   })
   for (const call of calls) checkDeletion(turnScope, call)
   const selection = turnScope.mode === 'selected' ? selectedNodeIds : undefined
-  planToolCalls(context, calls, selection)
+  planToolCalls(context, calls, selection, { selectedNodeIds, canSuggestTitle: turnScope.mode === 'edit' })
   // The planner includes group members moved indirectly in the actual targets.
   if (selection && context.operations.some((op) => op.targetIds.some((id) => !selection.includes(id))))
     denyCall('arrange_nodes')

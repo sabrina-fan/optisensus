@@ -59,7 +59,14 @@ function parseOperation(value: unknown): AssistantOperation | undefined {
   const targetIds = stringArray(record.targetIds)
   if (!tool || summary === undefined || !targetIds) return undefined
   if (record.kind !== 'read' && record.kind !== 'write') return undefined
-  return { tool, kind: record.kind, targetIds, summary }
+  const suggestedProjectTitle = text(record.suggestedProjectTitle)
+  return {
+    tool,
+    kind: record.kind,
+    targetIds,
+    summary,
+    ...(tool === 'create_primary_script_node' && suggestedProjectTitle ? { suggestedProjectTitle } : {}),
+  }
 }
 
 function parsePreview(value: unknown): AssistantPreview | undefined {

@@ -245,7 +245,15 @@ export function useRunPanelState(props: PanelInput) {
   const readable =
     media ||
     grant?.allowedTools.some((name) =>
-      ['get_node', 'get_canvas_summary', 'query_canvas_nodes'].includes(name),
+      [
+        'get_node',
+        'get_canvas_summary',
+        'query_canvas_nodes',
+        'get_selected_nodes',
+        'get_connected_nodes',
+        'get_upstream_nodes',
+        'get_downstream_nodes',
+      ].includes(name),
     )
   return {
     ...text,

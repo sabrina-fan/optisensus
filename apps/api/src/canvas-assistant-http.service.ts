@@ -24,6 +24,7 @@ import {
 import { CanvasAssistantDatabaseService } from './canvas-assistant-database.service.js'
 import {
   parseChangeActionBody,
+  parseConfirmationBody,
   parseCreateGrantBody,
   parseListAuditQuery,
   parseListChangesQuery,
@@ -217,14 +218,14 @@ export class CanvasAssistantService {
     body: unknown,
   ): Promise<AccessResult> {
     return this.withScope(route, 'assistant.change.confirm', true, async (scope) => {
-      const input = this.parse(parseChangeActionBody(body), scope, 'assistant.change.confirm')
+      const input = this.parse(parseConfirmationBody(body), scope, 'assistant.change.confirm')
       const store = await this.assistants.store()
       try {
         const result = await store.confirmChange({
           scope: assistantScopeOf(scope),
           canvasId,
           changeId,
-          ...(input.expectedVersion === undefined ? {} : { expectedVersion: input.expectedVersion }),
+          ...input,
         })
         await this.audit(scope, canvasId, {
           action: 'change.confirm',

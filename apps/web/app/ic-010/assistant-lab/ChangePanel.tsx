@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import {
   CHANGE_STATUS_LABELS,
@@ -16,7 +18,7 @@ type Props = {
   canvasId: string
   canWrite: boolean
   refreshKey: number
-  onApplied: (canvas: CanvasProject) => void
+  onApplied: (canvas: CanvasProject, nodeId?: string) => void
   onMutated: () => void
 }
 
@@ -142,20 +144,33 @@ function ChangeDetailActions(props: {
   detail: AssistantChangeDetail
   busy: boolean
   canWrite: boolean
-  onConfirm: () => void
+  onConfirm: (adoptTitle: boolean) => void
   onReject: () => void
   onUndo: () => void
 }) {
+  const [adopt, setAdopt] = useState(false)
+  const title = props.detail.operations.find((op) => op.suggestedProjectTitle)?.suggestedProjectTitle
   const pendingDisabled = props.busy || !props.canWrite || props.detail.status !== 'pending'
   const undoDisabled = props.busy || !props.canWrite || props.detail.status !== 'applied'
   return (
     <div className={styles.row}>
+      {title && props.detail.status === 'pending' ? (
+        <label>
+          <input
+            type="checkbox"
+            disabled={pendingDisabled}
+            checked={adopt}
+            onChange={(event) => setAdopt(event.target.checked)}
+          />
+          采用画布名「{title}」
+        </label>
+      ) : null}
       <button
         type="button"
         className={styles.primaryButton}
         data-testid="change-confirm"
         disabled={pendingDisabled}
-        onClick={props.onConfirm}
+        onClick={() => props.onConfirm(!!title && adopt)}
       >
         确认应用
       </button>
@@ -185,7 +200,7 @@ function ChangeDetailCard(props: {
   detail: AssistantChangeDetail
   busy: boolean
   canWrite: boolean
-  onConfirm: () => void
+  onConfirm: (adoptTitle: boolean) => void
   onReject: () => void
   onUndo: () => void
 }) {
@@ -244,10 +259,11 @@ export function ChangePanel(props: Props) {
           <h3 className={styles.muted}>变更详情</h3>
           {state.detail ? (
             <ChangeDetailCard
+              key={state.detail.id}
               detail={state.detail}
               busy={state.busy}
               canWrite={props.canWrite}
-              onConfirm={() => state.runAction('confirm')}
+              onConfirm={(adopt) => state.runAction('confirm', adopt)}
               onReject={() => state.runAction('reject')}
               onUndo={() => state.runAction('undo')}
             />

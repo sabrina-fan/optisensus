@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { createEmptyCanvasDocument, parseCanvasDocument } from './document.ts'
+import { createEmptyCanvasDocument, documentForSave, parseCanvasDocument } from './document.ts'
 import { fail } from './errors.ts'
 import { createCanvasExportPackage, parseCanvasPackage } from './package.ts'
 import {
@@ -171,7 +171,7 @@ export class CanvasProjectStore {
     const expectedVersion = parseExpectedVersion(input.expectedVersion)
     const project = this.requireActive(scope, projectId)
     assertVersion(project, expectedVersion)
-    project.document = parseCanvasDocument(input.document)
+    project.document = documentForSave(project.document, input.document)
     project.version += 1
     project.updatedAt = this.timestamp()
     return projectView(project)

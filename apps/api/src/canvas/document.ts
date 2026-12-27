@@ -130,6 +130,13 @@ export function parseCanvasDocument(value: unknown): CanvasDocument {
   }
 }
 
+// A whole-document save can retire automatic naming, but only undo restores the original eligibility.
+export function documentForSave(previous: CanvasDocument, input: unknown): CanvasDocument {
+  const document = parseCanvasDocument(input)
+  document.autoTitlePending &&= previous.autoTitlePending
+  return document
+}
+
 export function exportCanvasDocument(document: CanvasDocument): CanvasDocument {
   return parseCanvasDocument(document)
 }

@@ -68,6 +68,7 @@ function LabPanels(props: { lab: LabState; workspaceId: string; canWrite: boolea
   return (
     <>
       <CanvasPanel
+        focused={lab.focused}
         canvases={lab.canvases}
         selectedId={lab.selectedCanvasId}
         canvas={lab.canvas}
@@ -100,7 +101,7 @@ function LabPanels(props: { lab: LabState; workspaceId: string; canWrite: boolea
         canvasId={lab.canvas?.id ?? ''}
         canWrite={props.canWrite}
         refreshKey={lab.refreshKey}
-        onApplied={lab.setCanvas}
+        onApplied={lab.applyCanvas}
         onMutated={lab.onMutated}
       />
       <AuditPanel

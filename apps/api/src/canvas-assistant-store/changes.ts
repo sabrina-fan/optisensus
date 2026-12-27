@@ -1,4 +1,3 @@
-import { verifyTurnBinding } from './turn-binding.js'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
@@ -13,7 +12,15 @@ import {
   type AssistantScope,
 } from '../canvas-assistant/index.js'
 import { projectView, scopeWhere as canvasScopeWhere } from '../canvas-store-records.js'
-import { changeDetail, changeView, grantRecordView, scopeWhere, type Row } from './records.js'
+import {
+  changeDetail,
+  changeView,
+  grantRecordView,
+  scopeWhere,
+  type Row,
+  type ChangeTargetInput,
+} from './records.js'
+import { confirmedTitle, restoredTitle } from './title.js'
 
 type ChangeClient = BusinessModels
 type ChangeTransaction = BusinessModels
@@ -29,13 +36,7 @@ export type CreateChangeRecordInput = {
   afterDocument: unknown
 }
 
-export type ChangeTargetInput = {
-  scope: AssistantScope
-  canvasId: string
-  changeId: string
-}
-
-export type ConfirmChangeInput = ChangeTargetInput & { expectedVersion?: number }
+export type ConfirmChangeInput = ChangeTargetInput & { expectedVersion?: number; adoptSuggestedTitle?: true }
 export type UndoChangeInput = ChangeTargetInput & { expectedVersion?: number }
 
 function changeDataFrom(document: unknown): CanvasDocument {
@@ -160,10 +161,12 @@ async function writeCanvasVersion(
     existing: Row
     expectedVersion: number
     document: unknown
+    name: string | undefined
   },
 ): Promise<CanvasProject> {
   const data = {
     document: changeDataFrom(input.document),
+    ...(input.name === undefined ? {} : { name: input.name }),
     version: input.expectedVersion + 1,
     updatedAt: new Date(),
   }
@@ -173,6 +176,7 @@ async function writeCanvasVersion(
       ...canvasScopeWhere(input.scope),
       status: 'active',
       version: input.expectedVersion,
+      name: String(input.existing.name),
     },
     data,
   })
@@ -237,12 +241,13 @@ export async function confirmChangeRecord(
     }
     const afterDocument = changeDataFrom(existing.afterDocument)
     assertChangeWithinAllowedNodes(beforeDocument, afterDocument, new Set(grant.allowedNodeIds))
-    await verifyTurnBinding(transaction, grant, existing)
+    const name = await confirmedTitle(transaction, grant, existing, canvas, input.adoptSuggestedTitle)
     const updatedCanvas = await writeCanvasVersion(transaction, {
       ...input,
       existing: canvas,
       expectedVersion: baseVersion,
       document: afterDocument,
+      name,
     })
     const now = new Date()
     const change = await writeChangeStatus(transaction, {
@@ -280,6 +285,7 @@ export async function undoChangeRecord(
       existing: canvas,
       expectedVersion: appliedVersion,
       document: existing.beforeDocument,
+      name: await restoredTitle(transaction, input, existing, canvas),
     })
     const now = new Date()
     const change = await writeChangeStatus(transaction, {

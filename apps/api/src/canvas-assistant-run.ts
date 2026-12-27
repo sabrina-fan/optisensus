@@ -293,7 +293,7 @@ function proposedChange({ scope, canvas, grant, boundary }: TurnInput, planned: 
     beforeDocument,
     afterDocument,
   }
-  return { proposal, binding: bindTurn(boundary, grant, proposal) }
+  return { proposal, binding: bindTurn(boundary, grant, proposal, canvas.name) }
 }
 async function saveTurn(
   deps: AssistantRunDeps,

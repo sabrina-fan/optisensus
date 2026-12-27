@@ -14,6 +14,12 @@ import { diffDocuments } from '../canvas-assistant/index.js'
 
 export type Row = Record<string, unknown>
 
+export type ChangeTargetInput = {
+  scope: AssistantScope
+  canvasId: string
+  changeId: string
+}
+
 export function scopeWhere(scope: AssistantScope) {
   return {
     workspaceId: scope.workspaceId,
@@ -84,6 +90,9 @@ function operationView(value: unknown): AssistantOperation[] {
       kind,
       targetIds: Array.isArray(record.targetIds) ? record.targetIds.map(String) : [],
       summary: String(record.summary),
+      ...(typeof record.suggestedProjectTitle === 'string'
+        ? { suggestedProjectTitle: record.suggestedProjectTitle }
+        : {}),
     }
   })
 }
@@ -169,6 +178,7 @@ export function changeDetail(row: Row): AssistantChangeDetail {
 
 export function auditView(row: Row): AssistantAuditView {
   const details = { ...jsonRecord(row.details, 'details') }
+  delete details.titleReceipt
   delete details.binding
   delete details.receipt
   delete details.fingerprint

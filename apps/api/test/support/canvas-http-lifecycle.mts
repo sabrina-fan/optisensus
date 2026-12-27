@@ -55,7 +55,9 @@ async function verifySaveDocument(
   })
   assert.equal(saved.version, canvas.version + 1)
   assert.equal(saved.name, canvas.name)
-  assert.deepEqual(saved.document, updated)
+  assert.equal(updated.autoTitlePending, true)
+  assert.equal(canvas.document.autoTitlePending, false)
+  assert.deepEqual(saved.document, { ...updated, autoTitlePending: false })
   const stale = await ctx.client.request(`${canvasPath(group, canvas.id)}/document`, {
     method: 'PUT',
     cookie: group.account.cookie,

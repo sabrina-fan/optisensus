@@ -233,11 +233,12 @@ export function confirmChange(
   workspaceId: string,
   canvasId: string,
   changeId: string,
+  adoptSuggestedTitle = false,
 ): Promise<AssistantResult<{ change: AssistantChange; canvas: CanvasProject }>> {
   return send(
     assistantPath(workspaceId, canvasId, `/changes/${encodeURIComponent(changeId)}/confirm`),
     'POST',
-    {},
+    adoptSuggestedTitle ? { adoptSuggestedTitle: true } : {},
     (record) => {
       const change = parseChangeRecord(record.change)
       const canvas = parseCanvas(record.canvas)

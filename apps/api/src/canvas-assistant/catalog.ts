@@ -21,7 +21,55 @@ function tool(
   return { name, kind, description, parameters }
 }
 
+const titleSchema = { type: 'string', minLength: 1, maxLength: 200 }
+export const maxContextNodes = 120
+const idsSchema = { type: 'array', maxItems: maxContextNodes, items: nodeIdSchema }
+function neighbors(name: string, description: string) {
+  return tool(name, 'read', description, {
+    type: 'object',
+    additionalProperties: false,
+    properties: { nodeId: nodeIdSchema },
+    required: ['nodeId'],
+  })
+}
+
 const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
+  tool(
+    'get_selected_nodes',
+    'read',
+    '用户指向选中项时优先按画布顺序读取本轮选区摘要，未选择时返回空列表，不沿用历史选择。',
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {},
+      required: [],
+    },
+  ),
+  neighbors('get_upstream_nodes', '读取授权范围内直接上游节点摘要'),
+  neighbors('get_downstream_nodes', '读取授权范围内直接下游节点摘要'),
+  neighbors('get_connected_nodes', '分别返回授权内直接上游 upstream 和下游 downstream 节点摘要'),
+  tool(
+    'create_primary_script_node',
+    'write',
+    '首次正式主剧本或总制作稿用此工具，普通笔记不要使用。提议创建 550×600 主剧本文本节点。正文同时作提示词，projectTitle 仅建议待命名项目的名称，是否采纳由本人确认，不能覆盖已命名项目。提供来源时须另获创建连线授权。',
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        title: titleSchema,
+        content: { type: 'string', minLength: 1, maxLength: 20000 },
+        projectTitle: titleSchema,
+        sourceNodeIds: idsSchema,
+      },
+      required: ['title', 'content', 'projectTitle'],
+    },
+  ),
+  tool('create_group', 'write', '仅将至少两个不同的、未分组的普通节点组成新组，保持成员位置。', {
+    type: 'object',
+    additionalProperties: false,
+    properties: { title: titleSchema, nodeIds: { ...idsSchema, minItems: 2 } },
+    required: ['nodeIds'],
+  }),
   tool('get_canvas_summary', 'read', '读取已授权画布的节点与连线摘要', {
     type: 'object',
     additionalProperties: false,
@@ -138,8 +186,12 @@ export function isAssistantToolName(name: unknown): name is string {
   return typeof name === 'string' && byName.has(name)
 }
 
-export function grantedToolDefinitions(allowedTools: readonly string[]): AssistantToolDefinition[] {
+export function grantedToolDefinitions(
+  allowedTools: readonly string[],
+  hasTurnSelection = false,
+): AssistantToolDefinition[] {
   const allowed = new Set(allowedTools)
+  if (!hasTurnSelection) allowed.delete('get_selected_nodes')
   return ASSISTANT_TOOLS.filter((definition) => allowed.has(definition.name))
 }
 

@@ -12,6 +12,9 @@ type Option = { mode: TurnScope['mode']; label: string; hint: string }
 function canEdit(tools: Set<string>, nodes: CanvasNode[]) {
   return (
     tools.has('create_text_node') ||
+    tools.has('create_primary_script_node') ||
+    (tools.has('create_group') &&
+      nodes.filter((n) => n.type !== 'group' && !n.metadata.groupId).length >= 2) ||
     (tools.has('update_node') && nodes.length > 0) ||
     (tools.has('update_text_node') && nodes.some((node) => node.type === 'text')) ||
     (tools.has('create_connection') && nodes.length > 1)
