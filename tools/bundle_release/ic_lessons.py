@@ -1,5 +1,7 @@
 """Only inert text from the four reviewed lesson pages. Never load external resources."""
 
+from __future__ import annotations
+
 from html.parser import HTMLParser
 from pathlib import PurePosixPath
 

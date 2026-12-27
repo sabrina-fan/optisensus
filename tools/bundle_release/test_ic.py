@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import hashlib
 import io
 import json
@@ -5,7 +7,7 @@ import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, TypedDict
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -36,12 +38,28 @@ def release(tmp_path: Path, entries: Mapping[str, str | bytes], source: str = "i
         return json.loads((folder / "manifests" / (token + ".json")).read_bytes())["items"]
 
 
+class CanvasEntry(TypedDict):
+    project: dict[str, object]
+    files: list[dict[str, str | int]]
+
+
+class CanvasArchive(TypedDict):
+    app: str
+    version: int
+    projects: list[CanvasEntry]
+
+
 class IcTest(TestCase):
+    def temporary_path(self) -> Path:
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        return Path(directory.name)
+
     def test_nested_exact_references_and_groups(self) -> None:
-        tmp_path = Path(self.enterContext(TemporaryDirectory()))
+        tmp_path = self.temporary_path()
         photo = b"\xff\xd8\xffsynthetic"
 
-        def entry(path: str) -> dict[str, Any]:
+        def entry(path: str) -> CanvasEntry:
             return {
                 "project": {
                     "title": "练习",
@@ -58,7 +76,7 @@ class IcTest(TestCase):
                 "files": [{"storageKey": "a", "path": path, "bytes": len(photo), "mimeType": "image/jpeg"}],
             }
 
-        doc = {
+        doc: CanvasArchive = {
             "app": "infinite-canvas",
             "version": 3,
             "projects": [entry(n + "/a.jpg") for n in ("first", "other", "missing", "private")],
@@ -89,7 +107,7 @@ class IcTest(TestCase):
         self.assertEqual(a["payload"]["timeSource"], "copy")
 
     def test_business_relationships_and_static_content(self) -> None:
-        tmp_path = Path(self.enterContext(TemporaryDirectory()))
+        tmp_path = self.temporary_path()
         base = "InfiniteCanvas/视频工程与画布/"
         pet = base + "02 宠物复刻工程/样例/"
         video = b"\0\0\0\x18ftypisom"
@@ -123,7 +141,7 @@ class IcTest(TestCase):
         self.assertTrue(all(r["kind"] != "ic-hypit" for r in cases.values()))
 
     def test_script_links_and_timezone(self) -> None:
-        tmp_path = Path(self.enterContext(TemporaryDirectory()))
+        tmp_path = self.temporary_path()
         base = "InfiniteCanvas/data/script-video/"
         video = b"\0\0\0\x18ftypisom"
         project = {
@@ -165,7 +183,7 @@ class IcTest(TestCase):
         self.assertEqual(data["originalTimes"]["createdAt"], project["createdAt"])
 
     def test_reviewed_index_projects_metadata_only(self) -> None:
-        tmp_path = Path(self.enterContext(TemporaryDirectory()))
+        tmp_path = self.temporary_path()
         prefix = "InfiniteCanvas/desktop/popost/node_modules/popost/assets/video/examples/"
         catalog = {
             "entries": [
@@ -193,7 +211,7 @@ class IcTest(TestCase):
         self.assertNotIn("doNotRun", json.dumps(rows))
 
     def test_only_readable_lesson_text(self) -> None:
-        path = Path(self.enterContext(TemporaryDirectory()))
+        path = self.temporary_path()
         html = '<style>styleHidden</style><h1>合成跟练</h1><script>ignored()</script><img src="https://example.invalid">'
         rows = release(path, {"00-先看这里.html": html, "unknown.html": html}, "tutorial")
         self.assertEqual([r["visibility"] for r in rows], ["shared", "excluded"])
@@ -202,7 +220,7 @@ class IcTest(TestCase):
         self.assertNotIn("example.invalid", json.dumps(rows))
 
     def test_remake_rejects_wrong_export(self) -> None:
-        path = Path(self.enterContext(TemporaryDirectory()))
+        path = self.temporary_path()
         folder = "InfiniteCanvas/视频工程与画布/04 逐镜复刻工程/"
         doc = {
             "canvas.json": '{"referenceHash":"ref","scenes":[{}]}',
@@ -223,7 +241,7 @@ class IcTest(TestCase):
         self.assertEqual(rows[0]["visibility"], "hold")
 
     def test_exact_board_links_with_repeated_bytes(self) -> None:
-        path = Path(self.enterContext(TemporaryDirectory()))
+        path = self.temporary_path()
         folder = "InfiniteCanvas/视频工程与画布/"
         file = b"\0\0\0\x18ftypisom"
         entries = [
@@ -255,7 +273,7 @@ class IcTest(TestCase):
 
     def test_kit_names_are_not_programs(self) -> None:
         folder = "InfiniteCanvas/runtime/hypit/node_modules/@hypit/seedance-kits/kits/"
-        path = Path(self.enterContext(TemporaryDirectory()))
+        path = self.temporary_path()
         rows = release(path, {folder + "broll-v1.svs": "doNotRun()", folder + "unknown.svs": "unknown()"})
         shared = [r for r in rows if r["visibility"] == "shared"]
         self.assertEqual(len(shared), 1)
@@ -264,7 +282,7 @@ class IcTest(TestCase):
 
     def test_builtin_template_index_requires_explicit_license(self) -> None:
         folder = "InfiniteCanvas/desktop/popost/node_modules/popost/templates/generic/"
-        path = Path(self.enterContext(TemporaryDirectory()))
+        path = self.temporary_path()
         meta = {"id": "a", "title": "合成场景", "license": "internal-original", "html": "scene.html"}
         rows = release(
             path,

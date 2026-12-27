@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sized
 from pathlib import PurePosixPath as Path
 from typing import Any
 
@@ -34,10 +34,10 @@ OUTPUTS = {
 
 
 def read_case(bundle: Bundle, kind: str, title: str, files: dict[str, Member], required: list[str]) -> Item:
-    refs = []
-    labels = {}
+    refs: list[Media] = []
+    labels: dict[str, str] = {}
     docs: dict[str, Any] = {}
-    sources = []
+    sources: list[Member] = []
     for label, m in files.items():
         if m.category != "shared":
             continue
@@ -52,7 +52,7 @@ def read_case(bundle: Bundle, kind: str, title: str, files: dict[str, Member], r
             sources.append(m)
     first = next(iter(files.values()))
     key = kind + "-" + first.id
-    content = {"documents": docs, "labels": labels}
+    content: dict[str, object] = {"documents": docs, "labels": labels}
     missing = set(required) - set(docs) - set(labels.values())
     if missing:
         return Item(
@@ -67,7 +67,15 @@ def read_case(bundle: Bundle, kind: str, title: str, files: dict[str, Member], r
     return Item(key, kind, title, content, tuple(sources), tuple(refs))
 
 
-def remake_issue(docs: dict[str, Any], export: Member) -> str | None:
+def shot_count(value: object) -> int:
+    if not isinstance(value, Sized):
+        raise TypeError(f"object of type '{type(value).__name__}' has no len()")
+    return len(value)
+
+
+def remake_issue(
+    docs: Mapping[str, dict[str, object] | list[object] | str | float | None], export: Member
+) -> str | None:
     mapped = docs["remake-map.json"]
     canvas = docs["canvas.json"]
     review = docs["remake-review.json"]
@@ -76,7 +84,7 @@ def remake_issue(docs: dict[str, Any], export: Member) -> str | None:
     if (
         not mapped.get("hash")
         or mapped["hash"] != canvas.get("referenceHash")
-        or len(mapped.get("shots", [])) != len(canvas.get("scenes", []))
+        or shot_count(mapped.get("shots", [])) != shot_count(canvas.get("scenes", []))
     ):
         return "shot_mapping"
     if review.get("fileHash") != export.sha256:
@@ -85,7 +93,7 @@ def remake_issue(docs: dict[str, Any], export: Member) -> str | None:
 
 
 def folders(bundle: Bundle, outer: dict[str, Member]) -> Iterator[Item]:
-    groups = defaultdict(dict)
+    groups: defaultdict[tuple[str, ...], dict[str, Member]] = defaultdict(dict)
     for path, m in outer.items():
         parts = path.split("/")
         if parts[0] not in (PET, DEPTH):
@@ -195,7 +203,7 @@ def lessons(bundle: Bundle) -> Iterator[Item]:
 
 
 def nested_members(bundle: Bundle) -> dict[str, dict[str, Member]]:
-    nested = defaultdict(dict)
+    nested: defaultdict[str, dict[str, Member]] = defaultdict(dict)
     for m in bundle.members:
         if len(m.name) == 2:
             nested[m.name[0]][m.name[1]] = m

@@ -1,15 +1,18 @@
 """Only the pinned release's named previews qualify for internal display."""
 
+from __future__ import annotations
+
 import json
 from collections.abc import Iterator
 from pathlib import PurePosixPath as Path
 
 from tools.bundle_scan import Bundle, Member
+from tools.bundle_scan.reader import Name
 
 from .ic_cases import MIME
 from .prepare import Item, Media
 
-Index = dict[tuple[str, ...], Member]
+Index = dict[Name, Member]
 
 
 def showcases(index: Index) -> Iterator[Item]:
@@ -36,8 +39,8 @@ def showcases(index: Index) -> Iterator[Item]:
 
 
 def display(index: Index, prefix: str, names: list[str], kind: str, title: str) -> Iterator[Item]:
-    refs = []
-    labels = {}
+    refs: list[Media] = []
+    labels: dict[str, str] = {}
     for name in names:
         m = index.get((prefix + name,))
         if not m or m.reasons != (Path(prefix).name + "_showcase",):
@@ -82,6 +85,7 @@ def remaining(bundle: Bundle, rows: list[Item]) -> Iterator[Item]:
         if m.id in used:
             continue
         path = Path(m.name[-1])
+        outer = m.name[0]
         flags = set(m.reasons)
         if "container" in flags:
             continue
@@ -101,7 +105,7 @@ def remaining(bundle: Bundle, rows: list[Item]) -> Iterator[Item]:
         elif (
             len(m.name) > 1
             or bundle.source == "tutorial"
-            or m.name[0].startswith("InfiniteCanvas/视频工程与画布/")
+            or outer.startswith("InfiniteCanvas/视频工程与画布/")
         ):
             reason = "unreferenced"
         if reason:
@@ -120,7 +124,7 @@ def directories(bundle: Bundle, index: Index) -> Iterator[Item]:
         if not m or m.reasons not in (("popost_asset",), ("popost_template",)):
             continue
         entries = json.loads(bundle.read(m.name)).get(field, [])
-        listing = []
+        listing: list[dict[str, object]] = []
         for entry in entries:
             row = {k: entry[k] for k in columns if isinstance(entry.get(k), (str, float, int))}
             if field == "templates":
@@ -141,7 +145,7 @@ def directories(bundle: Bundle, index: Index) -> Iterator[Item]:
 def kits(index: Index) -> Iterator[Item]:
     """Catalogue the eight known kit IDs without reading any program source."""
     prefix = "InfiniteCanvas/runtime/hypit/node_modules/@hypit/"
-    selected = []
+    selected: list[Member] = []
     for family, names in [
         ("gpt-image", ["phone-ugc"]),
         (
@@ -175,8 +179,8 @@ def kits(index: Index) -> Iterator[Item]:
 
 def originals(bundle: Bundle) -> Iterator[Item]:
     prefix = "InfiniteCanvas/desktop/popost/node_modules/popost/templates/generic/"
-    sources = []
-    listing = []
+    sources: list[Member] = []
+    listing: list[dict[str, str]] = []
     for m in bundle.members:
         if m.reasons != ("popost_template",) or len(m.name) != 1 or not m.name[0].startswith(prefix):
             continue

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import PurePosixPath as Path
 from typing import Any
 
 from tools.bundle_scan import Bundle, Member
 
 from .ic_cases import MIME, cases, lessons
-from .ic_catalog import directories, kits, originals, remaining, showcases
+from .ic_catalog import Index, directories, kits, originals, remaining, showcases
 from .prepare import Item, Media
 
 ROOT = "InfiniteCanvas/"
@@ -25,7 +25,7 @@ def blocked(key: str, kind: str, source: Member, reason: str) -> Item:
 def script_payload(project: dict[str, Any]) -> dict[str, object]:
     nodes = {n["id"]: n for n in project["nodes"]}
     incoming = {e["toNodeId"]: e["fromNodeId"] for e in project["connections"]}
-    scripts = []
+    scripts: list[dict[str, str | int]] = []
     for node in nodes.values():
         if node["type"] != "video":
             continue
@@ -46,13 +46,11 @@ def script_payload(project: dict[str, Any]) -> dict[str, object]:
         date = datetime.fromisoformat(value)
         if not date.tzinfo:
             raise ValueError("timezone")
-        project[k] = date.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        project[k] = date.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     return {"scripts": scripts, "originalTimes": times}
 
 
-def board(
-    index: dict[tuple[str, ...], Member], source: Member, entry: dict[str, Any], ordinal: int, script: bool
-) -> Item:
+def board(index: Index, source: Member, entry: dict[str, Any], ordinal: int, script: bool) -> Item:
     key = f"board-{source.id}-{ordinal}"
     kind = "ic-script" if script else "ic-canvas"
     try:
@@ -61,10 +59,10 @@ def board(
         project.pop("agentConfig", None)
         project.pop("chatSessions", None)
         project.pop("activeChatId", None)
-        refs = []
-        files = []
-        keys = set()
-        paths = set()
+        refs: list[Media] = []
+        files: list[dict[str, object]] = []
+        keys: set[str] = set()
+        paths: set[str] = set()
         for f in entry["files"]:
             path = f["path"]
             name = (SCRIPT + path,) if script else (*source.name[:-1], path)
@@ -106,8 +104,8 @@ def board(
         return blocked(key, kind, source, "invalid_project")
 
 
-def boards(bundle: Bundle, index: dict[tuple[str, ...], Member]) -> list[Item]:
-    result = []
+def boards(bundle: Bundle, index: Index) -> list[Item]:
+    result: list[Item] = []
     for name, m in index.items():
         script = name == (SCRIPT + "project.json",) and bundle.source == "ic"
         if not script and not (len(name) == 2 and name[1] == "projects.json"):
