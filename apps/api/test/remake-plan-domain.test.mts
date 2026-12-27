@@ -338,6 +338,12 @@ test('转场帧数按相邻较短镜头钳制，深度轨迹按帧匹配且不�
   assert.throws(() => applyDepthToShots(both, 60, { ...trajectory, keys: [] }, true), {
     code: 'REMAKE_DEPTH_NO_TRACK',
   })
+  const repeated = {
+    ...trajectory,
+    keys: [...Array.from({ length: 6 }, () => trajectory.keys[0]!), ...trajectory.keys.slice(6)],
+  }
+  assert.throws(() => applyDepthToShots(both, 60, repeated, true), { code: 'REMAKE_DEPTH_NO_TRACK' })
+  assert.ok(applyDepthToShots(both, 60, repeated).every((shot) => shot.mediaKeys === null))
   assert.deepEqual(applyDepthToShots(both, 60, trajectory, true), sparse)
 })
 
@@ -376,7 +382,7 @@ test('IC-015 显式深度分析恢复时不可用旧快照伪造已应用或继�
   })
   const result = (
     requireDepth: boolean,
-    applied: boolean,
+    applied: boolean | undefined,
     jobId = 'depth_1',
     keyCount = 0,
     shot: Partial<RemakeShot> = {},
@@ -421,6 +427,7 @@ test('IC-015 显式深度分析恢复时不可用旧快照伪造已应用或继�
     { camera: 'fixed' as const },
     { camera: 'push' as const },
     { camera: 'follow' as const, amount: 0 },
+    { mediaKeys: Array.from({ length: 7 }, () => [0, 0, 0, 1, 0] as const) },
   ]) {
     await assert.rejects(result(true, true, 'depth_1', 7, shot), { code: 'REMAKE_DEPTH_NO_TRACK' })
   }
@@ -428,5 +435,9 @@ test('IC-015 显式深度分析恢复时不可用旧快照伪造已应用或继�
   await assert.rejects(result(true, true, 'depth_other', 7), { code: 'REMAKE_DEPTH_MISMATCH' })
   await assert.rejects(result(true, true, 'depth_1', 2), { code: 'REMAKE_DEPTH_NO_TRACK' })
   assert.equal(submitted, 0)
+  await assert.rejects(result(true, undefined, 'depth_1', 7), { code: 'REMAKE_DEPTH_NO_TRACK' })
+  assert.equal(submitted, 0)
   assert.equal((await result(false, false)).analysis.depthApplied, false)
+  assert.equal((await result(true, true, 'depth_1', 7)).analysis.depthApplied, true)
+  assert.equal(submitted, 1)
 })

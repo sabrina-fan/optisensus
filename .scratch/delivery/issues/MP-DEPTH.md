@@ -14,7 +14,9 @@
 
 **验收证据**　evidence/MP-DEPTH.md
 
-**验收状态**　离线实现、边界与模拟供应商回环已在本工作树复核；真实火山 MediaKit、地域许可与付费调用尚未放行，保持未签收。见[证据](../evidence/MP-DEPTH.md)。
+**本轮增量**　公共复刻分析恢复校验与轨迹有效性。写入 apps/api/src/remake-plan/analysis.service.ts、apps/api/src/remake-plan/controls.ts、apps/api/test/remake-plan-domain.test.mts 及本票与证据。
+
+**验收状态**　已授权一次最小真实调用。因本机出站限制与线上业务身份无可用深度档案，未送单，保持未签收。见[证据](../evidence/MP-DEPTH.md)。
 
 **原任务归属**　MP-DEPTH
 

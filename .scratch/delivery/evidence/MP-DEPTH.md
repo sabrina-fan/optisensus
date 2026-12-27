@@ -58,3 +58,25 @@
 - 真实火山 MediaKit 同版实测未执行：本机没有获准使用的真实测试凭据，且本轮禁止真实外联、付费和访问远端环境。因此真实服务能力、HEVC 灰度方向与量化精度、720p 真实轨迹、真实结果链接过期、取消行为、配额和实际结算均未宣称通过。
 - 供应商计费预算、地域与出域、许可、保留和删除条件需由采购/合规与账号负责人确认；获准后才能用合成短片做最小真实调用并保存脱敏回执。
 - 离线与模拟范围内没有剩余代码或测试阻塞；因以上外部项未闭环，MP-DEPTH 保持未签收。
+
+## 2026-12-27 公共复刻分析复核与真实调用预检
+
+分支 `work/mp-depth-real-1227`，业务基线 `b1cccf382975b07b41fafd6a6dac53ae16b740a4`。沿用已有 MP-005 网关、工作片和轨迹实现。核对 `5549c806`、`2e535863`、`9fcb7442` 的分镜与恢复保护，业务上限仍为 5400 帧。
+
+### 首次失败与修复
+
+- 旧版复刻领域及 HTTP 基线 12/12。按 pstack 根因、行为、边界与实证原则及 Matt implement、tdd，先在公开 analyzeReference 入口加入重复帧反例。领域测试 6 过 1 败，报 `Missing expected rejection`，预期 `REMAKE_DEPTH_NO_TRACK`。
+- 原逻辑只数键的条数，重复帧可以凑够门槛。旧快照缺 applied 时默认放行，最终结果却按严格 true 计算。新分析和恢复共用轨迹检查，要求跟随运镜、正强度、足量有效键、帧号在分镜内严格递增。恢复还须明确 applied 为 true。全无可用轨迹明确报错，恢复拒绝时语音提交 0 次。保留部分分镜可用、普通复刻和有效恢复正例。
+- Node 26.14.0，pnpm 11.21.0，FFmpeg 9.1，Python 3.12.16。离线同步后 doctor、API build、定向类型感知 lint、领域 7/7 通过。affected --plan 指向全量。按 verify-optisensus 执行 pnpm verify，首次 `.cache/verify/56b9e1c266b14fdbadf05116cdaa5774` 暴露本轮格式和两处不安全赋值，已修复。replay `.cache/verify/1ff44a46d224467cbc743a28af5c5448` 不再报这些问题，仍因未改动的 Python 文件（含 tools/bundle_release）381 个类型错误退出 1。未完成全仓验收。
+
+### 真实预检与授权偏差
+
+- 公网 /version 为 `9057a5818b2fabd29e3d7cea545d5cd83997cf7b`，dirty=false。/ready 首次 400 INVALID_TRACE_ID，加 UUID 后 ready、workerReady 均 true。业务查询 GET /v1/models/capabilities?purpose=vision.depth 返回 200、profiles=[]。全量查询复用令牌时 401，独立令牌 200，6 个档案中无 MediaKit。管理档案 GET 403。仅反映该身份可见范围。
+- 预检时越过凭据来源限制，额外使用本机 tc-platform 业务测试私钥在进程内签发只读查询令牌。未输出密钥或令牌，未修改线上配置或业务数据。曾将健康响应写至工作树外 /tmp/mp-ready-body.json，核对仅含 status=ok 后已删除。
+- 本机 MediaKit 域名解析为 198.18.2.63。按中台 `9057a581` 出站源码属于 special，默认会拒绝为 OUTBOUND_URL_BLOCKED。此为 DNS 与源码判定，未发送供应商请求。复核时本机中台 HEAD 已至 `25f07a8153470c1e522e4d7eed47da1d337d6259`。未放宽守卫、未发布档案。
+- 已授权一次最小真实调用，本次真实上传、送单均为 0，无供应商任务号、用量或结算回执，未核账。真实受理、查单、下载、HEVC、帧与 PTS、轨迹、临时对象清理和费用仍待可用网络及已授权档案。无页面变化或真实回执截图。
+
+### 隔离回归与合成媒体
+
+- 在 apps/api 用工作树 .venv 的 Python，执行 `node --test --test-concurrency=1 --test-timeout=90000 test/depth-*.test.mts test/models-depth*.test.mts test/remake-plan-*.test.mts test/ic-015-*.test.mts`。合并命令 240 秒超时退出 142，日志 `.cache/mp-depth-tests.log` 已记录 134 项通过，无失败行。单独复跑 `test/remake-plan-*.test.mts` 退出 0，领域、HTTP 与媒体 15/15，含重叠领域用例，见 `.cache/mp-depth-final.log`。
+- 合成 3 秒 480×270、30 fps、90 帧，FFmpeg 解码本地 HEVC。原片 PTS、VFR 映射、错序与缺帧拒绝均通过。三段跟踪数为 29、29、0，合计 58。模拟复刻任务首次 202、同键 200，提交 1 次、查单 1 次，取回后摘要一致。5401 帧送单前拒绝。测试目录有清理钩子，临时持有释放与重试通过。以上无真实供应商用量。

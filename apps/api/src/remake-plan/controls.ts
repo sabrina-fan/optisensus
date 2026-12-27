@@ -213,15 +213,27 @@ function minimumTracked(shot: RemakeShot): number {
   return Math.max(2, Math.floor((shot.frames - 1) * 0.2))
 }
 
+function usableTrack(shot: RemakeShot, keys: RemakeShot['mediaKeys']): boolean {
+  if (!Array.isArray(keys) || keys.length < minimumTracked(shot)) return false
+  let previous = -1
+  for (const key of keys) {
+    if (!Array.isArray(key) || key.length !== 5 || !key.every(Number.isFinite)) return false
+    const frame: unknown = key[0]
+    if (typeof frame !== 'number' || !Number.isInteger(frame) || frame <= previous || frame >= shot.frames)
+      return false
+    previous = frame
+  }
+  return true
+}
+
 export function hasAppliedDepth(shots: readonly RemakeShot[]): boolean {
   return shots.some(
-    (shot) =>
-      shot.camera === 'follow' && shot.amount > 0 && (shot.mediaKeys?.length ?? 0) >= minimumTracked(shot),
+    (shot) => shot.camera === 'follow' && shot.amount > 0 && usableTrack(shot, shot.mediaKeys),
   )
 }
 
-export function requireAppliedDepth(shots: readonly RemakeShot[], applied = true): void {
-  if (!applied || !hasAppliedDepth(shots)) {
+export function requireAppliedDepth(applied: boolean): void {
+  if (!applied) {
     throw new RemakePlanError('REMAKE_DEPTH_NO_TRACK', '没有可用于当前分镜的前景轨迹，无法执行深度复刻')
   }
 }
@@ -238,9 +250,9 @@ export function applyDepthToShots(
   const updated = shots.map((shot) => {
     if (shot.camera !== 'follow' || shot.amount <= 0) return { ...shot, mediaKeys: null }
     const mediaKeys = depthShotKeys(trajectory.keys, shot)
-    if (mediaKeys.length < minimumTracked(shot)) return { ...shot, mediaKeys: null }
+    if (!usableTrack(shot, mediaKeys)) return { ...shot, mediaKeys: null }
     return { ...shot, mediaKeys }
   })
-  if (requireDepth) requireAppliedDepth(updated)
+  if (requireDepth) requireAppliedDepth(hasAppliedDepth(updated))
   return updated
 }

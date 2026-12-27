@@ -348,7 +348,7 @@ export class RemakePlanAnalysisService {
       if (input.depthJobId !== state.prepared.depth.jobId) {
         throw new RemakePlanError('REMAKE_DEPTH_MISMATCH', '恢复的分镜与所选深度任务不一致')
       }
-      requireAppliedDepth(state.prepared.shots, state.prepared.depth.applied)
+      requireAppliedDepth(state.prepared.depth.applied === true && hasAppliedDepth(state.prepared.shots))
     }
     const recovered = state?.speechKey ? await this.runOptionalSpeech(input) : undefined
     const prepared = state?.prepared ?? (await this.prepare(input))
