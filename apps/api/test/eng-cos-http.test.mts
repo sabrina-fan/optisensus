@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
-import { execFileSync, fork } from 'node:child_process'
-import { once } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cosFixturePath, createCosLauncher, resolveRuntimeRoot } from './support/eng-cos-runtime.mts'
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import type { Page } from '@playwright/test'
 import { createTestFlowContext, startApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import { closeResources, type CleanupStep } from './support/startup-cleanup.mts'
-import { type FlowContext, identityConfig, publicKey } from './support/identity-http-fixtures.mts'
+import { type FlowContext } from './support/identity-http-fixtures.mts'
 import { createSyntheticGroup, type SyntheticGroup } from './support/projects-http-flow.mts'
 import { acceptInvitation, createActiveAccount, inviteMember } from './support/permissions-http-flow.mts'
 import {
@@ -33,83 +32,7 @@ import {
   type UploadBrowser,
 } from './support/eng-cos-browser.mts'
 
-const cosFixturePath = 'platform/api/test-support/cos-server.ts'
-
-function resolveRuntimeRoot(input: {
-  readonly configured?: string
-  readonly repoRoot: string
-  readonly gitCommonDir?: string
-}): string {
-  const configured = input.configured?.trim()
-  if (configured) return resolve(configured)
-  const candidates = [resolve(input.repoRoot, '..', 'tc-agent-runtime')]
-  if (input.gitCommonDir !== undefined)
-    candidates.push(resolve(dirname(input.gitCommonDir), '..', 'tc-agent-runtime'))
-  return (
-    [...new Set(candidates)].find((candidate) => existsSync(resolve(candidate, cosFixturePath))) ??
-    candidates[0]!
-  )
-}
-
-function defaultRuntimeRoot() {
-  const repoRoot = resolve(import.meta.dirname, '../../..')
-  const configured = process.env.OPTISENSUS_RUNTIME_ROOT
-  if (configured?.trim()) return resolveRuntimeRoot({ configured, repoRoot })
-  let rawCommonDir = ''
-  try {
-    rawCommonDir = execFileSync('git', ['rev-parse', '--git-common-dir'], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim()
-  } catch {
-    // 独立快照可以没有 Git 元数据，此时仅使用相邻目录候选。
-  }
-  const gitCommonDir = rawCommonDir ? resolve(repoRoot, rawCommonDir) : undefined
-  return resolveRuntimeRoot({
-    repoRoot,
-    ...(gitCommonDir === undefined ? {} : { gitCommonDir }),
-  })
-}
-
-async function startPlatform(cleanup: CleanupStep[], direct: boolean) {
-  const root = defaultRuntimeRoot()
-  const fixture = resolve(root, cosFixturePath)
-  assert.ok(
-    existsSync(fixture),
-    `未找到 ENG-COS 中台回环夹具 ${fixture}；请设置 OPTISENSUS_RUNTIME_ROOT 指向 tc-agent-runtime 检出`,
-  )
-  const child = fork(fixture, {
-    env: { ...process.env, PLATFORM_COS_DIRECT_UPLOAD: 'false' },
-    execArgv: [],
-    stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
-  })
-  const deadline = setTimeout(() => child.kill(), 170000).unref()
-  const exited: Promise<unknown[]> = once(child, 'exit')
-  cleanup.push(async () => {
-    if (child.connected) child.disconnect()
-    const [code] = await exited
-    clearTimeout(deadline)
-    assert.equal(code, 0)
-  })
-  const ready: Promise<unknown[]> = once(child, 'message')
-  child.send({
-    ...identityConfig,
-    directUpload: String(direct),
-    publicKey: publicKey.export({ type: 'spki', format: 'pem' }),
-  })
-  const [origin] = await Promise.race([ready, exited])
-  assert.ok(typeof origin === 'string')
-  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/u)
-  if (!direct) return { child, exited, origin }
-  const reply: Promise<unknown[]> = once(child, 'message', { signal: AbortSignal.timeout(10000) })
-  child.send('bucket-origin')
-  const [bucket] = await Promise.race([reply, exited])
-  assert.ok(typeof bucket === 'string')
-  assert.match(bucket, /^http:\/\/127\.0\.0\.1:\d+$/u)
-  assert.notEqual(bucket, origin)
-  return { child, exited, origin, bucket }
-}
+const startPlatform = createCosLauncher()
 
 async function startBusinessApi(cleanup: CleanupStep[], origin: string): Promise<FlowContext> {
   const env = await startApiHttpTestEnvironment({
@@ -225,10 +148,8 @@ type UploadScenario = Awaited<ReturnType<typeof uploadAndConfirm>>
 
 type PlatformFixture = Awaited<ReturnType<typeof startPlatform>>
 
-async function advanceGrantClock({ child, exited }: PlatformFixture) {
-  const reply: Promise<unknown[]> = once(child, 'message', { signal: AbortSignal.timeout(10000) })
-  child.send('expire-grants')
-  const [result] = await Promise.race([reply, exited])
+async function advanceGrantClock({ request }: PlatformFixture) {
+  const result = await request('expire-grants')
   assert.equal(result, 'advanced')
 }
 
@@ -344,6 +265,10 @@ test('ENG-COS 中台根目录支持显式指定、仓库相邻目录与 Git work
       resolve(configured),
       '显式配置必须优先，即使其他候选也存在',
     )
+    assert.equal(
+      resolveRuntimeRoot({ configured: '../tc-agent-runtime', repoRoot, gitCommonDir }),
+      resolve(sibling),
+    )
     assert.equal(resolveRuntimeRoot({ repoRoot, gitCommonDir }), resolve(sibling))
     rmSync(sibling, { recursive: true, force: true })
     assert.equal(
@@ -362,6 +287,63 @@ test('ENG-COS 中台根目录支持显式指定、仓库相邻目录与 Git work
   }
 })
 
+function syntheticRuntime(build: string) {
+  const root = mkdtempSync(join(tmpdir(), 'eng-cos build-'))
+  const db = resolve(root, 'platform/database')
+  const fixture = resolve(root, cosFixturePath)
+  mkdirSync(dirname(fixture), { recursive: true })
+  mkdirSync(resolve(db, 'dist'), { recursive: true })
+  writeFileSync(resolve(root, 'pnpm-workspace.yaml'), 'packages:\n  - platform/database\n')
+  writeFileSync(resolve(root, 'package.json'), JSON.stringify({ private: true }))
+  writeFileSync(
+    resolve(db, 'package.json'),
+    JSON.stringify({ name: '@tongchong/platform-db', scripts: { build: 'node build.cjs' } }),
+  )
+  writeFileSync(resolve(db, 'build.cjs'), build)
+  const artifact = resolve(db, 'dist/index.js')
+  writeFileSync(artifact, 'stale')
+  writeFileSync(
+    fixture,
+    `
+    let exitCode = 7
+    process.on('message', message => {
+      if (message.directUpload === 'true') exitCode = 0
+      if (message === 'verify') process.exit(exitCode)
+      if (message === 'bucket-origin') process.send('http://127.0.0.1:1235')
+      else process.send('http://127.0.0.1:1234')
+    })
+  `,
+  )
+  return { root, artifact }
+}
+
+test('ENG-COS 在所选中台重建已有产物一次，夹具提前退出时报告阶段和退出码', { timeout: 30000 }, async (t) => {
+  const { root, artifact } = syntheticRuntime("require('node:fs').appendFileSync('dist/index.js','-built')")
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const launch = createCosLauncher(root)
+  for (const direct of [false, true]) {
+    const cleanup: CleanupStep[] = []
+    try {
+      const platform = await launch(cleanup, direct)
+      assert.equal(readFileSync(artifact, 'utf8'), 'stale-built')
+      await assert.rejects(platform.request('verify'), direct ? /verify.*退出码 0/u : /verify.*退出码 7/u)
+    } finally {
+      await closeResources(cleanup)
+    }
+  }
+})
+
+test('ENG-COS 构建失败不允许复用旧产物启动中台', { timeout: 30000 }, async (t) => {
+  const { root, artifact } = syntheticRuntime('process.exit(8)')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const cleanup: CleanupStep[] = []
+  t.after(() => closeResources(cleanup))
+  const launch = createCosLauncher(root)
+  await assert.rejects(launch(cleanup, false), /ENG-COS.*@tongchong\/platform-db.*构建失败/u)
+  assert.equal(readFileSync(artifact, 'utf8'), 'stale')
+  assert.equal(cleanup.length, 0)
+})
+
 for (const direct of [false, true]) {
   test(
     'ENG-COS 三台业务 HTTP 经 MP-002 ' + (direct ? '浏览器直传' : '代理上传') + '写入私有模拟桶并读回',
@@ -370,7 +352,7 @@ for (const direct of [false, true]) {
       const cleanup: CleanupStep[] = []
       t.after(() => closeResources(cleanup))
       const platform = await startPlatform(cleanup, direct)
-      const { child, exited, origin } = platform
+      const { origin } = platform
       const ctx = await startBusinessApi(cleanup, origin)
       const browser = await openFixture(cleanup, platform)
       const { page } = browser
@@ -385,12 +367,7 @@ for (const direct of [false, true]) {
           if (direct) step.diagnostic('COS OPTIONS 204 × ' + browser.checkPreflights())
         })
       }
-      const summary: Promise<unknown[]> = once(child, 'message')
-      child.send('verify')
-      const result = (await Promise.race([summary, exited]))[0] as {
-        cleanedUploads: number
-        remaining: number
-      }
+      const result = await platform.request('verify')
       assert.deepEqual(result, {
         objects: 6,
         scopes: 3,
