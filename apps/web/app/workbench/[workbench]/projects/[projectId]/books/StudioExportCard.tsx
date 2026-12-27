@@ -2,6 +2,7 @@
 
 import type { CreationExportMeta } from '../../../../../../lib/book-studio-creation-client.ts'
 import type { StudioExport } from '../../../../../../lib/book-studio-client.ts'
+import { StudioFilmPlayback, type FilmScope } from './StudioFilmPlayback.tsx'
 import { layoutLabel } from './book-studio-format.ts'
 import { modeNameOf, sandboxEvidenceLines } from './studio-creation-model.ts'
 import styles from './book-studio.module.css'
@@ -17,60 +18,6 @@ function ExportHeader({ entry }: { entry: StudioExport }) {
           （动作 {entry.motionCheck.unique} 种）
         </p>
       </div>
-    </div>
-  )
-}
-
-function ExportMedia({ entry }: { entry: StudioExport }) {
-  if (!entry.playbackUrl) return <p className={styles.note}>成片地址暂不可用</p>
-  return (
-    <video
-      className={styles.film}
-      data-testid="book-studio-film"
-      data-revision={entry.revision}
-      data-option={entry.motionCheck.palette}
-      src={entry.playbackUrl}
-      controls
-      playsInline
-      preload="metadata"
-    />
-  )
-}
-
-function ExportLinks({ entry }: { entry: StudioExport }) {
-  return (
-    <div className={styles.exportLinks}>
-      {entry.playbackUrl ? (
-        <a
-          className={styles.link}
-          data-testid="book-studio-film-link"
-          href={entry.playbackUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          打开成片
-        </a>
-      ) : null}
-      {entry.srtUrl ? (
-        <a
-          className={styles.link}
-          data-testid="book-studio-srt-link"
-          href={entry.srtUrl}
-          download={entry.srt}
-        >
-          下载字幕 {entry.srt}
-        </a>
-      ) : null}
-      {entry.projectUrl ? (
-        <a
-          className={styles.link}
-          data-testid="book-studio-project-link"
-          href={entry.projectUrl}
-          download={entry.project}
-        >
-          下载工程 {entry.project}
-        </a>
-      ) : null}
     </div>
   )
 }
@@ -127,7 +74,7 @@ function ExportCreation({ entry }: { entry: ExportWithCreation }) {
   )
 }
 
-export function StudioExportCard({ entry }: { entry: StudioExport }) {
+export function StudioExportCard({ entry, scope }: { entry: StudioExport; scope: FilmScope }) {
   return (
     <article
       className={styles.exportCard}
@@ -139,8 +86,7 @@ export function StudioExportCard({ entry }: { entry: StudioExport }) {
     >
       <ExportHeader entry={entry} />
       <ExportCreation entry={entry as ExportWithCreation} />
-      <ExportMedia entry={entry} />
-      <ExportLinks entry={entry} />
+      <StudioFilmPlayback entry={entry} scope={scope} />
     </article>
   )
 }

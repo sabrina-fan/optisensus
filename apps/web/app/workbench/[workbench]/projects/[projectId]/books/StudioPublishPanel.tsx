@@ -58,6 +58,8 @@ function PublishActions({
 }
 
 export function StudioPublishPanel({
+  base,
+  bookId,
   draft,
   canPublish,
   busy,
@@ -65,6 +67,8 @@ export function StudioPublishPanel({
   onFinal,
   onOneClick,
 }: {
+  base: string
+  bookId: string
   draft: StudioDraft
   canPublish: boolean
   busy: string | null
@@ -90,7 +94,19 @@ export function StudioPublishPanel({
       ) : (
         <div className={styles.exportList} data-testid="book-studio-exports">
           {[...draft.exports].reverse().map((entry) => (
-            <StudioExportCard key={entry.id} entry={entry} />
+            <StudioExportCard
+              key={JSON.stringify([
+                base,
+                bookId,
+                draft.id,
+                entry.id,
+                entry.filmVersionId,
+                entry.sha256,
+                entry.playbackUrl,
+              ])}
+              scope={{ base, bookId, draftId: draft.id }}
+              entry={entry}
+            />
           ))}
         </div>
       )}

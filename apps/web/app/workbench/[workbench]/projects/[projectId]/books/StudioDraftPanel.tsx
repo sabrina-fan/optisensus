@@ -115,6 +115,8 @@ function DraftScriptColumn({
 }
 
 function DraftProductionColumn({
+  base,
+  bookId,
   draft,
   busy,
   canWrite,
@@ -131,6 +133,8 @@ function DraftProductionColumn({
   layoutStale: boolean
   canPublish: boolean
   chosenLayout: ReturnType<typeof chosenLayoutOf>
+  base: string
+  bookId: string
   production: ProductionActions
 }) {
   return (
@@ -147,6 +151,8 @@ function DraftProductionColumn({
         onApprove={production.approve}
       />
       <StudioPublishPanel
+        base={base}
+        bookId={bookId}
         draft={draft}
         canPublish={canPublish}
         busy={busy}
@@ -190,6 +196,8 @@ function DraftEditor(props: DraftEditorProps) {
           onLock={production.lock}
         />
         <DraftProductionColumn
+          base={base}
+          bookId={book.id}
           draft={draft}
           busy={busy}
           canWrite={canWrite}

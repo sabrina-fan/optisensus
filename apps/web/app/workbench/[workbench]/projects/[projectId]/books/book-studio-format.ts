@@ -68,6 +68,26 @@ export function shelfBookLabel(entry: StudioBookSummary, books: readonly StudioB
   return stamped
 }
 
+// Newest first: count down so importing another copy preserves existing ordinals.
+export function shelfCards(books: readonly StudioBookSummary[]) {
+  const remaining = new Map<string, number>()
+  const duplicate = new Set<string>()
+  for (const { title } of books) {
+    if (remaining.has(title)) duplicate.add(title)
+    remaining.set(title, (remaining.get(title) ?? 0) + 1)
+  }
+  return books.map((entry) => {
+    const ordinal = remaining.get(entry.title) ?? 1
+    remaining.set(entry.title, ordinal - 1)
+    const stamp = shelfStamp(entry.created)
+    const distinction = duplicate.has(entry.title) ? `同名第 ${ordinal} 本` : ''
+    const imported = distinction && stamp ? `导入 ${stamp}` : ''
+    const label =
+      [entry.title, distinction, imported].filter(Boolean).join(' · ') + `（${entry.pageCount} 页）`
+    return { ...entry, distinction, imported, label }
+  })
+}
+
 export function mergeBookSummary(
   current: StudioBookSummary[],
   detail: StudioBookDetail,
