@@ -1,3 +1,4 @@
+import { verifyBudgetConflict, verifyLateBudget } from './support/jm-009-refresh.mts'
 import {
   verifyDesign,
   verifySavedWork,
@@ -399,4 +400,11 @@ test('素材库上传过期、撤权或登记错库时不重投、不泄露、�
   await verifyLibraryFailures(page)
   await page.screenshot({ path: dir + '/upload-denied.png' })
   expect(blocked).toEqual([])
+})
+
+test('跨入口刷新保留在途编辑，冲突时禁止旧报价，主动同步后可再核对', async ({ page }) => {
+  await verifyBudgetConflict(page, services, open)
+})
+test('切换任务后迟到的旧账本不改变当前任务和报价', async ({ page }) => {
+  await verifyLateBudget(page, services, open)
 })

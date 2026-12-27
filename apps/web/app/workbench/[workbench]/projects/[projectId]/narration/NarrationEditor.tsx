@@ -176,6 +176,7 @@ type NarrationEditorProps = {
   budget: JmTaskBudget | null
   budgetCapDraft: string
   budgetLoading: boolean
+  budgetConflict: (() => void) | null
   onBudgetCapDraftChange: (value: string) => void
   onRefreshBudget: () => void
   onSaveBudgetCap: () => void
@@ -208,6 +209,8 @@ function EditorPromptsAndBudget({ props }: { props: EditorFieldsProps }) {
           budget={props.budget}
           budgetCapDraft={props.budgetCapDraft}
           budgetLoading={props.budgetLoading}
+          budgetConflict={props.budgetConflict}
+          busy={props.busy}
           disabled={props.disabled}
           onDraftChange={props.onBudgetCapDraftChange}
           onRefresh={props.onRefreshBudget}

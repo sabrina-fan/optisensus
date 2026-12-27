@@ -71,6 +71,7 @@ function editorBudgetProps(editor: EditorState) {
     budget: editor.budget,
     budgetCapDraft: editor.budgetCapDraft,
     budgetLoading: editor.budgetLoading,
+    budgetConflict: editor.budgetConflict,
     onBudgetCapDraftChange: editor.setBudgetCapDraft,
     onRefreshBudget: editor.refreshBudget,
     onSaveBudgetCap: editor.saveBudgetCap,
