@@ -1,5 +1,23 @@
 # QA-RECOVERY 验收证据 · 稳定性与灾备
 
+## 2026-12-27 双仓复测
+
+业务运行代码 `51b8b47e`，中台 `b55e6433` 的源码构建，另含本次恢复演练变更。用独立的本机临时 PostgreSQL、Redis、模拟 COS、合成视频及测试签发方，未连接真实云存储或模型。
+
+首轮 `qa-rec-51b8a` 在第 189 项失败。手动回收接口返回 200 和空列表。原演练在 1.2 秒期限后 1.5 秒处发起手动回收，可能与默认每 5 秒执行的后台扫描争抢同一笔超时。首轮没有记录抢先者，不能仅凭空列表判定平台漏回收。
+
+修订后仅在最后的短超时演练中将自动扫描间隔设为 60 秒，手动回收必须分别命中排队和执行的正确订单及原因。另开一笔超时执行，重启服务后先查终态，再手动复查。两轮各通过 **205 项**。重启后首次查单已为 `EXECUTION_TIMEOUT`，手动复查无新增回收，原单只有一次超时审计和一次预算释放，无结算及输出。迟到进度和完成被拒绝，11 笔关键任务均有预期审计。两轮均关闭服务与端口，清除测试容器、卷、网络和临时工作区。
+
+| 运行 | 检查 | 本机脱敏结果文件 SHA-256 |
+|---|---:|---|
+| qa-rec-51b8a | 188 通过，1 失败，清理通过 | `7ecd16c7ec1b782a7a2676700873685b89a95eafb520a9274bc1425fd90cb58f` |
+| qa-rec-51b8b | 205/205 | `9488955eeb04e0ba6d29f089e62c6005539e3880487f9a10067578d01d0d0e54` |
+| qa-rec-51b8c | 205/205 | `18895dbbb9e64815f5b2b165a26786eba9e552310b296c7538c2d07e3ce769c6` |
+
+用新编号在构建完成的两仓运行 `node tools/dev/recovery/drill.mts --run-id "$RUN_ID" --stage full --runtime-root ../tc-agent-runtime`。此项是后台演练，按订单、事件、用量和清理查询验收，无独立页面。
+
+## 早期验收记录
+
 版本　Optisensus `986cd3a8246b721a69eaccbc457ec4250affc2ca` 基线加本票未提交工作树（分支 `work/qa-recovery`，无产品代码改动，仅新增 `tools/dev/recovery/` 与 `.scratch/delivery/evidence/qa-recovery/`）；tc-agent-runtime `af9f3955ffeaf71443d542e4e8f39c2a18488c81`（最终演练与只读平台测试实际 HEAD，工作树干净，只读运行未修改）。环境 macOS arm64，Node v26.14.0、pnpm 11.21.0、TypeScript 7.0.2、Python 3.12.16、uv 0.13.15、ffmpeg/ffprobe 9.1、Docker context `colima-optisensus`（29.5.0）；临时数据容器使用锁定摘要镜像 `postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325` 与 `redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe`。
 
 复跑　`node tools/dev/recovery/drill.mts --run-id qa-rec-final03 --stage full --evidence-dir .scratch/delivery/evidence/qa-recovery --runtime-root /Users/tongchong/Desktop/tc-agent-runtime`，196 项检查全部通过（`failed:false`、`cleanupStatus:ok`）。`pnpm test` 退出 0（合约 27 文件 205 项、Python 22 项、media 退出 0）；18 个业务 API 相关回归文件通过；只读平台测试 `platform/api` 9 文件 106 项与 `platform/workers/media` 8 文件 66 项通过；`pnpm check`、`pnpm architecture --fitness`（架构测试 28 项通过、`newDebt:0`、可维护性提醒 0、新增重复率 1.56%）、`git diff --check` 通过。

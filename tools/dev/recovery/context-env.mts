@@ -97,6 +97,8 @@ export function platformEnvOf(env: RecoveryEnvironment): Record<string, string> 
     PLATFORM_EXECUTION_DISPATCH: 'external',
     PLATFORM_API_TRUST_PROXY: 'true',
     PLATFORM_CAPACITY_POLICY: capacityPolicyOf(env),
+    // 手动回收用例独占短超时窗口。另起一单验证重启时的自动扫描。
+    ...(env.capacityTimeoutMs === undefined ? {} : { PLATFORM_RECOVERY_INTERVAL_MS: '60000' }),
     PLATFORM_STORAGE_ROOT: env.storageRoot,
     PLATFORM_STORAGE_PART_SIZE_BYTES: '32768',
     PLATFORM_STORAGE_MAX_OBJECT_BYTES: '8388608',

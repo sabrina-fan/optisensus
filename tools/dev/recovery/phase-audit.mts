@@ -40,11 +40,12 @@ export async function phaseAuditSummary(state: DrillState): Promise<void> {
   await collectAudit(state, entries, 'authExpiry', ids.frameAuth, ids.executionAuth)
   await collectAudit(state, entries, 'timeoutQueue', ids.frameTimeoutQueue, ids.executionTimeoutQueue)
   await collectAudit(state, entries, 'timeoutExecution', ids.frameTimeoutExec, ids.executionTimeoutExec)
+  await collectAudit(state, entries, 'timeoutRestart', ids.frameTimeoutRestart, ids.executionTimeoutRestart)
   const incomplete = entries.filter(auditIncomplete)
   check(
     state,
     '关键任务业务与平台审计记录齐全',
-    entries.length === 10 && incomplete.length === 0,
+    entries.length === 11 && incomplete.length === 0,
     `entries=${entries.length} incomplete=${incomplete.map((entry) => String(entry.name)).join(',')}`,
   )
   state.phases.audit = { status: 'ok', entries }

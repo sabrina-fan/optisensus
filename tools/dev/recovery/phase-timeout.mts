@@ -88,7 +88,10 @@ async function reapQueueTimeout(state: DrillState): Promise<JsonRecord> {
 
 function releasedWithoutSettle(events: readonly JsonRecord[]): boolean {
   const types = eventTypesOf(events)
-  return types.includes('task.budget_released') && !types.includes('task.budget_settled')
+  return (
+    types.filter((type) => type === 'task.budget_released').length === 1 &&
+    !types.includes('task.budget_settled')
+  )
 }
 
 function failedJobNoAsset(job: JsonRecord, code: string, assetAbsentOk: boolean): boolean {
@@ -134,12 +137,16 @@ async function verifyQueueBusinessOutcome(
   return { queueJobAfter: jobAfter, queueUsage: usage }
 }
 
-async function submitExecJob(state: DrillState): Promise<{
+async function submitExecJob(
+  state: DrillState,
+  label: 'Exec' | 'Restart',
+): Promise<{
+  readonly executionId: string
   readonly job: CreatedJob
   readonly attempt: NonNullable<Awaited<ReturnType<typeof providerClaim>>['attempt']>
 }> {
-  const job = await createReadyFrameJob(state, `qa-rec-timeout-exec-${state.env.runId}`)
-  state.ids.frameTimeoutExec = job.jobId
+  const job = await createReadyFrameJob(state, `qa-rec-timeout-${label.toLowerCase()}-${state.env.runId}`)
+  state.ids[`frameTimeout${label}`] = job.jobId
   const submitted = await reconcileJob(state, job.jobId)
   const executionId = stringOf(submitted.executionId)
   check(
@@ -148,11 +155,11 @@ async function submitExecJob(state: DrillState): Promise<{
     submitted.status === 'accepted' && executionId !== undefined,
     `status=${String(submitted.status)} execution=${String(executionId)}`,
   )
-  state.ids.executionTimeoutExec = executionId ?? ''
+  state.ids[`executionTimeout${label}`] = executionId ?? ''
   const claim = await providerClaim({
     env: state.env,
     caller: state.caller,
-    executionId: state.ids.executionTimeoutExec,
+    executionId: executionId ?? '',
     leaseOwner: 'provider-timeout',
     leaseTtlMs: 30_000,
   })
@@ -162,7 +169,7 @@ async function submitExecJob(state: DrillState): Promise<{
     claim.status === 200 && claim.attempt !== undefined,
     `status=${claim.status}`,
   )
-  return { job, attempt: claim.attempt! }
+  return { job, executionId: executionId ?? '', attempt: claim.attempt! }
 }
 
 async function reapExecTimeout(state: DrillState): Promise<ReapResult> {
@@ -274,12 +281,42 @@ async function verifyExecBusinessOutcome(
   return { execJobAfter: jobAfter, execUsage: usage }
 }
 
+async function verifyAutomaticRecovery(state: DrillState) {
+  const { job, executionId } = await submitExecJob(state, 'Restart')
+  await sleep(1500)
+  await restartAllServices(state, 'timeout', '带过期执行重启平台服务')
+  const input = { env: state.env, caller: state.caller, executionId }
+  const execution = await providerGetExecution({ ...input, traceId: 'qa-rec-trace-timeout-restart' })
+  const body = assertRecord(execution.json, '重启自动回收')
+  check(
+    state,
+    '重启自动将过期执行置为失败，未调用手动回收',
+    execution.status === 200 && executionFailedWith(body, 'EXECUTION_TIMEOUT'),
+    `status=${String(body.status)} error=${JSON.stringify(body.error)}`,
+  )
+  const repeated = await providerReap(input)
+  const events = await providerEvents(input)
+  const timeouts = events.filter((e) => e.type === 'timed_out')
+  const reason = recordOf(timeouts[0]?.payload)?.reason
+  check(
+    state,
+    '手动复查无二次回收，原单仅有一条 execution_timeout 事件',
+    repeated.status === 200 &&
+      repeated.reaped.length === 0 &&
+      timeouts.length === 1 &&
+      reason === 'execution_timeout',
+    `status=${repeated.status} reaped=${repeated.reaped.length} events=${timeouts.length} reason=${String(reason)}`,
+  )
+  const outcome = await verifyExecBusinessOutcome(state, job)
+  return { jobId: job.jobId, executionId, timeouts: timeouts.length, reason, usage: outcome.execUsage }
+}
+
 export async function phaseTimeoutAndReap(state: DrillState): Promise<void> {
   await restartWithTimeout(state)
   const queueJob = await submitQueueJob(state)
   const queueReap = await reapQueueTimeout(state)
   const queueOutcome = await verifyQueueBusinessOutcome(state, queueJob)
-  const exec = await submitExecJob(state)
+  const exec = await submitExecJob(state, 'Exec')
   const execReap = await reapExecTimeout(state)
   const late = await verifyExecLateRejected(state, exec.job, exec.attempt)
   const execOutcome = await verifyExecBusinessOutcome(state, exec.job)
@@ -294,6 +331,7 @@ export async function phaseTimeoutAndReap(state: DrillState): Promise<void> {
       error: errorCodeOfJob(queueOutcome.queueJobAfter) ?? null,
       usage: queueOutcome.queueUsage,
     },
+    automatic: await verifyAutomaticRecovery(state),
     execution: {
       jobId: exec.job.jobId,
       executionId: state.ids.executionTimeoutExec,
