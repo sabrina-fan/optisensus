@@ -7,6 +7,7 @@ export type AssetsPlatformStubConfig = PlatformIdentity & {
   readGrantTtlSeconds?: number
   writeGrantTtlSeconds?: number
   readGrantScheme?: 'http' | 'https'
+  readGrantHost?: () => string
   cors?: boolean
 }
 

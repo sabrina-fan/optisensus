@@ -154,7 +154,7 @@ async function handleReadGrant(io: AssetIo, target: VersionTarget): Promise<void
   sendJson(response, 201, {
     grant: {
       grantId: grant.grantId,
-      url: grantUrl(grant, request, state.config.readGrantScheme ?? 'http'),
+      url: grantUrl(grant, request, state.config.readGrantScheme, state.config.readGrantHost?.()),
       method: 'GET',
       expiresAt: iso(grant.expiresAt * 1000),
       purpose,

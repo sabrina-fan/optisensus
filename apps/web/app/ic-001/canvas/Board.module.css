@@ -727,3 +727,40 @@
 .viewer .film {
   height: min(55vw, 65svh);
 }
+
+.archive {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.viewer .archive {
+  max-height: 74svh;
+}
+.archive video {
+  height: 0;
+  flex: 1;
+  min-height: 0;
+}
+.viewer .archive video {
+  height: min(55vw, 65svh);
+  flex: auto;
+}
+.archive audio {
+  margin: auto 0;
+  flex: none;
+}
+.failure {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  margin: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: auto;
+}
+.failure button {
+  color: var(--os-color-accent);
+  border: var(--line);
+}
