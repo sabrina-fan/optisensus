@@ -398,3 +398,19 @@ test('导演台工程与截图血缘随画布工程保存、重开、导出与�
   assert.equal(importedDoc.autoTitlePending, false)
   assert.deepEqual(exported.projects[0]!.files, captured.document.media)
 })
+
+test('保存机位选择，拒绝重复或失效的机位，旧文档保持原样', () => {
+  const project = directorProject()
+  assert.deepEqual(parseCanvasDirectorProject(project), project)
+  const selectedCameraIds = ['cam_1', 'cam_3']
+  assert.deepEqual(
+    parseCanvasDirectorProject({ ...project, selectedCameraIds }).selectedCameraIds,
+    selectedCameraIds,
+  )
+  for (const ids of [['cam_2', 'cam_2'], ['missing']]) {
+    expectError(
+      () => parseCanvasDirectorProject({ ...project, selectedCameraIds: ids }),
+      'INVALID_CANVAS_DOCUMENT',
+    )
+  }
+})

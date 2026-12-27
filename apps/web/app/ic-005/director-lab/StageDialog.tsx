@@ -36,6 +36,13 @@ export function StageDialog({ controller }: { controller: DirectorLabController 
               三维导演台 · {project.schema} · 工程 v{project.revision}
             </p>
             <h2 className={styles.dialogTitle}>角色、模型与机位取景</h2>
+            {controller.document.directorId && (
+              <p className={styles.meta}>
+                节点 {controller.document.directorId} ·
+                截图时自动保存，也可单独保存机位。关闭会丢弃未保存的修改。
+              </p>
+            )}
+            {controller.actionError && <p role="alert">{controller.actionError}</p>}
           </div>
           <div className={styles.dialogActions}>
             <span className={styles.meta} data-testid="director-project-meta">
@@ -46,23 +53,29 @@ export function StageDialog({ controller }: { controller: DirectorLabController 
               type="button"
               className={styles.secondaryButton}
               data-testid="director-close"
+              disabled={controller.capturing || controller.loading}
               onClick={controller.closeStage}
             >
               返回画布
             </button>
           </div>
         </header>
-        <div className={styles.stageLayout}>
-          <div className={styles.stageMain}>
-            <StageViewport controller={controller} />
-            <AssetPanel controller={controller} />
-          </div>
-          <aside className={styles.stageSide}>
-            <CameraPanel controller={controller} />
-            <CapturePanel controller={controller} />
-          </aside>
-        </div>
+        <StageContent controller={controller} />
       </div>
+    </div>
+  )
+}
+function StageContent({ controller }: { controller: DirectorLabController }) {
+  return (
+    <div className={styles.stageLayout} inert={controller.capturing}>
+      <div className={styles.stageMain}>
+        <StageViewport controller={controller} />
+        <AssetPanel controller={controller} />
+      </div>
+      <aside className={styles.stageSide}>
+        <CameraPanel controller={controller} />
+        <CapturePanel controller={controller} />
+      </aside>
     </div>
   )
 }

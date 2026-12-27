@@ -1,3 +1,4 @@
+import { CanvasDirectors } from '../../ic-005/director-lab/CanvasDirectors.tsx'
 import { CanvasMaskPanel } from './CanvasMaskPanel.tsx'
 import { CanvasNodeGeneration } from './canvas-node-generation.tsx'
 import type { CanvasBackgroundMode, CanvasProject } from '../../../lib/canvas-archive-types.ts'
@@ -212,6 +213,7 @@ function CanvasDetailPanel(props: {
         {actionState.message || '编辑画布名称、视口缩放或背景后保存，版本随写入递增。'}
       </p>
       <CanvasExportRow busy={busy} exported={exported} />
+      <CanvasDirectors key={JSON.stringify([props.workspaceId, canvas.id, canvas.version])} {...generation} />
       <CanvasMaskPanel key={'mask-' + canvas.id + '-' + canvas.version} {...generation} />
       <CanvasNodeGeneration key={JSON.stringify([canvas.id, canvas.version])} {...generation} />
       <CanvasFramePanel canvas={canvas} canWrite={canWrite} busy={busy} frame={frame} />

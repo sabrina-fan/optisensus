@@ -12,7 +12,7 @@ import {
   useModelLoadState,
   type LoadStatus,
 } from './use-model-load-actions.ts'
-import { usePersistentDocument } from './use-persistent-document.ts'
+import type { PersistentDocument } from './use-persistent-document.ts'
 import { useProjectActions, type ProjectActions } from './use-project-actions.ts'
 
 type ViewMode = 'camera' | 'director'
@@ -20,9 +20,9 @@ type ViewMode = 'camera' | 'director'
 export type ControllerActions = ProjectActions & {
   loadProp: () => Promise<void>
   loadBroken: () => Promise<void>
-  importLocalFile: (file: File) => Promise<void>
+  importLocalFile: (file: File[]) => Promise<void>
   clearLoadError: () => void
-  capture: () => Promise<void>
+  capture: (mode?: 'current' | 'batch' | 'save') => Promise<void>
 }
 
 export type DirectorLabController = {
@@ -32,6 +32,7 @@ export type DirectorLabController = {
   hydrated: boolean
   restored: boolean
   storageWarning: string | null
+  setRenderError: (message: string | null) => void
   stageReady: boolean
   actionError: string | null
   stageOpen: boolean
@@ -55,8 +56,7 @@ function assetsLoading(project: DirectorProject, runtime: RuntimeTable): boolean
   })
 }
 
-export function useDirectorLab(): DirectorLabController {
-  const persistent = usePersistentDocument()
+export function useDirectorLab(persistent: PersistentDocument): DirectorLabController {
   const { document, documentRef, commitDocument, hydrated, restored, storageWarning } = persistent
   const project = useMemo(() => projectOf(document), [document])
   const assetRuntime = useAssetRuntime(project)
@@ -69,7 +69,9 @@ export function useDirectorLab(): DirectorLabController {
   const fixtureActions = useFixtureLoadActions({ persistent, bindAsset: assetRuntime.markReady, load })
   const localActions = useLocalImportAction({ persistent, runtime, bindAsset: assetRuntime.markReady, load })
   const captureAction = useCaptureAction({ persistent, project, runtime, loadFailure: load.loadFailure })
-  const captureBlockedReason = captureBlockReason(project, runtime, load.loadFailure)
+  const [renderError, setRenderError] = useState<string | null>(null)
+  const captureBlockedReason =
+    renderError ?? (load.loading ? '正在载入模型' : captureBlockReason(project, runtime, load.loadFailure))
   const stageReady = hydrated && !assetsLoading(project, runtime)
   const actions: ControllerActions = {
     ...projectActions,
@@ -86,6 +88,7 @@ export function useDirectorLab(): DirectorLabController {
     restored,
     storageWarning,
     stageReady,
+    setRenderError,
     actionError,
     stageOpen,
     viewMode,

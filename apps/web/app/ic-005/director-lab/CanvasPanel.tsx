@@ -46,7 +46,7 @@ function DirectorNodeCard({ controller }: { controller: DirectorLabController })
   )
 }
 
-function CaptureNodeCard({ node }: { node: LabNode }) {
+export function CaptureNodeCard({ node }: { node: LabNode }) {
   const lineage = readCaptureLineage(node)
   if (!lineage) return null
   return (
@@ -77,6 +77,9 @@ function CaptureNodeCard({ node }: { node: LabNode }) {
           <span className={styles.nodeId}>{node.id}</span>
         </div>
         <h3>{node.title}</h3>
+        <a className={styles.secondaryButton} href={lineage.dataUrl} download={node.title}>
+          下载 PNG
+        </a>
         <p data-testid={`graph-lineage-${node.id}`}>{lineage.summary}</p>
         <p className={styles.mono}>
           {lineage.width}×{lineage.height} · {lineage.bytes} 字节 · {lineage.mediaKey}

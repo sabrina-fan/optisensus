@@ -37,7 +37,7 @@ function fixtureAsset(fixture: FixtureModel, id: string, version = 1): DirectorA
     kind: fixture.kind,
     name: fixture.label,
     version,
-    source: 'fixture',
+    source: fixture.kind === 'character' ? 'builtin' : 'fixture',
     sourceRef: fixture.path,
     storageKey: `director:model:${fixture.key}`,
     mimeType: fixture.mimeType,
@@ -65,7 +65,6 @@ export function defaultProject(): DirectorProject {
         name: '角色 1',
         visible: true,
         transform: identityTransform(),
-        color: OBJECT_PALETTE[0]!,
       },
     ],
     cameras: [
@@ -88,9 +87,13 @@ function commitProject(previous: DirectorProject, draft: DirectorProject): Direc
   return { ...draft, revision: previous.revision + 1 }
 }
 
-function mutateProject(previous: DirectorProject, update: (draft: DirectorProject) => void): DirectorProject {
+export function mutateProject(
+  previous: DirectorProject,
+  update: (draft: DirectorProject) => void,
+): DirectorProject {
   const draft = cloneJson(previous)
   update(draft)
+  if (draft.objects.length > 128 || draft.assets.length > 128) throw new Error('场景素材或对象超过 128 个')
   return commitProject(previous, draft)
 }
 
@@ -104,16 +107,16 @@ function nextIndex(ids: readonly string[], prefix: string): number {
   return max + 1
 }
 
-function uniqueAssetId(assets: readonly DirectorAsset[], base: string): string {
+export function uniqueAssetId(assets: readonly DirectorAsset[], base: string): string {
   if (!assets.some((asset) => asset.id === base)) return base
   let counter = 2
   while (assets.some((asset) => asset.id === `${base}_${counter}`)) counter += 1
   return `${base}_${counter}`
 }
 
-function ensureFixtureAsset(draft: DirectorProject, fixture: FixtureModel): DirectorAsset {
+export function ensureFixtureAsset(draft: DirectorProject, fixture: FixtureModel): DirectorAsset {
   const existing = draft.assets.find(
-    (asset) => asset.source === 'fixture' && asset.sourceRef === fixture.path && asset.kind === fixture.kind,
+    (asset) => asset.sourceRef === fixture.path && asset.kind === fixture.kind,
   )
   if (existing) return existing
   const asset = fixtureAsset(fixture, uniqueAssetId(draft.assets, `asset_${fixture.key}`))
@@ -164,7 +167,7 @@ export function addCharacter(previous: DirectorProject): {
     const object = objectTransform(characterAsset.id, [characterSlotX(index), 0, 0])
     object.id = objectId
     object.name = `角色 ${index}`
-    object.color = paletteColor(index - 1)
+
     draft.objects.push(object)
   })
   const object = project.objects.find((item) => item.id === objectId)
@@ -221,8 +224,10 @@ export function addLocalModel(
   previous: DirectorProject,
   input: NewLocalModel,
 ): { project: DirectorProject; asset: DirectorAsset; object: DirectorObject } {
-  if (!Number.isFinite(input.bytes) || input.bytes <= 0) throw new Error('本地模型文件为空')
+  if (!Number.isSafeInteger(input.bytes) || input.bytes <= 0) throw new Error('本地模型文件为空')
   if (!/^[0-9a-f]{64}$/u.test(input.sha256)) throw new Error('本地模型摘要无效')
+  if (input.bytes > 512 * 1024 || !/\.(fbx|obj)$/iu.test(input.fileName.trim()))
+    throw new Error('模型格式或大小无效')
   const fileName = cleanFileName(input.fileName)
   let assetId = ''
   let objectId = ''
@@ -238,7 +243,7 @@ export function addLocalModel(
       name: fileName,
       version: 1,
       source: 'local',
-      mimeType: 'model/obj',
+      mimeType: /\.fbx$/iu.test(input.fileName) ? 'model/fbx' : 'model/obj',
       bytes: Math.round(input.bytes),
       sha256: input.sha256,
       color: paletteColor(assetIndex + 1),
@@ -252,7 +257,6 @@ export function addLocalModel(
     const object = objectTransform(assetId, modelSlot(objectIndex))
     object.id = objectId
     object.name = `本地模型 ${objectIndex}`
-    object.color = paletteColor(assetIndex + 1)
     draft.objects.push(object)
   })
   const asset = project.assets.find((item) => item.id === assetId)
@@ -262,6 +266,7 @@ export function addLocalModel(
 }
 
 export function addCamera(previous: DirectorProject): { project: DirectorProject; camera: DirectorCamera } {
+  if (previous.cameras.length >= 32) throw new Error('最多保存 32 个机位')
   let cameraId = ''
   const project = mutateProject(previous, (draft) => {
     const index = nextIndex(
@@ -278,7 +283,7 @@ export function addCamera(previous: DirectorProject): { project: DirectorProject
     ]
     const rotation: Vec3 = [
       active.transform.rotation[0] - 1.5,
-      active.transform.rotation[1] + 16,
+      active.transform.rotation[1] - 11,
       active.transform.rotation[2],
     ]
     draft.cameras.push({
@@ -288,6 +293,7 @@ export function addCamera(previous: DirectorProject): { project: DirectorProject
       transform: { position, rotation },
       aspectRatio: active.aspectRatio,
     })
+    draft.selectedCameraIds?.push(cameraId)
     draft.activeCameraId = cameraId
   })
   const camera = project.cameras.find((item) => item.id === cameraId)
@@ -376,4 +382,25 @@ export function snapshotSourceAssets(project: DirectorProject): DirectorSourceAs
     snapshot.push(entry)
   }
   return snapshot
+}
+
+export function selectedCameraIds(project: DirectorProject) {
+  return project.cameras.map((c) => c.id).filter((id) => project.selectedCameraIds?.includes(id) ?? true)
+}
+export function selectAllCameras(project: DirectorProject, selected = true) {
+  const ids = selected ? project.cameras.map((c) => c.id) : []
+  if (ids.length === selectedCameraIds(project).length) return project
+  return mutateProject(project, (p) => {
+    p.selectedCameraIds = ids
+  })
+}
+export function setCameraSelected(project: DirectorProject, id: string, selected: boolean) {
+  if (!project.cameras.some((c) => c.id === id)) throw new Error('机位不存在')
+  const ids = new Set(selectedCameraIds(project))
+  if (ids.has(id) === selected) return project
+  if (selected) ids.add(id)
+  else ids.delete(id)
+  return mutateProject(project, (p) => {
+    p.selectedCameraIds = [...ids]
+  })
 }

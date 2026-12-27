@@ -1,3 +1,4 @@
+import { encodeCanvasPng } from './canvas-png.ts'
 import type { Mesh } from './geometry.ts'
 import { cameraBasis } from './math.ts'
 import type { DirectorAsset, DirectorProject } from './model.ts'
@@ -31,6 +32,7 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const
 export function assetFingerprint(asset: DirectorAsset): string {
   return [
     asset.source,
+    asset.mimeType ?? '',
     asset.sourceRef ?? '',
     String(asset.version),
     asset.sha256 ?? '',
@@ -99,10 +101,6 @@ async function sha256Hex(data: BufferSource): Promise<string> {
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('')
 }
 
-export async function sha256Text(text: string): Promise<string> {
-  return sha256Hex(new TextEncoder().encode(text))
-}
-
 function decodeBase64Png(dataUrl: string): Uint8Array<ArrayBuffer> {
   let binary: string
   try {
@@ -142,6 +140,7 @@ async function validatePngDataUrl(dataUrl: string, width: number, height: number
 export async function renderDirectorPng(input: {
   project: DirectorProject
   cameraId: string
+  archive?: boolean
   width: number
   height: number
   meshes: ReadonlyMap<string, Mesh>
@@ -159,10 +158,11 @@ export async function renderDirectorPng(input: {
     project: input.project,
     basis: cameraBasis(camera),
     meshes: input.meshes,
+    archive: input.archive === true,
     guides: false,
     overview: false,
   })
-  const dataUrl = canvas.toDataURL('image/png')
+  const dataUrl = await encodeCanvasPng(ctx)
   return validatePngDataUrl(dataUrl, input.width, input.height)
 }
 

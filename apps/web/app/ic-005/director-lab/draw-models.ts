@@ -1,0 +1,98 @@
+import {
+  AmbientLight,
+  DirectionalLight,
+  Group,
+  Matrix4,
+  MeshPhongMaterial,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+  MathUtils,
+  type Material,
+} from 'three'
+import { isMesh } from './model-scene.ts'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import type { CameraBasis } from './math.ts'
+import type { DirectorProject } from './model.ts'
+import type { Mesh as StageMesh } from './geometry.ts'
+export type SceneRenderInput = {
+  width: number
+  height: number
+  project: DirectorProject
+  basis: CameraBasis
+  meshes: ReadonlyMap<string, StageMesh>
+  guides: boolean
+  overview: boolean
+  archive?: boolean
+}
+
+let renderer: WebGLRenderer | undefined
+
+function tint(material: Material, color: string) {
+  const copy = material.clone()
+  if (copy instanceof MeshPhongMaterial || copy instanceof MeshStandardMaterial) {
+    copy.color.set(color)
+    copy.vertexColors = false
+  }
+  return copy
+}
+function stage(input: SceneRenderInput, dispose: Material[]) {
+  const scene = new Scene()
+  const key = new DirectionalLight(0xffffff, 2.1)
+  key.position.set(-3, 5, 4)
+  scene.add(key, new AmbientLight(0xffffff, 1.4))
+  for (const object of input.project.objects) {
+    const source = input.meshes.get(object.assetId)?.scene
+    if (!source || !object.visible) continue
+    const model = clone(source)
+    const color = object.color
+    if (color)
+      model.traverse((node) => {
+        if (!isMesh(node)) return
+        const list: Material[] = Array.isArray(node.material) ? node.material : [node.material]
+        const copies = list.map((m) => tint(m, color))
+        dispose.push(...copies)
+        node.material = Array.isArray(node.material) ? copies : copies[0]!
+      })
+    const group = new Group()
+    const { position, rotation, scale } = object.transform
+    group.position.set(...position)
+    group.rotation.set(
+      MathUtils.degToRad(rotation[0]),
+      MathUtils.degToRad(rotation[1]),
+      MathUtils.degToRad(rotation[2]),
+      'ZXY',
+    )
+    group.scale.set(...scale)
+    group.add(model)
+    scene.add(group)
+  }
+  return scene
+}
+export function drawModels(ctx: CanvasRenderingContext2D, input: SceneRenderInput) {
+  if (!Array.from(input.meshes.values()).some((m) => m.scene)) return
+  const { basis, width, height } = input
+  const camera = new PerspectiveCamera(basis.fov, width / height, 0.08, 10000)
+  camera.position.set(...basis.position)
+  camera.quaternion.setFromRotationMatrix(
+    new Matrix4().makeBasis(
+      new Vector3(...basis.right),
+      new Vector3(...basis.up),
+      new Vector3(...basis.forward).negate(),
+    ),
+  )
+  renderer ??= new WebGLRenderer({ alpha: true, antialias: true })
+  const gl = renderer.getContext()
+  if (gl.isContextLost()) throw new Error('WebGL 上下文丢失')
+  renderer.setSize(width, height, false)
+  const dispose: Material[] = []
+  try {
+    renderer.render(stage(input, dispose), camera)
+    if (gl.getError() !== gl.NO_ERROR) throw new Error('WebGL 材质渲染失败')
+    ctx.drawImage(renderer.domElement, 0, 0)
+  } finally {
+    for (const material of dispose) material.dispose()
+  }
+}

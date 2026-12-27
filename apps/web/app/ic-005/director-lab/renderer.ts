@@ -1,3 +1,4 @@
+import { drawModels, type SceneRenderInput } from './draw-models.ts'
 import type { Mesh } from './geometry.ts'
 import {
   basisFromTransform,
@@ -12,19 +13,8 @@ import {
   projectSegment,
   sub3,
   triangleNormal,
-  type CameraBasis,
 } from './math.ts'
 import type { DirectorAsset, DirectorProject } from './model.ts'
-
-export type SceneRenderInput = {
-  width: number
-  height: number
-  project: DirectorProject
-  basis: CameraBasis
-  meshes: ReadonlyMap<string, Mesh>
-  guides: boolean
-  overview: boolean
-}
 
 type Rgb = [number, number, number]
 
@@ -83,6 +73,35 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, width: number, height: numb
   light.addColorStop(1, 'rgba(154, 196, 255, 0)')
   ctx.fillStyle = light
   ctx.fillRect(0, 0, width, height)
+}
+
+function drawArchiveBackdrop(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  color: string,
+): void {
+  const base = parseHex(color)
+  // 浏览器渐变抖动会让内嵌 PNG 超出画布 JSON 上限。按相同色标逐像素计算，保持原分辨率。
+  const top = mixRgb(base, [86, 128, 182], 0.34)
+  const bottom = mixRgb(base, [4, 7, 14], 0.55)
+  const image = ctx.createImageData(width, height)
+  const pixels = image.data
+  let i = 0
+  for (let y = 0; y < height; y++) {
+    const t = (y + 0.5) / height
+    const [r, g, b] = t < 0.58 ? mixRgb(top, base, t / 0.58) : mixRgb(base, bottom, (t - 0.58) / 0.42)
+    const dy = y + 0.5 - height * 0.2
+    for (let x = 0; x < width; x++) {
+      const dx = x + 0.5 - width * 0.74
+      const light = 0.24 * Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / (width * 0.42))
+      pixels[i++] = r + (154 - r) * light
+      pixels[i++] = g + (196 - g) * light
+      pixels[i++] = b + (255 - b) * light
+      pixels[i++] = 255
+    }
+  }
+  ctx.putImageData(image, 0, 0)
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, input: SceneRenderInput): void {
@@ -184,7 +203,7 @@ function collectObjectTriangles(
       const lit = Math.max(0, dot3(normal, LIGHT_DIRECTION) * facing)
       const intensity = Math.min(1.16, 0.36 + lit * 0.66 + 0.06)
       result.push({
-        fill: shadeHex(color, intensity),
+        fill: shadeHex(object.color ?? color, intensity),
         depth: (pa.depth + pb.depth + pc.depth) / 3,
         points: [
           { x: pa.x, y: pa.y },
@@ -202,7 +221,7 @@ function collectTriangles(input: SceneRenderInput): DrawTriangle[] {
     if (!object.visible) continue
     const asset = input.project.assets.find((entry) => entry.id === object.assetId)
     const mesh = asset ? input.meshes.get(asset.id) : undefined
-    if (!asset || !mesh) continue
+    if (!asset || !mesh || mesh.scene) continue
     collectObjectTriangles(object, mesh, assetColor(object, asset), input, triangles)
   }
   triangles.sort((left, right) => right.depth - left.depth)
@@ -296,10 +315,12 @@ function drawGuides(ctx: CanvasRenderingContext2D, width: number, height: number
 
 export function renderScene(ctx: CanvasRenderingContext2D, input: SceneRenderInput): void {
   ctx.save()
-  drawBackdrop(ctx, input.width, input.height, input.project.scene.backgroundColor)
+  const backdrop = input.archive ? drawArchiveBackdrop : drawBackdrop
+  backdrop(ctx, input.width, input.height, input.project.scene.backgroundColor)
   drawGrid(ctx, input)
   drawShadows(ctx, input)
   drawTriangles(ctx, collectTriangles(input))
+  drawModels(ctx, input)
   if (input.overview) drawOverviewMarkers(ctx, input)
   if (input.guides && !input.overview) drawGuides(ctx, input.width, input.height)
   ctx.restore()

@@ -6,7 +6,7 @@ import { BROKEN_FIXTURE, PROP_FIXTURE } from './fixtures.ts'
 import type { Mesh } from './geometry.ts'
 import type { DirectorAsset } from './model.ts'
 import { MAX_STAGE_FILE_BYTES } from './model.ts'
-import { fetchFixtureModel, importLocalModelText, loadFixtureIntoDocument } from './model-actions.ts'
+import { fetchFixtureModel, importLocalModel, loadFixtureIntoDocument } from './model-actions.ts'
 import type { PersistentDocument } from './use-persistent-document.ts'
 
 type LoadStatusState = 'idle' | 'loading' | 'ok' | 'error'
@@ -31,7 +31,7 @@ type BindAsset = (asset: DirectorAsset, mesh: Mesh, sha256: string) => void
 
 const IDLE_LOAD: LoadStatus = {
   state: 'idle',
-  text: '模型加载就绪：可加载合成道具或导入本机 OBJ 文件',
+  text: '模型加载就绪：可加载合成道具或导入本机 FBX / OBJ（静态网格，不读取外部贴图）',
 }
 
 export function useModelLoadState(): ModelLoadState {
@@ -71,7 +71,9 @@ export function useFixtureLoadActions(options: {
   const loadProp = async (): Promise<void> => {
     load.start('正在加载合成道具模型…')
     try {
-      const result = await loadFixtureIntoDocument(persistent.documentRef.current, PROP_FIXTURE)
+      const original = persistent.documentRef.current
+      const result = await loadFixtureIntoDocument(original, PROP_FIXTURE)
+      if (original !== persistent.documentRef.current) throw new Error('载入时工程已修改')
       bindAsset(result.asset, result.loaded.mesh, result.loaded.sha256)
       persistent.commitDocument(result.document)
       load.succeed(
@@ -102,31 +104,38 @@ export function useLocalImportAction(options: {
   runtime: RuntimeTable
   bindAsset: BindAsset
   load: ModelLoadState
-}): { importLocalFile: (file: File) => Promise<void> } {
+}): { importLocalFile: (files: File[]) => Promise<void> } {
   const { persistent, runtime, bindAsset, load } = options
   const runtimeRef = useRef(runtime)
   runtimeRef.current = runtime
-  const importLocalFile = async (file: File): Promise<void> => {
+  const importLocalFile = async (files: File[]): Promise<void> => {
+    const file = files.find((f) => /\.(fbx|obj)$/iu.test(f.name)) ?? files[0]!
     load.start(`正在读取本机模型 ${file.name}…`)
     try {
       if (file.size === 0) throw new Error('模型文件为空')
-      if (file.size > MAX_STAGE_FILE_BYTES) throw new Error('模型文件超过 512 KB 上限')
-      const text = await file.text()
-      const outcome = await importLocalModelText({
-        document: persistent.documentRef.current,
+      if (files.reduce((sum, f) => sum + f.size, 0) > MAX_STAGE_FILE_BYTES)
+        throw new Error('模型文件超过 512 KB 上限')
+      const inputs = await Promise.all(
+        files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
+      )
+      const document = persistent.documentRef.current
+      const outcome = await importLocalModel({
+        document,
         runtime: runtimeRef.current,
         fileName: file.name,
-        text,
+        files: inputs,
       })
+      if (document !== persistent.documentRef.current) throw new Error('导入时工程已修改，请重新选择文件')
       bindAsset(outcome.asset, outcome.loaded.mesh, outcome.loaded.sha256)
+      const note = ' · ' + outcome.loaded.notice
       if (outcome.mode === 'reimport') {
         load.succeed(
-          `已重新导入 ${outcome.asset.name} v${outcome.asset.version}（摘要一致，继续使用保存版本）`,
+          `已重新导入 ${outcome.asset.name} v${outcome.asset.version}（摘要一致，继续使用保存版本）${note}`,
         )
       } else {
         persistent.commitDocument(outcome.document)
         load.succeed(
-          `已导入本地模型 ${outcome.asset.name} v${outcome.asset.version}（仅保存在当前设备，重开需重新导入）`,
+          `已导入本地模型 ${outcome.asset.name} v${outcome.asset.version}（仅保存在当前设备，重开需重新导入）${note}`,
         )
       }
     } catch (error) {

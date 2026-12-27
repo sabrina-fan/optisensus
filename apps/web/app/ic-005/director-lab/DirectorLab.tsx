@@ -1,5 +1,6 @@
 'use client'
 
+import { usePersistentDocument } from './use-persistent-document.ts'
 import { CanvasPanel } from './CanvasPanel.tsx'
 import { StageDialog } from './StageDialog.tsx'
 import type { DirectorLabController } from './use-director-lab.ts'
@@ -13,8 +14,8 @@ function LabHeader({ controller }: { controller: DirectorLabController }) {
       <p className={styles.eyebrow}>IC-005 · 三维导演台 · 本机合成样例</p>
       <h1 className={styles.title}>角色、模型、机位取景与画布写回</h1>
       <p className={styles.lede}>
-        在导演台加载合成 OBJ 角色与道具，调整机位并取景截图；PNG
-        校验通过后写回画布图片节点，并保留导演台版本、机位与素材来源。模型加载失败时不产生失效图片。仅使用仓库内合成模型与本机浏览器，不调用真实模型、COS
+        加载原创 GLB 角色或本机 FBX、OBJ 模型，调整机位后单张或批量取景。PNG
+        校验通过后写回画布图片节点，并保留导演台版本、机位与素材来源。模型加载失败时不产生失效图片。本机解析，不调用云端模型、COS
         或付费任务。
       </p>
       <div
@@ -58,7 +59,8 @@ function LabNotices({ controller }: { controller: DirectorLabController }) {
 }
 
 export function DirectorLab() {
-  const controller = useDirectorLab()
+  const persistent = usePersistentDocument()
+  const controller = useDirectorLab(persistent)
   return (
     <main
       className={styles.lab}

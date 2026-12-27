@@ -6,7 +6,7 @@ import {
   createInitialDocument,
   projectOf,
 } from '../app/ic-005/director-lab/document.ts'
-import { BROKEN_FIXTURE, MANNEQUIN_FIXTURE, PROP_FIXTURE } from '../app/ic-005/director-lab/fixtures.ts'
+import { BROKEN_FIXTURE, LEGACY_FIXTURE, PROP_FIXTURE } from '../app/ic-005/director-lab/fixtures.ts'
 import { normalizeForKind, parseObj } from '../app/ic-005/director-lab/geometry.ts'
 import { readCaptureLineage } from '../app/ic-005/director-lab/lineage.ts'
 import {
@@ -56,11 +56,11 @@ test('合成模型样例可解析、归一化并拒绝损坏模型', async () =>
   assert.ok(Math.min(...ys) >= -1e-9)
   assert.ok(Math.abs(Math.max(...ys) - 1.8) < 1e-6)
   const loaded = await loadModelText(mannequin, 'character', {
-    sha256: MANNEQUIN_FIXTURE.sha256,
-    bytes: MANNEQUIN_FIXTURE.bytes,
+    sha256: LEGACY_FIXTURE.sha256,
+    bytes: LEGACY_FIXTURE.bytes,
   })
-  assert.equal(loaded.sha256, MANNEQUIN_FIXTURE.sha256)
-  assert.equal(loaded.bytes, MANNEQUIN_FIXTURE.bytes)
+  assert.equal(loaded.sha256, LEGACY_FIXTURE.sha256)
+  assert.equal(loaded.bytes, LEGACY_FIXTURE.bytes)
   const propMesh = normalizeForKind(parseObj(prop), 'model')
   const propYs = propMesh.vertices.map((vertex) => vertex[1])
   assert.ok(Math.abs(Math.max(...propYs) - 1.25) < 1e-6)

@@ -163,6 +163,11 @@ export function parseDirectorProject(value: unknown): DirectorProject {
   const { assetIds } = validateAssets(rec.assets)
   validateObjects(rec.objects, assetIds)
   const cameraIds = validateCameras(rec.cameras)
+  if (rec.selectedCameraIds !== undefined) {
+    const ids = list(rec.selectedCameraIds, '已选机位', 32)
+    if (new Set(ids).size !== ids.length || ids.some((id) => !cameraIds.has(str(id, '机位 ID'))))
+      fail('已选机位无效')
+  }
   const activeCameraId = str(rec.activeCameraId, '当前机位 ID')
   if (!cameraIds.has(activeCameraId)) fail(`当前机位不存在：${activeCameraId}`)
   return cloneJson(value) as DirectorProject

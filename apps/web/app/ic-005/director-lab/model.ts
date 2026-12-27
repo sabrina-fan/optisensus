@@ -1,3 +1,5 @@
+import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
+
 export type Vec3 = [number, number, number]
 
 export type DirectorSchema = 'optisensus.director/1'
@@ -50,6 +52,7 @@ export type DirectorProject = {
   assets: DirectorAsset[]
   objects: DirectorObject[]
   cameras: DirectorCamera[]
+  selectedCameraIds?: string[]
   activeCameraId: string
 }
 
@@ -85,10 +88,12 @@ export type CaptureMetadata = {
   captureId: string
   cameraId: string
   cameraName: string
+  sourceCamera: DirectorCamera
   cameraIndex: number
   cameraAspectRatio: AspectRatioValue
   sourceAssets: DirectorSourceAsset[]
-  assetReference?: AssetReference
+  sourceStorageKey?: string
+  assetReference?: AssetReference | { assetId: string; referenceId: string; versionId: string }
   dataUrl: string
 }
 
@@ -98,16 +103,7 @@ export type LabPort = {
   mediaType: 'any' | 'text' | 'image' | 'audio' | 'video'
 }
 
-export type LabNode = {
-  id: string
-  type: 'director' | 'image' | 'text' | 'audio' | 'video' | 'config' | 'group'
-  title: string
-  position: { x: number; y: number }
-  width: number
-  height: number
-  ports: LabPort[]
-  metadata: Record<string, unknown>
-}
+export type LabNode = CanvasNode
 
 export type LabEdge = {
   id: string
@@ -126,6 +122,7 @@ export type LabMedia = {
 }
 
 export type LabDocument = {
+  directorId?: string
   nodes: LabNode[]
   edges: LabEdge[]
   media: LabMedia[]

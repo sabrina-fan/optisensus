@@ -2,7 +2,7 @@
 
 import type { DirectorCamera, Vec3 } from './model.ts'
 import { ASPECT_PRESETS, ASPECT_RATIOS, type AspectRatioValue } from './model.ts'
-import type { CameraPatch } from './project.ts'
+import { selectedCameraIds, type CameraPatch } from './project.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
 
@@ -79,23 +79,38 @@ function CameraList({ controller }: { controller: DirectorLabController }) {
   const { project } = controller
   return (
     <div className={styles.cameraList} data-testid="director-camera-list" data-count={project.cameras.length}>
+      <label>
+        <input
+          type="checkbox"
+          checked={selectedCameraIds(project).length === project.cameras.length}
+          onChange={(e) => controller.actions.selectAll(e.currentTarget.checked)}
+        />
+        全选机位
+      </label>
       {project.cameras.map((camera) => {
         const active = camera.id === project.activeCameraId
         return (
-          <button
-            key={camera.id}
-            type="button"
-            className={active ? styles.cameraActive : styles.cameraItem}
-            data-testid={`director-camera-${camera.id}`}
-            data-active={active ? 'true' : 'false'}
-            aria-pressed={active}
-            onClick={() => controller.actions.selectCamera(camera.id)}
-          >
-            <span>{camera.name}</span>
-            <span className={styles.muted}>
-              {camera.id} · FOV {camera.fov}° · {camera.aspectRatio}
-            </span>
-          </button>
+          <div className={styles.cameraRow} key={camera.id}>
+            <input
+              type="checkbox"
+              aria-label={'选择' + camera.name}
+              checked={selectedCameraIds(project).includes(camera.id)}
+              onChange={(e) => controller.actions.toggleCamera(camera.id, e.currentTarget.checked)}
+            />
+            <button
+              type="button"
+              className={active ? styles.cameraActive : styles.cameraItem}
+              data-testid={`director-camera-${camera.id}`}
+              data-active={active ? 'true' : 'false'}
+              aria-pressed={active}
+              onClick={() => controller.actions.selectCamera(camera.id)}
+            >
+              <span>{camera.name}</span>
+              <span className={styles.muted}>
+                {camera.id} · FOV {camera.fov}° · {camera.aspectRatio}
+              </span>
+            </button>
+          </div>
         )
       })}
     </div>

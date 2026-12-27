@@ -6,6 +6,7 @@ import type { LabDocument } from './model.ts'
 import { loadLabState, saveLabState } from './persistence.ts'
 
 export type PersistentDocument = {
+  saveCapture?: (next: LabDocument) => Promise<void>
   document: LabDocument
   documentRef: MutableRefObject<LabDocument>
   commitDocument: (next: LabDocument) => void

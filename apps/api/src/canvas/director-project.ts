@@ -71,6 +71,7 @@ export type CanvasDirectorProject = {
   assets: CanvasDirectorAsset[]
   objects: CanvasDirectorObject[]
   cameras: CanvasDirectorCamera[]
+  selectedCameraIds?: string[]
   activeCameraId: string
 }
 
@@ -240,7 +241,7 @@ export function parseCanvasDirectorProject(value: unknown): CanvasDirectorProjec
   assertKeys(
     record,
     ['schema', 'version', 'revision', 'scene', 'assets', 'objects', 'cameras', 'activeCameraId'],
-    [],
+    ['selectedCameraIds'],
     '导演台工程',
     failDocument,
   )
@@ -263,6 +264,14 @@ export function parseCanvasDirectorProject(value: unknown): CanvasDirectorProjec
   uniqueIds(assets, '导演台素材')
   uniqueIds(objects, '导演台对象')
   uniqueIds(cameras, '导演台机位')
+  if (record.selectedCameraIds !== undefined) {
+    const ids = boundedArray(record.selectedCameraIds, '已选机位', MAX_CAMERAS).map((id) =>
+      identifierValue(id, '机位 ID', failDocument),
+    )
+    if (new Set(ids).size !== ids.length || ids.some((id) => !cameras.some((c) => c.id === id)))
+      failDocument('已选机位无效')
+    project.selectedCameraIds = ids
+  }
   validateReferences(project)
   return project
 }

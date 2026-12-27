@@ -2,7 +2,7 @@
 
 import { isCaptureNode } from './document.ts'
 import { readCaptureLineage } from './lineage.ts'
-import { cameraCapturePlan } from './project.ts'
+import { cameraCapturePlan, selectedCameraIds } from './project.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
 
@@ -33,7 +33,11 @@ function CaptureStatus({ state, text }: { state: string; text: string }) {
 }
 
 function LatestCapture({ controller }: { controller: DirectorLabController }) {
-  const shots = controller.document.nodes.filter(isCaptureNode)
+  const shots = controller.document.nodes.filter(
+    (node) =>
+      isCaptureNode(node) &&
+      (!controller.document.directorId || node.metadata.sourceNodeId === controller.document.directorId),
+  )
   const latestNode = shots[shots.length - 1]
   const latest = latestNode ? readCaptureLineage(latestNode) : null
   if (!latest || !latestNode) return null
@@ -73,6 +77,16 @@ export function CapturePanel({ controller }: { controller: DirectorLabController
       <p className={styles.mono} data-testid="director-capture-spec">
         {specText}
       </p>
+      {controller.document.directorId && (
+        <button
+          type="button"
+          disabled={disabled}
+          className={styles.secondaryButton}
+          onClick={() => void controller.actions.capture('save')}
+        >
+          保存工程与机位
+        </button>
+      )}
       <CaptureGuard reason={controller.captureBlockedReason} />
       <button
         type="button"
@@ -82,6 +96,14 @@ export function CapturePanel({ controller }: { controller: DirectorLabController
         onClick={() => void controller.actions.capture()}
       >
         {controller.capturing ? '正在取景并校验 PNG…' : '截图当前机位并写回画布'}
+      </button>
+      <button
+        type="button"
+        className={styles.secondaryButton}
+        disabled={disabled || !selectedCameraIds(project).length}
+        onClick={() => void controller.actions.capture('batch')}
+      >
+        批量截图并写回（{selectedCameraIds(project).length}）
       </button>
       <CaptureStatus state={controller.captureState.state} text={controller.captureState.text} />
       <LatestCapture controller={controller} />

@@ -72,24 +72,30 @@ function ViewportFrame(props: {
   overview: boolean
 }) {
   const { controller, width, height, plan, overview } = props
-  const { project, runtime } = controller
+  const { project, runtime, setRenderError } = controller
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const meshes = runtimeMeshes(project, runtime)
-    renderDirectorPreview(canvas, {
-      width,
-      height,
-      project,
-      cameraId: project.activeCameraId,
-      meshes,
-      overview,
-    })
-    canvas.dataset.renderKey = `${overview ? 'director' : 'camera'}:${project.activeCameraId}:${project.revision}:${meshes.size}`
-    canvas.dataset.ready = 'true'
-  }, [project, runtime, overview, width, height])
+    try {
+      renderDirectorPreview(canvas, {
+        width,
+        height,
+        project,
+        cameraId: project.activeCameraId,
+        meshes,
+        overview,
+      })
+      canvas.dataset.renderKey = `${overview ? 'director' : 'camera'}:${project.activeCameraId}:${project.revision}:${meshes.size}`
+      canvas.dataset.ready = 'true'
+      setRenderError(null)
+    } catch (error) {
+      canvas.dataset.ready = 'false'
+      setRenderError('预览失败：' + String(error))
+    }
+  }, [project, runtime, overview, width, height, setRenderError])
 
   return (
     <div className={styles.canvasFrame}>

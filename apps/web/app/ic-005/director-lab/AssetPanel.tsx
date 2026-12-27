@@ -1,5 +1,6 @@
 'use client'
 
+import { ObjectEditor } from './ObjectEditor.tsx'
 import type { DirectorAsset } from './model.ts'
 import type { LoadStatus } from './use-model-load-actions.ts'
 import type { ControllerActions, DirectorLabController } from './use-director-lab.ts'
@@ -46,7 +47,7 @@ function AssetRow({ controller, asset }: { controller: DirectorLabController; as
         <strong>{asset.name}</strong>{' '}
         <span className={styles.muted}>
           {asset.kind === 'character' ? '角色' : '模型'} · v{asset.version} ·{' '}
-          {SOURCE_LABEL[asset.source] ?? asset.source}
+          {SOURCE_LABEL[asset.source] ?? asset.source} {asset.mimeType === 'model/gltf-binary' ? 'GLB' : ''}
         </span>
       </div>
       <span className={`${styles.badge} ${badgeClass}`} data-testid={`director-asset-status-${asset.id}`}>
@@ -78,20 +79,21 @@ function LoadStatusBox({ status }: { status: LoadStatus }) {
   )
 }
 
-function LocalFileButton(props: { disabled: boolean; onFile: (file: File) => void }) {
+function LocalFileButton(props: { disabled: boolean; onFile: (file: File[]) => void }) {
   return (
     <label className={styles.fileButton}>
-      <span>导入本地 OBJ（仅本机）</span>
+      <span>导入 FBX / OBJ（连同 MTL、贴图，共 ≤512 KB）</span>
       <input
         className={styles.fileInput}
         type="file"
-        accept=".obj"
+        multiple
+        accept=".fbx,.obj,.mtl,.png,.jpg,.jpeg,.webp"
         data-testid="director-local-file"
         disabled={props.disabled}
         onChange={(event) => {
-          const file = event.currentTarget.files?.[0]
+          const file = Array.from(event.currentTarget.files ?? [])
           event.currentTarget.value = ''
-          if (file) props.onFile(file)
+          if (file.length) props.onFile(file)
         }}
       />
     </label>
@@ -210,6 +212,7 @@ export function AssetPanel({ controller }: { controller: DirectorLabController }
         </span>
       </div>
       <LoadControls controller={controller} />
+      <ObjectEditor controller={controller} />
       <AssetSummaryLists controller={controller} />
     </section>
   )

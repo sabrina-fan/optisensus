@@ -3,7 +3,11 @@
   max-width: 1180px;
   margin: 0 auto;
   padding: 22px 18px 48px;
-  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'PingFang SC',
+    sans-serif;
   font-size: 14px;
   line-height: 1.55;
   color: #17212b;
@@ -182,7 +186,9 @@
   font-weight: 600;
   border-radius: 7px;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
 }
 
 .primaryButton {
@@ -521,19 +527,19 @@
   color: #334c67;
 }
 
-.loadStatusBox[data-state="error"] {
+.loadStatusBox[data-state='error'] {
   color: #8a1c1c;
   background: #fdeeee;
   border-color: #f0b9b9;
 }
 
-.loadStatusBox[data-state="ok"] {
+.loadStatusBox[data-state='ok'] {
   color: #145c35;
   background: #ecf8f1;
   border-color: #b6dfc8;
 }
 
-.loadStatusBox[data-state="loading"] {
+.loadStatusBox[data-state='loading'] {
   color: #5a4300;
   background: #fff8e5;
   border-color: #ecd28d;
@@ -628,6 +634,12 @@
   background: #fbdcdc;
 }
 
+.cameraRow {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: center;
+}
 .cameraList {
   display: flex;
   flex-direction: column;
@@ -755,19 +767,19 @@
   word-break: break-word;
 }
 
-.captureStatus[data-state="ok"] {
+.captureStatus[data-state='ok'] {
   color: #145c35;
   background: #ecf8f1;
   border-color: #b4dfc6;
 }
 
-.captureStatus[data-state="error"] {
+.captureStatus[data-state='error'] {
   color: #8a1c1c;
   background: #fdeeee;
   border-color: #efb8b8;
 }
 
-.captureStatus[data-state="working"] {
+.captureStatus[data-state='working'] {
   color: #5a4300;
   background: #fff8e5;
   border-color: #ecd28d;

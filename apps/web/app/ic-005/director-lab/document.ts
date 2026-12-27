@@ -1,5 +1,4 @@
 import type {
-  AssetReference,
   CaptureMetadata,
   DirectorAsset,
   DirectorCamera,
@@ -54,7 +53,7 @@ function imagePorts(): LabPort[] {
 }
 
 function fixtureMedia(asset: DirectorAsset): LabMedia | null {
-  if (asset.source !== 'fixture') return null
+  if (asset.source === 'local') return null
   if (
     asset.storageKey === undefined ||
     asset.sourceRef === undefined ||
@@ -102,7 +101,9 @@ export function createInitialDocument(): LabDocument {
 }
 
 function directorNodeOf(document: LabDocument): LabNode {
-  const node = document.nodes.find((entry) => entry.id === DIRECTOR_NODE_ID && entry.type === 'director')
+  const node = document.nodes.find(
+    (entry) => entry.id === (document.directorId ?? DIRECTOR_NODE_ID) && entry.type === 'director',
+  )
   if (!node) throw new Error('导演台节点不存在')
   return node
 }
@@ -123,40 +124,37 @@ function syncFixtureMedia(document: LabDocument, project: DirectorProject): LabM
     if (!entry) continue
     const index = media.findIndex((item) => item.storageKey === entry.storageKey)
     if (index < 0) media.push(entry)
-    else media[index] = entry
+    else if (document.directorId && media[index]?.sha256 !== entry.sha256) {
+      throw new Error('画布已有同名但内容不同的模型媒体')
+    } else if (!document.directorId) media[index] = entry
   }
   return media
 }
 
 export function applyDirectorProject(document: LabDocument, project: DirectorProject): LabDocument {
+  const director = directorNodeOf(document)
   const nodes = document.nodes.map((node) =>
-    node.id === DIRECTOR_NODE_ID
+    node.id === director.id
       ? { ...node, metadata: { ...node.metadata, directorProject: cloneJson(project) } }
       : node,
   )
   return {
+    ...document,
     nodes,
     edges: document.edges.map((edge) => cloneJson(edge)),
     media: syncFixtureMedia(document, project),
   }
 }
 
-function assetReferenceOf(node: LabNode): AssetReference | undefined {
+function assetReferenceOf(node: LabNode): CaptureMetadata['assetReference'] {
   const value = node.metadata.assetReference
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
-  if (
-    typeof record.assetId !== 'string' ||
-    typeof record.referenceId !== 'string' ||
-    typeof record.versionLinkId !== 'string'
-  ) {
-    return undefined
-  }
-  return {
-    assetId: record.assetId,
-    referenceId: record.referenceId,
-    versionLinkId: record.versionLinkId,
-  }
+  const { assetId, referenceId, versionLinkId, versionId } = record
+  if (typeof assetId !== 'string' || typeof referenceId !== 'string') return undefined
+  if (typeof versionLinkId === 'string') return { ...cloneJson(record), assetId, referenceId, versionLinkId }
+  if (typeof versionId === 'string') return { ...cloneJson(record), assetId, referenceId, versionId }
+  return undefined
 }
 
 function requireInteger(value: number, label: string, min: number, max: number): void {
@@ -179,10 +177,23 @@ function nextCaptureNumber(document: LabDocument): number {
   let max = 0
   for (const node of document.nodes) {
     const match = /^director-shot-(\d+)$/u.exec(node.id)
-    if (match) max = Math.max(max, Number(match[1]))
+    if (match && Number.isSafeInteger(Number(match[1]) + 1)) max = Math.max(max, Number(match[1]))
   }
   let next = max + 1
-  while (document.nodes.some((node) => node.id === `director-shot-${next}`)) next += 1
+  while (
+    document.nodes.some(
+      (node) => node.id === `director-shot-${next}` || node.metadata.captureId === `cap-${next}`,
+    ) ||
+    document.edges.some((edge) => edge.id === `edge-director-shot-${next}`) ||
+    document.media.some(
+      (entry) =>
+        entry.storageKey === `director:shot-${next}` ||
+        entry.path === `director/shots/director-shot-${next}.png`,
+    )
+  ) {
+    next += 1
+    if (!Number.isSafeInteger(next)) throw new Error('截图编号超出范围')
+  }
   return next
 }
 
@@ -220,11 +231,14 @@ function buildCaptureMetadata(options: {
     captureId: `cap-${number}`,
     cameraId: camera.id,
     cameraName: camera.name,
+    sourceCamera: cloneJson(camera),
     cameraIndex: project.cameras.findIndex((entry) => entry.id === camera.id) + 1,
     cameraAspectRatio: camera.aspectRatio,
     sourceAssets: snapshotSourceAssets(project),
     dataUrl: input.dataUrl,
   }
+  const sourceKey = director.metadata.storageKey
+  if (typeof sourceKey === 'string' && sourceKey.length > 0) metadata.sourceStorageKey = sourceKey
   const reference = assetReferenceOf(director)
   if (reference) metadata.assetReference = reference
   return metadata
@@ -253,10 +267,14 @@ function buildCaptureNode(
     ports: imagePorts(),
     metadata: { ...metadata },
   }
+  const output = director.ports.find(
+    (port) => port.direction === 'output' && (port.mediaType === 'any' || port.mediaType === 'image'),
+  )
+  if (!output) throw new Error('导演台节点没有可连接图片的输出端口')
   const edge: LabEdge = {
     id: `edge-director-shot-${number}`,
     fromNodeId: director.id,
-    fromPortId: 'out',
+    fromPortId: output.id,
     toNodeId: node.id,
     toPortId: 'in',
   }
@@ -280,8 +298,10 @@ export function appendDirectorCapture(
   if (stored.revision !== input.project.revision) {
     throw new Error(`导演台工程修订号不一致：期望 ${stored.revision}，收到 ${input.project.revision}`)
   }
+  if (JSON.stringify(stored) !== JSON.stringify(input.project)) throw new Error('导演台工程内容不一致')
   const { node, edge, media } = buildCaptureNode(document, input)
   const next: LabDocument = {
+    ...document,
     nodes: [...document.nodes.map((item) => cloneJson(item)), node],
     edges: [...document.edges.map((item) => cloneJson(item)), edge],
     media: [...document.media.map((item) => cloneJson(item)), media],

@@ -2,7 +2,16 @@
 
 import { applyDirectorProject, projectOf } from './document.ts'
 import type { DirectorProject, LabDocument } from './model.ts'
-import { addCamera, addCharacter, selectCamera, updateCamera, type CameraPatch } from './project.ts'
+import {
+  selectAllCameras,
+  setCameraSelected,
+  addCamera,
+  addCharacter,
+  selectCamera,
+  updateCamera,
+  type CameraPatch,
+} from './project.ts'
+import { editObject, type ObjectEdit } from './edit-object.ts'
 import { errorMessage } from './capture.ts'
 import type { MutableRefObject } from 'react'
 
@@ -13,7 +22,10 @@ type Options = {
 }
 
 export type ProjectActions = {
+  editObject: (id: string, patch: ObjectEdit) => void
   addCharacter: () => void
+  selectAll: (selected: boolean) => void
+  toggleCamera: (id: string, selected: boolean) => void
   addCamera: () => void
   selectCamera: (cameraId: string) => void
   updateCamera: (cameraId: string, patch: CameraPatch) => void
@@ -32,7 +44,10 @@ export function useProjectActions(options: Options): ProjectActions {
     }
   }
   return {
+    editObject: (id, patch) => update((project) => editObject(project, id, patch)),
     addCharacter: () => update((project) => addCharacter(project).project),
+    selectAll: (selected) => update((p) => selectAllCameras(p, selected)),
+    toggleCamera: (id, selected) => update((p) => setCameraSelected(p, id, selected)),
     addCamera: () => update((project) => addCamera(project).project),
     selectCamera: (cameraId) => update((project) => selectCamera(project, cameraId)),
     updateCamera: (cameraId, patch) => update((project) => updateCamera(project, cameraId, patch)),

@@ -2,7 +2,15 @@
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { assetFingerprint, errorMessage, type RuntimeAsset, type RuntimeTable } from './capture.ts'
+import {
+  Mesh as ThreeMesh,
+  BufferGeometry,
+  Float32BufferAttribute,
+  MeshStandardMaterial,
+  DoubleSide,
+} from 'three'
 import type { Mesh } from './geometry.ts'
+import { mannequin, mannequinSpec } from './mannequin.ts'
 import { fetchModel } from './model-loader.ts'
 import type { DirectorAsset, DirectorProject } from './model.ts'
 
@@ -66,12 +74,33 @@ async function loadFixtureAsset(
   }
 }
 
+function poseMesh(mesh: Mesh) {
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(mesh.vertices.flat(), 3))
+  geometry.setIndex(mesh.triangles.flat())
+  geometry.computeVertexNormals()
+  return {
+    ...mesh,
+    scene: new ThreeMesh(geometry, new MeshStandardMaterial({ side: DoubleSide, color: '#39b8f0' })),
+  }
+}
+function bindPose(asset: DirectorAsset, store: RuntimeStore) {
+  if (asset.source === 'builtin' && asset.kind === 'character') {
+    const pose = mannequinSpec(asset.sourceRef)
+    if (pose) {
+      store.put(asset.id, { ...baseEntry(asset), status: 'ready', mesh: poseMesh(mannequin(pose)) })
+      return true
+    }
+  }
+  return false
+}
 function syncAsset(asset: DirectorAsset, store: RuntimeStore): void {
   const fingerprint = assetFingerprint(asset)
   const existing = store.runtimeRef.current[asset.id]
   if (existing !== undefined && existing.fingerprint === fingerprint && existing.status !== 'loading') {
     return
   }
+  if (bindPose(asset, store)) return
   if (asset.source === 'local') {
     store.put(asset.id, {
       ...baseEntry(asset),
@@ -81,7 +110,10 @@ function syncAsset(asset: DirectorAsset, store: RuntimeStore): void {
     })
     return
   }
-  if (asset.source !== 'fixture' || asset.sourceRef === undefined) {
+  beginLoad(asset, fingerprint, store)
+}
+function beginLoad(asset: DirectorAsset, fingerprint: string, store: RuntimeStore) {
+  if (!asset.sourceRef || !asset.sha256 || !asset.bytes) {
     store.put(asset.id, { ...baseEntry(asset), status: 'error', error: '模型来源不可用' })
     return
   }
