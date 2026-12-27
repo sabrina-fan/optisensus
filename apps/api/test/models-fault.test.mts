@@ -239,7 +239,17 @@ test('MP-005 真实百炼三字段用量可解析并走通调用，未知字段�
     providerFeeMicros: 0,
   })
 
+  harness.simulator.overrideNext(200, {
+    contractVersion: SIM005_VERSION,
+    traceId: 'trace-override-01',
+    invocation: { ...full, usage: { audioMs: 3000 } },
+  })
+  assert.deepEqual(invocationOf(await getInvocation(full.invocationId), 200).usage, { audioMs: 3000 })
+
   const invalidUsages: Record<string, unknown>[] = [
+    { audioMs: -1 },
+    { audioMs: 30.5 },
+    { audioMs: '3000' },
     { inputTokens: 4, outputTokens: 2, totalTokens: 6, providerFeeMicros: 1, currency: 'CNY' },
     { inputTokens: -1, outputTokens: 2, totalTokens: 6, providerFeeMicros: 1 },
     { inputTokens: 4, outputTokens: 2.5, totalTokens: 6, providerFeeMicros: 1 },

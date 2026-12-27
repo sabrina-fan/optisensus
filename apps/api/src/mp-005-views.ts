@@ -57,6 +57,7 @@ export type ModelUsageView = {
   inputTokens?: number
   outputTokens?: number
   totalTokens?: number
+  audioMs?: number
   providerFeeMicros?: number
 }
 
@@ -312,7 +313,7 @@ function parseErrorView(value: unknown): ModelInvocationErrorView | undefined {
   return defined(fields) ? fields : undefined
 }
 
-const usageKeys = ['inputTokens', 'outputTokens', 'totalTokens', 'providerFeeMicros'] as const
+const usageKeys = ['inputTokens', 'outputTokens', 'totalTokens', 'audioMs', 'providerFeeMicros'] as const
 
 type UsageKey = (typeof usageKeys)[number]
 

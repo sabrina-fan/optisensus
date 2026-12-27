@@ -251,7 +251,7 @@ export function parseModelCapability(value: unknown): ModelCapability | undefine
   }
 }
 
-const USAGE_KEYS = ['inputTokens', 'outputTokens', 'totalTokens', 'providerFeeMicros'] as const
+const USAGE_KEYS = ['inputTokens', 'outputTokens', 'totalTokens', 'audioMs', 'providerFeeMicros'] as const
 
 type UsageKey = (typeof USAGE_KEYS)[number]
 

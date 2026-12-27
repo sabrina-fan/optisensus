@@ -20,6 +20,8 @@
 
 成功时 `invocation.output` 直接含 `kind`、原授权 `sample`、正整数毫秒 `durationMs` 及对应结果。中台按输入快照核对样片、场景与回执。视频和音轨只返回受控 `artifact` 版本、摘要、媒体类型和字节数。未成功时输出为 `null`。查单和取消沿用原调用，状态不明时按原键查询，不自动重提或换模。
 
+分离和端点检测成功后，`invocation.usage.audioMs` 记录处理的音频毫秒数，对应 MP-010 的 `audio_ms`。供应商未返回费用时省略 `providerFeeMicros`，用量保持待核对。时长不可代替费用。
+
 ## 授权参考图
 
 图文理解使用现有同步或流式模型入口。业务端先核对项目、素材与当前授权版本，按原顺序发送 `messages`。百炼档案需同时声明 `text.generate` 和 `vision.analyze`。系统和助手的正文仍为字符串。用户的图文正文按 `VisionUserContent` 发送文字和 `image_asset`，图片仅含 `sample.assetVersionId`、`digest`、`mediaType`。禁止直接传图片链接、内嵌图片和本机路径。

@@ -321,6 +321,9 @@ test('调用记录用量允许缺省 providerFeeMicros，且拒绝未知字段�
   assert.deepEqual(threeFields.usage, { inputTokens: 19, outputTokens: 7, totalTokens: 26 })
   assert.equal(threeFields.usage !== null && 'providerFeeMicros' in threeFields.usage, false)
 
+  const timed = parseModelInvocation({ ...base, usage: { audioMs: 3000 } })
+  assert.deepEqual(timed?.usage, { audioMs: 3000 })
+
   const fourFields = parseModelInvocation({
     ...base,
     usage: { inputTokens: 19, outputTokens: 7, totalTokens: 26, providerFeeMicros: 0 },
@@ -333,6 +336,9 @@ test('调用记录用量允许缺省 providerFeeMicros，且拒绝未知字段�
   })
 
   for (const usage of [
+    { audioMs: -1 },
+    { audioMs: 30.5 },
+    { audioMs: '3000' },
     { inputTokens: 19, outputTokens: 7, totalTokens: 26, currency: 'CNY' },
     { inputTokens: -1, outputTokens: 7, totalTokens: 26 },
     { inputTokens: 19, outputTokens: 7.5, totalTokens: 26 },

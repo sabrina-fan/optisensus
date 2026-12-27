@@ -3419,6 +3419,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "audioMs": {
+            "type": "integer",
+            "minimum": 0
+          },
           "providerFeeMicros": {
             "type": "integer",
             "minimum": 0

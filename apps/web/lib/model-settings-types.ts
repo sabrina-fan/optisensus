@@ -52,6 +52,7 @@ export type ModelUsage = {
   inputTokens?: number
   outputTokens?: number
   totalTokens?: number
+  audioMs?: number
   providerFeeMicros?: number
 }
 

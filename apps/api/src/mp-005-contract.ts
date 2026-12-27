@@ -47,7 +47,7 @@ export type {
 
 export const MP005_CONTRACT = {
   version: '0.8.0',
-  sha256: '6e574643c6d1f76be33dfa43b85e706afb8238068df23cb2ad23cd1c7bd6b973',
+  sha256: '559fe8dd8522071f550a34063ea601f20311b3724355d39d6e9de2a9e21ed5a4',
 } as const
 
 export const MP005_PATHS = {

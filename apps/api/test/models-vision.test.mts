@@ -100,6 +100,9 @@ test('通用模型与流式入口拒绝绕过项目授权的内部素材和外�
       { ocr: { sample: image.sample } },
       { generation: { references: [image.sample] } },
       { depth: { sample: image.sample } },
+      ...['video-depth', 'separate-voice', 'detect-voice-activity'].map((kind) => ({
+        mediaTool: { kind, sample: image.sample },
+      })),
       { assetVersionId: first.versionId },
       { audioUrl: 'https://example.invalid/media' },
     ]) {

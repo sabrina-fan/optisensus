@@ -60,7 +60,15 @@ export function matchesPattern(value: unknown, pattern: RegExp): value is string
   return typeof value === 'string' && pattern.test(value)
 }
 
-const projectOnlyInputs = ['ocr', 'generation', 'depth', 'assetVersionId', 'audioUrl', 'realtime']
+const projectOnlyInputs = [
+  'ocr',
+  'generation',
+  'depth',
+  'mediaTool',
+  'assetVersionId',
+  'audioUrl',
+  'realtime',
+]
 
 // The workspace endpoint has no project identity. Only project-scoped routes can resolve media.
 export function acceptsWorkspaceInput(input: Record<string, unknown>): boolean {
