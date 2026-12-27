@@ -5,10 +5,13 @@ import json
 import tempfile
 import unittest
 import zipfile
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Literal, Protocol, TypedDict, overload
 from unittest.mock import patch
 
 from tools.bundle_release import prepare
+from tools.bundle_release.prepare import Visibility
 from tools.bundle_scan import scan
 
 ROOT = "CY-Studio/skills/talking-head-shotcraft/assets/style-library/"
@@ -17,7 +20,32 @@ POSTER = b"\x89PNG\r\n\x1a\nfixture"
 WAV = b"RIFF\x04\x00\x00\x00WAVE"
 
 
-def style(key: str, **fields: object) -> dict:
+class CyPayload(Protocol):
+    """Fields read by the synthetic fixtures vary by item kind and visibility."""
+
+    @overload
+    def __getitem__(self, key: Literal["attachments"], /) -> dict[str, list[str]]: ...
+
+    @overload
+    def __getitem__(self, key: Literal["note", "aliases"], /) -> str: ...
+
+    @overload
+    def __getitem__(self, key: str, /) -> object: ...
+
+
+class CyManifestItem(TypedDict):
+    key: str
+    title: str
+    visibility: Visibility
+    payload: CyPayload
+    media: list[dict[str, object]]
+
+
+class CyManifest(TypedDict):
+    items: list[CyManifestItem]
+
+
+def style(key: str, **fields: str) -> dict[str, str]:
     return {
         "id": key,
         "library": "local",
@@ -30,7 +58,7 @@ def style(key: str, **fields: object) -> dict:
 
 
 class CyReleaseTest(unittest.TestCase):
-    def publish(self, files: dict) -> dict:
+    def publish(self, files: Mapping[str, object]) -> dict[str, CyManifestItem]:
         from tools.bundle_release.cy import items
 
         temp = tempfile.TemporaryDirectory()
@@ -45,7 +73,7 @@ class CyReleaseTest(unittest.TestCase):
             out = Path(temp.name) / "private"
             release = prepare(bundle, rows, out, version=1)
             self.assertEqual(release, prepare(bundle, items(bundle), out, version=1))
-            result = json.loads((out / "manifests" / (release + ".json")).read_text())
+            result: CyManifest = json.loads((out / "manifests" / (release + ".json")).read_text())
         return {row["key"]: row for row in result["items"]}
 
     def test_catalog_and_hub(self) -> None:
@@ -250,7 +278,7 @@ def browser_fixture() -> None:
 
     from tools.bundle_release.cy import items
 
-    request = json.load(sys.stdin)
+    request: dict[str, str] = json.load(sys.stdin)
     out = Path(request["root"])
     wav = base64.b64decode(request["wav"])
     clip = {

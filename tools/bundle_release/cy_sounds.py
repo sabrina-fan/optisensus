@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from typing import TypedDict
 
 from tools.bundle_scan import Bundle, Member
 from tools.bundle_scan.policy import DOUBT, LOCAL, PERSONAL, SECRET
@@ -23,8 +24,22 @@ CREDIT = re.compile(
 )
 
 
-def credits(text: str) -> dict:
-    rows = {}
+class ClipFile(TypedDict):
+    file: str
+
+
+class LibraryClip(ClipFile, total=False):
+    name: str
+    author: str
+    sha256: str
+    id: str
+    source: str
+    license: str
+    licenseUrl: str
+
+
+def credits(text: str) -> dict[str, dict[str, str] | None]:
+    rows: dict[str, dict[str, str] | None] = {}
     for n, title, author, url in CREDIT.findall(text.replace("\r", "")):
         name = f"fs-{n}.mp3"
         if name in rows or url.split("/")[4] != author:
@@ -40,8 +55,8 @@ def credits(text: str) -> dict:
     return rows
 
 
-def clips(text: str) -> dict:
-    data = json.loads(text)["clips"]
+def clips(text: str) -> dict[str, LibraryClip]:
+    data: list[LibraryClip] = json.loads(text)["clips"]
     counts = Counter(row["file"] for row in data)
     return {
         r["file"]: r
@@ -70,6 +85,15 @@ def reviewed_audio(member: Member) -> bool:
         and member.id == "e118a2865aa25000df77da4dde7bb2d837e0eead10ff8a75f98bce2058197b5b"
         and member.sha256 == "a53b3f70a53ad976c0fa02ffc12bac54ce010cb8201ed0cc2adeb46fb3071768"
     )
+
+
+def sound_payload(row: Mapping[str, object], folder: str) -> dict[str, object]:
+    payload = {
+        k: row[k] for k in ("author", "source", "license", "kind", "tags", "seconds", "anchor") if k in row
+    }
+    payload["role"] = "effect"
+    payload["library"] = folder
+    return payload
 
 
 def sounds(bundle: Bundle, index: dict[str, Member]) -> Iterator[Item]:
@@ -107,21 +131,15 @@ def sounds(bundle: Bundle, index: dict[str, Member]) -> Iterator[Item]:
         if row and folder == "library" and row.get("sha256") != member.sha256:
             reason = "index_digest"
             row = None
-        if row and doc and reviewed_audio(member) and row.get("name") and row.get("author"):
-            payload = {
-                k: row[k]
-                for k in ("author", "source", "license", "kind", "tags", "seconds", "anchor")
-                if k in row
-            }
-            payload["role"] = "effect"
-            payload["library"] = folder
-            raw = json.dumps([row["name"], payload], ensure_ascii=False)
+        if row and doc and reviewed_audio(member) and (title := row.get("name")) and row.get("author"):
+            payload = sound_payload(row, folder)
+            raw = json.dumps([title, payload], ensure_ascii=False)
             if not any(p.search(raw) for p in (SECRET, PERSONAL, DOUBT, LOCAL)):
                 mime = "audio/wav" if filename.endswith(".wav") else "audio/mpeg"
                 yield Item(
                     key,
                     "cy-sound",
-                    row["name"],
+                    title,
                     payload,
                     (doc,),
                     (Media("audio", member, mime),),

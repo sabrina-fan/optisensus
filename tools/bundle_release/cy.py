@@ -5,15 +5,20 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
 from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
 
 from tools.bundle_scan import Bundle, Member
-from tools.bundle_scan.guard import require
+from tools.bundle_scan.guard import ScanError, require
 from tools.bundle_scan.policy import DOUBT, LOCAL, PERSONAL, SECRET
 
 from .cy_sounds import sounds
 from .prepare import KEY, Item, Media
+
+if TYPE_CHECKING:
+    from typing import TypeGuard
 
 APP = "CY-Studio/app/"
 KIT = "CY-Studio/skills/talking-head-shotcraft/"
@@ -75,16 +80,32 @@ def approved_catalog(member: Member) -> bool:
     )
 
 
-def document(bundle: Bundle, member: Member | None) -> dict:
+def is_record(value: object) -> TypeGuard[dict[str, object]]:
+    # JSON object keys are always strings.
+    return isinstance(value, dict)
+
+
+def is_entries(value: object) -> TypeGuard[list[object]]:
+    return isinstance(value, list)
+
+
+def style_text(value: object) -> str:
+    if not isinstance(value, str):
+        raise ScanError("cy_entry")
+    return value
+
+
+def document(bundle: Bundle, member: Member | None) -> dict[str, object]:
     if not member:
         return {}
     require(approved_catalog(member) or member.reasons == ("business",), "cy_source_blocked")
     data = json.loads(bundle.read(member.name, max_bytes=4 * 1024 * 1024).decode("utf-8-sig"))
-    require(isinstance(data, dict), "cy_document")
+    if not is_record(data):
+        raise ScanError("cy_document")
     return data
 
 
-def media_member(index: dict[str, Member], row: dict, field: str) -> Media | None:
+def media_member(index: dict[str, Member], row: Mapping[str, object], field: str) -> Media | None:
     value = row.get(field)
     if not isinstance(value, str):
         return None
@@ -104,9 +125,10 @@ def media_member(index: dict[str, Member], row: dict, field: str) -> Media | Non
     return Media(field, member, mime) if mime else None
 
 
-def attachments(index: dict[str, Member], row: dict) -> dict[str, list[str]]:
+def attachments(index: dict[str, Member], row: Mapping[str, object], ident: str) -> dict[str, list[str]]:
     # These are provenance only. Never expose scripts or document bodies as media.
-    refs = {}
+    refs: dict[str, list[str]] = {}
+
     for key in ("source", "guide"):
         rel = row.get(key)
         if not rel:
@@ -116,25 +138,28 @@ def attachments(index: dict[str, Member], row: dict) -> dict[str, list[str]]:
             key == "guide"
             and rel == "../../references/style-library.md"
             and row["library"] == "local"
-            and row["id"].startswith("LOCAL-")
-            and row["id"].removeprefix("LOCAL-") in LOCAL_GUIDES
+            and ident.startswith("LOCAL-")
+            and ident.removeprefix("LOCAL-") in LOCAL_GUIDES
         ):
             name = GUIDE
         elif isinstance(rel, str) and (LINK.fullmatch(rel) or rel == "route-reference.tsx"):
             name = ROOT + rel
         elif (
-            row["id"] == "JUZU-study-set" and key == "source" and rel == "linked/7ba7af6bd31ce4f12528/source"
+            isinstance(rel, str)
+            and ident == "JUZU-study-set"
+            and key == "source"
+            and rel == "linked/7ba7af6bd31ce4f12528/source"
         ):
             refs[key] = [m.id for path, m in index.items() if path.startswith(ROOT + rel + "/")]
             continue
-        refs[key] = [index[name].id] if name in index else []
+        refs[key] = [index[name].id] if name is not None and name in index else []
     return refs
 
 
 def complete_mp4(data: bytes) -> bool:
     """Validate container boundaries only. No codec or executable content is loaded."""
     offset = 0
-    seen = set()
+    seen: set[bytes] = set()
     while offset + 8 <= len(data):
         size = int.from_bytes(data[offset : offset + 4], "big")
         tag = data[offset + 4 : offset + 8]
@@ -154,36 +179,40 @@ def complete_mp4(data: bytes) -> bool:
     return offset == len(data) and seen.issuperset({b"ftyp", b"moov", b"mdat"})
 
 
-def preview_source(preview: Media | None, row: dict, key: str, group: str) -> str | None:
+def preview_source(preview: Media | None, row: Mapping[str, object], key: str, group: str) -> str | None:
     if preview:
         label = row.get("previewSource")
         if key in {"BATCH-CONSOLE", "STUDIO-02"}:
             label = "hub-example"
         if label not in {"native", "adapted", "official", "hub-example"}:
             label = "source" if group in {"opus", "hat9", "shotcraft"} else "catalog"
-        return label
+        return style_text(label)
     return None
 
 
-def add_style_variant(payload: dict, key: str, adapted: dict[str, str], planner: Member | None) -> None:
-    payload["editable"] = False
-    if key in adapted:
-        payload["implementation"] = adapted[key]
-    if planner and key in SEGMENTS:
-        effect, low, high = SEGMENTS[key]
-        payload.update(effect=effect, minSeconds=low, maxSeconds=high, planner=planner.id)
+@dataclass(frozen=True)
+class StyleVariants:
+    adapted: Mapping[str, str]
+    planner: Member | None
+
+    def apply(self, payload: dict[str, object], key: str) -> None:
+        payload["editable"] = False
+        if key in self.adapted:
+            payload["implementation"] = self.adapted[key]
+        if self.planner and key in SEGMENTS:
+            effect, low, high = SEGMENTS[key]
+            payload.update(effect=effect, minSeconds=low, maxSeconds=high, planner=self.planner.id)
 
 
 def style(
     bundle: Bundle,
     index: dict[str, Member],
     catalog: Member,
-    row: dict,
-    adapted: dict[str, str],
-    planner: Member | None,
+    row: Mapping[str, object],
+    variants: StyleVariants,
 ) -> Item:
-    key = row["id"]
-    group = row["library"]
+    key = style_text(row["id"])
+    group = style_text(row["library"])
     require(
         KEY.fullmatch(key) is not None
         and group in LIBRARIES
@@ -193,11 +222,11 @@ def style(
     title = row.get("name") or key
     payload = {k: row.get(k, "") for k in ("library", "kind", "family", "note", "aliases")}
     if key == "HAT9-FX-magnet_sort":
-        payload["aliases"] = payload["aliases"].replace(
+        payload["aliases"] = style_text(payload["aliases"]).replace(
             "split in the data: 97.5 %", "split in the data 97.5 %"
         )
-    payload["attachments"] = attachments(index, row)
-    add_style_variant(payload, key, adapted, planner)
+    payload["attachments"] = attachments(index, row, key)
+    variants.apply(payload, key)
     cover = "source" if group in {"opus", "hat9", "studio", "shotcraft"} else "catalog"
     payload["coverSource"] = "illustration" if row.get("coverSource") == "illustration" else cover
     poster = media_member(index, row, "poster")
@@ -212,7 +241,7 @@ def style(
     payload["referenceAllowed"] = bool(label and label not in {"adapted", "hub-example"})
     media = tuple(x for x in (poster, preview) if x)
     sources = [catalog]
-    if key in adapted:
+    if key in variants.adapted:
         sources.append(index[APP + "template/LibraryStyles.json"])
     flags = unicodedata.normalize("NFKC", json.dumps([row, payload], ensure_ascii=False))
     if any(p.search(flags) for p in (SECRET, LOCAL, PERSONAL, DOUBT)):
@@ -222,7 +251,7 @@ def style(
     return Item(
         key,
         "cy-style",
-        title,
+        style_text(title),
         payload,
         tuple(sources),
         media,
@@ -230,7 +259,7 @@ def style(
     )
 
 
-def hub(index: dict[str, Member], planner: Member | None, directions: dict) -> Iterator[Item]:
+def hub(index: dict[str, Member], planner: Member | None, directions: Mapping[str, object]) -> Iterator[Item]:
     member = index.get(APP + "template/StyleDirections.json")
     if not member:
         return
@@ -240,7 +269,8 @@ def hub(index: dict[str, Member], planner: Member | None, directions: dict) -> I
             entries[key] = {"name": name, "color": color, "desc": note}
     for key, spec in entries.items():
         ident = "HUB-" + key.upper()
-        require(KEY.fullmatch(ident) is not None and isinstance(spec, dict), "hub_key")
+        if not KEY.fullmatch(ident) or not is_record(spec):
+            raise ScanError("hub_key")
         payload = {
             "library": "hub",
             "kind": "style",
@@ -254,7 +284,25 @@ def hub(index: dict[str, Member], planner: Member | None, directions: dict) -> I
         payload.update({k: spec[k] for k in ("bg", "ink", "card", "tone", "pace", "tags") if k in spec})
         if planner:
             payload["planner"] = planner.id
-        yield Item(ident, "cy-style", spec["name"], payload, (member,))
+        yield Item(ident, "cy-style", style_text(spec["name"]), payload, (member,))
+
+
+def adapted_styles(legacy: Mapping[str, object]) -> dict[str, str]:
+    adapted: dict[str, str] = {}
+    for key, spec in legacy.items():
+        if not is_record(spec):
+            raise ScanError("cy_entry")
+        adapted[style_text(spec["id"])] = key
+    return adapted
+
+
+def catalog_entries(entries: object) -> Iterator[Mapping[str, object]]:
+    if not is_entries(entries):
+        raise ScanError("cy_entry")
+    for entry in entries:
+        if not is_record(entry):
+            raise ScanError("cy_entry")
+        yield entry
 
 
 def items(bundle: Bundle) -> list[Item]:
@@ -262,14 +310,15 @@ def items(bundle: Bundle) -> list[Item]:
     index = {m.name[0]: m for m in bundle.members if len(m.name) == 1}
     catalog = index.get(ROOT + "catalog.json")
     blocked = catalog and not approved_catalog(catalog)
-    styles = [] if blocked else document(bundle, catalog).get("entries", [])
+    styles = () if blocked else catalog_entries(document(bundle, catalog).get("entries", []))
     legacy = document(bundle, index.get(APP + "template/LibraryStyles.json"))
-    adapted = {v["id"]: k for k, v in legacy.items()}
+    adapted = adapted_styles(legacy)
     directions = document(bundle, index.get(APP + "template/StyleDirections.json"))
     planner = index.get(APP + "planner.py")
     if planner and planner.sha256 != PLANNER_HASH:
         planner = None
-    result = [style(bundle, index, catalog, r, adapted, planner) for r in styles] if catalog else []
+    variants = StyleVariants(adapted, planner)
+    result = [style(bundle, index, catalog, r, variants) for r in styles] if catalog else []
     if blocked and catalog:
         result.append(
             Item(
