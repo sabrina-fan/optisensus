@@ -78,17 +78,14 @@ function addReason(reasons: string[], reason: string): void {
   if (!reasons.includes(reason)) reasons.push(reason)
 }
 
-function uncertainWordsOf(sentence: TimelineSentenceInput): { words: string[]; low: boolean } {
+function uncertainWordsOf(sentence: TimelineSentenceInput): string[] {
   const words: string[] = []
-  let low = false
   for (const word of sentence.words) {
-    if (word.confidence !== null && word.confidence < LOW_CONFIDENCE) {
-      low = true
-      const text = word.simplifiedText.length > 0 ? word.simplifiedText : word.text
-      if (text.length > 0 && !words.includes(text)) words.push(text)
+    if (word.confidence !== null && word.confidence < LOW_CONFIDENCE && /[\p{L}\p{N}_]/u.test(word.text)) {
+      words.push(word.simplifiedText.trim() || word.text.trim())
     }
   }
-  return { words, low }
+  return words
 }
 
 function sentenceHasTimingGap(sentence: TimelineSentenceInput): boolean {
@@ -114,8 +111,8 @@ function buildSegment(
     segments: [{ text: simplified, startMs: sentence.beginMs, endMs: sentence.endMs }],
   })
   const reasons: string[] = []
-  const uncertain = uncertainWordsOf(sentence)
-  if (uncertain.low) addReason(reasons, '部分词语把握较低')
+  const uncertainWords = uncertainWordsOf(sentence)
+  if (uncertainWords.length > 0) addReason(reasons, '部分词语把握较低')
   const timingGap = sentenceHasTimingGap(sentence)
   if (timingGap) addReason(reasons, '部分词语或句子缺少时间点，请回听确认')
   if (restored.warning === PUNCTUATION_WARNING_UNRELIABLE) {
@@ -144,7 +141,7 @@ function buildSegment(
       endMs: sentence.endMs,
       needsReview: reasons.length > 0,
       reasons,
-      uncertainWords: uncertain.words,
+      uncertainWords,
       timingGap,
       timingReason: sentence.timingReason,
     },

@@ -11,7 +11,10 @@ import {
 } from '../src/jm/punctuation.ts'
 import { TRANSCRIPTION_BASE_NOTE, buildTranscriptionOutcome } from '../src/jm/transcription-outcome.ts'
 import { JmError } from '../src/jm/errors.ts'
-import { repeatedTenSecondTimeline } from './support/jm-004-transcription-fixtures.mts'
+import {
+  repeatedReviewTimeline,
+  repeatedTenSecondTimeline,
+} from './support/jm-004-transcription-fixtures.mts'
 
 test('标点恢复仅调整标点、不改动词句并保留两遍重复台词', () => {
   const input = '今天天气很好,我们一起去公园散步。'
@@ -237,4 +240,62 @@ test('空识别结果拒绝保存，缺时间点与无标点长段提示复核�
   assert.ok(outcome.note.startsWith(TRANSCRIPTION_BASE_NOTE))
   assert.ok(outcome.note.includes(PUNCTUATION_WARNING_UNRELIABLE))
   assert.deepEqual(outcome.backups, existing)
+})
+
+test('同句低把握词按出现次序逐次记录，缺值与 0.55 不入列，原因只计一次', () => {
+  const outcome = buildTranscriptionOutcome({
+    timeline: repeatedReviewTimeline(),
+    speed: 1,
+    now: new Date('2026-12-24T08:00:00.000Z'),
+  })
+  const [first, second] = outcome.segments
+  assert.ok(first && second)
+  assert.deepEqual(first.uncertainWords, ['公园', '我们', '公园'])
+  assert.deepEqual(first.reasons, ['部分词语把握较低'])
+  assert.equal(first.rawText, '公園今天開放，我們去公園吧。')
+  assert.deepEqual(second.uncertainWords, [])
+  assert.deepEqual([first.beginMs, first.endMs, second.beginMs, second.endMs], [0, 4280, 5760, 9720])
+  assert.equal(outcome.reviewCount, 2)
+})
+
+test('纯标点、缺置信度及无词列表不产生低把握提示，缺时间仍独立提示回听', () => {
+  const base = repeatedReviewTimeline()
+  const [first, second] = base.sentences
+  assert.ok(first && second)
+  const [word] = first.words
+  assert.ok(word)
+  const segment = {
+    ...first,
+    text: '今天！',
+    simplifiedText: '今天！',
+    words: [
+      { ...word, text: '今天', simplifiedText: '今天', confidence: null },
+      { ...word, text: '！', simplifiedText: '！', confidence: 0, beginMs: 700, endMs: 850 },
+    ],
+  }
+  const outcome = buildTranscriptionOutcome({
+    timeline: {
+      ...base,
+      text: '今天！\n你好。',
+      simplifiedText: '今天！\n你好。',
+      wordCount: 2,
+      gapCount: 1,
+      sentences: [
+        segment,
+        { ...second, text: '你好。', simplifiedText: '你好。', beginMs: null, timingGap: true, words: [] },
+      ],
+    },
+    speed: 1,
+    now: new Date('2026-12-24T08:00:00.000Z'),
+  })
+  assert.deepEqual(
+    outcome.segments.map((s) => s.uncertainWords),
+    [[], []],
+  )
+  assert.deepEqual(
+    outcome.segments.map((s) => s.reasons),
+    [[], ['部分词语或句子缺少时间点，请回听确认']],
+  )
+  assert.equal(outcome.segments[1]?.beginMs, null)
+  assert.equal(outcome.reviewCount, 1)
 })

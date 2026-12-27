@@ -95,7 +95,23 @@ function sentence(index: number, beginMs: number, endMs: number, words: readonly
 }
 
 export function repeatedTenSecondTimeline(): WireTimeline {
-  const sentences: WireSentence[] = [sentence(0, 0, 4280, FIRST_WORDS), sentence(1, 5760, 9720, SECOND_WORDS)]
+  return tenSecondTimeline(FIRST_WORDS)
+}
+
+export function repeatedReviewTimeline(): WireTimeline {
+  return tenSecondTimeline([
+    ['公園', '公园', 0, 700, '', 0],
+    ['今天', '今天', 700, 1400, '', null],
+    ['開放', '开放', 1400, 2400, '，', 0.55],
+    ['我們', '我们', 2400, 3000, '', 0.549],
+    ['去', '去', 3000, 3600, '', 0.97],
+    ['公園', '公园', 3600, 4200, '', 0.52],
+    ['吧', '吧', 4200, 4280, '。', 0.97],
+  ])
+}
+
+function tenSecondTimeline(first: readonly WordSpec[]): WireTimeline {
+  const sentences: WireSentence[] = [sentence(0, 0, 4280, first), sentence(1, 5760, 9720, SECOND_WORDS)]
   return {
     schemaVersion: '1.0',
     text: sentences.map((entry) => entry.text).join('\n'),
@@ -104,7 +120,7 @@ export function repeatedTenSecondTimeline(): WireTimeline {
     sentences,
     timingGaps: [],
     sentenceCount: sentences.length,
-    wordCount: FIRST_WORDS.length + SECOND_WORDS.length,
+    wordCount: first.length + SECOND_WORDS.length,
     gapCount: 0,
     repeatedLinesPreserved: true,
   }
