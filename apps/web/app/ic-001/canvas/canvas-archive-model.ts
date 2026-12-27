@@ -37,7 +37,7 @@ export type ActionState = {
   message: string
 }
 
-export type BusyState = 'import' | 'export' | 'save' | 'rename' | 'refresh' | 'frame' | null
+export type BusyState = 'manage' | 'import' | 'export' | 'save' | 'rename' | 'refresh' | 'frame' | null
 
 export type CanvasGroupEntry = {
   node: CanvasNode

@@ -533,3 +533,14 @@
   color: var(--os-color-accent-soft-text);
   font-weight: 600;
 }
+.confirm {
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  border: 1px solid var(--os-color-border);
+  border-radius: 16px;
+  max-width: min(400px, 90vw);
+  overflow-wrap: anywhere;
+}
+.confirm::backdrop {
+  background: rgb(0 0 0 / 35%);
+}

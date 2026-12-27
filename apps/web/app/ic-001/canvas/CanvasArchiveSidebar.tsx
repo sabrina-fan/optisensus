@@ -29,7 +29,7 @@ export function CanvasListPanel({
         </p>
       ) : canvases.length === 0 ? (
         <p className={styles.empty} data-testid="canvas-empty">
-          当前工作空间暂无画布，可导入画布归档创建新项目。
+          当前工作空间暂无画布。
         </p>
       ) : (
         <ul className={styles.canvasList}>
@@ -47,7 +47,7 @@ export function CanvasListPanel({
                 data-version={String(item.version)}
                 data-selected={String(item.id === selectedId)}
                 onClick={() => void onSelect(item.id)}
-                disabled={busy === 'import'}
+                disabled={busy !== null}
               >
                 <span className={styles.canvasName}>{item.name}</span>
                 <span className={styles.mono}>v{item.version}</span>
