@@ -118,7 +118,7 @@ export async function prepareMediaJob(
   job: DepthJobDraft,
   expectedModel?: VideoWork['expectedModel'],
 ): Promise<DepthJobDraft> {
-  const config = videoCalibration(job.parameters)
+  const config = videoCalibration(job.parameters, job.frameCount)
   if (!config) return job
   // 与工作片探测器允许的 MOV/MP4 容器族一致，不将不支持的来源误报为模型输出损坏。
   if (
@@ -201,7 +201,7 @@ export async function mediaSettlement(
     const { trajectory, inverted, shots } = await trackWork(
       dir,
       work.timeline,
-      videoCalibration(job.parameters)!,
+      videoCalibration(job.parameters, job.frameCount)!,
       job.cameraMotion,
     )
     if (job.trigger === 'remake' && trajectory.keys.length === 0)

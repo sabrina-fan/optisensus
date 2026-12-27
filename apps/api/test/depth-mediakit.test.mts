@@ -58,6 +58,82 @@ test('VFR mapping keeps original PTS and picks the displayed frame at each ratio
   assert.throws(() => workTimeline({ ...source, width: 4096 }), { code: 'DEPTH_FRAME_DIMENSIONS_INVALID' })
 })
 
+test('every 30 fps work frame from 1 through 5400 is accepted before work preparation', async () => {
+  const { businessTimeline } = await import('../src/depth-timeline.ts')
+  const body = {
+    trigger: 'canvas',
+    sourceNodeId: 'node',
+    canvasId: 'canvas',
+    expectedVersion: 1,
+    profileKey: 'depth-mk',
+    assetId: 'asset',
+    versionId: 'version',
+    idempotencyKey: 'once',
+    frameIntervalMs: 100,
+  }
+  for (let frameCount = 1; frameCount <= 5400; frameCount += 1) {
+    const calibration =
+      frameCount === 1
+        ? [{ frame: 0, near: [40, 60], far: [5, 5] }]
+        : [
+            { frame: 0, near: [40, 60], far: [5, 5] },
+            { frame: Math.min(29, frameCount - 1), near: [98, 60], far: [5, 5] },
+          ]
+    assert.equal(
+      parseDepthSubmitBody({
+        ...body,
+        frameCount,
+        parameters: { videoDepth: { calibration } },
+      }).request.frameCount,
+      frameCount,
+    )
+    const timeline = businessTimeline({
+      width: 480,
+      height: 270,
+      timeBase: '1/30',
+      pts: frameCount === 1 ? [0] : [0, frameCount - 1],
+      duration: frameCount,
+    })
+    assert.equal(timeline.frameCount, frameCount)
+  }
+  assert.throws(() =>
+    parseDepthSubmitBody({
+      ...body,
+      frameCount: 0,
+      parameters: { videoDepth: { calibration: [{ frame: 0, near: [40, 60], far: [5, 5] }] } },
+    }),
+  )
+  assert.throws(() =>
+    parseDepthSubmitBody({
+      ...body,
+      frameCount: 5401,
+      parameters: { videoDepth: { calibration } },
+    }),
+  )
+  assert.throws(
+    () =>
+      businessTimeline({
+        width: 480,
+        height: 270,
+        timeBase: '1/30',
+        pts: [0],
+        duration: 0,
+      }),
+    { code: 'DEPTH_FRAME_TIME_INVALID' },
+  )
+  assert.throws(
+    () =>
+      businessTimeline({
+        width: 480,
+        height: 270,
+        timeBase: '1/30',
+        pts: [0, 5399],
+        duration: 5401,
+      }),
+    { code: 'DEPTH_FRAME_TIME_INVALID' },
+  )
+})
+
 test('video-depth only accepts the bound HEVC artifact, preserving original sample separately', async () => {
   const { videoInput, videoArtifact } = await import('../src/depth-media-contract.ts')
   const sample = { assetVersionId: 'work', digest: 'a'.repeat(64), mediaType: 'video/mp4' }
@@ -143,15 +219,24 @@ for (const target of [
       assert.throws(() => parseDepthSubmitBody({ ...body, frameCount }), { code: 'INVALID_DEPTH_REQUEST' })
     }
     for (const frameCount of [1, 5399, 5400]) {
-      assert.equal(parseDepthSubmitBody({ ...body, frameCount }).request.frameCount, frameCount)
+      const marks = frameCount === 1 ? calibration.slice(0, 1) : calibration
+      assert.equal(
+        parseDepthSubmitBody({
+          ...body,
+          frameCount,
+          parameters: { videoDepth: { calibration: marks } },
+        }).request.frameCount,
+        frameCount,
+      )
     }
     const { businessTimeline } = await import('../src/depth-timeline.ts')
     const source = { width: 3840, height: 2160, timeBase: '1/1000', pts: [0, 100], duration: 300 }
-    for (const duration of [299, 180011, 600000]) {
+    for (const duration of [0, 180011, 600000]) {
       assert.throws(() => businessTimeline({ ...source, duration }), { code: 'DEPTH_FRAME_TIME_INVALID' })
     }
     const work = businessTimeline(source)
     assert.deepEqual([work.width, work.height, work.frameCount], [1440, 810, 9])
+    assert.equal(businessTimeline({ ...source, duration: 299 }).frameCount, 9)
     assert.equal(businessTimeline({ ...source, duration: 180000 }).frameCount, 5400)
   })
 }

@@ -19,6 +19,7 @@ const source = {
   timeBaseDenominator: 30,
   endConfirmed: true,
 }
+const singleSource = { ...source, durationPts: 1, durationSeconds: '0.033' }
 const profile = {
   profileKey: 'kit',
   purpose: 'vision.depth',
@@ -34,6 +35,7 @@ const profile = {
   unavailableReason: null,
 }
 let bytes: Buffer
+let oneFrame: Buffer
 test.beforeAll(() => {
   mkdirSync(dir, { recursive: true })
   writeFileSync(resolve(dir, 'vite.config.mjs'), "export default {oxc:{jsx:{runtime:'automatic'}}}")
@@ -76,9 +78,35 @@ test.beforeAll(() => {
     ],
     { maxBuffer: 16000000, timeout: 20000 },
   )
+  oneFrame = execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=1920x1080:rate=30:duration=1',
+      '-frames:v',
+      '1',
+      '-an',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'ultrafast',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      'frag_keyframe+empty_moov',
+      '-f',
+      'mp4',
+      'pipe:1',
+    ],
+    { maxBuffer: 4000000, timeout: 20000 },
+  )
 })
 
-async function intercept(page: Page) {
+async function intercept(page: Page, mediaBytes = bytes) {
   const posts: unknown[] = []
   const blocked: string[] = []
   await page.route('**/*', async (route) => {
@@ -109,12 +137,43 @@ async function intercept(page: Page) {
         },
       })
     if (['/assets', '/preview', '/read-grants', '/clip'].some((s) => path.endsWith(s)))
-      return media(route, path)
+      return media(route, path, mediaBytes)
     blocked.push(path)
     return route.abort()
   })
   return { posts, blocked }
 }
+
+test('单帧工作片只需同帧近远点对并提交 1 帧任务', async ({ page }) => {
+  const { posts, blocked } = await intercept(page, oneFrame)
+  await page.goto(origin + '/remake')
+  await page.getByRole('button', { name: 'MediaKit 逐帧校准' }).click({ timeout: 4500 })
+  await page.getByLabel('深度档案').selectOption('kit')
+  await page.locator('input[type=file]').setInputFiles({
+    name: '单帧.mp4',
+    mimeType: 'video/mp4',
+    buffer: oneFrame,
+  })
+  const canvas = page.getByTestId('depth-picture')
+  await expect(canvas).toBeVisible()
+  await expect(canvas).toHaveAttribute('data-frame', '0')
+  await expect(page.getByTestId('panel')).toContainText('单帧工作片只需在 0 号帧选择')
+  await mark(page)
+  const submit = page.getByRole('button', { name: '提交逐帧深度任务' })
+  await expect(submit).toBeEnabled()
+  mkdirSync(resolve('../../.scratch/delivery/evidence/mp-depth'), { recursive: true })
+  await page.getByTestId('panel').screenshot({
+    path: resolve('../../.scratch/delivery/evidence/mp-depth/01-single-frame-calibration.png'),
+  })
+  await submit.click()
+  await expect.poll(() => posts.length).toBe(1)
+  expect(posts[0]).toMatchObject({
+    trigger: 'remake',
+    frameCount: 1,
+    parameters: { videoDepth: { calibration: [{ frame: 0 }] } },
+  })
+  expect(blocked).toEqual([])
+})
 
 for (const trigger of ['canvas', 'remake'] as const)
   test('深度校准 ' + trigger, async ({ page }) => {
@@ -246,7 +305,7 @@ test('不可用来源和跨域授权不显示替代画面，普通复刻保留�
   expect(blocked).toEqual([])
 })
 
-async function media(route: import('@playwright/test').Route, path: string) {
+async function media(route: import('@playwright/test').Route, path: string, mediaBytes: Buffer) {
   if (path.endsWith('/assets'))
     return route.fulfill({
       json: {
@@ -261,8 +320,8 @@ async function media(route: import('@playwright/test').Route, path: string) {
             versionId: 'v' + n,
             versionNumber: 1,
             contentType: 'video/mp4',
-            sha256: createHash('sha256').update(bytes).digest('hex'),
-            byteSize: bytes.length,
+            sha256: createHash('sha256').update(mediaBytes).digest('hex'),
+            byteSize: mediaBytes.length,
           },
         })),
       },
@@ -271,7 +330,13 @@ async function media(route: import('@playwright/test').Route, path: string) {
     return route.fulfill({
       json: {
         status: 'pending',
-        preview: { state: 'pending', assetId: 'a1', sourceVersionId: 'v1', source, lease: null },
+        preview: {
+          state: 'pending',
+          assetId: 'a1',
+          sourceVersionId: 'v1',
+          source: mediaBytes === oneFrame ? singleSource : source,
+          lease: null,
+        },
       },
     })
   if (path.endsWith('/read-grants'))
@@ -287,7 +352,7 @@ async function media(route: import('@playwright/test').Route, path: string) {
         },
       },
     })
-  if (path === '/clip') return route.fulfill({ body: bytes, contentType: 'video/mp4' })
+  if (path === '/clip') return route.fulfill({ body: mediaBytes, contentType: 'video/mp4' })
 }
 
 async function pixel(page: Page) {

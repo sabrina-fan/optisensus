@@ -92,6 +92,30 @@ test(
   },
 )
 
+test(
+  'one-frame depth work keeps its timestamp and accepts polarity without inventing a trajectory',
+  { timeout: 30000 },
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'depth-one-frame-'))
+    try {
+      clip(dir, false, false, 1)
+      const calibration = {
+        calibration: [{ frame: 0, near: [40, 60], far: [5, 5] }],
+      }
+      const timeline = await prepareWork(dir, calibration)
+      assert.deepEqual([timeline.frameCount, timeline.durationMs, timeline.sourcePts], [1, 33, [0]])
+      clip(dir, true, false, 1)
+      const result = await trackWork(dir, timeline, calibration, [])
+      assert.equal(result.inverted, false)
+      assert.deepEqual(result.shots, [{ start: 0, end: 1, tracked: 0 }])
+      assert.deepEqual(result.trajectory.keys, [])
+      assert.equal(result.trajectory.sourceFrameCount, 1)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+)
+
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 const { DepthService } = (await import(

@@ -94,13 +94,13 @@ function validJsonValue(value: unknown, depth = 0): boolean {
   return Object.values(value).every((item) => validJsonValue(item, depth + 1))
 }
 
-function parseParameters(value: unknown): Record<string, unknown> {
+function parseParameters(value: unknown, frameCount: number): Record<string, unknown> {
   if (value === undefined) return {}
   if (!isRecord(value) || !validJsonValue(value)) invalid('parameters 必须是合法 JSON 对象')
   if (Object.keys(value).some((key) => RESERVED_PARAMETERS.has(key))) {
     return depthFail('DEPTH_PARAMETERS_RESERVED', 'parameters 不能包含深度分段保留字段', 400)
   }
-  videoCalibration(value)
+  videoCalibration(value, frameCount)
   return { ...value }
 }
 
@@ -199,7 +199,7 @@ function parseBase(body: Record<string, unknown>): BaseRequest {
   if (body.includeMotionTrack === false) {
     return depthFail('DEPTH_TRACK_REQUIRED', '深度任务必须生成完整轨迹，不能关闭运动轨迹', 400)
   }
-  const parameters = parseParameters(body.parameters)
+  const parameters = parseParameters(body.parameters, frameCount)
   const expectedModel = parseExpectedModel(body.expectedModel)
   if (Object.hasOwn(body, 'expectedModel') && (!expectedModel || !Object.hasOwn(parameters, 'videoDepth')))
     invalid('expectedModel 必须是逐帧深度校准时确认的模型和版本')

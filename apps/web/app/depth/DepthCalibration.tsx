@@ -225,7 +225,12 @@ function CalibrationEditor(props: EditorProps) {
           ? '按原片呈现时间表定位工作帧。'
           : '按原片时基预览，最终帧由服务端按原片时间戳确定。'}
       </p>
-      <p>至少选择两个不同帧。依次点选近景主体、远景背景，两点不能重合。切点标记新镜头首帧。</p>
+      <p>
+        {c.frames === 1
+          ? '单帧工作片只需在 0 号帧选择一个近远点对。'
+          : '至少选择两个不同帧；录入更多帧时会核对方向是否一致。'}
+        依次点选近景主体、远景背景，两点不能重合。切点标记新镜头首帧。
+      </p>
       <DepthPicture
         original={original}
         frame={state.frame}
@@ -262,7 +267,7 @@ function Submit({
   onSubmit,
   state,
 }: EditorProps & { state: Controls }) {
-  const value = calibrationOf(state.marks, state.cuts)
+  const value = calibrationOf(state.marks, state.cuts, original.clock.frames)
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
   const identity = JSON.stringify([value, profile.profileKey, profile.modelId, profile.configVersion])

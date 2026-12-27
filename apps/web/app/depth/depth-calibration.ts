@@ -47,7 +47,7 @@ export function workClock(source: PreviewSourceInfo): CalibrationClock {
     throw Error('无法核实原片时间基')
   const duration = (durationPts * num) / den
   const frames = Math.ceil((durationPts * num * 30) / den)
-  if (duration < 0.3 || frames > 5400) throw Error('原片需为 0.3 到 180 秒')
+  if (frames < 1 || frames > 5400) throw Error('原片需为 1 到 5400 帧')
   const edge = Math.max(width, height)
   const short = Math.min(width, height)
   if (short < 72 || edge > short * 2.5 || width * height > 4096 * 2304)
@@ -78,10 +78,13 @@ export function pictureClock(source: PreviewSourceInfo) {
   return { ...clock, rotation, displayWidth: width, displayHeight: height }
 }
 
-export function calibrationOf(marks: Marks[], cuts: number[]) {
+export function calibrationOf(marks: Marks[], cuts: number[], frameCount = 5400) {
   const calibration = marks.toSorted((a, b) => a.frame - b.frame)
   if (
-    calibration.length < 2 ||
+    frameCount < 1 ||
+    frameCount > 5400 ||
+    calibration.length < (frameCount === 1 ? 1 : 2) ||
+    calibration.some((m) => m.frame < 0 || m.frame >= frameCount) ||
     calibration.some((m, i) => i > 0 && m.frame === calibration[i - 1]?.frame) ||
     calibration.some((m) => !m.near || !m.far || String(m.near) === String(m.far))
   )

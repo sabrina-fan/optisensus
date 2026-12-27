@@ -33,7 +33,7 @@ function clock(source: VideoClock) {
     duration < 1 ||
     !Number.isSafeInteger(duration * num * 30) ||
     duration * num > 600 * den ||
-    pts.length < 2 ||
+    pts.length < 1 ||
     pts.length > 72000 ||
     pts.some((v, i) => !Number.isSafeInteger(v) || (i > 0 && v <= pts[i - 1]!)) ||
     pts.at(-1)! - pts[0]! >= duration
@@ -47,7 +47,7 @@ export function workTimeline(source: VideoClock) {
   const { num, den } = clock(source)
   const { pts, width, height } = source
   const frameCount = Math.ceil((source.duration * num * 30) / den)
-  if (frameCount < 2) badTime()
+  if (frameCount < 1) badTime()
   let index = 0
   const sourcePts = Array.from({ length: frameCount }, (_, tick) => {
     while (index + 1 < pts.length && (pts[index + 1]! - pts[0]!) * num * 30 <= tick * den) index++
@@ -84,7 +84,7 @@ export function verifyTimeline(source: VideoClock, expected: WorkTimeline) {
 export function businessTimeline(source: VideoClock) {
   const { width, height, timeBase, duration } = source
   const [num, den] = timeBase.split('/').map(Number)
-  if (!num || !den || duration * num * 100 < 30 * den || duration * num * 100 > 18001 * den) badTime()
+  if (!num || !den || duration * num * 100 > 18001 * den) badTime()
   const edge = Math.max(width, height)
   if (width * height > 4096 * 2304 || Math.min(width, height) < 72 || edge > 2.5 * Math.min(width, height))
     return depthFail('DEPTH_FRAME_DIMENSIONS_INVALID', '原片短边、像素总数或宽高比不符合深度要求')

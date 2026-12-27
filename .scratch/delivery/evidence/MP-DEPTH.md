@@ -1,0 +1,60 @@
+# MP-DEPTH · 【无限画布＋中台】逐帧深度云适配与原片时间轴回写
+
+工作树 `/Users/tongchong/Desktop/.optisensus-worktrees/20261227-1217/mp-depth`（分支 `work/mp-depth-close-1227`，基线 `367a2c7c6d685139a3fa8efb1159b7bede64bf5a`）。本轮只修改该工作树并仅计划本地提交，不推送、不部署；未修改 `/Users/tongchong/Desktop/tc-agent-runtime` 主树，核对时该仓工作区干净；`references/` 全程只读，未复制、导入、格式化、构建或运行其中源码。所有验证仅用合成样片、本机模拟中台/供应商、临时数据库与回环地址，未访问真实供应商、Tailscale、SCRM、付费任务或真实凭据。
+
+## 核对提交
+
+- Optisensus `2e535863b8b2ba53573a8d650266a7a329b2b84f`：双入口逐帧校准、30 fps 工作片、轨迹回写和三类 MediaKit 双仓回环。
+- Optisensus `69e71e850ef1f1b35e7040f0f97c539fc85017b7`：IC-015 按工作帧呈现区间定位，覆盖 VFR、旋转和分片。
+- tc-agent-runtime `d8ab2bdf8870253378730b6f2aa0506612ff3835`：MP-005 MediaKit 深度、人声检测与异步产物归档。
+- tc-agent-runtime `9057a5818b2fabd29e3d7cea545d5cd83997cf7b`：MP-002 上传锁等待优化，保留摘要、字节核验与清理隔离。
+
+上述实现已存在，本轮未重做。只在当前 HEAD 复核后补真实缺口。
+
+## 本轮缺口与改动
+
+- 工作时间轴与前后端校准统一接受 1～5400 帧：单帧只接受 0 号帧一个近远点对，多帧仍要求至少两个不同校准帧并保持跨帧方向一致性；校准帧限制在请求声明的实际帧范围内。
+- 修正单帧工作片在浏览器中无法完成标定、以及多帧提示与校验不一致的问题。
+- 补充 `analysis.service.ts` 恢复 guard 行为断言：`applied=false` 即使轨迹键足够也失败，`fixed`、实际手动 `push` 和 `amount=0` 的 `follow` 即使有足够键也失败。
+- 双仓回环新增 5401 帧拒绝断言，证明越界请求不新增送单、不新增预算预留或结算。
+
+修改文件：
+
+- 生产代码：`apps/api/src/depth-calibration.ts`、`apps/api/src/depth-media.ts`、`apps/api/src/depth-request.ts`、`apps/api/src/depth-timeline.ts`、`apps/web/app/depth/DepthCalibration.tsx`、`apps/web/app/depth/depth-calibration.ts`。
+- 测试：`apps/api/test/depth-mediakit.test.mts`、`apps/api/test/depth-video-work.test.mts`、`apps/api/test/remake-plan-domain.test.mts`、`apps/api/test/support/qa-runtime-mediakit-depth.mts`、`apps/web/test/depth-calibration.spec.mts`、`apps/web/test/depth-mediakit.test.mts`。
+- 证据：本文件与 `mp-depth/01-single-frame-calibration.png`。
+
+## 验证结果
+
+- 静态检查：`pnpm fix <本轮 12 个 TS/TSX 文件>` 触发的工作区检查通过，JS/TS 4423 个、Python 33 个、TS 7.0.2；Oxlint `--type-aware`、Oxfmt、Ruff、ty、Import Linter 均通过。
+- Python 自检：`.venv/bin/python -I -B apps/api/src/depth-flow.py --check` 通过；实际深度帧解码、光流和轨迹由 `depth-video-work.test.mts` 端到端执行。
+- 类型与构建：`pnpm --filter @optisensus/database build`、`pnpm --filter @optisensus/api typecheck`、`pnpm --filter @optisensus/api build`、`pnpm --filter @optisensus/web typecheck`、`pnpm --filter @optisensus/web build` 全部通过。
+- API 定向：下列 10 个文件按顺序通过：`depth-domain`、`depth-mediakit`、`depth-video-work`、`depth-media-recovery`、`depth-http`、`depth-http-failures`、`depth-http-auth`、`models-depth`、`models-depth-async`、`remake-plan-domain`；后续 guard 扩展复跑 `remake-plan-domain` 通过。
+- API 结算补充：`depth-artifact-http`、`depth-artifact-download-http`、`depth-outbox-worker`、`depth-hold-recovery` 与上述 `remake-plan-domain` 共 5 个文件通过，覆盖并发结算、取消后迟到结算、持有恢复、跨项目访问与受控版本读取。
+- MP-005 双仓回环：以当前工作树 `.venv/bin/python` 执行 `qa-runtime-mediakit.test.mts` 通过；确认 90 帧回环经统一网关完成授权撤销、提交、查单、幂等重放、产物归档与结算，供应商任务和预算预留均为 4 笔，5401 帧返回 `INVALID_DEPTH_REQUEST`，没有第 5 笔送单或扣费。
+- Web 浏览器：`depth-calibration.spec.mts`、`depth-precision.spec.mts`、`ic-016-depth.spec.mts`、`ic-016-depth-guards.spec.mts` 首次 35/35 通过；文案修正后复跑 `depth-calibration.spec.mts` 6/6 通过。覆盖 IC-016、IC-015、只读、取消、超时、错序、缺帧和能力阻断。
+- Web 流式定向：`depth-video-proxy-stream.test.mts` 与 `w7-depth-client-stream.test.mts` 通过。
+
+## 验收覆盖
+
+- **帧边界：**逐项循环 1～5400 帧请求解析与时间轴；另有 0、1、5399、5400、5401 边界断言。工作耗时 299 个原片时基单位得到 9 个工作帧，180000 得到 5400；0、5401 与超过 180 秒在业务边界拒绝。
+- **无轨迹语义：**显式深度复刻遇到全部无可靠前景轨迹时返回 `DEPTH_TRAJECTORY_INCOMPLETE`/`REMAKE_DEPTH_NO_TRACK`，不会静默变成普通复刻；部分镜头失败时保留原分镜，三镜结果 `29/29/0` 且末镜不写媒体关键帧。普通复刻未要求深度时仍可继续。
+- **双入口：**IC-016 画布与 IC-015 复刻均从深度入口提交；有效授权、项目角色、素材版本与档案版本在统一网关前校验，撤销或过期授权不送单。
+- **时间轴与供应商输出：**30 fps 工作视频保存原片 PTS；VFR、25/30/60 fps、B 帧、旋转与分片对照通过；4K 工作片缩至 `1440×810`；HEVC 灰度反相只在整体方向确认相反时应用，方向不明、错序、缺帧和纯色样片显式失败。720p 29/29/0 跟踪与移动相机补偿通过。
+- **统一网关与生命周期：**预算预留、有效授权、幂等提交、轮询/查单、取消与不支持取消、取消后迟到回执、过期读取授权、跨项目隔离、并发结算、受控版本归档和租约恢复均由本机模拟中台回环与 API 测试验证；业务未直连供应商。
+- **页面实测：**单帧样片可在 0 号帧完成近远点标定，界面显示 0/0 帧与“提交整片 1 帧”，提交体 `frameCount=1`。
+
+![单帧工作片校准实测](mp-depth/01-single-frame-calibration.png)
+
+## 首次失败与恢复
+
+1. 定向 API 首次因数据库生成客户端缺失失败；执行 `pnpm --filter @optisensus/database build` 后全部复跑通过。
+2. 双仓回环首次默认使用系统 `python3`，缺少 OpenCV；在工作树离线执行 `uv sync --locked --offline` 后设置 `OPTISENSUS_DEPTH_PYTHON=$PWD/.venv/bin/python`，回环通过。
+3. 复核发现多帧提示误写“至少选择一个校准帧”，与两个不同帧校验不一致；修正文案并把手动 `push` guard 纳入断言后，静态检查、浏览器用例和 API 用例复跑通过。
+4. 浏览器回归曾重写既有 IC-016 截图；已全部恢复到 HEAD，未纳入本票改动。
+
+## 外部阻塞与签收
+
+- 真实火山 MediaKit 同版实测未执行：本机没有获准使用的真实测试凭据，且本轮禁止真实外联、付费和访问远端环境。因此真实服务能力、HEVC 灰度方向与量化精度、720p 真实轨迹、真实结果链接过期、取消行为、配额和实际结算均未宣称通过。
+- 供应商计费预算、地域与出域、许可、保留和删除条件需由采购/合规与账号负责人确认；获准后才能用合成短片做最小真实调用并保存脱敏回执。
+- 离线与模拟范围内没有剩余代码或测试阻塞；因以上外部项未闭环，MP-DEPTH 保持未签收。

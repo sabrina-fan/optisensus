@@ -374,7 +374,13 @@ test('IC-015 显式深度分析恢复时不可用旧快照伪造已应用或继�
       return { analysisId: 'unexpected', status: 'pending' }
     },
   })
-  const result = (requireDepth: boolean, applied: boolean, jobId = 'depth_1', keyCount = 0) =>
+  const result = (
+    requireDepth: boolean,
+    applied: boolean,
+    jobId = 'depth_1',
+    keyCount = 0,
+    shot: Partial<RemakeShot> = {},
+  ) =>
     service.analyzeReference({
       requireDepth,
       depthJobId: 'depth_1',
@@ -397,6 +403,7 @@ test('IC-015 显式深度分析恢复时不可用旧快照伪造已应用或继�
                 camera: keyCount ? 'follow' : 'fixed',
                 amount: 100,
                 mediaKeys: keyCount ? Array.from({ length: keyCount }, (_, i) => [i, 0, 0, 1, 0]) : null,
+                ...shot,
               }),
             ],
             depth: { jobId, trackedFrames: keyCount, cameraCompensated: true, applied },
@@ -408,6 +415,14 @@ test('IC-015 显式深度分析恢复时不可用旧快照伪造已应用或继�
     })
   for (const applied of [true, false]) {
     await assert.rejects(result(true, applied), { code: 'REMAKE_DEPTH_NO_TRACK' })
+  }
+  await assert.rejects(result(true, false, 'depth_1', 7), { code: 'REMAKE_DEPTH_NO_TRACK' })
+  for (const shot of [
+    { camera: 'fixed' as const },
+    { camera: 'push' as const },
+    { camera: 'follow' as const, amount: 0 },
+  ]) {
+    await assert.rejects(result(true, true, 'depth_1', 7, shot), { code: 'REMAKE_DEPTH_NO_TRACK' })
   }
   assert.equal(submitted, 0)
   await assert.rejects(result(true, true, 'depth_other', 7), { code: 'REMAKE_DEPTH_MISMATCH' })

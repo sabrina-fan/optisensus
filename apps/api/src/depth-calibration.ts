@@ -6,7 +6,7 @@ export type Calibration = {
 }
 
 function invalid(): never {
-  return depthFail('INVALID_DEPTH_REQUEST', '请按工作帧提供至少两个已知远近点对和有序切点', 400)
+  return depthFail('INVALID_DEPTH_REQUEST', '请按工作帧提供已知远近点对和有序切点', 400)
 }
 
 function point(value: unknown): value is number[] {
@@ -30,7 +30,10 @@ function ordered(frames: unknown[], minimum: number): frames is number[] {
   })
 }
 
-export function videoCalibration(parameters: Record<string, unknown>): Calibration | undefined {
+export function videoCalibration(
+  parameters: Record<string, unknown>,
+  frameCount = 5400,
+): Calibration | undefined {
   if (!Object.hasOwn(parameters, 'videoDepth')) return undefined
   const value = parameters.videoDepth
   if (
@@ -40,7 +43,7 @@ export function videoCalibration(parameters: Record<string, unknown>): Calibrati
     Object.keys(value).some((key) => key !== 'calibration' && key !== 'cuts') ||
     !('calibration' in value) ||
     !Array.isArray(value.calibration) ||
-    value.calibration.length < 2 ||
+    value.calibration.length < (frameCount === 1 ? 1 : 2) ||
     value.calibration.length > 5400
   )
     invalid()
@@ -61,6 +64,7 @@ export function videoCalibration(parameters: Record<string, unknown>): Calibrati
     return { frame: item.frame, near: item.near, far: item.far }
   })
   if (
+    calibration.some((item) => item.frame < 0 || item.frame >= frameCount) ||
     !ordered(
       calibration.map((item) => item.frame),
       0,

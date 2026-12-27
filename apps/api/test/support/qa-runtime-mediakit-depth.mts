@@ -74,6 +74,13 @@ export async function depthJob(r: Runtime, video: Video, size: number) {
   })
   assert.equal(conflict.status, 409)
   assert.equal((conflict.body as { code: string }).code, 'DEPTH_IDEMPOTENCY_CONFLICT')
+  const overLimit = await r.ctx.client.request(path, {
+    method: 'POST',
+    cookie,
+    body: { ...body, idempotencyKey: 'mk-depth-over-limit', frameCount: 5401 },
+  })
+  assert.equal(overLimit.status, 400)
+  assert.equal((overLimit.body as { code: string }).code, 'INVALID_DEPTH_REQUEST')
   const bytes = await fetch(r.business + route + '/video', {
     headers: { cookie },
     redirect: 'error',

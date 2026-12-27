@@ -67,12 +67,14 @@ test('工作时钟按源时基向上取帧，竖片偶数缩放，拒绝不完�
     sourceHeight: 1920,
   })
   assert.equal(workClock({ ...info, durationPts: 180000 }).frames, 5400)
+  assert.equal(workClock({ ...info, durationPts: 299 }).frames, 9)
+  assert.equal(workClock({ ...info, durationPts: 1 }).frames, 1)
   for (const change of [
     { rotation: 90 },
     { firstPts: 1 },
     { endConfirmed: false },
     { durationPts: 180001 },
-    { durationPts: 299 },
+    { durationPts: 0 },
     { timeBaseDenominator: 0 },
   ])
     assert.throws(() => workClock({ ...info, ...change }))
@@ -83,6 +85,10 @@ test('同帧近远点重合或缺项不能送单，未选切点不传空数组',
   assert.equal(calibrationOf([mark, mark], []), null)
   assert.equal(calibrationOf([mark, { frame: 2 }], []), null)
   assert.equal(calibrationOf([mark, { frame: 1, near: mark.near, far: mark.near }], []), null)
+  assert.equal(calibrationOf([mark], [], 2), null)
+  assert.deepEqual(calibrationOf([{ ...mark, frame: 0 }], [], 1), {
+    calibration: [{ ...pair, frame: 0 }],
+  })
   assert.deepEqual(calibrationOf([mark, { ...mark, frame: 1 }], []), {
     calibration: [{ ...pair, frame: 1 }, pair],
   })
