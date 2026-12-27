@@ -21,6 +21,7 @@ export async function captureThemes(page: Page, target: Locator, name: string, f
         firstScreen || (name === 'editor' && width === 1440),
       )
       await expect(target).toBeInViewport()
+      if (name === 'after/editor') await assertCutRoomVisible(page)
       await page.screenshot({ path: '../../.cache/ui005/' + name + '-' + colorScheme + '-' + width + '.png' })
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       expect.soft(overflow, name + ' ' + colorScheme + ' ' + width).toBeLessThanOrEqual(0)
@@ -80,11 +81,6 @@ export async function captureEntry(page: Page, name: string) {
 
 export async function checkCutRoom(page: Page) {
   await captureEntry(page, 'editor')
-  const stage = page.getByTestId('editor-preview-stage')
-  const track = page.getByRole('region', { name: '工程时间轴' })
-  for (const el of [stage, track, page.getByRole('button', { name: '插入 首秒替换图' })]) {
-    await expect.soft(el).toBeInViewport({ ratio: 0.99, timeout: 1000 })
-  }
   const media = page.getByRole('button', { name: '插入 首秒替换图' }).locator('img')
   await expect
     .poll(
@@ -126,4 +122,23 @@ export async function checkInterrupt(page: Page) {
   await handoff.getByRole('link', { name: '返回剪辑台' }).press('Enter')
   await expect(page.getByRole('navigation', { name: '工程交付' })).toBeFocused()
   await expect(cursor).toHaveValue(frame)
+}
+
+async function assertCutRoomVisible(page: Page) {
+  const stage = page.getByTestId('editor-preview-stage')
+  const video = page.getByTestId('editor-preview-video')
+  await expect
+    .poll(() =>
+      video.evaluate(
+        (el) =>
+          el instanceof HTMLVideoElement &&
+          el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+          !el.seeking,
+      ),
+    )
+    .toBe(true)
+  const track = page.getByRole('region', { name: '工程时间轴' })
+  for (const el of [stage, track, page.getByRole('button', { name: '插入 首秒替换图' })]) {
+    await expect.soft(el).toBeInViewport({ ratio: 0.99, timeout: 1000 })
+  }
 }

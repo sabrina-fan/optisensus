@@ -130,12 +130,43 @@
   .monitor {
     flex: none;
   }
+  .desk > :global(.os-panel)[data-side='left'] {
+    flex-direction: row;
+    align-items: center;
+  }
+  .desk > :global(.os-panel)[data-side='left'] > header {
+    flex-direction: column;
+    flex: none;
+    gap: 4px;
+    font-size: 0.75rem;
+  }
+  .desk > :global(.os-panel)[data-side='left'] strong {
+    margin: 0;
+  }
+  .desk > :global(.os-panel)[data-side='left'] :global(.os-panel-content) {
+    min-width: 0;
+    flex: 1;
+    padding: 5px 10px 5px 4px;
+    max-height: 7rem;
+  }
+  .monitor,
+  .desk,
+  .workspace {
+    gap: 0.4rem;
+  }
   .screen {
     flex: none;
-    height: clamp(220px, 45dvh, 470px);
+    height: clamp(220px, 38dvh, 400px);
   }
 }
-
+@container (max-width: 530px) {
+  .screen {
+    height: clamp(180px, 24dvh, 360px);
+  }
+  .info {
+    gap: 0.25rem;
+  }
+}
 .saved {
   color: var(--os-color-success);
   margin-right: auto;

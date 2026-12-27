@@ -155,13 +155,42 @@
 @container (max-width:880px) {
   .assets {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(108px, 100%), 1fr));
+    gap: 4px;
   }
   .assets small {
     grid-column: 1/-1;
   }
   .assets button {
-    max-width: 11rem;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    line-height: 1.25;
+    font-size: 0.75rem;
+  }
+  .assets button > span:first-child {
+    width: 42%;
+    flex: none;
+    aspect-ratio: 1;
+    max-width: 3.25rem;
+  }
+  .assets button > span:last-child {
+    padding: 0;
+  }
+  .timeline {
+    padding: 0.35rem;
+    gap: 0;
+  }
+  .track,
+  .audio {
+    padding-block: 2px;
+  }
+  .track span {
+    line-height: 24px;
+  }
+  .bar {
+    gap: 4px;
   }
 }
 

@@ -136,3 +136,19 @@
     margin-block-start: -1.4rem;
   }
 }
+@container (max-width:530px) {
+  .entry[data-mode='cut'] .header {
+    gap: 0.35rem;
+    padding-bottom: 0.4rem;
+  }
+  .entry[data-mode='cut'] .header :is(a, button) {
+    padding: 0.45rem 0.55rem;
+    font-size: 0.76rem;
+  }
+  .entry[data-mode='cut'] .title small {
+    letter-spacing: normal;
+  }
+  .entry[data-mode='cut'] .title h1 {
+    font-size: 1.18rem;
+  }
+}
