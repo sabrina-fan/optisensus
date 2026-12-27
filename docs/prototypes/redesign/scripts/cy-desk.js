@@ -1,6 +1,6 @@
 CyStudio.desk = (function () {
   'use strict'
-  const { ico, esc, waves, $, $$, closeSheet, toast, sheet, filePick, checkBox, report } = OS
+  const { ico, esc, waves, $, $$, closeSheet, toast, sheet, filePick, checkBox, report, info } = OS
   const { swapCut, editState, state, POS, tempFiles, trackNo, player, trackLength } = CyStudio
 
   function editDeskPage() {
@@ -55,7 +55,7 @@ CyStudio.desk = (function () {
   }
 
   function previewTrack(host, t) {
-    host.replaceChildren()
+    host.querySelector(':scope > img, :scope > video')?.remove()
     host.style.filter = ''
     host.style.backgroundImage = ''
     const focus = `${t.x ?? 50}% ${t.y ?? 50}%`
@@ -73,7 +73,7 @@ CyStudio.desk = (function () {
           media.currentTime = t.start || 0
         }
       }
-      host.append(media)
+      host.prepend(media)
     } else if (t.name) host.style.filter = `hue-rotate(${(t.name.length % 5 + 1) * 22}deg)`
     host.style.backgroundPosition = focus
     host.style.transformOrigin = focus
@@ -280,7 +280,8 @@ CyStudio.desk = (function () {
       $('#focusXVal', dlg).textContent = t.x + '%'
       $('#focusYVal', dlg).textContent = t.y + '%'
       panel.style.backgroundPosition = `${t.x}% ${t.y}%`
-      if (panel.firstChild) panel.firstChild.style.objectPosition = `${t.x}% ${t.y}%`
+      const media = panel.querySelector('img, video')
+      if (media) media.style.objectPosition = `${t.x}% ${t.y}%`
     }
     $('#focusX', dlg).addEventListener('input', focus)
     $('#focusY', dlg).addEventListener('input', focus)
