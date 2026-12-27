@@ -17,7 +17,7 @@ export type Point = CanvasNode['position']
 export type View = CanvasDocument['viewport']
 export type Graph = Pick<CanvasDocument, 'nodes' | 'edges'>
 export type Snapshot = Graph & { selection: string[] }
-export const id = () => crypto.randomUUID()
+const id = () => crypto.randomUUID()
 export function createNode(type: Kind, position: Point): CanvasNode {
   return {
     id: id(),

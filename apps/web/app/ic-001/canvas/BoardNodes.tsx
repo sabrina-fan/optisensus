@@ -1,5 +1,5 @@
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
-import { curve, kinds, portPoint, type Kind } from './board-model.ts'
+import { removeNodes, curve, kinds, portPoint, type Kind } from './board-model.ts'
 import type { Board } from './use-board.ts'
 import styles from './Board.module.css'
 
@@ -71,7 +71,10 @@ export function Nodes({ b, nodes, edit }: Props) {
         }}
         onDoubleClick={() => edit(node.id)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && e.target === e.currentTarget) edit(node.id)
+          if (e.key === 'Enter' && e.target === e.currentTarget) {
+            e.preventDefault()
+            edit(node.id)
+          }
         }}
       >
         <header>
@@ -103,7 +106,6 @@ export function Nodes({ b, nodes, edit }: Props) {
   })
 }
 
-import { removeNodes } from './board-model.ts'
 function removeOne(b: Board, id: string) {
   return removeNodes({ ...b.current, selection: [id] })
 }

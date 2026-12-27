@@ -6,15 +6,9 @@ import styles from './CanvasArchive.module.css'
 export function CanvasArchiveHeader() {
   return (
     <header className={styles.header}>
-      <p className={styles.eyebrow}>IC-001 · 无限画布</p>
+      <p className={styles.eyebrow}>无限画布</p>
       <h1>我的画布</h1>
-      <p className={styles.lede}>
-        新建画布，或从 ZIP 恢复已有创作。
-        <a href="/ic-010/assistant-lab" data-testid="canvas-assistant-link">
-          {' '}
-          打开画布助手
-        </a>
-      </p>
+      <p className={styles.lede}>新建画布，或从 ZIP 恢复已有创作。</p>
     </header>
   )
 }

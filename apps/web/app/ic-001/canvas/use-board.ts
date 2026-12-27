@@ -12,7 +12,7 @@ import {
   type Snapshot,
 } from './board-model.ts'
 
-export type Link = { node: string; port: string; point: Point }
+type Link = { node: string; port: string; point: Point }
 type Edit = { past: Snapshot[]; current: Snapshot; future: Snapshot[] }
 function useHistory(initial: Snapshot, locked: boolean) {
   const [edit, set] = useState<Edit>({ past: [], current: initial, future: [] })
@@ -47,7 +47,9 @@ function useHistory(initial: Snapshot, locked: boolean) {
   }
   return { surface, current, commit, select, travel, canUndo: !!past.length, canRedo: !!future.length }
 }
-export function useBoard(doc: CanvasDocument, locked: boolean) {
+export function useBoard(source: CanvasDocument, locked: boolean) {
+  // Remounts on project or version change. A same-version refresh is not a user edit.
+  const [doc] = useState(source)
   const history = useHistory({ nodes: doc.nodes, edges: doc.edges, selection: [] }, locked)
   const { current, commit, surface } = history
   const [view, setView] = useState(doc.viewport)

@@ -1,11 +1,25 @@
+import { useState, useEffect } from 'react'
 import { bounds } from './board-model.ts'
 import type { Board } from './use-board.ts'
 import styles from './Board.module.css'
 
+function useSize(b: Board) {
+  const [size, update] = useState(b.size)
+  const surface = b.surface
+  useEffect(() => {
+    const element = surface.current
+    if (!element) return
+    const observer = new ResizeObserver(() => update({ x: element.clientWidth, y: element.clientHeight }))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [surface])
+  return size
+}
 export function BoardMap({ b }: { b: Board }) {
+  const size = useSize(b)
   const { x, y, k } = b.view
-  const w = b.size().x / k,
-    h = b.size().y / k
+  const w = size.x / k,
+    h = size.y / k
   const area = bounds(b.current.nodes)
   const left = Math.min(-x / k, area.left),
     top = Math.min(-y / k, area.top)

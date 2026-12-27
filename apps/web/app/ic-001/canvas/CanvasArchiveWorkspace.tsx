@@ -1,5 +1,7 @@
 'use client'
 
+import { AppShell } from '@optisensus/ui'
+import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { useState } from 'react'
 import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
@@ -89,22 +91,24 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
   const [dirty, changed] = useState(false)
   const active = controller.collection.canvas
   return (
-    <main
-      className={styles.page}
-      data-testid="canvas-archive-workbench"
-      data-workspace-id={workspaceId}
-      data-can-write={String(controller.canWrite)}
-    >
-      {active && (
-        <CanvasBoard
-          key={active.id + ':' + active.version}
-          canvas={active}
-          state={controller}
-          changed={changed}
-        />
-      )}
-      <CanvasLibrary {...props} dirty={dirty} />
-    </main>
+    <AppShell brand={WORKBENCH_BRAND} offlineCopy={SHELL_OFFLINE_COPY} mainClassName={styles.shell}>
+      <div
+        className={styles.page}
+        data-testid="canvas-archive-workbench"
+        data-workspace-id={workspaceId}
+        data-can-write={String(controller.canWrite)}
+      >
+        {active && (
+          <CanvasBoard
+            key={active.id + ':' + active.version}
+            canvas={active}
+            state={controller}
+            changed={changed}
+          />
+        )}
+        <CanvasLibrary {...props} dirty={dirty} />
+      </div>
+    </AppShell>
   )
 }
 

@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { ThemeToggle } from '@optisensus/ui'
+import { useEffect, useRef, useState } from 'react'
+import { BoardAssistant } from './BoardAssistant.tsx'
 import { screenToWorld, zoomViewportAt } from '../../ic-002/canvas-lab/viewport.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
@@ -16,9 +16,10 @@ import styles from './Board.module.css'
 type Props = { canvas: CanvasProject; state: CanvasWorkspaceController }
 type Gestures = ReturnType<typeof useGestures>
 function Zoom({ b }: { b: Board }) {
-  const size = b.size()
-  const zoom = (factor: number) =>
+  const zoom = (factor: number) => {
+    const size = b.size()
     b.setView((v) => zoomViewportAt(v, { x: size.x / 2, y: size.y / 2 }, v.k * factor))
+  }
   return (
     <div className={styles.zoom}>
       <span>
@@ -31,7 +32,7 @@ function Zoom({ b }: { b: Board }) {
       <button type="button" aria-label="放大画布" onClick={() => zoom(1.25)}>
         +
       </button>
-      <button onClick={() => b.setView(frame(b.current.nodes, size))}>适应</button>
+      <button onClick={() => b.setView(frame(b.current.nodes, b.size()))}>适应</button>
     </div>
   )
 }
@@ -173,41 +174,47 @@ function Surface({ b, edit }: { b: Board; edit: (id: string) => void }) {
 }
 
 function Bar({ b, state, canvas }: { b: Board } & Props) {
-  const [links, show] = useState(false)
-  const workspace = state.collection.workspaceId
+  const { links, assistant, tools, trigger, show, open, dismiss } = usePanels()
   return (
     <>
       <div className={styles.bar}>
-        <button onClick={() => document.getElementById('canvas-library')?.scrollIntoView()}>画布库</button>
+        <button
+          disabled={state.canWrite && b.dirty}
+          title={b.dirty ? '请先保存画布' : undefined}
+          onClick={() => document.getElementById('canvas-library')?.scrollIntoView()}
+        >
+          画布库
+        </button>
         <strong>{canvas.name}</strong>
-        <button aria-expanded={links} onClick={() => show(!links)}>
+        <button
+          ref={tools}
+          aria-expanded={links}
+          onClick={() => {
+            show(!links)
+            open(false)
+          }}
+        >
           创作工具
         </button>
-        <a
-          href={'/ic-010/assistant-lab?workspaceId=' + encodeURIComponent(workspace)}
-          onClick={() => sessionStorage.setItem('ica-canvas:' + workspace, canvas.id)}
+        <button
+          ref={trigger}
+          aria-expanded={assistant}
+          data-testid="canvas-assistant-link"
+          onClick={() => {
+            open(!assistant)
+            show(false)
+          }}
         >
           画布助手
-        </a>
-        <button onClick={() => document.getElementById('canvas-project-tools')?.scrollIntoView()}>
+        </button>
+        <button
+          disabled={state.canWrite && b.dirty}
+          title={b.dirty ? '请先保存画布' : undefined}
+          onClick={() => document.getElementById('canvas-project-tools')?.scrollIntoView()}
+        >
           节点工具
         </button>
-        <select
-          aria-label="画布背景"
-          data-testid="board-background"
-          disabled={b.locked}
-          value={b.background}
-          onChange={(e) =>
-            b.setBackground(
-              e.target.value === 'blank' ? 'blank' : e.target.value === 'dots' ? 'dots' : 'lines',
-            )
-          }
-        >
-          <option value="dots">点阵</option>
-          <option value="lines">网格</option>
-          <option value="blank">纯色</option>
-        </select>
-        <ThemeToggle />
+        <Background b={b} />
         <button
           className={styles.primary}
           disabled={b.locked || !b.dirty}
@@ -217,6 +224,7 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
         </button>
       </div>
       {links && <CreativeLinks state={state} />}
+      {assistant && <BoardAssistant state={state} canvas={canvas} dirty={b.dirty} close={dismiss} />}
     </>
   )
 }
@@ -225,7 +233,7 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
   const b = useBoard(canvas.document, !state.canWrite || state.busy !== null)
   const [id, edit] = useState('')
   const node = b.current.nodes.find((n) => n.id === id)
-  const { dirty } = b
+  const dirty = state.canWrite && b.dirty
   useEffect(() => {
     changed(dirty)
     if (!dirty) return
@@ -248,5 +256,46 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
       </footer>
       {node && <BoardInspector node={node} b={b} close={() => edit('')} />}
     </section>
+  )
+}
+
+function usePanels() {
+  const [links, show] = useState(false)
+  const [assistant, open] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const tools = useRef<HTMLButtonElement>(null)
+  function dismiss() {
+    if (assistant) trigger.current?.focus()
+    if (links) tools.current?.focus()
+    open(false)
+    show(false)
+  }
+  useEffect(() => {
+    if (!assistant && !links) return
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dismiss()
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  })
+
+  return { links, assistant, tools, trigger, show, open, dismiss }
+}
+
+function Background({ b }: { b: Board }) {
+  return (
+    <select
+      aria-label="画布背景"
+      data-testid="board-background"
+      disabled={b.locked}
+      value={b.background}
+      onChange={(e) =>
+        b.setBackground(e.target.value === 'blank' ? 'blank' : e.target.value === 'dots' ? 'dots' : 'lines')
+      }
+    >
+      <option value="dots">点阵</option>
+      <option value="lines">网格</option>
+      <option value="blank">纯色</option>
+    </select>
   )
 }

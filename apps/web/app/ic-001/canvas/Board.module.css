@@ -421,3 +421,45 @@
       box-shadow var(--os-motion-fast, 130ms);
   }
 }
+.surface {
+  height: calc(100svh - var(--os-topbar-height) - 100px);
+}
+@media (max-width: 800px) {
+  .surface {
+    height: calc(100svh - var(--os-topbar-height) - 176px);
+  }
+}
+.assistant {
+  position: absolute;
+  right: 8px;
+  top: 64px;
+  z-index: 4;
+  max-width: calc(100% - 16px);
+  box-shadow: var(--lift);
+  border-radius: 16px;
+}
+.assistant > section {
+  max-height: calc(100svh - 165px);
+}
+.assistant :is(section, fieldset, div, select, input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.assistant :is(section, fieldset, article, textarea, select, input, pre) {
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  border-color: var(--os-color-border);
+}
+.assistant :is(p, h2, h3, span, label, summary, li) {
+  color: var(--os-color-text);
+}
+.assistant button {
+  white-space: normal;
+  border: var(--line);
+}
+@media (max-width: 800px) {
+  .assistant {
+    top: 104px;
+  }
+}
