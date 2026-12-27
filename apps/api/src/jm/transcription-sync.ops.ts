@@ -61,6 +61,26 @@ async function markEmptyFailure(
   })
 }
 
+function sparseSpeech(sentence: TimelineInput['sentences'][number], text: string): boolean {
+  if (sentence.beginMs === null || sentence.endMs === null) return false
+  // 原版按句首、句尾各自保留两位秒数后判断语音密度。
+  const span = Number((sentence.endMs / 1000).toFixed(2)) - Number((sentence.beginMs / 1000).toFixed(2))
+  if (span < 12) return false
+  const spoken = text.match(/[\u4e00-\u9fffA-Za-z0-9]/gu)?.length ?? 0
+  return spoken < span
+}
+
+function transcriptionQualityIssues(timeline: TimelineInput): string[] {
+  const issues = new Set<string>()
+  for (const sentence of timeline.sentences) {
+    const text = sentence.simplifiedText || sentence.text
+    if (text.includes('\uFFFD')) issues.add('识别出现乱码')
+    if ((text.match(/[﹔﹕]/gu)?.length ?? 0) >= 3) issues.add('识别出现成串异常标点')
+    if (sparseSpeech(sentence, text)) issues.add('长音频只识别出少量文字，可能漏词')
+  }
+  return [...issues]
+}
+
 async function completeFromTimeline(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -68,6 +88,14 @@ async function completeFromTimeline(
 ): Promise<JmTranscriptionRecord> {
   const { row, taskSpeed, view, now } = request
   if (!view.timeline) return markEmptyFailure(deps, context, row, now)
+  const issues = transcriptionQualityIssues(view.timeline)
+  if (issues.length > 0) {
+    return failTranscription(deps, context, row, {
+      code: 'JM_TRANSCRIPTION_QUALITY',
+      message: issues.join('、') + '，请重试识别或回听校对',
+      now,
+    })
+  }
   const backupHex = randomBytes(3).toString('hex')
   let outcome: ReturnType<typeof buildTranscriptionOutcome>
   try {

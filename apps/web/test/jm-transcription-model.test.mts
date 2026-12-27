@@ -2,115 +2,28 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   buildTranscribePayload,
+  defaultTranscriptionMode,
   formatByteSize,
   formatClockSeconds,
   formatMsClock,
   isActiveTranscriptionStatus,
   keywordCounts,
+  keywordMappingTargets,
   normalizeKeywords,
   parseTranscribeModelOption,
   progressStepIndex,
   segmentListenWindow,
   speechEditableFields,
+  transcriptionModeError,
+  transcriptionModes,
   transcriptionStatusLabel,
 } from '../lib/jm-transcription-form.ts'
 import {
-  parseBenchmarkCompleteEnvelope,
-  parsePunctuationPreviewEnvelope,
-  parseReadGrantEnvelope,
-  parseTranscriptionEnvelope,
-  parseTranscriptionStateEnvelope,
-  parseUploadTicketEnvelope,
-} from '../lib/jm-transcription-parse.ts'
-import type { ModelCapability } from '../lib/model-settings-model.ts'
-
-const FIELDS = {
-  language: { type: 'string' as const, required: false, default: 'zh' },
-  transcribeModel: { type: 'enum' as const, required: false, enum: ['small', 'medium'] },
-  keywords: { type: 'string' as const, required: false },
-}
-
-function speechProfile(overrides: Partial<ModelCapability> = {}): ModelCapability {
-  return {
-    profileKey: 'speech-primary',
-    purpose: 'speech.transcribe',
-    displayName: '合成语音转写模型',
-    provider: 'http',
-    modelId: 'synthetic-speech-v1',
-    capabilities: ['speech.transcribe'],
-    configVersion: 1,
-    parameters: FIELDS,
-    rateLimit: null,
-    available: true,
-    unavailableReason: null,
-    authorization: { state: 'active', authorized: true, expiresAt: null },
-    ...overrides,
-  } as ModelCapability
-}
-
-function sampleSegment(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    index: 0,
-    text: '今天天气很好，我们一起去公园散步。',
-    rawText: '今天天氣很好,我們一起去公園散步。',
-    beginMs: 0,
-    endMs: 4280,
-    needsReview: true,
-    reasons: ['部分词语把握较低'],
-    uncertainWords: ['公园'],
-    timingGap: false,
-    timingReason: null,
-    ...overrides,
-  }
-}
-
-function sampleTranscription(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    status: 'succeeded',
-    transcriptionId: 'spc_sim_1',
-    profileKey: 'speech-primary',
-    parameters: { language: 'zh' },
-    transcribeModel: 'medium',
-    keywords: '合成词',
-    progress: {
-      stage: 'complete',
-      message: 'complete',
-      startedAt: '2026-12-24T10:00:00.000Z',
-      stageStartedAt: '2026-12-24T10:00:00.000Z',
-      advancedAt: '2026-12-24T10:00:05.000Z',
-      updatedAt: '2026-12-24T10:00:05.000Z',
-      processedSeconds: 10,
-      totalSeconds: 10,
-      percent: 100,
-    },
-    originalText: '今天天气很好，我们一起去公园散步。今天天气很好，我们一起去公园散步。',
-    rawText: '今天天氣很好,我們一起去公園散步。\n今天天氣很好,我們一起去公園散步。',
-    beforePunctuation: '今天天气很好,我们一起去公园散步。今天天气很好,我们一起去公园散步。',
-    segments: [sampleSegment(), sampleSegment({ index: 1, beginMs: 5760, endMs: 9720 })],
-    punctuationChanges: [{ position: 6, from: ',', to: '，', startMs: 0, endMs: 2400, reason: '标点规范化' }],
-    timelineSummary: {
-      schemaVersion: '1.0',
-      sentenceCount: 2,
-      wordCount: 16,
-      gapCount: 0,
-      repeatedLinesPreserved: true,
-    },
-    reviewCount: 2,
-    note: '两遍台词均保留',
-    error: null,
-    backups: [
-      {
-        fileName: '重新识别前文案_20261224-100000_abcdef.txt',
-        text: '旧校订稿',
-        createdAt: '2026-12-24T10:00:00.000Z',
-      },
-    ],
-    createdAt: '2026-12-24T10:00:00.000Z',
-    updatedAt: '2026-12-24T10:00:05.000Z',
-    completedAt: '2026-12-24T10:00:05.000Z',
-    ...overrides,
-  }
-}
+  assertTranscriptionResponseParsing,
+  assertUploadGrantAndPreviewParsing,
+  FIELDS,
+  speechProfile,
+} from './support/jm-transcription-model-fixtures.mts'
 
 test('热词边界与归一：600 字 60 个通过，超限与控制字符拒绝', () => {
   assert.deepEqual(normalizeKeywords('甲, 乙\n甲；丙'), { ok: true, value: '甲，乙，丙' })
@@ -128,8 +41,91 @@ test('热词边界与归一：600 字 60 个通过，超限与控制字符拒绝
   assert.deepEqual(keywordCounts('  '), { chars: 0, count: 0 })
 })
 
-test('提交参数过滤专用字段，保留模式、热词与模型参数', () => {
+test('JM-004 模式列表、初选与提交同时遵守长度和枚举', () => {
+  for (const [limit, expected, initial] of [
+    [{ maxLength: 4 }, [], ''],
+    [{ maxLength: 5 }, ['small'], 'small'],
+    [{ minLength: 6 }, ['medium'], 'medium'],
+  ] as const) {
+    for (const field of [FIELDS.transcribeModel, { type: 'string' as const, required: false }]) {
+      const parameters = { transcribeModel: { ...field, ...limit } }
+      assert.deepEqual(transcriptionModes(parameters), expected)
+      assert.equal(defaultTranscriptionMode(parameters), initial)
+      const result = buildTranscribePayload({
+        profile: speechProfile({ parameters }),
+        values: {},
+        transcribeModel: initial,
+        keywords: '',
+      })
+      assert.equal(result.ok, initial !== '')
+    }
+  }
+  const incompatible = { transcribeModel: { ...FIELDS.transcribeModel, enum: ['small'], minLength: 6 } }
+  assert.deepEqual(transcriptionModes(incompatible), [])
+  assert.equal(defaultTranscriptionMode(incompatible), '')
+})
+
+test('热词专用字段不重复出现在普通参数中', () => {
   assert.deepEqual(speechEditableFields(FIELDS), { language: FIELDS.language })
+  assert.deepEqual(
+    speechEditableFields({
+      ...FIELDS,
+      hints: { type: 'string', required: false },
+      prompt: { type: 'string', required: false },
+    }),
+    { language: FIELDS.language },
+  )
+  assert.deepEqual(keywordMappingTargets(FIELDS), ['keywords'])
+  assert.deepEqual(keywordMappingTargets({ hints: { type: 'string', required: false } }), ['hints'])
+  assert.deepEqual(
+    keywordMappingTargets({
+      prompt: { type: 'string', required: false },
+      hints: { type: 'string', required: false },
+    }),
+    ['prompt', 'hints'],
+  )
+})
+
+test('识别模式按档案枚举和长度校验', () => {
+  assert.deepEqual(transcriptionModes(FIELDS), ['small', 'medium'])
+  assert.equal(defaultTranscriptionMode(FIELDS), 'medium')
+  assert.deepEqual(
+    transcriptionModes({ transcribeModel: { type: 'enum', required: true, enum: ['small'] } }),
+    ['small'],
+  )
+  assert.equal(
+    defaultTranscriptionMode({ transcribeModel: { type: 'enum', required: true, enum: ['small'] } }),
+    'small',
+  )
+  assert.deepEqual(transcriptionModes({ language: FIELDS.language }), [])
+  assert.equal(defaultTranscriptionMode({ language: FIELDS.language }), 'medium')
+  assert.deepEqual(transcriptionModes({ transcribeModel: { type: 'enum', required: true } }), [
+    'small',
+    'medium',
+  ])
+  assert.equal(transcriptionModeError({ language: FIELDS.language }, 'medium'), null)
+  assert.match(transcriptionModeError({ language: FIELDS.language }, 'small') ?? '', /不支持识别模式 small/u)
+  assert.equal(
+    transcriptionModeError({ transcribeModel: { type: 'enum', required: true, enum: ['small'] } }, 'small'),
+    null,
+  )
+  assert.match(
+    transcriptionModeError(
+      { transcribeModel: { type: 'enum', required: true, enum: ['small'] } },
+      'medium',
+    ) ?? '',
+    /请选择档案允许的模式/u,
+  )
+  assert.match(
+    transcriptionModeError(
+      { transcribeModel: { type: 'string', required: false, maxLength: 4 } },
+      'medium',
+    ) ?? '',
+    /不能超过 4/u,
+  )
+})
+
+test('提交参数过滤专用字段，保留模式、热词与模型参数', () => {
   const result = buildTranscribePayload({
     profile: speechProfile(),
     values: { language: 'zh' },
@@ -163,6 +159,137 @@ test('提交参数过滤专用字段，保留模式、热词与模型参数', ()
   assert.equal(invalid.ok, false)
 })
 
+test('只声明语言的档案拒绝无法发送的模式和热词，支持 hints/prompt 的档案可提交', () => {
+  const languageOnly = speechProfile({ parameters: { language: FIELDS.language } })
+  const baseline = buildTranscribePayload({
+    profile: languageOnly,
+    values: { language: 'zh' },
+    transcribeModel: 'medium',
+    keywords: '',
+  })
+  assert.equal(baseline.ok, true)
+  const small = buildTranscribePayload({
+    profile: languageOnly,
+    values: { language: 'zh' },
+    transcribeModel: 'small',
+    keywords: '',
+  })
+  assert.equal(small.ok, false)
+  if (!small.ok) assert.match(small.message, /不支持识别模式 small/u)
+  const keywords = buildTranscribePayload({
+    profile: languageOnly,
+    values: { language: 'zh' },
+    transcribeModel: 'medium',
+    keywords: '合成词',
+  })
+  assert.equal(keywords.ok, false)
+  if (!keywords.ok) assert.match(keywords.message, /不支持热词/u)
+  for (const field of ['hints', 'prompt'] as const) {
+    const profile = speechProfile({
+      parameters: {
+        language: FIELDS.language,
+        [field]: { type: 'string', required: false },
+      },
+    })
+    assert.deepEqual(keywordMappingTargets(profile.parameters), [field])
+    const payload = buildTranscribePayload({
+      profile,
+      values: { language: 'zh' },
+      transcribeModel: 'medium',
+      keywords: '合成词',
+    })
+    assert.equal(payload.ok, true)
+  }
+})
+
+test('hints 映射按码点计算 400 上限', () => {
+  const hintsProfile = speechProfile({
+    parameters: {
+      language: FIELDS.language,
+      hints: { type: 'string', required: false, maxLength: 1000 },
+    },
+  })
+  const atBoundary = '𠀀'.repeat(207) + '词'.repeat(185)
+  assert.equal(atBoundary.length, 599)
+  assert.equal(Array.from(atBoundary).length, 392)
+  const hintsOk = buildTranscribePayload({
+    profile: hintsProfile,
+    values: { language: 'zh' },
+    transcribeModel: 'medium',
+    keywords: atBoundary,
+  })
+  assert.equal(hintsOk.ok, true)
+  const hintsTooLong = buildTranscribePayload({
+    profile: hintsProfile,
+    values: { language: 'zh' },
+    transcribeModel: 'medium',
+    keywords: atBoundary + '词',
+  })
+  assert.equal(hintsTooLong.ok, false)
+  if (!hintsTooLong.ok) assert.match(hintsTooLong.message, /400 码点/u)
+})
+
+test('prompt 映射遵守单条 400 码点上限，原始 keywords 保留 600 字边界', () => {
+  const promptProfile = speechProfile({
+    parameters: {
+      language: FIELDS.language,
+      prompt: { type: 'string', required: false, maxLength: 1000 },
+    },
+  })
+  const promptOk = buildTranscribePayload({
+    profile: promptProfile,
+    values: { language: 'zh' },
+    transcribeModel: 'medium',
+    keywords: '词'.repeat(378),
+  })
+  assert.equal(promptOk.ok, true)
+  const promptTooLong = buildTranscribePayload({
+    profile: promptProfile,
+    values: { language: 'zh' },
+    transcribeModel: 'medium',
+    keywords: '词'.repeat(379),
+  })
+  assert.equal(promptTooLong.ok, false)
+  if (!promptTooLong.ok) assert.match(promptTooLong.message, /400 码点/u)
+  const rawKeywords = buildTranscribePayload({
+    profile: speechProfile(),
+    values: { language: 'zh' },
+    transcribeModel: 'medium',
+    keywords: '词'.repeat(600),
+  })
+  assert.equal(rawKeywords.ok, true)
+})
+
+test('模式枚举显式限制与缺省值的提交行为', () => {
+  const unsupportedEnum = speechProfile({
+    parameters: {
+      language: FIELDS.language,
+      transcribeModel: { type: 'enum', required: false, enum: ['large'] },
+    },
+  })
+  const blocked = buildTranscribePayload({
+    profile: unsupportedEnum,
+    values: { language: 'zh' },
+    transcribeModel: 'medium',
+    keywords: '',
+  })
+  assert.equal(blocked.ok, false)
+  if (!blocked.ok) assert.match(blocked.message, /请选择档案允许的模式/u)
+  const enumWithoutValues = speechProfile({
+    parameters: {
+      language: FIELDS.language,
+      transcribeModel: { type: 'enum', required: false },
+    },
+  })
+  const allowed = buildTranscribePayload({
+    profile: enumWithoutValues,
+    values: { language: 'zh' },
+    transcribeModel: 'small',
+    keywords: '',
+  })
+  assert.equal(allowed.ok, true)
+})
+
 test('时间与进度辅助：时钟格式、回听窗口与阶段索引', () => {
   assert.equal(formatClockSeconds(0), '0:00')
   assert.equal(formatClockSeconds(9.99), '0:09')
@@ -186,102 +313,86 @@ test('时间与进度辅助：时钟格式、回听窗口与阶段索引', () =>
 })
 
 test('响应解析：保留两遍台词与全部校对字段，拒绝残缺或非法形状', () => {
-  const state = parseTranscriptionStateEnvelope({
-    status: 'ok',
-    transcription: sampleTranscription(),
-    benchmark: {
-      fileName: '合成10秒重复口播.mp4',
-      contentType: 'video/mp4',
-      byteSize: 40,
-      sha256: 'a'.repeat(64),
-      createdAt: '2026-12-24T10:00:00.000Z',
-      updatedAt: '2026-12-24T10:00:01.000Z',
-    },
-  })
-  assert.ok(state)
-  assert.equal(state.transcription?.originalText?.split('今天天气很好').length, 3)
-  assert.equal(state.transcription?.segments.length, 2)
-  assert.equal(state.transcription?.segments[1]?.beginMs, 5760)
-  assert.equal(state.transcription?.backups[0]?.fileName, '重新识别前文案_20261224-100000_abcdef.txt')
-  const envelope = parseTranscriptionEnvelope({ status: 'ok', transcription: sampleTranscription() })
-  assert.equal(envelope?.transcriptionId, 'spc_sim_1')
-  assert.equal(
-    parseTranscriptionEnvelope({ status: 'ok', transcription: sampleTranscription({ status: 'unknown' }) }),
-    undefined,
-  )
-  assert.equal(
-    parseTranscriptionEnvelope({ status: 'ok', transcription: sampleTranscription({ segments: 'bad' }) }),
-    undefined,
-  )
-  const invalidProgress = sampleTranscription({ progress: { stage: 'queued', message: 'x' } })
-  assert.equal(parseTranscriptionEnvelope({ status: 'ok', transcription: invalidProgress }), undefined)
-  assert.equal(parseTranscriptionStateEnvelope({ status: 'ok', benchmark: null }), undefined)
+  assertTranscriptionResponseParsing()
 })
 
-function assertUploadTicketParsing(): void {
-  const ticket = parseUploadTicketEnvelope({
-    status: 'ok',
-    upload: {
-      uploadId: 'upload-1',
-      fileName: 'sample.mp4',
-      contentType: 'video/mp4',
-      byteSize: 40,
-      partSizeBytes: 8,
-      partCount: 5,
-      uploadGrant: { url: 'http://127.0.0.1/put', method: 'PUT', expiresAt: '2026-12-24T10:00:00.000Z' },
-    },
-  })
-  assert.equal(ticket?.partCount, 5)
-  assert.equal(
-    parseUploadTicketEnvelope({
-      status: 'ok',
-      upload: { ...ticket, uploadGrant: { url: 'x', method: 'POST', expiresAt: 'y' } },
-    }),
-    undefined,
-  )
-}
-
 test('上传、回听授权与标点预览响应严格校验', () => {
-  assertUploadTicketParsing()
-  const benchmark = parseBenchmarkCompleteEnvelope({
-    status: 'ok',
-    benchmark: {
-      fileName: 'sample.mp4',
-      contentType: 'video/mp4',
-      byteSize: 40,
-      sha256: 'b'.repeat(64),
-      createdAt: '2026-12-24T10:00:00.000Z',
-      updatedAt: '2026-12-24T10:00:01.000Z',
+  assertUploadGrantAndPreviewParsing()
+})
+
+test('JM-004 扩展汉字按码点计数，映射后再检查供应商上限', () => {
+  const keywords = '𠀀'.repeat(600)
+  assert.deepEqual(keywordCounts(keywords), { chars: 600, count: 1 })
+  assert.deepEqual(normalizeKeywords(keywords), { ok: true, value: keywords })
+  assert.equal(normalizeKeywords(keywords + '甲').ok, false)
+  const profile = speechProfile({ parameters: { hints: { type: 'string', required: false } } })
+  const input = { profile, values: {}, transcribeModel: 'medium' }
+  assert.equal(buildTranscribePayload({ ...input, keywords: '𠀀'.repeat(392) }).ok, true)
+  assert.equal(buildTranscribePayload({ ...input, keywords: '𠀀'.repeat(393) }).ok, false)
+})
+
+test('JM-004 空热词检查档案默认 hints，用户输入覆盖默认值', () => {
+  for (const fallback of ['  ', '词'.repeat(401)]) {
+    const profile = speechProfile({
+      parameters: { hints: { type: 'string', required: false, default: fallback } },
+    })
+    const input = { profile, values: {}, transcribeModel: 'medium' }
+    assert.equal(buildTranscribePayload({ ...input, keywords: '' }).ok, false)
+    assert.equal(buildTranscribePayload({ ...input, keywords: '末字' }).ok, true)
+  }
+})
+
+test('百炼表单保留显式热词权重，专用词序去重且保留末字', () => {
+  const profile = speechProfile({
+    provider: 'bailian',
+    modelId: 'qwen-audio-3.0-asr-flash',
+    parameters: {
+      keywords: FIELDS.keywords,
+      prompt: { type: 'string', required: false },
+      hotwordWeight: { type: 'integer', required: false },
     },
   })
-  assert.equal(benchmark?.sha256, 'b'.repeat(64))
-  const grant = parseReadGrantEnvelope({
-    status: 'ok',
-    grant: {
-      url: 'http://127.0.0.1/object',
-      method: 'GET',
-      expiresAt: '2026-12-24T10:01:00.000Z',
-      purpose: 'preview',
-      versionId: 'ver-1',
+  const result = buildTranscribePayload({
+    profile,
+    values: { hotwordWeight: '3' },
+    transcribeModel: 'medium',
+    keywords: '合成词,末字、合成词',
+  })
+  assert.deepEqual(result, {
+    ok: true,
+    value: {
+      modelProfileKey: profile.profileKey,
+      modelParameters: { hotwordWeight: 3 },
+      keywords: '合成词，末字',
+      transcribeModel: 'medium',
     },
   })
-  assert.equal(grant?.purpose, 'preview')
-  assert.equal(parseReadGrantEnvelope({ status: 'ok', grant: { url: '' } }), undefined)
-  const preview = parsePunctuationPreviewEnvelope({
-    status: 'ok',
-    text: '今天天气很好，我们一起去公园散步。',
-    changed: true,
-    note: '已辅助补标点，仅调整标点、未改字词；请回听确认断句。',
-    changes: [{ position: 6, from: ',', to: '，', startMs: 0, endMs: null, reason: '标点规范化' }],
-  })
-  assert.equal(preview?.changed, true)
-  assert.equal(preview?.changes[0]?.to, '，')
-  const invalid = parsePunctuationPreviewEnvelope({
-    status: 'ok',
-    text: 1,
-    changed: true,
-    note: '',
-    changes: [],
-  })
-  assert.equal(invalid, undefined)
+})
+
+test('JM-004 百炼双提示合计 400 码点保留末字，402 码点阻止提交', () => {
+  const text = { type: 'string', required: false } as const
+  const profile = speechProfile({ provider: 'bailian', parameters: { hints: text, prompt: text } })
+  const input = { profile, values: {}, transcribeModel: 'medium' }
+  const keywords = '𠀀'.repeat(185)
+  const accepted = buildTranscribePayload({ ...input, keywords })
+  assert.ok(accepted.ok)
+  assert.equal(accepted.value.keywords, keywords)
+  const rejected = buildTranscribePayload({ ...input, keywords: keywords + '末' })
+  assert.ok(!rejected.ok)
+  assert.match(rejected.message, /百炼转写提示合计 402 码点，最多 400 码点/u)
+})
+
+test('百炼表单累计提示别名及默认值，显式输入覆盖默认值', () => {
+  const text = { type: 'string', required: false } as const
+  const parameters = { hints: text, prompt: text, input_text: { ...text, default: '000' }, inputText: text }
+  const profile = speechProfile({ provider: 'bailian', parameters })
+  const input = { profile, keywords: '𠀀'.repeat(183), transcribeModel: 'medium' }
+  const check = (values: Record<string, string>) => buildTranscribePayload({ ...input, values })
+  assert.equal(check({ inputText: '末' }).ok, true)
+  const over = check({ inputText: '末字' })
+  assert.ok(!over.ok)
+  assert.match(over.message, /合计 401 码点，最多 400 码点/u)
+  assert.equal(check({ inputText: '末字', input_text: '零' }).ok, true)
+  const generic = { ...input, profile: speechProfile({ parameters }) }
+  assert.ok(buildTranscribePayload({ ...generic, values: { inputText: '末字' } }).ok)
 })

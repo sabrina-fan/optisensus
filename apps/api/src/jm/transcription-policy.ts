@@ -1,7 +1,7 @@
 import { MP005_PATTERNS } from '../mp-005-contract-base.ts'
-import type { ModelParameterFieldView, ModelCapabilityView } from '../mp-005-views.ts'
+import type { ModelCapabilityView } from '../mp-005-views.ts'
 import { JmError } from './errors.ts'
-import { normalizeModelParameters } from './model-params.ts'
+import type { TranscribeOptions } from './transcription-parameters.ts'
 import { checkAllowed, failure, recordOf, type JmParsed } from './values.ts'
 import { parseModelParametersValue } from './task-policy.ts'
 import { parseUploadCompleteBody } from './policy.ts'
@@ -14,6 +14,8 @@ import type {
 } from './types.ts'
 import type { SpeechTranscriptionView } from '../mp-006-views.ts'
 
+export { mergeSpeechModelParameters, type TranscribeOptions } from './transcription-parameters.ts'
+
 export const TRANSCRIPTION_PROGRESS_QUEUED = '正在准备文案识别'
 export const TRANSCRIPTION_PROGRESS_EXTRACTING = '正在提取视频音轨'
 export const TRANSCRIPTION_PROGRESS_DECODING = '正在分析人声并识别文字，等待本轮结果'
@@ -24,14 +26,8 @@ const KEYWORDS_LIMIT = 600
 const KEYWORDS_COUNT_LIMIT = 60
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'mkv'] as const
 const ACTIVE_STATUSES = new Set(['queued', 'normalizing', 'transcribing', 'saving'])
-
 export function isActiveTranscription(status: string): boolean {
   return ACTIVE_STATUSES.has(status)
-}
-
-export type TranscribeOptions = {
-  transcribeModel: JmTranscribeModel
-  keywords: string
 }
 
 function parseTranscribeModel(raw: unknown): JmParsed<JmTranscribeModel> {
@@ -54,7 +50,7 @@ function normalizeKeywords(raw: string): JmParsed<string> {
     return failure(false, 'JM_TRANSCRIPTION_OPTIONS_INVALID', '关键词格式不合法')
   }
   const trimmed = raw.trim()
-  if (trimmed.length > KEYWORDS_LIMIT) {
+  if (Array.from(trimmed).length > KEYWORDS_LIMIT) {
     return failure(
       false,
       'JM_TRANSCRIPTION_OPTIONS_INVALID',
@@ -133,23 +129,6 @@ export function parseTranscribeBody(body: unknown): JmParsed<TranscribeInput> {
       keywords: keywords.value,
     },
   }
-}
-
-export function mergeSpeechModelParameters(
-  fields: Record<string, ModelParameterFieldView>,
-  raw: JmJsonObject,
-  options: TranscribeOptions,
-): { ok: true; value: JmJsonObject } | { ok: false; message: string } {
-  const merged: JmJsonObject = { ...raw }
-  const modelField = fields.transcribeModel
-  if (modelField && (modelField.type === 'string' || modelField.type === 'enum')) {
-    merged.transcribeModel = options.transcribeModel
-  }
-  const keywordField = fields.keywords
-  if (keywordField && keywordField.type === 'string') {
-    merged.keywords = options.keywords
-  }
-  return normalizeModelParameters(fields, merged)
 }
 
 export function modelAvailabilityError(profile: ModelCapabilityView): JmError | null {

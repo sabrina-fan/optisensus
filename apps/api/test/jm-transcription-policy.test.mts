@@ -98,7 +98,7 @@ test('转写选项解析默认值、模式与热词边界，身份字段篡改�
   )
 })
 
-test('语音模型参数合并只注入定义兼容字段并校验未知参数', () => {
+test('语音模型参数合并只注入定义兼容字段并使用默认值', () => {
   const withOptions = mergeSpeechModelParameters(
     speechProfileParameters,
     { language: 'zh', transcribeModel: 'small', keywords: '旧词' },
@@ -124,31 +124,82 @@ test('语音模型参数合并只注入定义兼容字段并校验未知参数',
   if (defaults.ok) {
     assert.deepEqual(defaults.value, { language: 'zh', transcribeModel: 'medium', keywords: '' })
   }
-  const untouched = mergeSpeechModelParameters(
-    {},
+})
+
+test('仅声明语言的语音档案拒绝自选模式和热词', () => {
+  const onlyLanguage = { language: { type: 'string' as const, required: false, default: 'zh' } }
+  const languageDefaults = mergeSpeechModelParameters(
+    onlyLanguage,
     {},
     {
-      transcribeModel: 'small',
-      keywords: '合成词',
+      transcribeModel: 'medium',
+      keywords: '',
     },
   )
-  assert.equal(untouched.ok, true)
-  if (untouched.ok) assert.deepEqual(untouched.value, {})
+  assert.equal(languageDefaults.ok, true)
+  if (languageDefaults.ok) assert.deepEqual(languageDefaults.value, { language: 'zh' })
+  const unsupportedMode = mergeSpeechModelParameters(
+    onlyLanguage,
+    {},
+    { transcribeModel: 'small', keywords: '' },
+  )
+  assert.equal(unsupportedMode.ok, false)
+  if (!unsupportedMode.ok) assert.ok(unsupportedMode.message.includes('不支持识别模式 small'))
+  const unsupportedKeywords = mergeSpeechModelParameters(
+    onlyLanguage,
+    {},
+    { transcribeModel: 'medium', keywords: '合成词' },
+  )
+  assert.equal(unsupportedKeywords.ok, false)
+  if (!unsupportedKeywords.ok) assert.ok(unsupportedKeywords.message.includes('不支持热词'))
+})
+
+test('热词按档案映射为 keywords、hints 或 prompt', () => {
   const partial = mergeSpeechModelParameters(
     { keywords: { type: 'string', required: false } },
     {},
     {
-      transcribeModel: 'small',
+      transcribeModel: 'medium',
       keywords: '合成词',
     },
   )
   assert.equal(partial.ok, true)
   if (partial.ok) assert.deepEqual(partial.value, { keywords: '合成词' })
+  const mappedHints = mergeSpeechModelParameters(
+    { hints: { type: 'string', required: false, maxLength: 100 } },
+    {},
+    { transcribeModel: 'medium', keywords: '合成词，地名' },
+  )
+  assert.equal(mappedHints.ok, true)
+  if (mappedHints.ok) assert.deepEqual(mappedHints.value, { hints: '可能出现的词语：合成词，地名' })
+  const mappedPrompt = mergeSpeechModelParameters(
+    { prompt: { type: 'string', required: false, maxLength: 100 } },
+    {},
+    { transcribeModel: 'medium', keywords: '合成词，地名' },
+  )
+  assert.equal(mappedPrompt.ok, true)
+  if (mappedPrompt.ok) {
+    assert.deepEqual(mappedPrompt.value, {
+      prompt: '大家好，今天和大家聊一聊。可能出现的词语：合成词，地名。',
+    })
+  }
+  const mappedDefaultPrompt = mergeSpeechModelParameters(
+    { prompt: { type: 'string', required: true, minLength: 1 } },
+    {},
+    { transcribeModel: 'medium', keywords: '' },
+  )
+  assert.equal(mappedDefaultPrompt.ok, true)
+  if (mappedDefaultPrompt.ok) {
+    assert.deepEqual(mappedDefaultPrompt.value, { prompt: '大家好，今天和大家聊一聊。' })
+  }
+})
+
+test('语音模型拒绝定义外参数', () => {
   const unknown = mergeSpeechModelParameters(
     {},
     { language: 'zh' },
     {
-      transcribeModel: 'small',
+      transcribeModel: 'medium',
       keywords: '',
     },
   )
@@ -244,7 +295,7 @@ test('模型可用性映射覆盖撤权、过期、停用与不可用', () => {
   }
 })
 
-test('进度保持不确定百分比、阶段时间稳定，完成后置 100% 并解析 10 秒总时长', () => {
+test('进度保持不确定百分比、阶段时间稳定，完成后置 100%', () => {
   const initial = initialProgress(NOW)
   assert.equal(initial.stage, 'queued')
   assert.equal(initial.message, TRANSCRIPTION_PROGRESS_QUEUED)
@@ -272,7 +323,10 @@ test('进度保持不确定百分比、阶段时间稳定，完成后置 100% �
   assert.equal(complete.processedSeconds, 10)
   assert.equal(complete.totalSeconds, 10)
   assert.equal(complete.stageStartedAt, '2026-12-24T08:00:20.000Z')
+})
 
+test('远端转写回执解析 10 秒总时长，映射进度阶段及失败原因', () => {
+  const initial = initialProgress(NOW)
   const view = (status: SpeechTranscriptionView['status'], audio = true) =>
     ({
       status,
@@ -322,4 +376,10 @@ test('重识别前备份文件名按 UTC 生成并保留既有备份，空白原
   assert.equal(existing.length, 1)
   const blank = appendScriptBackup(existing, '  \n ', at, '0a1b2c')
   assert.deepEqual(blank, existing)
+})
+
+test('JM-004 原版先按码点限制 600 字，再按分隔符去重', () => {
+  const keywords = '𠀀'.repeat(600)
+  assert.equal(parseTranscribeOptions({ keywords }).keywords, keywords)
+  assert.throws(() => parseTranscribeOptions({ keywords: keywords + '甲' }), JmError)
 })

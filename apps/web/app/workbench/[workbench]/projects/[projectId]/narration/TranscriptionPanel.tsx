@@ -85,7 +85,7 @@ type ControlProps = {
 }
 
 function hasAvailableModel(model: SpeechTranscriptionModelState): boolean {
-  return model.selectedProfile?.available === true
+  return model.selectedProfile?.available === true && model.transcribeModel !== ''
 }
 
 function controlFlags(props: ControlProps) {

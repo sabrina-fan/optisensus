@@ -70,6 +70,7 @@ async function resolveSpeechModel(
   const merged = mergeSpeechModelParameters(profile.parameters, input.modelParameters, {
     transcribeModel: input.transcribeModel,
     keywords: input.keywords,
+    provider: profile.provider,
   })
   if (!merged.ok) throw new JmError('JM_MODEL_PARAMETERS_INVALID', merged.message, 'invalid_jm_input')
   return { profileKey: profile.profileKey, parameters: merged.value, digest: profileDigest(profile) }

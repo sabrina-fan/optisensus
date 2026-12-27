@@ -6,6 +6,7 @@ import {
 } from '../../../../../../lib/model-settings-model.ts'
 import { fetchModelCapabilities, modelSettingsBase } from '../../../../../../lib/model-settings-client.ts'
 import {
+  defaultTranscriptionMode,
   speechEditableFields,
   type TranscriptionFormResult,
 } from '../../../../../../lib/jm-transcription-form.ts'
@@ -87,6 +88,10 @@ export function useSpeechTranscriptionModel(workspaceId: string): SpeechTranscri
   const [keywords, setKeywords] = useState('')
   const selectedProfile = base.profiles.find((profile) => profile.profileKey === base.selectedKey)
 
+  useEffect(() => {
+    setTranscribeModel(selectedProfile ? defaultTranscriptionMode(selectedProfile.parameters) : 'medium')
+  }, [selectedProfile])
+
   const buildPayload = (): TranscriptionFormResult<JmTranscribePayload> =>
     buildTranscribePayload({
       profile: selectedProfile,
@@ -106,8 +111,9 @@ export function useSpeechTranscriptionModel(workspaceId: string): SpeechTranscri
     transcribeModel,
     keywords,
     selectProfile: (key) => {
+      const profile = base.profiles.find((entry) => entry.profileKey === key)
       base.selectProfile(key)
-      setTranscribeModel('medium')
+      setTranscribeModel(defaultTranscriptionMode(profile?.parameters ?? {}))
     },
     setTranscribeModel,
     setKeywords,

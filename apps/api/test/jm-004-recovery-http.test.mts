@@ -165,7 +165,7 @@ test('原单无回执时拒绝更换语言，换签重试被拒后刷新仍按�
   assert.equal(sent.at(-1)?.idempotencyKey, sent[before]?.idempotencyKey)
 })
 
-test('仅发布 language 的语音档案实发中文，热词和识别模式仅保存在任务选项', async () => {
+test('仅发布 language 的语音档案拒绝无法送达的识别模式与热词，不静默丢弃', async () => {
   const sim = harness.simulator()
   const base = await setupTranscriptionBase(harness.context(), harness.env.platform, sim, 'jm-language')
   const profileKey = 'speech-language'
@@ -179,16 +179,29 @@ test('仅发布 language 的语音档案实发中文，热词和识别模式仅�
     capabilities: ['speech.transcribe'],
     parameters: { language: { type: 'string', required: false, default: 'zh', minLength: 2, maxLength: 16 } },
   })
+  const before = orders(base).length
+  const unsupportedKeywords = await transcribe(base.ctx, base.group, base.project.id, base.task.id, {
+    modelProfileKey: profileKey,
+    keywords: '合成词, 地名；合成词',
+  })
+  assertJmError(unsupportedKeywords, base.group, 400, 'JM_MODEL_PARAMETERS_INVALID')
+  const unsupportedMode = await transcribe(base.ctx, base.group, base.project.id, base.task.id, {
+    modelProfileKey: profileKey,
+    transcribeModel: 'small',
+    keywords: '',
+  })
+  assertJmError(unsupportedMode, base.group, 400, 'JM_MODEL_PARAMETERS_INVALID')
+  assert.equal(orders(base).length, before)
   const posted = transcriptionOf(
     await transcribe(base.ctx, base.group, base.project.id, base.task.id, {
-      ...TRANSCRIBE_BODY,
       modelProfileKey: profileKey,
-      keywords: '合成词, 地名；合成词',
+      transcribeModel: 'medium',
+      keywords: '',
     }),
     202,
   )
-  assert.equal(posted.keywords, '合成词，地名')
-  assert.equal(posted.transcribeModel, 'small')
+  assert.equal(posted.keywords, '')
+  assert.equal(posted.transcribeModel, 'medium')
   assert.deepEqual(orders(base).at(-1)?.model, {
     purpose: 'speech.transcribe',
     profileKey,
