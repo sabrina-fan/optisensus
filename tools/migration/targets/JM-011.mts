@@ -6,6 +6,7 @@ import type { ModelInvocationView } from '../../../apps/api/src/mp-005-views.ts'
 import type { PlatformCaller } from '../../../apps/api/src/platform-assets.client.ts'
 const { recoverTaskGenerations } = await import('../../../apps/api/src/jm/generation-reconcile.ts')
 const { submitGeneration } = await import('../../../apps/api/src/jm/generation-submit.ts')
+const { hydrateLegacyGenerationTask } = await import('../../../apps/api/src/jm/generation-hydration.ts')
 const { JmError } = await import('../../../apps/api/src/jm/errors.ts')
 
 type Input = {
@@ -15,7 +16,7 @@ type Input = {
   request: Parameters<typeof submitGeneration>[3]
 }
 await runAdapter(async (input: Input) => {
-  let task = input.task
+  let task = hydrateLegacyGenerationTask(input.task)
   const queries: string[][] = []
   const writes: unknown[] = []
   let submissions = 0

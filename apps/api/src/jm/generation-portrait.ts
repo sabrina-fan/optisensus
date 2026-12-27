@@ -7,6 +7,7 @@ import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-sha
 import { processPersonVideo, PORTRAIT_VERSION } from './reference-media-video.ts'
 import { uploadGeneratedVersion } from './reference-platform.ts'
 import { downloadVersionBytes } from './review-media.ts'
+import { generationReferencesOf } from './generation-hydration.ts'
 import type { JmTaskRecord } from './types.ts'
 
 type PortraitInput = {
@@ -119,8 +120,12 @@ async function preparePortrait(input: PortraitInput): Promise<JmGenerationRefere
   }
 }
 
-export function portraitHold(record: Pick<JmGenerationRecord, 'attemptId' | 'references'>) {
-  const portrait = record.references.find(
+export function portraitHold(
+  record: Pick<JmGenerationRecord, 'attemptId'> & {
+    references?: JmGenerationReferenceRecord[] | null
+  },
+) {
+  const portrait = generationReferencesOf(record).find(
     (r) => r.label === 'person' && !r.referenceId && r.sourceVersionId && r.cropVersion === PORTRAIT_VERSION,
   )
   if (!portrait) return null
