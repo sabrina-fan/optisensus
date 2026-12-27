@@ -405,9 +405,8 @@ dd {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background var(--os-motion-fast) var(--os-ease),
+    box-shadow var(--os-motion-fast) var(--os-ease),
     border-color var(--os-motion-fast) var(--os-ease),
-    color var(--os-motion-fast) var(--os-ease),
     transform var(--os-motion-fast) var(--os-ease);
 }
 
@@ -955,7 +954,8 @@ dd {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* 避免继承的文字颜色在背景之后逐层过渡。 */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 

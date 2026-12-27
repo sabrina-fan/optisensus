@@ -174,11 +174,8 @@ footer.heading {
   border-color: var(--os-color-accent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tile,
-  .projects a {
-    transition:
-      background var(--os-motion-fast) var(--os-ease),
-      border-color var(--os-motion-fast) var(--os-ease);
+  .tile {
+    transition: border-color var(--os-motion-fast) var(--os-ease);
   }
   .dialog:popover-open,
   .dialog[open] {

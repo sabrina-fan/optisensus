@@ -61,8 +61,8 @@ export function ProjectCover({ kind, name }: { kind: WorkbenchKind; name?: strin
     ? Array.from(name).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
     : { ic: 18, cy: 260, jm: 184 }[kind]
   return (
-    <svg viewBox="0 0 320 180" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-      <rect width="320" height="180" fill={`hsl(${hue} 22% 16%)`} />
+    <svg viewBox="0 0 320 180" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+      <rect x="-100%" width="300%" height="180" fill={`hsl(${hue} 22% 16%)`} />
       {kind === 'ic' ? <Nodes /> : <Tracks voice={kind === 'jm'} />}
     </svg>
   )

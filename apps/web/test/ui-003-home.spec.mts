@@ -104,6 +104,7 @@ test('UI-003 多台中文作品入口与按需连接诊断', async ({ page }) =>
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('probe-button')).toBeFocused()
   await expect(page.getByTestId('probe-service')).toBeHidden()
+  await expect(page.getByTestId('probe-service')).toHaveCount(0)
 })
 
 test('UI-003 只读工作空间不显示创建或管理操作', async ({ page }) => {
@@ -124,4 +125,42 @@ test('UI-003 只读工作空间不显示创建或管理操作', async ({ page })
   await expect(space.getByTestId('workspace-admin-link')).toHaveCount(0)
   await space.getByRole('link', { name: /查看作品/ }).click()
   await expect(page.getByTestId('narration-permission')).toHaveText('只读')
+})
+
+test('UI-003 连续切换主题期间作品名和创建操作的文字保持可读', async ({ page }) => {
+  await loginBrowserAccount(page, services.webBase, data.accounts.jm.email)
+  for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+    await page.emulateMedia({ reducedMotion, colorScheme: 'light' })
+    const ratios = await page.evaluate(async () => {
+      function luminance(rgb: string) {
+        const [r = 0, g = 0, b = 0] = (rgb.match(/\d+/gu) ?? [])
+          .map((n) => Number(n) / 255)
+          .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      function contrast(target: Element) {
+        const color = luminance(getComputedStyle(target).color)
+        let bg = target
+        while (getComputedStyle(bg).backgroundColor === 'rgba(0, 0, 0, 0)' && bg.parentElement)
+          bg = bg.parentElement
+        const back = luminance(getComputedStyle(bg).backgroundColor)
+        return (Math.max(color, back) + 0.05) / (Math.min(color, back) + 0.05)
+      }
+      const toggle = document.querySelector<HTMLButtonElement>('[data-testid="theme-toggle"]')
+      const title = document.querySelector('[data-testid="project-item"]')
+      const create = document.querySelector('[data-testid="workbench-link"] button')
+      if (!toggle || !title || !create) throw Error('缺少作品或主题入口')
+      const readings: number[] = []
+      for (let i = 0; i < 3; i++) {
+        toggle.click()
+        const start = performance.now()
+        do {
+          await new Promise(requestAnimationFrame)
+          readings.push(contrast(title), contrast(create))
+        } while (performance.now() - start < 240)
+      }
+      return Math.min(...readings)
+    })
+    expect(ratios, reducedMotion).toBeGreaterThanOrEqual(4.5)
+  }
 })

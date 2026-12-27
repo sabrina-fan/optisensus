@@ -1,5 +1,5 @@
 'use client'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { asRecord, readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 import styles from './home.module.css'
 type ProbeSubject = {
@@ -46,9 +46,10 @@ function parseProbe(payload: Record<string, unknown> | undefined): ProbeResult |
 
 type ProbeOutcome = { probe: ProbeResult; error?: never } | { probe?: never; error: string }
 
-async function requestProbe(): Promise<ProbeOutcome> {
+async function requestProbe(signal: AbortSignal): Promise<ProbeOutcome> {
   try {
     const response = await fetch('/api/workbench/platform-probe', {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
@@ -88,26 +89,33 @@ function ProbeDetails({ probe }: { probe: ProbeResult }) {
   )
 }
 
-export function ConnectionDiagnostics({ entry }: { entry: { id: string; protected: boolean } }) {
-  const id = useId()
-  const [probeState, setProbeState] = useState<ProbeState>('idle')
-  const [probe, setProbe] = useState<ProbeResult | undefined>()
-  const [probeError, setProbeError] = useState('')
-
-  async function runProbe() {
-    setProbeState('loading')
-    setProbeError('')
-    setProbe(undefined)
-    const outcome = await requestProbe()
-    if (outcome.probe) {
-      setProbe(outcome.probe)
-      setProbeState('ok')
+function useDiagnosis() {
+  const active = useRef<AbortController | null>(null)
+  const [result, setResult] = useState<ProbeOutcome | 'idle' | 'loading'>('idle')
+  async function toggle(open: boolean) {
+    active.current?.abort()
+    if (!open) {
+      setResult('idle')
       return
     }
-    setProbeError(outcome.error)
-    setProbeState('error')
+    const request = new AbortController()
+    active.current = request
+    setResult('loading')
+    const outcome = await requestProbe(request.signal)
+    if (!request.signal.aborted) setResult(outcome)
   }
+  const probeState: ProbeState = typeof result === 'string' ? result : result.probe ? 'ok' : 'error'
+  return {
+    toggle,
+    probeState,
+    probe: typeof result === 'object' ? result.probe : undefined,
+    probeError: typeof result === 'object' ? result.error : undefined,
+  }
+}
 
+export function ConnectionDiagnostics({ entry }: { entry: { id: string; protected: boolean } }) {
+  const id = useId()
+  const { toggle, probeState, probe, probeError } = useDiagnosis()
   return (
     <>
       <button
@@ -115,13 +123,19 @@ export function ConnectionDiagnostics({ entry }: { entry: { id: string; protecte
         data-testid="probe-button"
         className="os-button os-button--ghost"
         popoverTarget={id}
-        onClick={() => {
-          void runProbe()
-        }}
       >
         连接诊断
       </button>
-      <div id={id} popover="auto" role="dialog" aria-label="连接诊断" className={styles.dialog}>
+      <div
+        id={id}
+        popover="auto"
+        onBeforeToggle={(event) => {
+          void toggle(event.newState === 'open')
+        }}
+        role="dialog"
+        aria-label="连接诊断"
+        className={styles.dialog}
+      >
         <header>
           <h2>连接诊断</h2>
           <button
