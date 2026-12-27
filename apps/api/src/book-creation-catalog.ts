@@ -1,3 +1,4 @@
+import { cuePool } from './book-studio-cues.ts'
 import { bundleSource } from './templates/version-storage.ts'
 import { TemplateError } from './templates/errors.ts'
 import { createHash } from 'node:crypto'
@@ -105,11 +106,11 @@ async function publishedStyles(runtime: BookStudioRuntime, context: ServiceScope
     const style = bundleBookStyle(row, now)
     if (style) published.set(row.sourceKey, adaptation(style, row.sourceKey))
   }
-  return [...published.values()]
+  return { published: [...published.values()], effectCount: cuePool(rows, now).length }
 }
 
 export async function creationCatalogStyles(runtime: BookStudioRuntime, context: ServiceScope) {
-  const [published, local] = await Promise.all([
+  const [{ published, effectCount }, local] = await Promise.all([
     publishedStyles(runtime, context),
     localStyles(runtime, context, new Date()),
   ])
@@ -119,7 +120,7 @@ export async function creationCatalogStyles(runtime: BookStudioRuntime, context:
   const automatic = published.length
     ? [...published, ...defaults.filter((style) => style.id.startsWith('BOOK-'))]
     : styles
-  return { styles, automatic }
+  return { styles, automatic, effectCount }
 }
 
 async function requireWriteAccess(runtime: BookStudioRuntime, scope: ServiceScope) {
@@ -144,7 +145,7 @@ export async function requirePlannedStyle(
   await requireWriteAccess(runtime, scope)
   const candidates = plan.styleId.startsWith('CY-')
     ? await localStyles(runtime, scope, new Date())
-    : await publishedStyles(runtime, scope, plan.styleId)
+    : (await publishedStyles(runtime, scope, plan.styleId)).published
   const style = candidates.find((s) => s.id === plan.styleId)
   if (
     !style ||

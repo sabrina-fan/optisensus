@@ -57,6 +57,7 @@ export type StudioScene = {
   text: string
   tokens: string[]
   motion: string
+  motionCue?: import('./creation-cue-pool.ts').MotionCue
   reason: string
   page: number
   styleSources?: string[]

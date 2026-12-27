@@ -127,6 +127,7 @@ export type CreationCatalog = {
   modes: CreationMode[]
   styles: CreationStyle[]
   layoutCount: number
+  effectCount?: number
   maxStyles: number
   sources: CreationSource[]
   unavailableSources: CreationUnavailableSource[]
@@ -191,6 +192,9 @@ export type CreationFreeMeta = {
 }
 
 export type CreationExportMeta = {
+  motionCount?: number
+  motionIds?: string[]
+  motionNames?: string[]
   runId: string
   mode: CreationModeId
   styleId: string

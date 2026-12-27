@@ -21,7 +21,7 @@ import {
   type CreationBookDetail,
 } from './support/book-studio-creation-http-support.mts'
 
-let harness: BookStudioApiHarness
+let harness: BookStudioApiHarness | undefined
 let ctx: FlowContext
 
 before(async () => {
@@ -30,7 +30,7 @@ before(async () => {
 })
 
 after(async () => {
-  await harness.stop()
+  await harness?.stop()
 })
 
 function cyGroup(label: string): Promise<SyntheticGroup> {
@@ -348,6 +348,7 @@ async function verifyBatchPersistence(
     true,
   )
   assert.ok(finalCatalog.sources.some((entry) => entry.exportId === freeBatchExport.id))
+  assert.ok(harness)
   const restartedCtx = await harness.restart()
   ctx = restartedCtx
   const persisted = await fetchCreationCatalog(ctx, env.group, env.bookId)
@@ -360,6 +361,7 @@ test(
   { timeout: 900000 },
   async () => {
     const group = await cyGroup('batch')
+    assert.ok(harness)
     seedFreeProfiles(harness, group.namespace)
     await createFreePricingRule(ctx, group)
     const book = await importStudioBook(ctx, group, studioPdf())

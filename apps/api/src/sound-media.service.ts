@@ -1,7 +1,15 @@
 import { musicIdentity, externalTrackIds } from './sound/plan.js'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Injectable } from '@nestjs/common'
+import { REQUEST } from '@nestjs/core'
+import type { FastifyRequest } from 'fastify'
+import { requestHeader, routeParam } from './http-result.js'
+import { WorkbenchAccessService } from './workbench-access.service.js'
+import { EditorDeliveryDatabaseService } from './editor-delivery-database.service.js'
+import { BookStudioPlatformService, type BookStudioCaller } from './book-studio-platform.service.js'
+import { handoffVoice, unavailableVoice, type CreationVoice } from './book-creation-voice.js'
+import { verifiedSourceAudio } from './book-studio-finalize-support.js'
+import { Inject, Injectable } from '@nestjs/common'
 import type { ProbedMedia } from './render/media.js'
 import { mixSound } from './sound/mix.js'
 import { SoundError } from './sound/errors.js'
@@ -123,6 +131,67 @@ function buildResult(input: {
 
 @Injectable()
 export class SoundMediaService {
+  @Inject(REQUEST) private readonly request?: FastifyRequest
+  @Inject(WorkbenchAccessService) private readonly access!: WorkbenchAccessService
+  @Inject(EditorDeliveryDatabaseService) private readonly delivery!: EditorDeliveryDatabaseService
+  @Inject(BookStudioPlatformService) private readonly books!: BookStudioPlatformService
+
+  private async authorizeProject(request: FastifyRequest) {
+    const authorized = await this.access.authorizeProjectScope(
+      {
+        workspaceId: routeParam(request, 'workspaceId'),
+        workbench: routeParam(request, 'workbench'),
+        projectId: routeParam(request, 'projectId'),
+        cookieHeader: requestHeader(request, 'cookie'),
+        action: 'export_project_sound',
+      },
+      true,
+    )
+    if (authorized.workbench !== 'cy') unavailableVoice()
+    return authorized
+  }
+
+  private async originalVoice(timeline: SoundTimeline) {
+    const request = this.request
+    if (!request) {
+      if (timeline.bookShotEnds) unavailableVoice()
+      return null
+    }
+    const authorized = await this.authorizeProject(request)
+    const scope = {
+      workspaceId: authorized.workspaceId,
+      ownerNamespace: authorized.ownerNamespace,
+      workbench: 'cy' as const,
+    }
+    const store = await this.delivery.store()
+    const handoff = await store.findHandoffByTarget(scope, authorized.project.id)
+    if (handoff?.sourceKind !== 'book-draft') {
+      if (timeline.bookShotEnds) unavailableVoice()
+      return null
+    }
+    const bookId = handoff.metadata.book?.bookId
+    if (!bookId) unavailableVoice()
+    const origin = await this.delivery.bookSource(scope, bookId)
+    if (!origin) unavailableVoice()
+    const audio = handoffVoice(handoff, timeline, origin.drafts)
+    if (!audio) return null
+    const caller = { ownerNamespace: authorized.ownerNamespace, actorId: authorized.userId }
+    return this.readOriginal(caller, audio)
+  }
+
+  private async readOriginal(caller: BookStudioCaller, audio: CreationVoice) {
+    const version = await this.books.getVersion(caller, audio.versionId).catch(unavailableVoice)
+    if (
+      version.status !== 'ready' ||
+      version.versionId !== audio.versionId ||
+      version.sha256 !== audio.sha256 ||
+      version.contentType !== audio.contentType ||
+      version.byteSize !== audio.byteSize
+    )
+      unavailableVoice()
+    return verifiedSourceAudio(this.books, caller, audio).catch(unavailableVoice)
+  }
+
   async render(input: SoundMediaRenderInput): Promise<SoundMediaRenderResult> {
     const workspace = await openMediaWorkspace()
     try {
@@ -144,7 +213,10 @@ export class SoundMediaService {
       return mapRenderError(error, 'SOUND_MEDIA_INVALID', '源视频探测')
     }
     validateSourceProbe(probeResult, plan.timeline)
-    const voice = await decodePcm(media, sourcePath, {
+    const original = await this.originalVoice(plan.timeline)
+    const voicePath = original ? join(media.inputRoot, 'voice.bin') : sourcePath
+    if (original) await writeFile(voicePath, original, { mode: 0o444 })
+    const voice = await decodePcm(media, voicePath, {
       label: '解码口播',
       maxOutputBytes: pcmCap(probeResult.durationSeconds),
       errorCode: 'SOUND_VOICE_MISSING',

@@ -1,3 +1,4 @@
+import { cueLayerSource } from './book-studio-cue-layer.js'
 import { creationLayoutCss } from './books/creation-layouts.ts'
 import type { PageSlot } from './book-studio-pages.js'
 import { referenceStyles } from './book-studio-reference-template.js'
@@ -56,6 +57,7 @@ function showPaper(root, slot) {
 function renderFunctionSource(): string {
   return `
 ${paperSource}
+${cueLayerSource}
 function renderBookFrame(frame) {
   var data = window.__BOOK_STUDIO__;
   var scenes = data.scenes;
@@ -91,6 +93,7 @@ function renderBookFrame(frame) {
     else if (item.from <= frame) { caption = item.text; }
   }
   document.getElementById('caption-text').textContent = caption;
+  paintCue(scene.motionCue, frame-scene.from, scene.to-scene.from);
   document.getElementById('progress-fill').style.width = String(Math.round(progress * 100)) + '%';
 }
 window.renderBookFrame = renderBookFrame;
@@ -116,6 +119,8 @@ function bookStyles(input: BookHtmlInput): string {
   #caption-text { font-size: 46px; line-height: 1.35; font-weight: 700; }
   .progress { height: 14px; border-radius: 999px; background: ${input.palette.ink}22; overflow: hidden; }
   #progress-fill { height: 100%; background: ${input.palette.accent}; border-radius: 999px; }
+  .card:has(#cue-layer:not([hidden])) { position:relative; }
+  #cue-layer { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; pointer-events:none; z-index:2; color:${input.palette.accent}; }
   #paper { display:none; }
   [data-paper]:not([data-paper="none"]) .card { min-height:0; overflow:hidden; }
   [data-paper]:not([data-paper="none"]) #scene-body,
@@ -152,6 +157,7 @@ ${referenceStyles(input.variant)}${creationLayoutCss(input.scenes[0])}
       <div id="scene-tokens"></div>
       <div id="scene-body"></div>
       <div id="paper"></div>
+      ${input.scenes.some((s) => s.motionCue) ? '<canvas hidden id="cue-layer" aria-hidden="true" width="900" height="1200"></canvas>' : ''}
     </div>
     <div class="caption-box"><div id="caption-text"></div></div>
     <div class="progress"><div id="progress-fill"></div></div>

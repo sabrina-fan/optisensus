@@ -19,6 +19,7 @@ import { ProjectThumbnail } from './ProjectThumbnail.tsx'
 import { StudioMark, StudioPoster } from './StudioPoster.tsx'
 import { orderedWorkbenches, workbenchNames } from '../../lib/workbench-names.ts'
 import { projectHref } from './project-links.ts'
+import { useProjectReturn } from './use-project-return.ts'
 import styles from './home.module.css'
 
 export function WorkbenchView({
@@ -31,6 +32,7 @@ export function WorkbenchView({
   workspaces: WorkspaceEntry[]
 }) {
   const navigation = buildShellNavigation(workspaces)
+  const projectList = useProjectReturn(user.id)
 
   return (
     <WorkbenchShell
@@ -38,7 +40,7 @@ export function WorkbenchView({
       activeKey={overviewNavigationKey()}
       user={{ name: user.name, email: user.email }}
     >
-      <section className={styles.home} data-testid="workbench-page">
+      <section ref={projectList} className={styles.home} data-testid="workbench-page">
         <header className={styles.heading}>
           <div>
             <p className={styles.eyebrow}>OPTISENSUS　/　STUDIO</p>
@@ -204,6 +206,7 @@ function Projects({ workspaceId, entry }: { workspaceId: string; entry: Workbenc
         return (
           <li key={project.id}>
             <a
+              data-resume-project
               href={projectHref(entry.workbench, workspaceId, project.id)}
               aria-label={action + ' · ' + project.name + ' · ' + kind}
             >
