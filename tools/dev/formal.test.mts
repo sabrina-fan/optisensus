@@ -1,6 +1,122 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { test, expect } from 'vitest'
 import * as fc from 'fast-check'
+import { createActor } from 'xstate'
+import { execution } from './execution.machine.mts'
+import { samplingEvents } from './formal-sampling.mts'
 import { catalog, gate, type Row } from '../migration/contracts.mts'
+
+type RefObject = { readonly $ref: string }
+type ExampleValue = {
+  readonly status?: string
+  readonly contractVersion?: string
+  readonly operation?: string
+  readonly output?: { readonly format?: string }
+}
+type MediaContent = {
+  readonly schema: RefObject
+  readonly examples?: Record<string, { readonly value: ExampleValue }>
+}
+type ResponseObject = {
+  readonly $ref?: string
+  readonly content?: Record<string, MediaContent>
+}
+type OperationObject = {
+  readonly requestBody?: { readonly content: Record<string, MediaContent | undefined> }
+  readonly responses: Record<string, ResponseObject | undefined>
+}
+type SchemaObject = {
+  readonly $ref?: string
+  readonly required?: readonly string[]
+  readonly properties?: Record<string, SchemaObject | boolean>
+  readonly oneOf?: readonly SchemaObject[]
+  readonly enum?: readonly string[]
+  readonly const?: string
+}
+type OpenApiDocument = {
+  readonly info: { readonly version: string }
+  readonly components: {
+    readonly schemas: Record<string, SchemaObject | undefined>
+    readonly responses: Record<string, ResponseObject | undefined>
+  }
+  readonly paths: Record<string, { readonly get?: OperationObject; readonly post?: OperationObject }>
+}
+
+function readJsonDocument(path: string): OpenApiDocument {
+  const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  return raw as OpenApiDocument
+}
+
+function schemaProperty(schema: SchemaObject, name: string): SchemaObject {
+  const property = schema.properties?.[name]
+  if (!property || typeof property === 'boolean') throw new Error(`缺少 ${name} schema`)
+  return property
+}
+
+function requiredSchema(doc: OpenApiDocument, name: string): SchemaObject {
+  const schema = doc.components.schemas[name]
+  if (!schema) throw new Error(`缺少 ${name} schema`)
+  return schema
+}
+
+function requiredOperation(doc: OpenApiDocument, path: string, method: 'get' | 'post'): OperationObject {
+  const operation = doc.paths[path]?.[method]
+  if (!operation) throw new Error(`缺少 ${method.toUpperCase()} ${path}`)
+  return operation
+}
+
+function requiredMedia(operation: OperationObject): MediaContent {
+  const media = operation.requestBody?.content['application/json']
+  if (!media) throw new Error('缺少 application/json 请求体')
+  return media
+}
+
+function requiredResponse(operation: OperationObject, status: number): ResponseObject {
+  const response = operation.responses[status]
+  if (!response) throw new Error(`缺少 ${status} 响应`)
+  return response
+}
+
+function requiredMediaResponse(operation: OperationObject, status: number): MediaContent {
+  const content = requiredResponse(operation, status).content?.['application/json']
+  if (!content) throw new Error(`缺少 ${status} JSON 响应体`)
+  return content
+}
+
+function requiredNamedJsonResponse(doc: OpenApiDocument, name: string): MediaContent {
+  const content = doc.components.responses[name]?.content?.['application/json']
+  if (!content) throw new Error(`缺少 ${name} JSON 响应体`)
+  return content
+}
+
+function responseReference(response: ResponseObject | undefined): string | undefined {
+  return response?.$ref
+}
+
+function sortedSchemaEnum(schema: SchemaObject, name: string): readonly string[] | undefined {
+  return schemaProperty(schema, name).enum?.toSorted()
+}
+
+function assertCancelledExecutionBranch(schema: SchemaObject): void {
+  const cancelled = schema.oneOf?.find((branch) =>
+    schemaProperty(branch, 'status').enum?.includes('cancelled'),
+  )
+  if (!cancelled) throw new Error('缺少已取消执行分支')
+  expect(cancelled.properties?.output).toBe(false)
+}
+
+function assertExecutionExamples(content: MediaContent): void {
+  const examples = content.examples
+  if (!examples) throw new Error('缺少 Execution 示例')
+  for (const [status, events] of Object.entries(samplingEvents)) {
+    const actor = createActor(execution).start()
+    for (const type of events) actor.send({ type })
+    expect(examples[status]?.value.status).toBe(status)
+    expect(actor.getSnapshot().value).toBe(status)
+    actor.stop()
+  }
+}
 
 test('严格验收须非空且全部匹配，选定编号只核对该编号', async () => {
   const [first, second] = catalog()
@@ -44,10 +160,82 @@ test('历史回放或待定项不能借其他编号的有效样例放行', () =>
   }
 })
 
+test('MP-003 0.3.1 采样提交、同键查单和帧包输出受版本与摘要约束', () => {
+  const bytes = readFileSync('contracts/mp-003-v3.1/openapi.json')
+  const raw: unknown = JSON.parse(bytes.toString())
+  const doc = raw as OpenApiDocument
+  const pin = JSON.parse(readFileSync('contracts/mp-003-v3.1/pin.json', 'utf8')) as {
+    version: string
+    sha256: string
+  }
+  expect(pin).toEqual({ version: '0.3.1', sha256: createHash('sha256').update(bytes).digest('hex') })
+  expect(doc.info.version).toBe(pin.version)
+  const submit = requiredOperation(doc, '/v3/media/jobs', 'post')
+  const request = requiredMedia(submit)
+  expect(request.schema.$ref).toBe('#/components/schemas/JobRequest')
+  expect(requiredSchema(doc, 'JobRequest').oneOf).toContainEqual({
+    $ref: '#/components/schemas/FrameSampleJob',
+  })
+  const sample = request.examples?.frameSample?.value
+  if (!sample) throw new Error('缺少 frameSample 示例')
+  expect(sample).toMatchObject({
+    contractVersion: pin.version,
+    operation: 'media.frame-sample',
+    output: { format: 'frame-bundle' },
+  })
+  for (const name of ['FrameSampleJob', 'Lookup']) {
+    const schema = requiredSchema(doc, name)
+    expect(schema.required).toEqual(
+      expect.arrayContaining(['contractVersion', 'operation', 'idempotencyKey']),
+    )
+    expect(schemaProperty(schema, 'contractVersion').const).toBe(pin.version)
+  }
+  const frameSampleJob = requiredSchema(doc, 'FrameSampleJob')
+  const lookupSchema = requiredSchema(doc, 'Lookup')
+  expect(schemaProperty(frameSampleJob, 'operation').const).toBe(sample.operation)
+  expect(schemaProperty(lookupSchema, 'operation').enum).toContain(sample.operation)
+  expect(schemaProperty(frameSampleJob, 'output').$ref).toBe('#/components/schemas/FrameSampleOutput')
+  expect(schemaProperty(requiredSchema(doc, 'FrameSampleOutput'), 'format').const).toBe(sample.output?.format)
+  const formats = requiredSchema(doc, 'MediaOutput').oneOf?.map(
+    (output) => schemaProperty(output, 'format').const,
+  )
+  expect(formats).toContain('frame-bundle')
+})
+
+test('MP-003 0.3.1 受理与取消回执保持待核，最终状态来自执行查询', () => {
+  const doc = readJsonDocument('contracts/mp-003-v3.1/openapi.json')
+  const lookup = requiredOperation(doc, '/v3/executions/lookup', 'post')
+  expect(requiredMedia(lookup).schema.$ref).toBe('#/components/schemas/Lookup')
+  expect(lookup.responses[204]).toBeDefined()
+  expect(responseReference(lookup.responses[404])).toBe('#/components/responses/Status404')
+  expect(responseReference(lookup.responses[503])).toBe('#/components/responses/Status503')
+  const renew = requiredOperation(doc, '/v3/executions/{id}/renew', 'post')
+  const usage = requiredOperation(doc, '/v3/usage/{usageId}', 'get')
+  expect(requiredMediaResponse(renew, 200).schema.$ref).toBe('#/components/schemas/Renewed')
+  expect(requiredMediaResponse(usage, 200).schema.$ref).toBe('#/components/schemas/Usage')
+  const executionSchema = requiredSchema(doc, 'Execution')
+  expect(executionSchema.required).toEqual(expect.arrayContaining(['executionId', 'status', 'usageId']))
+  expect(requiredResponse(requiredOperation(doc, '/v3/media/jobs', 'post'), 202).$ref).toBe(
+    '#/components/responses/Status202',
+  )
+  expect(requiredResponse(requiredOperation(doc, '/v3/executions/{id}/cancel', 'post'), 202).$ref).toBe(
+    '#/components/responses/CancelRequested',
+  )
+  for (const name of ['Status202', 'CancelRequested']) {
+    expect(requiredNamedJsonResponse(doc, name).schema.$ref).toBe('#/components/schemas/Accepted')
+  }
+  for (const route of [lookup, requiredOperation(doc, '/v3/executions/{id}', 'get')]) {
+    expect(responseReference(route.responses[200])).toBe('#/components/responses/Status200')
+  }
+  const result = requiredNamedJsonResponse(doc, 'Status200')
+  expect(result.schema.$ref).toBe('#/components/schemas/Execution')
+  assertCancelledExecutionBranch(executionSchema)
+  expect(sortedSchemaEnum(executionSchema, 'status')).toEqual(Object.keys(execution.states).sort())
+  expect(Object.keys(samplingEvents).sort()).toEqual(Object.keys(execution.states).sort())
+  assertExecutionExamples(result)
+})
+
 test('MP-003 合成执行器只允许契约状态，终态忽略迟到消息', async () => {
-  const { execution } = await import('./execution.machine.mts')
-  const { createActor } = await import('xstate')
-  const { readFileSync } = await import('node:fs')
   const states: string[] = JSON.parse(readFileSync('contracts/mp-003/openapi.json', 'utf8')).components
     .schemas.Execution.properties.status.enum
   const v3States: string[] = JSON.parse(readFileSync('contracts/mp-003-v3/openapi.json', 'utf8')).components

@@ -76,12 +76,13 @@ async function rejectInvalidVersionWindows(
   dir: string,
   compare: (provider: string) => Promise<{ stderr: string }>,
 ): Promise<void> {
-  // 两侧同时更新摘要，也不能缩短、延长或错置模型和语音请求的兼容窗口。
+  // 两侧同时更新摘要，也不能缩短、延长或错置请求版本约束。
   for (const [name, schema, version, target] of [
     ['mp-005', 'InvocationRequest', { const: '0.7.0' }, '请求'],
     ['mp-005', 'InvocationRequest', { enum: ['0.7.0', '0.6.0', '0.5.0'] }, '请求'],
     ['mp-006', 'SpeechRealtimeSubmitRequest', { enum: ['0.5.0', '0.3.0'] }, '请求'],
     ['mp-006', 'SpeechSynthesisResponse', { enum: ['0.5.0', '0.4.0'] }, '响应'],
+    ['mp-003-v3.1', 'FrameSampleJob', { const: '0.3.0' }, '请求'],
   ] as const) {
     const local = join('contracts', name)
     const path = join(local, 'openapi.json')
@@ -127,6 +128,7 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
   for (const root of [dir, join(dir, 'platform')]) {
     cpSync('contracts/mp-003-v2', join(root, 'contracts/mp-003-v2'), { recursive: true })
     cpSync('contracts/mp-003-v3', join(root, 'contracts/mp-003-v3'), { recursive: true })
+    cpSync('contracts/mp-003-v3.1', join(root, 'contracts/mp-003-v3.1'), { recursive: true })
     cpSync('contracts/mp-005', join(root, 'contracts/mp-005'), { recursive: true })
     cpSync('contracts/mp-006', join(root, 'contracts/mp-006'), { recursive: true })
   }

@@ -10,8 +10,13 @@ import {
   validWriteGrantTarget,
   type Row,
 } from './mp-003-validation-common.ts'
+import type { FrameSampleJobRequestV31 } from './mp-003-contract-v31.ts'
+import {
+  validateFrameSampleJobRequestV31,
+  validateFrameSampleMediaOutputForRequestV31,
+} from './mp-003-validation-v31.ts'
 
-const V3_CONTRACT_VERSION = '0.3.0'
+const V3_SUPPORTED_CONTRACT_VERSIONS = ['0.3.0', '0.3.1'] as const
 const MEDIA_V3_OPERATIONS = ['media.audio-extract', 'media.crop', 'media.transcode', 'media.concat'] as const
 const MEDIA_V3_CONTENT_TYPES = ['video/mp4', 'audio/mp4', 'audio/wav'] as const
 const V3_JOB_KEYS = [
@@ -41,6 +46,10 @@ type MediaV3Operation = (typeof MEDIA_V3_OPERATIONS)[number]
 type MediaV3ContentType = (typeof MEDIA_V3_CONTENT_TYPES)[number]
 type MediaOutputFormatV3 = 'mp4' | 'm4a' | 'wav'
 
+function isSupportedV3ContractVersion(value: unknown): boolean {
+  return typeof value === 'string' && (V3_SUPPORTED_CONTRACT_VERSIONS as readonly string[]).includes(value)
+}
+
 function isMediaV3Operation(value: unknown): value is MediaV3Operation {
   return typeof value === 'string' && (MEDIA_V3_OPERATIONS as readonly string[]).includes(value)
 }
@@ -57,6 +66,15 @@ function validV3ReadGrant(grant: unknown): boolean {
 function validV3WriteGrant(grant: unknown): boolean {
   if (!isRecord(grant) || !hasExactKeys(grant, V3_WRITE_GRANT_KEYS)) return false
   return validWriteGrantTarget(grant) && isMediaV3ContentType(grant.contentType)
+}
+
+function validV3WriteGrantWithBinary(grant: unknown, allowBinary: boolean): boolean {
+  if (!isRecord(grant) || !hasExactKeys(grant, V3_WRITE_GRANT_KEYS)) return false
+  return (
+    validWriteGrantTarget(grant) &&
+    (isMediaV3ContentType(grant.contentType) ||
+      (allowBinary && grant.contentType === 'application/octet-stream'))
+  )
 }
 
 function validCropRegionV3(value: unknown): boolean {
@@ -242,9 +260,12 @@ function v3ExpectedWriteContentType(
 
 export function validateJobRequestV3(input: unknown): readonly string[] {
   if (!isRecord(input)) return ['request_not_object']
+  if (input.operation === 'media.frame-sample') return validateFrameSampleJobRequestV31(input)
   const errors: string[] = []
   if (!hasExactKeys(input, V3_JOB_KEYS)) errors.push('unknown_field')
-  if (input.contractVersion !== V3_CONTRACT_VERSION) errors.push('unsupported_contract_version')
+  if (!isSupportedV3ContractVersion(input.contractVersion)) {
+    errors.push('unsupported_contract_version')
+  }
   const operation = isMediaV3Operation(input.operation) ? input.operation : undefined
   if (operation === undefined) errors.push('unsupported_operation')
   if (!nonEmpty(input.idempotencyKey)) errors.push('invalid_idempotency_key')
@@ -262,7 +283,9 @@ export function validateProbeRequestV3(input: unknown): readonly string[] {
   if (!hasExactKeys(input, ['contractVersion', 'context', 'assetVersionId', 'source'])) {
     errors.push('unknown_field')
   }
-  if (input.contractVersion !== V3_CONTRACT_VERSION) errors.push('unsupported_contract_version')
+  if (!isSupportedV3ContractVersion(input.contractVersion)) {
+    errors.push('unsupported_contract_version')
+  }
   if (!nonEmpty(input.assetVersionId)) errors.push('invalid_asset_version_id')
   if (!validContext(input.context)) errors.push('invalid_context')
   if (!validV3ReadGrant(input.source)) errors.push('invalid_read_grant')
@@ -280,22 +303,36 @@ function checkV3RenewReadGrants(readGrants: unknown, errors: string[]): void {
   }
 }
 
-function checkV3RenewTransfer(transfer: unknown, errors: string[]): void {
+function checkV3RenewTransfer(transfer: unknown, contractVersion: unknown, errors: string[]): void {
   if (!isRecord(transfer) || !hasExactKeys(transfer, ['readGrants', 'writeGrant'])) {
     errors.push('invalid_transfer')
     return
   }
   checkV3RenewReadGrants(transfer.readGrants, errors)
-  if (!validV3WriteGrant(transfer.writeGrant)) errors.push('invalid_write_grant')
+  const allowBinary = contractVersion === '0.3.1'
+  if (!validV3WriteGrantWithBinary(transfer.writeGrant, allowBinary)) {
+    errors.push('invalid_write_grant')
+    return
+  }
+  if (
+    allowBinary &&
+    isRecord(transfer.writeGrant) &&
+    transfer.writeGrant.contentType === 'application/octet-stream' &&
+    (!Array.isArray(transfer.readGrants) || transfer.readGrants.length !== 1)
+  ) {
+    errors.push('invalid_read_grants')
+  }
 }
 
 export function validateRenewRequestV3(input: unknown): readonly string[] {
   if (!isRecord(input)) return ['request_not_object']
   const errors: string[] = []
   if (!hasExactKeys(input, ['contractVersion', 'context', 'transfer'])) errors.push('unknown_field')
-  if (input.contractVersion !== V3_CONTRACT_VERSION) errors.push('unsupported_contract_version')
+  if (!isSupportedV3ContractVersion(input.contractVersion)) {
+    errors.push('unsupported_contract_version')
+  }
   if (!validContext(input.context)) errors.push('invalid_context')
-  checkV3RenewTransfer(input.transfer, errors)
+  checkV3RenewTransfer(input.transfer, input.contractVersion, errors)
   return errors
 }
 
@@ -380,8 +417,11 @@ function checkMediaOutputVideoSize(output: Row, expectedFormat: MediaOutputForma
 
 export function validateMediaOutputForRequest(
   output: unknown,
-  request: MediaOutputRequestV3,
+  request: MediaOutputRequestV3 | FrameSampleJobRequestV31,
 ): readonly string[] {
+  if (request.operation === 'media.frame-sample') {
+    return validateFrameSampleMediaOutputForRequestV31(output, request)
+  }
   if (!isRecord(output)) return ['output_not_object']
   const errors: string[] = []
   const expectedFormat = expectedMediaOutputFormat(request)

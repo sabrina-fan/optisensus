@@ -8,12 +8,12 @@ import {
   type PlatformContext,
   type SelectionPolicy,
 } from './mp-003-contract-common.ts'
+import { requestSemanticDigestV3, type JobRequestV3, type LookupOutcomeV3 } from './mp-003-contract-v3.ts'
 import {
-  MP003_V3_CONTRACT,
-  requestSemanticDigestV3,
-  type JobRequestV3,
-  type LookupOutcomeV3,
-} from './mp-003-contract-v3.ts'
+  requestSemanticDigestV31,
+  type FrameSampleJobRequestV31,
+  type LookupOutcomeV31,
+} from './mp-003-contract-v31.ts'
 
 export {
   canonicalJson,
@@ -49,6 +49,24 @@ export {
   type WriteGrantV3,
 } from './mp-003-contract-v3.ts'
 export {
+  MP003_V3_1_CONTRACT,
+  MP003_V3_1_PATHS,
+  MP003_V3_1_SDK_LOCK,
+  requestSemanticDigestV31,
+  type ExecutionV31,
+  type FrameBundleFrameV31,
+  type FrameBundleManifestV31,
+  type FrameBundleMediaOutputV31,
+  type FrameSampleJobRequestV31,
+  type FrameSampleOutputV31,
+  type FrameSampleTransferSpecV31,
+  type LookupOutcomeV31,
+  type LookupRequestV31,
+  type ProbeRequestV31,
+  type RenewRequestV31,
+} from './mp-003-contract-v31.ts'
+export { parseExecutionV31, parseFrameBundleManifestV31, parseFrameBundleV31 } from './mp-003-v31-parse.ts'
+export {
   validateFrameRequestV1,
   validateFrameRequestV2,
   validateOutputForRequest,
@@ -59,6 +77,11 @@ export {
   validateProbeRequestV3,
   validateRenewRequestV3,
 } from './mp-003-validation-v3.ts'
+export {
+  validateFrameSampleJobRequestV31,
+  validateFrameSampleProbeRequestV31,
+  validateFrameSampleRenewRequestV31,
+} from './mp-003-validation-v31.ts'
 
 export const MP003_CONTRACT = {
   version: '0.2.0',
@@ -174,7 +197,9 @@ export type LookupAction =
       readonly reason: 'lookup-404' | 'timeout-or-unavailable' | 'invalid-response'
     }
 
-export function nextActionForLookup(outcome: LookupOutcome | LookupOutcomeV3): LookupAction {
+export function nextActionForLookup(
+  outcome: LookupOutcome | LookupOutcomeV3 | LookupOutcomeV31,
+): LookupAction {
   if (outcome.kind === 'found') return { action: 'adopt', executionId: outcome.execution.executionId }
   if (outcome.kind === 'authoritative-not-accepted') return { action: 'resubmit-original-key' }
   if (outcome.kind === 'not-found') return { action: 'manual-review', reason: 'lookup-404' }
@@ -182,8 +207,11 @@ export function nextActionForLookup(outcome: LookupOutcome | LookupOutcomeV3): L
   return { action: 'manual-review', reason: 'invalid-response' }
 }
 
-export function requestSemanticDigest(request: FrameRequestV2 | JobRequestV3): string {
-  if (request.contractVersion === MP003_V3_CONTRACT.version) return requestSemanticDigestV3(request)
+export function requestSemanticDigest(
+  request: FrameRequestV2 | JobRequestV3 | FrameSampleJobRequestV31,
+): string {
+  if (request.operation === 'media.frame-sample') return requestSemanticDigestV31(request)
+  if (request.operation !== 'media.frame') return requestSemanticDigestV3(request)
   const semantic = {
     contractVersion: request.contractVersion,
     operation: request.operation,

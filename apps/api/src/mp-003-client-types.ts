@@ -6,6 +6,7 @@ import type {
   PlatformEvent,
   ProbeResultV3,
 } from './mp-003-contract.ts'
+import type { ExecutionV31 } from './mp-003-contract-v31.ts'
 
 export type MediaCaller = {
   readonly ownerNamespace: string
@@ -32,6 +33,16 @@ export type GetOutcome =
 
 export type GetOutcomeV3 =
   | { readonly kind: 'found'; readonly execution: ExecutionV3 }
+  | { readonly kind: 'not_found' }
+  | {
+      readonly kind: 'error'
+      readonly status: number | null
+      readonly code: string
+      readonly retryable: boolean
+    }
+
+export type GetOutcomeV31 =
+  | { readonly kind: 'found'; readonly execution: ExecutionV31 }
   | { readonly kind: 'not_found' }
   | {
       readonly kind: 'error'

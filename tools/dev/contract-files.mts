@@ -5,13 +5,21 @@ import { fileURLToPath } from 'node:url'
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
 
-export type ContractName = 'mp-002' | 'mp-003' | 'mp-003-v2' | 'mp-003-v3' | 'mp-005' | 'mp-006'
+export type ContractName =
+  | 'mp-002'
+  | 'mp-003'
+  | 'mp-003-v2'
+  | 'mp-003-v3.1'
+  | 'mp-003-v3'
+  | 'mp-005'
+  | 'mp-006'
 
 export const contractNames: readonly ContractName[] = [
   'mp-002',
   'mp-003',
   'mp-003-v2',
   'mp-003-v3',
+  'mp-003-v3.1',
   'mp-005',
   'mp-006',
 ]
@@ -46,6 +54,19 @@ const layouts: Record<
       'Lookup',
       'ProbeRequest',
       'RenewRequest',
+    ],
+  },
+  'mp-003-v3.1': {
+    localDirectory: 'contracts/mp-003-v3.1',
+    requestVersionSchemas: [
+      'AudioExtractJob',
+      'ConcatJob',
+      'CropJob',
+      'FrameSampleJob',
+      'Lookup',
+      'ProbeRequest',
+      'RenewRequest',
+      'TranscodeJob',
     ],
   },
   'mp-005': {

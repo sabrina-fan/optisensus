@@ -2,17 +2,25 @@ import {
   MP003_CONTRACT,
   MP003_PATHS,
   MP003_V3_CONTRACT,
+  MP003_V3_1_CONTRACT,
+  MP003_V3_1_PATHS,
   MP003_V3_PATHS,
+  type FrameSampleJobRequestV31,
+  type FrameSampleTransferSpecV31,
   type FrameRequestV2,
   type JobRequestV3,
   type LookupOutcome,
   type LookupOutcomeV3,
+  type LookupOutcomeV31,
   type LookupRequestV2,
   type LookupRequestV3,
+  type LookupRequestV31,
   type MediaTransferSpecV3,
   type PlatformContext,
   type ProbeRequestV3,
+  type ProbeRequestV31,
   type RenewRequestV3,
+  type RenewRequestV31,
 } from './mp-003-contract.ts'
 import {
   cancelOutcomeOf,
@@ -23,28 +31,38 @@ import {
   legacyLookupOutcomeOf,
   legacySubmitOutcomeOf,
   getExecutionV3OutcomeOf,
+  getExecutionV31OutcomeOf,
   lookupOutcomeOf,
   lookupOutcomeV3Of,
+  lookupOutcomeV31Of,
+  parseBody,
   probeOutcomeOf,
   probeOutcomeV3Of,
   renewOutcomeOf,
   submitOutcomeOf,
   traceHeadersOf,
+  ambiguousSubmit,
+  contextTraceId,
   usageDetailOutcomeOf,
   usageOutcomeOf,
+  unavailableError,
   type CancelOutcome,
   type EventsOutcome,
   type GetOutcome,
   type GetOutcomeV3,
+  type GetOutcomeV31,
   type LegacyExecutionV1,
   type LegacyFrameRequestV1,
   type LegacyLookupOutcome,
   type LegacyLookupRequest,
   type MediaCaller,
+  type MediaClientOptions,
   type ParsedResponse,
   type ProbeOutcome,
   type ProbeOutcomeV3,
+  type ProbeMediaV3Options,
   type RenewOutcome,
+  type SendRequest,
   type SubmitOutcome,
   type UsageDetailOutcome,
   type UsageOutcome,
@@ -55,6 +73,7 @@ export type {
   EventsOutcome,
   GetOutcome,
   GetOutcomeV3,
+  GetOutcomeV31,
   LegacyExecutionV1,
   LegacyFrameRequestV1,
   LegacyLookupOutcome,
@@ -67,44 +86,7 @@ export type {
   UsageDetailOutcome,
   UsageOutcome,
 } from './mp-003-client-support.ts'
-
-export type MediaClientOptions = {
-  readonly baseUrl: string
-  readonly timeoutMs: number
-  readonly authorization: () => string | Promise<string>
-  readonly fetch?: typeof fetch
-}
-
-export type ProbeMediaV3Options = {
-  readonly signal?: AbortSignal
-  readonly timeoutMs?: number
-}
-
-type SendRequest = {
-  readonly method: 'GET' | 'POST'
-  readonly path: string
-  readonly body?: unknown
-  readonly caller?: MediaCaller | undefined
-  readonly tenantId?: string | undefined
-  readonly signal?: AbortSignal | undefined
-  readonly timeoutMs?: number | undefined
-}
-
-function unavailableError(): { kind: 'error'; status: null; code: 'UNAVAILABLE'; retryable: true } {
-  return { kind: 'error', status: null, code: 'UNAVAILABLE', retryable: true }
-}
-
-function ambiguousSubmit(error: unknown): SubmitOutcome {
-  return { kind: 'ambiguous', reason: isTimeout(error) ? 'timeout' : 'unavailable' }
-}
-
-function contextTraceId(body: unknown): string | undefined {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
-  const context = (body as { context?: unknown }).context
-  if (typeof context !== 'object' || context === null || Array.isArray(context)) return undefined
-  const traceId = (context as { traceId?: unknown }).traceId
-  return typeof traceId === 'string' && traceId.length > 0 ? traceId : undefined
-}
+export type { MediaClientOptions, ProbeMediaV3Options } from './mp-003-client-support.ts'
 
 export class PlatformMediaClient {
   readonly #options: MediaClientOptions
@@ -253,6 +235,22 @@ export class PlatformMediaClient {
     }
   }
 
+  async submitJobFrameSample(request: FrameSampleJobRequestV31): Promise<SubmitOutcome> {
+    try {
+      return submitOutcomeOf(await this.#send('POST', MP003_V3_1_PATHS.submit, request))
+    } catch (error) {
+      return ambiguousSubmit(error)
+    }
+  }
+
+  async lookupJobFrameSample(request: LookupRequestV31): Promise<LookupOutcomeV31> {
+    try {
+      return lookupOutcomeV31Of(await this.#send('POST', MP003_V3_1_PATHS.lookup, request))
+    } catch {
+      return { kind: 'unknown', mayAutoResubmit: false }
+    }
+  }
+
   async getExecutionV3(id: string, caller: MediaCaller, tenantId: string): Promise<GetOutcomeV3> {
     try {
       const response = await this.#send('GET', MP003_V3_PATHS.execution(id), undefined, caller, tenantId)
@@ -262,9 +260,27 @@ export class PlatformMediaClient {
     }
   }
 
+  async getExecutionV31(id: string, caller: MediaCaller, tenantId: string): Promise<GetOutcomeV31> {
+    try {
+      const response = await this.#send('GET', MP003_V3_1_PATHS.execution(id), undefined, caller, tenantId)
+      return getExecutionV31OutcomeOf(response)
+    } catch {
+      return unavailableError()
+    }
+  }
+
   async cancelExecutionV3(id: string, caller: MediaCaller, tenantId: string): Promise<CancelOutcome> {
     try {
       const response = await this.#send('POST', MP003_V3_PATHS.cancel(id), {}, caller, tenantId)
+      return cancelOutcomeOf(response)
+    } catch {
+      return unavailableError()
+    }
+  }
+
+  async cancelExecutionV31(id: string, caller: MediaCaller, tenantId: string): Promise<CancelOutcome> {
+    try {
+      const response = await this.#send('POST', MP003_V3_1_PATHS.cancel(id), {}, caller, tenantId)
       return cancelOutcomeOf(response)
     } catch {
       return unavailableError()
@@ -289,11 +305,48 @@ export class PlatformMediaClient {
     }
   }
 
+  async renewExecutionV31(
+    id: string,
+    input: { readonly transfer: FrameSampleTransferSpecV31; readonly context: PlatformContext },
+    caller: MediaCaller,
+    tenantId: string,
+  ): Promise<RenewOutcome> {
+    const body: RenewRequestV31 = {
+      contractVersion: MP003_V3_1_CONTRACT.version,
+      context: input.context,
+      transfer: input.transfer,
+    }
+    try {
+      return renewOutcomeOf(await this.#send('POST', MP003_V3_1_PATHS.renew(id), body, caller, tenantId))
+    } catch {
+      return unavailableError()
+    }
+  }
+
   async probeMediaV3(request: ProbeRequestV3, options: ProbeMediaV3Options = {}): Promise<ProbeOutcomeV3> {
     try {
       const response = await this.#request({
         method: 'POST',
         path: MP003_V3_PATHS.probe,
+        body: request,
+        signal: options.signal,
+        timeoutMs: options.timeoutMs,
+      })
+      return probeOutcomeV3Of(response)
+    } catch (error) {
+      if (options.signal?.aborted) {
+        return { kind: 'error', status: null, code: 'CANCELLED', retryable: false }
+      }
+      if (isTimeout(error)) return { kind: 'error', status: null, code: 'TIMEOUT', retryable: true }
+      return unavailableError()
+    }
+  }
+
+  async probeMediaV31(request: ProbeRequestV31, options: ProbeMediaV3Options = {}): Promise<ProbeOutcomeV3> {
+    try {
+      const response = await this.#request({
+        method: 'POST',
+        path: MP003_V3_1_PATHS.probe,
         body: request,
         signal: options.signal,
         timeoutMs: options.timeoutMs,
@@ -362,14 +415,5 @@ export class PlatformMediaClient {
     } catch {
       return unavailableError()
     }
-  }
-}
-
-function parseBody(text: string): unknown {
-  if (text.length === 0) return undefined
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return undefined
   }
 }

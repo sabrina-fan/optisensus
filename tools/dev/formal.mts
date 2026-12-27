@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { samplingEvents } from './formal-sampling.mts'
 import type { gate } from '../migration/contracts.mts'
 
 const read = (path: string) => readFileSync(path, 'utf8')
@@ -107,6 +108,9 @@ function fingerprint() {
     'contracts/mp-003/openapi.json',
     'contracts/mp-003-v2/openapi.json',
     'contracts/mp-003-v3/openapi.json',
+    'contracts/mp-003-v3.1/openapi.json',
+    'contracts/mp-003-v3.1/pin.json',
+    'tools/dev/formal-sampling.mts',
     'tools/dev/execution.machine.mts',
     'tools/dev/formal.test.mts',
     'tools/dev/formal.mts',
@@ -130,7 +134,8 @@ try {
   for (const name of ['frame', 'gate', 'negative', 'revocation', 'z3.txt'])
     cpSync(join(scratch, name), join(out, name), { recursive: true })
   assert.deepEqual(fingerprint(), inputs, '验证期间输入发生变化')
-  writeFileSync(join(out, 'passed.json'), JSON.stringify({ at: new Date().toISOString(), inputs }, null, 2))
+  const report = { at: new Date().toISOString(), inputs, samplingEvents }
+  writeFileSync(join(out, 'passed.json'), JSON.stringify(report, null, 2))
   console.log(out)
 } finally {
   rmSync(scratch, { recursive: true, force: true })

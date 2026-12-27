@@ -1,8 +1,10 @@
 import {
   parseExecutionV2,
   parseExecutionV3,
+  parseExecutionV31,
   type LookupOutcome,
   type LookupOutcomeV3,
+  type LookupOutcomeV31,
   type PlatformEvent,
   type ProbeResultV3,
 } from './mp-003-contract.ts'
@@ -11,6 +13,7 @@ import type {
   EventsOutcome,
   GetOutcome,
   GetOutcomeV3,
+  GetOutcomeV31,
   LegacyExecutionV1,
   LegacyLookupOutcome,
   MediaCaller,
@@ -31,6 +34,7 @@ export type {
   EventsOutcome,
   GetOutcome,
   GetOutcomeV3,
+  GetOutcomeV31,
   LegacyExecutionV1,
   LegacyFrameRequestV1,
   LegacyLookupOutcome,
@@ -48,6 +52,57 @@ export type {
 
 type ProblemBody = { readonly code: string; readonly retryable: boolean; readonly traceId?: string }
 type ErrorFields = { readonly status: number; readonly code: string; readonly retryable: boolean }
+
+export type MediaClientOptions = {
+  readonly baseUrl: string
+  readonly timeoutMs: number
+  readonly authorization: () => string | Promise<string>
+  readonly fetch?: typeof fetch
+}
+
+export type ProbeMediaV3Options = {
+  readonly signal?: AbortSignal
+  readonly timeoutMs?: number
+}
+
+export type SendRequest = {
+  readonly method: 'GET' | 'POST'
+  readonly path: string
+  readonly body?: unknown
+  readonly caller?: MediaCaller | undefined
+  readonly tenantId?: string | undefined
+  readonly signal?: AbortSignal | undefined
+  readonly timeoutMs?: number | undefined
+}
+
+export function unavailableError(): {
+  readonly kind: 'error'
+  readonly status: null
+  readonly code: 'UNAVAILABLE'
+  readonly retryable: true
+} {
+  return { kind: 'error', status: null, code: 'UNAVAILABLE', retryable: true }
+}
+
+export function ambiguousSubmit(error: unknown): SubmitOutcome {
+  return { kind: 'ambiguous', reason: isTimeout(error) ? 'timeout' : 'unavailable' }
+}
+
+export function contextTraceId(body: unknown): string | undefined {
+  if (!isRecord(body)) return undefined
+  const context = body.context
+  if (!isRecord(context)) return undefined
+  return typeof context.traceId === 'string' && context.traceId.length > 0 ? context.traceId : undefined
+}
+
+export function parseBody(text: string): unknown {
+  if (text.length === 0) return undefined
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return undefined
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -170,9 +225,34 @@ export function lookupOutcomeV3Of(response: ParsedResponse): LookupOutcomeV3 {
     : { kind: 'invalid', mayAutoResubmit: false }
 }
 
+export function lookupOutcomeV31Of(response: ParsedResponse): LookupOutcomeV31 {
+  if (response.status === 204) {
+    return { kind: 'authoritative-not-accepted', status: 204, mayAutoResubmit: true }
+  }
+  if (response.status === 404) return { kind: 'not-found', status: 404, mayAutoResubmit: false }
+  if (response.status === 200) {
+    const execution = parseExecutionV31(response.body)
+    if (execution === undefined) return { kind: 'invalid', mayAutoResubmit: false }
+    return { kind: 'found', execution }
+  }
+  return response.status >= 500
+    ? { kind: 'unknown', mayAutoResubmit: false }
+    : { kind: 'invalid', mayAutoResubmit: false }
+}
+
 export function getExecutionV3OutcomeOf(response: ParsedResponse): GetOutcomeV3 {
   if (response.status === 200) {
     const execution = parseExecutionV3(response.body)
+    if (execution !== undefined) return { kind: 'found', execution }
+    return { kind: 'error', status: 502, code: 'PLATFORM_RESPONSE_INVALID', retryable: false }
+  }
+  if (response.status === 404) return { kind: 'not_found' }
+  return { kind: 'error', ...errorFields(response) }
+}
+
+export function getExecutionV31OutcomeOf(response: ParsedResponse): GetOutcomeV31 {
+  if (response.status === 200) {
+    const execution = parseExecutionV31(response.body)
     if (execution !== undefined) return { kind: 'found', execution }
     return { kind: 'error', status: 502, code: 'PLATFORM_RESPONSE_INVALID', retryable: false }
   }

@@ -90,7 +90,7 @@ export type ConcatOutputV3 =
     }
 
 type JobRequestBaseV3 = {
-  readonly contractVersion: '0.3.0'
+  readonly contractVersion: '0.3.0' | '0.3.1'
   readonly context: PlatformContext
   readonly idempotencyKey: string
   readonly assetVersionId: string
@@ -124,14 +124,14 @@ export type JobRequestV3 =
   | ConcatJobRequestV3
 
 export type LookupRequestV3 = {
-  readonly contractVersion: '0.3.0'
+  readonly contractVersion: '0.3.0' | '0.3.1'
   readonly context: PlatformContext
   readonly idempotencyKey: string
   readonly operation: MediaV3Operation
 }
 
 export type ProbeRequestV3 = {
-  readonly contractVersion: '0.3.0'
+  readonly contractVersion: '0.3.0' | '0.3.1'
   readonly context: PlatformContext
   readonly assetVersionId: string
   readonly source: ReadGrantV3
@@ -160,7 +160,7 @@ export type ProbeResultV3 = {
 }
 
 export type RenewRequestV3 = {
-  readonly contractVersion: '0.3.0'
+  readonly contractVersion: '0.3.0' | '0.3.1'
   readonly context: PlatformContext
   readonly transfer: MediaTransferSpecV3
 }

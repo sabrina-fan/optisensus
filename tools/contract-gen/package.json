@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "generate": "openapi-typescript ../../contracts/mp-003/openapi.json -o ../../.cache/contracts/mp-003.d.ts && openapi-typescript ../../contracts/mp-003-v2/openapi.json -o ../../.cache/contracts/mp-003-v2.d.ts && openapi-typescript ../../contracts/mp-003-v3/openapi.json -o ../../.cache/contracts/mp-003-v3.d.ts"
+    "generate": "openapi-typescript ../../contracts/mp-003/openapi.json -o ../../.cache/contracts/mp-003.d.ts && openapi-typescript ../../contracts/mp-003-v2/openapi.json -o ../../.cache/contracts/mp-003-v2.d.ts && openapi-typescript ../../contracts/mp-003-v3/openapi.json -o ../../.cache/contracts/mp-003-v3.d.ts && openapi-typescript ../../contracts/mp-003-v3.1/openapi.json -o ../../.cache/contracts/mp-003-v3.1.d.ts"
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",
