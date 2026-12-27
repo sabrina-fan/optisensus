@@ -3,13 +3,18 @@ import { JmStoreConflictError } from './jm/errors.js'
 import { finishWardrobes, wardrobeOwners } from './jm-store-recycle-wardrobe.js'
 import { toReferenceRecord } from './jm-store-reference-rows.js'
 import { toJmTaskDeletionRecord } from './jm-store-recycle-records.js'
-import { baseScope, isTaskOwnedHolder, requiredRow, text, type Row } from './jm-store-recycle-shared.js'
+import {
+  lockRecycleTask,
+  baseScope,
+  isTaskOwnedHolder,
+  requiredRow,
+  text,
+  type Row,
+} from './jm-store-recycle-shared.js'
 import type {
   JmAbortTaskPurgeInput,
-  JmClaimTaskPurgeInput,
   JmFinishTaskPurgeInput,
   JmTaskHoldRef,
-  JmTaskPurgeClaim,
   JmTaskPurgeHolds,
 } from './jm-store-recycle-types.js'
 import type { JmTaskDeletionRecord } from './jm/recycle-types.js'
@@ -135,63 +140,14 @@ export async function collectPurgeHolds(
     if (row.holderId !== `jm-final:${text(row.id)}`) throw new Error('JM 成片持有者不匹配')
     pushHold(holds, seen, { versionId: text(row.platformVersionId), holderId: row.holderId })
   }
+  const shared: JmTaskHoldRef[] = []
   for (const { hold, nextTaskId } of await wardrobeOwners(client, taskId, scope)) {
     if (nextTaskId === null) pushHold(holds, seen, hold)
+    else shared.push(hold)
   }
   for (const hold of tailFrameHolds(sources.taskRow?.tailFrameState)) pushHold(holds, seen, hold)
   const outboxIds = outboxHolds(taskId, sources.outboxRows, holds, seen)
-  return { holds, outboxIds }
-}
-
-function settledClaim(deletionRow: Row | null): JmTaskPurgeClaim | null {
-  if (deletionRow?.state === 'purged') {
-    return { kind: 'purged', deletion: toJmTaskDeletionRecord(deletionRow) }
-  }
-  if (deletionRow?.state === 'purging') {
-    return { kind: 'purging', deletion: toJmTaskDeletionRecord(deletionRow) }
-  }
-  return null
-}
-
-function requireClaimable(taskRow: Row | null, deletionRow: Row | null, input: JmClaimTaskPurgeInput): Row {
-  if (!taskRow) throw new JmStoreConflictError('task_not_found')
-  if (taskRow.deletedAt === null) throw new JmStoreConflictError('task_not_deleted')
-  if (!deletionRow) throw new JmStoreConflictError('state_conflict')
-  if (deletionRow.state !== 'deleted') throw new JmStoreConflictError('state_conflict')
-  if (input.expectedVersion !== undefined && Number(taskRow.version) !== input.expectedVersion) {
-    throw new JmStoreConflictError('task_conflict')
-  }
-  return deletionRow
-}
-
-function claimOutcome(updatedCount: number, latest: Row | null): JmTaskPurgeClaim {
-  if (updatedCount === 1) {
-    return { kind: 'claimed', deletion: toJmTaskDeletionRecord(requiredRow(latest)) }
-  }
-  const settled = settledClaim(latest)
-  if (settled) return settled
-  throw new JmStoreConflictError('task_conflict')
-}
-
-export async function claimPurgeTransaction(
-  transaction: BusinessModels,
-  input: JmClaimTaskPurgeInput,
-): Promise<JmTaskPurgeClaim> {
-  const [taskRow, deletionRow] = await Promise.all([
-    transaction.jmTask.findFirst({ where: { id: input.taskId, ...input.scope } }),
-    transaction.jmTaskDeletion.findFirst({ where: { taskId: input.taskId, ...input.scope } }),
-  ])
-  const settled = settledClaim(deletionRow)
-  if (settled) return settled
-  const claimable = requireClaimable(taskRow, deletionRow, input)
-  const updated = await transaction.jmTaskDeletion.updateMany({
-    where: { id: String(claimable.id), ...input.scope, state: 'deleted' },
-    data: { state: 'purging', purgeStartedAt: input.now, updatedAt: input.now },
-  })
-  const latest = await transaction.jmTaskDeletion.findFirst({
-    where: { taskId: input.taskId, ...input.scope },
-  })
-  return claimOutcome(updated.count, latest)
+  return { holds, shared, outboxIds }
 }
 
 async function taskVersionForPurge(
@@ -220,8 +176,14 @@ async function markDeletionPurged(
       version,
     },
   ]
-  await transaction.jmTaskDeletion.updateMany({
-    where: { id: input.deletionId, ...input.scope, state: 'purging' },
+  const changed = await transaction.jmTaskDeletion.updateMany({
+    where: {
+      id: input.deletionId,
+      taskId: input.taskId,
+      ...input.scope,
+      state: 'purging',
+      purgeStartedAt: input.startedAt,
+    },
     data: {
       state: 'purged',
       purgedAt: input.now,
@@ -231,6 +193,7 @@ async function markDeletionPurged(
       updatedAt: input.now,
     },
   })
+  if (changed.count !== 1) throw new JmStoreConflictError('state_conflict')
 }
 
 async function outboxIdsForTask(
@@ -271,6 +234,7 @@ export async function finishPurgeTransaction(
   transaction: BusinessTransaction,
   input: JmFinishTaskPurgeInput,
 ): Promise<JmTaskDeletionRecord> {
+  await lockRecycleTask(transaction, input.taskId)
   const deletionRow = await transaction.jmTaskDeletion.findFirst({
     where: { id: input.deletionId, taskId: input.taskId, ...input.scope },
   })
@@ -293,10 +257,18 @@ export async function abortTaskPurgeStore(
   client: ConnectedBusinessClient,
   input: JmAbortTaskPurgeInput,
 ): Promise<JmTaskDeletionRecord> {
-  await client.jmTaskDeletion.updateMany({
-    where: { id: input.deletionId, taskId: input.taskId, ...input.scope, state: 'purging' },
-    data: { state: 'deleted', purgeStartedAt: null, updatedAt: input.now },
+  // 未完成补偿时只交还执行权。恢复与回收站列表仍必须拒绝此任务。
+  const changed = await client.jmTaskDeletion.updateMany({
+    where: {
+      id: input.deletionId,
+      taskId: input.taskId,
+      ...input.scope,
+      state: 'purging',
+      purgeStartedAt: input.startedAt,
+    },
+    data: { state: input.compensated ? 'deleted' : 'purging', purgeStartedAt: null, updatedAt: input.now },
   })
+  if (changed.count !== 1) throw new JmStoreConflictError('state_conflict')
   const row = await client.jmTaskDeletion.findFirst({
     where: { id: input.deletionId, taskId: input.taskId, ...input.scope },
   })
