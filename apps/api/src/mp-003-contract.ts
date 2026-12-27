@@ -8,7 +8,12 @@ import {
   type PlatformContext,
   type SelectionPolicy,
 } from './mp-003-contract-common.ts'
-import { requestSemanticDigestV3, type JobRequestV3, type LookupOutcomeV3 } from './mp-003-contract-v3.ts'
+import {
+  requestSemanticDigestV3,
+  type TrimJobRequestV32,
+  type JobRequestV3,
+  type LookupOutcomeV3,
+} from './mp-003-contract-v3.ts'
 import {
   requestSemanticDigestV31,
   type FrameSampleJobRequestV31,
@@ -25,6 +30,8 @@ export {
   type SelectionPolicy,
 } from './mp-003-contract-common.ts'
 export {
+  MP003_V3_2_CONTRACT,
+  MP003_V3_2_SDK_LOCK,
   MP003_V3_CONTRACT,
   MP003_V3_PATHS,
   MP003_V3_SDK_LOCK,
@@ -46,6 +53,7 @@ export {
   type ReadGrantV3,
   type RenewRequestV3,
   type TranscodeJobRequestV3,
+  type TrimJobRequestV32,
   type WriteGrantV3,
 } from './mp-003-contract-v3.ts'
 export {
@@ -208,7 +216,7 @@ export function nextActionForLookup(
 }
 
 export function requestSemanticDigest(
-  request: FrameRequestV2 | JobRequestV3 | FrameSampleJobRequestV31,
+  request: FrameRequestV2 | JobRequestV3 | TrimJobRequestV32 | FrameSampleJobRequestV31,
 ): string {
   if (request.operation === 'media.frame-sample') return requestSemanticDigestV31(request)
   if (request.operation !== 'media.frame') return requestSemanticDigestV3(request)

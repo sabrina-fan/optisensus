@@ -140,11 +140,14 @@ function checkFrameSampleTransfer(
   }
 }
 
-export function validateFrameSampleJobRequestV31(input: unknown): readonly string[] {
+export function validateFrameSampleJobRequestV31(
+  input: unknown,
+  version: '0.3.1' | '0.3.2' = V31_CONTRACT_VERSION,
+): readonly string[] {
   if (!isRecord(input)) return ['request_not_object']
   const errors: string[] = []
   if (!hasExactKeys(input, V31_JOB_KEYS)) errors.push('unknown_field')
-  if (input.contractVersion !== V31_CONTRACT_VERSION) errors.push('unsupported_contract_version')
+  if (input.contractVersion !== version) errors.push('unsupported_contract_version')
   if (input.operation !== 'media.frame-sample') errors.push('unsupported_operation')
   if (!nonEmpty(input.idempotencyKey)) errors.push('invalid_idempotency_key')
   if (!nonEmpty(input.assetVersionId)) errors.push('invalid_asset_version_id')

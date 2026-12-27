@@ -318,6 +318,7 @@ function synthesizeV3Output(execution: SimulatedExecution, request: JobRequestV3
 
 export function synthesizeOutput(execution: SimulatedExecution, probe?: ProbeFixture): Row {
   const request = execution.request
+  if (request.operation === 'media.trim') throw new Error('裁剪需要预制产物与写入回执')
   return request.operation === 'media.frame'
     ? synthesizeFrameOutput(execution, request, probe)
     : synthesizeV3Output(execution, request)
@@ -387,7 +388,7 @@ export function normalizeV1Request(body: Row): FrameRequestV2 | undefined {
   }
 }
 
-function earliestExpiry(request: SimulatedRequest): string {
+export function earliestExpiry(request: SimulatedRequest): string {
   const expiries = [
     ...request.transfer.readGrants.map((grant) => grant.expiresAt),
     request.transfer.writeGrant.expiresAt,

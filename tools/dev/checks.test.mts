@@ -95,6 +95,7 @@ async function rejectInvalidVersionWindows(
     ['mp-006', 'SpeechSynthesisResponse', { const: '0.5.0' }, '响应', 'then'],
     ['mp-006', 'SpeechSynthesisResponse', { const: '0.5.1' }, '响应', 'else'],
     ['mp-003-v3.1', 'FrameSampleJob', { const: '0.3.0' }, '请求'],
+    ['mp-003-v3.2', 'TrimJob', { const: '0.3.1' }, '请求'],
   ] as const) {
     const local = join('contracts', name)
     const path = join(local, 'openapi.json')
@@ -140,6 +141,7 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
     cpSync('contracts/mp-003-v2', join(root, 'contracts/mp-003-v2'), { recursive: true })
     cpSync('contracts/mp-003-v3', join(root, 'contracts/mp-003-v3'), { recursive: true })
     cpSync('contracts/mp-003-v3.1', join(root, 'contracts/mp-003-v3.1'), { recursive: true })
+    cpSync('contracts/mp-003-v3.2', join(root, 'contracts/mp-003-v3.2'), { recursive: true })
     cpSync('contracts/mp-005', join(root, 'contracts/mp-005'), { recursive: true })
     cpSync('contracts/mp-006', join(root, 'contracts/mp-006'), { recursive: true })
   }

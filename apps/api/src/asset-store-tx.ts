@@ -14,7 +14,7 @@ import type { CreateAssetCompleteInput, OutboxInput, ReferenceKey, StoreInput } 
 export type VersionLinkInput = StoreInput & {
   linkId: string
   assetId: string
-  uploadId: string
+  uploadId: string | null
   platformVersionId: string
   sha256: string
   byteSize: number

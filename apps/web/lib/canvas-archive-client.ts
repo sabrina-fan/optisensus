@@ -331,7 +331,7 @@ async function createProject(path: string, body: { name: string; expectedVersion
   return result.ok ? projectResult(result.payload, result.status) : result
 }
 
-export type CanvasDeriveOperation = 'audio-extract' | 'video-trim' | 'audio-trim'
+type CanvasDeriveOperation = 'audio-extract' | 'video-trim' | 'audio-trim'
 export type CanvasDeriveInput = {
   expectedVersion: number
   sourceNodeId: string
@@ -351,7 +351,7 @@ function validInterval(start: unknown, end: unknown) {
     Number.isSafeInteger(start) &&
     Number.isSafeInteger(end) &&
     start >= 0 &&
-    end > start
+    end - start >= 500
   )
 }
 
