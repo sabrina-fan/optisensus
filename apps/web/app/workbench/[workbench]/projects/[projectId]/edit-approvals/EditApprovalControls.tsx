@@ -2,7 +2,11 @@
 
 import { useState } from 'react'
 import { canRevoke, canSubmitSample, editStageLabel } from '../../../../../../lib/edit-approval-model.ts'
-import type { EditApprovalDetail, EditApprovalOptions } from '../../../../../../lib/edit-approval-types.ts'
+import type {
+  EditApprovalDetail,
+  EditRevisionChoice,
+  EditApprovalOptions,
+} from '../../../../../../lib/edit-approval-types.ts'
 import { EditReviseControls } from './EditReviseControls.tsx'
 import styles from './edit-approval.module.css'
 
@@ -103,6 +107,19 @@ function ReasonInput({ value, onChange }: { value: string; onChange: (value: str
   )
 }
 
+type Props = {
+  detail: EditApprovalDetail
+  options: EditApprovalOptions | null
+  busy: string | null
+  canWrite: boolean
+  onConfirmSample: () => void
+  onReject: (reason: string) => void
+  onRechoose: () => void
+  onRevoke: (reason: string) => void
+  editorBase: string
+  onRevise: (choice: EditRevisionChoice) => void
+}
+
 export function EditApprovalControls({
   detail,
   options,
@@ -113,17 +130,8 @@ export function EditApprovalControls({
   onRechoose,
   onRevoke,
   onRevise,
-}: {
-  detail: EditApprovalDetail
-  options: EditApprovalOptions | null
-  busy: string | null
-  canWrite: boolean
-  onConfirmSample: () => void
-  onReject: (reason: string) => void
-  onRechoose: () => void
-  onRevoke: (reason: string) => void
-  onRevise: (choice: { snapshotId: string; proposalId: string }) => void
-}) {
+  editorBase,
+}: Props) {
   const [reason, setReason] = useState('')
   return (
     <section className={styles.panel} data-testid="edit-controls-panel">
@@ -153,6 +161,7 @@ export function EditApprovalControls({
         onRevoke={onRevoke}
       />
       <EditReviseControls
+        editorBase={editorBase}
         key={`${detail.editId}:${detail.version}`}
         detail={detail}
         options={options}

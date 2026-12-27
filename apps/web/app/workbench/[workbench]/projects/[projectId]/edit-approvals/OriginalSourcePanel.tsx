@@ -1,5 +1,8 @@
 'use client'
 
+import { ApprovalSource } from './ApprovalSource.tsx'
+import { editorBasePath } from '../../../../../../lib/editor-client.ts'
+import type { EditOriginalInput } from '../../../../../../lib/edit-approval-types.ts'
 import { useState } from 'react'
 import {
   originalRangeError,
@@ -11,7 +14,6 @@ import {
   useOriginalChoices,
   useOriginalVideo,
   usePreviewResource,
-  type OriginalInput,
   type PreviewResource,
 } from './original-source-state.ts'
 import styles from './edit-approval.module.css'
@@ -228,6 +230,16 @@ function originalBlocked(
   return !snapshotId || !proposalId || (blockedAssetId !== null && selected?.assetId === blockedAssetId)
 }
 
+type SourceProps = {
+  base: string
+  workspaceId: string
+  projectId: string
+  animationSnapshotId: string
+  proposalId: string
+  busy: string | null
+  canWrite: boolean
+  onCreate: (original: EditOriginalInput) => void
+}
 function useOriginalSourceModel({
   base,
   workspaceId,
@@ -237,16 +249,7 @@ function useOriginalSourceModel({
   busy,
   canWrite,
   onCreate,
-}: {
-  base: string
-  workspaceId: string
-  projectId: string
-  animationSnapshotId: string
-  proposalId: string
-  busy: string | null
-  canWrite: boolean
-  onCreate: (original: OriginalInput) => void
-}) {
+}: SourceProps) {
   const source = useOriginalChoices(base, workspaceId, projectId, proposalId)
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
@@ -282,6 +285,8 @@ function useOriginalSourceModel({
     rangeError,
     disabled,
     busy,
+    onCreate,
+    editorBase: editorBasePath(workspaceId, projectId),
     blocked: originalBlocked(selected, source.blockedAssetId, animationSnapshotId, proposalId),
     setStart,
     setEnd,
@@ -289,35 +294,12 @@ function useOriginalSourceModel({
   }
 }
 
-function OriginalSourceLayout({ model }: { model: ReturnType<typeof useOriginalSourceModel> }) {
-  const {
-    source,
-    resource,
-    controls,
-    selected,
-    start,
-    end,
-    activeRange,
-    rangeError,
-    disabled,
-    busy,
-    blocked,
-  } = model
-  const choose = (value: string) => {
-    source.setSelectedId(value)
-    model.setStart('')
-    model.setEnd('')
-  }
+type SourceModel = ReturnType<typeof useOriginalSourceModel>
+function OriginalFields({ model }: { model: SourceModel }) {
+  const { resource, controls, selected, start, end, activeRange, rangeError, disabled, busy, blocked } = model
   return (
-    <div className={styles.stack}>
-      <OriginalChoiceSelect
-        choices={source.choices}
-        selectedId={source.selectedId}
-        blockedAssetId={source.blockedAssetId}
-        disabled={disabled}
-        onChange={choose}
-      />
-      <OriginalPreview selected={selected} resource={resource} controls={controls} />
+    <>
+      {' '}
       <OriginalRangeInputs
         duration={resource.duration}
         start={start}
@@ -326,7 +308,6 @@ function OriginalSourceLayout({ model }: { model: ReturnType<typeof useOriginalS
         setStart={model.setStart}
         setEnd={model.setEnd}
       />
-      <AvailabilityNotice choices={source.choices} loadError={source.loadError} />
       <RangeNotice duration={resource.duration} rangeError={rangeError} message={resource.message} />
       <OriginalActions
         disabled={disabled}
@@ -341,38 +322,65 @@ function OriginalSourceLayout({ model }: { model: ReturnType<typeof useOriginalS
       <p className={styles.hint}>
         保留所选动画快照与风格提案作为画面叠层。审批代表段后，再审批按原片完整时长生成的全片；原片、版本与选区将冻结到流程。
       </p>
+    </>
+  )
+}
+function OriginalSourceLayout({ model }: { model: SourceModel }) {
+  const { source, selected, resource, controls, disabled, blocked } = model
+  const choose = (value: string) => {
+    source.setSelectedId(value)
+    model.setStart('')
+    model.setEnd('')
+  }
+  return (
+    <div className={styles.stack}>
+      <OriginalChoiceSelect
+        choices={source.choices}
+        selectedId={source.selectedId}
+        blockedAssetId={source.blockedAssetId}
+        disabled={disabled}
+        onChange={choose}
+      />
+      <AvailabilityNotice choices={source.choices} loadError={source.loadError} />
+      <OriginalPreview selected={selected} resource={resource} controls={controls} />
+      {selected ? (
+        <ApprovalSource
+          key={selected.id}
+          source={selected}
+          editorBase={model.editorBase}
+          disabled={disabled}
+          action={(input) => (
+            <>
+              <p className={styles.note}>
+                上方仅预览原片。工程版按剪后时间生成样片和成片，字幕分别从各自的零点开始。
+              </p>
+              {resource.message && (
+                <p role="alert" className={styles.warning}>
+                  {resource.message}
+                </p>
+              )}
+              <button
+                type="button"
+                className="os-button os-button--primary"
+                data-testid="edit-original-create"
+                disabled={disabled || blocked || !input || resource.duration === null}
+                onClick={() => input && model.onCreate(input)}
+              >
+                创建工程版审批
+              </button>
+            </>
+          )}
+        >
+          <OriginalFields model={model} />
+        </ApprovalSource>
+      ) : (
+        <OriginalFields model={model} />
+      )}
     </div>
   )
 }
 
-export function OriginalSourcePanel({
-  base,
-  workspaceId,
-  projectId,
-  animationSnapshotId,
-  proposalId,
-  busy,
-  canWrite,
-  onCreate,
-}: {
-  base: string
-  workspaceId: string
-  projectId: string
-  animationSnapshotId: string
-  proposalId: string
-  busy: string | null
-  canWrite: boolean
-  onCreate: (original: OriginalInput) => void
-}) {
-  const model = useOriginalSourceModel({
-    base,
-    workspaceId,
-    projectId,
-    animationSnapshotId,
-    proposalId,
-    busy,
-    canWrite,
-    onCreate,
-  })
+export function OriginalSourcePanel(props: SourceProps) {
+  const model = useOriginalSourceModel(props)
   return <OriginalSourceLayout model={model} />
 }

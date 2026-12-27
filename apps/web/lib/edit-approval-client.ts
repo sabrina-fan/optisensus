@@ -9,6 +9,7 @@ import type {
   ApproveScreenshotsInput,
   CreateEditFlowInput,
   EditApprovalDetail,
+  EditOriginalInput,
   EditApprovalOptions,
   EditApprovalSummary,
   EditResumeSummary,
@@ -123,15 +124,35 @@ export function fetchEditApprovalDetail(base: string, editId: string): Promise<E
   return detailOf(base, editId, undefined, '审批流程详情加载失败')
 }
 
-export function createEditApprovalFlow(
+function checkSource(detail: EditApprovalDetail, input: EditOriginalInput | undefined) {
+  if (!input) return detail
+  const bound = detail.binding.original
+  if (
+    !bound ||
+    bound.version !== input.version ||
+    bound.assetId !== input.assetId ||
+    bound.versionId !== input.versionId ||
+    (input.version === 2 && (bound.version !== 2 || bound.editorRevision !== input.editorRevision))
+  ) {
+    throw new EditApprovalApiError(
+      'EDIT_EDITOR_REVISION_MISMATCH',
+      '审批回执与所选片源不一致，请刷新核对。',
+      200,
+    )
+  }
+  return detail
+}
+
+export async function createEditApprovalFlow(
   base: string,
   input: CreateEditFlowInput,
 ): Promise<EditApprovalDetail> {
-  return parseOrThrow(
+  const detail = await parseOrThrow(
     requestObject(base, jsonInit('POST', input), '审批流程创建失败'),
     parseEditApprovalDetailPayload,
     '审批流程响应异常',
   )
+  return checkSource(detail, input.original)
 }
 
 export function approveEditScreenshots(
@@ -200,17 +221,33 @@ export function revokeEditApproval(
   return actionOf(base, editId, 'revoke', input, '撤销确认失败')
 }
 
-export function reviseEditFlow(
+export async function reviseEditFlow(
   base: string,
   editId: string,
   input: ReviseEditFlowInput,
 ): Promise<EditApprovalDetail> {
   const body = {
     version: input.version,
+    ...(input.original ? { original: input.original } : {}),
     ...(input.animationSnapshotId === undefined ? {} : { animationSnapshotId: input.animationSnapshotId }),
     ...(input.proposalId === undefined ? {} : { proposalId: input.proposalId }),
   }
-  return actionOf(base, editId, 'revise', body, '更换版本失败')
+  const detail = await actionOf(base, editId, 'revise', body, '更换版本失败')
+  if (
+    input.original &&
+    (detail.editId !== editId ||
+      detail.version <= input.version ||
+      detail.stage !== 'screenshots' ||
+      detail.sample ||
+      detail.final)
+  ) {
+    throw new EditApprovalApiError(
+      'EDIT_APPROVAL_RESPONSE_INVALID',
+      '换版回执异常，请刷新核对审批阶段。',
+      200,
+    )
+  }
+  return checkSource(detail, input.original)
 }
 
 export function pauseEditApproval(

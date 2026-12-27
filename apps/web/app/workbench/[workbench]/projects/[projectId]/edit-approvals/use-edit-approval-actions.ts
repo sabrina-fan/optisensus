@@ -21,6 +21,7 @@ import {
 } from '../../../../../../lib/edit-approval-model.ts'
 import type {
   CreateEditFlowInput,
+  EditRevisionChoice,
   EditApprovalDetail,
   EditApprovalStageName,
   EditLayoutSlot,
@@ -36,7 +37,6 @@ type DetailTask = {
 }
 
 type ScreenshotChoice = { slot?: EditLayoutSlot; frameIndices?: number[] }
-type ReviseChoice = { snapshotId: string; proposalId: string }
 
 async function executeTask(docs: EditApprovalDocuments, task: DetailTask): Promise<void> {
   docs.setBusy(task.busy)
@@ -165,13 +165,18 @@ function useEditApprovalSampleActions(base: string, docs: EditApprovalDocuments)
     })
   }
 
-  const revise = (choice: ReviseChoice): Promise<void> => {
+  const revise = (choice: EditRevisionChoice): Promise<void> => {
     const detail = detailOrError(docs)
     if (!detail) return Promise.resolve()
     const input = {
       version: detail.version,
-      ...(choice.snapshotId ? { animationSnapshotId: choice.snapshotId } : {}),
-      ...(choice.proposalId ? { proposalId: choice.proposalId } : {}),
+      ...(choice.original ? { original: choice.original } : {}),
+      ...(choice.snapshotId && (!choice.original || choice.snapshotId !== detail.animationSnapshotId)
+        ? { animationSnapshotId: choice.snapshotId }
+        : {}),
+      ...(choice.proposalId && (!choice.original || choice.proposalId !== detail.proposalId)
+        ? { proposalId: choice.proposalId }
+        : {}),
     }
     return executeTask(docs, {
       busy: 'revise',

@@ -31,6 +31,24 @@ export type EditSampleRange = EditReferenceInterval & {
   endFrame: number
 }
 
+export type EditOriginalInput = { assetId: string; versionId: string; range?: EditReferenceInterval } & (
+  | { version: 1 }
+  | { version: 2; editorRevision: number }
+)
+
+export type EditRevisionChoice = { snapshotId: string; proposalId: string; original?: EditOriginalInput }
+
+type OriginalVersion =
+  | { version: number; editorRevision?: never }
+  | {
+      version: 2
+      editorRevision: number
+      editorDigest: string
+      subtitleDigest: string
+      removedFrames: number
+      cutPointIds: string[]
+    }
+
 export type EditBinding = {
   animationSnapshotId: string
   animationSnapshotDigest: string
@@ -43,8 +61,7 @@ export type EditBinding = {
   proposalLayoutKey: string
   analysisId: string | null
   referenceInterval: EditReferenceInterval | null
-  original?: {
-    version: number
+  original?: OriginalVersion & {
     assetId: string
     versionId: string
     sha256: string
@@ -136,6 +153,7 @@ export type EditVerification = {
 }
 
 export type EditRenderArtifact = {
+  subtitleSrt?: string
   renderId: string
   outputVersionId: string
   outputSha256: string
@@ -277,7 +295,7 @@ export type EditApprovalOptions = {
 export type CreateEditFlowInput = {
   animationSnapshotId: string
   proposalId: string
-  original?: { version: 1; assetId: string; versionId: string; range?: EditReferenceInterval }
+  original?: EditOriginalInput
 }
 
 export type ApproveScreenshotsInput = {
@@ -295,6 +313,7 @@ export type RejectEditStageInput = {
 export type RevokeEditApprovalInput = { version: number; reason: string }
 
 export type ReviseEditFlowInput = {
+  original?: EditOriginalInput
   version: number
   animationSnapshotId?: string
   proposalId?: string

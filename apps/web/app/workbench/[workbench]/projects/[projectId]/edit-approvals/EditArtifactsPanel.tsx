@@ -70,6 +70,25 @@ function ArtifactFacts({ kind, artifact }: { kind: 'sample' | 'final'; artifact:
   )
 }
 
+function SubtitleDownload({ title, text }: { title: string; text: string }) {
+  if (!text) return <p className={styles.note}>{title}没有字幕。</p>
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/x-subrip;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = title + '.srt'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  return (
+    <div className={styles.actions}>
+      <button type="button" className="os-button os-button--ghost" onClick={download}>
+        下载{title}字幕 SRT
+      </button>
+      <span className={styles.hint}>从{title}起点计时</span>
+    </div>
+  )
+}
 function ArtifactBlock({
   kind,
   title,
@@ -91,6 +110,7 @@ function ArtifactBlock({
     >
       <h3>{title}</h3>
       <ArtifactVideo kind={kind} artifact={artifact} />
+      {artifact.subtitleSrt !== undefined && <SubtitleDownload title={title} text={artifact.subtitleSrt} />}
       <ArtifactFacts kind={kind} artifact={artifact} />
     </article>
   )

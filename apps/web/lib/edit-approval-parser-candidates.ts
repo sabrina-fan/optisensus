@@ -125,9 +125,40 @@ export function parseCandidate(value: unknown): EditCandidate | undefined {
   return undefined
 }
 
+function positiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+function digest(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/iu.test(value)
+}
+function parseCutIds(value: Rec) {
+  const cutPointIds = strList(value.cutPointIds)
+  if (
+    !cutPointIds?.length ||
+    cutPointIds.some((id) => !id.trim()) ||
+    new Set(cutPointIds).size !== cutPointIds.length
+  )
+    return undefined
+  return cutPointIds
+}
+function originalVersion(value: Rec) {
+  if (value.version === 1) return { version: 1 as const }
+  const { editorRevision, editorDigest, subtitleDigest, removedFrames } = value
+  if (
+    value.version !== 2 ||
+    !positiveInteger(editorRevision) ||
+    !positiveInteger(removedFrames) ||
+    !digest(editorDigest) ||
+    !digest(subtitleDigest)
+  )
+    return undefined
+  const cutPointIds = parseCutIds(value)
+  if (!cutPointIds) return undefined
+  return { version: 2 as const, editorRevision, editorDigest, subtitleDigest, removedFrames, cutPointIds }
+}
 export function parseOriginalBinding(value: unknown): EditBinding['original'] | undefined {
   if (!isRecord(value)) return undefined
-  const version = num(value.version)
+  const version = originalVersion(value)
   const byteSize = num(value.byteSize)
   const sha256 = nullableStr(value.sha256)
   const assetId = nullableStr(value.assetId)
@@ -145,5 +176,5 @@ export function parseOriginalBinding(value: unknown): EditBinding['original'] | 
   ) {
     return undefined
   }
-  return { version, assetId, versionId, sha256, byteSize, timeline, sampleRange }
+  return { ...version, assetId, versionId, sha256, byteSize, timeline, sampleRange }
 }

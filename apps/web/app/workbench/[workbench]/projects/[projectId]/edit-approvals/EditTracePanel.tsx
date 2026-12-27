@@ -97,6 +97,30 @@ function EventItem({ event }: { event: EditApprovalEvent }) {
   )
 }
 
+function OriginalFacts({ original }: { original: NonNullable<EditApprovalDetail['binding']['original']> }) {
+  return (
+    <div data-testid="edit-original-binding">
+      <dt>{original.editorRevision !== undefined ? '工程版绑定' : '原片绑定'}</dt>
+      <dd>
+        {original.editorRevision !== undefined
+          ? `工程第 ${original.editorRevision} 版 · 剪去 ${original.removedFrames} 帧`
+          : '原片'}{' '}
+        · {original.timeline.width}×{original.timeline.height} @ {original.timeline.fps}fps ·{' '}
+        {original.editorRevision !== undefined ? '剪后' : '原片'}{' '}
+        {editSecondsLabel(original.sampleRange.startSeconds)}–
+        {editSecondsLabel(original.sampleRange.endSeconds)} · SHA {shortEditDigest(original.sha256)}
+        {original.editorRevision !== undefined && (
+          <details>
+            <summary>核验工程修订</summary>
+            <p>工程摘要：{original.editorDigest}</p>
+            <p>字幕摘要：{original.subtitleDigest}</p>
+            <p>已确认剪点：{original.cutPointIds.join('、')}</p>
+          </details>
+        )}
+      </dd>
+    </div>
+  )
+}
 function BindingFacts({ detail }: { detail: EditApprovalDetail }) {
   const binding = detail.binding
   return (
@@ -130,18 +154,7 @@ function BindingFacts({ detail }: { detail: EditApprovalDetail }) {
           {editSecondsLabel(detail.sampleRange.endSeconds)}
         </dd>
       </div>
-      {binding.original ? (
-        <div data-testid="edit-original-binding">
-          <dt>原片绑定</dt>
-          <dd>
-            v{binding.original.version} · {binding.original.timeline.width}×{binding.original.timeline.height}{' '}
-            @ {binding.original.timeline.fps}fps · 原片{' '}
-            {editSecondsLabel(binding.original.sampleRange.startSeconds)}–
-            {editSecondsLabel(binding.original.sampleRange.endSeconds)} · SHA{' '}
-            {shortEditDigest(binding.original.sha256)}
-          </dd>
-        </div>
-      ) : null}
+      {binding.original && <OriginalFacts original={binding.original} />}
       <div>
         <dt>流程归属</dt>
         <dd>

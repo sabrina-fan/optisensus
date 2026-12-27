@@ -105,7 +105,9 @@ export function parseArtifact(value: unknown): EditRenderArtifact | null | undef
   const approvalId = nullableStr(value.approvalId)
   const approvedByUserId = nullableStr(value.approvedByUserId)
   if (approvalId === undefined || approvedByUserId === undefined) return undefined
-  return { ...base, approvalId, approvedByUserId, ...playback }
+  const artifact = { ...base, approvalId, approvedByUserId, ...playback }
+  if (value.subtitleSrt === undefined) return artifact
+  return typeof value.subtitleSrt === 'string' ? { ...artifact, subtitleSrt: value.subtitleSrt } : undefined
 }
 
 type ApprovalCore = Pick<

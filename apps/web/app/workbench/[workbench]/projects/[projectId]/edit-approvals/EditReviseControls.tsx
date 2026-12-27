@@ -1,9 +1,11 @@
 'use client'
 
+import { ApprovalSource } from './ApprovalSource.tsx'
 import { useState } from 'react'
 import { defaultReviseSelection, editModeLabel } from '../../../../../../lib/edit-approval-model.ts'
 import type {
   EditApprovalDetail,
+  EditRevisionChoice,
   EditApprovalOptions,
   EditProposalOption,
   EditSnapshotOption,
@@ -70,27 +72,37 @@ function ReviseSelects({
   )
 }
 
-export function EditReviseControls({
-  detail,
-  options,
-  busy,
-  canWrite,
-  onRevise,
-}: {
+type Props = {
   detail: EditApprovalDetail
   options: EditApprovalOptions | null
   busy: string | null
   canWrite: boolean
-  onRevise: (choice: { snapshotId: string; proposalId: string }) => void
-}) {
+  editorBase: string
+  onRevise: (choice: EditRevisionChoice) => void
+}
+
+export function EditReviseControls({ detail, options, busy, canWrite, onRevise, editorBase }: Props) {
   const [choice, setChoice] = useState(() => defaultReviseSelection(detail))
   const disabled = !canWrite || busy !== null
+  const original = detail.binding.original
+  const apply = (input?: EditRevisionChoice['original'] | null) => (
+    <div className={styles.actions}>
+      <button
+        type="button"
+        className="os-button os-button--ghost"
+        data-testid="edit-revise-button"
+        disabled={disabled || input === null}
+        onClick={() => onRevise(input ? { ...choice, original: input } : choice)}
+      >
+        {busy === 'revise' ? '正在更换版本…' : '应用换版'}
+      </button>
+      <span className={styles.hint}>当前绑定快照 {detail.animationSnapshotId.slice(0, 12)}…</span>
+    </div>
+  )
   return (
     <div className={styles.controlGroup} data-testid="edit-revise-panel">
       <h3>更换版本或提案</h3>
-      <p className={styles.note}>
-        更换动画快照或风格提案会递增流程版本，并将旧确认标记为失效，新样片必须重新从截图阶段确认。
-      </p>
+      <p className={styles.note}>更换片源、动画快照或风格提案后，旧确认失效。请重新确认截图，再确认样片。</p>
       <ReviseSelects
         options={options}
         snapshotId={choice.snapshotId}
@@ -99,18 +111,19 @@ export function EditReviseControls({
         onSnapshot={(snapshotId) => setChoice((current) => ({ ...current, snapshotId }))}
         onProposal={(proposalId) => setChoice((current) => ({ ...current, proposalId }))}
       />
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className="os-button os-button--ghost"
-          data-testid="edit-revise-button"
+      {original ? (
+        <ApprovalSource
+          editorBase={editorBase}
+          source={original}
+          bound={original}
           disabled={disabled}
-          onClick={() => onRevise(choice)}
+          action={apply}
         >
-          {busy === 'revise' ? '正在更换版本…' : '应用换版'}
-        </button>
-        <span className={styles.hint}>当前绑定快照 {detail.animationSnapshotId.slice(0, 12)}…</span>
-      </div>
+          {apply()}
+        </ApprovalSource>
+      ) : (
+        apply()
+      )}
     </div>
   )
 }

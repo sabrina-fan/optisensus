@@ -1,6 +1,7 @@
 'use client'
 
 import { FormMessage } from '@optisensus/ui'
+import { editorBasePath } from '../../../../../../lib/editor-client.ts'
 import { editApprovalBasePath } from '../../../../../../lib/edit-approval-client.ts'
 import {
   editModeLabel,
@@ -121,6 +122,7 @@ function DetailBody({
             onResume={() => void state.resumeFlow()}
           />
           <EditApprovalControls
+            editorBase={editorBasePath(workspaceId, projectId)}
             detail={detail}
             options={state.options}
             busy={state.busy}
