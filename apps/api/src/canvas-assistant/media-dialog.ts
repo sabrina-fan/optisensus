@@ -247,6 +247,7 @@ export async function mediaDialog(deps: AssistantRunDeps, access: Access) {
   const grant = await store.getGrant({ scope, canvasId: deps.canvasId, grantId })
   if (!grant?.allowedTools.some(isMediaTool)) return undefined
   if (grant.status !== 'active') return assistantFail('ASSISTANT_GRANT_REVOKED', '授权已撤销')
+  if (deps.input.toolMode) return assistantFail('INVALID_ASSISTANT_INPUT', '媒体对话不支持工具模式切换')
   if (deps.input.turnScope || !deps.input.idempotencyKey || deps.input.compression) return invalidMedia()
   const id = turnId(scope, deps.canvasId, deps.input.idempotencyKey)
   return askOnce(id, digest(deps.input), () => runDialog({ deps, scope, grant, store, access }))

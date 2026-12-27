@@ -11,7 +11,7 @@ import type { CanvasProject, CanvasNode } from './canvas/index.js'
 
 // InfiniteCanvas 公开 API 默认文本入口。保留公共执行手册的身份与事实规则，
 // 独立 MCP 和未授权的本机、多媒体工具不进入服务端指令。
-const instructions = `【画布创作 Agent 公共执行手册】
+const instructions = (json: boolean) => `【画布创作 Agent 公共执行手册】
 
 ## 1. 身份、语气与工作目标
 
@@ -41,7 +41,7 @@ const instructions = `【画布创作 Agent 公共执行手册】
 
 ## 7. 工具调用协议
 
-- 优先使用模型原生 Tool Calling。
+- ${json ? '使用本轮指定的 JSON 工具协议。' : '优先使用模型原生 Tool Calling。'}
 
 - 工具名与字段只能来自系统提供的定义。禁止请求任意 JavaScript、Shell、文件命令、URL 请求、未提供的参数或任意字段覆盖。
 
@@ -279,7 +279,10 @@ export function assistantPrompt(
   const messages = [
     {
       role: 'system',
-      content: instructions + (names.join('、') || '无') + (guidance ? '\n' + limits + guidance : ''),
+      content:
+        instructions(!!input.toolMode && names.length > 0) +
+        (names.join('、') || '无') +
+        (guidance ? '\n' + limits + guidance : ''),
     },
     { role: 'user', content: user + suffix },
   ] as const

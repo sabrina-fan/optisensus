@@ -34,6 +34,7 @@ async function reader(deps: Dependencies, scope: AssistantScope, version: number
     const receipt = await store.readTurn({ scope, canvasId, id })
     if (
       !receipt ||
+      Reflect.get(receipt.conversation, 'toolMode') !== input.toolMode ||
       receipt.conversation.grantId !== (input.grantId ?? null) ||
       receipt.body.invocation.profileKey !== input.profileKey
     )

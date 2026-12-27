@@ -49,6 +49,7 @@ export function fitsCanvasContext(
   messages: readonly HistoryMessage[],
   options: {
     tools?: unknown
+    responseFormat?: unknown
     historyRange?: { start: number; end: number }
     parameters?: Record<string, unknown>
   } = {},
@@ -58,6 +59,7 @@ export function fitsCanvasContext(
   if (text > maxCanvasChatTextBytes) return false
   const input: Record<string, unknown> = {
     messages,
+    ...(options.responseFormat ? { responseFormat: options.responseFormat } : {}),
     ...(options.historyRange ? { historyRange: options.historyRange } : {}),
     ...(options.tools === undefined ? {} : { tools: options.tools }),
   }

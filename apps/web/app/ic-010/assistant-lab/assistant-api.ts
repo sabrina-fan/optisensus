@@ -182,7 +182,9 @@ export function revokeGrant(
   )
 }
 
+export type ToolMode = 'native' | 'structured-json' | 'prompt-json'
 export type RunAssistantInput = {
+  toolMode?: ToolMode
   turnScope?: TurnScope
   expectedModel?: { modelId: string; configVersion: number }
   compression?: { accepted: true; canvasVersion: number; modelId: string; configVersion: number }

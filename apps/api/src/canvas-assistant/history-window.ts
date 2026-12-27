@@ -3,6 +3,7 @@ import { fitsCanvasContext, type CompleteTurn, type HistoryMessage } from './con
 
 type Options = {
   tools?: unknown
+  responseFormat?: unknown
   parameters?: Record<string, unknown>
   historyRange?: { start: number; end: number }
 }

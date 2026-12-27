@@ -51,6 +51,7 @@ export type InvocationLike = {
 }
 
 type GatewayRequest = {
+  responseFormat?: unknown
   tools: ReturnType<typeof turnTools> | undefined
   idempotencyKey: string
   messages: Record<string, unknown>[]
@@ -194,7 +195,10 @@ export async function invokeModel(
         profileKey: input.profileKey,
         idempotencyKey,
         parameters: input.parameters,
-        input: gatewayInput(messages, tools, deps.instruction, request.historyRange),
+        input: {
+          ...gatewayInput(messages, tools, deps.instruction, request.historyRange),
+          ...(request.responseFormat ? { responseFormat: request.responseFormat } : {}),
+        },
       },
       traceId,
     )

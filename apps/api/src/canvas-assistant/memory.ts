@@ -91,6 +91,7 @@ type Summarize = (kind: Kind, content: string) => Promise<string>
 type Remaining = () => number
 type ContextOptions = {
   tools?: unknown
+  responseFormat?: unknown
   parameters?: Record<string, unknown>
   historyRange: { start: number; end: number }
 }

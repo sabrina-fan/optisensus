@@ -1,3 +1,4 @@
+import { validMode, type ToolMode } from './tool-mode.js'
 import type { TurnScope } from './turn-scope.js'
 import { isMediaTool } from './media.js'
 import { isJsonValue, MP005_PATTERNS, type ModelInvocationInput } from '../mp-005-contract.js'
@@ -14,6 +15,7 @@ type AssistantMessage = { role: 'user'; content: string }
 type ModelSelection = NonNullable<ModelInvocationInput['expectedModel']>
 type Compression = ModelSelection & { accepted: true; canvasVersion: number }
 export type RunAssistantPayload = {
+  toolMode?: ToolMode
   expectedModel?: ModelSelection
   compression?: Compression
   grantId?: string
@@ -137,6 +139,8 @@ function parseMessage(value: unknown): AssistantMessage | undefined {
 
 // 这些字段只由服务端根据当前授权和历史回执构造。
 const protocolFields = new Set([
+  'toolmode',
+  'responseformat',
   'tools',
   'toolchoice',
   'toolcalls',
@@ -234,6 +238,10 @@ function basicScope(mode: unknown): TurnScope | undefined {
 }
 
 function applyTurnScope(record: RecordValue, value: RunAssistantPayload) {
+  if (record.toolMode !== undefined) {
+    if (!validMode(record.toolMode)) return false
+    if (record.toolMode !== 'native') value.toolMode = record.toolMode
+  }
   if (Object.hasOwn(record, 'turnScope')) {
     const scope = parseTurnScope(record.turnScope)
     if (
@@ -283,6 +291,7 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
       'expectedModel',
       'selectedNodeIds',
       'turnScope',
+      'toolMode',
       'parameters',
       'messages',
     ],

@@ -1,3 +1,4 @@
+import { validMode } from './tool-mode.js'
 import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
 import type { AssistantScope } from './types.js'
 import { assistantFail } from './errors.js'
@@ -6,7 +7,13 @@ import { turnId } from './turn-key.js'
 
 type Receipt = NonNullable<Awaited<ReturnType<CanvasAssistantStore['readTurn']>>>
 type Context = { scope: AssistantScope; canvasId: string; store: CanvasAssistantStore; version: number }
-type Selection = { grantId: string | null; profileKey: string; modelId: unknown; configVersion: unknown }
+type Selection = {
+  toolMode: unknown
+  grantId: string | null
+  profileKey: string
+  modelId: unknown
+  configVersion: unknown
+}
 type Session = { key: string; title: string }
 type Turn = { number: number; question: string; answer: string }
 function denied(): never {
@@ -23,6 +30,7 @@ export function savedModel(receipt: Receipt) {
 function matches(r: Receipt, s: Selection) {
   const model = savedModel(r)
   return (
+    Reflect.get(r.conversation, 'toolMode') === s.toolMode &&
     r.conversation.grantId === s.grantId &&
     r.body.invocation.profileKey === s.profileKey &&
     model !== undefined &&
@@ -87,7 +95,15 @@ async function page(ctx: Context, s: Selection, key: string) {
   return { turns: turns.reverse(), earlier, ...window }
 }
 export async function dialogHistory(ctx: Context, body: unknown) {
-  const data = fields(body, ['grantId', 'profileKey', 'modelId', 'configVersion', 'canvasVersion', 'turnKey'])
+  const data = fields(body, [
+    'grantId',
+    'profileKey',
+    'modelId',
+    'configVersion',
+    'canvasVersion',
+    'turnKey',
+    'toolMode',
+  ])
   const { scope, canvasId, store } = ctx
   const grantId = data.grantId === undefined ? null : identifier(data.grantId)
   if (grantId) {
@@ -95,7 +111,9 @@ export async function dialogHistory(ctx: Context, body: unknown) {
     if (grant?.status !== 'active' || grant.allowedTools.some(isMediaTool)) return denied()
   }
   if (ctx.version !== data.canvasVersion) return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
+  if (data.toolMode !== undefined && !validMode(data.toolMode)) return denied()
   const selection = {
+    toolMode: data.toolMode === 'native' ? undefined : data.toolMode,
     grantId,
     profileKey: identifier(data.profileKey),
     modelId: data.modelId,

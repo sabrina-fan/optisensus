@@ -320,6 +320,7 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
         onGrantChange={state.setSelectedGrantId}
         onRun={state.run}
       >
+        {settings.grant ? <ToolModeField state={execution} /> : null}
         <TurnContext state={execution} canvas={canvas} readable={settings.readable} />
       </RunForm>
       {state.error ? (
@@ -329,6 +330,31 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
       ) : null}
       {state.result ? <RunResult result={state.result} /> : null}
     </section>
+  )
+}
+
+function ToolModeField({ state }: { state: ReturnType<typeof useRunExecution> }) {
+  return (
+    <div className={styles.row}>
+      <label className={styles.field}>
+        工具调用方式
+        <select
+          className={styles.select}
+          data-testid="assistant-tool-mode"
+          value={state.toolMode}
+          disabled={state.running}
+          onChange={(event) => state.changeMode(event.target.value)}
+        >
+          <option value="native">原生工具（默认）</option>
+          <option value="structured-json">结构化 JSON</option>
+          <option value="prompt-json">提示词 JSON</option>
+        </select>
+      </label>
+      <span className={styles.muted}>
+        模型不支持原生工具时可选结构化 JSON，不支持格式约束时可选提示词 JSON。
+        各方式独立保存对话。切换不会自动发送，再次运行可能扣费。
+      </span>
+    </div>
   )
 }
 

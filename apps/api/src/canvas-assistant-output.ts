@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+import type { ToolMode } from './canvas-assistant/tool-mode.js'
 import { isJsonValue } from './mp-005-contract.js'
 import type { CanvasNode } from './canvas/index.js'
 import type { AssistantToolCall } from './canvas-assistant/index.js'
@@ -106,7 +108,43 @@ function parseActions(
   return { text: text.trim(), toolCalls: toolCalls.map(textPlacement(nodes)) }
 }
 
-export function parseAssistantStep(output: unknown, step: number, hasTools: boolean, nodes: CanvasNode[]) {
+function compatibilityStep(output: unknown, step: number, nodes: CanvasNode[], mode: ToolMode) {
+  const parsed = parseInvocationOutput(output)
+  if (!parsed || !isRecord(output) || parsed.toolCalls.length) return undefined
+  const text = parsed.text.trim()
+  if (!text || text === '__CANVAS_AGENT_JSON_FALLBACK__') return undefined
+  const structured = mode === 'structured-json'
+  const plain = structured ? undefined : parsed
+  if (!text.startsWith('{')) return plain
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (!isRecord(value) || !Object.hasOwn(value, 'actions')) return plain
+  if (structured && !isDeepStrictEqual(value, output.structured)) return undefined
+  if (typeof value.reply !== 'string' || !Array.isArray(value.actions)) return undefined
+  for (const item of value.actions) {
+    if (
+      !isRecord(item) ||
+      Object.keys(item).length !== 2 ||
+      typeof item.tool !== 'string' ||
+      !isRecord(item.arguments)
+    )
+      return undefined
+  }
+  return parseActions(value, step, nodes)
+}
+
+export function parseAssistantStep(
+  output: unknown,
+  step: number,
+  hasTools: boolean,
+  nodes: CanvasNode[],
+  mode: ToolMode = 'native',
+) {
+  if (mode !== 'native' && hasTools) return compatibilityStep(output, step, nodes, mode)
   const parsed = decodeStep(output, step, hasTools, nodes)
   if (!parsed) return undefined
   const ids = new Set(parsed.toolCalls.map((call) => call.id))

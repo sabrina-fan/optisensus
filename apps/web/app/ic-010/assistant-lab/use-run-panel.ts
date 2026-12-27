@@ -3,7 +3,7 @@ import { useDialog } from './use-dialog.ts'
 import { mediaGrant } from './media-tools.ts'
 import { useEffect, useState, useRef } from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
-import { loadTextCapabilities, runAssistant, type RunAssistantInput } from './assistant-api.ts'
+import { loadTextCapabilities, runAssistant, type RunAssistantInput, type ToolMode } from './assistant-api.ts'
 import { buildModelParameters, type AssistantGrant, type AssistantRunResponse } from './assistant-types.ts'
 
 type RunError = { code: string; message: string } | null
@@ -145,7 +145,8 @@ function useTurnDraft(input: RunInput) {
 export function useRunExecution(input: RunInput) {
   const { scope, summary, message, error, setError, changeMessage, reset } = useTurnDraft(input)
   const [result, setResult] = useState<AssistantRunResponse | null>(null)
-  const dialog = useDialog(input)
+  const [toolMode, setToolMode] = useState<ToolMode>('native')
+  const dialog = useDialog({ ...input, toolMode })
   const { running, submit, clear } = useSubmission(input, dialog)
   const busy = running || dialog.loading
   const disabled = !input.canWrite || !input.canvasId || dialog.failed || !scope.ready
@@ -155,6 +156,7 @@ export function useRunExecution(input: RunInput) {
     const payload = {
       ...turnPayload(input.profile, input.selectedGrantId, question, scope.selectedNodeIds, dialog.key),
       turnScope: scope.value,
+      ...(toolMode === 'native' ? {} : { toolMode }),
       ...(summary.compression ? { compression: summary.compression } : {}),
     }
     setError(null)
@@ -176,6 +178,14 @@ export function useRunExecution(input: RunInput) {
   return {
     summary,
     scope,
+    toolMode,
+    changeMode(value: string) {
+      if (busy || (value !== 'native' && value !== 'structured-json' && value !== 'prompt-json')) return
+      setToolMode(value)
+      summary.setAccepted(false)
+      setError(null)
+      setResult(null)
+    },
     running: busy,
     disabled,
     result,

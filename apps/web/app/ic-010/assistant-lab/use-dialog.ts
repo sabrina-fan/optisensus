@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { readDialog } from './assistant-api.ts'
+import { readDialog, type ToolMode } from './assistant-api.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import type { AssistantRunResponse } from './assistant-types.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
@@ -14,6 +14,7 @@ type Transcript = {
   earlier: string
 }
 type Input = {
+  toolMode: ToolMode
   workspaceId: string
   canvasId: string
   canvasVersion: number
@@ -29,7 +30,7 @@ function rows<T>(data: unknown, a: string, b: string) {
   }
   return data as T[]
 }
-function useReader({ workspaceId, canvasId, canvasVersion, profile, selectedGrantId }: Input) {
+function useReader({ workspaceId, canvasId, canvasVersion, profile, selectedGrantId, toolMode }: Input) {
   const profileKey = profile?.profileKey
   const modelId = profile?.modelId
   const configVersion = profile?.configVersion
@@ -41,12 +42,13 @@ function useReader({ workspaceId, canvasId, canvasVersion, profile, selectedGran
         modelId,
         configVersion,
         grantId: selectedGrantId || undefined,
+        ...(toolMode === 'native' ? {} : { toolMode }),
         turnKey,
       })
       if (!result.ok) throw Error()
       return result.value
     },
-    [workspaceId, canvasId, canvasVersion, profileKey, modelId, configVersion, selectedGrantId],
+    [workspaceId, canvasId, canvasVersion, profileKey, modelId, configVersion, selectedGrantId, toolMode],
   )
 }
 async function fetchPage(read: ReturnType<typeof useReader>, key: string) {
@@ -79,10 +81,14 @@ function useLibrary(input: Input) {
       input.selectedGrantId,
       input.profile?.profileKey,
       input.profile?.configVersion,
+      ...(input.toolMode === 'native' ? [] : [input.toolMode]),
     ])
   useEffect(() => {
     if (!enabled) return
     let live = true
+    setDialog(empty)
+    setSessions([])
+    setFailed(false)
     setLoading(true)
     async function load() {
       const list = rows<Session>((await read()).sessions, 'key', 'title')

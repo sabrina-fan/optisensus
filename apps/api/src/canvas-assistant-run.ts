@@ -1,3 +1,4 @@
+import { invocationOptions, jsonProtocol } from './canvas-assistant/tool-mode.js'
 import { bindTurn } from './canvas-assistant-store/turn-binding.js'
 import {
   turnTools,
@@ -157,15 +158,16 @@ async function prepareStepRun(
   prior: Awaited<ReturnType<typeof history>>,
 ) {
   const { scope, grant, canvas, key, fingerprint } = turn
-  const tools = turn.tools.length ? turn.tools : undefined
+  const options = invocationOptions(deps.input.toolMode, turn.tools)
   const prompt = assistantPrompt(
     canvas,
     grant,
     deps.input,
-    tools?.map((tool) => tool.name) ?? [],
+    turn.tools.map((tool) => tool.name),
     turnGuidance(turn.boundary.turnScope),
   )
-  const [system, current] = prompt.messages
+  const [base, current] = prompt.messages
+  const system = { ...base, content: base.content + options.guidance }
   const recovery = await beginRequest(deps, turn)
   const runtime = { scope, recovery, key: key.id, fingerprint, recheck: () => recheck(deps, turn) }
   const budgetSystem = { ...system, content: instructedSystem(system.content, deps.instruction) }
@@ -173,12 +175,12 @@ async function prepareStepRun(
     prior,
     [budgetSystem],
     [current],
-    { tools, parameters: deps.input.parameters },
+    { tools: options.tools, responseFormat: options.responseFormat, parameters: deps.input.parameters },
     Boolean(deps.input.compression),
   )
   const memory = createMemory(deps, runtime, prior)
   await memory.prepare()
-  return { tools, prompt, system, current, recovery, budgetSystem, retained, memory }
+  return { ...options, prompt, system, current, recovery, budgetSystem, retained, memory }
 }
 
 async function stepMessages(
@@ -193,11 +195,13 @@ async function stepMessages(
   const historyRange = { start: 1 + context.length, end: 1 + context.length + prior.messages.length }
   const next = await prepared.memory.view(transcript, active, prepared.current, before, {
     tools: prepared.tools,
+    responseFormat: prepared.responseFormat,
     parameters: deps.input.parameters,
     historyRange,
   })
   assertCanvasContext([...before, ...next], {
     tools: prepared.tools,
+    responseFormat: prepared.responseFormat,
     parameters: deps.input.parameters,
     historyRange,
   })
@@ -221,6 +225,7 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     const stepKey = 'asst-' + digest([key.id, fingerprint, canvas.version, step])
     const invocation = await invokeModel(deps, scope, {
       tools,
+      responseFormat: prepared.responseFormat,
       historyRange,
       idempotencyKey: stepKey,
       messages: [system, ...context, ...prior.messages, ...active],
@@ -229,10 +234,19 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     })
     await validateInvocation(deps, grant, prior.model, invocation)
     prior.model ??= { modelId: invocation.modelId, configVersion: invocation.configVersion }
-    const parsed = parseAssistantStep(invocation.output, step, !!tools, prompt.visible)
+    const parsed = parseAssistantStep(
+      invocation.output,
+      step,
+      turn.tools.length > 0,
+      prompt.visible,
+      deps.input.toolMode,
+    )
     if (!parsed) return failInvocation(deps, grant, invocation, 'invalid_response', '模型输出格式不合法')
+    if (deps.input.toolMode && grant) await recheck(deps, turn)
     const plan = await planCalls(turn, deps, parsed, invocation)
-    transcript.push(...protocol(parsed, plan.results))
+    const compatible = !!prepared.guidance
+    if (compatible) transcript.push(...jsonProtocol(parsed, plan.results, !!plan.operations.length))
+    else transcript.push(...protocol(parsed, plan.results))
     results.push(...plan.results)
     toolInvocationIds.push(...plan.results.map(() => invocation.invocationId))
     // 只读调用附带的文字可能只是进度说明，须将结果回传模型。写入则先等待用户确认。
@@ -252,7 +266,7 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     if (!last || seen.has(signature))
       return failInvocation(deps, grant, invocation, 'empty_or_repeated_response', '模型没有返回有效的新结果')
     seen.add(signature)
-    active = nextMessages(transcript, last, prompt.context)
+    active = compatible ? [...transcript] : nextMessages(transcript, last, prompt.context)
   }
   return assistantFail('ASSISTANT_INVOCATION_FAILED', '工具调用超过步数上限')
 }
@@ -311,6 +325,7 @@ async function saveTurn(
   const question = deps.input.messages[0].content
   const conversation = {
     question,
+    toolMode: deps.input.toolMode,
     checkpoint: prior.checkpoint,
     usesSummary: completed.memory.used(),
     compact: completed.memory.compact(transcript),
