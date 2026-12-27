@@ -11,6 +11,7 @@ import {
 import { isDialogTool } from './dialog-tools.js'
 import { isGenerationQuery } from './generation-query-tools.js'
 import type { TurnScope } from './turn-scope.js'
+import { hypitPermission } from './hypit-policy.js'
 import { isMediaTool } from './media.js'
 import { MP005_PATTERNS } from '../mp-005-contract.js'
 import { isAssistantToolName, maxContextNodes } from './catalog.js'
@@ -106,7 +107,8 @@ export function parseCreateGrantBody(body: unknown): AssistantParseResult<Create
     return { ok: false, tampered: false }
   const rawNodes = Object.hasOwn(parsed.value, 'allowedNodeIds') ? parsed.value.allowedNodeIds : []
   const allowedNodeIds = uniqueStrings(rawNodes, maxContextNodes, identifier)
-  if (!allowedNodeIds) return { ok: false, tampered: false }
+  if (!allowedNodeIds || (!allowedNodeIds.length && allowedTools.some(hypitPermission)))
+    return { ok: false, tampered: false }
   return grantSelection(parsed.value, allowedTools, allowedNodeIds)
 }
 function grantSelection(

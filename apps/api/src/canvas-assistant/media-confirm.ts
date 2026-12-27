@@ -1,3 +1,5 @@
+import { prepareOutput } from './hypit-access.js'
+import { permissionFor, hypitPermission, isHypitOutput } from './hypit-policy.js'
 import { bindTurn } from '../canvas-assistant-store/turn-binding.js'
 import { coalesce } from './media-flight.js'
 import { prepareMedia } from './media-prepare.js'
@@ -6,21 +8,18 @@ import { generationKind } from './generation-fields.js'
 import { prepareGeneration } from './generation.js'
 import { authorizeHistory, digest, turnId } from './media-dialog.js'
 import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
-import type { AssistantScope } from './types.js'
+
 import { assistantFail } from './errors.js'
 import { deniedMedia, fields, identifier, invalidMedia, isMediaTool } from './media.js'
-import { type MediaRequest, type Outcome } from './media-action.js'
+import type { MediaRequest, Outcome, MediaBase } from './media-action.js'
 
 type Receipt = NonNullable<Awaited<ReturnType<CanvasAssistantStore['readTurn']>>>
-export type MediaBase = Pick<MediaRequest, 'canvas' | 'services'> & {
-  store: CanvasAssistantStore
-  scope: AssistantScope
-}
 type Context = MediaBase & Pick<MediaRequest, 'route'>
 const optionKeys = [
   'profileKey',
   'generationMode',
   'confirmedCount',
+  'confirmedJobs',
   'expectedModel',
   'visionModel',
   'frameCount',
@@ -65,9 +64,13 @@ function proposalOf(receipt: Receipt, allowedTools: string[]) {
   const proposal = receipt.body.toolResults.at(-1)
   if (!proposal || proposal.result.status !== 'awaiting_confirmation' || !isMediaTool(proposal.name))
     return deniedMedia()
-  if (!allowedTools.includes(proposal.name)) return deniedMedia()
   const args = proposal.result.arguments
   if (!args || typeof args !== 'object' || Array.isArray(args)) return invalidMedia()
+  if (
+    hypitPermission(proposal.name) ||
+    !allowedTools.includes(permissionFor(proposal.name, Reflect.get(args, 'action')))
+  )
+    return deniedMedia()
   return { proposal, args: args as Record<string, unknown> }
 }
 type Proposal = Awaited<ReturnType<typeof loadProposal>>
@@ -85,7 +88,16 @@ function response(turnKey: string, receipt: Receipt, fingerprint: string) {
   }
 }
 type Decision = { outcome: Outcome; change?: ReturnType<typeof projectChange> }
-async function prepareAction(req: MediaRequest): Promise<() => Promise<Decision>> {
+async function prepareAction(req: MediaRequest, source: Proposal): Promise<() => Promise<Decision>> {
+  if (isHypitOutput(req.name, req.args.action)) {
+    return prepareOutput(
+      req,
+      source.grant.revision,
+      source.receipt.body.invocation.profileKey,
+      source.receipt.fingerprint,
+    )
+  }
+  if ('confirmedJobs' in req.options) return invalidMedia()
   const kind = generationKind(req.name)
   if (kind) return prepareGeneration(req, kind)
   if ('confirmedCount' in req.options) return invalidMedia()
@@ -197,7 +209,7 @@ export async function confirmMedia(ctx: Context, input: Confirmation) {
       return response(key, existing, fingerprint)
     }
   }
-  const execute = await prepareAction(req)
+  const execute = await prepareAction(req, source)
   return submitOnce(target.id, fingerprint, () => settle(ctx, source, req, execute, fingerprint))
 }
 const submitOnce = coalesce<Awaited<ReturnType<typeof settle>>>()

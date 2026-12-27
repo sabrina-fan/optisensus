@@ -1,3 +1,4 @@
+import { hypitPermission } from './hypit-policy.js'
 import { assistantFail } from './errors.js'
 import { MP005_PATTERNS } from '../mp-005-contract-base.js'
 import { fields, identifier, invalidMedia } from './media-fields.js'
@@ -53,11 +54,15 @@ export function visionSelection(options: Record<string, unknown>) {
 }
 
 export function checkVideoGrant(
-  input: { videoAnalysisVersion?: number; allowedNodeIds: readonly string[] },
+  input: {
+    allowedTools?: readonly string[]
+    videoAnalysisVersion?: number
+    allowedNodeIds: readonly string[]
+  },
   canvas: import('../canvas/index.js').CanvasProject,
 ) {
-  if (input.videoAnalysisVersion === undefined) return
-  if (input.videoAnalysisVersion !== canvas.version)
+  if (input.videoAnalysisVersion === undefined && !input.allowedTools?.some(hypitPermission)) return
+  if (input.videoAnalysisVersion !== undefined && input.videoAnalysisVersion !== canvas.version)
     assistantFail('ASSISTANT_CHANGE_STALE', '请刷新后重新选择视频')
   const ready = canvas.document.nodes.filter((n) => n.type === 'video' && n.metadata.status === 'success')
   if (!ready.some((n) => input.allowedNodeIds.includes(n.id)))

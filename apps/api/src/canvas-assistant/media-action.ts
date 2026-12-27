@@ -9,7 +9,11 @@ import type { AssistantScope } from './types.js'
 import type { AssistantRoute } from '../canvas-assistant-http.js'
 import { deniedMedia, identifier, fields } from './media.js'
 
+export type MediaBase = Pick<MediaRequest, 'canvas' | 'services' | 'store'> & { scope: AssistantScope }
 type MediaServices = {
+  ledger?: import('./hypit-ledger.js').HypitLedger
+  tiles?: import('./hypit-runtime.js').TileTools
+  runtime?: (source: Source) => import('./hypit-runtime.js').RunInput['runtime']
   models: import('../model-gateway.service.js').ModelGatewayService
   workbench: import('../workbench-access.service.js').WorkbenchAccessService
   openCanvas: () => Promise<CanvasProject>
@@ -45,7 +49,9 @@ export type Outcome = {
   [key: string]: unknown
 }
 
-export async function videoSource(req: MediaRequest) {
+export async function videoSource(
+  req: Pick<MediaRequest, 'canvas' | 'scope' | 'services' | 'args' | 'binding' | 'allowedNodeIds'>,
+) {
   const { canvas, scope, services } = req
   const assetStore = await services.assets.store()
   const sourceNodeId = identifier(req.args.nodeId ?? req.args.referenceNodeId)

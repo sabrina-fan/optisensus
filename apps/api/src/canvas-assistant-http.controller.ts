@@ -79,6 +79,20 @@ export class CanvasAssistantController {
     )
   }
 
+  @Post(`${base}/media/result`)
+  resultMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'canvas_assistant.request_failed', () =>
+      this.assistants.media(routeOf(request), routeParam(request, 'canvasId'), request.body, 'result'),
+    )
+  }
+
+  @Post(`${base}/media/file`)
+  fileMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'canvas_assistant.request_failed', () =>
+      this.assistants.media(routeOf(request), routeParam(request, 'canvasId'), request.body, 'file'),
+    )
+  }
+
   @Post(`${base}/media/history`)
   historyMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
     return executeHttpResult(reply, 'canvas_assistant.request_failed', () =>

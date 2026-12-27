@@ -18,7 +18,7 @@ import { retainRecentTurns } from './history-window.js'
 import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
 import type { AssistantScope, AssistantGrantRecord, HistoryBinding } from './types.js'
 import { assistantFail } from './errors.js'
-import { deniedMedia, invalidMedia, isMediaTool, mediaDefinitions, mediaProposal } from './media.js'
+import { deniedMedia, invalidMedia, isMediaTool, mediaToolsFor, mediaProposal } from './media.js'
 
 export { digest, turnId }
 type Access = { route: AssistantRoute; workbench: WorkbenchAccessService; assets: AssetDatabaseService }
@@ -92,9 +92,11 @@ function mediaContext({ grant, deps }: Dialog, canvas: CanvasProject) {
   return '\n授权媒体节点（所有操作仍需用户单独确认）' + JSON.stringify({ nodes, selectedNodeIds })
 }
 function permittedTools(grant: AssistantGrantRecord) {
-  return mediaDefinitions
-    .filter((tool) => grant.allowedTools.includes(tool.name))
-    .map(({ name, parameters, description }) => ({ name, parameters, description }))
+  return mediaToolsFor(grant.allowedTools).map(({ name, parameters, description }) => ({
+    name,
+    parameters,
+    description,
+  }))
 }
 
 async function auditInvalidResponse(

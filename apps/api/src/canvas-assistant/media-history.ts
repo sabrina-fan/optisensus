@@ -1,12 +1,19 @@
+import type { MediaBase } from './media-action.js'
+import { readResult } from './hypit-result.js'
 import { checkVersion } from './dialog-history.js'
 import type { WorkbenchAccessService } from '../workbench-access.service.js'
 import type { AssistantRoute } from '../canvas-assistant-http.js'
 import { authorizeHistory, digest, turnId } from './media-dialog.js'
-import { confirmMedia, parseConfirmation, rejectMedia, type MediaBase } from './media-confirm.js'
+import { confirmMedia, parseConfirmation, rejectMedia } from './media-confirm.js'
 import { fields, deniedMedia, identifier, isMediaTool } from './media.js'
 
 type Request = MediaBase & { workbench: WorkbenchAccessService; route: AssistantRoute }
-export async function mediaRequest(ctx: Request, body: unknown, action: 'reject' | 'confirm' | 'history') {
+export async function mediaRequest(
+  ctx: Request,
+  body: unknown,
+  action: 'reject' | 'confirm' | 'history' | 'result' | 'file',
+) {
+  if (action === 'result' || action === 'file') return readResult(ctx, body, action)
   if (action === 'reject') return rejectMedia(ctx, body)
   if (action === 'history') return history(ctx, body)
   const input = parseConfirmation(body)
