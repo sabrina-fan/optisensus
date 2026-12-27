@@ -1,4 +1,29 @@
 import { adminSqlExecute } from '../src/admin-sql.mts'
+import type { ConnectedBusinessClient } from '../src/prisma.mts'
+
+export async function replaceGrantTools(
+  client: ConnectedBusinessClient,
+  grantId: string,
+  allowedTools: string[],
+): Promise<number> {
+  const result = await client.canvasAssistantGrant.updateMany({
+    where: { id: grantId },
+    data: { allowedTools },
+  })
+  return result.count
+}
+
+export async function invalidateTurnAudit(
+  client: ConnectedBusinessClient,
+  changeId: string,
+  missing: 'binding' | 'receipt',
+): Promise<number> {
+  const result = await client.canvasAssistantAudit.updateMany({
+    where: { changeId, action: 'assistant.run' },
+    data: missing === 'binding' ? { details: {} } : { action: 'test.missing' },
+  })
+  return result.count
+}
 
 export async function overwriteChangeDocuments(
   adminUrl: string,

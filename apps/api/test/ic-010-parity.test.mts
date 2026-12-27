@@ -1,4 +1,4 @@
-import { system } from './ic-010-parity-prompt.mts'
+import { system, editSystem } from './ic-010-parity-prompt.mts'
 import { createHash } from 'node:crypto'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import assert from 'node:assert/strict'
@@ -17,7 +17,12 @@ import {
   listAudit,
   openAssistantCanvas,
 } from './support/canvas-assistant-http.mts'
-import { runBody, startAssistantSuite, type AssistantSuite } from './support/canvas-assistant-suite.mts'
+import {
+  editBody,
+  runBody,
+  startAssistantSuite,
+  type AssistantSuite,
+} from './support/canvas-assistant-suite.mts'
 
 let suite: AssistantSuite
 before(async () => {
@@ -34,7 +39,7 @@ test('IC-010 丢回执后重发同一轮只产生一个提案和一组审计', a
     allowedTools: ['create_text_node'],
     allowedNodeIds: [],
   })
-  const body = { ...runBody(grant.id, 'canvas-create'), idempotencyKey: 'turn-create-001' }
+  const body = { ...editBody(grant.id, 'canvas-create'), idempotencyKey: 'turn-create-001' }
   const send = () => runAssistant(harness, sc, id, body)
   const first = await send()
   assert.equal(first.status, 200, first.text)
@@ -101,7 +106,7 @@ test('IC-010 仅选中授权笔记，出口逐字保留引用和正文，排除�
 
 function assertWriteHistory(sent: { input: { messages: unknown[] } }) {
   assert.deepEqual(sent.input.messages, [
-    { role: 'system', content: system.replace('授权工具：get_node', '授权工具：update_text_node') },
+    { role: 'system', content: editSystem },
     { role: 'user', content: '换标题' },
     {
       role: 'assistant',
@@ -130,9 +135,9 @@ test('IC-010 连续两轮网关受理后断线，按原键查回，续轮只带�
   const allow = { allowedTools: ['update_text_node'], allowedNodeIds: ['text-1'] }
   const { grant } = await createGrant(harness, sc, id, allow)
   const other = await createGrant(harness, sc, id, allow)
-  const first = { ...runBody(grant.id, 'canvas-update', '换标题'), idempotencyKey: 'write-one' }
+  const first = { ...editBody(grant.id, 'canvas-update', '换标题'), idempotencyKey: 'write-one' }
   const second = {
-    ...runBody(grant.id, 'canvas-update', '继续'),
+    ...editBody(grant.id, 'canvas-update', '继续'),
     idempotencyKey: 'write-two',
     previousTurnKey: 'write-one',
   }
@@ -198,7 +203,7 @@ for (const text of ['', undefined]) {
     harness.simulator.loseNextResponseAfterCommit()
     const start = harness.simulator.requests.length
     const body = {
-      ...runBody(grant.id, 'canvas-update', '读取摘要再改标题'),
+      ...editBody(grant.id, 'canvas-update', '读取摘要再改标题'),
       idempotencyKey: 'read-write-' + String(text),
     }
     const result = await runAssistant(harness, sc, id, body)
@@ -229,7 +234,7 @@ test('IC-010 同键并发只有一次网关提交，异文冲突不能再次计�
     allowedTools: ['create_text_node'],
     allowedNodeIds: [],
   })
-  const body = { ...runBody(grant.id, 'canvas-create'), idempotencyKey: 'parallel-001' }
+  const body = { ...editBody(grant.id, 'canvas-create'), idempotencyKey: 'parallel-001' }
   const start = harness.simulator.requests.length
   const [first, second] = await Promise.all([
     runAssistant(harness, sc, id, body),
@@ -313,7 +318,10 @@ test('IC-010 未请求整理时即使已授权也不允许自动重排', async (
   const sent = harness.simulator.requests.at(-1)?.body as { input: unknown }
   assert.doesNotMatch(JSON.stringify(sent.input), /arrange_nodes/u)
   assert.deepEqual(await listChanges(harness, sc, id), [])
-  const ok = await runAssistant(harness, sc, id, runBody(grant.id, 'canvas-arrange', '请排列节点'))
+  const ok = await runAssistant(harness, sc, id, {
+    ...runBody(grant.id, 'canvas-arrange', '请排列节点'),
+    turnScope: { mode: 'all' },
+  })
   assert.equal(ok.status, 200)
   assert.equal((await listChanges(harness, sc, id)).length, 1)
 })
@@ -387,7 +395,7 @@ test('IC-010 已受理但提案越权的键不能改为另一请求再次执行'
   })
   const idempotencyKey = 'denied-one'
   const send = (profile: string) =>
-    runAssistant(harness, sc, id, { ...runBody(grant.id, profile), idempotencyKey })
+    runAssistant(harness, sc, id, { ...editBody(grant.id, profile), idempotencyKey })
   assert.equal((await send('canvas-update-forbidden')).status, 403)
   const before = harness.simulator.requests.length
   assert.equal((await send('canvas-update-forbidden')).status, 403)

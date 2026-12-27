@@ -1,3 +1,8 @@
+import { connectGeneratedClient } from '@optisensus/database'
+import {
+  invalidateTurnAudit,
+  replaceGrantTools,
+} from '../../../infrastructure/database/support/canvas-assistant-probe.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import {
@@ -7,6 +12,9 @@ import {
   assistantPath,
   confirmChange,
   createAssistantCanvas,
+  groupCanvasDoc,
+  canvasDoc,
+  canvasBase,
   createGrant,
   listAudit,
   listChanges,
@@ -19,7 +27,12 @@ import {
   runAssistant,
   undoChange,
 } from './support/canvas-assistant-http.mts'
-import { runBody, startAssistantSuite, type AssistantSuite } from './support/canvas-assistant-suite.mts'
+import {
+  editBody,
+  runBody,
+  startAssistantSuite,
+  type AssistantSuite,
+} from './support/canvas-assistant-suite.mts'
 import type { ModelScenario } from './support/mp-005-harness.mts'
 
 let suite: AssistantSuite
@@ -85,7 +98,7 @@ async function createChangeRun(
   canvasId: string,
   created: CreatedGrant,
 ): Promise<RunResultBody> {
-  const run = await runAssistant(suite.harness, sc, canvasId, runBody(created.grant.id, 'canvas-create'))
+  const run = await runAssistant(suite.harness, sc, canvasId, editBody(created.grant.id, 'canvas-create'))
   assert.equal(run.status, 200, run.text)
   assertNoInternalLeak(run, [created.token])
   const ran = run.body as RunResultBody
@@ -222,7 +235,7 @@ async function assertForeignIsolation(sc: ModelScenario, resource: GrantResource
     harness,
     sc,
     canvas.id,
-    runBody(grant.id, 'canvas-create'),
+    editBody(grant.id, 'canvas-create'),
     member.cookie,
   )
   assertAssistantError(foreignRun, 404, 'ASSISTANT_GRANT_NOT_FOUND')
@@ -256,7 +269,7 @@ async function assertRevokedDenials(
 ): Promise<void> {
   const { harness } = suite
   const requestsBefore = harness.simulator.requests.length
-  const revokedRun = await runAssistant(harness, sc, canvasId, runBody(grant.id, 'canvas-create'))
+  const revokedRun = await runAssistant(harness, sc, canvasId, editBody(grant.id, 'canvas-create'))
   assertAssistantError(revokedRun, 403, 'ASSISTANT_GRANT_REVOKED')
   const abandoned = await confirmChange(harness, sc, canvasId, changeId)
   assertAssistantError(abandoned, 403, 'ASSISTANT_GRANT_REVOKED')
@@ -291,10 +304,96 @@ test('IC-010 授权按本人与画布隔离，撤权后模型、确认与 MCP �
     allowedTools: ['create_text_node', 'get_canvas_summary'],
     allowedNodeIds: ['text-1'],
   })
-  const run = await runAssistant(suite.harness, sc, canvas.id, runBody(created.grant.id, 'canvas-create'))
+  const run = await runAssistant(suite.harness, sc, canvas.id, editBody(created.grant.id, 'canvas-create'))
   assert.equal(run.status, 200, run.text)
   const changeId = (run.body as { change: { id: string } }).change.id
   await assertForeignIsolation(sc, { canvas, other, grant: created.grant, changeId })
   await assertRevokeFlow(sc, canvas.id, created.grant.id)
   await assertRevokedDenials(sc, canvas.id, created.grant, created.token, changeId)
+})
+
+test('IC-010 整理分组时禁止随动未选成员，全图整理并发确认只生效一次', async () => {
+  const { harness: h, initial: sc } = suite
+  const document = groupCanvasDoc()
+  document.nodes.unshift(canvasDoc().nodes[0]!)
+  const created = await apiCall(h, sc, canvasBase(sc.group), {
+    method: 'POST',
+    body: { name: '分组随动', document },
+  })
+  assert.equal(created.status, 201, created.text)
+  const {
+    canvas: { id },
+  } = created.body as { canvas: { id: string } }
+  const { grant } = await createGrant(h, sc, id, {
+    allowedTools: ['arrange_nodes', 'get_node'],
+    allowedNodeIds: ['text-1', 'group-g', 'node-a', 'node-b'],
+  })
+  const input = { ...runBody(grant.id, 'canvas-arrange'), selectedNodeIds: ['text-1', 'group-g'] }
+  const selected = await runAssistant(h, sc, id, { ...input, turnScope: { mode: 'selected' } })
+  assertAssistantError(selected, 403, 'ASSISTANT_TARGET_FORBIDDEN')
+  assert.deepEqual(await listChanges(h, sc, id), [])
+  const all = await runAssistant(h, sc, id, { ...input, turnScope: { mode: 'all' } })
+  assert.equal(all.status, 200, all.text)
+  const { change } = all.body as RunResultBody
+  assert.equal(change.status, 'pending')
+  assert.deepEqual(
+    (all.body as { change: { preview: { updatedNodeIds: string[] } } }).change.preview.updatedNodeIds.sort(),
+    ['group-g', 'node-a', 'node-b', 'text-1'],
+  )
+  const confirm = () => confirmChange(h, sc, id, change.id)
+  const outcomes = await Promise.all([confirm(), confirm()])
+  assert.deepEqual(
+    outcomes.map((item) => item.status).sort((a, b) => a - b),
+    [200, 409],
+  )
+  assert.equal((await openAssistantCanvas(h, sc, id)).version, 2)
+  assert.equal((await undoChange(h, sc, id, change.id)).status, 200)
+})
+
+test('IC-010 普通提案保持公开 ID 规范，授权被替换、绑定或回执缺失均不能确认', async () => {
+  const { harness: h, initial: sc } = suite
+  const { id } = await createAssistantCanvas(h, sc)
+  const { grant } = await createGrant(h, sc, id, { allowedTools: ['create_text_node'], allowedNodeIds: [] })
+  const result = await runAssistant(h, sc, id, editBody(grant.id, 'canvas-create'))
+  assert.equal(result.status, 200, result.text)
+  const changeId = (result.body as RunResultBody).change.id
+  assert.match(changeId, /^chg_[A-Za-z0-9-]+$/u)
+  const db = await connectGeneratedClient('business', h.adminUrl)
+  try {
+    assert.equal(await replaceGrantTools(db, grant.id, ['popost_render']), 1)
+    assertAssistantError(await confirmChange(h, sc, id, changeId), 403, 'ASSISTANT_TARGET_FORBIDDEN')
+    assert.equal(await replaceGrantTools(db, grant.id, ['create_text_node']), 1)
+    assert.equal(await invalidateTurnAudit(db, changeId, 'binding'), 1)
+    assertAssistantError(await confirmChange(h, sc, id, changeId), 403, 'ASSISTANT_TARGET_FORBIDDEN')
+    assert.equal(await invalidateTurnAudit(db, changeId, 'receipt'), 1)
+    assertAssistantError(await confirmChange(h, sc, id, changeId), 403, 'ASSISTANT_TARGET_FORBIDDEN')
+    assert.equal((await openAssistantCanvas(h, sc, id)).version, 1)
+  } finally {
+    await db.$disconnect()
+  }
+})
+
+test('IC-010 写范围没有任何对应授权工具时送单前明确拒绝', async () => {
+  const { harness: h, initial: sc } = suite
+  const { id } = await createAssistantCanvas(h, sc)
+  const { grant } = await createGrant(h, sc, id, {
+    allowedTools: ['get_node'],
+    allowedNodeIds: ['text-1', 'text-2'],
+  })
+  const start = h.simulator.requests.length
+  const body = { ...runBody(grant.id, 'canvas-get-node'), selectedNodeIds: ['text-1'] }
+  for (const turnScope of [
+    { mode: 'edit' },
+    { mode: 'selected' },
+    { mode: 'all' },
+    { mode: 'deleteNode', id: 'text-1' },
+    { mode: 'deleteEdge', id: 'edge-1' },
+  ]) {
+    const response = await runAssistant(h, sc, id, { ...body, turnScope })
+    assertAssistantError(response, 403, 'ASSISTANT_TOOL_UNAUTHORIZED')
+  }
+  assert.equal(h.simulator.requests.length, start)
+  assert.deepEqual(await listChanges(h, sc, id), [])
+  const read = await runAssistant(h, sc, id, { ...body, turnScope: { mode: 'read' } })
+  assert.equal(read.status, 200, read.text)
 })

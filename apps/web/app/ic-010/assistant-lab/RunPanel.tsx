@@ -1,5 +1,6 @@
 'use client'
 
+import { TurnScopeFields } from './TurnScopeFields.tsx'
 import { DialogTranscript } from './DialogControls.tsx'
 import { ReferenceFields } from './ReferenceFields.tsx'
 import { useMediaChat } from './use-media-chat.ts'
@@ -179,7 +180,7 @@ function RunControls(props: {
       >
         {props.running ? '调用中…' : '运行画布助手'}
       </button>
-      <span className={styles.muted}>经中台统一模型网关调用；未连接授权时仅返回普通对话。</span>
+      <span className={styles.muted}>未选择授权时仅进行普通对话。</span>
     </div>
   )
 }
@@ -267,6 +268,7 @@ export function RunPanel(props: Props) {
         canvas?.id,
         canvas?.version,
         state.selectedGrantId,
+        state.grant?.revision,
         state.profileKey,
         state.profile?.configVersion,
       ])}
@@ -284,6 +286,10 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
     canvasVersion: canvas?.version ?? 0,
     profile: settings.profile,
     selectedGrantId: settings.selectedGrantId,
+    grant: settings.media ? undefined : settings.grant,
+    canWrite,
+    canvas,
+    readable: settings.readable,
     onMutated: props.onMutated,
   })
   const state = { ...settings, ...execution }
@@ -294,7 +300,7 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
         <span className={styles.muted}>模型与参数来自 SH-004 能力目录</span>
       </div>
       <p className={styles.hint}>
-        助手通过中台统一模型网关读取已发布配置，不写死供应商或模型；只声明当前授权允许的工具，执行前再次校验工具与目标节点。
+        每轮默认只读。需要修改画布时，请先选择授权和本轮操作，生成的变更由你确认后才会应用。
       </p>
       {state.capabilityError ? (
         <p className={styles.errorBanner} role="alert" data-testid="model-error">
@@ -308,7 +314,7 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
         activeGrants={state.activeGrants}
         selectedGrantId={state.selectedGrantId}
         running={state.running}
-        disabled={!canvas || !canWrite || state.dialog.failed}
+        disabled={state.disabled}
         onProfileChange={state.setProfileKey}
         onMessageChange={state.setMessage}
         onGrantChange={state.setSelectedGrantId}
@@ -338,6 +344,7 @@ function TurnContext({
   return (
     <>
       <DialogTranscript state={state} />
+      <TurnScopeFields scope={state.scope} running={state.running} />
       <ReferenceFields state={state} canvas={canvas} readable={readable} />
     </>
   )

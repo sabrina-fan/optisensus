@@ -98,6 +98,10 @@ export type AssistantToolResult = {
   result: unknown
 }
 
+export type TurnScope =
+  | { mode: 'read' | 'edit' | 'selected' | 'all' }
+  | { mode: 'deleteNode' | 'deleteEdge'; id: string }
+
 export type AssistantRunResponse = {
   contextStart: number
   checkpointThrough: number

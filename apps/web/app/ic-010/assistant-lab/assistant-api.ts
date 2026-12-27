@@ -20,6 +20,7 @@ import {
   type AssistantChange,
   type AssistantChangeDetail,
   type AssistantGrant,
+  type TurnScope,
   type AssistantResult,
   type AssistantRunResponse,
 } from './assistant-types.ts'
@@ -182,6 +183,7 @@ export function revokeGrant(
 }
 
 export type RunAssistantInput = {
+  turnScope?: TurnScope
   expectedModel?: { modelId: string; configVersion: number }
   compression?: { accepted: true; canvasVersion: number; modelId: string; configVersion: number }
   idempotencyKey?: string

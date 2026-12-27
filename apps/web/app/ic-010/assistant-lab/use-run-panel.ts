@@ -1,3 +1,4 @@
+import { useTurnScope, type ScopeContext } from './use-turn-scope.ts'
 import { useDialog } from './use-dialog.ts'
 import { mediaGrant } from './media-tools.ts'
 import { useEffect, useState, useRef } from 'react'
@@ -7,7 +8,8 @@ import { buildModelParameters, type AssistantGrant, type AssistantRunResponse } 
 
 type RunError = { code: string; message: string } | null
 
-type RunInput = {
+type RunInput = ScopeContext & {
+  canWrite: boolean
   workspaceId: string
   canvasId: string
   canvasVersion: number
@@ -63,13 +65,6 @@ export function turnPayload(
     ...(previousTurnKey ? { previousTurnKey } : {}),
     selectedNodeIds,
   }
-}
-function useSelection() {
-  const [selectedNodeIds, setSelected] = useState<string[]>([])
-  function toggle(id: string) {
-    setSelected((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))
-  }
-  return { selectedNodeIds, setSelected, toggle }
 }
 function useSummary(input: RunInput) {
   const [accepted, setAccepted] = useState(false)
@@ -128,20 +123,38 @@ function useSubmission(input: RunInput, dialog: ReturnType<typeof useDialog>) {
     },
   }
 }
-export function useRunExecution(input: RunInput) {
+function useTurnDraft(input: RunInput) {
   const summary = useSummary(input)
-  const [result, setResult] = useState<AssistantRunResponse | null>(null)
   const [error, setError] = useState<RunError>(null)
 
-  const [message, setMessage] = useState(input.selectedGrantId ? '请在授权范围内更新画布节点标题与正文' : '')
-  const { selectedNodeIds, setSelected, toggle } = useSelection()
+  const [message, setMessage] = useState('')
+  const scope = useTurnScope(input)
+  function reset() {
+    summary.setAccepted(false)
+    scope.reset()
+    setMessage('')
+    setError(null)
+  }
+  function changeMessage(text: string) {
+    if (error) summary.setAccepted(false)
+    setMessage(text)
+  }
+  return { scope, summary, message, error, setError, changeMessage, reset }
+}
+
+export function useRunExecution(input: RunInput) {
+  const { scope, summary, message, error, setError, changeMessage, reset } = useTurnDraft(input)
+  const [result, setResult] = useState<AssistantRunResponse | null>(null)
   const dialog = useDialog(input)
   const { running, submit, clear } = useSubmission(input, dialog)
+  const busy = running || dialog.loading
+  const disabled = !input.canWrite || !input.canvasId || dialog.failed || !scope.ready
   async function execute() {
     const question = message.trim()
-    if (!question || !input.canvasId || !input.profile) return
+    if (!question || !input.profile || busy || disabled) return
     const payload = {
-      ...turnPayload(input.profile, input.selectedGrantId, question, selectedNodeIds, dialog.key),
+      ...turnPayload(input.profile, input.selectedGrantId, question, scope.selectedNodeIds, dialog.key),
+      turnScope: scope.value,
       ...(summary.compression ? { compression: summary.compression } : {}),
     }
     setError(null)
@@ -155,37 +168,31 @@ export function useRunExecution(input: RunInput) {
       return
     }
     clear()
+    reset()
     dialog.append(key, question, response.value)
-    summary.setAccepted(false)
-    setSelected([])
-    setMessage('')
     setResult(response.value)
     input.onMutated()
   }
   return {
     summary,
-    running: running || dialog.loading,
+    scope,
+    running: busy,
+    disabled,
     result,
     error,
     run: () => void execute(),
     message,
-    setMessage: (text: string) => {
-      if (error) summary.setAccepted(false)
-      setMessage(text)
-    },
+    setMessage: changeMessage,
     dialog,
     turns: dialog.turns,
     open: (key: string) => {
       clear()
-      summary.setAccepted(false)
-      setSelected([])
+      reset()
       setResult(null)
-      setMessage('')
-      setError(null)
       void dialog.open(key)
     },
-    selectedNodeIds,
-    toggle,
+    selectedNodeIds: scope.selectedNodeIds,
+    toggle: scope.toggle,
   }
 }
 
@@ -248,6 +255,7 @@ export function useRunPanelState(props: PanelInput) {
     },
     profile,
     media,
+    grant,
     activeGrants,
     selectedGrantId: grant?.id ?? '',
     setSelectedGrantId,

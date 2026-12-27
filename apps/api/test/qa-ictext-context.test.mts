@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { system } from './ic-010-parity-prompt.mts'
+import { system, editSystem } from './ic-010-parity-prompt.mts'
 import {
   apiCall,
   canvasBase,
@@ -11,7 +11,7 @@ import {
   listChanges,
   runAssistant,
 } from './support/canvas-assistant-http.mts'
-import { runBody, startAssistantSuite } from './support/canvas-assistant-suite.mts'
+import { editBody, runBody, startAssistantSuite } from './support/canvas-assistant-suite.mts'
 import { modelRequests, modelSubmitBody } from './support/script-video-http-model-helpers.mts'
 
 // 原 canvas-agent-context.ts:75–98 的选中优先与 4000 UTF-16 单元。
@@ -114,7 +114,7 @@ const updateCall = {
   arguments: { nodeId: 'text-1', title: '助手更新标题', content: '助手更新正文' },
 }
 const history = [
-  { role: 'system', content: system.replace('授权工具：get_node', '授权工具：update_text_node') },
+  { role: 'system', content: editSystem },
   { role: 'user', content: '更新\n“甲”' },
   {
     role: 'assistant',
@@ -142,7 +142,7 @@ test('IC-010 写提案两轮均核对完整工具与角色，未确认前画布�
     ['second', '再改一次。', 'first'],
   ] as const) {
     const body = {
-      ...runBody(grant.id, 'canvas-update', text),
+      ...editBody(grant.id, 'canvas-update', text),
       idempotencyKey: 'turn-' + key,
       ...(previous ? { previousTurnKey: 'turn-' + previous } : {}),
     }

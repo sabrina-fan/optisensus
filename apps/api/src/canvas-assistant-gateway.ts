@@ -6,7 +6,7 @@ import { platformTraceId, type ModelInvocationInput } from './mp-005-contract.js
 import { currentTraceId } from './observability-context.js'
 import type { PlatformGatewayService } from './platform-gateway.service.js'
 import type { AssistantScope, RunAssistantPayload } from './canvas-assistant/index.js'
-import type { grantTools } from './canvas-assistant-prompt.js'
+import type { turnTools } from './canvas-assistant/turn-scope.js'
 import { checkModel } from './canvas-assistant/turn-history.js'
 
 export type AssistantAuditInput = {
@@ -51,7 +51,7 @@ export type InvocationLike = {
 }
 
 type GatewayRequest = {
-  tools: ReturnType<typeof grantTools>
+  tools: ReturnType<typeof turnTools> | undefined
   idempotencyKey: string
   messages: Record<string, unknown>[]
   expectedModel?: ModelInvocationInput['expectedModel']

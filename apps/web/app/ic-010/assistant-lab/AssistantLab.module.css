@@ -300,3 +300,26 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+.turnScope {
+  margin: 10px 0;
+  padding: 1px 10px;
+  border-radius: 6px;
+  background: #f4f7fa;
+}
+
+.turnScope .field {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.turnScope .select {
+  max-width: 100%;
+}
+
+.impact {
+  margin: 0 0 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  color: #963c18;
+}

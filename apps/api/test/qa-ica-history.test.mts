@@ -12,7 +12,7 @@ import {
   listChanges,
   revokeGrant,
 } from './support/canvas-assistant-http.mts'
-import { runBody, startAssistantSuite } from './support/canvas-assistant-suite.mts'
+import { editBody, runBody, startAssistantSuite } from './support/canvas-assistant-suite.mts'
 
 const { harness, initial: sc } = await startAssistantSuite()
 after(() => harness.close())
@@ -24,7 +24,7 @@ test('IC-010 只读重开同版本对话，不确认提案、不向新画布版�
     allowedTools: ['update_text_node'],
     allowedNodeIds: ['text-1'],
   })
-  const input = { ...runBody(grant.id, 'canvas-update', '保留冬夜'), idempotencyKey: 'winter' }
+  const input = { ...editBody(grant.id, 'canvas-update', '保留冬夜'), idempotencyKey: 'winter' }
   const query = {
     grantId: grant.id,
     profileKey: 'canvas-update',

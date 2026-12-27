@@ -147,6 +147,10 @@ const assistantProfiles = [
     profileKey: 'assistant-forbidden',
     modelId: 'vendor-l-canvas-update-forbidden-v1',
   },
+  {
+    profileKey: 'assistant-layout',
+    modelId: 'vendor-l-canvas-arrange-v1',
+  },
 ] as const
 
 async function prepareAccounts(

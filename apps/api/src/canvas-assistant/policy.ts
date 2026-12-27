@@ -1,3 +1,4 @@
+import type { TurnScope } from './turn-scope.js'
 import { isMediaTool } from './media.js'
 import { isJsonValue, MP005_PATTERNS, type ModelInvocationInput } from '../mp-005-contract.js'
 import { isAssistantToolName } from './catalog.js'
@@ -20,6 +21,7 @@ export type RunAssistantPayload = {
   profileKey: string
   previousTurnKey?: string
   selectedNodeIds?: string[]
+  turnScope?: TurnScope
   idempotencyKey?: string
   parameters: Record<string, unknown>
   messages: [AssistantMessage]
@@ -208,6 +210,43 @@ function selectedModel(value: unknown, compression: Compression | undefined) {
     return undefined
   return model
 }
+function parseTurnScope(value: unknown): TurnScope | undefined {
+  const record = recordOf(value)
+  if (!record) return undefined
+  const { mode, id } = record
+  if (mode === 'deleteNode' || mode === 'deleteEdge') {
+    return Object.keys(record).length === 2 && identifier(id) ? { mode, id } : undefined
+  }
+  if (Object.keys(record).length !== 1) return undefined
+  return basicScope(mode)
+}
+
+function basicScope(mode: unknown): TurnScope | undefined {
+  switch (mode) {
+    case 'read':
+    case 'edit':
+    case 'selected':
+    case 'all':
+      return { mode }
+    default:
+      return undefined
+  }
+}
+
+function applyTurnScope(record: RecordValue, value: RunAssistantPayload) {
+  if (Object.hasOwn(record, 'turnScope')) {
+    const scope = parseTurnScope(record.turnScope)
+    if (
+      !scope ||
+      (!value.grantId && scope.mode !== 'read') ||
+      (scope.mode === 'selected' && !value.selectedNodeIds?.length)
+    )
+      return false
+    value.turnScope = scope
+  }
+  return true
+}
+
 function parseRunFields(record: RecordValue): RunAssistantPayload | undefined {
   if (record.purpose !== 'text.generate' || !Array.isArray(record.messages) || record.messages.length !== 1)
     return undefined
@@ -243,6 +282,7 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
       'compression',
       'expectedModel',
       'selectedNodeIds',
+      'turnScope',
       'parameters',
       'messages',
     ],
@@ -251,6 +291,7 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
   if (!parsed.ok) return parsed
   const value = parseRunFields(parsed.value)
   if (!value) return { ok: false, tampered: false }
+  if (!applyTurnScope(parsed.value, value)) return { ok: false, tampered: false }
   if (parsed.value.compression !== undefined) {
     const compression = consent(parsed.value.compression)
     if (!compression || !value.idempotencyKey) return { ok: false, tampered: false }

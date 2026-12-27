@@ -1,3 +1,4 @@
+import { overwriteChangeDocuments } from '../../../infrastructure/database/support/canvas-assistant-probe.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import {
@@ -16,7 +17,12 @@ import {
   runAssistant,
   undoChange,
 } from './support/canvas-assistant-http.mts'
-import { runBody, startAssistantSuite, type AssistantSuite } from './support/canvas-assistant-suite.mts'
+import {
+  editBody,
+  runBody,
+  startAssistantSuite,
+  type AssistantSuite,
+} from './support/canvas-assistant-suite.mts'
 import type { ModelScenario } from './support/mp-005-harness.mts'
 
 let suite: AssistantSuite
@@ -52,7 +58,7 @@ async function assertForbiddenTarget(sc: ModelScenario, canvasId: string): Promi
     harness,
     sc,
     canvasId,
-    runBody(broad.grant.id, 'canvas-update-forbidden'),
+    editBody(broad.grant.id, 'canvas-update-forbidden'),
   )
   assertAssistantError(outOfBounds, 403, 'ASSISTANT_TARGET_FORBIDDEN')
   assert.deepEqual(await listChanges(harness, sc, canvasId), [])
@@ -79,7 +85,7 @@ async function assertIllegalStructure(sc: ModelScenario, canvasId: string): Prom
     harness,
     sc,
     canvasId,
-    runBody(connector.grant.id, 'canvas-connect-self'),
+    editBody(connector.grant.id, 'canvas-connect-self'),
   )
   assertAssistantError(illegal, 400, 'ASSISTANT_ILLEGAL_STRUCTURE')
   assert.deepEqual(await listChanges(harness, sc, canvasId), [])
@@ -92,7 +98,7 @@ async function assertIllegalStructure(sc: ModelScenario, canvasId: string): Prom
     harness,
     sc,
     canvasId,
-    runBody(batchGrant.grant.id, 'canvas-batch-invalid'),
+    editBody(batchGrant.grant.id, 'canvas-batch-invalid'),
   )
   assertAssistantError(batch, 400, 'ASSISTANT_ILLEGAL_STRUCTURE')
   assert.deepEqual(await listChanges(harness, sc, canvasId), [])
@@ -162,7 +168,7 @@ async function assertStaleConfirmAndReject(
   grantId: string,
 ): Promise<void> {
   const { harness } = suite
-  const run = await runAssistant(harness, sc, canvasId, runBody(grantId, 'canvas-create'))
+  const run = await runAssistant(harness, sc, canvasId, editBody(grantId, 'canvas-create'))
   assert.equal(run.status, 200, run.text)
   const changeId = (run.body as { change: { id: string } }).change.id
   const doc = canvasDoc()
@@ -188,7 +194,7 @@ async function assertStaleConfirmAndReject(
 
 async function assertStaleUndo(sc: ModelScenario, canvasId: string, grantId: string): Promise<void> {
   const { harness } = suite
-  const secondRun = await runAssistant(harness, sc, canvasId, runBody(grantId, 'canvas-create'))
+  const secondRun = await runAssistant(harness, sc, canvasId, editBody(grantId, 'canvas-create'))
   assert.equal(secondRun.status, 200, secondRun.text)
   const secondId = (secondRun.body as { change: { id: string; baseVersion: number } }).change
   assert.equal(secondId.baseVersion, 2)
@@ -252,4 +258,151 @@ test('IC-010 非 IC 工作台、只读角色与非法输入被拒绝', async () 
     { cookie: sc.group.account.cookie },
   )
   assert.equal(wrongMethod.status, 404)
+})
+
+test('IC-010 省略范围和显式只读都不能借长期授权删除，只有真实选择才能整理', async () => {
+  const { harness: h, initial: sc } = suite
+  const { id } = await createAssistantCanvas(h, sc)
+  const { grant } = await createGrant(h, sc, id, {
+    allowedTools: ALL_TOOLS,
+    allowedNodeIds: ['text-1', 'text-2'],
+  })
+  const before = await openAssistantCanvas(h, sc, id)
+  for (const extra of [{}, { turnScope: { mode: 'read' } }]) {
+    for (const model of ['canvas-delete', 'canvas-delete-connection', 'canvas-arrange']) {
+      const result = await runAssistant(h, sc, id, {
+        ...runBody(grant.id, model, '只总结“整理”，不要删除节点或连线'),
+        ...extra,
+        selectedNodeIds: ['text-1'],
+      })
+      assert.equal(result.status, 422)
+      const sent = h.simulator.requests.at(-1)?.body as { input: { tools: { name: string }[] } }
+      assert.deepEqual(
+        sent.input.tools.map((t) => t.name),
+        ['get_canvas_summary', 'query_canvas_nodes', 'get_node'],
+      )
+    }
+  }
+  assert.deepEqual(await listChanges(h, sc, id), [])
+  for (const mode of ['selected', 'all']) {
+    const result = await runAssistant(h, sc, id, {
+      ...runBody(grant.id, 'canvas-arrange', '按勾选范围摆放'),
+      selectedNodeIds: ['text-1'],
+      turnScope: { mode },
+    })
+    assert.equal(result.status, 200)
+    const { change } = result.body as {
+      change: { status: string; operations: { targetIds: string[] }[]; preview: { updatedNodeIds: string[] } }
+    }
+    assert.equal(change.status, 'pending')
+    assert.deepEqual(change.operations[0]?.targetIds, mode === 'selected' ? ['text-1'] : ['text-1', 'text-2'])
+    assert.deepEqual(change.preview.updatedNodeIds, mode === 'selected' ? [] : ['text-2'])
+  }
+  assert.deepEqual(await openAssistantCanvas(h, sc, id), before)
+})
+
+test('IC-010 本轮范围严格解析，缺授权、空选区及多余字段不调用模型', async () => {
+  const { harness: h, initial: sc } = suite
+  const { id } = await createAssistantCanvas(h, sc)
+  const { grant } = await createGrant(h, sc, id, {
+    allowedTools: ALL_TOOLS,
+    allowedNodeIds: ['text-1', 'text-2'],
+  })
+  const start = h.simulator.requests.length
+  for (const turnScope of [
+    null,
+    [],
+    {},
+    'edit',
+    { mode: 'write' },
+    { mode: 'selected' },
+    { mode: 'edit', id: 'text-1' },
+    { mode: 'deleteNode' },
+    { mode: 'deleteEdge', id: '' },
+    { mode: 'deleteNode', id: 'text-1', other: true },
+  ]) {
+    const result = await runAssistant(h, sc, id, { ...runBody(grant.id, 'canvas-chat'), turnScope })
+    assertAssistantError(result, 400, 'INVALID_ASSISTANT_INPUT')
+  }
+  const guest = runBody(undefined, 'canvas-chat')
+  assertAssistantError(
+    await runAssistant(h, sc, id, { ...guest, turnScope: { mode: 'edit' } }),
+    400,
+    'INVALID_ASSISTANT_INPUT',
+  )
+  assert.equal(h.simulator.requests.length, start)
+  const body = { ...guest, idempotencyKey: 'guest-read' }
+  const first = await runAssistant(h, sc, id, body)
+  assert.equal(first.status, 200, first.text)
+  assert.deepEqual((await runAssistant(h, sc, id, { ...body, turnScope: { mode: 'read' } })).body, first.body)
+})
+
+test('IC-010 同键绑定选区及操作，精确删边和后续编辑分别确认', async () => {
+  const { harness: h, initial: sc } = suite
+  const { id } = await createAssistantCanvas(h, sc)
+  const { grant } = await createGrant(h, sc, id, {
+    allowedTools: ALL_TOOLS,
+    allowedNodeIds: ['text-1', 'text-2'],
+  })
+  const input = {
+    ...runBody(grant.id, 'canvas-delete-connection'),
+    turnScope: { mode: 'deleteEdge', id: 'edge-1' },
+    selectedNodeIds: ['text-1'],
+    idempotencyKey: 'one-edge',
+  }
+  const run = await runAssistant(h, sc, id, input)
+  assert.equal(run.status, 200, run.text)
+  const start = h.simulator.requests.length
+  assert.deepEqual((await runAssistant(h, sc, id, input)).body, run.body)
+  for (const fields of [
+    { turnScope: { mode: 'read' } },
+    { turnScope: { mode: 'deleteEdge', id: 'edge-2' } },
+    { selectedNodeIds: ['text-2'] },
+  ]) {
+    assertAssistantError(
+      await runAssistant(h, sc, id, { ...input, ...fields }),
+      400,
+      'INVALID_ASSISTANT_INPUT',
+    )
+  }
+  assert.equal(h.simulator.requests.length, start)
+  const { change } = run.body as { change: { id: string; preview: { removedEdgeIds: string[] } } }
+  assert.deepEqual(change.preview.removedEdgeIds, ['edge-1'])
+  assert.equal((await openAssistantCanvas(h, sc, id)).document.edges.length, 1)
+  assert.equal((await confirmChange(h, sc, id, change.id)).status, 200)
+  assert.equal((await openAssistantCanvas(h, sc, id)).document.edges.length, 0)
+  const edit = await runAssistant(h, sc, id, editBody(grant.id, 'canvas-create'))
+  assert.equal(edit.status, 200, edit.text)
+  const next = (edit.body as { change: { id: string } }).change
+  assert.equal((await openAssistantCanvas(h, sc, id)).document.nodes.length, 2)
+  assert.equal((await confirmChange(h, sc, id, next.id)).status, 200)
+  assert.equal((await openAssistantCanvas(h, sc, id)).document.nodes.length, 3)
+  assert.equal((await undoChange(h, sc, id, next.id)).status, 200)
+  assert.equal((await openAssistantCanvas(h, sc, id)).document.nodes.length, 2)
+})
+
+test('IC-010 确认时拦截授权内却超出本轮选区的替换文档', async () => {
+  const { harness, initial: sc } = suite
+  const canvas = await createAssistantCanvas(harness, sc)
+  const { grant } = await createGrant(harness, sc, canvas.id, {
+    allowedTools: ['get_node', 'arrange_nodes', 'delete_node'],
+    allowedNodeIds: ['text-1', 'text-2'],
+  })
+  const result = await runAssistant(harness, sc, canvas.id, {
+    ...runBody(grant.id, 'canvas-arrange', '只整理选中的节点'),
+    turnScope: { mode: 'selected' },
+    selectedNodeIds: ['text-1'],
+  })
+  assert.equal(result.status, 200)
+  const changeId = (result.body as { change: { id: string } }).change.id
+  const forged = structuredClone(canvas.document)
+  forged.nodes[1]!.position.x = 110
+  assert.equal(await overwriteChangeDocuments(harness.adminUrl, changeId, forged), 1)
+  assertAssistantError(
+    await confirmChange(harness, sc, canvas.id, changeId),
+    403,
+    'ASSISTANT_TARGET_FORBIDDEN',
+  )
+  assert.deepEqual((await openAssistantCanvas(harness, sc, canvas.id)).document, canvas.document)
+  assert.equal((await listChanges(harness, sc, canvas.id))[0]?.status, 'pending')
 })

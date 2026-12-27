@@ -58,3 +58,60 @@ export function runBody(
     messages: [{ role: 'user', content }],
   }
 }
+
+export function editBody(grantId: string, profileKey: string, content?: string) {
+  return { ...runBody(grantId, profileKey, content), turnScope: { mode: 'edit' } }
+}
+
+// Exercise the shared planner and pending-change API independently of the single-mode model turn.
+export async function planGroupBatch(h: ModelHarness, sc: ModelScenario, canvasId: string, grantId: string) {
+  const { openAssistantCanvas, apiCall, assistantPath } = await import('./canvas-assistant-http.mts')
+  const { planToolCalls, createToolContext, changeSummary } = (await import(
+    new URL('../../dist/canvas-assistant/index.js', import.meta.url).href
+  )) as typeof import('../../src/canvas-assistant/index.ts')
+  const { connectCanvasAssistantStore } = (await import(
+    new URL('../../dist/canvas-assistant-store/index.js', import.meta.url).href
+  )) as typeof import('../../src/canvas-assistant-store/index.ts')
+  const scope = {
+    workspaceId: sc.group.workspaceId,
+    workbench: 'ic' as const,
+    ownerNamespace: sc.group.namespace,
+    userId: sc.group.account.userId,
+  }
+  const canvas = await openAssistantCanvas(h, sc, canvasId)
+  const store = await connectCanvasAssistantStore(h.adminUrl)
+  try {
+    const grant = await store.getGrant({ scope, canvasId, grantId })
+    if (grant?.status !== 'active') throw new Error('缺少测试授权')
+    const ctx = planToolCalls(
+      createToolContext({
+        canvasId,
+        version: canvas.version,
+        document: canvas.document,
+        allowedNodeIds: grant.allowedNodeIds,
+        allowedTools: grant.allowedTools,
+      }),
+      [
+        { id: 'del', name: 'delete_node', arguments: { nodeId: 'group-g' } },
+        {
+          id: 'add',
+          name: 'create_text_node',
+          arguments: { title: '批内新节点', content: '批内新正文', position: { x: 900, y: 80 } },
+        },
+      ],
+    )
+    const change = await store.createChange({
+      scope,
+      canvasId,
+      grantId,
+      baseVersion: canvas.version,
+      summary: changeSummary(ctx.operations),
+      operations: ctx.operations,
+      beforeDocument: canvas.document,
+      afterDocument: ctx.document,
+    })
+    return apiCall(h, sc, assistantPath(sc.group, canvasId, '/changes/' + change.id))
+  } finally {
+    await store.disconnect()
+  }
+}

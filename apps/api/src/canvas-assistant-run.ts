@@ -1,3 +1,11 @@
+import { bindTurn } from './canvas-assistant-store/turn-binding.js'
+import {
+  turnTools,
+  checkTurnTarget,
+  planTurn,
+  turnGuidance,
+  type TurnBoundary,
+} from './canvas-assistant/turn-scope.js'
 import { history, contextStart } from './canvas-assistant/turn-history.js'
 import { createMemory } from './canvas-assistant/memory.js'
 import { assertCanvasContext, instructedSystem } from './canvas-assistant/context-budget.js'
@@ -11,13 +19,7 @@ import {
   type InvocationLike,
   type AssistantAuditInput,
 } from './canvas-assistant-gateway.js'
-import {
-  assistantPrompt,
-  requestedTools,
-  grantTools,
-  protocol,
-  nextMessages,
-} from './canvas-assistant-prompt.js'
+import { assistantPrompt, protocol, nextMessages } from './canvas-assistant-prompt.js'
 import { randomUUID } from 'node:crypto'
 import { digest, turnId } from './canvas-assistant/turn-key.js'
 import { parseInvocationOutput, parseAssistantStep, type ParsedOutput } from './canvas-assistant-output.js'
@@ -27,8 +29,6 @@ import {
   AssistantError,
   assistantFail,
   changeSummary,
-  createToolContext,
-  planToolCalls,
   type AssistantGrantRecord,
   type AssistantScope,
 } from './canvas-assistant/index.js'
@@ -82,19 +82,7 @@ async function loadActiveGrant(deps: AssistantRunDeps, scope: AssistantScope): P
   return grant
 }
 
-type PlanResult = {
-  operations: ReturnType<typeof createToolContext>['operations']
-  results: ReturnType<typeof createToolContext>['toolResults']
-  afterDocument: ReturnType<typeof createToolContext>['document']
-  beforeDocument: ReturnType<typeof createToolContext>['document']
-}
-
-type PlanInput = {
-  canvas: CanvasProject
-  grant: LoadedGrant
-  parsed: ParsedOutput
-  invocation: InvocationLike
-}
+type PlanResult = ReturnType<typeof planTurn>
 
 async function auditPlanFailure(
   deps: AssistantRunDeps,
@@ -122,27 +110,17 @@ async function auditPlanFailure(
   }
 }
 
-async function planCalls(deps: AssistantRunDeps, input: PlanInput): Promise<PlanResult> {
-  const { canvas, grant, parsed, invocation } = input
-  const beforeDocument = structuredClone(canvas.document)
-  const context = createToolContext({
-    document: canvas.document,
-    canvasId: canvas.id,
-    version: canvas.version,
-    allowedTools: requestedTools(grant, deps.input.messages[0].content),
-    allowedNodeIds: grant?.allowedNodeIds ?? [],
-  })
+async function planCalls(
+  turn: TurnInput,
+  deps: AssistantRunDeps,
+  parsed: ParsedOutput,
+  invocation: InvocationLike,
+): Promise<PlanResult> {
   try {
-    planToolCalls(context, parsed.toolCalls)
+    return planTurn(turn, parsed.toolCalls)
   } catch (error) {
-    await auditPlanFailure(deps, grant, invocation, error)
+    await auditPlanFailure(deps, turn.grant, invocation, error)
     throw error
-  }
-  return {
-    operations: context.operations,
-    results: context.toolResults,
-    afterDocument: context.document,
-    beforeDocument,
   }
 }
 
@@ -153,6 +131,8 @@ function verifiedBody<T>(receipt: { fingerprint: string; body: T }, fingerprint:
 }
 
 type TurnInput = {
+  boundary: TurnBoundary
+  tools: ReturnType<typeof turnTools>
   scope: AssistantScope
   grant: LoadedGrant
   canvas: CanvasProject
@@ -177,8 +157,14 @@ async function prepareStepRun(
   prior: Awaited<ReturnType<typeof history>>,
 ) {
   const { scope, grant, canvas, key, fingerprint } = turn
-  const tools = grantTools(grant, deps.input.messages[0].content)
-  const prompt = assistantPrompt(canvas, grant, deps.input, tools?.map((tool) => tool.name) ?? [])
+  const tools = turn.tools.length ? turn.tools : undefined
+  const prompt = assistantPrompt(
+    canvas,
+    grant,
+    deps.input,
+    tools?.map((tool) => tool.name) ?? [],
+    turnGuidance(turn.boundary.turnScope),
+  )
   const [system, current] = prompt.messages
   const recovery = await beginRequest(deps, turn)
   const runtime = { scope, recovery, key: key.id, fingerprint, recheck: () => recheck(deps, turn) }
@@ -245,7 +231,7 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     prior.model ??= { modelId: invocation.modelId, configVersion: invocation.configVersion }
     const parsed = parseAssistantStep(invocation.output, step, !!tools, prompt.visible)
     if (!parsed) return failInvocation(deps, grant, invocation, 'invalid_response', '模型输出格式不合法')
-    const plan = await planCalls(deps, { canvas, grant, parsed, invocation })
+    const plan = await planCalls(turn, deps, parsed, invocation)
     transcript.push(...protocol(parsed, plan.results))
     results.push(...plan.results)
     toolInvocationIds.push(...plan.results.map(() => invocation.invocationId))
@@ -294,6 +280,21 @@ function turnResponse(
     canvasVersion,
   }
 }
+function proposedChange({ scope, canvas, grant, boundary }: TurnInput, planned: PlanResult) {
+  if (!grant || !planned.operations.length) return undefined
+  const { operations, beforeDocument, afterDocument } = planned
+  const proposal = {
+    scope,
+    canvasId: canvas.id,
+    grantId: grant.id,
+    baseVersion: canvas.version,
+    summary: changeSummary(operations),
+    operations,
+    beforeDocument,
+    afterDocument,
+  }
+  return { proposal, binding: bindTurn(boundary, grant, proposal) }
+}
 async function saveTurn(
   deps: AssistantRunDeps,
   turn: TurnInput,
@@ -301,22 +302,11 @@ async function saveTurn(
   previousId: string | null,
   prior: Awaited<ReturnType<typeof history>>,
 ) {
-  const { scope, grant, canvas, key, fingerprint } = turn
+  const { grant, canvas, key, fingerprint } = turn
   const { transcript, invocation, planned } = completed
   const traceId = currentTraceId()
-  const proposal =
-    planned.operations.length && grant
-      ? {
-          scope,
-          canvasId: canvas.id,
-          grantId: grant.id,
-          baseVersion: canvas.version,
-          summary: changeSummary(planned.operations),
-          operations: planned.operations,
-          beforeDocument: planned.beforeDocument,
-          afterDocument: planned.afterDocument,
-        }
-      : undefined
+  const change = proposedChange(turn, planned)
+  if (change || deps.input.compression || completed.memory.used()) await recheck(deps, turn)
   const store = await deps.assistants.store()
   const question = deps.input.messages[0].content
   const conversation = {
@@ -341,7 +331,7 @@ async function saveTurn(
     conversation,
     ...(grant ? { grantId: grant.id } : {}),
     ...(traceId ? { traceId } : {}),
-    ...(proposal ? { proposal } : {}),
+    ...change,
     response,
   })
   return verifiedBody(receipt, fingerprint)
@@ -369,8 +359,18 @@ export async function runCanvasAssistant(deps: AssistantRunDeps) {
     canvasId: canvas.id,
     id: turnId(scope, canvas.id, deps.input.idempotencyKey ?? randomUUID()),
   }
-  const fingerprint = digest(deps.input)
-  const turn = { scope, grant, canvas, key, fingerprint }
+  const { turnScope = { mode: 'read' }, selectedNodeIds = [], ...request } = deps.input
+  const boundary: TurnBoundary = { turnScope, selectedNodeIds }
+  const fingerprint = digest({ ...request, ...boundary })
+  const turn = {
+    scope,
+    grant,
+    canvas,
+    key,
+    fingerprint,
+    boundary,
+    tools: turnTools(grant, boundary.turnScope),
+  }
   const running = inFlight.get(key.id)
   if (running) {
     if (running.fingerprint !== fingerprint)
@@ -407,9 +407,9 @@ async function executeTurn(
     return replay
   }
 
+  checkTurnTarget(canvas.document, turn.grant, turn.boundary.turnScope)
   const previousId = deps.input.previousTurnKey ? turnId(scope, canvas.id, deps.input.previousTurnKey) : null
   const prior = await history(deps, scope, previousId, canvas.version)
   const completed = await runSteps(deps, turn, prior)
-  if (consent || completed.memory.used()) await recheck(deps, turn)
   return saveTurn(deps, turn, completed, previousId, prior)
 }

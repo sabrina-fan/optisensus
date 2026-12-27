@@ -19,7 +19,13 @@ import {
   runAssistant,
   undoChange,
 } from './support/canvas-assistant-http.mts'
-import { runBody, startAssistantSuite, type AssistantSuite } from './support/canvas-assistant-suite.mts'
+import {
+  planGroupBatch,
+  editBody,
+  runBody,
+  startAssistantSuite,
+  type AssistantSuite,
+} from './support/canvas-assistant-suite.mts'
 import type { ModelScenario } from './support/mp-005-harness.mts'
 
 let suite: AssistantSuite
@@ -94,7 +100,10 @@ async function assertPartialGroupDeleteDenied(
     allowedTools: ['delete_node'],
     allowedNodeIds: ['group-g', 'node-a'],
   })
-  const denied = await runAssistant(harness, sc, canvasId, runBody(partial.grant.id, 'canvas-group-delete'))
+  const denied = await runAssistant(harness, sc, canvasId, {
+    ...runBody(partial.grant.id, 'canvas-group-delete'),
+    turnScope: { mode: 'deleteNode', id: 'group-g' },
+  })
   assertAssistantError(denied, 403, 'ASSISTANT_TARGET_FORBIDDEN')
   assert.deepEqual(await listChanges(harness, sc, canvasId), [])
   const unchanged = await openAssistantCanvas(harness, sc, canvasId)
@@ -179,7 +188,10 @@ async function assertFullGroupDeleteApplied(
   grantId: string,
   baseVersion: number,
 ): Promise<void> {
-  const run = await runAssistant(suite.harness, sc, canvasId, runBody(grantId, 'canvas-group-delete'))
+  const run = await runAssistant(suite.harness, sc, canvasId, {
+    ...runBody(grantId, 'canvas-group-delete'),
+    turnScope: { mode: 'deleteNode', id: 'group-g' },
+  })
   assert.equal(run.status, 200, run.text)
   const body = run.body as GroupRunBody
   assert.equal(body.status, 'ok')
@@ -209,7 +221,12 @@ async function assertFullGroupBatchApplied(
   baseVersion: number,
 ): Promise<void> {
   const { harness } = suite
-  const run = await runAssistant(harness, sc, canvasId, runBody(grantId, 'canvas-group-delete-batch'))
+  const mixed = await runAssistant(harness, sc, canvasId, {
+    ...runBody(grantId, 'canvas-group-delete-batch'),
+    turnScope: { mode: 'deleteNode', id: 'group-g' },
+  })
+  assert.equal(mixed.status, 422, mixed.text)
+  const run = await planGroupBatch(harness, sc, canvasId, grantId)
   assert.equal(run.status, 200, run.text)
   const body = run.body as GroupRunBody
   assert.equal(body.change.status, 'pending')
@@ -253,7 +270,10 @@ test('IC-010 删除节点保留关联边清理语义，不要求连线对端节�
     allowedTools: ['delete_node'],
     allowedNodeIds: ['text-1'],
   })
-  const run = await runAssistant(harness, sc, canvas.id, runBody(grant.grant.id, 'canvas-delete'))
+  const run = await runAssistant(harness, sc, canvas.id, {
+    ...runBody(grant.grant.id, 'canvas-delete'),
+    turnScope: { mode: 'deleteNode', id: 'text-1' },
+  })
   assert.equal(run.status, 200, run.text)
   const body = run.body as GroupRunBody
   assert.equal(body.change.status, 'pending')
@@ -282,7 +302,7 @@ test('IC-010 确认落库按变更文档重新校验授权，不信任旧差异�
     allowedTools: ['create_text_node'],
     allowedNodeIds: ['group-g', 'node-a'],
   })
-  const run = await runAssistant(harness, sc, canvas.id, runBody(partial.grant.id, 'canvas-create'))
+  const run = await runAssistant(harness, sc, canvas.id, editBody(partial.grant.id, 'canvas-create'))
   assert.equal(run.status, 200, run.text)
   const changeId = (run.body as { change: { id: string } }).change.id
   const updated = await overwriteChangeDocuments(harness.adminUrl, changeId, withoutGroup(groupCanvasDoc()))

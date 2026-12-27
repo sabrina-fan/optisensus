@@ -103,6 +103,12 @@ test('IC-010 hypit_transcribe_video 仅确认后按项目授权转写，查回�
   assert.equal(response.status, 200, response.text)
   assert.match(response.text, /awaiting_confirmation/u)
   assert.equal(count(), start)
+  const calls = sim.requests.length
+  for (const mode of ['edit', 'read', 'all']) {
+    const mixed = await request('/run', { ...body, idempotencyKey: 'mix-' + mode, turnScope: { mode } })
+    assert.equal(mixed.status, 400, mixed.text)
+  }
+  assert.equal(sim.requests.length, calls)
   const confirm = () => confirmation('trans', { profileKey: 'transcription-default' })
   const pending = await confirm()
   assert.equal(pending.status, 202, pending.text)

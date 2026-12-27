@@ -1,3 +1,4 @@
+import { verifyTurnBinding } from './turn-binding.js'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
@@ -51,6 +52,7 @@ function changeDataFrom(document: unknown): CanvasDocument {
 export async function createChangeRecord(
   client: BusinessModels,
   input: CreateChangeRecordInput,
+  source: 'direct' | 'turn',
 ): Promise<AssistantChangeView> {
   const now = new Date()
   const row = await client.canvasAssistantChange.create({
@@ -62,7 +64,8 @@ export async function createChangeRecord(
       baseVersion: input.baseVersion,
       status: 'pending',
       summary: input.summary,
-      operations: [...input.operations],
+      operations:
+        source === 'direct' ? input.operations.map((op) => ({ ...op, source })) : [...input.operations],
       beforeDocument: input.beforeDocument,
       afterDocument: input.afterDocument,
       appliedVersion: null,
@@ -117,10 +120,23 @@ async function activeCanvas(
   return row
 }
 
+export async function lockActiveGrant(
+  transaction: ChangeTransaction,
+  input: { scope: AssistantScope; canvasId: string; grantId: string },
+) {
+  // Serialize with revocation until the canvas and pending status commit together.
+  const locked = await transaction.canvasAssistantGrant.updateMany({
+    where: { id: input.grantId, ...scopeWhere(input.scope), canvasId: input.canvasId, status: 'active' },
+    data: { status: 'active' },
+  })
+  if (!locked.count) return assistantFail('ASSISTANT_GRANT_REVOKED', '画布助手授权已撤销')
+}
+
 async function requireActiveGrant(
   transaction: ChangeTransaction,
   input: { scope: AssistantScope; canvasId: string; grantId: string },
 ): Promise<AssistantGrantRecord> {
+  await lockActiveGrant(transaction, input)
   const grant = await transaction.canvasAssistantGrant.findFirst({
     where: { id: input.grantId, ...scopeWhere(input.scope), canvasId: input.canvasId },
   })
@@ -221,6 +237,7 @@ export async function confirmChangeRecord(
     }
     const afterDocument = changeDataFrom(existing.afterDocument)
     assertChangeWithinAllowedNodes(beforeDocument, afterDocument, new Set(grant.allowedNodeIds))
+    await verifyTurnBinding(transaction, grant, existing)
     const updatedCanvas = await writeCanvasVersion(transaction, {
       ...input,
       existing: canvas,

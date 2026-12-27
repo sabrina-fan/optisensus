@@ -28,7 +28,10 @@ import { AssistantError, assistantFail } from './errors.js'
 import { arrangePositions } from './layout.js'
 import type { AssistantOperation, AssistantToolCall, AssistantToolContext } from './types.js'
 
-type Batch = AssistantToolContext & { aliases: Map<string, string> }
+type Batch = AssistantToolContext & {
+  aliases: Map<string, string>
+  arrangeSelection?: readonly string[] | undefined
+}
 
 type ArgsRecord = Record<string, unknown>
 
@@ -293,8 +296,9 @@ function deleteConnection(context: AssistantToolContext, call: AssistantToolCall
 }
 
 function arrangeNodes(context: Batch, call: AssistantToolCall, args: ArrangeNodesArgs): void {
-  const targets = args.nodeIds
-    ? args.nodeIds.map((id) => requireNode(context, id))
+  const ids = args.nodeIds ?? context.arrangeSelection
+  const targets = ids
+    ? ids.map((id) => requireNode(context, id))
     : allowedNodes(context).filter((node) => {
         const groupId = node.metadata.groupId
         return typeof groupId !== 'string' || !context.allowedNodeIds.has(groupId)
@@ -391,11 +395,13 @@ export function createToolContext(input: {
 export function planToolCalls(
   context: AssistantToolContext,
   calls: readonly AssistantToolCall[],
+  arrangeSelection?: readonly string[],
 ): AssistantToolContext {
   assertCallsValid(calls, context.allowedTools)
   const batch: Batch = {
     ...context,
     aliases: new Map(),
+    arrangeSelection,
     allowedNodeIds: new Set(context.allowedNodeIds),
     operations: [],
     toolResults: [],

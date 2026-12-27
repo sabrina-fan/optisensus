@@ -86,7 +86,7 @@ export async function connectCanvasAssistantStore(canvasUrl: string): Promise<Ca
     getGrant: (input) => getGrantRecord(client, input),
     findGrantByTokenHash: (tokenHash) => findGrantByTokenHash(client, tokenHash),
     revokeGrant: (input) => revokeGrantRecord(client, input),
-    createChange: (input) => createChangeRecord(client, input),
+    createChange: (input) => createChangeRecord(client, input, 'direct'),
     listChanges: (input) => listChangeRecords(client, input),
     getChange: (input) => getChangeRecord(client, input),
     confirmChange: (input) => confirmChangeRecord(client, input),

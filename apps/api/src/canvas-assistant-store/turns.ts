@@ -1,3 +1,4 @@
+import type { bindTurn } from './turn-binding.js'
 import { digest, type TurnMode } from '../canvas-assistant/turn-key.js'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import {
@@ -7,7 +8,7 @@ import {
   type AssistantToolContext,
 } from '../canvas-assistant/index.js'
 import { appendAuditRecord } from './audit.js'
-import { createChangeRecord, type CreateChangeRecordInput } from './changes.js'
+import { lockActiveGrant, createChangeRecord, type CreateChangeRecordInput } from './changes.js'
 import { scopeWhere } from './records.js'
 
 type TurnKey = { scope: AssistantScope; canvasId: string; id: string }
@@ -37,6 +38,7 @@ type Completion = TurnKey & {
   fingerprint: string
   grantId?: string
   traceId?: string
+  binding?: ReturnType<typeof bindTurn>
   proposal?: CreateChangeRecordInput
   response: ResponseData
 }
@@ -59,14 +61,8 @@ export async function readTurn(client: BusinessModels, key: TurnKey): Promise<Re
 
 async function commitTurn(tx: BusinessModels, input: Completion): Promise<Receipt> {
   const { scope, canvasId, grantId, traceId, response } = input
-  if (grantId) {
-    const locked = await tx.canvasAssistantGrant.updateMany({
-      where: { ...scopeWhere(scope), canvasId, id: grantId, status: 'active' },
-      data: { status: 'active' },
-    })
-    if (!locked.count) return assistantFail('ASSISTANT_GRANT_REVOKED', '画布助手授权已撤销')
-  }
-  const change = input.proposal ? await createChangeRecord(tx, input.proposal) : null
+  if (grantId) await lockActiveGrant(tx, { scope, canvasId, grantId })
+  const change = input.proposal ? await createChangeRecord(tx, input.proposal, 'turn') : null
   const receipt = {
     conversation: input.conversation,
     fingerprint: input.fingerprint,
@@ -91,6 +87,7 @@ async function commitTurn(tx: BusinessModels, input: Completion): Promise<Receip
       modelId,
       toolCallCount: response.toolResults.length,
       changeId: change?.id ?? null,
+      ...(input.binding ? { binding: input.binding } : {}),
       receipt: JSON.stringify(receipt),
     },
   })

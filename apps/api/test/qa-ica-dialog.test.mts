@@ -16,7 +16,7 @@ import {
   listAudit,
   runAssistant,
 } from './support/canvas-assistant-http.mts'
-import { runBody, startAssistantSuite } from './support/canvas-assistant-suite.mts'
+import { editBody, runBody, startAssistantSuite } from './support/canvas-assistant-suite.mts'
 
 const suite = await startAssistantSuite()
 const { harness, initial: sc } = suite
@@ -72,6 +72,20 @@ test('IC-010 120 个明确授权并选中的节点均可见，未授权端点及
   const denied = await runAssistant(harness, sc, id, { ...request, selectedNodeIds: ['text-2'] })
   assert.equal(denied.status, 403)
   assert.equal(harness.simulator.requests.length, count)
+  const arrange = await createGrant(harness, sc, id, {
+    allowedTools: ['get_node', 'arrange_nodes'],
+    allowedNodeIds: ids,
+  })
+  const arranged = await runAssistant(harness, sc, id, {
+    ...runBody(arrange.grant.id, 'canvas-arrange'),
+    turnScope: { mode: 'selected' },
+    selectedNodeIds: ids,
+  })
+  assert.equal(arranged.status, 200, arranged.text)
+  assert.deepEqual(
+    (arranged.body as { change: { operations: { targetIds: string[] }[] } }).change.operations[0]?.targetIds,
+    ids,
+  )
 })
 
 // canvas-agent-memory.ts:78，短对话未达压缩预算时保留完整轮次。
@@ -128,7 +142,7 @@ for (const mode of ['native', 'json']) {
     )
     const start = harness.simulator.requests.length
     const body = {
-      ...runBody(grant.id, 'canvas-update', '读取摘要再改标题'),
+      ...editBody(grant.id, 'canvas-update', '读取摘要再改标题'),
       idempotencyKey: 'progress-' + mode,
     }
     const result = await runAssistant(harness, sc, id, body)
@@ -157,7 +171,7 @@ test('IC-010 纯 JSON actions 按同一授权生成待确认提案，重放复�
     text: JSON.stringify({ actions: [update], reply: '请确认' }),
     toolCalls: [],
   })
-  const body = { ...runBody(grant.id, 'canvas-update', '改标题为冬夜'), idempotencyKey: 'first' }
+  const body = { ...editBody(grant.id, 'canvas-update', '改标题为冬夜'), idempotencyKey: 'first' }
   const result = await runAssistant(harness, sc, id, body)
   assert.equal(result.status, 200, result.text)
   const receipt = result.body as {
@@ -183,7 +197,7 @@ test('IC-010 纯 JSON actions 按同一授权生成待确认提案，重放复�
 
 test('IC-010 一批操作中调用 ID 重复时不得产生两份写入或成功审计', async () => {
   const { id, grant } = await editableCanvas()
-  const body = runBody(grant.id, 'canvas-update')
+  const body = editBody(grant.id, 'canvas-update')
   const call = { name: update.tool, id: update.id, arguments: update.arguments }
   for (const output of [
     { text: '', toolCalls: [call, call] },
@@ -209,7 +223,7 @@ test('IC-010 JSON 工具不得透传额外字段、越权节点或未声明工�
     ['get_canvas_summary', { url: 'file:///synthetic/hidden' }, 400],
   ] as const) {
     await fixedOutput({ text: JSON.stringify({ actions: [update, { tool, arguments: args }] }) })
-    const result = await runAssistant(harness, sc, id, runBody(grant.id, 'canvas-update'))
+    const result = await runAssistant(harness, sc, id, editBody(grant.id, 'canvas-update'))
     assert.equal(result.status, code, result.text)
     assert.doesNotMatch(result.text, /synthetic|冬夜/u)
   }
@@ -251,7 +265,7 @@ test('IC-010 空结果、取消和中断不产生提案，失败轮不能作为�
   for (const status of ['succeeded', 'cancelled', 'interrupted']) {
     const text = status === 'succeeded' ? '  ' : JSON.stringify({ actions: [update] })
     await fixedOutput({ text }, status)
-    const body = { ...runBody(grant.id, 'canvas-update'), idempotencyKey: 'error-' + status }
+    const body = { ...editBody(grant.id, 'canvas-update'), idempotencyKey: 'error-' + status }
     const result = await runAssistant(harness, sc, id, body)
     assert.equal(result.status, 422, result.text)
     const count = harness.simulator.requests.length
@@ -268,7 +282,7 @@ test('IC-010 空结果、取消和中断不产生提案，失败轮不能作为�
 
 test('IC-010 已受理的失败调用重放只查原单，换内容也不能再次提交', async () => {
   const { id, grant } = await editableCanvas()
-  const body = { ...runBody(grant.id, 'canvas-undeclared'), idempotencyKey: 'failed-replay' }
+  const body = { ...editBody(grant.id, 'canvas-undeclared'), idempotencyKey: 'failed-replay' }
   const start = harness.simulator.requests.length
   const send = () => runAssistant(harness, sc, id, body)
   const first = await send()
@@ -289,7 +303,7 @@ test('IC-010 无坐标的原版文本创建只提议一次，确认、续轮重�
   const original = await openAssistantCanvas(harness, sc, id)
   const action = { name: 'create_text_node', arguments: { title: '小雪', content: '  雪夜\n' } }
   await fixedOutput({ text: JSON.stringify({ actions: [action] }) })
-  const body = { ...runBody(grant.id, 'canvas-update', '添加笔记'), idempotencyKey: 'note' }
+  const body = { ...editBody(grant.id, 'canvas-update', '添加笔记'), idempotencyKey: 'note' }
   const send = () => runAssistant(harness, sc, id, body)
   const proposed = await send()
   assert.equal(proposed.status, 200, proposed.text)
@@ -316,7 +330,7 @@ test('IC-010 无坐标的原版文本创建只提议一次，确认、续轮重�
 
 test('IC-010 截断 actions 和回退信号不能作为最终成功回复，普通 JSON 与示例仍作文本', async () => {
   const { id, grant } = await editableCanvas()
-  const body = runBody(grant.id, 'canvas-update')
+  const body = editBody(grant.id, 'canvas-update')
   for (const text of ['{"actions":[{"tool":"update_text_node"', '__CANVAS_AGENT_JSON_FALLBACK__']) {
     await fixedOutput({ text })
     const result = await runAssistant(harness, sc, id, body)
@@ -327,6 +341,83 @@ test('IC-010 截断 actions 和回退信号不能作为最终成功回复，普�
     const result = await runAssistant(harness, sc, id, body)
     assert.equal(result.status, 200, result.text)
     assert.equal((result.body as { reply: string }).reply, text)
+  }
+  assert.deepEqual(await listChanges(harness, sc, id), [])
+})
+
+test('IC-010 原生与 JSON 输出无视本轮范围时整批拒绝，授权内其他目标也不能替代', async () => {
+  const { id } = await createAssistantCanvas(harness, sc)
+  const { grant } = await createGrant(harness, sc, id, {
+    allowedTools: [
+      'get_canvas_summary',
+      'delete_node',
+      'delete_connection',
+      'arrange_nodes',
+      'update_node',
+      'update_text_node',
+    ],
+    allowedNodeIds: ['text-1', 'text-2'],
+  })
+  const before = await openAssistantCanvas(harness, sc, id)
+  const del = { tool: 'delete_node', arguments: { nodeId: 'text-2' } }
+  for (const [turnScope, actions] of [
+    [undefined, [del]],
+    [{ mode: 'read' }, [update]],
+    [{ mode: 'edit' }, [update, del]],
+    [{ mode: 'selected' }, [{ tool: 'arrange_nodes', arguments: { nodeIds: ['text-2'] } }]],
+    [
+      { mode: 'selected' },
+      [{ tool: 'update_node', arguments: { nodeId: 'text-2', position: { x: 25, y: 10 } } }],
+    ],
+    [{ mode: 'all' }, [update]],
+    [{ mode: 'deleteNode', id: 'text-1' }, [del]],
+    [{ mode: 'deleteNode', id: 'text-2' }, [del, update]],
+    [
+      { mode: 'deleteEdge', id: 'edge-1' },
+      [{ tool: 'delete_connection', arguments: { connectionId: 'edge-2' } }],
+    ],
+  ] as const) {
+    const toolCalls = actions.map(({ tool, arguments: args }, i) => ({
+      name: tool,
+      arguments: args,
+      id: 'call-' + i,
+    }))
+    for (const output of [{ text: '', toolCalls }, { text: JSON.stringify({ actions }) }]) {
+      await fixedOutput(output)
+      const result = await runAssistant(harness, sc, id, {
+        ...runBody(grant.id, 'canvas-update', '只整理选中节点，不要删除'),
+        selectedNodeIds: ['text-1'],
+        turnScope,
+      })
+      assert.equal(result.status, 403, result.text)
+    }
+  }
+  assert.deepEqual(await listChanges(harness, sc, id), [])
+  assert.deepEqual(await openAssistantCanvas(harness, sc, id), before)
+})
+
+test('IC-010 只读工具续步仍不声明写入，后续模型改标题也不产生提案', async () => {
+  const { id, grant } = await editableCanvas(['get_canvas_summary', 'update_text_node'])
+  const body = runBody(grant.id, 'canvas-update', '只看摘要')
+  const first = await runAssistant(harness, sc, id, body)
+  assert.equal(first.status, 422, first.text)
+  const initial = harness.simulator.requests.at(-1)!
+  // overrideNext replies before parsing the body. Capture step one separately above.
+  await fixedOutput({
+    text: '先读取摘要',
+    toolCalls: [{ id: 'read', name: 'get_canvas_summary', arguments: {} }],
+  })
+  const start = harness.simulator.requests.length
+  const result = await runAssistant(harness, sc, id, body)
+  assert.equal(result.status, 422, result.text)
+  const posts = harness.simulator.requests.slice(start).filter((item) => item.method === 'POST')
+  assert.equal(posts.length, 2)
+  for (const req of [initial, posts[1]!]) {
+    const { input } = req.body as { input: { tools: { name: string }[] } }
+    assert.deepEqual(
+      input.tools.map((tool) => tool.name),
+      ['get_canvas_summary'],
+    )
   }
   assert.deepEqual(await listChanges(harness, sc, id), [])
 })

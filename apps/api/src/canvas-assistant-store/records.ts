@@ -169,6 +169,7 @@ export function changeDetail(row: Row): AssistantChangeDetail {
 
 export function auditView(row: Row): AssistantAuditView {
   const details = { ...jsonRecord(row.details, 'details') }
+  delete details.binding
   delete details.receipt
   delete details.fingerprint
   return {
