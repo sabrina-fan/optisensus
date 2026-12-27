@@ -71,6 +71,10 @@ test('IC 项目页在浅深主题和窄屏下保持文字可读、键盘焦点�
       const image = page.getByTestId('image-creation-workbench')
       await expect(page.getByTestId('image-project-select')).toHaveValue(project.id)
       await checkLayout(page, image, image.locator('h1'), theme)
+      await open('/ic-015/remake')
+      const remake = page.getByTestId('remake-workbench')
+      await expect(page.getByTestId('remake-project-select')).toHaveValue(project.id)
+      await checkLayout(page, remake, remake.locator('h1'), theme)
     }
     expect(blocked).toHaveLength(0)
   } finally {
