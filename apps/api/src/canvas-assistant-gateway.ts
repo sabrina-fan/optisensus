@@ -109,7 +109,7 @@ export async function validateInvocation(
   }
 }
 
-export function connection(gateway: PlatformGatewayService, scope: AssistantScope) {
+function connection(gateway: PlatformGatewayService, scope: AssistantScope) {
   const client = gateway.forModel(
     {
       workspaceId: scope.workspaceId,

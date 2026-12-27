@@ -114,3 +114,13 @@ export function gatewayFixture(requests: Request[], answers: unknown[]) {
     }),
   }
 }
+
+export function finalUserText(request: Request) {
+  const user = request.input.messages.at(-1)
+  assert.equal(user?.role, 'user')
+  const parts = user?.content
+  assert.ok(Array.isArray(parts))
+  const finalPart: unknown = parts.at(-1)
+  assert.ok(isRecord(finalPart) && finalPart.type === 'text' && typeof finalPart.text === 'string')
+  return finalPart.text
+}

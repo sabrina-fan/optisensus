@@ -53,9 +53,9 @@ const draft = {
     ],
   },
 }
-import { gatewayFixture, profile, type Request } from './support/book-studio-reference-gateway.mts'
+import * as gateway from './support/book-studio-reference-gateway.mts'
 function fixture(answers: unknown[] = [observation, plan], materials = false) {
-  const requests: Request[] = []
+  const requests: gateway.Request[] = []
   const points: number[] = []
   const frames = Array.from({ length: 6 }, (_, i) => Buffer.concat([jpegBytes(480, 270), Buffer.from([i])]))
   let layoutInputs: import('../src/books/studio-types.ts').StudioDraft['layoutInputs']
@@ -63,13 +63,13 @@ function fixture(answers: unknown[] = [observation, plan], materials = false) {
   const runtime = {
     selections: {
       selectedFor: () => ({
-        profileKey: profile.profileKey,
+        profileKey: gateway.profile.profileKey,
         defaultParameters: { reasoningEffort: 'medium' },
       }),
     },
     database: { store: () => ({}) },
     ...mediaFixture(points, frames),
-    gateway: gatewayFixture(requests, answers),
+    gateway: gateway.gatewayFixture(requests, answers),
     renderer: {
       resizeReference: (_: Buffer, width: number) => jpegBytes(width, 224),
       renderLayoutPreviews: () => [0, 1, 2].map((option) => ({ option, bytes: Buffer.from([option]) })),
@@ -295,7 +295,7 @@ test('沿用工作区授权档案与参数，模型无视觉权限或视频仅�
     [{ reasoningEffort: 'medium' }, { reasoningEffort: 'medium' }],
   )
   const denied = fixture()
-  denied.runtime.gateway.listCapabilities = () => [{ ...profile, capabilities: [] }]
+  denied.runtime.gateway.listCapabilities = () => [{ ...gateway.profile, capabilities: [] }]
   await assert.rejects(denied.run(), { code: 'BOOK_AI_FAILED' })
   assert.deepEqual(denied.requests, [])
   const short = fixture()
@@ -335,7 +335,7 @@ async function plannedFilm(color: string, styled: boolean) {
   f.frames.splice(0, 6, ...frames)
   const submit = f.runtime.gateway.forModel().submitInvocation
   f.runtime.gateway.forModel = () => ({
-    submitInvocation: (caller: unknown, req: Request) => {
+    submitInvocation: (caller: unknown, req: gateway.Request) => {
       const body = JSON.stringify(req.input.messages[1])
       if (!answers.length) {
         answers.push({
@@ -371,13 +371,13 @@ import { mediaFixture, filesForPaper } from './support/book-studio-reference-fil
 test('拒绝非百炼和缺文本能力，发布版本改变后不得继续第二轮', async () => {
   for (const patch of [{ provider: 'http' }, { capabilities: ['vision.analyze'] }]) {
     const item = fixture()
-    item.runtime.gateway.listCapabilities = () => [{ ...profile, ...patch }]
+    item.runtime.gateway.listCapabilities = () => [{ ...gateway.profile, ...patch }]
     await assert.rejects(item.run(), { code: 'BOOK_AI_FAILED' })
     assert.equal(item.requests.length, 0)
   }
   const changed = fixture()
   changed.runtime.gateway.listCapabilities = () => [
-    { ...profile, configVersion: changed.requests.length ? 2 : 1 },
+    { ...gateway.profile, configVersion: changed.requests.length ? 2 : 1 },
   ]
   await assert.rejects(changed.run(), { code: 'BOOK_AI_FAILED' })
   assert.equal(changed.requests.length, 1)
@@ -394,4 +394,15 @@ test('图片摘要错配及单轮六帧合计超限均阻断，不提交模型',
     await assert.rejects(f.run(), { code: 'BOOK_STYLE_INVALID' })
     assert.equal(f.requests.length, 0)
   }
+})
+
+test('CY-011 参考加图鉴保留首帧整数、后五帧时间的浮点写法及原始数值', async () => {
+  const mixed = fixture([observation, plan, fusion])
+  mixed.runtime.referenceMedia.probe = () => ({ ...probeBase, codedHeight: 1080, durationPts: 3000000 })
+  const out = await mixed.run(['paper'])
+  const text = gateway.finalUserText(mixed.requests[2]!)
+  const times = text.match(/"frames": (\[[^\]]+\])/u)?.[1]
+  assert.equal(times, '[0, 0.4, 0.8, 5.2, 5.6000000000000005, 6.0]')
+  assert.deepEqual(out.referenceAnalysis?.frames, [0, 0.4, 0.8, 5.2, 5.6000000000000005, 6])
+  assert.match(text, /"from": 0, "to": 140/u)
 })

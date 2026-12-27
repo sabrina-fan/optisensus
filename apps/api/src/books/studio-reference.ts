@@ -78,13 +78,19 @@ function applyPlan(scenes: StudioScene[], plan: unknown, styles: string[]) {
 }
 
 // 与原消息的 Unicode JSON 分隔符一致，字符串内容保持原样。
-function messageJson(value: unknown): string {
-  if (Array.isArray(value)) return '[' + value.map(messageJson).join(', ') + ']'
+function messageJson(value: unknown, frameTimes?: readonly number[]): string {
+  // 原版时间序列首项是整型零，后五项由秒数计算得到，即使整秒也是浮点数。
+  if (frameTimes && value === frameTimes) {
+    const times = frameTimes.map((t, i) => (i > 0 && Number.isInteger(t) ? t.toFixed(1) : JSON.stringify(t)))
+    return '[' + times.join(', ') + ']'
+  }
+  if (Array.isArray(value))
+    return '[' + value.map((item: unknown) => messageJson(item, frameTimes)).join(', ') + ']'
   if (object(value))
     return (
       '{' +
       Object.entries(value)
-        .map(([k, v]) => JSON.stringify(k) + ': ' + messageJson(v))
+        .map(([k, v]) => JSON.stringify(k) + ': ' + messageJson(v, frameTimes))
         .join(', ') +
       '}'
     )
@@ -133,7 +139,7 @@ export async function planBookVisuals(input: {
   const styles = await input.styles()
   if (styles.length) {
     const content = styles.flatMap(materialParts)
-    content.push({ type: 'text', text: messageJson({ scenes, reference, motions: MOTIONS }) })
+    content.push({ type: 'text', text: messageJson({ scenes, reference, motions: MOTIONS }, video?.times) })
     style = await complete(stylePrompt, content)
     applyPlan(
       scenes,
