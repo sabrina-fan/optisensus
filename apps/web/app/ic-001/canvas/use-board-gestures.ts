@@ -78,16 +78,23 @@ export function useGestures(b: Board) {
   useWheel(b)
   const drag = useRef<Drag | null>(null)
   const space = useRef(false)
+  const [wiring, setWiring] = useState(false)
   const [pan, setPan] = useState(false)
   const [box, showBox] = useState<Box | null>(null)
   const [preview, show] = useState<Preview | null>(null)
   const [menu, setMenu] = useState<(Point & { node?: string }) | null>(null)
   const cancel = () => {
     drag.current = null
+    setWiring(false)
     show(null)
     showBox(null)
     b.setLink(null)
     setMenu(null)
+  }
+  function mode(link: boolean, panMode: boolean) {
+    cancel()
+    setPan(panMode)
+    setWiring(link)
   }
   const down = pointerStart(
     b,
@@ -97,32 +104,31 @@ export function useGestures(b: Board) {
   )
   return {
     pan,
-    setPan,
+    wiring,
+    wire: () => mode(!wiring, false),
+    togglePan: () => mode(false, !pan),
     box,
     preview,
     menu,
     setMenu,
     cancel,
-    down,
+    down: (e: SurfaceEvent) => {
+      if (wiring && e.button === 0 && nodeLink(e, b, () => setWiring(false))) return
+      down(e)
+    },
     move: (e: SurfaceEvent) => movePointer(e, drag.current, b),
     up: (e: SurfaceEvent) => {
-      finishPointer(e, drag.current, b)
+      if (
+        !wiring ||
+        drag.current ||
+        (e.target instanceof Element && e.target.closest('[data-output],[data-input]'))
+      )
+        finishPointer(e, drag.current, b)
       drag.current = null
       show(null)
       showBox(null)
     },
-    key: (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        cancel()
-        b.surface.current?.focus()
-        return
-      }
-      if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return
-      if (e.key === ' ' && e.target === e.currentTarget) {
-        space.current = true
-        e.preventDefault()
-      } else commands(e, b)
-    },
+    key: (e: KeyboardEvent) => keyAction(e, b, space, cancel),
     release: () => {
       space.current = false
     },
@@ -195,4 +201,34 @@ function endLink(e: SurfaceEvent, b: Board) {
     if (target?.dataset.input && target.dataset.owner) b.join(target.dataset.owner, target.dataset.input)
     else if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-output]')) b.setLink(null)
   }
+}
+
+function keyAction(e: KeyboardEvent, b: Board, space: { current: boolean }, cancel: () => void) {
+  if (e.key === 'Escape') {
+    cancel()
+    b.surface.current?.focus()
+    return
+  }
+  if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return
+  if (e.key === ' ' && e.target === e.currentTarget) {
+    space.current = true
+    e.preventDefault()
+  } else commands(e, b)
+}
+function nodeLink(e: SurfaceEvent, b: Board, done: () => void) {
+  if (!(e.target instanceof Element) || e.target.closest('button,a,video,audio')) return false
+  const id = e.target.closest<HTMLElement>('[data-node]')?.dataset.node
+  const node = b.current.nodes.find((n) => n.id === id)
+  if (!node) return false
+  e.preventDefault()
+  const port = node.ports.find((p) => p.direction === (b.link ? 'input' : 'output'))
+  if (!port) b.report('节点缺少可用端口')
+  else if (b.link) {
+    b.join(node.id, port.id)
+    done()
+  } else {
+    b.select([node.id])
+    b.setLink({ node: node.id, port: port.id, point: screenToWorld(b.view, local(e.currentTarget, e)) })
+  }
+  return true
 }

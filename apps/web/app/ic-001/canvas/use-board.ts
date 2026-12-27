@@ -65,6 +65,14 @@ function useHistory(initial: Snapshot, locked: boolean) {
     canRedo: !!future.length,
   }
 }
+function copyNode(node: CanvasNode): CanvasNode {
+  return {
+    ...node,
+    id: crypto.randomUUID(),
+    position: { x: node.position.x + 40, y: node.position.y + 40 },
+    title: node.title.slice(0, 1995) + ' · 副本',
+  }
+}
 export function useBoard(source: CanvasDocument, locked: boolean) {
   // Remounts on project or version change. A same-version refresh is not a user edit.
   const [doc] = useState(source)
@@ -73,26 +81,24 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
   const [view, setView] = useState(doc.viewport)
   const [background, setBackground] = useState(doc.backgroundMode)
   const links = useLinks(history)
+  const [highlight, mark] = useState<string>()
   const size = () => ({ x: surface.current?.clientWidth ?? 800, y: surface.current?.clientHeight ?? 600 })
   const dirty =
     current.nodes !== doc.nodes ||
     current.edges !== doc.edges ||
     view !== doc.viewport ||
     background !== doc.backgroundMode
-  const snapshot = {
-    ...doc,
-    nodes: current.nodes,
-    edges: current.edges,
-    viewport: view,
-    backgroundMode: background,
-  }
   function add(type: Kind, point?: Point, metadata: CanvasNode['metadata'] = {}, title?: string) {
-    const node = createNode(type, point ?? freePoint(current.nodes, view, size()))
+    const node = createNode(type, point ?? freePoint(current.nodes, view, size(), type))
     node.metadata = metadata
     if (title) node.title = title
     const nodes = [...current.nodes, node]
     history.append(node)
-    if (!point && (node.position.y + node.height) * view.k + view.y > size().y - 65)
+    if (
+      !point &&
+      ((node.position.y + node.height) * view.k + view.y > size().y - 65 ||
+        (node.position.x + node.width) * view.k + view.x > size().x - 24)
+    )
       setView(frame(nodes, size()))
   }
   function patch(node: CanvasNode) {
@@ -109,11 +115,20 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
     background,
     setBackground,
     ...links,
+    highlight,
+    mark,
     add,
     patch,
+    duplicate: (node: CanvasNode) => history.append(copyNode(node)),
     size,
     dirty,
-    snapshot,
+    snapshot: {
+      ...doc,
+      nodes: current.nodes,
+      edges: current.edges,
+      viewport: view,
+      backgroundMode: background,
+    },
     locked,
 
     remove: () => commit(removeNodes(current)),
@@ -137,4 +152,34 @@ function useLinks({ commit, current }: ReturnType<typeof useHistory>) {
     }
   }
   return { link, setLink, join, message, report }
+}
+// Keep an explicit fit active across reflows until a manual pan or zoom changes the view.
+export function useFit({ current, surface, setView }: Board) {
+  const fitView = useRef<Board['view'] | null>(null)
+  const { nodes } = current
+  const latest = useRef(nodes)
+  useEffect(() => {
+    latest.current = nodes
+  }, [nodes])
+  function fit() {
+    const el = surface.current
+    if (!el) return
+    const next = frame(nodes, { x: el.clientWidth, y: el.clientHeight })
+    fitView.current = next
+    setView(next)
+  }
+  useEffect(() => {
+    const el = surface.current
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      const prior = fitView.current
+      if (!prior) return
+      const next = frame(latest.current, { x: el.clientWidth, y: el.clientHeight })
+      fitView.current = next
+      setView((view) => (view === prior ? next : view))
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [setView, surface])
+  return fit
 }
