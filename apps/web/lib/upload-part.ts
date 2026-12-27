@@ -28,6 +28,17 @@ async function post(url: string, body: string) {
   return (await readJsonRecord(response)) ?? invalidGrant()
 }
 
+async function proxyPart(grant: PartGrant, partNumber: number, contentType: string, part: Blob) {
+  const url = grant.url + (grant.url.includes('?') ? '&' : '?') + 'partNumber=' + partNumber
+  const response = await send(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': contentType },
+    body: part,
+  })
+  await response.body?.cancel().catch(() => undefined)
+  if (!response.ok) throw uploadFailure(response.status)
+}
+
 async function directPart(grant: PartGrant, partNumber: number, contentType: string, part: Blob) {
   const url = grant.url + '&partNumber=' + partNumber
   const sha256 = await sha256OfBlob(part)
@@ -54,17 +65,7 @@ export async function sendUploadPart(
   try {
     const direct = directGrant(grant)
     const part = chunk instanceof Blob ? chunk : new Blob([new Uint8Array(chunk)])
-    if (!direct) {
-      const url = grant.url + (grant.url.includes('?') ? '&' : '?') + 'partNumber=' + partNumber
-      const response = await send(url, {
-        method: 'PUT',
-        headers: { 'Content-Type': contentType },
-        body: part,
-      })
-      await response.body?.cancel().catch(() => undefined)
-      if (!response.ok) throw uploadFailure(response.status)
-      return
-    }
+    if (!direct) return await proxyPart(grant, partNumber, contentType, part)
     if (!Number.isSafeInteger(partNumber) || partNumber < 1 || !part.size || !contentType) invalidGrant()
     return await directPart(grant, partNumber, contentType, part)
   } catch (error) {

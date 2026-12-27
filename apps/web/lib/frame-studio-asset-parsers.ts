@@ -49,6 +49,14 @@ function uploadFieldsOf(row: JsonRecord): Omit<StudioUpload, 'uploadedParts' | '
   }
 }
 
+function uploadTarget(value: unknown): Pick<StudioUpload, 'direct'> | undefined {
+  if (value === undefined) return {}
+  const grant = asRecord(value)
+  if (typeof grant?.url !== 'string') return undefined
+  const direct = { url: grant.url, method: grant.method, expiresAt: grant.expiresAt }
+  return directGrant(direct) ? { direct } : undefined
+}
+
 export function parseStudioUpload(payload: unknown): StudioUpload | undefined {
   const row = asRecord(payload)
   if (row?.status !== 'ok') return undefined
@@ -56,17 +64,12 @@ export function parseStudioUpload(payload: unknown): StudioUpload | undefined {
   if (!upload) return undefined
   const fields = uploadFieldsOf(upload)
   if (!fields) return undefined
-  const grant = asRecord(upload.uploadGrant)
-  if (upload.uploadGrant !== undefined && typeof grant?.url !== 'string') return undefined
-  const direct =
-    typeof grant?.url === 'string'
-      ? { url: grant.url, method: grant.method, expiresAt: grant.expiresAt }
-      : undefined
-  if (direct && !directGrant(direct)) return undefined
+  const target = uploadTarget(upload.uploadGrant)
+  if (!target) return undefined
   const versionId = stringOf(upload.versionId)
   return {
     ...fields,
-    ...(direct ? { direct } : {}),
+    ...target,
     uploadedParts: uploadedPartsOf(upload.uploadedParts),
     ...(versionId === undefined ? {} : { versionId }),
   }

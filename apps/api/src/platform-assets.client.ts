@@ -65,12 +65,6 @@ export type PlatformCaller = {
   actorId: string
 }
 
-type PlatformErrorBody = {
-  code?: string
-  message?: string
-  retryable?: boolean
-}
-
 function record(value: unknown): RecordValue | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as RecordValue)
@@ -249,8 +243,8 @@ const FAILURE_RULES: readonly FailureRule[] = [
   },
 ]
 
-function upstreamFailure(status: number, body: PlatformErrorBody | undefined): never {
-  const code = body?.code ?? ''
+function upstreamFailure(status: number, body: unknown): never {
+  const code = text(record(body)?.code) ?? ''
   const rule = FAILURE_RULES.find(
     (candidate) =>
       candidate.status === status && (candidate.codes === undefined || candidate.codes.includes(code)),
@@ -263,13 +257,16 @@ function upstreamFailure(status: number, body: PlatformErrorBody | undefined): n
   accessFail('PLATFORM_REQUEST_FAILED', '中台拒绝或无法完成请求', 502, 'platform_rejected')
 }
 
-function parseErrorBody(value: unknown): PlatformErrorBody | undefined {
-  const entry = record(value)
-  if (!entry) return undefined
-  return {
-    ...(typeof entry.code === 'string' ? { code: entry.code } : {}),
-    ...(typeof entry.message === 'string' ? { message: entry.message } : {}),
-    ...(typeof entry.retryable === 'boolean' ? { retryable: entry.retryable } : {}),
+function invalidResponse(): never {
+  accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
+}
+
+function responseBody(text: string | undefined): unknown {
+  if (text === undefined) invalidResponse()
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    invalidResponse()
   }
 }
 
@@ -285,7 +282,19 @@ export class PlatformAssetsClient {
     caller: PlatformCaller,
     body?: unknown,
     extraScopes: readonly string[] = [],
-    uploadClient?: 'browser',
+  ): Promise<RecordValue> {
+    return this.send(method, path, caller, body, { extraScopes })
+  }
+
+  private async send(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    caller: PlatformCaller,
+    body: unknown,
+    {
+      extraScopes = [],
+      uploadClient,
+    }: { extraScopes?: readonly string[]; uploadClient?: 'browser' | undefined },
   ): Promise<RecordValue> {
     const config = this.tokenConfig
     if (!config) {
@@ -319,20 +328,10 @@ export class PlatformAssetsClient {
       accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
     }
     const text = await readBoundedResponseText(response, resolveApiUploadLimits().json)
-    if (text === undefined) {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
-    let payload: unknown
-    try {
-      payload = JSON.parse(text)
-    } catch {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
-    if (!response.ok) upstreamFailure(response.status, parseErrorBody(payload))
+    const payload = responseBody(text)
+    if (!response.ok) upstreamFailure(response.status, payload)
     const parsed = record(payload)
-    if (!parsed) {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
+    if (!parsed) invalidResponse()
     return parsed
   }
 
@@ -346,32 +345,22 @@ export class PlatformAssetsClient {
     },
     uploadClient?: 'browser',
   ): Promise<PlatformUpload> {
-    const payload = await this.request(
-      'POST',
-      MP002_PATHS.uploads,
-      caller,
-      {
-        fileName: input.fileName,
-        contentType: input.contentType,
-        byteSize: input.byteSize,
-        retentionClass: input.retentionClass ?? 'original',
-      },
-      [],
-      uploadClient,
-    )
-    const upload = parseUpload(payload.upload)
-    if (!upload || upload.uploadGrant?.method !== 'PUT') {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
+    const body = {
+      fileName: input.fileName,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+      retentionClass: input.retentionClass ?? 'original',
     }
+    const payload = await this.send('POST', MP002_PATHS.uploads, caller, body, { uploadClient })
+    const upload = parseUpload(payload.upload)
+    if (!upload || upload.uploadGrant?.method !== 'PUT') invalidResponse()
     return upload
   }
 
   async getUpload(caller: PlatformCaller, uploadId: string): Promise<PlatformUpload> {
     const payload = await this.request('GET', MP002_PATHS.upload(uploadId), caller)
     const upload = parseUpload(payload.upload)
-    if (!upload) {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
+    if (!upload) invalidResponse()
     return upload
   }
 
@@ -380,18 +369,9 @@ export class PlatformAssetsClient {
     uploadId: string,
     uploadClient?: 'browser',
   ): Promise<PlatformUpload> {
-    const payload = await this.request(
-      'POST',
-      MP002_PATHS.uploadGrant(uploadId),
-      caller,
-      {},
-      [],
-      uploadClient,
-    )
+    const payload = await this.send('POST', MP002_PATHS.uploadGrant(uploadId), caller, {}, { uploadClient })
     const upload = parseUpload(payload.upload)
-    if (!upload || upload.uploadId !== uploadId || upload.uploadGrant?.method !== 'PUT') {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
+    if (!upload || upload.uploadId !== uploadId || upload.uploadGrant?.method !== 'PUT') invalidResponse()
     return upload
   }
 
@@ -402,33 +382,25 @@ export class PlatformAssetsClient {
   ): Promise<{ version: PlatformVersion; deduplicated: boolean }> {
     const payload = await this.request('POST', MP002_PATHS.uploadComplete(uploadId), caller, input)
     const version = parseVersion(payload.version)
-    if (!version || typeof payload.deduplicated !== 'boolean') {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
+    if (!version || typeof payload.deduplicated !== 'boolean') invalidResponse()
     return { version, deduplicated: payload.deduplicated }
   }
 
   async getVersion(caller: PlatformCaller, versionId: string): Promise<PlatformVersion> {
     const payload = await this.request('GET', MP002_PATHS.asset(versionId), caller)
     const version = parseVersion(payload.version)
-    if (!version) {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
+    if (!version) invalidResponse()
     return version
   }
 
   async acquireHold(caller: PlatformCaller, versionId: string, holderId: string): Promise<void> {
     const payload = await this.request('POST', MP002_PATHS.holds(versionId), caller, { holderId })
-    if (!record(payload.hold)) {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
+    if (!record(payload.hold)) invalidResponse()
   }
 
   async releaseHold(caller: PlatformCaller, versionId: string, holderId: string): Promise<void> {
     const payload = await this.request('DELETE', MP002_PATHS.hold(versionId, holderId), caller)
-    if (!record(payload.hold)) {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
+    if (!record(payload.hold)) invalidResponse()
   }
 
   async issueReadGrant(
@@ -438,9 +410,7 @@ export class PlatformAssetsClient {
   ): Promise<PlatformReadGrant> {
     const payload = await this.request('POST', MP002_PATHS.readGrants(versionId), caller, { purpose })
     const grant = parseReadGrant(payload.grant)
-    if (!grant) {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
+    if (!grant) invalidResponse()
     return grant
   }
 }

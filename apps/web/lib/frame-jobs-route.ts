@@ -120,7 +120,6 @@ function uploadRoute(rest: readonly string[]): StudioRoute | undefined {
       atProject: true,
     }
   }
-  if (rest.length < 3) return undefined
   const [, , third, fourth, fifth] = rest
   if (third === undefined || !validUploadId(third)) return undefined
   if (rest.length === 3) {

@@ -135,14 +135,22 @@ export function signedTarget(value: unknown, contentType: string, parentExpiry: 
   if (typeof direct?.url !== 'string' || direct.method !== 'PUT') invalidGrant()
   const expiry = requireCurrent(direct.expiresAt)
   if (expiry > parentExpiry || expiry > Date.now() + 60_000) invalidGrant()
-  const headers = asRecord(direct.headers)
+  checkHeaders(direct.headers, contentType)
+  checkTargetUrl(checkedUrl(direct.url), expiry)
+  return direct.url
+}
+
+function checkHeaders(value: unknown, contentType: string) {
+  const headers = asRecord(value)
   if (
     headers?.['content-type'] !== contentType ||
     headers['x-cos-forbid-overwrite'] !== 'true' ||
     Object.keys(headers).length !== 2
   )
     invalidGrant()
-  const url = checkedUrl(direct.url)
+}
+
+function checkTargetUrl(url: URL, expiry: number) {
   const official = url.protocol === 'https:' && !url.port && bucket.test(url.hostname)
   if (
     url.pathname === '/' ||
@@ -151,5 +159,4 @@ export function signedTarget(value: unknown, contentType: string, parentExpiry: 
     !hasSignedFields(url)
   )
     invalidGrant()
-  return direct.url
 }

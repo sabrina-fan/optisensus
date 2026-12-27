@@ -153,11 +153,9 @@ export function getStudioUpload(
 
 export async function uploadStudioPart(
   base: string,
-  uploadId: string,
+  { uploadId, contentType, direct }: Pick<StudioUpload, 'uploadId' | 'contentType' | 'direct'>,
   partNumber: number,
   bytes: Blob | ArrayBuffer,
-  contentType: string,
-  direct?: StudioUpload['direct'],
 ): Promise<StudioResult<{ partNumber: number }>> {
   if (direct) {
     try {

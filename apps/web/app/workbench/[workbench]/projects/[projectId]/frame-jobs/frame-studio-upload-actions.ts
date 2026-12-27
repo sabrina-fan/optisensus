@@ -94,14 +94,7 @@ async function uploadOnePart(
     status: 'uploading',
     message: `上传第 ${partNumber}/${latest.partCount} 片`,
   })
-  const uploaded = await uploadStudioPart(
-    deps.base,
-    latest.uploadId,
-    partNumber,
-    slice,
-    latest.contentType,
-    latest.direct,
-  )
+  const uploaded = await uploadStudioPart(deps.base, latest, partNumber, slice)
   if (!uploaded.ok) {
     const pendingState = failedFlow(
       latest,

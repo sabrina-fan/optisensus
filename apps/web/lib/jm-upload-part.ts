@@ -3,6 +3,17 @@ import { directGrant, invalidGrant, UploadPartError } from './upload-grant.ts'
 import { sendUploadPart } from './upload-part.ts'
 import { partBoundsOf } from './upload-stream.ts'
 
+function checkRenewal(ticket: JmBenchmarkUploadTicket, renewed: JmBenchmarkUploadTicket) {
+  if (
+    renewed.uploadId !== ticket.uploadId ||
+    renewed.contentType !== ticket.contentType ||
+    renewed.partSizeBytes !== ticket.partSizeBytes ||
+    renewed.partCount !== ticket.partCount ||
+    renewed.byteSize !== ticket.byteSize
+  )
+    invalidGrant()
+}
+
 export async function uploadJmParts(
   file: File,
   ticket: JmBenchmarkUploadTicket,
@@ -22,14 +33,7 @@ export async function uploadJmParts(
       if (!(error instanceof UploadPartError) || error.code !== 'UPLOAD_FORBIDDEN' || directGrant(grant))
         throw error
       const renewed = await renew()
-      if (
-        renewed.uploadId !== ticket.uploadId ||
-        renewed.contentType !== ticket.contentType ||
-        renewed.partSizeBytes !== ticket.partSizeBytes ||
-        renewed.partCount !== ticket.partCount ||
-        renewed.byteSize !== ticket.byteSize
-      )
-        invalidGrant()
+      checkRenewal(ticket, renewed)
       grant = renewed.uploadGrant
       await sendUploadPart(grant, number, ticket.contentType, part)
     }

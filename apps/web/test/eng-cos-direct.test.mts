@@ -296,3 +296,53 @@ test('签名与密钥时间窗一致且有效，直传期限不能超过 60 秒�
   target = { ...direct, expiresAt: new Date((time + 20) * 1000).toISOString() }
   await reject()
 })
+
+test('准备、写入或确认超时都中断上传，不重发、不回显敏感地址', { timeout: 3000 }, async (t) => {
+  const requests: string[] = []
+  let pending = ''
+  t.mock.method(AbortSignal, 'timeout', (ms: number) =>
+    AbortSignal.abort(new DOMException(grant.url + ' ' + ms, 'TimeoutError')),
+  )
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const phase = new URL(url).searchParams.get('action') ?? 'put'
+    requests.push(phase)
+    if (phase === pending) init.signal?.throwIfAborted()
+    return Response.json(phase === 'prepare' ? { direct } : receipt)
+  })
+  const phases = ['prepare', 'put', 'confirm']
+  for (pending of phases) {
+    await assert.rejects(uploadParts(file, ticket), {
+      code: 'UPLOAD_INTERRUPTED',
+      status: 0,
+      retryable: true,
+      message: '分片上传中断，请检查网络',
+    })
+    assert.deepEqual(requests.splice(0), phases.slice(0, phases.indexOf(pending) + 1))
+  }
+})
+
+test('拒绝双时间窗同时失效、尚未生效、倒置、空窗和非整数，禁止写桶', async (t) => {
+  t.mock.method(Date, 'now', () => time * 1000)
+  const target = new URL(direct.url)
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return Response.json({ direct: { ...direct, url: target.href } })
+  })
+  for (const range of [
+    `${time - 60};${time}`,
+    `${time + 1};${time + 60}`,
+    `${time + 61};${time + 60}`,
+    `${time + 60};${time + 60}`,
+    `${time}.0;${time + 60}`,
+    `${time};${time + 60};`,
+    '',
+    'bad',
+  ]) {
+    target.searchParams.set('q-sign-time', range)
+    target.searchParams.set('q-key-time', range)
+    calls = 0
+    await assert.rejects(uploadParts(file, ticket), { code: 'UPLOAD_GRANT_INVALID', retryable: false })
+    assert.equal(calls, 1)
+  }
+})
