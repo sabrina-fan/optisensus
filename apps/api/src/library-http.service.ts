@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
+import { decodableEditorMedia } from './editor-media-validation.js'
 import { AccessGuard } from './access-guard.js'
 import { LibraryAssetGateway } from './library-asset-gateway.js'
 import { buildComparison } from './library/comparison.js'
@@ -155,6 +156,9 @@ export class LibraryService {
     metadata: ReturnType<typeof uploadMetadataOf>,
   ): Promise<AccessResult> {
     const probe = probeMedia(metadata.contentType, bytes)
+    if (metadata.contentType === 'video/webm') {
+      probe.corrupt = !(await decodableEditorMedia(metadata.contentType, bytes))
+    }
     const takeKey = takeKeyOf(bytes)
     const context = gatewayContextOf(scope)
     const source = await this.gateway.registerAsset({

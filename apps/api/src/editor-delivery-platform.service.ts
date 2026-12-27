@@ -58,7 +58,7 @@ function readGrantValid(grant: PlatformReadGrant, versionId: string): boolean {
     grant.versionId === versionId &&
     grant.purpose === 'transfer' &&
     grant.method === 'GET' &&
-    grant.expiresAt.length > 0 &&
+    Date.parse(grant.expiresAt) > Date.now() &&
     safeUrl(grant.url) !== undefined
   )
 }
@@ -72,23 +72,33 @@ async function cancel(response: Response): Promise<void> {
   await response.body?.cancel().catch(() => undefined)
 }
 
+type ReadCheck = { contentType: string; signal: AbortSignal | undefined }
+
+function matchesReadType(response: Response, check?: ReadCheck): boolean {
+  if (!check) return true
+  const mime = response.headers.get('content-type')?.split(';')[0] ?? ''
+  return normalizedType(mime) === normalizedType(check.contentType)
+}
+
 async function fetchGranted(
   url: string,
   maxBytes: number,
   missingCode: EditorDeliveryErrorCode,
+  check?: ReadCheck,
 ): Promise<Buffer> {
   let response: Response
   try {
+    const timeout = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)
     response = await fetch(url, {
       method: 'GET',
       redirect: 'error',
       cache: 'no-store',
-      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+      signal: check?.signal ? AbortSignal.any([timeout, check.signal]) : timeout,
     })
   } catch {
     throw failure(missingCode)
   }
-  if (!response.ok || declaredTooLarge(response, maxBytes)) {
+  if (!response.ok || !matchesReadType(response, check) || declaredTooLarge(response, maxBytes)) {
     await cancel(response)
     throw failure(missingCode)
   }
@@ -155,6 +165,7 @@ export class EditorDeliveryPlatformService {
     versionId: string,
     missingCode: EditorDeliveryErrorCode,
     maxBytes = MAX_EDITOR_ASSET_BYTES,
+    check?: ReadCheck,
   ): Promise<Buffer> {
     let grant: PlatformReadGrant
     try {
@@ -163,7 +174,7 @@ export class EditorDeliveryPlatformService {
       throw mappedFailure(error, missingCode)
     }
     if (!readGrantValid(grant, versionId)) throw failure(missingCode)
-    return fetchGranted(safeUrl(grant.url)!, maxBytes, missingCode)
+    return fetchGranted(safeUrl(grant.url)!, maxBytes, missingCode, check)
   }
 
   async downloadExport(caller: PlatformCaller, versionId: string): Promise<Buffer> {

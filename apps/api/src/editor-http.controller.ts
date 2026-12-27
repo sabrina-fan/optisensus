@@ -16,6 +16,14 @@ function routeOf(request: FastifyRequest): EditorRoute {
   }
 }
 
+function writeRoute(request: FastifyRequest, reply: FastifyReply): EditorRoute {
+  const controller = new AbortController()
+  reply.raw.once('close', () => {
+    if (!reply.raw.writableFinished) controller.abort()
+  })
+  return { ...routeOf(request), signal: controller.signal }
+}
+
 @Controller()
 export class EditorController {
   constructor(
@@ -31,14 +39,14 @@ export class EditorController {
   @Post(`${base}/init`)
   initEditor(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'editor.request_failed', () =>
-      this.editor.initEditor(routeOf(request), request.body),
+      this.editor.initEditor(writeRoute(request, reply), request.body),
     )
   }
 
   @Post(`${base}/revisions`)
   saveRevision(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'editor.request_failed', () =>
-      this.editor.saveRevision(routeOf(request), request.body),
+      this.editor.saveRevision(writeRoute(request, reply), request.body),
     )
   }
 

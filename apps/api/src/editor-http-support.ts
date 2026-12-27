@@ -2,7 +2,7 @@ import { EditorError, type EditorErrorCode } from './editor/errors.js'
 import type { EditorScope } from './editor/types.js'
 import type { LibraryRoute } from './library-http-support.js'
 
-export type EditorRoute = LibraryRoute
+export type EditorRoute = LibraryRoute & { signal?: AbortSignal }
 
 export type EditorHttpScope = {
   userId: string

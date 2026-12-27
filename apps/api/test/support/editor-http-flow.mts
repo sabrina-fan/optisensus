@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import { createApiClient } from './identity-http-client.mts'
+import { makeSyntheticMp4, makeSyntheticPng } from './popost-fixtures.mts'
 import {
   adminToken,
   identityConfig,
@@ -9,7 +10,7 @@ import {
   type FlowContext,
 } from './identity-http-fixtures.mts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
-import { uploadNewAsset, syntheticPng, type AssetView, type AssetVersionView } from './assets-http-flow.mts'
+import { uploadNewAsset, type AssetView, type AssetVersionView } from './assets-http-flow.mts'
 import {
   createSyntheticGroup,
   createNamedProject,
@@ -201,7 +202,7 @@ export async function uploadEditorVideo(
   const uploaded = await uploadNewAsset(ctx, target.group, target.project, {
     fileName: 'source.mp4',
     contentType: 'video/mp4',
-    bytes: syntheticPng(11, 40),
+    bytes: makeSyntheticMp4({ seconds: 2 }),
     name,
     category: 'video',
     purpose: 'source',
@@ -218,7 +219,7 @@ export async function uploadEditorImage(
   const uploaded = await uploadNewAsset(ctx, target.group, target.project, {
     fileName: `replacement-${seed}.png`,
     contentType: 'image/png',
-    bytes: syntheticPng(seed, 32),
+    bytes: makeSyntheticPng(64, 64, String(seed)),
     name,
     category: 'image',
     purpose: 'reference',
