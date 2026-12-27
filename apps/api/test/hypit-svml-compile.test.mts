@@ -1,3 +1,5 @@
+import { preparePrivateBuild, executePrivateBuild } from '../src/hypit/private-build.ts'
+import { privateSample } from './support/hypit-private.mts'
 import assert from 'node:assert/strict'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -214,4 +216,87 @@ test('项目根 package.json 声明 hypit.project 时可自动定位', async (t)
   const checked = checkHypit(join(projectDir, 'preview.svml'))
   assert.equal(checked.ok, true)
   if (checked.ok && checked.sourceKind === 'author') assert.equal(checked.source, 'preview.svml')
+})
+
+test('IC-013 私有计划从唯一视频生成目标，冻结版本、输入和派生，跨目录可重算', async () => {
+  const sample = privateSample()
+  const changed = sample.files[sample.entryFile]!.replace('id="final"', 'id="movie"')
+  sample.files[sample.entryFile] = changed
+  const plan = await preparePrivateBuild(sample)
+  assert.equal(plan.target, 'movie.video')
+  assert.equal(plan.frameCount, 150)
+  assert.equal(plan.durationSeconds, 5)
+  assert.deepEqual(
+    await preparePrivateBuild({
+      ...sample,
+      files: Object.fromEntries(Object.entries(sample.files).reverse()),
+    }),
+    plan,
+  )
+  const original = await preparePrivateBuild(privateSample())
+  const direct = await preparePrivateBuild(privateSample('one-clip.svrun'))
+  assert.equal(direct.programSha256, original.programSha256)
+  assert.notEqual(direct.projectSha256, original.projectSha256)
+  const signal = new AbortController().signal
+  for (const change of [
+    { projectVersion: 5 },
+    { ownerNamespace: 'other' },
+    { workspaceId: 'other' },
+    { projectId: 'other' },
+  ]) {
+    const input = { ...sample, project: { ...sample.project, ...change } }
+    assert.notEqual((await preparePrivateBuild(input)).projectSha256, plan.projectSha256)
+    await assert.rejects(executePrivateBuild(input, plan, signal), { code: 'SOURCE_UNAUTHORIZED' })
+  }
+  const withWhitespace = { ...sample, files: { ...sample.files, [sample.entryFile]: changed + ' ' } }
+  await assert.rejects(executePrivateBuild(withWhitespace, plan, signal), { code: 'SOURCE_UNAUTHORIZED' })
+  await assert.rejects(executePrivateBuild(sample, { ...plan, width: 2 }, signal), {
+    code: 'SOURCE_UNAUTHORIZED',
+  })
+  await assert.rejects(executePrivateBuild(sample, plan, AbortSignal.abort()), { code: 'RENDER_CANCELLED' })
+})
+
+test('IC-013 私有编译不允许多目标、注入运行时、伪造图片、外部路径或同轨冲突', async () => {
+  for (const name of ['preview.svml', 'build.svrun'])
+    await assert.rejects(preparePrivateBuild(privateSample(name)), { code: 'SVML_BUILD_FAILED' })
+  const run = privateSample('one-clip.svrun')
+  run.files[run.entryFile] = run.files[run.entryFile]!.replace(
+    '</svrun>',
+    '<target output="final.video"/></svrun>',
+  )
+  await assert.rejects(preparePrivateBuild(run), { code: 'SVML_INVALID' })
+  const sample = privateSample()
+  const files = sample.files
+  const entry = sample.entryFile
+  const source = files[entry]!
+  for (const text of [
+    source.replace('id="final"', 'id="a.b"'),
+    source.replace('</svml>', '<html:Video id="extra"/></svml>'),
+    source.replace('./rounded.png', '../rounded.png'),
+  ])
+    await assert.rejects(preparePrivateBuild({ ...sample, files: { ...files, [entry]: text } }))
+  for (const name of ['../bad.svml', 'hypit.runtime.json', 'side.js'])
+    await assert.rejects(preparePrivateBuild({ ...sample, files: { ...files, [name]: 'forbidden' } }))
+  for (const extra of [{ outputPath: 'no.mp4' }, { chromiumPath: 'foreign' }, { proof: {} }])
+    await assert.rejects(preparePrivateBuild({ ...sample, ...extra }))
+  await assert.rejects(
+    preparePrivateBuild({ ...sample, images: { 'rounded.png': Buffer.from('not an image') } }),
+  )
+})
+
+test('IC-013 项目执行拒绝宿主机渲染驱动，原素材不得替换', async () => {
+  const input = privateSample()
+  const plan = await preparePrivateBuild(input)
+  const images = privateSample('two-tracks.svrun').images
+  const changed = { ...input, images: { 'rounded.png': images['flush.png']! } }
+  const signal = new AbortController().signal
+  await assert.rejects(executePrivateBuild(changed, plan, signal), { code: 'SOURCE_UNAUTHORIZED' })
+  const old = process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER
+  try {
+    process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = 'local'
+    await assert.rejects(executePrivateBuild(input, plan, signal), { code: 'DEPENDENCY_MISSING' })
+  } finally {
+    if (old === undefined) delete process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER
+    else process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = old
+  }
 })

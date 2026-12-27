@@ -20,7 +20,7 @@ import {
   type ProjectFiles,
 } from './build-files.ts'
 import { frameTimestamps } from './media-core.ts'
-import { diagnosticOf, fail, type HypitDiagnostic } from './errors.ts'
+import { checkInterrupted, diagnosticOf, fail, type HypitDiagnostic } from './errors.ts'
 import { renderProgramToMp4, type RenderDeps, type RenderOutputInfo } from './render.ts'
 import { loadRuntime } from './runtime.ts'
 import { loadSvrun, type SvrunInfo } from './svrun.ts'
@@ -34,6 +34,8 @@ export type BuildProject = {
 }
 
 export type BuildProof = {
+  outcome?: 'succeeded'
+  outputCount?: 1
   projectVersion?: number
   buildId: string
   projectSha256: string
@@ -42,7 +44,12 @@ export type BuildProof = {
   video: Pick<
     RenderOutputInfo,
     'sha256' | 'bytes' | 'width' | 'height' | 'frameCount' | 'frameRate' | 'durationSeconds'
-  >
+  > & {
+    hasAudio?: boolean
+    audioPolicy?: 'silent-aac'
+    chineseFonts?: string[]
+    chineseFontFamily?: string
+  }
 }
 
 export type BuildOptions = {
@@ -84,7 +91,7 @@ function buildId(): string {
   return `bld_${Date.now().toString(36)}_${randomBytes(16).toString('hex').toUpperCase()}`
 }
 
-function assertUniqueTrackSlots(program: RenderProgram): void {
+export function assertUniqueTrackSlots(program: RenderProgram): void {
   for (const track of program.tracks) {
     const seen = new Set<string>()
     for (const clip of track.clips) {
@@ -146,7 +153,7 @@ type RecordOfBuild = { inputs: ProjectFiles; scope: string; proof: BuildProof }
 const builds = new Map<string, RecordOfBuild>()
 const building = new Set<string>()
 
-function scopeOf(project: BuildProject | undefined) {
+export function scopeOf(project: BuildProject | undefined) {
   if (project === undefined) return ''
   const { workspaceId, ownerNamespace, projectId, projectVersion } = project
   const ids = [workspaceId, ownerNamespace, projectId]
@@ -192,9 +199,11 @@ async function checkFrames(
     Math.abs(output.durationSeconds - frameCount / fps) > 0.001
   )
     fail('RENDER_FAILED', '成片音轨、帧率或时长与编译结果不一致')
-  if (digest(readRegular(output.path, output.bytes)) !== output.sha256)
+  checkInterrupted(deps.signal)
+  const bytes = readRegular(output.path, output.bytes)
+  if (bytes.length !== output.bytes || digest(bytes) !== output.sha256)
     fail('RENDER_FAILED', '成片内容已变更')
-  return times.length
+  return { bytes, frameCount: times.length }
 }
 
 function proofOf(
@@ -214,6 +223,23 @@ function proofOf(
   }
 }
 
+export async function renderVerified(
+  info: SvrunInfo,
+  scratch: SandboxScratch,
+  deps: RenderDeps,
+  projectSha256: string,
+  project?: BuildProject,
+) {
+  const deadline = Date.now() + (deps.timeoutMs ?? 120000)
+  checkInterrupted(deps.signal)
+  const rendered = await renderProgramToMp4(info.program, resolve(scratch.inputDir, 'final.mp4'), deps)
+  checkInterrupted(deps.signal)
+  const { frameCount, bytes } = await checkFrames(scratch, rendered, info.program, deps, deadline)
+  const output = { ...rendered, frameCount }
+  const proof = proofOf(output, info, projectSha256, project)
+  return { output, proof, bytes }
+}
+
 async function executeBuild(
   info: SvrunInfo,
   options: BuildOptions,
@@ -228,12 +254,15 @@ async function executeBuild(
   const path = destination(inputs.projectDir, options.outputPath, '.mp4')
   const scope = scopeOf(options.project)
   const deps = resolveRenderDeps(options, scope ? undefined : runtime.chromePath)
-  const deadline = Date.now() + (deps.timeoutMs ?? 120000)
   await mkdir(dirname(path), { recursive: true })
-  const rendered = await renderProgramToMp4(info.program, resolve(scratch.inputDir, 'final.mp4'), deps)
-  const frameCount = await checkFrames(scratch, rendered, info.program, deps, deadline)
-  const output = { ...rendered, frameCount, path }
-  const proof = proofOf(output, info, projectSha256, options.project)
+  const { output: rendered, proof } = await renderVerified(
+    info,
+    scratch,
+    deps,
+    projectSha256,
+    options.project,
+  )
+  const output = { ...rendered, path }
   verifiedEntries(inputs, projectSha256)
   destination(inputs.projectDir, path, '.mp4')
   await publishStagedFile(rendered.path, path)

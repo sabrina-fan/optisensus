@@ -18,6 +18,7 @@ export type HypitDiagnosticCode =
   | 'SVML_ASSET_MISSING'
   | 'SVML_UNSUPPORTED'
   | 'SVML_BUILD_FAILED'
+  | 'RENDER_CANCELLED'
   | 'RENDER_TIMEOUT'
   | 'RENDER_FAILED'
 
@@ -58,4 +59,8 @@ export function diagnosticOf(error: unknown): HypitDiagnostic {
   }
   const message = error instanceof Error ? error.message : String(error)
   return { code: 'PROCESS_FAILED', message: 'Hypit 操作失败', detail: message }
+}
+
+export function checkInterrupted(signal?: AbortSignal) {
+  if (signal?.aborted) fail('RENDER_CANCELLED', '构建已中止')
 }
