@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { chromium, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { createTestFlowContext, startApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import { closeResources, type CleanupStep } from './support/startup-cleanup.mts'
 import { type FlowContext, identityConfig, publicKey } from './support/identity-http-fixtures.mts'
@@ -21,27 +21,17 @@ import {
   sha256Hex,
   splitParts,
   startAssetUpload,
-  uploadNewAsset,
+  type UploadTicket,
   uploadTicketOf,
   type UploadedAsset,
 } from './support/assets-http-flow.mts'
-
-async function put(page: Page, url: string, part: number, bytes: Buffer) {
-  return page.evaluate(
-    async ({ url, part, data }) => {
-      const target = new URL(url)
-      if (target.origin !== location.origin) throw new Error('授权超出回环范围')
-      target.searchParams.set('partNumber', String(part))
-      const response = await fetch(target, {
-        method: 'PUT',
-        headers: { 'content-type': 'image/png' },
-        body: new Uint8Array(data),
-      })
-      return response.status
-    },
-    { url, part, data: [...bytes] },
-  )
-}
+import {
+  captureEvidence,
+  openFixture,
+  put,
+  rejectCorruptPart,
+  type UploadBrowser,
+} from './support/eng-cos-browser.mts'
 
 const cosFixturePath = 'platform/api/test-support/cos-server.ts'
 
@@ -82,14 +72,18 @@ function defaultRuntimeRoot() {
   })
 }
 
-async function startPlatform(cleanup: CleanupStep[]) {
+async function startPlatform(cleanup: CleanupStep[], direct: boolean) {
   const root = defaultRuntimeRoot()
   const fixture = resolve(root, cosFixturePath)
   assert.ok(
     existsSync(fixture),
     `未找到 ENG-COS 中台回环夹具 ${fixture}；请设置 OPTISENSUS_RUNTIME_ROOT 指向 tc-agent-runtime 检出`,
   )
-  const child = fork(fixture, { execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
+  const child = fork(fixture, {
+    env: { ...process.env, PLATFORM_COS_DIRECT_UPLOAD: 'false' },
+    execArgv: [],
+    stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+  })
   const deadline = setTimeout(() => child.kill(), 170000).unref()
   const exited: Promise<unknown[]> = once(child, 'exit')
   cleanup.push(async () => {
@@ -99,11 +93,22 @@ async function startPlatform(cleanup: CleanupStep[]) {
     assert.equal(code, 0)
   })
   const ready: Promise<unknown[]> = once(child, 'message')
-  child.send({ ...identityConfig, publicKey: publicKey.export({ type: 'spki', format: 'pem' }) })
+  child.send({
+    ...identityConfig,
+    directUpload: String(direct),
+    publicKey: publicKey.export({ type: 'spki', format: 'pem' }),
+  })
   const [origin] = await Promise.race([ready, exited])
   assert.ok(typeof origin === 'string')
   assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/u)
-  return { child, exited, origin }
+  if (!direct) return { child, exited, origin }
+  const reply: Promise<unknown[]> = once(child, 'message', { signal: AbortSignal.timeout(10000) })
+  child.send('bucket-origin')
+  const [bucket] = await Promise.race([reply, exited])
+  assert.ok(typeof bucket === 'string')
+  assert.match(bucket, /^http:\/\/127\.0\.0\.1:\d+$/u)
+  assert.notEqual(bucket, origin)
+  return { child, exited, origin, bucket }
 }
 
 async function startBusinessApi(cleanup: CleanupStep[], origin: string): Promise<FlowContext> {
@@ -114,28 +119,6 @@ async function startBusinessApi(cleanup: CleanupStep[], origin: string): Promise
   })
   cleanup.push(() => env.stop())
   return createTestFlowContext(env)
-}
-
-async function openFixture(cleanup: CleanupStep[], origin: string) {
-  const browser = await chromium.launch()
-  cleanup.push(() => browser.close())
-  const page = await browser.newPage({
-    serviceWorkers: 'block',
-    viewport: { width: 460, height: 320 },
-    deviceScaleFactor: 2,
-  })
-  await page.route('**/*', (route) => {
-    const target = new URL(route.request().url())
-    if (target.origin !== origin) return route.abort()
-    if (target.pathname === '/fixture')
-      return route.fulfill({
-        contentType: 'text/html',
-        body: '<!doctype html><title>ENG-COS</title><style>body{font:15px system-ui;color:#183359}figure{display:flex;align-items:center;gap:24px;margin:12px;padding:8px;background:#eff5fc}figcaption{width:32px}</style><body></body>',
-      })
-    return route.continue()
-  })
-  await page.goto(origin + '/fixture')
-  return page
 }
 
 async function makeImages(page: Page) {
@@ -158,7 +141,7 @@ async function makeImages(page: Page) {
 
 async function uploadAndConfirm(
   ctx: FlowContext,
-  page: Page,
+  browser: UploadBrowser,
   workbench: SyntheticGroup['workbench'],
   bytes: Buffer,
   platform: PlatformFixture,
@@ -169,32 +152,16 @@ async function uploadAndConfirm(
   const cookie = group.account.cookie
   const input = { fileName: 'frame.png', contentType: 'image/png', byteSize: bytes.length }
   const { ticket } = await startAssetUpload(ctx, group, project, input)
-  const parts = splitParts(bytes, ticket.partSizeBytes)
-  assert.ok(parts.length > 1)
-  assert.equal(await put(page, ticket.uploadGrant.url, 1, parts[0]!), 200)
-  const renewed = uploadTicketOf(
-    await ctx.client.request(path + '/uploads/' + ticket.uploadId + '/grant', { method: 'POST', cookie }),
-    200,
+  const renew = async (actor = cookie) =>
+    ctx.client.request(path + '/uploads/' + ticket.uploadId + '/grant', { method: 'POST', cookie: actor })
+  const viewer = await createActiveAccount(ctx, workbench + '-viewer@example.test', '只读')
+  await acceptInvitation(
+    ctx,
+    viewer.cookie,
+    await inviteMember(ctx, cookie, group.workspaceId, viewer.email, 'viewer'),
   )
-  assert.notEqual(renewed.uploadGrant.url, ticket.uploadGrant.url)
-  assert.deepEqual(
-    renewed.uploadedParts.map((part) => part.partNumber),
-    [1],
-  )
-  assert.equal(await put(page, ticket.uploadGrant.url, 2, parts[1]!), 403)
-  await advanceGrantClock(platform)
-  assert.equal(await put(page, renewed.uploadGrant.url, 2, parts[1]!), 403)
-  const resumed = uploadTicketOf(
-    await ctx.client.request(path + '/uploads/' + ticket.uploadId + '/grant', { method: 'POST', cookie }),
-    200,
-  )
-  assert.notEqual(resumed.uploadGrant.url, renewed.uploadGrant.url)
-  assert.deepEqual(
-    resumed.uploadedParts.map((part) => part.partNumber),
-    [1],
-  )
-  for (let i = 1; i < parts.length; i++)
-    assert.equal(await put(page, resumed.uploadGrant.url, i + 1, parts[i]!), 200)
+  assert.equal((await renew(viewer.cookie)).status, 403)
+  await resumeUpload(browser, platform, ticket, bytes, async () => uploadTicketOf(await renew(), 200))
   const metadata = { name: 'frame', category: 'image', purpose: 'reference' }
   const body = { ...metadata, sha256: sha256Hex(bytes) }
   if (workbench === 'ic') {
@@ -206,7 +173,52 @@ async function uploadAndConfirm(
   assert.equal(version.sha256, body.sha256)
   const repeated = await completeAssetUpload(ctx, group, project, ticket.uploadId, body, 200)
   assert.equal((repeated.body as UploadedAsset).version.versionId, version.versionId)
-  return { ctx, workbench, group, project, path, cookie, input, metadata, asset, version, bytes }
+  return {
+    ctx,
+    workbench,
+    group,
+    project,
+    path,
+    cookie,
+    input,
+    metadata,
+    asset,
+    version,
+    bytes,
+    viewer,
+    browser,
+  }
+}
+
+async function resumeUpload(
+  browser: UploadBrowser,
+  platform: PlatformFixture,
+  ticket: UploadTicket,
+  bytes: Buffer,
+  renew: () => Promise<UploadTicket>,
+) {
+  const parts = splitParts(bytes, ticket.partSizeBytes)
+  assert.equal(parts.length, ticket.partCount)
+  assert.ok(parts.length > 1)
+  const first = parts[0]!
+  let active = ticket
+  if (browser.bucket) {
+    await rejectCorruptPart(browser, active.uploadGrant, first)
+    active = await renew()
+    assert.deepEqual(active.uploadedParts, [])
+  }
+  await put(browser, active.uploadGrant, 1, first)
+  const receipt = [{ partNumber: 1, byteSize: first.length, sha256: sha256Hex(first) }]
+  const renewed = await renew()
+  assert.notEqual(renewed.uploadGrant.url, active.uploadGrant.url)
+  assert.deepEqual(renewed.uploadedParts, receipt)
+  await put(browser, active.uploadGrant, 2, parts[1]!, 403)
+  await advanceGrantClock(platform)
+  await put(browser, renewed.uploadGrant, 2, parts[1]!, 403)
+  const resumed = await renew()
+  assert.notEqual(resumed.uploadGrant.url, renewed.uploadGrant.url)
+  assert.deepEqual(resumed.uploadedParts, receipt)
+  for (let i = 1; i < parts.length; i++) await put(browser, resumed.uploadGrant, i + 1, parts[i]!)
 }
 
 type UploadScenario = Awaited<ReturnType<typeof uploadAndConfirm>>
@@ -258,21 +270,15 @@ async function checkPreviewAndRange(page: Page, scenario: UploadScenario, platfo
   )
 }
 
-async function leaveInterruptedUpload(page: Page, scenario: UploadScenario) {
+async function leaveInterruptedUpload(scenario: UploadScenario) {
   const { ctx, group, project, input, bytes } = scenario
   const { ticket } = await startAssetUpload(ctx, group, project, input)
   const first = bytes.subarray(0, ticket.partSizeBytes)
-  assert.equal(await put(page, ticket.uploadGrant.url, 1, first), 200)
+  await put(scenario.browser, ticket.uploadGrant, 1, first)
 }
 
 async function checkViewerAccess(scenario: UploadScenario) {
-  const { ctx, workbench, group, project, cookie, path, input, asset, version, bytes } = scenario
-  const viewer = await createActiveAccount(ctx, workbench + '-viewer@example.test', '只读')
-  await acceptInvitation(
-    ctx,
-    viewer.cookie,
-    await inviteMember(ctx, cookie, group.workspaceId, viewer.email, 'viewer'),
-  )
+  const { ctx, viewer, group, project, path, input, asset, version, bytes } = scenario
   assert.equal(
     (await ctx.client.request(path + '/uploads', { method: 'POST', cookie: viewer.cookie, body: input }))
       .status,
@@ -292,12 +298,21 @@ async function checkViewerAccess(scenario: UploadScenario) {
 
 async function checkReplacementAndDeletion(scenario: UploadScenario, replacement: Buffer) {
   const { ctx, group, project, metadata, input, asset, version, path, cookie, bytes } = scenario
-  const next = await uploadNewAsset(ctx, group, project, {
+  const { ticket } = await startAssetUpload(ctx, group, project, { ...input, byteSize: replacement.length })
+  const parts = splitParts(replacement, ticket.partSizeBytes)
+  assert.equal(parts.length, ticket.partCount)
+  for (const [index, part] of parts.entries())
+    await put(scenario.browser, ticket.uploadGrant, index + 1, part)
+  const completed = await completeAssetUpload(ctx, group, project, ticket.uploadId, {
     ...metadata,
-    fileName: input.fileName,
-    bytes: replacement,
+    sha256: sha256Hex(replacement),
     assetId: asset.id,
   })
+  const next = completed.body as UploadedAsset
+  assert.ok(next.asset.id.startsWith('ast_'))
+  assert.equal(next.asset.id, asset.id)
+  assert.ok(next.version)
+  assert.ok(next.reference)
   assert.notEqual(next.version.versionId, version.versionId)
   const current = await requestReadGrant(ctx, group, project, asset.id, next.version.versionId)
   assert.deepEqual((await readGrantBytes(current)).bytes, replacement)
@@ -347,33 +362,50 @@ test('ENG-COS 中台根目录支持显式指定、仓库相邻目录与 Git work
   }
 })
 
-test('ENG-COS 三台业务 HTTP 经 MP-002 写入私有模拟桶并读回', { timeout: 180000 }, async (t) => {
-  const cleanup: CleanupStep[] = []
-  t.after(() => closeResources(cleanup))
-  const platform = await startPlatform(cleanup)
-  const { child, exited, origin } = platform
-  const ctx = await startBusinessApi(cleanup, origin)
-  const page = await openFixture(cleanup, origin)
-  const { bytes, replacement } = await makeImages(page)
-  for (const workbench of ['ic', 'cy', 'jm'] as const) {
-    await t.test(workbench, async () => {
-      const scenario = await uploadAndConfirm(ctx, page, workbench, bytes, platform)
-      await checkPreviewAndRange(page, scenario, platform)
-      await checkViewerAccess(scenario)
-      await checkReplacementAndDeletion(scenario, replacement)
-      await leaveInterruptedUpload(page, scenario)
-    })
-  }
-  if (process.env.ENG_COS_SCREENSHOT)
-    await page.locator('body').screenshot({ path: process.env.ENG_COS_SCREENSHOT })
-  const summary: Promise<unknown[]> = once(child, 'message')
-  child.send('verify')
-  assert.deepEqual((await Promise.race([summary, exited]))[0], {
-    objects: 6,
-    scopes: 3,
-    interruptedFiles: 3,
-    cleanedUploads: 3,
-    files: 0,
-    remaining: 0,
-  })
-})
+for (const direct of [false, true]) {
+  test(
+    'ENG-COS 三台业务 HTTP 经 MP-002 ' + (direct ? '浏览器直传' : '代理上传') + '写入私有模拟桶并读回',
+    { timeout: 180000 },
+    async (t) => {
+      const cleanup: CleanupStep[] = []
+      t.after(() => closeResources(cleanup))
+      const platform = await startPlatform(cleanup, direct)
+      const { child, exited, origin } = platform
+      const ctx = await startBusinessApi(cleanup, origin)
+      const browser = await openFixture(cleanup, platform)
+      const { page } = browser
+      const { bytes, replacement } = await makeImages(page)
+      for (const workbench of ['ic', 'cy', 'jm'] as const) {
+        await t.test(workbench, async (step) => {
+          const scenario = await uploadAndConfirm(ctx, browser, workbench, bytes, platform)
+          await checkPreviewAndRange(page, scenario, platform)
+          await checkViewerAccess(scenario)
+          await checkReplacementAndDeletion(scenario, replacement)
+          await leaveInterruptedUpload(scenario)
+          if (direct) step.diagnostic('COS OPTIONS 204 × ' + browser.checkPreflights())
+        })
+      }
+      const summary: Promise<unknown[]> = once(child, 'message')
+      child.send('verify')
+      const result = (await Promise.race([summary, exited]))[0] as {
+        cleanedUploads: number
+        remaining: number
+      }
+      assert.deepEqual(result, {
+        objects: 6,
+        scopes: 3,
+        interruptedFiles: 3,
+        cleanedUploads: 3,
+        files: 0,
+        remaining: 0,
+      })
+      if (direct && process.env.ENG_COS_SCREENSHOT)
+        await captureEvidence(
+          browser,
+          result.cleanedUploads,
+          result.remaining,
+          process.env.ENG_COS_SCREENSHOT,
+        )
+    },
+  )
+}
