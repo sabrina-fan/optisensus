@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
-import { permissionApiRequest } from './support/permissions-web-api.mts'
+import {
+  acceptInvitation,
+  createProject,
+  createWorkspace,
+  grantEntitlement,
+  inviteMember,
+  permissionApiRequest,
+  revokeEntitlement,
+} from './support/permissions-web-api.mts'
 import { loginBrowserAccount } from './support/permissions-web-browser.mts'
 import { prepareWebPermissions, type WebPermissionData } from './support/permissions-web-setup.mts'
 
@@ -89,4 +97,128 @@ test('UI-003 双主题首屏可达全部获权工作台，最近作品有独立�
   await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
   for (const width of [1440, 768, 390])
     for (const theme of ['light', 'dark'] as const) await inspectCards(page, width, theme)
+})
+
+test('UI-003 键盘续开长名作品，前进后退恢复原项目、滚动位置和相邻 Tab', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const owner = data.accounts.invitee
+  const space = await createWorkspace(apiBase, owner.email, '剪辑空间')
+  await grantEntitlement(apiBase, owner.cookie, space, 'cy')
+  const project = await createProject(apiBase, owner.cookie, space, 'cy', '海岸作品' + 'W'.repeat(196))
+  await page.setViewportSize({ width: 320, height: 540 })
+  await loginBrowserAccount(page, webBase, owner.email)
+  const link = page.getByRole('link', { name: /继续创作 · 海岸作品/u })
+  const previous = page.getByRole('button', { name: '新建项目' })
+  await previous.focus()
+  await page.keyboard.press('Tab')
+  await expect(link).toBeFocused()
+  const scroll = await page.evaluate(() => window.scrollY)
+  expect(scroll).toBeGreaterThan(0)
+  await page.keyboard.press('Enter')
+  const url = webBase + '/workbench/cy/projects/' + project.id + '/editor?workspaceId=' + space
+  await expect(page).toHaveURL(url)
+  for (const again of [false, true]) {
+    if (again) {
+      await page.goForward()
+      await expect(page).toHaveURL(url)
+    }
+    await page.goBack()
+    await expect(link).toBeFocused()
+    await expect
+      .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - scroll))
+      .toBeLessThan(2)
+  }
+  await page.keyboard.press('Shift+Tab')
+  await expect(previous).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(link).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('probe-button')).toBeFocused()
+})
+
+test('UI-003 已在首页主动点别处或指针打开项目，返回不重复抢焦点', async ({ page }) => {
+  const home = services.webBase + '/workbench'
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  const link = page.getByRole('link', { name: /继续创作 · 多工作台 CY 项目/u })
+  const url =
+    services.webBase +
+    '/workbench/cy/projects/' +
+    data.projects.multiCy.id +
+    '/editor?workspaceId=' +
+    data.workspaces.multi
+  await link.press('Enter')
+  await expect(page).toHaveURL(url)
+  await page.goBack()
+  await expect(link).toBeFocused()
+  await page.getByTestId('theme-toggle').click()
+  await page.goForward()
+  await expect(page).toHaveURL(url)
+  await page.goBack({ waitUntil: 'networkidle' })
+  await expect(link).not.toBeFocused()
+  await link.click()
+  await expect(page).toHaveURL(url)
+  await page.goBack({ waitUntil: 'networkidle' })
+  await expect(link).not.toBeFocused()
+  await page.goto(home, { waitUntil: 'networkidle' })
+  await expect(link).not.toBeFocused()
+})
+
+test('UI-003 同名跨空间只恢复原链接，切空间、刷新或撤权后不选替代作品', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const owner = data.accounts.cy
+  const space = await createWorkspace(apiBase, owner.email, '另一个剪辑空间')
+  await grantEntitlement(apiBase, owner.cookie, space, 'cy')
+  const project = await createProject(apiBase, owner.cookie, space, 'cy', data.projects.cy.name)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await loginBrowserAccount(page, webBase, owner.email)
+  const same = page.getByRole('link', { name: /继续创作 · CY 单工作台项目/u })
+  await expect(same).toHaveCount(2)
+  const path = '/workbench/cy/projects/' + project.id + '/editor?workspaceId=' + space
+  const target = page.locator('a[href="' + path + '"]')
+  await target.press('Enter')
+  await expect(page).toHaveURL(webBase + path)
+  await page.goBack()
+  await expect(target).toBeFocused()
+  await page.reload({ waitUntil: 'networkidle' })
+  await expect(target).not.toBeFocused()
+  await target.press('Enter')
+  await expect(page).toHaveURL(webBase + path)
+  await page.goBack()
+  await expect(target).toBeFocused()
+  await page.getByTestId('nav-toggle').click()
+  const nav = page.getByRole('navigation', { name: '工作台切换与导航' })
+  await nav.getByRole('combobox').selectOption(data.workspaces.cy)
+  await nav.getByRole('link', { name: /CY·Studio/u }).click()
+  await expect(page.getByTestId('workbench-detail')).toHaveAttribute('data-workspace-id', data.workspaces.cy)
+  await page.goBack({ waitUntil: 'networkidle' })
+  await expect(target).not.toBeFocused()
+  await target.press('Enter')
+  await expect(page).toHaveURL(webBase + path)
+  await revokeEntitlement(apiBase, owner.cookie, space, 'cy')
+  await page.goBack({ waitUntil: 'networkidle' })
+  await expect(target).toHaveCount(0)
+  await expect(same).toHaveCount(1)
+  await expect(same).not.toBeFocused()
+})
+
+test('UI-003 换账号后即使仍有同一作品的查看权也不移交键盘焦点', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const { jm, ic } = data.accounts
+  const invitation = await inviteMember(apiBase, jm.cookie, data.workspaces.jm, ic.email, 'viewer')
+  await acceptInvitation(apiBase, ic.cookie, invitation)
+  await loginBrowserAccount(page, webBase, jm.email)
+  const target = page.getByRole('link', { name: /继续创作 · JM 单工作台项目/u })
+  await target.press('Enter')
+  await expect(page.getByTestId('narration-project-name')).toHaveText(data.projects.jm.name)
+  const other = await page.context().newPage()
+  try {
+    await loginBrowserAccount(other, webBase, ic.email)
+  } finally {
+    await other.close()
+  }
+  await page.goBack({ waitUntil: 'networkidle' })
+  await expect(page.getByTestId('workbench-user')).toContainText(ic.email)
+  const shared = page.getByRole('link', { name: /查看作品 · JM 单工作台项目/u })
+  await expect(shared).toBeVisible()
+  await expect(shared).not.toBeFocused()
 })
