@@ -7,8 +7,8 @@ import { sha256HexOf } from '../../lib/upload-stream.ts'
 const projectLink = 'a[data-resume-project]'
 
 // 同一账号在同一历史条目的同一个作品。链接已包含工作空间和工作台。
-function fingerprint(entry: NavigationHistoryEntry, userId: string, link: HTMLAnchorElement) {
-  return sha256HexOf(new TextEncoder().encode(JSON.stringify([entry.key, userId, link.href])))
+function fingerprint(entryKey: string, userId: string, link: HTMLAnchorElement) {
+  return sha256HexOf(new TextEncoder().encode(JSON.stringify([entryKey, userId, link.href])))
 }
 
 function markProject(value?: string) {
@@ -31,16 +31,43 @@ function restoreProject(list: HTMLElement, userId: string) {
   const marker: unknown = asRecord(window.history.state)?.projectReturn
   if (typeof marker !== 'string') return
 
-  const currentEntry = returnedEntry()
-  if (currentEntry && document.activeElement === document.body) {
+  const entryKey = returnedEntry()?.key
+  if (!entryKey || document.activeElement !== document.body) return markProject()
+
+  const events = new AbortController()
+  const observer = new MutationObserver(() => restore())
+  function stop() {
+    observer.disconnect()
+    events.abort()
+  }
+  function cancel() {
+    stop()
+    if (asRecord(window.history.state)?.projectReturn === marker) markProject()
+  }
+  const restore = () => {
+    if (
+      window.navigation.currentEntry?.key !== entryKey ||
+      asRecord(window.history.state)?.projectReturn !== marker
+    )
+      return stop()
+    if (document.activeElement !== document.body) return cancel()
     for (const link of list.querySelectorAll<HTMLAnchorElement>(projectLink)) {
-      if (marker === fingerprint(currentEntry, userId, link)) {
+      if (marker === fingerprint(entryKey, userId, link)) {
+        stop()
         link.focus({ preventScroll: true })
         return
       }
     }
+    if (!list.querySelector('[data-resume-loading]')) cancel()
   }
-  markProject()
+
+  // 仅等待本页正常载入的授权列表。即使用户移焦后又失焦，也不再接管。
+  for (const type of ['focusin', 'pointerdown', 'keydown', 'click']) {
+    document.addEventListener(type, cancel, { capture: true, signal: events.signal })
+  }
+  observer.observe(list, { childList: true, subtree: true })
+  restore()
+  return stop
 }
 
 function isPlainClick(event: MouseEvent) {
@@ -65,21 +92,24 @@ export function useProjectReturn(userId: string) {
   useLayoutEffect(() => {
     const list = ref.current
     if (!list || !window.navigation) return
-    restoreProject(list, userId)
+    const stop = restoreProject(list, userId)
 
     const remember = (event: MouseEvent) => {
       if (!isPlainClick(event)) return
       const link = activatedProject(event, list)
       const entry = window.navigation.currentEntry
       if (entry && link) {
-        markProject(fingerprint(entry, userId, link))
+        markProject(fingerprint(entry.key, userId, link))
       } else if (asRecord(window.history.state)?.projectReturn) {
         markProject()
       }
     }
     // 顶栏和工作空间切换也会结束上一次键盘续开。
     document.addEventListener('click', remember, true)
-    return () => document.removeEventListener('click', remember, true)
+    return () => {
+      stop?.()
+      document.removeEventListener('click', remember, true)
+    }
   }, [userId])
   return ref
 }

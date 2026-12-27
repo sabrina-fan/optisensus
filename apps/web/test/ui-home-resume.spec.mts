@@ -222,3 +222,74 @@ test('UI-003 换账号后即使仍有同一作品的查看权也不移交键盘�
   await expect(shared).toBeVisible()
   await expect(shared).not.toBeFocused()
 })
+
+test('UI-003 最近画布等授权列表返回再归焦，等待中移焦后不抢回', async ({ page }) => {
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  const link = page.getByRole('link', { name: '海岸影像合成画布' })
+  for (const move of [false, true]) {
+    await link.press('Enter')
+    await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', canvasId)
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const path = '**/api/ic/canvas/' + data.workspaces.multi + '/canvases'
+    await page.route(
+      path,
+      async (route) => {
+        await gate
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    try {
+      await page.goBack()
+      await expect(page.getByText('正在读取画布…')).toBeVisible()
+      if (move) {
+        const toggle = page.getByTestId('theme-toggle')
+        await toggle.focus()
+        await toggle.blur()
+      }
+    } finally {
+      release()
+    }
+    await expect(link).toBeVisible()
+    if (move) await expect(link).not.toBeFocused()
+    else await expect(link).toBeFocused()
+  }
+})
+
+test('UI-003 画布后退时换号不继承焦点，撤权不显示入口或请求列表', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const { multi, invitee } = data.accounts
+  const space = data.workspaces.multi
+  const invite = await inviteMember(apiBase, multi.cookie, space, invitee.email, 'viewer')
+  await acceptInvitation(apiBase, invitee.cookie, invite)
+  await loginBrowserAccount(page, webBase, multi.email)
+  const link = page.getByRole('link', { name: '海岸影像合成画布' })
+  await link.press('Enter')
+  await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', canvasId)
+  const other = await page.context().newPage()
+  try {
+    await blockExternal(other, webBase, services.blocked)
+    await loginBrowserAccount(other, webBase, invitee.email)
+  } finally {
+    await other.close()
+  }
+  await page.goBack()
+  await expect(page.getByTestId('workbench-user')).toContainText(invitee.email)
+  await expect(link).toBeVisible()
+  await expect(link).not.toBeFocused()
+  await link.press('Enter')
+  await expect(page.getByTestId('canvas-permission')).toHaveAttribute('data-can-write', 'false')
+  await revokeEntitlement(apiBase, multi.cookie, space, 'ic')
+  const calls: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/ic/canvas/' + space + '/canvases')) calls.push(request.method())
+  })
+  await page.goBack({ waitUntil: 'networkidle' })
+  await expect(page.getByTestId('workbench-user')).toContainText(invitee.email)
+  await expect(link).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '最近画布' })).toHaveCount(0)
+  expect(calls).toEqual([])
+})
