@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import type { NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import { LibraryManager } from './LibraryManager.tsx'
 import { NarrationEditor } from './NarrationEditor.tsx'
 import { NarrationModelsPanel } from './NarrationModelsPanel.tsx'
 import { NarrationTaskList } from './NarrationTaskList.tsx'
@@ -135,16 +136,7 @@ function NarrationEditorPanel({
 
 type RecycleState = ReturnType<typeof useNarrationRecycle>
 
-function WorkspaceContent({
-  workspaceId,
-  projectId,
-  canWrite,
-  notice,
-  setNotice,
-  data,
-  editor,
-  recycle,
-}: {
+type ContentProps = {
   workspaceId: string
   projectId: string
   canWrite: boolean
@@ -153,30 +145,16 @@ function WorkspaceContent({
   data: NarrationDataState
   editor: EditorState
   recycle: RecycleState
-}) {
+}
+function WorkspaceContent(props: ContentProps) {
+  const { workspaceId, projectId, canWrite, notice, setNotice, data, editor } = props
   const models = data.models?.models ?? []
   return (
     <div className={styles.page} data-testid="narration-workspace">
       <NoticeBar notice={notice} />
       <WorkspaceStatus {...data} />
       <div className={styles.layout}>
-        <NarrationTaskList
-          tasks={data.tasks}
-          trash={data.trash}
-          activeTaskId={editor.currentTask?.id ?? null}
-          canWrite={canWrite}
-          busy={editor.busy || recycle.recycleBusy}
-          trashOpen={recycle.trashOpen}
-          pending={recycle.pending}
-          onNew={editor.startNew}
-          onOpen={editor.openTask}
-          onToggleTrash={recycle.toggleTrash}
-          onRequestDelete={recycle.requestDelete}
-          onRequestRestore={recycle.requestRestore}
-          onRequestPurge={recycle.requestPurge}
-          onConfirm={recycle.confirmRecycle}
-          onCancelConfirm={recycle.cancelConfirm}
-        />
+        <TaskSidebar {...props} />
         <NarrationEditorPanel
           workspaceId={workspaceId}
           projectId={projectId}
@@ -236,5 +214,37 @@ export function NarrationWorkspace({
       editor={editor}
       recycle={recycle}
     />
+  )
+}
+
+function TaskSidebar({ workspaceId, projectId, canWrite, data, editor, recycle }: ContentProps) {
+  return (
+    <NarrationTaskList
+      tasks={data.tasks}
+      trash={data.trash}
+      activeTaskId={editor.currentTask?.id ?? null}
+      canWrite={canWrite}
+      busy={editor.busy || recycle.recycleBusy}
+      trashOpen={recycle.trashOpen}
+      pending={recycle.pending}
+      onNew={editor.startNew}
+      onOpen={editor.openTask}
+      onToggleTrash={recycle.toggleTrash}
+      onRequestDelete={recycle.requestDelete}
+      onRequestRestore={recycle.requestRestore}
+      onRequestPurge={recycle.requestPurge}
+      onConfirm={recycle.confirmRecycle}
+      onCancelConfirm={recycle.cancelConfirm}
+    >
+      <LibraryManager
+        workspaceId={workspaceId}
+        projectId={projectId}
+        purpose={editor.form.kind}
+        disabled={!canWrite || editor.references.locked || editor.busy || data.loading || recycle.recycleBusy}
+        libraries={data.libraries}
+        defaultLibraryId={data.defaultLibraryId}
+        reload={data.reloadLibraries}
+      />
+    </NarrationTaskList>
   )
 }

@@ -1,0 +1,44 @@
+.dialog {
+  width: min(540px, 94vw);
+  max-height: 90dvh;
+  overflow-wrap: anywhere;
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: 18px;
+  padding: 20px;
+  margin: auto;
+}
+.dialog::backdrop {
+  background: rgb(16 12 8 / 54%);
+}
+.dialog fieldset,
+.dialog section {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  border: none;
+  padding: 12px 0;
+  margin: 0;
+}
+.dialog section {
+  border-bottom: 1px solid var(--os-color-border);
+}
+.dialog header,
+.dialog div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dialog :is(input, select, audio, video, label) {
+  min-width: 0;
+  max-width: 100%;
+}
+.dialog video {
+  max-height: 23dvh;
+}
+.dialog small {
+  color: var(--os-color-text-muted);
+}
