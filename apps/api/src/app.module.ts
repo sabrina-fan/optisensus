@@ -53,6 +53,7 @@ import { AccessDatabaseService } from './access-database.service.js'
 import { AccessService } from './access-service.js'
 import { AdminConsoleService } from './admin-console.service.js'
 import { AssetDatabaseService } from './asset-database.service.js'
+import type { HypitLedger } from './canvas-assistant/hypit-ledger.js'
 import { AssetService } from './asset.service.js'
 import { BookAssetGateway } from './book-asset-gateway.js'
 import { BookCreationBillingService } from './book-creation-billing.service.js'
@@ -166,6 +167,15 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     InvitationService,
     WorkbenchAccessService,
     AssetDatabaseService,
+    {
+      provide: 'IC_HYPIT_MEDIA_LEDGER',
+      inject: [AssetDatabaseService],
+      useFactory: (db: AssetDatabaseService): HypitLedger => ({
+        claim: async (order) => (await db.store()).hypitMedia.claim(order),
+        save: async (lease, progress, state) => (await db.store()).hypitMedia.save(lease, progress, state),
+        read: async (key) => (await db.store()).hypitMedia.read(key),
+      }),
+    },
     AssetService,
     ExtensionsService,
     TemplateDatabaseService,

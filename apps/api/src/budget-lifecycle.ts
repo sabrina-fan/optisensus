@@ -31,7 +31,11 @@ import {
 export type { ReserveInput } from './task-budget-call-policy.js'
 export { listReservationsInScope, requireScopedReservations, type ReservationScope } from './budget-scope.js'
 
-async function reservationAccounts(client: BusinessModels, input: ReserveInput, rule: PricingRuleRecord) {
+export async function reservationAccounts(
+  client: BusinessModels,
+  input: ReserveInput,
+  rule: PricingRuleRecord,
+) {
   const { workspaceId, ownerNamespace, workbench } = input.scope
   const rows = await client.budgetAccount.findMany({
     where: {
@@ -53,63 +57,58 @@ async function reservationAccounts(client: BusinessModels, input: ReserveInput, 
   })
 }
 
-async function reserveTerm(
-  client: BusinessModels,
+export function reservationRows(
   input: ReserveInput,
   rule: PricingRuleRecord,
   term: PricingRuleTermRecord,
   accountId: string,
-): Promise<BudgetReservationRecord> {
+) {
   const scope = input.scope
   const reservationId = `brsv_${randomUUID()}`
   const base = reservationBase(scope, input.userId, rule, input.taskId)
-  const reservationRow = await client.budgetReservation.create({
-    data: {
-      id: reservationId,
-      accountId,
-      ...base,
-      ...(input.attemptId && {
-        metadata: {
-          pendingSubmissions: [input.attemptId],
-          ...(input.modelKeyDigest && { modelKeyDigest: input.modelKeyDigest }),
-        },
-      }),
-      unit: term.unit,
-      status: 'reserved',
-      estimatedAmount: BigInt(term.estimateAmount),
-      multiplierNumerator: BigInt(term.multiplierNumerator),
-      multiplierDenominator: BigInt(term.multiplierDenominator),
-      settledAmount: 0n,
-      reversedAmount: 0n,
-      measuredQuantity: null,
-      executionId: null,
-      usageId: null,
-      releaseReason: null,
-      version: 1,
-      createdAt: input.now,
-      updatedAt: input.now,
-      settledAt: null,
-      releasedAt: null,
-    },
-  })
+  const reservation = {
+    id: reservationId,
+    accountId,
+    ...base,
+    ...(input.attemptId && {
+      metadata: {
+        pendingSubmissions: [input.attemptId],
+        ...(input.modelKeyDigest && { modelKeyDigest: input.modelKeyDigest }),
+      },
+    }),
+    unit: term.unit,
+    status: 'reserved',
+    estimatedAmount: BigInt(term.estimateAmount),
+    multiplierNumerator: BigInt(term.multiplierNumerator),
+    multiplierDenominator: BigInt(term.multiplierDenominator),
+    settledAmount: 0n,
+    reversedAmount: 0n,
+    measuredQuantity: null,
+    executionId: null,
+    usageId: null,
+    releaseReason: null,
+    version: 1,
+    createdAt: input.now,
+    updatedAt: input.now,
+    settledAt: null,
+    releasedAt: null,
+  }
   const { pricingRuleId: _pricingRuleId, ...ledgerBase } = base
-  await client.ledgerEntry.create({
-    data: {
-      id: `bldg_${randomUUID()}`,
-      accountId,
-      ...ledgerBase,
-      unit: term.unit,
-      reservationId,
-      kind: 'reserve',
-      reservedDelta: BigInt(term.estimateAmount),
-      settledDelta: 0n,
-      reversedDelta: 0n,
-      idempotencyKey: `reserve:${reservationId}`,
-      reason: null,
-      createdAt: input.now,
-    },
-  })
-  return toReservation(reservationRow)
+  const ledger = {
+    id: `bldg_${randomUUID()}`,
+    accountId,
+    ...ledgerBase,
+    unit: term.unit,
+    reservationId,
+    kind: 'reserve',
+    reservedDelta: BigInt(term.estimateAmount),
+    settledDelta: 0n,
+    reversedDelta: 0n,
+    idempotencyKey: `reserve:${reservationId}`,
+    reason: null,
+    createdAt: input.now,
+  }
+  return { reservation, ledger }
 }
 
 export async function budgetMode(client: BusinessModels, scope: BudgetWorkspace): Promise<BudgetMode> {
@@ -150,7 +149,10 @@ export async function reserveBudget(
   const terms = await reservationAccounts(client, input, rule)
   // 先写本单记录，最后按计价单位顺序短暂锁住共享账户。任何一个单位不足都会回滚整个事务。
   for (const { account, term } of terms) {
-    reservations.push(await reserveTerm(client, input, rule, term, account.id))
+    const rows = reservationRows(input, rule, term, account.id)
+    const reservation = await client.budgetReservation.create({ data: rows.reservation })
+    await client.ledgerEntry.create({ data: rows.ledger })
+    reservations.push(toReservation(reservation))
   }
   for (const { account, term } of terms) {
     await incrementReserved(client, account, term.estimateAmount, input.now)
@@ -185,29 +187,31 @@ async function releaseReservation(
   if (changed.count === 0) return null
   const fresh = await client.budgetReservation.findUnique({ where: { id: reservation.id } })
   if (fresh === null) throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
-  await client.ledgerEntry.create({
-    data: {
-      id: `bldg_${randomUUID()}`,
-      accountId: reservation.accountId,
-      workspaceId: reservation.workspaceId,
-      ownerNamespace: reservation.ownerNamespace,
-      projectId: reservation.projectId,
-      workbench: reservation.workbench,
-      userId: reservation.userId,
-      model: reservation.model,
-      unit: reservation.unit,
-      taskId: reservation.taskId,
-      reservationId: reservation.id,
-      kind: 'release',
-      reservedDelta: BigInt(-reservation.estimatedAmount),
-      settledDelta: 0n,
-      reversedDelta: 0n,
-      idempotencyKey: tag === undefined ? `release:${reservation.id}` : `release:${reservation.id}:${tag}`,
-      reason,
-      createdAt: now,
-    },
-  })
+  await client.ledgerEntry.create({ data: releaseEntry(reservation, reason, now, tag) })
   return toReservation(fresh)
+}
+
+export function releaseEntry(reservation: BudgetReservationRecord, reason: string, now: Date, tag?: string) {
+  return {
+    id: `bldg_${randomUUID()}`,
+    accountId: reservation.accountId,
+    workspaceId: reservation.workspaceId,
+    ownerNamespace: reservation.ownerNamespace,
+    projectId: reservation.projectId,
+    workbench: reservation.workbench,
+    userId: reservation.userId,
+    model: reservation.model,
+    unit: reservation.unit,
+    taskId: reservation.taskId,
+    reservationId: reservation.id,
+    kind: 'release',
+    reservedDelta: BigInt(-reservation.estimatedAmount),
+    settledDelta: 0n,
+    reversedDelta: 0n,
+    idempotencyKey: tag === undefined ? `release:${reservation.id}` : `release:${reservation.id}:${tag}`,
+    reason,
+    createdAt: now,
+  }
 }
 
 async function releaseBudget(

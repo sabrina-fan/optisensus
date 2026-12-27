@@ -7,7 +7,8 @@ import { IdentityService } from '../identity.service.js'
 import { resolveAuthorizedSample } from '../mp-005-sample.js'
 import { PlatformAssetsClient, type PlatformVersion } from '../platform-assets.client.js'
 import { resolveApiConfig } from '../platform-readiness.js'
-import { denied, fail, requireExecution, localUrl, stale } from './policy.js'
+import { loopbackPlatform } from '../hypit-execution-policy.js'
+import { denied, fail, requireExecution, stale } from './policy.js'
 import { staged, verifyProof } from './receipt.js'
 import { HypitSources } from './snapshot.js'
 import type { Run } from './types.js'
@@ -27,7 +28,7 @@ function verifyVersion(version: PlatformVersion, expected: { sha256: string; byt
 }
 function validGrant(grant: { url: string; expiresAt: string; method: string }) {
   if (
-    !localUrl(grant.url) ||
+    !loopbackPlatform(grant.url) ||
     (grant.method !== 'PUT' && new URL(grant.url).protocol !== 'https:') ||
     !(Date.parse(grant.expiresAt) > Date.now())
   )

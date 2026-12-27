@@ -227,6 +227,20 @@
     {
       "owner": "platform/assets",
       "schema": "business",
+      "table": "hypit_media_runs",
+      "model": "hypitMediaRun",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "hypit_media_receipts",
+      "model": "hypitMediaReceipt",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
       "table": "image_order_bindings",
       "model": "imageOrderBinding",
       "role": "assets_app"
@@ -1049,9 +1063,12 @@
       "apps/api/src/asset-store-import.ts",
       "apps/api/src/asset-store-generated.ts",
       "apps/api/src/asset-store-hypit-runs.ts",
+      "apps/api/src/asset-store-hypit-media.ts",
+      "apps/api/test/ic-hypit-ledger.test.mts",
       "apps/api/src/asset-store-image-orders.ts",
       "apps/api/src/task-store.ts",
       "apps/api/src/budget-access.ts",
+      "apps/api/src/budget-hypit.ts",
       "apps/api/src/budget-lifecycle.ts",
       "apps/api/src/budget-reservation-refs.ts",
       "apps/api/src/jm-budget-ledger.ts",

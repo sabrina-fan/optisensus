@@ -1,6 +1,7 @@
 import { accessFail, isIdentifier } from '../access-policy.js'
 import { isRecord } from '../mp-005-contract-base.js'
 import { privateBuildRuntimeReady } from '../hypit/private-build.js'
+import { hypitBlocker } from '../hypit-execution-policy.js'
 import type { Run, SourceRequest } from './types.js'
 
 export function fail(code: string, message: string, status = 409): never {
@@ -51,28 +52,11 @@ export function parseSource(body: unknown): SourceRequest {
   }
 }
 
-export function localUrl(raw: string) {
-  if (!URL.canParse(raw)) return false
-  const url = new URL(raw)
-  return (
-    !url.username &&
-    !url.password &&
-    url.hostname === '127.0.0.1' &&
-    ['http:', 'https:'].includes(url.protocol)
-  )
-}
 export function blocked() {
-  const env = process.env
+  const blocker = hypitBlocker()
+  if (blocker) return blocker
   if (
-    env.OPTISENSUS_HYPIT_LICENSE !== 'internal-synthetic' ||
-    env.OPTISENSUS_SERVICE_JWT_ENVIRONMENT !== 'test' ||
-    env.OPTISENSUS_API_HOST !== '127.0.0.1'
-  )
-    return 'HYPIT_LICENSE_BLOCKED'
-  if (env.OPTISENSUS_HYPIT_PRICE !== 'internal-no-charge') return 'HYPIT_PRICE_UNKNOWN'
-  if (
-    !localUrl(env.TC_PLATFORM_BASE_URL ?? '') ||
-    !/^sha256:[a-f0-9]{64}$/u.test(env.OPTISENSUS_RENDER_SANDBOX_IMAGE ?? '') ||
+    !/^sha256:[a-f0-9]{64}$/u.test(process.env.OPTISENSUS_RENDER_SANDBOX_IMAGE ?? '') ||
     !privateBuildRuntimeReady()
   )
     return 'HYPIT_RUNTIME_UNAVAILABLE'

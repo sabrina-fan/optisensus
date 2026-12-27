@@ -1,4 +1,5 @@
 import { imageOrderOperations } from './asset-store-image-orders.js'
+import { hypitMediaLedger } from './asset-store-hypit-media.js'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import { assetStoreOperations } from './asset-store-assets.js'
 import { draftStoreOperations } from './draft-store.js'
@@ -12,6 +13,7 @@ export { AssetStoreConflictError as AssetStoreConflict } from './asset-store-tx.
 
 function operations(assetsClient: ConnectedBusinessClient) {
   return {
+    hypitMedia: hypitMediaLedger(assetsClient),
     ...uploadStoreOperations(assetsClient),
     ...assetStoreOperations(assetsClient),
     ...referenceStoreOperations(assetsClient),

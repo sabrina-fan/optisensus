@@ -36,6 +36,29 @@ type SecondaryBusiness = JmFixtureRows & {
 
 function hypitBatchRows(label: string) {
   return {
+    'business.hypit_media_runs': [
+      {
+        id: 'media-' + label,
+        workspaceId: 'ws-' + label,
+        ownerNamespace: 'ns-' + label,
+        userId: 'u-' + label,
+        workbench: 'ic',
+        canvasId: 'c-' + label,
+        jobId: 'job-' + label,
+        request: { action: 'cut' },
+        requiredUnits: [],
+        progress: { jobs: [], pages: [], failure: 'media_execution_failed' },
+        state: 'failed',
+        leaseToken: null,
+        leaseUntil: null,
+        expiresAt: new Date('2026-12-01T00:10:00Z'),
+        createdAt: new Date('2026-12-01T00:00:00Z'),
+        updatedAt: new Date('2026-12-01T00:01:00Z'),
+      },
+    ],
+    'business.hypit_media_receipts': [
+      { id: 'exec-' + label, runId: 'media-' + label, ordinal: 0, usageId: 'usage-' + label },
+    ],
     'business.hypit_build_runs': [
       {
         id: 'hypit-' + label,
