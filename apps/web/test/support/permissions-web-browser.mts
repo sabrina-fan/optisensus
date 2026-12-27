@@ -59,7 +59,13 @@ async function assertWorkbenchLink(
   await expect(link.getByTestId('workbench-link-label')).toHaveText(expected.label)
   await expect(link.getByTestId('workbench-permission')).toHaveAttribute('data-can-write', String(canWrite))
   await expect(link.getByTestId('workbench-permission')).toHaveText(canWrite ? '可读写' : '只读')
-  const projects = link.getByTestId('project-item')
+  const list = workspace.locator(`[data-testid="project-list"][data-workbench="${expected.workbench}"]`)
+  await expect(list).toHaveCount(1)
+  await expect(list).toHaveAttribute(
+    'data-workspace-id',
+    (await workspace.getAttribute('data-workspace-id'))!,
+  )
+  const projects = list.getByTestId('project-item')
   await expect(projects).toHaveCount(expected.projectNames.length)
   const names = await projects.allTextContents()
   expect(names.sort()).toEqual([...expected.projectNames].sort())

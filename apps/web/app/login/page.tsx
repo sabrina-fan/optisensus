@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import styles from './login.module.css'
 import { LoginForm } from './LoginForm.tsx'
 
 export const metadata: Metadata = {
@@ -15,5 +16,17 @@ export default async function LoginPage({
 }) {
   const params = await searchParams
   const reason = typeof params.reason === 'string' ? params.reason : undefined
-  return <LoginForm sessionExpired={reason === 'session-expired'} />
+  return (
+    <div className={styles.login}>
+      <LoginForm sessionExpired={reason === 'session-expired'} />
+      <div className={styles.art} role="img" aria-label="沙丘暮色样片">
+        <div>
+          Between
+          <br />
+          the dunes.
+          <p>01　/　沙丘之上　·　OPTISENSUS</p>
+        </div>
+      </div>
+    </div>
+  )
 }

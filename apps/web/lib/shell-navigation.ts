@@ -1,4 +1,5 @@
 import type { ShellWorkspaceGroup } from '@optisensus/ui'
+import { orderedWorkbenches, workbenchNames } from './workbench-names.ts'
 import { isManagerRole, permissionLabel, ROLE_LABELS, type WorkspaceEntry } from './workbench-model.ts'
 
 export function overviewNavigationKey(): string {
@@ -23,16 +24,21 @@ function workbenchHref(workspaceId: string, workbench: string): string {
 
 /**
  * 把服务端已按权限过滤的工作区列表映射为壳层导航配置。
- * 不在客户端补造入口，也不按工作台产品名分支。
+ * 只给系统默认名称补充产品名，保留工作空间自定义名称。
  */
 export function buildShellNavigation(workspaces: readonly WorkspaceEntry[]): ShellWorkspaceGroup[] {
   return workspaces.map((workspace) => ({
     id: workspace.id,
     name: workspace.name,
     roleLabel: ROLE_LABELS[workspace.role],
-    workbenches: workspace.workbenches.map((entry) => ({
+    workbenches: orderedWorkbenches(workspace.workbenches).map((entry) => ({
       key: workbenchNavigationKey(workspace.id, entry.workbench),
-      label: entry.label,
+      ...(entry.label === entry.workbench.toUpperCase() + ' 工作台'
+        ? {
+            label: entry.label + ' · ' + workbenchNames[entry.workbench],
+            compactLabel: workbenchNames[entry.workbench],
+          }
+        : { label: entry.label }),
       href: workbenchHref(workspace.id, entry.workbench),
       meta: permissionLabel(entry.canWrite),
     })),

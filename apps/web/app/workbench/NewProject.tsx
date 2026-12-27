@@ -71,10 +71,12 @@ function useProjectForm(target: Target) {
 
 export function NewProject(target: Target) {
   const { ref, title, name, setName, submit, error, busy, reset } = useProjectForm(target)
+  const label = target.workbench === 'ic' ? '新建图片工作流' : '新建项目'
   return (
     <>
       <button type="button" className="os-button os-button--primary" onClick={() => ref.current?.showModal()}>
-        <span aria-hidden="true">＋</span>新建项目
+        <span aria-hidden="true">＋</span>
+        {label}
       </button>
       <dialog
         ref={ref}
@@ -90,7 +92,7 @@ export function NewProject(target: Target) {
             void submit(event)
           }}
         >
-          <h2 id={title}>新建项目</h2>
+          <h2 id={title}>{label}</h2>
           <p>
             {target.workspaceName} · {workbenchNames[target.workbench]}
           </p>
