@@ -1,3 +1,4 @@
+import { isFrozenSegment } from './tour/segment-model.ts'
 import type { JmJsonValue, JmSegment } from './types.ts'
 
 const JM_MAX_SEGMENT_COUNT = 2000
@@ -79,11 +80,7 @@ export function storedSegments(value: unknown): JmSegment[] {
   return parsed.value
 }
 
-function truthyFile(value: JmJsonValue | undefined): boolean {
-  return value !== undefined && value !== null && value !== false && value !== '' && value !== 0
-}
-
 export function isTaskLocked(task: { spent: number; segments: JmSegment[] }): boolean {
   if (task.spent !== 0) return true
-  return task.segments.some((segment) => truthyFile(segment.file))
+  return task.segments.some(isFrozenSegment)
 }
