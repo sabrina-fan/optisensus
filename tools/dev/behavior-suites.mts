@@ -48,7 +48,7 @@ export const behaviorSuites: Record<string, string[]> = {
   'JM-013': ['api/jm-segment-review-domain'],
   'JM-014': ['api/jm-final-composition-domain'],
   'JM-015': ['web/jm-015-draft-model'],
-  'JM-016': ['api/jm-016-recycle-http'],
+  'JM-016': ['api/jm-016-recycle-http', 'api/jm-016-reference-purge'],
   'SH-001': ['api/projects-http', 'api/project-history-domain'],
   'SH-002': ['api/assets-http'],
   'SH-003': ['api/tasks-history-http', 'web/frame-jobs-model'],

@@ -1,5 +1,6 @@
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
+import { toReferenceRecord } from './jm-store-reference-rows.js'
 import { toJmTaskDeletionRecord } from './jm-store-recycle-records.js'
 import { baseScope, isTaskOwnedHolder, requiredRow, text, type Row } from './jm-store-recycle-shared.js'
 import type {
@@ -24,6 +25,7 @@ type PurgeSources = {
   taskRow: Row | null
   media: Row[]
   benchmarks: Row[]
+  references: Row[]
   segmentVersions: Row[]
   outboxRows: Row[]
 }
@@ -59,14 +61,15 @@ async function purgeSources(
   taskId: string,
   scope: ScopeInput,
 ): Promise<PurgeSources> {
-  const [taskRow, media, benchmarks, segmentVersions, outboxRows] = await Promise.all([
+  const [taskRow, media, benchmarks, references, segmentVersions, outboxRows] = await Promise.all([
     client.jmTask.findFirst({ where: { id: taskId, ...scope } }),
     client.jmTaskMedia.findMany({ where: { taskId, ...scope } }),
     client.jmTaskBenchmark.findMany({ where: { taskId, ...scope } }),
+    client.jmTaskReference.findMany({ where: { taskId, ...scope } }),
     client.jmSegmentVersion.findMany({ where: { taskId, ...scope } }),
     client.jmHoldOutbox.findMany({ where: { ...baseScope(scope) } }),
   ])
-  return { taskRow, media, benchmarks, segmentVersions, outboxRows }
+  return { taskRow, media, benchmarks, references, segmentVersions, outboxRows }
 }
 
 function mediaHolds(rows: Row[], holds: JmTaskHoldRef[], seen: Set<string>): void {
@@ -86,9 +89,12 @@ function benchmarkHolds(taskId: string, rows: Row[], holds: JmTaskHoldRef[], see
   }
 }
 
-function segmentHolds(rows: Row[], holds: JmTaskHoldRef[], seen: Set<string>): void {
+function referenceHolds(rows: Row[], holds: JmTaskHoldRef[], seen: Set<string>): void {
+  // 移除仅标记 removed，处理版本仍由本任务持有。复制换装有独立的引用号。
   for (const row of rows) {
-    pushHold(holds, seen, { versionId: text(row.platformVersionId), holderId: text(row.holderId) })
+    const { id, revision, processed } = toReferenceRecord(row)
+    if (processed.holderId !== `jm-ref:${id}:${revision}`) throw new Error('JM 参考持有者不匹配')
+    pushHold(holds, seen, { versionId: processed.platformVersionId, holderId: processed.holderId })
   }
 }
 
@@ -115,7 +121,8 @@ export async function collectPurgeHolds(
   const seen = new Set<string>()
   mediaHolds(sources.media, holds, seen)
   benchmarkHolds(taskId, sources.benchmarks, holds, seen)
-  segmentHolds(sources.segmentVersions, holds, seen)
+  mediaHolds(sources.segmentVersions, holds, seen)
+  referenceHolds(sources.references, holds, seen)
   for (const hold of tailFrameHolds(sources.taskRow?.tailFrameState)) pushHold(holds, seen, hold)
   const outboxIds = outboxHolds(taskId, sources.outboxRows, holds, seen)
   return { holds, outboxIds }
@@ -227,6 +234,8 @@ async function clearTaskChildren(
   outboxIds: string[],
 ): Promise<void> {
   await Promise.all([
+    transaction.jmTaskReference.deleteMany({ where: { taskId: input.taskId, ...input.scope } }),
+    transaction.jmReferenceUpload.deleteMany({ where: { taskId: input.taskId, ...input.scope } }),
     transaction.jmTaskMedia.deleteMany({ where: { taskId: input.taskId, ...input.scope } }),
     transaction.jmTaskBenchmark.deleteMany({ where: { taskId: input.taskId, ...input.scope } }),
     transaction.jmTranscription.deleteMany({ where: { taskId: input.taskId, ...input.scope } }),
