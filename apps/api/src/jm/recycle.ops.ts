@@ -86,6 +86,20 @@ async function waitForPurge(
   throw new JmError('JM_TASK_PURGE_FAILED', '任务清理失败，请稍后重试')
 }
 
+async function releasePurgeHolds(
+  deps: JmOperationDeps,
+  caller: ReturnType<typeof callerOf>,
+  holds: readonly JmTaskHoldRef[],
+  recover: JmTaskHoldRef[],
+) {
+  for (const hold of holds) {
+    // 网络失败可能发生在释放生效之后。只恢复当前任务引用，不复活旧释放单。
+    if (!hold.releaseOnly) recover.push(hold)
+    await deps.platform.releaseHold(caller, hold.versionId, hold.holderId)
+  }
+  return holds.length
+}
+
 async function executeClaimedPurge(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -97,13 +111,7 @@ async function executeClaimedPurge(
   const caller = callerOf(context)
   try {
     const holds = await deps.store.taskPurgeHolds(taskId, context.scope)
-    let releasedHolds = 0
-    for (const hold of holds.holds) {
-      // 网络失败可能发生在释放生效之后。只恢复当前任务引用，不复活旧释放单。
-      if (!hold.releaseOnly) recover.push(hold)
-      await deps.platform.releaseHold(caller, hold.versionId, hold.holderId)
-      releasedHolds += 1
-    }
+    const releasedHolds = await releasePurgeHolds(deps, caller, holds.holds, recover)
     const finished = await deps.store.finishTaskPurge({
       releasedHolds: holds.holds,
       taskId,

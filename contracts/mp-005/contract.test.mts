@@ -15,6 +15,10 @@ test('消费端契约与固定的版本和文件摘要一致', () => {
   })
 })
 
+function hasMediaTool(value: object): boolean {
+  return 'input' in value && !!value.input && typeof value.input === 'object' && 'mediaTool' in value.input
+}
+
 for (const [path, methods] of Object.entries(doc.paths)) {
   for (const [method, op] of Object.entries(methods)) {
     test(`${method.toUpperCase()} ${path} 的所有请求与响应样例符合契约`, () => {
@@ -31,11 +35,7 @@ for (const [path, methods] of Object.entries(doc.paths)) {
           if ('contractVersion' in example.value) {
             expect(example.value.contractVersion).toBe('0.8.0')
             const accepts = (contractVersion: string) => validate({ ...example.value, contractVersion })
-            const mediaTool =
-              'input' in example.value &&
-              !!example.value.input &&
-              typeof example.value.input === 'object' &&
-              'mediaTool' in example.value.input
+            const mediaTool = hasMediaTool(example.value)
             expect(accepts('0.7.0')).toBe(body === op.requestBody && !mediaTool)
             expect(accepts('0.6.0')).toBe(
               body === op.requestBody && !mediaTool && !('expectedModel' in example.value),

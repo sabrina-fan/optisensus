@@ -2,15 +2,10 @@ import { matchesModelReceipt, missingInvocation, unreceiptedModelRequest } from 
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import type { BudgetedCallHandle, BudgetedCallInput, ConfirmedCallPrice } from './budgeted-call-types.js'
 import { AccessError, accessFail } from './access-policy.js'
-import {
-  invocationStatusIsTerminal,
-  type BudgetedCallService,
-  type BudgetedCallScope,
-} from './budgeted-call.service.js'
+import { invocationStatusIsTerminal, type BudgetedCallService } from './budgeted-call.service.js'
 import type { IdentityService } from './identity.service.js'
 import type { ModelGatewayClient, ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
-import type { ModelRoute } from './model-route.js'
 import type { ModelCapabilityView, ModelInvocationView } from './mp-005-views.js'
 import { currentTraceId } from './observability-context.js'
 import { logStructured } from './observability-log.js'
@@ -18,87 +13,14 @@ import { errorCode } from './budgeted-call-errors.ts'
 import { PlatformAssetsClient } from './platform-assets.client.js'
 import { platformTraceId, type ModelInvocationInput } from './mp-005-contract.js'
 import { resolveApiConfig } from './platform-readiness.js'
-import type { WorkbenchAccessService } from './workbench-access.service.js'
 
-export type ModelCallContext = {
-  readonly caller: ModelGatewayCaller
-  readonly scope: BudgetedCallScope
-  readonly userId: string
-}
-
-type AuthorizedIdentity = {
-  readonly workspaceId: string
-  readonly workbench: string
-  readonly ownerNamespace: string
-  readonly userId: string
-}
-
-function callScopeOf(authorized: AuthorizedIdentity, projectId: string): ModelCallContext {
-  return {
-    caller: { ownerNamespace: authorized.ownerNamespace, actorId: authorized.userId },
-    scope: {
-      workspaceId: authorized.workspaceId,
-      ownerNamespace: authorized.ownerNamespace,
-      workbench: authorized.workbench,
-      projectId,
-    },
-    userId: authorized.userId,
-  }
-}
-
-export async function authorizeModelCall(
-  workbench: WorkbenchAccessService,
-  route: ModelRoute,
-  action: string,
-  writable: boolean,
-): Promise<ModelCallContext> {
-  const authorized = await workbench.authorizeScope(
-    route.workspaceId,
-    route.workbench,
-    route.cookieHeader,
-    action,
-    writable,
-  )
-  return callScopeOf(authorized, '')
-}
-
-export async function authorizeProjectCall(
-  workbench: WorkbenchAccessService,
-  route: {
-    readonly workspaceId: string
-    readonly workbench: string
-    readonly projectId: string
-    readonly cookieHeader: string | undefined
-  },
-  action: string,
-): Promise<{
-  readonly scope: Awaited<ReturnType<WorkbenchAccessService['authorizeProjectScope']>>
-  readonly call: ModelCallContext
-}> {
-  const scope = await workbench.authorizeProjectScope(
-    {
-      workspaceId: route.workspaceId,
-      workbench: route.workbench,
-      projectId: route.projectId,
-      cookieHeader: route.cookieHeader,
-      action,
-    },
-    true,
-  )
-  return { scope, call: callScopeOf(scope, scope.project.id) }
-}
-
-export function registrationScopeOf(scope: {
-  readonly workspaceId: string
-  readonly ownerNamespace: string
-  readonly project: { readonly id: string }
-}): { readonly workspaceId: string; readonly ownerNamespace: string; readonly projectId: string } {
-  return {
-    workspaceId: scope.workspaceId,
-    ownerNamespace: scope.ownerNamespace,
-    projectId: scope.project.id,
-  }
-}
+import type { ModelCallContext } from './model-gateway-scope.js'
+export {
+  authorizeModelCall,
+  authorizeProjectCall,
+  registrationScopeOf,
+  type ModelCallContext,
+} from './model-gateway-scope.js'
 
 export function detailReader(
   client: ModelGatewayClient,
@@ -315,26 +237,11 @@ type ModelCall<T> = {
   ): Promise<T>
 }
 
-export async function runBudgetedModelCall<T extends { readonly invocation: ModelInvocationView }>(
+function submissionGateway<T>(
   input: ModelCall<T>,
-): Promise<T> {
-  const client = input.openClient()
-  const prepared = await prepareCall(
-    input.budgeted,
-    client,
-    {
-      ...(input.price && { price: input.price }),
-      scope: input.context.scope,
-      userId: input.context.userId,
-      taskKind: 'model_invocation',
-      operation: input.purpose,
-      resolveModel:
-        input.resolveModel ?? (() => authorizedBudgetModel(client, input.context.caller, input, input.trace)),
-      idempotencyKey: input.idempotencyKey,
-      resubmitting: Boolean(input.beforeResubmit),
-    },
-    input.beforeNewReservation,
-  )
+  client: ModelGatewayClient,
+  prepared: Awaited<ReturnType<typeof prepareCall>>,
+) {
   const { handle } = prepared
   const lookupFirst = !input.beforeResubmit && !prepared.readOnly && lostReceipt(handle)
   let binding = false
@@ -367,11 +274,36 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
       return prepared.client.submitInvocation(caller, request, trace)
     },
   }
+  return { gateway, bind, isBinding: () => binding }
+}
+
+export async function runBudgetedModelCall<T extends { readonly invocation: ModelInvocationView }>(
+  input: ModelCall<T>,
+): Promise<T> {
+  const client = input.openClient()
+  const prepared = await prepareCall(
+    input.budgeted,
+    client,
+    {
+      ...(input.price && { price: input.price }),
+      scope: input.context.scope,
+      userId: input.context.userId,
+      taskKind: 'model_invocation',
+      operation: input.purpose,
+      resolveModel:
+        input.resolveModel ?? (() => authorizedBudgetModel(client, input.context.caller, input, input.trace)),
+      idempotencyKey: input.idempotencyKey,
+      resubmitting: Boolean(input.beforeResubmit),
+    },
+    input.beforeNewReservation,
+  )
+  const { handle } = prepared
+  const { gateway, bind, isBinding } = submissionGateway(input, client, prepared)
   let result: T
   try {
     result = await input.execute(gateway, input.trace, { handle, bind })
   } catch (error) {
-    if (prepared.readOnly || binding) throw error
+    if (prepared.readOnly || isBinding()) throw error
     try {
       await input.budgeted.handleError(handle, error)
     } catch (budgetError) {

@@ -47,7 +47,11 @@ function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex')
 }
 
-function contextTextOf(draft: LoadedStudio['state']['drafts'][number]): string {
+function contextTextOf(
+  mode: CreationRequest['mode'],
+  draft: LoadedStudio['state']['drafts'][number],
+): string {
+  if (mode !== 'smart' && mode !== 'pick') return ''
   return [draft.title, draft.script, draft.tags.join(' '), draft.adaptation].join('\n')
 }
 
@@ -88,7 +92,7 @@ export async function planForRequest(
     seedSource: seedSourceOf(ctx.bookId, draft.id, request),
     history: [...historyOfRuns(runs), ...(overrides.extraHistory ?? [])],
     batchUsed: [...batchUsedOfRuns(runs, request.batchId), ...(overrides.extraBatchUsed ?? [])],
-    contextText: request.mode === 'smart' || request.mode === 'pick' ? contextTextOf(draft) : '',
+    contextText: contextTextOf(request.mode, draft),
     ...(source === undefined ? {} : { source }),
   })
   return { plan, draftId: draft.id, runs }

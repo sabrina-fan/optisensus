@@ -24,25 +24,22 @@ function imageMode(call: ModelCallContext, parsed: ModelGenerationSubmission) {
   return { image, pinned: image && parsed.count === 1 && !parsed.workflow && parsed.expectedModel }
 }
 
-export async function submitProjectGeneration(
+function generationResolvers(
   store: AssetStore,
-  budgeted: BudgetedCallService,
   client: ModelGatewayClient,
   call: ModelCallContext,
   parsed: ModelGenerationSubmission,
+  trace: string,
 ) {
   const { purpose, profileKey, idempotencyKey, parameters, expectedModel } = parsed
-  const { image, pinned } = imageMode(call, parsed)
-  const binding = image ? await store.imageOrder(modelKeyOf({ scope: call.scope, idempotencyKey })) : null
-  const trace = modelTrace()
   let profilesPromise: Promise<ModelCapabilityView[]> | undefined
   const loadProfiles = () => (profilesPromise ??= client.listCapabilities(call.caller, { purpose }, trace))
-  const resolveModel = async () => {
+  const loadProfile = async () => {
     const profile = uniqueModelProfile(await loadProfiles(), { purpose, profileKey })
     if (!profile) {
       return accessFail('MODEL_PROFILE_NOT_FOUND', '模型配置不存在或不唯一', 404, 'model_profile_not_found')
     }
-    return authorizedModelOf(profile)
+    return profile
   }
   let resolvedInput: Promise<ModelGenerationPlatformInput> | undefined
   const generationInput = () => (resolvedInput ??= resolveGenerationInput(store, call.scope, parsed))
@@ -54,29 +51,37 @@ export async function submitProjectGeneration(
     ...(expectedModel && { expectedModel }),
     input: await generationInput(),
   })
-  const preflightNewVideo =
-    parsed.kind === 'video'
-      ? async () => {
-          const profile = uniqueModelProfile(await loadProfiles(), { purpose, profileKey })
-          if (!profile) {
-            return accessFail(
-              'MODEL_PROFILE_NOT_FOUND',
-              '模型配置不存在或不唯一',
-              404,
-              'model_profile_not_found',
-            )
-          }
-          if (profile.provider !== 'seedance' && profile.provider !== 'happywan') return
-          const mediaTypes = (await generationInput()).generation.references.map(
-            (reference) => reference.sample.mediaType,
-          )
-          const outcome = preflightGeneration(profile, parsed, mediaTypes)
-          if (!outcome.ok) {
-            const { status, code, message } = outcome.failure
-            accessFail(code, message, status, code.toLowerCase())
-          }
-        }
-      : undefined
+  const preflightNewVideo = async () => {
+    const profile = await loadProfile()
+    if (profile.provider !== 'seedance' && profile.provider !== 'happywan') return
+    const mediaTypes = (await generationInput()).generation.references.map(
+      (reference) => reference.sample.mediaType,
+    )
+    const outcome = preflightGeneration(profile, parsed, mediaTypes)
+    if (!outcome.ok) {
+      const { status, code, message } = outcome.failure
+      accessFail(code, message, status, code.toLowerCase())
+    }
+  }
+  return {
+    resolve,
+    resolveModel: async () => authorizedModelOf(await loadProfile()),
+    ...(parsed.kind === 'video' ? { beforeNewReservation: preflightNewVideo } : {}),
+  }
+}
+
+export async function submitProjectGeneration(
+  store: AssetStore,
+  budgeted: BudgetedCallService,
+  client: ModelGatewayClient,
+  call: ModelCallContext,
+  parsed: ModelGenerationSubmission,
+) {
+  const { purpose, profileKey, idempotencyKey } = parsed
+  const { image, pinned } = imageMode(call, parsed)
+  const binding = image ? await store.imageOrder(modelKeyOf({ scope: call.scope, idempotencyKey })) : null
+  const trace = modelTrace()
+  const { resolve, ...reservation } = generationResolvers(store, client, call, parsed, trace)
   if (binding) {
     if (!pinned) orderConflict()
     const request = { ...(await resolve()), expectedModel: pinned }
@@ -93,8 +98,7 @@ export async function submitProjectGeneration(
       purpose,
       profileKey,
       idempotencyKey,
-      resolveModel,
-      ...(preflightNewVideo === undefined ? {} : { beforeNewReservation: preflightNewVideo }),
+      ...reservation,
       openClient: () => client,
       trace,
       async execute(gateway, traceId, { handle, bind }) {

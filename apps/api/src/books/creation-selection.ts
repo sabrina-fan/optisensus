@@ -94,6 +94,18 @@ function keywordScore(style: CreationStyle, contextText: string): number {
   return hits
 }
 
+function batchUsage(styles: readonly CreationStyle[], used: readonly string[]) {
+  const map = styleMapOf(styles)
+  const layoutCounts = new Map<string, number>()
+  const batchCounts = new Map<string, number>()
+  for (const styleId of used) {
+    const name = map.get(styleId)?.layoutName
+    if (name) layoutCounts.set(name, (layoutCounts.get(name) ?? 0) + 1)
+    batchCounts.set(styleId, (batchCounts.get(styleId) ?? 0) + 1)
+  }
+  return { layoutCounts, batchCounts }
+}
+
 function rankedPlan(
   input: CreationResolveInput,
   styles: readonly CreationStyle[],
@@ -104,14 +116,7 @@ function rankedPlan(
     usedCounts.set(entry.styleId, (usedCounts.get(entry.styleId) ?? 0) + 1)
   }
   const smart = input.request.mode === 'smart'
-  const map = styleMapOf(styles)
-  const layoutCounts = new Map<string, number>()
-  const batchCounts = new Map<string, number>()
-  for (const styleId of input.batchUsed ?? []) {
-    const name = map.get(styleId)?.layoutName
-    if (name) layoutCounts.set(name, (layoutCounts.get(name) ?? 0) + 1)
-    batchCounts.set(styleId, (batchCounts.get(styleId) ?? 0) + 1)
-  }
+  const { layoutCounts, batchCounts } = batchUsage(styles, input.batchUsed ?? [])
   const contextText = input.contextText ?? ''
   const scored = styles.map((style) => {
     const keyword = smart ? keywordScore(style, contextText) : 0

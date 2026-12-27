@@ -308,19 +308,28 @@ function buildPlan(
   }
 }
 
-export function preflightGeneration(
-  profile: ModelCapabilityView,
-  submission: ModelGenerationSubmission,
-  mediaTypes: readonly string[],
-): GenerationPreflightResult {
+function profileFailure(profile: ModelCapabilityView, submission: ModelGenerationSubmission, video: boolean) {
   const unavailable = modelUnavailable(profile)
   if (unavailable !== undefined) return unavailable
   const expected = submission.expectedModel
   if (expected && (expected.modelId !== profile.modelId || expected.configVersion !== profile.configVersion))
     return failure(409, 'MODEL_CONFIG_CHANGED', '模型配置已更新，请重新核价')
-  const video =
-    submission.kind === 'video' && (profile.provider === 'seedance' || profile.provider === 'happywan')
   if (!video && !kindEnabled(profile.capabilities, submission.kind)) return combinationUnsupported()
+  return undefined
+}
+
+function usesVideoAdapter(profile: ModelCapabilityView, submission: ModelGenerationSubmission) {
+  return submission.kind === 'video' && (profile.provider === 'seedance' || profile.provider === 'happywan')
+}
+
+export function preflightGeneration(
+  profile: ModelCapabilityView,
+  submission: ModelGenerationSubmission,
+  mediaTypes: readonly string[],
+): GenerationPreflightResult {
+  const video = usesVideoAdapter(profile, submission)
+  const unavailable = profileFailure(profile, submission, video)
+  if (unavailable !== undefined) return unavailable
   const parameters = normalizePreflightParameters(profile.parameters, submission.parameters)
   if (parameters === undefined) return invalidParameters()
   if (mediaTypes.length !== submission.references.length) return combinationUnsupported()
