@@ -206,6 +206,22 @@ function batchSummary(row: Row) {
   }
 }
 
+// 仅用于模板来源核验。历史批次保留审核通过的共享原件，不含个人条目和副本。
+const cyHistory = { source: 'cy', workbench: 'cy', status: { in: ['active', 'withdrawn', 'superseded'] } }
+const cyOriginal = { workbench: 'cy', kind: 'cy-style', ownerUserId: null }
+
+async function cyStyleOriginals(db: Reader, batchId: string) {
+  const rows = await db.bundleEntry.findMany({
+    where: { ...cyOriginal, batchId, batch: cyHistory },
+    select: { title: true, payload: true },
+  })
+  return rows.map(({ title, payload }) => {
+    if (typeof title !== 'string' || !isRecord(payload)) missingBundle()
+    const { library, kind, family, note } = payload
+    return { name: title, library, kind, family, note }
+  })
+}
+
 export function bundleOperations(db: ConnectedBusinessClient) {
   return {
     publish: (review: ReviewedBundle, actor: string) => publishBatch(db, review, actor),
@@ -217,6 +233,12 @@ export function bundleOperations(db: ConnectedBusinessClient) {
       return { ...row.report, ...batchSummary(row) }
     },
     withdraw: (id: string, actor: string) => db.$transaction((tx) => withdraw(tx, id, actor)),
+    cyStyleBatches: () =>
+      db.bundleBatch.findMany({
+        where: { ...cyHistory, entries: { some: cyOriginal } },
+        select: { id: true, createdAt: true },
+      }),
+    cyStyleOriginals: (batchId: string) => cyStyleOriginals(db, batchId),
     async activeCyStyle(id: string) {
       const source = await db.bundleEntry.findFirst({
         where: {

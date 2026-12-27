@@ -21,6 +21,7 @@ import {
 } from '../../../../../../lib/edit-approval-model.ts'
 import type {
   CreateEditFlowInput,
+  EditRevisionChoice,
   EditApprovalDetail,
   EditApprovalStageName,
   EditLayoutSlot,
@@ -29,6 +30,7 @@ import type {
 import type { EditApprovalDocuments } from './use-edit-approval-documents.ts'
 
 type DetailTask = {
+  changesSource?: boolean
   busy: string
   fallback: string
   run: () => Promise<EditApprovalDetail>
@@ -36,7 +38,32 @@ type DetailTask = {
 }
 
 type ScreenshotChoice = { slot?: EditLayoutSlot; frameIndices?: number[] }
-type ReviseChoice = { snapshotId: string; proposalId: string }
+
+type BoundSource = Extract<EditApprovalDetail['binding']['original'], { version: 2 }>
+
+function sameRevision(prior: BoundSource, current: BoundSource) {
+  return (
+    prior.assetId === current.assetId &&
+    prior.versionId === current.versionId &&
+    prior.editorRevision === current.editorRevision &&
+    prior.editorDigest === current.editorDigest &&
+    prior.subtitleDigest === current.subtitleDigest &&
+    prior.sampleRange.startFrame === current.sampleRange.startFrame &&
+    prior.sampleRange.endFrame === current.sampleRange.endFrame
+  )
+}
+
+function verifyContinuity(previous: EditApprovalDetail | null, next: EditApprovalDetail) {
+  const prior = previous?.binding.original
+  if (prior?.editorRevision === undefined) return
+  const current = next.binding.original
+  if (
+    next.editId !== previous?.editId ||
+    current?.editorRevision === undefined ||
+    !sameRevision(prior, current)
+  )
+    throw new Error('审批回执的工程修订或代表段已变更，请刷新核对。')
+}
 
 async function executeTask(docs: EditApprovalDocuments, task: DetailTask): Promise<void> {
   docs.setBusy(task.busy)
@@ -45,6 +72,7 @@ async function executeTask(docs: EditApprovalDocuments, task: DetailTask): Promi
   docs.setResume(null)
   try {
     const detail = await task.run()
+    if (!task.changesSource) verifyContinuity(docs.detail, detail)
     docs.applyDetail(detail)
     docs.setNotice(task.notice(detail))
   } catch (cause) {
@@ -75,6 +103,7 @@ function useEditApprovalCreateActions(base: string, docs: EditApprovalDocuments)
   const create = (input: CreateEditFlowInput): Promise<void> =>
     executeTask(docs, {
       busy: 'create',
+      changesSource: true,
       fallback: '创建审批流程失败',
       run: () => createEditApprovalFlow(base, input),
       notice: (detail) => `已创建审批流程「${detail.title}」，当前${editStageLabel(detail.stage)}。`,
@@ -115,6 +144,7 @@ function useEditApprovalCreateActions(base: string, docs: EditApprovalDocuments)
         version: detail.version,
         ...(checkpointId === undefined ? {} : { checkpointId }),
       })
+      verifyContinuity(detail, outcome.detail)
       docs.applyDetail(outcome.detail)
       docs.setResume(outcome.resume)
       docs.setNotice(
@@ -165,16 +195,22 @@ function useEditApprovalSampleActions(base: string, docs: EditApprovalDocuments)
     })
   }
 
-  const revise = (choice: ReviseChoice): Promise<void> => {
+  const revise = (choice: EditRevisionChoice): Promise<void> => {
     const detail = detailOrError(docs)
     if (!detail) return Promise.resolve()
     const input = {
       version: detail.version,
-      ...(choice.snapshotId ? { animationSnapshotId: choice.snapshotId } : {}),
-      ...(choice.proposalId ? { proposalId: choice.proposalId } : {}),
+      ...(choice.original ? { original: choice.original } : {}),
+      ...(choice.snapshotId && (!choice.original || choice.snapshotId !== detail.animationSnapshotId)
+        ? { animationSnapshotId: choice.snapshotId }
+        : {}),
+      ...(choice.proposalId && (!choice.original || choice.proposalId !== detail.proposalId)
+        ? { proposalId: choice.proposalId }
+        : {}),
     }
     return executeTask(docs, {
       busy: 'revise',
+      changesSource: Boolean(choice.original),
       fallback: '更换版本失败',
       run: () => reviseEditFlow(base, detail.editId, input),
       notice: () => '已更换版本，旧确认已失效，请重新确认截图。',

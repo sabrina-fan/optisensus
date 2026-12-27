@@ -157,6 +157,10 @@ function parseDetail(value: unknown): EditApprovalDetail | undefined {
   const history = parseDetailHistory(value)
   const pause = parsePauseState(value)
   if (!base || !candidates || !history || !pause) return undefined
+  const editor = base.binding.original?.version === 2
+  for (const artifact of [history.sample, history.final]) {
+    if (artifact && (artifact.subtitleSrt !== undefined) !== editor) return undefined
+  }
   return { ...base, ...candidates, ...history, ...pause }
 }
 
