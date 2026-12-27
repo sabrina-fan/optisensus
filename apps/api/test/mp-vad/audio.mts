@@ -30,14 +30,10 @@ export function gain(original: Int16Array, mixed: Int16Array, from: number, to: 
   assert.ok(error <= 2, `${from}–${to} ms × ${expected}, max PCM error ${error}`)
 }
 
-export async function audioCase(t: TestContext, filter: string) {
-  const scratch = await createSandboxScratch()
-  t.after(() => cleanupSandboxScratch(scratch))
-  const { workDir, tmpDir, homeDir, configDir, cacheDir } = scratch
-  const deps = resolveTools(undefined)
+async function synthesizeReference(ffmpegPath: string, workDir: string, filter: string) {
   const source = join(workDir, 'source.wav')
   execFileSync(
-    deps.ffmpegPath,
+    ffmpegPath,
     [
       '-v',
       'error',
@@ -71,6 +67,15 @@ export async function audioCase(t: TestContext, filter: string) {
     retentionUntil: '2026-01-03T00:00:00Z',
     graceUntil: '2026-01-02T00:00:00Z',
   }
+  return { path: source, version }
+}
+
+export async function audioCase(t: TestContext, filter: string) {
+  const scratch = await createSandboxScratch()
+  t.after(() => cleanupSandboxScratch(scratch))
+  const { workDir, tmpDir, homeDir, configDir, cacheDir } = scratch
+  const deps = resolveTools(undefined)
+  const reference = await synthesizeReference(deps.ffmpegPath, workDir, filter)
   const input: DubMediaInput = {
     ctx: {
       deps,
@@ -78,7 +83,7 @@ export async function audioCase(t: TestContext, filter: string) {
       deadline: Date.now() + 30000,
       job: createSandboxJob(scratch),
     },
-    reference: { path: source, version },
+    reference,
     workDir,
     assetsDir: workDir,
     caller: { ownerNamespace: 'owner', actorId: 'user' },
@@ -114,5 +119,6 @@ export async function audioCase(t: TestContext, filter: string) {
       ],
     },
   }
+  const { path: source, version } = reference
   return { input, source, original: decode(input, source), version }
 }

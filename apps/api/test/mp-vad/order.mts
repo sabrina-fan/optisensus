@@ -15,10 +15,28 @@ export const settings = {
   volume: 100,
 } as const
 
+const kind = 'detect-voice-activity'
+const provider = 'volcengine-mediakit'
+
+const listCapabilities: ModelGatewayApi['listCapabilities'] = async () => [
+  {
+    purpose: 'speech.vad',
+    displayName: 'VAD',
+    capabilities: ['speech.vad'],
+    parameters: {},
+    rateLimit: null,
+    unavailableReason: null,
+    profileKey: 'vad',
+    provider,
+    modelId: kind,
+    configVersion: 1,
+    available: true,
+    authorization: { state: 'active', authorized: true, expiresAt: null },
+  },
+]
+
 export function orderFor(digest: string, segments: Interval[], delivery?: Promise<void>) {
   const sample = { assetVersionId: 'source', digest, mediaType: 'audio/wav' }
-  const kind = 'detect-voice-activity'
-  const provider = 'volcengine-mediakit'
   const timestamp = '2026-01-01T00:00:00Z'
   const submissions: string[] = []
   const cancellations: string[] = []
@@ -26,22 +44,7 @@ export function orderFor(digest: string, segments: Interval[], delivery?: Promis
   const orders = new Map<string, ModelInvocationView>()
   const unexpected = (): never => assert.fail('unexpected gateway call')
   const model: ModelGatewayApi = {
-    listCapabilities: async () => [
-      {
-        purpose: 'speech.vad',
-        displayName: 'VAD',
-        capabilities: ['speech.vad'],
-        parameters: {},
-        rateLimit: null,
-        unavailableReason: null,
-        profileKey: 'vad',
-        provider,
-        modelId: kind,
-        configVersion: 1,
-        available: true,
-        authorization: { state: 'active', authorized: true, expiresAt: null },
-      },
-    ],
+    listCapabilities,
     getInvocation: unexpected,
     cancelInvocation: async (_, id) => {
       cancellations.push(id)
