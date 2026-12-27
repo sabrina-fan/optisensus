@@ -1,5 +1,5 @@
 import { captureEntry } from './support/ui-005-evidence.mts'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Response } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startAnimationWebServices } from './support/animation-web-services.mts'
 import { createSnapshotOne, assertVideoPlayable } from './support/cy-003-animation-flow.mts'
@@ -14,6 +14,35 @@ import {
 } from './support/editor-delivery-web-handoff.mts'
 
 test.use({ trace: 'off', video: 'on', viewport: { width: 1440, height: 900 }, actionTimeout: 15000 })
+
+function isHandoffResponse(response: Response) {
+  return response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/handoffs')
+}
+
+function watchHandoffPosts(page: Page) {
+  const posts: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/handoffs')) {
+      posts.push(request.url())
+    }
+  })
+  return posts
+}
+
+async function expectHandoffReceipt(
+  response: Response,
+  expected: { status: number; reused: boolean; targetProjectId: string },
+) {
+  expect(response.status()).toBe(expected.status)
+  const receipt = (await response.json()) as {
+    reused: boolean
+    project: { id: string }
+    handoff: { targetProjectId: string }
+  }
+  expect(receipt.reused).toBe(expected.reused)
+  expect(receipt.project.id).toBe(expected.targetProjectId)
+  expect(receipt.handoff.targetProjectId).toBe(expected.targetProjectId)
+}
 
 async function authorize(page: Page, services: { webBase: string; cookie: string }, origins: string[]) {
   const blocked: string[] = []
@@ -49,9 +78,16 @@ test('UI-005 图书工程交接按同一来源复用，回访打开同一工程'
     await initializeSourceEditor(page, services, source, '原始字幕')
     await page.getByRole('link', { name: '工程交接', exact: true }).click()
     await expect(page.getByTestId('editor-handoff-panel')).toBeFocused()
-    const target = await submitNewHandoff(page, source, seed)
+    const handoffPosts = watchHandoffPosts(page)
+    const createdResponse = page.waitForResponse(isHandoffResponse)
+    const target = await submitNewHandoff(page, source, seed, { rapid: true })
+    await expectHandoffReceipt(await createdResponse, { status: 201, reused: false, targetProjectId: target })
+    await expect.poll(() => handoffPosts.length).toBe(1)
     await verifyProjectListed(page, services, target, seed.projectName)
+    const repeatedResponse = page.waitForResponse(isHandoffResponse)
     await submitRepeatedHandoff(page, services, source, seed, target)
+    await expectHandoffReceipt(await repeatedResponse, { status: 200, reused: true, targetProjectId: target })
+    await expect.poll(() => handoffPosts.length).toBe(2)
     await page.getByTestId('editor-handoff-notice').scrollIntoViewIfNeeded()
     await page.screenshot({ path: '../../.cache/ui005/handoff.png' })
     await openTargetFromHistory(page, services, source, target, seed.projectName)

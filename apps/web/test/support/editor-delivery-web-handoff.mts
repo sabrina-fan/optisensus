@@ -104,9 +104,18 @@ export async function submitNewHandoff(
   page: Page,
   source: DeliverySourceSeed,
   seed: HandoffSeed,
+  options: { rapid?: boolean } = {},
 ): Promise<string> {
   await fillHandoffForm(page, source, seed)
-  await page.getByTestId('editor-handoff-submit').click()
+  if (options.rapid) {
+    await page.getByTestId('editor-handoff-submit').evaluate((node) => {
+      const button = node as HTMLButtonElement
+      button.click()
+      button.click()
+    })
+  } else {
+    await page.getByTestId('editor-handoff-submit').click()
+  }
   const notice = page.getByTestId('editor-handoff-notice')
   await expect(notice).toBeVisible({ timeout: 30000 })
   await expect(notice).toHaveAttribute('data-reused', 'false')

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import {
   animationErrorText,
   createAnimationSnapshot,
@@ -48,10 +48,13 @@ export function useSnapshotCreation(
   docs: AnimationDocumentsController,
   consistency: AnimationConsistencyController,
 ) {
+  const inFlight = useRef(false)
   const { setBusy, setError, setNotice, setSnapshots, setSelectedId, setDetail, loadDetail } = docs
   const reset = consistency.reset
   return useCallback(
     async (request: CreateSnapshotRequest): Promise<boolean> => {
+      if (inFlight.current) return false
+      inFlight.current = true
       setBusy('creating')
       setError(null)
       setNotice(null)
@@ -70,6 +73,7 @@ export function useSnapshotCreation(
         setError(animationErrorText(cause, '动画参数快照创建失败'))
         return false
       } finally {
+        inFlight.current = false
         setBusy(null)
       }
     },
@@ -78,11 +82,13 @@ export function useSnapshotCreation(
 }
 
 export function useAnimationRenderActions(base: string, docs: AnimationDocumentsController) {
+  const inFlight = useRef(false)
   const { selectedId, setBusy, setError, setNotice, setDetail, loadDetail } = docs
 
   const render = useCallback(
     async (mode: AnimationMode) => {
-      if (!selectedId) return
+      if (!selectedId || inFlight.current) return
+      inFlight.current = true
       setBusy(mode)
       setError(null)
       setNotice(null)
@@ -93,6 +99,7 @@ export function useAnimationRenderActions(base: string, docs: AnimationDocuments
       } catch (cause) {
         setError(animationErrorText(cause, mode === 'preview' ? '动画预览渲染失败' : '动画正式渲染失败'))
       } finally {
+        inFlight.current = false
         setBusy(null)
       }
     },
@@ -101,6 +108,8 @@ export function useAnimationRenderActions(base: string, docs: AnimationDocuments
 
   const verify = useCallback(
     async (target: AnimationRenderView) => {
+      if (inFlight.current) return
+      inFlight.current = true
       setBusy(`verify-${target.mode}`)
       setError(null)
       setNotice(null)
@@ -120,6 +129,7 @@ export function useAnimationRenderActions(base: string, docs: AnimationDocuments
       } catch (cause) {
         setError(animationErrorText(cause, '动画渲染结果核对失败'))
       } finally {
+        inFlight.current = false
         setBusy(null)
       }
     },
@@ -188,42 +198,37 @@ export function useAnimationRefresh(
   docs: AnimationDocumentsController,
   consistency: AnimationConsistencyController,
 ) {
+  const inFlight = useRef(false)
   const { selectedId } = docs
   const reset = consistency.reset
-  return useCallback(
-    () => runRefresh({ base, templatesBase, assetsBase, selectedId, docs, reset }),
-    [
-      base,
-      templatesBase,
-      assetsBase,
-      selectedId,
-      docs.setBusy,
-      docs.setError,
-      docs.setNotice,
-      docs.setRecipes,
-      docs.setTemplates,
-      docs.setAssets,
-      docs.setSnapshots,
-      docs.setLoadError,
-      docs.setSelectedId,
-      docs.setDetail,
-      docs.loadDetail,
-      reset,
-    ],
-  )
+  return useCallback(async () => {
+    if (inFlight.current) return
+    inFlight.current = true
+    try {
+      await runRefresh({ base, templatesBase, assetsBase, selectedId, docs, reset })
+    } finally {
+      inFlight.current = false
+    }
+  }, [base, templatesBase, assetsBase, selectedId, docs, reset])
 }
 
 export function useConsistencyRunner(
   docs: AnimationDocumentsController,
   consistency: AnimationConsistencyController,
 ) {
+  const inFlight = useRef(false)
   const { selectedId, setBusy, setError } = docs
   const { load } = consistency
   return useCallback(async () => {
-    if (!selectedId) return
-    setBusy('consistency')
-    setError(null)
-    await load(selectedId)
-    setBusy(null)
+    if (!selectedId || inFlight.current) return
+    inFlight.current = true
+    try {
+      setBusy('consistency')
+      setError(null)
+      await load(selectedId)
+    } finally {
+      inFlight.current = false
+      setBusy(null)
+    }
   }, [selectedId, setBusy, setError, load])
 }

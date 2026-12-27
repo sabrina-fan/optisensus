@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   createEditorExport,
   createEditorHandoff,
@@ -93,12 +93,15 @@ function useDeliveryLists(base: string) {
 type DeliveryLists = ReturnType<typeof useDeliveryLists>
 
 function useHandoffActions(base: string, lists: DeliveryLists) {
+  const inFlight = useRef(false)
   const { setHandoffs } = lists
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<DeliveryAttemptFailure | null>(null)
   const [notice, setNotice] = useState<HandoffNotice | null>(null)
   const submit = useCallback(
     async (form: HandoffForm, asset: { id: string; versionId: string }): Promise<boolean> => {
+      if (inFlight.current) return false
+      inFlight.current = true
       setBusy(true)
       setError(null)
       setNotice(null)
@@ -118,6 +121,7 @@ function useHandoffActions(base: string, lists: DeliveryLists) {
         setError(failureOf(cause, '任务交接失败'))
         return false
       } finally {
+        inFlight.current = false
         setBusy(false)
       }
     },
@@ -148,9 +152,12 @@ type ExportActionParams = {
 }
 
 function useExportCreateAction({ base, setExports, refreshQuietly, feedback }: ExportActionParams) {
+  const inFlight = useRef(false)
   const { setBusy, setError, setNotice } = feedback
   return useCallback(
     async (revision?: number): Promise<void> => {
+      if (inFlight.current) return
+      inFlight.current = true
       setBusy(true)
       setError(null)
       setNotice(null)
@@ -163,6 +170,7 @@ function useExportCreateAction({ base, setExports, refreshQuietly, feedback }: E
         setError(failureOf(cause, '成片与工程包导出失败'))
         refreshQuietly()
       } finally {
+        inFlight.current = false
         setBusy(false)
       }
     },
@@ -171,10 +179,13 @@ function useExportCreateAction({ base, setExports, refreshQuietly, feedback }: E
 }
 
 function useExportItemActions({ base, setExports, refreshQuietly, feedback }: ExportActionParams) {
+  const inFlight = useRef(false)
   const { setError, setNotice } = feedback
   const [itemBusyKey, setItemBusyKey] = useState<string | null>(null)
   const retry = useCallback(
     async (exportId: string, itemId: string): Promise<void> => {
+      if (inFlight.current) return
+      inFlight.current = true
       const key = `retry:${exportId}:${itemId}`
       setItemBusyKey(key)
       setError(null)
@@ -189,6 +200,7 @@ function useExportItemActions({ base, setExports, refreshQuietly, feedback }: Ex
         setError(failureOf(cause, '导出项重试失败'))
         refreshQuietly()
       } finally {
+        inFlight.current = false
         setItemBusyKey(null)
       }
     },
@@ -196,6 +208,8 @@ function useExportItemActions({ base, setExports, refreshQuietly, feedback }: Ex
   )
   const download = useCallback(
     async (exportId: string, item: DeliveryExportItem): Promise<void> => {
+      if (inFlight.current) return
+      inFlight.current = true
       const key = `download:${exportId}:${item.id}`
       setItemBusyKey(key)
       setError(null)
@@ -206,6 +220,7 @@ function useExportItemActions({ base, setExports, refreshQuietly, feedback }: Ex
       } catch (cause) {
         setError(failureOf(cause, '导出文件下载失败'))
       } finally {
+        inFlight.current = false
         setItemBusyKey(null)
       }
     },
