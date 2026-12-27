@@ -8,6 +8,7 @@ import {
   verifyThemes,
 } from './support/ui-006-design.mts'
 import { verifyLibraryFailures } from './support/ui-006-upload.mts'
+import { registerUi006CloseTests } from './support/ui-006-close-suite.mts'
 import { captureStudio } from './support/ui-006-capture.mts'
 import { dragAndCancel } from './support/ui-006-panel.mts'
 import { expect, test, type Page } from '@playwright/test'
@@ -66,6 +67,11 @@ async function open(page: Page, writable = true) {
   await openNarrationPage(page, services, writable)
   return blocked
 }
+registerUi006CloseTests({
+  getServices: () => services,
+  open,
+  dir: '../../.cache/ui-006-close',
+})
 
 test('即梦 · 新建草稿分镜随文案和键盘选段同步，不产生生成请求', async ({ page }) => {
   const blocked = await open(page)
