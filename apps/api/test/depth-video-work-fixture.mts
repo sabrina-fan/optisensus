@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
+import type { VersionLinkRecord } from '../src/asset-records.ts'
 import { clip } from './depth-video-clips.mts'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -32,6 +33,27 @@ const assetId = SOURCE_ASSET,
   projectId = 'project'
 const route = { workspaceId: 'ws', projectId, workbench: 'ic', cookieHeader: undefined } as const
 
+const ownerNamespace = 'owner'
+
+type VideoLink = Pick<
+  VersionLinkRecord,
+  'assetId' | 'platformVersionId' | 'contentType' | 'byteSize' | 'sha256'
+>
+
+export function videoCanvasDocument(link: VideoLink) {
+  const canvas = canvasDocumentOf()
+  const media = { mimeType: link.contentType, bytes: link.byteSize, sha256: link.sha256 }
+  const assetReference = { assetId: link.assetId, versionId: link.platformVersionId }
+  return {
+    ...canvas,
+    nodes: canvas.nodes.map((node) => ({
+      ...node,
+      metadata: { ...node.metadata, ...media, assetReference },
+    })),
+    media: canvas.media.map((entry) => ({ ...entry, ...media })),
+  }
+}
+
 type Trigger = 'canvas' | 'remake'
 type Files = Map<string, Buffer>
 async function mediaFiles(t: TestContext) {
@@ -60,6 +82,8 @@ async function mediaFiles(t: TestContext) {
 
 function projectAssets(source: Buffer, scenario: string) {
   const link = {
+    workspaceId: route.workspaceId,
+    ownerNamespace,
     assetId,
     platformVersionId: versionId,
     sha256: digest(source),
@@ -70,6 +94,8 @@ function projectAssets(source: Buffer, scenario: string) {
     store: async () => ({
       assetById: () => ({
         id: assetId,
+        workspaceId: route.workspaceId,
+        ownerNamespace,
         status: 'active',
         projectId: scenario === 'other-project' ? 'other' : projectId,
       }),
@@ -103,7 +129,7 @@ function projectAssets(source: Buffer, scenario: string) {
       formatName: 'mp4',
     },
   }
-  return { assets, reference }
+  return { assets, reference, link }
 }
 
 function mediaPlatform(files: Files, scenario: string) {
@@ -224,10 +250,10 @@ function modelGateway(files: Files, depth: Buffer, scenario: string, trigger: Tr
   return { model, counts }
 }
 
-function jobStore(trigger: Trigger) {
+function jobStore(trigger: Trigger, link: VideoLink) {
   let saved: ReturnType<typeof toJobRecord>
   return {
-    findCanvas: () => ({ id: 'canvas', version: 1, status: 'active', document: canvasDocumentOf() }),
+    findCanvas: () => ({ id: 'canvas', version: 1, status: 'active', document: videoCanvasDocument(link) }),
     findJobByKey: () => saved,
     findJob: () => saved,
     createJob: (job: typeof saved) => {
@@ -282,15 +308,15 @@ function submitBody(trigger: Trigger, scenario: string) {
 
 export async function workFixture(t: TestContext, scenario: string, trigger: Trigger) {
   const { files, source, depth } = await mediaFiles(t)
-  const { assets, reference } = projectAssets(source, scenario)
+  const { assets, reference, link } = projectAssets(source, scenario)
   const platform = mediaPlatform(files, scenario)
   const { model, counts } = modelGateway(files, depth, scenario, trigger)
-  const store = jobStore(trigger)
+  const store = jobStore(trigger, link)
   const access = {
     authorizeProjectScope: () => ({
       ...route,
       userId: 'user',
-      ownerNamespace: 'owner',
+      ownerNamespace,
       project: { id: projectId },
       canWrite: true,
     }),

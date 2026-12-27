@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { digest, videoCanvasDocument } from './depth-video-work-fixture.mts'
 import type { DepthCompleteInput, DepthJobRecord, DepthPendingPatch } from '../src/depth-store-types.ts'
-import {
-  canvasDocumentOf,
-  SOURCE_ASSET,
-  SOURCE_VERSION,
-  CANVAS_SOURCE_NODE,
-} from './support/depth-http-fixture-data.mts'
+import { SOURCE_ASSET, SOURCE_VERSION, CANVAS_SOURCE_NODE } from './support/depth-http-fixture-data.mts'
 
 const built = (file: string) => import(new URL('../dist/' + file, import.meta.url).href)
 const { DepthService } = (await built('depth.service.js')) as typeof import('../src/depth.service.ts')
@@ -17,6 +12,7 @@ const { canonicalJson, sha256Hex } = (await built(
   'mp-003-contract.js',
 )) as typeof import('../src/mp-003-contract.ts')
 const route = { workspaceId: 'space', workbench: 'ic', projectId: 'project', cookieHeader: undefined }
+const ownerNamespace = 'tenant'
 const body = {
   trigger: 'canvas',
   assetId: SOURCE_ASSET,
@@ -125,7 +121,7 @@ function fixture(t: TestContext) {
         ...route,
         userId: 'actor',
         project: { id: route.projectId },
-        ownerNamespace: 'tenant',
+        ownerNamespace,
         canWrite: true,
       }
     },
@@ -199,29 +195,29 @@ function mediaPlatform(
 
 function repository(flags: { contentType: string; revoked: boolean; onCreate: () => void }) {
   let saved: DepthJobRecord
-  const canvas = canvasDocumentOf()
-  const link = () => ({
-    assetId: SOURCE_ASSET,
-    platformVersionId: SOURCE_VERSION,
-    contentType: flags.contentType,
-    byteSize: video(flags).length,
-    sha256: createHash('sha256').update(video(flags)).digest('hex'),
-  })
+  const link = () => {
+    const bytes = video(flags)
+    return {
+      workspaceId: route.workspaceId,
+      ownerNamespace,
+      assetId: SOURCE_ASSET,
+      platformVersionId: SOURCE_VERSION,
+      contentType: flags.contentType,
+      byteSize: bytes.length,
+      sha256: digest(bytes),
+    }
+  }
   return {
     findCanvas: () => ({
       id: 'canvas',
       status: 'active',
       version: 1,
-      document: canvasDocumentOf({
-        nodes: canvas.nodes.map((node) => ({
-          ...node,
-          metadata: { ...node.metadata, mimeType: flags.contentType },
-        })),
-        media: canvas.media.map((media) => ({ ...media, mimeType: flags.contentType })),
-      }),
+      document: videoCanvasDocument(link()),
     }),
     assetById: () => ({
       id: SOURCE_ASSET,
+      workspaceId: route.workspaceId,
+      ownerNamespace,
       status: flags.revoked ? 'deleted' : 'active',
       projectId: route.projectId,
     }),
