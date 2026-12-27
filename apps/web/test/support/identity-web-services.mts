@@ -1,8 +1,11 @@
-import { bindWebApi } from './platform-admin-web.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import {
   provisionTestSpace,
+  RUNTIME_ENV_KEYS,
+  resolveRuntimeUrl,
+  sanitizedEnv,
+  type RuntimeModule,
   syntheticBatch,
   type RolePasswords,
   type TestSpace,
@@ -18,6 +21,13 @@ import {
   startOnPort,
   type RunningProcess,
 } from '../../../../tools/dev/services-harness.mts'
+import {
+  closeResources,
+  failWithCleanup,
+  onceCleanup,
+  type CleanupStep,
+} from '../../../api/test/support/startup-cleanup.mts'
+import { bindWebApi } from './platform-admin-web.ts'
 import {
   adminToken,
   apiEntry,
@@ -72,6 +82,7 @@ type DatabaseUrls = {
   deliveryUrl: string
   templatesUrl: string
   galleryUrl: string
+  importsUrl: string
 }
 
 function apiEnv(
@@ -82,8 +93,7 @@ function apiEnv(
   extraEnv: Record<string, string | undefined> = {},
 ): NodeJS.ProcessEnv {
   return {
-    ...process.env,
-    NODE_ENV: 'production',
+    ...sanitizedEnv({ NODE_ENV: 'production' }),
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     TC_PLATFORM_BASE_URL: platformUrl,
@@ -96,6 +106,7 @@ function apiEnv(
     OPTISENSUS_DELIVERY_DATABASE_URL: databases.deliveryUrl,
     OPTISENSUS_TEMPLATES_DATABASE_URL: databases.templatesUrl,
     OPTISENSUS_GALLERY_DATABASE_URL: databases.galleryUrl,
+    OPTISENSUS_IMPORTS_DATABASE_URL: databases.importsUrl,
     OPTISENSUS_SESSION_SECRET: sessionSecret,
     OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true',
     OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN: adminToken,
@@ -120,8 +131,7 @@ function apiEnv(
 
 function webEnv(port: number, apiBase: string): NodeJS.ProcessEnv {
   return {
-    ...process.env,
-    NODE_ENV: 'production',
+    ...sanitizedEnv({ NODE_ENV: 'production' }),
     NEXT_TELEMETRY_DISABLED: '1',
     OPTISENSUS_WEB_HOST: '127.0.0.1',
     OPTISENSUS_WEB_PORT: String(port),
@@ -157,87 +167,75 @@ async function startWeb(webPort: number, apiBase: string): Promise<StartedServic
   return { process: running, base: `http://127.0.0.1:${webPort}` }
 }
 
-async function provisionDatabases(container: TestPostgres): Promise<DatabaseUrls> {
+async function provisionDatabases(
+  container: TestPostgres,
+  provision = provisionTestSpace,
+): Promise<DatabaseUrls> {
   const passwords: RolePasswords = createRolePasswords()
-  const space: TestSpace = await provisionTestSpace({
+  const space: TestSpace = await provision({
     adminUrl: container.adminUrl,
     database: `optisensus_test_${randomUUID().replaceAll('-', '').slice(0, 12)}`,
     passwords,
     batch: syntheticBatch('web'),
   })
-  const authUrl = space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL
-  const identityUrl = space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL
-  const projectUrl = space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL
-  const assetsUrl = space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL
-  const canvasUrl = space.runtimeEnv.OPTISENSUS_CANVAS_DATABASE_URL
-  const deliveryUrl = space.runtimeEnv.OPTISENSUS_DELIVERY_DATABASE_URL
-  const templatesUrl = space.runtimeEnv.OPTISENSUS_TEMPLATES_DATABASE_URL
-  const galleryUrl = space.runtimeEnv.OPTISENSUS_GALLERY_DATABASE_URL
-  if (
-    !authUrl ||
-    !identityUrl ||
-    !projectUrl ||
-    !assetsUrl ||
-    !canvasUrl ||
-    !deliveryUrl ||
-    !templatesUrl ||
-    !galleryUrl
-  ) {
-    throw new Error('测试空间应提供认证与业务数据库连接')
-  }
-  return { authUrl, identityUrl, projectUrl, assetsUrl, canvasUrl, deliveryUrl, templatesUrl, galleryUrl }
-}
-
-async function cleanupStarted(
-  web: StartedService | undefined,
-  api: StartedService | undefined,
-  platform: WebPlatformSupport,
-  container: TestPostgres,
-): Promise<void> {
-  await web?.process.stop().catch(() => undefined)
-  await api?.process.stop().catch(() => undefined)
-  await platform.close().catch(() => undefined)
-  await container.stop().catch(() => undefined)
-}
-
-export async function startWebServices(options: WebServicesOptions = {}): Promise<WebServices> {
-  await mkdir(screenshotDir, { recursive: true })
-  const platform = await startWebPlatformCombined(options)
-  const container = await startTestPostgres()
-  const databases = await provisionDatabases(container)
-  const webPort = await freePort()
-  let api: StartedService | undefined
-  let web: StartedService | undefined
-  try {
-    api = await startApi(databases, platform.url, webPort, options.apiEnv)
-    web = await startWeb(webPort, api.base)
-  } catch (error) {
-    await cleanupStarted(web, api, platform, container)
-    throw error
-  }
-  if (!api || !web) throw new Error('服务启动未完成')
-  const blocked: string[] = []
-  const realPlatform = platform.realProcess
-  let closed = false
+  const url = (role: RuntimeModule) => resolveRuntimeUrl(role, space.runtimeEnv[RUNTIME_ENV_KEYS[role]])
   return {
-    apiBase: api.base,
-    webBase: web.base,
-    identityUrl: databases.identityUrl,
-    platformUrl: platform.url,
-    assets: platform.assets,
-    simulator: platform.simulator,
-    modelSimulator: platform.modelSimulator,
-    assetsDatabaseUrl: databases.assetsUrl,
-    canvasDatabaseUrl: databases.canvasUrl,
-    blocked,
-    apiOutput: () => api.process.output(),
-    ...(realPlatform ? { platformOutput: () => realPlatform.output() } : {}),
-    observations: platform.observations,
-    localPlatform: platform.local,
-    close: async () => {
-      if (closed) return
-      closed = true
-      await cleanupStarted(web, api, platform, container)
-    },
+    authUrl: url('auth'),
+    identityUrl: url('identity'),
+    projectUrl: url('project'),
+    assetsUrl: url('assets'),
+    canvasUrl: url('canvas'),
+    deliveryUrl: url('delivery'),
+    templatesUrl: url('templates'),
+    galleryUrl: url('gallery'),
+    importsUrl: url('imports'),
+  }
+}
+
+type Startup = {
+  platform: typeof startWebPlatformCombined
+  postgres: typeof startTestPostgres
+  web: typeof startWeb
+  provision: typeof provisionTestSpace
+}
+
+export async function startWebServices(
+  options: WebServicesOptions = {},
+  startup: Partial<Startup> = {},
+): Promise<WebServices> {
+  await mkdir(screenshotDir, { recursive: true })
+  const steps: CleanupStep[] = []
+  try {
+    const platform = await (startup.platform ?? startWebPlatformCombined)(options)
+    steps.unshift(() => platform.close())
+    const container = await (startup.postgres ?? startTestPostgres)()
+    steps.unshift(() => container.stop())
+    const databases = await provisionDatabases(container, startup.provision)
+    const webPort = await freePort()
+    const api = await startApi(databases, platform.url, webPort, options.apiEnv)
+    steps.unshift(() => api.process.stop())
+    const web = await (startup.web ?? startWeb)(webPort, api.base)
+    steps.unshift(() => web.process.stop())
+    const blocked: string[] = []
+    const realPlatform = platform.realProcess
+    return {
+      apiBase: api.base,
+      webBase: web.base,
+      identityUrl: databases.identityUrl,
+      platformUrl: platform.url,
+      assets: platform.assets,
+      simulator: platform.simulator,
+      modelSimulator: platform.modelSimulator,
+      assetsDatabaseUrl: databases.assetsUrl,
+      canvasDatabaseUrl: databases.canvasUrl,
+      blocked,
+      apiOutput: () => api.process.output(),
+      ...(realPlatform ? { platformOutput: () => realPlatform.output() } : {}),
+      observations: platform.observations,
+      localPlatform: platform.local,
+      close: onceCleanup(() => closeResources(steps)),
+    }
+  } catch (error) {
+    return failWithCleanup(error, steps)
   }
 }
