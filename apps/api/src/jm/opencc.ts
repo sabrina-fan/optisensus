@@ -1,8 +1,7 @@
-import { Converter } from 'opencc-js'
+import { ConverterBuilder } from 'opencc-js/core'
+import * as OpenCC from 'opencc-js/preset'
 
-const toSimplified = Converter({ from: 't', to: 'cn' })
-const toSimplifiedTw = Converter({ from: 'tw', to: 'cn' })
-const toSimplifiedHk = Converter({ from: 'hk', to: 'cn' })
+const toSimplifiedTw = ConverterBuilder(OpenCC)({ from: 'tw', to: 'cn' })
 
 const VARIANT_MAP: Readonly<Record<string, string>> = {
   妳: '你',
@@ -23,7 +22,12 @@ const VARIANT_MAP: Readonly<Record<string, string>> = {
 
 function simplifiedOpenCc(text: string): string {
   if (text.length === 0) return text
-  return toSimplified(toSimplifiedHk(toSimplifiedTw(text)))
+  const source = text
+    .replace(/[妳祢]/gu, '你')
+    .replaceAll('祇', '只')
+    .replace(/覆(?=[核查議])/gu, '复')
+    .replaceAll('甚麼', '什么')
+  return toSimplifiedTw(source)
 }
 
 export function normalizeReviewText(text: string): string {
