@@ -196,17 +196,26 @@ function selectedRenderOf(
   return renders.find((render) => render.renderId === inspectRenderId) ?? renders[renders.length - 1] ?? null
 }
 
-export function RenderPanel({ controller }: { controller: PopostWorkspaceController }) {
+export function RenderPanel({
+  controller,
+  dirty,
+  blocked,
+}: {
+  controller: PopostWorkspaceController
+  dirty: boolean
+  blocked: boolean
+}) {
   const state = controller.state
   const selectedEngine = state.engines.find((engine) => engine.engine === state.engine) ?? null
   const engineReady = engineReadyOf(selectedEngine)
   const selectedRender = selectedRenderOf(state.detail?.renders, state.inspectRenderId)
-  const disabled = state.busy || !controller.canWrite || !state.detail || !engineReady
+  const disabled = dirty || blocked || state.busy || !controller.canWrite || !state.detail || !engineReady
   const version = state.detail ? state.detail.project.latestVersion : null
   return (
     <>
       <section className={styles.panel} data-testid="popost-render-panel">
         <RenderHeader version={version} />
+        {dirty && <p className={styles.errorLine}>配音编排尚未保存，请先保存新版本。</p>}
         <RenderControls
           controller={controller}
           disabled={disabled}

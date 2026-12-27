@@ -75,6 +75,10 @@ function voiceAllowed(profile: ModelCapabilityView, voice: string): boolean {
 export class PopostSpeechService {
   constructor(@Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService) {}
 
+  dubGateway(scope: PopostHttpScope) {
+    return { model: this.gateway.forModel(scope, scope.userId), trace: this.trace() }
+  }
+
   private trace(): string {
     return platformTraceId(currentTraceId())
   }

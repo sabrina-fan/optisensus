@@ -203,12 +203,14 @@ export class RemakePlanRunsService implements OnModuleInit {
     })
     try {
       const outcome = await this.renderer.render({
+        scope: input.scope,
         runId: input.record.id,
         kind: input.record.kind,
         engine: input.record.engine,
         snapshot: input.version.snapshot,
         snapshotDigest: input.record.snapshotDigest,
         planDigest: input.record.planDigest,
+        speechEvidence: input.plan.analysis?.sound.speech ?? null,
         voiceAudit: input.plan.analysis?.sound.voiceAudit ?? null,
         actor: { ownerNamespace: input.scope.ownerNamespace, userId: input.scope.userId },
         signal: controller.signal,

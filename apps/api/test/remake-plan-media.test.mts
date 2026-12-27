@@ -1,3 +1,4 @@
+import { isRecord } from '../src/mp-005-contract-base.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -368,6 +369,141 @@ test('分镜溶解只混合上一镜尾帧与新镜画面，排除原片和替�
     const fixture = await prepareFixtureSnapshot(scratch.workDir, ctx)
     for (const mode of ['original', 'image', 'longVideo'] as const) {
       await checkDissolve(fixture, ctx, scratch.workDir, mode)
+    }
+  } finally {
+    await cleanupSandboxScratch(scratch)
+  }
+})
+
+import { readZipEntries } from './support/popost-fixtures.mts'
+import { sha256Hex } from '../src/popost/canonical.ts'
+test('IC-015 换配音进入最终 AAC，不得静音或保留原片 440Hz', async () => {
+  const scratch = await createSandboxScratch()
+  try {
+    const ctx = makeCtx(scratch)
+    const { workDir } = scratch
+    const { snapshot, normalized, repPngPath } = await prepareFixtureSnapshot(workDir, ctx)
+    const wavPath = join(workDir, 'new.wav')
+    execFileSync(
+      ctx.deps.ffmpegPath,
+      ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=1:sample_rate=48000', wavPath],
+      { timeout: 8000 },
+    )
+    const { RemakePlanRenderer } = (await import(
+      new URL('../dist/remake-plan/renderer.service.js', import.meta.url).href
+    )) as typeof import('../src/remake-plan/renderer.service.js')
+    type Dependencies = ConstructorParameters<typeof RemakePlanRenderer>
+    let references = 0
+    const assets: Pick<Dependencies[0]['assets'], 'callerOf' | 'downloadInput'> = {
+      callerOf: () => ({ ownerNamespace: 'n', actorId: 'u' }),
+      downloadInput: async (_: unknown, versionId: string) => {
+        if (versionId === snapshot.sourceVersionId) references++
+        const [path, contentType] =
+          versionId === 'take'
+            ? ([wavPath, 'audio/wav'] as const)
+            : versionId === 'av_rep_v1'
+              ? ([repPngPath, 'image/png'] as const)
+              : ([normalized.path, 'video/mp4'] as const)
+        const bytes = await readFile(path)
+        return {
+          bytes,
+          version: {
+            versionId,
+            fileName: versionId,
+            retentionClass: 'test',
+            createdAt: '2026-01-01T00:00:00Z',
+            graceUntil: '2026-01-02T00:00:00Z',
+            retentionUntil: '2026-01-03T00:00:00Z',
+            status: 'ready',
+            contentType,
+            byteSize: bytes.length,
+            sha256: sha256Hex(bytes),
+          },
+        }
+      },
+    }
+    const unexpected = (): never =>
+      assert.fail('recordings at zero reference volume must not call the gateway')
+    const speech: Pick<Dependencies[1], 'dubGateway'> = {
+      dubGateway: () => ({
+        model: {
+          listCapabilities: unexpected,
+          submitInvocation: unexpected,
+          lookupInvocation: unexpected,
+          getInvocation: unexpected,
+          cancelInvocation: unexpected,
+          getUsageDetail: unexpected,
+        },
+        trace: 'test',
+      }),
+    }
+    // Only the asset and dub ports are used for an all-recorded render.
+    const platform: Pick<Dependencies[0], 'assets'> = { assets: assets as Dependencies[0]['assets'] }
+    const renderer = new RemakePlanRenderer(platform as Dependencies[0], speech as Dependencies[1])
+    const result = await renderer.render({
+      runId: 'dub',
+      kind: 'export',
+      engine: 'self',
+      actor: { ownerNamespace: 'n', userId: 'u' },
+      scope: {
+        ownerNamespace: 'n',
+        userId: 'u',
+        projectId: 'p',
+        workspaceId: 'w',
+        workbench: 'ic',
+        role: 'member',
+        canWrite: true,
+      },
+      snapshotDigest: 'a'.repeat(64),
+      planDigest: 'b'.repeat(64),
+      voiceAudit: null,
+      speechEvidence: null,
+      snapshot: {
+        ...snapshot,
+        sourceSha256: sha256Hex(await readFile(normalized.path)),
+        audio: {
+          sound: 'dub',
+          volume: 0,
+          voice: { enabled: false, profileKey: null, voice: null, parameters: {} },
+          recordings: ['take', 'take', 'take'],
+          dub: {
+            mode: 'compatible',
+            scene: 'Audio',
+            align: false,
+            vadProfile: null,
+            separationProfile: null,
+          },
+        },
+      },
+    })
+    assert.equal(references, 1)
+    const entries = readZipEntries(result.bytes)
+    const moviePath = join(workDir, 'dub-export.mp4')
+    await writeFile(moviePath, entries.get('movie.mp4')!)
+    const review: unknown = JSON.parse(entries.get('project/remake-review.json')!.toString())
+    assert.ok(isRecord(review) && isRecord(review.dubbing) && Array.isArray(review.dubbing.scenes))
+    assert.equal(review.dubbing.scenes.length, 3)
+    const secondScene: unknown = review.dubbing.scenes[1]
+    assert.ok(isRecord(secondScene))
+    assert.equal(secondScene.rate, 1)
+    const pcm = execFileSync(
+      ctx.deps.ffmpegPath,
+      ['-v', 'error', '-i', moviePath, '-ac', '1', '-f', 's16le', '-'],
+      { timeout: 8000 },
+    )
+    for (const start of [12000, 60000, 108000]) {
+      const power = (hz: number) => {
+        let x = 0,
+          y = 0
+        for (let i = 0; i < 4800; i++) {
+          const sample = pcm.readInt16LE(2 * (start + i))
+          x += sample * Math.sin((2 * Math.PI * hz * i) / 48000)
+          y += sample * Math.cos((2 * Math.PI * hz * i) / 48000)
+        }
+        return Math.hypot(x, y) / 2400
+      }
+      assert.ok(power(880) > 1500)
+      assert.ok(power(440) < 30)
     }
   } finally {
     await cleanupSandboxScratch(scratch)

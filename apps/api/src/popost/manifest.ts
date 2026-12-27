@@ -53,6 +53,7 @@ function sceneEntries(input: ManifestInput) {
       frames: voice.frames,
       voiceSource: voice.voiceSource,
       audio: voice.audio,
+      ...(voice.dub ? { dub: voice.dub.audit } : {}),
       visual:
         visual === null
           ? null

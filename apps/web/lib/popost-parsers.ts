@@ -115,6 +115,32 @@ function parseVoice(value: unknown): PopostVoice | undefined {
   return allDefined(parsed) ? (parsed as PopostVoice) : undefined
 }
 
+function parseDub(value: unknown): PopostSpec['dub'] {
+  if (!isRec(value)) return
+  const { scene, mode, align, volume, sourceVersionId } = value
+  const vadProfile = nullableStr(value.vadProfile)
+  const separationProfile = nullableStr(value.separationProfile)
+  if (
+    (scene !== 'Audio' &&
+      scene !== 'Music' &&
+      scene !== 'Narrate' &&
+      scene !== 'Drama' &&
+      scene !== 'Game') ||
+    (mode !== 'compatible' && mode !== 'separate') ||
+    typeof align !== 'boolean' ||
+    typeof volume !== 'number' ||
+    !Number.isInteger(volume) ||
+    volume < 0 ||
+    volume > 100 ||
+    typeof sourceVersionId !== 'string' ||
+    !sourceVersionId ||
+    vadProfile === undefined ||
+    separationProfile === undefined
+  )
+    return
+  return { scene, mode, align, volume, sourceVersionId, vadProfile, separationProfile }
+}
+
 export function parseSpec(value: unknown): PopostSpec | undefined {
   if (!isRec(value)) return undefined
   const scenes = parseArray(value.scenes, parseScene)
@@ -127,6 +153,7 @@ export function parseSpec(value: unknown): PopostSpec | undefined {
     fontFamily: str(value.fontFamily),
     script: nullableStr(value.script),
     voice: parseVoice(value.voice),
+    ...(value.dub === undefined ? {} : { dub: parseDub(value.dub) }),
     scenes,
   }
   return allDefined(parsed) ? (parsed as PopostSpec) : undefined

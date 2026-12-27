@@ -123,10 +123,15 @@ function usePopostCore(base: string, transfer: HypitPopostScope | null): PopostW
   return { base, state, stateRef, setState, createKey, previewUrlRef, run }
 }
 
-export function usePopostWorkspace(base: string, canWrite: boolean, transfer: HypitPopostScope | null) {
+export function usePopostWorkspace(
+  base: string,
+  canWrite: boolean,
+  transfer: HypitPopostScope | null,
+  uploading = false,
+) {
   const core = usePopostCore(base, transfer)
   const actions = createPopostActions(core)
-  const busy = core.state.action.state === 'running'
+  const busy = uploading || core.state.action.state === 'running'
   return { state: { ...core.state, busy }, actions, canWrite }
 }
 

@@ -4,7 +4,7 @@ import type { PopostEngineId } from '../popost/types.ts'
 export type RemakeCameraMode = 'follow' | 'fixed' | 'push' | 'pull' | 'left' | 'right' | 'up' | 'down'
 export type RemakeTransitionKind = 'cut' | 'dissolve' | 'fade' | 'wipe' | 'slide' | 'zoom'
 export type RemakeDirection = 'left' | 'right' | 'up' | 'down'
-type RemakeSoundMode = 'original' | 'silent'
+
 export type RemakeReviewStatus = 'pending' | 'approved' | 'flagged'
 export type RemakePlanAnalysisStatus = 'pending' | 'analyzing' | 'ready' | 'flagged' | 'failed' | 'cancelled'
 export type RemakeRunKind = 'preview' | 'export'
@@ -139,10 +139,15 @@ export type RemakeShot = {
   readonly review: RemakeShotReview
 }
 
-export type RemakeAudioConfig = {
-  readonly sound: RemakeSoundMode
-  readonly volume: number
-}
+export type RemakeAudioConfig = { readonly volume: number } & (
+  | { readonly sound: 'original' | 'silent' }
+  | {
+      readonly sound: 'dub'
+      readonly dub: import('../popost/types.ts').DubSettings
+      readonly voice: import('../popost/types.ts').PopostVoiceSettings
+      readonly recordings: readonly (string | null)[]
+    }
+)
 
 export type RemakeDepthRef = {
   readonly jobId: string
@@ -278,7 +283,17 @@ export type RemakeMotionAuditEntry = {
   readonly peakOffset?: number
 }
 
+export type RemakeDubComparison = {
+  readonly coveredPauses: readonly RemakeTimeInterval[] | null
+  readonly possibleMisses: readonly RemakeTimeInterval[] | null
+}
+
 export type RemakeReviewReport = {
+  readonly dubbing?: {
+    comparison: RemakeDubComparison | null
+    analysis: import('../popost/dub-media.ts').PreparedDub['audit']
+    scenes: readonly (Record<string, unknown> | null)[]
+  }
   readonly referenceFrames: number
   readonly outputFrames: number
   readonly audioSeconds: number

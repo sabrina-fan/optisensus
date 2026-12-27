@@ -44,7 +44,16 @@ export type PopostScene = {
   audioVersionId: string | null
 }
 
+export type DubSettings = {
+  mode: 'compatible' | 'separate'
+  scene: 'Audio' | 'Music' | 'Drama' | 'Game' | 'Narrate'
+  align: boolean
+  vadProfile: string | null
+  separationProfile: string | null
+}
+
 export type PopostSpec = {
+  dub?: DubSettings & { sourceVersionId: string; volume: number }
   format: PopostFormat
   width: number
   height: number

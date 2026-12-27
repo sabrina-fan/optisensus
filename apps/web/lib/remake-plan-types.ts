@@ -1,3 +1,12 @@
+import type { DubSettings, PopostVoice } from './popost-types.ts'
+export type ReplicaDub = {
+  sound: 'dub'
+  volume: number
+  dub: DubSettings
+  voice: PopostVoice
+  recordings: (string | null)[]
+}
+export type ReplicaAudio = ReplicaDub | { sound: 'original' | 'silent'; volume: number }
 export type RemakePlanEngine = {
   engine: 'self' | 'internal-popost'
   label: string
@@ -147,7 +156,7 @@ type RemakePlanVersionDetail = RemakePlanVersionSummary & {
     frames: number
     durationSeconds: number
     fontFamily: string
-    audio: { sound: 'original' | 'silent'; volume: number }
+    audio: ReplicaAudio
     depth: { jobId: string; trackedFrames: number; cameraCompensated: boolean; applied: boolean } | null
     shots: RemakePlanShot[]
   }
@@ -174,6 +183,7 @@ export type RemakePlanRun = {
   review: {
     referenceFrames: number
     outputFrames: number
+    dubbing?: { analysis: unknown; scenes: unknown[] }
     audioSeconds: number
     audioMatch: number | null
     fileHash: string

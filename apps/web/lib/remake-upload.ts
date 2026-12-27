@@ -157,20 +157,21 @@ async function startReferenceUpload(
   return parseUploadTicket(started.payload, started.status)
 }
 
-export type UploadedAssetRef = {
+type DubMediaKind = 'image' | 'video' | 'audio'
+export type UploadedAssetRef<K extends DubMediaKind = 'image' | 'video'> = {
   readonly assetId: string
   readonly versionId: string
   readonly sha256: string
   readonly contentType: string
   readonly fileName: string
-  readonly kind: 'image' | 'video'
+  readonly kind: K
 }
 
-async function completeAssetUpload(
+async function completeAssetUpload<K extends DubMediaKind>(
   session: UploadSession,
   file: PreparedReferenceFile,
-  category: 'image' | 'video',
-): Promise<RemakeResult<UploadedAssetRef>> {
+  category: K,
+): Promise<RemakeResult<UploadedAssetRef<K>>> {
   const completed = await requestJson(
     `${session.assetsBase}/uploads/${encodeURIComponent(session.uploadId)}/complete`,
     {
@@ -206,12 +207,12 @@ async function completeAssetUpload(
   }
 }
 
-export async function uploadAssetMedia(
+export async function uploadAssetMedia<K extends DubMediaKind>(
   workspaceId: string,
   projectId: string,
   file: File,
-  category: 'image' | 'video',
-): Promise<RemakeResult<UploadedAssetRef>> {
+  category: K,
+): Promise<RemakeResult<UploadedAssetRef<K>>> {
   const prepared = await prepareReferenceFile(file)
   if (!prepared.ok) return prepared
   const assetsBase = assetsBasePath(workspaceId, projectId)

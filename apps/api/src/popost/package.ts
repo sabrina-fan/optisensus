@@ -78,6 +78,8 @@ function videoMaterials(input: PackageInput): Record<string, unknown>[] {
       })
     }
   })
+  if (input.voices[0]?.dub?.bed)
+    materials.push({ id: 'reference-audio', file: 'assets/soundtrack.wav', kind: 'audio' })
   return materials
 }
 
@@ -92,6 +94,13 @@ function videoTracks(input: PackageInput): Record<string, unknown>[] {
       during: { segment: `p${index + 1}` },
     })
   })
+  if (input.voices[0]?.dub?.bed)
+    tracks.push({
+      id: 'full-mix',
+      type: 'audio',
+      material: 'reference-audio',
+      during: { segment: 'p1', through: 'p' + input.voices.length },
+    })
   return tracks
 }
 
@@ -153,6 +162,8 @@ async function projectEntries(input: PackageInput): Promise<CanvasArchiveZipEntr
       data: await readFile(voice.wavPath),
     })
   }
+  const bed = input.voices[0]?.dub?.bed
+  if (bed) entries.push({ name: 'project/assets/soundtrack.wav', data: await readFile(bed) })
   for (const visual of input.visuals) {
     if (visual === null) continue
     entries.push({

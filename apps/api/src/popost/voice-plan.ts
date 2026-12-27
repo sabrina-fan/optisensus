@@ -1,7 +1,7 @@
+import { prepareDub, type DubMediaInput, type PreparedDub } from './dub-media.ts'
 import type { SpeechOrders } from './speech-orders.ts'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { PlatformCaller } from '../platform-assets.client.js'
 import { sha256Hex } from './canonical.ts'
 import { PopostError } from './errors.ts'
 import { ffmpegRun, isTimeoutError, probeMedia, type MediaContext } from './media-run.ts'
@@ -9,16 +9,17 @@ import {
   assertTotalFrames,
   atempoRate,
   extendedSeconds,
+  fixedSeconds,
+  referenceTiming,
   framesFor,
   narrationTextOf,
   voiceSourceOf,
   type VoiceSource,
 } from './narration.ts'
-import type { PopostPlatformService } from './platform.service.ts'
-import type { PopostSpeechService } from './speech.service.ts'
-import type { PopostHttpScope, PopostScene, PopostSpec } from './types.ts'
+import type { PopostScene } from './types.ts'
 
 export type VoicePlan = {
+  dub?: PreparedDub
   index: number
   seconds: number
   frames: number
@@ -28,17 +29,10 @@ export type VoicePlan = {
   audio: Record<string, unknown> | null
 }
 
-export type VoicePlanInput = {
-  spec: PopostSpec
+export type VoicePlanInput = DubMediaInput & {
+  prepared?: PreparedDub
   snapshotDigest: string
-  caller: PlatformCaller
-  scope: PopostHttpScope
-  platform: PopostPlatformService
   orders: SpeechOrders
-  speech: PopostSpeechService
-  assetsDir: string
-  workDir: string
-  ctx: MediaContext
 }
 
 export type VoicePlanResult = {
@@ -141,7 +135,7 @@ async function uploadedPlan(
     'POPOST_MEDIA_INVALID',
   )
   const spoken = await probeWav(input.ctx, wavPath, 'POPOST_MEDIA_INVALID')
-  const seconds = extendedSeconds(scene.seconds, spoken, index)
+  const seconds = (input.spec.dub ? fixedSeconds : extendedSeconds)(scene.seconds, spoken, index)
   return {
     index,
     seconds,
@@ -201,22 +195,33 @@ async function fitSpeech(
   const raw = join(input.workDir, `voice-${index}.input`)
   const wavPath = join(input.assetsDir, `voice-${index}.wav`)
   await writeFile(raw, bytes)
-  const rate = atempoRate(speechSeconds, scene.seconds)
-  const filters = rate > 1 ? ['-af', `atempo=${rate.toFixed(5)}`] : []
+  const start = input.spec.scenes.slice(0, index).reduce((frames, s) => frames + framesFor(s.seconds), 0) / 30
+  const { rate, delayMs } = input.spec.dub
+    ? referenceTiming(
+        start,
+        scene.seconds,
+        speechSeconds,
+        input.spec.dub.align ? (input.prepared?.audit.vad?.coverage ?? []) : [],
+      )
+    : { rate: atempoRate(speechSeconds, scene.seconds), delayMs: 0 }
+  const chain = []
+  if (rate > 1) chain.push('atempo=' + rate.toFixed(5))
+  if (delayMs) chain.push('adelay=' + delayMs + ':all=1')
+  const filters = chain.length ? ['-af', chain.join(',')] : []
   await transcodeVoice(
     input.ctx,
     { raw, wavPath, filters, label: `第 ${index + 1} 段自动旁白处理` },
     'POPOST_SPEECH_FAILED',
   )
   const spoken = await probeWav(input.ctx, wavPath, 'POPOST_SPEECH_FAILED')
-  return { wavPath, rate, spoken }
+  return { wavPath, rate, spoken, delayMs }
 }
 
 async function synthesizedPlan(input: VoicePlanInput, index: number): Promise<VoicePlan> {
   const scene = input.spec.scenes[index]!
   const prepared = await speechAudioOf(input, index, scene)
   const fitted = await fitSpeech(input, index, scene, prepared.speechSeconds, prepared.bytes)
-  const seconds = extendedSeconds(scene.seconds, fitted.spoken, index)
+  const seconds = (input.spec.dub ? fixedSeconds : extendedSeconds)(scene.seconds, fitted.spoken, index)
   return {
     index,
     seconds,
@@ -232,6 +237,7 @@ async function synthesizedPlan(input: VoicePlanInput, index: number): Promise<Vo
       materialId: `voice-${index}`,
       file: `assets/voice-${index}.wav`,
       rate: fitted.rate,
+      ...(input.spec.dub ? { delayMs: fitted.delayMs } : {}),
       spokenSeconds: round3(fitted.spoken),
       text: prepared.text,
       voice: prepared.synthesis.voice,
@@ -246,6 +252,7 @@ async function videoScenes(input: VoicePlanInput): Promise<VoicePlan[]> {
   const plans: VoicePlan[] = []
   for (let index = 0; index < input.spec.scenes.length; index += 1) {
     const scene = input.spec.scenes[index]!
+    input.signal?.throwIfAborted()
     const source = voiceSourceOf(scene, input.spec.voice.enabled)
     if (source === 'uploaded' && scene.audioVersionId !== null) {
       plans.push(await uploadedPlan(input, index, scene.audioVersionId))
@@ -266,7 +273,9 @@ export async function planVoiceScenes(input: VoicePlanInput): Promise<VoicePlanR
       durationSeconds: 0,
     }
   }
-  const scenes = await videoScenes(input)
+  const prepared = input.spec.dub ? await prepareDub(input, input.spec.dub) : undefined
+  const scenes = await videoScenes(prepared ? { ...input, prepared } : input)
+  if (prepared) scenes[0]!.dub = prepared
   const totalFrames = scenes.reduce((sum, plan) => sum + plan.frames, 0)
   assertTotalFrames(totalFrames)
   return {

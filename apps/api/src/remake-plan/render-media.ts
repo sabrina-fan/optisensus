@@ -1,5 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { mixAudio } from '../popost/video-encode.ts'
+import type { VoicePlan } from '../popost/voice-plan.ts'
 import { probeMedia, type MediaContext } from '../popost/media-run.ts'
 import { changeoverForShot } from './controls.ts'
 import { RemakePlanError } from './errors.ts'
@@ -315,6 +317,7 @@ function muxMovieArgs(
 }
 
 export async function renderReplicaMovie(input: {
+  voices?: readonly VoicePlan[]
   snapshot: RemakePlanSnapshot
   sourceVideoPath: string
   hasSourceAudio: boolean
@@ -335,16 +338,22 @@ export async function renderReplicaMovie(input: {
   const videoOnlyPath = join(workDir, 'replica-video.mp4')
   await joinVideoSegments({ snapshot, ...segments, videoOnlyPath, ctx, signal })
   const totalSec = (snapshot.frames / 30).toFixed(6)
-  const audioPath = join(workDir, 'replica-audio.wav')
-  await buildAudioTrack({
-    snapshot,
-    sourceVideoPath: input.sourceVideoPath,
-    hasSourceAudio: input.hasSourceAudio,
-    audioPath,
-    totalSec,
-    ctx,
-    signal,
-  })
+  let audioPath = join(workDir, 'replica-audio.wav')
+  if (snapshot.audio.sound === 'dub') {
+    throwIfAborted(signal)
+    if (!input.voices || input.voices.length !== snapshot.shots.length)
+      throw new RemakePlanError('REMAKE_PLAN_RENDER_FAILED', '配音轨不完整')
+    audioPath = await mixAudio({ voices: input.voices, workDir, ctx }, totalSec)
+  } else
+    await buildAudioTrack({
+      snapshot,
+      sourceVideoPath: input.sourceVideoPath,
+      hasSourceAudio: input.hasSourceAudio,
+      audioPath,
+      totalSec,
+      ctx,
+      signal,
+    })
   const moviePath = join(workDir, 'movie.mp4')
   await runAbortableFfmpeg({
     ctx,

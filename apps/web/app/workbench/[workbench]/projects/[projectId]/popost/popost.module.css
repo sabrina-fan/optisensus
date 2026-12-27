@@ -454,3 +454,15 @@
 .card {
   max-width: 1320px;
 }
+
+.dub {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dub input,
+.dub select {
+  box-sizing: border-box;
+  max-width: 100%;
+}

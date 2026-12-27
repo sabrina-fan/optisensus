@@ -221,10 +221,19 @@ async function mixSilence(workDir: string, total: string, ctx: MediaContext): Pr
   return output
 }
 
-async function mixAudio(input: VideoEncodeInput, total: string): Promise<string> {
+export async function mixAudio(
+  input: Pick<VideoEncodeInput, 'voices' | 'workDir' | 'ctx'>,
+  total: string,
+): Promise<string> {
   const inputs: string[] = []
   const chains: string[] = []
   const labels: string[] = []
+  const bed = input.voices[0]?.dub?.bed
+  if (bed) {
+    inputs.push('-i', bed)
+    chains.push(audioTrackFilter(0, 0))
+    labels.push('[a0]')
+  }
   let startFrame = 0
   for (const voice of input.voices) {
     if (voice.wavPath !== null) {

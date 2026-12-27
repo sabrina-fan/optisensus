@@ -40,6 +40,7 @@ function SceneList({ render }: { render: PopostRender }) {
             旁白来源：{voiceSourceLabel(scene.voiceSource)}
             {scene.audioText ? ` · 合成文本：${scene.audioText}` : ''}
           </p>
+          {scene.timing && <p className={styles.small}>{scene.timing}</p>}
           <p className={styles.small}>
             字体：{scene.font}（{scene.license}）· 实际渲染：{scene.renderedFonts}
           </p>

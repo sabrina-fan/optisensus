@@ -1,5 +1,7 @@
 'use client'
 
+import { DubFields, DubUpload, type useDubOptions } from '../../../../../ic-015/remake/DubFields.tsx'
+import { defaultDub } from '../../../../../../lib/ic-dub.ts'
 import { shortDigest } from '../../../../../../lib/popost-model.ts'
 import type { PopostSpec, PopostVersionSummary } from '../../../../../../lib/popost-types.ts'
 import { SceneFields } from './SceneFields.tsx'
@@ -58,7 +60,9 @@ function SceneToolbar({
   return (
     <div className={styles.sceneToolbar}>
       <strong>镜头列表 · {spec.scenes.length} 镜</strong>
-      <span className={styles.small}>基础时长合计 {totalSeconds.toFixed(1)} 秒（自动旁白会按语速延长）</span>
+      <span className={styles.small}>
+        基础时长合计 {totalSeconds.toFixed(1)} 秒{spec.dub ? '（与参考片等长）' : '（自动旁白会按语速延长）'}
+      </span>
       <button
         type="button"
         className={styles.smallButton}
@@ -164,24 +168,114 @@ function VersionHistory({
   )
 }
 
-export function SceneEditorPanel({ controller }: { controller: PopostWorkspaceController }) {
+export function SceneEditorPanel({
+  controller,
+  scope,
+  options,
+  dubDraft,
+  onBusy,
+}: {
+  controller: PopostWorkspaceController
+  scope: { workspaceId: string; projectId: string }
+  options: ReturnType<typeof useDubOptions>
+  dubDraft: Parameters<typeof useDubOptions>[1]
+  onBusy: (v: boolean) => void
+}) {
   const state = controller.state
   const disabled = state.busy || !controller.canWrite
   const spec = state.draft.spec
+  const dub = spec.dub
+  const badReference = dub && !/^[\w.:-]{1,128}$/u.test(dub.sourceVersionId)
   const currentVersion = state.detail?.project.latestVersion ?? 0
   return (
     <section className={styles.panel} data-testid="popost-editor-panel">
       <EditorHead latestVersion={state.detail?.project.latestVersion} />
       <EditorNameField controller={controller} disabled={disabled} />
       <SpecFields controller={controller} disabled={disabled} />
-      <VoiceFields
-        voice={spec.voice}
-        disabled={disabled}
-        onChange={(patch) => controller.actions.updateVoice(patch)}
-      />
+      {spec.format === 'video' && (
+        <div data-testid="popost-dub" className={styles.dub}>
+          <label className={styles.checkbox}>
+            <input
+              type="checkbox"
+              checked={!!dub}
+              disabled={disabled}
+              onChange={(e) =>
+                controller.actions.updateDub(
+                  e.target.checked ? { ...defaultDub(), volume: 100, sourceVersionId: '' } : undefined,
+                )
+              }
+            />
+            按参考片换配音
+          </label>
+          {dub && dubDraft && (
+            <>
+              <div className={styles.fieldGrid}>
+                <label className={styles.field}>
+                  参考片版本 ID
+                  <input
+                    value={dub.sourceVersionId}
+                    disabled={disabled}
+                    onChange={(e) =>
+                      controller.actions.updateDub({ ...dub, sourceVersionId: e.target.value.trim() })
+                    }
+                  />
+                </label>
+                <DubUpload
+                  scope={scope}
+                  reference
+                  label="上传参考片"
+                  onBusy={onBusy}
+                  disabled={disabled}
+                  onChange={(id) => controller.actions.updateDub({ ...dub, sourceVersionId: id })}
+                />
+              </div>
+              {badReference && (
+                <p className={styles.errorLine}>请上传与分镜总时长一致的参考片，或填写素材版本。</p>
+              )}
+              <DubFields
+                options={options}
+                draft={dubDraft}
+                disabled={disabled}
+                hasAudio
+                onChange={(p) => {
+                  if (p.voice) controller.actions.updateVoice(p.voice)
+                  else controller.actions.updateDub({ ...dub, ...p.dub, volume: p.volume ?? dub.volume })
+                }}
+              />
+              <div className={styles.fieldGrid}>
+                {spec.scenes.map((scene, index) => (
+                  <DubUpload
+                    key={index}
+                    scope={scope}
+                    label={
+                      '第 ' +
+                      (index + 1) +
+                      ' 镜实录' +
+                      (scene.audioVersionId ? ' · ' + scene.audioVersionId : '')
+                    }
+                    onBusy={onBusy}
+                    disabled={disabled}
+                    onChange={(id) => controller.actions.updateScene(index, { audioVersionId: id })}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {!dub && (
+        <VoiceFields
+          voice={spec.voice}
+          disabled={disabled}
+          onChange={(patch) => controller.actions.updateVoice(patch)}
+        />
+      )}
       <SceneToolbar controller={controller} spec={spec} disabled={disabled} />
       <SceneList controller={controller} spec={spec} disabled={disabled} />
-      <EditorActions controller={controller} disabled={disabled} />
+      <EditorActions
+        controller={controller}
+        disabled={disabled || !!badReference || options.issues.length > 0}
+      />
       {state.detail ? (
         <VersionHistory versions={state.detail.versions} currentVersion={currentVersion} />
       ) : null}

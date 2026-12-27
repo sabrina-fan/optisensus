@@ -1,4 +1,9 @@
-import type { RemakeSpeechAnalysisSnapshot, RemakeTimeInterval, RemakeVoiceAudit } from './types.ts'
+import type {
+  RemakeDubComparison,
+  RemakeSpeechAnalysisSnapshot,
+  RemakeTimeInterval,
+  RemakeVoiceAudit,
+} from './types.ts'
 
 const SHORT_VOICE_MS = 260
 
@@ -131,5 +136,26 @@ export function auditSpeechAnalysis(snapshot: RemakeSpeechAnalysisSnapshot | nul
       noValidVoice,
       reviewRequired,
     }),
+  }
+}
+
+type TimingEvidence = { intervals: readonly RemakeTimeInterval[] } | null
+
+// 能量只用于标注差异，不能回填检测区间。
+export function compareDubTiming(
+  coverage: readonly import('../popost/dub-gateway.ts').Interval[],
+  local: TimingEvidence,
+  silence: TimingEvidence,
+): RemakeDubComparison {
+  const cloud = coverage.map(({ startMs, endMs }) => ({ beginMs: startMs, endMs }))
+  return {
+    coveredPauses:
+      silence?.intervals.filter((pause) =>
+        cloud.some((span) => overlapMs(span, pause) === intervalDuration(pause)),
+      ) ?? null,
+    possibleMisses:
+      local?.intervals.filter(
+        (span) => intervalDuration(span) <= SHORT_VOICE_MS && !isCovered(span, cloud),
+      ) ?? null,
   }
 }

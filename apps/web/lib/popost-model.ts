@@ -1,3 +1,4 @@
+import { voiceForSave, timingSummary } from './ic-dub.ts'
 import type {
   PopostDraft,
   PopostEngine,
@@ -55,8 +56,19 @@ export function draftOfDetail(detail: {
   return { name: detail.project.name, spec: structuredClone(detail.version.spec) }
 }
 
+function savedSpec(spec: PopostSpec) {
+  return spec.dub
+    ? {
+        ...spec,
+        voice: voiceForSave(
+          spec.voice,
+          spec.scenes.map((s) => s.audioVersionId),
+        ),
+      }
+    : spec
+}
 export function createInputOf(draft: PopostDraft, requestKey: string): PopostCreateInput {
-  return { requestKey, name: draft.name.trim(), spec: draft.spec }
+  return { requestKey, name: draft.name.trim(), spec: savedSpec(draft.spec) }
 }
 
 export function patchInputOf(
@@ -66,7 +78,7 @@ export function patchInputOf(
   return {
     expectedVersion: detail.project.latestVersion,
     name: draft.name.trim(),
-    spec: draft.spec,
+    spec: savedSpec(draft.spec),
   }
 }
 
@@ -124,6 +136,7 @@ type PreviewSceneFacts = {
   seconds: number
   voiceSource: string
   audioText: string | null
+  timing: string
   font: string
   renderedFonts: string
   license: string
@@ -179,6 +192,7 @@ function sceneFacts(value: unknown): PreviewSceneFacts | undefined {
     frames: n(value.frames),
     seconds: n(value.seconds),
     voiceSource: txt(value.voiceSource, 'none'),
+    timing: timingSummary(audio, value.dub),
     audioText: typeof audio.text === 'string' ? audio.text : null,
     font: txt(font.requested),
     renderedFonts: rendered || '—',

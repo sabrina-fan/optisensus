@@ -19,7 +19,17 @@ export type PopostScene = {
   audioVersionId: string | null
 }
 
+export type DubSettings = {
+  mode: 'compatible' | 'separate'
+  scene: 'Audio' | 'Music' | 'Narrate' | 'Drama' | 'Game'
+  align: boolean
+  vadProfile: string | null
+  separationProfile: string | null
+}
+export type PopostDub = DubSettings & { sourceVersionId: string; volume: number }
+
 export type PopostSpec = {
+  dub?: PopostDub
   format: PopostFormat
   width: number
   height: number
@@ -81,6 +91,7 @@ type PopostFontCheck = {
 }
 
 type PopostManifestScene = {
+  dub?: unknown
   id: string
   index: number
   heading: string

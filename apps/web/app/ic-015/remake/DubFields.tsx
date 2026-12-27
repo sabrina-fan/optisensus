@@ -1,0 +1,327 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import {
+  availableProfiles,
+  automaticCount,
+  dubCost,
+  feeMessage,
+  requiredTools,
+  type DubPurpose,
+} from '../../../lib/ic-dub.ts'
+import { modelSettingsBase, fetchModelCapabilities } from '../../../lib/model-settings-client.ts'
+import type { ModelCapability } from '../../../lib/model-settings-types.ts'
+import type { DubSettings, PopostVoice } from '../../../lib/popost-types.ts'
+import { uploadAssetMedia } from '../../../lib/remake-upload.ts'
+import styles from './Remake.module.css'
+
+type Scope = { workspaceId: string; projectId: string }
+type Draft = { dub: DubSettings; voice: PopostVoice; recordings: (string | null)[]; volume: number }
+type Catalog = Partial<Record<DubPurpose, ModelCapability[] | null>>
+const labels: Record<DubPurpose, string> = {
+  'speech.vad': '人声检测配置',
+  'audio.separation': '分离配置',
+  'speech.synthesize': '旁白模型',
+}
+function useDirectory(workspaceId: string, key: string) {
+  const [attempt, reload] = useState(0)
+  const [result, set] = useState<{ scope: string; profiles: Catalog }>()
+  const scope = JSON.stringify([workspaceId, key, attempt])
+  useEffect(() => {
+    if (!key) return
+    let live = true
+    const base = modelSettingsBase(workspaceId, 'ic')
+    const purposes = key.split(',') as DubPurpose[]
+    void Promise.all(
+      purposes.map(async (purpose) => {
+        try {
+          return [purpose, availableProfiles(await fetchModelCapabilities(base, purpose), purpose)] as const
+        } catch {
+          return [purpose, null] as const
+        }
+      }),
+    ).then((entries) => {
+      if (live) set({ scope, profiles: Object.fromEntries(entries) })
+    })
+    return () => {
+      live = false
+    }
+  }, [workspaceId, key, scope])
+  return { profiles: result?.scope === scope ? result.profiles : {}, retry: () => reload((n) => n + 1) }
+}
+
+export function useDubOptions(workspaceId: string, draft: Draft | null, hasAudio: boolean) {
+  const count = draft ? automaticCount(draft.voice, draft.recordings) : 0
+  const tools = draft ? requiredTools(draft.dub, draft.volume, count, hasAudio) : null
+  const required: [DubPurpose, string | null][] = []
+  if (tools?.separate) required.push(['audio.separation', draft!.dub.separationProfile])
+  if (tools?.vad) required.push(['speech.vad', draft!.dub.vadProfile])
+  if (count) required.push(['speech.synthesize', draft!.voice.profileKey])
+  const directory = useDirectory(workspaceId, required.map(([purpose]) => purpose).join(','))
+  const tts = directory.profiles['speech.synthesize']?.find((p) => p.profileKey === draft?.voice.profileKey)
+  const voices = tts?.parameters.voice?.enum
+  const issues: string[] = []
+  if (draft) {
+    if (!count && !draft.recordings.some(Boolean)) issues.push('请上传实录或开启自动旁白。')
+    if (draft.recordings.some((id) => id !== null && !/^[\w.:-]{1,128}$/u.test(id)))
+      issues.push('录音版本无效。')
+    for (const [purpose, id] of required) {
+      const list = directory.profiles[purpose]
+      const name = labels[purpose]
+      if (list === undefined) issues.push('正在读取' + name + '…')
+      else if (list === null) issues.push(name + '加载失败，请刷新目录。')
+      else if (!list.length) issues.push(name + '暂无可用授权。')
+      else if (!list.some((p) => p.profileKey === id)) issues.push('请选择有效的' + name + '。')
+    }
+    if (count && tts && (!draft.voice.voice || (voices && !voices.includes(draft.voice.voice))))
+      issues.push('请选择授权音色。')
+  }
+  return {
+    ...directory,
+    required,
+    voices,
+    count,
+    issues,
+    fees: draft ? dubCost(draft.dub, draft.volume, count, hasAudio) : [],
+  }
+}
+
+export function DubUpload({
+  scope,
+  label,
+  disabled,
+  onChange,
+  onBusy,
+  reference = false,
+}: {
+  scope: Scope
+  label: string
+  disabled: boolean
+  onChange: (id: string) => void
+  onBusy: (busy: boolean) => void
+  reference?: boolean
+}) {
+  const [message, setMessage] = useState('')
+  async function upload(file: File) {
+    const kind = file.type.startsWith('audio/')
+      ? 'audio'
+      : reference && file.type.startsWith('video/')
+        ? 'video'
+        : null
+    if (!kind) return setMessage('文件类型不支持，请重新选择。')
+    onBusy(true)
+    setMessage('上传中…')
+    try {
+      const result = await uploadAssetMedia(scope.workspaceId, scope.projectId, file, kind)
+      if (!result.ok) return setMessage(result.error.message)
+      onChange(result.value.versionId)
+      setMessage('')
+    } catch {
+      setMessage('上传失败，请检查网络与素材格式。')
+    } finally {
+      onBusy(false)
+    }
+  }
+  return (
+    <label className={styles.field}>
+      {label}
+      <span className={styles.dubUpload}>
+        选择文件
+        <input
+          type="file"
+          aria-label={label}
+          accept={reference ? 'video/*,audio/*' : 'audio/*'}
+          disabled={disabled}
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void upload(file)
+          }}
+        />
+      </span>
+      {message && <span role="status">{message}</span>}
+    </label>
+  )
+}
+
+type Options = ReturnType<typeof useDubOptions>
+export function DubFields({
+  draft,
+  options,
+  onChange,
+  disabled,
+  hasAudio,
+  hideVolume = false,
+}: {
+  draft: Draft
+  options: Options
+  onChange: (patch: Partial<Draft>) => void
+  disabled: boolean
+  hasAudio: boolean
+  hideVolume?: boolean
+}) {
+  const { dub, voice, volume } = draft
+  const patch = (p: Partial<DubSettings>) => onChange({ dub: { ...dub, ...p } })
+  function choose(purpose: DubPurpose, id: string) {
+    if (purpose === 'speech.synthesize')
+      onChange({ voice: { enabled: true, profileKey: id || null, voice: null, parameters: {} } })
+    else if (purpose === 'speech.vad') patch({ vadProfile: id || null })
+    else patch({ separationProfile: id || null })
+  }
+  return (
+    <>
+      <div className={styles.extractForm}>
+        {hasAudio && !hideVolume && (
+          <label className={styles.field}>
+            背景音量（%）
+            <input
+              className={styles.input}
+              type="number"
+              min={0}
+              max={100}
+              value={volume}
+              disabled={disabled}
+              onChange={(e) =>
+                onChange({ volume: Math.min(100, Math.max(0, Math.round(Number(e.target.value)))) })
+              }
+            />
+          </label>
+        )}
+        {hasAudio && volume > 0 && (
+          <>
+            <label className={styles.field}>
+              混音方式
+              <select
+                className={styles.select}
+                value={dub.mode}
+                disabled={disabled}
+                onChange={(e) => patch({ mode: e.target.value === 'separate' ? 'separate' : 'compatible' })}
+              >
+                <option value="compatible">原版兼容 · 压低原片人声</option>
+                <option value="separate">分离人声 · 只留背景</option>
+              </select>
+            </label>
+            {dub.mode === 'separate' && (
+              <label className={styles.field}>
+                分离场景
+                <select
+                  className={styles.select}
+                  value={dub.scene}
+                  disabled={disabled}
+                  onChange={(e) => patch({ scene: e.target.value as DubSettings['scene'] })}
+                >
+                  {Object.entries({
+                    Audio: '通用',
+                    Narrate: '口播',
+                    Music: '音乐',
+                    Drama: '短剧',
+                    Game: '游戏',
+                  }).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </>
+        )}
+        <label className={styles.field}>
+          <span>
+            <input
+              type="checkbox"
+              checked={voice.enabled}
+              disabled={disabled}
+              onChange={(e) =>
+                onChange({
+                  voice: { enabled: e.target.checked, voice: null, profileKey: null, parameters: {} },
+                })
+              }
+            />{' '}
+            自动旁白
+          </span>
+        </label>
+        {hasAudio && options.count > 0 && (
+          <label className={styles.field}>
+            <span>
+              <input
+                type="checkbox"
+                disabled={disabled}
+                checked={dub.align}
+                onChange={(e) => patch({ align: e.target.checked })}
+              />{' '}
+              对齐原片节奏
+            </span>
+          </label>
+        )}
+      </div>
+      {options.required.length > 0 && (
+        <div className={styles.extractForm}>
+          {options.required.map(([purpose, id]) => (
+            <label key={purpose} className={styles.field}>
+              {labels[purpose]}
+              <select
+                className={styles.select}
+                disabled={disabled}
+                value={id ?? ''}
+                onChange={(e) => choose(purpose, e.target.value)}
+              >
+                <option value="">请选择</option>
+                {options.profiles[purpose]?.map((p) => (
+                  <option key={p.profileKey} value={p.profileKey}>
+                    {p.displayName} · v{p.configVersion}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {options.count > 0 && (
+            <label className={styles.field}>
+              授权音色
+              {options.voices ? (
+                <select
+                  className={styles.select}
+                  disabled={disabled}
+                  value={voice.voice ?? ''}
+                  onChange={(e) => onChange({ voice: { ...voice, voice: e.target.value || null } })}
+                >
+                  <option value="">请选择</option>
+                  {options.voices.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  className={styles.input}
+                  disabled={disabled || !voice.profileKey}
+                  placeholder="已授权音色名称"
+                  value={voice.voice ?? ''}
+                  onChange={(e) => onChange({ voice: { ...voice, voice: e.target.value || null } })}
+                />
+              )}
+            </label>
+          )}
+          <button type="button" className={styles.button} disabled={disabled} onClick={options.retry}>
+            刷新目录
+          </button>
+        </div>
+      )}
+      <p className={styles.hint}>
+        {!hasAudio
+          ? '原片无音轨。'
+          : !volume
+            ? '只用新配音。'
+            : dub.mode === 'compatible'
+              ? '压低人声时也会压低背景，可能残留原话。'
+              : '分离失败会停止，需手动改选兼容混音。'}{' '}
+        实录优先并保持原速，超出镜头时长需缩短。自动旁白仅补未录音的镜头。
+      </p>
+      <p className={styles.muted}>预览与导出均按已保存版本执行。{feeMessage(options.fees)}</p>
+      {options.issues.length > 0 && (
+        <p className={styles.errorText} role="status">
+          {options.issues.join(' ')}
+        </p>
+      )}
+    </>
+  )
+}

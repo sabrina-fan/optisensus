@@ -1,5 +1,6 @@
 'use client'
 
+import { RemakeAudio } from './RemakeAudio.tsx'
 import { useState } from 'react'
 import { RemakeReplicaAnalysis } from './RemakeReplicaAnalysis.tsx'
 import { RemakeReplicaRuns } from './RemakeReplicaRuns.tsx'
@@ -106,23 +107,34 @@ function ReplicaDetailBody({
   canWrite: boolean
 }) {
   if (!state.detail) return null
+  const shotsDirty = state.draftShots.some((shot, i) => shot !== state.detail?.version.snapshot.shots[i])
+  const editing = state.sound.dirty || state.busy !== null
   return (
     <>
       <RemakeReplicaAnalysis
         detail={state.detail}
-        canWrite={canWrite}
+        canWrite={canWrite && !state.sound.dirty}
         busy={state.busy}
         onReconcile={() => void state.runAnalysisAction('reconcile')}
         onCancel={() => void state.runAnalysisAction('cancel')}
       />
       <RemakeReplicaShots
         shots={state.draftShots}
-        canWrite={canWrite}
+        canWrite={canWrite && !state.sound.dirty}
         busy={state.busy}
         onChange={state.updateShotDraft}
         onSave={(index) => void state.saveShotChanges(index)}
         onReplaceFile={(index, file) => void state.replaceShotFile(index, file)}
         onReview={(index, status, note) => void state.reviewShot(index, status, note)}
+      />
+      {shotsDirty && <p className={styles.hint}>请先保存分镜修改，再编辑声音。</p>}
+      <RemakeAudio
+        scope={state.scope}
+        form={state.sound}
+        detail={state.detail}
+        disabled={!canWrite || state.busy !== null || shotsDirty}
+        onBusy={state.setUploading}
+        onSave={(p) => void state.saveAudio(p)}
       />
       <RemakeReplicaRuns
         engines={state.engines}
@@ -133,6 +145,7 @@ function ReplicaDetailBody({
         onSelectRun={state.setSelectedRunId}
         grant={state.grant}
         canWrite={canWrite}
+        blockRender={editing || state.sound.invalid}
         busy={state.busy}
         onPreview={() => void state.triggerRun('preview')}
         onExport={() => void state.triggerRun('export')}
@@ -143,9 +156,11 @@ function ReplicaDetailBody({
 }
 
 function PlanSelector({
+  disabled,
   plans,
   onSelect,
 }: {
+  disabled: boolean
   plans: ReturnType<typeof useRemakeReplica>['plans']
   onSelect: (planId: string) => void
 }) {
@@ -155,6 +170,7 @@ function PlanSelector({
       {plans.map((item) => (
         <button
           key={item.planId}
+          disabled={disabled}
           type="button"
           className={styles.button}
           onClick={() => onSelect(item.planId)}
@@ -167,6 +183,14 @@ function PlanSelector({
 }
 
 export function RemakeReplicaPanel(props: ReplicaProps) {
+  return (
+    <ReplicaSession
+      key={JSON.stringify([props.workspaceId, props.projectId, props.reference?.id])}
+      {...props}
+    />
+  )
+}
+function ReplicaSession(props: ReplicaProps) {
   const state = useRemakeReplica(props)
   if (!props.reference) {
     return (
@@ -195,7 +219,7 @@ export function RemakeReplicaPanel(props: ReplicaProps) {
       </div>
       <CreatePlanForm
         defaultName={`${props.reference.fileName} 复刻`}
-        disabled={!props.canWrite || state.busy !== null}
+        disabled={!props.canWrite || state.busy !== null || state.sound.dirty}
         onSubmit={(form) => void state.createPlan(form)}
       />
       <p
@@ -206,7 +230,11 @@ export function RemakeReplicaPanel(props: ReplicaProps) {
       >
         {state.status.message || '准备就绪'}
       </p>
-      <PlanSelector plans={state.plans} onSelect={(planId) => void state.selectPlan(planId)} />
+      <PlanSelector
+        disabled={!!state.busy || state.sound.dirty}
+        plans={state.plans}
+        onSelect={(planId) => void state.selectPlan(planId)}
+      />
       <ReplicaDetailBody state={state} canWrite={props.canWrite} />
     </section>
   )

@@ -1,3 +1,4 @@
+import { dubSettings, voiceOf } from '../popost/policy.ts'
 import { POPOST_ENGINES } from '../popost/license.ts'
 import type { PopostEngineId } from '../popost/types.ts'
 import { RemakePlanError } from './errors.ts'
@@ -279,6 +280,25 @@ function shotPatchOf(value: unknown): RemakeShotPatch {
 }
 
 function audioOf(value: unknown): RemakeAudioConfig {
+  if (isRecord(value) && value.sound === 'dub') {
+    const r = recordOf(value, ['sound', 'volume', 'dub', 'voice', 'recordings'], ['volume', 'dub', 'voice'])
+    const recordings = r.recordings === undefined ? [] : r.recordings
+    if (!Array.isArray(recordings) || recordings.length > 5400) invalid()
+    try {
+      const dub = dubSettings(r.dub)
+      const volume = intIn(r.volume, 0, 100, '音量')
+      if (volume > 0 && dub.mode === 'separate' && !dub.separationProfile) invalid()
+      return {
+        sound: 'dub',
+        volume,
+        dub,
+        voice: voiceOf(r.voice),
+        recordings: recordings.map((id: unknown) => (id === null ? null : idOf(id))),
+      }
+    } catch {
+      invalid('换配音配置无效')
+    }
+  }
   const record = recordOf(value, ['sound', 'volume'], ['sound', 'volume'])
   return {
     sound: enumOf(record.sound, ['original', 'silent'] as const, '音轨模式'),

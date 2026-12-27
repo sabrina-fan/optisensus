@@ -95,7 +95,7 @@ export async function patchRemakePlan(
   input: {
     expectedVersion: number
     name?: string
-    audio?: { sound: 'original' | 'silent'; volume: number }
+    audio?: RemakePlanDetail['version']['snapshot']['audio']
     shots?: {
       index: number
       replacement?: RemakePlanShotReplacement | null

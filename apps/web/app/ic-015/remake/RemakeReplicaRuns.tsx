@@ -1,5 +1,6 @@
 'use client'
 
+import { timingSummary } from '../../../lib/ic-dub.ts'
 import type {
   RemakeDownloadGrant,
   RemakePlanDetail,
@@ -179,6 +180,21 @@ function RunOutcome({
         <div className={styles.basisBox} data-testid="replica-review-report">
           <h4>成片核对报告</h4>
           <p className={styles.muted}>{formatReviewSummary(review)}</p>
+          {review.dubbing && (
+            <>
+              <p className={styles.muted}>{timingSummary(null, review.dubbing.analysis)}</p>
+              {review.dubbing.scenes.map((audio, i) => (
+                <p className={styles.muted} key={i}>
+                  第 {i + 1} 镜 · {timingSummary(audio, null) || '未配音'}
+                </p>
+              ))}
+              {review.notes.map((note, i) => (
+                <p className={styles.hint} key={i}>
+                  {note}
+                </p>
+              ))}
+            </>
+          )}
         </div>
       ) : null}
       {grant ? (
@@ -194,6 +210,7 @@ export function RemakeReplicaRuns(props: {
   engines: readonly RemakePlanEngine[]
   selectedEngine: 'self' | 'internal-popost'
   onSelectEngine: (engine: 'self' | 'internal-popost') => void
+  blockRender: boolean
   detail: RemakePlanDetail
   selectedRunId: string | null
   onSelectRun: (runId: string) => void
@@ -212,7 +229,7 @@ export function RemakeReplicaRuns(props: {
         engines={props.engines}
         selectedEngine={props.selectedEngine}
         onSelectEngine={props.onSelectEngine}
-        disabled={!props.canWrite || props.busy !== null}
+        disabled={!props.canWrite || props.busy !== null || props.blockRender}
         onPreview={props.onPreview}
         onExport={props.onExport}
       />

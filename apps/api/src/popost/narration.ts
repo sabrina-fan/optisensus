@@ -48,3 +48,29 @@ export function assertTotalFrames(frames: number): void {
     throw new PopostError('POPOST_NARRATION_TOO_LONG', '配音后的成片超过 180 秒，请拆成两条制作')
   }
 }
+
+export function referenceTiming(
+  start: number,
+  seconds: number,
+  speech: number,
+  coverage: readonly import('./dub-gateway.ts').Interval[],
+) {
+  const hits = coverage.filter((span) => span.endMs > start * 1000 && span.startMs < (start + seconds) * 1000)
+  const delay = hits.length
+    ? Math.max(0, Math.min(hits[0]!.startMs / 1000 - start, seconds - speech / 1.32 - 0.055))
+    : 0
+  const end = hits.at(-1)
+  const slot = end ? Math.min(seconds, end.endMs / 1000 - start) : seconds
+  const rate = Math.max(1, Math.min(1.36, (speech + 0.025) / Math.max(0.05, slot - delay - 0.045)))
+  return { rate: Number(rate.toFixed(5)), delayMs: Math.round(delay * 1000) }
+}
+
+export function fixedSeconds(seconds: number, spoken: number, index: number) {
+  assertSpokenLimit(spoken, index)
+  if (spoken > seconds + 0.005)
+    throw new PopostError(
+      'POPOST_NARRATION_TOO_LONG',
+      `第 ${index + 1} 镜配音需要 ${spoken.toFixed(3)} 秒，超过原片 ${seconds.toFixed(3)} 秒，请缩短旁白或更换录音`,
+    )
+  return seconds
+}

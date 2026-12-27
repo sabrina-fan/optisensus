@@ -64,6 +64,7 @@ function ProjectButton({
       <button
         type="button"
         className={active ? styles.projectItemActive : styles.projectItem}
+        disabled={controller.state.busy}
         data-testid="popost-project-item"
         data-popost-id={project.popostId}
         data-active={String(active)}

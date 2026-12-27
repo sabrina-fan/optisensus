@@ -1,3 +1,4 @@
+import { confirmPopost } from '../../../../../../lib/ic-dub.ts'
 import type { Dispatch, SetStateAction } from 'react'
 import {
   createPopostDownloadGrant,
@@ -232,21 +233,43 @@ function sceneAction(core: PopostWorkspaceCore, mutate: (spec: PopostSpec) => Po
 }
 
 export function createPopostActions(core: PopostWorkspaceCore) {
+  function confirmVersion(version?: number) {
+    const spec = core.state.detail?.version.spec
+    if (!spec) return false
+    if (version !== undefined && version !== core.state.detail?.version.version)
+      return window.confirm('重试历史版本可能产生检测、分离和旁白费用，确认继续？')
+    return confirmPopost(spec)
+  }
   return {
     openProject: (popostId: string) => openProjectAction(core, popostId),
     createProject: () => createProjectAction(core),
     saveProject: () => saveProjectAction(core),
     refreshDetail: () => refreshDetailAction(core),
-    createPreview: () => createPreviewAction(core),
-    createRender: () => createRenderAction(core),
-    retryRender: (renderId: string) => retryRenderAction(core, renderId),
+    createPreview: () => (confirmVersion() ? createPreviewAction(core) : Promise.resolve(false)),
+    createRender: () => (confirmVersion() ? createRenderAction(core) : Promise.resolve(false)),
+    retryRender: (renderId: string) =>
+      confirmVersion(core.state.detail?.renders.find((r) => r.renderId === renderId)?.version)
+        ? retryRenderAction(core, renderId)
+        : Promise.resolve(false),
     requestGrant: (renderId: string) => requestGrantAction(core, renderId),
     selectEngine: (engine: PopostEngineId) => core.setState((current) => ({ ...current, engine })),
     selectRender: (renderId: string) =>
       core.setState((current) => ({ ...current, inspectRenderId: renderId })),
     renameProject: (name: string) =>
       core.setState((current) => ({ ...current, draft: { ...current.draft, name } })),
-    updateSpec: (patch: Partial<PopostSpec>) => sceneAction(core, (spec) => ({ ...spec, ...patch })),
+    updateDub: (dub: PopostSpec['dub']) =>
+      sceneAction(core, (spec) => {
+        const next = { ...spec }
+        if (dub) next.dub = dub
+        else delete next.dub
+        return next
+      }),
+    updateSpec: (patch: Partial<PopostSpec>) =>
+      sceneAction(core, (spec) => {
+        const next = { ...spec, ...patch }
+        if (next.format === 'graphic') delete next.dub
+        return next
+      }),
     updateVoice: (patch: Partial<PopostVoice>) =>
       sceneAction(core, (spec) => ({ ...spec, voice: { ...spec.voice, ...patch } })),
     updateScene: (index: number, patch: Partial<PopostScene>) =>

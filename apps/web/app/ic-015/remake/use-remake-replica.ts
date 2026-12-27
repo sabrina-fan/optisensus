@@ -1,8 +1,10 @@
 'use client'
 
+import { useRemakeAudio, type SoundPatch } from './RemakeAudio.tsx'
 import { useCallback, useEffect, useState } from 'react'
 import {
   getRemakePlan,
+  patchRemakePlan,
   listRemakeEngines,
   listRemakePlans,
   requestRemakeGrant,
@@ -45,12 +47,18 @@ function useReplicaState(props: ReplicaProps) {
   const [busy, setBusy] = useState<string | null>(null)
   const [status, setStatus] = useState<StatusLine>(IDLE_STATUS)
 
-  const syncDetail = useCallback((next: RemakePlanDetail) => {
-    setDetail(next)
-    setDraftShots(next.version.snapshot.shots)
-    setPlans((prev) => [next.plan, ...prev.filter((item) => item.planId !== next.plan.planId)])
-    if (next.runs.length > 0) setSelectedRunId((curr) => curr ?? next.runs[0]!.runId)
-  }, [])
+  const sound = useRemakeAudio(props.workspaceId, detail)
+  const resetSound = sound.reset
+  const syncDetail = useCallback(
+    (next: RemakePlanDetail) => {
+      resetSound()
+      setDetail(next)
+      setDraftShots(next.version.snapshot.shots)
+      setPlans((prev) => [next.plan, ...prev.filter((item) => item.planId !== next.plan.planId)])
+      if (next.runs.length > 0) setSelectedRunId((curr) => curr ?? next.runs[0]!.runId)
+    },
+    [resetSound],
+  )
 
   const reset = useCallback(() => {
     setPlans([])
@@ -62,6 +70,7 @@ function useReplicaState(props: ReplicaProps) {
 
   return {
     ...props,
+    sound,
     engines,
     setEngines,
     selectedEngine,
@@ -266,6 +275,7 @@ function useRunHandlers(ctx: ReplicaCtx) {
   const triggerRun = useCallback(
     async (kind: 'preview' | 'export') => {
       if (!ctx.detail) return
+      if (!ctx.sound.confirmRun()) return
       ctx.setBusy(kind)
       ctx.setStatus({
         state: 'loading',
@@ -295,6 +305,15 @@ function useRunHandlers(ctx: ReplicaCtx) {
   const runAction = useCallback(
     async (runId: string, action: 'cancel' | 'recover' | 'grant') => {
       if (!ctx.detail) return
+      if (action === 'recover') {
+        const old = ctx.detail.runs.find((r) => r.runId === runId)
+        if (
+          old?.version === ctx.detail.version.version
+            ? !ctx.sound.confirmRun()
+            : !window.confirm('恢复历史版本可能产生检测、分离和旁白费用，确认继续？')
+        )
+          return
+      }
       ctx.setBusy(`${action}-${runId}`)
       if (action === 'grant') {
         const res = await requestRemakeGrant(ctx.workspaceId, ctx.projectId, ctx.detail.plan.planId, runId)
@@ -323,6 +342,25 @@ export function useRemakeReplica(props: ReplicaProps) {
   const ctx = useReplicaState(props)
   const loadAll = useReplicaLoader(ctx)
   return {
+    scope: { workspaceId: props.workspaceId, projectId: props.projectId },
+    sound: ctx.sound,
+    setUploading: (busy: boolean) => ctx.setBusy(busy ? 'upload-audio' : null),
+    async saveAudio(input: SoundPatch) {
+      if (!ctx.detail || !props.canWrite || ctx.busy) return
+      ctx.setBusy('audio')
+      const res = await patchRemakePlan(props.workspaceId, props.projectId, ctx.detail.plan.planId, {
+        ...input,
+        expectedVersion: ctx.detail.version.version,
+      })
+      ctx.setBusy(null)
+      if (!res.ok) return failOf(ctx, res.error)
+      ctx.syncDetail(res.value)
+      ctx.setGrant(null)
+      ctx.setStatus({
+        state: 'success',
+        message: '声音设置已保存为 v' + res.value.version.version + '，可预览或导出。',
+      })
+    },
     engines: ctx.engines,
     selectedEngine: ctx.selectedEngine,
     setSelectedEngine: ctx.setSelectedEngine,

@@ -1,3 +1,8 @@
+import { PopostSpeechService } from '../popost/speech.service.ts'
+import { planVoiceScenes } from '../popost/voice-plan.ts'
+import type { SpeechOrders } from '../popost/speech-orders.ts'
+import type { RemakePlanHttpScope } from './types.ts'
+import { compareDubTiming } from './voice-audit.ts'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -26,12 +31,14 @@ const RENDER_BUDGET_MS = 115_000
 const TOOL_VERSION_TIMEOUT_MS = 10_000
 
 export type ReplicaRenderJob = {
+  readonly scope: RemakePlanHttpScope
   readonly runId: string
   readonly kind: RemakeRunKind
   readonly engine: PopostEngineId
   readonly snapshot: RemakePlanSnapshot
   readonly snapshotDigest: string
   readonly planDigest: string
+  readonly speechEvidence: import('./types.ts').RemakeSpeechAnalysisSnapshot | null
   readonly voiceAudit: RemakeVoiceAudit | null
   readonly actor: { readonly ownerNamespace: string; readonly userId: string }
   readonly signal?: AbortSignal
@@ -280,7 +287,57 @@ function assertRenderedFrames(job: ReplicaRenderJob, probed: ProbedMedia): numbe
 
 @Injectable()
 export class RemakePlanRenderer {
-  constructor(@Inject(RemakePlanPlatformService) private readonly platform: RemakePlanPlatformService) {}
+  constructor(
+    @Inject(RemakePlanPlatformService) private readonly platform: RemakePlanPlatformService,
+    @Inject(PopostSpeechService) private readonly speech: PopostSpeechService,
+  ) {}
+
+  private async dub(
+    job: ReplicaRenderJob,
+    workDir: string,
+    reference: NonNullable<import('../popost/voice-plan.ts').VoicePlanInput['reference']>,
+    ctx: import('../popost/media-run.ts').MediaContext,
+  ) {
+    const { snapshot, scope } = job
+    const { audio } = snapshot
+    if (audio.sound !== 'dub') return
+    if (audio.recordings.length > snapshot.shots.length)
+      throw new RemakePlanError('REMAKE_PLAN_RENDER_FAILED', '配音数量超过镜头数')
+    const spec: PopostSpec = {
+      ...popostSpecAdapter(snapshot),
+      voice: audio.voice,
+      dub: { ...audio.dub, volume: audio.volume, sourceVersionId: snapshot.sourceVersionId },
+      scenes: snapshot.shots.map((s, i) => ({
+        heading: s.heading,
+        body: s.body,
+        narration: null,
+        seconds: s.frames / 30,
+        visualVersionId: null,
+        audioVersionId: audio.recordings[i] ?? null,
+      })),
+    }
+    const orders = new Map<number, ReturnType<SpeechOrders['find']>>()
+    return planVoiceScenes({
+      reference,
+      spec,
+      scope,
+      ctx,
+      workDir,
+      assetsDir: workDir,
+      platform: this.platform.assets,
+      speech: this.speech,
+      caller: this.platform.assets.callerOf(job.actor),
+      snapshotDigest: job.snapshotDigest,
+      orders: {
+        find: (index) => orders.get(index),
+        async save(index, order) {
+          if (order) orders.set(index, order)
+          else orders.delete(index)
+        },
+      },
+      ...(job.signal ? { signal: job.signal } : {}),
+    })
+  }
 
   private runtimeOf(scratch: SandboxScratch) {
     const tools = resolveTools(undefined)
@@ -334,7 +391,7 @@ export class RemakePlanRenderer {
       await writeFile(path, rep.bytes)
       replacementFiles.set(shot.index, path)
     }
-    return { normalized, replacementFiles }
+    return { normalized, replacementFiles, reference: { path: rawRefPath, version: sourceDownload.version } }
   }
 
   private async executePipeline(
@@ -350,7 +407,9 @@ export class RemakePlanRenderer {
       runtime.ctx.job,
     )
     const prepared = await this.prepareInputs(job, scratch, runtime.ctx)
+    const dub = await this.dub(job, scratch.workDir, prepared.reference, runtime.ctx)
     const encoded = await renderReplicaMovie({
+      ...(dub ? { voices: dub.scenes } : {}),
       snapshot: job.snapshot,
       sourceVideoPath: prepared.normalized.path,
       hasSourceAudio: prepared.normalized.hasAudio,
@@ -372,7 +431,7 @@ export class RemakePlanRenderer {
       ctx: runtime.ctx,
     })
     const movieHash = sha256Hex(await readFile(encoded.moviePath))
-    const review = buildReviewReport({
+    const baseReview = buildReviewReport({
       snapshot: job.snapshot,
       movieHash,
       outputFrames,
@@ -381,6 +440,24 @@ export class RemakePlanRenderer {
       timing: audit.timing,
       voiceAudit: job.voiceAudit,
     })
+    const analysis = dub?.scenes[0]?.dub?.audit
+    const evidence = job.speechEvidence?.status === 'succeeded' ? job.speechEvidence : null
+    const comparison =
+      analysis?.vad && evidence
+        ? compareDubTiming(analysis.vad.coverage, evidence.localVoice, evidence.silence)
+        : null
+    const review =
+      analysis && dub
+        ? {
+            ...baseReview,
+            dubbing: { analysis, comparison, scenes: dub.scenes.map((s) => s.audio) },
+            notes: [
+              ...baseReview.notes,
+              ...(comparison?.coveredPauses?.length ? ['人声检测覆盖停顿，请复核旁白节奏。'] : []),
+              ...(comparison?.possibleMisses?.length ? ['短句可能漏检，请复核原声。'] : []),
+            ],
+          }
+        : baseReview
     return job.kind === 'preview'
       ? previewOutcome({ job, access, pages: encoded.pages, review, toolVersions })
       : exportOutcome({

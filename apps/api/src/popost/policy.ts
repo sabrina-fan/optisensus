@@ -1,6 +1,7 @@
 import { PopostError } from './errors.ts'
 import { POPOST_ENGINES } from './license.ts'
 import type {
+  DubSettings,
   PopostEngineId,
   PopostFormat,
   PopostScene,
@@ -190,7 +191,7 @@ function enabledVoiceOf(
   return { enabled: true, voice: record.voice, profileKey: record.profileKey, parameters }
 }
 
-function voiceOf(value: unknown): PopostVoiceSettings {
+export function voiceOf(value: unknown): PopostVoiceSettings {
   const record = recordOf(value, ['enabled', 'voice', 'profileKey', 'parameters'], ['enabled'])
   if (typeof record.enabled !== 'boolean') invalid('voice.enabled 必须为布尔值')
   const parameters = parametersOf(record.parameters)
@@ -236,10 +237,37 @@ function scenesOf(value: unknown): PopostScene[] {
   return value.map(sceneOf)
 }
 
+export function dubSettings(value: unknown): DubSettings {
+  const r = recordOf(value, ['mode', 'scene', 'align', 'vadProfile', 'separationProfile'], [])
+  const mode = r.mode === undefined ? 'compatible' : r.mode
+  const scene = r.scene === undefined ? 'Audio' : r.scene
+  const align = r.align === undefined ? false : r.align
+  if (mode !== 'compatible' && mode !== 'separate') invalid()
+  if (scene !== 'Audio' && scene !== 'Music' && scene !== 'Drama' && scene !== 'Game' && scene !== 'Narrate')
+    invalid()
+  if (typeof align !== 'boolean') invalid()
+  return {
+    mode,
+    scene,
+    align,
+    vadProfile: nullableKey(r.vadProfile),
+    separationProfile: nullableKey(r.separationProfile),
+  }
+}
+
+function dubOf(value: unknown, format: PopostFormat) {
+  if (format !== 'video' || !isRecord(value)) invalid()
+  const { sourceVersionId, volume, ...settings } = value
+  if (typeof volume !== 'number' || !Number.isInteger(volume) || volume < 0 || volume > 100) invalid()
+  const dub = dubSettings(settings)
+  if (volume > 0 && dub.mode === 'separate' && !dub.separationProfile) invalid('请选择人声分离配置')
+  return { ...dub, sourceVersionId: keyOf(sourceVersionId), volume }
+}
+
 function parseSpec(value: unknown): PopostSpec {
   const record = recordOf(
     value,
-    ['format', 'width', 'height', 'fps', 'style', 'fontFamily', 'script', 'voice', 'scenes'],
+    ['format', 'width', 'height', 'fps', 'style', 'fontFamily', 'script', 'voice', 'scenes', 'dub'],
     ['scenes', 'voice'],
   )
   const format = formatOf(record.format)
@@ -258,6 +286,7 @@ function parseSpec(value: unknown): PopostSpec {
     fontFamily: fontOf(record.fontFamily),
     script: scriptOf(record.script),
     voice: voiceOf(record.voice),
+    ...(record.dub === undefined ? {} : { dub: dubOf(record.dub, format) }),
     scenes: scenesOf(record.scenes),
   }
 }
