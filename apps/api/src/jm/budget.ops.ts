@@ -5,7 +5,7 @@ import {
   resolvePricingRuleForProfile,
   segmentGenerationProfile,
   sha256Hex,
-  taskCommittedAmount,
+  taskBudgetUsed,
 } from './budget-estimate.ts'
 import {
   loadBudgetDetail,
@@ -49,7 +49,7 @@ export async function updateTaskBudgetCap(
     if (task.version !== input.expectedVersion) {
       throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
     }
-    const committed = taskCommittedAmount(task.budgetRequests)
+    const committed = taskBudgetUsed(task)
     if (input.budget < Math.max(1, committed)) {
       throw new JmError(
         'JM_BUDGET_INVALID',
@@ -106,7 +106,7 @@ async function prepareFreshReserve(
     throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '分段时长或参数已变化，报价已失效，请重新核价后预留')
   }
   const estimatedAmount = rule.ratePerSecond * durationSec
-  const committed = taskCommittedAmount(task.budgetRequests)
+  const committed = taskBudgetUsed(task)
   if (committed + estimatedAmount > task.budget) {
     throw new JmError(
       'JM_TASK_BUDGET_EXCEEDED',

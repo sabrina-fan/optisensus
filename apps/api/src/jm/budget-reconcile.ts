@@ -46,12 +46,13 @@ export function computeTotals(
   reconciliation: JmBudgetReconciliation,
   taskBudget: number,
   account: BudgetAccountSnapshot | null,
+  taskUsed: number,
 ) {
   const unknown = rows.some((row) => row.remaining_estimate_amount === null)
   const remaining = unknown ? null : rows.reduce((sum, row) => sum + (row.remaining_estimate_amount ?? 0), 0)
   const reserved = reconciliation.task_reserved_total
   const actual = reconciliation.task_net_total
-  const estimated = remaining === null ? null : actual + reserved + remaining
+  const estimated = remaining === null ? null : taskUsed + remaining
   const taskShortfall = estimated === null ? null : Math.max(0, estimated - taskBudget)
   const accountShortfall =
     remaining === null
