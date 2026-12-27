@@ -40,6 +40,7 @@ import {
 import { replaceDraftState } from './book-studio-draft-rules.js'
 import { timelineFor } from './book-studio-voice.js'
 import { cachedFilm, type CachedFilm } from './book-studio-film-cache.js'
+import type { BookTranscriptionMode } from './book-transcription-policy.js'
 
 export async function lockCore(
   runtime: BookStudioRuntime,
@@ -47,11 +48,12 @@ export async function lockCore(
   scope: ServiceScope,
   loaded: LoadedStudio,
   draftId: string,
+  mode: BookTranscriptionMode,
 ): Promise<LoadedStudio> {
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
   const audio = lockableAudio(draft)
-  const timeline = await timelineFor({ runtime, store, scope, loaded, draft, audio })
+  const timeline = await timelineFor({ runtime, store, scope, loaded, draft, audio, mode })
   const now = new Date()
   const updated = buildLockedDraft(draft, audio, timeline, now)
   const state = replaceDraftState(loaded.state, index, updated)
@@ -76,7 +78,7 @@ export async function lockDraftOperation(
     runtime.input(parseStudioEmptyBody(body))
     const store = await runtime.database.store()
     const loaded = await runtime.loaded(store, scope, bookId)
-    const saved = await lockCore(runtime, store, scope, loaded, draftId)
+    const saved = await lockCore(runtime, store, scope, loaded, draftId, 'guided')
     return runtime.respond(scope, saved)
   })
 }
@@ -375,7 +377,7 @@ export async function oneClickDraftOperation(
     runtime.input(parseStudioEmptyBody(body))
     const store = await runtime.database.store()
     let loaded = await runtime.loaded(store, scope, bookId)
-    loaded = await lockCore(runtime, store, scope, loaded, draftId)
+    loaded = await lockCore(runtime, store, scope, loaded, draftId, 'auto')
     loaded = await layoutsCore(runtime, store, scope, loaded, { draftId })
     const index = runtime.draftIndex(loaded.state, draftId)
     loaded = await approveCore(runtime, store, scope, loaded, {

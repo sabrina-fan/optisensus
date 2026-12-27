@@ -305,7 +305,15 @@ async function prepareFreeRender(ctx: CreationContext, run: CreationRunRecord): 
   let stage = 'lock'
   try {
     const audio = lockableAudio(source)
-    const timeline = await timelineFor({ runtime, store, scope, loaded: current, draft: source, audio })
+    const timeline = await timelineFor({
+      runtime,
+      store,
+      scope,
+      loaded: current,
+      draft: source,
+      audio,
+      mode: 'auto',
+    })
     // Keep the existing approval intact until this creation succeeds.
     const draft = buildLockedDraft(source, audio, timeline, new Date())
     stage = 'audio'

@@ -1,27 +1,28 @@
 import { BookError } from './books/errors.js'
+import { bookTranscriptionParameters, type BookTranscriptionPolicy } from './book-transcription-policy.js'
 import type { ModelCapabilityView } from './mp-005-views.js'
-import { validateSelectionParameters, type ModelSelectionInput } from './model-selection.js'
+import type { ModelSelectionInput } from './model-selection.js'
 import type { SpeechSubmitInput } from './mp-006-contract.js'
 
 function bookSpeechModel(
   profile: ModelCapabilityView,
   defaults: Record<string, unknown>,
-): SpeechSubmitInput['model'] {
-  const fields = profile.parameters
-  const parameters = validateSelectionParameters(profile, {
-    ...(fields.language ? { language: 'zh' } : {}),
-    ...(fields.punctuation ? { punctuation: true } : {}),
-    ...defaults,
-  })
+  policy: BookTranscriptionPolicy,
+): { model: SpeechSubmitInput['model']; vocabulary: string | null } {
+  const mapped = bookTranscriptionParameters(profile, defaults, policy)
   if (
-    !parameters ||
-    Object.entries(fields).some(
-      ([name, field]) => field.required && field.default === undefined && !Object.hasOwn(parameters, name),
+    mapped === undefined ||
+    Object.entries(profile.parameters).some(
+      ([name, field]) =>
+        field.required && field.default === undefined && !Object.hasOwn(mapped.parameters, name),
     )
   ) {
     throw new BookError('BOOK_SPEECH_FAILED', '配音转写档案参数不兼容。')
   }
-  return { purpose: profile.purpose, profileKey: profile.profileKey, parameters }
+  return {
+    model: { purpose: profile.purpose, profileKey: profile.profileKey, parameters: mapped.parameters },
+    vocabulary: mapped.vocabulary,
+  }
 }
 
 function expired(profile: ModelCapabilityView, nowMs: number): boolean {
@@ -41,6 +42,7 @@ function unavailable(profile: ModelCapabilityView, nowMs: number): boolean {
 export function requireTranscriptionCapability(
   profiles: readonly ModelCapabilityView[],
   selection: ModelSelectionInput | undefined,
+  policy: BookTranscriptionPolicy,
   nowMs = Date.now(),
 ) {
   const speech = profiles.filter((entry) => entry.purpose === 'speech.transcribe')
@@ -52,5 +54,5 @@ export function requireTranscriptionCapability(
   if (profile === undefined || unavailable(profile, nowMs)) {
     throw new BookError('BOOK_SPEECH_FAILED', '配音对齐失败，请稍后重试。')
   }
-  return { capability: profile, model: bookSpeechModel(profile, selection?.defaultParameters ?? {}) }
+  return { capability: profile, ...bookSpeechModel(profile, selection?.defaultParameters ?? {}, policy) }
 }
