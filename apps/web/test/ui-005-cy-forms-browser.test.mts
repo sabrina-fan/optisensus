@@ -145,7 +145,13 @@ test('CY-004 多行配稿、同名选择与手稿', async (t) => {
       await toggle(field('model-param-punctuation'))
       await choice.focus()
       await expect(choice).toBeFocused()
+      await expect(field('pairing-model-select')).toHaveAccessibleName('语音转写模型')
+      await expect(field('pairing-status').first()).toContainText('按同名自动配对')
       await shot(page, choice, 'pair-' + tag)
+      assert.doesNotMatch(
+        await field('script-pairing-workspace').innerText(),
+        /choice=|speech\.transcribe|SH-004|MP-006/u,
+      )
       const rename = field('pairing-rename-input').first()
       await rename.focus()
       await shot(page, rename, 'rename-' + tag)
@@ -157,6 +163,7 @@ test('CY-004 多行配稿、同名选择与手稿', async (t) => {
     await expect(field('pairing-paired-script')).toHaveAttribute('data-format', 'md')
     await expect(choice).toBeFocused()
     await expect(choice).toHaveAccessibleName('文案选择 · ' + stem + '.mp4')
+    await expect(field('pairing-status').filter({ hasText: '已选择' })).toContainText('手动指定文案')
     await shot(page, choice, 'selected')
     const manual = field('pairing-draft-panel')
     await manual.getByTestId('pairing-save-manuscript').press('Enter')
@@ -224,6 +231,35 @@ async function seedInput(page: Page, services: ReferenceWebServices) {
   expect(result).toMatchObject({ snapshot: { snapshotId: expect.stringMatching(/.+/u) } })
 }
 
+async function verifySource(page: Page, tag: string) {
+  await expect(page.getByTestId('reference-profile-select')).toHaveAccessibleName('风格提案模型')
+  const source = page.getByTestId('reference-proposal-source')
+  const version = await source.getAttribute('data-version-id')
+  const analysis = await source.getAttribute('data-analysis-id')
+  assert.ok(version && analysis)
+  const visible = await page.getByTestId('reference-workspace').innerText()
+  assert.ok(!visible.includes(version) && !visible.includes(analysis))
+  assert.doesNotMatch(visible, /succeeded|style\.propose/u)
+  const summary = source.locator('summary')
+  await expect(summary).toHaveAccessibleName('核验提案来源')
+  await summary.press('Enter')
+  const expanded = await source.innerText()
+  assert.ok(expanded.includes(version) && expanded.includes(analysis))
+  await shot(page, summary, 'source-' + tag)
+  assert.deepEqual(await audit(page, 'reference-workspace'), { overflow: 0, over: [] })
+  await summary.press('Space')
+  await expect(summary).toBeFocused()
+  assert.ok(!(await source.innerText()).includes(version))
+  const trace = page.getByTestId('reference-trace')
+  await expect(trace).toHaveAttribute('data-status', 'succeeded')
+  const id = await trace.getAttribute('data-invocation-id')
+  assert.ok(id)
+  await trace.locator('summary').press('Enter')
+  assert.ok((await trace.innerText()).includes(id))
+  await expect(trace).toContainText('调用参数{}')
+  await trace.locator('summary').press('Space')
+}
+
 test('CY-005/006 提案长表单、侧栏与审批复选', async (t) => {
   if (!process.env.HYPIT_CHROMIUM_PATH) {
     const previous = process.env.HYPIT_CHROMIUM_PATH
@@ -251,6 +287,7 @@ test('CY-005/006 提案长表单、侧栏与审批复选', async (t) => {
     await expect(byId('reference-proposal-item')).toContainText(title)
     const errors = await matrix(page, 'reference-workspace', async (tag) => {
       await shot(page, byId('reference-activate'), 'activate-' + tag)
+      await verifySource(page, tag)
       const edit = byId('reference-edit-summary')
       await edit.focus()
       await shot(page, edit, 'form-' + tag)
@@ -280,6 +317,7 @@ async function checkApproval(page: Page) {
   await expect(byId('edit-create-button')).toBeEnabled()
   await byId('edit-create-button').press('Enter')
   await expect(byId('edit-candidate')).toHaveCount(3)
+  await expect(byId('edit-current-version')).toContainText('截图确认')
   const reason = '核对每段转场和字幕。\n'.repeat(14)
   await byId('edit-reason-input').fill(reason)
   errors.push(
@@ -295,6 +333,7 @@ async function checkApproval(page: Page) {
       await frames.first().press('Space')
       await expect(byId('edit-confirm-screenshots')).toBeEnabled()
       await shot(page, frames.first(), 'frames-' + tag)
+      await expect(byId('edit-pause-frame-toggle').first()).toHaveAccessibleName('检查点关键帧 · 帧 1')
       await toggle(byId('edit-pause-frame-toggle').first())
       await expect(byId('edit-pause-frame-toggle').last()).toBeDisabled()
       await shot(page, byId('edit-pause-button'), 'pause-' + tag)
@@ -307,6 +346,24 @@ async function checkApproval(page: Page) {
     })),
   )
   await page.setViewportSize({ width: 390, height: 900 })
+  await confirmReplacement(page)
+  errors.push(
+    ...(await matrix(page, 'edit-approvals-workspace', async (tag) => {
+      await expect(byId('edit-sample-video')).toBeVisible()
+      await expect(byId('edit-current-version')).toContainText('样片确认')
+      assert.doesNotMatch(
+        await byId('edit-trace-panel').innerText(),
+        /screenshots|sample|recorded|approved|阶段 flow/u,
+      )
+      await expect(byId('edit-approval-event').filter({ hasText: '已通过' })).toHaveCount(1)
+      await shot(page, byId('edit-approve-sample-button'), 'sample-' + tag)
+    })),
+  )
+  return errors
+}
+
+async function confirmReplacement(page: Page) {
+  const byId = (id: string) => page.getByTestId(id)
   const frames = byId('edit-frame-toggle')
   await frames.nth(2).press('Space')
   await page.keyboard.press('Tab')
@@ -319,11 +376,4 @@ async function checkApproval(page: Page) {
   await expect(byId('edit-locked-summary')).toContainText('#1、#2、#4')
   await page.reload()
   await expect(byId('edit-locked-summary')).toContainText('#1、#2、#4')
-  errors.push(
-    ...(await matrix(page, 'edit-approvals-workspace', async (tag) => {
-      await expect(byId('edit-sample-video')).toBeVisible()
-      await shot(page, byId('edit-approve-sample-button'), 'sample-' + tag)
-    })),
-  )
-  return errors
 }

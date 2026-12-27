@@ -5,6 +5,7 @@ import {
   approvalStatusLabel,
   editModeLabel,
   editSecondsLabel,
+  editStageLabel,
   editStageNameLabel,
   editTimestamp,
   eventActionLabel,
@@ -58,6 +59,13 @@ function ApprovalRecordItem({ record }: { record: EditApprovalRecord }) {
   )
 }
 
+const outcomeLabels: Record<EditApprovalEvent['outcome'], string> = {
+  recorded: '已记录',
+  approved: '已通过',
+  rejected: '已退回',
+  revoked: '已撤销',
+}
+
 function EventItem({ event }: { event: EditApprovalEvent }) {
   return (
     <li
@@ -74,10 +82,11 @@ function EventItem({ event }: { event: EditApprovalEvent }) {
         <strong>
           v{event.flowVersion} · {eventActionLabel(event.action)}
         </strong>
-        <span className={styles.tagMuted}>{event.outcome}</span>
+        <span className={styles.tagMuted}>{outcomeLabels[event.outcome]}</span>
       </div>
       <span className={styles.listMeta}>
-        阶段 {event.stage} · 操作人 {event.actorUserId} · {editTimestamp(event.createdAt)}
+        {event.stage === 'flow' ? '审批流程' : editStageLabel(event.stage)} · 操作人 {event.actorUserId} ·{' '}
+        {editTimestamp(event.createdAt)}
       </span>
       <span className={styles.listMeta}>{eventDetailText(event)}</span>
       {event.reason ? <span className={styles.listMeta}>原因：{event.reason}</span> : null}
@@ -95,15 +104,21 @@ function BindingFacts({ detail }: { detail: EditApprovalDetail }) {
       <div>
         <dt>动画快照</dt>
         <dd>
-          {binding.animationTitle} · {shortEditDigest(binding.animationSnapshotDigest)} · 绑定{' '}
-          {binding.animationSnapshotId}
+          {binding.animationTitle} · {shortEditDigest(binding.animationSnapshotDigest)}
+          <details>
+            <summary>核验动画快照编号</summary>
+            {binding.animationSnapshotId}
+          </details>
         </dd>
       </div>
       <div>
         <dt>风格提案</dt>
         <dd>
-          {binding.proposalTitle} · {editModeLabel(binding.proposalKind)} · 修订 v{binding.proposalRevision} ·{' '}
-          {binding.proposalId}
+          {binding.proposalTitle} · {editModeLabel(binding.proposalKind)} · 修订 v{binding.proposalRevision}
+          <details>
+            <summary>核验提案编号</summary>
+            {binding.proposalId}
+          </details>
         </dd>
       </div>
       <div>

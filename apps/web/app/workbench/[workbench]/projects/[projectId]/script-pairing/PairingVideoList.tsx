@@ -60,7 +60,7 @@ function ChoiceRow({
   const autoName = autoScriptName(video, scripts)
   return (
     <label className={styles.field}>
-      <span>文案选择（同名多份须手动选择，不静默覆盖）</span>
+      <span>文案选择（同名多份时请手动选择）</span>
       <select
         className={styles.select}
         data-testid="pairing-choice-select"
@@ -131,7 +131,13 @@ function PairingSummary({
         data-reason={video.pairing.reason}
       >
         <span className={statusClass}>{pairingStatusText(video, scripts)}</span>
-        <span className={styles.hint}>choice={video.choice}</span>
+        <span className={styles.hint}>
+          {video.choice === 'auto'
+            ? '按同名自动配对'
+            : video.choice === 'script'
+              ? '手动指定文案'
+              : '已关闭自动配对'}
+        </span>
       </p>
       {video.pairing.candidates.length > 0 ? (
         <div
@@ -159,9 +165,9 @@ function VideoMeta({ video }: { video: ScriptPairingVideoView }) {
   return (
     <div className={styles.videoMeta}>
       <span className={styles.fileName}>{video.fileName}</span>
-      <span className={styles.mutedBadge}>同名键：{video.stem}</span>
+      <span className={styles.mutedBadge}>匹配名称：{video.stem}</span>
       <span className={styles.hint}>
-        {video.contentType} · {video.byteSize} B
+        {video.contentType.split('/').at(-1)?.toUpperCase()} · {video.byteSize} 字节
       </span>
     </div>
   )

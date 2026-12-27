@@ -94,12 +94,12 @@ function ProfileHint({ state }: { state: ReferenceWorkspaceController }) {
     <>
       {state.profiles.length === 0 ? (
         <p className={styles.warning} data-testid="reference-no-profiles">
-          暂无可用 style.propose 模型配置，请先在模型设置中启用并发布。
+          暂无可用的风格提案模型，请先在模型设置中启用并发布。
         </p>
       ) : null}
       {state.selectedAnalysis ? (
         <p className={styles.hint} data-testid="reference-analysis-ready">
-          已选分析 {state.selectedAnalysis.analysisId} · {state.selectedAnalysis.frameCount} 张关键帧
+          已提取 {state.selectedAnalysis.frameCount} 张关键帧，可生成风格提案。
         </p>
       ) : (
         <p className={styles.hint}>先分析参考片区间并提取关键帧，再生成风格提案。</p>
@@ -122,7 +122,7 @@ function ProfileField({
   return (
     <div className={styles.fieldGrid}>
       <label className={styles.field}>
-        风格提案模型（统一模型网关）
+        风格提案模型
         <select
           data-testid="reference-profile-select"
           data-profile-key={profileKey}

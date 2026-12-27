@@ -15,7 +15,7 @@ import styles from './script-pairing.module.css'
 export const metadata: Metadata = {
   title: '原片配稿与缺稿转写 · Optisensus',
   description:
-    '多选原片并分别匹配同名 TXT/MD 文案；同名多份待用户选择；缺稿时复用 SH-004 与 MP-006 生成带时间的底稿，校订后重开，缺词级证据标明待核。',
+    '多选原片并分别匹配同名 TXT/MD 文案；同名多份待用户选择；缺稿时可转写原声，校订并保存带时间的底稿。',
 }
 
 export const dynamic = 'force-dynamic'
@@ -164,8 +164,8 @@ function ScriptPairingPageView({
             <h1>原片配稿与缺稿转写</h1>
             <p className="lede">
               项目「{project.name}
-              」：多选原片并匹配同名 TXT/MD 文案，同名多份须由用户选择；缺稿时复用 SH-004 与 MP-006
-              生成带时间的底稿，校订后可重开，缺词级证据标明待核，转写失败仍保留原片和手稿。
+              」：多选原片并匹配同名 TXT/MD
+              文案，同名文案有多份时请手动选择。缺稿时可转写原声，校订后可重开底稿。缺少时间信息的词会标为待核，转写失败仍保留原片和手稿。
             </p>
           </div>
           <a

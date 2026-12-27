@@ -10,7 +10,7 @@ import {
   fetchReferenceOverview,
   referenceErrorText,
 } from '../../../../../../lib/reference-proposal-client.ts'
-import { layoutNameOf, shortReferenceDigest } from '../../../../../../lib/reference-proposal-model.ts'
+import { layoutNameOf } from '../../../../../../lib/reference-proposal-model.ts'
 import type { ReferenceProposalContent } from '../../../../../../lib/reference-proposal-types.ts'
 import type { ReferenceDocumentsController } from './use-reference-documents.ts'
 
@@ -108,7 +108,7 @@ function useProposalGenerator(base: string, docs: ReferenceDocumentsController, 
       return
     }
     if (!profileKey) {
-      patch({ error: '暂无可用风格提案模型配置，请先在模型设置中启用 style.propose 配置。', notice: null })
+      patch({ error: '暂无可用风格提案模型配置，请先在模型设置中启用风格提案模型。', notice: null })
       return
     }
     await run(
@@ -117,7 +117,7 @@ function useProposalGenerator(base: string, docs: ReferenceDocumentsController, 
         const proposal = await createReferenceProposal(base, selectedAnalysis.analysisId, { profileKey })
         const overview = await fetchReferenceOverview(base)
         patch({ overview, selectedProposalId: proposal.proposalId })
-        return `已通过统一模型网关生成风格提案（调用 ${shortReferenceDigest(proposal.invocation.invocationId)}），可编辑后启用。`
+        return '已通过统一模型网关生成风格提案，可编辑后启用。'
       },
       '参考片风格提案生成失败',
     )

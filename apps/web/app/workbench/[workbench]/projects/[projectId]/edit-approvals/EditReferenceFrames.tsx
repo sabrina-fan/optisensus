@@ -6,7 +6,6 @@ import {
   editModeLabel,
   editRationalSeconds,
   editSecondsLabel,
-  shortEditDigest,
 } from '../../../../../../lib/edit-approval-model.ts'
 import type { EditApprovalDetail, EditFrameCandidate } from '../../../../../../lib/edit-approval-types.ts'
 import styles from './edit-approval.module.css'
@@ -76,9 +75,6 @@ function FrameMeta({
       </strong>
       <span>
         区间 {frame.range.startSeconds}–{frame.range.endSeconds} 秒 · {frame.width}×{frame.height}
-      </span>
-      <span title={frame.sha256}>
-        SHA {shortEditDigest(frame.sha256)} · {frame.versionId}
       </span>
       <FrameCheck frame={frame} checked={checked} disabled={disabled} onToggle={onToggle} />
     </div>
@@ -272,6 +268,14 @@ function SelectableFrames({ detail, busy, canWrite, onConfirm }: FrameProps) {
           />
         </>
       ) : null}
+      <details className={styles.note}>
+        <summary>核验关键帧版本</summary>
+        {detail.referenceFrames.map((frame) => (
+          <p key={frame.id}>
+            帧 {frame.index + 1} · 版本编号：{frame.versionId} · 文件摘要（SHA-256）：{frame.sha256}
+          </p>
+        ))}
+      </details>
       <ReferenceActions busy={busy} disabled={disabled} selectedCount={selected.length} onConfirm={confirm} />
     </div>
   )

@@ -1,6 +1,5 @@
 'use client'
 
-import { shortReferenceDigest } from '../../../../../../lib/reference-proposal-model.ts'
 import type {
   ReferenceProposal,
   ReferenceProposalInvocation,
@@ -28,10 +27,9 @@ function ModelTraceFacts({ invocation }: { invocation: ReferenceProposalInvocati
   return (
     <dl className={styles.facts}>
       <div>
-        <dt>调用状态</dt>
+        <dt>调用配置</dt>
         <dd>
-          {invocation.status} · 配置 {invocation.profileKey} v{configVersionLabel(invocation.configVersion)} ·{' '}
-          {invocation.purpose}
+          配置 {invocation.profileKey} v{configVersionLabel(invocation.configVersion)} · {invocation.purpose}
         </dd>
       </div>
       <div>
@@ -47,8 +45,7 @@ function ModelTraceFacts({ invocation }: { invocation: ReferenceProposalInvocati
       <div>
         <dt>输入摘要</dt>
         <dd title={digest}>
-          {shortReferenceDigest(invocation.inputDigest)} · 调用 ID{' '}
-          {shortReferenceDigest(invocation.invocationId)}
+          {textOrDash(invocation.inputDigest)} · 调用编号 {textOrDash(invocation.invocationId)}
         </dd>
       </div>
     </dl>
@@ -75,7 +72,15 @@ export function ReferenceModelTrace({ proposal }: { proposal: ReferenceProposal 
     >
       <h3>模型调用追溯</h3>
       {invoked ? (
-        <ModelTraceFacts invocation={invocation} />
+        <>
+          <p className={styles.note}>
+            {invocation.status === 'succeeded' ? '风格提案生成成功' : '请核对模型调用记录'}
+          </p>
+          <details>
+            <summary>核验模型调用详情</summary>
+            <ModelTraceFacts invocation={invocation} />
+          </details>
+        </>
       ) : (
         <p className={styles.note} data-testid="reference-trace-no-model">
           无参考排版提案未调用模型网关，无模型服务与输入摘要。

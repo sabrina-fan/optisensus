@@ -33,7 +33,7 @@ function buildSpeechModel(
   values: Record<string, string | boolean>,
 ): ScriptSpeechModelResult {
   if (!selectedProfile || !selectedProfile.available) {
-    return { ok: false, message: '没有可用语音转写模型配置，请先在 SH-004 中启用模型。' }
+    return { ok: false, message: '没有可用语音转写模型配置，请先在模型设置中启用模型。' }
   }
   const parameters = buildMemberParameters(selectedProfile.parameters, values)
   if (!parameters.ok) return { ok: false, message: `模型参数有误：${parameters.message}` }

@@ -514,3 +514,9 @@
     flex-wrap: wrap;
   }
 }
+
+.page summary {
+  cursor: pointer;
+  padding-block: 6px;
+  color: var(--os-color-text);
+}
