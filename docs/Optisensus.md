@@ -591,6 +591,8 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 中台服务器联调使用独立的测试数据库 schema、带 `testRunId` 的控制键/测试前缀和本地 COS 模拟存储目录。测试数据统一带 `testRunId`，禁止写入生产 schema、生产桶或无前缀对象。每次联调结束先保存验收证据，再按 `testRunId` 删除业务记录、执行/队列记录、测试控制键、临时文件和模拟 COS 对象。删除失败的对象必须列入清单并核对，不能把清理失败标记为通过。
 
+**真实 COS 对象目录**　CAM 权限沿用 catcut 的 `recordings/` 范围，但 Optisensus 只写 `recordings/optisensus/`，用独立大前缀与 catcut 等其他业务对象区分。每次测试继续在该前缀下追加本次唯一运行前缀并登记实际对象键。清理只能按本次登记清单逐对象删除并回查零残留，严禁按 `recordings/` 或 `recordings/optisensus/` 批量删除，也不得触碰其他业务前缀。
+
 两仓本地联调的启动顺序是测试数据服务、中台 API、中台 Worker、业务 API、业务 Worker 和 Web。业务端使用专用测试凭据调用中台，浏览器只访问业务 API 和本地 COS 模拟器的短时链接。切换到中台服务器时只替换中台地址和测试凭据，对象存储仍使用中台服务器上的独立本地模拟目录，数据库、执行队列和测试身份保持隔离。测试数据可以暂存于中台服务器的测试环境，验证结束后必须执行清理并复核没有残留。
 
 真实联调与线上环境均使用**云托管 PostgreSQL** 与 **腾讯云 COS**（测试环境使用独立数据库实例/Schema、独立 COS 测试桶与模拟供应商），保证开发与生产数据面完全一致。生产环境只公开经 Nginx 的 Web 与 API，数据库、内部 Worker 与内部算法/渲染接口放在 Docker 内部网络；`render-sandbox` 完全断网运行。
@@ -938,7 +940,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 **已确认使用 `tc-agent-runtime` 现有中台服务器。** 在本机 `.env` 的 `TC_PLATFORM_SERVER_IP` 中记录该主机的公网 IP。独立 `platform-api`、媒体 Worker 与 PostgreSQL 实例已在该主机部署，Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。
 
-`TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 负责人确认，**本次 Optisensus 不使用 Tailscale**，复用 BoomAI 调用 `tc-agent-runtime` 的同一 HTTPS 域名 `https://airesp.tongchongpet.cn`、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 `ASSISTANT_TC_BASE_URL` 为 `https://airesp.tongchongpet.cn`，实际路径是 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate`，继续转发到既有服务。独立 `platform-api` 使用不冲突的 `/platform-api/` 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 `http://172.17.32.15:4000`，`PLATFORM_API_HOST` 已设为该内网地址而未使用 `127.0.0.1`。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。公开联调基地址为 `https://airesp.tongchongpet.cn/platform-api`；本机 `.env` 的 `TC_PLATFORM_BASE_URL` 待真实测试身份联调时切换，对象存储仍使用本地 COS 模拟器。完整决策、两台服务器内网 IP 用途和后续复核条件见 [ADR 0005](adr/0005-platform-network.md)。
+`TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 负责人确认，**本次 Optisensus 不使用 Tailscale**，复用 BoomAI 调用 `tc-agent-runtime` 的同一 HTTPS 域名 `https://airesp.tongchongpet.cn`、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 `ASSISTANT_TC_BASE_URL` 为 `https://airesp.tongchongpet.cn`，实际路径是 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate`，继续转发到既有服务。独立 `platform-api` 使用不冲突的 `/platform-api/` 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 `http://172.17.32.15:4000`，`PLATFORM_API_HOST` 已设为该内网地址而未使用 `127.0.0.1`。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。公开联调基地址为 `https://airesp.tongchongpet.cn/platform-api`；本机 `.env` 的 `TC_PLATFORM_BASE_URL` 待真实测试身份联调时切换。真实 COS 候选配置统一使用 `recordings/optisensus/` 对象前缀，真实联调结果以 ENG-COS 证据为准。完整决策、两台服务器内网 IP 用途和后续复核条件见 [ADR 0005](adr/0005-platform-network.md)。
 
 HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDSA 服务 JWT，并在中台校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope` 和有效期。Nginx 只开放 `/platform-api/` 下的健康检查、版本与版本化 API，数据库、内部 Worker 和 SCRM 服务不对公网提供入口。`platform-api` 已实现可信 `X-Forwarded-Proto`、`X-Forwarded-Host`、`X-Forwarded-Prefix` 解析并启用 `PLATFORM_API_TRUST_PROXY=true`，对非法、歧义或路径穿越头返回拒绝；上传、下载、续签和语音地址统一生成带 `/platform-api` 前缀的外部地址，实时语音 WebSocket 生成 `wss://` 地址。Nginx 已透传 Upgrade、关闭请求缓冲并设置平台路由读写超时 3600 秒。BoomAI Mac mini 采集 Worker 当前另用个人 Tailscale 账号访问测试机，不属于本次 Optisensus 范围，暂不调整。
 
