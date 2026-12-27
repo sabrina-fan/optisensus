@@ -124,3 +124,15 @@
 .entry[data-mode='cut'] .title h1 {
   font-size: 1.45rem;
 }
+
+@media (min-width: 1060px) {
+  .entry {
+    --cy-width: min(86vw, 90rem);
+    width: max(100%, var(--cy-width));
+    margin-inline: min(0px, calc((100% - var(--cy-width)) / 2));
+  }
+  .entry[data-mode='cut'] {
+    --cy-width: min(96vw, 90rem);
+    margin-block-start: -1.4rem;
+  }
+}

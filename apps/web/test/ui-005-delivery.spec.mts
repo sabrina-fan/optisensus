@@ -1,3 +1,4 @@
+import { captureEntry } from './support/ui-005-evidence.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startAnimationWebServices } from './support/animation-web-services.mts'
@@ -72,6 +73,16 @@ test('UI-005 代码动画选授权模板与图片后冻结参数、生成并播�
         services.workspaceId,
     )
     await expect(page.getByTestId('animation-template-select')).toHaveValue(services.templateId)
+    const source = page.getByRole('figure', { name: '输入素材预览' }).locator('img')
+    await expect
+      .poll(() => source.evaluate((el) => el instanceof HTMLImageElement && el.naturalWidth > 0))
+      .toBe(true)
+    await expect(page.getByRole('link', { name: /口播原片与文案配对/u })).toHaveAttribute(
+      'href',
+      '/workbench/cy/projects/' + services.projectId + '/script-pairing?workspaceId=' + services.workspaceId,
+    )
+    await captureEntry(page, 'animation')
+    await expect(page.getByTestId('animation-create-snapshot')).toBeInViewport()
     await createSnapshotOne(page, services)
     await page.getByTestId('animation-preview-button').click()
     await expect(page.getByTestId('animation-preview-verification')).toHaveAttribute(

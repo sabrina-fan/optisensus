@@ -17,6 +17,9 @@ function SoundPanelHead({ state }: { state: EditorSoundState }) {
   return (
     <div className={styles.panelHead}>
       <div>
+        <a href="#cut" className={styles.eyebrow}>
+          ↑ 返回剪辑台
+        </a>
         <p className={styles.eyebrow}>CY · Studio 声音</p>
         <h2>动作音效与配乐混音</h2>
         <p className={styles.note}>

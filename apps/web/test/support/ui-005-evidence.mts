@@ -1,6 +1,6 @@
 import { expect, type Page, type Locator } from '@playwright/test'
 
-export async function captureThemes(page: Page, target: Locator, name: string) {
+export async function captureThemes(page: Page, target: Locator, name: string, firstScreen = false) {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({
       colorScheme,
@@ -10,13 +10,15 @@ export async function captureThemes(page: Page, target: Locator, name: string) {
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 })
       await target.evaluate(
-        (el) =>
+        (el, fromTop) =>
           new Promise<void>((resolve) =>
             requestAnimationFrame(() => {
-              el.scrollIntoView({ block: 'center', behavior: 'instant' })
+              if (fromTop) window.scrollTo({ top: 0, behavior: 'instant' })
+              else el.scrollIntoView({ block: 'center', behavior: 'instant' })
               requestAnimationFrame(() => resolve())
             }),
           ),
+        firstScreen || (name === 'editor' && width === 1440),
       )
       await expect(target).toBeInViewport()
       await page.screenshot({ path: '../../.cache/ui005/' + name + '-' + colorScheme + '-' + width + '.png' })
@@ -73,9 +75,9 @@ export async function recordInteraction(page: Page, action: () => Promise<void>)
 }
 
 export async function captureEntry(page: Page, name: string) {
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-  await page.screenshot({ path: '../../.cache/ui005/after/' + name + '-light-1440.png' })
+  await captureThemes(page, page.locator('main'), 'after/' + name, true)
 }
+
 export async function checkCutRoom(page: Page) {
   await captureEntry(page, 'editor')
   const stage = page.getByTestId('editor-preview-stage')
@@ -95,4 +97,33 @@ export async function checkCutRoom(page: Page) {
     .toBe(true)
   const screen = await page.getByTestId('editor-page').innerText()
   expect(screen).not.toMatch(/\bav_|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/iu)
+}
+
+export async function checkInterrupt(page: Page) {
+  const cursor = page.getByRole('slider', { name: '工程播放头' })
+  const frame = await cursor.inputValue()
+  const menu = page.getByRole('button', { name: /项目工具/u })
+  await menu.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#cy-tools a:focus')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  const grip = page.getByRole('separator', { name: '调整工程素材宽度' })
+  const width = await grip.getAttribute('aria-valuenow')
+  await grip.focus()
+  await grip.hover()
+  const box = await grip.boundingBox()
+  if (!box || !width) throw new Error('素材面板不可见')
+  await page.mouse.down()
+  await page.mouse.move(box.x + 50, box.y + 30)
+  await expect(grip).not.toHaveAttribute('aria-valuenow', width)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(grip).toHaveAttribute('aria-valuenow', width)
+  await page.getByRole('link', { name: '工程交接', exact: true }).press('Enter')
+  const handoff = page.getByTestId('editor-handoff-panel')
+  await expect(handoff).toBeFocused()
+  await handoff.getByRole('link', { name: '返回剪辑台' }).press('Enter')
+  await expect(page.getByRole('navigation', { name: '工程交付' })).toBeFocused()
+  await expect(cursor).toHaveValue(frame)
 }

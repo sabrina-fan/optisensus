@@ -2,11 +2,12 @@
 
 import type { StudioBookDetail, StudioBookSummary } from '../../../../../../lib/book-studio-client.ts'
 import { shelfBookLabel } from './book-studio-format.ts'
+import shelf from './shelf.module.css'
 import styles from './book-studio.module.css'
 
 function BookSummary({ book }: { book: StudioBookDetail }) {
   return (
-    <div className={styles.bookMeta} data-testid="book-studio-book">
+    <div id="book-pages" tabIndex={-1} className={styles.bookMeta} data-testid="book-studio-book">
       <div>
         <h3 data-testid="book-studio-book-title">{book.title}</h3>
         <p className={styles.hint}>
@@ -30,23 +31,52 @@ function BookSummary({ book }: { book: StudioBookDetail }) {
   )
 }
 
-function ShelfToolbar({
-  books,
-  bookId,
-  busy,
-  canWrite,
-  onSelectBook,
-  onUploadPdf,
-}: {
+type ShelfControls = {
   books: StudioBookSummary[]
   bookId: string
   busy: string | null
   canWrite: boolean
   onSelectBook: (bookId: string) => void
   onUploadPdf: (file: File) => void
-}) {
+}
+
+function BookCovers({
+  books,
+  bookId,
+  busy,
+  onSelectBook,
+}: Pick<ShelfControls, 'books' | 'bookId' | 'busy' | 'onSelectBook'>) {
   return (
-    <div className={styles.toolbar}>
+    <div className={shelf.covers}>
+      {books.map((entry) => (
+        <button
+          type="button"
+          key={entry.id}
+          aria-label={'打开图书 ' + shelfBookLabel(entry, books)}
+          aria-pressed={bookId === entry.id}
+          disabled={busy !== null}
+          onClick={() => {
+            if (bookId === entry.id) document.getElementById('book-pages')?.focus()
+            else onSelectBook(entry.id)
+          }}
+        >
+          <span className={shelf.binding}>
+            <strong>{entry.title}</strong>
+            <small>{entry.author}</small>
+          </span>
+          <strong>{entry.title}</strong>
+          <small>
+            {entry.pageCount} 页 · 版本 {entry.version}
+          </small>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function ShelfToolbar({ books, bookId, busy, canWrite, onSelectBook, onUploadPdf }: ShelfControls) {
+  return (
+    <div className={shelf.toolbar}>
       <label className={styles.field}>
         <span>当前图书</span>
         <select
@@ -67,8 +97,8 @@ function ShelfToolbar({
         </select>
       </label>
       {canWrite ? (
-        <label className={styles.fileField}>
-          <span>导入 PDF</span>
+        <label className={shelf.importPdf}>
+          <span>＋ 导入 PDF</span>
           <input
             type="file"
             accept="application/pdf,.pdf"
@@ -104,25 +134,21 @@ export function StudioShelfPanel({
   onUploadPdf: (file: File) => void
 }) {
   return (
-    <section className={styles.panel} id="shelf" tabIndex={-1} data-testid="book-studio-shelf-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>书页与选稿</p>
-          <h2>书架与书页</h2>
-          <p className={styles.note}>
-            导入可提取文字的 PDF，按书页生成基础稿或通过已配置的模型网关生成 AI
-            选稿；每条稿件保留引用页码，选择后进入制作草稿。
-          </p>
-        </div>
+    <section className={shelf.library} id="shelf" tabIndex={-1} data-testid="book-studio-shelf-panel">
+      <div className={shelf.heading}>
+        <h2>
+          <small>BOOKSHELF　/　{books.length} 本</small>选择要制作的书
+        </h2>
+        <ShelfToolbar
+          books={books}
+          bookId={book?.id ?? ''}
+          busy={busy}
+          canWrite={canWrite}
+          onSelectBook={onSelectBook}
+          onUploadPdf={onUploadPdf}
+        />
       </div>
-      <ShelfToolbar
-        books={books}
-        bookId={book?.id ?? ''}
-        busy={busy}
-        canWrite={canWrite}
-        onSelectBook={onSelectBook}
-        onUploadPdf={onUploadPdf}
-      />
+      <BookCovers books={books} bookId={book?.id ?? ''} busy={busy} onSelectBook={onSelectBook} />
       {book ? (
         <BookSummary book={book} />
       ) : !loading && books.length === 0 ? (

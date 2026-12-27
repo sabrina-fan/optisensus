@@ -211,6 +211,9 @@ export function EditorExportPanel({
     <section className={styles.panel} id="export" tabIndex={-1} data-testid="editor-export-panel">
       <div className={styles.panelHead}>
         <div>
+          <a href="#cut" className={styles.eyebrow}>
+            ↑ 返回剪辑台
+          </a>
           <p className={styles.eyebrow}>成片交付</p>
           <h2>MP4、SRT 下载与可编辑工程 ZIP 打包</h2>
           <p className={styles.note}>
