@@ -26,11 +26,20 @@ import {
   compileRun,
   type RunCompileResult,
 } from '../app/ic-013/hypit-lab/svrun-preview.ts'
+import { upstreamTimeoutMs } from '../lib/identity-proxy.ts'
 
 const fixtureUrl = (name: string): URL => new URL(`../public/ic-013/fixtures/${name}`, import.meta.url)
 const fixtureBytes = (name: string): Promise<Buffer> => readFile(fixtureUrl(name))
 const fixtureText = (name: string): Promise<string> => readFile(fixtureUrl(name), 'utf8')
 const fixtureProjectText = (name: string): Promise<string> => fixtureText(`project/${name}`)
+
+test('Hypit 分析、导入与画布写回使用对应代理超时', () => {
+  const base = '/api/workbench/workspaces/ws/workbenches/ic/projects/project/hypit'
+  assert.equal(upstreamTimeoutMs('workbench', `${base}/analyze`), 360_000)
+  assert.equal(upstreamTimeoutMs('workbench', `${base}/import`), 120_000)
+  assert.equal(upstreamTimeoutMs('workbench', `${base}/canvas`), 120_000)
+  assert.equal(upstreamTimeoutMs('workbench', `${base}/unknown`), 5_000)
+})
 
 type FetchHandler = (url: string, init?: RequestInit) => Promise<Response>
 
@@ -362,3 +371,9 @@ async function verifyMissingExport(
   assert.equal(missing.ok, false)
   if (!missing.ok) assert.equal(missing.diagnostic.code, 'SVML_ASSET_MISSING')
 }
+import { creationLinks } from '../app/workbench/[workbench]/project-links.ts'
+test('IC-013 正式项目入口只在无限画布出现', () => {
+  const route = '/workbench/ic/projects/p/hypit?workspaceId=w'
+  assert.ok(creationLinks('ic', 'w', 'p').some((link) => link.href === route))
+  assert.ok(!creationLinks('cy', 'w', 'p').some((link) => link.href.includes('hypit')))
+})

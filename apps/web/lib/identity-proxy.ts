@@ -16,6 +16,8 @@ const EDITOR_DELIVERY_TIMEOUT_MS = 120_000
 const EDIT_APPROVAL_TIMEOUT_MS = 120_000
 const NARRATION_CALIBRATION_TIMEOUT_MS = 25_000
 const BOOK_STUDIO_TIMEOUT_MS = 360_000
+const HYPIT_ANALYSIS_TIMEOUT_MS = 360_000
+const HYPIT_MEDIA_TIMEOUT_MS = 120_000
 const STREAM_PREFIX_BYTES = 256 * 1024
 const MAX_USER_AGENT_LENGTH = 512
 const MAX_FILENAME_HEADER_LENGTH = 1024
@@ -23,6 +25,14 @@ const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 function isBookStudioPath(pathname: string): boolean {
   return /\/workbenches\/cy\/books(?:\/|$)/u.test(pathname)
+}
+
+function isHypitAnalysisPath(pathname: string): boolean {
+  return /\/workbenches\/[^/]+\/projects\/[^/]+\/hypit\/analyze$/u.test(pathname)
+}
+
+function isHypitMediaPath(pathname: string): boolean {
+  return /\/workbenches\/[^/]+\/projects\/[^/]+\/hypit\/(?:import|canvas)$/u.test(pathname)
 }
 
 const SAFE_RESPONSE_HEADERS = {
@@ -316,6 +326,8 @@ export function upstreamTimeoutMs(kind: ProxyKind, pathname: string): number {
     return NARRATION_CALIBRATION_TIMEOUT_MS
   }
   if (isBookStudioPath(pathname)) return BOOK_STUDIO_TIMEOUT_MS
+  if (isHypitAnalysisPath(pathname)) return HYPIT_ANALYSIS_TIMEOUT_MS
+  if (isHypitMediaPath(pathname)) return HYPIT_MEDIA_TIMEOUT_MS
   return UPSTREAM_TIMEOUT_MS
 }
 

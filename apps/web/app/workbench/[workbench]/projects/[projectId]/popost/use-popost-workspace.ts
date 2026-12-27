@@ -8,6 +8,12 @@ import {
   parseErrorText,
 } from '../../../../../../lib/popost-client.ts'
 import { draftOfDetail, requestKeyOf } from '../../../../../../lib/popost-model.ts'
+import {
+  consumeHypitPopostHandoff,
+  draftFromHypitHandoff,
+  type HypitPopostHandoff,
+  type HypitPopostScope,
+} from '../../../../../../lib/hypit-popost-handoff.ts'
 import { createPopostActions, type PopostWorkspaceCore } from './popost-workspace-actions.ts'
 import {
   initialWorkspaceState,
@@ -17,12 +23,27 @@ import {
 
 async function loadPopostInitial(
   base: string,
+  transfer: HypitPopostScope | null,
   setState: Dispatch<SetStateAction<PopostWorkspaceState>>,
   isCancelled: () => boolean,
 ): Promise<void> {
   try {
     const [engines, projects] = await Promise.all([fetchPopostEngines(base), fetchPopostProjects(base)])
     if (isCancelled()) return
+    const handoff = transfer ? consumeHypitPopostHandoff(window.sessionStorage, transfer) : null
+    if (handoff) {
+      setState((current) => ({
+        ...current,
+        engines,
+        projects,
+        detail: null,
+        draft: draftFromHypitHandoff(handoff),
+        loading: false,
+        inspectRenderId: null,
+        action: loadHandoffAction(handoff),
+      }))
+      return
+    }
     const first = projects[0]
     if (!first) {
       setState((current) => ({ ...current, engines, projects, loading: false }))
@@ -51,7 +72,17 @@ async function loadPopostInitial(
   }
 }
 
-function usePopostCore(base: string): PopostWorkspaceCore {
+function loadHandoffAction(handoff: HypitPopostHandoff): PopostWorkspaceState['action'] {
+  const source = handoff.sourceName ? `，参考视频 ${handoff.sourceName}` : ''
+  return {
+    state: 'succeeded',
+    label: '载入 Hypit 方案',
+    message: `已带入 Hypit 方案${source}，尚未保存为工程`,
+    code: null,
+  }
+}
+
+function usePopostCore(base: string, transfer: HypitPopostScope | null): PopostWorkspaceCore {
   const [state, setState] = useState<PopostWorkspaceState>(initialWorkspaceState)
   const stateRef = useRef(state)
   stateRef.current = state
@@ -59,7 +90,7 @@ function usePopostCore(base: string): PopostWorkspaceCore {
   const previewUrlRef = useRef<string | null>(null)
   useEffect(() => {
     let cancelled = false
-    void loadPopostInitial(base, setState, () => cancelled)
+    void loadPopostInitial(base, transfer, setState, () => cancelled)
     return () => {
       cancelled = true
       if (previewUrlRef.current) {
@@ -67,7 +98,7 @@ function usePopostCore(base: string): PopostWorkspaceCore {
         previewUrlRef.current = null
       }
     }
-  }, [base])
+  }, [base, transfer])
   async function run(label: string, task: () => Promise<string>): Promise<boolean> {
     setState((current) => ({
       ...current,
@@ -92,8 +123,8 @@ function usePopostCore(base: string): PopostWorkspaceCore {
   return { base, state, stateRef, setState, createKey, previewUrlRef, run }
 }
 
-export function usePopostWorkspace(base: string, canWrite: boolean) {
-  const core = usePopostCore(base)
+export function usePopostWorkspace(base: string, canWrite: boolean, transfer: HypitPopostScope | null) {
+  const core = usePopostCore(base, transfer)
   const actions = createPopostActions(core)
   const busy = core.state.action.state === 'running'
   return { state: { ...core.state, busy }, actions, canWrite }

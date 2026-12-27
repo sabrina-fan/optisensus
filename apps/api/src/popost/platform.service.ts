@@ -152,6 +152,7 @@ export class PopostPlatformService {
     bytes: Buffer,
     fileName: string,
     contentType: string,
+    options: { retentionClass?: 'temp' | 'original' | 'result' } = {},
   ): Promise<{ version: PlatformVersion; fileName: string }> {
     return wrapPlatform(async () => {
       const digest = sha256Hex(bytes)
@@ -159,7 +160,7 @@ export class PopostPlatformService {
       const grant = await issuePlatformWriteGrant(platform, caller, {
         contentType,
         maxBytes: bytes.length,
-        retentionClass: 'result',
+        retentionClass: options.retentionClass ?? 'result',
       })
       const url = httpUrl(grant.url)
       if (

@@ -53,7 +53,12 @@ export type SpeechGatewayApi = {
     traceId: string,
     recovery?: 'retry-original',
   ): Promise<SpeechTranscriptionView>
-  getTranscription(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechTranscriptionView>
+  getTranscription(
+    caller: SpeechGatewayCaller,
+    id: string,
+    traceId: string,
+    expected?: SpeechLookupInput,
+  ): Promise<SpeechTranscriptionView>
   cancelTranscription(
     caller: SpeechGatewayCaller,
     id: string,

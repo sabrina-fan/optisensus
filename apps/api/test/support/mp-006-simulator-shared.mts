@@ -131,6 +131,16 @@ export function recordKey(claims: SimRequestClaims, idempotencyKey: string): str
   return `${claims.ownerNamespace}:${idempotencyKey}`
 }
 
+export function shouldAdvanceSpeechGet(
+  claims: SimRequestClaims,
+  modelRunning: boolean,
+  staged: boolean,
+): boolean {
+  // 无显式阶段时按首次查询快速完成；显式阶段中，只读查询只能观察已启动的模型调用。
+  if (!staged) return true
+  return modelRunning || claims.scope.split(/\s+/u).includes('speech.execute')
+}
+
 export function decodeId(raw: string): string {
   try {
     return decodeURIComponent(raw)

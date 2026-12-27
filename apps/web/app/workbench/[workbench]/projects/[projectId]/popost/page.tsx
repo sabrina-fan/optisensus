@@ -1,3 +1,5 @@
+import { hypitSessionKey } from '../../../../../../lib/hypit-session.ts'
+import type { HypitPopostScope } from '../../../../../../lib/hypit-popost-handoff.ts'
 import type { Metadata } from 'next'
 import { AppShell, StateView } from '@optisensus/ui'
 import { cookies } from 'next/headers.js'
@@ -21,8 +23,10 @@ export const dynamic = 'force-dynamic'
 
 type PopostPageProps = {
   params: Promise<{ workbench: string; projectId: string }>
-  searchParams: Promise<{ workspaceId?: string | string[] }>
+  searchParams: Promise<PopostQuery>
 }
+
+type PopostQuery = { workspaceId?: string | string[]; from?: string | string[]; handoff?: string | string[] }
 
 type PopostProject = { id: string; name: string; canWrite: boolean }
 type ShellNavigation = ReturnType<typeof buildShellNavigation>
@@ -31,15 +35,37 @@ type LoadedPopostPage =
   | { kind: 'redirect'; to: string }
   | { kind: 'unavailable'; message: string }
   | { kind: 'denied' }
-  | { kind: 'ready'; detail: WorkbenchDetail; project: PopostProject; navigation: ShellNavigation }
+  | {
+      kind: 'ready'
+      handoff: HypitPopostScope | null
+      detail: WorkbenchDetail
+      project: PopostProject
+      navigation: ShellNavigation
+    }
 
 function workspaceIdOf(query: { workspaceId?: string | string[] }): string | undefined {
   return Array.isArray(query.workspaceId) ? undefined : query.workspaceId
 }
 
+function handoffScope(
+  query: PopostQuery,
+  cookie: string,
+  workspaceId: string,
+  projectId: string,
+): HypitPopostScope | null {
+  const handoff = typeof query.handoff === 'string' ? query.handoff : ''
+  if (query.from !== 'hypit' || !handoff) return null
+  return {
+    session: hypitSessionKey(cookie, workspaceId, projectId),
+    workspaceId,
+    projectId,
+    handoff,
+  }
+}
+
 async function resolvePopostPage(
   params: { workbench: string; projectId: string },
-  query: { workspaceId?: string | string[] },
+  query: PopostQuery,
 ): Promise<LoadedPopostPage> {
   const cookie = readSessionCookie(await cookies())
   if (!cookie) return { kind: 'redirect', to: '/login' }
@@ -55,6 +81,7 @@ async function resolvePopostPage(
   const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
   return {
     kind: 'ready',
+    handoff: handoffScope(query, cookie, access.data.workspace.id, project.id),
     detail: access.data,
     project: { id: project.id, name: project.name, canWrite: project.canWrite },
     navigation,
@@ -69,7 +96,14 @@ export default async function PopostPage({ params, searchParams }: PopostPagePro
   }
   if (loaded.kind === 'denied') return <PopostDenied />
   if (loaded.kind === 'unavailable') return <PopostUnavailable message={loaded.message} />
-  return <PopostPageView detail={loaded.detail} project={loaded.project} navigation={loaded.navigation} />
+  return (
+    <PopostPageView
+      handoff={loaded.handoff}
+      detail={loaded.detail}
+      project={loaded.project}
+      navigation={loaded.navigation}
+    />
+  )
 }
 
 function PopostDenied() {
@@ -125,6 +159,7 @@ function PopostPageMeta({ detail, project }: { detail: WorkbenchDetail; project:
 }
 
 function PopostPageView({
+  handoff,
   detail,
   project,
   navigation,
@@ -132,6 +167,7 @@ function PopostPageView({
   detail: WorkbenchDetail
   project: PopostProject
   navigation: ShellNavigation
+  handoff: HypitPopostScope | null
 }) {
   const shellKey = workbenchNavigationKey(detail.workspace.id, 'ic')
   const backHref = `/workbench/ic?workspaceId=${encodeURIComponent(detail.workspace.id)}`
@@ -160,6 +196,7 @@ function PopostPageView({
         </div>
         <PopostPageMeta detail={detail} project={project} />
         <PopostWorkspace
+          handoff={handoff}
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}

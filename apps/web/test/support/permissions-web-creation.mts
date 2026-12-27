@@ -18,6 +18,7 @@ const destinations = {
     ['代码动画', 'animation', 'animation-page'],
   ],
   ic: [
+    ['Hypit 视频复刻', 'hypit', 'hypit'],
     ['脚本视频', 'script-video', 'script-video-page'],
     ['Popost 场景', 'popost', 'popost-page'],
   ],
@@ -44,6 +45,7 @@ async function checkProjects(ctx: WebFlowContext, data: WebPermissionData, bench
   const { page, webBase } = ctx
   const workspaceId = data.workspaces[bench]
   const projectId = data.projects[bench].id
+  const projectName = data.projects[bench].name
   await loginBrowserAccount(page, webBase, permissionEmails[bench])
   await page.getByTestId('workbench-link').click()
   const base = `${webBase}/workbench/${bench}`
@@ -56,16 +58,26 @@ async function checkProjects(ctx: WebFlowContext, data: WebPermissionData, bench
   for (const [name, path, testId] of destinations[bench]) {
     await openProjectTool(page, name)
     await expect(page).toHaveURL(`${base}/projects/${encodeURIComponent(projectId)}/${path}${query}`)
-    const target = page.getByTestId(testId)
-    await expect(target).toBeVisible()
-    await expect(target).toHaveAttribute('data-workspace-id', workspaceId)
-    await expect(target).toHaveAttribute('data-project-id', projectId)
-    await expect(target).toHaveAttribute('data-can-write', 'true')
+    if (path === 'hypit') {
+      await expect(page.getByRole('heading', { name: 'Hypit 视频复刻', exact: true })).toBeVisible()
+      await expect(page.getByText(projectName, { exact: true })).toBeVisible()
+      await expect(page.getByLabel('上传视频')).toBeEnabled()
+    } else {
+      const target = page.getByTestId(testId)
+      await expect(target).toBeVisible()
+      await expect(target).toHaveAttribute('data-workspace-id', workspaceId)
+      await expect(target).toHaveAttribute('data-project-id', projectId)
+      await expect(target).toHaveAttribute('data-can-write', 'true')
+    }
     if (path === 'history') {
       await page.getByTestId('history-edit-approvals-link').click()
       await expect(page.getByTestId('edit-approvals-page')).toHaveAttribute('data-project-id', projectId)
     }
-    await page.getByTestId('back-to-workbench').click()
+    const back =
+      path === 'hypit'
+        ? page.getByRole('link', { name: '返回工作台', exact: true })
+        : page.getByTestId('back-to-workbench')
+    await back.click()
     await expect(page).toHaveURL(base + query)
     await expect(row).toHaveAttribute('data-project-id', projectId)
   }

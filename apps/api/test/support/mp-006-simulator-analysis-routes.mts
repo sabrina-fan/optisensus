@@ -24,6 +24,7 @@ import {
   isRecord,
   parseSubmitBase,
   recordKey,
+  shouldAdvanceSpeechGet,
   type ParsedSubmitBase,
 } from './mp-006-simulator-shared.mts'
 
@@ -211,7 +212,9 @@ async function handleGet(
     saved.scenario = saved.scenario ? { ...saved.scenario, getFailure: null } : saved.scenario
     throw new SimHttpError(failure.status, failure.code)
   }
-  advanceScenario(saved)
+  if (shouldAdvanceSpeechGet(claims, saved.status === 'analyzing', saved.scenario?.steps !== undefined)) {
+    advanceScenario(saved)
+  }
   sendJson(response, 200, {
     contractVersion: VERSION,
     traceId: traceOf(record),

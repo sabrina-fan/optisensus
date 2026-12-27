@@ -1,0 +1,319 @@
+.studio {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+  color: var(--os-color-text, inherit);
+}
+.status {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--os-color-border, color-mix(in srgb, currentColor 16%, transparent));
+  border-radius: 12px;
+  background: var(--os-color-surface-muted, color-mix(in srgb, currentColor 5%, transparent));
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.status:empty {
+  display: none;
+}
+.studioFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 18px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.panel,
+.preview,
+.confirm,
+.controlRow,
+.taskPanel {
+  min-width: 0;
+  border: 1px solid var(--os-color-border, color-mix(in srgb, currentColor 16%, transparent));
+  border-radius: 16px;
+  background: var(--os-color-surface-raised, color-mix(in srgb, currentColor 3%, transparent));
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+.panel h2 {
+  font-size: 1.1rem;
+  margin: 0 0 4px;
+}
+.panel label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.panel label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+}
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+}
+.dropzone {
+  border: 1px dashed color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 12px;
+  padding: 14px;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+.dropzone[data-dragging='true'] {
+  border-color: var(--os-color-accent, #154b45);
+  background: color-mix(in srgb, var(--os-color-accent, #154b45) 10%, transparent);
+}
+.dropzone small {
+  opacity: 0.72;
+  line-height: 1.5;
+}
+.panel :is(input:not([type='checkbox']), select, textarea, button),
+.preview button,
+.confirm button,
+.controlRow button,
+.taskPanel button,
+.assetItem,
+.assetItemActive {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  padding: 10px;
+  border-radius: 8px;
+}
+.panel button,
+.preview button,
+.confirm button,
+.controlRow button,
+.taskPanel button,
+.assetItem,
+.assetItemActive {
+  cursor: pointer;
+}
+.panel button:hover,
+.preview button:hover,
+.confirm button:hover,
+.controlRow button:hover,
+.taskPanel button:hover,
+.assetItem:hover,
+.assetItemActive:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.panel :is(button, input, select, textarea):disabled,
+.preview button:disabled,
+.confirm button:disabled,
+.controlRow button:disabled,
+.taskPanel button:disabled,
+.assetItem:disabled,
+.assetItemActive:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.panel button:global(.os-button--primary) {
+  background: var(--os-color-accent, #154b45);
+  border-color: transparent;
+  color: #fff;
+  margin-top: auto;
+}
+.panel p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.actions,
+.previewActions,
+.confirmActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.panel summary {
+  cursor: pointer;
+}
+.panel textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+.preview {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.previewHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.previewHead > div:first-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.previewHead span {
+  opacity: 0.72;
+  font-size: 13px;
+}
+.previewGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.previewSingle {
+  display: grid;
+  grid-template-columns: minmax(0, 720px);
+}
+.videoFrame {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.videoFrame figcaption {
+  font-size: 12px;
+  opacity: 0.72;
+}
+.video {
+  width: 100%;
+  max-height: 420px;
+  border-radius: 10px;
+  background: #000;
+}
+.previewEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 16px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  font-size: 13px;
+}
+.assets {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+.assetsHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.assetsHead span,
+.assetGroup,
+.emptyAsset {
+  opacity: 0.72;
+  font-size: 12px;
+}
+.assetGroup,
+.emptyAsset {
+  margin: 4px 0 0;
+}
+.assetList {
+  display: grid;
+  gap: 6px;
+  max-height: 210px;
+  overflow: auto;
+}
+.assetItem,
+.assetItemActive {
+  display: grid;
+  gap: 3px;
+  padding: 9px 10px;
+  text-align: left;
+}
+.assetItem strong,
+.assetItemActive strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.assetItem small,
+.assetItemActive small {
+  opacity: 0.7;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.assetItemActive {
+  border-color: var(--os-color-accent, #154b45);
+  background: color-mix(in srgb, var(--os-color-accent, #154b45) 11%, transparent);
+}
+.confirm,
+.controlRow,
+.taskPanel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+}
+.confirm {
+  align-items: flex-start;
+  flex-direction: column;
+}
+.confirm p,
+.taskPanel p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.controlRow {
+  border-color: var(--os-color-accent, #154b45);
+}
+.progressBar {
+  position: relative;
+  flex: 1 1 160px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.progressBar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  border-radius: inherit;
+  background: var(--os-color-accent, #154b45);
+  animation: hypitProgress 1.2s ease-in-out infinite alternate;
+}
+@keyframes hypitProgress {
+  from {
+    transform: translateX(-25%);
+  }
+  to {
+    transform: translateX(210%);
+  }
+}
+@media (max-width: 760px) {
+  .previewGrid {
+    grid-template-columns: 1fr;
+  }
+  .previewHead {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progressBar::after {
+    animation: none;
+    width: 100%;
+  }
+}

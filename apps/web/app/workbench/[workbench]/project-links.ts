@@ -10,6 +10,7 @@ const routes = {
     ['animation', '代码动画'],
   ],
   ic: [
+    ['hypit', 'Hypit 视频复刻'],
     ['script-video', '脚本视频'],
     ['popost', 'Popost 场景'],
   ],

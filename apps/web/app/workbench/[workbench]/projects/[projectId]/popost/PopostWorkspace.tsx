@@ -1,5 +1,6 @@
 'use client'
 
+import type { HypitPopostScope } from '../../../../../../lib/hypit-popost-handoff.ts'
 import { popostBasePath } from '../../../../../../lib/popost-client.ts'
 import { ProjectPanel } from './ProjectPanel.tsx'
 import { RenderPanel } from './RenderPanel.tsx'
@@ -8,16 +9,18 @@ import { usePopostWorkspace } from './use-popost-workspace.ts'
 import styles from './popost.module.css'
 
 export function PopostWorkspace({
+  handoff,
   workspaceId,
   projectId,
   canWrite,
 }: {
+  handoff: HypitPopostScope | null
   workspaceId: string
   projectId: string
   canWrite: boolean
 }) {
   const base = popostBasePath(workspaceId, projectId)
-  const controller = usePopostWorkspace(base, canWrite)
+  const controller = usePopostWorkspace(base, canWrite, handoff)
   const state = controller.state
   return (
     <div className={styles.page} data-testid="popost-workspace" data-can-write={String(canWrite)}>

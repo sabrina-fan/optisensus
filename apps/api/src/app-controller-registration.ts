@@ -21,6 +21,7 @@ import { LibraryController } from './library-http.controller.js'
 import { TaskController } from './task.controller.js'
 import { RemakeController } from './remake.controller.js'
 import { RemakePlanController } from './remake-plan/controller.ts'
+import { HypitController } from './hypit-remake/controller.ts'
 import { ExecutorController } from './executor.controller.js'
 import { RenderSandboxController } from './render-sandbox.controller.js'
 import { FrameJobController } from './frame-job.controller.js'
@@ -77,6 +78,7 @@ export const APP_CONTROLLERS = [
   TaskController,
   RemakeController,
   RemakePlanController,
+  HypitController,
   ExecutorController,
   RenderSandboxController,
   FrameJobController,

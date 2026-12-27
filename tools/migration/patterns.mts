@@ -124,6 +124,12 @@ export const PAID_GATEWAY_ENTRYPOINTS: readonly PaidGatewayEntrypoint[] = [
     entrypoints: ['submitTranscription'],
     note: '脚本配对转写经 PlatformGatewayService.forSpeech 预留与结算。',
   },
+  {
+    file: 'apps/api/src/hypit-remake/gateway.ts',
+    status: 'covered',
+    entrypoints: ['generate', 'transcribe'],
+    note: 'Hypit 视觉分析与语音转写经 PlatformGatewayService.forModel/forSpeech 预留与结算。',
+  },
 ]
 
 export const NON_BILLED_GATEWAY_ENTRYPOINTS: readonly PaidGatewayEntrypoint[] = [

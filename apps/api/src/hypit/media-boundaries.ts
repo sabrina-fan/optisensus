@@ -65,6 +65,8 @@ async function boundariesUnsafe(
     [
       '-v',
       'error',
+      '-protocol_whitelist',
+      'file',
       '-i',
       inputPath,
       '-vf',

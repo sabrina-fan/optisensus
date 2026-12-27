@@ -29,7 +29,7 @@ import {
 } from './budgeted-call-speech.js'
 import { currentTraceId } from './observability-context.js'
 import { platformTraceId } from './mp-005-contract.js'
-import { PlatformAssetsClient } from './platform-assets.client.js'
+import { createPlatformAssetsGateway, type PlatformAssetsGateway } from './platform-assets-gateway.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { SpeechGatewayClient } from './speech-gateway.client.js'
 
@@ -41,6 +41,7 @@ import {
 import type { SpeechGatewayCaller, SpeechReadMode } from './speech-gateway.client.js'
 
 export type { ModelGatewayApi, PlatformGatewayScope, SpeechGatewayApi } from './platform-gateway-types.js'
+export type { PlatformAssetsGateway } from './platform-assets-gateway.js'
 
 type Bound = {
   readonly price?: ConfirmedCallPrice
@@ -66,11 +67,11 @@ export class PlatformGatewayService {
     @Inject(AccessDatabaseService) private readonly access?: AccessDatabaseService,
   ) {}
 
-  forAssets(): Pick<
-    PlatformAssetsClient,
-    'createUpload' | 'completeUpload' | 'issueReadGrant' | 'acquireHold' | 'releaseHold'
-  > {
-    return new PlatformAssetsClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  forAssets(): PlatformAssetsGateway {
+    return createPlatformAssetsGateway(
+      resolveApiConfig(process.env).platform,
+      this.identity.serviceJwtConfig(),
+    )
   }
 
   private modelClient(): ModelGatewayClient {
