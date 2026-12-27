@@ -150,6 +150,7 @@ export type FrameStudioPlatform = {
   setOutputViaWriteGrant(value: boolean): void
   queueExecutionFault(fault: ExecutionFault): void
   setExecutionDelay(ms: number): void
+  holdExecution(intentKey: string): () => void
   setCancelHold(value: boolean): void
   dropNextSubmit(): void
   holdNextSubmit(hold: () => Promise<void>, disconnect?: boolean): void
@@ -185,6 +186,7 @@ export type PlatformState = {
   outputViaWriteGrant: boolean
   executionFaults: ExecutionFault[]
   executionDelayMs: number
+  readonly executionGates: Map<string, Promise<void>>
   cancelHold: boolean
   submitDrops: ('before-persist' | 'after-persist' | { hold: () => Promise<void>; disconnect: boolean })[]
   submittedKeys: string[]

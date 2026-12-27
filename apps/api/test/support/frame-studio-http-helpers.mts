@@ -36,6 +36,16 @@ export function futureIso(offsetMs = 600_000): string {
   return new Date(Date.now() + offsetMs).toISOString()
 }
 
+// API 按绝对时刻校验授权，计时器只负责唤醒。提前唤醒时只等剩余时间，不重试 HTTP。
+export async function waitForStudioExpiry(expiresAt: string): Promise<void> {
+  const expiry = Date.parse(expiresAt)
+  assert.ok(Number.isFinite(expiry), '缺少有效的到期时刻')
+  // Linux 虚机内单调时钟和系统时间可发生偏移，不能用前者推算令牌是否已过期。
+  for (let remaining = expiry - Date.now(); remaining > 0; remaining = expiry - Date.now()) {
+    await new Promise((resolve) => setTimeout(resolve, remaining))
+  }
+}
+
 export function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }

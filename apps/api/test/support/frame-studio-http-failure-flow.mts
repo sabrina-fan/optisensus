@@ -15,7 +15,7 @@ import {
   jobBody,
   post,
   reservationsOf,
-  sourceOf,
+  waitForStudioExpiry,
   usage,
   waitTerminal,
 } from './frame-studio-http-helpers.mts'
@@ -122,22 +122,43 @@ async function assertHoldAttemptFailure(sc: StudioScenario, uploaded: UploadedVi
 }
 
 async function assertExpiredAttemptFailure(sc: StudioScenario, uploaded: UploadedVideo): Promise<void> {
-  harness().platform.setExecutionDelay(900)
-  const expiresAt = futureIso(350)
-  const expiredCreated = await createJob(
-    sc,
-    jobBody('reject-expired-attempt', uploaded, 0, 12498, {
-      source: sourceOf(uploaded, { authorizationExpiresAt: expiresAt }),
-    }),
-  )
-  assert.equal(expiredCreated.status, 201, expiredCreated.text)
-  const expiredJobId = String((expiredCreated.body as { job: { jobId: string } }).job.jobId)
-  const expiredJob = await waitTerminal(sc, expiredJobId)
-  harness().platform.setExecutionDelay(0)
+  const intentKey = 'reject-expired-attempt'
+  const created = await createJob(sc, jobBody(intentKey, uploaded, 0, 12498))
+  assert.equal(created.status, 201, created.text)
+  const { jobId } = (created.body as { job: { jobId: string } }).job
+  const path = `${harness().jobPath(sc)}/${jobId}`
+  const { platform } = harness()
+  const release = platform.holdExecution(intentKey)
+  let executionId: string
+  try {
+    // 本组由 reconcile 派发。先确认已受理，再让这次执行的授权在回执前过期。
+    const accepted = await post(sc, path + '/reconcile')
+    assert.equal(accepted.status, 200)
+    executionId = (accepted.body as { job: { executionId: string } }).job.executionId
+    assert.equal(platform.executions.get(executionId)?.idempotencyKey, intentKey)
+    const authorizationExpiresAt = futureIso(350)
+    const updated = await post(sc, path + '/authorization', { authorizationExpiresAt })
+    assert.equal(updated.status, 200)
+    const { job } = updated.body as {
+      job: { executionId: string; source: { authorizationExpiresAt: string } }
+    }
+    assert.equal(job.executionId, executionId)
+    assert.equal(job.source.authorizationExpiresAt, authorizationExpiresAt)
+    await waitForStudioExpiry(authorizationExpiresAt)
+  } finally {
+    release()
+  }
+  const expiredJob = await waitTerminal(sc, jobId)
+  assert.equal(expiredJob.executionId, executionId)
+  assert.equal(platform.executions.get(executionId)?.status, 'succeeded')
   assert.equal(expiredJob.status, 'failed', JSON.stringify(expiredJob))
   assert.equal((expiredJob.error as Record<string, unknown>).code, 'ATTEMPT_EXPIRED')
   assert.equal(expiredJob.output, null)
-  assert.ok(!(await eventsOf(sc, expiredJobId)).some((event) => event.type === 'frame.output_registered'))
+  assert.equal(platform.submittedKeys.filter((key) => key === intentKey).length, 1)
+  const reservations = reservationsOf(expiredJob)
+  assert.equal(reservations.length, 2)
+  assert.ok(reservations.every((entry) => entry.status === 'released' && entry.settledAmount === 0))
+  assert.ok(!(await eventsOf(sc, jobId)).some((event) => event.type === 'frame.output_registered'))
 }
 
 async function assertFailureSummary(sc: StudioScenario, uploaded: UploadedVideo): Promise<void> {
