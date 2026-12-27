@@ -11,7 +11,7 @@ import {
   type SetStateAction,
 } from 'react'
 import { OfflineBanner, type OfflineCopy } from './OfflineBanner.tsx'
-import { ShellBody } from './ShellNavigation.tsx'
+import { ShellNavigation } from './ShellNavigation.tsx'
 import { ShellTopbar } from './ShellTopbar.tsx'
 import type { ShellBrand, ShellOverviewLink, ShellUser, ShellWorkspaceGroup } from './shell-types.ts'
 
@@ -56,8 +56,14 @@ function useSidebarFocus(
       setOpen(false)
       toggleRef.current?.focus()
     }
+    const desktop = window.matchMedia('(min-width: 900px)')
+    const closeDrawer = () => setOpen(false)
+    desktop.addEventListener('change', closeDrawer)
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      desktop.removeEventListener('change', closeDrawer)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [open, setOpen, sidebarRef, toggleRef])
 }
 
@@ -77,7 +83,7 @@ export function AppShell({
 }: AppShellProps) {
   const [open, setOpen] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
-  const sidebarRef = useRef<HTMLElement>(null)
+  const sidebarRef = useRef<HTMLDivElement>(null)
   const baseId = useId()
   const sidebarId = `${baseId}-os-sidebar`
   const navigationAvailable = navigation !== undefined
@@ -88,9 +94,6 @@ export function AppShell({
 
   return (
     <div className={classes.shell} data-testid={testId}>
-      <a className="os-skip-link" href="#os-main-content">
-        跳到主要内容
-      </a>
       <ShellTopbar
         brand={brand}
         navigationAvailable={navigationAvailable}
@@ -102,21 +105,24 @@ export function AppShell({
         onSignOut={onSignOut}
         signOutBusy={signOutBusy}
         signOutLabel={signOutLabel}
-      />
-      {offlineCopy ? <OfflineBanner copy={offlineCopy} /> : null}
-      <ShellBody
-        navigation={navigation}
-        open={open}
-        sidebarId={sidebarId}
-        sidebarRef={sidebarRef}
-        overview={overview}
-        activeKey={activeKey}
-        baseId={baseId}
-        onNavigate={closeNavigation}
-        mainClass={classes.main}
       >
+        {navigation && (
+          <ShellNavigation
+            navigation={navigation}
+            open={open}
+            sidebarId={sidebarId}
+            sidebarRef={sidebarRef}
+            overview={overview}
+            activeKey={activeKey}
+            baseId={baseId}
+            onNavigate={closeNavigation}
+          />
+        )}
+      </ShellTopbar>
+      {offlineCopy ? <OfflineBanner copy={offlineCopy} /> : null}
+      <main id="os-main-content" className={classes.main} tabIndex={-1}>
         {children}
-      </ShellBody>
+      </main>
     </div>
   )
 }

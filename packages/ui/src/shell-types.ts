@@ -14,6 +14,7 @@ export type ShellWorkbenchLink = {
   key: string
   label: string
   href: string
+  compactLabel?: string | undefined
   meta?: string | undefined
 }
 

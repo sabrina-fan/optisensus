@@ -1,6 +1,6 @@
 'use client'
 
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { ShellBrand, ShellUser } from './shell-types.ts'
 import { ThemeToggle } from './ThemeToggle.tsx'
 
@@ -126,6 +126,7 @@ function TopbarActions({
 }
 
 export type ShellTopbarProps = {
+  children: ReactNode
   brand: ShellBrand
   navigationAvailable: boolean
   open: boolean
@@ -139,6 +140,7 @@ export type ShellTopbarProps = {
 }
 
 export function ShellTopbar({
+  children,
   brand,
   navigationAvailable,
   open,
@@ -152,6 +154,9 @@ export function ShellTopbar({
 }: ShellTopbarProps) {
   return (
     <header className="os-topbar">
+      <a className="os-skip-link" href="#os-main-content">
+        跳到主要内容
+      </a>
       <TopbarStart
         navigationAvailable={navigationAvailable}
         open={open}
@@ -160,6 +165,7 @@ export function ShellTopbar({
         onToggle={onToggle}
         brand={brand}
       />
+      {children}
       <TopbarActions
         user={user}
         onSignOut={onSignOut}

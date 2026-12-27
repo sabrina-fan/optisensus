@@ -1,0 +1,93 @@
+import { useRef } from 'react'
+import { creationLinks, workspaceTools } from '../../workbench/[workbench]/project-links.ts'
+import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
+import type { Board } from './use-board.ts'
+import { kinds, type Kind, type Point } from './board-model.ts'
+import styles from './Board.module.css'
+
+export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
+  const workspace = state.activeWorkspace
+  if (!workspace) return null
+  const query = '?workspaceId=' + encodeURIComponent(workspace.id)
+  return (
+    <div className={styles.links}>
+      {workspaceTools('ic', workspace.id)
+        .slice(1)
+        .map((link) => (
+          <a key={link.href} href={link.href}>
+            {link.label}
+          </a>
+        ))}
+      <a href={'/workbench/personal-assets' + query}>我的素材</a>
+      <a href={'/workbench/prompts' + query}>提示词库</a>
+      {workspace.projects?.map((p) => {
+        const root = '/workbench/ic/projects/' + encodeURIComponent(p.id)
+        return (
+          <section key={p.id}>
+            <strong>{p.name}</strong>
+            <a href={root + '/video' + query}>AI 视频创作</a>
+            <a href={root + '/image-workflows' + query}>图片工作流</a>
+            {creationLinks('ic', workspace.id, p.id).map((link) => (
+              <a href={link.href} key={link.href}>
+                {link.label}
+              </a>
+            ))}
+          </section>
+        )
+      })}
+      {!workspace.projects?.length && <p>视频创作、图片工作流和脚本视频需要先建立项目。</p>}
+      <a href={'/workbench/ic' + query}>工作台项目</a>
+    </div>
+  )
+}
+
+export function Creator({ b, point, close }: { b: Board; point?: Point | undefined; close: () => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div className={styles.palette}>
+      {(Object.keys(kinds) as Kind[])
+        .filter((k) => k !== 'group')
+        .map((type) => (
+          <button
+            disabled={b.locked}
+            key={type}
+            onClick={() => {
+              b.add(type, point)
+              close()
+            }}
+            aria-label={'添加' + kinds[type]}
+          >
+            {kinds[type]}
+          </button>
+        ))}
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept="image/png,image/jpeg,image/webp,image/gif,audio/*,video/*"
+        onChange={(e) => {
+          attach(b, e.target.files?.[0], point)
+          e.target.value = ''
+          close()
+        }}
+      />
+      <button disabled={b.locked} onClick={() => input.current?.click()}>
+        导入素材
+      </button>
+    </div>
+  )
+}
+
+export function attach(b: Board, file?: File, point?: Point) {
+  if (!file || b.locked) return
+  const type = file.type.split('/')[0]
+  if (type !== 'video' && type !== 'image' && type !== 'audio') return b.report('请选择图片、视频或音频')
+  if (type === 'image' && !/^image\/(png|jpeg|gif|webp)$/u.test(file.type))
+    return b.report('图片仅支持 PNG、JPEG、GIF 或 WebP')
+  if (!file.size || file.size > 512 * 1024)
+    return b.report('画布内嵌素材须在 512 KB 内，大文件请通过素材库导入')
+  const reader = new FileReader()
+  reader.onerror = () => b.report('读取失败，请重新选择素材')
+  reader.onload = () => b.add(type, point, { dataUrl: reader.result, mimeType: file.type }, file.name)
+  reader.readAsDataURL(file)
+}

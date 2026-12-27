@@ -10,7 +10,7 @@ import { WorkbenchView } from './WorkbenchView.tsx'
 
 export const metadata: Metadata = {
   title: '工作台 · Optisensus',
-  description: '完成首次改密后的受保护工作台入口与服务身份探针。',
+  description: '创建项目，继续工作空间中的作品。',
 }
 
 export const dynamic = 'force-dynamic'
@@ -111,12 +111,17 @@ function WorkbenchUnavailable({ message }: { message: string }) {
         <StateView
           kind="error"
           testId="workbench-unavailable"
-          eyebrow="IDENTITY · 工作台"
+          eyebrow="创作空间"
           title="工作台暂不可用"
           description={message}
-          actions={[{ label: '返回登录', href: '/login', testId: 'back-to-login' }]}
+          actions={recoveryActions}
         />
       </div>
     </AppShell>
   )
 }
+
+const recoveryActions = [
+  { label: '重试', href: '/workbench' },
+  { label: '返回登录', href: '/login', testId: 'back-to-login' },
+] as const

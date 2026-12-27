@@ -111,9 +111,10 @@ test('UI-001 主题跟随系统、切换持久化、刷新不闪与跨页面共�
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(page.locator('html')).toHaveAttribute('data-theme-preference', 'light')
+  // UI-002 确认稿 598d2f2a 的浅色与深色背景，独立于被测页面的 CSS 变量。
   assert.equal(
     await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
-    'rgb(238, 243, 251)',
+    'rgb(244, 238, 228)',
   )
 
   await page.getByTestId('theme-toggle').click()
@@ -123,7 +124,7 @@ test('UI-001 主题跟随系统、切换持久化、刷新不闪与跨页面共�
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   assert.equal(
     await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
-    'rgb(10, 17, 32)',
+    'rgb(25, 21, 17)',
   )
 
   await page.getByTestId('login-email').fill(permissionEmails.multi)

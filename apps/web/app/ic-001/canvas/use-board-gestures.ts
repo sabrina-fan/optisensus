@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
+import { panViewport, screenToWorld, wheelZoomViewport } from '../../ic-002/canvas-lab/viewport.ts'
+import type { AlignmentGuides } from '../../ic-002/canvas-lab/alignment.ts'
+import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
+import { movement, type Point } from './board-model.ts'
+import type { Board } from './use-board.ts'
+
+type SurfaceEvent = PointerEvent<HTMLDivElement>
+type Drag = { origin: Point; pointer: number; update: (delta: Point, finish: boolean) => void }
+function local(element: HTMLElement, e: { clientX: number; clientY: number }) {
+  const rect = element.getBoundingClientRect()
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top }
+}
+type Box = { left: number; top: number; width: number; height: number }
+function rectangle(origin: Point, delta: Point): Box {
+  return {
+    left: origin.x + Math.min(delta.x, 0),
+    top: origin.y + Math.min(delta.y, 0),
+    width: Math.abs(delta.x),
+    height: Math.abs(delta.y),
+  }
+}
+function inside(box: Box, b: Board) {
+  const p = screenToWorld(b.view, { x: box.left, y: box.top })
+  return b.current.nodes
+    .filter(
+      (n) =>
+        n.position.x + n.width >= p.x &&
+        n.position.x <= p.x + box.width / b.view.k &&
+        n.position.y + n.height >= p.y &&
+        n.position.y <= p.y + box.height / b.view.k,
+    )
+    .map((n) => n.id)
+}
+
+function commands(e: KeyboardEvent, b: Board) {
+  const key = e.key.toLowerCase()
+  if (e.metaKey || e.ctrlKey) {
+    if (key === 'z') b.travel(e.shiftKey)
+    else if (key === 'y') b.travel(true)
+    else if (key === 'g') b.group()
+    else if (key === 'a') b.select(b.current.nodes.map((n) => n.id))
+    else return
+  } else if ((key === 'delete' || key === 'backspace') && b.current.selection.length) b.remove()
+  else return
+  e.preventDefault()
+}
+
+function useWheel(b: Board) {
+  const { surface, setView } = b
+  useEffect(() => {
+    const element = surface.current
+    if (!element) return
+    function zoom(e: WheelEvent) {
+      if (
+        !element ||
+        !(e.target instanceof Element) ||
+        e.target.closest('dialog,select,textarea,input,[data-panel]')
+      )
+        return
+      e.preventDefault()
+      const point = local(element, e)
+      setView((v) => wheelZoomViewport(v, point, e.deltaY))
+    }
+    element.addEventListener('wheel', zoom, { passive: false })
+    return () => element.removeEventListener('wheel', zoom)
+  }, [surface, setView])
+}
+
+function pickNode(b: Board, node: string, extend: boolean) {
+  const before = b.current.selection
+  if (!extend) return before.includes(node) ? before : [node]
+  return before.includes(node) ? before.filter((n) => n !== node) : [...before, node]
+}
+
+type Preview = { nodes: CanvasNode[]; guides: AlignmentGuides }
+export function useGestures(b: Board) {
+  useWheel(b)
+  const drag = useRef<Drag | null>(null)
+  const space = useRef(false)
+  const [pan, setPan] = useState(false)
+  const [box, showBox] = useState<Box | null>(null)
+  const [preview, show] = useState<Preview | null>(null)
+  const [menu, setMenu] = useState<Point | null>(null)
+  const cancel = () => {
+    drag.current = null
+    show(null)
+    showBox(null)
+    b.setLink(null)
+    setMenu(null)
+  }
+  const down = pointerStart(
+    b,
+    drag,
+    { show, showBox, cancel },
+    (button) => pan || space.current || button === 1,
+  )
+  return {
+    pan,
+    setPan,
+    box,
+    preview,
+    menu,
+    setMenu,
+    cancel,
+    down,
+    move: (e: SurfaceEvent) => movePointer(e, drag.current, b),
+    up: (e: SurfaceEvent) => {
+      finishPointer(e, drag.current, b)
+      drag.current = null
+      show(null)
+      showBox(null)
+    },
+    key: (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        cancel()
+        b.surface.current?.focus()
+        return
+      }
+      if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return
+      if (e.key === ' ' && e.target === e.currentTarget) {
+        space.current = true
+        e.preventDefault()
+      } else commands(e, b)
+    },
+    release: () => {
+      space.current = false
+    },
+  }
+}
+
+function movePointer(e: SurfaceEvent, drag: Drag | null, b: Board) {
+  const point = local(e.currentTarget, e)
+  if (b.link) b.setLink({ ...b.link, point: screenToWorld(b.view, point) })
+  if (!drag || e.pointerId !== drag.pointer) return
+  const delta = { x: point.x - drag.origin.x, y: point.y - drag.origin.y }
+  if (Math.hypot(delta.x, delta.y) > 3) drag.update(delta, false)
+}
+function finishPointer(e: SurfaceEvent, drag: Drag | null, b: Board) {
+  endLink(e, b)
+  if (!drag || drag.pointer !== e.pointerId) return
+  const point = local(e.currentTarget, e)
+  const delta = { x: point.x - drag.origin.x, y: point.y - drag.origin.y }
+  if (Math.hypot(delta.x, delta.y) > 3) drag.update(delta, true)
+}
+
+function pointerStart(
+  b: Board,
+  drag: { current: Drag | null },
+  { show, showBox, cancel }: { show: (v: Preview) => void; showBox: (v: Box) => void; cancel: () => void },
+  panning: (button: number) => boolean,
+) {
+  function nodeDrag(node: string, extend: boolean) {
+    const selection = pickNode(b, node, extend)
+    b.select(selection)
+    const move = movement(b.current.nodes, selection)
+    return (delta: Point, finish: boolean) => {
+      if (b.locked || !selection.includes(node)) return
+      const next = move(delta, b.view.k)
+      if (finish) b.commit({ ...b.current, nodes: next.nodes, selection })
+      else show(next)
+    }
+  }
+  function marquee(origin: Point) {
+    return (delta: Point, finish: boolean) => {
+      const area = rectangle(origin, delta)
+      if (finish) b.select(inside(area, b))
+      else showBox(area)
+    }
+  }
+  return (e: SurfaceEvent) => {
+    if (
+      !(e.target instanceof Element) ||
+      e.target.closest('button,input,textarea,a,select,[data-panel],video,audio')
+    )
+      return
+    if (e.button === 2 || drag.current) return
+    const origin = local(e.currentTarget, e)
+    const node = e.target.closest<HTMLElement>('[data-node]')?.dataset.node
+    const update = panning(e.button)
+      ? (delta: Point) => b.setView(panViewport(b.view, delta))
+      : node
+        ? nodeDrag(node, e.shiftKey)
+        : marquee(origin)
+    if (!node && !panning(e.button)) b.select([])
+    cancel()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { origin, pointer: e.pointerId, update }
+  }
+}
+
+function endLink(e: SurfaceEvent, b: Board) {
+  if (b.link) {
+    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-input]')
+    if (target?.dataset.input && target.dataset.owner) b.join(target.dataset.owner, target.dataset.input)
+    else if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-output]')) b.setLink(null)
+  }
+}
