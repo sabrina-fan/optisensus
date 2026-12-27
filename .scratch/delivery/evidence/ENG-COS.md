@@ -111,6 +111,52 @@ git diff --check
 
 业务 API 的 `test:cos` 在独立快照首次缺少相邻中台路径。显式设置 `OPTISENSUS_RUNTIME_ROOT` 指向本机中台检出目录后 IC、CY、JM 及汇总共 4/4，耗时 11.53 秒。三台各自通过业务 HTTP 和 MP-002 读回模拟桶。回环模拟不要求配置真实密钥。真实凭据和域名未参与本次试验。
 
+## 2026-12-27 本地确定性收口
+
+业务仓基线 `367a2c7c`，中台基线 `9057a581`。仅使用合成 PNG、临时 PostgreSQL、回环 HTTP 和本地 COS 模拟器，没有真实凭据、外联或付费调用。
+
+- 首跑 `pnpm --dir apps/api test:cos` 时，业务 API 已构建，但独立 worktree 缺少未入库的认证 Prisma 客户端，测试在启动前失败。补上数据库构建前置后，该命令可从干净生成物启动。
+- 取消 `OPTISENSUS_RUNTIME_ROOT` 后复现默认定位失败：嵌套 worktree 的原相对路径指向不存在的中台目录。现按显式变量、仓库相邻目录、Git common dir 对应主仓相邻目录依次定位；显式变量无效时不静默改用其他目录，并给出可操作的缺夹具错误。
+- 三台回环测试在每个上传第一片后验证：立即续签撤销旧上传授权；再推进时钟使新授权过期，确认旧链接返回 403；仍在上传会话有效期内再次续签并完成剩余分片。随后继续核对预览、Range 206/416、授权过期、撤权与引用保护、只读成员、重复确认、换片旧引用、中断分片清理和逐对象零残留。
+- 无 `OPTISENSUS_RUNTIME_ROOT` 的执行命令 `pnpm --dir apps/api test:cos` 通过 5/5（新增根目录行为用例、三台回环主测试及 IC/CY/JM 子测试）。新截图与原 `ENG-COS.png` 逐字节一致，SHA-256 为 `9e487a494e478ecf3495a23d0a0b3e3c32c2b36067301edd65949575c581c2dc`。
+- 独立中台 worktree 在 `9057a581` 执行 `pnpm --dir platform/database build`、`pnpm --dir platform/api exec vitest run --maxWorkers=2 src/storage`，21 个文件 119/119 通过；覆盖显式驱动与无静默回退、环境/租户/工作空间/运行前缀隔离、续传、临期续签、撤权与持有、只读回退和清理。
+- 业务 API 类型检查、单文件严格类型检查、类型感知 Oxlint、Oxfmt 与 `git diff --check` 均退出 0。
+- `pnpm verify` 在无关的 knip 检查停止，仅报出 `JM_REFERENCE_ROLES`、`CreationRankingEntry` 与 `PopostDub` 三个未使用导出；工作区文件/格式检查通过。上述文件不属于 ENG-COS，未改动，完整失败记录在 `.cache/verify/e087c30a7b6642b5ac1625edd2173b5f`。
+
+真实腾讯云 COS 桶、CAM 最小权限、浏览器 CORS、原生直传、真实撤权、真实回退及桶生命周期清理仍缺外部凭据和环境授权，未纳入本轮通过项，ENG-COS 保持 `in-progress`。
+
+## 2026-12-27 真实 COS 配置与权限边界
+
+负责人授权真实腾讯云 COS 联调，并最终明确 Optisensus 对象目录为 `recordings/optisensus/`。以下只登记配置位置和变量名，不记录任何配置值：
+
+- 本机候选 `/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-cos.env`，权限 `600`，包含 `PLATFORM_STORAGE_DRIVER`、`PLATFORM_COS_BUCKET`、`PLATFORM_COS_REGION`、`PLATFORM_COS_PREFIX`、`PLATFORM_COS_SECRET_ID`、`PLATFORM_COS_SECRET_KEY`。三处核对后只把 `PLATFORM_COS_PREFIX` 调整为最终目录，其他行未改。
+- macOS 钥匙串服务 `tc-agent-runtime.platform.cos`、账户 `optisensus` 条目存在；未回显或复制值。
+- 独立中台候选 `/data/tc-ai/platform-api/config/platform-cos.env`，权限 `600`；只同步修正 `PLATFORM_COS_PREFIX`，更新后与本机候选字节一致。未启用现有 SCRM、`/data/tc-ai/runtime` 或线上共享配置。
+- 本线程独立运行编号为 `engcos-20261227-673464cf`，真实 COS 逻辑前缀为 `recordings/optisensus/engcos-20261227-673464cf/`。该运行没有创建真实对象。
+
+独立中台基线 `9057a581`，业务仓基线 `a7405de6`。首次启动在数据库就绪后以 `storage_config_invalid` 退出，存储层只给出固定的“对象存储传输失败”。脱敏诊断确认本机透明代理把固定 COS 域名解析到 `198.18.0.0/15` 特殊用途地址类别，通用出站策略拒绝该类别；同一解析结果指定给固定提供商域名后，TLS 握手和主机名校验通过。现只允许由已验证桶名和地域构造的 COS 客户端显式接受特殊地址类别，仍固定解析结果并校验 TLS，回环、私网、链路本地和保留地址继续拒绝。新增行为测试首跑 1/64 失败，修复后出站网络与 COS 传输 76/76；存储与出站网络全套 22 个文件 183/183；平台检查全部通过。
+
+真实本线程只读探测结果如下，均未输出桶名、地域、凭据或签名地址：
+
+- 固定 COS 域名：未签名 `HEAD` 为 403；隔离前缀内不存在对象的签名 `HEAD` 为 404，证明请求已到达目标桶且私有读边界生效。`GetBucketLocation` 为 200。
+- 按负责人追加要求，分别在 `recordings/` 和 `recordings/optisensus/` 下取一个随机且不存在的对象做签名只读探测：两处 `HEAD` 均为 404（无响应体错误码），`GET` 均为 404 `NoSuchKey`。只发送 `HEAD`/`GET`，未执行 `PUT`/`DELETE`，未创建任何对象。
+- `GetBucketVersioning` 为 403 `AccessDenied`，`GetBucketCors` 为 403 `AccessDenied`，`GetBucketAcl` 为 403 `AccessDenied`。因此无法只读确认桶是否未开启版本控制，也无法核对已配置的浏览器来源。
+- 隔离前缀内不存在对象的签名 `DELETE` 为 403，随后 `HEAD` 仍为 404。携带本机隔离来源的 `OPTIONS` 与带来源的签名 `HEAD` 均未返回任何 CORS 允许头，`OPTIONS` 为 403。
+- 本线程因为版本控制状态未知且逐对象删除未获授权，没有发送真实 `PUT`；本线程独立运行创建 0 个 COS 对象。主线程随后依负责人要求，用本机 `platform-cos.env` 在 `recordings/` 与 `recordings/optisensus/` 各写入一个隔离探针并回读：两个 `PUT` 均 200，`HEAD` 均 200，`GET` 均 200 且字节一致，`Range` 返回 206，随后 `DELETE` 均 403 `AccessDenied`，删除后 `HEAD` 仍为 200。该结果证明对象写入和读取权限在 `recordings/` 两个子范围可用，但删除权限不可用。
+- 主线程探针留下的两个已知残留键为 `recordings/_optisensus-permission-probe/20261227131548-4d0b1ffd/probe.txt` 和 `recordings/optisensus/_permission-probe/20261227131548-4d0b1ffd/probe.txt`。因 `DeleteObject` 为 403，本工单保留这两个键，不对它们重试删除，也不按任何前缀批量删除；未触碰 catcut、`/data/tc-ai/runtime` 或 SCRM。
+- 收口时已删除本机测试私钥与运行元数据、远程独立运行目录，并销毁独立数据库和临时所有者角色；回查进程数 0、计划端口未监听、数据库与角色均 0。独立中台候选配置文件保留，仅含已按要求修正的配置，不随临时运行目录删除。
+
+复跑命令（均限时并通过）：
+
+```sh
+pnpm --dir platform/api exec vitest run --maxWorkers=2 src/models/outbound-network.test.ts src/storage/cos-http.test.ts
+pnpm --dir platform/api exec vitest run --maxWorkers=2 src/storage src/models/outbound-network.test.ts
+pnpm --dir platform/api typecheck
+node platform/scripts/check.mjs
+```
+
+真实分片续传与完成、上传确认、业务层预览与下载、临期续签、撤权与引用保护、只读回退、浏览器原生 COS 直传与 CORS、真实清理均未完成。主线程的桶级隔离探针已证明 PUT/HEAD/GET/Range 200/206 与 DELETE 403，但不等同于 MP-002 完整链路。当前中台产品路径仍是浏览器经 MP-002 短时授权提交到中台、由中台组装后代理写入 COS，没有可验证的 COS 预签名原生直传路径。ENG-COS 保持未签收；需补足桶版本控制查询、CORS 查询/配置和隔离清单逐对象删除权限，并在删除权限开放后按已登记的两个键逐对象清理回查，才能在独立 platform-api 继续真实联调。
+
 ## 待验
 
-浏览器按 MP-002 短时授权将分片传给中台，中台组装后写入回环模拟桶。真实腾讯云桶和凭据待提供。真实桶地域与最小权限、跨域、三台浏览器原生直传、真实撤权、回退及对象和分片的清理回查仍阻断签收。
+浏览器按 MP-002 短时授权将分片传给中台，中台组装后写入回环模拟桶。真实 COS 的配置、域名、私有读、对象 PUT/HEAD/GET 与 Range 已得到隔离探针证据；`GetBucketVersioning`、`GetBucketCors`、`GetBucketAcl`、`DeleteObject` 仍为 403，两个已登记探针对象无法删除。真实桶版本控制核验、跨域、三台浏览器原生直传、MP-002 完整分片续传与确认、真实撤权、回退及逐对象零残留仍阻断签收。
