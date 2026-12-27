@@ -4,7 +4,15 @@
 
 **Blocked by:** MP-005-D、IC-016
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　本机 Codex 6.3 Astra（MP-DEPTH 收口）
+
+**复用核对**　已核对业务提交 `2e535863`、`69e71e85` 与中台提交 `d8ab2bdf`、`9057a581`。复用现有深度服务、逐帧时间轴和统一网关；本轮只补单帧校准、单帧轨迹和 `applied=false` 恢复保护。
+
+**写入文件**　Optisensus/apps/api/src/depth-calibration.ts、Optisensus/apps/api/src/depth-media.ts、Optisensus/apps/api/src/depth-request.ts、Optisensus/apps/api/src/depth-timeline.ts、Optisensus/apps/web/app/depth/DepthCalibration.tsx、Optisensus/apps/web/app/depth/depth-calibration.ts、Optisensus/apps/api/test/depth-mediakit.test.mts、Optisensus/apps/api/test/depth-video-work.test.mts、Optisensus/apps/api/test/remake-plan-domain.test.mts、Optisensus/apps/api/test/support/qa-runtime-mediakit-depth.mts、Optisensus/apps/web/test/depth-calibration.spec.mts、Optisensus/apps/web/test/depth-mediakit.test.mts、Optisensus/.scratch/delivery/issues/MP-DEPTH.md、Optisensus/.scratch/delivery/evidence/MP-DEPTH.md
+
+**验收证据**　evidence/MP-DEPTH.md
 
 **验收状态**　离线实现、边界与模拟供应商回环已在本工作树复核；真实火山 MediaKit、地域许可与付费调用尚未放行，保持未签收。见[证据](../evidence/MP-DEPTH.md)。
 
