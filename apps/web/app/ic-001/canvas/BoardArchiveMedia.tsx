@@ -2,9 +2,17 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import type { CanvasNode, CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import styles from './Board.module.css'
 
-const Archive = createContext<ReadonlyMap<string, { storageKey: string; url: string }>>(new Map())
+type ArchiveSource = { storageKey: string; url: string; canDerive: boolean }
+const Archive = createContext<ReadonlyMap<string, ArchiveSource>>(new Map())
 const formats =
   /^(?:image\/(?:png|jpeg|gif|webp|avif)|video\/(?:mp4|webm|ogg|quicktime)|audio\/(?:wav|x-wav|mpeg|mp4|webm|ogg|aac|flac))$/iu
+
+function canDerive(id: string, mime: string) {
+  return (
+    /^[A-Za-z0-9._:-]{1,128}$/u.test(id) &&
+    /^(?:video\/(?:mp4|webm)|audio\/(?:mpeg|wav|mp4|aac|ogg|flac|webm))$/iu.test(mime)
+  )
+}
 
 function previewBase(workspace: string, canvas: CanvasProject) {
   if (!workspace || !canvas.id || !Number.isSafeInteger(canvas.version) || canvas.version < 1) return
@@ -24,11 +32,12 @@ export function ArchiveScope({
   children,
 }: {
   workspace: string
-  canvas: CanvasProject
+  canvas: CanvasProject | null
   children: ReactNode
 }) {
   const sources = useMemo(() => {
-    const map = new Map<string, { storageKey: string; url: string }>()
+    const map = new Map<string, ArchiveSource>()
+    if (!canvas) return map
     const base = previewBase(workspace, canvas)
     if (!base) return map
     const types = new Map(canvas.document.media.map((m) => [m.storageKey, m.mimeType]))
@@ -38,15 +47,23 @@ export function ArchiveScope({
       const mime = types.get(key)
       const kind = node.type === 'panorama' ? 'image' : node.type
       if (!mime || !formats.test(mime) || !mime.toLowerCase().startsWith(kind + '/')) continue
-      map.set(node.id, { storageKey: key, url: base + encodeURIComponent(node.id) })
+      map.set(node.id, {
+        canDerive: canDerive(node.id, mime),
+        storageKey: key,
+        url: base + encodeURIComponent(node.id),
+      })
     }
     return map
   }, [workspace, canvas])
   return <Archive.Provider value={sources}>{children}</Archive.Provider>
 }
 
+export function useArchiveSources() {
+  return useContext(Archive)
+}
+
 export function useArchiveSource(node?: CanvasNode) {
-  const sources = useContext(Archive)
+  const sources = useArchiveSources()
   if (!node) return
   const entry = sources.get(node.id)
   return entry && entry.storageKey === node.metadata.storageKey ? entry.url : undefined
