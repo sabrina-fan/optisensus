@@ -86,7 +86,7 @@ export type ProjectHistoryStore = {
     expectedUpdatedAt: string
     restoredByUserId: string
     restoredAt: string
-  }): Promise<ProjectHistoryRecord | null>
+  }): Promise<{ record: ProjectHistoryRecord | null; changed: boolean }>
   purgeExpired(input: {
     release: () => Promise<void>
     record: ProjectHistoryRecord

@@ -50,6 +50,19 @@ export type JmGenerationReferenceRecord = {
   cropVersion?: string
 }
 
+type LegacyGenerationReferences = {
+  references?: JmGenerationReferenceRecord[] | null
+}
+
+export function generationReferencesOf(
+  record: LegacyGenerationReferences,
+): readonly JmGenerationReferenceRecord[] {
+  const value = record.references
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) throw new Error('JM 生成参考记录损坏')
+  return value
+}
+
 export type JmGenerationContinuity = {
   outfitMode: string
   outfitCustom: string
@@ -376,6 +389,12 @@ function normalizeStoredRecord(record: JmGenerationRecord): JmGenerationRecord {
   }
 }
 
+function normalizeLegacyRecord(raw: unknown): unknown {
+  if (!isObject(raw)) return raw
+  if (raw.references !== undefined && raw.references !== null) return raw
+  return { ...raw, references: [] }
+}
+
 export function storedGenerationState(raw: unknown): JmGenerationState | null {
   if (raw === null || raw === undefined) return null
   if (!isObject(raw)) throw new Error('JM 生成状态损坏')
@@ -384,11 +403,13 @@ export function storedGenerationState(raw: unknown): JmGenerationState | null {
     throw new Error('JM 版本提示记录损坏')
   }
   const records = raw.records
-  if (!Array.isArray(records) || !records.every(validRecord)) throw new Error('JM 生成记录损坏')
+  if (!Array.isArray(records)) throw new Error('JM 生成记录损坏')
+  const normalized = records.map(normalizeLegacyRecord)
+  if (!normalized.every(validRecord)) throw new Error('JM 生成记录损坏')
   return {
     stoppedAt: stoppedField(raw.stoppedAt, '停止状态'),
     stopReason: stoppedField(raw.stopReason, '停止原因'),
     ...(prompts === undefined ? {} : { versionPrompts: prompts as Record<string, string> }),
-    records: records.map(normalizeStoredRecord),
+    records: normalized.map(normalizeStoredRecord),
   }
 }

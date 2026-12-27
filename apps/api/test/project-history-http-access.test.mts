@@ -15,6 +15,21 @@ const h = createProjectHistoryHttpHarness({ batch: 'histaccess', label: '历史�
 before(h.before)
 after(h.after)
 
+function auditEntries(text: string): Record<string, unknown>[] {
+  const entries: Record<string, unknown>[] = []
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('{')) continue
+    try {
+      const parsed = JSON.parse(trimmed) as unknown
+      if (typeof parsed === 'object' && parsed !== null) entries.push(parsed as Record<string, unknown>)
+    } catch {
+      // 非结构化日志行忽略。
+    }
+  }
+  return entries
+}
+
 async function createPreview(
   fixture: FinalHistory['fixture'],
   historyId: string,
@@ -205,4 +220,33 @@ test('恢复前比对原片摘要并幂等返回成功摘要', async () => {
   )
   assert.equal(noopRestore.restored, false)
   assert.equal(noopRestore.digestVerification, null)
+})
+
+test('两个并发恢复请求只恢复一次、只写一条恢复审计', async () => {
+  const { fixture, entry } = await h.createFinalHistory('histrestorerace')
+  await h.request(fixture.target, `/${entry.historyId}/recycle`, {
+    method: 'POST',
+    body: { confirmed: true },
+  })
+  const gate = h.env().platform.pauseNextRead({ chunkSize: 16 })
+  const first = h.request(fixture.target, `/${entry.historyId}/restore`, { method: 'POST', body: {} })
+  await Promise.race([
+    gate.started,
+    first.then((response) => assert.fail('恢复请求未进入摘要读取 ' + response.status)),
+  ])
+  const second = h.bodyOf(
+    await h.request(fixture.target, `/${entry.historyId}/restore`, { method: 'POST', body: {} }),
+  )
+  assert.equal(second.restored, true)
+  gate.release()
+  const firstBody = h.bodyOf(await first)
+  assert.equal(firstBody.restored, false)
+  assert.equal(firstBody.digestVerification, null)
+  const audits = auditEntries(h.env().running.output()).filter(
+    (item) =>
+      item.event === 'project_history.audit' &&
+      item.action === 'restore_project_history' &&
+      item.resourceId === entry.historyId,
+  )
+  assert.equal(audits.length, 1)
 })

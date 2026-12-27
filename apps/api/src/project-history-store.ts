@@ -184,7 +184,7 @@ async function recycleHistory(
 async function restoreHistory(
   client: ConnectedBusinessClient,
   input: Parameters<ProjectHistoryStore['restoreHistory']>[0],
-): Promise<ProjectHistoryRecord | null> {
+): Promise<{ record: ProjectHistoryRecord | null; changed: boolean }> {
   const scope = checkedScope(input.scope)
   const at = dateOfInput(input.restoredAt)
   const row = await client.projectHistoryVersion.updateMany({
@@ -210,12 +210,12 @@ async function restoreHistory(
     const existing = await client.projectHistoryVersion.findFirst({
       where: { ...scopeWhere(scope), id: input.historyId },
     })
-    return existing ? historyRecordOf(existing) : null
+    return { record: existing ? historyRecordOf(existing) : null, changed: false }
   }
   const updated = await client.projectHistoryVersion.findFirst({
     where: { ...scopeWhere(scope), id: input.historyId },
   })
-  return updated ? historyRecordOf(updated) : null
+  return { record: updated ? historyRecordOf(updated) : null, changed: true }
 }
 
 async function purgeExpired(

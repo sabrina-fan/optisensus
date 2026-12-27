@@ -6,6 +6,9 @@ import type { JmTaskRecord } from '../src/jm/types.ts'
 const { hydrateLegacyGenerationTask } = (await import(
   new URL('../dist/jm/generation-hydration.js', import.meta.url).href
 )) as typeof import('../src/jm/generation-hydration.ts')
+const { storedGenerationState } = (await import(
+  new URL('../dist/jm/generation-types.js', import.meta.url).href
+)) as typeof import('../src/jm/generation-types.ts')
 const { portraitHold } = (await import(
   new URL('../dist/jm/generation-portrait.js', import.meta.url).href
 )) as typeof import('../src/jm/generation-portrait.ts')
@@ -78,5 +81,41 @@ test('旧记录缺参考时没有人物持有，存在人物取景记录时仍�
   assert.throws(
     () => portraitHold({ attemptId: 'attempt-broken', references: 'broken' as unknown as [] }),
     /JM 生成参考记录损坏/u,
+  )
+})
+
+test('正式读取水合旧生成记录缺少的参考列表，同时拒绝损坏类型', () => {
+  const record = {
+    attemptId: 'attempt-production-legacy',
+    segmentIndex: 1,
+    position: 0,
+    mode: 'generate',
+    idempotencyKey: 'submit-once',
+    requestDigest: 'a'.repeat(64),
+    status: 'running',
+    profileKey: 'video-test',
+    configVersion: 1,
+    modelId: 'seedance-test',
+    resolution: '720p',
+    aspectRatio: '9:16',
+    durationSec: 5,
+    prompt: '合成口播',
+    parameters: {},
+    modelIdempotencyKey: 'model-once',
+    budgetRequestKey: 'budget-once',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  }
+  const state = storedGenerationState({ stoppedAt: null, stopReason: null, records: [record] })
+  assert.deepEqual(state?.records[0]?.references, [])
+  assert.equal('references' in record, false)
+  assert.throws(
+    () =>
+      storedGenerationState({
+        stoppedAt: null,
+        stopReason: null,
+        records: [{ ...record, references: 'broken' }],
+      }),
+    /JM 生成记录损坏/u,
   )
 })

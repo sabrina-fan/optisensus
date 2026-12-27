@@ -148,6 +148,40 @@ async function restoredResult(
   }
 }
 
+function restoreNeedsWrite(record: ProjectHistoryRecord): boolean {
+  if (record.purgedAt !== null) throw new ProjectHistoryError('HISTORY_PURGED', '该成片已到期清理')
+  if (record.deletedAt === null) return false
+  const restorable = historyIsRestorable(
+    { deletedAt: record.deletedAt, expiresAt: record.expiresAt, purgedAt: record.purgedAt },
+    new Date(),
+  )
+  if (!restorable) throw new ProjectHistoryError('HISTORY_EXPIRED', '该成片已超过恢复期限')
+  return true
+}
+
+async function unchangedAfterRestoreRace(
+  store: ProjectHistoryStore,
+  scope: ProjectHistoryScope,
+  saved: ProjectHistoryRecord | null,
+): Promise<AccessResult> {
+  if (!saved) throw historyNotFound()
+  if (saved.purgedAt !== null) throw new ProjectHistoryError('HISTORY_PURGED', '该成片已到期清理')
+  if (saved.deletedAt === null) return unchangedRestore(store, scope, saved)
+  const restorable = historyIsRestorable(
+    { deletedAt: saved.deletedAt, expiresAt: saved.expiresAt, purgedAt: saved.purgedAt },
+    new Date(),
+  )
+  if (!restorable) throw new ProjectHistoryError('HISTORY_EXPIRED', '该成片已超过恢复期限')
+  throw new ProjectHistoryError('HISTORY_RESTORE_CONFLICT', '历史版本状态已变化，请刷新后重试')
+}
+
+function restoredRecordOrThrow(saved: ProjectHistoryRecord | null): ProjectHistoryRecord {
+  if (!saved) throw historyNotFound()
+  if (saved.purgedAt !== null) throw new ProjectHistoryError('HISTORY_PURGED', '该成片已到期清理')
+  if (saved.deletedAt !== null) throw new ProjectHistoryError('HISTORY_EXPIRED', '该成片已超过恢复期限')
+  return saved
+}
+
 export function restoreHistory(
   deps: HistoryHttpDeps,
   route: ProjectHistoryRoute,
@@ -162,28 +196,19 @@ export function restoreHistory(
     const store = await deps.context.store()
     const historyScope = historyScopeOf(scope)
     const record = await historyOrThrow(store, historyScope, id)
-    if (record.purgedAt !== null) {
-      throw new ProjectHistoryError('HISTORY_PURGED', '该成片已到期清理')
-    }
-    if (record.deletedAt === null) return unchangedRestore(store, historyScope, record)
-    const restorable = historyIsRestorable(
-      { deletedAt: record.deletedAt, expiresAt: record.expiresAt, purgedAt: record.purgedAt },
-      new Date(),
-    )
-    if (!restorable) {
-      throw new ProjectHistoryError('HISTORY_EXPIRED', '该成片已超过恢复期限')
-    }
+    if (!restoreNeedsWrite(record)) return unchangedRestore(store, historyScope, record)
     const pair = await verifyRestoreDigest(deps, scope, record)
-    const saved = await store.restoreHistory({
+    const restoration = await store.restoreHistory({
       scope: historyScope,
       historyId: record.id,
       expectedUpdatedAt: record.updatedAt,
       restoredByUserId: scope.userId,
       restoredAt: new Date().toISOString(),
     })
-    if (!saved) throw historyNotFound()
-    if (saved.purgedAt !== null) throw new ProjectHistoryError('HISTORY_PURGED', '该成片已到期清理')
-    if (saved.deletedAt !== null) throw new ProjectHistoryError('HISTORY_EXPIRED', '该成片已超过恢复期限')
+    if (!restoration.changed) {
+      return unchangedAfterRestoreRace(store, historyScope, restoration.record)
+    }
+    const saved = restoredRecordOrThrow(restoration.record)
     await auditHistory(deps, scope, {
       action: 'restore_project_history',
       started,

@@ -1,13 +1,16 @@
 import { AccessError } from '../access-policy.ts'
 import { JmError } from './errors.ts'
 import { originalCallerOf } from './generation-reconcile-context.ts'
-import type { JmGenerationRecord, JmGenerationReferenceRecord } from './generation-types.ts'
+import {
+  generationReferencesOf,
+  type JmGenerationRecord,
+  type JmGenerationReferenceRecord,
+} from './generation-types.ts'
 import { checkGenerationReady } from './model.ops.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import { processPersonVideo, PORTRAIT_VERSION } from './reference-media-video.ts'
 import { uploadGeneratedVersion } from './reference-platform.ts'
 import { downloadVersionBytes } from './review-media.ts'
-import { generationReferencesOf } from './generation-hydration.ts'
 import type { JmTaskRecord } from './types.ts'
 
 type PortraitInput = {

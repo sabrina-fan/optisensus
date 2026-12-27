@@ -1,20 +1,12 @@
-import type {
-  JmGenerationReferenceRecord,
-  JmGenerationRecord,
-  JmGenerationState,
+import {
+  generationReferencesOf,
+  type JmGenerationRecord,
+  type JmGenerationState,
 } from './generation-types.ts'
 import type { JmTaskRecord } from './types.ts'
 
-type LegacyReferences = { references?: JmGenerationReferenceRecord[] | null }
-
-// Older snapshots predate some list fields. Missing legacy data hydrates to an
-// empty list; a present value of the wrong type remains corruption.
-export function generationReferencesOf(record: LegacyReferences): readonly JmGenerationReferenceRecord[] {
-  const value = record.references
-  if (value === undefined || value === null) return []
-  if (!Array.isArray(value)) throw new Error('JM 生成参考记录损坏')
-  return value
-}
+type LegacyReferences = Parameters<typeof generationReferencesOf>[0]
+export { generationReferencesOf }
 
 export function hydrateLegacyGenerationTask(task: JmTaskRecord): JmTaskRecord {
   const legacy = task as JmTaskRecord & { budgetRequests?: JmTaskRecord['budgetRequests'] | null }

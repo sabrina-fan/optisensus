@@ -9,6 +9,7 @@ export type ProjectHistoryErrorCode =
   | 'HISTORY_EXPIRED'
   | 'HISTORY_PURGED'
   | 'HISTORY_DIGEST_MISMATCH'
+  | 'HISTORY_RESTORE_CONFLICT'
   | 'HISTORY_ACCESS_REVOKED'
   | 'HISTORY_ACCESS_EXPIRED'
   | 'HISTORY_ACCESS_RECYCLED'
@@ -42,6 +43,7 @@ export const PROJECT_HISTORY_FAILURES: Readonly<Record<ProjectHistoryErrorCode, 
   HISTORY_EXPIRED: { status: 410, message: '该成片已超过恢复期限' },
   HISTORY_PURGED: { status: 410, message: '该成片已到期清理' },
   HISTORY_DIGEST_MISMATCH: { status: 409, message: '恢复前摘要比对失败，原片与历史记录不一致' },
+  HISTORY_RESTORE_CONFLICT: { status: 409, message: '历史版本状态已变化，请刷新后重试' },
   HISTORY_ACCESS_REVOKED: { status: 410, message: '访问链接已撤销，请重新获取' },
   HISTORY_ACCESS_EXPIRED: { status: 410, message: '访问链接已过期，请重新获取' },
   HISTORY_ACCESS_RECYCLED: { status: 410, message: '该成片已移入回收区，请恢复后再访问' },
