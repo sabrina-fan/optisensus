@@ -167,3 +167,52 @@ function assetGrants() {
   }
   return assets
 }
+
+test('配置预算须按原单核两项实测，缺失、估算、重复、错单、待核均不发布或重发', async () => {
+  const f = fixture()
+  const claim = f.input.ledger.claim.bind(f.input.ledger)
+  f.input.ledger.claim = async (order) => ({
+    ...(await claim(order)),
+    requiredUnits: ['compute_ms', 'provider_fee_micros'],
+  })
+  const compute = { unit: 'compute_ms', measured: 31, estimated: null, unknownCount: 0 }
+  const fee = { unit: 'provider_fee_micros', measured: 7, estimated: null, unknownCount: 0 }
+  const detail = { ...ids, state: 'settled', quantity: 1, totals: [compute, fee] }
+  let response: unknown
+  Object.assign(f.input.runtime.media, {
+    getExecutionV3: async () => ({ kind: 'found', execution: { ...ids, status: 'succeeded', output } }),
+    getUsageDetail: async (id: string) => {
+      assert.equal(id, ids.usageId)
+      return response
+    },
+  })
+  await f.resume('initial')
+  for (const invalid of [
+    null,
+    { executionId: 'wrong' },
+    { usageId: 'wrong' },
+    { assetVersionId: 'wrong' },
+    { state: 'reserved' },
+    { quantity: 0 },
+    { totals: [compute] },
+    { totals: [compute, fee, fee] },
+    { totals: [compute, { ...fee, unknownCount: 1 }] },
+    { totals: [compute, { ...fee, measured: null, estimated: 13 }] },
+    { totals: [compute, { ...fee, measured: 1.5 }] },
+    { totals: [compute, { ...fee, measured: -1 }] },
+    { totals: [compute, { ...fee, measured: Number.MAX_SAFE_INTEGER + 1 }] },
+  ]) {
+    response = invalid ? { kind: 'found', detail: { ...detail, ...invalid } } : { kind: 'error' }
+    assert.equal((await f.resume('found')).status, 'pending')
+    assert.equal(f.progress().jobs[0]?.usage, undefined)
+    assert.equal(f.progress().pages.length, 0)
+  }
+  response = { kind: 'found', detail }
+  assert.equal((await f.resume('found')).status, 'succeeded')
+  assert.deepEqual(f.progress().jobs[0]?.usage, {
+    state: 'settled',
+    quantity: 1,
+    measured: { compute_ms: 31, provider_fee_micros: 7 },
+  })
+  assert.equal(f.submits.length, 1)
+})

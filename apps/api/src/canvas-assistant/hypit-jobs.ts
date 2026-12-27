@@ -1,6 +1,6 @@
 import { issueMediaReadGrant } from '../media-primitives.js'
 import type { ExecutionV2, ExecutionV3 } from '../mp-003-contract.js'
-import type { Stamp, Step } from './hypit-ledger.js'
+import type { Stamp, Step, BudgetUnit } from './hypit-ledger.js'
 import { digest } from './turn-key.js'
 import { byteLimit, invalidOutput, unavailable, type Session } from './hypit-runtime.js'
 import { registerOutput, sizing } from './hypit-output.js'
@@ -88,6 +88,35 @@ async function fetchExecution(s: Session, step: Step) {
   return result.kind === 'found' ? result.execution : undefined
 }
 type Job = ExecutionV2 | ExecutionV3
+function measuredTotals(
+  totals: readonly import('../mp-003-client-types.js').UsageTotal[],
+  units: readonly BudgetUnit[],
+) {
+  const measured: Partial<Record<BudgetUnit, number>> = {}
+  for (const unit of units) {
+    const matches = totals.filter((t) => t.unit === unit)
+    const total = matches[0]
+    if (matches.length !== 1 || !total || total.unknownCount !== 0) return
+    const value = total.measured
+    if (value === null || !Number.isSafeInteger(value) || value < 0) return
+    measured[unit] = value
+  }
+  return measured
+}
+async function measuredUsage(s: Session, job: Job) {
+  const result = await s.runtime.media.getUsageDetail(job.usageId, ...identity(s))
+  if (result.kind !== 'found') return
+  const d = result.detail
+  if (
+    d.executionId !== job.executionId ||
+    d.usageId !== job.usageId ||
+    d.assetVersionId !== s.order.versionId ||
+    d.state !== 'settled' ||
+    d.quantity !== 1
+  )
+    return
+  return measuredTotals(d.totals, s.requiredUnits)
+}
 async function account(s: Session, step: Step, job: Job) {
   const { media } = s.runtime
   const args = [job.usageId, ...identity(s)] as const
@@ -96,15 +125,19 @@ async function account(s: Session, step: Step, job: Job) {
   const { executionId, usageId, assetVersionId, state, quantity } = result.usage
   if (executionId !== job.executionId || usageId !== job.usageId || assetVersionId !== s.order.versionId)
     return false
-  if (
-    job.status === 'succeeded'
-      ? state !== 'settled' || quantity !== 1
-      : state !== 'released' || quantity !== 0
-  )
-    return false
-  step.usage = { state, quantity }
+  const usage = await verifiedAmount(s, job, state, quantity)
+  if (!usage) return false
+  step.usage = usage
   await s.checkpoint()
   return true
+}
+async function verifiedAmount(s: Session, job: Job, state: string, quantity: number) {
+  if (job.status !== 'succeeded')
+    return state === 'released' && quantity === 0 ? { state, quantity } : undefined
+  if (state !== 'settled' || quantity !== 1) return
+  if (!s.requiredUnits.length) return { state, quantity }
+  const measured = await measuredUsage(s, job)
+  return measured ? { state, quantity, measured } : undefined
 }
 function matches(s: Session, step: Step, job: Job) {
   return (

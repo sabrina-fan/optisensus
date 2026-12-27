@@ -260,3 +260,36 @@ test('正式确认恢复已结算原单，重放不再次占额，拒绝和撤�
   assert.equal((await mediaRequest(rejected.ctx, { turnKey: 'proposal' }, 'reject')).status, 200)
   assert.equal(rejected.claims.length, 0)
 })
+
+test('宫格缺少渲染工作进程时在占额和发单前阻断', async (t) => {
+  const { ctx, claims, grant } = confirmationFixture()
+  grant.allowedTools = ['hypit_media_tiles']
+  const proposal = await ctx.store.readTurn({ scope, canvasId: 'c', id: origin })
+  assert.ok(proposal)
+  Object.assign(proposal.body.toolResults[0]!.result, {
+    arguments: { action: 'tiles', nodeId: 'n', frames: 1 },
+    maxJobs: 2,
+  })
+  ctx.services.tiles = {
+    renderTilePage: async () => {
+      throw new Error('unexpected render')
+    },
+  }
+  const vars = {
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'docker',
+    OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render-sandbox:1',
+    OPTISENSUS_RENDER_WORKER_SOCKET: '/missing-' + jobId + '.sock',
+  }
+  for (const [key, value] of Object.entries(vars)) {
+    const previous = process.env[key]
+    t.after(() => {
+      if (previous === undefined) delete process.env[key]
+      else process.env[key] = previous
+    })
+    process.env[key] = value
+  }
+  await assert.rejects(mediaRequest(ctx, { ...confirm, confirmedJobs: 2 }, 'confirm'), {
+    code: 'ASSISTANT_MEDIA_UNAVAILABLE',
+  })
+  assert.equal(claims.length, 0)
+})

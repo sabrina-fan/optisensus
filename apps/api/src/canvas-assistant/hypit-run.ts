@@ -59,12 +59,17 @@ export async function runOutput(input: RunInput): Promise<Outcome> {
     return summary(input, claim.run.progress)
   }
   if (claim.kind !== 'leased') return unavailable()
-  return execute(input, claim.lease, claim.progress)
+  return execute(input, claim.lease, claim.progress, claim.requiredUnits ?? [])
 }
-async function execute(input: RunInput, lease: import('./hypit-ledger.js').Lease, progress: Progress) {
+async function execute(
+  input: RunInput,
+  lease: import('./hypit-ledger.js').Lease,
+  progress: Progress,
+  requiredUnits: Session['requiredUnits'],
+) {
   const { ledger, authorize } = input
   const checkpoint = () => ledger.save(lease, progress, 'running')
-  const finished = await processRun({ ...input, progress, checkpoint })
+  const finished = await processRun({ ...input, progress, checkpoint, requiredUnits })
   await authorize()
   const outcome = finished ? summary(input, progress) : pending(input, progress)
   await ledger.save(lease, progress, finished ? (progress.failure ? 'failed' : 'succeeded') : 'pending')

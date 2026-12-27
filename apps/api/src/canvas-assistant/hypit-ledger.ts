@@ -32,12 +32,13 @@ export type Artifact = {
   width: number
   height: number
 }
+export type BudgetUnit = 'compute_ms' | 'provider_fee_micros'
 export type Step = {
   key: string
   point?: Stamp
   executionId?: string
   usageId?: string
-  usage?: { state: string; quantity: number }
+  usage?: { state: string; quantity: number; measured?: Partial<Record<BudgetUnit, number>> }
   status?: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
   writeId?: string
   hit?: Mark
@@ -64,7 +65,7 @@ export interface HypitLedger {
   claim(
     order: MediaOrder,
   ): Promise<
-    | { kind: 'leased'; lease: Lease; progress: Progress }
+    | { kind: 'leased'; lease: Lease; progress: Progress; requiredUnits?: BudgetUnit[] }
     | { kind: 'done'; run: MediaRun }
     | { kind: 'busy' | 'blocked' | 'conflict' }
   >

@@ -1,3 +1,6 @@
+import { connectWorker, disposeSocket } from '../render/worker-client-transport.js'
+import { resolveWorkerClientConfig } from '../render/worker-config.js'
+import { resolveSandboxRuntimeConfig } from '../render/sandbox-config.js'
 import type { AssistantRoute } from '../canvas-assistant-http.js'
 
 import type { MediaKey, MediaOrder } from './hypit-ledger.js'
@@ -61,6 +64,14 @@ function checkSource(source: Awaited<ReturnType<typeof videoSource>>, order: Med
   )
     return deniedMedia()
 }
+async function requireSandbox() {
+  try {
+    if (resolveSandboxRuntimeConfig().driver !== 'docker') return unavailable()
+    disposeSocket(await connectWorker(resolveWorkerClientConfig()))
+  } catch {
+    return unavailable()
+  }
+}
 export async function prepareOutput(
   req: MediaRequest,
   grantRevision: number,
@@ -89,6 +100,7 @@ export async function prepareOutput(
   const order = { ...base, fingerprint: digest(['hypit-v1', base, proposal, plan]) }
   const authorize = () => authorizeOutput(req, order)
   await authorize()
+  if (plan.action === 'tiles') await requireSandbox()
   return async () => ({
     outcome: await runOutput({
       order,

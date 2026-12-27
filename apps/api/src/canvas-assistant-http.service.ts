@@ -1,3 +1,4 @@
+import { renderTilePage } from './hypit/assistant-tiles.js'
 import { ModelGatewayService } from './model-gateway.service.js'
 import { selectedSkill } from './canvas-assistant/system-refs.js'
 import { IdentityService } from './identity.service.js'
@@ -214,6 +215,7 @@ export class CanvasAssistantService {
             inspection,
             ...(this.hypitLedger ? { ledger: this.hypitLedger } : {}),
             runtime: inspection,
+            tiles: { renderTilePage },
             models: this.models,
           },
         },
