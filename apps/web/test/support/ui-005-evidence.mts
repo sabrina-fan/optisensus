@@ -9,7 +9,16 @@ export async function captureThemes(page: Page, target: Locator, name: string) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 })
-      await target.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await target.evaluate(
+        (el) =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => {
+              el.scrollIntoView({ block: 'center', behavior: 'instant' })
+              requestAnimationFrame(() => resolve())
+            }),
+          ),
+      )
+      await expect(target).toBeInViewport()
       await page.screenshot({ path: '../../.cache/ui005/' + name + '-' + colorScheme + '-' + width + '.png' })
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       expect.soft(overflow, name + ' ' + colorScheme + ' ' + width).toBeLessThanOrEqual(0)

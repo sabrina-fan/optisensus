@@ -128,3 +128,22 @@
 .assets button:focus-visible {
   outline: 3px solid var(--os-color-focus);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .assets button,
+  .timeline button {
+    transition:
+      background-color var(--os-motion-fast) var(--os-ease),
+      border-color var(--os-motion-fast) var(--os-ease);
+  }
+  .track span {
+    animation: clip-in var(--os-motion-fast) var(--os-ease);
+  }
+  @keyframes clip-in {
+    from {
+      opacity: 0.55;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
