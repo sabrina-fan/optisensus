@@ -159,8 +159,10 @@ test('IC-010 步骤摘要随上下文续轮，重开仍展示原文和真实回�
     previousTurnKey: 'batch',
   })
   assert.equal(next.status, 200)
-  assert.equal(posts(start).length, 5)
-  const messages = posts(start).at(-1)!.input.messages
+  const calls = posts(start)
+  assert.equal(calls.length, 7)
+  assert.equal(calls[6]!.input.messages.at(-1)?.role, 'tool')
+  const messages = calls[5]!.input.messages
   assert.match(messages[1]!.content, /核对雪夜[\s\S]*【本轮执行记录】/u)
   assert.doesNotMatch(JSON.stringify(messages), /call-15/u)
   const page = await apiCall(harness, sc, assistantPath(sc.group, id, '/history'), {
@@ -181,7 +183,9 @@ test('IC-010 超窗只读工具批使用步骤摘要，保留真实回执和本�
   const { id, grant, body, start, r } = await stepDialog()
   assert.equal(r.status, 200, r.text.slice(0, 200))
   const calls = posts(start)
-  assert.equal(calls.length, 4)
+  assert.equal(calls.length, 5)
+  assert.equal(calls[4]!.input.messages.at(-1)?.role, 'tool')
+  assert.equal((r.body as { reply: string }).reply, '已读取画布')
   const summaries = [calls[1]!.input, calls[2]!.input]
   for (const summary of summaries) assert.equal(summary.tools, undefined)
   assert.equal(
@@ -201,7 +205,7 @@ test('IC-010 超窗只读工具批使用步骤摘要，保留真实回执和本�
   assert.match(r.text, /"kind":"steps"/gu)
   await revokeGrant(harness, sc, id, grant.id)
   assert.equal((await runAssistant(harness, sc, id, body)).status, 403)
-  assert.equal(posts(start).length, 4)
+  assert.equal(posts(start).length, 5)
 })
 test('IC-010 缺少同意、档案不一致、其他账号、越权选点和撤权时不发送归档内容', async () => {
   const id = await longDialog()

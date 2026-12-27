@@ -22,10 +22,16 @@ function parseToolCall(value: unknown): AssistantToolCall | undefined {
   return { id: value.id, name: value.name, arguments: value.arguments }
 }
 
+function invocationText(output: Record<string, unknown>) {
+  if (Array.isArray(output.toolCalls) && output.toolCalls.length > 0) return output.text ?? ''
+  return output.text
+}
+
 export function parseInvocationOutput(output: unknown): ParsedOutput | undefined {
   if (!isRecord(output)) return undefined
-  if (typeof output.text !== 'string' || output.text.length > 20_000) return undefined
-  if (output.toolCalls === undefined) return { text: output.text, toolCalls: [] }
+  const text = invocationText(output)
+  if (typeof text !== 'string' || text.length > 20_000) return undefined
+  if (output.toolCalls === undefined) return { text, toolCalls: [] }
   if (!Array.isArray(output.toolCalls) || output.toolCalls.length > 16) return undefined
   const toolCalls: AssistantToolCall[] = []
   for (const raw of output.toolCalls) {
@@ -33,7 +39,7 @@ export function parseInvocationOutput(output: unknown): ParsedOutput | undefined
     if (!parsed) return undefined
     toolCalls.push(parsed)
   }
-  return { text: output.text, toolCalls }
+  return { text, toolCalls }
 }
 
 // 仅接受完整的 JSON 信封，不从示例、代码块或正文中提取工具。

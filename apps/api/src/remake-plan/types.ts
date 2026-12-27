@@ -107,7 +107,7 @@ export type RemakeOcrLine = {
   readonly frameTimeMs: number
   readonly text: string
   readonly box: readonly [number, number, number, number]
-  readonly confidence: number
+  readonly confidence: number | null
 }
 
 export type RemakeShot = {

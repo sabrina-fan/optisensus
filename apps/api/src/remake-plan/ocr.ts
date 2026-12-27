@@ -7,7 +7,7 @@ const pageNumber = /^\p{Decimal_Number}{1,3}(?:[ /]+\p{Decimal_Number}{1,3})?$/u
 function isCaption({ box, confidence, text }: RemakeOcrLine): boolean {
   const [, top, , height] = box
   return (
-    confidence >= OCR_MIN_CONFIDENCE &&
+    (confidence === null || confidence >= OCR_MIN_CONFIDENCE) &&
     height >= 0.017 &&
     top >= 0.055 &&
     top <= 0.92 &&

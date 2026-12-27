@@ -92,6 +92,41 @@ async function during<T>(action: () => Promise<T>, onRequest: (path: string) => 
     events.unsubscribe(handle)
   }
 }
+for (const repeated of [true, false]) {
+  test(`IC-010 只读进度文字不能绕过${repeated ? '重复调用保护' : '十二步上限'}`, async () => {
+    const { send, id, sc, profileKey } = await scenario('canvas-query')
+    const { grant } = await createGrant(harness, sc, id, {
+      allowedTools: ['query_canvas_nodes'],
+      allowedNodeIds: ['text-1'],
+    })
+    const base = await harness.api(sc, '/invocations', {
+      method: 'POST',
+      body: submitBody('query-base', { profileKey }),
+    })
+    const invocation = invocationOf(base, 202)
+    let steps = 0
+    const result = await during(
+      () => send({ ...runBody(grant.id, profileKey), idempotencyKey: 'queries' }),
+      (path) => {
+        if (path !== endpoint) return
+        steps++
+        const keyword = repeated ? '合成' : '合成' + steps
+        const call = { id: 'q-' + steps, name: 'query_canvas_nodes', arguments: { keyword } }
+        sim.overrideNext(202, {
+          contractVersion: '0.7.0',
+          traceId: 'trace-query-' + steps,
+          replayed: false,
+          invocation: { ...invocation, output: { text: '查询中' + steps, toolCalls: [call] } },
+        })
+      },
+    )
+    assert.equal(result.status, 422, result.text)
+    assert.equal((result.body as { code: string }).code, 'ASSISTANT_INVOCATION_FAILED')
+    assert.equal(steps, repeated ? 2 : 12)
+    assert.deepEqual(await listChanges(harness, sc, id), [])
+  })
+}
+
 test('IC-010 旧客户端未传版本，首次工具回执已知 v1，续跑受理前同型号发布 v2 必须拒单', async () => {
   const { send, id, sc, profileKey, expectedModel, publish } = await scenario('canvas-get-node')
   const { grant } = await createGrant(harness, sc, id, {

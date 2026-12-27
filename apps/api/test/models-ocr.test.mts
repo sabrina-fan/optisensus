@@ -27,7 +27,7 @@ type OcrLine = {
   frameTimeMs: number
   text: string
   box: number[]
-  confidence: number
+  confidence: number | null
 }
 
 type OcrView = { frameTimeMs: number; lines: OcrLine[] }
@@ -151,43 +151,28 @@ before(async () => {
   projectA = await harness.createProject(sc, 'OCR 授权项目甲')
   projectB = await harness.createProject(sc, 'OCR 授权项目乙')
   otherProject = await harness.createProject(otherSc, 'OCR 外部项目')
-  const base = { workspaceId: sc.group.workspaceId, ownerNamespace: ns }
+  const base = { workspaceId: sc.group.workspaceId, ownerNamespace: ns, projectId: projectA.id }
   await seedLAsset(assets, {
     ...base,
-    projectId: projectA.id,
     assetId: OWNER_ASSET,
     versionId: OWNER_VERSION,
     digest: DIGEST,
     contentType: 'IMAGE/JPEG; charset=binary',
   })
+  for (const kind of ['ok', 'released', 'stale']) {
+    await seedLAsset(assets, {
+      ...base,
+      assetId: `asset_ref_${kind}`,
+      versionId: `pv_ref_${kind}`,
+      reference: {
+        projectId: projectB.id,
+        state: kind === 'released' ? 'released' : 'active',
+        ...(kind === 'stale' ? { platformVersionId: 'pv_ref_stale_old' } : {}),
+      },
+    })
+  }
   await seedLAsset(assets, {
     ...base,
-    projectId: projectA.id,
-    assetId: 'asset_ref_ok',
-    versionId: 'pv_ref_ok',
-    reference: { projectId: projectB.id, state: 'active' },
-  })
-  await seedLAsset(assets, {
-    ...base,
-    projectId: projectA.id,
-    assetId: 'asset_ref_released',
-    versionId: 'pv_ref_released',
-    reference: { projectId: projectB.id, state: 'released' },
-  })
-  await seedLAsset(assets, {
-    ...base,
-    projectId: projectA.id,
-    assetId: 'asset_ref_stale',
-    versionId: 'pv_ref_stale',
-    reference: {
-      projectId: projectB.id,
-      state: 'active',
-      platformVersionId: 'pv_ref_stale_old',
-    },
-  })
-  await seedLAsset(assets, {
-    ...base,
-    projectId: projectA.id,
     assetId: 'asset_deleted',
     versionId: 'pv_deleted',
     status: 'deleted',
@@ -285,6 +270,39 @@ test('MP-005 OCR 低置信度、字段缺失、越界框与画面时间不符保
   await assertBlockedOcr('ocr-missing-1', 'ocr-missing', 'MODEL_OCR_OUTPUT_INVALID')
   await assertBlockedOcr('ocr-badbox-1', 'ocr-badbox', 'MODEL_OCR_OUTPUT_INVALID')
   await assertBlockedOcr('ocr-mismatch-1', 'ocr-mismatch', 'MODEL_OCR_OUTPUT_INVALID')
+})
+
+test('MP-005 OCR 保留显式未知置信度，混合行不丢失，缺失或非法置信度阻断整帧', async () => {
+  const base = ocrResponseOf(await postOcr(projectA.id, ocrBody('ocr-null-base')), 202)
+  const row = { frameTimeMs: 1200, text: '合成字幕', box: [0.1, 0.2, 0.3, 0.1] }
+  const unknown = { ...row, confidence: null }
+  const known = { ...row, text: '第二句', confidence: 0.8 }
+  const submit = (key: string, lines: unknown[]) => {
+    harness.simulator.overrideNext(202, {
+      contractVersion: '0.7.0',
+      traceId: 'trace-' + key,
+      replayed: false,
+      invocation: { ...base.invocation, output: { frameTimeMs: 1200, lines } },
+    })
+    return postOcr(projectA.id, ocrBody(key))
+  }
+  for (const [i, lines] of [[unknown], [known, unknown]].entries()) {
+    const response = ocrResponseOf(await submit('ocr-null-' + i, lines), 202)
+    assert.deepEqual(response.ocr, { frameTimeMs: 1200, lines })
+  }
+  const invalid = [
+    row,
+    { ...row, confidence: '0.9' },
+    { ...row, confidence: -0.1 },
+    { ...row, confidence: 1.1 },
+    { ...unknown, box: [0.9, 0.2, 0.3, 0.1] },
+  ]
+  for (const [i, bad] of invalid.entries()) {
+    const response = await submit('ocr-invalid-' + i, [known, bad])
+    assertApiError(response, 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
+    assert.ok(!response.text.includes('合成字幕'))
+    assert.ok(!response.text.includes('第二句'))
+  }
 })
 
 test('MP-005 中台成功但 OCR 输出畸形时返回 502 且不返回字幕', async () => {

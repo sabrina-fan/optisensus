@@ -6,7 +6,7 @@ type ModelOcrLine = {
   readonly frameTimeMs: number
   readonly text: string
   readonly box: readonly [number, number, number, number]
-  readonly confidence: number
+  readonly confidence: number | null
 }
 
 export type ModelOcrOutput = {
@@ -81,7 +81,10 @@ function parseLine(value: unknown, frameTimeMs: number): ModelOcrLine | undefine
   const box = parseBox(value.box)
   if (text === undefined || box === undefined) return undefined
   const confidence = value.confidence
-  if (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+  if (
+    confidence !== null &&
+    (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 1)
+  ) {
     return undefined
   }
   if (value.frameTimeMs !== frameTimeMs) return undefined

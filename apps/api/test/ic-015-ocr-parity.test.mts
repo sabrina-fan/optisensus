@@ -131,6 +131,26 @@ async function fixedReceipt(
   return create(key, [])
 }
 
+test('IC-015 OCR 重开保留未知置信度，仍过滤低分、页码与过小文字', async () => {
+  const context = await fixture('ocr-null')
+  const unknown = { frameTimeMs, text: '未知分数', box: [0.1, 0.4, 0.3, 0.04], confidence: null }
+  const known = { ...unknown, text: '达标', confidence: 0.65, box: [0.1, 0.2, 0.3, 0.04] }
+  const response = await fixedReceipt(context, 'ocr-null-mixed', [
+    unknown,
+    { ...unknown, text: '12 / 23' },
+    { ...unknown, text: '过小', box: [0.1, 0.3, 0.2, 0.01] },
+    { ...unknown, text: '低分', confidence: 0.649 },
+    known,
+  ])
+  assert.equal(response.status, 201, response.text)
+  const { plan, version } = response.body as Detail
+  assert.equal(version.snapshot.shots[0]?.ocrBlocked, null)
+  assert.deepEqual(version.snapshot.shots[0]?.ocrText, [known, unknown])
+  const opened = await h.planReq(context.sc, '/' + plan.planId)
+  assert.equal(opened.status, 200, opened.text)
+  assert.deepEqual((opened.body as Detail).version.snapshot.shots[0]?.ocrText, [known, unknown])
+})
+
 test('IC-015 OCR 固定回执先过滤再排序取六行，重开保留文本和对应坐标', async () => {
   const { sc, create } = await fixture('ocr-lines')
   const row = (text: string, y: number, height = 0.04, confidence = 0.9) => ({

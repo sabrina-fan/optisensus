@@ -57,9 +57,10 @@ test('IC-010 仅选中授权笔记，出口逐字保留引用和正文，排除�
     selectedNodeIds: ['text-1'],
     idempotencyKey: 'read-001',
   }
+  const start = harness.simulator.requests.length
   const result = await runAssistant(harness, sc, id, body)
   assert.equal(result.status, 200, result.text)
-  const sent = harness.simulator.requests.at(-1)?.body as { input: unknown }
+  const sent = harness.simulator.requests[start]?.body as { input: unknown }
   assert.deepEqual(sent.input, {
     historyRange: { start: 1, end: 1 },
     tools: [
@@ -167,51 +168,59 @@ test('IC-010 连续两轮网关受理后断线，按原键查回，续轮只带�
   assert.doesNotMatch(JSON.stringify(await listAudit(harness, sc, id)), /换标题|助手更新正文|receipt/u)
 })
 
-test('IC-010 无文字的读取调用在本轮回传工具结果及上下文，后续提案只保存一次', async () => {
-  const { harness, initial: sc } = suite
-  const { id } = await createAssistantCanvas(harness, sc)
-  const { grant } = await createGrant(harness, sc, id, {
-    allowedTools: ['update_text_node', 'get_canvas_summary'],
-    allowedNodeIds: ['text-1'],
+for (const text of ['', undefined]) {
+  test(`IC-010 读取调用 text=${String(text)} 回传上下文，后续提案只保存一次`, async () => {
+    const { harness, initial: sc } = suite
+    const { id } = await createAssistantCanvas(harness, sc)
+    const { grant } = await createGrant(harness, sc, id, {
+      allowedTools: ['update_text_node', 'get_canvas_summary'],
+      allowedNodeIds: ['text-1'],
+    })
+    const base = await harness.api(sc, '/invocations', {
+      method: 'POST',
+      body: submitBody('ic010-envelope-' + String(text), { profileKey: 'canvas-update' }),
+    })
+    const invocation = invocationOf(base, 202)
+    harness.simulator.overrideNext(202, {
+      contractVersion: '0.7.0',
+      traceId: 'trace-override-01',
+      replayed: false,
+      invocation: {
+        ...invocation,
+        status: 'succeeded',
+        error: null,
+        output: {
+          ...(text === undefined ? {} : { text }),
+          toolCalls: [{ id: 'summary-read', name: 'get_canvas_summary', arguments: {} }],
+        },
+      },
+    })
+    harness.simulator.loseNextResponseAfterCommit()
+    const start = harness.simulator.requests.length
+    const body = {
+      ...runBody(grant.id, 'canvas-update', '读取摘要再改标题'),
+      idempotencyKey: 'read-write-' + String(text),
+    }
+    const result = await runAssistant(harness, sc, id, body)
+    assert.equal(result.status, 200, result.text)
+    assert.equal((result.body as { reply: string }).reply, '已完成画布工具调用')
+    const traffic = harness.simulator.requests.slice(start)
+    const sent = traffic.find((item) => item.body)?.body as {
+      input: { messages: unknown[] }
+      idempotencyKey: string
+    }
+    assert.equal(new URLSearchParams(traffic.at(-1)?.search).get('idempotencyKey'), sent.idempotencyKey)
+    assert.deepEqual(sent.input.messages.at(-1), {
+      role: 'tool',
+      name: 'get_canvas_summary',
+      toolCallId: 'summary-read',
+      content: `{"canvasId":"${id}","version":1,"nodeCount":1,"edgeCount":0,"mediaCount":0,"nodes":[{"id":"text-1","type":"text","title":"合成笔记","position":{"x":0,"y":0}}],"edges":[],"canvasContext":{"project":{"id":"${id}","title":"合成画布助手验收画布","nodeCount":1,"connectionCount":0},"selectedNodeIds":[],"nodes":[{"id":"text-1","type":"text","title":"合成笔记"}],"connections":[]}}`,
+    })
+    assert.doesNotMatch(JSON.stringify(sent.input), /合成正文|第二段|text-2|edge-1/u)
+    assert.deepEqual((await runAssistant(harness, sc, id, body)).body, result.body)
+    assert.equal((await listChanges(harness, sc, id)).length, 1)
   })
-  const base = await harness.api(sc, '/invocations', {
-    method: 'POST',
-    body: submitBody('ic010-envelope', { profileKey: 'canvas-update' }),
-  })
-  const invocation = invocationOf(base, 202)
-  harness.simulator.overrideNext(202, {
-    contractVersion: '0.7.0',
-    traceId: 'trace-override-01',
-    replayed: false,
-    invocation: {
-      ...invocation,
-      status: 'succeeded',
-      error: null,
-      output: { text: '', toolCalls: [{ id: 'summary-read', name: 'get_canvas_summary', arguments: {} }] },
-    },
-  })
-  harness.simulator.loseNextResponseAfterCommit()
-  const start = harness.simulator.requests.length
-  const body = { ...runBody(grant.id, 'canvas-update', '读取摘要再改标题'), idempotencyKey: 'read-write-1' }
-  const result = await runAssistant(harness, sc, id, body)
-  assert.equal(result.status, 200, result.text)
-  assert.equal((result.body as { reply: string }).reply, '已完成画布工具调用')
-  const traffic = harness.simulator.requests.slice(start)
-  const sent = traffic.find((item) => item.body)?.body as {
-    input: { messages: unknown[] }
-    idempotencyKey: string
-  }
-  assert.equal(new URLSearchParams(traffic.at(-1)?.search).get('idempotencyKey'), sent.idempotencyKey)
-  assert.deepEqual(sent.input.messages.at(-1), {
-    role: 'tool',
-    name: 'get_canvas_summary',
-    toolCallId: 'summary-read',
-    content: `{"canvasId":"${id}","version":1,"nodeCount":1,"edgeCount":0,"mediaCount":0,"nodes":[{"id":"text-1","type":"text","title":"合成笔记","position":{"x":0,"y":0}}],"edges":[],"canvasContext":{"project":{"id":"${id}","title":"合成画布助手验收画布","nodeCount":1,"connectionCount":0},"selectedNodeIds":[],"nodes":[{"id":"text-1","type":"text","title":"合成笔记"}],"connections":[]}}`,
-  })
-  assert.doesNotMatch(JSON.stringify(sent.input), /合成正文|第二段|text-2|edge-1/u)
-  assert.deepEqual((await runAssistant(harness, sc, id, body)).body, result.body)
-  assert.equal((await listChanges(harness, sc, id)).length, 1)
-})
+}
 
 test('IC-010 同键并发只有一次网关提交，异文冲突不能再次计量', async () => {
   const { harness, initial: sc } = suite
@@ -275,12 +284,13 @@ test('IC-010 授权范围内按类型编号，正文和提示词独立截到 400
     allowedTools: ['get_node'],
     allowedNodeIds: ['text-1'],
   })
+  const start = harness.simulator.requests.length
   const result = await runAssistant(harness, sc, id, {
     ...runBody(grant.id, 'canvas-get-node'),
     selectedNodeIds: ['text-1'],
   })
   assert.equal(result.status, 200)
-  const sent = harness.simulator.requests.at(-1)?.body as { input: { messages: { content: string }[] } }
+  const sent = harness.simulator.requests[start]?.body as { input: { messages: { content: string }[] } }
   const content = sent.input.messages[1]!.content
   assert.ok(content.includes('"text":"' + '甲'.repeat(4000) + '","prompt":"' + '乙'.repeat(4000) + '"'))
   assert.doesNotMatch(content + result.text, /尾|不可传出|text-2|edge-1/u)

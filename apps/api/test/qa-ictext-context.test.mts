@@ -47,7 +47,10 @@ test('IC-010 授权笔记的完整工具请求保留选中顺序、转义和截�
   assert.deepEqual((await send()).body, first.body)
   assert.deepEqual(await listChanges(h, sc, id), [])
   const posts = modelRequests(h.simulator)
-  assert.equal(posts.length, 1)
+  assert.equal(posts.length, 2)
+  const follow = modelSubmitBody(posts[1]!).input as { messages: { role: string; name?: string }[] }
+  assert.equal(follow.messages.at(-1)?.role, 'tool')
+  assert.equal(follow.messages.at(-1)?.name, 'get_node')
   const sent = modelSubmitBody(posts[0]!)
   assert.equal(sent.purpose, 'text.generate')
   assert.equal(sent.profileKey, 'canvas-get-node')

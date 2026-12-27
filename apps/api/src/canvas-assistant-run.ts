@@ -249,7 +249,8 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     transcript.push(...protocol(parsed, plan.results))
     results.push(...plan.results)
     toolInvocationIds.push(...plan.results.map(() => invocation.invocationId))
-    if (parsed.text.trim() || plan.operations.length) {
+    // 只读调用附带的文字可能只是进度说明，须将结果回传模型。写入则先等待用户确认。
+    if (plan.operations.length || (!parsed.toolCalls.length && parsed.text.trim())) {
       return {
         memory,
         retained: retained.retained,

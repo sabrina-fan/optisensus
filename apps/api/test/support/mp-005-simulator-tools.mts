@@ -113,12 +113,27 @@ function canvasRawCalls(modelId: string): readonly RawToolCall[] | undefined {
   return match?.[1]
 }
 
+function isReadToolReply(messages: unknown, name: unknown): boolean {
+  const last: unknown = Array.isArray(messages) ? messages.at(-1) : undefined
+  return (
+    isRecord(last) &&
+    last.role === 'tool' &&
+    typeof name === 'string' &&
+    last.name === name &&
+    ['get_canvas_summary', 'get_node', 'query_canvas_nodes'].includes(name)
+  )
+}
+
 function canvasToolOutcome(
   modelId: string,
   tools: readonly Record<string, unknown>[],
+  messages: unknown,
 ): SimModeOutcome | undefined {
   const rawCalls = canvasRawCalls(modelId)
   if (rawCalls === undefined) return undefined
+  if (isReadToolReply(messages, rawCalls[0]?.name)) {
+    return outcome('succeeded', { text: '已读取画布', toolCalls: [] }, TOOLS_USAGE)
+  }
   const normalized: Record<string, unknown>[] = []
   for (const [index, raw] of rawCalls.entries()) {
     const call = normalizeToolCall(raw, tools, `call-${index + 1}`)
@@ -136,7 +151,7 @@ function canvasToolOutcome(
 export function toolOutcome(modelId: string, input: Record<string, unknown>): SimModeOutcome {
   const tools = Array.isArray(input.tools) ? input.tools.filter(isRecord) : []
   if (modelId.includes('canvas-')) {
-    const canvasOutcome = canvasToolOutcome(modelId, tools)
+    const canvasOutcome = canvasToolOutcome(modelId, tools, input.messages)
     if (canvasOutcome !== undefined) return canvasOutcome
   }
   const firstName = typeof tools[0]?.name === 'string' ? tools[0].name : ''

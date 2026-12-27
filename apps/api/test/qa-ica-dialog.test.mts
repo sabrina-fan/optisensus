@@ -28,8 +28,8 @@ async function editableCanvas(allowedTools = ['update_text_node']) {
   return { id, grant }
 }
 
-function lastMessages() {
-  const body = harness.simulator.requests.at(-1)?.body as {
+function messagesAt(index: number) {
+  const body = harness.simulator.requests.at(index)?.body as {
     input: { messages: { role: string; content: string }[] }
   }
   return body.input.messages
@@ -54,9 +54,10 @@ test('IC-010 120 个明确授权并选中的节点均可见，未授权端点及
     allowedNodeIds: ids,
   })
   const request = { ...runBody(grant.id, 'canvas-summary'), selectedNodeIds: ids }
+  const start = harness.simulator.requests.length
   const result = await runAssistant(harness, sc, id, request)
   assert.equal(result.status, 200, result.text)
-  const content = lastMessages()[1]!.content
+  const content = messagesAt(start)[1]!.content
   const context = JSON.parse(content.split('【当前真实画布上下文 JSON】\n')[1]!) as {
     nodes: { id: string }[]
     selectedNodeIds: string[]
@@ -88,7 +89,7 @@ test('IC-010 第十一轮仍能看到首轮约束，重放不生成新回复或�
     const result = await runAssistant(harness, sc, id, body)
     assert.equal(result.status, 200, result.text)
     expected.push({ role: 'user', content })
-    assert.deepEqual(lastMessages().slice(1), expected)
+    assert.deepEqual(messagesAt(-1).slice(1), expected)
     expected.push({ role: 'assistant', content: (result.body as { reply: string }).reply })
     assert.deepEqual((await runAssistant(harness, sc, id, body)).body, result.body)
   }
@@ -114,6 +115,40 @@ async function fixedOutput(output: unknown, status = 'succeeded') {
 }
 
 const update = { id: 'edit', tool: 'update_text_node', arguments: { nodeId: 'text-1', title: '冬夜' } }
+
+for (const mode of ['native', 'json']) {
+  test(`IC-010 ${mode} 只读工具附进度文字仍续轮，改标题只生成一份待确认提案`, async () => {
+    const { id, grant } = await editableCanvas(['get_canvas_summary', 'update_text_node'])
+    const read = { id: 'read', name: 'get_canvas_summary', arguments: {} }
+    const reply = '我先读摘要'
+    await fixedOutput(
+      mode === 'native'
+        ? { text: reply, toolCalls: [read] }
+        : { text: JSON.stringify({ reply, actions: [{ tool: read.name, arguments: {} }] }) },
+    )
+    const start = harness.simulator.requests.length
+    const body = {
+      ...runBody(grant.id, 'canvas-update', '读取摘要再改标题'),
+      idempotencyKey: 'progress-' + mode,
+    }
+    const result = await runAssistant(harness, sc, id, body)
+    assert.equal(result.status, 200, result.text)
+    const receipt = result.body as { reply: string; change?: { id: string; status: string } }
+    assert.equal(receipt.reply, '已完成画布工具调用')
+    assert.equal(receipt.change?.status, 'pending')
+    const messages = messagesAt(-1)
+    assert.equal(messages.at(-2)?.content, reply)
+    assert.equal(messages.at(-1)?.role, 'tool')
+    assert.match(messages.at(-1)!.content, /合成笔记/u)
+    assert.doesNotMatch(JSON.stringify(messages), /第二段|text-2|edge-1/u)
+    assert.deepEqual((await runAssistant(harness, sc, id, body)).body, result.body)
+    assert.equal(harness.simulator.requests.slice(start).filter((r) => r.method === 'POST').length, 2)
+    assert.equal((await listChanges(harness, sc, id)).length, 1)
+    assert.equal((await openAssistantCanvas(harness, sc, id)).document.nodes[0]?.title, '合成笔记')
+    assert.equal((await confirmChange(harness, sc, id, receipt.change.id)).status, 200)
+    assert.equal((await openAssistantCanvas(harness, sc, id)).document.nodes[0]?.title, '助手更新标题')
+  })
+}
 
 // canvas-agent-runtime.ts:207–253、canvas-agent-tools.ts:391–424
 test('IC-010 纯 JSON actions 按同一授权生成待确认提案，重放复用回执，续轮不重做', async () => {
@@ -198,12 +233,13 @@ test('IC-010 仅在可读详情中带媒体存在标记和授权分组，不发�
       allowedNodeIds,
       allowedTools: ['get_node', 'get_canvas_summary'],
     })
+    const start = harness.simulator.requests.length
     const response = await runAssistant(harness, sc, id, {
       ...runBody(grant.id, 'canvas-summary'),
       selectedNodeIds: ['image-1'],
     })
     assert.equal(response.status, 200, response.text)
-    const content = lastMessages()[1]!.content
+    const content = messagesAt(start)[1]!.content
     assert.match(content, /"hasMedia":true/u)
     assert.equal(content.includes('"groupId":"group-g"'), full)
     assert.doesNotMatch(content, /image:still|projects\/|grid.png|node-b/u)

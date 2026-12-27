@@ -86,7 +86,7 @@ export type RemakePlanShot = {
   cameraLabel?: string
   color: string
   confidence: number
-  ocrText: { frameTimeMs: number; text: string; confidence: number }[]
+  ocrText: { frameTimeMs: number; text: string; confidence: number | null }[]
   ocrBlocked: string | null
   source: {
     kind: 'reference'
