@@ -11,7 +11,7 @@ import type { IdentityService } from './identity.service.js'
 import type { ModelGatewayClient, ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
 import type { ModelRoute } from './model-route.js'
-import type { ModelInvocationView } from './mp-005-views.js'
+import type { ModelCapabilityView, ModelInvocationView } from './mp-005-views.js'
 import { currentTraceId } from './observability-context.js'
 import { logStructured } from './observability-log.js'
 import { errorCode } from './budgeted-call-errors.ts'
@@ -116,17 +116,15 @@ export function createPlatformAssets(identity: IdentityService): PlatformAssetsC
   return new PlatformAssetsClient(resolveApiConfig(process.env).platform, identity.serviceJwtConfig())
 }
 
-export async function authorizedBudgetModel(
-  client: ModelGatewayClient,
-  caller: ModelGatewayCaller,
+export function uniqueModelProfile(
+  profiles: readonly ModelCapabilityView[],
   { purpose, profileKey }: { readonly purpose: string; readonly profileKey: string },
-  trace: string,
-): Promise<string> {
-  const profiles = await client.listCapabilities(caller, { purpose }, trace)
+): ModelCapabilityView | undefined {
   const matches = profiles.filter((p) => p.purpose === purpose && p.profileKey === profileKey)
-  const profile = matches[0]
-  if (!profile || matches.length !== 1)
-    accessFail('MODEL_PROFILE_NOT_FOUND', '模型配置不存在或不唯一', 404, 'model_profile_not_found')
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+export function authorizedModelOf(profile: ModelCapabilityView): string {
   const auth = profile.authorization
   if (
     !profile.available ||
@@ -139,6 +137,19 @@ export async function authorizedBudgetModel(
     accessFail(code, '模型配置不可用或未授权', 403, code.toLowerCase())
   }
   return profile.modelId
+}
+
+export async function authorizedBudgetModel(
+  client: ModelGatewayClient,
+  caller: ModelGatewayCaller,
+  { purpose, profileKey }: { readonly purpose: string; readonly profileKey: string },
+  trace: string,
+): Promise<string> {
+  const profiles = await client.listCapabilities(caller, { purpose }, trace)
+  const profile = uniqueModelProfile(profiles, { purpose, profileKey })
+  if (!profile)
+    accessFail('MODEL_PROFILE_NOT_FOUND', '模型配置不存在或不唯一', 404, 'model_profile_not_found')
+  return authorizedModelOf(profile)
 }
 
 export function requestDigest({ purpose, profileKey, parameters, input }: ModelInvocationInput) {
@@ -205,9 +216,10 @@ async function prepareCall(
   budgeted: BudgetedCallService,
   client: ModelGatewayClient,
   call: BudgetedCallInput & { resubmitting?: boolean },
+  beforeNewReservation?: () => Promise<void>,
 ) {
   try {
-    const handle = await budgeted.reserve(call)
+    const handle = await budgeted.reserve(call, beforeNewReservation)
     return { handle, client, readOnly: false }
   } catch (error) {
     if (call.resubmitting) throw error
@@ -283,6 +295,8 @@ export async function prepareBudgetedStream(
 
 type ModelCall<T> = {
   readonly beforeResubmit?: () => Promise<void>
+  readonly beforeNewReservation?: () => Promise<void>
+  readonly resolveModel?: () => Promise<string>
   readonly price?: ConfirmedCallPrice
   readonly budgeted: BudgetedCallService
   readonly context: ModelCallContext
@@ -305,16 +319,22 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
   input: ModelCall<T>,
 ): Promise<T> {
   const client = input.openClient()
-  const prepared = await prepareCall(input.budgeted, client, {
-    ...(input.price && { price: input.price }),
-    scope: input.context.scope,
-    userId: input.context.userId,
-    taskKind: 'model_invocation',
-    operation: input.purpose,
-    resolveModel: () => authorizedBudgetModel(client, input.context.caller, input, input.trace),
-    idempotencyKey: input.idempotencyKey,
-    resubmitting: Boolean(input.beforeResubmit),
-  })
+  const prepared = await prepareCall(
+    input.budgeted,
+    client,
+    {
+      ...(input.price && { price: input.price }),
+      scope: input.context.scope,
+      userId: input.context.userId,
+      taskKind: 'model_invocation',
+      operation: input.purpose,
+      resolveModel:
+        input.resolveModel ?? (() => authorizedBudgetModel(client, input.context.caller, input, input.trace)),
+      idempotencyKey: input.idempotencyKey,
+      resubmitting: Boolean(input.beforeResubmit),
+    },
+    input.beforeNewReservation,
+  )
   const { handle } = prepared
   const lookupFirst = !input.beforeResubmit && !prepared.readOnly && lostReceipt(handle)
   let binding = false

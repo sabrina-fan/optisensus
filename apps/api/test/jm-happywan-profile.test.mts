@@ -35,11 +35,18 @@ type SubmitBody = {
 }
 
 function seedHappyWanProfile(base: GenerationBase): void {
+  base.models.seedCredential(base.group.namespace, {
+    alias: 'vendor-happywan',
+    provider: 'happywan',
+    mode: 'encrypted',
+    secret: 'synthetic-jm-happywan',
+  })
   base.models.seedProfile(base.group.namespace, {
     purpose: 'video.generate',
     profileKey: base.profileKey,
     modelId: base.modelId,
-    credentialAlias: 'vendor-video',
+    provider: 'happywan',
+    credentialAlias: 'vendor-happywan',
     capabilities: ['video.generate', 'generation.video'],
     parameters: {
       prompt: { type: 'string', required: true, maxLength: 14500 },
@@ -89,6 +96,8 @@ function assertSubmission(
 ): void {
   const body = invocationSubmitBodies(base).at(-1) as unknown as SubmitBody
   assert.equal(attempt.status, 'succeeded')
+  assert.ok(attempt.invocationId)
+  assert.equal(base.models.invocation(base.group.namespace, attempt.invocationId)?.provider, 'happywan')
   assert.equal(attempt.durationSec, expected.durationSec)
   assert.ok(attempt.prompt.includes(expected.text))
   assert.deepEqual(body.expectedModel, { modelId: base.modelId, configVersion: base.task.modelConfigVersion })
@@ -168,6 +177,10 @@ test('HappyWan 档案未声明 draft 时，口播首段 720p，第二段 480p �
     resolution: '480p',
     tailDigest: tail.cache.image_sha256,
   })
+  assert.equal(submitOperations(narration), 2)
+  const budget = await readBudget(narration)
+  assert.equal(budget.reserved_total, 0)
+  assert.equal(budget.ledger_entries.filter((entry) => entry.kind === 'settle').length, 2)
 })
 
 test('HappyWan 带看三段均为 480p，同装传首段上衣版本，换装沿用人物与音色', async () => {

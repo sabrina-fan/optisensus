@@ -1,3 +1,4 @@
+import { supportsVideoScene } from './mp-005-video-preflight.ts'
 import {
   MP005_GENERATION_KINDS,
   MP005_GENERATION_LIMITS,
@@ -23,6 +24,7 @@ type GenerationPreflightPlan = {
   readonly parameters: Record<string, unknown>
   readonly references: readonly GenerationPreflightReference[]
   readonly aspectRatio?: string
+  readonly resolution?: string
   readonly count: number
   readonly workflow?: ModelGenerationWorkflowInput
 }
@@ -231,10 +233,12 @@ function referencesFailure(
   profile: ModelCapabilityView,
   submission: ModelGenerationSubmission,
   mediaTypes: readonly string[],
+  videoConfig?: ModelCapabilityView['generation'],
 ): GenerationPreflightResult | undefined {
   const references = submission.references
-  if (references.length > maxReferencesOf(profile.capabilities)) return combinationUnsupported()
-  const roles = allowedRolesOf(profile.capabilities)
+  const limit = videoConfig?.maxReferences ?? maxReferencesOf(profile.capabilities)
+  if (references.length > limit) return combinationUnsupported()
+  const roles = videoConfig ? new Set(videoConfig.referenceRoles) : allowedRolesOf(profile.capabilities)
   const singletons = new Set<ModelGenerationReferenceRole>()
   for (const [index, reference] of references.entries()) {
     const mediaType = mediaTypes[index]
@@ -297,6 +301,7 @@ function buildPlan(
         mediaType: mediaTypes[index] as string,
       })),
       ...(aspectRatio === undefined ? {} : { aspectRatio }),
+      ...(submission.resolution === undefined ? {} : { resolution: submission.resolution }),
       count: submission.count ?? 1,
       ...(submission.workflow === undefined ? {} : { workflow: submission.workflow }),
     },
@@ -313,13 +318,24 @@ export function preflightGeneration(
   const expected = submission.expectedModel
   if (expected && (expected.modelId !== profile.modelId || expected.configVersion !== profile.configVersion))
     return failure(409, 'MODEL_CONFIG_CHANGED', '模型配置已更新，请重新核价')
-  if (!kindEnabled(profile.capabilities, submission.kind)) return combinationUnsupported()
+  const video =
+    submission.kind === 'video' && (profile.provider === 'seedance' || profile.provider === 'happywan')
+  if (!video && !kindEnabled(profile.capabilities, submission.kind)) return combinationUnsupported()
   const parameters = normalizePreflightParameters(profile.parameters, submission.parameters)
   if (parameters === undefined) return invalidParameters()
-  const options = optionsFailure(profile, submission)
-  if (options !== undefined) return options
   if (mediaTypes.length !== submission.references.length) return combinationUnsupported()
-  const references = referencesFailure(profile, submission, mediaTypes)
+  if (video) {
+    if (!supportsVideoScene(profile, submission, mediaTypes, parameters)) return combinationUnsupported()
+  } else {
+    const options = optionsFailure(profile, submission)
+    if (options !== undefined) return options
+  }
+  const references = referencesFailure(
+    profile,
+    submission,
+    mediaTypes,
+    video ? profile.generation : undefined,
+  )
   if (references !== undefined) return references
   return buildPlan(profile, submission, mediaTypes, parameters)
 }

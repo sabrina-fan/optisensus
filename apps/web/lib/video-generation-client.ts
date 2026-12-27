@@ -1,5 +1,9 @@
 import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
-import { parseModelInvocation, type ModelCapability } from './model-settings-model.ts'
+import {
+  parseCapabilitiesEnvelope,
+  parseModelInvocation,
+  type ModelCapability,
+} from './model-settings-model.ts'
 import { fetchModelCapabilities } from './model-settings-client.ts'
 import { parseVideoGenerationOutput, parseVideoRegistrations } from './video-generation-tasks.ts'
 import {
@@ -92,6 +96,25 @@ export async function fetchVideoModels(workspaceId: string): Promise<ModelCapabi
   return fetchModelCapabilities(videoModelsBase(workspaceId), VIDEO_PURPOSE)
 }
 
+// The common settings parser intentionally projects away generation. Keep it only in IC-008.
+export async function fetchVideoCreationModels(workspaceId: string) {
+  const { payload, status } = await send(
+    videoModelsBase(workspaceId) + '/capabilities?purpose=' + VIDEO_PURPOSE,
+    'GET',
+    undefined,
+    '视频模型读取失败',
+  )
+  const profiles = parseCapabilitiesEnvelope(payload)
+  const raw = payload.profiles
+  if (!profiles || !Array.isArray(raw)) throw invalidResponse(status)
+  return profiles.map((profile, index) => {
+    const fields = asRecord(raw[index])
+    return fields && Object.hasOwn(fields, 'generation')
+      ? { ...profile, generation: fields.generation }
+      : profile
+  })
+}
+
 function assetHeaderValid(record: Record<string, unknown>): boolean {
   return (
     typeof record.id === 'string' &&
@@ -179,13 +202,19 @@ function parseReferences(value: unknown): VideoPreflightPlan['references'] | und
   return references
 }
 
+function optionalText(value: unknown) {
+  return value === undefined || typeof value === 'string'
+}
+
 function preflightShapeValid(payload: JsonRecord, preflight: JsonRecord): boolean {
   return (
     payload.status === 'ok' &&
     typeof preflight.profileKey === 'string' &&
     typeof preflight.configVersion === 'number' &&
     typeof preflight.kind === 'string' &&
-    typeof preflight.count === 'number'
+    typeof preflight.count === 'number' &&
+    optionalText(preflight.aspectRatio) &&
+    optionalText(preflight.resolution)
   )
 }
 
@@ -203,8 +232,26 @@ function parsePreflight(payload: JsonRecord): VideoPreflightPlan | undefined {
     parameters,
     references,
     ...(typeof preflight.aspectRatio === 'string' ? { aspectRatio: preflight.aspectRatio } : {}),
+    ...(typeof preflight.resolution === 'string' ? { resolution: preflight.resolution } : {}),
     count: preflight.count as number,
   }
+}
+
+function matchingPlan(plan: VideoPreflightPlan, body: VideoGenerationRequestBody) {
+  const refs = body.references ?? []
+  return (
+    plan.profileKey === body.profileKey &&
+    plan.kind === body.kind &&
+    plan.count === body.count &&
+    plan.aspectRatio === body.aspectRatio &&
+    plan.resolution === body.resolution &&
+    plan.references.length === refs.length &&
+    plan.references.every(
+      (r, i) =>
+        r.role === refs[i]?.role && r.assetId === refs[i]?.assetId && r.versionId === refs[i]?.versionId,
+    ) &&
+    Object.entries(body.parameters).every(([key, value]) => plan.parameters[key] === value)
+  )
 }
 
 export async function preflightVideoGeneration(
@@ -220,6 +267,12 @@ export async function preflightVideoGeneration(
   )
   const plan = parsePreflight(payload)
   if (plan === undefined) throw invalidResponse(status)
+  if (!matchingPlan(plan, body))
+    throw new VideoGenerationClientError(
+      'VIDEO_PREFLIGHT_CHANGED',
+      '预检与当前档案、参数或参考输入不一致，请重新核对',
+      status,
+    )
   return plan
 }
 

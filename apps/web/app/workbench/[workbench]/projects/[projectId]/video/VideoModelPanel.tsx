@@ -54,7 +54,7 @@ function ParameterFields({
   onParameterChange: (name: string, value: string | boolean) => void
 }) {
   const entries: [string, ModelParameterField][] = Object.entries(policy.profile.parameters).filter(
-    ([name]) => name !== 'aspectRatio',
+    ([name]) => name !== 'aspectRatio' && !(policy.resolutions?.length && name === 'resolution'),
   )
   return (
     <>
@@ -102,11 +102,11 @@ function AspectRatioField({
       >
         {ratios.map((ratio) => (
           <option key={ratio} value={ratio}>
-            {ratio}
+            {ratio === 'adaptive' ? '自适应（adaptive）' : ratio}
           </option>
         ))}
       </select>
-      <span className={styles.fieldHint}>由模型参数定义声明的可选比例</span>
+      <span className={styles.fieldHint}>按档案选择画面比例</span>
     </label>
   )
 }
@@ -191,6 +191,25 @@ function FormGrid({
         disabled={disabled}
         onParameterChange={callbacks.onParameterChange}
       />
+      {policy.resolutions && policy.resolutions.length > 0 && (
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>分辨率 *</span>
+          <select
+            className={styles.select}
+            data-testid="video-resolution"
+            value={String(draft.parameterValues.resolution ?? '')}
+            disabled={disabled}
+            onChange={(e) => callbacks.onParameterChange('resolution', e.target.value)}
+          >
+            <option value="">请选择分辨率</option>
+            {policy.resolutions.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <OutputOptions
         policy={policy}
         draft={draft}
@@ -227,6 +246,7 @@ function ReferenceSection({
           <h3>参考输入</h3>
           <p className={styles.metaText}>
             当前模型支持 {policy.roles.length} 种参考角色，最多 {policy.maxReferences} 个参考输入。
+            {policy.resolutions && '首尾帧需选自适应比例，不可与普通参考混用。'}
           </p>
         </div>
         <button

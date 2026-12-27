@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetState
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import {
   fetchVideoAssets,
-  fetchVideoModels,
+  fetchVideoCreationModels,
   videoClientErrorOf,
 } from '../../../../../../lib/video-generation-client.ts'
 import { initialVideoDraft, videoPoliciesOf } from '../../../../../../lib/video-generation-model.ts'
@@ -54,7 +54,7 @@ async function loadCatalog(
   projectId: string,
 ): Promise<{ models: ModelCapability[]; assets: VideoAsset[]; policies: VideoModelPolicy[] }> {
   const [models, assets] = await Promise.all([
-    fetchVideoModels(workspaceId),
+    fetchVideoCreationModels(workspaceId),
     fetchVideoAssets(workspaceId, projectId),
   ])
   return { models, assets, policies: videoPoliciesOf(models) }

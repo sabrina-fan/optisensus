@@ -1,3 +1,4 @@
+import { resolutionPattern } from './video-generation-policy.ts'
 import { asRecord } from './identity-client.ts'
 import { parseModelInvocation, type ModelInvocation } from './model-settings-model.ts'
 import {
@@ -82,6 +83,8 @@ function requestHeaderValid(record: Record<string, unknown>): boolean {
 function requestOptionsValid(record: Record<string, unknown>): boolean {
   return (
     isIntegerBetween(record.count, 1, 10) &&
+    (record.resolution === undefined ||
+      (typeof record.resolution === 'string' && resolutionPattern.test(record.resolution))) &&
     (record.aspectRatio === undefined || isText(record.aspectRatio, 16))
   )
 }
@@ -104,6 +107,7 @@ function parseRequest(value: unknown): VideoGenerationRequestBody | undefined {
     parameters,
     kind: 'video',
     count: record.count as number,
+    ...(typeof record.resolution === 'string' ? { resolution: record.resolution } : {}),
     ...(record.aspectRatio === undefined ? {} : { aspectRatio: record.aspectRatio as string }),
     ...(references === undefined ? {} : { references }),
   }

@@ -40,6 +40,7 @@ export type VideoModelPolicy = {
   maxReferences: number
   maxCount: number
   aspectRatios: string[]
+  resolutions?: string[]
   supportsAudio: boolean
   supportsNegativePrompt: boolean
 }
@@ -72,6 +73,7 @@ export type VideoGenerationRequestBody = {
   parameters: Record<string, unknown>
   kind: 'video'
   aspectRatio?: string
+  resolution?: string
   count: number
   references?: VideoGenerationReference[]
 }
@@ -129,6 +131,7 @@ export type VideoPreflightPlan = {
     mediaType: string
   }[]
   aspectRatio?: string
+  resolution?: string
   count: number
 }
 

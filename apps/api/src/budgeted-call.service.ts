@@ -76,7 +76,10 @@ export class BudgetedCallService {
     }
   }
 
-  async reserve(input: BudgetedCallInput): Promise<BudgetedCallHandle> {
+  async reserve(
+    input: BudgetedCallInput,
+    beforeNewReservation?: () => Promise<void>,
+  ): Promise<BudgetedCallHandle> {
     const store = await this.store()
     const taskId = callTaskIdOf(input)
     const attemptId = randomUUID()
@@ -91,6 +94,7 @@ export class BudgetedCallService {
         request: { taskKind: input.price?.taskKind ?? input.taskKind, operation: input.operation },
         ...(input.price && { expectedRuleId: input.price.pricingRuleId }),
         resolveModel: input.resolveModel,
+        ...(beforeNewReservation === undefined ? {} : { beforeNewReservation }),
         now: new Date(),
       })
       return { taskId, attemptId, scope, userId: input.userId, active: reservations.length > 0, reservations }

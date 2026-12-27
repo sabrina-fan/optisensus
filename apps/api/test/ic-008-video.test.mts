@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import type { ApiResponse } from './support/identity-http-client.mts'
 import * as flow from './support/mp-005-generation-flow.mts'
 import * as gen from './support/mp-005-generation-asserts.mts'
@@ -17,6 +18,7 @@ type PreflightResponse = {
     parameters: Record<string, unknown>
     references: { role: string; assetId: string; versionId: string; mediaType: string }[]
     aspectRatio?: string
+    resolution?: string
     count?: number
   }
 }
@@ -44,6 +46,16 @@ const VIDEO_GENERATION: SimGenerationConfig = {
   maxCount: 2,
   referenceRoles: [...IC_VIDEO_ROLES],
   maxReferences: 4,
+  workflows: [],
+}
+
+const SEEDANCE_VIDEO_GENERATION: SimGenerationConfig = {
+  kinds: ['video'],
+  resolutions: ['480p', '720p', '1080p'],
+  aspectRatios: ['9:16', '16:9'],
+  maxCount: 1,
+  referenceRoles: ['reference', 'first_frame', 'last_frame', 'video_reference', 'audio_reference'],
+  maxReferences: 5,
   workflows: [],
 }
 
@@ -412,4 +424,261 @@ test('IC-008 丢回执后查单重放不重复扣费与归档', async () => {
   assert.equal(fx.harness.simulator.operations.length, operationsBefore + 1)
   assert.equal(await gen.projectAssetCount(fx, fx.projectA.id), assetsBefore + 1)
   assert.equal(gen.heldRequestCount(fx), holdsBefore + 1)
+})
+
+const first = flow.generationReference('first_frame', flow.GEN_IMAGE_OWNER, flow.GEN_IMAGE_OWNER_VERSION)
+const last = flow.generationReference('last_frame', flow.GEN_IMAGE_SECOND, flow.GEN_IMAGE_SECOND_VERSION)
+const clip = flow.generationReference('video_reference', flow.GEN_VIDEO, flow.GEN_VIDEO_VERSION)
+const voice = flow.generationReference('audio_reference', flow.GEN_AUDIO, flow.GEN_AUDIO_VERSION)
+const image = { ...first, role: 'reference' }
+
+function seedVideo(provider: 'seedance' | 'happywan', declaration: 'roles' | 'video' | 'purpose' = 'video') {
+  // The simulator's profile writer only accepts numeric ratios. Return the MP-005 capability wire shape.
+  fx.harness.simulator.overrideNext(200, {
+    contractVersion: '0.8.0',
+    traceId: 'scene-test',
+    profiles: [
+      {
+        displayName: '合成视频',
+        configVersion: 1,
+        available: true,
+        unavailableReason: null,
+        rateLimit: null,
+        authorization: { state: 'active', authorized: true, expiresAt: null },
+        provider,
+        profileKey: 'scene-' + provider,
+        modelId: 'synthetic-video',
+        purpose: 'media.generate',
+        capabilities: [
+          'media.generate',
+          ...(declaration === 'purpose' ? [] : ['generation.video']),
+          ...(declaration === 'roles' ? IC_VIDEO_ROLES.map((role) => 'generation.role.' + role) : []),
+        ],
+        parameters: {
+          prompt: { type: 'string', required: true },
+          durationSec: { type: 'integer', required: true, min: -1, max: 60 },
+          draft: { type: 'boolean' },
+          fps: { type: 'integer', min: 1, max: 120 },
+          omniReferenceTaskType: { type: 'enum', enum: ['auto', 'reference', 'edit', 'extend'] },
+        },
+        generation: {
+          ...VIDEO_GENERATION,
+          maxCount: 2,
+          aspectRatios: ['adaptive', '9:16', '2:1'],
+          resolutions: ['480p', '720p', '1080p', '1440p'],
+        },
+      },
+    ],
+  })
+}
+
+function scene(
+  provider: string,
+  references: Record<string, unknown>[],
+  parameters: Record<string, unknown> = {},
+  ratio = 'adaptive',
+) {
+  return validBody('scene-check', {
+    profileKey: 'scene-' + provider,
+    references,
+    aspectRatio: ratio,
+    resolution: '720p',
+    parameters: { prompt: '合成镜头', durationSec: 5, ...parameters },
+  })
+}
+
+test('IC-008 从 generation 声明读取首尾帧与 adaptive，无需重复声明比例参数', async () => {
+  for (const provider of ['seedance', 'happywan'] as const) {
+    seedVideo(provider)
+    const response = await preflight(fx.projectA.id, scene(provider, [first, last]))
+    assert.equal(response.status, 200, provider + response.text)
+    assert.equal((response.body as PreflightResponse).preflight.aspectRatio, 'adaptive')
+    assert.equal((response.body as PreflightResponse).preflight.resolution, '720p')
+  }
+})
+
+async function budgetCounts() {
+  const { workspaceId, account } = fx.sc.group
+  const result = await fx.harness.request(
+    '/v1/workbench/workspaces/' + workspaceId + '/workbenches/ic/usage/summary',
+    { cookie: account.cookie },
+  )
+  assert.equal(result.status, 200, result.text)
+  const { counts } = result.body as { counts: { reservations: number; ledgerEntries: number } }
+  return [counts.reservations, counts.ledgerEntries] as const
+}
+
+let seedanceBudget: Promise<void> | undefined
+function ensureSeedanceBudget(): Promise<void> {
+  if (seedanceBudget === undefined) {
+    const { workspaceId, account } = fx.sc.group
+    seedanceBudget = configureTestModelBudget(fx.harness.base, account, {
+      workspaceId,
+      workbench: 'ic',
+      model: 'vendor-l-seedance-v1',
+      operation: 'media.generate',
+      terms: [{ unit: 'provider_fee_micros', estimateAmount: 100 }],
+    })
+  }
+  return seedanceBudget
+}
+
+test('IC-008 HappyWan 省略比例时仍不得把帧与视频参考混送，不占预算不下单', async () => {
+  const prior = await budgetCounts()
+  const { requests, operations } = fx.harness.simulator
+  const before = [requests.length, operations.length] as const
+  seedVideo('happywan', 'roles')
+  const response = await preflight(fx.projectA.id, {
+    ...scene('happywan', [first, clip]),
+    aspectRatio: undefined,
+  })
+  assertNoPlatformExecution(...before)
+  assert.deepEqual(await budgetCounts(), prior)
+  assertApiError(response, 422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', '模型不支持该生成参数组合')
+})
+
+for (const provider of ['seedance', 'happywan'] as const) {
+  test('IC-008 ' + provider + ' 逐项核对帧、全模态、编辑与延长，预检不预留也不执行', async () => {
+    const prior = await budgetCounts()
+    const before = [fx.harness.simulator.requests.length, fx.harness.simulator.operations.length] as const
+    const errors: string[] = []
+    const auto = { omniReferenceTaskType: 'auto' }
+    const edit = { omniReferenceTaskType: 'edit', durationSec: -1 }
+    const extend = { omniReferenceTaskType: 'extend' }
+    const reference = { omniReferenceTaskType: 'reference' }
+    const genericVideo = { ...clip, role: 'reference' }
+    const authorized = { ...image, realPerson: true, assetUri: 'asset://approved' }
+    const happy = provider === 'happywan'
+    async function check(
+      name: string,
+      ok: boolean,
+      refs: Record<string, unknown>[],
+      params: Record<string, unknown> = {},
+      ratio: string | null = 'adaptive',
+    ) {
+      seedVideo(provider)
+      const request = scene(provider, refs, params)
+      request.aspectRatio = ratio ?? undefined
+      const response = await preflight(fx.projectA.id, request)
+      if (response.status !== (ok ? 200 : 422)) errors.push(name + ' ' + response.status)
+      else if (!ok)
+        assertApiError(response, 422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', '模型不支持该生成参数组合')
+    }
+    await check('首帧', true, [first])
+    await check('单尾帧', happy, [last])
+    await check('首帧自动', happy, [first], auto)
+    await check('缺省比例', happy, [first], {}, null)
+    await check('固定比例帧', false, [first, last], {}, '9:16')
+    await check('帧指定全模态', false, [first], reference)
+    for (const ref of [image, clip, voice, genericVideo]) await check('帧混参考', false, [first, ref])
+    await check('人物视频、普通尾图和音色', true, [genericVideo, image, voice], reference, '9:16')
+    await check('视频编辑', true, [genericVideo, image], edit)
+    await check('编辑缺视频', false, [image], edit)
+    await check('编辑时长', false, [clip], { ...edit, durationSec: 5 })
+    await check('延长固定比例', false, [clip], extend, '9:16')
+    await check('视频延长', true, [genericVideo], extend)
+    await check('延长混图', !happy, [clip, image], extend)
+    await check('文生视频', true, [], {}, '9:16')
+    await check('无参考指定任务', false, [], reference)
+    await check('真人授权不通用', !happy, [authorized])
+    await check('缺真人授权', false, [{ ...image, realPerson: true }])
+    await check('短片时长', happy, [clip], { durationSec: 2 })
+    assertNoPlatformExecution(...before)
+    assert.deepEqual(await budgetCounts(), prior)
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('IC-008 已定价 Seedance 预检零预留，非法直接提交不占预算，合法送单仅一次', async () => {
+  await ensureSeedanceBudget()
+  const { simulator } = fx.harness
+  const prior = await budgetCounts()
+  const before = [simulator.requests.length, simulator.operations.length] as const
+  const request = {
+    ...scene('seedance', [clip], {}, '9:16'),
+    profileKey: 'seedance-video',
+    idempotencyKey: 'scene-funded',
+  }
+  const bad = await preflight(fx.projectA.id, { ...request, references: [first, clip] })
+  assert.equal(bad.status, 422, bad.text)
+  const badDirect = await flow.postGeneration(fx, fx.projectA.id, {
+    ...request,
+    idempotencyKey: 'scene-funded-invalid-direct',
+    references: [first, clip],
+  })
+  assertApiError(badDirect, 422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', '模型不支持该生成参数组合')
+  assertNoPlatformExecution(...before)
+  assert.deepEqual(await budgetCounts(), prior)
+  const valid = await preflight(fx.projectA.id, request)
+  assert.equal(valid.status, 200, valid.text)
+  assertNoPlatformExecution(...before)
+  assert.deepEqual(await budgetCounts(), prior)
+  const accepted = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, request), 202)
+  assert.equal(accepted.invocation.status, 'succeeded')
+  assert.equal(simulator.operations.length, before[1] + 1)
+  const posts = simulator.requests
+    .slice(before[0])
+    .filter((item) => item.method === 'POST' && item.path === '/v1/models/invocations')
+  assert.equal(posts.length, 1)
+  const after = await budgetCounts()
+  assert.equal(after[0], prior[0] + 1)
+  assert.ok(after[1] > prior[1])
+})
+
+test('IC-008 仅声明 media.generate 的档案允许按 generation.kinds 预检视频', async () => {
+  seedVideo('seedance', 'purpose')
+  const response = await preflight(fx.projectA.id, scene('seedance', [first]))
+  assert.equal(response.status, 200, response.text)
+})
+
+test('IC-008 档案放宽的选项不能覆盖供应商视频限制', async () => {
+  const errors: string[] = []
+  for (const provider of ['seedance', 'happywan'] as const) {
+    const base = scene(provider, [clip])
+    for (const [name, request] of Object.entries({
+      draft: scene(provider, [clip], { draft: true }),
+      fps: scene(provider, [clip], { fps: 30 }),
+      duration: scene(provider, [clip], { durationSec: 46 }),
+      resolution: { ...base, resolution: '1440p' },
+      ratio: { ...base, aspectRatio: '2:1' },
+      count: { ...base, count: 2 },
+    })) {
+      seedVideo(provider)
+      const result = await preflight(fx.projectA.id, request)
+      if (result.status !== 422) errors.push(provider + ' ' + name + ' ' + result.status)
+    }
+  }
+  seedVideo('seedance')
+  const draft = await preflight(fx.projectA.id, {
+    ...scene('seedance', [clip], { draft: true }),
+    resolution: '480p',
+  })
+  assert.equal(draft.status, 200, draft.text)
+  assert.deepEqual(errors, [])
+})
+
+test('IC-008 原单重放跳过新单预检，不因当前档案收窄而拒绝或重复结算', async () => {
+  await ensureSeedanceBudget()
+  const { simulator } = fx.harness
+  const request = {
+    ...scene('seedance', [clip], {}, '9:16'),
+    profileKey: 'seedance-video',
+    idempotencyKey: 'scene-replay-after-narrowing',
+  }
+  const accepted = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, request), 202)
+  assert.equal(accepted.invocation.status, 'succeeded')
+  const prior = await budgetCounts()
+  const before = [simulator.requests.length, simulator.operations.length] as const
+  simulator.publish(fx.ns, 'seedance-video', {
+    generation: { ...SEEDANCE_VIDEO_GENERATION, resolutions: ['480p'] },
+  })
+  try {
+    const replay = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, request), 200)
+    assert.equal(replay.replayed, true)
+    assert.equal(replay.invocation.invocationId, accepted.invocation.invocationId)
+    assert.equal(simulator.operations.length, before[1])
+    assert.deepEqual(await budgetCounts(), prior)
+  } finally {
+    simulator.publish(fx.ns, 'seedance-video', { generation: SEEDANCE_VIDEO_GENERATION })
+  }
 })

@@ -3,6 +3,7 @@
 import { formatMicros } from '../../../../../../lib/video-generation-model.ts'
 import { recoverableVideoTasks } from '../../../../../../lib/video-generation-tasks.ts'
 import {
+  VIDEO_REFERENCE_ROLE_LABELS,
   VIDEO_TASK_STATUS_LABELS,
   type VideoRegistration,
   type VideoTaskRecord,
@@ -45,10 +46,14 @@ function TaskStatusLine({ task }: { task: VideoTaskRecord }) {
       <span>{task.profileDisplayName}</span>
       <span>
         {task.request.kind} · {task.request.count} 个
+        {task.request.resolution && ' · ' + task.request.resolution}
         {task.request.aspectRatio ? ` · ${task.request.aspectRatio}` : ''}
       </span>
       {task.request.references && task.request.references.length > 0 ? (
-        <span>参考 {task.request.references.length} 项</span>
+        <span>
+          参考 {task.request.references.length} 项 ·{' '}
+          {task.request.references.map((ref) => VIDEO_REFERENCE_ROLE_LABELS[ref.role]).join(' → ')}
+        </span>
       ) : null}
       {task.replayed ? (
         <span className={styles.replayBadge} data-testid="video-task-replayed">

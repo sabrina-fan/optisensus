@@ -14,7 +14,7 @@ export function NoModelsPanel() {
         </div>
       </div>
       <p className={styles.readonlyNote} data-testid="video-no-models">
-        当前工作空间没有可用的视频生成模型，请先在模型设置中发布并授权声明了视频能力的模型。
+        当前工作空间没有可用的视频生成模型，请确认已授权视频档案，且比例、分辨率、参考角色和数量声明完整有效。
       </p>
     </section>
   )

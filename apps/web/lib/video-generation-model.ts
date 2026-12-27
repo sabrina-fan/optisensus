@@ -1,3 +1,4 @@
+import { publishedPolicy, outputResolution, validateScene } from './video-generation-policy.ts'
 import { prefixedPrompt } from './ic-generation-prompt.ts'
 import { applyCameraPrompt } from './camera/camera-control.ts'
 import {
@@ -51,7 +52,12 @@ function isSingletonReferenceRole(role: string): boolean {
 }
 
 export function deriveVideoPolicy(profile: ModelCapability): VideoModelPolicy | undefined {
-  if (!profile.capabilities.includes('generation.video')) return undefined
+  if (profile.purpose !== 'media.generate') return
+  const legacy = legacyPolicy(profile)
+  if ('generation' in profile) return publishedPolicy(legacy, profile.generation)
+  return profile.capabilities.includes('generation.video') ? legacy : undefined
+}
+function legacyPolicy(profile: ModelCapability): VideoModelPolicy {
   const roleTokens = new Set(
     profile.capabilities
       .filter((capability) => capability.startsWith(ROLE_TOKEN_PREFIX))
@@ -85,6 +91,10 @@ export function videoPoliciesOf(models: readonly ModelCapability[]): VideoModelP
 
 export function initialVideoDraft(policy: VideoModelPolicy): VideoFormDraft {
   const parameterValues = initialMemberValues(policy.profile.parameters)
+  if (policy.resolutions?.length)
+    parameterValues.resolution = policy.resolutions.includes(String(parameterValues.resolution))
+      ? String(parameterValues.resolution)
+      : ''
   const initialRatio = String(parameterValues.aspectRatio ?? '')
   const aspectRatio = policy.aspectRatios.includes(initialRatio)
     ? initialRatio
@@ -240,15 +250,27 @@ export function videoPrompt(draft: VideoFormDraft, system: string) {
   return prompt ? prefixedPrompt(prompt, system) : ''
 }
 
+function validateAccess(policy: VideoModelPolicy, draft: VideoFormDraft, errors: string[]) {
+  if (!policy.profile.available) {
+    errors.push(`模型不可用：${unavailableReasonLabel(policy.profile.unavailableReason)}`)
+  }
+  const auth = policy.profile.authorization
+  if (
+    auth.state !== 'active' ||
+    !auth.authorized ||
+    (auth.expiresAt !== null && !(Date.parse(auth.expiresAt) > Date.now()))
+  )
+    errors.push('模型授权无效，请刷新')
+  if (policy.profile.profileKey !== draft.profileKey) errors.push('模型已变化，请重新选择')
+}
+
 function validateDraftParameters(
   policy: VideoModelPolicy,
   draft: VideoFormDraft,
   errors: string[],
   system: string,
 ): Record<string, unknown> | undefined {
-  if (!policy.profile.available) {
-    errors.push(`模型不可用：${unavailableReasonLabel(policy.profile.unavailableReason)}`)
-  }
+  validateAccess(policy, draft, errors)
   const values = { ...draft.parameterValues }
   if ((system || draft.camera?.enabled) && policy.profile.parameters.prompt?.type === 'string') {
     values.prompt = videoPrompt(draft, system)
@@ -273,6 +295,10 @@ export function validateVideoDraft(
   const errors: string[] = []
   const parameters = validateDraftParameters(policy, draft, errors, system)
   const references = validateReferences(policy, draft, assets, errors)
+  const resolution = outputResolution(policy, draft, errors)
+  if (policy.resolutions?.length && parameters) {
+    validateScene(draft, parameters, references, assets, errors)
+  }
   if (errors.length > 0 || parameters === undefined) {
     return { ok: false, errors: errors.length > 0 ? errors : ['生成参数不合法'] }
   }
@@ -283,9 +309,8 @@ export function validateVideoDraft(
     parameters,
     kind: 'video',
     count: draft.count,
-    ...(policy.aspectRatios.length > 0 && draft.aspectRatio.length > 0
-      ? { aspectRatio: draft.aspectRatio }
-      : {}),
+    ...(resolution ? { resolution } : {}),
+    ...(draft.aspectRatio.length > 0 ? { aspectRatio: draft.aspectRatio } : {}),
     ...(references.length > 0 ? { references } : {}),
   }
   return { ok: true, body }
@@ -310,7 +335,10 @@ export function formatDurationMs(value: number | undefined): string {
 export function parameterFieldLabel(name: string): string {
   if (name === 'prompt') return '提示词'
   if (name === 'negativePrompt') return '负面提示词'
-  if (name === 'duration') return '时长（秒）'
+  if (name === 'omniReferenceTaskType') return '参考任务类型'
+  if (name === 'draft') return '草稿模式'
+  if (name === 'watermark') return '水印'
+  if (name === 'duration' || name === 'durationSec') return '时长（秒）'
   if (name === 'generateAudio') return '生成声音'
   if (name === 'aspectRatio') return '画面比例'
   return name

@@ -42,7 +42,10 @@ export type TaskCallBudgetStore = {
   bindSpeechOrder(input: SpeechOrder): Promise<BudgetReservationRecord[]>
   claimSpeechUsage(scope: SpeechOrder['scope'], taskId: string, usageId: string): Promise<boolean>
   reserveCallBudget(
-    input: Omit<ReserveInput, 'model'> & { resolveModel: () => Promise<string> },
+    input: Omit<ReserveInput, 'model'> & {
+      resolveModel: () => Promise<string>
+      beforeNewReservation?: () => Promise<void>
+    },
   ): Promise<BudgetReservationRecord[]>
   releaseTaskBudgetInScope(
     taskId: string,
@@ -68,27 +71,35 @@ export type TaskCallBudgetStore = {
   ): Promise<BudgetReservationRecord[]>
 }
 
-// 本地仅判断是否存在可支付的价目。即使只剩一种，也不能据此推断档案的模型。
-async function preflightCallBudget(client: ConnectedBusinessClient, input: ReserveInput): Promise<boolean> {
+type CallBudgetState = 'existing' | 'required' | 'unmetered'
+
+// 本地仅判断是否已有原单、是否需要预算或存在可支付价目；不推断档案模型。
+async function callBudgetState(
+  client: ConnectedBusinessClient,
+  input: ReserveInput,
+): Promise<CallBudgetState> {
   const { scope, userId, taskId, request } = input
   const existing = await listReservationsInScope(client, taskId, scope)
   if (existing.length > 0) {
     if (existing.some((r) => r.userId !== userId))
       throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键作用域不一致')
     // 重放沿用原预留，不再要求一份可用余额。
-    return true
+    return 'existing'
   }
-  if (!(await hasBudgetAccounts(client, scope))) return false
+  if (!(await hasBudgetAccounts(client, scope))) return 'unmetered'
   await requirePayableRule(client, scope, userId, request)
-  return true
+  return 'required'
 }
 
 async function reserveCallBudget(
   client: ConnectedBusinessClient,
-  { resolveModel, ...input }: Parameters<TaskCallBudgetStore['reserveCallBudget']>[0],
+  { resolveModel, beforeNewReservation, ...input }: Parameters<TaskCallBudgetStore['reserveCallBudget']>[0],
 ) {
   // 授权目录查询在事务外完成，事务内重新核对精确价目和余额。
-  const model = (await preflightCallBudget(client, input)) ? await resolveModel() : null
+  const state = await callBudgetState(client, input)
+  // 只有需要新预留时才在事务外做业务预检；未计费兼容路径和已有原单都保持原有语义。
+  if (state === 'required') await beforeNewReservation?.()
+  const model = state === 'unmetered' ? null : await resolveModel()
   return lockedBudget(client, input.taskId, async (tx) => {
     const key = input.modelKeyDigest
     if (key) {
