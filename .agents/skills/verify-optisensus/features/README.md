@@ -7,6 +7,9 @@
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |
 | BASE-001 从网页检查服务、断开后重试 | 依次运行 `pnpm --filter @optisensus/api test`、`pnpm --filter @optisensus/web build`、`pnpm --filter @optisensus/web test` | [模拟与双仓本机验收](../../../../.scratch/delivery/evidence/BASE-001.md)，单仓测试仅使用中台替身 |
 | DATA-001 随包资料 | 平台管理员预检和撤回，成员在工作台查找、预览、复制、改名和重开。未开通者与他人直链均拒绝 | Web `bundle-admin.spec.mts`、`bundle-publish.spec.mts`，API `bundle-http.test.mts` 与 [清点及证据](../../../../.scratch/delivery/evidence/DATA-001.md) |
+| IC-DATA 画布与教程 | 画布库 → 随包创作资料 → 查找对应画布 → 复制、改名与导出。文案与图文选择目标项目，进入原编辑器。核对撤回及缺件 | Web `ic-data.spec.mts`，Python `test_ic.py` |
+| CY-DATA 图鉴与声音 | 动画、图书或图鉴 → 随包风格、随包声音 → 预览与另存 → 进入本项目混音 → 保存修订并回访。确认禁用后拒读 | Web `cy-data.spec.mts`，API `cy-data.test.mts`，Python `test_cy.py` |
+| JM-DATA 口播与带看 | 即梦项目 → 打开预设库 → 选用并留存 → 保存草稿 → 均衡分段 → 设为本段区域 → 保存路线并重开。核对六主题、旧版本及个人隔离 | Web `jm-data.spec.mts`，Python `test_jm.py` |
 | CY-007 取帧基线 | `pnpm exec vitest run tools/dev/frame-` 单仓合成验证，双仓执行 `node tools/dev/frame-baseline-verify.mts --provider-platform ../tc-agent-runtime/platform` | `.cache/frame-baseline/report.md` 与 `report.json`，仅离线核验 |
 | JM-005、JM-013 语速与语音复核 | 在口播任务中断后刷新、切换账号、重新登录，找回原单。分析明确失败后只补交分析 | `apps/web/test/qa-spjm-resume.spec.mts` 与 `apps/api/test/qa-spjm-recovery-http.test.mts` 核对按钮、版本、预留与单次结算。截图在 `.cache/qa51/` |
 | CY-011 图书工作室选题 | 选书、手动登记或导入、预览确认、重开并选稿 | Web `cy-011-book-reference-browser.test.mts`，API `qa-booktext-references.test.mts`，核对去重、跨书隔离、人工来源及最近十条 |

@@ -1,0 +1,151 @@
+# QA-FINAL 交付预审 · 2026-12-26 19:07 PST 中间快照
+
+**阻断，当前不签收，维持 ready-for-human。** [工单](../issues/QA-FINAL.md)的 15 项直接前置中 10 项标记 done、5 项进行中。两仓均在 feature/sunwentong，均有未提交修改及新增文件。以下 HEAD 只能定位基线。
+
+| 仓库 | HEAD | 尚未锁定的范围举例 |
+| --- | --- | --- |
+| Optisensus | `b6b26f3aebd22fd8dbfcc1af18d8d51fb1b14055` | 任务提交、取消、查单、IC/JM、MP-003 v3.1、测试与证据 |
+| tc-agent-runtime | `b1dc0579cd4d68cb12eea756567163c2d623f570` | 执行仓储、模型、COS、媒体 Worker、SDK、MP-003 v3.1 |
+
+本次用 pstack 的 principle-prove-it-works 核查 Git、票据、报告及本地链接，运行 `python3 -B docs/check_tickets.py` 和 `python3 -B docs/check.py`。两项退出 0，145 项归属唯一、106 张执行票、18 批、78 个编号、192 个待办，文档勾选功能 7/66、后端 0/12。其余测试数字均引用历史报告或并行工作树记录。本次未执行产品验收、外联、付费或锁版复跑。
+
+## 范围与依赖
+
+[票据](../issues/)共 114 张，100 done 均有同名报告、5 in-progress、1 ready-for-human、8 wontfix。上次预审曾报 QA-IC 前置 IC-013 未完成，本次 [IC-013](IC-013.md) 已回到 done。按[覆盖表](../coverage.md)逐行追踪编号、实现票与汇总票，另按[待办](../../../docs/to-do-list.md)逐条回填必交行为、证据位置和决定。报告存在、票据归属和文档勾选均只作索引。
+
+| 汇总票 | 编号范围 | 本轮纳入 | 票面状态 |
+| --- | --- | ---: | --- |
+| QA-IC | IC-001～017 | 17 | done |
+| QA-CY | CY-001～016 | 16 | done |
+| QA-JM | JM-001～016 | 16 | in-progress |
+| QA-SHARED | SH-001～007、PL-001～006 | 13 | in-progress |
+| QA-RUNTIME | MP-001～012 | 12 | in-progress |
+
+共 74 项待逐项严格复跑。CY-017～020（独立自动剪辑、即梦数字人、短剧工作室、对标查找）暂缓。OPT-SAVE、OPT-SEND、OPT-VIEW、OPT-WATCH 四票另计。CY-011 三个外部来源、跨台汇总与传递、关页目录监控和静默写盘按现有决定排除。归属检查待确认 0 项，业务仍待确认模型等价差异、许可与费用、IC-013 同轨重复时间窗处置。范围变更先补票再重算。
+
+### 进行中的五项直接前置
+
+| 证据 | 工单依赖 | 已有记录 | 签收缺口 |
+| --- | --- | --- | --- |
+| [ENG-COS](ENG-COS.md) | BASE-005、ENG-ENV | 32f89000 与中台 f7a4459d、eb83efc2、3ac58508 等回环，分片经中台组装 | 授权测试桶、地域、CAM 最小权限、CORS，三台原生直传与断点续传、撤权、前缀对象及分片清零、回退 |
+| [QA-AI](QA-AI.md) | ENG-ENV、MP-005-I/S、MP-006-R | [逐字审计](QA-AI/prompt-parity-audit-20261227.md) 22 组固定片段；[业务回环](QA-AI/business-loopback-20261227.md)早期 56/59，后续 JM-004 业务 60/60、中台 88/88 | 三台逐流程完整消息、工具、参数和媒体顺序，CLI 内部消息、热词权重、标点与置信度、OCR 空结果和实时终稿差异逐项批准。逐条不同接口路径同版授权冒烟、回执和计量，复核[用量缺陷](QA-AI-DEFECT-2.md) |
+| [QA-JM](QA-JM.md) | ENG-ENV、JM-011/015/016 | JM-010/011 冲突回执首轮 3/5，回环复测 5/5，原单恢复只结算一次 | 核准档案后实测参考视频、音色、口播与带看、尾帧续段、重做、取回下载、丢回执查单、取消和单次结算 |
+| [QA-RUNTIME](QA-RUNTIME.md) | ENG-ENV；[签收另需九票](../issues/QA-RUNTIME.md) CY-006/012、IC-013/014/016、JM-010、MP-005-C/I、MP-006-R | a6b264aa + b1dc0579 的 R3 洁净 Linux 离线 92、HTTP 28，R4 见下 | 关闭迟到受理，重验 MP-001～012、真实身份与权限、远端队列、深度、VAD、语音、追踪计量、逐引擎及样片 |
+| [QA-SHARED](QA-SHARED.md) | ENG-OFF、QA-APP、QA-CY、QA-IC；[签收另需 QA-JM](../issues/QA-SHARED.md) | 34049981 双端无独显矩阵、预览和原片保护 | 等 QA-JM 真实条件闭环，同版 macOS/Windows 复跑关页、续跑、权限与恢复 |
+
+### 其余十项直接前置均标记 done
+
+| 证据 | 已交付边界与锁版复核 |
+| --- | --- |
+| [ENG-RIGHTS](ENG-RIGHTS.md) | 登记七类许可。Hypit、Popost、Remotion Player、自动渲染、字体、即梦正式接口、真人资料逐项补适用版本、用途、具名责任人、成本及书面放行。 |
+| [QA-IC](QA-IC.md)、[QA-CY](QA-CY.md) | 复验 IC 授权与 WebM 存储、Hypit 默认注册及超时恢复，CY 图书、时间线、审批、批量交付与仅 CY 授权。QA-FRAME 重开时联动两票。 |
+| [QA-APP](QA-APP.md)、[QA-SEC](QA-SEC.md) | 跨仓模拟和隔离回归。复测 QA-RUNTIME 核心、越权、重放、撤权、日志脱敏及真实测试环境隔离。 |
+| [QA-HOST](QA-HOST.md)、[QA-FRAME](QA-FRAME.md) | b6b0b6e5 + 254c672c 私网回退。取帧 41 点含 2 点未提交、1 点不可判定，远端用模拟 COS。复核 IC-015、CY-007、JM-012 请求、回读、保存及异常。 |
+| [QA-LOAD](QA-LOAD.md)、[QA-RECOVERY](QA-RECOVERY.md) | 采用 LOAD 12 月 26 日登记目标和复测段，历史首败保留。本机模拟 22 项场景、62 项判定，恢复演练 196 项。复跑 30 条批渲染、P95、CAS、资源峰值、队列与清理。 |
+| [UI-001](UI-001.md) | 首版 6fcb2200 加工作树，双端各 50 场景。补同版浅深主题、权限导航、通用状态、键盘焦点和可访问名称。三台各交真实代表页基线、实图、差异与判定，历史样本见 [IC](qa-ic/08-live-canvas-import.png)、[CY](qa-cy/talk-04-export-ready.png)、[JM](QA-JM/04-narration-segment2-480p.png)。 |
+
+间接证据索引：[ENG-ENV](ENG-ENV.md) 复核独立测试环境及路由，[ENG-CACHE](ENG-CACHE.md) 复核缓存保护与回收，[ENG-OFF](ENG-OFF.md) 复核离线草稿和补登，[ENG-EVAL](ENG-EVAL.md) 复核评测隔离和历史超时。[ENG-SANDBOX](ENG-SANDBOX.md) 为补充报告，复核目标 Linux 架构、容器隔离和挂载，单独记录 x86_64 覆盖。
+
+## 锁版前未闭环
+
+1. **P1 迟到受理**。[R4 18:50 PST](QA-RUNTIME-R4.md) 在超时到期或断连后先查到 204，远端随后受理成功，业务已失败或取消、释放预算，重启仍无执行号。中台独立 HTTP + PostgreSQL 也观察到 204 后 202。须复跑报告探针的期限内外、断连、对账和取消分支，核对原单可追踪、终态一致、预算只结算或释放一次。并发明确取消已在该快照复验，双实例 8/12 路与迟到回包仍列回归。
+2. **严格门禁与仓级失败**。R4 记录 MP-004 11 例中 7 项差异，含权威未受理允许补交。IC-013 独测 9 项、JM-004 13 项 matched，原版回放均为 0。并行报告另见 frame-jobs-recovery-http 取消字段 TS2339、MP-003/JM-008 未用导出、格式和架构可维护性失败。各轮源码不同，逐条留首败和同版复测。本次盘点时本地缺 `.cache/migration/results.json`。
+3. **真实接口与外部条件**。[历史冒烟](QA-AI/real-spotcheck-20261225.json)、[语音矩阵](QA-AI/speech-matrix-20261225.json)、[TTS 复验](QA-AI/tts-recheck-20261225.json)按各自版本归档。Seedance 在 1cb06e44 返回 403，15b296d7 的 [HappyWan](QA-AI/happywan-smoke-20261226.json) 仅一次带水印纯文本成功，实扣未知。待负责人明确必测档案、预算、水印和许可，提供专用测试身份、桶、受控接口及授权样片。逐路径记录用途、档案版本、请求摘要、实际费用与回执，禁止重复付费重投。
+
+## 最终锁版复跑清单（待执行）
+
+按[架构第 13、14、18 章](../../../docs/Optisensus.md)与[验收约定](../guide.md)在隔离测试环境使用两仓同一对干净提交。以下从 Optisensus 根目录运行，假定中台为同级目录。先核对两仓锁文件、Node 和 pnpm、测试数据库、容器、浏览器及合成夹具。给每条命令设置限时，分别记录运行编号、版本、起止时间、退出码和日志。任一失败或版本漂移均阻断，修复后重新锁版。
+
+### 版本、构建与契约
+
+```sh
+git rev-parse HEAD
+git status --porcelain=v1 -uall
+git -C ../tc-agent-runtime rev-parse HEAD
+git -C ../tc-agent-runtime status --porcelain=v1 -uall
+node --version
+pnpm --version
+python3 -B docs/check_tickets.py
+python3 -B docs/check.py
+pnpm run doctor
+pnpm --dir ../tc-agent-runtime run platform:verify
+pnpm check
+pnpm build:business
+pnpm test
+pnpm affected --plan
+pnpm affected
+pnpm architecture --fitness
+pnpm formal
+pnpm test:containers
+pnpm contract:compare ../tc-agent-runtime/platform
+pnpm verify
+```
+
+比较 SDK 与契约版本及摘要，尤其 MP-003 0.3.1。R3 六组与 IC-013 工作树七组分开存档。记录 affected 实际基线及覆盖，宽松总检后仍逐项执行严格检查。
+
+### 迁移与回放
+
+按[迁移规则](../../../tools/migration/README.md)在独占的干净测试副本串行运行。以下脚本按当前范围核对编号，逐项限时 30 分钟，首个失败停止，复跑时使用新目录。每次检查会刷新公共报告，核对日志是否已进入本轮报告生成步骤，排除旧缓存。逐编号核对样例数、原版回放数、新版入口和副作用、差异批准及缺样例，未执行项保持待验。
+
+```sh
+python3 -B - <<'PY'
+import os
+import signal
+import subprocess
+import tempfile
+from shutil import copy2
+from pathlib import Path
+import re
+
+coverage = Path(".scratch/delivery/coverage.md").read_text()
+ids = re.findall(r"^\| ([A-Z]{2}-\d{3}) \|", coverage, re.M)
+counts = {"IC": 17, "CY": 20, "JM": 16, "SH": 7, "PL": 6, "MP": 12}
+expected = {f"{group}-{i:03}" for group, count in counts.items() for i in range(1, count + 1)}
+if len(ids) != 78 or set(ids) != expected:
+    raise SystemExit("覆盖表变化，重核范围")
+out = Path(tempfile.mkdtemp(prefix="qa-final-"))
+print(out, flush=True)
+reports = Path(".cache/migration")
+for item in ids:
+    if item in {"CY-017", "CY-018", "CY-019", "CY-020"}:
+        continue
+    dest = out / item
+    dest.mkdir()
+    previous = {p: p.stat().st_mtime_ns for p in reports.glob("*")}
+    with (dest / "run.log").open("wb") as log:
+        proc = subprocess.Popen(["pnpm", "migration:gate", item], stdout=log,
+                                stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            code = proc.wait(timeout=1800)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            code = 124
+    (dest / "exit-code").write_text(str(code))
+    for name in ("results.json", "index.html", "report.png", "player.png"):
+        path = reports / name
+        if path.is_file() and path.stat().st_mtime_ns != previous.get(path):
+            copy2(path, dest)
+    if code or not (dest / "results.json").is_file():
+        raise SystemExit(f"{item} 阻断，检查 {dest}")
+PY
+```
+
+### 跨仓、业务与恢复
+
+```sh
+pnpm --filter @optisensus/api test:qa
+node --test --test-concurrency=1 --test-timeout=180000 apps/api/test/tasks-policy-http.test.mts apps/api/test/worker-tasks.test.mts apps/api/test/worker-recovery.test.mts apps/api/test/mp003-*.test.mts
+pnpm --dir ../tc-agent-runtime/platform/api exec vitest run --maxWorkers=1 src/execution.test.ts src/execution-recovery.test.ts src/execution-inline-usage.test.ts src/usage.test.ts src/contract-version-compatibility.test.ts src/execution-media.e2e.test.ts
+pnpm --filter @optisensus/web exec playwright test -c playwright.config.mts ui-001.spec.mts ui-001-visual.spec.mts ic-013-hypit.spec.mts
+pnpm --filter @optisensus/api test:qa-load
+node tools/dev/recovery/drill.mts --stage full --runtime-root ../tc-agent-runtime
+```
+
+- 补跑 [R3 洁净 Linux 探针](qa-runtime/r3/clean-linux-probe.sh)及离线与 HTTP 套件、R4 并发和迟到受理探针、各 QA 报告的业务入口与跨机矩阵。探针按实际请求、事件和账本判定。双端视觉使用既有基线，浏览器自动化拦截外联。
+- 授权后按测试环境逐项复核外部条件。记录 testRunId、traceId、jobId、executionId、usageId、版本、产物摘要、耗时和费用。清点测试库、队列、控制键、临时文件、对象和分片，保留清理查询与零残留证据。
+- 回退演练记录兼容快照、触发原因、切换前后健康与权限检查。越权、重复计费或影响既有服务时停止新流量，恢复兼容版本，保留原单查单和历史资产，核对单一投递方、在途结清及账本后再下线旧版。结束时复核两仓 HEAD 和工作树。
+
+## 最终评审
+
+[AGY 增量复审](ARCH-REVIEW-AGY-FINAL-20261226.md) 的 5/5 关闭仅对应 83615034 + b1dc0579。功能与 QA 收口、本地提交及同版复跑后，按工单由 sunwentong MacBook 的 agy（Gemini Helium XHigh、完全访问、禁用 Plan）终审分层边界、中台统一能力、模型语音、存储媒体、调度计量、安全隔离、契约及代码与文档工单一致性。记录送审双 SHA、范围、结论、采纳项修复、新版复测与复审。任一必交证据、许可、实测、回退或阻断项未闭环，整版继续阻断。发布另行申请。

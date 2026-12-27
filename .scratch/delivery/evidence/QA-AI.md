@@ -251,3 +251,275 @@ QA-JM 和 QA-AI 共用[这份脱敏记录](QA-AI/happywan-smoke-20261226.json)�
 - **修复**：尾帧缓存写入 `policyVersion=1`，`isTailCacheValid` 统一要求当前版本与有效 64 位策略指纹；`tailFrameView` 及所有严格提取路径因此不会把旧缓存展示为可用。
 - **复跑**：`qa-policy-keys` 与 `jm-006-prompts-domain` 15/15 通过；`qa-policy-jm-http` 与 `jm-010-generation-http` 16/16 通过；`pnpm --filter @optisensus/api build` 通过。
 - **结果**：本地代码缺口进一步收窄；§10.5 所列外部阻断项保持不变，QA-AI 仍为 `in-progress`。
+
+## QA-AI 追加离线复核（2026-12-27 UTC）
+
+[完整请求、复现脚本、来源与指纹](QA-AI/prompt-parity-audit-20261227.md#追加核验--12-月-27-日-utc)。业务基线 b6b26f3a、中台 b1dc0579。独立回环核对 IC-017 横屏与 CY-011 普通选题的业务出站消息、合成工具历史及两种 ASR 输入，5 份正文指纹复跑一致。中台 8 文件 82/82 通过。业务 12 文件两轮 56/59，JM-004 三例在只读及可执行查询连续消耗模拟步骤后读到后续阶段，保留首败。新增 qa-ai-file-asr 通过，另存非空热词红例。
+
+JM-004 按历史只声明语言的档案提交热词和 small，业务回显两项但仅语言出站。百炼聊天探针未带出 temperature、max_tokens，CY-011 原调研限定提示与强制绑定待确认。历史模型与视频适配器均有版本差异。仅离线合成，未实调或增加费用，六项继续待验。仅 API 和适配器，无页面截图。
+
+### JM-004 提示词、热词与识别模式映射复核（2026-12-27 UTC）
+
+原版基线为 `references/即梦自动生成工作台/app/transcription.py:19–25,42–48`。模式仅 `small`/`medium`，默认 `medium`；热词 trim 后上限 600 字，按 `[,，;；、\n]+` 拆分去重、最多 60 个并以中文逗号连接。原版固定 `initial_prompt` 为“大家好，今天和大家聊一聊。”，热词非空时追加“可能出现的词语：<热词>。”，同时设置原始 `hotwords`。新版保留原始 `keywords` 档案通道；档案仅声明 `hints` 时映射为“可能出现的词语：<热词>”，仅声明 `prompt` 时按原版初始提示写入，同时声明时两通道均写。原版 Whisper 解码参数 `language='zh'`、`beam_size=5`、`temperature=0.0`、`vad_filter=True` 及 20 秒切块尚未映射到百炼文件转写，继续列为适配差异。
+
+只读回环探针在本地假服务器上调用 `BailianModelProviderAdapter`，未真实外联或产生费用。`hints` 与 `prompt` 各自 400 Unicode 码点通过、401 码点被拒；两者同时存在时均以 `input_text` 发送；`keywords`、`transcribeModel`、空 `hints` 被该适配器拒绝；仅 `language='zh'` 的请求可通过且不含 `input_text`。
+
+本轮修复 3 个缺口，均在允许写入范围内：
+
+1. `apps/api/src/jm/transcription-policy.ts` 与 `apps/web/lib/jm-transcription-form.ts` 对映射后的 `hints`/`prompt` 按 `Array.from(value).length` 检查 400 码点，超限在业务提交前返回参数错误；原始 `keywords` 通道仍保留 600 字上限。`qa-ai-file-asr` 验证 400 码点受理、401 码点 400 拒绝且模拟平台 0 次转写请求；Web 单测覆盖补充平面字符计数及 `hints` 392/393、`prompt` 400/401 边界。
+2. 空热词时删除客户端自填 `hints` 并交由档案默认值规范化，不再允许绕过映射直接透传；不支持热词的档案拒绝非空热词。仅允许 `small` 的模式枚举按档案拒绝默认 `medium`，显式 `small` 才能提交。
+3. Web 与 API 对齐模式枚举的缺省值、允许范围及 `minLength`/`maxLength` 语义。`TranscriptionOptions.tsx` 区分“档案未声明模式参数”与“声明了但不含 `small`/`medium`”，并显示热词映射通道和 400 码点说明。
+
+验证结果：
+
+| 命令 / 检查 | 结果 |
+| --- | --- |
+| `pnpm --filter @optisensus/api build` | 通过；首次先跑 API 单测时因 `dist` 未重建出现 2 项新断言失败，重建后复跑全绿 |
+| `pnpm --filter @optisensus/web typecheck`、`pnpm --filter @optisensus/web build` | 通过 |
+| Oxlint（type-aware）与 Oxfmt 定向 6 个允许的代码/测试文件 | 通过 |
+| `node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/qa-ai-file-asr.test.mts apps/api/test/jm-transcription-policy.test.mts apps/web/test/jm-transcription-model.test.mts` | 17/17 通过 |
+| 扩展 JM-004 回归（增加 `jm-transcription-http`、`jm-transcription-domain`、`jm-004-recovery-http`） | 32/35 通过；3 项失败均为已登记的旧模拟器读进度顺序问题，位于 `support/jm-004-transcription-happy.mts:198`、`support/jm-004-transcription-recovery.mts:108,239`，无新增失败 |
+| `node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/qa-jmtext-boundary.test.mts apps/api/test/jm-004-lookup-http.test.mts` | 13/13 通过 |
+| 浏览器页面实测（本地合成档案 `speech-hints-no-mode`） | 模式下拉禁用并提示未声明模式；热词说明显示 `hints` 映射与单条 400 码点上限；外联拦截 0 项；截图 `/tmp/qa-ai-ui-evidence/transcription-options.png` |
+| `git diff --check` | 通过 |
+| 全仓 `pnpm check` | 被本票范围外并行改动阻断：`apps/api/src/hypit-remake/{canvas,gateway}.ts`、`platform-gateway.service.ts` 格式问题及 hypit UI 4 条 lint；未修改这些文件或放宽规则 |
+
+仍缺证据与外部阻断：本轮只有本地中台回环，未调用真实供应商；原版 Whisper 解码参数与 20 秒切块无法直接映射到百炼文件转写；仅声明 `hints` 或仅声明 `prompt` 的档案无法同时复现原版 `initial_prompt` + `hotwords` 双通道，且新版 `hints` 带“可能出现的词语：”前缀而原版 `hotwords` 为原始关键词，需 JM/MP-006 负责人确认适配；MP-005 契约 README 未写明百炼单条 400 码点限制，该限制来自适配器实现与回环实测。QA-AI 原有阻断仍在，包括人工听感与原版授权样片、真实模型/音色切换、真实 COS、Seedance/真实付费授权、真实费用与留存、三工作台人工交互/OCR/实时终稿语义。QA-AI 保持 `in-progress`，6 项验收均未勾选，本轮未提交或推送。
+
+### JM-004 模式过滤与百炼适配器复核（2026-12-27 UTC）
+
+在 feature/sunwentong 当前工作树按 pstack 的 principle-fix-root-causes 复现。首轮纯函数 7/8，maxLength=4 仍列出 small、medium。Playwright 首轮 0/1，上传合成视频后该档案的模式框仍可选。现由 transcriptionModeError 统一校验枚举与长度。声明模式但没有合法选项时，初值为空，模式框与提交按钮禁用；未声明模式时保留档案默认行为。maxLength=5 初选 small，minLength=6 初选 medium。切换至无热词能力的档案后可清空原热词。[实测截图](QA-AI/jm-004-mode.png)
+
+- `node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/qa-ai-file-asr.test.mts apps/api/test/jm-transcription-policy.test.mts apps/web/test/jm-transcription-model.test.mts apps/web/test/web-test-registry.test.mts` 通过 20/20。通用 small 载荷使用 mock 供应商，仅核对业务响应与模拟中台收到的参数。
+- `pnpm --filter @optisensus/web exec playwright test -c playwright.config.mts qa-ai-transcription.spec.mts --global-timeout=180000 --output=/tmp/qa-ai-mode-ui` 通过 1/1，外联拦截记录为空。
+- Web typecheck 初次报字段可能为空，提取 modeField 后 `pnpm --filter @optisensus/web typecheck` 与 `pnpm --filter @optisensus/web build` 通过，6 个代码及测试文件 Oxlint --type-aware、Oxfmt 和 git diff --check 通过。
+
+中台 b1dc0579 的 platform/api/src/models/bailian-speech.ts 第 256、329 行限定参数。只读调用本地已构建的 invokeBailianSpeech，读取合成音频时主动停止。transcribeModel 与 keywords 均在读取前 rejected，hints 与 prompt 各进入读取一次。以下从业务仓根目录复跑，退出码 0。
+
+```sh
+node --input-type=module <<'JS'
+import {invokeBailianSpeech} from '../tc-agent-runtime/platform/api/dist/models/bailian-speech.js'
+import assert from 'node:assert/strict'
+for (const parameters of [{transcribeModel:'small'}, {keywords:'甲'}, {hints:'甲'}, {prompt:'甲'}]){
+ let reads=0
+ await assert.rejects(invokeBailianSpeech({providerOptions:{endpoint:'https://example.invalid'},input:{assetVersionId:'ver-1',format:'wav',sampleRate:16000}, parameters,readVersionBytes:async()=>{reads++;throw Error('stop before network')}}),{kind:'rejected'})
+ console.log(parameters, reads)
+ assert.equal(reads,parameters.hints||parameters.prompt?1:0)
+}
+JS
+```
+
+本轮仅离线验证，真实供应商接收、原版 Whisper 参数及热词双通道差异与前述外部缺口仍待核验。QA-AI 保持 in-progress。
+
+## 并行收口复验 · 2026-12-27 UTC
+
+[业务请求、原版依据、供应商出口指纹与复跑脚本](QA-AI/business-loopback-20261227.md) · [JM-004 页面实测](QA-AI/jm-004-unicode.png)
+
+当前工作树 feature/sunwentong，业务 b6b26f3a、中台 b1dc0579，保留并行修改。pstack 使用 principle-test-behavior-not-implementation 与 principle-fix-root-causes，从 API、表单与模拟订单复现。verify-optisensus 用于离线验收及失败复跑。
+
+- 红测 0/4。600 个扩展汉字被 API 拒绝，Web 计为 1200 字，空热词未预检默认 hints，空白提示返回 202。修复原始输入计数、规范化后的空白提示及 Web 默认值校验，档案独立 minLength/maxLength 仍按其契约。双提示映射前先拒绝空白默认值且发单 0 次，合法输入覆盖默认值后仅提交一次。浏览器上传合成样例，输入“合成词，𠀀，末字”显示 8 字和 3 项，外联记录为空。
+- 定向 API/Web 29/29，追加终态保存恢复 1/1，扩展 54/54，IC-006 5/5，缓存指纹 3/3。独立旧套件 jm-transcription-http 2/5，happy:198、recovery:108,239 在 normalizing 处提前得到 transcribing、saving、transcribing。模拟器每次 GET 消费步骤的问题仍待范围负责人处理。终态测试单独验证保存、重开、失败和重试。
+- doctor、API/Web build 和各自 typecheck、定向 Oxlint --type-aware 与 Oxfmt 通过。affected --plan 选择 full。JM-004 新版行为 7/7。全仓 typecheck 和严格对照受范围外 apps/api/test/jm-happywan-profile.test.mts:179 TS2739 阻断，wardrobe.extraction 类型缺 platform_version_id 与 image_sha256。full 首次输入变动，第二次同时有该文件格式与类型问题，第三次仍报类型错误。运行记录位于 .cache/verify/，full 依次为 eabda14c3a0149938c591f8c6730b2ad、64ffaf4fa1b84bc0a575b1416f98f649、6eea327f7683463d935c5543df8ed4e4，feature JM-004 为 623056e8e7844a24945ba82f82e38e9d、7b22e208db1d4f34a74ce556fec2bf15。
+- 仅离线合成与历史证据复核。IC-006 采样、IC-010 工具及截断、CY-011 输出限制和研究选题、JM-004 解码与热词通道、同版真实受理和计量仍待签收。工单保持 in-progress。
+
+```sh
+pnpm run doctor
+pnpm --filter @optisensus/api build
+pnpm --filter @optisensus/web build
+pnpm --filter @optisensus/api typecheck
+pnpm --filter @optisensus/web typecheck
+node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/{jm-transcription-policy,qa-ai-file-asr}.test.mts apps/web/test/jm-transcription-model.test.mts
+node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/{qa-ictext-context,qa-ica-history,qa-booktext-ideas,qa-edittext-gateway,qa-policy-book-timeline-http,qa-policy-popost-http,qa-jmtext-boundary,jm-004-recovery-http,jm-004-lookup-http,qa-spjm-recovery-http,qa-jmbill-receipt}.test.mts
+node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/{qa-icw-planning,qa-policy-fingerprint,jm-transcription-http}.test.mts
+pnpm exec oxlint --type-aware apps/api/src/jm/transcription-{parameters,policy}.ts apps/web/lib/jm-transcription-form.ts apps/api/test/{jm-transcription-policy,qa-ai-file-asr}.test.mts apps/web/test/jm-transcription-model.test.mts
+pnpm exec oxfmt --check apps/api/src/jm/transcription-{parameters,policy}.ts apps/web/lib/jm-transcription-form.ts apps/api/test/{jm-transcription-policy,qa-ai-file-asr}.test.mts apps/web/test/jm-transcription-model.test.mts
+node tools/dev/behavior.mts JM-004
+pnpm typecheck
+pnpm affected --plan
+pnpm verify full --json
+pnpm verify feature JM-004 --json
+```
+
+## IC/CY 百炼出口修复 · 2026-12-27 UTC
+
+业务仓 feature/sunwentong b6b26f3a、中台 b1dc0579，均含本地并行改动。沿用 [首轮原文与差异](QA-AI/business-loopback-20261227.md)。pstack 按可观察行为、根因和边界校验处理，real-world-testing 用于 HTTP 回环。中台已有 service.ts、invocation-state.test.ts 修改，本轮避开。未发现同文件写入冲突。
+
+| 场景 | 首败 | 修复与复验 |
+|---|---|---|
+| IC-006 创意工作流 | workflow_agent.go:51–64 的 0.2 在同步和 SSE 请求均缺失 | 百炼聊天请求仅提取有限数值 temperature，专用词和空设置回退均实收 0.2，保留消息原文 |
+| IC-010 工具轮次 | canvas-agent.ts:285–299,659–686 要求的 auto、工具 name、无正文的 null 序列化有差异。缺 text 的读取回执在业务入口 422，空字符串对照 200 | 显式 historyRange 并声明工具时发送 tool_choice=auto、name 与 tool_call_id，工具调用的空正文转 null。普通无工具历史保留既有协议。中台纯工具回复正文规范为空字符串，业务兼容旧回执缺正文，调用结构和重复 ID 仍校验。两种回执均可继续下一轮，重放仅保存一份提案 |
+| IC-010 / CY-011 未完成输出 | canvas-agent.ts:372、planner.py:339–348。同步与 SSE 的 length、max_tokens、content_filter 和纯空白共 8 项误判成功 | 明确失败返回 failed，保留请求号和用量，后续 usage、[DONE] 不覆盖失败。有效纯工具回执可通过，普通断流仍为 interrupted。结构化响应及失败不写选题的既有回归通过 |
+| CY-011 调研选题 | book_studio.py:416–427,454–479,495。现有选题 POST 拒绝轮次参数，首败 400 | 既有 /ideas 在 mode=ai 下接受可选 researchRun，沿用原版 16 位小写十六进制。先按本书已登记记录的 researchRun 过滤再取最近十条。未知轮次 422 且无送单，拒绝客户端传入引用集合。按原版调研系统词 SHA-256 f66dd46dbf8bcdbf4f6a8465e7d47d607db8af5a86c0d6d85418165f4df4aa1f 验证。任一条漏绑或混入别轮 ID 整批拒绝，合法三条保存轮次和对标 ID，重启后复读一致。普通 AI 选题和本地基础稿回归通过 |
+
+中台出口首轮按场景分组 7 项失败，拆开同步与流式后 11/11 复现。复测中台 5 文件 56/56，业务 IC 29/29、CY 17/17。另取业务合成请求 6 份，以两个独立进程传递 messages、parameters、purpose，在本机 127.0.0.1 捕获 9 个 HTTP 请求。按原有授权工具和合成模型 qa-text 比较，完整请求差异 0。以下 SHA-256 为观测记录，原版预期保留。
+
+| 出口 | 次数 | UTF-8 SHA-256 |
+|---|---:|---|
+| IC-010 首轮 | 1 | b94bd956bdf493409ff5c6bceaa896440640c78e1c7fbeaa114ceba21f4b6269 |
+| IC-010 续轮三种终止 | 3 | bebd3993774f97872f724d4c30c3c996e974175cc28a41766db7f158e7ad7be8 |
+| CY-011 普通选题截断、空白 | 2 | c7d084e80410a7c092b8b1ecfce1dd0812bd44336521f9fc8d68b0db03a92cd2 |
+| CY-011 本轮对标 | 1 | 625cbc54cd18cad19bff6f689ad79252a6fa6103a45e0237bd72709e7a33b003 |
+| IC-006 专用词 | 1 | 0a9f6158ab820af5e458495d5c3fd2b4a884f539d65509b631e233b028033ef2 |
+| IC-006 短回退 | 1 | 8da8378260bd20de4c9c1bbb275dd17275b0ede1ae47a167c0bcc862a5a364db |
+
+业务 API 首次构建遇 hypit 并行类型错误，复跑 build、API typecheck 通过。中台 API typecheck、模块边界检查及 13/13 边界测试通过。两仓定向 Oxlint --type-aware、Oxfmt、git diff --check 通过。业务架构首轮本次 4 项函数长度或复杂度问题已修复，复跑边界通过，仍有 11 项范围外告警，含 MP-003、task、hypit 和上轮 qa-ai-file-asr.test.mts:310。根 typecheck 在 mp003-v31-contract.test.mts 和 tasks-policy-http.test.mts 失败。全仓 verify 记录 .cache/verify/bb7b521d088d49c2beae5b9a38afeac1/run.log，另有 task 格式、MP-003 和 JM-008 未使用类型。JM 本轮只读。真实调用 0 次。线上受理、真实用量、独立调研采集和页面触发仍待核验。旧回环脚本含修复前成功回执读取逻辑，仅用于追溯首败。
+
+```sh
+# Optisensus
+pnpm --filter @optisensus/api build
+pnpm --filter @optisensus/api typecheck
+node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/{ic-010-parity,qa-ictext-context,qa-ica-history,qa-icw-planning,ic-006-parity-http}.test.mts
+node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/{qa-booktext-references,qa-booktext-ideas,book-model-http,book-studio-domain}.test.mts
+node_modules/.bin/oxlint --type-aware apps/api/src/{canvas-assistant-output,book-studio-ideas-{operations,references,support},books/studio-{policy,types}}.ts apps/api/test/{ic-010-parity,qa-booktext-references}.test.mts
+node_modules/.bin/oxfmt --check apps/api/src/{canvas-assistant-output,book-studio-ideas-{operations,references,support},books/studio-{policy,types}}.ts apps/api/test/{ic-010-parity,qa-booktext-references}.test.mts
+pnpm typecheck
+pnpm architecture
+pnpm verify full --json
+# tc-agent-runtime
+pnpm --filter @tongchong/platform-api typecheck
+node_modules/.bin/oxlint --type-aware platform/api/src/models/{bailian-provider,bailian-protocol.test,dialogue}.ts
+node_modules/.bin/oxfmt --check platform/api/src/models/{bailian-provider,bailian-protocol.test,dialogue}.ts
+node --test --test-timeout=60000 platform/scripts/boundary.test.mjs
+node --input-type=module -e "import {checkPlatformBoundaries} from './platform/scripts/boundary.mjs'; const failures=await checkPlatformBoundaries('platform'); console.log(failures); process.exitCode=Number(failures.length>0)"
+# tc-agent-runtime/platform/api
+../../node_modules/.bin/vitest run --no-cache --maxWorkers=1 --testTimeout=15000 src/models-l.test.ts src/models/{bailian-protocol,bailian-provider,bailian-vision,provider-sse}.test.ts
+```
+
+## JM-004 百炼文件转写复验（2026-12-27 UTC）
+
+业务 b6b26f3a、中台 b1dc0579 当前工作树。按 pstack 的行为测试、根因和边界原则及两仓验收技能，只读核对原版。本文更新此前单 user 混排提示与音频的出口记录。原版预期、上轮回环和真实历史样本保留。签收仍阻断。
+
+### 依据和适用范围
+
+- JM 原版 `references/即梦自动生成工作台/app/transcription.py:8–75`，`core.py:334–357`，`transcript_punctuation.py:56–78`，`punctuation_model.py`。另两条 `speech_review.py:118,136` 属复核。CY 原版 `CY-Studio/app/book_audio.py:16–17` 有词时取前 150 字、禁跨段、beam 4，无词 beam 5，技能 `skills/talking-head-shotcraft/scripts/pipeline.py:69` 支持自动或所选语言。IC `InfiniteCanvas/portable/desktop/popost/analyze.py:362` 是音频 VAD，160/250/60 ms 不适用于 JM。
+- BoomAI `server/src/modules/commerce/commerce-asr-provider.ts:231–265` 用独立 user 上下文和末条 user 音频、zh、句终、声道 0、全文与词定稿检查。其 Fun-ASR 文件 URL 异步链另算。只读 heirloom-lite 722fc34e3 的 `apps/worker/src/transcription/asr-hotwords.ts:54–85`、`tencent-asr.provider.ts:84–109,233–261`，腾讯按词取最大权重、HotwordList、句级毫秒、任务号查单。豆包使用上下文。均不能推导百炼默认权重。
+- [百炼同步 Qwen-Audio-ASR HTTP](https://help.aliyun.com/zh/model-studio/qwen-audio-asr-http-api) 与[即时热词及上下文限制](https://help.aliyun.com/zh/model-studio/improve-asr-accuracy)，仅核对 qwen-audio-3.0/3.1-asr-flash。业务 `transcription.ops.ts` 解析档案、保存参数和指纹，MP-006 `speech/service.ts:351–396` 交标准化音频和参数，MP-005 `models/bailian-speech.ts` 校验后 POST multimodal-generation，SSE disable。按已知版本、摘要、字节数和媒体类型读取 WAV，供应商仅见 Data URI。真实档案、地域、受理、识别质量及计量待最小授权验证。
+
+### 逐项对照
+
+| 项目 | 原版 | 当前出口及影响 | 可行选项与签收 |
+| --- | --- | --- | --- |
+| 引擎和模式 | faster-whisper medium 默认，可选 small | 百炼档案指定模型。medium 是兼容选项，未声明 small 时拒绝，不能保证速度精度一致 | 保留 Whisper 路径或批准云模型分档，阻断 |
+| 执行、缓存 | CPU、int8、4 线程，核验 revision 和四个模型文件 | 云端无这些控制。请求及档案指纹用于恢复，档案变更后只查原单，无法固定云权重缓存 | 固定本地快照或按服务版本回归，阻断 |
+| task | transcribe | 文件识别路径，返回文字 | 离线路由已核，真实效果待验 |
+| language | 固定 zh | 已声明语言字段无值时补 zh，显式值及档案默认保留。language、languageHints、language_hints 转数组，冲突或超过 4 项拒绝。缺字段时自动识别，提示也非强制语种 | 发布仅 zh 档案或批准多语种差异，阻断 |
+| 音频 | 16 kHz 样本计时 | 标准化 WAV 单声道，sample_rate 为实际采样率字符串。冲突拒绝 | 复用原资产授权，待验实际转码 |
+| beam_size | 5 | 同步协议无对应控制，候选排序可能不同 | 保留原解码或批准差异，阻断 |
+| temperature | 0.0 | 同步协议无对应控制，重复性待验 | 同音频重复比对或保留原引擎，阻断 |
+| vad_filter | true | 无该开关，静音过滤由云端决定 | 原引擎或独立 VAD 回归，阻断 |
+| min_silence_duration_ms | 500 | 无同义字段，停顿处分句可能不同 | 独立 VAD 对照，阻断 |
+| speech_pad_ms | 400 | 无同义字段，首尾音可能变化 | 核对句尾与重叠边界或保留原引擎，阻断 |
+| condition_on_previous_text | false | 未传历史，云端内部跨段条件不可控 | 保留原引擎或批准实测差异，阻断 |
+| chunk_length | 20 秒解码窗 | 单音频单请求，现有适配器上限 300 秒，不能控制模型窗口 | 保留原解码，或另评长音频、拼接、幂等和计量，阻断 |
+| initial_prompt | 大家好，今天和大家聊一聊。非空追加“可能出现的词语：合成词，末字。” | prompt 档案走独立 user/input_text，末条 user/input_audio。hints 仅为领域提示。最多 5 条，按同轮合计 400 码点拒绝超限。业务旧双提示逐条校验可通过，合计越限在中台拒绝 | 发布单 prompt 加独立词表档案，或批准缩短策略。缺字段和超限仍阻断 |
+| hotwords | 空为 None，否则为中文逗号连接的词串，独立于 prompt。首尾清理后最多 600 码点，分隔去空、保序去重至多 60 词 | 声明 keywords 并显式指定 hotwordWeight 后才转 parameters.vocabulary。1–5 或 50，50 最多 50 词，非 ASCII 混合词最多 15 字符，纯 ASCII 最多 7 段。非法值或缺权重拒绝，空词无需权重。仅 hints/prompt 的旧档案仍只有上下文 | 权重 3 仅为合成样例。需决定权重、地域和档案发布或保留 Whisper。无创建词表请求，阻断 |
+| word_timestamps | true，句首尾秒保留两位 | 百炼自带毫秒词句时间，3.0 依句终，3.1 校验 fixed。缺时间保留空值回听，未结束或单声道句文与全文不符拒收 | 核验真实音频边界与毫秒差，阻断 |
+| 标点和简繁 | raw 逐句留存并繁转简，有 CT-Transformer ONNX 时去旧标点重排、保留前稿 | 中台词标点与繁简，JM 规则恢复、保留 raw 和 beforePunctuation，断句可异 | 同模型复刻或批准规则差异，阻断 |
+| 重复和复核 | 保留重复台词，低概率词逐次记录，probability <0.55 | 保留台词和不同时间，低置信词在句内去重，仅有 confidence 时判断。fixed 只表示时间定稿 | 核验重复低置信词展示及缺值策略，阻断 |
+| 句级复核 | avg_logprob <−0.65、no_speech_prob >0.6、compression_ratio >2.4 | 三项无同义回执，整句低把握、弱人声、疑似重复提示缺失 | 保存原引擎指标或另定复核标准，阻断 |
+| 保存和恢复 | 空、乱码、至少 3 个 ﹔/﹕、句长 ≥12 秒且有效字数小于秒数时拒写 | 同步适配层先校验简体句及时间，异常走失败态。旧稿、版本与备份保留，成功重试再备份。缺时间无法判密度 | 合成回执通过，真实回听待验 |
+
+### 首败和复测
+
+- 先跑客户入口，缺权重 202 应为 400，语言别名缺省得到空对象，乱码回执 succeeded 应为 failed。中台首次 7 项失败，追加同轮长度及 3.1 未固定时间后 9/48 失败。原有百炼混排断言按官方协议和 BoomAI 独立消息顺序调整。Whisper 基线沿用原文。
+- Web 合成表单 → 业务 HTTP → 捕获 1 个模拟语音订单 → 独立进程传该单参数给中台适配器 → 127.0.0.1 捕获 1 次 POST。另造 21 秒 16 kHz 单声道静音 WAV，完整 JSON 与预写期望一致，含默认 zh、原提示、两词各权重 3、音频全文。中间转码和计量未在该回环运行。零真实外呼。
+- 业务 API/Web 60/60，另跑旧 jm-transcription-http 5/5，上轮 3 项进度失败本次未复现。提取密度判断后恢复 2/2，Web 夹具去除未用导出后 15/15。新版行为 7/7。中台 6 文件 88/88，平台边界 13/13、扫描 0 项。两仓相关包 typecheck、定向 oxlint --type-aware、oxfmt --check、git diff --check 通过。
+- 业务 architecture 边界通过，命令因 task-dispatch.ts 和 tasks-policy-http.test.mts 可维护性失败。迁移报告 ddad82019702499586569c962544cf18 的 JM-004 matched 13、replayCount 0，整体 MP-004「权威未受理允许补交」差异。后续全仓 typecheck 及 feature cbd0f8d476d542eb87de80d2d35d476d 受 frame-jobs-recovery-http.test.mts:262–263 两个取消字段缺失阻断。full 58958237fe9f40e291d805f75f306561 受 MP-003、JM-008 的 Knip 未用导出阻断。无本轮同文件覆盖冲突。
+
+```sh
+pnpm --filter @optisensus/api build
+node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/{qa-ai-file-asr,qa-ai-file-asr-recovery,jm-transcription-domain,jm-transcription-policy,qa-jmtext-boundary,jm-004-lookup-http,jm-004-recovery-http}.test.mts apps/web/test/jm-transcription-model.test.mts
+node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/jm-transcription-http.test.mts
+node tools/dev/behavior.mts JM-004
+pnpm migration:gate JM-004
+pnpm verify feature JM-004 --json
+# tc-agent-runtime/platform/api
+../../node_modules/.bin/vitest run --no-cache --maxWorkers=1 --testTimeout=15000 src/models/bailian-protocol.test.ts src/models/bailian-provider.test.ts src/speech/{mp006-transcript-defects,transcript,speech-normalization-recovery,http-common}.test.ts
+```
+
+**独立离线复验（20261227 UTC）**　[逐字差异、实测命令及回环复现](QA-AI/recheck-offline-20261227.md)。22 组片段一致，业务 121/121，页面 1/1，中台两组 77/77、91/91。JM-004 双提示合计 402 码点业务受理后被适配器拒绝，IC-010 手册和工具描述存在原版差异。采样与推理字段、Whisper 替代方案及同版真实联调仍待核。保持 in-progress，六项未签收。
+
+## JM-004 百炼提示合计上限复验
+
+业务 `feature/sunwentong b6b26f3a`、中台 `b1dc0579`，含并行未提交改动。QA-AI 保持 **in-progress**。本次关闭双提示超限在受理后才失败的问题。[旧回环](QA-AI/recheck-offline-20261227.md)记录修复前状态，其中断言 402 码点受理的脚本只适用于当时版本。
+
+### 根因与修复
+
+中台 `platform/api/src/models/bailian-speech.ts:304–322` 的 collectHints 依次收集 `hints`、`input_text`、`inputText`、`prompt`，同名输入与参数互斥。各项非空白，最多 5 条，以空串连接后合计最多 400 Unicode 码点。JM 的音频输入不另带上下文，档案只允许标量，四个字段最多产生四条。独立热词 `keywords` 不参与合计。未改中台、原版、业务入口或档案上限。
+
+原实现仅逐条检查 hints、prompt。现在 API 的 `jm/transcription-parameters.ts` 在档案归一化、用户热词映射及默认值生效后检查全量文本，resolveSpeechModel 在 beginTranscription 之前返回 `JM_MODEL_PARAMETERS_INVALID`。Web `jm-transcription-form.ts` 合并实际可编辑参数、映射值和缺省值，在 buildTranscribePayload 阶段阻止提交。两端按原文合计，无分隔符、无裁剪。保留非百炼档案逐条校验。受本票写入范围限制，页面固定说明仍标示单条上限，点击提交时显示同轮合计及 400 码点边界。
+
+### 红测和结果
+
+- API 先用 186 个扩展汉字得到 202，期望 400。Web 表单首测错误放行，旧浏览器包搭配新 API 仍有一条 POST。修复后合计 402 返回 400，原有 376 字加重复末词的过长样例改验拒绝。公开查询转写为 null、用量预留为空，模拟语音送单 0。183 个扩展汉字加分隔和重复末词，去重后 185 码点，映射合计 400，202 且仅送单一次。完整两条文本、末字及保存参数均验证。
+- 页面正例首轮 409，合成档案缺定价。仅给测试档案配置本地测试预算，未改生产设置。复跑 Playwright 2/2。402 时浏览器保留原输入且 POST 0，手动减一字后 400 时仅 POST 一次，返回 202。[本轮截图](QA-AI/jm-004-hint-total-20261227.png)来自独立输出目录，合成样例，全程拦截外联。
+- 单字段 400/401、零提示、空白拒绝、四字段缺省和覆盖、通用供应商不合计均通过。四字段额外回环把 183 个 𠀀 映射到 hints 和 prompt，input_text 缺省为文本 `000`。inputText 为“末字”时合计 401，Web 拒绝，绕过表单直送 API 为 400，订单 0。改为“末”时合计 400，202、订单 1。独立进程以该单参数和合成音频 URL 调用原中台适配器，127.0.0.1 实收 1 次，四条上下文逐字、逐角色、按序匹配，音频最后。请求体 JSON.stringify UTF-8 SHA-256 为 `ab1aafb3af444daa5ec008cf095bec0465727f06fbff1ca558297dc93d88cf11`。
+- 实际使用 Matt implement、tdd、pstack 行为测试、边界、根因与实证原则。定向 Node 9 文件 69/69，无跳过或取消。API/Web 构建、类型、定向 Oxlint、Oxfmt 和 git diff --check 均通过。未跑全仓门禁。未真实调用、付费、提交或推送。云端替代 Whisper 的解码、标点、热词权重、IC-010 工具差异与同版真实联调仍待决定或授权。
+
+```sh
+export npm_config_offline=true NEXT_TELEMETRY_DISABLED=1
+pnpm --filter @optisensus/api build
+pnpm --filter @optisensus/web build
+node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/{qa-ai-file-asr,qa-ai-file-asr-recovery,jm-transcription-domain,jm-transcription-policy,qa-jmtext-boundary,jm-004-lookup-http,jm-004-recovery-http,jm-transcription-http}.test.mts apps/web/test/jm-transcription-model.test.mts
+(cd apps/web && pnpm exec playwright test test/qa-ai-transcription.spec.mts --output="$(mktemp -d /tmp/qaai-pw.XXXXXXXX)" --global-timeout=210000 --reporter=line)
+pnpm --filter @optisensus/api typecheck
+pnpm --filter @optisensus/web typecheck
+files=(apps/api/src/jm/transcription-parameters.ts apps/web/lib/jm-transcription-form.ts apps/api/test/qa-ai-file-asr.test.mts apps/web/test/{jm-transcription-model.test,qa-ai-transcription.spec}.mts)
+pnpm exec oxlint --type-aware "${files[@]}"
+pnpm exec oxfmt --check "${files[@]}"
+git diff --check
+```
+
+<details>
+<summary>四字段合成回环复跑，业务仓根目录执行</summary>
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import os,subprocess
+doc=Path('.scratch/delivery/evidence/QA-AI/business-loopback-20261227.md').read_text()
+business,provider,_=[block.split('\n```')[0] for block in doc.split('```js\n')[1:]]
+def run(js,cwd='.',**env):
+    cmd=['node']+(['--import','tsx'] if cwd!='.' else [])+['--input-type=module']
+    return subprocess.check_output(cmd,cwd=cwd,input=js,text=True,timeout=120,env=dict(os.environ,**env))
+js=business[:business.index('const { harness')]+business[business.index('const env ='):business.index('  sim.seedProfile(ns,')]
+js+="""
+  const {buildTranscribePayload} = await import('./apps/web/lib/jm-transcription-form.ts')
+  const text={type:'string',required:false}
+  const parameters={hints:text,prompt:text,input_text:{...text,default:'000'},inputText:text}
+  const profile={profileKey:'qa-four',displayName:'合成提示',credentialAlias:'qa-asr',purpose:'speech.transcribe',
+    provider:'bailian',modelId:'qwen-audio-3.0-asr-flash',capabilities:['speech.transcribe'],parameters}
+  sim.seedProfile(ns,profile)
+  const keywords='𠀀'.repeat(183)
+  const orders=()=>sim.requests.filter(x=>x.method==='POST'&&x.path==='/v1/speech/transcriptions')
+  for(const inputText of ['末字','末']){
+    const result=buildTranscribePayload({profile:{...profile,available:true},values:{inputText},keywords,transcribeModel:'medium'})
+    assert.equal(result.ok,inputText==='末')
+    const body=result.ok?result.value:{modelProfileKey:'qa-four',keywords,modelParameters:{inputText}}
+    const r=await transcribe(base.ctx,base.group,base.project.id,base.task.id,body)
+    console.log(inputText,result.ok,r.status,r.body.code,orders().length)
+    assert.equal(r.status,inputText==='末'?202:400)
+    if(!result.ok)assert.equal(orders().length,0)
+  }
+  assert.equal(orders().length,1)
+  console.log(JSON.stringify(orders()[0].body.model))
+} finally {await env.stop()}
+"""
+rows=run(js).splitlines()
+print(*rows[:-1],sep='\n')
+p=provider[:provider.index('  const tool =')]+"""
+  const audioUrl='https://audio.example.test/qa.wav'
+  await send({...jm,input:{audioUrl,format:'wav',sampleRate:16000}},{output:{text:'末字。',sentence:[]}})
+  const k='𠀀'.repeat(183)
+  const texts=['可能出现的词语：'+k,'000','末','大家好，今天和大家聊一聊。可能出现的词语：'+k+'。']
+  assert.deepEqual(seen[0].input.messages,[
+    ...texts.map(text=>({role:'user',content:[{type:'input_text',text}]})),
+    {role:'user',content:[{type:'input_audio',input_audio:{data:audioUrl}}]}])
+  console.log(seen.length,Array.from(texts.join('')).length,hash(JSON.stringify(seen[0])))
+}finally{server.closeAllConnections();server.close()}
+"""
+print(run(p,'../tc-agent-runtime',QA_SAMPLES='[null,null,'+rows[-1]+']'))
+PY
+```
+
+</details>

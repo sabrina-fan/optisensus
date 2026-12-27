@@ -316,3 +316,240 @@ api_tests apps/api/test/qa-jmbill-receipt.test.mts apps/api/test/qa-spjm-recover
 **当前树收口复验（2026-12-26 23:25 UTC）**　`pnpm verify` 退出 0，本机 `.cache/verify/e5ac634a499049deacd420eae6c25969/summary.json` 为 `revision=dd63c594`、`trackedDirty=true`、74/78 一致；脏工作树仅为本票测试与证据改动。`pnpm check` 通过（JS/TS 4181、Python 10、TS 7.0.2）；`pnpm --filter @optisensus/api build` 通过；`pnpm architecture --fitness` 33 项通过、`newDebt=0`；`git diff --check` 通过。
 
 核验时采用 pstack 的行为断言、根因追踪和产物复核原则，结合 verify-optisensus 记录本地门禁、首败与复验。未改测试、产品或其他工单。
+
+## 追加核验 · 12 月 27 日 UTC
+
+Optisensus `feature/sunwentong` 基线 `b6b26f3aebd22fd8dbfcc1af18d8d51fb1b14055`，中台独立工作树 `b1dc0579cd4d68cb12eea756567163c2d623f570`，Node 26.14.0。业务仓同时有 IC-013 在途改动。用 pstack 行为断言、Matt tdd、verify-optisensus 核对公开入口、外部请求和回执。未修改产品源码或原版。下文所有回环均为离线合成样例。六项签收继续阻断。
+
+### 已复现的差异
+
+1. **JM-004 热词和模式未送达**。原 `transcription.py:19–48` 选 medium 或 small，逐项清理并去重，以中文逗号连接，非空同时用于 hotwords 和 initial_prompt。空热词时原文为“大家好，今天和大家聊一聊。”，有词时追加“可能出现的词语：合成词，末字。”。这两份提示分别为 39、84 字节。新版 `apps/web/lib/jm-transcription-form.ts:81–93` 提交专用字段，`jm/transcription-policy.ts:139–153` 仅对同名档案参数赋值，`jm/transcription.ops.ts:158–180` 发送 parameters。以历史百炼只声明 language 的档案复现，传入非空热词与 small 返回 202，回显两项，出站仅 `{"language":"zh"}`，两种原提示从字节 0 缺失。直接传 modelParameters.hints 得 400 JM_MODEL_PARAMETERS_INVALID。中台 `bailian-speech.ts:256–267,282–296,329,557–575` 接受 hints、prompt 等文本，每项最多 400 码点，拒绝原名 keywords 与 transcribeModel。不得把支持 600 字的模拟档案等同百炼。建议 JM 与 MP-006 负责人确定能力展示和显式转换，超限及无法应用时给出可操作反馈，避免显示为已应用。
+2. **IC/CY 百炼聊天参数**。独立适配器传入 `{"temperature":0.2,"max_tokens":97}`，最终 JSON 两项均缺失。中台 `models/bailian-provider.ts:138–145,210,234` 同步和流式共用正文拼装，含 model、messages 和按需映射的工具、响应格式、流参数。当前两个业务样例 parameters 为空，额外参数探针独立合成。建议 MP-005 核准档案可声明参数列表与拒绝规则。尚无证据表明线上档案实际声明这两项。
+3. **CY-011 调研选题缺分支**。原 `book_studio.py:416–427,454–479,495` 按本轮 ID 过滤后取最近 10 条，system 在 948 字节后追加“本轮只使用所给的本次已核查对标，每条至少绑定1个referenceId。”，共 1032 字节，校验每条引用并标记 researchRun。新版 `book-studio-ideas-operations.ts:27–41`、`book-studio-ideas-references.ts:44–68`、`book-studio-ideas-support.ts:32–85` 只见普通选题与引用序列化。首差为原版零基 UTF-8 偏移 948 的“本”，新版到结尾。需 CY 负责人确认该调研入口范围和绑定要求。
+4. **JM-004 旧替身每次读均推进**。两轮 `jm-transcription-http` 均有 3 项失败。happy:198、recovery:108、239 分别期望 normalizing，实际 transcribing、saving、transcribing。`contracts/mp-006/README.md:7` 允许只读关联已受理结果，新增执行须双权限。业务 `platform-gateway.service.ts:292–296,390` 先只读再按权限推进，`support/mp-006-simulator-routes.mts:136–169` 对两次 GET 均消费步骤。中台 `speech/service.ts:226–281` 执行前检查权限。建议替身按权限区分已受理结果与新的执行步骤，再核对分析替身同类逻辑。保留三个首败，未调整旧断言。
+
+### 补充调用链
+
+| 功能 | 原始触发和请求 | 新版对应及影响 |
+|---|---|---|
+| IC-003/006/007/008/010/012 | U `router/router.go:42–46,71,76–79` 公开图像创建与编辑、Responses、Chat、音频合成与视频创建查询。U `handler/ucloud.go:21–62` 按渠道改为异步任务。U `service/settings.go:749–757,874–882,903–915,956` 管理测试分别为 user “hi”、同一句“你好，这是语音模型测试。”配 tongtong/wav/1 或 assistant，MiMo 设计音色在其前加 user “自然清晰的年轻女声”，Seedance 仅检查配置 | 这些管理测试与渠道适配只能证明可选路径。业务发送见上表，未证明相同渠道被触发。IC-010 新版另有 `canvas-assistant/memory.ts:13,126–179` 续跑摘要，4000 Token，和普通长对话裁剪分别计。工具回放用下方合成链核对 |
+| IC-013/014/015/016 | P `desktop/popost/voice.ps1:5–14` 按每行汉字选择首个 zh/en 系统音色输出 WAV。P `desktop/popost/depth.py:13,56,85–113,208–245` 用 VideoDepthAnything ViTS，280、fp32、CUDA 失败退 CPU，0.2/99.8 百分位归一、重叠融合并写视频。两者无对话提示 | `popost/speech.service.ts:116–193` 授权音色、按原单号和原键找回。百炼 TTS 传 text、voice、format、sample_rate、rate，默认 wav 和 1。OCR 适配器 `bailian-ocr.ts:283–297` 用户图像先于可选文字，IC-015 默认无文字。深度 `depth-gateway.ts:37–70` 以版本、摘要、类型、帧数和间隔提交，多段增加起止帧，百炼明确拒绝，未验证真实深度。IC-013 在途 `hypit-remake/gateway.ts` 仅观察到转写查单和文本加帧请求，未锁版本，单独待核 |
+| CY-002/003/005/006/007 | `engine.py:537–538,560,925` 配置存在时传 `codex_director.analyze`，无配置走本地。`planner.py:391–429` 的 api_plan 在此调用点未选中。`codex_director.py:23–37,40–85,89–119` 组合导演前缀、TRUST、RULES、任务及 JSON，分析取稿前 16000、750 条字幕各 120 字，布局取 32 个候选、80 条上下文，视觉最多四图，校验三款及落帧。反馈另用 schema。原 `deep_codex.py:51–90` CLI Responses、默认 low、两类重试 0、150 秒，单段 stdin 加附件，CLI 内层角色待证 | 新版 `reference-model.service.ts:57–62,195–207`、`edit-revision-model.service.ts:70–105,208–213` 为 system/user、结构化提案或补丁，反馈无帧时 trimEnd，有帧时追加序号和时间。首段分别起于“你是短视频视觉风格研究助手”“你是 CY·Studio 结构化改片配方助手”，原“你是朝阳剪辑 Hub 的剪辑导演”在第 3 个码点分歧。自动分析、布局与补丁并非逐条等价，需逐条评审 |
+| CY-009/012/013/015 | `book_direct.py:75–76` 自由创作排除普通分镜，`book_story.py:234–253,309–312` 有 provider 时 system 后 user 编码书名和旁白，最多三批各 80 镜。shots 四元组限定编号、类型、原文短词与动作，滤保护镜头。另 `book_animation.py:71–83,203,221` → `book_audio.py:11–17` 带词时前 150 字作 initial_prompt、beam=4、禁跨段，普通 beam=5，均 zh、VAD、逐词 | `books/creation-free-prompt.ts` 请求对象式 shots 与代码，独立普通分镜四元组入口未定位。`book-studio-voice-request.ts:23–40` 按音频授权版本与模型档案提交，未见 Whisper 解码参数直接映射 |
+| JM-004/005/013 | `transcript_punctuation.py:10–23,56–78` 识别缺标点块或新鲜识别重排时调用 `punctuation_model.py:17–55`，CT-Transformer ONNX，400 步、左右各 80、预测插入位置，末尾补句号。复核 `speech_review.py:117–118,135–136` 分普通与逐词两路，zh、beam=5、VAD。均无聊天提示 | `jm/punctuation.ts:139–204,289–310` 基于文本和段落容量，核对去标点字符一致，保留回听预览，未证明相同语义断句。`jm/segment-review-evaluate.ts:103–168` 转写后独立分析，丢响应先找原单。真实词级时间、复核一致性待验 |
+| Ollama、实时及媒体 | 根目录 `rg --hidden --no-ignore -il 'ollama|11434' references` 仅 P `web/.next/server/chunks/8237.js:10,128` 的 ollama、OllamaFilled 图标。文本快照未见调用，无法推断外置程序。JM 原浏览器引用见上表 | MP-006 实时 WebSocket 为平台能力，未在上述三台文件链确认启用。Seedance 适配器测试 :305–317、373–408、513–548 检查首尾帧和图→视频→音频→视频→音频，文本首尾空白被 trim。HappyWan 文本样例与 JM 真人引用分开待验 |
+
+### 首败复现与回环复跑
+
+新增 `apps/api/test/qa-ai-file-asr.test.mts` 固定历史语言档案，验证默认 zh、显式 en、空分隔词、错误参数拒绝、音频摘要及每组恰一单。SHA-256 `e7909dfe212630d8b05550c2d0c46b7495511ba72d8d4cffeffa73298e6aabf2`。非空热词为独立红例，保留下方命令，防止将已知差异作为期望固化。业务仓根目录运行，预期仍失败在缺失 keywords 和 transcribeModel。
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import subprocess
+source = Path('apps/api/test/qa-ai-file-asr.test.mts').read_text()
+source = source.replace("keywords: ' ，;\\r\\n、； '", "keywords: '合成词，末字', transcribeModel: 'small'")
+source = source.replace("posted.keywords, ''", "posted.keywords, '合成词，末字'")
+source = source.replace("parameters: { language }", "parameters: { language, keywords: '合成词，末字', transcribeModel: 'small' }")
+raise SystemExit(subprocess.run(['node','--input-type=module-typescript'], cwd='apps/api/test', input=source, text=True, timeout=120).returncode)
+PY
+```
+
+中台回环抓取解码 JSON 后按 JSON.stringify 的 UTF-8 计算 SHA-256。前 3 组为适配器独立输入，后 2 组经业务 API 提交，提取 MP-005 消息及参数后交给独立进程，固定合成模型 qa-text。未覆盖中台档案选择、远端执行与结算。探针记录温度和上限缺失的现状，差异仍待批。
+
+| 请求 | 完整正文指纹 |
+|---|---|
+| 聊天工具及历史、空对象与空文本、首尾空格、换行 | `514f9c380b278c1e5b2f293e04b0213359bc132b306ae632aa9205b373121e8d` |
+| ASR 仅语言 | `72a58d471ee8cbaac9953b54e061cca556c26a9ae5e652a33102039b4c173c10` |
+| ASR 明确 hints 后音频 | `938356fa23a517c1425a87cad5c4d536512b24c8b6aabbfe82efb25145a914c8` |
+| IC-017 横屏 12 秒，空白拍摄要求回退 | `8758d60fd36b232971fc9c9240b1227121e1799f8c03af1101123e8336097ca3` |
+| CY-011 第 4–6 页 241 码点，正文含扩展字和转义 | `c7d084e80410a7c092b8b1ecfce1dd0812bd44336521f9fc8d68b0db03a92cd2` |
+
+以下只在各自仓库运行测试依赖，两进程仅传合成 JSON。业务仓与中台为相邻目录。
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import os, subprocess
+report = Path('.scratch/delivery/evidence/QA-AI/prompt-parity-audit-20261227.md').read_text()
+def block(name):
+    return report.split('// ' + name + '\n', 1)[1].split('\n```', 1)[0]
+samples = subprocess.check_output(['node','--input-type=module'], input=block('business-samples'), text=True, timeout=120)
+subprocess.run(['node','--import','tsx','--input-type=module'], cwd='../tc-agent-runtime', input=block('provider-loopback'), text=True, env=dict(os.environ, QA_SAMPLES=samples), timeout=30, check=True)
+PY
+```
+
+```js
+// business-samples
+import assert from 'node:assert/strict'
+import { startModelHarness } from './apps/api/test/support/mp-005-harness.mts'
+import { modelRequests } from './apps/api/test/support/script-video-http-model-helpers.mts'
+import { createScriptVideoTarget, scriptVideoContextOf, scriptVideoRequest, seedScriptVideoModels } from './apps/api/test/support/script-video-http-flow.mts'
+import { startBookStudioApiHarness } from './apps/api/test/support/book-studio-http-setup.mts'
+import { createSyntheticGroup } from './apps/api/test/support/projects-http-flow.mts'
+import { studioPdf } from './apps/api/test/support/book-studio-fixture.mts'
+import { importStudioBook, generateIdeas } from './apps/api/test/support/book-studio-http-client.mts'
+import { seedLProfile } from './apps/api/test/support/mp-005-l-fixtures.mts'
+const samples = []
+const ic = await startModelHarness()
+try {
+  const ctx = scriptVideoContextOf(ic)
+  const target = await createScriptVideoTarget(ctx,'qa-forward')
+  seedScriptVideoModels(ic.simulator,target)
+  const result = await scriptVideoRequest(ctx,target,'POST','',{
+    requestKey:'qa-forward',name:'横屏',scriptsText:'横屏 12 秒\n旁白：出发。',
+    settings:{aiStoryboard:true,storyboardProfileKey:'storyboard-default',shootingRequirements:' \t\n '}
+  })
+  assert.equal(result.status,201)
+  samples.push(modelRequests(ic.simulator)[0].body)
+} finally { await ic.close() }
+const cy = await startBookStudioApiHarness()
+try {
+  const group = await createSyntheticGroup(cy.ctx,'qa-ideas','cy')
+  const profileKey = 'book-ideas-default'
+  seedLProfile(cy.simulator,group.namespace,{profileKey,modelId:'synthetic-book-ideas',purpose:'book.ideas',parameters:{}})
+  cy.simulator.publish(group.namespace,profileKey,{})
+  const p = '实操步骤"\\' + '甲'.repeat(19) + ('\n' + '乙'.repeat(26)).repeat(7) + '\n' + '丙'.repeat(25) + '𠀀'
+  const book = await importStudioBook(cy.ctx,group,studioPdf([p,'','',p,p,p]))
+  await generateIdeas(cy.ctx,group,book.id,{mode:'ai'})
+  assert.equal(cy.submissions.length,1)
+  samples.push(cy.submissions[0])
+} finally { await cy.stop() }
+console.log(JSON.stringify(samples.map(({input,parameters,purpose}) => ({input,parameters,purpose}))))
+```
+
+```js
+// provider-loopback
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { createHash } from 'node:crypto'
+import { BailianModelProviderAdapter } from './platform/api/src/models/bailian-provider.ts'
+const seen = []
+const server = createServer(async (req, res) => {
+  const chunks = []
+  for await (const chunk of req) chunks.push(chunk)
+  const body = JSON.parse(Buffer.concat(chunks))
+  seen.push(body)
+  console.log(req.url, createHash('sha256').update(JSON.stringify(body)).digest('hex'))
+  res.setHeader('content-type', 'application/json')
+  res.end(JSON.stringify({id:'qa', request_id:'qa', output:{text:'末字。'}, choices:[{message:{content:' 末字。\n'}}]}))
+})
+server.listen(0,'127.0.0.1')
+await once(server,'listening')
+try {
+  const adapter = new BailianModelProviderAdapter({allowPrivateNetwork:true})
+  const send = (purpose, modelId, input, parameters) => adapter.invoke({
+    invocationId:'qa', idempotencyKey:'qa-' + seen.length, purpose, modelId, configVersion:1, parameters, input,
+    providerOptions:{endpoint:'http://127.0.0.1:' + server.address().port,timeoutMs:2000},
+    credential:{alias:'qa',mode:'encrypted',secret:'synthetic'}
+  })
+  const tool = {name:'read',description:'读“甲”\n末字。',parameters:{type:'object',properties:{}}}
+  const messages = [
+    {role:'system',content:' 合成。\n'},
+    {role:'user',content:'甲\n甲？'},
+    {role:'assistant',content:'读取',toolCalls:[{id:'c1',name:'read',arguments:{}}]},
+    {role:'tool',name:'read',toolCallId:'c1',content:'{"text":""}'},
+    {role:'user',content:' 末字🌙。 '}
+  ]
+  const input = {messages,tools:[tool],historyRange:{start:1,end:4},responseFormat:{type:'json_object'}}
+  const chat = await send('text.generate','qa-text',input,{temperature:0.2,max_tokens:97})
+  assert.equal(chat.output.text,' 末字。\n')
+  assert.deepEqual(seen[0],{model:'qa-text',messages:[
+    messages[0],messages[1],
+    {role:'assistant',content:'读取',tool_calls:[{id:'c1',type:'function',function:{name:'read',arguments:'{}'}}]},
+    {role:'tool',tool_call_id:'c1',content:'{"text":""}'},messages[4]
+  ],tools:[{type:'function',function:tool}],response_format:{type:'json_object'}})
+  const model = 'qwen-audio-3.0-asr-flash'
+  const audio = {audioUrl:'https://audio.example.test/qa.wav',format:'wav',sampleRate:16000}
+  const asr = params => send('speech.transcribe',model,audio,params)
+  const text = '合成词，末字'
+  for (const extra of [{keywords:text},{transcribeModel:'small'}]) {
+    await assert.rejects(asr({language:'zh',...extra}),{kind:'rejected'})
+  }
+  for (const hints of [[],[text]]) {
+    const result = await asr({language:'zh',...(hints.length ? {hints} : {})})
+    assert.equal(result.output.transcription.transcripts[0].sentences[0].text,'末字。')
+    const content = [...hints.map(text => ({type:'input_text',text})),{type:'input_audio',input_audio:{data:audio.audioUrl}}]
+    assert.deepEqual(seen.at(-1),{model,input:{messages:[{role:'user',content}]},parameters:{format:'wav',sample_rate:'16000',language_hints:['zh']}})
+  }
+  const hash = value => createHash('sha256').update(value).digest('hex')
+  const samples = JSON.parse(process.env.QA_SAMPLES)
+  assert.equal(samples.length,2)
+  for (const [index,sample] of samples.entries()) {
+    const {messages} = sample.input
+    assert.deepEqual(messages.map(row => row.role),['system','user'])
+    assert.deepEqual(sample.parameters,{})
+    if (index === 0) {
+      assert.equal(hash(JSON.stringify(messages)),'3b39076a5298cfe32db6fcf67282a0e61387114ac72fabb63af9895e3ccf2d25')
+    } else {
+      assert.equal(hash(messages[0].content),'f61606290e8b0b0a68c940722f0d2c5b29bfc9ab43b58c12598e84b8d577ce2d')
+      assert.equal(hash(messages[1].content),'a389096a40d7ced17b6b5cc8aec2ad7921fdbdc21ecfbe1556685aea05e57d2d')
+    }
+    await send(sample.purpose,'qa-text',sample.input,sample.parameters)
+    assert.deepEqual(seen.at(-1),{model:'qa-text',messages})
+  }
+  assert.equal(seen.length,5)
+} finally {
+  server.closeAllConnections()
+  server.close()
+}
+```
+
+### 追加指纹、命令与边界
+
+原文只读 AST 提取，取字面量自身 UTF-8 SHA-256，保留原版配置。动态导演规则仅表示注明的规则段。
+
+| 原版路径与行号 | SHA-256 |
+|---|---|
+| CY book_studio.py:469+470 研究版 system | `f66dd46dbf8bcdbf4f6a8465e7d47d607db8af5a86c0d6d85418165f4df4aa1f` |
+| CY book_story.py:237 普通分镜 system | `86192c4e75e040ce1f9f1a0660fda3c4539f21304b572cefb7041b4713e4d1b7` |
+| CY codex_director.py:33 分析规则 | `f3982cf41ac86925ba7077df61d3e33dbbf66e19b2dc9e1e6572a3c31022185f` |
+| CY codex_director.py:61 布局规则 | `0a0020a24c8f33ed58b6dfa7007a4fd42c07589b7772b758de601db4f7fba86b` |
+| JM transcription.py:42 空词 | `17cd927b27d5b3c16f5e07f9ba077a6e68a6cd5db7272a9a9e5dcbbe7a41d89d` |
+| JM transcription.py:42–43 合成词，末字 | `431d6a92f55515779405848a94e140efe3a98aa3f8be24e861f3cca0966418ed` |
+
+```sh
+python3 - <<'PY'
+import ast,hashlib,pathlib
+def show(key,text):
+ print(key,len(text),len(text.encode()),hashlib.sha256(text.encode()).hexdigest())
+for f in ['CY-Studio/app/book_studio.py','CY-Studio/app/book_story.py','CY-Studio/app/codex_director.py','即梦自动生成工作台/app/transcription.py','InfiniteCanvas/portable/desktop/popost/depth.py','即梦自动生成工作台/app/punctuation_model.py']:
+ p=pathlib.Path('references',f)
+ print(f,hashlib.sha256(p.read_bytes()).hexdigest())
+ if 'depth.py' in f or 'punctuation_model' in f:continue
+ literals={n.lineno:n.value for n in ast.walk(ast.parse(p.read_text())) if isinstance(n,ast.Constant) and isinstance(n.value,str) and len(n.value)>2}
+ if 'book_studio' in f:
+  show('ordinary',literals[469])
+  show('research',literals[469]+literals[470])
+ if 'book_story' in f:show('story',literals[237])
+ if 'codex_director' in f:
+  for i in [33,61]:show(str(i),literals[i])
+ if 'transcription' in f:
+  show('plain',literals[42])
+  show('hints',literals[42]+literals[43]+'合成词，末字。')
+PY
+```
+
+业务仓 12 个文件，首轮 dot 与复跑 TAP 均 **56/59**，退出 1，无跳过或取消。首轮失败与复跑相同，见上方 JM-004 三项。当前新增档案用例通过，独立差异脚本退出 1，确认缺两字段。上述回环脚本整段复跑退出 0，五个请求体指纹相同。中台 8 文件 **82/82**，退出 0。模拟器覆盖重复提交、拒绝、取消、失联找回、未知费用保留及迟到回执的登记样例，未核销真实费用。
+
+```sh
+# Optisensus
+node --test --test-reporter=dot --test-timeout=120000 --test-concurrency=1 apps/api/test/{qa-ai-file-asr,qa-jmtext-boundary,jm-transcription-http,qa-ictext-context,ic-015-ocr-parity,models-depth,models-depth-async,qa-jmbill-receipt,qa-spjm-recovery-http,qa-booktext-ideas,qa-edittext-gateway,jm-007-original-request}.test.mts
+node --test --test-reporter=tap --test-timeout=120000 --test-concurrency=1 apps/api/test/{qa-ai-file-asr,qa-jmtext-boundary,jm-transcription-http,qa-ictext-context,ic-015-ocr-parity,models-depth,models-depth-async,qa-jmbill-receipt,qa-spjm-recovery-http,qa-booktext-ideas,qa-edittext-gateway,jm-007-original-request}.test.mts
+pnpm run doctor
+pnpm --filter @optisensus/api typecheck
+pnpm exec oxlint apps/api/test/qa-ai-file-asr.test.mts
+git diff --check
+# tc-agent-runtime/platform/api
+../../node_modules/.bin/vitest run --no-cache --maxWorkers=1 --testTimeout=10000 src/models/{bailian-provider,bailian-vision,bailian-protocol,seedance-provider,happywan-provider,volcengine-agent-plan-provider,outbound-adapters,provider-sse}.test.ts
+```
+
+doctor、定向 lint 与差异空白检查通过。API 类型检查首轮在并行改动 `hypit-remake/link.ts:29` 报 TS2345，后续由该范围更新后复跑通过。离线取证期间业务仓又出现 JM 生成计划及 IC-013 并行变更，以上并非最终锁版门禁。只覆盖 API 与适配器请求，无可展示页面截图。历史全量 verify 不能替代本轮。
+
+| 历史证据 | 版本与路径复核 |
+|---|---|
+| real-spotcheck-20261225.json，SHA-256 `ca29904ab5d256eb9f2408b71d9be18007a45a01de73f3fa1c805edc67454654` | 记录中台 ff502db5。qwen-plus v1、qwen-vl-ocr-2025-11-20 v2 走模型调用，qwen-audio-3.0-asr-flash v2 为文件转写，qwen-audio-3.1-tts-flash v1 曾 403，后续 v2 见历史 §3.2。bigmodel v1 为实时流。按 `git diff --stat ff502db5 b1dc0579 -- 'platform/api/src/models/bailian*.ts' platform/api/src/models/volcengine-agent-plan-provider.ts platform/api/src/speech` 这些实现均有改动。尚缺同版本真实验收 |
+| happywan-smoke-20261226.json，SHA-256 `0dfb5be1a46e7aea2801768923ef9049d6e5a6be045e6bfc7a496f8b0239b2fd` | 15b296d7 到 b1dc0579，HappyWan 与 Seedance provider 增加 405/501 查单不支持，HappyWan 取消后确认另行查询。仅复用旧版单次 HappyWan 纯文本视频成功与 Seedance 403，真实参考素材、无水印、费用与授权待核 |
+
+仍缺三台所有分支的逐字对照、完整 CLI 内部消息、各渠道实际路由、OCR 空结果与实时终稿差异、同版模型目录及音色授权变更、真实账单和业务回执。未实调、付费、推送、部署或提交。
