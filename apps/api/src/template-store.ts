@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   connectGeneratedClient,
   type BusinessModels,
+  type BusinessTransaction,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
 import {
@@ -9,149 +10,29 @@ import {
   storedSnapshot,
   versionData,
   type StoredTemplateVersion,
-} from './templates/version-storage.js'
-import { TemplateError } from './templates/errors.js'
-import { assertKindWorkbench } from './templates/kind-workbench.js'
-import { parseTemplateSnapshot } from './templates/snapshot.js'
-import type {
-  JsonValue,
-  TemplateKind,
-  TemplateStatus,
-  TemplateSummary,
-  TemplateVersion,
-  Workbench,
-} from './templates/types.js'
+} from './templates/version-storage.ts'
+import { parseStyleTemplateSnapshotValue } from './gallery/policy-common.ts'
+import { sameStyle } from './templates/reuse.ts'
+import { TemplateError } from './templates/errors.ts'
+import { assertKindWorkbench } from './templates/kind-workbench.ts'
+import { parseTemplateSnapshot } from './templates/snapshot.ts'
+import type { JsonValue, TemplateKind, TemplateSummary, TemplateVersion } from './templates/types.ts'
 
 type Row = Record<string, unknown>
 
-export type TemplateStoreScope = {
-  workspaceId: string
-  ownerNamespace: string
-  workbench: Workbench
-}
+export type { TemplateStore, TemplateStoreScope } from './templates/store.ts'
+import type {
+  TemplateStore,
+  TemplateStoreScope,
+  TemplateCopyInput,
+  TemplateCreateInput,
+  TemplateListInput,
+  TemplateReadInput,
+  TemplateRetireInput,
+  TemplateUpdateInput,
+} from './templates/store.ts'
 
-type TemplateCreateInput = {
-  [bundleSource]?: string | undefined
-  scope: TemplateStoreScope
-  kind: TemplateKind
-  name: string
-  snapshot: JsonValue
-  createdByUserId: string
-}
-
-type TemplateUpdateInput = {
-  scope: TemplateStoreScope
-  kind: TemplateKind
-  templateId: string
-  expectedVersion: number
-  snapshot: JsonValue
-  createdByUserId: string
-}
-
-type TemplateCopyInput = {
-  scope: TemplateStoreScope
-  kind: TemplateKind
-  sourceTemplateId: string
-  sourceVersion: number
-  name: string
-  createdByUserId: string
-}
-
-type TemplateReadInput = {
-  scope: TemplateStoreScope
-  kind: TemplateKind
-  templateId: string
-  version: number
-  purpose: 'historical' | 'new-run'
-}
-
-type TemplateListInput = {
-  scope: TemplateStoreScope
-  kind: TemplateKind
-  includeRetired: boolean
-}
-
-type TemplateRetireInput = {
-  scope: TemplateStoreScope
-  kind: TemplateKind
-  templateId: string
-  expectedVersion: number
-}
-
-export type TemplateStore = {
-  create(input: TemplateCreateInput): Promise<TemplateVersion>
-  update(input: TemplateUpdateInput): Promise<TemplateVersion>
-  copy(input: TemplateCopyInput): Promise<TemplateVersion>
-  read(input: TemplateReadInput): Promise<StoredTemplateVersion>
-  list(input: TemplateListInput): Promise<TemplateSummary[]>
-  retire(input: TemplateRetireInput): Promise<TemplateSummary>
-  disconnect(): Promise<void>
-}
-
-type TemplateRow = {
-  id: string
-  workbench: Workbench
-  kind: TemplateKind
-  name: string
-  status: TemplateStatus
-  latestVersion: number
-}
-
-function stringField(row: Row, key: string): string {
-  const value = row[key]
-  if (typeof value === 'string') return value
-  throw new Error(`模板记录字段 ${key} 损坏`)
-}
-
-function numberField(row: Row, key: string): number {
-  const value = row[key]
-  const parsed = typeof value === 'number' ? value : Number(value)
-  if (Number.isSafeInteger(parsed) && parsed >= 1) return parsed
-  throw new Error(`模板记录字段 ${key} 损坏`)
-}
-
-function templateRow(row: Row): TemplateRow {
-  const workbench = stringField(row, 'workbench')
-  const kind = stringField(row, 'kind')
-  if (workbench !== 'ic' && workbench !== 'cy' && workbench !== 'jm') {
-    throw new Error('模板记录工作台损坏')
-  }
-  if (kind !== 'workflow' && kind !== 'editing-style' && kind !== 'narration') {
-    throw new Error('模板记录类型损坏')
-  }
-  const status = stringField(row, 'status')
-  if (status !== 'active' && status !== 'retired') throw new Error('模板记录状态损坏')
-  return {
-    id: stringField(row, 'id'),
-    workbench,
-    kind,
-    name: stringField(row, 'name'),
-    status,
-    latestVersion: numberField(row, 'latestVersion'),
-  }
-}
-
-function summaryView(template: TemplateRow): TemplateSummary {
-  return {
-    templateId: template.id,
-    name: template.name,
-    kind: template.kind,
-    workbench: template.workbench,
-    latestVersion: template.latestVersion,
-    status: template.status,
-  }
-}
-
-function versionView(template: TemplateRow, version: number, row: Row): StoredTemplateVersion {
-  return {
-    templateId: template.id,
-    version,
-    name: template.name,
-    kind: template.kind,
-    workbench: template.workbench,
-    ...storedSnapshot(row),
-  }
-}
+import { type TemplateRow, templateRow, summaryView, versionView } from './templates/store.ts'
 
 function uniqueViolation(error: unknown): boolean {
   return (
@@ -188,6 +69,81 @@ function whereOf(scope: TemplateStoreScope, kind: TemplateKind, templateId: stri
     workbench: scope.workbench,
     kind,
   }
+}
+
+type TemplatePolicy = {
+  requireActive(id: string): Promise<void>
+  requireIndependent(snapshot: JsonValue, writtenAt?: Date): Promise<void>
+}
+
+// 旧版编辑沿模板版本回溯，另存则沿首版相同摘要回溯，不使用名称推断血缘。
+function predecessors(row: Row): Row {
+  if (row.version === 1) return { snapshotHash: row.snapshotHash, createdAt: { lte: row.createdAt } }
+  return { templateId: row.templateId, version: { lt: row.version } }
+}
+
+async function checkIndependent(
+  db: BusinessTransaction,
+  scope: TemplateStoreScope,
+  snapshot: JsonValue,
+  policy: TemplatePolicy,
+  current?: StoredTemplateVersion,
+) {
+  const parsed = parseStyleTemplateSnapshotValue(snapshot)
+  if (!parsed) return
+  if (!current) await policy.requireIndependent(snapshot)
+  const templates = await db.template.findMany({
+    where: {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: 'cy',
+      kind: 'editing-style',
+    },
+    select: { id: true },
+  })
+  const ids = templates.map((row) => row.id)
+  const match = [
+    { snapshot: { path: ['style'], equals: parsed.style } },
+    { snapshot: { path: ['snapshot', 'style'], equals: parsed.style } },
+  ]
+  let candidates: Row[] = match
+  if (current) {
+    const key = { templateId: current.templateId, version: current.version }
+    const row = await db.templateVersion.findFirst({ where: key, select: { createdAt: true } })
+    if (!row) throw new TemplateError('TEMPLATE_VERSION_NOT_FOUND', 'template version not found')
+    candidates = [key, { createdAt: { lte: row.createdAt }, OR: match }]
+  }
+  const seen = new Set<unknown>()
+
+  while (candidates.length) {
+    const rows = await db.templateVersion.findMany({
+      where: { AND: [{ templateId: { in: ids } }, { OR: candidates }] },
+    })
+    candidates = []
+    for (const row of rows) {
+      if (seen.has(row.id)) continue
+      seen.add(row.id)
+      const saved = storedSnapshot(row)
+      if (saved[bundleSource]) throw new TemplateError('TEMPLATE_UNAUTHORIZED', 'missing template lineage')
+      await policy.requireIndependent(
+        saved.snapshot,
+        row.createdAt instanceof Date ? row.createdAt : undefined,
+      )
+      candidates.push(predecessors(row))
+    }
+  }
+}
+
+async function checkVersion(
+  db: BusinessTransaction,
+  scope: TemplateStoreScope,
+  version: StoredTemplateVersion,
+  policy: TemplatePolicy,
+) {
+  if (version.kind !== 'editing-style') return
+  const source = version[bundleSource]
+  if (source) return policy.requireActive(source)
+  await checkIndependent(db, scope, version.snapshot, policy, version)
 }
 
 async function createTemplate(
@@ -248,6 +204,7 @@ async function createTemplate(
 async function updateTemplate(
   templateClient: ConnectedBusinessClient,
   input: TemplateUpdateInput,
+  policy: TemplatePolicy,
 ): Promise<TemplateVersion> {
   assertKindWorkbench(input.scope.workbench, input.kind)
   const parsed = parseTemplateSnapshot(input.snapshot)
@@ -264,7 +221,11 @@ async function updateTemplate(
         where: { templateId: input.templateId, version: input.expectedVersion },
       })
       if (!prior) throw new TemplateError('TEMPLATE_VERSION_NOT_FOUND', 'template version not found')
-      source = storedSnapshot(prior)[bundleSource]
+      const version = versionView(existing, input.expectedVersion, prior)
+      await checkVersion(transaction, input.scope, version, policy)
+      source = version[bundleSource]
+      if (!sameStyle(version.snapshot, parsed.snapshot))
+        await checkIndependent(transaction, input.scope, parsed.snapshot, policy)
     }
     const nextVersion = input.expectedVersion + 1
     const updated = await transaction.template.updateMany({
@@ -308,7 +269,7 @@ async function readTemplate(
 async function copyTemplate(
   templateClient: ConnectedBusinessClient,
   input: TemplateCopyInput,
-  checkSource: CheckSource,
+  policy: TemplatePolicy,
 ): Promise<TemplateVersion> {
   const source = await readTemplate(templateClient, {
     scope: input.scope,
@@ -317,7 +278,8 @@ async function copyTemplate(
     version: input.sourceVersion,
     purpose: 'historical',
   })
-  await checkSource(source[bundleSource])
+  if (source.kind === 'editing-style')
+    await templateClient.$transaction((tx) => checkVersion(tx, input.scope, source, policy))
   return createTemplate(
     templateClient,
     {
@@ -376,20 +338,25 @@ async function retireTemplate(
   })
 }
 
-type CheckSource = (id: string | undefined) => Promise<void>
-
 export async function connectTemplateStore(
   templatesUrl: string,
-  checkSource: CheckSource,
+  policy: TemplatePolicy,
 ): Promise<TemplateStore> {
   const templateClient = await connectGeneratedClient('business', templatesUrl)
   return {
-    create: (input) => createTemplate(templateClient, input, `tpl_${randomUUID()}`),
-    update: (input) => updateTemplate(templateClient, input),
-    copy: (input) => copyTemplate(templateClient, input, checkSource),
+    async create(input) {
+      const source = input[bundleSource]
+      if (source) await policy.requireActive(source)
+      else if (input.kind === 'editing-style')
+        await templateClient.$transaction((tx) => checkIndependent(tx, input.scope, input.snapshot, policy))
+      return createTemplate(templateClient, input, `tpl_${randomUUID()}`)
+    },
+    update: (input) => updateTemplate(templateClient, input, policy),
+    copy: (input) => copyTemplate(templateClient, input, policy),
     read: async (input) => {
       const version = await readTemplate(templateClient, input)
-      if (input.purpose === 'new-run') await checkSource(version[bundleSource])
+      if (input.purpose === 'new-run' && version.kind === 'editing-style')
+        await templateClient.$transaction((tx) => checkVersion(tx, input.scope, version, policy))
       return version
     },
     list: (input) => listTemplates(templateClient, input),
