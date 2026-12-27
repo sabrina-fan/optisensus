@@ -38,12 +38,29 @@ function canWriteForRole(role: Role): boolean {
   return role !== 'viewer'
 }
 
-export async function loginBrowserAccount(page: Page, webBase: string, email: string): Promise<void> {
+export async function submitBrowserLogin(page: Page, webBase: string, email: string): Promise<void> {
   await page.context().clearCookies()
   await page.goto(`${webBase}/login`, { waitUntil: 'networkidle' })
+  await submitLoginForm(page, email, permissionPasswords.changed)
+}
+
+export async function submitLoginForm(page: Page, email: string, password: string) {
   await page.getByTestId('login-email').fill(email)
-  await page.getByTestId('login-password').fill(permissionPasswords.changed)
+  await page.getByTestId('login-password').fill(password)
   await page.getByTestId('login-submit').click()
+}
+
+// 既有流程从总览开始。单台成员先走详情页上的正式返回入口。
+export async function returnToOverviewAfterLogin(page: Page): Promise<void> {
+  await expect(page.getByTestId('workbench-page').or(page.getByTestId('workbench-detail'))).toBeVisible()
+  if (await page.getByTestId('workbench-detail').isVisible()) {
+    await page.getByRole('link', { name: '返回总览', exact: true }).click()
+  }
+}
+
+export async function loginBrowserAccount(page: Page, webBase: string, email: string): Promise<void> {
+  await submitBrowserLogin(page, webBase, email)
+  await returnToOverviewAfterLogin(page)
   await expect(page).toHaveURL(/\/workbench$/u)
   await expect(page.getByTestId('workbench-user')).toContainText(email)
 }

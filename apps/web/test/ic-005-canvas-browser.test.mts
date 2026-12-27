@@ -1,3 +1,4 @@
+import { returnToOverviewAfterLogin, submitLoginForm } from './support/permissions-web-browser.mts'
 import { fbx, materialPixels } from './support/ic-005-color-panels.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -304,9 +305,8 @@ async function revoke({
   guest.setDefaultTimeout(8000)
   await blockExternal(guest, services.webBase, blocked)
   await guest.goto(services.webBase + '/login')
-  await guest.getByTestId('login-email').fill(account.email)
-  await guest.getByTestId('login-password').fill(permissionPasswords.changed)
-  await guest.getByTestId('login-submit').click()
+  await submitLoginForm(guest, account.email, permissionPasswords.changed)
+  await returnToOverviewAfterLogin(guest)
   await expect(guest).toHaveURL(/\/workbench$/u)
   await guest.goto(services.webBase + '/ic-001/canvas')
   const open = guest.getByTestId('canvas-director-left')

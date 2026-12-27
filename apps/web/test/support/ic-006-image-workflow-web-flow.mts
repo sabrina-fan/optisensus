@@ -1,3 +1,4 @@
+import { returnToOverviewAfterLogin, submitLoginForm } from './permissions-web-browser.mts'
 import { expect, type Page, type Response } from '@playwright/test'
 import type { ImageWorkflowWebServices } from './ic-006-image-workflow-web-services.mts'
 
@@ -57,9 +58,8 @@ export async function login(
   email = services.email,
 ): Promise<void> {
   await page.goto(`${services.webBase}/login`, { waitUntil: 'networkidle' })
-  await page.getByTestId('login-email').fill(email)
-  await page.getByTestId('login-password').fill(services.password)
-  await page.getByTestId('login-submit').click()
+  await submitLoginForm(page, email, services.password)
+  if (email === services.viewerEmail) await returnToOverviewAfterLogin(page)
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 

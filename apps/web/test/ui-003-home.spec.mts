@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
+  createSessionAccount,
   createWorkspace,
   grantEntitlement,
   revokeEntitlement,
@@ -10,7 +11,9 @@ import {
   inviteMember,
   acceptInvitation,
 } from './support/permissions-web-api.mts'
-import { loginBrowserAccount } from './support/permissions-web-browser.mts'
+import { loginBrowserAccount, submitBrowserLogin } from './support/permissions-web-browser.mts'
+import { permissionScreenshot } from './support/permissions-web-fixtures.mts'
+import { ensurePlatformAdminSession } from './support/platform-admin-web.ts'
 import { prepareWebPermissions, type WebPermissionData } from './support/permissions-web-setup.mts'
 
 let services: WebServices
@@ -165,4 +168,121 @@ test('UI-003 连续切换主题期间作品名和创建操作的文字保持可�
     })
     expect(ratios, reducedMotion).toBeGreaterThanOrEqual(4.5)
   }
+})
+
+async function landingAccount(kind: 'ic' | 'cy' | 'jm' | 'multi', role: 'member' | 'viewer' | 'admin') {
+  const { apiBase } = services
+  const user = await createSessionAccount(
+    apiBase,
+    'landing-' + kind + '-' + role + '@example.test',
+    '创作伙伴',
+  )
+  const owner = data.accounts[kind]
+  const space = data.workspaces[kind]
+  const invite = await inviteMember(apiBase, owner.cookie, space, user.email, role)
+  await acceptInvitation(apiBase, user.cookie, invite)
+  return { user, owner, space }
+}
+
+for (const kind of ['ic', 'cy', 'jm'] as const) {
+  test('UI-003 普通用户登录直达唯一工作台，返回总览和后退保持归属 ' + kind, async ({ page }) => {
+    const role = kind === 'jm' ? 'viewer' : 'member'
+    const { user, space } = await landingAccount(kind, role)
+    const { webBase } = services
+    const url = webBase + '/workbench/' + kind + '?workspaceId=' + space
+    const visits: string[] = []
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) visits.push(frame.url())
+    })
+    await submitBrowserLogin(page, webBase, user.email)
+    await expect(page).toHaveURL(url)
+    await expect(page.getByTestId('workbench-detail')).toHaveAttribute('data-role', role)
+    await expect(page.getByTestId('detail-permission')).toHaveAttribute(
+      'data-can-write',
+      String(role === 'member'),
+    )
+    expect(visits).not.toContain(webBase + '/workbench')
+    await permissionScreenshot(page, 'landing-' + kind + '.png')
+    await page.reload()
+    await expect(page).toHaveURL(url)
+    await page.getByRole('link', { name: '返回总览', exact: true }).click()
+    await expect(page).toHaveURL(webBase + '/workbench')
+    await expect(page.getByTestId('workbench-user')).toContainText(user.email)
+    await expect(page.getByTestId('workspace-admin-link')).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByTestId('workbench-link')).toHaveCount(1)
+    await page.goBack()
+    await expect(page).toHaveURL(url)
+    await expect(page.getByTestId('workbench-detail')).toHaveAttribute('data-workspace-id', space)
+  })
+}
+
+test('UI-003 同台多空间、多台和管理角色首次登录均保留总览', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const { user, owner } = await landingAccount('cy', 'viewer')
+  const second = await createWorkspace(apiBase, owner.email, '第二剪辑空间')
+  await grantEntitlement(apiBase, owner.cookie, second, 'cy')
+  const invitation = await inviteMember(apiBase, owner.cookie, second, user.email, 'viewer')
+  await acceptInvitation(apiBase, user.cookie, invitation)
+  await submitBrowserLogin(page, webBase, user.email)
+  await expect(page).toHaveURL(webBase + '/workbench')
+  await expect(page.getByTestId('workspace-item')).toHaveCount(2)
+  await expect(page.getByTestId('workbench-link')).toHaveCount(2)
+  await permissionScreenshot(page, 'landing-two-spaces.png')
+  const multi = await landingAccount('multi', 'member')
+  await submitBrowserLogin(page, webBase, multi.user.email)
+  await expect(page).toHaveURL(webBase + '/workbench')
+  await expect(page.getByTestId('workbench-link')).toHaveCount(3)
+  await permissionScreenshot(page, 'landing-multi.png')
+  const admin = await landingAccount('ic', 'admin')
+  for (const account of [admin.user, admin.owner]) {
+    await submitBrowserLogin(page, webBase, account.email)
+    await expect(page).toHaveURL(webBase + '/workbench')
+    await expect(page.getByTestId('workspace-admin-link')).toBeVisible()
+  }
+})
+
+test('UI-003 平台管理员仅有一个普通成员空间也不跳过资料发布', async ({ page }) => {
+  const admin = await ensurePlatformAdminSession(services.apiBase)
+  const invite = await inviteMember(
+    services.apiBase,
+    data.accounts.ic.cookie,
+    data.workspaces.ic,
+    admin.email,
+    'member',
+  )
+  await acceptInvitation(services.apiBase, admin.cookie, invite)
+  const response = await page.request.get(services.webBase + '/login/complete', {
+    headers: { Cookie: admin.cookie },
+    maxRedirects: 0,
+  })
+  expect(response.status()).toBe(303)
+  expect(response.headers().location).toBe('/workbench')
+})
+
+test('UI-003 登录分流忽略外部和伪造目标，撤权后旧直达拒绝、再登录留总览', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const owner = data.accounts.ic
+  const space = await createWorkspace(apiBase, owner.email, '撤权空间')
+  await grantEntitlement(apiBase, owner.cookie, space, 'ic')
+  const user = await createSessionAccount(apiBase, 'landing-revoked@example.test', '临时成员')
+  const invite = await inviteMember(apiBase, owner.cookie, space, user.email, 'viewer')
+  await acceptInvitation(apiBase, user.cookie, invite)
+  const target = '/workbench/ic?workspaceId=' + space
+  const entry = webBase + '/login/complete?next=//outside.invalid&workspaceId=fake&workbench=cy'
+  const guest = await page.request.get(entry, { maxRedirects: 0 })
+  expect(guest.headers().location).toBe('/login')
+  await submitBrowserLogin(page, webBase, user.email)
+  await expect(page).toHaveURL(webBase + target)
+  const redirect = await page.request.get(entry, { maxRedirects: 0 })
+  expect(redirect.headers().location).toBe(target)
+  expect(redirect.headers()['cache-control']).toContain('no-store')
+  await revokeEntitlement(apiBase, owner.cookie, space, 'ic')
+  await page.reload()
+  await expect(page.getByTestId('workbench-denied')).toBeVisible()
+  await permissionScreenshot(page, 'landing-revoked.png')
+  await submitBrowserLogin(page, webBase, user.email)
+  await expect(page).toHaveURL(webBase + '/workbench')
+  await expect(page.getByTestId('workbench-empty')).toBeVisible()
+  await expect(page.getByTestId('workbench-link')).toHaveCount(0)
 })

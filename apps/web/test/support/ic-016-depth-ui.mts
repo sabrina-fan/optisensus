@@ -1,3 +1,4 @@
+import { returnToOverviewAfterLogin, submitLoginForm } from './permissions-web-browser.mts'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -40,9 +41,8 @@ export async function captureScreenshot(page: Page, name: string): Promise<void>
 
 export async function loginAs(page: Page, runtime: DepthRuntime, email: string): Promise<void> {
   await page.goto(`${runtime.services.webBase}/login`, { waitUntil: 'networkidle' })
-  await page.getByTestId('login-email').fill(email)
-  await page.getByTestId('login-password').fill(permissionPasswords.changed)
-  await page.getByTestId('login-submit').click()
+  await submitLoginForm(page, email, permissionPasswords.changed)
+  if (email === runtime.viewerEmail) await returnToOverviewAfterLogin(page)
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 

@@ -1,3 +1,4 @@
+import { returnToOverviewAfterLogin, submitLoginForm } from './permissions-web-browser.mts'
 import assert from 'node:assert/strict'
 import { chromium, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { blockExternal } from './identity-web-support.mts'
@@ -27,9 +28,8 @@ async function openBlockedContext(
 
 async function loginScriptVideoUser(page: Page, runtime: ScriptVideoRuntime, email: string): Promise<void> {
   await page.goto(`${runtime.services.webBase}/login`, { waitUntil: 'networkidle' })
-  await page.getByTestId('login-email').fill(email)
-  await page.getByTestId('login-password').fill(permissionPasswords.changed)
-  await page.getByTestId('login-submit').click()
+  await submitLoginForm(page, email, permissionPasswords.changed)
+  if (email !== runtime.owner.email) await returnToOverviewAfterLogin(page)
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 

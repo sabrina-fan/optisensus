@@ -1,3 +1,4 @@
+import { returnToOverviewAfterLogin, submitLoginForm } from './support/permissions-web-browser.mts'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -43,9 +44,8 @@ async function shot(page: Page, name: string, target?: ReturnType<Page['getByTes
 
 async function loginAs(page: Page, email: string): Promise<void> {
   await page.goto(`${services.webBase}/login`, { waitUntil: 'networkidle' })
-  await page.getByTestId('login-email').fill(email)
-  await page.getByTestId('login-password').fill(permissionPasswords.changed)
-  await page.getByTestId('login-submit').click()
+  await submitLoginForm(page, email, permissionPasswords.changed)
+  if (email === viewerEmail) await returnToOverviewAfterLogin(page)
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 
