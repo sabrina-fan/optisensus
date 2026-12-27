@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { channel } from 'node:diagnostics_channel'
 import type { IncomingMessage } from 'node:http'
@@ -75,7 +76,7 @@ function script(mode: string, seeds: InvocationView[]) {
     const seed = seeds[index]
     if (seed)
       h.simulator.overrideNext(202, {
-        contractVersion: '0.7.0',
+        contractVersion: SIM005_VERSION,
         traceId: 'trace-query-choice',
         replayed: false,
         invocation: { ...seed, status: 'succeeded', error: null, output: outputs[index] },

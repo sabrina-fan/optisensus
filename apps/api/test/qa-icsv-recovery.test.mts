@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { beforeSubmission } from './support/qa-icsv-receipt.mts'
@@ -152,7 +153,7 @@ test('IC-017 分镜取消、状态未知或查单超时时停止后续分镜和�
   for (const status of ['cancelled', 'unknown', 'pending']) {
     const stopOverride = beforeSubmission(sim.url, () =>
       sim.overrideNext(202, {
-        contractVersion: '0.7.0',
+        contractVersion: SIM005_VERSION,
         traceId: 'trace-icsv-' + status,
         replayed: false,
         invocation: {

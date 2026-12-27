@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { jmSend, jmTaskPath } from './support/jm-http-flow.mts'
 import { roundResponseOf } from './support/jm-015-round-support.mts'
 import { previewOf, previewRemake, remakeGeneration } from './support/jm-011-recovery-fixtures.mts'
@@ -143,7 +144,7 @@ function assertRequest(
   const traceId = (body.context as Record<string, unknown>).traceId
   assert.match(String(traceId), /^[a-f0-9-]{36}$/u)
   assert.deepEqual(body, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     expectedModel: { modelId: base.modelId, configVersion: 1 },
     context: {
       actorId: base.group.account.userId,

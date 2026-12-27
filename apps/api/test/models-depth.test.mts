@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import {
@@ -246,7 +247,7 @@ test('MP-005-D 中台成功但深度输出为视频描述、版本不符或帧�
   ]
   for (const [index, output] of malformedOutputs.entries()) {
     fx.harness.simulator.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: `trace-depth-override-0${index + 1}`,
       replayed: false,
       invocation: { ...base.invocation, output },

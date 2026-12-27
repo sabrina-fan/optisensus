@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { canvasBase, canvasDoc } from './support/canvas-assistant-http.mts'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import assert from 'node:assert/strict'
@@ -148,7 +149,7 @@ test('IC-010 外部改版后媒体对话不再可读或续轮', async () => {
     body: submitBody('media-chat-base', { profileKey }),
   })
   harness.simulator.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-chat',
     replayed: false,
     invocation: { ...invocationOf(base, 202), output: { text: '冬夜回执' } },

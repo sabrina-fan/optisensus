@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
@@ -63,7 +64,7 @@ async function fixture(output: unknown) {
   sim.overrideNext(202, {
     invocation: { ...invocationOf(base, 202), status: 'succeeded', output },
     traceId: 'trace-ica-fixture',
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     replayed: false,
   })
   return sim.requests.length

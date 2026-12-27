@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
@@ -115,7 +116,7 @@ async function fixture(output: unknown, profile = profileKey) {
     body: submitBody('fixture-' + sim.requests.length, { profileKey: profile }),
   })
   sim.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-sum',
     replayed: false,
     invocation: { ...invocationOf(r, 202), output },
@@ -306,7 +307,7 @@ test('IC-010 拒绝摘要夹带工具、动作、空文和本机路径，不写�
       get displayName() {
         sim.setCapabilityExtra(undefined)
         sim.overrideNext(202, {
-          contractVersion: '0.7.0',
+          contractVersion: SIM005_VERSION,
           traceId: 'trace-sum',
           replayed: false,
           invocation: { ...invocationOf(base, 202), output },

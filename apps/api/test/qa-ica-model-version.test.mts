@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { system } from './ic-010-parity-prompt.mts'
 import { createHash } from 'node:crypto'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
@@ -113,7 +114,7 @@ for (const repeated of [true, false]) {
         const keyword = repeated ? '合成' : '合成' + steps
         const call = { id: 'q-' + steps, name: 'query_canvas_nodes', arguments: { keyword } }
         sim.overrideNext(202, {
-          contractVersion: '0.7.0',
+          contractVersion: SIM005_VERSION,
           traceId: 'trace-query-' + steps,
           replayed: false,
           invocation: { ...invocation, output: { text: '查询中' + steps, toolCalls: [call] } },
@@ -138,7 +139,7 @@ test('IC-010 旧客户端未传版本，首次工具回执已知 v1，续跑受�
     body: submitBody('step', { profileKey }),
   })
   sim.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-step',
     replayed: false,
     invocation: {

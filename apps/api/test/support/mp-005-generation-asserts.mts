@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import {
   countProjectAssets,
@@ -67,7 +68,7 @@ export function assertSubmitBody(
       input: body.input,
     },
     {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       purpose: 'media.generate',
       profileKey: expected.profileKey,
       idempotencyKey: expected.idempotencyKey,
@@ -91,7 +92,7 @@ export function assertSubmitEnvelope(
   idempotencyKey: string,
 ): Record<string, unknown> {
   const body = record.body as Record<string, unknown>
-  assert.equal(body.contractVersion, '0.7.0')
+  assert.equal(body.contractVersion, SIM005_VERSION)
   assert.equal(body.purpose, 'media.generate')
   assert.equal(body.profileKey, profileKey)
   assert.equal(body.idempotencyKey, idempotencyKey)

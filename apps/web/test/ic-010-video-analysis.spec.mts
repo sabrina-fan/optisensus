@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from '../../api/test/support/mp-005-simulator-types.mts'
 import type { Page } from '@playwright/test'
 import type { Harness } from './support/qa-ica-browser.mts'
 import { test, expect } from '@playwright/test'
@@ -73,7 +74,7 @@ function proposal({ sim, invocation }: Scenario) {
   const question = '前两秒的字幕有什么变化？'
   const offer = () =>
     sim.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: 'trace-video',
       replayed: false,
       invocation: {

@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from '../../api/test/support/mp-005-simulator-types.mts'
 import { readFileSync } from 'node:fs'
 import { fixturePath, chromiumPathForTests } from '../../api/test/support/hypit-fixtures.mts'
 import { test, expect, type Page } from '@playwright/test'
@@ -295,7 +296,7 @@ async function setup(h: Harness, page: Page, origin: string) {
     )
     const args = name === transcription ? { nodeId, language: 'zh' } : { nodeId }
     sim.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: 'trace-web',
       replayed: false,
       invocation: {

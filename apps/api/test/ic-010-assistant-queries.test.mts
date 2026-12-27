@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import { seedApplied } from './support/ic-010-query-receipt.mts'
 import * as flow from './support/mp-005-generation-flow.mts'
@@ -385,7 +386,7 @@ test('IC-010 媒体会话不声明三项查询，模型越权返回也被拒绝'
       { name, id: 'untrusted', arguments: name === 'get_generation_config' ? {} : { nodeId: 'sample' } },
     ]
     h.simulator.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: 'trace-query',
       replayed: false,
       invocation: { ...invocation, output: { text: '', toolCalls } },

@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { fingerprints } from './qa-jmscenes-fingerprints.mts'
@@ -100,7 +101,7 @@ export async function checkRequest(
   assert.match(String(traceId), /^[a-f0-9-]{36}$/u)
   assert.match(String(body.idempotencyKey), /^jmid_[a-f0-9-]+$/u)
   assert.deepEqual(body, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     expectedModel: { modelId: base.modelId, configVersion: 1 },
     context: {
       actorId: base.group.account.userId,

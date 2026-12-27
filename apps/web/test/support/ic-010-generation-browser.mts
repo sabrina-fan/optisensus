@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from '../../../api/test/support/mp-005-simulator-types.mts'
 import { expect, type Page } from '@playwright/test'
 import { observePosts, submitQuestion, login, type Harness } from './qa-ica-browser.mts'
 import { seedVisualProfile } from '../../../api/test/support/ic-010-generation-profiles.mts'
@@ -62,7 +63,7 @@ export async function open(page: Page, h: Harness, origin: string, asyncImage = 
       202,
     )
     sim.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: 'trace-gen',
       replayed: false,
       invocation: {

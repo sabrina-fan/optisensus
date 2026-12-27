@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { system, editSystem } from './ic-010-parity-prompt.mts'
 import { createHash } from 'node:crypto'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
@@ -187,7 +188,7 @@ for (const text of ['', undefined]) {
     })
     const invocation = invocationOf(base, 202)
     harness.simulator.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: 'trace-override-01',
       replayed: false,
       invocation: {

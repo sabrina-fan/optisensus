@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { cameraPanoramaDocument } from './support/canvas-camera-panorama-fixture.mts'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import assert from 'node:assert/strict'
@@ -122,7 +123,7 @@ async function fixedOutput(output: unknown, status = 'succeeded') {
   harness.simulator.overrideNext(202, {
     invocation: { ...invocation, status, output, cancelRequested: status === 'cancelled' },
     traceId: 'trace-ica-fixture',
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     replayed: false,
   })
   return invocation

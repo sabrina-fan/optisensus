@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { beforeSubmission } from './support/qa-icsv-receipt.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -142,7 +143,7 @@ async function nextStoryboard(
   assert.ok(original)
   return beforeSubmission(harness.simulator.url, () =>
     harness.simulator.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: 'trace-ic017-' + key,
       replayed: false,
       invocation: {

@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { generateKeyPairSync } from 'node:crypto'
 import { getEventListeners, once } from 'node:events'
 import { createServer, type ServerResponse } from 'node:http'
@@ -69,7 +70,7 @@ it('MP-005 响应头后无正文时中断上游且不重发', async () => {
 }, 1800)
 
 function frame(event: string, fields: Record<string, unknown>) {
-  const data = { contractVersion: '0.7.0', traceId: 'trace-idle', ...fields }
+  const data = { contractVersion: SIM005_VERSION, traceId: 'trace-idle', ...fields }
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
 }
 

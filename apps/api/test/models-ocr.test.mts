@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
@@ -279,7 +280,7 @@ test('MP-005 OCR 保留显式未知置信度，混合行不丢失，缺失或非
   const known = { ...row, text: '第二句', confidence: 0.8 }
   const submit = (key: string, lines: unknown[]) => {
     harness.simulator.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: 'trace-' + key,
       replayed: false,
       invocation: { ...base.invocation, output: { frameTimeMs: 1200, lines } },
@@ -310,7 +311,7 @@ test('MP-005 中台成功但 OCR 输出畸形时返回 502 且不返回字幕', 
   const base = ocrResponseOf(baseResponse, 202)
   const operationsBefore = harness.simulator.operations.length
   harness.simulator.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-ocr-override-01',
     replayed: false,
     invocation: {

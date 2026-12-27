@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { identityConfig } from './support/identity-http-fixtures.mts'
@@ -77,7 +78,7 @@ test('MP-005 初版提交异步任务，默认参数与服务身份上下文正�
   assert.equal(record.traceHeader, 'trace-models-submit-01')
   assertServiceClaims(record, ns, sc.group.account.userId, 'platform.probe model.execute')
   assert.deepEqual(record.body, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     context: {
       clientId: identityConfig.clientId,
       environment: 'test',

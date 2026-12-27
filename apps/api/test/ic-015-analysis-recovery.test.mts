@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { checkAnalysisRecovery } from './support/ic-015-speech-assertions.mts'
 import { startRemakePeer } from './support/ic-015-peer.mts'
 import { invocationView } from './support/mp-005-simulator-model.mts'
@@ -154,7 +155,11 @@ test('IC-015 按受理键找回 pending，查单超时仍保留原编号，重�
     usage: null,
     completedAt: null,
   }
-  sim.overrideNext(200, { contractVersion: '0.7.0', traceId: 'trace-ic015-lookup', invocation: pending })
+  sim.overrideNext(200, {
+    contractVersion: SIM005_VERSION,
+    traceId: 'trace-ic015-lookup',
+    invocation: pending,
+  })
   const waiting = await submit()
   assert.equal(waiting.status, 503, waiting.text.slice(0, 100))
   assert.equal((waiting.body as { code: string }).code, 'REMAKE_PLAN_ANALYSIS_PENDING')
@@ -281,7 +286,7 @@ test('IC-015 首次受理 pending 按编号查询成功，不写成阻断或重�
   assert.ok(saved)
   const start = sim.requests.length
   sim.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-ic015-pending',
     replayed: false,
     invocation: { ...invocationView(saved), status: 'pending', output: null, usage: null, completedAt: null },
@@ -369,7 +374,7 @@ test('IC-015 查单拒绝、超时、其他 404、unknown 或已有编号查无�
     assert.equal((failed.body as { code: string }).code, expected, failed.text.slice(0, 120))
   }
   sim.overrideNext(200, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-ic015-unknown',
     invocation: { ...invocationView(saved), status: 'unknown', output: null, usage: null, completedAt: null },
   })

@@ -72,7 +72,7 @@ const layouts: Record<
   },
   'mp-005': {
     localDirectory: 'contracts/mp-005',
-    previousVersions: ['0.6.0'],
+    previousVersions: ['0.7.0', '0.6.0'],
     requestVersionSchemas: ['InvocationRequest'],
     responseVersionSchemas: [
       'CapabilityListResponse',

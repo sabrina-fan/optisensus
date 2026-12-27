@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import * as flow from './mp-005-generation-flow.mts'
@@ -256,7 +257,7 @@ export function lookupRecords(records: readonly SimRequestRecord[]): SimRequestR
 export function unknownLookupBody(request: Record<string, unknown>): Record<string, unknown> {
   const now = '2026-12-24T00:00:00.000Z'
   return {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-seedance-unknown',
     invocation: {
       invocationId: 'inv-seedance-unknown',

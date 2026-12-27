@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { seedLProfile } from './mp-005-l-fixtures.mts'
 import { invocationOf, submitBody } from './mp-005-test-support.mts'
@@ -23,7 +24,7 @@ export async function readApplied(
   })
   const toolCalls = allowedTools.map((name) => ({ name, id: name, arguments: { nodeId } }))
   sim.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-read',
     replayed: false,
     invocation: { ...invocationOf(stub, 202), output: { text: '', toolCalls } },

@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { after } from 'node:test'
 import { startGenerationFixture } from './mp-005-generation-flow.mts'
@@ -48,7 +49,7 @@ export async function startImageProposals() {
       body: submitBody('stub-' + key, { profileKey }),
     })
     sim.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: 'trace-gen',
       replayed: false,
       invocation: {

@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { legacyTurnProbe } from '../../../infrastructure/database/support/canvas-assistant-probe.mts'
 import { connectGeneratedClient } from '@optisensus/database'
@@ -28,7 +29,7 @@ const seed = invocationOf(
 )
 function reply(name?: string, args: object = {}) {
   harness.simulator.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-dialog-001',
     replayed: false,
     invocation: {
@@ -269,7 +270,7 @@ function jsonReply(toolMode: string, tool: string, args: object) {
     ...(toolMode === 'structured-json' ? { structured } : {}),
   }
   harness.simulator.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-dialog-json',
     replayed: false,
     invocation: { ...seed, status: 'succeeded', error: null, output },

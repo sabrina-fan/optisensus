@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { text } from 'node:stream/consumers'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -156,7 +157,7 @@ async function propose(key: string, selected = voice) {
   const args = { prompt, voice: selected, instructions, title: '旁白', sourceNodeIds: ['text-1'] }
   const output = { text: '', toolCalls: [{ id: 'audio', name: 'generate_audio', arguments: args }] }
   h.simulator.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-audio',
     replayed: false,
     invocation: { ...invocationOf(stub, 202), output },

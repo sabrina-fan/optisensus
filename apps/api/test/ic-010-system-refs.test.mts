@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { test, after } from 'node:test'
 import { startAssistantSuite, runBody } from './support/canvas-assistant-suite.mts'
@@ -59,7 +60,7 @@ async function requestFile(args: unknown) {
   harness.simulator.overrideNext(202, {
     invocation: { ...invocationOf(base, 202), status: 'succeeded', output },
     traceId: 'trace-refs',
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     replayed: false,
   })
 }
@@ -299,7 +300,7 @@ test('IC-010 只读技能轮不得利用选择题把附件内容写入本人会�
   harness.simulator.overrideNext(202, {
     invocation: { ...invocationOf(base, 202), status: 'succeeded', output },
     traceId: 'trace-refs-choices',
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     replayed: false,
   })
   const response = await runAssistant(harness, sc, id, body)

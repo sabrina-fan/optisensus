@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { registerTitleTests } from './support/canvas-assistant-title.mts'
 import assert from 'node:assert/strict'
 import { test, after } from 'node:test'
@@ -64,7 +65,7 @@ async function model(calls: ReturnType<typeof action>[], profileKey = 'canvas-up
     ? { text: JSON.stringify({ actions: calls }) }
     : { text: '', toolCalls: calls.map((call, i) => ({ ...call, id: 'tool-' + i })) }
   h.simulator.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-graph',
     replayed: false,
     invocation: { ...invocation, status: 'succeeded', output },

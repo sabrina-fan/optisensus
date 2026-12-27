@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from '../../api/test/support/mp-005-simulator-types.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
 import { canvasBase } from '../../api/test/support/canvas-assistant-http.mts'
@@ -54,7 +55,7 @@ async function setup(h: Harness, page: Page, origin: string) {
       202,
     )
     sim.overrideNext(202, {
-      contractVersion: '0.7.0',
+      contractVersion: SIM005_VERSION,
       traceId: 'trace-graph',
       replayed: false,
       invocation: {

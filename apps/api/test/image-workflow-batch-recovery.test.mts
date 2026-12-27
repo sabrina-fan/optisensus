@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { withWorkflowGate } from './support/image-workflow-gate.mts'
 import { invocationView } from './support/mp-005-simulator-model.mts'
 import assert from 'node:assert/strict'
@@ -244,7 +245,7 @@ async function cancelResponse(state: Setup, id: string, outcome: 'succeeded' | '
     invocation.cancelRequested = true
   }
   harness.simulator.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-ic006-cancel',
     invocation: invocationView(invocation),
   })

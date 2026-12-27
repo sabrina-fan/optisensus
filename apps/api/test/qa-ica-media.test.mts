@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { readFileSync } from 'node:fs'
 import { fixturePath, chromiumPathForTests } from './support/hypit-fixtures.mts'
 import assert from 'node:assert/strict'
@@ -82,7 +83,7 @@ async function propose(name: string, args: unknown, key: string, allowedNodeIds 
   const grantId = (grant.body as { grant: { id: string } }).grant.id
   const invocation = invocationOf(await post(base, submitBody('stub-' + key, { profileKey })), 202)
   sim.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-media',
     replayed: false,
     invocation: { ...invocation, output: { text: '', toolCalls: [{ name, id: 'media', arguments: args }] } },
@@ -121,7 +122,7 @@ test('IC-010 hypit_transcribe_video 仅确认后按项目授权转写，查回�
   const { turnKey } = done.body as { turnKey: string }
   const invocation = invocationOf(await post(base, submitBody('stub-resume', { profileKey })), 202)
   sim.overrideNext(202, {
-    contractVersion: '0.7.0',
+    contractVersion: SIM005_VERSION,
     traceId: 'trace-resume',
     replayed: false,
     invocation: { ...invocation, output: { text: '已读取' } },

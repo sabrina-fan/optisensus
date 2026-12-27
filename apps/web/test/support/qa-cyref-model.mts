@@ -1,3 +1,4 @@
+import { SIM005_VERSION } from '../../../api/test/support/mp-005-simulator-types.mts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { once } from 'node:events'
 import { sha256 } from '../../../api/test/support/mp-005-simulator-params.mts'
@@ -80,7 +81,7 @@ export async function startVisionFixture() {
   }
   async function respond(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
-    const common = { contractVersion: '0.7.0', traceId: 'qa-cy-vision' }
+    const common = { contractVersion: SIM005_VERSION, traceId: 'qa-cy-vision' }
     res.setHeader('Content-Type', 'application/json')
     if (url.pathname === '/v1/models/capabilities') {
       res.end(JSON.stringify({ ...common, profiles: profilesFor(url) }))
