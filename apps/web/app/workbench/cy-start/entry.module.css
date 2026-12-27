@@ -1,0 +1,126 @@
+.entry {
+  width: 100%;
+  min-width: 0;
+  max-width: 1440px;
+  margin-inline: auto;
+  color: var(--os-color-text);
+  container-type: inline-size;
+}
+.header,
+.title h1,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.header {
+  padding-block: 0.5rem 1rem;
+  gap: 1rem;
+}
+.title {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+.title h1 {
+  margin: 0.2rem 0 0;
+  font:
+    500 clamp(1.5rem, 3cqi, 2.2rem)/1.2 'Songti SC',
+    'STSong',
+    serif;
+}
+.title h1 span,
+.access,
+.title small {
+  overflow-wrap: anywhere;
+  font: 500 0.78rem/1.4 var(--os-font-sans);
+  color: var(--os-color-text-muted);
+}
+.title small {
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+}
+.header a,
+.actions button {
+  border: 1px solid var(--os-color-border-strong);
+  border-radius: 2rem;
+  padding: 0.58rem 0.85rem;
+  font: 500 0.84rem/1.2 var(--os-font-sans);
+  text-decoration: none;
+  color: inherit;
+  background: var(--os-color-surface);
+  cursor: pointer;
+}
+.header :is(a, button):hover {
+  border-color: var(--os-color-accent);
+}
+.menu {
+  position: fixed;
+  inset: 15vh 0 auto;
+  width: min(28rem, 90vw);
+  padding: 1rem;
+  border-radius: var(--os-radius-lg);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  color: var(--os-color-text);
+  box-shadow: var(--os-shadow-card);
+}
+.menu::backdrop {
+  background: #140e084d;
+}
+.menu nav {
+  border: none;
+}
+.menu nav a {
+  flex: 1 0 42%;
+  text-align: center;
+}
+.entry :focus-visible {
+  outline: 3px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+@container (max-width:620px) {
+  .header {
+    gap: 0.55rem;
+  }
+  .actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .title {
+    flex-basis: 45%;
+  }
+  .title h1 {
+    gap: 0.3rem;
+  }
+}
+.picture {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/10;
+  overflow: hidden;
+  border-radius: var(--os-radius-sm);
+  background: #110e0b;
+  color: #dfc6a8;
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+.picture :is(video, img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+  min-width: 0;
+}
+.entry[data-mode='cut'] {
+  background: radial-gradient(ellipse at 42% 0, #302419 0, transparent 40rem), #17120e;
+  padding: clamp(0.65rem, 1.4vw, 1.25rem);
+  border-radius: var(--os-radius-xl);
+  box-shadow: var(--os-shadow-card);
+}
+.entry[data-mode='cut'] .header {
+  padding: 0 0 0.65rem;
+}
+.entry[data-mode='cut'] .title h1 {
+  font-size: 1.45rem;
+}

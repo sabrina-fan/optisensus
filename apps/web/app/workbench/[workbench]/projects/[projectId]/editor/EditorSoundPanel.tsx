@@ -162,6 +162,7 @@ export function EditorSoundPanel({
     <section
       className={styles.panel}
       id="project-sound"
+      tabIndex={-1}
       data-testid="editor-sound-panel"
       data-profile={state.draft.profile}
       data-current-revision={state.sound?.currentRevision ?? ''}

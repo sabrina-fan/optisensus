@@ -47,18 +47,19 @@ function HandoffRowMeta({ handoff }: { handoff: HandoffView }) {
   return (
     <>
       <p className={styles.historyMeta}>
-        来源 {handoff.sourceId} · 版本 {handoff.sourceVersion} · {handoffRelationLabel(handoff.relation)} ·
-        交接工程「{handoff.targetProjectName}」
+        来源版本 {handoff.sourceVersion} · {handoffRelationLabel(handoff.relation)} · 交接工程「
+        {handoff.targetProjectName}」
       </p>
       {handoff.metadata.book ? (
         <p className={styles.historyMeta} data-testid="editor-handoff-book">
           {bookSummaryOf(handoff.metadata.book)}
         </p>
       ) : null}
-      <p className={styles.historyMeta}>
-        源素材 {handoff.sourceAsset.fileName} · {formatByteSize(handoff.sourceAsset.byteSize)} · SHA-256{' '}
-        {handoff.sourceAsset.sha256.slice(0, 12)}…
-      </p>
+      <details className={styles.historyMeta}>
+        <summary>来源与文件核对</summary>
+        来源 {handoff.sourceId} · 源素材 {handoff.sourceAsset.fileName} ·{' '}
+        {formatByteSize(handoff.sourceAsset.byteSize)} · SHA-256 {handoff.sourceAsset.sha256.slice(0, 12)}…
+      </details>
     </>
   )
 }

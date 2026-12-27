@@ -122,9 +122,7 @@ function ExportRecordCard({
     >
       <div className={styles.historyContent}>
         <div className={styles.historyTop}>
-          <strong>
-            修订 {exported.revision} · 导出 {exported.id}
-          </strong>
+          <strong>修订 {exported.revision} · 导出记录</strong>
           <span className={styles.historyTime}>{compactTime(exported.createdAt)}</span>
         </div>
         <p className={styles.historyMeta}>

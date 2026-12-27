@@ -19,6 +19,7 @@ import { TimelineAssets, EditorTimeline, type TimelineTools } from './EditorTime
 import { EditorPreviewStage } from './EditorPreviewStage.tsx'
 import { useEditorGrants } from './use-editor-grants.ts'
 import { useEditorPreview } from './use-editor-preview.ts'
+import room from './room.module.css'
 import styles from './editor.module.css'
 
 function PreviewHeader({
@@ -34,21 +35,16 @@ function PreviewHeader({
 }) {
   const history = latestRevision !== null && detail.revision !== latestRevision
   return (
-    <div className={styles.panelHead}>
-      <div>
-        <p className={styles.eyebrow}>预览与核对</p>
-        <h2 data-testid="editor-preview-title">
-          修订 {detail.revision} · {detail.summary.description}
-        </h2>
-        <p className={styles.note}>
-          片段计划 {detail.preview.segments.length} 段 · 字幕 {detail.preview.subtitles.length} 条 · 时长{' '}
-          {secondsLabel(detail.preview.durationSeconds)} · {detail.preview.width}×{detail.preview.height} @{' '}
-          {detail.preview.fps}fps
-        </p>
-      </div>
+    <div className={room.info}>
+      <h2 data-testid="editor-preview-title">
+        修订 {detail.revision} · {detail.summary.description}
+      </h2>
+      <small>
+        {secondsLabel(detail.preview.durationSeconds)} · {detail.preview.width}×{detail.preview.height}
+      </small>
       <div className={styles.headActions}>
         <span className={styles.badge} data-testid="editor-preview-revision" data-revision={detail.revision}>
-          修订 {detail.revision}
+          {history ? '历史' : '当前'}
         </span>
         {history ? (
           <button
@@ -73,7 +69,7 @@ function AudioAndSource({ detail }: { detail: EditorRevisionDetail }) {
       <div>
         <dt>源素材</dt>
         <dd data-testid="editor-preview-source" data-asset-id={source.asset.assetId}>
-          {source.asset.name} · 版本 {source.asset.versionId} · {source.width}×{source.height} · {source.fps}
+          {source.asset.name} · {source.width}×{source.height} · {source.fps}
           fps · {source.frameCount} 帧
         </dd>
       </div>
@@ -85,7 +81,7 @@ function AudioAndSource({ detail }: { detail: EditorRevisionDetail }) {
           data-asset-id={audio.assetId}
           data-version-id={audio.versionId}
         >
-          {audio.preserved ? '保留原音轨' : '原音轨未保留'} · {audio.fileName} · 版本 {audio.versionId}
+          {audio.preserved ? '保留原音轨' : '原音轨未保留'} · {audio.fileName}
         </dd>
       </div>
     </dl>
@@ -231,40 +227,31 @@ export function EditorPreviewPanel({
   const grants = useEditorGrants(assetsBase, detail)
   return (
     <>
-      <TimelineAssets tools={tools} detail={detail} preview={preview} />
-      <section className={styles.panel} data-testid="editor-preview-panel">
-        <PreviewHeader
-          detail={detail}
-          latestRevision={latestRevision}
-          busy={busy}
-          onViewLatest={onViewLatest}
-        />
-        <div className={styles.previewStatus} data-testid="editor-preview-status" data-state={preview.status}>
-          <span>预览代理：{preview.status}</span>
-          <button
-            type="button"
-            className="os-button os-button--ghost"
-            disabled={!canWrite || preview.busy}
-            data-testid="editor-preview-ensure"
-            onClick={preview.ensure}
-          >
-            {preview.busy ? '生成中…' : '生成或复用预览代理'}
-          </button>
+      <TimelineAssets base={assetsBase} tools={tools} detail={detail} preview={preview} />
+      <section className={room.monitor} data-testid="editor-preview-panel">
+        <div className={room.strip}>
+          <PreviewHeader
+            detail={detail}
+            latestRevision={latestRevision}
+            busy={busy}
+            onViewLatest={onViewLatest}
+          />
+          <div className={room.proxy} data-testid="editor-preview-status" data-state={preview.status}>
+            <button
+              type="button"
+              className="os-button os-button--ghost"
+              disabled={!canWrite || preview.busy}
+              data-testid="editor-preview-ensure"
+              onClick={preview.ensure}
+            >
+              {preview.busy ? '生成中…' : preview.ready ? '刷新预览' : '生成预览'}
+            </button>
+          </div>
         </div>
         <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
         <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
         <EditorTimeline key={detail.revision} detail={detail} preview={preview} tools={tools} />
         <PreviewWarnings warnings={preview.warnings} />
-        <div className={styles.previewColumns}>
-          <div className={styles.column}>
-            <AudioAndSource detail={detail} />
-          </div>
-          <div className={styles.column}>
-            <SegmentList preview={detail.preview} />
-          </div>
-        </div>
-        <PausePreview preview={detail.preview} />
-        <SubtitlePositionList subtitles={detail.preview.subtitles} />
       </section>
     </>
   )
@@ -308,5 +295,19 @@ function PreviewWarnings({ warnings }: { warnings: readonly string[] }) {
         <li key={warning}>{warning}</li>
       ))}
     </ul>
+  )
+}
+
+export function EditorInspection({ detail }: { detail: EditorRevisionDetail }) {
+  return (
+    <details className={room.inspection}>
+      <summary>片段计划与音轨核对 · {detail.preview.segments.length} 段</summary>
+      <div className={styles.previewColumns}>
+        <AudioAndSource detail={detail} />
+        <SegmentList preview={detail.preview} />
+      </div>
+      <PausePreview preview={detail.preview} />
+      <SubtitlePositionList subtitles={detail.preview.subtitles} />
+    </details>
   )
 }

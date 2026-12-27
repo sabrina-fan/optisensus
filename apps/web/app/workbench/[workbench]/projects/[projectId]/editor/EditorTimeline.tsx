@@ -1,5 +1,6 @@
 'use client'
 
+import { AssetPicture } from '../../../../cy-start/AssetPicture.tsx'
 import { ResizablePanel } from '@optisensus/ui'
 import { useState, useRef, useLayoutEffect, type DragEvent } from 'react'
 import type { EditorAssetOption } from '../../../../../../lib/editor-model.ts'
@@ -51,38 +52,37 @@ function Clips({ ranges, count }: { ranges: readonly Interval[]; count: number }
   ))
 }
 
-function AssetStrip({ tools, insert }: { tools: TimelineTools; insert: (asset: EditorAssetOption) => void }) {
-  return (
-    <div className={styles.assets}>
-      <small>拖入画面轨道，或点按插入播放头位置。边缘自动吸附，另存修订后更新预览。</small>
-      {tools.assets.map((asset) => (
-        <button
-          key={asset.id}
-          type="button"
-          draggable
-          aria-label={'插入 ' + asset.name}
-          onDragStart={(event) => {
-            event.dataTransfer.effectAllowed = 'copy'
-            event.dataTransfer.setData(assetType, asset.id)
-          }}
-          onClick={() => insert(asset)}
-        >
-          {asset.kind === 'image' ? '图片' : '视频'} · {asset.name}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-export function TimelineAssets({ tools, detail, preview }: TimelineProps) {
+export function TimelineAssets({ tools, detail, preview, base }: TimelineProps & { base: string }) {
   if (!tools) return null
-  const { fps, frameCount } = detail.snapshot.source
+  const { fps, frameCount, asset: source } = detail.snapshot.source
   return (
     <ResizablePanel title="工程素材" defaultWidth={200} minWidth={180} maxWidth={280}>
-      <AssetStrip
-        tools={tools}
-        insert={(asset) => tools.insert(asset, fps, frameCount, preview.currentFrame)}
-      />
+      <div className={styles.assets}>
+        <small>拖到画面轨，或点按插入。保存后更新预览。</small>
+        {tools.assets.map((asset) => (
+          <button
+            key={asset.versionId}
+            type="button"
+            draggable
+            aria-label={'插入 ' + asset.name}
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = 'copy'
+              event.dataTransfer.setData(assetType, asset.id)
+            }}
+            onClick={() => tools.insert(asset, fps, frameCount, preview.currentFrame)}
+          >
+            <AssetPicture
+              base={base}
+              assetId={asset.id}
+              versionId={asset.versionId}
+              kind={asset.kind}
+              name={asset.name}
+              {...(asset.versionId === source.versionId ? { playback: preview.playbackUrl } : {})}
+            />
+            <span>{asset.name}</span>
+          </button>
+        ))}
+      </div>
     </ResizablePanel>
   )
 }
@@ -152,6 +152,7 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
   return (
     <section className={styles.timeline} aria-label="工程时间轴">
       <div className={styles.bar}>
+        <strong>时间轴</strong>
         <output>
           {frame} 帧 · {(frame / fps).toFixed(3)} s · {fps} fps
         </output>
@@ -165,13 +166,7 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
         >
           下一帧
         </button>
-        <button type="button" aria-label="缩小时间轴" disabled={zoom === 1} onClick={() => setZoom(zoom / 2)}>
-          −
-        </button>
-        <span>{zoom * 100}%</span>
-        <button type="button" aria-label="放大时间轴" disabled={zoom === 8} onClick={() => setZoom(zoom * 2)}>
-          ＋
-        </button>
+        <TimelineZoom zoom={zoom} setZoom={setZoom} />
       </div>
       <div ref={scroll} className={styles.scroll}>
         <div className={styles.lanes} style={{ width: zoom * 100 + '%' }}>
@@ -188,5 +183,19 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
         </div>
       </div>
     </section>
+  )
+}
+
+function TimelineZoom({ zoom, setZoom }: { zoom: number; setZoom: (zoom: number) => void }) {
+  return (
+    <div className={styles.zoom}>
+      <button type="button" aria-label="缩小时间轴" disabled={zoom === 1} onClick={() => setZoom(zoom / 2)}>
+        −
+      </button>
+      <span>{zoom * 100}%</span>
+      <button type="button" aria-label="放大时间轴" disabled={zoom === 8} onClick={() => setZoom(zoom * 2)}>
+        ＋
+      </button>
+    </div>
   )
 }

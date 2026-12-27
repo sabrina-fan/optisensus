@@ -1,4 +1,4 @@
-import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
+import { CyProjectHeader } from '../../../../cy-start/CyProjectHeader.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -7,10 +7,10 @@ import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
-import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
+import type { WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { EditorWorkspace } from './EditorWorkspace.tsx'
-import styles from './editor.module.css'
+import styles from '../../../../cy-start/entry.module.css'
 
 export const metadata: Metadata = {
   title: '工程剪辑 · Optisensus',
@@ -108,33 +108,6 @@ function EditorUnavailable({ message }: { message: string }) {
   )
 }
 
-function EditorPageMeta({
-  detail,
-  project,
-}: {
-  detail: WorkbenchDetail
-  project: { id: string; name: string; canWrite: boolean }
-}) {
-  return (
-    <dl className="meta">
-      <div>
-        <dt>工作空间</dt>
-        <dd data-testid="editor-workspace-name">{detail.workspace.name}</dd>
-      </div>
-      <div>
-        <dt>项目</dt>
-        <dd data-testid="editor-project-name">{project.name}</dd>
-      </div>
-      <div>
-        <dt>操作权限</dt>
-        <dd data-testid="editor-permission" data-can-write={String(project.canWrite)}>
-          {permissionLabel(project.canWrite)}
-        </dd>
-      </div>
-    </dl>
-  )
-}
-
 function EditorPageView({
   detail,
   project,
@@ -147,31 +120,15 @@ function EditorPageView({
   return (
     <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
       <section
-        className={`os-card workbench-card detail-card ${styles.card}`}
+        className={styles.entry}
+        data-theme="dark"
+        data-mode="cut"
         data-testid="editor-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">CY · 工程剪辑</p>
-            <h1>工程剪辑 · 时间线与工程修订</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：编排素材、字幕与时间线，替换首秒后另存为新修订；保留旧版与原音轨，拒绝重叠替换与过期修订覆盖。
-            </p>
-          </div>
-          <a
-            className="os-button os-button--ghost back-link"
-            href={`/workbench/cy?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-            data-testid="back-to-workbench"
-          >
-            返回工作台
-          </a>
-        </div>
-        <EditorPageMeta detail={detail} project={project} />
-        <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="editor" />
+        <CyProjectHeader detail={detail} project={project} current="editor" />
         <EditorWorkspace
           workspaceId={detail.workspace.id}
           projectId={project.id}
