@@ -177,7 +177,7 @@ function speechUsageOf(state: SimulatorState, usageId: string): SimUnifiedUsageR
     })
   }
   const synthesis = state.speech.syntheses.get(id)
-  if (synthesis !== undefined) {
+  if (synthesis !== undefined && !synthesis.error) {
     return speechRecordOf({
       usageId,
       ownerNamespace: synthesis.ownerNamespace,

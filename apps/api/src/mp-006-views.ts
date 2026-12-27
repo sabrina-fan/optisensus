@@ -1,5 +1,5 @@
 import { isJsonValue, isRecord } from './mp-005-contract.ts'
-import { MP006_CONTRACT, MP006_PATTERNS, parseTranscriptionId } from './mp-006-contract.ts'
+import { MP006_UNPINNED_VERSION, MP006_PATTERNS, parseTranscriptionId } from './mp-006-contract.ts'
 
 export { parseSynthesisResponse, type SpeechSynthesisView } from './mp-006-synthesis-views.ts'
 
@@ -361,7 +361,7 @@ function parseTranscription(value: unknown): SpeechTranscriptionView | undefined
 }
 
 export function parseTranscriptionResponse(payload: unknown): SpeechTranscriptionView | undefined {
-  if (!isRecord(payload) || payload.contractVersion !== MP006_CONTRACT.version) return undefined
+  if (!isRecord(payload) || payload.contractVersion !== MP006_UNPINNED_VERSION) return undefined
   const traceId = matches(payload.traceId, MP006_PATTERNS.traceId)
   if (traceId === undefined) return undefined
   return parseTranscription(payload.transcription)

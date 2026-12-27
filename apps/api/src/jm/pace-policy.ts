@@ -1,5 +1,5 @@
 import type { ModelCapabilityView } from '../mp-005-views.ts'
-import { MP006_CONTRACT } from '../mp-006-contract.ts'
+import { MP006_UNPINNED_VERSION } from '../mp-006-contract.ts'
 import { policyFingerprintOf } from '../policy-fingerprint.ts'
 import { JM_PACE_ANALYSIS, JM_PACE_MODEL_PARAMETERS, JM_PACE_NORMALIZATION } from './pace-calibration.ts'
 import type { JmTaskMediaRecord } from './types.ts'
@@ -19,7 +19,7 @@ export function pacePolicyFingerprint(input: {
 }): string {
   const { capability, voice } = input
   return policyFingerprintOf({
-    schema: { cache: 'jm-pace-analysis-v2', contract: MP006_CONTRACT.version },
+    schema: { cache: 'jm-pace-analysis-v2', contract: MP006_UNPINNED_VERSION },
     scope: input.scope,
     media: {
       kind: 'audio',
@@ -40,7 +40,7 @@ export function pacePolicyFingerprint(input: {
     },
     timeGranularity: {
       unit: 'millisecond',
-      contract: MP006_CONTRACT.version,
+      contract: MP006_UNPINNED_VERSION,
       analysis: 'speech-rate',
       silenceMinDurationMs: JM_PACE_ANALYSIS.silence.minDurationMs,
     },

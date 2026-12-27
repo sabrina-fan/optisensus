@@ -29,7 +29,8 @@ const layouts: Record<
   {
     readonly localDirectory: string
     readonly requestVersionSchemas: readonly string[]
-    readonly previousVersion?: string
+    readonly previousVersions?: readonly string[]
+    readonly responseVersionSchemas?: readonly string[]
   }
 > = {
   'mp-002': {
@@ -71,12 +72,32 @@ const layouts: Record<
   },
   'mp-005': {
     localDirectory: 'contracts/mp-005',
-    previousVersion: '0.6.0',
+    previousVersions: ['0.6.0'],
     requestVersionSchemas: ['InvocationRequest'],
+    responseVersionSchemas: [
+      'CapabilityListResponse',
+      'ProfileResponse',
+      'ProfileListResponse',
+      'VersionListResponse',
+      'PublishResponse',
+      'CredentialResponse',
+      'CredentialListResponse',
+      'InvocationResponse',
+      'InvocationSubmitResponse',
+      'StreamChunkEvent',
+      'StreamCompletedEvent',
+      'StreamErrorEvent',
+    ],
   },
   'mp-006': {
     localDirectory: 'contracts/mp-006',
-    previousVersion: '0.4.0',
+    previousVersions: ['0.5.0', '0.4.0'],
+    responseVersionSchemas: [
+      'SpeechTranscriptionResponse',
+      'SpeechAnalysisResponse',
+      'SpeechSynthesisResponse',
+      'SpeechRealtimeTranscriptionResponse',
+    ],
     requestVersionSchemas: [
       'SpeechSubmitRequest',
       'SpeechLookupRequest',
@@ -86,6 +107,33 @@ const layouts: Record<
       'SpeechRealtimeSubmitRequest',
     ],
   },
+}
+
+type JsonObject = Record<string, unknown>
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function contractObject(value: unknown, label: string): JsonObject {
+  assert(isObject(value), label)
+  return value
+}
+
+export function readContract(text: string) {
+  const doc = contractObject(JSON.parse(text), '契约根节点须为对象')
+  const info = contractObject(doc.info, '契约缺少 info')
+  assert.equal(typeof info.version, 'string', '契约缺少版本')
+  const components = contractObject(doc.components, '契约缺少 components')
+  const schemas = contractObject(components.schemas, '契约缺少 schemas')
+  return { doc, info, schemas }
+}
+
+function readPin(file: string) {
+  const pin = contractObject(JSON.parse(readFileSync(file, 'utf8')), '契约锁须为对象')
+  const { version, sha256 } = pin
+  assert(typeof version === 'string' && /^\d+\.\d+\.\d+$/u.test(version), '契约锁缺少版本')
+  assert(typeof sha256 === 'string' && /^[a-f0-9]{64}$/u.test(sha256), '契约锁摘要无效')
+  return { version, sha256 }
 }
 
 export function localContractRoot(name: ContractName): string {
@@ -104,12 +152,13 @@ export function contractFiles(directory: string, name: ContractName) {
   const local = statSync(path, { bigint: true })
   const remote = statSync(provider, { bigint: true })
   assert(local.dev !== remote.dev || local.ino !== remote.ino, '中台契约不能与消费端为同一文件')
-  const pin = JSON.parse(readFileSync(resolve(root, layout.localDirectory, 'pin.json'), 'utf8'))
+  const pin = readPin(resolve(root, layout.localDirectory, 'pin.json'))
   return {
     path,
     provider,
     pin,
     requestVersionSchemas: layout.requestVersionSchemas,
-    previousVersion: layout.previousVersion,
+    previousVersions: layout.previousVersions ?? [],
+    responseVersionSchemas: layout.responseVersionSchemas ?? [],
   }
 }

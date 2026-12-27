@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { expect, type TestContext, test } from 'vitest'
 import { playwrightReporter, testReporter } from './test-reporter.mts'
+import { contractObject, readContract } from './contract-files.mts'
 import { businessApiArgs } from './services-harness.mts'
 
 function invoke(command: string, args: string[], opts: ExecFileOptions) {
@@ -77,24 +78,30 @@ async function rejectInvalidVersionWindows(
   compare: (provider: string) => Promise<{ stderr: string }>,
 ): Promise<void> {
   // 两侧同时更新摘要，也不能缩短、延长或错置请求版本约束。
-  for (const [name, schema, version, target] of [
+  for (const [name, schema, version, target, branch] of [
     ['mp-005', 'InvocationRequest', { const: '0.7.0' }, '请求'],
     ['mp-005', 'InvocationRequest', { enum: ['0.7.0', '0.6.0', '0.5.0'] }, '请求'],
     ['mp-006', 'SpeechRealtimeSubmitRequest', { enum: ['0.5.0', '0.3.0'] }, '请求'],
+    ['mp-006', 'SpeechSubmitRequest', { enum: ['0.5.1', '0.5.0'] }, '请求'],
     ['mp-006', 'SpeechSynthesisResponse', { enum: ['0.5.0', '0.4.0'] }, '响应'],
+    ['mp-006', 'SpeechAnalysisResponse', { const: '0.5.1' }, '响应'],
+    ['mp-006', 'SpeechSynthesisResponse', undefined, '响应'],
+    ['mp-005', 'InvocationResponse', undefined, '响应'],
+    ['mp-006', 'SpeechSynthesisSubmitRequest', { const: '0.5.0' }, '请求', 'then'],
+    ['mp-006', 'SpeechSynthesisResponse', { const: '0.5.0' }, '响应', 'then'],
+    ['mp-006', 'SpeechSynthesisResponse', { const: '0.5.1' }, '响应', 'else'],
     ['mp-003-v3.1', 'FrameSampleJob', { const: '0.3.0' }, '请求'],
   ] as const) {
     const local = join('contracts', name)
     const path = join(local, 'openapi.json')
-    const changed = JSON.parse(readFileSync(path, 'utf8'))
-    changed.components.schemas[schema].properties.contractVersion = version
-    const payload = JSON.stringify(changed)
+    const { doc, info, schemas } = readContract(readFileSync(path, 'utf8'))
+    const definition = contractObject(schemas[schema], schema)
+    const window = branch ? contractObject(definition[branch], branch) : definition
+    contractObject(window.properties, schema).contractVersion = version
+    const payload = JSON.stringify(doc)
     const digest = createHash('sha256').update(payload).digest('hex')
     for (const targetRoot of [dir, join(dir, 'platform')]) writeFileSync(join(targetRoot, path), payload)
-    writeFileSync(
-      join(dir, local, 'pin.json'),
-      JSON.stringify({ version: changed.info.version, sha256: digest }),
-    )
+    writeFileSync(join(dir, local, 'pin.json'), JSON.stringify({ version: info.version, sha256: digest }))
     expect((await compare('platform')).stderr).toContain(schema + ' ' + target + '版本与契约不匹配')
     cpSync(local, join(dir, local), { recursive: true })
     cpSync(path, join(dir, 'platform', path))
@@ -142,13 +149,13 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
   await rejectInvalidVersionWindows(dir, compare)
 
   // 即使两份文件和固定摘要同步升版，旧的请求版本也必须被识别。
-  const doc = JSON.parse(readFileSync(contract, 'utf8'))
-  doc.info.version = '99.0.0'
+  const { doc, info } = readContract(readFileSync(contract, 'utf8'))
+  info.version = '99.0.0'
   const bytes = JSON.stringify(doc)
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   writeFileSync(join(dir, contract), bytes)
   writeFileSync(join(dir, 'platform', contract), bytes)
-  writeFileSync(join(dir, 'contracts/mp-003/pin.json'), JSON.stringify({ version: doc.info.version, sha256 }))
+  writeFileSync(join(dir, 'contracts/mp-003/pin.json'), JSON.stringify({ version: info.version, sha256 }))
   expect((await compare('platform')).stderr).toContain('请求版本与契约不匹配')
 })
 

@@ -3,7 +3,7 @@ import type { SpeechOrders } from './speech-orders.ts'
 import { createHash } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessError } from '../access-policy.js'
-import { MP006_CONTRACT, platformTraceId } from '../mp-006-contract.js'
+import { MP006_UNPINNED_VERSION, platformTraceId } from '../mp-006-contract.js'
 import type { SpeechSynthesisView } from '../mp-006-synthesis-views.js'
 import type { ModelCapabilityView } from '../mp-005-views.js'
 import { currentTraceId } from '../observability-context.js'
@@ -120,7 +120,7 @@ export class PopostSpeechService {
   private policyFingerprint(input: SynthesizeInput, capability: ModelCapabilityView): string {
     const textDigest = textDigestOf(input.text)
     return policyFingerprintOf({
-      schema: { cache: 'popost-speech-synthesis-v1', contract: MP006_CONTRACT.version },
+      schema: { cache: 'popost-speech-synthesis-v1', contract: MP006_UNPINNED_VERSION },
       scope: input.scope,
       media: { kind: 'text', sha256: textDigest, textLength: input.text.length },
       model: {
@@ -135,7 +135,7 @@ export class PopostSpeechService {
       voice: { key: input.voice, profileKey: input.profileKey },
       timeGranularity: {
         unit: 'millisecond',
-        contract: MP006_CONTRACT.version,
+        contract: MP006_UNPINNED_VERSION,
         output: 'speech-audio',
       },
       authorizationBoundary: {

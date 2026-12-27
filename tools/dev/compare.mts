@@ -1,32 +1,63 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { contractFiles, contractNames } from './contract-files.mts'
+import { contractFiles, contractNames, contractObject, readContract } from './contract-files.mts'
+
+function checkSpeechConstraint(
+  definition: Record<string, unknown>,
+  field: 'model' | 'synthesis',
+  version: string,
+  message: string,
+) {
+  assert.deepEqual(definition.if, { properties: { [field]: { required: ['expectedModel'] } } }, message)
+  assert.deepEqual(definition.then, { properties: { contractVersion: { const: version } } }, message)
+  const fallback = field === 'model' ? undefined : { properties: { contractVersion: { const: '0.5.0' } } }
+  assert.deepEqual(definition.else, fallback, message)
+}
+
+function versionField(definition: Record<string, unknown>, message: string) {
+  const required = definition.required
+  assert(Array.isArray(required) && required.includes('contractVersion'), message)
+  return contractObject(definition.properties, message).contractVersion
+}
 
 const [directory = '../tc-agent-runtime/platform', ...extra] = process.argv.slice(2)
 assert.equal(extra.length, 0, '请只传一个中台 platform 目录')
 for (const name of contractNames) {
-  const { path, provider, pin, requestVersionSchemas, previousVersion } = contractFiles(directory, name)
+  const { path, provider, pin, requestVersionSchemas, responseVersionSchemas, previousVersions } =
+    contractFiles(directory, name)
   for (const file of [path, provider]) {
     const bytes = readFileSync(file)
-    const doc = JSON.parse(bytes.toString())
-    assert.equal(doc.info.version, pin.version, `契约版本不匹配 ${file}`)
-    const schemas = doc.components.schemas
+    const { info, schemas } = readContract(bytes.toString())
+    assert.equal(info.version, pin.version, `契约版本不匹配 ${file}`)
     for (const schema of requestVersionSchemas) {
       const message = `${schema} 请求版本与契约不匹配 ${file}`
-      const definition = schemas[schema]
-      assert(definition?.required?.includes('contractVersion'), message)
-      const expected = previousVersion
-        ? { enum: [pin.version, previousVersion] }
+      const definition = contractObject(schemas[schema], message)
+      const expected = previousVersions.length
+        ? { enum: [pin.version, ...previousVersions] }
         : { type: 'string', const: pin.version }
-      assert.deepEqual(definition.properties.contractVersion, expected, message)
+      assert.deepEqual(versionField(definition, message), expected, message)
+      if (name === 'mp-006' && schema === 'SpeechSynthesisSubmitRequest')
+        checkSpeechConstraint(definition, 'model', pin.version, message)
     }
-    for (const name of Object.keys(schemas)) {
-      const definition = schemas[name]
-      if (requestVersionSchemas.includes(name) || !definition.properties?.contractVersion) continue
-      const message = `${name} 响应版本与契约不匹配 ${file}`
-      assert(definition.required?.includes('contractVersion'), message)
-      assert.deepEqual(definition.properties.contractVersion, { const: pin.version }, message)
+    for (const schema of responseVersionSchemas) {
+      const message = `${schema} 响应版本与契约不匹配 ${file}`
+      const definition = contractObject(schemas[schema], message)
+      assert(Object.hasOwn(contractObject(definition.properties, message), 'contractVersion'), message)
+    }
+    for (const schema of Object.keys(schemas)) {
+      const message = `${schema} 响应版本与契约不匹配 ${file}`
+      const definition = contractObject(schemas[schema], message)
+      if (requestVersionSchemas.includes(schema) || !definition.properties) continue
+      if (!Object.hasOwn(contractObject(definition.properties, message), 'contractVersion')) continue
+      const version = versionField(definition, message)
+      if (name === 'mp-006' && schema === 'SpeechSynthesisResponse') {
+        assert.deepEqual(version, { enum: [pin.version, '0.5.0'] }, message)
+        checkSpeechConstraint(definition, 'synthesis', pin.version, message)
+      } else {
+        const responseVersion = name === 'mp-006' ? '0.5.0' : pin.version
+        assert.deepEqual(version, { const: responseVersion }, message)
+      }
     }
     assert.equal(createHash('sha256').update(bytes).digest('hex'), pin.sha256, `契约内容变化 ${file}`)
   }

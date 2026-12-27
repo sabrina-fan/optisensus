@@ -1,5 +1,5 @@
 import { policyFingerprintOf } from './policy-fingerprint.ts'
-import { MP006_CONTRACT, type SpeechSubmitInput } from './mp-006-contract.ts'
+import { MP006_UNPINNED_VERSION, type SpeechSubmitInput } from './mp-006-contract.ts'
 import { STUDIO_FPS, STUDIO_HEIGHT, STUDIO_WIDTH } from './books/studio-constants.ts'
 import type { ModelCapabilityView } from './mp-005-views.ts'
 
@@ -49,7 +49,7 @@ export function bookTimelinePolicyFingerprint(input: {
     },
     timeGranularity: {
       unit: 'millisecond',
-      contract: MP006_CONTRACT.version,
+      contract: MP006_UNPINNED_VERSION,
       timelineSchema: '1.0',
     },
     authorizationBoundary: {

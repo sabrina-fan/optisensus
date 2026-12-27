@@ -53,7 +53,12 @@ export async function prepareAudio(input: AudioInput): Promise<GenerationPlan> {
   const request = parseSpeechSynthesisBody({
     idempotencyKey: req.key,
     synthesis: { text: args.prompt, voice, rate },
-    model: { purpose: profile.purpose, profileKey: profile.profileKey, parameters },
+    model: {
+      purpose: profile.purpose,
+      profileKey: profile.profileKey,
+      parameters,
+      expectedModel: { modelId: profile.modelId, configVersion: profile.configVersion },
+    },
   })
   if (!request) invalidMedia()
   return async () => {
@@ -61,7 +66,8 @@ export async function prepareAudio(input: AudioInput): Promise<GenerationPlan> {
     const order = { taskId: view.synthesisId, usageId: view.usageId }
     if (view.status === 'failed') {
       const raw = view.error?.code
-      const code = raw && /^SPEECH_[A-Z0-9_]{1,64}$/u.test(raw) ? raw : 'SPEECH_FAILED'
+      const code =
+        raw && /^(?:SPEECH_[A-Z0-9_]{1,64}|MODEL_CONFIG_CHANGED)$/u.test(raw) ? raw : 'SPEECH_FAILED'
       return { ...order, status: 'failed', code, artifacts: [] }
     }
     if (view.status !== 'succeeded') return { ...order, status: 'pending', artifacts: [] }
@@ -81,7 +87,7 @@ async function resolveOrder(req: AudioRequest, request: SpeechSynthesisRequest) 
   verifySpeechOrder([], first, undefined, request)
   let view = first
   if (recovering && first.status === 'synthesizing') {
-    view = await speech.getSynthesis(caller, first.synthesisId, trace)
+    view = await speech.getSynthesis(caller, first.synthesisId, trace, request)
     verifySpeechOrder([], view, first.synthesisId, request)
     if (first.usageId && first.usageId !== view.usageId)
       accessFail('PLATFORM_RESPONSE_INVALID', '语音原单用量不符', 502, 'speech_order_mismatch')

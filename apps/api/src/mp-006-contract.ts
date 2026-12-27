@@ -1,10 +1,18 @@
-import { isJsonValue, isRecord, platformTraceId } from './mp-005-contract.ts'
+import {
+  isJsonValue,
+  isRecord,
+  parseExpectedModel,
+  platformTraceId,
+  type ModelInvocationInput,
+} from './mp-005-contract.ts'
 
 export const MP006_CONTRACT = {
-  version: '0.5.0',
-  sha256: 'c9ba1668bbe990032ec15ab4ce463f1b6384789364224f8556300805f7e185b2',
+  version: '0.5.1',
+  sha256: '54c826fa784da220394acd08778d650fdb29c75e42cce972293484da42e74ccb',
 } as const
 
+// 无锁请求继续使用旧部署接受的版本，保留缓存摘要和任务身份。
+export const MP006_UNPINNED_VERSION = '0.5.0'
 export const MP006_PATHS = {
   transcriptions: '/v1/speech/transcriptions',
   transcription: (transcriptionId: string) =>
@@ -88,7 +96,7 @@ export type SpeechSynthesisRequest = {
     readonly voice: string
     readonly rate?: number
   }
-  readonly model: SpeechModelSelection
+  readonly model: SpeechModelSelection & Pick<ModelInvocationInput, 'expectedModel'>
 }
 
 const SUBMIT_KEYS = ['idempotencyKey', 'source', 'model'] as const
@@ -328,11 +336,19 @@ function parseSynthesis(value: unknown): SpeechSynthesisRequest['synthesis'] | u
   return rate === undefined ? undefined : { text, voice, rate }
 }
 
+function parseSynthesisModel(value: unknown): SpeechSynthesisRequest['model'] | undefined {
+  if (!isRecord(value) || !Object.hasOwn(value, 'expectedModel')) return parseModel(value)
+  const { expectedModel: raw, ...selection } = value
+  const expectedModel = parseExpectedModel(raw)
+  const model = parseModel(selection)
+  return model && expectedModel ? { ...model, expectedModel } : undefined
+}
+
 export function parseSpeechSynthesisBody(body: unknown): SpeechSynthesisRequest | undefined {
   if (!isRecord(body) || !hasExactKeys(body, ['idempotencyKey', 'synthesis', 'model'])) return undefined
   const idempotencyKey = matches(body.idempotencyKey, MP006_PATTERNS.idempotencyKey)
   const synthesis = parseSynthesis(body.synthesis)
-  const model = parseModel(body.model)
+  const model = parseSynthesisModel(body.model)
   if (idempotencyKey === undefined || synthesis === undefined || model === undefined) return undefined
   return { idempotencyKey, synthesis, model }
 }

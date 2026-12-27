@@ -1,5 +1,12 @@
-import { isRecord } from './mp-005-contract.ts'
-import { MP006_CONTRACT, MP006_PATTERNS, parseSynthesisId } from './mp-006-contract.ts'
+import { isDeepStrictEqual } from 'node:util'
+import { isRecord, parseExpectedModel, type ModelInvocationInput } from './mp-005-contract.ts'
+import {
+  MP006_CONTRACT,
+  MP006_UNPINNED_VERSION,
+  MP006_PATTERNS,
+  parseSynthesisId,
+  type SpeechSynthesisRequest,
+} from './mp-006-contract.ts'
 import {
   defined,
   matches,
@@ -36,7 +43,7 @@ type SpeechSynthesisMetering = {
   providerCharacters: number | null
 }
 
-export type SpeechSynthesisView = {
+export type SpeechSynthesisView = Pick<ModelInvocationInput, 'expectedModel'> & {
   synthesisId: string
   usageId: string | null
   status: SpeechSynthesisStatus
@@ -53,6 +60,20 @@ export type SpeechSynthesisView = {
   createdAt: string
   updatedAt: string
   completedAt: string | null
+}
+
+export function matchesSynthesisReceipt(request: SpeechSynthesisRequest, view: SpeechSynthesisView) {
+  const { text, voice, rate = 1 } = request.synthesis
+  const { purpose, profileKey, parameters, expectedModel } = request.model
+  return (
+    view.text === text &&
+    view.voice === voice &&
+    view.rate === rate &&
+    view.purpose === purpose &&
+    view.profileKey === profileKey &&
+    isDeepStrictEqual(view.parameters, parameters) &&
+    isDeepStrictEqual(view.expectedModel, expectedModel)
+  )
 }
 
 const synthesisStatuses: readonly SpeechSynthesisStatus[] = ['synthesizing', 'succeeded', 'failed']
@@ -124,8 +145,15 @@ function parseSynthesis(value: unknown): SpeechSynthesisView | undefined {
 }
 
 export function parseSynthesisResponse(payload: unknown): SpeechSynthesisView | undefined {
-  if (!isRecord(payload) || payload.contractVersion !== MP006_CONTRACT.version) return undefined
+  if (!isRecord(payload) || !isRecord(payload.synthesis)) return undefined
   const traceId = matches(payload.traceId, MP006_PATTERNS.traceId)
   if (traceId === undefined) return undefined
-  return parseSynthesis(payload.synthesis)
+  const raw = payload.synthesis
+  const view = parseSynthesis(raw)
+  if (!view) return undefined
+  if (!Object.hasOwn(raw, 'expectedModel'))
+    return payload.contractVersion === MP006_UNPINNED_VERSION ? view : undefined
+  if (payload.contractVersion !== MP006_CONTRACT.version) return undefined
+  const expectedModel = parseExpectedModel(raw.expectedModel)
+  return expectedModel && { ...view, expectedModel }
 }

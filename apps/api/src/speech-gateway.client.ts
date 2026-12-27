@@ -1,7 +1,9 @@
+import { matchesSynthesisReceipt } from './mp-006-synthesis-views.js'
 import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
 import {
   MP006_CONTRACT,
+  MP006_UNPINNED_VERSION,
   MP006_PATHS,
   isRecord,
   platformTraceId,
@@ -216,11 +218,13 @@ export class SpeechGatewayClient {
       actorId: caller.actorId,
       traceId: trace,
     }
+    const contractVersion =
+      'synthesis' in input && input.model.expectedModel ? MP006_CONTRACT.version : MP006_UNPINNED_VERSION
     const result = await this.request('POST', lookup ? resource + '/lookup' : resource, {
       scope: lookup ? 'speech.read' : 'speech.execute',
       caller,
       traceId: trace,
-      body: { ...input, contractVersion: MP006_CONTRACT.version, context },
+      body: { ...input, contractVersion, context },
     })
     if (result.status !== (lookup ? 200 : 202)) responseInvalid()
     return result.payload
@@ -347,18 +351,24 @@ export class SpeechGatewayClient {
     return analysis
   }
 
+  private async synthesisOrder(
+    caller: SpeechGatewayCaller,
+    input: SpeechSynthesisRequest,
+    traceId: string,
+    lookup: boolean,
+  ) {
+    const payload = await this.orderRequest(MP006_PATHS.syntheses, caller, input, traceId, lookup)
+    const view = parseSynthesisResponse(payload)
+    if (!view || !matchesSynthesisReceipt(input, view)) responseInvalid()
+    return view
+  }
+
   async submitSynthesis(caller: SpeechGatewayCaller, input: SpeechSynthesisRequest, traceId: string) {
-    return (
-      parseSynthesisResponse(await this.orderRequest(MP006_PATHS.syntheses, caller, input, traceId, false)) ??
-      responseInvalid()
-    )
+    return this.synthesisOrder(caller, input, traceId, false)
   }
 
   async lookupSynthesis(caller: SpeechGatewayCaller, input: SpeechSynthesisRequest, traceId: string) {
-    return (
-      parseSynthesisResponse(await this.orderRequest(MP006_PATHS.syntheses, caller, input, traceId, true)) ??
-      responseInvalid()
-    )
+    return this.synthesisOrder(caller, input, traceId, true)
   }
 
   async getSynthesis(

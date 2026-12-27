@@ -94,6 +94,7 @@ export type SimAnalysisRecord = {
 }
 
 export type SimSpeechSynthesisRecord = {
+  readonly expectedModel?: { modelId: string; configVersion: number }
   readonly id: string
   readonly ownerNamespace: string
   readonly actorId: string
@@ -106,8 +107,8 @@ export type SimSpeechSynthesisRecord = {
   readonly rate: number
   readonly characters: number
   readonly providerCharacters: number
-  status: 'succeeded'
-  readonly error: null
+  status: 'succeeded' | 'failed'
+  readonly error: { code: 'MODEL_CONFIG_CHANGED'; retryable: false } | null
   readonly createdAt: string
   readonly updatedAt: string
   readonly completedAt: string

@@ -1,10 +1,10 @@
 import { receiptMetadata, type ModelReceipt } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
-import { updateCallAttempts } from './budget-access.js'
+import { unboundAttempts, updateCallAttempts } from './budget-access.js'
 import { TaskError } from './task-policy.js'
 import { toReservation, type BudgetReservationRecord } from './budget-records.js'
-import { requireScopedReservations, type ReservationScope } from './budget-lifecycle.js'
+import { budgetOps, requireScopedReservations, type ReservationScope } from './budget-lifecycle.js'
 
 export async function bindReservationReferences(
   client: BusinessModels,
@@ -142,6 +142,7 @@ export type SpeechOrder = {
   readonly usageId: string | null
   readonly submittedTaskId?: string
   readonly replayUserId?: string
+  readonly rejection?: { readonly model: string; readonly userId: string }
 }
 
 function speechTenant({ workspaceId, ownerNamespace, workbench }: SpeechScope) {
@@ -177,12 +178,17 @@ async function flagConflict(tx: BusinessTransaction, scope: SpeechScope, taskId:
   })
 }
 
-async function persistSpeechOrder(client: BusinessModels, rows: BudgetReservationRecord[], key: string) {
+async function persistSpeechOrder(
+  client: BusinessModels,
+  rows: BudgetReservationRecord[],
+  key: string,
+  rejected: boolean,
+) {
   for (const row of rows) {
     if (row.metadata?.speechOrder === key || row.status !== 'reserved') continue
     await client.budgetReservation.updateMany({
       where: { id: row.id, status: 'reserved' },
-      data: { metadata: { ...row.metadata, speechOrder: key } },
+      data: { metadata: { ...row.metadata, speechOrder: key, ...(rejected && { pendingSubmissions: [] }) } },
     })
   }
 }
@@ -206,6 +212,33 @@ async function resolveSpeechTask(
   if (!input.submittedTaskId && order && order.projectId !== input.scope.projectId) return
   const taskId = input.submittedTaskId ?? order?.taskId ?? (await legacySpeechTask(client, input))
   return typeof taskId === 'string' && taskId.startsWith('bcall_') ? taskId : undefined
+}
+
+// 在任务锁和语音单号锁内绑定拒绝单并释放。已有消费引用、旧单、并发或待查账本不能据此退款。
+async function bindSubmittedSpeech(
+  tx: BusinessTransaction,
+  input: SpeechOrder,
+  rows: BudgetReservationRecord[],
+) {
+  const { rejection, submittedTaskId, orderKey } = input
+  if (!submittedTaskId) return rows
+  const rejected = Boolean(
+    rejection &&
+    orderKey.startsWith('speech_synthesis:') &&
+    input.usageId === null &&
+    rows.every((row) => row.model === rejection.model && row.userId === rejection.userId) &&
+    (await unboundAttempts(tx, rows))?.length === 1,
+  )
+  await persistSpeechOrder(tx, rows, orderKey, rejected)
+  if (!rejected) return rows
+  const released = await budgetOps(tx).releaseBudget(
+    submittedTaskId,
+    'platform_rejected:MODEL_CONFIG_CHANGED',
+    new Date(),
+  )
+  if (released.length !== rows.length)
+    throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '语音拒绝单预留冲突')
+  return []
 }
 
 // 只有受理回执可以建立原单关联。旧单只能按同一业务的真实用量查回。
@@ -241,8 +274,7 @@ export async function bindSpeechOrder(
     await flagConflict(tx, scope, taskId)
     return []
   }
-  if (submittedTaskId) await persistSpeechOrder(tx, group.rows, orderKey)
-  return group.rows
+  return bindSubmittedSpeech(tx, input, group.rows)
 }
 
 export async function claimSpeechUsage(

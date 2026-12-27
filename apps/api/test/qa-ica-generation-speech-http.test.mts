@@ -71,7 +71,7 @@ function seed(label: string) {
   return { versionId, bytes }
 }
 const calls: string[] = []
-let fault: 'pending' | 'lost' | undefined
+let fault: 'pending' | 'lost' | 'republish' | undefined
 let original: Record<string, unknown>
 let lookup: Record<string, unknown>
 function replyJson(res: ServerResponse, status: number, body: unknown) {
@@ -94,6 +94,10 @@ async function intercept(reply: IncomingMessage, res: ServerResponse) {
 function forward(req: IncomingMessage, res: ServerResponse) {
   const path = req.url ?? '/'
   if (path.startsWith(synth)) calls.push(req.method + ' ' + path)
+  if (path === synth && fault === 'republish') {
+    h.simulator.publish(sc.group.namespace, speechKey, { displayName: '同型号新版' })
+    fault = undefined
+  }
   if (path === synth + '/lookup') {
     void text(req)
       .then((body) => {
@@ -224,7 +228,9 @@ test('IC-010 本人确认后合成，正文、指令和音色分离，归档可�
   assert.deepEqual(calls.slice(start), ['POST ' + synth])
   const sent = record(h.simulator.requests.filter((r) => r.path === synth).at(-1)?.body)
   assert.deepEqual(sent.synthesis, { text: prompt, voice, rate: 1 })
+  assert.equal(sent.contractVersion, '0.5.1')
   assert.deepEqual(sent.model, {
+    expectedModel,
     purpose: 'speech.synthesize',
     profileKey: speechKey,
     parameters: { instructions },
@@ -300,6 +306,8 @@ for (const mode of ['pending', 'lost'] as const) {
     assert.equal(taskId, id)
     const sent = record(h.simulator.requests.filter((r) => r.path === synth).at(-1)?.body)
     assert.ok(typeof sent.idempotencyKey === 'string' && sent.idempotencyKey.length > 0)
+    assert.equal(lookup.contractVersion, '0.5.1')
+    assert.deepEqual(record(lookup.model).expectedModel, expectedModel)
     for (const key of ['idempotencyKey', 'model', 'synthesis']) assert.deepEqual(lookup[key], sent[key])
     await checkArchive(artifact, media)
     assert.deepEqual(calls.slice(start), [
@@ -309,3 +317,24 @@ for (const mode of ['pending', 'lost'] as const) {
     ])
   })
 }
+
+test('IC-010 审批后送达合成端前同型号热发布，拒绝换版且不落音频、持有或变更', async (t) => {
+  const media = seed('republish')
+  const p = await propose('voice-republish')
+  const start = calls.length
+  fault = 'republish'
+  t.after(() => {
+    fault = undefined
+  })
+  const denied = await p.decide()
+  assert.equal(denied.status, 200, denied.text)
+  const failure = record(record(denied.body).result)
+  assert.equal(failure.status, 'failed')
+  assert.equal(failure.code, 'MODEL_CONFIG_CHANGED')
+  assert.deepEqual(failure.artifacts, [])
+  assert.deepEqual((await p.decide()).body, denied.body)
+  assert.equal((await p.decide({ expectedModel: { ...expectedModel, configVersion: 2 } })).status, 400)
+  assert.deepEqual(calls.slice(start), ['POST ' + synth])
+  assert.deepEqual(h.platform?.activeHolds(media.versionId), [])
+  assert.deepEqual(await listChanges(h, sc, p.id), [])
+})

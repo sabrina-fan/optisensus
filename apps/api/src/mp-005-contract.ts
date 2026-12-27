@@ -157,7 +157,7 @@ export function parseCapabilitiesQuery(query: unknown): ModelCapabilitiesQuery |
 
 const INVOCATION_KEYS = ['purpose', 'profileKey', 'idempotencyKey', 'parameters', 'input'] as const
 
-function parseExpectedModel(value: unknown) {
+export function parseExpectedModel(value: unknown) {
   if (!isRecord(value) || !hasExactKeys(value, ['modelId', 'configVersion'])) return undefined
   const { modelId, configVersion } = value
   if (!matchesPattern(modelId, MP005_PATTERNS.modelId)) return undefined

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { BudgetWorkspace } from './budget-policy.js'
 import type { BusinessModels } from '@optisensus/database'
 import type { TaskScope } from './task-records.js'
@@ -147,14 +148,9 @@ export async function updateCallAttempts(
   attemptId: string,
   action: 'submit' | 'reject',
 ): Promise<boolean> {
-  const pending = sharedAttempts(rows)
+  const pending = await unboundAttempts(client, rows)
   if (!pending) return false
   if (action === 'reject' && !pending.includes(attemptId)) return false
-  const review = await client.ledgerEntry.findFirst({
-    where: { taskId: rows[0]!.taskId, kind: 'review' },
-    select: { id: true },
-  })
-  if (review) return false
   const next = action === 'submit' ? [...pending, attemptId] : pending.filter((id) => id !== attemptId)
   for (const row of rows) {
     await client.budgetReservation.updateMany({
@@ -166,14 +162,15 @@ export async function updateCallAttempts(
 }
 
 // 同一预留的所有计量项必须一致，缺失或部分写入时不能推断整单被拒。
-function sharedAttempts(rows: readonly BudgetReservationRecord[]) {
+export async function unboundAttempts(client: BusinessModels, rows: readonly BudgetReservationRecord[]) {
   const pending = rows[0]?.metadata?.pendingSubmissions
   if (!isAttemptList(pending) || rows.some(hasReceipt)) return
-  for (const row of rows) {
-    const ids = row.metadata?.pendingSubmissions
-    if (!isAttemptList(ids) || ids.length !== pending.length || ids.some((id, i) => id !== pending[i])) return
-  }
-  return pending
+  if (!rows.every((row) => isDeepStrictEqual(row.metadata?.pendingSubmissions, pending))) return
+  const review = await client.ledgerEntry.findFirst({
+    where: { taskId: rows[0]!.taskId, kind: 'review' },
+    select: { id: true },
+  })
+  return review ? undefined : pending
 }
 
 function hasReceipt(row: BudgetReservationRecord) {

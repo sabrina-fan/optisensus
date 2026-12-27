@@ -2,6 +2,7 @@ import { AccessError, accessFail } from './access-policy.js'
 import type { TaskStore } from './task-store.js'
 import { isDeepStrictEqual } from 'node:util'
 import type { BudgetReservationRecord } from './budget-records.js'
+import { matchesSynthesisReceipt, type SpeechSynthesisView } from './mp-006-synthesis-views.js'
 import type { SpeechSynthesisRequest } from './mp-006-contract.js'
 import { callTaskIdOf, groupHandle } from './budgeted-call-reconcile.js'
 import type { BudgetedCallHandle, BudgetedCallScope, UsageDetailReader } from './budgeted-call-types.ts'
@@ -31,11 +32,32 @@ export type SpeechObservation = {
 
 type SpeechStore = Pick<TaskCallBudgetStore, 'bindSpeechOrder' | 'claimSpeechUsage' | 'markBudgetReview'>
 
+// 锁版合成有两种同码失败。已取得模型号、计量或产物的那种仍须按真实账单核对。
+function rejectedBeforeAdmission(view: SpeechSynthesisView) {
+  return (
+    view.status === 'failed' &&
+    view.completedAt !== null &&
+    view.error?.code === 'MODEL_CONFIG_CHANGED' &&
+    view.error.retryable === false &&
+    view.metering.characters === Array.from(view.text).length &&
+    [view.modelInvocationId, view.usageId, view.audio, view.metering.providerCharacters].every(
+      (value) => value === null,
+    )
+  )
+}
+
+function synthesisRejection({ submitted, replay, view }: SpeechObservation) {
+  const userId = submitted?.userId ?? replay?.userId
+  if (!userId || !('synthesisId' in view) || !view.expectedModel || !rejectedBeforeAdmission(view)) return {}
+  return { rejection: { model: view.expectedModel.modelId, userId } }
+}
+
 async function originalOrder(store: SpeechStore, input: SpeechObservation) {
   const { scope, submitted, requestedId, view } = input
   const { id, kind } = subject(view)
   if (submitted?.active === false || (requestedId !== undefined && requestedId !== id)) return
   const rows = await store.bindSpeechOrder({
+    ...synthesisRejection(input),
     scope,
     orderKey: `${kind}:${id}`,
     purpose: view.purpose,
@@ -134,14 +156,6 @@ export async function prepareSpeechSettlement(store: SpeechStore, input: SpeechO
 
 export type SpeechReplayInput = Parameters<SpeechGatewayApi['lookupAnalysis']>[1] | SpeechSynthesisRequest
 
-function matchesContent(input: SpeechReplayInput, view: SpeechResult) {
-  if ('synthesis' in input) {
-    const { text, voice, rate = 1 } = input.synthesis
-    return 'synthesisId' in view && view.text === text && view.voice === voice && view.rate === rate
-  }
-  return matchesAudio(input, view)
-}
-
 function matchesAudio(input: Parameters<SpeechGatewayApi['lookupAnalysis']>[1], view: SpeechResult) {
   const { objectVersion, sha256, byteSize } = input.source.readGrant
   if (!('source' in view) || !isDeepStrictEqual(view.source, { objectVersion, sha256, byteSize }))
@@ -163,11 +177,12 @@ function matchesAudio(input: Parameters<SpeechGatewayApi['lookupAnalysis']>[1], 
 }
 
 function matchesSpeechReceipt(input: SpeechReplayInput, view: SpeechResult) {
+  if ('synthesis' in input) return 'synthesisId' in view && matchesSynthesisReceipt(input, view)
   return (
     view.purpose === input.model.purpose &&
     view.profileKey === input.model.profileKey &&
     isDeepStrictEqual(view.parameters, input.model.parameters) &&
-    matchesContent(input, view)
+    matchesAudio(input, view)
   )
 }
 

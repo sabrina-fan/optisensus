@@ -1,5 +1,5 @@
 import {
-  MP006_CONTRACT,
+  MP006_UNPINNED_VERSION,
   MP006_PATTERNS,
   hasExactKeys,
   isRecord,
@@ -377,7 +377,7 @@ function parseAnalysis(value: unknown): SpeechAnalysisView | undefined {
   return defined(fields) ? fields : undefined
 }
 export function parseAnalysisResponse(payload: unknown): SpeechAnalysisView | undefined {
-  if (!isRecord(payload) || payload.contractVersion !== MP006_CONTRACT.version) return undefined
+  if (!isRecord(payload) || payload.contractVersion !== MP006_UNPINNED_VERSION) return undefined
   const traceId = matches(payload.traceId, MP006_PATTERNS.traceId)
   if (traceId === undefined) return undefined
   return parseAnalysis(payload.analysis)

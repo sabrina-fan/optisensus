@@ -190,5 +190,9 @@ export function validSynthesis(): Record<string, unknown> {
 }
 
 export function synthesisResponseWith(synthesis: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.5.0', traceId: 'trace-boundary-1', synthesis }
+  return {
+    contractVersion: Object.hasOwn(synthesis, 'expectedModel') ? '0.5.1' : '0.5.0',
+    traceId: 'trace-boundary-1',
+    synthesis,
+  }
 }

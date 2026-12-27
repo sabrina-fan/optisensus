@@ -246,9 +246,9 @@ type SpeechRouteInput = {
 
 async function routeSynthesis(ctx: SpeechRouteInput): Promise<boolean> {
   const { state, request, response, url, record, method } = ctx
-  if (url.pathname === '/v1/speech/syntheses') {
+  if (url.pathname === '/v1/speech/syntheses' || url.pathname === '/v1/speech/syntheses/lookup') {
     requireMethod(method, 'POST')
-    await handleSynthesisSubmit(state, request, response, record)
+    await handleSynthesisSubmit(state, request, response, record, url.pathname.endsWith('/lookup'))
     return true
   }
   const synthesis = /^\/v1\/speech\/syntheses\/([^/]+)$/u.exec(url.pathname)

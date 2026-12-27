@@ -91,7 +91,12 @@ export type SpeechGatewayApi = {
     input: SpeechSynthesisRequest,
     traceId: string,
   ): Promise<SpeechSynthesisView>
-  getSynthesis(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechSynthesisView>
+  getSynthesis(
+    caller: SpeechGatewayCaller,
+    id: string,
+    traceId: string,
+    expected?: SpeechSynthesisRequest,
+  ): Promise<SpeechSynthesisView>
 }
 
 export function speechTerminal(status: string): boolean {

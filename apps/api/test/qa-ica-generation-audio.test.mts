@@ -91,9 +91,16 @@ test('IC-010 合成预检拒绝越权音色、未声明或超限参数及媒体�
   }
 })
 
+const expectedModel = { modelId: profile.modelId, configVersion: profile.configVersion }
 function parseReceipt() {
   const view = parseSynthesisResponse(
-    synthesisResponseWith({ ...validSynthesis(), text: prompt, rate: 1, parameters: { instructions } }),
+    synthesisResponseWith({
+      ...validSynthesis(),
+      expectedModel,
+      text: prompt,
+      rate: 1,
+      parameters: { instructions },
+    }),
   )
   assert.ok(view)
   return view
@@ -135,6 +142,7 @@ test('IC-010 仅确认后按项目和本人送单，恢复时查原单，回执�
     purpose: 'speech.synthesize',
     profileKey: 'synthesis-default',
     parameters: { instructions },
+    expectedModel,
   }
   const request = { idempotencyKey: 'audio-1', synthesis: { text: prompt, voice, rate: 1 }, model }
   assert.deepEqual(sends, [{ actor: caller, request }])
