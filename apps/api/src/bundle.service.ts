@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { isIdentifier, type AccessResult } from './access-policy.ts'
 import { IdentityService } from './identity.service.ts'
-import { WorkbenchAccessService } from './workbench-access.service.ts'
+import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.ts'
 import { ImportsDatabaseService } from './imports-database.service.ts'
 import type { ImportsRoute } from './imports.service.ts'
 import {
@@ -30,6 +30,12 @@ export class BundleService {
     @Inject(WorkbenchAccessService) private readonly access: WorkbenchAccessService,
     @Inject(ImportsDatabaseService) private readonly database: ImportsDatabaseService,
   ) {}
+
+  async sharedCyStyles(scope: AuthorizedWorkbenchScope, sourceKey?: string) {
+    if (scope.workbench !== 'cy' || !this.identity.accessDatabaseUrls().importsUrl) return []
+    const { bundles } = await this.database.store()
+    return bundles.sharedCyStyles(scope, sourceKey)
+  }
 
   private async inspect(release: string) {
     const manifest = await readBundle(release)

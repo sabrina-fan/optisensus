@@ -53,6 +53,7 @@ export class BookStudioRuntime {
   readonly bookAssets: BookAssetGateway
   readonly studioView: BookStudioViewService
   readonly assets: AssetDatabaseService
+  readonly bundles: import('./bundle.service.js').BundleService
   readonly gallery: GalleryDatabaseService
   readonly referenceMedia: ReferencePlatformService
   readonly gateway: PlatformGatewayService
@@ -70,6 +71,7 @@ export class BookStudioRuntime {
       | 'studioView'
       | 'assets'
       | 'gallery'
+      | 'bundles'
       | 'referenceMedia'
       | 'gateway'
       | 'access'
@@ -85,6 +87,7 @@ export class BookStudioRuntime {
     this.studioView = services.studioView
     this.assets = services.assets
     this.gallery = services.gallery
+    this.bundles = services.bundles
     this.referenceMedia = services.referenceMedia
     this.gateway = services.gateway
     this.selections = services.selections

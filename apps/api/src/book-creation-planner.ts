@@ -73,6 +73,16 @@ export type PlanOverrides = {
   extraBatchUsed?: readonly string[]
 }
 
+async function selectionStyles(
+  ctx: CreationContext,
+  mode: CreationRequest['mode'],
+  cached: PlanOverrides['styles'],
+) {
+  if (mode === 'free' || mode === 'follow') return {}
+  const catalog = cached ?? (await creationCatalogStyles(ctx.runtime, ctx.scope))
+  return { styles: mode === 'pick' ? catalog.styles : catalog.automatic }
+}
+
 export async function planForRequest(
   ctx: CreationContext,
   draftId: string,
@@ -83,11 +93,8 @@ export async function planForRequest(
   const draft = ctx.loaded.state.drafts[index]!
   const runs = overrides.runs ?? (await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId))
   const source = sourceOf(ctx, request)
-  const usesCatalog = request.mode !== 'free' && request.mode !== 'follow'
   const plan = resolveCreationPlan({
-    ...(usesCatalog
-      ? { styles: overrides.styles ?? (await creationCatalogStyles(ctx.runtime, ctx.scope)) }
-      : {}),
+    ...(await selectionStyles(ctx, request.mode, overrides.styles)),
     request,
     seedSource: seedSourceOf(ctx.bookId, draft.id, request),
     history: [...historyOfRuns(runs), ...(overrides.extraHistory ?? [])],

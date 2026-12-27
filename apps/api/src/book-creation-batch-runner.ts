@@ -1,3 +1,4 @@
+import { requirePlannedStyle } from './book-creation-catalog.js'
 import { withBatchLease } from './book-creation-batch-lease.js'
 import type { LoadedStudio } from './book-studio-runtime.js'
 import { randomHexId } from './books/studio.js'
@@ -254,6 +255,7 @@ async function runNonFree(
     const request = normalizeCreationRequest({ ...item.request })
     const loaded = await base.runtime.loaded(base.store, base.scope, base.bookId)
     await findBatchOrThrow(base, base.batchId)
+    await requirePlannedStyle(base.runtime, base.scope, plan)
     const executed = await executeNonFreeCreation({ ...base, loaded }, item.draftId, request, 'batch', {
       plan,
       runId,

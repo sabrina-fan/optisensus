@@ -19,12 +19,16 @@ import {
   planCreationFor,
   seedFreeProfiles,
 } from './support/book-studio-creation-http-support.mts'
+import { bundleFixture } from './support/bundle-fixtures.mts'
+import { verifyBookBundles } from './support/book-creation-bundles.mts'
 
+const bundles = bundleFixture()
+after(bundles.close)
 let harness: BookStudioApiHarness
 let ctx: FlowContext
 
 before(async () => {
-  harness = await startBookStudioApiHarness()
+  harness = await startBookStudioApiHarness({ apiEnv: { OPTISENSUS_BUNDLE_ROOT: bundles.root } })
   ctx = harness.ctx
 })
 
@@ -321,4 +325,8 @@ test('CY-012 授权图鉴风格可指定、随机和匹配，排除特效及失�
   assert.equal((await retireTemplate(ctx, group, active.templateId, 1)).status, 200)
   assert.equal((await read()).styles.length, 34)
   assertError(await planCreation(ctx, group, book.id, draft.id, request), 400, 'BOOK_CREATION_STYLE_INVALID')
+})
+
+test('CY-012/CY-015 共享随包按来源进入一键和批量，隔离私有，拒绝下架后的冻结重试', async () => {
+  await verifyBookBundles(harness, bundles)
 })

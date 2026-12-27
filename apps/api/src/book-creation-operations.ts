@@ -85,7 +85,7 @@ export async function creationCatalogOperation(
     const runs = await store.listRuns(bookScopeOf(scope), bookId)
     const { sources, unavailableSources } = catalogSources(loaded.state.drafts)
     const models = await freeModelsCatalog(runtime, scope)
-    const styles = await creationCatalogStyles(runtime, scope)
+    const { styles } = await creationCatalogStyles(runtime, scope)
     return {
       status: 200,
       body: {
