@@ -1,4 +1,4 @@
-import { taskCommittedAmount } from './budget-estimate.js'
+import { taskBudgetUsed } from './budget-estimate.js'
 import { loadBudgetDetail } from './budget-ops-helpers.js'
 import { pushBlocker } from './generation-remake-blockers.js'
 import type { RemakeBlockerView, RemakeCostView } from './generation-remake-types.js'
@@ -12,7 +12,7 @@ function budgetFigures(
   task: JmTaskRecord,
   additional: number | null,
 ): Pick<RemakeCostView, 'committedAmount' | 'remainingBefore' | 'remainingAfter' | 'shortfall'> {
-  const committedAmount = taskCommittedAmount(task.budgetRequests)
+  const committedAmount = taskBudgetUsed(task)
   const remainingBefore = task.budget - committedAmount
   if (additional === null) {
     return { committedAmount, remainingBefore, remainingAfter: null, shortfall: 0 }
@@ -68,9 +68,12 @@ function pushBudgetBlockers(
     return
   }
   const additional = cost.additionalEstimatedAmount
-  if (cost.committedAmount + additional > cost.taskBudget) {
-    const gap = cost.committedAmount + additional - cost.taskBudget
-    pushBlocker(blockers, 'JM_TASK_BUDGET_EXCEEDED', `任务预算不足（差额 ${gap}），已暂停下一次付费提交`)
+  if (cost.shortfall > 0) {
+    pushBlocker(
+      blockers,
+      'JM_TASK_BUDGET_EXCEEDED',
+      `任务预算不足（差额 ${cost.shortfall}），已暂停下一次付费提交`,
+    )
   }
   if (!accountExists) {
     pushBlocker(blockers, 'JM_BUDGET_ACCOUNT_MISSING', '当前用户尚未配置平台预算账户，已暂停下一次付费提交')

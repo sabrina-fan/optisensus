@@ -222,3 +222,18 @@ export async function readGenerationRecord(
     await client.$disconnect().catch(() => undefined)
   }
 }
+
+export async function setLegacyTaskSpent(
+  env: ApiHttpTestEnvironment,
+  taskId: string,
+  spent: number,
+): Promise<void> {
+  const jmUrl = env.space.runtimeEnv.OPTISENSUS_JM_DATABASE_URL
+  assert.ok(jmUrl, '测试环境缺少 JM 数据库连接')
+  const client = (await connectGeneratedClient('business', jmUrl)) as unknown as RawJmDb
+  try {
+    await client.jmTask.update({ where: { id: taskId }, data: { spent } })
+  } finally {
+    await client.$disconnect().catch(() => undefined)
+  }
+}
