@@ -1,9 +1,10 @@
+import { sendUploadPart } from './upload-part.ts'
 import { partBoundsOf, totalPartCount } from './upload-stream.ts'
 
 export type UploadPartTicket = {
   partSizeBytes: number
   partCount: number
-  uploadGrant: { url: string; method: string }
+  uploadGrant: { url: string; method: string; expiresAt?: string }
   contentType: string
 }
 
@@ -16,7 +17,6 @@ export async function uploadParts(
   if (totalPartCount(byteSize, ticket.partSizeBytes) !== ticket.partCount) {
     throw new Error(`${label}上传会话异常`)
   }
-  const separator = ticket.uploadGrant.url.includes('?') ? '&' : '?'
   for (let index = 0; index < ticket.partCount; index += 1) {
     const partNumber = index + 1
     const bounds = partBoundsOf(byteSize, ticket.partSizeBytes, partNumber)
@@ -25,12 +25,6 @@ export async function uploadParts(
       source instanceof Blob
         ? source.slice(bounds.start, bounds.end)
         : source.subarray(bounds.start, bounds.end)
-    const response = await fetch(`${ticket.uploadGrant.url}${separator}partNumber=${partNumber}`, {
-      method: ticket.uploadGrant.method,
-      headers: { 'Content-Type': ticket.contentType },
-      body: chunk as unknown as BodyInit,
-    })
-    if (!response.ok) throw new Error(`${label}分片 ${partNumber} 上传失败`)
-    await response.body?.cancel().catch(() => undefined)
+    await sendUploadPart(ticket.uploadGrant, partNumber, ticket.contentType, chunk)
   }
 }

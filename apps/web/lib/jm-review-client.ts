@@ -1,5 +1,7 @@
+import { UploadPartError } from './upload-grant.ts'
+import { uploadJmParts } from './jm-upload-part.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
-import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
+import { sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import { parseErrorEnvelope } from './model-settings-envelopes.ts'
 import { parseReadGrantEnvelope, parseUploadTicketEnvelope } from './jm-transcription-parse.ts'
 import { parseSegmentReviewStartEnvelope, parseSegmentReviewsEnvelope } from './jm-review-parse.ts'
@@ -24,7 +26,8 @@ class JmReviewClientError extends Error {
 }
 
 export function reviewErrorInfo(error: unknown): { code: string | null; message: string } {
-  if (error instanceof JmReviewClientError) return { code: error.code, message: error.message }
+  if (error instanceof JmReviewClientError || error instanceof UploadPartError)
+    return { code: error.code, message: error.message }
   if (error instanceof Error && error.message.length > 0) return { code: null, message: error.message }
   return { code: null, message: '请求失败，请稍后重试' }
 }
@@ -52,16 +55,6 @@ function requestInit(method: string, body?: unknown): RequestInit {
     credentials: 'same-origin',
     signal: AbortSignal.timeout(60_000),
   }
-}
-
-async function errorFromResponse(response: Response, fallback: string): Promise<JmReviewClientError> {
-  const payload = await readJsonRecord(response)
-  const parsed = parseErrorEnvelope(payload)
-  return new JmReviewClientError(
-    parsed?.code ?? 'JM_SEGMENT_REVIEW_REQUEST_FAILED',
-    safeErrorMessage(payload, fallback),
-    response.status,
-  )
 }
 
 async function send(
@@ -128,68 +121,6 @@ async function renewUpload(
   )
 }
 
-async function putPart(
-  grantUrl: string,
-  method: string,
-  partNumber: number,
-  contentType: string,
-  part: Blob,
-): Promise<Response | undefined> {
-  const separator = grantUrl.includes('?') ? '&' : '?'
-  try {
-    return await fetch(`${grantUrl}${separator}partNumber=${partNumber}`, {
-      method,
-      headers: { 'Content-Type': contentType },
-      body: part as unknown as BodyInit,
-      credentials: 'omit',
-      signal: AbortSignal.timeout(60_000),
-    })
-  } catch {
-    return undefined
-  }
-}
-
-type TicketContext = {
-  workspaceId: string
-  projectId: string
-  taskId: string
-  index: number
-  ticket: JmSegmentUploadTicket
-  file: File
-  contentType: string
-}
-
-async function uploadOnePart(
-  context: TicketContext,
-  grant: { url: string; method: string },
-  partNumber: number,
-): Promise<void> {
-  const bounds = partBoundsOf(context.file.size, context.ticket.partSizeBytes, partNumber)
-  if (bounds === undefined) {
-    throw new JmReviewClientError('JM_SEGMENT_REVIEW_RESPONSE_INVALID', '片段视频上传会话响应异常', 0)
-  }
-  const part = context.file.slice(bounds.start, bounds.end)
-  let response = await putPart(grant.url, grant.method, partNumber, context.contentType, part)
-  if (response !== undefined && (response.status === 401 || response.status === 403)) {
-    await response.body?.cancel().catch(() => undefined)
-    const renewed = await renewUpload(
-      context.workspaceId,
-      context.projectId,
-      context.taskId,
-      context.index,
-      context.ticket.uploadId,
-    )
-    grant.url = renewed.uploadGrant.url
-    grant.method = renewed.uploadGrant.method
-    response = await putPart(grant.url, grant.method, partNumber, context.contentType, part)
-  }
-  if (response === undefined) {
-    throw new JmReviewClientError('JM_SEGMENT_UPLOAD_INTERRUPTED', '片段视频上传中断，请重试', 0)
-  }
-  if (!response.ok) throw await errorFromResponse(response, '片段视频分片上传失败，请重试')
-  await response.body?.cancel().catch(() => undefined)
-}
-
 export async function fetchSegmentReviews(
   workspaceId: string,
   projectId: string,
@@ -233,23 +164,12 @@ export async function uploadSegmentClip(upload: JmSegmentClipUpload): Promise<Jm
   } catch {
     throw new JmReviewClientError('JM_SEGMENT_READ_FAILED', '读取片段视频失败，请重新选择', 0)
   }
-  const grant = { ...ticket.uploadGrant }
-  for (let partNumber = 1; partNumber <= ticket.partCount; partNumber += 1) {
-    await uploadOnePart(
-      {
-        workspaceId,
-        projectId,
-        taskId,
-        index,
-        ticket,
-        file,
-        contentType: prepared.contentType,
-      },
-      grant,
-      partNumber,
-    )
-    onProgress?.(partNumber, ticket.partCount)
-  }
+  await uploadJmParts(
+    file,
+    ticket,
+    () => renewUpload(workspaceId, projectId, taskId, index, ticket.uploadId),
+    onProgress,
+  )
   return request(
     `${base}/${encodeURIComponent(ticket.uploadId)}/complete`,
     'POST',

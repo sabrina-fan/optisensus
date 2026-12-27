@@ -1,3 +1,4 @@
+import type { PartGrant } from './upload-grant.ts'
 import type { FrameMapping, FrameMediaTime, StudioProbeTiming } from './frame-studio-rational.ts'
 
 export type StudioClientError = {
@@ -5,6 +6,7 @@ export type StudioClientError = {
   readonly code?: string
   readonly message: string
   readonly network: boolean
+  readonly retryable?: boolean
 }
 
 export type StudioResult<T> =
@@ -12,6 +14,7 @@ export type StudioResult<T> =
   | { readonly ok: false; readonly error: StudioClientError }
 
 export type StudioUpload = {
+  readonly direct?: PartGrant
   readonly uploadId: string
   readonly status: string
   readonly fileName: string

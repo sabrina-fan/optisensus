@@ -1,3 +1,4 @@
+import { directGrant, uploadFailure } from './upload-grant.ts'
 import { resolveBusinessApiBase } from './api-base.ts'
 import { jsonError, sameOriginRequest } from './identity-proxy.ts'
 import { binaryHeaders, binaryStatusOk } from './frame-jobs-binary.ts'
@@ -112,7 +113,9 @@ function stripUploadGrant(text: string): string | undefined {
     const upload = parsed.upload
     if (!isRecord(upload)) return text
     const clone = { ...upload }
-    delete clone.uploadGrant
+    const grant = clone.uploadGrant
+    if (!isRecord(grant) || typeof grant.url !== 'string') return undefined
+    if (!directGrant({ ...grant, url: grant.url })) delete clone.uploadGrant
     return JSON.stringify({ ...parsed, upload: clone })
   } catch {
     return undefined
@@ -131,6 +134,11 @@ async function proxyJson(upstream: Response, stripGrant = false): Promise<Respon
   if (!validJsonObject(text)) {
     return jsonError(502, 'FRAME_JOB_UPSTREAM_RESPONSE_INVALID', '业务响应异常，请稍后重试')
   }
+  if (stripGrant && !upstream.ok)
+    return Response.json(uploadFailure(upstream.status, JSON.parse(text)), {
+      status: upstream.status,
+      headers: jsonHeaders(),
+    })
   const safeText = stripGrant ? stripUploadGrant(text) : text
   if (safeText === undefined) {
     return jsonError(502, 'FRAME_JOB_UPSTREAM_RESPONSE_INVALID', '业务响应异常，请稍后重试')
@@ -172,7 +180,9 @@ type GrantAttempt =
 function validGrantUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    return (
+      !parsed.searchParams.has('transport') && (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+    )
   } catch {
     return false
   }
@@ -229,7 +239,7 @@ async function grantAttemptFor(input: UploadPartInput): Promise<GrantAttempt> {
   })
   if (!response.ok) {
     if (response.status >= 500) return { kind: 'response', response: unavailableResponse() }
-    return { kind: 'response', response: await proxyJson(response) }
+    return { kind: 'response', response: await proxyJson(response, true) }
   }
   const text = await readBoundedResponseText(response, resolveWebUploadLimits().frameJobsJsonBytes)
   if (text === undefined) return { kind: 'response', response: upstreamError() }
@@ -252,7 +262,10 @@ function uploadUrlOf(grantUrl: string, partNumber: number): string {
 async function uploadErrorResponse(uploaded: Response): Promise<Response> {
   const text = await readBoundedResponseText(uploaded, resolveWebUploadLimits().partResponseBytes)
   if (text === undefined || !validJsonObject(text)) return upstreamError()
-  return new Response(text, { status: uploaded.status, headers: jsonHeaders() })
+  return Response.json(uploadFailure(uploaded.status, JSON.parse(text)), {
+    status: uploaded.status,
+    headers: jsonHeaders(),
+  })
 }
 
 async function pushUploadPart(input: UploadPartInput, grant: UploadGrant): Promise<Response> {
@@ -374,7 +387,7 @@ function methodGate(request: Request, method: string, target: ProxyTarget): Resp
   if (method === 'POST' && !target.allowPost) {
     return jsonError(405, 'FRAME_JOB_METHOD_NOT_ALLOWED', '请求方法不受支持', { Allow: 'GET' })
   }
-  if (method === 'GET' && target.kind === 'part') {
+  if (method === 'GET' && (target.kind === 'part' || target.path.endsWith('/grant'))) {
     return jsonError(405, 'FRAME_JOB_METHOD_NOT_ALLOWED', '请求方法不受支持', { Allow: 'POST' })
   }
   return undefined

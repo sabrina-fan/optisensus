@@ -77,6 +77,7 @@ export function newStudioIntentKey(): string {
 }
 
 export type PendingUploadRecord = {
+  readonly direct?: true
   readonly uploadId: string
   readonly fileName: string
   readonly byteSize: number
@@ -110,6 +111,7 @@ export function readPendingUpload(
       contentType: row.contentType as string,
       sha256: row.sha256 as string,
       createdAt: row.createdAt as string,
+      ...(row.direct === true ? { direct: true } : {}),
     }
   } catch {
     return undefined

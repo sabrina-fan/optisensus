@@ -1,3 +1,5 @@
+import { sendUploadPart } from './upload-part.ts'
+import { UploadPartError } from './upload-grant.ts'
 import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import type {
   StudioAsset,
@@ -135,25 +137,46 @@ export function createStudioUpload(
 export function getStudioUpload(
   base: string,
   uploadId: string,
+  renewDirect = false,
 ): Promise<StudioResult<{ upload: StudioUpload }>> {
   return requestJson(
-    frameJobsPath(base, `/assets/uploads/${encodeURIComponent(uploadId)}`),
-    { method: 'GET', signal: AbortSignal.timeout(15_000) },
+    frameJobsPath(base, `/assets/uploads/${encodeURIComponent(uploadId)}${renewDirect ? '/grant' : ''}`),
+    { method: renewDirect ? 'POST' : 'GET', signal: AbortSignal.timeout(15_000) },
     (payload) => {
       const upload = parseStudioUpload(payload)
-      return upload === undefined ? undefined : { upload }
+      if (!upload || upload.uploadId !== uploadId || (renewDirect && !upload.direct)) return undefined
+      return { upload }
     },
     { fallback: '读取上传会话失败', invalid: '上传会话响应异常' },
   )
 }
 
-export function uploadStudioPart(
+export async function uploadStudioPart(
   base: string,
   uploadId: string,
   partNumber: number,
   bytes: Blob | ArrayBuffer,
   contentType: string,
+  direct?: StudioUpload['direct'],
 ): Promise<StudioResult<{ partNumber: number }>> {
+  if (direct) {
+    try {
+      await sendUploadPart(direct, partNumber, contentType, bytes instanceof Blob ? bytes : new Blob([bytes]))
+      return { ok: true, data: { partNumber } }
+    } catch (error) {
+      if (!(error instanceof UploadPartError)) return { ok: false, error: networkError() }
+      return {
+        ok: false,
+        error: {
+          code: error.code,
+          message: error.message,
+          status: error.status,
+          network: error.status === 0,
+          retryable: error.retryable,
+        },
+      }
+    }
+  }
   return requestJson(
     frameJobsPath(base, `/assets/uploads/${encodeURIComponent(uploadId)}/parts/${partNumber}`),
     {

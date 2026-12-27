@@ -32,7 +32,7 @@ function failureOf(
   return failure
 }
 
-export async function readPayload(response: Response): Promise<Record<string, unknown> | undefined> {
+async function readPayload(response: Response): Promise<Record<string, unknown> | undefined> {
   const raw = await response.text().catch(() => '')
   if (raw.length === 0) return undefined
   try {

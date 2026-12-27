@@ -1,5 +1,7 @@
+import { sendUploadPart } from './upload-part.ts'
+import { UploadPartError, type PartGrant } from './upload-grant.ts'
 import { importReference } from './remake-api.ts'
-import { assetsBasePath, invalidResponse, readPayload, requestJson } from './remake-http.ts'
+import { assetsBasePath, invalidResponse, requestJson } from './remake-http.ts'
 import type { RemakeFailure, RemakeImportOutcome, RemakeResult } from './remake-types.ts'
 import { asRecord, finiteNumber, text } from './remake-values.ts'
 import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
@@ -8,7 +10,7 @@ type UploadTicket = {
   uploadId: string
   partSizeBytes: number
   partCount: number
-  grantUrl: string
+  grant: PartGrant
 }
 
 type PreparedReferenceFile = {
@@ -54,7 +56,7 @@ function ticketGrantFields(grant: Record<string, unknown> | undefined) {
   if (grant.method !== 'PUT') return undefined
   const grantUrl = nonEmptyText(grant.url)
   if (grantUrl === undefined) return undefined
-  return { grantUrl }
+  return { grant: { url: grantUrl, method: grant.method, expiresAt: grant.expiresAt } }
 }
 
 function ticketFields(payload: Record<string, unknown>): UploadTicket | undefined {
@@ -74,21 +76,6 @@ function parseUploadTicket(payload: Record<string, unknown>, status: number): Re
   return { ok: true, status, value: fields }
 }
 
-function uploadStageFailure(
-  status: number,
-  payload: Record<string, unknown> | undefined,
-  fallback: string,
-): RemakeResult<never> {
-  return {
-    ok: false,
-    error: {
-      status,
-      code: text(payload?.code) ?? 'REMAKE_UPLOAD_FAILED',
-      message: text(payload?.message) ?? fallback,
-    },
-  }
-}
-
 async function putUploadParts(
   ticket: UploadTicket,
   file: File,
@@ -101,21 +88,11 @@ async function putUploadParts(
     const bounds = partBoundsOf(file.size, ticket.partSizeBytes, partNumber)
     if (bounds === undefined) return invalidResponse(502)
     const part = file.slice(bounds.start, bounds.end)
-    const separator = ticket.grantUrl.includes('?') ? '&' : '?'
-    let response: Response
     try {
-      response = await fetch(`${ticket.grantUrl}${separator}partNumber=${partNumber}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': contentType },
-        body: part,
-        credentials: 'omit',
-      })
-    } catch {
-      return uploadStageFailure(0, undefined, '参考片分片上传失败，请检查网络后重试')
-    }
-    if (!response.ok) {
-      const payload = await readPayload(response)
-      return uploadStageFailure(response.status, payload, '参考片分片上传失败，请重试')
+      await sendUploadPart(ticket.grant, partNumber, contentType, part)
+    } catch (error) {
+      if (error instanceof UploadPartError) return { ok: false, error }
+      throw error
     }
   }
   return { ok: true, status: 200, value: null }

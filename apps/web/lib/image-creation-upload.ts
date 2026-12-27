@@ -1,6 +1,8 @@
+import { sendUploadPart } from './upload-part.ts'
+import { UploadPartError, type PartGrant } from './upload-grant.ts'
 import { asRecord } from './identity-client.ts'
-import { readImagePayload, requestImageJson, imageCreationProjectBase } from './image-creation-http.ts'
-import { parseImageError, textOf } from './image-creation-parse.ts'
+import { requestImageJson, imageCreationProjectBase } from './image-creation-http.ts'
+import { textOf } from './image-creation-parse.ts'
 import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import type {
   ImageCreationAsset,
@@ -12,7 +14,7 @@ type UploadTicket = {
   uploadId: string
   partSizeBytes: number
   partCount: number
-  grantUrl: string
+  grant: PartGrant
 }
 
 type PreparedImage = {
@@ -51,14 +53,14 @@ async function prepareImage(file: File): Promise<PreparedResult> {
   return { ok: true, value: { file, byteSize: file.size, contentType: file.type, sha256 } }
 }
 
-function parseUploadGrant(value: unknown): { grantUrl: string } | undefined {
+function parseUploadGrant(value: unknown): { grant: PartGrant } | undefined {
   const grant = asRecord(value)
   const grantUrl = textOf(grant?.url)
   if (!grantUrl || grant?.method !== 'PUT') return undefined
-  return { grantUrl }
+  return { grant: { url: grantUrl, method: grant.method, expiresAt: grant.expiresAt } }
 }
 
-function parseUploadCore(value: unknown): Omit<UploadTicket, 'grantUrl'> | undefined {
+function parseUploadCore(value: unknown): Omit<UploadTicket, 'grant'> | undefined {
   const upload = asRecord(value)
   if (!upload) return undefined
   const uploadId = textOf(upload.uploadId)
@@ -75,43 +77,18 @@ function parseTicket(payload: Record<string, unknown>): UploadTicket | undefined
   return core && grant ? { ...core, ...grant } : undefined
 }
 
-async function putPart(
-  ticket: UploadTicket,
-  file: File,
-  contentType: string,
-  part: number,
-): Promise<Response | undefined> {
-  const bounds = partBoundsOf(file.size, ticket.partSizeBytes, part)
-  if (bounds === undefined) return undefined
-  const chunk = file.slice(bounds.start, bounds.end)
-  const separator = ticket.grantUrl.includes('?') ? '&' : '?'
-  try {
-    return await fetch(`${ticket.grantUrl}${separator}partNumber=${part}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': contentType },
-      body: chunk,
-      credentials: 'omit',
-    })
-  } catch {
-    return undefined
-  }
-}
-
 async function putAllParts(ticket: UploadTicket, file: PreparedImage): Promise<UploadResult | null> {
   if (totalPartCount(file.byteSize, ticket.partSizeBytes) !== ticket.partCount) {
     return { ok: false, error: { code: 'IMAGE_RESPONSE_INVALID', message: '上传凭据响应异常' } }
   }
   for (let part = 1; part <= ticket.partCount; part += 1) {
-    const response = await putPart(ticket, file.file, file.contentType, part)
-    if (response === undefined) {
-      return { ok: false, error: { code: 'IMAGE_UPLOAD_NETWORK_ERROR', message: '参考图上传中断，请重试' } }
-    }
-    if (!response.ok) {
-      const payload = await readImagePayload(response)
-      return {
-        ok: false,
-        error: parseImageError(payload, 'IMAGE_UPLOAD_FAILED', '参考图分片上传失败，请重试'),
-      }
+    const bounds = partBoundsOf(file.byteSize, ticket.partSizeBytes, part)
+    if (!bounds) return { ok: false, error: { code: 'IMAGE_RESPONSE_INVALID', message: '上传会话异常' } }
+    try {
+      await sendUploadPart(ticket.grant, part, file.contentType, file.file.slice(bounds.start, bounds.end))
+    } catch (error) {
+      if (error instanceof UploadPartError) return { ok: false, error }
+      throw error
     }
   }
   return null

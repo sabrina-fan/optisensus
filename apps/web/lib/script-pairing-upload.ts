@@ -1,3 +1,5 @@
+import { sendUploadPart } from './upload-part.ts'
+import { type PartGrant } from './upload-grant.ts'
 import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import { ScriptPairingApiError } from './script-pairing-client.ts'
 import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
@@ -8,7 +10,7 @@ type UploadSession = {
   uploadId: string
   partSize: number
   partCount: number
-  grantUrl: string
+  grant: PartGrant
 }
 
 export function scriptPairingAssetsBase(workspaceId: string, projectId: string): string {
@@ -52,28 +54,11 @@ function readUploadSession(payload: JsonRecord): UploadSession {
     throw new ScriptPairingApiError('SCRIPT_PAIRING_RESPONSE_INVALID', '上传会话响应异常', 201)
   }
   const partCount = positiveInteger(upload?.partCount) ?? 0
-  return { uploadId, partSize, partCount, grantUrl }
-}
-
-async function putUploadPart(
-  session: UploadSession,
-  partNumber: number,
-  contentType: string,
-  part: Blob,
-): Promise<void> {
-  const separator = session.grantUrl.includes('?') ? '&' : '?'
-  const uploaded = await fetch(`${session.grantUrl}${separator}partNumber=${partNumber}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': contentType },
-    body: part,
-    credentials: 'omit',
-  }).catch(() => null)
-  if (!uploaded || !uploaded.ok) {
-    throw new ScriptPairingApiError(
-      'SCRIPT_PAIRING_UPLOAD_FAILED',
-      '原片分片上传失败，请重试',
-      uploaded?.status ?? 0,
-    )
+  return {
+    uploadId,
+    partSize,
+    partCount,
+    grant: { url: grantUrl, method: grant?.method, expiresAt: grant?.expiresAt },
   }
 }
 
@@ -86,7 +71,7 @@ async function putUploadParts(session: UploadSession, file: File, contentType: s
     if (bounds === undefined) {
       throw new ScriptPairingApiError('SCRIPT_PAIRING_RESPONSE_INVALID', '上传会话响应异常', 201)
     }
-    await putUploadPart(session, partNumber, contentType, file.slice(bounds.start, bounds.end))
+    await sendUploadPart(session.grant, partNumber, contentType, file.slice(bounds.start, bounds.end))
   }
 }
 

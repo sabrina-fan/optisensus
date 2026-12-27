@@ -1,3 +1,4 @@
+import { directGrant } from './upload-grant.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import type { StudioAsset, StudioAssetVersion, StudioUpload } from './frame-studio-api-types.ts'
 import { missing, numberField, stringOf } from './frame-studio-api-primitives.ts'
@@ -55,9 +56,17 @@ export function parseStudioUpload(payload: unknown): StudioUpload | undefined {
   if (!upload) return undefined
   const fields = uploadFieldsOf(upload)
   if (!fields) return undefined
+  const grant = asRecord(upload.uploadGrant)
+  if (upload.uploadGrant !== undefined && typeof grant?.url !== 'string') return undefined
+  const direct =
+    typeof grant?.url === 'string'
+      ? { url: grant.url, method: grant.method, expiresAt: grant.expiresAt }
+      : undefined
+  if (direct && !directGrant(direct)) return undefined
   const versionId = stringOf(upload.versionId)
   return {
     ...fields,
+    ...(direct ? { direct } : {}),
     uploadedParts: uploadedPartsOf(upload.uploadedParts),
     ...(versionId === undefined ? {} : { versionId }),
   }

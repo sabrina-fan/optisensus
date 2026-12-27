@@ -17,7 +17,7 @@ import {
   type PendingUploadRecord,
   type StudioSourceKind,
 } from '../../../../../../lib/frame-studio-job.ts'
-import { sha256OfBlob, totalPartCount } from '../../../../../../lib/upload-stream.ts'
+import { partBoundsOf, sha256OfBlob, totalPartCount } from '../../../../../../lib/upload-stream.ts'
 import {
   errorText,
   inferredVideoType,
@@ -94,7 +94,14 @@ async function uploadOnePart(
     status: 'uploading',
     message: `上传第 ${partNumber}/${latest.partCount} 片`,
   })
-  const uploaded = await uploadStudioPart(deps.base, latest.uploadId, partNumber, slice, latest.contentType)
+  const uploaded = await uploadStudioPart(
+    deps.base,
+    latest.uploadId,
+    partNumber,
+    slice,
+    latest.contentType,
+    latest.direct,
+  )
   if (!uploaded.ok) {
     const pendingState = failedFlow(
       latest,
@@ -170,6 +177,15 @@ async function completeUploadFlow(
   )
 }
 
+async function verifiedParts(upload: StudioUpload, file: File) {
+  for (const part of upload.uploadedParts) {
+    const range = partBoundsOf(file.size, upload.partSizeBytes, part.partNumber)
+    if (!range || part.byteSize !== range.end - range.start) return false
+    if ((await sha256OfBlob(file.slice(range.start, range.end))) !== part.sha256) return false
+  }
+  return true
+}
+
 async function runUploadAttempt(
   deps: UploadActionDeps,
   upload: StudioUpload,
@@ -177,7 +193,11 @@ async function runUploadAttempt(
   record: PendingUploadRecord,
   resume: boolean,
 ): Promise<void> {
-  if (!uploadPlanValid(upload, file)) {
+  if (
+    !uploadPlanValid(upload, file) ||
+    record.contentType !== upload.contentType ||
+    !(await verifiedParts(upload, file))
+  ) {
     deps.source.setSourceBusy(false)
     deps.notice.setActionError({
       status: 502,
@@ -235,6 +255,7 @@ async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
     byteSize: file.size,
     contentType,
     sha256,
+    ...(upload.direct ? { direct: true } : {}),
     createdAt: new Date().toISOString(),
   }
   writePending(deps, record)
@@ -284,7 +305,7 @@ async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
     })
     return
   }
-  const fetched = await getStudioUpload(deps.base, record.uploadId)
+  const fetched = await getStudioUpload(deps.base, record.uploadId, record.direct)
   if (!fetched.ok) {
     deps.notice.setActionError(fetched.error)
     return

@@ -6,7 +6,7 @@ export type ImageHttpReply =
   | { ok: true; status: number; payload: Record<string, unknown> }
   | { ok: false; kind: 'rejected' | 'uncertain'; error: ImageCreationError; status?: number }
 
-export async function readImagePayload(response: Response): Promise<Record<string, unknown> | undefined> {
+async function readImagePayload(response: Response): Promise<Record<string, unknown> | undefined> {
   const raw = await response.text().catch(() => '')
   if (raw.length === 0) return undefined
   try {

@@ -132,10 +132,11 @@ function uploadRoute(rest: readonly string[]): StudioRoute | undefined {
     }
   }
   if (rest.length === 4) {
-    if (fourth !== 'complete') return undefined
+    if (fourth !== 'complete' && fourth !== 'grant') return undefined
     return {
       kind: 'json',
-      suffix: `/assets/uploads/${encodeURIComponent(third)}/complete`,
+      suffix: `/assets/uploads/${encodeURIComponent(third)}/${fourth}`,
+      stripUploadGrant: fourth === 'grant',
       allowPost: true,
       atProject: true,
     }

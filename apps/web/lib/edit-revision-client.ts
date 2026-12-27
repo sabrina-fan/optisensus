@@ -1,3 +1,5 @@
+import { sendUploadPart } from './upload-part.ts'
+import { type PartGrant } from './upload-grant.ts'
 import { readJsonRecord, safeErrorMessage } from './identity-client.ts'
 import { partBoundsOf, sha256HexOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import type { ConflictResolution, RevisionWorkspaceData } from './edit-revision-types.ts'
@@ -179,7 +181,7 @@ export type UploadedProjectImage = {
 }
 
 async function uploadImageParts(
-  upload: { uploadGrant: { url: string }; partSizeBytes: number; partCount: number },
+  upload: { uploadGrant: PartGrant; partSizeBytes: number; partCount: number },
   source: UploadSource,
   contentType: string,
 ): Promise<void> {
@@ -197,15 +199,7 @@ async function uploadImageParts(
       source instanceof Blob
         ? source.slice(bounds.start, bounds.end)
         : source.subarray(bounds.start, bounds.end)
-    const body = chunk instanceof Blob ? chunk : chunk.slice().buffer
-    const sep = upload.uploadGrant.url.includes('?') ? '&' : '?'
-    const putResp = await fetch(`${upload.uploadGrant.url}${sep}partNumber=${partNumber}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': contentType },
-      body,
-    })
-    await putResp.body?.cancel().catch(() => undefined)
-    if (!putResp.ok) throw new EditRevisionApiError('UPLOAD_PUT_FAILED', '分片上传失败', putResp.status)
+    await sendUploadPart(upload.uploadGrant, partNumber, contentType, chunk)
   }
 }
 
@@ -265,7 +259,7 @@ export async function uploadProjectImage(
   }
   const upload = startBody.upload as {
     uploadId: string
-    uploadGrant: { url: string }
+    uploadGrant: PartGrant
     partSizeBytes: number
     partCount: number
   }

@@ -1,5 +1,6 @@
+import { uploadJmParts } from './jm-upload-part.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
-import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
+import { sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import { parseErrorEnvelope } from './model-settings-envelopes.ts'
 import {
   parseBenchmarkCompleteEnvelope,
@@ -59,16 +60,6 @@ function requestInit(method: string, body?: unknown): RequestInit {
     credentials: 'same-origin',
     signal: AbortSignal.timeout(15_000),
   }
-}
-
-async function errorFromResponse(response: Response, fallback: string): Promise<JmTranscriptionClientError> {
-  const payload = await readJsonRecord(response)
-  const parsed = parseErrorEnvelope(payload)
-  return new JmTranscriptionClientError(
-    parsed?.code ?? 'JM_TRANSCRIPTION_REQUEST_FAILED',
-    safeErrorMessage(payload, fallback),
-    response.status,
-  )
 }
 
 async function send(
@@ -158,80 +149,6 @@ async function renewUpload(
   )
 }
 
-async function putPart(
-  grantUrl: string,
-  method: string,
-  partNumber: number,
-  contentType: string,
-  part: Blob,
-): Promise<Response | undefined> {
-  const separator = grantUrl.includes('?') ? '&' : '?'
-  try {
-    return await fetch(`${grantUrl}${separator}partNumber=${partNumber}`, {
-      method,
-      headers: { 'Content-Type': contentType },
-      body: part as unknown as BodyInit,
-      credentials: 'omit',
-      signal: AbortSignal.timeout(60_000),
-    })
-  } catch {
-    return undefined
-  }
-}
-
-type TicketContext = {
-  workspaceId: string
-  projectId: string
-  taskId: string
-  ticket: JmBenchmarkUploadTicket
-  file: File
-  contentType: string
-}
-
-async function uploadOnePart(
-  context: TicketContext,
-  grant: { url: string; method: string },
-  partNumber: number,
-): Promise<void> {
-  const bounds = partBoundsOf(context.file.size, context.ticket.partSizeBytes, partNumber)
-  if (bounds === undefined) {
-    throw new JmTranscriptionClientError('JM_BENCHMARK_RESPONSE_INVALID', '对标视频上传会话响应异常', 0)
-  }
-  const part = context.file.slice(bounds.start, bounds.end)
-  let response = await putPart(grant.url, grant.method, partNumber, context.contentType, part)
-  if (response !== undefined && (response.status === 401 || response.status === 403)) {
-    await response.body?.cancel().catch(() => undefined)
-    const renewed = await renewUpload(
-      context.workspaceId,
-      context.projectId,
-      context.taskId,
-      context.ticket.uploadId,
-    )
-    grant.url = renewed.uploadGrant.url
-    grant.method = renewed.uploadGrant.method
-    response = await putPart(grant.url, grant.method, partNumber, context.contentType, part)
-  }
-  if (response === undefined) {
-    throw new JmTranscriptionClientError('JM_BENCHMARK_UPLOAD_INTERRUPTED', '对标视频上传中断，请重试', 0)
-  }
-  if (!response.ok) throw await errorFromResponse(response, '对标视频分片上传失败，请重试')
-  await response.body?.cancel().catch(() => undefined)
-}
-
-async function uploadParts(
-  context: TicketContext,
-  onProgress?: (completed: number, total: number) => void,
-): Promise<void> {
-  if (totalPartCount(context.file.size, context.ticket.partSizeBytes) !== context.ticket.partCount) {
-    throw new JmTranscriptionClientError('JM_BENCHMARK_RESPONSE_INVALID', '对标视频上传会话响应异常', 0)
-  }
-  const grant = { ...context.ticket.uploadGrant }
-  for (let partNumber = 1; partNumber <= context.ticket.partCount; partNumber += 1) {
-    await uploadOnePart(context, grant, partNumber)
-    onProgress?.(partNumber, context.ticket.partCount)
-  }
-}
-
 export async function uploadBenchmarkFile(
   workspaceId: string,
   projectId: string,
@@ -250,8 +167,10 @@ export async function uploadBenchmarkFile(
   } catch {
     throw new JmTranscriptionClientError('JM_BENCHMARK_READ_FAILED', '读取对标视频失败，请重新选择', 0)
   }
-  await uploadParts(
-    { workspaceId, projectId, taskId, ticket, file, contentType: prepared.contentType },
+  await uploadJmParts(
+    file,
+    ticket,
+    () => renewUpload(workspaceId, projectId, taskId, ticket.uploadId),
     onProgress,
   )
   return request(
