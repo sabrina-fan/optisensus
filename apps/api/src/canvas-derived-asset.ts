@@ -5,6 +5,7 @@ import type { AssetStore } from './asset-store.ts'
 import type { ImportNewAssetInput } from './asset-store-import.ts'
 import { normalizedContentType } from './asset-views.ts'
 import { CanvasError, type CanvasDocument, type CanvasNode, type CanvasProject } from './canvas/index.ts'
+import { resolveFrameSource } from './canvas-frame-request.ts'
 import type { CanvasStore } from './canvas-store.ts'
 import type { PlatformAssetsClient, PlatformVersion } from './platform-assets.client.ts'
 import type { AuthorizedWorkbenchScope } from './workbench-access.service.ts'
@@ -93,7 +94,52 @@ function sourceReference(source: CanvasNode) {
   return { ref, assetId: ref.assetId }
 }
 
-async function verifySource(input: CanvasDerivedAssetInput, source: CanvasNode) {
+function assertFrameVersion(node: CanvasNode, link: { platformVersionId: string; sha256: string }) {
+  if (node.metadata.derivedKind !== 'video-frame') return
+  if (
+    node.metadata.sourceAssetVersionId !== link.platformVersionId ||
+    node.metadata.sourceSha256 !== link.sha256
+  )
+    return unavailable()
+}
+
+async function implicitFrameReference(input: CanvasDerivedAssetInput, source: CanvasNode, node: CanvasNode) {
+  if (node.metadata.derivedKind !== 'video-frame') return unavailable()
+  const {
+    assetStore,
+    canvasId,
+    scope: { workspaceId, ownerNamespace },
+  } = input
+  const { link } = await resolveFrameSource({
+    document: input.document,
+    sourceNodeId: source.id,
+    canvasId,
+    assetStore,
+    workspaceId,
+    ownerNamespace,
+  })
+  assertFrameVersion(node, link)
+  const ref = await assetStore.referenceFor(canvasId, link.assetId, workspaceId, ownerNamespace)
+  if (
+    ref?.state !== 'active' ||
+    ref.versionLinkId !== link.id ||
+    ref.platformVersionId !== link.platformVersionId
+  )
+    return unavailable()
+  return {
+    assetId: link.assetId,
+    referenceId: ref.id,
+    versionId: link.platformVersionId,
+    versionLinkId: link.id,
+  }
+}
+
+async function verifySource(input: CanvasDerivedAssetInput, source: CanvasNode, node: CanvasNode) {
+  if (source.metadata.assetReference === undefined) return implicitFrameReference(input, source, node)
+  return explicitSourceReference(input, source, node)
+}
+
+async function explicitSourceReference(input: CanvasDerivedAssetInput, source: CanvasNode, node: CanvasNode) {
   const { ref, assetId } = sourceReference(source)
   const { workspaceId, ownerNamespace } = input.scope
   const asset = await input.assetStore.assetById(assetId, workspaceId, ownerNamespace)
@@ -103,6 +149,7 @@ async function verifySource(input: CanvasDerivedAssetInput, source: CanvasNode) 
   const link = links.find((item) => item.platformVersionId === id || item.id === id)
   if (!link || link.assetId !== asset.id) return unavailable()
   if (ref.versionLinkId !== undefined && ref.versionLinkId !== link.id) return unavailable()
+  assertFrameVersion(node, link)
   const references = await input.assetStore.referencesForAsset(asset.id, workspaceId, ownerNamespace)
   const active = references.some(
     (r) =>
@@ -215,11 +262,12 @@ export async function saveCanvasDerivedAsset(input: CanvasDerivedAssetInput): Pr
   await validateOutput(input, node)
   const asset = registration(input, node)
   const ref = asset.references[0]!
+  await checkAccess(input)
   await reserve(assetStore, asset)
   try {
     await input.platform.acquireHold(callerOf(input), asset.platformVersionId, ref.holderId)
+    const sourceAssetReference = await verifySource(input, source, node)
     await checkAccess(input)
-    const sourceAssetReference = await verifySource(input, source)
     const active = await assetStore.activatePendingReference({
       workspaceId: asset.workspaceId,
       ownerNamespace: asset.ownerNamespace,
@@ -241,6 +289,7 @@ export async function saveCanvasDerivedAsset(input: CanvasDerivedAssetInput): Pr
     }
     const derived = { ...node, metadata: { ...node.metadata, sourceAssetReference, assetReference } }
     const nodes = [...document.nodes.slice(0, -1), derived]
+    await checkAccess(input)
     return await input.store.saveDocument({
       scope: canvasScope(input),
       projectId: canvasId,
