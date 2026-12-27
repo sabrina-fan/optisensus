@@ -112,32 +112,47 @@ def matches(a: np.ndarray, b: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray,
     return features[keep].reshape(-1, 2), dest[keep].reshape(-1, 2)
 
 
-def silhouette_profiles(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Midpoints of occupied rows and columns, in image coordinates."""
+Profile = tuple[np.ndarray, np.ndarray]
+
+
+def silhouette_profiles(mask: np.ndarray) -> tuple[Profile, Profile]:
+    """Midpoint and foreground support of each row and column."""
     x, y, width, height = cv2.boundingRect(mask)
     region = mask[y : y + height, x : x + width]
 
-    def profile(axis: int, offset: int, start: int) -> np.ndarray:
+    def profile(axis: int, offset: int, start: int) -> Profile:
         first = cv2.reduceArgMax(region, axis).ravel()
         last = cv2.reduceArgMax(region, axis, lastIndex=True).ravel()
-        occupied = cv2.reduce(region, axis, cv2.REDUCE_MAX).ravel() != 0
-        result = np.full(mask.shape[1 - axis], np.nan)
-        result[start : start + len(first)] = np.where(occupied, offset + (first + last) / 2, np.nan)
-        return result
+        mass = cv2.reduce(region, axis, cv2.REDUCE_SUM, dtype=cv2.CV_32S).ravel()
+        centers = np.zeros(mask.shape[1 - axis])
+        support = np.zeros_like(centers)
+        span = slice(start, start + len(first))
+        centers[span] = offset + (first + last) / 2
+        support[span] = mass
+        return centers, support
 
     return profile(1, x, y), profile(0, y, x)
 
 
+def profile_step(previous: Profile, current: Profile) -> float:
+    # A long thin feature can span most scanlines. Weight each midpoint shift
+    # by the smaller foreground mass on that line, excluding newly visible lines.
+    weight = np.minimum(previous[1], current[1])
+    shared = weight > 0
+    if not shared.any():
+        raise ValueError("motion mismatch")
+    shifts = (current[0] - previous[0])[shared]
+    order = np.argsort(shifts)
+    cumulative = np.cumsum(weight[shared][order])
+    half = cumulative[-1] / 2
+    lower = np.searchsorted(cumulative, half)
+    upper = np.searchsorted(cumulative, half, side="right")
+    return float((shifts[order[lower]] + shifts[order[upper]]) / 2)
+
+
 def silhouette_step(previous: np.ndarray, current: np.ndarray) -> np.ndarray:
-    # A thin occluder can pull a global centroid far off course. Measure
-    # translation on shared scanlines, without mixing in newly visible rows.
-    steps = []
-    for a, b in zip(silhouette_profiles(previous), silhouette_profiles(current), strict=True):
-        shared = np.isfinite(a) & np.isfinite(b)
-        if not shared.any():
-            raise ValueError("motion mismatch")
-        steps.append(np.median(b[shared] - a[shared]))
-    return np.array(steps)
+    profiles = zip(silhouette_profiles(previous), silhouette_profiles(current), strict=True)
+    return np.array([profile_step(a, b) for a, b in profiles])
 
 
 def check_motion(mask: np.ndarray, current_mask: np.ndarray, flow: np.ndarray) -> None:

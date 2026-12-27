@@ -8,7 +8,7 @@ import { prepareWork, trackWork } from '../src/depth-video-work.ts'
 
 import { applyDepthToShots } from '../src/remake-plan/controls.ts'
 import { SOURCE_VERSION } from './support/depth-http-fixture-data.mts'
-import { clip, scale, renderRelativeDepth, suspendedClip } from './depth-video-clips.mts'
+import { clip, scale, renderRelativeDepth, riggingClip, suspendedClip } from './depth-video-clips.mts'
 import { digest, workFixture } from './depth-video-work-fixture.mts'
 
 test(
@@ -381,3 +381,24 @@ test(
     }
   },
 )
+
+test('thin rigging can disappear without masking an adjacent depth swap', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'depth-rigging-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const order = Array.from({ length: 24 }, (_, i) => 23 - i)
+  riggingClip(dir, false, order)
+  const config = {
+    cuts: [],
+    calibration: [
+      { frame: 0, near: [110, 180], far: [250, 80] },
+      { frame: 23, near: [64, 180], far: [250, 80] },
+    ],
+  }
+  const timeline = await prepareWork(dir, config)
+  riggingClip(dir, true, order)
+  const { trajectory } = await trackWork(dir, timeline, config, [])
+  assert.equal(trajectory.trackedFrames, 23)
+  assert.ok(trajectory.keys.every((k) => Math.abs(k.dx + (2 * k.frameIndex) / 480) < 0.01))
+  riggingClip(dir, true, order.with(11, 11).with(12, 12))
+  await assert.rejects(trackWork(dir, timeline, config, []), { code: 'DEPTH_FRAME_VALUES_INVALID' })
+})
