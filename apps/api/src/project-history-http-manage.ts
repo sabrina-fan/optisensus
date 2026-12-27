@@ -47,6 +47,7 @@ export function createHistoryReference(
     }
     const holderId = parsed.holderId ?? `history:${record.id}`
     const created = await store.createReference({
+      expectedUpdatedAt: record.updatedAt,
       scope: historyScope,
       historyId: record.id,
       holderId,
@@ -149,24 +150,18 @@ async function purgeOne(
   if (referenceCount > 0) {
     return { ...base, outcome: 'protected', activeReferenceCount: referenceCount, reason: null }
   }
-  try {
-    await deps.platform.releaseOutputHold(deps.platform.callerOf(scope), record.outputVersionId, holdId)
-  } catch (error) {
-    return {
-      ...base,
-      outcome: 'failed',
-      activeReferenceCount: referenceCount,
-      reason: error instanceof Error ? error.message : '释放对象持有失败',
-    }
-  }
-  const purged = await store.markPurged({
+  const result = await store.purgeExpired({
     scope: historyScope,
     historyId: record.id,
+    expectedUpdatedAt: record.updatedAt,
     purgedByUserId: scope.userId,
     purgedAt: now,
+    release: () =>
+      deps.platform.releaseOutputHold(deps.platform.callerOf(scope), record.outputVersionId, holdId),
   })
-  if (!purged) {
-    return { ...base, outcome: 'failed', activeReferenceCount: referenceCount, reason: '历史记录不存在' }
+  if (result !== 'purged') {
+    const reason = result === 'failed' ? '释放对象持有失败' : '历史记录已变更'
+    return { ...base, outcome: 'failed', activeReferenceCount: referenceCount, reason }
   }
   return { ...base, outcome: 'purged', activeReferenceCount: referenceCount, reason: null }
 }
@@ -176,22 +171,41 @@ export function purgeHistory(
   route: ProjectHistoryRoute,
   body: unknown,
 ): Promise<AccessResult> {
-  return deps.context.run(route, 'purge_project_history', true, async (scope) => {
-    const started = Date.now()
-    const parsed = parseHistoryPurgeBody(body)
-    const now = new Date().toISOString()
-    const store = await deps.context.store()
-    const historyScope = historyScopeOf(scope)
-    const due = await store.listDueForPurge(historyScope, now, parsed.limit)
-    const outcomes: ProjectHistoryPurgeOutcome[] = []
-    for (const record of due) outcomes.push(await purgeOne(deps, scope, store, record, now))
-    const purged = outcomes.filter((entry) => entry.outcome === 'purged')
-    const protectedEntries = outcomes.filter((entry) => entry.outcome === 'protected')
-    const failed = outcomes.filter((entry) => entry.outcome === 'failed')
+  return deps.context.run(route, 'purge_project_history', true, (scope) =>
+    runPurge(deps, scope, parseHistoryPurgeBody(body).limit, body),
+  )
+}
+
+const LIST_PURGE_LIMIT = 3
+
+export async function maintainHistoryOnList(deps: HistoryHttpDeps, scope: ProjectHistoryHttpScope) {
+  if (!scope.canWrite) return
+  await runPurge(deps, scope, LIST_PURGE_LIMIT, undefined, scope.userId)
+}
+
+async function runPurge(
+  deps: HistoryHttpDeps,
+  scope: ProjectHistoryHttpScope,
+  limit: number,
+  body: unknown,
+  actorId?: string,
+) {
+  const started = Date.now()
+  const now = new Date().toISOString()
+  const store = await deps.context.store()
+  const historyScope = historyScopeOf(scope)
+  const due = await store.listDueForPurge(historyScope, now, limit, actorId)
+
+  const outcomes: ProjectHistoryPurgeOutcome[] = []
+  for (const record of due) outcomes.push(await purgeOne(deps, scope, store, record, now))
+  const purged = outcomes.filter((entry) => entry.outcome === 'purged')
+  const protectedEntries = outcomes.filter((entry) => entry.outcome === 'protected')
+  const failed = outcomes.filter((entry) => entry.outcome === 'failed')
+  if (actorId === undefined || due.length)
     await auditHistory(deps, scope, {
       action: 'purge_project_history',
       started,
-      resourceId: 'maintenance',
+      resourceId: actorId === undefined ? 'maintenance' : 'history-list',
       body,
       summary: {
         now,
@@ -203,18 +217,17 @@ export function purgeHistory(
         protectedIds: protectedEntries.map((entry) => entry.historyId),
       },
     })
-    return {
-      status: 200,
-      body: {
-        status: 'ok',
-        now,
-        retentionDays: HISTORY_RETENTION_DAYS,
-        examined: due.length,
-        purged,
-        protected: protectedEntries,
-        failed,
-        outcomes,
-      },
-    }
-  })
+  return {
+    status: 200,
+    body: {
+      status: 'ok',
+      now,
+      retentionDays: HISTORY_RETENTION_DAYS,
+      examined: due.length,
+      purged,
+      protected: protectedEntries,
+      failed,
+      outcomes,
+    },
+  }
 }

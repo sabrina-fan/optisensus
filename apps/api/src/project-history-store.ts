@@ -1,5 +1,17 @@
 import { randomUUID } from 'node:crypto'
-import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
+import {
+  connectGeneratedClient,
+  type BusinessTransaction,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
+import { ProjectHistoryError } from './project-history/errors.ts'
+import {
+  checkedScope,
+  dateOfInput,
+  scopeWhere,
+  dueHistory,
+  purgeCandidates,
+} from './project-history-store-filters.ts'
 import {
   historyAccessGrantOf,
   historyCreateData,
@@ -7,7 +19,6 @@ import {
   historyRecordOf,
   historyReferenceCreateData,
   historyReferenceOf,
-  scopeColumns,
 } from './project-history/records.ts'
 import type { ProjectHistoryArchiveStoreInput, ProjectHistoryStore } from './project-history-store-types.ts'
 import type {
@@ -17,29 +28,7 @@ import type {
   ProjectHistoryScope,
 } from './project-history/types.ts'
 
-type Row = Record<string, unknown>
-
 export type { ProjectHistoryStore } from './project-history-store-types.ts'
-
-function checkedScope(scope: ProjectHistoryScope): ProjectHistoryScope {
-  const valid =
-    scope.workbench === 'cy' &&
-    scope.workspaceId.length > 0 &&
-    scope.ownerNamespace.length > 0 &&
-    scope.projectId.length > 0
-  if (!valid) throw new Error('历史数据范围无效')
-  return scope
-}
-
-function scopeWhere(scope: ProjectHistoryScope): Row {
-  return scopeColumns(checkedScope(scope))
-}
-
-function dateOfInput(iso: string): Date {
-  const value = new Date(iso)
-  if (Number.isNaN(value.getTime())) throw new Error('历史时间无效')
-  return value
-}
 
 async function archiveHistory(
   client: ConnectedBusinessClient,
@@ -84,43 +73,54 @@ async function archiveHistory(
   return { record: historyRecordOf(createdRow), created: true }
 }
 
+// 在同一事务内锁住仍有效的版本，防止回收与创建引用或签发链接交错。
+async function lockActiveVersion(
+  tx: BusinessTransaction,
+  scope: ProjectHistoryScope,
+  id: string,
+  version: string,
+) {
+  const updatedAt = dateOfInput(version)
+  const locked = await tx.projectHistoryVersion.updateMany({
+    where: { ...scopeWhere(scope), id, updatedAt, deletedAt: null, purgedAt: null },
+    data: { updatedAt },
+  })
+  return locked.count === 1
+}
+
 async function createReference(
   client: ConnectedBusinessClient,
-  input: {
-    scope: ProjectHistoryScope
-    historyId: string
-    holderId: string
-    createdByUserId: string
-    createdAt: string
-  },
+  input: Parameters<ProjectHistoryStore['createReference']>[0],
 ): Promise<{ record: ProjectHistoryReferenceRecord; created: boolean }> {
   const scope = checkedScope(input.scope)
-  const existing = await client.projectHistoryReference.findFirst({
-    where: { ...scopeWhere(scope), historyId: input.historyId, holderId: input.holderId, state: 'active' },
+  return client.$transaction(async (tx) => {
+    if (!(await lockActiveVersion(tx, scope, input.historyId, input.expectedUpdatedAt))) {
+      throw new ProjectHistoryError(
+        'HISTORY_DELETED_REFERENCE_FORBIDDEN',
+        '该成片已从历史列表删除，请恢复后再使用，或选择其他参考片',
+      )
+    }
+    const existing = await tx.projectHistoryReference.findFirst({
+      where: { ...scopeWhere(scope), historyId: input.historyId, holderId: input.holderId, state: 'active' },
+    })
+    if (existing) return { record: historyReferenceOf(existing), created: false }
+    const row = await tx.projectHistoryReference.create({
+      data: historyReferenceCreateData({
+        id: `phr_${randomUUID()}`,
+        scope,
+        historyId: input.historyId,
+        holderId: input.holderId,
+        createdByUserId: input.createdByUserId,
+        createdAt: dateOfInput(input.createdAt),
+      }),
+    })
+    return { record: historyReferenceOf(row), created: true }
   })
-  if (existing) return { record: historyReferenceOf(existing), created: false }
-  const row = await client.projectHistoryReference.create({
-    data: historyReferenceCreateData({
-      id: `phr_${randomUUID()}`,
-      scope,
-      historyId: input.historyId,
-      holderId: input.holderId,
-      createdByUserId: input.createdByUserId,
-      createdAt: dateOfInput(input.createdAt),
-    }),
-  })
-  return { record: historyReferenceOf(row), created: true }
 }
 
 async function releaseReference(
   client: ConnectedBusinessClient,
-  input: {
-    scope: ProjectHistoryScope
-    historyId: string
-    referenceId: string
-    releasedByUserId: string
-    releasedAt: string
-  },
+  input: Parameters<ProjectHistoryStore['releaseReference']>[0],
 ): Promise<ProjectHistoryReferenceRecord | null> {
   const scope = checkedScope(input.scope)
   const existing = await client.projectHistoryReference.findFirst({
@@ -146,13 +146,7 @@ async function releaseReference(
 
 async function recycleHistory(
   client: ConnectedBusinessClient,
-  input: {
-    scope: ProjectHistoryScope
-    historyId: string
-    deletedByUserId: string
-    deletedAt: string
-    expiresAt: string
-  },
+  input: Parameters<ProjectHistoryStore['recycleHistory']>[0],
 ): Promise<ProjectHistoryRecord | null> {
   const scope = checkedScope(input.scope)
   const updated = await client.$transaction(async (tx) => {
@@ -189,17 +183,18 @@ async function recycleHistory(
 
 async function restoreHistory(
   client: ConnectedBusinessClient,
-  input: {
-    scope: ProjectHistoryScope
-    historyId: string
-    restoredByUserId: string
-    restoredAt: string
-  },
+  input: Parameters<ProjectHistoryStore['restoreHistory']>[0],
 ): Promise<ProjectHistoryRecord | null> {
   const scope = checkedScope(input.scope)
   const at = dateOfInput(input.restoredAt)
   const row = await client.projectHistoryVersion.updateMany({
-    where: { ...scopeWhere(scope), id: input.historyId, deletedAt: { not: null }, purgedAt: null },
+    where: {
+      ...scopeWhere(scope),
+      id: input.historyId,
+      deletedAt: { not: null },
+      expiresAt: { gt: at },
+      purgedAt: null,
+    },
     data: {
       deletedAt: null,
       deletedByUserId: null,
@@ -221,35 +216,39 @@ async function restoreHistory(
   return updated ? historyRecordOf(updated) : null
 }
 
-async function markPurged(
+async function purgeExpired(
   client: ConnectedBusinessClient,
-  input: {
-    scope: ProjectHistoryScope
-    historyId: string
-    purgedByUserId: string
-    purgedAt: string
-  },
-): Promise<ProjectHistoryRecord | null> {
-  const scope = checkedScope(input.scope)
+  input: Parameters<ProjectHistoryStore['purgeExpired']>[0],
+) {
+  const scope = scopeWhere(input.scope)
   const at = dateOfInput(input.purgedAt)
-  const updated = await client.$transaction(async (tx) => {
-    await tx.projectHistoryVersion.updateMany({
-      where: { ...scopeWhere(scope), id: input.historyId, purgedAt: null },
+  return client.$transaction(async (tx) => {
+    // 与恢复、重复清理争用同一行。失败也轮到队尾，避免一条坏记录挡住后续版本。
+    const claimed = await tx.projectHistoryVersion.updateMany({
+      where: {
+        ...dueHistory(input.scope, at),
+        id: input.historyId,
+        updatedAt: dateOfInput(input.expectedUpdatedAt),
+        references: { none: { state: 'active' } },
+      },
+      data: { updatedAt: at },
+    })
+    if (!claimed.count) return 'changed' as const
+    try {
+      await input.release()
+    } catch {
+      return 'failed' as const
+    }
+    await tx.projectHistoryVersion.update({
+      where: { id: input.historyId },
       data: { purgedAt: at, purgedByUserId: input.purgedByUserId, updatedAt: at },
     })
     await tx.projectHistoryAccessGrant.updateMany({
-      where: { ...scopeWhere(scope), historyId: input.historyId, revokedAt: null },
-      data: {
-        revokedAt: at,
-        revokedByUserId: input.purgedByUserId,
-        revokeReason: '到期清理',
-      },
+      where: { ...scope, historyId: input.historyId, revokedAt: null },
+      data: { revokedAt: at, revokedByUserId: input.purgedByUserId, revokeReason: '到期清理' },
     })
-    return tx.projectHistoryVersion.findFirst({
-      where: { ...scopeWhere(scope), id: input.historyId },
-    })
+    return 'purged' as const
   })
-  return updated ? historyRecordOf(updated) : null
 }
 
 async function findHistoryRow(
@@ -327,27 +326,26 @@ async function findReferenceRow(
 
 async function createGrantRow(
   client: ConnectedBusinessClient,
-  input: {
-    scope: ProjectHistoryScope
-    historyId: string
-    purpose: 'preview' | 'download'
-    expiresAt: string
-    createdByUserId: string
-    createdAt: string
-  },
+  input: Parameters<ProjectHistoryStore['createAccessGrant']>[0],
 ): Promise<ProjectHistoryAccessGrantRecord> {
-  const row = await client.projectHistoryAccessGrant.create({
-    data: historyGrantCreateData({
-      id: `pha_${randomUUID()}`,
-      scope: checkedScope(input.scope),
-      historyId: input.historyId,
-      purpose: input.purpose,
-      expiresAt: dateOfInput(input.expiresAt),
-      createdByUserId: input.createdByUserId,
-      createdAt: dateOfInput(input.createdAt),
-    }),
+  const scope = checkedScope(input.scope)
+  return client.$transaction(async (tx) => {
+    if (!(await lockActiveVersion(tx, scope, input.historyId, input.expectedUpdatedAt))) {
+      throw new ProjectHistoryError('HISTORY_ACCESS_RECYCLED', '该成片已移入回收区，请恢复后再访问')
+    }
+    const row = await tx.projectHistoryAccessGrant.create({
+      data: historyGrantCreateData({
+        id: `pha_${randomUUID()}`,
+        scope,
+        historyId: input.historyId,
+        purpose: input.purpose,
+        expiresAt: dateOfInput(input.expiresAt),
+        createdByUserId: input.createdByUserId,
+        createdAt: dateOfInput(input.createdAt),
+      }),
+    })
+    return historyAccessGrantOf(row)
   })
-  return historyAccessGrantOf(row)
 }
 
 async function findGrantRow(
@@ -366,17 +364,10 @@ async function dueForPurgeRows(
   scope: ProjectHistoryScope,
   now: string,
   limit: number,
+  actorId?: string,
 ): Promise<ProjectHistoryRecord[]> {
-  const rows = await client.projectHistoryVersion.findMany({
-    where: {
-      ...scopeWhere(scope),
-      deletedAt: { not: null },
-      purgedAt: null,
-      expiresAt: { lte: dateOfInput(now) },
-    },
-    orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
-    take: limit,
-  })
+  const query = purgeCandidates(scope, dateOfInput(now), limit, actorId)
+  const rows = await client.projectHistoryVersion.findMany(query)
   return rows.map(historyRecordOf)
 }
 
@@ -397,8 +388,8 @@ export async function connectProjectHistoryStore(projectUrl: string): Promise<Pr
     findAccessGrant: (scope, grantId) => findGrantRow(client, scope, grantId),
     recycleHistory: (input) => recycleHistory(client, input),
     restoreHistory: (input) => restoreHistory(client, input),
-    markPurged: (input) => markPurged(client, input),
-    listDueForPurge: (scope, now, limit) => dueForPurgeRows(client, scope, now, limit),
+    purgeExpired: (input) => purgeExpired(client, input),
+    listDueForPurge: (scope, now, limit, actorId) => dueForPurgeRows(client, scope, now, limit, actorId),
     async disconnect() {
       await client.$disconnect()
     },

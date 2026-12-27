@@ -1,3 +1,4 @@
+import { maintainHistoryOnList } from './project-history-http-manage.js'
 import type { AccessResult } from './access-policy.js'
 import type { ProjectHistoryHttpScope, ProjectHistoryRoute } from './project-history-context.service.js'
 import type { ProjectHistoryStore } from './project-history-store.js'
@@ -36,6 +37,7 @@ export function listHistory(
     if (!parsed) throw invalidHistoryInput()
     const store = await deps.context.store()
     const historyScope = historyScopeOf(scope)
+    await maintainHistoryOnList(deps, scope)
     const records = await store.listHistories(historyScope, { deleted: parsed.deleted })
     const counts = await store.countActiveReferencesByHistory(historyScope)
     const now = new Date()
@@ -108,6 +110,7 @@ export function createHistoryAccess(
     const ttl = historyAccessGrantTtlSeconds()
     const created = new Date()
     const grant = await store.createAccessGrant({
+      expectedUpdatedAt: record.updatedAt,
       scope: historyScope,
       historyId: record.id,
       purpose: parsed.purpose,
