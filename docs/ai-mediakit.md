@@ -1,6 +1,6 @@
 # 火山引擎 AI MediaKit 开通指南
 
-无限画布计划共用一把测试 API Key。视频深度捕捉与人声区间检测已用合成样片直连成功，人声背景音分离待核权和实测。已有有效配置时跳过创建和保存。三项能力分别发布和验收，暂不需要开通 fal。
+无限画布的深度捕捉、端点检测与人声分离已在隔离环境通过 MP-005 调用。三项能力共用一把测试密钥。已有有效配置时跳过创建和保存。三项能力分别发布和验收，暂不需要开通 fal。
 
 ## 1　开通服务
 
@@ -38,12 +38,12 @@
 
 ## 3　接入与验收交接
 
-`~/Desktop/tc-agent-runtime/.secrets/platform-mediakit.env` 和上述两个变量仅用于交接。中台尚未接入 MediaKit，保存文件不会启用服务。适配完成并获授权后，由中台管理员通过 `POST /v1/models/credentials` 加密入库，分别发布三项能力配置。浏览器只提交业务请求，中台通过 Bearer 鉴权。凭据与签名链接不得进入日志。
+`~/Desktop/tc-agent-runtime/.secrets/platform-mediakit.env` 和上述两个变量仅用于交接。保存文件不会启用服务。服务启动时注入 `PLATFORM_MODEL_CREDENTIAL_KEY`。获授权后，由中台管理员通过 `POST /v1/models/credentials` 加密入库，分别发布三项能力配置。浏览器只提交业务请求，中台通过 Bearer 鉴权。凭据与签名链接不得进入日志。
 
 | 工单 | 提交任务 | 成功后核对 |
 |---|---|---|
 | [MP-DEPTH](../.scratch/delivery/issues/MP-DEPTH.md) | [深度动作捕捉 API](https://docs.volcengine.com/docs/intelligent-processing/submit-deep-motion-capture-task-api?lang=zh) · `POST /api/v1/tools/video-depth`，传 `video_url` | 及时取回 `result.video_url` 并归档。先验画布灰度视频，再验复刻轨迹。官方仅交付 HEVC 相对深度视频，未提供原始矩阵。逐帧内容和灰度方向另验 |
-| [MP-VAD](../.scratch/delivery/issues/MP-VAD.md) | [人声背景音分离 API](https://docs.volcengine.com/docs/intelligent-processing/separate-voice?lang=zh) · `POST /api/v1/tools/separate-voice` | 分别确认人声和背景轨，验收只混入背景声与新配音的效果。待实测，保留原版兼容混音 |
+| [MP-VAD](../.scratch/delivery/issues/MP-VAD.md) | [人声背景音分离 API](https://docs.volcengine.com/docs/intelligent-processing/separate-voice?lang=zh) · `POST /api/v1/tools/separate-voice` | 分别确认人声和背景轨，验收只混入背景声与新配音的效果。Audio 已取回双轨，叠声处音效明显受损，默认保留原版兼容混音 |
 | [MP-VAD](../.scratch/delivery/issues/MP-VAD.md) | [语音端点识别 API](https://docs.volcengine.com/docs/intelligent-processing/detect-voice-activity?lang=zh) · `POST /api/v1/tools/detect-voice-activity`，传 `audio_url` 或 `video_url` | `result.voice_segments` 中起止时间以秒表示，保留两位小数的来源精度。核对短句、停顿、音乐及换配音混音结果 |
 
 仅在获准后用合成短片和限时可读链接联调。保存任务 ID，通过 `GET /api/v1/tasks/{task_id}` 异步查询。401 核对密钥有效性，403 核对项目及权限，429 按限流提示退避。提交结果不明时先对账，禁止盲目重提或切换供应商。只记录脱敏任务标识、错误码、耗时、用量和验收结论。
@@ -52,12 +52,12 @@
 
 - [本地上传](https://docs.volcengine.com/docs/intelligent-processing/media-input-and-upload?lang=zh)先[申请上传地址](https://docs.volcengine.com/docs/intelligent-processing/request-media-upload-url?lang=zh)，按返回方法及请求头上传二进制。首次两个任务均因重复拼接 `mediakit://` 返回 `InvalidFileId`。本次 `result.file_id` 已包含协议，原样使用后成功。查单须检查最终状态，HTTP 200 仅表示请求成功。
 - [深度动作捕捉](https://docs.volcengine.com/docs/intelligent-processing/deep-motion-capture?lang=zh)每次一个有效视频，最长 10 分钟，最高 2K，当前默认 `standard`。完成后在临时链接失效前取回，官方标注有效期 24 小时。3 秒合成片输入与输出均为 480×270、30 fps、90 帧，逐帧 PTS 一致。纯色画面未验证近白远黑或运动轨迹。
-- VAD 实测返回 0.25–1.12 秒与 1.05–2.88 秒，重叠 70 ms。保留原始回执中的区间用于对照，混音按并集处理。短停顿与原版参数仍待复验。分离工具单独验收，时间对齐仍用 VAD。
-- 以上仅覆盖供应商直连。中台配置发布、业务调用、用量核对与原版对照均待验收。
+- VAD 实测返回 0.25–1.12 秒与 1.05–2.88 秒，重叠 70 ms。保留原始回执中的区间用于对照，混音按并集处理。原版 160、250、60 ms 的相邻边界已在模拟回环核对，真实端点有偏移。分离工具单独验收，时间对齐仍用 VAD。
+- 以上为初次直连。后续统一网关 8 单中 6 单成功、2 单失败，费用未知。见[逐帧和复刻轨迹](../.scratch/delivery/evidence/MP-DEPTH.md)及[双轨和端点实测](../.scratch/delivery/evidence/MP-VAD.md)。测试实例已回收，不能据此认定生产档案已启用。
 
 ## 5　三项工具的请求与返回
 
-以下按 2026-12-27 核对的火山官方接口编写。三项均为异步工具。中台读取 `VOLCENGINE_MEDIAKIT_BASE_URL`（本机已核对为 `https://mediakit.cn-beijing.volces.com`）和 `VOLCENGINE_MEDIAKIT_API_KEY`。只向火山 API 发送 `Authorization: Bearer <服务端密钥>`，提交 JSON 时设置 `Content-Type: application/json`。上传和下载使用各自的授权地址，不转发 Bearer。示例中的媒体地址和幂等标识均为占位值。
+以下按 2026-12-27 核对的火山官方接口编写。三项均为异步工具。管理员由交接材料配置网关地址与加密凭据。网关按已发布的模型配置取用凭据。只向火山 API 发送 `Authorization: Bearer <服务端密钥>`，提交 JSON 时设置 `Content-Type: application/json`。上传和下载使用各自的授权地址，不转发 Bearer。示例中的媒体地址和幂等标识均为占位值。
 
 ### 深度视频 · MP-DEPTH
 
@@ -74,10 +74,10 @@
 
 ### 人声背景音分离 · MP-VAD
 
-按[人声背景音分离 API](https://docs.volcengine.com/docs/intelligent-processing/separate-voice?lang=zh) 调用 `POST /api/v1/tools/separate-voice`。下例为待测口播方案。
+按[人声背景音分离 API](https://docs.volcengine.com/docs/intelligent-processing/separate-voice?lang=zh) 调用 `POST /api/v1/tools/separate-voice`。下例为已验证的双轨方案。
 
 ```json
-{"video_url":"https://example.com/source.mp4","scene":"Narrate","output_format":"wav","client_token":"separate-job-001"}
+{"video_url":"https://example.com/source.mp4","scene":"Audio","output_format":"wav","client_token":"separate-job-001"}
 ```
 
 网关只传 `video_url`、`audio_url` 之一。官方分离接口在两者同时出现时优先视频。音频可用 MP3、M4A、WAV 等。输出默认 `aac`，也支持 `mp3`、`wav`、`m4a`、`flac`。按实际场景检查 `result.duration` 及对应轨道。
@@ -87,7 +87,7 @@
 | `Audio`（默认通用）、`Music`（音乐） | `voice_audio_url`、`background_audio_url` | 背景轨 |
 | `Drama`（短剧）、`Narrate`（口播）、`Game`（游戏） | `voice_audio_url`、`music_audio_url`、`sfx_audio_url` | 音乐轨和音效轨 |
 
-先用相同授权样片比较 `Audio` 和 `Narrate`。核对轨道角色、解码后起点、时长、相位与混音峰值。只叠加所需背景轨和新配音。缺轨或对齐异常时提示，不能把原人声混回去。分离接口未实测，音频工具的时长上限单独核实，不沿用深度视频的 10 分钟限制。
+测试中 `Audio` 已完成双轨归档，`Narrate` 的三轨诊断未通过归档与质量核验。核对轨道角色、解码后起点、时长、相位与混音峰值。只叠加所需背景轨和新配音。缺轨或对齐异常时提示，不能把原人声混回去。音频工具的时长上限单独核实，不沿用深度视频的 10 分钟限制。
 
 ### 语音端点识别 · MP-VAD
 

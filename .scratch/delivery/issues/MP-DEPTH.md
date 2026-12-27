@@ -16,7 +16,7 @@
 
 **本轮增量**　公共复刻分析恢复校验与轨迹有效性。写入 apps/api/src/remake-plan/analysis.service.ts、apps/api/src/remake-plan/controls.ts、apps/api/test/remake-plan-domain.test.mts 及本票与证据。
 
-**验收状态**　已授权一次最小真实调用。因本机出站限制与线上业务身份无可用深度档案，未送单，保持未签收。见[证据](../evidence/MP-DEPTH.md)。
+**验收状态**　两段原创合成视频经统一网关归档。无纹理样例拒绝复刻，吊箱 89/89 帧对跟踪成功。回放发现导出复核误报，供应商留存、出域许可与费用也待核实。保持未签收。见[证据](../evidence/MP-DEPTH.md)。
 
 **原任务归属**　MP-DEPTH
 

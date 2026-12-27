@@ -1,0 +1,75 @@
+{
+  "inputSha256": "2c615e117d1ec6fdc00900c215783d0878f1c20a6f9183a2d97650517ec0d0d5",
+  "workSha256": "576ed61aa9b46ee236582b4a69d27864bb7176c53682465a76696f85614fb37d",
+  "runs": {
+    "auto": {
+      "inverted": false,
+      "shots": [
+        {
+          "start": 0,
+          "end": 90,
+          "tracked": 89
+        }
+      ],
+      "compensated": true,
+      "tracked": 89,
+      "keys": 46,
+      "first": 0,
+      "last": 89,
+      "expectedPx": 178,
+      "dxPx": 175.488,
+      "dyPx": 0.18719999999999998,
+      "finalErrorPx": -2.5120000000000005,
+      "meanAbsErrorPx": 1.238608695652173,
+      "maxAbsErrorPx": 2.5120000000000005,
+      "maxVerticalPx": 0.18719999999999998,
+      "backsteps": 0
+    },
+    "known": {
+      "inverted": false,
+      "shots": [
+        {
+          "start": 0,
+          "end": 90,
+          "tracked": 89
+        }
+      ],
+      "compensated": true,
+      "tracked": 89,
+      "keys": 46,
+      "first": 0,
+      "last": 89,
+      "expectedPx": 178,
+      "dxPx": 175.104,
+      "dyPx": 0.025199999999999997,
+      "finalErrorPx": -2.8959999999999866,
+      "meanAbsErrorPx": 1.4143304347826073,
+      "maxAbsErrorPx": 2.8959999999999866,
+      "maxVerticalPx": 0.025199999999999997,
+      "backsteps": 0
+    },
+    "zero": {
+      "inverted": false,
+      "shots": [
+        {
+          "start": 0,
+          "end": 90,
+          "tracked": 89
+        }
+      ],
+      "compensated": true,
+      "tracked": 89,
+      "keys": 46,
+      "first": 0,
+      "last": 89,
+      "expectedPx": 142.4,
+      "dxPx": 139.8912,
+      "dyPx": 0.025199999999999997,
+      "finalErrorPx": -2.508800000000008,
+      "meanAbsErrorPx": 1.2198956521739162,
+      "maxAbsErrorPx": 2.508800000000008,
+      "maxVerticalPx": 0.025199999999999997,
+      "backsteps": 0
+    }
+  }
+}

@@ -1043,7 +1043,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 **真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。远端 `/platform-api/` 前缀已用真实 EdDSA 服务 JWT 完成 29 项本地 COS 模拟存储、SSE、两仓业务切换与模型目录读取，清理后对象与分片目录均已核对。当日尚未核对 Seedance 直连。本轮没有真实腾讯云 COS 测试环境，媒体存储只使用本地 COS 模拟器验证，真实 COS 联调尚未执行且不纳入本轮已验范围。
 
-百炼大模型、TTS、文件转写和 OCR 已完成合成样片真实调用。火山 AI MediaKit 深度与端点检测已用合成短片直连验证，人声分离待实测。三项能力均待中台适配和业务验收。真实付费调用只在授权的测试环境中进行并单独记录。
+百炼大模型、TTS、文件转写和 OCR 已完成合成样片真实调用。火山 AI MediaKit 的深度捕捉、端点检测和人声分离均通过中台统一网关完成合成样片实测。轨迹回写和音轨混音分别复验。分离会削弱部分重叠音效，默认保留兼容混音，费用与供应商留存待核对。真实付费调用只在授权的测试环境中进行并单独记录。
 
 | 工作台与能力 | 优先验证的接口 | 验收重点 |
 |---|---|---|
@@ -1055,7 +1055,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 ### AI MediaKit 开通与验收
 
 1. 登录[火山 AI MediaKit 控制台](https://console.volcengine.com/imp/ai-mediakit)，确认测试项目、服务协议和计费后开通。
-2. 在 [API Key 管理](https://console.volcengine.com/imp/ai-mediakit/settings) 创建一把测试密钥，建议命名为 `optisensus-test`。按[本机保存教程](ai-mediakit.md)隐藏输入。深度、人声分离、端点检测计划共用凭据，分别核对权限、配置和用量。
+2. 在 [API Key 管理](https://console.volcengine.com/imp/ai-mediakit/settings) 创建一把测试密钥，建议命名为 `optisensus-test`。按[本机保存教程](ai-mediakit.md)隐藏输入。深度、人声分离、端点检测共用测试凭据，分别核对权限、配置和用量。
 3. 保存后仅通知配置就绪。中台适配、加密入库、发布和获准实测分别记录。禁止向前端返回密钥或自动切换付费供应商。
 
 **深度**　[MP-DEPTH](../.scratch/delivery/issues/MP-DEPTH.md) 先核对 30 fps 工作时间轴与原片逐帧映射，再用已知近远关系验证近白远黑。仅在确认方向相反后反相。HEVC 灰度视频可解码为相对深度，无法据此还原原始浮点矩阵。轨迹另验前景遮罩、光流与相机运动补偿。若精度不足，列出差异并申请评估 [fal VDA-Small](https://fal.ai/models/fal-ai/depth-anything-video/api)。

@@ -1,0 +1,172 @@
+{
+  "date": "2026-12-27",
+  "contract": "MP-005 0.8.0",
+  "runs": [
+    {
+      "api": "9057a581",
+      "fixture": "first",
+      "purpose": "speech.vad",
+      "status": "succeeded",
+      "elapsedMs": 32703,
+      "usageRecorded": true,
+      "hasUpstreamReceipt": true,
+      "feeMicros": null,
+      "audioMs": 6000,
+      "sampleSha256": "cb02219b05d3e7e01b7676522a7570ddddaee0b10f5269abc9b9030ad621eb75",
+      "durationMs": 6000,
+      "precisionMs": 10,
+      "segments": [
+        [
+          10,
+          1440
+        ],
+        [
+          3050,
+          4400
+        ]
+      ]
+    },
+    {
+      "api": "9057a581",
+      "fixture": "first",
+      "purpose": "audio.separation",
+      "status": "succeeded",
+      "elapsedMs": 57413,
+      "usageRecorded": true,
+      "hasUpstreamReceipt": true,
+      "feeMicros": null,
+      "audioMs": 6000,
+      "sampleSha256": "cb02219b05d3e7e01b7676522a7570ddddaee0b10f5269abc9b9030ad621eb75",
+      "durationMs": 6000,
+      "scene": "Audio",
+      "artifacts": [
+        {
+          "role": "voice",
+          "bytes": 529278,
+          "sha256": "aacb49689a07a39779aadc9abaa397305abe57b93092561041553d0b0483c54d",
+          "mime": "audio/wav"
+        },
+        {
+          "role": "background",
+          "bytes": 529278,
+          "sha256": "a0f04cdd4f60216c9460e80df417440fa55674eca4315c41f845756b9e123073",
+          "mime": "audio/wav"
+        }
+      ]
+    },
+    {
+      "api": "9057a581",
+      "fixture": "first",
+      "purpose": "audio.separation",
+      "status": "failed",
+      "elapsedMs": 510,
+      "usageRecorded": true,
+      "hasUpstreamReceipt": false,
+      "feeMicros": null,
+      "code": "MODEL_PROVIDER_REJECTED"
+    },
+    {
+      "api": "9057a581",
+      "fixture": "first",
+      "purpose": "audio.separation",
+      "status": "failed",
+      "elapsedMs": 204182,
+      "usageRecorded": true,
+      "hasUpstreamReceipt": true,
+      "feeMicros": null,
+      "code": "MODEL_PROVIDER_ERROR"
+    },
+    {
+      "api": "9057a581",
+      "fixture": "first",
+      "purpose": "vision.depth",
+      "status": "succeeded",
+      "elapsedMs": 289704,
+      "usageRecorded": true,
+      "hasUpstreamReceipt": true,
+      "feeMicros": null,
+      "sampleSha256": "c191dc609a4343cc900b2e96028df31621a1d42c25f1931827fcbb756c30c8ab",
+      "durationMs": 3000,
+      "artifacts": [
+        {
+          "role": "depth",
+          "bytes": 126962,
+          "sha256": "474a46bbadadb96f747d8bc78f20f357b0f313b86686cdc5372539fa94aa0572",
+          "mime": "video/mp4"
+        }
+      ]
+    },
+    {
+      "api": "9057a581",
+      "fixture": "crane",
+      "purpose": "vision.depth",
+      "status": "succeeded",
+      "elapsedMs": 108014,
+      "usageRecorded": true,
+      "hasUpstreamReceipt": true,
+      "feeMicros": null,
+      "sampleSha256": "576ed61aa9b46ee236582b4a69d27864bb7176c53682465a76696f85614fb37d",
+      "durationMs": 3000,
+      "artifacts": [
+        {
+          "role": "depth",
+          "bytes": 198338,
+          "sha256": "2c615e117d1ec6fdc00900c215783d0878f1c20a6f9183a2d97650517ec0d0d5",
+          "mime": "video/mp4"
+        }
+      ]
+    },
+    {
+      "api": "ea9f773e",
+      "fixture": "mixed",
+      "purpose": "speech.vad",
+      "status": "succeeded",
+      "elapsedMs": 30749,
+      "usageRecorded": true,
+      "hasUpstreamReceipt": true,
+      "feeMicros": null,
+      "audioMs": 6000,
+      "sampleSha256": "903387cc37becf60a32c00911a12f70fea9caf332872e2853a1af3e8124ca3c7",
+      "durationMs": 6000,
+      "precisionMs": 10,
+      "segments": [
+        [
+          10,
+          1760
+        ],
+        [
+          3050,
+          4880
+        ]
+      ]
+    },
+    {
+      "api": "ea9f773e",
+      "fixture": "mixed",
+      "purpose": "audio.separation",
+      "status": "succeeded",
+      "elapsedMs": 57483,
+      "usageRecorded": true,
+      "hasUpstreamReceipt": true,
+      "feeMicros": null,
+      "audioMs": 6000,
+      "sampleSha256": "903387cc37becf60a32c00911a12f70fea9caf332872e2853a1af3e8124ca3c7",
+      "durationMs": 6000,
+      "scene": "Audio",
+      "artifacts": [
+        {
+          "role": "voice",
+          "bytes": 1058478,
+          "sha256": "ea431e9c982ba4217373e66a8ab4b567377e2ee5d9a928cd7cb7fcc625ad9de7",
+          "mime": "audio/wav"
+        },
+        {
+          "role": "background",
+          "bytes": 1058478,
+          "sha256": "26c581c310a7c49001155edcc7eaa0c1073018203bfbf4f9c98af097c5b77576",
+          "mime": "audio/wav"
+        }
+      ]
+    }
+  ]
+}

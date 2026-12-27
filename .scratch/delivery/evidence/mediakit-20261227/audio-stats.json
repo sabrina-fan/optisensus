@@ -1,0 +1,1623 @@
+{
+  "hashes": {
+    "mixed.wav": "903387cc37becf60a32c00911a12f70fea9caf332872e2853a1af3e8124ca3c7",
+    "voice.wav": "ea431e9c982ba4217373e66a8ab4b567377e2ee5d9a928cd7cb7fcc625ad9de7",
+    "background.wav": "26c581c310a7c49001155edcc7eaa0c1073018203bfbf4f9c98af097c5b77576",
+    "segments.json": "bd1fb0faaf97e32ff375299c3b6eb34eaa7219a0ff52ef83d50eacca0d2e6334"
+  },
+  "vad": {
+    "durationMs": 6000,
+    "precisionMs": 10,
+    "segments": [
+      {
+        "startMs": 10,
+        "endMs": 1760
+      },
+      {
+        "startMs": 3050,
+        "endMs": 4880
+      }
+    ]
+  },
+  "plans": {
+    "old": {
+      "left": {
+        "markers": [
+          {
+            "atMs": 100,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          },
+          {
+            "atMs": 3110,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          }
+        ],
+        "bed": {
+          "peak": 0.5,
+          "transitions": [
+            100,
+            1629,
+            3108,
+            4701
+          ]
+        }
+      },
+      "right": {
+        "markers": [
+          {
+            "atMs": 100,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          },
+          {
+            "atMs": 3110,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          }
+        ],
+        "bed": {
+          "peak": 0.5,
+          "transitions": [
+            100,
+            1629,
+            3108,
+            4701
+          ]
+        }
+      },
+      "elapsedMs": null
+    },
+    "compat": {
+      "left": {
+        "markers": [
+          {
+            "atMs": 10,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          },
+          {
+            "atMs": 3050,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          }
+        ],
+        "bed": {
+          "peak": 0.5,
+          "transitions": [
+            10,
+            1761,
+            3050,
+            4881
+          ]
+        }
+      },
+      "right": {
+        "markers": [
+          {
+            "atMs": 10,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          },
+          {
+            "atMs": 3050,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          }
+        ],
+        "bed": {
+          "peak": 0.5,
+          "transitions": [
+            10,
+            1761,
+            3050,
+            4881
+          ]
+        }
+      },
+      "elapsedMs": 556
+    },
+    "sep": {
+      "left": {
+        "markers": [
+          {
+            "atMs": 10,
+            "correlation": 0.99999913,
+            "gain": 0.70711642
+          },
+          {
+            "atMs": 3050,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          }
+        ],
+        "bed": {
+          "peak": 0.5,
+          "transitions": []
+        }
+      },
+      "right": {
+        "markers": [
+          {
+            "atMs": 10,
+            "correlation": 0.99999913,
+            "gain": 0.70711642
+          },
+          {
+            "atMs": 3050,
+            "correlation": 0.99999913,
+            "gain": 0.70711648
+          }
+        ],
+        "bed": {
+          "peak": 0.50000305,
+          "transitions": []
+        }
+      },
+      "elapsedMs": 541
+    }
+  },
+  "channels": {
+    "input": 0.0,
+    "voice": 0.0015012,
+    "bg": 0.00146981,
+    "old": 0.0,
+    "oldMix": 0.0,
+    "compat": 0.0,
+    "compatMix": 0.0,
+    "sep": 0.00119019,
+    "sepMix": 0.00119019
+  },
+  "peaks": {
+    "dry": 0.36657715,
+    "backing": 0.2230835,
+    "music": 0.07587411,
+    "air": 0.06613159,
+    "tick": 0.1735377,
+    "input": 0.39346313,
+    "inputR": 0.39346313,
+    "voice": 0.36359051,
+    "voiceR": 0.36335886,
+    "bg": 0.21822943,
+    "bgR": 0.21826525,
+    "old": 0.1338501,
+    "oldR": 0.1338501,
+    "oldMix": 0.1338501,
+    "oldMixR": 0.1338501,
+    "compat": 0.1338501,
+    "compatR": 0.1338501,
+    "compatMix": 0.1338501,
+    "compatMixR": 0.1338501,
+    "sep": 0.17459106,
+    "sepR": 0.17462158,
+    "sepMix": 0.17459106,
+    "sepMixR": 0.17462158
+  },
+  "measurements": {
+    "L": {
+      "reconstruction": {
+        "gain": 0.99954917,
+        "corr": 0.99982255,
+        "levelDb": -0.00237532,
+        "lagSamples": 0,
+        "errorDb": -34.49928758
+      },
+      "first": {
+        "extracted": {
+          "gain": 1.00263407,
+          "corr": 0.99746712,
+          "levelDb": 0.04487742,
+          "lagSamples": 0,
+          "errorDb": -22.9082886
+        },
+        "old": {
+          "voice": 0.02799963,
+          "music": 0.02800046,
+          "air": 0.0279975,
+          "tick": 0.02798666,
+          "unexplainedDbFS": -101.0775817,
+          "voiceDb": -31.05695524,
+          "samePhaseDb": -31.05695252,
+          "totalErrorVsDryDb": -31.05691754,
+          "errorVsTargetBedDb": -0.22203924
+        },
+        "compat": {
+          "voice": 0.02799963,
+          "music": 0.02800046,
+          "air": 0.0279975,
+          "tick": 0.02798666,
+          "unexplainedDbFS": -101.0775817,
+          "voiceDb": -31.05695524,
+          "samePhaseDb": -31.05695252,
+          "totalErrorVsDryDb": -31.05691754,
+          "errorVsTargetBedDb": -0.22203924
+        },
+        "sep": {
+          "voice": -0.0022313,
+          "music": 0.77193088,
+          "air": 0.63576985,
+          "tick": 0.12412664,
+          "unexplainedDbFS": -46.68001374,
+          "voiceDb": -53.02882578,
+          "samePhaseDb": -63.87629243,
+          "totalErrorVsDryDb": -24.67583282,
+          "errorVsTargetBedDb": -10.38128934
+        },
+        "bg": {
+          "voice": -0.00278883,
+          "music": 0.96491411,
+          "air": 0.79471468,
+          "tick": 0.15514064,
+          "unexplainedDbFS": -44.74185915,
+          "voiceDb": -51.09157274,
+          "samePhaseDb": -61.94140778,
+          "totalErrorVsDryDb": -22.73762697,
+          "errorVsTargetBedDb": -8.67097479
+        },
+        "voice": {
+          "voice": 1.00276779,
+          "music": 0.03498956,
+          "air": 0.18993071,
+          "tick": 0.84517358,
+          "unexplainedDbFS": -44.8882173,
+          "voiceDb": 0.02400747,
+          "samePhaseDb": 0.00685079
+        }
+      },
+      "second": {
+        "extracted": {
+          "gain": 1.00445371,
+          "corr": 0.9981483,
+          "levelDb": 0.05469706,
+          "lagSamples": 0,
+          "errorDb": -24.24039518
+        },
+        "old": {
+          "voice": 0.02799956,
+          "music": 0.0279966,
+          "air": 0.02799971,
+          "unexplainedDbFS": -101.08187515,
+          "voiceDb": -31.05697644,
+          "samePhaseDb": -31.05698068,
+          "totalErrorVsDryDb": -31.05693362,
+          "errorVsTargetBedDb": -0.21238872
+        },
+        "compat": {
+          "voice": 0.02799956,
+          "music": 0.0279966,
+          "air": 0.02799971,
+          "unexplainedDbFS": -101.08187515,
+          "voiceDb": -31.05697644,
+          "samePhaseDb": -31.05698068,
+          "totalErrorVsDryDb": -31.05693362,
+          "errorVsTargetBedDb": -0.21238872
+        },
+        "sep": {
+          "voice": -0.00337272,
+          "music": 0.78244184,
+          "air": 0.63560051,
+          "unexplainedDbFS": -46.58304608,
+          "voiceDb": -49.44039337,
+          "samePhaseDb": -49.83456679,
+          "totalErrorVsDryDb": -25.95103682,
+          "errorVsTargetBedDb": -11.55759908
+        },
+        "bg": {
+          "voice": -0.00421569,
+          "music": 0.978056,
+          "air": 0.79450061,
+          "unexplainedDbFS": -44.64486053,
+          "voiceDb": -47.50263344,
+          "samePhaseDb": -47.89682002,
+          "totalErrorVsDryDb": -24.01285763,
+          "errorVsTargetBedDb": -9.0839251
+        },
+        "voice": {
+          "voice": 1.00422227,
+          "music": 0.0219787,
+          "air": 0.1904165,
+          "unexplainedDbFS": -44.78391325,
+          "voiceDb": 0.03659695,
+          "samePhaseDb": 0.03480184
+        }
+      },
+      "head": {
+        "old": {
+          "music": 0.60000878,
+          "air": 0.5999876,
+          "unexplainedDbFS": -99.99343854,
+          "gain": 0.60000382,
+          "corr": 0.9999999,
+          "levelDb": -4.4369188,
+          "lagSamples": 0,
+          "errorDb": -7.95888136
+        },
+        "compat": {
+          "music": 0.05322265,
+          "air": 0.05437576,
+          "unexplainedDbFS": -48.27989122,
+          "gain": 0.05339865,
+          "corr": 0.41280067,
+          "levelDb": -17.76420262,
+          "lagSamples": 0,
+          "errorDb": -0.40989185
+        },
+        "sep": {
+          "music": 0.7999577,
+          "air": 0.78469133,
+          "unexplainedDbFS": -58.61712919,
+          "gain": 0.79761832,
+          "corr": 0.99896838,
+          "levelDb": -1.95513243,
+          "lagSamples": 0,
+          "errorDb": -13.73936837
+        },
+        "bg": {
+          "music": 0.99994339,
+          "air": 0.98086316,
+          "unexplainedDbFS": -56.67818022,
+          "gain": 0.99701958,
+          "corr": 0.9989682,
+          "levelDb": -0.01695953,
+          "lagSamples": 0,
+          "errorDb": -26.85421561
+        },
+        "voice": {
+          "music": 4.668e-05,
+          "air": 0.00286553,
+          "unexplainedDbFS": -73.18062904,
+          "gain": 0.00047823,
+          "corr": 0.07038091,
+          "levelDb": -43.35636905,
+          "lagSamples": 0,
+          "errorDb": -0.00395513
+        }
+      },
+      "gap": {
+        "old": {
+          "music": 0.59963642,
+          "air": 0.59931225,
+          "tick": 0.60001607,
+          "unexplainedDbFS": -67.83642345,
+          "gain": 0.59954944,
+          "corr": 0.99964092,
+          "levelDb": -4.44038054,
+          "lagSamples": 0,
+          "errorDb": -7.94203251
+        },
+        "compat": {
+          "music": 0.5234535,
+          "air": 0.51452676,
+          "tick": 0.60268692,
+          "unexplainedDbFS": -46.19702885,
+          "gain": 0.52347961,
+          "corr": 0.9372602,
+          "levelDb": -5.05920807,
+          "lagSamples": 0,
+          "errorDb": -5.76776069
+        },
+        "sep": {
+          "music": 0.7993874,
+          "air": 0.78834784,
+          "tick": 0.76391193,
+          "unexplainedDbFS": -58.46079168,
+          "gain": 0.79469536,
+          "corr": 0.99818597,
+          "levelDb": -1.98021575,
+          "lagSamples": 0,
+          "errorDb": -13.52152587
+        },
+        "bg": {
+          "music": 0.99923628,
+          "air": 0.98543367,
+          "tick": 0.95489835,
+          "unexplainedDbFS": -56.52276478,
+          "gain": 0.99337047,
+          "corr": 0.99818605,
+          "levelDb": -0.042005,
+          "lagSamples": 0,
+          "errorDb": -24.39654179
+        },
+        "voice": {
+          "music": 0.00051986,
+          "air": 0.00131928,
+          "tick": 0.04527966,
+          "unexplainedDbFS": -70.32623922,
+          "gain": 0.00235327,
+          "corr": 0.15988625,
+          "levelDb": -36.64277215,
+          "lagSamples": 0,
+          "errorDb": -0.01954337
+        }
+      },
+      "pure": {
+        "old": {
+          "music": 0.60000057,
+          "air": 0.60000074,
+          "tick": 0.59999936,
+          "unexplainedDbFS": -99.89706849,
+          "gain": 0.60000089,
+          "corr": 0.99999984,
+          "levelDb": -4.43696067,
+          "lagSamples": 0,
+          "errorDb": -7.95881635
+        },
+        "compat": {
+          "music": 0.60000057,
+          "air": 0.60000074,
+          "tick": 0.59999936,
+          "unexplainedDbFS": -99.89706849,
+          "gain": 0.60000089,
+          "corr": 0.99999984,
+          "levelDb": -4.43696067,
+          "lagSamples": 0,
+          "errorDb": -7.95881635
+        },
+        "sep": {
+          "music": 0.79976408,
+          "air": 0.78864212,
+          "tick": 0.76390046,
+          "unexplainedDbFS": -58.55403396,
+          "gain": 0.79459017,
+          "corr": 0.99820353,
+          "levelDb": -1.98151831,
+          "lagSamples": 0,
+          "errorDb": -13.51954261
+        },
+        "bg": {
+          "music": 0.99970654,
+          "air": 0.98580097,
+          "tick": 0.95488403,
+          "unexplainedDbFS": -56.61596167,
+          "gain": 0.99323851,
+          "corr": 0.99820359,
+          "levelDb": -0.04331154,
+          "lagSamples": 0,
+          "errorDb": -24.43735293
+        },
+        "voice": {
+          "music": 0.00015958,
+          "air": 0.00040405,
+          "tick": 0.04529944,
+          "unexplainedDbFS": -77.56198382,
+          "gain": 0.00239826,
+          "corr": 0.2163233,
+          "levelDb": -39.10412422,
+          "lagSamples": 0,
+          "errorDb": -0.02034485
+        }
+      },
+      "tail": {
+        "old": {
+          "music": 0.59961315,
+          "air": 0.59986824,
+          "unexplainedDbFS": -70.01141963,
+          "gain": 0.59969302,
+          "corr": 0.99975576,
+          "levelDb": -4.43929839,
+          "lagSamples": 0,
+          "errorDb": -7.94737672
+        },
+        "compat": {
+          "music": 0.54444217,
+          "air": 0.53802815,
+          "unexplainedDbFS": -47.74680668,
+          "gain": 0.5424247,
+          "corr": 0.95317423,
+          "levelDb": -4.89665662,
+          "lagSamples": 0,
+          "errorDb": -6.21613982
+        },
+        "sep": {
+          "music": 0.7997975,
+          "air": 0.78766098,
+          "unexplainedDbFS": -58.66386711,
+          "gain": 0.79598054,
+          "corr": 0.99808931,
+          "levelDb": -1.96533916,
+          "lagSamples": 0,
+          "errorDb": -13.56033749
+        },
+        "bg": {
+          "music": 0.99974584,
+          "air": 0.98457671,
+          "unexplainedDbFS": -56.7258276,
+          "gain": 0.99497512,
+          "corr": 0.99808939,
+          "levelDb": -0.02714434,
+          "lagSamples": 0,
+          "errorDb": -24.18045639
+        },
+        "voice": {
+          "music": 0.00033147,
+          "air": 0.00023145,
+          "unexplainedDbFS": -76.9735046,
+          "gain": 0.00030001,
+          "corr": 0.05037271,
+          "levelDb": -44.501086,
+          "lagSamples": -850,
+          "errorDb": -0.00245252
+        }
+      },
+      "start10": {
+        "old": {
+          "music": 0.59997779,
+          "air": 0.59997565,
+          "unexplainedDbFS": -99.75290261,
+          "gain": 0.59998461,
+          "corr": 0.99999978,
+          "levelDb": -4.4371958,
+          "lagSamples": 0,
+          "errorDb": -7.95846175
+        },
+        "compat": {
+          "music": 0.59997779,
+          "air": 0.59997565,
+          "unexplainedDbFS": -99.75290261,
+          "gain": 0.59998461,
+          "corr": 0.99999978,
+          "levelDb": -4.4371958,
+          "lagSamples": 0,
+          "errorDb": -7.95846175
+        },
+        "sep": {
+          "music": 0.79727614,
+          "air": 0.78575188,
+          "unexplainedDbFS": -58.7299457,
+          "gain": 0.79545432,
+          "corr": 0.99774593,
+          "levelDb": -1.96809437,
+          "lagSamples": 0,
+          "errorDb": -13.49681571
+        },
+        "bg": {
+          "music": 0.99656831,
+          "air": 0.98212229,
+          "unexplainedDbFS": -56.79301991,
+          "gain": 0.99428457,
+          "corr": 0.99774624,
+          "levelDb": -0.03018797,
+          "lagSamples": 0,
+          "errorDb": -23.46408913
+        },
+        "voice": {
+          "music": 7.698e-05,
+          "air": 0.00051453,
+          "unexplainedDbFS": -98.58038005,
+          "gain": 0.00014652,
+          "corr": 0.23896336,
+          "levelDb": -64.24879338,
+          "lagSamples": 0,
+          "errorDb": -0.00127119
+        }
+      },
+      "end10": {
+        "old": {
+          "music": 0.59998514,
+          "air": 0.5999745,
+          "unexplainedDbFS": -99.83536351,
+          "gain": 0.59999343,
+          "corr": 0.99999972,
+          "levelDb": -4.43706767,
+          "lagSamples": 0,
+          "errorDb": -7.95865189
+        },
+        "compat": {
+          "music": 0.59998514,
+          "air": 0.5999745,
+          "unexplainedDbFS": -99.83536351,
+          "gain": 0.59999343,
+          "corr": 0.99999972,
+          "levelDb": -4.43706767,
+          "lagSamples": 0,
+          "errorDb": -7.95865189
+        },
+        "sep": {
+          "music": 0.7995746,
+          "air": 0.78970527,
+          "unexplainedDbFS": -60.05715498,
+          "gain": 0.79555389,
+          "corr": 0.99788108,
+          "levelDb": -1.96818372,
+          "lagSamples": 0,
+          "errorDb": -13.51748237
+        },
+        "bg": {
+          "music": 0.99953854,
+          "air": 0.98716494,
+          "unexplainedDbFS": -58.11952516,
+          "gain": 0.99449753,
+          "corr": 0.99788147,
+          "levelDb": -0.0295049,
+          "lagSamples": 0,
+          "errorDb": -23.7322855
+        },
+        "voice": {
+          "music": 0.0,
+          "air": 0.0,
+          "unexplainedDbFS": -240.0
+        }
+      },
+      "onTick": {
+        "extracted": {
+          "gain": 0.98291614,
+          "corr": 0.93657008,
+          "levelDb": 0.41952369,
+          "lagSamples": 0,
+          "errorDb": -8.67784406
+        },
+        "old": {
+          "voice": 0.02799351,
+          "music": 0.0280051,
+          "air": 0.0279725,
+          "tick": 0.02798676,
+          "unexplainedDbFS": -101.11911792,
+          "voiceDb": -31.0588525,
+          "samePhaseDb": -31.05827898,
+          "totalErrorVsDryDb": -31.05833595,
+          "errorVsTargetBedDb": -0.34928443
+        },
+        "compat": {
+          "voice": 0.02799351,
+          "music": 0.0280051,
+          "air": 0.0279725,
+          "tick": 0.02798676,
+          "unexplainedDbFS": -101.11911792,
+          "voiceDb": -31.0588525,
+          "samePhaseDb": -31.05827898,
+          "totalErrorVsDryDb": -31.05833595,
+          "errorVsTargetBedDb": -0.34928443
+        },
+        "sep": {
+          "voice": 0.00586938,
+          "music": 0.72025391,
+          "air": 0.55929626,
+          "tick": 0.1264644,
+          "unexplainedDbFS": -45.25534863,
+          "voiceDb": -44.6281493,
+          "samePhaseDb": -26.1744986,
+          "totalErrorVsDryDb": -10.61033383,
+          "errorVsTargetBedDb": -2.3028195
+        },
+        "bg": {
+          "voice": 0.00734045,
+          "music": 0.90026269,
+          "air": 0.69909944,
+          "tick": 0.15806391,
+          "unexplainedDbFS": -43.31733807,
+          "voiceDb": -42.68554838,
+          "samePhaseDb": -24.23634984,
+          "totalErrorVsDryDb": -8.67195121,
+          "errorVsTargetBedDb": -2.68788237
+        },
+        "voice": {
+          "voice": 0.99171289,
+          "music": 0.09932738,
+          "air": 0.2723747,
+          "tick": 0.84245607,
+          "unexplainedDbFS": -43.39036926,
+          "voiceDb": -0.07228083,
+          "samePhaseDb": -0.55080731
+        }
+      },
+      "offTick": {
+        "old": {
+          "music": 0.59999466,
+          "air": 0.60000054,
+          "tick": 0.59999948,
+          "unexplainedDbFS": -99.94030959,
+          "gain": 0.59999957,
+          "corr": 0.99999997,
+          "levelDb": -4.43698093,
+          "lagSamples": 0,
+          "errorDb": -7.95879033
+        },
+        "compat": {
+          "music": 0.59999466,
+          "air": 0.60000054,
+          "tick": 0.59999948,
+          "unexplainedDbFS": -99.94030959,
+          "gain": 0.59999957,
+          "corr": 0.99999997,
+          "levelDb": -4.43698093,
+          "lagSamples": 0,
+          "errorDb": -7.95879033
+        },
+        "sep": {
+          "music": 0.80093872,
+          "air": 0.7936789,
+          "tick": 0.76380743,
+          "unexplainedDbFS": -57.94731146,
+          "gain": 0.77024102,
+          "corr": 0.99948292,
+          "levelDb": -2.26297469,
+          "lagSamples": 0,
+          "errorDb": -12.72432738
+        },
+        "bg": {
+          "music": 1.00119423,
+          "air": 0.99204407,
+          "tick": 0.9547681,
+          "unexplainedDbFS": -56.00936677,
+          "gain": 0.96280575,
+          "corr": 0.99948306,
+          "levelDb": -0.32473529,
+          "lagSamples": 0,
+          "errorDb": -26.30309991
+        },
+        "voice": {
+          "music": -0.00063139,
+          "air": -0.00282171,
+          "tick": 0.04535978,
+          "unexplainedDbFS": -63.98647325,
+          "gain": 0.03640832,
+          "corr": 0.87664215,
+          "levelDb": -27.6324342,
+          "lagSamples": 0,
+          "errorDb": -0.32027189
+        }
+      },
+      "extra1": {
+        "old": {
+          "music": 0.60000849,
+          "air": 0.59999794,
+          "unexplainedDbFS": -99.957925,
+          "gain": 0.6000006,
+          "corr": 0.99999981,
+          "levelDb": -4.43696475,
+          "lagSamples": 0,
+          "errorDb": -7.95880947
+        },
+        "compat": {
+          "music": 0.02800305,
+          "air": 0.0279978,
+          "unexplainedDbFS": -101.11440699,
+          "gain": 0.02800082,
+          "corr": 0.99991086,
+          "levelDb": -31.05581155,
+          "lagSamples": 0,
+          "errorDb": -0.24668136
+        },
+        "sep": {
+          "music": 0.80005222,
+          "air": 0.78344416,
+          "unexplainedDbFS": -57.49258349,
+          "gain": 0.79352194,
+          "corr": 0.99739385,
+          "levelDb": -1.98615493,
+          "lagSamples": 0,
+          "errorDb": -13.37921181
+        },
+        "bg": {
+          "music": 1.00007518,
+          "air": 0.97931607,
+          "unexplainedDbFS": -55.55509737,
+          "gain": 0.99191271,
+          "corr": 0.99739432,
+          "levelDb": -0.04786875,
+          "lagSamples": 0,
+          "errorDb": -22.82919152
+        },
+        "voice": {
+          "music": -0.00054302,
+          "air": 0.00892998,
+          "unexplainedDbFS": -61.69575612,
+          "gain": 0.00317868,
+          "corr": 0.08961651,
+          "levelDb": -29.00283254,
+          "lagSamples": -292,
+          "errorDb": -0.02220241
+        }
+      },
+      "extra2": {
+        "old": {
+          "music": 0.59999998,
+          "air": 0.60000422,
+          "unexplainedDbFS": -99.80335869,
+          "gain": 0.59999997,
+          "corr": 0.99999975,
+          "levelDb": -4.43697318,
+          "lagSamples": 0,
+          "errorDb": -7.95879467
+        },
+        "compat": {
+          "music": 0.0279983,
+          "air": 0.02800798,
+          "unexplainedDbFS": -101.13714315,
+          "gain": 0.02800151,
+          "corr": 0.99988036,
+          "levelDb": -31.0553321,
+          "lagSamples": 0,
+          "errorDb": -0.24668732
+        },
+        "sep": {
+          "music": 0.79789124,
+          "air": 0.78325054,
+          "unexplainedDbFS": -58.60026452,
+          "gain": 0.79292514,
+          "corr": 0.99729719,
+          "levelDb": -1.99184817,
+          "lagSamples": 0,
+          "errorDb": -13.34489264
+        },
+        "bg": {
+          "music": 0.99736596,
+          "air": 0.97905362,
+          "unexplainedDbFS": -56.66219375,
+          "gain": 0.99115444,
+          "corr": 0.99729721,
+          "levelDb": -0.05366539,
+          "lagSamples": 0,
+          "errorDb": -22.66784178
+        },
+        "voice": {
+          "music": 0.00252227,
+          "air": 0.00215453,
+          "unexplainedDbFS": -69.19065767,
+          "gain": 0.00239754,
+          "corr": 0.13855006,
+          "levelDb": -35.23680505,
+          "lagSamples": -842,
+          "errorDb": -0.01956834
+        }
+      },
+      "worst50ms": {
+        "old": [
+          0.0279753,
+          0.60002309,
+          1150
+        ],
+        "compat": [
+          0.0279753,
+          0.60002309,
+          1150
+        ],
+        "sep": [
+          0.42504555,
+          0.81263908,
+          1100
+        ],
+        "bg": [
+          0.53129038,
+          1.01578904,
+          1100
+        ],
+        "voice": [
+          -1.96990711,
+          3.12581631,
+          4200
+        ]
+      }
+    },
+    "R": {
+      "reconstruction": {
+        "gain": 0.99954821,
+        "corr": 0.99982255,
+        "levelDb": -0.00238364,
+        "lagSamples": 0,
+        "errorDb": -34.49931447
+      },
+      "first": {
+        "extracted": {
+          "gain": 1.00197644,
+          "corr": 0.99748169,
+          "levelDb": 0.03905151,
+          "lagSamples": 0,
+          "errorDb": -22.94168672
+        },
+        "old": {
+          "voice": 0.02799963,
+          "music": 0.02800046,
+          "air": 0.0279975,
+          "tick": 0.02798666,
+          "unexplainedDbFS": -101.0775817,
+          "voiceDb": -31.05695524,
+          "samePhaseDb": -31.05695252,
+          "totalErrorVsDryDb": -31.05691754,
+          "errorVsTargetBedDb": -0.22203924
+        },
+        "compat": {
+          "voice": 0.02799963,
+          "music": 0.02800046,
+          "air": 0.0279975,
+          "tick": 0.02798666,
+          "unexplainedDbFS": -101.0775817,
+          "voiceDb": -31.05695524,
+          "samePhaseDb": -31.05695252,
+          "totalErrorVsDryDb": -31.05691754,
+          "errorVsTargetBedDb": -0.22203924
+        },
+        "sep": {
+          "voice": -0.001706,
+          "music": 0.77230961,
+          "air": 0.6361541,
+          "tick": 0.12691372,
+          "unexplainedDbFS": -46.70737423,
+          "voiceDb": -55.36040518,
+          "samePhaseDb": -78.76690139,
+          "totalErrorVsDryDb": -24.70780701,
+          "errorVsTargetBedDb": -10.41326353
+        },
+        "bg": {
+          "voice": -0.00213242,
+          "music": 0.96538499,
+          "air": 0.79519332,
+          "tick": 0.15864753,
+          "unexplainedDbFS": -44.76923853,
+          "voiceDb": -53.42256098,
+          "samePhaseDb": -76.83357523,
+          "totalErrorVsDryDb": -22.76965937,
+          "errorVsTargetBedDb": -8.69266883
+        },
+        "voice": {
+          "voice": 1.00211067,
+          "music": 0.03451624,
+          "air": 0.18944734,
+          "tick": 0.84166495,
+          "unexplainedDbFS": -44.91697582,
+          "voiceDb": 0.01831371,
+          "samePhaseDb": 0.00115176
+        }
+      },
+      "second": {
+        "extracted": {
+          "gain": 1.00399099,
+          "corr": 0.99814662,
+          "levelDb": 0.0507095,
+          "lagSamples": 0,
+          "errorDb": -24.24495574
+        },
+        "old": {
+          "voice": 0.02799956,
+          "music": 0.0279966,
+          "air": 0.02799971,
+          "unexplainedDbFS": -101.08187515,
+          "voiceDb": -31.05697644,
+          "samePhaseDb": -31.05698068,
+          "totalErrorVsDryDb": -31.05693362,
+          "errorVsTargetBedDb": -0.21238872
+        },
+        "compat": {
+          "voice": 0.02799956,
+          "music": 0.0279966,
+          "air": 0.02799971,
+          "unexplainedDbFS": -101.08187515,
+          "voiceDb": -31.05697644,
+          "samePhaseDb": -31.05698068,
+          "totalErrorVsDryDb": -31.05693362,
+          "errorVsTargetBedDb": -0.21238872
+        },
+        "sep": {
+          "voice": -0.00300493,
+          "music": 0.78080453,
+          "air": 0.63579978,
+          "unexplainedDbFS": -46.58590269,
+          "voiceDb": -50.44331804,
+          "samePhaseDb": -50.89168277,
+          "totalErrorVsDryDb": -25.9553596,
+          "errorVsTargetBedDb": -11.56192186
+        },
+        "bg": {
+          "voice": -0.00375561,
+          "music": 0.9760082,
+          "air": 0.79475152,
+          "unexplainedDbFS": -44.64764432,
+          "voiceDb": -48.5063989,
+          "samePhaseDb": -48.95483122,
+          "totalErrorVsDryDb": -24.0171363,
+          "errorVsTargetBedDb": -9.11760297
+        },
+        "voice": {
+          "voice": 1.00376168,
+          "music": 0.02401993,
+          "air": 0.19017099,
+          "unexplainedDbFS": -44.78707084,
+          "voiceDb": 0.0326122,
+          "samePhaseDb": 0.03079967
+        }
+      },
+      "head": {
+        "old": {
+          "music": 0.60000878,
+          "air": 0.5999876,
+          "unexplainedDbFS": -99.99343854,
+          "gain": 0.60000382,
+          "corr": 0.9999999,
+          "levelDb": -4.4369188,
+          "lagSamples": 0,
+          "errorDb": -7.95888136
+        },
+        "compat": {
+          "music": 0.05322265,
+          "air": 0.05437576,
+          "unexplainedDbFS": -48.27989122,
+          "gain": 0.05339865,
+          "corr": 0.41280067,
+          "levelDb": -17.76420262,
+          "lagSamples": 0,
+          "errorDb": -0.40989185
+        },
+        "sep": {
+          "music": 0.79996493,
+          "air": 0.78467398,
+          "unexplainedDbFS": -58.62158493,
+          "gain": 0.79762178,
+          "corr": 0.99896934,
+          "levelDb": -1.95510303,
+          "lagSamples": 0,
+          "errorDb": -13.73963782
+        },
+        "bg": {
+          "music": 0.99995691,
+          "air": 0.98082987,
+          "unexplainedDbFS": -56.682697,
+          "gain": 0.99702593,
+          "corr": 0.99896914,
+          "levelDb": -0.01691244,
+          "lagSamples": 0,
+          "errorDb": -26.85819724
+        },
+        "voice": {
+          "music": 3.497e-05,
+          "air": 0.00290071,
+          "unexplainedDbFS": -73.37298385,
+          "gain": 0.0004737,
+          "corr": 0.07120666,
+          "levelDb": -43.54040227,
+          "lagSamples": 0,
+          "errorDb": -0.00392406
+        }
+      },
+      "gap": {
+        "old": {
+          "music": 0.59963642,
+          "air": 0.59931225,
+          "tick": 0.60001607,
+          "unexplainedDbFS": -67.83642345,
+          "gain": 0.59954944,
+          "corr": 0.99964092,
+          "levelDb": -4.44038054,
+          "lagSamples": 0,
+          "errorDb": -7.94203251
+        },
+        "compat": {
+          "music": 0.5234535,
+          "air": 0.51452676,
+          "tick": 0.60268692,
+          "unexplainedDbFS": -46.19702885,
+          "gain": 0.52347961,
+          "corr": 0.9372602,
+          "levelDb": -5.05920807,
+          "lagSamples": 0,
+          "errorDb": -5.76776069
+        },
+        "sep": {
+          "music": 0.79934846,
+          "air": 0.78831954,
+          "tick": 0.76413601,
+          "unexplainedDbFS": -58.4604734,
+          "gain": 0.79466904,
+          "corr": 0.9981862,
+          "levelDb": -1.98050533,
+          "lagSamples": 0,
+          "errorDb": -13.52051254
+        },
+        "bg": {
+          "music": 0.99918984,
+          "air": 0.98540182,
+          "tick": 0.95517859,
+          "unexplainedDbFS": -56.52225885,
+          "gain": 0.99334014,
+          "corr": 0.99818621,
+          "levelDb": -0.04227154,
+          "lagSamples": 0,
+          "errorDb": -24.39669269
+        },
+        "voice": {
+          "music": 0.00055654,
+          "air": 0.00134888,
+          "tick": 0.0450063,
+          "unexplainedDbFS": -70.3059925,
+          "gain": 0.00237677,
+          "corr": 0.16152464,
+          "levelDb": -36.64501662,
+          "lagSamples": 0,
+          "errorDb": -0.0197489
+        }
+      },
+      "pure": {
+        "old": {
+          "music": 0.60000057,
+          "air": 0.60000074,
+          "tick": 0.59999936,
+          "unexplainedDbFS": -99.89706849,
+          "gain": 0.60000089,
+          "corr": 0.99999984,
+          "levelDb": -4.43696067,
+          "lagSamples": 0,
+          "errorDb": -7.95881635
+        },
+        "compat": {
+          "music": 0.60000057,
+          "air": 0.60000074,
+          "tick": 0.59999936,
+          "unexplainedDbFS": -99.89706849,
+          "gain": 0.60000089,
+          "corr": 0.99999984,
+          "levelDb": -4.43696067,
+          "lagSamples": 0,
+          "errorDb": -7.95881635
+        },
+        "sep": {
+          "music": 0.79973496,
+          "air": 0.78862031,
+          "tick": 0.76412426,
+          "unexplainedDbFS": -58.55377142,
+          "gain": 0.79457544,
+          "corr": 0.99820395,
+          "levelDb": -1.98168292,
+          "lagSamples": 0,
+          "errorDb": -13.51901137
+        },
+        "bg": {
+          "music": 0.9996719,
+          "air": 0.98577771,
+          "tick": 0.95516392,
+          "unexplainedDbFS": -56.61562194,
+          "gain": 0.99322248,
+          "corr": 0.99820399,
+          "levelDb": -0.04345519,
+          "lagSamples": 0,
+          "errorDb": -24.43817586
+        },
+        "voice": {
+          "music": 0.00018437,
+          "air": 0.0004247,
+          "tick": 0.04502644,
+          "unexplainedDbFS": -77.49330624,
+          "gain": 0.0024075,
+          "corr": 0.21776676,
+          "levelDb": -39.12851131,
+          "lagSamples": 0,
+          "errorDb": -0.02042843
+        }
+      },
+      "tail": {
+        "old": {
+          "music": 0.59961315,
+          "air": 0.59986824,
+          "unexplainedDbFS": -70.01141963,
+          "gain": 0.59969302,
+          "corr": 0.99975576,
+          "levelDb": -4.43929839,
+          "lagSamples": 0,
+          "errorDb": -7.94737672
+        },
+        "compat": {
+          "music": 0.54444217,
+          "air": 0.53802815,
+          "unexplainedDbFS": -47.74680668,
+          "gain": 0.5424247,
+          "corr": 0.95317423,
+          "levelDb": -4.89665662,
+          "lagSamples": 0,
+          "errorDb": -6.21613982
+        },
+        "sep": {
+          "music": 0.79977832,
+          "air": 0.78766422,
+          "unexplainedDbFS": -58.66478353,
+          "gain": 0.79596841,
+          "corr": 0.99808974,
+          "levelDb": -1.96547523,
+          "lagSamples": 0,
+          "errorDb": -13.55991072
+        },
+        "bg": {
+          "music": 0.99972109,
+          "air": 0.98458016,
+          "unexplainedDbFS": -56.72686282,
+          "gain": 0.99495923,
+          "corr": 0.99808986,
+          "levelDb": -0.02728717,
+          "lagSamples": 0,
+          "errorDb": -24.18149339
+        },
+        "voice": {
+          "music": 0.00034744,
+          "air": 0.0002329,
+          "unexplainedDbFS": -77.09277605,
+          "gain": 0.00031142,
+          "corr": 0.05300285,
+          "levelDb": -44.61908329,
+          "lagSamples": -850,
+          "errorDb": -0.00255578
+        }
+      },
+      "start10": {
+        "old": {
+          "music": 0.59997779,
+          "air": 0.59997565,
+          "unexplainedDbFS": -99.75290261,
+          "gain": 0.59998461,
+          "corr": 0.99999978,
+          "levelDb": -4.4371958,
+          "lagSamples": 0,
+          "errorDb": -7.95846175
+        },
+        "compat": {
+          "music": 0.59997779,
+          "air": 0.59997565,
+          "unexplainedDbFS": -99.75290261,
+          "gain": 0.59998461,
+          "corr": 0.99999978,
+          "levelDb": -4.4371958,
+          "lagSamples": 0,
+          "errorDb": -7.95846175
+        },
+        "sep": {
+          "music": 0.79729443,
+          "air": 0.78572305,
+          "unexplainedDbFS": -58.72737783,
+          "gain": 0.79546512,
+          "corr": 0.9977444,
+          "levelDb": -1.96796311,
+          "lagSamples": 0,
+          "errorDb": -13.49704733
+        },
+        "bg": {
+          "music": 0.9965993,
+          "air": 0.98210982,
+          "unexplainedDbFS": -56.79207422,
+          "gain": 0.99430865,
+          "corr": 0.99774565,
+          "levelDb": -0.0299725,
+          "lagSamples": 0,
+          "errorDb": -23.46302324
+        },
+        "voice": {
+          "music": 7.104e-05,
+          "air": 0.00053187,
+          "unexplainedDbFS": -98.05620344,
+          "gain": 0.00014427,
+          "corr": 0.22272901,
+          "levelDb": -63.77196118,
+          "lagSamples": 0,
+          "errorDb": -0.00125148
+        }
+      },
+      "end10": {
+        "old": {
+          "music": 0.59998514,
+          "air": 0.5999745,
+          "unexplainedDbFS": -99.83536351,
+          "gain": 0.59999343,
+          "corr": 0.99999972,
+          "levelDb": -4.43706767,
+          "lagSamples": 0,
+          "errorDb": -7.95865189
+        },
+        "compat": {
+          "music": 0.59998514,
+          "air": 0.5999745,
+          "unexplainedDbFS": -99.83536351,
+          "gain": 0.59999343,
+          "corr": 0.99999972,
+          "levelDb": -4.43706767,
+          "lagSamples": 0,
+          "errorDb": -7.95865189
+        },
+        "sep": {
+          "music": 0.79958366,
+          "air": 0.78970896,
+          "unexplainedDbFS": -60.05751563,
+          "gain": 0.79556076,
+          "corr": 0.99788128,
+          "levelDb": -1.96811046,
+          "lagSamples": 0,
+          "errorDb": -13.51777601
+        },
+        "bg": {
+          "music": 0.99953904,
+          "air": 0.98718887,
+          "unexplainedDbFS": -58.11907997,
+          "gain": 0.99450762,
+          "corr": 0.99788137,
+          "levelDb": -0.02941599,
+          "lagSamples": 0,
+          "errorDb": -23.7321245
+        },
+        "voice": {
+          "music": 0.0,
+          "air": 0.0,
+          "unexplainedDbFS": -240.0
+        }
+      },
+      "onTick": {
+        "extracted": {
+          "gain": 0.98260503,
+          "corr": 0.9369805,
+          "levelDb": 0.41296856,
+          "lagSamples": 0,
+          "errorDb": -8.71125167
+        },
+        "old": {
+          "voice": 0.02799351,
+          "music": 0.0280051,
+          "air": 0.0279725,
+          "tick": 0.02798676,
+          "unexplainedDbFS": -101.11911792,
+          "voiceDb": -31.0588525,
+          "samePhaseDb": -31.05827898,
+          "totalErrorVsDryDb": -31.05833595,
+          "errorVsTargetBedDb": -0.34928443
+        },
+        "compat": {
+          "voice": 0.02799351,
+          "music": 0.0280051,
+          "air": 0.0279725,
+          "tick": 0.02798676,
+          "unexplainedDbFS": -101.11911792,
+          "voiceDb": -31.0588525,
+          "samePhaseDb": -31.05827898,
+          "totalErrorVsDryDb": -31.05833595,
+          "errorVsTargetBedDb": -0.34928443
+        },
+        "sep": {
+          "voice": 0.0059644,
+          "music": 0.72066035,
+          "air": 0.55492971,
+          "tick": 0.12931912,
+          "unexplainedDbFS": -45.24696953,
+          "voiceDb": -44.48865967,
+          "samePhaseDb": -26.13309733,
+          "totalErrorVsDryDb": -10.64352481,
+          "errorVsTargetBedDb": -2.33601048
+        },
+        "bg": {
+          "voice": 0.00745553,
+          "music": 0.90081271,
+          "air": 0.69356067,
+          "tick": 0.16165634,
+          "unexplainedDbFS": -43.30773838,
+          "voiceDb": -42.55043172,
+          "samePhaseDb": -24.19461026,
+          "totalErrorVsDryDb": -8.70533413,
+          "errorVsTargetBedDb": -2.73080395
+        },
+        "voice": {
+          "voice": 0.99160049,
+          "music": 0.09873267,
+          "air": 0.27791339,
+          "tick": 0.83886231,
+          "unexplainedDbFS": -43.3750037,
+          "voiceDb": -0.07326532,
+          "samePhaseDb": -0.55355697
+        }
+      },
+      "offTick": {
+        "old": {
+          "music": 0.59999466,
+          "air": 0.60000054,
+          "tick": 0.59999948,
+          "unexplainedDbFS": -99.94030959,
+          "gain": 0.59999957,
+          "corr": 0.99999997,
+          "levelDb": -4.43698093,
+          "lagSamples": 0,
+          "errorDb": -7.95879033
+        },
+        "compat": {
+          "music": 0.59999466,
+          "air": 0.60000054,
+          "tick": 0.59999948,
+          "unexplainedDbFS": -99.94030959,
+          "gain": 0.59999957,
+          "corr": 0.99999997,
+          "levelDb": -4.43698093,
+          "lagSamples": 0,
+          "errorDb": -7.95879033
+        },
+        "sep": {
+          "music": 0.80079585,
+          "air": 0.79363815,
+          "tick": 0.76403372,
+          "unexplainedDbFS": -57.94291897,
+          "gain": 0.77040599,
+          "corr": 0.99948511,
+          "levelDb": -2.26113353,
+          "lagSamples": 0,
+          "errorDb": -12.73068487
+        },
+        "bg": {
+          "music": 1.00097716,
+          "air": 0.99201942,
+          "tick": 0.95505158,
+          "unexplainedDbFS": -56.00240555,
+          "gain": 0.96301083,
+          "corr": 0.99948509,
+          "levelDb": -0.32290296,
+          "lagSamples": 0,
+          "errorDb": -26.33765978
+        },
+        "voice": {
+          "music": -0.00044439,
+          "air": -0.00283797,
+          "tick": 0.04508412,
+          "unexplainedDbFS": -63.95826373,
+          "gain": 0.03620289,
+          "corr": 0.87641384,
+          "levelDb": -27.67931897,
+          "lagSamples": 0,
+          "errorDb": -0.31843799
+        }
+      },
+      "extra1": {
+        "old": {
+          "music": 0.60000849,
+          "air": 0.59999794,
+          "unexplainedDbFS": -99.957925,
+          "gain": 0.6000006,
+          "corr": 0.99999981,
+          "levelDb": -4.43696475,
+          "lagSamples": 0,
+          "errorDb": -7.95880947
+        },
+        "compat": {
+          "music": 0.02800305,
+          "air": 0.0279978,
+          "unexplainedDbFS": -101.11440699,
+          "gain": 0.02800082,
+          "corr": 0.99991086,
+          "levelDb": -31.05581155,
+          "lagSamples": 0,
+          "errorDb": -0.24668136
+        },
+        "sep": {
+          "music": 0.7999655,
+          "air": 0.78340145,
+          "unexplainedDbFS": -57.49452736,
+          "gain": 0.79345251,
+          "corr": 0.99739483,
+          "levelDb": -1.9869235,
+          "lagSamples": 0,
+          "errorDb": -13.37667375
+        },
+        "bg": {
+          "music": 0.99997309,
+          "air": 0.97925614,
+          "unexplainedDbFS": -55.55677866,
+          "gain": 0.99182718,
+          "corr": 0.99739509,
+          "levelDb": -0.0486244,
+          "lagSamples": 0,
+          "errorDb": -22.83004158
+        },
+        "voice": {
+          "music": -0.00044775,
+          "air": 0.008985,
+          "unexplainedDbFS": -61.69893558,
+          "gain": 0.00325813,
+          "corr": 0.09187797,
+          "levelDb": -29.00485224,
+          "lagSamples": -292,
+          "errorDb": -0.0228987
+        }
+      },
+      "extra2": {
+        "old": {
+          "music": 0.59999998,
+          "air": 0.60000422,
+          "unexplainedDbFS": -99.80335869,
+          "gain": 0.59999997,
+          "corr": 0.99999975,
+          "levelDb": -4.43697318,
+          "lagSamples": 0,
+          "errorDb": -7.95879467
+        },
+        "compat": {
+          "music": 0.0279983,
+          "air": 0.02800798,
+          "unexplainedDbFS": -101.13714315,
+          "gain": 0.02800151,
+          "corr": 0.99988036,
+          "levelDb": -31.0553321,
+          "lagSamples": 0,
+          "errorDb": -0.24668732
+        },
+        "sep": {
+          "music": 0.79776187,
+          "air": 0.78325334,
+          "unexplainedDbFS": -58.60756238,
+          "gain": 0.79284058,
+          "corr": 0.99730175,
+          "levelDb": -1.99281422,
+          "lagSamples": 0,
+          "errorDb": -13.34221861
+        },
+        "bg": {
+          "music": 0.99720734,
+          "air": 0.97906967,
+          "unexplainedDbFS": -56.66977702,
+          "gain": 0.99105504,
+          "corr": 0.99730202,
+          "levelDb": -0.05457846,
+          "lagSamples": 0,
+          "errorDb": -22.67493436
+        },
+        "voice": {
+          "music": 0.00265676,
+          "air": 0.00216271,
+          "unexplainedDbFS": -69.33275993,
+          "gain": 0.00248921,
+          "corr": 0.14605415,
+          "levelDb": -35.36905015,
+          "lagSamples": -837,
+          "errorDb": -0.02040739
+        }
+      },
+      "worst50ms": {
+        "old": [
+          0.0279753,
+          0.60002309,
+          1150
+        ],
+        "compat": [
+          0.0279753,
+          0.60002309,
+          1150
+        ],
+        "sep": [
+          0.42696255,
+          0.80995556,
+          1100
+        ],
+        "bg": [
+          0.53370147,
+          1.01244275,
+          1100
+        ],
+        "voice": [
+          -1.96657687,
+          3.1191753,
+          4200
+        ]
+      }
+    }
+  },
+  "comparison": {
+    "L": {
+      "noLag": true,
+      "projectedImprovementDb": [
+        21.97187055,
+        18.38341693
+      ],
+      "tickLossVsTargetDb": [
+        -16.02243384,
+        -0.4021222
+      ],
+      "oldSampleDiagnosticBelowMinus50": [
+        true,
+        false
+      ]
+    },
+    "R": {
+      "noLag": true,
+      "projectedImprovementDb": [
+        24.30344994,
+        19.3863416
+      ],
+      "tickLossVsTargetDb": [
+        -15.82854483,
+        -0.3995492
+      ],
+      "oldSampleDiagnosticBelowMinus50": [
+        true,
+        true
+      ]
+    },
+    "unclipped": true,
+    "repeatedClock": true
+  }
+}
