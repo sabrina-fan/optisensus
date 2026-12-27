@@ -44,6 +44,14 @@
   background: var(--os-color-accent);
   color: var(--os-color-on-accent);
 }
+.board :global(.os-button--primary) {
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+}
+.board :global(.os-button--primary):hover:not(:disabled) {
+  background: var(--os-color-accent-hover);
+  color: var(--os-color-on-accent);
+}
 .bar,
 .board footer,
 .dialog header {
