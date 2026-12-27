@@ -15,12 +15,11 @@ function sourcePixel(t: number, x: number, y: number, camera: boolean) {
   return (t < 30 ? 24 : 90) + checker(x - (camera ? t : 0), y) * 20
 }
 
-function pixels(depth: boolean, reversed: boolean, count: number, camera: boolean) {
+function pixels(depth: boolean, order: number[], camera: boolean) {
   const width = 480,
     height = 270
-  const bytes = Buffer.alloc(width * height * count)
-  for (let i = 0; i < count; i++) {
-    const t = reversed ? 89 - i : i
+  const bytes = Buffer.alloc(width * height * order.length)
+  for (const [i, t] of order.entries()) {
     const x0 = 20 + (t % 30) * 2
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
@@ -34,7 +33,11 @@ function pixels(depth: boolean, reversed: boolean, count: number, camera: boolea
 }
 
 export function clip(dir: string, depth: boolean, reversed = false, count = 90, camera = false) {
-  const bytes = pixels(depth, reversed, count, camera)
+  const order = Array.from({ length: count }, (_, i) => (reversed ? 89 - i : i))
+  encodeClip(dir, depth, pixels(depth, order, camera))
+}
+
+function encodeClip(dir: string, depth: boolean, bytes: Buffer) {
   execFileSync(
     'ffmpeg',
     [
@@ -85,4 +88,55 @@ export function scale(dir: string, name: 'source' | 'depth', filter: string) {
     { cwd: dir, timeout: 20000 },
   )
   return rename(join(dir, 'scaled.mp4'), join(dir, name + '.mp4'))
+}
+
+export function renderRelativeDepth(dir: string, order: number[], offset: number) {
+  // Defocus the silhouette and vary the black level independently of the subject's motion.
+  const filters = [
+    'shuffleframes=' + order.join(' '),
+    'pad=iw+' + offset + ':ih:' + offset + ':0:color=black,crop=480:270:0:0',
+    'gblur=sigma=3',
+    "geq=lum='55+25*sin(N*0.83)+28*X/W+0.58*lum(X,Y)':cb=128:cr=128",
+  ]
+  execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-y',
+      '-i',
+      'planes.mp4',
+      '-vf',
+      filters.join(','),
+      '-c:v',
+      'libx265',
+      '-x265-params',
+      'pools=none:frame-threads=1:log-level=error',
+      'depth.mp4',
+    ],
+    { cwd: dir, timeout: 15000 },
+  )
+}
+
+// The lower plane has a continuous depth ramp. Its threshold contour
+// moves with exposure, even though the textured ground is stationary.
+export function suspendedClip(dir: string, depth: boolean, floor: boolean, order: number[]) {
+  const bytes = pixels(depth, order, false)
+  for (const [i, frame] of order.entries()) {
+    const left = 20 + 2 * frame
+    const image = bytes.subarray(480 * 270 * i, 480 * 270 * (i + 1))
+    // Narrow suspension strap has a changing depth silhouette, but
+    // the underlying box and its texture translate uniformly.
+    for (let y = 0; y < 30; y++) {
+      const start = y * 480 + left + 4
+      const width = depth && i % 2 ? 13 : 5
+      image.fill(depth ? 225 : 190, start, start + width)
+    }
+    if (depth && floor) {
+      for (let y = 150; y < 270; y++) {
+        image.fill(16 + Math.floor(1.8 * (y - 150)) + (i % 3), y * 480, (y + 1) * 480)
+      }
+    }
+  }
+  encodeClip(dir, depth, bytes)
 }

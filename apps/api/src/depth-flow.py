@@ -12,6 +12,10 @@ from typing import IO
 import cv2
 import numpy as np
 
+MIN_DEPTH_GAP = 20
+MIN_CONTOUR_PIXELS = 30
+MIN_EDGE_SUPPORT = 0.35
+
 cv2.setNumThreads(1)
 if "--check" in sys.argv:
     sys.exit(0)
@@ -87,7 +91,7 @@ def polarity() -> bool:
                 anchor = anchors[i]
                 near, far = (anchor[key] for key in ("near", "far"))
                 gap = int(image[near[1], near[0]]) - int(image[far[1], far[0]])
-                if abs(gap) < 20:
+                if abs(gap) < MIN_DEPTH_GAP:
                     raise ValueError("ambiguous")
                 signs.add(gap < 0)
         if stream.read(1) or len(signs) != 1:
@@ -108,6 +112,54 @@ def matches(a: np.ndarray, b: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray,
     return features[keep].reshape(-1, 2), dest[keep].reshape(-1, 2)
 
 
+def silhouette_profiles(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Midpoints of occupied rows and columns, in image coordinates."""
+    x, y, width, height = cv2.boundingRect(mask)
+    region = mask[y : y + height, x : x + width]
+
+    def profile(axis: int, offset: int, start: int) -> np.ndarray:
+        first = cv2.reduceArgMax(region, axis).ravel()
+        last = cv2.reduceArgMax(region, axis, lastIndex=True).ravel()
+        occupied = cv2.reduce(region, axis, cv2.REDUCE_MAX).ravel() != 0
+        result = np.full(mask.shape[1 - axis], np.nan)
+        result[start : start + len(first)] = np.where(occupied, offset + (first + last) / 2, np.nan)
+        return result
+
+    return profile(1, x, y), profile(0, y, x)
+
+
+def silhouette_step(previous: np.ndarray, current: np.ndarray) -> np.ndarray:
+    # A thin occluder can pull a global centroid far off course. Measure
+    # translation on shared scanlines, without mixing in newly visible rows.
+    steps = []
+    for a, b in zip(silhouette_profiles(previous), silhouette_profiles(current), strict=True):
+        shared = np.isfinite(a) & np.isfinite(b)
+        if not shared.any():
+            raise ValueError("motion mismatch")
+        steps.append(np.median(b[shared] - a[shared]))
+    return np.array(steps)
+
+
+def check_motion(mask: np.ndarray, current_mask: np.ndarray, flow: np.ndarray) -> None:
+    previous = cv2.moments(mask, binaryImage=True)
+    current = cv2.moments(current_mask, binaryImage=True)
+    if not previous["m00"] or abs(current["m00"] / previous["m00"] - 1) >= 0.03:
+        return
+
+    def center(m: dict[str, float]) -> np.ndarray:
+        return np.array([m["m10"], m["m01"]]) / m["m00"]
+
+    predicted = np.median(flow, axis=0)
+    drift = center(current) - center(previous) - predicted
+    if np.linalg.norm(drift / [w, h]) > 0.025:
+        raise ValueError("motion mismatch")
+    if np.linalg.norm(predicted) >= 1:
+        observed = silhouette_step(mask, current_mask)
+        spread = np.median(np.linalg.norm(flow - predicted, axis=1))
+        if np.linalg.norm(observed) + spread < np.linalg.norm(observed - predicted):
+            raise ValueError("temporal mismatch")
+
+
 def displacement(
     prev: np.ndarray,
     image: np.ndarray,
@@ -119,26 +171,7 @@ def displacement(
     if pair is None:
         return None, False
     before, after = pair
-    previous = cv2.moments(mask, binaryImage=True)
-    current = cv2.moments(current_mask, binaryImage=True)
-    if previous["m00"] and abs(current["m00"] / previous["m00"] - 1) < 0.03:
-
-        def center(m: dict[str, float]) -> np.ndarray:
-            return np.array([m["m10"], m["m01"]]) / m["m00"]
-
-        observed = center(current) - center(previous)
-        flow = after - before
-        predicted = np.median(flow, axis=0)
-        # On stable silhouettes, a repeated or reversed depth step can be
-        # smaller than the absolute drift limit. Compare it with the visual
-        # step before compensating for the camera, in the same pixel space.
-        spread = np.median(np.linalg.norm(flow - predicted, axis=1))
-        if np.linalg.norm(predicted) >= 1 and np.linalg.norm(observed) + spread < np.linalg.norm(
-            observed - predicted
-        ):
-            raise ValueError("temporal mismatch")
-        if np.linalg.norm((observed - predicted) / [w, h]) > 0.025:
-            raise ValueError("motion mismatch")
+    check_motion(mask, current_mask, after - before)
     prediction = before.copy()
     compensated = False
     if movement is not None:
@@ -173,6 +206,31 @@ def record_shot(
     return {"start": start, "end": start + length, "tracked": tracked}
 
 
+def exclude_ramps(plane: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    # A smooth surface running out of frame can cross the near threshold
+    # without a physical edge. Only separate it from a supported object.
+    if not (mask[0].any() or mask[-1].any() or mask[:, 0].any() or mask[:, -1].any()):
+        return mask
+    count, components = cv2.connectedComponents(mask)
+    if count <= 2:
+        return mask
+    labels = np.asarray(components, dtype=np.int32)
+    boundary = mask != cv2.erode(mask, np.ones((3, 3), np.uint8))
+    contrast = cv2.morphologyEx(plane, cv2.MORPH_GRADIENT, np.ones((7, 7), np.uint8))
+    edges = np.bincount(labels[boundary], minlength=count)
+    supported = np.bincount(labels[boundary & (contrast >= MIN_DEPTH_GAP)], minlength=count)
+    substantial = edges > MIN_CONTOUR_PIXELS
+    sharp = supported >= edges * MIN_EDGE_SUPPORT
+    if not np.any(substantial & sharp):
+        return mask
+    border = np.zeros(count, dtype=bool)
+    border[labels[[0, -1], :]] = True
+    border[labels[:, [0, -1]]] = True
+    ramps = border & substantial & ~sharp
+    mask[ramps[labels]] = 0
+    return mask
+
+
 def foreground_mask(plane: np.ndarray) -> np.ndarray:
     # A percentile alone cuts through the far layer when the subject is small.
     # Split the sampled histogram, then put the contour halfway between layer
@@ -181,7 +239,7 @@ def foreground_mask(plane: np.ndarray) -> np.ndarray:
     _, near = cv2.threshold(sample, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)
     midpoint = (cv2.mean(sample, mask=near)[0] + cv2.mean(sample, mask=cv2.bitwise_not(near))[0]) / 2
     threshold = max(46.0, float(np.percentile(sample, 68)), midpoint)
-    return cv2.threshold(plane, threshold, 255, cv2.THRESH_BINARY)[1]
+    return exclude_ramps(plane, cv2.threshold(plane, threshold, 255, cv2.THRESH_BINARY)[1])
 
 
 def check_alignment(image: np.ndarray, mask: np.ndarray, old_image: np.ndarray, old_mask: np.ndarray) -> None:
@@ -205,9 +263,9 @@ def check_alignment(image: np.ndarray, mask: np.ndarray, old_image: np.ndarray, 
                 raise ValueError("temporal mismatch")
     contours = cv2.Canny(mask, 50, 100)
     edges = cv2.countNonZero(contours)
-    if edges > 30:
+    if edges > MIN_CONTOUR_PIXELS:
         visual = cv2.dilate(cv2.Canny(image, 25, 70), np.ones((7, 7), np.uint8))
-        if cv2.countNonZero(cv2.bitwise_and(contours, visual)) < edges * 0.35:
+        if cv2.countNonZero(cv2.bitwise_and(contours, visual)) < edges * MIN_EDGE_SUPPORT:
             raise ValueError("spatial mismatch")
 
 

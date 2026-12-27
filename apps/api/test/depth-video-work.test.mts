@@ -8,7 +8,7 @@ import { prepareWork, trackWork } from '../src/depth-video-work.ts'
 
 import { applyDepthToShots } from '../src/remake-plan/controls.ts'
 import { SOURCE_VERSION } from './support/depth-http-fixture-data.mts'
-import { clip, scale } from './depth-video-clips.mts'
+import { clip, scale, renderRelativeDepth, suspendedClip } from './depth-video-clips.mts'
 import { digest, workFixture } from './depth-video-work-fixture.mts'
 
 test(
@@ -313,34 +313,6 @@ test(
   },
 )
 
-function renderRelativeDepth(dir: string, order: number[], offset: number) {
-  // Defocus the silhouette and vary the black level independently of the subject's motion.
-  const filters = [
-    'shuffleframes=' + order.join(' '),
-    'pad=iw+' + offset + ':ih:' + offset + ':0:color=black,crop=480:270:0:0',
-    'gblur=sigma=3',
-    "geq=lum='55+25*sin(N*0.83)+28*X/W+0.58*lum(X,Y)':cb=128:cr=128",
-  ]
-  execFileSync(
-    'ffmpeg',
-    [
-      '-v',
-      'error',
-      '-y',
-      '-i',
-      'planes.mp4',
-      '-vf',
-      filters.join(','),
-      '-c:v',
-      'libx265',
-      '-x265-params',
-      'pools=none:frame-threads=1:log-level=error',
-      'depth.mp4',
-    ],
-    { cwd: dir, timeout: 15000 },
-  )
-}
-
 test(
   'relative depth follows a textured foreground despite exposure drift and soft edges',
   { timeout: 60000 },
@@ -375,6 +347,37 @@ test(
         { code: 'DEPTH_FRAME_VALUES_INVALID' },
         'offset ' + offset + ' / ' + indices.join(','),
       )
+    }
+  },
+)
+
+test(
+  'suspended subject stays aligned across varying strap widths and a sloping floor',
+  { timeout: 60000 },
+  async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'depth-suspended-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const order = Array.from({ length: 24 }, (_, i) => i)
+    suspendedClip(dir, false, false, order)
+    const config = {
+      cuts: [],
+      calibration: [
+        { frame: 0, near: [65, 80], far: [250, 80] },
+        { frame: 23, near: [111, 80], far: [250, 80] },
+      ],
+    }
+    const timeline = await prepareWork(dir, config)
+    for (const floor of [false, true]) {
+      suspendedClip(dir, true, floor, order)
+      const { trajectory } = await trackWork(dir, timeline, config, [])
+      assert.equal(trajectory.trackedFrames, 23)
+      assert.equal(trajectory.keys.at(-1)!.frameIndex, 23)
+      assert.ok(trajectory.keys.every((k) => Math.abs(k.dx - (2 * k.frameIndex) / 480) < 0.01))
+      assert.ok(trajectory.keys.every((k) => Math.abs(k.dy) < 0.01))
+    }
+    for (const frames of [order.with(12, 11), order.with(11, 12).with(12, 11)]) {
+      suspendedClip(dir, true, true, frames)
+      await assert.rejects(trackWork(dir, timeline, config, []), { code: 'DEPTH_FRAME_VALUES_INVALID' })
     }
   },
 )
