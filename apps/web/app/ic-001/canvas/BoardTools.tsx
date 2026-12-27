@@ -1,6 +1,7 @@
 import { DeliveryPanel } from '../../workbench/DeliveryPanel.tsx'
 import { PromptPanel } from '../../workbench/prompts/PromptPanel.tsx'
 import { PersonalAssetsPanel } from '../../workbench/personal-assets/PersonalAssetsPanel.tsx'
+import type { PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
 import { useToolPopup } from './use-tool-popup.ts'
 import { useRef, useState, type RefObject } from 'react'
 import { creationLinks, workspaceTools } from '../../workbench/[workbench]/project-links.ts'
@@ -11,21 +12,23 @@ import styles from './Board.module.css'
 
 export function CreativeLinks({
   state,
+  b,
   trigger,
   close,
 }: {
   state: CanvasWorkspaceController
+  b: Board
   trigger: RefObject<HTMLButtonElement | null>
   close: () => void
 }) {
   const panel = useToolPopup(trigger, close)
   return (
     <div className={styles.links} ref={panel}>
-      <CreativeActions state={state} />
+      <CreativeActions state={state} b={b} />
     </div>
   )
 }
-function CreativeActions({ state }: { state: CanvasWorkspaceController }) {
+function CreativeActions({ state, b }: { state: CanvasWorkspaceController; b: Board }) {
   const [source, set] = useState<'assets' | 'prompts' | 'delivery' | null>(null)
   const workspace = state.activeWorkspace
   if (!workspace) return null
@@ -61,7 +64,18 @@ function CreativeActions({ state }: { state: CanvasWorkspaceController }) {
             交付归档
           </button>
           {source === 'delivery' && <DeliveryPanel detail={workspace.detail} />}
-          {source === 'assets' && <PersonalAssetsPanel detail={workspace.detail} />}
+          {source === 'assets' && (
+            <PersonalAssetsPanel
+              detail={workspace.detail}
+              onInsert={
+                state.canWrite && !b.locked
+                  ? (entry: PersonalAssetEntryView) => {
+                      b.insertPersonal(entry)
+                    }
+                  : undefined
+              }
+            />
+          )}
           {source === 'prompts' && <PromptPanel detail={workspace.detail} />}
         </>
       )}

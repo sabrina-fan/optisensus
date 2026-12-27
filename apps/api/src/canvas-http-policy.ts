@@ -8,7 +8,16 @@ export type CanvasParseResult<T> = { ok: true; value: T } | { ok: false; tampere
 
 export type CreateCanvasPayload = { name: unknown; document?: unknown }
 export type RenameCanvasPayload = { expectedVersion: unknown; name: unknown }
-export type SaveCanvasDocumentPayload = { expectedVersion: unknown; document: unknown }
+export type CanvasPersonalImportPayload = {
+  nodeId: string
+  entryId: string
+  requestId: string
+}
+export type SaveCanvasDocumentPayload = {
+  expectedVersion: unknown
+  document: unknown
+  imports?: CanvasPersonalImportPayload[]
+}
 export type CopyCanvasPayload = { expectedVersion: unknown; name: unknown }
 export type DeleteCanvasPayload = { expectedVersion: unknown }
 export type ImportCanvasPackagePayload = { package: unknown; mediaDigests?: unknown }
@@ -83,8 +92,51 @@ export function parseRenameCanvasBody(body: unknown): CanvasParseResult<RenameCa
   return optionalFields<RenameCanvasPayload>(body as RecordValue, ['expectedVersion', 'name'])
 }
 
+function parsePersonalImports(value: unknown): CanvasPersonalImportPayload[] | undefined {
+  if (!Array.isArray(value) || value.length > 64) return undefined
+  const nodeIds = new Set<string>()
+  const requestIds = new Set<string>()
+  const imports: CanvasPersonalImportPayload[] = []
+  for (const item of value) {
+    const record = recordOf(item)
+    if (!record || Object.keys(record).some((key) => !['nodeId', 'entryId', 'requestId'].includes(key)))
+      return undefined
+    const { nodeId, entryId, requestId } = record
+    if (
+      typeof nodeId !== 'string' ||
+      !/^[A-Za-z0-9._:-]{1,128}$/u.test(nodeId) ||
+      typeof entryId !== 'string' ||
+      !/^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/u.test(entryId) ||
+      typeof requestId !== 'string' ||
+      !requestUuid.test(requestId) ||
+      nodeIds.has(nodeId) ||
+      requestIds.has(requestId)
+    )
+      return undefined
+    nodeIds.add(nodeId)
+    requestIds.add(requestId)
+    imports.push({ nodeId, entryId, requestId })
+  }
+  return imports
+}
+
 export function parseSaveCanvasDocumentBody(body: unknown): CanvasParseResult<SaveCanvasDocumentPayload> {
-  return optionalFields<SaveCanvasDocumentPayload>(body as RecordValue, ['expectedVersion', 'document'])
+  const parsed = optionalFields<RecordValue>(
+    body as RecordValue,
+    ['expectedVersion', 'document', 'imports'],
+    ['expectedVersion', 'document'],
+  )
+  if (!parsed.ok) return parsed
+  const value: SaveCanvasDocumentPayload = {
+    expectedVersion: parsed.value.expectedVersion,
+    document: parsed.value.document,
+  }
+  if (Object.hasOwn(parsed.value, 'imports')) {
+    const imports = parsePersonalImports(parsed.value.imports)
+    if (!imports) return { ok: false, tampered: false }
+    value.imports = imports
+  }
+  return { ok: true, value }
 }
 
 export function parseCopyCanvasBody(body: unknown): CanvasParseResult<CopyCanvasPayload> {

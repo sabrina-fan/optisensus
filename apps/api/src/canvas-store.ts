@@ -87,6 +87,10 @@ export type CanvasStore = {
   list(input: CanvasListInput): Promise<CanvasProjectSummary[]>
   rename(input: CanvasRenameInput): Promise<CanvasProject>
   saveDocument(input: CanvasSaveDocumentInput, onSaved?: OnSaved): Promise<CanvasProject>
+  saveDocumentLocked<State>(
+    input: CanvasSaveDocumentInput,
+    hooks: CanvasLockedSaveHooks<State>,
+  ): Promise<CanvasProject>
   copy(input: CanvasCopyInput): Promise<CanvasProject>
   softDelete(input: CanvasDeleteInput): Promise<CanvasProjectSummary>
   importPackage(input: CanvasImportInput): Promise<CanvasProject[]>
@@ -105,6 +109,51 @@ async function activeRow(canvasClient: BusinessModels, scope: CanvasScope, proje
 
 type OnSaved = (tx: Pick<BusinessTransaction, '$queryRaw'>) => Promise<void>
 
+export type CanvasLockedDocumentSave = {
+  current: CanvasProject
+  persist(document: unknown): Promise<CanvasProject>
+}
+
+export type CanvasLockedSaveHooks<State> = {
+  state: State
+  run(locked: CanvasLockedDocumentSave, state: State): Promise<CanvasProject>
+  abort?(state: State): Promise<void>
+}
+
+type TransactionOptions = { maxWait?: number; timeout?: number }
+
+function transactionWithOptions<T>(
+  canvasClient: ConnectedBusinessClient,
+  run: (transaction: BusinessTransaction) => Promise<T>,
+  options?: TransactionOptions,
+): Promise<T> {
+  const transaction = canvasClient.$transaction.bind(canvasClient) as unknown as (
+    callback: (transaction: BusinessTransaction) => Promise<T>,
+    transactionOptions?: TransactionOptions,
+  ) => Promise<T>
+  return transaction(run, options)
+}
+
+async function lockActiveRow(
+  transaction: BusinessTransaction,
+  scope: CanvasScope,
+  projectId: string,
+  version?: number,
+): Promise<void> {
+  const locked = await transaction.canvasProject.updateMany({
+    where: {
+      id: projectId,
+      ...scopeWhere(scope),
+      status: 'active',
+      ...(version === undefined ? {} : { version }),
+    },
+    data: { version: { increment: 0 } },
+  })
+  if (locked.count !== 1 && version === undefined) {
+    throw new CanvasError('CANVAS_PROJECT_NOT_FOUND', '画布项目不存在')
+  }
+}
+
 type PrepareUpdate = (existing: Row) => Row | Promise<Row>
 
 async function updateActiveRow(
@@ -114,6 +163,7 @@ async function updateActiveRow(
   onSaved?: OnSaved,
 ): Promise<Row> {
   return canvasClient.$transaction(async (transaction) => {
+    await lockActiveRow(transaction, scope, projectId, expectedVersion)
     const existing = await activeRow(transaction, scope, projectId)
     if (versionField(existing) !== expectedVersion) {
       throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
@@ -135,6 +185,60 @@ async function updateActiveRow(
     await onSaved?.(transaction)
     return { ...existing, ...data }
   })
+}
+
+async function saveCanvasDocumentLocked<State>(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasSaveDocumentInput,
+  hooks: CanvasLockedSaveHooks<State>,
+): Promise<CanvasProject> {
+  const scope = checkedScope(input.scope)
+  const projectId = parseProjectId(input.projectId)
+  const expectedVersion = parseExpectedVersion(input.expectedVersion)
+  try {
+    return await transactionWithOptions(
+      canvasClient,
+      async (transaction) => {
+        await lockActiveRow(transaction, scope, projectId, expectedVersion)
+        const row = await activeRow(transaction, scope, projectId)
+        const current = projectView(row)
+        const locked: CanvasLockedDocumentSave = {
+          current,
+          async persist(document) {
+            if (versionField(row) !== expectedVersion) {
+              throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+            }
+            const next = documentForSave(current.document, document)
+            const now = new Date()
+            const updated = await transaction.canvasProject.updateMany({
+              where: {
+                id: projectId,
+                ...scopeWhere(scope),
+                status: 'active',
+                version: expectedVersion,
+              },
+              data: { document: next, version: expectedVersion + 1, updatedAt: now },
+            })
+            if (updated.count !== 1) {
+              throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+            }
+            return projectView({ ...row, document: next, version: expectedVersion + 1, updatedAt: now })
+          },
+        }
+        return hooks.run(locked, hooks.state)
+      },
+      { maxWait: 10_000, timeout: 30_000 },
+    )
+  } catch (error) {
+    if (hooks.abort) {
+      try {
+        await hooks.abort(hooks.state)
+      } catch {
+        // 保留原始保存失败，补偿 outbox 仍由既有对账流程处理。
+      }
+    }
+    throw error
+  }
 }
 
 async function createCanvas(
@@ -225,6 +329,7 @@ async function copyCanvas(
   const expectedVersion = parseExpectedVersion(input.expectedVersion)
   const name = parseProjectName(input.name)
   return canvasClient.$transaction(async (transaction) => {
+    await lockActiveRow(transaction, scope, projectId, expectedVersion)
     const source = await activeRow(transaction, scope, projectId)
     if (versionField(source) !== expectedVersion) {
       throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
@@ -364,6 +469,7 @@ export async function connectCanvasStore(canvasUrl: string): Promise<CanvasStore
     list: (input) => listCanvases(canvasClient, input),
     rename: (input) => renameCanvas(canvasClient, input),
     saveDocument: (input, onSaved) => saveCanvasDocument(canvasClient, input, onSaved),
+    saveDocumentLocked: (input, hooks) => saveCanvasDocumentLocked(canvasClient, input, hooks),
     copy: (input) => copyCanvas(canvasClient, input),
     softDelete: (input) => softDeleteCanvas(canvasClient, input),
     importPackage: (input) => importCanvasPackage(canvasClient, input),

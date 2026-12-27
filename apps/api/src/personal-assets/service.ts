@@ -1,12 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from '../access-policy.js'
 import { AccessGuard } from '../access-guard.js'
+import { CanvasDatabaseService } from '../canvas-database.service.js'
+import { CanvasError } from '../canvas/index.js'
 import { IdentityService } from '../identity.service.js'
 import { PersonalAssetsDatabaseService } from '../personal-assets-database.service.js'
 import { PlatformAssetsClient } from '../platform-assets.client.js'
 import { resolveApiConfig } from '../platform-readiness.js'
 import { WorkbenchAccessService } from '../workbench-access.service.js'
 import { callerOf, scopeOf, type PersonalAssetOperations } from './common.js'
+import { PersonalAssetError } from './errors.js'
 import { parseAssetPackage } from './package.js'
 import {
   parseCreateEntryBody,
@@ -45,6 +48,7 @@ export class PersonalAssetsService {
   constructor(
     @Inject(WorkbenchAccessService) workbench: WorkbenchAccessService,
     @Inject(PersonalAssetsDatabaseService) private readonly database: PersonalAssetsDatabaseService,
+    @Inject(CanvasDatabaseService) private readonly canvases: CanvasDatabaseService,
     @Inject(IdentityService) private readonly identity: IdentityService,
   ) {
     this.deps = { workbench, guard: this.guard }
@@ -224,6 +228,24 @@ export class PersonalAssetsService {
     return this.withScope(route, 'personal_assets_create_reference', true, async (context) => {
       const input = parseReferenceBody(body)
       const scope = scopeOf(context)
+      const canvasStore = await this.canvases.store()
+      try {
+        const canvas = await canvasStore.open({
+          scope: {
+            workspaceId: scope.workspaceId,
+            ownerNamespace: scope.ownerNamespace,
+            workbench: 'ic',
+          },
+          projectId: input.canvasId,
+        })
+        if (!canvas.document.nodes.some((node) => node.id === input.nodeId)) {
+          throw new PersonalAssetError('PERSONAL_ASSET_INVALID_INPUT')
+        }
+      } catch (error) {
+        if (error instanceof PersonalAssetError) throw error
+        if (error instanceof CanvasError) throw new PersonalAssetError('PERSONAL_ASSET_INVALID_INPUT')
+        throw error
+      }
       const store = await this.database.store()
       const outcome = await addPersonalReference(
         this.ops(scope, store),

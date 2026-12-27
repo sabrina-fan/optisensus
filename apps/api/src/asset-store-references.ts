@@ -254,6 +254,18 @@ export function referenceStoreOperations(assetsClient: ConnectedBusinessClient) 
       return rows.map(toReferenceRecord)
     },
 
+    async referencesForProject(
+      projectId: string,
+      workspaceId: string,
+      ownerNamespace: string,
+    ): Promise<ReferenceRecord[]> {
+      const rows = await assetsClient.assetReference.findMany({
+        where: { projectId, workspaceId, ownerNamespace },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
+      return rows.map(toReferenceRecord)
+    },
+
     async referenceByHolder(
       holderId: string,
       workspaceId: string,

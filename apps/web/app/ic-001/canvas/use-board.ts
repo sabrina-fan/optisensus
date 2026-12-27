@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CanvasDocument, CanvasNode } from '../../../lib/canvas-archive-types.ts'
+import type { CanvasDocument, CanvasNode, CanvasPersonalImport } from '../../../lib/canvas-archive-types.ts'
+import type { PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
 import {
   connect,
   createNode,
@@ -85,11 +86,14 @@ function useHistory(initial: Snapshot, locked: boolean) {
   }
 }
 function copyNode(node: CanvasNode): CanvasNode {
+  const metadata = { ...node.metadata }
+  delete metadata.importRequestId
   return {
     ...node,
     id: crypto.randomUUID(),
     position: { x: node.position.x + 40, y: node.position.y + 40 },
     title: node.title.slice(0, 1995) + ' · 副本',
+    metadata,
   }
 }
 export function useBoard(source: CanvasDocument, locked: boolean) {
@@ -101,13 +105,20 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
   const [background, setBackground] = useState(doc.backgroundMode)
   const links = useLinks(history, locked)
   const [highlight, mark] = useState<string>()
+  const [pendingImports, setPendingImports] = useState<CanvasPersonalImport[]>([])
   const size = () => ({ x: surface.current?.clientWidth ?? 800, y: surface.current?.clientHeight ?? 600 })
   const dirty =
     current.nodes !== doc.nodes ||
     current.edges !== doc.edges ||
     !sameViewport(view, doc.viewport) ||
     background !== doc.backgroundMode
-  function add(type: Kind, point?: Point, metadata: CanvasNode['metadata'] = {}, title?: string) {
+  function add(
+    type: Kind,
+    point?: Point,
+    metadata: CanvasNode['metadata'] = {},
+    title?: string,
+  ): CanvasNode | undefined {
+    if (locked) return undefined
     const node = createNode(type, point ?? freePoint(current.nodes, view, size(), type))
     node.metadata = metadata
     if (title) node.title = title
@@ -119,6 +130,17 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
         (node.position.x + node.width) * view.k + view.x > size().x - 24)
     )
       setView(frame(nodes, size()))
+    return node
+  }
+  function insertPersonal(entry: PersonalAssetEntryView) {
+    if (locked) return undefined
+    const node = add(entry.kind, undefined, {}, entry.title)
+    if (!node) return undefined
+    setPendingImports((imports) => [
+      ...imports,
+      { nodeId: node.id, entryId: entry.id, requestId: crypto.randomUUID() },
+    ])
+    return node
   }
   function patch(node: CanvasNode) {
     commit({
@@ -137,6 +159,8 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
     highlight,
     mark,
     add,
+    insertPersonal,
+    pendingImports: pendingImports.filter((item) => current.nodes.some((node) => node.id === item.nodeId)),
     patch,
     duplicate: (node: CanvasNode) => history.append(copyNode(node)),
     size,

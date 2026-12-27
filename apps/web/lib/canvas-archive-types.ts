@@ -61,6 +61,12 @@ export type CanvasDocument = {
 
 export type CanvasProject = CanvasProjectSummary & { document: CanvasDocument }
 
+export type CanvasPersonalImport = {
+  nodeId: string
+  entryId: string
+  requestId: string
+}
+
 export type CanvasArchiveFinding = {
   code: string
   severity?: string

@@ -5,6 +5,7 @@ import { renameCanvas, saveCanvasDocument } from '../../../lib/canvas-archive-cl
 import type {
   CanvasBackgroundMode,
   CanvasDocument,
+  CanvasPersonalImport,
   CanvasProject,
 } from '../../../lib/canvas-archive-types.ts'
 import type { ActionState, BusyState } from './canvas-archive-model.ts'
@@ -51,6 +52,7 @@ async function saveProject(
   viewportKDraft: string,
   backgroundDraft: CanvasBackgroundMode,
   board?: CanvasDocument,
+  imports?: readonly CanvasPersonalImport[],
 ): Promise<void> {
   const { workspaceId, canvas, canWrite, busy, setBusy, applyCanvas, mergeSummary, setActionState } = options
   if (!canvas || !canWrite || busy !== null) return
@@ -66,7 +68,7 @@ async function saveProject(
       backgroundMode: backgroundDraft,
       viewport: { ...canvas.document.viewport, k: nextK },
     }
-    const result = await saveCanvasDocument(workspaceId, canvas.id, canvas.version, nextDocument)
+    const result = await saveCanvasDocument(workspaceId, canvas.id, canvas.version, nextDocument, imports)
     if (!result.ok) {
       setActionState({ state: 'error', message: result.error.message })
       return
@@ -103,8 +105,8 @@ export function useCanvasEditor(options: EditorOptions) {
     backgroundDraft,
     setBackgroundDraft,
     handleRename: () => renameProject(options, nameDraft),
-    saveBoard: (board: CanvasDocument) =>
-      saveProject(options, String(board.viewport.k), board.backgroundMode, board),
+    saveBoard: (board: CanvasDocument, imports?: readonly CanvasPersonalImport[]) =>
+      saveProject(options, String(board.viewport.k), board.backgroundMode, board, imports),
     handleSave: () => saveProject(options, viewportKDraft, backgroundDraft),
   }
 }

@@ -20,6 +20,7 @@ type CardActions = {
   canWrite: boolean
   busyKey: string | undefined
   selected: boolean
+  onInsert?: ((entry: PersonalAssetEntryView) => void) | undefined
   onToggleSelect: (entryId: string) => void
   onDelete: (entryId: string) => Promise<void>
   onUpdate: (entryId: string, draft: PersonalAssetsDraft) => Promise<boolean>
@@ -58,6 +59,18 @@ function CardHeader({
       </h3>
       {actions.canWrite && !editing ? (
         <div className="personal-card-actions">
+          {actions.onInsert ? (
+            <button
+              className="os-button os-button--primary personal-mini-button"
+              type="button"
+              data-testid="personal-asset-insert"
+              aria-label={`插入 ${entry.title} 到画布`}
+              disabled={busy}
+              onClick={() => actions.onInsert?.(entry)}
+            >
+              {actions.busyKey === `insert:${entry.id}` ? '插入中…' : '插入画布'}
+            </button>
+          ) : null}
           <button
             className="os-button os-button--ghost personal-mini-button"
             type="button"

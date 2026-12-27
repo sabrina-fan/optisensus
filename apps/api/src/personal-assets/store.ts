@@ -3,10 +3,13 @@ import { snapshotDigest } from './canonical.js'
 import {
   createEntriesOp,
   createReferenceOp,
+  deleteReferenceOp,
   releaseReferenceOp,
+  reviveReferenceOp,
   type CreateEntriesResult,
   type ReferenceMutationResult,
 } from './store-create.js'
+import { releaseReferencesByTargetsOp, type ReleasedReferencesResult } from './store-release.js'
 import { pendingOutboxRows, readActiveEntries, readEntry, readState } from './store-snapshot.js'
 import { scopeWhere, toReferenceRecord, receiptOfState } from './store-records.js'
 import { applySyncOp, updateEntryOp, type SyncResult, type UpdateEntryResult } from './store-sync.js'
@@ -38,6 +41,11 @@ export type PersonalAssetStore = {
     entryId: string,
     target: string,
   ): Promise<PersonalAssetReferenceRecord | null>
+  referenceByTarget(
+    scope: PersonalAssetScope,
+    entryId: string,
+    target: string,
+  ): Promise<PersonalAssetReferenceRecord | null>
   createEntries(input: {
     scope: PersonalAssetScope
     entries: PersonalAssetEntryWrite[]
@@ -50,6 +58,16 @@ export type PersonalAssetStore = {
     now: Date
     receiptId: string
   }): Promise<ReferenceMutationResult>
+  reviveReference(input: {
+    scope: PersonalAssetScope
+    referenceId: string
+    entryId: string
+    target: string
+    assetVersionId: string | null
+    holderId: string
+    now: Date
+    receiptId: string
+  }): Promise<ReferenceMutationResult>
   releaseReference(input: {
     scope: PersonalAssetScope
     entryId: string
@@ -57,6 +75,14 @@ export type PersonalAssetStore = {
     now: Date
     receiptId: string
   }): Promise<ReferenceMutationResult | null>
+  deleteReference(input: { scope: PersonalAssetScope; referenceId: string }): Promise<void>
+  releaseReferencesByTargets(input: {
+    workspaceId: string
+    ownerNamespace: string
+    workbench: 'ic'
+    targets: string[]
+    now: Date
+  }): Promise<ReleasedReferencesResult>
   updateEntry(input: {
     scope: PersonalAssetScope
     entryId: string
@@ -96,9 +122,18 @@ function storeOf(client: ConnectedBusinessClient): PersonalAssetStore {
       })
       return row ? toReferenceRecord(row) : null
     },
+    async referenceByTarget(scope, entryId, target) {
+      const row = await client.personalAssetReference.findFirst({
+        where: { ...scopeWhere(scope), entryId, target },
+      })
+      return row ? toReferenceRecord(row) : null
+    },
     createEntries: (input) => createEntriesOp(client, input),
     createReference: (input) => createReferenceOp(client, input),
+    reviveReference: (input) => reviveReferenceOp(client, input),
     releaseReference: (input) => releaseReferenceOp(client, input),
+    deleteReference: (input) => deleteReferenceOp(client, input),
+    releaseReferencesByTargets: (input) => releaseReferencesByTargetsOp(client, input),
     updateEntry: (input) => updateEntryOp(client, input),
     sync: (input) => applySyncOp(client, input),
     pendingOutbox: (scope) => pendingOutboxRows(client, scope),
