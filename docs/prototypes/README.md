@@ -1,6 +1,6 @@
 # Optisensus 原型与验收
 
-两份离线 HTML 保留原有操作依据。UI-002 在独立预览中重做视觉与动效，按[三方对照表](../baseline/three-way-parity.md)登记负责人确认的版本。原型仅供评审，不参与生产构建。
+两份离线 HTML 保留原有操作依据。UI-002 另做可直接打开的原生 HTML，重做视觉与动效，按[三方对照表](../baseline/three-way-parity.md)登记负责人确认的版本。原型仅供评审，不参与生产构建。
 
 ## 离线参考
 
@@ -14,15 +14,15 @@ open docs/prototypes/optisensus.html
 node --test docs/prototypes/optisensus.test.mts
 ```
 
-## UI-002 独立预览
+## UI-002 高保真 HTML
 
 在仓库根目录启动 Claude Code，按阶段调用[项目设计技能](../../.claude/skills/optisensus-design/SKILL.md)。先执行 `/optisensus-design 画布首稿`，负责人确认后，同一命令依次使用参数 `CY`、`即梦`、`公共页面`、`全量复核`。设计指导见 [frontend-design](../../.claude/skills/frontend-design/SKILL.md)。
 
-[redesign](redesign/package.json) 独立安装并锁定依赖。React、Vite 和严格 TS 7 负责预览，CSS 变量与 CSS Modules 管理浅深主题及分类色。菜单等交互按需用 Base UI，图标用 Lucide，复杂动效用 Motion。复用正式项目的令牌命名。正式 Web 继续使用 Next.js 和 `packages/ui`，按确认稿独立接入所需依赖。
+首稿交付 `redesign/index.html`。用原生 HTML、CSS 变量、CSS、普通 JavaScript 和本地 Lucide SVG，复杂过渡用 Web Animations API。允许附带相对路径的本地资源。直接双击或从仓库根目录运行 `open docs/prototypes/redesign/index.html`，断网可操作，无需构建或启动服务。
 
-从仓库根目录进入 `docs/prototypes/redesign` 后运行 `pnpm install --frozen-lockfile`。首次设计需创建 `index.html`、`src/` 和 `tests/`。仅有依赖和配置时没有可浏览页面。入口就绪后用 `pnpm dev` 预览，用 `pnpm build` 构建，再用 `pnpm preview` 在本机查看构建产物。按终端显示的本机地址打开，资源本地提供，禁止外联。双击打开仅适用于上面的离线参考。
+[设计工具环境](redesign/package.json)保留备用。只有开发和测试需要在 `redesign/` 安装工具，运行 `pnpm install --frozen-lockfile`。页面不依赖 React、Vite 或 Base UI。定稿后正式 Web 在 Next.js、React 和 `packages/ui` 中还原，按需使用 Base UI、Lucide 和 Motion。
 
-用 `pnpm test` 运行新预览的 Playwright 用例。按 [UI-001](../../.scratch/delivery/issues/UI-001.md) 的系统、视口和主题矩阵核对截图。另录正常动效、连续操作和反向打断，验证减少动态效果。记录 axe 结果并人工检查键盘、焦点与遮挡。按 [UI-002](../../.scratch/delivery/issues/UI-002.md) 交付可复现版本、路由、证据和待改项。预览通过不代表正式业务验收通过。
+在 `redesign/` 用 `pnpm test` 运行新稿的 Playwright 用例，直接以 `file://` 断网打开并检查本地资源。按 [UI-001](../../.scratch/delivery/issues/UI-001.md) 的系统、视口和主题矩阵核对截图。另录正常动效、连续操作和反向打断，验证减少动态效果。记录 axe 结果并人工检查键盘、焦点与遮挡。按 [UI-002](../../.scratch/delivery/issues/UI-002.md) 交付可复现版本、路由、证据和待改项。预览通过不代表正式业务验收通过。
 
 ## CY-007 专项交互
 

@@ -1,6 +1,6 @@
 ---
 name: optisensus-design
-description: 设计 Optisensus 的独立高保真交互原型，按工作台逐个验收。
+description: 设计 Optisensus 的原生高保真 HTML 交互原型，按工作台逐个验收。
 disable-model-invocation: true
 argument-hint: "[画布首稿 | CY | 即梦 | 公共页面 | 全量复核]"
 ---
@@ -12,9 +12,9 @@ argument-hint: "[画布首稿 | CY | 即梦 | 公共页面 | 全量复核]"
 ## 依据和边界
 
 1. 在项目根目录读 AGENTS.md、.scratch/delivery/issues/UI-002.md、docs/baseline/three-way-parity.md 及对应 UI-003～006 工单。打开 docs/prototypes/optisensus.html 和 cy-007.html 走查目标路径。按功能编号核对原始布局、入口、快捷键、状态与操作结果。references/ 只读，禁止运行、复制或导入原版代码。遇到冲突记录差异，保留原版已开放能力。CY-017～020 保持隐藏。
-2. 仅在 docs/prototypes/redesign/ 内写入，保留两份原型、测试、正式页面及公共包。复用已经完成的预览。首次创建 index.html、src/ 和 tests/，沿用本目录现有安装与配置。用 React、严格 TS 7、Vite、CSS Modules 和 CSS 变量。参考 packages/ui/src/tokens.css 的命名和现有交互接口。独立预览不连接生产服务，不读密钥，不上传素材，不调用付费模型，不从 CDN 加载资源。
+2. 仅在 docs/prototypes/redesign/ 内写入。首稿交付 index.html，双击即可离线操作。保留两份参考原型、旧测试、正式页面及公共包。可重新设计 HTML 结构、排版细节和动效，保留三类用户熟悉的布局和功能。使用原生 HTML、CSS 变量、CSS 和普通 JavaScript，允许相对路径的本地样式、脚本和素材。页面不依赖 React、Base UI、Vite、构建、服务器或联网，不以 fetch 或模块导入读取本地文件。现有工具依赖仅供测试或备用。不读密钥、不上传素材、不调用付费模型。
 3. 把内容和操作置于视觉中心。保持已选暖色浅深主题，少量冷色，按功能类别使用清晰、克制的高辨识色，并配合图标和文字。沿用主原型实际生效的颜色，去掉节点顶部装饰横线。控制中文字号、行高、时间码对齐、工具密度和留白。避免大段说明、营销首屏、堆叠卡片和无意义的装饰。用本地合成样片、视频帧和波形呈现真实工作状态。
-4. 重用组件和设计变量。菜单、抽屉和弹窗按需用 Base UI，图标用 Lucide 或原创 SVG，基础反馈用 CSS，复杂过渡用 Motion。拖动、播放头、缩放实时跟手，动画能打断，支持减少动态效果。保持焦点、键盘、选区、输入、撤销和主题切换状态。不要引入第二套组件库。
+4. 参考 packages/ui/src/tokens.css 的命名，统一设计变量和可复用控件。用本地 Lucide SVG 或原创 SVG，交互反馈用 CSS，复杂过渡用 Web Animations API。拖动、播放头、缩放实时跟手，动画能打断，支持减少动态效果。保持焦点、键盘、选区、输入、撤销和主题切换状态。
 
 ## 分阶段交付
 
@@ -26,6 +26,6 @@ argument-hint: "[画布首稿 | CY | 即梦 | 公共页面 | 全量复核]"
 
 ## 验证和交付
 
-在 redesign 目录运行 pnpm dev、pnpm build 和 pnpm test。为本次交互添加 Playwright 测试，使用有意义的角色和可访问名称定位。仅允许本机预览资源，阻止外联。检查浏览器报错、键盘焦点、遮挡、溢出和 axe 结果。另在仓库根目录运行 node --test docs/prototypes/optisensus.test.mts，该命令只验证旧原型。
+在 redesign/tests/ 添加 Playwright 用例，使用有意义的角色和可访问名称定位。从 redesign 运行 pnpm test。直接用 file:// 打开 index.html，启用离线模式并拦截外联，核对本地素材、交互、浏览器报错、键盘焦点、遮挡、溢出和 axe 结果。另在仓库根目录运行 node --test docs/prototypes/optisensus.test.mts，该命令只验证旧原型。
 
 按 UI-001 尺寸矩阵检查浅深主题，至少展示桌面和窄屏。固定状态截图与正常动效录屏分开，实测快速反向操作和减少动态效果。能看图时逐张查看并修正后复测。模型无法看图时交付截图并明确标注视觉待审。给出本地打开方式、实际截图、录屏位置、可操作路径、通过项和未实现项。不要提交、推送或部署。
