@@ -1016,7 +1016,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 | 【CY·Studio】CY-004、CY-011 原片与图书字幕 | 图书配音走 faster-whisper Base | 优先试云端文件 ASR。核对逐词起止时间、专名、长音频漂移和书页对齐。只返回整段文本时不能直接替代 |
 | 【即梦自动生成工作台】JM-004、JM-005、JM-013 转写、语速与复核 | faster-whisper Medium / Small，复核默认 Small | 与 CY 共测同一中台接口。验证词时间、漏词、低置信提示、语速和复核召回。静音检测继续用 FFmpeg |
 | 【即梦自动生成工作台】JM-004 标点 | 可选 FunASR CT-Transformer ONNX | 先测云 ASR 自带标点。去掉标点后逐字核对，保留原文和时间映射。达标即可省去独立标点模型 |
-| 【无限画布】IC-014、IC-015 人声检测与旁白 | faster_whisper.vad 检测人声，部分旁白调用 Windows System.Speech | 优先复用云端时间区间，验证音乐、停顿与短人声。独立验证云 VAD 的短人声召回。旁白试云 TTS，核对音色授权、发音和时长 |
+| 【无限画布】IC-014、IC-015 人声检测与旁白 | faster_whisper.vad 检测人声，部分旁白调用 Windows System.Speech | 由火山 AI MediaKit 按需分离音轨、检测人声区间。百炼 TTS 生成旁白，服务器用 TypeScript 编排及 FFmpeg 对齐、混音。保留原版按区间压低原声的兼容方案 |
 | 【无限画布】IC-016 视频深度捕捉 | `portable/desktop/popost/depth.py` 用 PyTorch 加载 Video Depth Anything ViT-S，结合 OpenCV 处理轨迹 | 留在业务仓。只有候选服务能配合现有处理输出逐帧相对深度、连续时间轴和去相机运动的轨迹，且精度与成本达标，才切换。保留功能并寻找其他云方案，仍不达标再逐项确认 |
 
 **验证顺序。** 先用固定输入和回执对照各工作台的处理流程，再用获准样片抽检接口，记录版本、延迟、费用、失败恢复及数据留存条件。CY 与即梦分别通过后再共用 MP-006。禁止素材未经授权出域，超时先查单，禁止自动切换供应商重复提交。云端不达标时保留原功能，先寻找其他符合数据授权的云方案。仍有缺口时按功能编号列明差异、成本和可选方案，逐项请负责人决定。不得自行删减、改用人工流程或部署模型。抽帧用 FFmpeg 即可，OpenCC 负责繁简转换，两者均无需部署推理模型。
@@ -1029,16 +1029,38 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 **真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。远端 `/platform-api/` 前缀已用真实 EdDSA 服务 JWT 完成 29 项本地 COS 模拟存储、SSE、两仓业务切换与模型目录读取，清理后对象与分片目录均已核对。当日尚未核对 Seedance 直连。本轮没有真实腾讯云 COS 测试环境，媒体存储只使用本地 COS 模拟器验证，真实 COS 联调尚未执行且不纳入本轮已验范围。
 
-下表中的型号仅供配置和验收参考。百炼大模型、TTS、文件转写和 OCR 已完成合成样片真实调用，百炼深度与独立人声检测仍待核对。缺项单列并提请确认。真实付费调用只在授权的测试环境中进行并单独记录。
+百炼大模型、TTS、文件转写和 OCR 已完成合成样片真实调用。火山 AI MediaKit 深度与端点检测已用合成短片直连验证，人声分离待实测。三项能力均待中台适配和业务验收。真实付费调用只在授权的测试环境中进行并单独记录。
 
 | 工作台与能力 | 优先验证的接口 | 验收重点 |
 |---|---|---|
-| 【无限画布】IC-016 深度 | 阿里云百炼，待确认逐帧相对深度输出 | 在业务侧计算前景轨迹并补偿镜头运动。校验帧序、片段衔接、深度方向、轨迹关键帧与复刻成片 |
-| 【无限画布】IC-014、015 人声与文字 | 阿里云百炼，分别核对 VAD 和 OCR | 对照音乐、短句、停顿与噪声。按原版 analyze.py 中 RapidOCR 的使用方式验证字幕文本、位置和置信度 |
+| 【无限画布】IC-016 深度与 IC-015 深度复刻 | 火山 AI MediaKit [深度动作捕捉](https://docs.volcengine.com/docs/intelligent-processing/deep-motion-capture?lang=zh) | 分别验收连续灰度视频与复刻轨迹。业务侧计算前景轨迹并补偿镜头运动 |
+| 【无限画布】IC-014、015 人声与文字 | 火山 AI MediaKit [语音端点识别](https://docs.volcengine.com/docs/intelligent-processing/detect-voice-activity?lang=zh) 与百炼 OCR | 验证叠乐、短句、停顿与噪声。按原版验证字幕文本、位置和置信度 |
 | 【CY·Studio＋即梦自动生成工作台】转写与标点 | 实时使用火山引擎 Agent Plan，文件使用百炼 [Fun-ASR](https://help.aliyun.com/zh/model-studio/fun-asr-recorded-speech-recognition-http-api) 等可配置模型 | 按固定回执验证逐词对齐、语速、标点和复核入口。缺少置信度时核对缺值处理与提示 |
 | 【无限画布】旁白与音色 | [千问 TTS](https://help.aliyun.com/zh/model-studio/qwen-tts-api) 与 [CosyVoice 音色注册](https://help.aliyun.com/zh/model-studio/voice-clone-design-http-api) | 验证音色许可、模型绑定、时长和成片同步。即梦账号与带声视频生成另验 |
 
-**历史调研**　[火山引擎 AI MediaKit](https://docs.volcengine.com/docs/intelligent-processing/submit-deep-motion-capture-task-api?lang=zh)、[fal VDA-Small](https://fal.ai/models/fal-ai/depth-anything-video/api)、[火山引擎语音端点识别](https://docs.volcengine.com/docs/intelligent-processing/detect-voice-activity?lang=zh)、[腾讯云 GeneralBasicOCR](https://cloud.tencent.com/document/api/866/33526)、[腾讯云录音识别](https://cloud.tencent.com/document/product/1093/37823/)仅留作对照，均不加入自动路由。
+### AI MediaKit 开通与验收
+
+1. 登录[火山 AI MediaKit 控制台](https://console.volcengine.com/imp/ai-mediakit)，确认测试项目、服务协议和计费后开通。
+2. 在 [API Key 管理](https://console.volcengine.com/imp/ai-mediakit/settings) 创建一把测试密钥，建议命名为 `optisensus-test`。按[本机保存教程](ai-mediakit.md)隐藏输入。深度、人声分离、端点检测计划共用凭据，分别核对权限、配置和用量。
+3. 保存后仅通知配置就绪。中台适配、加密入库、发布和获准实测分别记录。禁止向前端返回密钥或自动切换付费供应商。
+
+**深度**　[MP-DEPTH](../.scratch/delivery/issues/MP-DEPTH.md) 先核对 30 fps 工作时间轴与原片逐帧映射，再用已知近远关系验证近白远黑。仅在确认方向相反后反相。HEVC 灰度视频可解码为相对深度，无法据此还原原始浮点矩阵。轨迹另验前景遮罩、光流与相机运动补偿。若精度不足，列出差异并申请评估 [fal VDA-Small](https://fal.ai/models/fal-ai/depth-anything-video/api)。
+
+### 无限画布换配音与节奏对齐
+
+[MP-VAD](../.scratch/delivery/issues/MP-VAD.md) 通过 MP-005 分别调用火山 [人声背景音分离](https://docs.volcengine.com/docs/intelligent-processing/separate-voice?lang=zh) 和语音端点检测（VAD）。分离用于保留背景音乐与环境音，VAD 用于确定说话时间。服务器用 TypeScript 计算镜头内的起始延迟与自动旁白语速，用 FFmpeg 处理音轨，无需自部署推理模型。
+
+| 用户操作 | 人声分离 | VAD |
+|---|---|---|
+| 保留原声、完全静音或只用上传的新配音 | 跳过 | 跳过 |
+| 自动旁白对齐原片节奏，舍弃原声 | 跳过 | 检测原片 |
+| 换配音并保留背景声，无需对齐节奏 | 分离后只混入背景声和新配音 | 跳过 |
+| 换配音并保留背景声、对齐原片节奏 | 分离 | 检测原片 |
+| 原版兼容混音 | 跳过 | 按人声区间压低原混音 |
+
+仅在原片有可用音轨时分析。背景音量为零时跳过分离。实录配音保持原速。相同授权范围、素材和音轨版本、能力、参数及模型版本复用有效结果。FFmpeg 能量检测只作对照。
+
+**默认策略**　先保留原版兼容混音。用同一批样片比较原人声残留、背景声连续性、音效损失、旁白节奏和费用，分离效果通过验收后再设为默认。分离失败时明确提示，可由用户选择兼容方案，禁止自动追加付费调用。
 
 ### 本地 Whisper 的证据与 Web 选型
 

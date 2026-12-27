@@ -3,13 +3,13 @@
 
 [执行规则与提示词](guide.md) · [唯一归属](ownership.md) · [功能覆盖](coverage.md) · [开发待办](../../docs/to-do-list.md)
 
-110 张执行票，其中开发与准备 97 张、验收 13 张。另有 8 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
+113 张执行票，其中开发与准备 99 张、验收 14 张。另有 8 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
 
 ## 开发顺序
 
 | 批次 | 基础与共用 | 无限画布 | CY·Studio | 即梦 | 验收 |
 |---|---|---|---|---|---|
-| 1 | [BASE-001](issues/BASE-001.md)、[ENG-RIGHTS](issues/ENG-RIGHTS.md) | — | [FRAME-01](issues/FRAME-01.md) | — | — |
+| 1 | [BASE-001](issues/BASE-001.md)、[ENG-RIGHTS](issues/ENG-RIGHTS.md) | — | [FRAME-01](issues/FRAME-01.md) | — | [QA-PARITY](issues/QA-PARITY.md) |
 | 2 | [BASE-002](issues/BASE-002.md) | — | [FRAME-02](issues/FRAME-02.md) | — | — |
 | 3 | [BASE-003](issues/BASE-003.md) | — | — | — | — |
 | 4 | [BASE-004](issues/BASE-004.md) | — | — | — | — |
@@ -19,7 +19,7 @@
 | 8 | [BASE-008](issues/BASE-008.md)、[ENG-CACHE](issues/ENG-CACHE.md)、[MP-005](issues/MP-005.md)、[MP-007](issues/MP-007.md)、[SH-002-P](issues/SH-002-P.md) | [IC-001-B](issues/IC-001-B.md)、[IC-004](issues/IC-004.md)、[IC-005](issues/IC-005.md)、[IC-011](issues/IC-011.md)、[IC-013](issues/IC-013.md)、[IC-015](issues/IC-015.md) | [FRAME-03](issues/FRAME-03.md)、[FRAME-04](issues/FRAME-04.md) | — | — |
 | 9 | [ENG-ENV](issues/ENG-ENV.md)、[MP-005-D](issues/MP-005-D.md)、[MP-005-I](issues/MP-005-I.md)、[MP-005-L](issues/MP-005-L.md)、[MP-005-S](issues/MP-005-S.md)、[MP-006](issues/MP-006.md)、[MP-006-R](issues/MP-006-R.md)、[MP-006-T](issues/MP-006-T.md)、[MP-006-V](issues/MP-006-V.md)、[SH-004](issues/SH-004.md) | [IC-003-B](issues/IC-003-B.md)、[IC-017](issues/IC-017.md) | [CY-001](issues/CY-001.md)、[CY-007](issues/CY-007.md)、[FRAME-05](issues/FRAME-05.md) | — | — |
 | 10 | [ENG-COS](issues/ENG-COS.md)、[MP-005-C](issues/MP-005-C.md) | [IC-006](issues/IC-006.md)、[IC-007](issues/IC-007.md)、[IC-008](issues/IC-008.md)、[IC-010](issues/IC-010.md)、[IC-012](issues/IC-012.md)、[IC-014](issues/IC-014.md)、[IC-016](issues/IC-016.md) | [CY-001-B](issues/CY-001-B.md)、[CY-003](issues/CY-003.md)、[CY-004](issues/CY-004.md)、[CY-005](issues/CY-005.md)、[CY-013](issues/CY-013.md)、[CY-014](issues/CY-014.md)、[CY-016](issues/CY-016.md) | [JM-001](issues/JM-001.md)、[JM-004](issues/JM-004.md) | [QA-AI](issues/QA-AI.md)、[QA-FRAME](issues/QA-FRAME.md)、[QA-HOST](issues/QA-HOST.md)、[QA-RUNTIME](issues/QA-RUNTIME.md) |
-| 11 | [ENG-EVAL](issues/ENG-EVAL.md) | [IC-015-B](issues/IC-015-B.md)、[IC-DATA](issues/IC-DATA.md) | [CY-006](issues/CY-006.md)、[CY-011](issues/CY-011.md)、[CY-DATA](issues/CY-DATA.md) | [JM-005](issues/JM-005.md)、[JM-013](issues/JM-013.md)、[JM-016](issues/JM-016.md) | — |
+| 11 | [ENG-EVAL](issues/ENG-EVAL.md)、[MP-DEPTH](issues/MP-DEPTH.md)、[MP-VAD](issues/MP-VAD.md) | [IC-015-B](issues/IC-015-B.md)、[IC-DATA](issues/IC-DATA.md) | [CY-006](issues/CY-006.md)、[CY-011](issues/CY-011.md)、[CY-DATA](issues/CY-DATA.md) | [JM-005](issues/JM-005.md)、[JM-013](issues/JM-013.md)、[JM-016](issues/JM-016.md) | — |
 | 12 | — | — | [CY-008](issues/CY-008.md)、[CY-012](issues/CY-012.md) | [JM-006](issues/JM-006.md)、[JM-007](issues/JM-007.md)、[JM-009](issues/JM-009.md)、[JM-014](issues/JM-014.md) | [QA-IC](issues/QA-IC.md) |
 | 13 | — | — | [CY-015](issues/CY-015.md) | [JM-008](issues/JM-008.md)、[JM-010](issues/JM-010.md) | — |
 | 14 | — | — | — | [JM-DATA](issues/JM-DATA.md) | [QA-CY](issues/QA-CY.md)、[QA-LOAD](issues/QA-LOAD.md) |
@@ -29,6 +29,7 @@
 
 ## 验收工单
 
+- [QA-PARITY](issues/QA-PARITY.md)　【三个工作台】49 项后端行为一致性与差异关闭
 - [QA-AI](issues/QA-AI.md)　【三个工作台】模型调用、提示词与语音流程一致性
 - [QA-FRAME](issues/QA-FRAME.md)　【CY·Studio】取帧跨机验收
 - [QA-HOST](issues/QA-HOST.md)　【平台新增】业务服务器切换

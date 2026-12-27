@@ -1,0 +1,87 @@
+# QA-PARITY · 【三个工作台】49 项后端行为一致性与差异关闭
+
+**What to build:** 以[原版行为](../../../docs/baseline/original-behavior.md)及只读源码为准，逐分支对照业务 API、中台和执行器。HTML 只提供操作线索。仅处理后端，排除界面、随包数据导入和生成效果主观评分。
+
+**Blocked by:** 无
+
+**签收前置**　MP-DEPTH、MP-VAD、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED、ENG-COS
+
+**Status:** ready-for-agent
+
+**原任务归属**　QA-PARITY
+
+**执行范围**　双仓 · [执行规则](../guide.md) · [唯一归属](../ownership.md)
+
+## 初查与分工
+
+2026-12-27 核对业务仓 a7782996 与中台 2287249f 所在本地工作树。下表已核对 49 条基线编号与对应候选文件存在，尚未逐条执行双仓回放。复验需重新记录两仓提交和本地差异。已有同版本证据可引用，缺证据的分支补测，原版缺陷和已批准差异单列。
+
+| 区域 | 初查结论与后续动作 |
+|---|---|
+| 深度与人声 | [MP-DEPTH](MP-DEPTH.md) 与 [MP-VAD](MP-VAD.md) 承接云适配。先做离线负例，两项可并行。业务侧继续负责轨迹、复刻与复核。 |
+| 文件与实时 ASR、TTS、OCR、大模型、画布助手 | [QA-AI](QA-AI.md) 核对实际供应商出口、提示词、采样与工具声明，特别是 IC-010、JM-004。[百炼文件 ASR](https://help.aliyun.com/zh/model-studio/paraformer-recorded-speech-recognition-restful-api) 与 [Agent Plan 实时语音](https://docs.volcengine.com/docs/ark/agent-plan-enterprise-voice-model?lang=zh) 分别验收。已有 WebSocket 适配，复用并核对重连、最终结果与计量。 |
+| 即梦与视频 | [QA-JM](QA-JM.md) 对照 [Seedance 参数](https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh)，首尾帧、参考视频、全模态分别核验。其他供应商的成功记录不能替代指定供应商的受理、取回和用量证据。 |
+| 共用后端与基础设施 | [QA-RUNTIME](QA-RUNTIME.md) 核对远端身份、队列、Worker、渲染许可与追踪。[QA-SHARED](QA-SHARED.md) 核对权限、恢复和跨台隔离。[ENG-COS](ENG-COS.md) 核对真实桶、权限、撤权及清理。继续由原票执行，禁止重复建设。 |
+
+## 验收标准
+
+- [ ] 从下表逐项追溯原版入口、默认参数、行为分支、实际生产路径与结果。每项留代码位置、版本、输入、预期、结果、证据及判定。浏览器专属操作仅验证其服务端边界，不能因缺后端路由误报缺失。
+- [ ] 对照实测或特征样例，检查成功、非法输入、并发、越权、超时、取消、重启、重复提交、结果丢失及迟到回执。核对资产、预留、真实用量、状态和外部调用次数。复用 [QA-IC](QA-IC.md)、[QA-CY](QA-CY.md)、[QA-FRAME](QA-FRAME.md) 有效证据。
+- [ ] 提示词只允许已确认的动态变量和已批准差异。保留原文、顺序、角色、热词、参数及截断规则的脱敏对照。按接口路径复用同版本最小真实调用，无授权只用合成数据与回环。
+- [ ] 每项区分已验证、仅离线、缺实现、待授权、已确认差异。发现偏差先留失败用例，交既有责任票修复并复测，记录关闭证据。单纯接口存在、模拟成功、工单 done 均不能代表功能等价。未关闭差异提交 [QA-FINAL](QA-FINAL.md) 明示阻断。
+
+## 后端对照清单
+
+每行均为待验证项。文件从业务仓 apps/api/src 起算，列出首查位置，后续沿真实调用链核对。CY-017～020、三个暂缓的外部对标来源及跨台创作不在本次范围。
+
+| 编号 | 首查位置 | 核对点 |
+|---|---|---|
+| IC-001 | [canvas-http.controller.ts](../../../apps/api/src/canvas-http.controller.ts) | 画布副本隔离、重载与归档往返 |
+| IC-002 | [canvas/document.ts](../../../apps/api/src/canvas/document.ts) | 分组与坐标重开不丢，撤销栈按客户端边界处理 |
+| IC-003 | [canvas/graph.ts](../../../apps/api/src/canvas/graph.ts) | 七类节点、端口、断链、媒体引用与精确取帧 |
+| IC-004 | [canvas/validate.ts](../../../apps/api/src/canvas/validate.ts) | 全景标识和焦距、光圈在导入导出后回读 |
+| IC-005 | [canvas/director-project.ts](../../../apps/api/src/canvas/director-project.ts) | 机位截图与导演台来源绑定，单列原版 GLB 与 OBJ 差异 |
+| IC-006 | [image-workflow.service.ts](../../../apps/api/src/image-workflow.service.ts) | 两变量模板、批处理、取消及回填 |
+| IC-007 | [model-gateway-generation.ts](../../../apps/api/src/model-gateway-generation.ts) | 数量与比例校验，分张查原单不重发 |
+| IC-008 | [model-gateway-generation.ts](../../../apps/api/src/model-gateway-generation.ts) | 参考素材、首尾帧与全模态互斥，不能换生成模式 |
+| IC-009 | [prompt-http.controller.ts](../../../apps/api/src/prompt-http.controller.ts) | 标签检索、系统与个人可见范围、引用快照 |
+| IC-010 | [canvas-assistant-prompt.ts](../../../apps/api/src/canvas-assistant-prompt.ts) | 助手手册、工具声明逐字对照，授权撤销与变更确认 |
+| IC-011 | [asset.service.ts](../../../apps/api/src/asset.service.ts) | 同包重复导入保留独立条目与共用文件引用 |
+| IC-012 | [admin-console.service.ts](../../../apps/api/src/admin-console.service.ts) | 角色、重置、日志、计量及授权范围 |
+| IC-013 | [hypit](../../../apps/api/src/hypit) | 切点、取帧、拼图、沙箱导出及失败清理 |
+| IC-014 | [popost/controller.ts](../../../apps/api/src/popost/controller.ts) | 分镜时长、旁白、音画对齐与工程包 |
+| IC-015 | [remake-plan/voice-audit.ts](../../../apps/api/src/remake-plan/voice-audit.ts) | 复刻节奏、人声、原声、深度开关与轨迹 |
+| IC-016 | [depth.service.ts](../../../apps/api/src/depth.service.ts) | 逐帧深度输出与时间轴，禁止普通描述替代 |
+| IC-017 | [script-video/controller.ts](../../../apps/api/src/script-video/controller.ts) | 两条不同画幅文案生成六节点四连线 |
+| CY-001 | [editor/timeline.ts](../../../apps/api/src/editor/timeline.ts) | 旧修订拒写、重叠阻断及替换还原 |
+| CY-002 | [library-http.service.ts](../../../apps/api/src/library-http.service.ts) | 同书可用素材优先、排除损坏、占用释放 |
+| CY-003 | [animation-http.service.ts](../../../apps/api/src/animation-http.service.ts) | 双任务稿件与审批隔离、长气口开关 |
+| CY-004 | [script-pairing-http.service.ts](../../../apps/api/src/script-pairing-http.service.ts) | 同名冲突需手选，重复提交幂等 |
+| CY-005 | [reference-http.service.ts](../../../apps/api/src/reference-http.service.ts) | 区间边界、四帧来源与提案绑定 |
+| CY-006 | [edit-approval-http.service.ts](../../../apps/api/src/edit-approval-http.service.ts) | 三张同范围不同帧，替换风格与旧审批失效 |
+| CY-007 | [frame-job.service.ts](../../../apps/api/src/frame-job.service.ts) | 固定与可变帧率按原始 PTS 选帧、批注上限与查单 |
+| CY-008 | [project-history-store.ts](../../../apps/api/src/project-history-store.ts) | 同名不同内容不串版本、暂停恢复与删除回收 |
+| CY-009 | [gallery.service.ts](../../../apps/api/src/gallery.service.ts) | 分类检索、模板权限和历史成片引用 |
+| CY-010 | [book-studio-pages.ts](../../../apps/api/src/book-studio-pages.ts) | 页数、旋转、封面、损坏 PDF 拒绝 |
+| CY-011 | [book-studio-production-operations.ts](../../../apps/api/src/book-studio-production-operations.ts) | 配音与字幕对齐，改稿保留旧片并撤销审批 |
+| CY-012 | [book-creation-planner.ts](../../../apps/api/src/book-creation-planner.ts) | 三种模式、五种策略、轮换与历史版式 |
+| CY-013 | [manuscript-http.service.ts](../../../apps/api/src/manuscript-http.service.ts) | 文档校对、损坏输入、定时图所在帧 |
+| CY-014 | [sound-http.service.ts](../../../apps/api/src/sound-http.service.ts) | 单镜禁音与配乐独立，重启后保持 |
+| CY-015 | [book-creation-batch-runner.ts](../../../apps/api/src/book-creation-batch-runner.ts) | 同名优先、单条补稿与已完成项隔离 |
+| CY-016 | [editor-handoff.service.ts](../../../apps/api/src/editor-handoff.service.ts) | 成片、字幕、归档媒体与重开版本一致 |
+| JM-001 | [jm-narration.service.ts](../../../apps/api/src/jm-narration.service.ts) | 缺省语速与预算、旧窗口冲突 |
+| JM-002 | [jm-store-library.ts](../../../apps/api/src/jm-store-library.ts) | 删除默认、已用副本、恢复与模板继承 |
+| JM-003 | [jm-generation.service.ts](../../../apps/api/src/jm-generation.service.ts) | 模型授权与预检，撤权后零提交 |
+| JM-004 | [jm-transcription.service.ts](../../../apps/api/src/jm-transcription.service.ts) | 逐字提示、热词长度、时间与重新识别备份 |
+| JM-005 | [jm/pace-calibration.ts](../../../apps/api/src/jm/pace-calibration.ts) | 测算与应用分离、语速和分段时长 |
+| JM-006 | [jm-prompt.service.ts](../../../apps/api/src/jm-prompt.service.ts) | 分段提示、尾帧来源与缓存失效 |
+| JM-007 | [jm-tour.service.ts](../../../apps/api/src/jm-tour.service.ts) | 优化保留已生成段，全部完成后锁定 |
+| JM-008 | [jm-reference.service.ts](../../../apps/api/src/jm-reference.service.ts) | 四类参考独立删除，复制换装与原任务隔离 |
+| JM-009 | [jm-budget.service.ts](../../../apps/api/src/jm-budget.service.ts) | 估算、差额、预留、取消与一次结算 |
+| JM-010 | [jm-generation.service.ts](../../../apps/api/src/jm-generation.service.ts) | 预检失败零提交、分段送单与真实产物回收 |
+| JM-011 | [jm-generation-recovery.service.ts](../../../apps/api/src/jm-generation-recovery.service.ts) | 未知状态查原单，停止后不续发 |
+| JM-012 | [jm-generation.service.ts](../../../apps/api/src/jm-generation.service.ts) | 单段重做保留其他版本和累计费用 |
+| JM-013 | [jm-segment-review.service.ts](../../../apps/api/src/jm-segment-review.service.ts) | 1.49 与 1.50 秒静音边界，漏词单独复核 |
+| JM-014 | [jm-final-composition.service.ts](../../../apps/api/src/jm-final-composition.service.ts) | 缺段拒绝，音轨、帧数与段序 |
+| JM-015 | [jm-store-drafts.ts](../../../apps/api/src/jm-store-drafts.ts) | 历史恢复需显式保存，拒绝跨任务与过期稿 |
+| JM-016 | [jm-store-recycle-restore.ts](../../../apps/api/src/jm-store-recycle-restore.ts) | 恢复预算与文案，引用中资产不被清理 |

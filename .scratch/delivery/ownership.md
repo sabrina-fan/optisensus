@@ -31,6 +31,7 @@
 | 原任务 | 唯一执行票 | 交付 | 开工前置 | 追加签收前置 |
 |---|---|---|---|---|
 | ENG-RIGHTS | [ENG-RIGHTS](issues/ENG-RIGHTS.md) | 【平台新增】核对内部许可与授权范围 | 无 | 无 |
+| QA-PARITY | [QA-PARITY](issues/QA-PARITY.md) | 【三个工作台】49 项后端行为一致性与差异关闭 | 无 | MP-DEPTH、MP-VAD、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED、ENG-COS |
 | PL-004 | [PL-004](issues/PL-004.md) | 【平台新增】扩展注册与版本兼容 · 按权限发现兼容扩展 | BASE-004 | 无 |
 | SH-001 | [SH-001](issues/SH-001.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】创作项目 · 独立创建与恢复项目 | BASE-004 | 无 |
 | UI-001 | [UI-001](issues/UI-001.md) | 【平台新增】跨工作台 UI 基础、主题与视觉回归 | BASE-004 | 无 |
@@ -101,6 +102,8 @@
 | JM-005 | [JM-005](issues/JM-005.md) | 【即梦自动生成工作台】语速校准与均衡分段 · 语速校准与均衡分段 | JM-001、MP-006-V | 无 |
 | JM-013 | [JM-013](issues/JM-013.md) | 【即梦自动生成工作台】语音与片段复核 · 台词、音高和静音复核 | JM-004、MP-006-V | 无 |
 | JM-016 | [JM-016](issues/JM-016.md) | 【即梦自动生成工作台】任务回收站 · 任务回收站 | JM-001 | 无 |
+| MP-DEPTH | [MP-DEPTH](issues/MP-DEPTH.md) | 【无限画布＋中台】逐帧深度云适配与原片时间轴回写 | MP-005-D、IC-016 | 无 |
+| MP-VAD | [MP-VAD](issues/MP-VAD.md) | 【无限画布＋中台】人声分离、区间检测与复刻配音对齐 | MP-006、IC-014、IC-015 | 无 |
 | CY-008、CY-008-B | [CY-008](issues/CY-008.md) | 【CY·Studio】暂停续作、版本历史与回收 | CY-006 | 无 |
 | CY-012、CY-012-B | [CY-012](issues/CY-012.md) | 【CY·Studio】五种图书创作模式与沙箱校验 | CY-009、CY-011 | 无 |
 | JM-006 | [JM-006](issues/JM-006.md) | 【即梦自动生成工作台】连续口播与镜头提示词 · 逐段提示与连续口播 | JM-005 | 无 |
@@ -121,4 +124,4 @@
 | QA-RECOVERY | [QA-RECOVERY](issues/QA-RECOVERY.md) | 【平台新增】稳定性与灾备 | CY-006、ENG-OFF、JM-011、QA-HOST | 无 |
 | QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME@核心 | 无 |
 | QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC | QA-JM |
-| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001 | IC-DATA、CY-DATA、JM-DATA |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY |

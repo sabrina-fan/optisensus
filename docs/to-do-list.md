@@ -12,7 +12,7 @@
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
 
-**开发进度**　110 张执行票中，100 张 `done`，4 张原包数据票为 `ready-for-agent`，ENG-COS、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 5 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎；QA-SHARED 的 macOS/Windows 无独显设备矩阵已在当前产品代码复验通过，仍等待 QA-JM 签收前置及真实接口条件。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
+**开发进度**　113 张执行票中，100 张 `done`，4 张原包数据票、[MP-DEPTH](../.scratch/delivery/issues/MP-DEPTH.md)、[MP-VAD](../.scratch/delivery/issues/MP-VAD.md) 和 [QA-PARITY](../.scratch/delivery/issues/QA-PARITY.md) 共 7 张 `ready-for-agent`，ENG-COS、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 5 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎；QA-SHARED 的 macOS/Windows 无独显设备矩阵已在当前产品代码复验通过，仍等待 QA-JM 签收前置及真实接口条件。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
 
 **原包数据决定**　以三份原始安装包为本次导入范围，教程跟练包另列。先由 [DATA-001](../.scratch/delivery/issues/DATA-001.md) 核定归属，再并行处理[无限画布](../.scratch/delivery/issues/IC-DATA.md)、[CY·Studio](../.scratch/delivery/issues/CY-DATA.md)、[即梦](../.scratch/delivery/issues/JM-DATA.md)，由 QA-FINAL 签收。随包业务信息默认供所有已开通对应工作台的员工使用，包括工程、文案、模板和成片。仅明确的个人素材归原使用者，混合工程先去除私人内容，存疑或缺授权的部分暂不发布。新建个人副本和后续作品权限不变。复用已有历史工程导入和模板版本能力。
 
@@ -130,7 +130,7 @@
 
 - [ ] 【平台新增】记录每个编号的范围决定及确认依据。对已纳入项登记两仓提交、真实样例、预期、实测结果、异常恢复、证据链接与回退步骤。缺证据的编号保持未完成。
 - [ ] 【平台新增】排除空页面、模拟响应和人工代替自动生成。确认授权与费用、全量回归、压力测试、恢复和回退演练全部通过，按[第 13 章](Optisensus.html#s13)统一放行。
-- [ ] 【无限画布】IC-014、IC-015 用含字幕、音乐和短句的授权样片验收百炼 OCR 候选的文字、坐标与置信度，以及百炼 VAD 候选的人声区间。
+- [ ] 【无限画布】IC-014、IC-015 验收百炼 OCR 文字、坐标与置信度。按 [MP-VAD](../.scratch/delivery/issues/MP-VAD.md) 分场景核对人声分离、VAD、百炼 TTS 与 FFmpeg 混音，验证跳过无关调用、缓存隔离和旁白对齐。分离通过原版对照后才设为默认，保留原版兼容混音。
 
 ## 先确定三类用户的独立流程
 
@@ -263,12 +263,12 @@
 
 - [ ] 【即梦自动生成工作台】JM-004 验证云端标点不改写原词且能对应时间戳。JM-013 以固定回执验证漏词、静音标记与复核流程，记录无法等价的字段。
 - [ ] 【无限画布】IC-014、IC-015 核对人声区间与旁白 TTS 的请求参数，以固定回执验证短人声、背景音乐、音色授权与时长处理。
-- [ ] 【无限画布】IC-016 对照原版深度和轨迹，核对云端输出帧数、时序稳定性、相机运动补偿、费用及授权，核对百炼是否支持逐帧深度输出，缺失轨迹不得通过。
+- [ ] 【无限画布】按 [AI MediaKit 开通指南](ai-mediakit.md) 分别验证三项工具的中台配置和权限。深度与 VAD 已直连，人声分离待实测。按 [MP-DEPTH](../.scratch/delivery/issues/MP-DEPTH.md) 分别验证 IC-016 灰度视频与 IC-015 深度复刻，核对时间轴、灰度方向、相机补偿和轨迹。缺失轨迹不得签收深度复刻。
 
 ## 工作台专属执行器（业务仓）
 
 - [ ] 【CY·Studio＋无限画布】MP-007 视频渲染。分别验证 Remotion、Popost（单组织内用；对外多租户用自研复刻引擎）与 FFmpeg 输出，保留引擎参数、字体、时长和版本。验证 CY-012 仅允许通过 AST 白名单的纯片段进入无网无凭据 `render-sandbox`，恶意 TSX 读环境变量/访内网/外连/跨目录访问全部被拦，超时后临时目录已清理。当前 Docker 沙箱实际约束：`--network=none`、`--read-only`、`--cap-drop=ALL`、`no-new-privileges`、非 root UID/GID 默认继承宿主进程，无法取得时回退 65534、`--pids-limit 256`、`--memory 1024m`、`--cpus 1`、`/tmp` 为 512 MiB tmpfs，父进程超时 120 秒。输入输出挂载宿主目录并收紧权限。`tempDiskBytes` 参与资源预留和启动前可用空间预检，执行时每 250 毫秒采样，超限或采样异常即终止。采样间隙仍可能超限。当前仅 `ffmpeg` 与 `chromium-static` 许可放行且运行时已实现，`remotion` 返回 `RENDER_LICENSE_BLOCKED`（`ENG-RIGHTS#04`）。
-- [ ] 【无限画布】MP-008 视觉算法。业务仓调用云深度服务并计算轨迹，验证取消、超时、乱序回执、分段衔接与重复计费保护。工作台保留轨迹应用和复刻规则。
+- [ ] 【无限画布】MP-008 视觉算法。业务仓经 MP-005 网关调用云深度服务，在业务侧计算轨迹，验证取消、超时、乱序回执、分段衔接与重复计费保护。工作台保留轨迹应用和复刻规则。
 - [ ] 【即梦自动生成工作台】MP-011 业务仓按选定视频模型实现分段编排。验证固定流程不依赖 Agent 或即梦网页，复用 MP-005、MP-010，按版本管理参考素材、提交、查单、取消与费用。
 
 ## 后续监控选型（不纳入本期验收）
