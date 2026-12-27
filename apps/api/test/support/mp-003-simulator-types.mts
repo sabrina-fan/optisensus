@@ -1,6 +1,12 @@
-import type { FrameRequestV2, JobRequestV3, MediaTime, ProbeResultV3 } from '../../src/mp-003-contract.ts'
+import type {
+  FrameRequestV2,
+  JobRequestV3,
+  TrimJobRequestV32,
+  MediaTime,
+  ProbeResultV3,
+} from '../../src/mp-003-contract.ts'
 
-export type SimulatedRequest = FrameRequestV2 | JobRequestV3
+export type SimulatedRequest = FrameRequestV2 | JobRequestV3 | TrimJobRequestV32
 
 export type Row = Record<string, unknown>
 
@@ -49,6 +55,12 @@ export type SimulatedExecution = {
 }
 
 export type ProbeFixture = Partial<ProbeResultV3>
+
+export type DeriveFixture = {
+  output: { format: 'wav' } | TrimJobRequestV32['output']
+  bytes: Buffer
+  hold?: boolean
+}
 
 export type FrameFixture = {
   bytes?: Buffer
@@ -132,6 +144,7 @@ export type Mp003Simulator = {
   progress(executionId: string, value: number): void
   appendRawEvent(executionId: string, type: string, payload: Row): void
   setProbe(assetVersionId: string, fixture: ProbeFixture): void
+  setDeriveFixture(assetVersionId: string, fixture: DeriveFixture): void
   setTranscodeFixture(assetVersionId: string, fixture: TranscodeFixture): void
   clearTranscodeFixture(assetVersionId: string): void
   setFrameFixture(assetVersionId: string, fixture: FrameFixture): void

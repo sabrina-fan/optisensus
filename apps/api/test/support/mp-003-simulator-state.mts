@@ -3,6 +3,7 @@ import { headerString } from './mp-003-simulator-shared.mts'
 import type {
   Mp003SimulatorOptions,
   FrameFixture,
+  DeriveFixture,
   ProbeFixture,
   Row,
   SimulatedExecution,
@@ -20,6 +21,7 @@ export type SimulatorState = {
   readonly faults: SimulatorFaults
   readonly probes: Map<string, ProbeFixture>
   readonly transcodeFixtures: Map<string, TranscodeFixture>
+  readonly deriveFixtures: Map<string, DeriveFixture>
   readonly frameFixtures: Map<string, FrameFixture>
   readonly allowLoopbackHttpGrants: boolean
   readonly frameOutputMode: 'synthetic' | 'write-grant'
@@ -53,6 +55,7 @@ export function createSimulatorState(options: Mp003SimulatorOptions = {}): Simul
     faults,
     probes: new Map(),
     transcodeFixtures: new Map(),
+    deriveFixtures: new Map(),
     frameFixtures: new Map(),
     allowLoopbackHttpGrants: options.allowLoopbackHttpGrants === true,
     frameOutputMode: options.frameOutputMode ?? 'synthetic',
