@@ -7,6 +7,7 @@ import { LibraryManager } from './LibraryManager.tsx'
 import { NarrationEditor } from './NarrationEditor.tsx'
 import { NarrationModelsPanel } from './NarrationModelsPanel.tsx'
 import { NarrationTaskList } from './NarrationTaskList.tsx'
+import studio from './studio.module.css'
 import styles from './narration.module.css'
 import { useNarrationData } from './use-narration-data.ts'
 import { useNarrationEditor } from './use-narration-editor.ts'
@@ -136,7 +137,10 @@ function NarrationEditorPanel({
 
 type RecycleState = ReturnType<typeof useNarrationRecycle>
 
+const emptyModels: readonly ModelCapability[] = []
+
 type ContentProps = {
+  children: React.ReactNode
   workspaceId: string
   projectId: string
   canWrite: boolean
@@ -148,26 +152,29 @@ type ContentProps = {
 }
 function WorkspaceContent(props: ContentProps) {
   const { workspaceId, projectId, canWrite, notice, setNotice, data, editor } = props
-  const models = data.models?.models ?? []
+  const models = data.models?.models ?? emptyModels
   return (
     <div className={styles.page} data-testid="narration-workspace">
-      <NoticeBar notice={notice} />
-      <WorkspaceStatus {...data} />
       <div className={styles.layout}>
         <TaskSidebar {...props} />
-        <NarrationEditorPanel
-          workspaceId={workspaceId}
-          projectId={projectId}
-          models={models}
-          libraries={data.libraries}
-          canWrite={canWrite}
-          editor={editor}
-          setNotice={setNotice}
-        />
+        <div className={studio.main}>
+          {props.children}
+          <NoticeBar notice={notice} />
+          <WorkspaceStatus {...data} />
+          <NarrationEditorPanel
+            workspaceId={workspaceId}
+            projectId={projectId}
+            models={models}
+            libraries={data.libraries}
+            canWrite={canWrite}
+            editor={editor}
+            setNotice={setNotice}
+          />
+          <section id="jm-models" tabIndex={-1}>
+            <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
+          </section>
+        </div>
       </div>
-      <section id="jm-models" tabIndex={-1}>
-        <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
-      </section>
     </div>
   )
 }
@@ -175,10 +182,12 @@ function WorkspaceContent(props: ContentProps) {
 export function NarrationWorkspace({
   workspaceId,
   projectId,
+  children,
   canWrite,
 }: {
   workspaceId: string
   projectId: string
+  children: React.ReactNode
   canWrite: boolean
 }) {
   const data = useNarrationData(workspaceId, projectId)
@@ -213,7 +222,9 @@ export function NarrationWorkspace({
       data={data}
       editor={editor}
       recycle={recycle}
-    />
+    >
+      {children}
+    </WorkspaceContent>
   )
 }
 

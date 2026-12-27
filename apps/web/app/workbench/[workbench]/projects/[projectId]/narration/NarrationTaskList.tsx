@@ -1,31 +1,42 @@
 'use client'
 
 import { ResizablePanel } from '@optisensus/ui'
-import studio from './studio.module.css'
+import studio from './rail.module.css'
 import type { JmTaskSummary, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
 import { ConfirmPanel, TrashPanel } from './NarrationTrash.tsx'
 import type { RecyclePending } from './use-narration-recycle.ts'
 
 function TaskDeleteButton({
-  taskId,
+  task,
   busy,
   onDelete,
 }: {
-  taskId: string
+  task: JmTaskSummary
   busy: boolean
   onDelete: () => void
 }) {
   return (
     <button
-      className={styles.dangerLink}
+      className={studio.remove}
+      aria-label={'删除任务 ' + task.name}
+      title="移入回收站"
       type="button"
       data-testid="narration-task-delete"
-      data-task-id={taskId}
+      data-task-id={task.id}
       disabled={busy}
       onClick={onDelete}
     >
-      删除
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M2 4h12M6 4V2h4v2M4 5l1 9h6l1-9M7 7v5m2-5v5"
+          stroke="currentColor"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className={studio.sr}>删除</span>
     </button>
   )
 }
@@ -46,9 +57,9 @@ function TaskItem({
   onRequestDelete: (task: JmTaskSummary) => void
 }) {
   return (
-    <li className={styles.taskRow}>
+    <li className={studio.row}>
       <button
-        className={active ? styles.taskItemActive : styles.taskItem}
+        className={studio.item}
         type="button"
         data-testid="narration-task-item"
         data-task-id={task.id}
@@ -59,18 +70,18 @@ function TaskItem({
         disabled={busy}
         onClick={() => onOpen(task.id)}
       >
-        <span className={styles.taskItemHead}>
+        <span className={studio.cover} aria-hidden="true" />
+        <span className={studio.info}>
           <strong>{task.name}</strong>
-          <span className={styles.taskItemHead}>
-            {task.kind === 'tour' ? <span className={styles.okBadge}>场景带看</span> : null}
-            <span className={styles.badge}>v{task.version}</span>
+          <span>
+            {task.kind === 'tour' ? '场景带看' : '连续口播'} · v{task.version}
           </span>
         </span>
-        <span className={styles.taskItemMeta}>
+        <span className={studio.sr}>
           {task.modelProfileKey ?? '未选择模型'}
           {task.modelConfigVersion === null ? '' : ` · 配置 v${task.modelConfigVersion}`}
         </span>
-        <span className={styles.taskItemMeta}>
+        <span className={studio.sr}>
           {task.libraryName ?? '未套用素材'}
           {' · '}
           人物{task.media.person ? '已选' : '未选'}
@@ -78,56 +89,50 @@ function TaskItem({
           音色{task.media.voice ? '已选' : '未选'}
         </span>
       </button>
-      {canWrite ? (
-        <TaskDeleteButton taskId={task.id} busy={busy} onDelete={() => onRequestDelete(task)} />
-      ) : null}
+      {canWrite ? <TaskDeleteButton task={task} busy={busy} onDelete={() => onRequestDelete(task)} /> : null}
     </li>
   )
 }
 
-function TaskPanelHeader({
-  trashCount,
-  trashOpen,
-  canWrite,
-  busy,
-  onNew,
-  onToggleTrash,
-}: {
-  trashCount: number
-  trashOpen: boolean
-  canWrite: boolean
-  busy: boolean
-  onNew: () => void
-  onToggleTrash: () => void
-}) {
+function TaskPanelHeader({ canWrite, busy, onNew, tasks }: NarrationTaskListProps) {
   return (
-    <div className={styles.panelHead}>
-      <div>
+    <>
+      <header className={studio.title}>
         <small>DREAM · STUDIO</small>
-        <h2>口播任务</h2>
+        <h1>即梦工作台</h1>
+      </header>
+      <button
+        className={studio.create}
+        type="button"
+        data-testid="narration-task-new"
+        disabled={busy || !canWrite}
+        onClick={onNew}
+      >
+        <span aria-hidden="true">＋</span> 新建口播任务
+      </button>
+      <div className={studio.count}>
+        口播任务 <span>{tasks.length}</span>
       </div>
-      <div className={styles.actions}>
-        <button
-          className={styles.ghostButton}
-          type="button"
-          data-testid="narration-trash-toggle"
-          data-count={trashCount}
-          aria-expanded={trashOpen}
-          onClick={onToggleTrash}
-        >
-          回收站（{trashCount}）
-        </button>
-        <button
-          className={styles.primaryButton}
-          type="button"
-          data-testid="narration-task-new"
-          disabled={busy || !canWrite}
-          onClick={onNew}
-        >
-          新建口播任务
-        </button>
-      </div>
-    </div>
+    </>
+  )
+}
+
+function TaskTools({ children, trash, trashOpen, onToggleTrash }: NarrationTaskListProps) {
+  return (
+    <footer className={studio.tools}>
+      {children}
+      <button
+        type="button"
+        data-testid="narration-trash-toggle"
+        data-count={trash.length}
+        aria-expanded={trashOpen}
+        onClick={onToggleTrash}
+      >
+        回收站（{trash.length}）
+      </button>
+      <a href="#jm-models">模型授权</a>
+      <a href="#jm-settings">作品设置</a>
+    </footer>
   )
 }
 
@@ -148,13 +153,13 @@ function TaskItems({
 }) {
   if (tasks.length === 0) {
     return (
-      <p className={styles.metaText} data-testid="narration-task-empty">
+      <p className={studio.empty} data-testid="narration-task-empty">
         当前项目还没有口播任务草稿。
       </p>
     )
   }
   return (
-    <ul className={styles.taskList} data-testid="narration-task-list">
+    <ul className={studio.list} data-testid="narration-task-list">
       {tasks.map((task) => (
         <TaskItem
           key={task.id}
@@ -234,24 +239,12 @@ function TaskListExtra(props: TaskListExtraProps) {
 }
 
 export function NarrationTaskList(props: NarrationTaskListProps) {
-  const { tasks, trash, activeTaskId, canWrite, busy, trashOpen, onNew, onOpen } = props
+  const { tasks, trash, activeTaskId, canWrite, busy, trashOpen, onOpen } = props
   return (
-    <ResizablePanel title="任务侧栏" defaultWidth={228} minWidth={205} maxWidth={330}>
+    <ResizablePanel title="任务侧栏" defaultWidth={252} minWidth={205} maxWidth={330}>
       <aside className={studio.sidebar} data-testid="narration-task-panel">
-        <TaskPanelHeader
-          trashCount={trash.length}
-          trashOpen={trashOpen}
-          canWrite={canWrite}
-          busy={busy}
-          onNew={onNew}
-          onToggleTrash={props.onToggleTrash}
-        />
-        {props.children}
-        <div className={studio.links}>
-          <span>任务 · {tasks.length}</span>
-          <a href="#jm-models">模型授权</a>
-        </div>
-        <div>
+        <TaskPanelHeader {...props} />
+        <div className={studio.scroll}>
           <TaskItems
             tasks={tasks}
             activeTaskId={activeTaskId}
@@ -261,17 +254,20 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
             onRequestDelete={props.onRequestDelete}
           />
         </div>
-        <TaskListExtra
-          trash={trash}
-          canWrite={canWrite}
-          busy={busy}
-          trashOpen={trashOpen}
-          pending={props.pending}
-          onRequestRestore={props.onRequestRestore}
-          onRequestPurge={props.onRequestPurge}
-          onConfirm={props.onConfirm}
-          onCancelConfirm={props.onCancelConfirm}
-        />
+        <TaskTools {...props} />
+        <div className={studio.extra}>
+          <TaskListExtra
+            trash={trash}
+            canWrite={canWrite}
+            busy={busy}
+            trashOpen={trashOpen}
+            pending={props.pending}
+            onRequestRestore={props.onRequestRestore}
+            onRequestPurge={props.onRequestPurge}
+            onConfirm={props.onConfirm}
+            onCancelConfirm={props.onCancelConfirm}
+          />
+        </div>
       </aside>
     </ResizablePanel>
   )

@@ -1,3 +1,4 @@
+import { verifyDesign, verifyThemes } from './support/ui-006-design.mts'
 import { verifyLibraryFailures } from './support/ui-006-upload.mts'
 import { captureStudio } from './support/ui-006-capture.mts'
 import { dragAndCancel } from './support/ui-006-panel.mts'
@@ -122,34 +123,13 @@ test('只读入口可折叠侧栏并查看授权，不能写任务或派单', as
 
 test('制作台双主题、桌面和窄屏保留输入选段，减少动态效果下可键盘操作', async ({ page }) => {
   const blocked = await open(page)
-  await page.getByTestId('narration-task-name').fill('海岸漫游')
-  await page.getByTestId('narration-task-script').fill('天边刚泛起鱼肚白。\n沿着海岸，去看第一道晨光。')
-  const second = page.getByRole('button', { name: '预览第 2 段' })
-  await second.focus()
-  await page.keyboard.press('Space')
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
-    for (const theme of ['light', 'dark'] as const) {
-      await page.emulateMedia({
-        colorScheme: theme,
-        reducedMotion: width === 390 ? 'reduce' : 'no-preference',
-      })
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-      await expect(second).toBeFocused()
-      await expect(second).toHaveAttribute('aria-pressed', 'true')
-      await expect(page.getByTestId('jm-preview-line')).toHaveText('沿着海岸，去看第一道晨光。')
-      await expect(second).toHaveCSS('outline-style', 'solid')
-      await expect
-        .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
-        .toBeLessThanOrEqual(1)
-      await page.evaluate(() => window.scrollTo(0, 0))
-      await page.screenshot({ path: dir + '/' + theme + '-' + width + '.png' })
-      if (width === 390) {
-        await second.scrollIntoViewIfNeeded()
-        await page.screenshot({ path: dir + '/' + theme + '-cues.png' })
-      }
-    }
-  }
+  await verifyThemes(page, dir)
+  expect(blocked).toEqual([])
+})
+
+test('作品布局与生成方式、分镜中断和抽屉键盘恢复', async ({ page }) => {
+  const blocked = await open(page)
+  await verifyDesign(page, dir)
   expect(blocked).toEqual([])
 })
 

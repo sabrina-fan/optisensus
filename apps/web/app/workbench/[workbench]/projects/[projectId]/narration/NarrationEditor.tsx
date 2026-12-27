@@ -13,7 +13,8 @@ import type {
   NarrationNotice,
 } from '../../../../../../lib/narration-types.ts'
 import { JmPresetLibrary } from './JmPresetLibrary.tsx'
-import { BasicsFields } from './NarrationBasicsFields.tsx'
+import { StudioTools, StudioTool, ToolButton } from './StudioTool.tsx'
+import { ModeFields, ScriptFields, TaskSettings, SpeedField } from './NarrationBasicsFields.tsx'
 import { NarrationBudgetPanel } from './NarrationBudgetPanel.tsx'
 import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEditorSections.tsx'
 import { NarrationModelFields } from './NarrationModelFields.tsx'
@@ -34,65 +35,112 @@ import styles from './narration.module.css'
 
 type FieldChange = (field: keyof NarrationForm, value: string) => void
 
-function EditorHeader({
-  currentTask,
-  formError,
-  tourMode,
-}: {
-  currentTask: JmTask | null
-  formError: string | null
-  tourMode: boolean
-}) {
+function EditorHeader({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
+  const { currentTask, form, formError } = props
   return (
-    <div className={styles.panelHead}>
-      <div>
-        <h2>{currentTask?.name || (tourMode ? '新建场景带看' : '新建口播任务')}</h2>
+    <header className={studio.work}>
+      <div className={studio.between}>
+        <input
+          aria-label="任务名称"
+          id="jm-title"
+          className={studio.name}
+          data-testid="narration-task-name"
+          value={form.name}
+          placeholder={form.kind === 'tour' ? '新建场景带看' : '新建口播任务'}
+          disabled={disabled}
+          onChange={(event) => props.onFieldChange('name', event.target.value)}
+        />
+        <div className={studio.row}>
+          <span className={styles.badge} data-testid="narration-task-version">
+            {currentTask ? 'v' + currentTask.version : '未保存'}
+          </span>
+          <button
+            type="button"
+            className={studio.save}
+            data-testid="narration-task-save"
+            disabled={disabled}
+            onClick={props.onSave}
+          >
+            {currentTask ? '保存全部修改' : '保存草稿'}
+          </button>
+        </div>
       </div>
-      <span className={styles.badge} data-testid="narration-task-version">
-        {currentTask ? `v${currentTask.version}` : '未保存'}
-      </span>
+      <div className={studio.between}>
+        <div className={studio.tools} role="group" aria-label="任务操作">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              const name = document.getElementById('jm-title')
+              if (name instanceof HTMLInputElement) {
+                name.focus()
+                name.select()
+              }
+            }}
+          >
+            任务改名
+          </button>
+          <ToolButton tool="settings" />
+          <ToolButton tool="presets" />
+          <ToolButton tool="round" />
+          <ToolButton tool="generation">中断恢复</ToolButton>
+        </div>
+        <NarrationDraftStatus draft={props.draft} />
+      </div>
       {formError ? (
-        <p className={styles.noticeError} data-testid="narration-form-error">
+        <p className={styles.noticeError} role="alert" data-testid="narration-form-error">
           {formError}
         </p>
       ) : null}
-    </div>
+    </header>
   )
 }
 
-function EditorActions({
-  currentTask,
-  disabled,
-  onSave,
-  onGenerate,
-}: {
-  currentTask: JmTask | null
-  disabled: boolean
-  onSave: () => void
-  onGenerate: () => void
-}) {
+function CostSummary({ task, budget }: { task: JmTask | null; budget: JmTaskBudget | null }) {
+  if (!task) return null
+  const quote = budget?.estimated_total
   return (
-    <div className={styles.actions}>
+    <small>
+      已花费 {task.spent} 微元 · {quote == null ? '待核价' : '预计 ' + quote + ' 微元'} ·{' '}
+      {task.libraryName ?? '未套用人物与音色'}
+    </small>
+  )
+}
+
+function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
+  const task = props.currentTask
+  return (
+    <section className={studio.card}>
+      <small className={studio.overline}>Run</small>
+      <div className={studio.row}>
+        <h2>生成与复核</h2>
+        <span className={styles.badge}>{task ? '已保存 v' + task.version : '草稿'}</span>
+      </div>
+      <div className={studio.row}>
+        <ToolButton tool={task ? 'budget' : 'settings'}>
+          预算 {task?.budget ?? props.form.budget} 微元
+        </ToolButton>
+        <ToolButton tool="model">
+          {selectedModelOf(props.models, props.form.modelProfileKey)?.displayName ?? '选择模型'}
+        </ToolButton>
+      </div>
+      <CostSummary task={task} budget={props.budget} />
       <button
-        className={styles.primaryButton}
         type="button"
-        data-testid="narration-task-save"
-        disabled={disabled}
-        onClick={onSave}
-      >
-        {currentTask ? '保存修改' : '保存草稿'}
-      </button>
-      <button
-        className={styles.ghostButton}
-        type="button"
+        className={studio.check}
+        disabled={disabled || !task}
         data-testid="narration-task-generate"
-        disabled={disabled || !currentTask}
-        onClick={onGenerate}
+        onClick={props.onGenerate}
       >
         检查素材与授权
       </button>
-      <span className={styles.metaText}>仅检查已保存版本。核对报价后，请到分段生成区确认费用。</span>
-    </div>
+      <small>{task ? '仅检查已保存版本，分段生成前需确认费用。' : '保存草稿后可检查授权和报价。'}</small>
+      <div className={studio.row}>
+        <ToolButton tool="generation">分段生成</ToolButton>
+        <ToolButton tool="review" />
+        <ToolButton tool="output" />
+      </div>
+    </section>
   )
 }
 
@@ -160,8 +208,10 @@ type EditorFieldsProps = Omit<
 function EditorPromptsAndBudget({ props }: { props: EditorFieldsProps }) {
   return (
     <>
-      <NarrationPromptsSection {...props} styleLocked={props.references.locked} />
-      <div id="jm-budget" tabIndex={-1}>
+      <StudioTool tool="prompts">
+        <NarrationPromptsSection {...props} styleLocked={props.references.locked} />
+      </StudioTool>
+      <StudioTool tool="budget">
         <NarrationBudgetPanel
           currentTask={props.currentTask}
           budget={props.budget}
@@ -174,7 +224,7 @@ function EditorPromptsAndBudget({ props }: { props: EditorFieldsProps }) {
           onReserve={props.onReserveSegmentBudget}
           onRelease={props.onReleaseBudgetRequest}
         />
-      </div>
+      </StudioTool>
     </>
   )
 }
@@ -205,26 +255,15 @@ function TourFieldsSection(props: EditorFieldsProps) {
 }
 
 function EditorFieldsTail(props: EditorFieldsProps) {
-  const { models, libraries, form, disabled } = props
+  const { models, form, disabled } = props
   const selected = selectedModelOf(models, form.modelProfileKey)
   const missingModel = form.modelProfileKey.length > 0 && selected === undefined
-  const selectedLibrary = libraries.find((library) => library.id === form.libraryId)
+
   const onModelField = (field: keyof NarrationForm, value: string) =>
     field === 'modelProfileKey' ? props.onModelChange(value) : props.onFieldChange(field, value)
   return (
     <>
-      <div id="jm-cast" tabIndex={-1}>
-        <LibraryFields
-          libraries={libraries}
-          form={form}
-          currentTask={props.currentTask}
-          selectedLibrary={selectedLibrary}
-          disabled={disabled || props.references.locked}
-          onFieldChange={props.onFieldChange}
-          onApplyLibrary={props.onApplyLibrary}
-        />
-      </div>
-      <div id="jm-references" tabIndex={-1}>
+      <StudioTool tool="references">
         <ReferencePanel
           reference={props.references}
           currentTask={props.currentTask}
@@ -233,18 +272,59 @@ function EditorFieldsTail(props: EditorFieldsProps) {
           disabled={disabled}
           onOpenTask={props.onOpenTask}
         />
-      </div>
-      <NarrationModelFields
-        models={models}
-        form={form}
-        selected={selected}
-        missingModel={missingModel}
-        disabled={disabled}
-        onFieldChange={onModelField}
-        onParameterChange={props.onParameterChange}
-      />
+      </StudioTool>
+      <StudioTool tool="model">
+        <NarrationModelFields
+          models={models}
+          form={form}
+          selected={selected}
+          missingModel={missingModel}
+          disabled={disabled}
+          onFieldChange={onModelField}
+          onParameterChange={props.onParameterChange}
+        />
+      </StudioTool>
       <NarrationAuxiliaryPanels key={props.currentTask?.id ?? 'new'} {...props} />
     </>
+  )
+}
+
+function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
+  const { form, currentTask, libraries } = props
+  const selectedLibrary = libraries.find((item) => item.id === form.libraryId)
+  const fields = { form, disabled, onFieldChange: props.onFieldChange, kindLocked: currentTask !== null }
+  return (
+    <div className={studio.desk}>
+      <div className={studio.column}>
+        <ModeFields {...fields} />
+        <ScriptFields {...fields} />
+        <section className={studio.card} id="jm-cast">
+          <small className={studio.overline}>Cast</small>
+          <h2>人物与音色</h2>
+          <LibraryFields
+            libraries={libraries}
+            form={form}
+            currentTask={props.currentTask}
+            selectedLibrary={selectedLibrary}
+            disabled={disabled || props.references.locked}
+            onFieldChange={props.onFieldChange}
+            onApplyLibrary={props.onApplyLibrary}
+          />
+        </section>
+      </div>
+      <div className={studio.column}>
+        <StoryboardPreview
+          key={currentTask?.id ?? 'new'}
+          tour={form.kind === 'tour'}
+          script={form.script}
+          savedScript={currentTask?.script}
+          drafts={props.segmentDrafts}
+          speed={Number(form.speed)}
+        >
+          <RunPanel props={props} disabled={disabled} />
+        </StoryboardPreview>
+      </div>
+    </div>
   )
 }
 
@@ -252,28 +332,23 @@ function EditorFields(props: EditorFieldsProps) {
   const { form, currentTask, disabled } = props
   return (
     <>
-      <div className={studio.desk}>
-        <BasicsFields
-          form={form}
-          disabled={disabled}
-          kindLocked={currentTask !== null}
-          onFieldChange={props.onFieldChange}
+      <StudioTool tool="settings">
+        <TaskSettings {...props} kindLocked={currentTask !== null} />
+      </StudioTool>
+      <StudioTool tool="presets">
+        <JmPresetLibrary
+          key={[props.workspaceId, props.projectId, currentTask?.id, form.kind].join('/')}
+          {...props}
+          disabled={disabled || props.references.locked}
         />
-        <StoryboardPreview
-          key={currentTask?.id ?? 'new'}
-          tour={form.kind === 'tour'}
-          script={form.script}
-          savedScript={currentTask?.script}
-          drafts={props.segmentDrafts}
-        />
-      </div>
-      <JmPresetLibrary
-        key={[props.workspaceId, props.projectId, currentTask?.id, form.kind].join('/')}
-        {...props}
-        disabled={disabled || props.references.locked}
-      />
-      <TourFieldsSection {...props} />
-      <div id="jm-segments" tabIndex={-1}>
+      </StudioTool>
+      {form.kind === 'tour' || currentTask?.kind === 'tour' ? (
+        <StudioTool tool="tour">
+          <TourFieldsSection {...props} />
+        </StudioTool>
+      ) : null}
+      <StudioTool tool="segments">
+        <SpeedField {...props} />
         <NarrationTimingPanel
           form={form}
           currentTask={currentTask}
@@ -282,14 +357,14 @@ function EditorFields(props: EditorFieldsProps) {
           onPlan={props.onPlan}
           onCalibrate={props.onCalibrate}
         />
-      </div>
-      <NarrationSegmentsEditor
-        currentTask={currentTask}
-        drafts={props.segmentDrafts}
-        disabled={disabled}
-        onChange={props.onSegmentFieldChange}
-        onSave={props.onSaveSegments}
-      />
+        <NarrationSegmentsEditor
+          currentTask={currentTask}
+          drafts={props.segmentDrafts}
+          disabled={disabled}
+          onChange={props.onSegmentFieldChange}
+          onSave={props.onSaveSegments}
+        />
+      </StudioTool>
       <EditorPromptsAndBudget props={props} />
       <EditorFieldsTail {...props} />
     </>
@@ -297,43 +372,27 @@ function EditorFields(props: EditorFieldsProps) {
 }
 
 export function NarrationEditor(props: NarrationEditorProps) {
-  const tourMode = props.form.kind === 'tour' || props.currentTask?.kind === 'tour'
   const tourLocked = props.form.kind === 'tour' && props.tour.detail?.locked === true
   const disabled = props.busy || !props.canWrite || tourLocked
-  const { formError, onSave, onGenerate, ...fieldProps } = props
   return (
-    <section className={styles.panel} data-testid="narration-editor">
-      <EditorHeader currentTask={props.currentTask} formError={formError} tourMode={tourMode} />
-      <NarrationDraftStatus draft={props.draft} />
-      <EditorActions
-        currentTask={props.currentTask}
-        disabled={disabled}
-        onSave={onSave}
-        onGenerate={onGenerate}
-      />
-      <nav className={studio.tools} aria-label="制作步骤">
-        <a href="#jm-cast">人物与音色</a>
-        <a href="#jm-references">服装与场景</a>
-        <a href="#jm-transcribe">视频转写</a>
-        <a href="#jm-budget">费用估算</a>
-        <a href="#jm-generation">生成与恢复</a>
-        <a href="#jm-review">复核片段</a>
-        <a href="#jm-output">成片下载</a>
-        <a href="#jm-round">历史与重制</a>
-      </nav>
-      <EditorFields {...fieldProps} disabled={disabled} />
-      <div id="jm-round" tabIndex={-1}>
-        <TaskRoundPanel
-          workspaceId={props.workspaceId}
-          projectId={props.projectId}
-          currentTask={props.currentTask}
-          canWrite={props.canWrite}
-          busy={props.busy}
-          setNotice={props.setNotice}
-          onRestarted={props.onRestartTask}
-          onTaskSynced={props.onSyncTaskTemplate}
-        />
-      </div>
-    </section>
+    <StudioTools taskId={props.currentTask?.id}>
+      <section className={studio.editor} data-testid="narration-editor">
+        <EditorHeader props={props} disabled={disabled} />
+        <StudioDesk props={props} disabled={disabled} />
+        <EditorFields {...props} disabled={disabled} />
+        <StudioTool tool="round">
+          <TaskRoundPanel
+            workspaceId={props.workspaceId}
+            projectId={props.projectId}
+            currentTask={props.currentTask}
+            canWrite={props.canWrite}
+            busy={props.busy}
+            setNotice={props.setNotice}
+            onRestarted={props.onRestartTask}
+            onTaskSynced={props.onSyncTaskTemplate}
+          />
+        </StudioTool>
+      </section>
+    </StudioTools>
   )
 }

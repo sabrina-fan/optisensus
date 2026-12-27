@@ -1,0 +1,67 @@
+.trigger {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font: 500 12px/1.5 var(--os-font-sans);
+  padding: 5px 11px;
+  min-height: 30px;
+  border: 1px solid var(--os-color-border);
+  border-radius: 100px;
+  background: var(--os-color-surface);
+  color: var(--os-color-text-muted);
+  cursor: pointer;
+  transition: background var(--os-motion-fast) var(--os-ease);
+}
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+.panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-lg);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.panel:popover-open {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(740px, 100vw);
+  height: 100dvh;
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  border-radius: 20px 0 0 20px;
+  box-shadow: var(--os-shadow-card);
+  padding: 0 clamp(12px, 2vw, 24px) 32px;
+  animation: arrive var(--os-motion-normal) var(--os-ease);
+}
+.panel:popover-open::backdrop {
+  background: var(--os-color-scrim);
+}
+.panel:popover-open .bar {
+  z-index: 2;
+  position: sticky;
+  top: 0;
+  background: var(--os-color-surface);
+  padding: 16px 0;
+  border-bottom: 1px solid var(--os-color-border);
+}
+@keyframes arrive {
+  from {
+    transform: translateX(30px);
+    opacity: 0.93;
+  }
+}
