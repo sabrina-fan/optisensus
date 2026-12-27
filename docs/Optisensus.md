@@ -685,7 +685,7 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 **代码同步与 CI**　日常推送 GitLab，仅维护 GitLab CI，执行 `pnpm verify`。GitHub 按需批量同步同一提交历史。见[工程说明](../tools/dev/README.md#推送与-ci)。
 
-**多 Agent 分工**　实现由本机 Codex（GPT-6.3 Astra，Medium）执行。已完成工单由 sunwentong MacBook 的 Grok Build（Grok 4.7，XHigh，完全访问）分范围复现业务错误，修复确定性根因，主线程复核、测试并本地提交。全仓分析、文档和代码核对、原版功能一致性及工单建议由 Claude Code 的 `opencode-go/subq-savant-1.5`（Max）只读核对，先读实际代码和原版依据，再核对文档。agy 只做架构与底层审查。每个写入范围只交给一个线程，交接时附上证据。每条线程都应能按风险选用 pstack，详见开发待办的 Agent 提示词。
+**多 Agent 分工**　开发和修复使用本机 Codex（GPT-6.3 Astra，Medium，完全访问）。按依赖并行，每个线程使用独立工作树，以 `/pstack` 开头，按需选用相关技能。同一范围只有一个写入方。主线程复核、联调并分别本地提交。原版一致性和架构独立审查由 sunwentong MacBook 的 agy（Gemini Helium XHigh，完全访问，关闭 Plan）只读进行。交付终审锁定两仓版本，详见开发待办的 Agent 提示词。
 
 ### 按结果选择测试方法
 
