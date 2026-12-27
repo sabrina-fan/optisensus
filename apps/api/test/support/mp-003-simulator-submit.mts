@@ -2,11 +2,13 @@ import {
   MP003_CONTRACT,
   MP003_V1_CONTRACT,
   MP003_V3_CONTRACT,
+  MP003_V3_2_CONTRACT,
   requestSemanticDigest,
   validateFrameRequestV2,
   validateJobRequestV3,
   type FrameRequestV2,
   type JobRequestV3,
+  type TrimJobRequestV32,
 } from '../../src/mp-003-contract.ts'
 import { normalizedForValidation } from './mp-003-simulator-grants.mts'
 import { rejectHttp, type SimulatorHttp } from './mp-003-simulator-http.mts'
@@ -27,6 +29,7 @@ import {
 } from './mp-003-simulator-shared.mts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
 import { applyTranscodeFixture } from './mp-003-simulator-transcode.mts'
+import { applyDeriveFixture, authorizedJob, requiresDerivedWrite } from './mp-003-simulator-derive.mts'
 import { applyFrameFixture } from './mp-003-simulator-frame.mts'
 import type { Row, SimulatedExecution, SimulatedRequest } from './mp-003-simulator-types.mts'
 
@@ -38,7 +41,13 @@ type LookupParse =
   | { readonly ok: true; readonly context: Row; readonly idempotencyKey: string; readonly operation: string }
   | { readonly ok: false; readonly code: 'INVALID_REQUEST' | 'UNSUPPORTED_CONTRACT_VERSION' }
 
-const MEDIA_V3_OPERATIONS = ['media.audio-extract', 'media.crop', 'media.transcode', 'media.concat'] as const
+const MEDIA_V3_OPERATIONS = [
+  'media.audio-extract',
+  'media.crop',
+  'media.transcode',
+  'media.concat',
+  'media.trim',
+] as const
 
 function parseSubmitV2(body: Row, allowLoopbackHttpGrants: boolean): SubmitParse {
   if (body.contractVersion !== MP003_CONTRACT.version) {
@@ -49,13 +58,17 @@ function parseSubmitV2(body: Row, allowLoopbackHttpGrants: boolean): SubmitParse
   return { ok: true, request: body as unknown as FrameRequestV2 }
 }
 
+function jobVersion(body: Row) {
+  return body.operation === 'media.trim' ? MP003_V3_2_CONTRACT.version : MP003_V3_CONTRACT.version
+}
+
 function parseSubmitV3(body: Row, allowLoopbackHttpGrants: boolean): SubmitParse {
-  if (body.contractVersion !== MP003_V3_CONTRACT.version) {
+  if (body.contractVersion !== jobVersion(body)) {
     return { ok: false, code: 'UNSUPPORTED_CONTRACT_VERSION' }
   }
   const validationInput = normalizedForValidation(body, allowLoopbackHttpGrants)
   if (validateJobRequestV3(validationInput).length > 0) return { ok: false, code: 'INVALID_REQUEST' }
-  return { ok: true, request: body as unknown as JobRequestV3 }
+  return { ok: true, request: body as unknown as JobRequestV3 | TrimJobRequestV32 }
 }
 
 function parseSubmitBody(
@@ -93,7 +106,10 @@ function replayExisting(ctx: SimulatorHttp, existing: SimulatedExecution, digest
     rejectHttp(ctx, 409, 'IDEMPOTENCY_CONFLICT')
     return
   }
-  if (ctx.state.lostGrants.delete(existing.executionId)) {
+  if (
+    !requiresDerivedWrite(ctx.state, existing.request) &&
+    ctx.state.lostGrants.delete(existing.executionId)
+  ) {
     ctx.state.appendEvent(existing, 'grants_rebound', { idempotencyKey: existing.idempotencyKey })
   }
   ctx.state.log('POST', ctx.path, 202, ctx.body, ctx.request)
@@ -145,7 +161,7 @@ export async function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v
     return
   }
   const normalized = parsed.request
-  if (!checkContext(normalized.context, caller.claims)) {
+  if (!authorizedJob(ctx.state, normalized, caller.claims)) {
     rejectHttp(ctx, 403, 'FORBIDDEN')
     return
   }
@@ -177,6 +193,7 @@ export async function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v
   ctx.state.byKey.set(scopeKey, execution.executionId)
   await applyTranscodeFixture(ctx.state, execution)
   await applyFrameFixture(ctx.state, execution)
+  await applyDeriveFixture(ctx.state, execution)
   if (drop === 'after-persist') {
     dropSubmit(ctx)
     return
@@ -229,7 +246,7 @@ function parseLookupV3(body: Row): LookupParse {
   if (!present || Object.keys(body).some((key) => !allowed.includes(key))) {
     return { ok: false, code: 'INVALID_REQUEST' }
   }
-  if (body.contractVersion !== MP003_V3_CONTRACT.version) {
+  if (body.contractVersion !== jobVersion(body)) {
     return { ok: false, code: 'UNSUPPORTED_CONTRACT_VERSION' }
   }
   if (
@@ -305,6 +322,10 @@ export function handleLookup(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v3'): v
   const execution = executionId === undefined ? undefined : ctx.state.executions.get(executionId)
   if (execution === undefined) {
     sendLookupMissing(ctx, version)
+    return
+  }
+  if (!authorizedJob(ctx.state, execution.request, caller.claims)) {
+    rejectHttp(ctx, 403, 'FORBIDDEN')
     return
   }
   ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)

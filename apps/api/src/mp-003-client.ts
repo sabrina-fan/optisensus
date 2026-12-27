@@ -5,6 +5,8 @@ import {
   MP003_V3_1_CONTRACT,
   MP003_V3_1_PATHS,
   MP003_V3_PATHS,
+  validateJobRequestV3,
+  validateRenewRequestV3,
   type FrameSampleJobRequestV31,
   type FrameSampleTransferSpecV31,
   type FrameRequestV2,
@@ -15,13 +17,14 @@ import {
   type LookupRequestV2,
   type LookupRequestV3,
   type LookupRequestV31,
-  type MediaTransferSpecV3,
   type PlatformContext,
   type ProbeRequestV3,
   type ProbeRequestV31,
   type RenewRequestV3,
   type RenewRequestV31,
+  type TrimJobRequestV32,
 } from './mp-003-contract.ts'
+import { validTrimLookup } from './mp-003-validation-v3.ts'
 import {
   cancelOutcomeOf,
   eventsOutcomeOf,
@@ -219,7 +222,10 @@ export class PlatformMediaClient {
     }
   }
 
-  async submitJob(request: JobRequestV3): Promise<SubmitOutcome> {
+  async submitJob(request: JobRequestV3 | TrimJobRequestV32): Promise<SubmitOutcome> {
+    if (request.operation === 'media.trim' && validateJobRequestV3(request).length) {
+      return { kind: 'rejected', status: 400, code: 'INVALID_REQUEST', retryable: false }
+    }
     try {
       return submitOutcomeOf(await this.#send('POST', MP003_V3_PATHS.submit, request))
     } catch (error) {
@@ -228,6 +234,8 @@ export class PlatformMediaClient {
   }
 
   async lookupJob(request: LookupRequestV3): Promise<LookupOutcomeV3> {
+    if (request.operation === 'media.trim' && !validTrimLookup(request))
+      return { kind: 'invalid', mayAutoResubmit: false }
     try {
       return lookupOutcomeV3Of(await this.#send('POST', MP003_V3_PATHS.lookup, request))
     } catch {
@@ -289,14 +297,17 @@ export class PlatformMediaClient {
 
   async renewExecutionV3(
     id: string,
-    input: { readonly transfer: MediaTransferSpecV3; readonly context: PlatformContext },
+    input: Omit<RenewRequestV3, 'contractVersion'> & Partial<Pick<RenewRequestV3, 'contractVersion'>>,
     caller: MediaCaller,
     tenantId: string,
   ): Promise<RenewOutcome> {
     const body: RenewRequestV3 = {
-      contractVersion: MP003_V3_CONTRACT.version,
+      contractVersion: input.contractVersion ?? MP003_V3_CONTRACT.version,
       context: input.context,
       transfer: input.transfer,
+    }
+    if (body.contractVersion === '0.3.2' && validateRenewRequestV3(body).length) {
+      return { kind: 'error', status: 400, code: 'INVALID_REQUEST', retryable: false }
     }
     try {
       return renewOutcomeOf(await this.#send('POST', MP003_V3_PATHS.renew(id), body, caller, tenantId))

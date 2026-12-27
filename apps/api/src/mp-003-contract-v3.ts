@@ -1,3 +1,5 @@
+import { hasExactKeys, intInRange } from './mp-003-validation-common.ts'
+import { validMediaOutputV3 } from './mp-003-output-v3.ts'
 import {
   canonicalJson,
   isRecord,
@@ -15,6 +17,18 @@ export const MP003_V3_SDK_LOCK = {
   name: '@tongchong/platform-media-sdk',
   version: '0.3.0',
 } as const
+
+export const MP003_V3_2_CONTRACT = {
+  version: '0.3.2',
+  sha256: '783f68ebdacea08145d08e18177f8d279d93fdd1c5bf04b3653c325dad9f8f93',
+} as const
+
+export const MP003_V3_2_SDK_LOCK = {
+  name: MP003_V3_SDK_LOCK.name,
+  version: MP003_V3_2_CONTRACT.version,
+} as const
+
+type ContractVersionV3 = '0.3.0' | '0.3.1' | typeof MP003_V3_2_CONTRACT.version
 
 export const MP003_V3_PATHS = {
   submit: '/v3/media/jobs',
@@ -90,7 +104,7 @@ export type ConcatOutputV3 =
     }
 
 type JobRequestBaseV3 = {
-  readonly contractVersion: '0.3.0' | '0.3.1'
+  readonly contractVersion: ContractVersionV3
   readonly context: PlatformContext
   readonly idempotencyKey: string
   readonly assetVersionId: string
@@ -117,21 +131,26 @@ export type ConcatJobRequestV3 = JobRequestBaseV3 & {
   readonly output: ConcatOutputV3
 }
 
+export type TrimJobRequestV32 = JobRequestBaseV3 & {
+  readonly contractVersion: '0.3.2'
+  readonly operation: 'media.trim'
+  readonly output: { readonly format: 'mp4' | 'wav'; readonly startMs: number; readonly endMs: number }
+}
+
 export type JobRequestV3 =
   | AudioExtractJobRequestV3
   | CropJobRequestV3
   | TranscodeJobRequestV3
   | ConcatJobRequestV3
 
-export type LookupRequestV3 = {
-  readonly contractVersion: '0.3.0' | '0.3.1'
-  readonly context: PlatformContext
-  readonly idempotencyKey: string
-  readonly operation: MediaV3Operation
-}
+export type LookupRequestV3 = Pick<JobRequestBaseV3, 'context' | 'idempotencyKey'> &
+  (
+    | { readonly contractVersion: ContractVersionV3; readonly operation: MediaV3Operation }
+    | Pick<TrimJobRequestV32, 'contractVersion' | 'operation'>
+  )
 
 export type ProbeRequestV3 = {
-  readonly contractVersion: '0.3.0' | '0.3.1'
+  readonly contractVersion: ContractVersionV3
   readonly context: PlatformContext
   readonly assetVersionId: string
   readonly source: ReadGrantV3
@@ -160,7 +179,7 @@ export type ProbeResultV3 = {
 }
 
 export type RenewRequestV3 = {
-  readonly contractVersion: '0.3.0' | '0.3.1'
+  readonly contractVersion: ContractVersionV3
   readonly context: PlatformContext
   readonly transfer: MediaTransferSpecV3
 }
@@ -229,7 +248,7 @@ function normalizeV3Output(output: unknown): unknown {
   return normalizeV3Transcode(output, false)
 }
 
-export function requestSemanticDigestV3(request: JobRequestV3): string {
+export function requestSemanticDigestV3(request: JobRequestV3 | TrimJobRequestV32): string {
   const semantic = {
     contractVersion: request.contractVersion,
     operation: request.operation,
@@ -241,7 +260,7 @@ export function requestSemanticDigestV3(request: JobRequestV3): string {
       namespace: request.context.namespace,
       actorId: request.context.actorId,
     },
-    output: normalizeV3Output(request.output),
+    output: request.operation === 'media.trim' ? request.output : normalizeV3Output(request.output),
     sources: request.transfer.readGrants.map((source) => ({
       objectVersion: source.objectVersion,
       sha256: source.sha256,
@@ -267,12 +286,33 @@ function validExecutionFields(value: Record<string, unknown>): boolean {
     nonEmpty(value.usageId) &&
     nonEmpty(value.assetVersionId) &&
     validExecutionStatus(value.status) &&
-    typeof value.progress === 'number' &&
-    Number.isFinite(value.progress)
+    intInRange(value.progress, 0, 100)
   )
 }
 
+function validExecutionProblem(error: unknown): boolean {
+  return (
+    isRecord(error) &&
+    hasExactKeys(error, ['code', 'traceId', 'retryable']) &&
+    nonEmpty(error.code) &&
+    nonEmpty(error.traceId) &&
+    typeof error.retryable === 'boolean'
+  )
+}
+
+function validExecutionShape(value: Record<string, unknown>): boolean {
+  const keys = ['executionId', 'usageId', 'assetVersionId', 'status', 'progress']
+  if (value.status === 'succeeded') {
+    return (
+      value.progress === 100 && hasExactKeys(value, [...keys, 'output']) && validMediaOutputV3(value.output)
+    )
+  }
+  if (value.status === 'failed')
+    return hasExactKeys(value, [...keys, 'error']) && validExecutionProblem(value.error)
+  return hasExactKeys(value, keys)
+}
+
 export function parseExecutionV3(value: unknown): ExecutionV3 | undefined {
-  if (!isRecord(value) || !validExecutionFields(value)) return undefined
+  if (!isRecord(value) || !validExecutionFields(value) || !validExecutionShape(value)) return undefined
   return value as unknown as ExecutionV3
 }

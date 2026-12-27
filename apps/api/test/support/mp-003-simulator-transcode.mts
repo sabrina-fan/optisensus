@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import type { TranscodeJobRequestV3 } from '../../src/mp-003-contract.ts'
 import { markFailed, settleSuccess, synthesizeOutput, viewOf } from './mp-003-simulator-model.mts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
+import { isTerminalStatus } from './mp-003-simulator-shared.mts'
+import { applyDeriveFixture } from './mp-003-simulator-derive.mts'
 import { completeUploadedFrame } from './mp-003-simulator-frame.mts'
 import type { Row, SimulatedExecution, TranscodeFixture } from './mp-003-simulator-types.mts'
 
@@ -89,10 +91,12 @@ export async function applyTranscodeFixture(
 export async function completeUploadedExecution(state: SimulatorState, executionId: string): Promise<Row> {
   const execution = state.executions.get(executionId)
   assert.ok(execution, `模拟执行不存在: ${executionId}`)
-  if (execution.status === 'succeeded' || execution.status === 'failed' || execution.status === 'cancelled') {
+  if (isTerminalStatus(execution.status)) {
     return viewOf(execution)
   }
   if (state.lostGrants.has(executionId)) return viewOf(execution)
+  const derived = await applyDeriveFixture(state, execution, true)
+  if (derived) return derived
   const frameResult = await completeUploadedFrame(state, execution)
   if (frameResult !== undefined) return frameResult
   const fixture = state.transcodeFixtures.get(execution.assetVersionId)

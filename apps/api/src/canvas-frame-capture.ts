@@ -1,6 +1,7 @@
 import type { AccessResult } from './access-policy.js'
 import { accessFail } from './access-policy.js'
 import { probePreviewSource } from './asset-preview-platform.js'
+import { saveCanvasDerivedAsset, type CanvasDerivedAssetInput } from './canvas-derived-asset.js'
 import type { AssetStore } from './asset-store.js'
 import {
   CanvasError,
@@ -148,37 +149,6 @@ function frameMetadata(
   metadata.previewMapped = extra.previewMapped
 }
 
-async function saveWithHold(input: {
-  readonly store: CanvasStore
-  readonly runtime: FrameMediaRuntime
-  readonly scope: FrameCaptureScope
-  readonly canvasId: string
-  readonly expectedVersion: number
-  readonly nodeId: string
-  readonly versionId: string
-  readonly document: unknown
-}): Promise<Awaited<ReturnType<CanvasStore['saveDocument']>>> {
-  const holderId = `canvas-frame:${input.canvasId}:${input.nodeId}`
-  await input.runtime.platform.acquireHold(input.runtime.caller, input.versionId, holderId)
-  try {
-    return await input.store.saveDocument({
-      scope: {
-        workspaceId: input.scope.workspaceId,
-        workbench: 'ic',
-        ownerNamespace: input.scope.ownerNamespace,
-      },
-      projectId: input.canvasId,
-      expectedVersion: input.expectedVersion,
-      document: input.document,
-    })
-  } catch (error) {
-    await input.runtime.platform
-      .releaseHold(input.runtime.caller, input.versionId, holderId)
-      .catch(() => undefined)
-    throw error
-  }
-}
-
 type CaptureInput = {
   readonly scope: FrameCaptureScope & { readonly workbench: 'ic' }
   readonly canvasId: string
@@ -187,6 +157,7 @@ type CaptureInput = {
   readonly assetStore: AssetStore
   readonly platform: PlatformAssetsClient
   readonly identity: IdentityService
+  readonly reauthorize?: CanvasDerivedAssetInput['reauthorize']
 }
 
 type FrameProbe = Awaited<ReturnType<typeof probePreviewSource>>
@@ -315,14 +286,16 @@ async function persistFrameCapture(
     outputObjectVersion: job.output.objectVersion,
     previewMapped: prep.selected.previewMapped,
   })
-  return saveWithHold({
+  return saveCanvasDerivedAsset({
     store: input.store,
-    runtime: prep.runtime,
+    assetStore: input.assetStore,
+    platform: prep.runtime.platform,
+    reauthorize: input.reauthorize,
     scope: input.scope,
     canvasId: prep.canvas.id,
     expectedVersion: prep.request.expectedVersion,
     nodeId: prep.ids.nodeId,
-    versionId: job.version.versionId,
+    version: job.version,
     document: finalCapture.document,
   })
 }

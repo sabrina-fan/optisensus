@@ -36,7 +36,7 @@
     "python:sync": "uv lock --check && uv sync --locked && uv pip check --python .venv",
     "python:strict": "node tools/dev/tasks.mts strict",
     "audit:all": "node tools/dev/audit.mts",
-    "contract:check": "tsc --ignoreConfig --noEmit --strict --types node .cache/contracts/mp-003.d.ts .cache/contracts/mp-003-v2.d.ts .cache/contracts/mp-003-v3.d.ts .cache/contracts/mp-003-v3.1.d.ts",
+    "contract:check": "tsc --ignoreConfig --noEmit --strict --types node .cache/contracts/mp-003.d.ts .cache/contracts/mp-003-v2.d.ts .cache/contracts/mp-003-v3.d.ts .cache/contracts/mp-003-v3.1.d.ts .cache/contracts/mp-003-v3.2.d.ts",
     "contract:breaking": "node tools/dev/openapi.mts",
     "contract:install": "node tools/dev/openapi.mts install",
     "test:mutation": "node tools/dev/mutation.mts",

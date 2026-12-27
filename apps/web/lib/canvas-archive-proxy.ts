@@ -1,4 +1,5 @@
 import { resolveBusinessApiBase } from './api-base.ts'
+import { isCanvasDeriveInput } from './canvas-archive-client.ts'
 import { proxyCanvasPreview } from './canvas-archive-preview.ts'
 import { jsonError, sameOriginRequest } from './identity-proxy.ts'
 import { readBoundedResponseText, readBoundedStream, requestSignalWithTimeout } from './proxy-body.ts'
@@ -90,7 +91,7 @@ function validAssistantSegments(decoded: readonly string[]): boolean {
 function validMediaSegments(decoded: readonly string[]): boolean {
   if (decoded[3] !== 'media' || reservedCanvasIds.has(decoded[2] ?? '')) return false
   if (decoded[4] === 'frame') return true
-  if (decoded[4] !== 'preview') return false
+  if (decoded[4] !== 'preview' && decoded[4] !== 'derive') return false
   return [decoded[0], decoded[2]].every((id) => /^[A-Za-z0-9._:-]+$/u.test(id ?? ''))
 }
 
@@ -155,7 +156,7 @@ function allowedRequestHeaders(request: Request): Headers {
 function timeoutFor(segments: readonly string[]): number {
   const last = segments[segments.length - 1]
   const previous = segments[segments.length - 2]
-  if (segments.length === 5 && segments[3] === 'media' && segments[4] === 'frame') {
+  if (segments[3] === 'media') {
     return DEFAULT_FRAME_TIMEOUT_MS
   }
   if (segments[3] === 'assistant' && (segments[4] === 'run' || segments[4] === 'media')) {
@@ -278,11 +279,26 @@ function isArchiveExport(method: string, segments: readonly string[]): boolean {
   )
 }
 
+function isDerive(segments: readonly string[]) {
+  return segments[3] === 'media' && segments[4] === 'derive'
+}
+
+function validDerivation(request: Request, url: URL, body: ArrayBuffer | undefined) {
+  if (url.search || !body || !/^application\/json(?:;|$)/iu.test(request.headers.get('content-type') ?? ''))
+    return false
+  try {
+    return isCanvasDeriveInput(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)))
+  } catch {
+    return false
+  }
+}
+
 function isPreview(segments: readonly string[]) {
   return segments[3] === 'media' && segments[4] === 'preview'
 }
 
 function allowedMethodsFor(segments: readonly string[] | undefined): readonly string[] {
+  if (segments && isDerive(segments)) return ['POST']
   return segments && isPreview(segments) ? ['GET'] : ALLOWED_METHODS
 }
 
@@ -374,6 +390,9 @@ export async function proxyCanvasArchiveToBusinessApi(request: Request): Promise
   }
   const bodyResult = await readRequestBody(request, method)
   if (!bodyResult.ok) return bodyResult.response
+  if (isDerive(guard.segments) && !validDerivation(request, url, bodyResult.body)) {
+    return jsonError(400, safeCode('INVALID_DERIVATION'), '媒体派生参数无效')
+  }
   const upstream = await forwardCanvasRequest({
     baseUrl,
     url,

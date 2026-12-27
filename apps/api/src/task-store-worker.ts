@@ -42,6 +42,7 @@ async function scanRows(client: BusinessModels, input: WorkerTaskInput): Promise
   while (found.length < input.limit) {
     const rows = await client.businessTask.findMany({
       where: {
+        operation: 'media.frame',
         OR: [
           { status: { in: [...SCAN_STATUSES] } },
           { status: 'authorization_blocked', submissionUnknown: true },
@@ -92,7 +93,7 @@ async function settlementRows(client: BusinessModels, input: WorkerTaskInput): P
     const ids = [...new Set(reserved.map((entry) => String(entry.taskId)))]
     if (ids.length === 0) break
     const rows = await client.businessTask.findMany({
-      where: { id: { in: ids }, status: 'succeeded', AND: [leaseFree(input.now)] },
+      where: { operation: 'media.frame', id: { in: ids }, status: 'succeeded', AND: [leaseFree(input.now)] },
       orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
       take: input.limit,
     })

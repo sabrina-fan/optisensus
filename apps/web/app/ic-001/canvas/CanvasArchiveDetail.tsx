@@ -15,6 +15,7 @@ import type { CanvasEditor } from './use-canvas-editor.ts'
 import type { CanvasExport } from './use-canvas-export.ts'
 import type { CanvasFrame } from './use-canvas-frame.ts'
 import { CanvasDepthPanel } from './CanvasDepthPanel.tsx'
+import { BoardDerivePanel } from './BoardDerive.tsx'
 import { CanvasFramePanel } from './CanvasFramePanel.tsx'
 import { EdgesSection, GroupsSection, MediaSection, NodesSection } from './CanvasArchiveSections.tsx'
 import styles from './CanvasArchive.module.css'
@@ -217,6 +218,7 @@ function CanvasDetailPanel(props: {
       <CanvasDirectors key={JSON.stringify([props.workspaceId, canvas.id, canvas.version])} {...generation} />
       <CanvasMaskPanel key={'mask-' + canvas.id + '-' + canvas.version} {...generation} />
       <CanvasNodeGeneration key={JSON.stringify([canvas.id, canvas.version])} {...generation} />
+      <BoardDerivePanel key={canvas.id} nodes={nodes} />
       <CanvasFramePanel canvas={canvas} canWrite={canWrite} busy={busy} frame={frame} />
       <CanvasDepthPanel
         workspaceId={props.workspaceId}

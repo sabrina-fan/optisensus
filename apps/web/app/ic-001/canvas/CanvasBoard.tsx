@@ -9,7 +9,7 @@ import { useBoard, useFit, type Board } from './use-board.ts'
 import { useGestures } from './use-board-gestures.ts'
 import { type Point } from './board-model.ts'
 import { Nodes, Edges } from './BoardNodes.tsx'
-import { ArchiveScope } from './BoardArchiveMedia.tsx'
+import { BoardDeriveAction } from './BoardDerive.tsx'
 import { ExpandMedia } from './BoardMedia.tsx'
 import { Creator, CreativeLinks, attach, Legend } from './BoardTools.tsx'
 import { BoardInspector } from './BoardInspector.tsx'
@@ -36,6 +36,14 @@ function Zoom({ b, fit }: { b: Board; fit: () => void }) {
         +
       </button>
       <button onClick={fit}>适应</button>
+      <BoardDeriveAction
+        node={
+          b.current.selection.length === 1
+            ? b.current.nodes.find((n) => n.id === b.current.selection[0])
+            : undefined
+        }
+        dirty={b.dirty}
+      />
       <ExpandMedia nodes={b.current.nodes} selection={b.current.selection} />
     </div>
   )
@@ -303,9 +311,7 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
   return (
     <section ref={board} className={styles.board} onKeyDown={shortcut}>
       <Bar b={b} state={state} canvas={canvas} />
-      <ArchiveScope workspace={state.collection.workspaceId} canvas={canvas}>
-        <Surface b={b} edit={edit} />
-      </ArchiveScope>
+      <Surface b={b} edit={edit} />
       <footer role="status" data-testid="board-status">
         {state.canWrite ? (dirty ? '有未保存的修改' : '已保存') : '只读'} · v{canvas.version}　
         {status.state === 'error'
