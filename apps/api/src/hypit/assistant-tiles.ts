@@ -2,37 +2,23 @@ import { matchesFrameOrigin, parseClockSeconds } from '../media-clock.ts'
 import type { MediaTime } from '../mp-003-contract-common.ts'
 import { reduce, type Rational } from '../remake-rational.ts'
 
-export type Clock = {
-  firstPts: number
-  durationPts: number
-  timeBaseNumerator: number
-  timeBaseDenominator: number
-  endConfirmed: boolean
-}
-export type Spec = {
-  startSec: number
-  endSec?: number
-  everyFrame: boolean
-  everySec?: number
-  frames: number
-  columns: number
-  rows: number
-  cell: number
-  labelTime: boolean
-}
-export type Hit = { frameNumber: number; pts: number; endPts: number }
+import {
+  invalid,
+  TileError,
+  type Clock,
+  type Spec,
+  type Hit,
+  type Cell,
+  type Page,
+} from './assistant-tiles-model.ts'
+export type { Clock, Spec, Hit } from './assistant-tiles-model.ts'
+
 export type Point = MediaTime
 export type Next =
   | { kind: 'request'; point: Point }
   | { kind: 'done'; indexes: number[]; truncated: boolean }
   | { kind: 'failed'; code: string }
 type Input = { spec: Spec; clock: Clock; hits: readonly Hit[] }
-
-class TileError extends Error {}
-
-function invalid(code = 'TILE_INVALID'): never {
-  throw Object.assign(new TileError(code), { code })
-}
 
 function integer(n: number, min = 1, max = Number.MAX_SAFE_INTEGER) {
   return Number.isSafeInteger(n) && n >= min && n <= max
@@ -65,9 +51,15 @@ function checkSpec(spec: Spec) {
 // Keep targets in fractional source ticks. A rounded tick can select the preceding VFR frame.
 function ticks(value: number, clock: Clock): Rational {
   if (!Number.isFinite(value) || value < 0) invalid()
-  const seconds = parseClockSeconds(value)
+  const [base, exponent] = String(value).split('e')
+  const seconds = parseClockSeconds(base!)
   if (!seconds) invalid()
-  return reduce(seconds.n * BigInt(clock.timeBaseDenominator), seconds.d * BigInt(clock.timeBaseNumerator))
+  const power = Number(exponent ?? 0)
+  const scale = 10n ** BigInt(Math.abs(power))
+  return reduce(
+    seconds.n * BigInt(clock.timeBaseDenominator) * (power > 0 ? scale : 1n),
+    seconds.d * BigInt(clock.timeBaseNumerator) * (power < 0 ? scale : 1n),
+  )
 }
 
 function windowOf(spec: Spec, clock: Clock) {
@@ -143,6 +135,8 @@ function locate(clock: Clock, everyFrame: boolean, target: Rational, last: Hit |
 
 function select({ spec, clock, hits }: Input): Next {
   const { start, step, end } = windowOf(spec, clock)
+  if (!integer(hits.length, 0, spec.everyFrame ? spec.frames + 1 : 2 * spec.frames))
+    invalid('TILE_RECEIPT_INVALID')
   const indexes: number[] = []
   let consumed = 0
   let last: Hit | undefined
@@ -153,7 +147,8 @@ function select({ spec, clock, hits }: Input): Next {
     const more = point.n * end.d < end.n * point.d
     if (!more || indexes.length === spec.frames) return finish(indexes, consumed, hits.length, more)
     if (!reuse) {
-      if (consumed === hits.length) return { kind: 'request', point: pointAt(point, clock) }
+      const requested = pointAt(point, clock)
+      if (consumed === hits.length) return { kind: 'request', point: requested }
       const hit = hits[consumed++]!
       checkCoverage(hit, clock, point, last)
       last = hit
@@ -165,11 +160,59 @@ function select({ spec, clock, hits }: Input): Next {
 
 export function nextTilePoint(input: Input): Next {
   try {
+    if (!Array.isArray(input.hits)) invalid('TILE_RECEIPT_INVALID')
     return select(input)
   } catch (error) {
     return {
       kind: 'failed',
       code: error instanceof TileError ? error.message : 'TILE_INVALID',
     }
+  }
+}
+
+function checkCell(frame: Cell, previous: Cell | undefined, clock: Clock, spec: Spec) {
+  checkHit(frame, clock)
+  if (!previous) return
+  if (previous.frameNumber !== frame.frameNumber) {
+    checkOrder(previous, frame)
+    if (spec.everyFrame && frame.pts !== previous.endPts) invalid('TILE_ORDER_INVALID')
+    return
+  }
+  if (
+    spec.everyFrame ||
+    previous.pts !== frame.pts ||
+    previous.endPts !== frame.endPts ||
+    !previous.jpeg.equals(frame.jpeg)
+  )
+    invalid('TILE_ORDER_INVALID')
+}
+
+function snapshot({ spec, clock, frames }: Page): Page {
+  const { start, end } = windowOf(spec, clock)
+  if (!integer(frames.length, 1, Math.min(spec.frames, spec.columns * spec.rows)))
+    invalid('TILE_PAGE_INVALID')
+  const cells: Cell[] = []
+  let size = 0
+  for (const frame of frames) {
+    if (!Buffer.isBuffer(frame.jpeg)) invalid('TILE_JPEG_INVALID')
+    size += frame.jpeg.length
+    if (size > 64 * 1024 * 1024) invalid('TILE_PAGE_LIMIT')
+    checkCell(frame, cells.at(-1), clock, spec)
+    const timestamp = BigInt(frame.pts - clock.firstPts)
+    if (timestamp * start.d < start.n || timestamp * end.d >= end.n) invalid('TILE_RANGE_INVALID')
+    cells.push({ ...frame, jpeg: Buffer.from(frame.jpeg) })
+  }
+  return { spec: { ...spec }, clock: { ...clock }, frames: cells }
+}
+
+export async function renderTilePage(input: Page): Promise<{ bytes: Buffer; width: number; height: number }> {
+  try {
+    if (!Array.isArray(input.frames)) invalid('TILE_PAGE_INVALID')
+    const page = snapshot(input)
+    const { composePage } = await import('./assistant-tiles-render.ts')
+    return await composePage(page)
+  } catch (error) {
+    if (error instanceof TileError) throw error
+    invalid('TILE_RENDER_FAILED')
   }
 }
