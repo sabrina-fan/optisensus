@@ -146,21 +146,27 @@ function run(root: string, args: string[], env: NodeJS.ProcessEnv = process.env)
   })
 }
 
-test('包含深度视频的发布包须自带光流脚本，缺件时保留当前版本', () => {
+test.each([
+  ['深度视频', 'depth-video-work.js', 'depth-flow.py'],
+  ['带看自动取景', 'jm/reference-media-faces.js', 'jm/reference-face.py'],
+])('包含%s的发布包须自带 Python 脚本，缺件时保留当前版本', (_feature, module, script) => {
   const root = workspace()
   const api = join(root, '.cache/releases/optisensus/v2/api')
   try {
     writeActive(root, 'v1')
     snapshot(root, 'v2')
-    write(join(api, 'depth-video-work.js'), 'worker')
+    write(join(api, module), 'worker')
     const failed = run(root, ['activate', 'v2'])
     expect(failed.status).not.toBe(0)
     expect(failed.stderr).toContain('缺少 api 构建产物')
     expectActive(root, 'v1')
-    write(join(api, 'depth-flow.py'), 'worker code')
+    write(join(api, script), '')
+    expect(run(root, ['activate', 'v2']).status).not.toBe(0)
+    expectActive(root, 'v1')
+    write(join(api, script), 'worker code')
     expect(run(root, ['activate', 'v2']).status).toBe(0)
     expectActive(root, 'v2')
-    expect(readFileSync(join(activeRoots(root).api, 'depth-flow.py'), 'utf8')).toBe('worker code')
+    expect(readFileSync(join(activeRoots(root).api, script), 'utf8')).toBe('worker code')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

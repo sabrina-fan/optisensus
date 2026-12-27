@@ -101,6 +101,7 @@ async function processImage(input: {
 }
 
 export async function processReferenceMedia(input: {
+  autoPortrait?: boolean
   role: JmReferenceRole
   contentType: string
   fileName: string

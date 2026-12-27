@@ -6,13 +6,17 @@ import type { JmTaskMediaRecord, JmTaskRecord } from './jm/types.js'
 
 export type Row = Record<string, unknown>
 
+export async function lockRecycleTask(transaction: BusinessTransaction, taskId: string) {
+  const key = `jm_recycle:${taskId}`
+  await transaction.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${key})::bigint)::text)`
+}
+
 // 两张表分次读取，先锁定本项目的任务，避免把不同删除轮次的状态拼到一起。
 export async function readRecycleTarget(
   transaction: BusinessTransaction,
   { taskId, scope }: { taskId: string; scope: JmProjectScope },
 ) {
-  const key = `jm_recycle:${taskId}`
-  await transaction.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${key})::bigint)::text)`
+  await lockRecycleTask(transaction, taskId)
   const task = await transaction.jmTask.findFirst({ where: { id: taskId, ...scope } })
   const deletion = await transaction.jmTaskDeletion.findFirst({ where: { taskId, ...scope } })
   if (deletion?.state === 'purged') throw new JmStoreConflictError('task_purged')

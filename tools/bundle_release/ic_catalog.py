@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from pathlib import PurePosixPath as Path
+from typing import Any
 
 from tools.bundle_scan import Bundle, Member
 from tools.bundle_scan.reader import Name
 
 from .ic_cases import MIME
+from .ic_display import display_rows
 from .prepare import Item, Media
 
 Index = dict[Name, Member]
@@ -112,7 +114,20 @@ def remaining(bundle: Bundle, rows: list[Item]) -> Iterator[Item]:
             yield Item(m.id, "ic-inventory", "未发布", {}, (m,), visibility="excluded", reason=reason)
 
 
-def directories(bundle: Bundle, index: Index) -> Iterator[Item]:
+def basic_rows(
+    field: str, columns: tuple[str, ...], entries: list[dict[str, Any]]
+) -> list[dict[str, object]]:
+    listing: list[dict[str, object]] = []
+    for entry in entries:
+        row = {k: entry[k] for k in columns if isinstance(entry.get(k), (str, float, int))}
+        if field == "templates":
+            row["name"] = entry["copy"]["zh"]["name"]
+        if row:
+            listing.append(row)
+    return listing
+
+
+def directories(bundle: Bundle, index: Index, *, version: int = 1) -> Iterator[Item]:
     prefix = "InfiniteCanvas/desktop/popost/node_modules/popost/"
     for path, field, title, columns in [
         ("assets/video/examples/catalogue.json", "entries", "视频示例", ("name", "seconds")),
@@ -124,13 +139,10 @@ def directories(bundle: Bundle, index: Index) -> Iterator[Item]:
         if not m or m.reasons not in (("popost_asset",), ("popost_template",)):
             continue
         entries = json.loads(bundle.read(m.name)).get(field, [])
-        listing: list[dict[str, object]] = []
-        for entry in entries:
-            row = {k: entry[k] for k in columns if isinstance(entry.get(k), (str, float, int))}
-            if field == "templates":
-                row["name"] = entry["copy"]["zh"]["name"]
-            if row:
-                listing.append(row)
+        if version >= 2 and field in ("templates", "entries"):
+            listing = display_rows(field, entries)
+        else:
+            listing = basic_rows(field, columns, entries)
         if listing:
             yield Item(
                 m.id,
