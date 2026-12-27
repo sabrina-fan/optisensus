@@ -1,8 +1,8 @@
 import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
-import { isRecord, platformTraceId } from './mp-005-contract.js'
+import { platformTraceId } from './mp-005-contract.js'
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
-import { failPlatformContentTypeIfDenied } from './platform-upstream-failures.js'
+import { failPlatformContentTypeIfDenied, platformProblemCode } from './platform-upstream-failures.js'
 import { createServiceToken } from './service-token.js'
 
 export type ModelGatewayCaller = {
@@ -93,16 +93,17 @@ export function responseInvalid(): never {
   accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
 }
 
-function problemCode(payload: unknown): string | undefined {
-  return isRecord(payload) && typeof payload.code === 'string' ? payload.code : undefined
-}
-
 function matchRule(status: number, code: string): FailureRule | undefined {
   return FAILURE_RULES.find((item) => item[0] === status && item[1] === code)
 }
 
-export function failModelUpstream(status: number, payload: unknown, policy: FailurePolicy): never {
-  const code = problemCode(payload)
+export function failModelUpstream(
+  status: number,
+  payload: unknown,
+  policy: FailurePolicy,
+  path?: string,
+): never {
+  const code = platformProblemCode(payload, path)
   if (policy === 'execution' && status === 400 && code === 'MODEL_CONFIG_INVALID') {
     accessFail('MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用', 503, 'model_config_unavailable')
   }
@@ -241,7 +242,7 @@ export class ModelGatewayTransport {
     } catch {
       responseInvalid()
     }
-    if (!response.ok) this.failUpstream(response.status, payload)
+    if (!response.ok) failModelUpstream(response.status, payload, this.failurePolicy, path)
     return { status: response.status, payload }
   }
 }

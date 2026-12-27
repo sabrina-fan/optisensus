@@ -5,7 +5,6 @@ import {
   MP006_CONTRACT,
   MP006_UNPINNED_VERSION,
   MP006_PATHS,
-  isRecord,
   platformTraceId,
   type SpeechAnalysisSubmitInput,
   type SpeechSubmitInput,
@@ -20,7 +19,7 @@ import {
   type SpeechSourceView,
 } from './mp-006-views.js'
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
-import { failPlatformContentTypeIfDenied } from './platform-upstream-failures.js'
+import { failPlatformContentTypeIfDenied, platformProblemCode } from './platform-upstream-failures.js'
 import { createServiceToken } from './service-token.js'
 import {
   UNIFIED_USAGE_PATHS,
@@ -96,16 +95,12 @@ function responseInvalid(): never {
   accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
 }
 
-function problemCode(payload: unknown): string | undefined {
-  return isRecord(payload) && typeof payload.code === 'string' ? payload.code : undefined
-}
-
 function matchRule(status: number, code: string): FailureRule | undefined {
   return FAILURE_RULES.find((item) => item[0] === status && item[1] === code)
 }
 
-function upstreamFailure(status: number, payload: unknown): never {
-  const code = problemCode(payload)
+function upstreamFailure(status: number, payload: unknown, path: string): never {
+  const code = platformProblemCode(payload, path)
   const rule = code === undefined ? undefined : matchRule(status, code)
   if (rule !== undefined) accessFail(rule[3], rule[4], rule[2], rule[3].toLowerCase())
   failPlatformContentTypeIfDenied(status, code)
@@ -197,7 +192,7 @@ export class SpeechGatewayClient {
     } catch {
       responseInvalid()
     }
-    if (!response.ok) upstreamFailure(response.status, payload)
+    if (!response.ok) upstreamFailure(response.status, payload, path)
     return { status: response.status, payload }
   }
 
