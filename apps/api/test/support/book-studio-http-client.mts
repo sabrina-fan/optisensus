@@ -85,6 +85,7 @@ export type StudioDraftView = {
   script: string
   pageRefs: number[]
   referenceIds: string[]
+  researchRun?: string
   adaptation: string
   tags: string[]
   generator: string
@@ -115,6 +116,7 @@ export type StudioIdeaView = {
   script: string
   pageRefs: number[]
   referenceIds: string[]
+  researchRun?: string
   adaptation: string
   tags: string[]
 }

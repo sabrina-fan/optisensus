@@ -182,8 +182,21 @@ test('CY-011 调研稿逐条绑定本轮已核查对标，跨轮或空绑定整�
     assert.deepEqual(idea.referenceIds, [current.id])
     assert.ok('researchRun' in idea && idea.researchRun === researchRun)
   }
+  const selected = studioDetailOf(await selectIdea(ctx, group, id, saved.ideas[0]!.id))
+  const draft = selected.drafts.find((entry) => entry.ideaId === saved.ideas[0]!.id)
+  assert.ok(draft)
+  assert.equal(draft.researchRun, researchRun)
+  const edited = studioDetailOf(
+    await updateStudioDraft(ctx, group, id, draft.id, {
+      revision: draft.revision,
+      title: draft.title + '（校订）',
+    }),
+  )
+  assert.equal(edited.drafts.find((entry) => entry.id === draft.id)?.researchRun, researchRun)
   const reopened = await h.restart()
-  assert.deepEqual(studioDetailOf(await snapshotStudio(reopened, group, id)).ideas, saved.ideas)
+  const persisted = studioDetailOf(await snapshotStudio(reopened, group, id))
+  assert.deepEqual(persisted.ideas, saved.ideas)
+  assert.equal(persisted.drafts.find((entry) => entry.id === draft.id)?.researchRun, researchRun)
 })
 
 // CY-Studio book_daily.py:25–30 and book_studio.py:217–252,456–490.

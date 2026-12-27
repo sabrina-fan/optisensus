@@ -228,6 +228,178 @@ for (const text of ['', undefined]) {
   })
 }
 
+test('IC-010 纯工具调用回传空正文助手消息与完整回执，重启续轮保持原序', async () => {
+  const { harness, initial: sc } = suite
+  const { id } = await createAssistantCanvas(harness, sc)
+  const { grant } = await createGrant(harness, sc, id, {
+    allowedTools: ['get_node'],
+    allowedNodeIds: ['text-1'],
+  })
+  const template = invocationOf(
+    await harness.api(sc, '/invocations', {
+      method: 'POST',
+      body: submitBody('ic010-pure-tool-template', { profileKey: 'canvas-get-node' }),
+    }),
+    202,
+  )
+  harness.simulator.overrideNext(202, {
+    contractVersion: SIM005_VERSION,
+    traceId: 'ic010-pure-tool',
+    replayed: false,
+    invocation: {
+      ...template,
+      invocationId: 'ic010-pure-tool-result',
+      status: 'succeeded',
+      error: null,
+      output: {
+        text: '',
+        toolCalls: [{ id: 'pure-node-read', name: 'get_node', arguments: { nodeId: 'text-1' } }],
+      },
+    },
+  })
+  const start = harness.simulator.requests.length
+  const body = {
+    ...runBody(grant.id, 'canvas-get-node', '读取节点正文'),
+    selectedNodeIds: ['text-1'],
+    idempotencyKey: 'pure-tool-one',
+  }
+  const first = await runAssistant(harness, sc, id, body)
+  assert.equal(first.status, 200, first.text)
+  assert.equal((first.body as { reply: string }).reply, '已读取画布')
+  const context = {
+    project: { id, title: '合成画布助手验收画布', nodeCount: 1, connectionCount: 0 },
+    selectedNodeIds: ['text-1'],
+    nodes: [{ id: 'text-1', type: 'text', title: '合成笔记', text: '合成正文', status: 'success' }],
+    connections: [],
+  }
+  const user =
+    '读取节点正文\n\n本次输入中的节点占位与真实节点一一对应，请按占位分别理解和操作：文本1 → 节点 text-1（合成笔记）'
+  const definition = {
+    name: 'get_node',
+    description: '读取授权范围内的单个节点',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { nodeId: { type: 'string', minLength: 1, maxLength: 128 } },
+      required: ['nodeId'],
+    },
+  }
+  const call = { id: 'pure-node-read', name: 'get_node', arguments: { nodeId: 'text-1' } }
+  const nodeResult = {
+    node: {
+      id: 'text-1',
+      type: 'text',
+      title: '合成笔记',
+      position: { x: 0, y: 0 },
+      width: 340,
+      height: 240,
+      ports: [
+        { id: 'in', direction: 'input', mediaType: 'text' },
+        { id: 'out', direction: 'output', mediaType: 'text' },
+      ],
+      metadata: { status: 'success', content: '合成正文' },
+    },
+  }
+  const continuation = normalizedModelRequest(
+    harness.simulator.requests
+      .slice(start)
+      .filter((entry) => entry.path === '/v1/models/invocations' && entry.method === 'POST')
+      .at(-1)!.body,
+  )
+  assert.deepEqual(continuation, {
+    expectedModel: { modelId: 'vendor-l-canvas-get-node-v1', configVersion: 1 },
+    purpose: 'text.generate',
+    profileKey: 'canvas-get-node',
+    parameters: { prompt: '合成画布助手请求' },
+    input: {
+      tools: [definition],
+      historyRange: { start: 1, end: 1 },
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+        { role: 'assistant', content: '', toolCalls: [call] },
+        {
+          role: 'tool',
+          name: 'get_node',
+          toolCallId: 'pure-node-read',
+          content: JSON.stringify({ ...nodeResult, canvasContext: context }),
+        },
+      ],
+    },
+  })
+  assert.equal(
+    modelRequestFingerprint(continuation, id),
+    '910eea92b906800f81b1ba52e95449e0e09b8bafe176f15e8f603aabd5a47f8e',
+  )
+
+  await harness.restart()
+  const resumedStart = harness.simulator.requests.length
+  const resumed = await runAssistant(harness, sc, id, {
+    ...runBody(grant.id, 'canvas-get-node', '继续只读'),
+    selectedNodeIds: ['text-1'],
+    previousTurnKey: 'pure-tool-one',
+    idempotencyKey: 'pure-tool-two',
+  })
+  assert.equal(resumed.status, 200, resumed.text)
+  assert.equal((resumed.body as { reply: string }).reply, '已读取画布')
+  const resumedRequests = harness.simulator.requests
+    .slice(resumedStart)
+    .filter((entry) => entry.path === '/v1/models/invocations' && entry.method === 'POST')
+  assert.equal(resumedRequests.length, 2)
+  const resumedRequest = normalizedModelRequest(resumedRequests[0]!.body)
+  assert.deepEqual(resumedRequest.input.messages, [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+    { role: 'assistant', content: '', toolCalls: [call] },
+    {
+      role: 'tool',
+      name: 'get_node',
+      toolCallId: 'pure-node-read',
+      content: JSON.stringify(nodeResult),
+    },
+    { role: 'assistant', content: '已读取画布' },
+    {
+      role: 'user',
+      content:
+        '继续只读\n\n本次输入中的节点占位与真实节点一一对应，请按占位分别理解和操作：文本1 → 节点 text-1（合成笔记）\n\n【当前真实画布上下文 JSON】\n' +
+        JSON.stringify(context),
+    },
+  ])
+  assert.deepEqual((resumedRequest.input as { historyRange: unknown }).historyRange, {
+    start: 1,
+    end: 5,
+  })
+  assert.equal(
+    modelRequestFingerprint(resumedRequest, id),
+    '1c093da85f42a92bbd6087fbc62e1182bc09c2c44d3235887eb2a0c0a0e40aab',
+  )
+})
+
+type RecordValue = Record<string, unknown>
+
+function normalizedModelRequest(body: unknown) {
+  const request = body as RecordValue
+  const input = request.input as RecordValue
+  return {
+    ...(request.expectedModel === undefined ? {} : { expectedModel: request.expectedModel }),
+    purpose: request.purpose,
+    profileKey: request.profileKey,
+    parameters: request.parameters,
+    input: {
+      ...(input.tools === undefined ? {} : { tools: input.tools }),
+      ...(input.historyRange === undefined ? {} : { historyRange: input.historyRange }),
+      ...(input.toolHistory === undefined ? {} : { toolHistory: input.toolHistory }),
+      messages: input.messages,
+    },
+  }
+}
+
+function modelRequestFingerprint(request: unknown, canvasId: string) {
+  return createHash('sha256')
+    .update(JSON.stringify(request).replaceAll(canvasId, '<canvas-id>'), 'utf8')
+    .digest('hex')
+}
+
 test('IC-010 同键并发只有一次网关提交，异文冲突不能再次计量', async () => {
   const { harness, initial: sc } = suite
   const { id } = await createAssistantCanvas(harness, sc)

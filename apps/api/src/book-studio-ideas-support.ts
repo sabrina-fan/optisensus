@@ -123,6 +123,7 @@ export function selectDraftFromIdea(idea: StudioIdea): StudioDraft {
     script: idea.script,
     pageRefs: [...idea.pageRefs],
     referenceIds: [...idea.referenceIds],
+    ...(idea.researchRun === undefined ? {} : { researchRun: idea.researchRun }),
     adaptation: idea.adaptation,
     tags: [...idea.tags],
     generator: idea.generator,

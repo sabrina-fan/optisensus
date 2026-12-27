@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mergeSpeechModelParameters } from '../src/jm/transcription-policy.ts'
 import { test, type TestContext } from 'node:test'
 import { startApiHttpTestEnvironment } from './support/api-http-test-env.mts'
@@ -301,6 +302,90 @@ test('JM-004 百炼显式权重和独立热词随中文原提示送单，缺权�
   assertPostedModel(profile, posted, expected)
 })
 
+test('JM-004 百炼全部提示字段合计 400 码点，401 码点拒绝且规范请求指纹固定', async (t) => {
+  const setup = await startProfileTest(t, 'QA-AI 百炼全字段')
+  const profile = await setup('qa-all-fields', {
+    language_hints: { type: 'string', required: false },
+    hints: promptField,
+    input_text: promptField,
+    inputText: promptField,
+    prompt: promptField,
+    keywords: { type: 'string', required: false },
+    hotwordWeight: { type: 'integer', required: false },
+  })
+  const normalizedKeywords = '热词，𠀀'
+  const hints = `可能出现的词语：${normalizedKeywords}`
+  const prompt = `大家好，今天和大家聊一聊。可能出现的词语：${normalizedKeywords}。`
+  const input_text = '输入𠀀'.repeat(4)
+  const inputText = '提'.repeat(
+    400 - Array.from(hints).length - Array.from(prompt).length - Array.from(input_text).length,
+  )
+  const expected = {
+    language_hints: 'zh',
+    hints,
+    input_text,
+    inputText,
+    prompt,
+    keywords: normalizedKeywords,
+    hotwordWeight: 3,
+  }
+  assert.equal(Array.from(hints + input_text + inputText + prompt).length, 400)
+  const submit = (text: string) =>
+    profile.submit({
+      keywords: '热词,𠀀',
+      modelParameters: { input_text, inputText: text, hotwordWeight: 3 },
+    })
+  const overflow = await submit(inputText + '𠀀')
+  assertInvalid(overflow)
+  assert.match(overflow.text, /百炼转写提示合计 401 码点/u)
+  assert.equal(profile.orders().length, 0)
+  const posted = transcriptionOf(await submit(inputText), 202)
+  const order = singleOrder(profile)
+  assertPostedModel(profile, posted, expected)
+  assert.equal(order.contractVersion, '0.5.0')
+  assert.equal(requestFingerprint(order), 'c0ed4bce03e613e5c919d5ac1939a9cea7cdc3189afed2cfc6ed302d6a53d1bd')
+})
+
+test('JM-004 百炼超级热词按 50 词及中英文单词长度上限校验', async (t) => {
+  const setup = await startProfileTest(t, 'QA-AI 热词单词上限')
+  const fifty = Array.from({ length: 50 }, (_, index) => `w${index}`).join(',')
+  const fiftyOne = Array.from({ length: 51 }, (_, index) => `w${index}`).join(',')
+  const cases = [
+    { label: 'super-50', keywords: fifty, weight: 50, accepted: true },
+    { label: 'super-51', keywords: fiftyOne, weight: 50, accepted: false },
+    { label: 'zh-15', keywords: '𠀀'.repeat(15), weight: 50, accepted: true },
+    { label: 'zh-16', keywords: '𠀀'.repeat(16), weight: 3, accepted: false },
+    { label: 'ascii-7', keywords: 'a b c d e f g', weight: 50, accepted: true },
+    { label: 'ascii-8', keywords: 'a b c d e f g h', weight: 3, accepted: false },
+  ] as const
+  for (const item of cases) {
+    const profile = await setup(`qa-hotword-${item.label}`, {
+      keywords: { type: 'string', required: false },
+      hotwordWeight: { type: 'integer', required: false },
+    })
+    const response = await profile.submit({
+      keywords: item.keywords,
+      modelParameters: { hotwordWeight: item.weight },
+    })
+    if (!item.accepted) {
+      assertInvalid(response)
+      assert.equal(profile.orders().length, 0)
+      continue
+    }
+    const posted = transcriptionOf(response, 202)
+    const expectedKeywords = item.keywords.replaceAll(',', '，')
+    assert.deepEqual(posted.parameters, {
+      keywords: expectedKeywords,
+      hotwordWeight: item.weight,
+    })
+    assert.deepEqual(singleOrder(profile).model, {
+      purpose: 'speech.transcribe',
+      profileKey: profile.profileKey,
+      parameters: { keywords: expectedKeywords, hotwordWeight: item.weight },
+    })
+  }
+})
+
 test('百炼语言别名缺省沿用中文，指定语言、档案默认和通用语音保持各自配置', () => {
   const options = { transcribeModel: 'medium', keywords: '', provider: 'bailian' } as const
   for (const name of ['language', 'languageHints', 'language_hints']) {
@@ -337,3 +422,33 @@ test('百炼累计两个提示别名及默认值，通用档案不合计', () =>
   const empty = mergeSpeechModelParameters({ hints: text }, {}, { ...options, keywords: '' })
   assert.deepEqual(empty, { ok: true, value: {} })
 })
+
+function requestFingerprint(order: Record<string, unknown>) {
+  const source = record(order.source)
+  const readGrant = record(source.readGrant)
+  const normalized = {
+    contractVersion: order.contractVersion,
+    model: order.model,
+    source: {
+      readGrant: {
+        objectVersion: '<benchmark-version>',
+        sha256: readGrant.sha256,
+        byteSize: readGrant.byteSize,
+      },
+    },
+  }
+  return createHash('sha256').update(stableJson(normalized), 'utf8').digest('hex')
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']'
+  if (!isRecord(value)) return JSON.stringify(value)
+  return (
+    '{' +
+    Object.keys(value)
+      .sort()
+      .map((key) => JSON.stringify(key) + ':' + stableJson(value[key]))
+      .join(',') +
+    '}'
+  )
+}

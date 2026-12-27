@@ -129,6 +129,7 @@ export type StudioDraft = {
   script: string
   pageRefs: number[]
   referenceIds: string[]
+  researchRun?: string
   adaptation: string
   tags: string[]
   generator: string
