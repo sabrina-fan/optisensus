@@ -193,6 +193,8 @@ test('IC-004 视频选用非默认机身、镜头、焦距和光圈，网关收�
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } })
   await loginOwner(page, runtime)
   await selectModel(page, 'ic-camera')
+  await expect(page.getByTestId('video-aspect-ratio-none')).toBeVisible()
+  await expect(page.getByTestId('video-aspect-ratio')).toHaveCount(0)
   await fillPrompt(page, raw)
   await page.getByLabel('启用镜头附词').check({ timeout: 5000 })
   await page.getByRole('combobox', { name: '机身' }).selectOption('sony_fx6')

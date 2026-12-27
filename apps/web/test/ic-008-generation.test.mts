@@ -43,6 +43,27 @@ const assets = ['image/png', 'video/mp4'].map((contentType, i) => ({
   byteSize: 100,
 }))
 const ref = (role: string, i: number) => ({ role, id: role, assetId: 'a' + i })
+
+test('IC-008 旧视频档案未声明比例参数时按模型默认生成，拒绝残留比例', () => {
+  const model = {
+    ...profile,
+    provider: 'http',
+    capabilities: ['generation.video'],
+    parameters: { prompt: profile.parameters.prompt! },
+    generation: { ...generation, resolutions: [], aspectRatios: ['16:9', '2:1'] },
+  }
+  const policy = deriveVideoPolicy(model)
+  assert.ok(policy)
+  const draft = initialVideoDraft(policy)
+  draft.parameterValues.prompt = '合成'
+  const result = validateVideoDraft(policy, draft, [], 'default-ratio')
+  assert.ok(result.ok)
+  assert.equal('aspectRatio' in result.body, false)
+  assert.equal('aspectRatio' in result.body.parameters, false)
+  draft.aspectRatio = '16:9'
+  assert.equal(validateVideoDraft(policy, draft, [], 'stale-ratio').ok, false)
+})
+
 test('IC-008 结构化档案控制比例、分辨率、数量与参考场景，顶层参数不混入模型参数', () => {
   const model = { ...profile, generation }
   const policy = deriveVideoPolicy(model)
