@@ -163,3 +163,11 @@ test('VFR 全表独立对照，逐次只补一个实际命中，跨页不重复�
     }
   }
 })
+
+test('小数指数形式、非单位时基及不可表示的精确点', () => {
+  assert.deepEqual(next({ startSec: 1e-7 }), request(1, 10000000))
+  assert.deepEqual(next({ startSec: 0.3 }, [], { ...clock, timeBaseNumerator: 3 }), request(100, 1000, 3))
+  assert.equal(next({ startSec: 1e-18 }).kind, 'failed')
+  assert.equal(next({ startSec: 1e-18 }, [hit(0, 0, 40), hit(1, 40, 80)]).kind, 'failed')
+  assert.equal(next({ startSec: 0.75 }, [hit(18, 720, 760), hit(20, 760, 800)]).kind, 'failed')
+})
