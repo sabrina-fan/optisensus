@@ -189,18 +189,21 @@ function declaredVideoSize(headers: Headers): number | undefined {
   return size !== undefined && size <= WEB_UPLOAD_DEFAULTS.depthVideoBytes ? size : undefined
 }
 
+function videoInterval(headers: Headers) {
+  const rawInterval = headers.get('x-depth-interval-ms')
+  return rawInterval === String(1000 / 30) &&
+    headers.get('x-depth-timebase-numerator') === '1' &&
+    headers.get('x-depth-timebase-denominator') === '30'
+    ? 1000 / 30
+    : positiveInteger(rawInterval)
+}
+
 function downloadHeaders(response: Response): VideoDownloadHeaders | undefined {
   if (response.status !== 200 || response.headers.has('content-range')) return undefined
   if (contentTypeOf(response).split(';', 1)[0]?.trim() !== 'video/x-msvideo') return undefined
   const fileName = fileNameOf(response)
   const frames = positiveInteger(response.headers.get('x-depth-frames'))
-  const rawInterval = response.headers.get('x-depth-interval-ms')
-  const intervalMs =
-    rawInterval === String(1000 / 30) &&
-    response.headers.get('x-depth-timebase-numerator') === '1' &&
-    response.headers.get('x-depth-timebase-denominator') === '30'
-      ? 1000 / 30
-      : positiveInteger(rawInterval)
+  const intervalMs = videoInterval(response.headers)
   const sha256 = readSha256(response)
   const byteLength = declaredVideoSize(response.headers)
   if (

@@ -75,6 +75,21 @@ test.beforeAll(() => {
   execFileSync('../../node_modules/.bin/vite', ['build', dir], { timeout: 30000, stdio: 'pipe' })
 })
 
+function preflightResponse(body: Record<string, unknown>) {
+  return {
+    status: 'ok',
+    preflight: {
+      profileKey: profile.profileKey,
+      configVersion: 4,
+      kind: 'video',
+      count: 1,
+      aspectRatio: body.aspectRatio,
+      resolution: body.resolution,
+      parameters: body.parameters,
+      references: [{ role: 'first_frame', assetId: 'a0', versionId: 'v0', mediaType: 'image/png' }],
+    },
+  }
+}
 async function setup(page: Page) {
   const checks: unknown[] = [],
     posts: unknown[] = [],
@@ -110,21 +125,7 @@ async function setup(page: Page) {
     if (path.endsWith('/generate/preflight')) {
       const body = requestBody(req.postDataJSON())
       checks.push(body)
-      return route.fulfill({
-        json: {
-          status: 'ok',
-          preflight: {
-            profileKey: profile.profileKey,
-            configVersion: 4,
-            kind: 'video',
-            count: 1,
-            aspectRatio: body.aspectRatio,
-            resolution: body.resolution,
-            parameters: body.parameters,
-            references: [{ role: 'first_frame', assetId: 'a0', versionId: 'v0', mediaType: 'image/png' }],
-          },
-        },
-      })
+      return route.fulfill({ json: preflightResponse(body) })
     }
     if (path.endsWith('/generate')) {
       posts.push(requestBody(req.postDataJSON()))

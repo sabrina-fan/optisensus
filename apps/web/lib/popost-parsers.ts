@@ -115,25 +115,31 @@ function parseVoice(value: unknown): PopostVoice | undefined {
   return allDefined(parsed) ? (parsed as PopostVoice) : undefined
 }
 
+function isDubScene(scene: unknown) {
+  return (
+    scene === 'Audio' || scene === 'Music' || scene === 'Narrate' || scene === 'Drama' || scene === 'Game'
+  )
+}
+
+function isDubVolume(volume: unknown): volume is number {
+  return typeof volume === 'number' && Number.isInteger(volume) && volume >= 0 && volume <= 100
+}
+
+function isSourceVersion(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
 function parseDub(value: unknown): PopostSpec['dub'] {
   if (!isRec(value)) return
   const { scene, mode, align, volume, sourceVersionId } = value
   const vadProfile = nullableStr(value.vadProfile)
   const separationProfile = nullableStr(value.separationProfile)
   if (
-    (scene !== 'Audio' &&
-      scene !== 'Music' &&
-      scene !== 'Narrate' &&
-      scene !== 'Drama' &&
-      scene !== 'Game') ||
+    !isDubScene(scene) ||
     (mode !== 'compatible' && mode !== 'separate') ||
     typeof align !== 'boolean' ||
-    typeof volume !== 'number' ||
-    !Number.isInteger(volume) ||
-    volume < 0 ||
-    volume > 100 ||
-    typeof sourceVersionId !== 'string' ||
-    !sourceVersionId ||
+    !isDubVolume(volume) ||
+    !isSourceVersion(sourceVersionId) ||
     vadProfile === undefined ||
     separationProfile === undefined
   )

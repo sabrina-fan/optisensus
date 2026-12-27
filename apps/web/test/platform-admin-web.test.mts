@@ -5,6 +5,17 @@ import { test, type TestContext } from 'node:test'
 import { bindWebApi } from './support/platform-admin-web.ts'
 import { permissionApiRequest } from './support/permissions-web-api.mts'
 
+async function listen(t: TestContext, server: ReturnType<typeof createServer>) {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(async () => {
+    server.close()
+    await once(server, 'close')
+  })
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  return address.port
+}
 async function fixture(t: TestContext) {
   let failBootstrap = false
   let instance = 'first'
@@ -29,15 +40,8 @@ async function fixture(t: TestContext) {
       res.writeHead(req.headers.cookie === `better-auth.session_token=${instance}` ? 201 : 401).end('{}')
     } else res.writeHead(404).end('{}')
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  t.after(async () => {
-    server.close()
-    await once(server, 'close')
-  })
-  const address = server.address()
-  assert.ok(address && typeof address !== 'string')
-  const base = `http://127.0.0.1:${address.port}`
+  const addressPort = await listen(t, server)
+  const base = `http://127.0.0.1:${addressPort}`
   const create = async () =>
     (
       await permissionApiRequest(base, '/v1/admin/users', {
@@ -46,7 +50,6 @@ async function fixture(t: TestContext) {
         body: { name: '合成用户' },
       })
     ).status
-  const addressPort = address.port
   function bind() {
     const child = new EventEmitter()
     assert.equal(bindWebApi(addressPort, child), base)

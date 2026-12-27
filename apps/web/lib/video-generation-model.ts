@@ -299,9 +299,8 @@ export function validateVideoDraft(
   if (policy.resolutions?.length && parameters) {
     validateScene(draft, parameters, references, assets, errors)
   }
-  if (errors.length > 0 || parameters === undefined) {
-    return { ok: false, errors: errors.length > 0 ? errors : ['生成参数不合法'] }
-  }
+  if (errors.length > 0) return { ok: false, errors }
+  if (parameters === undefined) return { ok: false, errors: ['生成参数不合法'] }
   const body: VideoGenerationRequestBody = {
     purpose: 'media.generate',
     profileKey: policy.profile.profileKey,

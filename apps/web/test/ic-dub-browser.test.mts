@@ -4,11 +4,12 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import { mkdir } from 'node:fs/promises'
-import { chromium, expect } from '@playwright/test'
+import { chromium, expect, type Page, type Route } from '@playwright/test'
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
+
 function checkedObject(value: unknown) {
   assert.ok(isObject(value))
   return value
@@ -88,21 +89,49 @@ const shots = [0, 1].map((index) => ({
   direction: 'left',
   amount: 0,
 }))
-test('IC-014、015 操作现有编辑器，保存、重开、确认计费和异常', { timeout: 45000 }, async (t) => {
-  const { js, css } = await bundle()
-  const browser = await chromium.launch({
-    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
-  })
-  t.after(() => browser.close())
-  const page = await browser.newPage({ viewport: { width: 1240, height: 1024 }, serviceWorkers: 'block' })
-  page.setDefaultTimeout(4500)
-  const errors: string[] = []
-  page.on('pageerror', (e) => {
-    errors.push(e.message)
-    console.error(e.message)
-  })
-  const dir = resolve(root, '.cache/mp-vad')
-  await mkdir(dir, { recursive: true })
+const completed = {
+  runId: 'r1',
+  status: 'succeeded',
+  version: 2,
+  kind: 'preview',
+  attempt: 1,
+  review: {
+    referenceFrames: 180,
+    outputFrames: 180,
+    unreplacedShots: [1, 2],
+    replacedShots: [],
+    flagged: [],
+    notes: [],
+    dubbing: {
+      analysis: { vad: { segments: [{}, {}], coverage: [{}] }, separation: {} },
+      scenes: [
+        { source: 'uploaded', rate: 1, spokenSeconds: 2 },
+        { source: 'synthesized', rate: 1.2, delayMs: 250, spokenSeconds: 2.5 },
+      ],
+    },
+  },
+}
+
+function recording() {
+  const wav = Buffer.alloc(16044)
+  wav.write('RIFF')
+  wav.writeUInt32LE(16036, 4)
+  wav.write('WAVEfmt ', 8)
+  wav.writeUInt32LE(16, 16)
+  wav.writeUInt16LE(1, 20)
+  wav.writeUInt16LE(1, 22)
+  wav.writeUInt32LE(8000, 24)
+  wav.writeUInt32LE(16000, 28)
+  wav.writeUInt16LE(2, 32)
+  wav.writeUInt16LE(16, 34)
+  wav.write('data', 36)
+  wav.writeUInt32LE(16000, 40)
+  for (let i = 0; i < 8000; i++)
+    wav.writeInt16LE(Math.round(2400 * Math.sin((2 * Math.PI * 440 * i) / 8000)), 44 + i * 2)
+  return wav
+}
+
+function mockState() {
   const plan = {
     planId: 'plan',
     referenceId: 'ref',
@@ -120,50 +149,115 @@ test('IC-014、015 操作现有编辑器，保存、重开、确认计费和异�
       officialCuts: 1,
     },
   }
-  let audio: Record<string, unknown> = { sound: 'original', volume: 100 }
-  let saved: Record<string, unknown> | undefined
-  let popostPreviews = 0
-  let runs = 0
-  const completed = {
-    runId: 'r1',
-    status: 'succeeded',
-    version: 2,
-    kind: 'preview',
-    attempt: 1,
-    review: {
-      referenceFrames: 180,
-      outputFrames: 180,
-      unreplacedShots: [1, 2],
-      replacedShots: [],
-      flagged: [],
-      notes: [],
-      dubbing: {
-        analysis: { vad: { segments: [{}, {}], coverage: [{}] }, separation: {} },
-        scenes: [
-          { source: 'uploaded', rate: 1, spokenSeconds: 2 },
-          { source: 'synthesized', rate: 1.2, delayMs: 250, spokenSeconds: 2.5 },
-        ],
-      },
-    },
+  const audio: Record<string, unknown> = { sound: 'original', volume: 100 }
+  return {
+    plan,
+    audio,
+    saved: undefined as Record<string, unknown> | undefined,
+    popostPreviews: 0,
+    runs: 0,
+    preview: false,
+    revoked: false,
+    external: Array<string>(),
+    wav: recording(),
   }
-  let preview = false
-  let revoked = false
-  const wav = Buffer.alloc(16044)
-  wav.write('RIFF')
-  wav.writeUInt32LE(16036, 4)
-  wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16)
-  wav.writeUInt16LE(1, 20)
-  wav.writeUInt16LE(1, 22)
-  wav.writeUInt32LE(8000, 24)
-  wav.writeUInt32LE(16000, 28)
-  wav.writeUInt16LE(2, 32)
-  wav.writeUInt16LE(16, 34)
-  wav.write('data', 36)
-  wav.writeUInt32LE(16000, 40)
-  for (let i = 0; i < 8000; i++)
-    wav.writeInt16LE(Math.round(2400 * Math.sin((2 * Math.PI * 440 * i) / 8000)), 44 + i * 2)
-  const external: string[] = []
+}
+
+type MockState = ReturnType<typeof mockState>
+function capabilities(url: URL, revoked: boolean) {
+  const purpose = url.searchParams.get('purpose')!
+  return {
+    profiles: [
+      {
+        purpose,
+        profileKey: purpose,
+        provider: purpose === 'speech.synthesize' ? 'bailian' : 'volcengine-mediakit',
+        displayName: names[purpose],
+        modelId: 'demo',
+        capabilities: [purpose],
+        configVersion: 2,
+        available: true,
+        unavailableReason: null,
+        rateLimit: null,
+        authorization: { state: revoked ? 'revoked' : 'active', authorized: !revoked, expiresAt: null },
+        parameters:
+          purpose === 'speech.synthesize' ? { voice: { type: 'enum', required: true, enum: ['清音'] } } : {},
+      },
+    ],
+  }
+}
+
+function remakePlan(route: Route, state: MockState) {
+  const { plan } = state
+  const request = route.request()
+  if (request.method() === 'PATCH') {
+    state.audio = checkedObject(checkedObject(request.postDataJSON()).audio)
+    plan.latestVersion++
+  }
+  return {
+    plan,
+    version: { version: plan.latestVersion, snapshot: { audio: state.audio, shots } },
+    versions: [],
+    runs: state.preview ? [completed] : [],
+  }
+}
+
+function editorRequest(route: Route, path: string, state: MockState) {
+  const request = route.request()
+  const { plan } = state
+  const ok = (data: object) => route.fulfill({ json: { status: 'ok', ...data } })
+  if (path.endsWith('/engines')) return ok({ engines: [engine] })
+  if (path.endsWith('/remake-plans')) return ok({ plans: [plan] })
+  if (path.endsWith('/remake-plans/plan')) return ok(remakePlan(route, state))
+  if (path.endsWith('/popost/projects')) {
+    if (request.method() === 'GET') return ok({ projects: [] })
+    state.saved = checkedObject(checkedObject(request.postDataJSON()).spec)
+    const project = {
+      popostId: 'p',
+      name: '合成工程',
+      latestVersion: 1,
+      createdAt: 'today',
+      updatedAt: 'today',
+    }
+    return ok({
+      project,
+      version: {
+        version: 1,
+        createdAt: 'today',
+        name: project.name,
+        snapshotDigest: 'demo',
+        spec: state.saved,
+      },
+      versions: [],
+      renders: [],
+      reused: false,
+    })
+  }
+  if (path.endsWith('/popost/projects/p/previews')) {
+    state.popostPreviews++
+    assert.equal(checkedObject(request.postDataJSON()).version, 1)
+    return route.fulfill({
+      status: 422,
+      json: { code: 'POPOST_MEDIA_INVALID', message: '人声检测失败，请检查授权并按原请求查单' },
+    })
+  }
+  if (path.endsWith('/previews')) {
+    assert.equal(checkedObject(request.postDataJSON()).version, 2)
+    state.preview = true
+    return ok({ run: completed })
+  }
+  if (request.method() === 'POST') {
+    state.runs++
+    return route.fulfill({
+      status: 422,
+      json: { code: 'REMAKE_PLAN_RENDER_FAILED', message: '分离失败，请手动选择原版兼容混音' },
+    })
+  }
+  return route.abort()
+}
+
+async function intercept(page: Page, state: MockState, { js, css }: Awaited<ReturnType<typeof bundle>>) {
+  const { wav, external } = state
   await page.route('**/*', (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -199,84 +293,13 @@ test('IC-014、015 操作现有编辑器，保存、重开、确认计费和异�
       assert.equal(checkedObject(request.postDataJSON()).category, 'audio')
       return ok({ asset: { id: 'a', currentVersion: { versionId: 'take' } } })
     }
-    if (path.endsWith('/capabilities')) {
-      const purpose = url.searchParams.get('purpose')!
-      return ok({
-        profiles: [
-          {
-            purpose,
-            profileKey: purpose,
-            provider: purpose === 'speech.synthesize' ? 'bailian' : 'volcengine-mediakit',
-            displayName: names[purpose],
-            modelId: 'demo',
-            capabilities: [purpose],
-            configVersion: 2,
-            available: true,
-            unavailableReason: null,
-            rateLimit: null,
-            authorization: { state: revoked ? 'revoked' : 'active', authorized: !revoked, expiresAt: null },
-            parameters:
-              purpose === 'speech.synthesize'
-                ? { voice: { type: 'enum', required: true, enum: ['清音'] } }
-                : {},
-          },
-        ],
-      })
-    }
-    if (path.endsWith('/engines')) return ok({ engines: [engine] })
-    if (path.endsWith('/remake-plans')) return ok({ plans: [plan] })
-    if (path.endsWith('/remake-plans/plan')) {
-      if (request.method() === 'PATCH') {
-        audio = checkedObject(checkedObject(request.postDataJSON()).audio)
-        plan.latestVersion++
-      }
-      return ok({
-        plan,
-        version: { version: plan.latestVersion, snapshot: { audio, shots } },
-        versions: [],
-        runs: preview ? [completed] : [],
-      })
-    }
-    if (path.endsWith('/popost/projects')) {
-      if (request.method() === 'GET') return ok({ projects: [] })
-      saved = checkedObject(checkedObject(request.postDataJSON()).spec)
-      const project = {
-        popostId: 'p',
-        name: '合成工程',
-        latestVersion: 1,
-        createdAt: 'today',
-        updatedAt: 'today',
-      }
-      return ok({
-        project,
-        version: { version: 1, createdAt: 'today', name: project.name, snapshotDigest: 'demo', spec: saved },
-        versions: [],
-        renders: [],
-        reused: false,
-      })
-    }
-    if (path.endsWith('/popost/projects/p/previews')) {
-      popostPreviews++
-      assert.equal(checkedObject(request.postDataJSON()).version, 1)
-      return route.fulfill({
-        status: 422,
-        json: { code: 'POPOST_MEDIA_INVALID', message: '人声检测失败，请检查授权并按原请求查单' },
-      })
-    }
-    if (path.endsWith('/previews')) {
-      assert.equal(checkedObject(request.postDataJSON()).version, 2)
-      preview = true
-      return ok({ run: completed })
-    }
-    if (request.method() === 'POST') {
-      runs++
-      return route.fulfill({
-        status: 422,
-        json: { code: 'REMAKE_PLAN_RENDER_FAILED', message: '分离失败，请手动选择原版兼容混音' },
-      })
-    }
-    return route.abort()
+    if (path.endsWith('/capabilities')) return ok(capabilities(url, state.revoked))
+    return editorRequest(route, path, state)
   })
+}
+
+async function verifyPopost(page: Page, state: MockState, dir: string) {
+  const { wav } = state
   await page.goto('http://localhost:4173/popost')
   await page.getByLabel('按参考片换配音').check()
   await page.getByLabel('参考片版本 ID').fill('ref')
@@ -287,15 +310,18 @@ test('IC-014、015 操作现有编辑器，保存、重开、确认计费和异�
   await expect(page.getByTestId('popost-scene-0-audio')).toHaveValue('take')
   await page.getByTestId('popost-create-button').click()
   await expect(page.getByTestId('popost-save-button')).toBeEnabled()
-  assert.equal(checkedObject(saved?.dub).mode, 'compatible')
+  assert.equal(checkedObject(state.saved?.dub).mode, 'compatible')
   await page.getByTestId('popost-dub').screenshot({ path: resolve(dir, 'ic-014.png') })
   page.once('dialog', (d) => d.dismiss())
   await page.getByTestId('popost-preview-button').click()
-  assert.equal(runs, 0)
-  assert.equal(popostPreviews, 0)
+  assert.equal(state.runs, 0)
+  assert.equal(state.popostPreviews, 0)
   page.once('dialog', (d) => d.accept())
   await page.getByTestId('popost-preview-button').click()
   await expect(page.getByTestId('popost-action-status')).toContainText('人声检测失败')
+}
+
+async function verifyRemake(page: Page, state: MockState, dir: string) {
   await page.goto('http://localhost:4173/remake')
   await page.getByLabel('声音方式').selectOption('dub')
   await expect(page.getByLabel('混音方式')).toHaveValue('compatible')
@@ -310,7 +336,7 @@ test('IC-014、015 操作现有编辑器，保存、重开、确认计费和异�
   await expect(page.getByTestId('replica-export-button')).toBeDisabled()
   await page.getByRole('button', { name: '保存声音设置' }).click()
   await expect(page.getByTestId('replica-version-badge')).toHaveText('v2')
-  assert.equal(audio.sound, 'dub')
+  assert.equal(state.audio.sound, 'dub')
   await page.reload()
   await expect(page.getByLabel('混音方式')).toHaveValue('separate')
   await expect(page.getByLabel('第 1 镜录音版本')).toHaveValue('take')
@@ -318,11 +344,11 @@ test('IC-014、015 操作现有编辑器，保存、重开、确认计费和异�
   await page.getByTestId('replica-dub').screenshot({ path: resolve(dir, 'ic-015.png') })
   page.once('dialog', (d) => d.dismiss())
   await page.getByTestId('replica-export-button').click()
-  assert.equal(runs, 0)
+  assert.equal(state.runs, 0)
   page.once('dialog', (d) => d.accept())
   await page.getByTestId('replica-export-button').click()
   await expect(page.getByText('分离失败，请手动选择原版兼容混音', { exact: true })).toBeVisible()
-  assert.equal(runs, 1)
+  assert.equal(state.runs, 1)
   page.once('dialog', (d) => d.accept())
   await page.getByTestId('replica-preview-button').click()
   const review = page.getByTestId('replica-review-report')
@@ -330,7 +356,7 @@ test('IC-014、015 操作现有编辑器，保存、重开、确认计费和异�
   await expect(review).toContainText('延迟 250 毫秒')
   await expect(review).toContainText('合并后 1 段')
   await review.screenshot({ path: resolve(dir, 'ic-015-review.png') })
-  revoked = true
+  state.revoked = true
   await page.getByRole('button', { name: '刷新目录' }).click()
   await expect(page.getByTestId('replica-dub')).toContainText('暂无可用授权')
   await expect(page.getByTestId('replica-export-button')).toBeDisabled()
@@ -338,9 +364,30 @@ test('IC-014、015 操作现有编辑器，保存、重开、确认计费和异�
   await expect(page.getByTestId('replica-dub')).toContainText('不调用')
   await page.getByLabel('声音方式').selectOption('voice')
   await expect(page.getByLabel('混音方式')).toHaveCount(0)
-  assert.equal(runs, 1)
+  assert.equal(state.runs, 1)
   await expect(page.getByLabel('第 1 镜录音版本')).toHaveValue('take')
-  assert.equal(popostPreviews, 1)
+  assert.equal(state.popostPreviews, 1)
+}
+
+test('IC-014、015 操作现有编辑器，保存、重开、确认计费和异常', { timeout: 45000 }, async (t) => {
+  const { js, css } = await bundle()
+  const browser = await chromium.launch({
+    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
+  })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1240, height: 1024 }, serviceWorkers: 'block' })
+  page.setDefaultTimeout(4500)
+  const errors: string[] = []
+  page.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.error(e.message)
+  })
+  const dir = resolve(root, '.cache/mp-vad')
+  await mkdir(dir, { recursive: true })
+  const state = mockState()
+  await intercept(page, state, { js, css })
+  await verifyPopost(page, state, dir)
+  await verifyRemake(page, state, dir)
   assert.deepEqual(errors, [])
-  assert.deepEqual(external, [])
+  assert.deepEqual(state.external, [])
 })

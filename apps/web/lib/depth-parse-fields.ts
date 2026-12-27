@@ -170,6 +170,15 @@ export function depthInterval(value: unknown) {
   return value === 1000 / 30 ? value : integer(value, 1, 60000)
 }
 
+function trackedFrameCount(value: unknown, frameCount: number, optical: boolean) {
+  return optical ? integer(value, 0, frameCount - 1) : integer(value, frameCount, frameCount)
+}
+
+function trajectoryKeys(value: unknown, frameCount: number, optical: boolean) {
+  if (optical && Array.isArray(value) && value.length === 0) return []
+  return parseTrajectoryKeys(value, frameCount)
+}
+
 function parseTrajectory(
   value: unknown,
   frameCount: number,
@@ -180,18 +189,11 @@ function parseTrajectory(
   if (record.algorithm !== 'depth-centroid-v1' && record.algorithm !== 'depth-lk-v1') return undefined
   const optical = record.algorithm === 'depth-lk-v1'
   if (optical !== (frameIntervalMs === 1000 / 30)) return undefined
-  const trackedFrames = integer(
-    record.trackedFrames,
-    optical ? 0 : frameCount,
-    optical ? frameCount - 1 : frameCount,
-  )
+  const trackedFrames = trackedFrameCount(record.trackedFrames, frameCount, optical)
   if (trackedFrames === undefined) return undefined
   if (record.frameIntervalMs !== frameIntervalMs) return undefined
   if (typeof record.cameraCompensated !== 'boolean') return undefined
-  const keys =
-    optical && Array.isArray(record.keys) && record.keys.length === 0
-      ? []
-      : parseTrajectoryKeys(record.keys, frameCount)
+  const keys = trajectoryKeys(record.keys, frameCount, optical)
   if (!keys) return undefined
   return {
     algorithm: record.algorithm,

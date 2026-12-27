@@ -190,6 +190,11 @@ export function parseReferenceList(value: unknown): ReferenceView[] | undefined 
   return parseList(value, parseReferenceView)
 }
 
+function optionalSceneReference(value: unknown, role: 'location' | 'scene_image') {
+  const view = parseNullableReference(value ?? null)
+  return view && view.role !== role ? undefined : view
+}
+
 export function parseReferenceMap(value: unknown): ReferenceState['references'] | undefined {
   const record = asRecord(value)
   if (!record) return undefined
@@ -197,10 +202,10 @@ export function parseReferenceMap(value: unknown): ReferenceState['references'] 
   const product = parseNullableReference(record.product)
   const wardrobe = parseNullableReference(record.wardrobe)
   if (person === undefined || product === undefined || wardrobe === undefined) return undefined
-  const location = parseNullableReference(record.location ?? null)
-  if (location === undefined || (location && location.role !== 'location')) return undefined
-  const scene_image = parseNullableReference(record.scene_image ?? null)
-  if (scene_image === undefined || (scene_image && scene_image.role !== 'scene_image')) return undefined
+  const location = optionalSceneReference(record.location, 'location')
+  if (location === undefined) return undefined
+  const scene_image = optionalSceneReference(record.scene_image, 'scene_image')
+  if (scene_image === undefined) return undefined
   if ([person, product, wardrobe].some((view) => view?.role === 'location' || view?.role === 'scene_image'))
     return undefined
   return { person, product, location, wardrobe, scene_image }

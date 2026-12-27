@@ -168,101 +168,118 @@ function VersionHistory({
   )
 }
 
-export function SceneEditorPanel({
-  controller,
-  scope,
-  options,
-  dubDraft,
-  onBusy,
-}: {
+type EditorProps = {
   controller: PopostWorkspaceController
   scope: { workspaceId: string; projectId: string }
   options: ReturnType<typeof useDubOptions>
   dubDraft: Parameters<typeof useDubOptions>[1]
   onBusy: (v: boolean) => void
-}) {
+}
+
+type DubProps = EditorProps & { disabled: boolean; badReference: boolean }
+function ReferenceFields({
+  controller,
+  scope,
+  onBusy,
+  disabled,
+  badReference,
+  dub,
+}: DubProps & { dub: NonNullable<PopostSpec['dub']> }) {
+  return (
+    <>
+      {' '}
+      <div className={styles.fieldGrid}>
+        <label className={styles.field}>
+          参考片版本 ID
+          <input
+            value={dub.sourceVersionId}
+            disabled={disabled}
+            onChange={(e) => controller.actions.updateDub({ ...dub, sourceVersionId: e.target.value.trim() })}
+          />
+        </label>
+        <DubUpload
+          scope={scope}
+          reference
+          label="上传参考片"
+          onBusy={onBusy}
+          disabled={disabled}
+          onChange={(id) => controller.actions.updateDub({ ...dub, sourceVersionId: id })}
+        />
+      </div>
+      {badReference && <p className={styles.errorLine}>请上传与分镜总时长一致的参考片，或填写素材版本。</p>}
+    </>
+  )
+}
+
+function VideoDub(props: DubProps) {
+  const { controller, scope, options, dubDraft, onBusy, disabled } = props
+  const spec = controller.state.draft.spec
+  const dub = spec.dub
+  return (
+    <div data-testid="popost-dub" className={styles.dub}>
+      <label className={styles.checkbox}>
+        <input
+          type="checkbox"
+          checked={!!dub}
+          disabled={disabled}
+          onChange={(e) =>
+            controller.actions.updateDub(
+              e.target.checked ? { ...defaultDub(), volume: 100, sourceVersionId: '' } : undefined,
+            )
+          }
+        />
+        按参考片换配音
+      </label>
+      {dub && dubDraft && (
+        <>
+          <ReferenceFields {...props} dub={dub} />
+          <DubFields
+            options={options}
+            draft={dubDraft}
+            disabled={disabled}
+            hasAudio
+            onChange={(p) => {
+              if (p.voice) controller.actions.updateVoice(p.voice)
+              else controller.actions.updateDub({ ...dub, ...p.dub, volume: p.volume ?? dub.volume })
+            }}
+          />
+          <div className={styles.fieldGrid}>
+            {spec.scenes.map((scene, index) => (
+              <DubUpload
+                key={index}
+                scope={scope}
+                label={
+                  '第 ' + (index + 1) + ' 镜实录' + (scene.audioVersionId ? ' · ' + scene.audioVersionId : '')
+                }
+                onBusy={onBusy}
+                disabled={disabled}
+                onChange={(id) => controller.actions.updateScene(index, { audioVersionId: id })}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function invalidReference(dub: PopostSpec['dub']) {
+  return !!dub && !/^[\w.:-]{1,128}$/u.test(dub.sourceVersionId)
+}
+
+export function SceneEditorPanel(props: EditorProps) {
+  const { controller, options } = props
   const state = controller.state
   const disabled = state.busy || !controller.canWrite
   const spec = state.draft.spec
   const dub = spec.dub
-  const badReference = dub && !/^[\w.:-]{1,128}$/u.test(dub.sourceVersionId)
-  const currentVersion = state.detail?.project.latestVersion ?? 0
+  const badReference = invalidReference(dub)
   return (
     <section className={styles.panel} data-testid="popost-editor-panel">
       <EditorHead latestVersion={state.detail?.project.latestVersion} />
       <EditorNameField controller={controller} disabled={disabled} />
       <SpecFields controller={controller} disabled={disabled} />
-      {spec.format === 'video' && (
-        <div data-testid="popost-dub" className={styles.dub}>
-          <label className={styles.checkbox}>
-            <input
-              type="checkbox"
-              checked={!!dub}
-              disabled={disabled}
-              onChange={(e) =>
-                controller.actions.updateDub(
-                  e.target.checked ? { ...defaultDub(), volume: 100, sourceVersionId: '' } : undefined,
-                )
-              }
-            />
-            按参考片换配音
-          </label>
-          {dub && dubDraft && (
-            <>
-              <div className={styles.fieldGrid}>
-                <label className={styles.field}>
-                  参考片版本 ID
-                  <input
-                    value={dub.sourceVersionId}
-                    disabled={disabled}
-                    onChange={(e) =>
-                      controller.actions.updateDub({ ...dub, sourceVersionId: e.target.value.trim() })
-                    }
-                  />
-                </label>
-                <DubUpload
-                  scope={scope}
-                  reference
-                  label="上传参考片"
-                  onBusy={onBusy}
-                  disabled={disabled}
-                  onChange={(id) => controller.actions.updateDub({ ...dub, sourceVersionId: id })}
-                />
-              </div>
-              {badReference && (
-                <p className={styles.errorLine}>请上传与分镜总时长一致的参考片，或填写素材版本。</p>
-              )}
-              <DubFields
-                options={options}
-                draft={dubDraft}
-                disabled={disabled}
-                hasAudio
-                onChange={(p) => {
-                  if (p.voice) controller.actions.updateVoice(p.voice)
-                  else controller.actions.updateDub({ ...dub, ...p.dub, volume: p.volume ?? dub.volume })
-                }}
-              />
-              <div className={styles.fieldGrid}>
-                {spec.scenes.map((scene, index) => (
-                  <DubUpload
-                    key={index}
-                    scope={scope}
-                    label={
-                      '第 ' +
-                      (index + 1) +
-                      ' 镜实录' +
-                      (scene.audioVersionId ? ' · ' + scene.audioVersionId : '')
-                    }
-                    onBusy={onBusy}
-                    disabled={disabled}
-                    onChange={(id) => controller.actions.updateScene(index, { audioVersionId: id })}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      {spec.format === 'video' && <VideoDub {...props} disabled={disabled} badReference={badReference} />}
       {!dub && (
         <VoiceFields
           voice={spec.voice}
@@ -274,10 +291,13 @@ export function SceneEditorPanel({
       <SceneList controller={controller} spec={spec} disabled={disabled} />
       <EditorActions
         controller={controller}
-        disabled={disabled || !!badReference || options.issues.length > 0}
+        disabled={disabled || badReference || options.issues.length > 0}
       />
       {state.detail ? (
-        <VersionHistory versions={state.detail.versions} currentVersion={currentVersion} />
+        <VersionHistory
+          versions={state.detail.versions}
+          currentVersion={state.detail.project.latestVersion ?? 0}
+        />
       ) : null}
       <p className={styles.small} data-testid="popost-draft-sample-hint">
         旁白授权：

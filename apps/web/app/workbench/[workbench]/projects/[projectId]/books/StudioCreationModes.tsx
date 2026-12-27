@@ -74,6 +74,78 @@ function StyleOption({
   )
 }
 
+function useStyleFilters(catalog: CreationCatalog) {
+  const [query, setQuery] = useState('')
+  const [layout, setLayout] = useState('')
+  const [library, setLibrary] = useState('')
+  const layouts = [...new Set(catalog.styles.map((s) => s.layoutName))]
+  const libraries = [...new Set(catalog.styles.map((s) => s.library ?? '图书内置'))]
+  const keyword = query.trim().toLowerCase()
+  const visible = catalog.styles.filter(
+    (s) =>
+      (!layout || s.layoutName === layout) &&
+      (!library || (s.library ?? '图书内置') === library) &&
+      [s.id, s.name, s.layoutName, ...s.tags].some((value) => value.toLowerCase().includes(keyword)),
+  )
+  return {
+    query,
+    setQuery,
+    layout,
+    setLayout,
+    library,
+    setLibrary,
+    layouts,
+    libraries,
+    visible,
+    active: Boolean(keyword || layout || library),
+  }
+}
+
+function StyleFilters({ filters, total }: { filters: ReturnType<typeof useStyleFilters>; total: number }) {
+  const { query, setQuery, layout, setLayout, library, setLibrary, layouts, libraries, visible } = filters
+  return (
+    <div className={styles.creationBlockHead}>
+      <input
+        type="search"
+        className="os-input"
+        aria-label="搜索风格"
+        placeholder="搜索名称、编号或关键词"
+        data-testid="creation-style-search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {libraries.length > 1 ? (
+        <select
+          aria-label="风格库"
+          className="os-input"
+          value={library}
+          onChange={(e) => setLibrary(e.target.value)}
+        >
+          <option value="">全部风格库</option>
+          {libraries.map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+      ) : null}
+      <select
+        aria-label="版式"
+        className="os-input"
+        data-testid="creation-layout-filter"
+        value={layout}
+        onChange={(e) => setLayout(e.target.value)}
+      >
+        <option value="">全部 {layouts.length} 种版式</option>
+        {layouts.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+      <span aria-live="polite">
+        {visible.length ? `显示 ${visible.length} / ${total} 款` : '没有匹配的风格'}
+      </span>
+    </div>
+  )
+}
+
 export function StylePicker({
   catalog,
   selected,
@@ -87,18 +159,7 @@ export function StylePicker({
   onToggle: (styleId: string) => void
   onToggleAll: () => void
 }) {
-  const [query, setQuery] = useState('')
-  const [layout, setLayout] = useState('')
-  const [library, setLibrary] = useState('')
-  const layouts = [...new Set(catalog.styles.map((s) => s.layoutName))]
-  const libraries = [...new Set(catalog.styles.map((s) => s.library ?? '图书内置'))]
-  const keyword = query.trim().toLowerCase()
-  const visible = catalog.styles.filter(
-    (s) =>
-      (!layout || s.layoutName === layout) &&
-      (!library || (s.library ?? '图书内置') === library) &&
-      [s.id, s.name, s.layoutName, ...s.tags].some((value) => value.toLowerCase().includes(keyword)),
-  )
+  const filters = useStyleFilters(catalog)
   const limit = Math.min(catalog.styles.length, catalog.maxStyles)
   const allSelected = limit > 0 && selected.length === limit
   return (
@@ -112,7 +173,7 @@ export function StylePicker({
           type="button"
           className={styles.smallButton}
           data-testid="creation-select-all-styles"
-          hidden={Boolean(keyword || layout || library)}
+          hidden={filters.active}
           disabled={disabled}
           onClick={onToggleAll}
         >
@@ -122,52 +183,14 @@ export function StylePicker({
       <p className={styles.hint}>
         单条优先匹配较少使用的风格，批量按选择顺序轮换。可在视觉参考中套用随包风格，已授权的风格按本地版式排版。
       </p>
-      <div className={styles.creationBlockHead}>
-        <input
-          type="search"
-          className="os-input"
-          aria-label="搜索风格"
-          placeholder="搜索名称、编号或关键词"
-          data-testid="creation-style-search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {libraries.length > 1 ? (
-          <select
-            aria-label="风格库"
-            className="os-input"
-            value={library}
-            onChange={(e) => setLibrary(e.target.value)}
-          >
-            <option value="">全部风格库</option>
-            {libraries.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-        ) : null}
-        <select
-          aria-label="版式"
-          className="os-input"
-          data-testid="creation-layout-filter"
-          value={layout}
-          onChange={(e) => setLayout(e.target.value)}
-        >
-          <option value="">全部 {layouts.length} 种版式</option>
-          {layouts.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-        <span aria-live="polite">
-          {visible.length ? `显示 ${visible.length} / ${catalog.styles.length} 款` : '没有匹配的风格'}
-        </span>
-      </div>
+      <StyleFilters filters={filters} total={catalog.styles.length} />
       {selected.length > 0 ? (
         <p className={styles.hint}>
           选择顺序为 {selected.map((id) => catalog.styles.find((s) => s.id === id)?.name ?? id).join(' → ')}
         </p>
       ) : null}
       <div className={styles.styleGrid}>
-        {visible.map((style) => (
+        {filters.visible.map((style) => (
           <StyleOption
             key={style.id}
             style={style}

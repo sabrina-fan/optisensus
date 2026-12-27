@@ -190,6 +190,20 @@ export function RemakeReplicaPanel(props: ReplicaProps) {
     />
   )
 }
+
+function ReplicaStatus({ status }: { status: ReturnType<typeof useRemakeReplica>['status'] }) {
+  return (
+    <p
+      className={styles.status}
+      data-testid="replica-status"
+      data-state={status.state}
+      data-code={status.code ?? ''}
+    >
+      {status.message || '准备就绪'}
+    </p>
+  )
+}
+
 function ReplicaSession(props: ReplicaProps) {
   const state = useRemakeReplica(props)
   if (!props.reference) {
@@ -222,14 +236,7 @@ function ReplicaSession(props: ReplicaProps) {
         disabled={!props.canWrite || state.busy !== null || state.sound.dirty}
         onSubmit={(form) => void state.createPlan(form)}
       />
-      <p
-        className={styles.status}
-        data-testid="replica-status"
-        data-state={state.status.state}
-        data-code={state.status.code ?? ''}
-      >
-        {state.status.message || '准备就绪'}
-      </p>
+      <ReplicaStatus status={state.status} />
       <PlanSelector
         disabled={!!state.busy || state.sound.dirty}
         plans={state.plans}

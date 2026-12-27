@@ -11,6 +11,7 @@ import {
 } from '../../../lib/remake-plan-client.ts'
 import type {
   RemakeDownloadGrant,
+  RemakePlanRun,
   RemakePlanDetail,
   RemakePlanEngine,
   RemakePlanShot,
@@ -271,6 +272,24 @@ function useShotHandlers(ctx: ReplicaCtx) {
   return { ...edits, replaceShotFile, reviewShot }
 }
 
+function runStatus(run: RemakePlanRun, kind: 'preview' | 'export'): StatusLine {
+  return {
+    state: run.status === 'succeeded' ? 'success' : 'error',
+    message:
+      run.status === 'succeeded'
+        ? `${kind === 'preview' ? '预览' : '复刻导出'}完成（v${run.version}）`
+        : (run.errorMessage ?? '渲染未完成'),
+    ...(run.errorCode ? { code: run.errorCode } : {}),
+  }
+}
+
+function confirmRecovery(detail: RemakePlanDetail, runId: string, sound: ReplicaCtx['sound']) {
+  const old = detail.runs.find((run) => run.runId === runId)
+  return old?.version === detail.version.version
+    ? sound.confirmRun()
+    : window.confirm('恢复历史版本可能产生检测、分离和旁白费用，确认继续？')
+}
+
 function useRunHandlers(ctx: ReplicaCtx) {
   const triggerRun = useCallback(
     async (kind: 'preview' | 'export') => {
@@ -291,29 +310,14 @@ function useRunHandlers(ctx: ReplicaCtx) {
       const refreshed = await getRemakePlan(ctx.workspaceId, ctx.projectId, ctx.detail.plan.planId)
       ctx.setBusy(null)
       if (refreshed.ok) ctx.syncDetail(refreshed.value)
-      ctx.setStatus({
-        state: res.value.status === 'succeeded' ? 'success' : 'error',
-        message:
-          res.value.status === 'succeeded'
-            ? `${kind === 'preview' ? '预览' : '复刻导出'}完成（v${res.value.version}）`
-            : (res.value.errorMessage ?? '渲染未完成'),
-        ...(res.value.errorCode ? { code: res.value.errorCode } : {}),
-      })
+      ctx.setStatus(runStatus(res.value, kind))
     },
     [ctx],
   )
   const runAction = useCallback(
     async (runId: string, action: 'cancel' | 'recover' | 'grant') => {
       if (!ctx.detail) return
-      if (action === 'recover') {
-        const old = ctx.detail.runs.find((r) => r.runId === runId)
-        if (
-          old?.version === ctx.detail.version.version
-            ? !ctx.sound.confirmRun()
-            : !window.confirm('恢复历史版本可能产生检测、分离和旁白费用，确认继续？')
-        )
-          return
-      }
+      if (action === 'recover' && !confirmRecovery(ctx.detail, runId, ctx.sound)) return
       ctx.setBusy(`${action}-${runId}`)
       if (action === 'grant') {
         const res = await requestRemakeGrant(ctx.workspaceId, ctx.projectId, ctx.detail.plan.planId, runId)
