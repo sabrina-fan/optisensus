@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createPrivateKey } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
+import { deferred } from './worker-platform-proxy.mts'
 import { identityConfig, privatePem, publicKey } from './identity-http-fixtures.mts'
 import { appendEvent } from './frame-studio-platform-auth.mts'
 import { completeExecution, failRecord } from './frame-studio-platform-execution.mts'
@@ -44,6 +45,7 @@ function platformStateOf(
     outputViaWriteGrant: options.outputViaWriteGrant === true,
     executionFaults: [],
     executionDelayMs: 0,
+    executionGates: new Map(),
     cancelHold: false,
     submitDrops: [],
     submittedKeys: [],
@@ -149,6 +151,15 @@ function createPlatformApi(
     },
     queueExecutionFault(fault) {
       state.executionFaults.push(fault)
+    },
+    holdExecution(intentKey) {
+      assert.ok(!state.executionGates.has(intentKey))
+      const gate = deferred()
+      state.executionGates.set(intentKey, gate.promise)
+      return () => {
+        state.executionGates.delete(intentKey)
+        gate.resolve()
+      }
     },
     setExecutionDelay(ms) {
       state.executionDelayMs = ms

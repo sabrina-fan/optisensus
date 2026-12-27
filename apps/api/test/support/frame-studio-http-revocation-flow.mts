@@ -9,6 +9,7 @@ import {
   harness,
   jobBody,
   sha256Hex,
+  waitForStudioExpiry,
   waitTerminal,
 } from './frame-studio-http-helpers.mts'
 import {
@@ -21,10 +22,6 @@ import { permissionChangedPassword } from './permissions-http-flow.mts'
 
 type Link = { token: string; expiresAt: string; expiresAtMs: number; issuedAt: string }
 type ReadTiming = { lastReadableAt: number; headers: Record<string, string>; downloaded: Buffer }
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
 
 function requestAs(cookie: string, method: 'GET' | 'POST', path: string, body?: unknown) {
   return createApiClient(harness().base).request(path, {
@@ -162,18 +159,17 @@ type ExpiredBoundaryInput = {
 
 async function checkExpiredBoundary(input: ExpiredBoundaryInput) {
   const { sc, cookie, jobId, link, output, downloaded } = input
-  const waitMs = link.expiresAtMs - Date.now() + 80
-  if (waitMs > 0) await delay(waitMs)
+  await waitForStudioExpiry(link.expiresAt)
   const objectVersion = String(output.objectVersion)
   const requestsBefore = harness().platform.assets.requestsFor(objectVersion).length
   const path = `${harness().jobPath(sc)}/${jobId}/preview/${link.token}`
   const expiredAt = Date.now()
   const get = await harness().rawGet(sc, path, {}, cookie)
-  assert.equal(get.status, 410, get.bytes.toString('utf8').slice(0, 200))
+  assert.equal(get.status, 410, '预览过期后不得返回原图')
   assert.equal(JSON.parse(get.bytes.toString('utf8')).code, 'PREVIEW_LINK_EXPIRED')
   assert.equal(get.bytes.includes(Buffer.from([0xff, 0xd8, 0xff])), false)
   const range = await harness().rawGet(sc, path, { Range: 'bytes=0-99' }, cookie)
-  assert.equal(range.status, 410, range.bytes.toString('utf8').slice(0, 200))
+  assert.equal(range.status, 410, '预览过期后不得返回部分原图')
   assert.equal(JSON.parse(range.bytes.toString('utf8')).code, 'PREVIEW_LINK_EXPIRED')
   const repeat = await harness().rawGet(sc, path, {}, cookie)
   assert.equal(repeat.status, 410)

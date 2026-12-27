@@ -235,6 +235,8 @@ async function executeWithSource(
 
 async function runExecution(state: PlatformState, execution: ExecutionRecord): Promise<void> {
   const fault = state.executionFaults.shift()
+  const gate = state.executionGates.get(execution.idempotencyKey)
+  if (gate) await gate
   await waitExecutionDelay(state, fault)
   if (execution.status === 'cancelled' || execution.cancelRequested) return
   if (fault !== undefined) {

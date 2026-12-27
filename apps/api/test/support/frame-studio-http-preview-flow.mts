@@ -13,6 +13,7 @@ import {
   runExactJob,
   sha256Hex,
   usage,
+  waitForStudioExpiry,
 } from './frame-studio-http-helpers.mts'
 
 type PreviewContext = {
@@ -138,8 +139,8 @@ async function refreshAndExpirePreview(ctx: PreviewContext): Promise<number> {
     summaryBefore.reservations.map((entry) => entry.status),
   )
 
-  const waitMs = Date.parse(String(linkR.expiresAt)) - Date.now() + 80
-  if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs))
+  assert.equal(Date.parse(String(linkR.expiresAt)) - Date.parse(String(linkR.issuedAt)), 2_000)
+  await waitForStudioExpiry(String(linkR.expiresAt))
   const expired = await harness().rawGet(
     sc,
     `${harness().jobPath(sc)}/${jobId0}/preview/${String(linkR.token)}`,
