@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
-import type { PermissionContext } from './support/permissions-http-flow.mts'
-import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
-import { createApiClient } from './support/identity-http-client.mts'
+import {
+  createTestFlowContext,
+  startApiHttpTestEnvironment,
+  type ApiHttpTestEnvironment,
+} from './support/api-http-test-env.mts'
 import {
   approveStage,
   createEditFixture,
@@ -20,22 +21,8 @@ import {
 } from './support/edit-revision-http-patches.mts'
 import { runRound2ReplaceAndUndoChecks } from './support/edit-revision-http-round2.mts'
 
-function contextOf(env: ApiHttpTestEnvironment): PermissionContext {
-  return {
-    client: createApiClient(env.base),
-    authUrl: env.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
-    identityUrl: env.space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
-    identity: { ...identityConfig, environment: 'test' },
-    probes: [],
-    output: () => env.running.output(),
-    adminToken,
-    sessionSecret,
-    privatePem,
-  }
-}
-
 async function seedAndVerifyWorkspace(env: ApiHttpTestEnvironment) {
-  const ctx = contextOf(env)
+  const ctx = createTestFlowContext(env)
   const fixture = await createEditFixture(ctx, 'cy007-main')
   const { target, snapshot, proposalId } = fixture
   assert.ok(env.modelsSimulator)

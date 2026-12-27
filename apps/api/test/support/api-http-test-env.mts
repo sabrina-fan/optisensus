@@ -1,3 +1,4 @@
+import { createApiClient } from './identity-http-client.mts'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -12,6 +13,7 @@ import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/serv
 import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
 import {
   adminToken,
+  type FlowContext,
   identityConfig,
   privatePem,
   publicKey,
@@ -380,5 +382,19 @@ export async function startApiHttpTestEnvironment(
         previewCacheDir,
       }),
     )
+  }
+}
+
+export function createTestFlowContext(env: ApiHttpTestEnvironment): FlowContext {
+  return {
+    client: createApiClient(env.base),
+    authUrl: env.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
+    identityUrl: env.space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
+    identity: { ...identityConfig, environment: 'test' },
+    probes: [],
+    output: () => env.running.output(),
+    adminToken,
+    sessionSecret,
+    privatePem,
   }
 }

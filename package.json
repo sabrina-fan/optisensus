@@ -14,6 +14,7 @@
     "fix": "node tools/dev/quality.mts fix",
     "knip": "turbo run unused:check --cache=local:rw",
     "test": "node tools/dev/tasks.mts test",
+    "test:registry": "node tools/dev/node-test.mts --test-timeout=15000 apps/api/test/api-test-registry.test.mts apps/web/test/web-test-registry.test.mts",
     "test:python": "uv run --locked pytest -q",
     "test:python:parallel": "uv run --locked pytest -q -n 2",
     "architecture": "node tools/dev/architecture.mts",

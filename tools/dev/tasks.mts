@@ -14,7 +14,7 @@ async function group(tasks: Promise<unknown>[]) {
   for (const result of results) if (result.status === 'rejected') throw result.reason
 }
 const scripts = (...names: string[]) => names.map(launch)
-const test = () => group(scripts('test:contract', 'test:media', 'test:python'))
+const test = () => group(scripts('test:contract', 'test:media', 'test:python', 'test:registry'))
 const strict = () => group(scripts('python:types', 'python:deps'))
 async function verify() {
   await launch('python:sync')

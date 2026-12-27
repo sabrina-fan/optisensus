@@ -131,6 +131,7 @@ test('IC 将当前空间工具和项目路由分开，不给 JM 补造创作入�
   assert.deepEqual(
     creationLinks('ic', 'ws-2', 'p-2').map((link) => link.href),
     [
+      '/workbench/ic/projects/p-2/hypit?workspaceId=ws-2',
       '/workbench/ic/projects/p-2/script-video?workspaceId=ws-2',
       '/workbench/ic/projects/p-2/popost?workspaceId=ws-2',
     ],
@@ -180,7 +181,14 @@ test('从总览选择只读空间后按该空间构建入口，撤权后不回�
   assert.ok(selected)
   assert.equal(selected.canWrite, false)
   const links = creationLinks(result.data.workbench, result.data.workspace.id, selected.id)
-  assert.equal(links[0]?.href, '/workbench/ic/projects/prj-view/script-video?workspaceId=ws%3Aviewer')
+  assert.deepEqual(
+    links.map((link) => link.href),
+    [
+      '/workbench/ic/projects/prj-view/hypit?workspaceId=ws%3Aviewer',
+      '/workbench/ic/projects/prj-view/script-video?workspaceId=ws%3Aviewer',
+      '/workbench/ic/projects/prj-view/popost?workspaceId=ws%3Aviewer',
+    ],
+  )
   revoked = true
   assert.deepEqual(await load(), { kind: 'denied' })
 })

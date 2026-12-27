@@ -199,7 +199,7 @@ function assess(p: Plan, id: string, initial: Status, before: ReturnType<typeof 
 function reproduce(command: string, blocked: { id: string }[], log: string) {
   if (blocked.length) return 'pnpm verify feature ' + blocked[0]!.id
   const step = log.match(
-    /(?:AssertionError.*: |^)(test:contract|test:media|test:python|contract:breaking|public:check|knip|doctor|python:sync|python:deps|python:types) 失败/m,
+    /(?:AssertionError.*: |^)(test:contract|test:media|test:python|test:registry|contract:breaking|public:check|knip|doctor|python:sync|python:deps|python:types) 失败/m,
   )
   if (step) return 'pnpm run ' + step[1]
   if (log.includes('工作区检查未通过')) return 'pnpm verify quick'

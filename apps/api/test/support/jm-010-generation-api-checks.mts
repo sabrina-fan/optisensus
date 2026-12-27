@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict'
-import { createApiClient } from './identity-http-client.mts'
-import { adminToken, identityConfig, privatePem, sessionSecret } from './identity-http-fixtures.mts'
-import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
-import type { PermissionContext } from './permissions-http-flow.mts'
+import { createTestFlowContext as apiContext, type ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import { assertJmError } from './jm-http-flow.mts'
 import type { BudgetView, BudgetRequestView } from './jm-009-http-fixtures.mts'
 import {
@@ -20,19 +17,7 @@ import {
 
 export const FIRST_TWO_SEGMENTS = NARRATION_SEGMENTS.slice(0, 2)
 
-export function apiContext(env: ApiHttpTestEnvironment): PermissionContext {
-  return {
-    client: createApiClient(env.base),
-    authUrl: env.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
-    identityUrl: env.space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
-    identity: { ...identityConfig, environment: 'test' },
-    probes: [],
-    output: () => env.running.output(),
-    adminToken,
-    sessionSecret,
-    privatePem,
-  }
-}
+export { apiContext }
 
 export function modelsOf(
   env: ApiHttpTestEnvironment,
