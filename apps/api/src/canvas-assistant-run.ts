@@ -274,7 +274,8 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     if (!last || seen.has(signature))
       return failInvocation(deps, grant, invocation, 'empty_or_repeated_response', '模型没有返回有效的新结果')
     seen.add(signature)
-    active = compatible ? [...transcript] : nextMessages(transcript, last, prompt.context)
+    // 仅发送时复用本轮已裁剪的首条消息，历史与压缩输入仍用原始 transcript。
+    active = compatible ? [current, ...transcript.slice(1)] : nextMessages(transcript, last, prompt.context)
   }
   return assistantFail('ASSISTANT_INVOCATION_FAILED', '工具调用超过步数上限')
 }

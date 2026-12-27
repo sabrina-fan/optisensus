@@ -108,11 +108,32 @@ function parseActions(
   return { text: text.trim(), toolCalls: toolCalls.map(textPlacement(nodes)) }
 }
 
-function compatibilityStep(output: unknown, step: number, nodes: CanvasNode[], mode: ToolMode) {
+function validCompatibilityActions(value: Record<string, unknown>) {
+  if (typeof value.reply !== 'string' || !Array.isArray(value.actions)) return false
+  for (const item of value.actions) {
+    if (
+      !isRecord(item) ||
+      Object.keys(item).length !== 2 ||
+      typeof item.tool !== 'string' ||
+      !isRecord(item.arguments)
+    )
+      return false
+  }
+  return true
+}
+
+function compatibilityMessage(output: unknown) {
   const parsed = parseInvocationOutput(output)
   if (!parsed || !isRecord(output) || parsed.toolCalls.length) return undefined
   const text = parsed.text.trim()
   if (!text || text === '__CANVAS_AGENT_JSON_FALLBACK__') return undefined
+  return { parsed, text, output }
+}
+
+function compatibilityStep(output: unknown, step: number, nodes: CanvasNode[], mode: ToolMode) {
+  const message = compatibilityMessage(output)
+  if (!message) return undefined
+  const { parsed, text } = message
   const structured = mode === 'structured-json'
   const plain = structured ? undefined : parsed
   if (!text.startsWith('{')) return plain
@@ -123,18 +144,8 @@ function compatibilityStep(output: unknown, step: number, nodes: CanvasNode[], m
     return undefined
   }
   if (!isRecord(value) || !Object.hasOwn(value, 'actions')) return plain
-  if (structured && !isDeepStrictEqual(value, output.structured)) return undefined
-  if (typeof value.reply !== 'string' || !Array.isArray(value.actions)) return undefined
-  for (const item of value.actions) {
-    if (
-      !isRecord(item) ||
-      Object.keys(item).length !== 2 ||
-      typeof item.tool !== 'string' ||
-      !isRecord(item.arguments)
-    )
-      return undefined
-  }
-  return parseActions(value, step, nodes)
+  if (structured && !isDeepStrictEqual(value, message.output.structured)) return undefined
+  return validCompatibilityActions(value) ? parseActions(value, step, nodes) : undefined
 }
 
 export function parseAssistantStep(

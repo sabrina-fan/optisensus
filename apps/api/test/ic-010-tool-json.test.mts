@@ -115,6 +115,39 @@ for (const mode of ['structured-json', 'prompt-json']) {
     assert.match(input.messages[0]!.content, /update_text_node/u)
   })
 }
+function assertCurrentContext(messages: { role: string; content: string }[], selection: string[]) {
+  const marker = '【当前真实画布上下文 JSON】\n'
+  const contexts = messages.flatMap((message) => message.content.split(marker).slice(1))
+  assert.equal(contexts.length, 1)
+  const context = JSON.parse(contexts[0]!) as { selectedNodeIds: string[]; nodes: { id: string }[] }
+  assert.deepEqual(context.selectedNodeIds, selection)
+  assert.deepEqual(
+    context.nodes.map((node) => node.id),
+    ['text-1'],
+  )
+  assert.doesNotMatch(JSON.stringify(messages), /text-2|第二段正文|edge-1/u)
+}
+
+test('提示式续步仅发送一次本轮授权上下文，接续历史不复用旧选区', async () => {
+  const { send } = await setup('prompt-json')
+  const start = await fixture({
+    text: JSON.stringify({ actions: [{ tool: 'get_canvas_summary', arguments: {} }], reply: '读取中' }),
+  })
+  const res = await send({ selectedNodeIds: ['text-1'] })
+  assert.equal(res.status, 200, res.text)
+  const messages = posts(start)[0]!.input.messages
+  assert.equal(messages.at(-1)?.role, 'user')
+  assert.match(messages.at(-1)!.content, /合成笔记/u)
+  assert.doesNotMatch(JSON.stringify(messages), /text-2|toolCalls/u)
+  assertCurrentContext(messages, ['text-1'])
+  const offset = sim.requests.length
+  const next = await send({ previousTurnKey: 'test-key', idempotencyKey: 'next-empty', selectedNodeIds: [] })
+  assert.equal(next.status, 200, next.text)
+  const continued = posts(offset)[0]!.input.messages
+  assert.ok(continued.some((message) => message.content.includes('读取中')))
+  assertCurrentContext(continued, [])
+})
+
 test('JSON 读结果经普通消息回传，禁止跨模式串联', async () => {
   const { send, id, grant } = await setup('prompt-json')
   const start = await fixture({
@@ -126,6 +159,7 @@ test('JSON 读结果经普通消息回传，禁止跨模式串联', async () => 
   assert.equal(messages.at(-1)?.role, 'user')
   assert.match(messages.at(-1)!.content, /合成笔记/u)
   assert.doesNotMatch(JSON.stringify(messages), /text-2|toolCalls/u)
+  assertCurrentContext(messages, [])
   const count = sim.requests.length
   assert.equal(
     (await send({ toolMode: 'native', previousTurnKey: 'test-key', idempotencyKey: 'test-next' })).status,
@@ -251,6 +285,7 @@ test('结构化续轮保留约束，格式失败后重试只查询原单', async
   assert.equal(sent[0]!.input.responseFormat?.type, 'json_schema')
   assert.equal(sent[0]!.input.messages.at(-1)?.role, 'user')
   assert.match(sent[0]!.input.messages.at(-1)!.content, /合成笔记/u)
+  assertCurrentContext(sent[0]!.input.messages, [])
   const offset = sim.requests.length
   const failed = await send()
   assert.equal(failed.status, 422, failed.text)
