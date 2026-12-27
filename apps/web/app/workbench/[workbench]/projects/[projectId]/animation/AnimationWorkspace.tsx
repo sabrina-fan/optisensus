@@ -8,6 +8,7 @@ import projectStyles from '../../../../cy-start/project.module.css'
 import { FormMessage, ResizablePanel } from '@optisensus/ui'
 import { animationBasePath, animationTemplatesBasePath } from '../../../../../../lib/animation-client.ts'
 import { previewBasePath } from '../../../../../../lib/preview-client.ts'
+import { AnimationSpoken } from './AnimationSpoken.tsx'
 import { AnimationCreatePanel } from './AnimationCreatePanel.tsx'
 import { AnimationRecipePanel } from './AnimationRecipePanel.tsx'
 import { AnimationSnapshotDetail } from './AnimationSnapshotDetail.tsx'
@@ -139,10 +140,7 @@ export function AnimationWorkspace({
       ) : null}
       <div className={projectStyles.desk}>
         <div className={styles.stack}>
-          <nav className={projectStyles.steps} aria-label="动画准备">
-            <a href={cyProjectLink(workspaceId, projectId, 'script-pairing')}>口播原片与文案配对 ↗</a>
-            <a href={cyProjectLink(workspaceId, projectId, 'reference-proposals')}>参考片研究 ↗</a>
-          </nav>
+          <AnimationSpoken key={base} workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
           <AnimationCreatePanel
             selection={selection}
             busy={state.busy}

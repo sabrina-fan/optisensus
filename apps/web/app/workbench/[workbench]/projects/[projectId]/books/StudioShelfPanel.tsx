@@ -1,7 +1,7 @@
 'use client'
 
 import type { StudioBookDetail, StudioBookSummary } from '../../../../../../lib/book-studio-client.ts'
-import { shelfBookLabel } from './book-studio-format.ts'
+import { shelfCards } from './book-studio-format.ts'
 import shelf from './shelf.module.css'
 import styles from './book-studio.module.css'
 
@@ -32,7 +32,7 @@ function BookSummary({ book }: { book: StudioBookDetail }) {
 }
 
 type ShelfControls = {
-  books: StudioBookSummary[]
+  books: ReturnType<typeof shelfCards>
   bookId: string
   busy: string | null
   canWrite: boolean
@@ -52,7 +52,7 @@ function BookCovers({
         <button
           type="button"
           key={entry.id}
-          aria-label={'打开图书 ' + shelfBookLabel(entry, books)}
+          aria-label={'打开图书 ' + entry.label}
           aria-pressed={bookId === entry.id}
           disabled={busy !== null}
           onClick={() => {
@@ -65,6 +65,8 @@ function BookCovers({
             <small>{entry.author}</small>
           </span>
           <strong>{entry.title}</strong>
+          {entry.distinction && <small className={shelf.distinction}>{entry.distinction}</small>}
+          {entry.imported && <small>{entry.imported}</small>}
           <small>
             {entry.pageCount} 页 · 版本 {entry.version}
           </small>
@@ -91,7 +93,7 @@ function ShelfToolbar({ books, bookId, busy, canWrite, onSelectBook, onUploadPdf
           <option value="">{books.length === 0 ? '书架暂无图书' : '请选择图书'}</option>
           {books.map((entry) => (
             <option key={entry.id} value={entry.id}>
-              {shelfBookLabel(entry, books)}
+              {entry.label}
             </option>
           ))}
         </select>
@@ -133,6 +135,7 @@ export function StudioShelfPanel({
   onSelectBook: (bookId: string) => void
   onUploadPdf: (file: File) => void
 }) {
+  const cards = shelfCards(books)
   return (
     <section className={shelf.library} id="shelf" tabIndex={-1} data-testid="book-studio-shelf-panel">
       <div className={shelf.heading}>
@@ -140,7 +143,7 @@ export function StudioShelfPanel({
           <small>BOOKSHELF　/　{books.length} 本</small>选择要制作的书
         </h2>
         <ShelfToolbar
-          books={books}
+          books={cards}
           bookId={book?.id ?? ''}
           busy={busy}
           canWrite={canWrite}
@@ -148,7 +151,7 @@ export function StudioShelfPanel({
           onUploadPdf={onUploadPdf}
         />
       </div>
-      <BookCovers books={books} bookId={book?.id ?? ''} busy={busy} onSelectBook={onSelectBook} />
+      <BookCovers books={cards} bookId={book?.id ?? ''} busy={busy} onSelectBook={onSelectBook} />
       {book ? (
         <BookSummary book={book} />
       ) : !loading && books.length === 0 ? (

@@ -1,10 +1,8 @@
 'use client'
 
-import {
-  referenceSecondsLabel,
-  shortReferenceDigest,
-} from '../../../../../../lib/reference-proposal-model.ts'
+import { referenceSecondsLabel } from '../../../../../../lib/reference-proposal-model.ts'
 import type { ReferenceProposal } from '../../../../../../lib/reference-proposal-types.ts'
+import { ReferenceVerification } from './ReferenceVerification.tsx'
 import styles from './reference.module.css'
 
 export function ReferenceProposalSource({ proposal }: { proposal: ReferenceProposal }) {
@@ -44,16 +42,10 @@ export function ReferenceProposalSource({ proposal }: { proposal: ReferencePropo
           </dd>
         </div>
         <div>
-          <dt>来源版本</dt>
-          <dd>
-            {source.source.versionId} · SHA {shortReferenceDigest(source.source.sha256)}
-          </dd>
-        </div>
-        <div>
           <dt>分析区间</dt>
           <dd>
             {source.interval.startSeconds}–{source.interval.endSeconds} 秒 · 时长{' '}
-            {referenceSecondsLabel(source.source.durationSeconds)} · 分析 {source.analysisId}
+            {referenceSecondsLabel(source.source.durationSeconds)}
           </dd>
         </div>
         <div>
@@ -61,6 +53,12 @@ export function ReferenceProposalSource({ proposal }: { proposal: ReferencePropo
           <dd>{source.frames.length} 张 · 每张追溯实际时间、版本与摘要</dd>
         </div>
       </dl>
+      <ReferenceVerification
+        label="核验提案来源"
+        versionId={source.source.versionId}
+        sha256={source.source.sha256}
+        analysisId={source.analysisId}
+      />
     </section>
   )
 }

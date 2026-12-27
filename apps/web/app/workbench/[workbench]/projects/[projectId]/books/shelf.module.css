@@ -123,6 +123,10 @@
 .covers button > small {
   color: var(--os-color-text-muted);
 }
+.covers button > .distinction {
+  color: var(--os-color-accent);
+  font-weight: 600;
+}
 .covers button[aria-pressed='true'] .binding {
   outline: 2px solid var(--os-color-accent);
   outline-offset: 3px;

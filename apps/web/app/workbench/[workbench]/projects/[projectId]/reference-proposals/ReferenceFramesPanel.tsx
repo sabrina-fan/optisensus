@@ -1,10 +1,8 @@
 'use client'
 
-import {
-  referenceSecondsLabel,
-  shortReferenceDigest,
-} from '../../../../../../lib/reference-proposal-model.ts'
+import { referenceSecondsLabel } from '../../../../../../lib/reference-proposal-model.ts'
 import type { ReferenceAnalysis, ReferenceFrame } from '../../../../../../lib/reference-proposal-types.ts'
+import { ReferenceVerification } from './ReferenceVerification.tsx'
 import styles from './reference.module.css'
 
 function FrameCard({ frame }: { frame: ReferenceFrame }) {
@@ -44,9 +42,11 @@ function FrameCard({ frame }: { frame: ReferenceFrame }) {
         <span>
           {frame.output.width}×{frame.output.height} · {frame.fileName}
         </span>
-        <span title={frame.output.sha256}>
-          SHA {shortReferenceDigest(frame.output.sha256)} · {frame.versionId}
-        </span>
+        <ReferenceVerification
+          label={`核验关键帧 ${frame.index + 1}`}
+          versionId={frame.versionId}
+          sha256={frame.output.sha256}
+        />
       </div>
     </article>
   )
@@ -80,9 +80,15 @@ export function ReferenceFramesPanel({ analysis }: { analysis: ReferenceAnalysis
             {analysis.source.fileName} · {analysis.interval.startSeconds}–{analysis.interval.endSeconds} 秒
           </h2>
           <p className={styles.note}>
-            来源版本 {analysis.source.versionId} · 时长 {analysis.source.durationSeconds} 秒 · 共{' '}
-            {analysis.frameCount} 张关键帧，每张记录计划点、实际时间与输出摘要。
+            时长 {analysis.source.durationSeconds} 秒 · 共 {analysis.frameCount}{' '}
+            张关键帧，每张记录计划点、实际时间与输出摘要。
           </p>
+          <ReferenceVerification
+            label="核验区间分析"
+            versionId={analysis.source.versionId}
+            sha256={analysis.source.sha256}
+            analysisId={analysis.analysisId}
+          />
         </div>
         <span className={styles.badge}>{analysis.frames.length} 张</span>
       </div>

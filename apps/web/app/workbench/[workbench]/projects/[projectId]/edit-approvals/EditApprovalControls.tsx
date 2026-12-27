@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { canRevoke, canSubmitSample } from '../../../../../../lib/edit-approval-model.ts'
+import { canRevoke, canSubmitSample, editStageLabel } from '../../../../../../lib/edit-approval-model.ts'
 import type { EditApprovalDetail, EditApprovalOptions } from '../../../../../../lib/edit-approval-types.ts'
 import { EditReviseControls } from './EditReviseControls.tsx'
 import styles from './edit-approval.module.css'
@@ -133,7 +133,7 @@ export function EditApprovalControls({
           <h2>阶段确认与变更</h2>
         </div>
         <span className={styles.badge} data-testid="edit-current-version">
-          v{detail.version} · 当前 {detail.stage}
+          v{detail.version} · {editStageLabel(detail.stage)}
         </span>
       </div>
       <StageButtons

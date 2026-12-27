@@ -158,6 +158,12 @@ export function taskCommittedAmount(requests: readonly JmBudgetRequestRecord[]):
   return total
 }
 
+// spent 已包含本轮预留和结算净额。旧任务还可能有未关联支出，不能把两者相加。
+// 上限以整数微元校验，旧记录的小数只在计算所需额度时向上取整。
+export function taskBudgetUsed(task: Pick<JmTaskRecord, 'spent' | 'budgetRequests'>): number {
+  return Math.max(Math.ceil(task.spent), taskCommittedAmount(task.budgetRequests))
+}
+
 function durationOf(segment: JmSegment): number {
   return typeof segment.duration === 'number' && Number.isFinite(segment.duration) && segment.duration > 0
     ? Math.trunc(segment.duration)
@@ -349,7 +355,13 @@ export function computeBudgetEstimate(input: {
     buildRowView(input.task, input.modelId, input.rules, segment, position),
   )
   const reconciliation = summarizeReconciliation(input.task.budgetRequests, input.ledgerTotals)
-  const totals = computeTotals(rows, reconciliation, input.task.budget, input.account)
+  const totals = computeTotals(
+    rows,
+    reconciliation,
+    input.task.budget,
+    input.account,
+    taskBudgetUsed(input.task),
+  )
   const pricingStatus = pricingStatusOf(rows)
   const decision = pauseDecision({
     modelId: input.modelId,

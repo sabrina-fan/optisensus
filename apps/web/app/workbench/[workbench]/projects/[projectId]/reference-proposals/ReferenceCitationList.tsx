@@ -1,7 +1,8 @@
 'use client'
 
-import { citationFrameLabel, shortReferenceDigest } from '../../../../../../lib/reference-proposal-model.ts'
+import { citationFrameLabel } from '../../../../../../lib/reference-proposal-model.ts'
 import type { ReferenceProposal } from '../../../../../../lib/reference-proposal-types.ts'
+import { ReferenceVerification } from './ReferenceVerification.tsx'
 import styles from './reference.module.css'
 
 export function ReferenceCitationList({ proposal }: { proposal: ReferenceProposal }) {
@@ -28,11 +29,18 @@ export function ReferenceCitationList({ proposal }: { proposal: ReferenceProposa
               >
                 <strong>{citationFrameLabel(proposal.source, citation.frameIndex)}</strong>
                 <span>{citation.note}</span>
-                <span className={styles.hint} title={frame?.output.sha256 ?? ''}>
-                  {frame
-                    ? `${frame.fileName} · SHA ${shortReferenceDigest(frame.output.sha256)} · 版本 ${frame.versionId}`
-                    : '引用帧不存在'}
-                </span>
+                {frame ? (
+                  <>
+                    <span>{frame.fileName}</span>
+                    <ReferenceVerification
+                      label={`核验引用帧 ${frame.index + 1}`}
+                      versionId={frame.versionId}
+                      sha256={frame.output.sha256}
+                    />
+                  </>
+                ) : (
+                  '引用帧不存在'
+                )}
               </li>
             )
           })}

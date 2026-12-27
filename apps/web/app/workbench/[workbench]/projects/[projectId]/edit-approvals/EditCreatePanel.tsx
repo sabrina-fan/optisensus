@@ -194,12 +194,7 @@ function useBoundSelection(
     snapshot &&
     options?.proposals.some((row) => row.proposalId === selection.proposalId && row.matchesCurrentSource),
   )
-  const description = asset
-    ? `样片素材 · ${asset.fileName} · 版本 ${asset.versionId} · SHA ${shortEditDigest(asset.sha256)}`
-    : loading
-      ? '正在核对素材…'
-      : '没有匹配的素材快照，请刷新或重新选择。'
-  return { ready, description }
+  return { ready, asset, loading }
 }
 type CreateSelection = ReturnType<typeof useCreateSelection>
 type OriginalSelection = NonNullable<CreateEditFlowInput['original']>
@@ -233,15 +228,20 @@ function CreateSelectionFields({
   selection,
   disabled,
   originalMode,
-  description,
+  binding,
 }: {
   options: EditApprovalOptions | null
   selection: CreateSelection
   disabled: boolean
   originalMode: boolean
-  description: string
+  binding: ReturnType<typeof useBoundSelection>
 }) {
-  const assetLabel = originalMode ? description.replace('样片素材', '叠层动画素材') : description
+  const { asset, loading } = binding
+  const assetLabel = asset
+    ? `${originalMode ? '叠层动画素材' : '样片素材'} · ${asset.fileName}`
+    : loading
+      ? '正在核对素材…'
+      : '没有匹配的素材快照，请刷新或重新选择。'
   return (
     <>
       <div className={styles.fieldGrid}>
@@ -261,6 +261,11 @@ function CreateSelectionFields({
       <p className={styles.note} data-testid="edit-input-asset">
         {assetLabel}
       </p>
+      {asset && (
+        <details className={styles.note}>
+          <summary>核验素材版本</summary>版本编号：{asset.versionId} · 文件摘要（SHA-256）：{asset.sha256}
+        </details>
+      )}
     </>
   )
 }
@@ -341,11 +346,11 @@ export function EditCreatePanel({
   projectId: string
 }) {
   const selection = useCreateSelection(options)
-  const { ready, description } = useBoundSelection(options, selection)
+  const binding = useBoundSelection(options, selection)
   const [originalMode, setOriginalMode] = useState(false)
   const disabled = !canWrite || busy !== null
   const create = () => {
-    if (ready && !originalMode) {
+    if (binding.ready && !originalMode) {
       onCreate({ animationSnapshotId: selection.snapshotId, proposalId: selection.proposalId })
     }
   }
@@ -355,17 +360,13 @@ export function EditCreatePanel({
   return (
     <section className={styles.panel} data-testid="edit-create-panel">
       <CreateIntro />
-      <CreateTypeSelect
-        originalMode={originalMode}
-        disabled={disabled}
-        onChange={(value) => setOriginalMode(value)}
-      />
+      <CreateTypeSelect originalMode={originalMode} disabled={disabled} onChange={setOriginalMode} />
       <CreateSelectionFields
         options={options}
         selection={selection}
         disabled={disabled}
         originalMode={originalMode}
-        description={description}
+        binding={binding}
       />
       {originalMode ? (
         <OriginalCreateSection
@@ -378,7 +379,7 @@ export function EditCreatePanel({
           onCreate={createOriginal}
         />
       ) : (
-        <CardCreateAction disabled={disabled} ready={ready} busy={busy} onSelect={create} />
+        <CardCreateAction disabled={disabled} ready={binding.ready} busy={busy} onSelect={create} />
       )}
     </section>
   )

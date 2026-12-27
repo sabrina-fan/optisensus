@@ -15,7 +15,7 @@ function ModelSelect({ model, disabled }: { model: ScriptPairingModelState; disa
   return (
     <>
       <label className={styles.field}>
-        <span>语音转写模型（SH-004 能力）</span>
+        <span>语音转写模型</span>
         <select
           className={styles.select}
           data-testid="pairing-model-select"
@@ -45,9 +45,12 @@ function ModelSelect({ model, disabled }: { model: ScriptPairingModelState; disa
           data-model-id={selected.modelId}
         >
           <p className={styles.note}>
-            {selected.displayName}（{selected.profileKey}）· 用途 {selected.purpose} · 可用性{' '}
+            {selected.displayName} ·
             {selected.available ? '可用' : unavailableReasonLabel(selected.unavailableReason)}
           </p>
+          <details className={styles.hint}>
+            <summary>核验转写模型配置</summary>配置标识：{selected.profileKey} · 用途：{selected.purpose}
+          </details>
           <ParameterFields
             fields={selected.parameters}
             values={model.values}
@@ -78,7 +81,7 @@ function ModelStatus({ model }: { model: ScriptPairingModelState }) {
   if (model.capabilities.length === 0) {
     return (
       <p className={styles.warningBox} data-testid="pairing-model-empty">
-        当前工作空间暂无 speech.transcribe 模型配置，请先在 SH-004 中发布并授权模型。
+        当前工作空间暂无语音转写模型，请先在模型设置中发布并授权。
       </p>
     )
   }
@@ -116,10 +119,7 @@ export function PairingModelPanel({
         <div>
           <p className={styles.eyebrow}>缺稿转写</p>
           <h2>转写模型与参数</h2>
-          <p className={styles.note}>
-            不写死模型或供应商：从 SH-004 已发布的 speech.transcribe 能力选择配置并填写参数，提交到 MP-006
-            转写网关。
-          </p>
+          <p className={styles.note}>选择已授权的语音转写模型，设置参数后，在对应原片下开始转写。</p>
         </div>
       </div>
       <ModelStatus model={model} />

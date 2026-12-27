@@ -124,6 +124,7 @@ function PauseFrameToggles({
             <input
               type="checkbox"
               data-testid="edit-pause-frame-toggle"
+              aria-label={`检查点关键帧 · 帧 ${frame.index + 1}`}
               data-index={String(frame.index)}
               checked={selected.includes(frame.index)}
               disabled={disabled || (!selected.includes(frame.index) && selected.length >= 3)}
