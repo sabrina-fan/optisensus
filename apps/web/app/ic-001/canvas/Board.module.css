@@ -1,4 +1,8 @@
 .board {
+  display: grid;
+  grid-template-rows: auto minmax(500px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: max(610px, calc(100svh - var(--board-start, var(--os-topbar-height))));
   position: relative;
   isolation: isolate;
   margin: -24px calc(50% - 50vw) 32px;
@@ -66,7 +70,6 @@
 }
 .surface {
   position: relative;
-  height: calc(100svh - 96px);
   min-height: 500px;
   overflow: clip;
   touch-action: none;
@@ -409,9 +412,7 @@
   .bar strong {
     max-width: 15ch;
   }
-  .surface {
-    height: calc(100svh - 176px);
-  }
+
   .legend {
     inset: 8px 8px auto;
     max-width: 100%;
@@ -438,14 +439,6 @@
     transition:
       background-color var(--os-motion-fast, 130ms),
       box-shadow var(--os-motion-fast, 130ms);
-  }
-}
-.surface {
-  height: calc(100svh - var(--os-topbar-height) - 100px);
-}
-@media (max-width: 800px) {
-  .surface {
-    height: calc(100svh - var(--os-topbar-height) - 176px);
   }
 }
 .assistant {
@@ -622,7 +615,6 @@
   overflow: auto;
 }
 @media (max-width: 800px) {
-  .bar button svg,
   .count {
     display: none;
   }
@@ -671,16 +663,67 @@
   .zoom:has(.viewer) span {
     display: none;
   }
-  .bar {
-    justify-content: space-between;
-  }
+
   .bar strong {
     max-width: 28vw;
   }
-  .bar button {
-    gap: 0;
-  }
+
   .bar .primary {
     margin-left: auto;
   }
+}
+
+@media (max-width: 700px) {
+  .bar {
+    flex-wrap: nowrap;
+  }
+  .bar button:not(.primary) {
+    font-size: 0;
+    gap: 0;
+    width: 34px;
+    flex-shrink: 0;
+  }
+  .bar strong {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .legend button[data-kind] {
+    font-size: 0;
+    gap: 0;
+  }
+  .legend button[data-kind]::before {
+    margin: 0;
+  }
+  .legend {
+    left: auto;
+    max-width: calc(100% - 16px);
+  }
+  .legend button {
+    min-width: 29px;
+  }
+}
+.film {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+.film video {
+  height: 100%;
+  max-height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.film button {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  color: white;
+  background: #221a16a8;
+  border-radius: 50%;
+}
+.viewer .film {
+  height: min(55vw, 65svh);
 }

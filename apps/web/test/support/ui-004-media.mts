@@ -73,6 +73,8 @@ export async function mediaScene(page: Page, evidence: string) {
   await expect(board.getByText(/65 mm.*5.6/u)).toBeVisible()
   await expect(board.getByLabel('音频波形')).toBeVisible()
   await highlight(page)
+  await interruptDrag(page)
+  await image.click()
   await interactions(page, evidence)
   await page.reload()
 }
@@ -99,10 +101,12 @@ async function interactions(page: Page, evidence: string) {
   const nodes = board.getByTestId('board-node')
   const video = board.locator('video')
   for (const player of [video, board.locator('audio')]) {
-    await player.evaluate(async (el: HTMLMediaElement) => {
-      el.muted = true
-      await el.play()
-    })
+    if (player === video) await button('播放镜头预览.webm').press('Enter')
+    else
+      await player.evaluate(async (el: HTMLMediaElement) => {
+        el.muted = true
+        await el.play()
+      })
     await expect.poll(() => player.evaluate((el: HTMLMediaElement) => el.currentTime)).toBeGreaterThan(0)
     await player.evaluate((el: HTMLMediaElement) => el.pause())
   }
@@ -127,9 +131,10 @@ async function interactions(page: Page, evidence: string) {
   await page.getByTestId('theme-toggle').first().click()
   await page.getByTestId('theme-toggle').first().click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
     await button('适应').click()
+    await layout(page)
     if (width === 390) await expand(page, evidence)
     await page.screenshot({
       path: resolve(evidence, 'preview-dark-' + width + '.png'),
@@ -161,4 +166,36 @@ async function expand(page: Page, evidence: string) {
   await page.keyboard.press('Escape')
   await expect(viewer).toHaveCount(0)
   await expect(button).toBeFocused()
+}
+
+async function layout(page: Page) {
+  const bounds = await page.evaluate(() => {
+    const rect = (el: Element | null) => el!.getBoundingClientRect()
+    const top = rect(document.querySelector('header'))
+    const surface = rect(document.querySelector('[data-testid="board"]'))
+    return {
+      width: innerWidth,
+      topbar: top.height,
+      tools: surface.top - top.bottom,
+      surface: surface.height,
+      bottom: surface.bottom,
+      viewport: innerHeight,
+    }
+  })
+  console.log('layout', JSON.stringify(bounds))
+  expect(bounds.tools).toBeLessThanOrEqual(54)
+  expect(bounds.bottom).toBeLessThanOrEqual(bounds.viewport)
+}
+async function interruptDrag(page: Page) {
+  const node = page.getByTestId('board-node').first()
+  const before = await node.boundingBox()
+  const x = before!.x + 48,
+    y = before!.y + 16
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 60, y + 73, { steps: 4 })
+  await expect.poll(async () => (await node.boundingBox())!.x).toBeGreaterThan(before!.x + 40)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect.poll(() => node.boundingBox()).toEqual(before)
 }

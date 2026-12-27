@@ -92,17 +92,7 @@ function Player({ node, src }: { node: CanvasNode; src: string }) {
   const fail = () => set(true)
   if (failed) return <p role="alert">无法解码素材，请检查文件格式</p>
   if (src.startsWith('data:image/')) return <Picture node={node} src={src} fail={fail} />
-  if (src.startsWith('data:video/'))
-    return (
-      <video
-        onError={fail}
-        src={src}
-        controls
-        playsInline
-        aria-label={node.title}
-        onDoubleClick={(e) => e.stopPropagation()}
-      />
-    )
+  if (src.startsWith('data:video/')) return <Film title={node.title} src={src} fail={fail} />
   return (
     <>
       <Wave src={src} />
@@ -168,5 +158,37 @@ export function ExpandMedia({ nodes, selection }: { nodes: CanvasNode[]; selecti
         {open && <Preview node={node} />}
       </dialog>
     </>
+  )
+}
+
+function Film({ title, src, fail }: { title: string; src: string; fail: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const [started, set] = useState(false)
+  return (
+    <div className={styles.film} onDoubleClick={(e) => e.stopPropagation()}>
+      <video
+        ref={ref}
+        src={src}
+        playsInline
+        preload="auto"
+        controls={started}
+        aria-label={title}
+        onPlay={() => set(true)}
+        onEnded={() => set(false)}
+        onError={fail}
+      />
+      {!started && (
+        <button
+          aria-label={'播放' + title}
+          onClick={() =>
+            void ref.current?.play().catch((error: unknown) => {
+              if (!(error instanceof DOMException && error.name === 'AbortError')) fail()
+            })
+          }
+        >
+          ▶
+        </button>
+      )}
+    </div>
   )
 }

@@ -157,7 +157,7 @@ function Surface({ b, edit }: { b: Board; edit: (id: string) => void }) {
   const g = useGestures(b)
   const fit = useFit(b)
   const { x, y, k } = b.view
-  const spacing = Math.max(8, 24 * k) + 'px'
+  const spacing = Math.max(14, 24 * k) + 'px'
   return (
     <div
       className={styles.surface}
@@ -214,8 +214,9 @@ function Jump({ name, dirty }: { name: '画布库' | '节点工具'; dirty: bool
   const id = name === '画布库' ? 'canvas-library' : 'canvas-project-tools'
   return (
     <button
+      aria-label={name}
       disabled={dirty}
-      title={dirty ? '请先保存画布' : undefined}
+      title={dirty ? name + ' · 请先保存画布' : name}
       onClick={() => document.getElementById(id)?.scrollIntoView()}
     >
       <BoardIcon name={name} />
@@ -234,6 +235,8 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
           {b.current.nodes.length} 节点　·　{b.current.edges.length} 连线
         </span>
         <button
+          aria-label="创作工具"
+          title="创作工具"
           ref={tools}
           aria-expanded={links}
           onClick={() => {
@@ -245,6 +248,8 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
           创作工具
         </button>
         <button
+          aria-label="画布助手"
+          title="画布助手"
           ref={trigger}
           aria-expanded={assistant}
           data-testid="canvas-assistant-link"
@@ -273,6 +278,7 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
 }
 
 export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: boolean) => void }) {
+  const board = useBoardSpace()
   const b = useBoard(canvas.document, !state.canWrite || state.busy !== null)
   const [id, edit] = useState('')
   const node = b.current.nodes.find((n) => n.id === id)
@@ -294,7 +300,7 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
   }
   const status = state.collection.actionState
   return (
-    <section className={styles.board} onKeyDown={shortcut}>
+    <section ref={board} className={styles.board} onKeyDown={shortcut}>
       <Bar b={b} state={state} canvas={canvas} />
       <Surface b={b} edit={edit} />
       <footer role="status" data-testid="board-status">
@@ -358,4 +364,25 @@ function contextMenu(b: Board, g: Gestures) {
     if (node) b.select([node])
     g.setMenu(node ? { ...point(e), node } : point(e))
   }
+}
+
+// The shared header can wrap independently of the canvas toolbar.
+function useBoardSpace() {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const board = ref.current
+    if (!board) return
+    const update = () =>
+      board.style.setProperty(
+        '--board-start',
+        Math.max(0, board.getBoundingClientRect().top + window.scrollY) + 'px',
+      )
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(document.body)
+    const header = document.querySelector('body header')
+    if (header) observer.observe(header)
+    return () => observer.disconnect()
+  }, [])
+  return ref
 }
