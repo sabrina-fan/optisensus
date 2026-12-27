@@ -56,9 +56,8 @@ export function publishedPolicy(legacy: VideoModelPolicy, raw: unknown): VideoMo
       maxCount: declares('generation.max_count.') ? Math.min(spec.maxCount, legacy.maxCount) : spec.maxCount,
       maxReferences: Math.min(spec.maxReferences, legacy.maxReferences),
       roles: declares('generation.role.') ? legacy.roles.filter((r) => spec.roles.includes(r)) : spec.roles,
-      aspectRatios: legacy.aspectRatios.length
-        ? legacy.aspectRatios.filter((r) => spec.aspectRatios.includes(r))
-        : spec.aspectRatios,
+      // Legacy preflight accepts a ratio only when the parameter enum declares it.
+      aspectRatios: legacy.aspectRatios.filter((ratio) => spec.aspectRatios.includes(ratio)),
     }
   }
   return { ...legacy, ...spec }

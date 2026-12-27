@@ -328,3 +328,10 @@ test('执行身份按命名空间隔离且仅授予 media.worker', () => {
   expect(clients[0]?.ownerNamespace).toBe('ns_unit-run_second')
   expect(clients[0]?.clientId).toBe('second-client')
 })
+
+test('IC-003 画布派生可申请 128 MiB 写授权，保留微型分片及中台默认媒体类型', () => {
+  const api = buildPlatformApiEnv(serviceTarget())
+  expect(Number(api.PLATFORM_STORAGE_MAX_OBJECT_BYTES)).toBe(128 * 1024 * 1024)
+  expect(api.PLATFORM_STORAGE_PART_SIZE_BYTES).toBe('8')
+  expect(api.PLATFORM_STORAGE_ALLOWED_CONTENT_TYPES).toBeUndefined()
+})

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { assertUnusedProject, bindFailure, BindConflict, failedPublication } from './bind.mts'
 import { colimaPublication, probePublication } from './publication.mts'
 import { setImmediate as yieldToSignals } from 'node:timers/promises'
 import { Client } from 'pg'
@@ -110,7 +111,12 @@ async function compose(
     await once(child, 'close')
     const { exitCode: code, signalCode: signal } = child
     if (code !== 0) {
-      throw new Error(`docker compose ${args[0]} 失败 (${signal ?? code}) 项目 ${project}: ${stderr.trim()}`)
+      const message = `docker compose ${args[0]} 失败 (${signal ?? code}) 项目 ${project}: ${stderr.trim()}`
+      if (args[0] === 'up' && code === 1 && !signal && env.TEST_POSTGRES_HOST_PORT) {
+        const failure = bindFailure(project, Number(env.TEST_POSTGRES_HOST_PORT), stderr)
+        if (failure) throw new BindConflict(message, failure)
+      }
+      throw new Error(message)
     }
     return stdout.trim()
   } finally {
@@ -241,10 +247,35 @@ function registerCleanup(
   return stop
 }
 
+async function recoverBindFailure(
+  error: BindConflict,
+  stop: () => Promise<void>,
+  failed: ReturnType<typeof failedPublication>,
+  canReplace: boolean,
+  port: number,
+) {
+  try {
+    await stop()
+    failed.verifyRemoved()
+  } catch (cleanupError) {
+    throw new AggregateError([error, cleanupError], '端口冲突且无法确认回收', { cause: error })
+  }
+  if (canReplace && !cancelling) return port
+  throw error
+}
+
+async function newHostPort(project: string, previousPort?: number) {
+  if (process.platform !== 'darwin') return undefined
+  assertUnusedProject(project)
+  return selectHostPort(previousPort)
+}
+
 async function startInstance(previousPort?: number): Promise<TestPostgres | number> {
   const project = 'optisensus-base002-' + randomUUID().slice(0, 8)
   const password = randomBytes(24).toString('hex')
-  const hostPort = process.platform === 'darwin' ? await selectHostPort() : undefined
+  const hostPort = await newHostPort(project, previousPort)
+  if (cancelling) throw new Error('测试 PostgreSQL 启动已取消')
+  let failed: ReturnType<typeof failedPublication> | undefined
   const env = sanitizedEnv({ POSTGRES_PASSWORD: password, TEST_POSTGRES_HOST_PORT: hostPort?.toString() })
   let activeUp: ChildProcess | undefined
   let publication: ReturnType<typeof colimaPublication> | undefined
@@ -252,7 +283,7 @@ async function startInstance(previousPort?: number): Promise<TestPostgres | numb
     project,
     env,
     () => activeUp?.kill('SIGKILL'),
-    () => publication?.guardCleanup(),
+    () => (failed ?? publication)?.guardCleanup(),
   )
   try {
     await compose(project, ['up', '-d', '--wait', '--wait-timeout', '90'], env, 120000, (child) => {
@@ -282,6 +313,10 @@ async function startInstance(previousPort?: number): Promise<TestPostgres | numb
       stop,
     }
   } catch (error) {
+    if (error instanceof BindConflict && hostPort !== undefined) {
+      failed = failedPublication(project, hostPort, error.failure)
+      return recoverBindFailure(error, stop, failed, previousPort === undefined, hostPort)
+    }
     return failAfterCleanup(error, stop)
   }
 }

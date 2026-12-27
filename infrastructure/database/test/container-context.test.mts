@@ -1,3 +1,5 @@
+import { bindFailure } from '../support/bind.mts'
+import { bindAttempts, bindLog } from './bind-fixture.mts'
 import { once } from 'node:events'
 import { createServer, type Socket } from 'node:net'
 import { probeTransport, selectHostPort } from '../support/transport.mts'
@@ -257,3 +259,56 @@ test('进入认证或身份查询后 EOF 立即失败，不再次连接或重发
     assert.equal(queries, authenticated ? 1 : 0)
   }
 })
+
+test('仅接受本次新建项目、回环 TCP 端口和完整端点的单一 bind 冲突', () => {
+  const project = 'optisensus-base002-ffcf659b'
+  const log = bindLog(project, 60342)
+  assert.ok(bindFailure(project, 60342, log))
+  for (const unrelated of [
+    log.replaceAll('60342', '60356'),
+    log.replaceAll(project, 'optisensus-base002-d8777afd'),
+    log.replaceAll('127.0.0.1', '0.0.0.0'),
+    log.replaceAll('/tcp', '/udp'),
+    log.replaceAll('c'.repeat(64), 'c'.repeat(12)),
+    log.replaceAll('address already in use', 'permission denied'),
+    log.replace(' Created', ' Recreated'),
+    log.replace(' Creating', ' Running'),
+    'another compose failure\n' + log,
+    log + '\nsecond error',
+  ])
+    assert.equal(bindFailure(project, 60342, unrelated), undefined)
+})
+
+const macOnly = { skip: process.platform !== 'darwin', timeout: 20000 }
+
+test('来宾连续两次占用只换一次项目及端口，前次清理完成后才再启动', macOnly, async () => {
+  const { calls, message } = await bindAttempts('twice')
+  assert.match(message, /address already in use/u)
+  assert.deepEqual(
+    calls.map(([action]) => action),
+    ['up', 'down', 'up', 'down'],
+  )
+  assert.deepEqual(calls[0]!.slice(1), calls[1]!.slice(1))
+  assert.deepEqual(calls[2]!.slice(1), calls[3]!.slice(1))
+  assert.notEqual(calls[0]![1], calls[2]![1])
+  assert.notEqual(calls[0]![2], calls[2]![2])
+})
+
+for (const [scenario, actions, expected] of [
+  ['old-volume', [], /拒绝复用/],
+  ['running', ['up'], /无法确认回收/],
+  ['wrong-id', ['up'], /无法确认回收/],
+  ['wrong-port', ['up'], /无法确认回收/],
+  ['residue', ['up', 'down'], /无法确认回收/],
+  ['cancel', ['up', 'down'], /^cancelled$/],
+  ['down-failed', ['up', 'down', 'down'], /无法确认回收/],
+] as const) {
+  test(`Colima 绑定失败保护 ${scenario} 不启动第二项目`, macOnly, async () => {
+    const { calls, message } = await bindAttempts(scenario)
+    assert.deepEqual(
+      calls.map(([action]) => action),
+      actions,
+    )
+    assert.match(message, expected)
+  })
+}
