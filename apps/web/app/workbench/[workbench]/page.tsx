@@ -9,17 +9,16 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-a
 import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { BundleShelf } from '../bundles/BundleShelf.tsx'
 import { CyStart } from '../cy-start/CyStart.tsx'
-import { DeliveryPanel } from '../DeliveryPanel.tsx'
-import { DraftPanel } from '../draft/DraftPanel.tsx'
-import { GalleryPanel } from '../gallery/GalleryPanel.tsx'
 import { IcStart } from '../ic-start/IcStart.tsx'
 import { JmStart } from '../jm-start/JmStart.tsx'
-import { PersonalAssetsPanel } from '../personal-assets/PersonalAssetsPanel.tsx'
-import { PromptPanel } from '../prompts/PromptPanel.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 import { NewProject } from '../NewProject.tsx'
 import { workbenchNames } from '../project-links.ts'
 import { creationLinks, workspaceTools } from './project-links.ts'
+import { StudioEntries } from './StudioEntries.tsx'
+import { StudioTools } from './StudioTools.tsx'
+import { ProjectCover } from '../ProjectCover.tsx'
+import layout from './studio-detail.module.css'
 import styles from './project-links.module.css'
 
 export const metadata: Metadata = {
@@ -203,43 +202,51 @@ function ProjectLinks({
   )
 }
 
+function recentFirst(detail: WorkbenchDetail) {
+  return {
+    ...detail,
+    projects: [...detail.projects].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
+  }
+}
+
+function recentProject(detail: WorkbenchDetail) {
+  return { ...detail, projects: detail.projects.slice(0, 1) }
+}
+
 function WorkspaceTools({ detail }: { detail: WorkbenchDetail }) {
   if (detail.workbench === 'cy') return <CyStart detail={detail} />
-  if (detail.workbench === 'jm') return <JmStart detail={detail} />
+  if (detail.workbench === 'jm') return <JmStart detail={recentProject(detail)} />
   const tools = workspaceTools(detail.workbench, detail.workspace.id)
   if (!tools.length) return null
   return (
-    <nav className={styles.tools} aria-label="画布创作">
-      {tools.map(({ href, label, primary }) =>
-        primary ? (
-          <IcStart key={href} detail={detail} href={href} />
-        ) : (
-          <a key={href} className="detail-library-link" href={href}>
-            {label}
-          </a>
-        ),
-      )}
+    <nav className={layout.canvas} aria-label="画布创作">
+      <ProjectCover kind="ic" />
+      <div>
+        <h2>画布项目</h2>
+        {tools.map(({ href, label, primary }) =>
+          primary ? (
+            <IcStart key={href} detail={detail} href={href} />
+          ) : (
+            <a key={href} className="detail-library-link" href={href}>
+              {label}
+            </a>
+          ),
+        )}
+      </div>
     </nav>
   )
 }
 
-function ProjectRows({ detail }: { detail: WorkbenchDetail }) {
-  if (detail.projects.length === 0) {
-    return (
-      <StateView
-        kind="empty"
-        compact
-        headingLevel={3}
-        testId="detail-project-empty"
-        title="该工作台暂无项目"
-        description="项目创建后会显示在这里。"
-        className="detail-project-empty"
-      />
-    )
-  }
+function ProjectRows({
+  detail,
+  projects,
+}: {
+  detail: WorkbenchDetail
+  projects: WorkbenchDetail['projects']
+}) {
   return (
-    <ul className="detail-project-list" data-testid="detail-project-list">
-      {detail.projects.map((project) => (
+    <ul className="detail-project-list">
+      {projects.map((project) => (
         <li
           key={project.id}
           data-testid="detail-project-item"
@@ -265,67 +272,84 @@ function ProjectRows({ detail }: { detail: WorkbenchDetail }) {
   )
 }
 
-function DetailMeta({ detail }: { detail: WorkbenchDetail }) {
+function DetailHeader({ detail }: { detail: WorkbenchDetail }) {
   return (
-    <dl className="meta">
+    <header className={layout.heading}>
       <div>
-        <dt>工作空间</dt>
-        <dd data-testid="detail-workspace-name">{detail.workspace.name}</dd>
+        <div className={layout.context}>
+          <span data-testid="detail-workspace-name">{detail.workspace.name}</span>
+          <span data-testid="detail-permission" data-can-write={String(detail.canWrite)}>
+            {permissionLabel(detail.canWrite)}
+          </span>
+        </div>
+        <h1 data-testid="detail-workbench">{workbenchNames[detail.workbench]}</h1>
       </div>
-      <div>
-        <dt>成员角色</dt>
-        <dd data-testid="detail-role" data-role={detail.role}>
-          {ROLE_LABELS[detail.role]}
-        </dd>
-      </div>
-      <div>
-        <dt>操作权限</dt>
-        <dd data-testid="detail-permission" data-can-write={String(detail.canWrite)}>
-          {permissionLabel(detail.canWrite)}
-        </dd>
-      </div>
-      <div>
-        <dt>创作工具</dt>
-        <dd>
-          <span data-testid="detail-workbench">{workbenchNames[detail.workbench]}</span>
-        </dd>
-      </div>
-    </dl>
+      <a href="/workbench" data-testid="back-to-overview">
+        返回总览
+      </a>
+    </header>
   )
 }
 
-function DetailHeader({ detail }: { detail: WorkbenchDetail }) {
+function ProjectDirectory({ detail }: { detail: WorkbenchDetail }) {
+  const [recent, ...others] = detail.projects
+  return (
+    <section className={layout.directory} aria-label="项目快捷入口">
+      <div className={layout.heading}>
+        <h2>
+          {recent ? '最近项目' : '开始创作'}{' '}
+          <small data-testid="detail-project-count">{detail.projects.length} 个项目</small>
+        </h2>
+        {detail.canWrite && (
+          <NewProject
+            workspaceId={detail.workspace.id}
+            workspaceName={detail.workspace.name}
+            workbench={detail.workbench}
+          />
+        )}
+      </div>
+      {recent ? (
+        <div data-testid="detail-project-list">
+          <ProjectRows detail={detail} projects={detail.projects.slice(0, 1)} />
+          {others.length > 0 && (
+            <details className={layout.disclosure}>
+              <summary>其他项目（{others.length}）</summary>
+              <ProjectRows detail={detail} projects={others} />
+            </details>
+          )}
+        </div>
+      ) : (
+        <p data-testid="detail-project-empty">
+          {detail.canWrite ? '暂无项目，创建后将直接打开创作页。' : '暂无可查看的项目。'}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function Settings({ detail }: { detail: WorkbenchDetail }) {
   const query = encodeURIComponent(detail.workspace.id)
   return (
-    <div className="head">
-      <div>
-        <p className="eyebrow" data-testid="detail-workbench-label">
-          {detail.label}
-        </p>
-        <h1>{workbenchNames[detail.workbench]}</h1>
-      </div>
-      <div className="detail-header-actions">
+    <details className={layout.disclosure}>
+      <summary>工作空间与设置</summary>
+      <div className={layout.settings}>
+        <span data-testid="detail-workbench-label">{detail.label}</span>
+        <span data-testid="detail-role" data-role={detail.role}>
+          {ROLE_LABELS[detail.role]}
+        </span>
         <a
-          className="os-button os-button--ghost"
           href={`/workbench/settings/models?workspaceId=${query}&workbench=${detail.workbench}`}
           data-testid="detail-model-settings-link"
         >
           模型配置
         </a>
-        {detail.workbench === 'ic' ? (
-          <a
-            className="os-button os-button--ghost"
-            href={`/ic-010/assistant-lab?workspaceId=${query}`}
-            data-testid="detail-assistant-lab-link"
-          >
+        {detail.workbench === 'ic' && (
+          <a href={`/ic-010/assistant-lab?workspaceId=${query}`} data-testid="detail-assistant-lab-link">
             画布助手
           </a>
-        ) : null}
-        <a className="os-button os-button--ghost back-link" href="/workbench" data-testid="back-to-overview">
-          返回总览
-        </a>
+        )}
       </div>
-    </div>
+    </details>
   )
 }
 
@@ -336,45 +360,29 @@ function WorkbenchDetailView({
   detail: WorkbenchDetail
   navigation: ReturnType<typeof buildShellNavigation>
 }) {
+  const ordered = recentFirst(detail)
   return (
     <WorkbenchShell
       navigation={navigation}
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className="os-card workbench-card detail-card"
+        className={layout.studio}
         data-testid="workbench-detail"
         data-workspace-id={detail.workspace.id}
         data-workbench={detail.workbench}
         data-role={detail.role}
       >
-        <DetailHeader detail={detail} />
-        <WorkspaceTools detail={detail} />
-        <DetailMeta detail={detail} />
-        <div className="detail-projects">
-          <div className="section-head">
-            <div>
-              <h2>所属项目</h2>
-            </div>
-            {detail.canWrite && (
-              <NewProject
-                workspaceId={detail.workspace.id}
-                workspaceName={detail.workspace.name}
-                workbench={detail.workbench}
-              />
-            )}
-            <span className="count-badge" data-testid="detail-project-count">
-              {detail.projects.length} 个项目
-            </span>
+        <StudioEntries>
+          <DetailHeader detail={detail} />
+          <div className={layout.start}>
+            <WorkspaceTools detail={ordered} />
           </div>
-          <ProjectRows detail={detail} />
-        </div>
+          <ProjectDirectory detail={ordered} />
+          <Settings detail={detail} />
+        </StudioEntries>
         <BundleShelf key={detail.workspace.id + ':' + detail.workbench} detail={detail} />
-        <DeliveryPanel detail={detail} />
-        {detail.workbench === 'cy' ? <GalleryPanel detail={detail} /> : null}
-        {detail.workbench === 'ic' ? <PromptPanel detail={detail} /> : null}
-        {detail.workbench === 'ic' ? <PersonalAssetsPanel detail={detail} /> : null}
-        <DraftPanel detail={detail} />
+        <StudioTools key={detail.workspace.id + ':' + detail.workbench + ':tools'} detail={detail} />
       </section>
     </WorkbenchShell>
   )

@@ -1,0 +1,130 @@
+.stage {
+  color: var(--jm-light);
+  background: radial-gradient(ellipse at 43% 9%, #3b3023, transparent 58%), var(--jm-dark);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: var(--os-shadow-soft);
+}
+.stage header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0 10px;
+}
+.stage small {
+  color: #dbc6a9;
+}
+.frame {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 268px, 28dvh);
+  aspect-ratio: 2/3;
+  margin: 0 auto 6px;
+  overflow: hidden;
+  border-radius: 17px;
+  background:
+    radial-gradient(circle at 85% 29%, #fffddc 0 8%, #ffecb5a8 8.4%, transparent 21%),
+    linear-gradient(153deg, #817870, #f9dfa9 40%, #e8ac71 57%, #875336);
+}
+.frame:before,
+.frame:after {
+  content: '';
+  position: absolute;
+  inset: 44% -44% -8% -22%;
+  transform: rotate(14deg);
+  border-radius: 55% 40% 0 0;
+  background: linear-gradient(180deg, #bd865c, #d59857 17%, #9b5d38 30%, #522f22 31%, #251a16 65%);
+  z-index: -1;
+}
+.frame:after {
+  inset: 60% -24% -6% -83%;
+  transform: rotate(-26deg);
+  background: linear-gradient(173deg, #f7be6c, #c27635 32%, #8b4824 38%, #311c17 69%);
+}
+.framing {
+  position: absolute;
+  inset: 10px;
+  border: 1px solid #fff5d9ad;
+  mask:
+    linear-gradient(to right, black 11px, transparent 11px calc(100% - 11px), black 0),
+    linear-gradient(to bottom, black 11px, transparent 11px calc(100% - 11px), black 0);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+.play {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #301d1380;
+  color: #fff6e9;
+  border: 1px solid #fff6e9a8;
+  cursor: pointer;
+  transition: background var(--os-motion-fast) var(--os-ease);
+}
+.play:hover {
+  background: #29190fc9;
+}
+.play:disabled {
+  opacity: 0.45;
+}
+.frame p {
+  position: absolute;
+  bottom: 12px;
+  inset-inline: 10px;
+  margin: 0;
+  max-height: 35%;
+  overflow: auto;
+  text-align: center;
+  line-height: 1.75;
+  font-size: 14px;
+  border-radius: 9px;
+  padding: 10px;
+  background: #19120fc9;
+}
+.cues {
+  display: grid;
+  gap: 4px;
+  max-height: 208px;
+  overflow: auto;
+  padding: 6px;
+  margin: 0 -6px 6px;
+}
+.cues button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 10px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.cues b {
+  font: 12px var(--os-font-mono);
+}
+.cues span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cues button[aria-pressed='true'] {
+  color: #f2c186;
+  background: #ffffff19;
+  border-color: currentColor;
+}
+.cues button:hover {
+  background: #ffffff24;
+}
+.stage button:focus-visible {
+  outline-color: #ffc584;
+}

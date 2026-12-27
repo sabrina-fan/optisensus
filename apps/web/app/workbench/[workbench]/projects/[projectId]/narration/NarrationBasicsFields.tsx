@@ -1,6 +1,8 @@
 'use client'
 
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
+import studio from './studio.module.css'
+import { ToolButton } from './StudioTool.tsx'
 import styles from './narration.module.css'
 
 type FieldChange = (field: keyof NarrationForm, value: string) => void
@@ -12,9 +14,83 @@ type BasicsFieldProps = {
   onFieldChange: FieldChange
 }
 
-function BasicsTopFields({ form, disabled, kindLocked, onFieldChange }: BasicsFieldProps) {
+export function ModeFields({ form, disabled, kindLocked, onFieldChange }: BasicsFieldProps) {
   return (
-    <>
+    <section className={studio.card}>
+      <small className={studio.overline}>Mode</small>
+      <div className={studio.between}>
+        <h2>生成方式</h2>
+        <div role="radiogroup" aria-label="视频生成方式" className={studio.mode}>
+          {(['narration', 'tour'] as const).map((kind) => (
+            <label key={kind}>
+              <input
+                type="radio"
+                name="jm-mode"
+                value={kind}
+                checked={form.kind === kind}
+                disabled={disabled || kindLocked}
+                onChange={() => onFieldChange('kind', kind)}
+              />
+              <span>{kind === 'tour' ? '场景带看' : '连续口播'}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className={studio.row}>
+        <ToolButton tool="references" />
+        {form.kind === 'tour' ? (
+          <ToolButton tool="tour" />
+        ) : (
+          <ToolButton tool="settings">场景描述</ToolButton>
+        )}
+        <ToolButton tool="prompts" />
+      </div>
+    </section>
+  )
+}
+
+export function ScriptFields({ form, disabled, onFieldChange }: BasicsFieldProps) {
+  return (
+    <section className={studio.card}>
+      <small className={studio.overline}>Script</small>
+      <div className={studio.between}>
+        <h2>
+          <label htmlFor="jm-script">口播文案</label>
+        </h2>
+        <small>{form.script.length} 字</small>
+      </div>
+      <textarea
+        id="jm-script"
+        data-testid="narration-task-script"
+        className={studio.script}
+        rows={5}
+        placeholder="输入口播文案，每行预览一个片段…"
+        value={form.script}
+        disabled={disabled}
+        onChange={(event) => onFieldChange('script', event.target.value)}
+      />
+      <div className={studio.between}>
+        <small>按行预览，保存后可规划分段</small>
+        <button
+          type="button"
+          className={studio.split}
+          disabled={!form.script.trim()}
+          onClick={() => document.getElementById('jm-first-line')?.focus()}
+        >
+          预览分段<span aria-hidden="true"> →</span>
+        </button>
+      </div>
+      <div className={studio.row}>
+        <ToolButton tool="transcribe" />
+        <ToolButton tool="segments" />
+      </div>
+    </section>
+  )
+}
+
+export function TaskSettings({ form, disabled, kindLocked, onFieldChange }: BasicsFieldProps) {
+  return (
+    <div className={styles.twoColumns}>
       <label className={styles.field}>
         <span>任务类型</span>
         <select
@@ -29,62 +105,18 @@ function BasicsTopFields({ form, disabled, kindLocked, onFieldChange }: BasicsFi
         </select>
       </label>
       <label className={styles.field}>
-        <span>任务名称</span>
+        <span>预算（微元）</span>
         <input
           className={styles.input}
-          data-testid="narration-task-name"
-          value={form.name}
+          data-testid="narration-task-budget"
+          type="number"
+          step="1"
+          min="1"
+          max={Number.MAX_SAFE_INTEGER}
+          required
+          value={form.budget}
           disabled={disabled}
-          onChange={(event) => onFieldChange('name', event.target.value)}
-        />
-      </label>
-      <div className={styles.twoColumns}>
-        <label className={styles.field}>
-          <span>语速</span>
-          <input
-            className={styles.input}
-            data-testid="narration-task-speed"
-            type="number"
-            step="0.1"
-            min="2"
-            max="9"
-            value={form.speed}
-            disabled={disabled}
-            onChange={(event) => onFieldChange('speed', event.target.value)}
-          />
-        </label>
-        <label className={styles.field}>
-          <span>预算</span>
-          <input
-            className={styles.input}
-            data-testid="narration-task-budget"
-            type="number"
-            step="1"
-            min="1"
-            max={Number.MAX_SAFE_INTEGER}
-            required
-            value={form.budget}
-            disabled={disabled}
-            onChange={(event) => onFieldChange('budget', event.target.value)}
-          />
-        </label>
-      </div>
-    </>
-  )
-}
-
-function BasicsTextFields({ form, disabled, onFieldChange }: BasicsFieldProps) {
-  return (
-    <>
-      <label className={styles.field}>
-        <span>口播文案 · {form.script.length} 字</span>
-        <textarea
-          className={styles.textarea}
-          data-testid="narration-task-script"
-          rows={5}
-          value={form.script}
-          disabled={disabled}
-          onChange={(event) => onFieldChange('script', event.target.value)}
+          onChange={(event) => onFieldChange('budget', event.target.value)}
         />
       </label>
       <label className={styles.field}>
@@ -98,15 +130,25 @@ function BasicsTextFields({ form, disabled, onFieldChange }: BasicsFieldProps) {
           onChange={(event) => onFieldChange('scene', event.target.value)}
         />
       </label>
-    </>
+    </div>
   )
 }
 
-export function BasicsFields(props: BasicsFieldProps) {
+export function SpeedField({ form, disabled, onFieldChange }: BasicsFieldProps) {
   return (
-    <div className={styles.sectionBlock}>
-      <BasicsTopFields {...props} />
-      <BasicsTextFields {...props} />
-    </div>
+    <label className={styles.field}>
+      <span>语速</span>
+      <input
+        className={styles.input}
+        data-testid="narration-task-speed"
+        type="number"
+        step="0.1"
+        min="2"
+        max="9"
+        value={form.speed}
+        disabled={disabled}
+        onChange={(event) => onFieldChange('speed', event.target.value)}
+      />
+    </label>
   )
 }

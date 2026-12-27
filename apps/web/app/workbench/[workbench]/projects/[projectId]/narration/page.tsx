@@ -173,34 +173,34 @@ function NarrationPageView({
         data-role={detail.role}
         data-can-write={String(project.canWrite)}
       >
-        <header className={studio.header}>
-          <div>
-            <h1>即梦工作台</h1>
-            <NarrationPageMeta detail={detail} project={project} />
-          </div>
-          <div className={studio.links}>
-            <a
-              className="os-button os-button--ghost"
-              href={`/workbench/jm/projects/${project.id}/workflows?workspaceId=${query}`}
-              data-testid="narration-workflow-link"
-            >
-              创作工作流
-            </a>
-            <a
-              className="os-button os-button--ghost back-link"
-              href={`/workbench/jm?workspaceId=${query}`}
-              data-testid="back-to-workbench"
-            >
-              返回工作台
-            </a>
-          </div>
-        </header>
         <NarrationWorkspace
           key={JSON.stringify([detail.workspace.id, project.id])}
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}
-        />
+        >
+          <header className={studio.header}>
+            <div>
+              <NarrationPageMeta detail={detail} project={project} />
+            </div>
+            <div className={studio.links}>
+              <a
+                className="os-button os-button--ghost"
+                href={`/workbench/jm/projects/${project.id}/workflows?workspaceId=${query}`}
+                data-testid="narration-workflow-link"
+              >
+                创作工作流
+              </a>
+              <a
+                className="os-button os-button--ghost back-link"
+                href={`/workbench/jm?workspaceId=${query}`}
+                data-testid="back-to-workbench"
+              >
+                返回工作台
+              </a>
+            </div>
+          </header>
+        </NarrationWorkspace>
       </section>
     </WorkbenchShell>
   )

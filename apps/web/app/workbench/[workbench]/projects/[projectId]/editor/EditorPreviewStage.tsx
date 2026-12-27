@@ -4,6 +4,7 @@ import { activeReplacementAt, activeSubtitleAt } from '../../../../../../lib/edi
 import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts'
 import type { useEditorGrants } from './use-editor-grants.ts'
 import type { useEditorPreview } from './use-editor-preview.ts'
+import room from './room.module.css'
 import styles from './editor.module.css'
 
 type PreviewState = ReturnType<typeof useEditorPreview>
@@ -12,7 +13,7 @@ type GrantState = ReturnType<typeof useEditorGrants>
 function stageStyle(width: number, height: number): { aspectRatio: string; maxWidth: string } {
   return {
     aspectRatio: `${width} / ${height}`,
-    maxWidth: width >= height ? '520px' : '260px',
+    maxWidth: `min(100%, calc(100cqh * ${width} / ${height}))`,
   }
 }
 
@@ -93,7 +94,7 @@ export function EditorPreviewStage({
 }) {
   const { width, height } = detail.preview
   return (
-    <div className={styles.stageWrap}>
+    <div className={room.screen}>
       <div
         className={styles.stage}
         style={stageStyle(width, height)}

@@ -18,13 +18,18 @@ export type View = CanvasDocument['viewport']
 export type Graph = Pick<CanvasDocument, 'nodes' | 'edges'>
 export type Snapshot = Graph & { selection: string[] }
 const id = () => crypto.randomUUID()
+function dimensions(type: Kind) {
+  if (type === 'video') return { width: 416, height: 300 }
+  if (type === 'audio') return { width: 416, height: 144 }
+  if (type === 'image' || type === 'panorama') return { width: 288, height: 232 }
+  return { width: 288, height: 168 }
+}
 export function createNode(type: Kind, position: Point): CanvasNode {
   return {
     id: id(),
     type,
     position,
-    width: 248,
-    height: 168,
+    ...dimensions(type),
     title: kinds[type],
     metadata: {},
     ports:
@@ -94,18 +99,22 @@ export function frame(nodes: CanvasNode[], size: Point): View {
     k,
   }
 }
-export function freePoint(nodes: CanvasNode[], view: View, size: Point) {
+export function freePoint(nodes: CanvasNode[], view: View, size: Point, type: Kind) {
+  const { width, height } = dimensions(type)
   const start = screenToWorld(view, { x: Math.min(100, size.x * 0.22), y: 96 })
-  const cols = Math.max(1, Math.floor((size.x / view.k - 80) / 292))
+  const cols = Math.max(
+    1,
+    Math.floor(((size.x - Math.min(100, size.x * 0.22) - 24) / view.k + 54) / (width + 54)),
+  )
   for (let i = 0; ; i++) {
-    const x = start.x + (i % cols) * 292,
-      y = start.y + Math.floor(i / cols) * 208
+    const x = start.x + (i % cols) * (width + 54),
+      y = start.y + Math.floor(i / cols) * (height + 48)
     if (
       nodes.every(
         (n) =>
-          x + 248 <= n.position.x ||
+          x + width <= n.position.x ||
           x >= n.position.x + n.width ||
-          y + 168 <= n.position.y ||
+          y + height <= n.position.y ||
           y >= n.position.y + n.height,
       )
     )

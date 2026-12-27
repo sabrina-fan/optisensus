@@ -17,6 +17,9 @@ function SoundPanelHead({ state }: { state: EditorSoundState }) {
   return (
     <div className={styles.panelHead}>
       <div>
+        <a href="#cut" className={styles.eyebrow}>
+          ↑ 返回剪辑台
+        </a>
         <p className={styles.eyebrow}>CY · Studio 声音</p>
         <h2>动作音效与配乐混音</h2>
         <p className={styles.note}>
@@ -162,6 +165,7 @@ export function EditorSoundPanel({
     <section
       className={styles.panel}
       id="project-sound"
+      tabIndex={-1}
       data-testid="editor-sound-panel"
       data-profile={state.draft.profile}
       data-current-revision={state.sound?.currentRevision ?? ''}

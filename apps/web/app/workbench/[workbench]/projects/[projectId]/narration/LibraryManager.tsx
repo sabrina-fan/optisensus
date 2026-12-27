@@ -29,10 +29,11 @@ export function LibraryManager(props: Props) {
         type="button"
         className={styles.ghostButton}
         ref={trigger}
+        aria-label="管理人物与音色"
         disabled={props.disabled}
         onClick={() => setOpen(true)}
       >
-        管理人物与音色
+        人物与音色
       </button>
       {open && !props.disabled ? (
         <LibraryDialog

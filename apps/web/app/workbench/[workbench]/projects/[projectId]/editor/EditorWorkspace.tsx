@@ -1,6 +1,6 @@
 'use client'
 
-import projectStyles from '../../../../cy-start/project.module.css'
+import room from './room.module.css'
 import { FormMessage, ResizablePanel } from '@optisensus/ui'
 import { useMemo } from 'react'
 import { editorBasePath } from '../../../../../../lib/editor-client.ts'
@@ -10,7 +10,7 @@ import { EditorDraftPanel } from './EditorDraftPanel.tsx'
 import { EditorExportPanel } from './EditorExportPanel.tsx'
 import { EditorHandoffPanel } from './EditorHandoffPanel.tsx'
 import { EditorHistoryPanel } from './EditorHistoryPanel.tsx'
-import { EditorPreviewPanel } from './EditorPreviewPanel.tsx'
+import { EditorInspection, EditorPreviewPanel } from './EditorPreviewPanel.tsx'
 import { EditorSetupPanel } from './EditorSetupPanel.tsx'
 import { EditorSoundPanel } from './EditorSoundPanel.tsx'
 import { useEditorDelivery } from './use-editor-delivery.ts'
@@ -58,11 +58,6 @@ function WorkspaceMessages({
           </button>
         </div>
       ) : null}
-      {state.notice ? (
-        <FormMessage kind="success" testId="editor-notice">
-          {state.notice}
-        </FormMessage>
-      ) : null}
       {!canWrite && state.editor?.initialized ? (
         <p className={styles.readonlyNote} data-testid="editor-readonly-note">
           当前账号为只读成员：可查看历史修订、摘要与片段计划，不能初始化或另存修订。
@@ -72,14 +67,11 @@ function WorkspaceMessages({
   )
 }
 
-function EditorStatusBar({ revision, description }: { revision: number | null; description: string }) {
+function EditorStatusBar({ revision }: { revision: number | null }) {
   return (
-    <div className={styles.statusBar} data-testid="editor-current-revision" data-revision={revision ?? ''}>
-      <span>
-        当前最新修订 <strong>{revision ?? '—'}</strong>
-      </span>
-      <span className={styles.statusDescription}>{description}</span>
-    </div>
+    <span data-testid="editor-current-revision" data-revision={revision ?? ''}>
+      最新修订 <strong>{revision ?? '—'}</strong>
+    </span>
   )
 }
 
@@ -118,11 +110,7 @@ function EditorReadyContent({
   const viewed = state.viewDetail ?? latest
   return (
     <>
-      <EditorStatusBar
-        revision={state.editor?.currentRevision ?? null}
-        description={latest.summary.description}
-      />
-      <div className={projectStyles.desk}>
+      <div className={room.desk}>
         <EditorPreviewPanel
           tools={timelineTools(state, assetOptions, canWrite, viewed.revision === latest.revision)}
           assetsBase={assetsBase}
@@ -132,7 +120,7 @@ function EditorReadyContent({
           busy={state.busy}
           onViewLatest={state.viewLatest}
         />
-        <ResizablePanel title="剪辑参数与修订" side="right" defaultWidth={316} minWidth={280} maxWidth={400}>
+        <ResizablePanel title="剪辑参数与修订" side="right" defaultWidth={268} minWidth={228} maxWidth={360}>
           <EditorDraftPanel
             state={state}
             assets={assetOptions}
@@ -149,6 +137,7 @@ function EditorReadyContent({
           />
         </ResizablePanel>
       </div>
+      <EditorInspection detail={viewed} />
       <EditorSoundPanel
         workspaceId={workspaceId}
         projectId={projectId}
@@ -259,9 +248,16 @@ export function EditorWorkspace({
   const delivery = useEditorDelivery(base)
   const assetOptions = useMemo(() => editorAssetOptions(state.assets), [state.assets])
   return (
-    <div className={styles.page} data-testid="editor-workspace" data-can-write={String(canWrite)}>
+    <div className={room.workspace} data-testid="editor-workspace" data-can-write={String(canWrite)}>
       {state.editor && (
-        <nav className={projectStyles.steps} aria-label="工程交付">
+        <nav className={room.actions} aria-label="工程交付" id="cut" tabIndex={-1}>
+          <EditorStatusBar revision={state.editor.currentRevision} />
+          {state.notice && (
+            <span className={room.saved} role="status" data-testid="editor-notice">
+              {state.notice}
+            </span>
+          )}
+          {state.editor.initialized && <a href="#project-sound">音效与配乐</a>}
           <a href="#handoff">工程交接</a>
           <a href="#export">成片与工程导出</a>
         </nav>
