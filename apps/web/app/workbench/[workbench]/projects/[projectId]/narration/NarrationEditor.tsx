@@ -14,6 +14,7 @@ import type {
   NarrationNotice,
 } from '../../../../../../lib/narration-types.ts'
 import { JmPresetLibrary } from './JmPresetLibrary.tsx'
+import { GenerationPricing, CostSummary } from './GenerationPricing.tsx'
 import { StudioIcon } from './StudioIcon.tsx'
 import { StudioTools, StudioTool, ToolButton } from './StudioTool.tsx'
 import { ModeFields, ScriptFields, TaskSettings, SpeedField } from './NarrationBasicsFields.tsx'
@@ -97,17 +98,6 @@ function EditorHeader({ props, disabled }: { props: NarrationEditorProps; disabl
   )
 }
 
-function CostSummary({ task, budget }: { task: JmTask | null; budget: JmTaskBudget | null }) {
-  if (!task) return null
-  const quote = budget?.estimated_total
-  return (
-    <small>
-      已花费 {task.spent} 微元 · {quote == null ? '待核价' : '预计 ' + quote + ' 微元'} ·{' '}
-      {task.libraryName ?? '未套用人物与音色'}
-    </small>
-  )
-}
-
 function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
   const task = props.currentTask
   return (
@@ -125,7 +115,7 @@ function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: 
           {selectedModelOf(props.models, props.form.modelProfileKey)?.displayName ?? '选择模型'}
         </ToolButton>
       </div>
-      <CostSummary task={task} budget={props.budget} />
+      <CostSummary task={task} />
       <button
         type="button"
         className={studio.check}
@@ -376,24 +366,31 @@ export function NarrationEditor(props: NarrationEditorProps) {
   const tourLocked = props.form.kind === 'tour' && props.tour.detail?.locked === true
   const disabled = props.busy || !props.canWrite || tourLocked
   return (
-    <StudioTools taskId={props.currentTask?.id}>
-      <section className={studio.editor} data-testid="narration-editor">
-        <EditorHeader props={props} disabled={disabled} />
-        <StudioDesk props={props} disabled={disabled} />
-        <EditorFields {...props} disabled={disabled} />
-        <StudioTool tool="round">
-          <TaskRoundPanel
-            workspaceId={props.workspaceId}
-            projectId={props.projectId}
-            currentTask={props.currentTask}
-            canWrite={props.canWrite}
-            busy={props.busy}
-            setNotice={props.setNotice}
-            onRestarted={props.onRestartTask}
-            onTaskSynced={props.onSyncTaskTemplate}
-          />
-        </StudioTool>
-      </section>
-    </StudioTools>
+    <GenerationPricing
+      task={props.currentTask}
+      budget={props.budget}
+      models={props.models}
+      profile={props.form.modelProfileKey}
+    >
+      <StudioTools taskId={props.currentTask?.id}>
+        <section className={studio.editor} data-testid="narration-editor">
+          <EditorHeader props={props} disabled={disabled} />
+          <StudioDesk props={props} disabled={disabled} />
+          <EditorFields {...props} disabled={disabled} />
+          <StudioTool tool="round">
+            <TaskRoundPanel
+              workspaceId={props.workspaceId}
+              projectId={props.projectId}
+              currentTask={props.currentTask}
+              canWrite={props.canWrite}
+              busy={props.busy}
+              setNotice={props.setNotice}
+              onRestarted={props.onRestartTask}
+              onTaskSynced={props.onSyncTaskTemplate}
+            />
+          </StudioTool>
+        </section>
+      </StudioTools>
+    </GenerationPricing>
   )
 }

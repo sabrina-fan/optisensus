@@ -125,6 +125,8 @@ export async function verifySavedWork(page: Page, dir: string) {
   await expect(page.getByTestId('narration-task-script')).toHaveValue(
     '日落时风从沙丘那头吹来。\n沿着山脊，望见远方的海。',
   )
+  await expect(page.getByTestId('narration-budget-estimated-total')).toBeVisible()
+  await expect(page.getByText(/已花费 0 微元 · 待核价/u)).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, 0))
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
