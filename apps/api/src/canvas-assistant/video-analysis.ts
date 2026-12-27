@@ -1,5 +1,6 @@
-import { frameSamplingRuntime } from '../canvas-frame-job.js'
 import type { Inspection } from '../hypit-remake/inspect.js'
+import { frameSamplingRuntime } from '../canvas-frame-job.js'
+
 import { validateFrameSampleJobRequestV31 } from '../mp-003-contract.js'
 import { digest } from './turn-key.js'
 import { diagnosticOf } from '../hypit/errors.js'
@@ -27,7 +28,7 @@ export function videoInspection(
   scope: import('./types.js').AssistantScope,
   gateway: MediaRequest['services']['gateway'],
 ) {
-  return (source: Source): Inspection => {
+  return (source: Source) => {
     const { media, caller, mediaContext } = frameSamplingRuntime({ identity, scope })
     return { source, media, context: mediaContext, caller, assets: gateway.forAssets() }
   }

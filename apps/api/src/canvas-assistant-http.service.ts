@@ -15,7 +15,8 @@ import { RemakePlanHttpService } from './remake-plan/http.service.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { mediaDialog, authorizeHistory } from './canvas-assistant/media-dialog.js'
 import { mediaRequest } from './canvas-assistant/media-history.js'
-import { Inject, Injectable } from '@nestjs/common'
+import type { HypitLedger } from './canvas-assistant/hypit-ledger.js'
+import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import type { AssistantAuditInput } from './canvas-assistant-gateway.js'
@@ -48,6 +49,7 @@ import { withAssistantScope, recordAssistantAudit, canvasScopeOf } from './canva
 export class CanvasAssistantService {
   private readonly guard = new AccessGuard()
 
+  @Optional() @Inject('IC_HYPIT_MEDIA_LEDGER') private readonly hypitLedger?: HypitLedger
   @Inject(ModelGatewayService) private readonly models!: ModelGatewayService
   @Inject(IdentityService) private readonly identity!: IdentityService
   @Inject(AccessDatabaseService) private readonly access!: AccessDatabaseService
@@ -190,7 +192,7 @@ export class CanvasAssistantService {
     route: AssistantRoute,
     canvasId: string,
     body: unknown,
-    action: 'confirm' | 'reject' | 'history',
+    action: 'confirm' | 'reject' | 'history' | 'result' | 'file',
   ) {
     return this.withScope(route, 'assistant.media.' + action, true, async (scope) => {
       const store = await this.canvases.store()
@@ -206,7 +208,14 @@ export class CanvasAssistantService {
           store: await this.assistants.store(),
           route,
           workbench: this.workbench,
-          services: { ...tools, openCanvas, inspection, models: this.models },
+          services: {
+            ...tools,
+            openCanvas,
+            inspection,
+            ...(this.hypitLedger ? { ledger: this.hypitLedger } : {}),
+            runtime: inspection,
+            models: this.models,
+          },
         },
         body,
         action,
