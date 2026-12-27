@@ -68,6 +68,7 @@ function extensionOf(contentType: string, kind: 'image' | 'video'): string {
 
 function buildReviewReport(input: {
   snapshot: RemakePlanSnapshot
+  depthUsedShots: RemakeReviewReport['depthUsedShots']
   movieHash: string
   outputFrames: number
   audioSeconds: number
@@ -77,7 +78,7 @@ function buildReviewReport(input: {
 }): RemakeReviewReport {
   const unreplacedShots = input.snapshot.shots.filter((s) => s.replacement === null).map((s) => s.index + 1)
   const replacedShots = input.snapshot.shots.filter((s) => s.replacement !== null).map((s) => s.index + 1)
-  const depthUsedShots = input.snapshot.shots.filter((s) => s.mediaKeys !== null).map((s) => s.index + 1)
+  const { depthUsedShots } = input
   const motionFlagged = input.timing
     .filter((entry) => entry.activity < 0.58 || Math.abs(entry.peakOffset ?? 0) > 6)
     .map((entry) => entry.shot)
@@ -86,7 +87,7 @@ function buildReviewReport(input: {
     .map((s) => s.index + 1)
   const flagged = [...new Set([...lowConf, ...motionFlagged])].sort((a, b) => a - b)
   const notes: string[] = []
-  if (input.snapshot.depth?.applied === true) {
+  if (depthUsedShots.length > 0) {
     notes.push(`深度辅助已用于 ${depthUsedShots.length} / ${input.snapshot.shots.length} 镜。`)
   }
   if (input.voiceAudit?.shortVoiceMissed === true) notes.push('存在短人声漏检风险，请人工复核。')
@@ -297,6 +298,7 @@ export class RemakePlanRenderer {
     const movieHash = sha256Hex(await readFile(encoded.moviePath))
     const baseReview = buildReviewReport({
       snapshot: job.snapshot,
+      depthUsedShots: encoded.depthUsedShots,
       movieHash,
       outputFrames,
       audioSeconds: probed.audio?.durationSeconds ?? 0,

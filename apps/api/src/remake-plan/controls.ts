@@ -233,11 +233,12 @@ export function canApplyDepth(shot: RemakeShot): boolean {
   return shot?.camera === 'follow' && shot.amount > 0 && Number.isInteger(shot.frames) && shot.frames > 0
 }
 
+export function hasUsableDepthTrack(shot: RemakeShot): boolean {
+  return canApplyDepth(shot) && usableTrack(shot, shot.mediaKeys)
+}
+
 export function hasAppliedDepth(shots: readonly RemakeShot[]): boolean {
-  return (
-    Array.isArray(shots) &&
-    shots.some((shot: RemakeShot) => canApplyDepth(shot) && usableTrack(shot, shot.mediaKeys))
-  )
+  return Array.isArray(shots) && shots.some(hasUsableDepthTrack)
 }
 
 export function requireAppliedDepth(applied: boolean): void {
