@@ -10,6 +10,7 @@ import { insertOutbox, insertVersionLink } from './asset-store-tx.ts'
 import type { OutboxInput, StoreInput } from './asset-store-types.ts'
 
 type ImportNewAssetReference = {
+  pendingHold?: boolean
   referenceId: string
   holderId: string
   projectId: string
@@ -23,7 +24,7 @@ export type ImportNewAssetInput = StoreInput & {
   purpose: string
   linkId: string
   platformVersionId: string
-  platformUploadId: string
+  platformUploadId: string | null
   sha256: string
   byteSize: number
   contentType: string
@@ -46,6 +47,7 @@ export type ImportAssetRegistration = {
 }
 
 export type ImportAssetCleanup = StoreInput & {
+  release?: Pick<OutboxInput, 'id' | 'holderId' | 'platformVersionId'>
   referenceIds: string[]
   linkIds: string[]
   assetIds: string[]
@@ -96,15 +98,9 @@ async function createAssetRow(
 
 async function createReferenceRow(
   transaction: BusinessModels,
-  input: StoreInput & {
-    referenceId: string
-    holderId: string
-    projectId: string
-    assetId: string
-    versionLinkId: string
-    platformVersionId: string
-  },
+  input: ImportReusedReferenceInput,
   now: Date,
+  pendingHold = false,
 ): Promise<void> {
   await transaction.assetReference.create({
     data: {
@@ -116,7 +112,7 @@ async function createReferenceRow(
       workspaceId: input.workspaceId,
       ownerNamespace: input.ownerNamespace,
       holderId: input.holderId,
-      state: 'active',
+      state: pendingHold ? 'pending_hold' : 'active',
       createdAt: now,
       updatedAt: now,
     },
@@ -162,24 +158,12 @@ async function registerImportedAssets(
             platformVersionId: asset.platformVersionId,
           },
           now,
+          reference.pendingHold,
         )
       }
     }
     for (const reference of input.reusedReferences) {
-      await createReferenceRow(
-        transaction,
-        {
-          workspaceId: reference.workspaceId,
-          ownerNamespace: reference.ownerNamespace,
-          referenceId: reference.referenceId,
-          holderId: reference.holderId,
-          projectId: reference.projectId,
-          assetId: reference.assetId,
-          versionLinkId: reference.versionLinkId,
-          platformVersionId: reference.platformVersionId,
-        },
-        now,
-      )
+      await createReferenceRow(transaction, reference, now)
     }
   })
 }
@@ -190,6 +174,7 @@ async function deleteImportedAssets(
 ): Promise<void> {
   await assetsClient.$transaction(async (transaction) => {
     const scope = { workspaceId: input.workspaceId, ownerNamespace: input.ownerNamespace }
+    if (input.release) await insertOutbox(transaction, { ...scope, ...input.release })
     if (input.referenceIds.length > 0) {
       await transaction.assetReference.deleteMany({ where: { ...scope, id: { in: input.referenceIds } } })
     }

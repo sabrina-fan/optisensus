@@ -10,8 +10,9 @@ function due(at: Date | null, now: Date): boolean {
   return at === null || at.getTime() <= now.getTime()
 }
 
-function approvalHold(task: TaskRecord): boolean {
+function workerBlocked(task: TaskRecord): boolean {
   return (
+    task.operation === 'canvas.derive' ||
     task.status === 'awaiting_approval' ||
     task.approvalStatus === 'pending' ||
     task.approvalStatus === 'rejected'
@@ -43,7 +44,7 @@ function submitActionable(task: TaskRecord, submit: OutboxRecord | null, now: Da
 }
 
 export function isTaskActionable(task: TaskRecord, outbox: readonly OutboxRecord[], now: Date): boolean {
-  if (isTerminalConflictFrozen(task) || approvalHold(task)) return false
+  if (isTerminalConflictFrozen(task) || workerBlocked(task)) return false
   if (task.status === 'authorization_blocked') {
     return task.submissionUnknown && lookupDue(task, now) === true
   }

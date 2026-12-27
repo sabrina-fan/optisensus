@@ -117,7 +117,7 @@ export async function maybeRebindExecution(
   input: RebindInput,
 ): Promise<boolean> {
   const task = await runtime.store.findTask(runtime.scope, taskId)
-  if (task === null || !shouldRebind(task, input)) return false
+  if (task === null || task.operation !== 'media.frame' || !shouldRebind(task, input)) return false
   const outcome = await runtime.gateway.submit(task, task.localAttempts, input.now)
   if (outcome.kind === 'accepted' && outcome.executionId === task.executionId) {
     await recordRebound(runtime, task, task.executionId, input.now)

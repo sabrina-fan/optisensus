@@ -1,5 +1,5 @@
 import { accessFail } from './access-policy.js'
-import type { AssetRecord, VersionLinkRecord } from './asset-records.js'
+import type { AssetRecord, ReferenceRecord, VersionLinkRecord } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
 import { normalizedContentType } from './asset-views.js'
 import type { CanvasDocument, CanvasMediaSummary, CanvasNode } from './canvas/index.js'
@@ -27,10 +27,6 @@ function recordOf(value: unknown): RecordValue | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as RecordValue)
     : undefined
-}
-
-function nonEmptyText(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0 ? value : undefined
 }
 
 function inputFailure(message: string): never {
@@ -104,118 +100,194 @@ function sourceNodeOf(document: CanvasDocument, sourceNodeId: string): CanvasNod
   return source
 }
 
-function sourceMediaOf(document: CanvasDocument, source: CanvasNode): CanvasMediaSummary {
-  const storageKey = source.metadata.storageKey
-  if (typeof storageKey !== 'string' || storageKey.length === 0) {
-    return sourceFailure('来源视频节点缺少媒体存储键')
-  }
-  const media = document.media.find((entry) => entry.storageKey === storageKey)
-  if (!media) return sourceFailure('来源视频节点缺少媒体摘要')
-  if (!normalizedContentType(media.mimeType).startsWith('video/')) {
-    return sourceFailure('来源媒体必须是视频')
-  }
+type SourceRequest = {
+  readonly document: CanvasDocument
+  readonly sourceNodeId: string
+  readonly canvasId?: string
+  readonly assetStore: AssetStore
+  readonly workspaceId: string
+  readonly ownerNamespace: string
+}
+type Binding = Pick<FrameSourceContext, 'asset' | 'link'> & { referenceId?: string }
+
+function scoped(input: SourceRequest, row: { workspaceId: string; ownerNamespace: string }) {
+  // Direct asset lookups are already scoped by the store. Legacy projections omit scope columns.
+  if (!input.canvasId)
+    return agrees(row.workspaceId, input.workspaceId) && agrees(row.ownerNamespace, input.ownerNamespace)
+  return row.workspaceId === input.workspaceId && row.ownerNamespace === input.ownerNamespace
+}
+
+function sourceMediaOf(document: CanvasDocument, key: unknown) {
+  if (typeof key !== 'string' || !key) return sourceFailure('来源视频节点缺少媒体存储键')
+  const matches = document.media.filter((entry) => entry.storageKey === key)
+  const media = matches[0]
+  if (matches.length !== 1 || !media?.sha256 || media.bytes <= 0)
+    return sourceFailure('来源视频节点缺少唯一媒体摘要')
+  if (!normalizedContentType(media.mimeType).startsWith('video/')) return sourceFailure('来源媒体必须是视频')
   return media
 }
 
-type AssetReferenceFields = {
-  assetId: string
-  referenceId?: string
-  versionId?: string
-  versionLinkId?: string
+function agrees(actual: unknown, expected: unknown) {
+  return actual === undefined || actual === expected
 }
 
-function assetReferenceOf(source: CanvasNode): AssetReferenceFields {
-  const reference = recordOf(source.metadata.assetReference)
-  if (!reference) return sourceFailure('来源视频节点缺少素材引用，无法取帧')
-  const assetId = nonEmptyText(reference.assetId)
-  if (!assetId) return sourceFailure('来源素材引用缺少 assetId')
-  const referenceId = nonEmptyText(reference.referenceId)
-  const versionId = nonEmptyText(reference.versionId)
-  const versionLinkId = nonEmptyText(reference.versionLinkId)
-  return {
-    assetId,
-    ...(referenceId === undefined ? {} : { referenceId }),
-    ...(versionId === undefined ? {} : { versionId }),
-    ...(versionLinkId === undefined ? {} : { versionLinkId }),
+function checkDeclaration(node: CanvasNode, media: CanvasMediaSummary) {
+  const { bytes, sha256, mimeType } = node.metadata
+  if (!agrees(bytes, media.bytes) || !agrees(sha256, media.sha256)) sourceFailure('节点与媒体摘要不一致')
+  if (
+    mimeType !== undefined &&
+    (typeof mimeType !== 'string' ||
+      normalizedContentType(mimeType) !== normalizedContentType(media.mimeType))
+  )
+    sourceFailure('节点与媒体类型不一致')
+}
+
+function matchesMedia(link: VersionLinkRecord, media: CanvasMediaSummary) {
+  return (
+    link.byteSize === media.bytes &&
+    media.sha256 === link.sha256 &&
+    normalizedContentType(link.contentType) === normalizedContentType(media.mimeType)
+  )
+}
+
+function activeReference(input: SourceRequest, ref: ReferenceRecord, link: VersionLinkRecord) {
+  return (
+    scoped(input, ref) &&
+    ref.state === 'active' &&
+    ref.assetId === link.assetId &&
+    ref.versionLinkId === link.id &&
+    ref.platformVersionId === link.platformVersionId
+  )
+}
+
+async function implicitBinding(input: SourceRequest, media: CanvasMediaSummary): Promise<Binding> {
+  const { canvasId, workspaceId, ownerNamespace, assetStore } = input
+  if (!canvasId || !media.sha256) return sourceFailure('来源视频节点缺少素材引用，无法取帧')
+  const links = await assetStore.versionLinksBySha256(media.sha256, workspaceId, ownerNamespace)
+  let found: Binding | undefined
+  for (const link of links) {
+    if (!scoped(input, link) || !matchesMedia(link, media)) continue
+    const ref = await assetStore.referenceFor(canvasId, link.assetId, workspaceId, ownerNamespace)
+    if (ref?.projectId !== canvasId || !activeReference(input, ref, link)) continue
+    const asset = await activeAsset(input, link.assetId)
+    if (found) return sourceFailure('当前画布存在多个匹配的素材版本')
+    found = { asset, link, referenceId: ref.id }
   }
+  return requireBinding(found)
 }
 
-function linkForReference(
-  links: readonly VersionLinkRecord[],
-  asset: AssetRecord,
-  reference: AssetReferenceFields,
-): VersionLinkRecord {
-  const explicit = reference.versionId ?? reference.versionLinkId
-  if (explicit !== undefined) {
-    const matched = links.find((link) => link.platformVersionId === explicit || link.id === explicit)
-    if (!matched) return sourceFailure('素材版本引用不存在或无权访问')
-    return matched
-  }
-  const current = links.find((link) => link.id === asset.currentVersionLinkId)
-  if (!current) return sourceFailure('素材没有可用的当前版本')
-  return current
+function requireBinding(found: Binding | undefined) {
+  return found ?? sourceFailure('当前画布没有可用的素材引用')
 }
 
-async function assertActiveReference(input: {
-  readonly assetId: string
-  readonly referenceId: string
-  readonly link: VersionLinkRecord
-  readonly assetStore: AssetStore
-  readonly workspaceId: string
-  readonly ownerNamespace: string
-}): Promise<void> {
-  const matchedReferences = await input.assetStore.referencesForAsset(
-    input.assetId,
+async function activeAsset(input: SourceRequest, assetId: string) {
+  const asset = await input.assetStore.assetById(assetId, input.workspaceId, input.ownerNamespace)
+  if (!asset || asset.id !== assetId || asset.status !== 'active' || !scoped(input, asset))
+    return sourceFailure('来源素材不存在或不可用')
+  return asset
+}
+
+function explicitLink(links: VersionLinkRecord[], asset: AssetRecord, reference: RecordValue) {
+  const { versionId, versionLinkId } = reference
+  return links.find(
+    (link) =>
+      agrees(link.assetId, asset.id) &&
+      agrees(versionId, link.platformVersionId) &&
+      agrees(versionLinkId, link.id) &&
+      (versionId !== undefined || versionLinkId !== undefined || link.id === asset.currentVersionLinkId),
+  )
+}
+
+async function directUpload(input: SourceRequest, binding: Binding, projectId: string) {
+  const { asset, link } = binding
+  if (projectId !== asset.projectId || !link.platformUploadId) return false
+  const intent = await input.assetStore.uploadIntentFor(
+    projectId,
+    link.platformUploadId,
     input.workspaceId,
     input.ownerNamespace,
   )
-  const matched = matchedReferences.find((entry) => entry.id === input.referenceId)
-  if (!matched) return sourceFailure('素材引用不存在或无权访问')
-  if (matched.state !== 'active') return sourceFailure('素材引用已释放，无法取帧')
-  if (matched.platformVersionId !== input.link.platformVersionId) {
-    return sourceFailure('素材引用与来源视频版本不一致')
-  }
+  return (
+    intent?.status === 'registered' &&
+    intent.workbench === 'ic' &&
+    intent.assetId === asset.id &&
+    intent.platformVersionId === link.platformVersionId
+  )
 }
 
-function assertSourceMedia(
+async function checkReference(input: SourceRequest, binding: Binding, id: unknown) {
+  const { asset, link } = binding
+  const { canvasId, workspaceId, ownerNamespace, assetStore } = input
+  // Older depth and assistant callers perform their own project checks.
+  if (id === undefined && !canvasId) return undefined
+  const refs = await assetStore.referencesForAsset(asset.id, workspaceId, ownerNamespace)
+  const ref = refs.find((entry) => (id === undefined ? entry.projectId === canvasId : entry.id === id))
+  if (!ref || !activeReference(input, ref, link))
+    return sourceFailure('素材引用不存在、已释放或与视频版本不一致')
+  // A workspace upload can be placed directly on a canvas before ZIP import.
+  if (canvasId && ref.projectId !== canvasId && !(await directUpload(input, binding, ref.projectId)))
+    return sourceFailure('素材引用不属于当前项目')
+  return ref.id
+}
+
+async function resolveBinding(
+  input: SourceRequest,
   media: CanvasMediaSummary,
-  link: VersionLinkRecord,
-  reference: AssetReferenceFields,
-): void {
-  if (reference.versionId !== undefined && link.platformVersionId !== reference.versionId) {
-    sourceFailure('素材版本引用不一致')
-  }
-  const contentType = normalizedContentType(link.contentType)
-  if (!contentType.startsWith('video/')) sourceFailure('Source asset must be video')
-  if (normalizedContentType(media.mimeType) !== contentType) {
-    sourceFailure('来源节点媒体类型与素材版本不一致')
+  value: unknown,
+): Promise<Binding> {
+  if (value === undefined) return implicitBinding(input, media)
+  const reference = recordOf(value)
+  if (!reference || typeof reference.assetId !== 'string' || !reference.assetId)
+    return sourceFailure('来源素材引用不合法')
+  const asset = await activeAsset(input, reference.assetId)
+  const links = await input.assetStore.versionLinksForAsset(asset.id, input.workspaceId, input.ownerNamespace)
+  const link = explicitLink(links, asset, reference)
+  if (!link || !scoped(input, link) || !matchesMedia(link, media))
+    return sourceFailure('来源视频与素材版本不一致')
+  const referenceId = await checkReference(input, { asset, link }, reference.referenceId)
+  return referenceId === undefined ? { asset, link } : { asset, link, referenceId }
+}
+
+function checkAlias(value: unknown, binding: Binding) {
+  if (value === undefined) return
+  const ref = recordOf(value)
+  if (
+    !ref ||
+    ref.assetId !== binding.asset.id ||
+    !agrees(ref.referenceId, binding.referenceId) ||
+    !agrees(ref.versionId, binding.link.platformVersionId) ||
+    !agrees(ref.versionLinkId, binding.link.id)
+  )
+    sourceFailure('同一存储键的素材版本冲突')
+}
+
+function checkKey(document: CanvasDocument, media: CanvasMediaSummary, binding: Binding) {
+  for (const node of document.nodes) {
+    const meta = node.metadata
+    if (meta.storageKey === media.storageKey) {
+      checkDeclaration(node, media)
+      checkAlias(meta.assetReference, binding)
+    }
+    const origin = meta.sourceStorageKey ?? meta.originalStorageKey
+    if ((origin ?? meta.storageKey) === media.storageKey) {
+      checkAlias(meta.sourceAssetReference, binding)
+      if (meta.derivedKind === 'video-frame' && meta.sourceAssetReference === undefined)
+        checkAlias(meta.assetReference, binding)
+    }
   }
 }
 
-export async function resolveFrameSource(input: {
-  readonly document: CanvasDocument
-  readonly sourceNodeId: string
-  readonly assetStore: AssetStore
-  readonly workspaceId: string
-  readonly ownerNamespace: string
-}): Promise<FrameSourceContext> {
+export async function resolveFrameSource(input: SourceRequest): Promise<FrameSourceContext> {
   const sourceNode = sourceNodeOf(input.document, input.sourceNodeId)
-  const media = sourceMediaOf(input.document, sourceNode)
-  const reference = assetReferenceOf(sourceNode)
-  const asset = await input.assetStore.assetById(reference.assetId, input.workspaceId, input.ownerNamespace)
-  if (!asset || asset.status !== 'active') return sourceFailure('来源素材不存在或不可用')
-  const links = await input.assetStore.versionLinksForAsset(asset.id, input.workspaceId, input.ownerNamespace)
-  const link = linkForReference(links, asset, reference)
-  if (reference.referenceId !== undefined) {
-    await assertActiveReference({
-      assetId: asset.id,
-      referenceId: reference.referenceId,
-      link,
-      assetStore: input.assetStore,
-      workspaceId: input.workspaceId,
-      ownerNamespace: input.ownerNamespace,
-    })
+  const meta = sourceNode.metadata
+  const media = sourceMediaOf(input.document, meta.storageKey)
+  const binding = await resolveBinding(input, media, meta.assetReference)
+  checkKey(input.document, media, binding)
+  if (meta.derivedKind === 'video-trim') {
+    const original = sourceMediaOf(input.document, meta.sourceStorageKey ?? meta.originalStorageKey)
+    if (original === media) return sourceFailure('裁剪结果不能复用来源存储键')
+    const source = await resolveBinding(input, original, meta.sourceAssetReference)
+    checkKey(input.document, original, source)
   }
-  assertSourceMedia(media, link, reference)
-  return { sourceNode, media, asset, link }
+  return { sourceNode, media, asset: binding.asset, link: binding.link }
 }

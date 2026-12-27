@@ -3,6 +3,7 @@ import { MP003_PATHS, MP003_SDK_LOCK, MP003_V3_PATHS } from '../../src/mp-003-co
 import type { SimulatorState } from './mp-003-simulator-state.mts'
 import type { Mp003Simulator, Row, SimulatedExecution, SimulatorClaims } from './mp-003-simulator-types.mts'
 import { markFailed, settleSuccess, synthesizeOutput, viewOf } from './mp-003-simulator-model.mts'
+import { deriveKey, requiresDerivedWrite } from './mp-003-simulator-derive.mts'
 import { completeUploadedExecution } from './mp-003-simulator-transcode.mts'
 import { isRecord, isTerminalStatus, keyOf } from './mp-003-simulator-shared.mts'
 
@@ -53,6 +54,7 @@ function completeExecution(state: SimulatorState, executionId: string, output?: 
   assert.ok(execution, `模拟执行不存在: ${executionId}`)
   if (isTerminalStatus(execution.status)) return viewOf(execution)
   if (state.lostGrants.has(executionId)) return viewOf(execution)
+  if (requiresDerivedWrite(state, execution.request)) throw new Error('派生任务必须使用 completeUploaded')
   if (output === undefined) {
     return settleSuccess(
       state,
@@ -144,6 +146,12 @@ function fixtureControls(state: SimulatorState) {
     },
     clearTranscodeFixture: (assetVersionId: string) => {
       state.transcodeFixtures.delete(assetVersionId)
+    },
+    setDeriveFixture: (id: string, fixture: Parameters<Mp003Simulator['setDeriveFixture']>[1]) => {
+      state.deriveFixtures.set(deriveKey(id, fixture.output), {
+        ...fixture,
+        bytes: Buffer.from(fixture.bytes),
+      })
     },
     setFrameFixture: (assetVersionId: string, fixture: Parameters<Mp003Simulator['setFrameFixture']>[1]) => {
       state.frameFixtures.set(assetVersionId, { ...fixture })
