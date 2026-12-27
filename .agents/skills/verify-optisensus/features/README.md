@@ -6,6 +6,7 @@
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |
 | BASE-001 从网页检查服务、断开后重试 | 依次运行 `pnpm --filter @optisensus/api test`、`pnpm --filter @optisensus/web build`、`pnpm --filter @optisensus/web test` | [模拟与双仓本机验收](../../../../.scratch/delivery/evidence/BASE-001.md)，单仓测试仅使用中台替身 |
+| DATA-001 随包资料 | 平台管理员预检和撤回，成员在工作台查找、预览、复制、改名和重开。未开通者与他人直链均拒绝 | Web `bundle-admin.spec.mts`、`bundle-publish.spec.mts`，API `bundle-http.test.mts` 与 [清点及证据](../../../../.scratch/delivery/evidence/DATA-001.md) |
 | CY-007 取帧基线 | `pnpm exec vitest run tools/dev/frame-` 单仓合成验证，双仓执行 `node tools/dev/frame-baseline-verify.mts --provider-platform ../tc-agent-runtime/platform` | `.cache/frame-baseline/report.md` 与 `report.json`，仅离线核验 |
 | JM-005、JM-013 语速与语音复核 | 在口播任务中断后刷新、切换账号、重新登录，找回原单。分析明确失败后只补交分析 | `apps/web/test/qa-spjm-resume.spec.mts` 与 `apps/api/test/qa-spjm-recovery-http.test.mts` 核对按钮、版本、预留与单次结算。截图在 `.cache/qa51/` |
 | CY-011 图书工作室选题 | 选书、手动登记或导入、预览确认、重开并选稿 | Web `cy-011-book-reference-browser.test.mts`，API `qa-booktext-references.test.mts`，核对去重、跨书隔离、人工来源及最近十条 |

@@ -75,6 +75,19 @@ Runner 只使用本机已有的 `optisensus-ci:*` 任务镜像。先在开发分
 
 Linux 小内存主机上，Knip 的实验性解析模式可能因申请 6 GiB 缓冲区而失败。可运行 `KNIP_DISABLE_RAW_TRANSFER=1 pnpm verify` 使用常规解析模式。CI 已启用此设置，检查规则保持一致。
 
+## DATA-001 随包资料
+
+只读清点在受控本机运行。按 [原包指纹](../../docs/baseline/release-sha256.txt) 选取三份发布包，补充教程单列为 `tutorial`。每次指定未使用过的报告路径，报告不列原文件名及正文。
+
+```sh
+.venv/bin/python -B -m tools.bundle_scan --source ic --archive "$ARCHIVE" --report "$NEW_REPORT"
+.venv/bin/python -B -m pytest -q tools/bundle_scan tools/bundle_release
+```
+
+目录适配器通过 `scan(source, archive)` 和 `prepare(bundle, items, dest, version=...)` 生成批次。先核实每条来源 ID、原件与衍生引用、许可和归属。仅核准的资料进入私有目录，目录权限 0700。未绑定的个人素材暂缓，共享原件保留。相同字节按摘要复用，引用、可见范围和版本分别保留。业务 API 用 `OPTISENSUS_BUNDLE_ROOT` 指向受控、只读、非静态、仓库外的目录，内含 `manifests/<批次摘要>.json` 和 `objects/<内容摘要>`。保留旧对象供已保存的副本读取。缺配置时预检返回 503，不配置该目录也能使用现有工作台。
+
+平台管理员登录后，在工作台的「资料发布」输入批次摘要。先预检，确认来源、版本、账号、可用数量与待核原因后再发布。校验失败时不能部分提交，修复材料后重新预检。请求超时先查发布记录。更新使用同一来源更高的完整版本，撤回会停止新取用，历史副本仍可读。只能通过已开通工作台取用，不能将目录映射成公共下载地址。原始包、私有目录、未脱敏清单与媒体均不入 Git。见 [DATA-001 证据](../../.scratch/delivery/evidence/DATA-001.md)。
+
 ## 两仓契约
 
 中台 `platform/contracts` 与本仓分别锁定七份契约。MP-002 为 0.1.0，业务副本位于 `apps/api/contracts/mp-002`。MP-003 的原版、v2、v3、v3.1 分别为 0.1.0、0.2.0、0.3.0、0.3.1。MP-005 为 0.7.0，MP-006 为 0.5.0。`pnpm contract:compare` 默认只读比较相邻的 `../tc-agent-runtime/platform`，也可传入另一检出目录的 `platform` 路径。单仓用 `pnpm test:contract` 核对本地副本、固定摘要、请求、结果及异常样例。
