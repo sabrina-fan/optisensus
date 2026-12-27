@@ -85,8 +85,15 @@ test('预算策略在作用域已有账户时按用户、模型、单位严格�
   const lifecycle = source('apps/api/src/budget-lifecycle.ts')
   expect(lifecycle).toMatch(/const existingAccount = await client\.budgetAccount\.findFirst/u)
   expect(lifecycle).toMatch(/if \(existingAccount === null\)[\s\S]*unconfiguredBudgetAllowed\(\)/u)
-  expect(lifecycle).toMatch(
-    /claimReservationAccount[\s\S]*userId: input\.userId,[\s\S]*model,[\s\S]*unit: term\.unit/u,
+  const query = /client\.budgetAccount\.findMany\(\{\s*where: \{([\s\S]*?)\n    \},/u.exec(lifecycle)
+  expect(query?.[1]?.replaceAll(/\s/gu, '')).toBe(
+    'workspaceId,ownerNamespace,workbench,userId:input.userId,model:rule.model,unit:{in:rule.terms.map((term)=>term.unit)},',
   )
-  expect(lifecycle).toMatch(/if \(accountRow === null\) throw new TaskError\('BUDGET_ACCOUNT_MISSING'/u)
+  // A partial set of accounts must fail before creating a reservation for any unit.
+  expect(lifecycle).toMatch(
+    /return rule\.terms\.map\(\(term\) => \{\s*const account = accounts\.get\(term\.unit\)\s*if \(!account\) throw new TaskError\('BUDGET_ACCOUNT_MISSING'/u,
+  )
+  expect(lifecycle).toMatch(
+    /const terms = await reservationAccounts\(client, input, rule\)[\s\S]*await reserveTerm\(client, input, rule, term, account\.id\)/u,
+  )
 })

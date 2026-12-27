@@ -111,6 +111,7 @@ test('作用域存在任何账户后，缺失当前用户或单位账户仍 fail
   assert.equal(harness.simulator.requests.length, reqBeforeUnit)
   const unitView = await summary(missingUnit)
   assert.equal(unitView.reservations.length, 0)
+  assert.equal(unitView.ledgerEntries.length, 0)
   assert.equal(account(unitView, FEE, SYNC_MODEL).reservedAmount, 0)
 })
 
