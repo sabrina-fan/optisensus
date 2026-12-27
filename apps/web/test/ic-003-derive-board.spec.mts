@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { inviteMember, acceptInvitation } from './support/permissions-web-api.mts'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { resolve } from 'node:path'
@@ -235,4 +236,92 @@ async function extractFromPanel(page: Page, posts: CanvasDeriveInput[]) {
     sourceNodeId: 'video:cut',
     requestId: expect.any(String),
   })
+}
+
+async function partialVideo(route: Route) {
+  const data = readFileSync(resolve('public/ic-003/fixtures/cfr30-sample.webm'))
+  const match = /^bytes=(\d+)-(\d*)$/u.exec(route.request().headers().range ?? '')
+  if (!match) return route.fulfill({ contentType: 'video/webm', body: data })
+  const start = Number(match[1])
+  const end = Math.min(data.length - 1, Number(match[2] || data.length - 1))
+  return route.fulfill({
+    status: 206,
+    contentType: 'video/webm',
+    headers: {
+      'Accept-Ranges': 'bytes',
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + data.length,
+    },
+    body: data.subarray(start, end + 1),
+  })
+}
+
+test('IC-003 正式入口切源时回收 200 临时预览，206 直接定位', async ({ page }, info) => {
+  await withAssistant(page, async (h, origin) => {
+    const { group } = await h.scenario('range')
+    await login(page, origin, group.account.cookie)
+    const { serve, posts, canvas } = simulate()
+    const base = origin + '/api/ic/canvas/' + group.workspaceId + '/canvases'
+    await page.route(base + '**', serve)
+    await page.goto(origin + '/ic-001/canvas?workspaceId=' + group.workspaceId)
+    const dialog = await edit(page, '视频', info.outputPath('full.png'))
+    const local = await dialog.locator('video').evaluate((v: HTMLVideoElement) => v.currentSrc)
+    expect(local).toMatch(/^blob:http:\/\/127\.0\.0\.1:/u)
+    await dialog.getByRole('button', { name: '关闭' }).click()
+    const audio = await edit(page, '音频', info.outputPath('wave.png'))
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (url) =>
+            fetch(url).then(
+              () => true,
+              () => false,
+            ),
+          local,
+        ),
+      )
+      .toBe(false)
+    await audio.getByRole('button', { name: '关闭' }).click()
+    const preview = base + '/scene/media/preview?version=1&nodeId=video%3Acut'
+    await cancelOldSource(page, preview)
+    await page.route(preview, partialVideo)
+    const range = page.waitForResponse((r) => r.url() === preview && r.status() === 206, { timeout: 10000 })
+    const video = await edit(page, '视频', info.outputPath('partial.png'))
+    expect((await range).headers()['content-range']).toMatch(/^bytes 0-/u)
+    await expect(video.locator('video')).toHaveAttribute(
+      'src',
+      new URL(preview).pathname + new URL(preview).search,
+    )
+    await video.getByRole('button', { name: '关闭' }).click()
+    canvas.document.media[0]!.bytes = 512 * 1024 * 1024 + 1
+    await page.reload()
+    await page.getByTestId('board').locator('[data-node="video:cut"]').focus()
+    await expect(page.getByRole('button', { name: '剪辑视频' })).toHaveCount(0)
+    await expect(page.getByTestId('canvas-derive-panel').locator('option')).toHaveCount(1)
+    expect(posts).toHaveLength(0)
+  })
+})
+
+async function cancelOldSource(page: Page, url: string) {
+  const isFallback = (r: import('@playwright/test').Request) =>
+    r.url() === url && r.resourceType() === 'fetch'
+  const requested = page.waitForRequest(isFallback, { timeout: 10000 })
+  let held: Route | undefined
+  const intercept = async (route: Route) => {
+    if (!isFallback(route.request())) return route.fallback()
+    held = route
+  }
+  await page.route(url, intercept)
+  try {
+    const board = page.getByTestId('board')
+    await board.locator('[data-node="video:cut"]').focus()
+    await board.getByRole('button', { name: '剪辑视频' }).click()
+    const request = await requested
+    const cancelled = page.waitForEvent('requestfailed', { predicate: (r) => r === request, timeout: 6000 })
+    await page.getByRole('dialog', { name: '视频截取' }).getByRole('button', { name: '关闭' }).click()
+    await cancelled
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  } finally {
+    await held?.abort()
+    await page.unroute(url, intercept)
+  }
 }

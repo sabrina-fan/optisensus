@@ -7,11 +7,19 @@ const Archive = createContext<ReadonlyMap<string, ArchiveSource>>(new Map())
 const formats =
   /^(?:image\/(?:png|jpeg|gif|webp|avif)|video\/(?:mp4|webm|ogg|quicktime)|audio\/(?:wav|x-wav|mpeg|mp4|webm|ogg|aac|flac))$/iu
 
-function canDerive(id: string, mime: string) {
+// 与同源 canvas-archive-preview 的媒体响应上限保持一致。
+const maxPreviewBytes = 512 * 1024 * 1024
+function canDerive(id: string, mime: string, bytes: number) {
+  if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > maxPreviewBytes) return false
   return (
     /^[A-Za-z0-9._:-]{1,128}$/u.test(id) &&
     /^(?:video\/(?:mp4|webm)|audio\/(?:mpeg|wav|mp4|aac|ogg|flac|webm))$/iu.test(mime)
   )
+}
+
+function matchesFormat(node: CanvasNode, mime: string) {
+  const kind = node.type === 'panorama' ? 'image' : node.type
+  return formats.test(mime) && mime.toLowerCase().startsWith(kind + '/')
 }
 
 function previewBase(workspace: string, canvas: CanvasProject) {
@@ -40,15 +48,14 @@ export function ArchiveScope({
     if (!canvas) return map
     const base = previewBase(workspace, canvas)
     if (!base) return map
-    const types = new Map(canvas.document.media.map((m) => [m.storageKey, m.mimeType]))
+    const files = new Map(canvas.document.media.map((m) => [m.storageKey, m]))
     for (const node of canvas.document.nodes) {
       const key = node.metadata.storageKey
       if (typeof key !== 'string' || !key) continue
-      const mime = types.get(key)
-      const kind = node.type === 'panorama' ? 'image' : node.type
-      if (!mime || !formats.test(mime) || !mime.toLowerCase().startsWith(kind + '/')) continue
+      const file = files.get(key)
+      if (!file || !matchesFormat(node, file.mimeType)) continue
       map.set(node.id, {
-        canDerive: canDerive(node.id, mime),
+        canDerive: canDerive(node.id, file.mimeType, file.bytes),
         storageKey: key,
         url: base + encodeURIComponent(node.id),
       })

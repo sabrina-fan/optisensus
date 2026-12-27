@@ -66,8 +66,10 @@ function useDeriveSession(canvas: CanvasProject | null, workspace: string, reaso
   const [pending, setPending] = useState<CanvasDeriveInput>()
   const [source, setSource] = useState<DeriveSource>()
   const [error, setError] = useState('')
-  const generation = useRef(0)
+  const lifetime = useRef({ active: false })
   useLayoutEffect(() => {
+    const current = { active: true }
+    lifetime.current = current
     setSource(undefined)
     setError('')
     try {
@@ -77,10 +79,10 @@ function useDeriveSession(canvas: CanvasProject | null, workspace: string, reaso
       setError(storageError)
     }
     return () => {
-      generation.current++
+      current.active = false
     }
   }, [key, canvas, reason])
-  return { key, pending, setPending, source, setSource, error, setError, generation }
+  return { key, pending, setPending, source, setSource, error, setError, lifetime }
 }
 
 type Session = ReturnType<typeof useDeriveSession>
@@ -127,25 +129,25 @@ function saveRequest(key: string, input: CanvasDeriveInput) {
 
 function useSubmission(controller: CanvasWorkspaceController, session: Session, disabled: boolean) {
   const { canvas, workspaceId } = controller.collection
-  const { key, generation } = session
+  const { key, lifetime } = session
   const sending = useRef(false)
   async function send(input: CanvasDeriveInput) {
     if (!canvas || disabled || sending.current) return
-    const token = generation.current
+    const token = lifetime.current
     sending.current = true
     controller.setDeriving(true)
     session.setError('')
     try {
       saveRequest(key, input)
       const result = await deriveCanvasMedia(workspaceId, canvas.id, input)
-      if (generation.current !== token) return
+      if (!token.active) return
       const keep = unresolved(result, Boolean(session.pending))
       if (!keep) sessionStorage.removeItem(key)
       session.setPending(keep ? input : undefined)
       if (keep) session.setSource(undefined)
       finish(controller, session, result, canvas)
     } catch {
-      if (generation.current === token) session.setError(storageError)
+      if (token.active) session.setError(storageError)
     } finally {
       sending.current = false
       controller.setDeriving(false)
