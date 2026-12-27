@@ -171,6 +171,7 @@ function TaskItems({
 }
 
 type NarrationTaskListProps = {
+  children: React.ReactNode
   tasks: readonly JmTaskSummary[]
   trash: readonly JmTaskTrashEntry[]
   activeTaskId: string | null
@@ -245,6 +246,7 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
           onNew={onNew}
           onToggleTrash={props.onToggleTrash}
         />
+        {props.children}
         <div className={studio.links}>
           <span>任务 · {tasks.length}</span>
           <a href="#jm-models">模型授权</a>

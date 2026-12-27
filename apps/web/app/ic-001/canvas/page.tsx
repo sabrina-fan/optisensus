@@ -38,6 +38,7 @@ function toWorkspaceOptions(entries: readonly WorkspaceEntry[]): CanvasWorkspace
     if (!entry) return []
     return [
       {
+        detail: { ...entry, workspace: { id: workspace.id, name: workspace.name }, role: workspace.role },
         id: workspace.id,
         name: workspace.name,
         role: workspace.role,

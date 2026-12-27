@@ -301,8 +301,13 @@ function atMediaStart(video: HTMLVideoElement, metadata: VideoFrameCallbackMetad
   return metadata.presentedFrames === 1 && Math.abs(video.currentTime - metadata.mediaTime) <= 1e-6
 }
 
-function observationOf({ mediaTime, presentedFrames }: VideoFrameCallbackMetadata): FrameObservation {
-  return typeof presentedFrames === 'number' ? { mediaTime, presentedFrames } : { mediaTime }
+function observationOf(
+  { mediaTime, presentedFrames }: VideoFrameCallbackMetadata,
+  firstMediaTime: number | null,
+): FrameObservation {
+  return typeof presentedFrames === 'number'
+    ? { firstMediaTime, mediaTime, presentedFrames }
+    : { firstMediaTime, mediaTime }
 }
 
 function settleObservations(ref: StudioPlayerState['observationWaitersRef'], next?: FrameObservation) {
@@ -343,9 +348,9 @@ export function useStudioObservationEffect(player: StudioPlayerState, versionId:
     let handle = 0
     const loop = (_now: number, metadata: VideoFrameCallbackMetadata): void => {
       if (cancelled) return
-      const next = observationOf(metadata)
       if (!lastObservationRef.current && atMediaStart(video, metadata))
         firstMediaTimeRef.current = metadata.mediaTime
+      const next = observationOf(metadata, firstMediaTimeRef.current)
       setProof((previous) => (previous?.ok && previous.mediaTime !== metadata.mediaTime ? null : previous))
       lastObservationRef.current = next
       setObservation(next)

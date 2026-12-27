@@ -544,3 +544,24 @@
 .confirm::backdrop {
   background: rgb(0 0 0 / 35%);
 }
+.shell.shell {
+  padding: 0;
+  max-width: none;
+  display: block;
+}
+.shell .page {
+  width: 100%;
+}
+@media (max-width: 860px) {
+  .layout,
+  .sidebar,
+  .mainColumn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel {
+    overflow-wrap: anywhere;
+  }
+  .panel :is(input, select, textarea, button) {
+    max-width: 100%;
+  }
+}

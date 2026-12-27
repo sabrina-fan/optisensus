@@ -5,6 +5,12 @@ import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { cyProjectLink, modules, type CyTool } from './cy-links.ts'
 import styles from './start.module.css'
 
+const toolIcons = {
+  editor: 'M3 10h18v10H3zM3 6l17-3 1 4-17 3zM8 5l3 4m4-5 3 3',
+  animation: 'M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+  books: 'M12 6Q8 3 3 5v14q5-2 9 1 4-3 9-1V5q-5-2-9 1v14',
+} as const
+
 function ModuleList({ href }: { href: (tool: CyTool) => string }) {
   return (
     <nav aria-label="创作模块" className={styles.modules}>
@@ -18,6 +24,17 @@ function ModuleList({ href }: { href: (tool: CyTool) => string }) {
             <strong>{title}</strong>
             <small>{description}</small>
           </span>
+          <svg
+            className={styles.icon}
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          >
+            <path d={toolIcons[tool]} />
+          </svg>
           <span aria-hidden="true">↗</span>
         </a>
       ))}

@@ -31,19 +31,15 @@ export type PlayerPanelProps = FrameControls & {
   point: FrameMediaTime | null
   mappingError: string
   proof: FrameProofState
-  observation: FrameObservation | null
   callbackSupported: boolean
   videoError: string
   onAttachCurrent: () => void
   attachDisabledReason: string
 }
 
-type VideoBoxProps = Pick<
-  PlayerPanelProps,
-  'selectedSource' | 'base' | 'videoRef' | 'sourceKindLabel' | 'videoError'
->
+type VideoBoxProps = Pick<PlayerPanelProps, 'selectedSource' | 'base' | 'videoRef'>
 
-function PlayerVideoBox({ selectedSource, base, videoRef, sourceKindLabel, videoError }: VideoBoxProps) {
+function PlayerVideoBox({ selectedSource, base, videoRef }: VideoBoxProps) {
   const videoSrc = selectedSource ? studioSourceVideoUrl(base, selectedSource.versionId) : undefined
   return (
     <div className={styles.videoBox}>
@@ -64,6 +60,13 @@ function PlayerVideoBox({ selectedSource, base, videoRef, sourceKindLabel, video
           请选择已登记版本或完成上传后探测
         </div>
       )}
+    </div>
+  )
+}
+
+function VideoInfo({ selectedSource, sourceKindLabel, videoError }: PlayerPanelProps) {
+  return (
+    <>
       <p className={styles.mono} data-testid="studio-player-source">
         {selectedSource
           ? `${selectedSource.versionId} · ${selectedSource.fileName} · ${sourceKindLabel}`
@@ -74,7 +77,7 @@ function PlayerVideoBox({ selectedSource, base, videoRef, sourceKindLabel, video
           {videoError}
         </p>
       ) : null}
-    </div>
+    </>
   )
 }
 
@@ -281,21 +284,23 @@ export function PlayerPanel(props: PlayerPanelProps) {
         </div>
       </div>
       <div className={styles.playerGrid}>
-        <FrameViewport
-          key={props.selectedSource?.versionId}
-          probe={props.probe}
-          mapping={props.mapping}
-          busy={props.busy}
-          onFrame={props.onFrame}
-        >
-          <PlayerVideoBox
-            selectedSource={props.selectedSource}
-            base={props.base}
-            videoRef={props.videoRef}
-            sourceKindLabel={props.sourceKindLabel}
-            videoError={props.videoError}
-          />
-        </FrameViewport>
+        <div className={styles.videoBox}>
+          <FrameViewport
+            key={props.selectedSource?.versionId}
+            probe={props.probe}
+            mapping={props.mapping}
+            busy={props.busy}
+            observation={props.observation}
+            onFrame={props.onFrame}
+          >
+            <PlayerVideoBox
+              selectedSource={props.selectedSource}
+              base={props.base}
+              videoRef={props.videoRef}
+            />
+          </FrameViewport>
+          <VideoInfo {...props} />
+        </div>
         <LocateControls {...props} />
       </div>
     </section>

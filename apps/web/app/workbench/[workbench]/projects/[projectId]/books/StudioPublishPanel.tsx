@@ -73,7 +73,7 @@ export function StudioPublishPanel({
   onOneClick: () => void
 }) {
   return (
-    <div className={styles.subPanel} data-testid="book-studio-publish-panel">
+    <div className={styles.subPanel} id="films" tabIndex={-1} data-testid="book-studio-publish-panel">
       <PublishHeader />
       <PublishActions
         draft={draft}

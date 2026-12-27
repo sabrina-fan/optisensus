@@ -1,4 +1,6 @@
-import { useRef } from 'react'
+import { PromptPanel } from '../../workbench/prompts/PromptPanel.tsx'
+import { PersonalAssetsPanel } from '../../workbench/personal-assets/PersonalAssetsPanel.tsx'
+import { useRef, useState } from 'react'
 import { creationLinks, workspaceTools } from '../../workbench/[workbench]/project-links.ts'
 import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import type { Board } from './use-board.ts'
@@ -6,6 +8,7 @@ import { kinds, type Kind, type Point } from './board-model.ts'
 import styles from './Board.module.css'
 
 export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
+  const [source, set] = useState<'assets' | 'prompts' | null>(null)
   const workspace = state.activeWorkspace
   if (!workspace) return null
   const query = '?workspaceId=' + encodeURIComponent(workspace.id)
@@ -18,8 +21,24 @@ export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
             {link.label}
           </a>
         ))}
-      <a href={'/workbench/personal-assets' + query}>我的素材</a>
-      <a href={'/workbench/prompts' + query}>提示词库</a>
+      {workspace.detail && (
+        <>
+          <button
+            aria-expanded={source === 'assets'}
+            onClick={() => set(source === 'assets' ? null : 'assets')}
+          >
+            我的素材
+          </button>
+          <button
+            aria-expanded={source === 'prompts'}
+            onClick={() => set(source === 'prompts' ? null : 'prompts')}
+          >
+            提示词库
+          </button>
+          {source === 'assets' && <PersonalAssetsPanel detail={workspace.detail} />}
+          {source === 'prompts' && <PromptPanel detail={workspace.detail} />}
+        </>
+      )}
       {workspace.projects?.map((p) => {
         const root = '/workbench/ic/projects/' + encodeURIComponent(p.id)
         return (
@@ -41,6 +60,16 @@ export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
   )
 }
 
+const icons: Record<Kind, string> = {
+  text: 'T',
+  image: '▧',
+  video: '▶',
+  audio: '♫',
+  panorama: '◎',
+  director: '◈',
+  config: '✦',
+  group: '▤',
+}
 export function Creator({ b, point, close }: { b: Board; point?: Point | undefined; close: () => void }) {
   const input = useRef<HTMLInputElement>(null)
   return (
@@ -51,6 +80,8 @@ export function Creator({ b, point, close }: { b: Board; point?: Point | undefin
           <button
             disabled={b.locked}
             key={type}
+            data-kind={type}
+            data-icon={icons[type]}
             onClick={() => {
               b.add(type, point)
               close()
@@ -86,8 +117,12 @@ export function attach(b: Board, file?: File, point?: Point) {
     return b.report('图片仅支持 PNG、JPEG、GIF 或 WebP')
   if (!file.size || file.size > 512 * 1024)
     return b.report('画布内嵌素材须在 512 KB 内，大文件请通过素材库导入')
+  b.report('正在载入 ' + file.name)
   const reader = new FileReader()
   reader.onerror = () => b.report('读取失败，请重新选择素材')
-  reader.onload = () => b.add(type, point, { dataUrl: reader.result, mimeType: file.type }, file.name)
+  reader.onload = () => {
+    b.report('已添加 ' + file.name)
+    b.add(type, point, { dataUrl: reader.result, mimeType: file.type }, file.name)
+  }
   reader.readAsDataURL(file)
 }

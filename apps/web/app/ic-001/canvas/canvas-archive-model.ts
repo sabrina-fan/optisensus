@@ -1,3 +1,4 @@
+import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import type {
   CanvasArchiveReport,
   CanvasBackgroundMode,
@@ -13,6 +14,7 @@ export type CanvasProjectOption = {
 }
 
 export type CanvasWorkspaceOption = {
+  detail?: WorkbenchDetail
   id: string
   name: string
   role: string

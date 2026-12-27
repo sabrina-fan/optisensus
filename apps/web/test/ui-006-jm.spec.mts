@@ -1,3 +1,6 @@
+import { verifyLibraryFailures } from './support/ui-006-upload.mts'
+import { captureStudio } from './support/ui-006-capture.mts'
+import { dragAndCancel } from './support/ui-006-panel.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginNarration } from './support/jm-001-narration-web-flow.mts'
@@ -8,7 +11,8 @@ import {
 import { openNarrationPage } from './support/jm-004-transcription-web-flow.mts'
 
 import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
-import { createTourWithOutfits } from './support/jm-008-reference-web-common.mts'
+import { syntheticPng } from '../../api/test/support/jm-006-http-fixtures.mts'
+import { createTourWithOutfits, uploadReference } from './support/jm-008-reference-web-common.mts'
 import {
   createGenerationTaskViaApi,
   openGenerationTask,
@@ -105,6 +109,7 @@ test('授权列表加载失败后保留输入，重试不新建任务', async ({
 
 test('只读入口可折叠侧栏并查看授权，不能写任务或派单', async ({ page }) => {
   const blocked = await open(page, false)
+  await expect(page.getByRole('button', { name: '管理人物与音色' })).toBeDisabled()
   await expect(page.getByTestId('narration-task-new')).toBeDisabled()
   await expect(page.getByTestId('narration-task-save')).toBeDisabled()
   await expect(page.getByTestId('narration-task-generate')).toBeDisabled()
@@ -168,6 +173,15 @@ test('报价缺失或模型撤权不可提交，恢复后按当前版本确认�
   await expect(submit).toBeEnabled()
   await expect(submit).toContainText('确认费用')
   await expect(page.getByTestId('jm-price-1')).toContainText('微元')
+  const cap = page.getByTestId('narration-budget-cap-input')
+  await cap.fill('1')
+  await page.getByTestId('narration-budget-cap-save').click()
+  await expect(page.getByTestId('jm-price-1')).toContainText('预算')
+  await expect(submit).toBeDisabled()
+  await expect(page.getByTestId('narration-task-script')).toHaveValue('沿着山谷向前走。')
+  await cap.fill('5000')
+  await page.getByTestId('narration-budget-cap-save').click()
+  await expect(submit).toBeEnabled()
   services.simulator.setAuthorization(services.namespace, WEB_GEN_PROFILE, 'revoked', null)
   try {
     await page.getByTestId('narration-models-refresh').click()
@@ -184,34 +198,7 @@ test('报价缺失或模型撤权不可提交，恢复后按当前版本确认�
   expect(blocked).toEqual([])
 })
 
-const capture = test.extend<{ studio: Page }>({
-  studio: async ({ page, browser }, use, info) => {
-    const blocked: string[] = []
-    await blockExternal(page, services.webBase, blocked)
-    await loginNarration(page, services)
-    const record = process.env.UI006_RECORD === '1'
-    const viewport = { width: 1440, height: 960 }
-    const context = await browser.newContext({
-      viewport,
-      serviceWorkers: 'block',
-      storageState: await page.context().storageState(),
-      ...(record ? { recordVideo: { dir, size: viewport } } : {}),
-    })
-    const studio = await context.newPage()
-    const video = studio.video()
-    await blockExternal(studio, services.webBase, blocked, [services.assetsBase])
-    try {
-      await use(studio)
-      expect(blocked).toEqual([])
-    } finally {
-      await context.close()
-      if (video) {
-        await video.saveAs(dir + '/' + info.title.split(' · ')[0] + '.webm')
-        await video.delete()
-      }
-    }
-  },
-})
+const capture = captureStudio(() => services, dir)
 capture('回执 · 已成段锁定人物音色与参考，成片可回看下载，仅确认后重做指定段', async ({ studio: page }) => {
   const { taskId, composition } = await prepareManualComposedTask(services, {
     name: '两段合成与重做',
@@ -223,6 +210,7 @@ capture('回执 · 已成段锁定人物音色与参考，成片可回看下载�
   await expect(page.getByTestId('jm-reference-locked')).toBeVisible()
   await expect(page.getByTestId('narration-library-select')).toBeDisabled()
   await expect(page.getByTestId('narration-wardrobe')).toBeDisabled()
+  await expect(page.getByRole('button', { name: '管理人物与音色' })).toBeDisabled()
   await expect(page.getByTestId('jm-ref-person-input')).toBeDisabled()
   await page.getByTestId('segment-preview-button-0').click()
   await expect(page.getByTestId('segment-preview-player-0')).toBeVisible()
@@ -254,6 +242,15 @@ capture('回执 · 已成段锁定人物音色与参考，成片可回看下载�
 capture('带看 · 场景带看规划、分段编辑与任务切换隔离', async ({ studio: page }) => {
   await openNarrationPage(page, services, true)
   const id = await createTourWithOutfits(page)
+  const selected = page.getByTestId('narration-task-item').and(page.locator('[aria-current="true"]'))
+  await expect(selected).toBeVisible()
+  await selected.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: dir + '/tour-list.png' })
+  const title = selected.getByText('JM-008 合成参考带看任务', { exact: true })
+  await expect(title).toBeVisible()
+  expect(
+    await title.evaluate((node) => node.clientWidth / parseFloat(getComputedStyle(node).fontSize)),
+  ).toBeGreaterThanOrEqual(5)
   await page.getByTestId('tour-settings-panel').scrollIntoViewIfNeeded()
   await page.screenshot({ path: dir + '/tour.png' })
   const segment = page.getByTestId('narration-segment-text-0')
@@ -314,6 +311,7 @@ capture('制作台 · 公共入口按项目打开，折叠与调整宽度不丢�
   const handle = page.getByRole('separator', { name: '调整任务侧栏宽度' })
   await handle.focus()
   const start = Number(await handle.getAttribute('aria-valuenow'))
+  await dragAndCancel(page, handle, start, dir)
   await handle.press('ArrowRight')
   await expect(handle).toHaveAttribute('aria-valuenow', String(start + 10))
   await handle.press('ArrowLeft')
@@ -324,4 +322,89 @@ capture('制作台 · 公共入口按项目打开，折叠与调整宽度不丢�
   await page.getByRole('button', { name: '展开任务侧栏' }).click()
   await expect(second).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('jm-preview-line')).toHaveText('沿着山脊，望见远方的海。')
+})
+
+capture('人物音色 · 按项目创建、上传、预览、默认、改名与回收恢复', async ({ studio: page }) => {
+  await openNarrationPage(page, services, true)
+  const trigger = page.getByRole('button', { name: '管理人物与音色' })
+  await trigger.click()
+  const library = page.getByRole('dialog', { name: '人物与音色素材库' })
+  await library.getByLabel('新素材名称').fill('浅海旁白')
+  await expect(library.getByLabel('允许发送给授权模型')).not.toBeChecked()
+  await library.getByLabel('允许发送给授权模型').check()
+  await library.getByRole('button', { name: '创建素材' }).click()
+  await expect(library.getByLabel('管理素材')).toHaveValue(/.+/u)
+  const video = syntheticClip({ color: 'blue', seconds: 4 })
+  for (const role of ['人物', '音色']) {
+    await library
+      .getByLabel(role + '文件')
+      .setInputFiles({ name: role + '.mp4', mimeType: 'video/mp4', buffer: video })
+    await library.getByRole('button', { name: '上传' + role }).click()
+    await expect(library.getByRole('button', { name: '预览' + role })).toBeEnabled()
+  }
+  await library.getByRole('button', { name: '预览人物' }).click()
+  await expect(library.locator('video')).toBeVisible()
+  await expect
+    .poll(() =>
+      library
+        .locator('video')
+        .evaluate((video) => (video instanceof HTMLVideoElement ? video.videoWidth : 0)),
+    )
+    .toBeGreaterThan(0)
+  await page.screenshot({ path: dir + '/library.png' })
+  await library.getByRole('button', { name: '设为默认' }).click()
+  await expect(library.getByRole('button', { name: '取消默认' })).toBeEnabled()
+  await library.getByLabel('修改名称').fill('浅海旁白二版')
+  await library.getByRole('button', { name: '保存名称' }).click()
+  await expect(library.getByLabel('管理素材').locator('option:checked')).toContainText('浅海旁白二版')
+  await library.getByRole('button', { name: '移入素材回收站' }).click()
+  await library.getByRole('button', { name: '确认移入' }).click()
+  await library.getByRole('button', { name: '恢复 浅海旁白二版' }).click()
+  await expect(library.getByLabel('管理素材').locator('option:checked')).toContainText('浅海旁白二版')
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await expect(page.getByTestId('narration-task-version')).toHaveText('未保存')
+})
+
+test('切走后旧参考预览的迟到拒绝不污染新草稿', async ({ page }) => {
+  const blocked = await open(page)
+  await createTourWithOutfits(page)
+  await uploadReference(page, 'product', {
+    name: 'product.png',
+    mimeType: 'image/png',
+    buffer: syntheticPng(400, 400, [200, 100, 40]),
+  })
+  await expect(page.getByTestId('jm-ref-product-status')).toHaveText('已绑定 r1')
+  const path = '**/references/product/read-grants'
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(path, async (route) => {
+    await gate
+    await route.fulfill({ status: 403, json: { code: 'DENIED', message: '旧任务预览授权失效' } })
+  })
+  await Promise.all([page.waitForRequest(path), page.getByTestId('jm-ref-product-preview').click()])
+  await page.getByTestId('narration-task-new').click()
+  await expect(page.getByTestId('narration-task-version')).toHaveText('未保存')
+  const notice = page.getByTestId('narration-notice')
+  await expect(notice).toHaveCount(0)
+  const pending = page.waitForResponse(path)
+  release()
+  const denied = await pending
+  expect(denied.status()).toBe(403)
+  await denied.finished()
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+  await expect(notice).toHaveCount(0)
+  await expect(page.getByTestId('jm-ref-product-preview-media')).toHaveCount(0)
+  expect(blocked).toEqual([])
+})
+
+test('素材库上传过期、撤权或登记错库时不重投、不泄露、不显示成功', async ({ page }) => {
+  const blocked = await open(page)
+  await verifyLibraryFailures(page)
+  await page.screenshot({ path: dir + '/upload-denied.png' })
+  expect(blocked).toEqual([])
 })

@@ -42,6 +42,7 @@ export type ReferenceStorage = {
   reconfirmError: string | null
   setReconfirmError: Dispatch<SetStateAction<string | null>>
   refreshNonce: number
+  previewEpoch: RefObject<number>
   previousTaskId: RefObject<string | null>
   refresh: () => void
 }
@@ -59,6 +60,7 @@ export function useReferenceStorage(): ReferenceStorage {
   const [copyError, setCopyError] = useState<string | null>(null)
   const [reconfirmError, setReconfirmError] = useState<string | null>(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
+  const previewEpoch = useRef(0)
   const previousTaskId = useRef<string | null>(null)
   const refresh = useCallback(() => setRefreshNonce((value) => value + 1), [])
   return {
@@ -85,6 +87,7 @@ export function useReferenceStorage(): ReferenceStorage {
     reconfirmError,
     setReconfirmError,
     refreshNonce,
+    previewEpoch,
     previousTaskId,
     refresh,
   }

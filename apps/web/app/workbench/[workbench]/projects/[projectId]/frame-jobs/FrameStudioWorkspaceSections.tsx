@@ -52,6 +52,7 @@ function StudioSourceSection({ view }: { view: StudioWorkspaceView }) {
   const { parts, derived, core, flow } = view
   return (
     <SourcePanel
+      canWrite={view.canWrite}
       assets={parts.source.assets}
       selectedAssetId={parts.source.selectedAssetId}
       onSelectAsset={parts.source.setSelectedAssetId}

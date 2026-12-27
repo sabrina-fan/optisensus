@@ -1,27 +1,95 @@
 import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { deriveFrameTable } from '../../../../../../lib/frame-studio-frame-table.ts'
 import type { StudioProbe } from '../../../../../../lib/frame-studio-api.ts'
-import type { FrameMapping, FrameMediaTime } from '../../../../../../lib/frame-studio-rational.ts'
+import type { FrameObservation } from './frame-studio-workspace-model.ts'
+import {
+  reconstructPtsFromMediaTime,
+  type FrameMapping,
+  type FrameMediaTime,
+} from '../../../../../../lib/frame-studio-rational.ts'
 import styles from './viewport.module.css'
 
 export type FrameControls = {
+  observation: FrameObservation | null
   probe: StudioProbe | null
   mapping: FrameMapping | null
   busy: boolean
   onFrame: (point: FrameMediaTime) => void
 }
 
-function FrameSteps({ probe, mapping, busy, onFrame }: FrameControls) {
+function FrameScrubber({
+  index,
+  last,
+  busy,
+  step,
+}: {
+  index: number
+  last: number
+  busy: boolean
+  step: (to: number) => void
+}) {
+  const [pending, setPending] = useState<number | null>(null)
+  function cancel() {
+    setPending(null)
+  }
+  return (
+    <input
+      type="range"
+      aria-label="取帧时间轴"
+      min={0}
+      max={last}
+      value={pending ?? index}
+      aria-valuetext={'帧 ' + (pending ?? index)}
+      aria-disabled={busy}
+      onPointerDown={(event) => {
+        if (busy || event.button !== 0) return
+        event.currentTarget.setPointerCapture(event.pointerId)
+        setPending(index)
+      }}
+      onChange={(event) => {
+        if (busy) return
+        const value = event.currentTarget.valueAsNumber
+        if (pending === null) step(value)
+        else setPending(value)
+      }}
+      onPointerUp={(event) => {
+        const value = event.currentTarget.valueAsNumber
+        if (!busy && pending !== null && value !== index) step(value)
+        cancel()
+      }}
+      onPointerCancel={cancel}
+      onLostPointerCapture={cancel}
+      onBlur={cancel}
+    />
+  )
+}
+
+// 只移动阅读位置。附图仍须由定位接口及浏览器共同核对。
+function observedIndex(observation: FrameObservation | null, mapping: FrameMapping, firstPts: number) {
+  if (!observation) return undefined
+  const current = reconstructPtsFromMediaTime(observation.mediaTime, mapping)
+  if (!current.ok) return undefined
+  const start = reconstructPtsFromMediaTime(observation.firstMediaTime ?? 0, mapping)
+  if (firstPts !== 0 && observation.firstMediaTime === null) return undefined
+  if (!start.ok || (start.pts !== 0 && start.pts !== firstPts)) return undefined
+  const span = mapping.frameEndPts - mapping.frameStartPts
+  const index = (current.pts - start.pts) / span
+  return Number.isSafeInteger(index) ? index : undefined
+}
+
+function FrameSteps({ probe, mapping, busy, onFrame, observation }: FrameControls) {
   const table = useMemo(() => (probe ? deriveFrameTable(probe) : undefined), [probe])
   if (!table || !mapping) return null
   const { timeBaseNumerator, timeBaseDenominator, frames } = table
-  const index = mapping.frameIndex
+  const observed = observedIndex(observation, mapping, table.firstPts)
+  const index = observed !== undefined && frames[observed] ? observed : mapping.frameIndex
   function step(to: number) {
     const frame = frames[to]
     if (frame) onFrame({ pts: frame.startPts, timeBaseNumerator, timeBaseDenominator })
   }
   return (
     <div className={styles.row}>
+      <FrameScrubber index={index} last={frames.length - 1} busy={busy} step={step} />
       <button type="button" disabled={busy || index === 0} onClick={() => step(index - 1)}>
         上一帧
       </button>

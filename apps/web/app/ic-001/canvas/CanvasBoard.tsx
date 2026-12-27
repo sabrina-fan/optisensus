@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { ThemeToggle } from '@optisensus/ui'
+import { useEffect, useRef, useState } from 'react'
+import { BoardAssistant } from './BoardAssistant.tsx'
 import { screenToWorld, zoomViewportAt } from '../../ic-002/canvas-lab/viewport.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
@@ -16,9 +16,11 @@ import styles from './Board.module.css'
 type Props = { canvas: CanvasProject; state: CanvasWorkspaceController }
 type Gestures = ReturnType<typeof useGestures>
 function Zoom({ b }: { b: Board }) {
-  const size = b.size()
-  const zoom = (factor: number) =>
+  const fit = useFit(b)
+  const zoom = (factor: number) => {
+    const size = b.size()
     b.setView((v) => zoomViewportAt(v, { x: size.x / 2, y: size.y / 2 }, v.k * factor))
+  }
   return (
     <div className={styles.zoom}>
       <span>
@@ -31,7 +33,7 @@ function Zoom({ b }: { b: Board }) {
       <button type="button" aria-label="放大画布" onClick={() => zoom(1.25)}>
         +
       </button>
-      <button onClick={() => b.setView(frame(b.current.nodes, size))}>适应</button>
+      <button onClick={fit}>适应</button>
     </div>
   )
 }
@@ -73,9 +75,10 @@ function Rail({ b, g }: { b: Board; g: Gestures }) {
     </>
   )
 }
-function Menu({ b, g }: { b: Board; g: Gestures }) {
+function Menu({ b, g, edit }: { b: Board; g: Gestures; edit: (id: string) => void }) {
   if (!g.menu) return null
   const point = screenToWorld(b.view, g.menu)
+  const node = b.current.nodes.find((n) => n.id === g.menu?.node)
   return (
     <div
       data-panel
@@ -85,7 +88,44 @@ function Menu({ b, g }: { b: Board; g: Gestures }) {
         top: Math.max(5, Math.min(g.menu.y, b.size().y - 365)),
       }}
     >
-      <Creator b={b} point={point} close={g.cancel} />
+      {node ? (
+        <div className={styles.palette} role="group" aria-label="节点操作">
+          <button
+            onClick={() => {
+              g.cancel()
+              edit(node.id)
+            }}
+          >
+            节点属性
+          </button>
+          <button
+            disabled={b.locked}
+            onClick={() => {
+              g.cancel()
+              const copy = {
+                ...node,
+                id: crypto.randomUUID(),
+                position: { x: node.position.x + 40, y: node.position.y + 40 },
+                title: node.title.slice(0, 1995) + ' · 副本',
+              }
+              b.commit({ ...b.current, nodes: [...b.current.nodes, copy], selection: [copy.id] })
+            }}
+          >
+            复制节点
+          </button>
+          <button
+            disabled={b.locked}
+            onClick={() => {
+              g.cancel()
+              b.remove()
+            }}
+          >
+            {node.type === 'group' ? '解散分组' : '删除节点'}
+          </button>
+        </div>
+      ) : (
+        <Creator b={b} point={point} close={g.cancel} />
+      )}
       <button onClick={g.cancel}>取消</button>
     </div>
   )
@@ -135,12 +175,7 @@ function Surface({ b, edit }: { b: Board; edit: (id: string) => void }) {
       onKeyDown={g.key}
       onKeyUp={g.release}
       onBlur={g.release}
-      onContextMenu={(e) => {
-        e.preventDefault()
-        const n = e.target instanceof Element && e.target.closest<HTMLElement>('[data-node]')
-        if (n && n.dataset.node) edit(n.dataset.node)
-        else g.setMenu(point(e))
-      }}
+      onContextMenu={contextMenu(b, g)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
@@ -167,47 +202,53 @@ function Surface({ b, edit }: { b: Board; edit: (id: string) => void }) {
       )}
       <Rail b={b} g={g} />
       <Zoom b={b} />
-      <Menu b={b} g={g} />
+      <Menu b={b} g={g} edit={edit} />
     </div>
   )
 }
 
 function Bar({ b, state, canvas }: { b: Board } & Props) {
-  const [links, show] = useState(false)
-  const workspace = state.collection.workspaceId
+  const { links, assistant, tools, trigger, show, open, dismiss } = usePanels()
   return (
     <>
       <div className={styles.bar}>
-        <button onClick={() => document.getElementById('canvas-library')?.scrollIntoView()}>画布库</button>
+        <button
+          disabled={state.canWrite && b.dirty}
+          title={state.canWrite && b.dirty ? '请先保存画布' : undefined}
+          onClick={() => document.getElementById('canvas-library')?.scrollIntoView()}
+        >
+          画布库
+        </button>
         <strong>{canvas.name}</strong>
-        <button aria-expanded={links} onClick={() => show(!links)}>
+        <button
+          ref={tools}
+          aria-expanded={links}
+          onClick={() => {
+            show(!links)
+            open(false)
+          }}
+        >
           创作工具
         </button>
-        <a
-          href={'/ic-010/assistant-lab?workspaceId=' + encodeURIComponent(workspace)}
-          onClick={() => sessionStorage.setItem('ica-canvas:' + workspace, canvas.id)}
+        <button
+          ref={trigger}
+          aria-expanded={assistant}
+          data-testid="canvas-assistant-link"
+          onClick={() => {
+            open(!assistant)
+            show(false)
+          }}
         >
           画布助手
-        </a>
-        <button onClick={() => document.getElementById('canvas-project-tools')?.scrollIntoView()}>
+        </button>
+        <button
+          disabled={state.canWrite && b.dirty}
+          title={state.canWrite && b.dirty ? '请先保存画布' : undefined}
+          onClick={() => document.getElementById('canvas-project-tools')?.scrollIntoView()}
+        >
           节点工具
         </button>
-        <select
-          aria-label="画布背景"
-          data-testid="board-background"
-          disabled={b.locked}
-          value={b.background}
-          onChange={(e) =>
-            b.setBackground(
-              e.target.value === 'blank' ? 'blank' : e.target.value === 'dots' ? 'dots' : 'lines',
-            )
-          }
-        >
-          <option value="dots">点阵</option>
-          <option value="lines">网格</option>
-          <option value="blank">纯色</option>
-        </select>
-        <ThemeToggle />
+        <Background b={b} />
         <button
           className={styles.primary}
           disabled={b.locked || !b.dirty}
@@ -217,6 +258,7 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
         </button>
       </div>
       {links && <CreativeLinks state={state} />}
+      {assistant && <BoardAssistant state={state} canvas={canvas} dirty={b.dirty} close={dismiss} />}
     </>
   )
 }
@@ -225,7 +267,7 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
   const b = useBoard(canvas.document, !state.canWrite || state.busy !== null)
   const [id, edit] = useState('')
   const node = b.current.nodes.find((n) => n.id === id)
-  const { dirty } = b
+  const dirty = state.canWrite && b.dirty
   useEffect(() => {
     changed(dirty)
     if (!dirty) return
@@ -235,12 +277,18 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty, changed])
+  function shortcut(e: React.KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      if (dirty && !b.locked && !node) void state.editor.saveBoard(b.snapshot)
+    }
+  }
   const status = state.collection.actionState
   return (
-    <section className={styles.board}>
+    <section className={styles.board} onKeyDown={shortcut}>
       <Bar b={b} state={state} canvas={canvas} />
       <Surface b={b} edit={edit} />
-      <footer role="status">
+      <footer role="status" data-testid="board-status">
         {state.canWrite ? (dirty ? '有未保存的修改' : '已保存') : '只读'} · v{canvas.version}　
         {status.state === 'error'
           ? status.message
@@ -249,4 +297,87 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
       {node && <BoardInspector node={node} b={b} close={() => edit('')} />}
     </section>
   )
+}
+
+function usePanels() {
+  const [links, show] = useState(false)
+  const [assistant, open] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const tools = useRef<HTMLButtonElement>(null)
+  function dismiss() {
+    if (assistant) trigger.current?.focus()
+    if (links) tools.current?.focus()
+    open(false)
+    show(false)
+  }
+  useEffect(() => {
+    if (!assistant && !links) return
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dismiss()
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  })
+
+  return { links, assistant, tools, trigger, show, open, dismiss }
+}
+
+function Background({ b }: { b: Board }) {
+  return (
+    <select
+      aria-label="画布背景"
+      data-testid="board-background"
+      disabled={b.locked}
+      value={b.background}
+      onChange={(e) =>
+        b.setBackground(e.target.value === 'blank' ? 'blank' : e.target.value === 'dots' ? 'dots' : 'lines')
+      }
+    >
+      <option value="dots">点阵</option>
+      <option value="lines">网格</option>
+      <option value="blank">纯色</option>
+    </select>
+  )
+}
+
+function contextMenu(b: Board, g: Gestures) {
+  return (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.currentTarget.focus({ preventScroll: true })
+    g.cancel()
+    const node = e.target instanceof Element && e.target.closest<HTMLElement>('[data-node]')?.dataset.node
+    if (node) b.select([node])
+    g.setMenu(node ? { ...point(e), node } : point(e))
+  }
+}
+
+// Keep an explicit fit active across reflows until a manual pan or zoom changes the view.
+function useFit({ current, surface, setView }: Board) {
+  const fitView = useRef<Board['view'] | null>(null)
+  const { nodes } = current
+  const latest = useRef(nodes)
+  useEffect(() => {
+    latest.current = nodes
+  }, [nodes])
+  function fit() {
+    const el = surface.current
+    if (!el) return
+    const next = frame(nodes, { x: el.clientWidth, y: el.clientHeight })
+    fitView.current = next
+    setView(next)
+  }
+  useEffect(() => {
+    const el = surface.current
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      const prior = fitView.current
+      if (!prior) return
+      const next = frame(latest.current, { x: el.clientWidth, y: el.clientHeight })
+      fitView.current = next
+      setView((view) => (view === prior ? next : view))
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [setView, surface])
+  return fit
 }

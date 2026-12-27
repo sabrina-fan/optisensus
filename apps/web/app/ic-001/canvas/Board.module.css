@@ -68,7 +68,7 @@
   position: relative;
   height: calc(100svh - 96px);
   min-height: 500px;
-  overflow: hidden;
+  overflow: clip;
   touch-action: none;
   user-select: none;
   background-color: var(--os-color-bg);
@@ -202,6 +202,7 @@
   padding: 0;
 }
 .port:before {
+  transform: translateX(var(--port-shift)) scale(var(--port-scale));
   content: '';
   height: 13px;
   width: 13px;
@@ -419,5 +420,106 @@
     transition:
       background-color var(--os-motion-fast, 130ms),
       box-shadow var(--os-motion-fast, 130ms);
+  }
+}
+.surface {
+  height: calc(100svh - var(--os-topbar-height) - 100px);
+}
+@media (max-width: 800px) {
+  .surface {
+    height: calc(100svh - var(--os-topbar-height) - 176px);
+  }
+}
+.assistant {
+  position: absolute;
+  right: 8px;
+  top: 64px;
+  z-index: 4;
+  max-width: calc(100% - 16px);
+  box-shadow: var(--lift);
+  border-radius: 16px;
+}
+.assistant > section {
+  max-height: calc(100svh - 165px);
+}
+.assistant :is(section, fieldset, div, select, input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.assistant :is(section, fieldset, article, textarea, select, input, pre) {
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  border-color: var(--os-color-border);
+}
+.assistant :is(p, h2, h3, span, label, summary, li) {
+  color: var(--os-color-text);
+}
+.assistant button {
+  white-space: normal;
+  border: var(--line);
+}
+@media (max-width: 800px) {
+  .assistant {
+    top: 104px;
+  }
+}
+.palette button[data-kind]::before {
+  display: inline-grid;
+  place-items: center;
+  background: var(--chip);
+  color: white;
+  border-radius: 5px;
+  width: 19px;
+  height: 19px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  content: attr(data-icon);
+}
+.palette [data-kind='text'] {
+  --chip: #a15602;
+}
+.palette [data-kind='image'] {
+  --chip: #b03e25;
+}
+.palette [data-kind='video'] {
+  --chip: #aa275d;
+}
+.palette [data-kind='audio'] {
+  --chip: #006d65;
+}
+.palette [data-kind='panorama'] {
+  --chip: #4255ad;
+}
+.palette [data-kind='director'] {
+  --chip: #176d47;
+}
+.palette [data-kind='config'] {
+  --chip: #764786;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .menu,
+  .links,
+  .dialog[open],
+  .assistant,
+  .hover:focus-within {
+    animation: reveal var(--os-motion-normal, 180ms) var(--os-ease, ease-out);
+  }
+  .node:is(:hover, :focus-within) .hover {
+    animation: reveal var(--os-motion-fast, 120ms) ease-out;
+  }
+  .board button:active:not(:disabled) {
+    box-shadow: inset 0 0 0 2px var(--os-color-border-strong);
   }
 }

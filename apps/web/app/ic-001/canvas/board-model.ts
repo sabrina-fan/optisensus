@@ -17,7 +17,7 @@ export type Point = CanvasNode['position']
 export type View = CanvasDocument['viewport']
 export type Graph = Pick<CanvasDocument, 'nodes' | 'edges'>
 export type Snapshot = Graph & { selection: string[] }
-export const id = () => crypto.randomUUID()
+const id = () => crypto.randomUUID()
 export function createNode(type: Kind, position: Point): CanvasNode {
   return {
     id: id(),
@@ -81,11 +81,18 @@ export function movement(nodes: CanvasNode[], selected: string[]) {
 export function frame(nodes: CanvasNode[], size: Point): View {
   if (!nodes.length) return { x: 0, y: 0, k: 1 }
   const b = bounds(nodes)
+  // Keep the leftmost input outside the controls, including its pointer target at 150%.
+  const left = size.x <= 800 ? 82 : 100
+  const right = 36
   const k = Math.max(
     0.05,
-    Math.min(1.5, (size.x - 126) / (b.right - b.left), (size.y - 152) / (b.bottom - b.top)),
+    Math.min(1.5, (size.x - left - right) / (b.right - b.left), (size.y - 152) / (b.bottom - b.top)),
   )
-  return { x: (size.x - k * (b.left + b.right)) / 2, y: (size.y - k * (b.top + b.bottom)) / 2, k }
+  return {
+    x: (size.x + left - right - k * (b.left + b.right)) / 2,
+    y: (size.y - k * (b.top + b.bottom)) / 2,
+    k,
+  }
 }
 export function freePoint(nodes: CanvasNode[], view: View, size: Point) {
   const start = screenToWorld(view, { x: Math.min(100, size.x * 0.22), y: 96 })

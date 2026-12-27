@@ -163,6 +163,7 @@ export function BoardInspector({ node, b, close }: { node: CanvasNode; b: Board;
           e.preventDefault()
           b.patch(updated(node, new FormData(e.currentTarget), view))
           dialog.current?.close()
+          close()
         }}
       >
         <header>

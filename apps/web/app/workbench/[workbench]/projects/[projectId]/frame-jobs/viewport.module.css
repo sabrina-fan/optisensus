@@ -59,3 +59,31 @@
   outline: 3px solid var(--os-color-focus);
   outline-offset: 2px;
 }
+.row input[type='range'] {
+  flex-basis: 100%;
+  width: 100%;
+  margin: 0;
+  height: 1.75rem;
+  cursor: ew-resize;
+  accent-color: var(--os-color-accent);
+}
+.row button:not(:disabled):hover {
+  border-color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row button {
+    transition: background-color var(--os-motion-fast) var(--os-ease);
+  }
+  .viewport[data-expanded='true'] .row {
+    animation: controls-in var(--os-motion-fast) var(--os-ease);
+  }
+  @keyframes controls-in {
+    from {
+      opacity: 0.5;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

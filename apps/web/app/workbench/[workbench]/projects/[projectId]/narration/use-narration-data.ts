@@ -8,6 +8,7 @@ import {
 import { fetchNarrationTaskTrash } from '../../../../../../lib/narration-recycle-client.ts'
 import type {
   JmLibrary,
+  JmLibraries,
   JmModels,
   JmTaskSummary,
   JmTaskTrashEntry,
@@ -16,6 +17,7 @@ import type {
 export type NarrationDataState = {
   models: JmModels | null
   libraries: JmLibrary[]
+  defaultLibraryId: string | null
   tasks: JmTaskSummary[]
   trash: JmTaskTrashEntry[]
   loading: boolean
@@ -30,6 +32,7 @@ export type NarrationDataState = {
 type NarrationDataSnapshot = {
   models: JmModels
   libraries: JmLibrary[]
+  defaultLibraryId: string | null
   tasks: JmTaskSummary[]
   trash: JmTaskTrashEntry[]
 }
@@ -41,12 +44,12 @@ async function loadNarrationData(workspaceId: string, projectId: string): Promis
     fetchNarrationTasks(workspaceId, projectId),
     fetchNarrationTaskTrash(workspaceId, projectId),
   ])
-  return { models, libraries: libraryData.libraries, tasks, trash }
+  return { models, ...libraryData, tasks, trash }
 }
 
 export function useNarrationData(workspaceId: string, projectId: string): NarrationDataState {
   const [models, setModels] = useState<JmModels | null>(null)
-  const [libraries, setLibraries] = useState<JmLibrary[]>([])
+  const [libraryData, setLibraries] = useState<JmLibraries>({ libraries: [], defaultLibraryId: null })
   const [tasks, setTasks] = useState<JmTaskSummary[]>([])
   const [trash, setTrash] = useState<JmTaskTrashEntry[]>([])
   const [attempt, setAttempt] = useState(0)
@@ -55,7 +58,7 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
   const { modelSequence, reloadModels } = useModelReload(workspaceId, setModels)
   const reloadLibraries = useCallback(async (): Promise<void> => {
     const data = await fetchNarrationLibraries(workspaceId)
-    setLibraries(data.libraries)
+    setLibraries(data)
   }, [workspaceId])
   const reloadTasks = useCallback(async (): Promise<void> => {
     setTasks(await fetchNarrationTasks(workspaceId, projectId))
@@ -73,7 +76,7 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
         const snapshot = await loadNarrationData(workspaceId, projectId)
         if (cancelled) return
         if (request === modelSequence.current) setModels(snapshot.models)
-        setLibraries(snapshot.libraries)
+        setLibraries({ libraries: snapshot.libraries, defaultLibraryId: snapshot.defaultLibraryId })
         setTasks(snapshot.tasks)
         setTrash(snapshot.trash)
       } catch (caught) {
@@ -90,7 +93,7 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
   return {
     retry: () => setAttempt((value) => value + 1),
     models,
-    libraries,
+    ...libraryData,
     tasks,
     trash,
     loading,

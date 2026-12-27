@@ -15,7 +15,7 @@ import type {
   EditorRevisionDetail,
   EditorSummarySubtitle,
 } from '../../../../../../lib/editor-types.ts'
-import { EditorTimeline, type TimelineTools } from './EditorTimeline.tsx'
+import { TimelineAssets, EditorTimeline, type TimelineTools } from './EditorTimeline.tsx'
 import { EditorPreviewStage } from './EditorPreviewStage.tsx'
 import { useEditorGrants } from './use-editor-grants.ts'
 import { useEditorPreview } from './use-editor-preview.ts'
@@ -230,40 +230,43 @@ export function EditorPreviewPanel({
   const preview = useEditorPreview(assetsBase, detail, canWrite)
   const grants = useEditorGrants(assetsBase, detail)
   return (
-    <section className={styles.panel} data-testid="editor-preview-panel">
-      <PreviewHeader
-        detail={detail}
-        latestRevision={latestRevision}
-        busy={busy}
-        onViewLatest={onViewLatest}
-      />
-      <div className={styles.previewStatus} data-testid="editor-preview-status" data-state={preview.status}>
-        <span>预览代理：{preview.status}</span>
-        <button
-          type="button"
-          className="os-button os-button--ghost"
-          disabled={!canWrite || preview.busy}
-          data-testid="editor-preview-ensure"
-          onClick={preview.ensure}
-        >
-          {preview.busy ? '生成中…' : '生成或复用预览代理'}
-        </button>
-      </div>
-      <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
-      <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
-      <EditorTimeline key={detail.revision} detail={detail} preview={preview} tools={tools} />
-      <PreviewWarnings warnings={preview.warnings} />
-      <div className={styles.previewColumns}>
-        <div className={styles.column}>
-          <AudioAndSource detail={detail} />
+    <>
+      <TimelineAssets tools={tools} detail={detail} preview={preview} />
+      <section className={styles.panel} data-testid="editor-preview-panel">
+        <PreviewHeader
+          detail={detail}
+          latestRevision={latestRevision}
+          busy={busy}
+          onViewLatest={onViewLatest}
+        />
+        <div className={styles.previewStatus} data-testid="editor-preview-status" data-state={preview.status}>
+          <span>预览代理：{preview.status}</span>
+          <button
+            type="button"
+            className="os-button os-button--ghost"
+            disabled={!canWrite || preview.busy}
+            data-testid="editor-preview-ensure"
+            onClick={preview.ensure}
+          >
+            {preview.busy ? '生成中…' : '生成或复用预览代理'}
+          </button>
         </div>
-        <div className={styles.column}>
-          <SegmentList preview={detail.preview} />
+        <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
+        <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
+        <EditorTimeline key={detail.revision} detail={detail} preview={preview} tools={tools} />
+        <PreviewWarnings warnings={preview.warnings} />
+        <div className={styles.previewColumns}>
+          <div className={styles.column}>
+            <AudioAndSource detail={detail} />
+          </div>
+          <div className={styles.column}>
+            <SegmentList preview={detail.preview} />
+          </div>
         </div>
-      </div>
-      <PausePreview preview={detail.preview} />
-      <SubtitlePositionList subtitles={detail.preview.subtitles} />
-    </section>
+        <PausePreview preview={detail.preview} />
+        <SubtitlePositionList subtitles={detail.preview.subtitles} />
+      </section>
+    </>
   )
 }
 

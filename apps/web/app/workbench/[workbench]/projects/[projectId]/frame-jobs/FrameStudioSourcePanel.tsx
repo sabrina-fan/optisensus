@@ -17,6 +17,7 @@ import {
 } from './frame-studio-workspace-model.ts'
 
 export type SourcePanelProps = {
+  canWrite: boolean
   assets: readonly StudioAsset[]
   selectedAssetId: string
   onSelectAsset: (assetId: string) => void
@@ -298,7 +299,7 @@ export function SourcePanel(props: SourcePanelProps) {
         pendingUpload={props.pendingUpload}
         onResumeUpload={props.onResumeUpload}
         uploadFlow={props.uploadFlow}
-        busy={props.busy}
+        busy={props.busy || !props.canWrite}
       />
       <ReadinessBox
         view={view}

@@ -144,7 +144,7 @@ export function StudioIdeasPanel(props: IdeasProps) {
     })
   }
   return (
-    <section className={styles.panel} data-testid="book-studio-ideas-panel">
+    <section className={styles.panel} id="ideas" tabIndex={-1} data-testid="book-studio-ideas-panel">
       <div className={styles.panelHead}>
         <div>
           <p className={styles.eyebrow}>按书页选稿</p>

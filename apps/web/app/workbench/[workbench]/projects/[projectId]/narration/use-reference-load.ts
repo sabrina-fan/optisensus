@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { fetchReferenceState } from '../../../../../../lib/jm-reference-client.ts'
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
@@ -29,11 +29,13 @@ export function useReferenceLoad(storage: ReferenceStorage, options: ReferenceLo
   const { workspaceId, projectId, currentTask } = options
   const taskId = currentTask?.id ?? null
   const taskVersion = currentTask?.version ?? 0
-  const { refreshNonce, previousTaskId, setLoading, setState, setError } = storage
+  const { refreshNonce, previewEpoch, previousTaskId, setLoading, setState, setError } = storage
+  const reset = useEffectEvent(() => resetReferenceStorage(storage))
   useEffect(() => {
+    previewEpoch.current += 1
     if (previousTaskId.current !== taskId) {
       previousTaskId.current = taskId
-      resetReferenceStorage(storage)
+      reset()
     }
     if (!taskId) {
       setLoading(false)
@@ -56,5 +58,16 @@ export function useReferenceLoad(storage: ReferenceStorage, options: ReferenceLo
     return () => {
       cancelled = true
     }
-  }, [projectId, refreshNonce, taskId, taskVersion, workspaceId])
+  }, [
+    projectId,
+    refreshNonce,
+    taskId,
+    taskVersion,
+    workspaceId,
+    previewEpoch,
+    previousTaskId,
+    setLoading,
+    setState,
+    setError,
+  ])
 }

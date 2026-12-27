@@ -1,3 +1,4 @@
+import { StateView } from '@optisensus/ui'
 import { CanvasDirectors } from '../../ic-005/director-lab/CanvasDirectors.tsx'
 import { CanvasMaskPanel } from './CanvasMaskPanel.tsx'
 import { CanvasNodeGeneration } from './canvas-node-generation.tsx'
@@ -251,7 +252,7 @@ export function CanvasDetailArea(props: {
   if (detailLoading) {
     return (
       <section className={styles.panel} data-testid="canvas-detail-loading">
-        正在打开画布…
+        <StateView kind="loading" title="正在打开画布…" />
       </section>
     )
   }
