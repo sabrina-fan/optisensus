@@ -8,7 +8,7 @@ import { runSandboxCommand } from '../src/render/process.ts'
 import { createSandboxJob } from '../src/render/sandbox-runtime.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../src/render/scratch.ts'
 import { resolveRenderWorkerConfig } from '../src/render/worker-config.ts'
-import { ensureWorkerStateDir, workerStateDir } from '../src/render/worker-ledger.ts'
+import { ensureWorkerStateDir, workerStateDir } from '../src/render/worker-state.ts'
 import { validateWorkerRequest } from '../src/render/worker-validation.ts'
 import { expectRenderError, expectRenderRejection } from './support/render-fixtures.mts'
 import { cleanRuntimeEnv, withRuntimeEnv } from './support/render-runtime-support.mts'
@@ -79,6 +79,7 @@ function assertDockerConfinement(script: string, secret: string): void {
     /--user \d+:\d+/u,
     /--label optisensus\.render\.sandbox=1/u,
     /--label optisensus\.render\.job=[0-9a-f]+/u,
+    /--label optisensus\.render\.owner=[0-9a-f]{64}/u,
     /:\/work\/input:ro/u,
     /:\/work\/output:rw/u,
   ]) {

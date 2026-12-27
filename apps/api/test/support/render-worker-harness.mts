@@ -126,17 +126,25 @@ export async function withTempWorkRoot(fn: (workRoot: string) => Promise<void>):
   }
 }
 
-export function inspectFixture(id: string, containerName: string, jobId: string, createdMs: number): string {
+export function inspectFixture(
+  id: string,
+  containerName: string,
+  jobId: string,
+  createdMs: number,
+  options: { ownerScope: string; status?: string },
+): string {
+  const status = options.status ?? 'running'
   return JSON.stringify([
     {
       Id: id,
       Name: `/${containerName}`,
       Created: new Date(createdMs).toISOString(),
-      State: { Status: 'running' },
+      State: { Status: status },
       Config: {
         Labels: {
           'optisensus.render.sandbox': '1',
           'optisensus.render.job': jobId,
+          'optisensus.render.owner': options.ownerScope,
         },
       },
     },

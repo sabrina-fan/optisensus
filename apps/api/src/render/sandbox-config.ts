@@ -44,6 +44,14 @@ export const SANDBOX_LIMITS = {
 
 export const SANDBOX_CONTAINER_LABEL = 'optisensus.render.sandbox=1'
 export const SANDBOX_JOB_LABEL_PREFIX = 'optisensus.render.job='
+export const SANDBOX_OWNER_LABEL_KEY = 'optisensus.render.owner'
+export const SANDBOX_OWNER_LABEL_PREFIX = `${SANDBOX_OWNER_LABEL_KEY}=`
+
+const OWNER_SCOPE_PATTERN = /^[0-9a-f]{64}$/u
+
+export function isSandboxOwnerScope(value: unknown): value is string {
+  return typeof value === 'string' && OWNER_SCOPE_PATTERN.test(value)
+}
 
 export const CONTAINER_SANDBOX_ENV = {
   PATH: '/usr/bin:/bin',

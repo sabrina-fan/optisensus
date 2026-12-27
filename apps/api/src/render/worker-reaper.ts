@@ -32,8 +32,13 @@ function failedReport(): OrphanReapReport {
   return { ok: false, scanned: 0, removed: [], skipped: 0, errors: ['reap'] }
 }
 
-function reapWith(config: RenderWorkerConfig, sweep: LedgerSweep): Promise<OrphanReapReport> {
+function reapWith(
+  config: RenderWorkerConfig,
+  sweep: LedgerSweep,
+  ownerScope: string,
+): Promise<OrphanReapReport> {
   return reapOrphanSandboxContainers(config.sandbox, {
+    ownerScope,
     timeoutMs: REAP_TIMEOUT_MS,
     activeContainerNames: sweep.activeContainerNames,
     activeJobIds: sweep.activeJobIds,
@@ -42,14 +47,18 @@ function reapWith(config: RenderWorkerConfig, sweep: LedgerSweep): Promise<Orpha
   })
 }
 
-export function createWorkerReaper(config: RenderWorkerConfig, closing: () => boolean): WorkerReaper {
+export function createWorkerReaper(
+  config: RenderWorkerConfig,
+  closing: () => boolean,
+  ownerScope: string,
+): WorkerReaper {
   let reaping: Promise<OrphanReapReport> | undefined
   let pendingReap: LedgerSweep | undefined
 
   async function run(extra?: LedgerSweep): Promise<OrphanReapReport> {
     if (closing()) return { ok: true, scanned: 0, removed: [], skipped: 0, errors: [] }
-    const sweep = mergeSweeps(await sweepWorkerLedger(config.workRoot), extra)
-    return reapWith(config, sweep)
+    const sweep = mergeSweeps(await sweepWorkerLedger(config.workRoot, ownerScope), extra)
+    return reapWith(config, sweep, ownerScope)
   }
 
   function runSafe(extra?: LedgerSweep): void {
@@ -69,7 +78,7 @@ export function createWorkerReaper(config: RenderWorkerConfig, closing: () => bo
   }
 
   async function reapNow(): Promise<OrphanReapReport> {
-    return reapWith(config, await sweepWorkerLedger(config.workRoot))
+    return reapWith(config, await sweepWorkerLedger(config.workRoot, ownerScope), ownerScope)
   }
 
   function reapStale(sweep: LedgerSweep, active: { containerName: string; jobId: string }): void {

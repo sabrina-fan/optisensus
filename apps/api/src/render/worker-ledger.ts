@@ -1,13 +1,15 @@
 import { randomBytes } from 'node:crypto'
-import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { open, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { RenderError, renderFail } from './errors.ts'
+import { isSandboxOwnerScope } from './sandbox-config.ts'
+import { ensureWorkerStateDir, readWorkerOwnerScope, workerStateDir } from './worker-state.ts'
 
-const WORKER_STATE_DIR_NAME = '.render-worker'
 const LEDGER_FILE = 'ledger.json'
 const LOCK_FILE = 'ledger.lock'
-const LEDGER_VERSION = 1
+const LEDGER_VERSION = 2
+const LEGACY_LEDGER_VERSION = 1
 const LOCK_TTL_MS = 5_000
 const LOCK_WAIT_MS = 5_000
 const LOCK_RETRY_MS = 15
@@ -38,6 +40,7 @@ export type WorkerReservationRequest = {
 }
 
 type WorkerReservation = WorkerReservationRequest & {
+  ownerScope: string
   startedAt: number
   heartbeatAt: number
   expiresAt: number
@@ -52,6 +55,7 @@ export type LedgerSweep = {
 
 type LedgerFile = {
   version: number
+  scope: string
   reservations: Record<string, WorkerReservation>
 }
 
@@ -88,10 +92,6 @@ function isReservationStale(reservation: WorkerReservation, now: number): boolea
   return reservation.expiresAt <= now
 }
 
-export function workerStateDir(workRoot: string): string {
-  return join(workRoot, WORKER_STATE_DIR_NAME)
-}
-
 function workerLockPath(workRoot: string): string {
   return join(workerStateDir(workRoot), LOCK_FILE)
 }
@@ -100,62 +100,97 @@ function ledgerPath(workRoot: string): string {
   return join(workerStateDir(workRoot), LEDGER_FILE)
 }
 
-export async function ensureWorkerStateDir(workRoot: string): Promise<void> {
-  await mkdir(workerStateDir(workRoot), { recursive: true, mode: 0o700 })
+function scopeFail(detail: string): never {
+  return renderFail('RENDER_SANDBOX_UNAVAILABLE', '渲染工作进程 owner scope 状态无效', detail)
 }
 
-function parseLedger(raw: string): LedgerFile {
+function isPlainRecord(value: unknown): value is RawRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function corruptLedger(message: string, detail: string): never {
+  return renderFail('RENDER_SANDBOX_UNAVAILABLE', message, detail)
+}
+
+function isEmptyLegacyLedger(record: RawRecord): boolean {
+  const reservations = record.reservations
+  return (
+    record.version === LEGACY_LEDGER_VERSION &&
+    isPlainRecord(reservations) &&
+    Object.keys(reservations).length === 0
+  )
+}
+
+function parseReservation(value: unknown, expectedScope: string): WorkerReservation {
+  const entry = objectOf(value)
+  const owner = objectOf(entry.owner)
+  const ownerScope = stringOf(entry.ownerScope)
+  if (ownerScope !== expectedScope) {
+    corruptLedger('渲染工作进程状态 scope 不匹配', 'WORKER_STATE_CORRUPT')
+  }
+  return {
+    ownerScope,
+    owner: {
+      pid: numberOr(owner.pid, 0),
+      hostname: stringOf(owner.hostname),
+      instance: stringOf(owner.instance),
+    },
+    requestId: stringOf(entry.requestId),
+    jobId: stringOf(entry.jobId),
+    containerName: stringOf(entry.containerName),
+    kind: entry.kind === 'stream' ? 'stream' : 'command',
+    memoryBytes: numberOr(entry.memoryBytes, 0),
+    tmpfsBytes: numberOr(entry.tmpfsBytes, 0),
+    tempDiskBytes: numberOr(entry.tempDiskBytes, 0),
+    leaseMs: numberOr(entry.leaseMs, 0),
+    startedAt: numberOr(entry.startedAt, 0),
+    heartbeatAt: numberOr(entry.heartbeatAt, 0),
+    expiresAt: numberOr(entry.expiresAt, 0),
+  }
+}
+
+function parseLedger(raw: string, expectedScope: string): LedgerFile {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw) as unknown
   } catch {
-    return renderFail('RENDER_SANDBOX_UNAVAILABLE', '渲染工作进程状态文件损坏', 'WORKER_STATE_CORRUPT')
+    corruptLedger('渲染工作进程状态文件损坏', 'WORKER_STATE_CORRUPT')
   }
   const record = objectOf(parsed)
-  if (record.version !== LEDGER_VERSION) {
-    return renderFail('RENDER_SANDBOX_UNAVAILABLE', '渲染工作进程状态版本不兼容', 'WORKER_STATE_CORRUPT')
+  if (isEmptyLegacyLedger(record)) {
+    return { version: LEDGER_VERSION, scope: expectedScope, reservations: {} }
+  }
+  if (record.version !== LEDGER_VERSION || record.scope !== expectedScope) {
+    corruptLedger('渲染工作进程状态版本不兼容', 'WORKER_STATE_CORRUPT')
+  }
+  if (!isPlainRecord(record.reservations)) {
+    corruptLedger('渲染工作进程状态文件损坏', 'WORKER_STATE_CORRUPT')
   }
   const reservations: Record<string, WorkerReservation> = {}
-  for (const [key, value] of Object.entries(objectOf(record.reservations))) {
-    const entry = objectOf(value)
-    const owner = objectOf(entry.owner)
-    const reservation: WorkerReservation = {
-      owner: {
-        pid: numberOr(owner.pid, 0),
-        hostname: stringOf(owner.hostname),
-        instance: stringOf(owner.instance),
-      },
-      requestId: stringOf(entry.requestId),
-      jobId: stringOf(entry.jobId),
-      containerName: stringOf(entry.containerName),
-      kind: entry.kind === 'stream' ? 'stream' : 'command',
-      memoryBytes: numberOr(entry.memoryBytes, 0),
-      tmpfsBytes: numberOr(entry.tmpfsBytes, 0),
-      tempDiskBytes: numberOr(entry.tempDiskBytes, 0),
-      leaseMs: numberOr(entry.leaseMs, 0),
-      startedAt: numberOr(entry.startedAt, 0),
-      heartbeatAt: numberOr(entry.heartbeatAt, 0),
-      expiresAt: numberOr(entry.expiresAt, 0),
-    }
-    reservations[key] = reservation
+  for (const [key, value] of Object.entries(record.reservations)) {
+    reservations[key] = parseReservation(value, expectedScope)
   }
-  return { version: LEDGER_VERSION, reservations }
+  return { version: LEDGER_VERSION, scope: expectedScope, reservations }
 }
 
-async function readLedger(workRoot: string): Promise<LedgerFile> {
+async function readLedger(workRoot: string, ownerScope: string): Promise<LedgerFile> {
+  if (!isSandboxOwnerScope(ownerScope)) return scopeFail('WORKER_SCOPE_CORRUPT')
+  const persisted = await readWorkerOwnerScope(workRoot)
+  if (persisted !== ownerScope) return scopeFail('WORKER_SCOPE_CORRUPT')
   let raw: string
   try {
     raw = await readFile(ledgerPath(workRoot), 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
-      return { version: LEDGER_VERSION, reservations: {} }
+      return { version: LEDGER_VERSION, scope: ownerScope, reservations: {} }
     }
     return renderFail('RENDER_SANDBOX_UNAVAILABLE', '无法读取渲染工作进程状态', 'WORKER_STATE_IO')
   }
-  return parseLedger(raw)
+  return parseLedger(raw, ownerScope)
 }
 
 async function writeLedger(workRoot: string, ledger: LedgerFile): Promise<void> {
+  if (!isSandboxOwnerScope(ledger.scope)) return scopeFail('WORKER_SCOPE_CORRUPT')
   const target = ledgerPath(workRoot)
   const temp = `${target}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
   try {
@@ -279,9 +314,9 @@ function sweepFromLedger(ledger: LedgerFile, now: number): LedgerSweep {
   }
 }
 
-export async function sweepWorkerLedger(workRoot: string): Promise<LedgerSweep> {
+export async function sweepWorkerLedger(workRoot: string, ownerScope: string): Promise<LedgerSweep> {
   return withLedgerLock(workRoot, async () => {
-    const ledger = await readLedger(workRoot)
+    const ledger = await readLedger(workRoot, ownerScope)
     const sweep = sweepFromLedger(ledger, Date.now())
     if (sweep.staleContainerNames.size > 0 || sweep.staleJobIds.size > 0) {
       await writeLedger(workRoot, ledger)
@@ -316,7 +351,8 @@ export async function reserveWorkerSlot(
   request: WorkerReservationRequest,
 ): Promise<WorkerReservationOutcome> {
   return withLedgerLock(workRoot, async () => {
-    const ledger = await readLedger(workRoot)
+    const ownerScope = await readWorkerOwnerScope(workRoot)
+    const ledger = await readLedger(workRoot, ownerScope)
     const now = Date.now()
     const sweep = sweepFromLedger(ledger, now)
     const detail = capacityDetail(ledger, limits, request)
@@ -333,6 +369,7 @@ export async function reserveWorkerSlot(
     const reservationId = `${request.owner.instance}:${request.requestId}`
     ledger.reservations[reservationId] = {
       ...request,
+      ownerScope,
       startedAt: now,
       heartbeatAt: now,
       expiresAt: now + request.leaseMs,
@@ -344,7 +381,8 @@ export async function reserveWorkerSlot(
 
 export async function releaseWorkerReservation(workRoot: string, reservationId: string): Promise<void> {
   await withLedgerLock(workRoot, async () => {
-    const ledger = await readLedger(workRoot)
+    const ownerScope = await readWorkerOwnerScope(workRoot)
+    const ledger = await readLedger(workRoot, ownerScope)
     if (!(reservationId in ledger.reservations)) return
     delete ledger.reservations[reservationId]
     await writeLedger(workRoot, ledger)
@@ -357,7 +395,8 @@ export async function touchWorkerReservations(
   leaseMs: number,
 ): Promise<void> {
   await withLedgerLock(workRoot, async () => {
-    const ledger = await readLedger(workRoot)
+    const ownerScope = await readWorkerOwnerScope(workRoot)
+    const ledger = await readLedger(workRoot, ownerScope)
     const now = Date.now()
     let changed = false
     for (const [key, reservation] of Object.entries(ledger.reservations)) {

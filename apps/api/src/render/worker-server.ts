@@ -2,13 +2,8 @@ import { chmod, mkdir, unlink } from 'node:fs/promises'
 import { createServer, type Server, type Socket } from 'node:net'
 import { renderFail } from './errors.ts'
 import type { OrphanReapReport } from './sandbox-reaper.ts'
-import {
-  currentWorkerOwner,
-  ensureWorkerStateDir,
-  touchWorkerReservations,
-  workerStateDir,
-  type WorkerOwner,
-} from './worker-ledger.ts'
+import { currentWorkerOwner, touchWorkerReservations, type WorkerOwner } from './worker-ledger.ts'
+import { ensureWorkerOwnerScope, ensureWorkerStateDir, workerStateDir } from './worker-state.ts'
 import { endSocket, sendError } from './worker-frames.ts'
 import { handleWorkerLine, type MessageRuntime } from './worker-messages.ts'
 import { prepareSocketPath, realpathIfExists } from './worker-process.ts'
@@ -61,10 +56,9 @@ class RenderWorkerServerRuntime implements RenderWorkerServer {
   readonly socketPath: string
   realWorkRoot = ''
   private realStateDir = ''
-  private readonly owner: WorkerOwner
   private readonly sessions = new Set<Session>()
   private readonly operations = new Set<ActiveOperation>()
-  private readonly reaper: WorkerReaper
+  private reaper: WorkerReaper | undefined
   private closing = false
   private server: Server | undefined
   private messageRuntime: MessageRuntime | undefined
@@ -74,19 +68,22 @@ class RenderWorkerServerRuntime implements RenderWorkerServer {
   constructor(config: RenderWorkerConfig) {
     this.config = config
     this.socketPath = config.socketPath
-    this.owner = currentWorkerOwner(config.instance)
-    this.reaper = createWorkerReaper(config, () => this.closing)
   }
 
   async start(): Promise<void> {
     await this.prepareWorkRoot()
+    const ownerScope = await ensureWorkerOwnerScope(this.realWorkRoot)
+    const owner = currentWorkerOwner(this.config.instance)
+    const reaper = createWorkerReaper(this.config, () => this.closing, ownerScope)
+    this.reaper = reaper
     await prepareSocketPath(this.config.socketPath)
     this.messageRuntime = {
       config: this.config,
-      owner: this.owner,
+      owner,
+      ownerScope,
       realWorkRoot: this.realWorkRoot,
       realStateDir: this.realStateDir,
-      reaper: this.reaper,
+      reaper,
       finishSession: (session) => this.finishSession(session),
       trackOperation: (operation) => this.trackOperation(operation),
     }
@@ -94,8 +91,8 @@ class RenderWorkerServerRuntime implements RenderWorkerServer {
     this.server = server
     await listenServer(server, this.config.socketPath)
     await this.secureSocket(server)
-    await this.reaper.run().catch(() => undefined)
-    this.startTimers()
+    await reaper.run().catch(() => undefined)
+    this.startTimers(owner, reaper)
   }
 
   private async prepareWorkRoot(): Promise<void> {
@@ -113,15 +110,13 @@ class RenderWorkerServerRuntime implements RenderWorkerServer {
     })
   }
 
-  private startTimers(): void {
+  private startTimers(owner: WorkerOwner, reaper: WorkerReaper): void {
     this.heartbeatTimer = setInterval(() => {
-      void touchWorkerReservations(this.config.workRoot, this.owner, this.config.leaseMs).catch(
-        () => undefined,
-      )
+      void touchWorkerReservations(this.config.workRoot, owner, this.config.leaseMs).catch(() => undefined)
     }, this.config.heartbeatMs)
     this.heartbeatTimer.unref?.()
     this.reapTimer = setInterval(() => {
-      this.reaper.runSafe()
+      reaper.runSafe()
     }, this.config.reapIntervalMs)
     this.reapTimer.unref?.()
   }
@@ -161,6 +156,15 @@ class RenderWorkerServerRuntime implements RenderWorkerServer {
   }
 
   reapNow(): Promise<OrphanReapReport> {
+    if (this.reaper === undefined) {
+      return Promise.resolve({
+        ok: false,
+        scanned: 0,
+        removed: [],
+        skipped: 0,
+        errors: ['worker not started'],
+      })
+    }
     return this.reaper.reapNow()
   }
 

@@ -1,4 +1,10 @@
-import { SANDBOX_CONTAINER_LABEL, type SandboxRuntimeConfig } from './sandbox-config.ts'
+import {
+  SANDBOX_CONTAINER_LABEL,
+  SANDBOX_OWNER_LABEL_KEY,
+  SANDBOX_OWNER_LABEL_PREFIX,
+  isSandboxOwnerScope,
+  type SandboxRuntimeConfig,
+} from './sandbox-config.ts'
 import { runDockerQuiet, type DockerQuietResult } from './sandbox-cli.ts'
 
 export type { DockerQuietResult } from './sandbox-cli.ts'
@@ -6,6 +12,7 @@ export type { DockerQuietResult } from './sandbox-cli.ts'
 export type DockerRunner = (args: readonly string[]) => Promise<DockerQuietResult>
 
 export type OrphanReapOptions = {
+  ownerScope: string
   now?: number
   graceMs?: number
   timeoutMs?: number
@@ -33,26 +40,41 @@ const SANDBOX_LABEL_KEY = 'optisensus.render.sandbox'
 const JOB_LABEL_KEY = 'optisensus.render.job'
 const DEFAULT_REAP_TIMEOUT_MS = 5_000
 const CONTAINER_ID_PATTERN = /^[0-9a-f]{12,64}$/u
-const ACTIVE_CONTAINERS = new Map<string, ActiveContainer>()
+const ACTIVE_CONTAINERS = new Map<string, Map<string, ActiveContainer>>()
 const IN_FLIGHT = new Set<string>()
 
 const SANDBOX_ORPHAN_GRACE_MS = 10 * 60_000
 
-export function registerActiveSandboxContainer(containerName: string, jobId?: string): void {
-  const existing = ACTIVE_CONTAINERS.get(containerName)
+export function registerActiveSandboxContainer(
+  ownerScope: string,
+  containerName: string,
+  jobId?: string,
+): void {
+  if (!isSandboxOwnerScope(ownerScope)) return
+  let scopeContainers = ACTIVE_CONTAINERS.get(ownerScope)
+  if (scopeContainers === undefined) {
+    scopeContainers = new Map<string, ActiveContainer>()
+    ACTIVE_CONTAINERS.set(ownerScope, scopeContainers)
+  }
+  const existing = scopeContainers.get(containerName)
   if (existing !== undefined) {
     existing.refs += 1
     existing.jobId = jobId ?? existing.jobId
     return
   }
-  ACTIVE_CONTAINERS.set(containerName, { jobId, refs: 1 })
+  scopeContainers.set(containerName, { jobId, refs: 1 })
 }
 
-export function releaseActiveSandboxContainer(containerName: string): void {
-  const existing = ACTIVE_CONTAINERS.get(containerName)
+export function releaseActiveSandboxContainer(ownerScope: string, containerName: string): void {
+  const scopeContainers = ACTIVE_CONTAINERS.get(ownerScope)
+  if (scopeContainers === undefined) return
+  const existing = scopeContainers.get(containerName)
   if (existing === undefined) return
   existing.refs -= 1
-  if (existing.refs <= 0) ACTIVE_CONTAINERS.delete(containerName)
+  if (existing.refs <= 0) {
+    scopeContainers.delete(containerName)
+    if (scopeContainers.size === 0) ACTIVE_CONTAINERS.delete(ownerScope)
+  }
 }
 
 type ReapSets = {
@@ -70,21 +92,23 @@ function inActiveSets(containerName: string, containerId: string, jobId: string,
   )
 }
 
-function hasLocalActiveJob(jobId: string): boolean {
-  for (const active of ACTIVE_CONTAINERS.values()) {
+function hasLocalActiveJob(ownerScope: string, jobId: string): boolean {
+  for (const active of ACTIVE_CONTAINERS.get(ownerScope)?.values() ?? []) {
     if (active.jobId !== undefined && active.jobId === jobId) return true
   }
   return false
 }
 
 function isActiveContainer(
+  ownerScope: string,
   containerName: string,
   containerId: string,
   jobId: string,
   sets: ReapSets = {},
 ): boolean {
-  if (ACTIVE_CONTAINERS.has(containerName) || ACTIVE_CONTAINERS.has(containerId)) return true
-  return inActiveSets(containerName, containerId, jobId, sets) || hasLocalActiveJob(jobId)
+  const scopeContainers = ACTIVE_CONTAINERS.get(ownerScope)
+  if (scopeContainers?.has(containerName) || scopeContainers?.has(containerId)) return true
+  return inActiveSets(containerName, containerId, jobId, sets) || hasLocalActiveJob(ownerScope, jobId)
 }
 
 function isStaleContainer(
@@ -105,12 +129,12 @@ function reportError(report: OrphanReapReport, message: string): void {
 }
 
 function parseContainerIds(stdout: string): string[] {
-  const ids: string[] = []
+  const ids = new Set<string>()
   for (const line of stdout.split(/\r?\n/u)) {
     const id = line.trim()
-    if (CONTAINER_ID_PATTERN.test(id)) ids.push(id)
+    if (CONTAINER_ID_PATTERN.test(id)) ids.add(id)
   }
-  return ids
+  return [...ids]
 }
 
 type InspectedContainer = {
@@ -149,8 +173,16 @@ function parseInspect(stdout: string): InspectedContainer | undefined {
   }
 }
 
-function sandboxJobLabel(container: InspectedContainer): { jobLabel?: string; skip?: string } {
+function sandboxJobLabel(
+  container: InspectedContainer,
+  ownerScope: string,
+): { jobLabel?: string; skip?: string } {
   if (container.labels[SANDBOX_LABEL_KEY] !== '1') return { skip: 'unlabeled' }
+  const containerOwner = container.labels[SANDBOX_OWNER_LABEL_KEY]
+  if (typeof containerOwner !== 'string' || !isSandboxOwnerScope(containerOwner)) {
+    return { skip: 'invalid owner scope' }
+  }
+  if (containerOwner !== ownerScope) return { skip: 'other owner scope' }
   const jobLabel = container.labels[JOB_LABEL_KEY]
   if (typeof jobLabel !== 'string' || jobLabel.length === 0) return { skip: 'no job label' }
   return { jobLabel }
@@ -158,13 +190,14 @@ function sandboxJobLabel(container: InspectedContainer): { jobLabel?: string; sk
 
 function shouldRemove(
   container: InspectedContainer,
+  ownerScope: string,
   now: number,
   graceMs: number,
   sets: ReapSets = {},
 ): { remove: boolean; reason?: string } {
-  const { jobLabel, skip } = sandboxJobLabel(container)
+  const { jobLabel, skip } = sandboxJobLabel(container, ownerScope)
   if (jobLabel === undefined) return { remove: false, ...(skip === undefined ? {} : { reason: skip }) }
-  if (isActiveContainer(container.name, container.id, jobLabel, sets)) {
+  if (isActiveContainer(ownerScope, container.name, container.id, jobLabel, sets)) {
     return { remove: false, reason: 'active' }
   }
   if (isStaleContainer(container.name, container.id, jobLabel, sets)) return { remove: true, reason: 'stale' }
@@ -172,6 +205,14 @@ function shouldRemove(
   if (!Number.isFinite(container.createdMs)) return { remove: false, reason: 'unknown age' }
   if (now - container.createdMs < graceMs) return { remove: false, reason: 'within grace' }
   return { remove: true }
+}
+
+function containerIdMatches(queriedId: string, inspectedId: string): boolean {
+  if (!CONTAINER_ID_PATTERN.test(inspectedId)) return false
+  if (queriedId === inspectedId) return true
+  const [shorter, longer] =
+    queriedId.length < inspectedId.length ? [queriedId, inspectedId] : [inspectedId, queriedId]
+  return shorter.length >= 12 && longer.startsWith(shorter)
 }
 
 function defaultRunner(config: SandboxRuntimeConfig, timeoutMs: number): DockerRunner {
@@ -194,6 +235,7 @@ async function removeContainer(report: OrphanReapReport, id: string, runDocker: 
 type InspectContext = {
   report: OrphanReapReport
   id: string
+  ownerScope: string
   runDocker: DockerRunner
   now: number
   graceMs: number
@@ -201,7 +243,7 @@ type InspectContext = {
 }
 
 async function inspectAndMaybeRemove(context: InspectContext): Promise<void> {
-  const { report, id, runDocker, now, graceMs, sets } = context
+  const { report, id, ownerScope, runDocker, now, graceMs, sets } = context
   let inspected: InspectedContainer | undefined
   try {
     const result = await runDocker(['inspect', id])
@@ -218,8 +260,11 @@ async function inspectAndMaybeRemove(context: InspectContext): Promise<void> {
     reportError(report, `inspect ${id} returned invalid JSON`)
     return
   }
-  if (inspected.id.length > 0 && inspected.id !== id) inspected.id = id
-  const decision = shouldRemove({ ...inspected, id }, now, graceMs, sets)
+  if (!containerIdMatches(id, inspected.id)) {
+    reportError(report, `inspect ${id} returned a different container`)
+    return
+  }
+  const decision = shouldRemove({ ...inspected, id }, ownerScope, now, graceMs, sets)
   if (!decision.remove) {
     report.skipped += 1
     return
@@ -230,10 +275,18 @@ async function inspectAndMaybeRemove(context: InspectContext): Promise<void> {
 async function listContainerIds(
   runDocker: DockerRunner,
   report: OrphanReapReport,
+  ownerScope: string,
 ): Promise<string[] | undefined> {
   let list: DockerQuietResult
   try {
-    list = await runDocker(['ps', '-aq', '--filter', `label=${SANDBOX_CONTAINER_LABEL}`])
+    list = await runDocker([
+      'ps',
+      '-aq',
+      '--filter',
+      `label=${SANDBOX_CONTAINER_LABEL}`,
+      '--filter',
+      `label=${SANDBOX_OWNER_LABEL_PREFIX}${ownerScope}`,
+    ])
   } catch (error) {
     reportError(report, `ps failed: ${error instanceof Error ? error.message : String(error)}`)
     return undefined
@@ -264,13 +317,19 @@ async function reapContainers(ids: readonly string[], base: Omit<InspectContext,
 
 export async function reapOrphanSandboxContainers(
   config: SandboxRuntimeConfig,
-  options: OrphanReapOptions = {},
+  options: OrphanReapOptions,
 ): Promise<OrphanReapReport> {
   const report: OrphanReapReport = { ok: true, scanned: 0, removed: [], skipped: 0, errors: [] }
   if (config.driver !== 'docker') return report
+  const ownerScope = options.ownerScope
+  if (!isSandboxOwnerScope(ownerScope)) {
+    report.ok = false
+    reportError(report, 'invalid owner scope')
+    return report
+  }
   const timeoutMs = options.timeoutMs ?? DEFAULT_REAP_TIMEOUT_MS
   const runDocker = options.runDocker ?? defaultRunner(config, timeoutMs)
-  const ids = await listContainerIds(runDocker, report)
+  const ids = await listContainerIds(runDocker, report, ownerScope)
   if (ids === undefined) {
     report.ok = false
     return report
@@ -279,6 +338,7 @@ export async function reapOrphanSandboxContainers(
   const sets = reapSetsOf(options)
   await reapContainers(ids, {
     report,
+    ownerScope,
     runDocker,
     now: options.now ?? Date.now(),
     graceMs: options.graceMs ?? SANDBOX_ORPHAN_GRACE_MS,
@@ -289,10 +349,11 @@ export async function reapOrphanSandboxContainers(
 
 export function scheduleSandboxOrphanReap(
   config: SandboxRuntimeConfig,
-  options: OrphanReapOptions = {},
+  options: OrphanReapOptions,
 ): undefined {
   if (config.driver !== 'docker') return undefined
-  const key = `${config.dockerContext ?? ''}\u0000${config.dockerBin}`
+  if (!isSandboxOwnerScope(options.ownerScope)) return undefined
+  const key = `${config.dockerContext ?? ''}\u0000${config.dockerBin}\u0000${options.ownerScope}`
   if (IN_FLIGHT.has(key)) return undefined
   IN_FLIGHT.add(key)
   const immediate = setImmediate(() => {

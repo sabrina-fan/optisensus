@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { buildSandboxMounts } from '../../src/render/sandbox-job.ts'
 import type { SandboxScratch } from '../../src/render/scratch.ts'
 import { WORKER_PROTOCOL_VERSION } from '../../src/render/worker-protocol.ts'
-import { workerStateDir } from '../../src/render/worker-ledger.ts'
+import { workerStateDir } from '../../src/render/worker-state.ts'
 import { JOB_C } from './render-worker-harness.mts'
 
 export function mountsOf(scratch: SandboxScratch) {
