@@ -80,7 +80,7 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
   const { current, commit, surface } = history
   const [view, setView] = useState(doc.viewport)
   const [background, setBackground] = useState(doc.backgroundMode)
-  const links = useLinks(history)
+  const links = useLinks(history, locked)
   const [highlight, mark] = useState<string>()
   const size = () => ({ x: surface.current?.clientWidth ?? 800, y: surface.current?.clientHeight ?? 600 })
   const dirty =
@@ -137,21 +137,36 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
 }
 export type Board = ReturnType<typeof useBoard>
 
-function useLinks({ commit, current }: ReturnType<typeof useHistory>) {
+function useLinks({ commit, current }: ReturnType<typeof useHistory>, locked: boolean) {
   const [link, setLink] = useState<Link | null>(null)
   const [message, report] = useState('')
-  function join(target: string, port: string) {
-    if (!link) return
+  const [pending, offer] = useState<{ source: Link; anchor: Point } | null>(null)
+  useEffect(() => {
+    if (locked) {
+      setLink(null)
+      offer(null)
+    }
+  }, [locked])
+  function join(target: string, port?: string, node?: CanvasNode) {
+    const source = node ? pending?.source : link
+    if (!source || locked) return
     setLink(null)
+    offer(null)
+    const nodes = node ? [...current.nodes, node] : current.nodes
     try {
-      const edge = connect(current, link.node, target, link.port, port)
-      commit({ ...current, edges: [...current.edges, edge], selection: [target] })
+      const edge = connect({ nodes, edges: current.edges }, source.node, target, source.port, port)
+      commit({ nodes, edges: [...current.edges, edge], selection: [target] })
       report('已连接')
     } catch (e) {
       report(String(e))
     }
   }
-  return { link, setLink, join, message, report }
+  function createLinked(type: Kind) {
+    if (!pending) return
+    const node = createNode(type, pending.source.point)
+    join(node.id, undefined, node)
+  }
+  return { link, setLink, join, message, report, pending, offer, createLinked }
 }
 // Keep an explicit fit active across reflows until a manual pan or zoom changes the view.
 export function useFit({ current, surface, setView }: Board) {

@@ -52,10 +52,8 @@ function Ports({ node, b }: { node: CanvasNode; b: Board }) {
             unlink(b, node.id, port.id)
             return
           }
-          if (e.detail === 0) {
-            if (input) b.join(node.id, port.id)
-            else start()
-          }
+          if (input) b.join(node.id, port.id)
+          else if (e.detail === 0) start()
         }}
       />
     )
@@ -169,6 +167,7 @@ export function Edges({ nodes, b }: Omit<Props, 'edit'>) {
       {from && b.link && (
         <path
           data-testid="link-preview"
+          style={{ pointerEvents: 'none' }}
           data-kind={from.type}
           d={curve(portPoint(from, b.link.port), b.link.point)}
           strokeDasharray="6 4"

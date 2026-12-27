@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { ConnectionMenu } from './ConnectionMenu.tsx'
 import { BoardIcon } from './BoardIcon.tsx'
 import { BoardAssistant } from './BoardAssistant.tsx'
 import { screenToWorld, zoomViewportAt } from '../../ic-002/canvas-lab/viewport.ts'
@@ -312,6 +313,7 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
     <section ref={board} className={styles.board} onKeyDown={shortcut}>
       <Bar b={b} state={state} canvas={canvas} />
       <Surface b={b} edit={edit} />
+      {b.pending && !b.locked && <ConnectionMenu b={b} anchor={b.pending.anchor} />}
       <footer role="status" data-testid="board-status">
         {state.canWrite ? (dirty ? '有未保存的修改' : '已保存') : '只读'} · v{canvas.version}　
         {status.state === 'error'
