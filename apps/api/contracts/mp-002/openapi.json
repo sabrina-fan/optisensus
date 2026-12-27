@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "tc-agent-runtime MP-002 Object Version, Grant & Hold Contract",
-    "version": "0.1.0",
-    "description": "中台对象版本、短时 ReadGrant/WriteGrant 与 asset_ref_holds 引用持有契约。0.1.0 使用本机文件系统模拟对象存储，响应不包含内部对象键或跨命名空间元数据。"
+    "version": "0.2.0",
+    "description": "中台对象版本、短时授权与引用持有契约。默认本机存储，可显式启用 COS 和分片直传。"
   },
   "servers": [
     {
@@ -21,6 +21,15 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "EdDSA JWT"
+      }
+    },
+    "parameters": {
+      "UploadClient": {
+        "name": "x-upload-client",
+        "in": "header",
+        "required": false,
+        "description": "仅交给网页上传时由业务 API 指定 browser。每次签发独立判断，只有已开启 COS 直传且指定 browser 时签发直传授权。无头或未开启时签发代理 PUT 授权。空值、重复或未知值返回 400。",
+        "schema": { "type": "string", "const": "browser" }
       }
     },
     "schemas": {
@@ -67,7 +76,7 @@
         "properties": {
           "url": {
             "type": "string",
-            "description": "不透明限时上传授权地址；不含内部对象键或凭据。"
+            "description": "保留完整查询串。无 transport 时按旧协议 PUT。transport=cos-direct-v1 时通过 POST prepare、COS PUT、POST confirm 上传。未知协议或失败不得自动降级。"
           },
           "method": {
             "const": "PUT"
@@ -332,6 +341,65 @@
             "description": "同一命名空间内相同内容复用存储对象，但版本条目独立。"
           }
         }
+      },
+      "DirectPartInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sha256", "byteSize", "contentType"],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "contentType": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "PreparedPart": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["direct"],
+        "properties": {
+          "direct": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["method", "url", "headers", "expiresAt"],
+            "properties": {
+              "method": {
+                "const": "PUT"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "description": "仅限固定 HTTPS 官方 COS 桶域名的短时签名 URL，开发测试仅可显式放行受控回环桶。"
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["content-type", "x-cos-forbid-overwrite"],
+                "properties": {
+                  "content-type": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "x-cos-forbid-overwrite": {
+                    "const": "true"
+                  }
+                }
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
       }
     },
     "responses": {
@@ -351,6 +419,7 @@
     "/v1/storage/uploads": {
       "post": {
         "summary": "申请分片上传会话与限定上传授权",
+        "parameters": [{ "$ref": "#/components/parameters/UploadClient" }],
         "description": "需要 storage.write scope 与 actorId。业务侧传入项目命名空间通过服务身份携带，不接受请求体篡改。",
         "requestBody": {
           "required": true,
@@ -451,8 +520,9 @@
     "/v1/storage/uploads/{uploadId}/grant": {
       "post": {
         "summary": "断传续签上传授权",
-        "description": "续签保持 uploadId、对象与已传分片不变；旧上传授权立即失效。",
+        "description": "仅允许原作用域及原 actorId 续签。成功后保留 uploadId 与已传分片，旧授权立即失效。请求头不继承，不能修改已有授权的查询串切换传输方式。",
         "parameters": [
+          { "$ref": "#/components/parameters/UploadClient" },
           {
             "name": "uploadId",
             "in": "path",
@@ -478,6 +548,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -1054,6 +1127,176 @@
             "$ref": "#/components/responses/Error"
           },
           "415": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "为单个分片签发直传地址或确认实际字节",
+        "description": "仅限带标记的上传授权。prepare 返回 PreparedPart，confirm 使用同一请求体并返回 UploadedPart。须保留 sig 和 transport。",
+        "security": [],
+        "parameters": [
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "transport",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "const": "cos-direct-v1"
+            }
+          },
+          {
+            "name": "partNumber",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": ["prepare", "confirm"]
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectPartInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "签发或确认成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PreparedPart"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UploadedPart"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "options": {
+        "summary": "校验直传来源与 POST 预检",
+        "security": [],
+        "parameters": [
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "transport",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "const": "cos-direct-v1"
+            }
+          },
+          {
+            "name": "partNumber",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": ["prepare", "confirm"]
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Access-Control-Request-Method",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "POST"
+            }
+          },
+          {
+            "name": "Access-Control-Request-Headers",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "仅 content-type"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "仅允许已配置的精确来源、POST 和 Content-Type 请求头"
+          },
+          "default": {
             "$ref": "#/components/responses/Error"
           }
         }

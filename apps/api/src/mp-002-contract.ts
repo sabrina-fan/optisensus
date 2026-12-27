@@ -1,6 +1,6 @@
 export const MP002_CONTRACT = {
-  version: '0.1.0',
-  sha256: 'e0f3bfe3bc16e2db90f7eeb45342560cc8b01e9787bf4d612aaee8974b082ccd',
+  version: '0.2.0',
+  sha256: '68ee6c60eb13569844df30729ad9a5b66baf594e62b63120ff07d53493a5d162',
 } as const
 
 export const MP002_PATHS = {
