@@ -10,7 +10,7 @@ export type EditorCoreState = {
   form: NarrationForm
   setForm: (update: NarrationForm | ((previous: NarrationForm) => NarrationForm)) => void
   currentTask: JmTask | null
-  setCurrentTask: (task: JmTask | null) => void
+  setCurrentTask: React.Dispatch<React.SetStateAction<JmTask | null>>
   busy: boolean
   setBusy: (busy: boolean) => void
   formError: string | null

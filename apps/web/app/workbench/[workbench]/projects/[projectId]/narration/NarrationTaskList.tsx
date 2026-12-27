@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { ResizablePanel } from '@optisensus/ui'
 import studio from './studio.module.css'
 import type { JmTaskSummary, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
@@ -233,50 +233,44 @@ function TaskListExtra(props: TaskListExtraProps) {
 }
 
 export function NarrationTaskList(props: NarrationTaskListProps) {
-  const [folded, setFolded] = useState(false)
   const { tasks, trash, activeTaskId, canWrite, busy, trashOpen, onNew, onOpen } = props
   return (
-    <aside className={studio.sidebar} aria-label="任务侧栏" data-testid="narration-task-panel">
-      <TaskPanelHeader
-        trashCount={trash.length}
-        trashOpen={trashOpen}
-        canWrite={canWrite}
-        busy={busy}
-        onNew={onNew}
-        onToggleTrash={props.onToggleTrash}
-      />
-      <div className={studio.links}>
-        <button
-          type="button"
-          aria-controls="jm-task-list"
-          aria-expanded={!folded}
-          onClick={() => setFolded(!folded)}
-        >
-          {folded ? '展开任务' : '折叠任务'} · {tasks.length}
-        </button>
-        <a href="#jm-models">模型授权</a>
-      </div>
-      <div id="jm-task-list" hidden={folded}>
-        <TaskItems
-          tasks={tasks}
-          activeTaskId={activeTaskId}
+    <ResizablePanel title="任务侧栏" defaultWidth={228} minWidth={205} maxWidth={330}>
+      <aside className={studio.sidebar} data-testid="narration-task-panel">
+        <TaskPanelHeader
+          trashCount={trash.length}
+          trashOpen={trashOpen}
           canWrite={canWrite}
           busy={busy}
-          onOpen={onOpen}
-          onRequestDelete={props.onRequestDelete}
+          onNew={onNew}
+          onToggleTrash={props.onToggleTrash}
         />
-      </div>
-      <TaskListExtra
-        trash={trash}
-        canWrite={canWrite}
-        busy={busy}
-        trashOpen={trashOpen}
-        pending={props.pending}
-        onRequestRestore={props.onRequestRestore}
-        onRequestPurge={props.onRequestPurge}
-        onConfirm={props.onConfirm}
-        onCancelConfirm={props.onCancelConfirm}
-      />
-    </aside>
+        <div className={studio.links}>
+          <span>任务 · {tasks.length}</span>
+          <a href="#jm-models">模型授权</a>
+        </div>
+        <div>
+          <TaskItems
+            tasks={tasks}
+            activeTaskId={activeTaskId}
+            canWrite={canWrite}
+            busy={busy}
+            onOpen={onOpen}
+            onRequestDelete={props.onRequestDelete}
+          />
+        </div>
+        <TaskListExtra
+          trash={trash}
+          canWrite={canWrite}
+          busy={busy}
+          trashOpen={trashOpen}
+          pending={props.pending}
+          onRequestRestore={props.onRequestRestore}
+          onRequestPurge={props.onRequestPurge}
+          onConfirm={props.onConfirm}
+          onCancelConfirm={props.onCancelConfirm}
+        />
+      </aside>
+    </ResizablePanel>
   )
 }

@@ -25,6 +25,7 @@ import {
   UncertainHint,
   type SegmentActionState,
 } from './GenerationSegmentActions.tsx'
+import { useSegmentPrice } from './GenerationPricing.tsx'
 import styles from './narration.module.css'
 import type { NarrationGenerationState } from './use-narration-generation.ts'
 
@@ -288,8 +289,18 @@ function SegmentActionsSection(props: SegmentCardProps & { state: SegmentCardSta
   )
 }
 
+function receiptAttributes(latest: JmGenerationAttempt | null) {
+  return {
+    'data-status': latest?.status ?? 'none',
+    'data-version-id': latest?.versionId ?? '',
+    'data-provider-request-id': latest?.providerRequestId ?? '',
+  }
+}
+
 export function SegmentGenerationCard(props: SegmentCardProps) {
   const state = cardState(props)
+  const price = useSegmentPrice(props.task, props.segmentIndex, props.generation)
+  state.blocked ||= !price.ready
   const { task, position, segmentIndex, segmentText } = props
   const latest = state.latest
   return (
@@ -297,10 +308,8 @@ export function SegmentGenerationCard(props: SegmentCardProps) {
       className={styles.segmentRow}
       data-testid={`narration-generation-segment-${segmentIndex}`}
       data-segment-index={segmentIndex}
-      data-status={latest?.status ?? 'none'}
+      {...receiptAttributes(latest)}
       data-has-version={state.hasVersion ? 'true' : 'false'}
-      data-version-id={latest?.versionId ?? ''}
-      data-provider-request-id={latest?.providerRequestId ?? ''}
       data-resolution={latest?.resolution ?? generationResolutionForPlan(task.kind, position)}
     >
       <SegmentHead task={task} position={position} segmentIndex={segmentIndex} latest={latest} />
@@ -315,13 +324,19 @@ export function SegmentGenerationCard(props: SegmentCardProps) {
       <UncertainHint segmentIndex={segmentIndex} latest={latest} />
       <SegmentArtifactSummary segmentIndex={segmentIndex} latest={latest} artifact={state.artifact} />
       <SegmentContinuityAndError segmentIndex={segmentIndex} latest={latest} />
+      <p
+        className={price.ready ? styles.selectedLine : styles.readonlyNote}
+        data-testid={`jm-price-${segmentIndex}`}
+      >
+        {price.message}
+      </p>
       <SegmentActionsSection {...props} state={state} />
       <SegmentRemakePreview
         generation={props.generation}
         segmentIndex={segmentIndex}
         taskVersion={props.data.taskVersion}
         working={props.working}
-        canWrite={props.canWrite}
+        canWrite={props.canWrite && price.authorized}
       />
       <SegmentHistory segmentIndex={segmentIndex} attempts={state.attempts} />
     </li>

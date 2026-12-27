@@ -7,6 +7,30 @@ import {
 } from './support/jm-001-narration-web-services.mts'
 import { openNarrationPage } from './support/jm-004-transcription-web-flow.mts'
 
+import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
+import { createTourWithOutfits } from './support/jm-008-reference-web-common.mts'
+import {
+  createGenerationTaskViaApi,
+  openGenerationTask,
+  seedGeneratedArtifact,
+  seedGenerationWebProfiles,
+  seedGenerationWebUsage,
+  WEB_GEN_PROFILE,
+  WEB_GEN_ASYNC_PROFILE,
+} from './support/jm-010-generation-web-flow.mts'
+import {
+  prepareManualComposedTask,
+  prepareAsyncRecoveryTask,
+  refreshGenerationViaApi,
+  previewRemakeThroughUi,
+  confirmRemakeThroughUi,
+  downloadSegmentThroughUi,
+  submitOperationCount,
+  sha256Hex,
+} from './support/jm-011-remake-web-flow.mts'
+import { syntheticClip } from '../../api/test/support/jm-014-composition-media.mts'
+import { type JmGenerationAttempt } from '../lib/jm-generation-types.ts'
+
 let services: NarrationWebServices
 const dir = '../../.cache/ui-006'
 test.beforeAll(async () => {
@@ -15,7 +39,11 @@ test.beforeAll(async () => {
     batch: 'ui006jm',
     label: 'UI-006',
     media: true,
+    partSizeBytes: 1_048_576,
   })
+  await configureSegmentReviewBudgets(services)
+  seedGenerationWebProfiles(services)
+  await seedGenerationWebUsage(services)
 })
 test.afterAll(async () => {
   await services?.close()
@@ -118,4 +146,182 @@ test('制作台双主题、桌面和窄屏保留输入选段，减少动态效�
     }
   }
   expect(blocked).toEqual([])
+})
+
+test('报价缺失或模型撤权不可提交，恢复后按当前版本确认费用，保留输入', async ({ page }) => {
+  const id = await createGenerationTaskViaApi(services, {
+    name: '山谷清晨',
+    segments: [{ text: '沿着山谷向前走。', duration: 5 }],
+    profileKey: WEB_GEN_PROFILE,
+  })
+  const blocked = await open(page)
+  const before = submitOperationCount(services)
+  await page.route(
+    '**/tasks/' + id + '/budget',
+    (route) => route.fulfill({ status: 503, json: { message: '报价不可用' } }),
+    { times: 1 },
+  )
+  await openGenerationTask(page, services, id)
+  const submit = page.getByTestId('narration-generation-submit-1')
+  await expect(submit).toBeDisabled()
+  await page.getByTestId('narration-budget-refresh').click()
+  await expect(submit).toBeEnabled()
+  await expect(submit).toContainText('确认费用')
+  await expect(page.getByTestId('jm-price-1')).toContainText('微元')
+  services.simulator.setAuthorization(services.namespace, WEB_GEN_PROFILE, 'revoked', null)
+  try {
+    await page.getByTestId('narration-models-refresh').click()
+    await expect(page.getByTestId('narration-selected-model-warning')).toContainText('已撤销')
+    await expect(submit).toBeDisabled()
+    await expect(page.getByTestId('narration-task-script')).toHaveValue('沿着山谷向前走。')
+    await page.screenshot({ path: dir + '/revoked.png' })
+  } finally {
+    services.simulator.setAuthorization(services.namespace, WEB_GEN_PROFILE, 'active', null)
+  }
+  await page.getByTestId('narration-models-refresh').click()
+  await expect(submit).toBeEnabled()
+  expect(submitOperationCount(services)).toBe(before)
+  expect(blocked).toEqual([])
+})
+
+const capture = test.extend<{ studio: Page }>({
+  studio: async ({ page, browser }, use, info) => {
+    const blocked: string[] = []
+    await blockExternal(page, services.webBase, blocked)
+    await loginNarration(page, services)
+    const record = process.env.UI006_RECORD === '1'
+    const viewport = { width: 1440, height: 960 }
+    const context = await browser.newContext({
+      viewport,
+      serviceWorkers: 'block',
+      storageState: await page.context().storageState(),
+      ...(record ? { recordVideo: { dir, size: viewport } } : {}),
+    })
+    const studio = await context.newPage()
+    const video = studio.video()
+    await blockExternal(studio, services.webBase, blocked, [services.assetsBase])
+    try {
+      await use(studio)
+      expect(blocked).toEqual([])
+    } finally {
+      await context.close()
+      if (video) {
+        await video.saveAs(dir + '/' + info.title.split(' · ')[0] + '.webm')
+        await video.delete()
+      }
+    }
+  },
+})
+capture('回执 · 已成段锁定人物音色与参考，成片可回看下载，仅确认后重做指定段', async ({ studio: page }) => {
+  const { taskId, composition } = await prepareManualComposedTask(services, {
+    name: '两段合成与重做',
+    red4: syntheticClip({ color: 'red', seconds: 4 }),
+    blue4: syntheticClip({ color: 'blue', seconds: 4 }),
+  })
+  await openNarrationPage(page, services, true)
+  await openGenerationTask(page, services, taskId)
+  await expect(page.getByTestId('jm-reference-locked')).toBeVisible()
+  await expect(page.getByTestId('narration-library-select')).toBeDisabled()
+  await expect(page.getByTestId('narration-wardrobe')).toBeDisabled()
+  await expect(page.getByTestId('jm-ref-person-input')).toBeDisabled()
+  await page.getByTestId('segment-preview-button-0').click()
+  await expect(page.getByTestId('segment-preview-player-0')).toBeVisible()
+  await page.getByTestId('final-preview-button-' + composition.compositionId).click()
+  await expect(page.getByTestId('final-preview-player')).toBeVisible()
+  await page.getByTestId('final-preview-player').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: dir + '/final.png' })
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('final-download-button-' + composition.compositionId).click(),
+  ])
+  const { readFile } = await import('node:fs/promises')
+  expect(sha256Hex(await readFile(await download.path()))).toBe(composition.output.sha256)
+  const before = submitOperationCount(services)
+  const preview = await previewRemakeThroughUi(page, taskId, 1)
+  expect(preview.eligible).toBe(true)
+  expect(submitOperationCount(services)).toBe(before)
+  await page.getByTestId('narration-remake-confirm-1').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: dir + '/remake.png' })
+  const response = await confirmRemakeThroughUi(page, taskId, 1, 200)
+  const { attempt } = (await response.json()) as { attempt: JmGenerationAttempt }
+  expect(attempt.status).toBe('succeeded')
+  seedGeneratedArtifact(services, attempt)
+  await expect(page.getByTestId('narration-generation-state-1')).toHaveAttribute('data-status', 'succeeded')
+  expect((await downloadSegmentThroughUi(page, 1)).bytes.length).toBeGreaterThan(0)
+  expect(submitOperationCount(services)).toBe(before + 1)
+})
+
+capture('带看 · 场景带看规划、分段编辑与任务切换隔离', async ({ studio: page }) => {
+  await openNarrationPage(page, services, true)
+  const id = await createTourWithOutfits(page)
+  await page.getByTestId('tour-settings-panel').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: dir + '/tour.png' })
+  const segment = page.getByTestId('narration-segment-text-0')
+  await segment.fill('走进海边的客厅。')
+  await expect(page.getByTestId('jm-preview-line')).toHaveText('走进海边的客厅。')
+  await page.getByTestId('narration-task-new').click()
+  await expect(page.getByTestId('narration-task-script')).toHaveValue('')
+  await expect(page.getByTestId('jm-preview-line')).not.toContainText('海边的客厅')
+  await page.locator('[data-testid="narration-task-item"][data-task-id="' + id + '"]').click()
+  await expect(page.getByTestId('narration-task-kind')).toHaveValue('tour')
+  await expect(segment).toHaveValue('走进海边的客厅。')
+  await page.reload()
+  await page.locator('[data-testid="narration-task-item"][data-task-id="' + id + '"]').click()
+  await expect(segment).toHaveValue('走进海边的客厅。')
+})
+
+test('重开待核对任务只查原单，查单成功后已花费任务锁素材', async ({ page }) => {
+  const { taskId, pending } = await prepareAsyncRecoveryTask(services, WEB_GEN_ASYNC_PROFILE, {
+    name: '待核对的第二天',
+    idempotencyKey: 'ui006-recover',
+  })
+  services.simulator.failNext(403, 'MODEL_AUTHORIZATION_REVOKED')
+  const { attempt } = await refreshGenerationViaApi(services, taskId, { attemptId: pending.attemptId })
+  expect(attempt.status).toBe('uncertain')
+  const before = submitOperationCount(services)
+  const blocked = await open(page)
+  await openGenerationTask(page, services, taskId)
+  await expect(page.getByTestId('narration-generation-submit-1')).toBeDisabled()
+  await expect(page.getByTestId('narration-generation-uncertain-1')).toBeVisible()
+  await page.reload()
+  await openGenerationTask(page, services, taskId)
+  const [result] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/generation/refresh') && r.request().method() === 'POST'),
+    page.getByTestId('narration-generation-refresh-1').click(),
+  ])
+  const receipt = (await result.json()) as { attempt: JmGenerationAttempt }
+  expect(receipt.attempt.attemptId).toBe(pending.attemptId)
+  expect(receipt.attempt.status).toBe('succeeded')
+  await expect(page.getByTestId('narration-generation-state-1')).toHaveAttribute('data-status', 'succeeded')
+  await expect(page.getByTestId('jm-reference-locked')).toBeVisible()
+  await expect(page.getByTestId('narration-apply-library')).toBeDisabled()
+  expect(submitOperationCount(services)).toBe(before)
+  expect(blocked).toEqual([])
+})
+
+capture('制作台 · 公共入口按项目打开，折叠与调整宽度不丢选段', async ({ studio: page }) => {
+  await page.goto(services.webBase + '/workbench/jm?workspaceId=' + services.workspaceId)
+  const link = page.getByTestId('jm-start-project').first()
+  await expect(link).toHaveAttribute(
+    'href',
+    '/workbench/jm/projects/' + services.projectId + '/narration?workspaceId=' + services.workspaceId,
+  )
+  await link.click()
+  await expect(page.getByTestId('narration-loading')).toHaveCount(0)
+  await page.getByTestId('narration-task-new').click()
+  await page.getByTestId('narration-task-name').fill('沙丘之上')
+  await page.getByTestId('narration-task-script').fill('日落时风从沙丘那头吹来。\n沿着山脊，望见远方的海。')
+  const handle = page.getByRole('separator', { name: '调整任务侧栏宽度' })
+  await handle.focus()
+  const start = Number(await handle.getAttribute('aria-valuenow'))
+  await handle.press('ArrowRight')
+  await expect(handle).toHaveAttribute('aria-valuenow', String(start + 10))
+  await handle.press('ArrowLeft')
+  await expect(handle).toHaveAttribute('aria-valuenow', String(start))
+  const second = page.getByRole('button', { name: '预览第 2 段' })
+  await second.click()
+  await page.getByRole('button', { name: '折叠任务侧栏' }).click()
+  await page.getByRole('button', { name: '展开任务侧栏' }).click()
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('jm-preview-line')).toHaveText('沿着山脊，望见远方的海。')
 })

@@ -224,7 +224,7 @@ function ReferencePanelInner(props: ReferencePanelInnerProps) {
   const { reference, currentTask, canWrite, busy, disabled, onOpenTask } = props
   const drafts = useReferencePanelDrafts()
   const actions = createReferencePanelActions(drafts, reference)
-  const state = reference.state
+  const state = reference.state?.taskId === currentTask?.id ? reference.state : null
   return (
     <section className={styles.sectionBlock} data-testid="jm-reference-panel">
       <ReferencePanelHead canWrite={canWrite} lockedTask={reference.locked ? currentTask : null} />

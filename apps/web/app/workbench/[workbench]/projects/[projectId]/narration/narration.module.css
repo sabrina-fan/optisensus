@@ -7,7 +7,7 @@
 
 .layout {
   display: grid;
-  grid-template-columns: clamp(210px, 17vw, 260px) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }

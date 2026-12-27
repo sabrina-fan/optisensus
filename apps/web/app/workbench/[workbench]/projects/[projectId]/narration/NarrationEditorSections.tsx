@@ -1,5 +1,8 @@
 'use client'
 
+import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
+import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
+import { GenerationPricing } from './GenerationPricing.tsx'
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmShootingMode, JmTask, JmTaskPrompts } from '../../../../../../lib/narration-types.ts'
 import { FinalCompositionPanel } from './FinalCompositionPanel.tsx'
@@ -12,6 +15,8 @@ type NarrationAuxiliaryPanelsProps = {
   workspaceId: string
   projectId: string
   currentTask: JmTask | null
+  models: readonly ModelCapability[]
+  budget: JmTaskBudget | null
   form: NarrationForm
   canWrite: boolean
   busy: boolean
@@ -49,14 +54,21 @@ export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
         />
       </div>
       <div id="jm-generation" tabIndex={-1}>
-        <NarrationGenerationPanel
-          workspaceId={props.workspaceId}
-          projectId={props.projectId}
-          currentTask={props.currentTask}
-          canWrite={props.canWrite}
-          busy={props.busy}
-          onChanged={props.onGenerationTaskChanged}
-        />
+        <GenerationPricing
+          task={props.currentTask}
+          budget={props.budget}
+          models={props.models}
+          profile={props.form.modelProfileKey}
+        >
+          <NarrationGenerationPanel
+            workspaceId={props.workspaceId}
+            projectId={props.projectId}
+            currentTask={props.currentTask}
+            canWrite={props.canWrite}
+            busy={props.busy}
+            onChanged={props.onGenerationTaskChanged}
+          />
+        </GenerationPricing>
       </div>
       <div id="jm-output" tabIndex={-1}>
         <FinalCompositionPanel
@@ -75,6 +87,7 @@ export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
 }
 
 type NarrationPromptsSectionProps = {
+  styleLocked: boolean
   currentTask: JmTask | null
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
@@ -100,6 +113,7 @@ export function NarrationPromptsSection(props: NarrationPromptsSectionProps) {
       wardrobe={props.wardrobe}
       promptDrafts={props.promptDrafts}
       previewUrl={props.tailFramePreviewUrl}
+      styleLocked={props.styleLocked}
       disabled={props.disabled}
       onShootingModeChange={props.onShootingModeChange}
       onWardrobeChange={props.onWardrobeChange}

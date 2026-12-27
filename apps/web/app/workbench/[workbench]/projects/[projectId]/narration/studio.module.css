@@ -244,7 +244,7 @@
   background: #ffffff21;
 }
 @media (min-width: 1000px) {
-  .sidebar {
+  .studio :global(.os-panel) {
     position: sticky;
     top: calc(var(--os-topbar-height) + 12px);
     max-height: calc(100dvh - var(--os-topbar-height) - 30px);
@@ -276,4 +276,40 @@
 }
 .sidebar li > button[aria-current]:focus-visible {
   outline: 3px solid var(--jm-light);
+}
+
+.studio :global(.os-panel-content) {
+  padding: 0;
+}
+.studio :global(.os-panel) {
+  background: var(--jm-dark);
+  color: var(--jm-light);
+}
+.studio :global(.os-panel) > header {
+  padding: 6px 12px;
+}
+.studio :global(.os-panel) > header button {
+  color: var(--jm-light);
+  background: var(--jm-dark);
+  min-width: 30px;
+}
+.studio :global(.os-panel-grip):focus-visible {
+  outline: 3px solid var(--os-color-focus);
+}
+.sidebar .links {
+  font-size: 13px;
+  justify-content: space-between;
+}
+@media (max-width: 999px) {
+  .studio :global(.os-panel) {
+    width: 100% !important;
+  }
+  .studio :global(.os-panel-grip) {
+    display: none;
+  }
+  .sidebar ul {
+    max-height: 220px;
+    overflow: auto;
+    padding: 6px;
+  }
 }

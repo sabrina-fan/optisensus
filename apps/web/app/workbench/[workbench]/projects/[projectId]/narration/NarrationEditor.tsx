@@ -160,7 +160,7 @@ type EditorFieldsProps = Omit<
 function EditorPromptsAndBudget({ props }: { props: EditorFieldsProps }) {
   return (
     <>
-      <NarrationPromptsSection {...props} />
+      <NarrationPromptsSection {...props} styleLocked={props.references.locked} />
       <div id="jm-budget" tabIndex={-1}>
         <NarrationBudgetPanel
           currentTask={props.currentTask}
@@ -243,7 +243,7 @@ function EditorFieldsTail(props: EditorFieldsProps) {
         onFieldChange={onModelField}
         onParameterChange={props.onParameterChange}
       />
-      <NarrationAuxiliaryPanels {...props} />
+      <NarrationAuxiliaryPanels key={props.currentTask?.id ?? 'new'} {...props} />
     </>
   )
 }
@@ -270,6 +270,7 @@ function EditorFields(props: EditorFieldsProps) {
       <JmPresetLibrary
         key={[props.workspaceId, props.projectId, currentTask?.id, form.kind].join('/')}
         {...props}
+        disabled={disabled || props.references.locked}
       />
       <TourFieldsSection {...props} />
       <div id="jm-segments" tabIndex={-1}>

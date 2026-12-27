@@ -183,6 +183,7 @@ export function useReferenceRoleActions(storage: ReferenceStorage, options: Role
     ((storage.state?.taskId === task.id && storage.state.locked) ||
       task.tour.locked ||
       task.spent > 0 ||
+      task.tour.frozen_segments.length > 0 ||
       task.segments.some((segment) => Boolean(segment.file)))
   const writeOptions = { ...options, canWrite: options.canWrite && !locked }
   const runRoleMutation = useRoleMutation(storage, writeOptions)
