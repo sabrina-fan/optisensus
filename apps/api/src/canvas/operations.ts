@@ -1,7 +1,7 @@
 import { parseCanvasDocument } from './document.ts'
 import { cloneJsonObject } from './json.ts'
 import { connectionViolation, mimeMediaKind, nodeMediaKind } from './media.ts'
-import { trimFrameRange, frameIndexAt, lastVideoFrameIndex, type CanvasFrameRange } from './timing.ts'
+import { trimFrameRange, frameIndexAt, lastVideoFrameIndex } from './timing.ts'
 import type {
   CanvasDocument,
   CanvasEdge,
@@ -19,6 +19,7 @@ type CanvasDeriveBaseInput = {
   edgeId: string
   title: string
   media: CanvasMediaSummary
+  assetReference?: CanvasJsonObject
   position?: { x: number; y: number }
 }
 
@@ -29,6 +30,7 @@ export type CanvasTrimInput = CanvasDeriveBaseInput & {
   trim: { start: number; end: number }
   duration: number
   fps?: number
+  vfr?: boolean
 }
 
 export type CanvasFrameCaptureInput = CanvasDeriveBaseInput & {
@@ -120,16 +122,20 @@ function derivedPorts(type: CanvasNodeType): CanvasNodePort[] {
   ]
 }
 
-function lineageMetadata(source: CanvasNode): CanvasJsonObject {
+function lineageMetadata(source: CanvasNode, input: CanvasDeriveBaseInput): CanvasJsonObject {
   const metadata: CanvasJsonObject = { status: 'success' }
   const sourceKey = source.metadata.storageKey
   if (typeof sourceKey === 'string' && sourceKey.length > 0) {
     metadata.sourceNodeId = source.id
     metadata.sourceStorageKey = sourceKey
   }
-  const assetReference = source.metadata.assetReference
-  if (assetReference !== undefined) {
-    metadata.assetReference = cloneJsonObject(assetReference, failDocument)
+  const origin = source.metadata.assetReference
+  if (input.assetReference !== undefined) {
+    metadata.assetReference = cloneJsonObject(input.assetReference, failDocument)
+    if (origin !== undefined) metadata.sourceAssetReference = cloneJsonObject(origin, failDocument)
+  } else if (origin !== undefined) {
+    // Historical frames and unbound editor drafts carry the source in assetReference.
+    metadata.assetReference = cloneJsonObject(origin, failDocument)
   }
   return metadata
 }
@@ -181,14 +187,14 @@ function resultOf(document: CanvasDocument, nodeId: string, edgeId: string): Can
 
 function baseMetadata(
   source: CanvasNode,
-  media: CanvasMediaSummary,
+  input: CanvasDeriveBaseInput,
   derived: CanvasJsonObject,
 ): CanvasJsonObject {
   return {
-    ...lineageMetadata(source),
-    storageKey: media.storageKey,
-    mimeType: media.mimeType,
-    bytes: media.bytes,
+    ...lineageMetadata(source, input),
+    storageKey: input.media.storageKey,
+    mimeType: input.media.mimeType,
+    bytes: input.media.bytes,
     ...derived,
   }
 }
@@ -197,7 +203,7 @@ export function deriveAudioTrack(documentInput: unknown, input: CanvasAudioExtra
   const doc = parseCanvasDocument(documentInput)
   const source = requireSource(doc, input.sourceNodeId, ['video', 'audio'])
   requireMediaKind(input.media, 'audio')
-  const metadata = baseMetadata(source, input.media, { derivedKind: 'audio-extract' })
+  const metadata = baseMetadata(source, input, { derivedKind: 'audio-extract' })
   return appendDerived({ doc, source, input, type: 'audio', metadata })
 }
 
@@ -212,18 +218,16 @@ function validateTrim(input: CanvasTrimInput): { start: number; end: number; dur
   return { start, end, duration }
 }
 
-function trimMetadata(
-  source: CanvasNode,
-  input: CanvasTrimInput,
-  range: { start: number; end: number },
-  frameRange?: CanvasFrameRange,
-): CanvasJsonObject {
-  return baseMetadata(source, input.media, {
-    derivedKind: input.kind === 'video' ? 'video-trim' : 'audio-trim',
-    trim: { start: range.start, end: range.end },
-    durationMs: Math.round((range.end - range.start) * 1000),
-    ...(frameRange === undefined ? {} : { frameRange: frameRange as unknown as CanvasJsonObject }),
-  })
+function videoTiming(input: CanvasTrimInput, range: ReturnType<typeof validateTrim>): CanvasJsonObject {
+  if (input.kind !== 'video') return {}
+  if (input.vfr === true) {
+    const startMs = Math.round(range.start * 1000)
+    const endMs = Math.round(range.end * 1000)
+    return { vfr: true, trimMs: { startMs, endMs } }
+  }
+  if (input.fps === undefined) failDocument('视频裁剪必须提供帧率')
+  const fps = positive(input.fps, '帧率')
+  return { frameRange: trimFrameRange(range.start, range.end, fps, range.duration) }
 }
 
 export function deriveTrimmedMedia(documentInput: unknown, input: CanvasTrimInput): CanvasDeriveResult {
@@ -231,12 +235,12 @@ export function deriveTrimmedMedia(documentInput: unknown, input: CanvasTrimInpu
   const source = requireSource(doc, input.sourceNodeId, [input.kind])
   requireMediaKind(input.media, input.kind)
   const range = validateTrim(input)
-  let frameRange: CanvasFrameRange | undefined
-  if (input.kind === 'video') {
-    if (input.fps === undefined) failDocument('视频裁剪必须提供帧率')
-    frameRange = trimFrameRange(range.start, range.end, positive(input.fps, '帧率'), range.duration)
-  }
-  const metadata = trimMetadata(source, input, range, frameRange)
+  const metadata = baseMetadata(source, input, {
+    derivedKind: input.kind === 'video' ? 'video-trim' : 'audio-trim',
+    trim: { start: range.start, end: range.end },
+    durationMs: Math.round((range.end - range.start) * 1000),
+    ...videoTiming(input, range),
+  })
   return appendDerived({ doc, source, input, type: input.kind, metadata })
 }
 
@@ -273,7 +277,7 @@ export function captureVideoFrame(
   if (frameIndex < 0 || frameIndex > lastVideoFrameIndex(fps, duration)) {
     failDocument('当前帧无法定位：超出视频帧范围')
   }
-  const metadata = baseMetadata(source, input.media, {
+  const metadata = baseMetadata(source, input, {
     derivedKind: 'video-frame',
     framePosition: input.frame,
     frameIndex,
