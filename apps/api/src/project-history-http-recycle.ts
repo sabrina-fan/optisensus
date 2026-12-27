@@ -181,6 +181,8 @@ export function restoreHistory(
       restoredAt: new Date().toISOString(),
     })
     if (!saved) throw historyNotFound()
+    if (saved.purgedAt !== null) throw new ProjectHistoryError('HISTORY_PURGED', '该成片已到期清理')
+    if (saved.deletedAt !== null) throw new ProjectHistoryError('HISTORY_EXPIRED', '该成片已超过恢复期限')
     await auditHistory(deps, scope, {
       action: 'restore_project_history',
       started,

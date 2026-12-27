@@ -47,6 +47,7 @@ export type ProjectHistoryStore = {
   ): Promise<ProjectHistoryReferenceRecord | null>
   createReference(input: {
     scope: ProjectHistoryScope
+    expectedUpdatedAt: string
     historyId: string
     holderId: string
     createdByUserId: string
@@ -61,6 +62,7 @@ export type ProjectHistoryStore = {
   }): Promise<ProjectHistoryReferenceRecord | null>
   createAccessGrant(input: {
     scope: ProjectHistoryScope
+    expectedUpdatedAt: string
     historyId: string
     purpose: 'preview' | 'download'
     expiresAt: string
@@ -84,12 +86,19 @@ export type ProjectHistoryStore = {
     restoredByUserId: string
     restoredAt: string
   }): Promise<ProjectHistoryRecord | null>
-  markPurged(input: {
+  purgeExpired(input: {
+    release: () => Promise<void>
+    expectedUpdatedAt: string
     scope: ProjectHistoryScope
     historyId: string
     purgedByUserId: string
     purgedAt: string
-  }): Promise<ProjectHistoryRecord | null>
-  listDueForPurge(scope: ProjectHistoryScope, now: string, limit: number): Promise<ProjectHistoryRecord[]>
+  }): Promise<'purged' | 'changed' | 'failed'>
+  listDueForPurge(
+    scope: ProjectHistoryScope,
+    now: string,
+    limit: number,
+    actorId?: string,
+  ): Promise<ProjectHistoryRecord[]>
   disconnect(): Promise<void>
 }

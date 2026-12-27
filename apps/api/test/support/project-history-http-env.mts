@@ -208,6 +208,11 @@ export function createProjectHistoryHttpHarness(options: {
   const histories = createHarnessHistories(lifecycle, requests)
   return {
     before: lifecycle.before,
+    async restart() {
+      const env = lifecycle.env()
+      await env.restart()
+      lifecycle.state.ctx = referenceContext(env)
+    },
     after: lifecycle.after,
     env: lifecycle.env,
     ctx: lifecycle.ctx,

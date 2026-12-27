@@ -1,53 +1,20 @@
+import { proposeMedia } from './support/ic-hypit-media-live-proposal.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { startLive, type Live } from './support/ic-hypit-media-live.mts'
-import { seedLProfile } from './support/mp-005-l-fixtures.mts'
-import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
-import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import { renameCanvas } from './support/canvas-http-client.mts'
-import { canvasBase } from './support/canvas-assistant-http.mts'
-import { runBody } from './support/canvas-assistant-suite.mts'
 
 const profileKey = 'cut-chat'
 const turnKey = 'cut-request'
-const name = 'hypit_media_inspect'
-async function propose({ h, group, post, nodeId }: Live, key = turnKey) {
-  const created = await post('/grants', { allowedTools: ['hypit_media_cut'], allowedNodeIds: [nodeId] })
-  assert.equal(created.status, 201)
-  assert.doesNotMatch(created.text, /"token"/u)
-  const grantId = (created.body as { grant: { id: string } }).grant.id
-  const model = h.modelSimulator
-  seedLProfile(model, group.namespace, { profileKey, modelId: 'cut-chat-v1' })
-  const path = canvasBase(group).replace(/canvases$/u, 'models/invocations')
-  const submitted = await h.context().client.request(path, {
-    method: 'POST',
-    cookie: group.account.cookie,
-    body: submitBody('seed-' + key, { profileKey }),
-  })
-  const invocation = invocationOf(submitted, 202)
-  const args = { action: 'cut', nodeId, startSec: 0.5, endSec: 1.5 }
-  model.overrideNext(202, {
-    contractVersion: SIM005_VERSION,
-    traceId: 'trace-cut',
-    replayed: false,
-    invocation: {
-      ...invocation,
-      output: { text: '', toolCalls: [{ name, id: 'call-cut', arguments: args }] },
-    },
-  })
-  const request = await post('/run', { ...runBody(grantId, profileKey), idempotencyKey: key })
-  assert.equal(request.status, 200)
-  const { toolResults } = request.body as { toolResults: unknown[] }
-  assert.deepEqual(toolResults, [
-    {
-      callId: 'call-cut',
-      kind: 'write',
-      name,
-      result: { status: 'awaiting_confirmation', arguments: args, maxJobs: 1, maxPages: 1 },
-    },
-  ])
-  return grantId
+function propose(f: Live, key = turnKey) {
+  return proposeMedia(
+    f,
+    key,
+    profileKey,
+    { action: 'cut', startSec: 0.5, endSec: 1.5 },
+    { maxJobs: 1, maxPages: 1 },
+  )
 }
 async function recover(f: Live) {
   const { post, sim, projectId, member, viewer } = f

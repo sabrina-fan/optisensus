@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { tamperHistoryOutputSha } from '../../../infrastructure/database/support/cy-008-test-db.mts'
-import { assertEditError } from './support/edit-approval-http-flow.mts'
+import { assertEditError, createEditFixture } from './support/edit-approval-http-flow.mts'
 import { createProjectHistoryHttpHarness } from './support/project-history-http-env.mts'
+import { addWorkspaceAccount } from './support/reference-http-flow.mts'
 
 const h = createProjectHistoryHttpHarness({
   batch: 'histmaint',
@@ -182,3 +183,68 @@ test('拒绝非法请求与越权项目访问', async () => {
     'WORKBENCH_FORBIDDEN',
   )
 })
+
+test('列表自动清理只处理本人已到期记录，失败后重启并发访问仅释放一次', async () => {
+  const { fixture, entry, final } = await h.createFinalHistory('histauto')
+  const { target } = fixture
+  const holdId = `animation:${final.renderId}`
+  const events = () =>
+    h.env().platform.holdEvents.filter((e) => e.action === 'release' && e.holderId === holdId)
+  const deleted = async (cookie?: string) =>
+    h.listOf(await h.request(target, '?deleted=1', cookie ? { cookie } : {})).entries[0]
+  await recycleForTest(target, entry.historyId)
+  assert.equal((await deleted())?.expired, false)
+  await h.backdateExpiry(entry.historyId)
+  const foreign = await createEditFixture(h.ctx(), 'histother')
+  assert.equal(h.listOf(await h.request(foreign.target, '?deleted=1')).total, 0)
+  assert.equal(
+    (await h.request(target, '?deleted=1', { cookie: foreign.target.group.account.cookie })).status,
+    403,
+  )
+  for (const role of ['viewer', 'member'] as const) {
+    const cookie = await addWorkspaceAccount(h.ctx(), target.group, `histauto-${role}@example.test`, role)
+    assert.equal((await deleted(cookie))?.purged, false)
+  }
+  assert.equal(events().length, 0)
+  h.env().platform.failNext('release')
+  assert.equal(h.listOf(await h.request(target)).total, 0)
+  assert.deepEqual(
+    events().map((e) => e.outcome),
+    ['fault'],
+  )
+  assert.ok(h.env().platform.activeHolds(final.outputVersionId).includes(holdId))
+  await h.restart()
+  await Promise.all([deleted(), deleted()])
+  assert.equal((await deleted())?.purged, true)
+  assert.deepEqual(
+    events().map((e) => e.outcome),
+    ['fault', 'released'],
+  )
+  assert.equal(h.env().platform.activeHolds(final.outputVersionId).includes(holdId), false)
+})
+
+for (const purge of [false, true]) {
+  test('恢复校验跨过到期边界时拒绝写回，' + (purge ? '已清理' : '尚未清理'), async () => {
+    const { fixture, entry, final } = await h.createFinalHistory(purge ? 'histlate' : 'histdue')
+    const { target } = fixture
+    await recycleForTest(target, entry.historyId)
+    const gate = h.env().platform.pauseNextRead({ chunkSize: 16 })
+    const restoring = h.request(target, `/${entry.historyId}/restore`, { method: 'POST', body: {} })
+    try {
+      await Promise.race([
+        gate.started,
+        restoring.then((response) => assert.fail('未进入恢复读取 ' + response.status)),
+      ])
+      await h.backdateExpiry(entry.historyId)
+      if (purge) {
+        const deleted = h.listOf(await h.request(target, '?deleted=1'))
+        assert.equal(deleted.entries[0]?.purged, true)
+      }
+    } finally {
+      gate.release()
+    }
+    assertEditError(await restoring, 410, purge ? 'HISTORY_PURGED' : 'HISTORY_EXPIRED')
+    assert.equal(h.env().platform.isHeld(final.outputVersionId, `animation:${final.renderId}`), !purge)
+    assert.equal(h.listOf(await h.request(target)).total, 0)
+  })
+}

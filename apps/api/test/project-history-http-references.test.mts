@@ -60,6 +60,10 @@ test('仍被引用的历史版本到期清理时受保护', async () => {
     body: { confirmed: true },
   })
   await h.backdateExpiry(entry.historyId)
+  const deleted = h.listOf(await h.request(fixture.target, '?deleted=1'))
+  assert.equal(deleted.entries[0]?.purged, false)
+  assert.equal(deleted.entries[0]?.activeReferenceCount, 1)
+  assert.ok(h.env().platform.isHeld(final.outputVersionId, holdId))
   const protectedRun = h.bodyOf(
     await h.request(fixture.target, '/maintenance/purge', { method: 'POST', body: { limit: 20 } }),
   )
