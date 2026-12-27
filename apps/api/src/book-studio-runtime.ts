@@ -142,11 +142,25 @@ export class BookStudioRuntime {
     state: StudioState,
     now: Date,
   ): Promise<LoadedStudio> {
-    const next: StudioState = { ...state, updatedAt: now.toISOString() }
+    return this.saveChanges(store, scope, loaded, now, (current) =>
+      current === loaded.state ? state : this.mergedDraftState(loaded, state, current),
+    )
+  }
+
+  // 版本冲突时只在最新状态上重新合并数据，不重新发起模型调用或素材上传。
+  async saveChanges(
+    store: BookStore,
+    scope: ServiceScope,
+    loaded: LoadedStudio,
+    now: Date,
+    change: (state: StudioState) => StudioState,
+  ): Promise<LoadedStudio & { written: boolean }> {
     let base = loaded
     let attempt = 0
     while (attempt < 8) {
-      const merged = attempt === 0 ? next : this.mergedDraftState(loaded, next, base.state)
+      const next = change(base.state)
+      if (next === base.state) return { ...base, written: false }
+      const merged = { ...next, updatedAt: now.toISOString() }
       try {
         const version = await store.saveStudio(
           bookScopeOf(scope),
@@ -154,7 +168,7 @@ export class BookStudioRuntime {
           base.version,
           merged,
         )
-        return { detail: loaded.detail, version, state: merged }
+        return { detail: loaded.detail, version, state: merged, written: true }
       } catch (error) {
         if (!(error instanceof BookError) || error.code !== 'BOOK_DRAFT_REVISION_CONFLICT') {
           throw error

@@ -5,9 +5,12 @@ import { uploadNewAsset } from './support/assets-http-flow.mts'
 import { syntheticVideo } from './support/preview-http-flow.mts'
 import { startBookStudioApiHarness } from './support/book-studio-http-setup.mts'
 import { studioPdf } from './support/book-studio-fixture.mts'
-import { activeDraft, prepareDraft } from './support/book-studio-http-assert.mts'
+import { activeDraft, draftOf, prepareDraft } from './support/book-studio-http-assert.mts'
 import {
+  generateIdeas,
   importStudioBook,
+  requestStudio,
+  selectIdea,
   studioDetailOf,
   updateStudioDraft,
   snapshotStudio,
@@ -31,6 +34,20 @@ test('CY-011 仅绑定本项目当前视频版本，回读、拒绝失效输入�
   }
   const uploaded = await uploadNewAsset(ctx, group, project, video)
   const ref = { projectId: project.id, assetId: uploaded.asset.id, versionId: uploaded.version.versionId }
+  const register = (referenceVideo: unknown) =>
+    requestStudio(ctx, group, book.id, {
+      method: 'POST',
+      suffix: '/references',
+      body: { account: '合成视频账号', caption: '图书文案', referenceVideo },
+    })
+  const registered = studioDetailOf(await register(ref))
+  assert.ok('references' in registered && Array.isArray(registered.references))
+  const [idea] = studioDetailOf(await generateIdeas(ctx, group, book.id)).ideas
+  assert.ok(idea)
+  const reference: unknown = registered.references[0]
+  assert.ok(reference && typeof reference === 'object' && 'id' in reference)
+  assert.deepEqual(idea.referenceIds, [reference.id])
+  const select = () => selectIdea(ctx, group, book.id, idea.id)
   const patch = (revision: number, referenceVideo: unknown) =>
     updateStudioDraft(ctx, group, book.id, draft.id, { revision, referenceVideo })
   const saved = activeDraft(studioDetailOf(await patch(0, ref)))
@@ -44,13 +61,18 @@ test('CY-011 仅绑定本项目当前视频版本，回读、拒绝失效输入�
     { ...ref, versionId: 'unknown' },
   ]) {
     assert.equal((await patch(saved.revision, invalid)).status, 400)
+    assert.equal((await register(invalid)).status, 400)
   }
+  assert.deepEqual(activeDraft(studioDetailOf(await select())).referenceVideo, ref)
   const next = await uploadNewAsset(ctx, group, project, {
     ...video,
     assetId: ref.assetId,
     bytes: syntheticVideo(9, 72),
   })
   assert.equal((await patch(saved.revision, ref)).status, 400)
+  assert.equal((await register(ref)).status, 400)
+  assert.equal((await select()).status, 400)
+  assert.equal(studioDetailOf(await snapshotStudio(ctx, group, book.id)).drafts.length, 2)
   const unavailable = await uploadNewAsset(ctx, group, project, { ...video, bytes: syntheticVideo(3, 72) })
   assert.ok(harness.platform.markPendingDelete(unavailable.version.versionId))
   assert.equal(
@@ -66,9 +88,11 @@ test('CY-011 仅绑定本项目当前视频版本，回读、拒绝失效输入�
   assert.notEqual(next.version.versionId, ref.versionId)
 
   const current = { ...ref, versionId: next.version.versionId }
-  const replaced = activeDraft(studioDetailOf(await patch(saved.revision, current)))
+  const replaced = draftOf(studioDetailOf(await patch(saved.revision, current)), draft.id)
   assert.deepEqual(replaced.referenceVideo, current)
-  assert.equal(activeDraft(studioDetailOf(await patch(replaced.revision, null))).referenceVideo, null)
+  assert.equal(draftOf(studioDetailOf(await patch(replaced.revision, null)), draft.id).referenceVideo, null)
+  studioDetailOf(await register(current))
+  assert.deepEqual(activeDraft(studioDetailOf(await select())).referenceVideo, current)
 })
 
 test('有审批的草稿更换图鉴风格后保留配音和锁定，未授权、过期、超限均不写入', async (t) => {
@@ -146,6 +170,12 @@ test('首次绑定也拒绝异空间素材、伪造本项目归属和已登记�
     { ...target, projectId: here.id },
     { assetId: image.asset.id, versionId: image.version.versionId, projectId: here.id },
   ]) {
+    const registration = await requestStudio(ctx, local, book.id, {
+      method: 'POST',
+      suffix: '/references',
+      body: { account: '合成账号', caption: '不应登记', referenceVideo },
+    })
+    assert.equal(registration.status, 400)
     const response = await updateStudioDraft(ctx, local, book.id, draft.id, {
       revision: draft.revision,
       referenceVideo,

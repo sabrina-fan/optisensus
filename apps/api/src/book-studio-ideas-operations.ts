@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from 'node:util'
 import { ideaReferences } from './book-studio-ideas-references.js'
+import { currentVideo } from './book-studio-reference-access.js'
 import type { AccessResult } from './access-policy.js'
 import { BookError } from './books/errors.js'
 import { isStudioIdeaId, parseStudioIdeasBody, parseStudioSelectBody } from './books/studio-policy.js'
-import { randomHexId, type StudioIdea } from './books/studio.js'
+import { randomHexId, type StudioIdea, type StudioState } from './books/studio.js'
 import {
   aiEvidencePages,
   aiIdeaRequest,
@@ -42,14 +44,17 @@ export async function generateIdeasOperation(
       })
       const result = await runtime.platform.generateIdeasText(scope, ai.request)
       ideas = aiIdeasOrThrow(result.text, ai.allowedPages, now, result.invocationId, refs)
-      if (loaded.state.ideas.some((idea) => idea.id === ideas[0]!.id)) {
-        runtime.audit(scope, 'book_studio_ideas', bookId, { mode: parsed.mode, count: 0, replayed: true })
-        return runtime.respond(scope, loaded)
-      }
     }
-    const state = { ...loaded.state, ideas: [...ideas, ...loaded.state.ideas] }
-    const saved = await runtime.save(store, scope, loaded, state, now)
-    runtime.audit(scope, 'book_studio_ideas', bookId, { mode: parsed.mode, count: ideas.length })
+    const saved = await runtime.saveChanges(store, scope, loaded, now, (state) => {
+      if (state.ideas.some((entry) => entry.id === ideas[0]!.id)) return state
+      return { ...state, ideas: [...ideas, ...state.ideas] }
+    })
+    const replayed = !saved.written
+    runtime.audit(scope, 'book_studio_ideas', bookId, {
+      mode: parsed.mode,
+      count: replayed ? 0 : ideas.length,
+      replayed,
+    })
     return runtime.respond(scope, saved)
   })
 }
@@ -69,12 +74,21 @@ export async function selectIdeaOperation(
     const idea = isStudioIdeaId(ideaId) ? loaded.state.ideas.find((entry) => entry.id === ideaId) : undefined
     if (!idea) throw new BookError('BOOK_IDEA_NOT_FOUND', '稿件不存在。')
     const draft = selectDraftFromIdea(idea)
-    const state = {
-      ...loaded.state,
-      drafts: [draft, ...loaded.state.drafts],
-      activeDraft: draft.id,
+    const videoFor = (state: StudioState) =>
+      state.references?.find((ref) => ref.referenceVideo && idea.referenceIds.includes(ref.id))
+        ?.referenceVideo
+    const video = videoFor(loaded.state)
+    if (video) {
+      await currentVideo(runtime, scope, video)
+      draft.referenceVideo = video
+      draft.referenceProjectId = video.projectId
     }
-    const saved = await runtime.save(store, scope, loaded, state, new Date())
+    const saved = await runtime.saveChanges(store, scope, loaded, new Date(), (state) => {
+      if (!isDeepStrictEqual(video, videoFor(state))) {
+        throw new BookError('BOOK_DRAFT_REVISION_CONFLICT', '选题的参考视频已更换，请刷新后再选稿。')
+      }
+      return { ...state, drafts: [draft, ...state.drafts], activeDraft: draft.id }
+    })
     runtime.audit(scope, 'book_studio_select', bookId, { draftId: draft.id, ideaId })
     return runtime.respond(scope, saved)
   })

@@ -1,3 +1,4 @@
+import type * as Reference from './book-studio-reference-types.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 
 type StudioPalette = {
@@ -150,7 +151,7 @@ export type StudioDraft = {
   gallery?: BookGallery | null
   gallerySummary?: GallerySummary
   styleIds: string[]
-  referenceVideo: { projectId: string; assetId: string; versionId: string } | null
+  referenceVideo: Reference.StudioReferenceVideo | null
   referenceProjectId?: string
   alignmentNotice: string | null
 }
@@ -165,6 +166,7 @@ type StudioBookPage = {
 }
 
 export type StudioBookDetail = {
+  references?: Reference.StudioReference[]
   id: string
   title: string
   author: string
@@ -304,6 +306,9 @@ async function mutateBook(
   const payload = await requestObject(bookPath(base, bookId, suffix), init, fallback)
   return parseDetail(payload, '图书工作室响应无效')
 }
+
+export const registerStudioReference = (base: string, bookId: string, body: Reference.StudioReferenceInput) =>
+  mutateBook(base, bookId, '/references', jsonInit('POST', body), '选题参考登记失败')
 
 export function generateStudioIdeas(
   base: string,

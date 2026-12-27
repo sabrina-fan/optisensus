@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { assertError } from './support/book-studio-http-assert.mts'
 import { test, type TestContext } from 'node:test'
 import { emptyStudioState } from '../src/books/studio-constants.ts'
+import type { StudioReference } from '../src/books/studio-types.ts'
 import { startBookStudioApiHarness } from './support/book-studio-http-setup.mts'
 import { createSyntheticGroup } from './support/projects-http-flow.mts'
 import { studioPdf } from './support/book-studio-fixture.mts'
@@ -11,12 +12,14 @@ import {
   generateIdeas,
   studioDetailOf,
   selectIdea,
+  requestStudio,
   snapshotStudio,
   updateStudioDraft,
 } from './support/book-studio-http-client.mts'
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
 import { invocationView } from './support/mp-005-simulator-model.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
+import { acceptInvitation, createActiveAccount, inviteMember } from './support/permissions-http-flow.mts'
 
 const { connectBookStore } = (await import(
   new URL('../dist/book-store.js', import.meta.url).href
@@ -55,7 +58,7 @@ const item = {
 }
 const text = JSON.stringify({ ideas: [item, item, item] })
 
-async function setupBook(t: TestContext, label: string, registered: unknown[]) {
+async function setupBook(t: TestContext, label: string, registered: StudioReference[]) {
   const h = await startBookStudioApiHarness()
   t.after(() => h.stop())
   const { ctx, simulator, submissions } = h
@@ -89,6 +92,9 @@ test(
   { timeout: 120000 },
   async (t) => {
     const { ctx, group: g, id, simulator, submissions } = await setupBook(t, 'bookrefs', references)
+    const registered = rows(await snapshotStudio(ctx, g, id))
+    assert.equal(registered.length, references.length)
+    assert.ok(registered.every((row) => !('privateField' in row) && !('researchRun' in row)))
     const basic = studioDetailOf(await generateIdeas(ctx, g, id))
     assert.deepEqual(basic.ideas[0]?.referenceIds, [references[10]!.id])
     studioDetailOf(await generateIdeas(ctx, g, id, { mode: 'ai' }))
@@ -125,7 +131,7 @@ test('CY-011 调研稿逐条绑定本轮已核查对标，跨轮或空绑定整�
   const { h, ctx, group, id, simulator, submissions } = await setupBook(t, 'bookresearch', [
     current,
     { ...references[0]!, researchRun: '1111111111111111' },
-    references[1],
+    references[1]!,
   ])
   const body = { mode: 'ai', researchRun }
   const submit = (payload: Record<string, unknown>) => generateIdeas(ctx, group, id, payload)
@@ -178,4 +184,127 @@ test('CY-011 调研稿逐条绑定本轮已核查对标，跨轮或空绑定整�
   }
   const reopened = await h.restart()
   assert.deepEqual(studioDetailOf(await snapshotStudio(reopened, group, id)).ideas, saved.ideas)
+})
+
+// CY-Studio book_daily.py:25–30 and book_studio.py:217–252,456–490.
+function rows(response: Awaited<ReturnType<typeof requestStudio>>) {
+  const detail = studioDetailOf(response)
+  assert.ok('references' in detail && Array.isArray(detail.references))
+  return detail.references as Record<string, unknown>[]
+}
+
+test('CY-011 手动登记按账号和文案去重，重启后基础稿与 AI 使用本书的最新参考', async (t) => {
+  const { ctx, group, id, h, submissions } = await setupBook(t, 'manualrefs', [])
+  const register = (body: object) =>
+    requestStudio(ctx, group, id, { method: 'POST', suffix: '/references', body })
+  const first = { account: ' 合成甲 ', caption: ' 标题\n“原文”𠀀 ', likes: 3, note: '初稿' }
+  const [saved] = rows(await register(first))
+  assert.ok(saved && typeof saved.id === 'string')
+  assert.match(saved.id, /^[0-9a-f]{16}$/u)
+  assert.equal(saved.account, '合成甲')
+  assert.equal(saved.caption, '标题\n“原文”𠀀')
+  assert.equal(saved.source, '手动登记 · 待核实')
+  assert.equal(saved.sales, '未核实')
+  assert.equal(saved.category, 'mixed')
+  assert.equal(saved.likes, '3')
+  assert.equal(saved.video, null)
+  const caption = '𠀀'.repeat(2001)
+  const expanded = rows(await register({ account: '甲'.repeat(121), caption }))
+  assert.equal(expanded[1]?.caption, '𠀀'.repeat(2000))
+  assert.equal(expanded[1]?.account, '甲'.repeat(120))
+  const updated = rows(await register({ ...first, account: '合成甲', note: '新备注', category: 'pages' }))
+  assert.equal(updated.length, 2)
+  assert.equal(updated[1]?.id, saved.id)
+  assert.equal(updated[1]?.note, '新备注')
+  assert.equal(updated[1]?.category, 'pages')
+  assert.equal(submissions.length, 0)
+  const basic = studioDetailOf(await generateIdeas(ctx, group, id))
+  assert.deepEqual(basic.ideas[0]?.referenceIds, [saved.id])
+  studioDetailOf(await generateIdeas(ctx, group, id, { mode: 'ai' }))
+  const sent = JSON.parse(submissions[0]!.input.messages[1]!.content) as { references: unknown[] }
+  assert.deepEqual(sent.references, updated)
+  const reopened = await h.restart()
+  assert.deepEqual(rows(await snapshotStudio(reopened, group, id)), updated)
+})
+
+test('CY-011 手动参考校验写权限和输入，拒绝冒充平台核查及跨书引用', async (t) => {
+  const { ctx, group, id, submissions } = await setupBook(t, 'manualdeny', [])
+  const email = 'manual-refs@example.test'
+  const viewer = await createActiveAccount(ctx, email, '图书只读成员')
+  await acceptInvitation(
+    ctx,
+    viewer.cookie,
+    await inviteMember(ctx, group.account.cookie, group.workspaceId, email, 'viewer'),
+  )
+  const original = { account: '合成甲', caption: '未验证的标题' }
+  const register = (body: object, cookie = group.account.cookie) =>
+    requestStudio(ctx, group, id, { method: 'POST', suffix: '/references', body, cookie })
+  assert.equal((await register(original, viewer.cookie)).status, 403)
+  for (const extra of [
+    { account: '' },
+    { caption: '  ' },
+    { category: 'unknown' },
+    { id: '0123456789abcdef' },
+    { verified: true },
+    { researchRun: '0123456789abcdef' },
+    { source: '平台核查' },
+    { referenceVideo: '/private/file' },
+    { video: 'other-book' },
+    { note: 'a\0b' },
+    { caption: '\ud800' },
+  ]) {
+    assertError(await register({ ...original, ...extra }), 400, 'INVALID_BOOK_INPUT')
+  }
+  assert.deepEqual(rows(await snapshotStudio(ctx, group, id)), [])
+  rows(await register(original))
+  const other = await createSyntheticGroup(ctx, 'manualforeign', 'cy')
+  const foreign = await requestStudio(ctx, other, id, {
+    method: 'POST',
+    suffix: '/references',
+    body: original,
+  })
+  assert.equal(foreign.status, 404)
+  assert.equal(rows(await snapshotStudio(ctx, group, id)).length, 1)
+  assert.equal(submissions.length, 0)
+})
+
+test('CY-011 同书并发登记和选稿各自保存，重复登记只占一条，另一本书不可见', async (t) => {
+  const { ctx, group, id } = await setupBook(t, 'concurrentrefs', [])
+  const other = await importStudioBook(ctx, group, studioPdf(['另一本合成图书，仅供隔离验证。']), 'other.pdf')
+  const first = studioDetailOf(await generateIdeas(ctx, group, id))
+  const [idea] = first.ideas
+  assert.ok(idea)
+  const register = (account: string) =>
+    requestStudio(ctx, group, id, {
+      method: 'POST',
+      suffix: '/references',
+      body: { account, caption: '并发登记' },
+    })
+  const select = () => selectIdea(ctx, group, id, idea.id)
+  const [a, b, c, d, e, f] = await Promise.all([
+    register('合成甲'),
+    select(),
+    register('合成乙'),
+    select(),
+    register('合成甲'),
+    generateIdeas(ctx, group, id),
+  ])
+  for (const response of [a, c, e]) rows(response)
+  const selected = [b, d].map((response) => {
+    const detail = studioDetailOf(response)
+    assert.ok(detail.activeDraft)
+    assert.equal(detail.activeDraft, detail.drafts[0]?.id)
+    return detail.activeDraft
+  })
+  assert.notEqual(selected[0], selected[1])
+  const fresh = await snapshotStudio(ctx, group, id)
+  const detail = studioDetailOf(fresh)
+  assert.deepEqual(detail.drafts.map((draft) => draft.id).sort(), selected.sort())
+  assert.equal(detail.activeDraft, detail.drafts[0]?.id)
+  assert.deepEqual(detail.ideas, studioDetailOf(f).ideas)
+  assert.ok(detail.ideas.length > first.ideas.length)
+  const accounts = rows(fresh).map((row) => row.account)
+  assert.equal(accounts.length, 2)
+  assert.deepEqual(new Set(accounts), new Set(['合成甲', '合成乙']))
+  assert.deepEqual(rows(await snapshotStudio(ctx, group, other.id)), [])
 })

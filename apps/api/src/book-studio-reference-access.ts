@@ -7,7 +7,7 @@ function unavailable(): never {
   throw new BookError('INVALID_BOOK_INPUT', '参考素材已失效或不属于当前项目，请重新选择。')
 }
 
-async function currentVideo(
+export async function currentVideo(
   runtime: BookStudioRuntime,
   scope: ServiceScope,
   ref: NonNullable<StudioDraft['referenceVideo']>,

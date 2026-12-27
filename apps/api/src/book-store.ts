@@ -226,6 +226,15 @@ function studioStateOf(value: unknown): StudioState {
   const record = value as Partial<StudioState>
   const valid =
     record.schemaVersion === 1 &&
+    (record.references === undefined ||
+      (Array.isArray(record.references) &&
+        record.references.every(
+          (ref) =>
+            ref &&
+            typeof ref.id === 'string' &&
+            typeof ref.account === 'string' &&
+            typeof ref.caption === 'string',
+        ))) &&
     Array.isArray(record.ideas) &&
     Array.isArray(record.drafts) &&
     (record.activeDraft === null || typeof record.activeDraft === 'string') &&

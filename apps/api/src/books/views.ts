@@ -56,6 +56,7 @@ function bookSummaryView(book: BookRecord, now: Date = new Date()): Record<strin
 }
 
 export type BookStudioDetailView = {
+  references?: readonly unknown[]
   ideas: readonly unknown[]
   drafts: readonly unknown[]
   activeDraft: string | null
@@ -74,7 +75,7 @@ export function bookDetailView(
     timezone: BOOK_TIMEZONE,
     keywords: [...book.keywords],
     stage: book.stage,
-    references: [],
+    references: studio?.references ?? [],
     runs: [],
     ideas: studio?.ideas ?? [],
     drafts: studio?.drafts ?? [],

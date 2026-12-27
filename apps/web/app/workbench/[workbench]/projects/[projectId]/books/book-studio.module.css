@@ -918,3 +918,37 @@
   color: var(--os-color-text-muted);
   overflow-wrap: anywhere;
 }
+
+.referenceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+
+.referenceExtra summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--os-color-text-muted);
+}
+
+.referenceExtra[open] summary {
+  margin-bottom: 10px;
+}
+
+.referenceExtra label:last-child {
+  grid-column: 1 / -1;
+}
+
+.references {
+  overflow-wrap: anywhere;
+}
+
+.references .cardHead {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.references input[type='file'] {
+  max-width: 100%;
+}

@@ -1,6 +1,8 @@
+import type { StudioState } from './books/studio-types.ts'
+
 // Only read records already associated with this book. PostgreSQL JSONB does not
 // preserve insertion order, so restore the original registration field order.
-const fields = [
+const publicFields = [
   'id',
   'account',
   'caption',
@@ -15,6 +17,10 @@ const fields = [
   'source',
   'video',
   'created',
+] as const
+
+const fields = [
+  ...publicFields,
   'researchRun',
   'researchSource',
   'published',
@@ -46,9 +52,17 @@ function referenceOf(value: unknown, researchRun?: string): Reference[] {
   return [{ id: row.id, content: '{' + pairs.join(', ') + '}' }]
 }
 
-export function ideaReferences(state: object, researchRun?: string) {
-  const raw: unknown = 'references' in state ? state.references : undefined
-  const entries: Reference[] = Array.isArray(raw) ? raw.flatMap((row) => referenceOf(row, researchRun)) : []
+// Only the user-facing registration fields and the authorized local media binding
+// belong in the book response. Model input uses its own ordered projection above.
+export function referenceViews(state: StudioState) {
+  return (state.references ?? []).map((row) => ({
+    ...Object.fromEntries(publicFields.map((key) => [key, row[key]])),
+    ...(row.referenceVideo ? { referenceVideo: row.referenceVideo } : {}),
+  }))
+}
+
+export function ideaReferences(state: StudioState, researchRun?: string) {
+  const entries = (state.references ?? []).flatMap((row) => referenceOf(row, researchRun))
   return {
     researchRun,
     latest: entries.at(-1)?.id,

@@ -5,7 +5,8 @@ import type { StudioRow } from './book-store.js'
 import { BookStudioPlatformService, type BookStudioCaller } from './book-studio-platform.service.js'
 import type { BookDetailRecord } from './books/types.js'
 import type { StudioDraft, StudioExport, StudioLayout, StudioState } from './books/studio.js'
-import { bookDetailView } from './books/views.js'
+import { bookDetailView, type BookStudioDetailView } from './books/views.js'
+import { referenceViews } from './book-studio-ideas-references.js'
 
 @Injectable()
 export class BookStudioViewService {
@@ -36,12 +37,9 @@ export class BookStudioViewService {
     return { ...draft, layouts, exports }
   }
 
-  private async studioView(
-    caller: BookStudioCaller,
-    state: StudioState,
-  ): Promise<{ ideas: readonly unknown[]; drafts: readonly unknown[]; activeDraft: string | null }> {
+  private async studioView(caller: BookStudioCaller, state: StudioState): Promise<BookStudioDetailView> {
     const drafts = await Promise.all(state.drafts.map((draft) => this.hydrateDraft(caller, draft)))
-    return { ideas: state.ideas, drafts, activeDraft: state.activeDraft }
+    return { references: referenceViews(state), ideas: state.ideas, drafts, activeDraft: state.activeDraft }
   }
 
   async view(

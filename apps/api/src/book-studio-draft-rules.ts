@@ -82,9 +82,7 @@ function alignmentNoticeFor(draft: StudioDraft, script: string, audio: StudioAud
   return '文案已更新，原音频已保留，原对齐结果已失效，请重新绑定配音。'
 }
 
-function referenceOf(draft: StudioDraft, fields: DraftFields): StudioDraft['referenceVideo'] {
-  if (!hasField(fields, 'referenceVideo')) return draft.referenceVideo
-  const raw = fields.referenceVideo
+export function parseBookVideo(raw: unknown, projectId?: string): StudioDraft['referenceVideo'] {
   if (raw === null) return null
   if (
     isRecord(raw) &&
@@ -92,7 +90,7 @@ function referenceOf(draft: StudioDraft, fields: DraftFields): StudioDraft['refe
     isIdentifier(raw.projectId) &&
     isIdentifier(raw.versionId) &&
     isIdentifier(raw.assetId) &&
-    (!draft.referenceProjectId || draft.referenceProjectId === raw.projectId)
+    (!projectId || projectId === raw.projectId)
   ) {
     return { projectId: raw.projectId, versionId: raw.versionId, assetId: raw.assetId }
   }
@@ -132,7 +130,9 @@ export function applyDraftPatch(draft: StudioDraft, fields: DraftFields): Studio
   }
 }
 function visualSelection(draft: StudioDraft, fields: DraftFields) {
-  const referenceVideo = referenceOf(draft, fields)
+  const referenceVideo = hasField(fields, 'referenceVideo')
+    ? parseBookVideo(fields.referenceVideo, draft.referenceProjectId)
+    : draft.referenceVideo
   const gallery = hasField(fields, 'gallery')
     ? galleryPatch(fields.gallery, referenceVideo?.projectId ?? draft.referenceProjectId)
     : draft.gallery

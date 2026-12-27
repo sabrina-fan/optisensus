@@ -6,6 +6,8 @@ import {
   type StudioBookDetail,
   type StudioIdea,
 } from '../../../../../../lib/book-studio-client.ts'
+import { StudioIdeaReferences } from './StudioIdeaReferences.tsx'
+import type { ReferenceScope } from './StudioReferences.tsx'
 import { categoryLabel } from './book-studio-format.ts'
 import type { StudioRun } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
@@ -123,23 +125,19 @@ function IdeasActions({
   )
 }
 
-export function StudioIdeasPanel({
-  base,
-  book,
-  mode,
-  onModeChange,
-  busy,
-  canWrite,
-  run,
-}: {
+type IdeasProps = {
   base: string
+  scope: ReferenceScope
   book: StudioBookDetail
   mode: 'local' | 'ai'
   onModeChange: (mode: 'local' | 'ai') => void
   busy: string | null
   canWrite: boolean
   run: StudioRun
-}) {
+}
+
+export function StudioIdeasPanel(props: IdeasProps) {
+  const { base, book, mode, onModeChange, busy, canWrite, run } = props
   const select = (ideaId: string): void => {
     void run('select', () => selectStudioIdea(base, book.id, ideaId), '稿件已加入制作草稿。', {
       selectActive: true,
@@ -152,8 +150,7 @@ export function StudioIdeasPanel({
           <p className={styles.eyebrow}>按书页选稿</p>
           <h2>生成稿件与选择草稿</h2>
           <p className={styles.note}>
-            基础稿从第 4 页起筛选足够正文和实操步骤的书页；AI
-            选稿仅引用传入书页，输出不合规时会拦截并提示重试。
+            基础稿从第 4 页起筛选足够正文和实操步骤的书页；AI 选稿以书页为依据，可参考本书最近 10 条登记。
           </p>
         </div>
         <IdeasActions
@@ -166,6 +163,7 @@ export function StudioIdeasPanel({
           run={run}
         />
       </div>
+      <StudioIdeaReferences key={book.id} {...props} />
       {book.ideas.length === 0 ? (
         <p className={styles.note} data-testid="book-studio-no-ideas">
           还没有候选稿件，请先生成稿件。

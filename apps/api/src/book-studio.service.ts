@@ -21,6 +21,7 @@ import {
   oneClickDraftOperation,
 } from './book-studio-production-operations.js'
 import { generateIdeasOperation, selectIdeaOperation } from './book-studio-ideas-operations.js'
+import { registerReferenceOperation } from './book-studio-manual-reference.js'
 import {
   creationBatchPairOperation,
   creationCatalogOperation,
@@ -72,6 +73,10 @@ export class BookStudioService {
       access: this.access,
       selections: this.selections,
     })
+  }
+
+  async registerReference(route: BookStudioRoute, bookId: string, body: unknown): Promise<AccessResult> {
+    return registerReferenceOperation(this.runtime, route, bookId, body)
   }
 
   async generateIdeas(route: BookStudioRoute, bookId: string, body: unknown): Promise<AccessResult> {

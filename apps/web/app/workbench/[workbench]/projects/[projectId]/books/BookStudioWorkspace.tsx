@@ -38,6 +38,7 @@ function BookStudioContent({ base, canWrite, scope }: ContentProps) {
       {shelf.book ? (
         <>
           <StudioIdeasPanel
+            scope={scope}
             base={base}
             book={shelf.book}
             mode={shelf.mode}

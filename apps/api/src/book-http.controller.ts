@@ -63,6 +63,13 @@ export class BookController {
     )
   }
 
+  @Post(`${base}/:bookId/references`)
+  registerReference(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.registerReference(routeOf(request), routeParam(request, 'bookId'), request.body),
+    )
+  }
+
   @Post(`${base}/:bookId/ideas`)
   generateIdeas(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'books.request_failed', () =>

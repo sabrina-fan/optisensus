@@ -155,8 +155,28 @@ export type StudioDraft = {
   alignmentNotice: string | null
 }
 
+export type StudioReference = {
+  id: string
+  account: string
+  caption: string
+  query?: string
+  url?: string
+  likes?: string
+  shares?: string
+  sales?: string
+  observedAt?: string
+  category?: StudioCategory
+  note?: string
+  source?: string
+  video?: string | null
+  created?: string
+  referenceVideo?: NonNullable<StudioDraft['referenceVideo']>
+  researchRun?: string
+}
+
 export type StudioState = {
   schemaVersion: 1
+  references?: StudioReference[]
   ideas: StudioIdea[]
   drafts: StudioDraft[]
   activeDraft: string | null
