@@ -1,5 +1,6 @@
 'use client'
 
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { AssetPanel } from './AssetPanel.tsx'
 import { CameraPanel } from './CameraPanel.tsx'
 import { CapturePanel } from './CapturePanel.tsx'
@@ -7,13 +8,40 @@ import { StageViewport } from './StageViewport.tsx'
 import type { DirectorLabController } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
 
+function cycleFocus(event: KeyboardEvent<HTMLDialogElement>) {
+  if (event.key !== 'Tab') return
+  const dialog = event.currentTarget
+  const controls = Array.from(
+    dialog.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href],[tabindex]'),
+  ).filter((el) => el.tabIndex >= 0 && !el.matches(':disabled,[inert] *') && el.checkVisibility())
+  const first = controls[0]
+  const last = controls.at(-1)
+  const boundary = event.shiftKey ? first : last
+  if (document.activeElement !== boundary && controls.some((el) => el === document.activeElement)) return
+  event.preventDefault()
+  const target = event.shiftKey ? last : first
+  ;(target ?? dialog).focus()
+}
+
 export function StageDialog({ controller }: { controller: DirectorLabController }) {
   const { project } = controller
+  const busy = controller.capturing || controller.loading
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
   return (
-    <div
+    <dialog
+      ref={ref}
+      onKeyDown={cycleFocus}
+      onCancel={(e) => {
+        e.preventDefault()
+        if (!busy) controller.closeStage()
+      }}
       className={styles.overlay}
       data-testid="director-overlay"
-      role="dialog"
       aria-modal="true"
       aria-label="三维导演台"
     >
@@ -30,39 +58,44 @@ export function StageDialog({ controller }: { controller: DirectorLabController 
         data-cameras={project.cameras.length}
         data-assets={project.assets.length}
       >
-        <header className={styles.dialogHeader}>
-          <div>
-            <p className={styles.eyebrow}>
-              三维导演台 · {project.schema} · 工程 v{project.revision}
-            </p>
-            <h2 className={styles.dialogTitle}>角色、模型与机位取景</h2>
-            {controller.document.directorId && (
-              <p className={styles.meta}>
-                节点 {controller.document.directorId} ·
-                截图时自动保存，也可单独保存机位。关闭会丢弃未保存的修改。
-              </p>
-            )}
-            {controller.actionError && <p role="alert">{controller.actionError}</p>}
-          </div>
-          <div className={styles.dialogActions}>
-            <span className={styles.meta} data-testid="director-project-meta">
-              工程 v{project.revision} · {project.assets.length} 素材 · {project.objects.length} 对象 ·{' '}
-              {project.cameras.length} 机位
-            </span>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              data-testid="director-close"
-              disabled={controller.capturing || controller.loading}
-              onClick={controller.closeStage}
-            >
-              返回画布
-            </button>
-          </div>
-        </header>
+        <StageHeader controller={controller} busy={busy} />
         <StageContent controller={controller} />
       </div>
-    </div>
+    </dialog>
+  )
+}
+function StageHeader({ controller, busy }: { controller: DirectorLabController; busy: boolean }) {
+  const { project } = controller
+  return (
+    <header className={styles.dialogHeader}>
+      <div>
+        <p className={styles.eyebrow}>
+          三维导演台 · {project.schema} · 工程 v{project.revision}
+        </p>
+        <h2 className={styles.dialogTitle}>角色、模型与机位取景</h2>
+        {controller.document.directorId && (
+          <p className={styles.meta}>
+            节点 {controller.document.directorId} · 截图时自动保存，也可单独保存机位。关闭会丢弃未保存的修改。
+          </p>
+        )}
+        {controller.actionError && <p role="alert">{controller.actionError}</p>}
+      </div>
+      <div className={styles.dialogActions}>
+        <span className={styles.meta} data-testid="director-project-meta">
+          工程 v{project.revision} · {project.assets.length} 素材 · {project.objects.length} 对象 ·{' '}
+          {project.cameras.length} 机位
+        </span>
+        <button
+          type="button"
+          className={styles.secondaryButton}
+          data-testid="director-close"
+          disabled={busy}
+          onClick={controller.closeStage}
+        >
+          返回画布
+        </button>
+      </div>
+    </header>
   )
 }
 function StageContent({ controller }: { controller: DirectorLabController }) {
