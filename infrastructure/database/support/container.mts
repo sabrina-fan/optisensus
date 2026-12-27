@@ -103,7 +103,8 @@ async function compose(
     stderr += chunk
   })
   try {
-    const [code, signal] = await once(child, 'close')
+    await once(child, 'close')
+    const { exitCode: code, signalCode: signal } = child
     if (code !== 0) {
       throw new Error(`docker compose ${args[0]} 失败 (${signal ?? code}) 项目 ${project}: ${stderr.trim()}`)
     }
@@ -166,40 +167,66 @@ async function checkEndpoint(adminUrl: string) {
   }
 }
 
+const downArgs = ['down', '--volumes', '--remove-orphans', '--timeout', '5']
+const downTimeout = 30_000
+const pending = new Set<() => Promise<void>>()
+
+function onSignal(signal: NodeJS.Signals): void {
+  const code = signal === 'SIGINT' ? 130 : 143
+  void Promise.allSettled(Array.from(pending, (stop) => stop())).then(() => process.exit(code))
+}
+
+function registerCleanup(project: string, env: NodeJS.ProcessEnv, cancelUp: () => void) {
+  let stopPromise: Promise<void> | undefined
+
+  // Node cannot await pending promises in an exit listener.
+  function onExit(): void {
+    try {
+      cancelUp()
+      execFileSync('docker', [...composeArgs(project), ...downArgs], {
+        cwd: packageRoot,
+        env,
+        timeout: downTimeout,
+        killSignal: 'SIGKILL',
+        stdio: 'ignore',
+      })
+    } catch {
+      process.stderr.write(`测试 PostgreSQL 退出清理失败，项目 ${project}\n`)
+    }
+  }
+
+  function unregister(): void {
+    process.off('exit', onExit)
+    pending.delete(stop)
+    if (pending.size === 0) {
+      process.off('SIGINT', onSignal)
+      process.off('SIGTERM', onSignal)
+    }
+  }
+
+  function stop(): Promise<void> {
+    if (stopPromise) return stopPromise
+    cancelUp()
+    stopPromise = compose(project, downArgs, env, downTimeout).then(unregister)
+    return stopPromise
+  }
+
+  if (pending.size === 0) {
+    process.once('SIGINT', onSignal)
+    process.once('SIGTERM', onSignal)
+  }
+  pending.add(stop)
+  process.once('exit', onExit)
+  return stop
+}
+
 export async function startTestPostgres(): Promise<TestPostgres> {
   assertLocalDockerContext()
   const project = 'optisensus-base002-' + randomUUID().slice(0, 8)
   const password = randomBytes(24).toString('hex')
   const env = sanitizedEnv({ POSTGRES_PASSWORD: password })
-  let stopPromise: Promise<void> | undefined
   let activeUp: ChildProcess | undefined
-  let signalHandled = false
-  function removeSignalHooks(): void {
-    process.off('SIGINT', onSignal)
-    process.off('SIGTERM', onSignal)
-  }
-  const stop = (): Promise<void> => {
-    if (stopPromise !== undefined) return stopPromise
-    removeSignalHooks()
-    stopPromise = compose(
-      project,
-      ['down', '--volumes', '--remove-orphans', '--timeout', '5'],
-      env,
-      30000,
-    ).then(() => undefined)
-    return stopPromise
-  }
-  function onSignal(signal: NodeJS.Signals): void {
-    if (signalHandled) return
-    signalHandled = true
-    activeUp?.kill('SIGKILL')
-    const code = signal === 'SIGINT' ? 130 : 143
-    void stop()
-      .catch(() => undefined)
-      .finally(() => process.exit(code))
-  }
-  process.once('SIGINT', onSignal)
-  process.once('SIGTERM', onSignal)
+  const stop = registerCleanup(project, env, () => activeUp?.kill('SIGKILL'))
   try {
     await compose(project, ['up', '-d', '--wait', '--wait-timeout', '90'], env, 120000, (child) => {
       activeUp = child

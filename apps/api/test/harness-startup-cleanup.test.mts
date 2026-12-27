@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -55,7 +56,7 @@ function shellQuote(value: string): string {
 function fakeDockerScript(calls: string, mode: string, port: number): string {
   return `#!/bin/sh
 case "$1" in
-  context) echo unix:///tmp/unused.sock; exit 0 ;;
+  context) if [ "$2" = show ]; then echo default; else echo unix:///tmp/unused.sock; fi; exit 0 ;;
   --context) ;;
   *) exit 64 ;;
 esac
@@ -76,14 +77,16 @@ case "$cmd" in
       up-fail)
         echo "Error response from daemon: all predefined address pools have been fully subnetted" >&2
         exit 1 ;;
-      up-ok) exit 0 ;;
+      up-ok|down-fail) exit 0 ;;
       up-signal)
         kill -s INT "$PPID" || exit 66
         exec sleep 5 ;;
       *) exit 65 ;;
     esac ;;
   port) printf '127.0.0.1:%s\\n' ${shellQuote(String(port))} ;;
-  down) exit 0 ;;
+  down)
+    if [ ${shellQuote(mode)} = down-fail ]; then echo 'fixture-daemon-error' >&2; exit 1; fi
+    exit 0 ;;
   *) exit 66 ;;
 esac
 `
@@ -151,9 +154,95 @@ test('测试 PostgreSQL 启动失败时回滚本次 compose 项目并保留根�
   assert.match(entries[1]!.args, /--remove-orphans/u)
 })
 
+async function handshakePort(t: TestContext, port = 0): Promise<number> {
+  const server = createServer((socket) => {
+    // AuthenticationOk and ReadyForQuery for the startup probe only.
+    socket.once('data', () => socket.write(Buffer.from('5200000008000000005a0000000549', 'hex')))
+  })
+  await new Promise<void>((ready, reject) => {
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', ready)
+  })
+  t.after(() => {
+    server.close()
+  })
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  return address.port
+}
+
+for (const [scenario, exit, code] of [
+  ['自然退出', '', 0],
+  ['显式非零退出', 'process.exit(23)', 23],
+  ['未捕获异常', "throw new Error('fixture-crash')", 1],
+  ['收到 SIGTERM', "process.kill(process.pid, 'SIGTERM'); setTimeout(() => process.exit(9), 5000)", 143],
+] as const) {
+  test(`测试 PostgreSQL 未调用 stop 时${scenario}只回收本进程的项目`, { timeout: 20_000 }, async (t) => {
+    const dir = scratch(t)
+    const calls = join(dir, 'calls.log')
+    const bin = writeFakeDocker(dir, { calls, mode: 'up-ok', port: await handshakePort(t) })
+    const script = writeImportScript(
+      dir,
+      'exit.mts',
+      `
+import { startTestPostgres } from ${JSON.stringify(pathToFileURL(containerFile).href)}
+await startTestPostgres()
+await startTestPostgres()
+${exit}
+`,
+    )
+    const result = await runChild(script, childEnv(bin, {}), 12_000)
+    assert.equal(result.timedOut, false)
+    assert.equal(result.code, code, result.stderr)
+    if (code === 1) assert.match(result.stderr, /fixture-crash/u)
+    const entries = readCalls(calls)
+    const projects = entries.filter(({ cmd }) => cmd === 'up').map(({ project }) => project)
+    assert.equal(new Set(projects).size, 2)
+    assert.equal(entries.length, 6)
+    for (const project of projects) {
+      assert.match(project, /^optisensus-base002-[0-9a-f]{8}$/u)
+      const own = entries.filter((entry) => entry.project === project)
+      assert.deepEqual(
+        own.map(({ cmd }) => cmd),
+        ['up', 'port', 'down'],
+      )
+      assert.equal(
+        own[2]!.args,
+        own[0]!.args.split(' up ')[0]! + ' down --volumes --remove-orphans --timeout 5',
+      )
+    }
+  })
+}
+
+test('退出清理失败时保留退出码，只报告本次项目且不回显 Docker 输出', { timeout: 20_000 }, async (t) => {
+  const dir = scratch(t)
+  const calls = join(dir, 'calls.log')
+  const bin = writeFakeDocker(dir, { calls, mode: 'down-fail', port: await handshakePort(t) })
+  const script = writeImportScript(
+    dir,
+    'exit.mts',
+    `
+import { startTestPostgres } from ${JSON.stringify(pathToFileURL(containerFile).href)}
+await startTestPostgres()
+process.exit(27)
+`,
+  )
+  const result = await runChild(script, childEnv(bin, {}), 12_000)
+  assert.equal(result.code, 27)
+  const entries = readCalls(calls)
+  assert.deepEqual(
+    entries.map(({ cmd }) => cmd),
+    ['up', 'port', 'down'],
+  )
+  assert.equal(entries[2]!.project, entries[0]!.project)
+  assert.ok(result.stderr.includes(entries[0]!.project))
+  assert.doesNotMatch(result.stderr, /fixture-daemon-error/u)
+})
+
 test('测试 PostgreSQL 正常启动与停止只操作本次 compose 项目', { timeout: 20_000 }, async (t) => {
   const dir = scratch(t)
   const calls = join(dir, 'calls.log')
+  await handshakePort(t, 54321)
   const bin = writeFakeDocker(dir, { calls, mode: 'up-ok', port: 54321 })
   const script = writeImportScript(
     dir,
