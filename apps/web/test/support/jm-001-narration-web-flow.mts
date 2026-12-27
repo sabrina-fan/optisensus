@@ -1,3 +1,4 @@
+import { returnToOverviewAfterLogin, submitLoginForm } from './permissions-web-browser.mts'
 import { expect, type Page } from '@playwright/test'
 import { adminToken, privatePem, sessionSecret } from './identity-fixtures.mts'
 import { narrationWebScreenshot, type NarrationWebServices } from './jm-001-narration-web-services.mts'
@@ -15,9 +16,8 @@ export async function loginNarration(
   email = services.email,
 ): Promise<void> {
   await page.goto(`${services.webBase}/login`, { waitUntil: 'networkidle' })
-  await page.getByTestId('login-email').fill(email)
-  await page.getByTestId('login-password').fill(services.password)
-  await page.getByTestId('login-submit').click()
+  await submitLoginForm(page, email, services.password)
+  if (email === services.viewerEmail) await returnToOverviewAfterLogin(page)
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 

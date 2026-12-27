@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../lib/api-base.ts'
-import { asRecord } from '../../lib/identity-client.ts'
+import { loadWorkbench } from './workbench-session.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../lib/shell-config.ts'
 import { loadWorkspaceList } from '../../lib/workbench-access.ts'
 import { WorkbenchView } from './WorkbenchView.tsx'
@@ -15,63 +15,8 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-type WorkbenchData = {
-  user: { id: string; name: string; email: string; platformAdmin: boolean }
-  entry: { id: string; protected: boolean }
-}
-
-type LoadResult =
-  | { kind: 'data'; data: WorkbenchData }
-  | { kind: 'redirect'; to: string }
-  | { kind: 'unavailable'; message: string }
-
-function parseUser(value: unknown): WorkbenchData['user'] | undefined {
-  const user = asRecord(value)
-  if (typeof user?.id !== 'string') return undefined
-  if (typeof user.name !== 'string' || typeof user.email !== 'string') return undefined
-  return { id: user.id, name: user.name, email: user.email, platformAdmin: user.role === 'platform_admin' }
-}
-
-function parseEntry(value: unknown): WorkbenchData['entry'] | undefined {
-  const entry = asRecord(value)
-  if (typeof entry?.id !== 'string' || entry.protected !== true) return undefined
-  return { id: entry.id, protected: true }
-}
-
-function parseWorkbench(payload: unknown): WorkbenchData | undefined {
-  const body = asRecord(payload)
-  if (body?.status !== 'ok') return undefined
-  const user = parseUser(body.user)
-  const entry = parseEntry(body.entry)
-  return user && entry ? { user, entry } : undefined
-}
-
 async function currentSessionCookie(): Promise<string | undefined> {
   return readSessionCookie(await cookies())
-}
-
-async function loadWorkbench(baseUrl: string, cookie: string): Promise<LoadResult> {
-  let status = 0
-  let payload: unknown
-  try {
-    const response = await fetch(`${baseUrl}/v1/workbench`, {
-      method: 'GET',
-      headers: { Accept: 'application/json', Cookie: cookie },
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-    })
-    status = response.status
-    payload = await response.json().catch(() => undefined)
-  } catch {
-    return { kind: 'unavailable', message: '业务服务暂不可用，请稍后重试' }
-  }
-  if (status === 401) return { kind: 'redirect', to: '/login' }
-  if (status === 403 && asRecord(payload)?.code === 'PASSWORD_CHANGE_REQUIRED') {
-    return { kind: 'redirect', to: '/change-password' }
-  }
-  const data = status === 200 ? parseWorkbench(payload) : undefined
-  return data ? { kind: 'data', data } : { kind: 'unavailable', message: '工作台暂时无法进入，请稍后重试' }
 }
 
 export default async function WorkbenchPage() {

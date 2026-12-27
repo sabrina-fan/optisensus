@@ -3,6 +3,7 @@ import { AccessError, accessFail } from './access-policy.js'
 import { contextOf, invalidOutput, lookupOf, prepareJob, type DeriveRuntime } from './canvas-derive-job.js'
 import type { DeriveLease, DeriveUsage } from './canvas-derive-task.js'
 import type { ExecutionV3 } from './mp-003-contract.js'
+import { UNIFIED_USAGE_UNITS } from './unified-usage.js'
 import type { TaskRecord } from './task-records.js'
 
 function caller(runtime: DeriveRuntime, task: TaskRecord) {
@@ -164,17 +165,19 @@ export async function usageOf(
   return { usage: { usageId, executionId, measured: measuredTotals(detail.totals) } }
 }
 
+const usageUnits: ReadonlySet<string> = new Set(UNIFIED_USAGE_UNITS)
+
 function measuredTotals(totals: readonly UsageTotal[]) {
+  const seen = new Set<string>()
   const measured: Record<string, number> = {}
   for (const total of totals) {
-    if (
-      total.unknownCount !== 0 ||
-      typeof total.measured !== 'number' ||
-      total.measured < 0 ||
-      Object.hasOwn(measured, total.unit)
-    )
-      return {}
-    measured[total.unit] = total.measured
+    const { unit, measured: value, estimated, unknownCount } = total
+    if (!usageUnits.has(unit) || seen.has(unit) || unknownCount !== 0) return {}
+    seen.add(unit)
+    // MP-010 列出全部单位。未使用项保持缺失，结算时仍须逐项匹配预留。
+    if (value === null && estimated === null) continue
+    if (value === null || !Number.isSafeInteger(value) || value < 0) return {}
+    measured[unit] = value
   }
   return measured
 }

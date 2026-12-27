@@ -19,6 +19,7 @@ function owner(file: string): string {
   if (file.endsWith('.spec.mts')) return 'test'
   if (file.startsWith('test/qa-')) return 'test:qa'
   if (file === 'test/cy-015-book-studio-batch-browser.test.mts') return 'test:book-batch'
+  if (file === 'test/ic-013-hypit-live.test.mts') return 'test:hypit-live'
   return 'test'
 }
 
@@ -49,6 +50,13 @@ function registered(command: string): string[] {
   if (line === 'pnpm build') return []
   if (line === 'playwright test -c playwright.config.mts') return playwrightFiles(local)
   if (line === 'playwright test -c playwright.remote.config.mts') return playwrightFiles(remote)
+  if (line === 'bash test/ic-013-hypit-live.sh') {
+    const outer = readFileSync(new URL('test/ic-013-hypit-live.sh', web), 'utf8')
+    const inner = readFileSync(new URL('test/support/ic-013-live-linux.sh', web), 'utf8')
+    assert.match(outer, /sh apps\/web\/test\/support\/ic-013-live-linux\.sh'$/mu)
+    assert.match(inner, /node --test apps\/web\/test\/ic-013-hypit-live\.test\.mts$/mu)
+    return ['test/ic-013-hypit-live.test.mts']
+  }
   const runner = /^node\s+(?:\.\.\/\.\.\/tools\/dev\/node-test\.mts|--test)\s+/u.exec(line)
   assert.ok(runner, `无法核对测试入口：${line}`)
   const args = line.slice(runner[0].length).split(/\s+/u)

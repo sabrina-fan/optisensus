@@ -45,6 +45,7 @@
     "python:deps": "uv run --no-sync deptry docs tools",
     "public:check": "node tools/dev/public.mts",
     "release:build": "node tools/dev/release.mts build",
+    "release:check-cy-templates": "node tools/dev/cy-template-legacy-report.mts",
     "release:activate": "node tools/dev/release.mts activate",
     "release:rollback": "node tools/dev/release.mts rollback",
     "release:status": "node tools/dev/release.mts status",

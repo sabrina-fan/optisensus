@@ -199,6 +199,7 @@ async function submit(page: Page, f: Fixture) {
   f.draft.canSubmit = true
   await click('预检构建')
   await expect(card).toContainText('320 × 180')
+  await expect(card).not.toContainText(f.draft.draftId)
   await button('确认构建').focus()
   await expect(button('确认构建')).toBeFocused()
   await card.screenshot({ path: resolve('../../.cache/hypit-web/build.png') })
@@ -216,6 +217,8 @@ async function submit(page: Page, f: Fixture) {
 async function recover(page: Page, f: Fixture) {
   const { card, button, click } = controls(page)
   await click('最近构建')
+  await expect(button('待确认')).toContainText('河畔短片')
+  await expect(card).not.toContainText(f.draft.draftId)
   await click('待确认')
   await expect(button('确认构建')).toBeEnabled()
   expect(f.submitted).toHaveLength(1)

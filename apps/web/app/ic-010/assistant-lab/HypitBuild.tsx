@@ -74,7 +74,7 @@ function Detail({ state, version }: { state: State; version: number }) {
         <span>
           {d.width} × {d.height} · {d.frameRate} 帧/秒 · {d.frameCount} 帧 · {d.durationSeconds} 秒
         </span>
-        <span>构建单 {d.draftId}</span>
+        {run && <span>创建于 {new Date(run.createdAt).toLocaleString('zh-CN')}</span>}
       </div>
       {!run || run.state === 'prepared' ? (
         <Confirm key={d.draftId + d.expiresAt} draft={d} state={state} version={version} />
@@ -111,8 +111,8 @@ function Runs(props: Context) {
           disabled={state.busy}
           onClick={() => state.refresh(run.draftId)}
         >
-          {run.target} · {labels[run.state]} · {new Date(run.createdAt).toLocaleString('zh-CN')} ·{' '}
-          {run.draftId}
+          {run.target} · 画布 v{run.canvasVersion} · {labels[run.state]} ·{' '}
+          {new Date(run.createdAt).toLocaleString('zh-CN')}
         </button>
       ))}
       <Detail state={state} version={props.version} />

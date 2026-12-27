@@ -1,3 +1,4 @@
+import { returnToOverviewAfterLogin, submitLoginForm } from './support/permissions-web-browser.mts'
 import assert from 'node:assert/strict'
 import { rm } from 'node:fs/promises'
 import { test } from 'node:test'
@@ -54,9 +55,8 @@ function captureKeys(page: Page) {
 
 async function login(page: Page, s: Services, email = s.email) {
   await page.goto(s.webBase + '/login')
-  await page.getByTestId('login-email').fill(email)
-  await page.getByTestId('login-password').fill(s.password)
-  await page.getByTestId('login-submit').click()
+  await submitLoginForm(page, email, s.password)
+  if (email !== s.email) await returnToOverviewAfterLogin(page)
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 function url(s: Services) {

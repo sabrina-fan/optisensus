@@ -322,8 +322,10 @@ function buildFacade(input: {
   }
 }
 
-export async function startRemakePlanHarness(): Promise<RemakePlanHarness> {
-  const sims = await startPlanSimulators()
+export async function startRemakePlanHarness(
+  options: { storageCors?: boolean } = {},
+): Promise<RemakePlanHarness> {
+  const sims = await startPlanSimulators(options.storageCors)
   let container: Pick<TestPostgres, 'adminUrl' | 'stop'> | undefined
   const state: { running: RunningProcess | undefined; base: string } = { running: undefined, base: '' }
   try {

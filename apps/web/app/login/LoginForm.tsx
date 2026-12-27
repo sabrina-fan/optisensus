@@ -1,7 +1,6 @@
 'use client'
 
 import { StateView } from '@optisensus/ui'
-import { useRouter } from 'next/navigation.js'
 import { useState, type FormEvent } from 'react'
 import { AuthField, AuthShell, AuthSubmit, FormMessage } from '../../lib/auth-ui.tsx'
 import { asRecord, readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
@@ -21,7 +20,6 @@ function SessionExpiredNotice() {
 }
 
 export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean }) {
-  const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -41,14 +39,14 @@ export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean
       })
       const payload = await readJsonRecord(response)
       if (!response.ok) {
+        setBusy(false)
         setError(safeErrorMessage(payload, '邮箱或密码错误'))
         return
       }
       const user = asRecord(payload?.user)
-      router.replace(user?.mustChangePassword === true ? '/change-password' : '/workbench')
+      window.location.replace(user?.mustChangePassword === true ? '/change-password' : '/login/complete')
     } catch {
       setError('业务服务暂不可用，请稍后重试')
-    } finally {
       setBusy(false)
     }
   }

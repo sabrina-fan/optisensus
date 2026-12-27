@@ -20,7 +20,7 @@ function isModelPath(pathname: string): boolean {
   )
 }
 
-export async function startPlanSimulators(): Promise<PlanSimulators> {
+export async function startPlanSimulators(cors = false): Promise<PlanSimulators> {
   let simulator: Mp003Simulator | undefined
   let modelSimulator: RemakeModelSimulator | undefined
   let platform: AssetsPlatformStub | undefined
@@ -45,6 +45,7 @@ export async function startPlanSimulators(): Promise<PlanSimulators> {
       publicKey,
       partSizeBytes: 4096,
       readGrantTtlSeconds: 60,
+      cors,
       readGrantScheme: 'http',
     })
     platform = startedPlatform

@@ -10,6 +10,7 @@ import {
   trimScenario,
   revokeDuringHold,
 } from './support/canvas-derive-evidence.mts'
+import { registerDeriveUsageTests } from './support/canvas-derive-usage.mts'
 import { exportArchive } from './support/canvas-archive-http.mts'
 
 import assert from 'node:assert/strict'
@@ -153,8 +154,7 @@ for (const binding of ['旧 ZIP', '显式引用']) {
       'CANVAS_DERIVE_CONFLICT',
     )
     assert.deepEqual(await openCanvas(ctx, actor, canvas.id), canvas)
-    await env.restart()
-    ctx = previewContext(env)
+    await restart()
     const replay = await post(canvas.id, body, actor)
     assert.equal(replay.status, 200, replay.text)
     const matches = [...sim.executions.values()].filter((e) => e.assetVersionId === versionId)
@@ -414,3 +414,10 @@ test('IC-003 待处理原件失效时取消执行，不再签发读写授权', a
   assert.equal(env.platform.readGrants.length, before)
   assert.deepEqual(await openCanvas(ctx, actor, canvas.id), canvas)
 })
+
+async function restart() {
+  await env.restart()
+  ctx = previewContext(env)
+}
+
+registerDeriveUsageTests({ environment: () => env, source, request, post, restart })
