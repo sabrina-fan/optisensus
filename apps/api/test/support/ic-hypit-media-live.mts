@@ -22,7 +22,11 @@ async function temporaryWrite(h: RemakePlanHarness, req: IncomingMessage, res: S
   const chunks: Buffer[] = []
   for await (const chunk of req) chunks.push(Buffer.from(chunk))
   const body = Buffer.concat(chunks)
-  const input = JSON.parse(body.toString()) as { retentionClass: string }
+  const input = JSON.parse(body.toString()) as {
+    retentionClass: string
+    contentType: string
+    maxBytes: number
+  }
   assert.equal(input.retentionClass, 'temp')
   const upstream = await fetch(h.platform.url + path, {
     method: 'POST',
@@ -32,7 +36,8 @@ async function temporaryWrite(h: RemakePlanHarness, req: IncomingMessage, res: S
     headers: { authorization: req.headers.authorization ?? '', 'content-type': 'application/json' },
   })
   const result = (await upstream.json()) as { grant: { url: string } }
-  if (upstream.status === 201) {
+  // 宫格整页由 API 自己按实际长度上传，只有 MP-003 的写授权需要 HTTPS。
+  if (upstream.status === 201 && (input.contentType === 'video/mp4' || input.maxBytes === 4 * 1024 * 1024)) {
     const url = new URL(result.grant.url)
     assert.equal(url.origin, h.platform.url)
     url.protocol = 'https:'
@@ -41,7 +46,7 @@ async function temporaryWrite(h: RemakePlanHarness, req: IncomingMessage, res: S
   res.writeHead(upstream.status, { 'content-type': 'application/json' }).end(JSON.stringify(result))
 }
 
-async function startEdges(t: TestContext, h: RemakePlanHarness) {
+async function startEdges(t: TestContext, h: RemakePlanHarness, worker?: GridWorker) {
   const sim = await startMp003Simulator({ allowLoopbackHttpGrants: true })
   t.after(() => sim.close())
   const writes = createServer((req, res) => {
@@ -60,12 +65,12 @@ async function startEdges(t: TestContext, h: RemakePlanHarness) {
   assert.ok(address && typeof address === 'object')
   const proxy = await startCombinedProxy((route) => {
     if (route === path) return 'http://127.0.0.1:' + address.port
-    if (route.startsWith('/v3/')) return sim.url
+    if (route.startsWith('/v3/') || route.startsWith('/v2/')) return sim.url
     if (route.startsWith('/v1/models/')) return h.modelSimulator.url
     return h.platform.url
   })
   t.after(() => proxy.close())
-  const restart = () => h.restart({ TC_PLATFORM_BASE_URL: proxy.url })
+  const restart = () => h.restart({ TC_PLATFORM_BASE_URL: proxy.url, ...worker?.env })
   await restart()
   return { sim, restart }
 }
@@ -78,10 +83,10 @@ async function employee(h: RemakePlanHarness, g: SyntheticGroup, role: 'member' 
   return account.cookie
 }
 const size = { width: 320, height: 180 }
-async function sourceCanvas(t: TestContext, h: RemakePlanHarness) {
+async function sourceCanvas(t: TestContext, h: RemakePlanHarness, videoBytes?: Buffer) {
   const sc = await h.scenario('media-cut')
   const { group, project } = sc
-  const bytes = syntheticVideo({ ...size, seconds: 2, color: 'green' })
+  const bytes = videoBytes ?? syntheticVideo({ ...size, seconds: 2, color: 'green' })
   const video = await h.uploadMedia(sc, {
     fileName: 'green.mp4',
     contentType: 'video/mp4',
@@ -107,7 +112,16 @@ async function sourceCanvas(t: TestContext, h: RemakePlanHarness) {
   return { group, projectId: project.id, versionId, canvasId: canvas.id }
 }
 
-export async function startLive(t: TestContext) {
+type GridWorker = {
+  env: {
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: string
+    OPTISENSUS_RENDER_SANDBOX_IMAGE: string
+    OPTISENSUS_RENDER_WORKER_SOCKET: string
+    OPTISENSUS_RENDER_WORK_ROOT: string
+  }
+  video: Buffer
+}
+export async function startLive(t: TestContext, worker?: GridWorker) {
   // 公共夹具在首次启动和每次重启时都会展开进程环境。仅本用例使用白名单，隔离宿主数据库和凭据。
   t.mock.property(
     process,
@@ -122,8 +136,8 @@ export async function startLive(t: TestContext) {
   )
   const h = await startRemakePlanHarness()
   t.after(() => h.close())
-  const { restart, sim } = await startEdges(t, h)
-  const source = await sourceCanvas(t, h)
+  const { restart, sim } = await startEdges(t, h, worker)
+  const source = await sourceCanvas(t, h, worker?.video)
   const { group, versionId, canvasId } = source
   const member = await employee(h, group, 'member')
   const viewer = await employee(h, group, 'viewer')
