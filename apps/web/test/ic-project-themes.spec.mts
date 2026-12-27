@@ -61,6 +61,12 @@ test('IC 项目页在浅深主题和窄屏下保持文字可读、键盘焦点�
       const popost = page.getByTestId('popost-workspace')
       const blockedEngine = popost.locator('[data-testid="popost-engine-item"][data-approved=false]')
       await checkLayout(page, popost, blockedEngine.locator('strong').first(), theme)
+      await open(projectPath('hypit'))
+      const studio = page.locator('fieldset').filter({ has: page.locator('#hypit-source-title') })
+      await checkLayout(page, studio, studio.locator('#hypit-source-title'), theme)
+      const analyze = studio.getByRole('button', { name: '生成复刻方案' })
+      await expect(analyze).toHaveCSS('opacity', '1')
+      await readable(analyze, theme)
     }
     expect(blocked).toHaveLength(0)
   } finally {
