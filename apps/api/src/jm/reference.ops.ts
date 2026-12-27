@@ -168,6 +168,7 @@ export async function completeReferenceUpload(
   const { referenceId, nextRevision } = nextReferenceIdentity(current)
   const holderId = holderIdFor(referenceId, nextRevision)
   const processed = await processAndAcquireHold({
+    autoPortrait: task.kind === 'tour' && role === 'person' && input.crop === null,
     deps,
     caller,
     role,
@@ -227,6 +228,7 @@ export async function attachReference(
   const { referenceId, nextRevision } = nextReferenceIdentity(current)
   const holderId = holderIdFor(referenceId, nextRevision)
   const processed = await processAndAcquireHold({
+    autoPortrait: task.kind === 'tour' && role === 'person' && input.crop === null,
     deps,
     caller: media.caller,
     role,
