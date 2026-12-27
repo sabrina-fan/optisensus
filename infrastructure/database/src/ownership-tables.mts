@@ -1,4 +1,5 @@
 import type { OwnedTable } from './role-types.mts'
+import { HYPIT_OWNERSHIP } from './hypit-ownership.mts'
 import { AUTH_OWNERSHIP } from './auth-ownership.mts'
 import { ANIMATION_OWNERSHIP } from './animation-ownership.mts'
 import { CANVAS_OWNERSHIP } from './canvas-ownership.mts'
@@ -105,14 +106,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'assetVersionLink',
     role: 'assets_app',
   },
-  {
-    owner: 'platform/assets',
-    schema: 'business',
-    table: 'hypit_build_runs',
-    model: 'HypitBuildRun',
-    delegate: 'hypitBuildRun',
-    role: 'assets_app',
-  },
+  ...HYPIT_OWNERSHIP,
   {
     owner: 'platform/assets',
     schema: 'business',

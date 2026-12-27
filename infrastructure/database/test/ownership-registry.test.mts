@@ -90,13 +90,16 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
   const originalTables = Object.keys(originalCounts).sort()
   assert.equal(originalTables.length, 138)
   for (const entries of [current.tables, OWNERSHIP]) {
-    const runs = entries.filter((item) => item.table === 'hypit_build_runs')
-    assert.equal(runs.length, 1)
-    assert.equal(runs[0]?.schema, 'business')
-    assert.equal(runs[0]?.role, 'assets_app')
-    assert.equal(runs[0]?.owner, 'platform/assets')
+    const hypit = new Set(['hypit_build_runs', 'hypit_media_runs', 'hypit_media_receipts'])
+    for (const name of hypit) {
+      const runs = entries.filter((item) => item.table === name)
+      assert.equal(runs.length, 1)
+      assert.equal(runs[0]?.schema, 'business')
+      assert.equal(runs[0]?.role, 'assets_app')
+      assert.equal(runs[0]?.owner, 'platform/assets')
+    }
     const namesWithOrders = entries
-      .filter((item) => item.table !== 'hypit_build_runs')
+      .filter((item) => !hypit.has(item.table))
       .map(({ schema, table }) => `${schema}.${table}`)
     assert.equal(namesWithOrders.length, 143)
     const allNames = namesWithOrders.filter((name) => name !== 'business.image_order_bindings')

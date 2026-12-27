@@ -65,6 +65,8 @@ export type BusinessModels = {
   asset: RecordDelegate
   assetUploadIntent: RecordDelegate
   hypitBuildRun: RecordDelegate
+  hypitMediaRun: RecordDelegate
+  hypitMediaReceipt: RecordDelegate
   imageOrderBinding: RecordDelegate & {
     createMany(args: { data: Row[]; skipDuplicates: true }): Promise<{ count: number }>
   }

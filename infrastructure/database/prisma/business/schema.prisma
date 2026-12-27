@@ -3353,3 +3353,40 @@ model HypitBuildRun {
   @@map("hypit_build_runs")
   @@schema("business")
 }
+
+model HypitMediaRun {
+  id             String    @id
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  workbench      String
+  userId         String    @map("user_id")
+  canvasId       String    @map("canvas_id")
+  jobId          String    @map("job_id")
+  request        Json
+  requiredUnits  String[]  @map("required_units")
+  progress       Json
+  state          String
+  leaseToken     String?   @map("lease_token")
+  leaseUntil     DateTime? @map("lease_until")
+  expiresAt      DateTime  @map("expires_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  receipts       HypitMediaReceipt[]
+
+  @@unique([workspaceId, ownerNamespace, workbench, userId, canvasId, jobId], map: "hypit_media_decision")
+  @@index([state, expiresAt], map: "hypit_media_expiry")
+  @@map("hypit_media_runs")
+  @@schema("business")
+}
+
+model HypitMediaReceipt {
+  id          String        @id
+  runId       String        @map("run_id")
+  ordinal     Int
+  usageId     String?       @unique @map("usage_id")
+  run         HypitMediaRun @relation(fields: [runId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([runId, ordinal], map: "hypit_media_step")
+  @@map("hypit_media_receipts")
+  @@schema("business")
+}
