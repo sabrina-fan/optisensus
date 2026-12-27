@@ -11,7 +11,7 @@ import {
   writeBatchSecrets,
   writeBatchState,
 } from './batch-state.mts'
-import { startComposeProject } from './compose.mts'
+import { startComposeProject, type RegisterComposeCleanup } from './compose.mts'
 import { ensureBatchControls } from './controls.mts'
 import { writeSafeEvidence } from './evidence.mts'
 import { batchDatabaseName, provisionAndSeedBusiness } from './fixtures.mts'
@@ -55,6 +55,7 @@ export type PrepareBatchInput = {
   runtimeRoot: string
   target?: string
   usedPorts?: Set<number>
+  onComposeStarted?: RegisterComposeCleanup
 }
 
 function registerPorts(ports: ServicePorts, used: Set<number>): void {
@@ -176,14 +177,19 @@ export async function loadBatch(rawRunId: string, rawWorkspace: string): Promise
 async function openCompose(
   workspace: string,
   runId: string,
+  onComposeStarted?: RegisterComposeCleanup,
 ): Promise<{ secrets: BatchSecrets; compose: Awaited<ReturnType<typeof startComposeProject>> }> {
   const existing = await readOptionalBatchSecrets(workspace, runId)
   const baseSecrets = existing ?? generateBatchSecrets(runId, PLACEHOLDER_ADMIN, PLACEHOLDER_REDIS)
   requireWorkerKeys(baseSecrets)
-  const compose = await startComposeProject(runId, {
-    postgresPassword: baseSecrets.postgresPassword,
-    redisPassword: baseSecrets.redisPassword,
-  })
+  const compose = await startComposeProject(
+    runId,
+    {
+      postgresPassword: baseSecrets.postgresPassword,
+      redisPassword: baseSecrets.redisPassword,
+    },
+    onComposeStarted,
+  )
   const secrets: BatchSecrets = {
     ...baseSecrets,
     adminUrl: compose.postgresUrl,
@@ -325,7 +331,7 @@ export async function prepareBatch(input: PrepareBatchInput): Promise<JsonRecord
   const runtimeRoot = resolve(input.runtimeRoot)
   await ensureDir(workspace, 0o700)
   const existingState = await readExistingState(workspace, runId)
-  const { secrets, compose } = await openCompose(workspace, runId)
+  const { secrets, compose } = await openCompose(workspace, runId, input.onComposeStarted)
   const ports = await servicePortsFor(existingState, input.usedPorts ?? new Set<number>())
   const runtime = await prepareRuntime({ runtimeRoot, workspace, runId, target }, secrets)
   const { seed, plan, controls } = await seedAndControls({

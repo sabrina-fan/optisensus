@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,6 +14,7 @@ type SpawnSpec = {
   command: string
   args: string[]
   env?: NodeJS.ProcessEnv
+  input?: string
   timeoutMs?: number
 }
 
@@ -27,8 +29,12 @@ function runCommand(spec: SpawnSpec, secrets: readonly string[] = []): Promise<C
   return new Promise((resolvePromise, reject) => {
     const child = spawn(spec.command, spec.args, {
       env: spec.env ?? process.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
     })
+    child.stdin.on('error', () => {
+      // Docker may close stdin on an early exit. The command status is checked below.
+    })
+    child.stdin.end(spec.input)
     let stdout = ''
     let stderr = ''
     let settled = false
@@ -107,9 +113,70 @@ function buildUrls(ports: ComposePorts): ComposePorts {
   return ports
 }
 
-export async function startComposeProject(runId: string, env: ComposeEnv): Promise<ComposePorts> {
+export type RegisterComposeCleanup = (release: () => Promise<void>) => void
+
+async function projectIds(project: string, owner?: string): Promise<string[]> {
+  const args = [
+    '--context',
+    DOCKER_CONTEXT,
+    'ps',
+    '-aq',
+    '--no-trunc',
+    '--filter',
+    'label=com.docker.compose.project=' + project,
+  ]
+  if (owner) args.push('--filter', 'label=io.optisensus.owner=' + owner)
+  const output = await requireDockerResult({ command: 'docker', args, timeoutMs: 15000 }, '核对批次容器')
+  const ids = output.split(/\s+/u).filter(Boolean)
+  if (!ids.every((id) => /^[0-9a-f]{64}$/u.test(id))) {
+    throw new IntegrationError('DOCKER_ID_INVALID', '容器标识无效，拒绝回收')
+  }
+  return ids
+}
+
+async function ownProject(project: string, register: RegisterComposeCleanup) {
+  if ((await projectIds(project)).length) {
+    throw new IntegrationError('DOCKER_PROJECT_EXISTS', '同名测试项目已存在，拒绝接管')
+  }
+  const owner = randomUUID()
+  const labels = { 'io.optisensus.owner': owner }
+  const input = JSON.stringify({ services: { postgres: { labels }, redis: { labels } } })
+  let acquired: string[] | undefined
+  // up may create just one service before failing. Never tear down by project name.
+  register(async () => {
+    const current = await projectIds(project, owner)
+    const ids = current.filter((id) => !acquired || acquired.includes(id))
+    if (!ids.length) return
+    await requireDockerResult(
+      {
+        command: 'docker',
+        args: ['--context', DOCKER_CONTEXT, 'rm', '--force', '--volumes', ...ids],
+        timeoutMs: 30000,
+      },
+      '回收本批临时容器',
+    )
+    const remaining = await projectIds(project, owner)
+    if (remaining.some((id) => ids.includes(id))) {
+      throw new IntegrationError('DOCKER_CLEANUP_INCOMPLETE', '本批临时容器仍有残留')
+    }
+  })
+  return {
+    input,
+    async capture() {
+      acquired = await projectIds(project, owner)
+      if (acquired.length !== 2) throw new IntegrationError('DOCKER_OWNER_MISMATCH', '临时容器归属不符')
+    },
+  }
+}
+
+export async function startComposeProject(
+  runId: string,
+  env: ComposeEnv,
+  register?: RegisterComposeCleanup,
+): Promise<ComposePorts> {
   assertDockerContextLabel()
   const project = composeProjectOf(runId)
+  const owned = register ? await ownProject(project, register) : undefined
   const secrets = [env.postgresPassword, env.redisPassword]
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
@@ -119,12 +186,23 @@ export async function startComposeProject(runId: string, env: ComposeEnv): Promi
   await requireDockerResult(
     {
       command: 'docker',
-      args: composeArgs(project, 'up', '-d', '--wait', '--wait-timeout', '90'),
-      env: childEnv,
+      args: composeArgs(
+        project,
+        ...(owned ? ['-f', '-'] : []),
+        'up',
+        '-d',
+        '--wait',
+        '--wait-timeout',
+        '90',
+        ...(owned ? ['--no-recreate'] : []),
+      ),
+      ...(owned && { input: owned.input }),
+      env: owned ? { ...childEnv, COMPOSE_REMOVE_ORPHANS: '0' } : childEnv,
     },
     `启动临时测试数据容器 ${project}`,
     secrets,
   )
+  await owned?.capture()
   const postgresPort = parsePortPair(
     await requireDockerResult(
       { command: 'docker', args: composeArgs(project, 'port', 'postgres', '5432'), env: childEnv },

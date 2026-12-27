@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { rm } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { pathExists } from '../../../../tools/dev/integration/batch-state.mts'
 import { cleanupBatch } from '../../../../tools/dev/integration/cleanup-ops.mts'
-import { stopComposeProject } from '../../../../tools/dev/integration/compose.mts'
 import { writeSafeEvidence } from '../../../../tools/dev/integration/evidence.mts'
 import { RedisConnection } from '../../../../tools/dev/integration/redis.mts'
 import { inspectBusinessCas, inspectPreviewCache, inspectWorkerCas, walkFiles } from './qa-load-cache.mts'
@@ -335,21 +333,12 @@ async function removeWorkspace(
   outcome: CleanupOutcome,
 ): Promise<boolean> {
   await env.dispose()
-  await rm(workspace, { recursive: true, force: true }).catch(() => undefined)
   outcome.workspaceRemoved = !(await pathExists(workspace))
   assert.equal(outcome.workspaceRemoved, true, '工作区未清理')
   return true
 }
 
-async function verifyComposeAndProcesses(
-  env: QaLoadEnvironment,
-  paths: CleanupPaths,
-  outcome: CleanupOutcome,
-): Promise<void> {
-  await stopComposeProject(paths.runId, {
-    postgresPassword: env.context.secrets.postgresPassword,
-    redisPassword: env.context.secrets.redisPassword,
-  })
+async function verifyComposeAndProcesses(paths: CleanupPaths, outcome: CleanupOutcome): Promise<void> {
   const leftovers = await dockerLeftovers(paths.runId)
   outcome.compose = { ...leftovers, stopped: true }
   assert.equal(leftovers.error, null, `临时容器检查失败: ${leftovers.error}`)
@@ -374,16 +363,12 @@ export async function cleanupQaLoadEnvironment(env: QaLoadEnvironment): Promise<
     await verifyRuntimeCleanup(env, paths, outcome, preflight.executionIds)
     await verifyRedisAndStorage(env, outcome, preflight)
     disposed = await removeWorkspace(env, paths.workspace, outcome)
-    await verifyComposeAndProcesses(env, paths, outcome)
+    await verifyComposeAndProcesses(paths, outcome)
     await writeSafeEvidence(paths.postPath, outcome as unknown as Record<string, unknown>, env.secrets)
     return outcome
   } catch (error) {
     outcome.fatal = oneLine(error instanceof Error ? error.message : String(error))
     if (!disposed) await env.dispose().catch(() => undefined)
-    await stopComposeProject(paths.runId, {
-      postgresPassword: env.context.secrets.postgresPassword,
-      redisPassword: env.context.secrets.redisPassword,
-    }).catch(() => undefined)
     await writeSafeEvidence(paths.postPath, outcome as unknown as Record<string, unknown>, env.secrets).catch(
       () => undefined,
     )

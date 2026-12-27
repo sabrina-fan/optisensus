@@ -1,9 +1,8 @@
+import { failWithCleanup } from './startup-cleanup.mts'
 import { fileURLToPath } from 'node:url'
 import type { ManagedService } from '../../../../tools/dev/integration/process-runner.mts'
 import { prepareQaLoadSetup, type QaLoadSetup } from './qa-load-environment-setup.mts'
 import {
-  closeSetupResources,
-  disposeQaLoadSetup,
   restartPlatformApi,
   startExtraBusinessApi,
   startQaLoadServices,
@@ -49,7 +48,7 @@ function createEnvironment(
       restartPlatformApi(setup, managed, services.secrets, options, overrides),
     stopService: (name) => stopManagedService(managed, name),
     stopAll: () => stopManagedServices(managed),
-    dispose: () => disposeQaLoadSetup(setup, services, managed),
+    dispose: setup.dispose,
   }
 }
 
@@ -62,8 +61,6 @@ export async function startQaLoadEnvironment(
     const services = await startQaLoadServices(setup, options, managed)
     return createEnvironment(setup, services, managed, options)
   } catch (error) {
-    await stopManagedServices(managed)
-    await closeSetupResources(setup)
-    throw error
+    return failWithCleanup(error, [setup.dispose])
   }
 }

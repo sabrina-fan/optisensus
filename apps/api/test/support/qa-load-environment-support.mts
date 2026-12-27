@@ -1,3 +1,4 @@
+import { closeResources } from './startup-cleanup.mts'
 import { readFile } from 'node:fs/promises'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import { resolve } from 'node:path'
@@ -195,9 +196,18 @@ async function startGateway(setup: QaLoadSetup): Promise<QaLoadGateway> {
     fallback: setup.urls.platformApi,
     tlsDir: resolve(setup.workspace, 'tls'),
   })
+  setup.defer(() => gateway.close())
   setup.urls.gateway = gateway.url
   const gatewayCa = await readFile(gateway.caPath, 'utf8')
-  setDefaultCACertificates([...getCACertificates('default'), gatewayCa])
+  const trusted = getCACertificates('default')
+  if (!trusted.some((cert) => cert.trim() === gatewayCa.trim())) {
+    setDefaultCACertificates([...trusted, gatewayCa])
+    setup.defer(() =>
+      setDefaultCACertificates(
+        getCACertificates('default').filter((cert) => cert.trim() !== gatewayCa.trim()),
+      ),
+    )
+  }
   return gateway
 }
 
@@ -266,59 +276,49 @@ export async function startQaLoadServices(
   options: QaLoadEnvironmentOptions,
   managed: Map<string, ManagedService>,
 ): Promise<QaLoadServices> {
-  let gateway: QaLoadGateway | undefined
-  let runtimeDb: RuntimeDb | undefined
-  try {
-    gateway = await startGateway(setup)
-    const baseEnv = businessBaseEnv(
-      setup.context,
-      setup.dirs,
-      gateway.url,
-      gateway.caPath,
-      options.businessEnv ?? {},
-    )
-    const serviceSecrets = resolveOption(options.serviceSecrets, setup.context) ?? []
-    const secrets = secretValuesOf(
-      setup.context.secrets,
-      setup.context.runtimeSecrets,
-      resolveOption(options.platformEnv, setup.context),
-      resolveOption(options.extraServiceClients, setup.context),
-      serviceSecrets,
-    )
-    await startWorker(setup, gateway, managed, secrets)
-    await startPlatformApi(setup, options, managed, secrets)
-    await startBusinessApi(setup, baseEnv, managed, secrets)
-    runtimeDb = await RuntimeDb.connect(setup.context.runtimeSecrets.runtimeUrl)
-    const cy = await fixtureGroup(setup.context, setup.urls.businessApi, 'cy')
-    const ic = await fixtureGroup(setup.context, setup.urls.businessApi, 'ic')
-    const ctx = flowContextOf(setup.context, setup.urls.businessApi, cy)
-    seedBookTranscription(setup.simulator, cy.namespace)
-    seedLProfiles(setup.simulator, cy.namespace)
-    seedLProfiles(setup.simulator, ic.namespace)
-    await configureLoadModels(setup.urls.businessApi, cy, 'speech.transcribe', ['transcription-default'])
-    await configureLoadModels(setup.urls.businessApi, ic, 'vision.depth', ['depth-track', 'depth-async'])
-    return { gateway, baseEnv, secrets, runtimeDb, groups: { cy, ic }, ctx }
-  } catch (error) {
-    await stopManagedServices(managed)
-    await runtimeDb?.close().catch(() => undefined)
-    await gateway?.close().catch(() => undefined)
-    throw error
-  }
+  const gateway = await startGateway(setup)
+  const baseEnv = businessBaseEnv(
+    setup.context,
+    setup.dirs,
+    gateway.url,
+    gateway.caPath,
+    options.businessEnv ?? {},
+  )
+  const serviceSecrets = resolveOption(options.serviceSecrets, setup.context) ?? []
+  const secrets = secretValuesOf(
+    setup.context.secrets,
+    setup.context.runtimeSecrets,
+    resolveOption(options.platformEnv, setup.context),
+    resolveOption(options.extraServiceClients, setup.context),
+    serviceSecrets,
+  )
+  setup.defer(() => stopManagedServices(managed))
+  await startWorker(setup, gateway, managed, secrets)
+  await startPlatformApi(setup, options, managed, secrets)
+  await startBusinessApi(setup, baseEnv, managed, secrets)
+  const runtimeDb = await RuntimeDb.connect(setup.context.runtimeSecrets.runtimeUrl)
+  setup.defer(() => runtimeDb.close())
+  const cy = await fixtureGroup(setup.context, setup.urls.businessApi, 'cy')
+  const ic = await fixtureGroup(setup.context, setup.urls.businessApi, 'ic')
+  const ctx = flowContextOf(setup.context, setup.urls.businessApi, cy)
+  seedBookTranscription(setup.simulator, cy.namespace)
+  seedLProfiles(setup.simulator, cy.namespace)
+  seedLProfiles(setup.simulator, ic.namespace)
+  await configureLoadModels(setup.urls.businessApi, cy, 'speech.transcribe', ['transcription-default'])
+  await configureLoadModels(setup.urls.businessApi, ic, 'vision.depth', ['depth-track', 'depth-async'])
+  return { gateway, baseEnv, secrets, runtimeDb, groups: { cy, ic }, ctx }
 }
 
-export async function stopManagedServices(managed: Map<string, ManagedService>): Promise<void> {
-  for (const name of [...managed.keys()].reverse()) {
-    const service = managed.get(name)
-    managed.delete(name)
-    await service?.stop().catch(() => undefined)
-  }
+export async function stopManagedServices(managed: Map<string, ManagedService>) {
+  await closeResources([...managed.keys()].reverse().map((name) => () => stopManagedService(managed, name)))
 }
 
 export async function stopManagedService(managed: Map<string, ManagedService>, name: string): Promise<void> {
   const service = managed.get(name)
   if (service === undefined) return
+  const result = await service.stop()
+  if (!result.stopped) throw new Error('本批测试服务未停止：' + name)
   managed.delete(name)
-  await service.stop().catch(() => undefined)
 }
 
 export async function startExtraBusinessApi(
@@ -348,9 +348,7 @@ export async function restartPlatformApi(
   platformOptions: QaLoadEnvironmentOptions = {},
   overrides: PlatformRuntimeOverrides = {},
 ): Promise<void> {
-  const existing = managed.get('platformApi')
-  managed.delete('platformApi')
-  await existing?.stop().catch(() => undefined)
+  await stopManagedService(managed, 'platformApi')
   const restarted = await startManagedService({
     name: 'platform-api',
     args: [resolve(setup.runtimeRoot, platformOptions.platformEntry ?? 'platform/api/dist/main.js')],
@@ -370,21 +368,4 @@ export async function restartPlatformApi(
     secrets,
   })
   managed.set('platformApi', restarted)
-}
-
-export async function disposeQaLoadSetup(
-  setup: QaLoadSetup,
-  services: QaLoadServices,
-  managed: Map<string, ManagedService>,
-): Promise<void> {
-  await stopManagedServices(managed)
-  await services.gateway.close().catch(() => undefined)
-  await setup.provider.close().catch(() => undefined)
-  await setup.simulator.close().catch(() => undefined)
-  await services.runtimeDb.close().catch(() => undefined)
-}
-
-export async function closeSetupResources(setup: QaLoadSetup): Promise<void> {
-  await setup.provider.close().catch(() => undefined)
-  await setup.simulator.close().catch(() => undefined)
 }
