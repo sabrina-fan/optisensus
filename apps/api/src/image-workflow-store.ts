@@ -1,4 +1,10 @@
-import { businessDbNull, connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
+import {
+  businessDbNull,
+  connectGeneratedClient,
+  type BusinessTransaction,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
+import { accessFail } from './access-policy.js'
 import {
   bindingData,
   bindingRecord,
@@ -24,8 +30,7 @@ export type {
 } from './image-workflows/store-records.js'
 
 export type ImageWorkflowStore = {
-  createBinding(record: ImageWorkflowBindingRecord): Promise<ImageWorkflowBindingRecord>
-  deleteBinding(scope: ImageWorkflowScope, bindingId: string): Promise<void>
+  createBinding(tx: Pick<BusinessTransaction, '$queryRaw'>, record: ImageWorkflowBindingRecord): Promise<void>
   findBinding(scope: ImageWorkflowScope, bindingId: string): Promise<ImageWorkflowBindingRecord | null>
   listBindings(scope: ImageWorkflowScope): Promise<ImageWorkflowBindingRecord[]>
   createRunWithItems(
@@ -104,18 +109,16 @@ async function createRunWithItems(
 }
 
 function bindingOperations(
-  ctx: StoreContext,
   client: ConnectedBusinessClient,
-): Pick<ImageWorkflowStore, 'createBinding' | 'deleteBinding' | 'findBinding' | 'listBindings'> {
+): Pick<ImageWorkflowStore, 'createBinding' | 'findBinding' | 'listBindings'> {
   return {
-    async createBinding(record) {
-      const row = await client.imageWorkflowBinding.create({ data: bindingData(record) })
-      return bindingRecord(row)
-    },
-    async deleteBinding(scope, bindingId) {
-      await client.imageWorkflowBinding.deleteMany({
-        where: { id: bindingId, ...scopeWhere(scope) },
-      })
+    async createBinding(tx, record) {
+      const [result] = await tx.$queryRaw<{ column1: boolean | null }[]>`
+        VALUES (business.insert_ic_image_binding(${JSON.stringify(bindingData(record))}::jsonb))
+      `
+      if (result?.column1 !== true) {
+        accessFail('IMAGE_WORKFLOW_BINDING_DENIED', '画布、模板或绑定权限已变化', 403, 'binding_denied')
+      }
     },
     async findBinding(scope, bindingId) {
       const row = await client.imageWorkflowBinding.findFirst({
@@ -221,7 +224,7 @@ export async function connectImageWorkflowStore(url: string): Promise<ImageWorkf
   const client = await connectGeneratedClient('business', url)
   const ctx: StoreContext = { client, dbNull: await businessDbNull() }
   return {
-    ...bindingOperations(ctx, client),
+    ...bindingOperations(client),
     ...runReadOperations(ctx, client),
     ...updateOperations(ctx, client),
   }

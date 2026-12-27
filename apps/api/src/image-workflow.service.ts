@@ -171,28 +171,25 @@ export class ImageWorkflowService {
       createdAt: now,
     }
     const store = await this.database.store()
-    await store.createBinding(record)
     const document = withBindingMetadata(input.canvas.document, input.nodeId, {
       bindingId,
       templateId: input.template.templateId,
       templateVersion: input.template.version,
       templateSnapshotHash: input.template.snapshotHash,
     })
-    try {
-      const canvasStore = await this.canvases.store()
-      const saved = await canvasStore.saveDocument({
+    const canvasStore = await this.canvases.store()
+    const saved = await canvasStore.saveDocument(
+      {
         scope: canvasScope,
         projectId: input.canvas.id,
         expectedVersion: input.expectedCanvasVersion,
         document,
-      })
-      return {
-        status: 201,
-        body: { status: 'ok', binding: bindingView({ ...record, canvasVersion: saved.version }) },
-      }
-    } catch (error) {
-      await store.deleteBinding(runtime.scope, bindingId).catch(() => undefined)
-      throw error
+      },
+      (tx) => store.createBinding(tx, record),
+    )
+    return {
+      status: 201,
+      body: { status: 'ok', binding: bindingView({ ...record, canvasVersion: saved.version }) },
     }
   }
 
