@@ -1,7 +1,7 @@
 import { mediaScene, destinations } from './support/ui-004-media.mts'
 import { assistant, connections, portClearance } from './support/ui-004-connections.mts'
 import { lens, restoredLens } from './support/ui-004-optics.mts'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { canvasArchive } from '../../api/test/support/canvas-archive-fixture.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -20,7 +20,7 @@ import {
 } from './support/permissions-web-api.mts'
 import { permissionPasswords } from './support/permissions-web-fixtures.mts'
 
-const evidence = resolve(root, '.cache/ui-004')
+const evidence = resolve(root, process.env.UI_004_EVIDENCE_DIR ?? '.cache/ui-004')
 async function manage(page: Page) {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(page.getByTestId('canvas-item')).toHaveCount(0)
@@ -41,6 +41,7 @@ async function manage(page: Page) {
 }
 
 test('UI-004 无归档新建、改名、复制、删除与重开', { timeout: 180000 }, async (t) => {
+  await mkdir(evidence, { recursive: true })
   const services = await startWebServices()
   t.after(() => services.close())
   const browser = await chromium.launch({
