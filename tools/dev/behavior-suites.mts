@@ -20,7 +20,12 @@ export const behaviorSuites: Record<string, string[]> = {
   'IC-012': ['web/admin-console-model'],
   'IC-013': ['web/ic-013-hypit'],
   'IC-014': ['api/popost-domain'],
-  'IC-015': ['api/remake-domain', 'api/remake-plan-domain'],
+  'IC-015': [
+    'api/remake-domain',
+    'api/remake-plan-domain',
+    'api/remake-depth-recovery',
+    'api/remake-depth-http',
+  ],
   'IC-016': ['api/depth-domain'],
   'IC-017': ['api/script-video-domain'],
   'CY-001': ['api/editor-domain'],

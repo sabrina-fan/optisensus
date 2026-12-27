@@ -281,7 +281,11 @@ test('纯文档提交只看暂存版本，不能被未暂存修正掩盖', async
       filter: (path) => {
         if (path.endsWith('.xlsx') || path.includes('__pycache__')) return false
         const normalized = path.replaceAll('\\', '/')
-        const evidence = /(?:^|\/)\.scratch\/delivery\/evidence\//u.test(normalized)
+        if (/(?:^|\/)(?:node_modules|test-results|playwright-report|\.cache|dist)(?:\/|$)/u.test(normalized))
+          return false
+        const evidence = /(?:^|\/)(?:\.scratch\/delivery|docs\/prototypes\/redesign)\/evidence\//u.test(
+          normalized,
+        )
         return !(evidence && !normalized.endsWith('.md') && normalized.split('/').at(-1)?.includes('.'))
       },
     })

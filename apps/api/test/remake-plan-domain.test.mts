@@ -1,5 +1,4 @@
-import { makeShot } from './remake-depth-recovery.unit.mts'
-import './remake-depth-http.unit.mts'
+import { makeShot } from './remake-depth-shot.mts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
