@@ -1,3 +1,4 @@
+import { captureThemes } from './support/ui-005-evidence.mts'
 import { expect, test } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startFrameStudioWebServices } from './support/frame-studio-web-services.mts'
@@ -43,6 +44,8 @@ test('UI-005 逐帧核对真实 PTS、缩放平移、展开恢复并附图返回
     await page.screenshot({ path: '../../.cache/ui005/frame-expanded.png' })
     await page.keyboard.press('Escape')
     await expect(player.getByRole('button', { name: '展开预览' })).toBeFocused()
+    await captureThemes(page, viewport, 'frame')
+    await expect(page.getByTestId('studio-browser-proof')).toHaveAttribute('data-actual-pts', '12500')
     await page.getByTestId('studio-attach-current').click()
     await expect(page.getByTestId('studio-attachment')).toHaveCount(1)
     await expect(page.getByTestId('studio-attachment')).toHaveAttribute('data-seconds', '0.042')

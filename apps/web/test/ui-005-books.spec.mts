@@ -1,3 +1,4 @@
+import { captureThemes } from './support/ui-005-evidence.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { STUDIO_SCRIPT } from '../../api/test/support/book-studio-fixture.mts'
 import {
@@ -69,11 +70,13 @@ test('UI-005 图书选镜、确认、成片回看与批量队列入工程', asyn
     await createDraft(page)
     await expect(page.getByRole('link', { name: '批量队列', exact: true })).toBeVisible()
     await chooseAndPlay(page)
+    await captureThemes(page, page.getByTestId('book-studio-export'), 'books')
     await queue(page)
     await page.getByRole('link', { name: '图书出片历史' }).click()
     await expect(page.getByTestId('book-studio-export')).toHaveCount(2)
     await page.getByRole('link', { name: '历史成片', exact: true }).click()
     await expect(page).toHaveURL(new RegExp('/projects/' + services.projectId + '/history'))
+    await captureThemes(page, page.getByTestId('history-search-panel'), 'history')
     expect(blocked).toEqual([])
   } finally {
     await setup.close()
