@@ -1,3 +1,4 @@
+import { IMAGE_CREATION_MAX_COUNT } from '../../../lib/image-creation-model.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { parseCapabilitiesEnvelope, type ModelCapability } from '../../../lib/model-settings-model.ts'
 import { generationProfiles } from './assistant-api.ts'
@@ -21,14 +22,18 @@ function voiceCaption(model: ModelCapability, requested: unknown) {
   return requested === undefined ? ' · 默认音色 ' + voice : ''
 }
 
-function supportsKind(raw: unknown, kind: string, count: unknown) {
+function visualLimit(raw: unknown, kind: string) {
   const config = asRecord(asRecord(raw)?.generation)
   const kinds = config?.kinds
-  if (!Array.isArray(kinds) || !kinds.includes(kind)) return false
-  return (
-    count === undefined ||
-    (typeof count === 'number' && typeof config?.maxCount === 'number' && count <= config.maxCount)
-  )
+  if (!Array.isArray(kinds) || !kinds.includes(kind)) return 0
+  const limit = config?.maxCount
+  return typeof limit === 'number' && Number.isSafeInteger(limit) && limit >= 1 ? limit : 0
+}
+
+function splitImages(kind: string, count: unknown, limit: number) {
+  if (kind === 'image' && typeof count === 'number' && count > Math.min(limit, IMAGE_CREATION_MAX_COUNT))
+    return count
+  return undefined
 }
 
 export async function generationChoices(
@@ -47,15 +52,14 @@ export async function generationChoices(
     if (profiles.some((p, j) => j !== i && p.profileKey === model.profileKey)) return []
     const caption = kind === 'audio' ? voiceCaption(model, args.voice) : ''
     if (caption === undefined) return []
-    if (
-      kind !== 'audio' &&
-      (!model.capabilities.includes('generation.' + kind) || !supportsKind(raw[i], kind, args.count))
-    )
-      return []
+    const limit = visualLimit(raw[i], kind)
+    if (kind !== 'audio' && (!model.capabilities.includes('generation.' + kind) || !limit)) return []
+    const splitCount = splitImages(kind, args.count, limit)
     const { profileKey, modelId, configVersion } = model
     return [
       {
         id: profileKey,
+        ...(splitCount && { splitCount }),
         name: profileKey + ' · ' + modelId + ' · v' + configVersion + caption,
         expectedModel: { modelId, configVersion },
       },

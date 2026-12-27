@@ -137,12 +137,16 @@ function Options({ values: v, props }: { values: ReturnType<typeof useApproval>;
     </div>
   )
 }
+function recoveryLabel(retry: { action: string; body: Data }) {
+  if (retry.body.generationMode === 'split') return '查原单并继续已确认的计费任务'
+  return retry.action === 'reject' ? '重试拒绝' : '查回或重试原任务'
+}
 export function MediaApproval(props: Props) {
   const { state, canvas } = props
   const v = useApproval(props)
   const { tool, args } = v
   const retry = state.cursor?.decision
-  const mismatch = retry && !matchesRecovery(tool, retry, v.body.expectedVersion)
+  const mismatch = retry && !matchesRecovery(tool, retry, v.body.expectedVersion, args.count)
   const targetName = targetLabel(canvas, args)
   const disabled = state.running || !props.canWrite
   return (
@@ -161,7 +165,13 @@ export function MediaApproval(props: Props) {
             <p role="alert">恢复参数与本轮工具不匹配，已停止重送。请核对原任务记录。</p>
           ) : (
             <>
-              <p>操作可能已受理。只按原项目、原参数和原请求键重试，不另建任务。</p>
+              <p>
+                {retry.body.generationMode === 'split'
+                  ? '已确认 ' +
+                    String(retry.body.confirmedCount) +
+                    ' 笔计费。状态不明只查原单，确认成功后继续提交剩余笔数。'
+                  : '操作可能已受理。只按原项目、原参数和原请求键重试，不另建任务。'}
+              </p>
               <RecoverySummary choices={v.choices} body={retry.body} />
             </>
           )}
@@ -171,7 +181,7 @@ export function MediaApproval(props: Props) {
             data-testid="media-recover"
             onClick={() => state.decide(retry)}
           >
-            {retry.action === 'reject' ? '重试拒绝' : '查回或重试原任务'}
+            {recoveryLabel(retry)}
           </button>
         </>
       ) : (

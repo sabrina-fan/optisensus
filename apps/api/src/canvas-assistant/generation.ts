@@ -4,16 +4,27 @@ import { authorized, fields, identifier, invalidMedia } from './media-fields.js'
 import { generationArgs, generationSources, type GenerationKind } from './generation-fields.js'
 import type { MediaRequest, Outcome } from './media-action.js'
 import type { GenerationInput } from './generation-types.js'
+import { prepareImageBatch } from './generation-batch.js'
 import { prepareAudio } from './generation-audio.js'
 import { prepareVisual } from './generation-visual.js'
 import { generationGraph, validateGenerationGraph } from './generation-graph.js'
 
-async function selection({ scope, services, options }: MediaRequest, kind: GenerationKind) {
-  const data = fields(options, ['profileKey', 'expectedModel', 'generationMode'])
+function decision(options: MediaRequest['options'], kind: GenerationKind) {
+  const split = kind === 'image' && options.generationMode === 'split'
+  const data = fields(options, [
+    'profileKey',
+    'expectedModel',
+    'generationMode',
+    ...(split ? ['confirmedCount'] : []),
+  ])
   const profileKey = identifier(data.profileKey)
   const { modelId, configVersion } = fields(data.expectedModel, ['modelId', 'configVersion'])
   const { generationMode } = data
-  if (generationMode !== 'draft' && generationMode !== 'execute') return invalidMedia()
+  if (!split && generationMode !== 'draft' && generationMode !== 'execute') return invalidMedia()
+  return { split, profileKey, modelId, configVersion, draft: generationMode === 'draft' }
+}
+async function selection({ scope, services, options }: MediaRequest, kind: GenerationKind) {
+  const { split, profileKey, modelId, configVersion, draft } = decision(options, kind)
   const purpose = kind === 'audio' ? 'speech.synthesize' : 'media.generate'
   const profiles = await services.gateway.listCapabilities(scope, scope.userId, { purpose })
   const [profile, duplicate] = profiles.filter((p) => p.purpose === purpose && p.profileKey === profileKey)
@@ -25,7 +36,7 @@ async function selection({ scope, services, options }: MediaRequest, kind: Gener
     !authorized(profile.authorization)
   )
     return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '生成档案不可用或版本变化')
-  return { profile, draft: generationMode === 'draft' }
+  return { profile, split, draft }
 }
 
 async function sourcesOf(req: MediaRequest, args: GenerationInput['args']) {
@@ -44,16 +55,24 @@ async function sourcesOf(req: MediaRequest, args: GenerationInput['args']) {
 
 export async function prepareGeneration(req: MediaRequest, kind: GenerationKind) {
   const args = generationArgs(kind, req.args)
-  const { profile, draft } = await selection(req, kind)
+  const { profile, draft, split } = await selection(req, kind)
   const defaultVoice = profile.parameters.voice?.default
   if (kind === 'audio' && args.voice === undefined && typeof defaultVoice === 'string')
     args.voice = defaultVoice
   const references = await sourcesOf(req, args)
   const input: GenerationInput = { req, args, profile, kind, references, models: req.services.models }
-  validateGenerationGraph(input)
-  const run = kind === 'audio' ? await prepareAudio(input) : await prepareVisual(input)
   const { profileKey, modelId, configVersion } = profile
   const details = { kind, profileKey, modelId, configVersion, count: args.count ?? 1 }
+  if (split) return prepareImageBatch(input, details)
+  if (draft && kind === 'image') {
+    const change = generationGraph(input, null)
+    // A draft stores the requested total on one idle node. Only preflight the model.
+    await prepareVisual({ ...input, args: { ...args, count: 1 } })
+    const outcome: Outcome = { status: 'draft', ...details }
+    return async () => ({ outcome, change })
+  }
+  validateGenerationGraph(input)
+  const run = kind === 'audio' ? await prepareAudio(input) : await prepareVisual(input)
   return async () => {
     if (draft) {
       const outcome: Outcome = { status: 'draft', ...details }

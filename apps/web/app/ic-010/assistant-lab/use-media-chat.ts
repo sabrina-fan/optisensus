@@ -210,7 +210,7 @@ function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pendi
       return
     }
     if (response.value.status === 'pending') {
-      setError('操作已受理，等待处理完成。')
+      setError(pendingMessage(response.value.result))
       return
     }
     await restore(pointer)
@@ -219,4 +219,11 @@ function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pendi
       input.refresh()
     }
   }
+}
+
+function pendingMessage(value: unknown) {
+  const result = asRecord(value)
+  if (!Array.isArray(result?.orders)) return '操作已受理，等待处理完成。'
+  const index = result.orders.length
+  return '成功 ' + (index - 1) + ' 张，第 ' + index + ' 笔待核对。未确认成功前不会继续提交。'
 }

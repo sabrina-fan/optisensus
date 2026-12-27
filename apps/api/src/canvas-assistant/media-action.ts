@@ -41,7 +41,7 @@ export type MediaRequest = {
   recovering: boolean
 }
 export type Outcome = {
-  status: 'succeeded' | 'failed' | 'pending' | 'cancelled' | 'rejected' | 'draft'
+  status: 'succeeded' | 'failed' | 'pending' | 'cancelled' | 'rejected' | 'draft' | 'partial'
   [key: string]: unknown
 }
 

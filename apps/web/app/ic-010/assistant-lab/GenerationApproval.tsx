@@ -57,10 +57,16 @@ type Props = {
   onConfirm: (body: Data) => void
 }
 
+function confirmLabel(mode: string, count?: number) {
+  if (mode === 'split') return '确认逐张调用，接受 ' + count + ' 笔计费'
+  if (mode === 'execute') return '确认调用并接受计费'
+  return mode === 'draft' ? '确认创建草稿' : '确认本次操作'
+}
 export function GenerationConfirm({ disabled, model, request, onConfirm }: Props) {
   const [mode, setMode] = useState('')
   const { turnKey, projectId, expectedVersion } = request
-  const execute = mode === 'execute'
+  const count = model?.splitCount
+  const execute = mode === (count ? 'split' : 'execute')
   function confirm() {
     if (disabled || !model?.expectedModel || (!execute && mode !== 'draft')) return
     onConfirm({
@@ -70,6 +76,7 @@ export function GenerationConfirm({ disabled, model, request, onConfirm }: Props
       profileKey: model.id,
       expectedModel: model.expectedModel,
       generationMode: mode,
+      ...(execute && count ? { confirmedCount: count } : {}),
     })
   }
   return (
@@ -84,14 +91,14 @@ export function GenerationConfirm({ disabled, model, request, onConfirm }: Props
         >
           <option value="">请选择</option>
           <option value="draft">仅建草稿，不调用生成模型</option>
-          <option value="execute">调用生成模型，可能计费</option>
+          {count ? (
+            <option value="split">逐张调用，共 {count} 笔，可能计费</option>
+          ) : (
+            <option value="execute">调用生成模型，可能计费</option>
+          )}
         </select>
       </label>
-      {execute ? (
-        <p className={styles.cost} role="alert">
-          确认后将调用 {model?.name}，消耗模型用量并可能计费。撤销画布变更不会退回用量。
-        </p>
-      ) : null}
+      {execute ? <ChargeNotice model={model} /> : null}
       <button
         type="button"
         className={lab.primaryButton}
@@ -99,8 +106,22 @@ export function GenerationConfirm({ disabled, model, request, onConfirm }: Props
         disabled={disabled || !mode || !model?.expectedModel}
         onClick={confirm}
       >
-        {execute ? '确认调用并接受计费' : mode === 'draft' ? '确认创建草稿' : '确认本次操作'}
+        {confirmLabel(mode, count)}
       </button>
     </>
+  )
+}
+
+function ChargeNotice({ model }: Pick<Props, 'model'>) {
+  const count = model?.splitCount
+  return (
+    <p className={styles.cost} role="alert">
+      {count ? (
+        <strong>
+          共 {count} 张，{count} 笔，每笔 1 张。失败时停止，保留已成功的图片。
+        </strong>
+      ) : null}
+      确认后将调用 {model?.name}，消耗模型用量并可能计费。撤销画布变更不会退回用量。
+    </p>
   )
 }

@@ -21,6 +21,7 @@ export type Choice = {
   id: string
   name: string
   expectedModel?: { modelId: string; configVersion: number }
+  splitCount?: number
   vision?: { modelId: string; configVersion: number }
 }
 export function useChoices(workspaceId: string, tool: ReturnType<typeof mediaTool>, args: Data) {
@@ -61,8 +62,9 @@ export function useChoices(workspaceId: string, tool: ReturnType<typeof mediaToo
   if (kind === 'image' && typeof count === 'number' && count > IMAGE_CREATION_MAX_COUNT)
     return {
       projects,
-      models: [],
-      error: '一次最多 ' + IMAGE_CREATION_MAX_COUNT + ' 张，不会截断或拆单。请拒绝后调整数量。',
+      models,
+      error:
+        error || '单笔最多 ' + IMAGE_CREATION_MAX_COUNT + ' 张，不会自动拆单。可选草稿或另行确认逐张计费。',
     }
   return { projects, models, error }
 }
@@ -141,14 +143,29 @@ export function matchesRecovery(
   tool: ReturnType<typeof mediaTool>,
   decision: { action: string; body: Data },
   version: number | undefined,
+  count?: unknown,
 ) {
   const { body } = decision
   // 读入会话时已核对 turnKey，此处仅校验原决定与当前工具是否相符。
   if (decision.action === 'reject') return Object.keys(body).length === 1
-  if (!tool?.generation) return !('generationMode' in body || 'expectedModel' in body)
-  return validGenerationDecision(body, version)
+  if (!tool?.generation)
+    return !('generationMode' in body || 'expectedModel' in body || 'confirmedCount' in body)
+  if (body.generationMode === 'split')
+    return tool.generation === 'image' && splitDecision(body, version, count)
+  return !('confirmedCount' in body) && validGenerationDecision(body, version)
 }
 
+function splitDecision(body: Data, version: number | undefined, count: unknown) {
+  const { confirmedCount, ...rest } = body
+  return (
+    typeof count === 'number' &&
+    Number.isInteger(count) &&
+    count > 1 &&
+    count <= 15 &&
+    confirmedCount === count &&
+    validGenerationDecision({ ...rest, generationMode: 'execute' }, version)
+  )
+}
 function validGenerationDecision(body: Data, version: number | undefined) {
   return (
     Object.keys(body).length === 6 &&

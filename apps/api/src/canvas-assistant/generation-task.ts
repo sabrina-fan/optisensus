@@ -106,7 +106,7 @@ type Receipt = NonNullable<
   Awaited<ReturnType<import('../canvas-assistant-store/index.js').CanvasAssistantStore['readTurn']>>
 >
 function isRecordedGeneration(value: unknown) {
-  return value === 'succeeded' || value === 'draft'
+  return value === 'succeeded' || value === 'draft' || value === 'partial'
 }
 function origin(receipt: Receipt, node: CanvasNode) {
   const grantId = receipt.conversation.grantId
@@ -185,12 +185,19 @@ export async function generationTask(deps: Sources, scope: AssistantScope, node:
   return m.generationInvocationId || m.imageEdit || m.taskId ? unknown : { ...base, status: 'idle' }
 }
 
+function successfulOrder(result: Record<string, unknown>, index: number) {
+  const order: unknown = Array.isArray(result.orders) ? result.orders[index] : result
+  if (isRecord(order) && order.status === 'succeeded') return order
+  return
+}
 function artifactAt(result: Record<string, unknown>, node: CanvasNode) {
-  const { taskId, artifacts } = result
+  const { artifacts } = result
   const index = node.metadata.generationOutputIndex
-  if (!isIdentifier(taskId) || taskId !== node.metadata.generationInvocationId || !Array.isArray(artifacts))
-    return
   if (typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0) return
+  const order = successfulOrder(result, index)
+  if (!order || !Array.isArray(artifacts)) return
+  const { taskId } = order
+  if (!isIdentifier(taskId) || taskId !== node.metadata.generationInvocationId) return
   const item: unknown = artifacts[index]
   if (!isRecord(item)) return
   return { item, taskId }

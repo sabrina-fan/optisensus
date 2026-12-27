@@ -6,6 +6,7 @@ import { mediaTool } from './media-tools.ts'
 import styles from './Media.module.css'
 
 const messages: Record<string, string> = {
+  partial: '部分成功，已停止',
   draft: '草稿待回填',
   rejected: '已拒绝，未执行媒体操作',
   cancelled: '任务已取消',
@@ -139,7 +140,10 @@ function resultTitle(name: string, status: string | number) {
 }
 
 function ResultDetail({ name, result }: { name: string; result: Data }) {
-  if (mediaTool(name)?.generation && (result.status === 'draft' || result.status === 'succeeded'))
+  if (
+    mediaTool(name)?.generation &&
+    (result.status === 'draft' || result.status === 'succeeded' || Array.isArray(result.orders))
+  )
     return <GenerationResult result={result} />
   if (name === 'analyze_video' && ['succeeded', 'failed'].includes(String(result.status)))
     return <VideoObservations result={result} />

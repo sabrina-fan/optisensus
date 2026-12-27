@@ -8,6 +8,7 @@ import { artifactFileName, parseGenerationOutput } from '../mp-005-generation.js
 import type { CanvasDocument, CanvasNode, CanvasJsonObject } from '../canvas/index.js'
 import { parseGuard } from './graph-context.js'
 import { deniedMedia, invalidMedia } from './media-fields.js'
+import { generationProperties } from './generation-fields.js'
 import { digest } from './turn-key.js'
 import type { GenerationArtifact, GenerationInput, GenerationExecution } from './generation-types.js'
 
@@ -160,11 +161,11 @@ function checkRequest({ req, kind, args }: GenerationInput) {
   if (!Array.isArray(args.sourceNodeIds) || args.sourceNodeIds.length > maxContextNodes) invalidMedia()
   if (!isIdentifier(req.key) || !args.prompt.trim()) invalidMedia()
 }
-function countOf(input: GenerationInput) {
+function countOf(input: GenerationInput, imageLimit: number = MP005_GENERATION_LIMITS.maxCount) {
   checkRequest(input)
   const { kind, args } = input
   const count = args.count ?? 1
-  const limit = kind === 'image' ? MP005_GENERATION_LIMITS.maxCount : 1
+  const limit = kind === 'image' ? imageLimit : 1
   if (!Number.isSafeInteger(count) || count < 1 || count > limit) invalidMedia()
   return count
 }
@@ -184,7 +185,12 @@ function checkCapacity(doc: CanvasDocument, reserved: number) {
   if (bytes + reserved * 2048 > resolveApiUploadLimits({}).json) illegal('生成后将超过默认画布保存容量')
 }
 
-function project(input: GenerationInput, count: number, result: GenerationExecution | null, preview = false) {
+function project(
+  input: GenerationInput,
+  count: number,
+  result: GenerationExecution | GenerationExecution[] | null,
+  preview = false,
+) {
   const { req } = input
   const { canvas } = req
   // Only the proposal's server-side grant can own the change.
@@ -204,7 +210,13 @@ function project(input: GenerationInput, count: number, result: GenerationExecut
       referenceOrder,
     })),
   )
-  const generated = result ? nodes.map((node, i) => addMedia(node, result.artifacts[i]!, result)) : []
+  const generated = result
+    ? nodes.map((node, i) => {
+        if (!Array.isArray(result)) return addMedia(node, result.artifacts[i]!, result)
+        const order = result[i]!
+        return addMedia(node, order.artifacts[0]!, order)
+      })
+    : []
   const afterDocument = parseGuard({
     ...beforeDocument,
     media: [...beforeDocument.media, ...generated],
@@ -235,8 +247,26 @@ export function generationGraph(
   input: GenerationInput,
   result: GenerationExecution | null,
 ): ReturnType<typeof projectChange> {
+  if (result === null) {
+    countOf(input, generationProperties.image.count.maximum)
+    return project(input, 1, null)
+  }
   const count = countOf(input)
-  if (result === null) return project(input, 1, null)
   checkResult(input, result, count)
   return project(input, count, result)
+}
+
+export function validateImageBatch(input: GenerationInput) {
+  if (input.kind !== 'image') invalidMedia()
+  project(input, countOf(input, generationProperties.image.count.maximum), null, true)
+}
+export function imageBatchGraph(input: GenerationInput, orders: GenerationExecution[]) {
+  if (
+    input.kind !== 'image' ||
+    !orders.length ||
+    orders.length > countOf(input, generationProperties.image.count.maximum)
+  )
+    invalidMedia()
+  for (const order of orders) checkResult(input, order, 1)
+  return project(input, orders.length, orders)
 }

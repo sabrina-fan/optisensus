@@ -20,6 +20,7 @@ type Context = MediaBase & Pick<MediaRequest, 'route'>
 const optionKeys = [
   'profileKey',
   'generationMode',
+  'confirmedCount',
   'expectedModel',
   'visionModel',
   'frameCount',
@@ -87,6 +88,7 @@ type Decision = { outcome: Outcome; change?: ReturnType<typeof projectChange> }
 async function prepareAction(req: MediaRequest): Promise<() => Promise<Decision>> {
   const kind = generationKind(req.name)
   if (kind) return prepareGeneration(req, kind)
+  if ('confirmedCount' in req.options) return invalidMedia()
   const execute = await prepareMedia(req)
   return async () => {
     const outcome = await execute()
@@ -137,7 +139,7 @@ async function complete(
       toolResults: [result],
     },
   })
-  if (outcome.status === 'failed' || outcome.status === 'cancelled') {
+  if (['failed', 'cancelled', 'partial'].includes(outcome.status)) {
     await ctx.store.appendAudit({
       scope: ctx.scope,
       canvasId: ctx.canvas.id,
