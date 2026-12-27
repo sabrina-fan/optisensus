@@ -44,9 +44,13 @@ export function stripSqlComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//gu, ' ').replace(/--[^\n]*/gu, ' ')
 }
 
+// 仅移除完整函数撤权语句的角色子句，保留函数体和其他语句中的 FROM。
+const revokeFunctionPublic =
+  /((?:^|;)\s*revoke\s+(?:all(?:\s+privileges)?|execute)\s+on\s+function\s+(?:\w+\.)?\w+\([\w\s.,]*\))\s+from\s+public(?=\s*(?:;|$))/giu
+
 export function sqlTableNames(source: string): Set<string> {
   const names = new Set<string>()
-  for (const match of source.matchAll(sql)) {
+  for (const match of source.replace(revokeFunctionPublic, '$1').matchAll(sql)) {
     const schema = match[2] ? sqlName(match[1]!) : 'public'
     names.add(schema + '.' + sqlName(match[2] ?? match[1]!))
   }

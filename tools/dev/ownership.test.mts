@@ -275,3 +275,23 @@ test('登记文件必须给出唯一源码映射，边界仅限显式数据库�
     expect(() => validateRegistry(change)).toThrow(/数据所有权/)
   }
 })
+
+test('函数撤权的 PUBLIC 是角色，函数体和相邻语句中的表仍受所有权检查', () => {
+  const migration = book.owner + '/migration.sql'
+  const revoke = 'REVOKE ALL ON FUNCTION business.bind_node(jsonb) FROM PUBLIC;'
+  const body =
+    'CREATE FUNCTION business.read_node() RETURNS int LANGUAGE sql AS $$ SELECT id FROM video_jobs $$;'
+  expect(() => checkAccess(migration, revoke, tables)).not.toThrow()
+  expect(() => checkAccess(migration, 'SELECT * FROM book_jobs;\n' + revoke, tables)).not.toThrow()
+  expect(() => checkAccess(migration, 'REVOKE EXECUTE ON FUNCTION f() FROM PUBLIC;', tables)).not.toThrow()
+  for (const [source, denied] of [
+    [body + revoke, 'public.video_jobs'],
+    [revoke + 'SELECT * FROM video_jobs;', 'public.video_jobs'],
+    ['SELECT * FROM unknown_table;' + revoke, 'public.unknown_table'],
+    [revoke + 'SELECT * FROM "public";', 'public.public'],
+    ['SELECT * FROM public;' + revoke, 'public.public'],
+    [revoke + 'SELECT * FROM public.video_jobs;', 'public.video_jobs'],
+  ] as const) {
+    expect(() => checkAccess(migration, source, tables)).toThrow(denied)
+  }
+})
