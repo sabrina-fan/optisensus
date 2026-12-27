@@ -212,10 +212,19 @@ function referenceLabels(nodes: CanvasNode[]) {
   return labels
 }
 
-function graphReferences(tools: ReadonlySet<string>, allowed: readonly string[], selection: string[]) {
+function graphReferences(
+  tools: ReadonlySet<string>,
+  allowed: readonly string[],
+  selection: string[],
+  nodes: CanvasNode[],
+) {
   const reads = ['get_selected_nodes', 'get_upstream_nodes', 'get_downstream_nodes', 'get_connected_nodes']
-  if (!reads.some((name) => tools.has(name))) return []
-  return selection.filter((id) => allowed.includes(id))
+  const selected = selection.filter((id) => allowed.includes(id))
+  if (reads.some((name) => tools.has(name))) return selected
+  if (!tools.has('get_generation_task') && !tools.has('get_media_task_status')) return []
+  return nodes
+    .filter((n) => selected.includes(n.id) && ['image', 'panorama', 'video', 'audio'].includes(n.type))
+    .map((n) => n.id)
 }
 
 function authorizedContext(
@@ -230,7 +239,7 @@ function authorizedContext(
   const allowed = new Set(
     detail || summary || tools.has('query_canvas_nodes')
       ? readable
-      : graphReferences(tools, readable, selectedNodeIds),
+      : graphReferences(tools, readable, selectedNodeIds, canvas.document.nodes),
   )
   const visible = canvas.document.nodes.filter((node) => allowed.has(node.id))
   const labels = referenceLabels(visible)

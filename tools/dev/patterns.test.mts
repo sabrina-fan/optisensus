@@ -141,5 +141,6 @@ test('只读模型能力查询登记为 non-billed 且不产生供应商调用',
   }
   expect(NON_BILLED_GATEWAY_ENTRYPOINTS.map((item) => item.file)).toEqual([
     'apps/api/src/model-selection.service.ts',
+    'apps/api/src/canvas-assistant/generation-config.ts',
   ])
 })

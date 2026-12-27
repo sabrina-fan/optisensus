@@ -2,6 +2,7 @@ import { dialogHistoryMessages } from './tool-mode.js'
 import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
 import type { DialogExtras } from './dialog-tools.js'
 import { dialogView } from './dialog-interaction.js'
+import { proofOf } from './generation-proofs.js'
 import { checkVersion, savedModel } from './dialog-history.js'
 import type { CanvasAssistantDatabaseService } from '../canvas-assistant-database.service.js'
 import type { RunAssistantPayload } from './policy.js'
@@ -13,6 +14,7 @@ type Message = Record<string, unknown>
 type Checkpoint = { through: number; text: string }
 type HistoryRead = {
   dialog: DialogExtras
+  proofs: ReturnType<typeof proofOf>
   turns: CompleteTurn[]
   model: Model | undefined
   checkpoint: Checkpoint | undefined
@@ -60,6 +62,7 @@ function nextNumber(data: object) {
 
 function rememberCurrent(state: HistoryRead, data: object, current: boolean) {
   if (!current) return
+  state.proofs = proofOf(data)
   state.number = nextNumber(data)
   state.title = Reflect.get(data, 'title') as string | undefined
   state.checkpoint = Reflect.get(data, 'checkpoint') as Checkpoint | undefined
@@ -98,6 +101,7 @@ export async function history(
   const { compression } = deps.input
   const state: HistoryRead = {
     dialog: {},
+    proofs: [],
     turns: [],
     model: pinned(deps.input),
     checkpoint: undefined,
@@ -120,6 +124,7 @@ export async function history(
   const through = state.checkpoint?.through ?? 0
   return {
     dialog: state.dialog,
+    proofs: state.proofs,
     hasSteps: state.hasSteps,
     messages: state.turns.flat(),
     model: state.model,

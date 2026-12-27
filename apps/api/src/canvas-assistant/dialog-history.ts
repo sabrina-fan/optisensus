@@ -7,7 +7,13 @@ import { fields, identifier, isMediaTool } from './media.js'
 import { turnId } from './turn-key.js'
 
 type Receipt = NonNullable<Awaited<ReturnType<CanvasAssistantStore['readTurn']>>>
-type Context = { scope: AssistantScope; canvasId: string; store: CanvasAssistantStore; version: number }
+type Context = {
+  checkQueries: (data: object, grantId: string | null) => Promise<void>
+  scope: AssistantScope
+  canvasId: string
+  store: CanvasAssistantStore
+  version: number
+}
 type Selection = {
   toolMode: unknown
   grantId: string | null
@@ -81,6 +87,7 @@ async function page(ctx: Context, s: Selection, key: string) {
     const r: Receipt | null = await store.readTurn({ scope, canvasId, id: cursor })
     if (!r || !matches(r, s)) return denied()
     checkVersion(r, ctx.version)
+    if (!turns.length) await ctx.checkQueries(r.conversation, s.grantId)
     const question: unknown = Reflect.get(r.conversation, 'question')
     if (typeof question !== 'string') return denied()
     if (!turns.length) window = { ...coverage(r), ...dialogView(r.body, r.closed) }
@@ -95,6 +102,15 @@ async function page(ctx: Context, s: Selection, key: string) {
   }
   return { turns: turns.reverse(), earlier, ...window }
 }
+async function historyGrant(ctx: Context, value: unknown) {
+  const { scope, canvasId, store } = ctx
+  const grantId = value === undefined ? null : identifier(value)
+  if (grantId) {
+    const grant = await store.getGrant({ scope, canvasId, grantId })
+    if (grant?.status !== 'active' || grant.allowedTools.some(isMediaTool)) return denied()
+  }
+  return grantId
+}
 export async function dialogHistory(ctx: Context, body: unknown) {
   const data = fields(body, [
     'grantId',
@@ -105,12 +121,7 @@ export async function dialogHistory(ctx: Context, body: unknown) {
     'turnKey',
     'toolMode',
   ])
-  const { scope, canvasId, store } = ctx
-  const grantId = data.grantId === undefined ? null : identifier(data.grantId)
-  if (grantId) {
-    const grant = await store.getGrant({ scope, canvasId, grantId })
-    if (grant?.status !== 'active' || grant.allowedTools.some(isMediaTool)) return denied()
-  }
+  const grantId = await historyGrant(ctx, data.grantId)
   if (ctx.version !== data.canvasVersion) return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
   if (data.toolMode !== undefined && !validMode(data.toolMode)) return denied()
   const selection = {

@@ -1,6 +1,6 @@
 import type { TurnMode } from './canvas-assistant/turn-key.js'
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
-import { assistantFail } from './canvas-assistant/errors.js'
+import { AssistantError, assistantFail } from './canvas-assistant/errors.js'
 import { AccessError, accessFail } from './access-policy.js'
 import { platformTraceId, type ModelInvocationInput } from './mp-005-contract.js'
 import { currentTraceId } from './observability-context.js'
@@ -112,7 +112,7 @@ export async function validateInvocation(
   }
 }
 
-function connection(gateway: PlatformGatewayService, scope: AssistantScope) {
+export function connection(gateway: PlatformGatewayService, scope: AssistantScope) {
   const client = gateway.forModel(
     {
       workspaceId: scope.workspaceId,
@@ -213,5 +213,31 @@ export async function invokeModel(
       })
     }
     throw error
+  }
+}
+
+export async function auditPlanFailure(
+  deps: Pick<GatewayDependencies, 'auditSafe'>,
+  grant: InvocationGrant,
+  invocation: InvocationLike,
+  error: unknown,
+): Promise<void> {
+  if (!(error instanceof AssistantError)) return
+  const fields = {
+    action: 'assistant.run',
+    outcome: 'denied' as const,
+    ...(grant ? { grantId: grant.id } : {}),
+    ...(error.toolName ? { toolName: error.toolName } : {}),
+    reason: error.code,
+    details: {
+      invocationId: invocation.invocationId,
+      profileKey: invocation.profileKey,
+      modelId: invocation.modelId,
+      ...(error.toolName ? { toolName: error.toolName } : {}),
+    },
+  }
+  await deps.auditSafe(fields)
+  if (error.toolName) {
+    await deps.auditSafe({ ...fields, action: 'tool.call', outcome: 'denied' })
   }
 }

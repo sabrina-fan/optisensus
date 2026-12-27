@@ -105,6 +105,22 @@ const CANVAS_SCENARIOS: readonly (readonly [string, readonly RawToolCall[]])[] =
   ['canvas-arrange', [{ id: 'call-1', name: 'arrange_nodes', arguments: { columns: 2 } }]],
   ['canvas-query', [{ id: 'call-1', name: 'query_canvas_nodes', arguments: { keyword: '合成' } }]],
   ['canvas-get-node', [{ id: 'call-1', name: 'get_node', arguments: { nodeId: 'text-1' } }]],
+  [
+    'canvas-media-info',
+    [
+      { id: 'config', name: 'get_generation_config', arguments: {} },
+      { id: 'task', name: 'get_generation_task', arguments: { nodeId: 'sample' } },
+      { id: 'alias', name: 'get_media_task_status', arguments: { nodeId: 'sample' } },
+    ],
+  ],
+  [
+    'canvas-task-pair',
+    [
+      { id: 'task', name: 'get_generation_task', arguments: { nodeId: 'sample' } },
+      { id: 'alias', name: 'get_media_task_status', arguments: { nodeId: 'sample' } },
+    ],
+  ],
+  ['canvas-config-read', [{ id: 'config', name: 'get_generation_config', arguments: {} }]],
   ['canvas-summary', [{ id: 'call-1', name: 'get_canvas_summary', arguments: {} }]],
 ]
 
@@ -120,7 +136,14 @@ function isReadToolReply(messages: unknown, name: unknown): boolean {
     last.role === 'tool' &&
     typeof name === 'string' &&
     last.name === name &&
-    ['get_canvas_summary', 'get_node', 'query_canvas_nodes'].includes(name)
+    [
+      'get_media_task_status',
+      'get_generation_task',
+      'get_generation_config',
+      'get_canvas_summary',
+      'get_node',
+      'query_canvas_nodes',
+    ].includes(name)
   )
 }
 
@@ -164,7 +187,7 @@ function canvasToolOutcome(
   const rawCalls =
     modelId === 'synthetic-canvas-dialog-v1' ? interactionCalls(messages) : canvasRawCalls(modelId)
   if (rawCalls === undefined) return undefined
-  if (isReadToolReply(messages, rawCalls[0]?.name)) {
+  if (isReadToolReply(messages, rawCalls.at(-1)?.name)) {
     return outcome('succeeded', { text: '已读取画布', toolCalls: [] }, TOOLS_USAGE)
   }
   const normalized: Record<string, unknown>[] = []

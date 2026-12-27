@@ -1,4 +1,5 @@
 import { dialogTools, planDialog } from './dialog-tools.js'
+import { generationQueries } from './generation-query-tools.js'
 import { createToolContext, planToolCalls } from './execute.js'
 import type { CanvasDocument, CanvasProject } from '../canvas/index.js'
 import { grantedToolDefinitions } from './catalog.js'
@@ -31,9 +32,11 @@ const writes: Record<TurnScope['mode'], readonly string[]> = {
 export function turnTools(grant: AssistantGrantRecord | null, scope: TurnScope) {
   const permitted = writes[scope.mode]
   const allowed = grant?.allowedTools ?? []
-  const tools = [...grantedToolDefinitions(allowed, true), ...dialogTools(allowed)].filter(
-    (tool) => tool.kind === 'read' || permitted.includes(tool.name),
-  )
+  const tools = [
+    ...grantedToolDefinitions(allowed, true),
+    ...dialogTools(allowed),
+    ...generationQueries(allowed),
+  ].filter((tool) => tool.kind === 'read' || permitted.includes(tool.name))
   if (scope.mode !== 'read' && !tools.some((tool) => tool.kind === 'write'))
     return assistantFail('ASSISTANT_TOOL_UNAUTHORIZED', '当前授权不包含本轮所需的写入工具')
   return tools.map(({ name, description, parameters }) => ({ name, description, parameters }))

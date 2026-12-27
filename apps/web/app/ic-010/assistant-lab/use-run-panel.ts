@@ -145,7 +145,9 @@ function useTurnDraft(input: RunInput) {
   return { scope, summary, message, error, setError, changeMessage, reset, approval, setApproval }
 }
 
-function submissionFields(draft: ReturnType<typeof useTurnDraft>, answers?: number[]) {
+type TurnDraft = ReturnType<typeof useTurnDraft>
+
+function submissionFields(draft: TurnDraft, answers?: number[]) {
   if (answers) return { choiceAnswers: answers, turnScope: { mode: 'read' as const }, selectedNodeIds: [] }
   if (draft.approval)
     return { approveState: draft.approval, turnScope: { mode: 'read' as const }, selectedNodeIds: [] }
@@ -155,13 +157,9 @@ function submissionFields(draft: ReturnType<typeof useTurnDraft>, answers?: numb
     ...(draft.summary.compression ? { compression: draft.summary.compression } : {}),
   }
 }
-export function useRunExecution(input: RunInput) {
-  const draft = useTurnDraft(input)
-  const { scope, summary, message, error, setError, changeMessage, reset, approval, setApproval } = draft
-  const [result, setResult] = useState<AssistantRunResponse | null>(null)
-  const [toolMode, setToolMode] = useState<ToolMode>('native')
-  const dialog = useDialog({ ...input, toolMode })
-  const { running, submit, clear } = useSubmission(input, dialog)
+
+function useTurnSkill(input: RunInput, draft: TurnDraft, dialog: ReturnType<typeof useDialog>) {
+  const { scope, approval, summary } = draft
   const [skill, setSkill] = useState('')
   const canSelectSkill =
     input.grant?.allowedTools.includes('get_canvas_summary') &&
@@ -171,6 +169,17 @@ export function useRunExecution(input: RunInput) {
     !summary.compression
   if (!canSelectSkill && skill) setSkill('')
   const systemSkill = canSelectSkill ? skill : ''
+  return { canSelectSkill, systemSkill, setSkill }
+}
+
+function useTurnRequest(input: RunInput, draft: TurnDraft) {
+  const { scope, message, setError, reset, approval } = draft
+  const [result, setResult] = useState<AssistantRunResponse | null>(null)
+  const [toolMode, setToolMode] = useState<ToolMode>('native')
+  const dialog = useDialog({ ...input, toolMode })
+  const { running, submit, clear } = useSubmission(input, dialog)
+  const skill = useTurnSkill(input, draft, dialog)
+  const { systemSkill, setSkill } = skill
   const busy = running || dialog.loading
   const disabled = !input.canWrite || !input.canvasId || dialog.failed || (!approval && !scope.ready)
   const { questions } = dialog.interaction
@@ -205,6 +214,15 @@ export function useRunExecution(input: RunInput) {
     setResult(response.value)
     input.onMutated()
   }
+  return { result, setResult, toolMode, setToolMode, dialog, clear, skill, busy, disabled, execute }
+}
+
+export function useRunExecution(input: RunInput) {
+  const draft = useTurnDraft(input)
+  const { scope, summary, message, error, setError, changeMessage, reset, approval, setApproval } = draft
+  const { result, setResult, toolMode, setToolMode, dialog, clear, skill, busy, disabled, execute } =
+    useTurnRequest(input, draft)
+  const { canSelectSkill, systemSkill, setSkill } = skill
   return {
     summary,
     scope,
@@ -250,6 +268,21 @@ type PanelInput = {
   canvasId: string
   grants: readonly AssistantGrant[]
 }
+function canReference(grant: AssistantGrant | undefined) {
+  return grant?.allowedTools.some((name) =>
+    [
+      'get_node',
+      'get_canvas_summary',
+      'query_canvas_nodes',
+      'get_generation_task',
+      'get_media_task_status',
+      'get_selected_nodes',
+      'get_connected_nodes',
+      'get_upstream_nodes',
+      'get_downstream_nodes',
+    ].includes(name),
+  )
+}
 export function useRunPanelState(props: PanelInput) {
   const text = useTextCapabilities(props.workspaceId)
 
@@ -291,19 +324,6 @@ export function useRunPanelState(props: PanelInput) {
   const profile = text.capabilities.find((item) => item.profileKey === text.profileKey)
   const grant = activeGrants.find((item) => item.id === selectedGrantId)
   const media = grant && mediaGrant(grant.allowedTools) ? grant : undefined
-  const readable =
-    media ||
-    grant?.allowedTools.some((name) =>
-      [
-        'get_node',
-        'get_canvas_summary',
-        'query_canvas_nodes',
-        'get_selected_nodes',
-        'get_connected_nodes',
-        'get_upstream_nodes',
-        'get_downstream_nodes',
-      ].includes(name),
-    )
   return {
     ...text,
     setProfileKey: (key: string) => {
@@ -316,6 +336,6 @@ export function useRunPanelState(props: PanelInput) {
     activeGrants,
     selectedGrantId: grant?.id ?? '',
     setSelectedGrantId,
-    readable: readable ? (grant?.allowedNodeIds ?? []) : [],
+    readable: media || canReference(grant) ? (grant?.allowedNodeIds ?? []) : [],
   }
 }

@@ -1,6 +1,6 @@
-import type { ToolMode } from './tool-mode.js'
+import { validMode, type ToolMode } from './tool-mode.js'
 import type { TurnScope } from './turn-scope.js'
-import type { ModelInvocationInput } from '../mp-005-contract.js'
+import { isJsonValue, type ModelInvocationInput } from '../mp-005-contract.js'
 
 export type AssistantMessage = { role: 'user'; content: string }
 export type ModelSelection = NonNullable<ModelInvocationInput['expectedModel']>
@@ -52,6 +52,59 @@ export function parseInteraction(raw: Record<string, unknown>, input: RunAssista
   } else {
     if (!validAnswers(choiceAnswers)) return false
     input.choiceAnswers = choiceAnswers
+  }
+  return true
+}
+
+// 这些字段只由服务端根据当前授权和历史回执构造。
+const protocolFields = new Set([
+  'toolmode',
+  'responseformat',
+  'tools',
+  'toolchoice',
+  'toolcalls',
+  'messages',
+  'system',
+  'systemprompt',
+  'instructions',
+  'canvascontext',
+  'functions',
+  'functioncall',
+  'model',
+  'input',
+])
+
+export function parseRunParameters(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  if (!isJsonValue(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).some((name) => protocolFields.has(name.toLowerCase().replaceAll('_', ''))))
+    return undefined
+  if (JSON.stringify(record).length > 16_384) return undefined
+  return record
+}
+
+export function parseToolMode(record: Record<string, unknown>, value: RunAssistantPayload) {
+  if (record.toolMode !== undefined) {
+    if (!validMode(record.toolMode)) return false
+    if (record.toolMode !== 'native') value.toolMode = record.toolMode
+  }
+  return true
+}
+export function parseSystemSkill(record: Record<string, unknown>, value: RunAssistantPayload) {
+  if (record.systemSkill !== undefined) {
+    const selection = record.systemSkill
+    if (
+      typeof selection !== 'string' ||
+      !/^[a-f0-9]{64}$/u.test(selection) ||
+      !value.grantId ||
+      value.approveState !== undefined ||
+      value.choiceAnswers !== undefined ||
+      (value.turnScope && value.turnScope.mode !== 'read') ||
+      record.compression !== undefined
+    )
+      return false
+    value.systemSkill = selection
   }
   return true
 }

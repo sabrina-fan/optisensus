@@ -1,15 +1,18 @@
-import { validMode } from './tool-mode.js'
 import {
   parseInteraction,
+  parseToolMode,
+  parseSystemSkill,
+  parseRunParameters,
   type RunAssistantPayload,
   type ModelSelection,
   type AssistantMessage,
   type Compression,
 } from './run-input.js'
 import { isDialogTool } from './dialog-tools.js'
+import { isGenerationQuery } from './generation-query-tools.js'
 import type { TurnScope } from './turn-scope.js'
 import { isMediaTool } from './media.js'
-import { isJsonValue, MP005_PATTERNS } from '../mp-005-contract.js'
+import { MP005_PATTERNS } from '../mp-005-contract.js'
 import { isAssistantToolName, maxContextNodes } from './catalog.js'
 import type { AssistantChangeStatus } from './types.ts'
 
@@ -93,7 +96,7 @@ export function parseCreateGrantBody(body: unknown): AssistantParseResult<Create
   const allowedTools = uniqueStrings(
     parsed.value.allowedTools,
     32,
-    (name) => isAssistantToolName(name) || isMediaTool(name) || isDialogTool(name),
+    (name) => isAssistantToolName(name) || isGenerationQuery(name) || isMediaTool(name) || isDialogTool(name),
   )
   if (
     !allowedTools ||
@@ -150,34 +153,6 @@ function parseMessage(value: unknown): AssistantMessage | undefined {
   if (typeof record.content !== 'string') return undefined
   if (record.content.trim().length === 0 || record.content.length > 4000) return undefined
   return { role: record.role, content: record.content }
-}
-
-// 这些字段只由服务端根据当前授权和历史回执构造。
-const protocolFields = new Set([
-  'toolmode',
-  'responseformat',
-  'tools',
-  'toolchoice',
-  'toolcalls',
-  'messages',
-  'system',
-  'systemprompt',
-  'instructions',
-  'canvascontext',
-  'functions',
-  'functioncall',
-  'model',
-  'input',
-])
-
-function parseRunParameters(value: unknown): Record<string, unknown> | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  if (!isJsonValue(value)) return undefined
-  const record = value as Record<string, unknown>
-  if (Object.keys(record).some((name) => protocolFields.has(name.toLowerCase().replaceAll('_', ''))))
-    return undefined
-  if (JSON.stringify(record).length > 16_384) return undefined
-  return record
 }
 
 function patternString(value: unknown, pattern: RegExp): string | undefined {
@@ -253,10 +228,6 @@ function basicScope(mode: unknown): TurnScope | undefined {
 }
 
 function applyTurnScope(record: RecordValue, value: RunAssistantPayload) {
-  if (record.toolMode !== undefined) {
-    if (!validMode(record.toolMode)) return false
-    if (record.toolMode !== 'native') value.toolMode = record.toolMode
-  }
   if (Object.hasOwn(record, 'turnScope')) {
     const scope = parseTurnScope(record.turnScope)
     if (
@@ -293,6 +264,20 @@ function parseRunFields(record: RecordValue): RunAssistantPayload | undefined {
   }
 }
 
+function applyModelSelection(record: RecordValue, value: RunAssistantPayload) {
+  if (record.compression !== undefined) {
+    const compression = consent(record.compression)
+    if (!compression || !value.idempotencyKey) return false
+    value.compression = compression
+  }
+  if (record.expectedModel !== undefined) {
+    const expected = selectedModel(record.expectedModel, value.compression)
+    if (!expected) return false
+    value.expectedModel = expected
+  }
+  return true
+}
+
 export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAssistantPayload> {
   const parsed = exact(
     body,
@@ -317,33 +302,15 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
   )
   if (!parsed.ok) return parsed
   const value = parseRunFields(parsed.value)
-  if (!value) return { ok: false, tampered: false }
-  if (!applyTurnScope(parsed.value, value) || !parseInteraction(parsed.value, value))
+  if (
+    !value ||
+    !parseToolMode(parsed.value, value) ||
+    !applyTurnScope(parsed.value, value) ||
+    !parseInteraction(parsed.value, value) ||
+    !parseSystemSkill(parsed.value, value) ||
+    !applyModelSelection(parsed.value, value)
+  )
     return { ok: false, tampered: false }
-  if (parsed.value.systemSkill !== undefined) {
-    const selection = parsed.value.systemSkill
-    if (
-      typeof selection !== 'string' ||
-      !/^[a-f0-9]{64}$/u.test(selection) ||
-      !value.grantId ||
-      value.approveState !== undefined ||
-      value.choiceAnswers !== undefined ||
-      (value.turnScope && value.turnScope.mode !== 'read') ||
-      parsed.value.compression !== undefined
-    )
-      return { ok: false, tampered: false }
-    value.systemSkill = selection
-  }
-  if (parsed.value.compression !== undefined) {
-    const compression = consent(parsed.value.compression)
-    if (!compression || !value.idempotencyKey) return { ok: false, tampered: false }
-    value.compression = compression
-  }
-  if (parsed.value.expectedModel !== undefined) {
-    const expected = selectedModel(parsed.value.expectedModel, value.compression)
-    if (!expected) return { ok: false, tampered: false }
-    value.expectedModel = expected
-  }
   return { ok: true, value }
 }
 

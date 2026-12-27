@@ -1,6 +1,5 @@
 'use client'
-
-import { toolLabel } from './dialog-interaction.ts'
+import { RunResult } from './RunResult.tsx'
 import { SystemSkillField } from './SystemSkillField.tsx'
 import { TurnScopeFields } from './TurnScopeFields.tsx'
 import { DialogTranscript } from './DialogControls.tsx'
@@ -11,7 +10,7 @@ import { MediaResult } from './MediaResult.tsx'
 import { mediaTool } from './media-tools.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
-import type { AssistantGrant, AssistantRunResponse, AssistantToolResult } from './assistant-types.ts'
+import type { AssistantGrant } from './assistant-types.ts'
 import { useRunExecution, useRunPanelState } from './use-run-panel.ts'
 import styles from './AssistantLab.module.css'
 
@@ -22,62 +21,6 @@ type Props = {
   canWrite: boolean
   onMutated: () => void
   refresh: () => void
-}
-
-function formatUsage(usage: unknown): string {
-  if (typeof usage !== 'object' || usage === null || Array.isArray(usage)) return '—'
-  const total = (usage as Record<string, unknown>).totalTokens
-  return typeof total === 'number' ? `${total} tokens` : '—'
-}
-
-function ToolResults({ results }: { results: readonly AssistantToolResult[] }) {
-  if (results.length === 0) {
-    return (
-      <p className={styles.muted} data-testid="tool-results-empty">
-        本次调用未执行画布工具。
-      </p>
-    )
-  }
-  return (
-    <ul className={styles.list} data-testid="tool-results">
-      {results.map((result, index) => (
-        <li key={result.callId} data-testid={`tool-result-${index}`} data-tool={result.name}>
-          <span className={styles.mono}>{result.name}</span>（{toolLabel(result)}）
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function RunResult({ result }: { result: AssistantRunResponse }) {
-  const { invocation } = result
-  return (
-    <div data-testid="run-result">
-      <div className={styles.card}>
-        <div className={styles.row}>
-          <span className={styles.badge} data-outcome="ok">
-            模型回复
-          </span>
-          <strong data-testid="run-reply">{result.reply}</strong>
-        </div>
-        <div className={styles.muted} data-testid="run-invocation">
-          {invocation.profileKey} · {invocation.provider} / {invocation.modelId} · {invocation.status} ·{' '}
-          {formatUsage(invocation.usage)}
-        </div>
-        <ToolResults results={result.toolResults} />
-        {result.change ? (
-          <p className={styles.muted} data-testid="run-change" data-change-id={result.change.id}>
-            已保存待确认变更 <span className={styles.mono}>{result.change.id}</span>：{result.change.summary}
-            （未自动应用，画布仍为 v{result.canvasVersion}）
-          </p>
-        ) : (
-          <p className={styles.muted} data-testid="run-no-change">
-            本次调用未生成画布变更。
-          </p>
-        )}
-      </div>
-    </div>
-  )
 }
 
 function ProfileField(props: {
@@ -285,9 +228,11 @@ export function RunPanel(props: Props) {
   )
 }
 
-function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelState> }) {
+type ConversationProps = Props & { settings: ReturnType<typeof useRunPanelState> }
+
+function useConversationExecution(props: ConversationProps) {
   const { canvas, canWrite, settings } = props
-  const execution = useRunExecution({
+  return useRunExecution({
     workspaceId: props.workspaceId,
     canvasId: canvas?.id ?? '',
     canvasVersion: canvas?.version ?? 0,
@@ -299,6 +244,11 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
     readable: settings.readable,
     onMutated: props.onMutated,
   })
+}
+
+function Conversation(props: ConversationProps) {
+  const { canvas, settings } = props
+  const execution = useConversationExecution(props)
   const state = { ...settings, ...execution }
   return (
     <section className={styles.panel} data-testid="assistant-run-panel">

@@ -3,6 +3,7 @@ import { selectedSkill } from './canvas-assistant/system-refs.js'
 import { IdentityService } from './identity.service.js'
 import { checkVideoGrant } from './canvas-assistant/video-analysis-input.js'
 import { videoInspection } from './canvas-assistant/video-analysis.js'
+import { historyCheck } from './canvas-assistant/generation-access.js'
 import { dialogHistory } from './canvas-assistant/dialog-history.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { isMediaTool } from './canvas-assistant/media.js'
@@ -138,12 +139,19 @@ export class CanvasAssistantService {
       const canvas = await (
         await this.canvases.store()
       ).open({ scope: canvasScopeOf(scope), projectId: canvasId })
+      const { assistants, gateway, assets, workbench } = this
+      const queryAccess = { route, assets, workbench }
       return dialogHistory(
         {
           canvasId,
           scope: assistantScopeOf(scope),
           store: await this.assistants.store(),
           version: canvas.version,
+          checkQueries: historyCheck(
+            { canvasId, assistants, gateway, queryAccess },
+            assistantScopeOf(scope),
+            canvas,
+          ),
         },
         body,
       )
@@ -157,6 +165,7 @@ export class CanvasAssistantService {
       const config = selection ? await settings.configuration(scope) : undefined
       const prompts = config?.prompts ?? (await settings.read(scope))
       const deps: AssistantRunDeps = {
+        queryAccess: { route, workbench: this.workbench, assets: this.assets },
         instruction: prompts.text.trim(),
         ...(selection &&
           config && {
@@ -173,10 +182,7 @@ export class CanvasAssistantService {
         gateway: this.gateway,
         auditSafe: (entry) => this.auditSafe(scope, canvasId, entry),
       }
-      return (
-        (await mediaDialog(deps, { route, workbench: this.workbench, assets: this.assets })) ??
-        runCanvasAssistant(deps)
-      )
+      return (await mediaDialog(deps, deps.queryAccess)) ?? runCanvasAssistant(deps)
     })
   }
 

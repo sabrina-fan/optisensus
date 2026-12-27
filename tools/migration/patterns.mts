@@ -71,10 +71,16 @@ export const PAID_GATEWAY_ENTRYPOINTS: readonly PaidGatewayEntrypoint[] = [
     note: '书稿转写与文本生成经 PlatformGatewayService.forSpeech/forModel 预留与结算；能力查询只读。',
   },
   {
-    file: 'apps/api/src/canvas-assistant-run.ts',
+    file: 'apps/api/src/canvas-assistant-gateway.ts',
     status: 'covered',
     entrypoints: ['invokeModel'],
     note: '画布助手模型调用经 PlatformGatewayService.forModel 预留与结算。',
+  },
+  {
+    file: 'apps/api/src/canvas-assistant/media-action.ts',
+    status: 'covered',
+    entrypoints: ['transcribe'],
+    note: '助手音视频转写按本人项目调用 PlatformGatewayService.forSpeech 预留与结算。',
   },
   {
     file: 'apps/api/src/depth-client.ts',
@@ -138,6 +144,12 @@ export const NON_BILLED_GATEWAY_ENTRYPOINTS: readonly PaidGatewayEntrypoint[] = 
     status: 'non-billed',
     entrypoints: ['listCapabilities'],
     note: '只读模型能力查询，经 PlatformGatewayService.listCapabilities；不预留、不结算、不产生供应商调用。',
+  },
+  {
+    file: 'apps/api/src/canvas-assistant/generation-config.ts',
+    status: 'non-billed',
+    entrypoints: ['generationConfig'],
+    note: '只读本人已授权的模型档案，不能通过查询入口创建生成订单。',
   },
 ]
 

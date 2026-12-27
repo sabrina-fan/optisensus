@@ -1,3 +1,4 @@
+import { readApplied } from './support/ic-010-query-applied.mts'
 import assert from 'node:assert/strict'
 import { connectGeneratedClient } from '@optisensus/database'
 import type { CanvasDocument } from '../src/canvas/index.ts'
@@ -46,14 +47,16 @@ async function proposal(
   args: unknown,
   key: string,
   target?: { id: string; version: number; allowed: string[] },
+  context = { sc, projectId },
 ) {
-  const { id, version } = target ?? (await createAssistantCanvas(h, sc))
-  const { grant, response } = await createGrant(h, sc, id, {
+  const { sc: scenario } = context
+  const { id, version } = target ?? (await createAssistantCanvas(h, scenario))
+  const { grant, response } = await createGrant(h, scenario, id, {
     allowedTools: [name],
     allowedNodeIds: target?.allowed ?? ['text-1'],
   })
   assert.doesNotMatch(response.text, /"token":/u)
-  const stub = await h.api(sc, '/invocations', {
+  const stub = await h.api(scenario, '/invocations', {
     method: 'POST',
     body: submitBody('stub-' + key, { profileKey }),
   })
@@ -66,19 +69,22 @@ async function proposal(
       output: { text: '', toolCalls: [{ name, id: 'gen-call', arguments: args }] },
     },
   })
-  const result = await runAssistant(h, sc, id, { ...runBody(grant.id, profileKey), idempotencyKey: key })
+  const result = await runAssistant(h, scenario, id, {
+    ...runBody(grant.id, profileKey),
+    idempotencyKey: key,
+  })
   const post = (verb: string, body: unknown) =>
-    apiCall(h, sc, assistantPath(sc.group, id, '/media/' + verb), { method: 'POST', body })
+    apiCall(h, scenario, assistantPath(scenario.group, id, '/media/' + verb), { method: 'POST', body })
   return {
     id,
     grant,
     result,
-    open: () => openAssistantCanvas(h, sc, id),
+    open: () => openAssistantCanvas(h, scenario, id),
     decide: (options: Record<string, unknown>) =>
-      post('confirm', { turnKey: key, projectId, expectedVersion: version, ...options }),
+      post('confirm', { turnKey: key, projectId: context.projectId, expectedVersion: version, ...options }),
     reject: () => post('reject', { turnKey: key }),
-    apply: (changeId: string) => confirmChange(h, sc, id, changeId),
-    undo: (changeId: string) => undoChange(h, sc, id, changeId),
+    apply: (changeId: string) => confirmChange(h, scenario, id, changeId),
+    undo: (changeId: string) => undoChange(h, scenario, id, changeId),
   }
 }
 type Plan = Awaited<ReturnType<typeof proposal>>
@@ -292,11 +298,18 @@ test('IC-010 生成后撤销原授权，或归档被删除，不能回填或重�
   assert.equal(generated().length, count + 2)
 })
 test('IC-010 异步生成丢失首个回执，待处理按原键复查至完成，拒绝换档与重复计量', async () => {
-  const asyncProfile = seedVisualProfile(sim, ns, 'image', { suffix: '-async' })
+  const metered = await h.newScenario('ic')
+  const { workspaceId, account, namespace } = metered.group
+  const project = await h.createProject(metered, '异步生成计量')
+  seedLProfile(sim, namespace, { profileKey, modelId: 'assistant-chat-v1' })
+  seedVisualProfile(sim, namespace, 'image')
+  const asyncProfile = seedVisualProfile(sim, namespace, 'image', { suffix: '-async' })
   const count = generated().length
-  const p = await proposal('generate_image', imageArgs, 'async-img')
+  const p = await proposal('generate_image', imageArgs, 'async-img', undefined, {
+    sc: metered,
+    projectId: project.id,
+  })
   const options = { ...asyncProfile, generationMode: 'execute' }
-  const { workspaceId, account } = sc.group
   await configureTestModelBudget(h.base, account, {
     workspaceId,
     workbench: 'ic',
@@ -310,7 +323,7 @@ test('IC-010 异步生成丢失首个回执，待处理按原键复查至完成�
   const original = (pending.body as Decision).result
   assert.equal(original.status, 'pending')
   assert.ok(original.taskId)
-  assert.deepEqual(await listChanges(h, sc, p.id), [])
+  assert.deepEqual(await listChanges(h, metered, p.id), [])
   assert.ok((await p.decide({ ...image, generationMode: 'execute' })).status >= 400)
   const recovered = await complete(p, options)
   assert.equal(recovered.result.status, 'succeeded')
@@ -318,7 +331,7 @@ test('IC-010 异步生成丢失首个回执，待处理按原键复查至完成�
   assert.equal(recovered.result.artifacts?.length, 2)
   assert.deepEqual(await complete(p, options), recovered)
   assert.equal(generated().length, count + 1)
-  assert.equal((await listChanges(h, sc, p.id)).length, 1)
+  assert.equal((await listChanges(h, metered, p.id)).length, 1)
   assert.equal((await p.apply(recovered.change.id)).status, 200)
   const summary = await h.request(
     '/v1/workbench/workspaces/' + workspaceId + '/workbenches/ic/usage/summary',
@@ -346,3 +359,30 @@ test('IC-010 旧版未附新指纹的 Popost 变更只能按原回执回填单�
   const valid = await confirmChange(h, sc, canvasId, changeId)
   assert.equal(valid.status, 200, valid.text)
 })
+
+for (const generationMode of ['execute', 'draft']) {
+  test('IC-010 回填后只读别名查原单和草稿，撤掉原授权阻止旧查询 ' + generationMode, async () => {
+    const p = await proposal('generate_image', imageArgs, 'from-write-' + generationMode)
+    const receipt = await complete(p, { ...image, generationMode })
+    const applied = await p.apply(receipt.change.id)
+    assert.equal(applied.status, 200, applied.text)
+    const node = (await p.open()).document.nodes.at(-1)!
+    const count = generated().length
+    const item = receipt.result.artifacts?.at(-1)
+    const expected =
+      generationMode === 'execute'
+        ? {
+            status: 'succeeded',
+            taskId: receipt.result.taskId,
+            assetReference: { assetId: item?.assetId, versionId: item?.versionId },
+          }
+        : { status: 'idle' }
+    const read = await readApplied(fx, p.id, node.id, expected)
+    const revoke = await revokeGrant(h, sc, p.id, p.grant.id, {
+      body: { expectedRevision: p.grant.revision },
+    })
+    assert.equal(revoke.status, 200, revoke.text)
+    assert.equal((await read()).status, 403)
+    assert.equal(generated().length, count)
+  })
+}
