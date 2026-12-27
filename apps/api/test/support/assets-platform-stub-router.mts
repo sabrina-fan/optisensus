@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { handleRenewGrant } from './assets-platform-stub-grants.mts'
 import { handleAssetVersion } from './assets-platform-stub-assets.mts'
 import { handleCleanupRun } from './assets-platform-stub-cleanup.mts'
 import { handleCosGrant } from './assets-platform-stub-cos.mts'
@@ -30,8 +31,20 @@ export async function dispatchStubRequest(
     await handleWriteGrantsCollection(state, request, response, method)
     return
   }
-  if (await handleUploadItem(state, request, response, url.pathname, method)) return
-  if (await handleWriteItem(state, request, response, url.pathname, method)) return
-  if (await handleAssetVersion(state, request, response, url.pathname, method)) return
+  return dispatchItem(state, request, response, url.pathname, method)
+}
+
+async function dispatchItem(
+  state: StubState,
+  request: IncomingMessage,
+  response: ServerResponse,
+  pathname: string,
+  method: string,
+) {
+  const renewal = /^\/v1\/storage\/grants\/([^/]+)\/renew$/u.exec(pathname)
+  if (renewal) return handleRenewGrant(state, request, response, renewal[1]!)
+  if (await handleUploadItem(state, request, response, pathname, method)) return
+  if (await handleWriteItem(state, request, response, pathname, method)) return
+  if (await handleAssetVersion(state, request, response, pathname, method)) return
   sendError(response, 404, 'NOT_FOUND', '接口不存在')
 }

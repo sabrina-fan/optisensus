@@ -60,13 +60,11 @@ export type StubUpload = {
 
 export type StubWrite = {
   writeId: string
-  grantId: string
   scope: StorageScope
   status: 'pending' | 'completed'
   contentType: string
   maxBytes: number
   retentionClass: 'temp' | 'original' | 'result'
-  expiresAt: number
   bytes?: Buffer
   versionId?: string
 }
@@ -83,6 +81,8 @@ export type StubGrant =
   | {
       grantId: string
       kind: 'read'
+      hardExpiresAt: number
+      revoked?: boolean
       scope: StorageScope
       versionId: string
       purpose: 'preview' | 'transfer'
@@ -91,6 +91,8 @@ export type StubGrant =
   | {
       grantId: string
       kind: 'write'
+      hardExpiresAt: number
+      revoked?: boolean
       scope: StorageScope
       writeId: string
       expiresAt: number
@@ -161,6 +163,7 @@ type PausedHold = {
 export type FaultKind = 'upload' | 'hold' | 'release' | 'complete' | 'writeComplete' | 'cleanup' | 'read'
 
 export type StubState = {
+  deriveSources: Set<{ versionId: string; scope: StorageScope }>
   config: AssetsPlatformStubConfig
   partSizeBytes: number
   uploads: Map<string, StubUpload>
@@ -183,6 +186,8 @@ export type AssetsPlatformStub = {
   holdEvents: HoldEvent[]
   readGrants: ReadGrantObservation[]
   requestsFor(versionId: string): RequestObservation[]
+  enableDeriveGrants(versionId: string): () => void
+  revokeGrant(grantId: string): void
   failNext(kind: FaultKind, fault?: Partial<Fault>): void
   pauseNextHold(): PausedHold
   pauseNextRead(options?: { chunkSize?: number }): PausedRead

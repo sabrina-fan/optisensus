@@ -1,116 +1,21 @@
+import type { PlatformWriteGrant as WriteGrant } from '../src/asset-preview-write-platform.ts'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { test, type TestContext } from 'node:test'
-import { signServiceToken } from '../../../tools/dev/integration/jwt.mts'
-import { identityConfig, privatePem, publicKey } from './support/identity-http-fixtures.mts'
-import { startAssetsPlatformStub } from './support/assets-platform-stub.mts'
-import { simulatorContractGrant } from './support/mp-003-simulator-grants.mts'
+import { test } from 'node:test'
+import { isRecord } from './support/mp-003-simulator-shared.mts'
 import { PlatformMediaClient } from '../src/mp-003-client.ts'
-import { startMp003Simulator } from './support/mp-003-simulator.mts'
-import { syntheticVideo } from './support/jm-008-reference-http-media.mts'
-import { wavBytes } from './support/jm-013-segment-review-media.mts'
 import { audioM4a, clientFor, callerOf } from './support/mp003-v3-fixtures.mts'
 import { validateMediaOutputForRequest } from '../src/mp-003-contract.ts'
-
-const { context } = audioM4a
-const caller = callerOf(context.namespace)
-const source = syntheticVideo({ width: 480, height: 270, seconds: 2, color: 'blue', audioHz: 440 })
-const wav = wavBytes(440, 2)
-const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
-const probe = {
-  durationPts: 180000,
-  firstPts: 7200,
-  timeBaseNumerator: 1,
-  timeBaseDenominator: 90000,
-  width: 480,
-  height: 270,
-  hasAudio: true,
-  videoCodec: 'h264',
-}
-
-async function setup(t: TestContext) {
-  const config = {
-    ...identityConfig,
-    clientId: context.clientId,
-    tenantId: context.tenantId,
-    ownerNamespace: context.namespace,
-    environment: 'test',
-  }
-  const assets = await startAssetsPlatformStub({ ...config, publicKey })
-  t.after(() => assets.close())
-  const sim = await startMp003Simulator({ allowLoopbackHttpGrants: true })
-  t.after(() => sim.close())
-  const client = clientFor(sim, context.namespace, 3000)
-  const assetVersionId = assets.seedUnregisteredVersion({
-    ownerNamespace: context.namespace,
-    bytes: source,
-    contentType: 'video/mp4',
-    fileName: 'source.mp4',
-  })
-  sim.setProbe(assetVersionId, probe)
-  async function post(path: string, body: unknown) {
-    const { token } = signServiceToken({
-      ...config,
-      actorId: context.actorId,
-      scope: 'storage.read storage.write',
-      privateKeyPem: privatePem,
-    })
-    return fetch(assets.url + '/v1/storage/' + path, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(3000),
-      redirect: 'error',
-    })
-  }
-  return { client, sim, assetVersionId, post, ...storage(assets, assetVersionId, post) }
-}
-
-function storage(
-  assets: Awaited<ReturnType<typeof startAssetsPlatformStub>>,
-  assetVersionId: string,
-  post: (path: string, body: unknown) => Promise<Response>,
-) {
-  async function read(id: string) {
-    const res = await post('assets/' + id + '/read-grants', { purpose: 'transfer' })
-    assert.equal(res.status, 201)
-    return ((await res.json()) as { grant: { url: string; expiresAt: string } }).grant
-  }
-  async function grants(contentType: 'video/mp4' | 'audio/wav') {
-    const res = await post('write-grants', { contentType, maxBytes: 1000000, retentionClass: 'result' })
-    assert.equal(res.status, 201)
-    const {
-      grant: { url, expiresAt, writeId },
-    } = (await res.json()) as { grant: { url: string; expiresAt: string; writeId: string } }
-    const input = await read(assetVersionId)
-    const transfer = {
-      readGrants: [
-        {
-          role: 'source' as const,
-          url: input.url,
-          expiresAt: input.expiresAt,
-          objectVersion: assetVersionId,
-          byteSize: source.length,
-          sha256: digest(source),
-        },
-      ],
-      writeGrant: { url, expiresAt, maxBytes: 1000000, contentType },
-    }
-    return { transfer, writeId }
-  }
-  async function verify(writeId: string, bytes: Buffer) {
-    const res = await post('write-grants/' + writeId + '/complete', { sha256: digest(bytes) })
-    assert.equal(res.status, 201)
-    const { version } = (await res.json()) as { version: { versionId: string } }
-    assert.notEqual(version.versionId, assetVersionId)
-    const grant = await read(version.versionId)
-    const stored = await fetch(grant.url, { signal: AbortSignal.timeout(3000), redirect: 'error' })
-    assert.deepEqual(Buffer.from(await stored.arrayBuffer()), bytes)
-    assert.equal(assets.version(assetVersionId)?.sha256, digest(source))
-  }
-  return { grants, verify }
-}
-
+import {
+  context,
+  caller,
+  source,
+  wav,
+  digest,
+  probe,
+  setup,
+  video,
+  trimSetup,
+} from './support/mp-003-simulator-derive-fixtures.mts'
 test('IC-003 整轨 0.3.0 WAV 经 MP-002 真实回环写入、完成并读回预制产物', async (t) => {
   const { client, sim, assetVersionId, grants, verify } = await setup(t)
   const { transfer, writeId } = await grants('audio/wav')
@@ -129,28 +34,6 @@ test('IC-003 整轨 0.3.0 WAV 经 MP-002 真实回环写入、完成并读回预
   assert.deepEqual(validateMediaOutputForRequest(output, job), [])
   await verify(writeId, wav)
 })
-
-const video = syntheticVideo({ width: 480, height: 270, seconds: 0.5, color: 'blue', audioHz: 440 })
-
-async function trimSetup(t: TestContext, format: 'mp4' | 'wav' = 'mp4', hold = false) {
-  const env = await setup(t)
-  const { assetVersionId, sim } = env
-  const { transfer, writeId } = await env.grants(format === 'mp4' ? 'video/mp4' : 'audio/wav')
-  useContractUrls(transfer)
-  const output = { format, startMs: 1500, endMs: 2000 }
-  const bytes = format === 'mp4' ? video : wavBytes(440, 0.5)
-  sim.setDeriveFixture(assetVersionId, { output, bytes, hold })
-  const job = {
-    contractVersion: '0.3.2',
-    context,
-    assetVersionId,
-    idempotencyKey: 'cut-1',
-    operation: 'media.trim',
-    output,
-    transfer,
-  } as const
-  return { ...env, job, bytes, writeId }
-}
 
 for (const format of ['mp4', 'wav'] as const) {
   test('IC-003 0.3.2 以首点为零，恰至源尾 500ms，回执丢失后查原单 ' + format, async (t) => {
@@ -184,11 +67,6 @@ for (const format of ['mp4', 'wav'] as const) {
   })
 }
 
-function useContractUrls(transfer: { readGrants: { url: string }[]; writeGrant: { url: string } }) {
-  for (const grant of [...transfer.readGrants, transfer.writeGrant])
-    grant.url = simulatorContractGrant(grant.url)
-}
-
 test('IC-003 续签校验版本与来源，丢授权后按原执行写进新目标', async (t) => {
   const { sim, client, job, verify, grants, post, writeId } = await trimSetup(t, 'mp4', true)
   const result = await client.submitJob(job)
@@ -196,7 +74,7 @@ test('IC-003 续签校验版本与来源，丢授权后按原执行写进新目�
   const id = result.executionId
   sim.loseGrants(id)
   const next = await grants('video/mp4')
-  useContractUrls(next.transfer)
+  assert.equal(new URL(next.transfer.writeGrant.url).protocol, 'https:')
   const renewal = { contractVersion: job.contractVersion, transfer: next.transfer, context }
   const wrongVersion = await client.renewExecutionV3(
     id,
@@ -339,4 +217,173 @@ test('IC-003 499ms 不提交，派生授权无法识别时禁止受理和查单'
     (await unknown.lookupJob({ contractVersion, idempotencyKey, operation, context })).kind,
     'found',
   )
+})
+
+const target = { maxBytes: 1000000, contentType: 'video/mp4', retentionClass: 'result' }
+const renewPath = (grantId: string) => 'grants/' + encodeURIComponent(grantId) + '/renew'
+
+async function grantOf(response: Response, status = 200) {
+  assert.equal(response.status, status)
+  return ((await response.json()) as { grant: WriteGrant }).grant
+}
+
+async function denied(response: Response, status: number, code: string) {
+  assert.equal(response.status, status)
+  const body = (await response.json()) as { code: string }
+  assert.equal(body.code, code)
+  assert.equal('grant' in body, false)
+}
+
+test('MP-002 写授权须按原归属续签，拒绝改参、跨域和无权限', async (t) => {
+  const { post } = await setup(t)
+  const old = await grantOf(await post('write-grants', target), 201)
+  const path = renewPath(old.grantId)
+  const next = await grantOf(await post(path, {}))
+  assert.notEqual(old.grantId, next.grantId)
+  assert.equal(next.writeId, old.writeId)
+  assert.equal(new URL(next.url).protocol, 'http:')
+  await denied(await post(path, { writeId: 'other' }), 400, 'INVALID_INPUT')
+  await denied(await post(path, { maxBytes: 123 }), 400, 'INVALID_INPUT')
+  await denied(await post(path, {}, { ownerNamespace: 'other' }), 403, 'RESOURCE_ACCESS_DENIED')
+  await denied(await post(renewPath('missing'), {}), 403, 'RESOURCE_ACCESS_DENIED')
+  await denied(await post(path, {}, { scope: 'storage.read' }), 403, 'SERVICE_SCOPE_FORBIDDEN')
+})
+
+test('IC-003 短授权过期后续签原写目标，原执行完成并回读，终态拒绝再签', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const {
+    client,
+    sim,
+    job,
+    post,
+    read,
+    assetVersionId,
+    writeId,
+    verify,
+    grantId: original,
+  } = await trimSetup(t, 'mp4', true)
+  const accepted = await client.submitJob(job)
+  assert.equal(accepted.kind, 'accepted')
+  const id = accepted.executionId
+  t.mock.timers.tick(31000)
+  assert.equal((await sim.completeUploaded(id)).status, 'queued')
+  const grant = await grantOf(await post(renewPath(original), {}))
+  assert.notEqual(grant.grantId, original)
+  assert.equal(grant.writeId, writeId)
+  assert.equal(grant.maxBytes, target.maxBytes)
+  assert.equal(grant.contentType, target.contentType)
+  assert.equal(grant.method, 'PUT')
+  assert.equal(new URL(grant.url).protocol, 'https:')
+  const input = await read(assetVersionId)
+  const transfer = {
+    readGrants: [{ ...job.transfer.readGrants[0]!, url: input.url, expiresAt: input.expiresAt }],
+    writeGrant: { ...job.transfer.writeGrant, url: grant.url, expiresAt: grant.expiresAt },
+  }
+  const renewed = await client.renewExecutionV3(
+    id,
+    { contractVersion: job.contractVersion, transfer, context },
+    caller,
+    context.tenantId,
+  )
+  assert.equal(renewed.kind, 'renewed')
+  assert.equal((await sim.completeUploaded(id)).status, 'succeeded')
+  await verify(writeId, video)
+  await denied(await post(renewPath(grant.grantId), {}), 409, 'WRITE_NOT_OPEN')
+  assert.equal(sim.submissionsFor(job.idempotencyKey).length, 1)
+})
+
+test('MP-002 续签链不能滑动延长首次授权的 60 秒上限', async (t) => {
+  const start = Date.now()
+  t.mock.timers.enable({ apis: ['Date'], now: start })
+  const { post } = await setup(t)
+  const old = await grantOf(await post('write-grants', target), 201)
+  t.mock.timers.tick(45000)
+  await denied(
+    await fetch(old.url, { method: 'PUT', signal: AbortSignal.timeout(3000) }),
+    403,
+    'GRANT_EXPIRED',
+  )
+  const next = await grantOf(await post(renewPath(old.grantId), {}))
+  assert.equal(Date.parse(next.expiresAt), start + 60000)
+  t.mock.timers.tick(15000)
+  await denied(await post(renewPath(next.grantId), {}), 403, 'GRANT_EXPIRED')
+  await denied(await post(renewPath(old.grantId), {}), 403, 'GRANT_EXPIRED')
+})
+
+async function readGrantOf(response: Response) {
+  const body: unknown = await response.json()
+  assert.ok(isRecord(body) && isRecord(body.grant))
+  const { url, grantId, versionId, purpose, method } = body.grant
+  assert.ok(typeof url === 'string' && typeof grantId === 'string')
+  return { url, grantId, versionId, purpose, method }
+}
+
+test('MP-002 派生 HTTPS 仅限当前桩与选中源，预览、上传和退出后仍用 HTTP', async (t) => {
+  const { assets, assetVersionId, post, read } = await setup(t)
+  const isolated = await setup(t)
+  const protocol = ({ url }: { url: string }) => new URL(url).protocol
+  const restore = assets.enableDeriveGrants(assetVersionId)
+  try {
+    assert.equal(protocol(await read(assetVersionId)), 'https:')
+    assert.equal(protocol(await isolated.read(isolated.assetVersionId)), 'http:')
+    const preview = await post('assets/' + assetVersionId + '/read-grants', { purpose: 'preview' })
+    assert.equal(protocol(await readGrantOf(preview)), 'http:')
+    const other = assets.seedUnregisteredVersion({
+      ownerNamespace: context.namespace,
+      contentType: 'audio/wav',
+      fileName: 'test.wav',
+      bytes: wav,
+    })
+    assert.equal(protocol(await read(other)), 'http:')
+    const temp = await grantOf(await post('write-grants', { ...target, retentionClass: 'temp' }), 201)
+    assert.equal(protocol(temp), 'http:')
+    const foreign = await grantOf(await post('write-grants', target, { ownerNamespace: 'other' }), 201)
+    assert.equal(protocol(foreign), 'http:')
+    const created = await post('uploads', { fileName: 'video.mp4', contentType: 'video/mp4', byteSize: 123 })
+    const body: unknown = await created.json()
+    assert.ok(isRecord(body) && isRecord(body.upload) && isRecord(body.upload.uploadGrant))
+    const { url } = body.upload.uploadGrant
+    assert.ok(typeof url === 'string')
+    assert.equal(protocol({ url }), 'http:')
+    const id = new URL(url).pathname.split('/').at(-1)!
+    await denied(await post(renewPath(id), {}), 400, 'INVALID_INPUT')
+  } finally {
+    restore()
+  }
+  assert.equal(protocol(await read(assetVersionId)), 'http:')
+  assert.equal(protocol(await grantOf(await post('write-grants', target), 201)), 'http:')
+})
+
+test('MP-002 已撤销的写授权不得继续使用和续签，其他有效签名保留', async (t) => {
+  const { assets, post } = await setup(t)
+  const first = await grantOf(await post('write-grants', target), 201)
+  const next = await grantOf(await post(renewPath(first.grantId), {}))
+  const put = (grant: WriteGrant) =>
+    fetch(grant.url, {
+      method: 'PUT',
+      headers: { 'content-type': target.contentType },
+      body: new Uint8Array(video),
+      signal: AbortSignal.timeout(3000),
+      redirect: 'error',
+    })
+  assert.equal((await put(first)).status, 200)
+  assets.revokeGrant(first.grantId)
+  await denied(await put(first), 403, 'GRANT_INVALID')
+  await denied(await post(renewPath(first.grantId), {}), 403, 'GRANT_INVALID')
+  assert.equal((await put(next)).status, 200)
+})
+
+test('MP-002 读取授权续签绑定源版本和用途，失效资源拒绝', async (t) => {
+  const { post, assets, assetVersionId } = await setup(t)
+  const read = await post('assets/' + assetVersionId + '/read-grants', { purpose: 'transfer' })
+  const old = await readGrantOf(read)
+  const renewed = await post(renewPath(old.grantId), {})
+  assert.equal(renewed.status, 200)
+  const next = await readGrantOf(renewed)
+  assert.notEqual(next.grantId, old.grantId)
+  assert.equal(next.versionId, assetVersionId)
+  assert.equal(next.purpose, 'transfer')
+  assert.equal(next.method, 'GET')
+  assert.ok(assets.markPendingDelete(assetVersionId))
+  await denied(await post(renewPath(next.grantId), {}), 409, 'ASSET_VERSION_UNAVAILABLE')
 })

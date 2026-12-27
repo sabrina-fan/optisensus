@@ -1,4 +1,6 @@
+import type { CanvasErrorCode } from './canvas/index.js'
 import { parsePreflightBody } from './imports/index.ts'
+import { trimInterval } from './mp-003-validation-common.ts'
 
 type RecordValue = Record<string, unknown>
 
@@ -174,4 +176,55 @@ export function parseMediaPreviewQuery(
   )
     return { ok: false, tampered: false }
   return { ok: true, value: { version: Number(version), nodeId } }
+}
+
+type DeriveBase = { expectedVersion: number; sourceNodeId: string; requestId: string }
+export type CanvasDeriveRequest = DeriveBase &
+  (
+    | { operation: 'audio-extract' }
+    | { operation: 'video-trim' | 'audio-trim'; startMs: number; endMs: number }
+  )
+
+const requestUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
+
+function deriveBase(record: RecordValue): DeriveBase | undefined {
+  const { expectedVersion, sourceNodeId, requestId } = record
+  if (typeof expectedVersion !== 'number' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
+    return
+  if (typeof sourceNodeId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/u.test(sourceNodeId)) return
+  if (typeof requestId !== 'string' || !requestUuid.test(requestId)) return
+  return { expectedVersion, sourceNodeId, requestId }
+}
+
+export function parseCanvasDeriveBody(body: unknown): CanvasParseResult<CanvasDeriveRequest> {
+  const parsed = allowedRecord(body, [
+    'expectedVersion',
+    'sourceNodeId',
+    'requestId',
+    'operation',
+    'startMs',
+    'endMs',
+  ])
+  if (!parsed.ok) return parsed
+  const invalid = { ok: false, tampered: false } as const
+  const base = deriveBase(parsed.value)
+  if (!base) return invalid
+  const { operation, startMs, endMs } = parsed.value
+  if (operation === 'audio-extract') {
+    if (['startMs', 'endMs'].some((key) => Object.hasOwn(parsed.value, key))) return invalid
+    return { ok: true, value: { ...base, operation } }
+  }
+  if (operation !== 'video-trim' && operation !== 'audio-trim') return invalid
+  const interval = trimInterval(startMs, endMs)
+  if (!interval) return invalid
+  return { ok: true, value: { ...base, operation, ...interval } }
+}
+
+export const canvasFailureByCode: Readonly<Record<CanvasErrorCode, { status: number; message: string }>> = {
+  INVALID_CANVAS_INPUT: { status: 400, message: '请求参数不合法' },
+  CANVAS_WORKBENCH_FORBIDDEN: { status: 403, message: '画布仅属于 IC 工作台' },
+  INVALID_CANVAS_DOCUMENT: { status: 400, message: '画布文档不合法' },
+  INVALID_CANVAS_PACKAGE: { status: 400, message: '画布包不合法' },
+  CANVAS_PROJECT_NOT_FOUND: { status: 404, message: '画布项目不存在或无权访问' },
+  CANVAS_VERSION_CONFLICT: { status: 412, message: '画布项目版本已变化' },
 }

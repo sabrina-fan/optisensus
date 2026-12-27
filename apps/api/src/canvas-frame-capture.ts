@@ -206,6 +206,7 @@ async function prepareFrameCapture(input: CaptureInput): Promise<CapturePreparat
   const request = parseFrameCaptureRequest(input.body)
   const canvas = await openFrameCanvas(input, request)
   const source = await resolveFrameSource({
+    canvasId: canvas.id,
     document: canvas.document,
     sourceNodeId: request.sourceNodeId,
     assetStore: input.assetStore,

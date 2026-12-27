@@ -29,8 +29,3 @@ export function localGrant(raw: string) {
     throw new Error('SIMULATED_GRANT_INVALID')
   return raw.replace(/^https:/u, 'http:')
 }
-
-// The formal trim client accepts only HTTPS. Only the test storage stub is mapped back to HTTP.
-export function simulatorContractGrant(raw: string) {
-  return localGrant(raw).replace(/^http:/u, 'https:')
-}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
+import { assertFrameRevocation } from './support/canvas-frame-revocation.mts'
 import type { CanvasDocument } from '../src/canvas/index.ts'
 import type { PermissionContext } from './support/permissions-http-flow.mts'
 import type { ApiResponse } from './support/identity-http-client.mts'
@@ -407,4 +408,11 @@ test('预览时间经 SH-002-P 代理映射到原片时间后取帧', async () =
   assert.equal(frame.previewMapped, true)
   assert.equal(frame.timeSeconds, 0.75)
   assert.equal(frame.sha256, createHash('sha256').update(bytes).digest('hex'))
+})
+
+test('IC-003 持有 PNG 期间撤权拒绝保存并清理引用，不影响并发取帧的合法用户', { timeout: 30000 }, async () => {
+  await assertFrameRevocation(env, ctx, async (label) => {
+    const { group, asset } = await newScenario(label)
+    return { group, document: frameDocument(asset), bytes: setFrameBytes(asset, 18) }
+  })
 })

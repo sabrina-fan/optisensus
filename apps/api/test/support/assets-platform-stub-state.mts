@@ -15,6 +15,7 @@ import type {
 export function createStubState(config: AssetsPlatformStubConfig): StubState {
   return {
     config,
+    deriveSources: new Set(),
     partSizeBytes: config.partSizeBytes ?? 8,
     uploads: new Map(),
     versions: new Map(),
@@ -178,6 +179,15 @@ export function verifyToken(
 
 export function sameScope(left: StorageScope, right: StorageScope): boolean {
   return left.ownerNamespace === right.ownerNamespace
+}
+
+export function sameGrantScope(left: StorageScope, right: StorageScope): boolean {
+  return (
+    sameScope(left, right) &&
+    left.clientId === right.clientId &&
+    left.tenantId === right.tenantId &&
+    left.environment === right.environment
+  )
 }
 
 export function findVersion(state: StubState, scope: StorageScope, versionId: string): StubVersion | null {

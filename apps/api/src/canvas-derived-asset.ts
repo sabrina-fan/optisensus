@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { accessFail } from './access-policy.ts'
+import { AccessError, accessFail } from './access-policy.ts'
 import type { AssetStore } from './asset-store.ts'
 import type { ImportNewAssetInput } from './asset-store-import.ts'
 import { normalizedContentType } from './asset-views.ts'
 import { CanvasError, type CanvasDocument, type CanvasNode, type CanvasProject } from './canvas/index.ts'
+import { resolveCanvasMediaSource } from './canvas-frame-request.ts'
 import type { CanvasStore } from './canvas-store.ts'
 import type { PlatformAssetsClient, PlatformVersion } from './platform-assets.client.ts'
 import type { AuthorizedWorkbenchScope } from './workbench-access.service.ts'
@@ -86,43 +87,68 @@ async function validateOutput(input: CanvasDerivedAssetInput, node: CanvasNode) 
   if (!sameVersion(actual, version)) return unavailable()
 }
 
-function sourceReference(source: CanvasNode) {
-  const ref = source.metadata.assetReference
-  if (!ref || typeof ref !== 'object' || Array.isArray(ref) || typeof ref.assetId !== 'string')
-    return unavailable()
-  return { ref, assetId: ref.assetId }
+function sourceKind(node: CanvasNode) {
+  switch (node.metadata.derivedKind) {
+    case 'video-frame':
+      if (node.type === 'image') return 'video'
+      break
+    case 'video-trim':
+      if (node.type === 'video') return 'video'
+      break
+    case 'audio-extract':
+      if (node.type === 'audio') return 'video'
+      break
+    case 'audio-trim':
+      if (node.type === 'audio') return 'audio'
+  }
+  return unavailable()
 }
 
-async function verifySource(input: CanvasDerivedAssetInput, source: CanvasNode) {
-  const { ref, assetId } = sourceReference(source)
+async function verifySource(input: CanvasDerivedAssetInput, document: CanvasDocument, node: CanvasNode) {
   const { workspaceId, ownerNamespace } = input.scope
-  const asset = await input.assetStore.assetById(assetId, workspaceId, ownerNamespace)
-  if (!asset || asset.status !== 'active') return unavailable()
-  const links = await input.assetStore.versionLinksForAsset(asset.id, workspaceId, ownerNamespace)
-  const id = ref.versionId ?? ref.versionLinkId ?? asset.currentVersionLinkId
-  const link = links.find((item) => item.platformVersionId === id || item.id === id)
-  if (!link || link.assetId !== asset.id) return unavailable()
-  if (ref.versionLinkId !== undefined && ref.versionLinkId !== link.id) return unavailable()
-  const references = await input.assetStore.referencesForAsset(asset.id, workspaceId, ownerNamespace)
-  const active = references.some(
-    (r) =>
-      r.state === 'active' &&
-      r.versionLinkId === link.id &&
-      r.platformVersionId === link.platformVersionId &&
-      (ref.referenceId === undefined ? r.projectId === input.canvasId : r.id === ref.referenceId),
-  )
-  if (!active) return unavailable()
-  return ref
+  const sourceNodeId = node.metadata.sourceNodeId
+  if (typeof sourceNodeId !== 'string') return unavailable()
+  // 读源与持有完成后的写回按同一规则复核，旧归档只认当前画布唯一的活动引用。
+  try {
+    const { link, referenceId, sourceNode } = await resolveCanvasMediaSource(
+      {
+        document,
+        sourceNodeId,
+        canvasId: input.canvasId,
+        assetStore: input.assetStore,
+        workspaceId,
+        ownerNamespace,
+      },
+      sourceKind(node),
+    )
+    if (
+      !referenceId ||
+      node.metadata.sourceAssetVersionId !== link.platformVersionId ||
+      node.metadata.sourceSha256 !== link.sha256
+    )
+      return unavailable()
+    return (
+      sourceNode.metadata.assetReference ?? {
+        assetId: link.assetId,
+        referenceId,
+        versionId: link.platformVersionId,
+        versionLinkId: link.id,
+      }
+    )
+  } catch (error) {
+    if (error instanceof AccessError && error.code === 'CANVAS_FRAME_SOURCE_INVALID') return unavailable()
+    throw error
+  }
 }
 
-async function currentSource(input: CanvasDerivedAssetInput, node: CanvasNode) {
+async function sourceDocument(input: CanvasDerivedAssetInput, node: CanvasNode) {
   const { canvasId, expectedVersion, store } = input
   const canvas = await store.open({ scope: canvasScope(input), projectId: canvasId })
   if (canvas.version !== expectedVersion) return conflict()
   const source = canvas.document.nodes.find((entry) => entry.id === node.metadata.sourceNodeId)
   if (!source || source.metadata.storageKey !== node.metadata.sourceStorageKey) return unavailable()
   assertAppend(input.document, canvas.document, source, node)
-  return source
+  return canvas.document
 }
 
 function assertAppend(
@@ -211,15 +237,16 @@ export async function saveCanvasDerivedAsset(input: CanvasDerivedAssetInput): Pr
   const node = document.nodes.at(-1)
   if (!node || node.id !== input.nodeId) return unavailable()
   await checkAccess(input)
-  const source = await currentSource(input, node)
+  const original = await sourceDocument(input, node)
   await validateOutput(input, node)
   const asset = registration(input, node)
   const ref = asset.references[0]!
+  await checkAccess(input)
   await reserve(assetStore, asset)
   try {
     await input.platform.acquireHold(callerOf(input), asset.platformVersionId, ref.holderId)
+    const sourceAssetReference = await verifySource(input, original, node)
     await checkAccess(input)
-    const sourceAssetReference = await verifySource(input, source)
     const active = await assetStore.activatePendingReference({
       workspaceId: asset.workspaceId,
       ownerNamespace: asset.ownerNamespace,
@@ -241,6 +268,7 @@ export async function saveCanvasDerivedAsset(input: CanvasDerivedAssetInput): Pr
     }
     const derived = { ...node, metadata: { ...node.metadata, sourceAssetReference, assetReference } }
     const nodes = [...document.nodes.slice(0, -1), derived]
+    await checkAccess(input)
     return await input.store.saveDocument({
       scope: canvasScope(input),
       projectId: canvasId,

@@ -93,10 +93,12 @@ export function parseFrameCaptureRequest(body: unknown): CanvasFrameCaptureReque
   return { expectedVersion, sourceNodeId, frame }
 }
 
-function sourceNodeOf(document: CanvasDocument, sourceNodeId: string): CanvasNode {
+type SourceKind = 'audio' | 'video'
+
+function sourceNodeOf(document: CanvasDocument, sourceNodeId: string, kind: SourceKind): CanvasNode {
   const source = document.nodes.find((node) => node.id === sourceNodeId)
   if (!source) return sourceFailure(`来源节点不存在：${sourceNodeId}`)
-  if (source.type !== 'video') return sourceFailure('取帧仅支持视频来源节点')
+  if (source.type !== kind) return sourceFailure('来源节点类型与媒体操作不一致')
   return source
 }
 
@@ -117,13 +119,14 @@ function scoped(input: SourceRequest, row: { workspaceId: string; ownerNamespace
   return row.workspaceId === input.workspaceId && row.ownerNamespace === input.ownerNamespace
 }
 
-function sourceMediaOf(document: CanvasDocument, key: unknown) {
-  if (typeof key !== 'string' || !key) return sourceFailure('来源视频节点缺少媒体存储键')
+function sourceMediaOf(document: CanvasDocument, key: unknown, kind: SourceKind) {
+  if (typeof key !== 'string' || !key) return sourceFailure('来源节点缺少媒体存储键')
   const matches = document.media.filter((entry) => entry.storageKey === key)
   const media = matches[0]
   if (matches.length !== 1 || !media?.sha256 || media.bytes <= 0)
-    return sourceFailure('来源视频节点缺少唯一媒体摘要')
-  if (!normalizedContentType(media.mimeType).startsWith('video/')) return sourceFailure('来源媒体必须是视频')
+    return sourceFailure('来源节点缺少唯一媒体摘要')
+  if (!normalizedContentType(media.mimeType).startsWith(kind + '/'))
+    return sourceFailure('来源媒体与节点类型不一致')
   return media
 }
 
@@ -162,7 +165,7 @@ function activeReference(input: SourceRequest, ref: ReferenceRecord, link: Versi
 
 async function implicitBinding(input: SourceRequest, media: CanvasMediaSummary): Promise<Binding> {
   const { canvasId, workspaceId, ownerNamespace, assetStore } = input
-  if (!canvasId || !media.sha256) return sourceFailure('来源视频节点缺少素材引用，无法取帧')
+  if (!canvasId || !media.sha256) return sourceFailure('来源节点缺少素材引用')
   const links = await assetStore.versionLinksBySha256(media.sha256, workspaceId, ownerNamespace)
   let found: Binding | undefined
   for (const link of links) {
@@ -223,7 +226,7 @@ async function checkReference(input: SourceRequest, binding: Binding, id: unknow
   const refs = await assetStore.referencesForAsset(asset.id, workspaceId, ownerNamespace)
   const ref = refs.find((entry) => (id === undefined ? entry.projectId === canvasId : entry.id === id))
   if (!ref || !activeReference(input, ref, link))
-    return sourceFailure('素材引用不存在、已释放或与视频版本不一致')
+    return sourceFailure('素材引用不存在、已释放或与媒体版本不一致')
   // A workspace upload can be placed directly on a canvas before ZIP import.
   if (canvasId && ref.projectId !== canvasId && !(await directUpload(input, binding, ref.projectId)))
     return sourceFailure('素材引用不属于当前项目')
@@ -243,7 +246,7 @@ async function resolveBinding(
   const links = await input.assetStore.versionLinksForAsset(asset.id, input.workspaceId, input.ownerNamespace)
   const link = explicitLink(links, asset, reference)
   if (!link || !scoped(input, link) || !matchesMedia(link, media))
-    return sourceFailure('来源视频与素材版本不一致')
+    return sourceFailure('来源媒体与素材版本不一致')
   const referenceId = await checkReference(input, { asset, link }, reference.referenceId)
   return referenceId === undefined ? { asset, link } : { asset, link, referenceId }
 }
@@ -277,17 +280,22 @@ function checkKey(document: CanvasDocument, media: CanvasMediaSummary, binding: 
   }
 }
 
-export async function resolveFrameSource(input: SourceRequest): Promise<FrameSourceContext> {
-  const sourceNode = sourceNodeOf(input.document, input.sourceNodeId)
+export async function resolveCanvasMediaSource(input: SourceRequest, kind: SourceKind) {
+  const sourceNode = sourceNodeOf(input.document, input.sourceNodeId, kind)
   const meta = sourceNode.metadata
-  const media = sourceMediaOf(input.document, meta.storageKey)
+  const media = sourceMediaOf(input.document, meta.storageKey, kind)
   const binding = await resolveBinding(input, media, meta.assetReference)
   checkKey(input.document, media, binding)
-  if (meta.derivedKind === 'video-trim') {
-    const original = sourceMediaOf(input.document, meta.sourceStorageKey ?? meta.originalStorageKey)
+  if (meta.derivedKind === 'video-trim' || meta.derivedKind === 'audio-trim') {
+    const original = sourceMediaOf(input.document, meta.sourceStorageKey ?? meta.originalStorageKey, kind)
     if (original === media) return sourceFailure('裁剪结果不能复用来源存储键')
     const source = await resolveBinding(input, original, meta.sourceAssetReference)
     checkKey(input.document, original, source)
   }
-  return { sourceNode, media, asset: binding.asset, link: binding.link }
+  return { sourceNode, media, ...binding }
+}
+
+export async function resolveFrameSource(input: SourceRequest): Promise<FrameSourceContext> {
+  const { sourceNode, media, asset, link } = await resolveCanvasMediaSource(input, 'video')
+  return { sourceNode, media, asset, link }
 }

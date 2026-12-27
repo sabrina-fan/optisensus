@@ -1,5 +1,5 @@
-import { accessFail } from './access-policy.js'
-import { MP002_PATHS } from './mp-002-contract.js'
+import { accessFail } from './access-policy.ts'
+import { MP002_PATHS } from './mp-002-contract.ts'
 import type { PlatformCaller, PlatformVersion } from './platform-assets.client.js'
 
 type RecordValue = Record<string, unknown>
@@ -113,4 +113,43 @@ function parseVersion(value: unknown): PlatformVersion | undefined {
     retentionUntil: text(entry.retentionUntil),
   }
   return defined(fields) ? fields : undefined
+}
+
+export type WriteGrantIdentity = Pick<PlatformWriteGrant, 'writeId' | 'grantId' | 'maxBytes' | 'contentType'>
+
+function writeUrlMatches(grant: PlatformWriteGrant) {
+  if (!URL.canParse(grant.url)) return false
+  const url = new URL(grant.url)
+  const loopback = url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+  if (url.protocol !== 'https:' && !loopback) return false
+  if (url.username || url.password || url.hash) return false
+  return url.pathname === MP002_PATHS.cosGrant(grant.grantId)
+}
+
+export function verifyWriteTarget(
+  grant: PlatformWriteGrant,
+  expected: Pick<WriteGrantIdentity, 'contentType' | 'maxBytes'>,
+) {
+  if (
+    !writeUrlMatches(grant) ||
+    !(Date.parse(grant.expiresAt) > Date.now()) ||
+    grant.maxBytes !== expected.maxBytes ||
+    grant.contentType !== expected.contentType
+  ) {
+    accessFail('PLATFORM_RESPONSE_INVALID', '中台写入授权不匹配', 502, 'write_target_mismatch')
+  }
+}
+
+export async function renewPlatformWriteGrant(
+  platform: WriteGrantRequester,
+  caller: PlatformCaller,
+  previous: WriteGrantIdentity,
+): Promise<PlatformWriteGrant> {
+  const payload = await platform.request('POST', MP002_PATHS.renewGrant(previous.grantId), caller, {})
+  const grant = parseWriteGrant({ writeId: previous.writeId, grant: payload.grant })
+  if (!grant || grant.grantId === previous.grantId) {
+    accessFail('PLATFORM_RESPONSE_INVALID', '中台续签授权不匹配', 502, 'write_renewal_mismatch')
+  }
+  verifyWriteTarget(grant, previous)
+  return grant
 }

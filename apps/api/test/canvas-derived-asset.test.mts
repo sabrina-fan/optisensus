@@ -103,6 +103,22 @@ test('IC-003 取帧后立即重开、预览、导出与重导，无需另行上�
   assert.equal(reopened.document.nodes.length, 2)
   assert.equal(reopened.document.edges.length, 1)
   assert.equal(reopened.document.media[1]?.sha256, saved.document.media[1]?.sha256)
+  const reimported = reopened.document.nodes[1]!
+  assert.deepEqual(
+    reimported.metadata.sourceAssetReference,
+    reopened.document.nodes[0]!.metadata.assetReference,
+  )
+  const again = await fresh.client.request(
+    canvasPath(group, reopened.id) +
+      '/media/preview?version=' +
+      reopened.version +
+      '&nodeId=' +
+      reimported.id,
+    { cookie, headers: { Range: 'bytes=12-30' } },
+  )
+  assert.equal(again.status, 206)
+  assert.deepEqual(again.bytes, png.subarray(12, 31))
+  assert.equal(env.platform.readGrants.at(-1)?.versionId, version)
   const ref = node.metadata.assetReference
   assert.ok(isRecord(ref))
   assert.equal(ref.versionId, version)
@@ -253,4 +269,35 @@ test('IC-003 并发相同节点仅一方持有，重复内容按实际版本登�
     assert.equal(ref?.platformVersionId, version)
     assert.ok(env.platform.isHeld(link.platformVersionId, 'canvas-frame:' + saved.id + ':' + node.id))
   }
+})
+
+test('IC-003 旧版无显式引用的视频只从当前画布持有的版本取帧', async (t) => {
+  const env = await startApiHttpTestEnvironment({ batch: 'canvasframe', label: '旧版取帧', media: true })
+  t.after(() => env.stop())
+  const { ctx, group, original, sourceRef, cookie } = await scenario(env, 'legacy')
+  const document = structuredClone(original.document)
+  delete document.nodes[0]!.metadata.assetReference
+  const plain = await createCanvas(ctx, group, { name: '旧版', document })
+  const capture = (id: string, expectedVersion: number) =>
+    ctx.client.request(canvasPath(group, id) + '/media/frame', {
+      cookie,
+      method: 'POST',
+      body: { expectedVersion, sourceNodeId: 'video', frame: 'current', currentTime: 0.75 },
+    })
+  assert.equal((await capture(plain.id, plain.version)).status, 422)
+  const zip = await exportArchive(ctx, group, plain.id)
+  const imported = await importArchive(ctx, group, zip.bytes)
+  const before = await openCanvas(ctx, group, imported.canvases[0]!.id)
+  assert.equal(before.document.nodes[0]!.metadata.assetReference, undefined)
+  assert.equal((await capture(before.id, before.version)).status, 200)
+  const saved = await openCanvas(ctx, group, before.id)
+  assert.deepEqual(saved.document.nodes[0], before.document.nodes[0])
+  const meta = saved.document.nodes[1]!.metadata
+  const origin = meta.sourceAssetReference
+  assert.ok(isRecord(origin))
+  assert.equal(origin.versionId, sourceRef.versionId)
+  assert.notEqual(origin.referenceId, sourceRef.referenceId)
+  assert.ok(isRecord(meta.assetReference))
+  assert.equal(meta.assetReference.versionId, meta.derivedAssetVersionId)
+  assert.notEqual(meta.assetReference.versionId, origin.versionId)
 })
