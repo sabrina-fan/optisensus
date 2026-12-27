@@ -22,6 +22,7 @@ import {
   type SandboxContext,
 } from './reference-media-core.js'
 
+export const PORTRAIT_VERSION = 'head-motion-face-v1'
 const PERSON_SOURCE_VERSION = 'head-motion-v2-min-pixels'
 const PRODUCT_VIDEO_VERSION = 'video-crop-v1'
 
@@ -179,7 +180,7 @@ async function renderPersonVideo(input: {
     width: output.width,
     height: output.height,
     audio: false,
-    version: request.autoPortrait ? 'head-motion-face-v1' : videoOutputVersion('person'),
+    version: request.autoPortrait ? PORTRAIT_VERSION : videoOutputVersion('person'),
     crop: region,
     trim,
   })

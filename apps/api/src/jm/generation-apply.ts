@@ -1,3 +1,4 @@
+import { syncPortraitHold } from './generation-portrait.ts'
 import { randomUUID } from 'node:crypto'
 import {
   artifactFileName,
@@ -369,7 +370,7 @@ export async function applyInvocationResult(input: {
     const record = recordOfAttempt(state, attemptId)
     if (!record) throw new JmError('JM_GENERATION_NOT_FOUND', '未找到对应的生成记录')
     if (!isGenerationActive(record.status)) return { record }
-    return applyInvocationStatus({
+    const result = await applyInvocationStatus({
       deps,
       context,
       task,
@@ -382,6 +383,9 @@ export async function applyInvocationResult(input: {
       now,
       nowIso,
     })
+    if (!isGenerationActive(result.record.status))
+      await syncPortraitHold(deps, context, result.record, taskId)
+    return result
   })
   if (applied.record.budgetIntent !== null) {
     await processRecordBudgetIntent({ deps, context, taskId, attemptId })

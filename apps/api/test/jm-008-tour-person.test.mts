@@ -1,3 +1,4 @@
+import { encode, illustration } from './support/jm-008-synthetic-portrait.mts'
 import assert from 'node:assert/strict'
 import { before, after, test, type TestContext } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
@@ -7,6 +8,9 @@ import {
   extractTourWardrobe,
   generationOf,
   getGeneration,
+  GENERATION_ASYNC_PROFILE,
+  overridePrompt,
+  stopGeneration,
   invocationSubmitBodies,
   readBudget,
   refreshGeneration,
@@ -50,7 +54,13 @@ function checkGateway(t: TestContext, base: GenerationBase, attempt: GenerationA
 
 let env: ApiHttpTestEnvironment
 before(async () => {
-  env = await startApiHttpTestEnvironment({ batch: 'jm', label: '带看人物版本', media: true, models: true })
+  env = await startApiHttpTestEnvironment({
+    batch: 'jm',
+    partSizeBytes: 65536,
+    label: '带看人物版本',
+    media: true,
+    models: true,
+  })
 })
 after(async () => env?.stop())
 
@@ -132,12 +142,23 @@ test('带看人物自动取景失败、替换未确认及移除均不新增用�
   assert.equal(submitOperations(base), 1)
 })
 
-test('未绑定独立人物的带看任务沿用授权素材库，丢回执后刷新不再次提交', async (t) => {
+test('直接库带看自动裁切人物，丢回执后刷新不再次提交', async (t) => {
   const base = await tourBase(env, 'jm-tour-person-library', { outfits: tourOutfits() })
   base.models.loseNextResponseAfterCommit()
   const attempt = attemptOfAttempt(await submitCurrent(base, 1, 'tour-person-lib'))
   checkGateway(t, base, attempt)
-  assert.equal(attempt.references[0]!.digest, base.task.media.person!.sha256)
+  const portrait = attempt.references[0]!
+  assert.notEqual(portrait.digest, base.task.media.person!.sha256)
+  assert.equal(base.platform.version(portrait.platformVersionId)?.sha256, portrait.digest)
+  assert.equal(base.platform.version(portrait.sourceVersionId!)?.sha256, base.task.media.person!.sha256)
+  assert.equal(portrait.cropVersion, 'head-motion-face-v1')
+  assert.notEqual(portrait.platformVersionId, portrait.sourceVersionId)
+  const reads = base.platform.readGrants.length
+  const holds = base.platform.holdEvents.length
+  const replay = attemptOfAttempt(await submitCurrent(base, 1, 'tour-person-lib'))
+  assert.deepEqual(replay.references, attempt.references)
+  assert.equal(base.platform.readGrants.length, reads)
+  assert.equal(base.platform.holdEvents.length, holds)
   const refreshed = attemptOfAttempt(await refreshGeneration(base, { attemptId: attempt.attemptId }))
   assert.equal(refreshed.status, 'succeeded')
   assert.equal(refreshed.attemptId, attempt.attemptId)
@@ -146,5 +167,83 @@ test('未绑定独立人物的带看任务沿用授权素材库，丢回执后�
     (await readBudget(base)).requests.map((request) => request.status),
     ['settled'],
   )
+  assert.equal(submitOperations(base), 1)
+})
+
+for (const faces of [[], [158, 482]]) {
+  test('直接库带看人物无法识别时拒绝生成且零预留，合成人脸数 ' + faces.length, async () => {
+    const base = await tourBase(env, 'tour-faces-' + faces.length, { person: encode(illustration(faces)) })
+    const before = await readBudget(base)
+    const holds = base.platform.holdEvents.length
+    await assertSubmitBlocked(base, 1, 'tour-invalid-face', 422, 'JM_REFERENCE_INVALID')
+    assert.equal(submitOperations(base), 0)
+    assert.deepEqual(await readBudget(base), before)
+    assert.equal(base.platform.holdEvents.length, holds)
+    assert.deepEqual(generationOf(await getGeneration(base)).attempts, [])
+  })
+}
+
+test('带看同键并发仅取景、预留和提交一次，在途持有直至取消', async () => {
+  const base = await tourBase(env, 'tour-portrait-async', { profileKey: GENERATION_ASYNC_PROFILE })
+  await overridePrompt(base, 1, '合成带看首段')
+  const send = () => submitCurrent(base, 1, 'tour-portrait-async')
+  const results = (await Promise.all([send(), send()])).map((response) => attemptOfAttempt(response))
+  const pending = results.find((result) => result.status === 'pending')
+  assert.ok(pending?.invocationId)
+  assert.equal(results[0]!.attemptId, results[1]!.attemptId)
+  const portrait = pending.references[0]!
+  assert.ok(portrait.sourceVersionId)
+  assert.equal(base.platform.readGrants.filter((g) => g.versionId === portrait.sourceVersionId).length, 1)
+  const holder = 'jm-portrait:' + pending.attemptId
+  assert.ok(base.platform.isHeld(portrait.platformVersionId, holder))
+  assert.deepEqual(
+    (await readBudget(base)).requests.map((r) => r.status),
+    ['reserved'],
+  )
+  const invocation = base.models.invocation(base.group.namespace, pending.invocationId)
+  assert.ok(invocation)
+  base.models.setUsageOverride(invocation.usageId, { state: 'released' })
+  assert.equal(attemptOfAttempt(await stopGeneration(base, {})).status, 'cancelled')
+  assert.equal(base.platform.isHeld(portrait.platformVersionId, holder), false)
+  assert.equal(submitOperations(base), 1)
+  assert.equal((await readBudget(base)).reserved_total, 0)
+})
+
+test('取景期间撤销素材库授权，禁止预留、送单和遗留持有', async () => {
+  const base = await tourBase(env, 'tour-portrait-revoke')
+  const gate = base.platform.pauseNextRead()
+  const before = await readBudget(base)
+  const pending = submitCurrent(base, 1, 'tour-portrait-revoke')
+  try {
+    await Promise.race([gate.started, pending.then(() => assert.fail('未读取人物'))])
+    assert.equal(
+      (await deleteLibrary(base.ctx, base.group, base.task.libraryId!, { confirmed: true })).status,
+      200,
+    )
+  } finally {
+    gate.release()
+  }
+  assertJmError(await pending, base.group, 409, 'JM_MATERIAL_UNAVAILABLE')
+  assert.equal(submitOperations(base), 0)
+  assert.deepEqual((await readBudget(base)).requests, before.requests)
+  for (const event of base.platform.holdEvents.filter((e) => e.holderId.startsWith('jm-portrait:'))) {
+    assert.equal(base.platform.isHeld(event.versionId, event.holderId), false)
+  }
+})
+
+test('自动人物持有失败不预留，同键重放不重做，显式新单复用已处理版本', async () => {
+  const base = await tourBase(env, 'tour-portrait-hold')
+  base.platform.failNext('hold')
+  await assertSubmitBlocked(base, 1, 'portrait-no-hold', 503, 'PLATFORM_UNAVAILABLE')
+  const failed = attemptOfAttempt(await submitCurrent(base, 1, 'portrait-no-hold'))
+  assert.equal(failed.status, 'failed')
+  assert.deepEqual((await readBudget(base)).requests, [])
+  assert.equal(submitOperations(base), 0)
+  const retry = attemptOfAttempt(await submitCurrent(base, 1, 'portrait-new-order'))
+  assert.equal(retry.status, 'succeeded')
+  assert.deepEqual(retry.references, failed.references)
+  const portrait = retry.references[0]!
+  assert.equal(base.platform.readGrants.filter((g) => g.versionId === portrait.sourceVersionId).length, 1)
+  assert.deepEqual(base.platform.activeHolds(portrait.platformVersionId), [])
   assert.equal(submitOperations(base), 1)
 })

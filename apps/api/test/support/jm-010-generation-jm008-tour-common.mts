@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { submitCurrent } from './jm-010-generation-api-checks.mts'
 import { assertJmError } from './jm-http-flow.mts'
 import { errorMessage } from './jm-007-tour-http-flow.mts'
-import { PERSON_CROP, WARDROBE_CROP } from './jm-008-reference-http-assert.mts'
+import { PERSON_CROP, WARDROBE_CROP, sourceOf } from './jm-008-reference-http-assert.mts'
 import { segmentDeps, syntheticPng, syntheticVideo } from './jm-008-reference-http-flow.mts'
 import {
   attemptOfAttempt,
@@ -19,7 +19,11 @@ import {
   type GenerationAttemptView,
   type GenerationBase,
 } from './jm-010-generation-fixtures.mts'
-import { uploadJmReference, type UploadedReference } from './jm-010-generation-jm008-helpers.mts'
+import {
+  assertProcessedReference,
+  uploadJmReference,
+  type UploadedReference,
+} from './jm-010-generation-jm008-helpers.mts'
 
 export type TourReferenceSet = {
   person: UploadedReference
@@ -92,6 +96,7 @@ export async function uploadTourReferences(base: GenerationBase): Promise<TourRe
 
 export async function generateFirstTourSegment(
   base: GenerationBase,
+  person: UploadedReference,
   key = 'jmg-jm008-tour-first',
 ): Promise<GenerationAttemptView> {
   const tour1 = attemptOfAttempt(await submitCurrent(base, 1, key))
@@ -112,7 +117,13 @@ export async function generateFirstTourSegment(
     ],
   )
   const task = await currentTask(base)
-  assert.equal(tour1.references[0]!.digest, task.media.person!.sha256)
+  const first = tour1.references[0]!
+  assertProcessedReference(first, person.processed, 1)
+  assert.equal(first.referenceRevision, person.reference.revision)
+  assert.ok(base.platform.isHeld(first.platformVersionId, first.holderId!))
+  assert.notEqual(first.digest, task.media.person!.sha256)
+  assert.notEqual(first.digest, person.sha256)
+  assert.notEqual(first.platformVersionId, sourceOf(person.reference).platform_version_id)
   for (const [index, role] of [
     [2, 'product'],
     [3, 'location'],
@@ -156,4 +167,29 @@ export async function assertTourStaleBlocked(
   assert.deepEqual(await readBudget(base), before.budget)
   assert.equal(submitOperations(base), before.submits)
   assert.equal(generationOf(await getGeneration(base)).attempts.length, before.attempts)
+}
+
+export function assertLibraryPortrait(base: GenerationBase, attempt: GenerationAttemptView) {
+  const person = attempt.references[0]!
+  const media = base.task.media.person!
+  assert.equal(person.label, 'person')
+  assert.equal(person.cropVersion, 'head-motion-face-v1')
+  const holderId = 'jm-portrait:' + attempt.attemptId
+  assert.ok(person.sourceVersionId)
+  assert.equal(base.platform.version(person.sourceVersionId)?.sha256, media.sha256)
+  assert.notEqual(person.platformVersionId, person.sourceVersionId)
+  assert.notEqual(person.digest, media.sha256)
+  const asset = base.platform.version(person.platformVersionId)
+  assert.ok(asset)
+  assert.equal(asset.sha256, person.digest)
+  assert.equal(asset.contentType, person.mediaType)
+  assert.equal(asset.ownerNamespace, base.group.namespace)
+  assert.deepEqual(
+    base.platform.holdEvents.filter((e) => e.holderId === holderId).map((e) => [e.action, e.versionId]),
+    [
+      ['acquire', person.platformVersionId],
+      ['release', person.platformVersionId],
+    ],
+  )
+  return asset.sha256
 }

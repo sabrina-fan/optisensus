@@ -323,7 +323,7 @@ async function assertFinalPersistence(
 export async function runTourSourceChangeScenario(env: ApiHttpTestEnvironment): Promise<void> {
   const base = await tourBase(env, 'jm008-tour-source', { outfits: tourOutfits() })
   const refs = await uploadTourReferences(base)
-  const tour1 = await generateFirstTourSegment(base, 'jmg-jm008-tour-source-first')
+  const tour1 = await generateFirstTourSegment(base, refs.person, 'jmg-jm008-tour-source-first')
   const oldExtraction = await extractInitialTourWardrobe(base, tour1)
   const replaceAttempt = await replaceFirstTourSegment(base, tour1)
   await assertReplacedTailAndReferenceState(base, tour1, replaceAttempt, oldExtraction)

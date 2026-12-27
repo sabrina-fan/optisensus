@@ -1,3 +1,4 @@
+import { singlePortrait } from './jm-008-synthetic-portrait.mts'
 import assert from 'node:assert/strict'
 import type { AssetsPlatformStub } from './assets-platform-stub.mts'
 import type { Mp003Simulator } from './mp-003-simulator.mts'
@@ -265,6 +266,7 @@ export async function createNarrationBase(input: NarrationBaseInput): Promise<Ge
 }
 
 export type TourGenerationBaseOptions = {
+  person?: Buffer
   profileKey?: string
   outfits?: { outfit_mode: string; outfit_custom?: string }[]
   modelParameters?: Record<string, unknown>
@@ -290,7 +292,11 @@ export async function createTourGenerationBase(input: TourGenerationBaseInput): 
   const profileKey = options.profileKey ?? TOUR_PROFILE
   const modelId = modelIdForProfile(profileKey)
   await seedAllPricing({ ctx, group, project, simulator: models }, modelId)
-  const library = await createReadyLibrary(ctx, group, { name: `${label}人物库`, purpose: 'tour' })
+  const library = await createReadyLibrary(ctx, group, {
+    name: `${label}人物库`,
+    purpose: 'tour',
+    person: options.person ?? singlePortrait(),
+  })
   const tourBase = { ctx, group, project, simulator: models, platform }
   let task = await createTourTask(tourBase, {
     budget: 10000,

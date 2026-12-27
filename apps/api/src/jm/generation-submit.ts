@@ -1,3 +1,4 @@
+import { prepareTourPortrait, syncPortraitHold } from './generation-portrait.ts'
 import { randomUUID } from 'node:crypto'
 import { AccessError } from '../access-policy.ts'
 import { submitGenerationWithLookup } from '../model-gateway-generation.ts'
@@ -240,6 +241,7 @@ async function reserveAttemptBudget(
   expectedQuoteSignature?: string,
 ): Promise<void> {
   try {
+    await syncPortraitHold(deps, context, record, taskId)
     const amount = await reserveVerifiedBudget(deps, context, taskId, record, expectedQuoteSignature)
     await markRecordReserved({ deps, context, taskId, attemptId: record.attemptId, amount })
     const task = await requireTask(deps.store, taskId, context.scope)
@@ -405,6 +407,7 @@ export async function submitGeneration(
       : await assertRemakePreview(deps, context, initialTask, input.segmentIndex, previewSignature)
   const prepared = await prepareSubmit(deps, context, initialTask, mode, input)
   if (preview) assertPreparedRemake(preview, prepared)
+  await prepareTourPortrait(deps, context, initialTask, prepared.plan.references)
   const created = await createAttempt(deps, context, { taskId, mode, input, digest, prepared })
   if (created.kind === 'replayed') return created.replay
   const record = created.record

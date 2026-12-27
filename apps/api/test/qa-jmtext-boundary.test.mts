@@ -200,7 +200,7 @@ test('JM-007 双附件首段逐字验证场地、产品文案和实际媒体顺�
   const expected = afternoon
     ? '2b6f58618c35b5bd01b55a67d5fda823b0c7ae3b13941debbf4ea019c60879ce'
     : 'adc41361796ce9f3a09dd148d93ebc62f81fa440a16614c0b8afc950cdb71d7b'
-  const attempt = await generateFirstTourSegment(base)
+  const attempt = await generateFirstTourSegment(base, refs.person)
   const sent = invocationSubmitBodies(base)
   assert.equal(sent.length, 1)
   const { prompt, ...fields } = sent[0]!.parameters as Record<string, unknown>
@@ -222,8 +222,11 @@ test('JM-007 双附件首段逐字验证场地、产品文案和实际媒体顺�
   )
   assert.deepEqual(
     generation.references.slice(0, 2).map((r) => r.sample.digest),
-    [task.media.person!.sha256, task.media.voice!.sha256],
+    [refs.person.processed.sha256, task.media.voice!.sha256],
   )
+  assert.notEqual(generation.references[0]!.sample.digest, task.media.person!.sha256)
+  assert.equal(generation.references[0]!.sample.assetVersionId, refs.person.processed.platform_version_id)
+  assert.equal(attempt.references[0]!.referenceRevision, refs.person.reference.revision)
   assert.deepEqual(
     generation.references.slice(2).map((r) => r.sample.assetVersionId),
     [refs.product.processed.platform_version_id, refs.location.processed.platform_version_id],

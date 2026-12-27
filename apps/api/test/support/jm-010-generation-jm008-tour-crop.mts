@@ -390,7 +390,7 @@ async function assertFrozenWardrobeProtection(
 export async function runTourCropReferenceScenario(env: ApiHttpTestEnvironment): Promise<void> {
   const base = await tourBase(env, 'jm008-tour-crop', { outfits: tourOutfits() })
   const refs = await uploadTourReferences(base)
-  const tour1 = await generateFirstTourSegment(base)
+  const tour1 = await generateFirstTourSegment(base, refs.person)
   await assertPendingAndLowQualityBlocked(base, tour1)
   const extractionA = await extractInitialWardrobe(base, tour1)
   const extractionB = await changeCropAndReconfirm(base, tour1, extractionA)

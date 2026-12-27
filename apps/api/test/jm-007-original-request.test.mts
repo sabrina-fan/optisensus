@@ -1,3 +1,4 @@
+import { assertLibraryPortrait } from './support/jm-010-generation-jm008-tour-common.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { jmSend, jmTaskPath } from './support/jm-http-flow.mts'
 import { roundResponseOf } from './support/jm-015-round-support.mts'
@@ -24,7 +25,13 @@ import {
 } from './support/jm-010-generation-fixtures.mts'
 
 test('JM-007 原版带看正文从保存路线进入模拟网关', async (t) => {
-  const env = await startApiHttpTestEnvironment({ batch: 'jm', label: '带看原版', media: true, models: true })
+  const env = await startApiHttpTestEnvironment({
+    batch: 'jm',
+    partSizeBytes: 65536,
+    label: '带看原版',
+    media: true,
+    models: true,
+  })
   t.after(() => env.stop())
   const base = await tourBase(env, 'original-tour', { outfits: [] })
   seedOriginalProfile(base, 4000)
@@ -47,7 +54,8 @@ test('JM-007 原版带看正文从保存路线进入模拟网关', async (t) => 
     )
     for (const [position, role] of (['person', 'voice'] as const).entries()) {
       const media = before.media[role]!
-      assert.equal(result.references[position]!.digest, media.sha256)
+      const digest = role === 'person' ? assertLibraryPortrait(base, result) : media.sha256
+      assert.equal(result.references[position]!.digest, digest)
       assert.equal(result.references[position]!.mediaType, media.contentType)
     }
     if (i) {
@@ -180,7 +188,13 @@ function assertRequest(
 }
 
 test('JM-007 首段产品与后续同服参考顺序，手改换装原文重做', async (t) => {
-  const env = await startApiHttpTestEnvironment({ batch: 'jm', label: '带看附件', media: true, models: true })
+  const env = await startApiHttpTestEnvironment({
+    batch: 'jm',
+    partSizeBytes: 65536,
+    label: '带看附件',
+    media: true,
+    models: true,
+  })
   t.after(() => env.stop())
   const base = await tourBase(env, 'original-product', {
     outfits: [
@@ -295,7 +309,13 @@ async function checkRemake(
 }
 
 test('JM-010 14500 单元手改不追加换装，A/B/B 不引用前段视频', async (t) => {
-  const env = await startApiHttpTestEnvironment({ batch: 'jm', label: '换装边界', media: true, models: true })
+  const env = await startApiHttpTestEnvironment({
+    batch: 'jm',
+    partSizeBytes: 65536,
+    label: '换装边界',
+    media: true,
+    models: true,
+  })
   t.after(() => env.stop())
   const base = await tourBase(env, 'original-limit', {
     outfits: [
@@ -340,7 +360,13 @@ test('JM-010 14500 单元手改不追加换装，A/B/B 不引用前段视频', a
 })
 
 test('带看首段产品替换待确认，拒绝旧引用且无网关调用', async (t) => {
-  const env = await startApiHttpTestEnvironment({ batch: 'jm', label: '产品替换', media: true, models: true })
+  const env = await startApiHttpTestEnvironment({
+    batch: 'jm',
+    partSizeBytes: 65536,
+    label: '产品替换',
+    media: true,
+    models: true,
+  })
   t.after(() => env.stop())
   const base = await tourBase(env, 'tour-product-replaced', { outfits: [] })
   seedOriginalProfile(base)
