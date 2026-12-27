@@ -1,15 +1,6 @@
 'use client'
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type Dispatch,
-  type ReactNode,
-  type RefObject,
-  type SetStateAction,
-} from 'react'
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { OfflineBanner, type OfflineCopy } from './OfflineBanner.tsx'
 import { ShellNavigation } from './ShellNavigation.tsx'
 import { ShellTopbar } from './ShellTopbar.tsx'
@@ -41,32 +32,6 @@ function shellClassNames(
   }
 }
 
-function useSidebarFocus(
-  open: boolean,
-  setOpen: Dispatch<SetStateAction<boolean>>,
-  sidebarRef: RefObject<HTMLElement | null>,
-  toggleRef: RefObject<HTMLButtonElement | null>,
-): void {
-  useEffect(() => {
-    if (!open) return
-    const first = sidebarRef.current?.querySelector<HTMLElement>('a[href], button:not([disabled])')
-    first?.focus()
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setOpen(false)
-      toggleRef.current?.focus()
-    }
-    const desktop = window.matchMedia('(min-width: 900px)')
-    const closeDrawer = () => setOpen(false)
-    desktop.addEventListener('change', closeDrawer)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      desktop.removeEventListener('change', closeDrawer)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open, setOpen, sidebarRef, toggleRef])
-}
-
 export function AppShell({
   brand,
   navigation,
@@ -83,13 +48,11 @@ export function AppShell({
 }: AppShellProps) {
   const [open, setOpen] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
-  const sidebarRef = useRef<HTMLDivElement>(null)
   const baseId = useId()
   const sidebarId = `${baseId}-os-sidebar`
   const navigationAvailable = navigation !== undefined
-  useSidebarFocus(open, setOpen, sidebarRef, toggleRef)
   const classes = shellClassNames(navigationAvailable, mainClassName)
-  const closeNavigation = () => setOpen(false)
+  const closeNavigation = useCallback(() => setOpen(false), [])
   const toggleNavigation = () => setOpen((value) => !value)
 
   return (
@@ -111,7 +74,8 @@ export function AppShell({
             navigation={navigation}
             open={open}
             sidebarId={sidebarId}
-            sidebarRef={sidebarRef}
+            key={activeKey}
+            toggleRef={toggleRef}
             overview={overview}
             activeKey={activeKey}
             baseId={baseId}

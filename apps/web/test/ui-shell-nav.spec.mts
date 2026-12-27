@@ -140,3 +140,60 @@ test('UI-003 多空间切换导航只保留所选空间的链接，跨宽度收�
   await expect(jm).toHaveAttribute('aria-current', 'page')
   await expect(select).toHaveValue(b)
 })
+
+test('UI-003 窄屏抽屉双向循环焦点并阻止程序聚焦背景，关闭后恢复操作', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  const menu = page.getByTestId('nav-toggle')
+  const links = page.getByRole('navigation', { name: '工作台切换与导航' }).getByRole('link')
+  const theme = page.getByTestId('theme-toggle')
+  const signOut = page.getByTestId('sign-out-button')
+  await menu.press('Enter')
+  await expect(links.first()).toBeFocused()
+  for (const i of [1, 2, 3, 0]) {
+    await page.keyboard.press('Tab')
+    await expect(links.nth(i)).toBeFocused()
+  }
+  await page.keyboard.press('Shift+Tab')
+  await expect(links.last()).toBeFocused()
+  for (const target of [theme, signOut, page.locator('main')]) {
+    await target.evaluate((el) => el.focus())
+    await expect(links.last()).toBeFocused()
+  }
+  await page.mouse.click(365, 410)
+  await expect(menu).toBeFocused()
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await menu.click()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  const preference = await theme.getAttribute('data-theme-preference')
+  await theme.click()
+  await expect(theme).not.toHaveAttribute('data-theme-preference', preference ?? '')
+  await signOut.click()
+  await expect(page.getByTestId('login-email')).toBeVisible()
+})
+
+test('UI-003 抽屉切为桌面后焦点仍在导航，窄屏键盘切路由后背景恢复', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  const menu = page.getByTestId('nav-toggle')
+  const nav = page.getByRole('navigation', { name: '工作台切换与导航' })
+  await menu.click()
+  await expect(nav.getByRole('link').first()).toBeFocused()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await expect(nav.getByRole('link').first()).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await menu.press('Enter')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('workbench-detail')).toHaveAttribute(
+    'data-workspace-id',
+    data.workspaces.multi,
+  )
+  await expect(page).toHaveURL(services.webBase + '/workbench/jm?workspaceId=' + data.workspaces.multi)
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await expect(nav).toBeHidden()
+  await page.getByTestId('theme-toggle').focus()
+  await expect(page.getByTestId('theme-toggle')).toBeFocused()
+})

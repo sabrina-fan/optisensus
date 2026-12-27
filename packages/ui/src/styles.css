@@ -251,8 +251,15 @@ dd {
   border-right: 1px solid var(--os-color-border);
 }
 
-.os-sidebar-scrim {
-  display: none;
+.os-nav-dialog {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+}
+
+.os-nav-dialog::backdrop {
+  background: transparent;
 }
 
 .os-nav {
@@ -870,7 +877,13 @@ dd {
     transform: translateX(0);
   }
 
-  .os-sidebar-scrim[data-open='true'] {
+  @starting-style {
+    .os-sidebar[data-open='true'] {
+      transform: translateX(-105%);
+    }
+  }
+
+  .os-sidebar-scrim {
     display: block;
     position: fixed;
     inset: 0;
