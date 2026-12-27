@@ -173,5 +173,5 @@ export async function renderMix(studio: Studio, sample: MixCase) {
   const elapsedMs = Math.round(performance.now() - start)
   verifyClock(path, 48000, 2)
   verifyClock(dub.bed, 48000, 2)
-  return { elapsedMs, scenes, bed: decode(dub.bed), mix: decode(path), marker: decode(marker) }
+  return { input, elapsedMs, scenes, bed: decode(dub.bed), mix: decode(path), marker: decode(marker) }
 }
