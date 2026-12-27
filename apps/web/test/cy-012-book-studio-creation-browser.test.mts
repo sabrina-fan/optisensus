@@ -1,6 +1,14 @@
 import { test } from 'node:test'
 import { chromium, expect, type Page, type Browser } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
+import {
+  checkRevoked,
+  checkViewer,
+  draftAccess,
+  seedStyleTemplates,
+  sharedKey,
+  sharedStyles,
+} from './support/cy-012-style-sources.mts'
 import { runCreationFlow } from './support/cy-012-book-studio-creation-flow.mts'
 import {
   startStudioWebServices,
@@ -58,6 +66,7 @@ async function publishStyle(
           coverSource: 'source',
         },
       },
+      ...sharedStyles(files),
     ],
     1,
     undefined,
@@ -71,7 +80,15 @@ async function publishStyle(
     })
   const pre = await post('preflight', { release })
   expect(pre.status).toBe(200)
+  expect(pre.body.rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ key: sharedKey, status: 'shared' }),
+      expect.objectContaining({ key: 'OPUS-demo', status: 'shared' }),
+      expect.objectContaining({ key: 'OPUS-denied', status: 'held', reason: 'rights' }),
+    ]),
+  )
   expect((await post('publish', { release, digest: pre.body.digest, targetUserId: null })).status).toBe(201)
+  return async () => expect((await post(release + '/withdraw', {})).status).toBe(200)
 }
 
 async function verifyLayoutSelection(page: Page) {
@@ -126,7 +143,12 @@ async function verifyComicExport(page: Page) {
   await by('creation-style-picker')
     .getByLabel('风格库', { exact: true })
     .selectOption('opus', { timeout: 5000 })
+  await expect(by('creation-style-OPUS-demo')).toHaveCount(0)
+  await expect(by('creation-style-OPUS-denied')).toHaveCount(0)
+  await expect(by('creation-style-' + sharedKey)).toHaveCount(1)
   const option = page.locator('[data-testid^="creation-style-CY-"]')
+  await expect(option).toHaveCount(1)
+  await expect(option).toContainText('自建漫画故事')
   await expect(option).toContainText('漫画故事')
   await expect(by('creation-style-STY-04')).toHaveCount(0)
   await option.click()
@@ -143,6 +165,47 @@ async function verifyComicExport(page: Page) {
   await comic.screenshot({ path: '.cache/cy-012-style/comic.png' })
 }
 
+async function verifySharedExport(page: Page) {
+  const by = (id: string) => page.getByTestId(id)
+  const local = page.locator('[data-testid^="creation-style-CY-"]')
+  await local.click()
+  await expect(by('creation-style-count')).toHaveText('已选 0/30')
+  const shared = by('creation-style-' + sharedKey)
+  await shared.click()
+  await expect(shared).toHaveAttribute('data-selected', 'true')
+  await expect(by('creation-style-count')).toHaveText('已选 1/30')
+  await by('creation-plan').click()
+  await expect(by('creation-plan-request')).toContainText('["OPUS-with-source"]')
+  await by('creation-submit').click()
+  const meta = by('book-studio-export-creation').filter({ hasText: '随包分格漫画' })
+  await expect(meta).toHaveAttribute('data-style-id', sharedKey, { timeout: 60000 })
+  await expect(meta).toContainText('漫画分镜')
+  const card = by('book-studio-export').filter({ has: meta })
+  await verifyFilmPlaying(card, '2', '2')
+  await card.screenshot({ path: '.cache/cy-012-style/shared.png' })
+  await page.reload()
+  await expect(meta).toHaveAttribute('data-style-id', sharedKey)
+  await verifyFilmPlaying(card, '2', '2')
+}
+
+async function verifyAfterWithdrawal(page: Page) {
+  await page.reload()
+  await page.getByTestId('creation-mode-pick').click()
+  await expect(page.getByTestId('creation-style-STY-04')).toBeVisible()
+  await expect(page.getByTestId('creation-style-' + sharedKey)).toHaveCount(0)
+  await expect(page.locator('[data-testid^="creation-style-CY-"]')).toHaveCount(1)
+  const cards = page.getByTestId('book-studio-export')
+  await expect(cards).toHaveCount(2)
+  const local = page.getByTestId('book-studio-export-creation').filter({ hasText: '自建漫画故事' })
+  await expect(local).toHaveAttribute('data-style-id', /^CY-/u)
+  const shared = page.getByTestId('book-studio-export-creation').filter({ hasText: '随包分格漫画' })
+  await expect(shared).toHaveAttribute('data-style-id', sharedKey)
+  await verifyFilmPlaying(cards.filter({ has: shared }), '2', '2')
+  await page.locator('[data-testid="book-studio-draft-tab"][data-active="false"]').click()
+  await expect(cards).toHaveCount(1)
+  await expect(page.getByTestId('book-studio-export-creation')).toHaveAttribute('data-style-id', 'STY-04')
+}
+
 test('CY-012 筛选版式保留选择顺序并按指定布局实际出片', { timeout: 170000 }, async (t) => {
   const { bundleFixture } = await import('../../api/test/support/bundle-fixtures.mts')
   const files = bundleFixture()
@@ -151,12 +214,13 @@ test('CY-012 筛选版式保留选择顺序并按指定布局实际出片', { ti
   const services = await startStudioWebServices({ apiEnv: { OPTISENSUS_BUNDLE_ROOT: files.root } })
   let browser: Browser | undefined
   try {
-    await publishStyle(files, services.apiBase)
+    const withdraw = await publishStyle(files, services.apiBase)
     browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
     const page = await browser.newPage({ viewport: { width: 1440, height: 1080 } })
     const blocked: string[] = []
     await blockExternal(page, new URL(services.webBase).origin, blocked, services.allowedOrigins)
     await openStudio(page, services)
+    const owner = await seedStyleTemplates(page, services)
     await uploadPdf(page)
     const by = (id: string) => page.getByTestId(id)
     await by('book-studio-generate-ideas').click()
@@ -167,6 +231,15 @@ test('CY-012 筛选版式保留选择顺序并按指定布局实际出片', { ti
     await uploadAudio(page)
     await verifyLayoutSelection(page)
     await verifyComicExport(page)
+    const access = await draftAccess(page, owner)
+    await access.reject('OPUS-demo')
+    await access.reject('OPUS-denied')
+    await verifySharedExport(page)
+    await checkViewer(page, access)
+    await withdraw()
+    await access.reject(sharedKey)
+    await verifyAfterWithdrawal(page)
+    await checkRevoked(page, access)
     expect(blocked).toEqual([])
   } finally {
     await browser?.close()
