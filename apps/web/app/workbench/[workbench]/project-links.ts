@@ -31,7 +31,7 @@ export function workspaceTools(workbench: WorkbenchKind, workspaceId: string) {
   if (workbench !== 'ic' || !workspaceId) return []
   const query = '?workspaceId=' + encodeURIComponent(workspaceId)
   return [
-    { label: '画布项目', href: '/ic-001/canvas' + query },
+    { label: '画布项目', href: '/ic-001/canvas' + query, primary: true },
     { label: 'AI 图片创作', href: '/ic-007/image' + query },
     { label: '视频翻拍', href: '/ic-015/remake' + query },
   ]

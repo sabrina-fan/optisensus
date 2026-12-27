@@ -258,8 +258,10 @@ export function CanvasDetailArea(props: {
   if (!canvas) {
     return (
       <section className={styles.panel} data-testid="canvas-detail-empty">
-        <h2>选择或导入画布</h2>
-        <p className={styles.muted}>从左侧列表选择一个画布，或导入画布归档以创建新的画布项目。</p>
+        <h2>开始创作</h2>
+        <p className={styles.muted}>
+          {rest.canWrite ? '新建空白画布，或从左侧导入 ZIP 归档。' : '在画布列表中选择要查看的作品。'}
+        </p>
       </section>
     )
   }

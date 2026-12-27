@@ -297,3 +297,36 @@ export function triggerBlobDownload(blob: Blob, fileName: string): void {
   anchor.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export type CanvasOperation = { kind: 'create' } | { kind: 'copy' | 'delete'; project: CanvasProject }
+
+export async function manageCanvas(
+  workspaceId: string,
+  action: CanvasOperation,
+): Promise<CanvasResult<CanvasProject | CanvasProjectSummary>> {
+  const base = canvasArchiveBase(workspaceId) + '/canvases'
+  if (action.kind === 'create') return createProject(base, { name: '未命名画布' })
+  const { id, version, name } = action.project
+  const path = base + '/' + encodeURIComponent(id)
+  if (action.kind === 'copy')
+    return createProject(path + '/copy', { expectedVersion: version, name: name + ' · 副本' })
+  const result = await requestJson(path, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedVersion: version }),
+  })
+  if (!result.ok) return result
+  const summary = parseSummary(result.payload.canvas)
+  if (result.payload.status !== 'ok' || summary?.id !== id || summary.status !== 'deleted')
+    return invalidResponse(result.status)
+  return { ok: true, value: summary }
+}
+
+async function createProject(path: string, body: { name: string; expectedVersion?: number }) {
+  const result = await requestJson(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return result.ok ? projectResult(result.payload, result.status) : result
+}
