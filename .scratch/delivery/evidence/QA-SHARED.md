@@ -155,3 +155,77 @@ Windows 首次执行时 Chrome 的预览、播放、清理和原片保护全部�
 - macOS 当前版本：[Chromium 预览](qa-shared/chromium-01-preview-ready-original-protection.png)、[WebKit 清理后原片](qa-shared/webkit-02-preview-cleanup-original-intact.png)、[关页后 Worker 重开](qa-shared/worker-01-reopened-job-succeeded.png)
 
 QA-SHARED 的三项验收行为在当前产品代码和两端无独显设备上均已实测通过。仍保持 `in-progress`，原因只剩签收前置 [QA-JM](../issues/QA-JM.md)：真实视频接口、真人/音色授权与真实 COS 未闭环，本票不代替 QA-JM 签收。
+
+## 未提交工作树定向复核
+
+2026-12-26（洛杉矶），`/Users/tongchong/Desktop/optisensus`，`feature/sunwentong`，HEAD `b6b26f3aebd22fd8dbfcc1af18d8d51fb1b14055` 加未提交及未跟踪源码。**本轮去重 174/175 通过，IC 导航断言失败，QA-SHARED 保持 in-progress。** [QA-JM](../issues/QA-JM.md) 仍缺真实视频接口、真人及音色授权和真实 COS。
+
+首轮构建后并行改动涉及 `task-cancel-attempts.ts`、`task-store.ts`，第二次重建后复跑取消、恢复及本票核心。第二次构建前后至复跑结束，以下 2405 个文件的合并 SHA-256 均为 `54f8ccfea291c16976d36b526158c2649c54168377664a1fe2f14f8101797ca4`。按 `git ls-files -co --exclude-standard -- apps/api/src apps/web/app apps/web/lib packages/database/src contracts` 取现存文件，路径字节排序去重，依次拼接路径、NUL 和内容 SHA-256 原始字节后取摘要。
+
+### 执行与结果
+
+按 pstack 行为测试原则和 verify-optisensus 公开入口复核。Node 26.14.0、pnpm 11.21.0，本机 Colima 临时 PostgreSQL、合成素材、本地网关及存储模拟、浏览器外联拦截。根目录 zsh，清空继承环境后保留 HOME、PATH、TMPDIR，每条经 `rtk proxy` 和 `perl -e 'alarm 295; exec @ARGV'` 限时。浏览器批次沿用上文「运行与耗时」的 redirect 和 NODE_OPTIONS，仅重定向截图，首轮 QA_OUT 为 `/tmp/qa-shared.e23aBas2`，复跑为其 `recheck` 子目录。日志与截图只作本机临时证据。
+
+```sh
+export DOCKER_CONTEXT=colima-optisensus NEXT_TELEMETRY_DISABLED=1 npm_config_offline=true OPTISENSUS_TEST_REPORTER=spec QA_SHARED_WINDOWS=0
+pnpm run doctor  # 0
+pnpm build:business  # 0
+node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 apps/api/test/qa-shared-*.test.mts apps/api/test/drafts-http.test.mts apps/api/test/permissions-http.test.mts apps/api/test/preview-{domain,policy,http}.test.mts  # 0，30/30
+node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 apps/api/test/worker-*.test.mts apps/api/test/{qa-runtime-deferred-lookup-http,tasks-policy-cancel-http,frame-jobs-recovery-http}.test.mts  # 0，67/67
+node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 apps/api/test/{models-shared-catalog-c*,models-admin-boundary,models-generation,models-guards,qa-policy-*,frame-studio-policy,jm-transcription-policy}.test.mts  # 0，54/54
+node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 apps/web/test/qa-shared-{preview,worker}-browser.test.mts  # 0，2/2
+pnpm -C apps/web exec playwright test -c playwright.config.mts --reporter=list --output=/tmp/qa-shared.e23aBas2/pw test/{permissions,sh-004-models,sh-005-workflows,drafts,frame-studio}.spec.mts  # 1，17 通过，1 失败，4 未执行
+pnpm build:business  # 0
+node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 apps/api/test/{worker-tasks,worker-outbox,worker-recovery,qa-runtime-deferred-lookup-http,tasks-policy-cancel-http,frame-jobs-recovery-http}.test.mts  # 0，37/37
+node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 apps/api/test/qa-shared-*.test.mts apps/web/test/qa-shared-{preview,worker}-browser.test.mts  # 0，5/5
+pnpm -C apps/web exec playwright test -c playwright.config.mts --reporter=list --output=/tmp/qa-shared.e23aBas2/ic test/permissions.spec.mts -g 'ic 从总览'  # 1，最小复现，0/1
+pnpm -C apps/web exec playwright test -c playwright.config.mts --reporter=list --output=/tmp/qa-shared.e23aBas2/rest test/permissions.spec.mts -g 'cy 从总览|jm 从总览|多工作台账号|PL-001'  # 0，补跑 4/4
+```
+
+- IC、CY、JM 同名改名、删除恢复及导出隔离通过。依次关闭 CY、IC 后持有保留，重开命名空间不同，JM 仍有 2 项素材和 2 份归档。禁用 Agent 后探针 0 命中，模拟 MP-005 收到 3 次生成。
+- Chromium 与 WebKit 均播放 404×720 代理，清理后原片持有和回读摘要一致，代理冒充原片返回 403。复跑任务 `tsk_968e7da8-86fd-4e02-b342-aeb5a109c6e8` 关闭浏览器前后均为 accepted，独立 Worker PID 56083 推进到 succeeded，新浏览器重开可见，验图、登记、结算和终态各一次。
+- 共享目录跨命名空间可用，调用、取消、幂等键与成员缓存隔离，角色降级拒绝复用。模型版本固定、普通成员越权拒绝、离线草稿授权过期停播停下载、缺失引用重选、只读限制及工作流恢复通过。
+
+### 首败与组合复用
+
+Web 首败及重建后单例复现均在 `apps/web/test/permissions.spec.mts:44`。IC 账号从总览进入项目，`apps/web/test/support/permissions-web-creation.mts:54` 校验 `detail-project-item` 下的 `details a`，预期 2、实际 3。Playwright trace 的页面快照含「Hypit 视频复刻」「脚本视频」「Popost 场景」。`apps/web/app/workbench/[workbench]/project-links.ts:13` 新增 hypit，测试第 20 行的 IC 目的地清单只列后两项。失败发生在逐入口导航前，IC 后续授权断言未执行。串行中断的 CY、JM、移动端和邀请撤权另跑均通过。保留原断言及产品代码。
+
+首轮 Node 153/153，加补齐后的 Web 21/22。第二轮 37 和 5 项重验、IC 单例复现均去重。上文 `f00bb911` 的 348/348 复用 A、E、H 的覆盖设计，B、D、G 按影响选跑并增测取消补偿、延迟查单及权限。C、F 的完整导出存储与媒体交接、其余未复跑用例、未上传文件关页重选补测及后续 Windows 设备矩阵仅作历史证据。旧总数单列，本轮只覆盖本机定向范围。
+
+## IC 导航回归修复与复验（2026-12-27）
+
+首败根因保持原样记录：`apps/web/app/workbench/[workbench]/project-links.ts` 已为 IC 增加「Hypit 视频复刻」入口，权限用例仍按旧版只列「脚本视频」「Popost 场景」，导致 `apps/web/test/support/permissions-web-creation.mts` 对入口数的断言 `2` 与实际 `3` 不符。产品行为与 Hypit 页面正常，未改产品代码或放宽权限断言。
+
+修复仅更新测试夹具中的公开页面验收：IC 入口预期纳入 Hypit；进入后验证 URL 中的工作台、项目和工作空间，验证项目名、`Hypit 视频复刻` 标题与可写「上传视频」控件，并通过页面可见的「返回工作台」链接回总览。既有 CY、JM、多工作台与邀请撤权流程继续运行。
+
+```sh
+pnpm -C apps/web exec playwright test -c playwright.config.mts test/permissions.spec.mts -g 'ic 从总览'
+# 复跑 1/1 通过，13.3 秒，退出 0
+pnpm -C apps/web exec playwright test -c playwright.config.mts test/permissions.spec.mts
+# 完整权限套件 6/6 通过，30.2 秒，退出 0
+pnpm fix apps/web/test/support/permissions-web-creation.mts
+# Oxlint、Oxfmt 与 TS 7 检查通过，全工作区 JS/TS 4234 个、Python 10 个，退出 0
+git diff --check
+# 退出 0
+```
+
+本票当前可执行范围和浏览器权限回归均通过；[QA-JM](../issues/QA-JM.md) 仍因真实视频接口、真人/音色授权和真实 COS 未闭环保持 `in-progress`，因此 QA-SHARED 保持 `in-progress`，不以本轮本地结果替代外部签收。
+
+## 2026-12-27 三台隔离与四浏览器复验
+
+版本　业务 `a3e8c699` 增加 7 条跨工作台用例，`2a1d96bc` 修正测试启动失败的回收路径。预览组使用 `51b8b47e` 的产品代码并补入后者两份测试文件。设备为本机 macOS 和 sunlan 上的 Windows。账号、视频、订单和对象服务均为合成或本地模拟。
+
+- 归档同名、个人素材、图书草稿、共享模板、审批、回收站恢复和模型原单 7/7 通过。跨台读写拒绝，降权后旧审批与恢复按钮均为 403。同空间、同模型、同键三台独立，停用一台不影响另两台。重开后旧单不可见。
+- 预先取得的下载地址在有效期内仍能发起请求。两轮撤权后详情 403，旧地址能读到原 20 字节，过期后旧地址与续签均为 403。中台 `b55e6433` 的 `storage/config.ts` 默认读授权 30 秒，`storage/read-grants.ts` 发行及续签受 `MAX_GRANT_TTL_MS` 60 秒限制。验收边界为撤权后不再签发，旧链接最多保留 1 分钟，未承诺中止已开始的传输。
+- Windows 首轮在浏览器启动前遇到临时 PostgreSQL 回环端口拒绝连接，三个已监听的本机模拟服务仍未退出。注入数据库启动失败稳定复现残留 3 个监听。现每取得一个资源即登记回收，失败路径残留为 0，保留原始异常。锁定测试文件复验，Chrome 160.0.8195.45 与 Edge 159.0.4402.78 组 2/2，Chromium 与 WebKit 组 2/2。每组各含同一条启动失败回归。关闭网页后台取帧及驱动组 10/10。[Edge 清理后原版本仍可用](qa-shared/r7/edge-cleanup.png)。
+
+复跑　构建后在 `apps/web` 运行下列命令。Windows 命令依赖已授权的 sunlan 连接。使用临时浏览器配置目录和 CDP 管道，仅向本机回环服务转发请求。
+
+```sh
+node node_modules/@playwright/test/cli.js test -c playwright.config.mts qa-shared-focus --trace off
+QA_SHARED_WINDOWS=1 node --test --test-concurrency=1 --test-timeout=300000 test/qa-shared-preview-browser.test.mts
+QA_SHARED_WINDOWS=0 node --test --test-concurrency=1 --test-timeout=300000 test/qa-shared-preview-browser.test.mts
+node --test --test-concurrency=1 --test-timeout=240000 test/qa-shared-worker-browser.test.mts test/qa-windows-browser.test.mts
+```
+
+结果　上述线下范围通过。真实参考视频、授权与存储仍随 QA-JM 和 ENG-COS 核验，不能据此关闭外部条件。

@@ -12,13 +12,15 @@
 
 **复用核对**　沿用 BASE-005 的 MP-002 接口、签发与读取授权、分片、引用保护和本地模拟器。存储位置及凭据解析仅在中台执行。
 
-**写入文件**　Optisensus/.scratch/delivery/issues/ENG-COS.md、Optisensus/.scratch/delivery/evidence/ENG-COS.md、tc-agent-runtime/platform/api/src/storage/archive.ts、tc-agent-runtime/platform/api/src/storage/complete-upload.ts、tc-agent-runtime/platform/api/src/storage/config.ts、tc-agent-runtime/platform/api/src/storage/cos-config.test.ts、tc-agent-runtime/platform/api/src/storage/cos-config.ts、tc-agent-runtime/platform/api/src/storage/cos-http.test.ts、tc-agent-runtime/platform/api/src/storage/cos-http.ts、tc-agent-runtime/platform/api/src/storage/cos-signature.ts、tc-agent-runtime/platform/api/src/storage/cos-store.test.ts、tc-agent-runtime/platform/api/src/storage/media-read.ts、tc-agent-runtime/platform/api/src/storage/publication.ts、tc-agent-runtime/platform/api/src/storage/read-grants.ts、tc-agent-runtime/platform/api/src/storage/repository.ts、tc-agent-runtime/platform/api/src/storage/runtime.ts、tc-agent-runtime/platform/api/src/storage/storage-objects.ts、tc-agent-runtime/platform/api/src/storage/writes.ts、tc-agent-runtime/platform/api/test-support/cos-loopback.ts、tc-agent-runtime/platform/api/test-support/memory-storage-repository.ts、tc-agent-runtime/platform/database/src/storage-repository.ts、tc-agent-runtime/platform/deploy/cos.md、tc-agent-runtime/platform/deploy/platform-cos.env.example
+**写入文件**　Optisensus/.scratch/delivery/issues/ENG-COS.md、Optisensus/.scratch/delivery/evidence/ENG-COS.md、tc-agent-runtime/platform/api/src/storage/archive.ts、tc-agent-runtime/platform/api/src/storage/cleanup.ts、tc-agent-runtime/platform/api/src/storage/complete-upload.ts、tc-agent-runtime/platform/api/src/storage/config.ts、tc-agent-runtime/platform/api/src/storage/cos-config.test.ts、tc-agent-runtime/platform/api/src/storage/cos-config.ts、tc-agent-runtime/platform/api/src/storage/cos-http.test.ts、tc-agent-runtime/platform/api/src/storage/cos-http.ts、tc-agent-runtime/platform/api/src/storage/cos-signature.ts、tc-agent-runtime/platform/api/src/storage/cos-store.test.ts、tc-agent-runtime/platform/api/src/storage/media-read.ts、tc-agent-runtime/platform/api/src/storage/publication.ts、tc-agent-runtime/platform/api/src/storage/read-grants.ts、tc-agent-runtime/platform/api/src/storage/repository.ts、tc-agent-runtime/platform/api/src/storage/runtime.ts、tc-agent-runtime/platform/api/src/storage/storage-objects.ts、tc-agent-runtime/platform/api/src/storage/writes.ts、tc-agent-runtime/platform/api/test-support/cos-loopback.ts、tc-agent-runtime/platform/api/test-support/memory-storage-repository.ts、tc-agent-runtime/platform/database/src/storage-repository.ts、tc-agent-runtime/platform/deploy/cos.md、tc-agent-runtime/platform/deploy/platform-cos.env.example、Optisensus/.scratch/delivery/evidence/ENG-COS.png、Optisensus/apps/api/test/eng-cos-http.test.mts、tc-agent-runtime/platform/api/test-support/cos-server.ts、tc-agent-runtime/platform/api/test-support/cos-verifier.ts
 
 **验收证据**　evidence/ENG-COS.md
 
 **执行范围**　双仓 · [范围决定](../../../docs/to-do-list.md#已确认范围与待定事项) · [执行规则](../guide.md)
 
-**准备情况**　[中台驱动与回环故障测试已完成](../evidence/ENG-COS.md)，继续本机模拟。真实请求仅在测试范围和费用获准后使用合成文件，禁止操作既有业务对象或修改 SCRM。部署和切换另行确认。
+**准备情况**　[三台业务 HTTP、MP-002 和模拟桶回环复验](../evidence/ENG-COS.md)通过。已复测跨运行前缀拒签、只读回退保护、过期分片回收和逐对象回查。真实桶、权限、浏览器原生直传与跨域、真实撤权、回退和清理待验。真实请求仅在测试范围和费用获准后使用合成文件，禁止操作既有业务对象或修改 SCRM。部署和切换另行确认。
+
+**回退补验**　模拟桶写入成功但回执丢失时，分片上传和受控写入在只读回退期间均返回可重试 503。恢复原驱动后只登记一次。待登记归档和删除待办也已验证跨前缀保护及恢复清理。真实桶、CAM、浏览器 CORS 和原生直传仍待授权验收。
 
 ## 验收标准
 

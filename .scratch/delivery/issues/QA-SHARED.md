@@ -20,9 +20,13 @@
 
 **前次进度**　QA-JM 仍在验收。火山直连创建被拒，已按要求验证一次[阿里 HappyWan 非真人纯文本视频](../evidence/QA-AI/happywan-smoke-20261226.json)，未覆盖口播、带看、真人参考与无水印交付。[Windows 视觉基线](../evidence/UI-001.md)和[跨机画布操作](../evidence/QA-IC.md)已有实机记录。仍需锁定双仓提交复跑共享预览、后台任务与硬件差异检查。
 
-**当前进度（2026-12-26）**　Optisensus `ebaf8361`（仅追加 Windows 测试驱动修复，产品源码与 `f00bb911` 一致）、tc-agent-runtime `b1dc0579`。业务仓[离线复验](../evidence/QA-SHARED.md#本轮离线复验)通过 348/348；本轮在新版测试树上复跑 13/13，补测 macOS Chromium/WebKit 与 Windows 11 无独显设备的 Chrome 160/Edge 159 预览、播放、清理和原片保护均通过。三台隔离、关闭回退、独立 Worker、授权降级及导出覆盖保持有效，中台只比对 6 项契约。
+**历史进度（2026-12-26）**　Optisensus `ebaf8361`（仅追加 Windows 测试驱动修复，产品源码与 `f00bb911` 一致）、tc-agent-runtime `b1dc0579`。业务仓[离线复验](../evidence/QA-SHARED.md#本轮离线复验)通过 348/348；本轮在新版测试树上复跑 13/13，补测 macOS Chromium/WebKit 与 Windows 11 无独显设备的 Chrome 160/Edge 159 预览、播放、清理和原片保护均通过。三台隔离、关闭回退、独立 Worker、授权降级及导出覆盖保持有效，中台只比对 6 项契约。
 
-**签收缺口**　[QA-JM](QA-JM.md) 仍为 `in-progress`，缺真实 Seedance/视频接口、真人授权与真实 COS，仍阻止本票签收。macOS 与 Windows 无独显设备矩阵已在本轮补齐，预览与原片保护实测通过；Windows 无头浏览器不把 `powerEfficient=false` 写成硬件解码卸载。
+**本轮前测（2026-12-27）**　`feature/sunwentong` 在 `b6b26f3a` 加未提交改动上[定向复核](../evidence/QA-SHARED.md#未提交工作树定向复核)去重 174/175 通过。重建后本票核心 5/5、Worker 与恢复 37/37 通过。IC 新增 Hypit 后项目入口实际 3 个，权限测试清单仍为 2 个，首败单例 `0/1`。按公开页面行为补齐 Hypit 入口、项目归属、可写上传与返回导航断言后，[IC 单例复跑](../evidence/QA-SHARED.md#ic-导航回归修复与复验2026-12-27) `1/1`、完整权限浏览器套件 `6/6` 通过；`pnpm fix` 完成全工作区检查。既有 348/348 只作历史覆盖依据。
+
+**当前进度**　业务 `a3e8c699` 三台交叉授权 7/7，`2a1d96bc` 回收测试首败 3 个监听，修后为 0。macOS 与 sunlan 实机的四种浏览器、后台继续执行及驱动回归通过，见[四浏览器复验](../evidence/QA-SHARED.md#2026-12-27-三台隔离与四浏览器复验)。
+
+**签收缺口**　[QA-JM](QA-JM.md) 仍为 `in-progress`，缺真实 Seedance/视频接口、真人授权与真实 COS，仍阻止本票签收。macOS 与 Windows 无独显设备矩阵已有历史实测，预览与原片保护实测通过；Windows 无头浏览器不把 `powerEfficient=false` 写成硬件解码卸载。
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 

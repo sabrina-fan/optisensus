@@ -218,3 +218,128 @@ docker --context colima-optisensus run -i --init --name qa-runtime-r3-probe-fina
 2. **外部服务**　[ENG-COS](ENG-COS.md) 已有驱动与回环测试，真实桶、三台浏览器上传、续传、授权回退和清理仍待独立验收。本轮仅用本地模拟。真实身份、深度模型、独立 VAD、Langfuse/OTLP、远程队列容量及远端模型、音色、授权切换均未在本版复测。
 3. **授权**　按 [ENG-RIGHTS](ENG-RIGHTS.md) 保留上游 Hypit、Popost、Remotion Player 与自动渲染、商业字体及真人资料的独立门禁。模拟批准不授予实际使用权。Seedance 需核对接口权限、授权范围和费用后再测。
 4. **签收**　保持 `in-progress`，尚不能签收 QA-RUNTIME 或进入 QA-FINAL。历史首败、旧版契约和 R2 产物保留供追溯。
+
+## 7. 2026-12-27 独立只读复验与待修阻断
+
+独立复验覆盖当前 `feature/sunwentong` 工作树与 `tc-agent-runtime` 当前工作树，未修改代码、文档或证据。契约 `pnpm contract:compare ../tc-agent-runtime/platform` 为 6/6 一致；业务 MP-003/MP-005/MP-006 契约测试 88/88、语音 HTTP 39 项、语音恢复 Vitest 23/23；中台 API 26 文件 277 项、媒体 Worker 121/121、数据库 66/66、SDK 17/17 以及边界、发布工具、`verify.mjs` 和类型检查通过。首次语音恢复测试误用 `node --test`，在 NestJS decorator 处失败；改用 Vitest 后通过，属于测试入口选择错误。
+
+本轮发现以下 3 项真实阻断，均已通过临时测试/临时 PostgreSQL/本地模拟供应商复现，修复与复测完成前 QA-RUNTIME 不得签收：
+
+1. **业务任务自动重试绕过请求策略**：`apps/api/src/task-dispatch.ts`、`task-lookup.ts`、`task-lookup-retry.ts`、`task-reconcile.ts`、`task-worker.service.ts`。首次提交超时后，即使请求 `maxAttempts=1`、`retryOn=[]`，submit outbox 仍写入可重试 `pending`；权威查单返回 `204` 后 Worker 继续同键补交，`localAttempts` 达到 2。3 项临时复现用例均重现。
+2. **取消补偿失败后无限重试**：`apps/api/src/task-execution.ts`、`task-worker-policy.ts`、`task-reconcile.ts`。`recordCancelDeferred` 未同步任务取消状态，`cancelIfRequested` 未读取 cancel outbox 的 `blocked/attempts/maxAttempts`；outbox 已 `status=blocked, attempts=3, maxAttempts=2` 时 Worker 仍继续调用取消网关，任务保持 `cancelState=requested`。持续 403、鉴权异常、持续 5xx 与畸形响应均可触发；正常 202 路径不受影响。
+3. **中台异步视频调用崩溃后永久 `pending`**：`tc-agent-runtime/platform/api/src/models/service.ts`。调用先持久化 `pending`，供应商受理后才写 `providerRequestId`；在二者之间发生崩溃会留下无单号 `pending`，`#checkSubmission` 只处理 `http` provider，Seedance 与 HappyWan 不会转为 `unknown`。临时 PostgreSQL + 模拟供应商 + 子进程 `SIGKILL` 后推进时钟 10 分钟，`getInvocation`、幂等查单、同键重放仍返回无单号 `pending`，取消返回 `MODEL_INVOCATION_NOT_CANCELLABLE`。
+
+已知边界按历史架构审查保留：执行 Grant 只在当前中台进程内存中，重启后需业务侧用相同幂等键与摘要重绑；Worker 租约心跳丢失后依赖数据库 fencing 和远端幂等键保护；实时语音活跃流依赖单实例粘性路由。真实 COS、真实 Seedance/HappyWan、身份、深度、VAD、Langfuse/OTLP、Hypit/Popost/Remotion 与商业字体/真人授权仍未闭环。
+
+## 8. 2026-12-27 最终本地复验与三项阻断关闭
+
+**结论**　当前两仓工作树的本地可执行门禁通过，R4/R5 三项本地可复现阻断均已修复并复测。QA-RUNTIME 继续保留 `in-progress`，原因是外部环境、真实模型、远端容量和授权尚未闭环，不代表本地回归失败。
+
+### 8.1 三项阻断关闭
+
+1. **任务自动重试绕过请求策略**　`task-dispatch.ts` 在提交超时或断连后按请求的 `maxAttempts`、`retryOn` 决定能否重试，权威 `204` 不会越过策略强制补交。`tasks-policy-http.test.mts` 覆盖允许 `TIMEOUT`、重复超时、允许 `UNAVAILABLE`、禁止重试、断连和双实例场景，均通过。
+2. **取消补偿失败后无限重试**　取消发送尝试由独立状态记录并在发送前条件占用，并发明确取消和对账不能重复占用次数。持续 403、503、畸形响应到达补偿上限后停止自动发送，但保留权威终态同步，新的明确取消请求才开启新一轮。相关 API 与 Worker 回归通过。
+3. **中台异步视频调用崩溃后永久 pending**　调用状态在创建后可将无供应商单号的陈旧 `pending` 转为 `unknown`，幂等查单、重放与取消不再把它当成可无限等待的新请求。`platform/api/src/models/invocation-state.test.ts`、`execution-recovery.test.ts`、`usage.test.ts` 与完整 `platform:verify` 通过。
+
+### 8.2 中台最终回归
+
+- `pnpm --dir ../tc-agent-runtime platform:verify` 退出 0。平台脚本 29、SDK 18、数据库 66、API 878、媒体 Worker 136，共 **1,127** 项通过，生产构建、TS 7 严格类型检查、Oxlint、Oxfmt、边界与出站策略同步均通过。
+- 额外确认并修复两项媒体真实缺陷：`24000/1001` fps 的 `500.5 ms` 帧因整数路径舍入落到 `500`，现先按十进制秒换为毫秒再取整。VFR 密集帧因编码时间基与平均帧率设置只保留部分 JPEG，现编码沿用源时间基并使用 passthrough，实际选择 10 帧即可输出 10 帧。
+- 上述两项均先以真实 FFmpeg 生成样片复现失败，再修复并复测通过。腾讯云 COS 和百炼仍使用本机协议模拟，未把模拟结果写成云端实测。
+
+### 8.3 业务最终门禁
+
+| 检查 | 结果 |
+| --- | --- |
+| `pnpm verify` | 通过，28.3 秒 |
+| `pnpm affected` | 全量验证，通过，28.2 秒 |
+| `pnpm check` | 通过，JS/TS 4234 个、Python 10 个、TS 7.0.2 |
+| `pnpm architecture --fitness` | 33 项架构测试通过，`newDebt=0`，新增重复率 4.51% 为建议阈值提醒 |
+| `pnpm formal` | Vitest 5/5，TLC 96 状态、230 步、8 项规则成立，Lean Clean，Z3 sat/unsat/sat |
+| `pnpm test` | 通过 |
+| `pnpm test:containers` | PostgreSQL 三模块隔离与 30 次越权拒绝、Redis 队列读写及清理通过 |
+| `pnpm contract:compare ../tc-agent-runtime/platform` | 7/7 契约一致 |
+| `pnpm migration:gate MP-004` | 退出 0，11/11 样例零差异 |
+| `pnpm migration:gate IC-013` | 退出 0，9/9 样例零差异 |
+| 运行时定向回归 | 60/60 通过，118.8 秒 |
+| Hypit 正式流程 Playwright | 3/3 通过，19.8 秒 |
+| 权限浏览器套件 | 6/6 通过，30.2 秒 |
+| `python3 -B docs/check.py` | 通过，145 项归属唯一、106 张工单、78 个编号 |
+| `git diff --check` | 通过 |
+
+本轮中间版 MP-004 样例遇到持续权威 `204` 时保持 `submissionUnknown` 与 `dispatching`，继续核对。后续复查发现授权到期、撤权应保留原有 `authorization_blocked`，已在第 10 节纠正。样例显式声明原提交失败为 `SUBMIT_TIMEOUT`，与迁移策略中的 `TIMEOUT` 重试一致，生产默认值未为旧夹具让步。
+
+### 8.4 仍阻断签收的外部条件
+
+真实腾讯云 COS、CAM 最小权限、CORS、浏览器原生直传与断点续传、真实撤权和清理仍由 [ENG-COS](ENG-COS.md) 跟踪。真实身份、权限、远端队列、模型与语音质量、独立深度/VAD、Langfuse/OTLP、远端容量未连接。真实 Seedance/HappyWan 档案、音色、真人数据、费用与水印权益，上游 Hypit、Popost、Remotion、商业字体许可仍未放行。以上条件满足前不将 QA-RUNTIME 或 QA-FINAL 签收为 `done`。
+
+## 9. R6 双仓独立复验（2026-12-26 PST，12-27 UTC）
+
+**in-progress**。两仓均为 feature/sunwentong 的未提交工作树。业务 b6b26f3aebd22fd8dbfcc1af18d8d51fb1b14055，中台 b1dc0579cd4d68cb12eea756567163c2d623f570。Node 26.14.0、pnpm 11.21.0。业务 task-dispatch、task-media.gateway、task-lookup、task-reconcile、task-worker-policy、qa-runtime-deferred-lookup-http.test 与中台 execution-repository 的 SHA-256 前缀依次为 a6ac231c91f4、e7e1d8cf4ab9、84fb4237a06f、6581bc2bd563、5af73db8396d、db7553dd3f6e、b07d2596592d。原始日志暂存于 /tmp/qar6.MitRRe。无提交或推送。
+
+### 新发现与修复
+
+- MP-003 / MP-004。A 发单在落库前暂停，策略 maxAttempts=2、retryOn=[UNAVAILABLE]。B 立即对账查到 204。发送中尚无错误码，原来 submitFailureCode 默认视为断连，B 直接补交并先受理。双 API 探针 red 与公开 HTTP 回归 redtest 均为 2 !== 1。证实多发 POST 和消耗重试额度，未观察到重复扣费。
+- HTTP 发送随任务条件认领写入出箱接管时间。按读、写授权、可选探测、提交四次请求超时之和加 5 秒。未结束的发送允许查回原单，未查到时保留原请求的写回机会，取消仍独立待核。已知超时、断连按实际结果与原策略处理。Worker 派发沿用可续期租约。接管时间只控制重试，不据此取消任务或释放预算。
+- 复跑 peerfinal 为 dispatching、1 次尝试，放行首请求后 accepted，共 1 POST。新增回归验证重复对账后两项 reserve、两项 settle、零 release。另用独立测试 API 在 POST 落库前强制退出，期限前不补交，到期后权威 204 允许同键补交，随后放行首请求，2 次请求仅产生 1 个执行并成功。见临时探针 repro、crash 与 crashlog。
+- 采用 pstack 的 principle-fix-root-causes、principle-make-operations-idempotent（含崩溃恢复）、principle-prove-it-works，按 Matt tdd 先失败再通过，并按 verify-optisensus、verify-optisensus-formal 核对 HTTP、账本和单键模型。模型不区分在途网络包和请求超时，无法单靠 NoResubmit 证明 HTTP 次数。
+
+### 原合同与故障复验
+
+- 业务首轮 93/93。最终构建定向复跑 54/54，113.913 秒，无跳过，含旧租约回执拒绝、并发核销、结算故障回滚和接管。R4 双 API 交替 8 路和 12 路取消，各重启前 1 次，重启对账后均为 blocked / blocked、2/2、实际 2 次，原单随后成功。R4 迟到受理探针按 R5 将旧期限替换为当前时间加 9000 ms。立即及延迟放行分别对账、取消，四组均仅 1 POST，重启找回相同执行号。成功各 2 预留和 2 核销，取消各 2 预留和 2 释放。R5 持续 204 退避、事件合并、原因变化和迟到取消通过。
+- 重试策略矩阵、取消补偿耗尽和明确重开通过。中台 80/80，含 Seedance / HappyWan 本地模拟无号崩溃转 unknown、查单重放不重发、迟到费用、同键提交与查单串行化、租约恢复、取消竞争和重复回执。SDK 初用 Vitest 误载根配置失败，改包内脚本 18/18。契约比较 7/7，业务契约及联调工具 105/105（含服务关闭失败仍清理其他资源），MP-003 消费端 41/41。
+- 联调首轮 qar6mitrre 预检与 MP-004 门禁失败。独立复跑契约脚本 290/291，文档检查把本票的中台命令当成业务仓脚本。仅在本票两处写明中台目录，文档、契约预检、MP-004 复跑均通过。MP-004 为 11 项 matched、零差异，整体地图另有 4 项待定。
+- qar6mitrr2 本地双仓联调 34.166 秒，浏览器选择 IC 同名第二版，任务 tsk_aa863d27-3942-4e01-80c3-f95398aba8ff 成功。账本 4 条，算力 1200 ms、模拟费用 360 微元，预留归零。8/8 拒绝，A/B 隔离，重复清理无问题，10 个服务停止，两批 compose down。两库已删除，执行、平台记录、存储行、文件与 Redis 键残留均为 0，对照数据保留。详见 /tmp/qar6.MitRRe/proof2/integration-evidence.json 和同目录 base-008-integration-succeeded.png。
+- 双仓类型检查与类型感知 lint、业务六文件格式检查通过。formal 退出 0，输入复算 18/18，TLC 96 状态 230 步 8 项规则成立，Lean gateSound 通过，Z3 sat / unsat / sat，重复发送与撤权反例保留。仅本机合成样例，第 8.4 节真实环境、授权与容量阻断不变。
+
+### 复跑命令
+
+各组串行，常规命令以 perl alarm 限时 60～300 秒，首轮 93 项上限 480 秒。业务先比对临时编译的 task 模块与实际 dist，修复后重建 API。中台使用本地已有构建和当前源码测试。
+
+```sh
+pnpm run doctor
+pnpm contract:compare ../tc-agent-runtime/platform
+node node_modules/vitest/vitest.mjs run --maxWorkers=1 contracts tools/dev/integration
+node --test --test-concurrency=1 --test-timeout=150000 apps/api/test/mp003-*.test.mts
+node --test --test-concurrency=1 --test-timeout=150000 apps/api/test/{tasks-*,worker-*,qa-runtime-deferred-*}.test.mts
+pnpm --dir apps/api build
+node --test --test-name-pattern='在途提交尚未失败' apps/api/test/qa-runtime-deferred-lookup-http.test.mts
+node --test --test-concurrency=1 --test-timeout=150000 apps/api/test/{tasks-policy-*,tasks-http,tasks-usage-http,worker-recovery,worker-tasks,worker-lease-fence,worker-settlement-fairness,qa-runtime-deferred-*}.test.mts
+pnpm typecheck
+pnpm exec oxlint --type-aware --deny-warnings apps/api/src/task-*.ts apps/api/test/{tasks-*,worker-*,qa-runtime-deferred-*}.test.mts
+env UV_OFFLINE=1 pnpm formal
+pnpm migration:gate MP-004
+node tools/dev/integration.mts run --runtime-root ../tc-agent-runtime --run-id qar6mitrr2 --evidence-dir /tmp/qar6.MitRRe/proof2 --workdir /tmp/qar6.MitRRe/run2
+cd ../tc-agent-runtime
+pnpm exec tsc --noEmit -p platform/tsconfig.json
+pnpm exec oxlint --type-aware --deny-warnings platform/api/src/execution* platform/api/src/{usage,models/invocation-state}.test.ts platform/database/src/execution-repository.ts
+pnpm --dir platform/sdk test
+cd platform/api
+node node_modules/vitest/vitest.mjs run --reporter=verbose --maxWorkers=1 src/{models/invocation-state,models/late-fee-usage,execution,execution-media.e2e,execution-recovery,execution-inline-usage,contract-version-compatibility,usage}.test.ts
+```
+
+## 10. 本机双仓与独立执行器复核
+
+版本　按每轮被测文件记录。三台取帧为业务 `2213577c`、中台 `f607cb8d`，成品回收为 `a7782996` 与 `2287249f`。Linux 按业务 `a7782996` 隔离检出，追加挂载复验用 `51b8b47e`。双实例集成 `q51b8b` 使用业务 `51b8b47e` 的产品实现、中台 `b55e6433` 对应源码和随后 `031324c3` 的契约断言。后续变更须按实际输入重新判定。
+
+### 取帧、存储与计量
+
+两次全新临时库分别 4/4，调用本机业务 API、受信测试 TLS、中台 API、媒体 Worker、PostgreSQL 与本地存储。模型和复核为合成夹具。测试驱动推进队列，不代替常驻调度。样片编码 1280×720，旋转后 720×1280，4 秒 16 帧，时基 1/16384。[三台取回的末帧](qa-runtime/r7/frames.png)从左到右为 IC、CY、JM，以四角颜色和白色中心校验索引 15，两轮摘要一致。
+
+| 入口 | 期望与结果 |
+|---|---|
+| IC-015 | 90°，4 秒端点拒绝 422。3.875 秒请求 63488，展示帧 61440，PNG 5609 字节 |
+| CY-007 | 270°，首帧 40960，业务请求 104448，回执 102400，展示区间结束 106496，JPEG 8230 字节 |
+| JM 首段及 JM-012 | 270°，尾帧 61440，PNG 5612 字节，重复取回使用缓存 |
+
+三单各有一份结算回执与两项计量，供应商费为 0，IC 和 CY 预留归零。JM 只核对中台帧单，不能推出视频费用。三个命名空间互换均拒绝 403。最初发现 IC 结果无主动持有，进一步用同摘要临时对象和到期时钟核对。未登记的空写入可回收，已上传成品仍可登记；清理只选到期临时版本，正式结果保留。无需伪造持有关系。
+
+### Linux 与双实例
+
+- 干净 Linux 三类引擎合计 141/141，逐帧核对 10 份成片，含中文字体、声音、审批快照和 Hypit 输出。另测同版整片重渲，视频帧摘要一致，个别编码音轨 16 位 PCM 相差 1～2 个整数单位，未认定所有容器字节完全相同。附加 Worker 在 root 环境可修正属主，旧断言误判。分开验证可修正与降权拒绝，macOS 14/14，断网 Linux root 与非 root 各 14/14，回收完成。
+- 首轮集成被合成档案版本窗口的旧断言拦截。按双仓实际版本修复后，单仓契约 292/292，七份契约一致，MP-006 为 0.5.1。两批本机服务复跑 37.871 秒，拒绝 8 项异常请求，重新建账无重复记录。同一素材 v2 为当前引用，合成账本 4 条，算时 1200 毫秒、费用 360 微元，预留为零。回查测试库、对象、Redis、进程和端口完成。[业务页与账本](qa-runtime/r7/two-stacks.png)。
+- 中台 `b55e6433` 对应改动的 `pnpm --dir ../tc-agent-runtime platform:verify` 通过，SDK 20、数据库 66、API 926、媒体 Worker 136 和 11 项演练。首轮百炼转写受理了被忽略的参数，修正后新配置、回滚和新调用拒绝，旧单仍可查。
+
+复跑　在两仓分别构建，业务执行 `pnpm contract:compare`、`pnpm test:contract`、`pnpm test:integration`。中台执行 `pnpm --dir ../tc-agent-runtime platform:verify`。合成供应商仅核对调用链，另见 [QA-RECOVERY](QA-RECOVERY.md) 的重启和清理证据。
+
+结果　本机双仓核对通过。真实服务器身份、远端队列、云端凭据、授权与真实供应商回执仍需按对应工单核验。
