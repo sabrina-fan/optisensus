@@ -5,6 +5,8 @@ import { AccessGuard } from './access-guard.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import type { AssetRecord, VersionLinkRecord } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
+import { EditorDeliveryPlatformService } from './editor-delivery-platform.service.js'
+import { verifyEditorMedia } from './editor-write-media.js'
 import { EditorDatabaseService } from './editor-database.service.js'
 import { EditorError } from './editor/errors.js'
 import { pauseTrimStateOf } from './editor/pause-state.js'
@@ -60,7 +62,7 @@ function kindOf(category: string, contentType: string): EditorAssetKind | null {
 async function accessibleAsset(
   assets: AssetStore,
   scope: ServiceScope,
-  assetId: string,
+  { assetId, versionId }: AssetTarget,
 ): Promise<AssetRecord> {
   const asset = await assets.assetById(assetId, scope.workspaceId, scope.ownerNamespace)
   if (!asset || asset.status !== 'active') {
@@ -73,7 +75,7 @@ async function accessibleAsset(
     scope.workspaceId,
     scope.ownerNamespace,
   )
-  if (!reference || reference.state !== 'active') {
+  if (!reference || reference.state !== 'active' || reference.platformVersionId !== versionId) {
     throw new EditorError('EDITOR_ASSET_UNAVAILABLE', '素材不存在或无权访问')
   }
   return asset
@@ -97,7 +99,7 @@ async function resolveAssetRef(
   scope: ServiceScope,
   target: AssetTarget,
 ): Promise<EditorAssetRef> {
-  const asset = await accessibleAsset(assets, scope, target.assetId)
+  const asset = await accessibleAsset(assets, scope, target)
   const link = await assetVersionLink(assets, scope, asset, target.versionId)
   const kind = kindOf(asset.category, link.contentType)
   if (!kind) throw new EditorError('EDITOR_ASSET_UNSUPPORTED', '仅支持图片或视频素材。')
@@ -188,6 +190,7 @@ export class EditorService {
 
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
+    @Inject(EditorDeliveryPlatformService) private readonly platform: EditorDeliveryPlatformService,
     @Inject(EditorDatabaseService) private readonly database: EditorDatabaseService,
     @Inject(AssetDatabaseService) private readonly assetDatabase: AssetDatabaseService,
   ) {}
@@ -223,6 +226,7 @@ export class EditorService {
       const assets = await this.assetDatabase.store()
       const source = await resolveAssetRef(assets, scope, input.source)
       const snapshot = buildInitialSnapshot(input, source)
+      await this.checkWrite(route, scope, assets, snapshot)
       const now = new Date().toISOString()
       const record = initialRecord(editorScopeOf(scope), snapshot, scope.userId, now)
       const created = await store.createInitial(editorScopeOf(scope), record)
@@ -249,6 +253,8 @@ export class EditorService {
       const refs = await resolveReplacementAssets(assets, scope, input.replacements)
       const baseSnapshot = buildRevisionSnapshot(current.snapshot, input, refs)
       const snapshot = await this.applyPauseTrim(store, editorScopeOf(scope), baseSnapshot, input)
+      await accessibleAsset(assets, scope, snapshot.source.asset)
+      await this.checkWrite(route, scope, assets, snapshot)
       const nextRevision = current.revision + 1
       const now = new Date().toISOString()
       const record = revisionRecord(editorScopeOf(scope), nextRevision, snapshot, scope.userId, now)
@@ -277,6 +283,34 @@ export class EditorService {
         body: { status: 'ok', editor: editorStateOf(records, result.record) },
       }
     })
+  }
+
+  private async checkWrite(
+    route: EditorRoute,
+    scope: ServiceScope,
+    assets: AssetStore,
+    snapshot: EditorSnapshot,
+  ) {
+    const checked = await verifyEditorMedia(this.platform, scope, snapshot, route.signal)
+    // 读取和解码可能跨越撤权。进入原有修订事务前重新核对项目与锁定素材。
+    const current = await this.workbench.authorizeProjectScope(
+      { ...route, action: 'write_project_editor' },
+      true,
+    )
+    if (current.userId !== scope.userId || current.ownerNamespace !== scope.ownerNamespace) {
+      throw new EditorError('EDITOR_ASSET_UNAVAILABLE', '工程授权已经改变。')
+    }
+    for (const ref of checked) {
+      const live = await resolveAssetRef(assets, scope, ref)
+      if (
+        live.sha256 !== ref.sha256 ||
+        live.byteSize !== ref.byteSize ||
+        live.contentType !== ref.contentType
+      ) {
+        throw new EditorError('EDITOR_ASSET_VERSION_UNAVAILABLE', '素材版本已变化。')
+      }
+    }
+    route.signal?.throwIfAborted()
   }
 
   private async applyPauseTrim(

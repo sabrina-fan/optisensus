@@ -24,6 +24,7 @@ const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
 
 export type LibraryApiHarness = {
+  readonly base: string
   readonly ctx: FlowContext
   readonly platform: AssetsPlatformStub
   readonly space: TestSpace
@@ -55,7 +56,8 @@ function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
     ...process.env,
     OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...env,
-    NODE_ENV: 'production',
+    NODE_ENV:
+      env.NODE_ENV === 'test' ? 'test' : env.NODE_ENV === 'development' ? 'development' : 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     OPTISENSUS_SESSION_SECRET: sessionSecret,
@@ -101,7 +103,7 @@ function envFor(space: TestSpace, leaseMs: number): Record<string, string> {
   }
 }
 
-export async function startLibraryApiHarness(): Promise<LibraryApiHarness> {
+export async function startLibraryApiHarness(options: { media?: boolean } = {}): Promise<LibraryApiHarness> {
   let platform: AssetsPlatformStub | undefined
   let container: TestPostgres | undefined
   let started: StartedApi | undefined
@@ -121,18 +123,25 @@ export async function startLibraryApiHarness(): Promise<LibraryApiHarness> {
       batch: syntheticBatch('library'),
     })
     let leaseMs = 30_000
-    started = await startLibraryApi(envFor(space, leaseMs), platform)
+    const apiSettings = () => ({
+      ...envFor(space, leaseMs),
+      ...(options.media ? { NODE_ENV: 'test', OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local' } : {}),
+    })
+    started = await startLibraryApi(apiSettings(), platform)
     const stop = onceCleanup(() =>
       closeResources([() => started?.running.stop(), () => container?.stop(), () => platform?.close()]),
     )
     return {
+      get base() {
+        return started!.base
+      },
       ctx: contextFor(started.base, space, started.running),
       platform,
       space,
       async restart(options = {}) {
         if (options.leaseMs !== undefined) leaseMs = options.leaseMs
         await started!.running.stop()
-        started = await startLibraryApi(envFor(space, leaseMs), platform!)
+        started = await startLibraryApi(apiSettings(), platform!)
         return contextFor(started.base, space, started.running)
       },
       stop,
