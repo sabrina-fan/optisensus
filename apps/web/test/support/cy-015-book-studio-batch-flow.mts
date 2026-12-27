@@ -61,7 +61,7 @@ async function addBatchEntry(page: Page, mode: string): Promise<void> {
   await expect(page.getByTestId('creation-batch-item').last()).toHaveAttribute('data-mode', mode)
 }
 
-async function prepareDraft(page: Page): Promise<void> {
+export async function prepareDraft(page: Page): Promise<void> {
   await page.getByTestId('book-studio-generate-ideas').click()
   const ideas = page.getByTestId('book-studio-idea')
   await expect.poll(() => ideas.count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(3)
@@ -310,4 +310,68 @@ export async function runBatchFlow(
   assert.deepEqual(blocked, [])
   await expect(page.getByTestId('creation-error')).toHaveCount(0)
   await expect(page.getByTestId('book-studio-error')).toHaveCount(0)
+}
+
+async function completedFilms(page: Page) {
+  const cards = page.getByTestId('book-studio-export')
+  await expect(cards).toHaveCount(2)
+  const films = await cards.evaluateAll((nodes) =>
+    nodes.map((node) => ({ id: node.getAttribute('data-export-id'), sha: node.getAttribute('data-sha256') })),
+  )
+  assert.ok(films.every((film) => film.id && film.sha))
+  return films
+}
+
+export async function verifyWithdrawnRetry(
+  page: Page,
+  services: StudioWebServices,
+  sourceKey: string,
+  withdraw: () => Promise<void>,
+) {
+  await openStudio(page, services)
+  await uploadPdf(page)
+  await prepareDraft(page)
+  await choosePickStyles(page, [sourceKey])
+  await addBatchEntry(page, 'pick')
+  await page
+    .getByTestId('creation-style-' + sourceKey)
+    .locator('input')
+    .uncheck()
+  await choosePickStyles(page, ['STY-03'])
+  await addBatchEntry(page, 'pick')
+  await page.getByTestId('creation-mode-smart').click()
+  await addBatchEntry(page, 'smart')
+  services.platform.failNext('writeComplete')
+  await page.getByTestId('creation-batch-submit').click()
+  const summary = page.getByTestId('creation-batch-summary')
+  await expect(summary).toHaveAttribute('data-status', 'partial', { timeout: 120000 })
+  const failed = itemAt(page, 1)
+  await expect(failed).toHaveAttribute('data-style-id', sourceKey)
+  await expect(failed).toHaveAttribute('data-status', 'failed')
+  await expect(itemAt(page, 2)).toHaveAttribute('data-style-id', 'STY-03')
+  await expect(itemAt(page, 2)).toHaveAttribute('data-enrolled', 'true')
+  const before = await batchRows(page)
+  assert.deepEqual(
+    before.map((row) => row.mode),
+    ['pick', 'pick', 'smart'],
+  )
+  await expect(itemAt(page, 3)).toHaveAttribute('data-enrolled', 'true')
+  const digests = await completedFilms(page)
+  await withdraw()
+  await page.reload()
+  await expect(summary).toHaveAttribute('data-status', 'partial')
+  assert.deepEqual(await batchRows(page), before)
+  await failed.getByTestId('creation-batch-retry').click()
+  await expect(failed).toHaveAttribute('data-attempts', '2')
+  await expect(failed.getByTestId('creation-batch-item-error')).toContainText('BOOK_CREATION_STYLE_INVALID')
+  await expect(failed).toHaveAttribute('data-style-id', sourceKey)
+  await expect(failed).toHaveAttribute('data-export-id', '')
+  await expect(failed).toHaveAttribute('data-enrolled', 'false')
+  const after = await batchRows(page)
+  assert.deepEqual(after.slice(1), before.slice(1))
+  await shot(page, 'creation-batch-view', '09-mixed-withdrawn-retry.png')
+  await page.reload()
+  await expect(summary).toHaveAttribute('data-status', 'partial')
+  assert.deepEqual(await batchRows(page), after)
+  assert.deepEqual(await completedFilms(page), digests)
 }

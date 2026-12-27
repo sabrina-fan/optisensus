@@ -71,6 +71,10 @@ import { PromptDatabaseService } from './prompt-database.service.js'
 import { PromptService } from './prompt-http.service.js'
 import { RemakeDatabaseService } from './remake-database.service.js'
 import { RemakeService } from './remake.service.js'
+import { HypitRunStore } from './asset-store-hypit-runs.ts'
+import { HypitPublisher } from './hypit-runs/publisher.ts'
+import { HypitWorker } from './hypit-runs/worker.ts'
+import { HypitSources } from './hypit-runs/snapshot.ts'
 import { RemakePlanAnalysisService } from './remake-plan/analysis.service.ts'
 import { RemakePlanContextService } from './remake-plan/context.service.ts'
 import { RemakePlanDatabaseService } from './remake-plan/database.service.ts'
@@ -206,6 +210,10 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     TaskService,
     RemakeDatabaseService,
     RemakeService,
+    HypitRunStore,
+    HypitSources,
+    HypitPublisher,
+    HypitWorker,
     RemakePlanDatabaseService,
     RemakePlanContextService,
     RemakePlanPlatformService,

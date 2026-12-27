@@ -16,8 +16,14 @@ import { buildSandboxEnv } from '../render/sandbox-policy.ts'
 import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../render/scratch.ts'
 import type { SandboxJob } from '../render/sandbox-types.ts'
-import { fail } from './errors.ts'
-import { inspectMedia, round3, verifyMediaTools, type MediaDeps, type MediaStreamInfo } from './media-core.ts'
+import { checkInterrupted, fail } from './errors.ts'
+import {
+  inspectRenderedMp4,
+  round3,
+  verifyMediaTools,
+  type MediaDeps,
+  type MediaStreamInfo,
+} from './media-core.ts'
 import { buildRenderDocument } from './render-html.ts'
 import { withStagedOutput } from './staging.ts'
 import type { RenderProgram } from './svml-model.ts'
@@ -30,6 +36,7 @@ export type RenderDeps = {
   chromiumPath: string
   ffmpegPath: string
   ffprobePath: string
+  signal?: AbortSignal
   timeoutMs?: number
 }
 
@@ -110,6 +117,7 @@ function encodeArgs(program: RenderProgram, framesDir: string, stagePath: string
 }
 
 type FrameCaptureInput = {
+  signal: AbortSignal | undefined
   program: RenderProgram
   scratch: SandboxScratch
   job: SandboxJob
@@ -120,6 +128,10 @@ type FrameCaptureInput = {
 
 async function captureProgramFrames(input: FrameCaptureInput): Promise<FontInfo> {
   let chromium: SandboxChromium | undefined
+  const abort = () => {
+    void chromium?.close().catch(() => undefined)
+  }
+  checkInterrupted(input.signal)
   try {
     chromium = await input.job.launchChromium({
       chromiumPath: input.chromiumPath,
@@ -129,12 +141,20 @@ async function captureProgramFrames(input: FrameCaptureInput): Promise<FontInfo>
       height: input.program.canvas.height,
       timeoutMs: remainingMs(input.deadline),
     })
+    input.signal?.addEventListener('abort', abort, { once: true })
+    checkInterrupted(input.signal)
     const page = await openSandboxPage(chromium, {
       html: buildRenderDocument(input.program),
       width: input.program.canvas.width,
       height: input.program.canvas.height,
       deadline: input.deadline,
     })
+    await evaluatePage(
+      chromium,
+      page.sessionId,
+      'Promise.all(Array.from(document.images, image => image.decode()))',
+      input.deadline,
+    )
     await evaluatePage(chromium, page.sessionId, 'window.__hypitRender(0)', input.deadline)
     const families = await readRenderedFonts(chromium, page.sessionId, CAPTION_SELECTOR, input.deadline)
     const fonts = fontInfoOf(families)
@@ -151,6 +171,7 @@ async function captureProgramFrames(input: FrameCaptureInput): Promise<FontInfo>
   } catch (error) {
     return mapRenderFailure(error)
   } finally {
+    input.signal?.removeEventListener('abort', abort)
     if (chromium !== undefined) await chromium.close().catch(() => undefined)
   }
 }
@@ -266,8 +287,10 @@ async function renderInScratch(
           timeoutMs: remainingMs(deadline),
           sandbox: { job, env },
         }
+        checkInterrupted(deps.signal)
         await verifyMediaTools(mediaDeps, 'RENDER_TIMEOUT')
         const fontInfo = await captureProgramFrames({
+          signal: deps.signal,
           program,
           scratch,
           job,
@@ -275,6 +298,7 @@ async function renderInScratch(
           chromiumPath: tools.chromiumPath,
           deadline,
         })
+        checkInterrupted(deps.signal)
         await encodeFrames({
           program,
           framesDir: scratch.framesDir,
@@ -284,7 +308,8 @@ async function renderInScratch(
           job,
           deadline,
         })
-        const probed = await inspectMedia(stagePath, {
+        checkInterrupted(deps.signal)
+        const probed = await inspectRenderedMp4(stagePath, {
           ...mediaDeps,
           timeoutMs: remainingMs(deadline),
         })
