@@ -1,3 +1,4 @@
+import { DialogInteraction } from './DialogInteraction.tsx'
 import { useEffect, useRef } from 'react'
 import type { useRunExecution } from './use-run-panel.ts'
 import styles from './AssistantLab.module.css'
@@ -95,7 +96,8 @@ export function DialogTranscript({ state }: { state: ReturnType<typeof useRunExe
           </div>
         ))}
       </div>
-      <SummaryOption state={state} />
+      <DialogInteraction key={state.dialog.key} state={state} />
+      {!state.dialog.interaction.questions && !state.approval ? <SummaryOption state={state} /> : null}
     </>
   )
 }

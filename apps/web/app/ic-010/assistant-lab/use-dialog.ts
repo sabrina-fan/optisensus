@@ -1,3 +1,4 @@
+import { interactionOf, type Interaction } from './dialog-interaction.ts'
 import { useCallback, useEffect, useState } from 'react'
 import { readDialog, type ToolMode } from './assistant-api.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
@@ -7,6 +8,7 @@ import { asRecord } from '../../../lib/identity-client.ts'
 type Session = { key: string; title: string }
 type Turn = { number: number; question: string; answer: string }
 type Transcript = {
+  interaction: Interaction
   checkpointThrough: number
   contextStart: number
   key: string
@@ -21,7 +23,14 @@ type Input = {
   profile: ModelCapability | undefined
   selectedGrantId: string
 }
-const empty: Transcript = { checkpointThrough: 0, contextStart: 1, key: '', turns: [], earlier: '' }
+const empty: Transcript = {
+  interaction: {},
+  checkpointThrough: 0,
+  contextStart: 1,
+  key: '',
+  turns: [],
+  earlier: '',
+}
 function rows<T>(data: unknown, a: string, b: string) {
   if (!Array.isArray(data)) throw Error()
   for (const value of data) {
@@ -59,6 +68,7 @@ async function fetchPage(read: ReturnType<typeof useReader>, key: string) {
     throw Error()
   return {
     key,
+    interaction: interactionOf(data),
     turns,
     checkpointThrough: typeof data.checkpointThrough === 'number' ? data.checkpointThrough : 0,
     contextStart: data.contextStart,
@@ -150,6 +160,7 @@ export function useDialog(input: Input) {
     const number = (dialog.turns.at(-1)?.number ?? 0) + 1
     select({
       ...dialog,
+      interaction: response.interaction,
       key,
       contextStart,
       checkpointThrough,

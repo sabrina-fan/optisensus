@@ -1,3 +1,4 @@
+import { interactionOf } from './dialog-interaction.ts'
 import type { CanvasDocument } from '../../../lib/canvas-archive-types.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import type {
@@ -188,6 +189,12 @@ function parseInvocationSummary(value: unknown): AssistantRunResponse['invocatio
 }
 
 export function parseRunResponse(record: JsonRecord): AssistantRunResponse | undefined {
+  let interaction
+  try {
+    interaction = interactionOf(record)
+  } catch {
+    return undefined
+  }
   const reply = typeof record.reply === 'string' ? record.reply : undefined
   const change = record.change === null ? null : parseChangeRecord(record.change)
   const parsed = required({
@@ -201,6 +208,7 @@ export function parseRunResponse(record: JsonRecord): AssistantRunResponse | und
     ? {
         status: 'ok',
         ...parsed,
+        interaction,
         contextStart: safeInt(record.contextStart) ?? 1,
         checkpointThrough: safeInt(record.checkpointThrough) ?? 0,
         summaryCount: Array.isArray(record.summaries) ? record.summaries.length : 0,

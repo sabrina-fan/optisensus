@@ -1,3 +1,4 @@
+import { submittedText } from './dialog-interaction.ts'
 import { useTurnScope, type ScopeContext } from './use-turn-scope.ts'
 import { useDialog } from './use-dialog.ts'
 import { mediaGrant } from './media-tools.ts'
@@ -128,10 +129,12 @@ function useTurnDraft(input: RunInput) {
   const [error, setError] = useState<RunError>(null)
 
   const [message, setMessage] = useState('')
+  const [approval, setApproval] = useState('')
   const scope = useTurnScope(input)
   function reset() {
     summary.setAccepted(false)
     scope.reset()
+    setApproval('')
     setMessage('')
     setError(null)
   }
@@ -139,25 +142,37 @@ function useTurnDraft(input: RunInput) {
     if (error) summary.setAccepted(false)
     setMessage(text)
   }
-  return { scope, summary, message, error, setError, changeMessage, reset }
+  return { scope, summary, message, error, setError, changeMessage, reset, approval, setApproval }
 }
 
+function submissionFields(draft: ReturnType<typeof useTurnDraft>, answers?: number[]) {
+  if (answers) return { choiceAnswers: answers, turnScope: { mode: 'read' as const }, selectedNodeIds: [] }
+  if (draft.approval)
+    return { approveState: draft.approval, turnScope: { mode: 'read' as const }, selectedNodeIds: [] }
+  return {
+    turnScope: draft.scope.value,
+    selectedNodeIds: draft.scope.selectedNodeIds,
+    ...(draft.summary.compression ? { compression: draft.summary.compression } : {}),
+  }
+}
 export function useRunExecution(input: RunInput) {
-  const { scope, summary, message, error, setError, changeMessage, reset } = useTurnDraft(input)
+  const draft = useTurnDraft(input)
+  const { scope, summary, message, error, setError, changeMessage, reset, approval, setApproval } = draft
   const [result, setResult] = useState<AssistantRunResponse | null>(null)
   const [toolMode, setToolMode] = useState<ToolMode>('native')
   const dialog = useDialog({ ...input, toolMode })
   const { running, submit, clear } = useSubmission(input, dialog)
   const busy = running || dialog.loading
-  const disabled = !input.canWrite || !input.canvasId || dialog.failed || !scope.ready
-  async function execute() {
-    const question = message.trim()
+  const disabled = !input.canWrite || !input.canvasId || dialog.failed || (!approval && !scope.ready)
+  const { questions } = dialog.interaction
+  async function execute(answers?: number[]) {
+    const question = submittedText(questions, answers, message)
     if (!question || !input.profile || busy || disabled) return
+    const fields = submissionFields(draft, answers)
     const payload = {
-      ...turnPayload(input.profile, input.selectedGrantId, question, scope.selectedNodeIds, dialog.key),
-      turnScope: scope.value,
+      ...turnPayload(input.profile, input.selectedGrantId, question, fields.selectedNodeIds, dialog.key),
+      ...fields,
       ...(toolMode === 'native' ? {} : { toolMode }),
-      ...(summary.compression ? { compression: summary.compression } : {}),
     }
     setError(null)
     const sent = await submit(payload)
@@ -182,6 +197,7 @@ export function useRunExecution(input: RunInput) {
     changeMode(value: string) {
       if (busy || (value !== 'native' && value !== 'structured-json' && value !== 'prompt-json')) return
       setToolMode(value)
+      setApproval('')
       summary.setAccepted(false)
       setError(null)
       setResult(null)
@@ -190,6 +206,9 @@ export function useRunExecution(input: RunInput) {
     disabled,
     result,
     error,
+    approval,
+    setApproval,
+    answer: (answers: number[]) => void execute(answers),
     run: () => void execute(),
     message,
     setMessage: changeMessage,

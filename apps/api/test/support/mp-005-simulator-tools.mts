@@ -124,12 +124,45 @@ function isReadToolReply(messages: unknown, name: unknown): boolean {
   )
 }
 
+function interactionCalls(messages: unknown): RawToolCall[] {
+  const last: unknown = Array.isArray(messages) ? messages.at(-1) : undefined
+  const text = isRecord(last) ? String(last.content) : ''
+  if (text.startsWith('请帮我梳理方向'))
+    return [
+      {
+        name: 'present_choices',
+        arguments: {
+          questions: [
+            { question: '方向', options: ['生成', '讨论'] },
+            { question: '风格', options: ['写实', '插画'] },
+          ],
+        },
+      },
+    ]
+  if (text.startsWith('记录创作阶段'))
+    return [
+      {
+        name: 'set_agent_state',
+        arguments: {
+          phase: 'script',
+          brief: '冬日剧本',
+          referenceNodeIds: ['text-1'],
+          targetDurationSeconds: 12,
+          approvedPlan: '雪景开场',
+          approvedNodeIds: ['text-1'],
+        },
+      },
+    ]
+  return []
+}
+
 function canvasToolOutcome(
   modelId: string,
   tools: readonly Record<string, unknown>[],
   messages: unknown,
 ): SimModeOutcome | undefined {
-  const rawCalls = canvasRawCalls(modelId)
+  const rawCalls =
+    modelId === 'synthetic-canvas-dialog-v1' ? interactionCalls(messages) : canvasRawCalls(modelId)
   if (rawCalls === undefined) return undefined
   if (isReadToolReply(messages, rawCalls[0]?.name)) {
     return outcome('succeeded', { text: '已读取画布', toolCalls: [] }, TOOLS_USAGE)

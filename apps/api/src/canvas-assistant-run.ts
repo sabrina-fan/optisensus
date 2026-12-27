@@ -1,4 +1,13 @@
 import { invocationOptions, jsonProtocol } from './canvas-assistant/tool-mode.js'
+import { isDialogTool } from './canvas-assistant/dialog-tools.js'
+import {
+  beginRequest,
+  dialogContext,
+  resumeDialog,
+  savedDialog,
+  dialogTranscript,
+  verifiedBody,
+} from './canvas-assistant/dialog-interaction.js'
 import { bindTurn } from './canvas-assistant-store/turn-binding.js'
 import {
   turnTools,
@@ -125,12 +134,6 @@ async function planCalls(
   }
 }
 
-function verifiedBody<T>(receipt: { fingerprint: string; body: T }, fingerprint: string) {
-  if (receipt.fingerprint !== fingerprint)
-    return assistantFail('INVALID_ASSISTANT_INPUT', '同一请求键不能更换请求内容')
-  return { status: 200, body: receipt.body }
-}
-
 type TurnInput = {
   boundary: TurnBoundary
   tools: ReturnType<typeof turnTools>
@@ -141,23 +144,14 @@ type TurnInput = {
   fingerprint: string
 }
 
-async function beginRequest(deps: AssistantRunDeps, turn: TurnInput) {
-  if (!deps.input.idempotencyKey) return 'initial' as const
-  const store = await deps.assistants.store()
-  return store.beginTurn({
-    ...turn.key,
-    fingerprint: turn.fingerprint,
-    version: turn.canvas.version,
-    instruction: deps.instruction,
-  })
-}
-
 async function prepareStepRun(
   deps: AssistantRunDeps,
   turn: TurnInput,
   prior: Awaited<ReturnType<typeof history>>,
 ) {
   const { scope, grant, canvas, key, fingerprint } = turn
+  if (!deps.input.idempotencyKey && grant?.allowedTools.some(isDialogTool))
+    return assistantFail('INVALID_ASSISTANT_INPUT', '会话工具需要请求键')
   const options = invocationOptions(deps.input.toolMode, turn.tools)
   const prompt = assistantPrompt(
     canvas,
@@ -166,9 +160,11 @@ async function prepareStepRun(
     turn.tools.map((tool) => tool.name),
     turnGuidance(turn.boundary.turnScope),
   )
-  const [base, current] = prompt.messages
+  const agentState = resumeDialog(deps.input, prior.dialog)
+  const [base, message] = prompt.messages
   const system = { ...base, content: base.content + options.guidance }
-  const recovery = await beginRequest(deps, turn)
+  const current = { ...message, content: message.content + dialogContext(agentState) }
+  const recovery = await beginRequest(deps, turn, prior.dialog)
   const runtime = { scope, recovery, key: key.id, fingerprint, recheck: () => recheck(deps, turn) }
   const budgetSystem = { ...system, content: instructedSystem(system.content, deps.instruction) }
   const retained = selectCanvasHistory(
@@ -180,7 +176,7 @@ async function prepareStepRun(
   )
   const memory = createMemory(deps, runtime, prior)
   await memory.prepare()
-  return { ...options, prompt, system, current, recovery, budgetSystem, retained, memory }
+  return { ...options, prompt, system, current, recovery, budgetSystem, retained, memory, agentState }
 }
 
 async function stepMessages(
@@ -244,14 +240,16 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     if (!parsed) return failInvocation(deps, grant, invocation, 'invalid_response', '模型输出格式不合法')
     if (deps.input.toolMode && grant) await recheck(deps, turn)
     const plan = await planCalls(turn, deps, parsed, invocation)
+    const stepOutput = dialogTranscript(parsed, plan.extras)
     const compatible = !!prepared.guidance
-    if (compatible) transcript.push(...jsonProtocol(parsed, plan.results, !!plan.operations.length))
-    else transcript.push(...protocol(parsed, plan.results))
+    if (compatible) transcript.push(...jsonProtocol(stepOutput, plan.results, !!plan.operations.length))
+    else transcript.push(...protocol(stepOutput, plan.results))
     results.push(...plan.results)
     toolInvocationIds.push(...plan.results.map(() => invocation.invocationId))
     // 只读调用附带的文字可能只是进度说明，须将结果回传模型。写入则先等待用户确认。
-    if (plan.operations.length || (!parsed.toolCalls.length && parsed.text.trim())) {
+    if (plan.extras || plan.operations.length || (!parsed.toolCalls.length && parsed.text.trim())) {
       return {
+        dialog: savedDialog(prepared.agentState, plan.extras),
         memory,
         retained: retained.retained,
         toolInvocationIds,
@@ -281,6 +279,7 @@ function turnResponse(
     status: 'ok' as const,
     contextStart,
     ...completed.memory.status(),
+    ...completed.dialog,
     reply: parsed.text,
     invocation: {
       invocationId: invocation.invocationId,
@@ -320,7 +319,8 @@ async function saveTurn(
   const { transcript, invocation, planned } = completed
   const traceId = currentTraceId()
   const change = proposedChange(turn, planned)
-  if (change || deps.input.compression || completed.memory.used()) await recheck(deps, turn)
+  if (change || Object.keys(completed.dialog).length || deps.input.compression || completed.memory.used())
+    await recheck(deps, turn)
   const store = await deps.assistants.store()
   const question = deps.input.messages[0].content
   const conversation = {
@@ -415,6 +415,7 @@ async function executeTurn(
     return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
   if (existing) {
     const replay = verifiedBody(existing, fingerprint)
+    if (existing.body.questions || existing.body.agentState) checkVersion(existing, canvas.version)
     if (consent || deps.input.expectedModel || Reflect.get(existing.conversation, 'usesSummary')) {
       checkVersion(existing, canvas.version)
       await requireProfile(deps, scope, savedModel(existing), 'read')

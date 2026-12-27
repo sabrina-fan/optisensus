@@ -11,6 +11,7 @@ type Option = { mode: TurnScope['mode']; label: string; hint: string }
 
 function canEdit(tools: Set<string>, nodes: CanvasNode[]) {
   return (
+    tools.has('set_agent_state') ||
     tools.has('create_text_node') ||
     tools.has('create_primary_script_node') ||
     (tools.has('create_group') &&
@@ -36,7 +37,11 @@ function choices(context: ScopeContext) {
   const { readable } = context
   const options: Option[] = [{ mode: 'read', label: '只读', hint: '仅使用已授权的读取工具。' }]
   if (canEdit(tools, nodes))
-    options.push({ mode: 'edit', label: '编辑', hint: '按授权创建或更新节点、新建连线，不删除或整理。' })
+    options.push({
+      mode: 'edit',
+      label: '编辑',
+      hint: '按授权记录会话阶段、创建或更新节点、新建连线，不删除或整理。',
+    })
   if (tools.has('arrange_nodes') && nodes.length) {
     if (readable.some((id) => titles.has(id)))
       options.push({ mode: 'selected', label: '整理选中节点', hint: '' })

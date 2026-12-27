@@ -1,4 +1,5 @@
 import { validMode } from './tool-mode.js'
+import { dialogView } from './dialog-interaction.js'
 import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
 import type { AssistantScope } from './types.js'
 import { assistantFail } from './errors.js'
@@ -82,7 +83,7 @@ async function page(ctx: Context, s: Selection, key: string) {
     checkVersion(r, ctx.version)
     const question: unknown = Reflect.get(r.conversation, 'question')
     if (typeof question !== 'string') return denied()
-    if (!turns.length) window = coverage(r)
+    if (!turns.length) window = { ...coverage(r), ...dialogView(r.body, r.closed) }
     const item = { number: Number(Reflect.get(r.conversation, 'number')), question, answer: r.body.reply }
     remaining -= Buffer.byteLength(JSON.stringify(item))
     if (turns.length && (remaining < 0 || turns.length >= 24)) {

@@ -1,3 +1,4 @@
+import { dialogTools, planDialog } from './dialog-tools.js'
 import { createToolContext, planToolCalls } from './execute.js'
 import type { CanvasDocument, CanvasProject } from '../canvas/index.js'
 import { grantedToolDefinitions } from './catalog.js'
@@ -13,6 +14,7 @@ export type TurnBoundary = { turnScope: TurnScope; selectedNodeIds: readonly str
 const writes: Record<TurnScope['mode'], readonly string[]> = {
   read: [],
   edit: [
+    'set_agent_state',
     'create_primary_script_node',
     'create_group',
     'create_text_node',
@@ -28,7 +30,8 @@ const writes: Record<TurnScope['mode'], readonly string[]> = {
 
 export function turnTools(grant: AssistantGrantRecord | null, scope: TurnScope) {
   const permitted = writes[scope.mode]
-  const tools = grantedToolDefinitions(grant?.allowedTools ?? [], true).filter(
+  const allowed = grant?.allowedTools ?? []
+  const tools = [...grantedToolDefinitions(allowed, true), ...dialogTools(allowed)].filter(
     (tool) => tool.kind === 'read' || permitted.includes(tool.name),
   )
   if (scope.mode !== 'read' && !tools.some((tool) => tool.kind === 'write'))
@@ -96,11 +99,15 @@ export function planTurn(
   })
   for (const call of calls) checkDeletion(turnScope, call)
   const selection = turnScope.mode === 'selected' ? selectedNodeIds : undefined
-  planToolCalls(context, calls, selection, { selectedNodeIds, canSuggestTitle: turnScope.mode === 'edit' })
+  const dialog = planDialog(calls, turn.tools, grant, canvas.document)
+  if (dialog) context.toolResults.push(dialog.entry)
+  else
+    planToolCalls(context, calls, selection, { selectedNodeIds, canSuggestTitle: turnScope.mode === 'edit' })
   // The planner includes group members moved indirectly in the actual targets.
   if (selection && context.operations.some((op) => op.targetIds.some((id) => !selection.includes(id))))
     denyCall('arrange_nodes')
   return {
+    ...(dialog ? { extras: dialog.extras } : {}),
     operations: context.operations,
     results: context.toolResults,
     afterDocument: context.document,

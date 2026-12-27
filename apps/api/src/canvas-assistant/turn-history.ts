@@ -1,3 +1,5 @@
+import type { DialogExtras } from './dialog-tools.js'
+import { dialogView } from './dialog-interaction.js'
 import { checkVersion, savedModel } from './dialog-history.js'
 import type { CanvasAssistantDatabaseService } from '../canvas-assistant-database.service.js'
 import type { RunAssistantPayload } from './policy.js'
@@ -8,6 +10,7 @@ import type { CompleteTurn } from './context-budget.js'
 type Message = Record<string, unknown>
 type Checkpoint = { through: number; text: string }
 type HistoryRead = {
+  dialog: DialogExtras
   turns: CompleteTurn[]
   model: Model | undefined
   checkpoint: Checkpoint | undefined
@@ -85,6 +88,7 @@ export async function history(
   const read = await reader(deps, scope, version)
   const { compression } = deps.input
   const state: HistoryRead = {
+    dialog: {},
     turns: [],
     model: pinned(deps.input),
     checkpoint: undefined,
@@ -96,6 +100,7 @@ export async function history(
   let id = previousId
   while (id) {
     const receipt = await read(id, state.model)
+    if (id === previousId) state.dialog = dialogView(receipt.body)
     const data = receipt.conversation
     state.model ??= savedModel(receipt)
     rememberCurrent(state, data, id === previousId)
@@ -105,6 +110,7 @@ export async function history(
   }
   const through = state.checkpoint?.through ?? 0
   return {
+    dialog: state.dialog,
     hasSteps: state.hasSteps,
     messages: state.turns.flat(),
     model: state.model,

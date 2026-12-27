@@ -1,5 +1,6 @@
 'use client'
 
+import { toolLabel } from './dialog-interaction.ts'
 import { TurnScopeFields } from './TurnScopeFields.tsx'
 import { DialogTranscript } from './DialogControls.tsx'
 import { ReferenceFields } from './ReferenceFields.tsx'
@@ -40,7 +41,7 @@ function ToolResults({ results }: { results: readonly AssistantToolResult[] }) {
     <ul className={styles.list} data-testid="tool-results">
       {results.map((result, index) => (
         <li key={result.callId} data-testid={`tool-result-${index}`} data-tool={result.name}>
-          <span className={styles.mono}>{result.name}</span>（{result.kind === 'read' ? '读取' : '写入提案'}）
+          <span className={styles.mono}>{result.name}</span>（{toolLabel(result)}）
         </li>
       ))}
     </ul>
@@ -186,6 +187,7 @@ function RunControls(props: {
 }
 
 function RunForm(props: {
+  waitingForChoices?: boolean
   children: React.ReactNode
   capabilities: readonly ModelCapability[]
   profileKey: string
@@ -226,7 +228,11 @@ function RunForm(props: {
         </p>
       )}
       {props.children}
-      <MessageField running={props.running} message={props.message} onMessageChange={props.onMessageChange} />
+      <MessageField
+        running={props.running || !!props.waitingForChoices}
+        message={props.message}
+        onMessageChange={props.onMessageChange}
+      />
       <RunControls
         disabled={props.disabled}
         running={props.running}
@@ -314,7 +320,8 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
         activeGrants={state.activeGrants}
         selectedGrantId={state.selectedGrantId}
         running={state.running}
-        disabled={state.disabled}
+        waitingForChoices={!!state.dialog.interaction.questions}
+        disabled={state.disabled || !!state.dialog.interaction.questions}
         onProfileChange={state.setProfileKey}
         onMessageChange={state.setMessage}
         onGrantChange={state.setSelectedGrantId}
@@ -367,6 +374,7 @@ function TurnContext({
   canvas: CanvasProject | null
   readable: readonly string[]
 }) {
+  if (state.dialog.interaction.questions || state.approval) return <DialogTranscript state={state} />
   return (
     <>
       <DialogTranscript state={state} />

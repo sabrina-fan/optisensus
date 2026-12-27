@@ -16,6 +16,8 @@ export type AssistantToolOption = {
 }
 
 export const ASSISTANT_TOOL_OPTIONS: readonly AssistantToolOption[] = [
+  { name: 'present_choices', label: '会话选择题（仅助手）', kind: 'read' },
+  { name: 'set_agent_state', label: '记录创作阶段（仅助手）', kind: 'write' },
   { name: 'get_canvas_summary', label: '读取画布摘要', kind: 'read' },
   { name: 'query_canvas_nodes', label: '筛选画布节点', kind: 'read' },
   { name: 'get_node', label: '读取单个节点', kind: 'read' },
@@ -110,6 +112,7 @@ export type TurnScope =
   | { mode: 'deleteNode' | 'deleteEdge'; id: string }
 
 export type AssistantRunResponse = {
+  interaction: import('./dialog-interaction.ts').Interaction
   contextStart: number
   checkpointThrough: number
   summaryCount: number

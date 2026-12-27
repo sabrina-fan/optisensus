@@ -1,7 +1,15 @@
-import { validMode, type ToolMode } from './tool-mode.js'
+import { validMode } from './tool-mode.js'
+import {
+  parseInteraction,
+  type RunAssistantPayload,
+  type ModelSelection,
+  type AssistantMessage,
+  type Compression,
+} from './run-input.js'
+import { isDialogTool } from './dialog-tools.js'
 import type { TurnScope } from './turn-scope.js'
 import { isMediaTool } from './media.js'
-import { isJsonValue, MP005_PATTERNS, type ModelInvocationInput } from '../mp-005-contract.js'
+import { isJsonValue, MP005_PATTERNS } from '../mp-005-contract.js'
 import { isAssistantToolName, maxContextNodes } from './catalog.js'
 import type { AssistantChangeStatus } from './types.ts'
 
@@ -11,23 +19,7 @@ export type AssistantParseResult<T> = { ok: true; value: T } | { ok: false; tamp
 
 export type CreateGrantPayload = { allowedTools: string[]; allowedNodeIds: string[] }
 export type RevokeGrantPayload = { expectedRevision?: number }
-type AssistantMessage = { role: 'user'; content: string }
-type ModelSelection = NonNullable<ModelInvocationInput['expectedModel']>
-type Compression = ModelSelection & { accepted: true; canvasVersion: number }
-export type RunAssistantPayload = {
-  toolMode?: ToolMode
-  expectedModel?: ModelSelection
-  compression?: Compression
-  grantId?: string
-  purpose: string
-  profileKey: string
-  previousTurnKey?: string
-  selectedNodeIds?: string[]
-  turnScope?: TurnScope
-  idempotencyKey?: string
-  parameters: Record<string, unknown>
-  messages: [AssistantMessage]
-}
+export type { RunAssistantPayload } from './run-input.js'
 export type ChangeActionPayload = { expectedVersion?: number }
 export type ListChangesQuery = { status?: AssistantChangeStatus; limit: number }
 export type ListAuditQuery = { action?: string; outcome?: 'ok' | 'denied' | 'error'; limit: number }
@@ -97,7 +89,7 @@ export function parseCreateGrantBody(body: unknown): AssistantParseResult<Create
   const allowedTools = uniqueStrings(
     parsed.value.allowedTools,
     32,
-    (name) => isAssistantToolName(name) || isMediaTool(name),
+    (name) => isAssistantToolName(name) || isMediaTool(name) || isDialogTool(name),
   )
   if (
     !allowedTools ||
@@ -287,6 +279,8 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
       'profileKey',
       'idempotencyKey',
       'previousTurnKey',
+      'choiceAnswers',
+      'approveState',
       'compression',
       'expectedModel',
       'selectedNodeIds',
@@ -300,7 +294,8 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
   if (!parsed.ok) return parsed
   const value = parseRunFields(parsed.value)
   if (!value) return { ok: false, tampered: false }
-  if (!applyTurnScope(parsed.value, value)) return { ok: false, tampered: false }
+  if (!applyTurnScope(parsed.value, value) || !parseInteraction(parsed.value, value))
+    return { ok: false, tampered: false }
   if (parsed.value.compression !== undefined) {
     const compression = consent(parsed.value.compression)
     if (!compression || !value.idempotencyKey) return { ok: false, tampered: false }

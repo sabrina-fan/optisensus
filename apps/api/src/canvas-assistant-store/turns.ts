@@ -1,3 +1,4 @@
+import type { DialogExtras } from '../canvas-assistant/dialog-tools.js'
 import type { bindTurn } from './turn-binding.js'
 import { digest, type TurnMode } from '../canvas-assistant/turn-key.js'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
@@ -12,7 +13,7 @@ import { lockActiveGrant, createChangeRecord, type CreateChangeRecordInput } fro
 import { scopeWhere } from './records.js'
 
 type TurnKey = { scope: AssistantScope; canvasId: string; id: string }
-type ResponseData = {
+type ResponseData = DialogExtras & {
   status: 'ok'
   reply: string
   invocation: {
@@ -28,6 +29,7 @@ type ResponseData = {
 }
 type Conversation = { grantId: string | null; previousId: string | null; messages: Record<string, unknown>[] }
 type Receipt = {
+  closed?: boolean
   conversation: Conversation
   fingerprint: string
   body: ResponseData & { change: AssistantChangeView | null }
@@ -56,7 +58,21 @@ export async function readTurn(client: BusinessModels, key: TurnKey): Promise<Re
   if (!row) return null
   const details = row.details as Record<string, unknown>
   if (typeof details.receipt !== 'string') return assistantFail('INVALID_ASSISTANT_INPUT', '回执不可用')
-  return JSON.parse(details.receipt) as Receipt
+  const receipt = JSON.parse(details.receipt) as Receipt
+  if (receipt.body.questions || receipt.body.pendingApproval) {
+    receipt.closed = Boolean(
+      await client.canvasAssistantAudit.findFirst({
+        where: {
+          ...scopeWhere(key.scope),
+          canvasId: key.canvasId,
+          id: 'request_dialog_' + key.id,
+          action: 'assistant.request',
+        },
+        select: { id: true },
+      }),
+    )
+  }
+  return receipt
 }
 
 async function commitTurn(tx: BusinessModels, input: Completion): Promise<Receipt> {

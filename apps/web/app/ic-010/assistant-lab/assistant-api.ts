@@ -70,7 +70,7 @@ async function send<T>(
   } catch {
     return failure(0, 'ASSISTANT_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
   }
-  const payload = await response.json().catch(() => undefined)
+  const payload: unknown = await response.json().catch(() => undefined)
   const record = asRecord(payload)
   if (
     !response.ok ||
@@ -185,6 +185,8 @@ export function revokeGrant(
 export type ToolMode = 'native' | 'structured-json' | 'prompt-json'
 export type RunAssistantInput = {
   toolMode?: ToolMode
+  choiceAnswers?: number[]
+  approveState?: string
   turnScope?: TurnScope
   expectedModel?: { modelId: string; configVersion: number }
   compression?: { accepted: true; canvasVersion: number; modelId: string; configVersion: number }
