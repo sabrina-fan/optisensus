@@ -82,6 +82,7 @@ type DatabaseUrls = {
   assetsUrl: string
   canvasUrl: string
   deliveryUrl: string
+  jmUrl: string
   templatesUrl: string
   galleryUrl: string
   importsUrl: string
@@ -106,6 +107,7 @@ function apiEnv(
     OPTISENSUS_ASSETS_DATABASE_URL: databases.assetsUrl,
     OPTISENSUS_CANVAS_DATABASE_URL: databases.canvasUrl,
     OPTISENSUS_DELIVERY_DATABASE_URL: databases.deliveryUrl,
+    OPTISENSUS_JM_DATABASE_URL: databases.jmUrl,
     OPTISENSUS_TEMPLATES_DATABASE_URL: databases.templatesUrl,
     OPTISENSUS_GALLERY_DATABASE_URL: databases.galleryUrl,
     OPTISENSUS_IMPORTS_DATABASE_URL: databases.importsUrl,
@@ -188,6 +190,7 @@ async function provisionDatabases(
     assetsUrl: url('assets'),
     canvasUrl: url('canvas'),
     deliveryUrl: url('delivery'),
+    jmUrl: url('jm'),
     templatesUrl: url('templates'),
     galleryUrl: url('gallery'),
     importsUrl: url('imports'),
