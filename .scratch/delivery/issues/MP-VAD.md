@@ -10,7 +10,7 @@
 
 **验收证据**　evidence/MP-VAD.md
 
-**复用核对**　已核对业务提交 `a76cd516` 与中台提交 `d8ab2bdf`（本机 `/Users/tongchong/Desktop/tc-agent-runtime` HEAD `9057a581`，后续提交未再修改 MediaKit VAD 或分离实现）。场景表、独立 VAD、分离轨校验、授权与幂等缓存、10 ms 区间校验及 FFmpeg 混音均已实现。本轮仅补充 VAD 边界、空数组与失败区分、44.1 kHz 重采样、重叠并集及 0.035/0.75 振幅验证，并核对现有测试、本机模拟回环与浏览器入口，未重复实现生产代码，未修改中台或 `references/`。
+**复用核对**　已核对业务提交 `a76cd516`、补测 `08a15fec`（当前工作树 `mp-vad-real-1227`，本轮基线 `b1cccf38`）与锁定中台 `9057a5818b2f`（与已部署版本一致，本轮在独立运行时 worktree 固定构建并回环）。场景表、独立 VAD、分离轨校验、授权与幂等缓存、10 ms 区间校验及 FFmpeg 混音均已实现。本轮未重复实现生产代码，未修改中台主树、其他 worktree、线上共享配置或 `references/`。已在当前工作树复跑定向测试、离线浏览器和锁定中台模拟回环，并记录真实 MediaKit 调用阻塞。真实供应商付费 VAD 与分离任务为 0，未取得真实分离轨，工单继续保持 `in-progress`。
 
 **写入文件**　Optisensus/apps/api/package.json、Optisensus/apps/api/test/popost-vad.test.mts、Optisensus/.scratch/delivery/issues/MP-VAD.md、Optisensus/.scratch/delivery/evidence/MP-VAD.md
 
