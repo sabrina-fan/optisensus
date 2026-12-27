@@ -1,5 +1,9 @@
 'use client'
 
+import { AppShell } from '@optisensus/ui'
+import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
+import { useState } from 'react'
+import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import type { CanvasCollection } from './use-canvas-collection.ts'
@@ -16,6 +20,7 @@ import styles from './CanvasArchive.module.css'
 export type CanvasArchiveWorkspaceProps = {
   workspaces: readonly CanvasWorkspaceOption[]
   workspaceId: string
+  canvasId?: string | undefined
   onWorkspaceChange: (workspaceId: string) => void
 }
 
@@ -62,7 +67,7 @@ function CanvasMain(props: {
 }) {
   const { canWrite, busy, collection, editor, exported, frame } = props
   return (
-    <section className={styles.mainColumn}>
+    <section id="canvas-project-tools" className={styles.mainColumn}>
       <CanvasDetailArea
         detailLoading={collection.detailLoading}
         canvas={collection.canvas}
@@ -83,17 +88,54 @@ function CanvasMain(props: {
 const emptyProjects: readonly CanvasProjectOption[] = []
 
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
-  const { workspaces, workspaceId, onWorkspaceChange, controller } = props
+  const { workspaceId, controller } = props
+  const [dirty, changed] = useState(false)
+  const active = controller.collection.canvas
+  return (
+    <AppShell brand={WORKBENCH_BRAND} offlineCopy={SHELL_OFFLINE_COPY} mainClassName={styles.shell}>
+      <div
+        className={styles.page}
+        data-testid="canvas-archive-workbench"
+        data-workspace-id={workspaceId}
+        data-can-write={String(controller.canWrite)}
+      >
+        {active && (
+          <CanvasBoard
+            key={active.id + ':' + active.version}
+            canvas={active}
+            state={controller}
+            changed={changed}
+          />
+        )}
+        <CanvasLibrary {...props} dirty={dirty} />
+      </div>
+    </AppShell>
+  )
+}
+
+export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
+  const controller = useCanvasWorkspace({
+    workspaceId: props.workspaceId,
+    canvasId: props.canvasId,
+    workspaces: props.workspaces,
+  })
+  return <CanvasWorkspaceBody {...props} controller={controller} />
+}
+
+function CanvasLibrary(
+  props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController; dirty: boolean },
+) {
+  const { workspaces, workspaceId, onWorkspaceChange, controller, dirty } = props
   const { collection, imported, editor, exported, frame } = controller
   const projects = workspaces.find((w) => w.id === workspaceId)?.projects ?? emptyProjects
   return (
-    <main
-      className={styles.page}
-      data-testid="canvas-archive-workbench"
-      data-workspace-id={workspaceId}
-      data-can-write={String(controller.canWrite)}
-    >
+    <div id="canvas-library" inert={dirty}>
       <CanvasArchiveHeader />
+      {props.canvasId && !collection.canvas && (
+        <a className={styles.button} href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(workspaceId)}>
+          返回画布库
+        </a>
+      )}
       <CanvasToolbar
         workspaces={workspaces}
         workspaceId={workspaceId}
@@ -131,21 +173,6 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
           frame={frame}
         />
       </div>
-    </main>
-  )
-}
-
-export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
-  const controller = useCanvasWorkspace({
-    workspaceId: props.workspaceId,
-    workspaces: props.workspaces,
-  })
-  return (
-    <CanvasWorkspaceBody
-      workspaces={props.workspaces}
-      workspaceId={props.workspaceId}
-      onWorkspaceChange={props.onWorkspaceChange}
-      controller={controller}
-    />
+    </div>
   )
 }

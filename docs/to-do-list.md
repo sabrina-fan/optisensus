@@ -12,7 +12,7 @@
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
 
-**开发进度**　118 张执行票中，100 张 `done`，UI-002～006、4 张原包数据票、[MP-DEPTH](../.scratch/delivery/issues/MP-DEPTH.md)、[MP-VAD](../.scratch/delivery/issues/MP-VAD.md) 和 [QA-PARITY](../.scratch/delivery/issues/QA-PARITY.md) 共 12 张 `ready-for-agent`，ENG-COS、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 5 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎；QA-SHARED 的 macOS/Windows 无独显设备矩阵已在当前产品代码复验通过，仍等待 QA-JM 签收前置及真实接口条件。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
+**开发进度**　118 张执行票中，103 张 `done`，13 张 `in-progress`，2 张 `ready-for-human`（CY-DATA、QA-FINAL）。进行中包括 UI-003～006、IC-DATA、MP-DEPTH、MP-VAD、ENG-COS、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 和 QA-PARITY。UI-002 确认稿为 `598d2f2a`，正式页面的功能与视觉分别验收。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎；QA-SHARED 的 macOS/Windows 无独显设备矩阵已在当前产品代码复验通过，仍等待 QA-JM 签收前置及真实接口条件。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
 
 **原包数据决定**　以三份原始安装包为本次导入范围，教程跟练包另列。先由 [DATA-001](../.scratch/delivery/issues/DATA-001.md) 核定归属，再并行处理[无限画布](../.scratch/delivery/issues/IC-DATA.md)、[CY·Studio](../.scratch/delivery/issues/CY-DATA.md)、[即梦](../.scratch/delivery/issues/JM-DATA.md)，由 QA-FINAL 签收。随包业务信息默认供所有已开通对应工作台的员工使用，包括工程、文案、模板和成片。仅明确的个人素材归原使用者，混合工程先去除私人内容，存疑或缺授权的部分暂不发布。新建个人副本和后续作品权限不变。复用已有历史工程导入和模板版本能力。
 
@@ -24,7 +24,7 @@
 
 **版本与登录决定**　业务代码和中台代码统一使用 TypeScript，所有类型检查和声明回归必须使用锁定的 TypeScript 7。Node.js、pnpm、Next.js、React、NestJS、Fastify、Prisma 等版本先按锁文件和两仓兼容性验证结果使用，不为追求最新版本提前升级。仓库和三个原始项目尚未提供公司 OIDC/SSO 配置，本项目采用 `tc-agent-runtime` 中 Better Auth 集成的设计作为参考，在 Optisensus 业务仓用 Better Auth + PostgreSQL 管理管理员分配的用户和会话，Better Auth 表和业务表共用 PostgreSQL 实例但分开 schema 和数据库账号，关闭公开注册，用户首次登录后修改初始密码。忘记密码由管理员审核并签发一次性短时重置链接。首版不启用 MFA 和 Passkey。业务工作台负责角色、工作空间和工作台权限。中台不共享用户表或浏览器 Cookie，业务后端统一以短时 EdDSA 非对称 JWT 调用中台。
 
-**COS 阶段决定（2026-12-26）**　[ENG-COS](../.scratch/delivery/evidence/ENG-COS.md) 已按 MP-002 接入可选 COS 驱动。默认使用本地存储。浏览器向中台传输分片，中台校验组装后写入对象存储。本轮仅限本机模拟和回环协议测试。腾讯云原生直传、桶权限、跨域、隔离前缀清理和真实回退尚未验收，未切换线上服务。
+**COS 阶段进度（2026-12-27）**　[ENG-COS](../.scratch/delivery/evidence/ENG-COS.md) 已实现 MP-002 的可选 COS 直传和原代理路径。本机模拟覆盖三个工作台。真实桶在 `recordings/optisensus/` 下已验证签名写读与 Range，浏览器跨域预检返回 403，版本控制、权限核验和自动清理仍待完成。未切换线上服务。
 
 **原版对照**　三个项目分别按源码入口、触发条件、处理过程、可见结果和副作用还原需求。先核对当前工作台，涉及共用能力再逐一比对另外两台。保留已确认的 Web 适配及暂缓决定。疑似问题先记录证据和影响，确认是原版缺陷后才改。缺证据时向负责人确认。
 
@@ -338,9 +338,8 @@
 
 | 任务 | 执行方式 | 交付 |
 |---|---|---|
-| 剩余工单 | 本机 Codex，`codex-ubuntu/codex/gpt-6.3-astra`，Medium | Ubuntu 是模型标识的一部分。在本机工作树实现和验证 |
-| 已完成工单的业务审查 | sunwentong MacBook 的 Grok Build，Grok 4.7，XHigh，完全访问 | 按独立写入范围拆分。先复现，修复确定性根因，主线程复核、测试并本地提交 |
-| 全仓、原版一致性、文档核对及工单建议 | Claude Code，`opencode-go/subq-savant-1.5`，Max | 先看实际代码和原版依据，再核对文档与工单。默认只读，回传证据和优先级 |
+| 剩余工单及确定性缺陷修复 | 本机 Codex，`codex-ubuntu/codex/gpt-6.3-astra`，Medium，完全访问 | 每个并行线程使用独立工作树。按文件划分职责，先复现再修复，交主线程复核和本地提交 |
+| 全仓、原版一致性与文档独立审查 | sunwentong MacBook 的 agy，Gemini Helium XHigh，完全访问，禁用 Plan | 只读核对原版依据、实际实现和工单，返回可复验的证据、影响和优先级 |
 | 定期架构与底层审查、交付终审 | sunwentong MacBook 的 agy，Gemini Helium XHigh，完全访问，禁用 Plan | 只读评审。所有纳入功能和 QA 完成并分别本地提交后，锁定双仓版本终审。采纳项修复复测后复审，结论纳入 QA-FINAL |
 
 同一范围仅一个写入方。先验收上一线程的产物和证据，再交接未完成部分。分析线程未经授权不改共享文件。
@@ -348,7 +347,7 @@
 已有规格或工单直接复用。把方括号替换为真实路径或编号，每次只发送当前一步。提示词首字符为斜杠，技能名小写，空格后接任务。Matt 负责对应工程步骤，pstack 补充当前风险所需的原则。
 
 - 派发每条线程前，在实际执行主机核实技能路径和可读性。本机以 `/pstack ` 起始，读 `~/.agents/skills/pstack/SKILL.md`，再从 `~/.local/share/pstack/skills/` 选读有关技能全文。下方指定 Matt 步骤时也附上 pstack 选读要求。
-- 远端仅有分项技能时，使用已安装的真实名称，例如 `/pstack-principle-make-operations-idempotent 复核 [工单] 的重复提交和重复扣费，先读该分项全文。` Grok 读取 `~/.grok/skills/` 下对应文件。agy 按该机实际可用的架构或影响分析技能执行。
+- 远端仅有分项技能时，使用已安装的真实名称，例如 `/pstack-principle-make-operations-idempotent 复核 [工单] 的重复提交和重复扣费，先读该分项全文。` agy 按该机实际可用的架构或影响分析技能执行。
 - 核实投递、实际读取、应用场景、首次失败与复测结果。排队中只记录已投递。若斜杠未被识别，先确认未投递再以启动提示词传入。缺少技能时记录缺口，保留原始技能，不改写历史工单署名和证据。
 
 ```text

@@ -121,6 +121,7 @@ function HistoryList({ history }: { history: readonly JmPromptHistoryEntry[] }) 
 }
 
 type NarrationPromptsPanelProps = {
+  styleLocked: boolean
   currentTask: JmTask | null
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
@@ -231,7 +232,7 @@ export function NarrationPromptsPanel(props: NarrationPromptsPanelProps) {
         shootingMode={props.shootingMode}
         wardrobe={props.wardrobe}
         effectiveWardrobe={prompts.effective_wardrobe}
-        disabled={disabled}
+        disabled={disabled || props.styleLocked}
         onShootingModeChange={props.onShootingModeChange}
         onWardrobeChange={props.onWardrobeChange}
       />

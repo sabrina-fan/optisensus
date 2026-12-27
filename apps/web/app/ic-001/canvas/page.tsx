@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
-import { selectToolWorkspaces, type ToolPageProps } from '../../../lib/ic-tool-workspaces.ts'
+import { selectToolWorkspaces } from '../../../lib/ic-tool-workspaces.ts'
 import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import type { WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { CanvasArchiveWorkbench, type CanvasWorkspaceOption } from './CanvasArchiveWorkbench.tsx'
@@ -38,6 +38,7 @@ function toWorkspaceOptions(entries: readonly WorkspaceEntry[]): CanvasWorkspace
     if (!entry) return []
     return [
       {
+        detail: { ...entry, workspace: { id: workspace.id, name: workspace.name }, role: workspace.role },
         id: workspace.id,
         name: workspace.name,
         role: workspace.role,
@@ -52,7 +53,11 @@ function toWorkspaceOptions(entries: readonly WorkspaceEntry[]): CanvasWorkspace
   })
 }
 
-export default async function CanvasArchivePage({ searchParams }: ToolPageProps) {
+type CanvasPageProps = {
+  searchParams: Promise<{ workspaceId?: string | string[]; canvasId?: string | string[] }>
+}
+
+export default async function CanvasArchivePage({ searchParams }: CanvasPageProps) {
   const cookie = readSessionCookie(await cookies())
   if (!cookie) {
     redirect('/login')
@@ -78,16 +83,28 @@ export default async function CanvasArchivePage({ searchParams }: ToolPageProps)
       <CanvasNotice testId="canvas-archive-unavailable" title="画布项目暂不可用" message={listed.message} />
     )
   }
-  if (listed.kind === 'denied') {
+  return renderLibrary(listed.kind === 'denied' ? [] : listed.data, await searchParams)
+}
+
+function renderLibrary(
+  entries: readonly WorkspaceEntry[],
+  { workspaceId, canvasId }: Awaited<CanvasPageProps['searchParams']>,
+) {
+  if (
+    canvasId !== undefined &&
+    (typeof workspaceId !== 'string' || !workspaceId || typeof canvasId !== 'string' || !canvasId.trim())
+  ) {
     return (
-      <CanvasNotice
-        testId="canvas-archive-denied"
-        title="无权访问画布项目"
-        message="当前账号没有可访问的 IC 工作空间。"
-      />
+      <main className={styles.page}>
+        <h1>无法打开此画布</h1>
+        <p>请从画布库重新选择工作空间和画布。</p>
+        <a className={styles.button} href="/ic-001/canvas">
+          返回画布库
+        </a>
+      </main>
     )
   }
-  const workspaces = selectToolWorkspaces(toWorkspaceOptions(listed.data), (await searchParams).workspaceId)
+  const workspaces = selectToolWorkspaces(toWorkspaceOptions(entries), workspaceId)
   if (workspaces.length === 0) {
     return (
       <CanvasNotice
@@ -97,5 +114,11 @@ export default async function CanvasArchivePage({ searchParams }: ToolPageProps)
       />
     )
   }
-  return <CanvasArchiveWorkbench workspaces={workspaces} />
+  return (
+    <CanvasArchiveWorkbench
+      key={JSON.stringify([workspaceId, canvasId])}
+      workspaces={workspaces}
+      canvasId={canvasId}
+    />
+  )
 }

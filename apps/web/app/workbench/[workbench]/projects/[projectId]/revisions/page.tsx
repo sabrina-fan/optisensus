@@ -1,3 +1,4 @@
+import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -184,6 +185,7 @@ export default async function EditRevisionsPage(props: PageProps) {
         data-can-write={String(ctx.project.canWrite)}
       >
         <RevisionsHeader detail={ctx.detail} project={ctx.project} />
+        <CyProjectNav workspaceId={ctx.detail.workspace.id} projectId={ctx.project.id} current="revisions" />
         <EditRevisionWorkspace
           workspaceId={ctx.detail.workspace.id}
           projectId={ctx.project.id}

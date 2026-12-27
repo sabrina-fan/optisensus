@@ -104,7 +104,7 @@ export function StudioShelfPanel({
   onUploadPdf: (file: File) => void
 }) {
   return (
-    <section className={styles.panel} data-testid="book-studio-shelf-panel">
+    <section className={styles.panel} id="shelf" tabIndex={-1} data-testid="book-studio-shelf-panel">
       <div className={styles.panelHead}>
         <div>
           <p className={styles.eyebrow}>书页与选稿</p>
@@ -127,7 +127,7 @@ export function StudioShelfPanel({
         <BookSummary book={book} />
       ) : !loading && books.length === 0 ? (
         <p className={styles.note} data-testid="book-studio-empty">
-          书架暂无图书，请先导入合成 PDF 或可提取文字的图书 PDF。
+          书架暂无图书，请先导入可提取文字的图书 PDF。
         </p>
       ) : null}
     </section>

@@ -2,12 +2,15 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { setTimeout as backoff } from 'node:timers/promises'
+import { colimaPublication, probePublication } from './publication.mts'
+import { setImmediate as yieldToSignals } from 'node:timers/promises'
 import { Client } from 'pg'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sanitizedEnv } from './env.mts'
 import { connectionUrl } from '../src/urls.mts'
+
+export { waitForPublishedPostgres } from './publication.mts'
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const composeFile = resolve(packageRoot, 'support/compose.test.yaml')
@@ -135,29 +138,6 @@ async function failAfterCleanup(primary: unknown, stop: () => Promise<void>): Pr
   throw primary
 }
 
-// Compose checks TCP inside the guest. Colima may still be publishing the loopback port.
-// Retry only the read-only startup probe. Never replay migration or application queries.
-function isStartingUp(error: unknown): boolean {
-  if (!(error instanceof Error)) return false
-  if ('code' in error) return ['ECONNREFUSED', 'ECONNRESET', '57P03'].includes(String(error.code))
-  // pg reports EOF before authentication as a plain Error without an operating system error code.
-  return error.message === 'Connection terminated unexpectedly'
-}
-
-export async function waitForPublishedPostgres(
-  connect: () => Promise<void>,
-  delay: (ms: number) => Promise<void> = backoff,
-): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await connect()
-    } catch (error) {
-      if (attempt >= 7 || !isStartingUp(error)) throw error
-      await delay(40 * 2 ** attempt)
-    }
-  }
-}
-
 async function checkEndpoint(adminUrl: string) {
   const timeout = 2000
   const deadline = performance.now() + timeout
@@ -185,18 +165,27 @@ const downArgs = ['down', '--volumes', '--remove-orphans', '--timeout', '5']
 const downTimeout = 30_000
 const pending = new Set<() => Promise<void>>()
 
+let cancelling = false
+
 function onSignal(signal: NodeJS.Signals): void {
+  cancelling = true
   const code = signal === 'SIGINT' ? 130 : 143
   void Promise.allSettled(Array.from(pending, (stop) => stop())).then(() => process.exit(code))
 }
 
-function registerCleanup(project: string, env: NodeJS.ProcessEnv, cancelUp: () => void) {
+function registerCleanup(
+  project: string,
+  env: NodeJS.ProcessEnv,
+  cancelUp: () => void,
+  guardCleanup: () => void,
+) {
   let stopPromise: Promise<void> | undefined
 
   // Node cannot await pending promises in an exit listener.
   function onExit(): void {
     try {
       cancelUp()
+      guardCleanup()
       execFileSync('docker', [...composeArgs(project), ...downArgs], {
         cwd: packageRoot,
         env,
@@ -221,7 +210,10 @@ function registerCleanup(project: string, env: NodeJS.ProcessEnv, cancelUp: () =
   function stop(): Promise<void> {
     if (stopPromise) return stopPromise
     cancelUp()
-    stopPromise = compose(project, downArgs, env, downTimeout).then(unregister)
+    stopPromise = Promise.resolve()
+      .then(guardCleanup)
+      .then(() => compose(project, downArgs, env, downTimeout))
+      .then(unregister)
     return stopPromise
   }
 
@@ -234,13 +226,18 @@ function registerCleanup(project: string, env: NodeJS.ProcessEnv, cancelUp: () =
   return stop
 }
 
-export async function startTestPostgres(): Promise<TestPostgres> {
-  assertLocalDockerContext()
+async function startInstance(previousPort?: number): Promise<TestPostgres | number> {
   const project = 'optisensus-base002-' + randomUUID().slice(0, 8)
   const password = randomBytes(24).toString('hex')
   const env = sanitizedEnv({ POSTGRES_PASSWORD: password })
   let activeUp: ChildProcess | undefined
-  const stop = registerCleanup(project, env, () => activeUp?.kill('SIGKILL'))
+  let publication: ReturnType<typeof colimaPublication> | undefined
+  const stop = registerCleanup(
+    project,
+    env,
+    () => activeUp?.kill('SIGKILL'),
+    () => publication?.guardCleanup(),
+  )
   try {
     await compose(project, ['up', '-d', '--wait', '--wait-timeout', '90'], env, 120000, (child) => {
       activeUp = child
@@ -254,7 +251,11 @@ export async function startTestPostgres(): Promise<TestPostgres> {
       password,
       database: 'postgres',
     })
-    await waitForPublishedPostgres(() => checkEndpoint(adminUrl))
+    assert.notEqual(port, previousPort, 'Colima 重复发布了失效端口')
+    if (process.platform === 'darwin' && previousPort === undefined) {
+      publication = colimaPublication(project, port, stop, () => cancelling)
+    }
+    if ((await probePublication(() => checkEndpoint(adminUrl), publication)) === 'replace') return port
     return {
       adminUrl,
       host,
@@ -266,4 +267,15 @@ export async function startTestPostgres(): Promise<TestPostgres> {
   } catch (error) {
     return failAfterCleanup(error, stop)
   }
+}
+
+export async function startTestPostgres(): Promise<TestPostgres> {
+  assertLocalDockerContext()
+  const first = await startInstance()
+  if (typeof first !== 'number') return first
+  await yieldToSignals()
+  if (cancelling) throw new Error('测试 PostgreSQL 启动已取消')
+  const replacement = await startInstance(first)
+  assert.ok(typeof replacement !== 'number')
+  return replacement
 }

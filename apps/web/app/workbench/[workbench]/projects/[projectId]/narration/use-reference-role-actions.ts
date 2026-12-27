@@ -161,11 +161,14 @@ function usePreviewAction(storage: ReferenceStorage, options: RoleActionOptions)
       if (!canWrite || !currentTask) return
       const task = currentTask
       setNotice(null)
+      const epoch = storage.previewEpoch.current
       void fetchReferenceReadGrant(workspaceId, projectId, task.id, role)
         .then((grant) => {
-          storage.setPreviewUrls((previous) => ({ ...previous, [role]: grant.url }))
+          if (epoch === storage.previewEpoch.current)
+            storage.setPreviewUrls((previous) => ({ ...previous, [role]: grant.url }))
         })
         .catch((grantError: unknown) => {
+          if (epoch !== storage.previewEpoch.current) return
           const message = errorMessageOf(grantError)
           storage.setRoleErrors((previous) => ({ ...previous, [role]: message }))
           setNotice({ tone: 'error', text: message })
@@ -183,6 +186,7 @@ export function useReferenceRoleActions(storage: ReferenceStorage, options: Role
     ((storage.state?.taskId === task.id && storage.state.locked) ||
       task.tour.locked ||
       task.spent > 0 ||
+      task.tour.frozen_segments.length > 0 ||
       task.segments.some((segment) => Boolean(segment.file)))
   const writeOptions = { ...options, canWrite: options.canWrite && !locked }
   const runRoleMutation = useRoleMutation(storage, writeOptions)

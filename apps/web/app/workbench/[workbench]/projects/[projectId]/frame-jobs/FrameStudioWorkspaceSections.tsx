@@ -52,6 +52,7 @@ function StudioSourceSection({ view }: { view: StudioWorkspaceView }) {
   const { parts, derived, core, flow } = view
   return (
     <SourcePanel
+      canWrite={view.canWrite}
       assets={parts.source.assets}
       selectedAssetId={parts.source.selectedAssetId}
       onSelectAsset={parts.source.setSelectedAssetId}
@@ -90,6 +91,7 @@ function StudioPlayerSection({ view }: { view: StudioWorkspaceView }) {
       pointInput={parts.player.pointInput}
       onPointInput={core.locateActions.handlePointInput}
       onLocate={flow.handlers.locate}
+      onFrame={core.locateActions.locateFrame}
       busy={derived.busy}
       mapping={parts.player.mapping}
       point={parts.player.point}

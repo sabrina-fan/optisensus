@@ -29,6 +29,7 @@ export type UploadFlowState = {
 }
 
 export type FrameObservation = {
+  readonly firstMediaTime: number | null
   readonly mediaTime: number
   readonly presentedFrames?: number
 }

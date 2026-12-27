@@ -17,7 +17,6 @@ import { randomHexId } from './books/studio.js'
 import { bookScopeOf } from './book-http-support.js'
 import type { FreeBillingView } from './book-creation-billing.service.js'
 import {
-  batchUsedOfRuns,
   freeModelSnapshot,
   historyOfRuns,
   planRecordOf,
@@ -69,8 +68,7 @@ function seedSourceOf(bookId: string, draftId: string, request: CreationRequest)
 export type PlanOverrides = {
   styles?: Awaited<ReturnType<typeof creationCatalogStyles>>
   runs?: CreationRunRecord[]
-  extraHistory?: readonly CreationStyleUse[]
-  extraBatchUsed?: readonly string[]
+  extraBatchUsed?: readonly CreationStyleUse[]
 }
 
 async function selectionStyles(
@@ -93,12 +91,13 @@ export async function planForRequest(
   const draft = ctx.loaded.state.drafts[index]!
   const runs = overrides.runs ?? (await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId))
   const source = sourceOf(ctx, request)
+  const { history, batchUsed } = historyOfRuns(runs, request, draft)
   const plan = resolveCreationPlan({
     ...(await selectionStyles(ctx, request.mode, overrides.styles)),
     request,
     seedSource: seedSourceOf(ctx.bookId, draft.id, request),
-    history: [...historyOfRuns(runs), ...(overrides.extraHistory ?? [])],
-    batchUsed: [...batchUsedOfRuns(runs, request.batchId), ...(overrides.extraBatchUsed ?? [])],
+    history,
+    batchUsed: [...batchUsed, ...(overrides.extraBatchUsed ?? [])],
     contextText: contextTextOf(request.mode, draft),
     ...(source === undefined ? {} : { source }),
   })

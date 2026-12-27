@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import type { NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import { LibraryManager } from './LibraryManager.tsx'
 import { NarrationEditor } from './NarrationEditor.tsx'
 import { NarrationModelsPanel } from './NarrationModelsPanel.tsx'
 import { NarrationTaskList } from './NarrationTaskList.tsx'
@@ -19,6 +20,7 @@ function NoticeBar({ notice }: { notice: NarrationNotice | null }) {
   return (
     <p
       className={notice.tone === 'ok' ? styles.noticeOk : styles.noticeError}
+      role={notice.tone === 'ok' ? 'status' : 'alert'}
       data-testid="narration-notice"
       data-tone={notice.tone}
     >
@@ -27,7 +29,7 @@ function NoticeBar({ notice }: { notice: NarrationNotice | null }) {
   )
 }
 
-function WorkspaceStatus({ loading, error }: { loading: boolean; error: string | null }) {
+function WorkspaceStatus({ loading, error, retry }: Pick<NarrationDataState, 'loading' | 'error' | 'retry'>) {
   if (loading) {
     return (
       <p className={styles.metaText} data-testid="narration-loading">
@@ -38,7 +40,10 @@ function WorkspaceStatus({ loading, error }: { loading: boolean; error: string |
   if (!error) return null
   return (
     <p className={styles.noticeError} data-testid="narration-load-error">
-      {error}
+      {error}{' '}
+      <button type="button" className={styles.ghostButton} onClick={retry}>
+        重新加载任务与授权
+      </button>
     </p>
   )
 }
@@ -131,16 +136,7 @@ function NarrationEditorPanel({
 
 type RecycleState = ReturnType<typeof useNarrationRecycle>
 
-function WorkspaceContent({
-  workspaceId,
-  projectId,
-  canWrite,
-  notice,
-  setNotice,
-  data,
-  editor,
-  recycle,
-}: {
+type ContentProps = {
   workspaceId: string
   projectId: string
   canWrite: boolean
@@ -149,31 +145,16 @@ function WorkspaceContent({
   data: NarrationDataState
   editor: EditorState
   recycle: RecycleState
-}) {
+}
+function WorkspaceContent(props: ContentProps) {
+  const { workspaceId, projectId, canWrite, notice, setNotice, data, editor } = props
   const models = data.models?.models ?? []
   return (
     <div className={styles.page} data-testid="narration-workspace">
       <NoticeBar notice={notice} />
-      <WorkspaceStatus loading={data.loading} error={data.error} />
-      <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
+      <WorkspaceStatus {...data} />
       <div className={styles.layout}>
-        <NarrationTaskList
-          tasks={data.tasks}
-          trash={data.trash}
-          activeTaskId={editor.currentTask?.id ?? null}
-          canWrite={canWrite}
-          busy={editor.busy || recycle.recycleBusy}
-          trashOpen={recycle.trashOpen}
-          pending={recycle.pending}
-          onNew={editor.startNew}
-          onOpen={editor.openTask}
-          onToggleTrash={recycle.toggleTrash}
-          onRequestDelete={recycle.requestDelete}
-          onRequestRestore={recycle.requestRestore}
-          onRequestPurge={recycle.requestPurge}
-          onConfirm={recycle.confirmRecycle}
-          onCancelConfirm={recycle.cancelConfirm}
-        />
+        <TaskSidebar {...props} />
         <NarrationEditorPanel
           workspaceId={workspaceId}
           projectId={projectId}
@@ -184,6 +165,9 @@ function WorkspaceContent({
           setNotice={setNotice}
         />
       </div>
+      <section id="jm-models" tabIndex={-1}>
+        <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
+      </section>
     </div>
   )
 }
@@ -230,5 +214,37 @@ export function NarrationWorkspace({
       editor={editor}
       recycle={recycle}
     />
+  )
+}
+
+function TaskSidebar({ workspaceId, projectId, canWrite, data, editor, recycle }: ContentProps) {
+  return (
+    <NarrationTaskList
+      tasks={data.tasks}
+      trash={data.trash}
+      activeTaskId={editor.currentTask?.id ?? null}
+      canWrite={canWrite}
+      busy={editor.busy || recycle.recycleBusy}
+      trashOpen={recycle.trashOpen}
+      pending={recycle.pending}
+      onNew={editor.startNew}
+      onOpen={editor.openTask}
+      onToggleTrash={recycle.toggleTrash}
+      onRequestDelete={recycle.requestDelete}
+      onRequestRestore={recycle.requestRestore}
+      onRequestPurge={recycle.requestPurge}
+      onConfirm={recycle.confirmRecycle}
+      onCancelConfirm={recycle.cancelConfirm}
+    >
+      <LibraryManager
+        workspaceId={workspaceId}
+        projectId={projectId}
+        purpose={editor.form.kind}
+        disabled={!canWrite || editor.references.locked || editor.busy || data.loading || recycle.recycleBusy}
+        libraries={data.libraries}
+        defaultLibraryId={data.defaultLibraryId}
+        reload={data.reloadLibraries}
+      />
+    </NarrationTaskList>
   )
 }

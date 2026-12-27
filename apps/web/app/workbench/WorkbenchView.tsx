@@ -14,6 +14,7 @@ import { WorkbenchShell } from './WorkbenchShell.tsx'
 
 import { ConnectionDiagnostics } from './ConnectionDiagnostics.tsx'
 import { NewProject } from './NewProject.tsx'
+import { RecentCanvases } from './ic-start/RecentCanvases.tsx'
 import { ProjectThumbnail } from './ProjectThumbnail.tsx'
 import { ProjectCover } from './ProjectCover.tsx'
 import { projectHref, workbenchNames } from './project-links.ts'
@@ -170,6 +171,7 @@ function WorkbenchLinkCard({ workspace, entry }: { workspace: WorkspaceEntry; en
         )}
       </div>
       <Projects workspaceId={workspaceId} entry={entry} />
+      {workbench === 'ic' && <RecentCanvases workspaceId={workspaceId} />}
     </div>
   )
 }

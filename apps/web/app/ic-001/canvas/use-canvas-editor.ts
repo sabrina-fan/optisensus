@@ -50,6 +50,7 @@ async function saveProject(
   options: EditorOptions,
   viewportKDraft: string,
   backgroundDraft: CanvasBackgroundMode,
+  board?: CanvasDocument,
 ): Promise<void> {
   const { workspaceId, canvas, canWrite, busy, setBusy, applyCanvas, mergeSummary, setActionState } = options
   if (!canvas || !canWrite || busy !== null) return
@@ -60,7 +61,7 @@ async function saveProject(
   }
   setBusy('save')
   try {
-    const nextDocument: CanvasDocument = {
+    const nextDocument: CanvasDocument = board ?? {
       ...canvas.document,
       backgroundMode: backgroundDraft,
       viewport: { ...canvas.document.viewport, k: nextK },
@@ -102,6 +103,8 @@ export function useCanvasEditor(options: EditorOptions) {
     backgroundDraft,
     setBackgroundDraft,
     handleRename: () => renameProject(options, nameDraft),
+    saveBoard: (board: CanvasDocument) =>
+      saveProject(options, String(board.viewport.k), board.backgroundMode, board),
     handleSave: () => saveProject(options, viewportKDraft, backgroundDraft),
   }
 }

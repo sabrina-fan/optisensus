@@ -37,10 +37,9 @@ export function batchDigestOf(body: CreationBatchBody): string {
   )
 }
 
-function accumulate(plan: CreationPlan, history: CreationStyleUse[], batchUsed: string[]): void {
+function accumulate(plan: CreationPlan, batchUsed: CreationStyleUse[]): void {
   if (plan.mode === 'free') return
-  history.push({ styleId: plan.styleId })
-  batchUsed.push(plan.styleId)
+  batchUsed.push({ styleId: plan.styleId, layoutName: plan.layoutName })
 }
 
 async function preplanOne(input: {
@@ -70,8 +69,7 @@ export async function preplanBatch(ctx: CreationContext, body: CreationBatchBody
   const catalog = body.items.some(({ request }) => request.mode !== 'free' && request.mode !== 'follow')
     ? { styles: await creationCatalogStyles(ctx.runtime, ctx.scope) }
     : {}
-  const history: CreationStyleUse[] = []
-  const batchUsed: string[] = []
+  const batchUsed: CreationStyleUse[] = []
   const items: PlannedBatchItem[] = []
   let estimateBytes = 0
   for (const [offset, item] of body.items.entries()) {
@@ -79,11 +77,11 @@ export async function preplanBatch(ctx: CreationContext, body: CreationBatchBody
       ctx,
       item,
       index: offset + 1,
-      overrides: { ...catalog, runs, extraHistory: history, extraBatchUsed: batchUsed },
+      overrides: { ...catalog, runs, extraBatchUsed: batchUsed },
     })
     items.push(result.planned)
     estimateBytes += estimateItemBytes(result.draftBytes)
-    accumulate(result.planned.plan, history, batchUsed)
+    accumulate(result.planned.plan, batchUsed)
   }
   return { items, digest: batchDigestOf(body), estimateBytes }
 }

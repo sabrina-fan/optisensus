@@ -84,15 +84,18 @@ async function runManagement(
   }
 }
 
-export function useCanvasWorkspace(options: {
+type WorkspaceOptions = {
   workspaceId: string
+  canvasId?: string | undefined
   workspaces: readonly CanvasWorkspaceOption[]
-}) {
+}
+
+export function useCanvasWorkspace(options: WorkspaceOptions) {
   const { workspaceId, workspaces } = options
   const [busy, setBusy] = useState<BusyState>(null)
   const activeWorkspace = workspaces.find((item) => item.id === workspaceId)
   const canWrite = activeWorkspace?.canWrite ?? false
-  const collection = useCanvasCollection(workspaceId)
+  const collection = useCanvasCollection(workspaceId, options.canvasId)
   const imported = useCanvasImport({
     workspaceId,
     canWrite,

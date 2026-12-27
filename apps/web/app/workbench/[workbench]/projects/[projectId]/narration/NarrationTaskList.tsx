@@ -1,5 +1,7 @@
 'use client'
 
+import { ResizablePanel } from '@optisensus/ui'
+import studio from './studio.module.css'
 import type { JmTaskSummary, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
 import { ConfirmPanel, TrashPanel } from './NarrationTrash.tsx'
@@ -52,6 +54,7 @@ function TaskItem({
         data-task-id={task.id}
         data-version={task.version}
         data-kind={task.kind}
+        aria-current={active ? 'true' : undefined}
         data-active={String(active)}
         disabled={busy}
         onClick={() => onOpen(task.id)}
@@ -100,8 +103,8 @@ function TaskPanelHeader({
   return (
     <div className={styles.panelHead}>
       <div>
+        <small>DREAM · STUDIO</small>
         <h2>口播任务</h2>
-        <p className={styles.metaText}>点击任务可重开草稿并核对版本、人物、音色、文案、场景与模型参数。</p>
       </div>
       <div className={styles.actions}>
         <button
@@ -168,6 +171,7 @@ function TaskItems({
 }
 
 type NarrationTaskListProps = {
+  children: React.ReactNode
   tasks: readonly JmTaskSummary[]
   trash: readonly JmTaskTrashEntry[]
   activeTaskId: string | null
@@ -232,34 +236,43 @@ function TaskListExtra(props: TaskListExtraProps) {
 export function NarrationTaskList(props: NarrationTaskListProps) {
   const { tasks, trash, activeTaskId, canWrite, busy, trashOpen, onNew, onOpen } = props
   return (
-    <section className={styles.panel} data-testid="narration-task-panel">
-      <TaskPanelHeader
-        trashCount={trash.length}
-        trashOpen={trashOpen}
-        canWrite={canWrite}
-        busy={busy}
-        onNew={onNew}
-        onToggleTrash={props.onToggleTrash}
-      />
-      <TaskItems
-        tasks={tasks}
-        activeTaskId={activeTaskId}
-        canWrite={canWrite}
-        busy={busy}
-        onOpen={onOpen}
-        onRequestDelete={props.onRequestDelete}
-      />
-      <TaskListExtra
-        trash={trash}
-        canWrite={canWrite}
-        busy={busy}
-        trashOpen={trashOpen}
-        pending={props.pending}
-        onRequestRestore={props.onRequestRestore}
-        onRequestPurge={props.onRequestPurge}
-        onConfirm={props.onConfirm}
-        onCancelConfirm={props.onCancelConfirm}
-      />
-    </section>
+    <ResizablePanel title="任务侧栏" defaultWidth={228} minWidth={205} maxWidth={330}>
+      <aside className={studio.sidebar} data-testid="narration-task-panel">
+        <TaskPanelHeader
+          trashCount={trash.length}
+          trashOpen={trashOpen}
+          canWrite={canWrite}
+          busy={busy}
+          onNew={onNew}
+          onToggleTrash={props.onToggleTrash}
+        />
+        {props.children}
+        <div className={studio.links}>
+          <span>任务 · {tasks.length}</span>
+          <a href="#jm-models">模型授权</a>
+        </div>
+        <div>
+          <TaskItems
+            tasks={tasks}
+            activeTaskId={activeTaskId}
+            canWrite={canWrite}
+            busy={busy}
+            onOpen={onOpen}
+            onRequestDelete={props.onRequestDelete}
+          />
+        </div>
+        <TaskListExtra
+          trash={trash}
+          canWrite={canWrite}
+          busy={busy}
+          trashOpen={trashOpen}
+          pending={props.pending}
+          onRequestRestore={props.onRequestRestore}
+          onRequestPurge={props.onRequestPurge}
+          onConfirm={props.onConfirm}
+          onCancelConfirm={props.onCancelConfirm}
+        />
+      </aside>
+    </ResizablePanel>
   )
 }

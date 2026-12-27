@@ -210,7 +210,7 @@ export function EditorExportPanel({
   const actions = state.exportsState
   const disabled = !canWrite || editorBusy || actions.busy || targetRevision === null
   return (
-    <section className={styles.panel} data-testid="editor-export-panel">
+    <section className={styles.panel} id="export" tabIndex={-1} data-testid="editor-export-panel">
       <div className={styles.panelHead}>
         <div>
           <p className={styles.eyebrow}>成片交付</p>

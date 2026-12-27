@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   errorMessageOf,
   fetchNarrationBudget,
@@ -128,35 +128,49 @@ export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetS
   const { workspaceId, projectId, currentTask, setNotice } = options
   const taskId = currentTask?.id ?? null
   const taskVersion = currentTask?.version ?? 0
+  const sequence = useRef(0)
+  const [pricedTask, setPricedTask] = useState<JmTask | null>(null)
   const ctx: MutationCtx = { ...options, setBudget, setBudgetCapDraft }
 
   const loadBudget = useCallback(
     async (targetId: string): Promise<void> => {
+      const request = ++sequence.current
       setBudgetLoading(true)
+      setPricedTask(null)
       try {
         const result = await fetchNarrationBudget(workspaceId, projectId, targetId)
+        if (request !== sequence.current) return
+        if (result.task.id !== targetId || result.task.projectId !== projectId)
+          throw new Error('报价与当前任务不一致，请重新打开任务。')
+        setPricedTask(result.task)
         setBudget(result.budget)
         setBudgetCapDraft(String(result.budget.task_budget))
       } catch (error) {
+        if (request !== sequence.current) return
         setNotice({ tone: 'error', text: errorMessageOf(error) })
       } finally {
-        setBudgetLoading(false)
+        if (request === sequence.current) setBudgetLoading(false)
       }
     },
     [workspaceId, projectId, setNotice],
   )
 
+  const invalidate = useCallback(() => {
+    sequence.current++
+  }, [])
   useEffect(() => {
     if (!taskId) {
+      setBudgetLoading(false)
       setBudget(null)
       setBudgetCapDraft('')
       return
     }
     void loadBudget(taskId)
-  }, [taskId, taskVersion, loadBudget])
+    return invalidate
+  }, [taskId, taskVersion, loadBudget, invalidate])
 
   return {
-    budget,
+    budget: pricedTask?.id === taskId && pricedTask.version === taskVersion ? budget : null,
     budgetCapDraft,
     budgetLoading,
     setBudgetCapDraft,

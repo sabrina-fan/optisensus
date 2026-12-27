@@ -1,6 +1,7 @@
 'use client'
 
-import { FormMessage } from '@optisensus/ui'
+import projectStyles from '../../../../cy-start/project.module.css'
+import { FormMessage, ResizablePanel } from '@optisensus/ui'
 import { useMemo } from 'react'
 import { editorBasePath } from '../../../../../../lib/editor-client.ts'
 import { editorAssetOptions } from '../../../../../../lib/editor-model.ts'
@@ -85,6 +86,26 @@ function EditorStatusBar({ revision, description }: { revision: number | null; d
 type EditorState = ReturnType<typeof useEditorWorkspace>
 type EditorDetail = NonNullable<NonNullable<EditorState['editor']>['active']>
 
+function timelineTools(
+  state: EditorState,
+  assets: ReturnType<typeof editorAssetOptions>,
+  canWrite: boolean,
+  latest: boolean,
+) {
+  if (!canWrite || state.busy || !latest) return undefined
+  return { assets, draft: state.draft, insert: state.addReplacement }
+}
+
+type ReadyProps = {
+  state: EditorState
+  latest: EditorDetail
+  assetOptions: ReturnType<typeof editorAssetOptions>
+  assetsBase: string
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+}
+
 function EditorReadyContent({
   state,
   latest,
@@ -93,15 +114,7 @@ function EditorReadyContent({
   workspaceId,
   projectId,
   canWrite,
-}: {
-  state: EditorState
-  latest: EditorDetail
-  assetOptions: ReturnType<typeof editorAssetOptions>
-  assetsBase: string
-  workspaceId: string
-  projectId: string
-  canWrite: boolean
-}) {
+}: ReadyProps) {
   const viewed = state.viewDetail ?? latest
   return (
     <>
@@ -109,8 +122,9 @@ function EditorReadyContent({
         revision={state.editor?.currentRevision ?? null}
         description={latest.summary.description}
       />
-      <div className={styles.layout}>
+      <div className={projectStyles.desk}>
         <EditorPreviewPanel
+          tools={timelineTools(state, assetOptions, canWrite, viewed.revision === latest.revision)}
           assetsBase={assetsBase}
           detail={viewed}
           latestRevision={state.editor?.currentRevision ?? null}
@@ -118,21 +132,23 @@ function EditorReadyContent({
           busy={state.busy}
           onViewLatest={state.viewLatest}
         />
-        <EditorHistoryPanel
-          revisions={state.editor?.revisions ?? []}
-          activeRevision={viewed.revision}
-          busy={state.busy}
-          onSelect={state.selectRevision}
-        />
+        <ResizablePanel title="剪辑参数与修订" side="right" defaultWidth={316} minWidth={280} maxWidth={400}>
+          <EditorDraftPanel
+            state={state}
+            assets={assetOptions}
+            latestRevision={state.editor?.currentRevision ?? null}
+            fps={latest.snapshot.source.fps}
+            frameCount={latest.snapshot.source.frameCount}
+            canWrite={canWrite}
+          />
+          <EditorHistoryPanel
+            revisions={state.editor?.revisions ?? []}
+            activeRevision={viewed.revision}
+            busy={state.busy}
+            onSelect={state.selectRevision}
+          />
+        </ResizablePanel>
       </div>
-      <EditorDraftPanel
-        state={state}
-        assets={assetOptions}
-        latestRevision={state.editor?.currentRevision ?? null}
-        fps={latest.snapshot.source.fps}
-        frameCount={latest.snapshot.source.frameCount}
-        canWrite={canWrite}
-      />
       <EditorSoundPanel
         workspaceId={workspaceId}
         projectId={projectId}
@@ -244,6 +260,12 @@ export function EditorWorkspace({
   const assetOptions = useMemo(() => editorAssetOptions(state.assets), [state.assets])
   return (
     <div className={styles.page} data-testid="editor-workspace" data-can-write={String(canWrite)}>
+      {state.editor && (
+        <nav className={projectStyles.steps} aria-label="工程交付">
+          <a href="#handoff">工程交接</a>
+          <a href="#export">成片与工程导出</a>
+        </nav>
+      )}
       <WorkspaceMessages state={state} canWrite={canWrite} />
       {state.loading && !state.editor ? (
         <p className={styles.note} data-testid="editor-loading">

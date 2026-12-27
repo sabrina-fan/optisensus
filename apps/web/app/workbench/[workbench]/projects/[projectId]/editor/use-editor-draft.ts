@@ -18,6 +18,10 @@ function initialDraft(snapshot: EditorSnapshot | null): EditorDraft {
   return snapshot ? draftFromSnapshot(snapshot) : { replacements: [], subtitles: [] }
 }
 
+function replacementAt(row: DraftReplacementRow, fromFrame: number, frameCount: number) {
+  return { ...row, fromFrame, toFrame: Math.min(frameCount, fromFrame + row.toFrame) }
+}
+
 export function useEditorDraft(snapshot: EditorSnapshot | null, epoch: number) {
   const [draft, setDraft] = useState<EditorDraft>(() => initialDraft(snapshot))
   const sequence = useRef(1)
@@ -32,9 +36,10 @@ export function useEditorDraft(snapshot: EditorSnapshot | null, epoch: number) {
   }, [])
 
   const addReplacement = useCallback(
-    (asset: EditorAssetOption | undefined, fps: number, frameCount: number) => {
+    (asset: EditorAssetOption | undefined, fps: number, frameCount: number, fromFrame = 0) => {
       const row = createReplacementRow(nextKey('draft-replacement'), asset, fps, frameCount)
-      setDraft((current) => ({ ...current, replacements: [...current.replacements, row] }))
+      const placed = replacementAt(row, fromFrame, frameCount)
+      setDraft((current) => ({ ...current, replacements: [...current.replacements, placed] }))
     },
     [nextKey],
   )

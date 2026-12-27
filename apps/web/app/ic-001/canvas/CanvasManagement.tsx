@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { ActionButton, ThemeToggle } from '@optisensus/ui'
+import { ActionButton } from '@optisensus/ui'
 import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import styles from './CanvasArchive.module.css'
 
@@ -43,7 +43,6 @@ export function CanvasManagement({ state }: { state: CanvasWorkspaceController }
         </>
       )}
       {!canvas && actionState.state === 'error' && <p role="alert">{actionState.message}</p>}
-      <ThemeToggle />
     </>
   )
 }

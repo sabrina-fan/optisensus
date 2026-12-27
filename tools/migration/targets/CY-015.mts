@@ -1,5 +1,11 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { runAdapter } from '../adapter.mts'
-import { pairBatchFiles, resolveCreationPlan } from '../../../apps/api/src/books/creation.ts'
+import {
+  listCreationStyles,
+  pairBatchFiles,
+  resolveCreationPlan,
+} from '../../../apps/api/src/books/creation.ts'
 import {
   parseCreationBatchBody,
   parseCreationPairBody,
@@ -14,12 +20,21 @@ import {
 } from '../../../apps/api/src/books/creation-batch-types.ts'
 import { BookError } from '../../../apps/api/src/books/errors.ts'
 import type { BookStudioRuntime } from '../../../apps/api/src/book-studio-runtime.ts'
+import type { CreationContext } from '../../../apps/api/src/book-creation-planner.ts'
+import type { CreationBatchBody } from '../../../apps/api/src/books/creation-api.ts'
 
 const { creationBatchRetryOperation } =
   await import('../../../apps/api/src/book-creation-batch-operations.ts')
+const { preplanBatch } = await import('../../../apps/api/src/book-creation-batch-preplan.ts')
 
 type Pair = PairingInput & { inspect?: 'admission' }
-type Batch = { batchId: string; items: Record<string, unknown>[] }
+type Publication = Record<string, number>
+type Batch = {
+  batchId: string
+  items: Record<string, unknown>[]
+  legacyStyleIds?: string[]
+  publications?: Publication[]
+}
 type Retry = {
   retry: CreationBatchRetryBody
   items: (Pick<BatchItemRecord, 'index' | 'status' | 'attempts' | 'styleId'> & Partial<BatchItemRecord>)[]
@@ -38,10 +53,88 @@ function pairing({ inspect, ...files }: Pair) {
   return result.rows.map((row) => [row.audioId, row.script.fileId, row.insert.fileId])
 }
 
-function plans(input: Batch) {
+// 目录只在输入边界注入。旧样例使用当时明确的 STY 清单，不能裁掉当前排名里的候选。
+function legacyStyles(ids: readonly string[]) {
+  const byId = new Map(listCreationStyles().map((style) => [style.id, style]))
+  return ids.map((id) => {
+    const style = byId.get(id)
+    assert(style, '缺少兼容风格 ' + id)
+    return style
+  })
+}
+
+function publishedRows(libraries: Publication) {
+  const rows = Object.entries(libraries).flatMap(([library, count]) =>
+    Array.from({ length: count }, (_, i) => {
+      const key = library.toUpperCase() + '-' + String(i + 1).padStart(2, '0')
+      const digest = createHash('sha256').update(key).digest('hex')
+      const attachments = library === 'local' ? { guide: [digest] } : { source: [digest] }
+      return {
+        sourceKey: key,
+        title: '合成 ' + key,
+        payload: { kind: 'style', library, family: '漫画', note: '合成', attachments },
+      }
+    }),
+  )
+  const first = rows[0]
+  if (!first) return rows
+  // 重复来源以及不具备图书创作资格的 HUB 均不应进入排名。
+  return [...rows, first, { ...first, sourceKey: 'HUB-01', payload: { ...first.payload, library: 'hub' } }]
+}
+
+async function publishedPlans(batch: CreationBatchBody, publications: Publication[]) {
+  const drafts = batch.items.map(({ draftId: id }) => ({
+    id,
+    title: '合成',
+    script: '合成',
+    tags: [],
+    adaptation: '',
+    exports: [],
+  }))
+  let rows: ReturnType<typeof publishedRows> = []
+  // 仅替代合成空间的持久化读取。授权目录投影、批次历史和风格排名均走正式执行路径。
+  const context = {
+    bookId: '0123456789abcdef',
+    scope: { workspaceId: 'qa', ownerNamespace: 'qa', workbench: 'cy', userId: 'qa' },
+    loaded: { state: { drafts } },
+    store: { listRuns: () => [] },
+    runtime: {
+      bundles: { sharedCyStyles: () => rows },
+      gallery: { store: () => ({ listEntries: () => [] }) },
+      templates: { store: () => ({ list: () => [] }) },
+      draftIndex: (_state: unknown, id: string) => drafts.findIndex((draft) => draft.id === id),
+    },
+  } as unknown as CreationContext
+  const history = []
+  for (const publication of publications) {
+    rows = publishedRows(publication)
+    const { items } = await preplanBatch(context, batch)
+    history.push(
+      items.map(({ draftId, plan }) => {
+        assert(plan.ranking)
+        const ids = plan.ranking.map(({ styleId }) => styleId)
+        const digest = createHash('sha256').update(ids.toSorted().join('\n')).digest('hex')
+        return [
+          draftId,
+          plan.batchIndex,
+          plan.mode,
+          ids.length,
+          new Set(ids).size,
+          digest,
+          ids.indexOf(plan.styleId) + 1,
+        ]
+      }),
+    )
+  }
+  return history
+}
+
+function plans({ publications, legacyStyleIds, ...input }: Batch) {
   const batch = parseCreationBatchBody(input)
+  if (publications) return publishedPlans(batch, publications)
+  const catalog = legacyStyleIds ? { styles: legacyStyles(legacyStyleIds) } : {}
   return batch.items.map(({ draftId, request }) => {
-    const plan = resolveCreationPlan({ request, seedSource: draftId })
+    const plan = resolveCreationPlan({ request, seedSource: draftId, ...catalog })
     const ranking = plan.ranking?.map((entry) => entry.styleId)
     return ranking
       ? [draftId, plan.batchIndex, plan.mode, new Set(ranking).size, ranking.indexOf(plan.styleId) + 1]
@@ -141,7 +234,7 @@ await runAdapter(async (input: Pair | Batch | Retry) => {
   try {
     if ('audios' in input) return pairing(input)
     if ('retry' in input) return await retry(input)
-    return plans(input)
+    return await plans(input)
   } catch (error) {
     if (
       error instanceof BookError &&

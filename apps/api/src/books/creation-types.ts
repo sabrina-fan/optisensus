@@ -23,6 +23,7 @@ export type CreationRequest = {
 
 export type CreationStyleUse = {
   styleId: string
+  layoutName?: string
 }
 
 export type CreationRhythmCut = {
@@ -83,7 +84,7 @@ export type CreationResolveInput = {
   seedSource: string
   styles?: readonly CreationStyle[]
   history?: readonly CreationStyleUse[]
-  batchUsed?: readonly string[]
+  batchUsed?: readonly (string | CreationStyleUse)[]
   contextText?: string
   source?: CreationSourceSnapshot
 }

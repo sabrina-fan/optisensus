@@ -1,3 +1,4 @@
+import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -176,6 +177,7 @@ function ScriptPairingPageView({
           </a>
         </div>
         <ScriptPairingPageMeta detail={detail} project={project} />
+        <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="script-pairing" />
         <ScriptPairingWorkspace
           workspaceId={detail.workspace.id}
           projectId={project.id}
