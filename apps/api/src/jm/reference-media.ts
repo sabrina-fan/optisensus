@@ -1,3 +1,4 @@
+import { parseImageContentType, parseImageInfo } from '../frame-image-info.js'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import {
   checkReferenceCrop,
@@ -108,6 +109,12 @@ export async function processReferenceMedia(input: {
   trim: TrimRange | null
 }): Promise<ProcessedReferenceMedia> {
   const { role, contentType, bytes } = input
+  if (role === 'scene_image') {
+    const image = parseImageInfo(bytes)
+    if (!image.ok || image.info.format !== parseImageContentType(contentType)) {
+      invalid('场景选款图无法解析或与声明格式不符，请选择 PNG、JPEG 或 WebP 图片')
+    }
+  }
   if (contentType === 'video/mp4') {
     if (role === 'person') return processPersonVideo(input)
     return processSupplementalVideo(input)

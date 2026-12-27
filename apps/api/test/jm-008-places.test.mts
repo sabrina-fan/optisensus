@@ -131,3 +131,43 @@ test('重新确认从带看首段起补齐旧产品和场地，首段不引用�
     { code: 'JM_GENERATION_REFERENCE_INVALID' },
   )
 })
+
+test('口播与带看选款附件不进分段、重确认或生成输入，整单锁仍生效', async () => {
+  const { generationReferences } = await import('../src/jm/generation-references.ts')
+  const fixture = legacyTour()
+  const references = [
+    {
+      ...fixture.references[0]!,
+      role: 'scene_image' as const,
+      processed: { ...fixture.references[0]!.processed, platformVersionId: 'style-only' },
+    },
+  ]
+  for (const kind of ['tour', 'narration'] as const) {
+    const input = { ...fixture, taskKind: kind, references, segments: tour.segments }
+    assert.deepEqual(pendingReconfirmIndexes(input), [])
+    assert.deepEqual(planReferenceReconfirm(input).segments, input.segments)
+    for (const mode of ['bind', 'replace', 'remove'] as const) {
+      const change = { ...tour, tour: kind === 'tour', role: 'scene_image' as const, mode }
+      assert.deepEqual(planReferenceChange(change).segments, tour.segments)
+      assert.equal(planReferenceChange({ ...change, spent: 1 }).blocked, true)
+    }
+    for (const [position, segment] of input.segments.entries()) {
+      const request = {
+        deps: { store: { taskReferences: async () => references } },
+        context: { scope: {} },
+        task: { id: 'task', kind },
+        position,
+        segment,
+        hasActive: false,
+        media: { person: { platformVersionId: 'person' }, voice: { platformVersionId: 'voice' } },
+      }
+      const result = await generationReferences(
+        request as unknown as Parameters<typeof generationReferences>[0],
+      )
+      assert.deepEqual(
+        result.map((r) => r.platformVersionId),
+        ['person', 'voice'],
+      )
+    }
+  }
+})

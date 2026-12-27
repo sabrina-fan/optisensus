@@ -1,3 +1,4 @@
+import { sceneImageScenario } from './support/jm-008-reference-http-scene-scenario.mts'
 import { after, before, test } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
@@ -63,4 +64,8 @@ test('JM-008-B 首段上衣提取按来源摘要与裁切版本缓存、同服�
 
 test('JM-008/JM-015 复制换装复制素材与引用关系、重置生成状态与提示词历史且不改动源任务', async () => {
   await copyAppearanceScenario(await baseOf('copy'))
+})
+
+test('JM-008 场景选款图独立存取、换装复制、替换与移除，受整单锁保护', async () => {
+  await sceneImageScenario(await baseOf('scene'))
 })

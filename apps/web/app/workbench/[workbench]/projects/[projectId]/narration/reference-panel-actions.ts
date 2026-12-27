@@ -51,7 +51,7 @@ function parseCropAndTrim(
 ): { crop: ReferenceCrop | null; trim: ReferenceTrim | null } | null {
   const crop = parseRoleCrop(role, drafts.crops[role], reporter)
   if (crop === 'invalid') return null
-  if (role === 'wardrobe') return { crop, trim: null }
+  if (role === 'wardrobe' || role === 'scene_image') return { crop, trim: null }
   const trim = parseRoleTrim(role, drafts.trims[role], reporter)
   if (trim === 'invalid') return null
   return { crop, trim }

@@ -177,7 +177,7 @@ export type UploadFile = { name: string; mimeType: string; buffer: Buffer }
 
 export async function uploadReference(
   page: Page,
-  role: 'person' | 'product' | 'wardrobe',
+  role: 'person' | 'product' | 'wardrobe' | 'scene_image',
   file: UploadFile,
   expectedStatus = 200,
 ): Promise<void> {

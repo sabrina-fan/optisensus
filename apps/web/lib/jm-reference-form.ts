@@ -10,18 +10,22 @@ import type {
   WardrobeUsage,
 } from './jm-reference-types.ts'
 
-export const REFERENCE_ROLE_LABELS: Readonly<Record<Exclude<ReferenceRole, 'location'>, string>> = {
+export const REFERENCE_ROLE_LABELS: Readonly<
+  Record<Exclude<ReferenceRole, 'location' | 'scene_image'>, string>
+> = {
   person: '人物',
   product: '产品',
   wardrobe: '服装',
 }
 
 export function referenceRoleLabel(role: ReferenceRole): string {
+  if (role === 'scene_image') return '场景选款'
   return role === 'location' ? '场地' : REFERENCE_ROLE_LABELS[role]
 }
 
 const ACCEPT_ATTRIBUTES: Readonly<Record<ReferenceRole, string>> = {
   person: 'video/mp4',
+  scene_image: 'image/png,image/jpeg,image/webp',
   wardrobe: 'image/png,image/jpeg',
   product: 'image/png,image/jpeg,video/mp4',
   location: 'image/png,image/jpeg,video/mp4',

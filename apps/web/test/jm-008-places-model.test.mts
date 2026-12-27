@@ -18,3 +18,17 @@ test('旧任务与带看场地独立回读，拒绝角色错位', () => {
   )
   assert.equal(referenceAcceptAttribute('location'), 'image/png,image/jpeg,video/mp4')
 })
+
+test('场景选款图兼容旧任务，与场地参考不可互换，只接收图片', () => {
+  const read = (scene_image: unknown, location: unknown) =>
+    parseReferenceStateEnvelope(
+      stateFixture({ references: { person: null, product: null, wardrobe: null, location, scene_image } }),
+    )
+  const image = referenceFixture({ role: 'scene_image' })
+  const place = referenceFixture({ role: 'location' })
+  assert.equal(parseReferenceStateEnvelope(stateFixture())?.references.scene_image, null)
+  assert.equal(read(image, place)?.references.scene_image?.role, 'scene_image')
+  assert.equal(read(place, null), undefined)
+  assert.equal(read(null, image), undefined)
+  assert.equal(referenceAcceptAttribute('scene_image'), 'image/png,image/jpeg,image/webp')
+})

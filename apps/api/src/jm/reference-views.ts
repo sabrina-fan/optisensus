@@ -270,6 +270,7 @@ export async function referenceStateResponse(
     references: {
       person: byRole('person'),
       product: byRole('product'),
+      scene_image: byRole('scene_image'),
       ...(task.kind === 'tour' ? { location: byRole('location') } : {}),
       wardrobe: byRole('wardrobe'),
     },

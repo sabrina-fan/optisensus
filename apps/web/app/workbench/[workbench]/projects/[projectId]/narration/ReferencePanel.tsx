@@ -94,12 +94,14 @@ function RoleCardBinding(props: {
       disabled={disabled || reference.locked}
       previewDisabled={disabled}
       crop={drafts.crops[role]}
-      trim={role === 'wardrobe' ? undefined : drafts.trims[role]}
+      trim={role === 'wardrobe' || role === 'scene_image' ? undefined : drafts.trims[role]}
       file={drafts.files[role]}
       attachVersion={drafts.attachVersions[role]}
       onCropChange={(field, value) => drafts.setCropField(role, field, value)}
       onTrimChange={
-        role === 'wardrobe' ? undefined : (field, value) => drafts.setTrimField(role, field, value)
+        role === 'wardrobe' || role === 'scene_image'
+          ? undefined
+          : (field, value) => drafts.setTrimField(role, field, value)
       }
       onFileChange={(file) => drafts.setFile(role, file)}
       onAttachVersionChange={(value) => drafts.setAttachVersion(role, value)}

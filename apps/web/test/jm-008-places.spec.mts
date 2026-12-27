@@ -84,6 +84,12 @@ async function copyAndRemove(
   if (!target) throw new Error('缺少副本任务 ID')
   const readCopy = async () => recordAt(await getReferenceStateApi(services, target), 'references')
   expect(recordAt(await readCopy(), 'location').processed).toEqual(recordAt(source, 'location').processed)
+  expect(recordAt(await readCopy(), 'scene_image').processed).toEqual(
+    recordAt(source, 'scene_image').processed,
+  )
+  await page.getByTestId('jm-ref-scene_image-remove').click()
+  await expect(page.getByTestId('jm-ref-scene_image-status')).toHaveText('已移除')
+  await expect(page.getByTestId('jm-ref-location-status')).toHaveText('已绑定 r1')
   await page.getByTestId('jm-ref-location-remove').click()
   await expect(page.getByTestId('jm-ref-location-status')).toHaveText('已移除')
   expect((await readCopy()).product).toMatchObject({ status: 'active' })
@@ -108,12 +114,25 @@ test('带看独立场地图片与视频、重新确认、复制换装及移除',
       )
     const narration = await createJm004Task(page)
     await expect(page.getByTestId('jm-ref-product-card')).toBeVisible()
+    await expect(page.getByTestId('jm-ref-scene_image-card')).toBeVisible()
     await expect(page.getByTestId('jm-ref-location-card')).toHaveCount(0)
     const upload = { fileName: 'hall.png', contentType: 'image/png', byteSize: 1024 }
     expect((await post(narration, 'uploads', upload)).status).toBe(400)
     const id = await createTourWithOutfits(page)
     expect((await post(id, 'uploads', upload, services.viewerCookie)).status).toBe(403)
     await bindAndReplace(page, services)
+    const card = page.getByTestId('jm-ref-scene_image-card')
+    await expect(card).toContainText('不会发送给生成模型')
+    await uploadReference(page, 'scene_image', {
+      name: 'style.png',
+      mimeType: 'image/png',
+      buffer: syntheticPng(400, 400, [80, 140, 180]),
+    })
+    await expect(page.getByTestId('jm-ref-scene_image-status')).toHaveText('已绑定 r1')
+    await page.getByTestId('jm-ref-scene_image-preview').click()
+    await expect(page.getByTestId('jm-ref-scene_image-preview-media')).toBeVisible()
+    await card.screenshot({ path: resolve(services.screenshotDir, 'scene-image.png') })
+    await expect(page.getByTestId('jm-reference-reconfirm-status')).toHaveAttribute('data-stale', '')
     expect((await post(id, 'remove', { expectedVersion: 1 })).status).toBe(409)
     const source = recordAt(await getReferenceStateApi(services, id), 'references')
     expect(source.location).toMatchObject({ role: 'location', revision: 2, processed: { kind: 'video' } })

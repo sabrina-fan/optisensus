@@ -1,13 +1,13 @@
 import { JmError } from './errors.ts'
 import type { JmGenerationReferenceRecord } from './generation-types.ts'
 import type { JmOperationDeps, JmProjectContext } from './ops-shared.ts'
-import { appliesToFirstSegment } from './reference-policy-base.ts'
-import { segmentDependency, type JmReferenceRole } from './reference-policy.ts'
+import { appliesToFirstSegment, type JmGenerationReferenceRole } from './reference-policy-base.ts'
+import { segmentDependency } from './reference-policy.ts'
 import type { JmTaskReferenceRecord, JmWardrobeExtractionRecord } from './reference-types.ts'
 import { JM_TAIL_FRAME_CONTENT_TYPE } from './tail-frame.ts'
 import type { JmSegment, JmTaskMediaRecord, JmTaskRecord, JmTailFrameState } from './types.ts'
 
-type RoleLabelMap = Record<JmReferenceRole, string>
+type RoleLabelMap = Record<JmGenerationReferenceRole, string>
 
 const ROLE_LABELS: RoleLabelMap = { person: '人物', product: '产品', location: '场地', wardrobe: '服装' }
 
@@ -23,13 +23,13 @@ type ReferenceInput = {
 
 type RoleReferenceInput = ReferenceInput & {
   references: readonly JmTaskReferenceRecord[]
-  role: JmReferenceRole
+  role: JmGenerationReferenceRole
 }
 
 type DependencyCheckInput = {
   dep: Record<string, unknown> | null
   active: JmTaskReferenceRecord | null
-  role: JmReferenceRole
+  role: JmGenerationReferenceRole
   position: number
   hasActive: boolean
 }
@@ -52,7 +52,7 @@ function segmentLabel(position: number): string {
 
 function activeReference(
   references: readonly JmTaskReferenceRecord[],
-  role: JmReferenceRole,
+  role: JmGenerationReferenceRole,
 ): JmTaskReferenceRecord | null {
   return references.find((entry) => entry.role === role && entry.status === 'active') ?? null
 }
@@ -110,7 +110,7 @@ function assertDependencyState(input: DependencyCheckInput): void {
 }
 
 function boundReferenceRecord(
-  role: JmReferenceRole,
+  role: JmGenerationReferenceRole,
   active: JmTaskReferenceRecord,
 ): JmGenerationReferenceRecord {
   const processed = active.processed

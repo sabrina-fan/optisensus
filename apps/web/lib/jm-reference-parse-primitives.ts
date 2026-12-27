@@ -9,7 +9,7 @@ import {
 } from './narration-parse-primitives.ts'
 import type { ReferenceCrop, ReferenceMediaKind, ReferenceRole, ReferenceTrim } from './jm-reference-types.ts'
 
-const ROLE_VALUES: readonly ReferenceRole[] = ['person', 'product', 'location', 'wardrobe']
+const ROLE_VALUES: readonly ReferenceRole[] = ['person', 'product', 'location', 'wardrobe', 'scene_image']
 export const MEDIA_KINDS: readonly ReferenceMediaKind[] = ['image', 'video']
 
 export function oneOf<T extends string>(values: readonly T[], value: unknown): T | undefined {

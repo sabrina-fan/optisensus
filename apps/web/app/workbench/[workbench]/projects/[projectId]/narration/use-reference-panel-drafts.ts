@@ -34,6 +34,7 @@ function useReferencePanelCropDrafts(): CropDrafts {
     person: emptyReferenceCropDraft(),
     product: emptyReferenceCropDraft(),
     location: emptyReferenceCropDraft(),
+    scene_image: emptyReferenceCropDraft(),
     wardrobe: emptyReferenceCropDraft(),
   })
   const [trims, setTrims] = useState<Record<TrimRole, ReferenceTrimDraft>>({
@@ -66,6 +67,7 @@ function useReferencePanelFileDrafts(): FileDrafts {
     person: '',
     product: '',
     location: '',
+    scene_image: '',
     wardrobe: '',
   })
   const setFile = (role: ReferenceRole, file: File | undefined) => {

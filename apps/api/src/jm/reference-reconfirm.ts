@@ -1,5 +1,5 @@
 import { JmError } from './errors.ts'
-import { appliesToFirstSegment, JM_REFERENCE_ROLES } from './reference-policy-base.ts'
+import { appliesToFirstSegment, JM_GENERATION_REFERENCE_ROLES } from './reference-policy-base.ts'
 import type { JmReferenceRole } from './reference-policy-base.ts'
 import { hasSameOutfit } from './tour/outfit.ts'
 import type { JmTaskReferenceRecord, JmWardrobeExtractionRecord } from './reference-types.ts'
@@ -163,7 +163,7 @@ function applyRoles(input: {
 }): { changed: boolean; rebindsRole: boolean } {
   let changed = false
   let rebindsRole = false
-  for (const role of JM_REFERENCE_ROLES) {
+  for (const role of JM_GENERATION_REFERENCE_ROLES) {
     if (!roleApplicable(input.taskKind, input.first, input.segment, role)) continue
     const active = activeReference(input.references, role)
     if (active === null) {
@@ -246,7 +246,7 @@ function segmentNeedsReconfirm(
 ): boolean {
   const segment = input.segments[position]!
   const deps = dependenciesOf(segment)
-  const rolesPending = JM_REFERENCE_ROLES.some(
+  const rolesPending = JM_GENERATION_REFERENCE_ROLES.some(
     (role) =>
       roleApplicable(input.taskKind, first, segment, role) &&
       roleNeedsReconfirm(deps, input.references, role),

@@ -44,7 +44,7 @@ export function parseReferenceRole(raw: string): JmReferenceRole {
   if (!role) {
     throw new JmError(
       'JM_REFERENCE_ROLE_INVALID',
-      '参考素材角色仅支持人物、产品、场地或服装',
+      '参考素材角色仅支持人物、产品、场地、服装或场景选款图',
       'invalid_jm_input',
     )
   }

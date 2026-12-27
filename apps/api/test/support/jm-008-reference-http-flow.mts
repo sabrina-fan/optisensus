@@ -25,7 +25,7 @@ export type ReferenceBase = TourBase & {
   mediaSimulator: Mp003Simulator
 }
 
-export type ReferenceRole = 'person' | 'product' | 'location' | 'wardrobe'
+export type ReferenceRole = 'person' | 'product' | 'location' | 'wardrobe' | 'scene_image'
 
 export type ReferenceCropInput = { x: number; y: number; width: number; height: number }
 export type ReferenceTrimInput = { start?: number; duration?: number }
@@ -297,6 +297,8 @@ export function referencesOf(
   references: {
     person: Record<string, unknown> | null
     product: Record<string, unknown> | null
+    scene_image: Record<string, unknown> | null
+    location: Record<string, unknown> | null
     wardrobe: Record<string, unknown> | null
   }
   first_segment_wardrobe: Record<string, unknown>

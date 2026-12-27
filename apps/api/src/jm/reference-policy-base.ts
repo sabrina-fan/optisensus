@@ -4,7 +4,9 @@ import { MP003_CONTRACT } from '../mp-003-contract.ts'
 import { readTourData } from './tour/segment-model.ts'
 import type { JmFirstSegmentSource, JmSegment } from './types.ts'
 
-export const JM_REFERENCE_ROLES = ['person', 'product', 'location', 'wardrobe'] as const
+export const JM_GENERATION_REFERENCE_ROLES = ['person', 'product', 'location', 'wardrobe'] as const
+export type JmGenerationReferenceRole = (typeof JM_GENERATION_REFERENCE_ROLES)[number]
+export const JM_REFERENCE_ROLES = [...JM_GENERATION_REFERENCE_ROLES, 'scene_image'] as const
 export type JmReferenceRole = (typeof JM_REFERENCE_ROLES)[number]
 
 const JM_REFERENCE_STATUSES = ['active', 'removed'] as const
@@ -30,6 +32,7 @@ export type TrimRange = { start: number; duration: number }
 export type PolicyResult<T> = { ok: true; value: T } | { ok: false; message: string }
 
 const ROLE_ALIASES: Record<string, JmReferenceRole> = {
+  scene_image: 'scene_image',
   person: 'person',
   person_reference: 'person',
   location: 'location',
@@ -50,6 +53,7 @@ export function isJmReferenceRole(value: string): value is JmReferenceRole {
 }
 
 function referenceContentTypes(role: JmReferenceRole): readonly string[] {
+  if (role === 'scene_image') return ['image/png', 'image/jpeg', 'image/webp']
   if (role === 'person') return ['video/mp4']
   if (role === 'wardrobe') return ['image/png', 'image/jpeg']
   return ['image/png', 'image/jpeg', 'video/mp4']

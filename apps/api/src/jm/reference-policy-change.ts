@@ -29,6 +29,7 @@ function affectedPositions(input: {
   const { segments, role } = input
   const tour = isTourSegments(segments, input.tour)
   assertReferenceRoleAllowed(role, tour)
+  if (role === 'scene_image') return []
   const first = segments[0] ?? {}
   const positions: number[] = []
   const start = appliesToFirstSegment(role, tour) ? 0 : 1

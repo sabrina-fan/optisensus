@@ -7,9 +7,9 @@ import type {
   WardrobeSource,
 } from '../../../../../../lib/jm-reference-types.ts'
 
-export const REFERENCE_ROLES: readonly ReferenceRole[] = ['person', 'product', 'wardrobe']
+export const REFERENCE_ROLES: readonly ReferenceRole[] = ['person', 'product', 'wardrobe', 'scene_image']
 
-export type TrimRole = Exclude<ReferenceRole, 'wardrobe'>
+export type TrimRole = Exclude<ReferenceRole, 'wardrobe' | 'scene_image'>
 
 export function processedSummary(processed: ReferenceProcessed): string {
   const media = processed.kind === 'video' ? '视频' : '图片'

@@ -46,7 +46,7 @@ function RoleCardHeader({ role, view }: { role: ReferenceRole; view: ReferenceVi
   const statusClass = view?.status === 'removed' ? styles.dangerBadge : view ? styles.okBadge : styles.badge
   return (
     <div className={styles.subHead}>
-      <h4>{label}参考</h4>
+      <h4>{role === 'scene_image' ? '场景选款图' : `${label}参考`}</h4>
       <span
         className={statusClass}
         data-testid={`jm-ref-${role}-status`}
@@ -261,6 +261,9 @@ export function RoleCard(props: RoleCardProps) {
   return (
     <div className={styles.promptSubCard} data-testid={`jm-ref-${role}-card`}>
       <RoleCardHeader role={role} view={view} />
+      {role === 'scene_image' && (
+        <p className={styles.metaText}>仅供选款，不作为场地参考，也不会发送给生成模型。</p>
+      )}
       <RoleCardMetadata role={role} view={view} />
       <RoleCardFeedback role={role} error={error} lastResult={lastResult} />
       <ReferenceCropFields
