@@ -194,6 +194,8 @@ export class RemakePlanRunsService implements OnModuleInit {
   }): Promise<RemakeRunRecord> {
     const store = await this.database.store()
     const scope = this.scopeOnly(input.scope)
+    const currentRun = async () =>
+      (await store.findRun(scope, input.plan.id, input.record.id)) ?? input.record
     const key = `${input.record.id}:${input.attempt}`
     const controller = new AbortController()
     this.controllers.set(key, controller)
@@ -216,7 +218,7 @@ export class RemakePlanRunsService implements OnModuleInit {
         signal: controller.signal,
       })
       if (controller.signal.aborted) {
-        return (await store.findRun(scope, input.plan.id, input.record.id)) ?? input.record
+        return await currentRun()
       }
       return await this.persistAttemptOutcome({
         store,
@@ -229,7 +231,7 @@ export class RemakePlanRunsService implements OnModuleInit {
       })
     } catch (error) {
       if (controller.signal.aborted) {
-        return (await store.findRun(scope, input.plan.id, input.record.id)) ?? input.record
+        return await currentRun()
       }
       const failure = errorOf(error)
       const saved = await store.completeRunGuarded(scope, input.record.id, input.attempt, {
@@ -237,7 +239,7 @@ export class RemakePlanRunsService implements OnModuleInit {
         errorCode: failure.code,
         errorMessage: failure.message,
       })
-      return saved ?? (await store.findRun(scope, input.plan.id, input.record.id)) ?? input.record
+      return saved ?? (await currentRun())
     } finally {
       this.controllers.delete(key)
     }

@@ -30,11 +30,17 @@ const provider = 'volcengine-mediakit'
 function fail(message = '音轨分析回执无效'): never {
   throw new PopostError('POPOST_MEDIA_INVALID', message)
 }
+
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
+
+function integer(n: unknown): n is number {
+  return typeof n === 'number' && Number.isSafeInteger(n)
+}
+
 function positive(n: unknown): n is number {
-  return typeof n === 'number' && Number.isSafeInteger(n) && n > 0
+  return integer(n) && n > 0
 }
 
 function verifyReceipt(view: ModelInvocationView, request: ModelInvocationInput, id: string) {
@@ -47,7 +53,14 @@ function verifyReceipt(view: ModelInvocationView, request: ModelInvocationInput,
     view.error != null ||
     view.inputDigest !== digestOf(request.input) ||
     !record(view.parameters) ||
-    Object.keys(view.parameters).length !== 0 ||
+    Object.keys(view.parameters).length !== 0
+  )
+    fail()
+  verifyModel(view, request)
+}
+
+function verifyModel(view: ModelInvocationView, request: ModelInvocationInput) {
+  if (
     view.provider !== provider ||
     view.profileKey !== request.profileKey ||
     view.purpose !== request.purpose ||
@@ -59,6 +72,15 @@ function verifyReceipt(view: ModelInvocationView, request: ModelInvocationInput,
     fail()
 }
 
+function missingInvocation(error: unknown) {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === 'MODEL_INVOCATION_NOT_FOUND' &&
+    (!('status' in error) || error.status === 404)
+  )
+}
+
 async function recoverOrSend(r: Waiting, request: ModelInvocationInput) {
   const { model, trace, scope } = r
   const caller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
@@ -66,15 +88,7 @@ async function recoverOrSend(r: Waiting, request: ModelInvocationInput) {
   try {
     receipt = await model.lookupInvocation(caller, request.idempotencyKey, trace)
   } catch (error) {
-    if (
-      !(
-        error instanceof Error &&
-        'code' in error &&
-        error.code === 'MODEL_INVOCATION_NOT_FOUND' &&
-        (!('status' in error) || error.status === 404)
-      )
-    )
-      throw error
+    if (!missingInvocation(error)) throw error
     r.signal.throwIfAborted()
     receipt = (await model.submitInvocation(caller, request, trace)).invocation
   }
@@ -149,6 +163,10 @@ async function joinOrder(r: Waiting, request: ModelInvocationInput) {
   return waitFor(flight.result, r.signal, detach)
 }
 
+function verifyExpiry(expiry: string | null) {
+  if (expiry !== null && !(Date.parse(expiry) > Date.now())) fail('音频工具授权过期')
+}
+
 async function authorize(r: Waiting, separate: boolean) {
   r.signal.throwIfAborted()
   const { scope, settings, trace } = r
@@ -163,8 +181,7 @@ async function authorize(r: Waiting, separate: boolean) {
   )
   if (!profile?.available || !profile.authorization.authorized || profile.authorization.state !== 'active')
     fail('音频工具未授权')
-  const expiry = profile.authorization.expiresAt
-  if (expiry !== null && !(Date.parse(expiry) > Date.now())) fail('音频工具授权过期')
+  verifyExpiry(profile.authorization.expiresAt)
   return { profile, purpose, profileKey }
 }
 
@@ -204,25 +221,29 @@ async function invoke(r: Waiting, separate: boolean) {
   }
 }
 
+function intervalOf(item: unknown, earliest: number, durationMs: number): Interval {
+  if (!record(item) || Object.keys(item).length !== 2) fail()
+  const { startMs, endMs } = item
+  if (
+    !integer(startMs) ||
+    !positive(endMs) ||
+    startMs < earliest ||
+    endMs <= startMs ||
+    endMs > durationMs ||
+    startMs % 10 ||
+    endMs % 10
+  )
+    fail()
+  return { startMs, endMs }
+}
+
 async function detect(r: Waiting) {
   const { o, durationMs, source } = await invoke(r, false)
   if (o.precisionMs !== 10 || !Array.isArray(o.segments) || o.segments.length > 5000) fail()
   const segments: Interval[] = []
   const coverage: Interval[] = []
   for (const item of o.segments as unknown[]) {
-    if (!record(item) || Object.keys(item).length !== 2) fail()
-    const { startMs, endMs } = item
-    if (
-      typeof startMs !== 'number' ||
-      !Number.isSafeInteger(startMs) ||
-      !positive(endMs) ||
-      startMs < (segments.at(-1)?.startMs ?? 0) ||
-      endMs <= startMs ||
-      endMs > durationMs ||
-      startMs % 10 ||
-      endMs % 10
-    )
-      fail()
+    const { startMs, endMs } = intervalOf(item, segments.at(-1)?.startMs ?? 0, durationMs)
     segments.push({ startMs, endMs })
     const last = coverage.at(-1)
     if (last && last.endMs >= startMs) last.endMs = Math.max(last.endMs, endMs)
@@ -258,6 +279,18 @@ function artifact(a: unknown): Artifact {
   }
 }
 
+function trackOf(track: unknown, roles: string[], tracks: Map<string, Artifact>) {
+  if (
+    !record(track) ||
+    Object.keys(track).length !== 2 ||
+    typeof track.role !== 'string' ||
+    !roles.includes(track.role) ||
+    tracks.has(track.role)
+  )
+    fail()
+  return { role: track.role, artifact: artifact(track.artifact) }
+}
+
 async function separateTracks(r: Waiting) {
   const { o, source, durationMs } = await invoke(r, true)
   const roles = ['Audio', 'Music'].includes(r.settings.scene)
@@ -267,16 +300,9 @@ async function separateTracks(r: Waiting) {
   const tracks = new Map<string, Artifact>()
   const ids = new Set([r.sample.assetVersionId])
   const hashes = new Set([r.sample.digest])
-  for (const track of o.tracks as unknown[]) {
-    if (
-      !record(track) ||
-      Object.keys(track).length !== 2 ||
-      typeof track.role !== 'string' ||
-      !roles.includes(track.role) ||
-      tracks.has(track.role)
-    )
-      fail()
-    const a = artifact(track.artifact)
+  for (const item of o.tracks as unknown[]) {
+    const track = trackOf(item, roles, tracks)
+    const a = track.artifact
     if (ids.has(a.platformVersionId) || hashes.has(a.digest)) fail()
     ids.add(a.platformVersionId)
     hashes.add(a.digest)
@@ -308,33 +334,31 @@ function analysisFailure(r: Waiting, error: unknown, message: string): never {
   fail(message)
 }
 
-async function runAnalysis(r: Waiting) {
+function analysisSteps(r: Waiting) {
   const background = r.hasAudio && r.volume > 0
   const separate = background && r.settings.mode === 'separate'
   const detectVoice = r.hasAudio && ((r.automatic && r.settings.align) || (background && !separate))
-  if (separate && detectVoice) {
-    try {
-      await authorize(r, false)
-    } catch (error) {
-      analysisFailure(r, error, '人声检测未获授权或不可用，未提交分离')
-    }
+  return { separate, detectVoice }
+}
+
+async function analysisStep<T>(r: Waiting, action: () => Promise<T>, message: string) {
+  try {
+    return await action()
+  } catch (error) {
+    analysisFailure(r, error, message)
   }
-  let tracks
-  if (separate) {
-    try {
-      tracks = await separateTracks(r)
-    } catch (error) {
-      analysisFailure(r, error, '人声分离失败或待确认，请查单或手动选择原版兼容混音')
-    }
-  }
-  let vad
-  if (detectVoice) {
-    try {
-      vad = await detect(r)
-    } catch (error) {
-      analysisFailure(r, error, '人声检测失败或待确认，请检查授权并按原请求查单')
-    }
-  }
+}
+
+async function runAnalysis(r: Waiting) {
+  const { separate, detectVoice } = analysisSteps(r)
+  if (separate && detectVoice)
+    await analysisStep(r, () => authorize(r, false), '人声检测未获授权或不可用，未提交分离')
+  const tracks = separate
+    ? await analysisStep(r, () => separateTracks(r), '人声分离失败或待确认，请查单或手动选择原版兼容混音')
+    : undefined
+  const vad = detectVoice
+    ? await analysisStep(r, () => detect(r), '人声检测失败或待确认，请检查授权并按原请求查单')
+    : undefined
   return {
     vad,
     backgrounds: tracks?.backgrounds ?? [],

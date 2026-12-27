@@ -35,6 +35,33 @@ function unexpected(): never {
   return assert.fail('unexpected gateway call')
 }
 
+function vadRequest(model: ModelGatewayApi): DubRequest {
+  return {
+    model,
+    trace: 'test',
+    scope: {
+      ownerNamespace: 'owner',
+      workspaceId: 'workspace',
+      projectId: 'project',
+      userId: 'user',
+      workbench: 'ic',
+    },
+    sample,
+    trackVersion: 'track-1',
+    durationMs: 6000,
+    hasAudio: true,
+    automatic: false,
+    volume: 100,
+    settings: {
+      mode: 'compatible',
+      scene: 'Audio',
+      align: false,
+      vadProfile: profileKey,
+      separationProfile: null,
+    },
+  }
+}
+
 function fixture(
   response: (request: ModelInvocationInput) => { status?: ModelInvocationView['status']; output: unknown },
 ) {
@@ -91,31 +118,7 @@ function fixture(
       return { invocation, replayed: false }
     },
   }
-  const input: DubRequest = {
-    model,
-    trace: 'test',
-    scope: {
-      ownerNamespace: 'owner',
-      workspaceId: 'workspace',
-      projectId: 'project',
-      userId: 'user',
-      workbench: 'ic',
-    },
-    sample,
-    trackVersion: 'track-1',
-    durationMs: 6000,
-    hasAudio: true,
-    automatic: false,
-    volume: 100,
-    settings: {
-      mode: 'compatible',
-      scene: 'Audio',
-      align: false,
-      vadProfile: profileKey,
-      separationProfile: null,
-    },
-  }
-  return { calls, input }
+  return { calls, input: vadRequest(model) }
 }
 
 test('VAD 在 160/250/60 ms 邻域保留 10 ms 原始边界且不二次过滤或补边', async () => {

@@ -237,14 +237,17 @@ function scenesOf(value: unknown): PopostScene[] {
   return value.map(sceneOf)
 }
 
-export function dubSettings(value: unknown): DubSettings {
-  const r = recordOf(value, ['mode', 'scene', 'align', 'vadProfile', 'separationProfile'], [])
-  const mode = r.mode === undefined ? 'compatible' : r.mode
-  const scene = r.scene === undefined ? 'Audio' : r.scene
-  const align = r.align === undefined ? false : r.align
-  if (mode !== 'compatible' && mode !== 'separate') invalid()
+function dubScene(scene: unknown): DubSettings['scene'] {
   if (scene !== 'Audio' && scene !== 'Music' && scene !== 'Drama' && scene !== 'Game' && scene !== 'Narrate')
     invalid()
+  return scene
+}
+
+export function dubSettings(value: unknown): DubSettings {
+  const r = recordOf(value, ['mode', 'scene', 'align', 'vadProfile', 'separationProfile'], [])
+  const { mode = 'compatible', scene: rawScene = 'Audio', align = false } = r
+  if (mode !== 'compatible' && mode !== 'separate') invalid()
+  const scene = dubScene(rawScene)
   if (typeof align !== 'boolean') invalid()
   return {
     mode,

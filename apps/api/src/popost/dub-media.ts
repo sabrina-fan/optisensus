@@ -151,11 +151,7 @@ async function referenceFile(input: DubMediaInput, dub: Settings) {
   return { path, version }
 }
 
-export async function prepareDub(input: DubMediaInput, dub: Settings): Promise<PreparedDub> {
-  const { spec, scope } = input
-  const sources = spec.scenes.map((s) => voiceSourceOf(s, spec.voice.enabled))
-  if (sources.every((s) => s === 'none')) invalid('请提供配音或开启旁白')
-  const seconds = spec.scenes.reduce((sum, s) => sum + framesFor(s.seconds), 0) / 30
+async function probeReference(input: DubMediaInput, dub: Settings, seconds: number, automatic: boolean) {
   const { path: raw, version } = await referenceFile(input, dub)
   if (
     version.status !== 'ready' ||
@@ -166,8 +162,17 @@ export async function prepareDub(input: DubMediaInput, dub: Settings): Promise<P
   const probe = await probeMedia(input.ctx, raw)
   if (Math.abs(probe.durationSeconds - seconds) > 0.04) invalid('参考片与分镜总时长不一致')
   const hasAudio = probe.audio !== null
-  if (hasAudio && (dub.volume > 0 || (dub.align && sources.includes('synthesized'))))
-    await checkOrigin(input, raw)
+  if (hasAudio && (dub.volume > 0 || (dub.align && automatic))) await checkOrigin(input, raw)
+  return { raw, version, hasAudio, durationMs: Math.round(probe.durationSeconds * 1000) }
+}
+
+export async function prepareDub(input: DubMediaInput, dub: Settings): Promise<PreparedDub> {
+  const { spec, scope } = input
+  const sources = spec.scenes.map((s) => voiceSourceOf(s, spec.voice.enabled))
+  if (sources.every((s) => s === 'none')) invalid('请提供配音或开启旁白')
+  const seconds = spec.scenes.reduce((sum, s) => sum + framesFor(s.seconds), 0) / 30
+  const automatic = sources.includes('synthesized')
+  const { raw, version, hasAudio, durationMs } = await probeReference(input, dub, seconds, automatic)
   const sample = { assetVersionId: version.versionId, digest: version.sha256, mediaType: version.contentType }
   const analysis = await analyzeDub({
     ...input.speech.dubGateway(scope),
@@ -175,9 +180,9 @@ export async function prepareDub(input: DubMediaInput, dub: Settings): Promise<P
     sample,
     trackVersion: version.versionId + ':a:0',
     deadline: input.ctx.deadline,
-    durationMs: Math.round(probe.durationSeconds * 1000),
+    durationMs,
     hasAudio,
-    automatic: sources.includes('synthesized'),
+    automatic,
     volume: dub.volume,
     settings: dub,
     ...(input.signal ? { signal: input.signal } : {}),
