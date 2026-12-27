@@ -155,12 +155,26 @@ async function verifyRequoteReserveReleaseAndSettle(page: Page, taskId: string):
   await expect(page.getByTestId('narration-budget-actual-total')).toContainText('0')
   await expect(page.getByTestId('narration-budget-reconcile')).toContainText('已对账')
   await services.screenshot(page, '04-segment-reserved-v4.png')
+  const summary = page.locator('small').filter({ hasText: '已花费' })
+  await summary.screenshot({ path: services.screenshotDir + '/reserved-summary.png' })
+  await expect(summary).toContainText('本轮占用 200 微元')
+  await expect(summary).toContainText('已预留 200 微元')
+  await expect(summary).toContainText('净实耗 0 微元')
+  await expect(summary).toContainText('旧支出 0 微元')
+  await expect(summary).toContainText('已花费 0 微元')
+  const original = page.viewportSize()!
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect(summary).toBeVisible()
+  expect(await summary.evaluate((node) => node.getBoundingClientRect().right <= innerWidth)).toBe(true)
+  await summary.screenshot({ path: services.screenshotDir + '/reserved-narrow.png' })
+  await page.setViewportSize(original)
 
   // Release segment 1 via UI -> reserved=0, balanced.
   const releaseBtn = page.locator('[data-testid^="narration-budget-release-"]').first()
   const requestId = (await releaseBtn.getAttribute('data-testid'))!.replace('narration-budget-release-', '')
   await clickAndAwait(page, releaseBtn, 'POST', '/release', 200)
   await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('0')
+  await expect(summary).toContainText('本轮占用 0 微元')
   await expect(page.getByTestId('narration-budget-reconcile')).toContainText('已对账')
   expect(requestId.length).toBeGreaterThan(0)
 
@@ -178,6 +192,10 @@ async function verifyRequoteReserveReleaseAndSettle(page: Page, taskId: string):
   await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('0')
   await expect(page.getByTestId('narration-budget-reconcile')).toContainText('已对账')
   await services.screenshot(page, '05-settled-reconciled-v6.png')
+  await expect(summary).toContainText('已花费 80 微元')
+  await expect(summary).toContainText('已预留 0 微元')
+  await expect(summary).toContainText('净实耗 80 微元')
+  await summary.screenshot({ path: services.screenshotDir + '/settled-summary.png' })
   expect(attempt.providerRequestId).toBeTruthy()
 }
 
@@ -207,6 +225,7 @@ test('只读成员可查看预算预估、预留、实耗与对账明细，全�
   await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
   await expect(page.getByTestId('narration-budget-actual-total')).toContainText('80')
   await expect(page.getByTestId('narration-budget-cap-input')).toBeDisabled()
+  await expect(page.getByTestId('jm-cost-summary')).toContainText('已花费 80 微元')
   await expect(page.getByTestId('narration-budget-cap-save')).toBeDisabled()
   await expect(page.getByTestId('narration-budget-reserve-2')).toBeDisabled()
   const writes = traffic.requests.filter(

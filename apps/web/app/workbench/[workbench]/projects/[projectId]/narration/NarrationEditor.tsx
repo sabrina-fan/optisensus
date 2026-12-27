@@ -4,7 +4,7 @@ import { useRef } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import { selectedModelOf, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import { LibraryFields } from './NarrationLibraryFields.tsx'
-import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
+import type { BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import type {
   JmLibrary,
@@ -173,7 +173,7 @@ type NarrationEditorProps = {
   onSavePrompts: () => void
   onUploadFirstSegment: (file: File) => void
   onExtractTailFrame: () => void
-  budget: JmTaskBudget | null
+  budget: BudgetView | null
   budgetCapDraft: string
   budgetLoading: boolean
   budgetConflict: (() => void) | null
