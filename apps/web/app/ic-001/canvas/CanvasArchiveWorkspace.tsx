@@ -2,9 +2,9 @@
 
 import { AppShell, type ShellWorkspaceGroup } from '@optisensus/ui'
 import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
-import { useRouter } from 'next/navigation.js'
-import { overviewNavigationKey, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
-import { useState, type ReactNode } from 'react'
+import { WorkbenchShell } from '../../workbench/WorkbenchShell.tsx'
+import { workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
+import { useState } from 'react'
 import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
@@ -88,65 +88,7 @@ function CanvasMain(props: {
   )
 }
 
-const overview = { key: overviewNavigationKey(), label: '工作空间总览', href: '/workbench' }
 const emptyProjects: readonly CanvasProjectOption[] = []
-
-function CanvasNavigation({
-  navigation,
-  workspaceId,
-  dirty,
-  children,
-}: {
-  navigation: readonly ShellWorkspaceGroup[]
-  workspaceId: string
-  dirty: boolean
-  children: ReactNode
-}) {
-  const router = useRouter()
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  async function signOut() {
-    if (busy || (dirty && !window.confirm('画布有未保存的修改。放弃修改并退出登录？'))) return
-    setBusy(true)
-    setFailed(false)
-    try {
-      const result = await fetch('/api/auth/sign-out', {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-        credentials: 'same-origin',
-      })
-      if (result.ok || result.status === 401) {
-        router.replace('/login')
-        return
-      }
-    } catch {
-      // 网络异常时保留当前编辑状态，允许重试。
-    }
-    setBusy(false)
-    setFailed(true)
-  }
-  return (
-    <AppShell
-      brand={WORKBENCH_BRAND}
-      offlineCopy={SHELL_OFFLINE_COPY}
-      mainClassName={styles.shell}
-      navigation={navigation}
-      overview={overview}
-      activeKey={workbenchNavigationKey(workspaceId, 'ic')}
-      onSignOut={() => {
-        void signOut()
-      }}
-      signOutBusy={busy}
-    >
-      {failed && (
-        <p role="alert" className={styles.errorBanner}>
-          退出登录失败，请重试。
-        </p>
-      )}
-      {children}
-    </AppShell>
-  )
-}
 
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
   const { workspaceId, controller } = props
@@ -172,9 +114,14 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
   )
   if (props.navigation)
     return (
-      <CanvasNavigation navigation={props.navigation} workspaceId={workspaceId} dirty={dirty}>
+      <WorkbenchShell
+        navigation={props.navigation}
+        activeKey={workbenchNavigationKey(workspaceId, 'ic')}
+        mainClassName={styles.shell}
+        signOutConfirmation={dirty ? '画布有未保存的修改。放弃修改并退出登录？' : undefined}
+      >
         {content}
-      </CanvasNavigation>
+      </WorkbenchShell>
     )
   return (
     <AppShell brand={WORKBENCH_BRAND} offlineCopy={SHELL_OFFLINE_COPY} mainClassName={styles.shell}>

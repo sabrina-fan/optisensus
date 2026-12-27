@@ -123,6 +123,28 @@ function submitControls(
   }
 }
 
+function executionControls(
+  state: PlatformState,
+): Pick<FrameStudioPlatform, 'queueExecutionFault' | 'holdExecution' | 'setExecutionDelay'> {
+  return {
+    queueExecutionFault(fault) {
+      state.executionFaults.push(fault)
+    },
+    holdExecution(intentKey) {
+      assert.ok(!state.executionGates.has(intentKey))
+      const gate = deferred()
+      state.executionGates.set(intentKey, gate.promise)
+      return () => {
+        state.executionGates.delete(intentKey)
+        gate.resolve()
+      }
+    },
+    setExecutionDelay(ms) {
+      state.executionDelayMs = ms
+    },
+  }
+}
+
 function createPlatformApi(
   state: PlatformState,
   url: string,
@@ -149,21 +171,7 @@ function createPlatformApi(
     setOutputViaWriteGrant(value) {
       state.outputViaWriteGrant = value
     },
-    queueExecutionFault(fault) {
-      state.executionFaults.push(fault)
-    },
-    holdExecution(intentKey) {
-      assert.ok(!state.executionGates.has(intentKey))
-      const gate = deferred()
-      state.executionGates.set(intentKey, gate.promise)
-      return () => {
-        state.executionGates.delete(intentKey)
-        gate.resolve()
-      }
-    },
-    setExecutionDelay(ms) {
-      state.executionDelayMs = ms
-    },
+    ...executionControls(state),
     setCancelHold(value) {
       state.cancelHold = value
     },
