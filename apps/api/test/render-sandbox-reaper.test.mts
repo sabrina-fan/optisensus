@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { setImmediate as nextTurn } from 'node:timers/promises'
+import { runDockerQuiet } from '../src/render/sandbox-cli.ts'
 import { resolveSandboxRuntimeConfig, type SandboxRuntimeConfig } from '../src/render/sandbox-config.ts'
 import {
   registerActiveSandboxContainer,
@@ -256,7 +258,7 @@ esac
   assert.ok(failed.errors.length >= 1)
 })
 
-test('非阻塞回收调度入口触发后台清理且不阻塞调用方', async (t) => {
+test('非阻塞回收调度入口触发后台清理且不阻塞调用方', { timeout: 2_000 }, async (t) => {
   const dir = await tempDir(t, 'render-reaper-schedule-')
   const script = join(dir, 'schedule-docker.sh')
   writeFileSync(
@@ -266,15 +268,62 @@ printf '%s\\n' "$*" >> "$0.log"
 exit 0
 `,
   )
-  chmodSync(script, 0o755)
-  const config = configFor(script)
-  const started = Date.now()
-  assert.equal(scheduleSandboxOrphanReap(config, { timeoutMs: 500 }), undefined)
-  assert.ok(Date.now() - started < 50, '调度不应阻塞调用方')
-  const deadline = Date.now() + 2_000
-  while (Date.now() < deadline && !existsSync(`${script}.log`)) {
-    await new Promise((resolve) => setTimeout(resolve, 10))
+  // 直接启动系统解释器，避免新建可执行文件的首次启动耗尽命令时限。
+  const config = configFor('/bin/sh')
+  const timeoutMs = 500
+  const probes: Promise<DockerQuietResult>[] = []
+  const runDocker: DockerRunner = (args) => {
+    const probe = runDockerQuiet(config, [script, ...args], timeoutMs)
+    probes.push(probe)
+    return probe
   }
+  const started = Date.now()
+  assert.equal(scheduleSandboxOrphanReap(config, { timeoutMs, runDocker }), undefined)
+  assert.ok(Date.now() - started < 50, '调度不应阻塞调用方')
+  assert.equal(probes.length, 0, '调用栈内不应执行探测')
+  await nextTurn()
+  assert.equal(probes.length, 1)
+  const result = await probes[0]!
+  assert.equal(result.code, 0, result.stderr)
   assert.ok(existsSync(`${script}.log`), '后台调度应执行回收探测')
-  await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.equal(
+    readFileSync(`${script}.log`, 'utf8').trim(),
+    'ps -aq --filter label=optisensus.render.sandbox=1',
+  )
+})
+
+test('同范围回收在途去重，不阻塞其他范围，失败结束后允许重新调度', { timeout: 2_000 }, async () => {
+  const config = configFor('synthetic-reaper-a')
+  const other = configFor('synthetic-reaper-b')
+  const calls: string[][] = []
+  let fail!: () => void
+  const pending = new Promise<DockerQuietResult>((resolve) => {
+    fail = () => resolve({ code: 42, stdout: '', stderr: 'busy' })
+  })
+  const runDocker: DockerRunner = async (args) => {
+    calls.push([...args])
+    if (calls.length === 1) return pending
+    return { code: 0, stdout: '', stderr: '' }
+  }
+  const otherCalls: string[][] = []
+  const schedule = () => scheduleSandboxOrphanReap(config, { runDocker })
+  schedule()
+  schedule()
+  await nextTurn()
+  schedule()
+  scheduleSandboxOrphanReap(other, {
+    runDocker: async (args) => {
+      otherCalls.push([...args])
+      return { code: 0, stdout: '', stderr: '' }
+    },
+  })
+  await nextTurn()
+  const ps = ['ps', '-aq', '--filter', 'label=optisensus.render.sandbox=1']
+  assert.deepEqual(calls, [ps])
+  assert.deepEqual(otherCalls, [ps])
+  fail()
+  await nextTurn()
+  schedule()
+  await nextTurn()
+  assert.deepEqual(calls, [ps, ps])
 })
