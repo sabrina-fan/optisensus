@@ -206,6 +206,7 @@ type NarrationTaskListProps = {
 
 type TaskListExtraProps = Pick<
   NarrationTaskListProps,
+  | 'activeTaskId'
   | 'trash'
   | 'canWrite'
   | 'busy'
@@ -237,6 +238,7 @@ function TaskListExtra(props: TaskListExtraProps & TrashFocus) {
       ) : null}
       {pending ? (
         <ConfirmPanel
+          key={pending.kind === 'purge' ? props.activeTaskId : null}
           pending={pending}
           trashButton={props.trashButton}
           canWrite={canWrite}
@@ -269,6 +271,7 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
         <TaskTools {...props} trashButton={trashButton} />
         <div className={studio.extra}>
           <TaskListExtra
+            activeTaskId={activeTaskId}
             trashButton={trashButton}
             trash={trash}
             canWrite={canWrite}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { JmTaskDeletionAction, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
 import type { RecyclePending } from './use-narration-recycle.ts'
@@ -183,8 +183,81 @@ type ConfirmPanelProps = {
   onCancel: () => void
 }
 
+function usePurgeConfirmation(pending: RecyclePending, canWrite: boolean, busy: boolean) {
+  const [acknowledged, setAcknowledged] = useState<RecyclePending | null>(null)
+  const checked = acknowledged === pending && canWrite && !busy
+  if (acknowledged && !checked) setAcknowledged(null)
+  return {
+    checked,
+    disabled: !canWrite || busy || (pending.kind === 'purge' && !checked),
+    change: (confirmed: boolean) => setAcknowledged(confirmed ? pending : null),
+    clear: () => setAcknowledged(null),
+  }
+}
+
+function PurgeAcknowledgement(props: {
+  checked: boolean
+  disabled: boolean
+  description: string
+  onChange: (confirmed: boolean) => void
+}) {
+  return (
+    <label className={styles.selectedLine}>
+      <input
+        type="checkbox"
+        aria-describedby={props.description}
+        disabled={props.disabled}
+        checked={props.checked}
+        onChange={(event) => props.onChange(event.target.checked)}
+      />{' '}
+      确认不再恢复此任务
+    </label>
+  )
+}
+
+function ConfirmActions(props: {
+  kind: RecyclePending['kind']
+  label: string
+  disabled: boolean
+  busy: boolean
+  cancel: RefObject<HTMLButtonElement | null>
+  onConfirm: () => void
+  onCancel: () => void
+  clear: () => void
+}) {
+  return (
+    <div className={styles.actions}>
+      <button
+        className={props.kind === 'restore' ? styles.primaryButton : styles.dangerButton}
+        type="button"
+        data-testid="narration-recycle-confirm-submit"
+        disabled={props.disabled}
+        onClick={() => {
+          if (props.disabled) return
+          props.clear()
+          props.onConfirm()
+        }}
+      >
+        {props.label}
+      </button>
+      <button
+        className={styles.ghostButton}
+        type="button"
+        ref={props.cancel}
+        data-testid="narration-recycle-confirm-cancel"
+        disabled={props.busy}
+        onClick={props.onCancel}
+      >
+        取消
+      </button>
+    </div>
+  )
+}
+
 export function ConfirmPanel(props: ConfirmPanelProps) {
   const { pending, trashButton, canWrite, busy, onConfirm, onCancel } = props
+  const purge = usePurgeConfirmation(pending, canWrite, busy)
+
   const copy = confirmCopy(pending)
   const { panel, cancel } = useConfirmFocus(pending, trashButton)
   const title = useId()
@@ -210,27 +283,24 @@ export function ConfirmPanel(props: ConfirmPanelProps) {
       <p id={description} className={styles.metaText}>
         {copy.description}
       </p>
-      <div className={styles.actions}>
-        <button
-          className={pending.kind === 'restore' ? styles.primaryButton : styles.dangerButton}
-          type="button"
-          data-testid="narration-recycle-confirm-submit"
+      {pending.kind === 'purge' ? (
+        <PurgeAcknowledgement
+          checked={purge.checked}
           disabled={!canWrite || busy}
-          onClick={onConfirm}
-        >
-          {copy.submitLabel}
-        </button>
-        <button
-          className={styles.ghostButton}
-          type="button"
-          ref={cancel}
-          data-testid="narration-recycle-confirm-cancel"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          取消
-        </button>
-      </div>
+          description={description}
+          onChange={purge.change}
+        />
+      ) : null}
+      <ConfirmActions
+        kind={pending.kind}
+        label={copy.submitLabel}
+        disabled={purge.disabled}
+        busy={busy}
+        cancel={cancel}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+        clear={purge.clear}
+      />
     </section>
   )
 }

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { updateMemberRole } from './support/permissions-web-api.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
   applyExpiredThenAuthorized,
@@ -50,6 +51,10 @@ function trashToggle(page: Page) {
   return page.getByTestId('narration-trash-toggle')
 }
 
+function purgeCheck(page: Page) {
+  return page.getByTestId('narration-recycle-confirm').getByRole('checkbox', { name: '确认不再恢复此任务' })
+}
+
 async function confirmRecycle(
   page: Page,
   action: 'delete' | 'restore' | 'purge',
@@ -58,6 +63,11 @@ async function confirmRecycle(
   const dialog = page.getByTestId('narration-recycle-confirm')
   await expect(dialog).toBeVisible()
   await expect(dialog).toHaveAttribute('data-action', action)
+  if (action === 'purge') {
+    await expect(purgeCheck(page)).not.toBeChecked()
+    await expect(dialog.getByTestId('narration-recycle-confirm-submit')).toBeDisabled()
+    await purgeCheck(page).check()
+  } else await expect(dialog.getByRole('checkbox')).toHaveCount(0)
   await clickAndAwait(page, dialog.getByTestId('narration-recycle-confirm-submit'), 'POST', suffix, 200)
 }
 
@@ -149,6 +159,7 @@ async function verifyPurgeFocus(page: Page, taskId: string) {
   ] as const) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', width === 390 ? 'dark' : 'light')
     await trigger.focus()
     const top = await page.evaluate(() => window.scrollY)
     await page.keyboard.press('Enter')
@@ -157,7 +168,22 @@ async function verifyPurgeFocus(page: Page, taskId: string) {
     if (width === 1180) expect(await page.evaluate(() => window.scrollY)).toBe(top)
     await expect(panel.getByText(/永久清理不可恢复/)).toBeInViewport({ ratio: 0.99 })
     await expect(panel.getByTestId('narration-recycle-confirm-submit')).toBeInViewport({ ratio: 0.99 })
+    const submit = panel.getByTestId('narration-recycle-confirm-submit')
+    const check = purgeCheck(page)
+    await expect(check).not.toBeChecked()
+    await expect(submit).toBeDisabled()
+    await expect(check).toBeInViewport({ ratio: 0.99 })
     await page.screenshot({ path: '../../.cache/jm-016/purge-' + width + '.png' })
+    await page.keyboard.press('Shift+Tab')
+    await expect(check).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(submit).toBeDisabled()
+    await page.keyboard.press('Space')
+    await expect(submit).toBeEnabled()
+    await page.keyboard.press('Tab')
+    await expect(submit).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(cancel).toBeFocused()
     await page.keyboard.press('Shift+Tab')
     await expect(panel.getByTestId('narration-recycle-confirm-submit')).toBeFocused()
     await page.keyboard.press('Escape')
@@ -192,6 +218,9 @@ async function redeleteTraceAndPurge(
   await expect(purgeDialog).toContainText('永久清理')
   await expect(purgeDialog).toContainText('不可恢复')
   await services.screenshot(page, '06-purge-confirm.png')
+  await expect(purgeDialog.getByTestId('narration-recycle-confirm-submit')).toBeDisabled()
+  await expect(purgeCheck(page)).not.toBeChecked()
+  await purgeCheck(page).check()
   await purgeDialog.getByTestId('narration-recycle-confirm-cancel').click()
   await expect(purgeDialog).toHaveCount(0)
   await expect(reDeleted).toBeVisible()
@@ -232,7 +261,12 @@ test('任务删除、回收站摘要与追溯、恢复确认、再次删除和�
 
   await deleteToTrash(page, taskId, services)
   await restoreFromTrash(page, taskId, services)
+  const purges: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/purge')) purges.push(new URL(r.url()).pathname)
+  })
   await redeleteTraceAndPurge(page, taskId, services)
+  expect(purges).toHaveLength(1)
   await assertPurgedViaApi(taskId, services)
 
   await assertNoSecretLeak(page, traffic, services)
@@ -272,5 +306,85 @@ test('只读成员看不到活动任务，可在回收站查看删除摘要但�
   )
   expect(writes).toEqual([])
   await assertNoSecretLeak(page, viewerTraffic, services)
+  expect(blocked).toEqual([])
+})
+
+async function openPurgeOption(page: Page, panel: Locator, id: string) {
+  await trashEntry(page, id).getByTestId('narration-trash-purge').click()
+  await expect(panel).toHaveAttribute('data-task-id', id)
+  await expect(purgeCheck(page)).not.toBeChecked()
+  await expect(panel.getByTestId('narration-recycle-confirm-submit')).toBeDisabled()
+  await purgeCheck(page).check()
+  await expect(panel.getByTestId('narration-recycle-confirm-submit')).toBeEnabled()
+}
+
+async function openViewerTrash(page: Page) {
+  await updateMemberRole(
+    services.apiBase,
+    services.ownerCookie,
+    services.workspaceId,
+    services.viewerUserId,
+    'member',
+  )
+  await page.context().clearCookies()
+  await loginNarration(page, services, services.viewerEmail)
+  await page.goto(
+    services.webBase +
+      '/workbench/jm/projects/' +
+      services.projectId +
+      '/narration?workspaceId=' +
+      services.workspaceId,
+  )
+  await waitNarrationPage(page, services, true)
+  await trashToggle(page).click()
+}
+
+test('永久清理确认仅本次有效，切换任务、关闭回收站、失败和降权后不能沿用', async ({ page }) => {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked)
+  await loginNarration(page, services)
+  const first = await createAndDeleteDraft(page)
+  const second = await createDraft(page)
+  await taskDelete(page, second).click()
+  await confirmRecycle(page, 'delete', '/jm/tasks/' + second + '/delete')
+  await openViewerTrash(page)
+  const panel = page.getByTestId('narration-recycle-confirm')
+  const check = purgeCheck(page)
+  const submit = panel.getByTestId('narration-recycle-confirm-submit')
+  await openPurgeOption(page, panel, first)
+  await openPurgeOption(page, panel, second)
+  await trashToggle(page).click()
+  await expect(panel).toHaveCount(0)
+  await trashToggle(page).click()
+  await openPurgeOption(page, panel, first)
+  await check.uncheck()
+  await expect(submit).toBeDisabled()
+  const suffix = '/jm/tasks/' + first + '/purge'
+  await page.route(
+    '**' + suffix,
+    (route) => route.fulfill({ status: 503, json: { code: 'JM_TASK_PURGE_FAILED', message: '清理失败' } }),
+    { times: 1 },
+  )
+  await check.check()
+  await clickAndAwait(page, submit, 'POST', suffix, 503)
+  await expect(page.getByTestId('narration-notice')).toHaveAttribute('data-tone', 'error')
+  await expect(check).not.toBeChecked()
+  await expect(submit).toBeDisabled()
+  await check.check()
+  await updateMemberRole(
+    services.apiBase,
+    services.ownerCookie,
+    services.workspaceId,
+    services.viewerUserId,
+    'viewer',
+  )
+  await clickAndAwait(page, submit, 'POST', suffix, 403)
+  await expect(check).not.toBeChecked()
+  await expect(submit).toBeDisabled()
+  await page.reload()
+  await waitNarrationPage(page, services, false)
+  await trashToggle(page).click()
+  await expect(trashEntry(page, first).getByTestId('narration-trash-purge')).toBeDisabled()
+  await expect(trashEntry(page, second)).toBeVisible()
   expect(blocked).toEqual([])
 })
