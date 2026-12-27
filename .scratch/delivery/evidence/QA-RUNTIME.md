@@ -359,3 +359,59 @@ node node_modules/vitest/vitest.mjs run --reporter=verbose --maxWorkers=1 src/{m
 门禁说明　`UV_OFFLINE=1 pnpm verify` 在 `python:types` 阶段阻断。当前 HEAD 的 `[tool.pyright]` 开启 strict，检查器默认采用系统 Python 3.9 时报告 372 条既有问题，显式切换 Python 3.12 后仍有 285 条既有 strict 债，涉及本票未修改的 `tools/bundle_release`、`tools/bundle_scan` 等文件。`pnpm check` 使用的现行 `ty` 检查通过。本轮未关闭或放宽类型检查，也未修改范围外历史债。
 
 结论　本轮可本地闭环的凭证解释器、依赖声明、动态入口与未使用导出缺口已修复并复验。真实身份与权限、远端队列、真实模型与语音质量、独立深度/VAD、Langfuse/OTLP、远端容量、真实 COS 及供应商授权费用仍未闭环。QA-RUNTIME 保持 `in-progress`，不签收，不进入 QA-FINAL。
+
+## 12. 远端只读与同版隔离复验（2026-12-27）
+
+业务分支 `work/qa-runtime-real-1227` 基线 `b1cccf382975b07b41fafd6a6dac53ae16b740a4`。线上 API、媒体 Worker 与本机中台基线均为 `9057a5818b2fabd29e3d7cea545d5cd83997cf7b`。中台独立工作树提交 `7a962951def01cf0079947faa9d5b0319131f196` 仅改测试，未部署。
+
+### 线上只读
+
+通过 SSH 执行 `systemctl show`、`readlink`、`ss`、`journalctl` 过滤汇总，HTTPS 探测入口 `https://airesp.tongchongpet.cn/platform-api`。数据库以 `psql -X -A -t -p 15437 -d tc_platform` 设置 `default_transaction_read_only=on` 后核对元数据和汇总。首次 SQL 迁移表 schema 错误、purpose 列歧义，改用 `public._prisma_migrations` 和 `p.purpose` 后完成。未改配置、重启服务、创建线上对象或执行清理，未调用付费模型。
+
+- 两个服务 active/running，版本 dirty=false。API 内网 4000，Worker 和 PostgreSQL 分别只监听回环 4100、15437。外部 TCP 探测对任意端口均报告连接，主机自连公网端口超时或不可达，公网防火墙仍待独立验证。
+- API 的 /health、/version、/ready 均 200，workerReady=true，合法 trace 原值回显，非法 trace 400，POST ready 405。身份探针匿名及无效合成令牌均 401，匿名能力目录、无效令牌档案、匿名提交上传及模型调用均 401。缺上下文查单 400、错误执行路径 404、GET 上传 405 不计鉴权通过。Worker 本机控制面缺令牌及错令牌 401，服务端内存注入有效令牌后三项探针均 200，trace 回显。
+- Worker 日志在 UTC 13:04:38～13:05:01 有 8 条 config_invalid，临时与缓存合计超默认 402653184 字节，NRestarts=7。13:05:03.792 开始监听，13:05:09.392 就绪 200。当前临时 2 GiB、缓存 1 GiB、总预算 3 GiB。此为历史恢复记录，本轮未注入线上故障。
+- API / Worker 的 MemoryMax 为 1536 MiB / 2 GiB，执行超时 600000 ms，探针 1500 ms，inline 分派。未配置 PLATFORM_CAPACITY_POLICY，execution/service.ts 默认 unlimitedCapacityPolicy。进程内存上限无法证明应用、提供方和全局队列并发受限，线上容量验收阻断。
+- PostgreSQL 16.16 迁移 22/22，platform_runtime 非超级用户，无继承、建库、建角色或绕过 RLS 权限，持有对象 0。schema 允许 USAGE、拒绝 CREATE，数据库拒绝 CREATE/TEMP。platform 的 26 表均未开启 RLS，空间隔离依赖应用授权。
+- API 只加载 platform.env，当前本地驱动，目录权限 700，分片 5 MiB、对象上限 128 MiB。未加载 platform-cos.env。按主线程反馈，真实 COS 联调缺 CAM 的 GetBucketVersioning 和 DeleteObject 权限，本轮未验证真实 COS 读写、版本或清理。
+- 只读目录共 6 个启用档案、11 个版本。当前发布项如下，未见百炼生图、HappyWan 或 MediaKit。历史模型调用成功 15、失败 2、未知 1，未重试。
+
+|档案|版本|模型|
+|---|---|---|
+|bailian-chat-default|1|qwen-plus|
+|bailian-file-transcription|2|qwen-audio-3.0-asr-flash|
+|bailian-ocr-default|2|qwen-vl-ocr-2025-11-20|
+|bailian-tts-default|2|qwen-audio-3.1-tts-flash|
+|volcengine-realtime-asr-default|1|bigmodel|
+|volcengine-seedance-2-5-default|3|doubao-seedance-2-5-260628|
+
+历史媒体执行 356 个终态，成功 330、失败 21、取消 5，尝试状态一致，队列 356 released，内存和临时盘预留归零，用量 330 settled、26 released。审计中受理 202 共 357 次，查单命中 6 次，取消 202、查询 403、幂等冲突 409 各 5 次。以上为历史汇总，不能证明本版新任务的受理、恢复或限流行为。
+
+### 本机隔离
+
+在业务根目录及中台独立工作树分别执行，使用临时测试数据库、合成请求与本地供应商模拟。业务侧 MP-003 模拟器和中台服务套件分开验证。
+
+```sh
+pnpm contract:compare /Users/tongchong/Desktop/.optisensus-worktrees/20261227-1217/qa-runtime-platform/platform
+pnpm --filter @optisensus/database build
+pnpm --filter @optisensus/api build
+node --test --test-concurrency=1 --test-timeout=180000 apps/api/test/{platform-readiness,identity-http,permissions-http,tasks-policy-http,tasks-policy-cancel-http,tasks-http,worker-recovery,worker-lease-fence,worker-concurrency,models-shared-catalog-c-http,models-publish,models-cancel,models-fault,qa-runtime-deferred-lookup-http}.test.mts
+pnpm run doctor
+UV_OFFLINE=1 pnpm verify
+
+# 中台工作树
+pnpm --dir platform/api exec vitest run --maxWorkers=1 src/models-i.test.ts
+pnpm --dir /Users/tongchong/Desktop/.optisensus-worktrees/20261227-1217/qa-runtime-platform platform:verify
+```
+
+契约 7/7 字节一致，MP-002 0.1.0、MP-003 0.1.0 / 0.2.0 / 0.3.0 / 0.3.1、MP-005 0.8.0、MP-006 0.5.1。
+
+中台首次全量 API 1007/1008，单进程定向 6/7。主分支独立复现相同失败。追溯 c06e555e，BailianModelProviderAdapter 已声明 generation.image，validateBailianImageProfile 在发布时检查模型、提示词、结果源及比例等。旧夹具把 generic media.generate 配给百炼，期待发布 201 后调用 422，实际已在发布返回 400。按现行契约改为断言草稿 201、发布 400 且 MODEL_CONFIG_INVALID，保留供应商请求数、落库数和其他非法组合断言。models/bailian-image.test.ts 同时覆盖合法发布、异步查单、双执行者与重启后单次提交。生产约束未改。
+
+定向复跑 7/7，全量退出 0，SDK 20、数据库 66、API 1008、Worker 138 全通过，进程演练 11/11，覆盖停启恢复、故障降级、回退、预算与错令牌。类型、格式、边界、lint、构建通过。
+
+业务首次直接跑 14 文件为 10 通过、68 失败（含清理钩子），缺 generated/auth/client.ts。构建数据库包后仍有 API 启动失败，补建 API 再原样运行 75/75，跳过 0，退出 0。覆盖服务身份、角色权限、共享目录跨空间隔离与限流、网关发布回退及故障、在途跨实例查单、取消补偿、迟到回执、租约失效和单次结算。
+
+doctor 首次缺 .venv/bin/python，验证环境准备后复跑通过。业务总门禁退出 1，运行 ID `ca183e361fc64a98b857ee7a5b40f989`，`python:types` 报 381 条错误，涉及 tools/bundle_scan 等本票未改文件。未调整检查配置。按 pstack 根因、边界、行为验证、幂等和共享状态隔离原则核对，按 verify-optisensus 记录复验，按 real-world-testing 复核 HTTP 发布边界与相邻合法路径。
+
+本轮无可用业务测试 JWT 签发材料，线上正向身份、跨空间授权、新单受理与查单、跨实例故障接管、取消及迟到回执均待验。远端容量、真实 COS、付费供应商及第 11 节其他未闭环项保留。QA-RUNTIME 维持 in-progress，不放行 QA-FINAL。
