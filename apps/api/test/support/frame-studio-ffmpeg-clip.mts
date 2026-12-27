@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createCanvas } from '@napi-rs/canvas'
 import { runCommand } from './frame-studio-command.mts'
 
-const FFMPEG_BIN = '/opt/homebrew/bin/ffmpeg'
+const FFMPEG_BIN = process.env.OPTISENSUS_RENDER_FFMPEG ?? 'ffmpeg'
 const DEFAULT_COLORS = [
   '#ff0000',
   '#00ff00',

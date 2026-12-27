@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { runCommand } from './frame-studio-command.mts'
 import { generateSyntheticClip } from './frame-studio-ffmpeg-clip.mts'
 
-const FFMPEG_BIN = '/opt/homebrew/bin/ffmpeg'
-const FFPROBE_BIN = '/opt/homebrew/bin/ffprobe'
+const FFMPEG_BIN = process.env.OPTISENSUS_RENDER_FFMPEG ?? 'ffmpeg'
+const FFPROBE_BIN = process.env.OPTISENSUS_RENDER_FFPROBE ?? 'ffprobe'
 
 export type { SyntheticClip } from './frame-studio-ffmpeg-clip.mts'
 export { generateSyntheticClip }
