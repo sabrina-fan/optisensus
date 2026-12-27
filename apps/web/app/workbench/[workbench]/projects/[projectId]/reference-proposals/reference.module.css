@@ -3,6 +3,8 @@
 }
 
 .page {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   margin-top: 22px;
   display: grid;
   gap: 16px;
@@ -40,8 +42,8 @@
   gap: 16px;
 }
 
-.panelHead > div,
-.detailHead > div {
+.panelHead > div:first-child,
+.detailHead > div:first-child {
   min-width: 0;
 }
 
@@ -499,5 +501,16 @@
   .visionMotion {
     flex-wrap: wrap;
     gap: 4px;
+  }
+}
+
+.page > .handoff {
+  white-space: normal;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .detailHead,
+  .panelHead {
+    flex-wrap: wrap;
   }
 }

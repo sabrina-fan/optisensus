@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef, useEffect } from 'react'
 import {
   activeScriptId,
   autoScriptName,
@@ -49,6 +50,13 @@ function ChoiceRow({
   busy: boolean
   onChoice: (videoId: string, value: string) => void
 }) {
+  const pending = useRef<HTMLSelectElement | null>(null)
+  useEffect(() => {
+    if (busy) return
+    const select = pending.current
+    pending.current = null
+    if (canWrite && select && document.activeElement === document.body) select.focus()
+  }, [busy, canWrite])
   const autoName = autoScriptName(video, scripts)
   return (
     <label className={styles.field}>
@@ -56,15 +64,19 @@ function ChoiceRow({
       <select
         className={styles.select}
         data-testid="pairing-choice-select"
+        aria-label={`文案选择 · ${video.fileName}`}
         value={choiceSelectValue(video)}
         disabled={!canWrite || busy}
-        onChange={(event) => onChoice(video.videoId, event.target.value)}
+        onChange={(event) => {
+          if (document.activeElement === event.currentTarget) pending.current = event.currentTarget
+          onChoice(video.videoId, event.currentTarget.value)
+        }}
       >
         <option value="auto">{autoName ? `自动配对：${autoName}` : '自动配对（按同名）'}</option>
         <option value="none">不使用文案</option>
         {scripts.map((option) => (
           <option key={option.scriptId} value={`script:${option.scriptId}`}>
-            {`选择文案：${option.fileName}`}
+            {`${option.format.toUpperCase()} · ${option.fileName}`}
           </option>
         ))}
       </select>
@@ -186,6 +198,7 @@ function VideoCard({
   return (
     <article
       className={styles.videoCard}
+      aria-label={video.fileName}
       data-testid="pairing-video-item"
       data-video-id={video.videoId}
       data-file-name={video.fileName}
