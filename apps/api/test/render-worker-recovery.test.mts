@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../src/render/scratch.ts'
+import { readWorkerOwnerScope } from '../src/render/worker-state.ts'
 import {
   JOB_A,
   JOB_B,
@@ -75,20 +76,43 @@ function writeCrashInspectFixtures(
   script: string,
   first: LedgerEntry,
   second: LedgerEntry,
-): { idA: string; idB: string } {
+  ownerScope: string,
+): { idA: string; idB: string; idC: string } {
   const idA = 'aaaaaaaaaaaa'
   const idB = 'bbbbbbbbbbbb'
-  writeFileSync(`${script}.ps`, `${idA}\n${idB}\n`)
-  writeFileSync(`${script}.inspect.${idA}`, inspectFixture(idA, first.containerName, first.jobId, Date.now()))
+  const idC = 'cccccccccccc'
+  writeFileSync(`${script}.ps`, `${idA}\n${idB}\n${idC}\n`)
+  writeFileSync(
+    `${script}.inspect.${idA}`,
+    inspectFixture(idA, first.containerName, first.jobId, Date.now(), { ownerScope }),
+  )
   writeFileSync(
     `${script}.inspect.${idB}`,
-    inspectFixture(idB, second.containerName, second.jobId, Date.now() - 3_600_000),
+    inspectFixture(idB, second.containerName, second.jobId, Date.now() - 3_600_000, { ownerScope }),
   )
-  return { idA, idB }
+  writeFileSync(
+    `${script}.inspect.${idC}`,
+    inspectFixture(idC, 'optisensus-render-foreign-work-root', JOB_C, Date.now() - 3_600_000, {
+      ownerScope: 'f'.repeat(64),
+      status: 'exited',
+    }),
+  )
+  return { idA, idB, idC }
 }
 
-function assertCrashReap(script: string, workRoot: string, ids: { idA: string; idB: string }): void {
+function assertCrashReap(
+  script: string,
+  workRoot: string,
+  ids: { idA: string; idB: string; idC: string },
+  ownerScope: string,
+): void {
   const removed = readLinesIfExists(`${script}.rm.log`)
+  assert.ok(
+    readLinesIfExists(`${script}.argv.log`).some((line) =>
+      line.includes(`label=optisensus.render.owner=${ownerScope}`),
+    ),
+    '启动回收查询必须限定持久 owner scope',
+  )
   assert.ok(
     removed.some((line) => line.includes(ids.idA)),
     `预期回收 A 容器：${removed.join(' | ')}`,
@@ -97,6 +121,11 @@ function assertCrashReap(script: string, workRoot: string, ids: { idA: string; i
     removed.some((line) => line.includes(ids.idB)),
     false,
     `不得误伤存活进程 B 的容器：${removed.join(' | ')}`,
+  )
+  assert.equal(
+    removed.some((line) => line.includes(ids.idC)),
+    false,
+    `不得跨工作根删除其他 owner scope 的容器：${removed.join(' | ')}`,
   )
   const remaining = ledgerEntries(workRoot)
   assert.equal(remaining.length, 1)
@@ -130,11 +159,13 @@ async function exerciseCrashRecovery(
     started.push(second.worker)
     await first.worker.stop('SIGKILL')
     assert.equal(await waitForChildExit(first.worker.child), true)
-    const ids = writeCrashInspectFixtures(script, first.reservation, second.reservation)
+    const ownerScope = await readWorkerOwnerScope(workRoot)
+    const ids = writeCrashInspectFixtures(script, first.reservation, second.reservation, ownerScope)
     const workerC = startWorker(workRoot, script, {}, 'worker-c.sock')
     started.push(workerC)
     await workerC.ready
-    assertCrashReap(script, workRoot, ids)
+    assert.equal(await readWorkerOwnerScope(workRoot), ownerScope)
+    assertCrashReap(script, workRoot, ids, ownerScope)
     await cancelRunningClient(second.client, 'bbbbbbbb')
   } finally {
     for (const worker of started) await worker.stop()

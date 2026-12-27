@@ -125,6 +125,7 @@ function assertDockerInvocation(script: string, scratch: SandboxScratch, job: Jo
   assert.ok(runLine !== undefined, `缺少 docker run 调用：${lines.join(' | ')}`)
   assert.ok(runLine.startsWith('--context colima-optisensus run'), runLine)
   assert.ok(runLine.includes(`--label optisensus.render.job=${job.id}`))
+  assert.match(runLine, /--label optisensus\.render\.owner=[0-9a-f]{64}/u)
   assert.match(runLine, /--name optisensus-render-[0-9a-z-]+/u)
   assertDockerFlags(runLine)
   const tokens = tokensOf(runLine)

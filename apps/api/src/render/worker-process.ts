@@ -7,7 +7,9 @@ import {
   SANDBOX_CONTAINER_LABEL,
   SANDBOX_JOB_LABEL_PREFIX,
   SANDBOX_LIMITS,
+  SANDBOX_OWNER_LABEL_PREFIX,
   containerToolCommand,
+  isSandboxOwnerScope,
 } from './sandbox-config.ts'
 import { dockerCliArgs, dockerCliEnv } from './sandbox-cli.ts'
 import { dockerSandboxRunArgs } from './sandbox-docker.ts'
@@ -75,7 +77,11 @@ export function resourceRequest(
   }
 }
 
-function commandArgs(config: RenderWorkerConfig, request: ValidatedWorkerRequest): string[] {
+function commandArgs(
+  config: RenderWorkerConfig,
+  request: ValidatedWorkerRequest,
+  ownerScope: string,
+): string[] {
   const image = config.sandbox.image
   if (image === undefined) {
     renderFail(
@@ -83,6 +89,9 @@ function commandArgs(config: RenderWorkerConfig, request: ValidatedWorkerRequest
       '容器渲染沙箱缺少镜像配置',
       'CONFIG:OPTISENSUS_RENDER_SANDBOX_IMAGE',
     )
+  }
+  if (!isSandboxOwnerScope(ownerScope)) {
+    renderFail('RENDER_SANDBOX_UNAVAILABLE', '渲染工作进程 owner scope 无效', 'WORKER_SCOPE_INVALID')
   }
   const tool = containerToolCommand(config.sandbox, request.toolRole)
   const command =
@@ -98,15 +107,23 @@ function commandArgs(config: RenderWorkerConfig, request: ValidatedWorkerRequest
       containerName: request.containerName,
       stdin: request.kind === 'stream',
       workdir: '/tmp',
-      labels: [SANDBOX_CONTAINER_LABEL, `${SANDBOX_JOB_LABEL_PREFIX}${request.jobId}`],
+      labels: [
+        SANDBOX_CONTAINER_LABEL,
+        `${SANDBOX_JOB_LABEL_PREFIX}${request.jobId}`,
+        `${SANDBOX_OWNER_LABEL_PREFIX}${ownerScope}`,
+      ],
       uid: config.sandbox.uid,
       gid: config.sandbox.gid,
     }),
   )
 }
 
-export function spawnDocker(config: RenderWorkerConfig, request: ValidatedWorkerRequest): ChildProcess {
-  const args = commandArgs(config, request)
+export function spawnDocker(
+  config: RenderWorkerConfig,
+  request: ValidatedWorkerRequest,
+  ownerScope: string,
+): ChildProcess {
+  const args = commandArgs(config, request, ownerScope)
   try {
     return spawn(config.sandbox.dockerBin, args, {
       env: dockerCliEnv(),

@@ -4,7 +4,7 @@ import { RenderError, renderFail } from './errors.ts'
 import type { SandboxToolRole } from './sandbox-config.ts'
 import type { SandboxMount } from './sandbox-types.ts'
 import { isInsideRoot } from './scratch.ts'
-import { workerStateDir } from './worker-ledger.ts'
+import { workerStateDir } from './worker-state.ts'
 import { invalidWorkerRequest } from './worker-protocol.ts'
 import type { RenderWorkerConfig } from './worker-config.ts'
 

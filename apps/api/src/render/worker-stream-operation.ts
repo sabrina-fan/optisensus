@@ -153,7 +153,7 @@ async function finishStream(
     state.request.containerName,
     state.needsVerify,
   ).catch(() => undefined)
-  releaseActiveSandboxContainer(state.request.containerName)
+  releaseActiveSandboxContainer(state.context.ownerScope, state.request.containerName)
   await releaseWorkerReservation(state.context.config.workRoot, state.reservationId).catch(() => undefined)
   await sendStreamOutcome(state, code, signal, guardError)
   state.doneResolve()
@@ -199,13 +199,13 @@ export function startStreamOperation(
 ): ActiveOperation {
   let child: StreamState['child']
   try {
-    child = spawnDocker(context.config, request)
+    child = spawnDocker(context.config, request, context.ownerScope)
   } catch (error) {
     void failStreamSpawn(context, request, reservationId, error)
     return noopOperation(request.requestId)
   }
   const state = createStreamState(context, request, reservationId, child)
-  registerActiveSandboxContainer(request.containerName, request.jobId)
+  registerActiveSandboxContainer(context.ownerScope, request.containerName, request.jobId)
   attachStreamProcess(state)
   return {
     requestId: request.requestId,

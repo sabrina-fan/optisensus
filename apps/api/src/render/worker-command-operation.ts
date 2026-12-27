@@ -156,7 +156,7 @@ async function finishCommand(state: CommandState, code: number | null): Promise<
     state.request.containerName,
     state.needsVerify,
   ).catch(() => undefined)
-  releaseActiveSandboxContainer(state.request.containerName)
+  releaseActiveSandboxContainer(state.context.ownerScope, state.request.containerName)
   await releaseWorkerReservation(state.context.config.workRoot, state.reservationId).catch(() => undefined)
   await sendCommandOutcome(state, code, guardError)
   state.doneResolve()
@@ -182,13 +182,13 @@ export function startCommandOperation(
 ): ActiveOperation {
   let child: CommandState['child']
   try {
-    child = spawnDocker(context.config, request)
+    child = spawnDocker(context.config, request, context.ownerScope)
   } catch (error) {
     void failCommandSpawn(context, request, reservationId, error)
     return noopOperation(request.requestId)
   }
   const state = createCommandState(context, request, reservationId, child)
-  registerActiveSandboxContainer(request.containerName, request.jobId)
+  registerActiveSandboxContainer(context.ownerScope, request.containerName, request.jobId)
   attachCommandProcess(state)
   return {
     requestId: request.requestId,

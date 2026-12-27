@@ -20,6 +20,7 @@ import type { ActiveOperation, Session } from './worker-session.ts'
 export type MessageRuntime = {
   readonly config: RenderWorkerConfig
   readonly owner: WorkerOwner
+  readonly ownerScope: string
   readonly realWorkRoot: string
   readonly realStateDir: string
   readonly reaper: WorkerReaper
@@ -83,6 +84,7 @@ function startOperation(
 ): ActiveOperation {
   const context = {
     config: runtime.config,
+    ownerScope: runtime.ownerScope,
     session,
     finishSession: (target: Session) => runtime.finishSession(target),
   }

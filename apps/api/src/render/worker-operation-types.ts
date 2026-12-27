@@ -3,6 +3,7 @@ import type { ActiveOperation, Session } from './worker-session.ts'
 
 export type OperationContext = {
   readonly config: RenderWorkerConfig
+  readonly ownerScope: string
   readonly session: Session
   finishSession(session: Session): Promise<void>
 }
