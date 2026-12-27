@@ -126,7 +126,27 @@ function boundReferenceRecord(
   }
 }
 
+// Tour identity is bound to the task. Older opening shots only record product and
+// location dependencies, while person replacements require confirmation on later shots.
+function openingTourPerson(input: RoleReferenceInput): JmGenerationReferenceRecord | null {
+  const active = activeReference(input.references, 'person')
+  if (!active && input.references.some((entry) => entry.role === 'person')) {
+    throw referenceInvalid('带看人物参考已移除，请重新绑定参考并重新确认后再生成')
+  }
+  if (!active && !segmentDependency(input.segment, 'person')) return null
+  for (const [position, segment] of input.task.segments.entries()) {
+    const dep = segmentDependency(segment, 'person')
+    if (dep !== null) {
+      assertDependencyState({ dep, active, role: 'person', position, hasActive: false })
+    }
+  }
+  return active === null ? null : boundReferenceRecord('person', active)
+}
+
 function roleReference(input: RoleReferenceInput): JmGenerationReferenceRecord | null {
+  if (input.position === 0 && input.task.kind === 'tour' && input.role === 'person') {
+    return openingTourPerson(input)
+  }
   if (!roleApplicable(input)) return null
   const active = activeReference(input.references, input.role)
   const dep = segmentDependency(input.segment, input.role)
