@@ -20,7 +20,8 @@ import {
   type DeliveryServiceScope,
 } from './editor-delivery/service-support.js'
 import type { PlatformCaller } from './platform-assets.client.js'
-import type { BookHandoffMetadata, HandoffInput, HandoffRecord } from './editor-delivery/types.js'
+import type { HandoffMetadata, HandoffInput, HandoffRecord } from './editor-delivery/types.js'
+import { assertBookReplay, bookHandoffMetadata } from './editor-handoff-book.js'
 import { handoffViewOf } from './editor-delivery/views.js'
 import { EditorError } from './editor/errors.js'
 import { buildInitialSnapshot, revisionSummary } from './editor/timeline.js'
@@ -163,11 +164,11 @@ export class EditorHandoffService {
       sourceId: input.sourceId,
       sourceVersion: input.sourceVersion,
     })
-    if (existing) return this.resultOf(scope, existing, 200, true)
-    const book = await this.bookMetadataOf(scope, input)
+    if (existing) return this.resultOf(scope, existing, input)
     const assets = await this.assetDatabase.store()
     const source = await accessibleSourceAsset(assets, scope, input)
-    const records = this.recordsOf(scope, input, source.ref, book)
+    const metadata = await bookHandoffMetadata(this.database, scope, input, source.ref)
+    const records = this.recordsOf(scope, input, source.ref, metadata)
     const caller = this.platform.callerOf({ ownerNamespace: scope.ownerNamespace, userId: scope.userId })
     const holderId = referenceHolderId(records.referenceId)
     await this.acquireSourceHold(caller, source, holderId)
@@ -177,7 +178,7 @@ export class EditorHandoffService {
     })
     if (created.kind === 'reused') {
       await this.platform.releaseHold(caller, source.ref.versionId, holderId).catch(() => undefined)
-      return this.resultOf(scope, created.handoff, 200, true)
+      return this.resultOf(scope, created.handoff, input)
     }
     await this.attachReference({
       assets,
@@ -189,25 +190,14 @@ export class EditorHandoffService {
       caller,
       holderId,
     })
-    return this.resultOf(scope, created.handoff, 201, false)
-  }
-
-  private async bookMetadataOf(
-    scope: DeliveryServiceScope,
-    input: HandoffInput,
-  ): Promise<BookHandoffMetadata | undefined> {
-    if (input.sourceKind !== 'book-draft') return undefined
-    if (input.bookId === undefined) throw new EditorDeliveryError('HANDOFF_BOOK_NOT_FOUND')
-    const book = await this.database.bookMetadata(scope, input.bookId)
-    if (!book) throw new EditorDeliveryError('HANDOFF_BOOK_NOT_FOUND')
-    return book
+    return this.resultOf(scope, created.handoff)
   }
 
   private recordsOf(
     scope: DeliveryServiceScope,
     input: HandoffInput,
     sourceRef: EditorAssetRef,
-    book: BookHandoffMetadata | undefined,
+    metadata: HandoffMetadata,
   ): HandoffRecords {
     const snapshot = snapshotOf(input, sourceRef)
     const now = new Date().toISOString()
@@ -246,7 +236,7 @@ export class EditorHandoffService {
       sourceAsset: sourceRef,
       targetProjectId,
       targetProjectName: targetNameOf(input),
-      metadata: { module: input.sourceKind, ...(book === undefined ? {} : { book }) },
+      metadata,
       createdByUserId: scope.userId,
       createdAt: now,
     }
@@ -302,16 +292,22 @@ export class EditorHandoffService {
   private async resultOf(
     scope: DeliveryServiceScope,
     handoff: HandoffRecord,
-    status: number,
-    reused: boolean,
+    replay?: HandoffInput,
   ): Promise<AccessResult> {
+    if (replay?.sourceKind === 'book-draft' && handoff.sourceProjectId !== scope.projectId) {
+      throw new EditorDeliveryError('HANDOFF_SOURCE_MISSING')
+    }
     const editorStore = await this.editorDatabase.store()
     const records = await editorStore.listRevisions(editorScopeOfHandoff(handoff))
+    if (replay?.sourceKind === 'book-draft') {
+      const initial = records.find((record) => record.revision === 0)
+      assertBookReplay(replay, handoff, initial?.snapshot.source)
+    }
     return {
-      status,
+      status: replay ? 200 : 201,
       body: {
         status: 'ok',
-        reused,
+        reused: replay !== undefined,
         handoff: handoffViewOf(handoff, scope.projectId),
         project: {
           id: handoff.targetProjectId,
