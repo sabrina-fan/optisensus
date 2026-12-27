@@ -1,4 +1,4 @@
-import { test, expect, chromium, type Page } from '@playwright/test'
+import { test, expect, chromium, type Browser, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,133 +14,126 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(screensDir, `${name}.png`) })
 }
 
-test('固定状态截图：浅深主题、桌面与窄屏、面板与菜单', async () => {
-  const browser = await chromium.launch()
-  try {
-    // 浅色 1440：画布、面板、菜单、检查器、画布库、空画布
-    {
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true })
-      const page = await ctx.newPage()
-      await page.goto(indexUrl)
-      await expect(node(page, '镜头预览', '视频')).toBeVisible()
-      await page.waitForTimeout(260)
-      await shot(page, 'light-1440-canvas')
+async function captureLightDesktop(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true })
+  const page = await ctx.newPage()
+  await page.goto(indexUrl)
+  await expect(node(page, '镜头预览', '视频')).toBeVisible()
+  await page.waitForTimeout(260)
+  await shot(page, 'light-1440-canvas')
 
-      await page.getByRole('button', { name: '画布元素', exact: true }).click()
-      const panel = page.getByRole('complementary', { name: '画布面板' })
-      await waitStable(panel)
-      await shot(page, 'light-1440-panel-elements')
+  await page.getByRole('button', { name: '画布元素', exact: true }).click()
+  const panel = page.getByRole('complementary', { name: '画布面板' })
+  await waitStable(panel)
+  await shot(page, 'light-1440-panel-elements')
 
-      await panel.getByRole('tab', { name: '资产' }).click()
-      await page.waitForTimeout(120)
-      await shot(page, 'light-1440-panel-assets')
+  await panel.getByRole('tab', { name: '资产' }).click()
+  await page.waitForTimeout(120)
+  await shot(page, 'light-1440-panel-assets')
 
-      await panel.getByRole('tab', { name: '提示词' }).click()
-      await page.waitForTimeout(120)
-      await shot(page, 'light-1440-panel-prompts')
+  await panel.getByRole('tab', { name: '提示词' }).click()
+  await page.waitForTimeout(120)
+  await shot(page, 'light-1440-panel-prompts')
 
-      await page.getByRole('button', { name: '收起画布面板', exact: true }).click()
-      await page.waitForTimeout(360)
+  await page.getByRole('button', { name: '收起画布面板', exact: true }).click()
+  await page.waitForTimeout(360)
 
-      await page.getByRole('button', { name: '新建节点', exact: true }).click()
-      await page.waitForTimeout(180)
-      await shot(page, 'light-1440-create-menu')
-      await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '新建节点', exact: true }).click()
+  await page.waitForTimeout(180)
+  await shot(page, 'light-1440-create-menu')
+  await page.keyboard.press('Escape')
 
-      await node(page, '镜头预览', '视频').getByRole('button', { name: '镜头设置' }).click()
-      await waitStable(page.getByRole('complementary', { name: '检查器' }))
-      await shot(page, 'light-1440-inspector-shot')
-      await page.getByRole('button', { name: '关闭右侧面板' }).click()
-      await page.waitForTimeout(340)
+  await node(page, '镜头预览', '视频').getByRole('button', { name: '镜头设置' }).click()
+  await waitStable(page.getByRole('complementary', { name: '检查器' }))
+  await shot(page, 'light-1440-inspector-shot')
+  await page.getByRole('button', { name: '关闭右侧面板' }).click()
+  await page.waitForTimeout(340)
 
-      await page.getByRole('button', { name: '画布库', exact: true }).click()
-      await page.waitForTimeout(360)
-      await shot(page, 'light-1440-library')
+  await page.getByRole('button', { name: '画布库', exact: true }).click()
+  await page.waitForTimeout(360)
+  await shot(page, 'light-1440-library')
 
-      await page.getByRole('button', { name: '新建画布', exact: true }).click()
-      await page.waitForTimeout(360)
-      await shot(page, 'light-1440-empty')
-      await ctx.close()
+  await page.getByRole('button', { name: '新建画布', exact: true }).click()
+  await page.waitForTimeout(360)
+  await shot(page, 'light-1440-empty')
+  await ctx.close()
+}
+
+async function captureDarkDesktop(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true })
+  const page = await ctx.newPage()
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('optisensus-theme', 'dark')
+    } catch {
+      /* ignore */
     }
-    // 深色 1440：画布、节点菜单、摄像机、助手
-    {
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true })
-      const page = await ctx.newPage()
-      await page.addInitScript(() => {
-        try {
-          localStorage.setItem('optisensus-theme', 'dark')
-        } catch {
-          /* ignore */
-        }
-      })
-      await page.goto(indexUrl)
-      await expect(node(page, '镜头预览', '视频')).toBeVisible()
-      await page.waitForTimeout(260)
-      await shot(page, 'dark-1440-canvas')
+  })
+  await page.goto(indexUrl)
+  await expect(node(page, '镜头预览', '视频')).toBeVisible()
+  await page.waitForTimeout(260)
+  await shot(page, 'dark-1440-canvas')
 
-      await node(page, '场景参考', '图片').click({ button: 'right', position: { x: 120, y: 40 } })
-      await page.waitForTimeout(180)
-      await shot(page, 'dark-1440-node-menu')
-      await page.keyboard.press('Escape')
+  await node(page, '场景参考', '图片').click({ button: 'right', position: { x: 120, y: 40 } })
+  await page.waitForTimeout(180)
+  await shot(page, 'dark-1440-node-menu')
+  await page.keyboard.press('Escape')
 
-      await page.getByRole('button', { name: '摄像机与全景', exact: true }).click()
-      await waitStable(page.getByRole('complementary', { name: '检查器' }))
-      await shot(page, 'dark-1440-inspector-camera')
-      await page.getByRole('button', { name: '关闭右侧面板' }).click()
-      await page.waitForTimeout(340)
+  await page.getByRole('button', { name: '摄像机与全景', exact: true }).click()
+  await waitStable(page.getByRole('complementary', { name: '检查器' }))
+  await shot(page, 'dark-1440-inspector-camera')
+  await page.getByRole('button', { name: '关闭右侧面板' }).click()
+  await page.waitForTimeout(340)
 
-      await page.getByRole('button', { name: '画布助手', exact: true }).click()
-      await waitStable(page.getByRole('complementary', { name: '检查器' }))
-      await page.getByRole('button', { name: '查看操作建议' }).click()
-      await page.waitForTimeout(160)
-      await shot(page, 'dark-1440-assistant-confirm')
-      await ctx.close()
-    }
-    // 768 与 390 窄屏
-    {
-      const ctx = await browser.newContext({ viewport: { width: 768, height: 1024 }, offline: true })
-      const page = await ctx.newPage()
-      await page.goto(indexUrl)
-      await expect(node(page, '镜头预览', '视频')).toBeVisible()
-      await page.waitForTimeout(260)
-      await shot(page, 'light-768-canvas')
-      await ctx.close()
-    }
-    {
-      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, offline: true })
-      const page = await ctx.newPage()
-      await page.goto(indexUrl)
-      await expect(node(page, '镜头预览', '视频')).toBeVisible()
-      await page.waitForTimeout(260)
-      await shot(page, 'light-390-canvas')
-      await page.getByRole('button', { name: '画布元素', exact: true }).click()
-      await waitStable(page.getByRole('complementary', { name: '画布面板' }))
-      await shot(page, 'light-390-panel')
-      await ctx.close()
-    }
-    {
-      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, offline: true })
-      const page = await ctx.newPage()
-      await page.addInitScript(() => {
-        try {
-          localStorage.setItem('optisensus-theme', 'dark')
-        } catch {
-          /* ignore */
-        }
-      })
-      await page.goto(indexUrl)
-      await expect(node(page, '镜头预览', '视频')).toBeVisible()
-      await page.waitForTimeout(260)
-      await shot(page, 'dark-390-canvas')
-      await ctx.close()
-    }
-  } finally {
-    await browser.close()
+  await page.getByRole('button', { name: '画布助手', exact: true }).click()
+  await waitStable(page.getByRole('complementary', { name: '检查器' }))
+  await page.getByRole('button', { name: '查看操作建议' }).click()
+  await page.waitForTimeout(160)
+  await shot(page, 'dark-1440-assistant-confirm')
+  await ctx.close()
+}
+
+async function captureNarrowScreens(browser: Browser) {
+  {
+    const ctx = await browser.newContext({ viewport: { width: 768, height: 1024 }, offline: true })
+    const page = await ctx.newPage()
+    await page.goto(indexUrl)
+    await expect(node(page, '镜头预览', '视频')).toBeVisible()
+    await page.waitForTimeout(260)
+    await shot(page, 'light-768-canvas')
+    await ctx.close()
   }
-})
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, offline: true })
+    const page = await ctx.newPage()
+    await page.goto(indexUrl)
+    await expect(node(page, '镜头预览', '视频')).toBeVisible()
+    await page.waitForTimeout(260)
+    await shot(page, 'light-390-canvas')
+    await page.getByRole('button', { name: '画布元素', exact: true }).click()
+    await waitStable(page.getByRole('complementary', { name: '画布面板' }))
+    await shot(page, 'light-390-panel')
+    await ctx.close()
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, offline: true })
+    const page = await ctx.newPage()
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('optisensus-theme', 'dark')
+      } catch {
+        /* ignore */
+      }
+    })
+    await page.goto(indexUrl)
+    await expect(node(page, '镜头预览', '视频')).toBeVisible()
+    await page.waitForTimeout(260)
+    await shot(page, 'dark-390-canvas')
+    await ctx.close()
+  }
+}
 
-test('正常动效：拖拽、缩放与面板开合无长任务且帧间隔稳定', async ({ page }) => {
-  const watcher = await openApp(page)
+async function startFrameSampling(page: Page) {
   await page.evaluate(() => {
     const w = window as unknown as { __perf: { long: number; frames: number[]; last: number } }
     w.__perf = { long: 0, frames: [], last: performance.now() }
@@ -158,6 +151,22 @@ test('正常动效：拖拽、缩放与面板开合无长任务且帧间隔稳�
     }
     requestAnimationFrame(tick)
   })
+}
+
+test('固定状态截图：浅深主题、桌面与窄屏、面板与菜单', async () => {
+  const browser = await chromium.launch()
+  try {
+    await captureLightDesktop(browser)
+    await captureDarkDesktop(browser)
+    await captureNarrowScreens(browser)
+  } finally {
+    await browser.close()
+  }
+})
+
+test('正常动效：拖拽、缩放与面板开合无长任务且帧间隔稳定', async ({ page }) => {
+  const watcher = await openApp(page)
+  await startFrameSampling(page)
 
   const video = node(page, '镜头预览', '视频')
   const vb = (await video.boundingBox())!

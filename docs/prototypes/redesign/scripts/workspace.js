@@ -8,7 +8,6 @@
   const sections = ['成员与权限', '模型配置', '用量统计', '技能管理', '操作日志', '空间设置', '积分日志', 'AI 调用日志']
   const sectionIcons = ['users', 'config', 'chart', 'sparkles', 'list', 'settings', 'history', 'code']
 
-  let selectedRole = 'creator'
   let applicant = store.get('applicant', 'creator@example.test')
   let requestPending = store.get('requestPending', true)
   let approved = store.get('approved', false)
@@ -36,106 +35,18 @@
     toast('已更新本页演示数据')
   }
 
-  /* ─────────────── 登录 / 重置 ─────────────── */
-
-  function field(label, value, type) {
-    return (
-      `<label class="field"><span>${esc(label)}</span>` +
-      `<input type="${esc(type || 'password')}" value="${esc(value)}" readonly aria-readonly="true"></label>`
-    )
-  }
-
   function auth(k) {
-    const login = k === 'login'
-    const forgot = k === 'forgot'
-    const change = k === 'change'
-    const mail = selectedRole === 'admin' ? 'admin@example.test' : 'creator@example.test'
-    const title = login ? '登录工作台' : forgot ? '申请重置密码' : change ? '设置新密码' : '等待管理员审核'
-    const lead = login
-      ? '使用演示身份体验，账号与密码已预填。'
-      : forgot
-        ? '由空间管理员审核，演示不会发送邮件。'
-        : change
-          ? '首次登录请修改初始密码。此处使用模拟密码。'
-          : '申请已记录在本页，可切换到管理员体验审核。'
-    let body = ''
-    if (login) {
-      body =
-        `<div class="seg role-switch" role="radiogroup" aria-label="演示身份">` +
-        `<label><input type="radio" name="role" value="creator"${selectedRole === 'creator' ? ' checked' : ''}><span>创作者体验</span></label>` +
-        `<label><input type="radio" name="role" value="admin"${selectedRole === 'admin' ? ' checked' : ''}><span>管理员体验</span></label>` +
-        `</div>` +
-        field('邮箱', mail, 'email') +
-        field('密码', 'demo-only') +
-        `<div class="links"><button type="button" class="text-btn" id="toChange">首次登录体验</button><button type="button" class="text-btn" id="toForgot">忘记密码？</button></div>` +
-        `<button type="submit" class="btn primary wide" id="enter">登录　→</button>`
-    } else if (forgot) {
-      body =
-        field('邮箱', mail, 'email') +
-        `<button type="submit" class="btn primary wide" id="enter">提交申请</button>` +
-        `<p style="margin:14px 0 0"><button type="button" class="text-btn" id="toLogin">← 返回登录</button></p>`
-    } else if (change) {
-      body =
-        field('新密码', 'sample-only') +
-        field('确认新密码', 'sample-only') +
-        `<button type="submit" class="btn primary wide" id="enter">确认修改</button>` +
-        `<p style="margin:14px 0 0"><button type="button" class="text-btn" id="toLogin">← 返回登录</button></p>`
-    } else {
-      body =
-        `<p class="lead">申请已记录在本页。切换到管理员体验，在「成员与权限」中通过或拒绝。</p>` +
-        `<button type="button" class="btn primary wide" id="enter">返回登录</button>` +
-        `<p style="margin:14px 0 0"><button type="button" class="text-btn" id="toAdminReview">以管理员身份审核 →</button></p>`
-    }
-
-    view.innerHTML =
-      `<section class="auth">` +
-      `<div class="auth-art" role="img" aria-label="沙丘暮色样片"><div class="art-copy"><h1>Between<br>the dunes.</h1><p>01　/　沙丘之上　·　OPTISENSUS</p></div></div>` +
-      `<form class="auth-form" id="access"><div class="inner">` +
-      `<div class="overline">OPTISENSUS　/　STUDIO</div><h1>${title}</h1><p class="lead">${lead}</p>${body}` +
-      `</div></form></section>`
-
-    if (login) {
-      $$('input[name="role"]').forEach((r) =>
-        r.addEventListener('change', () => {
-          selectedRole = r.value
-          auth('login')
-          const target = $$('input[name="role"]').find((x) => x.value === selectedRole)
-          if (target) target.focus()
-        }),
-      )
-      $('#toChange').addEventListener('click', () => {
-        location.hash = 'change'
-      })
-      $('#toForgot').addEventListener('click', () => {
-        location.hash = 'forgot'
-      })
-    }
-    const toLogin = $('#toLogin')
-    if (toLogin) toLogin.addEventListener('click', () => (location.hash = 'login'))
-    const toAdminReview = $('#toAdminReview')
-    if (toAdminReview)
-      toAdminReview.addEventListener('click', () => {
-        selectedRole = 'admin'
-        OS.setUser('admin')
+    window.renderWorkspaceAuth(k, view, {
+      review() {
         section = 0
         saveAdmin()
-        location.hash = 'admin'
-      })
-
-    $('#access').addEventListener('submit', (e) => {
-      e.preventDefault()
-      if (forgot) {
+      },
+      requestReset(mail) {
         applicant = mail
         requestPending = true
         approved = false
         saveAdmin()
-        location.hash = 'waiting'
-      } else if (login || change) {
-        OS.setUser(selectedRole)
-        location.hash = 'home'
-      } else {
-        location.hash = 'login'
-      }
+      },
     })
   }
 
@@ -247,81 +158,116 @@
           ])
           list.push({ name, folder: $('#systemTags', dlg).value || '系统', body: $('#systemBody', dlg).value, system: true })
           store.set('prompts', list)
-          closeSheetSafe()
+          OS.closeSheet()
           toast('已发布系统提示词')
         })
       },
     })
   }
 
-  function closeSheetSafe() {
-    OS.closeSheet()
+  const cells = (title, sub, value, state, action) =>
+    `<div class="table-row"><div class="cell"><b>${esc(title)}</b><small>${esc(sub)}</small></div>` +
+    `<span class="val">${esc(value)}</span><span class="tag">${esc(state)}</span>${action || ''}</div>`
+
+  function memberRows() {
+    return (
+      `<div class="card"><h3>团队成员</h3><p class="lead">当前账号与演示成员，调整角色仅影响本页。</p>` +
+      cells('演示管理员', 'admin@example.test', '管理员', '当前账号') +
+      members.map(([n, m, r], i) => cells(n, m, r, '已加入', `<button type="button" class="btn small" data-role-toggle="${i}">调整角色</button>`)).join('') +
+      `</div>` +
+      `<div class="card" style="margin-top:12px"><h3>密码重置申请</h3><p class="lead">通过或拒绝创作者的密码重置申请。</p>` +
+      cells(applicant.startsWith('admin') ? '演示管理员' : '林晓', applicant, '重置密码', requestPending ? '待审核' : approved ? '已通过' : '已拒绝', requestPending ? `<button type="button" class="btn small" data-review="false">拒绝</button> <button type="button" class="btn small primary" data-review="true">通过</button>` : '') +
+      `</div>`
+    )
+  }
+
+  function modelRows(d) {
+    return (
+      `<div class="card"><h3>工作台模型</h3><p class="lead">切换档案仅在本页演示，不连接供应商。</p>` +
+      d.models.map((m, i) => cells(m, ['文本', '语音', '视频'][i], '演示档案', '未连接', `<button type="button" class="btn small" data-profile="${i}">切换档案</button>`)).join('') +
+      `</div>`
+    )
+  }
+
+  function usageSummary() {
+    const u = [32, 57, 21][roleScope]
+    return (
+      `<div class="triple">` +
+      [
+        ['任务数', u],
+        ['转写分钟', u * 2],
+        ['生成图片', u + 8],
+      ]
+        .map(([n, v], i) => `<div class="metric"><small>${n}</small><b>${v}</b><div class="meter"><i style="width:${(v % 84) + 12}%;background:var(--tone-${['edit', 'audio', 'image'][i]})"></i></div></div>`)
+        .join('') +
+      `</div>` +
+      `<div class="card" style="margin-top:12px"><h3>用量明细</h3>` +
+      cells('文案生成', '示例记录', '1 次', '已完成') +
+      cells('参考图生成', '示例记录', '2 张', '已完成') +
+      `</div>`
+    )
+  }
+
+  function skillRows(d) {
+    return (
+      `<div class="row" style="margin-bottom:12px"><button type="button" class="btn primary" id="adminContentBtn">系统提示词与素材</button></div>` +
+      `<div class="card"><h3>技能</h3>` +
+      ['创作助手', '分镜规划']
+        .map((n, i) => cells(n, '示例技能', labels[roleScope], d.skills[i] ? '启用' : '停用', `<button type="button" class="btn small" data-skill="${i}">${d.skills[i] ? '停用' : '启用'}</button>`))
+        .join('') +
+      `</div>`
+    )
+  }
+
+  function eventRows(d) {
+    return (
+      `<div class="card"><h3>操作日志</h3>` +
+      [...d.events, '打开管理后台'].map((n) => cells(n, '演示管理员', labels[roleScope], '本页模拟')).join('') +
+      `</div>`
+    )
+  }
+
+  function spaceSettings() {
+    return (
+      `<div class="card"><h3>空间信息</h3>` +
+      cells('演示团队', '当前工作空间', labels[roleScope], '已开通') +
+      `<label class="field" style="margin-top:12px"><span>界面主题</span><select id="themeSelect"><option${document.documentElement.getAttribute('data-theme') === 'dark' ? ' selected' : ''}>暖深色</option><option${document.documentElement.getAttribute('data-theme') === 'light' ? ' selected' : ''}>暖浅色</option></select></label>` +
+      `</div>`
+    )
+  }
+
+  function auditPanel() {
+    return (
+      `<div class="card"><h3>${section === 6 ? '积分日志' : 'AI 调用日志'} · creator</h3>` +
+      `<div class="pair" style="margin-bottom:10px">` +
+      `<label class="field" style="margin:0"><span class="sr-only">搜索任务编号或用途</span><input type="search" id="auditFind" placeholder="搜索任务编号或用途" aria-label="搜索任务编号或用途"></label>` +
+      `<label class="field" style="margin:0"><span class="sr-only">状态</span><select id="auditStatus" aria-label="状态"><option>全部</option><option>已完成</option><option>失败</option></select></label>` +
+      `</div><div id="auditList">${auditList()}</div></div>`
+    )
+  }
+
+  function sectionContent() {
+    const d = byScope[roleScope]
+    switch (section) {
+      case 0:
+        return memberRows()
+      case 1:
+        return modelRows(d)
+      case 2:
+        return usageSummary()
+      case 3:
+        return skillRows(d)
+      case 4:
+        return eventRows(d)
+      case 5:
+        return spaceSettings()
+      default:
+        return auditPanel()
+    }
   }
 
   function admin() {
-    const d = byScope[roleScope]
-    const u = [32, 57, 21][roleScope]
-    const cells = (title, sub, value, state, action) =>
-      `<div class="table-row"><div class="cell"><b>${esc(title)}</b><small>${esc(sub)}</small></div>` +
-      `<span class="val">${esc(value)}</span><span class="tag">${esc(state)}</span>${action || ''}</div>`
-    let html = ''
-    if (section === 0) {
-      html =
-        `<div class="card"><h3>团队成员</h3><p class="lead">当前账号与演示成员，调整角色仅影响本页。</p>` +
-        cells('演示管理员', 'admin@example.test', '管理员', '当前账号') +
-        members.map(([n, m, r], i) => cells(n, m, r, '已加入', `<button type="button" class="btn small" data-role-toggle="${i}">调整角色</button>`)).join('') +
-        `</div>` +
-        `<div class="card" style="margin-top:12px"><h3>密码重置申请</h3><p class="lead">通过或拒绝创作者的密码重置申请。</p>` +
-        cells(applicant.startsWith('admin') ? '演示管理员' : '林晓', applicant, '重置密码', requestPending ? '待审核' : approved ? '已通过' : '已拒绝', requestPending ? `<button type="button" class="btn small" data-review="false">拒绝</button> <button type="button" class="btn small primary" data-review="true">通过</button>` : '') +
-        `</div>`
-    } else if (section === 1) {
-      html =
-        `<div class="card"><h3>工作台模型</h3><p class="lead">切换档案仅在本页演示，不连接供应商。</p>` +
-        d.models.map((m, i) => cells(m, ['文本', '语音', '视频'][i], '演示档案', '未连接', `<button type="button" class="btn small" data-profile="${i}">切换档案</button>`)).join('') +
-        `</div>`
-    } else if (section === 2) {
-      html =
-        `<div class="triple">` +
-        [
-          ['任务数', u],
-          ['转写分钟', u * 2],
-          ['生成图片', u + 8],
-        ]
-          .map(([n, v], i) => `<div class="metric"><small>${n}</small><b>${v}</b><div class="meter"><i style="width:${(v % 84) + 12}%;background:var(--tone-${['edit', 'audio', 'image'][i]})"></i></div></div>`)
-          .join('') +
-        `</div>` +
-        `<div class="card" style="margin-top:12px"><h3>用量明细</h3>` +
-        cells('文案生成', '示例记录', '1 次', '已完成') +
-        cells('参考图生成', '示例记录', '2 张', '已完成') +
-        `</div>`
-    } else if (section === 3) {
-      html =
-        `<div class="row" style="margin-bottom:12px"><button type="button" class="btn primary" id="adminContentBtn">系统提示词与素材</button></div>` +
-        `<div class="card"><h3>技能</h3>` +
-        ['创作助手', '分镜规划']
-          .map((n, i) => cells(n, '示例技能', labels[roleScope], d.skills[i] ? '启用' : '停用', `<button type="button" class="btn small" data-skill="${i}">${d.skills[i] ? '停用' : '启用'}</button>`))
-          .join('') +
-        `</div>`
-    } else if (section === 4) {
-      html =
-        `<div class="card"><h3>操作日志</h3>` +
-        [...d.events, '打开管理后台'].map((n) => cells(n, '演示管理员', labels[roleScope], '本页模拟')).join('') +
-        `</div>`
-    } else if (section === 5) {
-      html =
-        `<div class="card"><h3>空间信息</h3>` +
-        cells('演示团队', '当前工作空间', labels[roleScope], '已开通') +
-        `<label class="field" style="margin-top:12px"><span>界面主题</span><select id="themeSelect"><option${document.documentElement.getAttribute('data-theme') === 'dark' ? ' selected' : ''}>暖深色</option><option${document.documentElement.getAttribute('data-theme') === 'light' ? ' selected' : ''}>暖浅色</option></select></label>` +
-        `</div>`
-    } else {
-      html =
-        `<div class="card"><h3>${section === 6 ? '积分日志' : 'AI 调用日志'} · creator</h3>` +
-        `<div class="pair" style="margin-bottom:10px">` +
-        `<label class="field" style="margin:0"><span class="sr-only">搜索任务编号或用途</span><input type="search" id="auditFind" placeholder="搜索任务编号或用途" aria-label="搜索任务编号或用途"></label>` +
-        `<label class="field" style="margin:0"><span class="sr-only">状态</span><select id="auditStatus" aria-label="状态"><option>全部</option><option>已完成</option><option>失败</option></select></label>` +
-        `</div><div id="auditList">${auditList()}</div></div>`
-    }
-
+    const html = sectionContent()
     view.innerHTML =
       `<section class="page-wrap">` +
       `<div class="admin-layout">` +
@@ -336,7 +282,13 @@
       `</div>${html}` +
       `<p style="margin-top:20px"><small style="color:var(--os-color-text-subtle)">模拟数据 · 不会修改真实账户、权限或供应商配置</small></p>` +
       `</section></div></section>`
+    bindSections()
+    bindMembers()
+    bindConfiguration()
+    if (section >= 6) bindAudit()
+  }
 
+  function bindSections() {
     $$('[data-section]').forEach((b) =>
       b.addEventListener('click', () => {
         section = Number(b.dataset.section)
@@ -351,6 +303,9 @@
         saveAdmin()
         render()
       })
+  }
+
+  function bindMembers() {
     $$('[data-role-toggle]').forEach((b) =>
       b.addEventListener('click', () => {
         const i = Number(b.dataset.roleToggle)
@@ -367,6 +322,9 @@
         render()
       }),
     )
+  }
+
+  function bindConfiguration() {
     $$('[data-profile]').forEach((b) =>
       b.addEventListener('click', () => {
         const i = Number(b.dataset.profile)
@@ -393,34 +351,41 @@
         if (wantLight !== (document.documentElement.getAttribute('data-theme') === 'light')) OS.toggleTheme()
         render()
       })
-    if (section >= 6) {
-      const list = $('#auditList')
-      const wire = () => {
-        list.innerHTML = auditList()
-        $$('[data-audit]', list).forEach((b) => b.addEventListener('click', () => auditDetail(Number(b.dataset.audit))))
-      }
-      wire()
-      $('#auditFind').addEventListener('input', wire)
-      $('#auditStatus').addEventListener('change', wire)
+  }
+
+  function bindAudit() {
+    const list = $('#auditList')
+    const wire = () => {
+      list.innerHTML = auditList()
+      $$('[data-audit]', list).forEach((b) => b.addEventListener('click', () => auditDetail(Number(b.dataset.audit))))
     }
+    wire()
+    $('#auditFind').addEventListener('input', wire)
+    $('#auditStatus').addEventListener('change', wire)
   }
 
   /* ─────────────── 路由 ─────────────── */
 
-  function render() {
-    let k = location.hash.slice(1) || ''
-    const user = OS.getUser()
+  function redirect(k, user) {
     const authKeys = ['login', 'forgot', 'change', 'waiting']
     if (!user && !authKeys.includes(k)) {
-      location.hash = 'login'
-      return
+      return 'login'
     }
     if (user && (k === '' || k === 'login')) {
-      location.hash = 'home'
-      return
+      return 'home'
     }
     if (k === 'admin' && user !== 'admin') {
-      location.hash = 'home'
+      return 'home'
+    }
+    return ''
+  }
+
+  function render() {
+    const k = location.hash.slice(1) || ''
+    const user = OS.getUser()
+    const target = redirect(k, user)
+    if (target) {
+      location.hash = target
       return
     }
     if (user && k === 'admin') {
@@ -432,7 +397,6 @@
     }
     OS.closeSheet()
     if (!user) auth(k)
-    else if (k === 'home') workspace()
     else if (k === 'admin') admin()
     else workspace()
   }

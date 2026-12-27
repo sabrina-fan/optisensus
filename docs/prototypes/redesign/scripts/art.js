@@ -14,16 +14,7 @@
     }
   }
 
-  function drawDune(w, h) {
-    const canvas = document.createElement('canvas')
-    canvas.width = w
-    canvas.height = h
-    const g = canvas.getContext('2d')
-    const rand = rng(8421)
-    const sx = w / 800
-    const sy = h / 450
-    g.scale(sx, sy)
-
+  function drawSky(g) {
     // 天空
     let sky = g.createLinearGradient(0, 0, 0, 260)
     sky.addColorStop(0, '#8f8b85')
@@ -44,8 +35,25 @@
     g.arc(520, 132, 33, 0, Math.PI * 2)
     g.fillStyle = '#fffada'
     g.fill()
+  }
 
-    function ridge(base, amp, freq, phase, bob, jitter) {
+  function fillPath(g, path, stops) {
+    const p = new Path2D(path)
+    if (stops.length > 1) {
+      const grad = g.createLinearGradient(stops[0], stops[1], stops[2], stops[3])
+      const colors = stops.slice(4)
+      colors.forEach(function (c, i) {
+        grad.addColorStop(colors.length > 1 ? i / (colors.length - 1) : 0, c)
+      })
+      g.fillStyle = grad
+    } else {
+      g.fillStyle = stops[0]
+    }
+    g.fill(p)
+  }
+
+  function drawTerrain(g, rand) {
+    function ridge({ base, amp, freq, phase, bob, jitter }) {
       let d = 'M0 450 L0 ' + (base + phase)
       for (let x = 0; x <= 800; x += 4) {
         const y = base + amp * Math.sin(x * freq + phase) + bob * Math.sin(x * freq * 2.4 + phase * 0.6) + rand() * jitter
@@ -54,24 +62,12 @@
       return d + ' L800 450 Z'
     }
 
-    function fill(path, stops) {
-      const p = new Path2D(path)
-      if (stops.length > 1) {
-        const grad = g.createLinearGradient(stops[0], stops[1], stops[2], stops[3])
-        const colors = stops.slice(4)
-        colors.forEach(function (c, i) {
-          grad.addColorStop(colors.length > 1 ? i / (colors.length - 1) : 0, c)
-        })
-        g.fillStyle = grad
-      } else {
-        g.fillStyle = stops[0]
-      }
-      g.fill(p)
-    }
-
+    const fill = (path, stops) => fillPath(g, path, stops)
     // 远山
-    fill(ridge(206, 8, 0.012, 0.4, 4, 1.5), [399, 0, 399, 450, '#d4b596', '#c39a78', '#b48561', '#966a4e'])
-    fill(ridge(232, 10, 0.0105, 2.1, 5, 1.8), [399, 0, 399, 450, '#cfab8a', '#bd9270', '#a97c59', '#8a5d45'])
+    const farRidge = ridge({ base: 206, amp: 8, freq: 0.012, phase: 0.4, bob: 4, jitter: 1.5 })
+    fill(farRidge, [399, 0, 399, 450, '#d4b596', '#c39a78', '#b48561', '#966a4e'])
+    const nearRidge = ridge({ base: 232, amp: 10, freq: 0.0105, phase: 2.1, bob: 5, jitter: 1.8 })
+    fill(nearRidge, [399, 0, 399, 450, '#cfab8a', '#bd9270', '#a97c59', '#8a5d45'])
 
     // 左侧受光的大沙脊
     fill('M0 170 Q108 180 226 232 T800 300 L800 450 L0 450 Z', [
@@ -122,6 +118,19 @@
     fill('M-3 -20 Q-11 -12 -19 -14 Q-12 -10 -3 -15 Z', ['#a12e16'])
     fill('M-3 0 L2 0 L-36 22 Z', ['rgba(38, 25, 19, 0.42)'])
     g.restore()
+  }
+
+  function drawDune(w, h) {
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const g = canvas.getContext('2d')
+    const rand = rng(8421)
+    const sx = w / 800
+    const sy = h / 450
+    g.scale(sx, sy)
+    drawSky(g)
+    drawTerrain(g, rand)
 
     // 胶片颗粒
     const frame = g.getImageData(0, 0, canvas.width, canvas.height)

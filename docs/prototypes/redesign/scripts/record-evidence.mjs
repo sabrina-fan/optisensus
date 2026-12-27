@@ -57,7 +57,7 @@ async function record(name, { reducedMotion = false }, flow) {
 
 const group = (page, name, kind) => page.getByRole('group', { name: `${name}，${kind}节点`, exact: true })
 
-await record('canvas-flow', {}, async (page) => {
+async function editNodes(page) {
   // 拖动视频节点并撤销
   const vb = await group(page, '镜头预览', '视频').boundingBox()
   await drag(page, { x: vb.x + 140, y: vb.y + 16 }, { x: vb.x + 140 + 60, y: vb.y + 16 + 40 })
@@ -106,7 +106,9 @@ await record('canvas-flow', {}, async (page) => {
   await page.waitForTimeout(520)
   await page.keyboard.press(`${MOD}+z`)
   await page.waitForTimeout(420)
+}
 
+async function navigateCanvas(page) {
   // 缩放、平移、适应
   await page.getByRole('button', { name: '放大', exact: true }).click()
   await page.getByRole('button', { name: '放大', exact: true }).click()
@@ -125,7 +127,9 @@ await record('canvas-flow', {}, async (page) => {
   await page.waitForTimeout(420)
   await page.getByRole('button', { name: '适应', exact: true }).click()
   await page.waitForTimeout(700)
+}
 
+async function previewPanels(page) {
   // 左侧面板：展开、切换、收起
   await page.getByRole('button', { name: '画布元素', exact: true }).click()
   const panel = page.getByRole('complementary', { name: '画布面板' })
@@ -161,6 +165,12 @@ await record('canvas-flow', {}, async (page) => {
   await page.waitForTimeout(700)
   await page.locator('#libraryBack').click()
   await page.waitForTimeout(650)
+}
+
+await record('canvas-flow', {}, async (page) => {
+  await editNodes(page)
+  await navigateCanvas(page)
+  await previewPanels(page)
 })
 
 async function tape(page, box) {
