@@ -1,3 +1,4 @@
+import { bindWebApi } from './platform-admin-web.ts'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -330,6 +331,8 @@ function createStop(setup: LocalStackSetup, runtime: StackRuntime): () => Promis
 }
 
 function assembleLocalStack(setup: LocalStackSetup, runtime: StackRuntime): LocalStack {
+  const api = runtime.children.find(({ name }) => name === 'businessApi')
+  if (!api) throw new Error('本地业务 API 未启动')
   const clients = createPlatformClients({
     platformApiBase: `http://127.0.0.1:${setup.state.ports.platformApi}`,
     manifest: setup.manifest,
@@ -341,7 +344,7 @@ function assembleLocalStack(setup: LocalStackSetup, runtime: StackRuntime): Loca
     workspace: setup.workspace,
     runtimeRoot: setup.runtimeRoot,
     platformApiBase: `http://127.0.0.1:${setup.state.ports.platformApi}`,
-    apiBase: `http://127.0.0.1:${setup.state.ports.businessApi}`,
+    apiBase: bindWebApi(setup.state.ports.businessApi, api.child),
     webBase: `http://127.0.0.1:${setup.state.ports.web}`,
     tlsProxyBase: runtime.proxy.url,
     providerBase: runtime.provider.url,

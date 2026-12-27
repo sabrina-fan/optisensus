@@ -1,3 +1,4 @@
+import { bindWebApi } from './platform-admin-web.ts'
 import { randomBytes } from 'node:crypto'
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
 import { networkInterfaces } from 'node:os'
@@ -144,13 +145,15 @@ async function startApiAt(
   webPort: number,
   identity: QaFrameRemoteIdentity,
 ): Promise<RunningProcess> {
-  return startOnPort(port, {
+  const api = await startOnPort(port, {
     args: [apiEntry],
     cwd: root,
     env: (apiPort) => apiEnvOf(apiPort, space, proxyUrl, webPort, identity),
     health: (apiPort) => `http://127.0.0.1:${apiPort}/health`,
     label: 'QA-FRAME 远端业务 API',
   })
+  bindWebApi(port, api.child)
+  return api
 }
 
 async function startWebAt(port: number, apiBase: string): Promise<RunningProcess> {

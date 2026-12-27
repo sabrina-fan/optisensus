@@ -42,7 +42,7 @@ import {
   inviteMember,
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
-import { ensurePlatformAdminSession } from './platform-admin-web.ts'
+import { bindWebApi, ensurePlatformAdminSession } from './platform-admin-web.ts'
 
 export type ModelWorkbench = 'ic' | 'cy'
 const MODEL_BENCHES = ['ic', 'cy'] as const
@@ -145,7 +145,7 @@ async function startApi(space: TestSpace, simulatorUrl: string, webPort: number)
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: 'SH-004 业务 API',
   })
-  return { process: started.running, base: `http://127.0.0.1:${started.port}` }
+  return { process: started.running, base: bindWebApi(started.port, started.running.child) }
 }
 
 async function startWeb(webPort: number, apiBase: string): Promise<Started> {

@@ -1,3 +1,4 @@
+import { bindWebApi } from './platform-admin-web.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -110,13 +111,15 @@ async function startApiOn(
   simulatorUrl: string,
   webPort: number,
 ): Promise<RunningProcess> {
-  return startOnPort(port, {
+  const api = await startOnPort(port, {
     args: [apiEntry],
     cwd: root,
     env: (apiPort) => apiEnv(apiPort, space, simulatorUrl, webPort),
     health: (apiPort) => `http://127.0.0.1:${apiPort}/health`,
     label: 'FRAME-04 业务 API',
   })
+  bindWebApi(port, api.child)
+  return api
 }
 
 async function startWeb(port: number, apiBase: string): Promise<RunningProcess> {

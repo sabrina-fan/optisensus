@@ -23,7 +23,7 @@ export async function loginAndOpenDrafts(
 ): Promise<void> {
   await loginBrowserAccount(page, services.webBase, email)
   await page.goto(`${services.webBase}/workbench/cy?workspaceId=${encodeURIComponent(workspaceId)}`, {
-    waitUntil: 'networkidle',
+    waitUntil: 'domcontentloaded',
   })
   await expect(page.getByTestId('draft-panel')).toBeVisible()
   await expect(page.getByTestId('draft-panel')).toHaveAttribute('data-workbench', 'cy')

@@ -1,3 +1,4 @@
+import { bindWebApi } from './platform-admin-web.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -108,7 +109,7 @@ async function startApi(space: TestSpace, platformUrl: string, webPort: number):
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: 'CY-002 业务 API',
   })
-  return { process: started.running, base: `http://127.0.0.1:${started.port}` }
+  return { process: started.running, base: bindWebApi(started.port, started.running.child) }
 }
 
 async function startWeb(webPort: number, apiBase: string): Promise<Started> {

@@ -1,3 +1,4 @@
+import { bindWebApi } from './platform-admin-web.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
@@ -124,7 +125,7 @@ async function startApi(
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: `${label} 业务 API`,
   })
-  return { process: started.running, base: `http://127.0.0.1:${started.port}` }
+  return { process: started.running, base: bindWebApi(started.port, started.running.child) }
 }
 
 async function startWeb(webPort: number, apiBase: string, label: string): Promise<Started> {

@@ -1,3 +1,4 @@
+import type { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { adminToken } from './identity-fixtures.mts'
 
@@ -12,7 +13,19 @@ export type PlatformAdminSession = {
   readonly cookie: string
 }
 
-const sessions = new Map<string, Promise<PlatformAdminSession>>()
+type ApiInstance = { session?: Promise<PlatformAdminSession> }
+const instances = new Map<string, ApiInstance>()
+
+// 同一端口可先后服务不同的临时数据库。旧进程退出时只能释放自己的会话。
+export function bindWebApi(port: number, child: EventEmitter): string {
+  const base = `http://127.0.0.1:${port}`
+  const instance: ApiInstance = {}
+  instances.set(base, instance)
+  child.once('exit', () => {
+    if (instances.get(base) === instance) instances.delete(base)
+  })
+  return base
+}
 
 type FetchResult = {
   status: number
@@ -137,12 +150,20 @@ export function ensurePlatformAdminSession(
   apiBase: string,
   bootstrapToken: string = adminToken,
 ): Promise<PlatformAdminSession> {
-  const cached = sessions.get(apiBase)
-  if (cached) return cached
-  const pending = createAdminSession(apiBase, bootstrapToken).catch((error: unknown) => {
-    sessions.delete(apiBase)
+  const instance = instances.get(apiBase)
+  if (!instance) {
+    // 没有进程生命周期的临时调用只合并在途登录，不保留完成后的会话。
+    const transient: ApiInstance = {}
+    const pending = createAdminSession(apiBase, bootstrapToken).finally(() => {
+      if (instances.get(apiBase) === transient) instances.delete(apiBase)
+    })
+    transient.session = pending
+    instances.set(apiBase, transient)
+    return pending
+  }
+  instance.session ??= createAdminSession(apiBase, bootstrapToken).catch((error: unknown) => {
+    delete instance.session
     throw error
   })
-  sessions.set(apiBase, pending)
-  return pending
+  return instance.session
 }

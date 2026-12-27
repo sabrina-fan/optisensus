@@ -1,3 +1,4 @@
+import { bindWebApi } from './platform-admin-web.ts'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
@@ -134,7 +135,7 @@ async function startApi(space: TestSpace, simulatorUrl: string, webPort: number)
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: 'IC-006 图片工作流 API',
   })
-  return { process: started.running, base: `http://127.0.0.1:${started.port}` }
+  return { process: started.running, base: bindWebApi(started.port, started.running.child) }
 }
 
 async function startWeb(webPort: number, apiBase: string): Promise<Started> {

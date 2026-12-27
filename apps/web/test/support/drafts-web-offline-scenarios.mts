@@ -93,6 +93,8 @@ async function reconcileIdempotently(page: Page, context: DraftWebContext): Prom
   await page.getByTestId('draft-reconcile').click()
   await expectDraftNotice(page, 'success', '已补登 1 条引用')
   await expect(page.getByTestId('draft-detail')).toHaveAttribute('data-pending-count', '0')
+  await expect(page.getByTestId('draft-detail')).toHaveAttribute('data-authorization-state', 'active')
+  await expect(page.getByTestId('draft-detail')).toHaveAttribute('data-references-confirmed', 'true')
   await expect(page.getByTestId('draft-detail')).toHaveAttribute('data-publishable', 'true')
   await expect(draftRefByState(page, 'active')).toHaveCount(1)
   assert.equal(holdEventCount(services), before + 1, '首次恢复仅补登一次')
@@ -114,15 +116,17 @@ export async function verifyPendingReconcile(page: Page, context: DraftWebContex
     workbench: drafts.workbench,
     projectId: drafts.pendingProjectId,
   }
+  // 待确认草稿创建后即开始计算授权期，先完成登录并打开工作台。
+  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId)
   const pending = await createPendingDraftViaApi(services, data.accounts.cy.cookie, target, {
     assetId: drafts.assets.active.assetId,
     title: '离线待确认草稿',
     text: '第一版文字',
   })
-  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId)
   await selectDraftProject(page, drafts.pendingProjectId)
   await expect(draftItem(page, pending.draftId)).toBeVisible()
   await openDraftItem(page, pending.draftId)
+  await expect(page.getByTestId('draft-detail')).toHaveAttribute('data-authorization-state', 'active')
   await assertPendingDetail(page)
   await draftScreenshot(page, 'offline-pending.png')
   const beforeSave = services.assets.requests.length

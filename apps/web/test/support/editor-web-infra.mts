@@ -1,3 +1,4 @@
+import { bindWebApi } from './platform-admin-web.ts'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -128,7 +129,7 @@ async function startApi(input: StartApiInput): Promise<Started> {
     health: (port) => `http://127.0.0.1:${port}/health`,
     label,
   })
-  return { process: started.running, base: `http://127.0.0.1:${started.port}` }
+  return { process: started.running, base: bindWebApi(started.port, started.running.child) }
 }
 
 async function startWeb(webPort: number, apiBase: string): Promise<Started> {
