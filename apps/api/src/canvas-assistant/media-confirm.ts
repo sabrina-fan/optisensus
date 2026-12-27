@@ -1,4 +1,5 @@
-import { permissionFor, hypitPermission, isHypitOutput, outputPlan } from './hypit-policy.js'
+import { prepareOutput } from './hypit-access.js'
+import { permissionFor, hypitPermission, isHypitOutput } from './hypit-policy.js'
 import { bindTurn } from '../canvas-assistant-store/turn-binding.js'
 import { coalesce } from './media-flight.js'
 import { prepareMedia } from './media-prepare.js'
@@ -7,16 +8,12 @@ import { generationKind } from './generation-fields.js'
 import { prepareGeneration } from './generation.js'
 import { authorizeHistory, digest, turnId } from './media-dialog.js'
 import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
-import type { AssistantScope } from './types.js'
+
 import { assistantFail } from './errors.js'
 import { deniedMedia, fields, identifier, invalidMedia, isMediaTool } from './media.js'
-import { type MediaRequest, type Outcome } from './media-action.js'
+import type { MediaRequest, Outcome, MediaBase } from './media-action.js'
 
 type Receipt = NonNullable<Awaited<ReturnType<CanvasAssistantStore['readTurn']>>>
-export type MediaBase = Pick<MediaRequest, 'canvas' | 'services'> & {
-  store: CanvasAssistantStore
-  scope: AssistantScope
-}
 type Context = MediaBase & Pick<MediaRequest, 'route'>
 const optionKeys = [
   'profileKey',
@@ -91,11 +88,14 @@ function response(turnKey: string, receipt: Receipt, fingerprint: string) {
   }
 }
 type Decision = { outcome: Outcome; change?: ReturnType<typeof projectChange> }
-async function prepareAction(req: MediaRequest): Promise<() => Promise<Decision>> {
+async function prepareAction(req: MediaRequest, source: Proposal): Promise<() => Promise<Decision>> {
   if (isHypitOutput(req.name, req.args.action)) {
-    const plan = outputPlan(req.args)
-    if (fields(req.options, ['confirmedJobs']).confirmedJobs !== plan.maxJobs) return invalidMedia()
-    return assistantFail('ASSISTANT_MEDIA_UNAVAILABLE', '媒体执行依赖尚未就绪')
+    return prepareOutput(
+      req,
+      source.grant.revision,
+      source.receipt.body.invocation.profileKey,
+      source.receipt.fingerprint,
+    )
   }
   if ('confirmedJobs' in req.options) return invalidMedia()
   const kind = generationKind(req.name)
@@ -209,7 +209,7 @@ export async function confirmMedia(ctx: Context, input: Confirmation) {
       return response(key, existing, fingerprint)
     }
   }
-  const execute = await prepareAction(req)
+  const execute = await prepareAction(req, source)
   return submitOnce(target.id, fingerprint, () => settle(ctx, source, req, execute, fingerprint))
 }
 const submitOnce = coalesce<Awaited<ReturnType<typeof settle>>>()
