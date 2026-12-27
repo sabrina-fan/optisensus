@@ -285,6 +285,7 @@ export class PlatformAssetsClient {
     caller: PlatformCaller,
     body?: unknown,
     extraScopes: readonly string[] = [],
+    uploadClient?: 'browser',
   ): Promise<RecordValue> {
     const config = this.tokenConfig
     if (!config) {
@@ -307,6 +308,7 @@ export class PlatformAssetsClient {
           Accept: 'application/json',
           Authorization: `Bearer ${token}`,
           'X-Trace-Id': traceId,
+          ...(uploadClient === 'browser' ? { 'x-upload-client': 'browser' } : {}),
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -342,15 +344,23 @@ export class PlatformAssetsClient {
       byteSize: number
       retentionClass?: 'temp' | 'original' | 'result'
     },
+    uploadClient?: 'browser',
   ): Promise<PlatformUpload> {
-    const payload = await this.request('POST', MP002_PATHS.uploads, caller, {
-      fileName: input.fileName,
-      contentType: input.contentType,
-      byteSize: input.byteSize,
-      retentionClass: input.retentionClass ?? 'original',
-    })
+    const payload = await this.request(
+      'POST',
+      MP002_PATHS.uploads,
+      caller,
+      {
+        fileName: input.fileName,
+        contentType: input.contentType,
+        byteSize: input.byteSize,
+        retentionClass: input.retentionClass ?? 'original',
+      },
+      [],
+      uploadClient,
+    )
     const upload = parseUpload(payload.upload)
-    if (!upload || !upload.uploadGrant) {
+    if (!upload || upload.uploadGrant?.method !== 'PUT') {
       accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
     }
     return upload
@@ -365,10 +375,21 @@ export class PlatformAssetsClient {
     return upload
   }
 
-  async renewUploadGrant(caller: PlatformCaller, uploadId: string): Promise<PlatformUpload> {
-    const payload = await this.request('POST', MP002_PATHS.uploadGrant(uploadId), caller, {})
+  async renewUploadGrant(
+    caller: PlatformCaller,
+    uploadId: string,
+    uploadClient?: 'browser',
+  ): Promise<PlatformUpload> {
+    const payload = await this.request(
+      'POST',
+      MP002_PATHS.uploadGrant(uploadId),
+      caller,
+      {},
+      [],
+      uploadClient,
+    )
     const upload = parseUpload(payload.upload)
-    if (!upload || !upload.uploadGrant) {
+    if (!upload || upload.uploadId !== uploadId || upload.uploadGrant?.method !== 'PUT') {
       accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
     }
     return upload

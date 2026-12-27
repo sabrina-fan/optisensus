@@ -247,7 +247,7 @@ export async function createUpload(
   const context = await kernel.requireProject(route, action)
   kernel.requireWrite(context, action)
   const input = kernel.parseBody(parseUploadCreateBody(body), context, action)
-  const upload = await context.platform.createUpload(kernel.caller(context), input)
+  const upload = await context.platform.createUpload(kernel.caller(context), input, 'browser')
   const valid =
     upload.uploadGrant !== undefined &&
     upload.fileName === input.fileName &&
@@ -296,7 +296,7 @@ export async function renewUploadGrant(
   const context = await kernel.requireProject(route, action)
   kernel.requireWrite(context, action)
   const intent = await kernel.requireUploadIntent(context, uploadId, action)
-  const upload = await context.platform.renewUploadGrant(kernel.caller(context), intent.id)
+  const upload = await context.platform.renewUploadGrant(kernel.caller(context), intent.id, 'browser')
   if (!upload.uploadGrant) {
     accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_upload_grant_missing')
   }

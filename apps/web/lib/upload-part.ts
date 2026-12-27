@@ -34,8 +34,7 @@ async function directPart(grant: PartGrant, partNumber: number, contentType: str
   requireCurrent(grant.expiresAt)
   const body = JSON.stringify({ sha256, byteSize: part.size, contentType })
   const prepared = await post(url + '&action=prepare', body)
-  requireCurrent(grant.expiresAt)
-  const target = signedTarget(prepared.direct, contentType)
+  const target = signedTarget(prepared.direct, contentType, requireCurrent(grant.expiresAt))
   const headers = { 'content-type': contentType, 'x-cos-forbid-overwrite': 'true' }
   const put = await send(target, { method: 'PUT', headers, body: part })
   await put.body?.cancel().catch(() => undefined)

@@ -40,12 +40,16 @@ export async function createSegmentUpload(
 ): Promise<JmBenchmarkUploadView> {
   const task = await requireTask(deps.store, taskId, context.scope)
   requireSegmentIndex(task, segmentIndex)
-  const upload = await deps.platform.createUpload(callerOf(context), {
-    fileName: input.fileName,
-    contentType: input.contentType,
-    byteSize: input.byteSize,
-    retentionClass: 'original',
-  })
+  const upload = await deps.platform.createUpload(
+    callerOf(context),
+    {
+      fileName: input.fileName,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+      retentionClass: 'original',
+    },
+    'browser',
+  )
   assertUploadTicket(upload, input)
   await deps.store.createSegmentUpload({
     id: upload.uploadId,
@@ -90,7 +94,7 @@ export async function renewSegmentUpload(
   if (upload.status !== 'pending') {
     throw new JmError('JM_UPLOAD_NOT_PENDING', '视频上传会话已结束，请重新选择或上传')
   }
-  const renewed = await deps.platform.renewUploadGrant(callerOf(context), upload.id)
+  const renewed = await deps.platform.renewUploadGrant(callerOf(context), upload.id, 'browser')
   assertUploadTicket(renewed, upload)
   return benchmarkUploadView(renewed)
 }

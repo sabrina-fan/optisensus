@@ -23,8 +23,8 @@ const time = Math.floor(Date.now() / 1000)
 const query = new URLSearchParams({
   'q-sign-algorithm': 'sha1',
   'q-ak': 'synthetic',
-  'q-sign-time': `${time - 30};${time + 300}`,
-  'q-key-time': `${time - 30};${time + 300}`,
+  'q-sign-time': `${time};${time + 60}`,
+  'q-key-time': `${time};${time + 60}`,
   'q-header-list': 'content-length;content-type;host;x-cos-forbid-overwrite',
   'q-url-param-list': 'x-cos-security-token',
   'q-signature': 'a'.repeat(40),
@@ -34,7 +34,7 @@ const direct = {
   url: `https://example-1234567890.cos.ap-beijing.myqcloud.com/tmp/part?${query}`,
   headers,
   method: 'PUT',
-  expiresAt,
+  expiresAt: new Date((time + 60) * 1000).toISOString(),
 }
 test('JM 仅向已准备的 COS 地址写入原字节，冲突只核验摘要', async (t) => {
   const requests: Request[] = []
@@ -221,7 +221,7 @@ test('Chromium 三台原生直传及 FrameStudio 中断续传', { timeout: 25000
   await browserFlow(upload, direct, receipt)
 })
 
-test('显式测试回环由 Chromium 设置 Content-Length 并隔离同源 Cookie', { timeout: 25000 }, async () => {
+test('Chromium 双回环端口隔离与生产禁用，核对 Content-Length 和同源 Cookie', { timeout: 25000 }, async () => {
   const { loopbackFlow } = await import('./support/eng-cos-browser.mts')
   await loopbackFlow(upload, direct, receipt)
 })
@@ -262,4 +262,37 @@ test('准备期间原授权到期，即使签名地址仍有效也不发送字�
   })
   await assert.rejects(uploadParts(file, { ...ticket, uploadGrant }), { code: 'UPLOAD_GRANT_INVALID' })
   assert.equal(calls, 1)
+})
+
+test('签名与密钥时间窗一致且有效，直传期限不能超过 60 秒或父授权', async (t) => {
+  let target = direct
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return Response.json({ direct: target })
+  })
+  const reject = async (parent = grant) => {
+    calls = 0
+    await assert.rejects(uploadParts(file, { ...ticket, uploadGrant: parent }), {
+      code: 'UPLOAD_GRANT_INVALID',
+    })
+    assert.equal(calls, 1)
+  }
+  await reject({ ...grant, expiresAt: new Date((time + 30) * 1000).toISOString() })
+  target = { ...direct, expiresAt: new Date((time + 120) * 1000).toISOString() }
+  await reject()
+  for (const [sign, key] of [
+    [-1, 0],
+    [0, -1],
+    [-1, -1],
+    [0, 1],
+  ] as const) {
+    const url = new URL(direct.url)
+    url.searchParams.set('q-sign-time', `${time + sign};${time + 60}`)
+    url.searchParams.set('q-key-time', `${time + key};${time + 60}`)
+    target = { ...direct, url: url.href }
+    await reject()
+  }
+  target = { ...direct, expiresAt: new Date((time + 20) * 1000).toISOString() }
+  await reject()
 })

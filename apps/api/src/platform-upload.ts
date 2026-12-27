@@ -7,7 +7,7 @@ export function uploadGrantUrl(raw: string, partNumber: number): string | undefi
   } catch {
     return undefined
   }
-  if (!SAFE_URL_PROTOCOLS.has(url.protocol)) return undefined
+  if (!SAFE_URL_PROTOCOLS.has(url.protocol) || url.searchParams.has('transport')) return undefined
   url.searchParams.set('partNumber', String(partNumber))
   return url.toString()
 }

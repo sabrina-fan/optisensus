@@ -65,12 +65,16 @@ export async function createFirstSegmentUpload(
 ) {
   const task = await requireTask(deps.store, taskId, context.scope)
   assertFirstSegmentEditable(task)
-  const upload = await deps.platform.createUpload(callerOf(context), {
-    fileName: input.fileName,
-    contentType: input.contentType,
-    byteSize: input.byteSize,
-    retentionClass: 'original',
-  })
+  const upload = await deps.platform.createUpload(
+    callerOf(context),
+    {
+      fileName: input.fileName,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+      retentionClass: 'original',
+    },
+    'browser',
+  )
   assertUploadTicket(upload, input)
   return {
     uploadId: upload.uploadId,

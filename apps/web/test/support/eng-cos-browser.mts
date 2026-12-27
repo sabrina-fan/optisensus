@@ -33,13 +33,14 @@ window.studio=async resume=>{
 }
 `
 
-async function bundle(origin?: string) {
+async function bundle(origins?: { platform: string; cos: string }, mode = 'test') {
   const result = await build({
     configFile: false,
-    define: origin
+    define: origins
       ? {
-          'process.env.NODE_ENV': '"test"',
-          'process.env.NEXT_PUBLIC_COS_LOOPBACK_ORIGIN': JSON.stringify(origin),
+          'process.env.NODE_ENV': JSON.stringify(mode),
+          'process.env.NEXT_PUBLIC_PLATFORM_LOOPBACK_ORIGIN': JSON.stringify(origins.platform),
+          'process.env.NEXT_PUBLIC_COS_LOOPBACK_ORIGIN': JSON.stringify(origins.cos),
         }
       : {},
     envFile: false,
@@ -200,77 +201,135 @@ export async function browserFlow(
   }
 }
 
+async function listen(server: ReturnType<typeof createServer>) {
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  return 'http://127.0.0.1:' + address.port
+}
+
 export async function loopbackFlow(
   upload: Record<string, unknown>,
   direct: Record<string, unknown>,
   receipt: Record<string, unknown>,
 ) {
   const messages: string[] = []
-  let origin = ''
-  const server = createServer((req, res) => {
+  let destination = ''
+  const bucket = createServer((req, res) => {
+    if (req.url === '/') {
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': 'business=synthetic' })
+      res.end('<main></main>')
+      return
+    }
     const chunks: Buffer[] = []
     req.on('data', (chunk: Buffer) => chunks.push(chunk))
     req.on('end', () => {
-      const url = new URL(req.url ?? '/', origin)
-      if (url.pathname === '/') {
-        res.writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': 'business=synthetic' })
-        return res.end('<main></main>')
-      }
-      if (req.method === 'PUT') {
-        messages.push(
-          [
-            req.headers['content-length'],
-            Buffer.concat(chunks).toString(),
-            req.headers.cookie,
-            req.headers.referer,
-            req.headers['x-cos-forbid-overwrite'],
-          ].join('|'),
-        )
-        return res.end()
-      }
-      const action = url.searchParams.get('action')
-      if (action === 'prepare') {
-        const target = new URL(String(direct.url))
-        return res.end(
-          JSON.stringify({ direct: { ...direct, url: origin + target.pathname + target.search } }),
-        )
-      }
-      if (action === 'confirm') return res.end(JSON.stringify(receipt))
-      return res.writeHead(404).end()
+      messages.push(
+        [
+          req.method,
+          req.headers['content-length'],
+          Buffer.concat(chunks).toString(),
+          req.headers.cookie,
+          req.headers.referer,
+          req.headers['x-cos-forbid-overwrite'],
+        ].join('|'),
+      )
+      res.end()
     })
   })
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', resolve)
+  const platform = createServer((req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    if (req.method === 'OPTIONS') return res.writeHead(204).end()
+    const action = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('action')
+    messages.push(String(action))
+    const target = new URL(String(direct.url))
+    return res.end(
+      JSON.stringify(
+        action === 'prepare'
+          ? { direct: { ...direct, url: destination + target.pathname + target.search } }
+          : receipt,
+      ),
+    )
   })
   try {
-    const address = server.address()
-    assert.ok(address && typeof address === 'object')
-    origin = 'http://127.0.0.1:' + address.port
-    const script = await bundle(origin)
+    const origins = { platform: await listen(platform), cos: await listen(bucket) }
     const browser = await chromium.launch({ timeout: 10000 })
     try {
       const page = await browser.newPage({ serviceWorkers: 'block' })
-      await page.route('**/*', (route) =>
-        new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
-      )
-      await page.goto(origin)
-      await page.addScriptTag({ content: script })
-      const uploadGrant = {
-        method: 'PUT',
-        expiresAt: direct.expiresAt,
-        url: origin + '/v1/cos/grants/g?sig=synthetic&transport=cos-direct-v1',
-      }
-      await page.evaluate((data) => (window as unknown as BrowserUpload).part(data), {
-        ...upload,
-        uploadGrant,
+      const unexpected: string[] = []
+      let remotePrepares = 0
+      await page.route('**/*', (route) => {
+        const origin = new URL(route.request().url()).origin
+        if (origin === origins.platform || origin === origins.cos) return route.continue()
+        if (origin === 'https://platform.test') {
+          const target = new URL(String(direct.url))
+          remotePrepares++
+          return route.fulfill({
+            headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+            json: { direct: { ...direct, url: origins.cos + target.pathname + target.search } },
+          })
+        }
+        unexpected.push('blocked')
+        return route.abort()
       })
-      assert.deepEqual(messages, ['3|abc|||true'])
+      await page.goto(origins.cos)
+      const send = (origin: string) =>
+        page.evaluate(
+          async (data) => {
+            try {
+              await (window as unknown as BrowserUpload).part(data)
+              return 'ok'
+            } catch (error) {
+              return error instanceof Error ? error.message : 'unknown'
+            }
+          },
+          {
+            ...upload,
+            uploadGrant: {
+              method: 'PUT',
+              expiresAt: direct.expiresAt,
+              url: origin + '/v1/cos/grants/g?sig=synthetic&transport=cos-direct-v1',
+            },
+          },
+        )
+      await page.addScriptTag({ content: await bundle(origins) })
+      destination = origins.cos
+      assert.equal(await send(origins.platform), 'ok')
+      assert.deepEqual(messages.splice(0), ['prepare', 'PUT|3|abc|||true', 'confirm'])
+      const unknown = 'http://127.0.0.1:1'
+      for (const origin of [
+        origins.cos,
+        unknown,
+        'https://localhost',
+        'https://127.0.0.1',
+        'https://[::1]',
+      ]) {
+        assert.match(await send(origin), /授权无效/u)
+        assert.deepEqual(messages, [])
+      }
+      for (destination of [origins.platform, unknown]) {
+        assert.match(await send(origins.platform), /授权无效/u)
+        assert.deepEqual(messages.splice(0), ['prepare'])
+      }
+      destination = origins.cos
+      await page.addScriptTag({ content: await bundle(origins, 'production') })
+      assert.match(await send(origins.platform), /授权无效/u)
+      assert.deepEqual(messages, [])
+      assert.match(await send('https://platform.test'), /授权无效/u)
+      assert.equal(remotePrepares, 1)
+      assert.deepEqual(messages, [])
+      assert.deepEqual(unexpected, [])
     } finally {
       await browser.close()
     }
   } finally {
-    server.closeAllConnections()
-    server.close()
+    for (const server of [platform, bucket]) {
+      server.closeAllConnections()
+      server.close()
+    }
   }
 }

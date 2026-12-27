@@ -77,12 +77,16 @@ export async function createBenchmarkUpload(
   input: BenchmarkUploadInput,
 ): Promise<JmBenchmarkUploadView> {
   await assertCanStartBenchmark(deps, context, taskId)
-  const upload = await deps.platform.createUpload(callerOf(context), {
-    fileName: input.fileName,
-    contentType: input.contentType,
-    byteSize: input.byteSize,
-    retentionClass: 'original',
-  })
+  const upload = await deps.platform.createUpload(
+    callerOf(context),
+    {
+      fileName: input.fileName,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+      retentionClass: 'original',
+    },
+    'browser',
+  )
   assertUploadTicket(upload, input)
   await deps.store.createBenchmarkUpload({
     id: upload.uploadId,
@@ -108,7 +112,7 @@ export async function renewBenchmarkUpload(
   if (upload.status !== 'pending') {
     throw new JmError('JM_UPLOAD_NOT_PENDING', '对标视频上传会话已结束，请重新选择或上传')
   }
-  const renewed = await deps.platform.renewUploadGrant(callerOf(context), upload.id)
+  const renewed = await deps.platform.renewUploadGrant(callerOf(context), upload.id, 'browser')
   assertUploadTicket(renewed, upload)
   return benchmarkUploadView(renewed)
 }

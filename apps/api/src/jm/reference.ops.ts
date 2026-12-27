@@ -115,12 +115,16 @@ export async function createReferenceUpload(
 ): Promise<JmReferenceUploadView & Record<string, unknown>> {
   const task = await requireRoleTask(deps, context, taskId, role)
   assertReferenceEditable(task)
-  const upload = await deps.platform.createUpload(callerOf(context), {
-    fileName: input.fileName,
-    contentType: input.contentType,
-    byteSize: input.byteSize,
-    retentionClass: 'original',
-  })
+  const upload = await deps.platform.createUpload(
+    callerOf(context),
+    {
+      fileName: input.fileName,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+      retentionClass: 'original',
+    },
+    'browser',
+  )
   assertUploadTicket(upload, input)
   await withEditableReferences(deps, context, task, () =>
     deps.store.createReferenceUpload({

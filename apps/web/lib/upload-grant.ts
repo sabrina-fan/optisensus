@@ -51,9 +51,10 @@ export function invalidGrant(): never {
   throw new UploadPartError('UPLOAD_GRANT_INVALID', '上传授权无效，请重新申请')
 }
 
-export function requireCurrent(value: unknown): void {
+export function requireCurrent(value: unknown): number {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT/u.test(value) || !(Date.parse(value) > Date.now()))
     invalidGrant()
+  return Date.parse(value)
 }
 
 function single(url: URL, key: string): string {
@@ -68,12 +69,25 @@ function checkedUrl(raw: string): URL {
   return url
 }
 
-function local(url: URL): boolean {
+function local(url: URL, role: 'platform' | 'cos'): boolean {
+  if (process.env.NODE_ENV !== 'test' && process.env.NODE_ENV !== 'development') return false
+  const allowed =
+    role === 'platform'
+      ? process.env.NEXT_PUBLIC_PLATFORM_LOOPBACK_ORIGIN
+      : process.env.NEXT_PUBLIC_COS_LOOPBACK_ORIGIN
+  return url.protocol === 'http:' && url.hostname === '127.0.0.1' && url.origin === allowed
+}
+
+function platformOrigin(url: URL): boolean {
+  if (url.protocol !== 'https:') return local(url, 'platform')
+  const host = url.hostname.replace(/\.$/u, '')
   return (
-    (process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development') &&
-    url.protocol === 'http:' &&
-    url.hostname === '127.0.0.1' &&
-    url.origin === process.env.NEXT_PUBLIC_COS_LOOPBACK_ORIGIN
+    !/(?:^|\.)localhost$/u.test(host) &&
+    !host.startsWith('127.') &&
+    host !== '[::1]' &&
+    host !== '[::]' &&
+    host !== '0.0.0.0' &&
+    !host.startsWith('[::ffff:')
   )
 }
 
@@ -85,7 +99,7 @@ export function directGrant(grant: PartGrant): boolean {
   }
   if (single(url, 'transport') !== 'cos-direct-v1' || grant.method !== 'PUT') invalidGrant()
   requireCurrent(grant.expiresAt)
-  if (url.protocol !== 'https:' && !local(url)) invalidGrant()
+  if (!platformOrigin(url)) invalidGrant()
   if (!/\/v1\/cos\/grants\/[\w-]+$/u.test(url.pathname) || url.searchParams.size !== 2) invalidGrant()
   single(url, 'sig')
   return true
@@ -93,27 +107,34 @@ export function directGrant(grant: PartGrant): boolean {
 
 const bucket = /^[a-z0-9][a-z0-9-]*-\d+\.cos\.[a-z][a-z0-9-]*\.myqcloud\.com$/u
 
-function validTime(value: string): boolean {
-  if (!/^\d+;\d+$/u.test(value)) return false
-  const [start, end] = value.split(';')
-  const now = Date.now() / 1000
-  return Number(start) <= now && now < Number(end)
+function validWindow(url: URL, expiresAt: number): boolean {
+  const window = single(url, 'q-sign-time')
+  if (window !== single(url, 'q-key-time') || !/^\d+;\d+$/u.test(window)) return false
+  const [start, end] = window.split(';')
+  const from = Number(start)
+  const until = Number(end)
+  return (
+    from <= Date.now() / 1000 &&
+    until > Date.now() / 1000 &&
+    until - from <= 60 &&
+    until === Math.floor(expiresAt / 1000)
+  )
 }
 
 function hasSignedFields(url: URL): boolean {
   const fields = single(url, 'q-header-list').split(';')
   const required = ['content-length', 'content-type', 'host', 'x-cos-forbid-overwrite']
   if (!required.every((name) => fields.includes(name)) || fields.length !== required.length) return false
-  if (!validTime(single(url, 'q-sign-time')) || !validTime(single(url, 'q-key-time'))) return false
   single(url, 'q-ak')
   single(url, 'x-cos-security-token')
   return single(url, 'q-sign-algorithm') === 'sha1' && /^[a-f0-9]{40}$/u.test(single(url, 'q-signature'))
 }
 
-export function signedTarget(value: unknown, contentType: string) {
+export function signedTarget(value: unknown, contentType: string, parentExpiry: number) {
   const direct = asRecord(value)
   if (typeof direct?.url !== 'string' || direct.method !== 'PUT') invalidGrant()
-  requireCurrent(direct.expiresAt)
+  const expiry = requireCurrent(direct.expiresAt)
+  if (expiry > parentExpiry || expiry > Date.now() + 60_000) invalidGrant()
   const headers = asRecord(direct.headers)
   if (
     headers?.['content-type'] !== contentType ||
@@ -123,6 +144,12 @@ export function signedTarget(value: unknown, contentType: string) {
     invalidGrant()
   const url = checkedUrl(direct.url)
   const official = url.protocol === 'https:' && !url.port && bucket.test(url.hostname)
-  if (url.pathname === '/' || !(official || local(url)) || !hasSignedFields(url)) invalidGrant()
+  if (
+    url.pathname === '/' ||
+    !(official || local(url, 'cos')) ||
+    !validWindow(url, expiry) ||
+    !hasSignedFields(url)
+  )
+    invalidGrant()
   return direct.url
 }
