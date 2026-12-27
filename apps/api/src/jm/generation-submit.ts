@@ -1,3 +1,5 @@
+import { drainPortraitRelease } from './generation-portrait-release.ts'
+import { prepareTourPortrait, acquirePortraitHold } from './generation-portrait.ts'
 import { randomUUID } from 'node:crypto'
 import { AccessError } from '../access-policy.ts'
 import { submitGenerationWithLookup } from '../model-gateway-generation.ts'
@@ -22,20 +24,12 @@ import type { GenerationSubmitResult, JmGenerationAttemptView, JmGenerationView 
 import { checkGenerationReady, mediaReady } from './model.ops.ts'
 import { callerOf, requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import type { JmSegmentVersionRecord } from './segment-types.ts'
-import { JM_MODEL_PURPOSE, type JmJsonObject, type JmTaskRecord } from './types.ts'
-import type { GenerationPlan } from './generation-plan.ts'
+import { JM_MODEL_PURPOSE, type JmTaskRecord } from './types.ts'
 
 // 覆盖默认网关提交、超时查单及本地写回。过期后仍须先查原单。
 export const SUBMIT_LEASE_MS = 90_000
 
-type PreparedSubmit = {
-  model: { profileKey: string; configVersion: number; modelId: string }
-  taskVersion: number
-  position: number
-  baseVersionId: string | null
-  plan: GenerationPlan
-  parameters: JmJsonObject
-}
+type PreparedSubmit = Awaited<ReturnType<typeof prepareSubmit>>
 
 type AttemptResponse = { generation: JmGenerationView; attempt: JmGenerationAttemptView }
 
@@ -88,7 +82,7 @@ async function prepareSubmit(
   task: JmTaskRecord,
   mode: JmGenerationMode,
   input: GenerationSubmitBodyInput,
-): Promise<PreparedSubmit> {
+) {
   const media = await deps.store.taskMediaFor(task.id, context.scope)
   const { model } = await checkGenerationReady(deps, context, task, media)
   const readyMedia = mediaReady(task, media)
@@ -240,6 +234,7 @@ async function reserveAttemptBudget(
   expectedQuoteSignature?: string,
 ): Promise<void> {
   try {
+    await acquirePortraitHold(deps, context, record, taskId)
     const amount = await reserveVerifiedBudget(deps, context, taskId, record, expectedQuoteSignature)
     await markRecordReserved({ deps, context, taskId, attemptId: record.attemptId, amount })
     const task = await requireTask(deps.store, taskId, context.scope)
@@ -267,6 +262,7 @@ async function reserveAttemptBudget(
     if (budgetIntent !== null) {
       await processRecordBudgetIntent({ deps, context, taskId, attemptId: record.attemptId })
     }
+    await drainPortraitRelease(deps, context, record)
     throw error
   }
 }
@@ -340,6 +336,7 @@ async function handleRejectedInvocation(
     budgetIntent: releaseBudgetIntent('released', info.code.slice(0, 256)),
   })
   await processRecordBudgetIntent({ deps, context, taskId, attemptId: record.attemptId })
+  await drainPortraitRelease(deps, context, record)
 }
 
 async function runSubmittedInvocation(
@@ -397,7 +394,10 @@ export async function submitGeneration(
   const digest = requestDigest(taskId, input.segmentIndex, mode, previewSignature ?? null)
   const initialState = stateOf(initialTask)
   const replay = findReplay(initialTask, initialState, input, digest, mode)
-  if (replay) return replay
+  if (replay) {
+    await drainPortraitRelease(deps, context, replay.attempt)
+    return replay
+  }
   assertSubmitAllowed(initialTask, initialState, input)
   const preview =
     previewSignature === undefined
@@ -405,6 +405,7 @@ export async function submitGeneration(
       : await assertRemakePreview(deps, context, initialTask, input.segmentIndex, previewSignature)
   const prepared = await prepareSubmit(deps, context, initialTask, mode, input)
   if (preview) assertPreparedRemake(preview, prepared)
+  await prepareTourPortrait(deps, context, initialTask, prepared.plan.references)
   const created = await createAttempt(deps, context, { taskId, mode, input, digest, prepared })
   if (created.kind === 'replayed') return created.replay
   const record = created.record

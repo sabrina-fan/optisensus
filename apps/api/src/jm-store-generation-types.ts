@@ -26,6 +26,10 @@ type JmTaskGenerationActivationInput = {
 }
 
 export type JmTaskGenerationTx = {
+  enqueuePortraitRelease(
+    release: { id: string; platformVersionId: string; holderId: string },
+    now: Date,
+  ): Promise<void>
   readTask(): Promise<JmTaskRecord | null>
   saveGenerationState(state: JmGenerationState, now: Date): Promise<JmTaskRecord>
   activateGeneratedSegment(

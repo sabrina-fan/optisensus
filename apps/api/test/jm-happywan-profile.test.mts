@@ -1,3 +1,4 @@
+import { assertLibraryPortrait } from './support/jm-010-generation-jm008-tour-common.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
@@ -112,7 +113,8 @@ function assertSubmission(
   assert.equal(body.input.generation.aspectRatio, '9:16')
   const { person, voice } = base.task.media
   assert.ok(person && voice)
-  const references = [{ role: 'reference', digest: person.sha256, mediaType: person.contentType }]
+  const digest = base.task.kind === 'tour' ? assertLibraryPortrait(base, attempt) : person.sha256
+  const references = [{ role: 'reference', digest, mediaType: person.contentType }]
   if (expected.tailDigest !== undefined) {
     references.push({ role: 'reference', digest: expected.tailDigest, mediaType: 'image/png' })
   }
@@ -143,6 +145,7 @@ let env: ApiHttpTestEnvironment
 before(async () => {
   env = await startApiHttpTestEnvironment({
     batch: 'jm',
+    partSizeBytes: 65536,
     label: '即梦视频档案参数',
     media: true,
     models: true,
@@ -214,6 +217,10 @@ test('HappyWan 带看三段均为 480p，同装传首段上衣版本，换装沿
   await reviewAndConfirmGenerated(tour, 1, TOUR_SEGMENTS[1]!.text)
   const changed = attemptOfAttempt(await submitCurrent(tour, 3, 'jm-profile-changed'))
   assertSubmission(tour, changed, { text: TOUR_SEGMENTS[2]!.text, durationSec: 20, resolution: '480p' })
+  for (const attempt of [same, changed]) {
+    assert.equal(attempt.references[0]!.platformVersionId, tourAttempt.references[0]!.platformVersionId)
+    assert.equal(attempt.references[0]!.digest, tourAttempt.references[0]!.digest)
+  }
   assert.equal(changed.continuity?.previousVersionId, same.versionId)
   assert.ok(changed.prompt.includes('本段唯一服装：深蓝色工装。'))
   assert.ok(!changed.prompt.includes('【跨段服装】'))

@@ -186,6 +186,9 @@ export function generationStoreOperations(
           await hydrateTasks(budgetClient, [task], archivedBudgetReader(transaction))
         }
         const tx: JmTaskGenerationTx = {
+          async enqueuePortraitRelease(release, now) {
+            await insertReleaseOutbox(transaction, { ...release, scope, now })
+          },
           async readTask() {
             return task
           },

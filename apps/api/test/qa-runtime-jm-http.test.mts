@@ -99,7 +99,11 @@ test('JM-012 只重做带看第二段，前后段原资产与第二段历史资�
   const old = beforeState.segments[1]!.activeVersionId
   assert.ok(old)
   const submits = submitOperations(base)
+  const holds = base.platform.holdEvents.length
+  const reads = base.platform.readGrants.length
   const preview = previewOf(await previewRemake(base, 2))
+  assert.equal(base.platform.holdEvents.length, holds)
+  assert.equal(base.platform.readGrants.length, reads)
   assert.deepEqual(preview.blockers, [])
   assert.equal(preview.eligible, true)
   assert.equal(preview.currentVersion?.versionId, old)

@@ -1,3 +1,4 @@
+import { drainPortraitRelease } from './generation-portrait-release.ts'
 import { releaseBudgetIntent, reviewBudgetIntent } from './budget-receipt.ts'
 import { JmError } from './errors.ts'
 import { processRecordBudgetIntent } from './generation-budget-intent.ts'
@@ -104,4 +105,5 @@ export async function stopUnacceptedSubmission(input: {
     budgetIntent: releaseBudgetIntent('cancelled', 'JM_GENERATION_STOPPED'),
   })
   await processRecordBudgetIntent({ deps, context, taskId: task.id, attemptId: record.attemptId })
+  await drainPortraitRelease(deps, context, record)
 }

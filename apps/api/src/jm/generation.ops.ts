@@ -1,3 +1,4 @@
+import { drainPortraitRelease } from './generation-portrait-release.ts'
 import { AccessError } from '../access-policy.ts'
 import { applyInvocationResult } from './generation-apply.ts'
 import { processRecordBudgetIntent } from './generation-budget-intent.ts'
@@ -66,9 +67,11 @@ export async function refreshGeneration(
   const record = refreshRecordOf(state, input)
   if (!isGenerationActive(record.status)) {
     if (record.budgetIntent === null) {
+      await drainPortraitRelease(deps, context, record)
       return { generation: generationView(task, state), attempt: attemptView(record) }
     }
     await processRecordBudgetIntent({ deps, context, taskId, attemptId: record.attemptId })
+    await drainPortraitRelease(deps, context, record)
     const response = await responseFor(deps, context, taskId, record.attemptId)
     return { generation: response.generation, attempt: response.attempt }
   }

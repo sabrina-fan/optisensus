@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { taskBudgetUsed } from '../src/jm/budget-estimate.ts'
 import {
   budgetOf,
   budgetTestBase,
@@ -177,4 +178,37 @@ test('JM-009 旧支出含小数时保留原值，任务所需额度按整微元�
   )
   budgetOf(await putTaskBudget(base, task.id, { expectedVersion: task.version, budget: 101 }))
   assert.equal((await read()).spent, 100.25)
+})
+
+test('JM-009 缺省支出按零，结算净额与待核预留仍是占用下界', () => {
+  assert.equal(taskBudgetUsed({ budgetRequests: [] }), 0)
+  const budgetRequests = [
+    { status: 'settled', reservedAmount: 0, settledAmount: 80, reversedAmount: 10 },
+    { status: 'review_required', reservedAmount: 18, settledAmount: 0, reversedAmount: 0 },
+  ] as const
+  assert.equal(taskBudgetUsed({ budgetRequests }), 88)
+  assert.equal(taskBudgetUsed({ budgetRequests, spent: 0 }), 88)
+  assert.equal(taskBudgetUsed({ budgetRequests, spent: 88 }), 88)
+  assert.equal(taskBudgetUsed({ budgetRequests, spent: 188 }), 188)
+})
+
+test('JM-009 只有缺省的支出可补零，畸形支出或账本金额不能降低所需额度', () => {
+  for (const spent of [null, '0', false, NaN, Infinity, -Infinity, -1]) {
+    assert.throws(() => taskBudgetUsed({ spent, budgetRequests: [] }), { code: 'JM_STATE_INCONSISTENT' })
+  }
+  for (const reservedAmount of [NaN, -1, Infinity]) {
+    const request = { status: 'reserved', reservedAmount, settledAmount: 0, reversedAmount: 0 } as const
+    assert.throws(() => taskBudgetUsed({ spent: 10, budgetRequests: [request] }), {
+      code: 'JM_STATE_INCONSISTENT',
+    })
+  }
+  for (const [settledAmount, reversedAmount] of [
+    [NaN, 0],
+    [10, -1],
+    [10, 11],
+    [10, Infinity],
+  ] as const) {
+    const request = { status: 'settled', reservedAmount: 0, settledAmount, reversedAmount } as const
+    assert.throws(() => taskBudgetUsed({ budgetRequests: [request] }), { code: 'JM_STATE_INCONSISTENT' })
+  }
 })

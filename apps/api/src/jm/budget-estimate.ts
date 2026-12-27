@@ -11,8 +11,15 @@ import type {
   JmSegmentProfile,
   LedgerTotalsInput,
 } from './budget-estimate-types.ts'
-import { computeTotals, publicAccountOf, summarizeReconciliation } from './budget-reconcile.ts'
+import {
+  computeTotals,
+  publicAccountOf,
+  summarizeReconciliation,
+  taskBudgetUsed,
+} from './budget-reconcile.ts'
 import type { JmBudgetRequestRecord, JmJsonObject, JmPurpose, JmSegment, JmTaskRecord } from './types.ts'
+
+export { taskBudgetUsed, taskCommittedAmount } from './budget-reconcile.ts'
 
 export type {
   BudgetAccountSnapshot,
@@ -147,21 +154,6 @@ export function quoteSignature(
     pricingRuleVersion: rule?.version ?? null,
     ratePerSecond: rule?.ratePerSecond ?? null,
   })
-}
-
-export function taskCommittedAmount(requests: readonly JmBudgetRequestRecord[]): number {
-  let total = 0
-  for (const request of requests) {
-    if (request.status === 'reserved' || request.status === 'review_required') total += request.reservedAmount
-    else if (request.status === 'settled') total += request.settledAmount - request.reversedAmount
-  }
-  return total
-}
-
-// spent 已包含本轮预留和结算净额。旧任务还可能有未关联支出，不能把两者相加。
-// 上限以整数微元校验，旧记录的小数只在计算所需额度时向上取整。
-export function taskBudgetUsed(task: Pick<JmTaskRecord, 'spent' | 'budgetRequests'>): number {
-  return Math.max(Math.ceil(task.spent), taskCommittedAmount(task.budgetRequests))
 }
 
 function durationOf(segment: JmSegment): number {
