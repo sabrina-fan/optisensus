@@ -1,4 +1,4 @@
-import type { JmTaskHoldRef } from '../jm-store-recycle-types.js'
+import type { JmTaskHoldRef, JmTaskPurgeClaim } from '../jm-store-recycle-types.js'
 import { isIdentifier } from '../access-policy.js'
 import { JmError } from './errors.js'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
@@ -76,76 +76,117 @@ async function waitForPurge(
   deps: JmOperationDeps,
   context: JmProjectContext,
   taskId: string,
-): Promise<JmPurgeResultView | null> {
+): Promise<JmPurgeResultView> {
   for (let attempt = 0; attempt < PURGE_POLL_LIMIT; attempt += 1) {
     const deletion = await deps.store.taskDeletionFor(taskId, context.scope)
     if (deletion?.state === 'purged') return alreadyPurgedView(deletion)
-    if (deletion?.state === 'deleted') return null
+    if (deletion?.state !== 'purging' || deletion.purgeStartedAt === null) break
     await wait(PURGE_POLL_MS)
   }
   throw new JmError('JM_TASK_PURGE_FAILED', '任务清理失败，请稍后重试')
 }
 
-async function releasePurgeHolds(
-  deps: JmOperationDeps,
-  caller: ReturnType<typeof callerOf>,
-  holds: readonly JmTaskHoldRef[],
-  recover: JmTaskHoldRef[],
-) {
-  for (const hold of holds) {
-    // 网络失败可能发生在释放生效之后。只恢复当前任务引用，不复活旧释放单。
-    if (!hold.releaseOnly) recover.push(hold)
-    await deps.platform.releaseHold(caller, hold.versionId, hold.holderId)
-  }
-  return holds.length
+type PurgeClaim = Extract<JmTaskPurgeClaim, { kind: 'claimed' }>
+type PurgeRun = {
+  deps: JmOperationDeps
+  context: JmProjectContext
+  claim: PurgeClaim
+  recover: JmTaskHoldRef[] | null
 }
 
-async function executeClaimedPurge(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  taskId: string,
-  deletion: JmTaskDeletionRecord,
-): Promise<JmPurgeResultView> {
-  const now = deps.now()
-  const recover: JmTaskHoldRef[] = []
+function purgeOwner({ claim, context, deps }: PurgeRun) {
+  const { id, taskId, purgeStartedAt } = claim.deletion
+  if (!purgeStartedAt) throw new JmError('JM_TASK_PURGE_FAILED', '任务清理缺少执行记录')
+  return {
+    taskId,
+    scope: context.scope,
+    deletionId: id,
+    startedAt: new Date(purgeStartedAt),
+    now: deps.now(),
+  }
+}
+
+async function releasePurgeHolds(run: PurgeRun) {
+  const { deps, context, claim } = run
   const caller = callerOf(context)
+  const { holds, shared } = await deps.store.taskPurgeHolds(claim.deletion.taskId, context.scope)
+  // 中断时可能已经释放了后来才被其他任务复用的上衣。先保证接手方仍受保护。
+  if (claim.resumed) {
+    for (const hold of shared) {
+      await claim.renew()
+      await deps.platform.acquireHold(caller, hold.versionId, hold.holderId)
+    }
+    // 上一次进程失去响应的位置未知，再次失败时须补齐全量当前引用。
+    run.recover = holds.filter((hold) => !hold.releaseOnly)
+  }
+  for (const hold of holds) {
+    await claim.renew()
+    // 释放可能已生效却未收到响应。历史释放单不能重新持有。
+    if (!claim.resumed && !hold.releaseOnly) run.recover?.push(hold)
+    await deps.platform.releaseHold(caller, hold.versionId, hold.holderId)
+  }
+  return holds
+}
+
+async function rollbackPurge(run: PurgeRun) {
+  const { deps, context, claim, recover } = run
+  const caller = callerOf(context)
+  // 接手者在读齐引用、确保持有共享缓存之前不能回退到 deleted。
+  let compensated = recover !== null
+  for (const hold of recover ?? []) {
+    await claim.renew()
+    try {
+      await deps.platform.acquireHold(caller, hold.versionId, hold.holderId)
+    } catch {
+      compensated = false
+    }
+  }
+  await deps.store.abortTaskPurge({ ...purgeOwner(run), compensated })
+  return compensated
+}
+
+async function executeClaimedPurge(run: PurgeRun): Promise<JmPurgeResultView> {
+  const { deps, context, claim } = run
+  const { taskId } = claim.deletion
   try {
-    const holds = await deps.store.taskPurgeHolds(taskId, context.scope)
-    const releasedHolds = await releasePurgeHolds(deps, caller, holds.holds, recover)
+    const holds = await releasePurgeHolds(run)
     const finished = await deps.store.finishTaskPurge({
-      releasedHolds: holds.holds,
-      taskId,
-      scope: context.scope,
-      deletionId: deletion.id,
+      ...purgeOwner(run),
+      releasedHolds: holds,
       userId: context.userId,
-      now,
     })
     if (finished.purgedAt === null) throw new Error('purge timestamp missing')
     return {
       taskId,
       alreadyPurged: false,
-      releasedHolds,
+      releasedHolds: holds.length,
       cleanup: null,
       purgedAt: finished.purgedAt,
     }
   } catch {
-    const current = await deps.store.taskDeletionFor(taskId, context.scope).catch(() => null)
-    if (current?.state === 'purged') return alreadyPurgedView(current)
-    if (current?.state === 'purging' && current.id === deletion.id) {
-      for (const hold of recover) {
-        await deps.platform.acquireHold(caller, hold.versionId, hold.holderId).catch(() => undefined)
-      }
-    }
-    await deps.store
-      .abortTaskPurge({
-        taskId,
-        scope: context.scope,
-        deletionId: deletion.id,
-        now: deps.now(),
-      })
-      .catch(() => undefined)
-    throw new JmError('JM_TASK_PURGE_FAILED', '任务清理失败，请稍后重试')
+    return reconcilePurgeFailure(run)
   }
+}
+
+async function reconcilePurgeFailure(run: PurgeRun): Promise<JmPurgeResultView> {
+  const { deps, context, claim } = run
+  const pending = new JmError('JM_TASK_PURGE_FAILED', '任务清理未完成，引用待核对。请按原任务重试清理')
+  let compensated = false
+  try {
+    const current = await deps.store.taskDeletionFor(claim.deletion.taskId, context.scope)
+    if (current?.state === 'purged') return alreadyPurgedView(current)
+    if (
+      current?.state === 'purging' &&
+      current.id === claim.deletion.id &&
+      current.purgeStartedAt === claim.deletion.purgeStartedAt
+    ) {
+      compensated = await rollbackPurge(run)
+    }
+  } catch {
+    throw pending
+  }
+  if (!compensated) throw pending
+  throw new JmError('JM_TASK_PURGE_FAILED', '任务清理失败，请稍后重试')
 }
 
 export async function purgeTask(
@@ -155,21 +196,14 @@ export async function purgeTask(
   input: TaskRecycleInput,
 ): Promise<JmPurgeResultView> {
   const safeTaskId = requireTaskId(taskId)
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const claim = await deps.store.claimTaskPurge({
-      taskId: safeTaskId,
-      scope: context.scope,
-      userId: context.userId,
-      ...(input.expectedVersion === undefined ? {} : { expectedVersion: input.expectedVersion }),
-      now: deps.now(),
-    })
-    if (claim.kind === 'purged') return alreadyPurgedView(claim.deletion)
-    if (claim.kind === 'purging') {
-      const done = await waitForPurge(deps, context, safeTaskId)
-      if (done) return done
-      continue
-    }
-    return executeClaimedPurge(deps, context, safeTaskId, claim.deletion)
-  }
-  throw new JmError('JM_TASK_PURGE_FAILED', '任务清理失败，请稍后重试')
+  const claim = await deps.store.claimTaskPurge({
+    taskId: safeTaskId,
+    scope: context.scope,
+    userId: context.userId,
+    ...(input.expectedVersion === undefined ? {} : { expectedVersion: input.expectedVersion }),
+    now: deps.now(),
+  })
+  if (claim.kind === 'purged') return alreadyPurgedView(claim.deletion)
+  if (claim.kind === 'purging') return waitForPurge(deps, context, safeTaskId)
+  return executeClaimedPurge({ deps, context, claim, recover: claim.resumed ? null : [] })
 }

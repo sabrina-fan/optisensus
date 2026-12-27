@@ -1,0 +1,112 @@
+.directory {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.toolbar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--os-color-surface);
+  border-bottom: 1px solid var(--os-color-border);
+  padding: 6px 3px 10px;
+}
+.toolbar span {
+  color: var(--os-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.toolbar input,
+.pager button {
+  box-sizing: border-box;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-raised);
+  font: inherit;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--os-color-border-strong);
+  border-radius: 8px;
+}
+.toolbar input {
+  min-width: 0;
+  flex: 1 1 190px;
+}
+.toolbar input::placeholder {
+  color: var(--os-color-text-muted);
+}
+.pager {
+  display: flex;
+  gap: 6px;
+}
+.pager button:enabled {
+  cursor: pointer;
+  color: var(--os-color-accent);
+}
+.pager button:enabled:hover {
+  background: var(--os-color-accent-soft);
+}
+.pager button:disabled {
+  color: var(--os-color-text-muted);
+  border-color: var(--os-color-border);
+}
+.toolbar :is(input, button):focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 1px;
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.heading strong {
+  font-size: 15px;
+}
+.heading span {
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+.heading span:first-of-type {
+  border-radius: 99px;
+  padding: 1px 8px;
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+.fields {
+  margin: 8px 0 0;
+}
+.fields div {
+  display: flex;
+  gap: 12px;
+  margin-top: 3px;
+}
+.fields dt {
+  color: var(--os-color-text-muted);
+  flex: none;
+}
+.fields dd {
+  margin: 0;
+  min-width: 0;
+}
+.empty {
+  text-align: center;
+  padding: 18px 0;
+  color: var(--os-color-text-muted);
+}
+@media (max-width: 650px) {
+  .toolbar input {
+    flex-basis: 100%;
+  }
+}

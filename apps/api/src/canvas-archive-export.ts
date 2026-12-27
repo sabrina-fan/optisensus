@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { AccessError, accessFail } from './access-policy.ts'
 import type { AssetStore } from './asset-store.ts'
 import { normalizedContentType } from './asset-views.ts'
+import { withoutBundledModel } from './canvas-archive-director-model.ts'
+import { directorShot } from './canvas-archive-shot.ts'
 import { createCanvasExportPackage } from './canvas/index.ts'
 import type { CanvasProject, CanvasScope } from './canvas/index.ts'
 import type { CanvasStore } from './canvas-store.ts'
@@ -172,11 +174,12 @@ async function readGrant(
 }
 
 async function downloadMedia(
+  document: CanvasProject['document'],
   media: CanvasProject['document']['media'][number],
   params: ExportCanvasArchiveParams,
   deps: CanvasArchiveExportDeps,
   fetchFn: typeof fetch,
-): Promise<MediaFetch> {
+): Promise<MediaFetch | { document: CanvasProject['document'] }> {
   const sha256 = media.sha256
   if (sha256 === undefined || sha256.length !== 64) {
     return mediaFailed('MEDIA_DIGEST_MISSING', '媒体摘要缺失')
@@ -187,6 +190,12 @@ async function downloadMedia(
     params.scope.workspaceId,
     params.scope.ownerNamespace,
   )
+  if (reusable === null) {
+    const projected = withoutBundledModel(document, media)
+    if (projected) return { document: projected }
+    const data = directorShot(document, media)
+    if (data) return mediaDataFailure(data, media.bytes, sha256) ?? { ok: true, data }
+  }
   if (!reusableVersionMatches(reusable, media) || reusable === null) {
     return mediaFailed('MEDIA_VERSION_NOT_FOUND', '媒体版本不可用')
   }
@@ -203,6 +212,7 @@ export async function exportCanvasArchive(
   const fetchFn = deps.fetchFn ?? fetch
   const issues: CanvasArchiveIssue[] = []
   const dataByKey = new Map<string, Buffer>()
+  let document = canvas.document
   const seenPaths = new Set<string>()
   for (const media of canvas.document.media) {
     if (seenPaths.has(media.path)) {
@@ -210,7 +220,11 @@ export async function exportCanvasArchive(
       continue
     }
     seenPaths.add(media.path)
-    const downloaded = await downloadMedia(media, params, deps, fetchFn)
+    const downloaded = await downloadMedia(document, media, params, deps, fetchFn)
+    if ('document' in downloaded) {
+      document = downloaded.document
+      continue
+    }
     if (!downloaded.ok) {
       issues.push(issueOf(media, downloaded.code, downloaded.message))
       continue
@@ -218,11 +232,20 @@ export async function exportCanvasArchive(
     dataByKey.set(media.storageKey, downloaded.data)
   }
   if (issues.length > 0) return { ok: false, kind: 'conflict', issues }
+  return packArchive(canvas, document, dataByKey, deps)
+}
+
+function packArchive(
+  canvas: CanvasProject,
+  document: CanvasProject['document'],
+  dataByKey: Map<string, Buffer>,
+  deps: CanvasArchiveExportDeps,
+): CanvasArchiveExportResult {
   const exportedAt = (deps.now ?? (() => new Date().toISOString()))()
-  const canvasPackage = createCanvasExportPackage({ projects: [canvas], exportedAt })
+  const canvasPackage = createCanvasExportPackage({ projects: [{ ...canvas, document }], exportedAt })
   const entries = [
     { name: 'projects.json', data: Buffer.from(JSON.stringify(canvasPackage), 'utf8') },
-    ...canvas.document.media.map((media) => ({ name: media.path, data: dataByKey.get(media.storageKey)! })),
+    ...document.media.map((media) => ({ name: media.path, data: dataByKey.get(media.storageKey)! })),
   ]
   try {
     const archive = buildCanvasArchiveZip(entries)

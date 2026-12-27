@@ -73,7 +73,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("incomplete stage arguments")
 
     def inspect(bundle: Bundle) -> dict[str, object]:
-        release = plan(bundle, items(bundle), version=args.version, target_user_id=args.target_user_id)
+        rows = (
+            ic.items(bundle, version=args.version)
+            if bundle.source == "ic" and args.version >= 2
+            else items(bundle)
+        )
+        release = plan(bundle, rows, version=args.version, target_user_id=args.target_user_id)
         if args.stage is not None:
             require(args.expect == release.release, "release_changed")
             release.stage(bundle, operator_root(args.stage))

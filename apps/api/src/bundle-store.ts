@@ -217,6 +217,19 @@ export function bundleOperations(db: ConnectedBusinessClient) {
       return { ...row.report, ...batchSummary(row) }
     },
     withdraw: (id: string, actor: string) => db.$transaction((tx) => withdraw(tx, id, actor)),
+    async activeCyStyle(id: string) {
+      const source = await db.bundleEntry.findFirst({
+        where: {
+          id,
+          workbench: 'cy',
+          kind: 'cy-style',
+          ownerUserId: null,
+          batch: { source: 'cy', workbench: 'cy', status: 'active' },
+        },
+        select: { id: true },
+      })
+      return source !== null
+    },
     async sharedCyStyles(scope: Scope, sourceKey?: string) {
       const rows = await db.bundleEntry.findMany({
         where: {
