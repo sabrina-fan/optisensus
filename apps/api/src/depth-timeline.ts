@@ -21,23 +21,32 @@ function clock(source: VideoClock) {
   ) {
     depthFail('DEPTH_FRAME_DIMENSIONS_INVALID', '工作视频尺寸无效或超过 2K')
   }
-  const [num, den] = timeBase.split('/').map(Number)
+  const ratio = parseTimeBase(timeBase)
+  const { num, den } = ratio
   if (
-    !num ||
-    !den ||
-    !Number.isSafeInteger(num) ||
-    !Number.isSafeInteger(den) ||
-    num < 1 ||
-    den < 1 ||
     !Number.isSafeInteger(duration) ||
     duration < 1 ||
     !Number.isSafeInteger(duration * num * 30) ||
-    duration * num > 600 * den ||
+    duration * num > 600 * den
+  )
+    badTime()
+  validateTimestamps(pts, duration)
+  return ratio
+}
+
+function validateTimestamps(pts: number[], duration: number) {
+  if (
     pts.length < 1 ||
     pts.length > 72000 ||
     pts.some((v, i) => !Number.isSafeInteger(v) || (i > 0 && v <= pts[i - 1]!)) ||
     pts.at(-1)! - pts[0]! >= duration
   )
+    badTime()
+}
+
+function parseTimeBase(timeBase: string) {
+  const [num, den] = timeBase.split('/').map(Number)
+  if (!num || !den || !Number.isSafeInteger(num) || !Number.isSafeInteger(den) || num < 1 || den < 1)
     badTime()
   return { num, den }
 }

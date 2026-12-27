@@ -34,10 +34,8 @@ export function videoInput(work: VideoWork) {
 
 type Artifact = { platformVersionId: string; digest: string; mediaType: string; byteSize: number }
 
-export function videoArtifact(work: VideoWork, raw: unknown): Artifact {
-  const artifact = (raw as { artifact?: Artifact } | null)?.artifact
-  if (
-    !artifact ||
+function invalidArtifact(artifact: Artifact) {
+  return (
     typeof artifact.platformVersionId !== 'string' ||
     !/^[a-zA-Z0-9_.:-]{1,128}$/u.test(artifact.platformVersionId) ||
     typeof artifact.digest !== 'string' ||
@@ -46,7 +44,15 @@ export function videoArtifact(work: VideoWork, raw: unknown): Artifact {
     Object.keys(artifact).length !== 4 ||
     !Number.isSafeInteger(artifact.byteSize) ||
     artifact.byteSize < 1 ||
-    artifact.byteSize > DEPTH_LIMITS.maxArtifactBytes ||
+    artifact.byteSize > DEPTH_LIMITS.maxArtifactBytes
+  )
+}
+
+export function videoArtifact(work: VideoWork, raw: unknown): Artifact {
+  const artifact = (raw as { artifact?: Artifact } | null)?.artifact
+  if (
+    !artifact ||
+    invalidArtifact(artifact) ||
     !isDeepStrictEqual(raw, {
       kind: 'video-depth',
       sample: work.sample,

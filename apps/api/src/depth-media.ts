@@ -160,24 +160,29 @@ export async function prepareMediaJob(
       expectedModel: { modelId: profile.modelId, configVersion: profile.configVersion },
       sample: { assetVersionId: uploaded.platformVersionId, digest: file.sha256, mediaType: 'video/mp4' },
     }
-    return {
-      ...job,
-      frameCount,
-      frameIntervalMs: 1000 / 30,
-      segmentOverlapFrames: 0,
-      request: { ...(job.request as object), work },
-      invocations: [
-        {
-          segmentIndex: 0,
-          startFrame: 0,
-          endFrame: frameCount,
-          frameCount,
-          // 落库至取得中台回执之间仅允许按键查回，失联时不能推断未送达。
-          status: 'unknown',
-        },
-      ],
-    }
+    return workOrder(job, work)
   })
+}
+
+function workOrder(job: DepthJobDraft, work: VideoWork): DepthJobDraft {
+  const { frameCount } = work.timeline
+  return {
+    ...job,
+    frameCount,
+    frameIntervalMs: 1000 / 30,
+    segmentOverlapFrames: 0,
+    request: { ...(job.request as object), work },
+    invocations: [
+      {
+        segmentIndex: 0,
+        startFrame: 0,
+        endFrame: frameCount,
+        frameCount,
+        // 落库至取得中台回执之间仅允许按键查回，失联时不能推断未送达。
+        status: 'unknown',
+      },
+    ],
+  }
 }
 
 export async function mediaSettlement(

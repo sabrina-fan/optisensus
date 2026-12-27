@@ -58,19 +58,20 @@ test('VFR mapping keeps original PTS and picks the displayed frame at each ratio
   assert.throws(() => workTimeline({ ...source, width: 4096 }), { code: 'DEPTH_FRAME_DIMENSIONS_INVALID' })
 })
 
+const frameRequest = {
+  trigger: 'canvas',
+  sourceNodeId: 'node',
+  canvasId: 'canvas',
+  expectedVersion: 1,
+  profileKey: 'depth-mk',
+  assetId: 'asset',
+  versionId: 'version',
+  idempotencyKey: 'once',
+  frameIntervalMs: 100,
+}
+
 test('every 30 fps work frame from 1 through 5400 is accepted before work preparation', async () => {
   const { businessTimeline } = await import('../src/depth-timeline.ts')
-  const body = {
-    trigger: 'canvas',
-    sourceNodeId: 'node',
-    canvasId: 'canvas',
-    expectedVersion: 1,
-    profileKey: 'depth-mk',
-    assetId: 'asset',
-    versionId: 'version',
-    idempotencyKey: 'once',
-    frameIntervalMs: 100,
-  }
   for (let frameCount = 1; frameCount <= 5400; frameCount += 1) {
     const calibration =
       frameCount === 1
@@ -81,7 +82,7 @@ test('every 30 fps work frame from 1 through 5400 is accepted before work prepar
           ]
     assert.equal(
       parseDepthSubmitBody({
-        ...body,
+        ...frameRequest,
         frameCount,
         parameters: { videoDepth: { calibration } },
       }).request.frameCount,
@@ -96,16 +97,20 @@ test('every 30 fps work frame from 1 through 5400 is accepted before work prepar
     })
     assert.equal(timeline.frameCount, frameCount)
   }
+})
+
+test('zero and over-limit frame counts are rejected by both request and timeline', async () => {
+  const { businessTimeline } = await import('../src/depth-timeline.ts')
   assert.throws(() =>
     parseDepthSubmitBody({
-      ...body,
+      ...frameRequest,
       frameCount: 0,
       parameters: { videoDepth: { calibration: [{ frame: 0, near: [40, 60], far: [5, 5] }] } },
     }),
   )
   assert.throws(() =>
     parseDepthSubmitBody({
-      ...body,
+      ...frameRequest,
       frameCount: 5401,
       parameters: { videoDepth: { calibration } },
     }),
