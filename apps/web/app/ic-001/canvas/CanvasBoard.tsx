@@ -9,6 +9,7 @@ import { useBoard, useFit, type Board } from './use-board.ts'
 import { useGestures } from './use-board-gestures.ts'
 import { type Point } from './board-model.ts'
 import { Nodes, Edges } from './BoardNodes.tsx'
+import { ArchiveScope } from './BoardArchiveMedia.tsx'
 import { ExpandMedia } from './BoardMedia.tsx'
 import { Creator, CreativeLinks, attach, Legend } from './BoardTools.tsx'
 import { BoardInspector } from './BoardInspector.tsx'
@@ -302,7 +303,9 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
   return (
     <section ref={board} className={styles.board} onKeyDown={shortcut}>
       <Bar b={b} state={state} canvas={canvas} />
-      <Surface b={b} edit={edit} />
+      <ArchiveScope workspace={state.collection.workspaceId} canvas={canvas}>
+        <Surface b={b} edit={edit} />
+      </ArchiveScope>
       <footer role="status" data-testid="board-status">
         {state.canWrite ? (dirty ? '有未保存的修改' : '已保存') : '只读'} · v{canvas.version}　
         {status.state === 'error'

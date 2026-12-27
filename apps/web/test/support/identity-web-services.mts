@@ -15,6 +15,7 @@ import {
   type TestPostgres,
 } from '../../../../infrastructure/database/support/container.mts'
 import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
+import { seedProjectDates } from '../../../../infrastructure/database/support/workspace-fixtures.mts'
 import {
   freePort,
   startOnFreePort,
@@ -55,6 +56,7 @@ export type WebServices = {
   simulator: WebPlatformSupport['simulator']
   modelSimulator: WebPlatformSupport['modelSimulator']
   assetsDatabaseUrl: string
+  setProjectDates: (ids: string[], date: Date) => Promise<number>
   canvasDatabaseUrl: string
   blocked: string[]
   apiOutput: () => string
@@ -227,6 +229,7 @@ export async function startWebServices(
       simulator: platform.simulator,
       modelSimulator: platform.modelSimulator,
       assetsDatabaseUrl: databases.assetsUrl,
+      setProjectDates: (ids, date) => seedProjectDates(databases.projectUrl, ids, date),
       canvasDatabaseUrl: databases.canvasUrl,
       blocked,
       apiOutput: () => api.process.output(),

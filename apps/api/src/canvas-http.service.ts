@@ -6,6 +6,7 @@ import { CanvasDatabaseService } from './canvas-database.service.js'
 import { exportCanvasArchive as runCanvasArchiveExport } from './canvas-archive-export.ts'
 import { importCanvasArchive as runCanvasArchiveImport } from './canvas-archive-import.ts'
 import { captureCanvasFrame as runCanvasFrameCapture } from './canvas-frame-capture.js'
+import { previewCanvasMedia } from './canvas-archive-preview.js'
 import { prepareCanvasArchiveImport } from './canvas-http-archive.ts'
 import {
   parseCaptureCanvasFrameBody,
@@ -16,6 +17,7 @@ import {
   parseImportCanvasArchiveBody,
   parseImportCanvasPackageBody,
   parseListCanvasesQuery,
+  parseMediaPreviewQuery,
   parseRenameCanvasBody,
   parseSaveCanvasDocumentBody,
   type CanvasParseResult,
@@ -247,6 +249,35 @@ export class CanvasService {
         this.audit(scope, 'import_canvas_archive', canvas.id, canvas.version)
       }
       return { status: 201, body: { status: 'ok', canvases, report: parsed.report } }
+    })
+  }
+
+  async previewMedia(
+    route: CanvasRoute,
+    canvasId: string,
+    query: unknown,
+    range: string | undefined,
+  ): Promise<AccessResult> {
+    return this.withScope(route, 'preview_canvas_media', false, async (scope) => {
+      const input = this.parse(parseMediaPreviewQuery(query), scope, 'preview_canvas_media')
+      const store = await this.database.store()
+      return previewCanvasMedia({
+        open: () => store.open({ scope: canvasScopeOf(scope), projectId: canvasId }),
+        reauthorize: () =>
+          this.workbench.authorizeScope(
+            route.workspaceId,
+            route.workbench,
+            route.cookieHeader,
+            'preview_canvas_media',
+          ),
+        version: input.version,
+        nodeId: input.nodeId,
+        range,
+        scope,
+        assets: await this.assets.store(),
+        platform: this.platform(),
+        baseUrl: resolveApiConfig(process.env).platform.baseUrl,
+      })
     })
   }
 

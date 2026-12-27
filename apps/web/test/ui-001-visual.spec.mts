@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { startOnFreePort } from '../../../tools/dev/services-harness.mts'
 import { webDir, webEntry } from './support/identity-fixtures.mts'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
@@ -51,9 +51,24 @@ function scenario(page: string, pageLabel: string, state: string, combo: Combo):
   }
 }
 
+async function readyOverview(page: Page) {
+  await expect(page.getByTestId('workbench-page')).toBeVisible()
+  await expect(page.getByText('暂无画布', { exact: true })).toBeVisible()
+  const projects = page.getByTestId('project-list')
+  await expect(projects).toHaveCount(3)
+  for (const list of await projects.all()) {
+    await list.scrollIntoViewIfNeeded()
+    await expect(list.getByText('暂无成品图', { exact: true })).toBeVisible()
+    await expect(list.locator('time')).toHaveText('2026-12-24')
+  }
+  await page.evaluate(() => window.scrollTo(0, 0))
+}
+
 test.beforeAll(async () => {
   services = await startWebServices()
   data = await prepareWebPermissions(services.apiBase)
+  const ids = Object.values(data.projects).map(({ id }) => id)
+  assert.equal(await services.setProjectDates(ids, new Date('2026-12-24T00:00:00Z')), 6)
   const created = await permissionApiRequest(services.apiBase, '/v1/admin/users', {
     method: 'POST',
     admin: true,
@@ -133,13 +148,13 @@ test('UI-001 视觉基线：工作区总览、工作台详情、空状态与无�
   const firstOverview = scenario('overview', '工作区总览', 'multi', overviewCombos[0]!)
   await prepareBaselineView(page, firstOverview)
   await loginBrowserAccount(page, services.webBase, permissionEmails.multi)
-  await expect(page.getByTestId('workbench-page')).toBeVisible()
+  await readyOverview(page)
   await captureUi001Baseline(page, testInfo, firstOverview)
   for (const combo of overviewCombos.slice(1)) {
     const current = scenario('overview', '工作区总览', 'multi', combo)
     await prepareBaselineView(page, current)
     await page.goto(`${services.webBase}/workbench`, { waitUntil: 'networkidle' })
-    await expect(page.getByTestId('workbench-page')).toBeVisible()
+    await readyOverview(page)
     await captureUi001Baseline(page, testInfo, current)
   }
   const detailCombos = [...FULL, ...TABLET]
@@ -297,7 +312,7 @@ test('UI-001 视觉基线：离线提示与恢复提示', async ({ page }, testI
     if (index > 0) {
       await page.goto(`${services.webBase}/workbench`, { waitUntil: 'networkidle' })
     }
-    await expect(page.getByTestId('workbench-page')).toBeVisible()
+    await readyOverview(page)
     await expect(page.getByTestId('offline-banner')).toHaveCount(0)
     await page.context().setOffline(true)
     await expect(page.getByTestId('offline-banner')).toHaveAttribute('data-state', 'offline')

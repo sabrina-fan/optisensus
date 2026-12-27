@@ -1,3 +1,4 @@
+import { BundleDirectory } from './BundleDirectory.tsx'
 import { BundleDraft } from './BundleDraft.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { bundleClient, type BundleSummary, type BundleResource } from '../../../lib/bundles.ts'
@@ -90,13 +91,22 @@ function Content({ row, workspace }: { row: BundleResource; workspace: string })
       {row.kind === 'ic-directory' && <p>内部检索，仅列元数据。未载入模板代码、音效或字体文件。</p>}
       {docs &&
         Object.entries(docs).map(([title, content]) => (
-          <details key={title}>
-            <summary>{title}</summary>
-            <pre>{typeof content === 'string' ? content : JSON.stringify(content, null, 2)}</pre>
-          </details>
+          <Document key={row.id + title} row={row} title={title} content={content} />
         ))}
       <Materials row={row} workspace={workspace} />
     </>
+  )
+}
+
+function Document({ row, title, content }: { row: BundleResource; title: string; content: unknown }) {
+  if (row.source === 'ic' && row.kind === 'ic-directory' && (title === '社区模板' || title === '视频示例')) {
+    return <BundleDirectory title={title} content={content} version={row.version} />
+  }
+  return (
+    <details>
+      <summary>{title}</summary>
+      <pre>{typeof content === 'string' ? content : JSON.stringify(content, null, 2)}</pre>
+    </details>
   )
 }
 

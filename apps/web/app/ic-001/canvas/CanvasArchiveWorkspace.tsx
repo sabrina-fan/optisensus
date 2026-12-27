@@ -1,7 +1,9 @@
 'use client'
 
-import { AppShell } from '@optisensus/ui'
+import { AppShell, type ShellWorkspaceGroup } from '@optisensus/ui'
 import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
+import { WorkbenchShell } from '../../workbench/WorkbenchShell.tsx'
+import { workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import { useState } from 'react'
 import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
@@ -20,6 +22,7 @@ import styles from './CanvasArchive.module.css'
 export type CanvasArchiveWorkspaceProps = {
   workspaces: readonly CanvasWorkspaceOption[]
   workspaceId: string
+  navigation?: readonly ShellWorkspaceGroup[] | undefined
   canvasId?: string | undefined
   onWorkspaceChange: (workspaceId: string) => void
 }
@@ -91,24 +94,38 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
   const { workspaceId, controller } = props
   const [dirty, changed] = useState(false)
   const active = controller.collection.canvas
+  const content = (
+    <div
+      className={styles.page}
+      data-testid="canvas-archive-workbench"
+      data-workspace-id={workspaceId}
+      data-can-write={String(controller.canWrite)}
+    >
+      {active && (
+        <CanvasBoard
+          key={active.id + ':' + active.version}
+          canvas={active}
+          state={controller}
+          changed={changed}
+        />
+      )}
+      <CanvasLibrary {...props} dirty={dirty} />
+    </div>
+  )
+  if (props.navigation)
+    return (
+      <WorkbenchShell
+        navigation={props.navigation}
+        activeKey={workbenchNavigationKey(workspaceId, 'ic')}
+        mainClassName={styles.shell}
+        signOutConfirmation={dirty ? '画布有未保存的修改。放弃修改并退出登录？' : undefined}
+      >
+        {content}
+      </WorkbenchShell>
+    )
   return (
     <AppShell brand={WORKBENCH_BRAND} offlineCopy={SHELL_OFFLINE_COPY} mainClassName={styles.shell}>
-      <div
-        className={styles.page}
-        data-testid="canvas-archive-workbench"
-        data-workspace-id={workspaceId}
-        data-can-write={String(controller.canWrite)}
-      >
-        {active && (
-          <CanvasBoard
-            key={active.id + ':' + active.version}
-            canvas={active}
-            state={controller}
-            changed={changed}
-          />
-        )}
-        <CanvasLibrary {...props} dirty={dirty} />
-      </div>
+      {content}
     </AppShell>
   )
 }

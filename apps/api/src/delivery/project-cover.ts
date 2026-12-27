@@ -1,3 +1,4 @@
+import { matchesPreviewGrant } from '../asset-preview-grant.ts'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { manifestItemMatches } from '../delivery-grant-support.js'
 import type { DeliveryStore } from '../delivery-store-types.js'
@@ -74,29 +75,6 @@ function matchesManifest(manifest: ReturnType<typeof parseManifest>, item: Deliv
   )
 }
 
-function matchesGrant(grant: PlatformReadGrant, source: Source, baseUrl: string) {
-  return (
-    grant.method === 'GET' &&
-    grant.purpose === 'preview' &&
-    grant.versionId === source.versionId &&
-    allowedGrant(grant, baseUrl)
-  )
-}
-
-function allowedGrant(grant: PlatformReadGrant, baseUrl: string) {
-  const url = new URL(grant.url)
-  if (url.username || url.password || url.hash) return false
-  const base = new URL(baseUrl)
-  const local = base.hostname === '127.0.0.1' && url.hostname === base.hostname && url.protocol === 'http:'
-  if (url.origin === base.origin || local)
-    return url.pathname === '/v1/cos/grants/' + encodeURIComponent(grant.grantId)
-  return (
-    url.protocol === 'https:' &&
-    !url.port &&
-    /^[a-z0-9-]+-\d+\.cos\.[a-z0-9-]+\.myqcloud\.com$/u.test(url.hostname)
-  )
-}
-
 function validHeaders(response: Response, source: Source) {
   const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
   const length = response.headers.get('content-length')
@@ -158,7 +136,7 @@ export async function readCover(source: Source, reader: Reader): Promise<Result>
     if (until === undefined || !Number.isFinite(until)) return unavailable
     if (until <= Date.now()) return { state: 'expired' }
     const grant = await reader.platform.issueReadGrant(reader.caller, source.versionId, 'preview')
-    if (!matchesGrant(grant, source, reader.baseUrl)) return unavailable
+    if (!matchesPreviewGrant(grant, source.versionId, reader.baseUrl)) return unavailable
     const expiry = Math.min(until, Date.parse(grant.expiresAt))
     if (!(expiry > Date.now())) return { state: 'expired' }
     const bytes = await readImage(source, grant, reader.fetchImage)

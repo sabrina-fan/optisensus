@@ -23,6 +23,7 @@ export type WebPlatformSupport = {
 
 export type WebPlatformOptions = {
   readGrantScheme?: 'http' | 'https'
+  readThroughPlatform?: boolean
   modelUsage?: boolean
   holdsToModelSimulator?: boolean
 }
@@ -137,6 +138,7 @@ export async function startWebPlatformCombined(
     partSizeBytes: 4096,
     readGrantTtlSeconds: 2,
     readGrantScheme: options.readGrantScheme ?? 'http',
+    ...(options.readThroughPlatform ? { readGrantHost: () => new URL(url).host } : {}),
     cors: true,
   })
   const simulator = await startMp003Simulator()

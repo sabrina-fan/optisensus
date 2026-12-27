@@ -1,5 +1,18 @@
 import { connectGeneratedClient } from '../src/index.mts'
 
+export async function seedProjectDates(projectUrl: string, ids: string[], date: Date): Promise<number> {
+  const client = await connectGeneratedClient('business', projectUrl)
+  try {
+    const result = await client.project.updateMany({
+      where: { id: { in: ids } },
+      data: { createdAt: date, updatedAt: date },
+    })
+    return result.count
+  } finally {
+    await client.$disconnect()
+  }
+}
+
 export async function seedWorkspaceMembership(
   identityUrl: string,
   input: { id: string; workspaceId: string; userId: string; role: 'owner' | 'admin' | 'member' | 'viewer' },

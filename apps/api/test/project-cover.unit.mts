@@ -24,6 +24,7 @@ function read(
   body = bytes,
   version: Partial<typeof source & { retentionUntil: string; retentionClass: string; status: string }> = {},
   input = source,
+  baseUrl = 'https://storage.example.test',
 ) {
   const fetchImage = vi.fn(
     async () => new Response(new Uint8Array(body), { headers: { 'content-type': 'image/png' } }),
@@ -47,12 +48,25 @@ function read(
   }
   const result = readCover(input, {
     platform,
-    baseUrl: 'https://storage.example.test',
+    baseUrl,
     caller: { ownerNamespace: 'ns', actorId: 'a' },
     fetchImage,
   })
   return { fetchImage, result }
 }
+it('预览只读取已配置的中台路径，回环域名也要验证端口', async () => {
+  const host = 'http://127.0.0.1:4101'
+  const prefix = host + '/platform-api'
+  const cover = (origin: string) =>
+    read({ url: origin + '/v1/cos/grants/g?sig=synthetic' }, bytes, {}, source, prefix)
+  for (const origin of ['http://127.0.0.1:4102', host, host + '/wrong']) {
+    const { fetchImage, result } = cover(origin)
+    expect((await result).state).toBe('unavailable')
+    expect(fetchImage).not.toHaveBeenCalled()
+  }
+  expect((await cover(prefix).result).state).toBe('ready')
+})
+
 it('已授权原图只返回缩小后的作品封面和期限', async () => {
   const result = await read().result
   expect(result.state).toBe('ready')

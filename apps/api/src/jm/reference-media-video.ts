@@ -1,3 +1,5 @@
+import { sampleFaces } from './reference-media-faces.js'
+import { portraitRegion } from './reference-policy-crop-face.js'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -26,6 +28,7 @@ const PRODUCT_VIDEO_VERSION = 'video-crop-v1'
 type VideoDimensions = { width: number; height: number }
 
 type VideoRequest = {
+  autoPortrait?: boolean
   role: JmReferenceRole
   bytes: Buffer
   fileName: string
@@ -39,18 +42,12 @@ function videoOutputVersion(role: JmReferenceRole): string {
 
 function personVideoRegion(input: {
   role: JmReferenceRole
-  video: VideoDimensions | null
+  video: VideoDimensions
   crop: CropRegion | null
 }): CropRegion {
   const { video } = input
-  if (!video) invalid('人物参考视频缺少视频画面')
   const sourceWidth = video.width
   const sourceHeight = video.height
-  if (sourceWidth * sourceHeight < PERSON_MIN_VIDEO_PIXELS) {
-    invalid(
-      `人物参考视频分辨率过低（${sourceWidth}×${sourceHeight}），头部移动时无法清晰保留面貌，请更换更清晰的视频`,
-    )
-  }
   const cropResult = checkReferenceCrop({
     role: input.role,
     region: input.crop,
@@ -157,8 +154,18 @@ async function renderPersonVideo(input: {
 }): Promise<ProcessedReferenceMedia> {
   const { request, context } = input
   const probe = await probeOrFail(context.inputPath, context, '人物参考视频')
-  const region = personVideoRegion({ role: request.role, video: probe.video, crop: request.crop })
+  const video = probe.video
+  if (!video) invalid('人物参考视频缺少视频画面')
+  if (video.width * video.height < PERSON_MIN_VIDEO_PIXELS) {
+    invalid(
+      `人物参考视频分辨率过低（${video.width}×${video.height}），头部移动时无法清晰保留面貌，请更换更清晰的视频`,
+    )
+  }
   const trim = personTrimOf(probe.durationSeconds, request.trim)
+  const crop = request.autoPortrait
+    ? portraitRegion(await sampleFaces(context, video, trim, 'portrait'), video)
+    : request.crop
+  const region = personVideoRegion({ role: request.role, video, crop })
   const output = personOutputSize(region.width, region.height)
   const outputPath = join(context.workDir, 'output.mp4')
   await runFfmpeg(
@@ -172,7 +179,7 @@ async function renderPersonVideo(input: {
     width: output.width,
     height: output.height,
     audio: false,
-    version: videoOutputVersion('person'),
+    version: request.autoPortrait ? 'head-motion-face-v1' : videoOutputVersion('person'),
     crop: region,
     trim,
   })

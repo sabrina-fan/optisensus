@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { hasPythonWorkers } from './api-python-workers.mts'
 
 const root = process.cwd()
 const store = resolve(root, '.cache/releases/optisensus')
@@ -42,10 +43,7 @@ const artifacts: readonly Artifact[] = [
   {
     key: 'api',
     active: apiActive,
-    validate: (directory) =>
-      existsSync(resolve(directory, 'main.js')) &&
-      (!existsSync(resolve(directory, 'depth-video-work.js')) ||
-        existsSync(resolve(directory, 'depth-flow.py'))),
+    validate: (directory) => existsSync(resolve(directory, 'main.js')) && hasPythonWorkers(directory),
   },
   {
     key: 'web',

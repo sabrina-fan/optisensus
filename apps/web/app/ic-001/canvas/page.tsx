@@ -3,6 +3,7 @@ import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
 import { selectToolWorkspaces } from '../../../lib/ic-tool-workspaces.ts'
+import { buildShellNavigation } from '../../../lib/shell-navigation.ts'
 import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import type { WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { CanvasArchiveWorkbench, type CanvasWorkspaceOption } from './CanvasArchiveWorkbench.tsx'
@@ -117,6 +118,7 @@ function renderLibrary(
   return (
     <CanvasArchiveWorkbench
       key={JSON.stringify([workspaceId, canvasId])}
+      navigation={buildShellNavigation(entries)}
       workspaces={workspaces}
       canvasId={canvasId}
     />

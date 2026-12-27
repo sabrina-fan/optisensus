@@ -1,4 +1,5 @@
 import { resolveBusinessApiBase } from './api-base.ts'
+import { proxyCanvasPreview } from './canvas-archive-preview.ts'
 import { jsonError, sameOriginRequest } from './identity-proxy.ts'
 import { readBoundedResponseText, readBoundedStream, requestSignalWithTimeout } from './proxy-body.ts'
 import { resolveWebUploadLimits } from './upload-limits.ts'
@@ -55,18 +56,6 @@ function validFourthSegment(third: string, fourth: string): boolean {
   return fourth === 'archive' || fourth === 'document' || fourth === 'copy'
 }
 
-function validFrameSegments(decoded: readonly string[]): boolean {
-  const canvasId = decoded[2] ?? ''
-  return (
-    decoded.length === 5 &&
-    decoded[3] === 'media' &&
-    decoded[4] === 'frame' &&
-    canvasId !== 'archive' &&
-    canvasId !== 'import' &&
-    canvasId !== 'export'
-  )
-}
-
 const reservedCanvasIds = new Set(['archive', 'import', 'export'])
 const assistantListActions = new Set(['grants', 'run', 'changes', 'audit', 'history'])
 const assistantChangeVerbs = new Set(['confirm', 'undo', 'reject'])
@@ -98,9 +87,16 @@ function validAssistantSegments(decoded: readonly string[]): boolean {
   return matcher ? matcher(decoded) : false
 }
 
+function validMediaSegments(decoded: readonly string[]): boolean {
+  if (decoded[3] !== 'media' || reservedCanvasIds.has(decoded[2] ?? '')) return false
+  if (decoded[4] === 'frame') return true
+  if (decoded[4] !== 'preview') return false
+  return [decoded[0], decoded[2]].every((id) => /^[A-Za-z0-9._:-]+$/u.test(id ?? ''))
+}
+
 function validStandardSegments(decoded: readonly string[]): boolean {
   if (decoded.length > 5) return false
-  if (decoded.length === 5) return validFrameSegments(decoded)
+  if (decoded.length === 5) return validMediaSegments(decoded)
   if (decoded.length === 3) return decoded[2] !== 'archive'
   if (decoded.length === 4) return validFourthSegment(decoded[2] ?? '', decoded[3] ?? '')
   return true
@@ -282,16 +278,26 @@ function isArchiveExport(method: string, segments: readonly string[]): boolean {
   )
 }
 
+function isPreview(segments: readonly string[]) {
+  return segments[3] === 'media' && segments[4] === 'preview'
+}
+
+function allowedMethodsFor(segments: readonly string[] | undefined): readonly string[] {
+  return segments && isPreview(segments) ? ['GET'] : ALLOWED_METHODS
+}
+
 function guardCanvasRequest(
   request: Request,
   url: URL,
   method: string,
 ): { ok: true; segments: string[] } | { ok: false; response: Response } {
-  if (!(ALLOWED_METHODS as readonly string[]).includes(method)) {
+  const segments = parseCanvasSegments(url.pathname)
+  const methods = allowedMethodsFor(segments)
+  if (!methods.includes(method)) {
     return {
       ok: false,
       response: jsonError(405, safeCode('METHOD_NOT_ALLOWED'), '请求方法不受支持', {
-        Allow: ALLOWED_METHODS.join(', '),
+        Allow: methods.join(', '),
       }),
     }
   }
@@ -301,7 +307,6 @@ function guardCanvasRequest(
       response: jsonError(403, safeCode('ORIGIN_FORBIDDEN'), '请求来源不受信任'),
     }
   }
-  const segments = parseCanvasSegments(url.pathname)
   if (segments === undefined) {
     return {
       ok: false,
@@ -364,6 +369,9 @@ export async function proxyCanvasArchiveToBusinessApi(request: Request): Promise
   if (!guard.ok) return guard.response
   const baseUrl = resolveBusinessApiBase()
   if (!baseUrl) return upstreamUnavailable()
+  if (isPreview(guard.segments)) {
+    return proxyCanvasPreview(request, baseUrl + upstreamPathOf(guard.segments))
+  }
   const bodyResult = await readRequestBody(request, method)
   if (!bodyResult.ok) return bodyResult.response
   const upstream = await forwardCanvasRequest({
