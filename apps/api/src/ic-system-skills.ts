@@ -28,6 +28,15 @@ function attachment(value: unknown): Attachment {
   return { path, content }
 }
 
+function skillAttachments(files: unknown[], instruction: string): Attachment[] {
+  const attachments = files.map(attachment)
+  const names = attachments.map((file) => file.path)
+  const references = instruction.split(/[^a-zA-Z0-9_.%:/\\-]+/u)
+  if (new Set(names).size !== names.length || names.some((name) => !references.includes(name)))
+    return invalid()
+  return attachments
+}
+
 function parseSkill(value: unknown): SystemSkill {
   if (!isRecord(value) || Object.keys(value).length !== 4) return invalid()
   const { id, enabled, instruction, files } = value
@@ -40,12 +49,7 @@ function parseSkill(value: unknown): SystemSkill {
     files.length > 8
   )
     return invalid()
-  const attachments = files.map(attachment)
-  const names = attachments.map((file) => file.path)
-  const references = instruction.split(/[^a-zA-Z0-9_.%:/\\-]+/u)
-  if (new Set(names).size !== names.length || names.some((name) => !references.includes(name)))
-    return invalid()
-  return { id, enabled, instruction, files: attachments }
+  return { id, enabled, instruction, files: skillAttachments(files, instruction) }
 }
 
 function parse(value: string): unknown {

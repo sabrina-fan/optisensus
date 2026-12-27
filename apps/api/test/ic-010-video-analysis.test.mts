@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { inspection } from './hypit-sample-fixture.mts'
+import {
+  name,
+  confirm,
+  mediaSource,
+  visionProfile,
+  type Fixture,
+} from './support/ic-010-video-analysis-fixture.mts'
 const { mediaRequest } = (await import(
   new URL('../dist/canvas-assistant/media-history.js', import.meta.url).href
 )) as typeof import('../src/canvas-assistant/media-history.js')
@@ -25,7 +32,6 @@ const { isRecord } = (await import(
   new URL('../dist/mp-005-contract-base.js', import.meta.url).href
 )) as typeof import('../src/mp-005-contract-base.js')
 
-const name = 'analyze_video'
 const args = { nodeId: 'clip', question: '字幕有何变化？', startMs: 0, endMs: 2000, detailed: true }
 function proposal(input: Record<string, unknown>, ids = ['clip']) {
   return mediaProposal(
@@ -63,57 +69,6 @@ test('IC-010 视频问题只可单独授予媒体会话，提案须确认且拒�
     assert.throws(() => proposal({ ...args, ...extra }))
 })
 
-const confirm = {
-  turnKey: 'video-test',
-  projectId: 'project',
-  expectedVersion: 1,
-  profileKey: 'vision',
-  visionModel: { modelId: 'fixture', configVersion: 4 },
-}
-type Fixture = ReturnType<typeof inspection>['input']
-function mediaSource(input: Fixture) {
-  const scope = { userId: 'actor', ownerNamespace: 'ns_test', workspaceId: 'ws', workbench: 'ic' as const }
-  const grant = { id: 'video-grant', status: 'active', allowedTools: [name], allowedNodeIds: ['clip'] }
-  const canvas = {
-    id: 'canvas',
-    version: 1,
-    document: {
-      nodes: [
-        {
-          id: 'clip',
-          type: 'video',
-          metadata: {
-            storageKey: 'video',
-            status: 'success',
-            assetReference: { assetId: 'a', versionId: 'source' },
-          },
-        },
-      ],
-      media: [{ storageKey: 'video', mimeType: 'video/mp4', sha256: input.source.sha256, bytes: 123 }],
-    },
-  }
-  const source = { status: 'active', id: 'a', projectId: 'project' }
-  const assetStore = {
-    assetById: () => source,
-    referenceFor: () => null,
-    versionLinksForAsset: () => [
-      { platformVersionId: 'source', sha256: input.source.sha256, byteSize: 123, contentType: 'video/mp4' },
-    ],
-  }
-
-  return { scope, grant, canvas, source, assetStore }
-}
-function visionProfile() {
-  return {
-    ...confirm.visionModel,
-    profileKey: 'vision',
-    purpose: 'text.generate',
-    available: true,
-    provider: 'synthetic',
-    authorization: { state: 'active', authorized: true, expiresAt: null },
-    capabilities: ['text.generate', 'vision.analyze'],
-  }
-}
 function assistantStore(
   fixture: ReturnType<typeof mediaSource>,
   question: typeof args,

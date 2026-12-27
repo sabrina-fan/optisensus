@@ -1,9 +1,51 @@
 import { configureWebModelBudget } from './support/model-budget-web-api.mts'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startAssistantWebServices } from './support/ic-010-assistant-services.mts'
 import { loginAssistantOwner, openAssistantLab } from './support/ic-010-assistant-web-flow.mts'
 import { seedLProfile } from '../../api/test/support/mp-005-l-fixtures.mts'
+
+async function verifySkillSettings(page: Page) {
+  await page.getByText('系统技能与附件', { exact: true }).click({ timeout: 10000 })
+  const field = page.getByLabel('系统技能配置')
+  await expect(field).toHaveValue('')
+  await field.fill(
+    JSON.stringify(
+      [
+        {
+          id: 'story',
+          enabled: true,
+          instruction: '参考 notes.md',
+          files: [{ path: 'notes.md', content: '合成资料' }],
+        },
+      ],
+      null,
+      2,
+    ),
+  )
+  await page.getByRole('button', { name: '保存系统提示词' }).click()
+  await expect(page.getByText('系统提示词已保存')).toBeVisible()
+  await page.reload()
+  await page.getByText('系统技能与附件', { exact: true }).click()
+  await expect(field).toHaveValue(/notes.md/)
+  const panel = page.getByRole('region', { name: '无限画布系统提示词' })
+  await panel.getByLabel('文本与问答').fill('合成普通正文')
+  const saved = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/system-prompts'))
+  await page.getByRole('button', { name: '保存系统提示词' }).click()
+  expect((await saved).postDataJSON()).toEqual({
+    image: '',
+    video: '',
+    text: '合成普通正文',
+    workflow: '',
+    workflowAgent: '',
+  })
+  await expect(page.getByText('系统提示词已保存')).toBeVisible()
+  await page.reload()
+  await page.getByText('系统技能与附件', { exact: true }).click()
+  await expect(panel.getByLabel('文本与问答')).toHaveValue('合成普通正文')
+  await expect(field).toHaveValue(/notes.md/)
+  await panel.screenshot({ path: '../../.cache/skills-v2.png' })
+}
 
 test('IC-010 管理员配置合成系统技能，助手需主动选择并仅本轮使用', async ({ page }) => {
   const services = await startAssistantWebServices()
@@ -28,45 +70,7 @@ test('IC-010 管理员配置合成系统技能，助手需主动选择并仅本�
     await page.goto(
       services.webBase + '/workbench/settings/models?workspaceId=' + services.workspaceId + '&workbench=ic',
     )
-    await page.getByText('系统技能与附件', { exact: true }).click({ timeout: 10000 })
-    const field = page.getByLabel('系统技能配置')
-    await expect(field).toHaveValue('')
-    await field.fill(
-      JSON.stringify(
-        [
-          {
-            id: 'story',
-            enabled: true,
-            instruction: '参考 notes.md',
-            files: [{ path: 'notes.md', content: '合成资料' }],
-          },
-        ],
-        null,
-        2,
-      ),
-    )
-    await page.getByRole('button', { name: '保存系统提示词' }).click()
-    await expect(page.getByText('系统提示词已保存')).toBeVisible()
-    await page.reload()
-    await page.getByText('系统技能与附件', { exact: true }).click()
-    await expect(field).toHaveValue(/notes.md/)
-    const panel = page.getByRole('region', { name: '无限画布系统提示词' })
-    await panel.getByLabel('文本与问答').fill('合成普通正文')
-    const saved = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/system-prompts'))
-    await page.getByRole('button', { name: '保存系统提示词' }).click()
-    expect((await saved).postDataJSON()).toEqual({
-      image: '',
-      video: '',
-      text: '合成普通正文',
-      workflow: '',
-      workflowAgent: '',
-    })
-    await expect(page.getByText('系统提示词已保存')).toBeVisible()
-    await page.reload()
-    await page.getByText('系统技能与附件', { exact: true }).click()
-    await expect(panel.getByLabel('文本与问答')).toHaveValue('合成普通正文')
-    await expect(field).toHaveValue(/notes.md/)
-    await panel.screenshot({ path: '../../.cache/skills-v2.png' })
+    await verifySkillSettings(page)
     await openAssistantLab(page, services)
     await page.getByTestId('canvas-create').click()
     await page.getByTestId('model-profile-select').selectOption('canvas-summary')

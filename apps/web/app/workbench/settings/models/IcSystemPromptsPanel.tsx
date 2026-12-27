@@ -67,8 +67,47 @@ function useIcSystemPrompts(base: string) {
   return { draft, error, saving, saved, save, change }
 }
 
+function SystemSkillEditor({ state }: { state: ReturnType<typeof useIcSystemPrompts> }) {
+  const { draft, change, saving, save, saved } = state
+  if (!draft) return null
+  return (
+    <>
+      <details>
+        <summary>系统技能与附件</summary>
+        <p className={styles.hint}>
+          填写 JSON 数组，留空清除。每项包含 id（小写字母开头）、enabled（true 或
+          false）、instruction（正文）和 files（附件数组）。附件包含 path 和 content，仅支持正文中点名的 .md
+          或 .txt 文件名，内容直接填纯文本。请勿填写私人资料。
+        </p>
+        <label className={styles.field}>
+          系统技能配置
+          <textarea
+            className={styles.textarea}
+            rows={9}
+            spellCheck={false}
+            value={draft.systemSkills ?? ''}
+            readOnly={saving}
+            onChange={(event) => change('systemSkills', event.target.value)}
+          />
+        </label>
+      </details>
+      <div className={styles.actions}>
+        <button className={styles.primaryButton} type="button" disabled={saving} onClick={() => void save()}>
+          {saving ? '保存中…' : '保存系统提示词'}
+        </button>
+        {saved ? (
+          <span className={styles.okBadge} role="status">
+            系统提示词已保存
+          </span>
+        ) : null}
+      </div>
+    </>
+  )
+}
+
 export function IcSystemPromptsPanel({ base, canManage }: { base: string; canManage: boolean }) {
-  const { draft, error, saving, saved, save, change } = useIcSystemPrompts(base)
+  const state = useIcSystemPrompts(base)
+  const { draft, error, saving, change } = state
   return (
     <section className={styles.section} aria-label="无限画布系统提示词">
       <div className={styles.sectionHead}>
@@ -98,44 +137,7 @@ export function IcSystemPromptsPanel({ base, canManage }: { base: string; canMan
           ))}
         </div>
       ) : null}
-      {canManage && draft && (
-        <details>
-          <summary>系统技能与附件</summary>
-          <p className={styles.hint}>
-            填写 JSON 数组，留空清除。每项包含 id（小写字母开头）、enabled（true 或
-            false）、instruction（正文）和 files（附件数组）。附件包含 path 和 content，仅支持正文中点名的 .md
-            或 .txt 文件名，内容直接填纯文本。请勿填写私人资料。
-          </p>
-          <label className={styles.field}>
-            系统技能配置
-            <textarea
-              className={styles.textarea}
-              rows={9}
-              spellCheck={false}
-              value={draft.systemSkills ?? ''}
-              readOnly={saving}
-              onChange={(event) => change('systemSkills', event.target.value)}
-            />
-          </label>
-        </details>
-      )}
-      {canManage && draft ? (
-        <div className={styles.actions}>
-          <button
-            className={styles.primaryButton}
-            type="button"
-            disabled={saving}
-            onClick={() => void save()}
-          >
-            {saving ? '保存中…' : '保存系统提示词'}
-          </button>
-          {saved ? (
-            <span className={styles.okBadge} role="status">
-              系统提示词已保存
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+      {canManage ? <SystemSkillEditor state={state} /> : null}
     </section>
   )
 }

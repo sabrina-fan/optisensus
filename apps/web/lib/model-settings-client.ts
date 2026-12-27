@@ -158,6 +158,10 @@ function parseIcSystemPrompts(payload: unknown): IcSystemPrompts | undefined {
   const envelope = asRecord(payload)
   const prompts = asRecord(envelope?.systemPrompts)
   if (envelope?.status !== 'ok' || !prompts) return undefined
+  return parsePromptFields(prompts)
+}
+
+function parsePromptFields(prompts: Record<string, unknown>): IcSystemPrompts | undefined {
   const { image, video, text, workflow, workflowAgent } = prompts
   if (
     typeof image !== 'string' ||
