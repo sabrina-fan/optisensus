@@ -1,3 +1,4 @@
+import { HypitBuild } from './HypitBuild.tsx'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { MediaResult } from './MediaResult.tsx'
 import { MediaApproval } from './MediaApproval.tsx'
@@ -15,8 +16,15 @@ function inspection(turn: MediaTurn | undefined) {
   if (args?.action === 'cut' || args?.action === 'tiles') return args
   return undefined
 }
+function unsafeCheck(turn?: MediaTurn) {
+  return (
+    turn?.tool?.name === 'hypit_build_svml' &&
+    asRecord(asRecord(turn.tool.result)?.arguments)?.checkOnly !== true
+  )
+}
 function approval({ scope, chat }: Props) {
   const args = inspection(chat.last)
+  if (unsafeCheck(chat.last)) return <p role="alert">只允许校验工程。</p>
   if (args) return <HypitApproval state={chat} args={args} scope={scope} />
   const name = chat.last?.tool?.name ?? ''
   if (hypitPermission(name) || !scope.grant.allowedTools.includes(name))
@@ -33,6 +41,7 @@ function approval({ scope, chat }: Props) {
 }
 export function MediaTurns(props: HypitScope & Pick<Props, 'chat'>) {
   const { chat, ...scope } = props
+  const checked = chat.cursor?.checked
   const turns = chat.history?.turns ?? []
   return (
     <>
@@ -53,6 +62,9 @@ export function MediaTurns(props: HypitScope & Pick<Props, 'chat'>) {
         )
       })}
       {chat.pending ? <div key={chat.cursor?.key}>{approval({ chat, scope })}</div> : null}
+      {scope.canWrite && scope.grant.allowedTools.includes('hypit_build_svml') && (
+        <HypitBuild key={checked?.turnKey ?? 'history'} scope={scope} checked={checked} />
+      )}
     </>
   )
 }

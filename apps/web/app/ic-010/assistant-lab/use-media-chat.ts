@@ -1,3 +1,4 @@
+import { checkedSource, type Checked } from './hypit-check.ts'
 import { useCallback, useEffect, useState, useRef } from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
@@ -25,6 +26,7 @@ type Props = {
 }
 type Cursor = {
   key: string
+  checked?: Checked | undefined
   decision?: Decision | undefined
   previousTurnKey?: string | undefined
   submitting?: boolean
@@ -109,7 +111,8 @@ function useReceipt(input: Props) {
         return
       }
       const pending = awaiting(data)
-      remember(pending ? { key: pointer.key, decision: pointer.decision } : { key: pointer.key })
+      const checked = checkedSource(pointer.key, pointer.decision?.body ?? pointer.checked, data.turns.at(-1))
+      remember(pending ? { key: pointer.key, decision: pointer.decision } : { key: pointer.key, checked })
       setHistory(data)
       setError('')
     },

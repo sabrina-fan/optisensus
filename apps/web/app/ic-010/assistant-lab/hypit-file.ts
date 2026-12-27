@@ -26,7 +26,7 @@ async function request(path: string, body: string, signal: AbortSignal) {
   await res.body?.cancel()
   throw Error(String(res.status))
 }
-async function verify(res: Response, size: number, sha: unknown) {
+export async function verify(res: Response, size: number, sha: unknown) {
   const binary = await readBoundedStream(res.body, size)
   if (!binary.ok || binary.bytes.length !== size) throw Error()
   const bytes = new Uint8Array(binary.bytes)

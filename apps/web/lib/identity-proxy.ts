@@ -33,7 +33,14 @@ function isHypitAnalysisPath(pathname: string): boolean {
   return /\/workbenches\/[^/]+\/projects\/[^/]+\/hypit\/analyze$/u.test(pathname)
 }
 
-function isHypitMediaPath(pathname: string): boolean {
+function isHypitMediaPath(pathname: string, method: string): boolean {
+  if (
+    method === 'POST' &&
+    /^\/api\/workbench\/workspaces\/[^/]+\/workbenches\/ic\/projects\/[^/]+\/hypit\/builds\/prepare$/u.test(
+      pathname,
+    )
+  )
+    return true
   return /\/workbenches\/[^/]+\/projects\/[^/]+\/hypit\/(?:import|canvas)$/u.test(pathname)
 }
 
@@ -345,7 +352,7 @@ export function upstreamTimeoutMs(kind: ProxyKind, pathname: string, method = 'G
   }
   if (isBookStudioPath(pathname)) return BOOK_STUDIO_TIMEOUT_MS
   if (isHypitAnalysisPath(pathname)) return HYPIT_ANALYSIS_TIMEOUT_MS
-  if (isHypitMediaPath(pathname)) return HYPIT_MEDIA_TIMEOUT_MS
+  if (isHypitMediaPath(pathname, method)) return HYPIT_MEDIA_TIMEOUT_MS
   return UPSTREAM_TIMEOUT_MS
 }
 
