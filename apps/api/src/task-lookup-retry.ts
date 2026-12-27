@@ -121,7 +121,9 @@ function reviewEventPayload(
 }
 
 export async function recordLookupFailure(input: LookupFailureInput): Promise<void> {
-  const { runtime, task, now } = input
+  const { runtime, task } = input
+  // 两种查单都在请求前取得 input.now。失败后再计退避，时钟回拨时保留调用方时间下界。
+  const now = new Date(Math.max(input.now.getTime(), Date.now()))
   const plan = planLookupFailure(task, input, now)
   await runtime.store.transaction(async (tx) => {
     const claimed = await tx.claimTask(
