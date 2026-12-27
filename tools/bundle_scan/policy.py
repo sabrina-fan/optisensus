@@ -36,7 +36,10 @@ SESSION = terms(
 )
 SECRET = re.compile(
     r"(?<![a-z0-9])(?:api[-_ ]?key|access[-_ ]?(?:token|key(?:id|secret)?)|refresh[-_ ]?token|"
-    r"session[-_ ]?(?:token|id|key)|password|passwd|authorization|cookie[s]?|auth[-_ ]?token|"
+    r"session[-_ ]?(?:token|id|key)|"
+    # A form-control list describes the UI. Keys, assignments and other matches still block.
+    r"password(?![ \t]+(?:field|input|textbox),[ \t]+(?:and|or)\b)|"
+    r"passwd|authorization|cookie[s]?|auth[-_ ]?token|"
     r"secret[-_ ]?key|client[-_ ]?secret|private[-_ ]?key|credential[s]?)(?![a-z0-9])|"
     r"(?<![a-z0-9])(?:token|session|secret)(?=[\x22']?\s*[:=]|$)|"
     r"\bbearer\s+\S+|-----begin [^\r\n]{0,40}private key|\b(?:sk-|gh[pousr]_|akia)[a-z0-9_-]{8,}|"

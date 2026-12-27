@@ -67,6 +67,30 @@ class BundleTest(unittest.TestCase):
             self.assertNotIn(text, str(result))
         self.assertEqual({p.name for p in self.path.parent.iterdir()}, {self.path.name, self.report.name})
 
+    def test_control_description_does_not_hide_an_entire_style_catalog(self) -> None:
+        catalog = "CY-Studio/skills/talking-head-shotcraft/assets/style-library/catalog.json"
+        note = "Sign up with an email field, password field, and submit button."
+        safe = json.dumps({"entries": [{"note": note}]}).encode()
+        self.pin(archive((catalog, safe)), "cy")
+        with scan("cy", self.path) as bundle:
+            self.assertEqual(bundle.members[0].category, "review")
+            self.assertEqual(bundle.members[0].reasons, ("cy_style",))
+            self.assertEqual(bundle.read((catalog,)), safe)
+        for extra in (
+            {"password": "synthetic"},
+            {"password field": "synthetic"},
+            {"note": note + " password=synthetic"},
+            {"note": "Password field: synthetic"},
+            {"note": "password synthetic"},
+            {"auth": {"session_token": "synthetic"}},
+        ):
+            unsafe = json.dumps({"entries": [{"note": note}, extra]}).encode()
+            self.pin(archive((catalog, unsafe)), "cy")
+            with self.subTest(extra=extra), scan("cy", self.path) as bundle:
+                self.assertEqual(bundle.members[0].category, "excluded")
+                with self.assertRaises(ScanError):
+                    bundle.read((catalog,))
+
     def test_change_even_same_size_and_replacement(self) -> None:
         data = archive(("x.txt", b"yes"))
         self.pin(data)
