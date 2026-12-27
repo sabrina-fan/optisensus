@@ -1,0 +1,170 @@
+/*
+ * Optisensus 画布首稿设计令牌。
+ * 颜色沿用主原型实际生效的暖色浅深双主题与 Resurrect 64 分类色，
+ * 变量命名参照 packages/ui/src/tokens.css。
+ */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --os-font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', sans-serif;
+  --os-font-serif:
+    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC',
+    Georgia, serif;
+  --os-font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  --os-radius-xs: 6px;
+  --os-radius-sm: 8px;
+  --os-radius-md: 10px;
+  --os-radius-lg: 14px;
+  --os-radius-xl: 18px;
+  --os-radius-pill: 999px;
+
+  --os-control-height: 32px;
+  --os-topbar-height: 52px;
+  --os-commandbar-height: 46px;
+  --os-panel-width: 288px;
+  --os-inspector-width: 336px;
+
+  /* 主原型：body.light */
+  --os-color-bg: #f4eee4;
+  --os-color-surface: #fffbf4;
+  --os-color-surface-raised: #fffdf9;
+  --os-color-surface-muted: #efe6db;
+  --os-color-topbar: #faf5ec;
+  --os-color-text: #352a20;
+  --os-color-text-muted: #73634f;
+  --os-color-text-subtle: #6e5e4b;
+  --os-color-border: #e0d4c1;
+  --os-color-border-strong: #c5b298;
+  --os-color-accent: #895321;
+  --os-color-accent-hover: #6f431a;
+  --os-color-on-accent: #fffbf4;
+  --os-color-accent-soft: #f1e3d0;
+  --os-color-accent-soft-text: #6b4019;
+  --os-color-focus: #895321;
+  --os-color-success: #1f6b47;
+  --os-color-success-bg: #e4f2e8;
+  --os-color-success-border: #b9d9c3;
+  --os-color-warning: #7a4e00;
+  --os-color-warning-bg: #fff3d9;
+  --os-color-warning-border: #eed49a;
+  --os-color-danger: #a3301e;
+  --os-color-danger-bg: #fbe8e2;
+  --os-color-danger-border: #efc0b4;
+  --os-color-info: #345a94;
+  --os-color-info-bg: #e9eff9;
+  --os-color-info-border: #c3d3ec;
+  --os-color-scrim: rgba(37, 25, 14, 0.38);
+
+  --os-color-tooltip-bg: #352a20;
+  --os-color-tooltip-text: #fffbf4;
+  --os-color-canvas-dot: #d3c4ae;
+  --os-color-wire-dim: rgba(53, 42, 32, 0.12);
+
+  --os-shadow-node: 0 1px 2px rgba(53, 42, 32, 0.06), 0 10px 24px -14px rgba(53, 42, 32, 0.3);
+  --os-shadow-node-hover: 0 2px 4px rgba(53, 42, 32, 0.07), 0 18px 34px -16px rgba(53, 42, 32, 0.36);
+  --os-shadow-node-selected: 0 2px 6px rgba(53, 42, 32, 0.08), 0 22px 44px -18px rgba(53, 42, 32, 0.4);
+  --os-shadow-panel: 0 2px 6px rgba(53, 42, 32, 0.05), 0 24px 56px -22px rgba(53, 42, 32, 0.34);
+  --os-shadow-panel-sm: 0 1px 2px rgba(53, 42, 32, 0.06), 0 10px 26px -14px rgba(53, 42, 32, 0.28);
+  --os-shadow-popover: 0 4px 10px rgba(53, 42, 32, 0.08), 0 22px 48px -18px rgba(53, 42, 32, 0.38);
+  --os-shadow-accent: 0 6px 16px -6px rgba(137, 83, 33, 0.5);
+
+  /* 分类色（主原型 light 实际生效值）与派生可读色 */
+  --tone-text: #f79617;
+  --tone-text-ink: #985d11;
+  --tone-text-on: #1d150d;
+  --tone-image: #ea4f36;
+  --tone-image-ink: #b9412b;
+  --tone-image-on: #1d150d;
+  --tone-video: #c32454;
+  --tone-video-ink: #c32454;
+  --tone-video-on: #ffffff;
+  --tone-audio: #0b8a8f;
+  --tone-audio-ink: #0e777a;
+  --tone-audio-on: #17110b;
+  --tone-edit: #4d65b4;
+  --tone-edit-ink: #4d65b4;
+  --tone-edit-on: #ffffff;
+  --tone-out: #239063;
+  --tone-out-ink: #227751;
+  --tone-out-on: #17110b;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* 主原型：body.dark */
+  --os-color-bg: #191511;
+  --os-color-surface: #26211b;
+  --os-color-surface-raised: #2d2720;
+  --os-color-surface-muted: #342d26;
+  --os-color-topbar: #1e1914;
+  --os-color-text: #f9eedc;
+  --os-color-text-muted: #c0af9b;
+  --os-color-text-subtle: #a4937d;
+  --os-color-border: #433a31;
+  --os-color-border-strong: #615246;
+  --os-color-accent: #e7c18a;
+  --os-color-accent-hover: #f1d2a4;
+  --os-color-on-accent: #241a10;
+  --os-color-accent-soft: #3b3023;
+  --os-color-accent-soft-text: #f1d6ad;
+  --os-color-focus: #e7c18a;
+  --os-color-success: #7ee2bd;
+  --os-color-success-bg: #123a2e;
+  --os-color-success-border: #245c4b;
+  --os-color-warning: #ffd58a;
+  --os-color-warning-bg: #3a2c0f;
+  --os-color-warning-border: #6a531f;
+  --os-color-danger: #ffb4a9;
+  --os-color-danger-bg: #3e1c17;
+  --os-color-danger-border: #74322a;
+  --os-color-info: #bcd2ff;
+  --os-color-info-bg: #1b2c4a;
+  --os-color-info-border: #33497a;
+  --os-color-scrim: rgba(8, 5, 3, 0.62);
+
+  --os-color-tooltip-bg: #f9eedc;
+  --os-color-tooltip-text: #241a10;
+  --os-color-canvas-dot: #3a3128;
+  --os-color-wire-dim: rgba(249, 238, 220, 0.1);
+
+  --os-shadow-node: 0 1px 2px rgba(0, 0, 0, 0.34), 0 12px 28px -14px rgba(0, 0, 0, 0.62);
+  --os-shadow-node-hover: 0 2px 4px rgba(0, 0, 0, 0.4), 0 20px 38px -16px rgba(0, 0, 0, 0.68);
+  --os-shadow-node-selected: 0 2px 6px rgba(0, 0, 0, 0.45), 0 24px 48px -18px rgba(0, 0, 0, 0.74);
+  --os-shadow-panel: 0 2px 8px rgba(0, 0, 0, 0.3), 0 28px 64px -22px rgba(0, 0, 0, 0.7);
+  --os-shadow-panel-sm: 0 1px 2px rgba(0, 0, 0, 0.32), 0 12px 28px -14px rgba(0, 0, 0, 0.62);
+  --os-shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.42), 0 26px 54px -18px rgba(0, 0, 0, 0.76);
+  --os-shadow-accent: 0 6px 18px -6px rgba(231, 193, 138, 0.35);
+
+  /* 分类色（主原型 dark 实际生效值） */
+  --tone-text: #f9c22b;
+  --tone-text-ink: #f9c22b;
+  --tone-text-on: #191511;
+  --tone-image: #fb6b1d;
+  --tone-image-ink: #fb6b1d;
+  --tone-image-on: #191511;
+  --tone-video: #f04f78;
+  --tone-video-ink: #f04f78;
+  --tone-video-on: #191511;
+  --tone-audio: #30e1b9;
+  --tone-audio-ink: #30e1b9;
+  --tone-audio-on: #191511;
+  --tone-edit: #a884f3;
+  --tone-edit-ink: #a884f3;
+  --tone-edit-on: #191511;
+  --tone-out: #91db69;
+  --tone-out-ink: #91db69;
+  --tone-out-on: #191511;
+}
+
+:root {
+  --os-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --os-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --os-dur-1: 130ms;
+  --os-dur-2: 220ms;
+  --os-dur-3: 320ms;
+}
