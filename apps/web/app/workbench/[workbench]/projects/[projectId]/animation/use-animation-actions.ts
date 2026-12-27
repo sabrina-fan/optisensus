@@ -209,24 +209,7 @@ export function useAnimationRefresh(
     } finally {
       inFlight.current = false
     }
-  }, [
-    base,
-    templatesBase,
-    assetsBase,
-    selectedId,
-    docs.setBusy,
-    docs.setError,
-    docs.setNotice,
-    docs.setRecipes,
-    docs.setTemplates,
-    docs.setAssets,
-    docs.setSnapshots,
-    docs.setLoadError,
-    docs.setSelectedId,
-    docs.setDetail,
-    docs.loadDetail,
-    reset,
-  ])
+  }, [base, templatesBase, assetsBase, selectedId, docs, reset])
 }
 
 export function useConsistencyRunner(
