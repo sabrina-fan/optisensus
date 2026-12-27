@@ -1,8 +1,8 @@
+import { contentTypeForFormat, mediaOutputErrors, type MediaOutputFormatV3 } from './mp-003-output-v3.ts'
 import {
   hasExactKeys,
   intInRange,
   isRecord,
-  matchesSha,
   nonEmpty,
   validContext,
   validReadGrantSource,
@@ -16,8 +16,14 @@ import {
   validateFrameSampleMediaOutputForRequestV31,
 } from './mp-003-validation-v31.ts'
 
-const V3_SUPPORTED_CONTRACT_VERSIONS = ['0.3.0', '0.3.1'] as const
-const MEDIA_V3_OPERATIONS = ['media.audio-extract', 'media.crop', 'media.transcode', 'media.concat'] as const
+const V3_SUPPORTED_CONTRACT_VERSIONS = ['0.3.0', '0.3.1', '0.3.2'] as const
+const MEDIA_V3_OPERATIONS = [
+  'media.audio-extract',
+  'media.crop',
+  'media.transcode',
+  'media.concat',
+  'media.trim',
+] as const
 const MEDIA_V3_CONTENT_TYPES = ['video/mp4', 'audio/mp4', 'audio/wav'] as const
 const V3_JOB_KEYS = [
   'contractVersion',
@@ -30,21 +36,8 @@ const V3_JOB_KEYS = [
 ]
 const V3_READ_GRANT_KEYS = ['role', 'url', 'expiresAt', 'sha256', 'byteSize', 'objectVersion']
 const V3_WRITE_GRANT_KEYS = ['url', 'expiresAt', 'maxBytes', 'contentType']
-const MEDIA_OUTPUT_COMMON_KEYS = [
-  'byteSize',
-  'sha256',
-  'contentType',
-  'objectVersion',
-  'sourceObjectVersions',
-  'format',
-  'durationPts',
-  'timeBaseNumerator',
-  'timeBaseDenominator',
-]
-
 type MediaV3Operation = (typeof MEDIA_V3_OPERATIONS)[number]
 type MediaV3ContentType = (typeof MEDIA_V3_CONTENT_TYPES)[number]
-type MediaOutputFormatV3 = 'mp4' | 'm4a' | 'wav'
 
 function isSupportedV3ContractVersion(value: unknown): boolean {
   return typeof value === 'string' && (V3_SUPPORTED_CONTRACT_VERSIONS as readonly string[]).includes(value)
@@ -224,11 +217,19 @@ function checkV3ConcatOutput(output: Row, errors: string[]): void {
   errors.push('unsupported_concat_mode')
 }
 
+function checkTrimOutput(output: Row, errors: string[]): void {
+  if (!hasExactKeys(output, ['format', 'startMs', 'endMs'])) errors.push('unknown_output_field')
+  if (output.format !== 'mp4' && output.format !== 'wav') errors.push('unsupported_output_format')
+  if (!intInRange(output.startMs, 0) || !intInRange(output.endMs, 500) || output.endMs - output.startMs < 500)
+    errors.push('invalid_trim_interval')
+}
+
 function checkV3Output(operation: MediaV3Operation | undefined, output: unknown, errors: string[]): void {
   if (!isRecord(output)) {
     errors.push('invalid_output')
     return
   }
+  if (operation === 'media.trim') return checkTrimOutput(output, errors)
   if (operation === 'media.audio-extract') {
     checkV3AudioOutput(output, errors)
     return
@@ -250,6 +251,7 @@ function v3ExpectedWriteContentType(
 ): MediaV3ContentType | undefined {
   if (!isRecord(output)) return undefined
   const format = output.format
+  if (operation === 'media.trim' && format === 'wav') return 'audio/wav'
   if (operation === 'media.audio-extract') {
     if (format === 'm4a') return 'audio/mp4'
     if (format === 'wav') return 'audio/wav'
@@ -258,12 +260,23 @@ function v3ExpectedWriteContentType(
   return format === 'mp4' ? 'video/mp4' : undefined
 }
 
-export function validateJobRequestV3(input: unknown): readonly string[] {
-  if (!isRecord(input)) return ['request_not_object']
-  if (input.operation === 'media.frame-sample') return validateFrameSampleJobRequestV31(input)
-  const errors: string[] = []
+export function validTrimLookup(input: Row): boolean {
+  return (
+    hasExactKeys(input, ['contractVersion', 'operation', 'context', 'idempotencyKey']) &&
+    input.operation === 'media.trim' &&
+    input.contractVersion === '0.3.2' &&
+    validContext(input.context) &&
+    nonEmpty(input.idempotencyKey)
+  )
+}
+
+function checkJobHeader(input: Row, errors: string[]): MediaV3Operation | undefined {
   if (!hasExactKeys(input, V3_JOB_KEYS)) errors.push('unknown_field')
-  if (!isSupportedV3ContractVersion(input.contractVersion)) {
+  if (
+    input.operation === 'media.trim'
+      ? input.contractVersion !== '0.3.2'
+      : !isSupportedV3ContractVersion(input.contractVersion)
+  ) {
     errors.push('unsupported_contract_version')
   }
   const operation = isMediaV3Operation(input.operation) ? input.operation : undefined
@@ -271,6 +284,15 @@ export function validateJobRequestV3(input: unknown): readonly string[] {
   if (!nonEmpty(input.idempotencyKey)) errors.push('invalid_idempotency_key')
   if (!nonEmpty(input.assetVersionId)) errors.push('invalid_asset_version_id')
   if (!validContext(input.context)) errors.push('invalid_context')
+  return operation
+}
+
+export function validateJobRequestV3(input: unknown): readonly string[] {
+  if (!isRecord(input)) return ['request_not_object']
+  if (input.operation === 'media.frame-sample')
+    return validateFrameSampleJobRequestV31(input, input.contractVersion === '0.3.2' ? '0.3.2' : '0.3.1')
+  const errors: string[] = []
+  const operation = checkJobHeader(input, errors)
   const expected = v3ExpectedWriteContentType(operation, input.output)
   checkV3Transfer(input.transfer, operation, expected, errors)
   checkV3Output(operation, input.output, errors)
@@ -309,7 +331,7 @@ function checkV3RenewTransfer(transfer: unknown, contractVersion: unknown, error
     return
   }
   checkV3RenewReadGrants(transfer.readGrants, errors)
-  const allowBinary = contractVersion === '0.3.1'
+  const allowBinary = contractVersion === '0.3.1' || contractVersion === '0.3.2'
   if (!validV3WriteGrantWithBinary(transfer.writeGrant, allowBinary)) {
     errors.push('invalid_write_grant')
     return
@@ -346,18 +368,9 @@ type MediaOutputRequestV3 = {
 }
 
 function expectedMediaOutputFormat(request: MediaOutputRequestV3): MediaOutputFormatV3 {
-  return request.operation === 'media.audio-extract' ? request.output.format : 'mp4'
-}
-
-function contentTypeForFormat(format: MediaOutputFormatV3): MediaV3ContentType {
-  if (format === 'wav') return 'audio/wav'
-  if (format === 'm4a') return 'audio/mp4'
-  return 'video/mp4'
-}
-
-function mediaOutputRequiredKeys(format: MediaOutputFormatV3): readonly string[] {
-  if (format !== 'mp4') return MEDIA_OUTPUT_COMMON_KEYS
-  return [...MEDIA_OUTPUT_COMMON_KEYS, 'width', 'height']
+  return request.operation === 'media.audio-extract' || request.operation === 'media.trim'
+    ? request.output.format
+    : 'mp4'
 }
 
 function checkMediaOutputType(
@@ -376,22 +389,6 @@ function checkMediaOutputType(
   if (output.format !== expectedFormat) errors.push('format_mismatch')
 }
 
-function checkMediaOutputFields(
-  output: Row,
-  expectedFormat: MediaOutputFormatV3,
-  maxBytes: number,
-  errors: string[],
-): void {
-  if (!hasExactKeys(output, mediaOutputRequiredKeys(expectedFormat))) {
-    errors.push('output_fields_invalid')
-  }
-  if (!matchesSha(output.sha256)) errors.push('sha256_invalid')
-  if (!intInRange(output.byteSize, 1) || output.byteSize > maxBytes) {
-    errors.push('byte_size_invalid')
-  }
-  if (!nonEmpty(output.objectVersion)) errors.push('object_version_missing')
-}
-
 function checkMediaOutputSources(output: Row, request: MediaOutputRequestV3, errors: string[]): void {
   const expectedVersions = request.transfer.readGrants.map((grant) => grant.objectVersion)
   const actual = output.sourceObjectVersions
@@ -400,19 +397,6 @@ function checkMediaOutputSources(output: Row, request: MediaOutputRequestV3, err
     actual.length === expectedVersions.length &&
     !actual.some((version, index) => version !== expectedVersions[index])
   if (!matches) errors.push('source_object_versions_mismatch')
-}
-
-function checkMediaOutputTiming(output: Row, errors: string[]): void {
-  if (!intInRange(output.durationPts, 1)) errors.push('duration_pts_invalid')
-  if (!intInRange(output.timeBaseNumerator, 1) || !intInRange(output.timeBaseDenominator, 1)) {
-    errors.push('time_base_invalid')
-  }
-}
-
-function checkMediaOutputVideoSize(output: Row, expectedFormat: MediaOutputFormatV3, errors: string[]): void {
-  if (expectedFormat !== 'mp4') return
-  if (!intInRange(output.width, 1, 8192)) errors.push('width_invalid')
-  if (!intInRange(output.height, 1, 8192)) errors.push('height_invalid')
 }
 
 export function validateMediaOutputForRequest(
@@ -427,9 +411,7 @@ export function validateMediaOutputForRequest(
   const expectedFormat = expectedMediaOutputFormat(request)
   const expectedContentType = contentTypeForFormat(expectedFormat)
   checkMediaOutputType(output, request, expectedFormat, expectedContentType, errors)
-  checkMediaOutputFields(output, expectedFormat, request.transfer.writeGrant.maxBytes, errors)
+  errors.push(...mediaOutputErrors(output, expectedFormat, request.transfer.writeGrant.maxBytes))
   checkMediaOutputSources(output, request, errors)
-  checkMediaOutputTiming(output, errors)
-  checkMediaOutputVideoSize(output, expectedFormat, errors)
   return errors
 }
