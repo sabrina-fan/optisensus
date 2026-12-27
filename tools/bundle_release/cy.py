@@ -46,11 +46,11 @@ LIBRARIES = frozenset(
 PLANNER_HASH = "7650a57a8f2ac1eaab3f354586d9feb6c5320b480c063218e5ca9cd90cfdeea7"
 # Static IDs and frame-independent duration constraints, verified at planner.py 15–44.
 BASE = {
-    "route": ("路线图", "#a04835", "浅色网格与横向运镜"),
-    "console": ("深色操作台", "#e7ac63", "深色底与暖色标记"),
-    "archive": ("档案纸面", "#285e54", "以编号组织纸面档案"),
-    "warm-paper": ("暖纸手绘", "#b96b43", "手绘暖纸与关键词卡片"),
-    "paper-stage": ("暖纸", "#ac3929", "浅暖底与悬浮人物窗"),
+    "route": ("路线图", "#a04835", "浅色网格 · 连续横移"),
+    "console": ("深色操作台", "#e7ac63", "深色画布 · 暖色标记"),
+    "archive": ("档案纸面", "#285e54", "纸面档案 · 编号索引"),
+    "warm-paper": ("暖纸手绘", "#b96b43", "暖色纸面 · 手绘笔迹 · 关键词卡片"),
+    "paper-stage": ("暖纸", "#ac3929", "浅暖纸面 · 悬浮人物窗 · 口播重点跟随"),
 }
 SEGMENTS = {
     "SHOTCRAFT-CursorFlyover": ("cursor-flyover", 6, 16),
@@ -165,6 +165,15 @@ def preview_source(preview: Media | None, row: dict, key: str, group: str) -> st
     return None
 
 
+def add_style_variant(payload: dict, key: str, adapted: dict[str, str], planner: Member | None) -> None:
+    payload["editable"] = False
+    if key in adapted:
+        payload["implementation"] = adapted[key]
+    if planner and key in SEGMENTS:
+        effect, low, high = SEGMENTS[key]
+        payload.update(effect=effect, minSeconds=low, maxSeconds=high, planner=planner.id)
+
+
 def style(
     bundle: Bundle,
     index: dict[str, Member],
@@ -184,17 +193,11 @@ def style(
     title = row.get("name") or key
     payload = {k: row.get(k, "") for k in ("library", "kind", "family", "note", "aliases")}
     if key == "HAT9-FX-magnet_sort":
-        # Search tokens only. This English ratio label is not a data URI.
         payload["aliases"] = payload["aliases"].replace(
             "split in the data: 97.5 %", "split in the data 97.5 %"
         )
     payload["attachments"] = attachments(index, row)
-    payload["editable"] = False
-    if key in adapted:
-        payload["implementation"] = adapted[key]
-    if planner and key in SEGMENTS:
-        effect, low, high = SEGMENTS[key]
-        payload.update(effect=effect, minSeconds=low, maxSeconds=high, planner=planner.id)
+    add_style_variant(payload, key, adapted, planner)
     cover = "source" if group in {"opus", "hat9", "studio", "shotcraft"} else "catalog"
     payload["coverSource"] = "illustration" if row.get("coverSource") == "illustration" else cover
     poster = media_member(index, row, "poster")

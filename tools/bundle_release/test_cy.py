@@ -71,6 +71,29 @@ class CyReleaseTest(unittest.TestCase):
         self.assertFalse(rows["CODE-one"]["payload"]["editable"])
         self.assertEqual(rows["HUB-GRID"]["payload"]["template"], "grid")
 
+    def test_base_hubs_preserve_planner_metadata(self) -> None:
+        planner = b"# synthetic reviewed planner marker"
+        digest = hashlib.sha256(planner).hexdigest()
+        expected = {
+            "HUB-ROUTE": ("路线图", "#a04835", "浅色网格 · 连续横移"),
+            "HUB-CONSOLE": ("深色操作台", "#e7ac63", "深色画布 · 暖色标记"),
+            "HUB-ARCHIVE": ("档案纸面", "#285e54", "纸面档案 · 编号索引"),
+            "HUB-WARM-PAPER": ("暖纸手绘", "#b96b43", "暖色纸面 · 手绘笔迹 · 关键词卡片"),
+            "HUB-PAPER-STAGE": ("暖纸", "#ac3929", "浅暖纸面 · 悬浮人物窗 · 口播重点跟随"),
+        }
+        with patch("tools.bundle_release.cy.PLANNER_HASH", digest):
+            rows = self.publish(
+                {
+                    "CY-Studio/app/planner.py": planner,
+                    "CY-Studio/app/template/StyleDirections.json": {},
+                }
+            )
+        for key, (name, color, note) in expected.items():
+            with self.subTest(key=key):
+                self.assertEqual(rows[key]["title"], name)
+                self.assertEqual(rows[key]["payload"]["color"], color)
+                self.assertEqual(rows[key]["payload"]["note"], note)
+
     def test_sounds_provenance(self) -> None:
         row = {
             "id": "tap",
@@ -161,6 +184,33 @@ class CyReleaseTest(unittest.TestCase):
         self.assertEqual(rows["one"]["visibility"], "hold")
         self.assertEqual(rows["two"]["visibility"], "shared")
         self.assertEqual(rows["samples.fs-1.mp3"]["media"], [])
+
+    def test_provenance_text_does_not_gate_visible_style(self) -> None:
+        negated = "linked/a0000000000000000001/asset.md"
+        visual_hud = "linked/a0000000000000000002/asset.md"
+        creative = "linked/a0000000000000000003/asset.md"
+        rows = self.publish(
+            {
+                ROOT + "catalog.json": {
+                    "entries": [
+                        style("negated", source=negated),
+                        style("visual-hud", source=visual_hud),
+                        style("creative", source=creative),
+                    ]
+                },
+                ROOT + negated: b"Not used: CC BY-SA, unclear licences, YouTube re-uploads.",
+                ROOT + visual_hud: b'Subtitles use "voiceprint" bars moving with speech.',
+                ROOT + creative: "背景加来源不明的戏曲唱腔。".encode(),
+                ROOT + "portable-posters/negated.png": POSTER,
+                ROOT + "portable-posters/visual-hud.png": POSTER,
+                ROOT + "portable-posters/creative.png": POSTER,
+            }
+        )
+        for key in ("negated", "visual-hud", "creative"):
+            with self.subTest(key=key):
+                self.assertEqual(rows[key]["visibility"], "shared")
+                self.assertEqual([m["key"] for m in rows[key]["media"]], ["poster"])
+                self.assertEqual(len(rows[key]["payload"]["attachments"]["source"]), 1)
 
     def test_exact_static_references(self) -> None:
         guide = "../../references/style-library.md"
