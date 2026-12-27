@@ -1,4 +1,7 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { after, before, test } from 'node:test'
+import { jmGeneratedBytes } from './support/mp-005-simulator-generation.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import {
   runLostReceiptScenario,
@@ -82,6 +85,15 @@ test('JM-008 参考联调（口播）：加工后版本进入请求与记录，�
 
 test('JM-008 参考联调（带看）：同服装使用首段上衣提取与换装标注分离，裁切失效重确认并保护冻结段', async () => {
   await runTourCropReferenceScenario(env)
+})
+
+test('带看首段换片模拟素材即使同音高也有独立摘要，重取原版仍返回原内容', () => {
+  const original = 'av_sim_000000000000000000000002'
+  const replacement = 'av_sim_000000000000000000000011'
+  const digest = (version: string) => createHash('sha256').update(jmGeneratedBytes(version)).digest('hex')
+  const first = digest(original)
+  assert.notEqual(digest(replacement), first)
+  assert.equal(digest(original), first)
 })
 
 test('JM-008 参考联调（带看）：首段替换后旧上衣失效、重提取并重新确认后放行，旧版本保留', async () => {

@@ -14,7 +14,6 @@ import {
   type ReconcileOutcome,
 } from './generation-reconcile-context.js'
 import {
-  markMismatch,
   markUncertainAndReview,
   reviewBudget,
   stopUnacceptedSubmission,
@@ -38,34 +37,6 @@ type ReconcileInput = {
   context: JmProjectContext
   original: JmProjectContext
   caller: PlatformCaller
-}
-
-async function applyInvocationOrMismatch(input: {
-  deps: JmOperationDeps
-  task: JmTaskRecord
-  record: JmGenerationRecord
-  attemptId: string
-  original: JmProjectContext
-  invocation: ModelInvocationView
-}): Promise<void> {
-  const { deps, task, record, attemptId, original, invocation } = input
-  if (!invocationMatches(record, invocation)) {
-    await markMismatch({
-      deps,
-      task,
-      record,
-      context: original,
-      providerRequestId: invocation.providerRequestId,
-    })
-    return
-  }
-  await applyInvocationResult({
-    deps,
-    context: original,
-    taskId: task.id,
-    attemptId,
-    invocation,
-  })
 }
 
 function alreadyUnderReview(task: JmTaskRecord, record: JmGenerationRecord): boolean {
@@ -113,7 +84,7 @@ async function reconcileUncertain(input: ReconcileInput): Promise<ReconcileOutco
   const { deps, task, record, attemptId, context, original, caller } = input
   try {
     const invocation = await deps.models.lookupInvocation(caller, record.modelIdempotencyKey, deps.traceId)
-    await applyInvocationOrMismatch({ deps, task, record, attemptId, original, invocation })
+    await applyInvocationResult({ deps, context: original, taskId: task.id, attemptId, invocation })
   } catch (error) {
     await handleUncertainLookupFailure({ deps, task, record, context: original, error })
   }
@@ -126,7 +97,7 @@ async function lookupSubmitting(input: ReconcileInput): Promise<SubmittingLookup
   const { deps, task, record, attemptId, original, caller } = input
   try {
     const invocation = await deps.models.lookupInvocation(caller, record.modelIdempotencyKey, deps.traceId)
-    await applyInvocationOrMismatch({ deps, task, record, attemptId, original, invocation })
+    await applyInvocationResult({ deps, context: original, taskId: task.id, attemptId, invocation })
     return 'applied'
   } catch (error) {
     if (isNotFound(error)) return 'not_found'
@@ -147,12 +118,11 @@ async function resubmitSubmitting(input: ReconcileInput): Promise<void> {
   try {
     await assertSendModel(deps, original, task, record)
     const submitted = await deps.models.submitInvocation(caller, invocationInputOf(record), deps.traceId)
-    await applyInvocationOrMismatch({
+    await applyInvocationResult({
       deps,
-      task,
-      record,
+      context: original,
+      taskId: task.id,
       attemptId,
-      original,
       invocation: submitted.invocation,
     })
   } catch (error) {
@@ -243,38 +213,9 @@ function samePendingInvocation(record: JmGenerationRecord, invocation: ModelInvo
   if (invocation.status !== 'pending' && invocation.status !== 'running') return false
   if (record.status !== invocation.status) return false
   if (record.errorCode !== null) return false
-  if (record.invocationId !== invocation.invocationId) return false
+  if (!invocationMatches(record, invocation)) return false
   const provider = invocation.providerRequestId ?? record.providerRequestId
   return record.providerRequestId === provider
-}
-
-async function applyFetchedInvocation(input: {
-  deps: JmOperationDeps
-  task: JmTaskRecord
-  record: JmGenerationRecord
-  attemptId: string
-  original: JmProjectContext
-  invocation: ModelInvocationView
-}): Promise<void> {
-  const { deps, task, record, attemptId, original, invocation } = input
-  if (!invocationMatches(record, invocation)) {
-    await markMismatch({
-      deps,
-      task,
-      record,
-      context: original,
-      providerRequestId: invocation.providerRequestId,
-    })
-    return
-  }
-  if (samePendingInvocation(record, invocation)) return
-  await applyInvocationResult({
-    deps,
-    context: original,
-    taskId: task.id,
-    attemptId,
-    invocation,
-  })
 }
 
 async function markGetFailure(input: {
@@ -303,7 +244,9 @@ async function reconcileWithInvocationId(
   const { deps, task, record, attemptId, context, original, caller, invocationId } = input
   try {
     const invocation = await deps.models.getInvocation(caller, invocationId, deps.traceId)
-    await applyFetchedInvocation({ deps, task, record, attemptId, original, invocation })
+    if (!samePendingInvocation(record, invocation)) {
+      await applyInvocationResult({ deps, context: original, taskId: task.id, attemptId, invocation })
+    }
   } catch (error) {
     await markGetFailure({ deps, task, record, context: original, error })
   }

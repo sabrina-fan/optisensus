@@ -188,18 +188,22 @@ type Artifact = Record<string, unknown>
 export const JM_GENERATED_AUDIO_SECONDS = 2.4
 const JM_GENERATED_SAMPLE_RATE = 16000
 
-function jmGeneratedFrequency(platformVersionId: string): number {
-  const digest = sha256(`jm-frequency:${platformVersionId}`)
-  return 180 + (Number.parseInt(digest.slice(0, 4), 16) % 260)
-}
-
-function jmWav(frequency: number, seconds: number, rate = JM_GENERATED_SAMPLE_RATE): Buffer {
+function jmWav(platformVersionId: string, seconds: number, rate = JM_GENERATED_SAMPLE_RATE): Buffer {
+  const digest = Buffer.from(sha256(`jm-frequency:${platformVersionId}`), 'hex')
+  const frequency = 180 + (digest.readUInt16BE() % 260)
   const samples = Math.round(rate * seconds)
   const data = Buffer.alloc(samples * 2)
   for (let index = 0; index < samples; index += 1) {
     const envelope = 0.8 + 0.2 * Math.sin((2 * Math.PI * 2.5 * index) / rate)
     const sample = Math.sin((2 * Math.PI * frequency * index) / rate) * 0.35 * envelope
     data.writeInt16LE(Math.round(sample * 32767), index * 2)
+  }
+  // 同音高的换片也要能区分。将版本摘要写入前 256 个 PCM 样本的最低位。
+  for (const [index, byte] of digest.entries()) {
+    for (let bit = 0; bit < 8; bit += 1) {
+      const offset = (index * 8 + bit) * 2
+      data[offset] = (data.readUInt8(offset) & 0xfe) | ((byte >> bit) & 1)
+    }
   }
   const header = Buffer.alloc(44)
   header.write('RIFF', 0, 'ascii')
@@ -220,7 +224,7 @@ function jmWav(frequency: number, seconds: number, rate = JM_GENERATED_SAMPLE_RA
 
 /** Deterministic synthetic WAV bytes for a `jm-generated` simulator artifact; matching digest/byteSize. */
 export function jmGeneratedBytes(platformVersionId: string): Buffer {
-  return jmWav(jmGeneratedFrequency(platformVersionId), JM_GENERATED_AUDIO_SECONDS)
+  return jmWav(platformVersionId, JM_GENERATED_AUDIO_SECONDS)
 }
 
 function jmGeneratedArtifact(

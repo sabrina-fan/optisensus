@@ -55,25 +55,18 @@ type UncertainInput = {
   context: JmProjectContext
   code: string
   message: string
-  providerRequestId?: string | null
-  invocationId?: string | null
   keepExisting?: boolean
 }
 
 function uncertainFields(input: UncertainInput): {
   code: string
   message: string
-  providerRequestId: string | null
-  invocationId: string | null
 } {
   const record = input.record
   const keep = input.keepExisting === true && record.status === 'uncertain' && record.errorCode !== null
   const code = keep ? (record.errorCode ?? input.code) : input.code
   const message = keep ? (record.errorMessage ?? input.message) : input.message
-  const providerRequestId =
-    input.providerRequestId === undefined ? record.providerRequestId : input.providerRequestId
-  const invocationId = input.invocationId === undefined ? record.invocationId : input.invocationId
-  return { code, message, providerRequestId, invocationId }
+  return { code, message }
 }
 
 export async function markUncertainAndReview(input: UncertainInput): Promise<void> {
@@ -81,7 +74,7 @@ export async function markUncertainAndReview(input: UncertainInput): Promise<voi
   const fields = uncertainFields(input)
   const budgetIntent = reviewBudgetIntent({
     reason: `uncertain_${fields.code}`.slice(0, 256),
-    providerRequestId: fields.providerRequestId,
+    providerRequestId: record.providerRequestId,
   })
   await markRecordUncertain({
     deps,
@@ -92,24 +85,6 @@ export async function markUncertainAndReview(input: UncertainInput): Promise<voi
     budgetIntent,
   })
   await processReviewIntent(deps, context, task.id, record.attemptId)
-}
-
-export async function markMismatch(input: {
-  deps: JmOperationDeps
-  task: JmTaskRecord
-  record: JmGenerationRecord
-  context: JmProjectContext
-  providerRequestId: string | null
-}): Promise<void> {
-  await markUncertainAndReview({
-    deps: input.deps,
-    task: input.task,
-    record: input.record,
-    context: input.context,
-    code: 'MODEL_INVOCATION_MISMATCH',
-    message: '供应商调用身份与原始请求不一致，已保留调用号等待核对',
-    providerRequestId: input.providerRequestId ?? input.record.providerRequestId,
-  })
 }
 
 export async function stopUnacceptedSubmission(input: {

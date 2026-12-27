@@ -9,6 +9,7 @@ import type { JmTaskGenerationTx } from '../jm-store-generation-types.ts'
 import { terminalPlatformIntent, reviewBudgetIntent } from './budget-receipt.ts'
 import { JmError, JmStoreConflictError } from './errors.ts'
 import { processRecordBudgetIntent } from './generation-budget-intent.ts'
+import { invocationMatches } from './generation-reconcile-context.ts'
 import { nextBoundTailState } from './generation-tail.ts'
 import {
   isGenerationActive,
@@ -319,17 +320,13 @@ async function applyUnknownResult(ctx: ApplyContext): Promise<ApplyResult> {
 
 async function applyInvocationStatus(ctx: ApplyContext): Promise<ApplyResult> {
   const { record, invocation } = ctx
-  if (
-    record.providerRequestId &&
-    invocation.providerRequestId &&
-    record.providerRequestId !== invocation.providerRequestId
-  ) {
+  if (!invocationMatches(record, invocation)) {
     return saveRecord(ctx, {
       ...record,
       status: 'uncertain',
       updatedAt: ctx.nowIso,
       errorCode: 'MODEL_INVOCATION_MISMATCH',
-      errorMessage: '供应商单号与原始请求不一致，已保留预留等待核对',
+      errorMessage: '模型调用或供应商单号与原始请求不一致，已保留预留等待核对',
       budgetIntent: reviewBudgetIntent({ reason: 'usage_reference_mismatch' }),
     })
   }

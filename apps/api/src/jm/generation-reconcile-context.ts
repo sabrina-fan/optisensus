@@ -56,7 +56,11 @@ export function invocationMatches(record: JmGenerationRecord, invocation: ModelI
   if (invocation.configVersion !== record.configVersion) return false
   if (invocation.modelId !== record.modelId) return false
   if (record.invocationId !== null && invocation.invocationId !== record.invocationId) return false
-  return true
+  return (
+    record.providerRequestId === null ||
+    invocation.providerRequestId === null ||
+    record.providerRequestId === invocation.providerRequestId
+  )
 }
 
 export async function loadOutcome(

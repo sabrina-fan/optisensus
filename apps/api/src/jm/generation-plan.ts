@@ -293,7 +293,7 @@ export function generationParameters(
     ...task.modelParameters,
     prompt: plan.prompt,
     durationSec: plan.durationSec,
-    draft: plan.mode === 'draft',
+    ...(Object.hasOwn(model.parameters, 'draft') ? { draft: plan.mode === 'draft' } : {}),
     omniReferenceTaskType: 'reference',
   })
   if (!normalized.ok) {
