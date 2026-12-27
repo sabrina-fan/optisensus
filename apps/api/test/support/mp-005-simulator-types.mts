@@ -264,6 +264,7 @@ export type SimulatorState = {
   readonly idempotency: Map<string, SimInvocation>
   readonly failures: SimFailure[]
   readonly submitFailures: SimFailure[]
+  readonly lookupFailures: SimFailure[]
   readonly speechFailures: SimFailure[]
   readonly usageOverrides: Map<string, SimUsageOverride>
   readonly usageDetailFailures: SimFailure[]
@@ -311,6 +312,7 @@ export type SimulatorControls = {
   ): SimCredential
   failNext(status: number, code: string): void
   failNextSubmit(status: number, code: string): void
+  failNextLookup(status: number, code: string): void
   failNextSpeech(status: number, code: string): void
   setNextUsageOverride(value: SimUsageOverride | undefined): void
   setUsageOverride(usageId: string, value: SimUsageOverride | undefined): void

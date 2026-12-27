@@ -186,6 +186,8 @@ function handleLookup(ctx: RouteContext): void {
   assertIdentityHeaders(ctx.request, claims)
   const idempotencyKey = ctx.url.searchParams.get('idempotencyKey')
   if (idempotencyKey === null || !KEY.test(idempotencyKey)) invalid()
+  const failure = ctx.state.lookupFailures.shift()
+  if (failure) throw new SimHttpError(failure.status, failure.code)
   const invocation = ctx.state.idempotency.get(`${claims.ownerNamespace}|${idempotencyKey}`)
   if (!invocation || invocation.ownerNamespace !== claims.ownerNamespace) {
     throw new SimHttpError(404, 'MODEL_INVOCATION_NOT_FOUND')

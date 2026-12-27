@@ -1,3 +1,4 @@
+import { imageOrderOperations } from './asset-store-image-orders.js'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import { assetStoreOperations } from './asset-store-assets.js'
 import { draftStoreOperations } from './draft-store.js'
@@ -18,6 +19,7 @@ function operations(assetsClient: ConnectedBusinessClient) {
     ...importAssetStoreOperations(assetsClient),
     ...draftStoreOperations(assetsClient),
     ...generatedStoreOperations(assetsClient),
+    ...imageOrderOperations(assetsClient),
   }
 }
 

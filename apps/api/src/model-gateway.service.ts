@@ -1,3 +1,4 @@
+import { submitProjectGeneration } from './model-gateway-project-generation.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { accessFail, type AccessResult } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
@@ -22,7 +23,6 @@ import type { BudgetedOrderRecovery } from './model-gateway-order.js'
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
 import {
   registerGeneratedArtifacts,
-  submitGenerationWithLookup,
   type GeneratedRegistration,
   type RegistrationScope,
 } from './model-gateway-generation.js'
@@ -274,21 +274,7 @@ export class ModelGatewayService {
     if (parsed === undefined) invalidInput()
     const store = await this.assets.store()
     const registrationScope: RegistrationScope = registrationScopeOf(scope)
-    const result = await this.runSubmission(call, parsed, async (client, trace) =>
-      submitGenerationWithLookup(
-        client,
-        call.caller,
-        {
-          purpose: parsed.purpose,
-          profileKey: parsed.profileKey,
-          idempotencyKey: parsed.idempotencyKey,
-          parameters: parsed.parameters,
-          ...(parsed.expectedModel && { expectedModel: parsed.expectedModel }),
-          input: await resolveGenerationInput(store, registrationScope, parsed),
-        },
-        trace,
-      ),
-    )
+    const result = await submitProjectGeneration(store, this.budgeted, this.modelClient(), call, parsed)
     const { generation, registered } = await this.registerGeneration(
       result.invocation,
       { kind: parsed.kind, count: effectiveGenerationCount(parsed) },
@@ -318,7 +304,7 @@ export class ModelGatewayService {
     const store = await this.assets.store()
     const registration = registrationScopeOf(scope)
     const input = await resolveGenerationInput(store, registration, parsed)
-    const invocation = await recoverImageOrder(this.budgeted, this.modelClient(), call, {
+    const invocation = await recoverImageOrder(store, this.budgeted, this.modelClient(), call, {
       ...parsed,
       expectedModel: parsed.expectedModel,
       input,

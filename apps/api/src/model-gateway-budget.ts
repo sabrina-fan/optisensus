@@ -294,6 +294,10 @@ type ModelCall<T> = {
   execute(
     client: Pick<ModelGatewayClient, 'submitInvocation' | 'lookupInvocation'>,
     trace: string,
+    submission: {
+      readonly handle: BudgetedCallHandle
+      readonly bind: (request: ModelInvocationInput) => Promise<void>
+    },
   ): Promise<T>
 }
 
@@ -314,27 +318,38 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
   const { handle } = prepared
   const lookupFirst = !input.beforeResubmit && !prepared.readOnly && lostReceipt(handle)
   let binding = false
+  let boundDigest: string | undefined
+  const bind = async (request: ModelInvocationInput) => {
+    if (
+      request.idempotencyKey !== input.idempotencyKey ||
+      request.purpose !== input.purpose ||
+      request.profileKey !== input.profileKey
+    )
+      return conflict()
+    if (prepared.readOnly) return
+    const digest = sha256Hex(canonicalJson(request))
+    if (boundDigest !== undefined) {
+      if (digest !== boundDigest) return conflict()
+      return
+    }
+    binding = true
+    await bindRequest(input.budgeted, handle, request, input.beforeResubmit)
+    boundDigest = digest
+    binding = false
+  }
   const gateway: Pick<ModelGatewayClient, 'submitInvocation' | 'lookupInvocation'> = {
     lookupInvocation: (caller, key, trace) => prepared.client.lookupInvocation(caller, key, trace),
     submitInvocation: async (caller, request, trace) => {
-      if (
-        caller.actorId !== handle.userId ||
-        caller.ownerNamespace !== handle.scope.ownerNamespace ||
-        request.idempotencyKey !== input.idempotencyKey ||
-        request.purpose !== input.purpose ||
-        request.profileKey !== input.profileKey
-      )
+      if (caller.actorId !== handle.userId || caller.ownerNamespace !== handle.scope.ownerNamespace)
         return conflict()
-      binding = true
-      if (!prepared.readOnly) await bindRequest(input.budgeted, handle, request, input.beforeResubmit)
-      binding = false
+      await bind(request)
       if (lookupFirst) return authorizedRetry(client, handle, input.idempotencyKey)(caller, request, trace)
       return prepared.client.submitInvocation(caller, request, trace)
     },
   }
   let result: T
   try {
-    result = await input.execute(gateway, input.trace)
+    result = await input.execute(gateway, input.trace, { handle, bind })
   } catch (error) {
     if (prepared.readOnly || binding) throw error
     try {

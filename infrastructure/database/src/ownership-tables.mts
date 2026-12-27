@@ -108,6 +108,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   {
     owner: 'platform/assets',
     schema: 'business',
+    table: 'image_order_bindings',
+    model: 'ImageOrderBinding',
+    delegate: 'imageOrderBinding',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
     table: 'asset_references',
     model: 'AssetReference',
     delegate: 'assetReference',

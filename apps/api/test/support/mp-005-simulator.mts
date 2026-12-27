@@ -39,6 +39,7 @@ function failureControls(
   Mp005Simulator,
   | 'failNext'
   | 'failNextSubmit'
+  | 'failNextLookup'
   | 'failNextSpeech'
   | 'overrideNext'
   | 'setNextUsageOverride'
@@ -49,6 +50,9 @@ function failureControls(
   return {
     failNext(status, code) {
       state.failures.push({ status, code })
+    },
+    failNextLookup(status, code) {
+      state.lookupFailures.push({ status, code })
     },
     failNextSubmit(status, code) {
       state.submitFailures.push({ status, code })

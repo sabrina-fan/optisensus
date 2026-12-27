@@ -3308,3 +3308,16 @@ model BundleCopy {
   @@map("bundle_copies")
   @@schema("business")
 }
+
+/// IC-007 原键和完整请求的归属证明。仅保存摘要与回执号，不记录素材和金额。
+model ImageOrderBinding {
+  id            String   @id
+  requestDigest String   @map("request_digest")
+  metered       Boolean
+  ready         Boolean  @default(false)
+  invocationId  String?  @map("invocation_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("image_order_bindings")
+  @@schema("business")
+}

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { editApprovalBatchRows } from './fixture-edit-approval.mts'
 import { editRevisionBatchRows } from './fixture-edit-revision.mts'
 import { projectHistoryBatchRows } from './fixture-project-history.mts'
@@ -33,8 +34,25 @@ type SecondaryBusiness = JmFixtureRows & {
   projectHistoryAccessGrants: Row[]
 }
 
-export function secondaryBatchRows(batch: { business: SecondaryBusiness }): Record<string, Row[]> {
+export function secondaryBatchRows(batch: {
+  label: string
+  business: SecondaryBusiness
+}): Record<string, Row[]> {
   return {
+    'business.image_order_bindings': [
+      {
+        id: createHash('sha256')
+          .update('order-' + batch.label)
+          .digest('hex'),
+        requestDigest: createHash('sha256')
+          .update('request-' + batch.label)
+          .digest('hex'),
+        metered: false,
+        ready: false,
+        invocationId: null,
+        createdAt: new Date('2026-12-01T00:00:00Z'),
+      },
+    ],
     'business.observability_records': batch.business.observabilityRecords,
     'business.asset_drafts': batch.business.assetDrafts,
     'business.asset_draft_versions': batch.business.assetDraftVersions,

@@ -1,6 +1,6 @@
-import { isDeepStrictEqual } from 'node:util'
+import type { AssetStore } from './asset-store.js'
+import { imageProof, matchesImage } from './model-gateway-image-order.js'
 import { accessFail } from './access-policy.js'
-import { modelKeyOf } from './budgeted-call-reconcile.js'
 import type { BudgetedCallService } from './budgeted-call.service.js'
 import type { ModelGatewayClient } from './model-gateway.client.js'
 import {
@@ -21,6 +21,7 @@ type Request = Required<ModelInvocationInput>
 
 // 先验证当前范围内原请求的绑定，再按键只查。没有本地证据时不能退化为命名空间内裸查。
 export async function recoverImageOrder(
+  store: AssetStore,
   budgeted: BudgetedCallService,
   client: ModelGatewayClient,
   call: ModelCallContext,
@@ -29,9 +30,12 @@ export async function recoverImageOrder(
   const { scope, userId, caller } = call
   const { purpose: operation, idempotencyKey, profileKey, expectedModel } = request
   const trace = modelTrace()
-  const key = modelKeyOf({ scope, idempotencyKey })
+  const proof = imageProof(call, request)
+  const key = proof.id
   const digest = requestDigest(request)
   const inputDigest = sha256Hex(canonicalJson(request.input))
+  const binding = await store.imageOrder(key)
+  if (binding && (!binding.ready || binding.requestDigest !== proof.requestDigest)) missing()
   const result = await budgeted.recoverModelInvocation(
     {
       scope,
@@ -40,7 +44,7 @@ export async function recoverImageOrder(
       idempotencyKey,
       requireOriginal(rows) {
         if (
-          !rows.length ||
+          (!rows.length && (!binding || binding.metered)) ||
           rows.some(
             (r) =>
               r.userId !== userId ||
@@ -58,23 +62,16 @@ export async function recoverImageOrder(
       await authorizedBudgetModel(client, caller, request, trace)
       const original = await client.lookupInvocation(caller, idempotencyKey, trace)
       if (
-        original.profileKey !== profileKey ||
-        original.modelId !== expectedModel.modelId ||
-        original.configVersion !== expectedModel.configVersion ||
-        original.inputDigest !== inputDigest ||
-        !sameParameters(request.parameters, original.parameters)
+        (binding?.invocationId && binding.invocationId !== original.invocationId) ||
+        !matchesImage(request, original)
       )
         missing()
       return original
     },
     detailReader(client, caller, trace),
   )
-  return result ?? missing()
-}
-
-// 回执可含档案默认值，但不能省略或替换原请求参数。
-function sameParameters(request: Record<string, unknown>, actual: Record<string, unknown>) {
-  return Object.entries(request).every(
-    ([key, value]) => Object.hasOwn(actual, key) && isDeepStrictEqual(value, actual[key]),
-  )
+  if (!result) missing()
+  if (binding && !binding.invocationId && !(await store.confirmImageOrder(proof, result.invocationId)))
+    missing()
+  return result
 }

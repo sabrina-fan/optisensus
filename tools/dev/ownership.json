@@ -220,6 +220,13 @@
     {
       "owner": "platform/assets",
       "schema": "business",
+      "table": "image_order_bindings",
+      "model": "imageOrderBinding",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
       "table": "asset_references",
       "model": "assetReference",
       "role": "assets_app"
@@ -1034,6 +1041,7 @@
       "apps/api/src/asset-store-outbox.ts",
       "apps/api/src/asset-store-import.ts",
       "apps/api/src/asset-store-generated.ts",
+      "apps/api/src/asset-store-image-orders.ts",
       "apps/api/src/task-store.ts",
       "apps/api/src/budget-access.ts",
       "apps/api/src/budget-lifecycle.ts",

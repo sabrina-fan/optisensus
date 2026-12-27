@@ -90,7 +90,9 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
   const originalTables = Object.keys(originalCounts).sort()
   assert.equal(originalTables.length, 138)
   for (const entries of [current.tables, OWNERSHIP]) {
-    const allNames = entries.map(({ schema, table }) => `${schema}.${table}`)
+    const namesWithOrders = entries.map(({ schema, table }) => `${schema}.${table}`)
+    assert.equal(namesWithOrders.length, 143)
+    const allNames = namesWithOrders.filter((name) => name !== 'business.image_order_bindings')
     assert.equal(allNames.length, 142)
     const names = allNames.filter((name) => !bundleNames.has(name))
     assert.deepEqual(names.filter((name) => name !== 'business.ic_system_prompts').sort(), originalTables)
