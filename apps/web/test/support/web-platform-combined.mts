@@ -23,6 +23,7 @@ export type WebPlatformSupport = {
 
 export type WebPlatformOptions = {
   readGrantScheme?: 'http' | 'https'
+  modelUsage?: boolean
   holdsToModelSimulator?: boolean
 }
 
@@ -145,7 +146,8 @@ export async function startWebPlatformCombined(
     const target =
       pathname.startsWith('/v2/') || pathname.startsWith('/v3/')
         ? simulator.url
-        : routesToModelSimulator(pathname, options.holdsToModelSimulator === true)
+        : (options.modelUsage && pathname.startsWith('/v1/usage/')) ||
+            routesToModelSimulator(pathname, options.holdsToModelSimulator === true)
           ? modelSimulator.url
           : pathname === '/v1/identity/probe' || pathname === '/ready'
             ? identitySupport.url

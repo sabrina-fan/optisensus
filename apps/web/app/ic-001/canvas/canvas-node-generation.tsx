@@ -1,14 +1,20 @@
 'use client'
-import { useNodePrompt } from './use-node-prompt.ts'
-import { useEffect, useState } from 'react'
+import { useProfiles, useNodePrompt } from './use-node-prompt.ts'
+import { useState } from 'react'
 import type { CanvasProject, CanvasNode } from '../../../lib/canvas-archive-types.ts'
-import type { ModelCapability } from '../../../lib/model-settings-types.ts'
+import type { ImageProfile as ModelCapability } from '../../../lib/image-creation-capabilities.ts'
+import {
+  ImageBatchActions,
+  ImageOptions,
+  useImageCounts,
+  previewMetadata,
+} from './CanvasImageBatchActions.tsx'
 import type { CanvasProjectOption } from './canvas-archive-model.ts'
 import { VideoSettings, ProjectSelect } from './canvas-node-options.tsx'
 import { describeRequest, nodeRequest, supportsVision, type VideoOptions } from './canvas-node-request.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { field, nodeDraft, nodeKind, planNode, textTargetCount } from './canvas-node-plan.ts'
-import { nodeProfiles, runNodes, saveNodeText, type NodeRun } from './canvas-node-client.ts'
+import { runNodes, saveNodeText, type NodeRun } from './canvas-node-client.ts'
 import styles from './CanvasArchive.module.css'
 
 type Props = {
@@ -33,14 +39,16 @@ function preview(
   {
     systemPrompt,
     textCount,
+    imageCount,
     videoOptions,
-  }: { systemPrompt: string; textCount: number; videoOptions: VideoOptions },
+  }: { systemPrompt: string; textCount: number; imageCount: number; videoOptions: VideoOptions },
 ) {
   try {
     const plan = planNode(canvas.document, node.id, draft)
     const vision = plan.kind === 'text' && plan.references.length > 0
     const selected = vision && profile && !supportsVision(profile) ? undefined : profile
-    const body = selected ? nodeRequest(plan, node.metadata, selected, systemPrompt, videoOptions) : {}
+    const meta = previewMetadata(node, plan.kind, imageCount)
+    const body = selected ? nodeRequest(plan, meta, selected, systemPrompt, videoOptions) : {}
     return { ...plan, body, vision, targets: textTargetCount(node, textCount) }
   } catch (error) {
     return message(error)
@@ -72,7 +80,7 @@ function useSubmission(disabled: boolean) {
       setBusy(false)
     }
   }
-  return { busy, error, result, submit, setError, change: bindChange(setResult, setError) }
+  return { busy, setBusy, error, result, submit, setError, change: bindChange(setResult, setError) }
 }
 function modelSelection(
   plan: ReturnType<typeof preview>,
@@ -97,21 +105,26 @@ function useNodeForm({ workspaceId, canvas, node, projects, disabled }: FormProp
   const [videoOptions, setVideoOptions] = useState<VideoOptions>({})
   const [selection, setSelection] = useState('')
   const [projectId, setProject] = useState('')
-  const { busy, error, result, submit, setError, change } = useSubmission(disabled)
-  const available = useProfiles(workspaceId, kind, setError)
-  const options = { systemPrompt, textCount, videoOptions }
+  const { busy, setBusy, error, result, submit, setError, change } = useSubmission(disabled)
+  const available = useProfiles(workspaceId, kind, setError, message)
   const chosen = available.find((p) => p.profileKey === selection)
+  const counts = useImageCounts(node, kind, chosen)
+  const options = { systemPrompt, textCount, videoOptions, ...counts.options }
   const source = preview(canvas, node, draft, chosen, options)
   const scope = { kind, projects, projectId }
   const { vision, profiles, profile, media, project } = modelSelection(source, available, selection, scope)
   const context = { workspaceId, canvas, nodeId: node.id, draft, projectId: project, ...options }
   const request = typeof source === 'string' ? undefined : source.body
-  const { run, effectiveSystem, issue } = useNodePrompt(context, profile, kind, request)
+  const { run, effectiveSystem, issue, saved } = useNodePrompt(context, profile, kind, request)
   const plan = effectiveSystem
     ? preview(canvas, node, draft, profile, { ...options, systemPrompt: effectiveSystem })
     : source
   return {
     node,
+    counts,
+    changeTotal: change(counts.setTotal),
+    saved,
+    setBusy,
     projects,
     media,
     vision,
@@ -159,6 +172,9 @@ function NodeForm(props: FormProps) {
         value={draft}
         onChange={(e) => changeDraft(e.target.value)}
       />
+      {state.kind === 'image' ? (
+        <ImageOptions counts={state.counts} locked={state.locked} change={state.changeTotal} />
+      ) : null}
       {state.kind === 'text' ? <TextOptions state={state} /> : null}
       {state.kind === 'video' && state.profile ? (
         <VideoSettings
@@ -239,7 +255,7 @@ function TextOptions({ state }: { state: FormState }) {
 function NodePreview({ state }: { state: FormState }) {
   const { plan } = state
   if (typeof plan === 'string') return <p role="alert">{plan}</p>
-  const details = describeRequest(plan.body)
+  const details = (state.counts.orders?.split ? '每笔 ' : '') + describeRequest(plan.body)
   return (
     <>
       <div className={styles.inlineControls}>
@@ -275,6 +291,22 @@ function targetLabel(plan: FormState['plan']) {
   return typeof plan !== 'string' && plan.targets > 1 ? ' × ' + plan.targets : null
 }
 function NodeActions({ state }: { state: FormState }) {
+  if (!state.counts.orders?.split) return <SingleActions state={state} />
+  const { saved, run, projectId, locked, setBusy, plan, error } = state
+  if (!run || !saved?.actor || !saved.source || !projectId || typeof plan === 'string')
+    return error ? <p role="alert">{error}</p> : null
+  return (
+    <ImageBatchActions
+      key={saved.source}
+      source={saved.source}
+      actor={saved.actor}
+      run={run}
+      locked={locked}
+      setBusy={setBusy}
+    />
+  )
+}
+function SingleActions({ state }: { state: FormState }) {
   const { locked, busy, profile, plan, media, projectId, submit, error, result } = state
   return (
     <div>
@@ -328,28 +360,14 @@ export function CanvasNodeGeneration(props: Props) {
         </select>
       </label>
       {selected ? (
-        <NodeForm key={JSON.stringify([props.workspaceId, props.canvas.id, id])} {...props} node={selected} />
+        <NodeForm
+          key={JSON.stringify([props.workspaceId, props.canvas.id, props.canvas.version, id])}
+          {...props}
+          node={selected}
+        />
       ) : null}
     </section>
   )
-}
-
-function useProfiles(workspaceId: string, kind: string, setError: (e: string) => void) {
-  const [profiles, setProfiles] = useState<ModelCapability[]>([])
-  useEffect(() => {
-    let active = true
-    void nodeProfiles(workspaceId, kind)
-      .then((list) => {
-        if (active) setProfiles(list)
-      })
-      .catch((e: unknown) => {
-        if (active) setError(message(e))
-      })
-    return () => {
-      active = false
-    }
-  }, [workspaceId, kind, setError])
-  return profiles
 }
 
 function SaveText({ canvas, node, state, onSaved }: FormProps & { state: FormState }) {

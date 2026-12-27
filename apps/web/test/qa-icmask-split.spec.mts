@@ -22,10 +22,11 @@ import {
 } from './support/ic-007-image-runtime.mts'
 
 let runtime: ImageCreationRuntime
+const pair = 'qa-image-pair'
 const single = 'qa67-image-one'
 test.beforeAll(async () => {
   runtime = await setupImageCreationRuntime()
-  for (const profileKey of [single, 'qa-ic-race', 'qa-ic-replay'])
+  for (const profileKey of [single, pair, 'qa-ic-race', 'qa-ic-replay'])
     seedLProfile(runtime.services.modelSimulator, runtime.namespace, {
       profileKey,
       modelId: 'vendor-l-ic-image-v1',
@@ -36,7 +37,7 @@ test.beforeAll(async () => {
         kinds: ['image'],
         resolutions: [],
         aspectRatios: ['4:3'],
-        maxCount: 1,
+        maxCount: profileKey === pair ? 2 : 1,
         referenceRoles: ['reference'],
         maxReferences: 8,
         workflows: [],
@@ -274,5 +275,109 @@ test('已受理丢回执后换版，刷新恢复原版本且不重发供应商�
   expect(traffic.submits[1]?.body).toBe(traffic.submits[0]?.body)
   expect(sim.operations).toHaveLength(accepted)
   expect(await usage()).toEqual(paid)
+  expect(blocked).toEqual([])
+})
+
+test('IC-007 双图上限内单笔，超限需确认后按单张逐笔提交', async ({ page }) => {
+  const { traffic, blocked } = await ready(page, pair)
+  const count = page.getByTestId('image-count-input')
+  const summary = page.getByTestId('image-order-summary')
+  await count.fill('2')
+  await expect(summary).toContainText('共 2 张 · 单笔上限 2 张 · 1 笔')
+  await count.fill('3')
+  await expect(summary).toContainText('共 3 张 · 单笔上限 2 张 · 3 笔')
+  await submitImageForm(page)
+  const plan = page.getByTestId('image-split-plan')
+  await expect(plan).toContainText('3 次请求')
+  expect(traffic.submits).toHaveLength(0)
+  await plan.screenshot({ path: test.info().outputPath('pair.png') })
+  await plan.getByRole('button', { name: '确认分张生成' }).click()
+  await expect(page.locator('[data-testid="image-task-item"][data-status="succeeded"]')).toHaveCount(3, {
+    timeout: 15000,
+  })
+  const bodies = traffic.submits.map((r) => parseBody(r.body))
+  expect(bodies.map((b) => b.count)).toEqual([1, 1, 1])
+  expect(new Set(bodies.map((b) => b.idempotencyKey)).size).toBe(3)
+  for (const body of bodies) expect(body.expectedModel).toEqual(expectedModel)
+  expect(blocked).toEqual([])
+})
+
+test('IC-007 双图上限提交两张只生成一单', async ({ page }) => {
+  const { traffic, blocked } = await ready(page, pair)
+  await page.getByTestId('image-count-input').fill('2')
+  await submitImageForm(page)
+  await expect(page.locator('[data-testid="image-task-item"][data-status="succeeded"]')).toHaveCount(1)
+  expect(traffic.submits.map((r) => parseBody(r.body).count)).toEqual([2])
+  expect(blocked).toEqual([])
+})
+
+test('IC-007 丢回执后可只查原单，旧服务不回退为提交', async ({ page }) => {
+  const { traffic, blocked } = await ready(page, pair)
+  const path = new URL('/**/models/generate', page.url()).href
+  const lookups: string[] = []
+  page.on('request', (r) => {
+    if (r.url().endsWith('/generate/recover')) lookups.push(r.postData()!)
+  })
+  await page.route(
+    path,
+    async (route) => {
+      const original = await route.fetch({ maxRedirects: 0 })
+      expect(original.status()).toBe(202)
+      await route.abort()
+    },
+    { times: 1 },
+  )
+  await confirmBatch(page)
+  await expect(page.getByTestId('image-task-uncertain')).toBeVisible()
+  await expect(page.getByTestId('image-creation-status')).toContainText('剩余 2 张未提交')
+  const accepted = runtime.services.modelSimulator.operations.length
+  const paid = await usage()
+  await page.reload()
+  const lookup = page.getByRole('button', { name: '只查原单' })
+  await expect(lookup).toBeVisible()
+  await expect(page.getByTestId('image-task-recover')).toContainText('首次计费')
+  await page.route(path + '/recover', (route) => route.fulfill({ status: 404, json: {} }), { times: 1 })
+  await lookup.click()
+  await expect(page.getByTestId('image-creation-status')).toContainText('未提交')
+  await expect(lookup).toBeEnabled()
+  expect(traffic.submits).toHaveLength(1)
+  await lookup.click()
+  await expect(page.getByTestId('image-archived-artifact')).toHaveCount(1)
+  expect(lookups).toEqual([traffic.submits[0]?.body, traffic.submits[0]?.body])
+  expect(traffic.submits).toHaveLength(1)
+  expect(runtime.services.modelSimulator.operations).toHaveLength(accepted)
+  expect(await usage()).toEqual(paid)
+  expect(blocked).toEqual([])
+})
+
+test('IC-007 首包未送达，查无和重定向均不生成，仅主动确认才首次计费', async ({ page }) => {
+  const { traffic, blocked } = await ready(page, pair)
+  const path = new URL('/**/models/generate', page.url()).href
+  const sim = runtime.services.modelSimulator
+  const before = sim.operations.length
+  const paid = await usage()
+  await page.route(path, (route) => route.abort(), { times: 1 })
+  await confirmBatch(page)
+  await expect(page.getByTestId('image-creation-status')).toContainText('剩余 2 张未提交')
+  const lookup = page.getByRole('button', { name: '只查原单' })
+  await page.getByTestId('image-task-uncertain').screenshot({ path: resolve(root, '.cache/wire-lookup.png') })
+  await page.route(
+    path + '/recover',
+    (route) => route.fulfill({ status: 307, headers: { location: traffic.submits[0]!.url } }),
+    { times: 1 },
+  )
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await lookup.click()
+    await expect(page.getByTestId('image-creation-status')).toContainText('未提交')
+    await expect(lookup).toBeEnabled()
+    expect(traffic.submits).toHaveLength(1)
+    expect(sim.operations).toHaveLength(before)
+    expect(await usage()).toEqual(paid)
+  }
+  await page.getByRole('button', { name: '确认按原键重发（可能首次计费）' }).click()
+  await expect(page.getByTestId('image-archived-artifact')).toHaveCount(1)
+  expect(traffic.submits).toHaveLength(2)
+  expect(traffic.submits[1]?.body).toBe(traffic.submits[0]?.body)
+  expect(sim.operations).toHaveLength(before + 1)
   expect(blocked).toEqual([])
 })

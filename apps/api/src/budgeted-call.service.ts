@@ -362,7 +362,7 @@ export class BudgetedCallService {
 
   // 只找发起人的原预留。恢复时不为当前查单人另建预留，也不覆盖已关联的用量。
   async recoverModelInvocation(
-    call: Omit<BudgetedCallInput, 'taskKind' | 'resolveModel'>,
+    call: Parameters<typeof recoverReceipt>[1],
     lookup: () => Promise<ModelInvocationView>,
     readDetail: UsageDetailReader,
   ): Promise<ModelInvocationView | null> {

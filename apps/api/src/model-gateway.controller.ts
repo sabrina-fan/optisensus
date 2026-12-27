@@ -84,6 +84,13 @@ export class ModelGatewayController {
     )
   }
 
+  @Post(`${projectBase}/generate/recover`)
+  recoverImage(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'models.generate_recover_failed', () =>
+      this.models.recoverImage(projectRouteOf(request), request.body),
+    )
+  }
+
   @Post(`${projectBase}/generate`)
   generateProjectArtifacts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'models.generate_failed', () =>

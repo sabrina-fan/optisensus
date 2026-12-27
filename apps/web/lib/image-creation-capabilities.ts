@@ -27,15 +27,36 @@ export async function fetchImageCapabilities(
   }
 }
 
-export type ImageProfile = ModelCapability & { singleImage?: boolean }
+export type ImageProfile = ModelCapability & { imageLimit?: number | undefined }
 
-// 通用模型视图不保留 generation。仅明确声明单图上限的图片档案允许分单。
-function singleImage(profile: ModelCapability, raw: unknown) {
-  const generation = asRecord(asRecord(raw)?.generation)
-  if (generation)
-    return generation.maxCount === 1 && Array.isArray(generation.kinds) && generation.kinds.includes('image')
-  const limits = profile.capabilities.filter((item) => item.startsWith('generation.max_count.'))
-  return limits.length === 1 && limits[0] === 'generation.max_count.1'
+export function activeImageProfile(profile: ImageProfile | undefined): profile is ImageProfile {
+  if (!profile) return false
+  const { authorized, state, expiresAt } = profile.authorization
+  return (
+    profile.available &&
+    authorized &&
+    state === 'active' &&
+    (expiresAt === null || Date.parse(expiresAt) > Date.now())
+  )
+}
+
+function imageLimit(profile: ModelCapability, raw: unknown): number | undefined {
+  const prefix = 'generation.max_count.'
+  const limits = profile.capabilities.filter((item) => item.startsWith(prefix))
+  const token = limits[0]?.slice(prefix.length)
+  if (limits.length > 1 || (token !== undefined && !/^(?:[1-9]|10)$/u.test(token))) return
+  const value = asRecord(raw)?.generation
+  if (value === undefined) return token === undefined ? undefined : Number(token)
+  const limit = publishedLimit(value)
+  return token && Number(token) !== limit ? undefined : limit
+}
+
+function publishedLimit(value: unknown) {
+  const generation = asRecord(value)
+  if (!Array.isArray(generation?.kinds) || !generation.kinds.includes('image')) return
+  const limit = generation.maxCount
+  if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 10) return
+  return limit
 }
 
 export async function fetchImageCreationProfiles(
@@ -57,6 +78,11 @@ export async function fetchImageCreationProfiles(
     }
   return {
     ok: true,
-    value: profiles.map((profile, index) => ({ ...profile, singleImage: singleImage(profile, raw[index]) })),
+    value: profiles.map((profile, index) => ({
+      ...profile,
+      imageLimit: profile.capabilities.includes('generation.image')
+        ? imageLimit(profile, raw[index])
+        : undefined,
+    })),
   }
 }

@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react'
 import { useIcGenerationPrompt } from '../../../lib/use-ic-generation-prompt.ts'
-import { nodeScope, savedSystem, type NodeRun } from './canvas-node-client.ts'
+import { nodeProfiles, nodeScope, savedSystem, type NodeRun } from './canvas-node-client.ts'
 
 function useSavedSystem(scope: string, visionProject: string) {
-  const [loaded, setLoaded] = useState<{ scope: string; value?: string | null; error?: string }>()
+  const [loaded, setLoaded] = useState<{
+    scope: string
+    value?: string | null
+    error?: string
+    source?: string
+    actor?: string | undefined
+  }>()
   useEffect(() => {
     let active = true
     async function load() {
       try {
         const value = await savedSystem(scope, visionProject)
-        if (active) setLoaded({ scope, value })
+        if (active) setLoaded({ scope, ...value })
       } catch {
         if (active) setLoaded({ scope, error: '无法核对原单，请检查登录状态和浏览器存储' })
       }
@@ -34,7 +40,7 @@ export function useNodePrompt(
       ? { ...context, profile, workspacePrompt: system.value, verifyPrompt: system.verify }
       : undefined
   const saved = useOrderSnapshot(candidate, kind, body)
-  return promptSelection(candidate, system, saved)
+  return { ...promptSelection(candidate, system, saved), saved }
 }
 
 function useOrderSnapshot(
@@ -43,7 +49,8 @@ function useOrderSnapshot(
   body: Record<string, unknown> | undefined,
 ) {
   const scope = candidate && body ? JSON.stringify(nodeScope(candidate, body)) : ''
-  const visionProject = kind === 'text' && body?.references && candidate ? candidate.projectId : ''
+  const visionProject =
+    candidate && (candidate.splitTotal || (kind === 'text' && body?.references)) ? candidate.projectId : ''
   return useSavedSystem(scope, visionProject)
 }
 
@@ -73,4 +80,27 @@ function chosenSystem(
   if (saved !== null && saved !== undefined) return saved
   if (configured !== undefined && configured !== '') return configured
   return explicit?.trim() ?? ''
+}
+
+export function useProfiles(
+  workspaceId: string,
+  kind: string,
+  setError: (e: string) => void,
+  message: (e: unknown) => string,
+) {
+  const [profiles, setProfiles] = useState<NodeRun['profile'][]>([])
+  useEffect(() => {
+    let active = true
+    void nodeProfiles(workspaceId, kind)
+      .then((list) => {
+        if (active) setProfiles(list)
+      })
+      .catch((e: unknown) => {
+        if (active) setError(message(e))
+      })
+    return () => {
+      active = false
+    }
+  }, [workspaceId, kind, setError, message])
+  return profiles
 }

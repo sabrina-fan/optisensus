@@ -141,7 +141,7 @@ export async function authorizedBudgetModel(
   return profile.modelId
 }
 
-function requestDigest({ purpose, profileKey, parameters, input }: ModelInvocationInput) {
+export function requestDigest({ purpose, profileKey, parameters, input }: ModelInvocationInput) {
   return sha256Hex(canonicalJson({ purpose, profileKey, parameters, input }))
 }
 

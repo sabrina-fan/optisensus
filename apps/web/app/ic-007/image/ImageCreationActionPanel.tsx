@@ -1,5 +1,7 @@
 'use client'
 
+import { imageOrderPlan } from '../../../lib/image-order-plan.ts'
+import { parseImageCount } from '../../../lib/image-creation-model.ts'
 import type { ImageCreationController } from './use-image-creation-workspace.ts'
 import styles from './ImageCreation.module.css'
 
@@ -23,7 +25,9 @@ function generateDisabled(controller: ImageCreationController): boolean {
 }
 
 export function ImageCreationActionPanel({ controller }: { controller: ImageCreationController }) {
-  const { action } = controller
+  const { action, draft, capabilities } = controller
+  const limit = capabilities.find((p) => p.profileKey === draft.profileKey)?.imageLimit
+  const plan = imageOrderPlan(parseImageCount(draft.countInput) ?? 0, limit)
   return (
     <section className={styles.panel}>
       <div className={styles.panelHeader}>
@@ -33,6 +37,7 @@ export function ImageCreationActionPanel({ controller }: { controller: ImageCrea
       <p className={styles.fieldHint}>
         提示词、参考图、比例和数量随每次请求保留；非法数量、缺失提示词或不属于当前项目的参考图会在派发前拦截。
       </p>
+      {plan ? <p data-testid="image-order-summary">{plan.summary}</p> : null}
       {controller.system.error ? <p role="alert">{controller.system.error}</p> : null}
       {controller.preview ? (
         <div>
@@ -81,7 +86,7 @@ function SplitPlan({ controller }: { controller: ImageCreationController }) {
         {references.length} 张参考图
       </p>
       <p>
-        该模型只支持单张。将按顺序逐笔计费，占用工作空间预算。费用以每笔用量回执为准，失败或结果不明时停止后续请求。
+        已超过该模型的单笔上限。将按顺序逐笔计费，占用工作空间预算。费用以每笔用量回执为准，失败或结果不明时停止后续请求。
       </p>
       <button
         type="button"

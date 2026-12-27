@@ -159,11 +159,11 @@ async function cleanupRuntime(
   await services?.close().catch(() => undefined)
 }
 
-export async function setupImageCreationRuntime(): Promise<ImageCreationRuntime> {
+export async function setupImageCreationRuntime(modelUsage = false): Promise<ImageCreationRuntime> {
   let services: WebServices | undefined
   let assetsDb: ConnectedBusinessClient | undefined
   try {
-    services = await startWebServices()
+    services = await startWebServices({ modelUsage })
     const seed = await createOwnerSeed(services.apiBase)
     seedImageProfiles(services, seed.namespace)
     const models = new Set(PROFILE_MODELS.filter(([, , withPrompt]) => withPrompt).map(([, model]) => model))

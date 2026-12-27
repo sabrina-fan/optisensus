@@ -17,6 +17,7 @@ import {
   runBudgetedModelCall,
   type ModelCallContext,
 } from './model-gateway-budget.ts'
+import { recoverImageOrder } from './model-gateway-image-recovery.js'
 import type { BudgetedOrderRecovery } from './model-gateway-order.js'
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
 import {
@@ -296,6 +297,40 @@ export class ModelGatewayService {
       store,
     )
     return submissionResponse(result, { generation, registered })
+  }
+
+  async recoverImage(route: ModelGatewayProjectRoute, body: unknown): Promise<AccessResult> {
+    const { scope, call } = await authorizeProjectCall(
+      this.workbench,
+      route,
+      'models.invocations.generate.collect',
+    )
+    const parsed = parseGenerationBody(body)
+    if (
+      call.scope.workbench !== 'ic' ||
+      parsed?.purpose !== 'media.generate' ||
+      parsed.kind !== 'image' ||
+      parsed.count !== 1 ||
+      !parsed.expectedModel ||
+      parsed.workflow
+    )
+      invalidInput()
+    const store = await this.assets.store()
+    const registration = registrationScopeOf(scope)
+    const input = await resolveGenerationInput(store, registration, parsed)
+    const invocation = await recoverImageOrder(this.budgeted, this.modelClient(), call, {
+      ...parsed,
+      expectedModel: parsed.expectedModel,
+      input,
+    })
+    const details = await this.registerGeneration(
+      invocation,
+      { kind: 'image', count: 1 },
+      call.caller,
+      registration,
+      store,
+    )
+    return submissionResponse({ replayed: true, invocation }, details)
   }
 
   async collectGeneratedArtifacts(

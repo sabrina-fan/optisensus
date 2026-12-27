@@ -7,7 +7,11 @@ import {
   type ImageEdit,
 } from '../../../lib/image-creation-edit.ts'
 import { useRef, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import { collectImageGeneration, submitImageGeneration } from '../../../lib/image-creation-client.ts'
+import {
+  lookupSplitTask,
+  collectImageGeneration,
+  submitImageGeneration,
+} from '../../../lib/image-creation-client.ts'
 import { useIcGenerationPrompt } from '../../../lib/use-ic-generation-prompt.ts'
 import { imagePrompt, validateImageCreation } from '../../../lib/image-creation-model.ts'
 import type {
@@ -187,6 +191,23 @@ async function collectTask(bound: ImageGenerationBindings, task: ImageCreationTa
   if (result.task.status === 'succeeded') void bound.reloadAssets()
 }
 
+async function lookup(bound: ImageGenerationBindings, task: ImageCreationTask, active: () => boolean) {
+  if (!bound.canWrite || !bound.projectId || task.status !== 'uncertain') return
+  bound.setAction(idleWorking('正在查询原单…'))
+  try {
+    const result = await lookupSplitTask(bound.workspaceId, bound.projectId, task)
+    if (!active()) return
+    bound.storeTask(result)
+    bound.setAction(actionForTask(result))
+    if (result.status === 'succeeded') void bound.reloadAssets()
+  } catch (e) {
+    if (!active()) return
+    bound.setAction(
+      blockedStatus('IMAGE_LOOKUP_FAILED', e instanceof Error ? e.message : '查单失败，未提交生成'),
+    )
+  }
+}
+
 async function resume(bound: ImageGenerationBindings, task: ImageCreationTask, retry: boolean) {
   if (!bound.canWrite || !bound.projectId || task.status !== (retry ? 'failed' : 'uncertain')) return
   const { snapshot } = task
@@ -199,7 +220,7 @@ async function resume(bound: ImageGenerationBindings, task: ImageCreationTask, r
     await runSubmit(
       bound,
       resumeSpec(task, retry),
-      retry ? '正在使用新幂等键重试生成…' : '正在按原幂等键恢复结果，避免重复派发…',
+      retry ? '正在使用新幂等键重试生成…' : '正在按原键重发，未受理的请求可能首次计费…',
     )
   } catch (e) {
     bound.setAction(blockedStatus('IMAGE_EDIT_INVALID', e instanceof Error ? e.message : '无法复核版本'))
@@ -220,6 +241,7 @@ function resumeSpec(task: ImageCreationTask, retry: boolean): SubmitSpec {
 function useSplit(bound: ImageGenerationBindings) {
   const [plan, setPlan] = useState<{ request: ImageCreationRequest; version: number }>()
   const live = useRef('')
+  const active = () => live.current === JSON.stringify([bound.workspaceId, bound.projectId])
   const running = useRef(false)
   useEffect(() => {
     live.current = JSON.stringify([bound.workspaceId, bound.projectId])
@@ -239,7 +261,7 @@ function useSplit(bound: ImageGenerationBindings) {
       const status = await generateSplit({
         ...bound,
         ...plan,
-        active: () => live.current === JSON.stringify([bound.workspaceId, bound.projectId]),
+        active,
         submit: (snapshot, message) =>
           runSubmit(
             bound,
@@ -247,7 +269,7 @@ function useSplit(bound: ImageGenerationBindings) {
             message,
           ),
       })
-      if (live.current === JSON.stringify([bound.workspaceId, bound.projectId])) {
+      if (active()) {
         bound.setAction(status)
         void bound.reloadAssets()
       }
@@ -256,6 +278,8 @@ function useSplit(bound: ImageGenerationBindings) {
     }
   }
   return {
+    handleRecover: (task: ImageCreationTask, mode: 'lookup' | 'resubmit') =>
+      mode === 'resubmit' ? void resume(bound, task, false) : void lookup(bound, task, active),
     splitPlan: plan,
     confirmSplit: confirm,
     cancelSplit: () => setPlan(undefined),
@@ -291,7 +315,6 @@ export function useImageGenerationActions(bindings: Omit<ImageGenerationBindings
     },
     ...split,
     handleCollect: (task: ImageCreationTask) => collectTask(bound, task),
-    handleRecover: (task: ImageCreationTask) => void resume(bound, task, false),
     handleRetry: (task: ImageCreationTask) => void resume(bound, task, true),
   }
 }

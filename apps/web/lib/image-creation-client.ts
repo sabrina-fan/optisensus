@@ -238,3 +238,34 @@ function matchesEdit(snapshot: ImageCreationRequest, invocation: ModelInvocation
       invocation.purpose === 'media.generate')
   )
 }
+
+// 只查使用独立路径。禁止重定向到旧的提交接口，也不把查无当作可重试的失败单。
+export async function lookupImagePart(workspaceId: string, projectId: string, body: Record<string, unknown>) {
+  const path = imageCreationProjectBase(workspaceId, projectId) + '/models/generate/recover'
+  const reply = await requestImageJson(path, {
+    method: 'POST',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const envelope =
+    reply.ok && reply.status === 200 ? parseImageGenerationEnvelope(reply.payload, 1) : undefined
+  if (!envelope?.replayed) throw new Error('未取得任务号，请核对原单和授权。未提交新的生成请求。')
+  return envelope
+}
+
+export async function lookupSplitTask(workspaceId: string, projectId: string, task: ImageCreationTask) {
+  const { snapshot, id, idempotencyKey, createdAt } = task
+  if (!snapshot.split || !snapshot.modelId || !snapshot.configVersion || snapshot.count !== 1)
+    throw new Error('无法核对分张请求，未提交生成')
+  const envelope = await lookupImagePart(
+    workspaceId,
+    projectId,
+    buildImageGenerationBody(snapshot, idempotencyKey),
+  )
+  if (!matchesEdit(snapshot, envelope.invocation)) throw new Error('模型或版本不匹配，未提交生成')
+  return taskFromEnvelope(
+    { snapshot, id, idempotencyKey, createdAt, updatedAt: new Date().toISOString() },
+    envelope,
+  )
+}

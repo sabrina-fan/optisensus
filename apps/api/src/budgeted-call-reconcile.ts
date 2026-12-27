@@ -172,7 +172,9 @@ export function missingInvocation(error: unknown) {
 
 export async function recoverReceipt(
   store: TaskStore,
-  call: Omit<BudgetedCallInput, 'taskKind' | 'resolveModel'>,
+  call: Omit<BudgetedCallInput, 'taskKind' | 'resolveModel'> & {
+    requireOriginal?: (rows: readonly BudgetReservationRecord[]) => void
+  },
   lookup: () => Promise<ModelInvocationView>,
   reconcile: (
     handle: BudgetedCallHandle,
@@ -181,6 +183,7 @@ export async function recoverReceipt(
 ) {
   const taskId = callTaskIdOf({ ...call, taskKind: 'model_invocation' })
   const reservations = await store.listScopedReservations(taskId, call.scope)
+  call.requireOriginal?.(reservations)
   if (
     !reservations.length &&
     (await store.otherModelOwner(call.scope.ownerNamespace, modelKeyOf(call), taskId))

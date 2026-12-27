@@ -1,3 +1,4 @@
+import { checkBatchGuards, checkImageOrders, checkRejectedPart } from './support/qa-icwire-count.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { resolve } from 'node:path'
@@ -376,3 +377,23 @@ async function mediaOrders(page: Page, { services, projectId }: ImageCreationRun
     },
   })
 }
+
+test('IC-003 连线图片 11 和 15 张逐笔确认，16 张拦截，刷新只查旧单', { timeout: 180000 }, async (t) => {
+  const runtime = await setupImageCreationRuntime()
+  t.after(() => runtime.close())
+  seedCanvasImageProfile(runtime)
+  await createCanvas(runtime)
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ serviceWorkers: 'block' })
+  const blocked: string[] = []
+  await blockExternal(page, runtime.services.webBase, blocked)
+  await loginImageUser(page, runtime)
+  await page.goto(runtime.services.webBase + '/ic-001/canvas')
+  const panel = page.getByTestId('canvas-node-generation')
+  await selectCanvasImage(panel, runtime.projectId)
+  await checkImageOrders(page, panel, () => selectCanvasImage(panel, runtime.projectId))
+  await checkRejectedPart(page, panel, () => selectCanvasImage(panel, runtime.projectId))
+  await checkBatchGuards(page, panel, runtime)
+  assert.deepEqual(blocked, [])
+})

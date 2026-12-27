@@ -1,11 +1,17 @@
-import { fetchImageCreationProfiles, type ImageProfile } from '../../../lib/image-creation-capabilities.ts'
+import { imageOrderPlan } from '../../../lib/image-order-plan.ts'
+import {
+  activeImageProfile,
+  fetchImageCreationProfiles,
+  type ImageProfile,
+} from '../../../lib/image-creation-capabilities.ts'
 import { fetchImageAssets, fetchImageProjects } from '../../../lib/image-creation-client.ts'
 import type { ImageCreationRequest, ImageCreationTask } from '../../../lib/image-creation-types.ts'
 import type { ImageActionStatus } from './image-creation-ui-types.ts'
 import { nextLocalId } from './image-creation-ui-helpers.ts'
 
 export function splitProfile(profiles: readonly ImageProfile[], key: string, count: number) {
-  return count > 1 ? profiles.find((p) => p.profileKey === key && p.singleImage) : undefined
+  const profile = profiles.find((p) => p.profileKey === key)
+  return imageOrderPlan(count, profile?.imageLimit)?.split ? profile : undefined
 }
 
 export async function verifySplit(
@@ -25,13 +31,13 @@ async function verifyProfile(workspaceId: string, snapshot: ImageCreationRequest
   const profiles = await fetchImageCreationProfiles(workspaceId)
   if (!profiles.ok) throw new Error(profiles.error.message)
   const profile = profiles.value.find((p) => p.profileKey === snapshot.profileKey)
+  if (!activeImageProfile(profile)) throw new Error('模型版本或授权已变化，请刷新核对')
   if (
-    !profile?.available ||
-    !profile.singleImage ||
+    !imageOrderPlan(snapshot.split?.total ?? 0, profile.imageLimit)?.split ||
     (snapshot.modelId && profile.modelId !== snapshot.modelId) ||
     profile.configVersion !== snapshot.configVersion
   )
-    throw new Error('模型版本、授权或单图上限已变化，请刷新核对')
+    throw new Error('模型版本、授权或单笔上限已变化，请刷新核对')
 }
 
 async function verifyReferences(workspaceId: string, projectId: string, snapshot: ImageCreationRequest) {

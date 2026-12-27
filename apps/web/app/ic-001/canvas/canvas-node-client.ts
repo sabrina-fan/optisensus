@@ -1,7 +1,9 @@
+import { fetchImageCreationProfiles, type ImageProfile } from '../../../lib/image-creation-capabilities.ts'
 import { sha256Hex } from '../../../lib/canvas-archive-wire.ts'
 import { openCanvas, saveCanvasDocument } from '../../../lib/canvas-archive-client.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
+import { lookupImagePart } from '../../../lib/image-creation-client.ts'
 import { requestImageJson, imageCreationProjectBase } from '../../../lib/image-creation-http.ts'
 import { parseImageGenerationEnvelope } from '../../../lib/image-creation-parse.ts'
 import {
@@ -16,6 +18,14 @@ import { collectVideoGeneration, submitVideoGeneration } from '../../../lib/vide
 import { appendTextResult, field, planNode, textTargetCount } from './canvas-node-plan.ts'
 import { nodePurpose, nodeRequest, type VideoOptions } from './canvas-node-request.ts'
 
+type ImagePart = {
+  source: string
+  actor: string
+  index: number
+  recover: boolean
+  beforeSend: () => void
+}
+
 export type NodeRun = {
   workspaceId: string
   canvas: CanvasProject
@@ -27,13 +37,25 @@ export type NodeRun = {
   verifyPrompt?: () => Promise<void>
   textCount?: number
   videoOptions?: VideoOptions
-  profile: ModelCapability
+  profile: ImageProfile
+  imageCount?: number
+  splitTotal?: number
+  part?: ImagePart
   projectId: string
+}
+
+async function imageProfiles(workspaceId: string) {
+  const reply = await fetchImageCreationProfiles(workspaceId)
+  if (!reply.ok) throw new Error(reply.error.message)
+  return reply.value
 }
 
 export async function nodeProfiles(workspaceId: string, kind: string) {
   const purpose = nodePurpose(kind)
-  const profiles = await fetchModelCapabilities(modelSettingsBase(workspaceId, 'ic'), purpose)
+  const profiles: ImageProfile[] =
+    kind === 'image'
+      ? await imageProfiles(workspaceId)
+      : await fetchModelCapabilities(modelSettingsBase(workspaceId, 'ic'), purpose)
   return profiles.filter(
     (p) =>
       p.purpose === purpose &&
@@ -127,9 +149,10 @@ async function dispatch(
   return generate(run, body, id, reserve)
 }
 
-async function authorizedProfile({ workspaceId, profile }: NodeRun, kind: string) {
+async function authorizedProfile({ workspaceId, profile, part }: NodeRun, kind: string) {
   const current = (await nodeProfiles(workspaceId, kind)).find((p) => p.profileKey === profile.profileKey)
   if (!current || !sameModel(current, profile)) throw new Error('模型授权或版本已变化，请重新选择')
+  if (part && current.imageLimit !== profile.imageLimit) throw new Error('单笔上限已变化，请刷新核对')
   return current
 }
 
@@ -140,15 +163,27 @@ async function prepare(run: NodeRun) {
   const node = doc.nodes.find((n) => n.id === nodeId)
   if (!node) throw new Error('生成节点已删除')
   const current = await authorizedProfile(run, plan.kind)
-  const requestBody = nodeRequest(plan, node.metadata, current, run.systemPrompt, run.videoOptions)
+  const metadata =
+    plan.kind === 'image' && run.imageCount !== undefined
+      ? { ...node.metadata, count: run.imageCount }
+      : node.metadata
+  const requestBody = nodeRequest(plan, metadata, current, run.systemPrompt, run.videoOptions)
   const actor = plan.kind === 'text' && plan.references.length ? await visionActor(run) : undefined
-  return { actor, plan, requestBody, node, count: textTargetCount(node, run.textCount), doc }
+  return {
+    actor: run.part?.actor ?? actor,
+    plan,
+    requestBody,
+    node,
+    metadata,
+    count: textTargetCount(node, run.textCount),
+    doc,
+  }
 }
 
 export async function runNode(run: NodeRun, knownId?: string) {
   const prepared = await prepare(run)
   if (prepared.count !== 1) throw new Error('请按配置数量提交文本')
-  return execute(run, prepared, 0, knownId)
+  return execute(run, prepared, run.part?.index ?? 0, knownId)
 }
 
 export async function runNodes(run: NodeRun, previous?: NodeResult[]) {
@@ -167,7 +202,7 @@ type NodeResult = Awaited<ReturnType<typeof dispatch>>
 
 // 用未加工作空间词的旧指纹找原单。发送前固定当时的词，回执丢失仍按原正文和原键恢复。
 async function nodeOrder(run: NodeRun, prepared: Awaited<ReturnType<typeof prepare>>, index: number) {
-  const { actor, plan, requestBody, node } = prepared
+  const { actor, plan, requestBody, metadata } = prepared
   const source = await requestKey(run, requestBody, index, actor)
   const slot = source + ':system'
   const pinned = pinnedSystem(source)
@@ -175,7 +210,7 @@ async function nodeOrder(run: NodeRun, prepared: Awaited<ReturnType<typeof prepa
   const system = configured || run.systemPrompt?.trim() || ''
   if (run.previewSystem !== undefined && run.previewSystem !== system)
     throw new Error('原单系统提示词已变化，请重新核对输入')
-  const body = system ? nodeRequest(plan, node.metadata, run.profile, system, run.videoOptions) : requestBody
+  const body = system ? nodeRequest(plan, metadata, run.profile, system, run.videoOptions) : requestBody
   const key = body === requestBody ? source : await requestKey(run, body, index, actor)
   async function reserve() {
     if (run.workspacePrompt === undefined) return
@@ -183,7 +218,7 @@ async function nodeOrder(run: NodeRun, prepared: Awaited<ReturnType<typeof prepa
     await run.verifyPrompt()
     if (pinned === null && system === run.workspacePrompt) sessionStorage.setItem(slot, run.workspacePrompt)
   }
-  return { body, key, reserve }
+  return { body, key, reserve, source }
 }
 
 async function execute(
@@ -193,17 +228,42 @@ async function execute(
   knownId?: string,
 ) {
   const { actor, plan } = prepared
-  const { body, key, reserve } = await nodeOrder(run, prepared, index)
+  const { body, key, reserve, source } = await nodeOrder(run, prepared, index)
   const id = sessionStorage.getItem(key)
   if (knownId && id !== knownId) throw new Error('原单与当前节点请求不一致')
   if (plan.kind === 'text' || plan.kind === 'audio') await currentCanvas(run)
   if (actor) await checkActor(run, actor)
-  const result = await dispatch(run, plan.kind, { ...body, idempotencyKey: key }, id, reserve)
+  const requestBody = { ...body, idempotencyKey: key }
+  const result = run.part
+    ? await dispatchPart(run, run.part, requestBody, id, { reserve, source })
+    : await dispatch(run, plan.kind, requestBody, id, reserve)
   if (actor) await checkActor(run, actor)
   sessionStorage.setItem(key, result.id)
   if (result.status === 'succeeded' && !result.output.trim())
     throw new Error('任务返回空结果，请核对原单 ' + result.id)
   return result
+}
+
+async function dispatchPart(
+  run: NodeRun,
+  part: ImagePart,
+  body: Record<string, unknown>,
+  id: string | null,
+  { reserve, source }: { reserve: () => Promise<void>; source: string },
+) {
+  if (body.kind !== 'image' || body.count !== 1 || (part.index === 0 && part.source !== source))
+    throw new Error('分张请求已变化')
+  const { modelId, configVersion } = run.profile
+  const pinned = { ...body, expectedModel: { modelId, configVersion } }
+  if (part.recover && !id) {
+    const result = await lookupImagePart(run.workspaceId, run.projectId, pinned)
+    return receipt(result.invocation, run.profile, null, result.registered.map((r) => r.versionId).join('、'))
+  }
+  return generate(run, pinned, id, async () => {
+    await reserve()
+    await checkActor(run, part.actor)
+    part.beforeSend()
+  })
 }
 
 function verifySpeech(body: Record<string, unknown>, value: Record<string, unknown>) {
@@ -249,6 +309,7 @@ export function nodeScope(run: NodeRun, requestBody: Record<string, unknown>) {
     profile.configVersion,
     requestBody,
   ]
+  if (run.splitTotal) scope.push({ splitTotal: run.splitTotal })
   return scope
 }
 
@@ -257,7 +318,8 @@ function pinnedSystem(source: string) {
 }
 export async function savedSystem(scope: string, visionProject: string) {
   const actor = visionProject ? await visionActor({ projectId: visionProject }) : undefined
-  return pinnedSystem(await scopedKey(JSON.parse(scope), 0, actor))
+  const source = await scopedKey(JSON.parse(scope), 0, actor)
+  return { value: pinnedSystem(source), source, actor }
 }
 function requestKey(run: NodeRun, requestBody: Record<string, unknown>, index: number, actor?: string) {
   return scopedKey(nodeScope(run, requestBody), index, actor)

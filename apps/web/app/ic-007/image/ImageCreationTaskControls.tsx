@@ -6,7 +6,7 @@ type ControlsProps = {
   canWrite: boolean
   busy: boolean
   onCollect: (task: ImageCreationTask) => void
-  onRecover: (task: ImageCreationTask) => void
+  onRecover: (task: ImageCreationTask, mode: 'lookup' | 'resubmit') => void
   onRetry: (task: ImageCreationTask) => void
 }
 
@@ -30,15 +30,25 @@ function PendingControls({ task, canWrite, busy, onCollect }: ControlsProps) {
 function RecoverControls({ task, canWrite, busy, onRecover }: ControlsProps) {
   return (
     <div className={styles.actionRow} data-testid="image-task-uncertain">
-      <p>响应未确认，任务保留原幂等键；恢复结果会先查原单，不会重复派发或扣费。</p>
+      <p>响应未确认。按原键重发时，已受理的原单沿用原结果，未受理的请求可能首次计费。</p>
+      {task.snapshot.split && task.snapshot.modelId && task.snapshot.configVersion ? (
+        <button
+          type="button"
+          className={styles.primaryButton}
+          disabled={!canWrite || busy}
+          onClick={() => onRecover(task, 'lookup')}
+        >
+          只查原单
+        </button>
+      ) : null}
       <button
         type="button"
-        className={styles.primaryButton}
+        className={styles.smallButton}
         data-testid="image-task-recover"
-        onClick={() => onRecover(task)}
+        onClick={() => onRecover(task, 'resubmit')}
         disabled={!canWrite || busy}
       >
-        按原幂等键恢复结果
+        确认按原键重发（可能首次计费）
       </button>
     </div>
   )
