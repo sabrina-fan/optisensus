@@ -223,6 +223,16 @@
   border-radius: 6px;
 }
 
+.transcript .card,
+.reply .card {
+  background: var(--assistant-card, #f9fbfd);
+  border-color: var(--assistant-card-border, #dbe4ee);
+}
+
+.reply .muted {
+  color: var(--assistant-muted, #5b6d80);
+}
+
 .card[data-selected='true'] {
   border-color: #2f6fd6;
   background: #f1f7ff;
