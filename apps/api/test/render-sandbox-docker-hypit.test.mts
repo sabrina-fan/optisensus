@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { copyProject, ffprobeStreams, tempDir } from './support/hypit-fixtures.mts'
 import { requireDockerConfig, sandboxContainers } from './support/render-sandbox-docker-support.mts'
 import { distModuleUrl, sha256Hex } from './support/sandbox-consumer-fixtures.mts'
+
+import { privateSample } from './support/hypit-private.mts'
+import {
+  executePrivateBuild,
+  preparePrivateBuild,
+  privateBuildRuntimeReady,
+} from '../src/hypit/private-build.ts'
 
 const dockerEnabled = process.env.OPTISENSUS_RENDER_SANDBOX_TEST_DOCKER === '1'
 
@@ -122,3 +129,67 @@ test('容器沙箱：Hypit 渲染超时清理且不发布残片', { skip: !docke
   assert.deepEqual(existsSync(run.outDir) ? readdirSync(run.outDir) : [], [])
   assert.deepEqual(sandboxContainers(run.config), [])
 })
+
+function jobs(root: string) {
+  return readdirSync(root).filter(
+    (name) => name.startsWith('render-job-') || name.startsWith('hypit-source-'),
+  )
+}
+
+test(
+  '容器沙箱：IC-013 私有 author 从冻结计划重建并交还可验证 MP4，不留目录',
+  { skip: !dockerEnabled, timeout: 160000 },
+  async (t) => {
+    const config = requireDockerConfig()
+    assert.ok(privateBuildRuntimeReady())
+    const root = process.env.OPTISENSUS_RENDER_WORK_ROOT!
+    const plan = await preparePrivateBuild(privateSample())
+    const result = await executePrivateBuild(
+      privateSample(),
+      JSON.parse(JSON.stringify(plan)),
+      new AbortController().signal,
+    )
+    const { bytes, proof } = result
+    assert.equal(proof.projectVersion, 4)
+    assert.equal(proof.outcome, 'succeeded')
+    assert.equal(proof.outputCount, 1)
+    assert.equal(proof.projectSha256, plan.projectSha256)
+    assert.equal(proof.programSha256, plan.programSha256)
+    assert.deepEqual(proof.targets, [plan.target])
+    assert.equal(proof.video.sha256, sha256Hex(bytes))
+    assert.equal(proof.video.bytes, bytes.length)
+    assert.equal(proof.video.audioPolicy, 'silent-aac')
+    assert.equal(proof.video.hasAudio, true)
+    assert.match(proof.video.chineseFontFamily!, /Noto|CJK/u)
+    assert.equal(JSON.stringify(proof).includes(root), false)
+    const path = join(await tempDir(t), 'verified.mp4')
+    writeFileSync(path, bytes)
+    assertOutputStreams(path)
+    assert.deepEqual(jobs(root), [])
+    assert.deepEqual(sandboxContainers(config), [])
+    t.diagnostic(JSON.stringify(proof))
+  },
+)
+
+test(
+  '容器沙箱：IC-013 私有执行在真实捕帧期间取消，等待回收且不交付',
+  { skip: !dockerEnabled, timeout: 160000 },
+  async () => {
+    const config = requireDockerConfig()
+    const root = process.env.OPTISENSUS_RENDER_WORK_ROOT!
+    const input = privateSample('one-clip.svrun')
+    const plan = await preparePrivateBuild(input)
+    const controller = new AbortController()
+    const watcher = watch(root, { recursive: true }, (_, name) => {
+      if (name?.endsWith('.jpg')) controller.abort()
+    })
+    try {
+      await assert.rejects(executePrivateBuild(input, plan, controller.signal), { code: 'RENDER_CANCELLED' })
+      assert.ok(controller.signal.aborted)
+    } finally {
+      watcher.close()
+    }
+    assert.deepEqual(jobs(root), [])
+    assert.deepEqual(sandboxContainers(config), [])
+  },
+)

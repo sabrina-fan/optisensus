@@ -55,6 +55,9 @@ function parseRatio(raw: string | undefined): number {
 }
 
 type FfprobeStream = {
+  codec_name?: string
+  sample_rate?: string
+  channels?: number
   codec_type?: string
   width?: number
   height?: number
@@ -65,7 +68,7 @@ type FfprobeStream = {
 
 type FfprobeOutput = {
   streams?: FfprobeStream[]
-  format?: { duration?: string; size?: string }
+  format?: { format_name?: string; duration?: string; size?: string }
 }
 
 function parseProbeJson(raw: string): FfprobeOutput {
@@ -178,14 +181,37 @@ function parseStreamInfo(parsed: unknown): MediaStreamInfo {
   }
 }
 
-export async function inspectMedia(inputPath: string, deps: MediaDeps): Promise<MediaStreamInfo> {
+async function probeStreams(inputPath: string, deps: MediaDeps) {
   if (inputPath.length === 0) fail('MEDIA_INVALID', '缺少媒体路径')
   const parsed = await runFfprobeJson(
     ['-print_format', 'json', '-show_format', '-show_streams', inputPath],
     deps,
     'ffprobe 探测',
   )
+  return parsed as FfprobeOutput
+}
+
+export async function inspectMedia(inputPath: string, deps: MediaDeps): Promise<MediaStreamInfo> {
+  return parseStreamInfo(await probeStreams(inputPath, deps))
+}
+
+export async function inspectRenderedMp4(path: string, deps: MediaDeps) {
+  const parsed = await probeStreams(path, deps)
+  const streams = parsed.streams ?? []
+  const video = requireVideoStream(streams)
+  verifyAudio(streams.find((stream) => stream.codec_type === 'audio'))
+  if (
+    !parsed.format?.format_name?.split(',').includes('mp4') ||
+    streams.length !== 2 ||
+    video.codec_name !== 'h264'
+  )
+    fail('RENDER_FAILED', '成片必须是单视频、单音频的 H.264 MP4')
   return parseStreamInfo(parsed)
+}
+
+function verifyAudio(audio: FfprobeStream | undefined) {
+  if (audio?.codec_name !== 'aac' || audio.sample_rate !== '48000' || audio.channels !== 2)
+    fail('RENDER_FAILED', '成片音轨与预设不一致')
 }
 
 export async function frameTimestamps(inputPath: string, deps: MediaDeps): Promise<number[]> {

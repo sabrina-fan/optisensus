@@ -98,6 +98,14 @@ async function createGeneratedArtifact(
   }
 }
 
+export async function registerArtifactInTransaction(
+  writer: GeneratedWriter,
+  input: RegisterGeneratedArtifactInput,
+) {
+  const found = await existingArtifact(writer, input, true)
+  return found ?? createGeneratedArtifact(writer, input)
+}
+
 async function registerGeneratedArtifact(
   assetsClient: ConnectedBusinessClient,
   input: RegisterGeneratedArtifactInput,
@@ -105,10 +113,7 @@ async function registerGeneratedArtifact(
   const existing = await existingArtifact(assetsClient, input, true)
   if (existing !== null) return existing
   try {
-    return await assetsClient.$transaction(async (transaction) => {
-      const found = await existingArtifact(transaction, input, false)
-      return found ?? createGeneratedArtifact(transaction, input)
-    })
+    return await assetsClient.$transaction((transaction) => registerArtifactInTransaction(transaction, input))
   } catch (error) {
     const raced = await existingArtifact(assetsClient, input, false).catch(() => null)
     if (raced !== null) return raced

@@ -39,6 +39,33 @@ export function secondaryBatchRows(batch: {
   business: SecondaryBusiness
 }): Record<string, Row[]> {
   return {
+    'business.hypit_build_runs': [
+      {
+        id: 'hypit-' + batch.label,
+        workspaceId: 'ws-' + batch.label,
+        ownerNamespace: 'ns-' + batch.label,
+        projectId: 'p-' + batch.label,
+        userId: 'u-' + batch.label,
+        workbench: 'ic',
+        canvasId: 'c-' + batch.label,
+        snapshotSha256: createHash('sha256').update('{}').digest('hex'),
+        snapshot: {},
+        state: 'cancelled',
+        revision: 2,
+        attempt: 0,
+        requestKey: null,
+        jobId: null,
+        leaseToken: null,
+        leaseUntil: null,
+        proof: null,
+        writeId: null,
+        output: null,
+        code: null,
+        expiresAt: new Date('2026-12-01T00:10:00Z'),
+        createdAt: new Date('2026-12-01T00:00:00Z'),
+        updatedAt: new Date('2026-12-01T00:01:00Z'),
+      },
+    ],
     'business.image_order_bindings': [
       {
         id: createHash('sha256')

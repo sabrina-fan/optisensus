@@ -165,7 +165,7 @@ async function capacityLock(tx: object): Promise<void> {
   await raw.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended('optisensus:executor_capacity', 0::bigint))) AS "lock_call"`
 }
 
-function withCapacity<T>(
+export function withCapacity<T>(
   client: ConnectedBusinessClient,
   work: (tx: BusinessModels) => Promise<T>,
 ): Promise<T> {
@@ -244,7 +244,7 @@ function createData(input: {
   }
 }
 
-function releaseData(status: string, now: Date, errorCode: string | null): Row {
+export function releaseData(status: string, now: Date, errorCode: string | null): Row {
   return {
     status,
     reservedCpuCores: 0,
@@ -258,82 +258,69 @@ function releaseData(status: string, now: Date, errorCode: string | null): Row {
   }
 }
 
-async function enqueueJob(
-  client: ConnectedBusinessClient,
-  input: {
-    readonly scope: ExecutorScope
-    readonly userId: string
-    readonly request: ExecutorJobRequest
-    readonly pools: ExecutorPools
-    readonly now: Date
-  },
+export async function enqueueJobInTransaction(
+  tx: BusinessModels,
+  input: Parameters<ExecutorStore['enqueue']>[0],
+  jobId?: string,
 ): Promise<ExecutorJobRecord> {
-  return withCapacity(client, async (tx) => {
-    const scope = scopeWhere(input.scope)
-    const limits = input.pools[input.request.queue]
-    const queuedCount = await tx.executorJob.count({
-      where: { ...scope, queue: input.request.queue, status: 'queued' },
-    })
-    if (queuedCount >= limits.maxQueued) throw new ExecutorError('EXECUTOR_QUEUE_FULL')
-    const liveRows = await tx.executorJob.findMany({
-      where: { ...scope, queue: input.request.queue, status: { in: ['queued', 'running'] } },
-      select: {
-        reservedCpuCores: true,
-        reservedMemoryBytes: true,
-        reservedTempDiskBytes: true,
-        reservedGpuSlots: true,
-        reservedGpuMemoryBytes: true,
-      },
-    })
-    if (exceedsPool(sumReserved(liveRows), input.request.resources, limits)) {
-      throw new ExecutorError('EXECUTOR_RESOURCE_EXHAUSTED')
-    }
-    const last = await tx.executorJob.findFirst({
-      orderBy: { queueSeq: 'desc' },
-      select: { queueSeq: true },
-    })
-    const queueSeq = (last === null ? 0 : numOf(last.queueSeq)) + 1
-    const row = await tx.executorJob.create({
-      data: createData({ ...input, queueSeq }),
-    })
-    return toJob(row)
+  const scope = scopeWhere(input.scope)
+  const limits = input.pools[input.request.queue]
+  const queuedCount = await tx.executorJob.count({
+    where: { ...scope, queue: input.request.queue, status: 'queued' },
   })
+  if (queuedCount >= limits.maxQueued) throw new ExecutorError('EXECUTOR_QUEUE_FULL')
+  const liveRows = await tx.executorJob.findMany({
+    where: { ...scope, queue: input.request.queue, status: { in: ['queued', 'running'] } },
+    select: {
+      reservedCpuCores: true,
+      reservedMemoryBytes: true,
+      reservedTempDiskBytes: true,
+      reservedGpuSlots: true,
+      reservedGpuMemoryBytes: true,
+    },
+  })
+  if (exceedsPool(sumReserved(liveRows), input.request.resources, limits)) {
+    throw new ExecutorError('EXECUTOR_RESOURCE_EXHAUSTED')
+  }
+  const last = await tx.executorJob.findFirst({
+    orderBy: { queueSeq: 'desc' },
+    select: { queueSeq: true },
+  })
+  const queueSeq = (last === null ? 0 : numOf(last.queueSeq)) + 1
+  const row = await tx.executorJob.create({
+    data: { ...createData({ ...input, queueSeq }), ...(jobId ? { id: jobId } : {}) },
+  })
+  return toJob(row)
 }
 
-async function startJob(
-  client: ConnectedBusinessClient,
-  input: {
-    readonly scope: ExecutorScope
-    readonly jobId: string
-    readonly pools: ExecutorPools
-    readonly now: Date
-  },
+export async function startJobInTransaction(
+  tx: BusinessModels,
+  input: Parameters<ExecutorStore['start']>[0],
 ): Promise<ExecutorJobRecord> {
-  return withCapacity(client, async (tx) => {
-    const row = await tx.executorJob.findFirst({
-      where: { id: input.jobId, ...scopeWhere(input.scope) },
-    })
-    if (row === null) throw new ExecutorError('EXECUTOR_JOB_NOT_FOUND')
-    const job = toJob(row)
-    if (job.status !== 'queued') throw new ExecutorError('EXECUTOR_JOB_STATE_CONFLICT')
-    const limits = input.pools[job.queue]
-    const running = await tx.executorJob.findMany({
-      where: { ...scopeWhere(input.scope), queue: job.queue, status: 'running' },
-      select: { heavy: true },
-    })
-    const runningHeavy = running.filter((item) => item.heavy === true).length
-    if (running.length >= limits.maxActive || (job.heavy && runningHeavy >= limits.heavyMaxActive)) {
-      throw new ExecutorError('EXECUTOR_CAPACITY_LIMITED')
-    }
-    const updated = await tx.executorJob.update({
-      where: { id: job.id },
-      data: { status: 'running', startedAt: input.now, updatedAt: input.now },
-    })
-    return toJob(updated)
+  const row = await tx.executorJob.findFirst({
+    where: { id: input.jobId, ...scopeWhere(input.scope) },
   })
+  if (row === null) throw new ExecutorError('EXECUTOR_JOB_NOT_FOUND')
+  const job = toJob(row)
+  if (job.status !== 'queued') throw new ExecutorError('EXECUTOR_JOB_STATE_CONFLICT')
+  const limits = input.pools[job.queue]
+  const running = await tx.executorJob.findMany({
+    where: { ...scopeWhere(input.scope), queue: job.queue, status: 'running' },
+    select: { heavy: true },
+  })
+  const runningHeavy = running.filter((item) => item.heavy === true).length
+  if (running.length >= limits.maxActive || (job.heavy && runningHeavy >= limits.heavyMaxActive)) {
+    throw new ExecutorError('EXECUTOR_CAPACITY_LIMITED')
+  }
+  const updated = await tx.executorJob.update({
+    where: { id: job.id },
+    data: { status: 'running', startedAt: input.now, updatedAt: input.now },
+  })
+  return toJob(updated)
 }
 
-async function completeJob(
+async function finishJob(
+  status: 'succeeded' | 'cancelled',
   client: ConnectedBusinessClient,
   input: { readonly scope: ExecutorScope; readonly jobId: string; readonly now: Date },
 ): Promise<ExecutorJobRecord> {
@@ -343,53 +330,49 @@ async function completeJob(
     })
     if (row === null) throw new ExecutorError('EXECUTOR_JOB_NOT_FOUND')
     const job = toJob(row)
-    if (job.status !== 'running') throw new ExecutorError('EXECUTOR_JOB_STATE_CONFLICT')
+    if (status === 'cancelled' && isTerminal(job.status)) return job
+    if (status === 'succeeded' && job.status !== 'running')
+      throw new ExecutorError('EXECUTOR_JOB_STATE_CONFLICT')
     const updated = await tx.executorJob.update({
       where: { id: job.id },
-      data: releaseData('succeeded', input.now, null),
+      data: releaseData(status, input.now, null),
     })
     return toJob(updated)
   })
 }
 
-async function cancelJob(
-  client: ConnectedBusinessClient,
-  input: { readonly scope: ExecutorScope; readonly jobId: string; readonly now: Date },
-): Promise<ExecutorJobRecord> {
-  return withCapacity(client, async (tx) => {
-    const row = await tx.executorJob.findFirst({
-      where: { id: input.jobId, ...scopeWhere(input.scope) },
-    })
-    if (row === null) throw new ExecutorError('EXECUTOR_JOB_NOT_FOUND')
-    const job = toJob(row)
-    if (isTerminal(job.status)) return job
-    const updated = await tx.executorJob.update({
-      where: { id: job.id },
-      data: releaseData('cancelled', input.now, null),
-    })
-    return toJob(updated)
-  })
+function publicJob(jobId: string) {
+  if (jobId.startsWith('hypit_')) throw new ExecutorError('EXECUTOR_JOB_NOT_FOUND')
 }
-
 function connectExecutorStore(client: ConnectedBusinessClient): ExecutorStore {
   return {
-    enqueue: (input) => enqueueJob(client, input),
+    enqueue: (input) => withCapacity(client, (tx) => enqueueJobInTransaction(tx, input)),
     async list(scope) {
       const rows = await client.executorJob.findMany({
-        where: scopeWhere(scope),
+        where: { ...scopeWhere(scope), NOT: { id: { startsWith: 'hypit_' } } },
         orderBy: [{ queueSeq: 'asc' }],
       })
       return rows.map((row) => toJob(row))
     },
     async find(scope, jobId) {
+      publicJob(jobId)
       const row = await client.executorJob.findFirst({
         where: { id: jobId, ...scopeWhere(scope) },
       })
       return row === null ? null : toJob(row)
     },
-    start: (input) => startJob(client, input),
-    complete: (input) => completeJob(client, input),
-    cancel: (input) => cancelJob(client, input),
+    async start(input) {
+      publicJob(input.jobId)
+      return withCapacity(client, (tx) => startJobInTransaction(tx, input))
+    },
+    async complete(input) {
+      publicJob(input.jobId)
+      return finishJob('succeeded', client, input)
+    },
+    async cancel(input) {
+      publicJob(input.jobId)
+      return finishJob('cancelled', client, input)
+    },
     async disconnect() {
       await client.$disconnect().catch(() => undefined)
     },

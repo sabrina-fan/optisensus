@@ -108,6 +108,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   {
     owner: 'platform/assets',
     schema: 'business',
+    table: 'hypit_build_runs',
+    model: 'HypitBuildRun',
+    delegate: 'hypitBuildRun',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
     table: 'image_order_bindings',
     model: 'ImageOrderBinding',
     delegate: 'imageOrderBinding',
