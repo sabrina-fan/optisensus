@@ -1,4 +1,4 @@
-import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
+import { CyProjectHeader } from '../../../../cy-start/CyProjectHeader.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -7,10 +7,10 @@ import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
-import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
+import type { WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { AnimationWorkspace } from './AnimationWorkspace.tsx'
-import styles from './animation.module.css'
+import styles from '../../../../cy-start/entry.module.css'
 
 export const metadata: Metadata = {
   title: '代码动画 · Optisensus',
@@ -111,33 +111,6 @@ function AnimationUnavailable({ message }: { message: string }) {
   )
 }
 
-function AnimationPageMeta({
-  detail,
-  project,
-}: {
-  detail: WorkbenchDetail
-  project: { id: string; name: string; canWrite: boolean }
-}) {
-  return (
-    <dl className="meta">
-      <div>
-        <dt>工作空间</dt>
-        <dd data-testid="animation-workspace-name">{detail.workspace.name}</dd>
-      </div>
-      <div>
-        <dt>项目</dt>
-        <dd data-testid="animation-project-name">{project.name}</dd>
-      </div>
-      <div>
-        <dt>操作权限</dt>
-        <dd data-testid="animation-permission" data-can-write={String(project.canWrite)}>
-          {permissionLabel(project.canWrite)}
-        </dd>
-      </div>
-    </dl>
-  )
-}
-
 function AnimationPageView({
   detail,
   project,
@@ -150,31 +123,13 @@ function AnimationPageView({
   return (
     <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
       <section
-        className={`os-card workbench-card detail-card ${styles.card}`}
+        className={styles.entry}
         data-testid="animation-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">CY · 代码动画</p>
-            <h1>代码动画 · 配方预览与渲染</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：沿用声明式动画配方与模板，冻结参数快照后分别生成预览与正式渲染，核对时间轴、效果与版本；未经允许的配方不执行，改模板不改变旧结果。
-            </p>
-          </div>
-          <a
-            className="os-button os-button--ghost back-link"
-            href={`/workbench/cy?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-            data-testid="back-to-workbench"
-          >
-            返回工作台
-          </a>
-        </div>
-        <AnimationPageMeta detail={detail} project={project} />
-        <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="animation" />
+        <CyProjectHeader detail={detail} project={project} current="animation" />
         <AnimationWorkspace
           workspaceId={detail.workspace.id}
           projectId={project.id}

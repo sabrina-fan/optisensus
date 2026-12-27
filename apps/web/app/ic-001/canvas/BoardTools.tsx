@@ -1,3 +1,4 @@
+import { DeliveryPanel } from '../../workbench/DeliveryPanel.tsx'
 import { PromptPanel } from '../../workbench/prompts/PromptPanel.tsx'
 import { PersonalAssetsPanel } from '../../workbench/personal-assets/PersonalAssetsPanel.tsx'
 import { useRef, useState } from 'react'
@@ -8,7 +9,7 @@ import { kinds, type Kind, type Point } from './board-model.ts'
 import styles from './Board.module.css'
 
 export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
-  const [source, set] = useState<'assets' | 'prompts' | null>(null)
+  const [source, set] = useState<'assets' | 'prompts' | 'delivery' | null>(null)
   const workspace = state.activeWorkspace
   if (!workspace) return null
   const query = '?workspaceId=' + encodeURIComponent(workspace.id)
@@ -21,6 +22,7 @@ export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
             {link.label}
           </a>
         ))}
+      <a href={'/workbench/cy' + query}>工程剪辑 · 选择 CY 项目</a>
       {workspace.detail && (
         <>
           <button
@@ -35,6 +37,13 @@ export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
           >
             提示词库
           </button>
+          <button
+            aria-expanded={source === 'delivery'}
+            onClick={() => set(source === 'delivery' ? null : 'delivery')}
+          >
+            交付归档
+          </button>
+          {source === 'delivery' && <DeliveryPanel detail={workspace.detail} />}
           {source === 'assets' && <PersonalAssetsPanel detail={workspace.detail} />}
           {source === 'prompts' && <PromptPanel detail={workspace.detail} />}
         </>
@@ -60,7 +69,7 @@ export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
   )
 }
 
-const icons: Record<Kind, string> = {
+export const icons: Record<Kind, string> = {
   text: 'T',
   image: '▧',
   video: '▶',
@@ -125,4 +134,39 @@ export function attach(b: Board, file?: File, point?: Point) {
     b.add(type, point, { dataUrl: reader.result, mimeType: file.type }, file.name)
   }
   reader.readAsDataURL(file)
+}
+
+export function Legend({ b, close }: { b: Board; close: () => void }) {
+  const [highlight, set] = useState(!!b.highlight)
+  return (
+    <div className={styles.legend}>
+      <button
+        aria-pressed={highlight}
+        onClick={() => {
+          b.mark(undefined)
+          set(!highlight)
+        }}
+      >
+        高亮
+      </button>
+      {highlight ? (
+        <div role="group" aria-label="按节点类别高亮" className={styles.palette}>
+          {(Object.keys(kinds) as Kind[]).map((type) => (
+            <button
+              key={type}
+              data-kind={type}
+              data-icon={icons[type]}
+              aria-pressed={b.highlight === type}
+              aria-label={'高亮' + kinds[type] + '类节点'}
+              onClick={() => b.mark(b.highlight === type ? undefined : type)}
+            >
+              {kinds[type]}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Creator b={b} close={close} />
+      )}
+    </div>
+  )
 }

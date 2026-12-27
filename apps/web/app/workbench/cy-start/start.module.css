@@ -61,13 +61,7 @@
 
 .cover,
 .landscape {
-  background:
-    radial-gradient(ellipse 120% 50% at 90% 115%, #241713 55%, transparent 55.5%),
-    radial-gradient(ellipse 110% 60% at 0 108%, #6a3520 62%, transparent 62.4%),
-    radial-gradient(ellipse 110% 55% at 98% 92%, #b77944 60%, transparent 60.4%),
-    radial-gradient(ellipse 110% 65% at 0% 92%, #d8a565 65%, transparent 65.4%),
-    radial-gradient(circle at 73% 32%, #fff8d0 0 7%, transparent 7.5%),
-    linear-gradient(158deg, #625750, #f9db9f 48%, #a67049 80%);
+  background: #765037 url('../../art/dunes.webp') 44% 52% / cover;
   border-radius: var(--os-radius-lg);
 }
 
@@ -78,7 +72,7 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  min-height: clamp(22rem, 43cqi, 35rem);
+  min-height: clamp(23rem, 49cqi, 35rem);
   padding: 1.5rem;
   box-shadow: var(--os-shadow-soft);
 }
@@ -207,12 +201,12 @@
 }
 
 .landscape {
-  aspect-ratio: 1.55;
+  aspect-ratio: 1.2;
   border-radius: var(--os-radius-sm);
 }
 
 .modules strong {
-  font: 600 1.2rem var(--cy-serif);
+  font: 600 clamp(1.2rem, 2.45cqi, 1.6rem) var(--cy-serif);
 }
 .modules small {
   display: block;

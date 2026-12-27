@@ -1,4 +1,4 @@
-import { captureThemes } from './support/ui-005-evidence.mts'
+import { captureEntry, captureThemes } from './support/ui-005-evidence.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { STUDIO_SCRIPT } from '../../api/test/support/book-studio-fixture.mts'
 import {
@@ -14,6 +14,10 @@ test.use({ trace: 'off', video: 'on', actionTimeout: 12000, viewport: { width: 1
 
 async function createDraft(page: Page) {
   await uploadPdf(page)
+  await captureEntry(page, 'books')
+  await expect(page.getByRole('button', { name: /打开图书 合成图书/u })).toBeVisible()
+  await page.getByRole('button', { name: /打开图书 合成图书/u }).press('Enter')
+  await expect(page.getByTestId('book-studio-book')).toBeFocused()
   await page.getByTestId('book-studio-generate-ideas').click()
   await page.getByTestId('book-studio-idea').first().getByTestId('book-studio-select-idea').click()
   await page.getByTestId('book-studio-script-input').fill(STUDIO_SCRIPT)

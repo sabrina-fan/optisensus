@@ -1,3 +1,4 @@
+import { mediaScene, destinations } from './support/ui-004-media.mts'
 import { assistant, connections, portClearance } from './support/ui-004-connections.mts'
 import { lens, restoredLens } from './support/ui-004-optics.mts'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -50,6 +51,8 @@ test('UI-004 无归档新建、改名、复制、删除与重开', { timeout: 18
   const { cookie } = await createSessionAccount(services.apiBase, email, 'board')
   const workspace = await createWorkspace(services.apiBase, email, '海岸工作室')
   await grantEntitlement(services.apiBase, cookie, workspace, 'ic')
+  await grantEntitlement(services.apiBase, cookie, workspace, 'cy')
+  await createProject(services.apiBase, cookie, workspace, 'cy', '剪辑工程')
   await createProject(services.apiBase, cookie, workspace, 'ic', '海岸长片')
   const login = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })
   const blocked: string[] = []
@@ -76,11 +79,13 @@ test('UI-004 无归档新建、改名、复制、删除与重开', { timeout: 18
   await expect(page.getByTestId('canvas-empty')).toBeVisible()
   await page.screenshot({ path: resolve(evidence, 'empty.png') })
   await manage(page)
+  await destinations(page, evidence)
   await board(page)
   await exercises(page)
   await connections(page, evidence)
   await gestures(page)
   await appearance(page)
+  await mediaScene(page, evidence)
   await assistant(page, evidence)
   await portClearance(page, evidence)
   await archive(page)

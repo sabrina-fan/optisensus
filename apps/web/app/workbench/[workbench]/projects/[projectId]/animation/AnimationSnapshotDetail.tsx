@@ -123,22 +123,27 @@ function DetailHead({ snapshot }: { snapshot: AnimationSnapshotView }) {
       <div>
         <p className={styles.eyebrow}>冻结快照 · {snapshot.recipe.label}</p>
         <h2 data-testid="animation-snapshot-title">{snapshot.title}</h2>
-        <p className={styles.note}>
-          快照 <code>{snapshot.snapshotId}</code> · 创建于 {formatTimestamp(snapshot.createdAt)}
-        </p>
-        <p
-          className={styles.freezeLine}
-          data-testid="animation-template-freeze"
-          data-template-id={snapshot.template.templateId}
-          data-template-version={snapshot.template.version}
-          data-template-snapshot-hash={snapshot.template.snapshotHash}
-        >
-          模板「{snapshot.template.name}」v{snapshot.template.version} 已冻结 · 模板摘要{' '}
-          <code>{snapshot.template.snapshotHash}</code>
-        </p>
-        <p className={styles.digestLine}>
-          快照摘要 <code data-testid="animation-snapshot-digest">{snapshot.snapshotDigest}</code>
-        </p>
+        <p className={styles.note}>创建于 {formatTimestamp(snapshot.createdAt)}</p>
+        <details>
+          <summary>核对模板与输入快照</summary>
+          <p>
+            快照 <code>{snapshot.snapshotId}</code>
+          </p>
+          <p
+            className={styles.freezeLine}
+            data-testid="animation-template-freeze"
+            data-template-id={snapshot.template.templateId}
+            data-template-version={snapshot.template.version}
+            data-template-snapshot-hash={snapshot.template.snapshotHash}
+          >
+            模板「{snapshot.template.name}」v{snapshot.template.version} 已冻结 · 模板摘要{' '}
+            <code>{snapshot.template.snapshotHash}</code>
+          </p>
+          <p className={styles.digestLine}>
+            快照摘要 <code data-testid="animation-snapshot-digest">{snapshot.snapshotDigest}</code>
+          </p>
+          <SnapshotFields snapshot={snapshot} />
+        </details>
       </div>
       <span className={styles.badge}>模板 v{snapshot.template.version}</span>
     </div>
@@ -192,7 +197,6 @@ export function AnimationSnapshotDetail({
     >
       <DetailHead snapshot={snapshot} />
       <DetailActions busy={busy} canWrite={canWrite} onRender={onRender} />
-      <SnapshotFields snapshot={snapshot} />
       <div className={styles.renderGrid}>
         <AnimationRenderPanel
           mode="preview"

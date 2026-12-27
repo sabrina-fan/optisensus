@@ -106,6 +106,9 @@ function HandoffPanelHead() {
   return (
     <div className={styles.panelHead}>
       <div>
+        <a href="#cut" className={styles.eyebrow}>
+          ↑ 返回剪辑台
+        </a>
         <p className={styles.eyebrow}>任务交接</p>
         <h2>自动剪辑 / 图书草稿交接为可编辑工程</h2>
         <p className={styles.note}>

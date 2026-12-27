@@ -12,19 +12,7 @@ import { ReplacementEditor } from './EditorDraftRows.tsx'
 import styles from './editor.module.css'
 
 function DraftHeading({ currentRevision }: { currentRevision: number | null }) {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <p className={styles.eyebrow}>修订编排</p>
-        <h2>素材、字幕与另存修订</h2>
-        <p className={styles.note}>
-          当前草稿基于最新修订 {currentRevision ?? '—'}；保存将新增修订 {(currentRevision ?? 0) + 1}
-          ，旧修订与原始素材保持不变。
-        </p>
-      </div>
-      <span className={styles.badge}>只追加版本</span>
-    </div>
-  )
+  return <span className={styles.hint}>基于修订 {currentRevision ?? '—'} · 保存为新版本</span>
 }
 
 function DraftEditors({
@@ -41,14 +29,6 @@ function DraftEditors({
   const { draft } = state
   return (
     <>
-      <ReplacementEditor
-        rows={draft.replacements}
-        assets={assets}
-        busy={state.busy}
-        onAdd={() => state.addReplacement(defaultReplacementAsset(assets), fps, frameCount)}
-        onChange={state.updateReplacement}
-        onRemove={state.removeReplacement}
-      />
       <EditorSubtitleList
         rows={draft.subtitles}
         prefix="editor-draft-subtitle"
@@ -57,6 +37,14 @@ function DraftEditors({
         onAdd={() => state.addSubtitle(fps, frameCount)}
         onChange={state.updateSubtitle}
         onRemove={state.removeSubtitle}
+      />
+      <ReplacementEditor
+        rows={draft.replacements}
+        assets={assets}
+        busy={state.busy}
+        onAdd={() => state.addReplacement(defaultReplacementAsset(assets), fps, frameCount)}
+        onChange={state.updateReplacement}
+        onRemove={state.removeReplacement}
       />
     </>
   )
@@ -108,17 +96,18 @@ export function EditorDraftPanel({
   return (
     <section className={styles.panel} data-testid="editor-draft-panel">
       <DraftHeading currentRevision={latestRevision} />
-      <EditorPauseTrimPanel pause={state.pauseTrim} canWrite={canWrite} busy={state.busy} />
+
       {canWrite ? (
         <>
-          <DraftEditors state={state} assets={assets} fps={fps} frameCount={frameCount} />
           <DraftActions state={state} latestRevision={latestRevision} />
+          <DraftEditors state={state} assets={assets} fps={fps} frameCount={frameCount} />
         </>
       ) : (
         <p className={styles.note} data-testid="editor-draft-readonly">
           只读权限：不能添加替换片段、编辑字幕或另存修订。
         </p>
       )}
+      <EditorPauseTrimPanel pause={state.pauseTrim} canWrite={canWrite} busy={state.busy} />
     </section>
   )
 }

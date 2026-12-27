@@ -59,9 +59,7 @@ export function AnimationRecipePanel({ recipes }: { recipes: readonly AnimationR
         <div>
           <p className={styles.eyebrow}>授权白名单</p>
           <h2>声明式动画配方</h2>
-          <p className={styles.note}>
-            仅白名单内的配方可生成快照并进入沙箱渲染；模板声明的配方、动效、字体或音频不在白名单时直接拒绝，不执行渲染。
-          </p>
+          <p className={styles.note}>只有配方、动效、字体和音频均获授权，才可创建快照并渲染。</p>
         </div>
         <span className={styles.badge}>{recipes.length} 个已授权</span>
       </div>
@@ -87,7 +85,10 @@ export function AnimationRecipePanel({ recipes }: { recipes: readonly AnimationR
               </code>
             </div>
             <p className={styles.note}>{recipe.description}</p>
-            <RecipeFacts recipe={recipe} />
+            <details>
+              <summary>查看配方与时间线限制</summary>
+              <RecipeFacts recipe={recipe} />
+            </details>
           </article>
         ))}
       </div>

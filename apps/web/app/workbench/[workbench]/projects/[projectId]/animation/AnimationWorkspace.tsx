@@ -1,4 +1,6 @@
 'use client'
+import { AssetPicture } from '../../../../cy-start/AssetPicture.tsx'
+import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
 import { BundleAnimation } from './BundleAnimation.tsx'
 
@@ -81,6 +83,35 @@ function WorkspaceDetail({
   return null
 }
 
+function AnimationSource({
+  asset,
+  base,
+  library,
+}: {
+  asset: ReturnType<typeof useAnimationSelection>['selectedAsset']
+  base: string
+  library: string
+}) {
+  return (
+    <figure className={styles.source} data-theme="dark" aria-label="输入素材预览">
+      <figcaption>
+        输入素材预览 <a href={library}>素材库 ↗</a>
+      </figcaption>
+      {asset ? (
+        <AssetPicture
+          base={base}
+          assetId={asset.assetId}
+          versionId={asset.versionId}
+          name={asset.name}
+          kind="image"
+        />
+      ) : (
+        <p>从项目素材库选择一张图片</p>
+      )}
+    </figure>
+  )
+}
+
 export function AnimationWorkspace({
   workspaceId,
   projectId,
@@ -108,15 +139,24 @@ export function AnimationWorkspace({
       ) : null}
       <div className={projectStyles.desk}>
         <div className={styles.stack}>
-          <AnimationRecipePanel recipes={state.recipes} />
+          <nav className={projectStyles.steps} aria-label="动画准备">
+            <a href={cyProjectLink(workspaceId, projectId, 'script-pairing')}>口播原片与文案配对 ↗</a>
+            <a href={cyProjectLink(workspaceId, projectId, 'reference-proposals')}>参考片研究 ↗</a>
+          </nav>
           <AnimationCreatePanel
             selection={selection}
             busy={state.busy}
             canWrite={canWrite}
             onCreate={createSnapshot}
           />
+          <AnimationRecipePanel recipes={state.recipes} />
         </div>
-        <ResizablePanel title="快照与渲染" side="right" defaultWidth={360}>
+        <ResizablePanel title="快照与渲染" side="right" defaultWidth={420}>
+          <AnimationSource
+            asset={selection.selectedAsset}
+            base={assetsBase}
+            library={cyProjectLink(workspaceId, projectId, 'library')}
+          />
           <AnimationSnapshotList
             snapshots={state.snapshots}
             selectedId={state.selectedId}

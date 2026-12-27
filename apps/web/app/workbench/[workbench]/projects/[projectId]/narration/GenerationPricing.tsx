@@ -87,3 +87,18 @@ export function useSegmentPrice(task: JmTask, index: number, generation: Narrati
     message: `第 ${index} 段预计 ${formatAmount(row.estimated_amount)} 微元 · 任务预算 ${formatAmount(task.budget)} 微元 · 已花费 ${formatAmount(task.spent)} 微元`,
   }
 }
+
+export function CostSummary({ task }: { task: JmTask | null }) {
+  const { budget, reason } = useContext(PricingContext)
+  if (!task) return null
+  const quote =
+    !reason && budget?.pricing_status === 'configured' && budget.rows.length > 0
+      ? budget.estimated_total
+      : null
+  return (
+    <small>
+      已花费 {task.spent} 微元 · {quote == null ? '待核价' : '预计 ' + quote + ' 微元'} ·{' '}
+      {task.libraryName ?? '未套用人物与音色'}
+    </small>
+  )
+}

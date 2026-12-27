@@ -5,7 +5,13 @@ import {
   inviteMember,
   acceptInvitation,
 } from './support/permissions-web-api.mts'
-import { captureThemes, recordInteraction } from './support/ui-005-evidence.mts'
+import {
+  captureThemes,
+  checkCutRoom,
+  checkInterrupt,
+  captureEntry,
+  recordInteraction,
+} from './support/ui-005-evidence.mts'
 import { initializeRevisionZero, waitReadyPreview } from './support/cy-001-editor-flow.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { startEditorWebServices, type EditorWebServices } from './support/editor-web-services.mts'
@@ -61,6 +67,7 @@ test('UI-005 创作模块按原序进入当前工作空间的项目', async ({ p
     )
   }
   const first = modules.getByRole('link').first()
+  await captureEntry(page, 'home')
   await first.hover()
   await expect
     .poll(() => first.evaluate((el) => getComputedStyle(el.lastElementChild!).transform))
@@ -89,6 +96,8 @@ test('UI-005 工程剪辑按帧定位、拖入素材吸附、保存并回看历�
   await expect(page.getByRole('slider', { name: '工程播放头' })).toBeDisabled()
   await page.getByTestId('editor-preview-ensure').click()
   await waitReadyPreview(page)
+  await checkCutRoom(page)
+  await checkInterrupt(page)
   await recordInteraction(page, () => checkPanels(page))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const grip = page.getByRole('separator', { name: '调整工程素材宽度' })

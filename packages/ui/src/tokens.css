@@ -17,7 +17,7 @@
   --os-radius-lg: 18px;
   --os-radius-xl: 24px;
   --os-control-height: 42px;
-  --os-topbar-height: 64px;
+  --os-topbar-height: 52px;
   --os-sidebar-width: 272px;
   --os-content-max: 1060px;
 
@@ -31,7 +31,7 @@
   --os-color-text-muted: #675743;
   --os-color-text-subtle: #6e5e4b;
   --os-color-border: #e0d4c1;
-  --os-color-border-strong: #9a8469;
+  --os-color-border-strong: #957f64;
   --os-color-accent: #895321;
   --os-color-accent-hover: #6f431a;
   --os-color-on-accent: #fffbf4;

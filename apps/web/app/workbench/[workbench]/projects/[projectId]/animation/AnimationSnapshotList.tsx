@@ -18,7 +18,6 @@ function SnapshotListHeader({
       <div>
         <p className={styles.eyebrow}>版本冻结</p>
         <h2>动画快照</h2>
-        <p className={styles.note}>每个快照固定当时的模板版本、模板内容与输入素材；可随时回看旧快照。</p>
       </div>
       <div className={styles.headActions}>
         <span className={styles.badge} data-testid="animation-snapshot-count">
