@@ -4,6 +4,7 @@ import type { BusinessModels } from '@optisensus/database'
 import type { TaskScope } from './task-records.js'
 import { TaskError } from './task-policy.js'
 import {
+  LedgerAbort,
   toAccount,
   toPricingRule,
   toPricingRuleTerm,
@@ -98,9 +99,96 @@ export async function listReservations(
 }
 
 export function canReserve(account: BudgetAccountRecord, estimate: number): boolean {
+  // 先抵扣冲正，避免安全整数相加后丢失最低位。
   return (
-    account.reservedAmount + estimate + account.settledAmount - account.reversedAmount <= account.limitAmount
+    estimate <=
+    account.limitAmount - account.reservedAmount - (account.settledAmount - account.reversedAmount)
   )
+}
+
+const maxAmount = BigInt(Number.MAX_SAFE_INTEGER)
+
+function accountKey({
+  workspaceId,
+  ownerNamespace,
+  workbench,
+  userId,
+  model,
+  unit,
+}: BudgetAccountRecord | BudgetReservationRecord) {
+  return { workspaceId, ownerNamespace, workbench, userId, model, unit }
+}
+
+// 等锁后 PostgreSQL 会重验余额边界。只在其他事务改变额度或实耗导致边界失效时重新取数。
+export async function incrementReserved(
+  client: BusinessModels,
+  initial: BudgetAccountRecord,
+  estimate: number,
+  now: Date,
+) {
+  const key = { ...accountKey(initial), id: initial.id }
+  let account = initial
+  for (let attempt = 0; attempt < 32; attempt++) {
+    if (!canReserve(account, estimate)) throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
+    const available = account.limitAmount - (account.settledAmount - account.reversedAmount)
+    const result = await client.budgetAccount.updateMany({
+      where: {
+        ...key,
+        limitAmount: { gte: BigInt(account.limitAmount), lte: maxAmount },
+        settledAmount: { lte: BigInt(account.settledAmount) },
+        reversedAmount: { gte: BigInt(account.reversedAmount) },
+        reservedAmount: { lte: BigInt(available - estimate) },
+      },
+      data: { reservedAmount: { increment: BigInt(estimate) }, version: { increment: 1 }, updatedAt: now },
+    })
+    if (result.count === 1) return
+    const row = await client.budgetAccount.findFirst({ where: key })
+    if (!row) throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
+    account = toAccount(row)
+  }
+  throw new TaskError('BUDGET_CONFLICT', '预算账户并发更新冲突')
+}
+
+// budget_accounts_amounts_check 保证预留 + 实耗 - 冲正 <= 上限。
+// 释放和预留内结算不会增加净占用。超出预留时仍走版本比较，按完整余额复核差额。
+export async function consumeReserved(
+  client: BusinessModels,
+  reservation: BudgetReservationRecord,
+  now: Date,
+  charge?: number,
+) {
+  const estimate = reservation.estimatedAmount
+  const debit = charge ?? 0
+  const key = { ...accountKey(reservation), id: reservation.accountId }
+  const delta = {
+    reservedAmount: { decrement: BigInt(estimate) },
+    settledAmount: { increment: BigInt(debit) },
+  }
+  if (debit <= estimate) {
+    const changed = await client.budgetAccount.updateMany({
+      where: {
+        ...key,
+        limitAmount: { lte: maxAmount },
+        reservedAmount: { gte: BigInt(estimate) },
+        settledAmount: { lte: maxAmount - BigInt(debit) },
+      },
+      data: { ...delta, version: { increment: 1 }, updatedAt: now },
+    })
+    if (changed.count === 1) return
+  }
+  await casAccount(client, key.id, now, (account) => {
+    if (
+      !isDeepStrictEqual(accountKey(account), accountKey(reservation)) ||
+      account.reservedAmount < estimate ||
+      BigInt(account.settledAmount) + BigInt(debit) > maxAmount
+    ) {
+      if (charge !== undefined) throw new LedgerAbort('account_inconsistent')
+      throw new TaskError('BUDGET_ACCOUNT_INCONSISTENT', '预算账户状态不一致')
+    }
+    if (debit > estimate && !canReserve(account, debit - estimate))
+      throw new LedgerAbort('budget_exceeded_on_settlement')
+    return { data: delta, result: null }
+  })
 }
 
 export async function requirePayableRule(

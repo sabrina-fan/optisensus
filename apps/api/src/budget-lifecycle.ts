@@ -4,6 +4,7 @@ import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } fro
 import { TaskError } from './task-policy.js'
 import {
   LedgerAbort,
+  toAccount,
   toReservation,
   type BudgetReservationRecord,
   type MeasuredUsageInput,
@@ -11,7 +12,13 @@ import {
   type PricingRuleTermRecord,
   type SettleBudgetResult,
 } from './budget-records.js'
-import { updateCallAttempts, canReserve, casAccount, listReservations } from './budget-access.js'
+import {
+  updateCallAttempts,
+  canReserve,
+  incrementReserved,
+  consumeReserved,
+  listReservations,
+} from './budget-access.js'
 import { unconfiguredBudgetAllowed, type BudgetMode, type BudgetWorkspace } from './budget-policy.js'
 import {
   assertReservationsInScope,
@@ -24,33 +31,26 @@ import {
 export type { ReserveInput } from './task-budget-call-policy.js'
 export { listReservationsInScope, requireScopedReservations, type ReservationScope } from './budget-scope.js'
 
-async function claimReservationAccount(
-  client: BusinessModels,
-  input: ReserveInput,
-  model: string,
-  term: PricingRuleTermRecord,
-): Promise<string> {
-  const scope = input.scope
-  const accountRow = await client.budgetAccount.findFirst({
+async function reservationAccounts(client: BusinessModels, input: ReserveInput, rule: PricingRuleRecord) {
+  const { workspaceId, ownerNamespace, workbench } = input.scope
+  const rows = await client.budgetAccount.findMany({
     where: {
-      workspaceId: scope.workspaceId,
-      ownerNamespace: scope.ownerNamespace,
-      workbench: scope.workbench,
+      workspaceId,
+      ownerNamespace,
+      workbench,
       userId: input.userId,
-      model,
-      unit: term.unit,
+      model: rule.model,
+      unit: { in: rule.terms.map((term) => term.unit) },
     },
   })
-  if (accountRow === null) throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
-  const accountId = String(accountRow.id)
-  await casAccount(client, accountId, input.now, (account) => {
-    const nextReserved = account.reservedAmount + term.estimateAmount
-    if (!canReserve(account, term.estimateAmount)) {
+  const accounts = new Map(rows.map(toAccount).map((account) => [account.unit, account]))
+  return rule.terms.map((term) => {
+    const account = accounts.get(term.unit)
+    if (!account) throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
+    if (!canReserve(account, term.estimateAmount))
       throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
-    }
-    return { data: { reservedAmount: BigInt(nextReserved) }, result: null }
+    return { account, term }
   })
-  return accountId
 }
 
 async function reserveTerm(
@@ -58,9 +58,9 @@ async function reserveTerm(
   input: ReserveInput,
   rule: PricingRuleRecord,
   term: PricingRuleTermRecord,
+  accountId: string,
 ): Promise<BudgetReservationRecord> {
   const scope = input.scope
-  const accountId = await claimReservationAccount(client, input, rule.model, term)
   const reservationId = `brsv_${randomUUID()}`
   const base = reservationBase(scope, input.userId, rule, input.taskId)
   const reservationRow = await client.budgetReservation.create({
@@ -147,8 +147,13 @@ export async function reserveBudget(
   if (!(await hasBudgetAccounts(client, scope))) return []
   const rule = await confirmedRule(client, input)
   const reservations: BudgetReservationRecord[] = []
-  for (const term of rule.terms) {
-    reservations.push(await reserveTerm(client, input, rule, term))
+  const terms = await reservationAccounts(client, input, rule)
+  // 先写本单记录，最后按计价单位顺序短暂锁住共享账户。任何一个单位不足都会回滚整个事务。
+  for (const { account, term } of terms) {
+    reservations.push(await reserveTerm(client, input, rule, term, account.id))
+  }
+  for (const { account, term } of terms) {
+    await incrementReserved(client, account, term.estimateAmount, input.now)
   }
   return reservations
 }
@@ -178,15 +183,6 @@ async function releaseReservation(
     },
   })
   if (changed.count === 0) return null
-  await casAccount(client, reservation.accountId, now, (account) => {
-    if (account.reservedAmount < reservation.estimatedAmount) {
-      throw new TaskError('BUDGET_ACCOUNT_INCONSISTENT', '预算账户状态不一致')
-    }
-    return {
-      data: { reservedAmount: BigInt(account.reservedAmount - reservation.estimatedAmount) },
-      result: null,
-    }
-  })
   const fresh = await client.budgetReservation.findUnique({ where: { id: reservation.id } })
   if (fresh === null) throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
   await client.ledgerEntry.create({
@@ -226,6 +222,7 @@ async function releaseBudget(
     const entry = await releaseReservation(client, reservation, reason, now, tag)
     if (entry !== null) released.push(entry)
   }
+  for (const entry of released) await consumeReserved(client, entry, now)
   return released
 }
 
@@ -250,18 +247,6 @@ async function settleStep(
     },
   })
   if (flipped.count === 0) throw new LedgerAbort('reservation_concurrent_update')
-  await casAccount(client, reservation.accountId, input.now, (account) => {
-    if (account.reservedAmount < reservation.estimatedAmount) throw new LedgerAbort('account_inconsistent')
-    const nextReserved = account.reservedAmount - reservation.estimatedAmount
-    const nextSettled = account.settledAmount + step.charge
-    if (nextReserved + nextSettled - account.reversedAmount > account.limitAmount) {
-      throw new LedgerAbort('budget_exceeded_on_settlement')
-    }
-    return {
-      data: { reservedAmount: BigInt(nextReserved), settledAmount: BigInt(nextSettled) },
-      result: null,
-    }
-  })
   await client.ledgerEntry.create({
     data: {
       id: `bldg_${randomUUID()}`,
@@ -312,7 +297,9 @@ async function settleBudget(
   for (const step of plan) {
     await settleStep(client, taskId, step, input)
   }
-  return { kind: 'settled', reservations: await listReservations(client, taskId) }
+  const settled = await listReservations(client, taskId)
+  for (const step of plan) await consumeReserved(client, step.reservation, input.now, step.charge)
+  return { kind: 'settled', reservations: settled }
 }
 
 export async function releaseBudgetInScope(
