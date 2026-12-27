@@ -1,0 +1,85 @@
+.login {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: 'bar bar' 'artwork form';
+  --serif: 'Iowan Old Style', Palatino, 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
+}
+
+.login :global(.os-skip-link:focus) {
+  top: 60px;
+}
+
+.login :global(.os-auth-shell) {
+  display: contents;
+}
+
+.login :global(.os-auth-topbar) {
+  grid-area: bar;
+  background: var(--os-color-topbar);
+  max-width: none;
+  min-height: 52px;
+  padding: 5px 22px;
+  border-bottom: 1px solid var(--os-color-border);
+}
+
+.login :global(.os-auth-main) {
+  padding: clamp(24px, 6vw, 72px);
+  grid-area: form;
+  background:
+    radial-gradient(
+      90% 70% at 100% 0%,
+      color-mix(in srgb, var(--os-color-accent) 9%, transparent),
+      transparent 55%
+    ),
+    var(--os-color-surface);
+}
+
+.login :global(.os-auth-card) {
+  width: min(380px, 100%);
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.login h1 {
+  font: 500 28px/1.15 var(--serif);
+  margin: 10px 0 6px;
+}
+
+.login :global(.auth-form) {
+  margin-top: 18px;
+  gap: 14px;
+}
+
+/* 598d2f2a 本地合成的 1600×900 沙丘暮色，静态编码，登录时无需绘制画布。 */
+.art {
+  grid-area: artwork;
+  color: #fff7ea;
+  background:
+    linear-gradient(rgba(20, 14, 10, 0.18), rgba(20, 14, 10, 0.52)),
+    radial-gradient(90% 70% at 20% 20%, rgba(255, 232, 198, 0.18), transparent 60%),
+    #765037 url('../art/dunes.webp') 40% 55% / cover;
+  display: flex;
+  align-items: end;
+  padding: clamp(24px, 5vh, 54px) clamp(24px, 4vw, 56px);
+  font: 500 clamp(34px, 4.6vw, 60px) / 0.98 var(--serif);
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 18px rgb(20 12 6 / 45%);
+}
+
+.art p {
+  margin: 14px 0 0;
+  font: 600 10px/1.3 var(--os-font-mono);
+  letter-spacing: 0.2em;
+}
+
+@media (max-width: 860px) {
+  .login {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(200px, 0.8fr) auto;
+    grid-template-areas: 'bar' 'artwork' 'form';
+  }
+}
