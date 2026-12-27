@@ -773,3 +773,110 @@ dialog.menu {
 dialog.menu strong {
   padding: 6px 10px;
 }
+
+/* Short viewports include browser zoom. Keep both docks above the fold. */
+@media (max-height: 640px) {
+  .board {
+    height: calc(100svh - var(--board-start, var(--os-topbar-height)));
+    min-height: min-content;
+    grid-template-rows: auto minmax(240px, 1fr) auto;
+  }
+  .surface {
+    min-height: 0;
+  }
+  .rail {
+    inset: auto auto 54px 50%;
+    transform: translateX(-50%);
+    flex-direction: row;
+    max-width: calc(100% - 12px);
+  }
+  .rail button {
+    width: 32px;
+    min-height: 30px;
+    padding: 4px;
+  }
+  .board .map {
+    bottom: 106px;
+  }
+  .surface .menu {
+    max-height: calc(100% - 10px);
+    overflow: auto;
+  }
+  .surface .menu > * {
+    flex-shrink: 0;
+  }
+  .hint {
+    bottom: 104px;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 340px) {
+  .bar {
+    flex-wrap: wrap;
+  }
+  .bar strong {
+    flex-basis: calc(100% - 114px);
+    max-width: none;
+  }
+  .bar :is(button, select) {
+    padding-inline: 3px;
+  }
+  .bar button:not(.primary) {
+    width: 26px;
+  }
+  .links {
+    top: 82px;
+    min-width: 0;
+  }
+  .links a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    flex-wrap: wrap;
+  }
+  .legend {
+    left: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 3px;
+  }
+  .legend .palette {
+    display: contents;
+  }
+  .zoom {
+    width: max-content;
+    max-width: calc(100% - 12px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .zoom span {
+    display: none;
+  }
+  .zoom button {
+    min-width: 24px;
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 640px) and (max-width: 340px) {
+  .board {
+    height: auto;
+    grid-template-rows: auto minmax(260px, calc(100svh - var(--board-start) - 115px)) auto;
+  }
+  .rail button {
+    min-height: 26px;
+    padding: 2px;
+  }
+  .rail .primary {
+    font-size: 16px;
+  }
+  .rail {
+    width: max-content;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .board .map {
+    width: 76px;
+    height: 48px;
+    bottom: 125px;
+  }
+}
