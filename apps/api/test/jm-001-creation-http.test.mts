@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { startJmConcurrencyHarness } from './support/jm-write-concurrency-fixtures.mts'
-import { assertJmError, taskOf } from './support/jm-http-flow.mts'
-import { createSegTask, getTaskOf, segmentationBase, updateTaskOf } from './support/jm-005-http-flow.mts'
+import { assertJmError, generateOf, generateTask, taskOf } from './support/jm-http-flow.mts'
+import {
+  applyReadyLibrary,
+  createSegTask,
+  getTaskOf,
+  segmentationBase,
+  updateTaskOf,
+} from './support/jm-005-http-flow.mts'
+import { seedBaseProfiles, setBudget, taskCreateBody } from './support/jm-http-narration-fixtures.mts'
 
 test('JM-001 新口播仅在缺省语速时采用 6.3，尊重显式规划，预算与编辑仍须明确', async (t) => {
   const harness = await startJmConcurrencyHarness('JM-001 建项缺省')
@@ -102,4 +109,29 @@ test('JM-001 缺省值不改变锁定任务、并发版本冲突与原单回读'
   const first = taskOf(await getTaskOf(base, made.id), 200)
   assert.equal(first.speed, 6.3)
   assert.deepEqual(first.segments, made.segments)
+})
+
+test('JM-001 生成前检查明确尚未提交且后续分段提交将重新核对当前状态', async (t) => {
+  const harness = await startJmConcurrencyHarness('JM-001 生成前检查')
+  t.after(() => harness.env.stop())
+  const simulator = harness.simulator()
+  const base = await segmentationBase(harness.context(), simulator, 'generate-check')
+  seedBaseProfiles(simulator, base.group.namespace)
+  await setBudget(harness.context(), base.group, 'synthetic-video-v1', 'provider_fee_micros', 5_000_000)
+  const created = taskOf(
+    await createSegTask(base, taskCreateBody({ name: '生成前检查口播', script: '小桥旁的水面泛起波纹。' })),
+    201,
+  )
+  const applied = await applyReadyLibrary(base, created.id, 63)
+  const ready = generateOf(
+    await generateTask(base.ctx, base.group, base.project.id, applied.id, {
+      expectedVersion: applied.version,
+    }),
+  )
+  assert.equal(ready.task.version, applied.version)
+  assert.equal(ready.message, '生成前检查通过；尚未提交供应商生成，开始生成时将按当前报价与授权再次确认')
+  assert.deepEqual(
+    simulator.operations.filter((row) => row.kind === 'submit'),
+    [],
+  )
 })

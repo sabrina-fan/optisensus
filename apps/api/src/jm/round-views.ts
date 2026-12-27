@@ -238,5 +238,13 @@ export function safeBudgetRequests(requests: readonly JmBudgetRequestRecord[]): 
 }
 
 export function safeSegmentSnapshot(segments: readonly JmSegment[]): Row[] {
-  return segments.map((segment) => JSON.parse(JSON.stringify(segment)) as Row)
+  return segments.map((segment, position) => {
+    const raw = segment as Row
+    const safe = { ...safeRoundSegment(raw, position) } as Row
+    if (typeof raw.prompt === 'string') safe.prompt = raw.prompt
+    if (typeof raw.prompt_override === 'string' || raw.prompt_override === null) {
+      safe.prompt_override = raw.prompt_override
+    }
+    return safe
+  })
 }

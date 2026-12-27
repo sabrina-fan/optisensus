@@ -22,6 +22,7 @@ import { runTemplateScenario } from './support/jm-015-template-scenario.mts'
 import { runCopyScenario } from './support/jm-015-copy-scenario.mts'
 import { runExportScenario } from './support/jm-015-export-scenario.mts'
 import { runRoundScenario } from './support/jm-015-round-scenario.mts'
+import { safeSegmentSnapshot } from '../src/jm/round-views.ts'
 
 let env: ApiHttpTestEnvironment
 
@@ -66,6 +67,40 @@ test('JM-015 复制换装不继承原消耗、手改提示词或越权引用，�
 
 test('JM-015 带版本剪辑稿导出与任务、计划分段、提示词、参考、预算及只读权限一致并过滤敏感字段', async () => {
   await runExportScenario(await jm015Base(jmContext(), env, 'export'))
+})
+
+test('JM-015 轮次快照仅保留分段公开字段，不持久化内部或供应商字段', () => {
+  const snapshot = safeSegmentSnapshot([
+    {
+      index: 1,
+      text: '合成台词',
+      duration: 9,
+      status: 'complete',
+      cost: 12,
+      file: 'segment-1.mp4',
+      prompt: '合成提示词',
+      prompt_override: '手改提示词',
+      actorUserId: 'user_internal',
+      ownerNamespace: 'ns_internal',
+      objectKey: 'objects/private.mp4',
+      platformVersionId: 'version_internal',
+      credentialAlias: 'credential_internal',
+      providerOptions: { token: 'provider_internal' },
+    },
+  ])
+  assert.deepEqual(snapshot, [
+    {
+      index: 1,
+      text: '合成台词',
+      duration: 9,
+      status: 'complete',
+      cost: 12,
+      file: 'segment-1.mp4',
+      prompt: '合成提示词',
+      prompt_override: '手改提示词',
+    },
+  ])
+  assert.doesNotMatch(JSON.stringify(snapshot), /internal|private|version_internal/)
 })
 
 test('JM-015 同任务保存历史后重制：任务 ID 不变、历史下载、计划段、手改提示词、引用、预算支出授权、幂等与错路径', async () => {

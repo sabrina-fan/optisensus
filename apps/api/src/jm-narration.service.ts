@@ -306,7 +306,7 @@ export class JmNarrationService {
           ready: true,
           task: taskView(task, media),
           model,
-          message: '生成前检查通过；实际分段提交由 JM-010 接入',
+          message: '生成前检查通过；尚未提交供应商生成，开始生成时将按当前报价与授权再次确认',
         },
       }
     })
