@@ -65,3 +65,25 @@
     opacity: 0.93;
   }
 }
+
+.panel:popover-open li[aria-current='true'] {
+  scroll-margin-top: 74px;
+  border-color: var(--os-color-accent);
+  box-shadow: 0 0 0 2px var(--os-color-accent-soft);
+}
+.panel :is(summary, button):not(:disabled) {
+  cursor: pointer;
+}
+.panel:popover-open details[open] p {
+  white-space: pre-wrap;
+  line-height: 1.8;
+}
+@media (max-width: 600px) {
+  .panel:popover-open {
+    border-radius: 0;
+    padding-inline: 10px;
+  }
+  .panel:popover-open .bar {
+    padding: 12px 0;
+  }
+}

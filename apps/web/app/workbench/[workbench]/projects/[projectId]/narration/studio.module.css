@@ -137,6 +137,9 @@
   gap: 2px;
 }
 .tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: none;
   border: none;
   padding: 5px 9px;
@@ -348,5 +351,22 @@
   .studio * {
     animation: none;
     transition: none;
+  }
+}
+
+@container (max-width:480px) {
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .tools button {
+    justify-content: center;
+  }
+  .row {
+    gap: 5px;
+  }
+  .card button:not(.check) {
+    padding-inline: 8px;
   }
 }

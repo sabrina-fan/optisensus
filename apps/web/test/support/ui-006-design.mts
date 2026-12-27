@@ -5,6 +5,15 @@ export async function verifyDesign(page: Page, dir: string) {
   const sidebar = page.getByTestId('narration-task-panel')
   await page.getByTestId('narration-task-new').click()
   await page.getByTestId('narration-task-name').fill('海岸漫游')
+  await page.getByRole('button', { name: '任务改名' }).click()
+  const name = page.getByTestId('narration-task-name')
+  await expect(name).toBeFocused()
+  expect(
+    await name.evaluate(
+      (el) =>
+        el instanceof HTMLInputElement && el.selectionStart === 0 && el.selectionEnd === el.value.length,
+    ),
+  ).toBe(true)
   const script = page.getByTestId('narration-task-script')
   await script.fill('天边刚泛起鱼肚白。\n沿着海岸，去看第一道晨光。')
   await page.screenshot({ path: dir + '/workspace.png' })
@@ -54,11 +63,72 @@ export async function verifyThemes(page: Page, dir: string) {
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
         .toBeLessThanOrEqual(1)
       await page.evaluate(() => window.scrollTo(0, 0))
-      await page.screenshot({ path: dir + '/' + theme + '-' + width + '.png' })
+      await page.screenshot({ path: dir + '/' + theme + '-' + width + '.png', animations: 'disabled' })
       if (width === 390) {
         await second.scrollIntoViewIfNeeded()
         await page.screenshot({ path: dir + '/' + theme + '-cues.png' })
       }
     }
+  }
+}
+
+export async function verifyReceiptDrawer(page: Page, dir: string) {
+  const second = page.getByRole('button', { name: '预览第 2 段' })
+  await second.click()
+  const open = page.getByRole('button', { name: '第 2 段回执' })
+  await open.click()
+  const drawer = page.getByRole('dialog', { name: '中断恢复与分段生成' })
+  const receipt = drawer.getByTestId('narration-generation-segment-2')
+  await expect(receipt).toBeInViewport()
+  await expect(receipt).toHaveAttribute('data-has-version', 'false')
+  await expect(receipt).toHaveAttribute('data-status', 'none')
+  await page.screenshot({ path: dir + '/receipt-drawer.png', animations: 'disabled' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await receipt.scrollIntoViewIfNeeded()
+  await expect(receipt).toBeInViewport()
+  await page.screenshot({ path: dir + '/receipt-mobile.png', animations: 'disabled' })
+  expect(await drawer.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  await page.keyboard.press('Escape')
+  await expect(open).toBeFocused()
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' })
+}
+
+export async function verifyRemadeReceipt(page: Page, dir: string) {
+  await page.getByRole('button', { name: '预览第 1 段' }).click()
+  await page.getByRole('button', { name: '第 1 段回执' }).click()
+  const drawer = page.getByRole('dialog', { name: '中断恢复与分段生成' })
+  const receipt = drawer.getByTestId('narration-generation-segment-1')
+  await expect(receipt).toBeInViewport()
+  await expect(receipt).toHaveAttribute('data-has-version', 'true')
+  await expect(receipt).toHaveAttribute('data-status', 'succeeded')
+  await expect(receipt.getByTestId('narration-generation-state-1')).toBeInViewport()
+  await expect(receipt.getByTestId('jm-price-1')).toBeInViewport()
+  await page.screenshot({ path: dir + '/remade-receipt.png', animations: 'disabled' })
+  await drawer.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(drawer).toHaveCount(0)
+}
+
+export async function verifySavedWork(page: Page, dir: string) {
+  const save = page.getByTestId('narration-task-save')
+  await save.click()
+  await expect(page.getByTestId('narration-task-version')).toHaveText('v1')
+  await expect(page.getByRole('radio', { name: '场景带看' })).toBeDisabled()
+  const item = page.getByTestId('narration-task-item').filter({ hasText: '沙丘之上' })
+  await expect(item).toHaveAttribute('aria-current', 'true')
+  await page.getByTestId('narration-task-new').click()
+  await expect(page.getByTestId('narration-task-script')).toHaveValue('')
+  await item.click()
+  await expect(page.getByTestId('narration-task-name')).toHaveValue('沙丘之上')
+  await expect(page.getByTestId('narration-task-script')).toHaveValue(
+    '日落时风从沙丘那头吹来。\n沿着山脊，望见远方的海。',
+  )
+  await page.evaluate(() => window.scrollTo(0, 0))
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+    await page.screenshot({ path: dir + '/saved-' + colorScheme + '.png', animations: 'disabled' })
   }
 }

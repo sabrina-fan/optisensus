@@ -1,6 +1,16 @@
 'use client'
 
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { StudioIcon } from './StudioIcon.tsx'
 import css from './tools.module.css'
 
 const titles = {
@@ -45,6 +55,7 @@ export function ToolButton({ tool, children, index }: { tool: Tool; children?: R
       aria-expanded={context?.selected?.tool === tool}
       onClick={(event) => context?.choose({ tool, trigger: event.currentTarget, index })}
     >
+      <StudioIcon name={tool} />
       {children ?? titles[tool]}
     </button>
   )
@@ -63,10 +74,6 @@ export function StudioTool({ tool, children }: { tool: Tool; children: ReactNode
     node.showPopover()
     close.current?.focus({ preventScroll: true })
     node.scrollTop = 0
-    if (selected.index !== undefined) {
-      const row = node.querySelector('[data-segment-index="' + selected.index + '"]')
-      row?.scrollIntoView({ block: 'center' })
-    }
     function dismiss() {
       if (node?.matches(':popover-open')) return
       choose?.(null)
@@ -109,4 +116,15 @@ export function StudioTool({ tool, children }: { tool: Tool; children: ReactNode
       {children}
     </div>
   )
+}
+
+export function useReceiptTarget(index: number) {
+  const selected = useContext(Tools)?.selected
+  const active = selected?.tool === 'generation' && selected.index === index
+  const row = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (!active) return
+    row.current?.scrollIntoView({ block: 'start' })
+  }, [active])
+  return { ref: row, 'aria-current': active ? ('true' as const) : undefined }
 }

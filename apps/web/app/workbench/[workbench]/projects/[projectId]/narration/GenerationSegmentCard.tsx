@@ -18,6 +18,7 @@ import {
   referencesSummaryOf,
   referencesTraceOf,
 } from '../../../../../../lib/jm-generation-format.ts'
+import { useReceiptTarget } from './StudioTool.tsx'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import {
   SegmentActions,
@@ -243,9 +244,10 @@ function SegmentPromptAndError({
   return (
     <>
       {latest ? (
-        <p className={styles.metaText} data-testid={`narration-generation-prompt-${segmentIndex}`}>
-          提示词：{latest.prompt}
-        </p>
+        <details className={styles.metaText}>
+          <summary>查看本段生成提示词</summary>
+          <p data-testid={`narration-generation-prompt-${segmentIndex}`}>提示词：{latest.prompt}</p>
+        </details>
       ) : null}
       {latest?.errorCode || latest?.errorMessage ? (
         <p
@@ -299,12 +301,14 @@ function receiptAttributes(latest: JmGenerationAttempt | null) {
 
 export function SegmentGenerationCard(props: SegmentCardProps) {
   const state = cardState(props)
+  const target = useReceiptTarget(props.segmentIndex)
   const price = useSegmentPrice(props.task, props.segmentIndex, props.generation)
   state.blocked ||= !price.ready
   const { task, position, segmentIndex, segmentText } = props
   const latest = state.latest
   return (
     <li
+      {...target}
       className={styles.segmentRow}
       data-testid={`narration-generation-segment-${segmentIndex}`}
       data-segment-index={segmentIndex}

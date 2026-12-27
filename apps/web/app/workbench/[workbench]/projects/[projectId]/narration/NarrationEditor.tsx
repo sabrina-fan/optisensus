@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import { selectedModelOf, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import { LibraryFields } from './NarrationLibraryFields.tsx'
@@ -13,6 +14,7 @@ import type {
   NarrationNotice,
 } from '../../../../../../lib/narration-types.ts'
 import { JmPresetLibrary } from './JmPresetLibrary.tsx'
+import { StudioIcon } from './StudioIcon.tsx'
 import { StudioTools, StudioTool, ToolButton } from './StudioTool.tsx'
 import { ModeFields, ScriptFields, TaskSettings, SpeedField } from './NarrationBasicsFields.tsx'
 import { NarrationBudgetPanel } from './NarrationBudgetPanel.tsx'
@@ -37,12 +39,13 @@ type FieldChange = (field: keyof NarrationForm, value: string) => void
 
 function EditorHeader({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
   const { currentTask, form, formError } = props
+  const title = useRef<HTMLInputElement>(null)
   return (
     <header className={studio.work}>
       <div className={studio.between}>
         <input
           aria-label="任务名称"
-          id="jm-title"
+          ref={title}
           className={studio.name}
           data-testid="narration-task-name"
           value={form.name}
@@ -71,13 +74,11 @@ function EditorHeader({ props, disabled }: { props: NarrationEditorProps; disabl
             type="button"
             disabled={disabled}
             onClick={() => {
-              const name = document.getElementById('jm-title')
-              if (name instanceof HTMLInputElement) {
-                name.focus()
-                name.select()
-              }
+              title.current?.focus()
+              title.current?.select()
             }}
           >
+            <StudioIcon name="rename" />
             任务改名
           </button>
           <ToolButton tool="settings" />

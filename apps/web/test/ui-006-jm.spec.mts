@@ -1,4 +1,10 @@
-import { verifyDesign, verifyThemes } from './support/ui-006-design.mts'
+import {
+  verifyDesign,
+  verifySavedWork,
+  verifyReceiptDrawer,
+  verifyRemadeReceipt,
+  verifyThemes,
+} from './support/ui-006-design.mts'
 import { verifyLibraryFailures } from './support/ui-006-upload.mts'
 import { captureStudio } from './support/ui-006-capture.mts'
 import { dragAndCancel } from './support/ui-006-panel.mts'
@@ -192,6 +198,9 @@ capture('回执 · 已成段锁定人物音色与参考，成片可回看下载�
   await expect(page.getByTestId('narration-wardrobe')).toBeDisabled()
   await expect(page.getByRole('button', { name: '管理人物与音色' })).toBeDisabled()
   await expect(page.getByTestId('jm-ref-person-input')).toBeDisabled()
+  const submitted = submitOperationCount(services)
+  await verifyReceiptDrawer(page, dir)
+  expect(submitOperationCount(services)).toBe(submitted)
   await page.getByTestId('segment-preview-button-0').click()
   await expect(page.getByTestId('segment-preview-player-0')).toBeVisible()
   await page.getByTestId('final-preview-button-' + composition.compositionId).click()
@@ -216,6 +225,8 @@ capture('回执 · 已成段锁定人物音色与参考，成片可回看下载�
   seedGeneratedArtifact(services, attempt)
   await expect(page.getByTestId('narration-generation-state-1')).toHaveAttribute('data-status', 'succeeded')
   expect((await downloadSegmentThroughUi(page, 1)).bytes.length).toBeGreaterThan(0)
+  expect(submitOperationCount(services)).toBe(before + 1)
+  await verifyRemadeReceipt(page, dir)
   expect(submitOperationCount(services)).toBe(before + 1)
 })
 
@@ -302,6 +313,7 @@ capture('制作台 · 公共入口按项目打开，折叠与调整宽度不丢�
   await page.getByRole('button', { name: '展开任务侧栏' }).click()
   await expect(second).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('jm-preview-line')).toHaveText('沿着山脊，望见远方的海。')
+  await verifySavedWork(page, dir)
 })
 
 capture('人物音色 · 按项目创建、上传、预览、默认、改名与回收恢复', async ({ studio: page }) => {
