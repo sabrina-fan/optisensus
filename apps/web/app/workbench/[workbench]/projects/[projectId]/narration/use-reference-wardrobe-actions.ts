@@ -67,9 +67,13 @@ function useWardrobePreview(storage: ReferenceStorage, options: WardrobeActionOp
   return useCallback(() => {
     if (!canWrite || !currentTask) return
     const task = currentTask
+    const epoch = storage.previewEpoch.current
     void fetchWardrobeReadGrant(workspaceId, projectId, task.id)
-      .then((grant) => storage.setWardrobePreviewUrl(grant.url))
+      .then((grant) => {
+        if (epoch === storage.previewEpoch.current) storage.setWardrobePreviewUrl(grant.url)
+      })
       .catch((grantError: unknown) => {
+        if (epoch !== storage.previewEpoch.current) return
         const message = errorMessageOf(grantError)
         storage.setWardrobeError(message)
         setNotice({ tone: 'error', text: message })
