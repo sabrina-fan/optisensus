@@ -1,3 +1,4 @@
+import { verifyRecovery } from './support/ui-006-recovery.mts'
 import { verifyBudgetConflict, verifyLateBudget } from './support/jm-009-refresh.mts'
 import {
   verifyDesign,
@@ -28,12 +29,9 @@ import {
   seedGenerationWebProfiles,
   seedGenerationWebUsage,
   WEB_GEN_PROFILE,
-  WEB_GEN_ASYNC_PROFILE,
 } from './support/jm-010-generation-web-flow.mts'
 import {
   prepareManualComposedTask,
-  prepareAsyncRecoveryTask,
-  refreshGenerationViaApi,
   previewRemakeThroughUi,
   confirmRemakeThroughUi,
   downloadSegmentThroughUi,
@@ -260,32 +258,11 @@ capture('带看 · 场景带看规划、分段编辑与任务切换隔离', asyn
 })
 
 test('重开待核对任务只查原单，查单成功后已花费任务锁素材', async ({ page }) => {
-  const { taskId, pending } = await prepareAsyncRecoveryTask(services, WEB_GEN_ASYNC_PROFILE, {
-    name: '待核对的第二天',
-    idempotencyKey: 'ui006-recover',
-  })
-  services.simulator.failNext(403, 'MODEL_AUTHORIZATION_REVOKED')
-  const { attempt } = await refreshGenerationViaApi(services, taskId, { attemptId: pending.attemptId })
-  expect(attempt.status).toBe('uncertain')
-  const before = submitOperationCount(services)
-  const blocked = await open(page)
-  await openGenerationTask(page, services, taskId)
-  await expect(page.getByTestId('narration-generation-submit-1')).toBeDisabled()
-  await expect(page.getByTestId('narration-generation-uncertain-1')).toBeVisible()
-  await page.reload()
-  await openGenerationTask(page, services, taskId)
-  const [result] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/generation/refresh') && r.request().method() === 'POST'),
-    page.getByTestId('narration-generation-refresh-1').click(),
-  ])
-  const receipt = (await result.json()) as { attempt: JmGenerationAttempt }
-  expect(receipt.attempt.attemptId).toBe(pending.attemptId)
-  expect(receipt.attempt.status).toBe('succeeded')
-  await expect(page.getByTestId('narration-generation-state-1')).toHaveAttribute('data-status', 'succeeded')
-  await expect(page.getByTestId('jm-reference-locked')).toBeVisible()
-  await expect(page.getByTestId('narration-apply-library')).toBeDisabled()
-  expect(submitOperationCount(services)).toBe(before)
-  expect(blocked).toEqual([])
+  await verifyRecovery(page, services, open, 'manual')
+})
+
+test('后台先查原单后重开直接显示已完成，不重复派发或结算', async ({ page }) => {
+  await verifyRecovery(page, services, open, 'automatic')
 })
 
 capture('制作台 · 公共入口按项目打开，折叠与调整宽度不丢选段', async ({ studio: page }) => {

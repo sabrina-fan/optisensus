@@ -71,7 +71,7 @@ function CanvasMain(props: {
 }) {
   const { canWrite, busy, collection, editor, exported, frame } = props
   return (
-    <section id="canvas-project-tools" className={styles.mainColumn}>
+    <section id="canvas-project-tools" tabIndex={-1} aria-label="节点工具" className={styles.mainColumn}>
       <CanvasDetailArea
         detailLoading={collection.detailLoading}
         canvas={collection.canvas}
@@ -149,7 +149,7 @@ function CanvasLibrary(
   const { collection, imported, editor, exported, frame } = controller
   const projects = workspaces.find((w) => w.id === workspaceId)?.projects ?? emptyProjects
   return (
-    <div id="canvas-library" inert={dirty}>
+    <div id="canvas-library" tabIndex={-1} aria-label="画布库" role="region" inert={dirty}>
       <CanvasArchiveHeader />
       {props.canvasId && !collection.canvas && (
         <a className={styles.button} href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(workspaceId)}>

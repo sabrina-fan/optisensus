@@ -1,7 +1,10 @@
+import { once } from 'node:events'
+import { createServer, type Socket } from 'node:net'
+import { probeTransport, selectHostPort } from '../support/transport.mts'
 import assert from 'node:assert/strict'
 import { probePublication } from '../support/publication.mts'
-import { test } from 'node:test'
-import { resolveTestDockerContext, waitForPublishedPostgres } from '../support/container.mts'
+import { test, type TestContext } from 'node:test'
+import { resolveTestDockerContext, verifyEndpoint, waitForPublishedPostgres } from '../support/container.mts'
 
 test('macOS 始终固定本机 Colima 测试上下文', () => {
   assert.equal(resolveTestDockerContext('darwin', 'default'), 'colima-optisensus')
@@ -176,4 +179,81 @@ test('中途重置或回收期间取消均不重新发布', async () => {
   }
   await assert.rejects(cancelled.run(), { code: 'ECONNREFUSED' })
   assert.equal(cancelled.state.stops, 1)
+})
+
+async function listen(t: TestContext, respond: (socket: Socket, request: Buffer) => void, port = 0) {
+  const server = createServer((socket) => {
+    socket.once('data', (request) => respond(socket, Buffer.from(request)))
+  })
+  server.listen(port, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server[Symbol.asyncDispose]())
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  return address.port
+}
+
+test('宿主分配排除占用端口，返回前释放本次监听', async (t) => {
+  const occupied = await listen(t, (socket) => socket.destroy())
+  const selected = await selectHostPort()
+  assert.notEqual(selected, occupied)
+  assert.equal(await listen(t, (socket) => socket.destroy(), selected), selected)
+})
+
+test('发布期间 EOF 后恢复，仅发送无认证 SSLRequest', async (t) => {
+  const packets: string[] = []
+  const port = await listen(t, (socket, request) => {
+    packets.push(request.toString('hex'))
+    if (packets.length === 1) socket.end()
+    else socket.end('N')
+  })
+  await waitForPublishedPostgres(
+    () => probeTransport(port),
+    async () => {},
+  )
+  assert.deepEqual(packets, ['0000000804d2162f', '0000000804d2162f'])
+})
+
+test('错误协议、额外字节和无响应均终止探测', async (t) => {
+  for (const reply of ['HTTP', 'NN', 'S', '']) {
+    let attempts = 0
+    const port = await listen(t, (socket) => {
+      attempts++
+      if (reply) socket.end(reply)
+    })
+    await assert.rejects(
+      waitForPublishedPostgres(() => probeTransport(port, 250)),
+      reply ? /响应异常/ : /超时/,
+    )
+    assert.equal(attempts, 1)
+  }
+})
+
+test('进入认证或身份查询后 EOF 立即失败，不再次连接或重发查询', async (t) => {
+  for (const authenticated of [false, true]) {
+    let connections = 0
+    let queries = 0
+    const port = await listen(t, (socket, request) => {
+      connections++
+      if (request.toString('hex') === '0000000804d2162f') {
+        socket.end('N')
+      } else if (!authenticated) {
+        socket.end()
+      } else {
+        // AuthenticationOk, ReadyForQuery
+        socket.write(Buffer.from('5200000008000000005a0000000549', 'hex'))
+        socket.once('data', (message) => {
+          assert.equal(message[0], 0x51)
+          queries++
+          socket.end()
+        })
+      }
+    })
+    await assert.rejects(
+      verifyEndpoint(`postgresql://postgres@127.0.0.1:${port}/postgres`, 'fixture'),
+      /Connection terminated unexpectedly/,
+    )
+    assert.equal(connections, 2)
+    assert.equal(queries, authenticated ? 1 : 0)
+  }
 })

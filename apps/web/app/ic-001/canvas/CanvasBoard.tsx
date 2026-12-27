@@ -12,9 +12,9 @@ import { type Point } from './board-model.ts'
 import { Nodes, Edges } from './BoardNodes.tsx'
 import { BoardDeriveAction } from './BoardDerive.tsx'
 import { ExpandMedia } from './BoardMedia.tsx'
-import { Creator, CreativeLinks, attach, Legend } from './BoardTools.tsx'
+import { CreativeLinks, attach, Legend } from './BoardTools.tsx'
 import { BoardInspector } from './BoardInspector.tsx'
-import { BoardMap } from './BoardMap.tsx'
+import { Rail, Jump } from './BoardToolbar.tsx'
 import styles from './Board.module.css'
 
 type Props = { canvas: CanvasProject; state: CanvasWorkspaceController }
@@ -50,96 +50,6 @@ function Zoom({ b, fit }: { b: Board; fit: () => void }) {
   )
 }
 
-function Tool({
-  name,
-  label = name,
-  ...rest
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  name: React.ComponentProps<typeof BoardIcon>['name']
-  label?: string
-}) {
-  return (
-    <button title={label} aria-label={label} {...rest}>
-      <BoardIcon name={name} />
-    </button>
-  )
-}
-function Rail({ b, g, fit }: { b: Board; g: Gestures; fit: () => void }) {
-  const [map, show] = useState(false)
-  return (
-    <>
-      <div className={styles.rail}>
-        <button
-          className={styles.primary}
-          aria-label="新建节点"
-          title="新建节点"
-          disabled={b.locked}
-          onClick={() => g.setMenu(g.menu ? null : { x: 68, y: Math.max(10, b.size().y / 2 - 170) })}
-        >
-          ＋
-        </button>
-        <Tool name="平移" aria-pressed={g.pan} onClick={g.togglePan} />
-        <Tool name="连线" disabled={b.locked} aria-pressed={g.wiring} onClick={g.wire} />
-        <Tool name="分组" disabled={b.locked || !b.current.selection.length} onClick={b.group} />
-        <Tool name="删除" disabled={b.locked || !b.current.selection.length} onClick={b.remove} />
-        <Tool name="撤销" disabled={b.locked || !b.canUndo} onClick={() => b.travel()} />
-        <Tool name="重做" disabled={b.locked || !b.canRedo} onClick={() => b.travel(true)} />
-        <Tool name="地图" aria-pressed={map} onClick={() => show(!map)} />
-        <Tool name="适应" label="适应画布" onClick={fit} />
-      </div>
-      {map && <BoardMap b={b} />}
-    </>
-  )
-}
-function Menu({ b, g, edit }: { b: Board; g: Gestures; edit: (id: string) => void }) {
-  if (!g.menu) return null
-  const point = screenToWorld(b.view, g.menu)
-  const node = b.current.nodes.find((n) => n.id === g.menu?.node)
-  return (
-    <div
-      data-panel
-      className={styles.menu}
-      style={{
-        left: Math.max(6, Math.min(b.size().x - 190, g.menu.x)),
-        top: Math.max(5, Math.min(g.menu.y, b.size().y - 365)),
-      }}
-    >
-      {node ? (
-        <div className={styles.palette} role="group" aria-label="节点操作">
-          <button
-            onClick={() => {
-              g.cancel()
-              edit(node.id)
-            }}
-          >
-            节点属性
-          </button>
-          <button
-            disabled={b.locked}
-            onClick={() => {
-              g.cancel()
-              b.duplicate(node)
-            }}
-          >
-            复制节点
-          </button>
-          <button
-            disabled={b.locked}
-            onClick={() => {
-              g.cancel()
-              b.remove()
-            }}
-          >
-            {node.type === 'group' ? '解散分组' : '删除节点'}
-          </button>
-        </div>
-      ) : (
-        <Creator b={b} point={point} close={g.cancel} />
-      )}
-      <button onClick={g.cancel}>取消</button>
-    </div>
-  )
-}
 function GraphLayer({ b, g, edit }: { b: Board; g: Gestures; edit: (id: string) => void }) {
   const nodes = g.preview?.nodes ?? b.current.nodes
   const { x, y, k } = b.view
@@ -213,27 +123,12 @@ function Surface({ b, edit }: { b: Board; edit: (id: string) => void }) {
           {b.link ? '选择目标节点 · Esc 取消' : '选择来源节点 · Esc 取消'}
         </div>
       )}
-      <Rail b={b} g={g} fit={fit} />
+      <Rail b={b} g={g} fit={fit} edit={edit} />
       <Zoom b={b} fit={fit} />
-      <Menu b={b} g={g} edit={edit} />
     </div>
   )
 }
 
-function Jump({ name, dirty }: { name: '画布库' | '节点工具'; dirty: boolean }) {
-  const id = name === '画布库' ? 'canvas-library' : 'canvas-project-tools'
-  return (
-    <button
-      aria-label={name}
-      disabled={dirty}
-      title={dirty ? name + ' · 请先保存画布' : name}
-      onClick={() => document.getElementById(id)?.scrollIntoView()}
-    >
-      <BoardIcon name={name} />
-      {name}
-    </button>
-  )
-}
 function Bar({ b, state, canvas }: { b: Board } & Props) {
   const { links, assistant, tools, trigger, show, open, dismiss } = usePanels()
   return (
@@ -281,7 +176,7 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
           保存画布
         </button>
       </div>
-      {links && <CreativeLinks state={state} />}
+      {links && <CreativeLinks state={state} trigger={tools} close={() => show(false)} />}
       {assistant && <BoardAssistant state={state} canvas={canvas} dirty={b.dirty} close={dismiss} />}
     </>
   )

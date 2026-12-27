@@ -1,20 +1,37 @@
 import { DeliveryPanel } from '../../workbench/DeliveryPanel.tsx'
 import { PromptPanel } from '../../workbench/prompts/PromptPanel.tsx'
 import { PersonalAssetsPanel } from '../../workbench/personal-assets/PersonalAssetsPanel.tsx'
-import { useRef, useState } from 'react'
+import { useToolPopup } from './use-tool-popup.ts'
+import { useRef, useState, type RefObject } from 'react'
 import { creationLinks, workspaceTools } from '../../workbench/[workbench]/project-links.ts'
 import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import type { Board } from './use-board.ts'
 import { kinds, type Kind, type Point } from './board-model.ts'
 import styles from './Board.module.css'
 
-export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
+export function CreativeLinks({
+  state,
+  trigger,
+  close,
+}: {
+  state: CanvasWorkspaceController
+  trigger: RefObject<HTMLButtonElement | null>
+  close: () => void
+}) {
+  const panel = useToolPopup(trigger, close)
+  return (
+    <div className={styles.links} ref={panel}>
+      <CreativeActions state={state} />
+    </div>
+  )
+}
+function CreativeActions({ state }: { state: CanvasWorkspaceController }) {
   const [source, set] = useState<'assets' | 'prompts' | 'delivery' | null>(null)
   const workspace = state.activeWorkspace
   if (!workspace) return null
   const query = '?workspaceId=' + encodeURIComponent(workspace.id)
   return (
-    <div className={styles.links}>
+    <>
       {workspaceTools('ic', workspace.id)
         .slice(1)
         .map((link) => (
@@ -65,7 +82,7 @@ export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
       })}
       {!workspace.projects?.length && <p>视频创作、图片工作流和脚本视频需要先建立项目。</p>}
       <a href={'/workbench/ic' + query}>工作台项目</a>
-    </div>
+    </>
   )
 }
 

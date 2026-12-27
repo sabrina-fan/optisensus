@@ -15,7 +15,12 @@ function useSize(b: Board) {
   }, [surface])
   return size
 }
-export function BoardMap({ b }: { b: Board }) {
+type MapProps = {
+  b: Board
+  onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>
+}
+
+export function BoardMap({ b, onKeyDown }: MapProps) {
   const size = useSize(b)
   const { x, y, k } = b.view
   const w = size.x / k,
@@ -28,6 +33,7 @@ export function BoardMap({ b }: { b: Board }) {
   return (
     <button
       aria-label="小地图定位"
+      onKeyDown={onKeyDown}
       className={styles.map}
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect()

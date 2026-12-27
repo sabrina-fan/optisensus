@@ -7,6 +7,7 @@ import { setImmediate as yieldToSignals } from 'node:timers/promises'
 import { Client } from 'pg'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { probeTransport, selectHostPort } from './transport.mts'
 import { sanitizedEnv } from './env.mts'
 import { connectionUrl } from '../src/urls.mts'
 
@@ -138,7 +139,19 @@ async function failAfterCleanup(primary: unknown, stop: () => Promise<void>): Pr
   throw primary
 }
 
-async function checkEndpoint(adminUrl: string) {
+export async function verifyEndpoint(
+  adminUrl: string,
+  project: string,
+  publication?: ReturnType<typeof colimaPublication>,
+) {
+  const port = Number(new URL(adminUrl).port)
+  if ((await probePublication(() => probeTransport(port), publication)) === 'replace') return 'replace'
+  // Never include authentication or SQL in the transport retry loop.
+  await checkEndpoint(adminUrl, project)
+  return 'ready'
+}
+
+async function checkEndpoint(adminUrl: string, project: string) {
   const timeout = 2000
   const deadline = performance.now() + timeout
   const client = new Client({ connectionString: adminUrl, connectionTimeoutMillis: timeout })
@@ -150,11 +163,13 @@ async function checkEndpoint(adminUrl: string) {
   try {
     await client.connect()
     const probe = {
-      text: 'SELECT 1 AS ready',
+      text: "SELECT current_setting('cluster_name') AS cluster, current_user AS role",
       query_timeout: Math.max(1, Math.ceil(deadline - performance.now())),
     }
-    const result = await client.query<{ ready: number }>(probe)
-    assert.equal(result.rows[0]?.ready, 1, 'PostgreSQL 启动探测未返回预期结果')
+    const { rows } = await client.query<{ cluster: string; role: string }>(probe)
+    if (rows.length !== 1 || rows[0]?.cluster !== project || rows[0].role !== 'postgres') {
+      throw new Error('测试 PostgreSQL 集群或角色不符')
+    }
   } finally {
     await client.end()
   }
@@ -229,7 +244,8 @@ function registerCleanup(
 async function startInstance(previousPort?: number): Promise<TestPostgres | number> {
   const project = 'optisensus-base002-' + randomUUID().slice(0, 8)
   const password = randomBytes(24).toString('hex')
-  const env = sanitizedEnv({ POSTGRES_PASSWORD: password })
+  const hostPort = process.platform === 'darwin' ? await selectHostPort() : undefined
+  const env = sanitizedEnv({ POSTGRES_PASSWORD: password, TEST_POSTGRES_HOST_PORT: hostPort?.toString() })
   let activeUp: ChildProcess | undefined
   let publication: ReturnType<typeof colimaPublication> | undefined
   const stop = registerCleanup(
@@ -251,11 +267,12 @@ async function startInstance(previousPort?: number): Promise<TestPostgres | numb
       password,
       database: 'postgres',
     })
+    if (hostPort !== undefined) assert.equal(port, hostPort, 'Colima 宿主端口与请求不一致')
     assert.notEqual(port, previousPort, 'Colima 重复发布了失效端口')
     if (process.platform === 'darwin' && previousPort === undefined) {
       publication = colimaPublication(project, port, stop, () => cancelling)
     }
-    if ((await probePublication(() => checkEndpoint(adminUrl), publication)) === 'replace') return port
+    if ((await verifyEndpoint(adminUrl, project, publication)) === 'replace') return port
     return {
       adminUrl,
       host,
