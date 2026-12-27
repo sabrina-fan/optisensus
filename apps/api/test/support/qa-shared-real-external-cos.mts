@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { storageCleanupFixture } from '../../../../infrastructure/database/support/qa-storage-cleanup-runtime-db.mts'
+import { cosDisposition, cosTestPrefix, retainedCosManifest } from './qa-shared-cos-retention.mts'
 import { syntheticPng } from './assets-http-flow.mts'
 import { startQaLoadEnvironment, type QaLoadEnvironment } from './qa-load-environment.mts'
 import {
@@ -30,7 +32,7 @@ type CosInputs = {
   fileNames: readonly [string, string, string, string]
   secretId: string
   secretKey: string
-  cleanupClient: ReturnType<typeof createStorageCleanupClient>
+  cleanupClient: ReturnType<typeof createStorageCleanupClient> | null
 }
 
 type CosState = {
@@ -54,7 +56,10 @@ function createCosInputs(): CosInputs {
     ],
     secretId: requiredEnv('PLATFORM_COS_SECRET_ID'),
     secretKey: requiredEnv('PLATFORM_COS_SECRET_KEY'),
-    cleanupClient: createStorageCleanupClient(runId),
+    cleanupClient:
+      cosDisposition(process.env.QA_SHARED_COS_CLEANUP) === 'delete'
+        ? createStorageCleanupClient(runId)
+        : null,
   }
 }
 
@@ -67,10 +72,11 @@ function selectedCosPlatformEnv(inputs: CosInputs): Record<string, string> {
     PLATFORM_COS_SECRET_ID: inputs.secretId,
     PLATFORM_COS_SECRET_KEY: inputs.secretKey,
     PLATFORM_COS_READ_EXISTING: 'false',
-    PLATFORM_COS_PREFIX: `${FINAL_COS_PREFIX}qa-shared/${inputs.runId}/`,
+    PLATFORM_COS_PREFIX: cosTestPrefix(inputs.runId),
+    PLATFORM_COS_DIRECT_UPLOAD: 'false',
     PLATFORM_STORAGE_PART_SIZE_BYTES: '8',
-    PLATFORM_STORAGE_GRACE_MS: '0',
-    PLATFORM_STORAGE_RETENTION_MS: '0',
+    PLATFORM_STORAGE_GRACE_MS: inputs.cleanupClient ? '0' : '86400000',
+    PLATFORM_STORAGE_RETENTION_MS: inputs.cleanupClient ? '0' : '86400000',
     PLATFORM_STORAGE_CLEANUP_INTERVAL_MS: '86400000',
   }
 }
@@ -80,7 +86,8 @@ async function startCosEnvironment(state: CosState, inputs: CosInputs): Promise<
     runId: inputs.runId,
     platformEntry: 'platform/api/src/main.ts',
     platformEnv: selectedCosPlatformEnv(inputs),
-    extraServiceClients: (context) => [inputs.cleanupClient.grant(context.manifest)],
+    extraServiceClients: (context) =>
+      inputs.cleanupClient ? [inputs.cleanupClient.grant(context.manifest)] : [],
     serviceSecrets: [inputs.secretId, inputs.secretKey],
   })
   state.env = env
@@ -99,7 +106,8 @@ async function prepareCosWorkspace(
     state.namespaces,
     WORKBENCHES.map((workbench) => ws.namespaces[workbench]),
   )
-  assert.equal(inputs.cleanupClient.grant(env.context.manifest).identityType, 'storage-cleanup')
+  if (inputs.cleanupClient)
+    assert.equal(inputs.cleanupClient.grant(env.context.manifest).identityType, 'storage-cleanup')
   return ws
 }
 
@@ -127,9 +135,10 @@ async function executeCosChecks(state: CosState, inputs: CosInputs): Promise<voi
   await verifyCosContent(ws)
   await verifyCosPermissions(env, ws, inputs)
   await assertReadyRegisteredVersions(env, state.namespaces, inputs.fileNames, 4)
-  state.cleanupRecords.push(
-    await cleanupRegisteredObjects(env, inputs.cleanupClient, state.namespaces, inputs.fileNames),
-  )
+  if (inputs.cleanupClient)
+    state.cleanupRecords.push(
+      await cleanupRegisteredObjects(env, inputs.cleanupClient, state.namespaces, inputs.fileNames),
+    )
 }
 
 function mergeError(state: CosState, error: unknown): void {
@@ -137,12 +146,44 @@ function mergeError(state: CosState, error: unknown): void {
     state.primaryError === undefined ? error : new AggregateError([state.primaryError, error])
 }
 
+async function logRetainedObjects(state: CosState, inputs: CosInputs, env: QaLoadEnvironment) {
+  const identity = env.context.manifest.identity
+  const scope = {
+    runId: inputs.runId,
+    bucket: requiredEnv('PLATFORM_COS_BUCKET'),
+    region: requiredEnv('PLATFORM_COS_REGION'),
+    clientId: identity.primary.clientId,
+    environment: identity.environment,
+    tenantId: identity.tenantId,
+    namespaces: state.namespaces,
+    fileNames: inputs.fileNames,
+  }
+  const fixture = await storageCleanupFixture(env.runtimeDb, state.namespaces, inputs.fileNames)
+  const manifest = retainedCosManifest(scope, fixture)
+  console.log(
+    'QA_SHARED_REAL_COS_RECORD ' +
+      JSON.stringify({
+        ...manifest,
+        namespaces: state.namespaces.length,
+        completed: state.primaryError === undefined,
+      }),
+  )
+  if (state.primaryError === undefined) {
+    assert.equal(manifest.versions, 4)
+    assert.equal(manifest.objectKeys.length, 4)
+  }
+}
+
 async function finalizeCosState(state: CosState, inputs: CosInputs): Promise<void> {
   if (state.env === undefined) return
   try {
-    state.cleanupRecords.push(
-      await cleanupRegisteredObjects(state.env, inputs.cleanupClient, state.namespaces, inputs.fileNames),
-    )
+    if (inputs.cleanupClient) {
+      state.cleanupRecords.push(
+        await cleanupRegisteredObjects(state.env, inputs.cleanupClient, state.namespaces, inputs.fileNames),
+      )
+    } else {
+      await logRetainedObjects(state, inputs, state.env)
+    }
   } catch (error) {
     mergeError(state, error)
   }
@@ -173,7 +214,8 @@ function logCosRecord(inputs: CosInputs, records: readonly CleanupOutcome[]): vo
   console.log(
     `QA_SHARED_REAL_COS_RECORD ${JSON.stringify({
       runId: inputs.runId,
-      prefix: `${FINAL_COS_PREFIX}qa-shared/${inputs.runId}/`,
+      prefix: cosTestPrefix(inputs.runId),
+      mode: 'delete',
       namespaces: WORKBENCHES.length,
       versions: first.versions,
       objects: first.objects,
@@ -187,6 +229,13 @@ function logCosRecord(inputs: CosInputs, records: readonly CleanupOutcome[]): vo
 export async function runRealCosScenario(): Promise<void> {
   const inputs = createCosInputs()
   const state: CosState = { namespaces: [], cleanupRecords: [] }
+  console.log(
+    'QA_SHARED_REAL_COS_BATCH ' +
+      JSON.stringify({
+        prefix: cosTestPrefix(inputs.runId),
+        mode: inputs.cleanupClient ? 'delete' : 'retain',
+      }),
+  )
   try {
     await executeCosChecks(state, inputs)
   } catch (error) {
@@ -195,6 +244,7 @@ export async function runRealCosScenario(): Promise<void> {
     await finalizeCosState(state, inputs)
   }
   if (state.primaryError !== undefined) throw state.primaryError
+  if (!inputs.cleanupClient) return
   assertCosCleanupRecords(state.cleanupRecords)
   logCosRecord(inputs, state.cleanupRecords)
 }

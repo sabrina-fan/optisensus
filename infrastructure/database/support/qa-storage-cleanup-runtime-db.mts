@@ -1,23 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import type { RuntimeDb } from './qa-load-runtime-db.mts'
 
+type CleanupRow = {
+  id: string
+  client_id: string
+  environment: string | null
+  tenant_id: string
+  owner_namespace: string
+  status: string
+  file_name: string
+}
+
 export type RuntimeStorageCleanupFixture = {
-  versions: Array<{
-    id: string
-    object_key: string
-    status: string
-    file_name: string
-  }>
-  uploads: Array<{
-    id: string
-    client_id: string
-    environment: string | null
-    tenant_id: string
-    owner_namespace: string
-    status: string
-    parts: string
-    promoted_object_key: string | null
-  }>
+  versions: Array<CleanupRow & { object_key: string; sha256: string }>
+  uploads: Array<
+    CleanupRow & {
+      parts: string
+      promoted_object_key: string | null
+      promoted_sha256: string | null
+    }
+  >
 }
 
 export type RuntimeStorageCleanupResiduals = {
@@ -46,14 +48,14 @@ export async function storageCleanupFixture(
   fileNames: readonly string[],
 ): Promise<RuntimeStorageCleanupFixture> {
   const versions = await db.query<RuntimeStorageCleanupFixture['versions'][number]>(
-    `SELECT id, object_key, status, file_name
+    `SELECT id, client_id, environment, tenant_id, owner_namespace, object_key, sha256, status, file_name
        FROM platform.asset_versions
       WHERE owner_namespace = ANY($1::text[]) AND file_name = ANY($2::text[])
       ORDER BY id`,
     [namespaces, fileNames],
   )
   const uploads = await db.query<RuntimeStorageCleanupFixture['uploads'][number]>(
-    `SELECT id, client_id, environment, tenant_id, owner_namespace, status, parts, promoted_object_key
+    `SELECT id, client_id, environment, tenant_id, owner_namespace, file_name, status, parts, promoted_object_key, promoted_sha256
        FROM platform.asset_uploads
       WHERE owner_namespace = ANY($1::text[]) AND file_name = ANY($2::text[])
       ORDER BY id`,
