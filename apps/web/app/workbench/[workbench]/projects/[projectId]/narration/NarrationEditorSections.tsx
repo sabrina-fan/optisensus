@@ -24,44 +24,52 @@ type NarrationAuxiliaryPanelsProps = {
 export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
   return (
     <>
-      <TranscriptionPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        script={props.form.script}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onScriptChange={(value) => props.onFieldChange('script', value)}
-        onSucceeded={() => {
-          void props.onTranscriptionSucceeded()
-        }}
-      />
-      <SegmentReviewPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onChanged={props.onSegmentTaskChanged}
-      />
-      <NarrationGenerationPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onChanged={props.onGenerationTaskChanged}
-      />
-      <FinalCompositionPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onChanged={() => {
-          void props.onSegmentTaskChanged()
-        }}
-      />
+      <div id="jm-transcribe" tabIndex={-1}>
+        <TranscriptionPanel
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          currentTask={props.currentTask}
+          script={props.form.script}
+          canWrite={props.canWrite}
+          busy={props.busy}
+          onScriptChange={(value) => props.onFieldChange('script', value)}
+          onSucceeded={() => {
+            void props.onTranscriptionSucceeded()
+          }}
+        />
+      </div>
+      <div id="jm-review" tabIndex={-1}>
+        <SegmentReviewPanel
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          currentTask={props.currentTask}
+          canWrite={props.canWrite}
+          busy={props.busy}
+          onChanged={props.onSegmentTaskChanged}
+        />
+      </div>
+      <div id="jm-generation" tabIndex={-1}>
+        <NarrationGenerationPanel
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          currentTask={props.currentTask}
+          canWrite={props.canWrite}
+          busy={props.busy}
+          onChanged={props.onGenerationTaskChanged}
+        />
+      </div>
+      <div id="jm-output" tabIndex={-1}>
+        <FinalCompositionPanel
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          currentTask={props.currentTask}
+          canWrite={props.canWrite}
+          busy={props.busy}
+          onChanged={() => {
+            void props.onSegmentTaskChanged()
+          }}
+        />
+      </div>
     </>
   )
 }

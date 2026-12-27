@@ -20,6 +20,7 @@ export type NarrationDataState = {
   trash: JmTaskTrashEntry[]
   loading: boolean
   error: string | null
+  retry: () => void
   reloadModels: () => Promise<JmModels>
   reloadLibraries: () => Promise<void>
   reloadTasks: () => Promise<void>
@@ -48,6 +49,7 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
   const [libraries, setLibraries] = useState<JmLibrary[]>([])
   const [tasks, setTasks] = useState<JmTaskSummary[]>([])
   const [trash, setTrash] = useState<JmTaskTrashEntry[]>([])
+  const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const reloadModels = useCallback(async (): Promise<JmModels> => {
@@ -87,8 +89,9 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
     return () => {
       cancelled = true
     }
-  }, [workspaceId, projectId])
+  }, [workspaceId, projectId, attempt])
   return {
+    retry: () => setAttempt((value) => value + 1),
     models,
     libraries,
     tasks,

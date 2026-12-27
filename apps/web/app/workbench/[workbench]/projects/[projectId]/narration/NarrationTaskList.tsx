@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+import studio from './studio.module.css'
 import type { JmTaskSummary, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
 import { ConfirmPanel, TrashPanel } from './NarrationTrash.tsx'
@@ -52,6 +54,7 @@ function TaskItem({
         data-task-id={task.id}
         data-version={task.version}
         data-kind={task.kind}
+        aria-current={active ? 'true' : undefined}
         data-active={String(active)}
         disabled={busy}
         onClick={() => onOpen(task.id)}
@@ -100,8 +103,8 @@ function TaskPanelHeader({
   return (
     <div className={styles.panelHead}>
       <div>
+        <small>DREAM · STUDIO</small>
         <h2>口播任务</h2>
-        <p className={styles.metaText}>点击任务可重开草稿并核对版本、人物、音色、文案、场景与模型参数。</p>
       </div>
       <div className={styles.actions}>
         <button
@@ -230,9 +233,10 @@ function TaskListExtra(props: TaskListExtraProps) {
 }
 
 export function NarrationTaskList(props: NarrationTaskListProps) {
+  const [folded, setFolded] = useState(false)
   const { tasks, trash, activeTaskId, canWrite, busy, trashOpen, onNew, onOpen } = props
   return (
-    <section className={styles.panel} data-testid="narration-task-panel">
+    <aside className={studio.sidebar} aria-label="任务侧栏" data-testid="narration-task-panel">
       <TaskPanelHeader
         trashCount={trash.length}
         trashOpen={trashOpen}
@@ -241,14 +245,27 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
         onNew={onNew}
         onToggleTrash={props.onToggleTrash}
       />
-      <TaskItems
-        tasks={tasks}
-        activeTaskId={activeTaskId}
-        canWrite={canWrite}
-        busy={busy}
-        onOpen={onOpen}
-        onRequestDelete={props.onRequestDelete}
-      />
+      <div className={studio.links}>
+        <button
+          type="button"
+          aria-controls="jm-task-list"
+          aria-expanded={!folded}
+          onClick={() => setFolded(!folded)}
+        >
+          {folded ? '展开任务' : '折叠任务'} · {tasks.length}
+        </button>
+        <a href="#jm-models">模型授权</a>
+      </div>
+      <div id="jm-task-list" hidden={folded}>
+        <TaskItems
+          tasks={tasks}
+          activeTaskId={activeTaskId}
+          canWrite={canWrite}
+          busy={busy}
+          onOpen={onOpen}
+          onRequestDelete={props.onRequestDelete}
+        />
+      </div>
       <TaskListExtra
         trash={trash}
         canWrite={canWrite}
@@ -260,6 +277,6 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
         onConfirm={props.onConfirm}
         onCancelConfirm={props.onCancelConfirm}
       />
-    </section>
+    </aside>
   )
 }
