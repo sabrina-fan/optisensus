@@ -1,12 +1,9 @@
 'use client'
 
 import { formatAmount, unitLabel } from '../../../../../../lib/narration-format.ts'
-import type {
-  JmTaskBudget,
-  JmTaskBudgetRequest,
-  JmTaskBudgetRow,
-} from '../../../../../../lib/narration-budget-types.ts'
+import type { JmTaskBudgetRequest, JmTaskBudgetRow } from '../../../../../../lib/narration-budget-types.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
+import type { BudgetView } from '../../../../../../lib/narration-spending.ts'
 import styles from './narration.module.css'
 
 const ROW_STATE_LABELS: Readonly<Record<string, string>> = {
@@ -29,7 +26,7 @@ function BudgetStatusHeader({
   disabled,
   onRefresh,
 }: {
-  budget: JmTaskBudget | null
+  budget: BudgetView | null
   loading: boolean
   disabled: boolean
   onRefresh: () => void
@@ -105,7 +102,7 @@ function BudgetCapEditor({
   )
 }
 
-function BudgetSummaryStrip({ budget }: { budget: JmTaskBudget }) {
+function BudgetSummaryStrip({ budget }: { budget: BudgetView }) {
   const shortfall = budget.shortfall
   return (
     <div className={styles.budgetTotals}>
@@ -119,6 +116,9 @@ function BudgetSummaryStrip({ budget }: { budget: JmTaskBudget }) {
       <span data-testid="narration-budget-actual-total">
         实耗净额 {formatAmount(budget.actual_spent_total)}
       </span>
+      <span>本轮占用 {budget.spending?.used ?? '待核对'}</span>
+      <span>旧支出 {budget.spending?.carried ?? '待核对'}</span>
+      <span>累计已花费 {budget.spending?.paid ?? '待核对'}</span>
       <span>任务预算 {formatAmount(budget.task_budget)}</span>
       <span data-testid="narration-budget-shortfall">差额 {amountText(shortfall)}</span>
       <span>账户可用 {budget.account ? formatAmount(budget.account.available_amount) : '未配置'}</span>
@@ -227,7 +227,7 @@ function BudgetRequestList({
 
 type NarrationBudgetPanelProps = {
   currentTask: JmTask | null
-  budget: JmTaskBudget | null
+  budget: BudgetView | null
   budgetCapDraft: string
   budgetLoading: boolean
   budgetConflict: (() => void) | null

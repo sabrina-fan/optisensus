@@ -2,12 +2,12 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
-import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
+import { spendingItems, type BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import { formatAmount, modelStatusText } from '../../../../../../lib/narration-format.ts'
 import type { NarrationGenerationState } from './use-narration-generation.ts'
 
-type Pricing = { budget: JmTaskBudget | null; reason: string | null }
+type Pricing = { budget: BudgetView | null; reason: string | null }
 const PricingContext = createContext<Pricing>({ budget: null, reason: '等待核对授权' })
 
 function useExpired(expiresAt: string | null) {
@@ -49,7 +49,7 @@ export function GenerationPricing({
   children,
 }: {
   task: JmTask | null
-  budget: JmTaskBudget | null
+  budget: BudgetView | null
   models: readonly ModelCapability[]
   profile: string
   children: ReactNode
@@ -65,13 +65,22 @@ function sameVersion(generation: NarrationGenerationState, task: JmTask) {
   return generation.data?.taskId === task.id && generation.data.taskVersion === task.version
 }
 
-function priceIssue(budget: JmTaskBudget | null, generation: NarrationGenerationState, task: JmTask) {
+function priceIssue(budget: BudgetView | null, generation: NarrationGenerationState, task: JmTask) {
   if (generation.loading || generation.error) return '等待核对生成回执，请刷新生成状态。'
   if (!sameVersion(generation, task)) return '任务版本已变化，请重新打开任务。'
   if (!budget) return '尚未取得当前版本报价，请刷新费用估算。'
   if (budget.paused || (budget.shortfall ?? 0) > 0)
     return budget.pause_message || '预算不足，请核对预算与可用额度。'
   return null
+}
+
+function CostItems({ items }: { items: string[] }) {
+  return items.map((item, index) => (
+    <span key={index} style={{ display: 'inline-block', maxWidth: '100%' }}>
+      {index > 0 && ' · '}
+      {item}
+    </span>
+  ))
 }
 
 export function useSegmentPrice(task: JmTask, index: number, generation: NarrationGenerationState) {
@@ -84,7 +93,15 @@ export function useSegmentPrice(task: JmTask, index: number, generation: Narrati
   return {
     ready: true,
     authorized: true,
-    message: `第 ${index} 段预计 ${formatAmount(row.estimated_amount)} 微元 · 任务预算 ${formatAmount(task.budget)} 微元 · 已花费 ${formatAmount(task.spent)} 微元`,
+    message: (
+      <CostItems
+        items={[
+          `第 ${index} 段预计 ${formatAmount(row.estimated_amount)} 微元`,
+          `任务预算 ${formatAmount(task.budget)} 微元`,
+          ...spendingItems(budget),
+        ]}
+      />
+    ),
   }
 }
 
@@ -96,9 +113,14 @@ export function CostSummary({ task }: { task: JmTask | null }) {
       ? budget.estimated_total
       : null
   return (
-    <small>
-      已花费 {task.spent} 微元 · {quote == null ? '待核价' : '预计 ' + quote + ' 微元'} ·{' '}
-      {task.libraryName ?? '未套用人物与音色'}
+    <small data-testid="jm-cost-summary">
+      <CostItems
+        items={[
+          ...spendingItems(budget),
+          quote == null ? '待核价' : '预计 ' + quote + ' 微元',
+          task.libraryName ?? '未套用人物与音色',
+        ]}
+      />
     </small>
   )
 }

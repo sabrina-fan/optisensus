@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   errorMessageOf,
   fetchNarrationBudget,
@@ -6,14 +6,12 @@ import {
   reserveNarrationSegmentBudget,
   updateNarrationBudgetCap,
 } from '../../../../../../lib/narration-client.ts'
-import type {
-  JmTaskBudget,
-  JmTaskBudgetMutationResult,
-} from '../../../../../../lib/narration-budget-types.ts'
+import type { JmTaskBudgetMutationResult } from '../../../../../../lib/narration-budget-types.ts'
+import { roundSpending, type BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 
 export type NarrationBudgetState = {
-  budget: JmTaskBudget | null
+  budget: BudgetView | null
   budgetCapDraft: string
   budgetLoading: boolean
   budgetConflict: (() => void) | null
@@ -138,12 +136,33 @@ function reconcileQuote(editor: BudgetEditor, incoming: JmTask) {
   return true
 }
 
+type ScopedQuote = JmTaskBudgetMutationResult & { workspaceId: string }
+
+function selectQuote(quote: ScopedQuote | null, options: BudgetHookOptions) {
+  const { workspaceId, projectId, currentTask } = options
+  if (
+    !quote ||
+    !currentTask ||
+    quote.workspaceId !== workspaceId ||
+    quote.task.projectId !== projectId ||
+    quote.task.id !== currentTask.id
+  )
+    return { snapshot: null, conflict: null }
+  const sameVersion =
+    quote.task.version === currentTask.version && quote.task.round_key === currentTask.round_key
+  return {
+    snapshot: sameVersion ? quote : null,
+    conflict: quote.task.version > currentTask.version ? () => options.reopenTask(quote.task.id) : null,
+  }
+}
+
 function useBudgetQuote(options: BudgetHookOptions, capEdit: string | null) {
-  const [quote, setQuote] = useState<JmTaskBudgetMutationResult | null>(null)
+  const [quote, setQuote] = useState<ScopedQuote | null>(null)
   const [budgetLoading, setBudgetLoading] = useState(false)
   const { workspaceId, projectId, currentTask, setNotice } = options
   const taskId = currentTask?.id ?? null
   const taskVersion = currentTask?.version ?? 0
+  const round = currentTask?.round_key
   const sequence = useRef(0)
   const latest = useRef({ options, capEdit })
   latest.current = { options, capEdit }
@@ -160,7 +179,7 @@ function useBudgetQuote(options: BudgetHookOptions, capEdit: string | null) {
           throw new Error('报价与当前任务不一致，请重新打开任务。')
         if (latest.current.options.workspaceId !== workspaceId) return
         if (!reconcileQuote(latest.current, result.task)) return
-        setQuote(result)
+        setQuote({ ...result, workspaceId })
       } catch (error) {
         if (request !== sequence.current) return
         setNotice({ tone: 'error', text: errorMessageOf(error) })
@@ -182,12 +201,17 @@ function useBudgetQuote(options: BudgetHookOptions, capEdit: string | null) {
     }
     void loadBudget(taskId)
     return invalidate
-  }, [taskId, taskVersion, loadBudget, invalidate])
+  }, [taskId, taskVersion, round, loadBudget, invalidate])
 
-  const matched = quote?.task.id === taskId
-  const budget = matched && quote.task.version === taskVersion ? quote.budget : null
-  const conflict =
-    matched && quote.task.version > taskVersion ? () => options.reopenTask(quote.task.id) : null
+  const { snapshot, conflict } = selectQuote(quote, options)
+  const budget = useMemo(
+    () =>
+      snapshot && {
+        ...snapshot.budget,
+        spending: roundSpending(snapshot.task.spent, snapshot.budget),
+      },
+    [snapshot],
+  )
   return { budget, budgetLoading, loadBudget, conflict }
 }
 

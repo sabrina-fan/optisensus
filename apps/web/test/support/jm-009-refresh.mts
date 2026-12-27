@@ -46,6 +46,8 @@ export async function verifyBudgetConflict(
   }
   const panel = page.getByTestId('narration-budget-panel')
   await expect(panel).toContainText('版本冲突')
+  await expect(page.getByTestId('jm-cost-summary')).toContainText('费用待核对')
+  await expect(page.getByTestId('jm-cost-summary')).not.toContainText('已花费')
   await expect(script).toHaveValue('保留本地编辑。')
   await expect(cap).toHaveValue('4100')
   await expect(submit).toBeDisabled()
@@ -60,6 +62,10 @@ export async function verifyBudgetConflict(
   await expect(script).toHaveValue('保留本地编辑。')
   expect(submitOperationCount(services)).toBe(before)
   expect(blocked).toEqual([])
+}
+
+function legacyBudget(body: { task: object }) {
+  return { ...body, task: { ...body.task, spent: 100.25 } }
 }
 
 export async function verifyLateBudget(
@@ -77,11 +83,19 @@ export async function verifyLateBudget(
   const second = await create('日落')
   const blocked = await open(page)
   const before = submitOperationCount(services)
+  // 只在首任务预算读响应模拟含小数旧支出的存量档案，使迟到的金额与次任务可辨。
+  await page.route('**/tasks/' + first + '/budget', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: legacyBudget(await response.json()) })
+  })
   await openGenerationTask(page, services, first)
+  await expect(page.getByTestId('jm-cost-summary')).toContainText('旧支出 100.25 微元')
+  await expect(page.getByTestId('jm-price-1')).toContainText('已花费 100.25 微元')
   const submit = page.getByTestId('narration-generation-submit-1')
   await expect(submit).toBeEnabled()
-  const resume = await pauseBudget(page, first)
+  const resume = await pauseBudget(page, first, true)
   try {
+    await expect(page.getByTestId('jm-cost-summary')).toContainText('费用待核对')
     await openGenerationTask(page, services, second)
     await expect(submit).toBeEnabled()
     await page.getByTestId('narration-budget-cap-input').fill('3200')
@@ -90,12 +104,13 @@ export async function verifyLateBudget(
   }
   await expect(page.getByTestId('narration-task-name')).toHaveValue('日落')
   await expect(page.getByTestId('narration-budget-cap-input')).toHaveValue('3200')
+  await expect(page.getByTestId('jm-cost-summary')).toContainText('已花费 0 微元')
   await expect(submit).toBeEnabled()
   expect(submitOperationCount(services)).toBe(before)
   expect(blocked).toEqual([])
 }
 
-async function pauseBudget(page: Page, id: string) {
+async function pauseBudget(page: Page, id: string, legacy = false) {
   let release!: () => void
   const paused = new Promise<void>((resolve) => {
     release = resolve
@@ -105,7 +120,8 @@ async function pauseBudget(page: Page, id: string) {
     async (route) => {
       const response = await route.fetch()
       await paused
-      await route.fulfill({ response })
+      if (legacy) await route.fulfill({ response, json: legacyBudget(await response.json()) })
+      else await route.fulfill({ response })
     },
     { times: 1 },
   )
