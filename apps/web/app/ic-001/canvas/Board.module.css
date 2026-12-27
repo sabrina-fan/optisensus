@@ -441,6 +441,30 @@
     padding: 5px 8px;
   }
 }
+@media (max-width: 640px) {
+  .rail {
+    left: 50%;
+    top: auto;
+    bottom: 62px;
+    transform: translateX(-50%);
+    flex-direction: row;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rail::-webkit-scrollbar {
+    display: none;
+  }
+  .board .map {
+    bottom: 112px;
+  }
+  .hint {
+    bottom: 118px;
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .board button,
   .node {
