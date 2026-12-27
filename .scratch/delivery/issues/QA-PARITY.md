@@ -6,7 +6,13 @@
 
 **签收前置**　MP-DEPTH、MP-VAD、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED、ENG-COS
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　本机 Codex 6.3 Astra 独立工单线程
+
+**复用核对**　已读取 pstack、本工作树 AGENTS.md、架构、待办、原版基线、49 项对应工单和证据，以及 QA-IC、QA-CY、QA-FRAME、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED、MP-DEPTH、MP-VAD、ENG-COS。只复用同版本有效证据；不把仿真或外部未放行写成通过。
+
+**写入文件**　Optisensus/.scratch/delivery/issues/QA-PARITY.md、Optisensus/.scratch/delivery/evidence/QA-PARITY.md、Optisensus/docs/baseline/three-way-parity.md
 
 **原任务归属**　QA-PARITY
 
@@ -14,7 +20,13 @@
 
 ## 初查与分工
 
-2026-12-27 核对业务仓 a7782996 与中台 2287249f 所在本地工作树。下表已核对 49 条基线编号与对应候选文件存在，尚未逐条执行双仓回放。复验需重新记录两仓提交和本地差异。已有同版本证据可引用，缺证据的分支补测，原版缺陷和已批准差异单列。
+2026-12-27 在本工作树 `work/qa-parity-close-1227`、HEAD `367a2c7c` 完成 49 项后端逐项核对。核对范围包括原版入口、默认值、分支、当前公开业务路径、持久化/Worker、现有测试和同版本证据。本轮未修改产品代码或旧预期，未处理视觉、HTML 原型、UI-002～UI-006、QA-FINAL 或其他工单。完整版本、命令、结果、49 项判定和剩余阻塞见 [QA-PARITY 后端证据](../evidence/QA-PARITY.md)，后端证据已回填 [三方对照表](../../../docs/baseline/three-way-parity.md)，其余列未改。
+
+首轮定向 Node 测试运行器报告 1255 项，其中 1233 通过。另有 22 项因本机初无 `.venv`/OpenCV 报“OpenCV 运行环境不可用，未提交任务”或 `DEPTH_ARTIFACT_RENDER_FAILED`，未进入业务断言，没有记为通过。随后仅用 `UV_OFFLINE=1` 从本机缓存执行 `pnpm python:sync`，并只复跑包含全部 22 项失败的两个深度测试文件，结果 26/26 通过；这些首轮环境失败已获业务断言证据，真实深度供应商仍由 MP-DEPTH 阻断。更宽的 CY-009～016 匹配集 900 秒超时、无汇总，已用 20 个关键业务文件 93/93 的定向结果补证，但超时集合本身不作完成证据。
+
+明确缺实现为 IC-005 的当前 OBJ-only 模型链无法满足原版内置 GLB、用户 FBX 导入和材质保真范围，以及 IC-016 的真实深度生产适配缺口。JM-003、JM-008 的主要阻断为真实平台/模型授权和真人资料。其余外部生成、真实 COS、跨平台服务端或人工复核项按“仅离线”或“待授权”登记，没有把模拟成功、接口存在或责任票 done 写成完整等价。首次 OpenCV 环境缺口已用离线缓存恢复并定向复跑通过，不列为剩余阻塞；本轮未发现需要新增产品修复的确定性缺陷。
+
+收尾门禁中 `pnpm check` 通过，覆盖 JS/TS 4423 个、Python 33 个和 TypeScript 7.0.2。`pnpm verify` 在 `knip` 阶段失败，列出当前 HEAD 已存在的 `JM_REFERENCE_ROLES`、`CreationRankingEntry`、`PopostDub` 三个未使用导出；相关源文件本轮未改动。本票只记录，不越权修改产品代码或放宽门禁。
 
 | 区域 | 初查结论与后续动作 |
 |---|---|

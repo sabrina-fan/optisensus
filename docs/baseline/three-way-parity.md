@@ -17,62 +17,62 @@ UI-002 维护原版和原型对照，UI-003～006 补正式页面证据，[QA-PA
 
 | 功能编号与名称 | 原版入口与结果 | HTML 版本与入口 | 正式页面与操作 | 后端证据 | 功能 | 视觉 | 差异与责任票 |
 |---|---|---|---|---|---|---|---|
-| [IC-001](../Optisensus.html#IC-001) 画布项目管理 | — | — | — | — | 待核 | 待核 | — |
-| [IC-002](../Optisensus.html#IC-002) 画布视图与编辑 | — | — | — | — | 待核 | 待核 | — |
-| [IC-003](../Optisensus.html#IC-003) 媒体节点与连线 | — | — | — | — | 待核 | 待核 | — |
-| [IC-004](../Optisensus.html#IC-004) 摄像机与全景图 | — | — | — | — | 待核 | 待核 | — |
-| [IC-005](../Optisensus.html#IC-005) 三维导演台 | — | — | — | — | 待核 | 待核 | — |
-| [IC-006](../Optisensus.html#IC-006) 图片工作流 | — | — | — | — | 待核 | 待核 | — |
-| [IC-007](../Optisensus.html#IC-007) AI 图片创作 | — | — | — | — | 待核 | 待核 | — |
-| [IC-008](../Optisensus.html#IC-008) AI 视频创作 | — | — | — | — | 待核 | 待核 | — |
-| [IC-009](../Optisensus.html#IC-009) 提示词库 | — | — | — | — | 待核 | 待核 | — |
-| [IC-010](../Optisensus.html#IC-010) 画布助手与工具调用 | — | — | — | — | 待核 | 待核 | — |
-| [IC-011](../Optisensus.html#IC-011) 我的素材与素材库 | — | — | — | — | 待核 | 待核 | — |
-| [IC-012](../Optisensus.html#IC-012) 账号与管理后台 | — | — | — | — | 待核 | 待核 | — |
-| [IC-013](../Optisensus.html#IC-013) Hypit 创作入口 | — | — | — | — | 待核 | 待核 | — |
-| [IC-014](../Optisensus.html#IC-014) Popost 视频创作 | — | — | — | — | 待核 | 待核 | — |
-| [IC-015](../Optisensus.html#IC-015) 视频复刻 | — | — | — | — | 待核 | 待核 | — |
-| [IC-016](../Optisensus.html#IC-016) 视频深度捕捉 | — | — | — | — | 待核 | 待核 | — |
-| [IC-017](../Optisensus.html#IC-017) 脚本视频与示例工程 | — | — | — | — | 待核 | 待核 | — |
+| [IC-001](../Optisensus.html#IC-001) 画布项目管理 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-001) | 待核 | 待核 | — |
+| [IC-002](../Optisensus.html#IC-002) 画布视图与编辑 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-002) | 待核 | 待核 | — |
+| [IC-003](../Optisensus.html#IC-003) 媒体节点与连线 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-003) | 待核 | 待核 | — |
+| [IC-004](../Optisensus.html#IC-004) 摄像机与全景图 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-004) | 待核 | 待核 | — |
+| [IC-005](../Optisensus.html#IC-005) 三维导演台 | — | — | — | [缺实现](../../.scratch/delivery/evidence/QA-PARITY.md#ic-005) | 待核 | 待核 | — |
+| [IC-006](../Optisensus.html#IC-006) 图片工作流 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-006) | 待核 | 待核 | — |
+| [IC-007](../Optisensus.html#IC-007) AI 图片创作 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-007) | 待核 | 待核 | — |
+| [IC-008](../Optisensus.html#IC-008) AI 视频创作 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-008) | 待核 | 待核 | — |
+| [IC-009](../Optisensus.html#IC-009) 提示词库 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-009) | 待核 | 待核 | — |
+| [IC-010](../Optisensus.html#IC-010) 画布助手与工具调用 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-010) | 待核 | 待核 | — |
+| [IC-011](../Optisensus.html#IC-011) 我的素材与素材库 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-011) | 待核 | 待核 | — |
+| [IC-012](../Optisensus.html#IC-012) 账号与管理后台 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#ic-012) | 待核 | 待核 | — |
+| [IC-013](../Optisensus.html#IC-013) Hypit 创作入口 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-013) | 待核 | 待核 | — |
+| [IC-014](../Optisensus.html#IC-014) Popost 视频创作 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-014) | 待核 | 待核 | — |
+| [IC-015](../Optisensus.html#IC-015) 视频复刻 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-015) | 待核 | 待核 | — |
+| [IC-016](../Optisensus.html#IC-016) 视频深度捕捉 | — | — | — | [缺实现](../../.scratch/delivery/evidence/QA-PARITY.md#ic-016) | 待核 | 待核 | — |
+| [IC-017](../Optisensus.html#IC-017) 脚本视频与示例工程 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#ic-017) | 待核 | 待核 | — |
 
 ## CY·Studio（16 项）
 
 | 功能编号与名称 | 原版入口与结果 | HTML 版本与入口 | 正式页面与操作 | 后端证据 | 功能 | 视觉 | 差异与责任票 |
 |---|---|---|---|---|---|---|---|
-| [CY-001](../Optisensus.html#CY-001) 工程剪辑 | — | — | — | — | 待核 | 待核 | — |
-| [CY-002](../Optisensus.html#CY-002) 本地素材与自动选镜 | — | — | — | — | 待核 | 待核 | — |
-| [CY-003](../Optisensus.html#CY-003) 代码动画 | — | — | — | — | 待核 | 待核 | — |
-| [CY-004](../Optisensus.html#CY-004) 口播原片与文案配对 | — | — | — | — | 待核 | 待核 | — |
-| [CY-005](../Optisensus.html#CY-005) 参考片研究与风格提案 | — | — | — | — | 待核 | 待核 | — |
-| [CY-006](../Optisensus.html#CY-006) 截图与样片审批 | — | — | — | — | 待核 | 待核 | — |
-| [CY-007](../Optisensus.html#CY-007) 取帧批注与多轮改片 | — | — | — | — | 待核 | 待核 | — |
-| [CY-008](../Optisensus.html#CY-008) 暂停续作与历史版本 | — | — | — | — | 待核 | 待核 | — |
-| [CY-009](../Optisensus.html#CY-009) 风格图鉴与模板 | — | — | — | — | 待核 | 待核 | — |
-| [CY-010](../Optisensus.html#CY-010) 书架与 PDF 导入 | — | — | — | — | 待核 | 待核 | — |
-| [CY-011](../Optisensus.html#CY-011) 图书剪辑与一键出片 | — | — | — | — | 待核 | 待核 | — |
-| [CY-012](../Optisensus.html#CY-012) 图书创作模式 | — | — | — | — | 待核 | 待核 | — |
-| [CY-013](../Optisensus.html#CY-013) 原稿校对与截图插入 | — | — | — | — | 待核 | 待核 | — |
-| [CY-014](../Optisensus.html#CY-014) 动作音效与配乐 | — | — | — | — | 待核 | 待核 | — |
-| [CY-015](../Optisensus.html#CY-015) 图书批量出片 | — | — | — | — | 待核 | 待核 | — |
-| [CY-016](../Optisensus.html#CY-016) 成片、字幕与工程交接 | — | — | — | — | 待核 | 待核 | — |
+| [CY-001](../Optisensus.html#CY-001) 工程剪辑 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-001) | 待核 | 待核 | — |
+| [CY-002](../Optisensus.html#CY-002) 本地素材与自动选镜 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-002) | 待核 | 待核 | — |
+| [CY-003](../Optisensus.html#CY-003) 代码动画 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-003) | 待核 | 待核 | — |
+| [CY-004](../Optisensus.html#CY-004) 口播原片与文案配对 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-004) | 待核 | 待核 | — |
+| [CY-005](../Optisensus.html#CY-005) 参考片研究与风格提案 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-005) | 待核 | 待核 | — |
+| [CY-006](../Optisensus.html#CY-006) 截图与样片审批 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-006) | 待核 | 待核 | — |
+| [CY-007](../Optisensus.html#CY-007) 取帧批注与多轮改片 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-007) | 待核 | 待核 | — |
+| [CY-008](../Optisensus.html#CY-008) 暂停续作与历史版本 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-008) | 待核 | 待核 | — |
+| [CY-009](../Optisensus.html#CY-009) 风格图鉴与模板 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-009) | 待核 | 待核 | — |
+| [CY-010](../Optisensus.html#CY-010) 书架与 PDF 导入 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#cy-010) | 待核 | 待核 | — |
+| [CY-011](../Optisensus.html#CY-011) 图书剪辑与一键出片 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-011) | 待核 | 待核 | — |
+| [CY-012](../Optisensus.html#CY-012) 图书创作模式 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-012) | 待核 | 待核 | — |
+| [CY-013](../Optisensus.html#CY-013) 原稿校对与截图插入 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-013) | 待核 | 待核 | — |
+| [CY-014](../Optisensus.html#CY-014) 动作音效与配乐 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-014) | 待核 | 待核 | — |
+| [CY-015](../Optisensus.html#CY-015) 图书批量出片 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-015) | 待核 | 待核 | — |
+| [CY-016](../Optisensus.html#CY-016) 成片、字幕与工程交接 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#cy-016) | 待核 | 待核 | — |
 
 ## 即梦自动生成工作台（16 项）
 
 | 功能编号与名称 | 原版入口与结果 | HTML 版本与入口 | 正式页面与操作 | 后端证据 | 功能 | 视觉 | 差异与责任票 |
 |---|---|---|---|---|---|---|---|
-| [JM-001](../Optisensus.html#JM-001) 口播任务 | — | — | — | — | 待核 | 待核 | — |
-| [JM-002](../Optisensus.html#JM-002) 人物与音色素材库 | — | — | — | — | 待核 | 待核 | — |
-| [JM-003](../Optisensus.html#JM-003) 平台登录与模型授权 | — | — | — | — | 待核 | 待核 | — |
-| [JM-004](../Optisensus.html#JM-004) 语音转写与标点恢复 | — | — | — | — | 待核 | 待核 | — |
-| [JM-005](../Optisensus.html#JM-005) 语速校准与均衡分段 | — | — | — | — | 待核 | 待核 | — |
-| [JM-006](../Optisensus.html#JM-006) 连续口播与镜头提示词 | — | — | — | — | 待核 | 待核 | — |
-| [JM-007](../Optisensus.html#JM-007) 场景带看与路线规划 | — | — | — | — | 待核 | 待核 | — |
-| [JM-008](../Optisensus.html#JM-008) 人物、服装与产品参考 | — | — | — | — | 待核 | 待核 | — |
-| [JM-009](../Optisensus.html#JM-009) API 费用估算与预算上限 | — | — | — | — | 待核 | 待核 | — |
-| [JM-010](../Optisensus.html#JM-010) 生成前检查与分段提交 | — | — | — | — | 待核 | 待核 | — |
-| [JM-011](../Optisensus.html#JM-011) 中断恢复与停止 | — | — | — | — | 待核 | 待核 | — |
-| [JM-012](../Optisensus.html#JM-012) 单段重做 | — | — | — | — | 待核 | 待核 | — |
-| [JM-013](../Optisensus.html#JM-013) 语音与片段复核 | — | — | — | — | 待核 | 待核 | — |
-| [JM-014](../Optisensus.html#JM-014) 视频合成与保存 | — | — | — | — | 待核 | 待核 | — |
-| [JM-015](../Optisensus.html#JM-015) 模板复用与剪辑草稿 | — | — | — | — | 待核 | 待核 | — |
-| [JM-016](../Optisensus.html#JM-016) 任务回收站 | — | — | — | — | 待核 | 待核 | — |
+| [JM-001](../Optisensus.html#JM-001) 口播任务 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#jm-001) | 待核 | 待核 | — |
+| [JM-002](../Optisensus.html#JM-002) 人物与音色素材库 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-002) | 待核 | 待核 | — |
+| [JM-003](../Optisensus.html#JM-003) 平台登录与模型授权 | — | — | — | [待授权](../../.scratch/delivery/evidence/QA-PARITY.md#jm-003) | 待核 | 待核 | — |
+| [JM-004](../Optisensus.html#JM-004) 语音转写与标点恢复 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-004) | 待核 | 待核 | — |
+| [JM-005](../Optisensus.html#JM-005) 语速校准与均衡分段 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-005) | 待核 | 待核 | — |
+| [JM-006](../Optisensus.html#JM-006) 连续口播与镜头提示词 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-006) | 待核 | 待核 | — |
+| [JM-007](../Optisensus.html#JM-007) 场景带看与路线规划 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-007) | 待核 | 待核 | — |
+| [JM-008](../Optisensus.html#JM-008) 人物、服装与产品参考 | — | — | — | [待授权](../../.scratch/delivery/evidence/QA-PARITY.md#jm-008) | 待核 | 待核 | — |
+| [JM-009](../Optisensus.html#JM-009) API 费用估算与预算上限 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-009) | 待核 | 待核 | — |
+| [JM-010](../Optisensus.html#JM-010) 生成前检查与分段提交 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-010) | 待核 | 待核 | — |
+| [JM-011](../Optisensus.html#JM-011) 中断恢复与停止 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-011) | 待核 | 待核 | — |
+| [JM-012](../Optisensus.html#JM-012) 单段重做 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-012) | 待核 | 待核 | — |
+| [JM-013](../Optisensus.html#JM-013) 语音与片段复核 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-013) | 待核 | 待核 | — |
+| [JM-014](../Optisensus.html#JM-014) 视频合成与保存 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-014) | 待核 | 待核 | — |
+| [JM-015](../Optisensus.html#JM-015) 模板复用与剪辑草稿 | — | — | — | [已验证](../../.scratch/delivery/evidence/QA-PARITY.md#jm-015) | 待核 | 待核 | — |
+| [JM-016](../Optisensus.html#JM-016) 任务回收站 | — | — | — | [仅离线](../../.scratch/delivery/evidence/QA-PARITY.md#jm-016) | 待核 | 待核 | — |
