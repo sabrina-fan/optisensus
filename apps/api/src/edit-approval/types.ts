@@ -28,8 +28,16 @@ export type EditReferenceSource = {
   durationSeconds: string
 }
 
-export type OriginalBinding = {
-  version: 1
+export type EditorSelection = {
+  version: 2
+  editorRevision: number
+  editorDigest: string
+  subtitleDigest: string
+  cutPointIds: string[]
+  removedFrames: number
+}
+
+export type OriginalBinding = ({ version: 1 } | EditorSelection) & {
   assetId: string
   versionId: string
   referenceId: string
@@ -141,6 +149,7 @@ export type RenderVerificationSummary = {
 }
 
 export type RenderArtifact = {
+  subtitleSrt?: string
   renderId: string
   outputVersionId: string
   outputSha256: string

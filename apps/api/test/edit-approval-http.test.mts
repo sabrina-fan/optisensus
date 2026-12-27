@@ -24,6 +24,7 @@ import { chromiumPathForTests, ffmpegPathForTests, ffprobePathForTests } from '.
 import type { PermissionContext } from './support/permissions-http-flow.mts'
 import { createNamedProject, createSyntheticGroup } from './support/projects-http-flow.mts'
 import { addWorkspaceAccount, referenceContext } from './support/reference-http-flow.mts'
+import { approvedCut, guardCut, twelveSecondApproval } from './support/edit-approval-editor.mts'
 
 let env: ApiHttpTestEnvironment
 let ctx: PermissionContext
@@ -347,3 +348,11 @@ test('审批路由要求 CY 成员写权限并隔离跨工作台和跨项目', a
   })
   assertEditError(foreignCreate, 404, 'EDIT_APPROVAL_SNAPSHOT_NOT_FOUND')
 })
+
+test('工程剪辑与原片在十二秒边界显式选择', () => twelveSecondApproval(ctx, env))
+
+for (const duration of [6, 14.1, 15]) {
+  test('工程剪辑锁定字幕与音画并显式换版 ' + duration + ' 秒', () => approvedCut(ctx, env, duration))
+}
+
+test('工程剪辑拒绝异源、未剪及叠加修订，允许显式切回同源原片', () => guardCut(ctx, env))

@@ -1,3 +1,4 @@
+import { pauseHistoryRelease } from './support/project-history-release.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { tamperHistoryOutputSha } from '../../../infrastructure/database/support/cy-008-test-db.mts'
@@ -248,3 +249,70 @@ for (const purge of [false, true]) {
     assert.equal(h.listOf(await h.request(target)).total, 0)
   })
 }
+
+for (const automatic of [true, false]) {
+  test('释放已生效但未回执时列表可读且禁止并发重复清理：' + (automatic ? '自动' : '管理'), async (t) => {
+    const {
+      fixture: { target },
+      entry,
+      final,
+    } = await h.createFinalHistory(automatic ? 'histlease' : 'histadmin')
+    await recycleForTest(target, entry.historyId)
+    await h.backdateExpiry(entry.historyId)
+    const holder = 'animation:' + final.renderId
+    const platform = h.env().platform
+    const gate = pauseHistoryRelease(t, platform.url, holder)
+    const list = () => h.request(target, '?deleted=1')
+    const first = automatic
+      ? list()
+      : h.request(target, '/maintenance/purge', { method: 'POST', body: { limit: 1 } })
+    try {
+      await Promise.race([gate.started, first.then((r) => assert.fail('未等到持有释放 ' + r.status))])
+      assert.equal(platform.isHeld(final.outputVersionId, holder), false)
+      const pending = h.listOf(await (automatic ? first : list())).entries[0]
+      assert.equal(pending?.purged, false)
+      assert.equal(pending?.restorable, false)
+      assert.equal(h.listOf(await list()).entries[0]?.purged, false)
+      assertEditError(
+        await h.request(target, '/' + entry.historyId + '/restore', { method: 'POST', body: {} }),
+        410,
+        'HISTORY_EXPIRED',
+      )
+      assert.equal(
+        platform.holdEvents.filter((e) => e.action === 'release' && e.holderId === holder).length,
+        1,
+      )
+    } finally {
+      gate.reply(true)
+    }
+    if (!automatic) assert.equal((h.bodyOf(await first).purged as unknown[]).length, 1)
+  })
+}
+
+test('中台已释放后丢答，重启按原版本与持有重试', async (t) => {
+  const {
+    fixture: { target },
+    entry,
+    final,
+  } = await h.createFinalHistory('histlost')
+  await recycleForTest(target, entry.historyId)
+  await h.backdateExpiry(entry.historyId)
+  const platform = h.env().platform
+  const holder = 'animation:' + final.renderId
+  const gate = pauseHistoryRelease(t, platform.url, holder)
+  const purge = () => h.request(target, '/maintenance/purge', { method: 'POST', body: { limit: 1 } })
+  gate.reply(false)
+  const failed = h.bodyOf(await purge())
+  assert.equal((failed.failed as unknown[]).length, 1)
+  assert.equal(platform.isHeld(final.outputVersionId, holder), false)
+  await h.restart()
+  assert.equal(h.detailOf(await h.request(target, '/' + entry.historyId)).purged, false)
+  assert.equal((h.bodyOf(await purge()).purged as unknown[]).length, 1)
+  assert.equal(h.bodyOf(await purge()).examined, 0)
+  assert.deepEqual(
+    platform.holdEvents
+      .filter((e) => e.action === 'release' && e.holderId === holder)
+      .map((e) => e.versionId),
+    [final.outputVersionId, final.outputVersionId],
+  )
+})

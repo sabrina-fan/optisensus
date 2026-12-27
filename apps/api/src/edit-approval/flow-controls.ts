@@ -215,6 +215,26 @@ function revisedInputOf(flow: EditFlowSnapshot, input: ReviseInput): CreateFlowI
   }
 }
 
+function withOriginal(flow: EditFlowSnapshot, input: ReviseInput): ReviseInput {
+  const existing = flow.state.binding.original
+  const original = input.binding.original ?? existing
+  if (!original) return input
+  if (
+    !existing ||
+    original.assetId !== existing.assetId ||
+    original.versionId !== existing.versionId ||
+    original.referenceId !== existing.referenceId
+  ) {
+    throw new EditApprovalError('EDIT_EDITOR_REVISION_MISMATCH', '换版须沿用同一原片和项目引用')
+  }
+
+  const reference = input.binding.referenceSource
+  if (reference && (reference.assetId === original.assetId || reference.sha256 === original.sha256)) {
+    throw new EditApprovalError('EDIT_ORIGINAL_INVALID', '原片不能同时作为本工程参考片')
+  }
+  return { ...input, binding: { ...input.binding, original }, timeline: original.timeline }
+}
+
 export function reviseFlow(
   flow: EditFlowSnapshot,
   input: ReviseInput,
@@ -222,14 +242,7 @@ export function reviseFlow(
   now: string,
 ): EditActionResult {
   assertFlowVersion(flow, input.version)
-  const original = flow.state.binding.original
-  if (original) {
-    const reference = input.binding.referenceSource
-    if (reference && (reference.assetId === original.assetId || reference.sha256 === original.sha256)) {
-      throw new EditApprovalError('EDIT_ORIGINAL_INVALID', '原片不能同时作为本工程参考片')
-    }
-    input = { ...input, binding: { ...input.binding, original }, timeline: original.timeline }
-  }
+  input = withOriginal(flow, input)
   const current = changeDigestOf({
     binding: flow.state.binding,
     timeline: flow.state.timeline,

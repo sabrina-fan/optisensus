@@ -140,7 +140,7 @@ async function purgeOne(
   scope: ProjectHistoryHttpScope,
   store: ProjectHistoryStore,
   record: ProjectHistoryRecord,
-  now: string,
+  batch: { now: string; automatic: boolean },
 ): Promise<ProjectHistoryPurgeOutcome> {
   const historyScope = historyScopeOf(scope)
   const references = await store.listReferences(historyScope, record.id)
@@ -152,10 +152,10 @@ async function purgeOne(
   }
   const result = await store.purgeExpired({
     scope: historyScope,
-    historyId: record.id,
-    expectedUpdatedAt: record.updatedAt,
+    record,
+    automatic: batch.automatic,
     purgedByUserId: scope.userId,
-    purgedAt: now,
+    purgedAt: batch.now,
     release: () =>
       deps.platform.releaseOutputHold(deps.platform.callerOf(scope), record.outputVersionId, holdId),
   })
@@ -177,10 +177,21 @@ export function purgeHistory(
 }
 
 const LIST_PURGE_LIMIT = 3
+const LIST_PURGE_WAIT_MS = 500
 
 export async function maintainHistoryOnList(deps: HistoryHttpDeps, scope: ProjectHistoryHttpScope) {
   if (!scope.canWrite) return
-  await runPurge(deps, scope, LIST_PURGE_LIMIT, undefined, scope.userId)
+  // 快速释放仍反映在本次列表中。慢回执由已领取的批次继续处理，不延长列表等待。
+  const batch = runPurge(deps, scope, LIST_PURGE_LIMIT, undefined, scope.userId)
+  let timer: NodeJS.Timeout | undefined
+  const budget = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, LIST_PURGE_WAIT_MS)
+  })
+  try {
+    await Promise.race([batch, budget])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 async function runPurge(
@@ -196,20 +207,24 @@ async function runPurge(
   const historyScope = historyScopeOf(scope)
   const due = await store.listDueForPurge(historyScope, now, limit, actorId)
 
+  const batch = { now, automatic: actorId !== undefined }
   const outcomes: ProjectHistoryPurgeOutcome[] = []
-  for (const record of due) outcomes.push(await purgeOne(deps, scope, store, record, now))
+  for (const record of due) {
+    if (batch.automatic && Date.now() - started >= LIST_PURGE_WAIT_MS) break
+    outcomes.push(await purgeOne(deps, scope, store, record, batch))
+  }
   const purged = outcomes.filter((entry) => entry.outcome === 'purged')
   const protectedEntries = outcomes.filter((entry) => entry.outcome === 'protected')
   const failed = outcomes.filter((entry) => entry.outcome === 'failed')
-  if (actorId === undefined || due.length)
+  if (!batch.automatic || outcomes.length)
     await auditHistory(deps, scope, {
       action: 'purge_project_history',
       started,
-      resourceId: actorId === undefined ? 'maintenance' : 'history-list',
+      resourceId: batch.automatic ? 'history-list' : 'maintenance',
       body,
       summary: {
         now,
-        examined: due.length,
+        examined: outcomes.length,
         purgedCount: purged.length,
         protectedCount: protectedEntries.length,
         failedCount: failed.length,
@@ -223,7 +238,7 @@ async function runPurge(
       status: 'ok',
       now,
       retentionDays: HISTORY_RETENTION_DAYS,
-      examined: due.length,
+      examined: outcomes.length,
       purged,
       protected: protectedEntries,
       failed,

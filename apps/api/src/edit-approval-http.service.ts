@@ -6,6 +6,7 @@ import { EditApprovalPauseService } from './edit-approval-pause.service.js'
 import { EditApprovalRenderService } from './edit-approval-render.service.js'
 import { ProjectHistoryArchiveService } from './project-history-archive.service.js'
 import { flowSummaryView, flowDetailView } from './edit-approval-views.js'
+import { assertFlowVersion } from './edit-approval/approvals.js'
 import { EditApprovalError } from './edit-approval/errors.js'
 import {
   completeScreenshotsApproval,
@@ -299,10 +300,12 @@ export class EditApprovalHttpService {
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
       await this.assertNotPaused(scope, record)
+      assertFlowVersion(record, parsed.version)
       const resolved = await this.binding.resolve(scope, {
         animationSnapshotId: parsed.animationSnapshotId ?? record.animationSnapshotId,
         proposalId: parsed.proposalId ?? record.proposalId,
       })
+      if (parsed.original) await this.binding.bind(scope, parsed.original, resolved)
       const now = new Date().toISOString()
       const result = reviseFlow(
         flowSnapshotOf(record),

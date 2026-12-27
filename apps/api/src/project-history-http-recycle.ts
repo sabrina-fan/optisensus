@@ -177,6 +177,7 @@ export function restoreHistory(
     const saved = await store.restoreHistory({
       scope: historyScope,
       historyId: record.id,
+      expectedUpdatedAt: record.updatedAt,
       restoredByUserId: scope.userId,
       restoredAt: new Date().toISOString(),
     })

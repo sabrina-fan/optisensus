@@ -83,14 +83,15 @@ export type ProjectHistoryStore = {
   restoreHistory(input: {
     scope: ProjectHistoryScope
     historyId: string
+    expectedUpdatedAt: string
     restoredByUserId: string
     restoredAt: string
   }): Promise<ProjectHistoryRecord | null>
   purgeExpired(input: {
     release: () => Promise<void>
-    expectedUpdatedAt: string
+    record: ProjectHistoryRecord
+    automatic: boolean
     scope: ProjectHistoryScope
-    historyId: string
     purgedByUserId: string
     purgedAt: string
   }): Promise<'purged' | 'changed' | 'failed'>

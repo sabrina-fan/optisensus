@@ -1,3 +1,4 @@
+import { editorBinding, type EditorAccess } from './edit-approval-editor.js'
 import { createHash } from 'node:crypto'
 import type { AssetStore } from './asset-store.js'
 import type { AnimationPlatformService } from './animation-platform.service.js'
@@ -56,21 +57,29 @@ export async function originalBytes(
   if (fresh.referenceId !== key.referenceId || fresh.sha256 !== key.sha256) unavailable()
   return bytes
 }
-export async function bindOriginal(access: OriginalAccess, input: OriginalInput, flow: CreateFlowInput) {
+export async function bindOriginal(
+  access: OriginalAccess & EditorAccess,
+  input: OriginalInput,
+  flow: CreateFlowInput,
+) {
   const link = await originalLink(access, input)
   const reference = flow.binding.referenceSource
   if (reference && (reference.assetId === link.assetId || reference.sha256 === link.sha256)) invalidOriginal()
   const bytes = await originalBytes(access, link)
-  const timeline = await withOriginal(bytes, probeOriginal).catch((error: unknown) => {
+  const source = await withOriginal(bytes, probeOriginal).catch((error: unknown) => {
     if (error instanceof EditApprovalError || (isRenderError(error) && error.code === 'RENDER_FAILED'))
       invalidOriginal()
     throw new EditApprovalError('EDIT_APPROVAL_RENDER_FAILED', '原片探测服务不可用')
   })
-  const sampleRange = originalRange(timeline, input.range)
-  const original = { version: 1 as const, ...link, timeline, sampleRange }
+  const selected =
+    input.version === 2
+      ? await editorBinding(access, link, input.editorRevision, source)
+      : { version: 1 as const, timeline: source }
+  const sampleRange = originalRange(selected.timeline, input.range, input.version)
+  const original = { ...link, ...selected, sampleRange }
   await checkLink(access, original)
   flow.binding.original = original
-  flow.timeline = timeline
+  flow.timeline = selected.timeline
 }
 
 export async function checkLink(access: OriginalAccess, binding: OriginalBinding) {

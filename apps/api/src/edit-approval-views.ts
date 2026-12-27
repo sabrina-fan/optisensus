@@ -104,6 +104,7 @@ function artifactView(artifact: RenderArtifact, playback: AnimationPlayback | nu
     outputVersionId: artifact.outputVersionId,
     outputSha256: artifact.outputSha256,
     outputBytes: artifact.outputBytes,
+    ...(artifact.subtitleSrt === undefined ? {} : { subtitleSrt: artifact.subtitleSrt }),
     fileName: artifact.fileName,
     width: artifact.width,
     height: artifact.height,

@@ -5,8 +5,7 @@ const REASON_LIMIT = 500
 const MAX_FRAME_INDICES = 8
 const SLOTS = ['A', 'B', 'C'] as const
 
-export type OriginalInput = {
-  version: 1
+export type OriginalInput = ({ version: 1 } | { version: 2; editorRevision: number }) & {
   assetId: string
   versionId: string
   range?: { startSeconds: number; endSeconds: number }
@@ -41,6 +40,7 @@ export type ResumeBody = { version: number; checkpointId: string | null }
 export type RevokeBody = { version: number; reason: string }
 
 export type ReviseBody = {
+  original?: OriginalInput
   version: number
   animationSnapshotId: string | null
   proposalId: string | null
@@ -96,15 +96,24 @@ function reasonValue(value: unknown): string | null | undefined {
 }
 
 function originalOf(raw: unknown): OriginalInput | null {
-  if (!isObject(raw) || !allowedKeys(raw, ['version', 'assetId', 'versionId', 'range']) || raw.version !== 1)
-    return null
+  if (!isObject(raw)) return null
+  const version = originalVersion(raw)
+  if (!version) return null
   const assetId = idText(raw.assetId)
   const versionId = idText(raw.versionId)
-  if (!assetId || !versionId) return null
-  const range = raw.range
-  if (range === undefined) return { version: 1, assetId, versionId }
-  const parsed = originalInterval(range)
-  return parsed ? { version: 1, assetId, versionId, range: parsed } : null
+  const range = raw.range === undefined ? undefined : originalInterval(raw.range)
+  if (!assetId || !versionId || range === null) return null
+  return { ...version, assetId, versionId, ...(range ? { range } : {}) }
+}
+
+function originalVersion(raw: RecordValue) {
+  const allowed = ['version', 'assetId', 'versionId', 'range']
+  if (raw.version === 2) allowed.push('editorRevision')
+  if (!allowedKeys(raw, allowed)) return null
+  if (raw.version === 1) return { version: 1 as const }
+  const editorRevision = positiveInteger(raw.editorRevision)
+  if (raw.version !== 2 || editorRevision === null) return null
+  return { version: 2 as const, editorRevision }
 }
 
 function originalInterval(range: unknown) {
@@ -178,21 +187,23 @@ export function parseRevokeBody(body: unknown): RevokeBody | null {
 }
 
 export function parseReviseBody(body: unknown): ReviseBody | null {
-  if (!isObject(body) || !allowedKeys(body, ['version', 'animationSnapshotId', 'proposalId'])) {
+  if (!isObject(body) || !allowedKeys(body, ['version', 'animationSnapshotId', 'proposalId', 'original'])) {
     return null
   }
   const version = positiveInteger(body.version)
   const animationSnapshotId = optionalId(body, 'animationSnapshotId')
   const proposalId = optionalId(body, 'proposalId')
+  const original = body.original === undefined ? undefined : originalOf(body.original)
   if (
     version === null ||
     animationSnapshotId === undefined ||
     proposalId === undefined ||
-    (animationSnapshotId === null && proposalId === null)
+    original === null
   ) {
     return null
   }
-  return { version, animationSnapshotId, proposalId }
+  if (![animationSnapshotId, proposalId, original].some(Boolean)) return null
+  return { version, animationSnapshotId, proposalId, ...(original ? { original } : {}) }
 }
 
 function pauseTargetValue(value: unknown): PauseBody['targetStage'] | undefined {

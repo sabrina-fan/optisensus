@@ -9,8 +9,8 @@ import {
   checkedScope,
   dateOfInput,
   scopeWhere,
-  dueHistory,
   purgeCandidates,
+  purgeClaim,
 } from './project-history-store-filters.ts'
 import {
   historyAccessGrantOf,
@@ -193,6 +193,8 @@ async function restoreHistory(
       id: input.historyId,
       deletedAt: { not: null },
       expiresAt: { gt: at },
+      updatedAt: dateOfInput(input.expectedUpdatedAt),
+      purgedByUserId: null,
       purgedAt: null,
     },
     data: {
@@ -220,32 +222,31 @@ async function purgeExpired(
   client: ConnectedBusinessClient,
   input: Parameters<ProjectHistoryStore['purgeExpired']>[0],
 ) {
-  const scope = scopeWhere(input.scope)
-  const at = dateOfInput(input.purgedAt)
+  const { record, purgedByUserId } = input
+  const { where, data, owned } = purgeClaim(input)
+  const claim = await client.projectHistoryVersion.updateMany({ where, data })
+  if (!claim.count) return 'changed' as const
+
+  // 只重试相同输出版本的 animation 持有。迟到的应答不能撤销或完成后续领取。
+  try {
+    await input.release()
+  } catch {
+    await client.projectHistoryVersion.updateMany({
+      where: owned,
+      data: { purgedByUserId: null, updatedAt: data.updatedAt },
+    })
+    return 'failed' as const
+  }
   return client.$transaction(async (tx) => {
-    // 与恢复、重复清理争用同一行。失败也轮到队尾，避免一条坏记录挡住后续版本。
-    const claimed = await tx.projectHistoryVersion.updateMany({
-      where: {
-        ...dueHistory(input.scope, at),
-        id: input.historyId,
-        updatedAt: dateOfInput(input.expectedUpdatedAt),
-        references: { none: { state: 'active' } },
-      },
-      data: { updatedAt: at },
+    const at = new Date(Math.max(Date.now(), data.updatedAt.getTime()))
+    const saved = await tx.projectHistoryVersion.updateMany({
+      where: owned,
+      data: { purgedAt: at, updatedAt: at },
     })
-    if (!claimed.count) return 'changed' as const
-    try {
-      await input.release()
-    } catch {
-      return 'failed' as const
-    }
-    await tx.projectHistoryVersion.update({
-      where: { id: input.historyId },
-      data: { purgedAt: at, purgedByUserId: input.purgedByUserId, updatedAt: at },
-    })
+    if (!saved.count) return 'changed' as const
     await tx.projectHistoryAccessGrant.updateMany({
-      where: { ...scope, historyId: input.historyId, revokedAt: null },
-      data: { revokedAt: at, revokedByUserId: input.purgedByUserId, revokeReason: '到期清理' },
+      where: { ...scopeWhere(input.scope), historyId: record.id, revokedAt: null },
+      data: { revokedAt: at, revokedByUserId: purgedByUserId, revokeReason: '到期清理' },
     })
     return 'purged' as const
   })
