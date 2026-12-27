@@ -75,7 +75,7 @@ case "$cmd" in
   up)
     case ${shellQuote(mode)} in
       up-fail)
-        echo "Error response from daemon: all predefined address pools have been fully subnetted" >&2
+        echo "Error response: all predefined address pools have been fully subnetted" >&2
         exit 1 ;;
       up-ok|down-fail) exit 0 ;;
       up-signal)
@@ -85,7 +85,7 @@ case "$cmd" in
     esac ;;
   port) printf '127.0.0.1:%s\\n' ${shellQuote(String(port))} ;;
   down)
-    if [ ${shellQuote(mode)} = down-fail ]; then echo 'fixture-daemon-error' >&2; exit 1; fi
+    if [ ${shellQuote(mode)} = down-fail ]; then echo 'fixture-engine-error' >&2; exit 1; fi
     exit 0 ;;
   *) exit 66 ;;
 esac
@@ -95,7 +95,7 @@ esac
 function writeFakeDocker(dir: string, options: { calls: string; mode: string; port?: number }): string {
   const bin = join(dir, 'bin')
   mkdirSync(bin)
-  writeFileSync(join(bin, 'docker'), fakeDockerScript(options.calls, options.mode, options.port ?? 54321), {
+  writeFileSync(join(bin, 'docker'), fakeDockerScript(options.calls, options.mode, options.port ?? 0), {
     mode: 0o700,
   })
   return bin
@@ -154,14 +154,36 @@ test('测试 PostgreSQL 启动失败时回滚本次 compose 项目并保留根�
   assert.match(entries[1]!.args, /--remove-orphans/u)
 })
 
-async function handshakePort(t: TestContext, port = 0): Promise<number> {
+// PostgreSQL v3 AuthenticationOk / ReadyForQuery, then a single int4 row for SELECT 1.
+const authenticated = Buffer.from('5200000008000000005a0000000549', 'hex')
+const readyRow = Buffer.from(
+  '540000001e0001726561647900000000000000000000170004ffffffff0000' +
+    '440000000b00010000000131' +
+    '430000000d53454c4543542031005a0000000549',
+  'hex',
+)
+
+async function handshakePort(
+  t: TestContext,
+  queries: string[] = [],
+  dropFirst: false | 'end' | 'reset' = false,
+): Promise<number> {
   const server = createServer((socket) => {
-    // AuthenticationOk and ReadyForQuery for the startup probe only.
-    socket.once('data', () => socket.write(Buffer.from('5200000008000000005a0000000549', 'hex')))
+    socket.once('data', () => {
+      socket.write(authenticated)
+      socket.once('data', (request) => {
+        if (!Buffer.isBuffer(request) || request[0] !== 0x51) return
+        queries.push(request.subarray(5, -1).toString('utf8'))
+        if (dropFirst && queries.length === 1) {
+          if (dropFirst === 'reset') socket.resetAndDestroy()
+          else socket.end()
+        } else socket.write(readyRow)
+      })
+    })
   })
   await new Promise<void>((ready, reject) => {
     server.once('error', reject)
-    server.listen(port, '127.0.0.1', ready)
+    server.listen(0, '127.0.0.1', ready)
   })
   t.after(() => {
     server.close()
@@ -236,17 +258,18 @@ process.exit(27)
   )
   assert.equal(entries[2]!.project, entries[0]!.project)
   assert.ok(result.stderr.includes(entries[0]!.project))
-  assert.doesNotMatch(result.stderr, /fixture-daemon-error/u)
+  assert.doesNotMatch(result.stderr, /fixture-engine-error/u)
 })
 
 test('测试 PostgreSQL 正常启动与停止只操作本次 compose 项目', { timeout: 20_000 }, async (t) => {
   const dir = scratch(t)
   const calls = join(dir, 'calls.log')
-  await handshakePort(t, 54321)
-  const bin = writeFakeDocker(dir, { calls, mode: 'up-ok', port: 54321 })
+  const queries: string[] = []
+  const port = await handshakePort(t, queries)
+  const bin = writeFakeDocker(dir, { calls, mode: 'up-ok', port })
   const script = writeImportScript(
     dir,
-    'start.mts',
+    'normal.mts',
     `import { startTestPostgres } from ${JSON.stringify(pathToFileURL(containerFile).href)}
 const pg = await startTestPostgres()
 console.log(JSON.stringify({ port: pg.port, project: pg.project }))
@@ -257,15 +280,49 @@ await pg.stop()
   const result = await runChild(script, childEnv(bin, {}))
   assert.equal(result.code, 0, result.stderr)
   const started = JSON.parse(result.stdout.trim()) as { port: number; project: string }
-  assert.equal(started.port, 54321)
+  assert.equal(started.port, port)
+  assert.deepEqual(queries, ['SELECT 1 AS ready'])
   const entries = readCalls(calls)
   assert.deepEqual(
     entries.map((entry) => entry.cmd),
     ['up', 'port', 'down'],
   )
   assert.ok(entries.every((entry) => entry.project === started.project))
-  assert.match(entries[2]!.args, /--volumes/u)
 })
+
+test(
+  '测试 PostgreSQL 认证后首条查询被重置时重新探测，只启动和回收本次 compose 项目一次',
+  { timeout: 20_000 },
+  async (t) => {
+    const dir = scratch(t)
+    const calls = join(dir, 'calls.log')
+    const queries: string[] = []
+    const port = await handshakePort(t, queries, 'reset')
+    const bin = writeFakeDocker(dir, { calls, mode: 'up-ok', port })
+    const script = writeImportScript(
+      dir,
+      'start.mts',
+      `import { startTestPostgres } from ${JSON.stringify(pathToFileURL(containerFile).href)}
+const pg = await startTestPostgres()
+console.log(JSON.stringify({ port: pg.port, project: pg.project }))
+await pg.stop()
+await pg.stop()
+`,
+    )
+    const result = await runChild(script, childEnv(bin, {}))
+    assert.equal(result.code, 0, result.stderr)
+    const started = JSON.parse(result.stdout.trim()) as { port: number; project: string }
+    assert.equal(started.port, port)
+    assert.deepEqual(queries, ['SELECT 1 AS ready', 'SELECT 1 AS ready'])
+    const entries = readCalls(calls)
+    assert.deepEqual(
+      entries.map((entry) => entry.cmd),
+      ['up', 'port', 'down'],
+    )
+    assert.ok(entries.every((entry) => entry.project === started.project))
+    assert.match(entries[2]!.args, /--volumes/u)
+  },
+)
 
 test('测试 PostgreSQL 启动中收到信号也回滚本次 compose 项目', { timeout: 20_000 }, async (t) => {
   const dir = scratch(t)
@@ -351,4 +408,20 @@ try {
   assert.match(entries[0]!.project, /^optisensus-base002-[0-9a-f]{8}$/)
   assert.equal(entries[1]!.project, entries[0]!.project)
   assert.match(entries[1]!.args, /--volumes/u)
+})
+
+test('管理台启动失败保留 compose 根因，不对未返回的环境调用 stop', { timeout: 20_000 }, async (t) => {
+  const dir = scratch(t)
+  const calls = join(dir, 'calls.log')
+  const bin = writeFakeDocker(dir, { calls, mode: 'up-fail' })
+  const file = resolve(root, 'apps/api/test/admin-console-http.test.mts')
+  const result = await runChild(file, childEnv(bin, { NODE_TEST_CONTEXT: undefined }), 15_000)
+  assert.equal(result.code, 1)
+  const output = result.stdout + result.stderr
+  assert.match(output, /all predefined address pools have been fully subnetted/)
+  assert.doesNotMatch(output, /Cannot read properties of undefined .*stop/)
+  assert.deepEqual(
+    readCalls(calls).map(({ cmd }) => cmd),
+    ['up', 'down'],
+  )
 })

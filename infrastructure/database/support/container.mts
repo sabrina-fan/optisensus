@@ -135,8 +135,8 @@ async function failAfterCleanup(primary: unknown, stop: () => Promise<void>): Pr
   throw primary
 }
 
-// Compose checks the guest socket. Colima may still be publishing the loopback port.
-// Retry only a failed startup handshake. Never replay migration or application queries.
+// Compose checks TCP inside the guest. Colima may still be publishing the loopback port.
+// Retry only the read-only startup probe. Never replay migration or application queries.
 function isStartingUp(error: unknown): boolean {
   if (!(error instanceof Error)) return false
   if ('code' in error) return ['ECONNREFUSED', 'ECONNRESET', '57P03'].includes(String(error.code))
@@ -159,12 +159,26 @@ export async function waitForPublishedPostgres(
 }
 
 async function checkEndpoint(adminUrl: string) {
-  const client = new Client({ connectionString: adminUrl, connectionTimeoutMillis: 2000 })
+  const timeout = 2000
+  const deadline = performance.now() + timeout
+  const client = new Client({ connectionString: adminUrl, connectionTimeoutMillis: timeout })
+  // After authentication pg also emits socket failures on the client, even during a query.
+  let socketError: Error | undefined
+  client.on('error', (error) => {
+    socketError ??= error
+  })
   try {
     await client.connect()
+    const probe = {
+      text: 'SELECT 1 AS ready',
+      query_timeout: Math.max(1, Math.ceil(deadline - performance.now())),
+    }
+    const result = await client.query<{ ready: number }>(probe)
+    assert.equal(result.rows[0]?.ready, 1, 'PostgreSQL 启动探测未返回预期结果')
   } finally {
     await client.end()
   }
+  if (socketError) throw socketError
 }
 
 const downArgs = ['down', '--volumes', '--remove-orphans', '--timeout', '5']

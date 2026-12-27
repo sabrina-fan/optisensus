@@ -56,7 +56,7 @@ type AuditRecord = {
   resultSummary: Record<string, unknown> | null
 }
 
-let harness: CanvasApiHarness
+let harness: CanvasApiHarness | undefined
 let ctx: FlowContext
 let workspaceId: string
 let secondWorkspaceId: string
@@ -165,7 +165,7 @@ before(async () => {
 })
 
 after(async () => {
-  await harness.stop()
+  await harness?.stop()
 })
 
 test('所有者与管理员可读取用户和设置且敏感字段不下发', async () => {
