@@ -199,7 +199,7 @@ test('MP-005 取消响应结构异常时返回 502，原调用保持等待状态
   )
 })
 
-test('MP-005 真实百炼三字段用量可解析并走通调用，未知字段与非法用量仍被拒绝', async () => {
+function seedBailianChat() {
   seedCredential(harness.simulator, ns, 'vendor-bailian', 'bailian')
   harness.simulator.seedProfile(ns, {
     purpose: 'text.generate',
@@ -212,6 +212,10 @@ test('MP-005 真实百炼三字段用量可解析并走通调用，未知字段�
     parameters: { prompt: { type: 'string', required: true, minLength: 1, maxLength: 50 } },
     usageShape: 'tokens-only',
   })
+}
+
+test('MP-005 真实百炼三字段用量可解析并走通调用，未知字段与非法用量仍被拒绝', async () => {
+  seedBailianChat()
   const billed = invocationOf(
     await submit(
       submitBody('usage-bailian-1', {

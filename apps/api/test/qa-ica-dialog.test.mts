@@ -1,6 +1,5 @@
-import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
+import { dialogOutput } from './ica-dialog-output.mts'
 import { cameraPanoramaDocument } from './support/canvas-camera-panorama-fixture.mts'
-import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import {
@@ -112,23 +111,7 @@ test('IC-010 第十一轮仍能看到首轮约束，重放不生成新回复或�
   assert.deepEqual(await listChanges(harness, sc, id), [])
 })
 
-async function fixedOutput(output: unknown, status = 'succeeded') {
-  const base = await harness.api(sc, '/invocations', {
-    method: 'POST',
-    body: submitBody('ica-fixed-output-' + harness.simulator.requests.length, {
-      profileKey: 'canvas-update',
-    }),
-  })
-  const invocation = invocationOf(base, 202)
-  harness.simulator.overrideNext(202, {
-    invocation: { ...invocation, status, output, cancelRequested: status === 'cancelled' },
-    traceId: 'trace-ica-fixture',
-    contractVersion: SIM005_VERSION,
-    replayed: false,
-  })
-  return invocation
-}
-
+const fixedOutput = dialogOutput(suite)
 const update = { id: 'edit', tool: 'update_text_node', arguments: { nodeId: 'text-1', title: '冬夜' } }
 
 for (const mode of ['native', 'json']) {

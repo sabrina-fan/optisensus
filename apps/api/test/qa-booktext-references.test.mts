@@ -124,6 +124,28 @@ test(
   },
 )
 
+function assertResearchPrompt(
+  messages: { content: string }[],
+  current: { id: string; caption: string; researchRun: string },
+) {
+  const { researchRun } = current
+  const [system, user] = messages
+  assert.equal(
+    createHash('sha256').update(system!.content).digest('hex'),
+    'f66dd46dbf8bcdbf4f6a8465e7d47d607db8af5a86c0d6d85418165f4df4aa1f',
+  )
+  const expectedReference =
+    '{"id": "' +
+    current.id +
+    '", "account": "合成账号", "caption": ' +
+    JSON.stringify(current.caption) +
+    ', "video": null, "researchRun": "' +
+    researchRun +
+    '", "published": "合成日期", "researchSource": "douyin"}'
+  const content = user!.content
+  assert.equal(content.slice(content.indexOf('"references":')), '"references": [' + expectedReference + ']}')
+}
+
 // CY-Studio book_studio.py:416–427, 454–479, 495. Only this book supplies the binding.
 test('CY-011 调研稿逐条绑定本轮已核查对标，跨轮或空绑定整批拒绝，重开保留轮次', async (t) => {
   const researchRun = '0123456789abcdef'
@@ -140,21 +162,7 @@ test('CY-011 调研稿逐条绑定本轮已核查对标，跨轮或空绑定整�
   assert.equal((await submit({ ...body, referenceIds: [current.id] })).status, 400)
   assert.equal(submissions.length, 0)
   assertError(await submit(body), 422, 'BOOK_AI_INVALID_OUTPUT')
-  const [system, user] = submissions[0]!.input.messages
-  assert.equal(
-    createHash('sha256').update(system!.content).digest('hex'),
-    'f66dd46dbf8bcdbf4f6a8465e7d47d607db8af5a86c0d6d85418165f4df4aa1f',
-  )
-  const expectedReference =
-    '{"id": "' +
-    current.id +
-    '", "account": "合成账号", "caption": ' +
-    JSON.stringify(current.caption) +
-    ', "video": null, "researchRun": "' +
-    researchRun +
-    '", "published": "合成日期", "researchSource": "douyin"}'
-  const content = user!.content
-  assert.equal(content.slice(content.indexOf('"references":')), '"references": [' + expectedReference + ']}')
+  assertResearchPrompt(submissions[0]!.input.messages, current)
   const op = simulator.operations.find((row) => row.modelId === 'synthetic-book-ideas')!
   const first = simulator.invocation(group.namespace, op.invocationId)!
   const bound = { ...item, referenceIds: [current.id] }

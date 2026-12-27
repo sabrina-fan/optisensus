@@ -182,6 +182,20 @@ async function withWardrobe(base: ReferenceBase, bytes: Buffer) {
   return { task, version, extract, result }
 }
 
+async function purgeWardrobePeers({ ctx, group, project }: ReferenceBase, ids: string[]) {
+  for (const id of ids) trashEntryOf(await deleteTask(ctx, group, project.id, id, { confirmed: true }))
+  await Promise.all(
+    ids.map(async (id) => {
+      const clean = () => purgeTask(ctx, group, project.id, id, { confirmed: true })
+      const result = await clean()
+      if (result.status === 503) {
+        assertJmError(result, group, 503, 'JM_TASK_PURGE_FAILED')
+        purgeOf(await clean())
+      } else purgeOf(result)
+    }),
+  )
+}
+
 test('JM-016 同源上衣缓存保留至最后一个任务清理，其他任务的上衣仍可下载', async (t) => {
   const env = await startApiHttpTestEnvironment({
     batch: 'jm',
@@ -229,17 +243,7 @@ test('JM-016 同源上衣缓存保留至最后一个任务清理，其他任务�
   const peer = await withWardrobe(base, shared)
   assert.equal(peer.version, fresh.version)
   const ids = [fresh.task.id, peer.task.id]
-  for (const id of ids) trashEntryOf(await deleteTask(ctx, group, project.id, id, { confirmed: true }))
-  await Promise.all(
-    ids.map(async (id) => {
-      const clean = () => purgeTask(ctx, group, project.id, id, { confirmed: true })
-      const result = await clean()
-      if (result.status === 503) {
-        assertJmError(result, group, 503, 'JM_TASK_PURGE_FAILED')
-        purgeOf(await clean())
-      } else purgeOf(result)
-    }),
-  )
+  await purgeWardrobePeers(base, ids)
   assert.deepEqual(env.platform.activeHolds(fresh.version), [])
   const grant = grantOf(await wardrobeReadGrant(base, other.task.id))
   assert.equal(grant.versionId, other.version)

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { createFrameJob, frameBody, jobOf, reconcileFrameJob } from './support/frame-jobs-http.mts'
+import {
+  createFrameJob,
+  frameBody,
+  jobOf,
+  reconcileFrameJob,
+  type FrameJobView,
+} from './support/frame-jobs-http.mts'
 import { executionsForKey, startTaskHarness, type TaskHarness } from './support/tasks-http-harness.mts'
 
 let h: TaskHarness
@@ -18,6 +24,22 @@ async function setClock(ms: number) {
   const response = await fetch(`${h.base}/health`, { headers: { 'x-test-clock-ms': String(ms) } })
   await response.text()
   assert.equal(response.status, 200)
+}
+
+function assertLookupBackoff(
+  failed: FrameJobView,
+  via: 'key' | 'execution',
+  status: '404' | '503',
+  attempt: number,
+  retryAt: number,
+) {
+  assert.equal(failed.status, 'awaiting_verification')
+  assert.equal(failed.error?.code, status === '404' ? 'LOOKUP_NOT_FOUND' : 'LOOKUP_UNAVAILABLE')
+  assert.equal(failed.error?.lookupVia, via)
+  assert.equal(failed.error?.lookupAttempts, attempt)
+  const deadline = new Date(retryAt).toISOString()
+  assert.equal(failed.error?.nextLookupAt, deadline)
+  if (via === 'key') assert.equal(failed.outbox[0]?.nextAttemptAt, deadline)
 }
 
 for (const via of ['execution', 'key'] as const) {
@@ -48,14 +70,8 @@ for (const via of ['execution', 'key'] as const) {
       if (byKey) h.simulator.failNextLookup(status)
       else h.simulator.failNextGet(status)
       const failed = await reconcile()
-      assert.equal(failed.status, 'awaiting_verification')
-      assert.equal(failed.error?.code, status === '404' ? 'LOOKUP_NOT_FOUND' : 'LOOKUP_UNAVAILABLE')
-      assert.equal(failed.error?.lookupVia, via)
-      assert.equal(failed.error?.lookupAttempts, attempt)
       now += elapsed + delay
-      const deadline = new Date(now).toISOString()
-      assert.equal(failed.error?.nextLookupAt, deadline)
-      if (byKey) assert.equal(failed.outbox[0]?.nextAttemptAt, deadline)
+      assertLookupBackoff(failed, via, status, attempt, now)
       await setClock(now - 1)
       assert.equal((await reconcile()).status, 'awaiting_verification')
       assert.equal(count(), baseline + attempt)

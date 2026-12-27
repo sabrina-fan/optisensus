@@ -129,12 +129,12 @@ function assertHistoricalAfterFirstReplacement(
   ])
 }
 
+type Published = { composition: CompositionView; bytes: Buffer }
+
 async function assertRestartReadback(
   base: SegmentBase,
-  first: CompositionView,
-  firstBytes: Buffer,
-  second: CompositionView,
-  secondBytes: Buffer,
+  { composition: first, bytes: firstBytes }: Published,
+  { composition: second, bytes: secondBytes }: Published,
   restart: Restart | undefined,
 ): Promise<void> {
   if (restart) base.ctx = await restart()
@@ -163,16 +163,7 @@ async function assertRestartReadback(
   assert.equal((await projectArchiveIds(base)).length, 2)
 }
 
-export async function runLowDefinitionScenario(
-  ctx: PermissionContext,
-  platform: AssetsPlatformStub,
-  simulator: Mp005Simulator,
-  restart?: Restart,
-): Promise<void> {
-  resetReviewScenarios(simulator)
-  const base = await setupSegmentBase(ctx, platform, simulator, 'jm-final-low-definition', {
-    segments: [{ text: LINE }, { text: LINE }],
-  })
+async function publishLowDefinition(base: SegmentBase, platform: AssetsPlatformStub) {
   const uploadsBefore = platformUploadCreates(platform)
   assertJmError(
     await composeFinal(base, {
@@ -208,6 +199,15 @@ export async function runLowDefinitionScenario(
   assertLowComposition(first)
   const firstBytes = await assertPublished(base, first.composition)
 
+  return { composition: first.composition, bytes: firstBytes, firstVersionId }
+}
+
+async function replaceFirstClip(
+  base: SegmentBase,
+  platform: AssetsPlatformStub,
+  first: CompositionView,
+  firstVersionId: string,
+) {
   const replaced = await uploadClip(
     base,
     0,
@@ -219,7 +219,7 @@ export async function runLowDefinitionScenario(
   assert.equal(replaced.segments[0]?.versionNumber, 2)
   assertHistoricalAfterFirstReplacement(
     await readFinalState(base),
-    first.composition,
+    first,
     firstVersionId,
     replacementVersionId,
   )
@@ -237,7 +237,20 @@ export async function runLowDefinitionScenario(
   )
   assert.equal(platformUploadCreates(platform), uploadsWhileBlocked)
   assert.equal((await readFinalState(base)).compositions[0]?.output.width, 480)
+}
 
+export async function runLowDefinitionScenario(
+  ctx: PermissionContext,
+  platform: AssetsPlatformStub,
+  simulator: Mp005Simulator,
+  restart?: Restart,
+): Promise<void> {
+  resetReviewScenarios(simulator)
+  const base = await setupSegmentBase(ctx, platform, simulator, 'jm-final-low-definition', {
+    segments: [{ text: LINE }, { text: LINE }],
+  })
+  const first = await publishLowDefinition(base, platform)
+  await replaceFirstClip(base, platform, first.composition, first.firstVersionId)
   await reviewPassed(base, 0)
   const second = await composeFinalOk(base, {
     expectedVersion: await taskVersionOf(base),
@@ -255,8 +268,8 @@ export async function runLowDefinitionScenario(
       [first.composition.compositionId, 480, 854],
     ],
   )
-  await assertCompositionArchive(base, first.composition, firstBytes)
+  await assertCompositionArchive(base, first.composition, first.bytes)
   await assertCompositionArchive(base, second.composition, secondBytes)
-  await assertRestartReadback(base, first.composition, firstBytes, second.composition, secondBytes, restart)
+  await assertRestartReadback(base, first, { composition: second.composition, bytes: secondBytes }, restart)
   assert.equal(paidModelCalls(base), 0)
 }

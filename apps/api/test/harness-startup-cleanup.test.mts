@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { handshakePort } from './postgres-handshake-fixture.mts'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -155,44 +155,6 @@ test('测试 PostgreSQL 启动失败时回滚本次 compose 项目并保留根�
 })
 
 // PostgreSQL v3 AuthenticationOk / ReadyForQuery, then a single int4 row for SELECT 1.
-const authenticated = Buffer.from('5200000008000000005a0000000549', 'hex')
-const readyRow = Buffer.from(
-  '540000001e0001726561647900000000000000000000170004ffffffff0000' +
-    '440000000b00010000000131' +
-    '430000000d53454c4543542031005a0000000549',
-  'hex',
-)
-
-async function handshakePort(
-  t: TestContext,
-  queries: string[] = [],
-  dropFirst: false | 'end' | 'reset' = false,
-): Promise<number> {
-  const server = createServer((socket) => {
-    socket.once('data', () => {
-      socket.write(authenticated)
-      socket.once('data', (request) => {
-        if (!Buffer.isBuffer(request) || request[0] !== 0x51) return
-        queries.push(request.subarray(5, -1).toString('utf8'))
-        if (dropFirst && queries.length === 1) {
-          if (dropFirst === 'reset') socket.resetAndDestroy()
-          else socket.end()
-        } else socket.write(readyRow)
-      })
-    })
-  })
-  await new Promise<void>((ready, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', ready)
-  })
-  t.after(() => {
-    server.close()
-  })
-  const address = server.address()
-  assert.ok(address && typeof address !== 'string')
-  return address.port
-}
-
 for (const [scenario, exit, code] of [
   ['自然退出', '', 0],
   ['显式非零退出', 'process.exit(23)', 23],

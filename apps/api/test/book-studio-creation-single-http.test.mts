@@ -1,15 +1,11 @@
+import { buildLegacyDraft, verifyFollowSources } from './book-studio-follow-sources.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import type { FlowContext } from './support/identity-http-fixtures.mts'
 import type { SyntheticGroup } from './support/projects-http-flow.mts'
 import { createSyntheticGroup } from './support/projects-http-flow.mts'
 import { startBookStudioApiHarness, type BookStudioApiHarness } from './support/book-studio-http-setup.mts'
-import {
-  importStudioBook,
-  oneClickStudioDraft,
-  requestStudio,
-  studioDetailOf,
-} from './support/book-studio-http-client.mts'
+import { importStudioBook, requestStudio, studioDetailOf } from './support/book-studio-http-client.mts'
 import { assertError, verifyPlayableFilm } from './support/book-studio-http-assert.mts'
 import { studioPdf } from './support/book-studio-fixture.mts'
 import {
@@ -28,7 +24,6 @@ import {
   creationResponseBody,
   creationRunOf,
   fetchCreationCatalog,
-  freshAudioBytes,
   seedFreeProfiles,
   type CreationBookDetail,
 } from './support/book-studio-creation-http-support.mts'
@@ -85,47 +80,6 @@ async function verifyPickCreation(env: SingleEnv, draft1: DraftRef): Promise<Cre
   assert.ok(pickExport.creation.rhythm.length >= 1)
   await verifyPlayableFilm(pickExport, draft1.revision, 1)
   return pickExport
-}
-
-async function buildLegacyDraft(
-  env: SingleEnv,
-  draft1: DraftRef,
-): Promise<{ draft2: DraftRef; legacyExport: CreationExport }> {
-  const draft2 = await createDraftWithAudio(ctx, env.group, env.bookId, freshAudioBytes(5))
-  assert.notEqual(draft2.audio?.sha256, draft1.audio?.sha256)
-  const legacyBook = studioDetailOf(
-    await oneClickStudioDraft(ctx, env.group, env.bookId, draft2.id),
-  ) as unknown as CreationBookDetail
-  const legacyDraft = creationDraftOf(legacyBook, draft2.id)
-  const legacyExport = legacyDraft.exports[0]!
-  assert.equal(legacyExport.creation, undefined)
-  return { draft2, legacyExport }
-}
-
-async function verifyFollowSources(
-  env: SingleEnv,
-  draft2: DraftRef,
-  pickExport: CreationExport,
-  legacyExport: CreationExport,
-): Promise<void> {
-  const catalog = await fetchCreationCatalog(ctx, env.group, env.bookId)
-  assert.ok(catalog.sources.some((entry) => entry.exportId === pickExport.id && entry.styleId === 'STY-02'))
-  assert.ok(
-    catalog.unavailableSources.some(
-      (entry) => entry.exportId === legacyExport.id && String(entry.reason).includes('缺少可用分镜'),
-    ),
-  )
-  assert.ok(!catalog.sources.some((entry) => entry.exportId === legacyExport.id))
-  assertError(
-    await createCreation(ctx, env.group, env.bookId, draft2.id, {
-      mode: 'follow',
-      sourceExportId: legacyExport.id,
-    }),
-    409,
-    'BOOK_CREATION_SOURCE_UNAVAILABLE',
-  )
-  const afterUnavailable = await fetchCreationCatalog(ctx, env.group, env.bookId)
-  assert.equal(afterUnavailable.runs.filter((run) => run.mode === 'follow').length, 0)
 }
 
 async function verifyFollowCreation(
@@ -390,8 +344,8 @@ test(
     const draft1 = await createDraftWithAudio(ctx, group, book.id)
     const env: SingleEnv = { group, bookId: book.id, rule }
     const pickExport = await verifyPickCreation(env, draft1)
-    const { draft2, legacyExport } = await buildLegacyDraft(env, draft1)
-    await verifyFollowSources(env, draft2, pickExport, legacyExport)
+    const { draft2, legacyExport } = await buildLegacyDraft(ctx, env, draft1)
+    await verifyFollowSources(ctx, env, draft2, pickExport, legacyExport)
     await verifyFollowCreation(env, draft1, draft2, pickExport, legacyExport)
     const { freeRun, confirmation, confirmBody } = await prepareFreeRun(env, draft1)
     await verifyConfirmRejections(env, freeRun, confirmBody)

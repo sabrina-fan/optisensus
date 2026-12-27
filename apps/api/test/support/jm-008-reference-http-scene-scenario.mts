@@ -20,8 +20,7 @@ import {
   type ReferenceRole,
 } from './jm-008-reference-http-flow.mts'
 
-export async function sceneImageScenario(base: ReferenceBase) {
-  await narrationSceneImage(base)
+async function replaceTourSceneImage(base: ReferenceBase) {
   const task = await createTourWithOutfits(base)
   const read = async (id = task.id) => referencesOf(await readReferences(base, id))
   const upload = async (role: ReferenceRole, expectedVersion: number) =>
@@ -64,6 +63,12 @@ export async function sceneImageScenario(base: ReferenceBase) {
     version.platform_version_id,
     processedOf(before.references.scene_image!).platform_version_id,
   )
+  return { task, read, before, segments, version }
+}
+
+export async function sceneImageScenario(base: ReferenceBase) {
+  await narrationSceneImage(base)
+  const { task, read, before, segments, version } = await replaceTourSceneImage(base)
   const copy = async (expectedVersion: number) =>
     (referenceBodyOf(await copyAppearance(base, task.id, { expectedVersion }), 201).task as { id: string }).id
   const id = await copy(7)
