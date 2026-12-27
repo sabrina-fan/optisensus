@@ -8,7 +8,33 @@ import { sanitizedEnv } from './env.mts'
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const composeFile = resolve(packageRoot, 'support/compose.test.yaml')
-const context = process.platform === 'darwin' ? 'colima-optisensus' : 'default'
+const DOCKER_CONTEXT_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/u
+
+export function resolveTestDockerContext(platform: NodeJS.Platform, configured: string | undefined): string {
+  if (platform === 'darwin') return 'colima-optisensus'
+  const context = configured?.trim() || 'default'
+  if (!DOCKER_CONTEXT_NAME.test(context)) {
+    throw new Error(`无效的 Docker 上下文名称: ${context}`)
+  }
+  return context
+}
+
+let selectedContext: string | undefined
+
+function currentDockerContext(): string {
+  if (process.platform === 'darwin') return resolveTestDockerContext(process.platform, undefined)
+  const configured = execFileSync('docker', ['context', 'show'], {
+    encoding: 'utf8',
+    timeout: 8000,
+    env: sanitizedEnv(),
+  }).trim()
+  return resolveTestDockerContext(process.platform, configured)
+}
+
+function testDockerContext(): string {
+  selectedContext ??= currentDockerContext()
+  return selectedContext
+}
 
 export type TestPostgres = {
   adminUrl: string
@@ -24,6 +50,7 @@ function messageOf(error: unknown): string {
 }
 
 function assertLocalDockerContext(): void {
+  const context = testDockerContext()
   const endpoint = execFileSync(
     'docker',
     ['context', 'inspect', context, '--format', '{{.Endpoints.docker.Host}}'],
@@ -39,7 +66,7 @@ function assertLocalDockerContext(): void {
 function composeArgs(project: string): string[] {
   return [
     '--context',
-    context,
+    testDockerContext(),
     'compose',
     '--project-name',
     project,
