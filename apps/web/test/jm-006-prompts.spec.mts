@@ -125,7 +125,10 @@ async function verifyEditBoundsAndHistory(page: Page): Promise<void> {
   await expectNotice(page, 'ok', '提示词与拍摄约束已保存（v2）')
   await expect(page.getByTestId('narration-prompt-text-1')).toHaveValue(custom)
   await expect(page.getByTestId('narration-prompt-text-2')).toHaveValue(/延续第一段尾帧已有的持机高度/u)
-  await expect(page.getByTestId('narration-prompt-text-2')).toHaveValue(/保持服装款式、颜色、配饰与左右位置/u)
+  // shooting.py 的续段还要求保持纽扣。网页版应完整保留该约束。
+  await expect(page.getByTestId('narration-prompt-text-2')).toHaveValue(
+    /保持服装款式、颜色、纽扣、配饰与左右位置/u,
+  )
   await expect(page.getByTestId('narration-prompt-history')).toBeVisible()
   await services.screenshot(page, '02-selfie-custom-prompt-v2.png')
 
