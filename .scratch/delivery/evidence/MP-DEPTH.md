@@ -80,3 +80,13 @@
 
 - 在 apps/api 用工作树 .venv 的 Python，执行 `node --test --test-concurrency=1 --test-timeout=90000 test/depth-*.test.mts test/models-depth*.test.mts test/remake-plan-*.test.mts test/ic-015-*.test.mts`。合并命令 240 秒超时退出 142，日志 `.cache/mp-depth-tests.log` 已记录 134 项通过，无失败行。单独复跑 `test/remake-plan-*.test.mts` 退出 0，领域、HTTP 与媒体 15/15，含重叠领域用例，见 `.cache/mp-depth-final.log`。
 - 合成 3 秒 480×270、30 fps、90 帧，FFmpeg 解码本地 HEVC。原片 PTS、VFR 映射、错序与缺帧拒绝均通过。三段跟踪数为 29、29、0，合计 58。模拟复刻任务首次 202、同键 200，提交 1 次、查单 1 次，取回后摘要一致。5401 帧送单前拒绝。测试目录有清理钩子，临时持有释放与重试通过。以上无真实供应商用量。
+
+## 2026-12-27 追加离线 HTTP 验收
+
+基线 `e26a30ae`，同一分支。仅用 Nest/Fastify 进程内 inject 走生产 Controller、HTTP 服务、权限上下文、计划与分析服务、错误映射。权限、存储和平台使用内存合成夹具，FFmpeg 本地生成三段有声参考片。无端口监听、外联、实际凭据或供应商用量。本轮未验证真实数据库或外部服务。
+
+- pstack 行为测试、根因修复、先简化后扩展，配合 Matt tdd。首次 POST 创建 201、PATCH 三镜为 fixed/push/push 200 后，显式深度 POST /:planId/analyze 错误返回 200 并进入 analyzing。原因是再分析丢失了当前分镜运镜。plans.service.ts 传入当前版本分镜，公共分析入口在重新识别前检查可跟随分镜。复测 422 REMAKE_DEPTH_NO_TRACK，OCR、语音、普通复刻新增版本均为 0，保留第二版。
+- 创建时显式 null 按原契约为 400，缺任务夹具改为省略 ID 后验证 422 REMAKE_DEPTH_REQUIRED。空轨迹为 422 REMAKE_DEPTH_NO_TRACK。正常轨迹 201，depth.applied=true，有媒体关键帧，OCR 三帧、ASR 一次。
+- 旧快照缺应用标记、空分镜、null 分镜列表或元素均 422，无查补单和版本写入。null 列表修复前为 500。无快照旧受理首次实测先查单再错误补交语音，修复后只查原单一次，深度无效即 422，无 OCR 或 ASR 提交。
+- 单独测试文件由已登记的 remake-plan-domain 入口加载，保留旧断言。测试夹具显式选择本地媒体沙箱并恢复环境。API build、定向 Oxlint --type-aware、Oxfmt 通过。在 apps/api 执行 `env -i PATH="$PATH" node --test --test-timeout=60000 --test-concurrency=1 test/remake-plan-domain.test.mts test/remake-plan-media.test.mts test/api-test-registry.test.mts`，15/15 通过。
+- `pnpm architecture --fitness` 架构测试 33 项通过。原 analyzeReference 复杂度 14、usableTrack 复杂度 11、领域文件 431 行与恢复用例 76 行告警消除。核对 .cache/architecture/report.json，本次六个源码与测试文件 issues 为空，新增重复率 0.00%。全仓仍有范围外 88 项债务，命令退出 1，未改基线。无页面改动，未截图。

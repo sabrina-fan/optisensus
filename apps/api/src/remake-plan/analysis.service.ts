@@ -10,7 +10,7 @@ import { cleanupSandboxScratch, createSandboxScratch } from '../render/scratch.t
 import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import type { ProbeResultV3 } from '../mp-003-contract.js'
 import type { RemakeReferenceRecord } from '../remake-store.js'
-import { applyDepthToShots, hasAppliedDepth, requireAppliedDepth } from './controls.ts'
+import { applyDepthToShots, canApplyDepth, hasAppliedDepth, requireAppliedDepth } from './controls.ts'
 import { RemakePlanError } from './errors.ts'
 import {
   analyzeNormalizedVideo,
@@ -35,6 +35,7 @@ type AnalysisInput = {
   work?: AnalysisWork | undefined
   scope: RemakePlanHttpScope
   reference: RemakeReferenceRecord
+  currentShots?: readonly RemakeShot[]
   cuts?: readonly number[]
   depthJobId?: string | null
   requireDepth: boolean
@@ -53,6 +54,18 @@ export type ReferenceAnalysisResult = {
   readonly analysisStatus: RemakePlanAnalysisStatus
   readonly activeAnalysisId: string | null
   readonly analysis: RemakeAnalysisSummary
+}
+
+function validateRequiredDepth(input: AnalysisInput, prepared?: PreparedAnalysis) {
+  if (!input.depthJobId || (prepared && !prepared.depth)) {
+    throw new RemakePlanError('REMAKE_DEPTH_REQUIRED', '已要求深度辅助，但缺少有效深度结果')
+  }
+  if (input.currentShots) requireAppliedDepth(input.currentShots.some(canApplyDepth))
+  if (!prepared?.depth) return
+  if (input.depthJobId !== prepared.depth.jobId) {
+    throw new RemakePlanError('REMAKE_DEPTH_MISMATCH', '恢复的分镜与所选深度任务不一致')
+  }
+  requireAppliedDepth(prepared.depth.applied === true && hasAppliedDepth(prepared.shots))
 }
 
 function buildMediaCtx(scratch: Awaited<ReturnType<typeof createSandboxScratch>>) {
@@ -160,16 +173,26 @@ export class RemakePlanAnalysisService {
       : null
     if (!found && state.speechResubmitted)
       throw new RemakePlanError('REMAKE_PLAN_ANALYSIS_PENDING', '原分析任务待核对')
-    const speech =
-      found ??
-      (await this.platform.submitSpeechAnalysis(input.scope, request, () =>
-        work.checkpointSpeech(request, prepared),
-      ))
+    const speech = found ?? (await this.submitSpeech(input, work, request, prepared))
     if (!work.state.analysisId) {
       work.state.analysisId = speech.analysisId
       await work.save()
     }
     return this.speechOutcome(speech)
+  }
+
+  private async submitSpeech(
+    input: AnalysisInput,
+    work: AnalysisWork,
+    request: ReturnType<typeof speechRequest>,
+    prepared?: PreparedAnalysis,
+  ) {
+    // 旧记录查无原单时，先补算并校验分镜，避免无轨迹仍补交语音。
+    if (input.requireDepth && !prepared && !work.state.prepared)
+      work.state.prepared = await this.prepare(input)
+    return this.platform.submitSpeechAnalysis(input.scope, request, () =>
+      work.checkpointSpeech(request, prepared ?? work.state.prepared),
+    )
   }
 
   private speechOutcome(speech: RemakeSpeechAnalysisSnapshot) {
@@ -244,9 +267,6 @@ export class RemakePlanAnalysisService {
     requireDepth: boolean
   }): Promise<{ shots: RemakeShot[]; depth: RemakeDepthRef | null; notes: string[] }> {
     if (input.depthJobId === undefined || input.depthJobId === null) {
-      if (input.requireDepth) {
-        throw new RemakePlanError('REMAKE_DEPTH_REQUIRED', '已明确要求深度辅助，但未提供有效深度任务')
-      }
       return { shots: input.shots, depth: null, notes: ['未启用深度捕捉，按普通复刻流程处理。'] }
     }
     const loaded = await this.platform.loadDepthTrajectory(input.scope, input.referenceId, input.depthJobId)
@@ -341,15 +361,7 @@ export class RemakePlanAnalysisService {
   async analyzeReference(input: AnalysisInput): Promise<ReferenceAnalysisResult> {
     // 旧受理记录没有分镜快照。也要先查原单并保存编号，再补算分镜。
     const state = input.work?.state
-    if (input.requireDepth && state?.prepared) {
-      if (!input.depthJobId || !state.prepared.depth) {
-        throw new RemakePlanError('REMAKE_DEPTH_REQUIRED', '已要求深度辅助，但缺少有效深度结果')
-      }
-      if (input.depthJobId !== state.prepared.depth.jobId) {
-        throw new RemakePlanError('REMAKE_DEPTH_MISMATCH', '恢复的分镜与所选深度任务不一致')
-      }
-      requireAppliedDepth(state.prepared.depth.applied === true && hasAppliedDepth(state.prepared.shots))
-    }
+    if (input.requireDepth) validateRequiredDepth(input, state?.prepared)
     const recovered = state?.speechKey ? await this.runOptionalSpeech(input) : undefined
     const prepared = state?.prepared ?? (await this.prepare(input))
     const speechOut = recovered ?? (await this.runOptionalSpeech(input, prepared))

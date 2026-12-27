@@ -213,22 +213,30 @@ function minimumTracked(shot: RemakeShot): number {
   return Math.max(2, Math.floor((shot.frames - 1) * 0.2))
 }
 
+function validKey(key: unknown): key is RemakeKeyframe {
+  return Array.isArray(key) && key.length === 5 && key.every(Number.isFinite)
+}
+
 function usableTrack(shot: RemakeShot, keys: RemakeShot['mediaKeys']): boolean {
   if (!Array.isArray(keys) || keys.length < minimumTracked(shot)) return false
   let previous = -1
   for (const key of keys) {
-    if (!Array.isArray(key) || key.length !== 5 || !key.every(Number.isFinite)) return false
-    const frame: unknown = key[0]
-    if (typeof frame !== 'number' || !Number.isInteger(frame) || frame <= previous || frame >= shot.frames)
-      return false
+    if (!validKey(key)) return false
+    const frame = key[0]
+    if (!Number.isInteger(frame) || frame <= previous || frame >= shot.frames) return false
     previous = frame
   }
   return true
 }
 
+export function canApplyDepth(shot: RemakeShot): boolean {
+  return shot?.camera === 'follow' && shot.amount > 0 && Number.isInteger(shot.frames) && shot.frames > 0
+}
+
 export function hasAppliedDepth(shots: readonly RemakeShot[]): boolean {
-  return shots.some(
-    (shot) => shot.camera === 'follow' && shot.amount > 0 && usableTrack(shot, shot.mediaKeys),
+  return (
+    Array.isArray(shots) &&
+    shots.some((shot: RemakeShot) => canApplyDepth(shot) && usableTrack(shot, shot.mediaKeys))
   )
 }
 
@@ -248,7 +256,7 @@ export function applyDepthToShots(
     throw new RemakePlanError('REMAKE_DEPTH_MISMATCH', '深度轨迹帧数与参考片不一致')
   }
   const updated = shots.map((shot) => {
-    if (shot.camera !== 'follow' || shot.amount <= 0) return { ...shot, mediaKeys: null }
+    if (!canApplyDepth(shot)) return { ...shot, mediaKeys: null }
     const mediaKeys = depthShotKeys(trajectory.keys, shot)
     if (!usableTrack(shot, mediaKeys)) return { ...shot, mediaKeys: null }
     return { ...shot, mediaKeys }

@@ -292,6 +292,7 @@ export class RemakePlanService {
         scope,
         work,
         reference,
+        currentShots: current.snapshot.shots,
         requireDepth: input.requireDepth,
         ...optionalAnalysisArgs(input),
       })
