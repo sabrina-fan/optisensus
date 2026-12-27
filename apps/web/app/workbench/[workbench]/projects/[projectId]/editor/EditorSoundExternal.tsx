@@ -29,6 +29,7 @@ function licenseSelect(value: string, disabled: boolean, testId: string, onChang
 }
 
 function actionLabel(plan: SoundSnapshot, actionId: string): string {
+  if (actionId === 'music') return '替换配乐'
   const action = plan.actions.find((entry) => entry.id === actionId)
   if (!action) return actionId
   return `${action.label} · 帧 ${action.frame} · 镜头 ${action.shotIndex + 1}`
@@ -40,7 +41,7 @@ function useExternalForm(plan: SoundSnapshot, audioOptions: readonly SoundAudioO
   const [source, setSource] = useState('')
   const [license, setLicense] = useState('UNLICENSED')
   const [author, setAuthor] = useState('')
-  const actionValid = plan.actions.some((action) => action.id === actionId)
+  const actionValid = actionId === 'music' || plan.actions.some((action) => action.id === actionId)
   const assetValid = audioOptions.some((asset) => assetKeyOf(asset) === assetKey)
   useEffect(() => {
     if (!actionValid) setActionId(plan.actions[0]?.id ?? '')
@@ -92,6 +93,7 @@ function ExternalTargetFields({
           data-testid="editor-sound-external-action"
           onChange={(event) => form.setActionId(event.target.value)}
         >
+          <option value="music">替换配乐 · 移除后恢复固定配乐</option>
           {plan.actions.map((action) => (
             <option key={action.id} value={action.id}>
               {action.label} · 帧 {action.frame} · 镜头 {action.shotIndex + 1}
@@ -164,6 +166,9 @@ function ExternalForm({
   const canAdd = !disabled && form.asset !== undefined && form.source.trim().length > 0
   const add = () => {
     if (!form.asset || form.source.trim().length === 0) return
+    if (form.actionId === 'music')
+      for (const old of state.draft.externalSounds)
+        if (old.actionId === 'music') state.removeExternal(old.key)
     state.addExternal(form.asset, {
       actionId: form.actionId,
       source: form.source.trim(),

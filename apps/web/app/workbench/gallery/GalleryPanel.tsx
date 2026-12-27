@@ -1,4 +1,6 @@
 'use client'
+import { CyBundlePicker } from './CyBundlePicker.tsx'
+import { saveStyle } from './cy-assets.ts'
 
 import { useEffect, useState } from 'react'
 import { galleryBasePath, galleryProjectBasePath } from '../../../lib/gallery-model.ts'
@@ -97,6 +99,25 @@ function GalleryBody({ detail, projectId }: { detail: WorkbenchDetail; projectId
   const canWrite = project?.canWrite ?? false
   return (
     <>
+      <CyBundlePicker
+        workspaceId={detail.workspace.id}
+        kind="cy-style"
+        disabled={!canWrite || state.loading || !!state.busyKey}
+        actions={(item) =>
+          item.payload.kind === 'engine'
+            ? []
+            : [
+                {
+                  label: '另存为图鉴模板',
+                  apply: async (r) => {
+                    const t = await saveStyle(detail.workspace.id, r)
+                    state.acceptTemplate(t)
+                    return '已另存 ' + t.name
+                  },
+                },
+              ]
+        }
+      />
       <GalleryNoticeBar state={state} />
       {!canWrite ? (
         <p className="gallery-readonly" data-testid="gallery-readonly-note">
@@ -148,9 +169,12 @@ export function GalleryPanel({ detail }: { detail: WorkbenchDetail }) {
         <span className="gallery-auth-badge">授权快照 · 版本冻结</span>
       </div>
       {detail.projects.length === 0 ? (
-        <p className="gallery-empty" data-testid="gallery-no-projects">
-          该工作台暂无项目，创建项目后即可登记历史成片并创建风格任务。
-        </p>
+        <>
+          <CyBundlePicker workspaceId={detail.workspace.id} kind="cy-style" />
+          <p className="gallery-empty" data-testid="gallery-no-projects">
+            该工作台暂无项目，创建项目后即可登记历史成片并创建风格任务。
+          </p>
+        </>
       ) : (
         <>
           <GalleryProjectSelect detail={detail} projectId={projectId} onProjectChange={setProjectId} />

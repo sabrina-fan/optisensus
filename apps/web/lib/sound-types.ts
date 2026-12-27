@@ -167,10 +167,10 @@ type SoundSummary = {
   sources: SoundCatalogEntry[]
   music: {
     id: string
-    version: number
+    version: number | null
     title: string
-    bpm: number
-    key: string
+    bpm: number | null
+    key: string | null
     samples: number
     frames: number
     fps: number
@@ -283,10 +283,10 @@ export type SoundExportRecord = {
     shots: SoundShot[]
     music: {
       specId: string
-      version: number
+      version: number | null
       title: string
-      bpm: number
-      key: string
+      bpm: number | null
+      key: string | null
       frames: number
       fps: number
       samples: number

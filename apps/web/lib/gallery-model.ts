@@ -5,9 +5,13 @@ export type GalleryLibrary =
   | 'showreel'
   | 'studio'
   | 'shotcraft'
+  | 'prompts'
+  | 'hyperframes'
+  | 'code'
+  | 'juzu'
   | 'hub'
   | 'catalog'
-export type GalleryKind = 'style' | 'effect'
+export type GalleryKind = 'style' | 'effect' | 'reference' | 'engine'
 export type CoverSource = 'illustration' | 'source' | 'catalog' | 'hub-example'
 export type PreviewSource = 'adapted' | 'hub-example' | 'source' | 'native' | 'official' | 'catalog'
 export type AuthorizationStatus = 'authorized' | 'unauthorized' | 'expired'
@@ -147,6 +151,10 @@ export const LIBRARY_LABELS: Readonly<Record<GalleryLibrary, string>> = {
   showreel: 'Showreel',
   studio: 'Studio',
   shotcraft: 'Shotcraft',
+  prompts: '提示参考',
+  hyperframes: 'HyperFrames',
+  code: '代码引擎',
+  juzu: 'JUZU',
   hub: 'Hub',
   catalog: '图鉴目录',
 }
@@ -165,7 +173,7 @@ export const BINDING_LABELS: Readonly<Record<GalleryBindingKind, string>> = {
 }
 
 export function galleryKindLabel(kind: GalleryKind): string {
-  return kind === 'style' ? '风格' : '效果'
+  return { style: '风格', effect: '效果', reference: '参考', engine: '引擎' }[kind]
 }
 
 export function entryCardState(entry: GalleryEntryView): string {

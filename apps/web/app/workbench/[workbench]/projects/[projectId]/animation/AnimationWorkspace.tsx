@@ -1,4 +1,6 @@
 'use client'
+import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
+import { BundleAnimation } from './BundleAnimation.tsx'
 
 import { FormMessage } from '@optisensus/ui'
 import { animationBasePath, animationTemplatesBasePath } from '../../../../../../lib/animation-client.ts'
@@ -97,6 +99,8 @@ export function AnimationWorkspace({
   }
   return (
     <div className={styles.page} data-testid="animation-workspace" data-can-write={String(canWrite)}>
+      <BundleAnimation {...{ workspaceId, projectId, state, selection, canWrite }} />
+      <CyBundlePicker kind="cy-sound" workspaceId={workspaceId} projectId={projectId} />
       <WorkspaceMessages state={state} canWrite={canWrite} />
       {state.loading && state.recipes.length === 0 ? (
         <p className={styles.note} data-testid="animation-loading">

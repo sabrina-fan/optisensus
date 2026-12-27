@@ -1,3 +1,4 @@
+import { externalTrackIds } from './sound/plan.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { SOUND_MAX_ASSET_BYTES } from './sound/constants.js'
@@ -95,7 +96,7 @@ export class SoundRenderService {
     scope: SoundServiceScope,
     plan: SoundSnapshot,
   ): Promise<Map<string, Buffer>> {
-    const needed = [...new Set(plan.cues.filter((cue) => !cue.builtin).map((cue) => cue.actionId))]
+    const needed = externalTrackIds(plan)
     const result = new Map<string, Buffer>()
     const caller = this.platform.callerOf(scope)
     for (const actionId of needed) {

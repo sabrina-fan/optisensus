@@ -1,4 +1,6 @@
 'use client'
+import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
+import { saveStyle, readMedia, projectMedia } from '../../../../gallery/cy-assets.ts'
 import { useEffect, useState } from 'react'
 import type { BookGallery, StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import {
@@ -63,7 +65,7 @@ async function loadOptions(base: string, project: string) {
       })
   return { options, tasks: tasks.ok ? tasks.data : [], error: !templates.ok || !clips.ok || !tasks.ok }
 }
-function useOptions(base: string, project: string) {
+function useOptions(base: string, project: string, refresh: number) {
   const [data, set] = useState<Awaited<ReturnType<typeof loadOptions>>>()
   useEffect(() => {
     let live = true
@@ -73,14 +75,70 @@ function useOptions(base: string, project: string) {
     return () => {
       live = false
     }
-  }, [base, project])
+  }, [base, project, refresh])
   return data
+}
+function BookBundle(p: Props & { refresh: () => void }) {
+  const { workspaceId, projectId, draft, disabled } = p
+  return (
+    <>
+      <CyBundlePicker
+        workspaceId={workspaceId}
+        kind="cy-style"
+        disabled={disabled}
+        actions={(item) => {
+          if (item.payload.kind === 'engine') return []
+          return (['style', 'poster', 'preview'] as const)
+            .filter(
+              (k) =>
+                k === 'style' ||
+                (item.media.some((m) => m.key === k) &&
+                  (k !== 'preview' || item.payload.referenceAllowed === true)),
+            )
+            .map((k) => ({
+              label: k === 'style' ? '套用风格说明' : k === 'poster' ? '附封面套用' : '附参考样片套用',
+              apply: async (r) => {
+                const asset =
+                  k === 'style'
+                    ? null
+                    : await projectMedia(
+                        workspaceId,
+                        projectId,
+                        r,
+                        await readMedia(workspaceId, r, k),
+                        k === 'poster' ? 'image' : 'video',
+                      )
+                const t = await saveStyle(workspaceId, r)
+                const files = draft.gallery?.files.filter((f) => draft.styleIds.includes(f.entryId)) ?? []
+                if (asset && k !== 'style')
+                  files.push({
+                    entryId: t.templateId,
+                    kind: k,
+                    assetId: asset.assetId,
+                    versionId: asset.versionId,
+                  })
+                p.save({
+                  gallery: {
+                    projectId,
+                    selection: { kind: 'template', templateId: t.templateId, version: t.version },
+                    files,
+                  },
+                })
+                p.refresh()
+                return '已选择 ' + t.name + '，请核对工程保存状态'
+              },
+            }))
+        }}
+      />
+    </>
+  )
 }
 export function StudioGallery(p: Props) {
   const { workspaceId, projectId, draft, disabled } = p
   const base = galleryBasePath(workspaceId)
   const project = galleryProjectBasePath(base, projectId)
-  const data = useOptions(base, project)
+  const [refresh, reload] = useState(0)
+  const data = useOptions(base, project, refresh)
   const current = draft.gallery?.selection ?? null
   const options = choices(data?.options, p.entries)
   function select(selection: BookGallery['selection']) {
@@ -89,6 +147,7 @@ export function StudioGallery(p: Props) {
   }
   return (
     <>
+      <BookBundle {...p} refresh={() => reload((x) => x + 1)} />
       <p className={styles.note}>
         模板按版本保存。图鉴参考和历史记录仅提供关联信息，画面来自上方自有视频。更换方案会移除仅属于旧方案的附件。图鉴融合最多
         8 张图、合计 8 MiB，样片占 6 张，海报占 1 张。

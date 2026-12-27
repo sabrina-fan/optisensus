@@ -102,6 +102,14 @@ function readCompletedAsset(payload: JsonRecord): UploadedVideoAsset {
 }
 
 export async function uploadCyVideoFile(assetsBase: string, file: File): Promise<UploadedVideoAsset> {
+  return uploadCyFile(assetsBase, file, 'video')
+}
+
+export async function uploadCyFile(
+  assetsBase: string,
+  file: File,
+  category: 'image' | 'video' | 'audio',
+): Promise<UploadedVideoAsset> {
   if (file.size === 0) {
     throw new ScriptPairingApiError('SCRIPT_PAIRING_FILE_EMPTY', '原片文件为空，请重新选择', 0)
   }
@@ -123,7 +131,12 @@ export async function uploadCyVideoFile(assetsBase: string, file: File): Promise
     {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sha256, name: file.name, category: 'video', purpose: 'source' }),
+      body: JSON.stringify({
+        sha256,
+        name: file.name,
+        category,
+        purpose: category === 'video' ? 'source' : 'reference',
+      }),
     },
     '完成原片上传失败',
   )

@@ -103,8 +103,31 @@ function duckLevels(voice: Float32Array, sampleCount: number): Float32Array {
   return levels
 }
 
-function musicTrackOf(plan: SoundSnapshot, voice: Float32Array, mixLength: number): Float32Array {
-  const raw = renderMusic(plan.music.spec, plan.music.sampleRate, plan.music.samples)
+function musicSource(plan: SoundSnapshot, tracks: MixInput['externalTracks']) {
+  if (!plan.externalSounds.some((e) => e.actionId === 'music'))
+    return renderMusic(plan.music.spec, plan.music.sampleRate, plan.music.samples)
+  const source = tracks.get('music')
+  if (!source?.length || source.length % SOUND_CHANNELS)
+    throw new SoundError('SOUND_RENDER_FAILED', '替换配乐音轨不可用')
+  const samples = plan.music.samples
+  const target = new Float32Array(samples * SOUND_CHANNELS)
+  const fade = plan.music.sampleRate * 0.02
+  for (let i = 0; i < samples; i++) {
+    const gain = Math.min(1, i / fade, (samples - i - 1) / fade)
+    const offset = (i * 2) % source.length
+    target[i * 2] = source[offset]! * gain
+    target[i * 2 + 1] = source[offset + 1]! * gain
+  }
+  return target
+}
+
+function musicTrackOf(
+  plan: SoundSnapshot,
+  voice: Float32Array,
+  mixLength: number,
+  tracks: MixInput['externalTracks'],
+): Float32Array {
+  const raw = musicSource(plan, tracks)
   const track = new Float32Array(mixLength * SOUND_CHANNELS)
   const levels = duckLevels(voice, plan.music.samples)
   const spread = plan.music.duckGain - plan.music.baseGain
@@ -267,7 +290,7 @@ export function mixSound(input: MixInput): SoundMixResult {
     throw new SoundError('SOUND_VOICE_MISSING', '源视频缺少口播音轨，无法保留完整口播。')
   const rate = plan.music.sampleRate
   const mixLength = Math.max(voiceSamples, plan.music.samples)
-  const music = musicTrackOf(plan, voice, mixLength)
+  const music = musicTrackOf(plan, voice, mixLength, externalTracks)
   const foley = foleyTrackOf(plan, voice, externalTracks, mixLength)
   const { mixed, limitedSamples } = mixTracks(voice, music, foley.track, mixLength)
   const voiceStats = statsOfTrack(voice)

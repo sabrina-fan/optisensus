@@ -4,6 +4,20 @@ import type { SoundSnapshot, SoundRevisionSummary } from './types.ts'
 export { buildSoundSnapshot } from './plan-build.ts'
 export { validateSoundSnapshot } from './plan-validate.ts'
 
+export function externalTrackIds(plan: SoundSnapshot) {
+  const ids = new Set(plan.cues.filter((c) => !c.builtin).map((c) => c.actionId))
+  if (plan.externalSounds.some((e) => e.actionId === 'music')) ids.add('music')
+  return [...ids]
+}
+
+export function musicIdentity(plan: SoundSnapshot) {
+  const external = plan.externalSounds.find((e) => e.actionId === 'music')
+  if (external)
+    return { id: external.versionId, version: null, title: external.fileName, bpm: null, key: null }
+  const { id, version, title, bpm, key } = plan.music.spec
+  return { id, version, title, bpm, key }
+}
+
 export function summaryOfSnapshot(input: {
   snapshot: SoundSnapshot
   revision: number
@@ -31,11 +45,7 @@ export function summaryOfSnapshot(input: {
     fps: snapshot.music.fps,
     sources: snapshot.catalog,
     music: {
-      id: snapshot.music.spec.id,
-      version: snapshot.music.spec.version,
-      title: snapshot.music.spec.title,
-      bpm: snapshot.music.spec.bpm,
-      key: snapshot.music.spec.key,
+      ...musicIdentity(snapshot),
       samples: snapshot.music.samples,
       frames: snapshot.music.frames,
       fps: snapshot.music.fps,

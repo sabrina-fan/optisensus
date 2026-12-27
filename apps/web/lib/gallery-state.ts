@@ -201,6 +201,7 @@ export function useGalleryCatalog(base: string) {
     loading,
     busyKey,
     notice,
+    acceptTemplate: (t: GalleryTemplateView) => setTemplates((current) => upsertTemplate(current, t)),
     createTemplate: useTemplateCreate(store, base),
     updateTemplate: useTemplateUpdate(store, base),
     retireTemplate: useTemplateRetire(store, base),

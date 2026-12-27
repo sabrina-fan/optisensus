@@ -18,6 +18,7 @@ import styles from './editor.module.css'
 function SoundModePanel({ state, plan }: { state: EditorSoundState; plan: SoundSnapshot }) {
   const disabled = state.busy !== null
   const spec = plan.music.spec
+  const music = state.draft.externalSounds.find((x) => x.actionId === 'music')
   return (
     <div className={styles.soundModeGrid}>
       <label className={styles.field}>
@@ -33,29 +34,40 @@ function SoundModePanel({ state, plan }: { state: EditorSoundState; plan: SoundS
           <option value="off">关闭 · {soundProfileDescription('off')}</option>
         </select>
       </label>
-      <div
-        className={styles.soundMusic}
-        data-testid="editor-sound-music"
-        data-music-id={spec.id}
-        data-music-version={spec.version}
-        data-bpm={spec.bpm}
-        data-key={spec.key}
-        data-samples={plan.music.samples}
-        data-frames={plan.music.frames}
-        data-fps={plan.music.fps}
-        data-duration-seconds={plan.music.durationSeconds}
-      >
-        <strong>
-          固定配乐「{spec.title}」v{spec.version} · {spec.bpm} BPM · {spec.key} {spec.scale}
-        </strong>
-        <span>
-          {plan.music.frames} 帧 / {plan.music.fps}fps · {formatSeconds(plan.music.durationSeconds)} ·{' '}
-          {plan.music.samples} samples @ {plan.music.sampleRate}Hz/{spec.channels}ch · {plan.music.bars} 小节
-        </span>
-        <span className={styles.hint}>
-          固定配乐参数，配乐时长与画面一致；关闭音效后口播与配乐仍完整保留。
-        </span>
-      </div>
+      {music ? (
+        <div className={styles.soundMusic} data-testid="editor-sound-music">
+          <strong>替换配乐 · {music.fileName}</strong>
+          <span>
+            {music.author} · {music.license} · {formatSeconds(plan.music.durationSeconds)}
+          </span>
+          <small>随口播压低，按画面长度循环或截取。移除此登记可恢复固定配乐。</small>
+        </div>
+      ) : (
+        <div
+          className={styles.soundMusic}
+          data-testid="editor-sound-music"
+          data-music-id={spec.id}
+          data-music-version={spec.version}
+          data-bpm={spec.bpm}
+          data-key={spec.key}
+          data-samples={plan.music.samples}
+          data-frames={plan.music.frames}
+          data-fps={plan.music.fps}
+          data-duration-seconds={plan.music.durationSeconds}
+        >
+          <strong>
+            固定配乐「{spec.title}」v{spec.version} · {spec.bpm} BPM · {spec.key} {spec.scale}
+          </strong>
+          <span>
+            {plan.music.frames} 帧 / {plan.music.fps}fps · {formatSeconds(plan.music.durationSeconds)} ·{' '}
+            {plan.music.samples} samples @ {plan.music.sampleRate}Hz/{spec.channels}ch · {plan.music.bars}{' '}
+            小节
+          </span>
+          <span className={styles.hint}>
+            固定配乐参数，配乐时长与画面一致；关闭音效后口播与配乐仍完整保留。
+          </span>
+        </div>
+      )}
     </div>
   )
 }

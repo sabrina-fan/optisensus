@@ -1,5 +1,6 @@
 'use client'
 
+import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
 import { useMemo } from 'react'
 import { bookStudioBasePath } from '../../../../../../lib/book-studio-client.ts'
 import { StudioCreationPanel } from './StudioCreationPanel.tsx'
@@ -11,6 +12,14 @@ import { useBookStudio } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
 
 type ContentProps = { base: string; canWrite: boolean; scope: { workspaceId: string; projectId: string } }
+function StudioResources({ scope }: Pick<ContentProps, 'scope'>) {
+  return (
+    <>
+      <CyBundlePicker kind="cy-sound" {...scope} />
+      <CyBundlePicker kind="cy-guide" workspaceId={scope.workspaceId} />
+    </>
+  )
+}
 function BookStudioContent({ base, canWrite, scope }: ContentProps) {
   const { shelf, form, run, uploadPdf, selectDraft } = useBookStudio(base, canWrite)
   return (
@@ -26,6 +35,7 @@ function BookStudioContent({ base, canWrite, scope }: ContentProps) {
         notice={shelf.notice}
         canWrite={canWrite}
       />
+      <StudioResources scope={scope} />
       <StudioShelfPanel
         books={shelf.books}
         book={shelf.book}

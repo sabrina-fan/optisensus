@@ -95,7 +95,7 @@ export function listGalleryTemplates(
 
 export function createGalleryTemplate(
   base: string,
-  input: { name: string; entryId: string },
+  input: { name: string; entryId: string } | { bundleId: string },
 ): Promise<GalleryResult<GalleryTemplateView>> {
   return readParsed(`${base}/templates`, { method: 'POST', body: input }, parseTemplate, '创建模板响应异常')
 }

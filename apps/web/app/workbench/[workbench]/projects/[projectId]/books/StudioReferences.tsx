@@ -60,7 +60,10 @@ function useChoices({ workspaceId, projectId }: ReferenceScope, version: string)
 function useReferences({ scope, base, bookId, draft, run }: Props) {
   const { projectId, workspaceId } = scope
   const version = draft.referenceVideo?.versionId ?? ''
-  const { files, videos, entries, error } = useChoices(scope, version)
+  const { files, videos, entries, error } = useChoices(
+    scope,
+    version + '-' + (draft.gallery?.files.map((f) => f.versionId).join(',') ?? ''),
+  )
   const patch = (fields: Record<string, unknown>) =>
     updateStudioDraft(base, bookId, draft.id, { revision: draft.revision, ...fields })
   const [pending, setPending] = useState<string[] | null>(null)

@@ -1,4 +1,5 @@
 'use client'
+import { BundleSound } from './BundleSound.tsx'
 
 import { FormMessage } from '@optisensus/ui'
 import { useMemo } from 'react'
@@ -19,7 +20,7 @@ function SoundPanelHead({ state }: { state: EditorSoundState }) {
         <p className={styles.eyebrow}>CY · Studio 声音</p>
         <h2>动作音效与配乐混音</h2>
         <p className={styles.note}>
-          保留自动、轻柔、关闭三种模式；固定配乐参数与画面时长一致，动作音效按动作帧定位；关闭后完整口播保留，未授权素材不得入片。
+          保留自动、轻柔、关闭三种模式；可选已授权项目音频替换配乐，短音轨循环至画面结束，动作音效按动作帧定位；关闭后完整口播保留，未授权素材不得入片。
         </p>
       </div>
       <div className={styles.headActions}>
@@ -160,6 +161,7 @@ export function EditorSoundPanel({
   return (
     <section
       className={styles.panel}
+      id="project-sound"
       data-testid="editor-sound-panel"
       data-profile={state.draft.profile}
       data-current-revision={state.sound?.currentRevision ?? ''}
@@ -169,6 +171,7 @@ export function EditorSoundPanel({
       data-export-count={state.exports.length}
     >
       <SoundPanelHead state={state} />
+      <BundleSound {...{ workspaceId, projectId, state, canWrite }} />
       <SoundPanelMessages state={state} canWrite={canWrite} />
       {state.loading && !state.sound ? (
         <p className={styles.note} data-testid="editor-sound-loading">

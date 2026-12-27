@@ -181,6 +181,7 @@ function applyExternal(
   externalList: readonly SoundResolvedExternal[],
 ): SoundResolvedExternal[] {
   const order = new Map(actions.map((action, index) => [action.id, index]))
+  order.set('music', actions.length)
   const seen = new Set<string>()
   const resolved = externalList.map((entry) => {
     if (seen.has(entry.actionId)) {
@@ -194,6 +195,7 @@ function applyExternal(
   })
   const sorted = [...resolved].sort((a, b) => (order.get(a.actionId) ?? 0) - (order.get(b.actionId) ?? 0))
   for (const entry of sorted) {
+    if (entry.actionId === 'music') continue
     const action = actions[order.get(entry.actionId)!]!
     action.builtin = false
     action.catalogId = `ext-${entry.actionId}`

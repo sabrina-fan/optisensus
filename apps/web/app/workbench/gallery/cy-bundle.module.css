@@ -1,0 +1,90 @@
+.picker {
+  border: 1px solid #82969c55;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.picker summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.tools,
+.picker fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border: none;
+  min-width: 0;
+}
+.picker input,
+.picker select,
+.tools button,
+.results button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #82969c66;
+  border-radius: 8px;
+  padding: 8px;
+  max-width: 100%;
+}
+.picker button {
+  cursor: pointer;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  gap: 16px;
+}
+.results,
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.results {
+  max-height: 430px;
+  overflow: auto;
+}
+.results button {
+  text-align: left;
+}
+.results button[aria-pressed='true'] {
+  background: #34aaa41a;
+  border-color: #26807b;
+}
+.picker small {
+  display: block;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.picker figure,
+.picker p {
+  margin: 0;
+}
+.picker figure {
+  font-size: 12px;
+}
+.detail img,
+.detail video,
+.detail audio {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.detail img {
+  background: #89969b10;
+}
+.detail p {
+  max-height: 170px;
+  overflow: auto;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}

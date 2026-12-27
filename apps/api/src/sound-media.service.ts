@@ -1,3 +1,4 @@
+import { musicIdentity, externalTrackIds } from './sound/plan.js'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Injectable } from '@nestjs/common'
@@ -55,34 +56,32 @@ async function decodeExternalTracks(
   externalBytes: ReadonlyMap<string, Buffer>,
 ): Promise<Map<string, Float32Array>> {
   const tracks = new Map<string, Float32Array>()
-  const needed = plan.cues.filter((cue) => !cue.builtin)
+  const needed = externalTrackIds(plan)
   for (let index = 0; index < needed.length; index++) {
-    const cue = needed[index]!
-    if (tracks.has(cue.actionId)) continue
-    const bytes = externalBytes.get(cue.actionId)
-    const resolved = plan.externalSounds.find((entry) => entry.actionId === cue.actionId)
+    const actionId = needed[index]!
+    if (tracks.has(actionId)) continue
+    const bytes = externalBytes.get(actionId)
+    const resolved = plan.externalSounds.find((entry) => entry.actionId === actionId)
     if (!bytes || !resolved) {
-      throw new SoundError('SOUND_RENDER_FAILED', `缺少外部音效素材：${cue.actionId}`)
+      throw new SoundError('SOUND_RENDER_FAILED', `缺少外部音效素材：${actionId}`)
     }
     const path = join(media.workRoot, `external-${index}${audioExtensionOf(resolved.contentType)}`)
     await writeFile(path, bytes, { mode: 0o444 })
     const pcm = await decodePcm(media, path, {
-      label: `外部音效 ${cue.actionId}`,
+      label: `外部音效 ${actionId}`,
       maxOutputBytes: Math.max(MIN_STDOUT_BYTES, Math.min(MAX_PCM_STDOUT_BYTES, bytes.length * 8)),
       errorCode: 'SOUND_RENDER_FAILED',
     })
-    tracks.set(cue.actionId, pcm)
+    tracks.set(actionId, pcm)
   }
   return tracks
 }
 
 function musicSummary(plan: SoundSnapshot): SoundRenderResult['music'] {
+  const { id, ...identity } = musicIdentity(plan)
   return {
-    specId: plan.music.spec.id,
-    version: plan.music.spec.version,
-    title: plan.music.spec.title,
-    bpm: plan.music.spec.bpm,
-    key: plan.music.spec.key,
+    specId: id,
+    ...identity,
     frames: plan.music.frames,
     fps: plan.music.fps,
     samples: plan.music.samples,

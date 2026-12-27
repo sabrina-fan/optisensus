@@ -1,3 +1,6 @@
+import { BundleService } from './bundle.service.js'
+import { publishedTemplate } from './gallery/bundle.js'
+import { recordOf } from './gallery/policy-common.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
@@ -50,16 +53,27 @@ export class GalleryTemplateService {
 
   constructor(
     @Inject(WorkbenchAccessService) workbench: WorkbenchAccessService,
+    @Inject(BundleService) private readonly bundles: BundleService,
     @Inject(GalleryDatabaseService) private readonly database: GalleryDatabaseService,
     @Inject(TemplateDatabaseService) private readonly templates: TemplateDatabaseService,
   ) {
     this.deps = { workbench, guard: this.guard }
   }
 
+  private async templateInput(route: GalleryRequestRoute, body: unknown) {
+    const data = recordOf(body)
+    if (!data || !Object.hasOwn(data, 'bundleId')) return parseCreateTemplateBody(body)
+    const id = data.bundleId
+    if (Object.keys(data).length !== 1 || typeof id !== 'string' || !/^bnd_[a-f0-9-]{36}$/u.test(id))
+      throw new GalleryError('INVALID_GALLERY_INPUT')
+    const result = await this.bundles.read(route, { id, range: undefined })
+    return publishedTemplate(result.body, id)
+  }
+
   async createTemplate(route: GalleryRequestRoute, body: unknown): Promise<AccessResult> {
     const action = 'gallery_create_template'
     return withGalleryScope(this.deps, route, action, true, async (scope) => {
-      const input = parseGalleryInput(this.guard, parseCreateTemplateBody(body), scope, action)
+      const input = parseGalleryInput(this.guard, await this.templateInput(route, body), scope, action)
       const now = new Date()
       const galleryStore = await this.database.store()
       const snapshot = await resolveTemplateSnapshot(galleryStore, galleryScopeOf(scope), input.source, now)

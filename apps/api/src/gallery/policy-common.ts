@@ -22,10 +22,14 @@ const LIBRARIES: readonly GalleryLibrary[] = [
   'showreel',
   'studio',
   'shotcraft',
+  'prompts',
+  'hyperframes',
+  'code',
+  'juzu',
   'hub',
   'catalog',
 ]
-const GALLERY_KINDS: readonly GalleryKind[] = ['style', 'effect']
+const GALLERY_KINDS: readonly GalleryKind[] = ['style', 'effect', 'reference', 'engine']
 const COVER_SOURCES: readonly CoverSource[] = ['illustration', 'source', 'catalog', 'hub-example']
 const PREVIEW_SOURCES: readonly PreviewSource[] = [
   'adapted',
@@ -196,7 +200,7 @@ export function parseStyle(value: unknown): StyleSnapshot | undefined {
   const kind = parseGalleryKind(record.kind)
   const name = textOf(record.name, 120)
   const family = freeTextOf(record.family, 120)
-  const note = freeTextOf(record.note, 500)
+  const note = freeTextOf(record.note, 524)
   if (library === undefined || kind === undefined || name === undefined) return undefined
   if (family === undefined || note === undefined) return undefined
   let entryId: string | null = null

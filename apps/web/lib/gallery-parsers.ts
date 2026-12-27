@@ -26,6 +26,10 @@ const LIBRARIES: readonly GalleryLibrary[] = [
   'showreel',
   'studio',
   'shotcraft',
+  'prompts',
+  'hyperframes',
+  'code',
+  'juzu',
   'hub',
   'catalog',
 ]
@@ -115,7 +119,8 @@ function parseStyle(value: unknown): GalleryStyle | undefined {
   const kind = record.kind
   const library = record.library
   const text = strings(record, ['name', 'family', 'note'] as const)
-  if (entryId === undefined || !text || !isOneOf(kind, ['style', 'effect'] as const)) return undefined
+  if (entryId === undefined || !text || !isOneOf(kind, ['style', 'effect', 'reference', 'engine'] as const))
+    return undefined
   if (!isOneOf(library, LIBRARIES)) return undefined
   return { entryId, library, kind, ...text }
 }
@@ -127,7 +132,8 @@ function parseEntrySource(
   const kind = record.kind
   const coverSource = record.coverSource
   const previewSource = nullableStr(record, 'previewSource')
-  if (!isOneOf(library, LIBRARIES) || !isOneOf(kind, ['style', 'effect'] as const)) return undefined
+  if (!isOneOf(library, LIBRARIES) || !isOneOf(kind, ['style', 'effect', 'reference', 'engine'] as const))
+    return undefined
   if (!isOneOf(coverSource, COVER_SOURCES) || previewSource === undefined) return undefined
   if (previewSource !== null && !isOneOf(previewSource, PREVIEW_SOURCES)) return undefined
   return { library, kind, coverSource, previewSource }
