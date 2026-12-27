@@ -1,3 +1,17 @@
+import type { CreationVoice } from './book-creation-voice.js'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { mixSound } from './sound/mix.js'
+import { encodeWavPcm16 } from './sound/wav.js'
+import type { SoundSnapshot } from './sound/types.js'
+import {
+  openMediaWorkspace,
+  closeMediaWorkspace,
+  decodePcm,
+  pcmCap,
+  SAMPLE_RATE,
+  CHANNELS,
+} from './sound-media-tools.js'
 import { sha256Hex } from './book-http-support.js'
 import { BookError } from './books/errors.js'
 import {
@@ -6,7 +20,6 @@ import {
   STUDIO_HEIGHT,
   STUDIO_WIDTH,
   zipProject,
-  type StudioAudio,
   type StudioDraft,
   type StudioExport,
   type StudioPalette,
@@ -68,7 +81,7 @@ export function exportNames(draft: StudioDraft): { film: string; srt: string; pr
 export async function verifiedSourceAudio(
   platform: BookStudioPlatformService,
   caller: BookStudioCaller,
-  audio: StudioAudio,
+  audio: CreationVoice,
 ): Promise<Buffer> {
   const bytes = await platform.downloadTransfer(caller, audio.versionId, audio.byteSize)
   if (bytes.length !== audio.byteSize || sha256Hex(bytes) !== audio.sha256) {
@@ -186,7 +199,7 @@ export function buildExportEntry(input: {
   draft: StudioDraft
   palette: StudioPalette
   audioVersionId: string
-  rendered: FilmRenderOutput
+  rendered: FilmRenderOutput & { initialSound?: CreationVoice }
   unique: number
   srtBytes: Buffer
   zipBytes: Buffer
@@ -203,6 +216,7 @@ export function buildExportEntry(input: {
     file: input.names.film,
     srt: input.names.srt,
     source: input.audioVersionId,
+    ...(input.rendered.initialSound ? { initialSound: input.rendered.initialSound } : {}),
     project: input.names.project,
     created: input.now.toISOString(),
     revision: draft.revision,
@@ -223,5 +237,31 @@ export function buildExportEntry(input: {
     height: STUDIO_HEIGHT,
     fps: STUDIO_FPS,
     ...(input.creation === undefined ? {} : { creation: input.creation }),
+  }
+}
+
+export async function creationFilmAudio(
+  request: FilmRenderInput,
+  plan: SoundSnapshot,
+): Promise<FilmRenderInput> {
+  const workspace = await openMediaWorkspace()
+  try {
+    const path = join(workspace.media.inputRoot, 'voice.bin')
+    await writeFile(path, request.audio, { mode: 0o444 })
+    const voice = await decodePcm(workspace.media, path, {
+      label: '解码创作配音',
+      maxOutputBytes: pcmCap(plan.timeline.durationSeconds),
+      errorCode: 'SOUND_VOICE_MISSING',
+    })
+    if (!voice.some((sample) => sample !== 0)) return request
+    const { mixed } = mixSound({ plan, voice, externalTracks: new Map() })
+    return {
+      ...request,
+      audio: encodeWavPcm16(mixed, SAMPLE_RATE, CHANNELS),
+      audioContentType: 'audio/wav',
+      audioFileName: 'mix.wav',
+    }
+  } finally {
+    await closeMediaWorkspace(workspace)
   }
 }
