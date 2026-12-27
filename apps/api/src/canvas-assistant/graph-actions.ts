@@ -91,9 +91,7 @@ function createGroup(context: Batch, call: AssistantToolCall) {
   )
 }
 
-const width = 550
-const height = 600
-function placement(nodes: CanvasNode[], sources: CanvasNode[]) {
+export function textPlacement(nodes: CanvasNode[], sources: CanvasNode[], width: number, height: number) {
   const candidates = sources.length
     ? sources
     : nodes.filter(
@@ -109,12 +107,18 @@ function placement(nodes: CanvasNode[], sources: CanvasNode[]) {
   for (let slot = 0; slot < Math.max(30, (nodes.length + 1) * 6); slot++) {
     const x = start + (slot % 3) * (width + gap)
     const y = top + Math.floor(slot / 3) * (height + gap)
-    if (!nodes.some((n) => overlaps(n, x, y, gap))) return { x, y }
+    const candidate = { x, y, width, height }
+    if (!nodes.some((n) => overlaps(n, candidate, gap))) return { x, y }
   }
   return { x: start, y: Math.max(0, ...nodes.map((n) => n.position.y + n.height + gap)) }
 }
 
-function overlaps(node: CanvasNode, x: number, y: number, gap: number) {
+function overlaps(
+  node: CanvasNode,
+  box: { x: number; y: number; width: number; height: number },
+  gap: number,
+) {
+  const { x, y, width, height } = box
   const p = node.position
   return (
     x < p.x + node.width + gap &&
@@ -124,30 +128,37 @@ function overlaps(node: CanvasNode, x: number, y: number, gap: number) {
   )
 }
 
-function createScript(context: Batch, call: AssistantToolCall) {
-  const { content, title, projectTitle, sourceNodeIds } = parsePrimaryScriptArgs(call.arguments)
+export function textConnections(context: Batch, sourceNodeIds: string[], nodeId: string) {
   if (sourceNodeIds.length && !context.allowedTools.has('create_connection'))
     assistantFail('ASSISTANT_TOOL_UNAUTHORIZED', '来源连线需要创建连线授权')
   const sources = sourceNodeIds.map((id) => requireNode(context, id))
+  const edges = sources.map((source) => ({
+    id: 'edge-' + randomUUID(),
+    fromNodeId: source.id,
+    toNodeId: nodeId,
+  }))
+  return { sources, edges }
+}
+
+function createScript(context: Batch, call: AssistantToolCall) {
+  const { content, title, projectTitle, sourceNodeIds } = parsePrimaryScriptArgs(call.arguments)
   const nodeId = 'text-' + randomUUID()
+  const { sources, edges } = textConnections(context, sourceNodeIds, nodeId)
+  const width = 550,
+    height = 600
   const node: CanvasNode = {
     id: nodeId,
     title,
     type: 'text',
     width,
     height,
-    position: placement(allowedNodes(context), sources),
+    position: textPlacement(allowedNodes(context), sources, width, height),
     ports: [
       { id: 'in', direction: 'input', mediaType: 'text' },
       { id: 'out', direction: 'output', mediaType: 'text' },
     ],
     metadata: { content, prompt: content, status: 'success', fontSize: 14 },
   }
-  const edges = sources.map((source) => ({
-    id: 'edge-' + randomUUID(),
-    fromNodeId: source.id,
-    toNodeId: nodeId,
-  }))
   const current = context.document
   const suggest = context.turn?.canSuggestTitle && current.autoTitlePending && context.operations.length === 0
   context.document = parseGuard({

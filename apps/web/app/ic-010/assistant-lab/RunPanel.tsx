@@ -192,7 +192,7 @@ export function RunPanel(props: Props) {
   const { canvas } = props
   const state = useRunPanelState({
     workspaceId: props.workspaceId,
-    canvasId: canvas?.id ?? '',
+    canvas,
     grants: props.grants,
   })
   if (state.media && canvas && state.profile)

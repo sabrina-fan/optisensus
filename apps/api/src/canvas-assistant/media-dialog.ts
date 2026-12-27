@@ -168,7 +168,7 @@ async function ask(
   })
   checkModel(prior.model, invocation)
   if (invocation.profileKey !== input.profileKey) return deniedMedia()
-  const parsed = parseAssistantStep(invocation.output, 0, true, [])
+  const parsed = parseAssistantStep(invocation.output, 0, true)
   if (
     invocation.status !== 'succeeded' ||
     !parsed ||

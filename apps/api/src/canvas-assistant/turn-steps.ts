@@ -122,7 +122,7 @@ async function performStep(
   frame: { step: number; selected: Awaited<ReturnType<typeof stepMessages>> },
 ) {
   const { scope, grant, canvas, key, fingerprint } = turn
-  const { tools, prompt, system, recovery } = prepared
+  const { tools, system, recovery } = prepared
   const {
     step,
     selected: { context, historyRange, active },
@@ -141,13 +141,7 @@ async function performStep(
   })
   await validateInvocation(deps, grant, prior.model, invocation)
   prior.model ??= { modelId: invocation.modelId, configVersion: invocation.configVersion }
-  const parsed = parseAssistantStep(
-    invocation.output,
-    step,
-    turn.tools.length > 0,
-    prompt.visible,
-    deps.input.toolMode,
-  )
+  const parsed = parseAssistantStep(invocation.output, step, turn.tools.length > 0, deps.input.toolMode)
   if (!parsed) return failInvocation(deps, grant, invocation, 'invalid_response', '模型输出格式不合法')
   if (deps.skill || (deps.input.toolMode && grant)) await recheck(deps, turn)
   const plan = await planCalls(turn, deps, parsed, invocation)

@@ -349,6 +349,117 @@ test('IC-010 公共手册、工作流与剧本入口原文指纹', () => {
   }
 })
 
+type ToolDefinition = {
+  name: string
+  description: string
+  parameters: { properties?: Record<string, { description?: string }> }
+}
+
+type ToolMap = {
+  tool: (name: string) => ToolDefinition
+  field: (name: string, key: string) => string
+}
+
+async function loadToolMap(): Promise<ToolMap> {
+  const [catalog, media, query, dialog] = await Promise.all([
+    import(new URL('../dist/canvas-assistant/catalog.js', import.meta.url).href) as Promise<{
+      assistantToolNamed: (name: string) => ToolDefinition | undefined
+    }>,
+    import(new URL('../dist/canvas-assistant/media.js', import.meta.url).href) as Promise<{
+      mediaDefinitions: ToolDefinition[]
+    }>,
+    import(new URL('../dist/canvas-assistant/generation-query-tools.js', import.meta.url).href) as Promise<{
+      generationQueries: (allowed: string[]) => ToolDefinition[]
+    }>,
+    import(new URL('../dist/canvas-assistant/dialog-tools.js', import.meta.url).href) as Promise<{
+      dialogTools: (allowed: string[]) => ToolDefinition[]
+    }>,
+  ])
+  const definitions = [
+    ...[
+      'get_canvas_summary',
+      'query_canvas_nodes',
+      'get_upstream_nodes',
+      'get_downstream_nodes',
+      'get_connected_nodes',
+      'create_primary_script_node',
+      'create_text_node',
+      'create_connection',
+    ].flatMap((name) => {
+      const tool = catalog.assistantToolNamed(name)
+      assert.ok(tool, name)
+      return [tool]
+    }),
+    ...media.mediaDefinitions,
+    ...query.generationQueries(['get_generation_config', 'get_generation_task', 'get_media_task_status']),
+    ...dialog.dialogTools(['present_choices', 'set_agent_state']),
+  ]
+  const byName = new Map(definitions.map((tool) => [tool.name, tool]))
+  const tool = (name: string) => {
+    const value = byName.get(name)
+    assert.ok(value, name)
+    return value
+  }
+  const field = (name: string, key: string) => tool(name).parameters.properties?.[key]?.description ?? ''
+  return { tool, field }
+}
+
+function assertGraphAndDialogSemantics({ tool }: ToolMap) {
+  assert.match(tool('get_canvas_summary').description, /任务|模型/u)
+  assert.match(tool('query_canvas_nodes').description, /默认上下文.*没有.*ID/u)
+  assert.match(tool('query_canvas_nodes').description, /get_node/u)
+  assert.match(tool('get_upstream_nodes').description, /来源|上一步|依赖/u)
+  assert.match(tool('get_downstream_nodes').description, /结果|后续|影响/u)
+  assert.match(tool('create_primary_script_node').description, /已有正式剧本.*不重建|已有正式剧本.*不得/u)
+  assert.match(tool('create_text_node').description, /不得用于.*正式主剧本/u)
+  assert.match(tool('create_text_node').description, /create_primary_script_node/u)
+  assert.match(tool('create_connection').description, /来源连线/u)
+  assert.match(tool('create_connection').description, /自连/u)
+  assert.match(tool('present_choices').description, /下一步.*需要.*选择/u)
+  assert.match(tool('present_choices').description, /不能批准/u)
+  assert.match(tool('set_agent_state').description, /刷新.*恢复/u)
+  assert.match(tool('set_agent_state').description, /不授予.*权限/u)
+  assert.match(tool('get_generation_config').description, /imageCount.*默认.*上限/u)
+  assert.match(tool('get_generation_config').description, /autoGenerateMedia.*false/u)
+  for (const name of ['get_generation_task', 'get_media_task_status']) {
+    assert.match(tool(name).description, /unknown.*不得.*重试/u)
+    assert.match(tool(name).description, /进度|依赖/u)
+  }
+}
+
+function assertMediaSemantics({ tool, field }: ToolMap) {
+  assert.match(tool('analyze_video').description, /只.*生成参考.*不要调用/u)
+  assert.match(tool('generate_image').description, /总张数|总图数/u)
+  assert.match(field('generate_image', 'count'), /总张数|总图数/u)
+  assert.match(field('generate_image', 'count'), /1[–-]15/u)
+  assert.match(field('generate_image', 'count'), /不得.*拆|不.*自动拆/u)
+  assert.match(field('generate_image', 'sourceNodeIds'), /文本.*不占/u)
+  assert.match(field('generate_image', 'sourceNodeIds'), /空数组/u)
+  assert.match(field('edit_image', 'count'), /确认.*拆|确认.*逐张/u)
+
+  assert.match(field('generate_video', 'prompt'), /内部镜头|各镜头/u)
+  assert.match(field('generate_video', 'seconds'), /总时长/u)
+  assert.match(field('generate_video', 'seconds'), /不是.*镜头/u)
+  assert.match(field('generate_video', 'seconds'), /档案/u)
+  assert.match(field('generate_video', 'generateAudio'), /明确要求/u)
+  assert.match(field('generate_video', 'generateAudio'), /省略.*默认/u)
+  assert.match(field('generate_video', 'model'), /不.*选择|不.*覆盖/u)
+  assert.match(field('generate_video', 'sourceNodeIds'), /图片.*视频.*音频/u)
+
+  assert.match(tool('generate_audio').description, /独立音频/u)
+  assert.match(tool('generate_audio').description, /只接受.*文本/u)
+  assert.match(tool('generate_audio').description, /不支持.*克隆|不支持.*音频参考/u)
+  assert.match(field('generate_audio', 'sourceNodeIds'), /文本/u)
+  assert.match(field('generate_audio', 'voice'), /档案.*枚举|档案.*默认/u)
+  assert.match(field('generate_audio', 'instructions'), /档案.*instructions|档案.*支持/u)
+}
+
+test('IC-010 工具声明补齐原版手册中影响操作的同名语义', async () => {
+  const tools = await loadToolMap()
+  assertGraphAndDialogSemantics(tools)
+  assertMediaSemantics(tools)
+})
+
 test('IC-010 普通对话无画布数据，历史不能跨画布或由客户端伪造', async () => {
   const { harness, initial: sc } = suite
   const first = await createAssistantCanvas(harness, sc)

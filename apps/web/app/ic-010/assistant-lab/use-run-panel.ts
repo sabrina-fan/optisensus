@@ -265,29 +265,42 @@ export function useRunExecution(input: RunInput) {
 
 type PanelInput = {
   workspaceId: string
-  canvasId: string
+  canvas: ScopeContext['canvas']
   grants: readonly AssistantGrant[]
 }
-function canReference(grant: AssistantGrant | undefined) {
-  return grant?.allowedTools.some((name) =>
-    [
-      'get_node',
-      'get_canvas_summary',
-      'query_canvas_nodes',
-      'get_generation_task',
-      'get_media_task_status',
-      'get_selected_nodes',
-      'get_connected_nodes',
-      'get_upstream_nodes',
-      'get_downstream_nodes',
-    ].includes(name),
+function readableIds(canvas: PanelInput['canvas'], grant: AssistantGrant | undefined) {
+  if (!grant) return []
+  const { allowedNodeIds, allowedTools } = grant
+  if (
+    mediaGrant(allowedTools) ||
+    allowedTools.some((name) =>
+      [
+        'get_node',
+        'get_canvas_summary',
+        'query_canvas_nodes',
+        'get_selected_nodes',
+        'get_connected_nodes',
+        'get_upstream_nodes',
+        'get_downstream_nodes',
+      ].includes(name),
+    )
+  )
+    return allowedNodeIds
+  if (!allowedTools.some((name) => name === 'get_generation_task' || name === 'get_media_task_status'))
+    return []
+  const allowed = new Set(allowedNodeIds)
+  return (
+    canvas?.document.nodes
+      .filter((node) => allowed.has(node.id) && ['image', 'panorama', 'video', 'audio'].includes(node.type))
+      .map((node) => node.id) ?? []
   )
 }
 export function useRunPanelState(props: PanelInput) {
+  const canvasId = props.canvas?.id ?? ''
   const text = useTextCapabilities(props.workspaceId)
 
   const [selectedGrantId, selectGrant] = useState('')
-  const storageKey = 'ica-choice:' + props.workspaceId + ':' + props.canvasId
+  const storageKey = 'ica-choice:' + props.workspaceId + ':' + canvasId
   const loaded = useRef('')
   const { capabilities, setProfileKey } = text
   function setSelectedGrantId(id: string) {
@@ -299,14 +312,14 @@ export function useRunPanelState(props: PanelInput) {
     } else sessionStorage.removeItem(storageKey)
   }
   const activeGrants = props.grants.filter(
-    (grant) => grant.canvasId === props.canvasId && grant.status === 'active',
+    (grant) => grant.canvasId === canvasId && grant.status === 'active',
   )
 
   useEffect(() => {
-    if (!capabilities.length || !props.canvasId) return
+    if (!capabilities.length || !canvasId) return
     if (loaded.current !== storageKey) {
       const id = sessionStorage.getItem(storageKey) ?? ''
-      if (id && !props.grants.some((g) => g.canvasId === props.canvasId)) return
+      if (id && !props.grants.some((g) => g.canvasId === canvasId)) return
       loaded.current = storageKey
       const model = sessionStorage.getItem(storageKey + ':' + id)
       if (model && capabilities.some((c) => c.profileKey === model)) setProfileKey(model)
@@ -314,12 +327,12 @@ export function useRunPanelState(props: PanelInput) {
     }
     selectGrant((previous) =>
       props.grants.some(
-        (grant) => grant.canvasId === props.canvasId && grant.id === previous && grant.status === 'active',
+        (grant) => grant.canvasId === canvasId && grant.id === previous && grant.status === 'active',
       )
         ? previous
         : '',
     )
-  }, [props.grants, props.canvasId, storageKey, capabilities, setProfileKey])
+  }, [props.grants, canvasId, storageKey, capabilities, setProfileKey])
 
   const profile = text.capabilities.find((item) => item.profileKey === text.profileKey)
   const grant = activeGrants.find((item) => item.id === selectedGrantId)
@@ -336,6 +349,6 @@ export function useRunPanelState(props: PanelInput) {
     activeGrants,
     selectedGrantId: grant?.id ?? '',
     setSelectedGrantId,
-    readable: media || canReference(grant) ? (grant?.allowedNodeIds ?? []) : [],
+    readable: readableIds(props.canvas, grant),
   }
 }

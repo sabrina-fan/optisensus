@@ -34,34 +34,42 @@ function definition(
   }
 }
 const generationRequired = ['prompt', 'sourceNodeIds']
+const editImageProperties = {
+  ...generationProperties.image,
+  sourceNodeIds: {
+    ...generationProperties.image.sourceNodeIds,
+    description:
+      '按本次实际直接来源的引用顺序传入；至少包含一张已授权且可用的图片，图片按数组顺序编号为图片1、图片2；文本可作语境但不占媒体编号',
+  },
+}
 export const mediaDefinitions = [
   definition(
     'generate_image',
-    '创建图片。prompt 使用完整定稿，来源按引用顺序传入，独立生成使用空数组',
+    '创建图片节点与来源连线的提案；prompt 使用完整定稿，count 是本次目标总张数；sourceNodeIds 按引用顺序传入，文本不占媒体编号，独立生成必须传空数组 []。单笔上限更低时只有用户明确逐张计费才可拆分',
     generationProperties.image,
     generationRequired,
   ),
   definition(
     'edit_image',
-    '编辑图片。至少引用一张已授权图片，按来源顺序传入编辑依据',
-    generationProperties.image,
+    '创建图片编辑提案；至少引用一张已授权图片作编辑依据，sourceNodeIds 按引用顺序传入；count 是目标总张数，单笔上限更低时只有用户明确逐张计费才可拆分',
+    editImageProperties,
     generationRequired,
   ),
   definition(
     'generate_video',
-    '按完整定稿生成一条视频。引用保序，只有用户明确要求时才填写声音和时长',
+    '按完整定稿创建一条视频节点与来源连线的提案；sourceNodeIds 按引用顺序传入，文本不占编号，图片与视频和音频分别编号，独立生成必须传空数组 []',
     generationProperties.video,
     generationRequired,
   ),
   definition(
     'generate_audio',
-    '生成旁白。prompt 只含朗读正文，演绎说明放 instructions，独立生成使用空数组',
+    '创建独立音频或朗读节点与来源连线的提案；prompt 只放实际朗读正文，演绎说明放 instructions；sourceNodeIds 当前只接受文本作者来源，独立生成使用空数组 []；不支持声音克隆或音频参考',
     generationProperties.audio,
     generationRequired,
   ),
   definition(
     'analyze_video',
-    '按问题分析已授权视频画面。起止毫秒须成对，普通每秒采样，最多32秒，detailed 精细每半秒采样，最多16秒。长片请指定区间',
+    '当用户确实需要看懂、核实或拆解视频画面时分析已授权视频；只把视频作为生成参考时不要调用。起止毫秒须成对，普通每秒采样最多32秒，detailed 精细每半秒采样最多16秒；长片请指定区间',
     videoProperties,
     ['nodeId', 'question'],
   ),

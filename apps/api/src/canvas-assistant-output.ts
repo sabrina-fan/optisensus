@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { ToolMode } from './canvas-assistant/tool-mode.js'
 import { isJsonValue } from './mp-005-contract.js'
-import type { CanvasNode } from './canvas/index.js'
 import type { AssistantToolCall } from './canvas-assistant/index.js'
 
 export type ParsedOutput = { text: string; toolCalls: AssistantToolCall[] }
@@ -52,12 +51,7 @@ function actionCall(item: unknown, id: string) {
   return parseToolCall({ id, ...fields, name: tool ?? name })
 }
 
-function decodeStep(
-  output: unknown,
-  step: number,
-  hasTools: boolean,
-  nodes: CanvasNode[],
-): ParsedOutput | undefined {
+function decodeStep(output: unknown, step: number, hasTools: boolean): ParsedOutput | undefined {
   const native = parseInvocationOutput(output)
   if (!native || native.toolCalls.length || !hasTools) return native
   const text = native.text.trim()
@@ -70,31 +64,10 @@ function decodeStep(
     return /"actions"\s*:/u.test(text) ? undefined : native
   }
   if (!isRecord(payload) || !Object.hasOwn(payload, 'actions')) return native
-  return parseActions(payload, step, nodes)
+  return parseActions(payload, step)
 }
 
-// 旧 API 由画布放置文本，未提供坐标时只以可读节点为参照。
-function textPlacement(nodes: CanvasNode[]) {
-  let rightmost: CanvasNode | undefined
-  for (const node of nodes) {
-    if (node.metadata.groupId || ['group', 'config', 'director'].includes(node.type)) continue
-    if (!rightmost || node.position.x + node.width > rightmost.position.x + rightmost.width) rightmost = node
-  }
-  let x = rightmost ? rightmost.position.x + rightmost.width + 96 : 0
-  const y = rightmost?.position.y ?? 0
-  return (call: AssistantToolCall) => {
-    if (call.name !== 'create_text_node' || Object.hasOwn(call.arguments, 'position')) return call
-    const position = { x, y }
-    x += (typeof call.arguments.width === 'number' ? call.arguments.width : 340) + 96
-    return { ...call, arguments: { ...call.arguments, position } }
-  }
-}
-
-function parseActions(
-  payload: Record<string, unknown>,
-  step: number,
-  nodes: CanvasNode[],
-): ParsedOutput | undefined {
+function parseActions(payload: Record<string, unknown>, step: number): ParsedOutput | undefined {
   if (Object.keys(payload).some((key) => key !== 'actions' && key !== 'reply')) return undefined
   if (!Array.isArray(payload.actions) || payload.actions.length > 12) return undefined
   const text = payload.reply ?? ''
@@ -105,7 +78,7 @@ function parseActions(
     if (!call) return undefined
     toolCalls.push(call)
   }
-  return { text: text.trim(), toolCalls: toolCalls.map(textPlacement(nodes)) }
+  return { text: text.trim(), toolCalls }
 }
 
 function validCompatibilityActions(value: Record<string, unknown>) {
@@ -130,7 +103,7 @@ function compatibilityMessage(output: unknown) {
   return { parsed, text, output }
 }
 
-function compatibilityStep(output: unknown, step: number, nodes: CanvasNode[], mode: ToolMode) {
+function compatibilityStep(output: unknown, step: number, mode: ToolMode) {
   const message = compatibilityMessage(output)
   if (!message) return undefined
   const { parsed, text } = message
@@ -145,18 +118,17 @@ function compatibilityStep(output: unknown, step: number, nodes: CanvasNode[], m
   }
   if (!isRecord(value) || !Object.hasOwn(value, 'actions')) return plain
   if (structured && !isDeepStrictEqual(value, message.output.structured)) return undefined
-  return validCompatibilityActions(value) ? parseActions(value, step, nodes) : undefined
+  return validCompatibilityActions(value) ? parseActions(value, step) : undefined
 }
 
 export function parseAssistantStep(
   output: unknown,
   step: number,
   hasTools: boolean,
-  nodes: CanvasNode[],
   mode: ToolMode = 'native',
 ) {
-  if (mode !== 'native' && hasTools) return compatibilityStep(output, step, nodes, mode)
-  const parsed = decodeStep(output, step, hasTools, nodes)
+  if (mode !== 'native' && hasTools) return compatibilityStep(output, step, mode)
+  const parsed = decodeStep(output, step, hasTools)
   if (!parsed) return undefined
   const ids = new Set(parsed.toolCalls.map((call) => call.id))
   return ids.size === parsed.toolCalls.length ? parsed : undefined

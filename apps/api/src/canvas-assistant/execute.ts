@@ -9,7 +9,7 @@ import {
   pushOperation,
   contextError,
 } from './graph-context.js'
-import { writeGraphNode, readGraphNodes } from './graph-actions.js'
+import { writeGraphNode, readGraphNodes, textPlacement, textConnections } from './graph-actions.js'
 import { randomUUID } from 'node:crypto'
 import { deleteCanvasNodes, type CanvasDocument, type CanvasNode } from '../canvas/index.ts'
 import {
@@ -87,6 +87,8 @@ function getNode(context: Batch, raw: unknown): ArgsRecord {
 
 function writeTextNode(context: Batch, call: AssistantToolCall, args: CreateTextArgs): void {
   const id = `text-${randomUUID()}`
+  const { sources, edges } = textConnections(context, args.sourceNodeIds, id)
+  const { width = 340, height = 240 } = args
   if (args.nodeId !== undefined) {
     const alias = args.nodeId
     if (context.document.nodes.some((node) => node.id === alias)) requireAllowed(context, alias)
@@ -99,22 +101,30 @@ function writeTextNode(context: Batch, call: AssistantToolCall, args: CreateText
     id,
     type: 'text',
     title: args.title,
-    position: args.position,
-    width: args.width ?? 340,
-    height: args.height ?? 240,
+    position: args.position ?? textPlacement(allowedNodes(context), sources, width, height),
+    width,
+    height,
     ports: [
       { id: 'in', direction: 'input', mediaType: 'text' },
       { id: 'out', direction: 'output', mediaType: 'text' },
     ],
-    metadata: { content: args.content, status: 'success', fontSize: 14 },
+    metadata: { content: args.content, prompt: args.content, status: 'success', fontSize: 14 },
   }
-  context.document = parseGuard({ ...context.document, nodes: [...context.document.nodes, node] })
+  context.document = parseGuard({
+    ...context.document,
+    nodes: [...context.document.nodes, node],
+    edges: [...context.document.edges, ...edges],
+  })
   context.allowedNodeIds.add(id)
   pushOperation(
     context,
     call,
-    { targetIds: [id], summary: `创建文本节点「${args.title.slice(0, 40)}」` },
-    { proposed: true, nodeId: id, title: args.title },
+    {
+      targetIds: [id, ...sources.map((source) => source.id)],
+      summary:
+        `创建文本节点「${args.title.slice(0, 40)}」` + (edges.length ? `，来源连线 ${edges.length} 条` : ''),
+    },
+    { proposed: true, nodeId: id, title: args.title, connectionIds: edges.map((edge) => edge.id) },
   )
 }
 
@@ -127,6 +137,12 @@ function updateTextNode(context: Batch, call: AssistantToolCall, args: UpdateTex
     metadata: {
       ...node.metadata,
       ...(args.content === undefined ? {} : { content: args.content }),
+      // 只同步随正文创建的副本，独立填写的提示词不随改稿覆盖。
+      ...(args.content !== undefined &&
+      typeof node.metadata.prompt === 'string' &&
+      node.metadata.prompt === node.metadata.content
+        ? { prompt: args.content }
+        : {}),
     },
   }
   const nodes = context.document.nodes.map((item) => (item.id === node.id ? next : item))

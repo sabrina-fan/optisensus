@@ -8,7 +8,8 @@ export type CreateTextArgs = {
   nodeId?: string
   title: string
   content: string
-  position: PositionArg
+  position?: PositionArg
+  sourceNodeIds: string[]
   width?: number
   height?: number
 }
@@ -97,7 +98,12 @@ function optionalPosition(record: RecordValue): PositionArg | undefined {
 }
 
 export function parseCreateTextArgs(value: unknown): CreateTextArgs {
-  const record = onlyKeys(value, ['title', 'content', 'position'], ['width', 'height', 'nodeId'])
+  const record = onlyKeys(
+    value,
+    ['title', 'content'],
+    ['width', 'height', 'nodeId', 'position', 'sourceNodeIds'],
+  )
+  const position = optionalPosition(record)
   const nodeId = optionalIdentifier(record, 'nodeId', '临时节点 ID')
   const width = optionalSize(record, 'width')
   const height = optionalSize(record, 'height')
@@ -105,7 +111,8 @@ export function parseCreateTextArgs(value: unknown): CreateTextArgs {
     ...(nodeId === undefined ? {} : { nodeId }),
     title: boundedString(record.title, '标题', 1, 200),
     content: boundedString(record.content, '正文', 0, 8000),
-    position: positionArg(record.position),
+    ...(position ? { position } : {}),
+    sourceNodeIds: textSources(record.sourceNodeIds),
     ...(width === undefined ? {} : { width }),
     ...(height === undefined ? {} : { height }),
   }
@@ -229,11 +236,13 @@ export function parseGroupArgs(value: unknown) {
   return { nodeIds, title: optionalTitle(record) ?? '组' }
 }
 
+function textSources(raw: unknown) {
+  return raw === undefined || (Array.isArray(raw) && !raw.length) ? [] : nodeIdList(raw, maxContextNodes)
+}
+
 export function parsePrimaryScriptArgs(value: unknown) {
   const record = onlyKeys(value, ['title', 'content', 'projectTitle'], ['sourceNodeIds'])
-  const raw = record.sourceNodeIds
-  const sourceNodeIds =
-    raw === undefined || (Array.isArray(raw) && !raw.length) ? [] : nodeIdList(raw, maxContextNodes)
+  const sourceNodeIds = textSources(record.sourceNodeIds)
   return {
     title: boundedString(record.title, '标题', 1, 200),
     content: boundedString(record.content, '剧本正文', 1, 20000),

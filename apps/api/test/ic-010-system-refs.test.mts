@@ -47,6 +47,14 @@ test('IC-010 管理员配置，成员仅看技能选项，附件只在主动选�
     assert.equal(input.includes('read_skill_file'), selected)
     assert.equal(input.includes('beats.md'), selected)
     assert.doesNotMatch(input, /SYNTH-ATTACHMENT/)
+    const sent = harness.simulator.requests.at(-1)?.body as {
+      input: { messages: { role: string; content: string }[] }
+    }
+    const system = sent.input.messages.find((message) => message.role === 'system')?.content ?? ''
+    assert.equal(system.includes('【画布创作 Agent 公共执行手册】'), true)
+    assert.equal(system.includes('【总创作流程 Skill'), !selected)
+    assert.equal(system.includes('【剧情与剧本 Skill'), !selected)
+    if (selected) assert.match(system, /本轮所选系统技能/u)
   }
   assert.equal((await harness.api(await next(), path)).text.includes('outline'), false)
 })

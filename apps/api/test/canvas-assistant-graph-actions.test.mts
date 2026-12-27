@@ -1,3 +1,4 @@
+import { registerTextTests } from './support/canvas-assistant-text.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { registerTitleTests } from './support/canvas-assistant-title.mts'
 import assert from 'node:assert/strict'
@@ -395,3 +396,4 @@ test('IC-010 全部 120 个授权普通节点可建默认组，成员保持原�
   assert.deepEqual(nodeIds(opened.document.nodes.slice(0, -1)), members)
 })
 registerTitleTests({ h, sc, setup, write })
+registerTextTests({ h, sc, setup, write, model })
