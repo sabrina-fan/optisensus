@@ -12,7 +12,7 @@
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
 
-**开发进度**　118 张执行票中，103 张 `done`，13 张 `in-progress`，2 张 `ready-for-human`（CY-DATA、QA-FINAL）。进行中包括 UI-003～006、IC-DATA、MP-DEPTH、MP-VAD、ENG-COS、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 和 QA-PARITY。UI-002 确认稿为 `598d2f2a`，正式页面的功能与视觉分别验收。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎；QA-SHARED 的 macOS/Windows 无独显设备矩阵已在当前产品代码复验通过，仍等待 QA-JM 签收前置及真实接口条件。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
+**开发进度**　118 张执行票中，107 张 `done`，9 张 `in-progress`，2 张 `ready-for-human`（CY-DATA、QA-FINAL）。进行中包括 IC-DATA、MP-DEPTH、MP-VAD、ENG-COS、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 和 QA-PARITY。UI-003～006 已 `done`，正式页面的功能与视觉分别验收。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎；QA-SHARED 的 macOS/Windows 无独显设备矩阵已在当前产品代码复验通过，仍等待 QA-JM 签收前置及真实接口条件。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
 
 **原包数据决定**　以三份原始安装包为本次导入范围，教程跟练包另列。先由 [DATA-001](../.scratch/delivery/issues/DATA-001.md) 核定归属，再并行处理[无限画布](../.scratch/delivery/issues/IC-DATA.md)、[CY·Studio](../.scratch/delivery/issues/CY-DATA.md)、[即梦](../.scratch/delivery/issues/JM-DATA.md)，由 QA-FINAL 签收。随包业务信息默认供所有已开通对应工作台的员工使用，包括工程、文案、模板和成片。仅明确的个人素材归原使用者，混合工程先去除私人内容，存疑或缺授权的部分暂不发布。新建个人副本和后续作品权限不变。复用已有历史工程导入和模板版本能力。
 
@@ -263,7 +263,7 @@
 - [ ] 【平台新增】MP-005 统一模型网关。工作台、Worker、Agent 和语音服务的外部模型调用统一经过网关，禁止在调用方写死模型 ID 或直接调用供应商 SDK。模型目录按调用方、环境和租户共享，调用记录、媒体和用量按命名空间隔离，核对请求号、限流、查单和计量。当前主线注册 `mock`、`http`、`bailian`、`speech-analysis`、`seedance`、`happywan`、`volcengine-agent-plan`。视频档案分开管理，禁止失败后自动换供应商重投。
 - [ ] 【平台新增】MP-005-C 共享模型目录与作用域隔离。模型凭据、档案及版本按 `(clientId, environment, tenantId)` 共享，共享目录写入口仅限独立平台管理员。`model_invocations`、幂等键、输入输出、媒体、资产与用量继续按 `ownerNamespace` 隔离。业务身份不能获得 `model.admin`，冲突迁移显式阻断，不合并或改写历史记录。
 - [ ] 【平台新增】用模拟供应商从页面把默认模型 A 改为 B，发布后新任务使用 B，在途任务仍按 A 查单，回滚后新任务恢复 A。核对配置版本、操作审计和用量，验证非法参数、停用、缺少权限时拒绝调用，无自动换模和重复扣费。
-- [ ] 【平台新增】MP-006 语音处理。按实际共用模式分别验收。验证 Linux 下内置 OpenCC 繁简统一、统一 TTS 适配器（替代 Windows PowerShell 语音包）、CY 逐词字幕与即梦语速、静音、台词复核分别符合各自流程与数据契约。当前 MP-006 0.5.0 提供文件转写、语音分析、语音合成与实时转写（WebSocket）契约，并透出关联模型调用的统一 `usageId`；百炼 TTS/文件转写/OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用，业务侧尚未接实时转写；本轮存储使用本地 COS 模拟器，真实 COS 联调另记。视频生成另见 MP-011。
+- [ ] 【平台新增】MP-006 语音处理。按实际共用模式分别验收。验证 Linux 下内置 OpenCC 繁简统一、统一 TTS 适配器（替代 Windows PowerShell 语音包）、CY 逐词字幕与即梦语速、静音、台词复核分别符合各自流程与数据契约。当前 MP-006 0.5.1 提供文件转写、语音分析、语音合成与实时转写（WebSocket）契约，并透出关联模型调用的统一 `usageId`；0.5.1 请求兼容 0.5.0 与 0.4.0，锁版合成和原请求查单支持 `model.expectedModel`。百炼 TTS/文件转写/OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用，业务侧尚未接实时转写；本轮存储使用本地 COS 模拟器，真实 COS 联调另记。视频生成另见 MP-011。
 
 - [ ] 【即梦自动生成工作台】JM-004 验证云端标点不改写原词且能对应时间戳。JM-013 以固定回执验证漏词、静音标记与复核流程，记录无法等价的字段。
 - [ ] 【无限画布】IC-014、IC-015 核对人声区间与旁白 TTS 的请求参数，以固定回执验证短人声、背景音乐、音色授权与时长处理。
