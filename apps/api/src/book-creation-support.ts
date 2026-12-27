@@ -3,6 +3,7 @@ import { CREATION_MODES, MAX_CREATION_STYLES } from './books/creation-styles.js'
 import { creationSourceOf } from './books/creation-follow.js'
 import type {
   CreationPlan,
+  CreationRequest,
   CreationRunRecord,
   CreationSourceSnapshot,
   CreationStyleUse,
@@ -222,22 +223,41 @@ export function freeModelSnapshot(view: ModelCapabilityView): FreeModelView {
   }
 }
 
-export function historyOfRuns(runs: readonly CreationRunRecord[]): CreationStyleUse[] {
-  const uses: CreationStyleUse[] = []
-  for (const run of runs) {
-    if (run.status !== 'completed' || run.mode === 'free') continue
-    if (run.styleId === null || run.styleId.length === 0) continue
-    uses.push({ styleId: run.styleId })
+// 同一版草稿重放一键随机时，仅排除这版已导出的同请求结果。候选仍取当前授权目录。
+function randomReplays(request: CreationRequest, draft: StudioDraft) {
+  const ids = new Set<string>()
+  if (request.mode !== 'random' || request.batchId !== undefined) return ids
+  for (const film of draft.exports) {
+    if (film.revision !== draft.revision || film.creation?.mode !== 'random') continue
+    if (film.creation.batchId == null) ids.add(film.creation.runId)
   }
-  return uses
+  return ids
 }
 
-export function batchUsedOfRuns(runs: readonly CreationRunRecord[], batchId: string | undefined): string[] {
-  if (batchId === undefined) return []
-  return runs
-    .filter(
-      (run) =>
-        run.status === 'completed' && run.mode !== 'free' && run.batchId === batchId && run.styleId !== null,
-    )
-    .map((run) => run.styleId as string)
+function completedStyle(run: CreationRunRecord): CreationStyleUse | undefined {
+  if (run.status !== 'completed' || run.mode === 'free' || !run.styleId?.trim()) return undefined
+  const name = run.plan.layoutName
+  const use: CreationStyleUse = { styleId: run.styleId }
+  if (typeof name === 'string' && name.trim()) use.layoutName = name.trim()
+  return use
+}
+
+// listRuns 已按新到旧排列。当前批次独立计数，不能再占同书的近期历史。
+export function historyOfRuns(
+  runs: readonly CreationRunRecord[],
+  request: CreationRequest,
+  draft: StudioDraft,
+) {
+  const replays = randomReplays(request, draft)
+  const history: CreationStyleUse[] = []
+  const batchUsed: CreationStyleUse[] = []
+  for (const run of runs) {
+    const use = completedStyle(run)
+    if (!use) continue
+    if (run.batchId === null && run.draftId === draft.id && run.mode === 'random' && replays.has(run.id))
+      continue
+    if (run.batchId === request.batchId) batchUsed.push(use)
+    else history.push(use)
+  }
+  return { history, batchUsed }
 }
