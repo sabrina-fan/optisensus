@@ -36,3 +36,4 @@ export {
   type ResolvedTheme,
   type ThemePreference,
 } from './theme.ts'
+export { ResizablePanel, type ResizablePanelProps } from './ResizablePanel.tsx'

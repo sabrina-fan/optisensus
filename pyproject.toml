@@ -57,6 +57,7 @@ type = "acyclic_siblings"
 ancestors = ["docs", "tools"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tools", "docs"]
 norecursedirs = [".hypothesis", "node_modules", "references", ".cache", ".venv"]
 cache_dir = ".cache/pytest"
