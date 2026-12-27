@@ -56,6 +56,11 @@
   color: var(--os-color-text-muted);
 }
 
+.select {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .select,
 .input,
 .numberInput,
