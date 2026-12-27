@@ -41,6 +41,15 @@ test('OpenCC 在 Linux 同样统一繁简，并保留异体字映射且不等价
   assert.deepEqual(assessment.missed_words, [])
 })
 
+test('OpenCC 复核归一化与中台 MP-006 使用同一 tw2s 语义', () => {
+  assert.equal(
+    normalizeReviewText('祢祇要覆查、覆議，別把影片的字幕覆蓋。'),
+    '你只要复查复议别把影片的字幕覆盖',
+  )
+  assert.equal(normalizeReviewText('「ＡＢＣ １２３，妳為甚麼要覆核壹次？」🎙️'), 'abc123你为什么要复核一次')
+  assert.equal(normalizeReviewText('覆寫、傾覆、回覆、答覆、反覆'), '覆写倾覆回复答复反复')
+})
+
 test('漏四字但无长停顿：覆盖率与结尾复核并标记漏词', () => {
   const result = assessSpeech(LINE, '今天天气很好我们一起去', 3.2, [])
   assert.equal(result.status, 'review')
