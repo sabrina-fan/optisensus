@@ -51,6 +51,16 @@ export const mediaTools = [
     effect: '在沙箱读取视频参数或检测画面切换，不修改画布。',
   },
   {
+    name: 'hypit_media_cut',
+    label: '剪取视频片段',
+    effect: '按音视频最早起点剪取 MP4，结束时刻不包含在片段内。',
+  },
+  {
+    name: 'hypit_media_tiles',
+    label: '生成视频宫格',
+    effect: '从首个视频画面起计时，按顺序取帧并分页生成 JPEG。',
+  },
+  {
     name: 'hypit_build_svml',
     label: '校验 SVML 工程',
     effect: '只检查声明式文件和绑定的图片，不运行脚本或渲染。',
@@ -74,3 +84,5 @@ export const mediaTools = [
 ]
 export const mediaTool = (name: string) => mediaTools.find((t) => t.name === name)
 export const mediaGrant = (names: readonly string[]) => names.some((name) => !!mediaTool(name))
+
+export const hypitPermission = (name: string) => name === 'hypit_media_cut' || name === 'hypit_media_tiles'

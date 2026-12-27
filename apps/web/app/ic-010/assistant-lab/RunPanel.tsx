@@ -5,8 +5,7 @@ import { TurnScopeFields } from './TurnScopeFields.tsx'
 import { DialogTranscript } from './DialogControls.tsx'
 import { ReferenceFields } from './ReferenceFields.tsx'
 import { useMediaChat } from './use-media-chat.ts'
-import { MediaApproval } from './MediaApproval.tsx'
-import { MediaResult } from './MediaResult.tsx'
+import { MediaTurns } from './MediaTurns.tsx'
 import { mediaTool } from './media-tools.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
@@ -199,6 +198,8 @@ export function RunPanel(props: Props) {
     return (
       <MediaConversation
         key={JSON.stringify([
+          props.workspaceId,
+          state.media.revision,
           canvas.id,
           canvas.version,
           state.media.id,
@@ -352,7 +353,8 @@ function MediaConversation(
 ) {
   const { canvas, settings, workspaceId, canWrite } = props
   const chat = useMediaChat({ ...props, canvasId: canvas.id, grantId: settings.selectedGrantId })
-  const turns = chat.history?.turns ?? []
+  const grant = settings.media
+  if (!grant) return null
   return (
     <section className={styles.panel} data-testid="assistant-run-panel">
       <h2 className={styles.panelTitle}>3. 画布助手 · 媒体对话</h2>
@@ -367,24 +369,14 @@ function MediaConversation(
         onMessageChange={chat.setMessage}
         onRun={chat.run}
       >
-        {turns.map((turn, i) => (
-          <div key={i}>
-            <strong>
-              第 {i + 1} 轮 · {turn.question}
-            </strong>
-            <MediaResult turn={turn} current={i === turns.length - 1} />
-          </div>
-        ))}
-        {chat.pending ? (
-          <MediaApproval
-            key={chat.cursor?.key}
-            workspaceId={workspaceId}
-            canvas={canvas}
-            state={chat}
-            allowed={settings.readable}
-            canWrite={canWrite}
-          />
-        ) : null}
+        <MediaTurns
+          chat={chat}
+          workspaceId={workspaceId}
+          canvas={canvas}
+          grant={grant}
+          canWrite={canWrite}
+          profileKey={props.profile.profileKey}
+        />
         {chat.error ? (
           <p role="alert" className={styles.status}>
             {chat.error}

@@ -1,3 +1,5 @@
+import { mediaFileResponse } from './hypit-media-proxy.ts'
+import { validPageRequest } from './hypit-media.ts'
 import { resolveBusinessApiBase } from './api-base.ts'
 import { isCanvasDeriveInput } from './canvas-archive-client.ts'
 import { proxyCanvasPreview } from './canvas-archive-preview.ts'
@@ -66,7 +68,8 @@ function validAssistantList(decoded: readonly string[]): boolean {
 }
 
 function validAssistantChange(decoded: readonly string[]): boolean {
-  if (decoded[4] === 'media') return ['confirm', 'reject', 'history'].includes(decoded[5] ?? '')
+  if (decoded[4] === 'media')
+    return ['confirm', 'reject', 'history', 'result', 'file'].includes(decoded[5] ?? '')
   return decoded[4] === 'changes' && decoded[5] !== undefined
 }
 
@@ -293,6 +296,12 @@ function validDerivation(request: Request, url: URL, body: ArrayBuffer | undefin
   }
 }
 
+function resultPage(segments: readonly string[]) {
+  return (
+    segments[3] === 'assistant' && segments[4] === 'media' && ['file', 'result'].includes(segments[5] ?? '')
+  )
+}
+
 function isPreview(segments: readonly string[]) {
   return segments[3] === 'media' && segments[4] === 'preview'
 }
@@ -372,6 +381,7 @@ async function upstreamResponse(
     await upstream.body?.cancel().catch(() => undefined)
     return upstreamUnavailable()
   }
+  if (resultPage(segments)) return resultResponse(upstream, segments[5])
   if (isArchiveExport(method, segments) && upstream.ok) return archiveResponse(upstream)
   const contentType = upstream.headers.get('content-type')?.toLowerCase() ?? ''
   if (upstream.ok && contentType.startsWith('application/zip')) return archiveResponse(upstream)
@@ -390,6 +400,8 @@ export async function proxyCanvasArchiveToBusinessApi(request: Request): Promise
   }
   const bodyResult = await readRequestBody(request, method)
   if (!bodyResult.ok) return bodyResult.response
+  if (resultPage(guard.segments) && !validPageRequest(request, bodyResult.body))
+    return jsonError(400, 'INVALID_INPUT', '媒体查询参数无效')
   if (isDerive(guard.segments) && !validDerivation(request, url, bodyResult.body)) {
     return jsonError(400, safeCode('INVALID_DERIVATION'), '媒体派生参数无效')
   }
@@ -403,4 +415,7 @@ export async function proxyCanvasArchiveToBusinessApi(request: Request): Promise
   })
   if (upstream === undefined) return upstreamUnavailable()
   return upstreamResponse(upstream, method, guard.segments)
+}
+function resultResponse(upstream: Response, action: string | undefined) {
+  return action === 'file' && upstream.ok ? mediaFileResponse(upstream) : jsonResponse(upstream)
 }

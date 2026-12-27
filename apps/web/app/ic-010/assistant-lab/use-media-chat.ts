@@ -200,7 +200,11 @@ function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pendi
     remember(pointer)
     const response = await mediaCommand(workspaceId, canvasId, decision.action, decision.body)
     if (!response.ok) {
-      setError(response.error.message)
+      setError(
+        response.error.status === 503
+          ? '当前执行、许可或核价服务不可用，请稍后核对原单。'
+          : response.error.message,
+      )
       if (
         ([400, 403, 404, 412].includes(response.error.status) ||
           response.error.code === 'ASSISTANT_CHANGE_STALE') &&
@@ -223,6 +227,8 @@ function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pendi
 
 function pendingMessage(value: unknown) {
   const result = asRecord(value)
+  if (result?.action === 'tiles' || result?.action === 'cut')
+    return '原单处理中，已完成 ' + String(result.completedJobs) + ' / ' + String(result.maxJobs) + ' 笔作业。'
   if (!Array.isArray(result?.orders)) return '操作已受理，等待处理完成。'
   const index = result.orders.length
   return '成功 ' + (index - 1) + ' 张，第 ' + index + ' 笔待核对。未确认成功前不会继续提交。'
