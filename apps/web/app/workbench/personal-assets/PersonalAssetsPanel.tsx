@@ -183,7 +183,7 @@ export function PersonalAssetsPanel({
         canWrite={canWrite}
         filtered={filtered}
         inserting={inserting}
-        onInsert={canWrite ? insertEntry : undefined}
+        onInsert={canWrite && onInsert ? insertEntry : undefined}
       />
     </section>
   )
