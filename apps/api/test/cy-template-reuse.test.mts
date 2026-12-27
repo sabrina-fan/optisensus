@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import { RUNTIME_ENV_KEYS } from '@optisensus/database'
 import { bundleFixture, bundleItem } from './support/bundle-fixtures.mts'
 import { startBookStudioApiHarness, type BookStudioApiHarness } from './support/book-studio-http-setup.mts'
+import { acceptInvitation, createActiveAccount, inviteMember } from './support/permissions-http-flow.mts'
 import { flowAdminRequest } from './support/platform-admin-http.mts'
 import { createNamedProject, createSyntheticGroup } from './support/projects-http-flow.mts'
 import {
@@ -28,6 +30,47 @@ import { connectTemplateStore } from '../src/template-store.ts'
 import { parseTemplateSnapshot } from '../src/templates/snapshot.ts'
 
 const kind = 'editing-style'
+
+async function publishRelease(ctx: Context, release: string, target: string | null = null) {
+  const preview = await flowAdminRequest(ctx, '/v1/admin/bundles/preflight', {
+    method: 'POST',
+    body: { release },
+  })
+  assert.equal(preview.status, 200)
+  const { digest, targetUserId } = preview.body as { digest: string; targetUserId: string | null }
+  assert.equal(targetUserId, target)
+  if (target) assert.equal((preview.body as { counts: { personal: number } }).counts.personal, 1)
+  const result = await flowAdminRequest(ctx, '/v1/admin/bundles/publish', {
+    method: 'POST',
+    body: { release, digest, targetUserId },
+  })
+  assert.equal(result.status, 201)
+  return () =>
+    flowAdminRequest(ctx, '/v1/admin/bundles/' + release + '/withdraw', { method: 'POST', body: {} })
+}
+
+async function replaceRelease(ctx: Context, root: ReturnType<typeof bundleFixture>) {
+  const synthetic = await createActiveAccount(ctx, 'synthetic@example.test', '合成样例')
+  const privateItem = bundleItem('OPUS-SYNTHETIC', [], 'personal')
+  const release = async (version: number) => {
+    const item = bundleItem('OPUS-REPLACED')
+    const style = { library: 'opus', kind: 'style', family: '漫画', note: '合成说明' + version }
+    const payload = { ...style, attachments: { source: item.sources } }
+    const entries = [{ ...item, kind: 'cy-style', payload }]
+    const target = version === 3 ? synthetic.userId : undefined
+    if (target)
+      entries.push({
+        ...privateItem,
+        kind: 'cy-style',
+        payload: { ...payload, attachments: { source: privateItem.sources } },
+      })
+    await publishRelease(ctx, root.release(entries, version, target, 'cy'), target)
+    return { entryId: null, name: item.title, ...style }
+  }
+  const replaced = await release(2)
+  const active = await release(3)
+  return { replaced, personal: { ...active, name: privateItem.title } }
+}
 
 async function publish(
   ctx: Context,
@@ -65,19 +108,14 @@ async function publish(
     undefined,
     'cy',
   )
-  const post = (action: string, body: Record<string, unknown>) =>
-    flowAdminRequest(ctx, '/v1/admin/bundles/' + action, { method: 'POST', body })
-  const preview = await post('preflight', { release })
-  assert.equal(preview.status, 200)
-  const { digest, targetUserId } = preview.body as { digest: string; targetUserId: null }
-  assert.equal((await post('publish', { release, digest, targetUserId })).status, 201)
+  const withdraw = await publishRelease(ctx, release)
   const cookie = group.account.cookie
   const list = await ctx.client.request(galleryPath(group).replace(/gallery$/u, 'bundles'), { cookie })
   const { items } = list.body as { items: { id: string; key: string }[] }
   const bound = await createTemplate(ctx, group, { bundleId: items.find((i) => i.key === other.key)!.id })
   const owner = await createSyntheticGroup(ctx, 'origin', 'cy')
   const old = await createTemplate(ctx, owner, { bundleId: items.find((i) => i.key === item.key)!.id })
-  return { earlier, bound, old, withdraw: () => post(release + '/withdraw', {}) }
+  return { earlier, bound, old, withdraw }
 }
 
 async function editBound(
@@ -173,6 +211,29 @@ function requests(ctx: Context, scene: Scene) {
   return { path, write, task, update }
 }
 
+async function checkReader(ctx: Context, { group, local, old, independent }: Scene) {
+  const viewer = await createActiveAccount(ctx, 'reader@example.test', '合成只读')
+  const invitation = await inviteMember(ctx, group.account.cookie, group.workspaceId, viewer.email, 'viewer')
+  await acceptInvitation(ctx, viewer.cookie, invitation)
+  const reader = { ...group, account: viewer }
+  assert.deepEqual(await readTemplateOk(ctx, reader, old.templateId), old)
+  assert.deepEqual(await readTemplateOk(ctx, reader, local.templateId, { purpose: 'new-run' }), local)
+  const path = galleryPath(reader)
+  const cookie = viewer.cookie
+  const list = await ctx.client.request(path.replace(/gallery$/u, 'bundles'), { cookie })
+  assert.equal(list.status, 200)
+  assert.deepEqual(
+    (list.body as { items: { key: string; version: number }[] }).items.map((i) => [i.key, i.version]),
+    [['OPUS-REPLACED', 3]],
+  )
+  const attempt = await ctx.client.request(path + '/templates', {
+    cookie,
+    method: 'POST',
+    body: { ...independent, name: '只读写入' },
+  })
+  assertError(attempt, 403, 'ROLE_FORBIDDEN')
+}
+
 async function checkBooks(ctx: Context, { group, old, local, project, derived }: Scene) {
   const book = await importStudioBook(ctx, group, studioPdf())
   const draft = await createDraftWithAudio(ctx, group, book.id)
@@ -200,17 +261,31 @@ async function checkBooks(ctx: Context, { group, old, local, project, derived }:
   assertError(await pick(id(old.snapshotHash)), 400, 'BOOK_CREATION_STYLE_INVALID')
 }
 
-test('CY-009 旧随包样式下架后不得重用或转存，自建和历史读取不受影响', { timeout: 120000 }, async (t) => {
+async function coldStart(t: TestContext) {
   const root = bundleFixture()
-  t.after(() => root.close())
-  const h = await startBookStudioApiHarness({ apiEnv: { OPTISENSUS_BUNDLE_ROOT: root.root } })
-  t.after(() => h.stop())
-  const scene = await fixture(h, root)
+  let prepared
+  try {
+    const h = await startBookStudioApiHarness({ apiEnv: { OPTISENSUS_BUNDLE_ROOT: root.root } })
+    t.after(() => h.stop())
+    const scene = await fixture(h, root)
+    const styles = await replaceRelease(h.ctx, root)
+    prepared = { h, scene, styles }
+  } finally {
+    root.close()
+  }
+  // 清退合成资料目录后再启动新进程，不能沿用之前的内存指纹。
+  assert.equal(existsSync(root.root), false)
+  const { h, scene, styles } = prepared
   const ctx = await h.restart()
-  const { group, old, clone, derived, bound, local, declared, independent } = scene
-  const { path, write, task, update } = requests(ctx, scene)
-  const deny = (response: Awaited<ReturnType<typeof task>>) =>
-    assertError(response, 403, 'TEMPLATE_UNAUTHORIZED')
+  return { ctx, scene, ...styles }
+}
+
+const deny = (response: Awaited<ReturnType<typeof postTaskRaw>>) =>
+  assertError(response, 403, 'TEMPLATE_UNAUTHORIZED')
+
+async function checkResubmission(t: TestContext, ctx: Context, scene: Scene) {
+  const { group, old, bound, declared } = scene
+  const { path, write } = requests(ctx, scene)
   await t.test('历史快照原样重提与替换授权重提均不得创建新模板', async () => {
     const { snapshot } = await readTemplateOk(ctx, group, bound.templateId, { version: '1' })
     deny(await write(galleryPath(group) + '/templates', { name: '重提', ...(snapshot as object) }))
@@ -231,6 +306,13 @@ test('CY-009 旧随包样式下架后不得重用或转存，自建和历史读�
     }
     deny(await write(path, { name: '换封面', kind, snapshot }))
   })
+}
+
+test('CY-009 旧随包样式下架后不得重用或转存，自建和历史读取不受影响', { timeout: 120000 }, async (t) => {
+  const { ctx, scene, replaced, personal } = await coldStart(t)
+  const { group, old, clone, derived, bound, local, independent } = scene
+  const { path, write, task, update } = requests(ctx, scene)
+  await checkResubmission(t, ctx, scene)
   await t.test('旧行只读，禁止新任务和复制', async () => {
     assert.deepEqual(await readTemplateOk(ctx, group, old.templateId), old)
     deny(await task(old.templateId))
@@ -256,6 +338,18 @@ test('CY-009 旧随包样式下架后不得重用或转存，自建和历史读�
   })
   await t.test('发布之前已有的独立同内容版本仍可用', async () => {
     assert.equal((await task(scene.earlier.templateId)).status, 201)
+  })
+  await t.test('清单清退后只读权限不变，已替代原件不能重提', async () => {
+    await checkReader(ctx, scene)
+    deny(await write(path, { kind, name: '重提替代版', snapshot: { ...independent, style: replaced } }))
+  })
+  await t.test('其他身份的合成个人条目不参与共享原件判断', async () => {
+    const created = await createTemplate(ctx, group, {
+      ...independent,
+      style: personal,
+      name: '清退后独立新建',
+    })
+    assert.deepEqual(await readTemplateOk(ctx, group, created.templateId, { purpose: 'new-run' }), created)
   })
   await t.test('图书创作目录和指定风格仅可选独立内容', () => checkBooks(ctx, scene))
 })

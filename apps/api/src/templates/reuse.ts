@@ -1,6 +1,4 @@
-import { parseStyle, parseStyleTemplateSnapshotValue, recordOf } from '../gallery/policy-common.ts'
-import type { BundleItem } from '../imports/bundle-policy.ts'
-import { readBundle } from '../imports/bundle-files.ts'
+import { parseStyle, parseStyleTemplateSnapshotValue } from '../gallery/policy-common.ts'
 import type { ImportsStore } from '../imports-store.ts'
 import { TemplateError } from './errors.ts'
 import { parseTemplateSnapshot } from './snapshot.ts'
@@ -10,13 +8,6 @@ type Bundles = ImportsStore['bundles']
 
 function denied(): never {
   throw new TemplateError('TEMPLATE_UNAUTHORIZED', 'bundle source required')
-}
-
-function originalHash(item: BundleItem) {
-  const { library, kind, family, note } = item.payload
-  const style = parseStyle({ entryId: null, name: item.title, library, kind, family, note })
-  if (style && style.kind !== 'engine') return parseTemplateSnapshot(style).snapshotHash
-  return undefined
 }
 
 export function sameStyle(previous: JsonValue, next: JsonValue) {
@@ -29,27 +20,11 @@ export function sameStyle(previous: JsonValue, next: JsonValue) {
   )
 }
 
-// 只接受已发布批次的内容摘要。撤回后仍保留原件指纹用于拒绝重提。
-function sharedEntries(report: Record<string, unknown> | undefined) {
-  if (!Array.isArray(report?.rows)) denied()
-  return new Set(
-    report.rows
-      .map(recordOf)
-      .filter((row) => row?.status === 'shared')
-      .map((row) => row?.key),
-  )
-}
-async function releasedStyles(bundles: Bundles, release: string) {
-  const report = await bundles.report(release)
-  const shared = sharedEntries(report)
+async function releasedStyles(bundles: Bundles, batchId: string) {
   const hashes = new Set<string>()
-  if (!shared.size) return hashes
-  const manifest = await readBundle(release).catch(denied)
-  if (manifest.source !== 'cy' || manifest.version !== report.version) denied()
-  for (const item of manifest.items) {
-    if (item.kind !== 'cy-style' || item.visibility !== 'shared' || !shared.has(item.key)) continue
-    const hash = originalHash(item)
-    if (hash) hashes.add(hash)
+  for (const item of await bundles.cyStyleOriginals(batchId)) {
+    const style = parseStyle({ entryId: null, ...item })
+    if (style && style.kind !== 'engine') hashes.add(parseTemplateSnapshot(style).snapshotHash)
   }
   return hashes
 }
@@ -70,11 +45,11 @@ export function templatePolicy(store: () => Promise<ImportsStore>) {
       if (!snapshot || snapshot.style.kind === 'engine') return
       const hash = parseTemplateSnapshot({ ...snapshot.style, entryId: null }).snapshotHash
       const { bundles } = await store()
-      for (const { source, release, createdAt } of await bundles.batches()) {
-        if (source !== 'cy' || typeof release !== 'string') continue
+      for (const { id, createdAt } of await bundles.cyStyleBatches()) {
+        if (typeof id !== 'string') denied()
         if (publishedAfter(createdAt, writtenAt)) continue
-        const styles = fingerprints.get(release) ?? (await releasedStyles(bundles, release))
-        fingerprints.set(release, styles)
+        const styles = fingerprints.get(id) ?? (await releasedStyles(bundles, id))
+        fingerprints.set(id, styles)
         if (styles.has(hash)) denied()
       }
     },
