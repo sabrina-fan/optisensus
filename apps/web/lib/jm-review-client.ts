@@ -280,11 +280,12 @@ export function confirmSegmentVersion(
   projectId: string,
   taskId: string,
   index: number,
+  versionId: string,
 ): Promise<JmSegmentReviewsState> {
   return request(
     `${segmentBase(workspaceId, projectId, taskId, index)}/confirm`,
     'POST',
-    { confirmed: true },
+    { confirmed: true, versionId },
     parseSegmentReviewsEnvelope,
     '片段试听确认响应异常',
   )
@@ -329,15 +330,9 @@ export function issueSegmentPreviewGrant(
   projectId: string,
   taskId: string,
   index: number,
-  versionId?: string,
+  versionId: string,
 ): Promise<JmSegmentReadGrant> {
-  return issueSegmentReadGrant(
-    workspaceId,
-    projectId,
-    taskId,
-    index,
-    versionId === undefined ? { purpose: 'preview' } : { purpose: 'preview', versionId },
-  )
+  return issueSegmentReadGrant(workspaceId, projectId, taskId, index, { purpose: 'preview', versionId })
 }
 
 export function issueSegmentTransferGrant(

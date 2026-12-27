@@ -42,9 +42,7 @@ export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
         currentTask={props.currentTask}
         canWrite={props.canWrite}
         busy={props.busy}
-        onChanged={() => {
-          void props.onSegmentTaskChanged()
-        }}
+        onChanged={props.onSegmentTaskChanged}
       />
       <NarrationGenerationPanel
         workspaceId={props.workspaceId}

@@ -125,12 +125,12 @@ test('片段确认与任务手改交错时保留其他段落、提示词和时�
   try {
     setReviewScenarios(sim, LINE, { durationMs: 2400 })
     await uploadSegment(base, 0, wavBytes(180, 2.4))
-    reviewedOf(await reviewSegment(base, 0), 'passed')
+    const reviewed = reviewedOf(await reviewSegment(base, 0), 'passed')
     const before = await harness.taskSnapshot(base)
     const { taskVersion, result: state } = await interleaveJmTaskWrite(
       adminUrl,
       { taskId: base.task.id, segments: concurrencySegments(before) },
-      () => confirmSegment(base, 0),
+      () => confirmSegment(base, 0, reviewed.review.versionId),
     )
     const confirmed = segmentOf(state)
     assert.equal(confirmed.state, 'confirmed')
@@ -149,7 +149,7 @@ test('片段恢复版本与任务手改交错时恢复目标版本并保留其�
     const firstVersionId = segmentOf(firstUpload.state!).activeVersionId
     assert.ok(firstVersionId)
     reviewedOf(await reviewSegment(base, 0), 'passed')
-    const confirmed = await confirmSegment(base, 0)
+    const confirmed = await confirmSegment(base, 0, firstVersionId)
     assert.equal(segmentOf(confirmed).state, 'confirmed')
     const secondUpload = await uploadSegment(base, 0, wavBytes(220, 2.4), {
       fileName: '第二版.mp4',

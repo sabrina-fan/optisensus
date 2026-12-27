@@ -31,6 +31,8 @@ export type SegmentUploadProgress = {
   total: number
 }
 
+export type SegmentConfirmation = { index: number; versionId: string }
+
 export type SegmentPreview = {
   index: number
   versionId: string
@@ -55,12 +57,12 @@ export type SegmentReviewRuntime = {
   models: SegmentReviewModels
   action: string | null
   upload: SegmentUploadProgress | null
-  onChanged: () => void
+  onChanged: () => Promise<void> | void
   setData: Dispatch<SetStateAction<JmSegmentReviewsState | null>>
   setAction: (value: string | null) => void
   setNotice: (notice: SegmentReviewNotice | null) => void
   setUpload: (value: SegmentUploadProgress | null) => void
-  setConfirmFor: Dispatch<SetStateAction<number | null>>
+  setConfirmFor: Dispatch<SetStateAction<SegmentConfirmation | null>>
   setPreview: Dispatch<SetStateAction<SegmentPreview | null>>
 }
 
@@ -148,7 +150,8 @@ function reviewResultOf(
 
 export function openConfirmAction(runtime: SegmentReviewRuntime, index: number): void {
   if (actionBlocked(runtime)) return
-  runtime.setConfirmFor(index)
+  const versionId = runtime.data?.segments[index]?.activeVersionId
+  if (versionId && runtime.data?.taskId === runtime.taskId) runtime.setConfirmFor({ index, versionId })
 }
 
 function prepareSegment(runtime: SegmentReviewRuntime, index: number): ReviewPreparation {
@@ -200,7 +203,7 @@ export async function runReviewAction(runtime: SegmentReviewRuntime, index: numb
     const segment = result.state.segments[index]
     const outcome = reviewResultOf(index, result.review, segment)
     runtime.setNotice(outcome.notice)
-    if (outcome.changed) runtime.onChanged()
+    if (outcome.changed) await runtime.onChanged()
     runtime.setConfirmFor(null)
   } catch (cause: unknown) {
     const info = reviewErrorInfo(cause)
@@ -210,22 +213,36 @@ export async function runReviewAction(runtime: SegmentReviewRuntime, index: numb
   }
 }
 
-export async function runConfirmAction(runtime: SegmentReviewRuntime, index: number): Promise<void> {
-  if (actionBlocked(runtime)) return
+export async function runConfirmAction(
+  runtime: SegmentReviewRuntime,
+  target: SegmentConfirmation,
+): Promise<void> {
+  const { index, versionId } = target
+  if (actionBlocked(runtime) || runtime.data?.segments[index]?.activeVersionId !== versionId) return
   runtime.setAction(`confirm-${index}`)
   runtime.setNotice(null)
   try {
-    const state = await confirmSegmentVersion(runtime.workspaceId, runtime.projectId, runtime.taskId, index)
+    const state = await confirmSegmentVersion(
+      runtime.workspaceId,
+      runtime.projectId,
+      runtime.taskId,
+      index,
+      versionId,
+    )
     runtime.setData(state)
     runtime.setConfirmFor(null)
     runtime.setNotice({
       tone: 'ok',
       text: `已记录第${index + 1}段试听确认，绑定当前片段版本。`,
     })
-    runtime.onChanged()
+    await runtime.onChanged()
   } catch (cause: unknown) {
     const info = reviewErrorInfo(cause)
     runtime.setNotice({ tone: 'error', text: `第${index + 1}段确认失败：${info.message}` })
+    if (info.code === 'JM_TASK_CONFLICT' || info.code === 'JM_SEGMENT_VERSION_NOT_FOUND') {
+      runtime.setConfirmFor(null)
+      await runtime.onChanged()
+    }
   } finally {
     runtime.setAction(null)
   }
@@ -264,14 +281,14 @@ export async function runUploadAction(
       onProgress: (completed, total) => runtime.setUpload({ index, completed, total }),
     })
     runtime.setData(state)
-    runtime.setConfirmFor((current) => (current === index ? null : current))
+    runtime.setConfirmFor((current) => (current?.index === index ? null : current))
     runtime.setPreview((current) => (current?.index === index ? null : current))
     const versionNumber = state.segments[index]?.versionNumber
     runtime.setNotice({
       tone: 'ok',
       text: `第${index + 1}段已导入新片段${versionNumber ? `（v${versionNumber}）` : ''}，请重新复核并试听确认。`,
     })
-    runtime.onChanged()
+    await runtime.onChanged()
   } catch (cause: unknown) {
     runtime.setNotice(uploadFailureNotice(cause))
   } finally {
@@ -297,50 +314,19 @@ export async function runRestoreAction(
       versionId,
     )
     runtime.setData(state)
-    runtime.setConfirmFor((current) => (current === index ? null : current))
+    runtime.setConfirmFor((current) => (current?.index === index ? null : current))
     runtime.setPreview((current) => (current?.index === index ? null : current))
     const versionNumber = state.segments[index]?.versionNumber
     runtime.setNotice({
       tone: 'ok',
       text: `第${index + 1}段已恢复历史版本${versionNumber ? ` v${versionNumber}` : ''}，复核与确认历史仍保留。`,
     })
-    runtime.onChanged()
+    await runtime.onChanged()
   } catch (cause: unknown) {
     const info = reviewErrorInfo(cause)
     runtime.setNotice({ tone: 'error', text: `第${index + 1}段恢复失败：${info.message}` })
   } finally {
     runtime.setAction(null)
-  }
-}
-
-function previewTargetId(
-  segment: JmSegmentReviewSegmentView | undefined,
-  requested: string | undefined,
-): string | null {
-  return requested ?? segment?.activeVersionId ?? null
-}
-
-function previewVersionNumber(
-  segment: JmSegmentReviewSegmentView | undefined,
-  targetVersionId: string | null,
-): number | null {
-  const version = segment?.versions.find((entry) => entry.versionId === targetVersionId)
-  return version?.versionNumber ?? segment?.versionNumber ?? null
-}
-
-function previewOf(
-  runtime: SegmentReviewRuntime,
-  index: number,
-  requested: string | undefined,
-  grant: { url: string; versionId: string },
-): SegmentPreview {
-  const segment = runtime.data?.segments.find((entry) => entry.index === index)
-  const targetVersionId = previewTargetId(segment, requested)
-  return {
-    index,
-    versionId: targetVersionId ?? grant.versionId,
-    versionNumber: previewVersionNumber(segment, targetVersionId),
-    url: grant.url,
   }
 }
 
@@ -350,6 +336,10 @@ export async function runPreviewAction(
   versionId?: string,
 ): Promise<void> {
   if (runtime.action !== null || runtime.upload !== null) return
+  const segment = runtime.data?.segments[index]
+  if (!segment) return
+  const targetId = versionId ?? segment.activeVersionId
+  if (!targetId) return
   runtime.setAction(`preview-${index}`)
   runtime.setNotice(null)
   try {
@@ -358,9 +348,16 @@ export async function runPreviewAction(
       runtime.projectId,
       runtime.taskId,
       index,
-      versionId,
+      targetId,
     )
-    runtime.setPreview(previewOf(runtime, index, versionId, grant))
+    const version = segment.versions.find((entry) => entry.versionId === targetId)
+    runtime.setConfirmFor(null)
+    runtime.setPreview({
+      index,
+      versionId: targetId,
+      versionNumber: version?.versionNumber ?? null,
+      url: grant.url,
+    })
   } catch (cause: unknown) {
     const info = reviewErrorInfo(cause)
     runtime.setNotice({ tone: 'error', text: `第${index + 1}段试听授权失败：${info.message}` })

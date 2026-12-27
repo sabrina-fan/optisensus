@@ -10,6 +10,7 @@ import {
   runRestoreAction,
   runReviewAction,
   runUploadAction,
+  type SegmentConfirmation,
   type SegmentPreview,
   type SegmentReviewModels,
   type SegmentReviewNotice,
@@ -29,7 +30,7 @@ export type SegmentReviewState = {
   upload: SegmentUploadProgress | null
   models: SegmentReviewModels
   preview: SegmentPreview | null
-  confirmFor: number | null
+  confirmFor: SegmentConfirmation | null
   openConfirm: (index: number) => void
   cancelConfirm: () => void
   review: (index: number) => void
@@ -45,7 +46,7 @@ type HookOptions = {
   currentTask: JmTask | null
   canWrite: boolean
   busy: boolean
-  onChanged: () => void
+  onChanged: () => Promise<void> | void
 }
 
 const EMPTY_MODELS: SegmentReviewModels = {
@@ -57,18 +58,17 @@ const EMPTY_MODELS: SegmentReviewModels = {
 
 function useSegmentReviewData(workspaceId: string, projectId: string, taskId: string, taskVersion: number) {
   const [data, setData] = useState<JmSegmentReviewsState | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loaded, setLoaded] = useState<{ taskVersion: number; reloadToken: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   useEffect(() => {
     if (taskId.length === 0) {
       setData(null)
       setError(null)
-      setLoading(false)
+      setLoaded(null)
       return
     }
     let active = true
-    setLoading(true)
     setError(null)
     fetchSegmentReviews(workspaceId, projectId, taskId)
       .then((loaded) => {
@@ -78,7 +78,7 @@ function useSegmentReviewData(workspaceId: string, projectId: string, taskId: st
         if (active) setError(reviewErrorInfo(cause).message)
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) setLoaded({ taskVersion, reloadToken })
       })
     return () => {
       active = false
@@ -87,7 +87,7 @@ function useSegmentReviewData(workspaceId: string, projectId: string, taskId: st
   return {
     data,
     setData,
-    loading,
+    loading: taskId.length > 0 && (loaded?.taskVersion !== taskVersion || loaded.reloadToken !== reloadToken),
     error,
     reload: () => setReloadToken((value) => value + 1),
   }
@@ -145,10 +145,16 @@ function useSegmentReviewController(
   const [action, setAction] = useState<string | null>(null)
   const [upload, setUpload] = useState<SegmentUploadProgress | null>(null)
   const [preview, setPreview] = useState<SegmentPreview | null>(null)
-  const [confirmFor, setConfirmFor] = useState<number | null>(null)
+  const [confirmFor, setConfirmFor] = useState<SegmentConfirmation | null>(null)
   useEffect(() => {
-    if (!options.canWrite) setConfirmFor(null)
-  }, [options.canWrite])
+    if (
+      confirmFor &&
+      (!options.canWrite ||
+        dataState.data?.segments[confirmFor.index]?.activeVersionId !== confirmFor.versionId)
+    ) {
+      setConfirmFor(null)
+    }
+  }, [options.canWrite, dataState.data, confirmFor])
   useEffect(() => {
     if (taskId.length === 0) {
       setNotice(null)
@@ -206,7 +212,8 @@ export function useSegmentReview(options: HookOptions): SegmentReviewState {
       })
     },
     confirm: (index) => {
-      void runConfirmAction(runtime, index)
+      const target = controller.confirmFor
+      if (target?.index === index) void runConfirmAction(runtime, target)
     },
     uploadClip: (index, file) => {
       void runUploadAction(runtime, index, file)

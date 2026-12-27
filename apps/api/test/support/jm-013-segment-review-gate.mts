@@ -34,8 +34,8 @@ async function assertLockedTaskCanReview(
   })
   await uploadSegment(locked, 0, wavBytes(180, 2.4))
   setReviewScenarios(simulator, LINE, { durationMs: 2400 })
-  reviewedOf(await reviewSegment(locked, 0), 'passed')
-  const passed = await confirmSegment(locked, 0)
+  const lockedReview = reviewedOf(await reviewSegment(locked, 0), 'passed')
+  const passed = await confirmSegment(locked, 0, lockedReview.review.versionId)
   assert.equal(passed.ready, true)
   const lockedTask = taskOf(await getTask(locked.ctx, locked.group, locked.project.id, locked.task.id), 200)
   assert.equal(lockedTask.spent, 25)
@@ -86,7 +86,7 @@ async function assertGenerateGateBlocksUntilConfirmed(gateBase: SegmentBase, tas
   const { ctx, group, project } = gateBase
   await uploadSegment(gateBase, 0, wavBytes(180, 2.4))
   setReviewScenarios(gateBase.simulator, MISSING_TAIL, { durationMs: 2400 })
-  reviewedOf(await reviewSegment(gateBase, 0), 'review')
+  const gateReview = reviewedOf(await reviewSegment(gateBase, 0), 'review')
   let current = taskOf(await getTask(ctx, group, project.id, taskId), 200)
   assertJmError(
     await generateTask(ctx, group, project.id, taskId, { expectedVersion: current.version }),
@@ -95,7 +95,7 @@ async function assertGenerateGateBlocksUntilConfirmed(gateBase: SegmentBase, tas
     'JM_SEGMENT_REVIEW_REQUIRED',
   )
   assert.equal((await gateSegment(gateBase)).status, 409)
-  await confirmSegment(gateBase, 0)
+  await confirmSegment(gateBase, 0, gateReview.review.versionId)
   current = taskOf(await getTask(ctx, group, project.id, taskId), 200)
   const generated = await generateTask(ctx, group, project.id, taskId, {
     expectedVersion: current.version,

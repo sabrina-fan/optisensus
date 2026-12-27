@@ -86,9 +86,10 @@ export async function reviewAndConfirmGenerated(
   const segmentBase = segmentBaseOf(base)
   const review = await reviewSegment(segmentBase, segmentIndex, REVIEW_BODY)
   assert.equal(review.status, 200, `复核生成片段失败: ${review.text}`)
-  const body = review.body as { status?: string; review?: { status?: string } }
+  const body = review.body as { status?: string; review?: { status?: string; versionId?: string } }
   assert.equal(body.status, 'ok')
-  const state = await confirmSegment(segmentBase, segmentIndex)
+  assert.ok(body.review?.versionId)
+  const state = await confirmSegment(segmentBase, segmentIndex, body.review.versionId)
   assert.equal(state.segments[segmentIndex]?.state, 'confirmed')
 }
 

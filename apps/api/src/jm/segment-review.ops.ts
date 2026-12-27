@@ -236,11 +236,18 @@ export async function startSegmentReview(
   return { state, review: latest }
 }
 
-function confirmableSegment(bundle: SegmentStateBundle, segmentIndex: number): JmSegmentReviewSegmentView {
+function confirmableSegment(
+  bundle: SegmentStateBundle,
+  segmentIndex: number,
+  versionId: string,
+): JmSegmentReviewSegmentView {
   requireSegmentIndex(bundle.task, segmentIndex)
   const view = bundle.state.segments[segmentIndex]
   if (!view || view.activeVersionId === null) {
     throw new JmError('JM_SEGMENT_VERSION_NOT_FOUND', '该片段还没有可确认的视频')
+  }
+  if (view.activeVersionId !== versionId) {
+    throw new JmError('JM_TASK_CONFLICT', '片段版本已变化，请刷新后重新试听确认')
   }
   if (view.state === 'reviewing') {
     throw new JmError('JM_SEGMENT_REVIEW_ACTIVE', '该片段正在复核，请稍候')
@@ -256,9 +263,10 @@ export async function confirmSegment(
   context: JmProjectContext,
   taskId: string,
   segmentIndex: number,
+  versionId: string,
 ): Promise<JmSegmentReviewsState> {
   const bundle = await loadBundle(deps, context, taskId)
-  const segmentView = confirmableSegment(bundle, segmentIndex)
+  const segmentView = confirmableSegment(bundle, segmentIndex, versionId)
   const active = bundle.versions.find(
     (version) => version.id === segmentView.activeVersionId && version.isActive,
   )
@@ -269,7 +277,7 @@ export async function confirmSegment(
     taskId,
     scope: context.scope,
     segmentIndex,
-    versionId: active.id,
+    versionId,
     confirmedByUserId: context.userId,
     confirmedAt: now,
     now,

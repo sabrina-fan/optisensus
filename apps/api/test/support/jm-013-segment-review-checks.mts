@@ -30,7 +30,7 @@ function assertPitchClose(
   assert.ok(Math.abs((value as number) - expected) <= 8)
 }
 
-async function assertFailedSpeechScenario(base: SegmentBase, simulator: Mp005Simulator): Promise<void> {
+async function assertFailedSpeechScenario(base: SegmentBase, simulator: Mp005Simulator): Promise<string> {
   setReviewScenarios(simulator, LINE, {
     durationMs: 2400,
     speechFailure: { status: 503, code: 'SPEECH_UNAVAILABLE' },
@@ -39,6 +39,7 @@ async function assertFailedSpeechScenario(base: SegmentBase, simulator: Mp005Sim
   const failureCheck = checkOf(failed.review)
   assert.match(String((failureCheck.reasons as string[])[0]), /^本地口播检查未完成，请试听确认：/u)
   assertJmError(await gateSegment(base), base.group, 409, 'JM_SEGMENT_REVIEW_REQUIRED')
+  return failed.review.versionId
 }
 
 async function assertSilenceRejected(
@@ -106,9 +107,9 @@ export async function runReviewFailureAndThresholdScenario(
     segments: [{ text: LINE }],
   })
   await uploadSegment(base, 0, wavBytes(180, 2.4))
-  await assertFailedSpeechScenario(base, simulator)
+  const versionId = await assertFailedSpeechScenario(base, simulator)
   resetReviewScenarios(simulator)
-  const confirmed = await confirmSegment(base, 0)
+  const confirmed = await confirmSegment(base, 0, versionId)
   assert.equal(segmentOf(confirmed).state, 'confirmed')
   assert.equal((await gateSegment(base)).status, 200)
   await assertThresholdScenario(ctx, platform, simulator)

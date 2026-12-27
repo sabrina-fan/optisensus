@@ -141,8 +141,8 @@ async function assertInvalidMissingWordOptions(base: SegmentBase): Promise<void>
   )
 }
 
-async function assertConfirmedMissingTail(base: SegmentBase): Promise<void> {
-  const confirmed = await confirmSegment(base, 0, { confirmed: true })
+async function assertConfirmedMissingTail(base: SegmentBase, versionId: string): Promise<void> {
+  const confirmed = await confirmSegment(base, 0, versionId)
   const segment = segmentOf(confirmed)
   assert.equal(segment.state, 'confirmed')
   assert.equal(confirmed.ready, true)
@@ -177,7 +177,8 @@ export async function runMissingWordsScenario(
   assert.equal(uploadedState.ready, false)
   assert.equal(segmentOf(uploadedState).state, 'unreviewed')
   assertJmError(await gateSegment(base), base.group, 409, 'JM_SEGMENT_REVIEW_REQUIRED')
-  assertMissingTailCheck(await missingTailReview(base, simulator))
+  const review = await missingTailReview(base, simulator)
+  assertMissingTailCheck(review)
   const afterReview = await readSegmentState(base)
   assert.equal(segmentOf(afterReview).state, 'review')
   assert.equal(afterReview.ready, false)
@@ -185,7 +186,7 @@ export async function runMissingWordsScenario(
   assertJmError(await gateSegment(base), base.group, 409, 'JM_SEGMENT_REVIEW_REQUIRED')
   await assertTaskMirror(base, 0, 'review')
   await assertInvalidMissingWordOptions(base)
-  await assertConfirmedMissingTail(base)
+  await assertConfirmedMissingTail(base, review.versionId)
   assertSpeechRequests(simulator)
   assert.equal(simulator.requests.filter((entry) => entry.path === '/v1/speech/analyses').length, 1)
   const task = taskOf(await getTask(base.ctx, base.group, base.project.id, base.task.id), 200)

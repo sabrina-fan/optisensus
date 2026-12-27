@@ -338,3 +338,72 @@ export async function uploadClipThroughUi(
   const response = await waited
   expect(response.status()).toBe(expectedStatus)
 }
+
+async function pauseTaskRead(page: Page, webBase: string, suffix: string) {
+  let signal!: () => void
+  let release!: () => void
+  const started = new Promise<void>((resolve) => {
+    signal = resolve
+  })
+  const paused = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    (url) => url.origin === new URL(webBase).origin && url.pathname.endsWith(suffix),
+    async (route) => {
+      signal()
+      await paused
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  return { started, release }
+}
+
+export async function reviewReplacement(services: NarrationWebServices, taskId: string, payload: unknown) {
+  await uploadSegmentViaApi(services, taskId, 0, wavBytes(220, 2.4), '替换版.mp4')
+  const path = `${taskBase(services)}/${taskId}/segments/0/review`
+  const response = await ownerApi(services, 'POST', path, payload)
+  expect(response.status).toBe(200)
+  const review = response.body.review as { status: string; versionId: string }
+  expect(review.status).toBe('passed')
+  return review.versionId
+}
+
+export async function openReviewedDialog(page: Page, services: NarrationWebServices, taskId: string) {
+  const task = await pauseTaskRead(page, services.webBase, `/tasks/${taskId}`)
+  const reviews = await pauseTaskRead(page, services.webBase, `/tasks/${taskId}/segment-reviews`)
+  const button = page.getByTestId('segment-confirm-button-0')
+  const path = (action: string) => `/tasks/${taskId}/segments/0/${action}`
+  try {
+    const review = await actAndWaitForPath(page, 'POST', path('review'), 200, () =>
+      page.getByTestId('segment-review-button-0').click(),
+    )
+    await task.started
+    await expect(page.getByTestId('segment-state-0')).toHaveAttribute('data-state', 'passed')
+    expect(await button.isDisabled()).toBe(true)
+    task.release()
+    await reviews.started
+    expect(await button.isDisabled()).toBe(true)
+    reviews.release()
+    await button.click()
+    const dialog = page.getByTestId('segment-confirm-dialog-0')
+    await expect(dialog).toBeVisible()
+    const versionId = await page.getByTestId('segment-card-0').getAttribute('data-active-version-id')
+    expect(versionId).toBeTruthy()
+    await expect(dialog).toHaveAttribute('data-version-id', versionId!)
+    await expect(dialog).toContainText('v1')
+    await page.getByTestId('segment-confirm-cancel-0').click()
+    const grant = await actAndWaitForPath(page, 'POST', path('read-grants'), 200, () =>
+      page.getByTestId('segment-preview-button-0').click(),
+    )
+    expect(grant.request().postDataJSON()).toEqual({ purpose: 'preview', versionId })
+    await expect(page.getByTestId('segment-preview-player-0')).toHaveAttribute('data-version-id', versionId!)
+    await button.click()
+    await expect(dialog).toHaveAttribute('data-version-id', versionId!)
+    return { versionId, review }
+  } finally {
+    task.release()
+    reviews.release()
+  }
+}

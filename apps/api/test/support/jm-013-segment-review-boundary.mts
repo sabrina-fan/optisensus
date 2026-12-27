@@ -134,7 +134,7 @@ async function assertPrerequisiteErrors(base: SegmentBase, root: string): Promis
   assertJmError(await reviewSegment(base, 9), base.group, 404, 'JM_SEGMENT_NOT_FOUND')
   assertJmError(await reviewSegment(base, 0), base.group, 404, 'JM_SEGMENT_VERSION_NOT_FOUND')
   assertJmError(
-    await ctxRequest(base, 'POST', `${root}/0/confirm`, { confirmed: true }),
+    await ctxRequest(base, 'POST', `${root}/0/confirm`, { confirmed: true, versionId: 'jmv_missing' }),
     base.group,
     404,
     'JM_SEGMENT_VERSION_NOT_FOUND',
@@ -203,9 +203,9 @@ async function assertConfirmAndRestoreBoundaries(
   simulator: Mp005Simulator,
 ): Promise<void> {
   setReviewScenarios(simulator, LINE, { durationMs: 2400 })
-  reviewedOf(await reviewSegment(base, 0), 'passed')
+  const { versionId } = reviewedOf(await reviewSegment(base, 0), 'passed').review
   assertJmError(
-    await ctxRequest(base, 'POST', `${root}/0/confirm`, { confirmed: false }),
+    await ctxRequest(base, 'POST', `${root}/0/confirm`, { confirmed: false, versionId }),
     base.group,
     400,
     'JM_REVIEW_CONFIRM_REQUIRED',
@@ -217,7 +217,7 @@ async function assertConfirmAndRestoreBoundaries(
     'JM_REVIEW_CONFIRM_REQUIRED',
   )
   assertJmError(
-    await ctxRequest(base, 'POST', `${root}/0/confirm`, { confirmed: true, actorId: 'u' }),
+    await ctxRequest(base, 'POST', `${root}/0/confirm`, { confirmed: true, versionId, actorId: 'u' }),
     base.group,
     400,
     'INVALID_JM_INPUT',
@@ -346,7 +346,7 @@ async function assertViewerReadOnly(
     [`${root}/0/uploads/upl_any/grant`, {}],
     [`${root}/0/uploads/upl_any/complete`, { sha256: 'a'.repeat(64) }],
     [`${root}/0/review`, REVIEW_BODY],
-    [`${root}/0/confirm`, { confirmed: true }],
+    [`${root}/0/confirm`, { confirmed: true, versionId }],
     [`${root}/0/restore`, { versionId }],
   ] as const) {
     assertJmError(

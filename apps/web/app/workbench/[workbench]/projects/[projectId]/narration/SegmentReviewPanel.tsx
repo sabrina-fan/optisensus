@@ -139,7 +139,13 @@ function PanelAlerts({ review }: { review: SegmentReviewState }) {
           </button>
         </div>
       ) : null}
-      <NoticeLine notice={review.notice} />
+      {review.notice?.tone === 'ok' && (review.action !== null || review.loading) ? (
+        <p className={styles.metaText} role="status">
+          正在同步片段复核状态…
+        </p>
+      ) : (
+        <NoticeLine notice={review.notice} />
+      )}
     </>
   )
 }
@@ -171,7 +177,8 @@ function segmentCardPropsOf(
     action: review.action,
     uploadProgress,
     preview,
-    confirmOpen: review.confirmFor === segment.index,
+    confirmOpen:
+      review.confirmFor?.index === segment.index && review.confirmFor.versionId === segment.activeVersionId,
     onReview: () => review.review(segment.index),
     onUpload: (file) => review.uploadClip(segment.index, file),
     onOpenConfirm: () => review.openConfirm(segment.index),
@@ -248,7 +255,7 @@ type SegmentReviewPanelProps = {
   currentTask: JmTask | null
   canWrite: boolean
   busy: boolean
-  onChanged: () => void
+  onChanged: () => Promise<void> | void
 }
 
 export function SegmentReviewPanel(props: SegmentReviewPanelProps) {

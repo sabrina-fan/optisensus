@@ -282,14 +282,14 @@ export async function reviewSegment(
 export async function confirmSegment(
   base: SegmentBase,
   segmentIndex: number,
-  body: unknown = { confirmed: true },
+  versionId: string,
   status = 200,
 ): Promise<SegmentState> {
   const response = await ctxRequest(
     base,
     'POST',
     `${segmentPath(base.group, base.project.id, base.task.id)}/${segmentIndex}/confirm`,
-    body,
+    { confirmed: true, versionId },
   )
   assert.equal(response.status, status, `确认片段响应异常: ${response.text}`)
   const state = response.body as SegmentState

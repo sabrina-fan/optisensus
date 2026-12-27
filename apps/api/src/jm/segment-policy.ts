@@ -82,15 +82,15 @@ export function parseSegmentCompleteBody(body: unknown): JmParsed<string> {
   return parseUploadCompleteBody(body)
 }
 
-export function parseSegmentConfirmBody(body: unknown): JmParsed<true> {
+export function parseSegmentConfirmBody(body: unknown): JmParsed<string> {
   const record = recordOf(body)
   if (!record) return failure()
-  const shape = checkAllowed(record, ['confirmed'])
+  const shape = checkAllowed(record, ['confirmed', 'versionId'])
   if (!shape.ok) return failure(shape.tampered)
-  if (record.confirmed !== true) {
-    return failure(false, 'JM_REVIEW_CONFIRM_REQUIRED', '请先试听并确认本段台词完整')
+  if (record.confirmed !== true || !isIdentifier(record.versionId)) {
+    return failure(false, 'JM_REVIEW_CONFIRM_REQUIRED', '请指定试听版本并确认本段台词完整')
   }
-  return { ok: true, value: true }
+  return { ok: true, value: record.versionId }
 }
 
 export function parseSegmentRestoreBody(body: unknown): JmParsed<string> {

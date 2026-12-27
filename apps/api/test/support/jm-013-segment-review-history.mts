@@ -66,11 +66,11 @@ async function confirmedHistoryBase(
   const firstBytes = wavBytes(180, 2.4)
   const firstUpload = await uploadSegment(base, 0, firstBytes, { fileName: '原片段.mp4' })
   assert.equal(segmentOf(uploadStateOf(firstUpload)).versionNumber, 1)
-  reviewedOf(await reviewSegment(base, 0), 'passed')
+  const reviewed0 = reviewedOf(await reviewSegment(base, 0), 'passed')
   await uploadSegment(base, 1, firstBytes, { fileName: '第二段.mp4' })
-  reviewedOf(await reviewSegment(base, 1), 'passed')
-  const confirmed0 = await confirmSegment(base, 0)
-  const confirmed1 = await confirmSegment(base, 1)
+  const reviewed1 = reviewedOf(await reviewSegment(base, 1), 'passed')
+  const confirmed0 = await confirmSegment(base, 0, reviewed0.review.versionId)
+  const confirmed1 = await confirmSegment(base, 1, reviewed1.review.versionId)
   assert.equal(confirmed1.ready, true)
   assert.equal(confirmed1.taskStatus, 'complete')
   const segment0 = segmentOf(confirmed0)
@@ -184,7 +184,10 @@ async function replaceSegmentAndVerify(
   assert.equal(state.ready, false)
   assertJmError(await gateSegment(base), base.group, 409, 'JM_SEGMENT_REVIEW_REQUIRED')
   assertJmError(
-    await ctxRequest(base, 'POST', confirmPath(base, 0), { confirmed: true }),
+    await ctxRequest(base, 'POST', confirmPath(base, 0), {
+      confirmed: true,
+      versionId: replacementVersionId,
+    }),
     base.group,
     409,
     'JM_SEGMENT_REVIEW_REQUIRED',
@@ -243,7 +246,7 @@ async function assertRestoredReplacementAndSeg1(
   assert.equal(restoredSegment.state, 'passed')
   assert.equal(restoredSegment.confirmation, null)
   assert.equal((await gateSegment(base)).status, 200)
-  const rebound = await confirmSegment(base, 0)
+  const rebound = await confirmSegment(base, 0, replacementVersionId)
   const reboundSegment = segmentOf(rebound)
   assert.equal(reboundSegment.state, 'confirmed')
   assert.ok(reboundSegment.confirmation)
@@ -328,4 +331,34 @@ export async function runVersionHistoryScenario(
   await assertGrantBounds(base, firstBytes, replacementBytes, originalVersionId)
   await assertInvalidGrantBodies(base, seg1VersionId)
   resetReviewScenarios(simulator)
+}
+
+export async function runStaleConfirmationScenario(
+  ctx: PermissionContext,
+  platform: AssetsPlatformStub,
+  simulator: Mp005Simulator,
+): Promise<void> {
+  resetReviewScenarios(simulator)
+  const base = await setupSegmentBase(ctx, platform, simulator, 'jm-confirm-race', {
+    segments: [{ text: LINE }],
+  })
+  setReviewScenarios(simulator, LINE, { durationMs: 2400 })
+  await uploadSegment(base, 0, wavBytes(180, 2.4))
+  const first = reviewedOf(await reviewSegment(base, 0), 'passed').review.versionId
+  await uploadSegment(base, 0, wavBytes(220, 2.4))
+  const second = reviewedOf(await reviewSegment(base, 0), 'passed').review.versionId
+  assert.notEqual(first, second)
+  const before = await readSegmentState(base)
+  const task = () => getTask(ctx, base.group, base.project.id, base.task.id).then((r) => taskOf(r, 200))
+  const version = (await task()).version
+  const submit = (body: unknown) => ctxRequest(base, 'POST', confirmPath(base, 0), body)
+  assertJmError(await submit({ confirmed: true }), base.group, 400, 'JM_REVIEW_CONFIRM_REQUIRED')
+  assertJmError(await submit({ confirmed: true, versionId: first }), base.group, 409, 'JM_TASK_CONFLICT')
+  assert.deepEqual(await readSegmentState(base), before)
+  assert.equal((await task()).version, version)
+  const accepted = await submit({ confirmed: true, versionId: second })
+  assert.equal(accepted.status, 200)
+  const after = segmentOf(await readSegmentState(base))
+  assert.equal(after.confirmation?.versionId, second)
+  assert.equal(after.versions.find((item) => item.versionId === first)?.confirmation, null)
 }

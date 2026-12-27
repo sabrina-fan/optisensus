@@ -182,6 +182,16 @@ const recoveryHints = {
   unverified: '无法核实历史复核原单，已停止提交，请人工核对。',
 }
 
+function previewingHistory(card: SegmentCardProps): boolean {
+  return card.preview !== null && card.preview.versionId !== card.segment.activeVersionId
+}
+
+function confirmationHint(card: SegmentCardProps): string {
+  return previewingHistory(card)
+    ? '正在试听历史版本，请先试听当前版本再确认。'
+    : '复核通过或需要试听时，可试听当前片段后点击“已试听，确认本段完整”；确认只绑定当前版本，不会扣积分。'
+}
+
 function ActiveClipBlock({
   segment,
   activeVersion,
@@ -210,7 +220,7 @@ function ActiveClipBlock({
       />
       {!card.canWrite || segment.recovery ? null : (
         <p className={styles.metaText} data-testid={`segment-confirm-hint-${segment.index}`}>
-          复核通过或需要试听时，可试听当前片段后点击“已试听，确认本段完整”；确认只绑定当前版本，不会扣积分。
+          {confirmationHint(card)}
         </p>
       )}
     </>
@@ -218,23 +228,28 @@ function ActiveClipBlock({
 }
 
 function ConfirmDialog({
-  index,
+  segment,
   working,
   onConfirm,
   onCancel,
 }: {
-  index: number
+  segment: JmSegmentReviewSegmentView
   working: boolean
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const { index } = segment
   return (
     <div
       className={styles.confirmDialog}
+      data-version-id={segment.activeVersionId}
       role="dialog"
       aria-label={`确认第${index + 1}段`}
       data-testid={`segment-confirm-dialog-${index}`}
     >
+      <strong>
+        第{index + 1}段 · 试听版本 v{segment.versionNumber}
+      </strong>
       <p>
         请确认已试听本段：台词全部说完，没有明显长停顿，结尾没有截断。确认后才会允许继续生成或合成；此操作不会扣积分。
       </p>
@@ -340,7 +355,7 @@ export function SegmentCard(props: SegmentCardProps) {
   const activeVersion = segment.versions.find((version) => version.versionId === segment.activeVersionId)
   const reviewDisabled = reviewDisabledFor(segment, canWrite, working, props.modelsReady)
   const reviewLabel = reviewLabelOf(segment, props.action)
-  const canConfirm = canConfirmSegment(segment, canWrite, working)
+  const canConfirm = canConfirmSegment(segment, canWrite, working) && !previewingHistory(props)
   return (
     <article
       className={styles.segmentCard}
@@ -365,7 +380,7 @@ export function SegmentCard(props: SegmentCardProps) {
       )}
       {props.confirmOpen ? (
         <ConfirmDialog
-          index={segment.index}
+          segment={segment}
           working={working}
           onConfirm={props.onConfirm}
           onCancel={props.onCancelConfirm}

@@ -16,6 +16,8 @@ import {
   jm013PanelScreenshot,
   jm013Screenshot,
   openSegmentReviewTask,
+  openReviewedDialog,
+  reviewReplacement,
   resetSegmentReviewScenario,
   setSegmentReviewScenario,
   uploadClipThroughUi,
@@ -123,6 +125,7 @@ async function confirmFirstSegment({ page, taskId }: FlowContext): Promise<void>
   await expect(page.getByTestId('segment-review-notice')).toHaveAttribute('data-tone', 'ok')
   await expect(page.getByTestId('segment-review-notice')).toContainText('已记录第1段试听确认')
   await expect(page.getByTestId('segment-review-blocked')).toContainText('第2段还没有视频')
+  expect(await page.getByTestId('segment-file-input-1').isEnabled()).toBe(true)
 }
 
 async function reviewAndConfirmSecondSegment({ page, taskId, services }: FlowContext): Promise<void> {
@@ -358,6 +361,54 @@ test('JM-013 只读成员可查看片段复核信息但所有写控件禁用且�
     await jm013Screenshot(page, '07-viewer-readonly.png')
     await traffic.flush()
     await assertNoSecretLeak(page, traffic, services)
+    expect(blocked).toEqual([])
+  } finally {
+    resetSegmentReviewScenario(services)
+  }
+})
+
+test('JM-013 初筛通过后回读完成才可确认，旧试听弹窗不能确认替换片段', async ({ page }) => {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  await loginNarration(page, services)
+  const taskId = await createSegmentReviewTask(services, { name: '试听版本并发替换', segments: [LINE] })
+  await uploadSegmentViaApi(services, taskId, 0, wavBytes(180, 2.4), '首版.mp4')
+  await openNarrationPage(page, services, true)
+  await openSegmentReviewTask(page, services, taskId)
+  setSegmentReviewScenario(services, LINE)
+  const button = page.getByTestId('segment-confirm-button-0')
+  const dialog = page.getByTestId('segment-confirm-dialog-0')
+  const path = segmentTaskPath(taskId, 'segments/0/confirm')
+  try {
+    const { versionId, review } = await openReviewedDialog(page, services, taskId)
+    await jm013PanelScreenshot(page, 'race-dialog.png')
+    const replacementId = await reviewReplacement(services, taskId, review.request().postDataJSON())
+    expect(replacementId).not.toBe(versionId)
+    const rejected = await actAndWaitForPath(page, 'POST', path, 409, () =>
+      page.getByTestId('segment-confirm-submit-0').click(),
+    )
+    expect(rejected.request().postDataJSON()).toEqual({ confirmed: true, versionId })
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByTestId('segment-review-notice')).toContainText('版本已变化')
+    await expect(page.getByTestId('segment-active-version-0')).toContainText('当前版本 v2')
+    await expect(page.getByTestId('segment-version-0-2')).toHaveAttribute('data-confirmed', 'false')
+    await expect(button).toBeDisabled()
+    await expect(page.getByTestId('segment-confirm-hint-0')).toContainText('请先试听当前版本')
+    await jm013PanelScreenshot(page, 'race-rejected.png')
+    await page.getByTestId('segment-preview-button-0').click()
+    await expect(page.getByTestId('segment-preview-player-0')).toHaveAttribute(
+      'data-version-id',
+      replacementId,
+    )
+    await button.click()
+    await expect(dialog).toHaveAttribute('data-version-id', replacementId)
+    await expect(dialog).toContainText('v2')
+    const accepted = await actAndWaitForPath(page, 'POST', path, 200, () =>
+      page.getByTestId('segment-confirm-submit-0').click(),
+    )
+    expect(accepted.request().postDataJSON()).toEqual({ confirmed: true, versionId: replacementId })
+    await expect(page.getByTestId('segment-confirmed-0')).toContainText('绑定当前版本 v2')
+    await expect(page.getByTestId('segment-version-0-1')).toHaveAttribute('data-confirmed', 'false')
     expect(blocked).toEqual([])
   } finally {
     resetSegmentReviewScenario(services)

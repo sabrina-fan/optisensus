@@ -138,12 +138,12 @@ export class JmSegmentReviewService {
     const action = 'confirm_jm_segment'
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
       const segmentIndex = parseSegmentIndex(indexRaw)
-      parseJm(parseSegmentConfirmBody(body))
-      const state = await confirmSegmentOp(deps, context, taskId, segmentIndex)
+      const versionId = parseJm(parseSegmentConfirmBody(body))
+      const state = await confirmSegmentOp(deps, context, taskId, segmentIndex, versionId)
       this.access.audit(action, context, {
         taskId,
         segmentIndex,
-        versionId: state.segments[segmentIndex]?.activeVersionId ?? null,
+        versionId,
       })
       return { status: 200, body: { status: 'ok', ...state } }
     })

@@ -13,7 +13,10 @@ import {
   runPitchScenario,
   runReviewFailureAndThresholdScenario,
 } from './support/jm-013-segment-review-checks.mts'
-import { runVersionHistoryScenario } from './support/jm-013-segment-review-history.mts'
+import {
+  runStaleConfirmationScenario,
+  runVersionHistoryScenario,
+} from './support/jm-013-segment-review-history.mts'
 import { runAccessScenario, runUploadAndOptionBoundaries } from './support/jm-013-segment-review-boundary.mts'
 import { runLockedAndGenerateGateScenario } from './support/jm-013-segment-review-gate.mts'
 
@@ -81,4 +84,9 @@ test('上传参数、模型权限、跨项目跨工作台、只读成员与生�
   await runUploadAndOptionBoundaries(ctx, env.platform, env.modelsSimulator)
   await runAccessScenario(ctx, env.platform, env.modelsSimulator)
   await runLockedAndGenerateGateScenario(ctx, env.platform, env.modelsSimulator)
+})
+
+test('JM-013 换片复核后拒绝缺版本和旧试听版本，只有新版本可写确认', async () => {
+  assert.ok(env.modelsSimulator)
+  await runStaleConfirmationScenario(jmContext(), env.platform, env.modelsSimulator)
 })

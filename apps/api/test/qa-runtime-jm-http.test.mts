@@ -85,7 +85,9 @@ async function prepareTour() {
   setReviewScenarios(base.models, TOUR_SEGMENTS[0]!.text, { durationMs: 4000 })
   const review = await reviewSegment(segments, 0)
   assert.equal(review.status, 200, review.text)
-  await confirmSegment(segments, 0)
+  const { versionId } = (review.body as { review: { versionId: string } }).review
+  assert.ok(versionId)
+  await confirmSegment(segments, 0, versionId)
   const beforeState = await readSegmentState(segments)
   assert.equal(beforeState.segments[0]!.state, 'confirmed')
   return { base, segments, originals, assets, beforeState }
