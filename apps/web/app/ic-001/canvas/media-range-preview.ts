@@ -68,6 +68,49 @@ function usePlaybackClock(element: HTMLMediaElement | null, end: number) {
   return { current, playing }
 }
 
+// 部分同源预览只返回完整文件。浏览器此时可播放，但定位会静默跳回零秒。
+async function localPreview(src: string, signal: AbortSignal) {
+  const response = await fetch(src, { mode: 'same-origin', signal })
+  if (!response.ok) throw new Error('媒体加载失败')
+  const blob = await response.blob()
+  signal.throwIfAborted()
+  return URL.createObjectURL(blob)
+}
+
+function loadPreview(element: HTMLMediaElement, src: string, ready: (duration: number) => void) {
+  const controller = new AbortController()
+  let local: string | undefined
+  const failed = () => {
+    if (!controller.signal.aborted) ready(0)
+  }
+  function loaded() {
+    const { duration, seekable } = element
+    if (!Number.isFinite(duration) || duration <= 0) return failed()
+    if (seekable.length && seekable.end(seekable.length - 1) > 0) return ready(duration)
+    if (local) return failed()
+    void localPreview(src, controller.signal).then((url) => {
+      if (controller.signal.aborted) {
+        URL.revokeObjectURL(url)
+        return
+      }
+      local = url
+      element.src = url
+    }, failed)
+  }
+  element.addEventListener('loadedmetadata', loaded)
+  element.addEventListener('error', failed)
+  element.src = src
+  return () => {
+    controller.abort()
+    element.removeEventListener('loadedmetadata', loaded)
+    element.removeEventListener('error', failed)
+    element.pause()
+    element.removeAttribute('src')
+    element.load()
+    if (local) URL.revokeObjectURL(local)
+  }
+}
+
 export function useMediaPreview(src: string, busy: boolean) {
   const [element, attach] = useState<HTMLMediaElement | null>(null)
   const [duration, setDuration] = useState(0)
@@ -77,28 +120,11 @@ export function useMediaPreview(src: string, busy: boolean) {
   const attempt = useRef(0)
   useEffect(() => {
     if (!element) return
-    function failed() {
-      setDuration(0)
-      setFailure('无法加载此媒体，请检查文件或访问权限。')
-    }
-    function loaded() {
-      const total = element?.duration
-      if (!total || !Number.isFinite(total)) return failed()
+    return loadPreview(element, src, (total) => {
       setDuration(total)
       setRange({ start: 0, end: total })
-      setFailure('')
-    }
-    element.addEventListener('loadedmetadata', loaded)
-    element.addEventListener('error', failed)
-    element.src = src
-    return () => {
-      attempt.current++
-      element.removeEventListener('loadedmetadata', loaded)
-      element.removeEventListener('error', failed)
-      element.pause()
-      element.removeAttribute('src')
-      element.load()
-    }
+      setFailure(total ? '' : '无法加载此媒体，请检查文件或访问权限。')
+    })
   }, [src, element])
   useEffect(() => {
     if (busy) element?.pause()
@@ -117,7 +143,8 @@ export function useMediaPreview(src: string, busy: boolean) {
     const id = ++attempt.current
     void element.play().catch((reason: unknown) => {
       if (reason instanceof DOMException && reason.name === 'AbortError') return
-      if (id === attempt.current && !element.error) setFailure('播放失败，请重试或检查浏览器支持。')
+      if (id === attempt.current && element.isConnected && !element.error)
+        setFailure('播放失败，请重试或检查浏览器支持。')
     })
   }
   return { ...clock, attach, range, setRange, duration, failure, seek, toggle, pause: () => element?.pause() }
