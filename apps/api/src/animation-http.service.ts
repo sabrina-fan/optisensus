@@ -10,6 +10,7 @@ import { animationScopeOf } from './animation-http-support.js'
 import { AnimationPlatformService } from './animation-platform.service.js'
 import { parseCreateAnimationSnapshotBody, type CreateAnimationSnapshotInput } from './animation/policy.js'
 import { animationRecipesView } from './animation/recipes.js'
+import { prepareSpoken, type SpokenServices } from './animation-spoken.js'
 import { AnimationRenderService } from './animation-render.service.js'
 import { buildAnimationSnapshot, renderPlanForSnapshot, snapshotDigestOf } from './animation/snapshot.js'
 import type { AnimationMode, AnimationSnapshotRecord } from './animation/types.js'
@@ -118,6 +119,10 @@ export class AnimationHttpService {
     @Inject(AnimationRenderService) private readonly renders: AnimationRenderService,
     @Inject(AnimationPlatformService) private readonly platform: AnimationPlatformService,
   ) {}
+
+  prepareSpoken(route: AnimationRoute, body: unknown, services: SpokenServices): Promise<AccessResult> {
+    return prepareSpoken({ ...services, context: this.context, platform: this.platform }, route, body)
+  }
 
   recipes(route: AnimationRoute): Promise<AccessResult> {
     return this.context.run(route, 'read_animation_recipes', false, async () => ({
