@@ -16,7 +16,7 @@ import { system } from '../ic-010-parity-prompt.mts'
 
 export type JsonRecord = Record<string, unknown>
 
-export const IC_CANVAS_NAME = 'QA-AI 出口矩阵画布'
+const IC_CANVAS_NAME = 'QA-AI 出口矩阵画布'
 export const IC_PROMPT = { prompt: '合成画布助手请求' }
 export const GET_NODE_TOOL = {
   name: 'get_node',
