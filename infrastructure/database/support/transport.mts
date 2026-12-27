@@ -29,14 +29,17 @@ export function probeTransport(port: number, timeout = 2000): Promise<void> {
 
 // Colima allocates random published ports in the guest, which cannot see
 // listeners on the Darwin host. Release the host reservation before Compose.
-export async function selectHostPort(): Promise<number> {
+export async function selectHostPort(excluded?: number): Promise<number> {
   const listener = createServer((socket) => socket.destroy())
   listener.listen(0, '127.0.0.1')
   await once(listener, 'listening')
-  const address = listener.address()
-  await new Promise<void>((resolve, reject) => {
-    listener.close((error) => (error ? reject(error) : resolve()))
-  })
-  if (!address || typeof address === 'string') throw new Error('测试 PostgreSQL 宿主端口分配失败')
-  return address.port
+  try {
+    const address = listener.address()
+    if (!address || typeof address === 'string') throw new Error('测试 PostgreSQL 宿主端口分配失败')
+    // Keep an excluded port bound while selecting a distinct replacement.
+    if (address.port === excluded) return await selectHostPort()
+    return address.port
+  } finally {
+    await listener[Symbol.asyncDispose]()
+  }
 }

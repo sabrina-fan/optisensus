@@ -29,7 +29,7 @@ async function prepareReplacement(publication: Publication, id: string): Promise
   return publication.gone(id) && !publication.cancelled()
 }
 
-function docker(...args: string[]) {
+export function docker(...args: string[]) {
   return execFileSync('docker', ['--context', 'colima-optisensus', ...args], {
     encoding: 'utf8',
     env: sanitizedEnv(),

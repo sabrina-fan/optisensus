@@ -64,7 +64,14 @@ function fakeDockerScript(calls: string, mode: string, control: string): string 
   return `#!/bin/sh
 case "$1" in
   context) if [ "$2" = show ]; then echo default; else echo unix:///tmp/unused.sock; fi; exit 0 ;;
-  --context) ;;
+  --context)
+    case "$3" in
+      ps|network|volume)
+        case "$*" in
+          *"--filter label=com.docker.compose.project=optisensus-base002-"*) exit 0 ;;
+          *) exit 69 ;;
+        esac ;;
+    esac ;;
   *) exit 64 ;;
 esac
 publish() {
