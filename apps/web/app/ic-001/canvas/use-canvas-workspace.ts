@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { openCanvas } from '../../../lib/canvas-archive-client.ts'
+import { summaryOf } from './canvas-archive-model.ts'
+import { type CanvasOperation, manageCanvas, openCanvas } from '../../../lib/canvas-archive-client.ts'
 import type { CanvasWorkspaceOption, BusyState } from './canvas-archive-model.ts'
 import { useCanvasCollection } from './use-canvas-collection.ts'
 import { useCanvasEditor } from './use-canvas-editor.ts'
@@ -57,6 +58,32 @@ function useCanvasReload(
   }, [workspaceId, canvasId, applyCanvas, mergeSummary, setActionState])
 }
 
+async function runManagement(
+  collection: Collection,
+  action: CanvasOperation,
+  setBusy: (value: BusyState) => void,
+) {
+  setBusy('manage')
+  try {
+    const result = await manageCanvas(collection.workspaceId, action)
+    if (!result.ok) {
+      collection.setActionState({ state: 'error', message: result.error.message })
+      return
+    }
+    const project = result.value
+    if (!('document' in project)) {
+      collection.resetCanvas()
+      collection.replaceSummaries((items) => items.filter((item) => item.id !== project.id))
+      return
+    }
+    collection.replaceSummaries((items) => [summaryOf(project), ...items])
+    collection.applyCanvas(project)
+    collection.setActionState({ state: 'success', message: '已创建「' + project.name + '」' })
+  } finally {
+    setBusy(null)
+  }
+}
+
 export function useCanvasWorkspace(options: {
   workspaceId: string
   workspaces: readonly CanvasWorkspaceOption[]
@@ -110,6 +137,10 @@ export function useCanvasWorkspace(options: {
     editor,
     exported,
     frame,
+    manage: (action: CanvasOperation) => {
+      if (canWrite && busy === null && !collection.detailLoading && !collection.listLoading)
+        void runManagement(collection, action, setBusy)
+    },
     handleRefresh,
     handleSelect,
     reloadCanvas,

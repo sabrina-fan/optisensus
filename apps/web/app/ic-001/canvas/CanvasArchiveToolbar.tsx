@@ -1,13 +1,15 @@
-import type { CanvasWorkspaceOption, BusyState } from './canvas-archive-model.ts'
+import { CanvasManagement } from './CanvasManagement.tsx'
+import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
+import type { CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import styles from './CanvasArchive.module.css'
 
 export function CanvasArchiveHeader() {
   return (
     <header className={styles.header}>
       <p className={styles.eyebrow}>IC-001 · 无限画布</p>
-      <h1>画布项目管理 · 归档往返</h1>
+      <h1>我的画布</h1>
       <p className={styles.lede}>
-        导入定制版 v3 画布归档后核对节点关系、分组、媒体摘要与画布版本；缺媒体时展示报告且保留原项目继续编辑。
+        新建画布，或从 ZIP 恢复已有创作。
         <a href="/ic-010/assistant-lab" data-testid="canvas-assistant-link">
           {' '}
           打开画布助手
@@ -15,13 +17,6 @@ export function CanvasArchiveHeader() {
       </p>
     </header>
   )
-}
-
-type CanvasToolbarState = {
-  activeWorkspace: CanvasWorkspaceOption | undefined
-  canWrite: boolean
-  busy: BusyState
-  handleRefresh: () => Promise<void>
 }
 
 export function CanvasToolbar({
@@ -33,7 +28,7 @@ export function CanvasToolbar({
   workspaces: readonly CanvasWorkspaceOption[]
   workspaceId: string
   onWorkspaceChange: (workspaceId: string) => void
-  state: CanvasToolbarState
+  state: CanvasWorkspaceController
 }) {
   const { activeWorkspace, canWrite, busy, handleRefresh } = state
   return (
@@ -71,6 +66,7 @@ export function CanvasToolbar({
       >
         刷新列表
       </button>
+      <CanvasManagement state={state} />
     </div>
   )
 }
