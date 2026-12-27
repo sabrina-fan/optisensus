@@ -169,6 +169,9 @@ function ScriptVideoPageView({
               」：打开只读随包示例，另存个人副本后修改文案与设置，预览节点连线；启用 AI
               分镜或自动生成后按条执行并可重试失败项；经隔离渲染输出 MP4，归档到交付服务后申请下载授权。
             </p>
+            <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(detail.workspace.id) + '#ic-data'}>
+              浏览随包创作资料
+            </a>
           </div>
           <a className="os-button os-button--ghost back-link" href={backHref} data-testid="back-to-workbench">
             返回工作台

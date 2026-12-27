@@ -10,6 +10,7 @@ import type { CanvasImport } from './use-canvas-import.ts'
 import { CanvasArchiveHeader, CanvasToolbar } from './CanvasArchiveToolbar.tsx'
 import { ArchiveImportPanel, CanvasListPanel } from './CanvasArchiveSidebar.tsx'
 import { CanvasDetailArea } from './CanvasArchiveDetail.tsx'
+import { BundleShelf } from './BundleShelf.tsx'
 import styles from './CanvasArchive.module.css'
 
 export type CanvasArchiveWorkspaceProps = {
@@ -79,9 +80,12 @@ function CanvasMain(props: {
   )
 }
 
+const emptyProjects: readonly CanvasProjectOption[] = []
+
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
   const { workspaces, workspaceId, onWorkspaceChange, controller } = props
   const { collection, imported, editor, exported, frame } = controller
+  const projects = workspaces.find((w) => w.id === workspaceId)?.projects ?? emptyProjects
   return (
     <main
       className={styles.page}
@@ -95,6 +99,12 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
         workspaceId={workspaceId}
         onWorkspaceChange={onWorkspaceChange}
         state={controller}
+      />
+      <BundleShelf
+        workspace={workspaceId}
+        projects={projects}
+        disabled={!controller.canWrite || controller.busy !== null}
+        copy={imported.copyBundle}
       />
       {collection.listError ? (
         <p className={styles.errorBanner} role="alert" data-testid="canvas-list-error">
@@ -111,7 +121,7 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
         />
         <CanvasMain
           workspaceId={workspaceId}
-          projects={workspaces.find((item) => item.id === workspaceId)?.projects ?? []}
+          projects={projects}
           onDepthSettled={controller.reloadCanvas}
           canWrite={controller.canWrite}
           busy={controller.busy}

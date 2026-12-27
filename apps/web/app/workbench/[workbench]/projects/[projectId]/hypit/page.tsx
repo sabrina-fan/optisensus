@@ -36,6 +36,9 @@ export default async function HypitPage(props: Props) {
           <div>
             <p className="eyebrow">{project.name}</p>
             <h1>Hypit 视频复刻</h1>
+            <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(workspaceId) + '#ic-data'}>
+              浏览随包创作资料
+            </a>
           </div>
           <a
             className="os-button os-button--ghost"

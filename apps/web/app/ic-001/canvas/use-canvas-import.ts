@@ -89,15 +89,15 @@ export function useCanvasImport(options: {
     setSelectedFile(event.target.files?.[0] ?? null)
   }
 
-  async function handleImport() {
-    if (!selectedFile || !canWrite || busy !== null) return
-    const fileName = selectedFile.name
+  async function importFile(load: () => Promise<File>) {
+    if (!canWrite || busy !== null) return
     setBusy('import')
-    setImportStatus({ state: 'loading', message: `正在导入 ${fileName}…`, fileName })
     try {
+      const file = await load()
+      setImportStatus({ state: 'loading', message: '正在导入 ' + file.name + '…', fileName: file.name })
       await runImport({
         workspaceId,
-        file: selectedFile,
+        file,
         setImportStatus,
         onImported,
         onListed,
@@ -110,7 +110,11 @@ export function useCanvasImport(options: {
     }
   }
 
-  return { importStatus, selectedFile, fileInputRef, handleFileChange, handleImport }
+  async function handleImport() {
+    if (selectedFile) await importFile(() => Promise.resolve(selectedFile))
+  }
+
+  return { importStatus, selectedFile, fileInputRef, handleFileChange, handleImport, copyBundle: importFile }
 }
 
 export type CanvasImport = ReturnType<typeof useCanvasImport>

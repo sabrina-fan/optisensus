@@ -189,6 +189,9 @@ function PopostPageView({
               」：编排多镜头场景与旁白授权，保留上传配音音轨并仅对无配音镜头合成；预览后渲染整片并打包
               ZIP，解包核对时长、镜头、字体、音轨与摘要；换旁白重渲染后旧成片摘要保持不变。
             </p>
+            <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(detail.workspace.id) + '#ic-data'}>
+              浏览随包创作资料
+            </a>
           </div>
           <a className="os-button os-button--ghost back-link" href={backHref} data-testid="back-to-workbench">
             返回工作台

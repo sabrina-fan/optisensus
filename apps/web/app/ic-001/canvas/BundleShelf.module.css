@@ -1,0 +1,56 @@
+.box {
+  padding: 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--os-color-border);
+  background: var(--os-color-surface);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.box summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 28%) minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 12px;
+}
+.list,
+.detail {
+  overflow: auto;
+  max-height: 420px;
+  overflow-wrap: anywhere;
+}
+.list button {
+  display: block;
+  margin-bottom: 4px;
+}
+.materials {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+}
+.materials figure {
+  margin: 10px 0;
+}
+.materials :is(video, img, audio) {
+  width: 100%;
+  max-height: 210px;
+  object-fit: contain;
+}
+.detail pre,
+.detail p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+@media (max-width: 650px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .list {
+    max-height: 155px;
+  }
+}
