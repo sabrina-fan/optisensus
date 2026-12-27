@@ -158,3 +158,20 @@ export function parseListCanvasesQuery(query: unknown): CanvasParseResult<ListCa
   if (includeDeleted === undefined) return { ok: false, tampered: false }
   return { ok: true, value: { includeDeleted } }
 }
+
+export function parseMediaPreviewQuery(
+  query: unknown,
+): CanvasParseResult<{ version: number; nodeId: string }> {
+  const parsed = allowedRecord(query, ['version', 'nodeId'])
+  if (!parsed.ok) return parsed
+  const { version, nodeId } = parsed.value
+  if (
+    typeof version !== 'string' ||
+    !/^[1-9]\d{0,15}$/u.test(version) ||
+    !Number.isSafeInteger(Number(version)) ||
+    typeof nodeId !== 'string' ||
+    !/^[A-Za-z0-9._:-]{1,128}$/u.test(nodeId)
+  )
+    return { ok: false, tampered: false }
+  return { ok: true, value: { version: Number(version), nodeId } }
+}
