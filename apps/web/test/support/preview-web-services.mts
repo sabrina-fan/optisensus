@@ -66,6 +66,7 @@ export type PreviewWebServices = {
   accountCookie: string
   sourceSha256: string
   proxySha256: string
+  playbackProxy: Awaited<ReturnType<typeof generatePreviewProxy>>
   close: () => Promise<void>
 }
 
@@ -150,7 +151,10 @@ async function startWeb(webPort: number, apiBase: string): Promise<Started> {
   return { process: running, base: `http://127.0.0.1:${webPort}` }
 }
 
-async function generateProxyBytes(): Promise<Buffer> {
+export async function generatePreviewProxy() {
+  const fps = 30
+  const seconds = 1
+  const timescale = fps * 1000
   const work = await mkdtemp(join(tmpdir(), 'sh002-proxy-'))
   try {
     const output = join(work, 'proxy.mp4')
@@ -163,22 +167,29 @@ async function generateProxyBytes(): Promise<Buffer> {
         '-f',
         'lavfi',
         '-i',
-        'testsrc2=size=404x720:rate=24:duration=1',
+        `testsrc2=size=404x720:rate=${fps}:duration=${seconds}`,
         '-c:v',
         'libx264',
         '-preset',
         'ultrafast',
         '-pix_fmt',
         'yuv420p',
+        '-video_track_timescale',
+        String(timescale),
         '-movflags',
         '+faststart',
         output,
       ],
       { timeout: 60000 },
     )
-    return await readFile(output)
+    return {
+      bytes: await readFile(output),
+      durationPts: seconds * timescale,
+      timeBaseNumerator: 1,
+      timeBaseDenominator: timescale,
+    }
   } finally {
-    await rm(work, { recursive: true, force: true }).catch(() => undefined)
+    await rm(work, { recursive: true, force: true })
   }
 }
 
@@ -271,6 +282,7 @@ function configureFixtures(simulator: Mp003Simulator, versionId: string, proxyBy
     videoCodec: 'h264',
     formatName: 'mp4',
   })
+  // SH-002 的缺帧场景单独模拟覆盖到 3 秒，实播核验使用 playbackProxy。
   simulator.setTranscodeFixture(versionId, {
     bytes: proxyBytes,
     durationPts: 3000,
@@ -332,7 +344,7 @@ export async function startPreviewWebServices(
   startDatabase = startTestPostgres,
 ): Promise<PreviewWebServices> {
   await mkdir(screenshotDir, { recursive: true })
-  const proxyBytes = await generateProxyBytes()
+  const playbackProxy = await generatePreviewProxy()
   const sourceBytes = syntheticSourceBytes()
   const parts: CloseParts = {}
   try {
@@ -359,7 +371,7 @@ export async function startPreviewWebServices(
     await grantEntitlement(api.base, account.cookie, workspaceId, 'ic')
     const project = await createProject(api.base, account.cookie, workspaceId, 'ic', 'SH-002 浏览器预览项目')
     const uploaded = await uploadSourceVideo(api.base, account.cookie, workspaceId, project.id, sourceBytes)
-    configureFixtures(simulator, uploaded.versionId, proxyBytes)
+    configureFixtures(simulator, uploaded.versionId, playbackProxy.bytes)
     let closed = false
     return {
       apiBase: api.base,
@@ -375,7 +387,8 @@ export async function startPreviewWebServices(
       referenceId: uploaded.referenceId,
       accountCookie: account.cookie,
       sourceSha256: sha256Of(sourceBytes),
-      proxySha256: sha256Of(proxyBytes),
+      proxySha256: sha256Of(playbackProxy.bytes),
+      playbackProxy,
       close: async () => {
         if (closed) return
         closed = true
