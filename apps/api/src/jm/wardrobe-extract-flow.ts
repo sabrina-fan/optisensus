@@ -1,3 +1,4 @@
+import { automaticShirt } from './wardrobe-extract-auto.js'
 import { completePlatformWrite, issuePlatformWriteGrant } from '../asset-preview-write-platform.js'
 import type { PlatformCaller } from '../platform-assets.client.js'
 import { JmError } from './errors.js'
@@ -80,7 +81,8 @@ export async function loadWardrobeTask(
   if (!regionResult.ok) {
     throw new JmError('JM_WARDROBE_LOW_QUALITY', regionResult.message)
   }
-  return { task, source, regionResult }
+  const detected = input.crop === null ? await automaticShirt(deps, context, task, source) : null
+  return { task, source, regionResult: detected ?? regionResult }
 }
 
 export async function resolveWardrobeCache(
@@ -98,6 +100,7 @@ export async function resolveWardrobeCache(
     projectId: context.scope.projectId,
   }
   const policyFingerprint = wardrobePolicyFingerprint({
+    sampleMs: regionResult.sampleMs,
     userId: context.userId,
     scope,
     source,
@@ -220,6 +223,7 @@ export async function extractWardrobeMedia(input: {
     retentionClass: 'result',
   })
   const request = buildWardrobeRequest({
+    sampleMs: regionResult.sampleMs,
     context: deps.mediaContextFor(context),
     source,
     readGrant,

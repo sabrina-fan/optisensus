@@ -1,3 +1,5 @@
+import { bundleSource } from './templates/version-storage.ts'
+import { TemplateError } from './templates/errors.ts'
 import { createHash } from 'node:crypto'
 import type { BookStudioRuntime, ServiceScope } from './book-studio-runtime.ts'
 import { bundleBookStyle } from './gallery/book-bundle.ts'
@@ -58,11 +60,6 @@ function independentStyle(snapshot: StyleTemplateSnapshot, now: Date) {
   const { style, authorization } = snapshot
   // 图鉴与随包另存的快照只能从当前仍可用的来源进入目录。
   if (style.entryId !== null || style.kind !== 'style') return false
-  if (
-    authorization.scope.startsWith('CY 随包风格 · ') &&
-    /^bnd_[a-f0-9-]{36}$/u.test(authorization.licenseId ?? '')
-  )
-    return false
   return authorizationActive(authorization, now)
 }
 
@@ -79,12 +76,18 @@ async function localStyles(runtime: BookStudioRuntime, context: ServiceScope, no
   const query = { scope, kind: 'editing-style' as const }
   const seen = new Set<string>()
   for (const summary of await store.list({ ...query, includeRetired: false })) {
-    const version = await store.read({
-      ...query,
-      templateId: summary.templateId,
-      version: summary.latestVersion,
-      purpose: 'new-run',
-    })
+    const version = await store
+      .read({
+        ...query,
+        templateId: summary.templateId,
+        version: summary.latestVersion,
+        purpose: 'new-run',
+      })
+      .catch((error: unknown) => {
+        if (error instanceof TemplateError && error.code === 'TEMPLATE_UNAUTHORIZED') return null
+        throw error
+      })
+    if (!version || version[bundleSource]) continue
     const snapshot = snapshotForVersion(version)
     if (!snapshot || !independentStyle(snapshot, now)) continue
     if (seen.has(version.snapshotHash)) continue

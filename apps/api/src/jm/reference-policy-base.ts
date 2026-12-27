@@ -116,6 +116,7 @@ export function wardrobeCacheKey(input: {
 }
 
 export function wardrobePolicyFingerprint(input: {
+  readonly sampleMs?: number | undefined
   readonly userId: string
   readonly scope: JmWardrobeCacheScope
   readonly source: JmFirstSegmentSource
@@ -145,7 +146,10 @@ export function wardrobePolicyFingerprint(input: {
     model: {
       operation: 'media.frame',
       contractVersion: MP003_CONTRACT.version,
-      selection: { strategy: 'head' },
+      selection:
+        input.sampleMs === undefined
+          ? { strategy: 'head' }
+          : { strategy: 'timestamp', sampleMs: input.sampleMs },
       output: {
         format: 'png',
         sizing: { mode: 'source' },
@@ -156,7 +160,7 @@ export function wardrobePolicyFingerprint(input: {
     timeGranularity: {
       unit: 'frame',
       contractVersion: MP003_CONTRACT.version,
-      selection: 'head',
+      selection: input.sampleMs === undefined ? 'head' : 'timestamp',
     },
     authorizationBoundary: {
       action: 'jm.wardrobe.extract',
@@ -164,7 +168,7 @@ export function wardrobePolicyFingerprint(input: {
       authorized: true,
     },
     recipe: {
-      id: 'wardrobe-extract-v1',
+      id: input.sampleMs === undefined ? 'wardrobe-extract-v1' : 'face-shirt-v1',
       cropVersion: input.cropVersion,
       outputWidth: input.outputWidth,
       outputHeight: input.outputHeight,

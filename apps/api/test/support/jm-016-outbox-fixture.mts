@@ -20,3 +20,25 @@ export async function readPurgeAudit(adminUrl: string, taskId: string) {
     [taskId],
   )
 }
+
+export async function readPurgeProgress(adminUrl: string, taskId: string) {
+  const [row] = await adminSqlSelect<{ state: string; trace: { action: string }[]; refs: number }>(
+    adminUrl,
+    `SELECT state, trace,
+   (SELECT count(*)::int FROM business.jm_task_references WHERE task_id=$1) AS refs
+   FROM business.jm_task_deletions WHERE task_id=$1`,
+    [taskId],
+  )
+  if (!row) throw new Error('未找到清理记录')
+  return { state: row.state, actions: row.trace.map((entry) => entry.action), refs: row.refs }
+}
+
+export async function expirePurgeLease(adminUrl: string, taskId: string) {
+  await adminSqlExecute(
+    adminUrl,
+    `UPDATE business.jm_task_deletions
+    SET updated_at=updated_at-interval '1 hour', purge_started_at=purge_started_at-interval '1 hour'
+    WHERE task_id=$1 AND state='purging' AND purge_started_at IS NOT NULL`,
+    [taskId],
+  )
+}

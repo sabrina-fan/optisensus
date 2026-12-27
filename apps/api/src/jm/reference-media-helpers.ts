@@ -18,6 +18,7 @@ import type {
 import { downloadVersionBytes } from './review-media.js'
 
 type MediaProcessingInput = {
+  autoPortrait: boolean
   deps: JmOperationDeps
   caller: PlatformCaller
   role: JmReferenceRole
@@ -53,6 +54,7 @@ export type AttachMediaResult = {
 
 async function buildProcessedRecord(input: MediaProcessingInput): Promise<JmReferenceProcessedRecord> {
   const processed = await processReferenceMedia({
+    autoPortrait: input.autoPortrait,
     role: input.role,
     contentType: input.contentType,
     fileName: input.fileName,

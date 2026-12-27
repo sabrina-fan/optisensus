@@ -8,17 +8,14 @@ import unicodedata
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING
 
 from tools.bundle_scan import Bundle, Member
 from tools.bundle_scan.guard import ScanError, require
 from tools.bundle_scan.policy import DOUBT, LOCAL, PERSONAL, SECRET
 
 from .cy_sounds import sounds
+from .json_fields import is_entries, is_record
 from .prepare import KEY, Item, Media
-
-if TYPE_CHECKING:
-    from typing import TypeGuard
 
 APP = "CY-Studio/app/"
 KIT = "CY-Studio/skills/talking-head-shotcraft/"
@@ -78,15 +75,6 @@ def approved_catalog(member: Member) -> bool:
         and member.name == (ROOT + "catalog.json",)
         and member.reasons in (("cy_style",), ("cy_style", "permission_body", "permission_value"))
     )
-
-
-def is_record(value: object) -> TypeGuard[dict[str, object]]:
-    # JSON object keys are always strings.
-    return isinstance(value, dict)
-
-
-def is_entries(value: object) -> TypeGuard[list[object]]:
-    return isinstance(value, list)
 
 
 def style_text(value: object) -> str:
