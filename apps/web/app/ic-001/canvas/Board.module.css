@@ -442,6 +442,9 @@
   }
 }
 .assistant {
+  --assistant-card: var(--os-color-surface-muted);
+  --assistant-card-border: var(--os-color-border);
+  --assistant-muted: var(--os-color-text-muted);
   position: absolute;
   right: 8px;
   top: 64px;
@@ -795,6 +798,20 @@ dialog.menu strong {
     min-height: 30px;
     padding: 4px;
   }
+  .surface:has(.map) .empty {
+    inset: 54px 140px 102px 8px;
+    display: grid;
+    align-content: center;
+    gap: 4px;
+    line-height: 1.25;
+  }
+  .surface:has(.map) .empty strong {
+    font-size: 18px;
+  }
+  .surface:has(.map) .empty p {
+    margin: 0;
+    font-size: 12px;
+  }
   .board .map {
     bottom: 106px;
   }
@@ -873,6 +890,14 @@ dialog.menu strong {
     width: max-content;
     flex-wrap: wrap;
     justify-content: center;
+  }
+  .surface:has(.map) .empty {
+    inset: 78px 94px 124px 5px;
+    line-height: 1.15;
+    gap: 1px;
+  }
+  .surface:has(.map) .empty strong {
+    font-size: 13px;
   }
   .board .map {
     width: 76px;

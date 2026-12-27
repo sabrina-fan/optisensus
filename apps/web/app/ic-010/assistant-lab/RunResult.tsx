@@ -32,7 +32,7 @@ function ToolResults({ results }: { results: readonly AssistantToolResult[] }) {
 export function RunResult({ result }: { result: AssistantRunResponse }) {
   const { invocation } = result
   return (
-    <div data-testid="run-result">
+    <div className={styles.reply} data-testid="run-result">
       <div className={styles.card}>
         <div className={styles.row}>
           <span className={styles.badge} data-outcome="ok">
