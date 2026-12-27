@@ -56,11 +56,11 @@ export function fixture(input: FixtureInput): Fixture {
   }
 }
 
-export function scopedFixture(input: ScopedFixtureInput): Fixture {
+function scopedFixture(input: ScopedFixtureInput): Fixture {
   return fixture({ ...input, created: ago(input.ageMs) })
 }
 
-export function inspectJson(item: Fixture, id = item.id): string {
+function inspectJson(item: Fixture, id = item.id): string {
   return JSON.stringify([
     {
       Id: id,
