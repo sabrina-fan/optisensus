@@ -17,7 +17,7 @@ import {
 } from './use-final-composition.ts'
 
 const FALLBACK_LIMITATIONS = [
-  '按段落顺序合成，输出 720×1280 · 24fps · AAC 44.1kHz',
+  '按段落顺序合成，首段宽度达到 720 像素时输出 720×1280，否则输出 480×854 · 24fps · AAC 44.1kHz',
   '未通过复核或人工确认的分段不会参与合成',
   '历史版本保留并保留片段来源可追溯',
 ]

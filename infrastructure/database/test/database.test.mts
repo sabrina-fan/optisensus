@@ -116,6 +116,54 @@ test('从空库迁移、重复迁移不产生重复数据并读回合成记录',
   }
 })
 
+test('JM-014 成片格式约束允许高清和低清两档，并继续限制编码与音轨', async () => {
+  const url = space.runtimeEnv.OPTISENSUS_JM_DATABASE_URL
+  assert.ok(url)
+  const db = new Client({ connectionString: url })
+  await db.connect()
+  try {
+    await db.query('BEGIN')
+    const rows = await db.query<{ id: string }>(
+      'SELECT id FROM business.jm_final_compositions ORDER BY id LIMIT 1',
+    )
+    assert.equal(rows.rows.length, 1)
+    const id = rows.rows[0]!.id
+    for (const [width, height] of [
+      [720, 1280],
+      [480, 854],
+      [720, 1280],
+    ] as const) {
+      await db.query('UPDATE business.jm_final_compositions SET width=$1, height=$2 WHERE id=$3', [
+        width,
+        height,
+        id,
+      ])
+    }
+    const rejectedFields: Array<[string, string[]]> = [
+      ['width=$1, height=$2', ['480', '1280']],
+      ['width=$1, height=$2', ['720', '854']],
+      ['width=$1, height=$2', ['640', '854']],
+      ['fps=$1', ['30']],
+      ['video_codec=$1', ['vp9']],
+      ['pixel_format=$1', ['yuv444p']],
+      ['audio_codec=$1', ['mp3']],
+      ['audio_channels=$1', ['2']],
+      ['audio_sample_rate=$1', ['48000']],
+    ]
+    for (const [assignment, values] of rejectedFields) {
+      await rejected(
+        db,
+        `UPDATE business.jm_final_compositions SET ${assignment} WHERE id=$${values.length + 1}`,
+        '23514',
+        [...values, id],
+      )
+    }
+  } finally {
+    await db.query('ROLLBACK')
+    await db.end()
+  }
+})
+
 test('SH-004 独立提示词表只含一条 IC 合成配置，五项及归属逐字段读回', async () => {
   const db = await createRuntimeDatabase(space.runtimeEnv)
   try {
@@ -246,7 +294,7 @@ test('DATA-001 原包导入业务约束、跨台引用与撤回保留副本', as
   }
 })
 
-async function rejected(db: Client, sql: string, code: string, params: string[] = []) {
+async function rejected(db: Client, sql: string, code: string, params: Array<string | number> = []) {
   await db.query('SAVEPOINT probe')
   await assert.rejects(db.query(sql, params), { code })
   await db.query('ROLLBACK TO SAVEPOINT probe')

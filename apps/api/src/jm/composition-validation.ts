@@ -1,4 +1,4 @@
-import { JM_COMPOSITION_FORMAT } from './composition-policy.ts'
+import { compositionFormat, JM_COMPOSITION_FORMAT } from './composition-policy.ts'
 
 export type CompositionClipProbe = {
   videoStartSeconds: number
@@ -38,6 +38,7 @@ export function compositionTimingOf(clips: readonly CompositionClipProbe[]): Com
 function inputProblem(index: number, clip: CompositionClipProbe): string | null {
   const label = `第${index + 1}段`
   if (!clip.hasVideo || clip.videoCodec === null) return `${label}缺少可用的视频流`
+  if (!Number.isSafeInteger(clip.width) || clip.width <= 0) return `${label}宽度无效`
   if (clip.durationSeconds <= 0) return `${label}时长无效`
   if (!clip.hasAudio || clip.audioCodec === null) return `${label}缺少音轨`
   if (clip.audioStartSeconds === null) return `${label}音轨起点无效`
@@ -82,8 +83,8 @@ function timingProblem(output: CompositionClipProbe, timing: CompositionTiming):
   return null
 }
 
-function formatProblems(output: CompositionClipProbe): Array<[boolean, string]> {
-  const format = JM_COMPOSITION_FORMAT
+function formatProblems(output: CompositionClipProbe, firstWidth: number): Array<[boolean, string]> {
+  const format = compositionFormat(firstWidth)
   return [
     [
       output.width !== format.width || output.height !== format.height,
@@ -104,12 +105,16 @@ function formatProblems(output: CompositionClipProbe): Array<[boolean, string]> 
   ]
 }
 
-function outputProblem(output: CompositionClipProbe, timing: CompositionTiming): string | null {
+function outputProblem(
+  output: CompositionClipProbe,
+  timing: CompositionTiming,
+  firstWidth: number,
+): string | null {
   const stream = streamProblem(output)
   if (stream !== null) return stream
   const timingIssue = timingProblem(output, timing)
   if (timingIssue !== null) return timingIssue
-  for (const [failed, message] of formatProblems(output)) {
+  for (const [failed, message] of formatProblems(output, firstWidth)) {
     if (failed) return message
   }
   return null
@@ -119,6 +124,8 @@ export function validateCompositionOutput(
   output: CompositionClipProbe,
   inputs: readonly CompositionClipProbe[],
 ): CompositionValidation {
-  const problem = outputProblem(output, compositionTimingOf(inputs))
+  const first = inputs[0]
+  if (!first) return { ok: false, reason: '成片缺少首段' }
+  const problem = outputProblem(output, compositionTimingOf(inputs), first.width)
   return problem === null ? { ok: true } : { ok: false, reason: problem }
 }

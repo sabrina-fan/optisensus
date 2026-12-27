@@ -16,6 +16,11 @@ export const JM_COMPOSITION_FORMAT = {
   audioSampleRate: 44100,
 } as const
 
+export function compositionFormat(firstWidth: number) {
+  if (firstWidth >= JM_COMPOSITION_FORMAT.width) return JM_COMPOSITION_FORMAT
+  return { ...JM_COMPOSITION_FORMAT, width: 480, height: 854 }
+}
+
 export type JmComposeInput = {
   expectedVersion: number
   licenseAuthorized: true
@@ -46,9 +51,9 @@ export type JmCompositionPolicyView = {
   limitations: string[]
 }
 
-export function compositionPolicyView(): JmCompositionPolicyView {
+export function compositionPolicyView(firstWidth?: number): JmCompositionPolicyView {
   return {
-    composition: { ...JM_COMPOSITION_FORMAT },
+    composition: { ...compositionFormat(firstWidth ?? JM_COMPOSITION_FORMAT.width) },
     billing: {
       submitsToJimeng: false,
       consumesCredits: false,
@@ -63,7 +68,7 @@ export function compositionPolicyView(): JmCompositionPolicyView {
     },
     limitations: [
       '按段落顺序逐段拼接当前生效的分段视频',
-      '统一输出 720×1280、24fps、H.264 yuv420p 视频与 AAC 单声道 44.1kHz 音轨',
+      '首段视频宽度达到 720 像素时输出 720×1280，否则输出 480×854。两档均为 24fps、H.264 yuv420p 视频与 AAC 单声道 44.1kHz 音轨',
       '片段须包含可解码的视频与音轨，未通过复核或合成失败不会替换当前成片',
       '每次合成保留历史版本，并记录成片来源的片段版本',
     ],

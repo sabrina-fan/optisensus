@@ -27,6 +27,10 @@ export function assertPolicyContract(): void {
     audioSampleRate: 44100,
   })
   const policy = compositionPolicyView()
+  const lowPolicy = compositionPolicyView(719)
+  const highPolicy = compositionPolicyView(720)
+  assert.deepEqual(lowPolicy.composition, { ...JM_COMPOSITION_FORMAT, width: 480, height: 854 })
+  assert.deepEqual(highPolicy.composition, JM_COMPOSITION_FORMAT)
   assert.equal(policy.billing.submitsToJimeng, false)
   assert.equal(policy.billing.consumesCredits, false)
   assert.ok(policy.billing.note.includes('不提交即梦'))
@@ -38,7 +42,16 @@ export function assertPolicyContract(): void {
   assert.ok(policy.license.note.includes('官方无水印'))
   assert.ok(policy.license.note.includes('delogo'))
   const limitations = policy.limitations.join('\n')
-  for (const keyword of ['按段落顺序', '720×1280', '24fps', 'AAC', '44.1kHz', '未通过复核', '历史版本']) {
+  for (const keyword of [
+    '按段落顺序',
+    '720×1280',
+    '480×854',
+    '24fps',
+    'AAC',
+    '44.1kHz',
+    '未通过复核',
+    '历史版本',
+  ]) {
     assert.ok(limitations.includes(keyword))
   }
 }
@@ -121,10 +134,29 @@ export function assertInputValidation(): void {
   const emptyDuration = validateCompositionInputs([clip({ durationSeconds: 0 })])
   assert.equal(emptyDuration.ok, false)
   assert.ok(!emptyDuration.ok && emptyDuration.reason.includes('时长'))
+  const invalidWidth = validateCompositionInputs([clip({ width: 0 })])
+  assert.equal(invalidWidth.ok, false)
+  assert.ok(!invalidWidth.ok && invalidWidth.reason.includes('宽度'))
 }
 
 export function assertOutputValidation(): void {
   assert.deepEqual(validateCompositionOutput(output(), [clip(), clip()]), { ok: true })
+  assert.deepEqual(
+    validateCompositionOutput(output({ width: 480, height: 854 }), [
+      clip({ width: 480, height: 854 }),
+      clip(),
+    ]),
+    { ok: true },
+  )
+  const lowWithHighOutput = validateCompositionOutput(output(), [clip({ width: 479, height: 854 }), clip()])
+  assert.equal(lowWithHighOutput.ok, false)
+  assert.ok(!lowWithHighOutput.ok && lowWithHighOutput.reason.includes('分辨率'))
+  const highWithLowOutput = validateCompositionOutput(output({ width: 480, height: 854 }), [
+    clip({ width: 720, height: 1280 }),
+    clip(),
+  ])
+  assert.equal(highWithLowOutput.ok, false)
+  assert.ok(!highWithLowOutput.ok && highWithLowOutput.reason.includes('分辨率'))
   const mismatches: Array<[Partial<CompositionClipProbe>, string]> = [
     [{ durationSeconds: 10 }, '时长'],
     [{ containerDurationSeconds: 10 }, '容器'],

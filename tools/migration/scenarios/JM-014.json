@@ -133,5 +133,59 @@
         "expected": { "error": "JM_WATERMARK_ERASE_FORBIDDEN" }
       }
     ]
+  },
+  {
+    "behavior": "首段宽度决定 480×854 或 720×1280 合片档位",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/core.py:295（20261219）按首段视频宽度达到 720 像素选择 720×1280，否则选择 480×854。同步保留 24fps、H.264 yuv420p 与 AAC 单声道 44.1kHz 约束；错档产物拒绝。",
+    "samples": [
+      {
+        "name": "低清首段输出低清",
+        "input": {
+          "clips": [4, 4],
+          "first": { "width": 480, "height": 854 },
+          "output": [8, 192],
+          "streams": { "width": 480, "height": 854 }
+        },
+        "expected": { "durationSeconds": 8, "expectedFrameCount": 192, "accepted": true }
+      },
+      {
+        "name": "七百一十九临界走低清",
+        "input": {
+          "clips": [4, 4],
+          "first": { "width": 719, "height": 1280 },
+          "output": [8, 192],
+          "streams": { "width": 480, "height": 854 }
+        },
+        "expected": { "durationSeconds": 8, "expectedFrameCount": 192, "accepted": true }
+      },
+      {
+        "name": "七百二十临界走高清",
+        "input": {
+          "clips": [4, 4],
+          "first": { "width": 720, "height": 1280 },
+          "output": [8, 192]
+        },
+        "expected": { "durationSeconds": 8, "expectedFrameCount": 192, "accepted": true }
+      },
+      {
+        "name": "低清首段拒绝高清输出",
+        "input": {
+          "clips": [4, 4],
+          "first": { "width": 480, "height": 854 },
+          "output": [8, 192]
+        },
+        "expected": { "durationSeconds": 8, "expectedFrameCount": 192, "accepted": false }
+      },
+      {
+        "name": "高清首段拒绝低清输出",
+        "input": {
+          "clips": [4, 4],
+          "output": [8, 192],
+          "streams": { "width": 480, "height": 854 }
+        },
+        "expected": { "durationSeconds": 8, "expectedFrameCount": 192, "accepted": false }
+      }
+    ]
   }
 ]

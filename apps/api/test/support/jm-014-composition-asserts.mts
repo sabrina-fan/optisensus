@@ -14,10 +14,13 @@ import {
 import { assertComposedClip, sha256Of, type COLOR_RGB } from './jm-014-composition-media.mts'
 import type { SegmentBase } from './jm-013-segment-review-fixtures.mts'
 
-export function assertPolicy(state: FinalCompositionsState): void {
+export function assertPolicy(
+  state: FinalCompositionsState,
+  expected: { width: number; height: number } = { width: 720, height: 1280 },
+): void {
   assert.deepEqual(state.policy.composition, {
-    width: 720,
-    height: 1280,
+    width: expected.width,
+    height: expected.height,
     fps: 24,
     videoCodec: 'h264',
     pixelFormat: 'yuv420p',
@@ -36,7 +39,16 @@ export function assertPolicy(state: FinalCompositionsState): void {
   assert.ok(state.policy.license.note.includes('官方无水印'))
   assert.ok(state.policy.license.note.includes('delogo'))
   const limitations = state.policy.limitations.join('\n')
-  for (const keyword of ['按段落顺序', '720×1280', '24fps', 'AAC', '44.1kHz', '未通过复核', '历史版本']) {
+  for (const keyword of [
+    '按段落顺序',
+    '720×1280',
+    '480×854',
+    '24fps',
+    'AAC',
+    '44.1kHz',
+    '未通过复核',
+    '历史版本',
+  ]) {
     assert.ok(limitations.includes(keyword), `限制说明应包含 ${keyword}`)
   }
 }
@@ -48,6 +60,9 @@ type ExpectedComposition = {
   frameCount: number
   durations: number[]
   versionNumbers?: number[]
+  width?: number
+  height?: number
+  sourceSizes?: Array<{ width: number; height: number }>
 }
 
 function assertOutputFormat(composition: CompositionView, expected: ExpectedComposition): void {
@@ -61,8 +76,8 @@ function assertOutputFormat(composition: CompositionView, expected: ExpectedComp
     Math.abs(composition.output.durationSeconds - expected.durationSeconds) <= 0.15,
     `成片时长应约 ${expected.durationSeconds}s，实际 ${composition.output.durationSeconds}s`,
   )
-  assert.equal(composition.output.width, 720)
-  assert.equal(composition.output.height, 1280)
+  assert.equal(composition.output.width, expected.width ?? 720)
+  assert.equal(composition.output.height, expected.height ?? 1280)
   assert.equal(composition.output.fps, 24)
   assert.ok(
     Math.abs(composition.output.frameCount - expected.frameCount) <= 2,
@@ -87,8 +102,9 @@ function assertSourceSegments(composition: CompositionView, expected: ExpectedCo
       Math.abs(source.durationSeconds - expected.durations[index]!) <= 0.15,
       `第${index + 1}段来源时长应约 ${expected.durations[index]}s，实际 ${source.durationSeconds}s`,
     )
-    assert.equal(source.width, 720)
-    assert.equal(source.height, 1280)
+    const sourceSize = expected.sourceSizes?.[index] ?? { width: 720, height: 1280 }
+    assert.equal(source.width, sourceSize.width)
+    assert.equal(source.height, sourceSize.height)
     assert.equal(source.fps, 24)
     assert.equal(source.hasAudio, true)
   }
@@ -125,6 +141,8 @@ export async function assertStoredOutputFile(
   expected: {
     durationSeconds: number
     colors: Array<{ atSeconds: number; color: keyof typeof COLOR_RGB }>
+    width?: number
+    height?: number
   },
 ): Promise<Buffer> {
   const { bytes, grant } = await readFinalBytes(base, composition.compositionId, 'transfer')

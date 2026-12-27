@@ -26,11 +26,19 @@ export function withTempFile<T>(bytes: Buffer, operation: (path: string) => T): 
 }
 
 function syntheticClipArgs(
-  options: { color: 'red' | 'blue' | 'green'; seconds: number; audioHz?: number },
+  options: {
+    color: 'red' | 'blue' | 'green'
+    seconds: number
+    audioHz?: number
+    width?: number
+    height?: number
+  },
   output: string,
 ): string[] {
   const seconds = String(options.seconds)
-  const color = `color=c=${options.color}:s=720x1280:r=24:d=${seconds}`
+  const width = options.width ?? 720
+  const height = options.height ?? 1280
+  const color = `color=c=${options.color}:s=${width}x${height}:r=24:d=${seconds}`
   const sine = `sine=frequency=${options.audioHz ?? 440}:sample_rate=44100:duration=${seconds}`
   return [
     '-y',
@@ -75,7 +83,13 @@ function syntheticClipArgs(
 }
 
 function renderSyntheticClip(
-  options: { color: 'red' | 'blue' | 'green'; seconds: number; audioHz?: number },
+  options: {
+    color: 'red' | 'blue' | 'green'
+    seconds: number
+    audioHz?: number
+    width?: number
+    height?: number
+  },
   output: string,
 ): void {
   execFileSync(FFMPEG, syntheticClipArgs(options, output), { timeout: 30_000 })
@@ -85,8 +99,16 @@ export function syntheticClip(options: {
   color: 'red' | 'blue' | 'green'
   seconds: number
   audioHz?: number
+  width?: number
+  height?: number
 }): Buffer {
-  const key = `${options.color}:${options.seconds}:${options.audioHz ?? 440}`
+  const key = [
+    options.color,
+    options.seconds,
+    options.audioHz ?? 440,
+    options.width ?? 720,
+    options.height ?? 1280,
+  ].join(':')
   const cached = clipCache.get(key)
   if (cached) return cached
   const dir = tmpDir('optisensus-jm014-clip-')
@@ -266,6 +288,8 @@ export function assertComposedClip(
   expected: {
     durationSeconds: number
     colors: Array<{ atSeconds: number; color: keyof typeof COLOR_RGB }>
+    width?: number
+    height?: number
   },
 ): ClipProbe {
   const probe = probeClip(bytes)
@@ -278,8 +302,8 @@ export function assertComposedClip(
     Math.abs((probe.audioDurationSeconds ?? 0) - expected.durationSeconds) <= 0.2,
     `成片音轨时长应约为 ${expected.durationSeconds}s，实际 ${probe.audioDurationSeconds}s`,
   )
-  assert.equal(probe.width, 720)
-  assert.equal(probe.height, 1280)
+  assert.equal(probe.width, expected.width ?? 720)
+  assert.equal(probe.height, expected.height ?? 1280)
   assert.ok(probe.fps !== null && Math.abs(probe.fps - 24) < 0.01, `帧率应为 24，实际 ${probe.fps}`)
   assert.ok(
     probe.frameCount !== null && Math.abs(probe.frameCount - expectedFrames) <= 2,

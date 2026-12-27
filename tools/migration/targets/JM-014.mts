@@ -117,6 +117,7 @@ type Input =
   | { active: [string, number]; films: Film[] }
   | {
       clips: [number, number]
+      first?: Partial<CompositionClipProbe>
       second?: Partial<CompositionClipProbe>
       output?: [number, number]
       streams?: Partial<CompositionClipProbe>
@@ -146,9 +147,10 @@ await runAdapter((input: Input) => {
     })
     return { current: state.currentCompositionId, items }
   }
-  const clips = input.clips.map((seconds, i) =>
-    probe(seconds, seconds * 30, { fps: 30, ...(i === 1 ? input.second : {}) }),
-  )
+  const clips = input.clips.map((seconds, i) => {
+    const override = i === 0 ? (input.first ?? {}) : i === 1 ? (input.second ?? {}) : {}
+    return probe(seconds, seconds * 30, { fps: 30, ...override })
+  })
   const inputsAccepted = validateCompositionInputs(clips).ok
   if (!inputsAccepted || !input.output) return { inputsAccepted }
   const output = probe(...input.output, input.streams)

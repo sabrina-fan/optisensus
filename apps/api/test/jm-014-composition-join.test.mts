@@ -30,7 +30,13 @@ function renderFile(args: readonly string[]): Buffer {
   }
 }
 
-function clip(color: 'red' | 'blue', video: number, audio: number, audioOffset = 0): Buffer {
+function clip(
+  color: 'red' | 'blue',
+  video: number,
+  audio: number,
+  audioOffset = 0,
+  size = '720x1280',
+): Buffer {
   const tone = color === 'red' ? 440 : 880
   return renderFile([
     '-itsoffset',
@@ -38,7 +44,7 @@ function clip(color: 'red' | 'blue', video: number, audio: number, audioOffset =
     '-f',
     'lavfi',
     '-i',
-    `color=c=${color}:s=160x240:r=24:d=${video}`,
+    `color=c=${color}:s=${size}:r=24:d=${video}`,
     '-itsoffset',
     String(Math.max(0, audioOffset)),
     '-f',
@@ -113,9 +119,11 @@ function assertTone(bytes: Buffer, atSeconds: number, expected: Tone): void {
   assert.equal(actual, expected, `${atSeconds}s 音色应为 ${expected}，实际 ${actual}`)
 }
 
-function assertJoinedFilm(bytes: Buffer, durationSeconds: number): void {
+function assertJoinedFilm(bytes: Buffer, durationSeconds: number, width = 720, height = 1280): void {
   const timeline = assertComposedClip(bytes, {
     durationSeconds,
+    width,
+    height,
     colors: [
       { atSeconds: 0.5, color: 'red' },
       { atSeconds: 3.9, color: 'red' },
@@ -199,7 +207,7 @@ function platformFor(origin: string, clips: ReadonlyMap<string, Buffer>) {
   return { issueReadGrant } as PlatformAssetsClient
 }
 
-async function composePair(first: Buffer, second: Buffer, secondPictureSeconds: number) {
+async function composeSources(first: Buffer, second: Buffer) {
   const clips = new Map<string, Buffer>([
     ['av_first', first],
     ['av_second', second],
@@ -211,16 +219,41 @@ async function composePair(first: Buffer, second: Buffer, secondPictureSeconds: 
       caller: { ownerNamespace: 'ns_scope', actorId: 'user_scope' },
       versions: [versionOf(0, 'av_first', first), versionOf(1, 'av_second', second)],
     })
-    assertJoinedFilm(composed.bytes, 4 + secondPictureSeconds)
-    assert.equal(composed.output.durationSeconds, 4 + secondPictureSeconds)
-    assert.deepEqual(
-      composed.sources.map((source) => source.durationSeconds),
-      [4, secondPictureSeconds],
-    )
     return composed
   } finally {
     await server.close()
   }
+}
+
+async function composePair(first: Buffer, second: Buffer, secondPictureSeconds: number) {
+  const composed = await composeSources(first, second)
+  assertJoinedFilm(composed.bytes, 4 + secondPictureSeconds)
+  assert.equal(composed.output.durationSeconds, 4 + secondPictureSeconds)
+  assert.deepEqual(
+    composed.sources.map((source) => source.durationSeconds),
+    [4, secondPictureSeconds],
+  )
+  return composed
+}
+
+for (const [first, second, width, height] of [
+  ['480x854', '720x1280', 480, 854],
+  ['720x1280', '480x854', 720, 1280],
+  ['718x1280', '720x1280', 480, 854],
+  ['720x480', '480x854', 720, 1280],
+] as const) {
+  test(`首段 ${first} 与后段 ${second} 合成按首段宽度选档`, async () => {
+    const result = await composeSources(clip('red', 4, 4, 0, first), clip('blue', 4, 4, 0, second))
+    if (first !== '720x480') assertJoinedFilm(result.bytes, 8, width, height)
+    const probe = probeClip(result.bytes)
+    assert.deepEqual([probe.width, probe.height], [width, height])
+    assert.deepEqual([result.output.width, result.output.height], [width, height])
+    assert.deepEqual([probe.frameCount, probe.fps, probe.durationSeconds], [192, 24, 8])
+    assert.deepEqual([probe.videoCodec, probe.pixelFormat], ['h264', 'yuv420p'])
+    assert.deepEqual([probe.audioCodec, probe.audioSampleRate, probe.audioChannels], ['aac', 44100, 1])
+    assertTone(result.bytes, 2, '440')
+    assertTone(result.bytes, 4.05, '880')
+  })
 }
 
 test('画面晚 1.5 秒时，去掉画面前的声音并补静音到切点', async () => {

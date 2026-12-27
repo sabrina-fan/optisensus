@@ -7,6 +7,7 @@ import type { PermissionContext } from './support/permissions-http-flow.mts'
 import { runMainCompositionScenario } from './support/jm-014-composition-main.mts'
 import { runFailureScenario } from './support/jm-014-composition-failures.mts'
 import { runAccessScenario } from './support/jm-014-composition-access.mts'
+import { runLowDefinitionScenario } from './support/jm-014-composition-low.mts'
 
 let env: ApiHttpTestEnvironment
 
@@ -50,4 +51,12 @@ test('JM-014 未复核、源视频缺失、平台故障与版本冲突保留旧�
 test('JM-014 只读成员与跨项目/跨工作台隔离且无付费生成副作用', async () => {
   assert.ok(env.modelsSimulator, '测试环境缺少模型模拟器')
   await runAccessScenario(jmContext(), env.platform, env.modelsSimulator)
+})
+
+test('JM-014 低清首段合成后换高清首段，接口值、归档、预览下载与重启读回保持一致', async () => {
+  assert.ok(env.modelsSimulator, '测试环境缺少模型模拟器')
+  await runLowDefinitionScenario(jmContext(), env.platform, env.modelsSimulator, async () => {
+    await env.restart()
+    return jmContext()
+  })
 })

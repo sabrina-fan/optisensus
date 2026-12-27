@@ -61,6 +61,10 @@ export function finalCompositionsStateView(input: {
     versionId: segment.activeVersionId,
     versionNumber: segment.versionNumber,
   }))
+  const firstVersion = activeSegments.find((item) => item.index === 0)?.versionId
+  const source = input.compositions
+    .flatMap((item) => item.sourceSegments)
+    .find((item) => item.index === 0 && item.versionId === firstVersion)
   const classified = classifyCompositions(input.compositions, activeSegments)
   const byId = new Map(input.compositions.map((record) => [record.id, record]))
   const compositions: CompositionView[] = []
@@ -69,7 +73,7 @@ export function finalCompositionsStateView(input: {
     if (record) compositions.push(compositionView(record, item))
   }
   return {
-    policy: compositionPolicyView(),
+    policy: compositionPolicyView(source?.width),
     taskId: input.task.id,
     taskStatus: segmentState.taskStatus,
     ready: segmentState.ready,

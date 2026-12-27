@@ -1,4 +1,4 @@
-import { JM_COMPOSITION_FORMAT } from './composition-policy.ts'
+import { compositionFormat, JM_COMPOSITION_FORMAT } from './composition-policy.ts'
 import type { CompositionClipProbe } from './composition-validation.ts'
 
 type MediaSource = { path: string; clip: CompositionClipProbe }
@@ -22,11 +22,12 @@ function audioFilter(clip: CompositionClipProbe): string {
 }
 
 function filterGraphOf(sources: readonly MediaSource[]): string {
+  const { width, height, fps } = compositionFormat(sources[0]!.clip.width)
   const parts: string[] = []
   for (const [index, { clip }] of sources.entries()) {
     parts.push(
-      `[${index}:v]scale=720:1280:force_original_aspect_ratio=decrease,` +
-        `pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS,fps=24,format=yuv420p[v${index}]`,
+      `[${index}:v]scale=${width}:${height}:force_original_aspect_ratio=decrease,` +
+        `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS,fps=${fps},format=yuv420p[v${index}]`,
     )
     parts.push(`[${index}:a]${audioFilter(clip)}[a${index}]`)
   }
@@ -54,7 +55,7 @@ export function concatArgs(sources: readonly MediaSource[], outputPath: string):
     '-pix_fmt',
     'yuv420p',
     '-r',
-    '24',
+    String(JM_COMPOSITION_FORMAT.fps),
     '-c:a',
     'aac',
     // 避免 AAC 默认双循环编码器在高码率单声道的静音转有声处停滞。
