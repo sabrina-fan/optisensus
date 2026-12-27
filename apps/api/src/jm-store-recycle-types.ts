@@ -32,8 +32,13 @@ export type JmClaimTaskPurgeInput = {
   now: Date
 }
 
+export type JmPurgeOwner = {
+  deletionId: string
+  startedAt: Date
+}
+
 export type JmTaskPurgeClaim =
-  | { kind: 'claimed'; deletion: JmTaskDeletionRecord }
+  | { kind: 'claimed'; deletion: JmTaskDeletionRecord; resumed: boolean; renew: () => Promise<void> }
   | { kind: 'purged'; deletion: JmTaskDeletionRecord }
   | { kind: 'purging'; deletion: JmTaskDeletionRecord }
 
@@ -45,21 +50,21 @@ export type JmTaskHoldRef = {
 
 export type JmTaskPurgeHolds = {
   holds: JmTaskHoldRef[]
+  shared: JmTaskHoldRef[]
   outboxIds: string[]
 }
 
-export type JmFinishTaskPurgeInput = {
+export type JmFinishTaskPurgeInput = JmPurgeOwner & {
   releasedHolds: readonly JmTaskHoldRef[]
   taskId: string
   scope: RecycleScope
-  deletionId: string
   userId: string
   now: Date
 }
 
-export type JmAbortTaskPurgeInput = {
+export type JmAbortTaskPurgeInput = JmPurgeOwner & {
+  compensated: boolean
   taskId: string
   scope: RecycleScope
-  deletionId: string
   now: Date
 }

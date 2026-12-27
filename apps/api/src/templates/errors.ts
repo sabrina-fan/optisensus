@@ -1,4 +1,5 @@
 export type TemplateErrorCode =
+  | 'TEMPLATE_UNAUTHORIZED'
   | 'INVALID_TEMPLATE_INPUT'
   | 'INVALID_TEMPLATE_SNAPSHOT'
   | 'TEMPLATE_KIND_MISMATCH'
@@ -19,6 +20,7 @@ export class TemplateError extends Error {
 }
 
 export const TEMPLATE_FAILURES: Readonly<Record<TemplateErrorCode, { status: number; message: string }>> = {
+  TEMPLATE_UNAUTHORIZED: { status: 403, message: '模板未授权或授权已过期，不能引用。' },
   INVALID_TEMPLATE_INPUT: { status: 400, message: '请求参数不合法' },
   INVALID_TEMPLATE_SNAPSHOT: { status: 400, message: '模板快照须为有效 JSON' },
   TEMPLATE_KIND_MISMATCH: { status: 400, message: '模板类型与当前工作台不匹配' },

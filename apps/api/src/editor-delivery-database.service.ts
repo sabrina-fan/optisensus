@@ -1,6 +1,7 @@
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common'
 import { AccessError } from './access-policy.js'
 import { BookDatabaseService } from './book-database.service.js'
+import type { StudioDraft } from './books/studio.js'
 import type { BookStore } from './book-store.js'
 import { EditorDeliveryError } from './editor-delivery/errors.js'
 import type { BookHandoffMetadata } from './editor-delivery/types.js'
@@ -16,27 +17,36 @@ export class EditorDeliveryDatabaseService implements OnModuleDestroy {
     @Inject(BookDatabaseService) private readonly books: BookDatabaseService,
   ) {}
 
-  async bookMetadata(
+  async bookSource(
     scope: { workspaceId: string; ownerNamespace: string },
     bookId: string,
-  ): Promise<BookHandoffMetadata | null> {
-    let detail: Awaited<ReturnType<BookStore['detail']>>
+  ): Promise<{ book: BookHandoffMetadata; drafts: StudioDraft[] } | null> {
+    let store: BookStore
     try {
-      const store = await this.books.store()
-      detail = await store.detail({ ...scope, workbench: 'cy' }, bookId)
+      store = await this.books.store()
     } catch (error) {
       if (error instanceof AccessError && error.code === 'BOOKS_NOT_CONFIGURED') {
         throw new EditorDeliveryError('DELIVERY_DATABASE_NOT_CONFIGURED')
       }
       throw error
     }
+    const owner = {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: 'cy' as const,
+    }
+    const detail = await store.detail(owner, bookId)
     if (!detail) return null
+    const studio = await store.studio(owner, bookId)
     return {
-      bookId: detail.book.id,
-      title: detail.book.title,
-      version: detail.book.version,
-      pageCount: detail.book.pageCount,
-      coverPage: detail.book.coverPage,
+      drafts: studio?.state.drafts ?? [],
+      book: {
+        bookId: detail.book.id,
+        title: detail.book.title,
+        version: detail.book.version,
+        pageCount: detail.book.pageCount,
+        coverPage: detail.book.coverPage,
+      },
     }
   }
 

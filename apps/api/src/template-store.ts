@@ -4,6 +4,12 @@ import {
   type BusinessModels,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
+import {
+  bundleSource,
+  storedSnapshot,
+  versionData,
+  type StoredTemplateVersion,
+} from './templates/version-storage.js'
 import { TemplateError } from './templates/errors.js'
 import { assertKindWorkbench } from './templates/kind-workbench.js'
 import { parseTemplateSnapshot } from './templates/snapshot.js'
@@ -25,6 +31,7 @@ export type TemplateStoreScope = {
 }
 
 type TemplateCreateInput = {
+  [bundleSource]?: string | undefined
   scope: TemplateStoreScope
   kind: TemplateKind
   name: string
@@ -75,7 +82,7 @@ export type TemplateStore = {
   create(input: TemplateCreateInput): Promise<TemplateVersion>
   update(input: TemplateUpdateInput): Promise<TemplateVersion>
   copy(input: TemplateCopyInput): Promise<TemplateVersion>
-  read(input: TemplateReadInput): Promise<TemplateVersion>
+  read(input: TemplateReadInput): Promise<StoredTemplateVersion>
   list(input: TemplateListInput): Promise<TemplateSummary[]>
   retire(input: TemplateRetireInput): Promise<TemplateSummary>
   disconnect(): Promise<void>
@@ -135,23 +142,14 @@ function summaryView(template: TemplateRow): TemplateSummary {
   }
 }
 
-function snapshotView(row: Row): JsonValue {
-  const parsed = parseTemplateSnapshot(row.snapshot)
-  if (parsed.snapshotHash !== stringField(row, 'snapshotHash')) {
-    throw new Error('模板快照摘要不一致')
-  }
-  return parsed.snapshot
-}
-
-function versionView(template: TemplateRow, version: number, row: Row): TemplateVersion {
+function versionView(template: TemplateRow, version: number, row: Row): StoredTemplateVersion {
   return {
     templateId: template.id,
     version,
     name: template.name,
     kind: template.kind,
     workbench: template.workbench,
-    snapshot: snapshotView(row),
-    snapshotHash: stringField(row, 'snapshotHash'),
+    ...storedSnapshot(row),
   }
 }
 
@@ -227,7 +225,7 @@ async function createTemplate(
         },
       })
       await transaction.templateVersion.create({
-        data: versionData(input.createdByUserId, templateId, 1, parsed),
+        data: versionData(input.createdByUserId, templateId, 1, parsed, input[bundleSource]),
       })
     })
   } catch (error) {
@@ -247,22 +245,6 @@ async function createTemplate(
   }
 }
 
-function versionData(
-  createdByUserId: string,
-  templateId: string,
-  version: number,
-  parsed: ReturnType<typeof parseTemplateSnapshot>,
-) {
-  return {
-    id: `tmv_${randomUUID()}`,
-    templateId,
-    version,
-    snapshot: parsed.snapshot,
-    snapshotHash: parsed.snapshotHash,
-    createdByUserId,
-  }
-}
-
 async function updateTemplate(
   templateClient: ConnectedBusinessClient,
   input: TemplateUpdateInput,
@@ -275,6 +257,14 @@ async function updateTemplate(
     if (existing.status === 'retired') throw new TemplateError('TEMPLATE_RETIRED', 'template is retired')
     if (existing.latestVersion !== input.expectedVersion) {
       throw new TemplateError('TEMPLATE_VERSION_CONFLICT', 'template version changed')
+    }
+    let source: string | undefined
+    if (input.kind === 'editing-style') {
+      const prior = await transaction.templateVersion.findFirst({
+        where: { templateId: input.templateId, version: input.expectedVersion },
+      })
+      if (!prior) throw new TemplateError('TEMPLATE_VERSION_NOT_FOUND', 'template version not found')
+      source = storedSnapshot(prior)[bundleSource]
     }
     const nextVersion = input.expectedVersion + 1
     const updated = await transaction.template.updateMany({
@@ -292,7 +282,7 @@ async function updateTemplate(
       throw new TemplateError('TEMPLATE_VERSION_CONFLICT', 'template version changed')
     }
     const created = await transaction.templateVersion.create({
-      data: versionData(input.createdByUserId, input.templateId, nextVersion, parsed),
+      data: versionData(input.createdByUserId, input.templateId, nextVersion, parsed, source),
     })
     return versionView({ ...existing, latestVersion: nextVersion }, nextVersion, created)
   })
@@ -301,7 +291,7 @@ async function updateTemplate(
 async function readTemplate(
   templateClient: ConnectedBusinessClient,
   input: TemplateReadInput,
-): Promise<TemplateVersion> {
+): Promise<StoredTemplateVersion> {
   assertKindWorkbench(input.scope.workbench, input.kind)
   const template = await templateFor(templateClient, input.scope, input.kind, input.templateId)
   if (!template) throw new TemplateError('TEMPLATE_NOT_FOUND', 'template not found')
@@ -318,6 +308,7 @@ async function readTemplate(
 async function copyTemplate(
   templateClient: ConnectedBusinessClient,
   input: TemplateCopyInput,
+  checkSource: CheckSource,
 ): Promise<TemplateVersion> {
   const source = await readTemplate(templateClient, {
     scope: input.scope,
@@ -326,6 +317,7 @@ async function copyTemplate(
     version: input.sourceVersion,
     purpose: 'historical',
   })
+  await checkSource(source[bundleSource])
   return createTemplate(
     templateClient,
     {
@@ -333,6 +325,7 @@ async function copyTemplate(
       kind: input.kind,
       name: input.name,
       snapshot: source.snapshot,
+      [bundleSource]: source[bundleSource],
       createdByUserId: input.createdByUserId,
     },
     `tpl_${randomUUID()}`,
@@ -383,13 +376,22 @@ async function retireTemplate(
   })
 }
 
-export async function connectTemplateStore(templatesUrl: string): Promise<TemplateStore> {
+type CheckSource = (id: string | undefined) => Promise<void>
+
+export async function connectTemplateStore(
+  templatesUrl: string,
+  checkSource: CheckSource,
+): Promise<TemplateStore> {
   const templateClient = await connectGeneratedClient('business', templatesUrl)
   return {
     create: (input) => createTemplate(templateClient, input, `tpl_${randomUUID()}`),
     update: (input) => updateTemplate(templateClient, input),
-    copy: (input) => copyTemplate(templateClient, input),
-    read: (input) => readTemplate(templateClient, input),
+    copy: (input) => copyTemplate(templateClient, input, checkSource),
+    read: async (input) => {
+      const version = await readTemplate(templateClient, input)
+      if (input.purpose === 'new-run') await checkSource(version[bundleSource])
+      return version
+    },
     list: (input) => listTemplates(templateClient, input),
     retire: (input) => retireTemplate(templateClient, input),
     disconnect: () => templateClient.$disconnect(),

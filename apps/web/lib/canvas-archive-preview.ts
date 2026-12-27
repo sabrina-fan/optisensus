@@ -66,8 +66,12 @@ const safeHeaders = {
 function unsatisfiable(value: string, range: ByteRange) {
   const parts = /^bytes \*\/(0|[1-9]\d{0,8})$/u.exec(value)
   const total = Number(parts?.[1])
-  if (!parts || total > maxSize || (total > 0 && ('suffix' in range || range.start < total)))
-    return unavailable(502)
+  if (!parts || total > maxSize) return unavailable(502)
+  const withinBounds =
+    'suffix' in range
+      ? range.suffix <= total
+      : range.start < total && (!Number.isFinite(range.end) || range.end < total)
+  if (withinBounds) return unavailable(502)
   return new Response(null, {
     status: 416,
     headers: { ...safeHeaders, 'Content-Range': value, 'Content-Length': '0' },

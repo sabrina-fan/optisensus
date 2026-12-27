@@ -314,6 +314,22 @@ test('IC-003 错版、错用途、过期、非受控地址不发起媒体读取�
   await assert.rejects(readPreview({ ...input, range }), failure)
 })
 
+test('IC-003 仅从配置的中台反向代理前缀读取预览', async (t) => {
+  const { baseUrl, grant } = localGrant()
+  const source = { versionId: 'v1', sha256: sha256Hex(pixel), bytes: pixel.length, contentType: 'image/png' }
+  const input = { source, baseUrl: baseUrl + '/platform-api', range: undefined }
+  const headers = { 'content-type': 'image/png', 'content-length': String(pixel.length) }
+  const fetcher = t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(new Uint8Array(pixel), { headers }),
+  )
+  const url = input.baseUrl + '/v1/cos/grants/test'
+  assert.deepEqual(await readPreview({ ...input, grant: { ...grant, url } }), pixel)
+  await assert.rejects(readPreview({ ...input, grant }), { code: 'PLATFORM_RESPONSE_INVALID' })
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
 function localGrant() {
   const baseUrl = 'http://127.0.0.1:1234'
   const grant = {
