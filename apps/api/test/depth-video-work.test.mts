@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -310,5 +310,71 @@ test(
       [90, 480, 270, 3000],
     )
     await assert.rejects(trackWork(dir, timeline, config, []), { code: 'DEPTH_FRAME_VALUES_INVALID' })
+  },
+)
+
+function renderRelativeDepth(dir: string, order: number[], offset: number) {
+  // Defocus the silhouette and vary the black level independently of the subject's motion.
+  const filters = [
+    'shuffleframes=' + order.join(' '),
+    'pad=iw+' + offset + ':ih:' + offset + ':0:color=black,crop=480:270:0:0',
+    'gblur=sigma=3',
+    "geq=lum='55+25*sin(N*0.83)+28*X/W+0.58*lum(X,Y)':cb=128:cr=128",
+  ]
+  execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-y',
+      '-i',
+      'planes.mp4',
+      '-vf',
+      filters.join(','),
+      '-c:v',
+      'libx265',
+      '-x265-params',
+      'pools=none:frame-threads=1:log-level=error',
+      'depth.mp4',
+    ],
+    { cwd: dir, timeout: 15000 },
+  )
+}
+
+test(
+  'relative depth follows a textured foreground despite exposure drift and soft edges',
+  { timeout: 60000 },
+  async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'depth-relative-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    clip(dir, false, false, 24)
+    clip(dir, true, false, 24)
+    await rename(join(dir, 'depth.mp4'), join(dir, 'planes.mp4'))
+    const config = {
+      cuts: [],
+      calibration: [
+        { frame: 0, near: [65, 80], far: [250, 80] },
+        { frame: 23, near: [111, 80], far: [250, 80] },
+      ],
+    }
+    const timeline = await prepareWork(dir, config)
+    const order = Array.from({ length: 24 }, (_, i) => i)
+    renderRelativeDepth(dir, order, 0)
+    const result = await trackWork(dir, timeline, config, [])
+    assert.equal(result.trajectory.trackedFrames, 23)
+    assert.ok(Math.abs(result.trajectory.keys.at(-1)!.dx - 46 / 480) < 0.01)
+    for (const [indices, offset] of [
+      [order.with(12, 11), 0],
+      [order.with(11, 12).with(12, 11), 0],
+      [order.with(5, 18).with(18, 5), 0],
+      [order, 24],
+    ] as const) {
+      renderRelativeDepth(dir, indices, offset)
+      await assert.rejects(
+        trackWork(dir, timeline, config, []),
+        { code: 'DEPTH_FRAME_VALUES_INVALID' },
+        'offset ' + offset + ' / ' + indices.join(','),
+      )
+    }
   },
 )

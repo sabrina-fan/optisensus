@@ -127,7 +127,16 @@ def displacement(
             return np.array([m["m10"], m["m01"]]) / m["m00"]
 
         observed = center(current) - center(previous)
-        predicted = np.median(after - before, axis=0)
+        flow = after - before
+        predicted = np.median(flow, axis=0)
+        # On stable silhouettes, a repeated or reversed depth step can be
+        # smaller than the absolute drift limit. Compare it with the visual
+        # step before compensating for the camera, in the same pixel space.
+        spread = np.median(np.linalg.norm(flow - predicted, axis=1))
+        if np.linalg.norm(predicted) >= 1 and np.linalg.norm(observed) + spread < np.linalg.norm(
+            observed - predicted
+        ):
+            raise ValueError("temporal mismatch")
         if np.linalg.norm((observed - predicted) / [w, h]) > 0.025:
             raise ValueError("motion mismatch")
     prediction = before.copy()
@@ -164,15 +173,36 @@ def record_shot(
     return {"start": start, "end": start + length, "tracked": tracked}
 
 
+def foreground_mask(plane: np.ndarray) -> np.ndarray:
+    # A percentile alone cuts through the far layer when the subject is small.
+    # Split the sampled histogram, then put the contour halfway between layer
+    # means so that exposure shifts do not move it across a blurred edge.
+    sample = np.ascontiguousarray(plane[::4, ::4])
+    _, near = cv2.threshold(sample, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)
+    midpoint = (cv2.mean(sample, mask=near)[0] + cv2.mean(sample, mask=cv2.bitwise_not(near))[0]) / 2
+    threshold = max(46.0, float(np.percentile(sample, 68)), midpoint)
+    return cv2.threshold(plane, threshold, 255, cv2.THRESH_BINARY)[1]
+
+
 def check_alignment(image: np.ndarray, mask: np.ndarray, old_image: np.ndarray, old_mask: np.ndarray) -> None:
     # Edges from changing depth regions need corresponding visual evidence.
     change = cv2.absdiff(mask, old_mask)
     pixels = cv2.countNonZero(change)
-    if pixels > max(20, w * h * 0.0003):
+    minimum = max(20, w * h * 0.0003)
+    if pixels > minimum:
         motion = cv2.threshold(cv2.absdiff(image, old_image), 8, 255, cv2.THRESH_BINARY)[1]
         support = cv2.dilate(motion, np.ones((5, 5), np.uint8))
-        if cv2.countNonZero(cv2.bitwise_and(support, change)) < pixels * 0.25:
+        supported = cv2.bitwise_and(support, change)
+        hits = cv2.countNonZero(supported)
+        if hits < pixels * 0.25:
             raise ValueError("temporal mismatch")
+        # Texture inside an offset silhouette may explain the trailing edge
+        # while its leading edge crosses a completely static background.
+        entering = cv2.countNonZero(cv2.bitwise_and(change, mask))
+        gained = cv2.countNonZero(cv2.bitwise_and(supported, mask))
+        for area, evidence in ((entering, gained), (pixels - entering, hits - gained)):
+            if area > minimum and evidence < area * 0.25:
+                raise ValueError("temporal mismatch")
     contours = cv2.Canny(mask, 50, 100)
     edges = cv2.countNonZero(contours)
     if edges > 30:
@@ -239,9 +269,7 @@ def run() -> dict[str, object]:
             plane = read_frame(depth)
             if inverted:
                 plane = 255 - plane
-            mask = cv2.threshold(
-                plane, max(46.0, float(np.percentile(plane[::4, ::4], 68))), 255, cv2.THRESH_BINARY
-            )[1]
+            mask = foreground_mask(plane)
             if frame and (frame in cuts or ("cuts" not in spec and cv2.absdiff(prev, image).mean() > 45)):
                 shots.append(record_shot(start, path, tracked, keys))
                 tracked, start, path = 0, frame, []
