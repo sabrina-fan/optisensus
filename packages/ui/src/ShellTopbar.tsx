@@ -40,10 +40,14 @@ function NavToggle({
 
 function BrandLink({ brand }: { brand: ShellBrand }) {
   return (
-    <a className="os-brand" href={brand.href} aria-label={`${brand.name} 首页`}>
+    <a
+      className="os-brand"
+      href={brand.href}
+      aria-label={['O', brand.name, brand.tagline, '首页'].filter(Boolean).join(' ')}
+    >
       <span className="os-brand-mark" aria-hidden="true">
         O
-      </span>
+      </span>{' '}
       <span className="os-brand-text">
         <strong>{brand.name}</strong>
         {brand.tagline ? <span>{brand.tagline}</span> : null}

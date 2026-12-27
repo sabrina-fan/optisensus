@@ -75,6 +75,7 @@ async function inspectCards(page: Page, width: number, colorScheme: 'light' | 'd
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
   await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
   const home = page.getByTestId('workbench-page')
+  await expect(page.getByRole('link', { name: /Optisensus 创作平台 首页/u })).toBeVisible()
   const cards = home.getByTestId('workbench-link')
   const kinds = await cards.evaluateAll((items) => items.map((item) => item.getAttribute('data-workbench')))
   expect(kinds).toEqual(['ic', 'cy', 'jm'])
@@ -86,6 +87,8 @@ async function inspectCards(page: Page, width: number, colorScheme: 'light' | 'd
   expect(Math.abs(workflow!.y - library!.y)).toBeLessThan(2)
   await expect(home.getByRole('region', { name: '最近画布' }).getByRole('link')).toBeVisible()
   await expect(home.getByText('加载预览')).toHaveCount(0)
+  const project = recent.getByRole('link', { name: /继续创作 · 多工作台 CY 项目/u })
+  await expect(project).toHaveAccessibleName(/工程剪辑 · \d{4}-\d{2}-\d{2} 暂无成品图/u)
   const lastCard = await cards.last().boundingBox()
   const recentBox = await recent.boundingBox()
   expect(recentBox!.y).toBeGreaterThanOrEqual(lastCard!.y + lastCard!.height - 1)
@@ -221,6 +224,8 @@ test('UI-003 换账号后即使仍有同一作品的查看权也不移交键盘�
   const shared = page.getByRole('link', { name: /查看作品 · JM 单工作台项目/u })
   await expect(shared).toBeVisible()
   await expect(shared).not.toBeFocused()
+  await shared.scrollIntoViewIfNeeded()
+  await expect(shared).toHaveAccessibleName(/口播与带看 · \d{4}-\d{2}-\d{2} 暂无成品图/u)
 })
 
 test('UI-003 最近画布等授权列表返回再归焦，等待中移焦后不抢回', async ({ page }) => {
