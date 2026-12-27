@@ -22,6 +22,7 @@ function createEnvironment(
   setup: QaLoadSetup,
   services: QaLoadServices,
   managed: Map<string, ManagedService>,
+  options: QaLoadEnvironmentOptions,
 ): QaLoadEnvironment {
   return {
     runId: setup.runId,
@@ -45,7 +46,7 @@ function createEnvironment(
     startExtraBusinessApi: (overrides, name = 'businessApiExtra') =>
       startExtraBusinessApi(setup, services.baseEnv, managed, { overrides, name }),
     restartPlatformApi: (overrides: PlatformRuntimeOverrides = {}) =>
-      restartPlatformApi(setup, managed, services.secrets, overrides),
+      restartPlatformApi(setup, managed, services.secrets, options, overrides),
     stopService: (name) => stopManagedService(managed, name),
     stopAll: () => stopManagedServices(managed),
     dispose: () => disposeQaLoadSetup(setup, services, managed),
@@ -59,7 +60,7 @@ export async function startQaLoadEnvironment(
   const managed = new Map<string, ManagedService>()
   try {
     const services = await startQaLoadServices(setup, options, managed)
-    return createEnvironment(setup, services, managed)
+    return createEnvironment(setup, services, managed, options)
   } catch (error) {
     await stopManagedServices(managed)
     await closeSetupResources(setup)

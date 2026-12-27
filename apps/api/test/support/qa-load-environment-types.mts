@@ -23,6 +23,10 @@ export type QaLoadEnvironmentOptions = {
   partSizeBytes?: number
   maxObjectBytes?: number
   businessEnv?: Record<string, string>
+  platformEntry?: string
+  platformEnv?: Record<string, string> | ((context: BatchContext) => Record<string, string>)
+  extraServiceClients?: readonly unknown[] | ((context: BatchContext) => readonly unknown[])
+  serviceSecrets?: readonly string[] | ((context: BatchContext) => readonly string[])
 }
 
 export type QaLoadEnvironment = {

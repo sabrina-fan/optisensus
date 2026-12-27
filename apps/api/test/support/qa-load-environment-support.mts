@@ -35,6 +35,12 @@ export type QaLoadServices = {
 
 export type PlatformRuntimeOverrides = { platformPolicy?: string; executionTimeoutMs?: string }
 
+type OptionValue<T> = T | ((context: BatchContext) => T)
+
+function resolveOption<T>(value: OptionValue<T> | undefined, context: BatchContext): T | undefined {
+  return typeof value === 'function' ? (value as (context: BatchContext) => T)(context) : value
+}
+
 async function signIn(baseUrl: string, email: string, password: string): Promise<string> {
   const client = createApiClient(baseUrl)
   const response = await client.request('/api/auth/sign-in/email', {
@@ -105,18 +111,23 @@ function businessBaseEnv(
 }
 
 type PlatformEnvOptions = {
+  platformEntry?: string
   platformPolicy?: string
   executionTimeoutMs?: string
   partSizeBytes?: number
   maxObjectBytes?: number
+  platformEnv?: OptionValue<Record<string, string>>
+  extraServiceClients?: OptionValue<readonly unknown[]>
 }
 
 function platformEnvOf(context: BatchContext, options: PlatformEnvOptions): Record<string, string> {
   const base = buildPlatformApiEnv(batchTarget(context))
   const clients = JSON.parse(base.PLATFORM_SERVICE_JWT_CLIENTS ?? '[]') as unknown[]
+  const extraClients = resolveOption(options.extraServiceClients, context) ?? []
+  const overrides = resolveOption(options.platformEnv, context) ?? {}
   return {
     ...base,
-    PLATFORM_SERVICE_JWT_CLIENTS: JSON.stringify([...clients, reaperFor(context).grant]),
+    PLATFORM_SERVICE_JWT_CLIENTS: JSON.stringify([...clients, ...extraClients, reaperFor(context).grant]),
     PLATFORM_EXECUTION_DISPATCH: 'inline',
     PLATFORM_STORAGE_PART_SIZE_BYTES: String(options.partSizeBytes ?? 1024 * 1024),
     PLATFORM_STORAGE_MAX_OBJECT_BYTES: String(options.maxObjectBytes ?? 1024 * 1024 * 1024),
@@ -125,6 +136,7 @@ function platformEnvOf(context: BatchContext, options: PlatformEnvOptions): Reco
     PLATFORM_API_TRUST_PROXY: 'true',
     PLATFORM_STORAGE_ALLOWED_CONTENT_TYPES:
       'image/png,image/jpeg,video/mp4,video/webm,video/x-msvideo,audio/mpeg,audio/wav,application/octet-stream,text/plain,application/json,application/pdf,application/x-subrip,application/zip',
+    ...overrides,
   }
 }
 
@@ -218,7 +230,7 @@ async function startPlatformApi(
 ): Promise<void> {
   const platformApi = await startManagedService({
     name: 'platform-api',
-    args: [resolve(setup.runtimeRoot, 'platform/api/dist/main.js')],
+    args: [resolve(setup.runtimeRoot, options.platformEntry ?? 'platform/api/dist/main.js')],
     cwd: setup.runtimeRoot,
     env: platformEnvOf(setup.context, options),
     ready: () =>
@@ -265,7 +277,14 @@ export async function startQaLoadServices(
       gateway.caPath,
       options.businessEnv ?? {},
     )
-    const secrets = secretValuesOf(setup.context.secrets, setup.context.runtimeSecrets)
+    const serviceSecrets = resolveOption(options.serviceSecrets, setup.context) ?? []
+    const secrets = secretValuesOf(
+      setup.context.secrets,
+      setup.context.runtimeSecrets,
+      resolveOption(options.platformEnv, setup.context),
+      resolveOption(options.extraServiceClients, setup.context),
+      serviceSecrets,
+    )
     await startWorker(setup, gateway, managed, secrets)
     await startPlatformApi(setup, options, managed, secrets)
     await startBusinessApi(setup, baseEnv, managed, secrets)
@@ -326,6 +345,7 @@ export async function restartPlatformApi(
   setup: QaLoadSetup,
   managed: Map<string, ManagedService>,
   secrets: string[],
+  platformOptions: QaLoadEnvironmentOptions = {},
   overrides: PlatformRuntimeOverrides = {},
 ): Promise<void> {
   const existing = managed.get('platformApi')
@@ -333,9 +353,15 @@ export async function restartPlatformApi(
   await existing?.stop().catch(() => undefined)
   const restarted = await startManagedService({
     name: 'platform-api',
-    args: [resolve(setup.runtimeRoot, 'platform/api/dist/main.js')],
+    args: [resolve(setup.runtimeRoot, platformOptions.platformEntry ?? 'platform/api/dist/main.js')],
     cwd: setup.runtimeRoot,
-    env: platformEnvOf(setup.context, overrides),
+    env: platformEnvOf(setup.context, {
+      ...platformOptions,
+      ...(overrides.platformPolicy === undefined ? {} : { platformPolicy: overrides.platformPolicy }),
+      ...(overrides.executionTimeoutMs === undefined
+        ? {}
+        : { executionTimeoutMs: overrides.executionTimeoutMs }),
+    }),
     ready: () =>
       serviceReady(`${setup.urls.platformApi}/ready`, {
         'x-trace-id': '11111111-1111-4111-8111-111111111111',

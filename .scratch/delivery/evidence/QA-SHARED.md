@@ -229,3 +229,93 @@ node --test --test-concurrency=1 --test-timeout=240000 test/qa-shared-worker-bro
 ```
 
 结果　上述线下范围通过。真实参考视频、授权与存储仍随 QA-JM 和 ENG-COS 核验，不能据此关闭外部条件。
+
+## 真实外部联调核对（2026-12-27）
+
+版本　工作树 `/Users/tongchong/Desktop/.optisensus-worktrees/20261227-1217/qa-shared`，分支 `work/qa-shared-close-1227`，核对 HEAD `367a2c7c6d685139a3fa8efb1159b7bede64bf5a`。tc-agent-runtime 主树 HEAD `9057a5818b2fabd29e3d7cea545d5cd83997cf7b`，本轮未修改该主树或 `/data/tc-ai/runtime`。
+
+### 新增测试与辅助层
+
+- `apps/api/test/qa-shared-real-external.test.mts` 只保留两条默认跳过的定向入口，场景按职责拆至 `apps/api/test/support/qa-shared-real-external-{common,fixtures,cleanup,cos,model}.mts`，单文件不超过 400 行，测试回调保持短小。`QA_SHARED_REAL_COS=1` 覆盖三工作台独立命名空间、同名项目与素材隔离、完整读取与 `206 Range`、viewer 只读、跨工作台与跨平台命名空间拒绝、关闭工作台后的拒绝与回退、CY 同资产第二版本原片保护。清理只取本轮登记的 `owner_namespace`、精确文件名、版本 ID 与对象键，释放精确版本持有、置为过期，调用独立 `storage-cleanup` 身份按登记对象逐项删除，再复查版本与 disposal 为零。未授权前缀批量删除。
+- `QA_SHARED_REAL_MODEL=1` 使用临时 Ed25519 平台管理员公钥，经独立中台创建加密 Bailian 凭据与最小 `text.generate` 档案，每次调用重新签发防重放令牌。成功时要求一次合成文本调用、非零 usage 与不含凭据的响应和服务日志。`feeVerified=false`，不把供应商 usage 当作费用核销。
+- `qa-load-environment-types.mts`、`qa-load-environment-support.mts`、`qa-load-environment.mts` 增加测试专用的平台入口、动态环境、附加服务身份与日志脱敏选项。身份公钥与测试进程私钥绑定同一密钥对，manifest 字段在合成批准备完成后注入。
+- `infrastructure/database/support/qa-storage-cleanup-runtime-db.mts` 在测试边界内集中实现精确登记查询、异常上传分片登记、精确版本释放与零残留复查，测试本体不直接访问中台表。没有修改产品源码、默认出站策略或数据所有权边界。
+
+### 真实 COS 失败与配置核对
+
+本机配置路径为 `/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-cos.env`，文件模式核对为 `0600`。只记录变量名 `PLATFORM_COS_BUCKET`、`PLATFORM_COS_REGION`、`PLATFORM_COS_PREFIX`、`PLATFORM_COS_SECRET_ID`、`PLATFORM_COS_SECRET_KEY` 和 `PLATFORM_COS_READ_EXISTING`，未回显配置值。测试进程内核对 `PLATFORM_COS_PREFIX` 对应负责人批准的最终目录 `recordings/optisensus/`，运行隔离前缀为 `recordings/optisensus/qa-shared/<runId>/`。
+
+独立路径 `/data/tc-ai/platform-api/config/platform-cos.env` 在当前本机文件系统中不存在，无法进行文件级核对或修改，本轮未访问远端正机。该路径和变量 `PLATFORM_COS_PREFIX` 仍待可访问时单独核验。
+
+执行命令如下，`node` 仅将环境文件加载到进程，未打印其内容。
+
+```sh
+QA_SHARED_REAL_COS=1 \
+node --env-file=/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-cos.env \
+  tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 \
+  --test-name-pattern='真实 COS' apps/api/test/qa-shared-real-external.test.mts
+```
+
+结果　拆分后复跑仍退出 1。独立中台在 `verifyUnversioned` 启动探测阶段报 `storage_config_invalid` 与 `对象存储传输失败`，尚未创建上传意图或 COS 对象。两个根因分别核对如下：固定 COS 域名经本机 DNS 解析到特殊用途地址，默认出站守卫返回 `OUTBOUND_URL_BLOCKED` 分类 `special`；另行记录的只读诊断绕过守卫后得到 403 `AccessDenied`，说明 COS/CAM 权限也未确认。未放宽默认出站策略、未在正式测试中绕过平台客户端、未执行前缀删除，也没有可宣称的真实对象清理成功证据。
+
+### 真实模型失败
+
+模型配置路径为 `/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-model.env`。只记录使用到的变量名 `PLATFORM_MODEL_CREDENTIAL_KEY`、`PLATFORM_BOOTSTRAP_BAILIAN_API_KEY`、`PLATFORM_BOOTSTRAP_BAILIAN_BASE_URL`、`PLATFORM_BOOTSTRAP_BAILIAN_CHAT_MODEL`，未回显配置值。
+
+首败为管理员 JWT 被重复使用，中台防重放返回 401。修正为凭据、档案和发布各签发一次 JWT 后，真实调用已进入模型网关，但中台在供应商连接前返回 `OUTBOUND_URL_BLOCKED`。脱敏 DNS 诊断确认模型域名同样解析到特殊用途地址并分类为 `special`。因此没有请求触达获准模型接口，没有可记录的有效 usage，`feeVerified=false`，不能宣称真实模型联调成功。
+
+```sh
+QA_SHARED_REAL_MODEL=1 \
+node \
+  --env-file=/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-cos.env \
+  --env-file=/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-model.env \
+  tools/dev/node-test.mts --test-concurrency=1 --test-timeout=180000 \
+  --test-name-pattern='真实模型' apps/api/test/qa-shared-real-external.test.mts
+```
+
+结果　拆分后复跑退出 1，稳定错误码 `OUTBOUND_URL_BLOCKED`，错误发生于供应商连接前，没有请求触达获准模型接口，没有有效 usage 或费用证据。未修改默认出站策略，未伪造成功调用或用历史 HappyWan 视频调用替代本次文本模型证据。
+
+### 本地复验与签收
+
+```sh
+uv sync --locked --offline
+# 退出 0；恢复本机此前缺失的 .venv Python 工具
+pnpm check
+# 退出 0；JS/TS 4430 个、Python 33 个、TS 7.0.2
+pnpm typecheck
+# 退出 0
+pnpm --filter @optisensus/api typecheck
+# 退出 0
+pnpm --filter @optisensus/database typecheck
+# 退出 0
+pnpm fix apps/api/test/qa-shared-real-external.test.mts \
+  apps/api/test/support/qa-shared-real-external-common.mts \
+  apps/api/test/support/qa-shared-real-external-fixtures.mts \
+  apps/api/test/support/qa-shared-real-external-cleanup.mts \
+  apps/api/test/support/qa-shared-real-external-cos.mts \
+  apps/api/test/support/qa-shared-real-external-model.mts \
+  apps/api/test/support/qa-load-environment.mts \
+  apps/api/test/support/qa-load-environment-support.mts \
+  apps/api/test/support/qa-load-environment-types.mts \
+  infrastructure/database/support/qa-storage-cleanup-runtime-db.mts
+# 退出 0
+pnpm architecture --fitness
+# 退出 1；33 项架构测试和边界检查通过，newDebt=75，均为当前 HEAD 既有债务，本次新增及改动文件不在清单中
+node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 \
+  apps/api/test/qa-shared-isolation-http.test.mts \
+  apps/api/test/qa-shared-agent-gateway.test.mts \
+  apps/web/test/qa-shared-preview-browser.test.mts \
+  apps/web/test/qa-shared-worker-browser.test.mts
+# 退出 0，6/6
+OPTISENSUS_TEST_REPORTER=spec node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 \
+  apps/api/test/qa-shared-real-external.test.mts
+# 退出 0，0 通过、0 失败、2 跳过
+git diff --check
+# 退出 0
+python3 -B docs/check.py
+# 退出 0
+```
+
+此前本机缺 `.venv/bin/python` 与 `.venv/bin/lint-imports` 的临时环境问题已用锁文件离线恢复，`pnpm check` 与定向 `pnpm fix` 均已通过。`pnpm architecture --fitness` 的 33 项架构测试与边界检查通过，但当前 HEAD 仍有 75 项既有可维护性债务导致命令退出 1；本次仅拆分新增测试，新增文件不再出现在债务清单，未修改基线或无关文件。该项仍作为当前工作树的整体门禁阻塞如实保留。
+
+本地可验证的三工作台隔离、关闭回退、能力关闭后固定流程、关闭浏览器后继续执行、权限与导出格式、预览和原片保护继续由既有本轮 6/6 与历史证据支撑。真实 COS、真实模型和 COS/CAM 权限尚未闭环，[QA-JM](../issues/QA-JM.md) 仍为 `in-progress`，因此 QA-SHARED 保持 `in-progress`，不能签收。未部署、未推送、未切换生产、未修改 SCRM 或生产对象。
