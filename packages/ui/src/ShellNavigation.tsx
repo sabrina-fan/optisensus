@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode, RefObject } from 'react'
+import { useState, type RefObject } from 'react'
 import type { ShellOverviewLink, ShellWorkbenchLink, ShellWorkspaceGroup } from './shell-types.ts'
 
 function OverviewLink({
@@ -46,7 +46,16 @@ function NavWorkbenchLink({
         data-nav-workbench={item.key}
         onClick={onNavigate}
       >
-        <span className="os-nav-link-label">{item.label}</span>
+        <span className="os-nav-link-label" title={item.label}>
+          {item.compactLabel ? (
+            <>
+              <span className="os-nav-full-label">{item.label}</span>
+              <span aria-hidden="true">{item.compactLabel}</span>
+            </>
+          ) : (
+            item.label
+          )}
+        </span>
         {item.meta ? <span className="os-nav-link-meta">{item.meta}</span> : null}
       </a>
     </li>
@@ -55,18 +64,16 @@ function NavWorkbenchLink({
 
 function WorkspaceNavGroup({
   group,
-  index,
   baseId,
   activeKey,
   onNavigate,
 }: {
   group: ShellWorkspaceGroup
-  index: number
   baseId: string
   activeKey?: string | undefined
   onNavigate: () => void
 }) {
-  const headingId = `${baseId}-workspace-${index}`
+  const headingId = `${baseId}-workspace`
   return (
     <section className="os-nav-group" aria-labelledby={headingId}>
       <div className="os-nav-group-head">
@@ -104,56 +111,31 @@ function SidebarNav({
   baseId: string
   onNavigate: () => void
 }) {
+  const [selected, setSelected] = useState<string>()
+  const current = navigation.find((group) => group.workbenches.some((item) => item.key === activeKey))
+  const group = navigation.find((item) => item.id === selected) ?? current ?? navigation[0]
   return (
     <nav className="os-nav" aria-label="工作台切换与导航">
       <OverviewLink overview={overview} activeKey={activeKey} onNavigate={onNavigate} />
-      {navigation.length === 0 ? (
-        <p className="os-nav-empty">暂无可访问的工作空间</p>
+      {navigation.length > 1 && (
+        <select
+          aria-label="切换工作空间导航"
+          value={group?.id}
+          onChange={(event) => setSelected(event.target.value)}
+        >
+          {navigation.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name} · {item.roleLabel}
+            </option>
+          ))}
+        </select>
+      )}
+      {group ? (
+        <WorkspaceNavGroup group={group} baseId={baseId} activeKey={activeKey} onNavigate={onNavigate} />
       ) : (
-        navigation.map((group, index) => (
-          <WorkspaceNavGroup
-            key={group.id}
-            group={group}
-            index={index}
-            baseId={baseId}
-            activeKey={activeKey}
-            onNavigate={onNavigate}
-          />
-        ))
+        <p className="os-nav-empty">暂无可访问的工作空间</p>
       )}
     </nav>
-  )
-}
-
-function ShellSidebar({
-  sidebarId,
-  open,
-  sidebarRef,
-  overview,
-  navigation,
-  activeKey,
-  baseId,
-  onNavigate,
-}: {
-  sidebarId: string
-  open: boolean
-  sidebarRef: RefObject<HTMLElement | null>
-  overview?: ShellOverviewLink | undefined
-  navigation: readonly ShellWorkspaceGroup[]
-  activeKey?: string | undefined
-  baseId: string
-  onNavigate: () => void
-}) {
-  return (
-    <aside id={sidebarId} className="os-sidebar" data-open={open ? 'true' : 'false'} ref={sidebarRef}>
-      <SidebarNav
-        overview={overview}
-        navigation={navigation}
-        activeKey={activeKey}
-        baseId={baseId}
-        onNavigate={onNavigate}
-      />
-    </aside>
   )
 }
 
@@ -170,51 +152,19 @@ function SidebarScrim({ open, onClose }: { open: boolean; onClose: () => void })
   )
 }
 
-export type ShellBodyProps = {
-  navigation?: readonly ShellWorkspaceGroup[] | undefined
+type NavigationProps = Parameters<typeof SidebarNav>[0] & {
   open: boolean
   sidebarId: string
-  sidebarRef: RefObject<HTMLElement | null>
-  overview?: ShellOverviewLink | undefined
-  activeKey?: string | undefined
-  baseId: string
-  onNavigate: () => void
-  mainClass: string
-  children: ReactNode
+  sidebarRef: RefObject<HTMLDivElement | null>
 }
 
-export function ShellBody({
-  navigation,
-  open,
-  sidebarId,
-  sidebarRef,
-  overview,
-  activeKey,
-  baseId,
-  onNavigate,
-  mainClass,
-  children,
-}: ShellBodyProps) {
-  const main = (
-    <main id="os-main-content" className={mainClass} tabIndex={-1}>
-      {children}
-    </main>
-  )
-  if (!navigation) return main
+export function ShellNavigation({ open, sidebarId, sidebarRef, ...props }: NavigationProps) {
   return (
-    <div className="os-shell-body">
-      <SidebarScrim open={open} onClose={onNavigate} />
-      <ShellSidebar
-        sidebarId={sidebarId}
-        open={open}
-        sidebarRef={sidebarRef}
-        overview={overview}
-        navigation={navigation}
-        activeKey={activeKey}
-        baseId={baseId}
-        onNavigate={onNavigate}
-      />
-      {main}
-    </div>
+    <>
+      <SidebarScrim open={open} onClose={props.onNavigate} />
+      <div id={sidebarId} className="os-sidebar" data-open={open} ref={sidebarRef}>
+        <SidebarNav key={props.activeKey} {...props} />
+      </div>
+    </>
   )
 }

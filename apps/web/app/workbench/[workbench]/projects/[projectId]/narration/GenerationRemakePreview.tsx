@@ -258,7 +258,11 @@ export function GenerationRemakePreview(props: GenerationRemakePreviewProps) {
         action={action}
         working={working}
         canWrite={canWrite}
-        eligible={preview.eligible}
+        eligible={
+          preview.eligible &&
+          preview.cost.pricingStatus === 'configured' &&
+          preview.cost.additionalEstimatedAmount !== null
+        }
         nextVersionNumber={preview.nextVersionNumber}
         onConfirm={onConfirm}
         onCancel={onCancel}

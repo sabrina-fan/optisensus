@@ -2,7 +2,7 @@
 
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import { selectedModelOf, type NarrationForm } from '../../../../../../lib/narration-form.ts'
-import { libraryAuthorizationText, libraryOptionLabel } from '../../../../../../lib/narration-format.ts'
+import { LibraryFields } from './NarrationLibraryFields.tsx'
 import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import type {
@@ -18,7 +18,7 @@ import { NarrationBudgetPanel } from './NarrationBudgetPanel.tsx'
 import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEditorSections.tsx'
 import { NarrationModelFields } from './NarrationModelFields.tsx'
 import { NarrationSegmentsEditor } from './NarrationSegmentsEditor.tsx'
-import { NarrationTimingPanel, VoiceReferenceActions } from './NarrationTimingPanel.tsx'
+import { NarrationTimingPanel } from './NarrationTimingPanel.tsx'
 import { NarrationDraftStatus } from './NarrationDraftStatus.tsx'
 import { ReferencePanel } from './ReferencePanel.tsx'
 import { TaskRoundPanel } from './TaskRoundPanel.tsx'
@@ -28,6 +28,8 @@ import type { NarrationDraftController } from './use-narration-draft.ts'
 import type { ReferenceEditorState } from './use-reference-state.ts'
 import type { TourEditorState } from './use-tour-state.ts'
 import type { SegmentDraft } from './use-narration-segmentation.ts'
+import studio from './studio.module.css'
+import { StoryboardPreview } from './StoryboardPreview.tsx'
 import styles from './narration.module.css'
 
 type FieldChange = (field: keyof NarrationForm, value: string) => void
@@ -44,16 +46,7 @@ function EditorHeader({
   return (
     <div className={styles.panelHead}>
       <div>
-        <h2>{tourMode ? '场景带看草稿' : '口播任务草稿'}</h2>
-        <p className={styles.metaText}>
-          {tourMode
-            ? currentTask
-              ? `任务 ${currentTask.id} · 按风格、区域、动线、动作与声音编排带看路线；已生成片段锁定并保留原视频与摘要。`
-              : '先选择场景带看类型并保存草稿，完成分段后即可编排路线与局部优化。'
-            : currentTask
-              ? `任务 ${currentTask.id} · 人物、音色、文案、场景和模型参数均可编辑后保存。`
-              : '填写人物、音色、文案、场景与模型参数，先保存草稿再套用素材或发起生成。'}
-        </p>
+        <h2>{currentTask?.name || (tourMode ? '新建场景带看' : '新建口播任务')}</h2>
       </div>
       <span className={styles.badge} data-testid="narration-task-version">
         {currentTask ? `v${currentTask.version}` : '未保存'}
@@ -63,104 +56,6 @@ function EditorHeader({
           {formError}
         </p>
       ) : null}
-    </div>
-  )
-}
-
-function LibraryOptionText({ library }: { library: JmLibrary }) {
-  return <>{libraryOptionLabel(library)}</>
-}
-
-type LibraryFieldsProps = {
-  libraries: readonly JmLibrary[]
-  form: NarrationForm
-  currentTask: JmTask | null
-  selectedLibrary: JmLibrary | undefined
-  disabled: boolean
-  onFieldChange: FieldChange
-  onApplyLibrary: (measure?: boolean) => void
-}
-
-type LibrarySelectProps = Pick<
-  LibraryFieldsProps,
-  'libraries' | 'form' | 'selectedLibrary' | 'disabled' | 'onFieldChange'
->
-
-function LibrarySelect({ libraries, form, selectedLibrary, disabled, onFieldChange }: LibrarySelectProps) {
-  const selectedInList = libraries.some((library) => library.id === form.libraryId)
-  return (
-    <>
-      <label className={styles.field}>
-        <span>人物与音色素材库</span>
-        <select
-          className={styles.select}
-          data-testid="narration-library-select"
-          value={form.libraryId}
-          disabled={disabled}
-          onChange={(event) => onFieldChange('libraryId', event.target.value)}
-        >
-          <option value="">选择授权素材库</option>
-          {form.libraryId.length > 0 && !selectedInList ? (
-            <option value={form.libraryId}>{form.libraryId}（当前不可用）</option>
-          ) : null}
-          {libraries.map((library) => (
-            <option key={library.id} value={library.id} disabled={!library.ready}>
-              <LibraryOptionText library={library} />
-            </option>
-          ))}
-        </select>
-      </label>
-      {selectedLibrary ? (
-        <p className={styles.metaText} data-testid="narration-library-authorization">
-          授权范围：{libraryAuthorizationText(selectedLibrary)}
-        </p>
-      ) : null}
-    </>
-  )
-}
-
-function TaskMediaSummary({ currentTask }: { currentTask: JmTask | null }) {
-  const person = currentTask?.media.person
-  const voice = currentTask?.media.voice
-  return (
-    <>
-      <p className={styles.selectedLine} data-testid="narration-task-library">
-        当前任务已套用：{currentTask?.libraryName ?? '未套用'}
-      </p>
-      <p className={styles.metaText} data-testid="narration-task-media">
-        {person && voice
-          ? `人物 ${person.fileName}（${person.sourceLibraryName} r${person.sourceLibraryRevision}）· 音色 ${voice.fileName}（${voice.sourceLibraryName} r${voice.sourceLibraryRevision}）`
-          : '尚未套用人物与音色'}
-      </p>
-    </>
-  )
-}
-
-function LibraryFields({
-  libraries,
-  form,
-  currentTask,
-  selectedLibrary,
-  disabled,
-  onFieldChange,
-  onApplyLibrary,
-}: LibraryFieldsProps) {
-  return (
-    <div className={styles.sectionBlock}>
-      <LibrarySelect
-        libraries={libraries}
-        form={form}
-        selectedLibrary={selectedLibrary}
-        disabled={disabled}
-        onFieldChange={onFieldChange}
-      />
-      <TaskMediaSummary currentTask={currentTask} />
-      <VoiceReferenceActions
-        currentTask={currentTask}
-        libraryId={form.libraryId}
-        disabled={disabled}
-        onApplyLibrary={onApplyLibrary}
-      />
     </div>
   )
 }
@@ -194,11 +89,9 @@ function EditorActions({
         disabled={disabled || !currentTask}
         onClick={onGenerate}
       >
-        发起生成
+        检查素材与授权
       </button>
-      <span className={styles.metaText}>
-        发起生成前会校验文案、授权素材、模型授权与配置版本；失败时保留草稿。
-      </span>
+      <span className={styles.metaText}>仅检查已保存版本。核对报价后，请到分段生成区确认费用。</span>
     </div>
   )
 }
@@ -267,19 +160,21 @@ type EditorFieldsProps = Omit<
 function EditorPromptsAndBudget({ props }: { props: EditorFieldsProps }) {
   return (
     <>
-      <NarrationPromptsSection {...props} />
-      <NarrationBudgetPanel
-        currentTask={props.currentTask}
-        budget={props.budget}
-        budgetCapDraft={props.budgetCapDraft}
-        budgetLoading={props.budgetLoading}
-        disabled={props.disabled}
-        onDraftChange={props.onBudgetCapDraftChange}
-        onRefresh={props.onRefreshBudget}
-        onSaveCap={props.onSaveBudgetCap}
-        onReserve={props.onReserveSegmentBudget}
-        onRelease={props.onReleaseBudgetRequest}
-      />
+      <NarrationPromptsSection {...props} styleLocked={props.references.locked} />
+      <div id="jm-budget" tabIndex={-1}>
+        <NarrationBudgetPanel
+          currentTask={props.currentTask}
+          budget={props.budget}
+          budgetCapDraft={props.budgetCapDraft}
+          budgetLoading={props.budgetLoading}
+          disabled={props.disabled}
+          onDraftChange={props.onBudgetCapDraftChange}
+          onRefresh={props.onRefreshBudget}
+          onSaveCap={props.onSaveBudgetCap}
+          onReserve={props.onReserveSegmentBudget}
+          onRelease={props.onReleaseBudgetRequest}
+        />
+      </div>
     </>
   )
 }
@@ -318,14 +213,27 @@ function EditorFieldsTail(props: EditorFieldsProps) {
     field === 'modelProfileKey' ? props.onModelChange(value) : props.onFieldChange(field, value)
   return (
     <>
-      <ReferencePanel
-        reference={props.references}
-        currentTask={props.currentTask}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        disabled={disabled}
-        onOpenTask={props.onOpenTask}
-      />
+      <div id="jm-cast" tabIndex={-1}>
+        <LibraryFields
+          libraries={libraries}
+          form={form}
+          currentTask={props.currentTask}
+          selectedLibrary={selectedLibrary}
+          disabled={disabled || props.references.locked}
+          onFieldChange={props.onFieldChange}
+          onApplyLibrary={props.onApplyLibrary}
+        />
+      </div>
+      <div id="jm-references" tabIndex={-1}>
+        <ReferencePanel
+          reference={props.references}
+          currentTask={props.currentTask}
+          canWrite={props.canWrite}
+          busy={props.busy}
+          disabled={disabled}
+          onOpenTask={props.onOpenTask}
+        />
+      </div>
       <NarrationModelFields
         models={models}
         form={form}
@@ -335,16 +243,7 @@ function EditorFieldsTail(props: EditorFieldsProps) {
         onFieldChange={onModelField}
         onParameterChange={props.onParameterChange}
       />
-      <LibraryFields
-        libraries={libraries}
-        form={form}
-        currentTask={props.currentTask}
-        selectedLibrary={selectedLibrary}
-        disabled={disabled}
-        onFieldChange={props.onFieldChange}
-        onApplyLibrary={props.onApplyLibrary}
-      />
-      <NarrationAuxiliaryPanels {...props} />
+      <NarrationAuxiliaryPanels key={props.currentTask?.id ?? 'new'} {...props} />
     </>
   )
 }
@@ -353,25 +252,37 @@ function EditorFields(props: EditorFieldsProps) {
   const { form, currentTask, disabled } = props
   return (
     <>
-      <BasicsFields
-        form={form}
-        disabled={disabled}
-        kindLocked={currentTask !== null}
-        onFieldChange={props.onFieldChange}
-      />
+      <div className={studio.desk}>
+        <BasicsFields
+          form={form}
+          disabled={disabled}
+          kindLocked={currentTask !== null}
+          onFieldChange={props.onFieldChange}
+        />
+        <StoryboardPreview
+          key={currentTask?.id ?? 'new'}
+          tour={form.kind === 'tour'}
+          script={form.script}
+          savedScript={currentTask?.script}
+          drafts={props.segmentDrafts}
+        />
+      </div>
       <JmPresetLibrary
         key={[props.workspaceId, props.projectId, currentTask?.id, form.kind].join('/')}
         {...props}
+        disabled={disabled || props.references.locked}
       />
       <TourFieldsSection {...props} />
-      <NarrationTimingPanel
-        form={form}
-        currentTask={currentTask}
-        disabled={disabled}
-        onFieldChange={props.onFieldChange}
-        onPlan={props.onPlan}
-        onCalibrate={props.onCalibrate}
-      />
+      <div id="jm-segments" tabIndex={-1}>
+        <NarrationTimingPanel
+          form={form}
+          currentTask={currentTask}
+          disabled={disabled}
+          onFieldChange={props.onFieldChange}
+          onPlan={props.onPlan}
+          onCalibrate={props.onCalibrate}
+        />
+      </div>
       <NarrationSegmentsEditor
         currentTask={currentTask}
         drafts={props.segmentDrafts}
@@ -394,23 +305,35 @@ export function NarrationEditor(props: NarrationEditorProps) {
     <section className={styles.panel} data-testid="narration-editor">
       <EditorHeader currentTask={props.currentTask} formError={formError} tourMode={tourMode} />
       <NarrationDraftStatus draft={props.draft} />
-      <EditorFields {...fieldProps} disabled={disabled} />
       <EditorActions
         currentTask={props.currentTask}
         disabled={disabled}
         onSave={onSave}
         onGenerate={onGenerate}
       />
-      <TaskRoundPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        setNotice={props.setNotice}
-        onRestarted={props.onRestartTask}
-        onTaskSynced={props.onSyncTaskTemplate}
-      />
+      <nav className={studio.tools} aria-label="制作步骤">
+        <a href="#jm-cast">人物与音色</a>
+        <a href="#jm-references">服装与场景</a>
+        <a href="#jm-transcribe">视频转写</a>
+        <a href="#jm-budget">费用估算</a>
+        <a href="#jm-generation">生成与恢复</a>
+        <a href="#jm-review">复核片段</a>
+        <a href="#jm-output">成片下载</a>
+        <a href="#jm-round">历史与重制</a>
+      </nav>
+      <EditorFields {...fieldProps} disabled={disabled} />
+      <div id="jm-round" tabIndex={-1}>
+        <TaskRoundPanel
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          currentTask={props.currentTask}
+          canWrite={props.canWrite}
+          busy={props.busy}
+          setNotice={props.setNotice}
+          onRestarted={props.onRestartTask}
+          onTaskSynced={props.onSyncTaskTemplate}
+        />
+      </div>
     </section>
   )
 }

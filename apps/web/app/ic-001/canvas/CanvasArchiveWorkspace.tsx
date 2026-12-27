@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import type { CanvasCollection } from './use-canvas-collection.ts'
@@ -62,7 +64,7 @@ function CanvasMain(props: {
 }) {
   const { canWrite, busy, collection, editor, exported, frame } = props
   return (
-    <section className={styles.mainColumn}>
+    <section id="canvas-project-tools" className={styles.mainColumn}>
       <CanvasDetailArea
         detailLoading={collection.detailLoading}
         canvas={collection.canvas}
@@ -83,9 +85,9 @@ function CanvasMain(props: {
 const emptyProjects: readonly CanvasProjectOption[] = []
 
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
-  const { workspaces, workspaceId, onWorkspaceChange, controller } = props
-  const { collection, imported, editor, exported, frame } = controller
-  const projects = workspaces.find((w) => w.id === workspaceId)?.projects ?? emptyProjects
+  const { workspaceId, controller } = props
+  const [dirty, changed] = useState(false)
+  const active = controller.collection.canvas
   return (
     <main
       className={styles.page}
@@ -93,6 +95,42 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
       data-workspace-id={workspaceId}
       data-can-write={String(controller.canWrite)}
     >
+      {active && (
+        <CanvasBoard
+          key={active.id + ':' + active.version}
+          canvas={active}
+          state={controller}
+          changed={changed}
+        />
+      )}
+      <CanvasLibrary {...props} dirty={dirty} />
+    </main>
+  )
+}
+
+export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
+  const controller = useCanvasWorkspace({
+    workspaceId: props.workspaceId,
+    workspaces: props.workspaces,
+  })
+  return (
+    <CanvasWorkspaceBody
+      workspaces={props.workspaces}
+      workspaceId={props.workspaceId}
+      onWorkspaceChange={props.onWorkspaceChange}
+      controller={controller}
+    />
+  )
+}
+
+function CanvasLibrary(
+  props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController; dirty: boolean },
+) {
+  const { workspaces, workspaceId, onWorkspaceChange, controller, dirty } = props
+  const { collection, imported, editor, exported, frame } = controller
+  const projects = workspaces.find((w) => w.id === workspaceId)?.projects ?? emptyProjects
+  return (
+    <div id="canvas-library" inert={dirty}>
       <CanvasArchiveHeader />
       <CanvasToolbar
         workspaces={workspaces}
@@ -131,21 +169,6 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
           frame={frame}
         />
       </div>
-    </main>
-  )
-}
-
-export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
-  const controller = useCanvasWorkspace({
-    workspaceId: props.workspaceId,
-    workspaces: props.workspaces,
-  })
-  return (
-    <CanvasWorkspaceBody
-      workspaces={props.workspaces}
-      workspaceId={props.workspaceId}
-      onWorkspaceChange={props.onWorkspaceChange}
-      controller={controller}
-    />
+    </div>
   )
 }

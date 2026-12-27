@@ -1,5 +1,8 @@
 'use client'
 
+import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
+import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
+import { GenerationPricing } from './GenerationPricing.tsx'
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmShootingMode, JmTask, JmTaskPrompts } from '../../../../../../lib/narration-types.ts'
 import { FinalCompositionPanel } from './FinalCompositionPanel.tsx'
@@ -12,6 +15,8 @@ type NarrationAuxiliaryPanelsProps = {
   workspaceId: string
   projectId: string
   currentTask: JmTask | null
+  models: readonly ModelCapability[]
+  budget: JmTaskBudget | null
   form: NarrationForm
   canWrite: boolean
   busy: boolean
@@ -24,49 +29,65 @@ type NarrationAuxiliaryPanelsProps = {
 export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
   return (
     <>
-      <TranscriptionPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        script={props.form.script}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onScriptChange={(value) => props.onFieldChange('script', value)}
-        onSucceeded={() => {
-          void props.onTranscriptionSucceeded()
-        }}
-      />
-      <SegmentReviewPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onChanged={props.onSegmentTaskChanged}
-      />
-      <NarrationGenerationPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onChanged={props.onGenerationTaskChanged}
-      />
-      <FinalCompositionPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onChanged={() => {
-          void props.onSegmentTaskChanged()
-        }}
-      />
+      <div id="jm-transcribe" tabIndex={-1}>
+        <TranscriptionPanel
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          currentTask={props.currentTask}
+          script={props.form.script}
+          canWrite={props.canWrite}
+          busy={props.busy}
+          onScriptChange={(value) => props.onFieldChange('script', value)}
+          onSucceeded={() => {
+            void props.onTranscriptionSucceeded()
+          }}
+        />
+      </div>
+      <div id="jm-review" tabIndex={-1}>
+        <SegmentReviewPanel
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          currentTask={props.currentTask}
+          canWrite={props.canWrite}
+          busy={props.busy}
+          onChanged={props.onSegmentTaskChanged}
+        />
+      </div>
+      <div id="jm-generation" tabIndex={-1}>
+        <GenerationPricing
+          task={props.currentTask}
+          budget={props.budget}
+          models={props.models}
+          profile={props.form.modelProfileKey}
+        >
+          <NarrationGenerationPanel
+            workspaceId={props.workspaceId}
+            projectId={props.projectId}
+            currentTask={props.currentTask}
+            canWrite={props.canWrite}
+            busy={props.busy}
+            onChanged={props.onGenerationTaskChanged}
+          />
+        </GenerationPricing>
+      </div>
+      <div id="jm-output" tabIndex={-1}>
+        <FinalCompositionPanel
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          currentTask={props.currentTask}
+          canWrite={props.canWrite}
+          busy={props.busy}
+          onChanged={() => {
+            void props.onSegmentTaskChanged()
+          }}
+        />
+      </div>
     </>
   )
 }
 
 type NarrationPromptsSectionProps = {
+  styleLocked: boolean
   currentTask: JmTask | null
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
@@ -92,6 +113,7 @@ export function NarrationPromptsSection(props: NarrationPromptsSectionProps) {
       wardrobe={props.wardrobe}
       promptDrafts={props.promptDrafts}
       previewUrl={props.tailFramePreviewUrl}
+      styleLocked={props.styleLocked}
       disabled={props.disabled}
       onShootingModeChange={props.onShootingModeChange}
       onWardrobeChange={props.onWardrobeChange}

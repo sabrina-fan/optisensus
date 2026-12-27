@@ -60,7 +60,7 @@ function PrimaryAction({
         disabled={blocked}
         onClick={() => generation.replace(segmentIndex)}
       >
-        单段替换
+        确认费用并单段替换
       </button>
     )
   }
@@ -72,7 +72,7 @@ function PrimaryAction({
       disabled={blocked}
       onClick={() => generation.submit(segmentIndex)}
     >
-      提交生成
+      确认费用并提交生成
     </button>
   )
 }
@@ -172,6 +172,7 @@ export function SegmentRemakePreview(props: {
   const preview: JmRemakePreview | null = props.generation.remakePreview
   if (
     preview === null ||
+    preview.taskId !== props.generation.data?.taskId ||
     preview.segmentIndex !== props.segmentIndex ||
     preview.taskVersion !== props.taskVersion
   ) {
