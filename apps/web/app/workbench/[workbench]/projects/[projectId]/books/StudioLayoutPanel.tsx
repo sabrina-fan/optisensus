@@ -18,6 +18,7 @@ function SceneList({ scenes, fps }: { scenes: StudioScene[]; fps: number }) {
           <strong>{scene.title}</strong>
           <span>
             {secondsOf(scene.from, fps)}–{secondsOf(scene.to, fps)} · {scene.motion}
+            {scene.motionCue ? ' · 叠加 ' + scene.motionCue.name : null}
           </span>
         </li>
       ))}

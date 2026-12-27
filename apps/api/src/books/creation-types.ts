@@ -121,6 +121,9 @@ export type FreeModelOutput = {
 }
 
 export type StudioCreationExport = {
+  motionCount?: number
+  motionIds?: string[]
+  motionNames?: string[]
   runId: string
   mode: CreationMode
   styleId: string
