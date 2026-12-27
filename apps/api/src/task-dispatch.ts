@@ -2,6 +2,7 @@ import type { SubmitOutcome } from './mp-003-client.js'
 import { retryDelayMs, type TaskRequest } from './task-policy.js'
 import { syncExecution } from './task-execution.js'
 import { isTerminalTaskStatus, type TaskRecord, type TaskScope } from './task-records.js'
+import { recordReceiptLost } from './task-receipt-lost.js'
 import { markOutboxDone, requireTask, updateOutbox, type TaskRuntime } from './task-service-shared.js'
 import type { TaskTx } from './task-store.js'
 import { releaseBudgetInTx } from './task-usage.js'
@@ -9,10 +10,9 @@ import { releaseBudgetInTx } from './task-usage.js'
 type AcceptedOutcome = Extract<SubmitOutcome, { kind: 'accepted' }>
 type ConflictOutcome = Extract<SubmitOutcome, { kind: 'conflict' }>
 type RejectedOutcome = Extract<SubmitOutcome, { kind: 'rejected' }>
-type AmbiguousOutcome = Extract<SubmitOutcome, { kind: 'ambiguous' }>
 
-function sendingOutboxData(attemptNumber: number): Record<string, unknown> {
-  return { status: 'sending', attempts: attemptNumber, nextAttemptAt: null, lastErrorCode: null }
+function sendingOutboxData(attemptNumber: number, nextAttemptAt: Date | null): Record<string, unknown> {
+  return { status: 'sending', attempts: attemptNumber, nextAttemptAt, lastErrorCode: null }
 }
 
 async function markOutboxSending(
@@ -20,24 +20,22 @@ async function markOutboxSending(
   input: {
     readonly scope: TaskScope
     readonly taskId: string
+    readonly nextAttemptAt: Date | null
     readonly maxAttempts: number
     readonly attemptNumber: number
     readonly now: Date
   },
 ): Promise<void> {
-  const outbox = await tx.findOutbox(input.taskId, 'submit')
-  if (outbox === null) {
-    const created = await tx.createOutbox({
+  const outbox =
+    (await tx.findOutbox(input.taskId, 'submit')) ??
+    (await tx.createOutbox({
       taskId: input.taskId,
       scope: input.scope,
       operation: 'submit',
       maxAttempts: input.maxAttempts,
       now: input.now,
-    })
-    await tx.updateOutbox(created.id, sendingOutboxData(input.attemptNumber), input.now)
-    return
-  }
-  await tx.updateOutbox(outbox.id, sendingOutboxData(input.attemptNumber), input.now)
+    }))
+  await tx.updateOutbox(outbox.id, sendingOutboxData(input.attemptNumber, input.nextAttemptAt), input.now)
 }
 
 async function beginDispatch(
@@ -59,6 +57,8 @@ async function beginDispatch(
     await markOutboxSending(tx, {
       scope: runtime.scope,
       taskId: task.id,
+      // Worker 已有可续期的任务租约。HTTP 实例崩溃时由出箱期限放行接管。
+      nextAttemptAt: runtime.lease ? null : new Date(now.getTime() + runtime.gateway.submitLeaseMs()),
       maxAttempts: request.retryPolicy.maxAttempts,
       attemptNumber,
       now,
@@ -326,55 +326,6 @@ async function applyRateLimited(
   )
 }
 
-async function recordReceiptLost(
-  runtime: TaskRuntime,
-  task: TaskRecord,
-  input: {
-    readonly request: TaskRequest
-    readonly outcome: AmbiguousOutcome
-    readonly attemptNumber: number
-    readonly settledAt: Date
-  },
-): Promise<void> {
-  const { request, outcome, attemptNumber, settledAt } = input
-  const delay = retryDelayMs(request.retryPolicy, attemptNumber)
-  const nextAt = new Date(settledAt.getTime() + delay)
-  const reasonCode = outcome.reason === 'timeout' ? 'SUBMIT_TIMEOUT' : 'SUBMIT_UNAVAILABLE'
-  await runtime.store.transaction(async (tx) => {
-    const claimed = await tx.claimTask(
-      task.id,
-      task.version,
-      {
-        status: 'dispatching',
-        submissionUnknown: true,
-        errorJson: { code: reasonCode, retryable: true },
-      },
-      settledAt,
-      runtime.lease,
-    )
-    if (claimed === null) return
-    await updateOutbox(
-      tx,
-      task.id,
-      'submit',
-      { status: 'pending', nextAttemptAt: nextAt, lastErrorCode: reasonCode },
-      settledAt,
-    )
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.receipt_lost',
-      {
-        reason: outcome.reason,
-        attempt: attemptNumber,
-        idempotencyKey: task.intentKey,
-        nextAttemptAt: nextAt.toISOString(),
-      },
-      settledAt,
-    )
-  })
-}
-
 export async function dispatchTask(
   runtime: TaskRuntime,
   task: TaskRecord,
@@ -402,5 +353,10 @@ export async function dispatchTask(
     await recordSubmitRejected(runtime, current, outcome, settledAt)
     return
   }
-  await recordReceiptLost(runtime, current, { request, outcome, attemptNumber, settledAt })
+  await recordReceiptLost(runtime, current, {
+    request,
+    outcome,
+    attemptNumber,
+    settledAt,
+  })
 }

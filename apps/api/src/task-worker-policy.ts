@@ -18,29 +18,40 @@ function approvalHold(task: TaskRecord): boolean {
   )
 }
 
-function lookupDue(task: TaskRecord, now: Date): boolean {
-  if (!isRecord(task.errorJson) || task.errorJson.retryable !== true) return false
+function lookupDue(task: TaskRecord, now: Date): boolean | undefined {
+  if (!isRecord(task.errorJson)) return undefined
+  if (task.status === 'awaiting_verification' && task.errorJson.retryable !== true) return undefined
   const nextLookupAt = task.errorJson.nextLookupAt
-  if (typeof nextLookupAt !== 'string') return false
+  if (typeof nextLookupAt !== 'string') return undefined
   const nextAt = Date.parse(nextLookupAt)
-  return Number.isFinite(nextAt) && nextAt <= now.getTime()
+  return Number.isFinite(nextAt) ? nextAt <= now.getTime() : undefined
+}
+
+function queuedSubmitActionable(submit: OutboxRecord | null, now: Date): boolean {
+  return submit?.status === 'pending' && due(submit.nextAttemptAt, now)
+}
+
+function existingSubmitActionable(submit: OutboxRecord | null, now: Date): boolean {
+  if (submit?.status === 'blocked') return false
+  if (submit?.status === 'pending' || submit?.status === 'sending') return due(submit.nextAttemptAt, now)
+  return true
 }
 
 function submitActionable(task: TaskRecord, submit: OutboxRecord | null, now: Date): boolean {
-  if (task.status === 'ready' || task.status === 'rate_limited') {
-    return submit !== null && submit.status === 'pending' && due(submit.nextAttemptAt, now)
-  }
-  if (submit !== null && submit.status === 'blocked') return false
-  if (submit !== null && submit.status === 'pending') return due(submit.nextAttemptAt, now)
-  return true
+  if (task.status === 'ready' || task.status === 'rate_limited') return queuedSubmitActionable(submit, now)
+  return existingSubmitActionable(submit, now)
 }
 
 export function isTaskActionable(task: TaskRecord, outbox: readonly OutboxRecord[], now: Date): boolean {
   if (isTerminalConflictFrozen(task) || approvalHold(task)) return false
-  if (task.status === 'authorization_blocked') return false
-  if (task.status === 'awaiting_verification') return lookupDue(task, now)
-  if (task.status === 'accepted' || task.status === 'running') return true
-  if (task.status === 'succeeded') return true
-  if (task.status === 'dispatching') return submitActionable(task, submitOutboxOf(outbox), now)
+  if (task.status === 'authorization_blocked') {
+    return task.submissionUnknown && lookupDue(task, now) === true
+  }
+  if (task.status === 'awaiting_verification') return lookupDue(task, now) === true
+  if (['accepted', 'running', 'succeeded'].includes(task.status)) return true
+  if (task.status === 'dispatching' && task.submissionUnknown) {
+    const lookupReady = lookupDue(task, now)
+    if (lookupReady !== undefined) return lookupReady
+  }
   return submitActionable(task, submitOutboxOf(outbox), now)
 }

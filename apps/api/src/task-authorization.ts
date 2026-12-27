@@ -65,7 +65,10 @@ async function updateLocalAuthorization(
       authorizationExpiresAt: input.expiresAt,
       authorizationState: input.state,
     }
-    if (restore) {
+    // 续签只能恢复授权。原提交未决时保留查单依据、发送租约和重试上限。
+    if (restore && task.submissionUnknown) {
+      data.status = 'dispatching'
+    } else if (restore) {
       data.status = 'ready'
       data.errorJson = null
       data.submissionUnknown = false
@@ -74,7 +77,7 @@ async function updateLocalAuthorization(
     }
     const claimed = await tx.claimTask(task.id, task.version, data, now, runtime.lease)
     if (claimed === null) failure('AUTHORIZATION_CONFLICT')
-    if (restore) {
+    if (restore && !task.submissionUnknown) {
       await updateOutbox(
         tx,
         task.id,

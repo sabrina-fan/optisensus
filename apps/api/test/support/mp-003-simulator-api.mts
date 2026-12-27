@@ -89,8 +89,14 @@ function faultControls(state: SimulatorState) {
   return {
     dropNextReceiptAfterPersist: () => state.faults.submitDrop.push('after-persist'),
     dropNextBeforePersist: () => state.faults.submitDrop.push('before-persist'),
+    delayNextCancel: (milliseconds: number) => {
+      state.faults.cancelDelays.push(Math.max(0, Math.floor(milliseconds)))
+    },
     delayNextSubmit: (milliseconds: number) => {
       state.faults.submitDelays.push(Math.max(0, Math.floor(milliseconds)))
+    },
+    holdNextSubmitBeforePersist: (hold: () => Promise<void>) => {
+      state.faults.holdNextSubmitBeforePersist = hold
     },
     loseGrants: (executionId?: string) => {
       if (executionId !== undefined) {

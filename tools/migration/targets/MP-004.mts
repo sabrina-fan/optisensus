@@ -70,7 +70,7 @@ function pending(input: Input): TaskRecord {
     executionStatus: null,
     usageId: null,
     outputJson: null,
-    errorJson: null,
+    errorJson: { code: 'SUBMIT_TIMEOUT' },
     retryPolicy,
     localAttempts: 1,
     lastPlatformSeq: 0,

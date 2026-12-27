@@ -197,7 +197,11 @@ async function assertAuthBlockedAndRenewed(
   assert.equal(h.simulator.submissionsFor('auth-204').length, 1)
   assert.equal(executionsForKey('auth-204').length, 0)
   const blockedEvents = await frameEvents(h, sc, lost.jobId)
-  assert.ok(blockedEvents.some((event) => event.type === 'task.dispatch_blocked'))
+  assert.ok(
+    blockedEvents.some(
+      (event) => event.type === 'task.lookup_deferred' && event.payload.cause === 'authorization_invalid',
+    ),
+  )
   assert.ok(!blockedEvents.some((event) => event.type === 'task.lookup_not_accepted'))
   const renewedExpiry = new Date(Date.now() + 600_000).toISOString()
   const renewed = await postAuthorization(h, sc, lost.jobId, renewedExpiry)
@@ -242,8 +246,8 @@ async function assertRenewalAfterAccepted(
 }
 
 async function assertCancel204(h: TaskHarness, sc: TaskScenario, u: UsageClient): Promise<void> {
-  const cancelBaseline = await u.summary(sc)
   const cancelLost = await dispatchWithoutPersist(h, sc, 'cancel-204')
+  const cancelBaseline = await u.summary(sc)
   await waitForIso(cancelLost.outbox[0]!.nextAttemptAt!)
   const cancelledResponse = await createApiClient(h.base).request(
     taskActionPath(sc, cancelLost.jobId, 'cancel'),
@@ -254,11 +258,14 @@ async function assertCancel204(h: TaskHarness, sc: TaskScenario, u: UsageClient)
   )
   assert.equal(cancelledResponse.status, 200, cancelledResponse.text)
   const cancelled = jobOf(await getFrameJob(h, sc, cancelLost.jobId), 200)
-  assert.equal(cancelled.status, 'cancelled')
+  assert.equal(cancelled.status, 'dispatching')
+  assert.equal(cancelled.cancelRequested, true)
+  assert.equal(cancelled.cancelState, 'requested')
+  assert.equal(cancelled.executionId, null)
   assert.equal(h.simulator.submissionsFor('cancel-204').length, 1)
   assert.equal(executionsForKey('cancel-204').length, 0)
-  assert.equal(cancelled.reconciliation.settlement, 'released')
-  assert.ok(cancelled.budget.reservations.every((entry) => entry.status === 'released'))
+  assert.equal(cancelled.reconciliation.settlement, 'reserved')
+  assert.ok(cancelled.budget.reservations.every((entry) => entry.status === 'reserved'))
   const accounting = await u.summary(sc, `?taskId=${cancelLost.jobId}`)
   for (const [unit, field] of [
     [FEE, 'reservedAmount'],
@@ -268,16 +275,16 @@ async function assertCancel204(h: TaskHarness, sc: TaskScenario, u: UsageClient)
   ] as const) {
     assert.equal(accountOf(accounting, unit)[field], accountOf(cancelBaseline, unit)[field])
   }
-  assert.equal(accounting.ledgerEntries.filter((entry) => entry.kind === 'release').length, 2)
+  assert.equal(accounting.ledgerEntries.filter((entry) => entry.kind === 'release').length, 0)
   assert.equal(accounting.ledgerEntries.filter((entry) => entry.kind === 'settle').length, 0)
   const cancelledEvents = await frameEvents(h, sc, cancelLost.jobId)
   assert.ok(
     cancelledEvents.some(
-      (event) => event.type === 'task.lookup_not_accepted' && event.payload.autoResubmit === false,
+      (event) => event.type === 'task.lookup_deferred' && event.payload.cause === 'cancel_requested',
     ),
   )
-  assert.ok(cancelledEvents.some((event) => event.type === 'task.cancelled'))
-  assert.ok(cancelledEvents.some((event) => event.type === 'task.budget_released'))
+  assert.ok(!cancelledEvents.some((event) => event.type === 'task.cancelled'))
+  assert.ok(!cancelledEvents.some((event) => event.type === 'task.budget_released'))
 }
 
 test('404 与超时按有限退避保留待核对，不因超时另发新单，权威 204 后同键补交', async () => {
@@ -289,7 +296,7 @@ test('404 与超时按有限退避保留待核对，不因超时另发新单，�
   await assertTimeoutPath(h, sc)
 })
 
-test('204 补交前校验授权有效且未取消；续签恢复同键派发，取消释放预留零扣额', async () => {
+test('提交不明后的204不提前终态：授权续签可同键派发，取消保留预留待核对', async () => {
   const sc = await h.scenario('jm')
   await u.configure(sc, {
     model: MODEL,

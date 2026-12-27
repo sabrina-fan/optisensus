@@ -157,10 +157,17 @@ export async function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v
   )
   const digest = requestSemanticDigest(normalized)
   const drop = ctx.state.faults.submitDrop.shift()
+  if (drop === 'timeout-before-persist') {
+    ctx.state.log('POST', ctx.path, 'dropped', ctx.body, ctx.request)
+    return
+  }
   if (drop === 'before-persist') {
     dropSubmit(ctx)
     return
   }
+  const hold = ctx.state.faults.holdNextSubmitBeforePersist
+  delete ctx.state.faults.holdNextSubmitBeforePersist
+  if (hold !== undefined) await hold()
   const existingId = ctx.state.byKey.get(scopeKey)
   if (existingId !== undefined) {
     replayExisting(ctx, ctx.state.executions.get(existingId)!, digest)

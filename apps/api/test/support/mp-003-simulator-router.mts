@@ -68,18 +68,18 @@ function routeUsage(ctx: SimulatorHttp): boolean {
   return false
 }
 
-function routeExecutionAction(
+async function routeExecutionAction(
   ctx: SimulatorHttp,
   version: 'v1' | 'v2' | 'v3',
   executionId: string,
   action: string | undefined,
-): boolean {
+): Promise<boolean> {
   if (action === undefined && ctx.method === 'GET') {
     handleExecutionGet(ctx, executionId, version)
     return true
   }
   if (action === 'cancel' && ctx.method === 'POST') {
-    handleExecutionCancel(ctx, executionId)
+    await handleExecutionCancel(ctx, executionId)
     return true
   }
   if (action === 'renew' && ctx.method === 'POST') {
@@ -93,7 +93,7 @@ function routeExecutionAction(
   return false
 }
 
-function routeExecution(ctx: SimulatorHttp): boolean {
+async function routeExecution(ctx: SimulatorHttp): Promise<boolean> {
   const parts = ctx.path.split('/').filter((part) => part.length > 0)
   const version = parts[0]
   if (
@@ -111,7 +111,7 @@ export async function routeRequest(ctx: SimulatorHttp): Promise<void> {
     (await routeSubmitLookup(ctx)) ||
     routeProbe(ctx) ||
     routeUsage(ctx) ||
-    routeExecution(ctx) ||
+    (await routeExecution(ctx)) ||
     routeStorageGrants(ctx)
   )
     return

@@ -6,7 +6,7 @@ import { dispatchTask } from './task-dispatch.js'
 import { cancelIfRequested, cancelLocal, syncExecution } from './task-execution.js'
 import { lookupAndResume } from './task-lookup.js'
 import { lookupRetryPending } from './task-lookup-retry.js'
-import { cancelStateSettled, requireTask, type TaskRuntime } from './task-service-shared.js'
+import { cancelStateSettled, isRecord, requireTask, type TaskRuntime } from './task-service-shared.js'
 import type { TaskStore } from './task-store.js'
 import { settleTaskUsage } from './task-usage.js'
 import { isTerminalConflictFrozen } from './task-terminal-guard.js'
@@ -99,12 +99,25 @@ async function dispatchAndWait(
   if (needsLeaseWaitAfterDispatch(fresh)) await waitForLeaseRelease(runtime, fresh)
 }
 
-async function reconcileWithoutExecution(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+type ReconcileOptions = { readonly forceDeferredLookup?: boolean }
+
+function hasDeferredLookup(task: TaskRecord): boolean {
+  return isRecord(task.errorJson) && isRecord(task.errorJson.deferredLookup)
+}
+
+async function reconcileWithoutExecution(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  now: Date,
+  options: ReconcileOptions,
+): Promise<void> {
   const submitOutbox = await findSubmitOutbox(runtime.store, task.id)
   if (isCoolingDown(submitOutbox, now)) return
   if (needsLookup(task)) {
-    const result = await lookupAndResume(runtime, task, now)
-    if (result === 'resubmit') await reconcileInternal(runtime, task.id)
+    const forceDeferred = options.forceDeferredLookup === true && hasDeferredLookup(task)
+    if (lookupRetryPending(task, now) && !forceDeferred) return
+    const result = await lookupAndResume(runtime, task, now, submitOutbox)
+    if (result === 'resubmit') await reconcileInternal(runtime, task.id, options)
     return
   }
   const request = taskRequestOf(task.requestJson)
@@ -119,7 +132,11 @@ async function reconcileWithoutExecution(runtime: TaskRuntime, task: TaskRecord,
   await dispatchAndWait(runtime, task, request, now)
 }
 
-export async function reconcileInternal(runtime: TaskRuntime, taskId: string): Promise<void> {
+export async function reconcileInternal(
+  runtime: TaskRuntime,
+  taskId: string,
+  options: ReconcileOptions = {},
+): Promise<void> {
   const task = await loadReconcilableTask(runtime, taskId)
   if (task === null) return
   const now = new Date()
@@ -133,5 +150,5 @@ export async function reconcileInternal(runtime: TaskRuntime, taskId: string): P
     await continueExistingExecution(runtime, task, now)
     return
   }
-  await reconcileWithoutExecution(runtime, task, now)
+  await reconcileWithoutExecution(runtime, task, now, options)
 }

@@ -152,6 +152,9 @@ export type FrameStudioPlatform = {
   setExecutionDelay(ms: number): void
   setCancelHold(value: boolean): void
   dropNextSubmit(): void
+  holdNextSubmit(hold: () => Promise<void>, disconnect?: boolean): void
+  readonly submittedKeys: readonly string[]
+  readonly lookupKeys: readonly string[]
   finishCancellation(executionId: string): boolean
   appendEvent(executionId: string, type: string, payload: Record<string, unknown>): void
   completeWithOutput(executionId: string, output: Record<string, unknown> | undefined): void
@@ -183,7 +186,9 @@ export type PlatformState = {
   executionFaults: ExecutionFault[]
   executionDelayMs: number
   cancelHold: boolean
-  submitDrops: ('before-persist' | 'after-persist')[]
+  submitDrops: ('before-persist' | 'after-persist' | { hold: () => Promise<void>; disconnect: boolean })[]
+  submittedKeys: string[]
+  lookupKeys: string[]
   eventSeq: number
   workerKey: KeyObject
 }

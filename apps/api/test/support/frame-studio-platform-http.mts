@@ -33,6 +33,7 @@ function handleExecutionLookup(
     sendProblem(response, 403, 'FORBIDDEN')
     return
   }
+  state.lookupKeys.push(body.idempotencyKey)
   const id = state.byKey.get(keyOf(claims, context, body.idempotencyKey, 'media.frame'))
   if (id === undefined) {
     response.writeHead(204)

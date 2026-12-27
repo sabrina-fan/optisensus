@@ -93,7 +93,7 @@ export type TaskTx = BudgetTxOps &
       readonly maxAttempts: number
       readonly now: Date
     }): Promise<OutboxRecord>
-    updateOutbox(outboxId: string, data: Row, now: Date): Promise<void>
+    updateOutbox(outboxId: string, data: Row, now: Date, guard?: Row): Promise<number>
   }
 
 function intentOps(client: BusinessModels): Pick<TaskTx, 'findIntent'> {
@@ -211,11 +211,12 @@ function outboxOps(
       })
       return toOutbox(row)
     },
-    async updateOutbox(outboxId, data, now) {
-      await outboxDelegate.updateMany({
-        where: { id: outboxId },
+    async updateOutbox(outboxId, data, now, guard) {
+      const changed = await outboxDelegate.updateMany({
+        where: { id: outboxId, ...guard },
         data: { ...data, updatedAt: now },
       })
+      return changed.count
     },
   }
 }

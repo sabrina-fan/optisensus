@@ -46,6 +46,8 @@ function platformStateOf(
     executionDelayMs: 0,
     cancelHold: false,
     submitDrops: [],
+    submittedKeys: [],
+    lookupKeys: [],
     eventSeq: 0,
     workerKey: createPrivateKey(privatePem),
   }
@@ -104,6 +106,21 @@ function probeControls(
   }
 }
 
+function submitControls(
+  state: PlatformState,
+): Pick<FrameStudioPlatform, 'dropNextSubmit' | 'holdNextSubmit' | 'submittedKeys' | 'lookupKeys'> {
+  return {
+    submittedKeys: state.submittedKeys,
+    lookupKeys: state.lookupKeys,
+    dropNextSubmit() {
+      state.submitDrops.push('before-persist')
+    },
+    holdNextSubmit(hold, disconnect = false) {
+      state.submitDrops.push({ hold, disconnect })
+    },
+  }
+}
+
 function createPlatformApi(
   state: PlatformState,
   url: string,
@@ -115,6 +132,7 @@ function createPlatformApi(
     assetsUrl: assets.url,
     assets,
     executions: state.executions,
+    ...submitControls(state),
     uploads: state.uploads,
     registerSource(versionId, path) {
       state.sources.set(versionId, { path })
@@ -137,9 +155,6 @@ function createPlatformApi(
     },
     setCancelHold(value) {
       state.cancelHold = value
-    },
-    dropNextSubmit() {
-      state.submitDrops.push('before-persist')
     },
     finishCancellation(executionId) {
       return finishCancellation(state, executionId)

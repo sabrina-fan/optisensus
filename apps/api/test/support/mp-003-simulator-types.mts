@@ -87,8 +87,11 @@ export type Mp003SimulatorOptions = {
 export type SimulatorProbeOverride = Row | ((base: Row, request: Row) => Row)
 
 export type SimulatorFaults = {
-  submitDrop: ('after-persist' | 'before-persist')[]
+  submitDrop: ('after-persist' | 'before-persist' | 'timeout-before-persist')[]
+  cancelAlways?: 403 | 503 | 'malformed'
+  cancelDelays: number[]
   submitDelays: number[]
+  holdNextSubmitBeforePersist?: () => Promise<void>
   holdNextRenewReceipt?: (send: () => void) => void
   submitStatuses: { status: number; code: string; retryable: boolean }[]
   probeStatuses: { status: number; code: string; retryable: boolean }[]
@@ -114,7 +117,9 @@ export type Mp003Simulator = {
   submissionsFor(idempotencyKey: string): SimulatorRequestLog[]
   dropNextReceiptAfterPersist(): void
   dropNextBeforePersist(): void
+  delayNextCancel(milliseconds: number): void
   delayNextSubmit(milliseconds: number): void
+  holdNextSubmitBeforePersist(hold: () => Promise<void>): void
   loseGrants(executionId?: string): void
   rateLimitNextSubmits(count: number): void
   failNextLookup(kind: '404' | '503' | 'timeout'): void

@@ -8,6 +8,8 @@ export type FrameJobView = {
   taskKind: string
   status: string
   progress: number
+  cancelRequested: boolean
+  cancelState: string | null
   executionId: string | null
   executionStatus: string | null
   usageId: string | null

@@ -37,6 +37,7 @@ export function createSimulatorState(options: Mp003SimulatorOptions = {}): Simul
   const byKey = new Map<string, string>()
   const faults: SimulatorFaults = {
     submitDrop: [],
+    cancelDelays: [],
     submitDelays: [],
     submitStatuses: [],
     probeStatuses: [],

@@ -2,7 +2,7 @@
   {
     "kind": "added",
     "behavior": "回执丢失按原意图查单，区分找回、可补交、待核对、撤权和取消，核对业务写入及释放请求",
-    "basis": ".scratch/delivery/issues/BASE-006.md 验收标准 MP-004、SH-003 和 .scratch/foundation/issues/06-execution.md 6B，contracts/mp-003-v2/openapi.json:192-245 lookupExecution 仅 204 允许原键补交。按 .scratch/delivery/evidence/BASE-006.md:12-14 有限重试，未受理且已取消才释放（GLOSSARY.md 确认取消）。记录事务端口写入，认领失败仅验后续无写入，不证明数据库租约。",
+    "basis": ".scratch/delivery/issues/BASE-006.md 验收标准 MP-004、SH-003 和 .scratch/foundation/issues/06-execution.md 6B，contracts/mp-003-v2/openapi.json:192-245 lookupExecution 仅 204 允许原键补交，按 .scratch/delivery/evidence/BASE-006.md:12-14 有限重试，原提交超时对应 TIMEOUT。依据 GLOSSARY.md 的待核对、确认取消和预留额度规则，以及 .scratch/delivery/evidence/QA-RUNTIME-R4.md 的迟到受理反例和 QA-RUNTIME-R5.md 的退避复测，单次查无原单无法证明在途请求已经终止。授权无效保留原有 authorization_blocked，停止补交。查不到原单时仍须保留查单依据和预留，取消也要等执行方确认。旧版 b6b26f3a 同路径记录了清除查单依据或提前释放的缺陷行为。记录事务端口写入，认领失败仅验后续无写入，不证明数据库租约。",
     "samples": [
       {
         "name": "原键找回并同步进度",
@@ -240,7 +240,7 @@
         }
       },
       {
-        "name": "未受理但授权刚到期",
+        "name": "授权刚到期时权威 204 仍继续核对",
         "input": {
           "lookup": {
             "contractVersion": "0.2.0",
@@ -260,20 +260,18 @@
         },
         "expected": {
           "requests": [["POST", "/v2/executions/lookup", "frame7"]],
-          "decision": "done",
+          "decision": "deferred",
           "executionId": null,
           "progress": 0,
           "releases": [],
           "status": "authorization_blocked",
-          "unknown": false,
-          "outbox": {
-            "submit": "blocked"
-          },
-          "events": ["task.dispatch_blocked"]
+          "unknown": true,
+          "outbox": {},
+          "events": ["task.lookup_deferred"]
         }
       },
       {
-        "name": "未受理但已撤权",
+        "name": "已撤权时权威 204 仍继续核对",
         "input": {
           "lookup": {
             "contractVersion": "0.2.0",
@@ -293,20 +291,18 @@
         },
         "expected": {
           "requests": [["POST", "/v2/executions/lookup", "frame7"]],
-          "decision": "done",
+          "decision": "deferred",
           "executionId": null,
           "progress": 0,
           "releases": [],
           "status": "authorization_blocked",
-          "unknown": false,
-          "outbox": {
-            "submit": "blocked"
-          },
-          "events": ["task.dispatch_blocked"]
+          "unknown": true,
+          "outbox": {},
+          "events": ["task.lookup_deferred"]
         }
       },
       {
-        "name": "未受理且已有取消意图",
+        "name": "已有取消意图时权威 204 仍继续核对",
         "input": {
           "lookup": {
             "contractVersion": "0.2.0",
@@ -326,17 +322,14 @@
         },
         "expected": {
           "requests": [["POST", "/v2/executions/lookup", "frame7"]],
-          "decision": "done",
+          "decision": "deferred",
           "executionId": null,
           "progress": 0,
-          "releases": ["task7"],
-          "status": "cancelled",
-          "unknown": false,
-          "outbox": {
-            "submit": "done",
-            "cancel": "done"
-          },
-          "events": ["task.lookup_not_accepted", "task.cancelled"]
+          "releases": [],
+          "status": "dispatching",
+          "unknown": true,
+          "outbox": {},
+          "events": ["task.lookup_deferred"]
         }
       },
       {

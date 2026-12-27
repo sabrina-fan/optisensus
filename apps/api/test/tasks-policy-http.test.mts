@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { waitFor } from './support/worker-process.mts'
+import { beginHeldSubmit, lookupKey, waitTask } from './support/worker-task-helpers.mts'
 import {
   futureIso,
   jpegBody,
@@ -7,17 +9,209 @@ import {
   pngSourceBody,
   startTaskHarness,
   taskOf,
+  type TaskEvent,
   type TaskHarness,
 } from './support/tasks-http-harness.mts'
 
 let h: TaskHarness
 
 before(async () => {
-  h = await startTaskHarness()
+  h = await startTaskHarness({ extraEnv: { TC_PLATFORM_REQUEST_TIMEOUT_MS: '1000' } })
 })
 
 after(async () => {
   await h?.close()
+})
+
+function timeoutExpectation(maxAttempts: number, allowed: boolean) {
+  if (allowed) {
+    return {
+      attempts: 2,
+      status: 'accepted',
+      submissions: 2,
+      outboxStatus: 'pending',
+      event: 'task.lookup_not_accepted',
+    } as const
+  }
+  if (maxAttempts > 1) {
+    return {
+      attempts: 1,
+      status: 'awaiting_verification',
+      submissions: 1,
+      outboxStatus: 'blocked',
+      event: 'task.lookup_deferred',
+    } as const
+  }
+  return {
+    attempts: 1,
+    status: 'dispatching',
+    submissions: 1,
+    outboxStatus: 'blocked',
+    event: 'task.lookup_deferred',
+  } as const
+}
+
+function hasTimeoutRecoveryEvent(events: readonly TaskEvent[], expected: string): boolean {
+  if (expected === 'task.lookup_not_accepted') {
+    return events.some(
+      (event) => event.type === 'task.lookup_not_accepted' && event.payload.autoResubmit === true,
+    )
+  }
+  return events.some(
+    (event) => event.type === 'task.lookup_deferred' && event.payload.submissionUnknown === true,
+  )
+}
+
+for (const [maxAttempts, retryOn, allowed] of [
+  [1, ['TIMEOUT'], false],
+  [2, [], false],
+  [2, ['UNAVAILABLE'], false],
+  [2, ['TIMEOUT'], true],
+] as const) {
+  test(`提交超时后权威204不越过重试策略，次数 ${maxAttempts}，允许 ${retryOn.join(',')}`, async () => {
+    const expected = timeoutExpectation(maxAttempts, allowed)
+    const sc = await h.scenario('cy')
+    const body = jpegBody(`timeout-${maxAttempts}-${retryOn.join('') || 'none'}`, {
+      retryPolicy: { maxAttempts, baseDelayMs: 0, maxDelayMs: 0, retryOn },
+    })
+    const created = taskOf(await h.createTask(sc, body), 201)
+    h.simulator.faults.submitDrop.push('timeout-before-persist')
+    const lost = taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+    assert.equal(lost.error?.code, 'SUBMIT_TIMEOUT')
+    assert.equal(lost.error?.retryable, allowed)
+    assert.equal(lost.outbox[0]?.status, expected.outboxStatus)
+    if (maxAttempts > 1) {
+      h.simulator.failNextLookup('503')
+      const review = taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+      assert.equal(review.status, 'awaiting_verification')
+    }
+    const recovered = taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+    assert.equal(recovered.attempts, expected.attempts)
+    assert.equal(recovered.status, expected.status)
+    assert.notEqual(recovered.status, 'failed')
+    assert.notEqual(recovered.status, 'cancelled')
+    assert.equal(h.simulator.submissionsFor(body.intentKey).length, expected.submissions)
+    const events = await h.events(sc, created.id)
+    assert.ok(hasTimeoutRecoveryEvent(events, expected.event))
+    assert.ok(!events.some((event) => event.type === 'task.failed'))
+    assert.ok(!events.some((event) => event.type === 'task.budget_released'))
+  })
+}
+
+test('提交断连后权威204保留待核对，不提前失败', async () => {
+  const sc = await h.scenario('cy')
+  const body = jpegBody('unavailable-before-persist', {
+    retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, retryOn: [] },
+  })
+  const created = taskOf(await h.createTask(sc, body), 201)
+  h.simulator.dropNextBeforePersist()
+  const lost = taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+  assert.equal(lost.status, 'dispatching')
+  assert.equal(lost.error?.code, 'SUBMIT_UNAVAILABLE')
+
+  const checked = taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+  assert.equal(checked.status, 'dispatching')
+  assert.equal(checked.executionId, null)
+  assert.equal(checked.error?.code, 'SUBMIT_UNAVAILABLE')
+  assert.equal(lookupKey(h, sc, body.intentKey), undefined)
+  assert.equal(h.simulator.submissionsFor(body.intentKey).length, 1)
+})
+
+test('提交仍在途中时，另一实例的权威204不得提前把任务判失败', async () => {
+  const sc = await h.scenario('cy')
+  const body = jpegBody('submit-held-before-persist', {
+    retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, retryOn: [] },
+  })
+  const created = taskOf(await h.createTask(sc, body), 201)
+  const { request, release } = await beginHeldSubmit(h, sc, created.id)
+  const second = await h.postAction(sc, created.id, 'reconcile').finally(release)
+  assert.equal(second.status, 200, second.text)
+  taskOf(await request, 200)
+  const accepted = await waitTask(h, sc, created.id, (task) => task.status === 'accepted', '原提交回执恢复')
+  assert.ok(accepted.executionId)
+  assert.equal(h.simulator.submissionsFor(body.intentKey).length, 1)
+})
+
+test('提交超时9秒后权威204仍保留待核，重启后找回迟到执行', async () => {
+  const sc = await h.scenario('cy')
+  const body = jpegBody('submit-late-accept-after-timeout', {
+    retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, retryOn: [] },
+  })
+  const created = taskOf(await h.createTask(sc, body), 201)
+  const { request, release } = await beginHeldSubmit(h, sc, created.id)
+  try {
+    const lost = taskOf(await request, 200)
+    assert.equal(lost.status, 'dispatching')
+    assert.equal(lost.error?.code, 'SUBMIT_TIMEOUT')
+    assert.equal(lost.outbox[0]?.status, 'blocked')
+
+    const checked = taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+    assert.equal(checked.status, 'dispatching')
+    assert.equal(checked.executionId, null)
+    assert.equal(checked.error?.code, 'SUBMIT_TIMEOUT')
+    assert.equal(lookupKey(h, sc, body.intentKey), undefined)
+
+    await new Promise((resolve) => setTimeout(resolve, 9_200))
+    const lateCheck = taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+    assert.equal(lateCheck.status, 'dispatching')
+    assert.equal(lateCheck.executionId, null)
+    assert.equal(lateCheck.error?.code, 'SUBMIT_TIMEOUT')
+
+    await h.restart()
+    release()
+    const persisted = await waitFor(() => lookupKey(h, sc, body.intentKey), {
+      label: '迟到提交被中台受理',
+    })
+
+    const recovered = taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+    assert.equal(recovered.status, 'accepted')
+    assert.equal(recovered.executionId, persisted.executionId)
+    assert.equal(recovered.attempts, 1)
+    assert.equal(h.simulator.submissionsFor(body.intentKey).length, 1)
+  } finally {
+    release()
+  }
+})
+
+test('提交超时后权威204不得取消待核任务，找回原单后补发取消', async () => {
+  const sc = await h.scenario('cy')
+  const body = jpegBody('submit-late-accept-after-cancel', {
+    retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, retryOn: [] },
+  })
+  const created = taskOf(await h.createTask(sc, body), 201)
+  const { request, release } = await beginHeldSubmit(h, sc, created.id)
+  try {
+    const lost = taskOf(await request, 200)
+    assert.equal(lost.status, 'dispatching')
+
+    const requested = taskOf(await h.postAction(sc, created.id, 'cancel'), 200)
+    assert.equal(requested.status, 'dispatching')
+    assert.equal(requested.executionId, null)
+    assert.equal(requested.cancelRequested, true)
+    assert.equal(requested.cancelState, 'requested')
+    assert.equal(lookupKey(h, sc, body.intentKey), undefined)
+    const pendingEvents = await h.events(sc, created.id)
+    assert.ok(!pendingEvents.some((event) => event.type === 'task.cancelled'))
+    assert.ok(!pendingEvents.some((event) => event.type === 'task.budget_released'))
+
+    release()
+    const persisted = await waitFor(() => lookupKey(h, sc, body.intentKey), {
+      label: '取消待核期间中台迟到受理',
+    })
+
+    const cancelled = taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+    assert.equal(cancelled.executionId, persisted.executionId)
+    assert.equal(cancelled.status, 'cancelled')
+    assert.equal(cancelled.cancelState, 'completed')
+    assert.equal(h.simulator.submissionsFor(body.intentKey).length, 1)
+    assert.equal(
+      h.simulator.requests.filter((request) => request.path.endsWith(`/${persisted.executionId}/cancel`))
+        .length,
+      1,
+    )
+  } finally {
+    release()
+  }
 })
 
 test('审批：必审任务不派发，批准后派发，拒绝终态不可再批，取消待审任务', async () => {

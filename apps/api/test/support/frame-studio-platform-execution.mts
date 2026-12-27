@@ -280,6 +280,17 @@ function newExecution(frameRequest: FrameRequest, digest: string): ExecutionReco
   }
 }
 
+async function submitFault(
+  state: PlatformState,
+  request: IncomingMessage,
+): Promise<'before-persist' | 'after-persist' | undefined> {
+  const drop = state.submitDrops.shift()
+  if (typeof drop !== 'object') return drop
+  if (drop.disconnect) request.socket.destroy()
+  await drop.hold()
+  return drop.disconnect ? 'after-persist' : undefined
+}
+
 export async function handleSubmit(
   state: PlatformState,
   request: IncomingMessage,
@@ -306,6 +317,8 @@ export async function handleSubmit(
   }
   const digest = requestSemanticDigest(frameRequest as unknown as Parameters<typeof requestSemanticDigest>[0])
   const key = keyOf(claims, frameRequest.context, frameRequest.idempotencyKey, frameRequest.operation)
+  state.submittedKeys.push(frameRequest.idempotencyKey)
+  const drop = await submitFault(state, request)
   const existingId = state.byKey.get(key)
   if (existingId !== undefined) {
     const existing = state.executions.get(existingId)!
@@ -316,7 +329,6 @@ export async function handleSubmit(
     sendJson(response, 202, { executionId: existing.executionId })
     return
   }
-  const drop = state.submitDrops.shift()
   if (drop === 'before-persist') {
     request.socket.destroy()
     return

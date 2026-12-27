@@ -219,11 +219,25 @@ function cancelExecution(execution: SimulatedExecution, state: SimulatorState): 
   state.appendEvent(execution, 'cancelled', { attemptId: null })
 }
 
-export function handleExecutionCancel(ctx: SimulatorHttp, executionId: string): void {
+export async function handleExecutionCancel(ctx: SimulatorHttp, executionId: string): Promise<void> {
   if (callerDenied(ctx, 'media.execute')) return
+  const delayMs = ctx.state.faults.cancelDelays.shift()
+  if (delayMs !== undefined && delayMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, delayMs))
+  }
   const execution = ctx.state.executions.get(executionId)
   if (execution === undefined) {
     rejectHttp(ctx, 404, 'NOT_FOUND')
+    return
+  }
+  const fault = ctx.state.faults.cancelAlways
+  if (fault === 'malformed') {
+    ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)
+    sendJson(ctx.response, 200, { unexpected: true })
+    return
+  }
+  if (fault !== undefined) {
+    rejectHttp(ctx, fault, fault === 403 ? 'FORBIDDEN' : 'UNAVAILABLE', fault === 503)
     return
   }
   cancelExecution(execution, ctx.state)

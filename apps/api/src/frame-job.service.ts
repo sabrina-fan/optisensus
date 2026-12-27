@@ -255,7 +255,7 @@ export class FrameJobService {
       const started = Date.now()
       const runtime = this.runtimeOf(store, context.scope)
       const task = await this.requireFrameJobTask(store, context.scope, jobId)
-      await reconcileInternal(runtime, task.id)
+      await reconcileInternal(runtime, task.id, { forceDeferredLookup: true })
       let updated = await this.requireFrameJobTask(store, context.scope, task.id)
       updated = await this.cleanupTerminalConflict(context, store, runtime, updated)
       const job = await this.viewOf(store, context.scope, updated.id)

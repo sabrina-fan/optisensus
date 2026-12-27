@@ -42,7 +42,10 @@ async function scanRows(client: BusinessModels, input: WorkerTaskInput): Promise
   while (found.length < input.limit) {
     const rows = await client.businessTask.findMany({
       where: {
-        status: { in: [...SCAN_STATUSES] },
+        OR: [
+          { status: { in: [...SCAN_STATUSES] } },
+          { status: 'authorization_blocked', submissionUnknown: true },
+        ],
         updatedAt: { lte: input.now },
         AND: [leaseFree(input.now), afterTask(cursor)],
       },

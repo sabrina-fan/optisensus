@@ -58,11 +58,12 @@ async function markCancelRequested(
   task: TaskRecord,
   now: Date,
 ): Promise<TaskRecord | null> {
+  const reopening = task.cancelState === null || task.cancelState === 'blocked'
   return runtime.store.transaction(async (tx) => {
     const updated = await tx.claimTask(
       task.id,
       task.version,
-      { cancelRequested: true, cancelState: task.cancelState ?? 'requested' },
+      { cancelRequested: true, cancelState: reopening ? 'requested' : (task.cancelState ?? 'requested') },
       now,
       runtime.lease,
     )
@@ -75,11 +76,26 @@ async function markCancelRequested(
       maxAttempts: 2,
       now,
     })
-    if (cancelOutbox.status === 'blocked') {
+    if (
+      task.cancelState === 'blocked' &&
+      cancelOutbox.status !== 'sending' &&
+      (cancelOutbox.status === 'blocked' || cancelOutbox.attempts >= cancelOutbox.maxAttempts)
+    ) {
       await tx.updateOutbox(
         cancelOutbox.id,
-        { status: 'pending', lastErrorCode: null, nextAttemptAt: null },
+        {
+          status: 'pending',
+          attempts: 0,
+          lastErrorCode: null,
+          nextAttemptAt: null,
+          completedAt: null,
+        },
         now,
+        {
+          status: cancelOutbox.status,
+          attempts: cancelOutbox.attempts,
+          updatedAt: cancelOutbox.updatedAt,
+        },
       )
     }
     await tx.insertEvent(
@@ -131,5 +147,5 @@ export async function performCancel(runtime: TaskRuntime, task: TaskRecord, now:
     await continueRequestedCancel(runtime, requested, now)
     return
   }
-  await reconcileInternal(runtime, requested.id)
+  await reconcileInternal(runtime, requested.id, { forceDeferredLookup: true })
 }

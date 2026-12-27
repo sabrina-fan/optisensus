@@ -3,8 +3,6 @@ import type { PlatformEvent } from './mp-003-contract.js'
 import { isTerminalTaskStatus } from './task-records.js'
 import type { TaskRecord } from './task-records.js'
 import {
-  cancelStateSettled,
-  ensureOutbox,
   isTerminalExecution,
   markOutboxDone,
   updateOutbox,
@@ -14,6 +12,8 @@ import {
 import { recordLookupFailure } from './task-lookup-retry.js'
 import { releaseBudgetInTx, settleTaskUsage } from './task-usage.js'
 import { detectTerminalConflict, freezeTerminalConflict } from './task-terminal-guard.js'
+
+export { cancelIfRequested } from './task-cancel-attempts.js'
 
 type AppendedEvent = { readonly type: string; readonly payload: unknown }
 type CollectedEvents = { progress: number; lastSeq: number; readonly appended: AppendedEvent[] }
@@ -96,96 +96,6 @@ export async function cancelLocal(
     await tx.insertEvent(runtime.scope, task.id, 'task.cancelled', { reason }, now)
     await releaseBudgetInTx(tx, runtime.scope, task.id, 'cancelled_before_dispatch', now)
   })
-}
-
-async function recordCancelAccepted(
-  runtime: TaskRuntime,
-  task: TaskRecord,
-  platformOutcome: 'accepted' | 'not_found',
-  now: Date,
-): Promise<TaskRecord> {
-  return runtime.store.transaction(async (tx) => {
-    const updated = await tx.claimTask(task.id, task.version, { cancelState: 'accepted' }, now, runtime.lease)
-    if (updated === null) return (await tx.findTask(runtime.scope, task.id)) ?? task
-    const cancelOutbox = await ensureOutbox({
-      tx,
-      scope: runtime.scope,
-      taskId: task.id,
-      operation: 'cancel',
-      maxAttempts: 2,
-      now,
-    })
-    await tx.updateOutbox(
-      cancelOutbox.id,
-      {
-        status: 'done',
-        attempts: cancelOutbox.attempts + 1,
-        nextAttemptAt: null,
-        lastErrorCode: null,
-        completedAt: now,
-      },
-      now,
-    )
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.cancel_accepted',
-      { executionId: task.executionId, platformOutcome },
-      now,
-    )
-    return updated
-  })
-}
-
-async function recordCancelDeferred(
-  runtime: TaskRuntime,
-  task: TaskRecord,
-  outcome: { readonly code: string; readonly retryable: boolean },
-  now: Date,
-): Promise<void> {
-  await runtime.store.transaction(async (tx) => {
-    const claimed = await tx.claimTask(task.id, task.version, {}, now, runtime.lease)
-    if (claimed === null) return
-    const cancelOutbox = await ensureOutbox({
-      tx,
-      scope: runtime.scope,
-      taskId: task.id,
-      operation: 'cancel',
-      maxAttempts: 2,
-      now,
-    })
-    await tx.updateOutbox(
-      cancelOutbox.id,
-      {
-        status: outcome.retryable ? 'pending' : 'blocked',
-        attempts: cancelOutbox.attempts + 1,
-        nextAttemptAt: null,
-        lastErrorCode: outcome.code,
-      },
-      now,
-    )
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.cancel_deferred',
-      { code: outcome.code, retryable: outcome.retryable },
-      now,
-    )
-  })
-}
-
-export async function cancelIfRequested(
-  runtime: TaskRuntime,
-  task: TaskRecord,
-  now: Date,
-): Promise<TaskRecord> {
-  if (!task.cancelRequested || cancelStateSettled(task)) return task
-  const outcome = await runtime.gateway.cancel(task)
-  if (outcome.kind === 'accepted' || outcome.kind === 'not_found') {
-    return recordCancelAccepted(runtime, task, outcome.kind, now)
-  }
-  await recordCancelDeferred(runtime, task, outcome, now)
-  return task
 }
 
 async function markExecutionLookupFailure(

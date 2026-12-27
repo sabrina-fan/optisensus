@@ -13,6 +13,7 @@ import { eventTypes, sleep, submissionsFor, taskState, waitTask } from './suppor
 import { runLostReceiptFlow } from './support/worker-tasks-flow.mts'
 import { setTaskCancelRequested } from '../../../infrastructure/database/support/worker-probe.mts'
 import { assertRenewalGrants, overlappingRenewal, failedRenewal } from './support/worker-authorization.mts'
+import { waitFor } from './support/worker-process.mts'
 
 let h: TaskHarness
 
@@ -60,6 +61,42 @@ test('创建任务后不调用人工对账或浏览器轮询，独立 Worker 自
     assert.equal(types.filter((type) => type === 'task.terminal').length, 1)
     assert.equal(submissionsFor(h, body), 1)
     assert.equal(h.simulator.executions.size, 1)
+  } finally {
+    await h.stopWorker(worker)
+  }
+})
+
+test('禁用重试后 Worker 仍查原单，204不提前失败，已受理只找回一次', async () => {
+  const sc = await h.scenario('ic')
+  const retryPolicy = { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, retryOn: [] }
+  const absent = jpegBody('worker-no-retry-absent', { taskKind: 'node_frame', retryPolicy })
+  const found = jpegBody('worker-no-retry-found', { taskKind: 'node_frame', retryPolicy })
+  const first = taskOf(await h.createTask(sc, absent), 201)
+  const second = taskOf(await h.createTask(sc, found), 201)
+  h.simulator.dropNextBeforePersist()
+  const lost = taskOf(await h.postAction(sc, first.id, 'reconcile'), 200)
+  assert.equal(lost.outbox[0]?.status, 'blocked')
+  h.simulator.dropNextReceiptAfterPersist()
+  taskOf(await h.postAction(sc, second.id, 'reconcile'), 200)
+  const worker = await h.startWorker()
+  try {
+    await waitFor(
+      async () =>
+        (await h.events(sc, first.id)).some((event) => event.type === 'task.lookup_deferred')
+          ? true
+          : undefined,
+      { label: '204保留待核对' },
+    )
+    const pending = taskOf(await h.getTask(sc, first.id), 200)
+    assert.equal(pending.status, 'dispatching')
+    assert.equal(pending.error?.code, 'SUBMIT_UNAVAILABLE')
+    const recovered = await waitTask(h, sc, second.id, (task) => task.status === 'accepted', '找回原单')
+    assert.equal(pending.attempts, 1)
+    assert.equal(recovered.attempts, 1)
+    assert.equal(submissionsFor(h, absent), 1)
+    assert.equal(submissionsFor(h, found), 1)
+    h.simulator.cancel(recovered.executionId!)
+    await waitTask(h, sc, second.id, (task) => task.status === 'cancelled', '原单取消')
   } finally {
     await h.stopWorker(worker)
   }
@@ -315,3 +352,63 @@ test('续签回执晚于终态，不可再记续签成功', () => overlappingRen
 test('中台已结束导致续签被拒时保留失败事件，不返回假成功', () => failedRenewal(h))
 
 test('续签回执晚于取消申请，不可覆盖或记成功', () => overlappingRenewal(h, 'cancel'))
+
+test('Worker 查单退避期间不为旧提交出箱反复抢租约，到期仍可调度查单', async () => {
+  const { TaskWorkerService } = (await import(
+    new URL('../dist/task-worker.service.js', import.meta.url).href
+  )) as {
+    TaskWorkerService: new (
+      db: object,
+      runtimes: object,
+      config: object,
+    ) => {
+      tick(stop: () => boolean): Promise<void>
+    }
+  }
+  const later = futureIso(60_000)
+  const past = new Date(0).toISOString()
+  const rows = [
+    ['pending', 'pending', later, 'cancel_requested'],
+    ['sending', 'sending', later, 'authorization_invalid'],
+    ['done', 'done', later, 'retry_not_allowed'],
+    ['blocked', 'blocked', later, 'retry_not_allowed'],
+    ['cancel-due', 'pending', past, 'cancel_requested'],
+    ['expired-due', 'blocked', past, 'authorization_invalid'],
+    ['expired-wait', 'pending', later, 'authorization_invalid'],
+    ['unscheduled', 'sending', undefined, 'retry_not_allowed'],
+    ['no-time-blocked', 'blocked', undefined, 'retry_not_allowed'],
+    ['bad-time', 'pending', 'invalid', 'retry_not_allowed'],
+  ].map(([id, status, nextLookupAt, cause]) => ({
+    task: {
+      id,
+      status: id?.startsWith('expired-') ? 'authorization_blocked' : 'dispatching',
+      submissionUnknown: true,
+      cancelRequested: cause === 'cancel_requested',
+      authorizationState: cause === 'authorization_invalid' ? 'expired' : 'active',
+      errorJson: { retryable: false, nextLookupAt, deferredLookup: { cause, attempts: 1 } },
+    },
+    outbox: [{ operation: 'submit', status, nextAttemptAt: new Date(0) }],
+  }))
+  const claims: string[] = []
+  const store = {
+    async listWorkerCandidates() {
+      return rows.map(({ task }) => task)
+    },
+    async listOutbox(id: string) {
+      return rows.find(({ task }) => task.id === id)!.outbox
+    },
+    async claimTaskLease(id: string) {
+      claims.push(id)
+      return null
+    },
+  }
+  const worker = new TaskWorkerService(
+    { store: async () => store },
+    {},
+    { taskConcurrency: 1, leaseMs: 5000 },
+  )
+  await worker.tick(() => false)
+  await worker.tick(() => false)
+  const due = ['cancel-due', 'expired-due', 'unscheduled', 'bad-time']
+  assert.deepEqual(claims, [...due, ...due])
+})

@@ -311,7 +311,9 @@ export class TaskService {
     return this.withScope(route, 'reconcile_task', true, async (context, store) => {
       const started = Date.now()
       const task = await requireTask(store, context.scope, taskId)
-      await reconcileInternal(this.runtimeOf(store, context.scope, options.verifyOutput), task.id)
+      await reconcileInternal(this.runtimeOf(store, context.scope, options.verifyOutput), task.id, {
+        forceDeferredLookup: true,
+      })
       const updated = await requireTask(store, context.scope, task.id)
       await this.recordTaskAudit(context, 'reconcile_task', updated, {
         durationMs: Date.now() - started,

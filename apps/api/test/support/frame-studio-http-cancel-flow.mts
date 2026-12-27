@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { deferred } from './worker-platform-proxy.mts'
 import {
   DURATION,
   FEE,
@@ -12,6 +13,7 @@ import {
   usage,
 } from './frame-studio-http-helpers.mts'
 import { createMinimalJpeg } from './frame-studio-image-fixtures.mts'
+import { waitForIso } from './frame-jobs-http.mts'
 import {
   accountView,
   assertLedgerZero,
@@ -82,39 +84,48 @@ async function unknownAcceptanceCancelFlow(): Promise<void> {
   await configure(sc)
   const uploaded = await harness().uploadSource(sc)
   const executionsBefore = harness().platform.executions.size
-  harness().platform.dropNextSubmit()
+  const pendingSubmit = deferred()
+  harness().platform.holdNextSubmit(() => pendingSubmit.promise, true)
   const created = await createJob(sc, jobBody('cancel-unknown-job', uploaded, 0, 12498))
   assert.equal(created.status, 201, created.text)
   const jobId = String((created.body as { job: { jobId: string } }).job.jobId)
   const lost = await reconcile(sc, jobId)
   assert.equal(lost.status, 'dispatching', JSON.stringify(lost))
   assert.equal(lost.executionId, null)
-  const requested = await cancelJob(sc, jobId)
-  assert.equal(requested.cancelRequested, true)
-  assert.equal(harness().platform.executions.size, executionsBefore)
+  try {
+    const requested = await cancelJob(sc, jobId)
+    assert.equal(requested.cancelRequested, true)
+    await waitForIso((lost.error as { nextLookupAt: string }).nextLookupAt)
+    const pending = await reconcile(sc, jobId)
+    assert.equal(pending.status, 'dispatching')
+    assert.equal(pending.cancelState, 'requested')
+    assert.equal(harness().platform.executions.size, executionsBefore)
+    assert.equal(reservationsOf(pending).length, 2)
+    assert.ok(reservationsOf(pending).every((entry) => entry.status === 'reserved'))
+    const events = await eventsOf(sc, jobId)
+    assert.ok(events.some((e) => e.type === 'task.lookup_deferred' && e.payload.cause === 'cancel_requested'))
+    assert.ok(!events.some((e) => e.type === 'task.cancelled' || e.type === 'task.budget_released'))
+  } finally {
+    pendingSubmit.resolve()
+  }
   const cancelled = await solvePendingCancel(sc, jobId)
   assert.equal(cancelled.status, 'cancelled', JSON.stringify(cancelled))
   assert.equal(cancelled.cancelState, 'completed')
-  assert.equal(harness().platform.executions.size, executionsBefore)
+  assert.equal(harness().platform.executions.size, executionsBefore + 1)
+  assert.ok(typeof cancelled.executionId === 'string')
+  const execution = harness().platform.executions.get(cancelled.executionId)
+  assert.equal(execution?.status, 'cancelled')
+  assert.equal(execution.cancelRequested, true)
   assert.ok(reservationsOf(cancelled).every((entry) => entry.status === 'released'))
   const summary = await usage().summary(sc, `?taskId=${jobId}`)
   assertLedgerZero(summary)
   const events = await eventsOf(sc, jobId)
-  assert.ok(
-    events.some(
-      (event) =>
-        event.type === 'task.lookup_not_accepted' &&
-        event.payload.cancelRequested === true &&
-        event.payload.autoResubmit === false,
-    ),
-  )
-  assert.ok(
-    events.some(
-      (event) => event.type === 'task.cancelled' && event.payload.reason === 'platform_not_accepted',
-    ),
-  )
+  assert.ok(events.some((e) => e.type === 'task.lookup_found'))
+  assert.ok(events.some((e) => e.type === 'task.cancel_accepted'))
+  assert.ok(!events.some((e) => e.type === 'task.lookup_not_accepted'))
   await reconcile(sc, jobId)
-  assert.equal(harness().platform.executions.size, executionsBefore)
+  assert.equal(harness().platform.submittedKeys.filter((key) => key === 'cancel-unknown-job').length, 1)
+  assertLedgerZero(await usage().summary(sc, `?taskId=${jobId}`))
 }
 
 async function cancelAcceptedFlow(): Promise<void> {

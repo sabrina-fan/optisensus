@@ -5,6 +5,19 @@ import {
   type TaskWorkerProbe,
 } from '../../../../infrastructure/database/support/worker-probe.mts'
 import { waitFor } from './worker-process.mts'
+import { deferred } from './worker-platform-proxy.mts'
+
+export async function beginHeldSubmit(h: TaskHarness, sc: TaskScenario, taskId: string) {
+  const arrived = deferred()
+  const held = deferred()
+  h.simulator.holdNextSubmitBeforePersist(() => {
+    arrived.resolve()
+    return held.promise
+  })
+  const request = h.postAction(sc, taskId, 'reconcile')
+  await arrived.promise
+  return { request, release: held.resolve }
+}
 
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))

@@ -1,9 +1,30 @@
-import { retryDelayMs, taskRequestOf } from './task-policy.js'
+import { retryDelayMs, taskRequestOf, type TaskRetryPolicy } from './task-policy.js'
 import type { TaskRecord } from './task-records.js'
 import { isRecord, updateOutbox, type TaskRuntime } from './task-service-shared.js'
 
 type LookupFailureCode = 'LOOKUP_NOT_FOUND' | 'LOOKUP_UNAVAILABLE'
 type LookupFailureVia = 'key' | 'execution'
+
+const DEFERRED_LOOKUP_INITIAL_DELAY_MS = 1_000
+const DEFERRED_LOOKUP_MAX_DELAY_MS = 30_000
+const DEFERRED_LOOKUP_LOW_FREQUENCY_AFTER = 5
+
+export function deferredLookupDelayMs(attempts: number): number {
+  const attempt = Number.isSafeInteger(attempts) && attempts > 0 ? attempts : 1
+  if (attempt >= DEFERRED_LOOKUP_LOW_FREQUENCY_AFTER) return DEFERRED_LOOKUP_MAX_DELAY_MS
+  return Math.min(DEFERRED_LOOKUP_MAX_DELAY_MS, DEFERRED_LOOKUP_INITIAL_DELAY_MS * 2 ** (attempt - 1))
+}
+
+export function submitFailureCode(task: TaskRecord): string {
+  const error = task.errorJson
+  if (isRecord(error) && (error.submitCode ?? error.code) === 'SUBMIT_TIMEOUT') return 'SUBMIT_TIMEOUT'
+  return 'SUBMIT_UNAVAILABLE'
+}
+
+export function canResubmit(policy: TaskRetryPolicy, attempts: number, code: string): boolean {
+  const reason = code === 'SUBMIT_TIMEOUT' ? 'TIMEOUT' : 'UNAVAILABLE'
+  return attempts < policy.maxAttempts && policy.retryOn.includes(reason)
+}
 
 export type LookupFailureInput = {
   readonly runtime: TaskRuntime
@@ -32,7 +53,7 @@ function previousFailureOf(task: TaskRecord): PreviousFailure | null {
 }
 
 export function lookupRetryPending(task: TaskRecord, now: Date): boolean {
-  if (!isRecord(task.errorJson) || task.errorJson.retryable !== true) return false
+  if (!isRecord(task.errorJson)) return false
   const nextLookupAt = task.errorJson.nextLookupAt
   if (typeof nextLookupAt !== 'string') return false
   const nextAt = Date.parse(nextLookupAt)
@@ -45,6 +66,7 @@ function shouldEmitFailure(previous: PreviousFailure | null, retryable: boolean,
 }
 
 type LookupFailurePlan = {
+  readonly submitPending: boolean
   readonly attempts: number
   readonly maxAttempts: number
   readonly retryable: boolean
@@ -67,9 +89,11 @@ function planLookupFailure(task: TaskRecord, input: LookupFailureInput, now: Dat
     lookupAttempts: attempts,
     maxLookupAttempts: maxAttempts,
     lookupVia: input.via,
+    ...(input.via === 'key' ? { submitCode: submitFailureCode(task) } : {}),
     ...(nextAt === null ? {} : { nextLookupAt: nextAt.toISOString() }),
   }
   return {
+    submitPending: retryable && canResubmit(request.retryPolicy, task.localAttempts, submitFailureCode(task)),
     attempts,
     maxAttempts,
     retryable,
@@ -118,8 +142,8 @@ export async function recordLookupFailure(input: LookupFailureInput): Promise<vo
         task.id,
         'submit',
         {
-          status: plan.retryable ? 'pending' : 'blocked',
-          nextAttemptAt: plan.nextAt,
+          status: plan.submitPending ? 'pending' : 'blocked',
+          nextAttemptAt: plan.submitPending ? plan.nextAt : null,
           lastErrorCode: input.code,
         },
         now,

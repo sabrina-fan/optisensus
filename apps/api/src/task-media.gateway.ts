@@ -35,6 +35,7 @@ import {
 import type { ObservabilityRecorder } from './observability-recorder.js'
 import { taskRequestOf, type TaskRequest } from './task-policy.js'
 import type { TaskRecord } from './task-records.js'
+import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 import {
   classifyCancel,
   classifyEvents,
@@ -65,6 +66,15 @@ export class TaskMediaGateway {
       throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
     }
     return config
+  }
+
+  submitLeaseMs(): number {
+    // 一次派发按顺序申请读、写授权，可选探测，再提交执行。
+    return 4 * platformRequestTimeoutMs(resolveApiConfig(process.env).platform) + 5_000
+  }
+
+  cancelLeaseMs(): number {
+    return platformRequestTimeoutMs(resolveApiConfig(process.env).platform) + 5_000
   }
 
   private client(task: TaskRecord): PlatformMediaClient {

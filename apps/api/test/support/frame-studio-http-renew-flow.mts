@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { deferred } from './worker-platform-proxy.mts'
 import { createApiClient } from './identity-http-client.mts'
 import type { StudioScenario } from './frame-studio-http-harness.mts'
 import {
@@ -18,6 +19,9 @@ import {
   waitTerminal,
 } from './frame-studio-http-helpers.mts'
 import { addStudioMember } from './frame-studio-auth-helpers.mts'
+import { getJob } from './frame-studio-http-cancel-helpers.mts'
+import { waitForIso } from './frame-jobs-http.mts'
+import { waitFor } from './worker-process.mts'
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -35,6 +39,68 @@ async function reconcile(sc: StudioScenario, jobId: string): Promise<Record<stri
 
 async function postAuthorization(sc: StudioScenario, jobId: string, body: unknown) {
   return postJson(sc, `${harness().jobPath(sc)}/${jobId}/authorization`, body)
+}
+
+async function prepareFrameRenewal(intentKey: string, ttlMs: number) {
+  const sc = await harness().scenario(intentKey)
+  await configure(sc)
+  const uploaded = await harness().uploadSource(sc)
+  const authorizationExpiresAt = futureIso(ttlMs)
+  const body = jobBody(intentKey, uploaded, 0, 12498, {
+    source: sourceOf(uploaded, { authorizationExpiresAt }),
+  })
+  const created = await createJob(sc, body)
+  assert.equal(created.status, 201, created.text)
+  const { jobId } = (created.body as { job: { jobId: string } }).job
+  return { sc, jobId, authorizationExpiresAt }
+}
+
+export async function renewUnknownAfterExpiry() {
+  const key = 'r7-frame-expired-after-lost'
+  const { sc, jobId, authorizationExpiresAt } = await prepareFrameRenewal(key, 2_000)
+  const { platform } = harness()
+  platform.dropNextSubmit()
+  assert.equal((await reconcile(sc, jobId)).status, 'dispatching')
+  await waitForIso(authorizationExpiresAt)
+  const renewedExpiry = futureIso()
+  const renewed = await postAuthorization(sc, jobId, { authorizationExpiresAt: renewedExpiry })
+  assert.equal(renewed.status, 200, renewed.text)
+  assert.ok(platform.lookupKeys.includes(key))
+  assert.equal(platform.submittedKeys.filter((k) => k === key).length, 1)
+  const resumed = await reconcile(sc, jobId)
+  assert.ok(typeof resumed.executionId === 'string')
+  assert.equal((resumed.source as Record<string, unknown>).authorizationExpiresAt, renewedExpiry)
+  assert.equal(platform.submittedKeys.filter((k) => k === key).length, 2)
+  assert.equal(platform.executions.get(resumed.executionId)?.idempotencyKey, key)
+  assert.equal((await waitTerminal(sc, jobId)).status, 'succeeded')
+}
+
+export async function renewWhileWorkerSubmitting() {
+  const key = 'r6-worker-renew-inflight'
+  const { sc, jobId } = await prepareFrameRenewal(key, 300_000)
+  const { platform } = harness()
+  const entered = deferred()
+  const held = deferred()
+  platform.holdNextSubmit(() => {
+    entered.resolve()
+    return held.promise
+  })
+  const worker = await harness().startWorker()
+  try {
+    await entered.promise
+    const renewed = await postAuthorization(sc, jobId, { authorizationExpiresAt: futureIso() })
+    assert.equal(renewed.status, 409, renewed.text)
+    assert.equal(codeOf(renewed), 'AUTHORIZATION_CONFLICT')
+    assert.ok(platform.lookupKeys.includes(key))
+    held.resolve()
+    await waitFor(async () => (await getJob(sc, jobId)).executionId || undefined, {
+      label: 'Worker 原提交回执恢复',
+    })
+    assert.equal(platform.submittedKeys.filter((k) => k === key).length, 1)
+  } finally {
+    held.resolve()
+    await harness().stopWorker(worker)
+  }
 }
 
 async function assertInvalidRenewRequests(sc: StudioScenario, jobId: string): Promise<void> {

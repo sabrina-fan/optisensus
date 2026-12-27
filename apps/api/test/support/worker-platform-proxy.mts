@@ -22,7 +22,7 @@ export type PlatformProxy = {
   close(): Promise<void>
 }
 
-function deferred(): { promise: Promise<void>; resolve: () => void } {
+export function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve!: () => void
   const promise = new Promise<void>((done) => {
     resolve = done
