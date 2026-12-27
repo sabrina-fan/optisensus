@@ -1,3 +1,5 @@
+import { parseExpectedModel, type ModelInvocationInput } from './mp-005-contract.ts'
+import { videoCalibration } from './depth-calibration.ts'
 import { createHash } from 'node:crypto'
 import { DEPTH_LIMITS, type DepthCameraKey, type DepthTrigger } from './depth/types.ts'
 import { depthFail } from './depth/errors.ts'
@@ -8,6 +10,7 @@ const RESERVED_PARAMETERS = new Set(['depthRangeStartFrame', 'depthRangeEndFrame
 type BaseRequest = {
   readonly idempotencyKey: string
   readonly profileKey: string
+  readonly expectedModel?: NonNullable<ModelInvocationInput['expectedModel']>
   readonly assetId: string
   readonly versionId: string
   readonly frameCount: number
@@ -43,6 +46,7 @@ const BASE_KEYS = [
   'trigger',
   'idempotencyKey',
   'profileKey',
+  'expectedModel',
   'assetId',
   'versionId',
   'frameCount',
@@ -96,6 +100,7 @@ function parseParameters(value: unknown): Record<string, unknown> {
   if (Object.keys(value).some((key) => RESERVED_PARAMETERS.has(key))) {
     return depthFail('DEPTH_PARAMETERS_RESERVED', 'parameters 不能包含深度分段保留字段', 400)
   }
+  videoCalibration(value)
   return { ...value }
 }
 
@@ -159,6 +164,7 @@ function assertExactKeys(body: Record<string, unknown>, trigger: DepthTrigger): 
       !Object.hasOwn(body, key) &&
       ![
         'parameters',
+        'expectedModel',
         'includeMotionTrack',
         'segmentFrameLimit',
         'segmentOverlapFrames',
@@ -193,18 +199,26 @@ function parseBase(body: Record<string, unknown>): BaseRequest {
   if (body.includeMotionTrack === false) {
     return depthFail('DEPTH_TRACK_REQUIRED', '深度任务必须生成完整轨迹，不能关闭运动轨迹', 400)
   }
+  const parameters = parseParameters(body.parameters)
+  const expectedModel = parseExpectedModel(body.expectedModel)
+  if (Object.hasOwn(body, 'expectedModel') && (!expectedModel || !Object.hasOwn(parameters, 'videoDepth')))
+    invalid('expectedModel 必须是逐帧深度校准时确认的模型和版本')
   return {
+    ...(expectedModel && { expectedModel }),
     idempotencyKey: identifier(body.idempotencyKey, 'idempotencyKey'),
     profileKey: identifier(body.profileKey, 'profileKey'),
     assetId: identifier(body.assetId, 'assetId'),
     versionId: identifier(body.versionId, 'versionId'),
     frameCount,
     frameIntervalMs,
-    parameters: parseParameters(body.parameters),
+    parameters,
     includeMotionTrack: true,
     segmentFrameLimit,
     segmentOverlapFrames,
-    cameraMotion: parseCameraMotion(body.cameraMotion, frameCount),
+    cameraMotion: parseCameraMotion(
+      body.cameraMotion,
+      Object.hasOwn(parameters, 'videoDepth') ? DEPTH_LIMITS.maxFrames : frameCount,
+    ),
   }
 }
 
@@ -254,6 +268,7 @@ function requestJson(request: DepthSubmitRequest): Record<string, unknown> {
     trigger: request.trigger,
     idempotencyKey: request.idempotencyKey,
     profileKey: request.profileKey,
+    ...(request.expectedModel && { expectedModel: request.expectedModel }),
     parameters: request.parameters,
     assetId: request.assetId,
     versionId: request.versionId,

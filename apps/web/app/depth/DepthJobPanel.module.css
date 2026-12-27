@@ -4,7 +4,11 @@
   background: #fff;
   border: 1px solid #d6e0ea;
   border-radius: 8px;
-  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'PingFang SC',
+    sans-serif;
   color: #17212b;
 }
 
@@ -182,7 +186,7 @@
   border-radius: 4px;
 }
 
-.status[data-state="error"] {
+.status[data-state='error'] {
   color: #9c2418;
   background: #fff2f0;
   border-color: #f0b7af;
@@ -308,14 +312,14 @@
   border-radius: 999px;
 }
 
-.statusBadge[data-state="error"] {
+.statusBadge[data-state='error'] {
   color: #9c2418;
   background: #fff2f0;
   border-color: #f0b7af;
 }
 
-.statusBadge[data-state="cancelled"],
-.statusBadge[data-state="timed_out"] {
+.statusBadge[data-state='cancelled'],
+.statusBadge[data-state='timed_out'] {
   color: #7a4b00;
   background: #fff7e6;
   border-color: #e7c98f;
@@ -427,4 +431,49 @@
   margin: 8px 0;
   background: #0f1720;
   border-radius: 4px;
+}
+.panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panel :is(select, input, textarea) {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.panel :is(.targetGrid, .detailGrid, .resultGrid, .formGrid) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+:global([data-theme='dark']) .panel {
+  color: #e1ecfb;
+  background: #111c2d;
+  border-color: #3a4c63;
+}
+:global([data-theme='dark'])
+  .panel
+  :is(
+    .targetGrid,
+    .detailGrid,
+    .resultGrid,
+    .status,
+    .input,
+    .numberInput,
+    .textarea,
+    .select,
+    .button,
+    .tag,
+    .videoBlock,
+    .jobItem,
+    .table th
+  ) {
+  background: #20324b;
+  color: #e1ecfb;
+  border-color: #526781;
+}
+:global([data-theme='dark'])
+  .panel
+  :is(.hint, .sourceField, .field, .fieldWide, .muted, .empty, .jobMeta, dt) {
+  color: #b9cbe2;
+}
+:global([data-theme='dark']) .panel :is(.status[data-state='error'], .errorText) {
+  color: #ffbcae;
 }

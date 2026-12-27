@@ -43,7 +43,7 @@ export type DepthTrajectoryKey = {
 }
 
 export type DepthTrajectory = {
-  algorithm: 'depth-centroid-v1'
+  algorithm: 'depth-centroid-v1' | 'depth-lk-v1'
   sourceFrameCount: number
   trackedFrames: number
   frameIntervalMs: number
@@ -132,6 +132,7 @@ export type DepthFailure = {
 export type DepthResult<T> = { ok: true; status: number; value: T } | { ok: false; error: DepthFailure }
 
 type DepthSubmitBase = {
+  expectedModel?: { modelId: string; configVersion: number }
   idempotencyKey: string
   profileKey: string
   assetId: string

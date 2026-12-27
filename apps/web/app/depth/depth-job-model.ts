@@ -25,6 +25,7 @@ export const DEPTH_STATUS_LABELS: Readonly<Record<string, string>> = {
 }
 
 export type DepthFormDraft = {
+  expectedModel?: NonNullable<CanvasDepthSubmit['expectedModel']>
   profileKey: string
   frameCount: string
   frameIntervalMs: string
@@ -86,8 +87,8 @@ export function hasCompleteTrajectory(job: DepthJob): boolean {
   return (
     job.result.frameCount === job.frameCount &&
     trajectory.sourceFrameCount === job.result.frameCount &&
-    trajectory.trackedFrames === job.result.frameCount &&
-    trajectory.keys.length > 0
+    (trajectory.algorithm === 'depth-lk-v1' ||
+      (trajectory.trackedFrames === job.result.frameCount && trajectory.keys.length > 0))
   )
 }
 
@@ -148,7 +149,10 @@ function succeededStatusOf(job: DepthJob, prefix: string): DepthStatusLine {
   return {
     state: 'success',
     jobId: job.id,
-    message: `${prefix}深度任务成功：完整轨迹 ${tracked}/${job.frameCount} 帧；${writebackTextOf(job)}`,
+    message:
+      job.result?.trajectory.algorithm === 'depth-lk-v1'
+        ? `${prefix}30 fps 深度视频已生成，跟踪 ${tracked} 帧，${writebackTextOf(job)}`
+        : `${prefix}深度任务成功：完整轨迹 ${tracked}/${job.frameCount} 帧；${writebackTextOf(job)}`,
   }
 }
 
@@ -355,13 +359,17 @@ export function buildDepthSubmitInput(draft: DepthFormDraft, target: ResolvedDep
   if (isFailure(numeric)) return numeric
   const parameters = parseParameters(draft.parameters)
   if (isFailure(parameters)) return parameters
-  const cameraMotion = parseCameraMotion(draft.cameraMotion, numeric.frameCount)
+  const cameraMotion = parseCameraMotion(
+    draft.cameraMotion,
+    Object.hasOwn(parameters, 'videoDepth') ? 5400 : numeric.frameCount,
+  )
   if (isFailure(cameraMotion)) return cameraMotion
   const idempotencyKey = draftIdempotencyKey(draft.idempotencyKey, target.trigger)
   if (isFailure(idempotencyKey)) return idempotencyKey
   const base = {
     idempotencyKey,
     profileKey,
+    ...(draft.expectedModel && { expectedModel: draft.expectedModel }),
     assetId: target.assetId,
     versionId: target.versionId,
     frameCount: numeric.frameCount,

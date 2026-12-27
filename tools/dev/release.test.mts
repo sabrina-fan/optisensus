@@ -198,6 +198,26 @@ exit 0
   return { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` }
 }
 
+test('包含深度视频的发布包须自带光流脚本，缺件时保留当前版本', () => {
+  const root = workspace()
+  const api = join(root, '.cache/releases/optisensus/v2/api')
+  try {
+    writeActive(root, 'v1')
+    snapshot(root, 'v2')
+    write(join(api, 'depth-video-work.js'), 'worker')
+    const failed = run(root, ['activate', 'v2'])
+    expect(failed.status).not.toBe(0)
+    expect(failed.stderr).toContain('缺少 api 构建产物')
+    expectActive(root, 'v1')
+    write(join(api, 'depth-flow.py'), 'worker code')
+    expect(run(root, ['activate', 'v2']).status).toBe(0)
+    expectActive(root, 'v2')
+    expect(readFileSync(join(activeRoots(root).api, 'depth-flow.py'), 'utf8')).toBe('worker code')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('激活写入状态失败时回滚三端活动版本，修复后允许重试', () => {
   const root = workspace()
   const store = join(root, '.cache/releases/optisensus')

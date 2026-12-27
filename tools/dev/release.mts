@@ -42,7 +42,10 @@ const artifacts: readonly Artifact[] = [
   {
     key: 'api',
     active: apiActive,
-    validate: (directory) => existsSync(resolve(directory, 'main.js')),
+    validate: (directory) =>
+      existsSync(resolve(directory, 'main.js')) &&
+      (!existsSync(resolve(directory, 'depth-video-work.js')) ||
+        existsSync(resolve(directory, 'depth-flow.py'))),
   },
   {
     key: 'web',

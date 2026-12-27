@@ -88,7 +88,7 @@ export type DepthTrajectoryKey = {
 }
 
 export type DepthTrajectory = {
-  readonly algorithm: 'depth-centroid-v1'
+  readonly algorithm: 'depth-centroid-v1' | 'depth-lk-v1'
   readonly sourceFrameCount: number
   readonly trackedFrames: number
   readonly frameIntervalMs: number
@@ -111,6 +111,13 @@ export type DepthVideoArtifact = {
 }
 
 export type DepthJobResult = {
+  readonly videoDepth?: {
+    timeline: import('../depth-timeline.ts').WorkTimeline
+    artifact: { platformVersionId: string; digest: string; mediaType: string; byteSize: number }
+    inverted: boolean
+    shots: { start: number; end: number; tracked: number }[]
+    precision: 'relative-gray8'
+  }
   readonly source: DepthSample
   readonly frameCount: number
   readonly frameIntervalMs: number

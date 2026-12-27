@@ -131,7 +131,13 @@ type VideoDepthHeaders = {
 
 function videoDepthHeaders(headers: Headers): VideoDepthHeaders | undefined {
   const frames = positiveIntegerHeader(headers.get('x-depth-frames'))
-  const intervalMs = positiveIntegerHeader(headers.get('x-depth-interval-ms'))
+  const rawInterval = headers.get('x-depth-interval-ms')
+  const intervalMs =
+    rawInterval === String(1000 / 30) &&
+    headers.get('x-depth-timebase-numerator') === '1' &&
+    headers.get('x-depth-timebase-denominator') === '30'
+      ? rawInterval
+      : positiveIntegerHeader(rawInterval)
   const sha256 = hexHeader(headers.get('x-depth-sha256'))
   if (!frames || !intervalMs || !sha256) return undefined
   return { frames, intervalMs, sha256 }

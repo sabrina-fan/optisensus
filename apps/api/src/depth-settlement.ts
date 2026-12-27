@@ -1,3 +1,5 @@
+import { mediaSettlement } from './depth-media.js'
+import { videoWork } from './depth-media-contract.js'
 import { randomUUID } from 'node:crypto'
 import { parseCanvasDocument } from './canvas/index.js'
 import { applyDepthWriteback } from './canvas/depth-operations.js'
@@ -365,7 +367,10 @@ async function completeRemake(
 export async function settleDepthJob(deps: DepthDeps, input: SettleInput): Promise<DepthJobRecord> {
   let built: BuiltSettlement
   try {
-    built = buildSettlement(input.job, input.outputs)
+    const work = videoWork(input.job)
+    built = work
+      ? await mediaSettlement(deps, input.job, work, input.outputs)
+      : buildSettlement(input.job, input.outputs)
   } catch (error) {
     if (error instanceof DepthDomainError) {
       return failSettlement(deps, input, depthJobErrorOf(error, 'depth_settlement_failed'))

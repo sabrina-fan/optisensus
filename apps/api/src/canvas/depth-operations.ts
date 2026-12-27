@@ -27,7 +27,7 @@ type DepthVideoWriteback = {
 }
 
 type DepthTrajectoryWriteback = {
-  readonly algorithm: 'depth-centroid-v1'
+  readonly algorithm: 'depth-centroid-v1' | 'depth-lk-v1'
   readonly sourceFrameCount: number
   readonly trackedFrames: number
   readonly frameIntervalMs: number

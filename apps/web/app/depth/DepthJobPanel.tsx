@@ -23,6 +23,7 @@ export type DepthJobPanelProps = {
 }
 
 function useDraftFields(
+  scope: string,
   target: CanvasDepthTarget,
   defaultProfileKey: string | undefined,
   defaultFrameCount: number | undefined,
@@ -31,6 +32,12 @@ function useDraftFields(
     initialDraft(target, defaultProfileKey, defaultFrameCount),
   )
   const [formError, setFormError] = useState<DepthStatusLine | null>(null)
+  const [activeScope, setScope] = useState(scope)
+  if (scope !== activeScope) {
+    setScope(scope)
+    setFormError(null)
+    setDraft(initialDraft(target, defaultProfileKey, defaultFrameCount))
+  }
   function handlePatch(patch: Partial<DepthFormDraft>): void {
     setFormError(null)
     setDraft((current) => ({ ...current, ...patch }))
@@ -74,12 +81,15 @@ function listPropsOf(controller: DepthJobsController, busy: boolean, clearError:
 
 function useDepthJobPanelState(props: DepthJobPanelProps) {
   const { workspaceId, workbench, projectId, canWrite, target } = props
+  const selection = useSourceSelection(target)
+  const resolved = resolveTarget(target, selection.selectedSourceNodeId)
+  const scope = JSON.stringify([workspaceId, workbench, projectId, resolved, canWrite])
   const { draft, formError, setFormError, handlePatch } = useDraftFields(
+    scope,
     target,
     props.defaultProfileKey,
     props.defaultFrameCount,
   )
-  const selection = useSourceSelection(target)
   const controller = useDepthJobs({
     workspaceId,
     workbench,
@@ -87,20 +97,22 @@ function useDepthJobPanelState(props: DepthJobPanelProps) {
     canWrite,
     ...(props.onSettled === undefined ? {} : { onSettled: props.onSettled }),
   })
-  const resolved = resolveTarget(target, selection.selectedSourceNodeId)
   const status = formError ?? controller.status
   const busy = controller.busy !== null
   function handleSourceChange(nodeId: string): void {
     setFormError(null)
     selection.setSelectedSourceNodeId(nodeId)
   }
-  function handleSubmit(): void {
-    submitDraft(draft, resolved, setFormError, controller.submit)
+  function handleSubmit(custom?: DepthFormDraft): void {
+    submitDraft(custom ?? draft, resolved, setFormError, controller.submit)
   }
   const selectedJob = controller.selectedJob
   return {
     status,
     targetProps: {
+      scope,
+      workspaceId,
+      workbench,
       target,
       resolved,
       draft,

@@ -1,3 +1,4 @@
+import { videoWork, videoInput } from './depth-media-contract.js'
 import { createHash } from 'node:crypto'
 import { AccessError } from './access-policy.js'
 import type { ModelGatewayCaller } from './model-gateway.client.js'
@@ -24,6 +25,16 @@ export function sampleOf(job: DepthJobRecord): DepthSample {
 }
 
 export function plansOf(job: DepthJobRecord): DepthSegmentPlan[] {
+  if (videoWork(job))
+    return [
+      {
+        index: 0,
+        startFrame: 0,
+        endFrame: job.frameCount,
+        frameCount: job.frameCount,
+        overlapsPrevious: false,
+      },
+    ]
   return planDepthSegments(job.frameCount, {
     segmentFrameLimit: job.segmentFrameLimit,
     segmentOverlapFrames: job.segmentOverlapFrames,
@@ -56,6 +67,16 @@ export function segmentInvocationInput(
   plan: DepthSegmentPlan,
   total: number,
 ): ModelInvocationInput {
+  const work = videoWork(job)
+  if (work)
+    return {
+      purpose: DEPTH_PURPOSE,
+      profileKey: job.profileKey,
+      idempotencyKey: job.idempotencyKey,
+      expectedModel: work.expectedModel,
+      parameters: {},
+      input: { mediaTool: videoInput(work) },
+    }
   return {
     purpose: DEPTH_PURPOSE,
     profileKey: job.profileKey,

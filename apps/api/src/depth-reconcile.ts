@@ -1,3 +1,5 @@
+import { videoWork, videoInput } from './depth-media-contract.js'
+import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import { accessFail, AccessError } from './access-policy.js'
 import { depthGateway } from './depth-client.js'
 import { invocationFailure, depthJobErrorOf } from './depth-failures.js'
@@ -39,6 +41,7 @@ type LoopState = {
   readonly job: DepthJobRecord
   readonly plans: readonly DepthSegmentPlan[]
   readonly now: Date
+  recovery?: boolean
   invocations: DepthInvocationRecord[]
   outputs: unknown[]
 }
@@ -52,6 +55,29 @@ function failureFromView(view: ModelInvocationView) {
         : 'MODEL_INVOCATION_FAILED'
   const code = view.error?.code ?? fallback
   return invocationFailure(code, `model_invocation_${view.status}`)
+}
+
+function matchesOrder(view: ModelInvocationView, job: DepthJobRecord, id?: string) {
+  return (
+    view.provider === 'volcengine-mediakit' &&
+    view.profileKey === job.profileKey &&
+    view.purpose === job.purpose &&
+    (id === undefined || view.invocationId === id)
+  )
+}
+
+function checkVideoReceipt(state: LoopState, view: ModelInvocationView, id?: string) {
+  const work = videoWork(state.job)
+  if (!work) return
+  if (
+    !matchesOrder(view, state.job, id) ||
+    view.modelId !== work.expectedModel.modelId ||
+    view.configVersion !== work.expectedModel.configVersion ||
+    view.inputDigest !== sha256Hex(canonicalJson({ mediaTool: videoInput(work) })) ||
+    Object.keys(view.parameters).length !== 0
+  ) {
+    accessFail('DEPTH_OUTPUT_INVALID', '模型回执与锁定配置或任务不一致', 422, 'depth_model_mismatch')
+  }
 }
 
 function failedStatus(view: ModelInvocationView): boolean {
@@ -96,6 +122,18 @@ async function failFromError(state: LoopState, error: AccessError, reason: strin
   return failLoop(state, state.invocations, depthJobErrorOf(error, reason))
 }
 
+// 首次提交可能仍在传输，暂时查无原单不能覆盖其他请求已经找回的回执。
+function retryableLookup(error: AccessError, lookup = true) {
+  return (
+    error.status >= TRANSIENT_STATUS ||
+    (lookup && error.status === 404 && error.code === 'MODEL_INVOCATION_NOT_FOUND')
+  )
+}
+async function latestJob(state: LoopState) {
+  const store = await state.deps.depthDb.store()
+  return (await store.findJob(state.access.scope, state.job.id)) ?? state.job
+}
+
 type SubmitResult =
   | { readonly kind: 'record'; readonly record: DepthJobRecord }
   | { readonly kind: 'submitted'; readonly view: ModelInvocationView }
@@ -103,14 +141,20 @@ type SubmitResult =
 async function submitMissing(state: LoopState, index: number): Promise<SubmitResult> {
   const plan = state.plans[index] as DepthSegmentPlan
   const entry = state.invocations[index] as DepthInvocationRecord
+  const recover = Boolean(videoWork(state.job) && state.recovery)
   try {
-    const result = await state.client.submitInvocation(
-      state.caller,
-      segmentInvocationInput(state.job, plan, state.plans.length),
-      state.trace,
-    )
-    const view = result.invocation
-    const next = invocationRecordOf(entry, view)
+    const view = recover
+      ? await state.client.lookupInvocation(state.caller, state.job.idempotencyKey, state.trace)
+      : (
+          await state.client.submitInvocation(
+            state.caller,
+            segmentInvocationInput(state.job, plan, state.plans.length),
+            state.trace,
+          )
+        ).invocation
+    checkVideoReceipt(state, view)
+    const { errorCode: _code, errorMessage: _message, ...original } = entry
+    const next = invocationRecordOf(recover ? original : entry, view)
     state.invocations = replaceInvocation(state.invocations, index, next)
     if (failedStatus(view)) {
       return { kind: 'record', record: await failFromView(state, view) }
@@ -119,20 +163,27 @@ async function submitMissing(state: LoopState, index: number): Promise<SubmitRes
     return { kind: 'submitted', view }
   } catch (error) {
     if (!(error instanceof AccessError)) throw error
-    const accessError = error
-    const next: DepthInvocationRecord = {
-      ...entry,
-      status: 'not_submitted',
-      errorCode: accessError.code,
-      errorMessage: accessError.message,
+    if (videoWork(state.job) && retryableLookup(error, recover)) {
+      return { kind: 'record', record: await latestJob(state) }
     }
-    state.invocations = replaceInvocation(state.invocations, index, next)
-    if (accessError.status < TRANSIENT_STATUS) {
-      return { kind: 'record', record: await failFromError(state, accessError, 'model_submit_failed') }
-    }
-    const saved = await savePending(state, { invocations: state.invocations })
-    return { kind: 'record', record: saved }
+    return submitError(state, index, error)
   }
+}
+
+async function submitError(state: LoopState, index: number, accessError: AccessError): Promise<SubmitResult> {
+  const entry = state.invocations[index] as DepthInvocationRecord
+  const next: DepthInvocationRecord = {
+    ...entry,
+    status: Object.hasOwn(state.job.parameters, 'videoDepth') ? 'unknown' : 'not_submitted',
+    errorCode: accessError.code,
+    errorMessage: accessError.message,
+  }
+  state.invocations = replaceInvocation(state.invocations, index, next)
+  if (accessError.status < TRANSIENT_STATUS) {
+    return { kind: 'record', record: await failFromError(state, accessError, 'model_submit_failed') }
+  }
+  const saved = await savePending(state, { invocations: state.invocations })
+  return { kind: 'record', record: saved }
 }
 
 async function ensureSubmissions(state: LoopState): Promise<DepthJobRecord | null> {
@@ -166,6 +217,7 @@ async function lookupOne(state: LoopState, index: number): Promise<LookupResult>
   const invocationId = entry.invocationId as string
   try {
     const view = await state.client.getInvocation(state.caller, invocationId, state.trace)
+    checkVideoReceipt(state, view, invocationId)
     state.invocations = replaceInvocation(state.invocations, index, invocationRecordOf(entry, view))
     if (failedStatus(view)) {
       return { kind: 'terminal', record: await failFromView(state, view) }
@@ -174,6 +226,8 @@ async function lookupOne(state: LoopState, index: number): Promise<LookupResult>
     return { kind: 'pending' }
   } catch (error) {
     if (!(error instanceof AccessError)) throw error
+    if (videoWork(state.job) && retryableLookup(error))
+      return { kind: 'terminal', record: await latestJob(state) }
     const accessError = error
     if (accessError.status < TRANSIENT_STATUS) {
       return {
@@ -190,6 +244,7 @@ type CollectResult = { readonly kind: 'record'; readonly record: DepthJobRecord 
 async function collectOutputs(state: LoopState): Promise<CollectResult> {
   let pending = false
   for (let index = 0; index < state.plans.length; index += 1) {
+    if (state.outputs[index] !== undefined && state.invocations[index]?.status === 'succeeded') continue
     const result = await lookupOne(state, index)
     if (result.kind === 'terminal') return { kind: 'record', record: result.record }
     if (result.kind === 'pending') {
@@ -262,6 +317,7 @@ async function processPending(
   now: Date,
 ): Promise<DepthJobRecord> {
   const state = stateOf(deps, access, job, now)
+  state.recovery = true
   if (state.invocations.length !== state.plans.length) {
     return failLoop(state, state.invocations, stateInvalidError())
   }
@@ -289,6 +345,7 @@ export async function submitDepthJob(
   job: DepthJobRecord,
   now: Date,
 ): Promise<DepthJobRecord> {
+  if (videoWork(job) && now.getTime() >= Date.parse(job.deadlineAt)) return timeoutJob(deps, access, job, now)
   const state = stateOf(deps, access, job, now)
   if (state.invocations.length !== state.plans.length) {
     return failLoop(state, state.invocations, stateInvalidError())

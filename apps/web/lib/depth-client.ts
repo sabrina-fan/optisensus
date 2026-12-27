@@ -194,7 +194,13 @@ function downloadHeaders(response: Response): VideoDownloadHeaders | undefined {
   if (contentTypeOf(response).split(';', 1)[0]?.trim() !== 'video/x-msvideo') return undefined
   const fileName = fileNameOf(response)
   const frames = positiveInteger(response.headers.get('x-depth-frames'))
-  const intervalMs = positiveInteger(response.headers.get('x-depth-interval-ms'))
+  const rawInterval = response.headers.get('x-depth-interval-ms')
+  const intervalMs =
+    rawInterval === String(1000 / 30) &&
+    response.headers.get('x-depth-timebase-numerator') === '1' &&
+    response.headers.get('x-depth-timebase-denominator') === '30'
+      ? 1000 / 30
+      : positiveInteger(rawInterval)
   const sha256 = readSha256(response)
   const byteLength = declaredVideoSize(response.headers)
   if (

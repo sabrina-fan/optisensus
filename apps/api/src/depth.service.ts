@@ -1,3 +1,4 @@
+import { prepareMediaJob, type DepthJobDraft } from './depth-media.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { accessFail, type AccessResult } from './access-policy.js'
@@ -41,14 +42,12 @@ function initialInvocations(request: DepthSubmitRequest): DepthInvocationRecord[
   }))
 }
 
-function newJobRecord(
+function newJobDraft(
   access: DepthAccess,
   parsed: ParsedDepthSubmit,
   target: Awaited<ReturnType<typeof resolveDepthTarget>>,
-  now: Date,
-): DepthJobRecord {
+): DepthJobDraft {
   const request = parsed.request
-  const iso = now.toISOString()
   return {
     id: `depth_${randomUUID()}`,
     workspaceId: access.scope.workspaceId,
@@ -82,12 +81,9 @@ function newJobRecord(
     error: null,
     writeback: null,
     createdByUserId: access.userId,
-    deadlineAt: deadlineOf(now).toISOString(),
     submittedAt: null,
     completedAt: null,
     cancelRequestedAt: null,
-    createdAt: iso,
-    updatedAt: iso,
   }
 }
 
@@ -97,6 +93,67 @@ function raiseSubmitRejection(job: DepthJobRecord): void {
   const status = error.status
   if (status === undefined || status < 400 || status >= 500) return
   accessFail(error.code, error.message, status, error.reason ?? 'depth_submit_failed')
+}
+
+// 只协调本进程的工作片准备。各请求独立授权、查库，跨进程仍由数据库唯一键裁决。
+const preparations = new Map<string, Promise<void>>()
+
+async function recheckSubmit(deps: DepthDeps, route: DepthRoute, access: DepthAccess) {
+  const current = await authorizeDepth(deps, route, 'depth_jobs.submit', true)
+  if (
+    current.userId !== access.userId ||
+    current.scope.ownerNamespace !== access.scope.ownerNamespace ||
+    current.scope.workspaceId !== access.scope.workspaceId ||
+    current.scope.projectId !== access.scope.projectId
+  )
+    accessFail('DEPTH_SCOPE_CHANGED', '深度任务授权范围已变化，请重新确认', 403, 'depth_scope_changed')
+}
+
+async function createDepthJob(
+  deps: DepthDeps,
+  access: DepthAccess,
+  parsed: ParsedDepthSubmit,
+  route: DepthRoute,
+) {
+  const store = await deps.depthDb.store()
+  const existing = await store.findJobByKey(access.scope, parsed.request.idempotencyKey)
+  if (existing) return { created: false, record: existing }
+  const target = await resolveDepthTarget(deps, access.scope, parsed.request)
+  const draft = newJobDraft(access, parsed, target)
+  const record = await prepareMediaJob(deps, access, draft, parsed.request.expectedModel)
+  if (Object.hasOwn(parsed.request.parameters, 'videoDepth')) await recheckSubmit(deps, route, access)
+  // 工作片准备有独立限时，模型期限从准备完成后起算。
+  const now = new Date()
+  return store.createJob({
+    ...record,
+    deadlineAt: deadlineOf(now).toISOString(),
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+  })
+}
+
+async function prepareOnce(
+  deps: DepthDeps,
+  access: DepthAccess,
+  parsed: ParsedDepthSubmit,
+  route: DepthRoute,
+) {
+  if (!Object.hasOwn(parsed.request.parameters, 'videoDepth'))
+    return createDepthJob(deps, access, parsed, route)
+  const key = JSON.stringify([access.scope, parsed.request.idempotencyKey])
+  const previous = preparations.get(key)
+  const ready = previous ? previous.then(() => recheckSubmit(deps, route, access)) : Promise.resolve()
+  const task = ready.then(() => createDepthJob(deps, access, parsed, route))
+  const done = task.then(
+    () => {},
+    () => {},
+  )
+  preparations.set(key, done)
+  try {
+    return await task
+  } finally {
+    if (preparations.get(key) === done) preparations.delete(key)
+  }
 }
 
 @Injectable()
@@ -117,15 +174,9 @@ export class DepthService {
     return runDepth(async () => {
       const access = await authorizeDepth(this.deps, route, 'depth_jobs.submit', true)
       const parsed = parseDepthSubmitBody(body)
-      const store = await this.deps.depthDb.store()
-      const existing = await store.findJobByKey(access.scope, parsed.request.idempotencyKey)
-      if (existing) return replayOrConflict(existing, parsed)
-      const target = await resolveDepthTarget(this.deps, access.scope, parsed.request)
-      const now = new Date()
-      const record = newJobRecord(access, parsed, target, now)
-      const created = await store.createJob(record)
+      const created = await prepareOnce(this.deps, access, parsed, route)
       if (!created.created) return replayOrConflict(created.record, parsed)
-      const final = await submitDepthJob(this.deps, access, created.record, now)
+      const final = await submitDepthJob(this.deps, access, created.record, new Date())
       raiseSubmitRejection(final)
       return { status: 202, body: { status: 'ok', replayed: false, job: jobView(final) } }
     })

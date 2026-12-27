@@ -1,0 +1,121 @@
+.kit {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.kit fieldset,
+.switches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  border: 0;
+  padding: 5px 0;
+  margin: 0;
+}
+.kit label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.kit :is(input, button, select),
+.switches button {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  border-radius: 7px;
+  padding: 7px 10px;
+  border: 1px solid #9cacbc;
+  background: #f4f7fb;
+  color: #163957;
+}
+.kit button,
+.switches button {
+  cursor: pointer;
+}
+.kit :disabled,
+.switches button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.kit .send,
+.kit [aria-pressed='true'],
+.switches [aria-pressed='true'] {
+  background: #1558a5;
+  color: white;
+  border-color: #1558a5;
+}
+.kit .scrub {
+  width: 100%;
+  accent-color: #1558a5;
+}
+.picture {
+  position: relative;
+  max-width: 640px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.picture canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}
+.near,
+.far {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 2px solid white;
+  color: white;
+  background: #b3360c;
+  pointer-events: none;
+  box-shadow: 0 1px 5px #000;
+  border-radius: 50%;
+  width: 22px;
+  text-align: center;
+  font-weight: bold;
+}
+.far {
+  background: #164d9b;
+}
+:global([data-theme='dark']) .kit :is(input, button, select):not([aria-pressed='true'], .send),
+:global([data-theme='dark']) .switches button:not([aria-pressed='true']) {
+  background: #20324b;
+  color: #ebf4ff;
+  border-color: #647995;
+}
+
+.kit label:has(.local) {
+  position: relative;
+  cursor: pointer;
+  border: 1px dashed #859bbb;
+  padding: 7px 10px;
+  border-radius: 7px;
+}
+.kit label:has(.local:focus-visible) {
+  outline: 2px solid #3988f8;
+}
+.kit .local {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.picture [role='status'] {
+  display: grid;
+  height: 100%;
+  place-items: center;
+}
+.kit [role='alert'] {
+  color: #ae2b1c;
+}
+:global([data-theme='dark']) .kit [role='alert'] {
+  color: #ffbeae;
+}

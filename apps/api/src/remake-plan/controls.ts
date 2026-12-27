@@ -209,9 +209,14 @@ function depthShotKeys(keys: readonly DepthTrajectoryKey[], shot: RemakeShot): R
   })
 }
 
+function minimumTracked(shot: RemakeShot): number {
+  return Math.max(2, Math.floor((shot.frames - 1) * 0.2))
+}
+
 export function hasAppliedDepth(shots: readonly RemakeShot[]): boolean {
   return shots.some(
-    (shot) => shot.camera === 'follow' && shot.amount > 0 && (shot.mediaKeys?.length ?? 0) >= 2,
+    (shot) =>
+      shot.camera === 'follow' && shot.amount > 0 && (shot.mediaKeys?.length ?? 0) >= minimumTracked(shot),
   )
 }
 
@@ -232,9 +237,8 @@ export function applyDepthToShots(
   }
   const updated = shots.map((shot) => {
     if (shot.camera !== 'follow' || shot.amount <= 0) return { ...shot, mediaKeys: null }
-    const minimumTracked = Math.max(2, Math.floor((shot.frames - 1) * 0.2))
     const mediaKeys = depthShotKeys(trajectory.keys, shot)
-    if (mediaKeys.length < minimumTracked) return { ...shot, mediaKeys: null }
+    if (mediaKeys.length < minimumTracked(shot)) return { ...shot, mediaKeys: null }
     return { ...shot, mediaKeys }
   })
   if (requireDepth) requireAppliedDepth(updated)

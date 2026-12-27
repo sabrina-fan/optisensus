@@ -1,5 +1,6 @@
 import { asRecord, text } from './remake-values.ts'
 import {
+  depthInterval,
   integer,
   nonEmpty,
   optionalBoolean,
@@ -65,7 +66,7 @@ function jobStringsOf(record: Record<string, unknown>): JobStrings | undefined {
 
 function jobNumbersOf(record: Record<string, unknown>): JobNumbers | undefined {
   const frameCount = integer(record.frameCount, 1, 5400)
-  const frameIntervalMs = integer(record.frameIntervalMs, 1, 60_000)
+  const frameIntervalMs = depthInterval(record.frameIntervalMs)
   const segmentCount = integer(record.segmentCount, 1, 1000)
   if (frameCount === undefined || frameIntervalMs === undefined || segmentCount === undefined) {
     return undefined

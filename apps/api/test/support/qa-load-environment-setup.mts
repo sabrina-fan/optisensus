@@ -20,7 +20,7 @@ export type QaLoadSetup = {
   provider: ProviderProxy
 }
 
-function defaultRuntimeRoot(repoRoot: string): string {
+export function defaultRuntimeRoot(repoRoot: string): string {
   const configured = process.env.OPTISENSUS_RUNTIME_ROOT
   if (configured !== undefined && configured.length > 0) return resolve(configured)
   for (const candidate of [

@@ -13,6 +13,20 @@ pnpm verify
 
 用 `pnpm run doctor` 避开 pnpm 同名内置命令。`pnpm doctor:local` 另查 Git 钩子、两仓抽帧协议、Docker、Compose 和 Tailscale，报告与截图存于 `.cache/doctor/`。自检只确认本机依赖。
 
+### MP-DEPTH 运行依赖
+
+IC-015 与 IC-016 共用 30 fps 工作片。构建业务 API 时会把 `apps/api/src/depth-flow.py` 复制到 `apps/api/dist/`，发布时须与 `depth-video-work.js` 一起保留。宿主安装 FFmpeg、FFprobe 和 Python 3.12+，FFmpeg 需要 H.264、HEVC 解码和 libx264、FFV1 编码。合成验收还需要 libx265 编码。NumPy 和 OpenCV 只用于抽取前景运动及相机补偿，深度推理走 MP-005。
+
+开发机的 `pnpm python:sync` 已包含 depth 组。只装运行依赖时在独立发布目录执行以下命令，避免移除开发环境工具。
+
+```sh
+uv sync --locked --only-group depth
+export OPTISENSUS_DEPTH_PYTHON="$PWD/.venv/bin/python"
+"$OPTISENSUS_DEPTH_PYTHON" -I -B apps/api/dist/depth-flow.py --check
+```
+
+服务进程使用 `OPTISENSUS_DEPTH_PYTHON` 指定的解释器，缺省取仓库根目录 `.venv/bin/python`，Windows 取 `.venv/Scripts/python.exe`。自检只验证脚本与 Python 依赖可加载，交付还要验证真实编解码及两仓回环。依赖不可用时须在送单前明确失败。
+
 ## 日常命令
 
 根目录 `node --run check` 与 `pnpm check` 同脚本，前者启动更快。架构报告和提交钩子只缓存历史依赖图，工作区和暂存区各自重查。基准提交、Node 版本、平台、依赖锁、包清单、TS 配置、边界配置或基准脚本变化，以及缓存校验失败时重建。

@@ -12,7 +12,7 @@ export type DepthVideoStream = {
 
 const VIDEO_FETCH_TIMEOUT_MS = 60_000
 
-function validReadGrant(grant: PlatformReadGrant, versionId: string, now: number): boolean {
+export function validReadGrant(grant: PlatformReadGrant, versionId: string, now: number): boolean {
   if (grant.purpose !== 'transfer' || grant.method !== 'GET') return false
   if (grant.versionId !== versionId) return false
   const expiresAt = Date.parse(grant.expiresAt)

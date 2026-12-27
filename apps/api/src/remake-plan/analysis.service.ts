@@ -250,8 +250,8 @@ export class RemakePlanAnalysisService {
       return { shots: input.shots, depth: null, notes: ['未启用深度捕捉，按普通复刻流程处理。'] }
     }
     const loaded = await this.platform.loadDepthTrajectory(input.scope, input.referenceId, input.depthJobId)
-    if (loaded.frameCount !== input.frames) {
-      throw new RemakePlanError('REMAKE_DEPTH_MISMATCH', '深度任务帧数与参考片不一致')
+    if (loaded.jobId !== input.depthJobId || loaded.frameCount !== input.frames) {
+      throw new RemakePlanError('REMAKE_DEPTH_MISMATCH', '深度任务或帧数与参考片不一致')
     }
     const updated = applyDepthToShots(input.shots, input.frames, loaded.trajectory, input.requireDepth)
     const applied = hasAppliedDepth(updated)
@@ -342,7 +342,13 @@ export class RemakePlanAnalysisService {
     // 旧受理记录没有分镜快照。也要先查原单并保存编号，再补算分镜。
     const state = input.work?.state
     if (input.requireDepth && state?.prepared) {
-      requireAppliedDepth(state.prepared.shots, state.prepared.depth?.applied === true)
+      if (!input.depthJobId || !state.prepared.depth) {
+        throw new RemakePlanError('REMAKE_DEPTH_REQUIRED', '已要求深度辅助，但缺少有效深度结果')
+      }
+      if (input.depthJobId !== state.prepared.depth.jobId) {
+        throw new RemakePlanError('REMAKE_DEPTH_MISMATCH', '恢复的分镜与所选深度任务不一致')
+      }
+      requireAppliedDepth(state.prepared.shots, state.prepared.depth.applied)
     }
     const recovered = state?.speechKey ? await this.runOptionalSpeech(input) : undefined
     const prepared = state?.prepared ?? (await this.prepare(input))

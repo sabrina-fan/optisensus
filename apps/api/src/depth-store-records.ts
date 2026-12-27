@@ -119,6 +119,15 @@ function writebackOf(value: unknown): unknown {
   return value === undefined ? null : value
 }
 
+function jobInterval(row: Row): number {
+  if (!Object.hasOwn(jsonRecord(row.parametersJson), 'videoDepth')) return rowNumber(row, 'frameIntervalMs')
+  const work = jsonRecord(jsonRecord(row.requestJson).work)
+  const timeline = jsonRecord(work.timeline)
+  if (timeline.fpsNumerator !== 30 || timeline.fpsDenominator !== 1 || timeline.frameCount !== row.frameCount)
+    throw new Error('深度工作片时间轴与记录不一致')
+  return (1000 * timeline.fpsDenominator) / timeline.fpsNumerator
+}
+
 export function toJobRecord(row: Row): DepthJobRecord {
   return {
     id: rowText(row, 'id'),
@@ -143,7 +152,7 @@ export function toJobRecord(row: Row): DepthJobRecord {
     profileKey: rowText(row, 'profileKey'),
     parameters: jsonRecord(row.parametersJson),
     frameCount: rowNumber(row, 'frameCount'),
-    frameIntervalMs: rowNumber(row, 'frameIntervalMs'),
+    frameIntervalMs: jobInterval(row),
     segmentFrameLimit: rowNumber(row, 'segmentFrameLimit'),
     segmentOverlapFrames: rowNumber(row, 'segmentOverlapFrames'),
     includeMotionTrack: row.includeMotionTrack !== false,
@@ -186,7 +195,8 @@ export function jobData(record: DepthJobRecord, dbNull: object): Row {
     profileKey: record.profileKey,
     parametersJson: record.parameters,
     frameCount: record.frameCount,
-    frameIntervalMs: record.frameIntervalMs,
+    // 旧列仅存最接近的整毫秒，逐帧定位使用工作片时间轴或产物时基。
+    frameIntervalMs: Math.round(record.frameIntervalMs),
     segmentFrameLimit: record.segmentFrameLimit,
     segmentOverlapFrames: record.segmentOverlapFrames,
     includeMotionTrack: record.includeMotionTrack,
@@ -217,7 +227,8 @@ export function artifactData(record: DepthArtifactRecord): Row {
     bytes: record.bytes,
     sha256: record.sha256,
     frameCount: record.frameCount,
-    frameIntervalMs: record.frameIntervalMs,
+    // 旧列仅存最接近的整毫秒，逐帧定位使用工作片时间轴或产物时基。
+    frameIntervalMs: Math.round(record.frameIntervalMs),
     width: record.width,
     height: record.height,
     platformVersionId: record.platformVersionId,
@@ -240,7 +251,10 @@ export function toArtifactRecord(row: Row): DepthArtifactRecord {
     bytes: rowNumber(row, 'bytes'),
     sha256: rowText(row, 'sha256'),
     frameCount: rowNumber(row, 'frameCount'),
-    frameIntervalMs: rowNumber(row, 'frameIntervalMs'),
+    frameIntervalMs:
+      row.timeBaseNumerator === 1 && row.timeBaseDenominator === 30
+        ? 1000 / 30
+        : rowNumber(row, 'frameIntervalMs'),
     width: rowNumber(row, 'width'),
     height: rowNumber(row, 'height'),
     platformVersionId: rowText(row, 'platformVersionId'),

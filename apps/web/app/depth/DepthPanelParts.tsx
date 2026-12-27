@@ -9,6 +9,9 @@ import type {
 } from './depth-job-model.ts'
 import { jobLabelOf, missingTargetReason } from './depth-panel-state.ts'
 import { DepthJobDetail } from './DepthJobDetail.tsx'
+import { useState } from 'react'
+import { DepthCalibration } from './DepthCalibration.tsx'
+import kit from './DepthCalibration.module.css'
 import { DepthJobForm } from './depth-job-form.tsx'
 import styles from './DepthJobPanel.module.css'
 
@@ -249,7 +252,10 @@ export function PanelHeader(props: { heading: string; hint: string }) {
   )
 }
 
-export function TargetInputs(props: {
+type TargetProps = {
+  scope: string
+  workspaceId: string
+  workbench: string
   target: CanvasDepthTarget
   resolved: ResolvedDepthTarget | null
   draft: DepthFormDraft
@@ -260,9 +266,10 @@ export function TargetInputs(props: {
   projectId: string
   onPatch: (patch: Partial<DepthFormDraft>) => void
   onSourceChange: (nodeId: string) => void
-  onSubmit: () => void
-}) {
-  const { target, resolved, draft, canWrite, busy, projectId } = props
+  onSubmit: (draft?: DepthFormDraft) => void
+}
+export function TargetInputs(props: TargetProps) {
+  const { target, resolved, canWrite, busy, projectId } = props
   const formDisabled = !canWrite || busy || projectId.length === 0
   return (
     <>
@@ -275,16 +282,7 @@ export function TargetInputs(props: {
           onChange={props.onSourceChange}
         />
       ) : null}
-      <DepthJobForm
-        trigger={target.trigger}
-        draft={draft}
-        onPatch={props.onPatch}
-        onSubmit={props.onSubmit}
-        disabled={formDisabled}
-        submitting={props.submitting}
-        targetReady={resolved !== null && projectId.length > 0}
-        targetReason={projectId.length === 0 ? '请先选择项目' : missingTargetReason(target)}
-      />
+      <DepthMode key={props.scope} {...props} formDisabled={formDisabled} />
     </>
   )
 }
@@ -326,5 +324,46 @@ export function DetailSlot(props: {
       projectId={props.projectId}
       job={props.job}
     />
+  )
+}
+
+function DepthMode(props: TargetProps & { formDisabled: boolean }) {
+  const { target, resolved, draft, formDisabled, projectId, workspaceId } = props
+  const [guided, setGuided] = useState(false)
+  return (
+    <>
+      <div className={kit.switches}>
+        <button type="button" disabled={props.busy} aria-pressed={!guided} onClick={() => setGuided(false)}>
+          原参数 · 高级
+        </button>
+        <button
+          type="button"
+          disabled={formDisabled || !resolved || props.workbench !== 'ic'}
+          aria-pressed={guided}
+          onClick={() => setGuided(true)}
+        >
+          MediaKit 逐帧校准
+        </button>
+      </div>
+      {guided && resolved ? (
+        <DepthCalibration
+          source={{ workspaceId, projectId, assetId: resolved.assetId, versionId: resolved.versionId }}
+          trigger={target.trigger}
+          disabled={formDisabled}
+          onSubmit={props.onSubmit}
+        />
+      ) : (
+        <DepthJobForm
+          trigger={target.trigger}
+          draft={draft}
+          onPatch={props.onPatch}
+          onSubmit={props.onSubmit}
+          disabled={formDisabled}
+          submitting={props.submitting}
+          targetReady={resolved !== null && projectId.length > 0}
+          targetReason={projectId.length === 0 ? '请先选择项目' : missingTargetReason(target)}
+        />
+      )}
+    </>
   )
 }

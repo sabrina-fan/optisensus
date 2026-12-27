@@ -1,0 +1,74 @@
+import { depthFail } from './depth/errors.ts'
+
+export type Calibration = {
+  calibration: { frame: number; near: number[]; far: number[] }[]
+  cuts?: number[]
+}
+
+function invalid(): never {
+  return depthFail('INVALID_DEPTH_REQUEST', '请按工作帧提供至少两个已知远近点对和有序切点', 400)
+}
+
+function point(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 2560)
+  )
+}
+
+function ordered(frames: unknown[], minimum: number): frames is number[] {
+  return frames.every((n, i) => {
+    const previous = frames[i - 1]
+    return (
+      typeof n === 'number' &&
+      Number.isSafeInteger(n) &&
+      n >= minimum &&
+      n < 5400 &&
+      (i === 0 || (typeof previous === 'number' && n > previous))
+    )
+  })
+}
+
+export function videoCalibration(parameters: Record<string, unknown>): Calibration | undefined {
+  if (!Object.hasOwn(parameters, 'videoDepth')) return undefined
+  const value = parameters.videoDepth
+  if (
+    Object.keys(parameters).length !== 1 ||
+    !value ||
+    typeof value !== 'object' ||
+    Object.keys(value).some((key) => key !== 'calibration' && key !== 'cuts') ||
+    !('calibration' in value) ||
+    !Array.isArray(value.calibration) ||
+    value.calibration.length < 2 ||
+    value.calibration.length > 5400
+  )
+    invalid()
+  const calibration = value.calibration.map((item: unknown) => {
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      Object.keys(item).length !== 3 ||
+      !('frame' in item) ||
+      typeof item.frame !== 'number' ||
+      !('near' in item) ||
+      !point(item.near) ||
+      !('far' in item) ||
+      !point(item.far) ||
+      String(item.near) === String(item.far)
+    )
+      invalid()
+    return { frame: item.frame, near: item.near, far: item.far }
+  })
+  if (
+    !ordered(
+      calibration.map((item) => item.frame),
+      0,
+    )
+  )
+    invalid()
+  if (!('cuts' in value)) return { calibration }
+  const cuts: unknown = value.cuts
+  if (!Array.isArray(cuts) || !ordered(cuts, 1)) invalid()
+  return { calibration, cuts }
+}

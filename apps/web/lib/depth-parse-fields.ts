@@ -77,7 +77,7 @@ function invocationCoreOf(record: Record<string, unknown>): InvocationCore | und
   const segmentIndex = integer(record.segmentIndex, 0, 10_000)
   const startFrame = integer(record.startFrame, 0, 5399)
   const endFrame = integer(record.endFrame, 1, 5400)
-  const frameCount = integer(record.frameCount, 1, 1000)
+  const frameCount = integer(record.frameCount, 1, 5400)
   const status = nonEmpty(record.status)
   if (segmentIndex === undefined || startFrame === undefined) return undefined
   if (endFrame === undefined || frameCount === undefined || status === undefined) return undefined
@@ -166,22 +166,37 @@ function parseTrajectoryKeys(value: unknown, sourceFrameCount: number): DepthTra
   return keys
 }
 
+export function depthInterval(value: unknown) {
+  return value === 1000 / 30 ? value : integer(value, 1, 60000)
+}
+
 function parseTrajectory(
   value: unknown,
   frameCount: number,
   frameIntervalMs: number,
 ): DepthTrajectory | undefined {
   const record = asRecord(value)
-  if (!record || record.algorithm !== 'depth-centroid-v1') return undefined
-  if (record.sourceFrameCount !== frameCount || record.trackedFrames !== frameCount) return undefined
+  if (!record || record.sourceFrameCount !== frameCount) return undefined
+  if (record.algorithm !== 'depth-centroid-v1' && record.algorithm !== 'depth-lk-v1') return undefined
+  const optical = record.algorithm === 'depth-lk-v1'
+  if (optical !== (frameIntervalMs === 1000 / 30)) return undefined
+  const trackedFrames = integer(
+    record.trackedFrames,
+    optical ? 0 : frameCount,
+    optical ? frameCount - 1 : frameCount,
+  )
+  if (trackedFrames === undefined) return undefined
   if (record.frameIntervalMs !== frameIntervalMs) return undefined
   if (typeof record.cameraCompensated !== 'boolean') return undefined
-  const keys = parseTrajectoryKeys(record.keys, frameCount)
+  const keys =
+    optical && Array.isArray(record.keys) && record.keys.length === 0
+      ? []
+      : parseTrajectoryKeys(record.keys, frameCount)
   if (!keys) return undefined
   return {
-    algorithm: 'depth-centroid-v1',
+    algorithm: record.algorithm,
     sourceFrameCount: frameCount,
-    trackedFrames: frameCount,
+    trackedFrames,
     frameIntervalMs,
     cameraCompensated: record.cameraCompensated,
     keys,
@@ -222,7 +237,7 @@ function videoPartsOf(record: Record<string, unknown>): VideoParts | undefined {
   const width = integer(record.width, 1, 4096)
   const height = integer(record.height, 1, 4096)
   const videoFrames = integer(record.frameCount, 1, 5400)
-  const videoInterval = integer(record.frameIntervalMs, 1, 60_000)
+  const videoInterval = depthInterval(record.frameIntervalMs)
   const durationMs = finiteNumber(record.durationMs)
   if (bytes === undefined || sha256 === undefined) return undefined
   if (width === undefined || height === undefined) return undefined
@@ -287,7 +302,7 @@ function parseResultScalars(
   frameIntervalMs: number,
 ): ResultScalars | undefined {
   const parsedFrameCount = integer(record.frameCount, 1, 5400)
-  const parsedInterval = integer(record.frameIntervalMs, 1, 60_000)
+  const parsedInterval = depthInterval(record.frameIntervalMs)
   const segmentCount = integer(record.segmentCount, 1, 1000)
   const reorderedFrames = integer(record.reorderedFrames, 0, 5400)
   if (parsedFrameCount !== frameCount || parsedInterval !== frameIntervalMs) return undefined
