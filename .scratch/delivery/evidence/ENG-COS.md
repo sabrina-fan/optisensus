@@ -144,6 +144,7 @@ git diff --check
 - 隔离前缀内不存在对象的签名 `DELETE` 为 403，随后 `HEAD` 仍为 404。携带本机隔离来源的 `OPTIONS` 与带来源的签名 `HEAD` 均未返回任何 CORS 允许头，`OPTIONS` 为 403。
 - 本线程因为版本控制状态未知且逐对象删除未获授权，没有发送真实 `PUT`；本线程独立运行创建 0 个 COS 对象。主线程随后依负责人要求，用本机 `platform-cos.env` 在 `recordings/` 与 `recordings/optisensus/` 各写入一个隔离探针并回读：两个 `PUT` 均 200，`HEAD` 均 200，`GET` 均 200 且字节一致，`Range` 返回 206，随后 `DELETE` 均 403 `AccessDenied`，删除后 `HEAD` 仍为 200。该结果证明对象写入和读取权限在 `recordings/` 两个子范围可用，但删除权限不可用。
 - 主线程探针留下的两个已知残留键为 `recordings/_optisensus-permission-probe/20261227131548-4d0b1ffd/probe.txt` 和 `recordings/optisensus/_permission-probe/20261227131548-4d0b1ffd/probe.txt`。因 `DeleteObject` 为 403，本工单保留这两个键，不对它们重试删除，也不按任何前缀批量删除；未触碰 catcut、`/data/tc-ai/runtime` 或 SCRM。
+- 负责人于 2026-12-27 确认：删除权限缺失不影响隔离测试，后续真实探针统一放入 `recordings/optisensus/<purpose>/<唯一 runId>/` 并逐对象登记，允许保留，不重试删除，也不按前缀清理。该测试口径不把 `DeleteObject` 记为已验收，也不绕过平台启动的版本控制检查；完整产品链路仍受 `GetBucketVersioning` 与 CORS 403 阻断。
 - 收口时已删除本机测试私钥与运行元数据、远程独立运行目录，并销毁独立数据库和临时所有者角色；回查进程数 0、计划端口未监听、数据库与角色均 0。独立中台候选配置文件保留，仅含已按要求修正的配置，不随临时运行目录删除。
 
 复跑命令（均限时并通过）：

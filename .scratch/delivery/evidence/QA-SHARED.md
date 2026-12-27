@@ -245,7 +245,7 @@ node --test --test-concurrency=1 --test-timeout=240000 test/qa-shared-worker-bro
 
 本机配置路径为 `/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-cos.env`，文件模式核对为 `0600`。只记录变量名 `PLATFORM_COS_BUCKET`、`PLATFORM_COS_REGION`、`PLATFORM_COS_PREFIX`、`PLATFORM_COS_SECRET_ID`、`PLATFORM_COS_SECRET_KEY` 和 `PLATFORM_COS_READ_EXISTING`，未回显配置值。测试进程内核对 `PLATFORM_COS_PREFIX` 对应负责人批准的最终目录 `recordings/optisensus/`，运行隔离前缀为 `recordings/optisensus/qa-shared/<runId>/`。
 
-独立路径 `/data/tc-ai/platform-api/config/platform-cos.env` 在当前本机文件系统中不存在，无法进行文件级核对或修改，本轮未访问远端正机。该路径和变量 `PLATFORM_COS_PREFIX` 仍待可访问时单独核验。
+独立路径 `/data/tc-ai/platform-api/config/platform-cos.env` 不在本机文件系统，本线程未直接访问远端正机；ENG-COS 已通过 SSH 只读核对该文件存在、权限为 `0600`，并将 `PLATFORM_COS_PREFIX` 同步为 `recordings/optisensus/`。本机不可直查不代表远端缺失。
 
 执行命令如下，`node` 仅将环境文件加载到进程，未打印其内容。
 
@@ -257,6 +257,8 @@ node --env-file=/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-cos.
 ```
 
 结果　拆分后复跑仍退出 1。独立中台在 `verifyUnversioned` 启动探测阶段报 `storage_config_invalid` 与 `对象存储传输失败`，尚未创建上传意图或 COS 对象。两个根因分别核对如下：固定 COS 域名经本机 DNS 解析到特殊用途地址，默认出站守卫返回 `OUTBOUND_URL_BLOCKED` 分类 `special`；另行记录的只读诊断绕过守卫后得到 403 `AccessDenied`，说明 COS/CAM 权限也未确认。未放宽默认出站策略、未在正式测试中绕过平台客户端、未执行前缀删除，也没有可宣称的真实对象清理成功证据。
+
+负责人随后确认：隔离测试对象删除失败可以接受，但每次必须放在 `recordings/optisensus/<purpose>/<唯一 runId>/` 下并登记实际对象键，不得重试删除或按前缀清理。主线程的独立真实探针已证明目标前缀 PUT/HEAD/GET 与 Range 可用、DELETE 403；完整平台路径仍被 `GetBucketVersioning`、CORS 查询权限和本机特殊地址出站策略阻断，因此本票不将真实 COS 记为通过。
 
 ### 真实模型失败
 
