@@ -34,11 +34,44 @@ type SecondaryBusiness = JmFixtureRows & {
   projectHistoryAccessGrants: Row[]
 }
 
+function hypitBatchRows(label: string) {
+  return {
+    'business.hypit_build_runs': [
+      {
+        id: 'hypit-' + label,
+        workspaceId: 'ws-' + label,
+        ownerNamespace: 'ns-' + label,
+        projectId: 'p-' + label,
+        userId: 'u-' + label,
+        workbench: 'ic',
+        canvasId: 'c-' + label,
+        snapshotSha256: createHash('sha256').update('{}').digest('hex'),
+        snapshot: {},
+        state: 'cancelled',
+        revision: 2,
+        attempt: 0,
+        requestKey: null,
+        jobId: null,
+        leaseToken: null,
+        leaseUntil: null,
+        proof: null,
+        writeId: null,
+        output: null,
+        code: null,
+        expiresAt: new Date('2026-12-01T00:10:00Z'),
+        createdAt: new Date('2026-12-01T00:00:00Z'),
+        updatedAt: new Date('2026-12-01T00:01:00Z'),
+      },
+    ],
+  }
+}
+
 export function secondaryBatchRows(batch: {
   label: string
   business: SecondaryBusiness
 }): Record<string, Row[]> {
   return {
+    ...hypitBatchRows(batch.label),
     'business.image_order_bindings': [
       {
         id: createHash('sha256')

@@ -1,6 +1,7 @@
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync, symlinkSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { buildSvrRun, type BuildOutcome } from '../src/hypit/build.ts'
@@ -13,6 +14,7 @@ import {
   ffmpegPathForTests,
   ffprobePathForTests,
   ffprobeStreams,
+  fixturePath,
   grayStats,
   parseRational,
   tempDir,
@@ -236,4 +238,165 @@ test('缺依赖、超时与编译失败返回诊断，不发布残片也不覆�
   assert.equal(failedAgain.ok, false)
   assert.equal(readFileSync(output, 'utf8'), 'previous-output')
   assert.deepEqual(readdirSync(outDir), ['failed.mp4'])
+})
+
+test('IC-013 未构建的 1 秒短片不能以 5 秒工程导出，即使自报了真实摘要', async (t) => {
+  const tmp = await tempDir(t)
+  const projectDir = copyProject(join(tmp, 'project'))
+  const outputMp4 = join(tmp, 'short.mp4')
+  const outputZip = join(tmp, 'result.zip')
+  execFileSync(
+    FFMPEG,
+    [
+      '-v',
+      'error',
+      '-i',
+      fixturePath('cuts.mp4'),
+      '-ss',
+      '1',
+      '-t',
+      '1',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      outputMp4,
+    ],
+    { timeout: 15000 },
+  )
+  const video = ffprobeStreams(outputMp4).find((stream) => stream.codec_type === 'video')
+  assert.equal(video?.nb_frames, '30')
+  writeFileSync(outputZip, 'old')
+  const input = {
+    projectDir,
+    runFile: join(projectDir, 'one-clip.svrun'),
+    outputMp4,
+    outputZip,
+    sha256: sha256(readFileSync(outputMp4)),
+  }
+  const result = await exportHypitPackage(input)
+  assert.equal(result.ok, false)
+  assert.equal(readFileSync(outputZip, 'utf8'), 'old')
+})
+
+test('IC-013 导出只消费本项目版本的成功构建，拒绝伪造证明、替换成片与工程漂移', async (t) => {
+  const tmp = await tempDir(t)
+  const projectDir = copyProject(join(tmp, 'project'))
+  const runFile = join(projectDir, 'one-clip.svrun')
+  const outputMp4 = join(tmp, 'built.mp4')
+  const outputZip = join(tmp, 'result.zip')
+  const project = {
+    workspaceId: 'workspace',
+    ownerNamespace: 'namespace',
+    projectId: 'project',
+    projectVersion: 2,
+  }
+  const options = { ...renderOptions(projectDir, outputMp4), project }
+  const built = await buildSvrRun(runFile, options)
+  expectBuildSuccess(built)
+  const input = { projectDir, runFile, outputMp4, outputZip, project, buildId: built.build.id }
+  const exported = await exportHypitPackage(input)
+  assert.ok(exported.ok)
+  assert.deepEqual(exported.manifest.build, built.proof)
+  assert.equal(built.proof.projectVersion, 2)
+  assert.equal(built.proof.video.frameCount, 150)
+  assert.equal(built.proof.video.durationSeconds, 5)
+  assert.equal(built.proof.video.sha256, sha256(readFileSync(outputMp4)))
+  assert.match(built.proof.programSha256, /^[a-f0-9]{64}$/u)
+  assert.match(built.proof.projectSha256, /^[a-f0-9]{64}$/u)
+  const previous = readFileSync(outputZip)
+  const denied = async (change: Partial<typeof input>) => {
+    const result = await exportHypitPackage({ ...input, ...change })
+    assert.equal(result.ok, false)
+    assert.deepEqual(readFileSync(outputZip), previous)
+  }
+  for (const patch of [
+    { projectVersion: 1 },
+    { workspaceId: 'other' },
+    { ownerNamespace: 'other' },
+    { projectId: 'other' },
+  ])
+    await denied({ project: { ...project, ...patch } })
+  await denied({ buildId: 'unknown' })
+  await denied({ runFile: join(projectDir, 'two-tracks.svrun') })
+  await denied({ outputZip: join(projectDir, 'source.zip') })
+  await denied({ outputZip: join(tmp, '..', `outside-${built.build.id}.zip`) })
+  const { project: _, buildId: __, ...unscoped } = input
+  assert.equal((await exportHypitPackage(unscoped)).ok, false)
+  await replaceInputs(input, denied)
+  const bytes = await replaceVideo(built, denied)
+  assert.ok((await exportHypitPackage(input)).ok)
+  const saved = readFileSync(outputZip)
+  const failed = await buildSvrRun(join(projectDir, 'build.svrun'), options)
+  assert.equal(failed.ok, false)
+  assert.equal((await exportHypitPackage(input)).ok, false)
+  assert.deepEqual(readFileSync(outputZip), saved)
+  assert.deepEqual(readFileSync(outputMp4), bytes)
+})
+
+async function replaceVideo(
+  built: Extract<BuildOutcome, { ok: true }>,
+  denied: (change: Record<string, never>) => Promise<void>,
+) {
+  const outputMp4 = built.output.path
+  const bytes = readFileSync(outputMp4)
+  const substitute = Buffer.from(bytes)
+  substitute[substitute.length - 1] = substitute.at(-1)! ^ 1
+  writeFileSync(outputMp4, substitute)
+  built.proof.video.sha256 = sha256(substitute)
+  built.output.sha256 = sha256(substitute)
+  await denied({})
+  writeFileSync(outputMp4, bytes)
+  return bytes
+}
+
+async function replaceInputs(
+  input: { projectDir: string; outputMp4: string },
+  denied: (change: { outputMp4?: string }) => Promise<void>,
+) {
+  const { projectDir, outputMp4 } = input
+  const copy = join(projectDir, '..', 'copy.mp4')
+  const bytes = readFileSync(outputMp4)
+  writeFileSync(copy, bytes)
+  await denied({ outputMp4: copy })
+  unlinkSync(outputMp4)
+  symlinkSync(copy, outputMp4)
+  await denied({})
+  unlinkSync(outputMp4)
+  writeFileSync(outputMp4, bytes)
+  for (const name of [
+    'one-clip.svrun',
+    'one-clip.svml',
+    'recipes.svs',
+    'rounded.png',
+    'hypit.runtime.json',
+  ]) {
+    const path = join(projectDir, name)
+    const original = readFileSync(path)
+    writeFileSync(path, Buffer.concat([original, Buffer.from(' ')]))
+    await denied({})
+    writeFileSync(path, original)
+  }
+}
+
+test('IC-013 构建拒绝链接输入及向工程源目录写成片，保留旧文件', async (t) => {
+  const tmp = await tempDir(t)
+  const projectDir = copyProject(join(tmp, 'project'))
+  const file = join(projectDir, 'one-clip.svrun')
+  const out = join(tmp, 'old.mp4')
+  writeFileSync(out, 'old')
+  const image = join(projectDir, 'rounded.png')
+  const external = join(tmp, 'outside.png')
+  writeFileSync(external, readFileSync(image))
+  unlinkSync(image)
+  symlinkSync(external, image)
+  const attempt = await buildSvrRun(file, renderOptions(projectDir, out))
+  assert.ok(!attempt.ok)
+  assert.equal(attempt.diagnostic.code, 'SOURCE_PATH')
+  assert.equal(readFileSync(out, 'utf8'), 'old')
+  unlinkSync(image)
+  writeFileSync(image, readFileSync(external))
+  const invalid = await buildSvrRun(file, renderOptions(projectDir, join(projectDir, 'bad.mp4')))
+  assert.ok(!invalid.ok)
+  assert.equal(invalid.diagnostic.code, 'SOURCE_PATH')
 })

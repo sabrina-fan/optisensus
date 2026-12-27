@@ -45,12 +45,14 @@ after(async () => {
 
 function assertFixtureCounts(actualCounts: Record<string, number>) {
   const {
+    'business.hypit_build_runs': builds,
     'business.image_order_bindings': orders,
     'business.bundle_batches': batches,
     'business.bundle_entries': entries,
     'business.bundle_copies': copies,
     ...previous
   } = actualCounts
+  assert.equal(builds, 1)
   assert.equal(orders, 1)
   assert.deepEqual([batches, entries, copies], [1, 1, 1])
   assert.equal(
@@ -70,13 +72,15 @@ test('从空库迁移、重复迁移不产生重复数据并读回合成记录',
   const counts = {
     ...originalCounts,
     'business.ic_system_prompts': 1,
+    'business.hypit_build_runs': 1,
     'business.image_order_bindings': 1,
     'business.bundle_batches': 1,
     'business.bundle_entries': 1,
     'business.bundle_copies': 1,
   }
   assert.deepEqual(expectedTableCounts(batch), counts)
-  assert.equal(expectedTotal(batch), 168)
+  assert.equal(expectedTotal(batch) - counts['business.hypit_build_runs'], 168)
+  assert.equal(expectedTotal(batch), 169)
   assert.ok(existsSync(join(packageDirectory(), 'generated/auth/client.ts')))
   assert.ok(existsSync(join(packageDirectory(), 'generated/business/client.ts')))
   const beforeSummary = await summarizeSpace(container.adminUrl, database)

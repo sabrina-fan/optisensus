@@ -11,6 +11,7 @@ export type AssistantRoute = {
 export type AssistantHttpScope = AssistantScope & { workbench: 'ic'; role: string; canWrite: boolean }
 
 const assistantFailureByCode: Readonly<Record<string, { status: number; message: string }>> = {
+  ASSISTANT_MEDIA_UNAVAILABLE: { status: 503, message: '媒体许可、核价或运行依赖未就绪' },
   INVALID_ASSISTANT_INPUT: { status: 400, message: '请求参数不合法' },
   ASSISTANT_WORKBENCH_FORBIDDEN: { status: 403, message: '画布助手仅属于 IC 工作台' },
   ASSISTANT_GRANT_NOT_FOUND: { status: 404, message: '画布助手授权不存在或无权访问' },

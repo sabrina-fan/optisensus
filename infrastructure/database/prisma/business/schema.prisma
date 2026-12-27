@@ -3321,3 +3321,35 @@ model ImageOrderBinding {
   @@map("image_order_bindings")
   @@schema("business")
 }
+
+model HypitBuildRun {
+  id             String    @id
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  workbench      String
+  projectId      String    @map("project_id")
+  userId         String    @map("user_id")
+  canvasId       String    @map("canvas_id")
+  snapshotSha256 String    @map("snapshot_sha256")
+  snapshot       Json
+  state          String    @default("prepared")
+  revision       Int       @default(1)
+  attempt        Int       @default(0)
+  requestKey     String?   @map("request_key")
+  jobId          String?   @unique @map("job_id")
+  leaseToken     String?   @map("lease_token")
+  leaseUntil     DateTime? @map("lease_until")
+  proof          Json?
+  writeId        String?   @unique @map("write_id")
+  output         Json?
+  code           String?
+  expiresAt      DateTime  @map("expires_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, projectId, userId, requestKey], map: "hypit_runs_request")
+  @@index([workspaceId, ownerNamespace, projectId, userId, canvasId, createdAt], map: "hypit_runs_history")
+  @@index([state, leaseUntil, createdAt], map: "hypit_runs_queue")
+  @@map("hypit_build_runs")
+  @@schema("business")
+}

@@ -1,3 +1,11 @@
+import {
+  hypitPermission,
+  inspectName,
+  inspectDefinition,
+  permissionFor,
+  isHypitOutput,
+  outputPlan,
+} from './hypit-policy.js'
 import { videoProperties, videoQuestion } from './video-analysis-input.js'
 import {
   checkProperties,
@@ -112,7 +120,14 @@ export const mediaDefinitions = [
   ),
 ]
 export function isMediaTool(name: unknown): name is string {
-  return mediaDefinitions.some((tool) => tool.name === name)
+  return hypitPermission(name) || mediaDefinitions.some((tool) => tool.name === name)
+}
+export function mediaToolsFor(allowed: readonly string[]) {
+  return mediaDefinitions.flatMap((tool) => {
+    if (tool.name !== inspectName) return allowed.includes(tool.name) ? [tool] : []
+    const definition = inspectDefinition(tool, allowed)
+    return definition ? [definition] : []
+  })
 }
 function inspectArguments(args: Data) {
   if (args.action !== 'probe' && args.action !== 'boundaries') invalidMedia()
@@ -149,7 +164,10 @@ export function mediaProposal(
   context: Pick<AssistantToolContext, 'document' | 'allowedTools' | 'allowedNodeIds'>,
   call: AssistantToolCall,
 ) {
-  if (!context.allowedTools.has(call.name))
+  if (
+    hypitPermission(call.name) ||
+    !context.allowedTools.has(permissionFor(call.name, call.arguments.action))
+  )
     return assistantFail('ASSISTANT_TOOL_UNAUTHORIZED', '媒体工具未授权')
   const { name, arguments: args } = call
   const requireNode = (id: string, kinds: string[]) => {
@@ -162,8 +180,20 @@ export function mediaProposal(
     )
       deniedMedia()
   }
+  const output = isHypitOutput(name, args.action) ? outputPlan(args) : undefined
+  validateProposal(context, name, args, requireNode, output)
+  return receipt(call, output)
+}
+function validateProposal(
+  context: Pick<AssistantToolContext, 'document' | 'allowedTools' | 'allowedNodeIds'>,
+  name: string,
+  args: Record<string, unknown>,
+  requireNode: (id: string, kinds: string[]) => void,
+  output?: ReturnType<typeof outputPlan>,
+) {
   const kind = generationKind(name)
-  if (kind) generationSources(context, name, generationArgs(kind, args))
+  if (output) requireNode(output.nodeId, ['video'])
+  else if (kind) generationSources(context, name, generationArgs(kind, args))
   else if (name === 'hypit_build_svml') checkFiles(args)
   else if (name === 'popost_render') {
     renderScenes(args).forEach((scene) => {
@@ -177,10 +207,16 @@ export function mediaProposal(
     requireNode(identifier(args.referenceNodeId), ['video'])
   } else if (name === 'popost_get_project') requireNode(identifier(fields(args, ['nodeId']).nodeId), ['text'])
   else requireNode(validateArgs(name, args), ['video'])
+}
+function receipt(call: AssistantToolCall, output?: ReturnType<typeof outputPlan>) {
   return {
     callId: call.id,
     name: call.name,
     kind: 'write' as const,
-    result: { status: 'awaiting_confirmation', arguments: call.arguments },
+    result: {
+      status: 'awaiting_confirmation',
+      arguments: call.arguments,
+      ...(output ? { maxJobs: output.maxJobs, maxPages: output.maxPages } : {}),
+    },
   }
 }
