@@ -3,10 +3,27 @@ import { removeNodes, curve, kinds, portPoint, type Kind } from './board-model.t
 import type { Board } from './use-board.ts'
 import styles from './Board.module.css'
 
+function unlink(b: Board, id: string, port: string) {
+  const edges = b.current.edges.filter((e) => e.toNodeId !== id || e.toPortId !== port)
+  if (edges.length === b.current.edges.length) return
+  b.commit({ ...b.current, edges, selection: [id] })
+  b.report('已断开输入连线')
+}
 function Ports({ node, b }: { node: CanvasNode; b: Board }) {
   return node.ports.map((port) => {
     const point = portPoint(node, port.id)
     const input = port.direction === 'input'
+    // Grow the hit area inward on zoom-out so adjacent ports don't cover each other.
+    const target = Math.max(24, 24 / b.view.k)
+    const shift = ((input ? 1 : -1) * (target - 24)) / 2
+    const style = {
+      left: point.x - node.position.x + shift,
+      top: point.y - node.position.y,
+      width: target,
+      height: target,
+      '--port-shift': -shift + 'px',
+      '--port-scale': Math.max(1, 0.74 / b.view.k),
+    }
     const start = () =>
       b.setLink({ node: node.id, port: port.id, point: { x: point.x + 82, y: point.y + 28 } })
     return (
@@ -15,9 +32,9 @@ function Ports({ node, b }: { node: CanvasNode; b: Board }) {
         type="button"
         disabled={b.locked}
         className={styles.port}
-        style={{ left: point.x - node.position.x, top: point.y - node.position.y }}
+        style={style}
         aria-label={input ? '输入端口' : '输出端口'}
-        title={port.id}
+        title={input ? '连接输出端口，或点击断开输入' : '拖到输入端口连接'}
         data-owner={node.id}
         data-input={input ? port.id : undefined}
         data-output={input ? undefined : port.id}
@@ -28,6 +45,10 @@ function Ports({ node, b }: { node: CanvasNode; b: Board }) {
           }
         }}
         onClick={(e) => {
+          if (input && !b.link) {
+            unlink(b, node.id, port.id)
+            return
+          }
           if (e.detail === 0) {
             if (input) b.join(node.id, port.id)
             else start()

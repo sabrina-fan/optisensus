@@ -60,6 +60,16 @@ export function CreativeLinks({ state }: { state: CanvasWorkspaceController }) {
   )
 }
 
+const icons: Record<Kind, string> = {
+  text: 'T',
+  image: '▧',
+  video: '▶',
+  audio: '♫',
+  panorama: '◎',
+  director: '◈',
+  config: '✦',
+  group: '▤',
+}
 export function Creator({ b, point, close }: { b: Board; point?: Point | undefined; close: () => void }) {
   const input = useRef<HTMLInputElement>(null)
   return (
@@ -70,6 +80,8 @@ export function Creator({ b, point, close }: { b: Board; point?: Point | undefin
           <button
             disabled={b.locked}
             key={type}
+            data-kind={type}
+            data-icon={icons[type]}
             onClick={() => {
               b.add(type, point)
               close()
@@ -105,8 +117,12 @@ export function attach(b: Board, file?: File, point?: Point) {
     return b.report('图片仅支持 PNG、JPEG、GIF 或 WebP')
   if (!file.size || file.size > 512 * 1024)
     return b.report('画布内嵌素材须在 512 KB 内，大文件请通过素材库导入')
+  b.report('正在载入 ' + file.name)
   const reader = new FileReader()
   reader.onerror = () => b.report('读取失败，请重新选择素材')
-  reader.onload = () => b.add(type, point, { dataUrl: reader.result, mimeType: file.type }, file.name)
+  reader.onload = () => {
+    b.report('已添加 ' + file.name)
+    b.add(type, point, { dataUrl: reader.result, mimeType: file.type }, file.name)
+  }
   reader.readAsDataURL(file)
 }

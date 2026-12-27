@@ -81,7 +81,7 @@ export function useGestures(b: Board) {
   const [pan, setPan] = useState(false)
   const [box, showBox] = useState<Box | null>(null)
   const [preview, show] = useState<Preview | null>(null)
-  const [menu, setMenu] = useState<Point | null>(null)
+  const [menu, setMenu] = useState<(Point & { node?: string }) | null>(null)
   const cancel = () => {
     drag.current = null
     show(null)

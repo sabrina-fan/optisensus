@@ -1,3 +1,4 @@
+import { assistant, connections, portClearance } from './support/ui-004-connections.mts'
 import { lens, restoredLens } from './support/ui-004-optics.mts'
 import { readFile, writeFile } from 'node:fs/promises'
 import { canvasArchive } from '../../api/test/support/canvas-archive-fixture.mts'
@@ -77,9 +78,11 @@ test('UI-004 无归档新建、改名、复制、删除与重开', { timeout: 18
   await manage(page)
   await board(page)
   await exercises(page)
+  await connections(page, evidence)
   await gestures(page)
   await appearance(page)
-  await assistant(page)
+  await assistant(page, evidence)
+  await portClearance(page, evidence)
   await archive(page)
   await conflict(page)
   await page.close()
@@ -257,23 +260,10 @@ async function appearance(page: Page) {
   }
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: '适应', exact: true }).click()
-  await page.getByRole('button', { name: '保存画布', exact: true }).click()
+  await page.getByTestId('board').focus()
+  await page.keyboard.press('Control+s')
   await expect(page.getByTestId('canvas-action-status')).toHaveAttribute('data-state', 'success')
 }
-async function assistant(page: Page) {
-  await page.getByRole('button', { name: '创作工具', exact: true }).click()
-  for (const name of ['AI 图片创作', 'AI 视频创作', '图片工作流', '视频翻拍', 'Hypit 视频复刻'])
-    await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: '画布助手', exact: true }).click({ timeout: 4000 })
-  await expect(page.getByTestId('assistant-run-panel')).toBeVisible()
-  await page.getByRole('button', { name: '折叠画布助手' }).click()
-  await page.getByRole('button', { name: '展开画布助手' }).click()
-  await page.screenshot({ path: resolve(evidence, 'assistant.png') })
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: '画布助手', exact: true })).toBeFocused()
-}
-
 type AccessTest = {
   browser: import('@playwright/test').Browser
   services: Awaited<ReturnType<typeof startWebServices>>
