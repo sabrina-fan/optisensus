@@ -332,6 +332,7 @@ export async function dispatchTask(
   request: TaskRequest,
   now: Date,
 ): Promise<void> {
+  if (task.operation !== 'media.frame') return
   const attemptNumber = task.localAttempts + 1
   const current = await beginDispatch(runtime, task, request, attemptNumber, now)
   if (current === null) return
