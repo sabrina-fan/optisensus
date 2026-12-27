@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { TestContext } from 'node:test'
+import { sanitizedEnv } from '@optisensus/database'
 import { startRemakePlanHarness, type RemakePlanHarness } from './remake-plan-http-harness.mts'
 import { startMp003Simulator } from './mp-003-simulator.mts'
 import { startCombinedProxy } from './remake-http-proxy.mts'
@@ -64,14 +65,7 @@ async function startEdges(t: TestContext, h: RemakePlanHarness) {
     return h.platform.url
   })
   t.after(() => proxy.close())
-  const restart = () =>
-    h.restart({
-      TC_PLATFORM_BASE_URL: proxy.url,
-      OPTISENSUS_HYPIT_LICENSE: 'internal-synthetic',
-      OPTISENSUS_HYPIT_PRICE: 'internal-no-charge',
-      OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
-      OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
-    })
+  const restart = () => h.restart({ TC_PLATFORM_BASE_URL: proxy.url })
   await restart()
   return { sim, restart }
 }
@@ -114,6 +108,18 @@ async function sourceCanvas(t: TestContext, h: RemakePlanHarness) {
 }
 
 export async function startLive(t: TestContext) {
+  // 公共夹具在首次启动和每次重启时都会展开进程环境。仅本用例使用白名单，隔离宿主数据库和凭据。
+  t.mock.property(
+    process,
+    'env',
+    sanitizedEnv({
+      NODE_ENV: 'test',
+      OPTISENSUS_HYPIT_LICENSE: 'internal-synthetic',
+      OPTISENSUS_HYPIT_PRICE: 'internal-no-charge',
+      OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
+      OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
+    }),
+  )
   const h = await startRemakePlanHarness()
   t.after(() => h.close())
   const { restart, sim } = await startEdges(t, h)

@@ -72,11 +72,18 @@ async function recover(f: Live) {
   assert.equal(job.usageState, 'settled')
   assert.equal(sim.submissionsFor(job.idempotencyKey)[0]?.status, 'dropped')
   await f.restart()
+  const requests = sim.requests.length
+  for (const cookie of [member, viewer]) assert.equal((await submit(cookie)).status, 403)
+  assert.equal(sim.requests.length, requests)
   sim.failNextLookup('404')
   assert.equal((await submit()).status, 202)
   const done = await submit()
   assert.equal(done.status, 200, done.text)
-  assert.deepEqual((await submit()).body, done.body)
+  const completed = sim.requests.length
+  const replay = await submit()
+  assert.equal(replay.status, 200)
+  assert.deepEqual(replay.body, done.body)
+  assert.equal(sim.requests.length, completed)
   const lookups = sim.requests.filter((r) => r.path === '/v3/executions/lookup')
   assert.deepEqual(
     lookups.map((r) => [(r.body as { idempotencyKey: string }).idempotencyKey, r.status]),
@@ -126,6 +133,7 @@ test(
     await f.restart()
     const history = await f.post('/media/history', { grantId, profileKey, turnKey })
     assert.equal(history.status, 200)
+    assert.equal((history.body as { turnKey: string }).turnKey, jobId)
     assert.deepEqual(
       (history.body as { turns: { tool: { result: unknown } }[] }).turns.at(-1)?.tool.result,
       result,
@@ -178,6 +186,13 @@ async function verifyFile(f: Live, grantId: string, jobId: string) {
   assert.equal(revoke.status, 200)
   for (const path of ['/media/result', '/media/file']) assert.equal((await post(path, query)).status, 403)
   assert.equal((await post('/media/history', { turnKey, grantId, profileKey })).status, 403)
+  const replay = await post('/media/confirm', {
+    turnKey,
+    projectId: f.projectId,
+    expectedVersion: 1,
+    confirmedJobs: 1,
+  })
+  assert.equal(replay.status, 403)
   assert.equal(f.h.platform.readGrants.length, reads)
 }
 
