@@ -14,6 +14,8 @@ import { GalleryPanel } from '../gallery/GalleryPanel.tsx'
 import { PersonalAssetsPanel } from '../personal-assets/PersonalAssetsPanel.tsx'
 import { PromptPanel } from '../prompts/PromptPanel.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
+import { NewProject } from '../NewProject.tsx'
+import { workbenchNames } from '../project-links.ts'
 import { creationLinks, workspaceTools } from './project-links.ts'
 import styles from './project-links.module.css'
 
@@ -106,7 +108,7 @@ type ProjectLink = {
 }
 
 function projectLinks(workbench: string, projectId: string, query: string): ProjectLink[] {
-  const prefix = `/workbench/${workbench}/projects/${projectId}`
+  const prefix = `/workbench/${workbench}/projects/${encodeURIComponent(projectId)}`
   const href = (path: string): string => `${prefix}/${path}?workspaceId=${query}`
   const links: ProjectLink[] = []
   if (workbench === 'cy') {
@@ -119,7 +121,7 @@ function projectLinks(workbench: string, projectId: string, query: string): Proj
       },
       {
         className: 'detail-library-link',
-        href: href('frame-jobs'),
+        href: href('frame-jobs') + '&studio=1',
         testId: 'detail-frame-jobs-link',
         label: '取帧任务',
       },
@@ -221,7 +223,7 @@ function ProjectRows({ detail }: { detail: WorkbenchDetail }) {
         headingLevel={3}
         testId="detail-project-empty"
         title="该工作台暂无项目"
-        description="当前工作台命名空间内还没有项目。"
+        description="项目创建后会显示在这里。"
         className="detail-project-empty"
       />
     )
@@ -274,9 +276,9 @@ function DetailMeta({ detail }: { detail: WorkbenchDetail }) {
         </dd>
       </div>
       <div>
-        <dt>工作台标识</dt>
+        <dt>创作工具</dt>
         <dd>
-          <code data-testid="detail-workbench">{detail.workbench}</code>
+          <span data-testid="detail-workbench">{workbenchNames[detail.workbench]}</span>
         </dd>
       </div>
     </dl>
@@ -288,9 +290,10 @@ function DetailHeader({ detail }: { detail: WorkbenchDetail }) {
   return (
     <div className="head">
       <div>
-        <p className="eyebrow">WORKBENCH · 已开通工作台</p>
-        <h1 data-testid="detail-workbench-label">{detail.label}</h1>
-        <p className="lede">仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。</p>
+        <p className="eyebrow" data-testid="detail-workbench-label">
+          {detail.label}
+        </p>
+        <h1>{workbenchNames[detail.workbench]}</h1>
       </div>
       <div className="detail-header-actions">
         <a
@@ -343,8 +346,14 @@ function WorkbenchDetailView({
           <div className="section-head">
             <div>
               <h2>所属项目</h2>
-              <p className="lede">按工作空间与不透明工作台命名空间归属校验。</p>
             </div>
+            {detail.canWrite && (
+              <NewProject
+                workspaceId={detail.workspace.id}
+                workspaceName={detail.workspace.name}
+                workbench={detail.workbench}
+              />
+            )}
             <span className="count-badge" data-testid="detail-project-count">
               {detail.projects.length} 个项目
             </span>
