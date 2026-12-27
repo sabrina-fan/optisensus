@@ -101,8 +101,15 @@ export async function saveEditorDraft(
   return parseEditorState(payload)
 }
 
-export async function createEditorPauseTrimAnalysis(base: string): Promise<EditorPauseTrimAnalysisView> {
-  const payload = await requestObject(`${base}/pause-trim/analyses`, postJson({}), '停顿分析失败')
+export async function createEditorPauseTrimAnalysis(
+  base: string,
+  redoOf?: string,
+): Promise<EditorPauseTrimAnalysisView> {
+  const payload = await requestObject(
+    `${base}/pause-trim/analyses`,
+    postJson(redoOf ? { redoOf } : {}),
+    '停顿分析失败',
+  )
   return parsePauseTrimAnalysis(payload)
 }
 

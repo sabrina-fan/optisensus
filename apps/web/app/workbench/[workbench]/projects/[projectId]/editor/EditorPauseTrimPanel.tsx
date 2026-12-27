@@ -21,7 +21,9 @@ function PauseStatus({
 }) {
   const state = pause.error ? 'error' : pause.loading ? 'loading' : pause.draft.enabled ? 'ready' : 'off'
   const label = pause.error
-    ? '分析失败，停顿剪辑保持关闭'
+    ? pause.analysis
+      ? '重新分析失败，已保留原分析'
+      : '分析失败，停顿剪辑保持关闭'
     : pause.loading
       ? '正在分析静音与人声证据…'
       : pause.draft.enabled
@@ -255,6 +257,22 @@ export function EditorPauseTrimPanel({
         </p>
       </div>
       <PauseStatus pause={pause} canWrite={canWrite} busy={busy} />
+      {canWrite && pause.draft.enabled && pause.analysis && !pause.loading ? (
+        <button
+          type="button"
+          className="os-button os-button--secondary"
+          data-testid="editor-pause-redo"
+          disabled={busy}
+          onClick={() => {
+            const previous = pause.analysis?.analysisId
+            if (previous && window.confirm('重新分析可能产生费用，成功后会清除当前剪辑点勾选。继续吗？')) {
+              void pause.toggle(true, previous)
+            }
+          }}
+        >
+          重新分析停顿
+        </button>
+      ) : null}
       {pause.error ? (
         <div className={styles.deliveryError} role="alert" data-testid="editor-pause-error">
           {pause.error}

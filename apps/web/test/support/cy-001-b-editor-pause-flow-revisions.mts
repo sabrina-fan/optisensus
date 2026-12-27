@@ -247,7 +247,31 @@ export async function verifyUncertainReviewRevisionFour(
   await expect(page.getByTestId('editor-pause-status')).toHaveAttribute('data-state', 'ready', {
     timeout: 15000,
   })
+  await expect(page.getByTestId('editor-pause-cut')).toHaveAttribute('data-id', 'ptc_1_1700_3800')
+  const orders = () =>
+    services.modelsSimulator.requests.filter((r) => r.method === 'POST' && r.path === '/v1/speech/analyses')
+  assert.equal(orders().length, 1)
+  const previous = await page.getByTestId('editor-pause-status').textContent()
+  page.once('dialog', (dialog) => void dialog.dismiss())
+  await page.getByTestId('editor-pause-redo').click()
+  assert.equal(orders().length, 1)
+  assert.equal(await page.getByTestId('editor-pause-status').textContent(), previous)
+  await page.route('**/pause-trim/analyses', (route) => route.fulfill({ status: 502, json: {} }), {
+    times: 1,
+  })
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.getByTestId('editor-pause-redo').click()
+  await expect(page.getByTestId('editor-pause-status')).toContainText('重新分析失败，已保留原分析')
+  await expect(page.getByTestId('editor-pause-cut')).toHaveAttribute('data-id', 'ptc_1_1700_3800')
+  assert.equal(orders().length, 1)
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.getByTestId('editor-pause-redo').click()
+  await expect(page.getByTestId('editor-pause-status')).toHaveAttribute('data-state', 'ready', {
+    timeout: 15000,
+  })
   await verifyUncertainAnalysis(page)
+  assert.equal(orders().length, 2)
+  assert.notEqual(await page.getByTestId('editor-pause-status').textContent(), previous)
   await page.getByTestId('editor-save').click()
   await expect(page.getByTestId('editor-current-revision')).toHaveAttribute('data-revision', '4', {
     timeout: 15000,

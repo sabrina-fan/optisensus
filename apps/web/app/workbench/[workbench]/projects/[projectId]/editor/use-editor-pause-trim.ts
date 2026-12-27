@@ -68,7 +68,7 @@ function usePauseAnalysisSync(
 function usePauseToggle(base: string, state: PauseState) {
   const { setDraft, setAnalysis, setLoading, setError, sequence } = state
   return useCallback(
-    async (enabled: boolean): Promise<void> => {
+    async (enabled: boolean, redoOf?: string): Promise<void> => {
       if (!enabled) {
         sequence.current += 1
         setAnalysis(null)
@@ -78,24 +78,30 @@ function usePauseToggle(base: string, state: PauseState) {
         return
       }
       const request = ++sequence.current
-      setAnalysis(null)
       setError(null)
       setLoading(true)
-      setDraft({ enabled: true, confirmedCutPointIds: [], touched: true })
+      if (!redoOf) {
+        setAnalysis(null)
+        setDraft({ enabled: true, confirmedCutPointIds: [], touched: true })
+      }
       try {
-        const created = await createEditorPauseTrimAnalysis(base)
+        const created = await createEditorPauseTrimAnalysis(base, redoOf)
         if (sequence.current !== request) return
         setAnalysis(created)
         setDraft((current) =>
           current.enabled
-            ? { ...current, analysisId: created.analysisId, confirmedCutPointIds: [] }
+            ? { ...current, analysisId: created.analysisId, confirmedCutPointIds: [], touched: true }
             : current,
         )
         setLoading(false)
       } catch (cause) {
         if (sequence.current !== request) return
-        setError(errorMessageOf(cause, '停顿分析失败，未开启停顿剪辑。'))
         setLoading(false)
+        if (redoOf) {
+          setError(errorMessageOf(cause, '重新分析失败，已保留原分析。'))
+          return
+        }
+        setError(errorMessageOf(cause, '停顿分析失败，未开启停顿剪辑。'))
         setDraft((current) => ({
           enabled: false,
           confirmedCutPointIds: [],
