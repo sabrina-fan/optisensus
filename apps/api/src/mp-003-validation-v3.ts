@@ -4,6 +4,7 @@ import {
   intInRange,
   isRecord,
   nonEmpty,
+  trimInterval,
   validContext,
   validReadGrantSource,
   validReadGrantTarget,
@@ -220,8 +221,7 @@ function checkV3ConcatOutput(output: Row, errors: string[]): void {
 function checkTrimOutput(output: Row, errors: string[]): void {
   if (!hasExactKeys(output, ['format', 'startMs', 'endMs'])) errors.push('unknown_output_field')
   if (output.format !== 'mp4' && output.format !== 'wav') errors.push('unsupported_output_format')
-  if (!intInRange(output.startMs, 0) || !intInRange(output.endMs, 500) || output.endMs - output.startMs < 500)
-    errors.push('invalid_trim_interval')
+  if (!trimInterval(output.startMs, output.endMs)) errors.push('invalid_trim_interval')
 }
 
 function checkV3Output(operation: MediaV3Operation | undefined, output: unknown, errors: string[]): void {

@@ -133,6 +133,22 @@ test('IC-003 同意图竞争只受理预留一次，异用户、改参、改源�
   assert.equal(await store.findTask(scope, input.taskId), null)
 })
 
+test('IC-003 音视频不足 500 毫秒时不建任务、不预留，恰好 500 毫秒仍可受理', async (t) => {
+  const { store, scope, input, price, canvasDeriveDigest } = await fixture(t)
+  await price()
+  const submit = (operation: string, endMs: number) => {
+    const next = { ...input, requestJson: { ...input.requestJson, operation, endMs } }
+    return store.createCanvasDerive({ ...next, digest: canvasDeriveDigest(next) })
+  }
+  for (const operation of ['audio-trim', 'video-trim']) {
+    await assert.rejects(async () => submit(operation, 999), { code: 'INVALID_INPUT' })
+    assert.equal(await store.findIntent(scope, 'canvas.derive', input.intentKey), null)
+    assert.deepEqual(await store.listReservations(input.taskId), [])
+  }
+  await submit('audio-trim', 1000)
+  assert.equal((await store.listReservations(input.taskId)).length, 1)
+})
+
 test('IC-003 原单重连，未知保留，旧租约失效，缺少明细隔离，串单拒绝，竞争补结一次', async (t) => {
   const { store, open, input, scope, price, claimCanvasDerive } = await fixture(t)
   await price()

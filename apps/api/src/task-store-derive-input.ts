@@ -1,5 +1,6 @@
 import { isIdentifier } from './access-policy.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
+import { trimInterval } from './mp-003-validation-common.js'
 import { TaskError } from './task-policy.js'
 import type { TaskRecord, TaskScope } from './task-records.js'
 
@@ -25,18 +26,15 @@ function invalid(): never {
   throw new TaskError('INVALID_INPUT', '画布派生请求或来源不合法')
 }
 
-function milliseconds(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-
 function checkedRequest(request: Request) {
   const { expectedVersion, sourceNodeId, operation, startMs, endMs } = request
   if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1 || !isIdentifier(sourceNodeId)) invalid()
   const core = { expectedVersion, sourceNodeId, operation }
   if (operation === 'audio-extract') return core
   if (operation !== 'audio-trim' && operation !== 'video-trim') invalid()
-  if (!milliseconds(startMs) || !milliseconds(endMs) || endMs <= startMs) invalid()
-  return { ...core, startMs, endMs }
+  const interval = trimInterval(startMs, endMs)
+  if (!interval) invalid()
+  return { ...core, ...interval }
 }
 
 export function canvasDeriveDigest({ scope, userId, requestJson }: Identity): string {

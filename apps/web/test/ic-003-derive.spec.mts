@@ -53,6 +53,8 @@ test('IC-003 同源派生仅转发合法 POST 与当前会话到指定空间画�
         { sourceNodeId: 'https://example.invalid/file' },
         { startMs: 1.2 },
         { endMs: 500 },
+        { endMs: 999 },
+        { operation: 'audio-trim', startMs: 0, endMs: 499 },
         { expectedVersion: 0 },
       ])
         expect((await send({ ...input, ...bad })).status).toBe(400)

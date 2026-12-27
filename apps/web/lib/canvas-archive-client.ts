@@ -351,7 +351,7 @@ function validInterval(start: unknown, end: unknown) {
     Number.isSafeInteger(start) &&
     Number.isSafeInteger(end) &&
     start >= 0 &&
-    end > start
+    end - start >= 500
   )
 }
 
