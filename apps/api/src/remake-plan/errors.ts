@@ -13,6 +13,7 @@ export type RemakePlanErrorCode =
   | 'REMAKE_PLAN_ANALYSIS_PENDING'
   | 'REMAKE_PLAN_ANALYSIS_CONFLICT'
   | 'REMAKE_DEPTH_REQUIRED'
+  | 'REMAKE_DEPTH_NO_TRACK'
   | 'REMAKE_DEPTH_MISMATCH'
   | 'REMAKE_SHOT_NOT_FOUND'
   | 'REMAKE_SOURCE_UNAVAILABLE'
@@ -54,6 +55,7 @@ export const REMAKE_PLAN_FAILURES: Readonly<
   REMAKE_PLAN_RUN_NOT_READY: { status: 409, message: '请先完成成功的预览或导出结果' },
   REMAKE_PLAN_ANALYSIS_PENDING: { status: 503, message: '分析受理结果待确认，请按原请求继续查询' },
   REMAKE_PLAN_ANALYSIS_CONFLICT: { status: 409, message: '当前分析任务已变更，请刷新' },
+  REMAKE_DEPTH_NO_TRACK: { status: 422, message: '没有可用于当前分镜的前景轨迹，无法执行深度复刻' },
   REMAKE_DEPTH_REQUIRED: { status: 422, message: '已要求深度辅助，但缺少有效深度结果' },
   REMAKE_DEPTH_MISMATCH: { status: 422, message: '深度任务与参考片或帧数不匹配' },
   REMAKE_SHOT_NOT_FOUND: { status: 404, message: '指定镜头不存在' },

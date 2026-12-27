@@ -331,6 +331,14 @@ test('转场帧数按相邻较短镜头钳制，深度轨迹按帧匹配且不�
     trajectory,
   )
   assert.equal(sparse[1]!.mediaKeys, null)
+  const manual = [makeShot(0, { camera: 'fixed' }), makeShot(1, { camera: 'follow', amount: 0 })]
+  assert.throws(() => applyDepthToShots(manual, 60, trajectory, true), { code: 'REMAKE_DEPTH_NO_TRACK' })
+  assert.ok(applyDepthToShots(manual, 60, trajectory).every((shot) => shot.mediaKeys === null))
+  const both = [makeShot(0, { camera: 'follow' }), makeShot(1, { camera: 'follow' })]
+  assert.throws(() => applyDepthToShots(both, 60, { ...trajectory, keys: [] }, true), {
+    code: 'REMAKE_DEPTH_NO_TRACK',
+  })
+  assert.deepEqual(applyDepthToShots(both, 60, trajectory, true), sparse)
 })
 
 test('严格输入校验拒绝宿主路径、身份篡改、非法转场与越界参数', () => {
@@ -349,4 +357,52 @@ test('严格输入校验拒绝宿主路径、身份篡改、非法转场与越�
     cuts: [30, 60],
   })
   assert.deepEqual(ok.cuts, [30, 60])
+})
+
+test('IC-015 显式深度分析恢复时不可用旧快照伪造已应用或继续送语音任务', async () => {
+  const { RemakePlanAnalysisService } = (await import(
+    new URL('../dist/remake-plan/analysis.service.js', import.meta.url).href
+  )) as {
+    RemakePlanAnalysisService: new (platform: object) => {
+      analyzeReference(input: unknown): Promise<{ analysis: { depthApplied: boolean } }>
+    }
+  }
+  let submitted = 0
+  const service = new RemakePlanAnalysisService({
+    submitSpeechAnalysis() {
+      submitted++
+      return { analysisId: 'unexpected', status: 'pending' }
+    },
+  })
+  const result = (requireDepth: boolean, applied: boolean) =>
+    service.analyzeReference({
+      requireDepth,
+      depthJobId: 'depth_1',
+      speechProfileKey: 'voice',
+      reference: { sourceVersionId: 'v-1', sha256: 'a'.repeat(64), byteSize: 1234 },
+      work: {
+        save: () => Promise.resolve(),
+        state: {
+          prepared: {
+            analyzed: {
+              width: 320,
+              height: 240,
+              frames: 30,
+              hasAudio: requireDepth,
+              silent: [],
+              waveform: [],
+            },
+            shots: [makeShot(0, { camera: 'fixed', mediaKeys: null })],
+            depth: { jobId: 'depth_1', trackedFrames: 0, cameraCompensated: true, applied },
+            ocrEnabled: false,
+            notes: [],
+          },
+        },
+      },
+    })
+  for (const applied of [true, false]) {
+    await assert.rejects(result(true, applied), { code: 'REMAKE_DEPTH_NO_TRACK' })
+  }
+  assert.equal(submitted, 0)
+  assert.equal((await result(false, false)).analysis.depthApplied, false)
 })

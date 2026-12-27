@@ -10,7 +10,7 @@ import { cleanupSandboxScratch, createSandboxScratch } from '../render/scratch.t
 import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import type { ProbeResultV3 } from '../mp-003-contract.js'
 import type { RemakeReferenceRecord } from '../remake-store.js'
-import { applyDepthToShots } from './controls.ts'
+import { applyDepthToShots, hasAppliedDepth, requireAppliedDepth } from './controls.ts'
 import { RemakePlanError } from './errors.ts'
 import {
   analyzeNormalizedVideo,
@@ -253,8 +253,8 @@ export class RemakePlanAnalysisService {
     if (loaded.frameCount !== input.frames) {
       throw new RemakePlanError('REMAKE_DEPTH_MISMATCH', '深度任务帧数与参考片不一致')
     }
-    const updated = applyDepthToShots(input.shots, input.frames, loaded.trajectory)
-    const applied = updated.some((shot) => shot.mediaKeys !== null)
+    const updated = applyDepthToShots(input.shots, input.frames, loaded.trajectory, input.requireDepth)
+    const applied = hasAppliedDepth(updated)
     return {
       shots: updated,
       depth: {
@@ -341,6 +341,9 @@ export class RemakePlanAnalysisService {
   async analyzeReference(input: AnalysisInput): Promise<ReferenceAnalysisResult> {
     // 旧受理记录没有分镜快照。也要先查原单并保存编号，再补算分镜。
     const state = input.work?.state
+    if (input.requireDepth && state?.prepared) {
+      requireAppliedDepth(state.prepared.shots, state.prepared.depth?.applied === true)
+    }
     const recovered = state?.speechKey ? await this.runOptionalSpeech(input) : undefined
     const prepared = state?.prepared ?? (await this.prepare(input))
     const speechOut = recovered ?? (await this.runOptionalSpeech(input, prepared))
