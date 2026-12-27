@@ -20,8 +20,7 @@ body {
   color: var(--os-color-text);
   background:
     radial-gradient(circle at 12% 8%, var(--os-glow-a), transparent 38%),
-    radial-gradient(circle at 88% 92%, var(--os-glow-b), transparent 42%),
-    var(--os-color-bg);
+    radial-gradient(circle at 88% 92%, var(--os-glow-b), transparent 42%), var(--os-color-bg);
   min-height: 100vh;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -406,10 +405,10 @@ dd {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 0.14s ease,
-    border-color 0.14s ease,
-    color 0.14s ease,
-    transform 0.14s ease;
+    background var(--os-motion-fast) var(--os-ease),
+    border-color var(--os-motion-fast) var(--os-ease),
+    color var(--os-motion-fast) var(--os-ease),
+    transform var(--os-motion-fast) var(--os-ease);
 }
 
 .os-button:disabled {
@@ -842,7 +841,7 @@ dd {
     box-shadow: var(--os-shadow-card);
     visibility: hidden;
     transform: translateX(-105%);
-    transition: transform 0.18s ease;
+    transition: transform var(--os-motion-normal) var(--os-ease);
   }
 
   .os-sidebar[data-open='true'] {
@@ -971,6 +970,86 @@ dd {
   }
 
   .os-button:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+.os-panel {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
+}
+
+.os-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px;
+  font-size: 14px;
+}
+
+.os-panel > header strong {
+  margin-inline-start: 10px;
+  overflow-wrap: anywhere;
+}
+
+.os-panel > header button {
+  font-size: 22px;
+  padding: 0;
+  width: 36px;
+  flex: none;
+}
+
+.os-panel-content {
+  padding: 12px;
+  overflow: auto;
+}
+
+.os-panel-grip {
+  position: absolute;
+  inset: 4px 0 4px auto;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.os-panel[data-side='right'] > .os-panel-grip {
+  left: 0;
+  right: auto;
+}
+
+.os-panel-grip::before {
+  content: '';
+  position: absolute;
+  inset: 25% 5px;
+  border-radius: 4px;
+  background: var(--os-color-border-strong);
+  transition: background var(--os-motion-fast) var(--os-ease);
+}
+
+.os-panel-grip:is(:hover, :focus-visible, :active)::before {
+  background: var(--os-color-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .os-button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --os-motion-fast: 0ms;
+    --os-motion-normal: 0ms;
+  }
+  .os-button:not(:disabled):hover {
     transform: none;
   }
 }
