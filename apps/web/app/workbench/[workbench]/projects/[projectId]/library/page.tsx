@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib/api-base.ts'
+import { frameJobsBasePath } from '../../../../../../lib/frame-jobs-model.ts'
 import { libraryBasePath } from '../../../../../../lib/library-client.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
@@ -201,7 +202,13 @@ function LibraryPageView({
         </div>
         <LibraryPageMeta detail={detail} project={project} />
         <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="library" />
-        <LibraryWorkspace base={base} canWrite={project.canWrite} initialBookId={initialBookId} />
+        <LibraryWorkspace
+          key={base}
+          frameBase={frameJobsBasePath(detail.workspace.id, project.id)}
+          base={base}
+          canWrite={project.canWrite}
+          initialBookId={initialBookId}
+        />
       </section>
     </WorkbenchShell>
   )

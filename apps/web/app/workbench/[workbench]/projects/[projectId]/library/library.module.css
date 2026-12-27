@@ -292,6 +292,7 @@
 }
 
 .itemMain {
+  overflow-wrap: anywhere;
   display: grid;
   gap: 5px;
   min-width: 0;
