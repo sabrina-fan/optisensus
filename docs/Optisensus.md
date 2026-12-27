@@ -230,7 +230,7 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 |---|---|---|
 | 应用与语言 | Next.js 16、React 19、TypeScript、Node.js LTS | 前后端业务代码继续使用 TypeScript。生产环境固定验证过的 Node.js 和包管理器版本 |
 | 类型检查 | TypeScript 7（TS7）的 `tsc --noEmit` | Optisensus 和中台新增公共能力使用 TS7 严格检查。构建、声明生成与运行分别验证，见第 14 章 |
-| 界面 | Next.js 16、React 19、Ant Design 6、Tailwind CSS 4、Lucide、Motion | 共享组件与响应式壳层放在 `packages/ui`，用 CSS 变量统一浅色/深色令牌、颜色、间距、字号和状态反馈。按需引入组件、图标和动画，不叠加第二套样式或主题来源 |
+| 界面 | Next.js 16、React 19、`packages/ui`、CSS 变量 | 正式 Web 复用共享组件与响应式壳层。主题、间距、字号和状态反馈统一维护。按确认稿选用 CSS Modules、Base UI、Lucide 和 Motion，避免多套组件库和主题来源。 |
 | 客户端数据 | Zustand、TanStack Query、React Hook Form、Zod | 本地编辑状态、远端缓存、表单和运行时校验各有归属 |
 | 编辑体验 | 自研/MIT 许可画布引擎、Remotion Player、MediaBunny | 洁净室实现避免 AGPL 传染；画布按需加载，预览用代理媒体，大文件元数据浏览器先读 |
 | 业务后端 | NestJS、Fastify、REST、OpenAPI | 模块化单体发布接口并生成 SDK。Next.js 路由只承担页面与必要 BFF 代理 |
@@ -317,7 +317,7 @@ tc-agent-runtime/     平台工作区
 
 ### 跨工作台 UI 基础与页面归属
 
-公共 UI 基础由 [UI-001](../.scratch/delivery/issues/UI-001.md) 唯一维护，安排在开发顺序第 5 批，前置 BASE-004。它落在 `packages/ui` 与 `apps/web` 壳层，沿用 Next.js 16、React 19、Ant Design 6、Tailwind CSS 4、Lucide 和 Motion，并用 CSS 变量统一主题令牌。范围包括浅色与深色主题、响应式壳层、按 BASE-004 权限生成的导航、通用页面状态、键盘与无障碍和 Playwright 视觉回归。三个工作台传入配置和业务内容，不按工作台名称写公共组件分支。
+公共 UI 基础由 [UI-001](../.scratch/delivery/issues/UI-001.md) 唯一维护，安排在开发顺序第 5 批，前置 BASE-004。它落在 `packages/ui` 与 `apps/web` 壳层，用 CSS 变量统一主题令牌。范围包括浅色与深色主题、响应式壳层、按 BASE-004 权限生成的导航、通用页面状态、键盘与无障碍和 Playwright 视觉回归。三个工作台传入配置和业务内容，不按工作台名称写公共组件分支。
 
 UI-001 只使用截至 BASE-004 已存在的真实页面和状态建立基础壳层与视觉基线，包括登录、首次改密、工作区总览、工作台详情、空状态、错误、无权限，以及既有服务检查页的就绪、不可用和重试恢复状态；离线恢复和任务进行中作为公共状态组件验收。它不制造 IC、CY、JM 占位业务页。三个工作台的真实业务代表页在各页面工单落地时接入公共 UI 并补充视觉回归，最后由 QA-FINAL 收齐，不把壳层测试当作业务验收。原型 HTML 只作视觉和交互参考，生产实现前核对确认稿与架构评审结论。共享 UI 包不得导入工作台内部实现、数据库、凭据或文件系统。
 
@@ -640,7 +640,7 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 ### 原版、HTML 原型与正式系统三方对照
 
-用[三方对照表](baseline/three-way-parity.md)按固定功能编号和用户动作追踪 49 项工作台功能。原版确定功能与操作习惯，确认稿确定视觉与交互目标。正式系统分别提交真实页面和业务结果。原型缺少的原版有效功能仍须补齐，原版未开放入口继续隐藏。
+用[三方对照表](baseline/three-way-parity.md)按固定功能编号和用户动作追踪 49 项工作台功能。原版确定功能与操作习惯。UI-002 在[独立预览](prototypes/README.md)中以 React、Vite 和严格 TS 7 制作交互稿，保留两份离线 HTML 作为参考。负责人确认的版本确定视觉与交互目标。预览依赖独立锁定，不进入正式构建。正式系统分别提交真实页面和业务结果。原型缺少的原版有效功能仍须补齐，原版未开放入口继续隐藏。
 
 | 变更 | 需要复验 | 可沿用的证据 |
 |---|---|---|

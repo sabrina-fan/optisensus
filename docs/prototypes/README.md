@@ -1,22 +1,30 @@
-# CY-007 取帧批注页 HTML 原型
+# Optisensus 原型与验收
 
-本目录保存 CY·Studio 取帧批注页的离线视觉与交互原型，供后续正式页面实现和评审参考。原型文件不参与生产构建，也不是可直接复制的业务代码。
+两份离线 HTML 保留原有操作依据。UI-002 在独立预览中重做视觉与动效，按[三方对照表](../baseline/three-way-parity.md)登记负责人确认的版本。原型仅供评审，不参与生产构建。
 
-## 文件
+## 离线参考
 
-- `cy-007.html`：合并版，采用浅色与深色双主题、缩放/拖动查看、展开预览和版本/批注交互，作为后续页面设计基线。
-- `cy-007-deepseek.html`：DeepSeek 方案留档，仅用于比较设计思路。
-- `cy-007-kimi.html`：Kimi 方案留档，仅用于比较设计思路。
+- [三工作台完整原型](optisensus.html) 用于核对功能、布局和操作路径。
+- [CY-007 取帧批注](cy-007.html) 保留独立的缩放、拖动、版本切换和逐帧批注交互，供专项核对。
 
-## 使用
-
-直接用浏览器打开 `docs/prototypes/cy-007.html`，不需要启动服务：
+两份 HTML 可直接用浏览器打开。在仓库根目录运行以下命令，回归测试只覆盖原有主原型的登记场景。
 
 ```bash
-open docs/prototypes/cy-007.html
+open docs/prototypes/optisensus.html
+node --test docs/prototypes/optisensus.test.mts
 ```
 
-支持以下内存交互：
+## UI-002 独立预览
+
+在仓库根目录启动 Claude Code，按阶段调用[项目设计技能](../../.claude/skills/optisensus-design/SKILL.md)。先执行 `/optisensus-design 画布首稿`，负责人确认后，同一命令依次使用参数 `CY`、`即梦`、`公共页面`、`全量复核`。设计指导见 [frontend-design](../../.claude/skills/frontend-design/SKILL.md)。
+
+[redesign](redesign/package.json) 独立安装并锁定依赖。React、Vite 和严格 TS 7 负责预览，CSS 变量与 CSS Modules 管理浅深主题及分类色。菜单等交互按需用 Base UI，图标用 Lucide，复杂动效用 Motion。复用正式项目的令牌命名。正式 Web 继续使用 Next.js 和 `packages/ui`，按确认稿独立接入所需依赖。
+
+从仓库根目录进入 `docs/prototypes/redesign` 后运行 `pnpm install --frozen-lockfile`。首次设计需创建 `index.html`、`src/` 和 `tests/`。仅有依赖和配置时没有可浏览页面。入口就绪后用 `pnpm dev` 预览，用 `pnpm build` 构建，再用 `pnpm preview` 在本机查看构建产物。按终端显示的本机地址打开，资源本地提供，禁止外联。双击打开仅适用于上面的离线参考。
+
+用 `pnpm test` 运行新预览的 Playwright 用例。按 [UI-001](../../.scratch/delivery/issues/UI-001.md) 的系统、视口和主题矩阵核对截图。另录正常动效、连续操作和反向打断，验证减少动态效果。记录 axe 结果并人工检查键盘、焦点与遮挡。按 [UI-002](../../.scratch/delivery/issues/UI-002.md) 交付可复现版本、路由、证据和待改项。预览通过不代表正式业务验收通过。
+
+## CY-007 专项交互
 
 - 明暗主题切换，并记住本机主题偏好。
 - 预览放大、缩小、恢复 100% 和放大后的拖动查看。
@@ -26,6 +34,6 @@ open docs/prototypes/cy-007.html
 
 批注只保存在页面内存中，刷新后清空。页面无外部网络请求、无第三方资源，也不包含任何真实账号、密钥或业务数据。
 
-## 已验证
+### 历史验证
 
 2026-12-26 在 Chromium 1440×900 下实际加载三份 HTML，验证合并版主题切换与刷新保持、缩放 50%～400%、放大后拖动、展开/`Esc`、版本切换、逐帧和批注提交。控制台错误 0，外部请求 0。

@@ -2,7 +2,7 @@
 
 中文简答。用当前工作树，保留他人改动。Shell 优先 RTK，原始输出用 `rtk proxy`，搜索用 `rg`。推送、部署、发 PR 或改共享文档前展示 diff 或命令。文档和技能不扩大授权。
 
-经授权派发剩余工单时，用本机 Codex，模型 `codex-ubuntu/codex/gpt-6.3-astra`，思考 Medium。每张工单只实现一次，同一范围只有一个写入方。已完成工单由 sunwentong MacBook 的 Grok Build（Grok 4.7，XHigh，完全访问）分范围查业务错误，复现后修复根因并交主线程复核、测试和本地提交。
+经授权派发剩余工单时，用本机 Codex，模型 `codex-ubuntu/codex/gpt-6.3-astra`，思考 Medium。每张工单只实现一次。已完成工单由 sunwentong MacBook 的 Grok Build（Grok 4.7，XHigh，完全访问）分范围查业务错误，复现后修复根因并交主线程复核、测试和本地提交。
 
 每条开发、测试或审查线程均可用 pstack。派发前核实目标机技能，首字符用小写 `/pstack ` 或目标机已安装的对应分项（如 `/pstack-principle-fix-root-causes `），其后写任务与范围。按风险选读相关技能全文，回报实际使用的技能、场景与验证结果。主线程核对投递及实际读取，缺失时明确记录，不改原始技能。
 
@@ -12,7 +12,7 @@ sunwentong MacBook 的 agy（Gemini Helium XHigh，完全访问，禁用 Plan）
 
 ## 开工
 
-- 先看[架构](docs/Optisensus.md)和[待办](docs/to-do-list.md)。功能任务注明 IC/CY/JM/SH/PL/MP 编号、场景与验收结果，工具维护免编号。CY-017～020 待定。
+- 先看[架构](docs/Optisensus.md)和[待办](docs/to-do-list.md)。功能任务注明 IC/CY/JM/SH/PL/MP 编号、场景与验收结果，工具维护免编号。CY-017～020 待定。UI 任务见[原型与验收](docs/prototypes/README.md)。
 - `references/` 只读，仅核对需求、交互与回归。洁净室实现，禁止复制、导入快照代码或在其中安装、格式化、构建、运行。
 - 工作台独立，通过约定接口共用能力。`platform/` 不反向导入工作台。两仓只用已核对版本的契约与 SDK，不互引源码。中台新服务与 SCRM 隔离。
 - 自动化仅用测试环境和合成样例。禁用私人素材、生产凭据和付费任务。浏览器测试拦截外联，真实外联或付费另行授权。

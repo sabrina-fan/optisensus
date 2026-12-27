@@ -12,7 +12,7 @@
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
 
-**开发进度**　113 张执行票中，100 张 `done`，4 张原包数据票、[MP-DEPTH](../.scratch/delivery/issues/MP-DEPTH.md)、[MP-VAD](../.scratch/delivery/issues/MP-VAD.md) 和 [QA-PARITY](../.scratch/delivery/issues/QA-PARITY.md) 共 7 张 `ready-for-agent`，ENG-COS、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 5 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎；QA-SHARED 的 macOS/Windows 无独显设备矩阵已在当前产品代码复验通过，仍等待 QA-JM 签收前置及真实接口条件。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
+**开发进度**　118 张执行票中，100 张 `done`，UI-002～006、4 张原包数据票、[MP-DEPTH](../.scratch/delivery/issues/MP-DEPTH.md)、[MP-VAD](../.scratch/delivery/issues/MP-VAD.md) 和 [QA-PARITY](../.scratch/delivery/issues/QA-PARITY.md) 共 12 张 `ready-for-agent`，ENG-COS、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 5 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎；QA-SHARED 的 macOS/Windows 无独显设备矩阵已在当前产品代码复验通过，仍等待 QA-JM 签收前置及真实接口条件。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
 
 **原包数据决定**　以三份原始安装包为本次导入范围，教程跟练包另列。先由 [DATA-001](../.scratch/delivery/issues/DATA-001.md) 核定归属，再并行处理[无限画布](../.scratch/delivery/issues/IC-DATA.md)、[CY·Studio](../.scratch/delivery/issues/CY-DATA.md)、[即梦](../.scratch/delivery/issues/JM-DATA.md)，由 QA-FINAL 签收。随包业务信息默认供所有已开通对应工作台的员工使用，包括工程、文案、模板和成片。仅明确的个人素材归原使用者，混合工程先去除私人内容，存疑或缺授权的部分暂不发布。新建个人副本和后续作品权限不变。复用已有历史工程导入和模板版本能力。
 
@@ -74,10 +74,12 @@
 
 **三方对照**　按[49 项功能表](baseline/three-way-parity.md)记录原版、HTML 确认稿和正式系统证据。功能与视觉各自判定，允许在视觉改版期间先验功能。纯样式变更复核受影响的显示与操作可达性，行为变化重验相关路径。IC-015 深度复刻和 IC-016 按原版 30 fps、最多 5400 帧验收。
 
+**界面升级决定**　保留原版布局、操作习惯和已确认功能，重做视觉与动效。[UI-002](../.scratch/delivery/issues/UI-002.md) 按[原型流程](prototypes/README.md)先交无限画布，确认方向后补 CY、即梦和公共页面。确认稿齐备且各票前置满足后，并行推进 [UI-003 首页](../.scratch/delivery/issues/UI-003.md)、[UI-004 无限画布](../.scratch/delivery/issues/UI-004.md)、[UI-005 CY·Studio](../.scratch/delivery/issues/UI-005.md)、[UI-006 即梦](../.scratch/delivery/issues/UI-006.md)。复用既有业务能力，由 QA-FINAL 分台核对原版与实页。
+
 公共 UI 基础只维护一套，业务页面仍归各工作台工单。执行票见 [UI-001](../.scratch/delivery/issues/UI-001.md)，位于开发顺序第 5 批，前置 BASE-004；架构归属见[第 9 章](Optisensus.html#s09)。
 
 - [ ] 【平台新增】**UI 基础** · UI-001　以截至 BASE-004 已存在的真实页面和状态（登录、首次改密、工作区总览、工作台详情、空、错误、无权限及服务检查重试恢复）为基础，在 `packages/ui` 与 Web 壳层沉淀设计令牌、浅色与深色主题、响应式布局、按权限显示的导航、通用状态、键盘与屏幕阅读器支持。离线恢复和任务进行中先以公共状态组件验收；三个工作台只传配置与业务内容，不复制同一套组件。
-- [ ] 【平台新增】UI-001 不制造 IC、CY、JM 占位业务页，也不新增重复页面票。三个工作台的真实业务代表页在各自页面工单落地时接入公共 UI 和导航并补视觉回归，最终由 QA-FINAL 收齐。原型 HTML 只作对照，生产实现前核对定稿与架构评审建议。
+- [ ] 【平台新增】UI-001 不制造 IC、CY、JM 占位业务页，也不新增重复页面票。三个工作台的真实业务代表页在各自页面工单落地时接入公共 UI 和导航并补视觉回归，最终由 QA-FINAL 收齐。离线 HTML 与独立预览只作对照，生产实现前核对定稿与架构评审建议。
 - [ ] 【平台新增】在 Windows 和 macOS 的 Chromium 中核对 1440、768、390 三档视口与浅色、深色主题，先锁定 BASE-004 已有页面和公共状态基线，再随真实业务页补充；核对焦点顺序、可访问名称、无横向溢出和未授权直达拦截。
 - [ ] 【平台新增】共享 UI 包不得导入工作台内部实现、数据库、凭据或文件系统。公共组件变更触发公共调用方及后续三个工作台的真实代表页面回归，但不替代各工作台业务验收。
 
