@@ -114,7 +114,10 @@ export function useNarrationRecycle(options: NarrationRecycleOptions): Narration
     trashOpen,
     pending,
     recycleBusy,
-    toggleTrash: () => setTrashOpen((open) => !open),
+    toggleTrash: () => {
+      if (pending?.kind === 'purge' && !recycleBusy) setPending(null)
+      setTrashOpen((open) => !open)
+    },
     requestDelete: (task) => guardRequest(context, { kind: 'delete', task }, setPending),
     requestRestore: (entry) => guardRequest(context, { kind: 'restore', entry }, setPending),
     requestPurge: (entry) => guardRequest(context, { kind: 'purge', entry }, setPending),
