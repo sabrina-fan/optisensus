@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { mixAudio } from '../popost/video-encode.ts'
 import type { VoicePlan } from '../popost/voice-plan.ts'
 import { probeMedia, type MediaContext } from '../popost/media-run.ts'
-import { changeoverForShot } from './controls.ts'
+import { changeoverForShot, hasUsableDepthTrack } from './controls.ts'
 import { RemakePlanError } from './errors.ts'
 import { runAbortableFfmpeg, throwIfAborted } from './ffmpeg-abort.ts'
 import { buildTransitionGraph, motionFilterForShot } from './render-filters.ts'
@@ -18,13 +18,14 @@ async function encodeSingleShot(input: {
   outPath: string
   ctx: MediaContext
   signal?: AbortSignal
-}): Promise<void> {
+}): Promise<boolean> {
   const { shot, snapshot } = input
+  const useDepth = input.replacementPath !== null && hasUsableDepthTrack(shot)
   const motion = motionFilterForShot({
     shot,
     width: snapshot.width,
     height: snapshot.height,
-    media: input.replacementPath !== null,
+    media: useDepth,
   })
   const padTail = Math.max(0, input.outFrames - shot.frames)
   // tpad 只在输入结束后补帧。先裁到本镜帧数，重叠段才定格本镜尾帧，而不是下一段画面。
@@ -66,6 +67,7 @@ async function encodeSingleShot(input: {
       input.outPath,
     ],
   })
+  return useDepth
 }
 
 async function validateReplacementVideo(path: string, shot: RemakeShot, ctx: MediaContext): Promise<void> {
@@ -88,7 +90,8 @@ async function encodeAllSegments(input: {
   workDir: string
   ctx: MediaContext
   signal?: AbortSignal | undefined
-}): Promise<{ segmentPaths: string[]; segmentFrames: number[] }> {
+}): Promise<{ segmentPaths: string[]; segmentFrames: number[]; depthUsedShots: number[] }> {
+  const depthUsedShots: number[] = []
   const segmentPaths: string[] = []
   const segmentFrames: number[] = []
   for (let i = 0; i < input.snapshot.shots.length; i += 1) {
@@ -100,7 +103,7 @@ async function encodeAllSegments(input: {
     }
     const outFrames = shot.frames + (changeoverForShot(input.snapshot.shots, i + 1)?.frames ?? 0)
     const outPath = join(input.workDir, `shot-${i}.mp4`)
-    await encodeSingleShot({
+    const usedDepth = await encodeSingleShot({
       shot,
       outFrames,
       sourceVideoPath: input.sourceVideoPath,
@@ -110,10 +113,11 @@ async function encodeAllSegments(input: {
       ctx: input.ctx,
       ...(input.signal === undefined ? {} : { signal: input.signal }),
     })
+    if (usedDepth) depthUsedShots.push(shot.index + 1)
     segmentPaths.push(outPath)
     segmentFrames.push(outFrames)
   }
-  return { segmentPaths, segmentFrames }
+  return { segmentPaths, segmentFrames, depthUsedShots }
 }
 
 async function joinVideoSegments(input: {
@@ -325,7 +329,11 @@ export async function renderReplicaMovie(input: {
   workDir: string
   ctx: MediaContext
   signal?: AbortSignal
-}): Promise<{ moviePath: string; pages: { id: string; fileName: string; bytes: Buffer }[] }> {
+}): Promise<{
+  moviePath: string
+  pages: { id: string; fileName: string; bytes: Buffer }[]
+  depthUsedShots: number[]
+}> {
   const { snapshot, workDir, ctx, signal } = input
   const segments = await encodeAllSegments({
     snapshot,
@@ -362,5 +370,5 @@ export async function renderReplicaMovie(input: {
     args: muxMovieArgs(videoOnlyPath, audioPath, totalSec, moviePath),
   })
   const pages = await extractShotThumbnails({ shots: snapshot.shots, moviePath, workDir, ctx, signal })
-  return { moviePath, pages }
+  return { moviePath, pages, depthUsedShots: segments.depthUsedShots }
 }
