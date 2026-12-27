@@ -1,3 +1,4 @@
+import { videoProperties, videoQuestion } from './video-analysis-input.js'
 import {
   checkProperties,
   renderProperties,
@@ -27,6 +28,12 @@ function definition(
   }
 }
 export const mediaDefinitions = [
+  definition(
+    'analyze_video',
+    '按问题分析已授权视频画面。起止毫秒须成对，普通每秒采样，最多32秒，detailed 精细每半秒采样，最多16秒。长片请指定区间',
+    videoProperties,
+    ['nodeId', 'question'],
+  ),
   definition('popost_get_project', '读取已确认的画布工程节点的分镜、声音和素材状态', { nodeId }, ['nodeId']),
   definition(
     'popost_render',
@@ -80,6 +87,7 @@ function inspectRate({ rate, threshold }: Data) {
     invalidMedia()
 }
 function validateArgs(name: string, args: Data) {
+  if (name === 'analyze_video') return videoQuestion(args).nodeId
   if (name === 'hypit_media_inspect') {
     inspectArguments(args)
     return identifier(args.nodeId)

@@ -26,10 +26,15 @@ function GrantForm(props: {
   onCreate: () => void
 }) {
   const { nodes, selectedTools, selectedNodes, busy, canWrite } = props
+  const video = selectedTools.includes('analyze_video')
+  const ready =
+    !video ||
+    nodes.some((n) => n.type === 'video' && n.metadata.status === 'success' && selectedNodes.includes(n.id))
   return (
     <div data-testid="grant-form">
       <ToolPicker selectedTools={selectedTools} onToggleTool={props.onToggleTool} />
       <h3 className={styles.muted}>允许访问的节点</h3>
+      {video ? <p>请主动勾选已就绪的视频节点。问答时可指定起止时间和精细采样。</p> : null}
       <div className={styles.checkList} data-testid="grant-node-list">
         {nodes.length === 0 ? <span className={styles.muted}>当前画布无节点</span> : null}
         {nodes.map(({ id, title }) => (
@@ -49,7 +54,7 @@ function GrantForm(props: {
           type="button"
           className={styles.primaryButton}
           data-testid="grant-create"
-          disabled={busy || !canWrite || selectedTools.length === 0}
+          disabled={busy || !canWrite || !ready || selectedTools.length === 0}
           onClick={props.onCreate}
         >
           {busy ? '创建中…' : mediaGrant(selectedTools) ? '创建媒体授权' : '创建 MCP 授权'}
@@ -182,6 +187,7 @@ export function GrantPanel(props: Props) {
   const state = useGrantPanelState({
     workspaceId,
     canvasId,
+    version: canvas?.version,
     nodeIds,
     refreshKey,
     onGrantsChange,

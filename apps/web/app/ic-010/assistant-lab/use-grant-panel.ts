@@ -9,6 +9,7 @@ type GrantToken = { value: string; grantId: string }
 type GrantFormInput = {
   workspaceId: string
   canvasId: string
+  version: number | undefined
   nodeIds: readonly string[]
   selectedTools: readonly string[]
   selectedNodes: readonly string[]
@@ -59,13 +60,15 @@ function useGrantForm(canvasId: string, nodeIds: readonly string[]) {
     notice,
     setToken,
     setNotice,
-    toggleTool: (name: string) =>
+    toggleTool: (name: string) => {
+      if (name === 'analyze_video' && !selectedTools.includes(name)) setSelectedNodes([])
       setSelectedTools((previous) =>
         toggle(
           previous.filter((item) => !!mediaTool(item) === !!mediaTool(name)),
           name,
         ),
-      ),
+      )
+    },
     toggleNode: (id: string) => setSelectedNodes((previous) => toggle(previous, id)),
   }
 }
@@ -121,7 +124,13 @@ function useGrantCreate(input: GrantFormInput): () => void {
       (item) => item.name,
     )
     const allowedNodeIds = input.nodeIds.filter((id) => input.selectedNodes.includes(id))
-    const result = await createGrant(input.workspaceId, input.canvasId, { allowedTools, allowedNodeIds })
+    const result = await createGrant(input.workspaceId, input.canvasId, {
+      allowedTools,
+      allowedNodeIds,
+      ...(allowedTools.includes('analyze_video') && input.version !== undefined
+        ? { videoAnalysisVersion: input.version }
+        : {}),
+    })
     input.setBusy(false)
     if (!result.ok) {
       input.setNotice(errorNotice('授权', result.error.message, result.error.code))
@@ -160,6 +169,7 @@ function useGrantRevoke(input: GrantRevokeInput): (grant: AssistantGrant) => voi
 export function useGrantPanelState(input: {
   workspaceId: string
   canvasId: string
+  version: number | undefined
   nodeIds: readonly string[]
   refreshKey: number
   onGrantsChange: (grants: AssistantGrant[]) => void
@@ -177,6 +187,7 @@ export function useGrantPanelState(input: {
   const onCreate = useGrantCreate({
     workspaceId: input.workspaceId,
     canvasId: input.canvasId,
+    version: input.version,
     nodeIds: input.nodeIds,
     selectedTools: form.selectedTools,
     selectedNodes: form.selectedNodes,

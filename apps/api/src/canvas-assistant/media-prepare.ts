@@ -1,3 +1,4 @@
+import { prepareAnalysis } from './video-analysis.js'
 import { inspect } from './media-inspect.js'
 import { capture, analyze } from './media-project.js'
 import { transcribe, videoSource, type MediaRequest, type Source, type Outcome } from './media-action.js'
@@ -57,6 +58,7 @@ export async function prepareMedia(req: MediaRequest) {
 async function prepareVideo(req: MediaRequest) {
   const { name, options, args } = req
   const video = await videoSource(req)
+  if (name === 'analyze_video') return prepareAnalysis(req, video)
   if (name === 'popost_remake') {
     fields(options, ['analysisTurnKey'])
     const prior = await priorResult(req, options.analysisTurnKey, 'popost_analyze_reference')

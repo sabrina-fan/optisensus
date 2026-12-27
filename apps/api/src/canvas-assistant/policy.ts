@@ -17,7 +17,11 @@ type RecordValue = Record<string, unknown>
 
 export type AssistantParseResult<T> = { ok: true; value: T } | { ok: false; tampered: boolean }
 
-export type CreateGrantPayload = { allowedTools: string[]; allowedNodeIds: string[] }
+export type CreateGrantPayload = {
+  allowedTools: string[]
+  allowedNodeIds: string[]
+  videoAnalysisVersion?: number
+}
 export type RevokeGrantPayload = { expectedRevision?: number }
 export type { RunAssistantPayload } from './run-input.js'
 export type ChangeActionPayload = { expectedVersion?: number }
@@ -84,7 +88,7 @@ function uniqueStrings(value: unknown, max: number, check: (item: string) => boo
 }
 
 export function parseCreateGrantBody(body: unknown): AssistantParseResult<CreateGrantPayload> {
-  const parsed = exact(body, ['allowedTools', 'allowedNodeIds'], ['allowedTools'])
+  const parsed = exact(body, ['allowedTools', 'allowedNodeIds', 'videoAnalysisVersion'], ['allowedTools'])
   if (!parsed.ok) return parsed
   const allowedTools = uniqueStrings(
     parsed.value.allowedTools,
@@ -100,6 +104,25 @@ export function parseCreateGrantBody(body: unknown): AssistantParseResult<Create
   const rawNodes = Object.hasOwn(parsed.value, 'allowedNodeIds') ? parsed.value.allowedNodeIds : []
   const allowedNodeIds = uniqueStrings(rawNodes, maxContextNodes, identifier)
   if (!allowedNodeIds) return { ok: false, tampered: false }
+  return grantSelection(parsed.value, allowedTools, allowedNodeIds)
+}
+function grantSelection(
+  data: RecordValue,
+  allowedTools: string[],
+  allowedNodeIds: string[],
+): AssistantParseResult<CreateGrantPayload> {
+  const { videoAnalysisVersion } = data
+  if (allowedTools.includes('analyze_video')) {
+    if (
+      !allowedNodeIds.length ||
+      typeof videoAnalysisVersion !== 'number' ||
+      !Number.isSafeInteger(videoAnalysisVersion) ||
+      videoAnalysisVersion < 1
+    )
+      return { ok: false, tampered: false }
+    return { ok: true, value: { allowedTools, allowedNodeIds, videoAnalysisVersion } }
+  }
+  if (Object.hasOwn(data, 'videoAnalysisVersion')) return { ok: false, tampered: false }
   return { ok: true, value: { allowedTools, allowedNodeIds } }
 }
 

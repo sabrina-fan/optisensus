@@ -20,6 +20,7 @@ export function parseConfirmation(body: unknown) {
     'projectId',
     'expectedVersion',
     'profileKey',
+    'visionModel',
     'frameCount',
     'frameIntervalMs',
     'images',
@@ -30,7 +31,7 @@ export function parseConfirmation(body: unknown) {
     return invalidMedia()
   const { turnKey, projectId, ...rest } = data
   const options = Object.fromEntries(
-    ['profileKey', 'frameCount', 'frameIntervalMs', 'images', 'analysisTurnKey']
+    ['profileKey', 'visionModel', 'frameCount', 'frameIntervalMs', 'images', 'analysisTurnKey']
       .filter((k) => k in rest)
       .map((k) => [k, rest[k]]),
   )
@@ -157,6 +158,7 @@ export async function confirmMedia(ctx: Context, input: Confirmation) {
     name,
     allowedNodeIds: source.allowedNodeIds,
     args: source.args,
+    grantId: source.grantId,
     recovering: false,
     expectedVersion,
   }

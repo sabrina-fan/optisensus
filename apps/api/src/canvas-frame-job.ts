@@ -47,11 +47,17 @@ function scopesOf(config: ServiceConfig): string {
     .join(' ')
 }
 
-export function frameMediaRuntime(input: {
+type SamplingContext = {
   readonly identity: IdentityService
-  readonly platform: PlatformAssetsClient
   readonly scope: { readonly workspaceId: string; readonly userId: string; readonly ownerNamespace: string }
-}): FrameMediaRuntime {
+}
+export function frameMediaRuntime(
+  input: SamplingContext & { readonly platform: PlatformAssetsClient },
+): FrameMediaRuntime {
+  return { platform: input.platform, ...frameSamplingRuntime(input) }
+}
+
+export function frameSamplingRuntime(input: SamplingContext): Omit<FrameMediaRuntime, 'platform'> {
   const config = serviceConfig(input.identity)
   const platformConfig = resolveApiConfig(process.env).platform
   const media = new PlatformMediaClient({
@@ -65,7 +71,6 @@ export function frameMediaRuntime(input: {
       }).token,
   })
   return {
-    platform: input.platform,
     media,
     caller: { ownerNamespace: input.scope.ownerNamespace, actorId: input.scope.userId },
     mediaContext: {

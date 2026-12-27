@@ -1,3 +1,4 @@
+import { VideoObservations } from './VideoAnalysis.tsx'
 import { asRecord } from '../../../lib/identity-client.ts'
 import type { Data, MediaTurn } from './use-media-chat.ts'
 import { mediaTool } from './media-tools.ts'
@@ -63,7 +64,7 @@ export function MediaResult({ turn, current }: { turn: MediaTurn; current: boole
   return (
     <div data-testid={current ? 'media-result' : undefined} className={styles.card} role="status">
       <strong>{resultTitle(name, status)}</strong>
-      {status === 'succeeded' ? <Detail name={name} result={result} /> : null}
+      <ResultDetail name={name} result={result} />
       {status === 'failed' ? <p>错误代码 {text(result.code)}。本轮已结束，可调整后重新提问。</p> : null}
     </div>
   )
@@ -133,4 +134,10 @@ function Project({ result }: { result: Data }) {
 
 function resultTitle(name: string, status: string | number) {
   return (mediaTool(name)?.label ?? '媒体') + ' · ' + (messages[status] ?? '状态待核对')
+}
+
+function ResultDetail({ name, result }: { name: string; result: Data }) {
+  if (name === 'analyze_video' && ['succeeded', 'failed'].includes(String(result.status)))
+    return <VideoObservations result={result} />
+  return result.status === 'succeeded' ? <Detail name={name} result={result} /> : null
 }

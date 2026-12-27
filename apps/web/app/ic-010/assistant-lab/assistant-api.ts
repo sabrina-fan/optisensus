@@ -158,7 +158,7 @@ export function listGrants(
 export function createGrant(
   workspaceId: string,
   canvasId: string,
-  input: { allowedTools: string[]; allowedNodeIds: string[] },
+  input: { allowedTools: string[]; allowedNodeIds: string[]; videoAnalysisVersion?: number },
 ): Promise<AssistantResult<{ grant: AssistantGrant; token: string | null }>> {
   return send(assistantPath(workspaceId, canvasId, '/grants'), 'POST', input, (record) => {
     const grant = parseGrant(record.grant)

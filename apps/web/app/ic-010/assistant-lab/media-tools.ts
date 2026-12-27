@@ -1,5 +1,11 @@
 export const mediaTools = [
   {
+    name: 'analyze_video',
+    label: '视频画面问答',
+    effect: '按时间码抽帧，仅把去重后的画面提交到所选视觉模型，不修改画布。',
+    purpose: 'text.generate',
+  },
+  {
     name: 'hypit_transcribe_video',
     label: '视频逐词转写',
     effect: '将授权视频交给所选语音模型，返回文字和时间戳。',

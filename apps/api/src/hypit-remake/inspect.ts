@@ -29,6 +29,8 @@ const modes = {
 } as const
 
 export type Inspection = {
+  beforeSampleSubmit?: (request: FrameSampleJobRequestV31) => Promise<void>
+  onSampleReceipt?: (receipt: Pick<ExecutionV31, 'executionId' | 'usageId' | 'status'>) => void
   reuse?: { run: string; projectId: string; samples: SampleCache }
   caller: PlatformCaller
   context: PlatformContext
@@ -181,6 +183,7 @@ async function startSample(session: Session, output: FrameSampleOutputV31, order
     transfer: { readGrants: [readGrant], writeGrant: { url, expiresAt, contentType, maxBytes } },
     output,
   }
+  await session.beforeSampleSubmit?.(request)
   const result = await session.media.submitJobFrameSample(request)
   if (result.kind === 'accepted') return result.executionId
   if (result.kind === 'ambiguous') {
@@ -194,6 +197,7 @@ async function startSample(session: Session, output: FrameSampleOutputV31, order
 async function sampleJob(session: Session, output: FrameSampleOutputV31, order: LookupRequestV31) {
   const id = await startSample(session, output, order)
   const job = await waitForSample(session, id)
+  session.onSampleReceipt?.({ executionId: job.executionId, usageId: job.usageId, status: job.status })
   if (job.status === 'failed' && job.error?.code === 'POINT_OUT_OF_RANGE') return
   const receipt = job.output
   if (
@@ -294,9 +298,9 @@ function* sampleRequests(
   policy: (typeof modes)[Mode],
   clock: { durationMs: number; originMs: number },
   initial: boolean,
+  maxFrames: number,
 ): Generator<FrameSampleOutputV31> {
   const { durationMs, originMs } = clock
-  const maxFrames = 90
   const span = maxFrames * policy.minIntervalMs
   for (const range of ranges) {
     const start = Math.max(0, originMs + Math.max(0, Math.trunc(range.startMs)))
@@ -316,7 +320,7 @@ function* sampleRequests(
   }
 }
 
-function createSampler(session: Session, mode: Mode, durationMs: number) {
+export function createSampler(session: Session, mode: Mode, durationMs: number, maxFrames: 8 | 90 = 90) {
   const { firstPts, timeBaseNumerator, timeBaseDenominator } = session.probe
   const originMs = Math.round((firstPts * timeBaseNumerator * 1000) / timeBaseDenominator)
   if (!Number.isSafeInteger(originMs + durationMs)) invalid()
@@ -329,7 +333,7 @@ function createSampler(session: Session, mode: Mode, durationMs: number) {
     const policy = modes[original ? 'original' : mode]
     const frames: Frame[] = []
     const repeats: Repeat[] = []
-    for (const output of sampleRequests(ranges, policy, { durationMs, originMs }, initial)) {
+    for (const output of sampleRequests(ranges, policy, { durationMs, originMs }, initial, maxFrames)) {
       const key = JSON.stringify(output)
       if (completed.has(key)) continue
       const source = await loadSample(session, output)

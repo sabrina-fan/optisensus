@@ -1,4 +1,7 @@
 import { selectedSkill } from './canvas-assistant/system-refs.js'
+import { IdentityService } from './identity.service.js'
+import { checkVideoGrant } from './canvas-assistant/video-analysis-input.js'
+import { videoInspection } from './canvas-assistant/video-analysis.js'
 import { dialogHistory } from './canvas-assistant/dialog-history.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { isMediaTool } from './canvas-assistant/media.js'
@@ -44,6 +47,7 @@ import { denyAssistantError, canvasScopeOf } from './canvas-assistant/http-suppo
 export class CanvasAssistantService {
   private readonly guard = new AccessGuard()
 
+  @Inject(IdentityService) private readonly identity!: IdentityService
   @Inject(AccessDatabaseService) private readonly access!: AccessDatabaseService
   @Inject(DepthService) private readonly depth!: DepthService
   @Inject(PopostPlatformService) private readonly platform!: PopostPlatformService
@@ -62,7 +66,8 @@ export class CanvasAssistantService {
     return this.withScope(route, 'assistant.grant.create', true, async (scope) => {
       const input = this.parse(parseCreateGrantBody(body), scope, 'assistant.grant.create')
       const canvasStore = await this.canvases.store()
-      await canvasStore.open({ scope: canvasScopeOf(scope), projectId: canvasId })
+      const canvas = await canvasStore.open({ scope: canvasScopeOf(scope), projectId: canvasId })
+      checkVideoGrant(input, canvas)
       const { token, tokenHash } = assistantToken()
       const store = await this.assistants.store()
       const grant = await store.createGrant({
@@ -181,10 +186,12 @@ export class CanvasAssistantService {
     action: 'confirm' | 'reject' | 'history',
   ) {
     return this.withScope(route, 'assistant.media.' + action, true, async (scope) => {
-      const canvas = await (
-        await this.canvases.store()
-      ).open({ scope: canvasScopeOf(scope), projectId: canvasId })
-      const { popost, depth, platform, remake, plans, assets, gateway } = this
+      const store = await this.canvases.store()
+      const openCanvas = () => store.open({ scope: canvasScopeOf(scope), projectId: canvasId })
+      const canvas = await openCanvas()
+      const { popost, depth, platform, remake, plans, assets, gateway, workbench } = this
+      const tools = { popost, depth, platform, remake, plans, assets, gateway, workbench }
+      const inspection = videoInspection(this.identity, scope, gateway)
       return mediaRequest(
         {
           canvas,
@@ -192,7 +199,7 @@ export class CanvasAssistantService {
           store: await this.assistants.store(),
           route,
           workbench: this.workbench,
-          services: { popost, depth, platform, remake, plans, assets, gateway },
+          services: { ...tools, openCanvas, inspection },
         },
         body,
         action,

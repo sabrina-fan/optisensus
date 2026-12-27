@@ -1,3 +1,4 @@
+import { VideoSummary, visionChoice, VideoReview } from './VideoAnalysis.tsx'
 import { useEffect, useState } from 'react'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { fetchModelCapabilities, modelSettingsBase } from '../../../lib/model-settings-client.ts'
@@ -15,7 +16,7 @@ type Props = {
   allowed: string[]
   canWrite: boolean
 }
-type Choice = { id: string; name: string }
+type Choice = { id: string; name: string; vision?: { modelId: string; configVersion: number } }
 function useChoices(workspaceId: string, purpose?: string) {
   const [projects, setProjects] = useState<Choice[]>([])
   const [models, setModels] = useState<Choice[]>([])
@@ -32,9 +33,13 @@ function useChoices(workspaceId: string, purpose?: string) {
       const available = options.filter((m) => m.available && m.purpose === purpose)
       const writable = list.value.projects.filter((p) => p.canWrite)
       setProjects(writable)
-      setModels(available.map((m) => ({ id: m.profileKey, name: m.profileKey + ' · ' + m.modelId })))
+      const choices =
+        purpose === 'text.generate'
+          ? available.flatMap(visionChoice)
+          : available.map((m) => ({ id: m.profileKey, name: m.profileKey + ' · ' + m.modelId }))
+      setModels(choices)
       if (!writable.length) setError('没有可写项目，无法执行。')
-      else if (purpose && !available.length) setError('没有已授权的可用模型，无法执行。')
+      else if (purpose && !choices.length) setError('没有已授权的可用模型，无法执行。')
     }
     void load().catch(() => {
       if (active) setError('无法加载项目或模型授权，请刷新后重试。')
@@ -94,18 +99,23 @@ function useApproval(props: Props) {
   const choices = useChoices(workspaceId, tool?.purpose)
   const { depth, markup, remake, names } = optionsFor(tool, args)
   const analyses = analysisOptions(state, projectId, args)
+  const [review, setReview] = useState(false)
+  const vision = choices.models.find((item) => item.id === profileKey)?.vision
   const body = {
     turnKey,
     expectedVersion,
+    ...(vision ? { visionModel: { ...vision, review } } : {}),
     projectId,
     ...(tool?.purpose ? { profileKey } : {}),
     ...(depth ? { frameCount: Number(frames), frameIntervalMs: Number(interval) } : {}),
     ...(markup ? { images } : {}),
     ...(remake ? { analysisTurnKey } : {}),
   }
-  const ready = !!tool && !!projectId && names.every((n) => images[n]) && validOptions(body)
+  const ready = approvalReady(tool, body, names, images)
   return {
     body,
+    review,
+    setReview,
     tool,
     args,
     project: (id: string) => {
@@ -164,6 +174,7 @@ function Options({ values: v, props }: { values: ReturnType<typeof useApproval>;
           onChange={v.model}
         />
       ) : null}
+      {v.tool?.name === 'analyze_video' ? <VideoReview review={v.review} setReview={v.setReview} /> : null}
       <DepthOptions v={v} />
       {v.remake ? (
         <Select
@@ -336,6 +347,7 @@ function Description({
         {targetName} · 画布 v{version} {args.language === 'zh' ? ' · 中文' : ''}
       </p>
       <p>{tool?.effect}</p>
+      {tool?.name === 'analyze_video' ? <VideoSummary args={args} /> : null}
       {tool?.purpose ? (
         <p className={styles.cost}>
           确认后会调用所选模型，可能产生额外计费。费用按项目和模型配置结算。拒绝不会启动此任务。
@@ -351,13 +363,35 @@ function Description({
 function RecoverySummary({ choices, body }: { choices: ReturnType<typeof useChoices>; body: Data }) {
   if (!body.projectId) return null
   const project = choices.projects.find((c) => c.id === body.projectId)
+  const pinned = asRecord(body.visionModel)
   const model = choices.models.find((c) => c.id === body.profileKey)
   return (
     <p>
-      原项目 · {project?.name ?? '请核对项目授权'} {model?.name}
+      原项目 · {project?.name ?? '请核对项目授权'}{' '}
+      {pinned
+        ? String(pinned.modelId) +
+          ' · v' +
+          String(pinned.configVersion) +
+          (pinned.review ? ' · 允许补查一次' : ' · 不补查')
+        : model?.name}
       {typeof body.frameCount === 'number' && typeof body.frameIntervalMs === 'number'
         ? String(body.frameCount) + ' 帧，每 ' + String(body.frameIntervalMs) + ' 毫秒采样一次'
         : null}
     </p>
+  )
+}
+
+function approvalReady(
+  tool: ReturnType<typeof mediaTool>,
+  body: Data,
+  names: string[],
+  images: Record<string, string>,
+) {
+  return (
+    !!tool &&
+    (tool.name !== 'analyze_video' || !!body.visionModel) &&
+    !!body.projectId &&
+    names.every((n) => images[n]) &&
+    validOptions(body)
   )
 }

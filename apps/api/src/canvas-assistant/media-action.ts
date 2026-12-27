@@ -10,6 +10,9 @@ import type { AssistantRoute } from '../canvas-assistant-http.js'
 import { deniedMedia, identifier, fields } from './media.js'
 
 type MediaServices = {
+  workbench: import('../workbench-access.service.js').WorkbenchAccessService
+  openCanvas: () => Promise<CanvasProject>
+  inspection: (source: Source) => import('../hypit-remake/inspect.js').Inspection
   popost: import('../popost/http.service.js').PopostHttpService
 
   depth: import('../depth.service.js').DepthService
@@ -33,6 +36,7 @@ export type MediaRequest = {
   binding: import('./media-dialog.js').HistoryBinding
   store: import('../canvas-assistant-store/index.js').CanvasAssistantStore
   expectedVersion: number
+  grantId: string
   recovering: boolean
 }
 export type Outcome = {

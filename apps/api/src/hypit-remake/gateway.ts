@@ -40,7 +40,12 @@ function finished(status: string, stage: string) {
   throw new Waiting(stage)
 }
 
-async function stageImage(assets: PlatformAssetsGateway, caller: PlatformCaller, frame: Frame) {
+export async function stageImage(
+  assets: PlatformAssetsGateway,
+  caller: PlatformCaller,
+  frame: Frame,
+  beforeUpload?: (grant: import('../asset-preview-write-platform.js').PlatformWriteGrant) => Promise<void>,
+) {
   const contentType = 'image/jpeg'
   const maxBytes = frame.jpeg.length
   const grant = await assets.createWriteGrant(caller, {
@@ -48,6 +53,7 @@ async function stageImage(assets: PlatformAssetsGateway, caller: PlatformCaller,
     maxBytes,
     retentionClass: 'temp',
   })
+  await beforeUpload?.(grant)
   if (
     grant.contentType !== contentType ||
     grant.maxBytes !== maxBytes ||
