@@ -7,16 +7,13 @@ import re
 import unicodedata
 from collections import Counter
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
 
 from tools.bundle_scan import Bundle, Member
 from tools.bundle_scan.guard import require
 from tools.bundle_scan.policy import DOUBT, LOCAL, PERSONAL, SECRET, terms
 
+from .json_fields import is_entries, is_record
 from .prepare import Item, Media
-
-if TYPE_CHECKING:
-    from typing import TypeGuard
 
 ROOT = "即梦自动生成工作台/app/style_assets/"
 KEY = re.compile(r"[a-z0-9][a-z0-9_-]{0,95}")
@@ -104,15 +101,6 @@ def passive(data: bytes) -> bool:
 Diagram = tuple[str, str, Mapping[str, object]]
 
 
-def _catalog_record(value: object) -> TypeGuard[dict[str, object]]:
-    # json.loads decodes object keys as strings. Field values are checked separately.
-    return isinstance(value, dict)
-
-
-def _catalog_list(value: object) -> TypeGuard[list[object]]:
-    return isinstance(value, list)
-
-
 def checked(row: Mapping[str, object], key: str) -> bool:
     if set(row) - FIELDS or row.get("image") != f"/assets/styles/{key}.svg":
         return False
@@ -123,7 +111,7 @@ def checked(row: Mapping[str, object], key: str) -> bool:
         return False
     for field, value in row.items():
         if field == "legacy_descriptions":
-            if not _catalog_list(value) or not all(isinstance(v, str) for v in value):
+            if not is_entries(value) or not all(isinstance(v, str) for v in value):
                 return False
         elif field == "open_air":
             if not isinstance(value, bool):
@@ -196,14 +184,14 @@ def catalog_entries(bundle: Bundle, index: Member, images: dict[str, Member]) ->
     if index.category != "review" or "jm_index" not in index.reasons or set(index.reasons) - allowed:
         return [withheld("invalid.index", "unverified_catalog", (index,))]
     data: object = json.loads(bundle.read(index.name))
-    if not _catalog_record(data):
+    if not is_record(data):
         return [withheld("invalid.index", "unverified_catalog", (index,))]
     rows: list[tuple[str, dict[str, object] | None]] = []
     for kind in ("wardrobe", "scene"):
         group = data.get(kind, [])
-        if not _catalog_list(group):
+        if not is_entries(group):
             return [withheld("invalid.index", "unverified_catalog", (index,))]
-        rows.extend((kind, value if _catalog_record(value) else None) for value in group)
+        rows.extend((kind, value if is_record(value) else None) for value in group)
     keys = [row.get("id") if row is not None else None for _, row in rows]
     counts = Counter(k for k in keys if isinstance(k, str))
     result: list[Item] = []

@@ -26,7 +26,7 @@ const WARDROBE_POLL_INTERVAL_MS = 25
 export const WARDROBE_FILE_NAME = '首段上衣参考.png'
 const LOW_QUALITY_CODE_PATTERN = /LOW_QUALITY|LOW_RES|TOO_SMALL|NO_PERSON|BLUR|UNCLEAR/iu
 
-export type WardrobeRegionOk = Extract<WardrobeRegionResult, { ok: true }>
+export type WardrobeRegionOk = Extract<WardrobeRegionResult, { ok: true }> & { sampleMs?: number }
 
 export type WardrobeResultInput = {
   task: JmTaskRecord
@@ -69,6 +69,7 @@ export async function pollWardrobeExecution(
 }
 
 export function buildWardrobeRequest(input: {
+  sampleMs: number | undefined
   context: ReturnType<JmOperationDeps['mediaContextFor']>
   source: JmFirstSegmentSource
   readGrant: { url: string; expiresAt: string }
@@ -98,7 +99,13 @@ export function buildWardrobeRequest(input: {
         contentType: 'image/png',
       },
     },
-    selection: { strategy: 'head' },
+    selection:
+      input.sampleMs === undefined
+        ? { strategy: 'head' }
+        : {
+            strategy: 'timestamp',
+            point: { pts: input.sampleMs, timeBaseNumerator: 1, timeBaseDenominator: 1000 },
+          },
     output: { format: 'png', sizing: { mode: 'source' } },
   }
 }
@@ -254,6 +261,9 @@ export function buildWardrobeRecord(input: {
     width: input.regionResult.outputWidth,
     height: input.regionResult.outputHeight,
     quality: {
+      ...(input.regionResult.sampleMs === undefined
+        ? {}
+        : { sample_ms: input.regionResult.sampleMs, method: 'face-shirt-v1' }),
       frame_width: input.source.width,
       frame_height: input.source.height,
       output_width: input.regionResult.outputWidth,
