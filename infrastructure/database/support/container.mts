@@ -2,9 +2,12 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { setTimeout as backoff } from 'node:timers/promises'
+import { Client } from 'pg'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sanitizedEnv } from './env.mts'
+import { connectionUrl } from '../src/urls.mts'
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const composeFile = resolve(packageRoot, 'support/compose.test.yaml')
@@ -131,6 +134,32 @@ async function failAfterCleanup(primary: unknown, stop: () => Promise<void>): Pr
   throw primary
 }
 
+// Compose checks the guest socket. Colima may still be publishing the loopback port.
+// Retry only a failed startup handshake. Never replay migration or application queries.
+export async function waitForPublishedPostgres(
+  connect: () => Promise<void>,
+  delay: (ms: number) => Promise<void> = backoff,
+): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await connect()
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? error.code : undefined
+      if (attempt >= 7 || (code !== 'ECONNREFUSED' && code !== 'ECONNRESET' && code !== '57P03')) throw error
+      await delay(40 * 2 ** attempt)
+    }
+  }
+}
+
+async function checkEndpoint(adminUrl: string) {
+  const client = new Client({ connectionString: adminUrl, connectionTimeoutMillis: 2000 })
+  try {
+    await client.connect()
+  } finally {
+    await client.end()
+  }
+}
+
 export async function startTestPostgres(): Promise<TestPostgres> {
   assertLocalDockerContext()
   const project = 'optisensus-base002-' + randomUUID().slice(0, 8)
@@ -173,8 +202,14 @@ export async function startTestPostgres(): Promise<TestPostgres> {
     const endpointOutput = await compose(project, ['port', 'postgres', '5432'], env, 30000)
     const port = parsePublishedPort(endpointOutput)
     const host = '127.0.0.1'
+    const adminUrl = connectionUrl(`postgresql://${host}:${port}`, {
+      username: 'postgres',
+      password,
+      database: 'postgres',
+    })
+    await waitForPublishedPostgres(() => checkEndpoint(adminUrl))
     return {
-      adminUrl: `postgresql://postgres:${password}@${host}:${port}/postgres`,
+      adminUrl,
       host,
       port,
       project,
