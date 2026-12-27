@@ -1,3 +1,4 @@
+import { EditorDatabaseService } from './editor-database.service.js'
 import { AnimationContextService } from './animation-context.service.js'
 import { AnimationPlatformService } from './animation-platform.service.js'
 import { bindOriginal, checkLink } from './edit-approval-original.js'
@@ -87,6 +88,7 @@ function isValidLayoutContent(content: ProposalContent): boolean {
 @Injectable()
 export class EditApprovalBindingService {
   constructor(
+    @Inject(EditorDatabaseService) private readonly editor: EditorDatabaseService,
     @Inject(AnimationContextService) private readonly context: AnimationContextService,
     @Inject(AnimationPlatformService) private readonly platform: AnimationPlatformService,
     @Inject(AnimationDatabaseService) private readonly animations: AnimationDatabaseService,
@@ -94,7 +96,7 @@ export class EditApprovalBindingService {
   ) {}
 
   async originalAccess(scope: EditApprovalHttpScope) {
-    return { scope, assets: await this.context.assetStore(), platform: this.platform }
+    return { scope, editor: this.editor, assets: await this.context.assetStore(), platform: this.platform }
   }
 
   async authorizeOriginal(scope: EditApprovalHttpScope, flow: EditFlowSnapshot) {
