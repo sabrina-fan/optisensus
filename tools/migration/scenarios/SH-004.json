@@ -331,7 +331,7 @@
             "count": 2
           },
           "envelope": {
-            "contractVersion": "0.7.0",
+            "contractVersion": "0.8.0",
             "traceId": "qa",
             "profiles": [
               {
@@ -416,7 +416,7 @@
             "count": 2
           },
           "envelope": {
-            "contractVersion": "0.7.0",
+            "contractVersion": "0.8.0",
             "traceId": "qa",
             "profiles": [
               {
@@ -501,7 +501,7 @@
             "count": 2
           },
           "envelope": {
-            "contractVersion": "0.7.0",
+            "contractVersion": "0.8.0",
             "traceId": "qa",
             "profiles": [
               {

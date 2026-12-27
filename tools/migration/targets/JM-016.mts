@@ -50,7 +50,10 @@ await runAdapter(async (input: Input) => {
   const rows = {
     jmTask: empty,
     jmTaskBenchmark: empty,
+    jmFinalComposition: empty,
+    jmTaskReference: empty,
     jmSegmentVersion: empty,
+    jmWardrobeExtraction: empty,
     jmTaskMedia: {
       findMany: () => input.media.map(([platformVersionId, holderId]) => ({ platformVersionId, holderId })),
     },
