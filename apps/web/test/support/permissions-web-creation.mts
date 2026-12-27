@@ -41,6 +41,30 @@ async function openProjectTool(page: Page, name: string) {
   await row.getByRole('link', { name, exact: true }).click()
 }
 
+async function checkStudioStart(
+  page: Page,
+  bench: keyof typeof destinations,
+  projectId: string,
+  query: string,
+) {
+  const canvas = page.getByTestId('ic-start')
+  const modules = page.getByRole('navigation', { name: '创作模块' })
+  const narration = page.getByTestId('jm-start-project')
+  await expect(canvas).toHaveCount(bench === 'ic' ? 1 : 0)
+  await expect(modules).toHaveCount(bench === 'cy' ? 1 : 0)
+  await expect(narration).toHaveCount(bench === 'jm' ? 1 : 0)
+  const prefix = `/workbench/${bench}/projects/${encodeURIComponent(projectId)}`
+  if (bench === 'ic') await expect(canvas).toHaveAttribute('href', '/ic-001/canvas' + query)
+  if (bench === 'jm') await expect(narration).toHaveAttribute('href', prefix + '/narration' + query)
+  if (bench !== 'cy') return
+  const links = modules.getByRole('link')
+  await expect(links).toHaveCount(3)
+  for (const [index, path] of ['editor', 'animation', 'books'].entries()) {
+    await expect(links.nth(index)).toHaveAttribute('href', prefix + '/' + path + query)
+  }
+  await expect(page.getByText(/独立自动剪辑|即梦数字人生成|短剧工作室|对标查找/u)).toHaveCount(0)
+}
+
 async function checkProjects(ctx: WebFlowContext, data: WebPermissionData, bench: keyof typeof destinations) {
   const { page, webBase } = ctx
   const workspaceId = data.workspaces[bench]
@@ -51,6 +75,7 @@ async function checkProjects(ctx: WebFlowContext, data: WebPermissionData, bench
   const base = `${webBase}/workbench/${bench}`
   const query = `?workspaceId=${encodeURIComponent(workspaceId)}`
   await expect(page).toHaveURL(base + query)
+  await checkStudioStart(page, bench, projectId, query)
   const row = page.getByTestId('detail-project-item')
   await expect(row).toHaveAttribute('data-project-id', projectId)
   await expect(row.locator('details a')).toHaveCount(destinations[bench].length)

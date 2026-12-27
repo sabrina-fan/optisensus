@@ -8,9 +8,12 @@ import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { BundleShelf } from '../bundles/BundleShelf.tsx'
+import { CyStart } from '../cy-start/CyStart.tsx'
 import { DeliveryPanel } from '../DeliveryPanel.tsx'
 import { DraftPanel } from '../draft/DraftPanel.tsx'
 import { GalleryPanel } from '../gallery/GalleryPanel.tsx'
+import { IcStart } from '../ic-start/IcStart.tsx'
+import { JmStart } from '../jm-start/JmStart.tsx'
 import { PersonalAssetsPanel } from '../personal-assets/PersonalAssetsPanel.tsx'
 import { PromptPanel } from '../prompts/PromptPanel.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
@@ -199,15 +202,21 @@ function ProjectLinks({
 }
 
 function WorkspaceTools({ detail }: { detail: WorkbenchDetail }) {
+  if (detail.workbench === 'cy') return <CyStart detail={detail} />
+  if (detail.workbench === 'jm') return <JmStart detail={detail} />
   const tools = workspaceTools(detail.workbench, detail.workspace.id)
   if (!tools.length) return null
   return (
     <nav className={styles.tools} aria-label="画布创作">
-      {tools.map(({ href, label }) => (
-        <a key={href} className="detail-library-link" href={href}>
-          {label}
-        </a>
-      ))}
+      {tools.map(({ href, label, primary }) =>
+        primary ? (
+          <IcStart key={href} detail={detail} href={href} />
+        ) : (
+          <a key={href} className="detail-library-link" href={href}>
+            {label}
+          </a>
+        ),
+      )}
     </nav>
   )
 }
@@ -337,8 +346,8 @@ function WorkbenchDetailView({
         data-role={detail.role}
       >
         <DetailHeader detail={detail} />
-        <DetailMeta detail={detail} />
         <WorkspaceTools detail={detail} />
+        <DetailMeta detail={detail} />
         <div className="detail-projects">
           <div className="section-head">
             <div>
