@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { proxyCanvasArchiveToBusinessApi } from '../lib/canvas-archive-proxy.ts'
+import * as media from './support/canvas-archive-preview.mts'
 import { jsonRequest, withUpstream } from './support/route-upstream.mts'
 
 const sessionCookie = 'better-auth.session_token=synthetic'
@@ -409,3 +410,10 @@ test('IC-001-B 画布归档代理对不可达上游返回 503', async () => {
     else process.env.OPTISENSUS_API_BASE_URL = previous
   }
 })
+
+test('IC-003 归档预览只发会话和定位参数，原样流出媒体并重建安全头', media.fullPreview)
+test('IC-003 单 Range 透传，区间与请求一致，416 仅保留总长', media.singleRange)
+test('IC-003 预览拒绝畸形路径、越权和不合法查询，不请求上游', media.invalidRequests)
+test('IC-003 逐块传送，提前关闭取消上游，短读、超长、内部错误在流上安全失败', media.streamLimits)
+test('IC-003 归档预览拒绝危险格式、伪造区间与过量声明，清除私密错误', media.invalidReplies)
+test('IC-003 预览媒体类型和请求头白名单，浏览器中断传给上游', media.abortPreview)
