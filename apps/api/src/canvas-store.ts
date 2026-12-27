@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   connectGeneratedClient,
   type BusinessModels,
+  type BusinessTransaction,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
 import {
@@ -85,7 +86,7 @@ export type CanvasStore = {
   open(input: CanvasOpenInput): Promise<CanvasProject>
   list(input: CanvasListInput): Promise<CanvasProjectSummary[]>
   rename(input: CanvasRenameInput): Promise<CanvasProject>
-  saveDocument(input: CanvasSaveDocumentInput): Promise<CanvasProject>
+  saveDocument(input: CanvasSaveDocumentInput, onSaved?: OnSaved): Promise<CanvasProject>
   copy(input: CanvasCopyInput): Promise<CanvasProject>
   softDelete(input: CanvasDeleteInput): Promise<CanvasProjectSummary>
   importPackage(input: CanvasImportInput): Promise<CanvasProject[]>
@@ -102,14 +103,15 @@ async function activeRow(canvasClient: BusinessModels, scope: CanvasScope, proje
   return row
 }
 
+type OnSaved = (tx: Pick<BusinessTransaction, '$queryRaw'>) => Promise<void>
+
 type PrepareUpdate = (existing: Row) => Row | Promise<Row>
 
 async function updateActiveRow(
   canvasClient: ConnectedBusinessClient,
-  scope: CanvasScope,
-  projectId: string,
-  expectedVersion: number,
+  { scope, projectId, expectedVersion }: { scope: CanvasScope; projectId: string; expectedVersion: number },
   prepare: PrepareUpdate,
+  onSaved?: OnSaved,
 ): Promise<Row> {
   return canvasClient.$transaction(async (transaction) => {
     const existing = await activeRow(transaction, scope, projectId)
@@ -130,6 +132,7 @@ async function updateActiveRow(
       await activeRow(transaction, scope, projectId)
       throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
     }
+    await onSaved?.(transaction)
     return { ...existing, ...data }
   })
 }
@@ -184,7 +187,7 @@ async function renameCanvas(
   const projectId = parseProjectId(input.projectId)
   const expectedVersion = parseExpectedVersion(input.expectedVersion)
   const name = parseProjectName(input.name)
-  const row = await updateActiveRow(canvasClient, scope, projectId, expectedVersion, (existing) => {
+  const row = await updateActiveRow(canvasClient, { scope, projectId, expectedVersion }, (existing) => {
     const document = parseCanvasDocument(existing.document)
     document.autoTitlePending = false
     return { name, document, version: expectedVersion + 1, updatedAt: new Date() }
@@ -195,15 +198,21 @@ async function renameCanvas(
 async function saveCanvasDocument(
   canvasClient: ConnectedBusinessClient,
   input: CanvasSaveDocumentInput,
+  onSaved?: OnSaved,
 ): Promise<CanvasProject> {
   const scope = checkedScope(input.scope)
   const projectId = parseProjectId(input.projectId)
   const expectedVersion = parseExpectedVersion(input.expectedVersion)
-  const row = await updateActiveRow(canvasClient, scope, projectId, expectedVersion, (existing) => ({
-    document: documentForSave(parseCanvasDocument(existing.document), input.document),
-    version: expectedVersion + 1,
-    updatedAt: new Date(),
-  }))
+  const row = await updateActiveRow(
+    canvasClient,
+    { scope, projectId, expectedVersion },
+    (existing) => ({
+      document: documentForSave(parseCanvasDocument(existing.document), input.document),
+      version: expectedVersion + 1,
+      updatedAt: new Date(),
+    }),
+    onSaved,
+  )
   return projectView(row)
 }
 
@@ -236,7 +245,7 @@ async function softDeleteCanvas(
   const scope = checkedScope(input.scope)
   const projectId = parseProjectId(input.projectId)
   const expectedVersion = parseExpectedVersion(input.expectedVersion)
-  const row = await updateActiveRow(canvasClient, scope, projectId, expectedVersion, () => {
+  const row = await updateActiveRow(canvasClient, { scope, projectId, expectedVersion }, () => {
     const now = new Date()
     return {
       status: 'deleted',
@@ -354,7 +363,7 @@ export async function connectCanvasStore(canvasUrl: string): Promise<CanvasStore
     open: (input) => openCanvas(canvasClient, input),
     list: (input) => listCanvases(canvasClient, input),
     rename: (input) => renameCanvas(canvasClient, input),
-    saveDocument: (input) => saveCanvasDocument(canvasClient, input),
+    saveDocument: (input, onSaved) => saveCanvasDocument(canvasClient, input, onSaved),
     copy: (input) => copyCanvas(canvasClient, input),
     softDelete: (input) => softDeleteCanvas(canvasClient, input),
     importPackage: (input) => importCanvasPackage(canvasClient, input),

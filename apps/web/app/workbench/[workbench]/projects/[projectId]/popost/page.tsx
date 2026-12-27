@@ -1,5 +1,5 @@
 import { hypitSessionKey } from '../../../../../../lib/hypit-session.ts'
-import type { HypitPopostScope } from '../../../../../../lib/hypit-popost-handoff.ts'
+import { loginFingerprint, type Transfer } from './handoff-access.ts'
 import type { Metadata } from 'next'
 import { AppShell, StateView } from '@optisensus/ui'
 import { cookies } from 'next/headers.js'
@@ -37,7 +37,7 @@ type LoadedPopostPage =
   | { kind: 'denied' }
   | {
       kind: 'ready'
-      handoff: HypitPopostScope | null
+      handoff: Transfer | null
       detail: WorkbenchDetail
       project: PopostProject
       navigation: ShellNavigation
@@ -47,15 +47,17 @@ function workspaceIdOf(query: { workspaceId?: string | string[] }): string | und
   return Array.isArray(query.workspaceId) ? undefined : query.workspaceId
 }
 
-function handoffScope(
+async function handoffScope(
+  base: string,
   query: PopostQuery,
   cookie: string,
   workspaceId: string,
   projectId: string,
-): HypitPopostScope | null {
+): Promise<Transfer | null> {
   const handoff = typeof query.handoff === 'string' ? query.handoff : ''
   if (query.from !== 'hypit' || !handoff) return null
   return {
+    login: await loginFingerprint(base, cookie).catch(() => ''),
     session: hypitSessionKey(cookie, workspaceId, projectId),
     workspaceId,
     projectId,
@@ -81,7 +83,7 @@ async function resolvePopostPage(
   const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
   return {
     kind: 'ready',
-    handoff: handoffScope(query, cookie, access.data.workspace.id, project.id),
+    handoff: await handoffScope(baseUrl, query, cookie, access.data.workspace.id, project.id),
     detail: access.data,
     project: { id: project.id, name: project.name, canWrite: project.canWrite },
     navigation,
@@ -167,7 +169,7 @@ function PopostPageView({
   detail: WorkbenchDetail
   project: PopostProject
   navigation: ShellNavigation
-  handoff: HypitPopostScope | null
+  handoff: Transfer | null
 }) {
   const shellKey = workbenchNavigationKey(detail.workspace.id, 'ic')
   const backHref = `/workbench/ic?workspaceId=${encodeURIComponent(detail.workspace.id)}`

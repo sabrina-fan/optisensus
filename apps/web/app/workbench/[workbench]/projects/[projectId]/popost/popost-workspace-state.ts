@@ -1,3 +1,4 @@
+import type { pendingPopostDraft } from '../../../../../../lib/hypit-popost-handoff.ts'
 import { defaultDraft } from '../../../../../../lib/popost-model.ts'
 import type {
   PopostDetail,
@@ -19,6 +20,7 @@ type PopostAction = {
 type PopostGrantState = { renderId: string; grant: PopostDownloadGrant }
 
 export type PopostWorkspaceState = {
+  transfer: ReturnType<typeof pendingPopostDraft>
   loading: boolean
   error: string | null
   engines: PopostEngine[]
@@ -52,6 +54,7 @@ export function mergedRender(detail: PopostDetail, created: PopostRender): Popos
 
 export function initialWorkspaceState(): PopostWorkspaceState {
   return {
+    transfer: null,
     loading: true,
     error: null,
     engines: [],

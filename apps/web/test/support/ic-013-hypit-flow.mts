@@ -1,5 +1,6 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Page, type Route } from '@playwright/test'
 import { resolve } from 'node:path'
+import type { PopostDetail, PopostSpec } from '../../lib/popost-types.ts'
 import { hypitPopostHandoffKey } from '../../lib/hypit-popost-handoff.ts'
 import { root } from './identity-fixtures.mts'
 import {
@@ -220,6 +221,12 @@ export async function verifyPopostHandoff(page: Page, capture: Capture): Promise
     ),
   )
   expect(handoffLeft).toBe(false)
+  await page.reload()
+  await expect(page.getByTestId('popost-script-input')).toHaveValue('Popost 交接脚本')
+  await expect(page.getByTestId('popost-scene-0-body')).toHaveValue('Popost 交接脚本')
+  await expect(page.getByTestId('popost-scene-0-visual')).toHaveValue(sourceVersion)
+  await expect(page.getByTestId('popost-save-button')).toBeDisabled()
+  expect(capture.popostWrites).toBe(0)
   const ordinary = new URL(url)
   ordinary.searchParams.delete('from')
   const session = await page.evaluate(() =>
@@ -248,4 +255,109 @@ export async function verifyPopostHandoff(page: Page, capture: Capture): Promise
   await page.getByRole('button', { name: '移除参考视频，返回案例' }).click()
   await expect(page.getByRole('status')).toContainText('已移除参考视频')
   await expect(page.getByTestId('hypit-source-video')).toHaveCount(0)
+}
+
+async function verifyRecoveryDenials(page: Page, version: string) {
+  const script = page.getByTestId('popost-script-input')
+  const visual = page.getByTestId('popost-scene-0-visual')
+  const body = page.getByTestId('popost-scene-0-body')
+  await script.fill('已修改的交接文案')
+  await body.fill('首镜独立文案')
+  await page.reload()
+  await expect(script).toHaveValue('已修改的交接文案')
+  await expect(body).toHaveValue('首镜独立文案')
+  const denied = (route: Route) => route.fulfill({ status: 403, json: { code: 'DENIED' } })
+  for (const path of [/\/api\/auth\/get-session$/u, /\/versions\/[^/]+\/read-grants$/u]) {
+    await page.route(path, denied)
+    await page.reload()
+    await expect(page.getByTestId('popost-load-error')).toContainText('无法确认')
+    await expect(script).not.toHaveValue('已修改的交接文案')
+    await expect(body).not.toHaveValue('首镜独立文案')
+    await expect(visual).toHaveValue('')
+    await page.unroute(path, denied)
+  }
+  await page.reload()
+  await expect(visual).toHaveValue(version)
+  await expect(script).toHaveValue('已修改的交接文案')
+}
+
+async function verifyManualCreate(page: Page, capture: Capture) {
+  const project = {
+    popostId: 'existing',
+    name: '已有工程',
+    latestVersion: 2,
+    createdAt: '2026-01-01',
+    updatedAt: '2026-01-02',
+  }
+  const projects = /\/popost\/projects$/u
+  await page.route(projects, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { projects: [project] } })
+    return route.fallback()
+  })
+  await page.reload()
+  await expect(page.getByTestId('popost-project-item')).toHaveAttribute('data-active', 'false')
+  await expect(page.getByTestId('popost-save-button')).toBeDisabled()
+  expect(capture.popostWrites).toBe(0)
+  const create = page.getByTestId('popost-create-button')
+  await create.click()
+  await expect(page.getByTestId('popost-action-status')).toContainText('测试不应自动创建工程')
+  expect(capture.popostWrites).toBe(1)
+  await page.reload()
+  await expect(page.getByTestId('popost-script-input')).toHaveValue('已修改的交接文案')
+  let created: PopostDetail | undefined
+  const writes: string[] = []
+  await page.route(projects, (route) => {
+    if (route.request().method() === 'GET')
+      return route.fulfill({ json: { projects: created ? [created.project, project] : [project] } })
+    writes.push(route.request().method())
+    const { name, spec } = route.request().postDataJSON() as { name: string; spec: PopostSpec }
+    expect(spec.script).toBe('已修改的交接文案')
+    const saved = { ...project, popostId: 'created', name, latestVersion: 1 }
+    const version = { name, spec, version: 1, createdAt: project.createdAt, snapshotDigest: 'a'.repeat(64) }
+    created = { project: saved, version, versions: [version], renders: [] }
+    return route.fulfill({ json: { ...created, reused: false } })
+  })
+  await create.click()
+  await expect(page.getByTestId('popost-action-status')).toContainText('已创建工程')
+  await page.route(/\/popost\/projects\/created$/u, (route) => route.fulfill({ json: created }))
+  await page.reload()
+  await expect(page.getByTestId('popost-project-item')).toHaveCount(2)
+  await expect(page.locator('[data-popost-id="created"]')).toHaveAttribute('data-active', 'true')
+  await expect(page.locator('[data-popost-id="existing"]')).toHaveAttribute('data-latest-version', '2')
+  await expect(page.getByTestId('popost-script-input')).toHaveValue('已修改的交接文案')
+  await expect(page.getByRole('button', { name: '丢弃交接草稿' })).toHaveCount(0)
+  expect(writes).toEqual(['POST'])
+}
+
+export async function verifyHandoffLifecycle(page: Page, capture: Capture) {
+  const version = await currentSourceVersion(page)
+  const start = page.getByRole('button', { name: '用 Popost 编排' })
+  const hypit = page.url()
+  await page.getByLabel('改编目标').fill('本地交接')
+  await page.evaluate(() => {
+    const save = sessionStorage.setItem.bind(sessionStorage)
+    Object.defineProperty(sessionStorage, 'setItem', {
+      value: (key: string, value: string) => {
+        if (!key.startsWith('hypit:popost:')) throw new DOMException('quota', 'QuotaExceededError')
+        save(key, value)
+      },
+    })
+  })
+  await start.click()
+  await expect(page.getByTestId('popost-load-error')).toContainText('无法保存本地交接草稿')
+  const url = page.url()
+  await page.reload()
+  const script = page.getByTestId('popost-script-input')
+  await expect(script).toHaveValue('本地交接')
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.getByRole('button', { name: '丢弃交接草稿' }).click()
+  await expect(page).not.toHaveURL(url)
+  await page.goto(url)
+  await expect(page.getByTestId('popost-projects-empty')).toBeVisible()
+  await expect(script).not.toHaveValue('本地交接')
+  await page.goto(hypit)
+  await start.click()
+  await expect(script).toHaveValue('本地交接')
+  await verifyRecoveryDenials(page, version)
+  await verifyManualCreate(page, capture)
 }
