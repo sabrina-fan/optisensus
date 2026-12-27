@@ -134,7 +134,7 @@ def linked(row: Item, boards: list[Item]) -> Item:
     return replace(row, payload={**row.payload, "canvasKey": matches[0]})
 
 
-def items(bundle: Bundle) -> list[Item]:
+def items(bundle: Bundle, *, version: int = 1) -> list[Item]:
     if bundle.source not in ("ic", "tutorial"):
         raise ValueError("wrong_workbench")
     index = {m.name: m for m in bundle.members}
@@ -145,7 +145,7 @@ def items(bundle: Bundle) -> list[Item]:
         source_boards = [r for r in rows if r.kind == "ic-canvas" and r.visibility == "shared"]
         rows.extend(linked(r, source_boards) for r in cases(bundle))
         rows.extend(showcases(index))
-        rows.extend(directories(bundle, index))
+        rows.extend(directories(bundle, index, version=version))
         rows.extend(kits(index))
         rows.extend(originals(bundle))
     return rows + list(remaining(bundle, rows))
