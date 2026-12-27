@@ -182,3 +182,34 @@ test('IC-010 外部改版后媒体对话不再可读或续轮', async () => {
   )
   assert.equal(harness.simulator.requests.length, before)
 })
+
+test('IC-010 从编辑切回只读，显式回放配对的原生工具历史且不授权执行', async () => {
+  const { id } = await createAssistantCanvas(harness, sc)
+  const { grant } = await createGrant(harness, sc, id, {
+    allowedTools: ['update_text_node'],
+    allowedNodeIds: ['text-1'],
+  })
+  const input = { ...editBody(grant.id, 'canvas-update', '改标题'), idempotencyKey: 'edit-first' }
+  assert.equal((await runAssistant(harness, sc, id, input)).status, 200)
+  const proposals = await listChanges(harness, sc, id)
+  assert.equal(proposals.length, 1)
+  const before = harness.simulator.requests.length
+  const result = await runAssistant(harness, sc, id, {
+    ...runBody(grant.id, 'canvas-update', '只解释刚才的变更'),
+    turnScope: { mode: 'read' },
+    previousTurnKey: 'edit-first',
+    idempotencyKey: 'read-history',
+  })
+  const sent = harness.simulator.requests
+    .slice(before)
+    .find((entry) => entry.path === '/v1/models/invocations')
+  assert.equal(result.status, 200, result.text)
+  assert.ok(sent, result.text)
+  const next = (sent.body as { input: Record<string, unknown> }).input
+  assert.equal(next.toolHistory, 'native')
+  assert.equal(Object.hasOwn(next, 'tools'), false)
+  assert.ok(Array.isArray(next.messages))
+  assert.deepEqual(next.historyRange, { start: 1, end: 4 })
+  assert.equal((next.messages[3] as { name?: string }).name, 'update_text_node')
+  assert.deepEqual(await listChanges(harness, sc, id), proposals)
+})

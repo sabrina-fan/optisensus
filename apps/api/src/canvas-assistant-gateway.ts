@@ -1,3 +1,4 @@
+import { dialogueFields } from './canvas-assistant/context-budget.js'
 import type { TurnMode } from './canvas-assistant/turn-key.js'
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
 import { AssistantError, assistantFail } from './canvas-assistant/errors.js'
@@ -31,11 +32,7 @@ function gatewayInput(
       return assistantFail('INVALID_ASSISTANT_INPUT', '缺少助手系统指令')
     messages = [{ ...system, content: instruction + '\n\n' + system.content }, ...rest]
   }
-  return {
-    ...(tools === undefined ? {} : { tools }),
-    ...(historyRange === undefined ? {} : { historyRange }),
-    messages,
-  }
+  return dialogueFields(messages, tools, historyRange)
 }
 
 export type InvocationLike = {

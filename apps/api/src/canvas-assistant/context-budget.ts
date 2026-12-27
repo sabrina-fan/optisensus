@@ -45,6 +45,24 @@ export function instructedSystem(content: string, instruction: string) {
   return instruction ? instruction + '\n\n' + content : content
 }
 
+// 历史工具回执不授予当前轮的执行权限。预检与实际请求共用同一组对话字段。
+export function dialogueFields(
+  messages: readonly HistoryMessage[],
+  tools: unknown,
+  historyRange?: { start: number; end: number },
+) {
+  const hasNativeHistory =
+    tools === undefined &&
+    historyRange &&
+    messages.slice(historyRange.start, historyRange.end).some((row) => row.role === 'tool')
+  return {
+    ...(tools === undefined ? {} : { tools }),
+    ...(historyRange === undefined ? {} : { historyRange }),
+    ...(hasNativeHistory ? { toolHistory: 'native' } : {}),
+    messages,
+  }
+}
+
 export function fitsCanvasContext(
   messages: readonly HistoryMessage[],
   options: {
@@ -58,10 +76,8 @@ export function fitsCanvasContext(
   for (const row of messages) text += messageTextBytes(row)
   if (text > maxCanvasChatTextBytes) return false
   const input: Record<string, unknown> = {
-    messages,
+    ...dialogueFields(messages, options.tools, options.historyRange),
     ...(options.responseFormat ? { responseFormat: options.responseFormat } : {}),
-    ...(options.historyRange ? { historyRange: options.historyRange } : {}),
-    ...(options.tools === undefined ? {} : { tools: options.tools }),
   }
   const inputBytes = Buffer.byteLength(JSON.stringify(input), 'utf8')
   if (inputBytes > maxInputBytes + text) return false
