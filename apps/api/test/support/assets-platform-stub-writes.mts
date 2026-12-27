@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { iso, readJson, sendError, sendJson, sha256 } from './assets-platform-stub-http.mts'
+import { issueWrite } from './assets-platform-stub-grants.mts'
+import { readJson, sendError, sendJson, sha256 } from './assets-platform-stub-http.mts'
 import {
   consumeFault,
   createVersion,
-  grantUrl,
-  sameScope,
+  sameGrantScope,
   verifyToken,
   versionView,
 } from './assets-platform-stub-state.mts'
@@ -52,27 +52,6 @@ function writeInputOf(body: Record<string, unknown> | null): WriteInput | null {
   }
 }
 
-function writeGrantView(write: StubWrite, request: IncomingMessage): Record<string, unknown> {
-  return {
-    grantId: write.grantId,
-    url: grantUrl(
-      {
-        grantId: write.grantId,
-        kind: 'write',
-        scope: write.scope,
-        writeId: write.writeId,
-        expiresAt: Math.floor(write.expiresAt / 1000),
-      },
-      request,
-    ),
-    method: 'PUT',
-    expiresAt: iso(write.expiresAt),
-    writeId: write.writeId,
-    maxBytes: write.maxBytes,
-    contentType: write.contentType,
-  }
-}
-
 export async function handleWriteGrantsCollection(
   state: StubState,
   request: IncomingMessage,
@@ -91,27 +70,16 @@ export async function handleWriteGrantsCollection(
     return
   }
   const writeId = `wr_${randomUUID()}`
-  const grantId = `gstub_${randomUUID()}`
-  const expiresAt = Date.now() + (state.config.writeGrantTtlSeconds ?? 30) * 1000
   const write: StubWrite = {
     writeId,
-    grantId,
     scope: caller.scope,
     status: 'pending',
     contentType: input.contentType,
     maxBytes: input.maxBytes,
     retentionClass: input.retentionClass,
-    expiresAt,
   }
   state.writes.set(writeId, write)
-  state.grants.set(grantId, {
-    grantId,
-    kind: 'write',
-    scope: caller.scope,
-    writeId,
-    expiresAt: Math.floor(expiresAt / 1000),
-  })
-  sendJson(response, 201, { writeId, grant: writeGrantView(write, request) })
+  sendJson(response, 201, { writeId, grant: issueWrite(state, request, write) })
 }
 
 function validFileName(value: unknown): value is string {
@@ -208,7 +176,7 @@ export async function handleWriteItem(
   if (caller === null) return true
   const writeId = decodeURIComponent(match[1]!)
   const write = state.writes.get(writeId)
-  if (write === undefined || !sameScope(write.scope, caller.scope)) {
+  if (write === undefined || !sameGrantScope(write.scope, caller.scope)) {
     sendError(response, 403, 'RESOURCE_ACCESS_DENIED', '资源不存在或无权访问')
     return true
   }

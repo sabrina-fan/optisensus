@@ -1,21 +1,14 @@
-import { randomUUID } from 'node:crypto'
+import { issueRead } from './assets-platform-stub-grants.mts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { iso, readJson, sendError, sendJson } from './assets-platform-stub-http.mts'
+import { readJson, sendError, sendJson } from './assets-platform-stub-http.mts'
 import {
   consumeFault,
   findVersion,
-  grantUrl,
   holdView,
   versionView,
   verifyToken,
 } from './assets-platform-stub-state.mts'
-import type {
-  StubGrant,
-  StubHold,
-  StubState,
-  StubVersion,
-  StorageScope,
-} from './assets-platform-stub-types.mts'
+import type { StubHold, StubState, StubVersion, StorageScope } from './assets-platform-stub-types.mts'
 
 type AssetIo = {
   state: StubState
@@ -135,31 +128,8 @@ async function handleReadGrant(io: AssetIo, target: VersionTarget): Promise<void
     sendError(response, 409, 'ASSET_VERSION_UNAVAILABLE', '素材版本不可用，请重新选择或上传')
     return
   }
-  const grant: StubGrant = {
-    grantId: `gstub_${randomUUID()}`,
-    kind: 'read',
-    scope,
-    versionId: version.versionId,
-    purpose,
-    expiresAt: Math.floor(Date.now() / 1000) + (state.config.readGrantTtlSeconds ?? 30),
-  }
-  state.grants.set(grant.grantId, grant)
-  state.readGrants.push({
-    grantId: grant.grantId,
-    versionId: version.versionId,
-    ownerNamespace: scope.ownerNamespace,
-    actorId: io.actorId,
-    purpose,
-  })
   sendJson(response, 201, {
-    grant: {
-      grantId: grant.grantId,
-      url: grantUrl(grant, request, state.config.readGrantScheme, state.config.readGrantHost?.()),
-      method: 'GET',
-      expiresAt: iso(grant.expiresAt * 1000),
-      purpose,
-      versionId: version.versionId,
-    },
+    grant: issueRead(state, request, { versionId: version.versionId, scope, purpose }, io.actorId),
   })
 }
 
