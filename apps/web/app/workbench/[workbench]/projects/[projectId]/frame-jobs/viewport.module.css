@@ -1,0 +1,61 @@
+.viewport {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.viewport[data-expanded='true'] {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--os-color-surface);
+  padding: 1rem;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.scroll {
+  overflow: auto;
+  max-height: 420px;
+  overscroll-behavior: contain;
+}
+.scroll > div {
+  margin-inline: auto;
+}
+.scroll video {
+  display: block;
+  max-height: none;
+}
+.viewport[data-expanded='true'] .scroll {
+  max-height: none;
+}
+.scroll[data-pan='true'] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.scroll[data-pan='true'] video {
+  pointer-events: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.row button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--os-color-border-strong);
+  border-radius: var(--os-radius-sm);
+  color: inherit;
+  background: var(--os-color-surface);
+  padding: 0.5rem 0.75rem;
+}
+.row button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.viewport :focus-visible {
+  outline: 3px solid var(--os-color-focus);
+  outline-offset: 2px;
+}

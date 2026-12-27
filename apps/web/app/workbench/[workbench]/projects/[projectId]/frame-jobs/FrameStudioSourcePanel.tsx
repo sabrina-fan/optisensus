@@ -141,7 +141,7 @@ function UploadControls({
   return (
     <div className={styles.uploadRow}>
       <label className={styles.field}>
-        <span>上传合成片源 / 恢复上传时重选同一文件</span>
+        <span>上传视频片源 / 恢复上传时重选同一文件</span>
         <input
           ref={fileInputRef}
           data-testid="studio-source-file"

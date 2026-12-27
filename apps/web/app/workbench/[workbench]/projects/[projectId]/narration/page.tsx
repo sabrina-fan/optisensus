@@ -8,6 +8,7 @@ import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
 import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
+import studio from './studio.module.css'
 import { NarrationWorkspace } from './NarrationWorkspace.tsx'
 
 export const metadata: Metadata = {
@@ -126,7 +127,7 @@ function NarrationPageMeta({
   project: { id: string; name: string; canWrite: boolean }
 }) {
   return (
-    <dl className="meta">
+    <dl className={studio.metadata}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="narration-workspace-name">{detail.workspace.name}</dd>
@@ -164,7 +165,7 @@ function NarrationPageView({
   return (
     <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'jm')}>
       <section
-        className="os-card workbench-card detail-card"
+        className={studio.studio}
         data-testid="narration-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
@@ -172,16 +173,12 @@ function NarrationPageView({
         data-role={detail.role}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
+        <header className={studio.header}>
           <div>
-            <p className="eyebrow">JM · 即梦自动生成工作台</p>
-            <h1>口播任务</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：使用平台身份查看授权视频生成模型、预算与撤权状态，编辑并保存口播任务草稿。
-            </p>
+            <h1>即梦工作台</h1>
+            <NarrationPageMeta detail={detail} project={project} />
           </div>
-          <div className="detail-header-actions">
+          <div className={studio.links}>
             <a
               className="os-button os-button--ghost"
               href={`/workbench/jm/projects/${project.id}/workflows?workspaceId=${query}`}
@@ -197,9 +194,9 @@ function NarrationPageView({
               返回工作台
             </a>
           </div>
-        </div>
-        <NarrationPageMeta detail={detail} project={project} />
+        </header>
         <NarrationWorkspace
+          key={JSON.stringify([detail.workspace.id, project.id])}
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}

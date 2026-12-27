@@ -15,6 +15,7 @@ import type {
   EditorRevisionDetail,
   EditorSummarySubtitle,
 } from '../../../../../../lib/editor-types.ts'
+import { EditorTimeline, type TimelineTools } from './EditorTimeline.tsx'
 import { EditorPreviewStage } from './EditorPreviewStage.tsx'
 import { useEditorGrants } from './use-editor-grants.ts'
 import { useEditorPreview } from './use-editor-preview.ts'
@@ -210,6 +211,7 @@ function SubtitlePositionList({
 }
 
 export function EditorPreviewPanel({
+  tools,
   assetsBase,
   detail,
   latestRevision,
@@ -217,6 +219,7 @@ export function EditorPreviewPanel({
   busy,
   onViewLatest,
 }: {
+  tools: TimelineTools | undefined
   assetsBase: string
   detail: EditorRevisionDetail
   latestRevision: number | null
@@ -248,6 +251,7 @@ export function EditorPreviewPanel({
       </div>
       <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
       <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
+      <EditorTimeline key={detail.revision} detail={detail} preview={preview} tools={tools} />
       <PreviewWarnings warnings={preview.warnings} />
       <div className={styles.previewColumns}>
         <div className={styles.column}>

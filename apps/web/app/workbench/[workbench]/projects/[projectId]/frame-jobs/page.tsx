@@ -1,3 +1,4 @@
+import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -202,21 +203,19 @@ function FrameJobsHeader({
         <p className="eyebrow">
           {studio ? 'CY · Studio · 版本探测、精确取帧与附图' : 'CY · 提交、断线查单与幂等恢复'}
         </p>
-        <h1>{studio ? '按真实 PTS 取帧、附当前帧与历史重鉴权' : '附上当前帧并恢复原单'}</h1>
+        <h1>{studio ? '取帧批注' : '附上当前帧并恢复原单'}</h1>
         <p className="lede">
           {studio
-            ? `项目「${project.name}」：核对样片/预览/成片/输出就绪、浏览器显示帧、服务端精确取帧、附图校验、COS 上传与用量对账；历史结果按原单重新鉴权，不串当前版本。`
+            ? `项目「${project.name}」：选择视频版本，逐帧核对后附图。切换版本会清空当前附图。`
             : `项目「${project.name}」：按业务号提交取帧、核对素材版本与映射、断线后按 Last-Event-ID 补齐事件，连点、断网或重启后找回原单；无法确认时显示待核对，不重复扣费。`}
         </p>
       </div>
       <div className="actionsRow" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <a
-          className="os-button os-button--ghost"
-          href={studio ? pageHref : studioHref}
-          data-testid="frame-studio-mode-toggle"
-        >
-          {studio ? '返回任务链 / 断线查单' : '进入 Frame Studio（精确取帧）'}
-        </a>
+        {!studio && (
+          <a className="os-button os-button--ghost" href={studioHref} data-testid="frame-studio-mode-toggle">
+            进入 Frame Studio（精确取帧）
+          </a>
+        )}
         <a
           className="os-button os-button--ghost back-link"
           href={workbenchHref}
@@ -257,6 +256,9 @@ function FrameJobsPageView({
       >
         <FrameJobsHeader detail={detail} project={project} studio={studio} />
         <FrameJobsMeta detail={detail} project={project} />
+        {studio ? (
+          <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="frame-jobs" />
+        ) : null}
         {studio ? (
           <FrameStudioWorkspace
             base={base}

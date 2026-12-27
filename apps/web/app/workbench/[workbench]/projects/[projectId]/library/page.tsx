@@ -1,3 +1,4 @@
+import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -199,6 +200,7 @@ function LibraryPageView({
           </a>
         </div>
         <LibraryPageMeta detail={detail} project={project} />
+        <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="library" />
         <LibraryWorkspace base={base} canWrite={project.canWrite} initialBookId={initialBookId} />
       </section>
     </WorkbenchShell>

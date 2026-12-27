@@ -1,3 +1,4 @@
+import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -183,6 +184,7 @@ function EditPageView({
           </div>
         </div>
         <EditPageMeta detail={detail} project={project} />
+        <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="edit-approvals" />
         <EditApprovalWorkspace
           workspaceId={detail.workspace.id}
           projectId={project.id}

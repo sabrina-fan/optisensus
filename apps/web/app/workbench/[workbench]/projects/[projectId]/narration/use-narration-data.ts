@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   errorMessageOf,
   fetchNarrationLibraries,
@@ -20,6 +20,7 @@ export type NarrationDataState = {
   trash: JmTaskTrashEntry[]
   loading: boolean
   error: string | null
+  retry: () => void
   reloadModels: () => Promise<JmModels>
   reloadLibraries: () => Promise<void>
   reloadTasks: () => Promise<void>
@@ -48,13 +49,10 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
   const [libraries, setLibraries] = useState<JmLibrary[]>([])
   const [tasks, setTasks] = useState<JmTaskSummary[]>([])
   const [trash, setTrash] = useState<JmTaskTrashEntry[]>([])
+  const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const reloadModels = useCallback(async (): Promise<JmModels> => {
-    const data = await fetchNarrationModels(workspaceId)
-    setModels(data)
-    return data
-  }, [workspaceId])
+  const { modelSequence, reloadModels } = useModelReload(workspaceId, setModels)
   const reloadLibraries = useCallback(async (): Promise<void> => {
     const data = await fetchNarrationLibraries(workspaceId)
     setLibraries(data.libraries)
@@ -68,12 +66,13 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
   useEffect(() => {
     let cancelled = false
     async function load(): Promise<void> {
+      const request = ++modelSequence.current
       setLoading(true)
       setError(null)
       try {
         const snapshot = await loadNarrationData(workspaceId, projectId)
         if (cancelled) return
-        setModels(snapshot.models)
+        if (request === modelSequence.current) setModels(snapshot.models)
         setLibraries(snapshot.libraries)
         setTasks(snapshot.tasks)
         setTrash(snapshot.trash)
@@ -87,8 +86,9 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
     return () => {
       cancelled = true
     }
-  }, [workspaceId, projectId])
+  }, [workspaceId, projectId, attempt, modelSequence])
   return {
+    retry: () => setAttempt((value) => value + 1),
     models,
     libraries,
     tasks,
@@ -100,4 +100,16 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
     reloadTasks,
     reloadTrash,
   }
+}
+
+function useModelReload(workspaceId: string, setModels: (models: JmModels | null) => void) {
+  const modelSequence = useRef(0)
+  const reloadModels = useCallback(async (): Promise<JmModels> => {
+    const request = ++modelSequence.current
+    setModels(null)
+    const data = await fetchNarrationModels(workspaceId)
+    if (request === modelSequence.current) setModels(data)
+    return data
+  }, [workspaceId, setModels])
+  return { modelSequence, reloadModels }
 }
