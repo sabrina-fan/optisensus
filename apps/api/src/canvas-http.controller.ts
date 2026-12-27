@@ -59,6 +59,18 @@ export class CanvasController {
     )
   }
 
+  @Get(`${base}/:canvasId/media/preview`)
+  previewMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.previewMedia(
+        routeOf(request),
+        routeParam(request, 'canvasId'),
+        queryOf(request),
+        requestHeader(request, 'range'),
+      ),
+    )
+  }
+
   @Get(`${base}/:canvasId/archive`)
   exportCanvasArchive(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'canvases.request_failed', () =>

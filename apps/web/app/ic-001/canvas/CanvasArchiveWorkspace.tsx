@@ -1,8 +1,10 @@
 'use client'
 
-import { AppShell } from '@optisensus/ui'
+import { AppShell, type ShellWorkspaceGroup } from '@optisensus/ui'
 import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation.js'
+import { overviewNavigationKey, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
+import { useState, type ReactNode } from 'react'
 import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
@@ -20,6 +22,7 @@ import styles from './CanvasArchive.module.css'
 export type CanvasArchiveWorkspaceProps = {
   workspaces: readonly CanvasWorkspaceOption[]
   workspaceId: string
+  navigation?: readonly ShellWorkspaceGroup[] | undefined
   canvasId?: string | undefined
   onWorkspaceChange: (workspaceId: string) => void
 }
@@ -85,30 +88,97 @@ function CanvasMain(props: {
   )
 }
 
+const overview = { key: overviewNavigationKey(), label: '工作空间总览', href: '/workbench' }
 const emptyProjects: readonly CanvasProjectOption[] = []
+
+function CanvasNavigation({
+  navigation,
+  workspaceId,
+  dirty,
+  children,
+}: {
+  navigation: readonly ShellWorkspaceGroup[]
+  workspaceId: string
+  dirty: boolean
+  children: ReactNode
+}) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function signOut() {
+    if (busy || (dirty && !window.confirm('画布有未保存的修改。放弃修改并退出登录？'))) return
+    setBusy(true)
+    setFailed(false)
+    try {
+      const result = await fetch('/api/auth/sign-out', {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+      })
+      if (result.ok || result.status === 401) {
+        router.replace('/login')
+        return
+      }
+    } catch {
+      // 网络异常时保留当前编辑状态，允许重试。
+    }
+    setBusy(false)
+    setFailed(true)
+  }
+  return (
+    <AppShell
+      brand={WORKBENCH_BRAND}
+      offlineCopy={SHELL_OFFLINE_COPY}
+      mainClassName={styles.shell}
+      navigation={navigation}
+      overview={overview}
+      activeKey={workbenchNavigationKey(workspaceId, 'ic')}
+      onSignOut={() => {
+        void signOut()
+      }}
+      signOutBusy={busy}
+    >
+      {failed && (
+        <p role="alert" className={styles.errorBanner}>
+          退出登录失败，请重试。
+        </p>
+      )}
+      {children}
+    </AppShell>
+  )
+}
 
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
   const { workspaceId, controller } = props
   const [dirty, changed] = useState(false)
   const active = controller.collection.canvas
+  const content = (
+    <div
+      className={styles.page}
+      data-testid="canvas-archive-workbench"
+      data-workspace-id={workspaceId}
+      data-can-write={String(controller.canWrite)}
+    >
+      {active && (
+        <CanvasBoard
+          key={active.id + ':' + active.version}
+          canvas={active}
+          state={controller}
+          changed={changed}
+        />
+      )}
+      <CanvasLibrary {...props} dirty={dirty} />
+    </div>
+  )
+  if (props.navigation)
+    return (
+      <CanvasNavigation navigation={props.navigation} workspaceId={workspaceId} dirty={dirty}>
+        {content}
+      </CanvasNavigation>
+    )
   return (
     <AppShell brand={WORKBENCH_BRAND} offlineCopy={SHELL_OFFLINE_COPY} mainClassName={styles.shell}>
-      <div
-        className={styles.page}
-        data-testid="canvas-archive-workbench"
-        data-workspace-id={workspaceId}
-        data-can-write={String(controller.canWrite)}
-      >
-        {active && (
-          <CanvasBoard
-            key={active.id + ':' + active.version}
-            canvas={active}
-            state={controller}
-            changed={changed}
-          />
-        )}
-        <CanvasLibrary {...props} dirty={dirty} />
-      </div>
+      {content}
     </AppShell>
   )
 }

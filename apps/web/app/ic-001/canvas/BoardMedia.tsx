@@ -1,3 +1,4 @@
+import { useArchiveSource, VisibleMedia, Stream } from './BoardArchiveMedia.tsx'
 import { memo, useEffect, useState, useRef } from 'react'
 import { parseCameraControl } from '../../../lib/camera/camera-control.ts'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
@@ -90,8 +91,17 @@ function Picture({ node, src, fail }: { node: CanvasNode; src: string; fail: () 
 function Player({ node, src }: { node: CanvasNode; src: string }) {
   const [failed, set] = useState(false)
   const fail = () => set(true)
-  if (failed) return <p role="alert">无法解码素材，请检查文件格式</p>
-  if (src.startsWith('data:image/')) return <Picture node={node} src={src} fail={fail} />
+  const archived = src.startsWith('/')
+  if (failed)
+    return (
+      <div className={styles.failure} role="alert">
+        {archived ? '预览失败，请检查访问权限、画布版本或文件格式' : '无法解码素材，请检查文件格式'}
+        <button onClick={() => set(false)}>重试预览</button>
+      </div>
+    )
+  if (archived && (node.type === 'video' || node.type === 'audio'))
+    return <Stream node={node} src={src} fail={fail} />
+  if (archived || src.startsWith('data:image/')) return <Picture node={node} src={src} fail={fail} />
   if (src.startsWith('data:video/')) return <Film title={node.title} src={src} fail={fail} />
   return (
     <>
@@ -107,35 +117,59 @@ function Player({ node, src }: { node: CanvasNode; src: string }) {
   )
 }
 
-export const Preview = memo(function Preview({ node }: { node: CanvasNode }) {
+export const Preview = memo(function Preview({
+  node,
+  expanded = false,
+}: {
+  node: CanvasNode
+  expanded?: boolean
+}) {
+  const archive = useArchiveSource(node)
   const src = mediaSource(node)
+  if (src) return <Player key={src} node={node} src={src} />
+  if (archive && expanded)
+    return (
+      <div className={styles.archive}>
+        <Player key={archive} node={node} src={archive} />
+      </div>
+    )
+  if (archive)
+    return (
+      <VisibleMedia key={archive}>
+        <Player node={node} src={archive} />
+      </VisibleMedia>
+    )
+  return <Placeholder node={node} />
+})
+
+function Placeholder({ node }: { node: CanvasNode }) {
   const { content, prompt, storageKey } = node.metadata
   const text = content || prompt
-  if (src) return <Player key={src} node={node} src={src} />
-  if (typeof storageKey === 'string')
-    return (
-      <p>
-        归档媒体仅提供摘要
-        <br />
-        {storageKey}
-      </p>
-    )
+  if (storageKey && ['image', 'panorama', 'video', 'audio'].includes(node.type))
+    return <p>媒体未保存或格式不支持预览</p>
   if (typeof text === 'string' && text) return <p>{text}</p>
   return <p>双击编辑 · {kinds[node.type as Kind] ?? node.type}</p>
-})
+}
 
 export function ExpandMedia({ nodes, selection }: { nodes: CanvasNode[]; selection: string[] }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [open, set] = useState(false)
+  const origin = useRef<HTMLMediaElement | null>(null)
   const node = selection.length === 1 ? nodes.find((n) => n.id === selection[0]) : undefined
-  if (!node || !mediaSource(node)) return null
+  const archive = useArchiveSource(node)
+  if (!node || !(mediaSource(node) || archive)) return null
   return (
     <>
       <button
         onClick={() => {
-          document
-            .querySelectorAll<HTMLMediaElement>('[data-node] video,[data-node] audio')
-            .forEach((el) => el.pause())
+          const board = ref.current?.closest('[data-view]')
+          const players =
+            board?.querySelectorAll<HTMLMediaElement>('[data-node] video,[data-node] audio') ?? []
+          origin.current = null
+          for (const player of players) {
+            player.pause()
+            if (archive && player.getAttribute('src') === archive) origin.current = player
+          }
           set(true)
           ref.current?.showModal()
         }}
@@ -147,7 +181,18 @@ export function ExpandMedia({ nodes, selection }: { nodes: CanvasNode[]; selecti
         data-panel
         className={styles.viewer}
         aria-label="素材预览"
-        onClose={() => set(false)}
+        onLoadedMetadataCapture={(event) => {
+          if (event.target instanceof HTMLMediaElement && origin.current)
+            event.target.currentTime = origin.current.currentTime
+        }}
+        onClose={(event) => {
+          // A queued close can arrive after the next node has already opened.
+          if (event.currentTarget.open) return
+          const media = event.currentTarget.querySelector<HTMLMediaElement>('audio,video')
+          if (media?.readyState && origin.current) origin.current.currentTime = media.currentTime
+          origin.current = null
+          set(false)
+        }}
         onKeyDown={(e) => e.stopPropagation()}
         onContextMenu={(e) => e.stopPropagation()}
       >
@@ -155,7 +200,7 @@ export function ExpandMedia({ nodes, selection }: { nodes: CanvasNode[]; selecti
           <strong>{node.title}</strong>
           <button onClick={() => ref.current?.close()}>关闭预览</button>
         </header>
-        {open && <Preview node={node} />}
+        {open && <Preview node={node} expanded />}
       </dialog>
     </>
   )

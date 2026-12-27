@@ -259,8 +259,8 @@ export function grantUrl(
   grant: StubGrant,
   request: IncomingMessage,
   scheme: 'http' | 'https' = 'http',
+  base = request.headers.host,
 ): string {
-  const base = request.headers.host
   const host = typeof base === 'string' && base.length > 0 ? base : '127.0.0.1'
   return `${scheme}://${host}/v1/cos/grants/${encodeURIComponent(grant.grantId)}?sig=${encodeURIComponent(grant.grantId)}`
 }
