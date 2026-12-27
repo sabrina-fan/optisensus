@@ -42,7 +42,9 @@ export async function soundtrack(
   seconds: number,
 ) {
   const bed = join(input.assetsDir, 'soundtrack.wav')
-  const spans = coverage.map(({ startMs, endMs }) => 'between(t,' + startMs / 1000 + ',' + endMs / 1000 + ')')
+  // first_pts=0 and 48 samples per frame at 48 kHz make frame n exactly
+  // millisecond n. Integer comparisons include both ends without timestamp drift.
+  const spans = coverage.map(({ startMs, endMs }) => `between(n,${startMs},${endMs})`)
   const gain = spans.length
     ? `asetnsamples=n=48:p=0,volume='if(${spans.join('+')},0.035,0.75)':eval=frame,`
     : ''
