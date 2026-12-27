@@ -9,8 +9,11 @@ import {
   sharedKey,
   sharedStyles,
 } from './support/cy-012-style-sources.mts'
+import { verifyWithdrawnRetry } from './support/cy-015-book-studio-batch-flow.mts'
+import { checkSingles } from './support/cy-012-studio-reopen.mts'
 import { runCreationFlow } from './support/cy-012-book-studio-creation-flow.mts'
 import {
+  type StudioWebStartOptions,
   startStudioWebServices,
   openStudio,
   uploadPdf,
@@ -21,30 +24,47 @@ import {
 test(
   'CY-012 图书创作模式页面全流程：五种模式、1～30 款风格、历史片延续、自由创作确认与沙箱阻断及批量创作',
   { timeout: 600000 },
-  async () => {
-    const services = await startStudioWebServices({ free: true })
-    let browser: Browser | undefined
-    try {
-      browser = await chromium.launch({
-        headless: true,
-        args: ['--autoplay-policy=no-user-gesture-required'],
-      })
-      const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
-      const page = await context.newPage()
-      const blocked: string[] = []
-      const webOrigin = new URL(services.webBase).origin
-      await blockExternal(page, webOrigin, blocked, services.allowedOrigins)
-      try {
-        await runCreationFlow(page, services, blocked)
-      } finally {
-        await context.close()
-      }
-    } finally {
-      await browser?.close().catch(() => undefined)
-      await services.close()
-    }
-  },
+  () => withStudio(runCreationFlow, { free: true }),
 )
+
+test('CY-010/012 同名书隔离、损坏 PDF 与同稿智能随机延续重开', { timeout: 215000 }, () =>
+  withStudio(async (page, services) => {
+    await openStudio(page, services)
+    await checkSingles(page)
+  }),
+)
+
+test('CY-015 随包原件撤架后补交拒绝，保留同批成功片与入工程结果', { timeout: 190000 }, async (t) => {
+  const { bundleFixture } = await import('../../api/test/support/bundle-fixtures.mts')
+  const files = bundleFixture()
+  t.after(files.close)
+  await withStudio(
+    async (page, services) => {
+      const withdraw = await publishStyle(files, services.apiBase)
+      await verifyWithdrawnRetry(page, services, sharedKey, withdraw)
+    },
+    { apiEnv: { OPTISENSUS_BUNDLE_ROOT: files.root } },
+  )
+})
+
+async function withStudio(run: typeof runCreationFlow, options: StudioWebStartOptions = {}) {
+  const services = await startStudioWebServices(options)
+  let browser: Browser | undefined
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      args: ['--autoplay-policy=no-user-gesture-required'],
+    })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+    const blocked: string[] = []
+    await blockExternal(page, new URL(services.webBase).origin, blocked, services.allowedOrigins)
+    await run(page, services, blocked)
+    expect(blocked).toEqual([])
+  } finally {
+    await browser?.close().catch(() => undefined)
+    await services.close()
+  }
+}
 
 async function publishStyle(
   files: ReturnType<typeof import('../../api/test/support/bundle-fixtures.mts').bundleFixture>,
