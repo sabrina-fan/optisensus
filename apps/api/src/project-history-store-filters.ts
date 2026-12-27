@@ -1,3 +1,5 @@
+import type { ProjectHistoryStore } from './project-history-store-types.ts'
+import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.ts'
 import { scopeColumns } from './project-history/records.ts'
 import type { ProjectHistoryScope } from './project-history/types.ts'
 
@@ -21,13 +23,20 @@ export function dateOfInput(iso: string): Date {
   return value
 }
 
-export function dueHistory(scope: ProjectHistoryScope, at: Date) {
+function dueHistory(scope: ProjectHistoryScope, at: Date) {
   return {
     ...scopeWhere(scope),
     deletedAt: { not: null },
     purgedAt: null,
     expiresAt: { lte: at },
   }
+}
+
+// purgedAt 为空时，清理人和更新时间标记在途释放。进程退出后，下一批可接手过期租约。
+function availablePurge(at: Date) {
+  const requestMs = platformRequestTimeoutMs(resolveApiConfig(process.env).platform)
+  const stale = new Date(at.getTime() - requestMs - 5000)
+  return { OR: [{ purgedByUserId: null }, { updatedAt: { lte: stale } }] }
 }
 
 export function purgeCandidates(scope: ProjectHistoryScope, at: Date, limit: number, actorId?: string) {
@@ -39,6 +48,7 @@ export function purgeCandidates(scope: ProjectHistoryScope, at: Date, limit: num
   return {
     where: {
       ...due,
+      ...availablePurge(at),
       createdByUserId: actorId,
       deletedByUserId: actorId,
       references: { none: { state: 'active' } },
@@ -46,4 +56,22 @@ export function purgeCandidates(scope: ProjectHistoryScope, at: Date, limit: num
     orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
     take: limit,
   }
+}
+
+export function purgeClaim(input: Parameters<ProjectHistoryStore['purgeExpired']>[0]) {
+  const { record, purgedByUserId, automatic } = input
+  const target = {
+    ...dueHistory(input.scope, dateOfInput(input.purgedAt)),
+    id: record.id,
+    renderId: record.renderId,
+    outputVersionId: record.outputVersionId,
+    ...(automatic ? { createdByUserId: purgedByUserId, deletedByUserId: purgedByUserId } : {}),
+    references: { none: { state: 'active' } },
+  }
+  const previous = dateOfInput(record.updatedAt)
+  // 即使同毫秒重试，也不能让旧回执匹配新一轮领取。
+  const claimedAt = new Date(Math.max(Date.now(), previous.getTime() + 1))
+  const data = { purgedByUserId, updatedAt: claimedAt }
+  const where = { ...target, ...availablePurge(claimedAt), updatedAt: previous }
+  return { where, data, owned: { ...target, ...data } }
 }
