@@ -17,6 +17,11 @@ import { useEditorDelivery } from './use-editor-delivery.ts'
 import { useEditorWorkspace } from './use-editor-workspace.ts'
 import styles from './editor.module.css'
 
+function focusError(node: HTMLDivElement | null) {
+  node?.focus({ preventScroll: true })
+  node?.scrollIntoView({ block: 'center' })
+}
+
 function WorkspaceMessages({
   state,
   canWrite,
@@ -37,9 +42,11 @@ function WorkspaceMessages({
         </FormMessage>
       ) : null}
       {state.error ? (
-        <FormMessage kind="error" testId="editor-error">
-          {state.error}
-        </FormMessage>
+        <div tabIndex={-1} ref={focusError}>
+          <FormMessage kind="error" testId="editor-error">
+            {state.error}
+          </FormMessage>
+        </div>
       ) : null}
       {state.conflict ? (
         <div className={styles.conflict} data-testid="editor-conflict">

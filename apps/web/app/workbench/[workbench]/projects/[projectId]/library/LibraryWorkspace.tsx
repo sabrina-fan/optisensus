@@ -8,10 +8,12 @@ import styles from './library.module.css'
 import { useLibraryData } from './useLibraryData.ts'
 
 export function LibraryWorkspace({
+  frameBase,
   base,
   canWrite,
   initialBookId,
 }: {
+  frameBase: string
   base: string
   canWrite: boolean
   initialBookId: string
@@ -27,6 +29,7 @@ export function LibraryWorkspace({
       {data.loading ? <p className={styles.panelNote}>正在加载项目素材集…</p> : null}
       <LocalSelection base={base} options={data.options} canWrite={canWrite} onItemsChanged={data.refresh} />
       <LibraryItems
+        frameBase={frameBase}
         items={data.items}
         options={data.options}
         canWrite={canWrite}

@@ -4,14 +4,17 @@ import { ActionButton } from '@optisensus/ui'
 import { useState } from 'react'
 import { itemDetail } from '../../../../../../lib/library-format.ts'
 import type { LibraryItem, LibraryOptions } from '../../../../../../lib/library-types.ts'
+import { LibraryFrame, useVideoVersions } from './LibraryFrame.tsx'
 import styles from './library.module.css'
 
 function ItemCard({
+  assets,
   item,
   canWrite,
   busy,
   onDelete,
 }: {
+  assets: ReturnType<typeof useVideoVersions>
   item: LibraryItem
   canWrite: boolean
   busy: boolean
@@ -28,12 +31,18 @@ function ItemCard({
       data-corrupt={String(item.corrupt)}
     >
       <div className={styles.itemMain}>
+        <LibraryFrame item={item} assets={assets} />
         <span className={styles.itemPath}>{item.relativePath}</span>
         <div className={styles.tagRow}>
           <span className={styles.tag}>{item.categoryLabel}</span>
-          <span className={styles.tag}>{item.purposeLabel}</span>
+          <span className={styles.tag}>用途：{item.purposeLabel}</span>
           {item.corrupt ? <span className={styles.corrupt}>损坏 · 自动选镜已排除</span> : null}
         </div>
+        {!item.corrupt &&
+          item.kind === 'video' &&
+          (item.width === null || item.height === null || item.durationMs === null) && (
+            <span className={styles.muted}>尺寸或时长未探测完整 · 不参与自动选镜</span>
+          )}
         <span className={styles.muted}>{itemDetail(item)}</span>
         <span className={styles.muted}>
           SHA-256 {item.sha256.slice(0, 12)}… · 更新于 {item.updatedAt.replace('T', ' ').slice(0, 19)}
@@ -152,12 +161,14 @@ function filterItems(
 }
 
 export function LibraryItems({
+  frameBase,
   items,
   options,
   canWrite,
   busyItemId,
   onDelete,
 }: {
+  frameBase: string
   items: readonly LibraryItem[]
   options: LibraryOptions
   canWrite: boolean
@@ -167,20 +178,11 @@ export function LibraryItems({
   const [bookId, setBookId] = useState('')
   const [purpose, setPurpose] = useState('')
   const [category, setCategory] = useState('')
+  const assets = useVideoVersions(frameBase, items)
   const visible = filterItems(items, { bookId, purpose, category })
   return (
     <section className={styles.panel} data-testid="library-items-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <h2>2. 项目素材集</h2>
-          <p className={styles.panelNote}>
-            已上传到项目并登记到平台素材版本的本地素材；可按图书、用途和分类筛选。
-          </p>
-        </div>
-        <span className="count-badge" data-testid="library-item-count">
-          {visible.length} / {items.length} 条
-        </span>
-      </div>
+      <ItemsHeading count={visible.length} total={items.length} />
       <FilterBar
         options={options}
         bookId={bookId}
@@ -198,6 +200,7 @@ export function LibraryItems({
         <div className={styles.itemGrid}>
           {visible.map((item) => (
             <ItemCard
+              assets={assets}
               key={item.id}
               item={item}
               canWrite={canWrite}
@@ -208,5 +211,21 @@ export function LibraryItems({
         </div>
       )}
     </section>
+  )
+}
+
+function ItemsHeading({ count, total }: { count: number; total: number }) {
+  return (
+    <div className={styles.panelHead}>
+      <div>
+        <h2>2. 项目素材集</h2>
+        <p className={styles.panelNote}>
+          图书自动选镜仅使用 MP4。可解码的 WebM 可用于取帧和工程剪辑。首帧仅供辨认，不能保证整段可用。
+        </p>
+      </div>
+      <span className="count-badge" data-testid="library-item-count">
+        {count} / {total} 条
+      </span>
+    </div>
   )
 }

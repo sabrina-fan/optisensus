@@ -18,6 +18,14 @@ function errorMessageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback
 }
 
+function selectionError(cause: unknown, action: string) {
+  const reason =
+    cause instanceof EditorApiError && !/[:/?=&]|token|signature|credential/iu.test(cause.message)
+      ? cause.message
+      : '请检查素材是否可读、是否有访问权限及网络连接。'
+  return action + '未完成。' + reason + ' 已保留当前选择和填写内容。'
+}
+
 function isStaleError(error: unknown): error is EditorApiError {
   return error instanceof EditorApiError && error.code === 'EDITOR_REVISION_STALE'
 }
@@ -153,7 +161,7 @@ function useEditorInitialize(base: string, docs: EditorDocuments, activity: Edit
         setEpoch((value) => value + 1)
         return true
       } catch (cause) {
-        setError(errorMessageOf(cause, '工程时间线初始化失败'))
+        setError(selectionError(cause, '初始化'))
         return false
       } finally {
         setBusy(false)
@@ -180,7 +188,7 @@ function useEditorSave(base: string, docs: EditorDocuments, activity: EditorActi
         setEpoch((value) => value + 1)
         return true
       } catch (cause) {
-        const message = errorMessageOf(cause, '工程修订保存失败')
+        const message = selectionError(cause, '另存修订')
         setError(message)
         if (isStaleError(cause)) setConflict(message)
         return false

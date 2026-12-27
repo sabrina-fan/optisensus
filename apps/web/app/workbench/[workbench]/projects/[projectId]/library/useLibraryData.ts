@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   deleteLibraryItem,
   listLibraryItems,
@@ -9,7 +9,9 @@ import {
 import type { LibraryItem, LibraryOptions } from '../../../../../../lib/library-types.ts'
 
 function messageOf(problem: unknown, fallback: string): string {
-  return problem instanceof Error ? problem.message : fallback
+  return problem instanceof Error && !/[:/?=&]|token|signature|credential/iu.test(problem.message)
+    ? problem.message
+    : fallback
 }
 
 export function useLibraryData(base: string) {
@@ -19,22 +21,25 @@ export function useLibraryData(base: string) {
   const [busyItemId, setBusyItemId] = useState('')
   const [loadError, setLoadError] = useState('')
 
+  const generation = useRef(0)
   const refresh = useCallback(async (): Promise<void> => {
+    const current = ++generation.current
     try {
       const result = await listLibraryItems(base)
+      if (current !== generation.current || document.hidden) return
       setItems(result.items)
       setOptions(result.options)
       setLoadError('')
     } catch (problem) {
+      if (current !== generation.current) return
+      setItems([])
       setLoadError(messageOf(problem, '素材列表加载失败'))
     } finally {
-      setLoading(false)
+      if (current === generation.current) setLoading(false)
     }
   }, [base])
 
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
+  useLibraryVisibility(refresh, generation, setItems)
 
   const remove = useCallback(
     async (itemId: string): Promise<void> => {
@@ -44,6 +49,7 @@ export function useLibraryData(base: string) {
         await deleteLibraryItem(base, itemId)
         await refresh()
       } catch (problem) {
+        await refresh()
         setLoadError(messageOf(problem, '删除素材失败'))
       } finally {
         setBusyItemId('')
@@ -53,4 +59,32 @@ export function useLibraryData(base: string) {
   )
 
   return { items, options, loading, busyItemId, loadError, refresh, remove }
+}
+
+function useLibraryVisibility(
+  refresh: () => Promise<void>,
+  generation: { current: number },
+  setItems: (items: LibraryItem[]) => void,
+) {
+  useEffect(() => {
+    function cancelPending() {
+      generation.current++
+    }
+    function invalidate() {
+      cancelPending()
+      setItems([])
+    }
+    function resume() {
+      if (document.hidden) invalidate()
+      else void refresh()
+    }
+    resume()
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('pagehide', invalidate)
+    return () => {
+      cancelPending()
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('pagehide', invalidate)
+    }
+  }, [refresh, generation, setItems])
 }

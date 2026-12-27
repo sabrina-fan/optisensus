@@ -94,7 +94,9 @@ function SelectionTimingFields({
       </label>
       <div className={styles.field} data-testid="selection-matched-count">
         可参与选镜的素材：{matched} 条
-        <span className={styles.muted}>损坏、尺寸不足 300px 或时长不足 0.5 秒会被过滤。</span>
+        <span className={styles.muted}>
+          图书自动选镜限 MP4，需已探测、未损坏，宽高均至少 300px，时长至少 0.5 秒。
+        </span>
       </div>
     </div>
   )
