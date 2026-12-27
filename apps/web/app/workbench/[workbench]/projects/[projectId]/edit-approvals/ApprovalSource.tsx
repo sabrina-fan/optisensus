@@ -125,20 +125,23 @@ function EditorChoice(props: SourceProps) {
             </option>
             {rows?.map((item) => (
               <option key={item.revision} value={item.revision}>
-                第 {item.revision} 版 · {item.description} · 剪去 {item.pauseTrim?.removedFrames} 帧
+                第 {item.revision} 版 · 剪去 {item.pauseTrim?.removedFrames} 帧
               </option>
             ))}
           </select>
         </label>
       )}
       {row ? (
-        <SegmentFields
-          key={row.revision}
-          {...props}
-          frames={row.frameCount}
-          fps={row.fps}
-          revision={row.revision}
-        />
+        <>
+          <p className={styles.hint}>{row.description}</p>
+          <SegmentFields
+            key={row.revision}
+            {...props}
+            frames={row.frameCount}
+            fps={row.fps}
+            revision={row.revision}
+          />
+        </>
       ) : (
         props.action(null)
       )}

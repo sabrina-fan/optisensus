@@ -5,6 +5,7 @@ import { editorBasePath } from '../../../../../../lib/editor-client.ts'
 import { editApprovalBasePath } from '../../../../../../lib/edit-approval-client.ts'
 import {
   editModeLabel,
+  editSecondsLabel,
   editStageLabel,
   resumeSummaryText,
   shortEditDigest,
@@ -60,6 +61,7 @@ function WorkspaceMessages({
 }
 
 function DetailHeader({ detail }: { detail: EditApprovalDetail }) {
+  const original = detail.binding.original
   return (
     <div className={styles.detailHead}>
       <div>
@@ -67,6 +69,13 @@ function DetailHeader({ detail }: { detail: EditApprovalDetail }) {
           {editModeLabel(detail.screenshotMode)} · {editStageLabel(detail.stage)}
         </p>
         <h2 data-testid="edit-detail-title">{detail.title}</h2>
+        {original?.editorRevision !== undefined && (
+          <p className={styles.lockedLine} data-testid="edit-bound-revision">
+            工程第 {original.editorRevision} 版 · 剪后 {editSecondsLabel(original.timeline.durationSeconds)} ·
+            样片 {editSecondsLabel(original.sampleRange.startSeconds)}–
+            {editSecondsLabel(original.sampleRange.endSeconds)}
+          </p>
+        )}
         <p className={styles.note}>
           快照 {detail.animationTitle}（{shortEditDigest(detail.animationSnapshotDigest)}） · 提案{' '}
           {detail.proposalTitle}（v{detail.proposalRevision}） · 流程 v{detail.version}

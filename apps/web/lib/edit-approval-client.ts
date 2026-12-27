@@ -124,6 +124,18 @@ export function fetchEditApprovalDetail(base: string, editId: string): Promise<E
   return detailOf(base, editId, undefined, '审批流程详情加载失败')
 }
 
+function matchesSegment(
+  bound: NonNullable<EditApprovalDetail['binding']['original']>,
+  input: EditOriginalInput,
+) {
+  const { sampleRange, timeline } = bound
+  if (!input.range) return sampleRange.startFrame === 0 && sampleRange.endFrame === timeline.frames
+  return (
+    Math.abs(sampleRange.startFrame - input.range.startSeconds * timeline.fps) <= 1e-6 &&
+    Math.abs(sampleRange.endFrame - input.range.endSeconds * timeline.fps) <= 1e-6
+  )
+}
+
 function checkSource(detail: EditApprovalDetail, input: EditOriginalInput | undefined) {
   if (!input) return detail
   const bound = detail.binding.original
@@ -132,7 +144,7 @@ function checkSource(detail: EditApprovalDetail, input: EditOriginalInput | unde
     bound.version !== input.version ||
     bound.assetId !== input.assetId ||
     bound.versionId !== input.versionId ||
-    (input.version === 2 && (bound.version !== 2 || bound.editorRevision !== input.editorRevision))
+    (input.version === 2 && (bound.editorRevision !== input.editorRevision || !matchesSegment(bound, input)))
   ) {
     throw new EditApprovalApiError(
       'EDIT_EDITOR_REVISION_MISMATCH',
