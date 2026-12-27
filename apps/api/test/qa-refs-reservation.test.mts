@@ -17,6 +17,8 @@ test('转写实耗超预算回滚后，两项待核对预留都补齐执行号�
   const sc = await harness.newScenario('ic')
   await configureSpeechBudget(sc, 'speech.transcribe', true)
   await putBudget(sc, SPEECH_MODEL, FEE, 100)
+  // 首次用量详情尚无执行号，查单时恢复模拟器的完整回执。
+  harness.simulator.setNextUsageOverride({ executionId: null })
   const submitted = speechOf(
     await speechApi(harness, sc, '', {
       method: 'POST',
@@ -25,14 +27,18 @@ test('转写实耗超预算回滚后，两项待核对预留都补齐执行号�
     202,
   )
   assert.ok(submitted.usageId)
+  assert.equal(submitted.status, 'transcribing')
+  harness.simulator.setUsageOverride(submitted.usageId, undefined)
   const before = await summary(sc)
   assert.equal(before.reservations.length, 2)
   for (const row of before.reservations) {
     assert.equal(row.usageId, submitted.usageId)
+    assert.equal(row.status, 'reserved')
     assert.equal(row.executionId, null)
   }
   const fetched = speechOf(await speechApi(harness, sc, `/${submitted.transcriptionId}`), 200)
   assert.equal(fetched.status, 'succeeded')
+  assert.equal(fetched.usageId, submitted.usageId)
   const after = await summary(sc)
   assert.deepEqual(after.accounts, before.accounts)
   assert.deepEqual(after.ledgerEntries.map((e) => e.kind).sort(), ['reserve', 'reserve', 'review', 'review'])
@@ -41,7 +47,29 @@ test('转写实耗超预算回滚后，两项待核对预留都补齐执行号�
     ['budget_exceeded_on_settlement', 'budget_exceeded_on_settlement'],
   )
   assert.equal(after.reservations.length, 2)
+  assert.deepEqual(
+    after.reservations.map((row) => row.id).sort(),
+    before.reservations.map((row) => row.id).sort(),
+  )
   for (const row of after.reservations) {
+    assert.equal(row.status, 'reserved')
+    assert.equal(row.usageId, submitted.usageId)
+    assert.equal(row.executionId, 'run_sim_0001')
+  }
+})
+
+test('转写首次用量详情已有执行号，两项预留在查单前就绑定双号', async () => {
+  const sc = await harness.newScenario('ic')
+  await configureSpeechBudget(sc, 'speech.transcribe', true)
+  const submitted = speechOf(
+    await speechApi(harness, sc, '', { method: 'POST', body: speechBody('refs-complete') }),
+    202,
+  )
+  assert.equal(submitted.status, 'transcribing')
+  assert.ok(submitted.usageId)
+  const { reservations } = await summary(sc)
+  assert.equal(reservations.length, 2)
+  for (const row of reservations) {
     assert.equal(row.status, 'reserved')
     assert.equal(row.usageId, submitted.usageId)
     assert.equal(row.executionId, 'run_sim_0001')
