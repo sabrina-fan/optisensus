@@ -1,3 +1,4 @@
+import { ModelGatewayService } from './model-gateway.service.js'
 import { selectedSkill } from './canvas-assistant/system-refs.js'
 import { IdentityService } from './identity.service.js'
 import { checkVideoGrant } from './canvas-assistant/video-analysis-input.js'
@@ -11,7 +12,7 @@ import { PopostPlatformService } from './popost/platform.service.js'
 import { RemakeService } from './remake.service.js'
 import { RemakePlanHttpService } from './remake-plan/http.service.js'
 import { AssetDatabaseService } from './asset-database.service.js'
-import { mediaDialog } from './canvas-assistant/media-dialog.js'
+import { mediaDialog, authorizeHistory } from './canvas-assistant/media-dialog.js'
 import { mediaRequest } from './canvas-assistant/media-history.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
@@ -38,15 +39,15 @@ import {
 } from './canvas-assistant/index.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { PlatformGatewayService } from './platform-gateway.service.js'
-import { currentTraceId } from './observability-context.js'
-import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
+import { WorkbenchAccessService } from './workbench-access.service.js'
 
-import { denyAssistantError, canvasScopeOf } from './canvas-assistant/http-support.js'
+import { withAssistantScope, recordAssistantAudit, canvasScopeOf } from './canvas-assistant/http-support.js'
 
 @Injectable()
 export class CanvasAssistantService {
   private readonly guard = new AccessGuard()
 
+  @Inject(ModelGatewayService) private readonly models!: ModelGatewayService
   @Inject(IdentityService) private readonly identity!: IdentityService
   @Inject(AccessDatabaseService) private readonly access!: AccessDatabaseService
   @Inject(DepthService) private readonly depth!: DepthService
@@ -199,7 +200,7 @@ export class CanvasAssistantService {
           store: await this.assistants.store(),
           route,
           workbench: this.workbench,
-          services: { ...tools, openCanvas, inspection },
+          services: { ...tools, openCanvas, inspection, models: this.models },
         },
         body,
         action,
@@ -239,11 +240,16 @@ export class CanvasAssistantService {
       const input = this.parse(parseConfirmationBody(body), scope, 'assistant.change.confirm')
       const store = await this.assistants.store()
       try {
+        const boundScope = assistantScopeOf(scope)
         const result = await store.confirmChange({
-          scope: assistantScopeOf(scope),
+          scope: boundScope,
           canvasId,
           changeId,
           ...input,
+          checkMedia: async (grant, media) => {
+            const access = { route, assets: this.assets, workbench: this.workbench }
+            await authorizeHistory({ scope: boundScope, grant, store, access, deps: { canvasId } }, { media })
+          },
         })
         await this.audit(scope, canvasId, {
           action: 'change.confirm',
@@ -354,27 +360,13 @@ export class CanvasAssistantService {
     writable: boolean,
     operation: (scope: AssistantHttpScope) => Promise<T>,
   ): Promise<T> {
-    const authorized: AuthorizedWorkbenchScope = await this.workbench.authorizeScope(
-      route.workspaceId,
-      route.workbench,
-      route.cookieHeader,
+    return withAssistantScope(
+      { workbench: this.workbench, guard: this.guard },
+      route,
       action,
       writable,
+      operation,
     )
-    if (authorized.workbench !== 'ic') {
-      this.guard.deny(
-        action,
-        'assistant_workbench_forbidden',
-        { userId: authorized.userId, workspaceId: authorized.workspaceId, workbench: authorized.workbench },
-        { code: 'ASSISTANT_WORKBENCH_FORBIDDEN', message: '画布助手仅属于 IC 工作台', status: 403 },
-      )
-    }
-    const scope: AssistantHttpScope = { ...authorized, workbench: 'ic' }
-    try {
-      return await operation(scope)
-    } catch (error) {
-      return denyAssistantError(this.guard, action, scope, error)
-    }
   }
 
   private parse<T>(parsed: AssistantParseResult<T>, scope: AssistantHttpScope, action: string): T {
@@ -393,25 +385,7 @@ export class CanvasAssistantService {
     entry: AssistantAuditInput,
   ): Promise<void> {
     const store = await this.assistants.store()
-    const traceId = currentTraceId()
-    await store.appendAudit({
-      scope: assistantScopeOf(scope),
-      canvasId,
-      ...entry,
-      ...(traceId === undefined ? {} : { traceId }),
-    })
-    this.guard.log('canvas.assistant.audit', {
-      outcome: entry.outcome,
-      action: entry.action,
-      userId: scope.userId,
-      workspaceId: scope.workspaceId,
-      workbench: scope.workbench,
-      canvasId,
-      ...(entry.grantId ? { grantId: entry.grantId } : {}),
-      ...(entry.changeId ? { changeId: entry.changeId } : {}),
-      ...(entry.toolName ? { toolName: entry.toolName } : {}),
-      ...(entry.reason ? { code: entry.reason } : {}),
-    })
+    await recordAssistantAudit(store, this.guard, scope, canvasId, entry)
   }
 
   private async auditSafe(

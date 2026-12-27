@@ -16,7 +16,7 @@ import { invokeModel } from '../canvas-assistant-gateway.js'
 import { assertCanvasContext, instructedSystem } from './context-budget.js'
 import { retainRecentTurns } from './history-window.js'
 import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
-import type { AssistantScope, AssistantGrantRecord } from './types.js'
+import type { AssistantScope, AssistantGrantRecord, HistoryBinding } from './types.js'
 import { assistantFail } from './errors.js'
 import { deniedMedia, invalidMedia, isMediaTool, mediaDefinitions, mediaProposal } from './media.js'
 
@@ -74,15 +74,11 @@ export async function authorizeHistory(
     if (!grant.allowedNodeIds.includes(nodeId)) deniedMedia()
     await resolveAuthorizedSample(await access.assets.store(), { ...scope, projectId }, assetId, versionId)
   }
+  for (const { assetId, versionId } of binding.outputs ?? []) {
+    await resolveAuthorizedSample(await access.assets.store(), { ...scope, projectId }, assetId, versionId)
+  }
   return binding.analysisKey ? { projectId, key: binding.analysisKey } : undefined
 }
-export type HistoryBinding = {
-  projectId: string
-  assets: { nodeId: string; assetId: string; versionId: string }[]
-  analysisKey?: string
-  parentGrantId?: string
-}
-
 function mediaContext({ grant, deps }: Dialog, canvas: CanvasProject) {
   const selectedNodeIds = deps.input.selectedNodeIds ?? []
   const selected = new Set(selectedNodeIds)

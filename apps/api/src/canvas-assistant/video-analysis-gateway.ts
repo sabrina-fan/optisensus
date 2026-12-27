@@ -1,4 +1,4 @@
-import type { ModelAuthorizationView, ModelInvocationView } from '../mp-005-views.js'
+import type { ModelInvocationView } from '../mp-005-views.js'
 import { validHttpsUrl } from '../mp-003-validation-common.js'
 import { submitGenerationWithLookup } from '../model-gateway-generation.js'
 import { isRecord } from '../mp-005-contract-base.js'
@@ -9,7 +9,7 @@ import { visionSystem, parseObservation } from '../hypit-remake/direct.js'
 import { platformTraceId } from '../mp-005-contract.js'
 import { videoSource, type MediaRequest, type Source } from './media-action.js'
 import { assistantFail } from './errors.js'
-import { deniedMedia } from './media-fields.js'
+import { authorized, deniedMedia } from './media-fields.js'
 import { digest } from './turn-key.js'
 import type { visionSelection } from './video-analysis-input.js'
 
@@ -35,14 +35,6 @@ async function reauthorize(req: MediaRequest, source: Source) {
     binding: { projectId: scope.projectId, assets: [] },
   })
   if (digest(validated) !== digest(source)) deniedMedia()
-}
-
-function authorized(auth: ModelAuthorizationView) {
-  return (
-    auth.authorized &&
-    auth.state === 'active' &&
-    (auth.expiresAt === null || Date.parse(auth.expiresAt) > Date.now())
-  )
 }
 
 function answer(result: ModelInvocationView, batch: Batch) {

@@ -2,7 +2,7 @@ import { AccessError } from '../access-policy.js'
 import { isRecord } from '../mp-005-contract.js'
 import { randomUUID } from 'node:crypto'
 import type { detailView, renderView } from '../popost/views.js'
-import { parseCanvasDocument } from '../canvas/index.js'
+import { withRenderNode } from './render-node.js'
 import type { MediaRequest, Outcome } from './media-action.js'
 import { asset } from './media-assets.js'
 import { business } from './media-project.js'
@@ -73,19 +73,8 @@ async function submitRender({ services: { popost }, route, key }: MediaRequest, 
 export function projectChange(req: MediaRequest, grantId: string, outcome: Outcome) {
   const { canvas, key } = req
   const id = identifier(outcome.nodeId)
-  const title = 'Popost · ' + String(req.args.title)
-  const node = {
-    id,
-    type: 'text',
-    title,
-    position: { x: 0, y: 0 },
-    width: 340,
-    height: 200,
-    ports: [{ id: 'out', direction: 'output', mediaType: 'text' }],
-    metadata: { content: title, status: 'success', popostTurnKey: key },
-  }
   const beforeDocument = canvas.document
-  const afterDocument = parseCanvasDocument({ ...beforeDocument, nodes: [...beforeDocument.nodes, node] })
+  const afterDocument = withRenderNode(beforeDocument, id, key, String(req.args.title))
   const summary = '添加可回读的 Popost 工程节点'
   const operations = [{ tool: req.name, kind: 'write' as const, targetIds: [id], summary }]
   return {

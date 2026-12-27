@@ -7,6 +7,12 @@ import {
   renderScenes,
   remakeScenes,
 } from './media-scenes.js'
+import {
+  generationKind,
+  generationArgs,
+  generationSources,
+  generationProperties,
+} from './generation-fields.js'
 import { assistantFail } from './errors.js'
 import { fields, identifier, invalidMedia, deniedMedia } from './media-fields.js'
 export { fields, identifier, invalidMedia, deniedMedia }
@@ -27,7 +33,32 @@ function definition(
     parameters: { type: 'object', additionalProperties: false, properties, required },
   }
 }
+const generationRequired = ['prompt', 'sourceNodeIds']
 export const mediaDefinitions = [
+  definition(
+    'generate_image',
+    '创建图片。prompt 使用完整定稿，来源按引用顺序传入，独立生成使用空数组',
+    generationProperties.image,
+    generationRequired,
+  ),
+  definition(
+    'edit_image',
+    '编辑图片。至少引用一张已授权图片，按来源顺序传入编辑依据',
+    generationProperties.image,
+    generationRequired,
+  ),
+  definition(
+    'generate_video',
+    '按完整定稿生成一条视频。引用保序，只有用户明确要求时才填写声音和时长',
+    generationProperties.video,
+    generationRequired,
+  ),
+  definition(
+    'generate_audio',
+    '生成旁白。prompt 只含朗读正文，演绎说明放 instructions，独立生成使用空数组',
+    generationProperties.audio,
+    generationRequired,
+  ),
   definition(
     'analyze_video',
     '按问题分析已授权视频画面。起止毫秒须成对，普通每秒采样，最多32秒，detailed 精细每半秒采样，最多16秒。长片请指定区间',
@@ -123,7 +154,9 @@ export function mediaProposal(
     )
       deniedMedia()
   }
-  if (name === 'hypit_build_svml') checkFiles(args)
+  const kind = generationKind(name)
+  if (kind) generationSources(context, name, generationArgs(kind, args))
+  else if (name === 'hypit_build_svml') checkFiles(args)
   else if (name === 'popost_render') {
     renderScenes(args).forEach((scene) => {
       if (scene.media) requireNode(scene.media, ['image', 'video'])

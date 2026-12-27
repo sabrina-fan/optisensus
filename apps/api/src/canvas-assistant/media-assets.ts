@@ -8,6 +8,10 @@ import type { MediaRequest, Outcome } from './media-action.js'
 import { checkFiles } from './media-scenes.js'
 import { deniedMedia, identifier, invalidMedia } from './media.js'
 
+function mimePrefix(type: string) {
+  return (type === 'panorama' ? 'image' : type) + '/'
+}
+
 export async function asset(req: MediaRequest, id: string, kinds: string[]) {
   const { canvas, scope, services, allowedNodeIds } = req
   const node = canvas.document.nodes.find((item) => item.id === id)
@@ -28,7 +32,7 @@ export async function asset(req: MediaRequest, id: string, kinds: string[]) {
     identifier(ref.versionId),
   )
   if (
-    !sample.mediaType.startsWith(node.type + '/') ||
+    !sample.mediaType.startsWith(mimePrefix(node.type)) ||
     media.sha256 !== sample.digest ||
     media.mimeType !== sample.mediaType
   )

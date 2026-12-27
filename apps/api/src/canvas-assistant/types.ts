@@ -111,3 +111,11 @@ export type AssistantToolContext = {
   readonly operations: AssistantOperation[]
   readonly toolResults: AssistantToolResult[]
 }
+
+export type HistoryBinding = {
+  projectId: string
+  assets: { nodeId: string; assetId: string; versionId: string }[]
+  outputs?: { assetId: string; versionId: string }[]
+  analysisKey?: string
+  parentGrantId?: string
+}

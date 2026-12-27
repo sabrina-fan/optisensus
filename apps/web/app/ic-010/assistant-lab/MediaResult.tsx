@@ -1,3 +1,4 @@
+import { GenerationResult } from './GenerationResult.tsx'
 import { VideoObservations } from './VideoAnalysis.tsx'
 import { asRecord } from '../../../lib/identity-client.ts'
 import type { Data, MediaTurn } from './use-media-chat.ts'
@@ -5,6 +6,7 @@ import { mediaTool } from './media-tools.ts'
 import styles from './Media.module.css'
 
 const messages: Record<string, string> = {
+  draft: '草稿待回填',
   rejected: '已拒绝，未执行媒体操作',
   cancelled: '任务已取消',
   failed: '处理失败',
@@ -137,6 +139,8 @@ function resultTitle(name: string, status: string | number) {
 }
 
 function ResultDetail({ name, result }: { name: string; result: Data }) {
+  if (mediaTool(name)?.generation && (result.status === 'draft' || result.status === 'succeeded'))
+    return <GenerationResult result={result} />
   if (name === 'analyze_video' && ['succeeded', 'failed'].includes(String(result.status)))
     return <VideoObservations result={result} />
   return result.status === 'succeeded' ? <Detail name={name} result={result} /> : null

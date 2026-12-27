@@ -302,3 +302,13 @@ export function mediaCommand(
 export function readDialog(workspaceId: string, canvasId: string, body: JsonRecord) {
   return send(assistantPath(workspaceId, canvasId, '/history'), 'POST', body, (record) => record)
 }
+
+export function generationProfiles(workspaceId: string, purpose: string) {
+  const base = modelSettingsBase(workspaceId, 'ic')
+  return send(
+    base + '/capabilities?purpose=' + encodeURIComponent(purpose),
+    'GET',
+    undefined,
+    (record) => record,
+  )
+}

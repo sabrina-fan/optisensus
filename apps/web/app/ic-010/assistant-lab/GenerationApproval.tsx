@@ -1,0 +1,106 @@
+import { useState } from 'react'
+import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
+import type { Data } from './use-media-chat.ts'
+import type { Choice } from './MediaChoices.tsx'
+import styles from './Media.module.css'
+import lab from './AssistantLab.module.css'
+
+function parameters(args: Data) {
+  const values = [
+    args.title,
+    args.size,
+    typeof args.count === 'number' ? args.count + ' 张' : null,
+    args.seconds === -1 ? '自动时长' : typeof args.seconds === 'number' ? args.seconds + ' 秒' : null,
+    typeof args.generateAudio === 'boolean' ? (args.generateAudio ? '带声音' : '静音') : null,
+    typeof args.voice === 'string' ? '音色 ' + args.voice : null,
+  ]
+  return values.filter((v) => typeof v === 'string').join(' · ')
+}
+
+export function GenerationSummary({
+  args,
+  canvas,
+  allowed,
+}: {
+  args: Data
+  canvas: CanvasProject
+  allowed: string[]
+}) {
+  const ids: unknown[] = Array.isArray(args.sourceNodeIds) ? args.sourceNodeIds : []
+  const nodes = canvas.document.nodes.filter((n) => allowed.includes(n.id))
+  return (
+    <>
+      <p>{parameters(args)}</p>
+      <pre data-testid="generation-prompt">{String(args.prompt)}</pre>
+      {typeof args.instructions === 'string' ? <p>演绎说明 · {args.instructions}</p> : null}
+      {ids.length ? (
+        <>
+          <p>按以下顺序引用，文字节点不追加到正文。</p>
+          <ol data-testid="generation-sources">
+            {ids.map((id, i) => {
+              const node = nodes.find((n) => n.id === id)
+              return <li key={i}>{node ? node.title + ' · ' + node.id : '来源不可用'}</li>
+            })}
+          </ol>
+        </>
+      ) : (
+        <p>无引用来源</p>
+      )}
+    </>
+  )
+}
+
+type Props = {
+  disabled: boolean
+  model: Choice | undefined
+  request: Data
+  onConfirm: (body: Data) => void
+}
+
+export function GenerationConfirm({ disabled, model, request, onConfirm }: Props) {
+  const [mode, setMode] = useState('')
+  const { turnKey, projectId, expectedVersion } = request
+  const execute = mode === 'execute'
+  function confirm() {
+    if (disabled || !model?.expectedModel || (!execute && mode !== 'draft')) return
+    onConfirm({
+      turnKey,
+      projectId,
+      expectedVersion,
+      profileKey: model.id,
+      expectedModel: model.expectedModel,
+      generationMode: mode,
+    })
+  }
+  return (
+    <>
+      <label>
+        本次操作
+        <select
+          data-testid="generation-mode"
+          disabled={disabled || !model}
+          value={mode}
+          onChange={(e) => setMode(e.target.value)}
+        >
+          <option value="">请选择</option>
+          <option value="draft">仅建草稿，不调用生成模型</option>
+          <option value="execute">调用生成模型，可能计费</option>
+        </select>
+      </label>
+      {execute ? (
+        <p className={styles.cost} role="alert">
+          确认后将调用 {model?.name}，消耗模型用量并可能计费。撤销画布变更不会退回用量。
+        </p>
+      ) : null}
+      <button
+        type="button"
+        className={lab.primaryButton}
+        data-testid="media-confirm"
+        disabled={disabled || !mode || !model?.expectedModel}
+        onClick={confirm}
+      >
+        {execute ? '确认调用并接受计费' : mode === 'draft' ? '确认创建草稿' : '确认本次操作'}
+      </button>
+    </>
+  )
+}

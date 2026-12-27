@@ -1,8 +1,8 @@
-import { VideoSummary, visionChoice, VideoReview } from './VideoAnalysis.tsx'
-import { useEffect, useState } from 'react'
+import { VideoSummary, VideoReview } from './VideoAnalysis.tsx'
+import { useState } from 'react'
 import { asRecord } from '../../../lib/identity-client.ts'
-import { fetchModelCapabilities, modelSettingsBase } from '../../../lib/model-settings-client.ts'
-import { listRemakeProjects } from '../../../lib/remake-client.ts'
+import { Select, useChoices, RecoverySummary, matchesRecovery } from './MediaChoices.tsx'
+import { GenerationConfirm, GenerationSummary } from './GenerationApproval.tsx'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import type { useMediaChat, Data } from './use-media-chat.ts'
 import { mediaTool } from './media-tools.ts'
@@ -15,67 +15,6 @@ type Props = {
   state: ReturnType<typeof useMediaChat>
   allowed: string[]
   canWrite: boolean
-}
-type Choice = { id: string; name: string; vision?: { modelId: string; configVersion: number } }
-function useChoices(workspaceId: string, purpose?: string) {
-  const [projects, setProjects] = useState<Choice[]>([])
-  const [models, setModels] = useState<Choice[]>([])
-  const [error, setError] = useState('')
-  useEffect(() => {
-    let active = true
-    async function load() {
-      const list = await listRemakeProjects(workspaceId)
-      if (!list.ok) throw Error()
-      const options = purpose
-        ? await fetchModelCapabilities(modelSettingsBase(workspaceId, 'ic'), purpose)
-        : []
-      if (!active) return
-      const available = options.filter((m) => m.available && m.purpose === purpose)
-      const writable = list.value.projects.filter((p) => p.canWrite)
-      setProjects(writable)
-      const choices =
-        purpose === 'text.generate'
-          ? available.flatMap(visionChoice)
-          : available.map((m) => ({ id: m.profileKey, name: m.profileKey + ' · ' + m.modelId }))
-      setModels(choices)
-      if (!writable.length) setError('没有可写项目，无法执行。')
-      else if (purpose && !choices.length) setError('没有已授权的可用模型，无法执行。')
-    }
-    void load().catch(() => {
-      if (active) setError('无法加载项目或模型授权，请刷新后重试。')
-    })
-    return () => {
-      active = false
-    }
-  }, [workspaceId, purpose])
-  return { projects, models, error }
-}
-function Select({
-  label,
-  choices,
-  testId,
-  onChange,
-  value,
-}: {
-  label: string
-  choices: Choice[]
-  testId: string
-  onChange: (v: string) => void
-  value: string
-}) {
-  return (
-    <label>
-      {label}
-      <select data-testid={testId} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">请选择</option>
-        {choices.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
 }
 function markupImages(args: Data) {
   const files = asRecord(args.files) ?? {}
@@ -96,7 +35,7 @@ function useApproval(props: Props) {
   const [interval, setIntervalMs] = useState('')
   const [images, setImages] = useState<Record<string, string>>({})
   const [analysisTurnKey, analysis] = useState('')
-  const choices = useChoices(workspaceId, tool?.purpose)
+  const choices = useChoices(workspaceId, tool, args)
   const { depth, markup, remake, names } = optionsFor(tool, args)
   const analyses = analysisOptions(state, projectId, args)
   const [review, setReview] = useState(false)
@@ -167,7 +106,7 @@ function Options({ values: v, props }: { values: ReturnType<typeof useApproval>;
       />
       {v.tool?.purpose ? (
         <Select
-          label="计费模型"
+          label={v.tool.generation ? '生成档案' : '计费模型'}
           testId="media-model"
           value={v.body.profileKey ?? ''}
           choices={v.choices.models}
@@ -203,6 +142,7 @@ export function MediaApproval(props: Props) {
   const v = useApproval(props)
   const { tool, args } = v
   const retry = state.cursor?.decision
+  const mismatch = retry && !matchesRecovery(tool, retry, v.body.expectedVersion)
   const targetName = targetLabel(canvas, args)
   const disabled = state.running || !props.canWrite
   return (
@@ -214,13 +154,20 @@ export function MediaApproval(props: Props) {
         version={v.body.expectedVersion}
         retry={!!retry}
       />
+      {tool?.generation ? <GenerationSummary args={args} canvas={canvas} allowed={props.allowed} /> : null}
       {retry ? (
         <>
-          <p>操作可能已受理。只按原项目、原参数和原请求键重试，不另建任务。</p>
-          <RecoverySummary choices={v.choices} body={retry.body} />
+          {mismatch ? (
+            <p role="alert">恢复参数与本轮工具不匹配，已停止重送。请核对原任务记录。</p>
+          ) : (
+            <>
+              <p>操作可能已受理。只按原项目、原参数和原请求键重试，不另建任务。</p>
+              <RecoverySummary choices={v.choices} body={retry.body} />
+            </>
+          )}
           <button
             className={lab.primaryButton}
-            disabled={disabled}
+            disabled={disabled || mismatch}
             data-testid="media-recover"
             onClick={() => state.decide(retry)}
           >
@@ -293,20 +240,31 @@ function Decision({
   const { canvas, state } = props
   const stale = canvas.version !== state.last?.canvasVersion
   const { tool } = v
+  const cannotConfirm = disabled || stale || !v.ready
   return (
     <>
       <Options values={v} props={props} />
       {v.choices.error ? <p role="alert">{v.choices.error}</p> : null}
       {stale ? <p role="alert">画布已变化，请拒绝旧提案后重新提问。</p> : null}
       <div className={lab.row}>
-        <button
-          className={lab.primaryButton}
-          data-testid="media-confirm"
-          disabled={disabled || !v.ready || stale}
-          onClick={() => state.decide({ action: 'confirm', body: v.body })}
-        >
-          确认执行{tool?.purpose ? '并接受计费' : ''}
-        </button>
+        {tool?.generation ? (
+          <GenerationConfirm
+            key={JSON.stringify([v.body.projectId, v.body.profileKey])}
+            disabled={cannotConfirm}
+            model={v.choices.models.find((item) => item.id === v.body.profileKey)}
+            request={v.body}
+            onConfirm={(body) => state.decide({ action: 'confirm', body })}
+          />
+        ) : (
+          <button
+            className={lab.primaryButton}
+            data-testid="media-confirm"
+            disabled={cannotConfirm}
+            onClick={() => state.decide({ action: 'confirm', body: v.body })}
+          >
+            确认执行{tool?.purpose ? '并接受计费' : ''}
+          </button>
+        )}
         <button
           className={lab.dangerButton}
           data-testid="media-reject"
@@ -348,7 +306,7 @@ function Description({
       </p>
       <p>{tool?.effect}</p>
       {tool?.name === 'analyze_video' ? <VideoSummary args={args} /> : null}
-      {tool?.purpose ? (
+      {tool?.purpose && !tool.generation ? (
         <p className={styles.cost}>
           确认后会调用所选模型，可能产生额外计费。费用按项目和模型配置结算。拒绝不会启动此任务。
         </p>
@@ -360,27 +318,6 @@ function Description({
     </>
   )
 }
-function RecoverySummary({ choices, body }: { choices: ReturnType<typeof useChoices>; body: Data }) {
-  if (!body.projectId) return null
-  const project = choices.projects.find((c) => c.id === body.projectId)
-  const pinned = asRecord(body.visionModel)
-  const model = choices.models.find((c) => c.id === body.profileKey)
-  return (
-    <p>
-      原项目 · {project?.name ?? '请核对项目授权'}{' '}
-      {pinned
-        ? String(pinned.modelId) +
-          ' · v' +
-          String(pinned.configVersion) +
-          (pinned.review ? ' · 允许补查一次' : ' · 不补查')
-        : model?.name}
-      {typeof body.frameCount === 'number' && typeof body.frameIntervalMs === 'number'
-        ? String(body.frameCount) + ' 帧，每 ' + String(body.frameIntervalMs) + ' 毫秒采样一次'
-        : null}
-    </p>
-  )
-}
-
 function approvalReady(
   tool: ReturnType<typeof mediaTool>,
   body: Data,

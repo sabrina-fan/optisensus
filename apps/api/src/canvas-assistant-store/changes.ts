@@ -20,6 +20,7 @@ import {
   type Row,
   type ChangeTargetInput,
 } from './records.js'
+import { verifyTurnBinding, type CheckMediaAccess } from './turn-binding.js'
 import { confirmedTitle, restoredTitle } from './title.js'
 
 type ChangeClient = BusinessModels
@@ -36,7 +37,11 @@ export type CreateChangeRecordInput = {
   afterDocument: unknown
 }
 
-export type ConfirmChangeInput = ChangeTargetInput & { expectedVersion?: number; adoptSuggestedTitle?: true }
+export type ConfirmChangeInput = ChangeTargetInput & {
+  expectedVersion?: number
+  adoptSuggestedTitle?: true
+  checkMedia?: CheckMediaAccess
+}
 export type UndoChangeInput = ChangeTargetInput & { expectedVersion?: number }
 
 function changeDataFrom(document: unknown): CanvasDocument {
@@ -241,7 +246,11 @@ export async function confirmChangeRecord(
     }
     const afterDocument = changeDataFrom(existing.afterDocument)
     assertChangeWithinAllowedNodes(beforeDocument, afterDocument, new Set(grant.allowedNodeIds))
-    const name = await confirmedTitle(transaction, grant, existing, canvas, input.adoptSuggestedTitle)
+    const mode = await verifyTurnBinding(transaction, grant, existing, String(canvas.name), input.checkMedia)
+    const name = await confirmedTitle(transaction, grant, existing, canvas, {
+      mode,
+      adopt: input.adoptSuggestedTitle,
+    })
     const updatedCanvas = await writeCanvasVersion(transaction, {
       ...input,
       existing: canvas,

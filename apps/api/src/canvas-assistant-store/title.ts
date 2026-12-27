@@ -6,7 +6,7 @@ import {
 } from '../canvas-assistant/index.js'
 import { appendAuditRecord } from './audit.js'
 import { scopeWhere, type ChangeTargetInput, type Row } from './records.js'
-import { verifyTurnBinding } from './turn-binding.js'
+import type { TurnScope } from '../canvas-assistant/turn-scope.js'
 
 function suggestedTitle(change: Row) {
   const first = (change.operations as AssistantOperation[])[0]
@@ -19,10 +19,9 @@ export async function confirmedTitle(
   grant: AssistantGrantRecord,
   change: Row,
   canvas: Row,
-  adopt?: true,
+  { mode, adopt }: { mode: TurnScope['mode'] | undefined; adopt: true | undefined },
 ) {
   const before = String(canvas.name)
-  const mode = await verifyTurnBinding(tx, grant, change, before)
   const title = suggestedTitle(change)
   if (!title || mode !== 'edit' || (change.beforeDocument as Row).autoTitlePending !== true) {
     if (adopt)

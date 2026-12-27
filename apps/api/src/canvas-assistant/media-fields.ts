@@ -1,3 +1,4 @@
+import type { ModelAuthorizationView } from '../mp-005-views.js'
 import { isIdentifier } from '../access-policy.js'
 import { isRecord } from '../mp-005-contract.js'
 import { assistantFail } from './errors.js'
@@ -14,4 +15,12 @@ export function fields(value: unknown, keys: string[]) {
 export function identifier(value: unknown) {
   if (!isIdentifier(value)) return invalidMedia()
   return value
+}
+
+export function authorized(auth: ModelAuthorizationView) {
+  return (
+    auth.authorized &&
+    auth.state === 'active' &&
+    (auth.expiresAt === null || Date.parse(auth.expiresAt) > Date.now())
+  )
 }

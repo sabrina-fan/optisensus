@@ -1,5 +1,33 @@
 export const mediaTools = [
   {
+    name: 'generate_image',
+    label: '生成图片',
+    effect: '按原文和来源顺序创建图片节点。',
+    purpose: 'media.generate',
+    generation: 'image',
+  },
+  {
+    name: 'edit_image',
+    label: '编辑图片',
+    effect: '按来源顺序编辑图片，保留原图。',
+    purpose: 'media.generate',
+    generation: 'image',
+  },
+  {
+    name: 'generate_video',
+    label: '生成视频',
+    effect: '整段提示词生成一份视频。',
+    purpose: 'media.generate',
+    generation: 'video',
+  },
+  {
+    name: 'generate_audio',
+    label: '合成配音',
+    effect: '按指定音色朗读正文，演绎说明单独传递。',
+    purpose: 'speech.synthesize',
+    generation: 'audio',
+  },
+  {
     name: 'analyze_video',
     label: '视频画面问答',
     effect: '按时间码抽帧，仅把去重后的画面提交到所选视觉模型，不修改画布。',

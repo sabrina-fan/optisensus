@@ -10,6 +10,7 @@ import type { AssistantRoute } from '../canvas-assistant-http.js'
 import { deniedMedia, identifier, fields } from './media.js'
 
 type MediaServices = {
+  models: import('../model-gateway.service.js').ModelGatewayService
   workbench: import('../workbench-access.service.js').WorkbenchAccessService
   openCanvas: () => Promise<CanvasProject>
   inspection: (source: Source) => import('../hypit-remake/inspect.js').Inspection
@@ -33,14 +34,14 @@ export type MediaRequest = {
   args: Record<string, unknown>
   options: Record<string, unknown>
   allowedNodeIds: string[]
-  binding: import('./media-dialog.js').HistoryBinding
+  binding: import('./types.js').HistoryBinding
   store: import('../canvas-assistant-store/index.js').CanvasAssistantStore
   expectedVersion: number
   grantId: string
   recovering: boolean
 }
 export type Outcome = {
-  status: 'succeeded' | 'failed' | 'pending' | 'cancelled' | 'rejected'
+  status: 'succeeded' | 'failed' | 'pending' | 'cancelled' | 'rejected' | 'draft'
   [key: string]: unknown
 }
 

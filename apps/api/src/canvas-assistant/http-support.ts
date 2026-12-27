@@ -1,5 +1,10 @@
+import type { WorkbenchAccessService, AuthorizedWorkbenchScope } from '../workbench-access.service.js'
+import type { AccessResult } from '../access-policy.js'
+import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
+import type { AssistantAuditInput } from '../canvas-assistant-gateway.js'
+import { currentTraceId } from '../observability-context.js'
 import type { AccessGuard } from '../access-guard.js'
-import { assistantFailure } from '../canvas-assistant-http.js'
+import { assistantFailure, assistantScopeOf, type AssistantRoute } from '../canvas-assistant-http.js'
 import { AssistantError } from './errors.js'
 import { CanvasError } from '../canvas/index.js'
 import type { CanvasScope } from '../canvas/index.js'
@@ -17,7 +22,7 @@ export function canvasScopeOf(scope: AssistantHttpScope): CanvasScope {
   return { workspaceId: scope.workspaceId, workbench: 'ic', ownerNamespace: scope.ownerNamespace }
 }
 
-export function denyAssistantError(
+function denyAssistantError(
   guard: AccessGuard,
   action: string,
   scope: AssistantHttpScope,
@@ -52,4 +57,62 @@ export function denyAssistantError(
     )
   }
   throw error
+}
+
+export async function withAssistantScope<T extends AccessResult>(
+  { guard, workbench }: { guard: AccessGuard; workbench: WorkbenchAccessService },
+  route: AssistantRoute,
+  action: string,
+  writable: boolean,
+  operation: (scope: AssistantHttpScope) => Promise<T>,
+): Promise<T> {
+  const authorized: AuthorizedWorkbenchScope = await workbench.authorizeScope(
+    route.workspaceId,
+    route.workbench,
+    route.cookieHeader,
+    action,
+    writable,
+  )
+  if (authorized.workbench !== 'ic') {
+    guard.deny(
+      action,
+      'assistant_workbench_forbidden',
+      { userId: authorized.userId, workspaceId: authorized.workspaceId, workbench: authorized.workbench },
+      { code: 'ASSISTANT_WORKBENCH_FORBIDDEN', message: '画布助手仅属于 IC 工作台', status: 403 },
+    )
+  }
+  const scope: AssistantHttpScope = { ...authorized, workbench: 'ic' }
+  try {
+    return await operation(scope)
+  } catch (error) {
+    return denyAssistantError(guard, action, scope, error)
+  }
+}
+
+export async function recordAssistantAudit(
+  store: CanvasAssistantStore,
+  guard: AccessGuard,
+  scope: AssistantHttpScope,
+  canvasId: string,
+  entry: AssistantAuditInput,
+) {
+  const traceId = currentTraceId()
+  await store.appendAudit({
+    scope: assistantScopeOf(scope),
+    canvasId,
+    ...entry,
+    ...(traceId === undefined ? {} : { traceId }),
+  })
+  guard.log('canvas.assistant.audit', {
+    outcome: entry.outcome,
+    action: entry.action,
+    userId: scope.userId,
+    workspaceId: scope.workspaceId,
+    workbench: scope.workbench,
+    canvasId,
+    ...(entry.grantId ? { grantId: entry.grantId } : {}),
+    ...(entry.changeId ? { changeId: entry.changeId } : {}),
+    ...(entry.toolName ? { toolName: entry.toolName } : {}),
+    ...(entry.reason ? { code: entry.reason } : {}),
+  })
 }
