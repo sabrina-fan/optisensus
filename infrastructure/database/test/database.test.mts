@@ -43,8 +43,14 @@ after(async () => {
   await container.stop()
 })
 
+function total(counts: Record<string, number>) {
+  return Object.values(counts).reduce((sum, n) => sum + n, 0)
+}
+
 function assertFixtureCounts(actualCounts: Record<string, number>) {
   const {
+    'business.hypit_media_runs': media,
+    'business.hypit_media_receipts': receipts,
     'business.hypit_build_runs': builds,
     'business.image_order_bindings': orders,
     'business.bundle_batches': batches,
@@ -53,18 +59,13 @@ function assertFixtureCounts(actualCounts: Record<string, number>) {
     ...previous
   } = actualCounts
   assert.equal(builds, 1)
+  assert.deepEqual([media, receipts], [1, 1])
   assert.equal(orders, 1)
   assert.deepEqual([batches, entries, copies], [1, 1, 1])
-  assert.equal(
-    Object.values(previous).reduce((sum, n) => sum + n, 0),
-    164,
-  )
+  assert.equal(total(previous), 164)
   const { 'business.ic_system_prompts': prompts, ...existing } = previous
   assert.deepEqual(existing, originalCounts)
-  assert.equal(
-    Object.values(existing).reduce((total, n) => total + n, 0),
-    163,
-  )
+  assert.equal(total(existing), 163)
   assert.equal(prompts, 1)
 }
 
@@ -73,14 +74,19 @@ test('从空库迁移、重复迁移不产生重复数据并读回合成记录',
     ...originalCounts,
     'business.ic_system_prompts': 1,
     'business.hypit_build_runs': 1,
+    'business.hypit_media_runs': 1,
+    'business.hypit_media_receipts': 1,
     'business.image_order_bindings': 1,
     'business.bundle_batches': 1,
     'business.bundle_entries': 1,
     'business.bundle_copies': 1,
   }
   assert.deepEqual(expectedTableCounts(batch), counts)
-  assert.equal(expectedTotal(batch) - counts['business.hypit_build_runs'], 168)
-  assert.equal(expectedTotal(batch), 169)
+  const prior =
+    expectedTotal(batch) - counts['business.hypit_media_runs'] - counts['business.hypit_media_receipts']
+  assert.equal(prior - counts['business.hypit_build_runs'], 168)
+  assert.equal(prior, 169)
+  assert.equal(expectedTotal(batch), 171)
   assert.ok(existsSync(join(packageDirectory(), 'generated/auth/client.ts')))
   assert.ok(existsSync(join(packageDirectory(), 'generated/business/client.ts')))
   const beforeSummary = await summarizeSpace(container.adminUrl, database)
