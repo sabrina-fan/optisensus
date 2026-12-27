@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import type { AssetsPlatformStub } from './assets-platform-stub.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
+import { createCanvas, saveCanvasDocument } from './canvas-http-client.mts'
 import {
   fetchReadGrant,
   listPersonal,
@@ -28,6 +30,9 @@ type MutationEnv = {
   cookie: string
   workspaceId: string
   platform: AssetsPlatformStub
+  canvasId: string
+  nodeOne: string
+  nodeTwo: string
 }
 
 function bodyOf(response: { status: number; body: unknown; text: string }, status: number): MutationBody {
@@ -139,11 +144,13 @@ type ReferencePair = {
 }
 
 async function addReferencePair(env: MutationEnv, image: PersonalAssetEntryView): Promise<ReferencePair> {
-  const { ctx, cookie, workspaceId, platform } = env
+  const { ctx, cookie, workspaceId, platform, canvasId, nodeOne, nodeTwo } = env
   const versionId = image.assetVersionId!
+  const targetOne = `canvas:${canvasId}:node:${nodeOne}`
+  const targetTwo = `canvas:${canvasId}:node:${nodeTwo}`
   const first = bodyOf(
     await requestPersonal(ctx, cookie, workspaceId, `/entries/${image.id}/references`, {
-      body: { target: 'canvas:node-1' },
+      body: { target: targetOne },
     }),
     201,
   )
@@ -153,7 +160,7 @@ async function addReferencePair(env: MutationEnv, image: PersonalAssetEntryView)
   assert.equal(platform.isHeld(versionId, refHolder), true)
   const duplicate = bodyOf(
     await requestPersonal(ctx, cookie, workspaceId, `/entries/${image.id}/references`, {
-      body: { target: 'canvas:node-1' },
+      body: { target: targetOne },
     }),
     200,
   )
@@ -161,7 +168,7 @@ async function addReferencePair(env: MutationEnv, image: PersonalAssetEntryView)
   assert.deepEqual(duplicate.receipt, first.receipt)
   const second = bodyOf(
     await requestPersonal(ctx, cookie, workspaceId, `/entries/${image.id}/references`, {
-      body: { target: 'canvas:node-2' },
+      body: { target: targetTwo },
     }),
     201,
   )
@@ -179,7 +186,7 @@ async function releaseFirstReference(
   image: PersonalAssetEntryView,
   pair: ReferencePair,
 ): Promise<PersonalAssetReceipt> {
-  const { ctx, cookie, workspaceId, platform } = env
+  const { ctx, cookie, workspaceId, platform, canvasId, nodeTwo } = env
   const versionId = image.assetVersionId!
   const firstHolder = `personal-ref:${pair.first.id}`
   const secondHolder = `personal-ref:${pair.second.id}`
@@ -199,10 +206,10 @@ async function releaseFirstReference(
   const listed = await listPersonal(ctx, cookie, workspaceId)
   assert.deepEqual(
     listed.entries.find((entry) => entry.id === image.id)?.references.map((ref) => ref.target),
-    ['canvas:node-2'],
+    [`canvas:${canvasId}:node:${nodeTwo}`],
   )
   const missing = await requestPersonal(ctx, cookie, workspaceId, '/entries/cae_missing/references', {
-    body: { target: 'canvas:node-1' },
+    body: { target: `canvas:${canvasId}:node:${nodeTwo}` },
   })
   assert.equal(missing.status, 404)
   return listed.receipt
@@ -255,7 +262,42 @@ export async function runMutationScenario(
 ): Promise<void> {
   const { workspaceId } = workspace
   const cookie = workspace.account.cookie
-  const env: MutationEnv = { ctx, cookie, workspaceId, platform }
+  const group = {
+    account: workspace.account,
+    workspaceId,
+    namespace: workspace.namespace,
+    workbench: 'ic' as const,
+  }
+  const createdCanvas = await createCanvas(ctx, group, { name: '个人素材引用画布' })
+  const nodeOne = randomUUID()
+  const nodeTwo = randomUUID()
+  const nodes = [nodeOne, nodeTwo].map((id, index) => ({
+    id,
+    type: 'text',
+    title: `引用节点 ${index + 1}`,
+    position: { x: 80 + index * 340, y: 80 },
+    width: 288,
+    height: 168,
+    ports: [
+      { id: 'in', direction: 'input', mediaType: 'any' },
+      { id: 'out', direction: 'output', mediaType: 'any' },
+    ],
+    metadata: { content: `节点 ${index + 1}` },
+  }))
+  await saveCanvasDocument(ctx, group, {
+    canvasId: createdCanvas.id,
+    expectedVersion: createdCanvas.version,
+    document: { ...createdCanvas.document, nodes },
+  })
+  const env: MutationEnv = {
+    ctx,
+    cookie,
+    workspaceId,
+    platform,
+    canvasId: createdCanvas.id,
+    nodeOne,
+    nodeTwo,
+  }
   const text = await createText(ctx, cookie, workspaceId)
   const textCreated = await listPersonal(ctx, cookie, workspaceId)
   await rejectInvalidInputs(ctx, cookie, workspaceId, textCreated.receipt)

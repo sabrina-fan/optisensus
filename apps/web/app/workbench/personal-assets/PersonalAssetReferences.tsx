@@ -64,7 +64,7 @@ function ReferenceForm({
       <input
         className="os-input"
         data-testid="personal-reference-target"
-        placeholder="如 canvas:node-1"
+        placeholder="如 canvas:<canvasId>:node:<nodeId>"
         value={target}
         maxLength={200}
         onChange={(event) => setTarget(event.target.value)}

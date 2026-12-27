@@ -7,6 +7,7 @@ import type {
   CanvasArchiveImportValue,
   CanvasArchiveReport,
   CanvasDocument,
+  CanvasPersonalImport,
   CanvasProject,
   CanvasProjectSummary,
   CanvasResult,
@@ -90,13 +91,18 @@ export async function saveCanvasDocument(
   canvasId: string,
   expectedVersion: number,
   document: CanvasDocument,
+  imports?: readonly CanvasPersonalImport[],
 ): Promise<CanvasResult<CanvasProject>> {
   const result = await requestJson(
     `${canvasArchiveBase(workspaceId)}/canvases/${encodeURIComponent(canvasId)}/document`,
     {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expectedVersion, document }),
+      body: JSON.stringify({
+        expectedVersion,
+        document,
+        ...(imports?.length ? { imports } : {}),
+      }),
     },
   )
   if (!result.ok) return result

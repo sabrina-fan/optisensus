@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import { blockExternal } from './identity-web-support.mts'
 import type { WebServices } from './identity-web-services.mts'
 import { loginBrowserAccount } from './permissions-web-browser.mts'
 import type { WebPermissionData } from './permissions-web-setup.mts'
+import { permissionApiRequest } from './permissions-web-api.mts'
 import {
   collectEntries,
   openIcWorkbench,
@@ -14,6 +16,45 @@ import {
 import { cardById, personalScreenshot } from './personal-assets-web-fixtures.mts'
 
 type ExtraEnv = { services: WebServices; data: WebPermissionData; blocked: string[] }
+
+async function createCanvasReferenceTarget(env: ExtraEnv): Promise<string> {
+  const base = `/v1/workbench/workspaces/${env.data.workspaces.ic}/workbenches/ic/canvases`
+  const created = await permissionApiRequest(env.services.apiBase, base, {
+    method: 'POST',
+    cookie: env.data.accounts.ic.cookie,
+    body: { name: '个人素材真实引用' },
+  })
+  assert.equal(created.status, 201, created.text)
+  const canvas = created.body.canvas as {
+    id: string
+    version: number
+    document: Record<string, unknown>
+  }
+  const nodeId = randomUUID()
+  const node = {
+    id: nodeId,
+    type: 'text',
+    title: '真实引用节点',
+    position: { x: 80, y: 80 },
+    width: 288,
+    height: 168,
+    ports: [
+      { id: 'in', direction: 'input', mediaType: 'any' },
+      { id: 'out', direction: 'output', mediaType: 'any' },
+    ],
+    metadata: { content: '引用目标' },
+  }
+  const saved = await permissionApiRequest(env.services.apiBase, `${base}/${canvas.id}/document`, {
+    method: 'PUT',
+    cookie: env.data.accounts.ic.cookie,
+    body: {
+      expectedVersion: canvas.version,
+      document: { ...canvas.document, nodes: [node] },
+    },
+  })
+  assert.equal(saved.status, 200, saved.text)
+  return `canvas:${canvas.id}:node:${nodeId}`
+}
 
 async function createTextThroughUi(page: Page): Promise<string> {
   await page.getByTestId('personal-create-title').fill('页面新建提示词')
@@ -46,7 +87,7 @@ async function verifyFilters(page: Page, entryId: string): Promise<void> {
   await expect(page.getByTestId('personal-asset-item')).toHaveCount(8)
 }
 
-async function verifyEditAndReference(page: Page, entryId: string): Promise<void> {
+async function verifyEditAndReference(page: Page, entryId: string, referenceTarget: string): Promise<void> {
   const card = cardById(page, entryId)
   await card.getByTestId('personal-asset-edit').click()
   await card.getByTestId('personal-edit-title').fill('页面更新提示词')
@@ -54,10 +95,10 @@ async function verifyEditAndReference(page: Page, entryId: string): Promise<void
   await card.getByTestId('personal-edit-save').click()
   await expect(page.getByTestId('personal-assets-notice')).toContainText('已更新素材')
   await expect(card.getByTestId('personal-asset-title')).toHaveText('页面更新提示词')
-  await card.getByTestId('personal-reference-target').fill('canvas:node-7')
+  await card.getByTestId('personal-reference-target').fill(referenceTarget)
   await card.getByTestId('personal-reference-add').click()
   await expect(card.getByTestId('personal-asset-reference')).toHaveCount(1)
-  await expect(card.getByTestId('personal-asset-reference')).toContainText('canvas:node-7')
+  await expect(card.getByTestId('personal-asset-reference')).toContainText(referenceTarget)
   await page.getByTestId('personal-kind-filter').selectOption('text')
   await expect(page.getByTestId('personal-asset-item')).toHaveCount(3)
   await personalScreenshot(page, 'create-filter-reference.png')
@@ -68,13 +109,14 @@ async function verifyEditAndReference(page: Page, entryId: string): Promise<void
 
 export async function runOwnerActionsScenario(page: Page, env: ExtraEnv): Promise<ReceiptAttrs> {
   const assetsOrigin = new URL(env.services.assets.url).origin
+  const referenceTarget = await createCanvasReferenceTarget(env)
   await blockExternal(page, env.services.webBase, env.blocked, [assetsOrigin])
   await loginBrowserAccount(page, env.services.webBase, env.data.accounts.ic.email)
   await openIcWorkbench(page, env.services.webBase, env.data.workspaces.ic)
   await waitForLibraryReady(page, { total: 7, videos: 3, images: 2 })
   const entryId = await createTextThroughUi(page)
   await verifyFilters(page, entryId)
-  await verifyEditAndReference(page, entryId)
+  await verifyEditAndReference(page, entryId, referenceTarget)
   await page.getByTestId('personal-sync-button').click()
   await expect(page.getByTestId('personal-assets-notice')).toContainText('同步核对完成')
   await expect(page.getByTestId('personal-assets-notice')).toContainText('缺失版本 0 项')

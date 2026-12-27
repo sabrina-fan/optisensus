@@ -150,6 +150,56 @@ export async function createReferenceOp(
   }
 }
 
+export async function reviveReferenceOp(
+  client: { $transaction<T>(fn: (tx: BusinessModels) => Promise<T>): Promise<T> },
+  input: {
+    scope: PersonalAssetScope
+    referenceId: string
+    entryId: string
+    target: string
+    assetVersionId: string | null
+    holderId: string
+    now: Date
+    receiptId: string
+  },
+): Promise<ReferenceMutationResult> {
+  return client.$transaction(async (tx) => {
+    const where = scopeWhere(input.scope)
+    const revived = await tx.personalAssetReference.updateMany({
+      where: {
+        ...where,
+        id: input.referenceId,
+        entryId: input.entryId,
+        target: input.target,
+        state: 'released',
+      },
+      data: {
+        assetVersionId: input.assetVersionId,
+        holderId: input.holderId,
+        state: 'active',
+        updatedAt: input.now,
+      },
+    })
+    if (revived.count !== 1) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
+    const entries = await readActiveEntries(tx, input.scope)
+    const { receipt, state } = await writeReceipt(tx, input.scope, entries, input.now, input.receiptId)
+    const updated = await tx.personalAssetReference.findFirst({
+      where: { ...where, id: input.referenceId, entryId: input.entryId, target: input.target },
+    })
+    if (!updated) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
+    return { entries, reference: toReferenceRecord(updated), receipt, state }
+  })
+}
+
+export async function deleteReferenceOp(
+  client: BusinessModels,
+  input: { scope: PersonalAssetScope; referenceId: string },
+): Promise<void> {
+  await client.personalAssetReference.deleteMany({
+    where: { ...scopeWhere(input.scope), id: input.referenceId },
+  })
+}
+
 export async function releaseReferenceOp(
   client: { $transaction<T>(fn: (tx: BusinessModels) => Promise<T>): Promise<T> },
   input: {

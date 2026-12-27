@@ -170,13 +170,14 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
         <Background b={b} />
         <button
           className={styles.primary}
+          data-testid="board-save"
           disabled={b.locked || !b.dirty}
-          onClick={() => void state.editor.saveBoard(b.snapshot)}
+          onClick={() => void state.editor.saveBoard(b.snapshot, b.pendingImports)}
         >
           保存画布
         </button>
       </div>
-      {links && <CreativeLinks state={state} trigger={tools} close={() => show(false)} />}
+      {links && <CreativeLinks state={state} b={b} trigger={tools} close={() => show(false)} />}
       {assistant && <BoardAssistant state={state} canvas={canvas} dirty={b.dirty} close={dismiss} />}
     </>
   )
@@ -200,7 +201,7 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
   function shortcut(e: React.KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
       e.preventDefault()
-      if (dirty && !b.locked && !node) void state.editor.saveBoard(b.snapshot)
+      if (dirty && !b.locked && !node) void state.editor.saveBoard(b.snapshot, b.pendingImports)
     }
   }
   const status = state.collection.actionState

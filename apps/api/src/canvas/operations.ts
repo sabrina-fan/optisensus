@@ -5,6 +5,7 @@ import { trimFrameRange, frameIndexAt, lastVideoFrameIndex } from './timing.ts'
 import type {
   CanvasDocument,
   CanvasEdge,
+  CanvasJson,
   CanvasJsonObject,
   CanvasMediaSummary,
   CanvasNode,
@@ -377,6 +378,92 @@ function classifyAssetReferences(
     else releasedRefs.push(reference)
   }
   return { protectedAssetReferences: protectedRefs.sort(), releasedAssetReferences: releasedRefs.sort() }
+}
+
+export type CanvasReleasedAssetReference = {
+  referenceId: string
+  assetId: string
+  mediaKeys: string[]
+}
+
+export type CanvasResourceDiff = {
+  changedNodeIds: string[]
+  releasedAssetReferences: CanvasReleasedAssetReference[]
+}
+
+function referenceIdentity(value: CanvasJson | undefined): string {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return ''
+  return ['assetId', 'versionLinkId', 'referenceId', 'versionId']
+    .map((key) => {
+      const field = (value as CanvasJsonObject)[key]
+      return typeof field === 'string' ? field : ''
+    })
+    .join(':')
+}
+
+function resourceIdentity(node: CanvasNode): string {
+  const refs = collectNodeRefs(node)
+  const importRequestId =
+    typeof node.metadata.importRequestId === 'string' ? node.metadata.importRequestId : ''
+  return JSON.stringify([
+    node.type,
+    importRequestId,
+    [...refs.mediaKeys].sort(),
+    [...refs.references].sort(),
+    referenceIdentity(node.metadata.assetReference),
+    referenceIdentity(node.metadata.sourceAssetReference),
+  ])
+}
+
+export function diffCanvasNodeResources(previousInput: unknown, nextInput: unknown): CanvasResourceDiff {
+  const previous = parseCanvasDocument(previousInput)
+  const next = parseCanvasDocument(nextInput)
+  const nextById = new Map(next.nodes.map((node) => [node.id, node]))
+  const changedNodes = previous.nodes.filter((node) => {
+    const current = nextById.get(node.id)
+    return !current || resourceIdentity(node) !== resourceIdentity(current)
+  })
+  const nextRefs = next.nodes.map(collectNodeRefs)
+  const usedMedia = new Set(nextRefs.flatMap((entry) => [...entry.mediaKeys]))
+  const remainingAssetRefs = new Set(nextRefs.flatMap((entry) => [...entry.references]))
+  const candidates = new Map<string, { assetId: string; mediaKeys: Set<string> }>()
+  for (const node of changedNodes) {
+    const refs = collectNodeRefs(node)
+    for (const referenceId of refs.references) {
+      const candidate = candidates.get(referenceId) ?? { assetId: '', mediaKeys: new Set<string>() }
+      for (const field of ['assetReference', 'sourceAssetReference'] as const) {
+        const reference = node.metadata[field]
+        if (
+          reference &&
+          typeof reference === 'object' &&
+          !Array.isArray(reference) &&
+          reference.referenceId === referenceId &&
+          typeof reference.assetId === 'string'
+        ) {
+          candidate.assetId = reference.assetId
+        }
+      }
+      for (const key of refs.mediaKeys) candidate.mediaKeys.add(key)
+      candidates.set(referenceId, candidate)
+    }
+  }
+  const releasedAssetReferences: CanvasReleasedAssetReference[] = []
+  for (const [referenceId, candidate] of candidates) {
+    if (remainingAssetRefs.has(referenceId)) continue
+    if ([...candidate.mediaKeys].some((key) => usedMedia.has(key))) continue
+    if (!candidate.assetId) continue
+    releasedAssetReferences.push({
+      referenceId,
+      assetId: candidate.assetId,
+      mediaKeys: [...candidate.mediaKeys].sort(),
+    })
+  }
+  return {
+    changedNodeIds: changedNodes.map((node) => node.id).sort(),
+    releasedAssetReferences: releasedAssetReferences.sort((left, right) =>
+      left.referenceId.localeCompare(right.referenceId),
+    ),
+  }
 }
 
 export function deleteCanvasNodes(

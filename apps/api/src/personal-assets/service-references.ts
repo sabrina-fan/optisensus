@@ -20,24 +20,35 @@ export async function addPersonalReference(
   const entryId = requireId(input.entryId)
   const entry = await store.entry(scope, entryId)
   if (!entry) throw new PersonalAssetError('PERSONAL_ASSET_NOT_FOUND')
-  const existing = await store.activeReference(scope, entryId, input.target)
-  if (existing) {
+  const existing = await store.referenceByTarget(scope, entryId, input.target)
+  if (existing?.state === 'active') {
     const snapshot = await store.snapshot(scope)
     return { reference: existing, receipt: snapshot.receipt, created: false, outbox: null }
   }
-  const referenceId = newReferenceId()
-  const holderId = referenceHolder(referenceId)
+  const referenceId = existing?.id ?? newReferenceId()
+  const holderId = existing?.holderId ?? referenceHolder(referenceId)
   const assetVersionId = entry.file?.assetVersionId ?? null
   if (assetVersionId) {
     await acquirePersonalHold(platform, caller, assetVersionId, holderId)
   }
   try {
-    const result = await store.createReference({
-      scope,
-      reference: { referenceId, entryId, target: input.target, assetVersionId, holderId },
-      now,
-      receiptId: newReceiptId(),
-    })
+    const result = existing
+      ? await store.reviveReference({
+          scope,
+          referenceId,
+          entryId,
+          target: input.target,
+          assetVersionId,
+          holderId,
+          now,
+          receiptId: newReceiptId(),
+        })
+      : await store.createReference({
+          scope,
+          reference: { referenceId, entryId, target: input.target, assetVersionId, holderId },
+          now,
+          receiptId: newReceiptId(),
+        })
     return { reference: result.reference, receipt: result.receipt, created: true, outbox: null }
   } catch (error) {
     if (assetVersionId) {

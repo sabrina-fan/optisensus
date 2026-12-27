@@ -11,6 +11,10 @@ import { captureCanvasFrame as runCanvasFrameCapture } from './canvas-frame-capt
 import { previewCanvasMedia } from './canvas-archive-preview.js'
 import { prepareCanvasArchiveImport } from './canvas-http-archive.ts'
 import {
+  cleanupDeletedCanvasReferences,
+  saveCanvasDocumentWithPersonalAssets,
+} from './canvas-personal-import.ts'
+import {
   canvasFailureByCode,
   parseCaptureCanvasFrameBody,
   parseCanvasDeriveBody,
@@ -27,9 +31,12 @@ import {
   type CanvasParseResult,
 } from './canvas-http-policy.js'
 import { CanvasError, type CanvasScope } from './canvas/index.js'
+import { parseExpectedVersion } from './canvas/scope.js'
 import { IdentityService } from './identity.service.js'
 import { parseImportArchive } from './imports/index.ts'
 import { PlatformAssetsClient } from './platform-assets.client.ts'
+import { PersonalAssetsDatabaseService } from './personal-assets-database.service.js'
+import { PERSONAL_ASSET_FAILURES, PersonalAssetError } from './personal-assets/errors.js'
 import { resolveApiConfig } from './platform-readiness.ts'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
 
@@ -57,6 +64,7 @@ export class CanvasService {
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(CanvasDatabaseService) private readonly database: CanvasDatabaseService,
     @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
+    @Inject(PersonalAssetsDatabaseService) private readonly personal: PersonalAssetsDatabaseService,
     @Inject(TaskDatabaseService) private readonly tasks: TaskDatabaseService,
     @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
@@ -106,7 +114,7 @@ export class CanvasService {
       const canvas = await store.rename({
         scope: canvasScopeOf(scope),
         projectId: canvasId,
-        expectedVersion: input.expectedVersion,
+        expectedVersion: parseExpectedVersion(input.expectedVersion),
         name: input.name,
       })
       this.audit(scope, 'rename_canvas', canvas.id, canvas.version)
@@ -118,11 +126,22 @@ export class CanvasService {
     return this.withScope(route, 'save_canvas_document', true, async (scope) => {
       const input = this.parse(parseSaveCanvasDocumentBody(body), scope, 'save_canvas_document')
       const store = await this.database.store()
-      const canvas = await store.saveDocument({
-        scope: canvasScopeOf(scope),
-        projectId: canvasId,
-        expectedVersion: input.expectedVersion,
+      const canvas = await saveCanvasDocumentWithPersonalAssets({
+        scope: {
+          workspaceId: scope.workspaceId,
+          ownerNamespace: scope.ownerNamespace,
+          workbench: 'ic',
+          userId: scope.userId,
+        },
+        canvasId,
+        expectedVersion: parseExpectedVersion(input.expectedVersion),
         document: input.document,
+        ...(input.imports === undefined ? {} : { imports: input.imports }),
+        store,
+        assetStore: await this.assets.store(),
+        personalStore: await this.personal.store(),
+        platform: this.platform(),
+        caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
       })
       this.audit(scope, 'save_canvas_document', canvas.id, canvas.version)
       return { status: 200, body: { status: 'ok', canvas } }
@@ -203,10 +222,25 @@ export class CanvasService {
     return this.withScope(route, 'delete_canvas', true, async (scope) => {
       const input = this.parse(parseDeleteCanvasBody(body), scope, 'delete_canvas')
       const store = await this.database.store()
+      const current = await store.open({ scope: canvasScopeOf(scope), projectId: canvasId })
       const canvas = await store.softDelete({
         scope: canvasScopeOf(scope),
         projectId: canvasId,
         expectedVersion: input.expectedVersion,
+      })
+      await cleanupDeletedCanvasReferences({
+        scope: {
+          workspaceId: scope.workspaceId,
+          ownerNamespace: scope.ownerNamespace,
+          workbench: 'ic',
+          userId: scope.userId,
+        },
+        canvasId,
+        document: current.document,
+        assetStore: await this.assets.store(),
+        personalStore: await this.personal.store(),
+        platform: this.platform(),
+        caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
       })
       this.audit(scope, 'delete_canvas', canvas.id, canvas.version)
       return { status: 200, body: { status: 'ok', canvas } }
@@ -371,6 +405,20 @@ export class CanvasService {
     try {
       return await operation(scope)
     } catch (error) {
+      if (error instanceof PersonalAssetError) {
+        const failure = PERSONAL_ASSET_FAILURES[error.code]
+        return this.guard.deny(
+          action,
+          'personal_asset_rule',
+          {
+            userId: scope.userId,
+            workspaceId: scope.workspaceId,
+            workbench: scope.workbench,
+            code: error.code,
+          },
+          { code: error.code, ...failure },
+        )
+      }
       if (!(error instanceof CanvasError)) throw error
       const failure = canvasFailureByCode[error.code]
       return this.guard.deny(
