@@ -26,7 +26,7 @@ export type DubSettings = {
   vadProfile: string | null
   separationProfile: string | null
 }
-export type PopostDub = DubSettings & { sourceVersionId: string; volume: number }
+type PopostDub = DubSettings & { sourceVersionId: string; volume: number }
 
 export type PopostSpec = {
   dub?: PopostDub

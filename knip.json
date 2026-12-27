@@ -22,7 +22,10 @@
       "ignoreDependencies": ["dependency-cruiser", "oxfmt", "oxlint", "oxlint-tsgolint"]
     },
     "apps/api": {
-      "entry": ["src/render/run.ts"]
+      "entry": [
+        "src/render/run.ts",
+        "test/support/depth-precision.mts"
+      ]
     },
     "apps/web": {
       "entry": [

@@ -216,7 +216,9 @@ async function startBusiness(s: Setup) {
     TC_PLATFORM_BASE_URL: s.gateway.url,
     NODE_EXTRA_CA_CERTS: s.gateway.caPath,
     OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
-    OPTISENSUS_DEPTH_PYTHON: process.env.OPTISENSUS_DEPTH_PYTHON ?? 'python3',
+    OPTISENSUS_DEPTH_PYTHON:
+      process.env.OPTISENSUS_DEPTH_PYTHON ??
+      resolve(root, process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python'),
   }
   const api = await startManagedService({
     name: 'business',

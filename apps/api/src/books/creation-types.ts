@@ -56,7 +56,7 @@ export type CreationSourceSnapshot = {
   summary: CreationFilmSummary
 }
 
-export type CreationRankingEntry = {
+type CreationRankingEntry = {
   styleId: string
   score: number
 }

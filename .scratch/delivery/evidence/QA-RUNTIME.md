@@ -343,3 +343,19 @@ node node_modules/vitest/vitest.mjs run --reporter=verbose --maxWorkers=1 src/{m
 复跑　在两仓分别构建，业务执行 `pnpm contract:compare`、`pnpm test:contract`、`pnpm test:integration`。中台执行 `pnpm --dir ../tc-agent-runtime platform:verify`。合成供应商仅核对调用链，另见 [QA-RECOVERY](QA-RECOVERY.md) 的重启和清理证据。
 
 结果　本机双仓核对通过。真实服务器身份、远端队列、云端凭据、授权与真实供应商回执仍需按对应工单核验。
+
+## 11. 当前 HEAD 本地确定性复验（2026-12-27）
+
+版本　业务 `367a2c7c6d685139a3fa8efb1159b7bede64bf5a`，中台自有只读核验工作树 `9057a5818b2fabd29e3d7cea545d5cd83997cf7b`。沿用当前 HEAD 与 R2～R6 已通过证据，本轮只处理可本地复现的确定性缺口，未访问远端服务、真实供应商、SCRM 或生产凭据。
+
+首败与修复　
+
+- MediaKit 回环夹具曾把 `OPTISENSUS_DEPTH_PYTHON` 默认固定为系统 `python3`，覆盖产品默认仓库 `.venv`，干净环境返回 `503 DEPTH_ARTIFACT_RENDER_FAILED`。夹具改为默认 `.venv/bin/python` 或 Windows `.venv/Scripts/python.exe`，保留外部显式覆盖，复跑 1/1。
+- 两个深度网页 Playwright 用例直接调用 `node_modules/.bin/vite`，但 Vite 原先是 Vitest 的传递依赖，干净安装没有对应可执行文件。根开发依赖显式登记 Vite `8.4.5`，深度网页套件复跑 23/23。
+- Knip 无法从 Node 子进程的字符串路径静态识别 `apps/api/test/support/depth-precision.mts`，现将该真实 CLI 入口登记到 `apps/api.entry`。同类检查另移除三个仅内部使用的导出关键字，未删除测试夹具或放宽规则。
+
+结果　`pnpm contract:compare /Users/tongchong/Desktop/.optisensus-worktrees/20261227-1217/qa-runtime-platform/platform` 7/7 一致，MP-003 V3.1 为 `0.3.1`、MP-005 为 `0.8.0`、MP-006 为 `0.5.1`。`pnpm --dir apps/api test ...` 已有本机回归涵盖任务、取消、恢复、迟到查单、双实例、媒体时间、旋转、尾帧、无网渲染与清理。本轮复跑 `pnpm knip`、`pnpm check`、MediaKit 回环 1/1、深度网页 23/23 全部通过，中台 API 与媒体 Worker 生产构建通过，渲染沙箱无遗留容器。
+
+门禁说明　`UV_OFFLINE=1 pnpm verify` 在 `python:types` 阶段阻断。当前 HEAD 的 `[tool.pyright]` 开启 strict，检查器默认采用系统 Python 3.9 时报告 372 条既有问题，显式切换 Python 3.12 后仍有 285 条既有 strict 债，涉及本票未修改的 `tools/bundle_release`、`tools/bundle_scan` 等文件。`pnpm check` 使用的现行 `ty` 检查通过。本轮未关闭或放宽类型检查，也未修改范围外历史债。
+
+结论　本轮可本地闭环的凭证解释器、依赖声明、动态入口与未使用导出缺口已修复并复验。真实身份与权限、远端队列、真实模型与语音质量、独立深度/VAD、Langfuse/OTLP、远端容量、真实 COS 及供应商授权费用仍未闭环。QA-RUNTIME 保持 `in-progress`，不签收，不进入 QA-FINAL。

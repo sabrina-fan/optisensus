@@ -6,7 +6,7 @@ import type { JmFirstSegmentSource, JmSegment } from './types.ts'
 
 export const JM_GENERATION_REFERENCE_ROLES = ['person', 'product', 'location', 'wardrobe'] as const
 export type JmGenerationReferenceRole = (typeof JM_GENERATION_REFERENCE_ROLES)[number]
-export const JM_REFERENCE_ROLES = [...JM_GENERATION_REFERENCE_ROLES, 'scene_image'] as const
+const JM_REFERENCE_ROLES = [...JM_GENERATION_REFERENCE_ROLES, 'scene_image'] as const
 export type JmReferenceRole = (typeof JM_REFERENCE_ROLES)[number]
 
 const JM_REFERENCE_STATUSES = ['active', 'removed'] as const
