@@ -14,20 +14,20 @@
 
 **复用核对**　复用既有 `apps/api/test/{projects,canvas,assets,preview,permissions,delivery,drafts,jm-016-recycle,worker-*}-*.test.mts`、`apps/api/test/{qa-policy,models,canvas-archive,editor-delivery,book-pdf,personal-assets,library,project-history}-*.test.mts`、`apps/web/test/{permissions,sh-004-models,sh-005-workflows,delivery,drafts,ic-001b-canvas-archive,jm-016-recycle,jm-015-draft-reuse,frame-studio,qa-frame-reopen,jm-004-transcription}.spec.mts` 与 `sh-002-preview-browser`、`cy-016-delivery-browser` 入口；本次新增 QA-SHARED 三工作台同名隔离/关闭回退、禁用 Agent 直连网关、双引擎预览与原片保护、关浏览器后独立 Worker 终态的定向测试，未修改产品行为，仅修复测试夹具环境变量和本地 WebKit 缓存路径回退。
 
-**写入文件**　Optisensus/apps/api/test/qa-shared-agent-gateway.test.mts、Optisensus/apps/api/test/qa-shared-isolation-http.test.mts、Optisensus/apps/api/test/support/qa-shared-shared-setup.mts、Optisensus/apps/api/test/support/qa-shared-export-rename-checks.mts、Optisensus/apps/api/test/support/qa-shared-delete-restore-checks.mts、Optisensus/apps/api/test/support/qa-shared-closure-checks.mts、Optisensus/apps/api/test/support/api-http-test-env.mts、Optisensus/apps/web/test/qa-shared-preview-browser.test.mts、Optisensus/apps/web/test/qa-shared-worker-browser.test.mts、Optisensus/apps/web/test/support/qa-shared-preview-checks.mts、Optisensus/apps/web/test/support/qa-shared-worker-browser-checks.mts、Optisensus/apps/web/test/support/frame-studio-web-services.mts、Optisensus/.scratch/delivery/evidence/QA-SHARED.md、Optisensus/.scratch/delivery/evidence/qa-shared/、Optisensus/.scratch/delivery/issues/QA-SHARED.md、Optisensus/.scratch/delivery/ownership.md、Optisensus/.scratch/delivery/ticket-plan.md
+**写入文件**　Optisensus/apps/api/test/qa-shared-agent-gateway.test.mts、Optisensus/apps/api/test/qa-shared-isolation-http.test.mts、Optisensus/apps/api/test/support/qa-shared-shared-setup.mts、Optisensus/apps/api/test/support/qa-shared-export-rename-checks.mts、Optisensus/apps/api/test/support/qa-shared-delete-restore-checks.mts、Optisensus/apps/api/test/support/qa-shared-closure-checks.mts、Optisensus/apps/api/test/support/api-http-test-env.mts、Optisensus/apps/web/test/qa-shared-preview-browser.test.mts、Optisensus/apps/web/test/qa-shared-worker-browser.test.mts、Optisensus/apps/web/test/qa-windows-browser.test.mts、Optisensus/apps/web/test/support/qa-shared-preview-checks.mts、Optisensus/apps/web/test/support/qa-shared-worker-browser-checks.mts、Optisensus/apps/web/test/support/qa-windows-browser-driver.mts、Optisensus/apps/web/test/support/frame-studio-web-services.mts、Optisensus/.scratch/delivery/evidence/QA-SHARED.md、Optisensus/.scratch/delivery/evidence/qa-shared/、Optisensus/.scratch/delivery/issues/QA-SHARED.md、Optisensus/.scratch/delivery/ownership.md、Optisensus/.scratch/delivery/ticket-plan.md
 
 **本地验收记录**　evidence/QA-SHARED.md
 
 **前次进度**　QA-JM 仍在验收。火山直连创建被拒，已按要求验证一次[阿里 HappyWan 非真人纯文本视频](../evidence/QA-AI/happywan-smoke-20261226.json)，未覆盖口播、带看、真人参考与无水印交付。[Windows 视觉基线](../evidence/UI-001.md)和[跨机画布操作](../evidence/QA-IC.md)已有实机记录。仍需锁定双仓提交复跑共享预览、后台任务与硬件差异检查。
 
-**当前进度（2026-12-26）**　Optisensus `f00bb911`、tc-agent-runtime `b1dc0579`。业务仓重建后[离线复验](../evidence/QA-SHARED.md#本轮离线复验)通过 348/348，另验未上传关页后重选成功。覆盖三台隔离、关闭回退、macOS Chromium/WebKit 原片保护、独立 Worker、授权降级及导出。中台只比对 6 项契约，业务测试使用本机模拟器。
+**当前进度（2026-12-26）**　Optisensus `ebaf8361`（仅追加 Windows 测试驱动修复，产品源码与 `f00bb911` 一致）、tc-agent-runtime `b1dc0579`。业务仓[离线复验](../evidence/QA-SHARED.md#本轮离线复验)通过 348/348；本轮在新版测试树上复跑 13/13，补测 macOS Chromium/WebKit 与 Windows 11 无独显设备的 Chrome 160/Edge 159 预览、播放、清理和原片保护均通过。三台隔离、关闭回退、独立 Worker、授权降级及导出覆盖保持有效，中台只比对 6 项契约。
 
-**签收缺口**　[QA-JM](QA-JM.md) 仍为 `in-progress`。既有两端记录版本已过期。本轮未跑 Windows Chrome/Edge，未核验两端无独显硬件、解码与驱动差异。待 QA-JM 签收，并在同一对最终提交上补齐双仓联调及设备矩阵，保留 `in-progress`。
+**签收缺口**　[QA-JM](QA-JM.md) 仍为 `in-progress`，缺真实 Seedance/视频接口、真人授权与真实 COS，仍阻止本票签收。macOS 与 Windows 无独显设备矩阵已在本轮补齐，预览与原片保护实测通过；Windows 无头浏览器不把 `powerEfficient=false` 写成硬件解码卸载。
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
 ## 验收标准
 
-- [ ] **QA-SHARED**　同名工程分别改名、删除、恢复和导出。依次关闭其他工作台，在两端浏览器用无独显设备验证预览与原片保护。
-- [ ] 关闭模块不丢持有，单模块回退不影响其他结果，中台离线按授权边界降级。
-- [ ] 禁用 Agent 后固定流程仍能直接调用网关。关闭浏览器后已受理任务继续，未上传文件重新选择。分别回归三类入口、策略、权限、模型缓存及导出格式。
+- [x] **QA-SHARED**　同名工程分别改名、删除、恢复和导出。依次关闭其他工作台，在两端浏览器用无独显设备验证预览与原片保护。
+- [x] 关闭模块不丢持有，单模块回退不影响其他结果，中台离线按授权边界降级。
+- [x] 禁用 Agent 后固定流程仍能直接调用网关。关闭浏览器后已受理任务继续，未上传文件重新选择。分别回归三类入口、策略、权限、模型缓存及导出格式。

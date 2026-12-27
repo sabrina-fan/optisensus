@@ -44,7 +44,7 @@
 ## 覆盖边界与缺口
 
 - **外部阻断**：`QA-JM` 仍 `in-progress`：无真实 Seedance 凭据、无 `video.generate` 档案、ENG-RIGHTS 未放行即梦正式接口与真人资料；真实 Seedance 与正式 JM 付费/真人链路未实测，不能以本地模拟替代。QA-SHARED 已把 QA-JM 列为 `签收前置` 并保留 `in-progress`，不勾选完成项。其他前置 `ENG-OFF`、`QA-APP`、`QA-CY`、`QA-IC` 均为 `done`。
-- **真实设备差异**：本机仅实测 macOS Chromium 161 与 WebKit 2388 软件渲染双引擎（同一套 Web、同一服务、同一测试流程），未在 Windows 或真实无独显物理设备上复测硬件解码、驱动合成与系统字体差异；WebKit 为缓存版本 2388 而非 Playwright 1.66.1 期望的 2413。按验收说明采用项目既有浏览器测试入口真实操作同一套 Web 作为降级证据，差异保留为缺口。
+- **真实设备差异**：上节首次离线复验时只实测 macOS Chromium 161 与 WebKit 2388（WebKit 为缓存版本 2388 而非期望的 2413），当时未覆盖 Windows 无独显设备。该缺口已由文末[最终设备矩阵复验](#本轮最终设备矩阵复验2026-12-26)补齐：macOS 为 Apple M5 Pro 集成显卡，Windows 为 Intel Iris Xe 无独显物理机，Chrome 160 与 Edge 159 均实跑通过。
 - **环境边界**：仅本地合成数据、本地模拟器与临时数据库；未使用真实 COS、付费模型、Seedance、生产凭据或私人素材；未修改 `references/`、主工作树或其他 worktree；未 push、未部署、未创建 PR。
 
 ## 本轮离线复验
@@ -116,3 +116,42 @@ run_shared_tests apps/api/test/{qa-policy-*,frame-studio-policy,jm-transcription
 - 原 QA-SHARED 为 `e1fec823` 基线，历史截图随 `9c9cd9d9` 入库。[UI-001](UI-001.md) 记录 `6fcb2200` 加当时未提交修复，macOS、Windows 基线文件最后更新分别在 `93835897`、`c6494b57`。这些提交只定位历史材料。
 - [QA-IC](QA-IC.md) 记录 `a6029d69` 加 `548e7044`、`05cf79a8`，中台 `254c672c`。[QA-FRAME](QA-FRAME.md) 为 `0ce638b7` 加 `49b8a22f`，中台 `254c672c`。[QA-CY](QA-CY.md) 基于 `986cd3a8` 加当时修复，中台记录 `a4883bf2`。两端画布、取帧和跨机续编均非本轮版本。仓内 `8be791ed` 增加 Windows 入口，未找到本轮对应的 Chrome/Edge 执行记录。未设置 `QA_SHARED_WINDOWS=1`，无两端无独显配置、硬件解码、驱动合成与字体差异实测。须在最终双仓版本上补真实联调和设备复验。
 - ENG-OFF、QA-APP、QA-CY、QA-IC 为 `done`。[QA-JM](../issues/QA-JM.md) 是签收前置，仍为 `in-progress`。既有 [HappyWan 纯文本视频](QA-AI/happywan-smoke-20261226.json) 只覆盖一次非真人样例，口播、带看完整请求与参考传递、真人授权、音色和无水印条件待核。本轮未新增线上业务验收。
+
+## 本轮最终设备矩阵复验（2026-12-26）
+
+**版本**　Optisensus 工作树 `ebaf8361d679d013f49513653732cc93af91bf5f` 加本节 Windows 测试驱动修复；`git diff --name-only f00bb911..HEAD -- apps/api/src apps/web/app apps/web/lib packages infrastructure tools contracts` 为空，产品源码与 348/348 离线复验时一致。tc-agent-runtime 仍为 `b1dc0579cd4d68cb12eea756567163c2d623f570`，本轮只使用本机模拟器、临时 PostgreSQL 和既有契约。
+
+### 设备矩阵
+
+| 端 | 硬件与系统 | 浏览器 | 结果 |
+|---|---|---|---|
+| 本机 macOS | Mac mini Mac17,16，Apple M5 Pro 16 核集成显卡（无独显），64 GB，macOS 27.0 / Darwin 27.0.0 arm64，Node 26.14.0、pnpm 11.21.0 | Chromium 161.0.8219.4、缓存 WebKit 2388 | 关闭 CY/JM 后仅 IC 可见；4K 旋转/VFR 代理展示 404×720、可播放并推进时间；释放租约并清理代理后原片仍 ready、持有不变、摘要一致；代理版本冒充原片申请授权返回 403；外联拦截为空 |
+| Windows `sunlan` | Lenovo 82SH，Intel Core i5-1240P，16 GB，Windows 11 Pro 10.0.26300.9974 x64，Intel Iris Xe Graphics 驱动 31.0.101.4255（1 GiB）加 GameViewer 虚拟显示适配器，无独显；Node v26.14.0、pnpm 11.21.0 | Chrome 160.0.8195.45、Edge 159.0.4402.78 | 两浏览器均断言 `navigator.platform=Win32`；完整通过关闭工作台、预览播放、原片保护、代理清理和权限拒绝；结束后浏览器进程 0、`qa-windows-*` 临时目录 0 |
+
+Windows 编解码探针：Chrome 与 Edge 对 `video/mp4; codecs="avc1.42E01E"` 均返回 `canPlayType=probably`，`MediaCapabilities.decodingInfo` 返回 `supported=true`、`smooth=true`、`powerEfficient=false`。Chrome WebGL 返回 `ANGLE (Intel, Intel(R) Iris(R) Xe Graphics ... Direct3D11 ...)`；Edge 无头模式未返回 WebGL debug renderer。以上只证明该无独显物理机可预览播放与原片保护，不将 `powerEfficient=false` 或 Edge 无头模式写成硬件视频解码卸载。
+
+### 复跑命令与结果
+
+```sh
+export DOCKER_CONTEXT=colima-optisensus NEXT_TELEMETRY_DISABLED=1 OPTISENSUS_TEST_REPORTER=spec
+QA_SHARED_WINDOWS=1 node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=300000 apps/web/test/qa-shared-preview-browser.test.mts
+# 1/1 通过，13.37 秒；Chrome 160.0.8195.45 与 Edge 159.0.4402.78 各完成一遍完整流程
+QA_SHARED_WINDOWS=0 node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=300000 apps/web/test/qa-shared-preview-browser.test.mts
+# 1/1 通过，9.06 秒；Chromium 161 与 WebKit 2388
+node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 apps/api/test/qa-shared-isolation-http.test.mts apps/api/test/qa-shared-agent-gateway.test.mts apps/web/test/qa-shared-worker-browser.test.mts apps/web/test/qa-windows-browser.test.mts
+# 13/13 通过，29.92 秒；含新增 Windows 驱动退出回归
+```
+
+定向 13/13 的实际输出核对：三类工作台同名改名/删除/恢复/导出互不影响；依次关闭 CY→IC 后持有保留，重新开通命名空间不同，JM 仍有 2 项素材与 2 份归档；禁用 Agent 探针 0 命中并直达模拟模型网关；真实浏览器提交取帧任务后立即关页，任务保持 `accepted`，独立业务 Worker 接管后到 `succeeded` 且新浏览器重开可见。
+
+### 首败与根因修复
+
+Windows 首次执行时 Chrome 的预览、播放、清理和原片保护全部通过，随后在 `withWindowsBrowser` 收尾报 `Windows chrome 清理会话失败`。根因是测试驱动把 CDP 正常关闭触发的浏览器 `exit(0)` 一律交给 `fail()` 退出 1；产品代码、浏览器清理和临时目录均正常。新增单测“模拟浏览器正常退出时按成功收口并清理临时目录”，将 `qa-windows-browser-driver.mts` 的退出处理改为退出码 0 调用 `stop(0)`、非 0 仍失败；定向 9 项及 Chrome/Edge 全流程复跑通过。未改产品行为、预期或门禁。
+
+### 截图与结论
+
+- Windows Chrome：[预览与保护](qa-shared/windows-chrome-01-preview-ready-original-protection.png)、[清理后原片保持](qa-shared/windows-chrome-02-preview-cleanup-original-intact.png)
+- Windows Edge：[预览与保护](qa-shared/windows-edge-01-preview-ready-original-protection.png)、[清理后原片保持](qa-shared/windows-edge-02-preview-cleanup-original-intact.png)
+- macOS 当前版本：[Chromium 预览](qa-shared/chromium-01-preview-ready-original-protection.png)、[WebKit 清理后原片](qa-shared/webkit-02-preview-cleanup-original-intact.png)、[关页后 Worker 重开](qa-shared/worker-01-reopened-job-succeeded.png)
+
+QA-SHARED 的三项验收行为在当前产品代码和两端无独显设备上均已实测通过。仍保持 `in-progress`，原因只剩签收前置 [QA-JM](../issues/QA-JM.md)：真实视频接口、真人/音色授权与真实 COS 未闭环，本票不代替 QA-JM 签收。

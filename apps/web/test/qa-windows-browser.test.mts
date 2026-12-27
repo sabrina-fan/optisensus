@@ -126,6 +126,15 @@ test('模拟浏览器在就绪前退出，不再按已退出的 PID 清理', () 
   assert.deepEqual(session.exits, [1])
 })
 
+test('模拟浏览器正常退出时按成功收口并清理临时目录', () => {
+  const session = simulateDriver()
+  Object.assign(session.browser, { exitCode: 0 })
+  session.browser.emit('exit', 0)
+  assert.deepEqual(session.killed, [])
+  assert.deepEqual(session.removed, ['synthetic-profile'])
+  assert.deepEqual(session.exits, [0])
+})
+
 test('模拟控制连接失效后触发远端超时保护', () => {
   const session = simulateDriver()
   session.timers[0]!()

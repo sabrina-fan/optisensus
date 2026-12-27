@@ -53,7 +53,7 @@ browser = spawn(binary, [
   '--proxy-bypass-list=<-loopback>', 'about:blank'
 ], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 browser.once('error', fail);
-browser.once('exit', fail);
+browser.once('exit', code => (code === 0 ? stop(0) : fail()));
 process.stdin.pipe(browser.stdio[3]);
 browser.stdio[4].pipe(process.stdout, { end: false });
 `
