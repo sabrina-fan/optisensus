@@ -391,6 +391,15 @@
   gap: 8px;
 }
 
+.taskRow .taskItemHead {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.taskRow .taskItemHead strong {
+  flex: 1 0 min(100%, 7em);
+}
+
 .taskItemHead strong {
   font-size: 13.5px;
   overflow-wrap: anywhere;

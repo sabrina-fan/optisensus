@@ -241,6 +241,15 @@ capture('回执 · 已成段锁定人物音色与参考，成片可回看下载�
 capture('带看 · 场景带看规划、分段编辑与任务切换隔离', async ({ studio: page }) => {
   await openNarrationPage(page, services, true)
   const id = await createTourWithOutfits(page)
+  const selected = page.getByTestId('narration-task-item').and(page.locator('[aria-current="true"]'))
+  await expect(selected).toBeVisible()
+  await selected.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: dir + '/tour-list.png' })
+  const title = selected.getByText('JM-008 合成参考带看任务', { exact: true })
+  await expect(title).toBeVisible()
+  expect(
+    await title.evaluate((node) => node.clientWidth / parseFloat(getComputedStyle(node).fontSize)),
+  ).toBeGreaterThanOrEqual(5)
   await page.getByTestId('tour-settings-panel').scrollIntoViewIfNeeded()
   await page.screenshot({ path: dir + '/tour.png' })
   const segment = page.getByTestId('narration-segment-text-0')
