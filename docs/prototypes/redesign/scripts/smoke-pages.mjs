@@ -5,7 +5,7 @@ import fs from 'node:fs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..')
-const out = path.resolve(root, 'evidence/screens')
+const out = path.resolve(root, '.cache/evidence/screens')
 fs.mkdirSync(out, { recursive: true })
 const url = (file, hash = '') => pathToFileURL(path.resolve(root, file)).href + hash
 
@@ -39,7 +39,20 @@ page.on('request', (r) => { const u = r.url(); if (!u.startsWith('file:') && !u.
 
 for (const [file, hash, name] of pages) {
   const before = errors.length
-  await page.goto(url(file, hash))
+  if (hash === '#home' && file === 'workspace.html') {
+    await page.getByRole('button', { name: /^登录/ }).click()
+    await page.getByRole('heading', { name: /创作空间/ }).waitFor()
+  } else if (hash === '#admin') {
+    await page.goto(url('ic.html', '#account'))
+    await page.getByRole('button', { name: '退出登录' }).click()
+    await page.getByRole('radio', { name: '管理员体验' }).check()
+    await page.getByRole('button', { name: /^登录/ }).click()
+    await page.getByRole('link', { name: '管理后台', exact: true }).click()
+    await page.getByRole('heading', { name: '成员与权限' }).waitFor()
+  } else {
+    await page.goto(url(file, hash))
+  }
+  if (new URL(page.url()).hash !== hash) throw new Error('未到达目标页面 ' + name)
   await page.waitForTimeout(350)
   const info = await page.evaluate(() => ({
     title: document.title,
@@ -49,8 +62,10 @@ for (const [file, hash, name] of pages) {
     body: document.body.textContent.replace(/\s+/g, ' ').trim().slice(0, 80),
   }))
   console.log(`${name} :: ${info.title} :: h1=${info.h1} :: ${info.sw > info.cw ? 'OVERFLOW ' + info.sw + '>' + info.cw : 'ok'} :: ${info.body}`)
+  if (info.sw > info.cw) errors.push(name + ' 横向溢出')
   if (errors.length > before) console.log('   ERRORS:', errors.slice(before).join(' | '))
   await page.screenshot({ path: path.join(out, name + '.png') })
 }
 console.log('total errors', errors.length, 'external', external.length)
 await browser.close()
+if (errors.length || external.length) process.exitCode = 1

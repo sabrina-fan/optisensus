@@ -5,7 +5,7 @@ import fs from 'node:fs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..')
-const out = path.resolve(root, 'evidence/screens')
+const out = path.resolve(root, '.cache/evidence/screens')
 fs.mkdirSync(out, { recursive: true })
 const url = (file, hash = '') => pathToFileURL(path.resolve(root, file)).href + hash
 
@@ -42,7 +42,7 @@ for (const theme of ['light', 'dark']) {
         cw: document.documentElement.clientWidth,
         h: document.documentElement.scrollHeight,
       }))
-      if (info.sw > info.cw) console.log(`OVERFLOW ${theme} ${width} ${name}: ${info.sw} > ${info.cw}`)
+      if (info.sw > info.cw) errors.push(`OVERFLOW ${theme} ${width} ${name}: ${info.sw} > ${info.cw}`)
       await page.screenshot({ path: path.join(out, `studio-${theme}-${width}-${name}.png`) })
     }
     await ctx.close()
@@ -50,3 +50,4 @@ for (const theme of ['light', 'dark']) {
 }
 console.log('errors', errors.length, errors.slice(0, 6).join(' | '))
 await browser.close()
+if (errors.length) process.exitCode = 1

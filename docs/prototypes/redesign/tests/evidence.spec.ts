@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { MOD, dragBy, dragFromTo, indexUrl, node, openApp, waitStable } from './helpers.ts'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const screensDir = path.resolve(here, '../evidence/screens')
-const recordingsDir = path.resolve(here, '../evidence/recordings')
+const screensDir = path.resolve(here, '../.cache/evidence/screens')
+const recordingsDir = path.resolve(here, '../.cache/evidence/recordings')
 fs.mkdirSync(screensDir, { recursive: true })
 fs.mkdirSync(recordingsDir, { recursive: true })
 

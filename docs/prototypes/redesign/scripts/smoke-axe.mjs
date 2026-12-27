@@ -46,3 +46,4 @@ for (const theme of ['light', 'dark']) {
 }
 console.log('serious/critical total', total)
 await browser.close()
+if (total) process.exitCode = 1

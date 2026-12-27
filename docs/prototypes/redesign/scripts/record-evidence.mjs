@@ -1,6 +1,6 @@
 /* 生成证据录屏：node scripts/record-evidence.mjs
  * 用本地 Chromium 离线打开 index.html，录制正常动效与减少动态效果两段流程。
- * 仅写入 evidence/recordings/。 */
+ * 仅写入 .cache/evidence/recordings/。 */
 import { chromium } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..')
 const url = pathToFileURL(path.join(root, 'index.html')).href
-const outDir = path.join(root, 'evidence', 'recordings')
+const outDir = path.join(root, '.cache', 'evidence', 'recordings')
 fs.mkdirSync(outDir, { recursive: true })
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'

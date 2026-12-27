@@ -4,12 +4,15 @@
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
+pnpm preview:install
 pnpm python:sync
 pnpm exec playwright install --only-shell chromium
 pnpm hooks:install
 pnpm run doctor
 pnpm verify
 ```
+
+离线原型拥有独立锁文件。首次检出或更新原型依赖后执行 `pnpm preview:install`，本机缓存齐备时可追加 `--offline`。打开 HTML 本身无需安装。检查脚本只核对依赖版本。原型复验输出在 `docs/prototypes/redesign/.cache/evidence/`，不自动覆盖负责人确认的截图或录屏。
 
 用 `pnpm run doctor` 避开 pnpm 同名内置命令。`pnpm doctor:local` 另查 Git 钩子、两仓抽帧协议、Docker、Compose 和 Tailscale，报告与截图存于 `.cache/doctor/`。自检只确认本机依赖。
 
