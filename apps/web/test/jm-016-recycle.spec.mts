@@ -138,6 +138,36 @@ async function restoreFromTrash(page: Page, taskId: string, services: NarrationW
   await services.screenshot(page, '04-restored-active.png')
 }
 
+async function verifyPurgeFocus(page: Page, taskId: string) {
+  const trigger = trashEntry(page, taskId).getByTestId('narration-trash-purge')
+  const panel = page.getByTestId('narration-recycle-confirm')
+  const cancel = panel.getByTestId('narration-recycle-confirm-cancel')
+  for (const [width, height] of [
+    [1180, 760],
+    [390, 844],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' })
+    await trigger.focus()
+    const top = await page.evaluate(() => window.scrollY)
+    await page.keyboard.press('Enter')
+    await expect(panel).toBeInViewport({ ratio: 0.99 })
+    await expect(cancel).toBeFocused()
+    if (width === 1180) expect(await page.evaluate(() => window.scrollY)).toBe(top)
+    await expect(panel.getByText(/永久清理不可恢复/)).toBeInViewport({ ratio: 0.99 })
+    await expect(panel.getByTestId('narration-recycle-confirm-submit')).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: '../../.cache/jm-016/purge-' + width + '.png' })
+    await page.keyboard.press('Shift+Tab')
+    await expect(panel.getByTestId('narration-recycle-confirm-submit')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+    await expect(trigger).toBeInViewport()
+  }
+  await page.setViewportSize({ width: 1180, height: 760 })
+}
+
 async function redeleteTraceAndPurge(
   page: Page,
   taskId: string,
@@ -165,6 +195,8 @@ async function redeleteTraceAndPurge(
   await purgeDialog.getByTestId('narration-recycle-confirm-cancel').click()
   await expect(purgeDialog).toHaveCount(0)
   await expect(reDeleted).toBeVisible()
+  await expect(reDeleted.getByTestId('narration-trash-purge')).toBeFocused()
+  await verifyPurgeFocus(page, taskId)
 
   await reDeleted.getByTestId('narration-trash-purge').click()
   await confirmRecycle(page, 'purge', `/jm/tasks/${taskId}/purge`)
@@ -172,6 +204,7 @@ async function redeleteTraceAndPurge(
   await expect(page.getByTestId('narration-notice')).toContainText('永久清理')
   await expect(trashEntry(page, taskId)).toHaveCount(0)
   await expect(page.getByTestId('narration-trash-empty')).toContainText('回收站为空')
+  await expect(trashToggle(page)).toBeFocused()
   await services.screenshot(page, '07-purged.png')
 }
 

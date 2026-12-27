@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { saveCanvasDocument } from '../../../lib/canvas-archive-client.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { CaptureNodeCard } from './CanvasPanel.tsx'
@@ -102,14 +102,45 @@ function CanvasStage(props: StageProps) {
   return <StageDialog controller={controller} />
 }
 
+// Saving changes the canvas version and remounts the controls. Follow the
+// same director only if the user hasn't moved focus while the reload ran.
+function useDirectorReturn(workspaceId: string, canvasId: string) {
+  const entry = (id: string) => JSON.stringify([workspaceId, canvasId, id])
+  const panel = useRef<HTMLElement>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const savedDirector = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    const section = panel.current!
+    return () => {
+      const parent = section.parentElement
+      const id = savedDirector.current
+      if (!id || !parent || document.activeElement !== trigger.current) return
+      queueMicrotask(() => {
+        if (!parent.isConnected || document.activeElement !== document.body) return
+        parent.querySelector<HTMLElement>('[data-director-entry="' + CSS.escape(id) + '"]')?.focus()
+      })
+    }
+  }, [])
+  function remember(button: HTMLButtonElement) {
+    trigger.current = button
+    savedDirector.current = undefined
+  }
+  function follow(id?: string) {
+    savedDirector.current = id ? entry(id) : undefined
+  }
+  return { panel, entry, remember, follow }
+}
+
 export function CanvasDirectors(props: Props) {
+  const { panel, entry, remember, follow } = useDirectorReturn(props.workspaceId, props.canvas.id)
   const [draft, setDraft] = useState<LabDocument | null>(null)
   // The parent keys this component by workspace, canvas and version.
   const [blocked, setBlocked] = useState<WriteBlock | null>(null)
   const [error, setError] = useState('')
   const { canvas, disabled, onSaved } = props
   const directors = canvas.document.nodes.filter((node) => node.type === 'director')
-  const open = (id?: string) => {
+  const open = (button: HTMLButtonElement, id?: string) => {
+    remember(button)
     try {
       setError('')
       setDraft(openDirector(canvas, id))
@@ -118,11 +149,12 @@ export function CanvasDirectors(props: Props) {
     }
   }
   function close(saved: boolean) {
+    if (saved) follow(draft?.directorId)
     setDraft(null)
     if (saved || blocked === 412) void onSaved()
   }
   return (
-    <section data-testid="canvas-directors" className={styles.shotGrid}>
+    <section ref={panel} data-testid="canvas-directors" className={styles.shotGrid}>
       <div className={styles.dialogActions}>
         {directors.length === 0 && (
           <button
@@ -130,7 +162,7 @@ export function CanvasDirectors(props: Props) {
             type="button"
             data-testid="canvas-director-new"
             disabled={disabled || blocked !== null}
-            onClick={() => open()}
+            onClick={(e) => open(e.currentTarget)}
           >
             新建三维导演台并取景
           </button>
@@ -138,11 +170,12 @@ export function CanvasDirectors(props: Props) {
         {directors.map((node) => (
           <button
             key={node.id}
+            data-director-entry={entry(node.id)}
             type="button"
             className={styles.secondaryButton}
             data-testid={'canvas-director-' + node.id}
             disabled={disabled || blocked !== null}
-            onClick={() => open(node.id)}
+            onClick={(e) => open(e.currentTarget, node.id)}
           >
             导演台取景 · {node.title}（{node.id}）
           </button>

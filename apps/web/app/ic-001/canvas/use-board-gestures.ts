@@ -195,12 +195,25 @@ function pointerStart(
   }
 }
 
+function dropOnPort(port: DOMStringMap, b: Board, link: NonNullable<Board['link']>) {
+  if (port.input && port.owner) return b.join(port.owner, port.input)
+  if (port.owner !== link.node || port.output !== link.port) b.setLink(null)
+}
+function dropOnElement(hit: Element, b: Board, link: NonNullable<Board['link']>) {
+  const port = hit.closest<HTMLElement>('[data-input],[data-output]')
+  if (port) return dropOnPort(port.dataset, b, link)
+  const node = hit.closest<HTMLElement>('[data-node]')?.dataset.node
+  if (node) return b.join(node)
+  b.setLink(null)
+}
 function endLink(e: SurfaceEvent, b: Board) {
-  if (b.link) {
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-input]')
-    if (target?.dataset.input && target.dataset.owner) b.join(target.dataset.owner, target.dataset.input)
-    else if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-output]')) b.setLink(null)
-  }
+  if (!b.link || b.locked || !(e.target instanceof Element) || !e.target.closest('[data-output]')) return
+  const hit = document.elementFromPoint(e.clientX, e.clientY)
+  if (!hit || !e.currentTarget.contains(hit)) return b.setLink(null)
+  if (hit !== e.currentTarget) return dropOnElement(hit, b, b.link)
+  b.setLink(null)
+  const point = screenToWorld(b.view, local(e.currentTarget, e))
+  b.offer({ source: { ...b.link, point }, anchor: { x: e.clientX, y: e.clientY } })
 }
 
 function keyAction(e: KeyboardEvent, b: Board, space: { current: boolean }, cancel: () => void) {
@@ -224,7 +237,7 @@ function nodeLink(e: SurfaceEvent, b: Board, done: () => void) {
   const port = node.ports.find((p) => p.direction === (b.link ? 'input' : 'output'))
   if (!port) b.report('节点缺少可用端口')
   else if (b.link) {
-    b.join(node.id, port.id)
+    b.join(node.id)
     done()
   } else {
     b.select([node.id])

@@ -79,27 +79,40 @@ export const icons: Record<Kind, string> = {
   config: '✦',
   group: '▤',
 }
-export function Creator({ b, point, close }: { b: Board; point?: Point | undefined; close: () => void }) {
-  const input = useRef<HTMLInputElement>(null)
+export function NodeChoices({ locked, choose }: { locked: boolean; choose: (type: Kind) => void }) {
   return (
-    <div className={styles.palette}>
+    <>
+      {' '}
       {(Object.keys(kinds) as Kind[])
         .filter((k) => k !== 'group')
         .map((type) => (
           <button
-            disabled={b.locked}
+            disabled={locked}
             key={type}
             data-kind={type}
             data-icon={icons[type]}
             onClick={() => {
-              b.add(type, point)
-              close()
+              choose(type)
             }}
             aria-label={'添加' + kinds[type]}
           >
             {kinds[type]}
           </button>
         ))}
+    </>
+  )
+}
+export function Creator({ b, point, close }: { b: Board; point?: Point | undefined; close: () => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div className={styles.palette}>
+      <NodeChoices
+        locked={b.locked}
+        choose={(type) => {
+          b.add(type, point)
+          close()
+        }}
+      />
       <input
         ref={input}
         type="file"

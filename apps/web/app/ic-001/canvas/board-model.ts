@@ -168,23 +168,34 @@ function validPorts(a: CanvasNode, b: CanvasNode, from: string, to: string) {
   if ([a.type, b.type].includes('config') || [from, to].includes('any')) return true
   return targets[from]?.includes(to)
 }
+function connectionInput(source: CanvasNode, target: CanvasNode, fromPortId: string, toPortId?: string) {
+  const output = source.ports.find((p) => p.id === fromPortId && p.direction === 'output')
+  if (!output) throw new Error('请选择有效的输入和输出端口')
+  const inputs = target.ports.filter((p) => p.direction === 'input')
+  const compatible = (p: CanvasNode['ports'][number]) =>
+    validPorts(source, target, output.mediaType, p.mediaType)
+  const input =
+    toPortId === undefined ? (inputs.find(compatible) ?? inputs[0]) : inputs.find((p) => p.id === toPortId)
+  if (!input) throw new Error('请选择有效的输入和输出端口')
+  if (!compatible(input)) throw new Error('节点媒体类型不兼容')
+  return input
+}
 export function connect(
   graph: Graph,
   fromNodeId: string,
   toNodeId: string,
   fromPortId: string,
-  toPortId: string,
+  toPortId?: string,
 ): CanvasEdge {
   const source = graph.nodes.find((n) => n.id === fromNodeId)
   const target = graph.nodes.find((n) => n.id === toNodeId)
-  const output = source?.ports.find((p) => p.id === fromPortId && p.direction === 'output')
-  const input = target?.ports.find((p) => p.id === toPortId && p.direction === 'input')
-  if (!source || !target || !output || !input) throw new Error('请选择有效的输入和输出端口')
-  if (!validPorts(source, target, output.mediaType, input.mediaType)) throw new Error('节点媒体类型不兼容')
+  if (!source || !target) throw new Error('请选择有效的输入和输出端口')
+  if (source.type === 'config' && target.type === 'config') throw new Error('配置节点之间不能连接')
+  const input = connectionInput(source, target, fromPortId, toPortId)
   if (graph.edges.some((e) => e.fromNodeId === fromNodeId && e.toNodeId === toNodeId))
     throw new Error('节点已连接')
   if (reaches(graph.edges, toNodeId, fromNodeId)) throw new Error('不能连接自身或产生循环')
-  return { id: id(), fromNodeId, toNodeId, fromPortId, toPortId }
+  return { id: id(), fromNodeId, toNodeId, fromPortId, toPortId: input.id }
 }
 
 export function portPoint(n: CanvasNode, portId: string) {

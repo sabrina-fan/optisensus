@@ -1,5 +1,6 @@
 'use client'
 
+import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { JmTaskDeletionAction, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
 import type { RecyclePending } from './use-narration-recycle.ts'
@@ -151,29 +152,64 @@ function confirmCopy(pending: RecyclePending): {
   }
 }
 
-export function ConfirmPanel({
-  pending,
-  canWrite,
-  busy,
-  onConfirm,
-  onCancel,
-}: {
+function useConfirmFocus(pending: RecyclePending, trashButton: RefObject<HTMLButtonElement | null>) {
+  const panel = useRef<HTMLElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const origin = document.activeElement
+    const section = panel.current
+    if (!section) return
+    section.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    cancel.current?.focus({ preventScroll: true })
+    return () => {
+      if (document.activeElement !== document.body && !section.contains(document.activeElement)) return
+      const target =
+        origin instanceof HTMLButtonElement && origin.isConnected && !origin.disabled
+          ? origin
+          : trashButton.current
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    }
+  }, [pending, trashButton])
+  return { panel, cancel }
+}
+
+type ConfirmPanelProps = {
+  trashButton: RefObject<HTMLButtonElement | null>
   pending: RecyclePending
   canWrite: boolean
   busy: boolean
   onConfirm: () => void
   onCancel: () => void
-}) {
+}
+
+export function ConfirmPanel(props: ConfirmPanelProps) {
+  const { pending, trashButton, canWrite, busy, onConfirm, onCancel } = props
   const copy = confirmCopy(pending)
+  const { panel, cancel } = useConfirmFocus(pending, trashButton)
+  const title = useId()
+  const description = useId()
   return (
     <section
+      ref={panel}
+      role="group"
+      aria-labelledby={title}
+      aria-describedby={description}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !busy) {
+          event.preventDefault()
+          onCancel()
+        }
+      }}
       className={styles.confirmPanel}
       data-testid="narration-recycle-confirm"
       data-action={pending.kind}
       data-task-id={copy.taskId}
     >
-      <h3>{copy.title}</h3>
-      <p className={styles.metaText}>{copy.description}</p>
+      <h3 id={title}>{copy.title}</h3>
+      <p id={description} className={styles.metaText}>
+        {copy.description}
+      </p>
       <div className={styles.actions}>
         <button
           className={pending.kind === 'restore' ? styles.primaryButton : styles.dangerButton}
@@ -187,6 +223,7 @@ export function ConfirmPanel({
         <button
           className={styles.ghostButton}
           type="button"
+          ref={cancel}
           data-testid="narration-recycle-confirm-cancel"
           disabled={busy}
           onClick={onCancel}

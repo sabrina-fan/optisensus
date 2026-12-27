@@ -16,6 +16,7 @@ export type NarrationBudgetState = {
   budget: JmTaskBudget | null
   budgetCapDraft: string
   budgetLoading: boolean
+  budgetConflict: (() => void) | null
   setBudgetCapDraft: (value: string) => void
   refreshBudget: () => void
   saveBudgetCap: () => void
@@ -28,6 +29,10 @@ type BudgetHookOptions = {
   projectId: string
   currentTask: JmTask | null
   canWrite: boolean
+  syncCleanTask: (task: JmTask) => void
+  reopenTask: (taskId: string) => void
+  hasDraft: () => boolean
+  busy: boolean
   setBusy: (busy: boolean) => void
   setCurrentTask: (task: JmTask | null) => void
   setNotice: (notice: NarrationNotice | null) => void
@@ -36,8 +41,7 @@ type BudgetHookOptions = {
 }
 
 type MutationCtx = BudgetHookOptions & {
-  setBudget: (budget: JmTaskBudget | null) => void
-  setBudgetCapDraft: (value: string) => void
+  resetCap: () => void
 }
 
 async function runBudgetMutation(
@@ -51,8 +55,7 @@ async function runBudgetMutation(
   try {
     const result = await action()
     ctx.setCurrentTask(result.task)
-    ctx.setBudget(result.budget)
-    if (syncCap) ctx.setBudgetCapDraft(String(result.budget.task_budget))
+    if (syncCap) ctx.resetCap()
     await ctx.reloadTasks().catch(() => undefined)
     await ctx.reloadModels?.().catch(() => undefined)
     ctx.setNotice({ tone: 'ok', text: messageOf(result) })
@@ -121,30 +124,43 @@ function budgetHandlers(
   }
 }
 
-export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetState {
-  const [budget, setBudget] = useState<JmTaskBudget | null>(null)
-  const [budgetCapDraft, setBudgetCapDraft] = useState('')
+type BudgetEditor = { options: BudgetHookOptions; capEdit: string | null }
+
+function reconcileQuote(editor: BudgetEditor, incoming: JmTask) {
+  const { options, capEdit } = editor
+  const current = options.currentTask
+  if (!current || current.id !== incoming.id || options.projectId !== incoming.projectId) return false
+  if (incoming.version < current.version) throw new Error('报价版本已过期，请重新刷新。')
+  // 编辑可能发生在请求发出之后，采用新任务前按响应到达时的状态判断。
+  if (incoming.version > current.version && !options.busy && capEdit === null && !options.hasDraft()) {
+    options.syncCleanTask(incoming)
+  }
+  return true
+}
+
+function useBudgetQuote(options: BudgetHookOptions, capEdit: string | null) {
+  const [quote, setQuote] = useState<JmTaskBudgetMutationResult | null>(null)
   const [budgetLoading, setBudgetLoading] = useState(false)
   const { workspaceId, projectId, currentTask, setNotice } = options
   const taskId = currentTask?.id ?? null
   const taskVersion = currentTask?.version ?? 0
   const sequence = useRef(0)
-  const [pricedTask, setPricedTask] = useState<JmTask | null>(null)
-  const ctx: MutationCtx = { ...options, setBudget, setBudgetCapDraft }
+  const latest = useRef({ options, capEdit })
+  latest.current = { options, capEdit }
 
   const loadBudget = useCallback(
     async (targetId: string): Promise<void> => {
       const request = ++sequence.current
       setBudgetLoading(true)
-      setPricedTask(null)
+      setQuote(null)
       try {
         const result = await fetchNarrationBudget(workspaceId, projectId, targetId)
         if (request !== sequence.current) return
         if (result.task.id !== targetId || result.task.projectId !== projectId)
           throw new Error('报价与当前任务不一致，请重新打开任务。')
-        setPricedTask(result.task)
-        setBudget(result.budget)
-        setBudgetCapDraft(String(result.budget.task_budget))
+        if (latest.current.options.workspaceId !== workspaceId) return
+        if (!reconcileQuote(latest.current, result.task)) return
+        setQuote(result)
       } catch (error) {
         if (request !== sequence.current) return
         setNotice({ tone: 'error', text: errorMessageOf(error) })
@@ -161,19 +177,37 @@ export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetS
   useEffect(() => {
     if (!taskId) {
       setBudgetLoading(false)
-      setBudget(null)
-      setBudgetCapDraft('')
+      setQuote(null)
       return
     }
     void loadBudget(taskId)
     return invalidate
   }, [taskId, taskVersion, loadBudget, invalidate])
 
+  const matched = quote?.task.id === taskId
+  const budget = matched && quote.task.version === taskVersion ? quote.budget : null
+  const conflict =
+    matched && quote.task.version > taskVersion ? () => options.reopenTask(quote.task.id) : null
+  return { budget, budgetLoading, loadBudget, conflict }
+}
+
+export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetState {
+  const [capEdit, setCapEdit] = useState<string | null>(null)
+  const { currentTask } = options
+  const { budget, budgetLoading, loadBudget, conflict } = useBudgetQuote(options, capEdit)
+  useEffect(() => setCapEdit(null), [currentTask?.id])
+  const budgetCapDraft = capEdit ?? String(currentTask?.budget ?? '')
+  const ctx: MutationCtx = {
+    ...options,
+    canWrite: options.canWrite && !!budget,
+    resetCap: () => setCapEdit(null),
+  }
   return {
-    budget: pricedTask?.id === taskId && pricedTask.version === taskVersion ? budget : null,
+    budget,
+    budgetConflict: conflict,
     budgetCapDraft,
     budgetLoading,
-    setBudgetCapDraft,
+    setBudgetCapDraft: (value) => setCapEdit(value === String(currentTask?.budget) ? null : value),
     ...budgetHandlers(ctx, loadBudget, budgetCapDraft),
   }
 }

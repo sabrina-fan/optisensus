@@ -230,6 +230,8 @@ type NarrationBudgetPanelProps = {
   budget: JmTaskBudget | null
   budgetCapDraft: string
   budgetLoading: boolean
+  budgetConflict: (() => void) | null
+  busy: boolean
   disabled: boolean
   onDraftChange: (value: string) => void
   onRefresh: () => void
@@ -258,7 +260,7 @@ export function NarrationBudgetPanel(props: NarrationBudgetPanelProps) {
       />
       <BudgetCapEditor
         budgetCapDraft={props.budgetCapDraft}
-        disabled={props.disabled}
+        disabled={props.disabled || !budget}
         onDraftChange={props.onDraftChange}
         onSave={props.onSaveCap}
       />
@@ -287,8 +289,28 @@ export function NarrationBudgetPanel(props: NarrationBudgetPanelProps) {
           />
         </>
       ) : (
-        <p className={styles.metaText}>正在加载报价与账本…</p>
+        <BudgetUnavailable {...props} />
       )}
     </section>
+  )
+}
+
+function BudgetUnavailable(props: NarrationBudgetPanelProps) {
+  return props.budgetConflict ? (
+    <div role="alert">
+      <p>任务版本冲突，已保留本地编辑，旧报价已停用。同步后请核对草稿和最新费用。</p>
+      <button
+        type="button"
+        className={styles.ghostButton}
+        disabled={props.busy}
+        onClick={props.budgetConflict}
+      >
+        同步最新任务
+      </button>
+    </div>
+  ) : (
+    <p className={styles.metaText}>
+      {props.budgetLoading ? '正在加载报价与账本…' : '暂未取得报价与账本，请刷新重试。'}
+    </p>
   )
 }

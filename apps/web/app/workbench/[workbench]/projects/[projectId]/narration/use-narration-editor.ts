@@ -1,5 +1,5 @@
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
-import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
+import { formFromTask, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import {
   buildEditorHandlers,
@@ -55,6 +55,14 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
   const budgetState = useNarrationBudget({
     ...options,
     currentTask: core.currentTask,
+    busy: core.busy,
+    hasDraft: core.draft.hasDraft,
+    reopenTask: (taskId) => void core.draft.openTask(taskId),
+    syncCleanTask: (task) => {
+      core.setCurrentTask(task)
+      core.setForm(formFromTask(task, options.models))
+      void options.reloadTasks().catch(() => undefined)
+    },
     setBusy: core.setBusy,
     setCurrentTask: core.setCurrentTask,
   })

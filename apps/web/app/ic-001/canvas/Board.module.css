@@ -764,3 +764,12 @@
   color: var(--os-color-accent);
   border: var(--line);
 }
+dialog.menu {
+  width: 184px;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 10px;
+}
+dialog.menu strong {
+  padding: 6px 10px;
+}

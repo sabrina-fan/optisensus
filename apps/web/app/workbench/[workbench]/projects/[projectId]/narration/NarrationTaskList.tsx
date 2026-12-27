@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef, type RefObject } from 'react'
 import { ResizablePanel } from '@optisensus/ui'
 import studio from './rail.module.css'
 import type { JmTaskSummary, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
@@ -117,12 +118,21 @@ function TaskPanelHeader({ canWrite, busy, onNew, tasks }: NarrationTaskListProp
   )
 }
 
-function TaskTools({ children, trash, trashOpen, onToggleTrash }: NarrationTaskListProps) {
+type TrashFocus = { trashButton: RefObject<HTMLButtonElement | null> }
+
+function TaskTools({
+  children,
+  trash,
+  trashOpen,
+  onToggleTrash,
+  trashButton,
+}: NarrationTaskListProps & TrashFocus) {
   return (
     <footer className={studio.tools}>
       {children}
       <button
         type="button"
+        ref={trashButton}
         data-testid="narration-trash-toggle"
         data-count={trash.length}
         aria-expanded={trashOpen}
@@ -207,7 +217,7 @@ type TaskListExtraProps = Pick<
   | 'onCancelConfirm'
 >
 
-function TaskListExtra(props: TaskListExtraProps) {
+function TaskListExtra(props: TaskListExtraProps & TrashFocus) {
   const { trash, canWrite, busy, trashOpen, pending, onRequestRestore, onRequestPurge } = props
   return (
     <>
@@ -228,6 +238,7 @@ function TaskListExtra(props: TaskListExtraProps) {
       {pending ? (
         <ConfirmPanel
           pending={pending}
+          trashButton={props.trashButton}
           canWrite={canWrite}
           busy={busy}
           onConfirm={props.onConfirm}
@@ -239,6 +250,7 @@ function TaskListExtra(props: TaskListExtraProps) {
 }
 
 export function NarrationTaskList(props: NarrationTaskListProps) {
+  const trashButton = useRef<HTMLButtonElement>(null)
   const { tasks, trash, activeTaskId, canWrite, busy, trashOpen, onOpen } = props
   return (
     <ResizablePanel title="任务侧栏" defaultWidth={252} minWidth={205} maxWidth={330}>
@@ -254,9 +266,10 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
             onRequestDelete={props.onRequestDelete}
           />
         </div>
-        <TaskTools {...props} />
+        <TaskTools {...props} trashButton={trashButton} />
         <div className={studio.extra}>
           <TaskListExtra
+            trashButton={trashButton}
             trash={trash}
             canWrite={canWrite}
             busy={busy}
