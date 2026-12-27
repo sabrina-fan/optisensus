@@ -1,0 +1,27 @@
+.recent {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding-block: 12px;
+  border-top: 1px solid var(--os-color-border);
+  color: var(--os-color-text-muted);
+  font-size: 14px;
+}
+.recent strong {
+  color: var(--os-color-text);
+}
+.recent a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  min-width: 0;
+  color: var(--os-color-accent);
+  overflow-wrap: anywhere;
+  text-underline-offset: 3px;
+}
+.recent a:hover {
+  color: var(--os-color-accent-hover);
+  text-decoration: underline;
+}

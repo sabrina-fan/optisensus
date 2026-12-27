@@ -1,15 +1,24 @@
 'use client'
 
 import { useEffect } from 'react'
-import { listCanvases, openCanvas } from '../../../lib/canvas-archive-client.ts'
+import { listCanvases } from '../../../lib/canvas-archive-client.ts'
 import { useCanvasList } from './use-canvas-list.ts'
 import { useCanvasSelection } from './use-canvas-selection.ts'
 
-export function useCanvasCollection(workspaceId: string) {
+export function useCanvasCollection(workspaceId: string, canvasId?: string) {
   const selection = useCanvasSelection(workspaceId)
   const list = useCanvasList(workspaceId, selection)
   const { setListLoading, setListError, replaceSummaries } = list
-  const { applyCanvas, setSelectedId, setDetailLoading, setActionState } = selection
+  const { selectCanvas, setActionState } = selection
+  const activeId = selection.canvas?.id
+
+  useEffect(() => {
+    if (!canvasId || !activeId) return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('canvasId') === activeId) return
+    url.searchParams.set('canvasId', activeId)
+    window.history.replaceState(null, '', url)
+  }, [canvasId, activeId])
 
   useEffect(() => {
     let active = true
@@ -24,30 +33,21 @@ export function useCanvasCollection(workspaceId: string) {
         return
       }
       replaceSummaries(listed.value)
-      const first = listed.value[0]
-      if (!first) return
-      setSelectedId(first.id)
-      setDetailLoading(true)
-      const opened = await openCanvas(workspaceId, first.id)
-      if (!active) return
-      setDetailLoading(false)
-      if (opened.ok) applyCanvas(opened.value)
-      else setActionState({ state: 'error', message: opened.error.message })
+      const target =
+        canvasId === undefined
+          ? listed.value[0]
+          : listed.value.find(
+              (item) => item.id === canvasId && item.status === 'active' && item.deletedAt === null,
+            )
+      if (target) await selectCanvas(target.id)
+      else if (canvasId)
+        setActionState({ state: 'error', message: '无法打开此画布。画布可能已删除，或你没有访问权限。' })
     }
     void load()
     return () => {
       active = false
     }
-  }, [
-    workspaceId,
-    applyCanvas,
-    setListLoading,
-    setListError,
-    replaceSummaries,
-    setSelectedId,
-    setDetailLoading,
-    setActionState,
-  ])
+  }, [workspaceId, canvasId, selectCanvas, setActionState, setListLoading, setListError, replaceSummaries])
 
   return { ...selection, ...list, workspaceId }
 }

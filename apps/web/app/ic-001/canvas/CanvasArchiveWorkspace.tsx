@@ -20,6 +20,7 @@ import styles from './CanvasArchive.module.css'
 export type CanvasArchiveWorkspaceProps = {
   workspaces: readonly CanvasWorkspaceOption[]
   workspaceId: string
+  canvasId?: string | undefined
   onWorkspaceChange: (workspaceId: string) => void
 }
 
@@ -115,16 +116,10 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
 export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
   const controller = useCanvasWorkspace({
     workspaceId: props.workspaceId,
+    canvasId: props.canvasId,
     workspaces: props.workspaces,
   })
-  return (
-    <CanvasWorkspaceBody
-      workspaces={props.workspaces}
-      workspaceId={props.workspaceId}
-      onWorkspaceChange={props.onWorkspaceChange}
-      controller={controller}
-    />
-  )
+  return <CanvasWorkspaceBody {...props} controller={controller} />
 }
 
 function CanvasLibrary(
@@ -136,6 +131,11 @@ function CanvasLibrary(
   return (
     <div id="canvas-library" inert={dirty}>
       <CanvasArchiveHeader />
+      {props.canvasId && !collection.canvas && (
+        <a className={styles.button} href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(workspaceId)}>
+          返回画布库
+        </a>
+      )}
       <CanvasToolbar
         workspaces={workspaces}
         workspaceId={workspaceId}
