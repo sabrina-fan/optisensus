@@ -216,7 +216,7 @@ async function stepMessages(
 async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<ReturnType<typeof history>>) {
   const { scope, grant, canvas, key, fingerprint } = turn
   const prepared = await prepareStepRun(deps, turn, prior)
-  const { tools, prompt, system, current, recovery, retained, memory } = prepared
+  const { tools, prompt, system, current, recovery, retained, memory, guidance } = prepared
   const transcript: Record<string, unknown>[] = [{ role: 'user', content: prompt.user }]
   const results: PlanResult['results'] = []
   const toolInvocationIds: string[] = []
@@ -251,13 +251,13 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
     if (deps.skill || (deps.input.toolMode && grant)) await recheck(deps, turn)
     const plan = await planCalls(turn, deps, parsed, invocation)
     const stepOutput = dialogTranscript(parsed, plan.extras)
-    const compatible = !!prepared.guidance
-    if (compatible) transcript.push(...jsonProtocol(stepOutput, plan.results, !!plan.operations.length))
+    const pending = Boolean(plan.extras || plan.operations.length)
+    if (guidance) transcript.push(...jsonProtocol(stepOutput, plan.results, pending))
     else transcript.push(...protocol(stepOutput, plan.results))
     results.push(...plan.results)
     toolInvocationIds.push(...plan.results.map(() => invocation.invocationId))
     // 只读调用附带的文字可能只是进度说明，须将结果回传模型。写入则先等待用户确认。
-    if (plan.extras || plan.operations.length || (!parsed.toolCalls.length && parsed.text.trim())) {
+    if (pending || (!parsed.toolCalls.length && parsed.text.trim())) {
       return {
         dialog: savedDialog(prepared.agentState, plan.extras),
         memory,
@@ -275,7 +275,7 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
       return failInvocation(deps, grant, invocation, 'empty_or_repeated_response', '模型没有返回有效的新结果')
     seen.add(signature)
     // 仅发送时复用本轮已裁剪的首条消息，历史与压缩输入仍用原始 transcript。
-    active = compatible ? [current, ...transcript.slice(1)] : nextMessages(transcript, last, prompt.context)
+    active = guidance ? [current, ...transcript.slice(1)] : nextMessages(transcript, last, prompt.context)
   }
   return assistantFail('ASSISTANT_INVOCATION_FAILED', '工具调用超过步数上限')
 }

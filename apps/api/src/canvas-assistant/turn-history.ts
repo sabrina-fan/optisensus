@@ -1,3 +1,5 @@
+import { dialogHistoryMessages } from './tool-mode.js'
+import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
 import type { DialogExtras } from './dialog-tools.js'
 import { dialogView } from './dialog-interaction.js'
 import { checkVersion, savedModel } from './dialog-history.js'
@@ -63,9 +65,16 @@ function rememberCurrent(state: HistoryRead, data: object, current: boolean) {
   state.checkpoint = Reflect.get(data, 'checkpoint') as Checkpoint | undefined
 }
 
-function keepTurn(state: HistoryRead, data: object, compression: boolean) {
+type Receipt = NonNullable<Awaited<ReturnType<CanvasAssistantStore['readTurn']>>>
+
+function keepTurn(state: HistoryRead, receipt: Receipt, compression: boolean) {
+  const data = receipt.conversation
   const compact = Reflect.get(data, 'compact') as Message[] | undefined
-  const messages = compact ?? (Reflect.get(data, 'messages') as Message[])
+  const messages = dialogHistoryMessages(
+    Reflect.get(data, 'toolMode'),
+    compact ?? data.messages,
+    receipt.body,
+  )
   state.hasSteps ||= Boolean(compact)
   state.loaded += Buffer.byteLength(JSON.stringify(messages))
   if (state.loaded <= 480000) {
@@ -104,7 +113,7 @@ export async function history(
     const data = receipt.conversation
     state.model ??= savedModel(receipt)
     rememberCurrent(state, data, id === previousId)
-    if (!keepTurn(state, data, Boolean(compression))) break
+    if (!keepTurn(state, receipt, Boolean(compression))) break
     id = data.previousId
     if (state.number - 1 - state.turns.length === state.checkpoint?.through) break
   }

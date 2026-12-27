@@ -64,3 +64,17 @@ export async function overwriteChangeOperations(
 ) {
   return (await client.canvasAssistantChange.updateMany({ where: { id }, data: { operations } })).count
 }
+
+export async function legacyTurnProbe(client: ConnectedBusinessClient, canvasId: string) {
+  const row = await client.canvasAssistantAudit.findFirst({ where: { canvasId, action: 'assistant.run' } })
+  if (!row) return
+  const details = row.details as { receipt: string }
+  return {
+    receipt: details.receipt,
+    replace: (receipt: string) =>
+      client.canvasAssistantAudit.update({
+        where: { id: row.id },
+        data: { details: { ...details, receipt } },
+      }),
+  }
+}
