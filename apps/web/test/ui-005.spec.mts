@@ -13,15 +13,16 @@ import {
   recordInteraction,
 } from './support/ui-005-evidence.mts'
 import { initializeRevisionZero, waitReadyPreview } from './support/cy-001-editor-flow.mts'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { startEditorWebServices, type EditorWebServices } from './support/editor-web-services.mts'
+import { generateProxyBytes } from './support/editor-web-media.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 
 test.use({ trace: 'off', video: 'on', viewport: { width: 1440, height: 900 } })
 
 let services: EditorWebServices
 test.beforeAll(async () => {
-  services = await startEditorWebServices()
+  services = await startEditorWebServices({ sourceBytes: await generateProxyBytes({ durationSeconds: 2 }) })
 })
 test.afterAll(async () => {
   await services?.close()
@@ -52,6 +53,42 @@ async function openProject(
   const route = path ? '/projects/' + encodeURIComponent(projectId) + '/' + path : ''
   await page.goto(webBase + '/workbench/cy' + route + '?' + new URLSearchParams({ workspaceId }))
   return blocked
+}
+
+async function checkTimelineZoomAndSnap(page: Page) {
+  const timeline = page.getByRole('region', { name: '工程时间轴' })
+  const cursor = page.getByRole('slider', { name: '工程播放头' })
+  await timeline.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: '../../.cache/ui005/timeline.png' })
+  await expect(page.getByTestId('editor-preview-stage')).toHaveAttribute('data-frame', '1')
+  const baseTrackWidth = (await cursor.boundingBox())?.width ?? 0
+  expect(baseTrackWidth).toBeGreaterThan(0)
+  await expect(timeline.getByText('100%', { exact: true })).toBeVisible()
+  await timeline.getByRole('button', { name: '放大时间轴' }).click()
+  await expect(timeline.getByText('200%', { exact: true })).toBeVisible()
+  expect((await cursor.boundingBox())?.width ?? 0).toBeGreaterThan(baseTrackWidth * 1.9)
+  await expect(cursor).toHaveValue('1')
+  await timeline.getByRole('button', { name: '缩小时间轴' }).click()
+  await expect(timeline.getByText('100%', { exact: true })).toBeVisible()
+  expect((await cursor.boundingBox())?.width ?? 0).toBeCloseTo(baseTrackWidth, 0)
+  const asset = page.getByRole('button', { name: '插入 首秒替换图' })
+  await asset.dragTo(timeline.locator('[data-track="picture"]'))
+  await expect(page.getByTestId('editor-replacement-from')).toHaveValue('30')
+  await expect(page.getByTestId('editor-replacement-to')).toHaveValue('60')
+  await timeline.screenshot({ path: '../../.cache/ui005/track.png' })
+  return { timeline, cursor, asset }
+}
+
+async function checkThemePersistence(page: Page, timeline: Locator, cursor: Locator) {
+  await captureThemes(page, timeline, 'editor')
+  await expect(page.getByTestId('editor-replacement-from')).toHaveValue('30')
+  const toggle = page.getByTestId('theme-toggle')
+  for (const preference of ['light', 'dark', 'system']) {
+    await toggle.press('Enter')
+    await expect(toggle).toHaveAttribute('data-theme-preference', preference)
+    await expect(cursor).toHaveValue('1')
+    await expect(page.getByTestId('editor-replacement-to')).toHaveValue('60')
+  }
 }
 
 test('UI-005 创作模块按原序进入当前工作空间的项目', async ({ page }) => {
@@ -113,27 +150,8 @@ test('UI-005 工程剪辑按帧定位、拖入素材吸附、保存并回看历�
     .getByTestId('editor-preview-video')
     .evaluate((el) => (el as HTMLVideoElement).currentTime)
   expect(seconds).toBeCloseTo(1 / 30, 5)
-  await page.getByRole('region', { name: '工程时间轴' }).scrollIntoViewIfNeeded()
-  await page.screenshot({ path: '../../.cache/ui005/timeline.png' })
-  await expect(page.getByTestId('editor-preview-stage')).toHaveAttribute('data-frame', '1')
-  await page.getByRole('button', { name: '放大时间轴' }).click()
-  await expect(cursor).toHaveValue('1')
-  await page.getByRole('button', { name: '缩小时间轴' }).click()
-  const track = page.getByRole('region', { name: '工程时间轴' })
-  const asset = page.getByRole('button', { name: '插入 首秒替换图' })
-  await asset.dragTo(track.locator('[data-track="picture"]'))
-  await expect(page.getByTestId('editor-replacement-from')).toHaveValue('30')
-  await expect(page.getByTestId('editor-replacement-to')).toHaveValue('60')
-  await page.getByRole('region', { name: '工程时间轴' }).screenshot({ path: '../../.cache/ui005/track.png' })
-  await captureThemes(page, track, 'editor')
-  await expect(page.getByTestId('editor-replacement-from')).toHaveValue('30')
-  const toggle = page.getByTestId('theme-toggle')
-  for (const preference of ['light', 'dark', 'system']) {
-    await toggle.press('Enter')
-    await expect(toggle).toHaveAttribute('data-theme-preference', preference)
-    await expect(cursor).toHaveValue('1')
-    await expect(page.getByTestId('editor-replacement-to')).toHaveValue('60')
-  }
+  const { timeline, cursor: frameCursor, asset } = await checkTimelineZoomAndSnap(page)
+  await checkThemePersistence(page, timeline, frameCursor)
   await page.getByRole('link', { name: '工程交接', exact: true }).click()
   await expect(page.getByTestId('editor-handoff-panel')).toBeFocused()
   await page.getByTestId('editor-save').click()
@@ -161,6 +179,25 @@ async function checkPanels(page: Page) {
   await page.getByRole('button', { name: '展开工程素材' }).press('Enter')
   await grip.press('Home')
   await expect(grip).toHaveAttribute('aria-valuenow', '180')
+  const params = page.getByRole('region', { name: '剪辑参数与修订' })
+  const paramsGrip = page.getByRole('separator', { name: '调整剪辑参数与修订宽度' })
+  await paramsGrip.press('Home')
+  await expect(paramsGrip).toHaveAttribute('aria-valuenow', '228')
+  await paramsGrip.press('ArrowLeft')
+  await expect(paramsGrip).toHaveAttribute('aria-valuenow', '238')
+  await paramsGrip.hover()
+  const paramsBox = await paramsGrip.boundingBox()
+  if (!paramsBox) throw new Error('参数面板不可见')
+  await page.mouse.down()
+  await page.mouse.move(paramsBox.x - 42, paramsBox.y + 48, { steps: 6 })
+  await page.mouse.up()
+  expect(Number(await paramsGrip.getAttribute('aria-valuenow'))).toBeGreaterThan(258)
+  await page.getByRole('button', { name: '折叠剪辑参数与修订' }).click()
+  await expect(page.getByTestId('editor-replacement-from')).toBeHidden()
+  await page.getByRole('button', { name: '展开剪辑参数与修订' }).press('Enter')
+  await expect(params.getByRole('button', { name: '折叠剪辑参数与修订' })).toBeVisible()
+  await paramsGrip.press('Home')
+  await expect(paramsGrip).toHaveAttribute('aria-valuenow', '228')
   const cursor = page.getByRole('slider', { name: '工程播放头' })
   await cursor.scrollIntoViewIfNeeded()
   const rect = await cursor.boundingBox()

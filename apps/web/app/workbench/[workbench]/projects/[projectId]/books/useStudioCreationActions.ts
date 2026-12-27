@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import {
   batchStudioCreation,
   retryStudioCreationBatch,
@@ -251,18 +252,30 @@ async function retryBatchAction(ctx: CreationActionContext, indexes?: number[]):
 }
 
 export function useCreationActions(input: CreationActionsInput) {
+  const inFlight = useRef(false)
   const ctx: CreationActionContext = {
     ...input,
     catalog: input.catalogState.catalog,
   }
+  async function runExclusive(action: () => Promise<void>): Promise<void> {
+    if (inFlight.current) return
+    inFlight.current = true
+    try {
+      await action()
+    } finally {
+      inFlight.current = false
+    }
+  }
   return {
-    runPlan: () => void runPlanAction(ctx),
-    submitSingle: () => void submitSingleAction(ctx),
-    addToBatch: () => addBatchAction(ctx),
-    submitBatch: () => void submitBatchAction(ctx),
-    confirmRun: (run: CreationRun) => void confirmRunAction(ctx, run),
-    retryBatch: (indexes?: number[]) => void retryBatchAction(ctx, indexes),
-    refreshBatch: () => void reloadBatch(ctx),
+    runPlan: () => void runExclusive(() => runPlanAction(ctx)),
+    submitSingle: () => void runExclusive(() => submitSingleAction(ctx)),
+    addToBatch: () => {
+      if (!inFlight.current) addBatchAction(ctx)
+    },
+    submitBatch: () => void runExclusive(() => submitBatchAction(ctx)),
+    confirmRun: (run: CreationRun) => void runExclusive(() => confirmRunAction(ctx, run)),
+    retryBatch: (indexes?: number[]) => void runExclusive(() => retryBatchAction(ctx, indexes)),
+    refreshBatch: () => void runExclusive(() => reloadBatch(ctx)),
   }
 }
 

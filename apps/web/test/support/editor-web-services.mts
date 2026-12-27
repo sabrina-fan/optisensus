@@ -121,10 +121,12 @@ function editorWebServicesOf(runtime: EditorRuntime, seed: EditorSeed): EditorWe
   }
 }
 
-export async function startEditorWebServices(): Promise<EditorWebServices> {
+export async function startEditorWebServices(
+  options: { sourceBytes?: Buffer } = {},
+): Promise<EditorWebServices> {
   await mkdir(screenshotDir, { recursive: true })
   const proxyBytes = await generateProxyBytes()
-  const sourceBytes = syntheticSourceBytes()
+  const sourceBytes = options.sourceBytes ?? syntheticSourceBytes()
   const imageBytes = await generateReplacementPng()
   const runtime = await startEditorRuntime()
   try {

@@ -51,10 +51,23 @@ async function queue(page: Page) {
   await page.getByTestId('creation-style-STY-02').locator('input').check()
   await page.getByTestId('creation-batch-add').click()
   await expect(page.getByTestId('creation-batch-count')).toHaveText('队列 1/30')
-  await page.getByTestId('creation-batch-submit').click()
+  const batchPosts: string[] = []
+  const onRequest = (request: import('@playwright/test').Request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/creation/batch')) {
+      batchPosts.push(request.url())
+    }
+  }
+  page.on('request', onRequest)
+  await page.getByTestId('creation-batch-submit').evaluate((node) => {
+    const button = node as HTMLButtonElement
+    button.click()
+    button.click()
+  })
   await expect(page.getByTestId('creation-batch-summary')).toHaveAttribute('data-status', 'completed', {
     timeout: 90000,
   })
+  await expect.poll(() => batchPosts.length).toBe(1)
+  page.off('request', onRequest)
   await expect(page.getByTestId('creation-batch-enrolled')).toHaveText('已入工程 1')
   await page.getByTestId('creation-batch-summary').scrollIntoViewIfNeeded()
   await page.screenshot({ path: '../../.cache/ui005/books-queue.png' })

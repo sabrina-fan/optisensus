@@ -81,6 +81,24 @@ export async function captureEntry(page: Page, name: string) {
 
 export async function checkCutRoom(page: Page) {
   await captureEntry(page, 'editor')
+  const assets = page.getByRole('region', { name: '工程素材' })
+  const stage = page.getByTestId('editor-preview-stage')
+  const params = page.getByRole('region', { name: '剪辑参数与修订' })
+  const timeline = page.getByRole('region', { name: '工程时间轴' })
+  await expect(assets).toBeInViewport({ ratio: 0.99, timeout: 1000 })
+  await expect(stage).toBeInViewport({ ratio: 0.99, timeout: 1000 })
+  await expect(params).toBeInViewport({ ratio: 0.5, timeout: 1000 })
+  await expect(timeline).toBeInViewport({ ratio: 0.5, timeout: 1000 })
+  const [assetsBox, stageBox, paramsBox, timelineBox] = await Promise.all([
+    assets.boundingBox(),
+    stage.boundingBox(),
+    params.boundingBox(),
+    timeline.boundingBox(),
+  ])
+  if (!assetsBox || !stageBox || !paramsBox || !timelineBox) throw new Error('工程剪辑分区不可见')
+  expect(assetsBox.x).toBeLessThan(stageBox.x)
+  expect(stageBox.x + stageBox.width).toBeLessThanOrEqual(paramsBox.x)
+  expect(stageBox.y).toBeLessThan(timelineBox.y)
   const media = page.getByRole('button', { name: '插入 首秒替换图' }).locator('img')
   await expect
     .poll(
