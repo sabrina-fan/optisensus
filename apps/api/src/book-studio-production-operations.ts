@@ -1,3 +1,5 @@
+import { cueUsage } from './books/creation-cues.js'
+import { planBookCues, verifyBookCues } from './book-studio-cues.js'
 import { studioPages } from './book-studio-pages.js'
 import { verifyBookReferences } from './book-studio-reference-access.js'
 import { visualLayout } from './book-studio-reference-layout.js'
@@ -88,6 +90,20 @@ function pageStamp(pages: { digest: string } | undefined) {
   return pages?.digest.slice(0, 32) ?? ''
 }
 
+async function layoutPlan(
+  runtime: BookStudioRuntime,
+  scope: ServiceScope,
+  loaded: LoadedStudio,
+  input: LayoutsCoreInput,
+  draft: LoadedStudio['state']['drafts'][number],
+) {
+  const locked = currentLayoutLock(draft)
+  const planned = layoutScenes(input, locked, draft)
+  const { design, loaded: base } = await visualLayout(runtime, scope, loaded, draft, planned)
+  const scenes = input.scenes ? await planBookCues(runtime, scope, planned, locked.audioHash) : planned
+  return { scenes, design, loaded: base, locked }
+}
+
 export async function layoutsCore(
   runtime: BookStudioRuntime,
   store: BookStore,
@@ -98,9 +114,7 @@ export async function layoutsCore(
   const draftId = input.draftId
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
-  const locked = currentLayoutLock(draft)
-  const scenes = layoutScenes(input, locked, draft)
-  const { design, loaded: base } = await visualLayout(runtime, scope, loaded, draft, scenes)
+  const { scenes, design, loaded: base, locked } = await layoutPlan(runtime, scope, loaded, input, draft)
   const nodes = design?.referenceAnalysis ? [0, 1, 2].map((i) => scenes[Math.min(i, scenes.length - 1)]!) : []
   const previewFrame = layoutPreviewFrame(scenes)
   const pages = await studioPages(runtime.bookAssets, scope, base.detail, draft, scenes)
@@ -177,6 +191,7 @@ export async function approveCore(
   const draft = loaded.state.drafts[index]!
   assertApprovableDraft(draft, input.revision)
   await verifyBookReferences(runtime, scope, draft)
+  await verifyBookCues(runtime, scope, draft.scenes)
   const option = approvalOptionOf(draft, input.option)
   const now = new Date()
   const updated = buildApprovedDraft(draft, option, now)
@@ -239,6 +254,7 @@ type FinalBundleInput = {
 async function prepareFinalBundle(input: FinalBundleInput) {
   const { approval, audio } = finalApprovalOf(input.draft)
   await verifyBookReferences(input.runtime, input.scope, input.draft)
+  await verifyBookCues(input.runtime, input.scope, input.draft.scenes)
   const unique = motionCheckOf(input.draft)
   const caller = input.runtime.callerOf(input.scope)
   const audioBytes = await verifiedSourceAudio(input.runtime.platform, caller, audio)
@@ -316,7 +332,7 @@ export async function finalizeCore(
     names: bundle.names,
     versions: bundle.versions,
     now: bundle.now,
-    ...(creation === undefined ? {} : { creation }),
+    ...(creation === undefined ? {} : { creation: { ...creation, ...cueUsage(draft.scenes) } }),
   })
   const updated = { ...draft, stage: 'done' as const, exports: [...draft.exports, entry] }
   const state = replaceDraftState(loaded.state, index, updated)

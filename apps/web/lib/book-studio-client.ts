@@ -53,14 +53,12 @@ export type StudioLock = {
   created: string
 }
 
-export type StudioScene = {
+export type StudioScene = StudioCaption & {
   id: string
-  from: number
-  to: number
   title: string
-  text: string
   tokens: string[]
   motion: string
+  motionCue?: { id: string; kind: string; variant: number; name: string }
   reason: string
   page: number
   media: null

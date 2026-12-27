@@ -11,7 +11,10 @@ import {
 
 export function layoutPreviewFrame(scenes: readonly StudioScene[]): number {
   const previewScene = scenes[Math.min(1, scenes.length - 1)]!
-  return Math.min(previewScene.to - 1, previewScene.from + STUDIO_FPS)
+  const sample = previewScene.motionCue
+    ? previewScene
+    : (scenes.find((scene) => scene.motionCue) ?? previewScene)
+  return Math.min(sample.to - 1, sample.from + (sample.motionCue ? 6 : STUDIO_FPS))
 }
 
 export async function uploadLayoutPreviews(

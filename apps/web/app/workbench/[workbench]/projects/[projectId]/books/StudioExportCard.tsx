@@ -98,6 +98,11 @@ function ExportCreation({ entry }: { entry: ExportWithCreation }) {
         版式 {creation.layout} {creation.layoutName} · 随机种子 {creation.seed} · 切镜节奏{' '}
         {creation.rhythm.length} 段
       </p>
+      {creation.motionCount ? (
+        <p className={styles.hint}>
+          镜头效果 {creation.motionCount} 处 · {creation.motionNames?.join('、')}
+        </p>
+      ) : null}
       <p className={styles.hint}>匹配原因：{creation.reason}</p>
       {creation.brief ? <p className={styles.hint}>自由创作要求：{creation.brief}</p> : null}
       {creation.batchId ? (
