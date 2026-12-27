@@ -93,7 +93,8 @@ export class ModelGatewayClient {
     traceId: string,
   ): Promise<ModelCapabilityView[]> {
     let search = query.purpose === undefined ? '' : `?purpose=${encodeURIComponent(query.purpose)}`
-    if (query.purpose === 'media.generate') search += '&includeGeneration=true'
+    if (query.purpose === 'media.generate' || query.purpose === 'video.generate')
+      search += '&includeGeneration=true'
     const result = await this.transport.request('GET', `${MP005_PATHS.capabilities}${search}`, {
       scope: 'model.read',
       caller,

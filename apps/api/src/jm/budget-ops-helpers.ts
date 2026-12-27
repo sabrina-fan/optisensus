@@ -1,3 +1,4 @@
+import { assertVideoPlan } from './model-video.ts'
 import type { JmGenerationRecord } from './generation-types.ts'
 import type { ModelCapabilityView } from '../mp-005-views.ts'
 import type { BudgetAccountRecord, PricingRuleRecord } from '../budget-records.ts'
@@ -133,6 +134,7 @@ export async function assertSendModel(
   ) {
     throw new JmError('JM_MODEL_CONFIG_CHANGED', '生成记录与当前模型不一致，请重新核价')
   }
+  assertVideoPlan(profile, record, record.modelIdempotencyKey)
 }
 
 async function quotableModelId(deps: JmOperationDeps, context: JmProjectContext, task: JmTaskRecord) {

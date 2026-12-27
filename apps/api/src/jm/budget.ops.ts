@@ -1,3 +1,4 @@
+import { assertReserveVideo } from './model-video.ts'
 import {
   JM_BUDGET_UNIT,
   jmLedgerTaskKey,
@@ -98,6 +99,7 @@ async function prepareFreshReserve(
   const durationSec = typeof segment.duration === 'number' ? Math.trunc(segment.duration) : 0
   if (durationSec <= 0) throw new JmError('JM_SEGMENTS_INVALID', '分段时长无效')
   const profile = segmentGenerationProfile(task.kind, input.segmentIndex, task.modelParameters)
+  assertReserveVideo(model, task, input.segmentIndex, profile.resolution, input.idempotencyKey)
   const rules = pricingRulesFromRecords(await tx.findActivePricingRules())
   const rule = resolvePricingRuleForProfile(rules, model.modelId, profile.resolution)
   if (!rule) throw new JmError('JM_PRICING_RULE_MISSING', '尚未配置平台 API 价目规则，已暂停下一次付费提交')

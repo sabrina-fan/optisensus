@@ -84,7 +84,7 @@ async function prepareSubmit(
   input: GenerationSubmitBodyInput,
 ) {
   const media = await deps.store.taskMediaFor(task.id, context.scope)
-  const { model } = await checkGenerationReady(deps, context, task, media)
+  const { model } = await checkGenerationReady(deps, context, task, media, input.segmentIndex)
   const readyMedia = mediaReady(task, media)
   const position = segmentPosition(task, input.segmentIndex)
   const segment = task.segments[position]!

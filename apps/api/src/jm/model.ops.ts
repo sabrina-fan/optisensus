@@ -1,3 +1,4 @@
+import { assertJmVideo, assertVideoRows, supportsJmVideo } from './model-video.ts'
 import type { BudgetAccountRecord } from '../budget-records.js'
 import type { ModelCapabilityView, ModelParameterFieldView } from '../mp-005-views.js'
 import type { JmTaskMediaRecord, JmTaskRecord } from './types.js'
@@ -9,19 +10,8 @@ import { normalizeModelParameters } from './model-params.js'
 import { callerOf, type JmOperationDeps, type JmProjectContext, type JmScopeContext } from './ops-shared.js'
 import { evaluateAuthorization } from './policy.js'
 
-export type JmModelView = {
-  profileKey: string
-  purpose: string
-  displayName: string
-  provider: string
-  modelId: string
-  capabilities: string[]
-  configVersion: number
-  parameters: Record<string, ModelParameterFieldView>
-  rateLimit: { maxRequests: number; windowMs: number } | null
-  available: boolean
-  unavailableReason: ModelCapabilityView['unavailableReason']
-  authorization: ModelCapabilityView['authorization']
+export type JmModelView = Omit<ModelCapabilityView, 'unavailableReason'> & {
+  unavailableReason: ModelCapabilityView['unavailableReason'] | 'MODEL_GENERATION_COMBINATION_UNSUPPORTED'
 }
 
 type JmBudgetAccountView = {
@@ -60,7 +50,13 @@ function parameterFieldView(field: ModelParameterFieldView): ModelParameterField
   }
 }
 
-function safeModelView(profile: ModelCapabilityView): JmModelView {
+function catalogModel(profile: ModelCapabilityView): JmModelView {
+  const model = safeModelView(profile)
+  if (!model.available || supportsJmVideo(model)) return model
+  return { ...model, available: false, unavailableReason: 'MODEL_GENERATION_COMBINATION_UNSUPPORTED' }
+}
+
+function safeModelView(profile: ModelCapabilityView): ModelCapabilityView {
   const parameters: Record<string, ModelParameterFieldView> = {}
   for (const [name, field] of Object.entries(profile.parameters)) {
     parameters[name] = parameterFieldView(field)
@@ -78,6 +74,7 @@ function safeModelView(profile: ModelCapabilityView): JmModelView {
       profile.rateLimit === null
         ? null
         : { maxRequests: profile.rateLimit.maxRequests, windowMs: profile.rateLimit.windowMs },
+    ...(profile.generation ? { generation: profile.generation } : {}),
     available: profile.available,
     unavailableReason: profile.unavailableReason,
     authorization: {
@@ -133,7 +130,7 @@ export async function listJmModels(
   })
   return {
     purpose: JM_MODEL_PURPOSE,
-    models: profiles.map(safeModelView),
+    models: profiles.map(catalogModel),
     budget: budgetView(summary.accounts),
   }
 }
@@ -245,10 +242,12 @@ async function assertBudgetReadyForGeneration(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
-  modelId: string,
+  profile: ModelCapabilityView,
+  segmentIndex?: number,
 ): Promise<void> {
   if (task.segments.length === 0) return
-  const budget = await loadBudgetDetail(deps, context, task, modelId)
+  const budget = await loadBudgetDetail(deps, context, task, profile.modelId)
+  assertVideoRows(profile, task, budget.rows, segmentIndex)
   const hasBudgetSetup =
     task.budgetRequests.length > 0 || budget.pricing_status !== 'unverified' || budget.account !== null
   if (!hasBudgetSetup || !budget.paused || !budget.pause_reason) return
@@ -267,13 +266,15 @@ export async function checkGenerationReady(
   context: JmProjectContext,
   task: JmTaskRecord,
   media: readonly JmTaskMediaRecord[],
-): Promise<{ model: JmModelView }> {
+  segmentIndex?: number,
+): Promise<{ model: ModelCapabilityView }> {
   if (task.script.trim().length === 0) {
     throw new JmError('JM_SCRIPT_REQUIRED', '请先填写口播文案')
   }
   mediaReady(task, media)
   await requireAuthorizedLibrary(deps, context, task)
   const profile = await requireValidModelParameters(deps, context, task)
-  await assertBudgetReadyForGeneration(deps, context, task, profile.modelId)
+  assertJmVideo(profile)
+  await assertBudgetReadyForGeneration(deps, context, task, profile, segmentIndex)
   return { model: safeModelView(profile) }
 }

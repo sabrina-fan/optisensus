@@ -1,3 +1,4 @@
+import { assertVideoPlan } from './model-video.ts'
 import type { ModelCapabilityView } from '../mp-005-views.ts'
 import { normalizeModelParameters } from './model-params.ts'
 import { segmentGenerationProfile } from './budget-estimate.ts'
@@ -284,11 +285,7 @@ export async function buildPlan(input: {
   return tourPlan(common)
 }
 
-export function generationParameters(
-  task: JmTaskRecord,
-  model: Pick<ModelCapabilityView, 'parameters'>,
-  plan: GenerationPlan,
-) {
+export function generationParameters(task: JmTaskRecord, model: ModelCapabilityView, plan: GenerationPlan) {
   const normalized = normalizeModelParameters(model.parameters, {
     ...task.modelParameters,
     prompt: plan.prompt,
@@ -299,5 +296,6 @@ export function generationParameters(
   if (!normalized.ok) {
     throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')
   }
+  assertVideoPlan(model, { ...plan, parameters: normalized.value }, task.id)
   return normalized.value
 }
