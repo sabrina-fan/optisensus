@@ -23,3 +23,9 @@ export function normalizedForValidation(value: unknown, allowLoopbackHttpGrants:
   if (!allowLoopbackHttpGrants) return value
   return normalizeValue(value)
 }
+
+export function localGrant(raw: string) {
+  if (!/^https?:\/\/127\.0\.0\.1:\d+\/v1\/cos\/grants\/gstub_[\w-]+\?sig=gstub_[\w-]+$/u.test(raw))
+    throw new Error('SIMULATED_GRANT_INVALID')
+  return raw.replace(/^https:/u, 'http:')
+}

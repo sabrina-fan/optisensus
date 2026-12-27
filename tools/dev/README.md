@@ -16,9 +16,11 @@ pnpm verify
 
 用 `pnpm run doctor` 避开 pnpm 同名内置命令。`pnpm doctor:local` 另查 Git 钩子、两仓抽帧协议、Docker、Compose 和 Tailscale，报告与截图存于 `.cache/doctor/`。自检只确认本机依赖。
 
-### MP-DEPTH 运行依赖
+### MP-DEPTH 与 JM-008 运行依赖
 
-IC-015 与 IC-016 共用 30 fps 工作片。构建业务 API 时会把 `apps/api/src/depth-flow.py` 复制到 `apps/api/dist/`，发布时须与 `depth-video-work.js` 一起保留。宿主安装 FFmpeg、FFprobe 和 Python 3.12+，FFmpeg 需要 H.264、HEVC 解码和 libx264、FFV1 编码。合成验收还需要 libx265 编码。NumPy 和 OpenCV 只用于抽取前景运动及相机补偿，深度推理走 MP-005。
+IC-015 与 IC-016 共用 30 fps 工作片，深度推理走 MP-005。业务 API 用 NumPy 和 OpenCV 提取前景运动、补偿相机运动。JM-008 还用同一环境和 OpenCV 随包的 `haarcascade_frontalface_default.xml` 检测灰度采样帧中的正脸，供自动取景使用。构建与发布都按 `tools/dev/api-python-workers.mts` 核对脚本。部署时保留 `apps/api/dist/depth-flow.py` 和 `apps/api/dist/jm/reference-face.py` 及其对应的 JS 文件。
+
+宿主安装 FFmpeg、FFprobe 和 Python 3.12+，FFmpeg 需要 H.264、HEVC 解码和 libx264、FFV1 编码。合成验收还需要 libx265 编码。
 
 开发机的 `pnpm python:sync` 已包含 depth 组。只装运行依赖时在独立发布目录执行以下命令，避免移除开发环境工具。
 
@@ -26,6 +28,7 @@ IC-015 与 IC-016 共用 30 fps 工作片。构建业务 API 时会把 `apps/api
 uv sync --locked --only-group depth
 export OPTISENSUS_DEPTH_PYTHON="$PWD/.venv/bin/python"
 "$OPTISENSUS_DEPTH_PYTHON" -I -B apps/api/dist/depth-flow.py --check
+"$OPTISENSUS_DEPTH_PYTHON" -I -B -c 'import cv2, cv2.data, sys; sys.exit(cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml").empty())'
 ```
 
 服务进程使用 `OPTISENSUS_DEPTH_PYTHON` 指定的解释器，缺省取仓库根目录 `.venv/bin/python`，Windows 取 `.venv/Scripts/python.exe`。自检只验证脚本与 Python 依赖可加载，交付还要验证真实编解码及两仓回环。依赖不可用时须在送单前明确失败。
@@ -117,9 +120,9 @@ Linux 小内存主机上，Knip 的实验性解析模式可能因申请 6 GiB �
 
 ## 两仓契约
 
-中台 `platform/contracts` 与本仓分别锁定七份契约。MP-002 为 0.2.0，业务副本位于 `apps/api/contracts/mp-002`。MP-003 的原版、v2、v3、v3.1 分别为 0.1.0、0.2.0、0.3.0、0.3.1。MP-005 为 0.8.0，MP-006 为 0.5.1。`pnpm contract:compare` 默认只读比较相邻的 `../tc-agent-runtime/platform`，也可传入另一检出目录的 `platform` 路径。单仓用 `pnpm test:contract` 核对本地副本、固定摘要、请求、结果及异常样例。
+中台 `platform/contracts` 与本仓分别锁定八份契约。MP-002 为 0.2.0，业务副本位于 `apps/api/contracts/mp-002`。MP-003 的原版、v2、v3、v3.1、v3.2 分别为 0.1.0、0.2.0、0.3.0、0.3.1、0.3.2。0.3.2 增加音视频时间裁剪，最短 500 毫秒。MP-005 为 0.8.0，MP-006 为 0.5.1。`pnpm contract:compare` 默认只读比较相邻的 `../tc-agent-runtime/platform`，也可传入另一检出目录的 `platform` 路径。单仓用 `pnpm test:contract` 核对本地副本、固定摘要、请求、结果及异常样例。
 
-更新时先审查提供方协议，再同步消费端 JSON 和 `pin.json`。`pnpm contract:types` 通过 Turborepo 在 `.cache/contracts/` 生成四版 MP-003 的 `.d.ts` 声明。生成和 TS 7 严格检查复用本地任务缓存，契约、生成工具、Node 版本或锁文件变化时重新执行。工具使用 TS 5 生成 API，依赖扫描使用 TS 6，项目和生成声明均由 TS 7 检查。
+更新时先审查提供方协议，再同步消费端 JSON 和 `pin.json`。`pnpm contract:types` 通过 Turborepo 在 `.cache/contracts/` 生成五版 MP-003 的 `.d.ts` 声明。生成和 TS 7 严格检查复用本地任务缓存，契约、生成工具、Node 版本或锁文件变化时重新执行。工具使用 TS 5 生成 API，依赖扫描使用 TS 6，项目和生成声明均由 TS 7 检查。
 
 新增 API 或 Web 用例后运行 `pnpm test:registry` 检查测试清单。`pnpm --filter @optisensus/api test:cos` 仅验本机存储模拟。鉴权、幂等、授权过期和跨仓通信见 [QA-RUNTIME](../../.scratch/delivery/evidence/QA-RUNTIME.md)，真实存储的前置和验收范围见 [ENG-COS](../../.scratch/delivery/issues/ENG-COS.md)。
 

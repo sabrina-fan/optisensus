@@ -133,6 +133,7 @@ export function useCanvasWorkspace(options: WorkspaceOptions) {
 
   return {
     busy,
+    setDeriving: (value: boolean) => setBusy(value ? 'derive' : null),
     activeWorkspace,
     canWrite,
     collection,

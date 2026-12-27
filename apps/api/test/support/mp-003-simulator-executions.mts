@@ -2,11 +2,14 @@ import {
   MP003_CONTRACT,
   MP003_V3_CONTRACT,
   validateProbeRequestV3,
+  MP003_V3_2_CONTRACT,
   validateRenewRequestV3,
+  type MediaTransferSpecV3,
 } from '../../src/mp-003-contract.ts'
+import { requiresDerivedWrite, authorizedJob } from './mp-003-simulator-derive.mts'
 import { normalizedForValidation } from './mp-003-simulator-grants.mts'
 import { rejectHttp, type SimulatorHttp } from './mp-003-simulator-http.mts'
-import { v1View, v2View, v3View } from './mp-003-simulator-model.mts'
+import { earliestExpiry, v1View, v2View, v3View } from './mp-003-simulator-model.mts'
 import {
   checkCallerHeaders,
   checkContext,
@@ -133,6 +136,15 @@ export function handleProbe(ctx: SimulatorHttp, version: 'v2' | 'v3' = 'v2'): vo
   probeV2Response(ctx, body, claims)
 }
 
+function visibleExecution(
+  ctx: SimulatorHttp,
+  execution: SimulatedExecution | undefined,
+): execution is SimulatedExecution {
+  if (!execution) return false
+  if (!requiresDerivedWrite(ctx.state, execution.request)) return true
+  return authorizedJob(ctx.state, execution.request, readToken(ctx.request))
+}
+
 function usageOf(state: SimulatorState, usageId: string): SimulatedExecution | undefined {
   return [...state.executions.values()].find((entry) => entry.usageId === usageId)
 }
@@ -140,7 +152,7 @@ function usageOf(state: SimulatorState, usageId: string): SimulatedExecution | u
 export function handleUsage(ctx: SimulatorHttp, usageId: string): void {
   if (callerDenied(ctx, 'media.execute')) return
   const execution = usageOf(ctx.state, usageId)
-  if (execution === undefined) {
+  if (!visibleExecution(ctx, execution)) {
     rejectHttp(ctx, 404, 'NOT_FOUND')
     return
   }
@@ -157,7 +169,7 @@ export function handleUsage(ctx: SimulatorHttp, usageId: string): void {
 export function handleUsageDetail(ctx: SimulatorHttp, usageId: string): void {
   if (callerDenied(ctx, 'media.execute')) return
   const execution = usageOf(ctx.state, usageId)
-  if (execution === undefined) {
+  if (!visibleExecution(ctx, execution)) {
     rejectHttp(ctx, 404, 'NOT_FOUND')
     return
   }
@@ -199,7 +211,7 @@ export function handleExecutionGet(
   if (callerDenied(ctx, 'media.execute')) return
   if (respondGetFault(ctx)) return
   const execution = ctx.state.executions.get(executionId)
-  if (execution === undefined) {
+  if (!visibleExecution(ctx, execution)) {
     rejectHttp(ctx, 404, 'NOT_FOUND')
     return
   }
@@ -226,7 +238,7 @@ export async function handleExecutionCancel(ctx: SimulatorHttp, executionId: str
     await new Promise((resolve) => setTimeout(resolve, delayMs))
   }
   const execution = ctx.state.executions.get(executionId)
-  if (execution === undefined) {
+  if (!visibleExecution(ctx, execution)) {
     rejectHttp(ctx, 404, 'NOT_FOUND')
     return
   }
@@ -252,53 +264,29 @@ function renewExpiresAt(body: unknown): string | undefined {
   return typeof readGrants[0].expiresAt === 'string' ? readGrants[0].expiresAt : undefined
 }
 
-function earliestRenewExpiry(body: unknown): string | undefined {
-  if (!isRecord(body) || !isRecord(body.transfer)) return undefined
-  const readGrants = body.transfer.readGrants
-  const write = body.transfer.writeGrant
-  if (!Array.isArray(readGrants) || !isRecord(write)) return undefined
-  const expiries: string[] = []
-  for (const grant of readGrants) {
-    if (!isRecord(grant) || typeof grant.expiresAt !== 'string') return undefined
-    expiries.push(grant.expiresAt)
-  }
-  if (typeof write.expiresAt !== 'string') return undefined
-  expiries.push(write.expiresAt)
-  return expiries.reduce((earliest, expiry) =>
-    Date.parse(expiry) < Date.parse(earliest) ? expiry : earliest,
-  )
-}
-
-function renewMatchesExecution(body: Record<string, unknown>, execution: SimulatedExecution): boolean {
-  const transfer = body.transfer as {
-    readonly readGrants: readonly Record<string, unknown>[]
-    readonly writeGrant: Record<string, unknown>
-  }
-  const stored = execution.request.transfer
-  if (transfer.readGrants.length !== stored.readGrants.length) return false
-  for (const [index, grant] of transfer.readGrants.entries()) {
-    const expected = stored.readGrants[index]!
-    if (
-      grant.objectVersion !== expected.objectVersion ||
-      grant.sha256 !== expected.sha256 ||
-      grant.byteSize !== expected.byteSize
-    ) {
-      return false
-    }
-  }
+function renewMatchesExecution(transfer: MediaTransferSpecV3, stored: MediaTransferSpecV3): boolean {
   return (
+    transfer.readGrants.length === stored.readGrants.length &&
+    transfer.readGrants.every((grant, index) => {
+      const expected = stored.readGrants[index]!
+      return (
+        grant.objectVersion === expected.objectVersion &&
+        grant.sha256 === expected.sha256 &&
+        grant.byteSize === expected.byteSize
+      )
+    }) &&
     transfer.writeGrant.contentType === stored.writeGrant.contentType &&
     transfer.writeGrant.maxBytes === stored.writeGrant.maxBytes
   )
 }
 
+function v3Version(version: unknown) {
+  return version === MP003_V3_CONTRACT.version || version === MP003_V3_2_CONTRACT.version
+}
+
 function handleRenewV3(ctx: SimulatorHttp, executionId: string): void {
   const normalized = normalizedForValidation(ctx.body, ctx.state.allowLoopbackHttpGrants)
-  if (
-    !isRecord(normalized) ||
-    normalized.contractVersion !== MP003_V3_CONTRACT.version ||
-    validateRenewRequestV3(normalized).length > 0
-  ) {
+  if (!isRecord(normalized) || !isRecord(ctx.body) || validateRenewRequestV3(normalized).length > 0) {
     rejectHttp(ctx, 400, 'INVALID_REQUEST')
     return
   }
@@ -307,7 +295,7 @@ function handleRenewV3(ctx: SimulatorHttp, executionId: string): void {
     return
   }
   const execution = ctx.state.executions.get(executionId)
-  if (execution === undefined) {
+  if (!visibleExecution(ctx, execution)) {
     rejectHttp(ctx, 404, 'NOT_FOUND')
     return
   }
@@ -315,26 +303,34 @@ function handleRenewV3(ctx: SimulatorHttp, executionId: string): void {
     rejectHttp(ctx, 409, 'EXECUTION_TERMINAL')
     return
   }
-  if (!renewMatchesExecution(normalized, execution)) {
+  const { request } = execution
+  const transfer = ctx.body.transfer as MediaTransferSpecV3
+  if (
+    request.operation === 'media.frame' ||
+    normalized.contractVersion !== request.contractVersion ||
+    !renewMatchesExecution(transfer, request.transfer)
+  ) {
     rejectHttp(ctx, 409, 'AUTHORIZATION_MISMATCH')
     return
   }
-  const expiresAt = earliestRenewExpiry(normalized)
-  if (expiresAt === undefined) {
-    rejectHttp(ctx, 400, 'INVALID_REQUEST')
-    return
-  }
+  execution.request = { ...request, transfer }
+  const expiresAt = earliestExpiry(execution.request)
+  ctx.state.lostGrants.delete(executionId)
   execution.authorizationExpiresAt = expiresAt
   ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)
-  sendJson(ctx.response, 200, { executionId, authorizationExpiresAt: expiresAt })
+  sendRenewalReceipt(ctx, executionId, expiresAt)
 }
 
 export function handleExecutionRenew(ctx: SimulatorHttp, executionId: string): void {
   if (callerDenied(ctx, 'media.execute')) return
-  if (isRecord(ctx.body) && ctx.body.contractVersion === MP003_V3_CONTRACT.version) {
+  if (isRecord(ctx.body) && v3Version(ctx.body.contractVersion)) {
     handleRenewV3(ctx, executionId)
     return
   }
+  handleRenewV2(ctx, executionId)
+}
+
+function handleRenewV2(ctx: SimulatorHttp, executionId: string) {
   if (
     !isRecord(ctx.body) ||
     ctx.body.contractVersion !== MP003_CONTRACT.version ||
@@ -344,12 +340,16 @@ export function handleExecutionRenew(ctx: SimulatorHttp, executionId: string): v
     return
   }
   const execution = ctx.state.executions.get(executionId)
-  if (execution === undefined) {
+  if (!visibleExecution(ctx, execution)) {
     rejectHttp(ctx, 404, 'NOT_FOUND')
     return
   }
   if (isTerminalStatus(execution.status)) {
     rejectHttp(ctx, 409, 'EXECUTION_TERMINAL')
+    return
+  }
+  if (execution.request.operation !== 'media.frame') {
+    rejectHttp(ctx, 409, 'AUTHORIZATION_MISMATCH')
     return
   }
   const expiresAt = renewExpiresAt(ctx.body)
@@ -373,7 +373,7 @@ function sendRenewalReceipt(ctx: SimulatorHttp, executionId: string, expiresAt: 
 export function handleExecutionEvents(ctx: SimulatorHttp, executionId: string): void {
   if (callerDenied(ctx, 'media.execute')) return
   const execution = ctx.state.executions.get(executionId)
-  if (execution === undefined) {
+  if (!visibleExecution(ctx, execution)) {
     rejectHttp(ctx, 404, 'NOT_FOUND')
     return
   }

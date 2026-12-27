@@ -85,6 +85,13 @@ export class CanvasController {
     )
   }
 
+  @Post(`${base}/:canvasId/media/derive`)
+  deriveCanvasMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.deriveCanvasMedia(routeOf(request), routeParam(request, 'canvasId'), request.body),
+    )
+  }
+
   @Post(`${base}/:canvasId/media/frame`)
   captureCanvasFrame(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'canvases.request_failed', () =>

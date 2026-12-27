@@ -16,6 +16,11 @@ export function intInRange(value: unknown, min: number, max = Number.MAX_SAFE_IN
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
 }
 
+export function trimInterval(startMs: unknown, endMs: unknown) {
+  if (!intInRange(startMs, 0) || !intInRange(endMs, 0) || endMs - startMs < 500) return
+  return { startMs, endMs }
+}
+
 export function validDateText(value: unknown): boolean {
   return nonEmpty(value) && !Number.isNaN(Date.parse(value))
 }

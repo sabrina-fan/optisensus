@@ -1,3 +1,4 @@
+import type { deriveWrite } from './task-store-derive-input.js'
 import { randomUUID } from 'node:crypto'
 import type { TaskRequest } from './task-policy.ts'
 import type { EventRecord, OutboxRecord, TaskLeaseFence, TaskRecord, TaskScope } from './task-records.ts'
@@ -14,6 +15,8 @@ export type TaskCreateInput = {
   readonly traceId: string
   readonly now: Date
 }
+
+export type TaskWriteInput = TaskCreateInput | ReturnType<typeof deriveWrite>
 
 function dateOf(value: unknown): Date {
   if (value instanceof Date) return value
@@ -157,7 +160,7 @@ export function taskLeaseFenceWhere(fence: TaskLeaseFence | undefined): Row {
   }
 }
 
-export function taskCreateData(input: TaskCreateInput): Row {
+export function taskCreateData(input: TaskWriteInput): Row {
   const request = input.request
   const status = request.requiresApproval ? 'awaiting_approval' : 'ready'
   const approvalStatus = request.requiresApproval ? 'pending' : 'not_required'
@@ -169,7 +172,7 @@ export function taskCreateData(input: TaskCreateInput): Row {
     intentKey: input.intentKey,
     createdByUserId: input.userId,
     requestDigest: input.digest,
-    requestJson: request,
+    requestJson: request.operation === 'canvas.derive' ? request.requestJson : request,
     traceId: input.traceId,
     status,
     approvalStatus,
@@ -186,7 +189,7 @@ export function taskCreateData(input: TaskCreateInput): Row {
     retryPolicy: request.retryPolicy,
     localAttempts: 0,
     lastPlatformSeq: 0,
-    authorizationState: 'active',
+    authorizationState: request.operation === 'canvas.derive' ? 'expired' : 'active',
     authorizationExpiresAt: new Date(request.source.authorizationExpiresAt),
     sourceAssetId: request.source.assetId ?? null,
     sourceVersionId: request.source.versionId,
@@ -200,7 +203,7 @@ export function taskCreateData(input: TaskCreateInput): Row {
   }
 }
 
-export function intentCreateData(input: TaskCreateInput): Row {
+export function intentCreateData(input: TaskWriteInput): Row {
   return {
     id: `tint_${randomUUID()}`,
     taskId: input.taskId,

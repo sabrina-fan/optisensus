@@ -133,7 +133,7 @@ export async function ensureOutbox(input: {
 export async function requireTask(store: TaskStore, scope: TaskScope, taskId: string): Promise<TaskRecord> {
   if (!isIdentifier(taskId)) failure('TASK_NOT_FOUND')
   const task = await store.findTask(scope, taskId)
-  if (task === null) failure('TASK_NOT_FOUND')
+  if (task === null || task.operation === 'canvas.derive') failure('TASK_NOT_FOUND')
   return task
 }
 

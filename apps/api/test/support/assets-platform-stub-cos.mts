@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { normalizeContentType, readBody, sendError, sendJson, sha256 } from './assets-platform-stub-http.mts'
-import { consumeFault } from './assets-platform-stub-state.mts'
+import { consumeFault, sameGrantScope } from './assets-platform-stub-state.mts'
 import type {
   StubGrant,
   StubState,
@@ -23,10 +23,6 @@ async function handleUploadGrant(
   grant: Extract<StubGrant, { kind: 'upload' }>,
 ): Promise<void> {
   const { request, response, url, method } = io
-  if (grant.revoked) {
-    sendError(response, 403, 'GRANT_INVALID', '授权无效')
-    return
-  }
   const upload = state.uploads.get(grant.uploadId)
   if (upload === undefined || upload.status !== 'pending') {
     sendError(response, 409, 'UPLOAD_NOT_PENDING', '上传会话已结束')
@@ -242,7 +238,16 @@ function contentTypeAllowed(request: IncomingMessage, write: StubWrite): boolean
 
 function grantWriteOf(state: StubState, grant: Extract<StubGrant, { kind: 'write' }>): StubWrite | undefined {
   const write = state.writes.get(grant.writeId)
-  return write?.scope.ownerNamespace === grant.scope.ownerNamespace ? write : undefined
+  return write && sameGrantScope(write.scope, grant.scope) ? write : undefined
+}
+
+function writeOpen(response: ServerResponse, write: StubWrite, grant: StubGrant) {
+  if (!grantValid(response, grant)) return false
+  if (write.status !== 'pending') {
+    sendError(response, 409, 'WRITE_NOT_PENDING', '写入会话已结束')
+    return false
+  }
+  return true
 }
 
 async function handleWriteGrant(
@@ -260,10 +265,7 @@ async function handleWriteGrant(
     sendError(response, 403, 'GRANT_INVALID', '授权无效')
     return
   }
-  if (write.status !== 'pending') {
-    sendError(response, 409, 'WRITE_NOT_PENDING', '写入会话已结束')
-    return
-  }
+  if (!writeOpen(response, write, grant)) return
   if (!contentTypeAllowed(request, write)) {
     sendError(response, 415, 'CONTENT_TYPE_NOT_ALLOWED', '对象类型与授权不符')
     return
@@ -277,6 +279,7 @@ async function handleWriteGrant(
     sendError(response, 400, 'INVALID_INPUT', '对象内容不符合授权限制')
     return
   }
+  if (!writeOpen(response, write, grant)) return
   write.bytes = body
   sendJson(response, 200, { writeId: write.writeId, byteSize: body.length, sha256: sha256(body) })
 }
@@ -301,19 +304,28 @@ async function handleReadGrant(
   await sendRead(state, request, response, version, range)
 }
 
+function grantValid(response: ServerResponse, grant: StubGrant) {
+  if (grant.revoked) {
+    sendError(response, 403, 'GRANT_INVALID', '授权无效')
+    return false
+  }
+  if (Math.round(grant.expiresAt * 1000) <= Date.now()) {
+    sendError(response, 403, 'GRANT_EXPIRED', '授权已过期')
+    return false
+  }
+  return true
+}
+
 export async function handleCosGrant(state: StubState, io: CosIo): Promise<void> {
   const { url, pathname, response } = io
   const grantId = decodeURIComponent(pathname.slice('/v1/cos/grants/'.length))
   const signature = url.searchParams.get('sig')
   const grant = state.grants.get(grantId)
-  if (signature !== grantId || grant === undefined) {
+  if (signature !== grantId || !grant) {
     sendError(response, 403, 'GRANT_INVALID', '授权无效')
     return
   }
-  if (grant.expiresAt * 1000 <= Date.now()) {
-    sendError(response, 403, 'GRANT_EXPIRED', '授权已过期')
-    return
-  }
+  if (!grantValid(response, grant)) return
   if (grant.kind === 'upload') {
     await handleUploadGrant(state, io, grant)
     return

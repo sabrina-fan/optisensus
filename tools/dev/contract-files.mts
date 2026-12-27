@@ -10,6 +10,7 @@ export type ContractName =
   | 'mp-003'
   | 'mp-003-v2'
   | 'mp-003-v3.1'
+  | 'mp-003-v3.2'
   | 'mp-003-v3'
   | 'mp-005'
   | 'mp-006'
@@ -20,9 +21,21 @@ export const contractNames: readonly ContractName[] = [
   'mp-003-v2',
   'mp-003-v3',
   'mp-003-v3.1',
+  'mp-003-v3.2',
   'mp-005',
   'mp-006',
 ]
+
+const mediaV31Schemas = [
+  'AudioExtractJob',
+  'ConcatJob',
+  'CropJob',
+  'FrameSampleJob',
+  'Lookup',
+  'ProbeRequest',
+  'RenewRequest',
+  'TranscodeJob',
+] as const
 
 const layouts: Record<
   ContractName,
@@ -59,16 +72,11 @@ const layouts: Record<
   },
   'mp-003-v3.1': {
     localDirectory: 'contracts/mp-003-v3.1',
-    requestVersionSchemas: [
-      'AudioExtractJob',
-      'ConcatJob',
-      'CropJob',
-      'FrameSampleJob',
-      'Lookup',
-      'ProbeRequest',
-      'RenewRequest',
-      'TranscodeJob',
-    ],
+    requestVersionSchemas: mediaV31Schemas,
+  },
+  'mp-003-v3.2': {
+    localDirectory: 'contracts/mp-003-v3.2',
+    requestVersionSchemas: [...mediaV31Schemas, 'TrimJob'],
   },
   'mp-005': {
     localDirectory: 'contracts/mp-005',

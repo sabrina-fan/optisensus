@@ -1,0 +1,171 @@
+.dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-lg);
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  font: 14px/1.5 var(--os-font-sans);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--os-shadow-card);
+}
+.dialog[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.dialog::backdrop {
+  background: var(--os-color-scrim);
+}
+.dialog h2 {
+  margin: 0;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.title,
+.note {
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+}
+.dialog video {
+  display: block;
+  width: 100%;
+  max-height: 36dvh;
+  background: black;
+  border-radius: var(--os-radius-sm);
+}
+.row,
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.row:first-child {
+  flex-wrap: nowrap;
+}
+.row input {
+  min-width: 70px;
+  width: 0;
+  flex: 1;
+  accent-color: var(--os-color-accent);
+}
+.row strong {
+  color: var(--os-color-accent-soft-text);
+}
+.actions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--os-color-border);
+  padding-top: 14px;
+}
+.dialog [role='alert'] {
+  color: var(--os-color-danger);
+  overflow-wrap: anywhere;
+}
+.dialog .row button,
+.dialog .actions button {
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  color: inherit;
+  padding: 7px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-raised);
+}
+.dialog button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.dialog button:enabled:hover {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+.dialog .actions button.primary,
+.dialog .track button.grip {
+  background: var(--os-color-accent);
+  border: 0;
+  color: var(--os-color-on-accent);
+}
+.dialog .actions button.primary:enabled:hover {
+  background: var(--os-color-accent-hover);
+}
+.dialog :focus-visible {
+  outline: 3px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+.track {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 8px 22px 0;
+  height: 88px;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  background: var(--os-color-surface-muted);
+  color: var(--os-color-accent-soft-text);
+}
+.dialog video + .track {
+  height: 48px;
+  background: repeating-linear-gradient(to right, var(--os-color-border) 0 1px, transparent 1px 5%)
+    var(--os-color-surface-muted);
+}
+.track svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.selection {
+  position: absolute;
+  inset-block: 0;
+  cursor: grab;
+  background: color-mix(in srgb, var(--os-color-accent) 12%, transparent);
+  border-block: 2px solid var(--os-color-accent);
+}
+.selection:active {
+  cursor: grabbing;
+}
+.dialog .track button.grip {
+  position: absolute;
+  top: -2px;
+  width: 22px;
+  height: calc(100% + 4px);
+  padding: 0;
+  cursor: ew-resize;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+.dialog .track button.grip:first-child {
+  right: 100%;
+  border-radius: 8px 0 0 8px;
+}
+.dialog .track button.grip:last-child {
+  left: 100%;
+  border-radius: 0 8px 8px 0;
+}
+.grip::after {
+  content: '';
+  height: 18px;
+  width: 3px;
+  border-inline: 1px solid currentColor;
+}
+.cursor {
+  position: absolute;
+  inset-block: -5px;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--os-color-text);
+  pointer-events: none;
+}

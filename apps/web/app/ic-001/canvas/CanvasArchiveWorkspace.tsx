@@ -5,6 +5,7 @@ import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.t
 import { WorkbenchShell } from '../../workbench/WorkbenchShell.tsx'
 import { workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import { useState } from 'react'
+import { BoardDeriveScope } from './BoardDerive.tsx'
 import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
@@ -101,15 +102,17 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
       data-workspace-id={workspaceId}
       data-can-write={String(controller.canWrite)}
     >
-      {active && (
-        <CanvasBoard
-          key={active.id + ':' + active.version}
-          canvas={active}
-          state={controller}
-          changed={changed}
-        />
-      )}
-      <CanvasLibrary {...props} dirty={dirty} />
+      <BoardDeriveScope controller={controller} dirty={dirty}>
+        {active && (
+          <CanvasBoard
+            key={active.id + ':' + active.version}
+            canvas={active}
+            state={controller}
+            changed={changed}
+          />
+        )}
+        <CanvasLibrary {...props} dirty={dirty} />
+      </BoardDeriveScope>
     </div>
   )
   if (props.navigation)

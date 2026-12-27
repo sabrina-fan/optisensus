@@ -1,3 +1,4 @@
+import { deriveWrite, sameDerivation, type CanvasDeriveInput } from './task-store-derive-input.js'
 import { randomUUID } from 'node:crypto'
 import {
   connectGeneratedClient,
@@ -51,6 +52,7 @@ import {
   uniqueViolation,
   type Row,
   type TaskCreateInput,
+  type TaskWriteInput,
 } from './task-store-codec.ts'
 import { renewalOps } from './task-store-authorization.ts'
 import { taskWorkerStoreOperations, type WorkerTaskInput } from './task-store-worker.js'
@@ -234,6 +236,7 @@ function txOps(client: BusinessModels): TaskTx {
 
 export type TaskStore = TaskCallBudgetStore &
   JmBudgetStore & {
+    createCanvasDerive(input: CanvasDeriveInput): Promise<CreateResult>
     createOrGet(input: TaskCreateInput): Promise<CreateResult>
     findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
     findIntent(scope: TaskScope, operation: string, intentKey: string): Promise<string | null>
@@ -261,30 +264,32 @@ export type TaskStore = TaskCallBudgetStore &
     disconnect(): Promise<void>
   }
 
-async function findExistingTask(tx: TaskTx, input: TaskCreateInput): Promise<CreateResult | null> {
+async function findExistingTask(tx: TaskTx, input: TaskWriteInput): Promise<CreateResult | null> {
   const intent = await tx.findIntent(input.scope, input.request.operation, input.intentKey)
   if (intent === null) return null
   const task = await tx.findTask(input.scope, intent.taskId)
   if (task === null) throw new Error('任务意图缺少对应业务单')
+  if ('requestJson' in input && !sameDerivation(task, input)) return { kind: 'conflict' }
   const kind = task.requestDigest === input.digest ? 'replayed' : 'conflict'
-  return { kind, task }
+  return kind === 'conflict' ? { kind } : { kind, task }
 }
 
 async function createNewTask(
   transaction: BusinessModels,
   tx: TaskTx,
-  input: TaskCreateInput,
+  input: TaskWriteInput,
 ): Promise<CreateResult> {
   const request = input.request
   const taskRow = await transaction.businessTask.create({ data: taskCreateData(input) })
   await transaction.businessTaskIntent.create({ data: intentCreateData(input) })
-  await tx.createOutbox({
-    taskId: input.taskId,
-    scope: input.scope,
-    operation: 'submit',
-    maxAttempts: request.retryPolicy.maxAttempts,
-    now: input.now,
-  })
+  if (request.operation === 'media.frame')
+    await tx.createOutbox({
+      taskId: input.taskId,
+      scope: input.scope,
+      operation: 'submit',
+      maxAttempts: request.retryPolicy.maxAttempts,
+      now: input.now,
+    })
   await tx.insertEvent(
     input.scope,
     input.taskId,
@@ -327,7 +332,7 @@ async function createNewTask(
 
 async function replayAfterUniqueViolation(
   client: ConnectedBusinessClient,
-  input: TaskCreateInput,
+  input: TaskWriteInput,
   original: unknown,
 ): Promise<CreateResult> {
   return client.$transaction(async (transaction) => {
@@ -339,7 +344,7 @@ async function replayAfterUniqueViolation(
 
 async function createOrGetTask(
   client: ConnectedBusinessClient,
-  input: TaskCreateInput,
+  input: TaskWriteInput,
 ): Promise<CreateResult> {
   try {
     return await client.$transaction(async (transaction) => {
@@ -357,6 +362,7 @@ function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
   const ops = txOps(client)
   const worker = taskWorkerStoreOperations(client)
   return {
+    createCanvasDerive: async (input) => createOrGetTask(client, deriveWrite(input)),
     createOrGet: (input) => createOrGetTask(client, input),
     findTask: (scope, taskId) => ops.findTask(scope, taskId),
     findIntent: async (scope, operation, intentKey) => {
@@ -365,7 +371,7 @@ function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
     },
     listTasks: async (scope) => {
       const rows = await client.businessTask.findMany({
-        where: taskScopeWhere(scope),
+        where: { ...taskScopeWhere(scope), operation: 'media.frame' },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       })
       return rows.map(toTask)

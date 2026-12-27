@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common'
 import { AccessError, type AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { AssetDatabaseService } from './asset-database.service.js'
+import { deriveCanvasMedia } from './canvas-derive.js'
+import { TaskDatabaseService } from './task-database.service.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { exportCanvasArchive as runCanvasArchiveExport } from './canvas-archive-export.ts'
 import { importCanvasArchive as runCanvasArchiveImport } from './canvas-archive-import.ts'
@@ -9,7 +11,9 @@ import { captureCanvasFrame as runCanvasFrameCapture } from './canvas-frame-capt
 import { previewCanvasMedia } from './canvas-archive-preview.js'
 import { prepareCanvasArchiveImport } from './canvas-http-archive.ts'
 import {
+  canvasFailureByCode,
   parseCaptureCanvasFrameBody,
+  parseCanvasDeriveBody,
   parseCopyCanvasBody,
   parseCreateCanvasBody,
   parseDeleteCanvasBody,
@@ -22,7 +26,7 @@ import {
   parseSaveCanvasDocumentBody,
   type CanvasParseResult,
 } from './canvas-http-policy.js'
-import { CanvasError, type CanvasErrorCode, type CanvasScope } from './canvas/index.js'
+import { CanvasError, type CanvasScope } from './canvas/index.js'
 import { IdentityService } from './identity.service.js'
 import { parseImportArchive } from './imports/index.ts'
 import { PlatformAssetsClient } from './platform-assets.client.ts'
@@ -45,15 +49,6 @@ function canvasScopeOf(scope: CanvasHttpScope): CanvasScope {
   }
 }
 
-const failureByCode: Readonly<Record<CanvasErrorCode, { status: number; message: string }>> = {
-  INVALID_CANVAS_INPUT: { status: 400, message: '请求参数不合法' },
-  CANVAS_WORKBENCH_FORBIDDEN: { status: 403, message: '画布仅属于 IC 工作台' },
-  INVALID_CANVAS_DOCUMENT: { status: 400, message: '画布文档不合法' },
-  INVALID_CANVAS_PACKAGE: { status: 400, message: '画布包不合法' },
-  CANVAS_PROJECT_NOT_FOUND: { status: 404, message: '画布项目不存在或无权访问' },
-  CANVAS_VERSION_CONFLICT: { status: 412, message: '画布项目版本已变化' },
-}
-
 @Injectable()
 export class CanvasService {
   private readonly guard = new AccessGuard()
@@ -62,6 +57,7 @@ export class CanvasService {
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(CanvasDatabaseService) private readonly database: CanvasDatabaseService,
     @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
+    @Inject(TaskDatabaseService) private readonly tasks: TaskDatabaseService,
     @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
 
@@ -133,30 +129,56 @@ export class CanvasService {
     })
   }
 
+  async deriveCanvasMedia(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
+    const action = 'derive_canvas_media'
+    return this.mediaWrite(route, action, async (scope) => {
+      const input = this.parse(parseCanvasDeriveBody(body), scope, action)
+      const result = await deriveCanvasMedia({
+        ...(await this.mediaContext(scope, canvasId, route, action)),
+        body: input,
+        tasks: await this.tasks.store(),
+      })
+      return { status: result.status === 'ok' ? 200 : 202, body: result }
+    })
+  }
+
   async captureCanvasFrame(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
-    return this.withScope(route, 'capture_canvas_frame', true, async (scope) => {
-      const input = this.parse(parseCaptureCanvasFrameBody(body), scope, 'capture_canvas_frame')
+    const action = 'capture_canvas_frame'
+    return this.mediaWrite(route, action, async (scope) => {
+      const input = this.parse(parseCaptureCanvasFrameBody(body), scope, action)
+      return runCanvasFrameCapture({
+        ...(await this.mediaContext(scope, canvasId, route, action)),
+        body: input,
+      })
+    })
+  }
+
+  private async mediaContext(scope: CanvasHttpScope, canvasId: string, route: CanvasRoute, action: string) {
+    const { workspaceId, workbench, cookieHeader } = route
+    return {
+      scope,
+      canvasId,
+      reauthorize: () => this.workbench.authorizeScope(workspaceId, workbench, cookieHeader, action, true),
+      store: await this.database.store(),
+      assetStore: await this.assets.store(),
+      platform: this.platform(),
+      identity: this.identity,
+    }
+  }
+
+  private mediaWrite(
+    route: CanvasRoute,
+    action: string,
+    run: (scope: CanvasHttpScope) => Promise<AccessResult>,
+  ) {
+    return this.withScope(route, action, true, async (scope) => {
       try {
-        const store = await this.database.store()
-        const assetStore = await this.assets.store()
-        const result = await runCanvasFrameCapture({
-          scope,
-          canvasId,
-          body: input,
-          store,
-          assetStore,
-          platform: this.platform(),
-          identity: this.identity,
-        })
-        const canvas = result.body as { readonly canvas?: { readonly id: string; readonly version: number } }
-        if (canvas.canvas) {
-          this.audit(scope, 'capture_canvas_frame', canvas.canvas.id, canvas.canvas.version)
-        }
+        const result = await run(scope)
+        const { canvas } = result.body as { canvas?: { id: string; version: number } }
+        if (canvas) this.audit(scope, action, canvas.id, canvas.version)
         return result
       } catch (error) {
-        if (error instanceof AccessError) {
-          this.auditRejected(scope, 'capture_canvas_frame', error.code)
-        }
+        if (error instanceof AccessError) this.auditRejected(scope, action, error.code)
         throw error
       }
     })
@@ -350,7 +372,7 @@ export class CanvasService {
       return await operation(scope)
     } catch (error) {
       if (!(error instanceof CanvasError)) throw error
-      const failure = failureByCode[error.code]
+      const failure = canvasFailureByCode[error.code]
       return this.guard.deny(
         action,
         'canvas_rule',

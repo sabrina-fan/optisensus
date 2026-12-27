@@ -330,3 +330,97 @@ async function createProject(path: string, body: { name: string; expectedVersion
   })
   return result.ok ? projectResult(result.payload, result.status) : result
 }
+
+type CanvasDeriveOperation = 'audio-extract' | 'video-trim' | 'audio-trim'
+export type CanvasDeriveInput = {
+  expectedVersion: number
+  sourceNodeId: string
+  operation: CanvasDeriveOperation
+  requestId: string
+  startMs?: number
+  endMs?: number
+}
+type Derivation =
+  | { status: 'pending' }
+  | { status: 'ok'; canvas: CanvasProject; derived: { nodeId: string; edgeId: string } }
+
+function validInterval(start: unknown, end: unknown) {
+  return (
+    typeof start === 'number' &&
+    typeof end === 'number' &&
+    Number.isSafeInteger(start) &&
+    Number.isSafeInteger(end) &&
+    start >= 0 &&
+    end - start >= 500
+  )
+}
+
+export function isCanvasDeriveInput(value: unknown): value is CanvasDeriveInput {
+  const row = asRecord(value)
+  if (!row || !/^[A-Za-z0-9._:-]{1,128}$/u.test(recordField(row, 'sourceNodeId') ?? '')) return false
+  const version = finiteNumberField(row, 'expectedVersion')
+  if (!version || !Number.isSafeInteger(version) || version < 1) return false
+  if (
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/iu.test(
+      recordField(row, 'requestId') ?? '',
+    )
+  )
+    return false
+  return validOperation(row)
+}
+
+function validOperation(row: Record<string, unknown>) {
+  const size = Object.keys(row).length
+  if (row.operation === 'audio-extract') return size === 4
+  if (row.operation !== 'audio-trim' && row.operation !== 'video-trim') return false
+  return size === 6 && validInterval(row.startMs, row.endMs)
+}
+
+function linkedOutput(canvas: CanvasProject, input: CanvasDeriveInput, value: unknown) {
+  const data = asRecord(value)
+  if (!data) return
+  const nodeId = recordField(data, 'nodeId')
+  const edgeId = recordField(data, 'edgeId')
+  if (!nodeId || !edgeId || nodeId === input.sourceNodeId) return
+  const kind = input.operation === 'video-trim' ? 'video' : 'audio'
+  const { nodes, edges } = canvas.document
+  if (!nodes.some((n) => n?.id === nodeId && n.type === kind)) return
+  if (!nodes.some((n) => n?.id === input.sourceNodeId)) return
+  if (!edges.some((e) => e?.id === edgeId && e.fromNodeId === input.sourceNodeId && e.toNodeId === nodeId))
+    return
+  return { nodeId, edgeId }
+}
+
+function matchesCanvas(canvas: CanvasProject, id: string, version: number) {
+  return (
+    canvas.id === id && canvas.status === 'active' && canvas.deletedAt === null && canvas.version > version
+  )
+}
+
+export async function deriveCanvasMedia(
+  workspaceId: string,
+  canvasId: string,
+  input: CanvasDeriveInput,
+): Promise<CanvasResult<Derivation>> {
+  if (!isCanvasDeriveInput(input))
+    return {
+      ok: false,
+      error: { status: 400, code: 'CANVAS_DERIVE_INVALID', message: '媒体操作或剪辑区间无效' },
+    }
+  const path = canvasArchiveBase(workspaceId) + '/canvases/' + encodeURIComponent(canvasId) + '/media/derive'
+  const result = await requestJson(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  if (!result.ok) return result
+  const { status, payload } = result
+  if (status === 202 && payload.status === 'pending') return { ok: true, value: { status: 'pending' } }
+  const project = projectResult(payload, status)
+  if (status !== 200 || !project.ok) return invalidResponse(status)
+  const canvas = project.value
+  if (!matchesCanvas(canvas, canvasId, input.expectedVersion)) return invalidResponse(status)
+  const derived = linkedOutput(canvas, input, payload.derived)
+  if (!derived) return invalidResponse(status)
+  return { ok: true, value: { status: 'ok', canvas, derived } }
+}

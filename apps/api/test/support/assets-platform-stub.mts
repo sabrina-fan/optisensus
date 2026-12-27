@@ -1,3 +1,4 @@
+import { enableDeriveGrants } from './assets-platform-stub-grants.mts'
 import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
 import { sendError } from './assets-platform-stub-http.mts'
@@ -119,6 +120,12 @@ function stubControls(state: StubState, server: Server, url: string): AssetsPlat
     readGrants: state.readGrants,
     requestsFor: (versionId): RequestObservation[] =>
       state.requests.filter((entry) => entry.pathname.includes(versionId)),
+    enableDeriveGrants: (versionId) => enableDeriveGrants(state, versionId),
+    revokeGrant(grantId) {
+      const grant = state.grants.get(grantId)
+      if (!grant) throw new Error('授权不存在')
+      grant.revoked = true
+    },
     failNext(kind, fault = {}) {
       state.faults[kind] = {
         status: fault.status ?? 503,

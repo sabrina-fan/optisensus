@@ -202,8 +202,53 @@ test('MP-003 0.3.1 采样提交、同键查单和帧包输出受版本与摘要�
   expect(formats).toContain('frame-bundle')
 })
 
-test('MP-003 0.3.1 受理与取消回执保持待核，最终状态来自执行查询', () => {
-  const doc = readJsonDocument('contracts/mp-003-v3.1/openapi.json')
+test('MP-003 0.3.2 时间裁剪按原键查单，续签不换版本，用量关联原执行', () => {
+  const path = 'contracts/mp-003-v3.2'
+  const bytes = readFileSync(path + '/openapi.json')
+  expect(JSON.parse(readFileSync(path + '/pin.json', 'utf8'))).toEqual({
+    version: '0.3.2',
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  })
+  const doc = readJsonDocument(path + '/openapi.json')
+  expect(doc.info.version).toBe('0.3.2')
+  const body = requiredMedia(requiredOperation(doc, '/v3/media/jobs', 'post'))
+  expect(body.schema.$ref).toBe('#/components/schemas/JobRequest')
+  expect(requiredSchema(doc, 'JobRequest').oneOf).toContainEqual({ $ref: '#/components/schemas/TrimJob' })
+  const job = requiredSchema(doc, 'TrimJob')
+  expect(schemaProperty(job, 'operation').const).toBe('media.trim')
+  expect(schemaProperty(job, 'transfer').$ref).toBe('#/components/schemas/TransferSingle')
+  expect(schemaProperty(job, 'output').$ref).toBe('#/components/schemas/TrimOutput')
+  const output = requiredSchema(doc, 'TrimOutput')
+  expect(output.required?.toSorted()).toEqual(['endMs', 'format', 'startMs'])
+  expect(sortedSchemaEnum(output, 'format')).toEqual(['mp4', 'wav'])
+  for (const [example, format] of [
+    ['trimMp4', 'mp4'],
+    ['trimWav', 'wav'],
+  ] as const) {
+    expect(body.examples?.[example]?.value).toMatchObject({
+      operation: 'media.trim',
+      contractVersion: doc.info.version,
+      output: { format, startMs: 500, endMs: 1500 },
+    })
+  }
+  const lookup = requiredSchema(doc, 'Lookup')
+  expect(schemaProperty(lookup, 'operation').enum).toContain('media.trim')
+  for (const schema of [job, lookup]) {
+    expect(schema.required).toEqual(expect.arrayContaining(['operation', 'idempotencyKey']))
+  }
+  const renewal = requiredOperation(doc, '/v3/executions/{id}/renew', 'post')
+  expect(requiredMedia(renewal).schema.$ref).toBe('#/components/schemas/RenewRequest')
+  for (const schema of [job, lookup, requiredSchema(doc, 'RenewRequest')]) {
+    expect(schema.required).toEqual(expect.arrayContaining(['contractVersion', 'context']))
+    expect(schemaProperty(schema, 'contractVersion').const).toBe(doc.info.version)
+  }
+  expect(requiredSchema(doc, 'Usage').required).toEqual(
+    expect.arrayContaining(['executionId', 'usageId', 'assetVersionId', 'quantity', 'state']),
+  )
+})
+
+test.each(['0.3.1', '0.3.2'])('MP-003 %s 受理与取消回执保持待核，最终状态来自执行查询', (version) => {
+  const doc = readJsonDocument('contracts/mp-003-v' + version.slice(2) + '/openapi.json')
   const lookup = requiredOperation(doc, '/v3/executions/lookup', 'post')
   expect(requiredMedia(lookup).schema.$ref).toBe('#/components/schemas/Lookup')
   expect(lookup.responses[204]).toBeDefined()
