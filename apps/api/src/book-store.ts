@@ -219,27 +219,37 @@ async function savePageImage(
   }
 }
 
+function validStudioReferences(references: StudioState['references']): boolean {
+  return (
+    references === undefined ||
+    (Array.isArray(references) &&
+      references.every(
+        (ref) =>
+          ref &&
+          typeof ref.id === 'string' &&
+          typeof ref.account === 'string' &&
+          typeof ref.caption === 'string',
+      ))
+  )
+}
+
+function validStudioFields(record: Partial<StudioState>): boolean {
+  return (
+    record.schemaVersion === 1 &&
+    validStudioReferences(record.references) &&
+    Array.isArray(record.ideas) &&
+    Array.isArray(record.drafts) &&
+    (record.activeDraft === null || typeof record.activeDraft === 'string') &&
+    typeof record.updatedAt === 'string'
+  )
+}
+
 function studioStateOf(value: unknown): StudioState {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error('图书工作室状态损坏')
   }
   const record = value as Partial<StudioState>
-  const valid =
-    record.schemaVersion === 1 &&
-    (record.references === undefined ||
-      (Array.isArray(record.references) &&
-        record.references.every(
-          (ref) =>
-            ref &&
-            typeof ref.id === 'string' &&
-            typeof ref.account === 'string' &&
-            typeof ref.caption === 'string',
-        ))) &&
-    Array.isArray(record.ideas) &&
-    Array.isArray(record.drafts) &&
-    (record.activeDraft === null || typeof record.activeDraft === 'string') &&
-    typeof record.updatedAt === 'string'
-  if (!valid) throw new Error('图书工作室状态损坏')
+  if (!validStudioFields(record)) throw new Error('图书工作室状态损坏')
   return record as StudioState
 }
 

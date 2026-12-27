@@ -103,10 +103,12 @@ export function registerTitleTests(s: Suite) {
     assert.equal((await open()).document.autoTitlePending, false)
   })
   registerTitleDenials(s)
+  registerManualNaming(s)
   registerTitleIntegrity(s)
+  registerUndoIntegrity(s)
 }
 
-function registerTitleIntegrity(s: Suite) {
+function registerManualNaming(s: Suite) {
   const { h, sc } = s
   test('IC-010 手动命名使旧提案过期，显式名称不得被重新采纳覆盖', async () => {
     const { f, open, propose, confirm } = await scenario(s)
@@ -144,6 +146,10 @@ function registerTitleIntegrity(s: Suite) {
     assertAssistantError(await confirm(next.id), 403, 'ASSISTANT_TARGET_FORBIDDEN')
     assert.equal((await open()).name, '保留名称')
   })
+}
+
+function registerTitleIntegrity(s: Suite) {
+  const { h } = s
   test('IC-010 同版本原名被替换时不能采纳旧建议，待确认文档不变', async () => {
     const { f, open, propose, confirm } = await scenario(s)
     const change = await propose(script)
@@ -174,7 +180,6 @@ function registerTitleIntegrity(s: Suite) {
     assert.deepEqual(restored.document, initial.document)
     assert.equal(restored.version, 3)
   })
-  registerUndoIntegrity(s)
 }
 function registerUndoIntegrity(s: Suite) {
   const { h } = s

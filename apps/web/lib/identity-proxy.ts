@@ -316,16 +316,18 @@ type ForwardContext = {
   streaming: boolean
 }
 
-export function upstreamTimeoutMs(kind: ProxyKind, pathname: string, method = 'GET'): number {
-  if (kind !== 'workbench') return UPSTREAM_TIMEOUT_MS
-  if (
+function isPopostRenderRequest(pathname: string, method: string): boolean {
+  return (
     method === 'POST' &&
     /^\/api\/workbench\/workspaces\/[^/]+\/workbenches\/ic\/projects\/[^/]+\/popost\/projects\/[^/]+\/(?:previews|renders(?:\/[^/]+\/retry)?)$/u.test(
       pathname,
     )
-  ) {
-    return POPOST_RENDER_TIMEOUT_MS
-  }
+  )
+}
+
+export function upstreamTimeoutMs(kind: ProxyKind, pathname: string, method = 'GET'): number {
+  if (kind !== 'workbench') return UPSTREAM_TIMEOUT_MS
+  if (isPopostRenderRequest(pathname, method)) return POPOST_RENDER_TIMEOUT_MS
   if (/\/editor\/(?:handoffs|exports)(?:\/|$)/u.test(pathname)) return EDITOR_DELIVERY_TIMEOUT_MS
   if (/\/edits(?:\/|$)/u.test(pathname)) return EDIT_APPROVAL_TIMEOUT_MS
   if (

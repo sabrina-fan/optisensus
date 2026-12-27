@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { createNamedProject, createSyntheticGroup } from './support/projects-http-flow.mts'
 import { uploadNewAsset } from './support/assets-http-flow.mts'
 import { syntheticVideo } from './support/preview-http-flow.mts'
-import { startBookStudioApiHarness } from './support/book-studio-http-setup.mts'
+import { type BookStudioApiHarness, startBookStudioApiHarness } from './support/book-studio-http-setup.mts'
 import { studioPdf } from './support/book-studio-fixture.mts'
 import { activeDraft, draftOf, prepareDraft } from './support/book-studio-http-assert.mts'
 import {
@@ -16,9 +16,7 @@ import {
   snapshotStudio,
 } from './support/book-studio-http-client.mts'
 
-test('CY-011 仅绑定本项目当前视频版本，回读、拒绝失效输入和清除', async (t) => {
-  const harness = await startBookStudioApiHarness()
-  t.after(() => harness.stop())
+async function prepareVideoReference(harness: BookStudioApiHarness) {
   const { ctx } = harness
   const group = await createSyntheticGroup(ctx, 'bookref', 'cy')
   const project = await createNamedProject(ctx, group, '图书视频')
@@ -40,6 +38,13 @@ test('CY-011 仅绑定本项目当前视频版本，回读、拒绝失效输入�
       suffix: '/references',
       body: { account: '合成视频账号', caption: '图书文案', referenceVideo },
     })
+  return { ctx, group, project, book, draft, video, ref, register }
+}
+
+test('CY-011 仅绑定本项目当前视频版本，回读、拒绝失效输入和清除', async (t) => {
+  const harness = await startBookStudioApiHarness()
+  t.after(() => harness.stop())
+  const { ctx, group, project, book, draft, video, ref, register } = await prepareVideoReference(harness)
   const registered = studioDetailOf(await register(ref))
   assert.ok('references' in registered && Array.isArray(registered.references))
   const [idea] = studioDetailOf(await generateIdeas(ctx, group, book.id)).ideas

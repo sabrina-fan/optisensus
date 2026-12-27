@@ -33,6 +33,7 @@ import {
   PopostApiError,
   retryPopostRender,
 } from '../lib/popost-client.ts'
+import { manifest, receiptMismatches } from './support/popost-model-fixtures.mts'
 
 const spec = {
   format: 'video',
@@ -74,113 +75,6 @@ const project = {
   latestVersion: 1,
   createdAt: '2026-12-24T00:00:00.000Z',
   updatedAt: '2026-12-24T00:00:00.000Z',
-}
-
-const manifest = {
-  format: 'optisensus.popost-export@1',
-  kind: 'render',
-  engine: 'self',
-  name: '混合旁白工程',
-  frames: 76,
-  durationSeconds: 2.533,
-  width: 180,
-  height: 320,
-  fps: 30,
-  template: { id: 'popost-scenes', version: 1 },
-  checks: {
-    license: true,
-    fonts: true,
-    scenes: true,
-    frames: true,
-    duration: true,
-    audio: true,
-    versions: true,
-    sandbox: true,
-  },
-  scenes: [
-    {
-      id: 'p1',
-      index: 1,
-      heading: '开场',
-      body: '第一镜上传配音',
-      narration: null,
-      seconds: 1,
-      frames: 30,
-      voiceSource: 'uploaded',
-      audio: { source: 'uploaded', sourceVersionId: 'av_audio' },
-      visual: { kind: 'image' },
-      font: {
-        requested: 'Noto Sans CJK SC',
-        rendered: ['Noto Sans CJK SC'],
-        matched: true,
-        fallback: false,
-        approved: true,
-        license: 'OFL-1.1',
-      },
-    },
-    {
-      id: 'p2',
-      index: 2,
-      heading: '收束',
-      body: '第二镜自动旁白',
-      narration: null,
-      seconds: 1.533,
-      frames: 46,
-      voiceSource: 'synthesized',
-      audio: { source: 'synthesized', text: '收束。第二镜自动旁白' },
-      visual: null,
-      font: {
-        requested: 'Noto Sans CJK SC',
-        rendered: ['Noto Sans CJK SC'],
-        matched: true,
-        fallback: false,
-        approved: true,
-        license: 'OFL-1.1',
-      },
-    },
-  ],
-  fonts: [
-    {
-      requested: 'Noto Sans CJK SC',
-      rendered: ['Noto Sans CJK SC'],
-      matched: true,
-      fallback: false,
-      approved: true,
-      license: 'OFL-1.1',
-    },
-    {
-      requested: 'Noto Sans CJK SC',
-      rendered: ['Noto Sans CJK SC'],
-      matched: true,
-      fallback: false,
-      approved: true,
-      license: 'OFL-1.1',
-    },
-  ],
-  versions: {
-    sandbox: 'optisensus-render-sandbox@1',
-    ffmpeg: 'ffmpeg version 7',
-    chromium: 'Chrome/130',
-    node: 'v26.14.0',
-  },
-  tool: { licenseNotice: '自研洁净室场景渲染与打包引擎，可用于对外多租户。', internalUseOnly: false },
-  license: { approved: true, licenseNotice: '自研洁净室场景渲染与打包引擎，可用于对外多租户。' },
-  output: {
-    kind: 'video',
-    sha256: 'a'.repeat(64),
-    bytes: 12345,
-    movie: {
-      fileName: 'movie.mp4',
-      sha256: 'a'.repeat(64),
-      bytes: 12345,
-      width: 180,
-      height: 320,
-      fps: 30,
-      frames: 76,
-      durationSeconds: 2.533,
-      audio: { codec: 'aac', sampleRate: 48000, channels: 2 },
-    },
-  },
 }
 
 const render = {
@@ -395,17 +289,7 @@ test('IC-014 回执丢失只读核对同工程、同请求、同类型与版本�
   const result = await submit()
   assert.equal(result.render.renderId, 'ppr_1')
   assert.equal(result.reused, true)
-  for (const mismatch of [
-    { requestKey: 'other' },
-    { popostId: 'pp_other' },
-    { kind: 'preview' },
-    { engine: 'internal-popost' },
-    { version: 2 },
-    { snapshotDigest: 'f'.repeat(64) },
-    { outputVersionId: '' },
-    { status: 'pending' },
-    { status: 'failed' },
-  ]) {
+  for (const mismatch of receiptMismatches) {
     record = { ...render, ...mismatch }
     await assert.rejects(submit(), { code: 'WORKBENCH_UPSTREAM_UNAVAILABLE' })
   }

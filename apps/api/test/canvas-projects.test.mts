@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CanvasError, CanvasProjectStore, createEmptyCanvasDocument } from '../src/canvas/index.ts'
-import type { CanvasDocument, CanvasErrorCode, CanvasScope } from '../src/canvas/index.ts'
+import type { CanvasDocument, CanvasErrorCode, CanvasProject, CanvasScope } from '../src/canvas/index.ts'
 
 const scopeA: CanvasScope = {
   workspaceId: 'ws_a',
@@ -158,13 +158,7 @@ test('跨命名空间、工作空间和工作台不能读写画布', () => {
   assert.equal(store.list({ scope: scopeA }).length, 1)
 })
 
-test('改名与保存文档按乐观版本递增，冲突或非法文档不改变原记录', () => {
-  const store = makeStore()
-  const created = store.create({
-    scope: scopeA,
-    name: '初稿',
-    document: documentWithText('第一版'),
-  })
+function assertRenameAndConflicts(store: CanvasProjectStore, created: CanvasProject) {
   const renamed = store.rename({
     scope: scopeA,
     projectId: created.id,
@@ -183,6 +177,16 @@ test('改名与保存文档按乐观版本递增，冲突或非法文档不改�
     () => store.rename({ scope: scopeA, projectId: created.id, expectedVersion: 2, name: '   ' }),
     'INVALID_CANVAS_INPUT',
   )
+}
+
+test('改名与保存文档按乐观版本递增，冲突或非法文档不改变原记录', () => {
+  const store = makeStore()
+  const created = store.create({
+    scope: scopeA,
+    name: '初稿',
+    document: documentWithText('第一版'),
+  })
+  assertRenameAndConflicts(store, created)
   const saved = store.saveDocument({
     scope: scopeA,
     projectId: created.id,
