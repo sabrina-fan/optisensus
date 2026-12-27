@@ -1,3 +1,4 @@
+import { verifyLibraryFailures } from './support/ui-006-upload.mts'
 import { captureStudio } from './support/ui-006-capture.mts'
 import { dragAndCancel } from './support/ui-006-panel.mts'
 import { expect, test, type Page } from '@playwright/test'
@@ -398,5 +399,12 @@ test('切走后旧参考预览的迟到拒绝不污染新草稿', async ({ page 
   )
   await expect(notice).toHaveCount(0)
   await expect(page.getByTestId('jm-ref-product-preview-media')).toHaveCount(0)
+  expect(blocked).toEqual([])
+})
+
+test('素材库上传过期、撤权或登记错库时不重投、不泄露、不显示成功', async ({ page }) => {
+  const blocked = await open(page)
+  await verifyLibraryFailures(page)
+  await page.screenshot({ path: dir + '/upload-denied.png' })
   expect(blocked).toEqual([])
 })

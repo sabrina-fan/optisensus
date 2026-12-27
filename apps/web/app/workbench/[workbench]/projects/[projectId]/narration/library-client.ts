@@ -1,9 +1,10 @@
 import { asRecord } from '../../../../../../lib/identity-client.ts'
 import { parseUploadTicketEnvelope } from '../../../../../../lib/jm-transcription-parse.ts'
 import { uploadJmParts } from '../../../../../../lib/jm-upload-part.ts'
-import { requestNarration } from '../../../../../../lib/narration-client.ts'
+import { requestNarration, type Parser } from '../../../../../../lib/narration-client.ts'
 import { parseReadGrantEnvelope } from '../../../../../../lib/narration-prompt-parse.ts'
 import type { JmRole } from '../../../../../../lib/narration-types.ts'
+import { UploadPartError, uploadFailure } from '../../../../../../lib/upload-grant.ts'
 import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
 
 function entry(value: unknown) {
@@ -84,37 +85,62 @@ export function libraryApi(workspaceId: string) {
   }
 }
 
-async function upload(url: string, id: string, role: JmRole, file: File) {
-  function parseTicket(payload: unknown) {
-    const record = asRecord(asRecord(payload)?.upload)
-    if (record?.libraryId !== id || record.role !== role || record.contentType !== file.type) return undefined
-    return parseUploadTicketEnvelope(payload)
+// 上传接口的错误正文可能含临时地址。只展示本地提示，保留分片客户端自己的错误分类。
+async function postUpload<T>(url: string, body: unknown, parse: Parser<T>, invalid: string) {
+  try {
+    return await requestNarration(url, 'POST', body, parse, invalid)
+  } catch (error) {
+    const failure = asRecord(error)
+    if (failure?.status === 401 || failure?.status === 403) throw uploadFailure(failure.status)
+    if (failure?.code === 'ASSET_UPLOAD_EXPIRED') throw uploadFailure(409, { code: 'UPLOAD_EXPIRED' })
+    if (failure?.code === 'NARRATION_RESPONSE_INVALID')
+      throw new UploadPartError('UPLOAD_RESPONSE_INVALID', invalid)
+    throw new UploadPartError('UPLOAD_UNCONFIRMED', '无法确认上传状态，请先核对素材库')
   }
-  const body = { role, fileName: file.name, contentType: file.type, byteSize: file.size }
-  const ticket = await requestNarration(url, 'POST', body, parseTicket, '上传授权不匹配')
-  const session = url + '/' + encodeURIComponent(ticket.uploadId)
-  await uploadJmParts(file, ticket, () =>
-    requestNarration(session + '/grant', 'POST', {}, parseTicket, '续签授权不匹配'),
-  )
-  const sha256 = await sha256OfBlob(file)
-  return requestNarration(
-    session + '/complete',
-    'POST',
-    { sha256 },
-    (payload) => {
-      const data = asRecord(payload)
-      const receipt = asRecord(data?.upload)
-      if (data?.status !== 'ok' || !matchesMedia(data.library, id, role, sha256)) return undefined
-      if (receipt?.uploadId === ticket.uploadId && receipt.role === role && receipt.status === 'registered')
-        return id
-      return undefined
-    },
-    '上传回执不匹配，请重新核对素材',
+}
+
+type ExpectedMedia = { id: string; role: JmRole; file: File }
+
+function matchesFile(record: unknown, { role, file }: ExpectedMedia) {
+  const value = asRecord(record)
+  return value?.role === role && value.contentType === file.type && value.byteSize === file.size
+}
+
+function matchesReceipt(value: unknown, expected: ExpectedMedia, uploadId: string) {
+  const receipt = asRecord(value)
+  return (
+    receipt?.status === 'registered' &&
+    receipt.uploadId === uploadId &&
+    receipt.libraryId === expected.id &&
+    matchesFile(receipt, expected)
   )
 }
 
-function matchesMedia(value: unknown, id: string, role: JmRole, sha256: string) {
-  const library = asRecord(value)
-  const media = asRecord(asRecord(library?.media)?.[role])
-  return library?.id === id && media?.sha256 === sha256
+function registered(payload: unknown, expected: ExpectedMedia, uploadId: string, sha256: string) {
+  const data = asRecord(payload)
+  if (data?.status !== 'ok' || !matchesReceipt(data.upload, expected, uploadId)) return undefined
+  const library = asRecord(data.library)
+  if (library?.id !== expected.id) return undefined
+  const media = asRecord(asRecord(library.media)?.[expected.role])
+  return media?.sha256 === sha256 && matchesFile(media, expected) ? expected.id : undefined
+}
+
+async function upload(url: string, id: string, role: JmRole, file: File) {
+  const expected = { id, role, file }
+  function parseTicket(payload: unknown) {
+    const record = asRecord(asRecord(payload)?.upload)
+    if (record?.libraryId !== id || !matchesFile(record, expected)) return undefined
+    return parseUploadTicketEnvelope(payload)
+  }
+  const body = { role, fileName: file.name, contentType: file.type, byteSize: file.size }
+  const ticket = await postUpload(url, body, parseTicket, '上传授权不匹配')
+  const session = url + '/' + encodeURIComponent(ticket.uploadId)
+  await uploadJmParts(file, ticket, () => postUpload(session + '/grant', {}, parseTicket, '续签授权不匹配'))
+  const sha256 = await sha256OfBlob(file)
+  return postUpload(
+    session + '/complete',
+    { sha256 },
+    (payload) => registered(payload, expected, ticket.uploadId, sha256),
+    '上传回执不匹配，请重新核对素材',
+  )
 }
