@@ -285,8 +285,17 @@ test('UI-003 画布后退时换号不继承焦点，撤权不显示入口或请�
   await expect(page.getByTestId('workbench-user')).toContainText(invitee.email)
   await expect(link).toBeVisible()
   await expect(link).not.toBeFocused()
+  const initialList = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response.url().endsWith('/api/ic/canvas/' + space + '/canvases'),
+  )
   await link.press('Enter')
   await expect(page.getByTestId('canvas-permission')).toHaveAttribute('data-can-write', 'false')
+  expect((await initialList).status()).toBe(200)
+  await expect(
+    page.locator('[data-testid="canvas-item"][data-canvas-id="' + canvasId + '"]'),
+  ).toHaveAttribute('data-selected', 'true')
   await revokeEntitlement(apiBase, multi.cookie, space, 'ic')
   const calls: string[] = []
   page.on('request', (request) => {
