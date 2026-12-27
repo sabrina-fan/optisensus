@@ -61,6 +61,8 @@
 
 ### 深度视频 · MP-DEPTH
 
+**项目限制优先**　原版 `popost/depth.py`、`replica.mjs` 与业务库 `depth_jobs_frame_check` 均限 1～5400 帧。按 30 fps 工作时间轴计算，最长 180 秒。供应商 10 分钟上限仅用于适配器校验，不能据此放宽业务限制。超过 5400 帧在付费送单前拒绝，不自动截断。
+
 按[深度动作捕捉 API](https://docs.volcengine.com/docs/intelligent-processing/submit-deep-motion-capture-task-api?lang=zh) 调用 `POST /api/v1/tools/video-depth`。
 
 ```json
