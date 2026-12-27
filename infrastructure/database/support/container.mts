@@ -136,6 +136,13 @@ async function failAfterCleanup(primary: unknown, stop: () => Promise<void>): Pr
 
 // Compose checks the guest socket. Colima may still be publishing the loopback port.
 // Retry only a failed startup handshake. Never replay migration or application queries.
+function isStartingUp(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  if ('code' in error) return ['ECONNREFUSED', 'ECONNRESET', '57P03'].includes(String(error.code))
+  // pg reports EOF before authentication as a plain Error without an operating system error code.
+  return error.message === 'Connection terminated unexpectedly'
+}
+
 export async function waitForPublishedPostgres(
   connect: () => Promise<void>,
   delay: (ms: number) => Promise<void> = backoff,
@@ -144,8 +151,7 @@ export async function waitForPublishedPostgres(
     try {
       return await connect()
     } catch (error) {
-      const code = error instanceof Error && 'code' in error ? error.code : undefined
-      if (attempt >= 7 || (code !== 'ECONNREFUSED' && code !== 'ECONNRESET' && code !== '57P03')) throw error
+      if (attempt >= 7 || !isStartingUp(error)) throw error
       await delay(40 * 2 ** attempt)
     }
   }

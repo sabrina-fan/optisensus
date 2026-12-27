@@ -61,8 +61,11 @@ before(async () => {
 })
 
 after(async () => {
-  await service.disconnect()
-  await container.stop()
+  try {
+    await service?.disconnect()
+  } finally {
+    await container?.stop()
+  }
 })
 
 function isAuthError(code: string) {
