@@ -194,8 +194,17 @@ export function parseArrangeNodesArgs(value: unknown): ArrangeNodesArgs {
   }
 }
 
-export function parseQueryNodesArgs(value: unknown): { type?: string; keyword?: string } {
-  const record = onlyKeys(value, [], ['type', 'keyword'])
+function queryPage(record: RecordValue) {
+  if (!Object.hasOwn(record, 'page') && !Object.hasOwn(record, 'pageSize')) return undefined
+  const { page: rawPage = 1, pageSize: rawSize = 20 } = record
+  const page = boundedNumber(rawPage, '页码', 1, Number.MAX_SAFE_INTEGER)
+  const pageSize = boundedNumber(rawSize, '每页数量', 1, 50)
+  if (!Number.isInteger(page) || !Number.isInteger(pageSize)) fail('页码与每页数量必须是整数')
+  return { page, pageSize }
+}
+
+export function parseQueryNodesArgs(value: unknown) {
+  const record = onlyKeys(value, [], ['nodeId', 'type', 'keyword', 'page', 'pageSize'])
   const allowedTypes = ['text', 'image', 'audio', 'video', 'config', 'group', 'panorama', 'director']
   if (
     Object.hasOwn(record, 'type') &&
@@ -205,6 +214,8 @@ export function parseQueryNodesArgs(value: unknown): { type?: string; keyword?: 
   }
   if (Object.hasOwn(record, 'keyword')) boundedString(record.keyword, '关键字', 1, 200)
   return {
+    pagination: queryPage(record),
+    ...(Object.hasOwn(record, 'nodeId') ? { nodeId: identifierArg(record.nodeId, '节点 ID') } : {}),
     ...(Object.hasOwn(record, 'type') ? { type: record.type as string } : {}),
     ...(Object.hasOwn(record, 'keyword') ? { keyword: record.keyword as string } : {}),
   }

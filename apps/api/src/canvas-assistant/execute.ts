@@ -91,15 +91,25 @@ function summaryOf(context: AssistantToolContext): ArgsRecord {
   }
 }
 
-function queryNodes(context: AssistantToolContext, args: { type?: string; keyword?: string }): ArgsRecord {
+function readablePrompt(prompt: unknown) {
+  return typeof prompt === 'string' ? prompt.slice(0, 4000) : undefined
+}
+
+function queryNodes(context: AssistantToolContext, args: ReturnType<typeof parseQueryNodesArgs>): ArgsRecord {
   const keyword = args.keyword?.toLowerCase()
+  const canReadPrompt = context.allowedTools.has('get_node')
   const nodes = allowedNodes(context).filter((node) => {
+    if (args.nodeId !== undefined && node.id !== args.nodeId) return false
     if (args.type !== undefined && node.type !== args.type) return false
     if (keyword === undefined) return true
-    const content = typeof node.metadata.content === 'string' ? node.metadata.content : ''
-    return node.title.toLowerCase().includes(keyword) || content.toLowerCase().includes(keyword)
+    const fields = [node.title, node.metadata.content]
+    if (canReadPrompt) fields.push(readablePrompt(node.metadata.prompt) ?? '')
+    return fields.some((field) => typeof field === 'string' && field.toLowerCase().includes(keyword))
   })
-  return { total: nodes.length, nodes: nodes.map(nodeSummary) }
+  if (!args.pagination) return { total: nodes.length, nodes: nodes.map(nodeSummary) }
+  const { page, pageSize } = args.pagination
+  const start = (page - 1) * pageSize
+  return { total: nodes.length, page, pageSize, nodes: nodes.slice(start, start + pageSize).map(nodeSummary) }
 }
 
 function getNode(context: Batch, raw: unknown): ArgsRecord {
@@ -109,7 +119,7 @@ function getNode(context: Batch, raw: unknown): ArgsRecord {
   const metadata = {
     status: typeof status === 'string' ? status : undefined,
     content: node.type === 'text' && typeof content === 'string' ? content.slice(0, 4000) : undefined,
-    prompt: typeof prompt === 'string' ? prompt.slice(0, 4000) : undefined,
+    prompt: readablePrompt(prompt),
     groupId: typeof groupId === 'string' && context.allowedNodeIds.has(groupId) ? groupId : undefined,
   }
   return { node: { ...node, metadata } }

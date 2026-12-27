@@ -28,18 +28,26 @@ const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
     properties: {},
     required: [],
   }),
-  tool('query_canvas_nodes', 'read', '按类型或关键字查询已授权范围内的节点', {
-    type: 'object',
-    additionalProperties: false,
-    properties: {
-      type: {
-        type: 'string',
-        enum: ['text', 'image', 'audio', 'video', 'config', 'group', 'panorama', 'director'],
+  tool(
+    'query_canvas_nodes',
+    'read',
+    '按 ID、类型或关键字查询授权节点摘要。关键字匹配标题和正文，另有 get_node 权限时也匹配可读提示词。传 page 或 pageSize 时分页，默认第 1 页、每页 20 条。',
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        nodeId: nodeIdSchema,
+        type: {
+          type: 'string',
+          enum: ['text', 'image', 'audio', 'video', 'config', 'group', 'panorama', 'director'],
+        },
+        keyword: { type: 'string', minLength: 1, maxLength: 200 },
+        page: { type: 'integer', minimum: 1 },
+        pageSize: { type: 'integer', minimum: 1, maximum: 50 },
       },
-      keyword: { type: 'string', minLength: 1, maxLength: 200 },
+      required: [],
     },
-    required: [],
-  }),
+  ),
   tool('get_node', 'read', '读取授权范围内的单个节点', {
     type: 'object',
     additionalProperties: false,
