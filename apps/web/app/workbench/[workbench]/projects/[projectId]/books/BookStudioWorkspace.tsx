@@ -9,6 +9,7 @@ import { StudioIdeasPanel } from './StudioIdeasPanel.tsx'
 import { StudioShelfPanel } from './StudioShelfPanel.tsx'
 import { StudioStatusMessages } from './StudioStatusMessages.tsx'
 import { useBookStudio } from './useBookStudio.ts'
+import projectStyles from '../../../../cy-start/project.module.css'
 import styles from './book-studio.module.css'
 
 type ContentProps = { base: string; canWrite: boolean; scope: { workspaceId: string; projectId: string } }
@@ -20,22 +21,33 @@ function StudioResources({ scope }: Pick<ContentProps, 'scope'>) {
     </>
   )
 }
-function BookStudioContent({ base, canWrite, scope }: ContentProps) {
-  const { shelf, form, run, uploadPdf, selectDraft } = useBookStudio(base, canWrite)
+function BookSteps({ hasBook, hasDraft }: { hasBook: boolean; hasDraft: boolean }) {
   return (
-    <div
-      className={styles.page}
-      data-testid="book-studio-workspace"
-      data-can-write={String(canWrite)}
-      data-busy={shelf.busy ?? ''}
-    >
+    <nav aria-label="图书工作室" className={projectStyles.steps}>
+      <a href="#shelf">书架</a>
+      {hasBook && (
+        <>
+          <a href="#ideas">选题与稿件</a>
+          <a href="#draft">配音与选镜</a>
+          <a href="#queue">批量队列</a>
+          {hasDraft && <a href="#films">图书出片历史</a>}
+        </>
+      )}
+    </nav>
+  )
+}
+
+function BookShelf({ state, canWrite }: { state: ReturnType<typeof useBookStudio>; canWrite: boolean }) {
+  const { shelf, form, uploadPdf } = state
+  return (
+    <>
       <StudioStatusMessages
         loading={shelf.loading}
         error={shelf.error}
         notice={shelf.notice}
         canWrite={canWrite}
       />
-      <StudioResources scope={scope} />
+      <BookSteps hasBook={Boolean(shelf.book)} hasDraft={Boolean(form.draft)} />
       <StudioShelfPanel
         books={shelf.books}
         book={shelf.book}
@@ -45,6 +57,21 @@ function BookStudioContent({ base, canWrite, scope }: ContentProps) {
         onSelectBook={(bookId) => void shelf.loadBook(bookId, 'book')}
         onUploadPdf={(file) => void uploadPdf(file)}
       />
+    </>
+  )
+}
+
+function BookStudioContent({ base, canWrite, scope }: ContentProps) {
+  const state = useBookStudio(base, canWrite)
+  const { shelf, form, run, selectDraft } = state
+  return (
+    <div
+      className={styles.page}
+      data-testid="book-studio-workspace"
+      data-can-write={String(canWrite)}
+      data-busy={shelf.busy ?? ''}
+    >
+      <BookShelf state={state} canWrite={canWrite} />
       {shelf.book ? (
         <>
           <StudioIdeasPanel
@@ -77,6 +104,7 @@ function BookStudioContent({ base, canWrite, scope }: ContentProps) {
           />
         </>
       ) : null}
+      <StudioResources scope={scope} />
     </div>
   )
 }

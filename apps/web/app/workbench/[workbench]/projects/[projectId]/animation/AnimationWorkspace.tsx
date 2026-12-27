@@ -2,7 +2,8 @@
 import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
 import { BundleAnimation } from './BundleAnimation.tsx'
 
-import { FormMessage } from '@optisensus/ui'
+import projectStyles from '../../../../cy-start/project.module.css'
+import { FormMessage, ResizablePanel } from '@optisensus/ui'
 import { animationBasePath, animationTemplatesBasePath } from '../../../../../../lib/animation-client.ts'
 import { previewBasePath } from '../../../../../../lib/preview-client.ts'
 import { AnimationCreatePanel } from './AnimationCreatePanel.tsx'
@@ -99,15 +100,13 @@ export function AnimationWorkspace({
   }
   return (
     <div className={styles.page} data-testid="animation-workspace" data-can-write={String(canWrite)}>
-      <BundleAnimation {...{ workspaceId, projectId, state, selection, canWrite }} />
-      <CyBundlePicker kind="cy-sound" workspaceId={workspaceId} projectId={projectId} />
       <WorkspaceMessages state={state} canWrite={canWrite} />
       {state.loading && state.recipes.length === 0 ? (
         <p className={styles.note} data-testid="animation-loading">
           正在加载动画配方、模板、素材与快照…
         </p>
       ) : null}
-      <div className={styles.topGrid}>
+      <div className={projectStyles.desk}>
         <div className={styles.stack}>
           <AnimationRecipePanel recipes={state.recipes} />
           <AnimationCreatePanel
@@ -117,15 +116,19 @@ export function AnimationWorkspace({
             onCreate={createSnapshot}
           />
         </div>
-        <AnimationSnapshotList
-          snapshots={state.snapshots}
-          selectedId={state.selectedId}
-          busy={state.busy}
-          onSelect={state.selectSnapshot}
-          onRefresh={() => void state.refresh()}
-        />
+        <ResizablePanel title="快照与渲染" side="right" defaultWidth={360}>
+          <AnimationSnapshotList
+            snapshots={state.snapshots}
+            selectedId={state.selectedId}
+            busy={state.busy}
+            onSelect={state.selectSnapshot}
+            onRefresh={() => void state.refresh()}
+          />
+        </ResizablePanel>
       </div>
       <WorkspaceDetail state={state} canWrite={canWrite} />
+      <BundleAnimation {...{ workspaceId, projectId, state, selection, canWrite }} />
+      <CyBundlePicker kind="cy-sound" workspaceId={workspaceId} projectId={projectId} />
     </div>
   )
 }

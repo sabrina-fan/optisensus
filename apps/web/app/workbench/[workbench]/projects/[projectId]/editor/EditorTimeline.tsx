@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, type DragEvent } from 'react'
+import { ResizablePanel } from '@optisensus/ui'
+import { useState, useRef, useLayoutEffect, type DragEvent } from 'react'
 import type { EditorAssetOption } from '../../../../../../lib/editor-model.ts'
 import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts'
 import type { useEditorPreview } from './use-editor-preview.ts'
@@ -73,6 +74,19 @@ function AssetStrip({ tools, insert }: { tools: TimelineTools; insert: (asset: E
   )
 }
 
+export function TimelineAssets({ tools, detail, preview }: TimelineProps) {
+  if (!tools) return null
+  const { fps, frameCount } = detail.snapshot.source
+  return (
+    <ResizablePanel title="工程素材" defaultWidth={200} minWidth={180} maxWidth={280}>
+      <AssetStrip
+        tools={tools}
+        insert={(asset) => tools.insert(asset, fps, frameCount, preview.currentFrame)}
+      />
+    </ResizablePanel>
+  )
+}
+
 function TimelineTracks({ detail, preview, tools }: TimelineProps) {
   const { fps, frameCount } = detail.snapshot.source
   const { replacements, subtitles } = tools?.draft ?? detail.snapshot
@@ -121,6 +135,13 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
   const [zoom, setZoom] = useState(1)
   const { fps, frameCount } = detail.snapshot.source
   const frame = preview.currentFrame
+  const scroll = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = scroll.current
+    if (!el) return
+    const x = (el.scrollWidth * frame) / frameCount
+    if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth) el.scrollLeft = x - el.clientWidth / 2
+  }, [frame, frameCount, zoom])
   function seek(next: number) {
     const video = preview.videoRef.current
     if (!video || !preview.metadataReady) return
@@ -152,7 +173,7 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
           ＋
         </button>
       </div>
-      <div className={styles.scroll}>
+      <div ref={scroll} className={styles.scroll}>
         <div className={styles.lanes} style={{ width: zoom * 100 + '%' }}>
           <input
             type="range"
@@ -166,7 +187,6 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
           <TimelineTracks detail={detail} preview={preview} tools={tools} />
         </div>
       </div>
-      {tools && <AssetStrip tools={tools} insert={(asset) => tools.insert(asset, fps, frameCount, frame)} />}
     </section>
   )
 }

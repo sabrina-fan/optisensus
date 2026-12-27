@@ -108,3 +108,23 @@
   color: white;
   text-indent: 6px;
 }
+.assets small {
+  color: var(--os-color-text-muted);
+}
+.assets button {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-raised);
+  color: var(--os-color-text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.assets button:hover {
+  border-color: var(--os-color-accent);
+}
+.assets button:focus-visible {
+  outline: 3px solid var(--os-color-focus);
+}

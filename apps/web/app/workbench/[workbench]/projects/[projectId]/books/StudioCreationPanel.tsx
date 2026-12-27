@@ -50,7 +50,7 @@ function CreationMessages({
         </p>
       ) : null}
       {feedback.notice ? (
-        <p className={styles.note} data-testid="creation-notice">
+        <p className={styles.note} role="status" data-testid="creation-notice">
           {feedback.notice}
         </p>
       ) : null}
@@ -135,6 +135,8 @@ export function StudioCreationPanel({ base, book, draft, canWrite, onApplyBook }
   return (
     <section
       className={styles.panel}
+      id="queue"
+      tabIndex={-1}
       data-testid="book-studio-creation-panel"
       data-busy={feedback.busy ?? ''}
       data-mode={selection.mode}

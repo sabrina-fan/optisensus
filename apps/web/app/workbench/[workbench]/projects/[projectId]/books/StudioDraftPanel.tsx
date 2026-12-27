@@ -226,7 +226,7 @@ export function StudioDraftPanel({
   onSelectDraft: (draftId: string) => void
 }) {
   return (
-    <section className={styles.panel} data-testid="book-studio-drafts-panel">
+    <section className={styles.panel} id="draft" tabIndex={-1} data-testid="book-studio-drafts-panel">
       <DraftHeader />
       {book.drafts.length === 0 ? (
         <p className={styles.note} data-testid="book-studio-no-drafts">

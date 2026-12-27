@@ -147,7 +147,7 @@ export function EditorHandoffPanel({
     await state.handoff.submit(form, { id: selected.id, versionId: selected.versionId })
   }
   return (
-    <section className={styles.panel} data-testid="editor-handoff-panel">
+    <section className={styles.panel} id="handoff" tabIndex={-1} data-testid="editor-handoff-panel">
       <HandoffPanelHead />
       {canWrite ? (
         <HandoffForm
