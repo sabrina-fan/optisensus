@@ -14,9 +14,24 @@ import {
 
 type Link = { node: string; port: string; point: Point }
 type Edit = { past: Snapshot[]; current: Snapshot; future: Snapshot[] }
+function sameViewport(a: CanvasDocument['viewport'], b: CanvasDocument['viewport']) {
+  return a.x === b.x && a.y === b.y && a.k === b.k
+}
+function travelEdit(prev: Edit, redo: boolean) {
+  const next = redo ? prev.future[0] : prev.past.at(-1)
+  if (!next) return null
+  return {
+    next,
+    edit: redo
+      ? { past: [...prev.past, prev.current], current: next, future: prev.future.slice(1) }
+      : { past: prev.past.slice(0, -1), current: next, future: [prev.current, ...prev.future] },
+  }
+}
 function useHistory(initial: Snapshot, locked: boolean) {
   const [edit, set] = useState<Edit>({ past: [], current: initial, future: [] })
   const { past, current, future } = edit
+  const latest = useRef(edit)
+  latest.current = edit
   const focus = useRef<string | undefined>(undefined)
   const surface = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -27,32 +42,36 @@ function useHistory(initial: Snapshot, locked: boolean) {
     ;(target ?? surface.current)?.focus({ preventScroll: true })
     focus.current = undefined
   }, [current])
+  function update(next: Edit) {
+    latest.current = next
+    set(next)
+  }
   function append(node: CanvasNode) {
     if (locked) return
+    const prev = latest.current
     focus.current = node.id
-    set((prev) => ({
+    update({
       past: [...prev.past.slice(-59), prev.current],
       current: { ...prev.current, nodes: [...prev.current.nodes, node], selection: [node.id] },
       future: [],
-    }))
+    })
   }
   function commit(next: Snapshot) {
-    if (locked || next === current) return
+    const prev = latest.current
+    if (locked || next === prev.current) return
     focus.current = next.selection[0] ?? 'surface'
-    set({ past: [...past.slice(-59), current], current: next, future: [] })
+    update({ past: [...prev.past.slice(-59), prev.current], current: next, future: [] })
   }
   function travel(redo = false) {
-    const next = redo ? future[0] : past.at(-1)
-    if (locked || !next) return
-    focus.current = next.selection[0] ?? 'surface'
-    set(
-      redo
-        ? { past: [...past, current], current: next, future: future.slice(1) }
-        : { past: past.slice(0, -1), current: next, future: [current, ...future] },
-    )
+    const prev = latest.current
+    const step = travelEdit(prev, redo)
+    if (locked || !step) return
+    focus.current = step.next.selection[0] ?? 'surface'
+    update(step.edit)
   }
   function select(selection: string[]) {
-    set((prev) => ({ ...prev, current: { ...prev.current, selection } }))
+    const prev = latest.current
+    update({ ...prev, current: { ...prev.current, selection } })
   }
   return {
     surface,
@@ -86,7 +105,7 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
   const dirty =
     current.nodes !== doc.nodes ||
     current.edges !== doc.edges ||
-    view !== doc.viewport ||
+    !sameViewport(view, doc.viewport) ||
     background !== doc.backgroundMode
   function add(type: Kind, point?: Point, metadata: CanvasNode['metadata'] = {}, title?: string) {
     const node = createNode(type, point ?? freePoint(current.nodes, view, size(), type))
@@ -149,7 +168,7 @@ function useLinks({ commit, current }: ReturnType<typeof useHistory>, locked: bo
   }, [locked])
   function join(target: string, port?: string, node?: CanvasNode) {
     const source = node ? pending?.source : link
-    if (!source || locked) return
+    if (!source || locked) return false
     setLink(null)
     offer(null)
     const nodes = node ? [...current.nodes, node] : current.nodes
@@ -157,8 +176,10 @@ function useLinks({ commit, current }: ReturnType<typeof useHistory>, locked: bo
       const edge = connect({ nodes, edges: current.edges }, source.node, target, source.port, port)
       commit({ nodes, edges: [...current.edges, edge], selection: [target] })
       report('已连接')
+      return true
     } catch (e) {
       report(String(e))
+      return false
     }
   }
   function createLinked(type: Kind) {

@@ -6,7 +6,13 @@ import { movement, type Point } from './board-model.ts'
 import type { Board } from './use-board.ts'
 
 type SurfaceEvent = PointerEvent<HTMLDivElement>
-type Drag = { origin: Point; pointer: number; update: (delta: Point, finish: boolean) => void }
+type Drag = {
+  origin: Point
+  pointer: number
+  update: (delta: Point, finish: boolean) => void
+  revert?: () => void
+}
+type LinkGesture = { pointer: number; x: number; y: number; moved: boolean }
 function local(element: HTMLElement, e: { clientX: number; clientY: number }) {
   const rect = element.getBoundingClientRect()
   return { x: e.clientX - rect.left, y: e.clientY - rect.top }
@@ -74,23 +80,35 @@ function pickNode(b: Board, node: string, extend: boolean) {
 }
 
 type Preview = { nodes: CanvasNode[]; guides: AlignmentGuides }
+type GestureView = {
+  drag: { current: Drag | null }
+  link: { current: LinkGesture | null }
+  show: (value: Preview | null) => void
+  showBox: (value: Box | null) => void
+  wiring: boolean
+  stopWiring: () => void
+  setMenu: (value: (Point & { node?: string }) | null) => void
+}
 export function useGestures(b: Board) {
   useWheel(b)
   const drag = useRef<Drag | null>(null)
+  const linkGesture = useRef<LinkGesture | null>(null)
   const space = useRef(false)
   const [wiring, setWiring] = useState(false)
   const [pan, setPan] = useState(false)
   const [box, showBox] = useState<Box | null>(null)
   const [preview, show] = useState<Preview | null>(null)
   const [menu, setMenu] = useState<(Point & { node?: string }) | null>(null)
-  const cancel = () => {
-    drag.current = null
-    setWiring(false)
-    show(null)
-    showBox(null)
-    b.setLink(null)
-    setMenu(null)
+  const view: GestureView = {
+    drag,
+    link: linkGesture,
+    show,
+    showBox,
+    wiring,
+    stopWiring: () => setWiring(false),
+    setMenu,
   }
+  const cancel = () => cancelGesture(b, view)
   function mode(link: boolean, panMode: boolean) {
     cancel()
     setPan(panMode)
@@ -112,27 +130,63 @@ export function useGestures(b: Board) {
     menu,
     setMenu,
     cancel,
-    down: (e: SurfaceEvent) => {
-      if (wiring && e.button === 0 && nodeLink(e, b, () => setWiring(false))) return
-      down(e)
-    },
-    move: (e: SurfaceEvent) => movePointer(e, drag.current, b),
-    up: (e: SurfaceEvent) => {
-      if (
-        !wiring ||
-        drag.current ||
-        (e.target instanceof Element && e.target.closest('[data-output],[data-input]'))
-      )
-        finishPointer(e, drag.current, b)
-      drag.current = null
-      show(null)
-      showBox(null)
-    },
+    down: (e: SurfaceEvent) => beginGesture(b, view, down, e),
+    move: (e: SurfaceEvent) => moveGesture(view, b, e),
+    up: (e: SurfaceEvent) => endGesture(view, b, e),
     key: (e: KeyboardEvent) => keyAction(e, b, space, cancel),
     release: () => {
       space.current = false
     },
   }
+}
+
+function cancelGesture(b: Board, view: GestureView) {
+  const active = view.drag.current
+  view.drag.current = null
+  view.link.current = null
+  active?.revert?.()
+  view.stopWiring()
+  view.show(null)
+  view.showBox(null)
+  b.setLink(null)
+  view.setMenu(null)
+}
+function beginGesture(b: Board, view: GestureView, down: (e: SurfaceEvent) => void, e: SurfaceEvent) {
+  if (e.button === 0 && e.target instanceof Element && e.target.closest('[data-output]'))
+    view.link.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+  if (view.wiring && e.button === 0 && nodeLink(e, b, view.stopWiring)) return
+  down(e)
+}
+function moveGesture(view: GestureView, b: Board, e: SurfaceEvent) {
+  const gesture = view.link.current
+  if (
+    gesture &&
+    gesture.pointer === e.pointerId &&
+    Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 3
+  )
+    gesture.moved = true
+  movePointer(e, view.drag.current, b)
+}
+function endGesture(view: GestureView, b: Board, e: SurfaceEvent) {
+  const gesture = view.link.current
+  view.link.current = null
+  const hit = document.elementFromPoint(e.clientX, e.clientY)
+  if (gesture?.moved && gesture.pointer === e.pointerId && hit?.closest('[data-output]')) {
+    view.drag.current = null
+    view.show(null)
+    view.showBox(null)
+    b.setLink(null)
+    return
+  }
+  if (
+    !view.wiring ||
+    view.drag.current ||
+    (e.target instanceof Element && e.target.closest('[data-output],[data-input]'))
+  )
+    finishPointer(e, view.drag.current, b, view.stopWiring)
+  view.drag.current = null
+  view.show(null)
+  view.showBox(null)
 }
 
 function movePointer(e: SurfaceEvent, drag: Drag | null, b: Board) {
@@ -142,8 +196,8 @@ function movePointer(e: SurfaceEvent, drag: Drag | null, b: Board) {
   const delta = { x: point.x - drag.origin.x, y: point.y - drag.origin.y }
   if (Math.hypot(delta.x, delta.y) > 3) drag.update(delta, false)
 }
-function finishPointer(e: SurfaceEvent, drag: Drag | null, b: Board) {
-  endLink(e, b)
+function finishPointer(e: SurfaceEvent, drag: Drag | null, b: Board, connected?: () => void) {
+  endLink(e, b, connected)
   if (!drag || drag.pointer !== e.pointerId) return
   const point = local(e.currentTarget, e)
   const delta = { x: point.x - drag.origin.x, y: point.y - drag.origin.y }
@@ -183,21 +237,31 @@ function pointerStart(
     if (e.button === 2 || drag.current) return
     const origin = local(e.currentTarget, e)
     const node = e.target.closest<HTMLElement>('[data-node]')?.dataset.node
-    const update = panning(e.button)
-      ? (delta: Point) => b.setView(panViewport(b.view, delta))
-      : node
-        ? nodeDrag(node, e.shiftKey)
-        : marquee(origin)
-    if (!node && !panning(e.button)) b.select([])
+    const previous = b.current.selection
+    let update: Drag['update']
+    let revert: (() => void) | undefined
+    if (panning(e.button)) {
+      const start = b.view
+      update = (delta: Point) => b.setView(panViewport(start, delta))
+      revert = () => b.setView(start)
+    } else if (node) {
+      update = nodeDrag(node, e.shiftKey)
+      revert = () => b.select(previous)
+    } else {
+      update = marquee(origin)
+      revert = () => b.select(previous)
+      b.select([])
+    }
     cancel()
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { origin, pointer: e.pointerId, update }
+    drag.current = { origin, pointer: e.pointerId, update, revert }
   }
 }
 
 function dropOnPort(port: DOMStringMap, b: Board, link: NonNullable<Board['link']>) {
   if (port.input && port.owner) return b.join(port.owner, port.input)
   if (port.owner !== link.node || port.output !== link.port) b.setLink(null)
+  return false
 }
 function dropOnElement(hit: Element, b: Board, link: NonNullable<Board['link']>) {
   const port = hit.closest<HTMLElement>('[data-input],[data-output]')
@@ -205,12 +269,16 @@ function dropOnElement(hit: Element, b: Board, link: NonNullable<Board['link']>)
   const node = hit.closest<HTMLElement>('[data-node]')?.dataset.node
   if (node) return b.join(node)
   b.setLink(null)
+  return false
 }
-function endLink(e: SurfaceEvent, b: Board) {
+function endLink(e: SurfaceEvent, b: Board, connected?: () => void) {
   if (!b.link || b.locked || !(e.target instanceof Element) || !e.target.closest('[data-output]')) return
   const hit = document.elementFromPoint(e.clientX, e.clientY)
   if (!hit || !e.currentTarget.contains(hit)) return b.setLink(null)
-  if (hit !== e.currentTarget) return dropOnElement(hit, b, b.link)
+  if (hit !== e.currentTarget) {
+    if (dropOnElement(hit, b, b.link)) connected?.()
+    return
+  }
   b.setLink(null)
   const point = screenToWorld(b.view, local(e.currentTarget, e))
   b.offer({ source: { ...b.link, point }, anchor: { x: e.clientX, y: e.clientY } })
@@ -237,8 +305,7 @@ function nodeLink(e: SurfaceEvent, b: Board, done: () => void) {
   const port = node.ports.find((p) => p.direction === (b.link ? 'input' : 'output'))
   if (!port) b.report('节点缺少可用端口')
   else if (b.link) {
-    b.join(node.id)
-    done()
+    if (b.join(node.id, port.id)) done()
   } else {
     b.select([node.id])
     b.setLink({ node: node.id, port: port.id, point: screenToWorld(b.view, local(e.currentTarget, e)) })
