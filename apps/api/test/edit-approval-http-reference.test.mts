@@ -1,3 +1,4 @@
+import { deferred } from './support/worker-platform-proxy.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
@@ -64,6 +65,7 @@ async function createReferenceEditScenario(
   label: string,
   seed: number,
   output?: { width: number; height: number; fps: number; frames: number },
+  model = 'vendor-l-style-proposal-v1',
 ): Promise<{
   scenario: ReferenceScenario
   analysis: AnalysisView
@@ -71,7 +73,7 @@ async function createReferenceEditScenario(
   edit: EditApprovalView
 }> {
   const scenario = await createReferenceScenario(env, ctx, label, seed)
-  seedStyleProfile(env, scenario.group, 'style-default', 'vendor-l-style-proposal-v1')
+  seedStyleProfile(env, scenario.group, 'style-default', model)
   const analysis = await createAnalysis(ctx, scenario, {
     asset: scenario.asset,
     startSeconds: 0.5,
@@ -239,15 +241,8 @@ test('参考模式换三套跳过已查看关键帧组合', async () => {
 import { configureMedia } from './support/edit-revision-auto-frames.mts'
 import { revReq } from './support/edit-revision-http-flow.mts'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
-import { openingIdFor } from './support/permissions-http-flow.mts'
-test('CY-LAYOUT-FRAME 参考模式共用一个动画输出，三次取帧不同且拒绝过期手选', async () => {
-  const { scenario, edit } = await createReferenceEditScenario('frames', 14, {
-    width: 160,
-    height: 90,
-    fps: 2,
-    frames: 20,
-  })
-  const { group, project } = scenario
+import { openingIdFor, revokeEntitlement } from './support/permissions-http-flow.mts'
+async function fundFrames(group: ReferenceScenario['group']) {
   await configureTestModelBudget(env.base, group.account, {
     workspaceId: group.workspaceId,
     entitlementId: openingIdFor(group.namespace),
@@ -256,11 +251,23 @@ test('CY-LAYOUT-FRAME 参考模式共用一个动画输出，三次取帧不同�
     model: 'frame-model-studio',
     taskKind: 'clip_frame',
   })
+}
+
+test('CY-LAYOUT-FRAME 参考模式共用一个动画输出，三次取帧不同且拒绝过期手选', async () => {
+  const { scenario, edit } = await createReferenceEditScenario('frames', 14, {
+    width: 160,
+    height: 90,
+    fps: 2,
+    frames: 20,
+  })
+  const { group, project } = scenario
+  await fundFrames(group)
   const request = (slot: string, more = {}) =>
     revReq(ctx, { group, project }, edit.editId, '/layout-preview', {
       method: 'POST',
       body: { expectedFlowVersion: 1, slot, ...more },
     })
+  const before = env.modelsSimulator!.requests.length
   const first = await request('A')
   assert.equal(first.status, 200, first.text.slice(0, 180))
   const { renderId, outputVersionId } = first.body as { renderId: string; outputVersionId: string }
@@ -270,6 +277,12 @@ test('CY-LAYOUT-FRAME 参考模式共用一个动画输出，三次取帧不同�
     assert.deepEqual((await request(slot)).body, first.body)
     const view = await request(slot, { renderId })
     assert.equal(view.status, 200, view.text.slice(0, 200))
+    const repeat = await request(slot, { renderId })
+    assert.equal(repeat.status, 200)
+    assert.deepEqual(
+      (repeat.body as { layoutPreview: unknown }).layoutPreview,
+      (view.body as { layoutPreview: unknown }).layoutPreview,
+    )
     digests.add((view.body as { layoutPreview: { sha256: string } }).layoutPreview.sha256)
   }
   assert.equal(digests.size, 3)
@@ -283,4 +296,66 @@ test('CY-LAYOUT-FRAME 参考模式共用一个动画输出，三次取帧不同�
   assert.equal((await request('A', { renderId })).status, 409)
   assert.equal((await request('A', { setFrame: 1 })).status, 409)
   assert.equal(points.length, 3)
+  assert.equal(env.modelsSimulator!.requests.length, before)
+  const summary = await ctx.client.request(
+    '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/cy/usage/summary',
+    { cookie: group.account.cookie },
+  )
+  const { reservations } = summary.body as import('./support/usage-http-harness.mts').SummaryView
+  const charges = reservations.filter((r) => r.model === 'frame-model-studio')
+  assert.equal(new Set(charges.map((r) => r.taskId)).size, 3)
+  assert.equal(charges.length, 6)
+  for (const unit of ['compute_ms', 'provider_fee_micros'])
+    assert.equal(charges.filter((r) => r.unit === unit).length, 3)
+})
+
+test('CY-LAYOUT-FRAME 使用同轮模型指定帧，换帧后丢弃迟到结果并拒绝撤权写入', async () => {
+  const { scenario, edit, proposal } = await createReferenceEditScenario(
+    'lateframe',
+    16,
+    { width: 160, height: 90, fps: 2, frames: 20 },
+    'vendor-l-style-proposal-frame-v1',
+  )
+  const { group, project } = scenario
+  assert.equal(proposal.content.frame, 7)
+  const target = { group, project }
+  const read = async () => {
+    const result = await editRequest(ctx, target, '/' + edit.editId)
+    return (result.body as { edit: { displayFrames: { slot: string; frame: number; reason: string }[] } })
+      .edit.displayFrames
+  }
+  const specified = (await read()).find((c) => c.reason === '方案指定')!
+  assert.equal(specified.frame, 7)
+  await fundFrames(group)
+  const request = (expectedFlowVersion: number, more = {}) =>
+    revReq(ctx, target, edit.editId, '/layout-preview', {
+      method: 'POST',
+      body: { expectedFlowVersion, slot: specified.slot, ...more },
+    })
+  const first = await request(1)
+  const { renderId, outputVersionId } = first.body as { renderId: string; outputVersionId: string }
+  const held = deferred()
+  const resume = deferred()
+  const points = configureMedia(env.simulator!, outputVersionId, 'render', 10000, () => {
+    held.resolve()
+    return resume.promise
+  })
+  const late = request(1, { renderId })
+  try {
+    await Promise.race([held.promise, late.then((r) => assert.fail(r.text))])
+    assert.equal((await request(1, { setFrame: 6 })).status, 200)
+  } finally {
+    resume.resolve()
+  }
+  assert.equal((await late).status, 409)
+  assert.deepEqual(points, [3500])
+  assert.equal((await read()).find((c) => c.reason === '手选')?.frame, 6)
+  assert.equal((await request(2, { setFrame: null })).status, 200)
+  assert.deepEqual(
+    (await read()).find((c) => c.reason === '方案指定'),
+    specified,
+  )
+  await revokeEntitlement(ctx, group.account.cookie, group.workspaceId, 'cy')
+  assert.equal((await request(3, { setFrame: 6 })).status, 403)
+  assert.equal((await request(3)).status, 403)
 })

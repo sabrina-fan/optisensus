@@ -274,6 +274,7 @@ export class ReferenceHttpService {
           profileKey: null,
           parameters: {},
           layoutKey: input.layoutKey,
+          frame: input.frame,
         })
       }
       const option = layoutOptionOf(input.layoutKey)
@@ -282,7 +283,10 @@ export class ReferenceHttpService {
         scope: refScope,
         userId: scope.userId,
         requestKey,
-        content: defaultLayoutContent(option),
+        content: {
+          ...defaultLayoutContent(option),
+          ...(input.frame === undefined ? {} : { frame: input.frame }),
+        },
       })
       const stored = await store.createProposal(record)
       await recordProposalAudit(this.context, {

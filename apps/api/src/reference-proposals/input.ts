@@ -4,6 +4,7 @@ import type { LayoutKey } from './types.ts'
 
 const KEY_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u
 const CONTENT_KEYS = [
+  'frame',
   'title',
   'summary',
   'layoutKey',
@@ -98,21 +99,31 @@ export function parseProposalBody(body: unknown): ProposalInput | undefined {
   }
 }
 
+function validOptionalFrame(value: Record<string, unknown>) {
+  return (
+    !Object.hasOwn(value, 'frame') ||
+    (typeof value.frame === 'number' && Number.isSafeInteger(value.frame) && value.frame >= 0)
+  )
+}
+
 export type LayoutProposalInput = {
+  frame?: number
   layoutKey: LayoutKey
   requestKey?: string
 }
 
 export function parseLayoutBody(body: unknown): LayoutProposalInput | undefined {
-  const source = body === undefined || body === null ? {} : body
+  const source = body ?? {}
   if (!isRecord(source)) return undefined
-  if (!presentKeys(source, ['layoutKey', 'requestKey'])) return undefined
+  if (!presentKeys(source, ['layoutKey', 'requestKey', 'frame']) || !validOptionalFrame(source))
+    return undefined
   const layoutKey = source.layoutKey === undefined ? LAYOUT_KEYS[0]! : source.layoutKey
   if (!LAYOUT_KEYS.includes(layoutKey as LayoutKey)) return undefined
   if (!optionalKeyValid(source, 'requestKey')) return undefined
   const requestKey = optionalKeyOf(source, 'requestKey')
   return {
     layoutKey: layoutKey as LayoutKey,
+    ...(typeof source.frame === 'number' ? { frame: source.frame } : {}),
     ...(requestKey === undefined ? {} : { requestKey }),
   }
 }
@@ -128,7 +139,7 @@ function validRevision(value: unknown): value is number {
 
 function validChanges(value: unknown): value is Record<string, unknown> {
   if (!isRecord(value)) return false
-  return Object.keys(value).length > 0 && presentKeys(value, CONTENT_KEYS)
+  return Object.keys(value).length > 0 && presentKeys(value, CONTENT_KEYS) && validOptionalFrame(value)
 }
 
 export function parseEditBody(body: unknown): EditInput | undefined {

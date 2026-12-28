@@ -114,8 +114,9 @@ function invalidStructuredText(format: Record<string, unknown>): string {
   return JSON.stringify(['not-object'])
 }
 
-function styleProposalText(): string {
+function styleProposalText(modelId: string): string {
   return JSON.stringify({
+    ...(modelId.includes('style-proposal-frame') ? { frame: 7 } : {}),
     title: '参考片节奏提案',
     summary: '合成模型依据关键帧总结的节奏、配色与排版建议。',
     layoutKey: 'stage-dark',
@@ -140,7 +141,7 @@ function structuredText(
   if (patch !== undefined) return patch
   if (modelId.includes('structured-badjson')) return 'not-json'
   if (modelId.includes('structured-invalid')) return invalidStructuredText(format)
-  if (modelId.includes('style-proposal')) return styleProposalText()
+  if (modelId.includes('style-proposal')) return styleProposalText(modelId)
   if (modelId.includes('structured-json')) {
     return JSON.stringify({ summary: '合成摘要', tags: ['合成'] })
   }

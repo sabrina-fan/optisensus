@@ -232,7 +232,10 @@ function parseProposalContent(value: unknown): ReferenceProposalContent | undefi
   const motionNotes = strList(value.motionNotes)
   const citations = parseArray(value.citations, parseCitation)
   if (!strings || !palette || !motionNotes || !citations) return undefined
-  return { ...strings, palette, motionNotes, citations }
+  const { frame } = value
+  if (frame === undefined) return { ...strings, palette, motionNotes, citations }
+  if (typeof frame !== 'number' || !Number.isSafeInteger(frame) || frame < 0) return undefined
+  return { ...strings, palette, motionNotes, citations, frame }
 }
 
 function parseHistoryEntry(value: unknown): ReferenceProposalHistoryEntry | undefined {

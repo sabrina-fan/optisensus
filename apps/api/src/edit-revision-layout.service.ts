@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { EditRevisionLayoutRenderService } from './edit-revision-layout-render.service.js'
 import { artifactFromRender } from './edit-approval/artifacts.js'
 import { digestOf } from './edit-approval/digest.js'
-import type { EditApprovalFlowRecord } from './edit-approval/types.js'
+import type { EditApprovalFlowRecord, EditTimeline } from './edit-approval/types.js'
 import {
   editApprovalScopeOf,
   type EditApprovalHttpScope,
@@ -21,6 +21,9 @@ type Context = { scope: EditApprovalHttpScope; route: EditApprovalRoute; flow: E
 
 function stale(): never {
   throw new EditRevisionError('EDIT_REVISION_STALE', '排版预览已失效，请重新选择方案')
+}
+function sameFrameClock(render: EditTimeline, edit: EditTimeline) {
+  return render.fps === edit.fps && render.frames === edit.frames
 }
 function layoutOf({ scope, flow }: Context, slot: string) {
   displayChoice(flow, slot)
@@ -65,6 +68,7 @@ export class EditRevisionLayoutService {
     ).findSnapshot(key, current.animationSnapshotId)
     if (
       !snapshot ||
+      !sameFrameClock(snapshot.snapshot.timeline, current.state.timeline) ||
       snapshot.snapshotDigest !== flow.animationSnapshotDigest ||
       snapshot.snapshotDigest !== current.state.binding.animationSnapshotDigest
     )

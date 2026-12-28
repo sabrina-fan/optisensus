@@ -51,13 +51,17 @@ export function proposalReplayConflicts(
     analysisId: string | null
     profileKey: string | null
     parameters: Record<string, unknown>
+    frame?: number | undefined
     layoutKey?: string
   },
 ): boolean {
   if (existing.kind !== expected.kind || existing.analysisId !== expected.analysisId) return true
   if (existing.profileKey !== expected.profileKey) return true
   if (expected.kind === 'layouts') {
-    return existing.originalContent.layoutKey !== expected.layoutKey
+    return (
+      existing.originalContent.layoutKey !== expected.layoutKey ||
+      existing.originalContent.frame !== expected.frame
+    )
   }
   return !sameParameters(invocationParametersOf(existing), expected.parameters)
 }
