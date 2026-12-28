@@ -1,5 +1,5 @@
 import type { AccessStore } from './access-store.js'
-import { budgetAccountWriter } from './usage-target.js'
+import { budgetAccountWriter, usageAdminWriter } from './usage-target.js'
 import { reservationCny } from './budget-cny.js'
 import { deriveWrite, sameDerivation, type CanvasDeriveInput } from './task-store-derive-input.js'
 import { randomUUID } from 'node:crypto'
@@ -366,6 +366,7 @@ type OpenAccess = () => Promise<AccessStore>
 function connectTaskStore(client: ConnectedBusinessClient, openAccess?: OpenAccess): TaskStore {
   const ops = txOps(client)
   const worker = taskWorkerStoreOperations(client)
+  const writeUsage = usageAdminWriter(client, openAccess)
   const writeBudget = budgetAccountWriter(client, openAccess)
   return {
     createCanvasDerive: async (input) => createOrGetTask(client, deriveWrite(input)),
@@ -390,10 +391,10 @@ function connectTaskStore(client: ConnectedBusinessClient, openAccess?: OpenAcce
     ...taskCallBudgetMethods(client),
     settleTaskBudget: (taskId, input) => settleBudgetTransaction(client, taskId, input),
     setBudgetAccount: writeBudget,
-    createPricingRule: (input) => createPricingRule(client, input),
+    createPricingRule: (input) => createPricingRule(writeUsage, input),
     findPricingRule: (scope, taskKind, operation, model) =>
       findActivePricingRule(client, scope, taskKind, operation, model),
-    reverseReservation: (input) => reverseReservation(client, input),
+    reverseReservation: (input) => reverseReservation(writeUsage, input),
     budgetSummary: (filter) => budgetSummary(client, filter),
     ...jmBudgetMethods(client),
     ...worker,

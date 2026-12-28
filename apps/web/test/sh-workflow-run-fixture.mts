@@ -99,6 +99,7 @@ export async function fund(ctx: Context, target: Target, limitAmount: number) {
 export async function price(ctx: Context, target: Target) {
   for (const taskKind of target.workbench === 'cy' ? ['clip_frame', 'clip_sample'] : ['node_frame']) {
     const body = {
+      entitlementId: target.entitlementId,
       taskKind,
       operation: 'media.frame',
       model,

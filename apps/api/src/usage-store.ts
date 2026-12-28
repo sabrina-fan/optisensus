@@ -1,6 +1,6 @@
 import { FEE_UNIT } from './budget-cny.js'
 import { randomUUID } from 'node:crypto'
-import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
 import {
   toAccount,
   toLedgerEntry,
@@ -24,15 +24,24 @@ type LedgerScope = {
   readonly workbench: string
 }
 
-export type SetBudgetAccountInput = LedgerScope & {
+export type UsageWriteScope = LedgerScope & {
+  readonly actorUserId?: string
+  readonly entitlementId?: string
+}
+
+export type UsageAdminWrite = <T>(
+  input: UsageWriteScope,
+  lock: (tx: BusinessTransaction) => Promise<unknown>,
+  write: (tx: BusinessTransaction) => Promise<T>,
+) => Promise<T>
+
+export type SetBudgetAccountInput = UsageWriteScope & {
   readonly userId: string
   readonly model: string
   readonly unit: UsageUnit
   readonly feeCurrency?: 'CNY' | null
   readonly limitAmount: number
   readonly createOnly?: true
-  readonly actorUserId?: string
-  readonly entitlementId?: string
   readonly now: Date
 }
 
@@ -44,7 +53,7 @@ export type PricingRuleTermInput = {
   readonly multiplierDenominator: number
 }
 
-export type CreatePricingRuleInput = LedgerScope & {
+export type CreatePricingRuleInput = UsageWriteScope & {
   readonly taskKind: string
   readonly operation: string
   readonly model: string
@@ -52,7 +61,7 @@ export type CreatePricingRuleInput = LedgerScope & {
   readonly now: Date
 }
 
-export type ReverseReservationInput = LedgerScope & {
+export type ReverseReservationInput = UsageWriteScope & {
   readonly reservationId: string
   readonly amount: number
   readonly requireCny?: boolean
@@ -130,51 +139,54 @@ export async function setBudgetAccount(
 }
 
 export async function createPricingRule(
-  client: ConnectedBusinessClient,
+  run: UsageAdminWrite,
   input: CreatePricingRuleInput,
 ): Promise<PricingRuleRecord> {
-  return client.$transaction(async (tx) => {
-    // 版本号在同一操作下跨模型唯一，生效状态则按模型分别维护。
-    const versionScope = {
-      workspaceId: input.workspaceId,
-      ownerNamespace: input.ownerNamespace,
-      workbench: input.workbench,
-      taskKind: input.taskKind,
-      operation: input.operation,
-    }
-    const lockKey = 'pricing:' + JSON.stringify(versionScope)
-    await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${lockKey})::bigint)::text)`
-    const latest = await tx.pricingRule.findFirst({ where: versionScope, orderBy: { version: 'desc' } })
-    const key = { ...versionScope, model: input.model }
-    await tx.pricingRule.updateMany({ where: { ...key, active: true }, data: { active: false } })
-    const ruleId = `prul_${randomUUID()}`
-    const ruleRow = await tx.pricingRule.create({
-      data: {
-        id: ruleId,
-        ...key,
-        version: (latest === null ? 0 : Number(latest.version)) + 1,
-        active: true,
-        createdAt: input.now,
-      },
-    })
-    const termRows = []
-    for (const term of [...input.terms].sort((left, right) => left.unit.localeCompare(right.unit))) {
-      termRows.push(
-        await tx.pricingRuleTerm.create({
-          data: {
-            id: `prtm_${randomUUID()}`,
-            ruleId,
-            unit: term.unit,
-            feeCurrency: term.feeCurrency ?? null,
-            estimateAmount: BigInt(term.estimateAmount),
-            multiplierNumerator: BigInt(term.multiplierNumerator),
-            multiplierDenominator: BigInt(term.multiplierDenominator),
-          },
-        }),
-      )
-    }
-    return toPricingRule(ruleRow, termRows.map(toPricingRuleTerm))
-  })
+  // 版本号在同一操作下跨模型唯一，生效状态则按模型分别维护。
+  const versionScope = {
+    workspaceId: input.workspaceId,
+    ownerNamespace: input.ownerNamespace,
+    workbench: input.workbench,
+    taskKind: input.taskKind,
+    operation: input.operation,
+  }
+  const lockKey = 'pricing:' + JSON.stringify(versionScope)
+  return run(
+    input,
+    (tx) => tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${lockKey})::bigint)::text)`,
+    async (tx) => {
+      const latest = await tx.pricingRule.findFirst({ where: versionScope, orderBy: { version: 'desc' } })
+      const key = { ...versionScope, model: input.model }
+      await tx.pricingRule.updateMany({ where: { ...key, active: true }, data: { active: false } })
+      const ruleId = `prul_${randomUUID()}`
+      const ruleRow = await tx.pricingRule.create({
+        data: {
+          id: ruleId,
+          ...key,
+          version: (latest === null ? 0 : Number(latest.version)) + 1,
+          active: true,
+          createdAt: input.now,
+        },
+      })
+      const termRows = []
+      for (const term of [...input.terms].sort((left, right) => left.unit.localeCompare(right.unit))) {
+        termRows.push(
+          await tx.pricingRuleTerm.create({
+            data: {
+              id: `prtm_${randomUUID()}`,
+              ruleId,
+              unit: term.unit,
+              feeCurrency: term.feeCurrency ?? null,
+              estimateAmount: BigInt(term.estimateAmount),
+              multiplierNumerator: BigInt(term.multiplierNumerator),
+              multiplierDenominator: BigInt(term.multiplierDenominator),
+            },
+          }),
+        )
+      }
+      return toPricingRule(ruleRow, termRows.map(toPricingRuleTerm))
+    },
+  )
 }
 
 function sameReversal(
@@ -255,13 +267,6 @@ async function applyReversal(
   return { kind: 'reversed', reservation: toReservation(fresh), entry: toLedgerEntry(entryRow) }
 }
 
-async function reverseOnce(
-  client: ConnectedBusinessClient,
-  input: ReverseReservationInput,
-): Promise<ReverseReservationResult> {
-  return client.$transaction((tx) => reverseReservationInTransaction(tx, input))
-}
-
 export async function reverseReservationInTransaction(
   client: BusinessModels,
   input: ReverseReservationInput,
@@ -284,12 +289,26 @@ export async function reverseReservationInTransaction(
 }
 
 export async function reverseReservation(
-  client: ConnectedBusinessClient,
+  run: UsageAdminWrite,
   input: ReverseReservationInput,
 ): Promise<ReverseReservationResult> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      return await reverseOnce(client, input)
+      return await run(
+        input,
+        // 同一开通内先锁住预留，版本由实际冲正递增。
+        (tx) =>
+          tx.budgetReservation.updateMany({
+            where: {
+              id: input.reservationId,
+              workspaceId: input.workspaceId,
+              ownerNamespace: input.ownerNamespace,
+              workbench: input.workbench,
+            },
+            data: { version: { increment: 0 } },
+          }),
+        (tx) => reverseReservationInTransaction(tx, input),
+      )
     } catch (error) {
       if (!uniqueViolation(error) || attempt === 2) throw error
     }

@@ -58,6 +58,7 @@ async function lostOrder(t: TestContext) {
   assert.equal(limit.status, 200, limit.text)
   const price = async (estimateAmount: number) => {
     const result = await usage('pricing-rules', 'POST', {
+      entitlementId: openingIdFor(namespace),
       taskKind: 'model_invocation',
       operation: 'vision.ocr',
       model,

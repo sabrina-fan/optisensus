@@ -62,6 +62,7 @@ async function configure(harness: BookStudioApiHarness, group: SyntheticGroup, y
     amount: Record<string, unknown>,
   ) {
     return api('/pricing-rules', 'POST', {
+      entitlementId: openingIdFor(group.namespace),
       model: name,
       taskKind,
       operation,

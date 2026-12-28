@@ -158,6 +158,7 @@ async function configureBudget(apiBase: string, account: SessionAccount, workspa
     method: 'POST',
     cookie: account.cookie,
     body: {
+      entitlementId,
       taskKind: 'clip_frame',
       model: FRAME_MODEL,
       terms: [

@@ -108,6 +108,7 @@ export async function createRule(
   const response = await budgetApi(sc, '/pricing-rules', {
     method: 'POST',
     body: {
+      entitlementId: openingIdFor(sc.group.namespace),
       taskKind,
       operation,
       model,

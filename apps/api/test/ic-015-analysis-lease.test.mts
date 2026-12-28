@@ -275,6 +275,7 @@ async function setBudget(f: Fixture, operation: 'vision.ocr' | 'speech.analysis'
   })
   assert.equal(account.status, 200, account.text)
   const rule = await usage('pricing-rules', 'POST', {
+    entitlementId: openingIdFor(f.namespace),
     taskKind: speech ? 'speech' : 'model_invocation',
     operation,
     model,

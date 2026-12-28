@@ -67,6 +67,7 @@ export async function configureTestModelBudget(
     method: 'POST',
     cookie: account.cookie,
     body: {
+      entitlementId,
       taskKind,
       operation,
       model,

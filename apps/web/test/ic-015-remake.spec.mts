@@ -1,3 +1,4 @@
+import { budgetEntitlementId } from './support/model-budget-web-api.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
@@ -304,6 +305,7 @@ test.beforeAll(async () => {
   workspaceId = await createWorkspace(services.apiBase, email, 'IC-015 复刻空间')
   await grantEntitlement(services.apiBase, account.cookie, workspaceId, 'ic')
   const base = `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/usage`
+  const entitlementId = await budgetEntitlementId(services.apiBase, account.cookie, workspaceId, 'ic')
   const model = 'frame-model-v1'
   const terms = [
     { unit: 'provider_fee_micros', estimateAmount: 300 },
@@ -313,7 +315,7 @@ test.beforeAll(async () => {
     const budget = await permissionApiRequest(services.apiBase, `${base}/budgets`, {
       method: 'PUT',
       cookie: account.cookie,
-      body: { userId: account.userId, model, unit, limitAmount: 1_000_000 },
+      body: { entitlementId, userId: account.userId, model, unit, limitAmount: 1_000_000 },
     })
     expect(budget.status).toBe(200)
   }
@@ -321,6 +323,7 @@ test.beforeAll(async () => {
     method: 'POST',
     cookie: account.cookie,
     body: {
+      entitlementId,
       taskKind: 'remake_frame',
       operation: 'media.frame',
       model,

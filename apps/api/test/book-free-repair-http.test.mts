@@ -61,6 +61,7 @@ async function budget(group: Group, limit: number) {
       method: 'POST',
       cookie,
       body: {
+        entitlementId: openingIdFor(group.namespace),
         taskKind,
         operation,
         model: name,

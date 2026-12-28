@@ -1,3 +1,4 @@
+import { openingIdFor } from './permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import type { FlowContext } from './identity-http-fixtures.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
@@ -294,6 +295,7 @@ export async function createFreePricingRule(
       method: 'POST',
       cookie: group.account.cookie,
       body: {
+        entitlementId: openingIdFor(group.namespace),
         taskKind: 'book_free',
         operation: 'book.free',
         model,

@@ -154,6 +154,7 @@ async function assertRoleDeniedWrites(
     assertRoleForbidden(await usageAs(member.cookie, sc, 'PUT', '/budgets', body(member.userId)))
     assertRoleForbidden(
       await usageAs(member.cookie, sc, 'POST', '/pricing-rules', {
+        entitlementId: openingIdFor(sc.group.namespace),
         taskKind: 'forbidden_rule',
         model,
         terms: [{ unit: FEE, estimateAmount: 999, multiplierNumerator: 1, multiplierDenominator: 1 }],
@@ -161,6 +162,7 @@ async function assertRoleDeniedWrites(
     )
     assertRoleForbidden(
       await usageAs(member.cookie, sc, 'POST', '/reversals', {
+        entitlementId: openingIdFor(sc.group.namespace),
         reservationId: setup.fee.id,
         amount: 100,
         reason: `forbidden_${member.label}`,
@@ -213,6 +215,7 @@ async function assertOwnerWrites(
   assert.equal((ownerBudget.account as { userId: string }).userId, member.userId)
   bodyOf(
     await h.usage(sc, 'POST', '/pricing-rules', {
+      entitlementId: openingIdFor(sc.group.namespace),
       taskKind: 'audited_rule',
       model,
       terms: [{ unit: FEE, estimateAmount: 123, multiplierNumerator: 1, multiplierDenominator: 1 }],
@@ -221,6 +224,7 @@ async function assertOwnerWrites(
   )
   const reversed = bodyOf(
     await h.usage(sc, 'POST', '/reversals', {
+      entitlementId: openingIdFor(sc.group.namespace),
       reservationId: setup.fee.id,
       amount: 200,
       reason: 'owner_adjustment',
@@ -320,6 +324,7 @@ test('BASE-007 成员不能通过伪造身份跨工作区写入预算或冲正',
     `跨工作区响应异常: ${response.text}`,
   )
   const crossReversal = await usageAs(outsider.cookie, sc, 'POST', '/reversals', {
+    entitlementId: openingIdFor(sc.group.namespace),
     reservationId: setup.fee.id,
     amount: 50,
     reason: 'cross_workspace',

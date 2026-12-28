@@ -121,7 +121,12 @@ async function createRule(
   model: string,
   terms: readonly Record<string, unknown>[],
 ): Promise<Record<string, unknown>> {
-  const response = await h.usage(sc, 'POST', '/pricing-rules', { taskKind, model, terms })
+  const response = await h.usage(sc, 'POST', '/pricing-rules', {
+    entitlementId: openingIdFor(sc.group.namespace),
+    taskKind,
+    model,
+    terms,
+  })
   return bodyOf(response, 201).rule as Record<string, unknown>
 }
 

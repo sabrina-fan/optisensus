@@ -132,6 +132,7 @@ async function publish(
     { unit: compute, estimateAmount: time, ...rate },
   ]
   const r = await request(base(scope) + 'pricing-rules', {
+    entitlementId: scope.entitlementId,
     model,
     taskKind: change.task,
     operation: 'media.frame',

@@ -388,6 +388,7 @@ test('CY-011 选题预算缺价目、缺账户和余额不足均在发单前拒�
     method: 'POST',
     cookie,
     body: {
+      entitlementId,
       taskKind: 'model_invocation',
       operation: 'book.ideas',
       model,
