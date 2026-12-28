@@ -342,3 +342,21 @@ for (const scenario of ['整组与单人', '随机结果', '近上限'] as const
     })
   })
 }
+
+for (const count of [6, 120]) {
+  test('IC-DIR/05 缺模时 ' + count + ' 人阵列自动保存并隔离单人修改', async ({ page }) => {
+    const { checkCrowdAutosave } = await import('./support/ic-dir-crowd.mts')
+    let attempts = 0
+    await page.route(
+      (url) => url.pathname === '/api/ic/director/actor',
+      async (route) => {
+        attempts++
+        await route.fulfill({ status: 503 })
+      },
+    )
+    await openObjects(page, async () => {
+      await checkCrowdAutosave(page, count)
+      expect(attempts).toBe(2)
+    })
+  })
+}
