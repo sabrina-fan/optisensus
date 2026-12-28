@@ -1,3 +1,4 @@
+import { budgetTotals } from '../usage-totals.js'
 import { assertJmVideo, assertVideoRows, supportsJmVideo } from './model-video.ts'
 import { snakeMoney } from './money-views.js'
 import type { BudgetAccountRecord } from '../budget-records.js'
@@ -27,14 +28,7 @@ type JmBudgetAccountView = {
   updatedAt: string
 }
 
-export type JmBudgetView = {
-  totals: {
-    limitAmount: number
-    reservedAmount: number
-    settledAmount: number
-    reversedAmount: number
-    availableAmount: number
-  }
+export type JmBudgetView = ReturnType<typeof budgetTotals> & {
   accounts: JmBudgetAccountView[]
 }
 
@@ -103,23 +97,7 @@ function budgetAccountView(account: BudgetAccountRecord): JmBudgetAccountView {
 }
 
 function budgetView(accounts: readonly BudgetAccountRecord[]): JmBudgetView {
-  const views = accounts.map(budgetAccountView)
-  const totals = {
-    limitAmount: 0,
-    reservedAmount: 0,
-    settledAmount: 0,
-    reversedAmount: 0,
-    availableAmount: 0,
-  }
-  for (const account of views) {
-    totals.limitAmount += account.limitAmount
-    totals.reservedAmount += account.reservedAmount
-    totals.settledAmount += account.settledAmount
-    totals.reversedAmount += account.reversedAmount
-    totals.availableAmount += account.availableAmount
-  }
-  const confirmed = accounts.length > 0 && accounts.every((account) => account.feeCurrency === 'CNY')
-  return { totals: confirmed ? { ...totals, ...snakeMoney(totals, accountFields) } : totals, accounts: views }
+  return { ...budgetTotals(accounts, true), accounts: accounts.map(budgetAccountView) }
 }
 
 export async function listJmModels(
