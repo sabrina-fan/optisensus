@@ -11,6 +11,50 @@ import {
 } from './support/jm-005-http-flow.mts'
 import { seedBaseProfiles, setBudget, taskCreateBody } from './support/jm-http-narration-fixtures.mts'
 
+test('JM-001 新建默认 600 积分，显式调整和重开不换算平台微元', async (t) => {
+  const harness = await startJmConcurrencyHarness('JM-001 积分规划')
+  t.after(() => harness.env.stop())
+  const simulator = harness.simulator()
+  const base = await segmentationBase(harness.context(), simulator, 'creditplan')
+  const core = { kind: 'narration', name: '合成口播', script: '河面平静。', budget: 137 }
+  const task = taskOf(await createSegTask(base, core), 201)
+  assert.equal(task.credit_budget, 600)
+  assert.equal(task.budget, 137)
+  assert.equal(task.spent, 0)
+  for (const credit_budget of [0, -1, 0.5, '600', null, Number.MAX_SAFE_INTEGER + 1]) {
+    assertJmError(await createSegTask(base, { ...core, credit_budget }), base.group, 400, 'INVALID_JM_INPUT')
+  }
+  const explicit = taskOf(await createSegTask(base, { ...core, credit_budget: 19 }), 201)
+  assert.equal(explicit.credit_budget, 19)
+  const form = { name: core.name, script: core.script, budget: core.budget, speed: 6.3, scene: '' }
+  const saved = taskOf(
+    await updateTaskOf(base, explicit.id, {
+      ...form,
+      expectedVersion: explicit.version,
+      credit_budget: 731,
+    }),
+    200,
+  )
+  assert.equal(saved.credit_budget, 731)
+  assert.equal(saved.budget, 137)
+  const prior = { ...form, expectedVersion: saved.version, budget: 150 }
+  assertJmError(
+    await updateTaskOf(base, saved.id, { ...prior, credit_budget: 0 }),
+    base.group,
+    400,
+    'INVALID_JM_INPUT',
+  )
+  taskOf(await updateTaskOf(base, saved.id, prior), 200)
+  const reread = taskOf(await getTaskOf(base, saved.id), 200)
+  assert.equal(reread.credit_budget, 731)
+  assert.equal(reread.budget, 150)
+  assert.equal(reread.spent, 0)
+  assert.deepEqual(
+    simulator.operations.filter((r) => r.kind === 'submit'),
+    [],
+  )
+})
+
 test('JM-001 新口播仅在缺省语速时采用 6.3，尊重显式规划，预算与编辑仍须明确', async (t) => {
   const harness = await startJmConcurrencyHarness('JM-001 建项缺省')
   t.after(() => harness.env.stop())

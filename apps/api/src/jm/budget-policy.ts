@@ -15,18 +15,25 @@ function validReason(raw: unknown): raw is string {
   return typeof raw === 'string' && raw.trim().length > 0 && raw.length <= 256
 }
 
-export type TaskBudgetUpdateInput = { expectedVersion: number; budget: number }
+export type TaskBudgetUpdateInput = { expectedVersion: number; budget: number; creditBudget?: number }
 
 export function parseTaskBudgetBody(body: unknown): JmParsed<TaskBudgetUpdateInput> {
   const record = recordOf(body)
   if (!record) return failure()
-  const shape = checkAllowed(record, ['expectedVersion', 'budget'])
+  const shape = checkAllowed(record, ['expectedVersion', 'budget', 'credit_budget'])
   if (!shape.ok) return failure(shape.tampered)
   if (!validVersion(record.expectedVersion)) return failure()
   if (!validInteger(record.budget, 1)) {
     return failure(false, 'JM_BUDGET_INVALID', '任务预算必须为大于 0 的整数')
   }
-  return { ok: true, value: { expectedVersion: record.expectedVersion, budget: record.budget } }
+  const value: TaskBudgetUpdateInput = { expectedVersion: record.expectedVersion, budget: record.budget }
+  if (record.credit_budget !== undefined) {
+    if (!validInteger(record.credit_budget, 1)) {
+      return failure(false, 'JM_BUDGET_INVALID', '积分上限必须为大于 0 的整数')
+    }
+    value.creditBudget = record.credit_budget
+  }
+  return { ok: true, value }
 }
 
 export type ReserveBudgetBodyInput = {

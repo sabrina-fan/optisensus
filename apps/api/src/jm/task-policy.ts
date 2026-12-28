@@ -101,6 +101,17 @@ function parseModelSelection(record: Record<string, unknown>): JmParsed<ModelSel
   return { ok: true, value: { modelProfileKey: key.value, modelParameters: parameters } }
 }
 
+function validLimits(record: Record<string, unknown>): boolean {
+  return (
+    validPositiveInteger(record.budget) &&
+    (record.credit_budget === undefined || validPositiveInteger(record.credit_budget))
+  )
+}
+
+function creditBudgetInput(record: Record<string, unknown>): { creditBudget?: number } {
+  return typeof record.credit_budget === 'number' ? { creditBudget: record.credit_budget } : {}
+}
+
 function creationDefaults(record: Record<string, unknown>): Record<string, unknown> {
   if (record.kind !== 'narration' || Object.hasOwn(record, 'speed')) return record
   return { ...record, speed: 6.3 }
@@ -113,7 +124,7 @@ function validTaskBodyBasics(record: Record<string, unknown>): boolean {
     validScript(record.script) &&
     (record.scene === undefined || validScene(record.scene)) &&
     validSpeed(record.speed) &&
-    validPositiveInteger(record.budget) &&
+    validLimits(record) &&
     (record.spent === undefined || validSpent(record.spent))
   )
 }
@@ -125,6 +136,7 @@ export type CreateTaskInput = {
   scene: string
   speed: number
   budget: number
+  creditBudget?: number
   spent: number
   segments: JmSegment[]
   durationSource?: JmDurationSource
@@ -175,6 +187,7 @@ const createTaskKeys = [
   'scene',
   'speed',
   'budget',
+  'credit_budget',
   'segments',
   'spent',
   'duration_source',
@@ -214,6 +227,7 @@ export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
       scene: record.scene === undefined ? '' : (record.scene as string),
       speed: record.speed as number,
       budget: record.budget as number,
+      ...creditBudgetInput(record),
       spent: record.spent === undefined ? 0 : (record.spent as number),
       segments: segments.value,
       ...timing.value,
@@ -231,6 +245,7 @@ export type UpdateTaskInput = {
   scene: string
   speed: number
   budget: number
+  creditBudget?: number
   expectedVersion: number
   durationSource?: JmDurationSource
   expectedSeconds?: number | null
@@ -249,6 +264,7 @@ const updateTaskKeys = [
   'scene',
   'speed',
   'budget',
+  'credit_budget',
   'expectedVersion',
   'duration_source',
   'expected_seconds',
@@ -291,7 +307,7 @@ function validUpdateTaskBasics(record: Record<string, unknown>): boolean {
     validScript(record.script) &&
     (record.scene === undefined || validScene(record.scene)) &&
     validSpeed(record.speed) &&
-    validPositiveInteger(record.budget) &&
+    validLimits(record) &&
     validPositiveInteger(record.expectedVersion)
   )
 }
@@ -320,6 +336,7 @@ function updateTaskValue(
     scene: record.scene === undefined ? '' : (record.scene as string),
     speed: record.speed as number,
     budget: record.budget as number,
+    ...creditBudgetInput(record),
     expectedVersion: record.expectedVersion as number,
     ...parsed.timing,
     ...parsed.style,

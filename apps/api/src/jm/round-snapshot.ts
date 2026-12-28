@@ -76,6 +76,7 @@ export function buildRoundSnapshot(input: RoundSnapshotInput): JmJsonObject {
     shooting_mode: task.shootingMode,
     wardrobe: task.wardrobe,
     budget: task.budget,
+    credit_budget: task.creditBudget ?? null,
     spent: task.spent,
     authorized: roundAuthorizedOf(task),
     library_name: task.libraryName,

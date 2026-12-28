@@ -35,6 +35,60 @@ after(async () => harness?.env.stop())
 
 // 模拟旧任务保留在 spent 中、没有对应平台预留的同轮支出。它只影响任务上限，不能新造平台扣款。
 const carried = 100
+
+test('JM-009 原版有效积分样本按分段时长估算，平台预留重放不产生双份占用', async () => {
+  const base = await budgetTestBase(harness.context(), harness.simulator(), 'credits')
+  await seedJmPricingRules(base, { rate720: 2, rate480: 1 })
+  const task = await createBudgetTask(base, { credit_budget: 701, budget: 350 })
+  const read = async () => budgetOf(await getBudget(base, task.id))
+  const quote = await read()
+  assert.equal(quote.rows.length, 2)
+  const rows = quote.rows.map(({ index, duration }) => {
+    const estimated = duration * (index === 1 ? 20 : 9)
+    return { index, estimated, remaining: estimated }
+  })
+  const total = rows.reduce((sum, row) => sum + row.remaining, 0)
+  assert.deepEqual(quote.credit_plan, {
+    limit: 701,
+    committed: 0,
+    remaining_estimate: total,
+    shortfall: Math.max(0, total - 701),
+    rows,
+  })
+  assert.equal(quote.task_budget, 350)
+  const idempotencyKey = 'test-credit-hold'
+  for (let attempt = 0; attempt < 2; attempt++) {
+    budgetOf(await reserveBudget(base, task.id, { segmentIndex: 1, idempotencyKey }))
+  }
+  const held = await read()
+  assert.equal(held.credit_plan?.committed, rows[0]!.estimated)
+  assert.equal(held.credit_plan?.remaining_estimate, rows[1]!.estimated)
+  assert.equal(held.credit_plan?.rows[0]?.remaining, 0)
+  assert.equal(held.reserved_total, quote.rows[0]!.duration * 2)
+  const current = taskOf(await getTask(base.ctx, base.group, base.project.id, task.id), 200)
+  const change = { expectedVersion: current.version, budget: 350 }
+  assertJmError(
+    await putTaskBudget(base, task.id, { ...change, credit_budget: 1 }),
+    base.group,
+    422,
+    'JM_BUDGET_INVALID',
+  )
+  const adjusted = budgetOf(
+    await putTaskBudget(base, task.id, { ...change, credit_budget: rows[0]!.estimated }),
+  )
+  assert.equal(adjusted.credit_plan?.shortfall, rows[1]!.estimated)
+  assert.equal(adjusted.reserved_total, held.reserved_total)
+  budgetOf(
+    await releaseBudget(base, task.id, idempotencyKey, {
+      reason: 'cancelled_before_submit',
+      kind: 'cancelled',
+    }),
+  )
+  const released = await read()
+  assert.equal(released.credit_plan?.committed, 0)
+  assert.equal(released.credit_plan?.remaining_estimate, total)
+  assert.equal(released.reserved_total, 0)
+})
 async function legacyTask(slug: string, budget: number, spent = carried) {
   const base = await budgetTestBase(harness.context(), harness.simulator(), slug)
   await seedJmPricingRules(base, { rate720: 20, rate480: 1 })

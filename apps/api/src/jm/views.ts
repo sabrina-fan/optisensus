@@ -63,6 +63,7 @@ export type JmTaskView = {
   scene: string
   speed: number
   budget: number
+  credit_budget: number | null
   spent: number
   segments: JmTaskRecord['segments']
   duration_source: JmTaskRecord['durationSource']
@@ -98,6 +99,7 @@ export type JmTaskSummaryView = {
   sceneLength: number
   speed: number
   budget: number
+  credit_budget: number | null
   spent: number
   version: number
   libraryId: string | null
@@ -273,6 +275,7 @@ export function taskView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]
     scene: task.scene,
     speed: task.speed,
     budget: task.budget,
+    credit_budget: task.creditBudget ?? null,
     spent: task.spent,
     segments: task.segments,
     duration_source: task.durationSource,
@@ -314,6 +317,7 @@ export function taskSummaryView(task: JmTaskRecord, media: readonly JmTaskMediaR
     sceneLength: task.scene.length,
     speed: task.speed,
     budget: task.budget,
+    credit_budget: task.creditBudget ?? null,
     spent: task.spent,
     version: task.version,
     libraryId: task.libraryId,

@@ -324,6 +324,7 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     scene: text(row, 'scene'),
     speed: numberValue(row, 'speed'),
     budget: numberValue(row, 'budget'),
+    creditBudget: optionalNumber(row, 'creditBudget'),
     spent: numberValue(row, 'spent'),
     segments: storedSegments(row.segments),
     durationSource: storedDurationSource(row),

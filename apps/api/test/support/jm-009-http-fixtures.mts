@@ -65,6 +65,13 @@ export type BudgetRequestView = {
 }
 
 export type BudgetView = {
+  credit_plan?: {
+    limit: number
+    committed: number | null
+    remaining_estimate: number | null
+    shortfall: number | null
+    rows: { index: number; estimated: number | null; remaining: number | null }[]
+  } | null
   unit: 'provider_fee_micros'
   pricing_status: 'configured' | 'partial' | 'unverified'
   estimated_remaining: number | null

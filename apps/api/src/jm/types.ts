@@ -199,6 +199,7 @@ export type JmTaskRecord = {
   scene: string
   speed: number
   budget: number
+  creditBudget?: number | null
   spent: number
   segments: JmSegment[]
   durationSource: JmDurationSource

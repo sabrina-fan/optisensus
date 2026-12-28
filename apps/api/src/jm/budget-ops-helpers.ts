@@ -1,3 +1,4 @@
+import { creditPlan } from './credit-plan.ts'
 import { assertVideoPlan } from './model-video.ts'
 import type { JmGenerationRecord } from './generation-types.ts'
 import type { ModelCapabilityView } from '../mp-005-views.ts'
@@ -172,7 +173,7 @@ export async function loadBudgetDetail(
     account,
     ledgerTotals: ledgerTotalsOf(ledgerEntries),
   })
-  return budgetDetailView(estimate, task.budgetRequests, ledgerEntries)
+  return budgetDetailView(estimate, task.budgetRequests, ledgerEntries, creditPlan(task, estimate.rows))
 }
 
 export function requireRequest(task: JmTaskRecord, requestId: string): JmBudgetRequestRecord {

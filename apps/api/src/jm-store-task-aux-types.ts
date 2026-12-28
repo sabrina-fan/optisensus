@@ -49,5 +49,5 @@ export type JmUpdateTailFrameStoreInput = {
 
 export type JmTaskBudgetTx = {
   readTask(): Promise<JmTaskRecord | null>
-  updateTaskBudget(input: { budget: number; now: Date }): Promise<JmTaskRecord>
+  updateTaskBudget(input: { budget: number; creditBudget?: number; now: Date }): Promise<JmTaskRecord>
 }

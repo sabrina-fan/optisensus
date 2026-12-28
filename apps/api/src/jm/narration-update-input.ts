@@ -1,3 +1,4 @@
+import { checkCreditLimit } from './credit-plan.ts'
 import { JmError } from './errors.js'
 import { referencesLocked } from './reference-policy.js'
 import { JM_LOCKED_MESSAGE } from './segmentation.ops.js'
@@ -112,6 +113,7 @@ export async function updatedTaskInput(
     throw new JmError('JM_TASK_LOCKED', JM_LOCKED_MESSAGE)
   }
   const base = { deps, context, task, input }
+  checkCreditLimit(task, input.creditBudget)
   const timing = wholeTaskTiming(task, input)
   const style = styleOfUpdate(task, input)
   const tour = await updatedTour(base, timing, style)
@@ -134,6 +136,7 @@ export async function updatedTaskInput(
     scene: input.scene,
     speed: input.speed,
     budget: input.budget,
+    ...(input.creditBudget === undefined ? {} : { creditBudget: input.creditBudget }),
     ...updatedTaskStyle(input),
     ...selection,
     ...tourPatch(tour),

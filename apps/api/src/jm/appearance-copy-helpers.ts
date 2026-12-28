@@ -331,6 +331,7 @@ export function appearanceCopyTaskInput(input: TaskCopyFields): JmCreateAppearan
     scene: style.scene,
     speed: task.speed,
     budget: task.budget,
+    creditBudget: task.creditBudget ?? null,
     spent: 0,
     segments: input.copySegments,
     durationSource: task.durationSource,

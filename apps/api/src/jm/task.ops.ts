@@ -53,6 +53,7 @@ export type CreateTaskOpInput = {
   scene: string
   speed: number
   budget: number
+  creditBudget?: number
   spent: number
   segments: JmSegment[]
   durationSource?: JmDurationSource
@@ -78,6 +79,7 @@ export type UpdateTaskOpInput = {
   scene: string
   speed: number
   budget: number
+  creditBudget?: number
   segments?: JmSegment[]
   durationSource?: JmDurationSource
   expectedSeconds?: number | null
@@ -178,6 +180,7 @@ export async function createTaskRecord(
     scene: input.scene,
     speed: input.speed,
     budget: input.budget,
+    creditBudget: input.creditBudget ?? 600,
     spent: input.spent,
     segments: initialSegments(input, id),
     ...taskTimingDefaults(input),
@@ -269,6 +272,7 @@ export async function updateTaskRecord(
       scene: input.scene,
       speed: input.speed,
       budget: input.budget,
+      ...(input.creditBudget === undefined ? {} : { creditBudget: input.creditBudget }),
       ...timingUpdatePatch(input),
       ...promptUpdatePatch(input),
       ...tourUpdatePatch(input),
