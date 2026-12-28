@@ -27,6 +27,7 @@ export type BudgetedCallInput = {
 }
 
 export type BudgetedCallHandle = {
+  readonly video?: import('./video-order-types.js').VideoOrder
   readonly attemptId?: string
   readonly taskId: string
   readonly scope: TaskScope

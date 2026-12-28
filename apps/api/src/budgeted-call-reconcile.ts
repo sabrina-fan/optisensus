@@ -144,6 +144,7 @@ export function matchesModelReceipt(row: BudgetReservationRecord, invocation: Mo
 
 export async function pendingReplay(store: TaskStore, input: BudgetedCallInput) {
   const taskId = callTaskIdOf(input)
+  if (await store.videoOrders?.byKey(input, modelKeyOf(input), taskId)) unverifiedModelRequest()
   const rows = await store.listScopedReservations(taskId, input.scope)
   await requireModelProof(store, rows, taskId, input.scope)
   if (
@@ -182,15 +183,14 @@ export async function recoverReceipt(
   ) => Promise<BudgetedReconcileOutcome>,
 ) {
   const taskId = callTaskIdOf({ ...call, taskKind: 'model_invocation' })
-  const reservations = await store.listScopedReservations(taskId, call.scope)
-  call.requireOriginal?.(reservations)
-  if (
-    !reservations.length &&
-    (await store.otherModelOwner(call.scope.ownerNamespace, modelKeyOf(call), taskId))
-  ) {
-    accessFail('LEDGER_IDEMPOTENCY_CONFLICT', '原键已绑定其他调用', 409, 'invocation_mismatch')
+  const video = await store.videoOrders?.byKey(call, modelKeyOf(call), taskId)
+  if (video) {
+    call.requireOriginal?.(video.reservations)
+    const receipt = await lookup()
+    await reconcile(video, receipt)
+    return receipt
   }
-  await requireModelProof(store, reservations, taskId, call.scope)
+  const reservations = await recoveryRows(store, taskId, call)
   let invocation: ModelInvocationView
   try {
     invocation = await lookup()
@@ -270,4 +270,17 @@ export function reconcileStream(
     events,
     abort: () => stream.abort(),
   }
+}
+
+async function recoveryRows(store: TaskStore, taskId: string, call: Parameters<typeof recoverReceipt>[1]) {
+  const reservations = await store.listScopedReservations(taskId, call.scope)
+  call.requireOriginal?.(reservations)
+  if (
+    !reservations.length &&
+    (await store.otherModelOwner(call.scope.ownerNamespace, modelKeyOf(call), taskId))
+  ) {
+    accessFail('LEDGER_IDEMPOTENCY_CONFLICT', '原键已绑定其他调用', 409, 'invocation_mismatch')
+  }
+  await requireModelProof(store, reservations, taskId, call.scope)
+  return reservations
 }

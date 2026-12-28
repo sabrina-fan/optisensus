@@ -1,3 +1,4 @@
+import type { VideoOrder } from './video-order-types.js'
 import { confirmedRule, reservationBase, type ReserveInput } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
@@ -163,6 +164,10 @@ export async function reserveBudget(
   }
   if (!(await hasBudgetAccounts(client, scope))) return []
   const rule = await confirmedRule(client, input)
+  return reserveRule(client, input, rule)
+}
+
+export async function reserveRule(client: BusinessModels, input: ReserveInput, rule: PricingRuleRecord) {
   const reservations: BudgetReservationRecord[] = []
   const terms = await reservationAccounts(client, input, rule)
   // 先写本单记录，最后按计价单位顺序短暂锁住共享账户。任何一个单位不足都会回滚整个事务。
@@ -222,7 +227,7 @@ export function releaseEntry(reservation: BudgetReservationRecord, reason: strin
   }
 }
 
-async function releaseBudget(
+export async function releaseBudget(
   client: BusinessModels,
   reservations: readonly BudgetReservationRecord[],
   reason: string,
@@ -238,7 +243,7 @@ async function releaseBudget(
   return released
 }
 
-async function settleStep(
+export async function settleStep(
   client: BusinessModels,
   taskId: string,
   step: SettlementStep,
@@ -381,4 +386,28 @@ export function lockedBudget<T>(
     await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
     return write(tx)
   })
+}
+
+export async function settleVideoHold(
+  tx: BusinessTransaction,
+  row: BudgetReservationRecord,
+  order: VideoOrder,
+  now: Date,
+) {
+  const { gross, usageId, providerRequestId } = order
+  const changed = await tx.budgetReservation.updateMany({
+    where: { id: row.id, accountId: order.accountId, version: row.version, status: row.status },
+    data: {
+      status: 'settled',
+      settledAmount: BigInt(gross!),
+      measuredQuantity: BigInt(gross!),
+      reversedAmount: BigInt(order.refunded),
+      usageId,
+      executionId: providerRequestId,
+      settledAt: row.settledAt ?? now,
+      updatedAt: now,
+      version: { increment: 1 },
+    },
+  })
+  if (!changed.count) throw new TaskError('BUDGET_CONFLICT', '视频预留已变更')
 }

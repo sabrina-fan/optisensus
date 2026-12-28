@@ -1,0 +1,40 @@
+import type { TaskScope } from './task-records.js'
+import type { PriceSource } from './model-cost.js'
+
+export type VideoOwner = { scope: TaskScope; userId: string }
+export type VideoIntent = VideoOwner & {
+  kind: 'video'
+  operation: string
+  idempotencyKey: string
+  taskId: string
+  keyDigest: string
+  requestDigest: string
+  inputDigest: string
+  profileKey: string
+  model: string
+  configVersion: number
+}
+export type VideoPrice = VideoIntent & {
+  provider: string
+  priceVersion: string
+  source: PriceSource | null
+  estimate: number | null
+}
+export type VideoProof = VideoPrice & {
+  accountId: string
+  entitlementId: string
+  pricingRuleId: string
+}
+export type VideoOrder = VideoProof & {
+  attemptId: string
+  state: 'submitting' | 'accepted' | 'confirmed' | 'rejected'
+  review: string | null
+  reservationId: string | null
+  invocationId?: string
+  credentialAlias?: string
+  providerRequestId?: string
+  usageId?: string
+  gross: number | null
+  refunded: number
+  balanceBefore?: number
+}

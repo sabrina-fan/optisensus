@@ -1,3 +1,8 @@
+import type { BusinessTransaction } from '@optisensus/database'
+import type { VideoOwner, VideoOrder, VideoPrice } from './video-order-types.js'
+import { accessFail } from './access-policy.js'
+import { FEE_UNIT } from './budget-cny.js'
+import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { BudgetWorkspace } from './budget-policy.js'
 import type { BusinessModels } from '@optisensus/database'
@@ -259,7 +264,7 @@ export async function unboundAttempts(client: BusinessModels, rows: readonly Bud
   if (!isAttemptList(pending) || rows.some(hasReceipt)) return
   if (!rows.every((row) => isDeepStrictEqual(row.metadata?.pendingSubmissions, pending))) return
   const review = await client.ledgerEntry.findFirst({
-    where: { taskId: rows[0]!.taskId, kind: 'review' },
+    where: { taskId: rows[0]!.taskId, kind: 'review', id: { not: 'video:' + rows[0]!.taskId } },
     select: { id: true },
   })
   return review ? undefined : pending
@@ -277,4 +282,109 @@ function hasReceipt(row: BudgetReservationRecord) {
 
 function isAttemptList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((id) => typeof id === 'string')
+}
+
+export async function videoOpening(tx: BusinessTransaction, { scope, userId }: VideoOwner) {
+  const { workspaceId, ownerNamespace, workbench, projectId } = scope
+  const [row] = await tx.$queryRaw<
+    { column1: string | null }[]
+  >`VALUES (business.video_opening(${workspaceId},${ownerNamespace},${workbench},${projectId},${userId}))`
+  if (!row?.column1) accessFail('ROLE_FORBIDDEN', '视频项目不可用', 403, 'video_forbidden')
+  return row.column1
+}
+
+export async function videoAccount(tx: BusinessTransaction, price: VideoPrice) {
+  const { workspaceId, ownerNamespace, workbench } = price.scope
+  const { model, userId } = price
+  const [row] = await tx.$queryRaw<
+    { column1: string | null }[]
+  >`VALUES (business.lock_video_account(${workspaceId},${ownerNamespace},${workbench},${userId},${model}))`
+  if (!row?.column1) throw new TaskError('BUDGET_ACCOUNT_MISSING', '人民币预算账户未配置')
+  const account = await tx.budgetAccount.findUnique({ where: { id: row.column1 } })
+  if (!account) throw new TaskError('BUDGET_ACCOUNT_MISSING', '预算账户不存在')
+  return toAccount(account)
+}
+
+export async function videoByKey(tx: BusinessTransaction, namespace: string, key: string) {
+  const [row] = await tx.$queryRaw<
+    { column1: VideoOrder | null }[]
+  >`VALUES (business.video_by_key(${namespace},${key}))`
+  return row?.column1
+}
+
+export async function videoByInvocation(tx: BusinessTransaction, namespace: string, id: string) {
+  const [row] = await tx.$queryRaw<
+    { column1: VideoOrder | null }[]
+  >`VALUES (business.video_by_invocation(${namespace},${id}))`
+  return row?.column1
+}
+
+export async function writeVideoOrder(tx: BusinessTransaction, order: VideoOrder, create = false) {
+  const { taskId, accountId, userId, model, reservationId, scope } = order
+  const id = 'video:' + taskId
+  if (create)
+    await tx.ledgerEntry.create({
+      data: {
+        ...scope,
+        id,
+        taskId,
+        accountId,
+        userId,
+        model,
+        reservationId,
+        unit: 'provider_fee_micros',
+        feeCurrency: 'CNY',
+        kind: 'review',
+        reason: 'video_order',
+        idempotencyKey: id,
+      },
+    })
+  const [row] = await tx.$queryRaw<
+    { column1: boolean | null }[]
+  >`VALUES (business.save_video(${id},${taskId},${accountId},${JSON.stringify(order)}::jsonb))`
+  if (!row?.column1) throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '视频原单不存在')
+}
+
+export async function recordVideoDeltas(
+  tx: BusinessTransaction,
+  order: VideoOrder,
+  first: boolean,
+  refund: number,
+  now: Date,
+) {
+  const { reservationId, scope, userId, model, accountId, taskId, gross, refunded, estimate } = order
+  if (gross === null) throw new TaskError('BUDGET_CONFLICT', '缺少视频实扣')
+  const base = {
+    ...scope,
+    userId,
+    model,
+    accountId,
+    taskId,
+    reservationId,
+    unit: FEE_UNIT,
+    feeCurrency: 'CNY',
+    reason: 'project_confirmed_video',
+    createdAt: now,
+  }
+  if (first)
+    await tx.ledgerEntry.create({
+      data: {
+        ...base,
+        id: 'bldg_' + randomUUID(),
+        kind: 'settle',
+        reservedDelta: -BigInt(estimate ?? 0),
+        settledDelta: BigInt(gross),
+        idempotencyKey: 'video:charge:' + taskId,
+      },
+    })
+  if (refund)
+    await tx.ledgerEntry.create({
+      data: {
+        ...base,
+        id: 'bldg_' + randomUUID(),
+        kind: 'reversal',
+        reversedDelta: BigInt(refund),
+        idempotencyKey: 'video:refund:' + taskId + ':' + refunded,
+      },
+    })
 }

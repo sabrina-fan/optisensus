@@ -21,7 +21,8 @@ import {
   listReservationsByReference,
   markBudgetReview,
 } from './budget-reservation-refs.ts'
-import { hasRuleAccounts, requirePayableRule } from './budget-access.js'
+import { videoOrderStore } from './video-order-store.js'
+import { videoByKey, hasRuleAccounts, requirePayableRule } from './budget-access.js'
 import type { BudgetMode, BudgetWorkspace } from './budget-policy.js'
 import type { BudgetReservationRecord, PricingRuleRecord } from './budget-records.ts'
 import { confirmedRule } from './task-budget-call-policy.js'
@@ -36,6 +37,7 @@ type ReferenceInput = {
 }
 
 export type TaskCallBudgetStore = {
+  videoOrders: ReturnType<typeof videoOrderStore>
   otherModelOwner(namespace: string, key: string, taskId: string): Promise<boolean>
   bindModelRequest(taskId: string, scope: ReservationScope, input: ModelBinding): Promise<boolean>
   quoteBudgetMode(scope: BudgetWorkspace, userId: string, rule: PricingRuleRecord | null): Promise<BudgetMode>
@@ -104,7 +106,10 @@ async function reserveCallBudget(
     const key = input.modelKeyDigest
     if (key) {
       await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${'model:' + key})::bigint)::text)`
-      if (await otherModelOwner(tx, input.scope.ownerNamespace, key, input.taskId))
+      if (
+        (await videoByKey(tx, input.scope.ownerNamespace, key)) ||
+        (await otherModelOwner(tx, input.scope.ownerNamespace, key, input.taskId))
+      )
         throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '原键已绑定其他调用')
     }
     const reservations = await reserveBudget(tx, { ...input, model })
@@ -132,6 +137,7 @@ async function reserveCallBudget(
 
 export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCallBudgetStore {
   return {
+    videoOrders: videoOrderStore(client),
     otherModelOwner: (namespace, key, taskId) => otherModelOwner(client, namespace, key, taskId),
     bindModelRequest: (taskId, scope, input) =>
       lockedBudget(client, taskId, (tx) => bindModelRequest(tx, taskId, scope, input)),

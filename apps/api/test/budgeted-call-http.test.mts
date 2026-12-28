@@ -1,3 +1,4 @@
+import { videoScenario, cny } from './support/video-order-loopback.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -174,4 +175,156 @@ test('同步成功按真实 usageId 结算一次，重放不重复扣费', async
   assert.equal(replayed.reservations.length, 2)
   assert.equal(replayed.ledgerEntries.map((entry) => entry.id).join(','), ledgerIds)
   assert.equal(account(replayed, COMPUTE, SYNC_MODEL).settledAmount, 17)
+})
+
+test('IC 无价原单签名锁价，无预留迟扣与累计退款跨重启幂等', async (t) => {
+  const f = await videoScenario('ic')
+  t.after(() => f.close())
+  const { body, orders, sc, bill, state } = f
+  await f.configure()
+  const quote = await orders.preview(body)
+  assert.equal(quote.available, 10000000)
+  assert.equal(quote.estimate, null)
+  assert.equal(quote.overrunRisk, true)
+  const receipt = await orders.submit(body, quote.confirmation)
+  assert.equal((await orders.find(body))?.invocationId, receipt.invocation.invocationId)
+  assert.equal((await summary(sc)).reservations.length, 0)
+  assert.equal((await orders.find(body))?.gross, null)
+  await f.restart()
+  const refresh = () => orders.recover(body.purpose, body.idempotencyKey)
+  bill.chargedCny = cny(12)
+  await Promise.all([refresh(), refresh()])
+  assert.equal((await orders.find(body))?.gross, 12000000)
+  assert.deepEqual(Reflect.get(account(await summary(sc), FEE), 'availableAmountCny'), cny(-2))
+  assert.equal(
+    state.requests.filter((r) => r.method === 'POST' && r.path === '/v1/models/invocations').length,
+    1,
+  )
+  await assert.rejects(orders.preview({ ...body, idempotencyKey: 'new-key' }), { code: 'BUDGET_EXCEEDED' })
+  for (const n of [1, 1, 3, 1, 3]) {
+    bill.refundedCny = cny(n)
+    await refresh()
+  }
+  const view = await summary(sc)
+  assert.equal(view.ledgerEntries.filter((e) => e.kind === 'settle').length, 1)
+  assert.equal(view.ledgerEntries.filter((e) => e.kind === 'reversal').length, 2)
+  assert.equal((await orders.find(body))?.refunded, 3000000)
+  assert.equal(state.invocations.size, 1)
+  assert.equal((await orders.preview({ ...body, idempotencyKey: 'new-key' })).available, 1000000)
+})
+
+test('CY 视频预算按动态报价确认，明确零价、管理员价和渠道价分列', async (t) => {
+  const f = await videoScenario('cy')
+  t.after(() => f.close())
+  const { orders, body, price, sc, bill } = f
+  await assert.rejects(orders.preview(body), { code: 'BUDGET_ACCOUNT_MISSING' })
+  await f.configure()
+  await assert.rejects(orders.preview({ ...body, priceSource: 'unknown' }), { code: 'INVALID_INPUT' })
+  await assert.rejects(
+    orders.preview({ ...body, expectedModel: { ...body.expectedModel, configVersion: 2 } }),
+    { code: 'MODEL_CONFIG_CHANGED' },
+  )
+  const unknown = await orders.preview(body)
+  await assert.rejects(orders.submit({ ...body, resolution: '480p' }, unknown.confirmation), {
+    code: 'PRICE_CHANGED',
+  })
+  await assert.rejects(orders.submit(body, ''), { code: 'PRICE_CHANGED' })
+  price.priceSource = 'admin'
+  price.estimatedCny = cny(2)
+  await assert.rejects(orders.submit(body, unknown.confirmation), { code: 'PRICE_CHANGED' })
+  const admin = await orders.preview(body)
+  assert.equal(admin.source, 'admin')
+  price.priceVersion = 'price-v2'
+  await assert.rejects(orders.submit(body, admin.confirmation), { code: 'PRICE_CHANGED' })
+  price.priceVersion = 'price-v1'
+  assert.equal((await summary(sc)).reservations.length, 0)
+  await orders.submit(body, admin.confirmation)
+  assert.equal(account(await summary(sc), FEE).reservedAmount, 2000000)
+  bill.chargedCny = cny(3)
+  await orders.submit(body, admin.confirmation)
+  assert.equal(account(await summary(sc), FEE).reservedAmount, 0)
+  price.priceSource = 'provider'
+  for (const n of [0, 1]) {
+    const next = { ...body, resolution: '480p', idempotencyKey: 'provider-' + n }
+    price.estimatedCny = cny(n)
+    bill.chargedCny = cny(n)
+    const q = await orders.preview(next)
+    assert.equal(q.estimate, n * 1000000)
+    assert.equal(q.overrunRisk, false)
+    await orders.submit(next, q.confirmation)
+    assert.equal((await orders.find(next))?.gross, n * 1000000)
+  }
+  const view = await summary(sc)
+  assert.equal(account(view, FEE).settledAmount, 4000000)
+  assert.deepEqual(
+    view.reservations.map((r) => r.estimatedAmount).sort((a, b) => a - b),
+    [0, 1000000, 2000000],
+  )
+})
+
+test('CY 视频丢回执后只查原单，跨主体不可认领，取消仍收实扣', async (t) => {
+  const f = await videoScenario('cy', 'vendor-async-video')
+  t.after(() => f.close())
+  const { orders, body, state, sc, bill, scope, userId } = f
+  await f.configure()
+  const q = await orders.preview(body)
+  state.dropResponseAfterCommit = true
+  await assert.rejects(orders.submit(body, q.confirmation))
+  await f.restart()
+  const result = await orders.submit(body, q.confirmation)
+  assert.equal(result.replayed, true)
+  const other = await harness.addMember(sc)
+  await assert.rejects(f.forOwner({ scope, userId: other.userId }).find(body), {
+    code: 'LEDGER_IDEMPOTENCY_CONFLICT',
+  })
+  const projectId = (await harness.createProject(sc, '另一个项目')).id
+  await assert.rejects(f.forOwner({ scope: { ...scope, projectId }, userId }).find(body), {
+    code: 'LEDGER_IDEMPOTENCY_CONFLICT',
+  })
+  const viewer = await harness.addViewer(sc)
+  await assert.rejects(f.forOwner({ scope, userId: viewer.userId }).preview(body), { code: 'ROLE_FORBIDDEN' })
+  bill.chargedCny = cny(4)
+  bill.subjectId = 'other-invocation'
+  assert.equal((await orders.cancel(body)).status, 'cancelled')
+  assert.equal((await orders.find(body))?.gross, null)
+  delete bill.subjectId
+  await orders.submit(body, q.confirmation)
+  assert.equal((await orders.find(body))?.gross, 4000000)
+  assert.equal(state.invocations.size, 1)
+  assert.equal((await summary(sc)).reservations.length, 0)
+})
+
+test('视频预算仅明确未受理时释放有价预留，同键不可再投', async (t) => {
+  const f = await videoScenario('ic')
+  t.after(() => f.close())
+  await f.configure()
+  f.price.priceSource = 'provider'
+  f.price.estimatedCny = cny(2)
+  const q = await f.orders.preview(f.body)
+  f.state.submitFailures.push({ status: 409, code: 'PRICE_CHANGED' })
+  await assert.rejects(f.orders.submit(f.body, q.confirmation), { code: 'PRICE_CHANGED' })
+  assert.equal((await f.orders.find(f.body))?.state, 'rejected')
+  assert.equal(account(await summary(f.sc), FEE).reservedAmount, 0)
+  await assert.rejects(f.orders.submit(f.body, q.confirmation), { code: 'LEDGER_IDEMPOTENCY_CONFLICT' })
+  assert.equal(f.state.invocations.size, 0)
+})
+
+test('视频预算保留非费用项，超限待核仍记人民币实扣', async (t) => {
+  const f = await videoScenario('ic')
+  t.after(() => f.close())
+  await f.configure()
+  const { body, orders, sc, bill } = f
+  const { modelId } = body.expectedModel
+  await putBudget(sc, modelId, 'input_tokens', 10)
+  await createRule(sc, 'model_invocation', body.purpose, modelId, [
+    { unit: 'input_tokens', estimateAmount: 2 },
+  ])
+  const q = await orders.preview(body)
+  bill.chargedCny = cny(12)
+  await orders.submit(body, q.confirmation)
+  const view = await summary(sc)
+  assert.equal(view.reservations.length, 1)
+  assert.equal(account(view, 'input_tokens').reservedAmount, 2)
+  assert.equal(account(view, FEE).settledAmount, 12000000)
+  assert.equal((await orders.find(body))?.review, 'budget_exceeded_on_settlement')
 })

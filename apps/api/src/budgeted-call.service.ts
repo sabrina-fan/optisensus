@@ -1,3 +1,4 @@
+import { reconcileVideo } from './video-order-reconcile.js'
 import { settlementBasis } from './budget-model-cost.js'
 import type { ModelBinding } from './budget-reservation-refs.js'
 import { randomUUID } from 'node:crypto'
@@ -75,6 +76,10 @@ export class BudgetedCallService {
     } catch (error) {
       mapBudgetError(error)
     }
+  }
+
+  async videoOrders() {
+    return (await this.store()).videoOrders
   }
 
   async reserve(
@@ -255,6 +260,7 @@ export class BudgetedCallService {
   ): Promise<BudgetedReconcileOutcome> {
     if (!handle.active) return { kind: 'no_budget' }
     const now = new Date()
+    if (handle.video) return { kind: 'review', reason: 'video_receipt_required' }
     if (!(await this.bind(handle, reference, now))) {
       return { kind: 'review', reason: 'usage_reference_mismatch' }
     }
@@ -305,9 +311,11 @@ export class BudgetedCallService {
     readonly terminal: boolean
     readonly readDetail: UsageDetailReader | undefined
   }): Promise<BudgetedReconcileOutcome> {
+    const store = await this.store()
+    const video = await store.videoOrders?.byInvocation(input, input.invocation.invocationId)
+    if (video) return reconcileVideo(store, video.video, input.invocation, input.readDetail)
     const reference = referenceQuery(input.reference)
     if (reference === null) return { kind: 'noop' }
-    const store = await this.store()
     const reservations = await store.listReservationsByReference(reference, input.scope)
     const rows = reservations.filter(
       (row) =>
@@ -322,6 +330,16 @@ export class BudgetedCallService {
   async handleError(handle: BudgetedCallHandle, error: unknown): Promise<BudgetedReconcileOutcome> {
     if (!handle.active) return { kind: 'no_budget' }
     const now = new Date()
+    if (handle.video) {
+      const reject = isDefiniteRejection(error)
+      const reason = reject
+        ? 'platform_rejected:' + errorCode(error).toUpperCase()
+        : 'call_outcome_unknown:' + errorCode(error)
+      const released = await (
+        await this.videoOrders()
+      ).failure(handle.video, handle.attemptId, reason, reject)
+      return released ? { kind: 'released' } : { kind: 'review', reason }
+    }
     if (isDefiniteRejection(error)) {
       const store = await this.store()
       const code = error instanceof AccessError ? error.code : 'UNKNOWN'
@@ -355,6 +373,8 @@ export class BudgetedCallService {
     readonly invocation: ModelInvocationView
     readonly readDetail: UsageDetailReader | undefined
   }): Promise<BudgetedReconcileOutcome> {
+    if (input.handle.video)
+      return reconcileVideo(await this.store(), input.handle.video, input.invocation, input.readDetail)
     // 档案可能在查目录和受理之间重新发布。不能把另一模型的回执绑定到原预留。
     if (input.handle.reservations.some((r) => r.model !== input.invocation.modelId)) {
       return this.reviewWithReason(
