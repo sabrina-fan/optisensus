@@ -15,6 +15,7 @@ export function replayOrConflict(
 ): { replayed: true; patch: EditPatchRecord } {
   const original: GeneratePatchBody = {
     ...(existing.modelInvocation.includeCurrentFrames ? { includeCurrentFrames: true } : {}),
+    ...(existing.modelInvocation.visionMode ? { visionMode: existing.modelInvocation.visionMode } : {}),
     prompt: existing.prompt,
     templateId: existing.templateId,
     templateVersion: existing.templateVersion,

@@ -28,6 +28,7 @@ export type CreateAnnotationBody = {
 
 export type GeneratePatchBody = {
   includeCurrentFrames?: true
+  visionMode?: 'original'
   templateId: string
   templateVersion: number
   profileKey: string
@@ -197,10 +198,15 @@ export function patchInputVersion(body: unknown): 1 | 2 {
   return 2
 }
 
-function parseFrameChoice(value: unknown, version: 1 | 2): Pick<GeneratePatchBody, 'includeCurrentFrames'> {
-  if (value === undefined) return {}
-  if (version !== 2 || value !== true) invalid()
-  return { includeCurrentFrames: true }
+function parseFrameChoice(
+  { includeCurrentFrames, visionMode }: RecordValue,
+  version: 1 | 2,
+): Pick<GeneratePatchBody, 'includeCurrentFrames' | 'visionMode'> {
+  if (includeCurrentFrames === undefined && visionMode === undefined) return {}
+  if (version !== 2) invalid()
+  if (visionMode === 'original' && includeCurrentFrames === undefined) return { visionMode }
+  if (includeCurrentFrames === true && visionMode === undefined) return { includeCurrentFrames }
+  return invalid()
 }
 
 export function parseGeneratePatchBody(body: unknown, selection?: ModelSelectionInput): GeneratePatchBody {
@@ -210,6 +216,7 @@ export function parseGeneratePatchBody(body: unknown, selection?: ModelSelection
     'templateVersion',
     'inputVersion',
     'includeCurrentFrames',
+    'visionMode',
     'profileKey',
     'parameters',
     'prompt',
@@ -232,7 +239,7 @@ export function parseGeneratePatchBody(body: unknown, selection?: ModelSelection
     templateId: requiredId(body.templateId, 'templateId'),
     templateVersion: positiveInt(body.templateVersion, 'templateVersion'),
     profileKey,
-    ...parseFrameChoice(body.includeCurrentFrames, version),
+    ...parseFrameChoice(body, version),
     parameters: { ...defaults, ...parseParameters(body.parameters) },
     prompt,
     annotationIds: parseAnnotationIds(body.annotationIds),

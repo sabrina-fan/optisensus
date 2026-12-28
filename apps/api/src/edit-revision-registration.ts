@@ -1,3 +1,4 @@
+import { EditRevisionCaptureService, EditRevisionVisionService } from './edit-revision-vision.service.js'
 import { EditRevisionController } from './edit-revision.controller.js'
 import { EditRevisionDatabaseService } from './edit-revision-database.service.js'
 import { EditRevisionContextService } from './edit-revision-context.service.js'
@@ -16,5 +17,7 @@ export const EDIT_REVISION_PROVIDERS = [
   EditRevisionResourcesService,
   EditRevisionAnnotationsService,
   EditRevisionPatchesService,
+  EditRevisionCaptureService,
+  EditRevisionVisionService,
   EditRevisionHttpService,
 ]

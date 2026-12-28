@@ -89,23 +89,24 @@ async function checkWithdrawnCapture(
   template: Workspace['currentRevision'],
   annotationId: string,
 ) {
-  unavailable(
-    await revReq(ctx, target, editId, '/patches/generate', {
-      method: 'POST',
-      body: {
-        templateId: template.templateId,
-        templateVersion: template.templateVersion,
-        expectedRevision: 1,
-        expectedFlowVersion: 3,
-        idempotencyKey: 'withdrawn-capture-v2',
-        profileKey: 'recipe-patch-vision',
-        inputVersion: 2,
-        includeCurrentFrames: true,
-        annotationIds: [annotationId],
-        prompt: '按已保存批注修改标题',
-      },
-    }),
-  )
+  for (const choice of [{ includeCurrentFrames: true }, { visionMode: 'original' }])
+    unavailable(
+      await revReq(ctx, target, editId, '/patches/generate', {
+        method: 'POST',
+        body: {
+          templateId: template.templateId,
+          templateVersion: template.templateVersion,
+          expectedRevision: 1,
+          expectedFlowVersion: 3,
+          idempotencyKey: 'withdrawn-capture-v2',
+          profileKey: 'recipe-patch-vision',
+          inputVersion: 2,
+          ...choice,
+          annotationIds: [annotationId],
+          prompt: '按已保存批注修改标题',
+        },
+      }),
+    )
 }
 
 export async function checkRevisionImageGrants(

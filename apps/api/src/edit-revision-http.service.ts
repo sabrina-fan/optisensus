@@ -213,6 +213,7 @@ export class EditRevisionHttpService {
       const flow = await this.loadFlow(scope, editId)
       const revisions = await this.ensureRevisions(scope, flow)
       const outcome = await this.patches.generate({
+        route,
         scope,
         flow,
         current: revisions.at(-1)!,

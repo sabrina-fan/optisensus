@@ -1,3 +1,4 @@
+import { checkOriginalVision } from './support/edit-revision-original-vision.mts'
 import { checkPatchFrames } from './support/edit-revision-frames.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -86,7 +87,7 @@ async function setup(env: ApiHttpTestEnvironment) {
     },
     recipe: initial.currentRevision.recipe,
   }
-  return { ctx, target, snapshot, submits, layout, req, base, read, initial, context }
+  return { ctx, target, proposalId, snapshot, submits, layout, req, base, read, initial, context }
 }
 type Scenario = Awaited<ReturnType<typeof setup>>
 
@@ -346,6 +347,9 @@ test('CY-007 业务改片出口按审批阶段携带当前版本，预览与重�
     await t.test('改片按台选档案继承参数，单次覆盖与同键重放隔离', () => checkPatchSelection(scenario, sim))
     await t.test('视觉档案仅接收选中的当前画面，历史图只定位，重放不再发单', () =>
       checkPatchFrames(scenario, sim, ids, (seconds) => annotate(scenario, 3, '补充画面', output, seconds)),
+    )
+    await t.test('原版视觉按勾选顺序发送旧帧、静态图和当前图，重放不重复', () =>
+      checkOriginalVision(scenario, env),
     )
   } finally {
     await env.stop()
