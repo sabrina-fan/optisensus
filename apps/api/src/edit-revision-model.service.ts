@@ -194,6 +194,7 @@ export class EditRevisionModelService {
     parameters: Record<string, unknown>
     edit: RevisionEdit
     requestKey: string
+    inputVersion?: 1 | 2
     prompt: string
     revision: EditRevisionRecord
     template: { templateId: string; version: number; snapshotHash: string; name: string }
@@ -214,10 +215,12 @@ export class EditRevisionModelService {
         responseFormat: { type: 'json_schema', name: 'cy_recipe_patch', schema: RECIPE_PATCH_SCHEMA },
       },
     }
-    if (Buffer.byteLength(JSON.stringify(request.input)) > 32_768) {
+    // 旧客户端整包 32 KiB。新版在中台的 128 KiB 文本预算内同时计入模板和结构开销。
+    const limitKiB = input.inputVersion === 2 ? 128 : 32
+    if (Buffer.byteLength(JSON.stringify(request.input)) > limitKiB * 1024) {
       throw new EditRevisionError(
         'EDIT_REVISION_INVALID_INPUT',
-        '改片请求超过模型网关 32 KiB 限制，请缩短说明或减少引用批注',
+        `改片请求超过 ${limitKiB} KiB，请缩短说明或减少引用批注`,
       )
     }
     const submitted = await submitGenerationWithLookup(client, caller, request, traceId)

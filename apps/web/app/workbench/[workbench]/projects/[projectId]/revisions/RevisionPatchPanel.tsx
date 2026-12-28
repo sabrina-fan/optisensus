@@ -134,6 +134,7 @@ function usePatchDraft(props: Props) {
 }
 
 function PatchPromptControls({
+  limit,
   canWrite,
   busy,
   uploading,
@@ -144,6 +145,7 @@ function PatchPromptControls({
 }: {
   canWrite: boolean
   busy: string | null
+  limit: number
   uploading: boolean
   prompt: string
   profileKey: string
@@ -155,20 +157,24 @@ function PatchPromptControls({
     busy !== null ||
     uploading ||
     prompt.trim().length === 0 ||
-    prompt.length > 4000 ||
+    prompt.length > limit ||
     profileKey.length === 0
   return (
     <>
       <label className={styles.field}>
-        <span>改片说明（{prompt.length}/4000）</span>
+        <span>
+          改片说明（{prompt.length}/{limit}）
+        </span>
         <textarea
           rows={3}
+          aria-invalid={prompt.length > limit}
           value={prompt}
           disabled={!canWrite}
           onChange={(e) => onPrompt(e.target.value)}
           placeholder="例如：根据批注修改标题并缩短时长至 4 帧，或替换已上传的新素材"
           data-testid="rev-patch-prompt-input"
         />
+        {prompt.length > limit && <span role="alert">请删减 {prompt.length - limit} 个字符后再提交</span>}
       </label>
       <div className={styles.actions}>
         <button
@@ -218,6 +224,7 @@ export function RevisionPatchPanel(props: Props) {
       />
       <AnnotationCheckboxes data={data} selected={s.selectedAnnotations} onToggle={s.toggleAnnotation} />
       <PatchPromptControls
+        limit={data.patchInputVersion === 2 ? 14_000 : 4000}
         canWrite={canWrite}
         busy={busy}
         uploading={s.uploader.uploading}

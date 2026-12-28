@@ -35,7 +35,11 @@ export async function submitRevisionDraft(
     }
   }
   try {
-    const result = await generateRevisionPatch(base, { ...request, idempotencyKey: attempt.key })
+    const result = await generateRevisionPatch(base, {
+      ...request,
+      ...(workspace.patchInputVersion === 2 ? { inputVersion: 2 } : {}),
+      idempotencyKey: attempt.key,
+    })
     attempt.clear()
     return result
   } catch (error) {

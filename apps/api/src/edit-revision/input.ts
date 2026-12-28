@@ -190,11 +190,18 @@ function parseParameters(value: unknown): Record<string, unknown> {
   return value
 }
 
+export function patchInputVersion(body: unknown): 1 | 2 {
+  if (!isObject(body) || body.inputVersion === undefined) return 1
+  if (body.inputVersion !== 2) invalid('不支持的改片输入版本')
+  return 2
+}
+
 export function parseGeneratePatchBody(body: unknown, selection?: ModelSelectionInput): GeneratePatchBody {
   if (!isObject(body)) invalid()
   checkKeys(body, [
     'templateId',
     'templateVersion',
+    'inputVersion',
     'profileKey',
     'parameters',
     'prompt',
@@ -204,8 +211,9 @@ export function parseGeneratePatchBody(body: unknown, selection?: ModelSelection
     'idempotencyKey',
     'replacementAsset',
   ])
-  if (typeof body.prompt !== 'string' || body.prompt.trim().length === 0 || body.prompt.length > 4000) {
-    invalid('改片说明须在 1～4000 个字符之间')
+  const limit = patchInputVersion(body) === 2 ? 14_000 : 4000
+  if (typeof body.prompt !== 'string' || body.prompt.trim().length === 0 || body.prompt.length > limit) {
+    invalid(`改片说明须在 1～${limit} 个字符之间`)
   }
   const prompt = body.prompt.trimStart().replace(/(?<![\p{L}\p{N}_])sk-[A-Za-z0-9_-]{16,}/gu, '[已隐藏]')
   assertNoForbiddenShellInPrompt(prompt)

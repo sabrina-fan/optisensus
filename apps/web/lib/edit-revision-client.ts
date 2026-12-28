@@ -117,6 +117,7 @@ export async function removeRevisionAttachment(
 }
 
 export type GeneratePatchRequest = {
+  inputVersion?: 2
   templateId: string
   templateVersion: number
   profileKey: string

@@ -81,8 +81,6 @@ test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, a
         else await route.fulfill({ response })
       })
       const input = page.getByTestId('rev-patch-prompt-input')
-      await input.fill('甲'.repeat(4001))
-      await expect(page.getByTestId('rev-generate-patch-button')).toBeDisabled()
       await input.fill('  标题改为“甲”  ')
       const generate = page.getByTestId('rev-generate-patch-button')
       await generate.click()
@@ -100,6 +98,8 @@ test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, a
       await page.getByTestId('rev-patch-card').scrollIntoViewIfNeeded()
       await page.screenshot({ path: '../../.cache/cyrevise34/recovered.png' })
     })
+    await t.test('新版长说明在上限内完整提交', () => verifyLongPrompt(page))
+    await t.test('旧 API 未声明长说明时保留原有上限', () => verifyLegacyPrompt(page))
     assert.deepEqual(blocked, [])
   } finally {
     await browser?.close()
@@ -114,4 +114,45 @@ async function verifyPatchSelection(page: Page) {
   await model.selectOption('recipe-patch-default')
   await expect(model).toHaveValue('recipe-patch-default')
   return model
+}
+
+async function verifyLongPrompt(page: Page) {
+  const input = page.getByTestId('rev-patch-prompt-input')
+  const generate = page.getByTestId('rev-generate-patch-button')
+  const long = '甲'.repeat(13_999) + '尾'
+  await input.fill(long + '乙')
+  await expect(generate).toBeDisabled()
+  await input.fill(long)
+  await expect(generate).toBeEnabled()
+  await input.locator('..').screenshot({ path: '../../.cache/cyrevise34/long-prompt.png' })
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/patches/generate')),
+    generate.click(),
+  ])
+  assert.equal(response.status(), 201)
+  const sent: unknown = response.request().postDataJSON()
+  assert.ok(sent && typeof sent === 'object' && 'prompt' in sent)
+  assert.equal(sent.prompt, long)
+  await expect(page.getByTestId('rev-patch-card')).toHaveCount(2)
+}
+
+async function verifyLegacyPrompt(page: Page) {
+  await page.route(
+    '**/edits/*/revisions',
+    async (route) => {
+      const response = await route.fetch()
+      const json: unknown = await response.json()
+      assert.ok(json && typeof json === 'object' && 'workspace' in json)
+      const workspace = json.workspace
+      assert.ok(workspace && typeof workspace === 'object' && 'patchInputVersion' in workspace)
+      Reflect.deleteProperty(workspace, 'patchInputVersion')
+      await route.fulfill({ response, json })
+    },
+    { times: 1 },
+  )
+  await page.reload()
+  const input = page.getByTestId('rev-patch-prompt-input')
+  await expect(input.locator('..')).toContainText('/4000')
+  await input.fill('甲'.repeat(4001))
+  await expect(page.getByTestId('rev-generate-patch-button')).toBeDisabled()
 }

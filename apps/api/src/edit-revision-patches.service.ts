@@ -17,6 +17,7 @@ import { EditRevisionError } from './edit-revision/errors.js'
 import {
   parseApplyPatchBody,
   parseGeneratePatchBody,
+  patchInputVersion,
   parseRejectPatchBody,
   parseUndoRevisionBody,
   type ApplyPatchBody,
@@ -94,6 +95,7 @@ export class EditRevisionPatchesService {
     flow: EditApprovalFlowRecord,
     current: EditRevisionRecord,
     parsed: GeneratePatchBody,
+    inputVersion: 1 | 2,
   ): Promise<EditPatchRecord> {
     const { template, replacement, selected } = await this.resolveModelPatchInput(scope, flow, parsed)
     const generated = await this.model.generatePatch({
@@ -103,6 +105,7 @@ export class EditRevisionPatchesService {
       profileKey: parsed.profileKey,
       parameters: parsed.parameters,
       requestKey: parsed.idempotencyKey,
+      inputVersion,
       edit: revisionEditOf(flow),
       prompt: parsed.prompt,
       revision: current,
@@ -162,7 +165,7 @@ export class EditRevisionPatchesService {
     const existing = await findExisting()
     if (existing) return this.replayOrConflict(existing, parsed)
     assertRevisionFresh({ revision: current.revision, flowVersion: flow.version }, parsed)
-    const preview = await this.invokeAndBuildPatch(scope, flow, current, parsed)
+    const preview = await this.invokeAndBuildPatch(scope, flow, current, parsed, patchInputVersion(body))
     let saved: EditPatchRecord
     try {
       saved = await store.createPatch(preview)
