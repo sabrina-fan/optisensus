@@ -1,4 +1,6 @@
 import {
+  autoToolsChanged,
+  autoSticky,
   autoProfile,
   autoNativeCall,
   autoEdit,
@@ -62,3 +64,5 @@ test('自动模式原生信号伴随合法调用仍按原生继续，信号不�
 test('自动模式写入回退和同键重放只生成一个待确认提案', () => autoEdit(runtime))
 
 test('自动模式中台撤销档案后拒绝下一笔及成功重放', () => autoProfile(runtime))
+test('IC-010 自动回退成功后连续续轮直接使用结构化协议，重放不增费，撤权即停', () => autoSticky(runtime))
+test('IC-010 自动模式切换工具范围或新开对话时重新使用原生工具', () => autoToolsChanged(runtime))

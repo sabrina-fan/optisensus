@@ -81,7 +81,7 @@ export async function autoHistory(runtime: QaAiRuntime) {
     toolCallReply('get_node', { nodeId: 'text-1' }, 'read-prior'),
     plainReply(signal),
     answer('已读取'),
-    plainReply('继续'),
+    answer('继续'),
   )
   const first = await send()
   assert.equal(first.status, 200, first.text)
@@ -133,6 +133,12 @@ export async function autoFailed(runtime: QaAiRuntime) {
   assertLedgerStable(after, await runtime.summary())
   assert.equal(calls().length, 2)
   await auditCalls(runtime, canvasId, 2)
+  expectError(
+    await send({ previousTurnKey: 'qa-ic-auto-failed', idempotencyKey: 'qa-after-failure' }),
+    403,
+    'ASSISTANT_TARGET_FORBIDDEN',
+  )
+  assert.equal(calls().length, 2)
 }
 
 export async function autoPlain(runtime: QaAiRuntime) {
@@ -285,4 +291,77 @@ export async function autoProfile(runtime: QaAiRuntime) {
   } finally {
     await runtime.authorize('active')
   }
+}
+
+export async function autoSticky(runtime: QaAiRuntime) {
+  const { send, calls, canvasId, before, grantId } = await scenario(runtime, 'sticky')
+  runtime.vendor.script(plainReply(signal), answer('已回退'), answer('继续读取'), answer('再次读取'))
+  const first = await send()
+  assert.equal(first.status, 200)
+  await runtime.restartBusiness()
+  assert.deepEqual((await send()).body, first.body)
+  let previousTurnKey = 'qa-ic-auto-sticky'
+  for (const [index, reply] of ['继续读取', '再次读取'].entries()) {
+    const idempotencyKey = 'qa-sticky-next-' + index
+    const request = { previousTurnKey, idempotencyKey }
+    const result = await send(request)
+    assert.equal(result.status, 200)
+    assert.equal(calls().at(-1)?.tools, undefined)
+    assert.ok(!JSON.stringify(calls().at(-1)?.messages).includes('fallbackTools'))
+    assert.deepEqual(calls().at(-1)?.response_format, calls()[1]?.response_format)
+    assert.partialDeepStrictEqual(result.body, { reply })
+    assert.deepEqual((await send(request)).body, result.body)
+    previousTurnKey = idempotencyKey
+  }
+  for (const [i, extra] of [
+    { profileKey: 'qa-other-profile' },
+    { expectedModel: { modelId: runtime.modelId, configVersion: 999 } },
+    { grantId: await createIcGrant(runtime.ctx, runtime.group, canvasId) },
+  ].entries()) {
+    expectError(
+      await send({ ...extra, previousTurnKey, idempotencyKey: 'qa-sticky-denied-' + i }),
+      403,
+      'ASSISTANT_TARGET_FORBIDDEN',
+    )
+  }
+  await assertMetering(runtime, before, await runtime.summary(), 4)
+  await auditCalls(runtime, canvasId, 4)
+  assert.equal((await runtime.revokeGrant(canvasId, grantId)).status, 200)
+  expectError(
+    await send({ previousTurnKey, idempotencyKey: 'qa-sticky-revoked' }),
+    403,
+    'ASSISTANT_GRANT_REVOKED',
+  )
+  assert.equal(calls().length, 4)
+}
+
+export async function autoToolsChanged(runtime: QaAiRuntime) {
+  const { canvasId, send, calls, before } = await scenario(runtime, 'tools')
+  const created = await runtime.client.request(assistantPath(runtime.group, canvasId, '/grants'), {
+    method: 'POST',
+    cookie: runtime.group.account.cookie,
+    body: { allowedNodeIds: ['text-1'], allowedTools: ['get_node', 'update_text_node'] },
+  })
+  assert.equal(created.status, 201)
+  const grantId = (created.body as { grant: { id: string } }).grant.id
+  runtime.vendor.script(plainReply(signal), answer('已读取'), plainReply('可编辑'), plainReply('新对话'))
+  assert.equal((await send({ grantId })).status, 200)
+  assert.equal(
+    (
+      await send({
+        grantId,
+        previousTurnKey: 'qa-ic-auto-tools',
+        turnScope: { mode: 'edit' },
+        idempotencyKey: 'qa-tools-edit',
+      })
+    ).status,
+    200,
+  )
+  assert.equal((await send({ grantId, idempotencyKey: 'qa-tools-new' })).status, 200)
+  const names = (index: number) =>
+    (calls()[index]!.tools as { function: { name: string } }[]).map((t) => t.function.name)
+  assert.deepEqual(names(0), ['get_node'])
+  assert.deepEqual(names(2), ['get_node', 'update_text_node'])
+  assert.deepEqual(names(3), ['get_node'])
+  await assertMetering(runtime, before, await runtime.summary(), 4)
 }

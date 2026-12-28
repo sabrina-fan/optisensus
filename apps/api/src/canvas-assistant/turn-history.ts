@@ -22,6 +22,7 @@ type HistoryRead = {
   number: number
   loaded: number
   hasSteps: boolean
+  fallbackTools?: string
 }
 type Dependencies = {
   input: RunAssistantPayload
@@ -60,8 +61,11 @@ function nextNumber(data: object) {
   return Number(Reflect.get(data, 'number') ?? 0) + 1
 }
 
-function rememberCurrent(state: HistoryRead, data: object, current: boolean) {
-  if (!current) return
+function rememberCurrent(state: HistoryRead, receipt: Receipt) {
+  const data = receipt.conversation
+  state.dialog = dialogView(receipt.body)
+  const key = data.messages[0]?.fallbackTools
+  if (savedModel(receipt) && typeof key === 'string') state.fallbackTools = key
   state.proofs = proofOf(data)
   state.number = nextNumber(data)
   state.title = Reflect.get(data, 'title') as string | undefined
@@ -72,12 +76,14 @@ type Receipt = NonNullable<Awaited<ReturnType<CanvasAssistantStore['readTurn']>>
 
 function keepTurn(state: HistoryRead, receipt: Receipt, compression: boolean) {
   const data = receipt.conversation
+  // 回退标记仅供服务端选协议，不能进入模型历史或压缩摘要。
   const compact = Reflect.get(data, 'compact') as Message[] | undefined
-  const messages = dialogHistoryMessages(
-    Reflect.get(data, 'toolMode'),
-    compact ?? data.messages,
-    receipt.body,
-  )
+  const stored = compact ?? data.messages
+  const first = stored[0]
+  const visible = first?.fallbackTools
+    ? [{ role: first.role, content: first.content }, ...stored.slice(1)]
+    : stored
+  const messages = dialogHistoryMessages(Reflect.get(data, 'toolMode'), visible, receipt.body)
   state.hasSteps ||= Boolean(compact)
   state.loaded += Buffer.byteLength(JSON.stringify(messages))
   if (state.loaded <= 480000) {
@@ -113,10 +119,9 @@ export async function history(
   let id = previousId
   while (id) {
     const receipt = await read(id, state.model)
-    if (id === previousId) state.dialog = dialogView(receipt.body)
+    if (id === previousId) rememberCurrent(state, receipt)
     const data = receipt.conversation
     state.model ??= savedModel(receipt)
-    rememberCurrent(state, data, id === previousId)
     if (!keepTurn(state, receipt, Boolean(compression))) break
     id = data.previousId
     if (state.number - 1 - state.turns.length === state.checkpoint?.through) break
@@ -124,6 +129,7 @@ export async function history(
   const through = state.checkpoint?.through ?? 0
   return {
     dialog: state.dialog,
+    fallbackTools: state.fallbackTools,
     proofs: state.proofs,
     hasSteps: state.hasSteps,
     messages: state.turns.flat(),
