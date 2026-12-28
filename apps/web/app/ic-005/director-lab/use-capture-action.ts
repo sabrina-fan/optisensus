@@ -13,7 +13,7 @@ import {
 import { appendDirectorCapture, type DirectorCaptureResult } from './document.ts'
 import type { DirectorProject, LabDocument } from './model.ts'
 import { selectedCameraIds, cameraCapturePlan, type CapturePlan } from './project.ts'
-import { loadPanoramaPixels, type PanoramaPixels, type PanoramaSourceContext } from './panorama-source.ts'
+import type { PanoramaPixels } from './panorama-source.ts'
 import type { CaptureState, CaptureOptions } from './use-shot-tray.ts'
 
 async function createCaptureWrite(params: {
@@ -24,7 +24,6 @@ async function createCaptureWrite(params: {
   runtime: RuntimeTable
   loadFailure: string | null
   panorama?: PanoramaPixels | undefined
-  sourceContext?: PanoramaSourceContext | undefined
 }): Promise<{ result: DirectorCaptureResult; plan: CapturePlan }> {
   const block = captureBlockReason(params.project, params.runtime, params.loadFailure)
   if (block) throw new Error(`已阻止截图写回：${block}`)
@@ -59,9 +58,7 @@ function captureIds(project: DirectorProject, batch: boolean) {
 async function renderShots(options: CaptureOptions, start: LabDocument, batch: boolean) {
   const { project } = options
   let document = start
-  const panorama = project.scene.panorama
-    ? await loadPanoramaPixels(start, project.scene.panorama, options.sourceContext)
-    : undefined
+  const panorama = await options.readPanorama(start)
   const ids = captureIds(project, batch)
   const messages = []
   for (const cameraId of ids) {

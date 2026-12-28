@@ -39,7 +39,7 @@ export function usePanoramaState(
   document: LabDocument,
   project: DirectorProject,
   sourceContext?: PanoramaSourceContext,
-): PanoramaState {
+) {
   const panorama = project.scene.panorama
   const key = sourceKey(document, project, sourceContext)
   const documentRef = useRef(document)
@@ -72,7 +72,22 @@ export function usePanoramaState(
       cancelled = true
     }
   }, [key])
-  if (!panorama) return { key: '', status: 'idle' }
-  if (state.key !== key) return { key, status: 'loading' }
-  return state
+  const preview: PanoramaState = !panorama
+    ? { key: '', status: 'idle' }
+    : state.key !== key
+      ? { key, status: 'loading' }
+      : state
+  const readPanorama = async (doc: LabDocument) => {
+    const source = projectOf(doc).scene.panorama
+    if (!source) return
+    try {
+      return await loadPanoramaPixels(doc, source, sourceContext)
+    } catch (error) {
+      // 同一来源重新选中也会产生新的预览，旧请求只能撤下发起时的那一帧。
+      const message = error instanceof Error ? error.message : '全景图无法读取'
+      setState((current) => (current === preview ? { key, status: 'error', message } : current))
+      throw error
+    }
+  }
+  return { preview, readPanorama }
 }

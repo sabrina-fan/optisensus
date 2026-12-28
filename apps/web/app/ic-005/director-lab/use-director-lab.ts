@@ -84,10 +84,9 @@ export function useDirectorLab(
   const motion = useMotion(base)
   const project = useMemo(() => sampleMotion(base, motion.frame), [base, motion.frame])
   const stage = useStageActions(persistent, project, motion, endpoint, sourceContext)
-  const { runtime, load, captureAction } = stage
+  const { runtime, load, captureAction, panorama } = stage
   const [stageOpen, setStageOpen] = useState(false)
   const [viewMode, setViewMode] = useState<ViewMode>('camera')
-  const panorama = usePanoramaState(document, project, sourceContext)
   const [renderError, setRenderError] = useState<string | null>(null)
   const panoramaBlock = blockedPanorama(panorama)
   const loading = load.loading || panorama.status === 'loading'
@@ -157,7 +156,9 @@ function useStageActions(
   const fixtureActions = useFixtureLoadActions({ persistent, bindAsset: assetRuntime.markReady, load })
   const localActions = useLocalImportAction({ persistent, runtime, bindAsset: assetRuntime.markReady, load })
   const loadFailure = load.loadFailure
+  const { preview: panorama, readPanorama } = usePanoramaState(persistent.document, project, sourceContext)
   const captureAction = useCaptureAction({
+    readPanorama,
     frame: project.timeline ? motion.frame : undefined,
     persistent,
     project,
@@ -172,6 +173,7 @@ function useStageActions(
     load,
     fixtureActions,
     localActions,
+    panorama,
     captureAction,
     actionError,
   }

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { PersistentDocument } from './use-persistent-document.ts'
-import type { DirectorProject } from './model.ts'
-import type { PanoramaSourceContext } from './panorama-source.ts'
+import type { DirectorProject, LabDocument } from './model.ts'
+import type { PanoramaSourceContext, PanoramaPixels } from './panorama-source.ts'
 import type { RuntimeTable } from './capture.ts'
 import { errorMessage } from './capture.ts'
 import { stageShots, writeShots, type PendingShot, type ShotCount } from './staged-shots.ts'
@@ -14,6 +14,7 @@ export type CaptureState = {
 }
 
 export type CaptureOptions = {
+  readPanorama: (doc: LabDocument) => Promise<PanoramaPixels | undefined>
   frame?: number | undefined
   persistent: PersistentDocument
   project: DirectorProject
