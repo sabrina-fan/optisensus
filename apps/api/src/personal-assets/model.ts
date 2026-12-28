@@ -1,7 +1,7 @@
 import { sha256Hex } from './canonical.js'
 import { PersonalAssetError } from './errors.js'
 
-export const modelType = 'model/vnd.optisensus.bundle'
+const modelType = 'model/vnd.optisensus.bundle'
 function invalid(): never {
   throw new PersonalAssetError('PERSONAL_ASSET_INVALID_INPUT')
 }

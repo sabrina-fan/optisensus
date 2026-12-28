@@ -61,7 +61,7 @@ export type DirectorPanorama = {
   radius: number
 }
 
-export type DirectorScene = {
+type DirectorScene = {
   backgroundColor: string
   groundHeight: number
   showGrid: boolean
