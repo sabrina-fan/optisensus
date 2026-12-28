@@ -139,7 +139,7 @@ export function CanvasPanel(props: Props) {
         ) : null}
       </div>
       <p className={styles.hint}>
-        画布助手只通过中台模型网关调用已授权结构化工具；写操作先保存为待确认变更，不自动应用。所有样例均为合成数据。
+        这里列出所选工作空间的画布。“新建合成画布”会添加一份包含两个文本节点和一条连线的示例。
       </p>
       <CanvasToolbar {...props} />
       {error ? (

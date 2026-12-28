@@ -15,7 +15,7 @@
 | CY-011 图书工作室选题 | 选书、手动登记或导入、预览确认、重开并选稿 | Web `cy-011-book-reference-browser.test.mts`，API `qa-booktext-references.test.mts`，核对去重、跨书隔离、人工来源及最近十条 |
 | CY-001-B 停顿剪辑 | 关闭再开启复用分析，点重新分析后取消、失败、确认 | Web `cy-001-b-editor-browser.test.mts`，核对旧勾选与导出 |
 | IC-001-B、IC-014 | 窄屏导入画布并重命名，场景编排生成预览和成片 | Web `qa-business-visual.spec.mts`、`ic-014-popost.spec.mts`、`popost-model.test.mts`，检查控件边界及按原单恢复 |
-| IC-010 画布助手 | 从「打开画布项目」进入画布，打开助手侧栏，检查授权范围、刷新与撤权。设置中的同名链接进入本机验收页，须分别取证 | 正式画布用 `ic-010-board-mcp.spec.mts`，验收页用 `ic-010-assistant.spec.mts`，另跑 `ic-010-parity.spec.mts` 与 API `canvas-assistant-policy.test.mts`。见[入口核验](../../../../.scratch/delivery/evidence/QA-UX.md) |
+| IC-010 画布助手 | 从「打开画布项目」进入画布，打开助手侧栏，检查授权范围、刷新与撤权。检查设置没有验收页链接，再访问 `/ic-010/assistant-lab` 直链，核对保存与费用提示、返回所选工作空间 | 入口用 `ui-ic-navigation.spec.mts`，正式画布用 `ic-010-board-mcp.spec.mts`，验收页用 `ic-010-assistant.spec.mts`，另跑 `ic-010-parity.spec.mts` 与 API `canvas-assistant-policy.test.mts`。见[入口核验](../../../../.scratch/delivery/evidence/QA-UX.md) |
 | SH-ROLES 四角色 | 从平台权限管理预览迁移并确认，在工作台成员管理核对权限。用同一账号跨台创作、配置、只读查单，降级后重试 | Web `sh-roles.spec.mts`、`sh-roles-mapping.spec.mts`，API `sh-roles-http.test.mts`、`sh-roles-config-http.test.mts`，数据库 `sh-roles.test.mts`，核对[迁移与账本](../../../../.scratch/delivery/evidence/SH-ROLES.md) |
 | CY-012、CY-015 图书计费 | 批量自由创作核价后确认，换价或撤权拒绝新单，待核保留预留，重放确认不重扣 | API `book-creation-billing-http.test.mts`，分别验证旧协议、待核和已确认实扣 |
 | IC-013 Hypit | 从项目进入工作台，采样、编排、预览、导出及重开 | Web `ic-013-hypit.spec.mts`，API `hypit-production.test.mts`，核对 [IC-013 证据](../../../../.scratch/delivery/evidence/IC-013.md) |
