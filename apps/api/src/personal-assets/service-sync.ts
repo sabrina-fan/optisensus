@@ -60,7 +60,13 @@ export async function syncPersonalEntries(
     now,
     receiptId: newReceiptId(),
   })
-  const outbox = result.removed.length > 0 ? await drainPersonalOutbox(platform, caller, store, scope) : null
+  const outbox =
+    result.removed.length > 0
+      ? await drainPersonalOutbox(platform, caller, store, scope, {
+          outboxIds: result.outboxIds,
+          ignoreBackoff: true,
+        })
+      : null
   const missing = await missingVersions(platform, caller, result.entries, input.reportMissing)
   const unknownRequests = [...requestedEditIds].filter((entryId) => !result.edited.includes(entryId))
   for (const entryId of unknownRequests) missing[entryId] = true
@@ -94,7 +100,10 @@ export async function deletePersonalEntry(
     receiptId: newReceiptId(),
   })
   if (result.removed.length === 0) throw new PersonalAssetError('PERSONAL_ASSET_NOT_FOUND')
-  const outbox = await drainPersonalOutbox(platform, caller, store, scope)
+  const outbox = await drainPersonalOutbox(platform, caller, store, scope, {
+    outboxIds: result.outboxIds,
+    ignoreBackoff: true,
+  })
   return { removed: true, receipt: result.receipt, outbox }
 }
 

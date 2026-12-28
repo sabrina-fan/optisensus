@@ -16,6 +16,7 @@ export type PersonalAssetReferenceRecord = {
   state: string
   assetVersionId: string | null
   holderId: string
+  generation: number
   createdAt: string
   updatedAt: string
 }
@@ -86,6 +87,8 @@ export type PersonalAssetHoldOutboxRecord = {
   id: string
   platformVersionId: string
   holderId: string
+  leaseOwner?: string | null
+  leaseToken?: string | null
 }
 
 export type PersonalAssetEntryWrite = {
@@ -122,6 +125,7 @@ export type PersonalAssetReferenceInput = {
   target: string
   assetVersionId: string | null
   holderId: string
+  generation: number
 }
 
 export type PersonalAssetUploadedFile = {

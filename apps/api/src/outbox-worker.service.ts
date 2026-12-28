@@ -89,6 +89,7 @@ export class OutboxWorkerService {
           caller: { ownerNamespace: row.ownerNamespace, actorId: OUTBOX_ACTOR_ID },
           workspaceId: row.workspaceId,
           ownerNamespace: row.ownerNamespace,
+          workbench: 'ic',
         },
         row,
       )

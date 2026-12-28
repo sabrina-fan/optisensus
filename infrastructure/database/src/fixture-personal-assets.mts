@@ -64,6 +64,7 @@ function personalAssetReferenceRow(seed: PersonalAssetSeed, scope: Row): Row {
     target: 'canvas:node-1',
     holderId: `personal-ref-${seed.label}-1`,
     state: 'active',
+    generation: 1,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   }

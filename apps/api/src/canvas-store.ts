@@ -92,7 +92,7 @@ export type CanvasStore = {
     hooks: CanvasLockedSaveHooks<State>,
   ): Promise<CanvasProject>
   copy(input: CanvasCopyInput): Promise<CanvasProject>
-  softDelete(input: CanvasDeleteInput): Promise<CanvasProjectSummary>
+  softDelete(input: CanvasDeleteInput, onDeleted?: OnSaved): Promise<CanvasProjectSummary>
   importPackage(input: CanvasImportInput): Promise<CanvasProject[]>
   importArchive(input: CanvasImportArchiveInput): Promise<CanvasProject[]>
   exportPackage(input: CanvasExportInput): Promise<CanvasExportPackage>
@@ -112,6 +112,7 @@ type OnSaved = (tx: Pick<BusinessTransaction, '$queryRaw'>) => Promise<void>
 export type CanvasLockedDocumentSave = {
   current: CanvasProject
   persist(document: unknown): Promise<CanvasProject>
+  runInTransaction<T>(run: (transaction: BusinessTransaction) => Promise<T>): Promise<T>
 }
 
 export type CanvasLockedSaveHooks<State> = {
@@ -138,18 +139,16 @@ async function lockActiveRow(
   transaction: BusinessTransaction,
   scope: CanvasScope,
   projectId: string,
-  version?: number,
 ): Promise<void> {
-  const locked = await transaction.canvasProject.updateMany({
-    where: {
-      id: projectId,
-      ...scopeWhere(scope),
-      status: 'active',
-      ...(version === undefined ? {} : { version }),
-    },
-    data: { version: { increment: 0 } },
-  })
-  if (locked.count !== 1 && version === undefined) {
+  const [locked] = await transaction.$queryRaw<{ column1: boolean | null }[]>`
+    VALUES (business.lock_canvas_project(${JSON.stringify({
+      canvasId: projectId,
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: scope.workbench,
+    })}::jsonb))
+  `
+  if (locked?.column1 !== true) {
     throw new CanvasError('CANVAS_PROJECT_NOT_FOUND', '画布项目不存在')
   }
 }
@@ -163,7 +162,7 @@ async function updateActiveRow(
   onSaved?: OnSaved,
 ): Promise<Row> {
   return canvasClient.$transaction(async (transaction) => {
-    await lockActiveRow(transaction, scope, projectId, expectedVersion)
+    await lockActiveRow(transaction, scope, projectId)
     const existing = await activeRow(transaction, scope, projectId)
     if (versionField(existing) !== expectedVersion) {
       throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
@@ -199,11 +198,12 @@ async function saveCanvasDocumentLocked<State>(
     return await transactionWithOptions(
       canvasClient,
       async (transaction) => {
-        await lockActiveRow(transaction, scope, projectId, expectedVersion)
+        await lockActiveRow(transaction, scope, projectId)
         const row = await activeRow(transaction, scope, projectId)
         const current = projectView(row)
         const locked: CanvasLockedDocumentSave = {
           current,
+          runInTransaction: (run) => run(transaction),
           async persist(document) {
             if (versionField(row) !== expectedVersion) {
               throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
@@ -329,7 +329,7 @@ async function copyCanvas(
   const expectedVersion = parseExpectedVersion(input.expectedVersion)
   const name = parseProjectName(input.name)
   return canvasClient.$transaction(async (transaction) => {
-    await lockActiveRow(transaction, scope, projectId, expectedVersion)
+    await lockActiveRow(transaction, scope, projectId)
     const source = await activeRow(transaction, scope, projectId)
     if (versionField(source) !== expectedVersion) {
       throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
@@ -346,19 +346,25 @@ async function copyCanvas(
 async function softDeleteCanvas(
   canvasClient: ConnectedBusinessClient,
   input: CanvasDeleteInput,
+  onDeleted?: OnSaved,
 ): Promise<CanvasProjectSummary> {
   const scope = checkedScope(input.scope)
   const projectId = parseProjectId(input.projectId)
   const expectedVersion = parseExpectedVersion(input.expectedVersion)
-  const row = await updateActiveRow(canvasClient, { scope, projectId, expectedVersion }, () => {
-    const now = new Date()
-    return {
-      status: 'deleted',
-      deletedAt: now,
-      updatedAt: now,
-      version: expectedVersion + 1,
-    }
-  })
+  const row = await updateActiveRow(
+    canvasClient,
+    { scope, projectId, expectedVersion },
+    () => {
+      const now = new Date()
+      return {
+        status: 'deleted',
+        deletedAt: now,
+        updatedAt: now,
+        version: expectedVersion + 1,
+      }
+    },
+    onDeleted,
+  )
   return summaryView(row)
 }
 
@@ -471,7 +477,7 @@ export async function connectCanvasStore(canvasUrl: string): Promise<CanvasStore
     saveDocument: (input, onSaved) => saveCanvasDocument(canvasClient, input, onSaved),
     saveDocumentLocked: (input, hooks) => saveCanvasDocumentLocked(canvasClient, input, hooks),
     copy: (input) => copyCanvas(canvasClient, input),
-    softDelete: (input) => softDeleteCanvas(canvasClient, input),
+    softDelete: (input, onDeleted) => softDeleteCanvas(canvasClient, input, onDeleted),
     importPackage: (input) => importCanvasPackage(canvasClient, input),
     importArchive: (input) => importCanvasArchive(canvasClient, input),
     exportPackage: (input) => exportCanvasPackage(canvasClient, input),

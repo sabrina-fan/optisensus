@@ -8,7 +8,7 @@ export type CanvasParseResult<T> = { ok: true; value: T } | { ok: false; tampere
 
 export type CreateCanvasPayload = { name: unknown; document?: unknown }
 export type RenameCanvasPayload = { expectedVersion: unknown; name: unknown }
-export type CanvasPersonalImportPayload = {
+type CanvasPersonalImportPayload = {
   nodeId: string
   entryId: string
   requestId: string

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { AccessError, accessFail } from './access-policy.ts'
-import type { AssetStore } from './asset-store.ts'
+import { AssetStoreConflict, type AssetStore } from './asset-store.ts'
 import type { ImportNewAssetInput } from './asset-store-import.ts'
 import { normalizedContentType } from './asset-views.ts'
 import { CanvasError, type CanvasDocument, type CanvasNode, type CanvasProject } from './canvas/index.ts'
@@ -227,7 +227,7 @@ async function reserve(assetStore: AssetStore, asset: ImportNewAssetInput) {
   try {
     await assetStore.registerImportedAssets({ assets: [asset], reusedReferences: [] })
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'P2002') return conflict()
+    if (error instanceof AssetStoreConflict) return conflict()
     throw error
   }
 }

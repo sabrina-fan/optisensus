@@ -29,8 +29,11 @@ function backoffMs(attempts: number): number {
   return Math.min(60_000, 500 * 2 ** Math.min(20, Math.max(0, attempts)))
 }
 
-function claimable(now: Date) {
-  return { status: 'pending', AND: [leaseFree(now), dueWhere(now)] }
+function claimable(now: Date, ignoreBackoff = false) {
+  return {
+    status: 'pending',
+    AND: ignoreBackoff ? [leaseFree(now)] : [leaseFree(now), dueWhere(now)],
+  }
 }
 
 function activeLease(owner: string, token: string | null | undefined, now: Date) {
@@ -42,17 +45,30 @@ function leaseCondition(now: Date, fence?: Fence) {
   return fence === undefined ? leaseFree(now) : activeLease(fence.owner, fence.token, now)
 }
 
-async function claim(table: Table, id: string, owner: string, now: Date, expiresAt: Date) {
+type ClaimOptions = {
+  readonly ignoreBackoff?: boolean
+  readonly where?: Record<string, unknown>
+}
+
+async function claim(
+  table: Table,
+  id: string,
+  owner: string,
+  now: Date,
+  expiresAt: Date,
+  options?: ClaimOptions,
+) {
   if (expiresAt.getTime() <= Date.now()) return null
   const leaseToken = randomUUID()
+  const scope = options?.where ?? {}
   const changed = await table.updateMany({
-    where: { id, ...claimable(now) },
+    where: { ...scope, id, ...claimable(now, options?.ignoreBackoff) },
     data: { leaseOwner: owner, leaseToken, leaseExpiresAt: expiresAt, updatedAt: now },
   })
   if (changed.count !== 1) return null
   // 回读前可能已过期并被同名 Worker 重领，只返回本次写入的租约。
   const row = await table.findFirst({
-    where: { id, status: 'pending', ...activeLease(owner, leaseToken, new Date()) },
+    where: { ...scope, id, status: 'pending', ...activeLease(owner, leaseToken, new Date()) },
   })
   return expiresAt.getTime() <= Date.now() ? null : row
 }
@@ -175,8 +191,14 @@ export function holdOutbox<T>(
       const rows = await table.findMany({ where: claimable(now), orderBy, take: limit })
       return rows.map(decode)
     },
-    claimOutboxLease: async (id: string, owner: string, now: Date, expiresAt: Date) => {
-      const row = await claim(table, id, owner, now, expiresAt)
+    claimOutboxLease: async (
+      id: string,
+      owner: string,
+      now: Date,
+      expiresAt: Date,
+      options?: ClaimOptions,
+    ) => {
+      const row = await claim(table, id, owner, now, expiresAt, options)
       return row === null ? null : decode(row)
     },
     renewOutboxLease: (id: string, owner: string, now: Date, expiresAt: Date, token?: string | null) =>

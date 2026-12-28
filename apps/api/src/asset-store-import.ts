@@ -6,8 +6,8 @@ import {
   type HoldOutboxRecord,
   type VersionLinkRecord,
 } from './asset-records.ts'
-import { insertOutbox, insertVersionLink } from './asset-store-tx.ts'
-import type { OutboxInput, StoreInput } from './asset-store-types.ts'
+import { AssetStoreConflictError, insertOutbox, insertVersionLink } from './asset-store-tx.ts'
+import type { OutboxInput, OutboxLeaseInput, StoreInput } from './asset-store-types.ts'
 
 type ImportNewAssetReference = {
   pendingHold?: boolean
@@ -123,49 +123,56 @@ async function registerImportedAssets(
   assetsClient: ConnectedBusinessClient,
   input: ImportAssetRegistration,
 ): Promise<void> {
-  await assetsClient.$transaction(async (transaction) => {
-    const now = new Date()
-    for (const asset of input.assets) {
-      await createAssetRow(transaction, asset, now)
-      await insertVersionLink(
-        transaction,
-        {
-          workspaceId: asset.workspaceId,
-          ownerNamespace: asset.ownerNamespace,
-          linkId: asset.linkId,
-          assetId: asset.assetId,
-          uploadId: asset.platformUploadId,
-          platformVersionId: asset.platformVersionId,
-          sha256: asset.sha256,
-          byteSize: asset.byteSize,
-          contentType: asset.contentType,
-          fileName: asset.fileName,
-          versionNumber: 1,
-        },
-        now,
-      )
-      for (const reference of asset.references) {
-        await createReferenceRow(
+  try {
+    await assetsClient.$transaction(async (transaction) => {
+      const now = new Date()
+      for (const asset of input.assets) {
+        await createAssetRow(transaction, asset, now)
+        await insertVersionLink(
           transaction,
           {
             workspaceId: asset.workspaceId,
             ownerNamespace: asset.ownerNamespace,
-            referenceId: reference.referenceId,
-            holderId: reference.holderId,
-            projectId: reference.projectId,
+            linkId: asset.linkId,
             assetId: asset.assetId,
-            versionLinkId: asset.linkId,
+            uploadId: asset.platformUploadId,
             platformVersionId: asset.platformVersionId,
+            sha256: asset.sha256,
+            byteSize: asset.byteSize,
+            contentType: asset.contentType,
+            fileName: asset.fileName,
+            versionNumber: 1,
           },
           now,
-          reference.pendingHold,
         )
+        for (const reference of asset.references) {
+          await createReferenceRow(
+            transaction,
+            {
+              workspaceId: asset.workspaceId,
+              ownerNamespace: asset.ownerNamespace,
+              referenceId: reference.referenceId,
+              holderId: reference.holderId,
+              projectId: reference.projectId,
+              assetId: asset.assetId,
+              versionLinkId: asset.linkId,
+              platformVersionId: asset.platformVersionId,
+            },
+            now,
+            reference.pendingHold,
+          )
+        }
       }
+      for (const reference of input.reusedReferences) {
+        await createReferenceRow(transaction, reference, now)
+      }
+    })
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 'P2002') {
+      throw new AssetStoreConflictError('imported asset identity already exists')
     }
-    for (const reference of input.reusedReferences) {
-      await createReferenceRow(transaction, reference, now)
-    }
-  })
+    throw error
+  }
 }
 
 async function deleteImportedAssets(
@@ -212,7 +219,7 @@ export function importAssetStoreOperations(assetsClient: ConnectedBusinessClient
 
     deleteImportedAssets: (input: ImportAssetCleanup) => deleteImportedAssets(assetsClient, input),
 
-    enqueueReleaseOutbox: (input: OutboxInput): Promise<HoldOutboxRecord> =>
-      insertOutbox(assetsClient, input),
+    enqueueReleaseOutbox: (input: OutboxInput, lease?: OutboxLeaseInput): Promise<HoldOutboxRecord> =>
+      insertOutbox(assetsClient, input, lease),
   }
 }

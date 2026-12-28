@@ -81,6 +81,18 @@ function mediaReference(node: CanvasNode): {
   return { assetId, referenceId, versionLinkId, versionId }
 }
 
+function hasCanvasPersonalHold(
+  platform: AssetsPlatformStub,
+  versionId: string,
+  canvasId: string,
+  nodeId: string,
+): boolean {
+  const prefix = `canvas-personal:${canvasId}:${nodeId}:`
+  return platform
+    .activeHolds(versionId)
+    .some((holderId) => holderId.startsWith(prefix) && /^[0-9a-f]{8}$/.test(holderId.slice(prefix.length)))
+}
+
 export async function runCanvasInsertScenario(
   ctx: FlowContext,
   platform: AssetsPlatformStub,
@@ -169,7 +181,7 @@ export async function runCanvasInsertScenario(
     assert.ok(media)
     assert.equal(media.sha256, entry.file?.sha256)
     assert.equal(media.bytes, entry.file?.byteSize)
-    assert.equal(platform.isHeld(reference.versionId, `canvas-personal:${canvas.id}:${node.id}`), true)
+    assert.equal(hasCanvasPersonalHold(platform, reference.versionId, canvas.id, node.id), true)
   }
   assert.equal(
     saved.document.media.find((item) => item.mimeType === 'image/png')?.sha256,

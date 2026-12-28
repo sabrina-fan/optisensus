@@ -1,4 +1,4 @@
-import { AccessError } from './access-policy.js'
+import { AccessError, type WorkbenchKind } from './access-policy.js'
 import type { HoldOutboxRecord, OutboxLeaseFence } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
 import type { PlatformAssetsClient } from './platform-assets.client.js'
@@ -9,6 +9,7 @@ export type AssetOutboxDrainDeps = {
     | 'markOutboxDone'
     | 'markOutboxAttempt'
     | 'referenceByHolder'
+    | 'holderIsActive'
     | 'activatePendingReference'
     | 'markPendingReselect'
   >
@@ -16,6 +17,7 @@ export type AssetOutboxDrainDeps = {
   readonly caller: { readonly ownerNamespace: string; readonly actorId: string }
   readonly workspaceId: string
   readonly ownerNamespace: string
+  readonly workbench: WorkbenchKind
 }
 
 function fenceOf(row: HoldOutboxRecord): OutboxLeaseFence | undefined {
@@ -72,6 +74,17 @@ export async function drainAssetOutboxRow(
 ): Promise<'done' | 'pending'> {
   try {
     if (row.operation === 'acquire') return await drainAcquire(deps, row)
+    if (
+      await deps.assetStore.holderIsActive({
+        workspaceId: deps.workspaceId,
+        ownerNamespace: deps.ownerNamespace,
+        workbench: deps.workbench,
+        holderId: row.holderId,
+        platformVersionId: row.platformVersionId,
+      })
+    ) {
+      return (await markDone(deps, row)) ? 'done' : 'pending'
+    }
     await deps.platform.releaseHold(deps.caller, row.platformVersionId, row.holderId)
     return (await markDone(deps, row)) ? 'done' : 'pending'
   } catch (error) {

@@ -42,6 +42,7 @@ import {
 } from './canvas-assistant/index.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { PlatformGatewayService } from './platform-gateway.service.js'
+import { drainCanvasReleasesBestEffort, type CanvasResourceRelease } from './canvas-resource-release.ts'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
 import { withAssistantScope, recordAssistantAudit, canvasScopeOf } from './canvas-assistant/http-support.js'
@@ -263,6 +264,7 @@ export class CanvasAssistantService {
           canvasId,
           changeId,
           ...input,
+          onCommitted: (release) => this.drainReleasedReferences(scope, release),
           checkMedia: async (grant, media) => {
             const access = { route, assets: this.assets, workbench: this.workbench }
             await authorizeHistory({ scope: boundScope, grant, store, access, deps: { canvasId } }, { media })
@@ -324,6 +326,7 @@ export class CanvasAssistantService {
           canvasId,
           changeId,
           ...(input.expectedVersion === undefined ? {} : { expectedVersion: input.expectedVersion }),
+          onCommitted: (release) => this.drainReleasedReferences(scope, release),
         })
         await this.audit(scope, canvasId, {
           action: 'change.undo',
@@ -369,6 +372,25 @@ export class CanvasAssistantService {
       reason: auditFieldsOf(error).code,
       details: { changeId, code: auditFieldsOf(error).code },
     })
+  }
+
+  private async drainReleasedReferences(
+    scope: AssistantHttpScope,
+    release: CanvasResourceRelease,
+  ): Promise<void> {
+    await drainCanvasReleasesBestEffort(
+      {
+        assetStore: await this.assets.store(),
+        platform: this.gateway.forAssets(),
+        caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
+        scope: {
+          workspaceId: scope.workspaceId,
+          ownerNamespace: scope.ownerNamespace,
+          workbench: 'ic',
+        },
+      },
+      release,
+    )
   }
 
   private async withScope<T extends AccessResult>(

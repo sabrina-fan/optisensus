@@ -72,6 +72,12 @@ export type OutboxInput = StoreInput & {
   operation?: 'release' | 'acquire'
 }
 
+export type OutboxLeaseInput = {
+  owner: string
+  token: string
+  expiresAt: Date
+}
+
 export type CreatePendingReferenceInput = CreateReferenceInput & {
   outboxId: string
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { databaseAdminUrl } from '@optisensus/database'
 import type { AssetStore } from '../../src/asset-store.ts'
 import type { CanvasDocument, CanvasNode } from '../../src/canvas/index.ts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
@@ -13,6 +14,7 @@ import {
 } from './permissions-http-flow.mts'
 import {
   canvasPath,
+  copyCanvas,
   createCanvas,
   deleteCanvas,
   openCanvas,
@@ -25,6 +27,8 @@ import {
   type IcWorkspace,
   type PersonalAssetEntryView,
 } from './personal-assets-http-setup.mts'
+import type { AssetsPlatformStub } from './assets-platform-stub.mts'
+import { installIc011ReceiptFailureTrigger } from '../../../../infrastructure/database/support/ic011-resource-release-probe.mts'
 
 type Group = {
   account: ActiveAccount
@@ -78,6 +82,18 @@ function bindingOf(node: CanvasNode): AssetBinding {
   const binding = value as Partial<AssetBinding>
   assert.ok(binding.assetId && binding.versionLinkId && binding.referenceId && binding.versionId)
   return binding as AssetBinding
+}
+
+function hasCanvasPersonalHold(
+  platform: AssetsPlatformStub,
+  versionId: string,
+  canvasId: string,
+  nodeId: string,
+): boolean {
+  const prefix = `canvas-personal:${canvasId}:${nodeId}:`
+  return platform
+    .activeHolds(versionId)
+    .some((holderId) => holderId.startsWith(prefix) && /^[0-9a-f]{8}$/.test(holderId.slice(prefix.length)))
 }
 
 function codeOf(response: ApiResponse): string {
@@ -233,10 +249,7 @@ export async function runCanvasValidationAndDeleteScenario(
   assert.equal(personalReference.target, `canvas:${canvas.id}:node:${imageNode.id}`)
   assert.equal(platform.isHeld(image.assetVersionId!, `personal-entry:${image.id}`), true)
   assert.equal(platform.isHeld(image.assetVersionId!, `personal-ref:${personalReference.id}`), true)
-  assert.equal(
-    platform.isHeld(projectBinding.versionId, `canvas-personal:${canvas.id}:${storedImage.id}`),
-    true,
-  )
+  assert.equal(hasCanvasPersonalHold(platform, projectBinding.versionId, canvas.id, storedImage.id), true)
 
   const badMetadataNode = canvasNode('image', '伪造元数据', 900)
   badMetadataNode.metadata = { forged: true }
@@ -332,10 +345,7 @@ export async function runCanvasValidationAndDeleteScenario(
   assert.equal(await listedEntry(ctx, group, image.id), undefined)
   assert.equal(platform.isHeld(image.assetVersionId!, `personal-entry:${image.id}`), false)
   assert.equal(platform.isHeld(image.assetVersionId!, `personal-ref:${personalReference.id}`), false)
-  assert.equal(
-    platform.isHeld(projectBinding.versionId, `canvas-personal:${canvas.id}:${storedImage.id}`),
-    true,
-  )
+  assert.equal(hasCanvasPersonalHold(platform, projectBinding.versionId, canvas.id, storedImage.id), true)
   assert.equal((await projectReference(env, group, canvas.id, projectBinding))?.state, 'active')
   assert.deepEqual(await openCanvas(ctx, group, canvas.id), saved)
   const projectPreview = await previewMedia(ctx, group, saved, storedImage.id)
@@ -348,10 +358,7 @@ export async function runCanvasValidationAndDeleteScenario(
   })
   assert.equal(removedCanvas.status, 'deleted')
   assert.equal((await projectReference(env, group, canvas.id, projectBinding))?.state, 'released')
-  assert.equal(
-    platform.isHeld(projectBinding.versionId, `canvas-personal:${canvas.id}:${storedImage.id}`),
-    false,
-  )
+  assert.equal(hasCanvasPersonalHold(platform, projectBinding.versionId, canvas.id, storedImage.id), false)
   const remainingText = await listedEntry(ctx, group, text.id)
   assert.ok(remainingText)
   assert.deepEqual(remainingText.references, [])
@@ -409,14 +416,8 @@ export async function runCanvasReplacementScenario(
   assert.equal(replaced.version, 3)
   assert.equal((await projectReference(env, group, canvas.id, imageBinding))?.state, 'active')
   assert.equal((await projectReference(env, group, canvas.id, audioBinding))?.state, 'active')
-  assert.equal(
-    platform.isHeld(imageBinding.versionId, `canvas-personal:${canvas.id}:${storedImage.id}`),
-    true,
-  )
-  assert.equal(
-    platform.isHeld(audioBinding.versionId, `canvas-personal:${canvas.id}:${storedAudio.id}`),
-    true,
-  )
+  assert.equal(hasCanvasPersonalHold(platform, imageBinding.versionId, canvas.id, storedImage.id), true)
+  assert.equal(hasCanvasPersonalHold(platform, audioBinding.versionId, canvas.id, storedAudio.id), true)
   assert.equal((await listedEntry(ctx, group, image.id))?.references.length, 1)
   assert.deepEqual((await listedEntry(ctx, group, audio.id))?.references, [])
 
@@ -428,10 +429,7 @@ export async function runCanvasReplacementScenario(
   )
   assert.equal(withoutOriginalImage.version, 4)
   assert.equal((await projectReference(env, group, canvas.id, imageBinding))?.state, 'active')
-  assert.equal(
-    platform.isHeld(imageBinding.versionId, `canvas-personal:${canvas.id}:${storedImage.id}`),
-    true,
-  )
+  assert.equal(hasCanvasPersonalHold(platform, imageBinding.versionId, canvas.id, storedImage.id), true)
   assert.deepEqual((await listedEntry(ctx, group, image.id))?.references, [])
 
   const cleared = savedCanvas(
@@ -446,7 +444,7 @@ export async function runCanvasReplacementScenario(
     [audioBinding, audioReplacement.id],
   ] as const) {
     assert.equal((await projectReference(env, group, canvas.id, binding))?.state, 'released')
-    assert.equal(platform.isHeld(binding.versionId, `canvas-personal:${canvas.id}:${nodeId}`), false)
+    assert.equal(hasCanvasPersonalHold(platform, binding.versionId, canvas.id, nodeId), false)
   }
 }
 
@@ -548,10 +546,7 @@ export async function runCanvasCollaborationScenario(
   )
   assert.equal(memberRemovedImage.version, 3)
   assert.equal(platform.isHeld(image.assetVersionId!, `personal-ref:${ownerImageRef.id}`), false)
-  assert.equal(
-    platform.isHeld(imageBinding.versionId, `canvas-personal:${canvas.id}:${storedImage.id}`),
-    false,
-  )
+  assert.equal(hasCanvasPersonalHold(platform, imageBinding.versionId, canvas.id, storedImage.id), false)
   assert.equal((await projectReference(env, ownerGroup, canvas.id, imageBinding))?.state, 'released')
   assert.deepEqual((await listedEntry(ctx, ownerGroup, image.id))?.references, [])
   assert.equal((await listedEntry(ctx, ownerGroup, text.id))?.references.length, 1)
@@ -614,9 +609,8 @@ export async function runCanvasIdempotencyScenario(
   assert.equal((await listedEntry(ctx, group, image.id))?.references.length, 1)
   const storedImage = firstSaved.document.nodes.find((node) => node.id === imageNode.id)!
   const binding = bindingOf(storedImage)
-  assert.deepEqual(platform.activeHolds(binding.versionId), [
-    `canvas-personal:${canvas.id}:${storedImage.id}`,
-  ])
+  assert.equal(hasCanvasPersonalHold(platform, binding.versionId, canvas.id, storedImage.id), true)
+  assert.equal(platform.activeHolds(binding.versionId).length, 1)
 
   const requestCount = platform.requests.length
   const replay = savedCanvas(await saveDocument(ctx, group, canvas.id, canvas.version, document, imports))
@@ -645,6 +639,38 @@ export async function runCanvasIdempotencyScenario(
   const requestConflict = await saveDocument(ctx, group, canvas.id, canvas.version, document, changedRequest)
   assert.equal(requestConflict.status, 412, requestConflict.text)
   assert.equal(codeOf(requestConflict), 'CANVAS_VERSION_CONFLICT')
+
+  const beforeCopy = await openCanvas(ctx, group, canvas.id)
+  assert.equal(beforeCopy.updatedAt, firstSaved.updatedAt)
+  const copied = await copyCanvas(ctx, group, {
+    canvasId: canvas.id,
+    expectedVersion: beforeCopy.version,
+    name: '并发插入幂等副本',
+  })
+  assert.notEqual(copied.id, canvas.id)
+  const afterCopy = await openCanvas(ctx, group, canvas.id)
+  assert.equal(afterCopy.updatedAt, beforeCopy.updatedAt)
+  assert.equal(afterCopy.version, beforeCopy.version)
+
+  const movedDocument = (x: number) => ({
+    ...afterCopy.document,
+    nodes: afterCopy.document.nodes.map((node, index) =>
+      index === 0 ? { ...node, position: { ...node.position, x } } : node,
+    ),
+  })
+  const [writeA, writeB] = await Promise.all([
+    saveDocument(ctx, group, canvas.id, afterCopy.version, movedDocument(120)),
+    saveDocument(ctx, group, canvas.id, afterCopy.version, movedDocument(240)),
+  ])
+  const winnerResponse = writeA.status === 200 ? writeA : writeB
+  const loserResponse = writeA.status === 200 ? writeB : writeA
+  const winner = savedCanvas(winnerResponse)
+  assert.equal(loserResponse.status, 412, loserResponse.text)
+  assert.equal(codeOf(loserResponse), 'CANVAS_VERSION_CONFLICT')
+  const afterConcurrent = await openCanvas(ctx, group, canvas.id)
+  assert.equal(afterConcurrent.version, winner.version)
+  assert.equal(afterConcurrent.updatedAt, winner.updatedAt)
+  assert.deepEqual(afterConcurrent.document, winner.document)
 
   const guardCanvas = await createCanvas(ctx, group, { name: '导入防护' })
   const guardNode = canvasNode('image', '被拒绝的导入', 80)
@@ -712,7 +738,7 @@ export async function runCanvasRollbackScenario(
     assert.equal(codeOf(response), 'PERSONAL_ASSET_STORAGE_FAILED', `${fault}: ${response.text}`)
     assert.deepEqual(await openCanvas(ctx, group, canvas.id), canvas)
     assert.deepEqual((await listedEntry(ctx, group, image.id))?.references, [])
-    assert.equal(platform.isHeld(image.assetVersionId!, `canvas-personal:${canvas.id}:${node.id}`), false)
+    assert.equal(hasCanvasPersonalHold(platform, image.assetVersionId!, canvas.id, node.id), false)
     assert.deepEqual(platform.activeHolds(image.assetVersionId!), [`personal-entry:${image.id}`])
     assert.equal(
       await withAssetStore(env, async (store) => {
@@ -728,6 +754,48 @@ export async function runCanvasRollbackScenario(
   }
 
   assert.ok(lastNode && lastImports)
+  const adminUrl = databaseAdminUrl(env.container.adminUrl, env.space.database)
+  const holdEventStart = platform.holdEvents.length
+  const dropReceiptTrigger = await installIc011ReceiptFailureTrigger(adminUrl, workspace.account.userId)
+  let receiptFailed: ApiResponse
+  try {
+    receiptFailed = await saveDocument(
+      ctx,
+      group,
+      canvas.id,
+      canvas.version,
+      { ...canvas.document, nodes: [lastNode] },
+      lastImports,
+    )
+  } finally {
+    await dropReceiptTrigger()
+  }
+  assert.ok(receiptFailed.status >= 500, receiptFailed.text)
+  assert.deepEqual(await openCanvas(ctx, group, canvas.id), canvas)
+  assert.deepEqual((await listedEntry(ctx, group, image.id))?.references, [])
+  assert.deepEqual(platform.activeHolds(image.assetVersionId!), [`personal-entry:${image.id}`])
+  const acquiredDuringFailure = platform.holdEvents
+    .slice(holdEventStart)
+    .filter(
+      (event) =>
+        event.action === 'acquire' &&
+        event.ownerNamespace === workspace.namespace &&
+        event.outcome === 'active',
+    )
+  assert.ok(acquiredDuringFailure.length >= 2)
+  for (const event of acquiredDuringFailure) {
+    assert.equal(platform.isHeld(event.versionId, event.holderId), false)
+  }
+  assert.equal(
+    await withAssetStore(env, async (store) => {
+      const assets = await store.assetsForProject(canvas.id, group.workspaceId, group.namespace)
+      const pending = await store.pendingOutbox(group.workspaceId, group.namespace)
+      assert.equal(pending.length, 0)
+      return assets.length
+    }),
+    0,
+  )
+
   const retried = savedCanvas(
     await saveDocument(
       ctx,

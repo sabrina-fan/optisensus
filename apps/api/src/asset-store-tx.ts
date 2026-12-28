@@ -9,7 +9,13 @@ import {
   type ReferenceRecord,
   type VersionLinkRecord,
 } from './asset-records.js'
-import type { CreateAssetCompleteInput, OutboxInput, ReferenceKey, StoreInput } from './asset-store-types.js'
+import type {
+  CreateAssetCompleteInput,
+  OutboxInput,
+  OutboxLeaseInput,
+  ReferenceKey,
+  StoreInput,
+} from './asset-store-types.js'
 
 export type VersionLinkInput = StoreInput & {
   linkId: string
@@ -52,6 +58,7 @@ export async function selectReference(
 export async function insertOutbox(
   transaction: BusinessModels,
   input: OutboxInput,
+  lease?: OutboxLeaseInput,
 ): Promise<HoldOutboxRecord> {
   const now = new Date()
   const row = await transaction.assetHoldOutbox.create({
@@ -67,6 +74,9 @@ export async function insertOutbox(
       createdAt: now,
       updatedAt: now,
       completedAt: null,
+      leaseOwner: lease?.owner ?? null,
+      leaseToken: lease?.token ?? null,
+      leaseExpiresAt: lease?.expiresAt ?? null,
     },
   })
   return toHoldOutboxRecord(row)

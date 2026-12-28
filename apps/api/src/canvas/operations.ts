@@ -380,7 +380,7 @@ function classifyAssetReferences(
   return { protectedAssetReferences: protectedRefs.sort(), releasedAssetReferences: releasedRefs.sort() }
 }
 
-export type CanvasReleasedAssetReference = {
+type CanvasReleasedAssetReference = {
   referenceId: string
   assetId: string
   mediaKeys: string[]

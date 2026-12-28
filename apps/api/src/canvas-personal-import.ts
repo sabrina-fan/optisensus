@@ -1,30 +1,45 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
+import type { BusinessTransaction } from '@optisensus/database'
 import type { AssetStore } from './asset-store.ts'
-import type { ImportNewAssetInput } from './asset-store-import.ts'
+import type { OutboxLeaseInput } from './asset-store-types.ts'
 import type { CanvasStore } from './canvas-store.ts'
 import {
   CanvasError,
-  diffCanvasNodeResources,
   parseCanvasDocument,
   type CanvasDocument,
   type CanvasNode,
   type CanvasProject,
 } from './canvas/index.ts'
-import { newReceiptId, type PersonalAssetOperations } from './personal-assets/common.ts'
+import {
+  canvasDocumentRelease,
+  databaseErrorHasMarker,
+  drainCanvasReleasesBestEffort,
+  parseCanvasPersonalSnapshot,
+  releaseCanvasResourcesInTransaction,
+  writeCanvasPersonalReceiptsInTransaction,
+  type CanvasPersonalSnapshot,
+  type CanvasReleaseOutbox,
+  type CanvasResourceRelease,
+} from './canvas-resource-release.ts'
+import { newReferenceId, referenceHolder } from './personal-assets/common.ts'
 import { PersonalAssetError } from './personal-assets/errors.ts'
-import { addPersonalReference } from './personal-assets/service-references.ts'
 import {
   acquirePersonalHold,
-  drainPersonalOutbox,
   fetchPersonalVersionBytes,
   uploadPersonalBytes,
 } from './personal-assets/storage.ts'
 import type { PersonalAssetStore } from './personal-assets/store.ts'
-import type { PersonalAssetKind, PersonalAssetRecord, PersonalAssetScope } from './personal-assets/types.ts'
+import type {
+  PersonalAssetKind,
+  PersonalAssetRecord,
+  PersonalAssetReferenceRecord,
+  PersonalAssetScope,
+  PersonalAssetUploadedFile,
+} from './personal-assets/types.ts'
 import type { PlatformAssetsClient, PlatformCaller } from './platform-assets.client.ts'
 
-export type CanvasPersonalImport = { nodeId: string; entryId: string; requestId: string }
+type CanvasPersonalImport = { nodeId: string; entryId: string; requestId: string }
 
 type CanvasPersonalScope = {
   workspaceId: string
@@ -33,29 +48,41 @@ type CanvasPersonalScope = {
   userId: string
 }
 
+type ProjectBinding = {
+  assetId: string
+  linkId: string
+  referenceId: string
+  holderId: string
+  upload: PersonalAssetUploadedFile
+}
+
 type ImportSpec = {
   declaration: CanvasPersonalImport
   node: CanvasNode
   entry: PersonalAssetRecord
-  bytes?: Buffer
-}
-
-type ReservedAsset = {
-  asset: ImportNewAssetInput
-  holderId: string
-  platformVersionId: string
-}
-
-type ReservedReference = {
-  entryId: string
+  existingReference: PersonalAssetReferenceRecord | null
   referenceId: string
-  holderId: string
-  assetVersionId: string | null
+  generation: number
+  personalHolderId: string
+  project?: ProjectBinding
 }
 
-type RollbackState = {
-  assets: ReservedAsset[]
-  references: ReservedReference[]
+type TemporaryOutbox = CanvasReleaseOutbox & {
+  lease: OutboxLeaseInput
+}
+
+type TemporaryReleases = {
+  projectOutbox: TemporaryOutbox[]
+  personalOutbox: TemporaryOutbox[]
+}
+
+type PreparedImports = {
+  specs: ImportSpec[]
+  document: CanvasDocument
+}
+
+type SaveState = {
+  releases?: CanvasResourceRelease
 }
 
 export type SaveCanvasDocumentWithPersonalAssetsInput = {
@@ -72,17 +99,16 @@ export type SaveCanvasDocumentWithPersonalAssetsInput = {
   now?: (() => Date) | undefined
 }
 
-type AssetBinding = {
-  assetId: string
-  versionLinkId: string
-  referenceId: string
-  versionId: string
-}
-
 const importTypes = new Set<PersonalAssetKind>(['text', 'image', 'video', 'audio'])
+const IMPORT_RELEASE_LEASE_MS = 120_000
+const MAX_IMPORTS = 64
 
 function invalidImport(message = '个人素材插入请求不合法'): never {
   throw new CanvasError('INVALID_CANVAS_INPUT', message)
+}
+
+function conflict(): never {
+  throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
 }
 
 function personalScope(input: { scope: CanvasPersonalScope }): PersonalAssetScope {
@@ -94,15 +120,6 @@ function personalScope(input: { scope: CanvasPersonalScope }): PersonalAssetScop
   }
 }
 
-function personalOps(input: SaveCanvasDocumentWithPersonalAssetsInput): PersonalAssetOperations {
-  return {
-    platform: input.platform,
-    caller: input.caller,
-    store: input.personalStore,
-    scope: personalScope(input),
-  }
-}
-
 function extensionOf(fileName: string, contentType: string): string {
   const dot = fileName.lastIndexOf('.')
   const raw = dot >= 0 ? fileName.slice(dot + 1) : ''
@@ -111,12 +128,40 @@ function extensionOf(fileName: string, contentType: string): string {
   return /^[a-z0-9]{1,16}$/u.test(subtype) ? subtype : 'bin'
 }
 
+function validateImportDeclarations(value: unknown): void {
+  if (!Array.isArray(value) || value.length > MAX_IMPORTS) invalidImport()
+  const nodeIds = new Set<string>()
+  const requestIds = new Set<string>()
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) invalidImport()
+    const item = entry as Record<string, unknown>
+    if (
+      typeof item.nodeId !== 'string' ||
+      item.nodeId.trim().length === 0 ||
+      item.nodeId.length > 512 ||
+      typeof item.entryId !== 'string' ||
+      item.entryId.trim().length === 0 ||
+      item.entryId.length > 512 ||
+      typeof item.requestId !== 'string' ||
+      item.requestId.trim().length === 0 ||
+      item.requestId.length > 512 ||
+      nodeIds.has(item.nodeId) ||
+      requestIds.has(item.requestId)
+    ) {
+      invalidImport()
+    }
+    nodeIds.add(item.nodeId)
+    requestIds.add(item.requestId)
+  }
+}
+
 function validateImportNodes(
   current: CanvasProject,
   document: CanvasDocument,
   imports: readonly CanvasPersonalImport[],
   requireNewImports: boolean,
 ): void {
+  if (imports.length > MAX_IMPORTS) invalidImport()
   const currentIds = new Set(current.document.nodes.map((node) => node.id))
   const existingPersonalMediaKeys = new Set(
     current.document.nodes.flatMap((node) => {
@@ -124,8 +169,12 @@ function validateImportNodes(
       return typeof storageKey === 'string' && storageKey.startsWith('canvas-personal:') ? [storageKey] : []
     }),
   )
-  const importIds = new Set(imports.map((item) => item.nodeId))
+  const importIds = new Set<string>()
+  const requestIds = new Set<string>()
   for (const item of imports) {
+    if (importIds.has(item.nodeId) || requestIds.has(item.requestId)) invalidImport()
+    importIds.add(item.nodeId)
+    requestIds.add(item.requestId)
     const node = document.nodes.find((candidate) => candidate.id === item.nodeId)
     if (
       !node ||
@@ -153,12 +202,46 @@ function validateImportNodes(
   }
 }
 
-async function prepareSpecs(
+async function enqueueTemporaryOutbox(
+  input: SaveCanvasDocumentWithPersonalAssetsInput,
+  target: TemporaryOutbox[],
+  leaseOwner: string,
+  platformVersionId: string,
+  holderId: string,
+): Promise<void> {
+  const row: TemporaryOutbox = {
+    outboxId: `out_${randomUUID()}`,
+    platformVersionId,
+    holderId,
+    lease: {
+      owner: leaseOwner,
+      token: randomUUID(),
+      expiresAt: new Date(Date.now() + IMPORT_RELEASE_LEASE_MS),
+    },
+  }
+  // 先进入内存列表，即使数据库写入响应丢失也能按精确 ID 清理。
+  target.push(row)
+  await input.assetStore.enqueueReleaseOutbox(
+    {
+      id: row.outboxId,
+      workspaceId: input.scope.workspaceId,
+      ownerNamespace: input.scope.ownerNamespace,
+      platformVersionId,
+      holderId,
+      operation: 'release',
+    },
+    row.lease,
+  )
+}
+
+async function prepareImports(
   input: SaveCanvasDocumentWithPersonalAssetsInput,
   document: CanvasDocument,
   imports: readonly CanvasPersonalImport[],
-): Promise<ImportSpec[]> {
+  temporary: TemporaryReleases,
+): Promise<PreparedImports> {
   const scope = personalScope(input)
+  const leaseOwner = `canvas-import:${randomUUID()}`
   const specs: ImportSpec[] = []
   for (const declaration of imports) {
     const node = document.nodes.find((candidate) => candidate.id === declaration.nodeId)!
@@ -168,34 +251,122 @@ async function prepareSpecs(
     if (entry.kind !== 'text' && (!entry.file || !entry.assetVersionId)) {
       throw new PersonalAssetError('PERSONAL_ASSET_VERSION_UNAVAILABLE')
     }
-    const bytes =
-      entry.kind === 'text'
-        ? undefined
-        : await fetchPersonalVersionBytes(input.platform, input.caller, entry.file!)
-    specs.push({ declaration, node, entry, ...(bytes === undefined ? {} : { bytes }) })
-  }
-  return specs
-}
-
-function importedMetadata(spec: ImportSpec, assetReference?: AssetBinding): CanvasNode['metadata'] {
-  if (spec.entry.kind === 'text') {
-    return {
-      content: spec.entry.content ?? '',
-      importRequestId: spec.declaration.requestId,
+    if (
+      entry.kind !== 'text' &&
+      entry.file &&
+      entry.assetVersionId &&
+      entry.file.assetVersionId !== entry.assetVersionId
+    ) {
+      throw new PersonalAssetError('PERSONAL_ASSET_VERSION_UNAVAILABLE')
     }
+
+    const target = `canvas:${input.canvasId}:node:${declaration.nodeId}`
+    const existingReference = await input.personalStore.referenceByTarget(scope, entry.id, target)
+    if (
+      existingReference?.state === 'active' ||
+      (existingReference !== null && existingReference.state !== 'released')
+    ) {
+      conflict()
+    }
+    const referenceId = existingReference?.id ?? newReferenceId()
+    const generation = existingReference ? existingReference.generation + 1 : 1
+    const personalHolderId = referenceHolder(referenceId, generation)
+
+    if (entry.kind === 'text') {
+      specs.push({
+        declaration,
+        node,
+        entry,
+        existingReference,
+        referenceId,
+        generation,
+        personalHolderId,
+      })
+      continue
+    }
+
+    const file = entry.file!
+    const bytes = await fetchPersonalVersionBytes(input.platform, input.caller, file)
+    const upload = await uploadPersonalBytes(input.platform, input.caller, {
+      fileName: file.fileName,
+      contentType: file.contentType,
+      bytes,
+    })
+    const project: ProjectBinding = {
+      assetId: `ast_${randomUUID()}`,
+      linkId: `alv_${randomUUID()}`,
+      referenceId: `ref_${randomUUID()}`,
+      holderId: `canvas-personal:${input.canvasId}:${node.id}:${randomUUID().slice(0, 8)}`,
+      upload,
+    }
+    specs.push({
+      declaration,
+      node,
+      entry,
+      existingReference,
+      referenceId,
+      generation,
+      personalHolderId,
+      project,
+    })
+
+    await enqueueTemporaryOutbox(
+      input,
+      temporary.projectOutbox,
+      leaseOwner,
+      upload.assetVersionId,
+      project.holderId,
+    )
+    await enqueueTemporaryOutbox(
+      input,
+      temporary.personalOutbox,
+      leaseOwner,
+      entry.assetVersionId!,
+      personalHolderId,
+    )
+    await acquirePersonalHold(input.platform, input.caller, upload.assetVersionId, project.holderId)
+    await acquirePersonalHold(input.platform, input.caller, entry.assetVersionId!, personalHolderId)
   }
-  const file = spec.entry.file!
-  return {
-    storageKey: `canvas-personal:${spec.declaration.requestId}`,
-    mimeType: file.contentType,
-    bytes: file.byteSize,
-    sha256: file.sha256,
-    ...(file.width === null ? {} : { width: file.width }),
-    ...(file.height === null ? {} : { height: file.height }),
-    ...(file.durationMs === null ? {} : { durationMs: file.durationMs }),
-    ...(assetReference === undefined ? {} : { assetReference }),
-    importRequestId: spec.declaration.requestId,
-  }
+
+  const finalSpecs = specs.map((spec) => {
+    if (spec.entry.kind === 'text') {
+      return {
+        ...spec,
+        node: {
+          ...spec.node,
+          metadata: {
+            content: spec.entry.content ?? '',
+            importRequestId: spec.declaration.requestId,
+          },
+        },
+      }
+    }
+    const project = spec.project!
+    const file = spec.entry.file!
+    return {
+      ...spec,
+      node: {
+        ...spec.node,
+        metadata: {
+          storageKey: `canvas-personal:${spec.declaration.requestId}`,
+          mimeType: file.contentType,
+          bytes: file.byteSize,
+          sha256: file.sha256,
+          ...(file.width === null ? {} : { width: file.width }),
+          ...(file.height === null ? {} : { height: file.height }),
+          ...(file.durationMs === null ? {} : { durationMs: file.durationMs }),
+          assetReference: {
+            assetId: project.assetId,
+            versionLinkId: project.linkId,
+            referenceId: project.referenceId,
+            versionId: project.upload.assetVersionId,
+          },
+          importRequestId: spec.declaration.requestId,
+        },
+      },
+    }
+  })
+  return { specs: finalSpecs, document: finalDocument(document, finalSpecs) }
 }
 
 function finalDocument(inputDocument: CanvasDocument, specs: readonly ImportSpec[]): CanvasDocument {
@@ -203,9 +374,7 @@ function finalDocument(inputDocument: CanvasDocument, specs: readonly ImportSpec
   const media = [...inputDocument.media]
   const nodes = inputDocument.nodes.map((node) => {
     const spec = byId.get(node.id)
-    if (!spec) return node
-    const metadata = spec.node.metadata
-    return { ...node, metadata }
+    return spec ? { ...node, metadata: spec.node.metadata } : node
   })
   for (const spec of specs) {
     if (spec.entry.kind === 'text') continue
@@ -249,7 +418,7 @@ function currentSupportsReplay(
       if (typeof stored.metadata.content !== 'string') return false
     } else {
       const key = stored.metadata.storageKey
-      if (typeof key !== 'string' || !key.startsWith('canvas-personal:')) return false
+      if (key !== `canvas-personal:${declaration.requestId}`) return false
       const reference = stored.metadata.assetReference
       if (!reference || typeof reference !== 'object' || Array.isArray(reference)) return false
       if (
@@ -257,8 +426,9 @@ function currentSupportsReplay(
         typeof reference.referenceId !== 'string' ||
         typeof reference.versionLinkId !== 'string' ||
         typeof reference.versionId !== 'string'
-      )
+      ) {
         return false
+      }
       importMediaKeys.add(key)
     }
   }
@@ -292,224 +462,167 @@ function currentSupportsReplay(
   return isDeepStrictEqual(currentRest, inputRest)
 }
 
-async function rollbackReserved(
+async function bindImportsInTransaction(
+  transaction: Pick<BusinessTransaction, '$queryRaw'>,
   input: SaveCanvasDocumentWithPersonalAssetsInput,
-  state: RollbackState,
-): Promise<void> {
-  for (const reference of [...state.references].reverse()) {
-    try {
-      const scope = personalScope(input)
-      await input.personalStore.releaseReference({
-        scope,
-        entryId: reference.entryId,
-        referenceId: reference.referenceId,
-        now: (input.now ?? (() => new Date()))(),
-        receiptId: newReceiptId(),
-      })
-      await drainPersonalOutbox(input.platform, input.caller, input.personalStore, scope)
-      await input.personalStore.deleteReference({ scope, referenceId: reference.referenceId })
-    } catch {
-      // 补偿失败不覆盖原始保存失败，未释放的 outbox 留给既有对账重试。
-    }
+  document: CanvasDocument,
+  specs: readonly ImportSpec[],
+  now: Date,
+): Promise<CanvasPersonalSnapshot> {
+  const payload = {
+    canvasId: input.canvasId,
+    workspaceId: input.scope.workspaceId,
+    ownerNamespace: input.scope.ownerNamespace,
+    workbench: 'ic',
+    userId: input.scope.userId,
+    expectedVersion: input.expectedVersion,
+    now: now.toISOString(),
+    imports: specs.map((spec) => {
+      const node = document.nodes.find((candidate) => candidate.id === spec.declaration.nodeId)
+      if (!node) throw new Error('导入后的画布节点缺失')
+      const storageKey = `canvas-personal:${spec.declaration.requestId}`
+      const media =
+        spec.entry.kind === 'text'
+          ? null
+          : (document.media.find((candidate) => candidate.storageKey === storageKey) ?? null)
+      if (spec.entry.kind !== 'text' && (!media || !spec.entry.file || !spec.project)) {
+        throw new Error('导入后的媒体登记缺失')
+      }
+      return {
+        nodeId: spec.declaration.nodeId,
+        importRequestId: spec.declaration.requestId,
+        entryId: spec.entry.id,
+        kind: spec.entry.kind,
+        entryVersionId: spec.entry.assetVersionId,
+        entryContent: spec.entry.content,
+        referenceId: spec.referenceId,
+        holderId: spec.personalHolderId,
+        generation: spec.generation,
+        existingReference: spec.existingReference
+          ? {
+              id: spec.existingReference.id,
+              state: spec.existingReference.state,
+              generation: spec.existingReference.generation,
+              holderId: spec.existingReference.holderId,
+              assetVersionId: spec.existingReference.assetVersionId,
+            }
+          : null,
+        node,
+        media,
+        file: spec.entry.file
+          ? {
+              assetVersionId: spec.entry.file.assetVersionId,
+              platformUploadId: spec.entry.file.platformUploadId,
+              sha256: spec.entry.file.sha256,
+              byteSize: spec.entry.file.byteSize,
+              contentType: spec.entry.file.contentType,
+              fileName: spec.entry.file.fileName,
+              width: spec.entry.file.width,
+              height: spec.entry.file.height,
+              durationMs: spec.entry.file.durationMs,
+            }
+          : null,
+        project: spec.project
+          ? {
+              projectId: input.canvasId,
+              assetId: spec.project.assetId,
+              linkId: spec.project.linkId,
+              referenceId: spec.project.referenceId,
+              holderId: spec.project.holderId,
+              platformVersionId: spec.project.upload.assetVersionId,
+              platformUploadId: spec.project.upload.platformUploadId,
+              name: node.title,
+              category: spec.entry.kind,
+              purpose: 'reference',
+              sha256: spec.project.upload.sha256,
+              byteSize: spec.project.upload.byteSize,
+              contentType: spec.project.upload.contentType,
+              fileName: spec.project.upload.fileName,
+            }
+          : null,
+      }
+    }),
   }
-  for (const reserved of [...state.assets].reverse()) {
-    const release = {
-      id: `out_${randomUUID()}`,
-      platformVersionId: reserved.platformVersionId,
-      holderId: reserved.holderId,
-    }
-    try {
-      await input.assetStore.deleteImportedAssets({
+  try {
+    const [row] = await transaction.$queryRaw<{ column1: string | null }[]>`
+      VALUES (business.bind_ic_canvas_imports(${JSON.stringify(payload)}::jsonb)::text)
+    `
+    if (typeof row?.column1 !== 'string') throw new Error('个人素材绑定未返回快照')
+    const parsed = parseCanvasPersonalSnapshot(JSON.parse(row.column1))
+    if (!parsed) throw new Error('个人素材绑定返回的快照无效')
+    return parsed
+  } catch (error) {
+    if (databaseErrorHasMarker(error, 'IC011_PERSONAL_ASSET_CONFLICT')) conflict()
+    throw error
+  }
+}
+
+async function renewTemporaryLeases(
+  input: SaveCanvasDocumentWithPersonalAssetsInput,
+  temporary: TemporaryReleases,
+): Promise<void> {
+  for (const row of [...temporary.projectOutbox, ...temporary.personalOutbox]) {
+    const now = new Date()
+    const renewed = await input.assetStore.renewOutboxLease(
+      row.outboxId,
+      row.lease.owner,
+      now,
+      new Date(now.getTime() + IMPORT_RELEASE_LEASE_MS),
+      row.lease.token,
+    )
+    if (!renewed) conflict()
+  }
+}
+
+function temporaryReleasePayload(temporary: TemporaryReleases): {
+  projectOutbox: CanvasReleaseOutbox[]
+  personalOutbox: CanvasReleaseOutbox[]
+} {
+  const strip = (row: TemporaryOutbox): CanvasReleaseOutbox => ({
+    outboxId: row.outboxId,
+    platformVersionId: row.platformVersionId,
+    holderId: row.holderId,
+  })
+  return {
+    projectOutbox: temporary.projectOutbox.map(strip),
+    personalOutbox: temporary.personalOutbox.map(strip),
+  }
+}
+
+async function cleanupTemporaryImports(
+  input: SaveCanvasDocumentWithPersonalAssetsInput,
+  temporary: TemporaryReleases,
+): Promise<void> {
+  for (const row of [...temporary.projectOutbox, ...temporary.personalOutbox]) {
+    await input.assetStore
+      .releaseOutboxLease(row.outboxId, row.lease.owner, row.lease.token)
+      .catch(() => undefined)
+  }
+  await drainCanvasReleasesBestEffort(
+    {
+      assetStore: input.assetStore,
+      platform: input.platform,
+      caller: input.caller,
+      scope: {
         workspaceId: input.scope.workspaceId,
         ownerNamespace: input.scope.ownerNamespace,
-        assetIds: [reserved.asset.assetId],
-        linkIds: [reserved.asset.linkId],
-        referenceIds: [reserved.asset.references[0]!.referenceId],
-        release,
-      })
-      try {
-        await input.platform.releaseHold(input.caller, reserved.platformVersionId, reserved.holderId)
-        await input.assetStore.markOutboxDone(release.id)
-      } catch {
-        // deleteImportedAssets 已登记持久释放 outbox。
-      }
-    } catch {
-      // 继续补偿其余资源并保留原始错误。
-    }
-  }
-}
-
-async function reserveImportedAsset(
-  input: SaveCanvasDocumentWithPersonalAssetsInput,
-  state: RollbackState,
-  spec: ImportSpec,
-): Promise<AssetBinding> {
-  if (spec.entry.kind === 'text' || !spec.bytes || !spec.entry.file) throw new Error('导入媒体缺少文件')
-  const uploaded = await uploadPersonalBytes(input.platform, input.caller, {
-    fileName: spec.entry.file.fileName,
-    contentType: spec.entry.file.contentType,
-    bytes: spec.bytes,
-  })
-  const assetId = `ast_${randomUUID()}`
-  const linkId = `alv_${randomUUID()}`
-  const referenceId = `ref_${randomUUID()}`
-  const holderId = `canvas-personal:${input.canvasId}:${spec.node.id}`
-  const asset: ImportNewAssetInput = {
-    workspaceId: input.scope.workspaceId,
-    ownerNamespace: input.scope.ownerNamespace,
-    projectId: input.canvasId,
-    assetId,
-    linkId,
-    name: spec.node.title,
-    category: spec.entry.kind,
-    purpose: 'reference',
-    platformVersionId: uploaded.assetVersionId,
-    platformUploadId: uploaded.platformUploadId,
-    sha256: uploaded.sha256,
-    byteSize: uploaded.byteSize,
-    contentType: uploaded.contentType,
-    fileName: uploaded.fileName,
-    references: [
-      {
-        pendingHold: true,
-        referenceId,
-        holderId,
-        projectId: input.canvasId,
+        workbench: 'ic',
       },
-    ],
-  }
-  await input.assetStore.registerImportedAssets({ assets: [asset], reusedReferences: [] })
-  state.assets.push({ asset, holderId, platformVersionId: uploaded.assetVersionId })
-  await acquirePersonalHold(input.platform, input.caller, uploaded.assetVersionId, holderId)
-  const active = await input.assetStore.activatePendingReference({
-    workspaceId: input.scope.workspaceId,
-    ownerNamespace: input.scope.ownerNamespace,
-    projectId: input.canvasId,
-    assetId,
-    referenceId,
-  })
-  if (!active || active.platformVersionId !== uploaded.assetVersionId || active.versionLinkId !== linkId) {
-    throw new PersonalAssetError('PERSONAL_ASSET_STORAGE_FAILED')
-  }
-  return {
-    assetId,
-    versionLinkId: linkId,
-    referenceId,
-    versionId: uploaded.assetVersionId,
-  }
+    },
+    temporaryReleasePayload(temporary),
+  )
 }
 
-async function reservePersonalReference(
+async function markTemporaryImportsDone(
   input: SaveCanvasDocumentWithPersonalAssetsInput,
-  state: RollbackState,
-  spec: ImportSpec,
+  temporary: TemporaryReleases,
 ): Promise<void> {
-  const target = `canvas:${input.canvasId}:node:${spec.node.id}`
-  const outcome = await addPersonalReference(
-    personalOps(input),
-    { entryId: spec.entry.id, target },
-    (input.now ?? (() => new Date()))(),
-  )
-  if (!outcome.created) invalidImport('素材引用已存在但节点尚不存在')
-  state.references.push({
-    entryId: spec.entry.id,
-    referenceId: outcome.reference.id,
-    holderId: outcome.reference.holderId,
-    assetVersionId: outcome.reference.assetVersionId,
-  })
-}
-
-export async function cleanupCanvasResourceChanges(
-  input: Omit<
-    SaveCanvasDocumentWithPersonalAssetsInput,
-    'expectedVersion' | 'document' | 'imports' | 'store'
-  > & {
-    previous: CanvasDocument
-    next: CanvasDocument
-  },
-): Promise<void> {
-  const diff = diffCanvasNodeResources(input.previous, input.next)
-  for (const reference of diff.releasedAssetReferences) {
-    const result = await input.assetStore.releaseReference({
-      workspaceId: input.scope.workspaceId,
-      ownerNamespace: input.scope.ownerNamespace,
-      projectId: input.canvasId,
-      assetId: reference.assetId,
-      referenceId: reference.referenceId,
-      outboxId: `out_${randomUUID()}`,
-    })
-    if (result?.outbox) {
-      try {
-        await input.platform.releaseHold(
-          input.caller,
-          result.outbox.platformVersionId,
-          result.outbox.holderId,
-        )
-        await input.assetStore.markOutboxDone(result.outbox.id)
-      } catch {
-        // 项目资产释放 outbox 已持久化，由既有对账流程重试。
-      }
-    }
-  }
-  const targets = diff.changedNodeIds.map((nodeId) => `canvas:${input.canvasId}:node:${nodeId}`)
-  if (targets.length > 0) {
-    await input.personalStore.releaseReferencesByTargets({
-      workspaceId: input.scope.workspaceId,
-      ownerNamespace: input.scope.ownerNamespace,
-      workbench: 'ic',
-      targets,
-      now: (input.now ?? (() => new Date()))(),
-    })
-    await drainPersonalOutbox(input.platform, input.caller, input.personalStore, personalScope(input))
-  }
-}
-
-export async function cleanupDeletedCanvasReferences(
-  input: Omit<
-    SaveCanvasDocumentWithPersonalAssetsInput,
-    'expectedVersion' | 'document' | 'imports' | 'store'
-  > & {
-    document: CanvasDocument
-  },
-): Promise<void> {
-  const references = await input.assetStore.referencesForProject(
-    input.canvasId,
-    input.scope.workspaceId,
-    input.scope.ownerNamespace,
-  )
-  for (const reference of references) {
-    if (reference.state === 'released') continue
-    const result = await input.assetStore.releaseReference({
-      workspaceId: input.scope.workspaceId,
-      ownerNamespace: input.scope.ownerNamespace,
-      projectId: input.canvasId,
-      assetId: reference.assetId,
-      referenceId: reference.id,
-      outboxId: `out_${randomUUID()}`,
-    })
-    if (result?.outbox) {
-      try {
-        await input.platform.releaseHold(
-          input.caller,
-          result.outbox.platformVersionId,
-          result.outbox.holderId,
-        )
-        await input.assetStore.markOutboxDone(result.outbox.id)
-      } catch {
-        // 释放 outbox 已持久化。
-      }
-    }
-  }
-  const targets = input.document.nodes.map((node) => `canvas:${input.canvasId}:node:${node.id}`)
-  if (targets.length > 0) {
-    await input.personalStore.releaseReferencesByTargets({
-      workspaceId: input.scope.workspaceId,
-      ownerNamespace: input.scope.ownerNamespace,
-      workbench: 'ic',
-      targets,
-      now: (input.now ?? (() => new Date()))(),
-    })
-    await drainPersonalOutbox(input.platform, input.caller, input.personalStore, personalScope(input))
+  for (const row of [...temporary.projectOutbox, ...temporary.personalOutbox]) {
+    await input.assetStore
+      .markOutboxDone(row.outboxId, {
+        fence: { owner: row.lease.owner, token: row.lease.token },
+      })
+      .catch(() => undefined)
   }
 }
 
@@ -518,80 +631,171 @@ export async function saveCanvasDocumentWithPersonalAssets(
 ): Promise<CanvasProject> {
   const inputDocument = parseCanvasDocument(input.document)
   const imports = input.imports ?? []
-  const state: RollbackState = { assets: [], references: [] }
-  let previous: CanvasDocument | undefined
+  validateImportDeclarations(imports)
+  const clock = input.now ?? (() => new Date())
+  const temporary: TemporaryReleases = { projectOutbox: [], personalOutbox: [] }
+  const state: SaveState = {}
+  let prepared: PreparedImports | undefined
+  let skipPreparation = false
   let replay = false
-  const saved = await input.store.saveDocumentLocked(
-    {
+  let completedWrite = false
+  let cleanupStarted = false
+
+  const cleanup = async (): Promise<void> => {
+    if (cleanupStarted) return
+    cleanupStarted = true
+    await cleanupTemporaryImports(input, temporary)
+  }
+
+  if (imports.length > 0) {
+    const current = await input.store.open({
       scope: {
         workspaceId: input.scope.workspaceId,
         ownerNamespace: input.scope.ownerNamespace,
         workbench: 'ic',
       },
       projectId: input.canvasId,
-      expectedVersion: input.expectedVersion,
-      document: input.document,
-    },
-    {
-      state,
-      async run(locked, rollback) {
-        const current = locked.current
-        if (imports.length === 0) {
-          validateImportNodes(current, inputDocument, imports, true)
+    })
+    if (current.version === input.expectedVersion + 1) {
+      validateImportNodes(current, inputDocument, imports, false)
+      if (!currentSupportsReplay(current, inputDocument, imports)) {
+        throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+      }
+      skipPreparation = true
+    } else if (current.version !== input.expectedVersion) {
+      throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+    } else {
+      validateImportNodes(current, inputDocument, imports, true)
+    }
+  }
+
+  let saved: CanvasProject
+  try {
+    if (imports.length > 0 && !skipPreparation) {
+      prepared = await prepareImports(input, inputDocument, imports, temporary)
+      await renewTemporaryLeases(input, temporary)
+    }
+    saved = await input.store.saveDocumentLocked(
+      {
+        scope: {
+          workspaceId: input.scope.workspaceId,
+          ownerNamespace: input.scope.ownerNamespace,
+          workbench: 'ic',
+        },
+        projectId: input.canvasId,
+        expectedVersion: input.expectedVersion,
+        document: input.document,
+      },
+      {
+        state,
+        async run(locked, saveState) {
+          const current = locked.current
+          const now = clock()
+          const releaseScope = {
+            canvasId: input.canvasId,
+            workspaceId: input.scope.workspaceId,
+            ownerNamespace: input.scope.ownerNamespace,
+            workbench: 'ic' as const,
+            now,
+          }
+          const receiptScope = {
+            canvasId: input.canvasId,
+            workspaceId: input.scope.workspaceId,
+            ownerNamespace: input.scope.ownerNamespace,
+            workbench: 'ic' as const,
+          }
+
+          if (imports.length === 0) {
+            validateImportNodes(current, inputDocument, imports, true)
+            if (current.version !== input.expectedVersion) {
+              throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+            }
+            const persisted = await locked.persist(inputDocument)
+            const released = await locked.runInTransaction((transaction) =>
+              releaseCanvasResourcesInTransaction(
+                transaction,
+                releaseScope,
+                canvasDocumentRelease(input.canvasId, current.document, persisted.document),
+              ),
+            )
+            await locked.runInTransaction((transaction) =>
+              writeCanvasPersonalReceiptsInTransaction(
+                transaction,
+                receiptScope,
+                released.personalUsers,
+                now,
+              ),
+            )
+            saveState.releases = released
+            return persisted
+          }
+
+          if (current.version === input.expectedVersion + 1) {
+            validateImportNodes(current, inputDocument, imports, false)
+            if (!currentSupportsReplay(current, inputDocument, imports)) {
+              throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+            }
+            replay = true
+            return current
+          }
           if (current.version !== input.expectedVersion) {
             throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
           }
-          previous = current.document
-          return locked.persist(inputDocument)
-        }
-        if (current.version === input.expectedVersion + 1) {
-          validateImportNodes(current, inputDocument, imports, false)
-          if (!currentSupportsReplay(current, inputDocument, imports)) {
-            throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
-          }
-          replay = true
-          return current
-        }
-        if (current.version !== input.expectedVersion) {
-          throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
-        }
-        validateImportNodes(current, inputDocument, imports, true)
-        previous = current.document
-        const specs = await prepareSpecs(input, inputDocument, imports)
-        const preparedNodes = new Map<string, CanvasNode>()
-        for (const spec of specs) {
-          if (spec.entry.kind === 'text') {
-            preparedNodes.set(spec.node.id, { ...spec.node, metadata: importedMetadata(spec) })
-            continue
-          }
-          const assetReference = await reserveImportedAsset(input, rollback, spec)
-          preparedNodes.set(spec.node.id, {
-            ...spec.node,
-            metadata: importedMetadata(spec, assetReference),
-          })
-        }
-        const document = finalDocument(
-          inputDocument,
-          specs.map((spec) => ({ ...spec, node: preparedNodes.get(spec.node.id) ?? spec.node })),
-        )
-        for (const spec of specs) await reservePersonalReference(input, rollback, spec)
-        return locked.persist(document)
+          validateImportNodes(current, inputDocument, imports, true)
+          if (!prepared) throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+          const activePrepared = prepared
+
+          const persisted = await locked.persist(activePrepared.document)
+          const released = await locked.runInTransaction((transaction) =>
+            releaseCanvasResourcesInTransaction(
+              transaction,
+              releaseScope,
+              canvasDocumentRelease(input.canvasId, current.document, persisted.document),
+            ),
+          )
+          const bound = await locked.runInTransaction((transaction) =>
+            bindImportsInTransaction(transaction, input, persisted.document, activePrepared.specs, now),
+          )
+          await locked.runInTransaction((transaction) =>
+            writeCanvasPersonalReceiptsInTransaction(
+              transaction,
+              receiptScope,
+              [...released.personalUsers, bound],
+              now,
+            ),
+          )
+          saveState.releases = released
+          return persisted
+        },
+        async abort() {
+          if (!completedWrite) await cleanup()
+        },
       },
-      abort: (rollback) => rollbackReserved(input, rollback),
-    },
-  )
-  if (!replay && previous) {
-    await cleanupCanvasResourceChanges({
-      scope: input.scope,
-      canvasId: input.canvasId,
-      previous,
-      next: saved.document,
+    )
+    if (!replay) completedWrite = true
+  } catch (error) {
+    if (!completedWrite) await cleanup()
+    throw error
+  }
+
+  if (replay) {
+    await cleanup()
+    return saved
+  }
+
+  await markTemporaryImportsDone(input, temporary)
+  await drainCanvasReleasesBestEffort(
+    {
       assetStore: input.assetStore,
-      personalStore: input.personalStore,
       platform: input.platform,
       caller: input.caller,
-      now: input.now,
-    })
-  }
+      scope: {
+        workspaceId: input.scope.workspaceId,
+        ownerNamespace: input.scope.ownerNamespace,
+        workbench: 'ic',
+      },
+    },
+    state.releases,
+  )
   return saved
 }

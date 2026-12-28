@@ -21,6 +21,13 @@ import {
   runCanvasValidationAndDeleteScenario,
 } from './support/personal-assets-http-canvas-cases.mts'
 import {
+  runCanvasImportReuseScenario,
+  runCanvasReleaseAtomicityScenario,
+  runProvisionalOutboxLeaseScenario,
+  runReferenceRestoreScenario,
+} from './support/personal-assets-http-canvas-integrity.mts'
+import { runAssistantResourceReleaseScenario } from './support/personal-assets-http-canvas-assistant.mts'
+import {
   runFormatUnsupportedScenario,
   runInvalidImportScenario,
   runIsolationScenario,
@@ -77,6 +84,31 @@ test('IC-011 并发与重试插入幂等，冲突版本被拒绝', async () => {
 test('IC-011 导入各阶段失败完整回滚且可使用原请求重试', async () => {
   const workspace = await createIcWorkspace(ctx, 'canvas-rollback')
   await runCanvasRollbackScenario(ctx, harness.env, workspace)
+})
+
+test('IC-011 个人引用恢复使用新代际 holder，旧 outbox 与 Worker 不误释放新持有', async () => {
+  const workspace = await createIcWorkspace(ctx, 'reference-restore')
+  await runReferenceRestoreScenario(ctx, harness.env, workspace)
+})
+
+test('IC-011 同节点重导避开旧 holder，素材登记冲突返回 409 且可重试补偿', async () => {
+  const workspace = await createIcWorkspace(ctx, 'canvas-import-reuse')
+  await runCanvasImportReuseScenario(ctx, harness.env, workspace)
+})
+
+test('IC-011 导入预占 outbox 在登记前持有租约，Worker 不会提前释放平台持有', async () => {
+  const workspace = await createIcWorkspace(ctx, 'canvas-import-lease')
+  await runProvisionalOutboxLeaseScenario(ctx, harness.env, workspace)
+})
+
+test('IC-011 保存、整画布删除与孤立引用在同一事务释放，回执故障整体回滚', async () => {
+  const workspace = await createIcWorkspace(ctx, 'canvas-release-atomic')
+  await runCanvasReleaseAtomicityScenario(ctx, harness.env, workspace)
+})
+
+test('IC-011 助手确认与撤销在同一事务释放资源，回执故障不作半提交', async () => {
+  const workspace = await createIcWorkspace(ctx, 'canvas-assistant-release')
+  await runAssistantResourceReleaseScenario(ctx, harness.env, workspace)
 })
 
 test('IC-011 平台拒绝 415 时返回格式不支持领域错误，WebM 正常上传', async () => {
