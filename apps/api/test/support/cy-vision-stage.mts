@@ -4,7 +4,12 @@ import { test } from 'node:test'
 const { runVision } = (await import(
   new URL('../../dist/reference-proposals/vision-sessions.js', import.meta.url).href
 )) as {
-  runVision(this: void, services: unknown, actor: unknown, body: unknown): Promise<{ status: number }>
+  runVision(
+    this: void,
+    services: unknown,
+    actor: unknown,
+    body: unknown,
+  ): Promise<{ status: number; body: unknown }>
 }
 const { ReferenceModelService } = (await import(
   new URL('../../dist/reference-model.service.js', import.meta.url).href
@@ -185,6 +190,7 @@ function setup(
   const captures: string[] = [],
     orders: string[] = []
   const cancelledRounds = new Set<number>()
+  const replies = new Map<number, unknown>()
   const client = {
     async listCapabilities() {
       return [
@@ -200,7 +206,7 @@ function setup(
     async submitInvocation(_caller: unknown, request: unknown) {
       orders.push(JSON.stringify(request))
       if (orders.length === 1) change?.(flow)
-      const output = responseFor(orders.length, batch, protocol)
+      const output = replies.get(orders.length) ?? responseFor(orders.length, batch, protocol)
       return {
         replayed: false,
         invocation: {
@@ -219,6 +225,7 @@ function setup(
     captures,
     orders,
     cancelledRounds,
+    replies,
     flow,
     send: (web = false) => runVision({ context, model, platform }, actor, web ? draft : body),
   }
@@ -329,5 +336,62 @@ test('CY-005 取消后到达的成功回执不得继续取帧、续单或交付�
       assert.equal(s.orders.length, round)
       assert.equal(s.captures.length, frames)
     })
+  }
+})
+
+function frameReply(structured: unknown) {
+  return { structured, text: JSON.stringify(structured) }
+}
+
+test('CY-005 双片 JSON 研究按实际帧完成，重开不重复取帧或送单', async () => {
+  const s = setup([call('video')], undefined, 'json')
+  const frameCalls = [call('reference', [1, 1.2, 1.4]), call('reference', [3, 3.2, 3.4])]
+  s.replies.set(2, frameReply({ frameCalls }))
+  s.replies.set(3, frameReply({ frameCalls: [], report: analysis }))
+  const created = await s.send(true)
+  const reopened = await s.send(true)
+  const session = { analysis, referenceTimes: [1, 1.2, 1.4, 3, 3.2, 3.4], invocationIds: ['1', '2', '3'] }
+  assert.partialDeepStrictEqual(created, { status: 201, body: { session, replayed: false } })
+  assert.partialDeepStrictEqual(reopened, { status: 200, body: { session, replayed: true } })
+  assert.deepEqual([s.orders.length, s.captures.length], [3, 15])
+  assert.doesNotMatch(s.orders.join(''), /preview|final|out\//u)
+  assert.deepEqual(s.captures.slice(8), ['v', ...Array<string>(6).fill('r')])
+})
+
+test('CY-005 混用取帧协议、正文不符或提前夹带报告均不得取新帧或续单', async () => {
+  const frameCalls = [call('reference', [1, 1.2, 1.4])]
+  const valid = frameReply({ frameCalls })
+  for (const reply of [
+    { ...valid, toolCalls: [call('preview')] },
+    { ...valid, text: JSON.stringify({ frameCalls: [call('final')] }) },
+    frameReply({ frameCalls, report: analysis }),
+    frameReply({ frameCalls: [], report: analysis }),
+  ]) {
+    const s = setup([], undefined, 'json')
+    s.replies.set(1, reply)
+    await assert.rejects(s.send(), { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
+    assert.deepEqual([s.orders.length, s.captures.length], [1, 8])
+  }
+})
+
+test('CY-005 审批单非本人或素材版本不符时，显式绑定在首次取帧前拒绝', async () => {
+  for (const mutate of [
+    (flow: ReturnType<typeof edition>) => {
+      flow.createdByUserId = 'other'
+    },
+    (flow: ReturnType<typeof edition>) => {
+      flow.state.binding.original.versionId = 'old'
+    },
+    (flow: ReturnType<typeof edition>) => {
+      flow.state.binding.referenceSource.versionId = 'old'
+    },
+    (flow: ReturnType<typeof edition>) => {
+      flow.state.binding.referenceInterval = { ...reference, endSeconds: 5 }
+    },
+  ]) {
+    const s = setup([call('final')])
+    mutate(s.flow)
+    await assert.rejects(s.send(), { code: 'CY_REFERENCE_ASSET_VERSION_UNAVAILABLE' })
+    assert.deepEqual([s.orders, s.captures], [[], []])
   }
 })
