@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { verifyIcWireBudget } from './support/qa-ai-ic-wire.mts'
 import { system } from './ic-010-parity-prompt.mts'
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
 import { createSyntheticGroup, type SyntheticGroup } from './support/projects-http-flow.mts'
@@ -299,6 +300,9 @@ test('QA-AI IC 出口矩阵：工具 schema、历史、版本与脱敏回执', {
   await t.test('IC 工具 schema、上下文与首次工具调用命中最终请求', () => verifyIcToolSchema(suite))
   await t.test('IC 多轮保留原始消息顺序、缺省上下文与每轮历史边界', () => verifyIcHistory(suite))
   await t.test('IC 模型档案版本：旧版本拒单且新版本回执与请求一致', () => verifyIcVersion(suite))
+  await t.test('IC 编辑转只读，128 KiB 保留原生工具轮，多一字节仅移除完整旧轮', () =>
+    verifyIcWireBudget(suite),
+  )
   await t.test('脱敏回执：全部成功与拒单响应不含凭据、内部命名空间或签名地址', () =>
     assertSuiteReceiptsRedacted(suite),
   )
