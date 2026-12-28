@@ -289,7 +289,12 @@ function CameraFields(props: {
   const update = (patch: CameraPatch): void => controller.actions.updateCamera(camera.id, patch)
   useTargetRemovalNotice({ controller, camera, onLost, onRestore })
   return (
-    <div className={styles.cameraFields} data-testid="camera-fields" data-camera-id={camera.id}>
+    <div
+      inert={camera.locked}
+      className={styles.cameraFields}
+      data-testid="camera-fields"
+      data-camera-id={camera.id}
+    >
       <CameraViewButtons controller={controller} camera={camera} onRestore={onRestore} />
       <CameraTargetControl controller={controller} camera={camera} lost={lost} />
       <VecEditor

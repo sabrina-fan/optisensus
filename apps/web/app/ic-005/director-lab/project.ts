@@ -346,7 +346,7 @@ export function updateCamera(
   }
   return mutateProject(previous, (draft) => {
     const camera = draft.cameras.find((item) => item.id === cameraId)
-    if (!camera) return
+    if (!camera || camera.locked) return
     if (patch.targetObjectId === null) delete camera.targetObjectId
     else if (patch.targetObjectId !== undefined) camera.targetObjectId = patch.targetObjectId
     if (patch.position !== undefined) camera.transform.position = [...patch.position]

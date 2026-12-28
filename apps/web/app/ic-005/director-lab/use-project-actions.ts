@@ -6,9 +6,6 @@ import {
   mutateProject,
   selectAllCameras,
   setCameraSelected,
-  addCamera,
-  addCharacter,
-  selectCamera,
   updateCamera,
   type CameraPatch,
 } from './project.ts'
@@ -20,9 +17,8 @@ import {
   panoramaDigest,
   type PanoramaSourceContext,
 } from './panorama-source.ts'
-import { addPrimitive, type Shape } from './primitives.ts'
-import { duplicateObject } from './object-actions.ts'
-import { useState, useRef, type MutableRefObject } from 'react'
+import { useObjectActions } from './use-object-actions.ts'
+import { useRef, type MutableRefObject } from 'react'
 
 type Options = {
   documentRef: MutableRefObject<LabDocument>
@@ -31,11 +27,7 @@ type Options = {
   sourceContext?: PanoramaSourceContext | undefined
 }
 
-export type ProjectActions = {
-  selectedObject: string
-  selectObject: (id: string) => void
-  addShape: (shape: Shape) => void
-  duplicate: (id: string) => void
+export type ProjectActions = ReturnType<typeof useObjectActions> & {
   updateScene: (patch: Partial<Pick<DirectorProject['scene'], 'backgroundColor' | 'showGrid'>>) => void
   selectPanorama: (sourceNodeId: string) => Promise<void>
   importPanorama: (file: File) => Promise<void>
@@ -44,11 +36,8 @@ export type ProjectActions = {
     patch: Partial<Pick<NonNullable<DirectorProject['scene']['panorama']>, 'yaw' | 'radius'>>,
   ) => void
   editObject: (id: string, patch: ObjectEdit) => void
-  addCharacter: () => void
   selectAll: (selected: boolean) => void
   toggleCamera: (id: string, selected: boolean) => void
-  addCamera: () => void
-  selectCamera: (cameraId: string) => void
   updateCamera: (cameraId: string, patch: CameraPatch) => void
 }
 
@@ -227,32 +216,14 @@ export function useProjectActions(options: Options): ProjectActions {
       setActionError(errorMessage(error))
     }
   }
-  const [selectedObject, selectObject] = useState('')
   const scene = useSceneActions(options, update)
+  const objects = useObjectActions(update, projectOf(documentRef.current))
   return {
     ...scene,
-    selectedObject,
-    selectObject,
-    addShape: (shape) =>
-      update((project) => {
-        const id = 'shape_' + crypto.randomUUID()
-        const next = addPrimitive(project, shape, id)
-        selectObject(id)
-        return next
-      }),
-    duplicate: (source) =>
-      update((project) => {
-        const id = 'copy_' + crypto.randomUUID()
-        const next = duplicateObject(project, source, id)
-        selectObject(id)
-        return next
-      }),
+    ...objects,
     editObject: (id, patch) => update((project) => editObject(project, id, patch)),
-    addCharacter: () => update((project) => addCharacter(project).project),
     selectAll: (selected) => update((p) => selectAllCameras(p, selected)),
     toggleCamera: (id, selected) => update((p) => setCameraSelected(p, id, selected)),
-    addCamera: () => update((project) => addCamera(project).project),
-    selectCamera: (cameraId) => update((project) => selectCamera(project, cameraId)),
     updateCamera: (cameraId, patch) => update((project) => updateCamera(project, cameraId, patch)),
   }
 }
