@@ -24,7 +24,7 @@ function localStore(): Storage | null {
   }
 }
 
-export function usePersistentDocument(): PersistentDocument {
+export function usePersistentDocument(scope: string): PersistentDocument {
   const [document, setDocument] = useState<LabDocument>(() => createInitialDocument())
   const documentRef = useRef(document)
   const [hydrated, setHydrated] = useState(false)
@@ -38,7 +38,7 @@ export function usePersistentDocument(): PersistentDocument {
   }
 
   useEffect(() => {
-    const loaded = loadLabState(localStore())
+    const loaded = loadLabState(localStore(), scope)
     try {
       loaded.document = migrateActors(loaded.document, (message) => window.confirm(message))
     } catch (error) {
@@ -50,13 +50,13 @@ export function usePersistentDocument(): PersistentDocument {
     setRestored(loaded.restored)
     setLoadWarning(loaded.warning ?? null)
     setHydrated(true)
-  }, [])
+  }, [scope])
 
   useEffect(() => {
     if (!hydrated) return
-    const result = saveLabState(localStore(), document)
+    const result = saveLabState(localStore(), document, scope)
     setSaveError(result.ok ? null : `本地保存失败：${result.error ?? '未知错误'}`)
-  }, [document, hydrated])
+  }, [document, hydrated, scope])
 
   return {
     document,
