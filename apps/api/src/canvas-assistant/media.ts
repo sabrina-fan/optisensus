@@ -122,28 +122,9 @@ export const mediaDefinitions = [
 export function isMediaTool(name: unknown): name is string {
   return hypitPermission(name) || mediaDefinitions.some((tool) => tool.name === name)
 }
-// MP-005 只允许工具级说明。保留目录中的字段说明，出站时连同字段名移到工具说明。
-function audioToolForGateway(tool: AssistantToolDefinition): AssistantToolDefinition {
-  const properties: Data = {}
-  const notes = [tool.description]
-  for (const [name, field] of Object.entries(generationProperties.audio)) {
-    if ('description' in field) {
-      const { description, ...schema } = field
-      notes.push(name + '：' + description)
-      properties[name] = schema
-    } else {
-      properties[name] = field
-    }
-  }
-  return { ...tool, description: notes.join('。'), parameters: { ...tool.parameters, properties } }
-}
-
 export function mediaToolsFor(allowed: readonly string[]) {
   return mediaDefinitions.flatMap((tool) => {
-    if (tool.name !== inspectName) {
-      if (!allowed.includes(tool.name)) return []
-      return [tool.name === 'generate_audio' ? audioToolForGateway(tool) : tool]
-    }
+    if (tool.name !== inspectName) return allowed.includes(tool.name) ? [tool] : []
     const definition = inspectDefinition(tool, allowed)
     return definition ? [definition] : []
   })

@@ -1,3 +1,4 @@
+import { isRecord } from '../mp-005-contract.js'
 import { checkModel } from './turn-history.js'
 import { checkVersion, savedModel } from './dialog-history.js'
 import { coalesce } from './media-flight.js'
@@ -91,12 +92,25 @@ function mediaContext({ grant, deps }: Dialog, canvas: CanvasProject) {
   if (selectedNodeIds.some((id) => !nodes.some((n) => n.id === id))) deniedMedia()
   return '\n授权媒体节点（所有操作仍需用户单独确认）' + JSON.stringify({ nodes, selectedNodeIds })
 }
+// MP-005 仅允许工具级说明。超出 500 字的字段说明整条移入系统消息，参与上下文预算。
 function permittedTools(grant: AssistantGrantRecord) {
-  return mediaToolsFor(grant.allowedTools).map(({ name, parameters, description }) => ({
-    name,
-    parameters,
-    description,
-  }))
+  const notes: string[] = []
+  const tools = mediaToolsFor(grant.allowedTools).map(({ name, parameters, description }) => {
+    const properties = parameters.properties
+    if (!isRecord(properties)) return { name, parameters, description }
+    const fields = { ...properties }
+    for (const [key, value] of Object.entries(properties)) {
+      if (!isRecord(value) || typeof value.description !== 'string') continue
+      const { description: help, ...schema } = value
+      fields[key] = schema
+      const note = key + '：' + help
+      const combined = description + '。' + note
+      if (combined.length <= 500) description = combined
+      else notes.push(name + '.' + note)
+    }
+    return { name, parameters: { ...parameters, properties: fields }, description }
+  })
+  return { tools, supplement: notes.length ? '\n\n' + notes.join('\n') : '' }
 }
 
 async function auditInvalidResponse(
@@ -116,10 +130,11 @@ function preparedMessages(
   dialog: Dialog,
   canvas: CanvasProject,
   prompt: ReturnType<typeof assistantPrompt>,
-  tools: ReturnType<typeof permittedTools>,
+  { tools, supplement }: ReturnType<typeof permittedTools>,
   prior: Awaited<ReturnType<typeof priorTurns>>,
 ) {
-  const [system, user] = prompt.messages
+  const [base, user] = prompt.messages
+  const system = { ...base, content: base.content + supplement }
   const before = [{ ...system, content: instructedSystem(system.content, dialog.deps.instruction) }]
   const active = [{ ...user, content: user.content + mediaContext(dialog, canvas) }]
   const chosen = retainRecentTurns(prior.turns, before, active, {
@@ -146,14 +161,15 @@ async function ask(
   const { deps, grant, scope, store } = dialog
   const { input } = deps
   const prior = await priorTurns(dialog, previousId, canvas.version)
-  const tools = permittedTools(grant)
+  const permitted = permittedTools(grant)
+  const { tools } = permitted
   const prompt = assistantPrompt(
     canvas,
     grant,
     { ...input, selectedNodeIds: [] },
     tools.map((t) => t.name),
   )
-  const { system, active, chosen, historyRange } = preparedMessages(dialog, canvas, prompt, tools, prior)
+  const { system, active, chosen, historyRange } = preparedMessages(dialog, canvas, prompt, permitted, prior)
   const recovery = await store.beginTurn({
     ...key,
     fingerprint,
