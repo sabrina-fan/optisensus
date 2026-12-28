@@ -25,7 +25,7 @@ import type { AssetsPlatformStub } from '../../../api/test/support/assets-platfo
 import type { Mp003Simulator } from '../../../api/test/support/mp-003-simulator.mts'
 import type { Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
 import type { PlatformGateway, PlatformGatewayRoute } from '../../../api/test/support/platform-gateway.mts'
-import { startPlatformStack } from './editor-web-platform-stack.mts'
+import { startPlatformStack, type PlatformStackOptions } from './editor-web-platform-stack.mts'
 import {
   adminToken,
   apiEntry,
@@ -310,6 +310,7 @@ export type EditorRuntimeOptions = {
   apiLabel?: string
   batchLabel?: string
   models?: boolean
+  modelCost?: PlatformStackOptions['modelCost']
   extraRoutes?: readonly PlatformGatewayRoute[]
 }
 
@@ -318,6 +319,7 @@ export async function startEditorRuntime(options: EditorRuntimeOptions = {}): Pr
     readGrantTtlSeconds: options.readGrantTtlSeconds,
     partSizeBytes: options.partSizeBytes,
     models: options.models,
+    modelCost: options.modelCost,
     extraRoutes: options.extraRoutes,
   })
   const cacheDir = await mkdtemp(join(tmpdir(), 'optisensus-editor-web-'))

@@ -1,3 +1,4 @@
+import { freeModelCost } from './support/studio-free-seed.mts'
 import { test } from 'node:test'
 import { chromium, expect, type Page, type Browser } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -14,6 +15,7 @@ import { checkSingles } from './support/cy-012-studio-reopen.mts'
 import { runCreationFlow } from './support/cy-012-book-studio-creation-flow.mts'
 import {
   type StudioWebStartOptions,
+  type StudioWebServices,
   startStudioWebServices,
   openStudio,
   uploadPdf,
@@ -24,7 +26,10 @@ import {
 test(
   'CY-012 图书创作模式页面全流程：五种模式、1～30 款风格、历史片延续、自由创作确认与沙箱阻断及批量创作',
   { timeout: 600000 },
-  () => withStudio(runCreationFlow, { free: true }),
+  () => {
+    const free = freeModelCost()
+    return withStudio((page, services, blocked) => runCreationFlow(page, services, blocked, free), { free })
+  },
 )
 
 test('CY-010/012 同名书隔离、损坏 PDF 与同稿智能随机延续重开', { timeout: 215000 }, () =>
@@ -47,7 +52,10 @@ test('CY-015 随包原件撤架后补交拒绝，保留同批成功片与入工�
   )
 })
 
-async function withStudio(run: typeof runCreationFlow, options: StudioWebStartOptions = {}) {
+async function withStudio(
+  run: (page: Page, services: StudioWebServices, blocked: string[]) => Promise<void>,
+  options: StudioWebStartOptions = {},
+) {
   const services = await startStudioWebServices(options)
   let browser: Browser | undefined
   try {

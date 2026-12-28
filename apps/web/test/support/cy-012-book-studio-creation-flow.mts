@@ -350,6 +350,9 @@ async function verifyFollowAndConfirmBatchFree(
   )
   await expect(freeRun.getByTestId('creation-pending-billing').locator('strong')).toContainText('0.002400')
   await expect(freeRun.getByTestId('creation-pending-billing')).toContainText(
+    '供应商费用（人民币元）：按预估 0.002400 元 预留，按实际用量结算',
+  )
+  await expect(freeRun.getByTestId('creation-pending-billing')).toContainText(
     '供应商费用（微元）：按预估 2400 预留，按实际用量结算',
   )
   const confirm = freeRun.getByTestId('creation-pending-confirm')
@@ -376,13 +379,16 @@ export async function runCreationFlow(
   page: Page,
   services: StudioWebServices,
   blocked: string[],
+  cost: { profileKey: string },
 ): Promise<void> {
   await openStudio(page, services)
   const { draftId: draft1Id, legacyExportId } = await prepareDraftOne(page)
   await verifyCatalogBoundaries(page, legacyExportId)
   const source = await runPickSingle(page)
   await runFreeSingle(page)
+  cost.profileKey = 'free-evil'
   await runFreeEvil(page)
+  cost.profileKey = 'free-variant'
   const draft2Id = await prepareDraftTwo(page, draft1Id)
   await buildBatchQueue(page, draft1Id, draft2Id, source.sourceExportId)
   await screenshot(page, '05b-batch-queue.png')

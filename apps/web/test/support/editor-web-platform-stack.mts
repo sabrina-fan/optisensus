@@ -3,6 +3,7 @@ import {
   type AssetsPlatformStub,
 } from '../../../api/test/support/assets-platform-stub.mts'
 import { startMp003Simulator, type Mp003Simulator } from '../../../api/test/support/mp-003-simulator.mts'
+import type { SimModelCost } from '../../../api/test/support/mp-005-simulator-types.mts'
 import { startMp005Simulator, type Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
 import {
   startPlatformGateway,
@@ -22,6 +23,7 @@ export type PlatformStackOptions = {
   readGrantTtlSeconds?: number | undefined
   partSizeBytes?: number | undefined
   models?: boolean | undefined
+  modelCost?: SimModelCost | undefined
   extraRoutes?: readonly PlatformGatewayRoute[] | undefined
 }
 
@@ -50,7 +52,12 @@ export async function startPlatformStack(options: PlatformStackOptions = {}): Pr
       : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
   })
   const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
-  const modelsSimulator = options.models ? await startMp005Simulator(modelSimulatorOptions()) : undefined
+  const modelsSimulator = options.models
+    ? await startMp005Simulator({
+        ...modelSimulatorOptions(),
+        ...(options.modelCost && { modelCost: options.modelCost }),
+      })
+    : undefined
   const routes: PlatformGatewayRoute[] = [
     { prefix: '/v3/', target: simulator.url },
     { prefix: '/v2/', target: simulator.url },

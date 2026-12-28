@@ -21,7 +21,7 @@ import {
 import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 import { closeParts, startEditorRuntime, type EditorRuntime } from './editor-web-infra.mts'
-import { seedFreeCreation } from './studio-free-seed.mts'
+import { seedFreeCreation, type freeModelCost } from './studio-free-seed.mts'
 import { root } from './identity-fixtures.mts'
 
 const screenshotDir = resolve(root, '.scratch/delivery/evidence/cy-011')
@@ -39,7 +39,7 @@ export type StudioWebServices = {
 }
 
 export type StudioWebStartOptions = {
-  free?: boolean
+  free?: ReturnType<typeof freeModelCost>
   apiEnv?: Record<string, string>
 }
 
@@ -69,6 +69,7 @@ export async function startStudioWebServices(
 ): Promise<StudioWebServices> {
   await mkdir(screenshotDir, { recursive: true })
   const runtime = await startEditorRuntime({
+    modelCost: options.free,
     models: true,
     batchLabel: 'cy011web',
     apiLabel: 'CY-011 图书工作室 API',
@@ -81,7 +82,7 @@ export async function startStudioWebServices(
     const email = 'web-cy-011-owner@example.test'
     const account = await createSessionAccount(runtime.api.base, email, 'CY-011 图书工作室用户')
     const workspaceId = await createWorkspace(runtime.api.base, email, 'CY-011 图书工作室空间')
-    await seedStudioModels(runtime, account, workspaceId, options.free === true)
+    await seedStudioModels(runtime, account, workspaceId, options.free !== undefined)
     const project = await createProject(
       runtime.api.base,
       account.cookie,
