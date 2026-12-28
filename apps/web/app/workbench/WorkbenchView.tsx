@@ -48,6 +48,11 @@ export function WorkbenchView({
             <h1>创作空间</h1>
           </div>
           {user.platformAdmin && (
+            <a className="os-button os-button--secondary" href="/admin/roles">
+              平台权限管理
+            </a>
+          )}
+          {user.platformAdmin && (
             <a className="os-button os-button--ghost" href="/admin/bundles">
               资料发布
             </a>
@@ -182,6 +187,9 @@ function WorkbenchLinkCard({ workspace, entry }: { workspace: WorkspaceEntry; en
           <a className="os-button os-button--secondary" href={'/ic-001/canvas?workspaceId=' + query}>
             画布库
           </a>
+        )}
+        {entry.canManageMembers && (
+          <a href={'/admin/roles?space=' + query + '&only=' + workbench}>成员管理</a>
         )}
         {canWrite && (
           <NewProject workspaceId={workspaceId} workspaceName={workspace.name} workbench={workbench} />
