@@ -15,7 +15,12 @@ export async function seedProjectDates(projectUrl: string, ids: string[], date: 
 
 export async function seedWorkspaceMembership(
   identityUrl: string,
-  input: { id: string; workspaceId: string; userId: string; role: 'owner' | 'admin' | 'member' | 'viewer' },
+  input: {
+    id: string
+    workspaceId: string
+    userId: string
+    grants: Record<string, 'admin' | 'member' | 'viewer'>
+  },
 ): Promise<void> {
   const client = await connectGeneratedClient('business', identityUrl)
   try {
@@ -24,7 +29,7 @@ export async function seedWorkspaceMembership(
         id: input.id,
         workspaceId: input.workspaceId,
         userId: input.userId,
-        role: input.role,
+        workbenchRoles: input.grants,
       },
     })
   } finally {

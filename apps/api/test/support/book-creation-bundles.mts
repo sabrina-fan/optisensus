@@ -6,6 +6,7 @@ import { assertError } from './book-studio-http-assert.mts'
 import { createSyntheticGroup, type SyntheticGroup } from './projects-http-flow.mts'
 import { bundleItem, type bundleFixture } from './bundle-fixtures.mts'
 import { flowAdminRequest } from './platform-admin-http.mts'
+import { revokeEntitlement } from './permissions-http-flow.mts'
 import { importStudioBook, requestStudio } from './book-studio-http-client.mts'
 import { studioPdf } from './book-studio-fixture.mts'
 import {
@@ -109,11 +110,7 @@ async function checkPeer({ ctx, owner, bookId }: Scene, keys: string[]) {
     ).status,
     403,
   )
-  const revoked = await ctx.client.request('/v1/workspaces/' + peer.workspaceId + '/entitlements/cy', {
-    method: 'DELETE',
-    cookie: peer.account.cookie,
-  })
-  assert.equal(revoked.status, 200, revoked.text)
+  await revokeEntitlement(ctx, peer.account.cookie, peer.workspaceId, 'cy')
   assert.equal((await read(peer.account.cookie)).status, 403)
 }
 

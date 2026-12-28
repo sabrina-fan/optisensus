@@ -18,6 +18,7 @@ import {
   grantEntitlement,
   inviteMember,
   listProjects,
+  revokeEntitlement,
   projectsPath,
   type ActiveAccount,
 } from './permissions-http-flow.mts'
@@ -187,11 +188,7 @@ export async function assertCrossScopeDenied(env: QaLoadEnvironment, ws: RealWor
 }
 
 export async function assertCloseAndRegrant(ws: RealWorkspace): Promise<void> {
-  const closed = await ws.context.client.request(`/v1/workspaces/${ws.workspaceId}/entitlements/cy`, {
-    method: 'DELETE',
-    cookie: ws.account.cookie,
-  })
-  assert.equal(closed.status, 200)
+  await revokeEntitlement(ws.context, ws.account.cookie, ws.workspaceId, 'cy')
   const denied = await requestReadGrant(
     ws.context,
     ws.groups.cy,

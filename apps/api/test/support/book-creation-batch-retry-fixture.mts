@@ -12,7 +12,7 @@ export const scope = {
   workspaceId: 'ws',
   ownerNamespace: 'ns',
   userId: 'user',
-  role: 'owner' as const,
+  role: 'admin' as const,
   canWrite: true,
   workbench: 'cy' as const,
 }

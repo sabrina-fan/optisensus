@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import type { CanvasDocument } from '../../src/canvas/index.ts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
-import type { PermissionContext } from './permissions-http-flow.mts'
+import { revokeEntitlement, type PermissionContext } from './permissions-http-flow.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
 import { assertCanvasFailure, canvasPath, createCanvas, openCanvas } from './canvas-http-client.mts'
 
@@ -88,14 +88,7 @@ export async function assertFrameRevocation(
   const pending = revoked.submit()
   try {
     await Promise.race([gate.started, pending.then((r) => assert.fail('未到持有阶段 ' + r.status))])
-    const removed = await ctx.client.request(
-      '/v1/workspaces/' + revoked.group.workspaceId + '/entitlements/ic',
-      {
-        method: 'DELETE',
-        cookie: revoked.group.account.cookie,
-      },
-    )
-    assert.equal(removed.status, 200)
+    await revokeEntitlement(ctx, revoked.group.account.cookie, revoked.group.workspaceId, 'ic')
     const response = await other.submit()
     assert.equal(response.status, 200, response.text)
   } finally {

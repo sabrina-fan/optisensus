@@ -1,4 +1,9 @@
-import { forOpening, type MembershipRecord, type EntitlementRecord } from './access-records.js'
+import {
+  forOpening,
+  type EntitlementRecord,
+  type MembershipRecord,
+  type ScopedMembership,
+} from './access-records.js'
 import { canWriteRole, WORKBENCH_LABELS } from './access-policy.js'
 import type { AccessStore } from './access-store.js'
 import type { IdentityService } from './identity.service.js'
@@ -31,7 +36,6 @@ type Request = {
   workspaceId: string
   cookieHeader: string | undefined
   platform: boolean
-  scoped: boolean
 }
 
 export async function scopeMember(
@@ -39,15 +43,14 @@ export async function scopeMember(
   raw: MembershipRecord | null,
   opening: EntitlementRecord,
   request: Request,
-): Promise<MembershipRecord | null> {
-  const { action, workspaceId, userId, platform, cookieHeader, scoped } = request
-  const member = forOpening(raw, opening)
-  if (!scoped && !raw?.grants) return member
+): Promise<ScopedMembership | null> {
+  const { action, workspaceId, userId, platform, cookieHeader } = request
   if (platform && workflowDefinitions.has(action)) {
     await identity.requirePlatformAdminSession(cookieHeader)
-    return { id: 'platform', workspaceId, userId, role: 'admin' }
+    return { id: 'platform', workspaceId, userId, grants: {}, role: 'admin' }
   }
-  if (!member?.grants) return null
+  const member = forOpening(raw, opening)
+  if (!member) return null
   if (sharedWrites.has(action))
     new AccessGuard().requireManager(member, action, { userId, workspaceId, workbench: opening.workbench })
   return member
@@ -61,14 +64,8 @@ export async function listAuthorizedWorkbenches(store: AccessStore, userId: stri
     const membership = await store.membershipFor(summary.id, userId)
     if (!membership) continue
     const workbenches = await listOpenings(store, membership, entitlements)
-    if (membership.grants && !workbenches.length) continue
-    workspaces.push({
-      id: summary.id,
-      name: summary.name,
-      role: membership.grants ? null : membership.role,
-      ...(membership.grants ? { scopedRoles: true } : {}),
-      workbenches,
-    })
+    if (!workbenches.length) continue
+    workspaces.push({ id: summary.id, name: summary.name, workbenches })
   }
   return { status: 200, body: { status: 'ok', workspaces } }
 }
@@ -80,9 +77,9 @@ async function listOpenings(
 ) {
   const workbenches = []
   for (const entitlement of entitlements) {
-    const role = forOpening(membership, entitlement)?.role
-    if (!role) continue
-    const canWrite = canWriteRole(role)
+    const member = forOpening(membership, entitlement)
+    if (!member) continue
+    const canWrite = canWriteRole(member.role)
     const projects = await store.projectsFor(
       membership.workspaceId,
       entitlement.workbench,
@@ -91,7 +88,7 @@ async function listOpenings(
     workbenches.push({
       workbench: entitlement.workbench,
       label: WORKBENCH_LABELS[entitlement.workbench],
-      ...capabilities(membership, entitlement, role),
+      ...capabilities(member, entitlement),
       canWrite,
       projects: projects.map((project) => ({ ...project, canWrite })),
     })
@@ -99,12 +96,11 @@ async function listOpenings(
   return workbenches
 }
 
-export function capabilities(member: MembershipRecord, opening: EntitlementRecord, role = member.role) {
-  if (!member.grants) return {}
+export function capabilities(member: ScopedMembership, opening: EntitlementRecord) {
   return {
-    role,
+    role: member.role,
     entitlementId: opening.id,
-    canConfigure: role === 'admin',
-    canManageMembers: role === 'admin',
+    canConfigure: member.role === 'admin',
+    canManageMembers: member.role === 'admin',
   }
 }

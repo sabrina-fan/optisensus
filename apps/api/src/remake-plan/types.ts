@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from '../access-policy.js'
+import type { WorkbenchRole } from '../access-policy.js'
 import type { PopostEngineId } from '../popost/types.ts'
 
 export type RemakeCameraMode = 'follow' | 'fixed' | 'push' | 'pull' | 'left' | 'right' | 'up' | 'down'
@@ -206,7 +206,7 @@ export type RemakePlanScope = {
 
 export type RemakePlanHttpScope = RemakePlanScope & {
   readonly userId: string
-  readonly role: WorkspaceRole
+  readonly role: WorkbenchRole
   readonly canWrite: boolean
 }
 

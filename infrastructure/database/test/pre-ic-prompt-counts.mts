@@ -51,7 +51,6 @@ export const originalCounts = {
   'business.image_workflow_items': 2,
   'business.image_workflow_runs': 1,
   'business.import_preflights': 1,
-  'business.invitations': 1,
   'business.jm_appearance_copies': 1,
   'business.jm_editor_drafts': 1,
   'business.jm_final_compositions': 1,

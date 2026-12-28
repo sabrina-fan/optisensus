@@ -10,6 +10,7 @@ import {
   createWorkspace,
   grantEntitlement,
   inviteMember,
+  revokeEntitlement,
   roleForbiddenBody,
   type ActiveAccount,
   type PermissionContext,
@@ -231,11 +232,7 @@ async function verifyRevocation(ctx: PermissionContext, platform: AssetsPlatform
     deliveryItemSpec('revoke-canvas', 'canvas', 206, 'image/png'),
   ])
   const revokeItem = revokeArchive.items[0]!
-  const revoked = await ctx.client.request(`/v1/workspaces/${revokeGroup.workspaceId}/entitlements/ic`, {
-    method: 'DELETE',
-    cookie: revokeGroup.account.cookie,
-  })
-  assert.equal(revoked.status, 200)
+  await revokeEntitlement(ctx, revokeGroup.account.cookie, revokeGroup.workspaceId, 'ic')
   const revokedList = await listArchives(ctx, revokeGroup, revokeProject)
   assert.equal(revokedList.status, 403)
   assert.deepEqual(revokedList.body, { code: 'WORKBENCH_FORBIDDEN', message: '无权访问该工作台' })

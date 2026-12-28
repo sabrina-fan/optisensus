@@ -36,25 +36,17 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   {
     owner: 'platform/identity',
     schema: 'business',
-    table: 'memberships',
-    model: 'Membership',
-    delegate: 'membership',
-    role: 'identity_app',
-  },
-  {
-    owner: 'platform/identity',
-    schema: 'business',
-    table: 'invitations',
-    model: 'Invitation',
-    delegate: 'invitation',
-    role: 'identity_app',
-  },
-  {
-    owner: 'platform/identity',
-    schema: 'business',
     table: 'workbench_entitlements',
     model: 'WorkbenchEntitlement',
     delegate: 'workbenchEntitlement',
+    role: 'identity_app',
+  },
+  {
+    owner: 'platform/identity',
+    schema: 'business',
+    table: 'memberships',
+    model: 'Membership',
+    delegate: 'membership',
     role: 'identity_app',
   },
   {

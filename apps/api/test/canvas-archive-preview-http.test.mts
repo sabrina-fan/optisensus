@@ -4,7 +4,12 @@ import { readPreview } from '../src/canvas-preview-source.ts'
 import { sha256Hex } from '../src/imports/index.ts'
 import { startCanvasApiHarness } from './support/canvas-http-setup.mts'
 import { createSyntheticGroup, type SyntheticGroup } from './support/projects-http-flow.mts'
-import { inviteMember, acceptInvitation, createActiveAccount } from './support/permissions-http-flow.mts'
+import {
+  inviteMember,
+  acceptInvitation,
+  createActiveAccount,
+  revokeEntitlement,
+} from './support/permissions-http-flow.mts'
 import {
   canvasPath,
   createCanvas,
@@ -202,11 +207,7 @@ test('IC-DATA 只读可看，下载期间撤权则不再返回字节', async () 
   const pending = preview(viewer, id, 'clip')
   try {
     await Promise.race([gate.firstChunk, pending.then(() => assert.fail('未收到读取请求'))])
-    const revoked = await ctx.client.request('/v1/workspaces/' + group.workspaceId + '/entitlements/ic', {
-      method: 'DELETE',
-      cookie: group.account.cookie,
-    })
-    assert.equal(revoked.status, 200)
+    await revokeEntitlement(ctx, group.account.cookie, group.workspaceId, 'ic')
   } finally {
     gate.release()
   }

@@ -10,6 +10,7 @@ import {
   invalidInputBody,
   inviteMember,
   roleForbiddenBody,
+  updateMemberRole,
   type ActiveAccount,
 } from './support/permissions-http-flow.mts'
 import { createCategory, createPrompt, listResultOf } from './support/prompt-http-client.mts'
@@ -176,7 +177,7 @@ test('所有者与管理员可读取用户和设置且敏感字段不下发', as
     const body = users.body as AdminUsersBody
     assert.equal(body.status, 'ok')
     assert.deepEqual(body.workspace, { id: workspaceId, name: 'IC-012 管理空间' })
-    assert.equal(body.role, actor === owner ? 'owner' : 'admin')
+    assert.equal(body.role, 'admin')
     assert.equal(body.users.length, 4)
     const emails = body.users.map((row) => row.email).sort()
     assert.deepEqual(emails, [admin.email, member.email, owner.email, viewer.email].sort())
@@ -257,12 +258,12 @@ test('设置更新校验、持久化与审计记录可查', async () => {
   const updatedBody = updated.body as AdminSettingsBody
   assert.equal(updatedBody.status, 'ok')
   assert.deepEqual(updatedBody.workspace, { id: workspaceId, name: updatedName })
-  assert.equal(updatedBody.role, 'owner')
-  const workspace = await ctx.client.request(`/v1/workspaces/${workspaceId}`, {
+  assert.equal(updatedBody.role, 'admin')
+  const workspace = await ctx.client.request(adminPath(workspaceId, 'settings'), {
     cookie: admin.cookie,
   })
   assert.equal(workspace.status, 200)
-  assert.equal((workspace.body as { workspace: { name: string } }).workspace.name, updatedName)
+  assert.equal((workspace.body as AdminSettingsBody).workspace.name, updatedName)
 
   const secondName = 'IC-012 管理空间·管理员更新'
   const adminUpdate = await putSettings(admin, secondName)
@@ -319,12 +320,7 @@ test('管理员可复用提示词、扩展、用量与日志读取能力', async
 })
 
 test('撤权后管理接口立即拒绝', async () => {
-  const demoted = await ctx.client.request(`/v1/workspaces/${workspaceId}/members/${admin.userId}`, {
-    method: 'PATCH',
-    cookie: owner.cookie,
-    body: { role: 'member' },
-  })
-  assert.equal(demoted.status, 200, demoted.text)
+  await updateMemberRole(ctx, owner.cookie, workspaceId, admin.userId, 'member')
   const users = await ctx.client.request(adminPath(workspaceId, 'users'), { cookie: admin.cookie })
   assert.equal(users.status, 403, users.text)
   assert.deepEqual(users.body, roleForbiddenBody)

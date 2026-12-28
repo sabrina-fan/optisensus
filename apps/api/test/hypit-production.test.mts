@@ -219,7 +219,7 @@ test('IC-013 链接导入按原始素材留存级别登记', async () => {
       workbench: 'ic',
       projectId: 'project-IC013',
       userId: 'user-IC013',
-      role: 'owner',
+      role: 'admin',
       canWrite: true,
     },
     linkImportStorage(linkedBytes, digest, uploads),

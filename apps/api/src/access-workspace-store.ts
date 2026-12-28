@@ -1,9 +1,9 @@
 import type { BusinessModels } from '@optisensus/database'
-import type { WorkspaceRole } from './access-policy.js'
 import {
   membershipView,
   str,
   workspaceView,
+  type Grants,
   type MembershipRecord,
   type WorkspaceRecord,
   type WorkspaceSummary,
@@ -26,7 +26,7 @@ export async function workspacesForUser(
     const membership = membershipView(row)
     const name = names.get(membership.workspaceId)
     if (name !== undefined) {
-      result.push({ id: membership.workspaceId, name, role: membership.role })
+      result.push({ id: membership.workspaceId, name })
     }
   }
   return result
@@ -76,8 +76,7 @@ export async function createMembership(
     id: string
     workspaceId: string
     userId: string
-    role: WorkspaceRole
-    grants?: import('./access-records.js').Grants
+    grants: Grants
   },
 ): Promise<MembershipRecord> {
   const row = await businessClient.membership.create({
@@ -85,22 +84,21 @@ export async function createMembership(
       id: input.id,
       workspaceId: input.workspaceId,
       userId: input.userId,
-      role: input.role,
-      ...(input.grants ? { workbenchRoles: input.grants } : {}),
+      workbenchRoles: { ...input.grants },
     },
   })
   return membershipView(row)
 }
 
-export async function updateMembershipRole(
+export async function setMembershipGrants(
   businessClient: BusinessModels,
   workspaceId: string,
   userId: string,
-  role: WorkspaceRole,
+  grants: Grants,
 ): Promise<MembershipRecord | null> {
   const updated = await businessClient.membership.updateMany({
     where: { workspaceId, userId },
-    data: { role },
+    data: { workbenchRoles: { ...grants } },
   })
   if (updated.count === 0) return null
   return membershipFor(businessClient, workspaceId, userId)

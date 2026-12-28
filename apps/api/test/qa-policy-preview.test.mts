@@ -28,7 +28,12 @@ import {
   type PreviewRequest,
 } from './support/preview-http-flow.mts'
 import { previewOf } from './support/preview-http-scenarios.mts'
-import { acceptInvitation, createActiveAccount, inviteMember } from './support/permissions-http-flow.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  updateMemberRole,
+} from './support/permissions-http-flow.mts'
 import { startApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 
 const PROBE: ProbeFixture = {
@@ -217,11 +222,13 @@ async function assertRevocationDoesNotBypassCache(): Promise<void> {
   assert.equal(before.status, 200, before.text)
   assert.equal(previewOf(before).cache.hit, false)
   const submissions = submissionsOf(scenario.simulator, scenario.asset.version.versionId).length
-  const downgraded = await ctx.client.request(
-    `/v1/workspaces/${scenario.group.workspaceId}/members/${member.userId}`,
-    { method: 'PATCH', cookie: scenario.group.account.cookie, body: { role: 'viewer' } },
+  await updateMemberRole(
+    ctx,
+    scenario.group.account.cookie,
+    scenario.group.workspaceId,
+    member.userId,
+    'viewer',
   )
-  assert.equal(downgraded.status, 200, downgraded.text)
   const denied = await ensurePreview(ctx, memberRequest)
   assert.equal(denied.status, 403, denied.text)
   assert.equal(submissionsOf(scenario.simulator, scenario.asset.version.versionId).length, submissions)

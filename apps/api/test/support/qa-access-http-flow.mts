@@ -14,6 +14,7 @@ import {
   waitTerminal,
 } from './frame-studio-http-helpers.mts'
 import { projectForbiddenBody } from './permissions-http-flow.mts'
+import { harnessAdminRequest } from './platform-admin-http.mts'
 import {
   assertNoForbiddenLeak,
   assertWorkbenchForbidden,
@@ -313,6 +314,20 @@ async function assertDeniedAfterMultiRevocation(
   }
 }
 
+async function closeStudioOpening(sc: StudioScenario, workbench: StudioWorkbench): Promise<void> {
+  const workspaceId = sc.group.workspaceId
+  const state = await harnessAdminRequest(harness(), `/v1/workspaces/${workspaceId}/roles`)
+  assert.equal(state.status, 200, state.text)
+  const openings = (state.body as { workbenches: { workbench: string; entitlementId: string }[] }).workbenches
+  const opening = openings.find((item) => item.workbench === workbench)
+  assert.ok(opening, `工作台未开通: ${workbench}`)
+  const revoked = await harnessAdminRequest(harness(), `/v1/workspaces/${workspaceId}/roles/opening`, {
+    method: 'POST',
+    body: { workbench, entitlementId: opening.entitlementId },
+  })
+  assert.equal(revoked.status, 200, revoked.text)
+}
+
 async function assertMultiRevocation(entry: ScopeEntry, multi: MultiStudioScenario): Promise<void> {
   const { sc, jobId, job } = entry
   const cookie = sc.group.account.cookie
@@ -327,8 +342,7 @@ async function assertMultiRevocation(entry: ScopeEntry, multi: MultiStudioScenar
   const objectVersion = String(output.objectVersion)
   const baselineExecutions = harness().platform.executions.size
   const revokeAt = Date.now()
-  const revoked = await request(cookie, 'DELETE', `/v1/workspaces/${sc.group.workspaceId}/entitlements/cy`)
-  assert.equal(revoked.status, 200, revoked.text)
+  await closeStudioOpening(sc, 'cy')
   const path = `${base}/preview/${link.token}`
   const full = await harness().rawGet(sc, path, {}, cookie)
   assert.equal(full.status, 200, full.bytes.toString('utf8').slice(0, 200))

@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from '../access-policy.js'
+import type { WorkbenchRole } from '../access-policy.js'
 
 export type ScriptRatio = '9:16' | '16:9'
 export type ScriptVideoQuality = '480p' | '720p' | '1080p'
@@ -17,7 +17,7 @@ export type ScriptVideoOwnerScope = ScriptVideoScope & { ownerUserId: string }
 
 export type ScriptVideoHttpScope = ScriptVideoScope & {
   userId: string
-  role: WorkspaceRole
+  role: WorkbenchRole
   canWrite: boolean
 }
 

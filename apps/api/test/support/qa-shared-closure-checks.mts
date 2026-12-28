@@ -20,6 +20,7 @@ import {
   assertWorkbenchForbidden,
   grantEntitlement,
   listProjects,
+  revokeEntitlement,
   projectsPath,
 } from './permissions-http-flow.mts'
 import { createNamedProject } from './projects-http-flow.mts'
@@ -65,12 +66,7 @@ function assertHoldsRetained(ws: SharedWorkspace, deliveries: DeliveryMap, expec
 }
 
 async function closeWorkbench(ws: SharedWorkspace, workbench: Workbench): Promise<void> {
-  const response = await ws.ctx.client.request(`/v1/workspaces/${ws.workspaceId}/entitlements/${workbench}`, {
-    method: 'DELETE',
-    cookie: ws.account.cookie,
-  })
-  assert.equal(response.status, 200, response.text)
-  assert.deepEqual(response.body, { status: 'ok' })
+  await revokeEntitlement(ws.ctx, ws.account.cookie, ws.workspaceId, workbench)
 }
 
 async function assertWorkbenchClosed(ws: SharedWorkspace, workbench: Workbench): Promise<void> {

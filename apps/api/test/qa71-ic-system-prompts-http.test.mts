@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { startModelHarness } from './support/mp-005-harness.mts'
+import { harnessAdminRequest } from './support/platform-admin-http.mts'
 
 const path = '/system-prompts'
 const defaults = { image: '', video: '', text: '', workflow: '', workflowAgent: '' }
@@ -59,12 +60,17 @@ test('QA-AI SH-004 仅已开通 IC 的管理角色可写，越权及非法字段
     assert.equal((await harness.api(ic, path, { ...put, body: invalid })).status, 400)
   }
   assert.deepEqual((await harness.api(ic, path)).body, { status: 'ok', systemPrompts: body })
-  const promoted = await harness.request(`/v1/workspaces/${ic.group.workspaceId}/members/${member.userId}`, {
-    method: 'PATCH',
-    cookie: ic.group.account.cookie,
-    body: { role: 'admin' },
+  const state = await harnessAdminRequest(harness, `/v1/workspaces/${ic.group.workspaceId}/roles`)
+  assert.equal(state.status, 200, state.text)
+  const opening = (
+    state.body as { workbenches: { workbench: string; entitlementId: string }[] }
+  ).workbenches.find((item) => item.workbench === 'ic')
+  assert.ok(opening)
+  const promoted = await harnessAdminRequest(harness, `/v1/workspaces/${ic.group.workspaceId}/roles/assign`, {
+    method: 'POST',
+    body: { workbench: 'ic', entitlementId: opening.entitlementId, userId: member.userId, role: 'admin' },
   })
-  assert.equal(promoted.status, 200)
+  assert.equal(promoted.status, 200, promoted.text)
   const cleared = await harness.api(ic, path, {
     ...put,
     cookie: member.cookie,
