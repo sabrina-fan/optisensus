@@ -1,3 +1,5 @@
+import { managesBudget } from './workflow-budget-access.ts'
+import { WorkflowBudget } from './WorkflowBudget.tsx'
 import { MemberIdentity } from './MemberIdentity.tsx'
 import { DefinitionTarget } from './DefinitionTarget.tsx'
 import { workbenchNames } from '../../../lib/workbench-names.ts'
@@ -67,6 +69,13 @@ function Assignment({ member, ...scope }: Target & { member?: Record<string, unk
   )
 }
 type Props = Omit<Target, 'entitlementId'> & { row: Record<string, unknown> | undefined }
+async function BudgetEntry({ scope, members }: { scope: Target; members: unknown }) {
+  if (!(await managesBudget(scope))) return null
+  const creators = rows(members)
+    .filter((m) => m.role === 'admin' || m.role === 'member')
+    .map((m) => ({ userId: id(m.userId), name: typeof m.name === 'string' ? m.name : '' }))
+  return <WorkflowBudget key={scope.entitlementId} scope={scope} members={creators} />
+}
 export function Opening({ row, platform, space, workbench }: Props) {
   const scope = { platform, space, workbench, entitlementId: row ? id(row.entitlementId) : '' }
   return (
@@ -93,6 +102,7 @@ export function Opening({ row, platform, space, workbench }: Props) {
               <Assignment {...scope} />
             </>
           )}
+          {!platform && <BudgetEntry scope={scope} members={row.members} />}
           {rows(row.members).map((member) => (
             <Assignment key={id(member.userId) + role(member.role)} member={member} {...scope} />
           ))}
