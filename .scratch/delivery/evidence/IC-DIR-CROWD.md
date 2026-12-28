@@ -15,3 +15,13 @@
 相邻工作树路径以业务仓工作树根目录为起点。
 
 来源提交 f96b64d3 对应主线 c80d5e44，涉及文件内容相同。
+
+## 2026-12-28 · 120 人拖动性能收口
+
+版本　21d74bcf（主线 92b99745；工作树 957f3b54 同补丁）。
+
+复跑　M5 Pro 15 核、64 GiB、Chromium Headless 161、生产构建、临时 PostgreSQL 与合成账号；6/120 各五轮、正式页面 IC-DIR/05 6/6、静态 Web/API 57/57。
+
+结果　120 人拖动单步中位 733.5 → 63.5 ms，12 步 9415.7 → 1316.4 ms，打开 1290.6 → 976.0 ms，JS 堆 99.4 → 61.9 MiB。24 人起拖动使用简化预览并复用独立骨架，松手恢复完整模型；前后各 20 次打开每轮 1 个 GLB，保存及重开 PNG 一致。真实公司站、双物理设备与 GLB 权益仍按 IC-GLB 和人工清单保留。
+
+原始记录　`.cache/archived-worktrees/20261227-real/ic-dir-crowd-perf-1228/perf/report.md`、`red.jsonl`、`optimized.jsonl`、`drag.png`、`released.png`。

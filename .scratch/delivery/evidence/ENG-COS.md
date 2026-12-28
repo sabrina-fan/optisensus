@@ -333,3 +333,13 @@ CY 首片 5 MiB 后拦截第二片首次准备请求。[刷新后重选同一文
 - 根目录 `pnpm --filter @optisensus/api test:cos` 11/11，`cd apps/web && node ../../tools/dev/node-test.mts --test-concurrency=1 --test-timeout=180000 test/eng-cos-direct.test.mts` 13/13，均退出 0。三台历史引用由回环测试核对换版、原引用和旧版下载。未复建同项目云端换片。
 - 初次 doctor 缺原型与 Python 环境，离线安装后 `pnpm run doctor` 通过。根目录无 build 脚本，`pnpm -r build`、`pnpm typecheck`、`pnpm check`、`pnpm contract:compare ~/Desktop/tc-agent-runtime/platform`（10 份）均退出 0。`verify drift` 无基线，`pnpm verify quick` 退出 0，记录 `.cache/verify/bb84d053ce6943f580f872efb7a0c40a/`。full 仅预演，`tools/migration/contracts.mts` 会执行原版函数，按本轮限制未运行。
 - `pnpm architecture --fitness` 改动前后均退出 1。37 项架构测试通过，唯一新增债务在范围外 `contracts/mp-005/contract.test.mts:446`，max-lines 419 行。未更改基线。
+
+## 2026-12-28 · 模型可验范围收口
+
+版本　92b99745（工作树 1d9313ba 同补丁，基线 563275f5；中台 01125c86）。
+
+复跑　生产构建 Web/API、Chromium、临时 PostgreSQL、中台存储 HTTP 服务与回环模拟桶；`pnpm --filter @optisensus/api test:cos` 11/11、资产与鉴权定向 15/15、Web 直传 13/13、`pnpm check`、`pnpm typecheck`、`pnpm contract:compare` 与 `pnpm verify quick` 通过。
+
+结果　IC、CY、JM 正式页在模拟桶完成片内断流、存储服务重建、同单续传、重复确认不增版本、预览与 Range、下载摘要和撤权；CY 正式页播放至结束，50 帧。历史引用与换版由回环及独立私有卷环境覆盖。真实桶 ACL 只读审计、真实云正式页自动预览、同项目云端换版与专用下载仍属外部条件，已列入人工验收清单；本次不声称真实云闭环或物理删除。
+
+原始记录　`.cache/archived-worktrees/20261227-real/eng-cos-close-1228/`，以及本文件上文各节和 `.scratch/delivery/evidence/eng-cos/` 截图。
