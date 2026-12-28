@@ -1,5 +1,6 @@
 import { MemberIdentity } from './MemberIdentity.tsx'
 import { asRecord } from '../../../lib/identity-client.ts'
+import { ROLE_LABELS } from '../../../lib/workbench-model.ts'
 import { workbenchNames } from '../../../lib/workbench-names.ts'
 import { bench, benches, id, labels, read, role, rolePath, rows, spacesPath, type Bench } from './access.ts'
 import { update } from './actions.ts'
@@ -20,7 +21,8 @@ async function Preview({ space }: { space: string }) {
           <MemberIdentity userId={id(row.userId)} name={row.name} />
           <strong>{workbenchNames[bench(row.workbench)]}</strong>
           <span>
-            {String(row.before)} → {row.role === null ? '不授权' : labels[role(row.role)]}
+            {ROLE_LABELS[row.before === 'owner' ? 'owner' : role(row.before)]} →{' '}
+            {row.role === null ? '不授权' : labels[role(row.role)]}
           </span>
         </div>
       ))}

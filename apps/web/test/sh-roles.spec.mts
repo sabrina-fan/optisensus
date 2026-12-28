@@ -103,6 +103,8 @@ test('平台管理预览及成员授权', async ({ page }) => {
     await expect(page.getByRole('heading', { name: '迁移预览' })).toBeVisible()
     await expect(page.getByText(memberName, { exact: true })).toHaveCount(2)
     await expect(page.getByText(s.memberUserId, { exact: true })).toHaveCount(2)
+    await expect(page.getByText('所有者 → 工作台管理员', { exact: true })).toHaveCount(2)
+    await expect(page.getByText('成员 → 普通用户', { exact: true })).toHaveCount(2)
     await narrow(page, 'preview')
     await expect(page.getByText(/待作废邀请 1 个/)).toBeVisible()
     await grantEntitlement(s.apiBase, s.ownerCookie, s.workspaceId, 'jm')
