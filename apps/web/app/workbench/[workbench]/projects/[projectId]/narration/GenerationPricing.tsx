@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { plannedCredits, segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import { spendingItems, type BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
@@ -69,8 +70,6 @@ function priceIssue(budget: BudgetView | null, generation: NarrationGenerationSt
   if (generation.loading || generation.error) return '等待核对生成回执，请刷新生成状态。'
   if (!sameVersion(generation, task)) return '任务版本已变化，请重新打开任务。'
   if (!budget) return '尚未取得当前版本报价，请刷新费用估算。'
-  if (budget.paused || (budget.shortfall ?? 0) > 0)
-    return budget.pause_message || '预算不足，请核对预算与可用额度。'
   return null
 }
 
@@ -88,14 +87,17 @@ export function useSegmentPrice(task: JmTask, index: number, generation: Narrati
   const issue = reason ?? priceIssue(budget, generation, task)
   if (issue) return { ready: false, authorized: false, message: issue }
   const row = budget?.rows.find((entry) => entry.index === index)
-  if (!row || row.pricing_status !== 'configured' || row.estimated_amount === null)
+  if (!budget || !row || row.estimated_amount === null)
     return { ready: false, authorized: true, message: '暂无本段报价，请刷新费用估算。' }
+  const blocked = segmentIssue(budget, row)
+  if (blocked) return { ready: false, authorized: false, message: blocked }
   return {
     ready: true,
     authorized: true,
     message: (
       <CostItems
         items={[
+          plannedCredits(budget, index),
           `第 ${index} 段预计 ${formatAmount(row.estimated_amount)} 微元`,
           `任务预算 ${formatAmount(task.budget)} 微元`,
           ...spendingItems(budget),

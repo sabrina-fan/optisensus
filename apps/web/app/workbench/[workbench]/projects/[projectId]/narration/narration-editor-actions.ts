@@ -14,6 +14,7 @@ import {
   buildNarrationPayload,
   emptyNarrationForm,
   formFromTask,
+  samePaceForm,
   selectedModelOf,
   selectModelInForm,
   snapshotOfTask,
@@ -123,20 +124,7 @@ function pendingPaceEdits(context: EditorContext): boolean {
   const { form, segmentation } = context
   const saved = formFromTask(task, context.models)
   const changed = segmentsChanged(task, segmentation.segmentDrafts)
-  const fields = [
-    'script',
-    'speed',
-    'expectedSeconds',
-    'durationSource',
-    'name',
-    'scene',
-    'budget',
-    'modelProfileKey',
-  ] as const
-  const sameForm =
-    fields.every((key) => form[key] === saved[key]) &&
-    JSON.stringify(form.parameterValues) === JSON.stringify(saved.parameterValues)
-  if (!changed && sameForm) return false
+  if (!changed && samePaceForm(form, saved)) return false
   context.setNotice({ tone: 'error', text: '请先保存文案和分段修改' })
   return true
 }

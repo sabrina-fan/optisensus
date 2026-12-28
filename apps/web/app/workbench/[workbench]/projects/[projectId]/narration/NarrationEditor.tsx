@@ -2,7 +2,11 @@
 
 import { useRef } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
-import { selectedModelOf, type NarrationForm } from '../../../../../../lib/narration-form.ts'
+import {
+  type BudgetFields,
+  selectedModelOf,
+  type NarrationForm,
+} from '../../../../../../lib/narration-form.ts'
 import { LibraryFields } from './NarrationLibraryFields.tsx'
 import type { BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
@@ -98,6 +102,12 @@ function EditorHeader({ props, disabled }: { props: NarrationEditorProps; disabl
   )
 }
 
+function budgetLabel({ currentTask, form }: NarrationEditorProps) {
+  const points = currentTask ? currentTask.credit_budget : form.creditBudget
+  const prefix = points ? points + ' 积分 · ' : ''
+  return prefix + '预算 ' + (currentTask?.budget ?? form.budget) + ' 微元'
+}
+
 function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
   const task = props.currentTask
   return (
@@ -108,9 +118,7 @@ function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: 
         <span className={styles.badge}>{task ? '已保存 v' + task.version : '草稿'}</span>
       </div>
       <div className={studio.row}>
-        <ToolButton tool={task ? 'budget' : 'settings'}>
-          预算 {task?.budget ?? props.form.budget} 微元
-        </ToolButton>
+        <ToolButton tool={task ? 'budget' : 'settings'}>{budgetLabel(props)}</ToolButton>
         <ToolButton tool="model">
           {selectedModelOf(props.models, props.form.modelProfileKey)?.displayName ?? '选择模型'}
         </ToolButton>
@@ -174,10 +182,10 @@ type NarrationEditorProps = {
   onUploadFirstSegment: (file: File) => void
   onExtractTailFrame: () => void
   budget: BudgetView | null
-  budgetCapDraft: string
+  budgetCapDraft: BudgetFields
   budgetLoading: boolean
   budgetConflict: (() => void) | null
-  onBudgetCapDraftChange: (value: string) => void
+  onBudgetCapDraftChange: (value: BudgetFields) => void
   onRefreshBudget: () => void
   onSaveBudgetCap: () => void
   onReserveSegmentBudget: (segmentIndex: number, quoteSignature: string) => void

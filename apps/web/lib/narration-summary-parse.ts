@@ -24,6 +24,7 @@ function isTaskSummaryIdentity(record: JsonRecord): boolean {
 function isTaskSummaryNumbers(record: JsonRecord): boolean {
   return (
     isFiniteNumber(record.speed) &&
+    (record.credit_budget == null || isPositiveInt(record.credit_budget)) &&
     isNonNegativeNumber(record.budget) &&
     isNonNegativeNumber(record.spent) &&
     isPositiveInt(record.version)
@@ -98,6 +99,7 @@ export function parseTaskSummary(value: unknown): JmTaskSummary | undefined {
     sceneLength: record.sceneLength as number,
     speed: record.speed as number,
     budget: record.budget as number,
+    credit_budget: isPositiveInt(record.credit_budget) ? record.credit_budget : null,
     spent: record.spent as number,
     version: record.version as number,
     ...optional,

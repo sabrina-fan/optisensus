@@ -1,5 +1,5 @@
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
-import { formFromTask, type NarrationForm } from '../../../../../../lib/narration-form.ts'
+import { budgetFields, formFromTask, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import {
   buildEditorHandlers,
@@ -49,6 +49,18 @@ export type NarrationEditorState = NarrationSegmentationState &
     setWardrobe: (value: string) => void
   }
 
+function applyBudgetTask(core: ReturnType<typeof useEditorCore>, task: JmTask | null) {
+  core.setCurrentTask(task)
+  if (!task || task.id !== core.currentTask?.id) return
+  const before = budgetFields(core.currentTask)
+  const saved = budgetFields(task)
+  core.setForm((form) => ({
+    ...form,
+    budget: form.budget === before.budget ? saved.budget : form.budget,
+    creditBudget: form.creditBudget === before.creditBudget ? saved.creditBudget : form.creditBudget,
+  }))
+}
+
 export function useNarrationEditor(options: NarrationEditorOptions): NarrationEditorState {
   const core = useEditorCore(options)
   const context: EditorContext = { ...options, ...core }
@@ -64,7 +76,7 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
       void options.reloadTasks().catch(() => undefined)
     },
     setBusy: core.setBusy,
-    setCurrentTask: core.setCurrentTask,
+    setCurrentTask: (task) => applyBudgetTask(core, task),
   })
   const tour = useTourState({
     ...options,

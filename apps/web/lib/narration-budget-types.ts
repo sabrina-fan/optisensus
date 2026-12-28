@@ -1,6 +1,7 @@
 import type { JmTask } from './narration-types.ts'
 
 export type JmTaskBudgetRow = {
+  can_reserve?: boolean
   index: number
   duration: number
   profile: { resolution: string; aspect_ratio: string; mode: string; reference_mode: string }
@@ -71,7 +72,16 @@ export type JmTaskBudgetReconciliation = {
   entry_count: number
 }
 
+export type CreditPlan = {
+  limit: number
+  committed: number | null
+  remaining_estimate: number | null
+  shortfall: number | null
+  rows: { index: number; estimated: number | null; remaining: number | null }[]
+}
+
 export type JmTaskBudget = {
+  credit_plan?: CreditPlan | null
   unit: 'provider_fee_micros'
   pricing_status: 'configured' | 'partial' | 'unverified'
   estimated_remaining: number | null

@@ -130,3 +130,40 @@ test('缺少支出、预留超过占用或账本不一致时不推算已花费',
   budget.reconciliation.balanced = false
   assert.equal(roundSpending(280, budget), null)
 })
+
+test('新建默认 600 积分，微元独立，历史任务未设积分时不随保存回填', () => {
+  const form = { ...emptyNarrationForm(), name: '口播' }
+  const create = buildNarrationPayload(form, undefined)
+  assert.ok(create.ok)
+  assert.equal(create.value.credit_budget, 600)
+  assert.equal(create.value.budget, 100)
+  for (const creditBudget of ['', '0', '-1', '1.0000000000000001', '9007199254740992']) {
+    assert.equal(buildNarrationPayload({ ...form, creditBudget }, undefined).ok, false, creditBudget)
+  }
+  for (const credit_budget of [undefined, null, 1, Number.MAX_SAFE_INTEGER]) {
+    const task = parseTaskValue({
+      ...create.value,
+      id: 'draft',
+      projectId: 'demo',
+      kind: 'narration',
+      credit_budget,
+      budget: 731,
+      spent: 0,
+      libraryId: null,
+      libraryName: null,
+      materialRevision: null,
+      modelConfigVersion: null,
+      version: 2,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+      segments: [],
+      media: { person: null, voice: null },
+    })
+    assert.ok(task)
+    const saved = buildNarrationPayload(formFromTask(task, []), undefined)
+    assert.ok(saved.ok)
+    assert.equal(saved.value.budget, 731)
+    if (credit_budget == null) assert.ok(!Object.hasOwn(saved.value, 'credit_budget'))
+    else assert.equal(saved.value.credit_budget, credit_budget)
+  }
+})

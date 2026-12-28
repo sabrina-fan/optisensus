@@ -1,6 +1,8 @@
 'use client'
 
-import { parseBudget } from '../../../../../../lib/narration-form.ts'
+import { BudgetCapEditor } from './BudgetCapEditor.tsx'
+import { plannedCredits, segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
+import type { BudgetFields } from '../../../../../../lib/narration-form.ts'
 import { formatAmount, unitLabel } from '../../../../../../lib/narration-format.ts'
 import type { JmTaskBudgetRequest, JmTaskBudgetRow } from '../../../../../../lib/narration-budget-types.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
@@ -22,6 +24,7 @@ function amountText(value: number | null): string {
 }
 
 function budgetStatus(budget: BudgetView, pending: boolean) {
+  if (budget.paused && budget.rows.some((row) => row.can_reserve === true)) return '整单预估不足，按段核对'
   if (budget.paused) return `已暂停（${budget.pause_message ?? budget.pause_reason ?? '额度受限'}）`
   return pending ? '额度未暂停' : '额度充足，可提交'
 }
@@ -74,50 +77,25 @@ function BudgetStatusHeader({
   )
 }
 
-function BudgetCapEditor({
-  budgetCapDraft,
-  disabled,
-  onDraftChange,
-  onSave,
-}: {
-  budgetCapDraft: string
-  disabled: boolean
-  onDraftChange: (value: string) => void
-  onSave: () => void
-}) {
-  const parsed = parseBudget(budgetCapDraft)
+function creditText(value: number | null) {
+  return value === null ? '待估' : formatAmount(value) + ' 积分'
+}
+
+function CreditSummary({ budget }: { budget: BudgetView }) {
+  const plan = budget.credit_plan
   return (
-    <div className={styles.actions}>
-      <label className={styles.segmentDuration}>
-        <span>任务预算上限</span>
-        <input
-          className={styles.input}
-          data-testid="narration-budget-cap-input"
-          type="number"
-          step="1"
-          min="1"
-          max={Number.MAX_SAFE_INTEGER}
-          aria-invalid={!parsed.ok}
-          aria-describedby={parsed.ok ? undefined : 'jm-budget-cap-error'}
-          value={budgetCapDraft}
-          disabled={disabled}
-          onChange={(event) => onDraftChange(event.target.value)}
-        />
-      </label>
-      <button
-        className={styles.ghostButton}
-        type="button"
-        data-testid="narration-budget-cap-save"
-        disabled={disabled}
-        onClick={onSave}
-      >
-        更新任务预算
-      </button>
-      {!parsed.ok && (
-        <p id="jm-budget-cap-error" role="alert" className={styles.noticeError}>
-          {parsed.message}
-        </p>
+    <div data-testid="narration-credit-plan" className={styles.metaText}>
+      {plan ? (
+        <div className={styles.budgetTotals}>
+          <span>规划上限 {creditText(plan.limit)}</span>
+          <span>已占用 {creditText(plan.committed)}</span>
+          <span>剩余预估 {creditText(plan.remaining_estimate)}</span>
+          <span>差额 {creditText(plan.shortfall)}</span>
+        </div>
+      ) : (
+        '暂无积分估算。'
       )}
+      积分仅用于规划，与平台微元限额独立。整单差额仅提示，提交前逐段核价。
     </div>
   )
 }
@@ -156,19 +134,19 @@ function BudgetSummaryStrip({ budget }: { budget: BudgetView }) {
 
 function BudgetSegmentRow({
   row,
-  paused,
+  budget,
   disabled,
   onReserve,
 }: {
   row: JmTaskBudgetRow
-  paused: boolean
+  budget: BudgetView
   disabled: boolean
   onReserve: (index: number, signature: string) => void
 }) {
+  const issue = segmentIssue(budget, row)
   const canReserve =
     !disabled &&
-    !paused &&
-    row.pricing_status === 'configured' &&
+    !issue &&
     row.state !== 'reserved' &&
     row.state !== 'review_required' &&
     row.state !== 'settled'
@@ -193,12 +171,14 @@ function BudgetSegmentRow({
         </button>
       </div>
       <div className={styles.budgetAmounts}>
-        <span>预估 {amountText(row.estimated_amount)}</span>
+        <span>{plannedCredits(budget, row.index)}</span>
+        <span>预估 {amountText(row.estimated_amount)} 微元</span>
         <span>预留 {formatAmount(row.reserved_amount)}</span>
         <span>实耗 {formatAmount(row.actual_spent_amount)}</span>
         {row.reversed_amount > 0 ? <span>冲正 {formatAmount(row.reversed_amount)}</span> : null}
         <span>签名 {row.quote_signature.slice(0, 12)}</span>
       </div>
+      {issue && <p className={styles.metaText}>{issue}</p>}
       <p className={styles.metaText}>{row.basis}</p>
     </li>
   )
@@ -248,12 +228,12 @@ function BudgetRequestList({
 type NarrationBudgetPanelProps = {
   currentTask: JmTask | null
   budget: BudgetView | null
-  budgetCapDraft: string
+  budgetCapDraft: BudgetFields
   budgetLoading: boolean
   budgetConflict: (() => void) | null
   busy: boolean
   disabled: boolean
-  onDraftChange: (value: string) => void
+  onDraftChange: (value: BudgetFields) => void
   onRefresh: () => void
   onSaveCap: () => void
   onReserve: (segmentIndex: number, quoteSignature: string) => void
@@ -286,6 +266,8 @@ export function NarrationBudgetPanel(props: NarrationBudgetPanelProps) {
       />
       {budget ? (
         <>
+          <CreditSummary budget={budget} />
+          <strong>平台费用（微元）</strong>
           <BudgetSummaryStrip budget={budget} />
           {budget.rows.length > 0 ? (
             <ul className={styles.segmentList}>
@@ -293,7 +275,7 @@ export function NarrationBudgetPanel(props: NarrationBudgetPanelProps) {
                 <BudgetSegmentRow
                   key={row.index}
                   row={row}
-                  paused={budget.paused}
+                  budget={budget}
                   disabled={props.disabled}
                   onReserve={props.onReserve}
                 />
