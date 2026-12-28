@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { validChatInput, type ModelResponseFormat } from './mp-005-chat.ts'
 import {
   MP005_GENERATION_ASPECT_RATIO,
   MP005_GENERATION_ASSET_URI,
@@ -47,8 +48,10 @@ export type {
 
 export const MP005_CONTRACT = {
   version: '0.8.0',
-  sha256: '559fe8dd8522071f550a34063ea601f20311b3724355d39d6e9de2a9e21ed5a4',
+  sha256: 'e8e4a3a1ae5b135c9a185dcbae724b865c3214ab8b192ec233838e7a4c76a14e',
 } as const
+
+export const MP005_CATALOG_ACCEPT = 'application/vnd.mp005.chat+json, application/json'
 
 export const MP005_PATHS = {
   capabilities: '/v1/models/capabilities',
@@ -83,7 +86,7 @@ export type ModelInvocationInput = {
   readonly profileKey: string
   readonly idempotencyKey: string
   readonly parameters: Record<string, unknown>
-  readonly input: Record<string, unknown>
+  readonly input: Record<string, unknown> & { readonly responseFormat?: ModelResponseFormat }
 }
 
 export type PinnedModelInput = ModelInvocationInput & Required<Pick<ModelInvocationInput, 'expectedModel'>>
@@ -194,7 +197,8 @@ function parseInvocationWithStream(body: unknown, streaming: boolean): ModelInvo
   if (!hasExactKeys(body, pinned ? [...INVOCATION_KEYS, 'expectedModel'] : INVOCATION_KEYS)) return undefined
   const identity = parseInvocationIdentity(body)
   const { input } = body
-  if (!identity || !isRecord(input) || !acceptsWorkspaceInput(input)) return undefined
+  if (!identity || !isRecord(input) || !acceptsWorkspaceInput(input) || !validChatInput(input))
+    return undefined
   return streamFlagOf(input) === streaming ? { ...identity, input } : undefined
 }
 

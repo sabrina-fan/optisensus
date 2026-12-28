@@ -4,6 +4,39 @@
 
 能力查询可显式传 `includeGeneration=true`。仅配置了生成能力的已发布档案返回可选 `generation`，结构见 `GenerationConfig`。不传或 `false` 时响应保持原状。业务方按非空 `resolutions` 校验用户选择并发送 `input.generation.resolution`。空列表省略档位。不得根据模型名称、时长等其他字段猜测，拒绝时不换档重投。该查询不返回草稿、密钥、凭据别名或供应商私有选项。
 
+## MP-SCHEMA 对话模式
+
+管理员在 `config.chatModes` 声明能力。仅支持带 `text.generate` 的百炼 Chat 档案，不能同时配置 `generation` 或 `providerOptions.imageResultOrigins`。七个字段必须齐全。依据和限制各为 1 至 500 个字符，不能全为空白或含控制字符，内容对目录读者可见，请勿填写凭据。以下仅为本机模拟样例。
+
+```json
+{
+  "api": "chat.completions",
+  "nativeTools": true,
+  "strictJsonSchema": true,
+  "jsonSchema": true,
+  "promptJson": true,
+  "evidence": "本机模拟供应商版本 1",
+  "limitations": "工具仅同步，严格模式使用封闭对象"
+}
+```
+
+档案和能力接口默认返回旧版 JSON 字段。管理或查询对话能力时发送 `Accept: application/vnd.mp005.chat+json, application/json`。新服务返回 `application/vnd.mp005.chat+json`，旧服务可继续返回普通 JSON。旧客户端编辑已有声明的草稿时，若遗漏声明，服务返回 409 MODEL_CONFIG_CHANGED，防止覆盖未读到的配置。管理端可用 SDK 的 `assertProfileChatModes(config)` 预检声明。
+
+用 SDK 的 `client.listModelCapabilities('text.chat')` 或 `GET /v1/models/capabilities?purpose=text.chat` 读取已发布的 `profiles[].chatModes`。结合 `available`、`provider`、`modelId` 和 `configVersion` 判断，提交时可用 `expectedModel` 锁定版本。未返回声明时不能推定支持，旧档案沿用原有工具、普通 Schema、纯文本及 `json_object` 路径。老服务可能拒绝新字段，调用方须在首次提交前选定模式。
+
+| 声明             | 请求输入                                                                 | 供应商出口                                             |
+| ---------------- | ------------------------------------------------------------------------ | ------------------------------------------------------ |
+| nativeTools      | 同步请求的 `tools` 或历史 `toolHistory="native"`                         | 本轮工具转为函数，历史不授予工具权限                   |
+| strictJsonSchema | `responseFormat: {type:"json_schema", name:"note", strict:true, schema}` | 仅此模式发送 `response_format.json_schema.strict=true` |
+| jsonSchema       | 同上，省略 strict 或置为 false                                           | 原样传递名称与结构，省略 strict                        |
+| promptJson       | `responseFormat: {type:"prompt_json"}`                                   | 原提示词须要求 JSON 对象，不发送 response_format       |
+
+工具与 responseFormat 互斥。Schema 名称默认 `response`。严格子集要求根为对象，每层对象只有 type、properties、required 和 additionalProperties，全部属性必填且禁止附加属性。数组只有 type 和 items。标量显式声明类型，可带同型无重复 enum。深度最多 16，最多 256 个节点。完整请求见 OpenAPI 的 strict、ordinary、promptJson、native 示例。
+
+配置错误返回 400 MODEL_CONFIG_INVALID，非法请求返回 400 INVALID_REQUEST。缺少所需声明或模式不支持返回 422 MODEL_MODE_UNSUPPORTED，合法基础结构超出严格子集返回 422 MODEL_SCHEMA_UNSUPPORTED。均在建单前拒绝。配置换版返回 409 MODEL_CONFIG_CHANGED。同键同参回读原单，改变输入返回 409 MODEL_IDEMPOTENCY_CONFLICT。
+
+严格与提示词 JSON 等完整结果校验通过才交付。流式需同时收到 stop 和 [DONE]。非法结果为 failed / MODEL_STRUCTURED_OUTPUT_INVALID，供应商截断为 failed / MODEL_PROVIDER_ERROR，断流为 interrupted / MODEL_STREAM_INTERRUPTED。失败时 output 为 null，保留已有用量和供应商编号，不自动重发或换模。
+
 ## 按报价锁定模型
 
 自 0.7.0 起，普通及流式提交均可在请求顶层传入 `expectedModel`，同时指定 `modelId` 和正整数 `configVersion`。平台在受理新单的事务内复核档案、版本、授权及凭据。版本或模型不符返回 `409 MODEL_CONFIG_CHANGED`，不会占用用量或限流名额，也不会调用供应商。业务端提示重新核价。该条件不传给供应商，不改变原请求摘要。相同主体用原键和原始输入重放时仍返回原单，换参仍报冲突。
@@ -36,7 +69,9 @@
 
 当前轮不声明工具时，若已保存的历史区间包含完整工具调用和回执，可显式传 `input.toolHistory="native"`。百炼适配器只在该区间保留工具名，并将纯工具调用的空正文映射为 `null`。不会在本轮声明工具或增加执行权限。不能同时传 `tools`。未指定时沿用旧格式。该选项属于请求输入，同键重放须保持一致。
 
-百炼 Chat 的同步和流式请求按已发布档案转发 `temperature`、`top_p`、`max_tokens` 及推理配置。采样范围由所选模型的档案约束，输出上限为正安全整数。未声明或越界的调用参数在受理前拒绝。
+百炼 Chat 的同步和流式请求按已发布档案转发 `temperature`、`top_p`、`max_tokens` 及 `reasoning_effort`。采样范围由所选模型的档案约束，输出上限为正安全整数。未声明或越界的调用参数在受理前拒绝。
+
+百炼文本档案发布、回滚或使用旧档案发起新请求时，遇到 `maxTokens`、`topP`、`reasoningEffort`、`thinking_budget` 或 `thinkingBudget` 返回 400 `MODEL_CONFIG_INVALID`。前三项请改用对应的下划线字段。当前对话接口不映射思考预算，需移除该字段并重新核对档案。
 
 ## 边界
 
@@ -48,7 +83,7 @@
 - 停用、授权撤销/过期、凭据撤销、非法参数、未发布、用途不符与限流会拒绝新任务并给出稳定错误码；同幂等键同请求重放原记录，不重复调用供应商；同键换参返回 `409 MODEL_IDEMPOTENCY_CONFLICT`。
 - 上游显式拒绝/失败记为 `failed`；网络错误、超时或非法成功响应记为 `unknown` + `UPSTREAM_RESULT_UNKNOWN`，不自动重试、不自动切换模型、不重复计费。
 - 流式调用走 `POST /v1/models/invocations/stream`（SSE：`chunk` / `completed` / `error`），请求 `input.stream=true`；实时分块累积并落库 `output.text`、`output.chunks`、`stream.complete`、`stream.chunkCount` 与用量。上游在 `completed` 前断流时记为 `interrupted` + `MODEL_STREAM_INTERRUPTED`，保留已收文本、分块、供应商标识与已返回用量，不自动重试或换模；非流式入口拒绝 `input.stream=true`，流式入口要求该标记。
-- 结构化结果支持 `input.responseFormat`（`json_object` 或 `json_schema` 的受限 JSON Schema 子集）；校验失败记为 `failed` + `MODEL_STRUCTURED_OUTPUT_INVALID`，保留原始文本与用量，不自动重试或换模。
+- 旧版结构化结果支持 `input.responseFormat`（`json_object` 或 `json_schema` 的受限 JSON Schema 子集）；校验失败记为 `failed` + `MODEL_STRUCTURED_OUTPUT_INVALID`，保留原始文本与用量，不自动重试或换模。
 - 工具参数支持 `input.tools`（最多 32 个声明，含参数 JSON Schema）；网关仅校验并规范化工具调用参数，不执行任何工具。未声明工具、参数不可解析或不符合 Schema 时记为 `failed` + `MODEL_TOOL_ARGUMENTS_INVALID`，输出清空可执行调用（`toolCalls: []`），不自动换模。
 - OCR 支持 `input.ocr`（授权样片 `{assetVersionId,digest,mediaType}`、`frameTimeMs`、`minConfidence`）；输出逐行给出文字、归一化 `box:[x,y,w,h]`、`confidence`（供应商不返回时为 `null`）与画面时间。无字帧返回空 `lines` 不生成字幕；字段缺失/越界记为 `MODEL_OCR_OUTPUT_INVALID`，供应商提供置信度且任一行低于阈值记为 `MODEL_OCR_QUALITY_INSUFFICIENT`，`confidence=null` 时跳过阈值筛选且不伪造数值；所有阻断均不吐字幕、不自动换模。`ocr` 不与流式、结构化或工具模式组合。
 - 深度支持 `input.depth`（授权视频样片 `{assetVersionId,digest,mediaType}` 且媒体类型为 `video/*`、`frameCount` 1..1000、`frameIntervalMs` 1..60000）；供应商返回的逐帧归一化相对深度 `0..1` 经校验映射为 `output {sample,frameCount,frameIntervalMs,frames:[{index,timeMs,width,height,depth:[...]}]}`，`sample` 固定回写输入版本标识、摘要与媒体类型，`frames` 按 `index` 连续且 `timeMs=index*frameIntervalMs`、尺寸一致且 `width*height<=65536`。以普通视频描述替代、帧数缺失/重复/错序/时间不符时记为 `failed` + `MODEL_DEPTH_FRAMES_INVALID`；帧字段、尺寸或深度值畸形记为 `failed` + `MODEL_DEPTH_OUTPUT_INVALID`，两种阻断均清空 `output` 且不吐描述、不自动换模，异步查单也按落库的深度输入快照复核。适配器需声明能力 `depth.frame-sequence` 才受理深度请求；`http`/`mock` 支持深度，`bailian` 不声明逐帧深度，深度请求以 `422 MODEL_DEPTH_UNSUPPORTED` 显式阻断且不转发。`depth` 不与流式、结构化、工具或 OCR 模式组合。

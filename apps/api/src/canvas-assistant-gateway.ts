@@ -49,7 +49,7 @@ export type InvocationLike = {
 }
 
 type GatewayRequest = {
-  responseFormat?: unknown
+  responseFormat?: ModelInvocationInput['input']['responseFormat']
   tools: ReturnType<typeof turnTools> | undefined
   idempotencyKey: string
   messages: Record<string, unknown>[]

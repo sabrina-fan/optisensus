@@ -1,5 +1,7 @@
+import { chatFields, type ChatModes } from './mp-005-chat.ts'
 import {
   MP005_PATTERNS,
+  hasControlCharacter,
   hasExactKeys,
   isJsonValue,
   isRecord,
@@ -27,6 +29,7 @@ type ModelParameterFieldInput = {
 type ModelRateLimitInput = { readonly maxRequests: number; readonly windowMs: number }
 
 export type ModelProfileConfigInput = {
+  readonly chatModes?: ChatModes
   readonly provider: string
   readonly modelId: string
   readonly credentialAlias: string
@@ -54,7 +57,7 @@ export type ModelAuthorizationInput = {
 
 const CONFIG_KEYS = ['provider', 'modelId', 'credentialAlias', 'capabilities', 'parameters']
 
-const CONFIG_ALLOWED = new Set([...CONFIG_KEYS, 'rateLimit', 'providerOptions', 'generation'])
+const CONFIG_ALLOWED = new Set([...CONFIG_KEYS, 'rateLimit', 'providerOptions', 'generation', 'chatModes'])
 
 const FIELD_ALLOWED = new Set(['type', 'required', 'default', 'min', 'max', 'minLength', 'maxLength', 'enum'])
 const FIELD_TYPE_KEYS: Readonly<Record<ModelParameterFieldType, readonly string[]>> = {
@@ -66,13 +69,6 @@ const FIELD_TYPE_KEYS: Readonly<Record<ModelParameterFieldType, readonly string[
 }
 const SENSITIVE_KEY =
   /(?:secret|token|password|passwd|api[_-]?key|private[_-]?key|credential|authorization|cookie|signature)/iu
-function hasControlCharacter(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index)
-    if (code <= 0x1f || code === 0x7f) return true
-  }
-  return false
-}
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/u
 
 function isFieldType(value: unknown): value is ModelParameterFieldType {
@@ -278,9 +274,12 @@ export function parseProfileConfigInput(value: unknown): ModelProfileConfigInput
   if (refs === undefined) return undefined
   const core = parseConfigCore(value)
   if (core === undefined) return undefined
+  const chat = chatFields(value)
+  if (!chat) return undefined
   const generation = parseOptionalGeneration(value)
   if (generation === undefined) return undefined
   return {
+    ...chat,
     ...refs,
     ...core,
     ...(generation === null ? {} : { generation }),

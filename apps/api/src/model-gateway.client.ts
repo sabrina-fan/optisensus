@@ -3,6 +3,7 @@ import { modelStreamIdle } from './model-stream-idle.js'
 import { AccessError } from './access-policy.js'
 import type { ServiceJwtConfig } from './identity-config.js'
 import {
+  MP005_CATALOG_ACCEPT,
   MP005_CONTRACT,
   MP005_PATHS,
   platformTraceId,
@@ -99,6 +100,7 @@ export class ModelGatewayClient {
       search += '&includeGeneration=true'
     const result = await this.transport.request('GET', `${MP005_PATHS.capabilities}${search}`, {
       scope: 'model.read',
+      headers: { Accept: MP005_CATALOG_ACCEPT },
       caller,
       traceId,
     })

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { parseInvocationBody, parseStreamingInvocationBody } from '../src/mp-005-contract.ts'
 import { seedLProfiles } from './support/mp-005-l-fixtures.mts'
 import { startModelHarness, type ModelHarness, type ModelScenario } from './support/mp-005-harness.mts'
 import {
@@ -263,4 +264,37 @@ test('MP-005 模式调用缺少必需参数与普通调用一致被拒绝', asyn
   )
   assertApiError(missing, 400, 'MODEL_INVALID_PARAMETERS', '模型参数不合法')
   assert.equal(harness.simulator.requests.length, requestsBefore + 1)
+})
+
+test('MP-SCHEMA 网关保留两种入口的模式和完整结构，拒绝伪造档案和错误标志', () => {
+  const validInvocationBody = {
+    purpose: 'text.chat',
+    profileKey: 'chat',
+    idempotencyKey: 'synthetic',
+    parameters: {},
+  }
+  const schema = {
+    type: 'object',
+    properties: { title: { type: 'string' } },
+    required: ['title'],
+    additionalProperties: false,
+  }
+  const strict = { type: 'json_schema', strict: true, name: 'note', schema }
+  for (const responseFormat of [strict, { ...strict, strict: false }, { type: 'prompt_json' }]) {
+    const input = { prompt: '原文', responseFormat }
+    const body = { ...validInvocationBody, input }
+    const stream = { ...body, input: { ...input, stream: true } }
+    assert.deepEqual(parseInvocationBody(body), body)
+    assert.deepEqual(parseStreamingInvocationBody(stream), stream)
+  }
+  for (const input of [
+    { chatModes: {} },
+    { strict: true },
+    { response_format: strict },
+    { responseFormat: { ...strict, strict: 'true' } },
+    { responseFormat: { ...strict, type: 'prompt_json' } },
+    { responseFormat: strict, tools: [] },
+  ]) {
+    assert.equal(parseInvocationBody({ ...validInvocationBody, input }), undefined)
+  }
 })

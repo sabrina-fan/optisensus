@@ -1,3 +1,4 @@
+import { chatFields, type ChatModes } from './mp-005-chat.ts'
 import { formatCny, type Cny } from './cny.ts'
 import { legacyMicros } from './budget-cny.ts'
 import { parseGenerationConfigView, type ModelGenerationConfigView } from './mp-005-generation-view.ts'
@@ -23,6 +24,7 @@ export type ModelParameterFieldView = {
 }
 
 export type ModelCapabilityView = {
+  readonly chatModes?: ChatModes
   profileKey: string
   purpose: string
   displayName: string
@@ -264,6 +266,15 @@ function parseUnavailableReason(value: unknown): ModelCapabilityView['unavailabl
   return reasons.find((reason) => reason === value)
 }
 
+export function parseProfileFeatures(
+  value: Record<string, unknown>,
+): Pick<ModelCapabilityView, 'chatModes' | 'generation'> | undefined {
+  const chat = chatFields(value)
+  if (!chat || value.generation === undefined) return chat
+  const generation = parseGenerationConfigView(value.generation)
+  return generation && { generation }
+}
+
 function parseCapability(value: unknown): ModelCapabilityView | undefined {
   if (!isRecord(value)) return undefined
   const fields = {
@@ -281,9 +292,8 @@ function parseCapability(value: unknown): ModelCapabilityView | undefined {
     authorization: parseAuthorization(value.authorization),
   }
   if (!defined(fields)) return undefined
-  if (value.generation === undefined) return fields
-  const generation = parseGenerationConfigView(value.generation)
-  return generation === undefined ? undefined : { ...fields, generation }
+  const features = parseProfileFeatures(value)
+  return features && { ...fields, ...features }
 }
 
 function parseInvocationStatus(value: unknown): ModelInvocationStatus | undefined {

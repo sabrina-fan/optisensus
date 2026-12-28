@@ -1,6 +1,7 @@
 import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type PlatformAdminJwtConfig } from './identity-config.js'
 import {
+  MP005_CATALOG_ACCEPT,
   MP005_PATHS,
   platformTraceId,
   type ModelAuthorizationInput,
@@ -76,7 +77,7 @@ export class ModelConfigClient {
       scope: 'model.admin',
     })
     const headers: Record<string, string> = {
-      Accept: 'application/json',
+      Accept: path.startsWith(MP005_PATHS.profiles) ? MP005_CATALOG_ACCEPT : 'application/json',
       Authorization: `Bearer ${token}`,
       'X-Trace-Id': resolvedTrace,
       'X-Tenant-ID': config.tenantId,
