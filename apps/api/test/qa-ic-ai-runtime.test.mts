@@ -1,3 +1,4 @@
+import { mixedAudioImage, mixedVideo } from './qa-ic-ai-runtime-media.mts'
 import {
   autoToolsChanged,
   autoSticky,
@@ -66,3 +67,6 @@ test('自动模式写入回退和同键重放只生成一个待确认提案', ()
 test('自动模式中台撤销档案后拒绝下一笔及成功重放', () => autoProfile(runtime))
 test('IC-010 自动回退成功后连续续轮直接使用结构化协议，重放不增费，撤权即停', () => autoSticky(runtime))
 test('IC-010 自动模式切换工具范围或新开对话时重新使用原生工具', () => autoToolsChanged(runtime))
+
+test('IC-010 混合授权音频图片只提案一次，不拆单或重复计量', () => mixedAudioImage(runtime))
+test('IC-010 混合授权视频、编辑、音频和其他媒体工具保留字段规则', () => mixedVideo(runtime))
