@@ -67,6 +67,15 @@ function create(name: string, profileKey: string) {
   })
 }
 
+async function openPricing(page: Page, id: string) {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  await loginNarration(page, services)
+  await openNarrationPage(page, services, true)
+  await openGenerationTask(page, services, id)
+  return blocked
+}
+
 async function post(id: string, action: string, body: unknown) {
   const r = await ownerApi(services, 'POST', generationPath(services, id, '/' + action), body)
   expect(r.status, r.text).toBe(200)
@@ -115,7 +124,7 @@ async function verifyLateBill(id: string, usageId: string, refresh: () => Promis
 }
 
 for (const terminal of ['cancelled', 'failed']) {
-  test('JM-011 缺价原单 ' + terminal + ' 后迟到实扣和累计退款只按增量入账', async () => {
+  test('JM-011 缺价原单 ' + terminal + ' 后迟到实扣和累计退款只按增量入账', async ({ page }) => {
     const before = bill.submitted.length
     const submits = submitOperationCount(services)
     bill.unknown = true
@@ -146,7 +155,17 @@ for (const terminal of ['cancelled', 'failed']) {
       })
     const done = terminal === 'failed' ? await refresh() : await post(id, 'stop', { reason: '合成停止' })
     expect(done).toMatchObject({ attempt: { status: terminal } })
+    const blocked = await openPricing(page, id)
+    const row = page.getByTestId('jm-price-1')
+    await expect(row).toContainText('费用未知，可能超出预算')
+    await row.screenshot({ path: test.info().outputPath('pending.png') })
     await verifyLateBill(id, invocation.usageId, refresh)
+    await page.reload()
+    await openGenerationTask(page, services, id)
+    await expect(row).toContainText('供应商实扣 3.250000 元')
+    await expect(row).toContainText('账本净额 1.250000 元')
+    await row.screenshot({ path: test.info().outputPath('refund.png') })
+    expect(blocked).toEqual([])
     expect(submitOperationCount(services) - submits).toBe(1)
     expect(bill.submitted.length - before).toBe(1)
   })
@@ -216,6 +235,12 @@ test('JM-010 带看 480p 无报价受理后丢回执，按原键找回且重放�
 const rates = {
   admin: { source: 'admin', estimate: '5.000000', charge: '3.250000', label: '管理员估价 5.000000 元' },
   unknown: { source: 'unknown', estimate: null, charge: '3.250000', label: '费用未知，可能超出预算' },
+  paid: {
+    source: 'provider',
+    estimate: '2.500000',
+    charge: '2.000000',
+    label: '渠道报价 · 预计 2.500000 元',
+  },
   provider: {
     source: 'provider',
     estimate: '0.000000',
@@ -254,10 +279,10 @@ async function verifyMixedBudget(id: string, first: keyof typeof rates, second: 
 async function checkPrice(page: Page, index: number, source: keyof typeof rates) {
   const row = page.getByTestId('jm-price-' + index)
   await expect(row).toContainText(rates[source].label)
-  await row.screenshot({ path: test.info().outputPath('price-' + index + '.png') })
+  await row.screenshot({ path: test.info().outputPath('price-' + index + '-' + source + '.png') })
 }
 
-async function send(page: Page, name: string, action: string) {
+async function send(page: Page, name: string, action: string, version = 'jm-web-v1') {
   const response = page.waitForResponse(
     (r) => r.request().method() === 'POST' && r.url().endsWith('/generation/' + action),
   )
@@ -265,7 +290,7 @@ async function send(page: Page, name: string, action: string) {
   const r = await response
   expect(r.status(), await r.text()).toBe(200)
   const data = (await r.json()) as GenerationEnvelope
-  expect(data.attempt).toMatchObject({ status: 'succeeded', price_version: 'jm-web-v1' })
+  expect(data.attempt).toMatchObject({ status: 'succeeded', price_version: version })
   return data.attempt!
 }
 
@@ -280,11 +305,7 @@ for (const [first, second] of [
     bill.confirmed = true
     bill.prices = { '720p': rates[first], '480p': rates[second] }
     const id = await create('混价' + first, WEB_GEN_PROFILE)
-    const blocked: string[] = []
-    await blockExternal(page, services.webBase, blocked, [services.assetsBase])
-    await loginNarration(page, services)
-    await openNarrationPage(page, services, true)
-    await openGenerationTask(page, services, id)
+    const blocked = await openPricing(page, id)
     const button = (name: string) => page.getByTestId('narration-' + name)
     await checkPrice(page, 1, first)
     const one = await send(page, 'generation-submit-1', 'submit')
@@ -296,7 +317,9 @@ for (const [first, second] of [
     const read = async () => (await getSegmentReviewsViaApi(services, id)).segments
     const old = await read()
     await clickAndAwait(page, button('generation-remake-preview-2'), 'GET', '/generation/remake-preview', 200)
-    await expect(button('remake-cost-2')).toContainText(second === 'unknown' ? '费用未知' : '0.000000 元')
+    await expect(button('remake-cost-2')).toContainText(
+      second === 'unknown' ? '费用未知，可能超出预算' : '0.000000 元',
+    )
     await expect(button('remake-cost-2')).toHaveAttribute(
       'data-additional-amount',
       second === 'unknown' ? '' : '0',
@@ -328,3 +351,43 @@ for (const [first, second] of [
     expect(blocked).toEqual([])
   })
 }
+
+test('MP-VIDEO-PRICE JM 分段预览后换价必须重新确认', async ({ page }) => {
+  bill.prices = { '720p': rates.unknown, '480p': rates.provider }
+  const id = await create('变价拒绝', WEB_GEN_PROFILE)
+  const blocked = await openPricing(page, id)
+  await checkPrice(page, 1, 'unknown')
+  const before = bill.submitted.length
+  try {
+    bill.quoteVersion = 'jm-web-v2'
+    bill.prices['720p'] = rates.paid
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith('/generation/submit') && r.request().method() === 'POST',
+    )
+    await page.getByTestId('narration-generation-submit-1').click()
+    const result = await response
+    expect(result.status(), await result.text()).toBe(409)
+    expect(await result.json()).toMatchObject({ code: 'JM_BUDGET_REQUEST_CONFLICT' })
+    await expect(page.getByText(/价格已变化，请刷新/).first()).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('changed.png'), fullPage: true })
+    expect(bill.submitted).toHaveLength(before)
+    expect(await getBudgetViaApi(services, id)).toMatchObject({ reserved_total: 0, requests: [] })
+    await page.reload()
+    await openGenerationTask(page, services, id)
+    await checkPrice(page, 1, 'paid')
+    bill.priceVersion = 'jm-web-v2'
+    bill.confirmed = true
+    bill.refund = null
+    await send(page, 'generation-submit-1', 'submit', 'jm-web-v2')
+    expect(bill.submitted).toHaveLength(before + 1)
+    await page.reload()
+    await openGenerationTask(page, services, id)
+    const row = page.getByTestId('jm-price-1')
+    await expect(row).toContainText('供应商实扣 2.000000 元')
+    await row.screenshot({ path: test.info().outputPath('accepted.png') })
+    expect(blocked).toEqual([])
+  } finally {
+    bill.priceVersion = 'jm-web-v1'
+    delete bill.quoteVersion
+  }
+})

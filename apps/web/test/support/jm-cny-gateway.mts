@@ -7,6 +7,7 @@ const amount = (amount: string) => ({ currency: 'CNY', amount })
 const version = 'jm-web-v1'
 type Price = { source: 'admin' | 'provider' | 'unknown'; estimate: string | null; charge: string }
 export type Bill = {
+  quoteVersion?: string
   refund?: string | null
   prices?: Record<string, Price>
   orderKey?: (subjectId: string) => string | undefined
@@ -123,7 +124,7 @@ async function forward(
 function quoteOf(bill: Bill, price?: Price) {
   const priceSource = price?.source ?? (bill.unknown ? 'unknown' : undefined)
   const estimatedCny = priceSource === 'unknown' ? null : amount(price?.estimate ?? '5.000000')
-  return { priceSource, estimatedCny, priceVersion: version }
+  return { priceSource, estimatedCny, priceVersion: bill.quoteVersion ?? version }
 }
 
 function sendCost(
@@ -163,7 +164,8 @@ function checkedSubmission(
   data: Record<string, unknown>,
   key: string,
 ) {
-  if (data.expectedPriceVersion !== version || !quoted.has(key)) throw new Error('报价与提交不匹配')
+  if (data.expectedPriceVersion !== (bill.quoteVersion ?? version) || !quoted.has(key))
+    throw new Error('报价与提交不匹配')
   bill.submitted.push(key)
   delete data.expectedPriceVersion
   return Buffer.from(JSON.stringify(data))
