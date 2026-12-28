@@ -7,6 +7,7 @@ type FilterOption = { value: string; label: string }
 
 const KIND_OPTIONS: readonly FilterOption[] = [
   { value: 'text', label: '文字' },
+  { value: 'model', label: '三维模型' },
   { value: 'image', label: '图片' },
   { value: 'video', label: '视频' },
   { value: 'audio', label: '音频' },
@@ -53,6 +54,9 @@ function SelectFilter({
   )
 }
 
+function option(value: string) {
+  return { value, label: value }
+}
 export function PersonalAssetsFilters({
   entries,
   filter,
@@ -62,8 +66,11 @@ export function PersonalAssetsFilters({
   filter: PersonalAssetsFilter
   onChange: (next: PersonalAssetsFilter) => void
 }) {
-  const categories = useMemo(() => uniqueSorted(entries.map((entry) => entry.category)), [entries])
-  const tags = useMemo(() => uniqueSorted(entries.flatMap((entry) => entry.tags)), [entries])
+  const categories = useMemo(
+    () => uniqueSorted(entries.map((entry) => entry.category)).map(option),
+    [entries],
+  )
+  const tags = useMemo(() => uniqueSorted(entries.flatMap((entry) => entry.tags)).map(option), [entries])
   return (
     <div className="personal-filters" data-testid="personal-assets-filters">
       <SelectFilter
@@ -79,7 +86,7 @@ export function PersonalAssetsFilters({
         testId="personal-category-filter"
         value={filter.category}
         allLabel="全部分类"
-        options={categories.map((category) => ({ value: category, label: category }))}
+        options={categories}
         onChange={(value) => onChange({ ...filter, category: value })}
       />
       <SelectFilter
@@ -87,7 +94,7 @@ export function PersonalAssetsFilters({
         testId="personal-tag-filter"
         value={filter.tag}
         allLabel="全部标签"
-        options={tags.map((tag) => ({ value: tag, label: tag }))}
+        options={tags}
         onChange={(value) => onChange({ ...filter, tag: value })}
       />
       <label className="os-field personal-filter-field personal-filter-keyword">

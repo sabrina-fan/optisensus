@@ -51,6 +51,17 @@ export function PersonalAssetPreview({
   previews: PersonalAssetPreviewMap
 }) {
   if (entry.kind === 'text') return null
+  if (entry.kind === 'model') {
+    const thumbnail = entry.metadata?.thumbnail
+    return (
+      <div>
+        {typeof thumbnail === 'string' && thumbnail.startsWith('data:image/jpeg;base64,') && (
+          <img alt={entry.title} src={thumbnail} width={80} height={80} />
+        )}
+        在三维导演台中添加模型
+      </div>
+    )
+  }
   const preview = previews[entry.id]
   if (!preview) {
     return (

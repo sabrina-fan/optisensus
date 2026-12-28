@@ -77,7 +77,7 @@ export function useDirectorLab(
 ): DirectorLabController {
   const { document, documentRef, commitDocument, hydrated, restored, storageWarning } = persistent
   const project = useMemo(() => projectOf(document), [document])
-  const assetRuntime = useAssetRuntime(project, endpoint)
+  const assetRuntime = useAssetRuntime(project, endpoint, document, sourceContext)
   const runtime = assetRuntime.runtime
   const [actionError, setActionError] = useState<string | null>(null)
   const [stageOpen, setStageOpen] = useState(false)

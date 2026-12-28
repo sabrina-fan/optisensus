@@ -1,3 +1,4 @@
+import './support/ic-005-asset.mts'
 import {
   actorPath,
   loadRig,

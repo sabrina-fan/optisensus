@@ -131,6 +131,27 @@ function syncFixtureMedia(document: LabDocument, project: DirectorProject): LabM
   return media
 }
 
+function detachUnusedModels(document: LabDocument, director: LabNode, project: DirectorProject) {
+  const slots = Object.keys(director.metadata).filter((key) => key.startsWith('files:model-'))
+  if (!slots.length) return document
+  const removed = new Set<string>()
+  const keys = new Set<string>()
+  for (const key of slots) {
+    const id = key.slice('files:'.length)
+    if (project.assets.some((a) => a.sourceRef === 'project-model:' + id)) continue
+    delete director.metadata[key]
+    if (document.nodes.some((n) => n.type === 'director' && Object.hasOwn(n.metadata, key))) continue
+    const node = document.nodes.find((n) => n.id === id && n.type === 'model')
+    if (!node) continue
+    removed.add(id)
+    if (typeof node.metadata.storageKey === 'string') keys.add(node.metadata.storageKey)
+  }
+  const nodes = document.nodes.filter((n) => !removed.has(n.id))
+  const media = document.media.filter(
+    (m) => !keys.has(m.storageKey) || nodes.some((n) => n.metadata.storageKey === m.storageKey),
+  )
+  return { ...document, nodes, media }
+}
 export function applyDirectorProject(document: LabDocument, project: DirectorProject): LabDocument {
   const director = directorNodeOf(document)
   const nodes = document.nodes.map((node) =>
@@ -138,12 +159,13 @@ export function applyDirectorProject(document: LabDocument, project: DirectorPro
       ? { ...node, metadata: { ...node.metadata, directorProject: cloneJson(project) } }
       : node,
   )
-  return {
+  const next = {
     ...document,
     nodes,
     edges: document.edges.map((edge) => cloneJson(edge)),
     media: syncFixtureMedia(document, project),
   }
+  return detachUnusedModels(next, directorNodeOf(next), project)
 }
 
 function assetReferenceOf(node: LabNode): CaptureMetadata['assetReference'] {

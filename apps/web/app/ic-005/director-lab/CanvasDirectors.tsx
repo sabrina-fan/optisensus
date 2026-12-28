@@ -1,5 +1,7 @@
 'use client'
 
+import { ModelContext } from './ModelLibrary.tsx'
+import type { attachModel } from './library-model.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { DirectorSave, writeBlocks, type SaveOptions, type WriteBlock } from './director-save.ts'
 import { directorWriter, openDraft, validateFixtures, type DirectorDraft } from './director-draft.ts'
@@ -51,6 +53,17 @@ type StageProps = Props &
     onClose: (saved: boolean) => void
     blocked: WriteBlock | null
   }
+function coordinatedCapture(writer: DirectorSave, controller: ReturnType<typeof useDirectorLab>) {
+  const capture: typeof controller.actions.capture = async (mode) => {
+    writer.pause(true)
+    try {
+      await controller.actions.capture(mode)
+    } finally {
+      writer.pause(false)
+    }
+  }
+  return capture
+}
 function useCanvasStage(props: StageProps) {
   const { canvas, workspaceId, blocked, onClose } = props
   const [document, setDocument] = useState(props.draft.document)
@@ -75,27 +88,40 @@ function useCanvasStage(props: StageProps) {
     actorEndpoint(workspaceId, canvas.id),
     { workspaceId, canvasId: canvas.id, canvasVersion: status.version },
   )
-  const capture: typeof controller.actions.capture = async (mode) => {
-    writer.pause(true)
+  const capture = coordinatedCapture(writer, controller)
+  const [adding, setAdding] = useState(false)
+  async function insert(request: ReturnType<typeof attachModel>) {
+    if (documentRef.current !== document || controller.loading || controller.capturing)
+      throw new Error('工程已修改，请重新添加')
+    setAdding(true)
     try {
-      await controller.actions.capture(mode)
+      const next = await writer.insertModel(request)
+      documentRef.current = next
+      setDocument(next)
     } finally {
-      writer.pause(false)
+      setAdding(false)
     }
+  }
+  const library = {
+    workspaceId,
+    userId: props.userId,
+    disabled: !!blocked || controller.loading || controller.capturing || adding,
+    insert,
   }
   const state = controller.captureState
   const stale = state.text.startsWith('已保存') && status.dirty
   const controls = {
     ...controller,
+    capturing: controller.capturing || adding,
     actions: { ...controller.actions, capture },
     captureState: stale ? { state: 'idle' as const, text: '工程有新修改' } : state,
     captureBlockedReason: blocked === null ? controller.captureBlockedReason : writeBlocks[blocked],
     closeStage: () => writer.close(onClose),
   }
-  return { controls, writer, status }
+  return { controls, writer, status, library }
 }
 function CanvasStage(props: StageProps) {
-  const { controls, writer, status } = useCanvasStage(props)
+  const { controls, writer, status, library } = useCanvasStage(props)
   const notice = (
     <SaveNotice
       status={status}
@@ -105,7 +131,11 @@ function CanvasStage(props: StageProps) {
       busy={controls.capturing}
     />
   )
-  return <StageDialog controller={controls} saveStatus={notice} />
+  return (
+    <ModelContext.Provider value={library}>
+      <StageDialog controller={controls} saveStatus={notice} />
+    </ModelContext.Provider>
+  )
 }
 function SaveNotice({
   status,

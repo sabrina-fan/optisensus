@@ -1,4 +1,5 @@
 'use client'
+import { modelInputs } from './library-model.ts'
 
 import { useRef, useState } from 'react'
 import { errorMessage, type RuntimeTable } from './capture.ts'
@@ -126,6 +127,7 @@ export function useLocalImportAction(options: {
         files: inputs,
       })
       if (document !== persistent.documentRef.current) throw new Error('导入时工程已修改，请重新选择文件')
+      modelInputs.set(outcome.loaded.mesh, inputs)
       bindAsset(outcome.asset, outcome.loaded.mesh, outcome.loaded.sha256)
       const note = ' · ' + outcome.loaded.notice
       if (outcome.mode === 'reimport') {

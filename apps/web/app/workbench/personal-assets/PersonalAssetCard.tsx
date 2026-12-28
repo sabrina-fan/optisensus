@@ -11,6 +11,7 @@ import { PersonalAssetReferences } from './PersonalAssetReferences.tsx'
 
 const KIND_LABELS: Record<PersonalAssetKind, string> = {
   text: '文字',
+  model: '三维模型',
   image: '图片',
   video: '视频',
   audio: '音频',
@@ -77,7 +78,7 @@ function CardActionButtons({
 }) {
   return (
     <div className="personal-card-actions">
-      {actions.onInsert ? (
+      {actions.onInsert && entry.kind !== 'model' ? (
         <button
           className="os-button os-button--primary personal-mini-button"
           type="button"

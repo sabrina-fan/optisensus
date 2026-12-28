@@ -1,4 +1,4 @@
-export type PersonalAssetKind = 'text' | 'image' | 'video' | 'audio'
+export type PersonalAssetKind = 'text' | 'image' | 'video' | 'audio' | 'model'
 
 export type PersonalAssetFileView = {
   assetVersionId: string
