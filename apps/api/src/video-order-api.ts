@@ -31,7 +31,7 @@ function missing(): never {
   accessFail('VIDEO_ORDER_NOT_FOUND', '未找到本项目的视频原单', 404, 'video_missing')
 }
 
-export function videoFee(order: VideoOrder) {
+function videoFee(order: VideoOrder) {
   const { estimate, gross, refunded, priceVersion, review, source } = order
   return {
     estimate,
