@@ -1,23 +1,25 @@
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+} from '../../api/test/support/permissions-http-flow.mts'
 import { login, withAssistant, type Harness } from './support/qa-ica-browser.mts'
+import {
+  button,
+  center,
+  checkDoubleClick,
+  checkTouchDrag,
+  checkReadOnlyDrag,
+} from './support/ui-004-node-gestures.mts'
 
 const evidence = fileURLToPath(new URL('../../../.cache/ui-004-close/', import.meta.url))
 
 test.beforeAll(async () => {
   await mkdir(evidence, { recursive: true })
 })
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
-
-async function center(locator: Locator) {
-  const box = await locator.boundingBox()
-  expect(box).not.toBeNull()
-  return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
-}
 
 async function openBlank(page: Page, h: Harness, origin: string, tag: string) {
   const { group } = await h.scenario(tag)
@@ -388,5 +390,40 @@ test('UI-004 素材拖入、吸附、框选、连续缩放平移不误建节点'
     await dropSyntheticImage(page, surface, nodes, area!)
     await checkSnap(page, nodes, surface)
     await checkZoomPan(page, surface, nodes, area!)
+  })
+})
+
+test('UI-004 文本正文与标题双击编辑，单击只选中，键盘可再次打开', async ({ page }, info) => {
+  await withAssistant(page, async (h, origin) => {
+    const { nodes } = await openTwoNodeBoard(page, h, origin, 'close-double')
+    await checkDoubleClick(page, nodes, info.outputPath('double-click.png'))
+  })
+})
+
+test.describe('UI-004 触屏节点', () => {
+  test.use({ hasTouch: true })
+
+  test('触摸移动预览可取消，重新拖动只在松手后提交', async ({ page }) => {
+    await withAssistant(page, async (h, origin) => {
+      const { nodes } = await openTwoNodeBoard(page, h, origin, 'close-touch')
+      await checkTouchDrag(page, nodes)
+    })
+  })
+})
+
+test('UI-004 只读用户双击仅查看，拖动无法更改位置', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const group = await openBlank(page, h, origin, 'close-read')
+    await button(page, '添加文本').click()
+    await button(page, '保存画布').click()
+    await expect(page.getByTestId('canvas-version')).toHaveText('v2')
+    const ctx = h.context()
+    const reader = await createActiveAccount(ctx, 'viewer@example.test', '画布查看者')
+    const invite = await inviteMember(ctx, group.account.cookie, group.workspaceId, reader.email, 'viewer')
+    await acceptInvitation(ctx, reader.cookie, invite)
+    await login(page, origin, reader.cookie)
+    await page.reload()
+    await expect(page.getByTestId('board-status')).toContainText('只读')
+    await checkReadOnlyDrag(page)
   })
 })
