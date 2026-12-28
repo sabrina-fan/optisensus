@@ -26,7 +26,10 @@ function patchData(patch: PersonalAssetEntryPatch): Record<string, unknown> {
 }
 
 function assertContentAllowed(entry: PersonalAssetRecord, patch: PersonalAssetEntryPatch): void {
-  if (entry.kind !== 'text' && patch.content !== undefined) {
+  if (
+    (entry.kind !== 'text' && patch.content !== undefined) ||
+    (entry.kind === 'model' && patch.metadata !== undefined)
+  ) {
     throw new PersonalAssetError('PERSONAL_ASSET_INVALID_INPUT')
   }
 }

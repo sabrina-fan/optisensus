@@ -32,6 +32,7 @@ const nodeTypes: readonly CanvasNodeType[] = [
   'group',
   'panorama',
   'director',
+  'model',
 ]
 const portDirections: readonly CanvasPortDirection[] = ['input', 'output']
 const portMediaTypes: readonly CanvasPortMediaType[] = ['any', 'text', 'image', 'audio', 'video']

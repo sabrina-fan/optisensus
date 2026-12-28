@@ -10,6 +10,7 @@ import { PersonalAssetError } from './errors.js'
 import type { ParsedAssetPackage, ParsedPackageEntry } from './package.js'
 import type { CreateEntriesResult } from './store.js'
 import { acquirePersonalHold, releasePersonalHoldQuietly, uploadPersonalBytes } from './storage.js'
+import { validateModel } from './model.js'
 import type { PersonalAssetEntryWrite, PersonalAssetUploadedFile } from './types.js'
 
 type ImportSlot = {
@@ -50,6 +51,7 @@ function uploadTargets(parsed: ParsedAssetPackage): UploadTarget[] {
     if (entry.fileName === null || entry.contentType === null) packageInvalid()
     const bytes = parsed.fileBytes.get(entry.storageKey)
     if (!bytes) packageInvalid()
+    if (entry.kind === 'model') validateModel(bytes, entry.contentType, entry.metadata)
     const existing = targets.get(entry.storageKey)
     if (existing) {
       if (mediaSignature(existing.representative) !== mediaSignature(entry)) packageInvalid()

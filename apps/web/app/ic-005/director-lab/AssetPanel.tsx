@@ -1,5 +1,6 @@
 'use client'
 
+import { ModelLibrary } from './ModelLibrary.tsx'
 import { shapes } from './primitives.ts'
 import { ObjectManager } from './ObjectManager.tsx'
 import { CrowdPanel } from './CrowdPanel.tsx'
@@ -27,6 +28,17 @@ function assetStatus(
   return { status: 'error', text: `加载失败：${state.error ?? '未知错误'}` }
 }
 
+function AssetDescription({ asset }: { asset: DirectorAsset }) {
+  return (
+    <span className={styles.muted}>
+      {asset.kind === 'character' ? '角色' : '模型'} · v{asset.version} ·{' '}
+      {asset.sourceRef?.startsWith('project-model:')
+        ? '项目副本'
+        : (SOURCE_LABEL[asset.source] ?? asset.source)}{' '}
+      {asset.mimeType === 'model/gltf-binary' ? 'GLB' : ''}
+    </span>
+  )
+}
 function AssetRow({ controller, asset }: { controller: DirectorLabController; asset: DirectorAsset }) {
   const info = assetStatus(controller, asset)
   const badgeClass =
@@ -47,19 +59,16 @@ function AssetRow({ controller, asset }: { controller: DirectorLabController; as
       data-storage-key={asset.storageKey ?? ''}
     >
       <div>
-        <strong>{asset.name}</strong>{' '}
-        <span className={styles.muted}>
-          {asset.kind === 'character' ? '角色' : '模型'} · v{asset.version} ·{' '}
-          {SOURCE_LABEL[asset.source] ?? asset.source} {asset.mimeType === 'model/gltf-binary' ? 'GLB' : ''}
-        </span>
+        <strong>{asset.name}</strong> <AssetDescription asset={asset} />
       </div>
       <span className={`${styles.badge} ${badgeClass}`} data-testid={`director-asset-status-${asset.id}`}>
         {info.text}
-        {info.status === 'error' && asset.source === 'builtin' && (
-          <button type="button" onClick={controller.actions.retryActor}>
-            重试加载人偶
-          </button>
-        )}
+        {info.status === 'error' &&
+          (asset.source === 'builtin' || asset.sourceRef?.startsWith('project-model:')) && (
+            <button type="button" onClick={controller.actions.retryActor}>
+              {asset.source === 'builtin' ? '重试加载人偶' : '重试加载模型'}
+            </button>
+          )}
       </span>
     </li>
   )
@@ -199,6 +208,7 @@ export function AssetPanel({ controller }: { controller: DirectorLabController }
         </span>
       </div>
       <LoadControls controller={controller} />
+      <ModelLibrary controller={controller} />
       <div className={styles.buttonRow} role="group" aria-label="几何体">
         {shapes.map(({ key, name }) => (
           <button

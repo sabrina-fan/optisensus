@@ -21,7 +21,9 @@ export async function loadEntryPreviews(
   base: string,
   entries: readonly PersonalAssetEntryView[],
 ): Promise<PersonalAssetPreviewMap> {
-  const media = entries.filter((entry) => entry.kind !== 'text' && entry.file !== null)
+  const media = entries.filter(
+    (entry) => entry.kind !== 'text' && entry.kind !== 'model' && entry.file !== null,
+  )
   const pairs = await Promise.all(
     media.map(async (entry) => [entry.id, await loadPreview(base, entry)] as const),
   )

@@ -6,10 +6,15 @@ import { useUeActor } from './use-ue-actor.ts'
 import type { Mesh } from './geometry.ts'
 
 import { primitiveMesh } from './primitives.ts'
+import { loadProjectModel } from './library-model.ts'
+import type { LabDocument } from './model.ts'
+import type { PanoramaSourceContext } from './panorama-source.ts'
 import { fetchModel } from './model-loader.ts'
 import type { DirectorAsset, DirectorProject } from './model.ts'
 
 type RuntimeStore = {
+  document: LabDocument
+  context: PanoramaSourceContext | undefined
   runtimeRef: MutableRefObject<RuntimeTable>
   projectRef: MutableRefObject<DirectorProject>
   activeLoads: Map<string, string>
@@ -55,10 +60,13 @@ async function loadFixtureAsset(
   store: RuntimeStore,
 ): Promise<void> {
   try {
-    const loaded = await fetchModel(asset.sourceRef ?? '', asset.kind, {
-      ...(asset.sha256 === undefined ? {} : { sha256: asset.sha256 }),
-      ...(asset.bytes === undefined ? {} : { bytes: asset.bytes }),
-    })
+    const loaded =
+      asset.source === 'local' && store.context
+        ? await loadProjectModel(asset, store.document, store.context)
+        : await fetchModel(asset.sourceRef ?? '', asset.kind, {
+            ...(asset.sha256 === undefined ? {} : { sha256: asset.sha256 }),
+            ...(asset.bytes === undefined ? {} : { bytes: asset.bytes }),
+          })
     finishFixtureLoad(asset, fingerprint, store, {
       ok: true,
       mesh: loaded.mesh,
@@ -69,6 +77,9 @@ async function loadFixtureAsset(
   }
 }
 
+function isDeviceOnly(asset: DirectorAsset) {
+  return asset.source === 'local' && !asset.sourceRef?.startsWith('project-model:')
+}
 function syncAsset(asset: DirectorAsset, store: RuntimeStore): void {
   const fingerprint = assetFingerprint(asset)
   const existing = store.runtimeRef.current[asset.id]
@@ -81,7 +92,7 @@ function syncAsset(asset: DirectorAsset, store: RuntimeStore): void {
     store.put(asset.id, { ...baseEntry(asset), status: 'ready', mesh })
     return
   }
-  if (asset.source === 'local') {
+  if (isDeviceOnly(asset)) {
     store.put(asset.id, {
       ...baseEntry(asset),
       status: 'missing',
@@ -110,6 +121,8 @@ function beginLoad(asset: DirectorAsset, fingerprint: string, store: RuntimeStor
 export function useAssetRuntime(
   project: DirectorProject,
   endpoint: string,
+  document: LabDocument,
+  context?: PanoramaSourceContext,
 ): {
   retry: () => void
   runtime: RuntimeTable
@@ -127,15 +140,18 @@ export function useAssetRuntime(
     setRuntime(next)
   }
 
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const store: RuntimeStore = {
       runtimeRef,
+      document,
+      context,
       projectRef,
       activeLoads: activeLoads.current,
       put,
     }
     for (const asset of project.assets) syncAsset(asset, store)
-  }, [project.assets])
+  }, [project.assets, attempt, document, context])
 
   const markReady = (asset: DirectorAsset, mesh: Mesh, sha256: string): void => {
     activeLoads.current.delete(asset.id)
@@ -144,5 +160,15 @@ export function useAssetRuntime(
 
   const { actors, retry } = useUeActor(project.assets, endpoint)
   const combined = useMemo(() => ({ ...runtime, ...actors }), [runtime, actors])
-  return { runtime: combined, markReady, retry }
+  function retryLoads() {
+    const snapshot = { ...runtimeRef.current }
+    for (const asset of project.assets) {
+      if (asset.source === 'local' && runtimeRef.current[asset.id]?.status === 'error')
+        delete snapshot[asset.id]
+    }
+    runtimeRef.current = snapshot
+    setAttempt((n) => n + 1)
+    retry()
+  }
+  return { runtime: combined, markReady, retry: retryLoads }
 }

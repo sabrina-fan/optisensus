@@ -65,7 +65,7 @@ function isPersonalEntry(value: unknown): value is PersonalAssetRecord {
     typeof value.id === 'string' &&
     value.id.length > 0 &&
     typeof value.kind === 'string' &&
-    ['text', 'image', 'video', 'audio'].includes(value.kind) &&
+    ['text', 'image', 'video', 'audio', 'model'].includes(value.kind) &&
     typeof value.status === 'string' &&
     Array.isArray(value.tags) &&
     Array.isArray(value.references) &&

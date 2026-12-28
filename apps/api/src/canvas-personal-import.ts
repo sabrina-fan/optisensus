@@ -1,3 +1,4 @@
+import { retainDirectorModels } from './canvas/director-models.ts'
 import type { BusinessTransaction } from '@optisensus/database'
 import type { CanvasStore } from './canvas-store.ts'
 import { parseCanvasDocument, type CanvasDocument, type CanvasProject } from './canvas/index.ts'
@@ -195,7 +196,9 @@ async function saveLocked(
           return current
         }
         if (imports.length > 0 && !prepared) versionConflict()
-        const persisted = await locked.persist(prepared?.document ?? document)
+        const persisted = await locked.persist(
+          retainDirectorModels(current.document, prepared?.document ?? document),
+        )
         const receiptScope = { ...scope, canvasId: input.canvasId }
         saveState.releases = await locked.runInTransaction(async (transaction) => {
           const released = await releaseCanvasResourcesInTransaction(

@@ -10,7 +10,7 @@ import type {
 
 const MAX_MEDIA_BYTES = 512 * 1024
 const MAX_TEXT_LENGTH = 20000
-const KINDS: readonly PersonalAssetKind[] = ['text', 'image', 'video', 'audio']
+const KINDS: readonly PersonalAssetKind[] = ['text', 'image', 'video', 'audio', 'model']
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/u
 const REFERENCE_TARGET_PATTERN = /^canvas:([A-Za-z0-9._:-]{1,128}):node:([A-Za-z0-9._:-]{1,128})$/u
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/u
@@ -140,7 +140,7 @@ type BaseFields = {
 
 export type CreateEntryInput =
   | ({ kind: 'text'; content: string } & BaseFields)
-  | ({ kind: 'image' | 'video' | 'audio'; bytes: Buffer; sha256: string } & BaseFields & {
+  | ({ kind: 'image' | 'video' | 'audio' | 'model'; bytes: Buffer; sha256: string } & BaseFields & {
         fileName: string
         contentType: string
         width: number | null

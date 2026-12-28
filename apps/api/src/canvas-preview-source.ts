@@ -19,6 +19,7 @@ const riff = (data: Buffer, kind: string) =>
 const mp4 = (data: Buffer) => data.toString('latin1', 4, 8) === 'ftyp' && data.readUInt32BE(0) >= 12
 const webm = (data: Buffer) => data.readUInt32BE(0) === 0x1a45dfa3
 const formats = new Map<string, (data: Buffer) => boolean>([
+  ['model/vnd.optisensus.bundle', (data) => data.length <= 524288 && data.toString('ascii', 0, 4) !== 'glTF'],
   ['image/png', (data) => data.toString('hex', 0, 8) === '89504e470d0a1a0a'],
   ['image/jpeg', (data) => data.toString('hex', 0, 3) === 'ffd8ff'],
   ['image/gif', (data) => /^GIF8[79]a/u.test(data.toString('latin1', 0, 6))],

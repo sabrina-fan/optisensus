@@ -143,7 +143,7 @@ function useStageActions(
   sourceContext?: PanoramaSourceContext,
 ) {
   const { documentRef, commitDocument } = persistent
-  const assetRuntime = useAssetRuntime(project, endpoint)
+  const assetRuntime = useAssetRuntime(project, endpoint, persistent.document, sourceContext)
   const runtime = assetRuntime.runtime
   const [actionError, setActionError] = useState<string | null>(null)
   const projectActions = useProjectActions({

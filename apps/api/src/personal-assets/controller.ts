@@ -31,6 +31,13 @@ export class PersonalAssetsController {
     )
   }
 
+  @Get(`${base}/entries/:entryId/model`)
+  model(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'personal_assets.request_failed', () =>
+      this.assets.model(routeOf(request), routeParam(request, 'entryId')),
+    )
+  }
+
   @Post(`${base}/entries`)
   createEntry(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'personal_assets.request_failed', () =>

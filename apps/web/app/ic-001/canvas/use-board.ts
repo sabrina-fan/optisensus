@@ -176,6 +176,7 @@ function useBoardMutations(
     return node
   }
   function insertPersonal(entry: PersonalAssetEntryView) {
+    if (entry.kind === 'model') return undefined
     if (locked) return undefined
     const node = add(entry.kind, undefined, {}, entry.title)
     if (!node) return undefined

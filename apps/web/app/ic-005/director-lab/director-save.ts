@@ -192,6 +192,29 @@ export class DirectorSave {
     this.schedule()
   }
 
+  async insertModel({ next, declaration }: ReturnType<typeof import('./library-model.ts').attachModel>) {
+    this.pause(true)
+    try {
+      if (this.active) await this.active
+      if (this.blocked || this.stopped) throw new Error('当前画布不可写')
+      await this.authorize(false)
+      if (this.check) await this.reconcile()
+      const { canvas, workspaceId } = this.options
+      if (this.stopped) throw new Error('画布已关闭')
+      const saved = await saveCanvasDocument(workspaceId, canvas.id, this.version, payload(canvas, next), [
+        declaration,
+      ])
+      if (!saved.ok) this.fail(saved.error)
+      if (saved.value.id !== canvas.id || saved.value.version !== this.version + 1)
+        throw new Error('画布版本不匹配')
+      const { nodes, edges, media } = saved.value.document
+      this.current = { ...next, nodes, edges, media }
+      this.accept(this.current)
+      return this.current
+    } finally {
+      this.pause(false)
+    }
+  }
   manual = (next: LabDocument) => this.flush(next, next !== this.current)
 
   discard(onClose: (saved: boolean) => void) {

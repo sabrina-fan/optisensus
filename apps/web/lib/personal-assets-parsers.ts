@@ -12,7 +12,7 @@ import type {
 
 type Rec = Record<string, unknown>
 
-const KINDS: readonly PersonalAssetKind[] = ['text', 'image', 'video', 'audio']
+const KINDS: readonly PersonalAssetKind[] = ['text', 'image', 'video', 'audio', 'model']
 
 function recordOf(value: unknown): Rec | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Rec) : undefined

@@ -4,7 +4,7 @@ import type { PersonalAssetKind } from './personal-assets/types.ts'
 
 export type CanvasPersonalImport = { nodeId: string; entryId: string; requestId: string }
 
-const importTypes = new Set<PersonalAssetKind>(['text', 'image', 'video', 'audio'])
+const importTypes = new Set<PersonalAssetKind>(['text', 'image', 'video', 'audio', 'model'])
 const MAX_IMPORTS = 64
 
 function invalidImport(message = '个人素材插入请求不合法'): never {

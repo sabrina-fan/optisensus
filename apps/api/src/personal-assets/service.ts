@@ -10,6 +10,7 @@ import { PlatformAssetsClient } from '../platform-assets.client.js'
 import { resolveApiConfig } from '../platform-readiness.js'
 import { WorkbenchAccessService } from '../workbench-access.service.js'
 import { callerOf, scopeOf, type PersonalAssetOperations } from './common.js'
+import { fetchPersonalVersionBytes } from './storage.js'
 import { PersonalAssetError } from './errors.js'
 import { parseAssetPackage } from './package.js'
 import {
@@ -94,6 +95,32 @@ export class PersonalAssetsService {
     })
   }
 
+  private async checkModel(route: PersonalAssetsRoute, scope: PersonalAssetScope) {
+    const current = await this.deps.workbench.authorizeScope(
+      route.workspaceId,
+      route.workbench,
+      route.cookieHeader,
+      'personal_assets_model',
+      true,
+    )
+    if (current.userId !== scope.userId || current.ownerNamespace !== scope.ownerNamespace)
+      throw new PersonalAssetError('PERSONAL_ASSET_NOT_FOUND')
+  }
+
+  async model(route: PersonalAssetsRoute, entryId: string): Promise<AccessResult> {
+    return this.withScope(route, 'personal_assets_model', true, async (context) => {
+      const scope = scopeOf(context)
+      const store = await this.database.store()
+      const entry = await store.entry(scope, entryId)
+      if (entry?.kind !== 'model' || !entry.file) throw new PersonalAssetError('PERSONAL_ASSET_NOT_FOUND')
+      const bytes = await fetchPersonalVersionBytes(this.platformFor(), callerOf(scope), entry.file)
+      await this.checkModel(route, scope)
+      if ((await store.entry(scope, entryId))?.assetVersionId !== entry.assetVersionId)
+        throw new PersonalAssetError('PERSONAL_ASSET_NOT_FOUND')
+      return { status: 200, body: { status: 'ok', entryId, contentBase64: bytes.toString('base64') } }
+    })
+  }
+
   async createEntry(route: PersonalAssetsRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'personal_assets_create_entry', true, async (context) => {
       const input = parseCreateEntryBody(body)
@@ -104,7 +131,7 @@ export class PersonalAssetsService {
       const result =
         input.kind === 'text'
           ? await createTextEntry(store, scope, input, now)
-          : await createMediaEntry(ops, input, now)
+          : await createMediaEntry(ops, input, now, () => this.checkModel(route, scope))
       const entry = result.created[0]
       if (!entry) throw new Error('personal asset create returned no entry')
       return {

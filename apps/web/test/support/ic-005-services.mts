@@ -6,9 +6,9 @@ import { webEntry, webDir } from './identity-fixtures.mts'
 import { startOnPort } from '../../../../tools/dev/services-harness.mts'
 import { sanitizedEnv } from '../../../../infrastructure/database/src/index.mts'
 
-export function directorServices() {
+export function directorServices(readThroughPlatform = false) {
   return startWebServices(
-    {},
+    { readThroughPlatform },
     {
       web: async (webPort, apiBase) => {
         const base = 'http://127.0.0.1:' + webPort

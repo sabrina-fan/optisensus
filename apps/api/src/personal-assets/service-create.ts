@@ -1,3 +1,4 @@
+import { validateModel } from './model.js'
 import {
   newEntryId,
   newReceiptId,
@@ -45,7 +46,7 @@ export async function createTextEntry(
 
 function mediaWrite(
   entryId: string,
-  input: CreateEntryInput & { kind: 'image' | 'video' | 'audio' },
+  input: CreateEntryInput & { kind: 'image' | 'video' | 'audio' | 'model' },
   uploaded: PersonalAssetUploadedFile,
   versionRecordId: string,
 ): PersonalAssetEntryWrite {
@@ -68,10 +69,19 @@ function mediaWrite(
 
 export async function createMediaEntry(
   ops: PersonalAssetOperations,
-  input: CreateEntryInput & { kind: 'image' | 'video' | 'audio' },
+  input: CreateEntryInput & { kind: 'image' | 'video' | 'audio' | 'model' },
   now: Date,
+  recheck?: () => Promise<void>,
 ): Promise<CreateEntriesResult> {
   const { platform, caller, store, scope } = ops
+  if (input.kind === 'model') {
+    validateModel(input.bytes, input.contentType, input.metadata)
+    const current = await store.snapshot(scope)
+    const existing = current.entries.find(
+      (e) => e.kind === 'model' && e.metadata?.digest === input.metadata?.digest,
+    )
+    if (existing && current.state) return { ...current, state: current.state, created: [existing] }
+  }
   const entryId = newEntryId()
   const uploaded = await uploadPersonalBytes(platform, caller, {
     fileName: input.fileName,
@@ -81,6 +91,7 @@ export async function createMediaEntry(
   const holderId = entryHolder(entryId)
   await acquirePersonalHold(platform, caller, uploaded.assetVersionId, holderId)
   try {
+    if (input.kind === 'model') await recheck?.()
     return await store.createEntries({
       scope,
       entries: [mediaWrite(entryId, input, uploaded, newVersionRecordId())],

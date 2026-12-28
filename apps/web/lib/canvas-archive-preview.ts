@@ -4,7 +4,7 @@ import { cancelBody, requestSignalWithTimeout } from './proxy-body.ts'
 
 const maxSize = 512 * 1024 * 1024
 const mediaType =
-  /^(?:image\/(?:png|jpeg|webp|gif)|video\/(?:mp4|webm)|audio\/(?:mpeg|wav|mp4|aac|ogg|flac|webm))$/u
+  /^(?:model\/vnd\.optisensus\.bundle|image\/(?:png|jpeg|webp|gif)|video\/(?:mp4|webm)|audio\/(?:mpeg|wav|mp4|aac|ogg|flac|webm))$/u
 
 function unavailable(status: number) {
   return jsonError(status, 'CANVAS_PREVIEW_UNAVAILABLE', '无法预览该媒体')
