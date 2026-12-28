@@ -10,8 +10,9 @@ async function checkFocus(page: Page, focusShot: string) {
   const batch = overlay.getByRole('button', { name: /批量截图/ })
   const model = deferred()
   await page.route(
-    '**/ic-005/models/*.glb',
+    (url) => url.pathname === '/api/ic/director/actor',
     async (route) => {
+      expect(route.request().method()).toBe('POST')
       await model.promise
       await route.fallback()
     },
