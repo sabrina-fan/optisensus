@@ -1,3 +1,4 @@
+import { flowAdminRequest } from './support/platform-admin-http.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
@@ -363,4 +364,37 @@ test('BASE-007 非管理成员只能汇总本人用量，保留同工作台按�
     assert.deepEqual(snapshot(await u.summary(sc, '?userId=' + identity.userId)), snapshot(own))
   }
   assert.deepEqual(snapshot(await u.summary(sc, '?userId=' + sc.group.account.userId)), before)
+})
+
+test('QA-SHARED 四角色开户及调额只允许本次开通的可写成员，撤权保留旧账', async () => {
+  const sc = await h.scenario('ic')
+  const { userId } = await addMember(sc, 'budget-target', 'member')
+  const roles = '/v1/workspaces/' + sc.group.workspaceId + '/roles/'
+  const admin = (path: string, body?: unknown) =>
+    flowAdminRequest(permissionContext(), roles + path, body ? { method: 'POST', body } : {})
+  const plan = bodyOf(await admin('preview'), 200) as { revision: string; openings: { id: string }[] }
+  bodyOf(await admin('activate', { revision: plan.revision }), 200)
+  const write = (target: string, createOnly = false) =>
+    h.usage(sc, 'PUT', '/budgets', {
+      userId: target,
+      model: 'frame-model-v1',
+      unit: FEE,
+      limitAmount: createOnly ? 500 : 800,
+      ...(createOnly && { createOnly }),
+    })
+  bodyOf(await write(userId, true), 200)
+  bodyOf(await write(sc.group.account.userId, true), 200)
+  bodyOf(await write(userId), 200)
+  const summary = () => usageClient(h).summary(sc)
+  const before = await summary()
+  const foreign = (await h.scenario('cy')).group.account.userId
+  const denied = bodyOf(await write(foreign, true), 403)
+  assert.ok(!JSON.stringify(denied).includes(foreign))
+  for (const role of ['viewer', null]) {
+    const entitlementId = plan.openings[0]!.id
+    bodyOf(await admin('assign', { userId, workbench: 'ic', entitlementId, role }), 200)
+    assert.deepEqual(bodyOf(await write(userId, true), 403), denied)
+    assert.deepEqual(bodyOf(await write(userId), 403), denied)
+    assert.deepEqual(await summary(), before)
+  }
 })

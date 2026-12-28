@@ -123,8 +123,7 @@ export async function setBudgetAccount(
     return toAccount(row)
   } catch (error) {
     if (!uniqueViolation(error)) throw error
-    if (input.createOnly) throw new TaskError('BUDGET_CONFLICT', '预算账户已存在')
-    return setBudgetAccount(client, input)
+    throw new TaskError('BUDGET_CONFLICT', '预算账户已存在')
   }
 }
 
