@@ -21,18 +21,17 @@ function sameViewport(a: CanvasDocument['viewport'], b: CanvasDocument['viewport
 function travelEdit(prev: Edit, redo: boolean) {
   const next = redo ? prev.future[0] : prev.past.at(-1)
   if (!next) return null
+  const action = redo ? '已重做' : '已撤销'
+  const count = next.edges.length
   return {
     next,
+    message: count === prev.current.edges.length ? action : `${action} · 当前 ${count} 条连线`,
     edit: redo
       ? { past: [...prev.past, prev.current], current: next, future: prev.future.slice(1) }
       : { past: prev.past.slice(0, -1), current: next, future: [prev.current, ...prev.future] },
   }
 }
-function useHistory(initial: Snapshot, locked: boolean) {
-  const [edit, set] = useState<Edit>({ past: [], current: initial, future: [] })
-  const { past, current, future } = edit
-  const latest = useRef(edit)
-  latest.current = edit
+function useHistoryFocus(current: Snapshot) {
   const focus = useRef<string | undefined>(undefined)
   const surface = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -43,6 +42,16 @@ function useHistory(initial: Snapshot, locked: boolean) {
     ;(target ?? surface.current)?.focus({ preventScroll: true })
     focus.current = undefined
   }, [current])
+  return { focus, surface }
+}
+
+function useHistory(initial: Snapshot, locked: boolean) {
+  const [message, report] = useState('')
+  const [edit, set] = useState<Edit>({ past: [], current: initial, future: [] })
+  const { past, current, future } = edit
+  const latest = useRef(edit)
+  latest.current = edit
+  const { focus, surface } = useHistoryFocus(current)
   function update(next: Edit) {
     latest.current = next
     set(next)
@@ -69,6 +78,7 @@ function useHistory(initial: Snapshot, locked: boolean) {
     if (locked || !step) return
     focus.current = step.next.selection[0] ?? 'surface'
     update(step.edit)
+    report(step.message)
   }
   function select(selection: string[]) {
     const prev = latest.current
@@ -81,6 +91,8 @@ function useHistory(initial: Snapshot, locked: boolean) {
     commit,
     select,
     travel,
+    message,
+    report,
     canUndo: !!past.length,
     canRedo: !!future.length,
   }
@@ -208,9 +220,8 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
 }
 export type Board = ReturnType<typeof useBoard>
 
-function useLinks({ commit, current }: ReturnType<typeof useHistory>, locked: boolean) {
+function useLinks({ commit, current, report }: ReturnType<typeof useHistory>, locked: boolean) {
   const [link, setLink] = useState<Link | null>(null)
-  const [message, report] = useState('')
   const [pending, offer] = useState<{ source: Link; anchor: Point } | null>(null)
   useEffect(() => {
     if (locked) {
@@ -239,7 +250,7 @@ function useLinks({ commit, current }: ReturnType<typeof useHistory>, locked: bo
     const node = createNode(type, pending.source.point)
     join(node.id, undefined, node)
   }
-  return { link, setLink, join, message, report, pending, offer, createLinked }
+  return { link, setLink, join, pending, offer, createLinked }
 }
 // Keep an explicit fit active across reflows until a manual pan or zoom changes the view.
 export function useFit({ current, surface, setView }: Board) {
