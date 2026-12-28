@@ -23,6 +23,7 @@
 - [x] **QA-CY**　只开 CY，分别走口播和图书，从选材、审批、多轮修改到下载及工程重开，逐项核对原版。
 - [x] 复查历史审批、完整配音、批量补交与工程包，取帧通过或旧来源回放不能替代整片验收。
 - [x] 不用外部对标账号完成图书出片。分步、自动两套工程均要跨机继续编辑。另验批注补丁、撤销、上传替换和旧审批失效。
+- [x] **2026-12-28 补充验收**　口播审批与图书单条、批次子项均可确认移除空闲任务。核对同名隔离、在途拒绝、重启隐藏及素材、成片、历史和账务保留。[本地实证](../evidence/QA-CY.md#空闲制作任务移除)覆盖原版这一用户操作，真实供应商、真实 COS 与独立 `closed` 状态机不在本次验收内。
 
 **进度（2026-12-25）**　已完成完整本地栈全链路复跑（取代先前内存 HTTP 桩）：口播（配对、上传、替换素材、初版与双轮修订、导出下载、历史导出不变、工程重开）与图书（6 页合成 PDF 选稿、完整 8.4 秒合成配音/逐词对齐锁定、三套排版分步审批、改稿旧审批失效与重绑、旧导出/旧审批保留、自由创作本地模型与定价规则、无网沙箱、批量部分失败补交/幂等/自动入工程、重开、Windows 跨机继续编辑、仅 CY 隔离）均通过；新增批注补丁全栈验收（批注、Shell 拒绝、两轮平台模型补丁、替换素材、应用与撤销、旧审批全部失效、本地 COS 落盘/清理）通过。平台版本摘要/落盘文件摘要与清理、后台创建运行记录与用量记录（`{providerFeeMicros:0}`，非真实计费）、代理请求与 provider 调用已写入 `qa-cy/talk-report.json`、`book-report.json`、`patch-report.json`。发现并 TDD 最小修复 1 个真实缺陷：`book-studio-platform.service.ts` 语音参数由数组 `language_hints` 改为平台 profile 声明的标量 `language`/`punctuation`（首败 `book-run2.log`，修复后图书全栈复跑通过）。实际复跑既有 14 个 CY 浏览器回归 15 项、API HTTP 3 组 108 项、22 个领域测试文件 137 点、QA-FRAME 后差异 API 18 文件 72 项与本地 Web 4 spec 9 项，均通过；`pnpm --filter @optisensus/api build`、`pnpm verify feature CY-007`、`pnpm migration:gate CY-007`、`pnpm check`、`pnpm architecture --fitness`（28/28、`newDebt=0`、可维护性提醒 0）、`git diff --check` 均退出 0。详细命令、证据与边界见 [QA-CY 证据](../evidence/QA-CY.md) 与 `evidence/qa-cy/`。
 
