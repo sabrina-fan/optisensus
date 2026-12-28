@@ -19,14 +19,14 @@ import {
 } from './qa-ai-egress-matrix.mts'
 
 // 复用 IC-010 授权版手册与 QA-AI/recheck-offline-20261227.md:10 的提案约束。
-// 原版工具描述和长度限制存在未决差异，本例只核对授权版业务出站。
+// 工具说明按原版 canvas-agent-tools.ts:154 逐字核对，参数长度仍按授权版限制。
 const profileKey = 'qa-ai-ic-wire'
 const modelId = 'vendor-l-canvas-update-v1'
 const expectedModel = { modelId, configVersion: 1 }
 const reply = 'synthetic:' + modelId + ':v1'
 const tool = {
   name: 'update_text_node',
-  description: '更新授权范围内文本节点的标题或正文',
+  description: '更新现有文本节点的标题或正文。',
   parameters: {
     type: 'object',
     additionalProperties: false,

@@ -96,7 +96,7 @@ function assertRequest(sent: Record<string, unknown>, id: string, text: string, 
 
 const updateTool = {
   name: 'update_text_node',
-  description: '更新授权范围内文本节点的标题或正文',
+  description: '更新现有文本节点的标题或正文。',
   parameters: {
     type: 'object',
     additionalProperties: false,
