@@ -337,7 +337,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, input: SceneRenderInp
   drawTriangles(ctx, collectTriangles(input))
   drawModels(ctx, input)
   if (input.overview) drawOverviewMarkers(ctx, input)
-  if (input.guides && !input.overview) drawGuides(ctx, input.width, input.height)
+  if (input.guides && input.thirds !== false && !input.overview) drawGuides(ctx, input.width, input.height)
   ctx.restore()
 }
 
@@ -350,6 +350,7 @@ export function renderDirectorPreview(
     cameraId: string
     meshes: ReadonlyMap<string, Mesh>
     overview: boolean
+    thirds?: boolean
     panorama?: PanoramaPixels | undefined
   },
 ): void {
@@ -376,6 +377,7 @@ export function renderDirectorPreview(
     basis,
     meshes: input.meshes,
     guides: !input.overview,
+    thirds: input.thirds ?? true,
     overview: input.overview,
     ...(input.panorama ? { panorama: input.panorama } : {}),
   })

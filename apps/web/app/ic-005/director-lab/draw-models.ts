@@ -25,6 +25,7 @@ export type SceneRenderInput = {
   basis: CameraBasis
   meshes: ReadonlyMap<string, StageMesh>
   guides: boolean
+  thirds?: boolean
   overview: boolean
   archive?: boolean
   panorama?: PanoramaPixels | undefined

@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useExpandedViewport, ViewTools } from './ViewTools.tsx'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { beginGesture, gesturePatch, orbitPoint, wheelPatch, type CameraGesture } from './camera-controls.ts'
 import { cameraTarget } from './camera-target.ts'
 import { previewCanvasSize, runtimeMeshes } from './capture.ts'
@@ -165,6 +166,7 @@ function useViewportControls(
 }
 
 type FrameProps = {
+  thirds: boolean
   controller: DirectorLabController
   width: number
   height: number
@@ -172,8 +174,9 @@ type FrameProps = {
   overview: boolean
 }
 function ViewportFrame(props: FrameProps) {
-  const { controller, width, height, plan, overview } = props
+  const { controller, width, height, plan, overview, thirds } = props
   const { project, runtime, setRenderError } = controller
+  const frameStyle = useMemo(() => ({ '--frame-aspect': width / height }) as CSSProperties, [width, height])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   useViewportControls(canvasRef, controller)
 
@@ -189,6 +192,7 @@ function ViewportFrame(props: FrameProps) {
         cameraId: project.activeCameraId,
         meshes,
         overview,
+        thirds,
         ...(controller.panorama.status === 'ready' ? { panorama: controller.panorama.pixels } : {}),
       })
       const suffix = panoramaSuffix(project, controller.panorama.status)
@@ -200,10 +204,10 @@ function ViewportFrame(props: FrameProps) {
       canvas.dataset.ready = 'false'
       setRenderError('预览失败：' + String(error))
     }
-  }, [project, runtime, overview, width, height, setRenderError, controller.panorama])
+  }, [project, runtime, overview, width, height, setRenderError, controller.panorama, thirds])
 
   return (
-    <div className={styles.canvasFrame}>
+    <div className={styles.canvasFrame} style={frameStyle}>
       <canvas
         ref={canvasRef}
         className={styles.stageCanvas}
@@ -232,17 +236,26 @@ function ViewportFrame(props: FrameProps) {
 
 export function StageViewport({ controller }: { controller: DirectorLabController }) {
   const overview = controller.viewMode === 'director'
+  const screen = useExpandedViewport()
+  const [guides, setGuides] = useState(true)
   const spec = previewSpec(controller.project, overview)
   return (
-    <section className={styles.viewportPanel} data-testid="director-viewport">
+    <section
+      ref={screen.ref}
+      data-expanded={screen.expanded}
+      className={styles.viewportPanel}
+      data-testid="director-viewport"
+    >
       <ViewportToolbar controller={controller} plan={spec.plan} overview={overview} />
       <ViewportFrame
+        thirds={guides}
         controller={controller}
         width={spec.width}
         height={spec.height}
         plan={spec.plan}
         overview={overview}
       />
+      <ViewTools controller={controller} screen={screen} guides={guides} setGuides={setGuides} />
     </section>
   )
 }

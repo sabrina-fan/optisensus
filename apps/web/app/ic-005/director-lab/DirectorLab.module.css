@@ -922,3 +922,61 @@
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
+
+.viewTools,
+.viewTools > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.viewTools {
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.viewTools button {
+  color: #ebf2ff;
+  border: 1px solid #40536c;
+  background: #16243a;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  min-width: 32px;
+  cursor: pointer;
+}
+.viewTools button:hover,
+.viewTools button[aria-pressed='true'] {
+  background: #2158aa;
+  border-color: #89b4f9;
+}
+.viewTools button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.viewportPanel[data-expanded='true'] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.viewportPanel[data-expanded='true'] .canvasFrame {
+  container-type: size;
+  min-height: 0;
+}
+.viewportPanel[data-expanded='true'] .stageCanvas {
+  max-height: 100%;
+  width: min(100cqw, calc(var(--frame-aspect) * 100cqh));
+  object-fit: contain;
+}
+.stageCanvas {
+  touch-action: none;
+}
+.frameTag,
+.frameTagRight {
+  pointer-events: none;
+}

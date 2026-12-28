@@ -121,3 +121,63 @@ async function checkFormats(page: Page) {
   await page.getByRole('button', { name: '重置全景' }).click()
   await expect(page.getByLabel('全景图水平旋转')).toHaveValue('0')
 }
+
+test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构图和写回一致', { timeout: 90000 }, async (t) => {
+  const { DirectorLabHarness } = await import('./support/ic-005-director-lab-harness.mts')
+  const harness = await DirectorLabHarness.start()
+  t.after(() => harness.close())
+  const { context, page, blocked } = await harness.openPage()
+  t.after(() => context.close())
+  const by = (id: string) => page.getByTestId(id)
+  await expect(by('director-lab')).toHaveAttribute('data-hydrated', 'true')
+  await by('director-open').click()
+  await expect(by('director-stage')).toHaveAttribute('data-ready', 'true')
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click({ timeout: 4000 })
+  for (const [name, pitch, yaw] of [
+    ['后', 0, 180],
+    ['左', 0, 90],
+    ['右', 0, -90],
+    ['顶', -90, 0],
+    ['底', 90, 0],
+    ['前', 0, 0],
+  ] as const) {
+    await press(name + '视图')
+    await expect(by('camera-rotation-x')).toHaveValue(String(pitch))
+    await expect(by('camera-rotation-y')).toHaveValue(String(yaw))
+  }
+  const canvas = by('director-stage-canvas')
+  const snapshot = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL())
+  const rotation = await by('camera-spec').textContent()
+  const withGuides = await snapshot()
+  await expect(by('director-stage-canvas')).toHaveAttribute('width', '960')
+  await by('director-capture').click()
+  await expect(by('graph-summary')).toHaveAttribute('data-shots', '1')
+  await press('进入全屏')
+  await expect(by('director-viewport')).toHaveAttribute('data-expanded', 'true')
+  const wide = await canvas.boundingBox()
+  assert.ok(wide && Math.abs(wide.width / wide.height - 16 / 9) < 0.005)
+  assert.equal(
+    await page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid')),
+    'director-viewport',
+  )
+  await press('九宫格')
+  assert.notEqual(await snapshot(), withGuides)
+  await page.screenshot({ path: harness.screenshotPath('view-wide.png') })
+  await press('退出全屏')
+  await expect(by('director-viewport')).toHaveAttribute('data-expanded', 'false')
+  assert.equal(await by('camera-spec').textContent(), rotation)
+  await by('director-capture').click()
+  await expect(by('graph-summary')).toHaveAttribute('data-shots', '2')
+  const sha = await by('graph-node-director-shot-1').getAttribute('data-sha256')
+  assert.match(sha ?? '', /^[0-9a-f]{64}$/u)
+  assert.equal(await by('graph-node-director-shot-2').getAttribute('data-sha256'), sha)
+  await by('camera-aspect').selectOption('9:16')
+  await press('九宫格')
+  await press('进入全屏')
+  await expect(by('director-viewport')).toHaveAttribute('data-expanded', 'true')
+  const rect = await canvas.boundingBox()
+  assert.ok(rect && Math.abs(rect.width / rect.height - 9 / 16) < 0.005)
+  await page.screenshot({ path: harness.screenshotPath('view-portrait.png') })
+  await press('退出全屏')
+  assert.deepEqual(blocked, [])
+})
