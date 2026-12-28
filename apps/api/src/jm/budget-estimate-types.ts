@@ -9,6 +9,7 @@ export type JmSegmentProfile = {
 }
 
 export type BudgetPricingRule = {
+  feeCurrency?: 'CNY' | null
   id: string
   taskKind: string
   operation: string

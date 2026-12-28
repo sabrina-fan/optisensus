@@ -323,6 +323,7 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     script: text(row, 'script'),
     scene: text(row, 'scene'),
     speed: numberValue(row, 'speed'),
+    feeCurrency: row.feeCurrency === 'CNY' ? 'CNY' : null,
     budget: numberValue(row, 'budget'),
     creditBudget: optionalNumber(row, 'creditBudget'),
     spent: numberValue(row, 'spent'),

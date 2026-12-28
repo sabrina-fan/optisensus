@@ -198,6 +198,7 @@ export type JmTaskRecord = {
   script: string
   scene: string
   speed: number
+  feeCurrency?: 'CNY' | null
   budget: number
   creditBudget?: number | null
   spent: number

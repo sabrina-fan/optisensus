@@ -1,3 +1,4 @@
+import { formatCny } from '../../src/cny.ts'
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { Mp005Simulator } from './mp-005-simulator.mts'
@@ -139,7 +140,7 @@ export async function budgetTestBase(
 
 export async function seedJmPricingRules(
   base: NarrationBase,
-  rates: { rate720: number; rate480: number; model?: string },
+  rates: { rate720: number; rate480: number; model?: string; cny?: boolean },
 ): Promise<void> {
   const model = rates.model ?? 'synthetic-video-v1'
   const url = `/v1/workbench/workspaces/${base.group.workspaceId}/workbenches/jm/usage/pricing-rules`
@@ -158,6 +159,7 @@ export async function seedJmPricingRules(
           {
             unit: 'provider_fee_micros',
             estimateAmount,
+            ...(rates.cny ? { estimateAmountCny: formatCny(BigInt(estimateAmount)) } : {}),
             multiplierNumerator: 1,
             multiplierDenominator: 1,
           },

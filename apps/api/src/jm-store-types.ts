@@ -99,7 +99,8 @@ export type {
   JmCreateUploadStoreInput,
 } from './jm-store-library-input-types.js'
 
-export type JmCreateTaskStoreInput = {
+type TaskBudgetFields = { feeCurrency?: 'CNY' | null; budget: number; creditBudget?: number }
+export type JmCreateTaskStoreInput = TaskBudgetFields & {
   id: string
   scope: JmProjectScope
   name: string
@@ -107,8 +108,6 @@ export type JmCreateTaskStoreInput = {
   script: string
   scene: string
   speed: number
-  budget: number
-  creditBudget?: number
   spent: number
   segments: readonly JmSegment[]
   durationSource: JmDurationSource
@@ -131,7 +130,7 @@ export type JmCreateTaskStoreInput = {
   now: Date
 }
 
-export type JmUpdateTaskStoreInput = {
+export type JmUpdateTaskStoreInput = TaskBudgetFields & {
   taskId: string
   expectedVersion: number
   scope: JmProjectScope
@@ -139,8 +138,6 @@ export type JmUpdateTaskStoreInput = {
   script: string
   scene: string
   speed: number
-  budget: number
-  creditBudget?: number
   segments?: readonly JmSegment[]
   durationSource?: JmDurationSource
   expectedSeconds?: number | null

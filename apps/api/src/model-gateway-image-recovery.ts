@@ -11,13 +11,11 @@ import {
   type ModelCallContext,
 } from './model-gateway-budget.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
-import type { ModelInvocationInput } from './mp-005-contract.js'
+import type { PinnedModelInput as Request } from './mp-005-contract.js'
 
 function missing(): never {
   accessFail('MODEL_INVOCATION_NOT_FOUND', '未找到匹配的原单，未提交生成', 404, 'image_order_not_found')
 }
-
-type Request = Required<ModelInvocationInput>
 
 // 先验证当前范围内原请求的绑定，再按键只查。没有本地证据时不能退化为命名空间内裸查。
 export async function recoverImageOrder(

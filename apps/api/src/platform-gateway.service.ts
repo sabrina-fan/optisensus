@@ -192,6 +192,10 @@ export class PlatformGatewayService {
         managed
           ? this.readModel(bound, caller, id, 'cancelInvocation', traceId)
           : this.modelClient().cancelInvocation(this.callerOfBound(bound, caller), id, this.traceOf(traceId)),
+      quoteCost: (caller, input, traceId) =>
+        this.modelClient().quoteCost(this.callerOfBound(bound, caller), input, this.traceOf(traceId)),
+      getUsageCost: (caller, usageId, traceId) =>
+        this.modelClient().getUsageCost(this.callerOfBound(bound, caller), usageId, this.traceOf(traceId)),
       getUsageDetail: (caller, usageId, traceId) =>
         this.modelClient().getUsageDetail(this.callerOfBound(bound, caller), usageId, this.traceOf(traceId)),
     }

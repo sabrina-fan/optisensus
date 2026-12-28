@@ -10,6 +10,7 @@ import type {
 } from './generation-types.ts'
 import { JmError } from './errors.ts'
 import { requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
+import { money } from './money.ts'
 import { sha256Hex } from './budget-estimate.ts'
 import type { JmJsonObject, JmTaskRecord } from './types.ts'
 
@@ -98,7 +99,7 @@ function referenceView(reference: JmGenerationReferenceRecord): JmGenerationRefe
   }
 }
 
-export function attemptView(record: JmGenerationRecord): JmGenerationAttemptView {
+export function attemptView(record: JmGenerationRecord, task: JmTaskRecord): JmGenerationAttemptView {
   return {
     attemptId: record.attemptId,
     segmentIndex: record.segmentIndex,
@@ -118,6 +119,7 @@ export function attemptView(record: JmGenerationRecord): JmGenerationAttemptView
     providerRequestId: record.providerRequestId,
     idempotencyKey: record.idempotencyKey,
     reservedAmount: record.reservedAmount,
+    ...(task.feeCurrency === 'CNY' && { reserved_amount_cny: money(record.reservedAmount) }),
     errorCode: record.errorCode,
     errorMessage: record.errorMessage,
     stopRequested: record.stopRequested,
@@ -139,7 +141,7 @@ export function generationView(task: JmTaskRecord, state: JmGenerationState): Jm
     stoppedAt: state.stoppedAt,
     stopReason: state.stopReason,
     activeAttemptId: active?.attemptId ?? null,
-    attempts: state.records.map(attemptView),
+    attempts: state.records.map((r) => attemptView(r, task)),
   }
 }
 
@@ -157,5 +159,5 @@ export async function responseFor(
   const state = stateOf(task)
   const record = recordOfAttempt(state, attemptId)
   if (!record) throw new JmError('JM_GENERATION_NOT_FOUND', '未找到对应的生成记录')
-  return { task, generation: generationView(task, state), attempt: attemptView(record) }
+  return { task, generation: generationView(task, state), attempt: attemptView(record, task) }
 }

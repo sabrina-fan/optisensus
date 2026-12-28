@@ -6,14 +6,23 @@ import { missingInvocation, modelKeyOf } from './budgeted-call-reconcile.js'
 import { authorizedBudgetModel, type ModelCallContext } from './model-gateway-budget.js'
 import type { ModelGatewayClient } from './model-gateway.client.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
-import type { ModelInvocationInput } from './mp-005-contract.js'
+import type { ModelInvocationInput, PinnedModelInput } from './mp-005-contract.js'
 
 export function imageProof({ scope, userId }: ModelCallContext, request: ModelInvocationInput) {
   const { purpose, profileKey, expectedModel, parameters, input, idempotencyKey } = request
   return {
     id: modelKeyOf({ scope, idempotencyKey }),
     requestDigest: sha256Hex(
-      canonicalJson({ scope, userId, purpose, profileKey, expectedModel, parameters, input }),
+      canonicalJson({
+        scope,
+        userId,
+        purpose,
+        profileKey,
+        expectedModel,
+        parameters,
+        input,
+        ...(request.expectedPriceVersion && { expectedPriceVersion: request.expectedPriceVersion }),
+      }),
     ),
   }
 }
@@ -50,7 +59,7 @@ export async function openImageOrder(
   accessFail('IMAGE_ORDER_EXISTS', '原键已占用', 422, 'image_order_exists')
 }
 
-export function matchesImage(request: Required<ModelInvocationInput>, original: ModelInvocationView) {
+export function matchesImage(request: PinnedModelInput, original: ModelInvocationView) {
   return (
     original.purpose === request.purpose &&
     original.profileKey === request.profileKey &&

@@ -1,3 +1,4 @@
+import { budgetBody, budgetUnit } from './money.ts'
 import { isIdentifier } from '../access-policy.js'
 import {
   parseDurationSourceField,
@@ -26,6 +27,7 @@ export type RestartInput = {
   script?: string
   scene?: string
   speed?: number
+  feeCurrency?: 'CNY' | null
   budget?: number
   segments?: ManualSegmentInput[]
   durationSource?: JmDurationSource
@@ -45,6 +47,7 @@ const restartKeys = [
   'scene',
   'speed',
   'budget',
+  'budget_cny',
   'segments',
   'duration_source',
   'expected_seconds',
@@ -140,14 +143,19 @@ function validBudget(raw: unknown): raw is number {
 
 function parseRestartNumberPart(record: Record<string, unknown>): JmParsed<{
   speed?: number
+  feeCurrency?: 'CNY' | null
   budget?: number
 }> {
-  const value: { speed?: number; budget?: number } = {}
+  const value: { speed?: number; budget?: number; feeCurrency?: 'CNY' | null } = budgetUnit(record)
   if (record.speed !== undefined) {
     if (!validSpeed(record.speed)) return failure(false, 'INVALID_JM_INPUT', '语速必须大于0')
     value.speed = record.speed
   }
-  if (record.budget !== undefined) {
+  if (record.budget_cny !== undefined) {
+    const normalized = budgetBody(record)
+    if (!normalized) return failure()
+    value.budget = normalized.budget as number
+  } else if (record.budget !== undefined) {
     if (!validBudget(record.budget)) return failure(false, 'INVALID_JM_INPUT', '积分预算不能小于0')
     value.budget = record.budget
   }

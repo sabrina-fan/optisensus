@@ -1,6 +1,15 @@
 type JmBudgetRequestStatus = 'reserved' | 'review_required' | 'settled' | 'released' | 'cancelled'
 
+export type CostSnapshot = {
+  state: 'pending' | 'confirmed' | 'conflict'
+  calculated: number | null
+  charged: number | null
+  priceVersion: string | null
+}
 export type JmBudgetRequestMetadata = {
+  feeCurrency?: 'CNY' | null
+  expectedPriceVersion?: string
+  cost?: CostSnapshot
   roundNumber?: number
   idempotencyKey: string
   requestDigest: string

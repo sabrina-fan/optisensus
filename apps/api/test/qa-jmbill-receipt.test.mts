@@ -142,3 +142,79 @@ test('已确认取消并释放的原单退用户预留，平台未知费用不�
   assert.equal((await resolveDetail({ ...zero, receipts: detailOf(null).receipts })).kind, 'review')
   assert.equal((await resolveDetail({ ...zero, totals: detailOf(null).totals })).kind, 'review')
 })
+
+const yuan = (amount: string) => ({ currency: 'CNY', amount })
+const checkCnyReceipt = (overrides: Record<string, unknown>) => {
+  const models = {
+    async getUsageDetail() {
+      return detailOf(37)
+    },
+    async getUsageCost(caller: unknown, id: string, trace: string) {
+      assert.deepEqual(caller, { ownerNamespace: 'jm', actorId: 'actor' })
+      assert.equal(id, usageId)
+      assert.equal(trace, 'trace-qa')
+      return {
+        usageId,
+        subjectKind: 'model_invocation',
+        subjectId: invocationId,
+        state: 'pending',
+        estimatedCny: yuan('5'),
+        calculatedCny: yuan('3.25'),
+        chargedCny: null,
+        priceVersion: 'v1',
+        ...overrides,
+      }
+    },
+  }
+  const task = {
+    id: 'task',
+    ownerNamespace: 'jm',
+    projectId: 'project',
+    feeCurrency: 'CNY' as const,
+    budgetRequests: [
+      {
+        feeCurrency: 'CNY' as const,
+        expectedPriceVersion: 'v1',
+        estimatedAmount: 5000000,
+        idempotencyKey: 'key',
+      },
+    ],
+  }
+  return resolvePlatformIntent({
+    deps: { traceId: 'trace-qa', models },
+    task,
+    context: {
+      userId: 'actor',
+      scope: { ownerNamespace: 'jm', workspaceId: 'workspace', projectId: 'project', workbench: 'jm' },
+    },
+    record: { invocationId, providerRequestId, origin: null, budgetRequestKey: 'key' },
+    intent,
+  })
+}
+test('JM-CNY 同一调用以确认实扣为准，部分费用、冲突或冒用其他调用均不结算', async () => {
+  assert.partialDeepStrictEqual(await checkCnyReceipt({}), {
+    kind: 'review',
+    cost: { state: 'pending', calculated: 3250000, charged: null },
+  })
+  const confirmed = { state: 'confirmed', chargedCny: yuan('3.25') }
+  assert.partialDeepStrictEqual(await checkCnyReceipt(confirmed), {
+    kind: 'settle',
+    cost: { state: 'confirmed', charged: 3250000 },
+  })
+  assert.partialDeepStrictEqual(await checkCnyReceipt({ ...confirmed, chargedCny: yuan('3.1') }), {
+    kind: 'settle',
+    cost: { calculated: 3250000, charged: 3100000 },
+  })
+  for (const changes of [
+    { priceVersion: 'other' },
+    { estimatedCny: yuan('6') },
+    { state: 'conflict' },
+    { subjectId: 'other' },
+    { usageId: 'other' },
+    { chargedCny: null },
+    { chargedCny: yuan('0.0000001') },
+    { chargedCny: { currency: 'USD', amount: '1' } },
+  ]) {
+    assert.equal((await checkCnyReceipt({ ...confirmed, ...changes })).kind, 'review')
+  }
+})

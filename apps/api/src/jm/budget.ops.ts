@@ -1,3 +1,5 @@
+import { quoteVersion } from './generation-invocation.ts'
+import { assertBudgetUnit, quoteAmount, displayFee } from './money.ts'
 import { assertReserveVideo } from './model-video.ts'
 import { checkCreditLimit } from './credit-plan.ts'
 import {
@@ -52,11 +54,14 @@ export async function updateTaskBudgetCap(
     if (task.version !== input.expectedVersion) {
       throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
     }
+    assertBudgetUnit(task, input)
     const committed = taskBudgetUsed(task)
     if (input.budget < Math.max(1, committed)) {
       throw new JmError(
         'JM_BUDGET_INVALID',
-        committed > 0 ? `预算不能低于已预留或已结算金额（${committed}）` : '任务预算必须为大于 0 的整数',
+        committed > 0
+          ? `预算不能低于已预留或已结算金额（${displayFee(task, committed)}）`
+          : '任务预算必须为大于 0 的整数',
       )
     }
     checkCreditLimit(task, input.creditBudget)
@@ -103,17 +108,20 @@ async function prepareFreshReserve(
   if (durationSec <= 0) throw new JmError('JM_SEGMENTS_INVALID', '分段时长无效')
   const profile = segmentGenerationProfile(task.kind, input.segmentIndex, task.modelParameters)
   assertReserveVideo(model, task, input.segmentIndex, profile.resolution, input.idempotencyKey)
-  const rules = pricingRulesFromRecords(await tx.findActivePricingRules())
+  const rules = pricingRulesFromRecords(await tx.findActivePricingRules(), task.feeCurrency)
   const rule = resolvePricingRuleForProfile(rules, model.modelId, profile.resolution)
   if (!rule) throw new JmError('JM_PRICING_RULE_MISSING', '尚未配置平台 API 价目规则，已暂停下一次付费提交')
   const signature = quoteSignature(task, segment, profile, rule)
   if (input.expectedQuoteSignature && input.expectedQuoteSignature !== signature) {
     throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '分段时长或参数已变化，报价已失效，请重新核价后预留')
   }
-  const estimatedAmount = rule.ratePerSecond * durationSec
+  const estimatedAmount = quoteAmount(rule.ratePerSecond, durationSec)
   const shortfall = reservationShortfall(task.budget, taskBudgetUsed(task), estimatedAmount)
   if (shortfall > 0) {
-    throw new JmError('JM_TASK_BUDGET_EXCEEDED', `任务预算不足（差额 ${shortfall}），已暂停下一次付费提交`)
+    throw new JmError(
+      'JM_TASK_BUDGET_EXCEEDED',
+      `任务预算不足（差额 ${displayFee(task, shortfall)}），已暂停下一次付费提交`,
+    )
   }
   return { model, modelId: model.modelId, durationSec, profile, rule, signature, estimatedAmount }
 }
@@ -137,12 +145,15 @@ async function reserveInLedger(input: ReserveLedgerInput) {
       userId: input.context.userId,
       model: input.prepared.modelId,
       unit: JM_BUDGET_UNIT,
+      feeCurrency: input.prepared.rule.feeCurrency ?? null,
       ledgerTaskKey: input.ledgerTaskKey,
       jmTaskId: input.jmTaskId,
       pricingRuleId: input.prepared.rule.id,
       estimatedAmount: input.prepared.estimatedAmount,
-      multiplierNumerator: input.prepared.rule.multiplierNumerator,
-      multiplierDenominator: input.prepared.rule.multiplierDenominator,
+      multiplierNumerator:
+        input.prepared.rule.feeCurrency === 'CNY' ? 1 : input.prepared.rule.multiplierNumerator,
+      multiplierDenominator:
+        input.prepared.rule.feeCurrency === 'CNY' ? 1 : input.prepared.rule.multiplierDenominator,
       now: input.now,
     })
   } catch (error) {
@@ -182,6 +193,7 @@ export async function reserveSegmentBudget(
       throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '该预留键已有原单，不能跨轮次重复使用')
     }
     const prepared = await prepareFreshReserve(tx, deps, context, task, input)
+    const pricing = await quoteVersion(deps, context, task, input.idempotencyKey, prepared.estimatedAmount)
     const now = deps.now()
     const reserved = await reserveInLedger({
       tx,
@@ -205,7 +217,11 @@ export async function reserveSegmentBudget(
       reservation: reserved.reservation,
       nowIso: now.toISOString(),
     })
-    await tx.updateReservationMetadata(ledgerTaskKey, { ...request, roundNumber: task.roundNumber }, now)
+    await tx.updateReservationMetadata(
+      ledgerTaskKey,
+      { ...request, ...pricing, roundNumber: task.roundNumber },
+      now,
+    )
     const saved = await tx.hydrateTask(task)
     return { task: saved, requestId: request.idempotencyKey, replayed: reserved.kind === 'replayed' }
   })

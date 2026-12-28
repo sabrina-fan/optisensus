@@ -1,3 +1,4 @@
+import { money } from './money.ts'
 import { randomUUID } from 'node:crypto'
 import type { PlatformCaller } from '../platform-assets.client.js'
 import { JmError } from './errors.js'
@@ -331,6 +332,7 @@ export function appearanceCopyTaskInput(input: TaskCopyFields): JmCreateAppearan
     scene: style.scene,
     speed: task.speed,
     budget: task.budget,
+    feeCurrency: task.feeCurrency ?? null,
     creditBudget: task.creditBudget ?? null,
     spent: 0,
     segments: input.copySegments,
@@ -380,6 +382,7 @@ export function appearanceCopyRecordInput(input: RecordCopyFields): JmCreateAppe
       .targetRows as unknown as JmCreateAppearanceCopyStoreInput['copy']['targetReferences'],
     promptHistory: [],
     budget: {
+      ...copyMoney(task),
       source_budget: task.budget,
       source_spent: task.spent,
       target_budget: task.budget,
@@ -407,4 +410,14 @@ export function holdsOf(
     })),
     ...media.map((entry) => ({ versionId: entry.platformVersionId, holderId: entry.holderId })),
   ]
+}
+
+function copyMoney(task: JmTaskRecord) {
+  if (task.feeCurrency !== 'CNY') return {}
+  return {
+    source_budget_cny: money(task.budget),
+    source_spent_cny: money(task.spent),
+    target_budget_cny: money(task.budget),
+    target_spent_cny: money(0),
+  }
 }

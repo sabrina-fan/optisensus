@@ -1,3 +1,4 @@
+import { requestMoney, ledgerMoney } from './money-views.ts'
 import type { LedgerEntryRecord } from '../budget-records.ts'
 import type { creditPlan } from './credit-plan.ts'
 import type { JmBudgetEstimateResult, LedgerTotalsInput } from './budget-estimate.ts'
@@ -72,6 +73,7 @@ export function requestViewOf(record: JmBudgetRequestRecord): JmBudgetRequestVie
     reservation_id: record.reservationId,
     status: record.status,
     estimated_amount: record.estimatedAmount,
+    ...requestMoney(record),
     reserved_amount: record.reservedAmount,
     settled_amount: record.settledAmount,
     reversed_amount: record.reversedAmount,
@@ -91,6 +93,7 @@ export function requestViewOf(record: JmBudgetRequestRecord): JmBudgetRequestVie
 function ledgerEntrySafeView(entry: LedgerEntryRecord): JmBudgetLedgerEntryView {
   return {
     kind: entry.kind,
+    ...ledgerMoney(entry),
     reservation_id: entry.reservationId,
     reserved_delta: entry.reservedDelta,
     settled_delta: entry.settledDelta,

@@ -24,7 +24,8 @@ import type { GenerationSubmitResult, JmGenerationAttemptView, JmGenerationView 
 import { checkGenerationReady, mediaReady } from './model.ops.ts'
 import { callerOf, requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import type { JmSegmentVersionRecord } from './segment-types.ts'
-import { JM_MODEL_PURPOSE, type JmTaskRecord } from './types.ts'
+import { pricedInvocation } from './generation-invocation.ts'
+import type { JmTaskRecord } from './types.ts'
 
 // 覆盖默认网关提交、超时查单及本地写回。过期后仍须先查原单。
 export const SUBMIT_LEASE_MS = 90_000
@@ -49,7 +50,7 @@ function findReplay(
   if (existing.requestDigest !== digest && !legacy) {
     throw new JmError('JM_GENERATION_CONFLICT', '同一幂等键不能用于不同的生成请求')
   }
-  return { replayed: true, generation: generationView(task, state), attempt: attemptView(existing) }
+  return { replayed: true, generation: generationView(task, state), attempt: attemptView(existing, task) }
 }
 
 function assertSubmitAllowed(
@@ -57,11 +58,12 @@ function assertSubmitAllowed(
   state: JmGenerationState,
   input: GenerationSubmitBodyInput,
 ): void {
-  if (input.expectedVersion !== undefined && task.version !== input.expectedVersion) {
-    throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
-  }
+  // 停止后查单仍可能推进版本。新提交应始终收到停止原因。
   if (state.stoppedAt !== null) {
     throw new JmError('JM_GENERATION_STOPPED', '任务已停止，不能继续生成下一段')
+  }
+  if (input.expectedVersion !== undefined && task.version !== input.expectedVersion) {
+    throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
   }
   if (activeGenerationRecord(state)) {
     throw new JmError('JM_GENERATION_IN_PROGRESS', '当前有生成任务正在进行，请先查单或停止')
@@ -232,7 +234,7 @@ async function reserveAttemptBudget(
   taskId: string,
   record: JmGenerationRecord,
   expectedQuoteSignature?: string,
-): Promise<void> {
+): Promise<ModelInvocationInput> {
   try {
     await acquirePortraitHold(deps, context, record, taskId)
     const amount = await reserveVerifiedBudget(deps, context, taskId, record, expectedQuoteSignature)
@@ -240,6 +242,7 @@ async function reserveAttemptBudget(
     const task = await requireTask(deps.store, taskId, context.scope)
     if (!budgetCanResume(task, record)) throw new JmError('JM_BUDGET_STATE_INVALID', '预留与生成记录不一致')
     await assertSendModel(deps, context, task, record)
+    return pricedInvocation(task, record)
   } catch (cause) {
     const error =
       expectedQuoteSignature && cause instanceof JmError && cause.code === 'JM_BUDGET_REQUEST_CONFLICT'
@@ -264,32 +267,6 @@ async function reserveAttemptBudget(
     }
     await drainPortraitRelease(deps, context, record)
     throw error
-  }
-}
-
-export function invocationInputOf(record: JmGenerationRecord): ModelInvocationInput {
-  return {
-    purpose: JM_MODEL_PURPOSE,
-    profileKey: record.profileKey,
-    expectedModel: { modelId: record.modelId, configVersion: record.configVersion },
-    idempotencyKey: record.modelIdempotencyKey,
-    parameters: record.parameters,
-    input: {
-      generation: {
-        kind: 'video',
-        references: record.references.map((reference) => ({
-          role: reference.role,
-          sample: {
-            assetVersionId: reference.platformVersionId,
-            digest: reference.digest,
-            mediaType: reference.mediaType,
-          },
-        })),
-        aspectRatio: record.aspectRatio,
-        resolution: record.resolution,
-        count: 1,
-      },
-    },
   }
 }
 
@@ -344,13 +321,14 @@ async function runSubmittedInvocation(
   context: JmProjectContext,
   taskId: string,
   record: JmGenerationRecord,
+  invocationInput: ModelInvocationInput,
 ): Promise<AttemptResponse> {
   let invocation: ModelInvocationView
   try {
     const submitted = await submitGenerationWithLookup(
       deps.models,
       callerOf(context),
-      invocationInputOf(record),
+      invocationInput,
       deps.traceId,
     )
     invocation = submitted.invocation
@@ -409,7 +387,7 @@ export async function submitGeneration(
   const created = await createAttempt(deps, context, { taskId, mode, input, digest, prepared })
   if (created.kind === 'replayed') return created.replay
   const record = created.record
-  await reserveAttemptBudget(deps, context, taskId, record, preview?.quoteSignature)
-  const response = await runSubmittedInvocation(deps, context, taskId, record)
+  const invocationInput = await reserveAttemptBudget(deps, context, taskId, record, preview?.quoteSignature)
+  const response = await runSubmittedInvocation(deps, context, taskId, record, invocationInput)
   return { replayed: false, generation: response.generation, attempt: response.attempt }
 }

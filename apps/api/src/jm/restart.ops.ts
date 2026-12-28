@@ -148,6 +148,12 @@ function restartTiming(segments: readonly JmSegment[], script: string): JmTiming
   }
 }
 
+function restartBudget(task: JmTaskRecord, input: RestartInput) {
+  const budget = input.budget ?? task.budget
+  if ((input.feeCurrency ?? task.feeCurrency) === 'CNY' && (!Number.isSafeInteger(budget) || budget <= 0))
+    throw new JmError('JM_BUDGET_INVALID', '人民币预算必须大于零')
+  return { budget, feeCurrency: input.feeCurrency ?? task.feeCurrency ?? null }
+}
 function restartUpdate(task: JmTaskRecord, input: RestartInput): JmRestartTaskUpdate {
   const style: StyleOf = {
     shootingMode: input.shootingMode ?? task.shootingMode,
@@ -164,7 +170,7 @@ function restartUpdate(task: JmTaskRecord, input: RestartInput): JmRestartTaskUp
     script,
     scene: style.scene,
     speed: input.speed ?? task.speed,
-    budget: input.budget ?? task.budget,
+    ...restartBudget(task, input),
     segments,
     durationSource,
     expectedSeconds,
@@ -233,6 +239,7 @@ async function archiveInput(
     status: output === null ? 'draft' : 'complete',
     archivedAt: now,
     budget: task.budget,
+    feeCurrency: task.feeCurrency ?? null,
     spent: task.spent,
     authorized: task.spent > 0 || task.budgetRequests.length > 0,
     output,

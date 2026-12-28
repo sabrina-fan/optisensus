@@ -1,5 +1,6 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto'
 import { afterEach, expect, it, vi } from 'vitest'
+import { MP005_CONTRACT } from '../src/mp-005-contract.ts'
 import { ModelGatewayClient } from '../src/model-gateway.client.ts'
 import { SpeechGatewayClient } from '../src/speech-gateway.client.ts'
 
@@ -47,4 +48,91 @@ it('普通 404 不能证明模型或语音原单不存在', async () => {
   const unknown = { status: 502, code: 'PLATFORM_REQUEST_FAILED' }
   await expect(model.lookupInvocation(caller, 'original-key', randomUUID())).rejects.toMatchObject(unknown)
   await expect(speech.getTranscription(caller, 'original-id', randomUUID())).rejects.toMatchObject(unknown)
+})
+
+const money = (amount: string) => ({ currency: 'CNY', amount })
+const cost = {
+  usageId: 'usage-1',
+  subjectKind: 'model_invocation',
+  subjectId: 'inv-1',
+  state: 'confirmed',
+  estimatedCny: money('5.000000'),
+  calculatedCny: money('3.250000'),
+  chargedCny: money('3.100000'),
+  priceVersion: 'seed-v1',
+}
+
+it('MP-COST 计算、预估与实扣各自保留，未知与实扣零有区别', async () => {
+  for (const expected of [
+    cost,
+    { ...cost, state: 'pending', chargedCny: null },
+    { ...cost, chargedCny: money('0.000000') },
+  ]) {
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      expect(String(url)).toBe('https://usage.invalid/v1/usage/usage-1/cost')
+      const headers = new Headers(init.headers)
+      expect(headers.get('x-actor-id')).toBe(caller.actorId)
+      expect(headers.get('x-namespace')).toBe(caller.ownerNamespace)
+      return Response.json(expected)
+    })
+    expect(await model.getUsageCost(caller, cost.usageId, randomUUID())).toEqual(expected)
+  }
+})
+
+it('MP-COST 错账、未确认实扣、漏字段、浮点和跨币种均拒绝', async () => {
+  for (const patch of [
+    { usageId: 'usage-2' },
+    { subjectKind: 'media_execution' },
+    { subjectId: '' },
+    { state: 'pending' },
+    { state: 'conflict' },
+    { state: 'settled' },
+    { priceVersion: '' },
+    { chargedCny: null },
+    { estimatedCny: undefined },
+    { calculatedCny: money('1.0000001') },
+    { chargedCny: money('1e-1') },
+    { chargedCny: money('-1.000000') },
+    { chargedCny: { currency: 'USD', amount: '3.100000' } },
+    { chargedCny: { currency: 'CNY', amount: 3.1 } },
+  ]) {
+    vi.stubGlobal('fetch', async () => Response.json({ ...cost, ...patch }))
+    await expect(model.getUsageCost(caller, cost.usageId, randomUUID())).rejects.toMatchObject({
+      status: 502,
+      code: 'PLATFORM_RESPONSE_INVALID',
+    })
+  }
+})
+
+it('MP-COST 同一输入只读核价并锁定版本，拒绝错请求或缺价', async () => {
+  const request = {
+    purpose: 'media.generate',
+    profileKey: 'seedance-cost',
+    idempotencyKey: 'order-1',
+    parameters: { durationSec: 5 },
+    input: { generation: { kind: 'video', resolution: '720p' } },
+  }
+  const traceId = randomUUID()
+  const quote = { priceVersion: 'seed-v1', estimatedCny: money('5.000000') }
+  let response: Record<string, unknown> = {}
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    expect(String(url)).toBe('https://usage.invalid/v1/models/cost/quote')
+    if (typeof init.body !== 'string') throw new Error('缺少报价请求正文')
+    const body: unknown = JSON.parse(init.body)
+    expect(body).toMatchObject({ ...request, context: { traceId, actorId: caller.actorId } })
+    return Response.json({ contractVersion: MP005_CONTRACT.version, traceId, quote, ...response })
+  })
+  expect(await model.quoteCost(caller, request, traceId)).toEqual(quote)
+  for (const invalid of [
+    { traceId: randomUUID() },
+    { contractVersion: '0.0.0' },
+    { quote: { ...quote, estimatedCny: null } },
+    { quote: { ...quote, priceVersion: '' } },
+  ]) {
+    response = invalid
+    await expect(model.quoteCost(caller, request, traceId)).rejects.toMatchObject({
+      status: 502,
+      code: 'PLATFORM_RESPONSE_INVALID',
+    })
+  }
 })
