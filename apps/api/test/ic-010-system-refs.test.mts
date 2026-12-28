@@ -46,6 +46,7 @@ test('IC-010 管理员配置，成员仅看技能选项，附件只在主动选�
     const input = JSON.stringify(harness.simulator.requests.at(-1)?.body)
     assert.equal(input.includes('read_skill_file'), selected)
     assert.equal(input.includes('beats.md'), selected)
+    assert.equal(input.includes('按相对路径读取当前激活系统 Skill 的附属 Markdown 或文本文件'), selected)
     assert.doesNotMatch(input, /SYNTH-ATTACHMENT/)
     const sent = harness.simulator.requests.at(-1)?.body as {
       input: { messages: { role: string; content: string }[] }

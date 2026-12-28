@@ -39,6 +39,8 @@ async function loadToolMap(): Promise<ToolMap> {
       'create_primary_script_node',
       'create_text_node',
       'create_connection',
+      'delete_connection',
+      'delete_node',
     ].flatMap((name) => {
       const tool = catalog.assistantToolNamed(name)
       assert.ok(tool, name)
@@ -82,6 +84,14 @@ function assertGraphAndDialogSemantics({ tool }: ToolMap) {
 }
 
 function assertMediaSemantics({ tool, field }: ToolMap) {
+  assert.match(
+    tool('analyze_video').description,
+    /nodeId 和 question.*构图、表情、字幕或动作细节.*detailed: true/u,
+  )
+  assert.equal(
+    createHash('sha256').update(field('generate_video', 'prompt')).digest('hex'),
+    'b6f56c6fffa9fa8297042b42591bedbe2e93acc289651561549f4ad7508a9931',
+  )
   assert.match(tool('analyze_video').description, /只.*生成参考.*不要调用/u)
   assert.match(tool('generate_image').description, /总张数|总图数/u)
   assert.match(field('generate_image', 'count'), /总张数|总图数/u)
@@ -129,6 +139,20 @@ function assertOriginalDescriptions({ tool }: ToolMap) {
 export async function assertToolSemantics() {
   const tools = await loadToolMap()
   assertOriginalDescriptions(tools)
+  const starts = {
+    present_choices: '只在下一步确实需要用户做选择时调用。一次提交一道或多道单选题。',
+    set_agent_state: '保存当前创作阶段、已确认方案和正式参考，供刷新后继续。',
+    get_generation_task: '读取指定媒体节点的真实生成任务状态。',
+    get_media_task_status: '读取图片、视频或音频节点的生成状态。',
+    create_primary_script_node: '仅用于新创作流程首次创建正式主剧本或总制作稿，固定使用主剧本节点尺寸。',
+    create_text_node: '创建镜头、角色、产品、场景、声音说明和其他普通文本节点；不得用于首次正式主剧本。',
+    create_connection: '在两个真实节点之间创建来源连线。',
+    delete_connection: '删除指定真实连线。',
+    delete_node: '使用画布现有删除链路删除节点及关联连线。',
+  }
+  for (const [name, original] of Object.entries(starts)) {
+    assert.ok(tools.tool(name).description.startsWith(original), name)
+  }
   assertGraphAndDialogSemantics(tools)
   assertMediaSemantics(tools)
 }
