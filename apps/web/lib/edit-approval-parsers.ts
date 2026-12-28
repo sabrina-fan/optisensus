@@ -50,12 +50,19 @@ function parseDetailBase(value: Rec) {
   return { ...summary, binding: original ? { ...binding, original } : binding, timeline, sampleRange }
 }
 
+function displayChoice(value: unknown) {
+  if (!isRecord(value)) return undefined
+  const strings = pickStrings(value, ['slot', 'name', 'reason'] as const)
+  const numbers = pickNumbers(value, ['frame', 'fps', 'start', 'end'] as const)
+  return strings && numbers ? { ...strings, ...numbers } : undefined
+}
 function parseDetailCandidates(value: Rec) {
   const candidates = parseArray(value.candidates, parseCandidate)
   const referenceFrames = parseArray(value.referenceFrames, parseFrameCandidate)
   const counts = pickNumbers(value, ['referenceFrameCount', 'layoutRound', 'seenCount'] as const)
   if (!candidates || !referenceFrames || !counts) return undefined
-  return { candidates, referenceFrames, ...counts }
+  const displayFrames = parseArray(value.displayFrames, displayChoice)
+  return { candidates, referenceFrames, ...counts, ...(displayFrames ? { displayFrames } : {}) }
 }
 
 function parseDetailHistory(value: Rec) {

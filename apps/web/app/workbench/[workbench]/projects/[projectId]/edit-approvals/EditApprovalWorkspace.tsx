@@ -13,6 +13,7 @@ import {
 import type { EditApprovalDetail } from '../../../../../../lib/edit-approval-types.ts'
 import { EditApprovalControls } from './EditApprovalControls.tsx'
 import { EditArtifactsPanel } from './EditArtifactsPanel.tsx'
+import { LayoutDisplay } from './LayoutDisplay.tsx'
 import { EditCandidatesPanel } from './EditCandidatesPanel.tsx'
 import { EditCreatePanel, SnapshotInputs } from './EditCreatePanel.tsx'
 import { EditFlowList } from './EditFlowList.tsx'
@@ -88,19 +89,14 @@ function DetailHeader({ detail }: { detail: EditApprovalDetail }) {
   )
 }
 
-function DetailBody({
-  state,
-  detail,
-  canWrite,
-  workspaceId,
-  projectId,
-}: {
+type DetailProps = {
   state: ReturnType<typeof useEditApprovalWorkspace>
   detail: EditApprovalDetail
   canWrite: boolean
   workspaceId: string
   projectId: string
-}) {
+}
+function DetailBody({ state, detail, canWrite, workspaceId, projectId }: DetailProps) {
   const revisionsHref = `/workbench/cy/projects/${encodeURIComponent(projectId)}/revisions?workspaceId=${encodeURIComponent(workspaceId)}&editId=${encodeURIComponent(detail.editId)}`
   const writable = canWrite && detail.paused !== true
   return (
@@ -113,6 +109,16 @@ function DetailBody({
       </p>
       <div className={styles.detailColumns}>
         <div className={styles.stack}>
+          {writable && detail.stage === 'screenshots' && (
+            <LayoutDisplay
+              key={detail.editId + ':' + detail.version}
+              detail={detail}
+              workspaceId={workspaceId}
+              projectId={projectId}
+              refresh={state.refresh}
+              busy={!!state.busy}
+            />
+          )}
           <EditCandidatesPanel
             detail={detail}
             busy={state.busy}

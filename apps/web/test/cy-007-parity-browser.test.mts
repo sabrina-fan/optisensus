@@ -1,3 +1,4 @@
+import { verifyFrames } from './support/cy-layout-frame.mts'
 import { verifyLayoutChoice } from './support/cy-007-layout-choice.mts'
 import { readFile, rm } from 'node:fs/promises'
 import { loginQa } from './support/qa-cy-editor-flow.mts'
@@ -349,6 +350,32 @@ test('CY-007 排版图需生成并确认，切换方案撤回发送选择', { ti
     await page.getByTestId('edit-open-revisions-link').click()
     await expect(page.getByTestId('rev-active-target')).toContainText('R1')
     await verifyLayoutChoice(page, services)
+    assert.deepEqual(blocked, [])
+  } finally {
+    await browser?.close()
+    await closeRevisionServices(services)
+  }
+})
+
+test('CY-LAYOUT-FRAME 三套真实预览、手选持久化与恢复自动', { timeout: 180000 }, async () => {
+  const services = await startEditRevisionWebServices(true, true)
+  let browser: Browser | undefined
+  try {
+    browser = await chromium.launch({ executablePath: chromiumPathForTests() })
+    const page = await browser.newPage({ viewport: { width: 420, height: 900 } })
+    const blocked: string[] = []
+    await blockExternal(page, services.webBase, blocked, [services.platformOrigin, services.apiBase])
+    await loginQa(page, services)
+    await page.goto(
+      services.webBase +
+        '/workbench/cy/projects/' +
+        services.projectId +
+        '/edit-approvals?workspaceId=' +
+        services.workspaceId,
+    )
+    await page.getByTestId('edit-list-item').click()
+    await expect(page.getByTestId('edit-candidates-panel')).toContainText('生成排版预览')
+    await verifyFrames(page, services)
     assert.deepEqual(blocked, [])
   } finally {
     await browser?.close()
