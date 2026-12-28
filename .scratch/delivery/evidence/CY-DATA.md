@@ -4,14 +4,29 @@
 
 复跑　原包只在仓库外 0700 临时目录生成清单，不调用暂存或发布。静态回归、API/Web 构建、临时 PostgreSQL 浏览器全流程和外联拦截分别复跑，详见下方命令和结果。
 
-结果　原包数据已逐项核对，修复 5 个基础 HUB 的说明未保留原版 `planner.py` 原文的真实缺口，并排除把来源说明中的否定句、界面词和创意示例误判为许可/个人风险的误拦截。最终清单为 `shared 1468`、`personal 0`、`hold 11`、`excluded 0`。原包仍未正式发布到受控生产环境，CY-DATA 保持未签收。
+结果　原包数据已逐项核对，修复 5 个基础 HUB 的说明未保留原版 `planner.py` 原文的真实缺口，并排除把来源说明中的否定句、界面词和创意示例误判为许可/个人风险的误拦截。排除决定前的清单为 `shared 1468`、`personal 0`、`hold 11`、`excluded 0`。原包仍未正式发布到受控生产环境，CY-DATA 保持未签收。
+
+<a id="cy-omit-11"></a>
+## 当前范围与原包复核
+
+2026-12-28，按负责人决定，锁定的 CY·Studio 1.3.0 分享包只保留 **1,468 项共享候选**。11 个原待审声音全部排除，待审 0，个人 0。共享项中有 60 个声音，分别是 library 的 53 个 WAV 和 samples 的 7 个 MP3。排除文件保留来源记录，无业务内容、媒体引用或待写对象。
+
+|范围|排除数|理由|
+|---|---:|---|
+|library|4|未列入声音索引|
+|samples|6|缺少署名依据|
+|cat-walk.mp3|1|授权范围未核清|
+
+`05da5294` 和 `217334b4` 已整合至 `40e2e91a`。[排除规则](../../../tools/bundle_release/cy_sounds.py)限定归档摘要、成员、路径和原审核原因。[专测](../../../tools/bundle_release/test_cy_sounds.py)首败为仍返回 hold，修后 3/3，其他归档、未知或更换的文件沿用审核流程。主树执行 `.venv/bin/python -B -m pytest -q tools/bundle_scan tools/bundle_release`，60 项与 65 个子例通过。
+
+主树使用下列原包的 `scan`、`cy.items` 和 `plan(version=1)` 在内存复核 19,512 个外层文件。1,479 条记录中有 2,025 个唯一媒体对象，共 356,379,497 字节。清单 SHA-256 为 `70b0a69e1f10f6dfe766d72b25e667dc2cddd5914ba5bd7aa481da7d24e62cd2`。仅在内存将这 11 条改回 hold 及原理由，重新编码后精确匹配下列历史清单摘要。未写入原包、导出媒体、暂存或发布。以下清单计数与待审分类是调整前的历史记录。
 
 ## 原包与清单
 
 - 只读输入为 `CY·Studio_1.3.0_2026-12-19_分享版.zip`，字节数 `1,169,088,807`，SHA-256 `e79668e57bd6aa5a2f55f6022f0d88879d19847e066484b25fa2f93bdee5e2cf`，与 `docs/baseline/release-sha256.txt` 一致。未复制、暂存或提交原包媒体。
 - 扫描器核对 19,512 个外层文件、18,619 个唯一内容和 893 个重复。清单只选取 CY 业务资源，不把程序依赖、运行时提示音或其他工作台资料发布到 CY 目录。
 - 仓库外临时清单 `manifest-v1.json` 由 `tools.bundle_scan.scan`、`tools.bundle_release.cy.items` 和 `prepare.plan` 生成。清单 SHA-256 为 `ba8021ef2035a3693a41aa2bb053f7ec81722d0d03b57fb29f441c51c3ebc864`，共 1,479 个逻辑条目、2,025 个媒体引用和 2,025 个唯一媒体对象，共 `356,379,497` 字节。临时清单在验证后删除，媒体从未写入仓库或 bundle root。
-- 发布清单计数为 `shared 1468`、`personal 0`、`hold 11`、`excluded 0`。运行时提示音 `CY-Studio/runtime/render-runtime/node_modules/@remotion/studio-server/web/beep.wav` 归依赖并排除，不冒充第 72 个业务声音。程序、日志、依赖和其他非业务原件由扫描器排除，不进入本清单。
+- 原清单计数为 `shared 1468`、`personal 0`、`hold 11`、`excluded 0`。运行时提示音 `CY-Studio/runtime/render-runtime/node_modules/@remotion/studio-server/web/beep.wav` 归依赖并排除，不冒充第 72 个业务声音。程序、日志、依赖和其他非业务原件由扫描器排除，不进入本清单。
 
 ## 风格、模板与声音对账
 
@@ -111,7 +126,7 @@ git diff --check
 CY-DATA 仍为 `ready-for-human`，不签收为 `done`。本地实现、原包对账和合成验收已完成，剩余阻塞如下。
 
 - 原包尚未正式发布。本轮禁止访问远端和部署，没有生产或共享环境的受控 bundle root、管理员发布身份和发布授权，因此 1,468 个共享候选只完成清单验证，未成为员工可见数据。
-- 11 个声音条目仍待资源负责人核对来源、许可与授权范围，不能计入 Formally published 数量。
+- [11 个声音已排除](#cy-omit-11)，不再作为发布前置。
 - 上述发布和人工复核完成前，不能把本地合成验收写成真实联调或正式上线。
 
 ## 四角色迁移后复验
