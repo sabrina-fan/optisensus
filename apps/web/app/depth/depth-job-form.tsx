@@ -152,6 +152,24 @@ function FormActions(props: {
   )
 }
 
+function DepthHelp() {
+  return (
+    <details className={styles.fieldWide} style={{ overflowWrap: 'anywhere' }}>
+      <summary>MediaKit 逐帧深度</summary>
+      <p>
+        选择已授权的深度配置，在模型参数中填写下方格式。帧数和间隔由服务器按 30 fps
+        自动计算，整片提交一次。请按工作片画面填写近景和远景像素坐标（长边最多 1440 像素），单帧只需 1
+        个校准点，多帧至少 2 个；帧号从 0 开始，切点可省略。
+      </p>
+      <code>
+        {
+          '{"videoDepth":{"calibration":[{"frame":0,"near":[40,60],"far":[5,5]},{"frame":29,"near":[100,60],"far":[5,5]}],"cuts":[30,60]}}'
+        }
+      </code>
+    </details>
+  )
+}
+
 export function DepthJobForm(props: {
   trigger: 'canvas' | 'remake'
   draft: DepthFormDraft
@@ -180,6 +198,7 @@ export function DepthJobForm(props: {
           disabled={formDisabled}
         />
         <NumericFields draft={draft} disabled={formDisabled} onPatch={onPatch} />
+        <DepthHelp />
         <ParametersInput
           value={draft.parameters}
           onChange={(value) => onPatch({ parameters: value })}

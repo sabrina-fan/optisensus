@@ -45,48 +45,92 @@ function CreativeActions({ state, b }: { state: CanvasWorkspaceController; b: Bo
       <a href={'/workbench/cy' + query}>工程剪辑 · 选择 CY 项目</a>
       {workspace.detail && (
         <>
-          <button
-            aria-expanded={source === 'assets'}
-            onClick={() => set(source === 'assets' ? null : 'assets')}
-          >
-            我的素材
-          </button>
-          <button
-            aria-expanded={source === 'prompts'}
-            onClick={() => set(source === 'prompts' ? null : 'prompts')}
-          >
-            提示词库
-          </button>
-          <button
-            aria-expanded={source === 'delivery'}
-            onClick={() => set(source === 'delivery' ? null : 'delivery')}
-          >
-            交付归档
-          </button>
-          {source === 'delivery' && <DeliveryPanel detail={workspace.detail} />}
-          {source === 'assets' && (
-            <PersonalAssetsPanel
-              detail={workspace.detail}
-              onInsert={
-                state.canWrite && !b.locked
-                  ? (entry: PersonalAssetEntryView) => {
-                      b.insertPersonal(entry)
-                    }
-                  : undefined
-              }
-            />
-          )}
-          {source === 'prompts' && <PromptPanel detail={workspace.detail} />}
+          <CreativeSourceButtons source={source} onSelect={set} />
+          <CreativeSourceContent source={source} state={state} board={b} />
         </>
       )}
-      {workspace.projects?.map((p) => {
-        const root = '/workbench/ic/projects/' + encodeURIComponent(p.id)
+      <CreativeProjectLinks projects={workspace.projects} workspaceId={workspace.id} query={query} />
+      {!workspace.projects?.length && <p>视频创作、图片工作流和脚本视频需要先建立项目。</p>}
+      <a href={'/workbench/ic' + query}>工作台项目</a>
+    </>
+  )
+}
+
+type CreativeSource = 'assets' | 'prompts' | 'delivery' | null
+
+function CreativeSourceButtons({
+  source,
+  onSelect,
+}: {
+  source: CreativeSource
+  onSelect: (next: CreativeSource) => void
+}) {
+  const entries: Array<[Exclude<CreativeSource, null>, string]> = [
+    ['assets', '我的素材'],
+    ['prompts', '提示词库'],
+    ['delivery', '交付归档'],
+  ]
+  return (
+    <>
+      {entries.map(([key, label]) => (
+        <button
+          key={key}
+          aria-expanded={source === key}
+          onClick={() => onSelect(source === key ? null : key)}
+        >
+          {label}
+        </button>
+      ))}
+    </>
+  )
+}
+
+function CreativeSourceContent({
+  source,
+  state,
+  board,
+}: {
+  source: CreativeSource
+  state: CanvasWorkspaceController
+  board: Board
+}) {
+  if (!state.activeWorkspace?.detail) return null
+  if (source === 'delivery') return <DeliveryPanel detail={state.activeWorkspace.detail} />
+  if (source === 'prompts') return <PromptPanel detail={state.activeWorkspace.detail} />
+  if (source !== 'assets') return null
+  return (
+    <PersonalAssetsPanel
+      detail={state.activeWorkspace.detail}
+      onInsert={
+        state.canWrite && !board.locked
+          ? (entry: PersonalAssetEntryView) => {
+              board.insertPersonal(entry)
+            }
+          : undefined
+      }
+    />
+  )
+}
+
+function CreativeProjectLinks({
+  projects,
+  workspaceId,
+  query,
+}: {
+  projects: NonNullable<CanvasWorkspaceController['activeWorkspace']>['projects']
+  workspaceId: string
+  query: string
+}) {
+  return (
+    <>
+      {projects?.map((project) => {
+        const root = '/workbench/ic/projects/' + encodeURIComponent(project.id)
         return (
-          <section key={p.id}>
-            <strong>{p.name}</strong>
+          <section key={project.id}>
+            <strong>{project.name}</strong>
             <a href={root + '/video' + query}>AI 视频创作</a>
             <a href={root + '/image-workflows' + query}>图片工作流</a>
-            {creationLinks('ic', workspace.id, p.id).map((link) => (
+            {creationLinks('ic', workspaceId, project.id).map((link) => (
               <a href={link.href} key={link.href}>
                 {link.label}
               </a>
@@ -94,8 +138,6 @@ function CreativeActions({ state, b }: { state: CanvasWorkspaceController; b: Bo
           </section>
         )
       })}
-      {!workspace.projects?.length && <p>视频创作、图片工作流和脚本视频需要先建立项目。</p>}
-      <a href={'/workbench/ic' + query}>工作台项目</a>
     </>
   )
 }

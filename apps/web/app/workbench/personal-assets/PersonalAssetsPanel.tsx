@@ -17,6 +17,71 @@ import { PersonalAssetsToolbar } from './PersonalAssetsToolbar.tsx'
 
 const EMPTY_FILTER: PersonalAssetsFilter = { kind: '', category: '', tag: '', keyword: '' }
 
+function useInsertEntry(
+  onInsert: ((entry: PersonalAssetEntryView) => Promise<void> | void) | undefined,
+  busyKey: string | undefined,
+) {
+  const [inserting, setInserting] = useState<ReadonlySet<string>>(new Set())
+  const insertLocks = useRef(new Set<string>())
+  const insertTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  useEffect(
+    () => () => {
+      for (const timer of insertTimers.current.values()) clearTimeout(timer)
+    },
+    [],
+  )
+  function insertEntry(entry: PersonalAssetEntryView): void {
+    if (!onInsert || insertLocks.current.has(entry.id) || busyKey !== undefined) return
+    insertLocks.current.add(entry.id)
+    setInserting((current) => new Set(current).add(entry.id))
+    let outcome: Promise<void>
+    try {
+      outcome = Promise.resolve(onInsert(entry))
+    } catch {
+      insertLocks.current.delete(entry.id)
+      setInserting((current) => {
+        const next = new Set(current)
+        next.delete(entry.id)
+        return next
+      })
+      return
+    }
+    void outcome
+      .catch(() => undefined)
+      .finally(() => {
+        const timer = setTimeout(() => {
+          insertTimers.current.delete(entry.id)
+          insertLocks.current.delete(entry.id)
+          setInserting((current) => {
+            const next = new Set(current)
+            next.delete(entry.id)
+            return next
+          })
+        }, 300)
+        insertTimers.current.set(entry.id, timer)
+      })
+  }
+  return { inserting, insertEntry }
+}
+
+function PersonalAssetsHeading({ shown, total }: { shown: number; total: number }) {
+  return (
+    <div className="section-head personal-assets-head">
+      <div>
+        <p className="eyebrow">LIBRARY · 我的素材</p>
+        <h2>个人素材库与同步</h2>
+        <p className="lede">
+          素材条目与资产版本分离登记；重复导入 ZIP 各自生成独立条目
+          ID，共享视频按条目独立持有，删除一条后其余仍可播放和重新导出。
+        </p>
+      </div>
+      <span className="count-badge" data-testid="personal-assets-count">
+        {shown} / {total} 条素材
+      </span>
+    </div>
+  )
+}
+
 function PanelNotice({ notice }: { notice: ReturnType<typeof usePersonalAssetsState>['notice'] }) {
   if (!notice) return null
   return (
@@ -95,47 +160,8 @@ export function PersonalAssetsPanel({
   const base = personalAssetsBasePath(detail.workspace.id)
   const state = usePersonalAssetsState(base, canWrite)
   const [filter, setFilter] = useState<PersonalAssetsFilter>(EMPTY_FILTER)
-  const [inserting, setInserting] = useState<ReadonlySet<string>>(new Set())
-  const insertLocks = useRef(new Set<string>())
-  const insertTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const filtered = useMemo(() => filterPersonalEntries(state.entries, filter), [state.entries, filter])
-  useEffect(
-    () => () => {
-      for (const timer of insertTimers.current.values()) clearTimeout(timer)
-    },
-    [],
-  )
-  function insertEntry(entry: PersonalAssetEntryView): void {
-    if (!onInsert || insertLocks.current.has(entry.id) || state.busyKey !== undefined) return
-    insertLocks.current.add(entry.id)
-    setInserting((current) => new Set(current).add(entry.id))
-    let outcome: Promise<void>
-    try {
-      outcome = Promise.resolve(onInsert(entry))
-    } catch {
-      insertLocks.current.delete(entry.id)
-      setInserting((current) => {
-        const next = new Set(current)
-        next.delete(entry.id)
-        return next
-      })
-      return
-    }
-    void outcome
-      .catch(() => undefined)
-      .finally(() => {
-        const timer = setTimeout(() => {
-          insertTimers.current.delete(entry.id)
-          insertLocks.current.delete(entry.id)
-          setInserting((current) => {
-            const next = new Set(current)
-            next.delete(entry.id)
-            return next
-          })
-        }, 300)
-        insertTimers.current.set(entry.id, timer)
-      })
-  }
+  const { inserting, insertEntry } = useInsertEntry(onInsert, state.busyKey)
   return (
     <section
       className="os-card workbench-card personal-assets-card"
@@ -143,19 +169,7 @@ export function PersonalAssetsPanel({
       data-workbench={detail.workbench}
       data-can-write={String(canWrite)}
     >
-      <div className="section-head personal-assets-head">
-        <div>
-          <p className="eyebrow">LIBRARY · 我的素材</p>
-          <h2>个人素材库与同步</h2>
-          <p className="lede">
-            素材条目与资产版本分离登记；重复导入 ZIP 各自生成独立条目
-            ID，共享视频按条目独立持有，删除一条后其余仍可播放和重新导出。
-          </p>
-        </div>
-        <span className="count-badge" data-testid="personal-assets-count">
-          {filtered.length} / {state.entries.length} 条素材
-        </span>
-      </div>
+      <PersonalAssetsHeading shown={filtered.length} total={state.entries.length} />
       <PersonalAssetsReceipt receipt={state.receipt} lastExport={state.lastExport} />
       <PanelNotice notice={state.notice} />
       {!canWrite ? (

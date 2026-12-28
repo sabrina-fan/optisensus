@@ -96,22 +96,53 @@ function copyNode(node: CanvasNode): CanvasNode {
     metadata,
   }
 }
-export function useBoard(source: CanvasDocument, locked: boolean) {
-  // Remounts on project or version change. A same-version refresh is not a user edit.
-  const [doc] = useState(source)
-  const history = useHistory({ nodes: doc.nodes, edges: doc.edges, selection: [] }, locked)
-  const { current, commit, surface } = history
+
+function useBoardView(history: ReturnType<typeof useHistory>, doc: CanvasDocument) {
+  const { current, surface } = history
   const [view, setView] = useState(doc.viewport)
   const [background, setBackground] = useState(doc.backgroundMode)
-  const links = useLinks(history, locked)
-  const [highlight, mark] = useState<string>()
-  const [pendingImports, setPendingImports] = useState<CanvasPersonalImport[]>([])
   const size = () => ({ x: surface.current?.clientWidth ?? 800, y: surface.current?.clientHeight ?? 600 })
   const dirty =
     current.nodes !== doc.nodes ||
     current.edges !== doc.edges ||
     !sameViewport(view, doc.viewport) ||
     background !== doc.backgroundMode
+  return {
+    view,
+    setView,
+    background,
+    setBackground,
+    size,
+    dirty,
+    snapshot: {
+      ...doc,
+      nodes: current.nodes,
+      edges: current.edges,
+      viewport: view,
+      backgroundMode: background,
+    },
+  }
+}
+
+function usePersonalImports(nodes: readonly CanvasNode[]) {
+  const [pendingImports, setPendingImports] = useState<CanvasPersonalImport[]>([])
+  function queue(nodeId: string, entryId: string) {
+    setPendingImports((imports) => [...imports, { nodeId, entryId, requestId: crypto.randomUUID() }])
+  }
+  return {
+    queue,
+    visible: pendingImports.filter((item) => nodes.some((node) => node.id === item.nodeId)),
+  }
+}
+
+function useBoardMutations(
+  history: ReturnType<typeof useHistory>,
+  viewState: ReturnType<typeof useBoardView>,
+  locked: boolean,
+) {
+  const { current, commit, append } = history
+  const { view, setView, size } = viewState
+  const imports = usePersonalImports(current.nodes)
   function add(
     type: Kind,
     point?: Point,
@@ -123,7 +154,7 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
     node.metadata = metadata
     if (title) node.title = title
     const nodes = [...current.nodes, node]
-    history.append(node)
+    append(node)
     if (
       !point &&
       ((node.position.y + node.height) * view.k + view.y > size().y - 65 ||
@@ -136,10 +167,7 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
     if (locked) return undefined
     const node = add(entry.kind, undefined, {}, entry.title)
     if (!node) return undefined
-    setPendingImports((imports) => [
-      ...imports,
-      { nodeId: node.id, entryId: entry.id, requestId: crypto.randomUUID() },
-    ])
+    imports.queue(node.id, entry.id)
     return node
   }
   function patch(node: CanvasNode) {
@@ -150,32 +178,32 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
     })
   }
   return {
-    ...history,
-    view,
-    setView,
-    background,
-    setBackground,
-    ...links,
-    highlight,
-    mark,
     add,
     insertPersonal,
-    pendingImports: pendingImports.filter((item) => current.nodes.some((node) => node.id === item.nodeId)),
+    pendingImports: imports.visible,
     patch,
-    duplicate: (node: CanvasNode) => history.append(copyNode(node)),
-    size,
-    dirty,
-    snapshot: {
-      ...doc,
-      nodes: current.nodes,
-      edges: current.edges,
-      viewport: view,
-      backgroundMode: background,
-    },
-    locked,
-
+    duplicate: (node: CanvasNode) => append(copyNode(node)),
     remove: () => commit(removeNodes(current)),
     group: () => commit(groupNodes(current)),
+  }
+}
+
+export function useBoard(source: CanvasDocument, locked: boolean) {
+  // Remounts on project or version change. A same-version refresh is not a user edit.
+  const [doc] = useState(source)
+  const history = useHistory({ nodes: doc.nodes, edges: doc.edges, selection: [] }, locked)
+  const viewState = useBoardView(history, doc)
+  const links = useLinks(history, locked)
+  const mutations = useBoardMutations(history, viewState, locked)
+  const [highlight, mark] = useState<string>()
+  return {
+    ...history,
+    ...viewState,
+    ...links,
+    ...mutations,
+    highlight,
+    mark,
+    locked,
   }
 }
 export type Board = ReturnType<typeof useBoard>

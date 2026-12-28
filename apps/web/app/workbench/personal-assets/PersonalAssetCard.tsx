@@ -58,40 +58,56 @@ function CardHeader({
         {entry.title}
       </h3>
       {actions.canWrite && !editing ? (
-        <div className="personal-card-actions">
-          {actions.onInsert ? (
-            <button
-              className="os-button os-button--primary personal-mini-button"
-              type="button"
-              data-testid="personal-asset-insert"
-              aria-label={`插入 ${entry.title} 到画布`}
-              disabled={busy}
-              onClick={() => actions.onInsert?.(entry)}
-            >
-              {actions.busyKey === `insert:${entry.id}` ? '插入中…' : '插入画布'}
-            </button>
-          ) : null}
-          <button
-            className="os-button os-button--ghost personal-mini-button"
-            type="button"
-            data-testid="personal-asset-edit"
-            disabled={busy}
-            onClick={() => onEdit(true)}
-          >
-            编辑
-          </button>
-          <button
-            className="os-button os-button--ghost personal-mini-button personal-danger"
-            type="button"
-            data-testid="personal-asset-delete"
-            disabled={busy}
-            onClick={() => void actions.onDelete(entry.id)}
-          >
-            {actions.busyKey === `delete:${entry.id}` ? '删除中…' : '删除'}
-          </button>
-        </div>
+        <CardActionButtons entry={entry} actions={actions} busy={busy} onEdit={onEdit} />
       ) : null}
     </header>
+  )
+}
+
+function CardActionButtons({
+  entry,
+  actions,
+  busy,
+  onEdit,
+}: {
+  entry: PersonalAssetEntryView
+  actions: CardActions
+  busy: boolean
+  onEdit: (editing: boolean) => void
+}) {
+  return (
+    <div className="personal-card-actions">
+      {actions.onInsert ? (
+        <button
+          className="os-button os-button--primary personal-mini-button"
+          type="button"
+          data-testid="personal-asset-insert"
+          aria-label={`插入 ${entry.title} 到画布`}
+          disabled={busy}
+          onClick={() => actions.onInsert?.(entry)}
+        >
+          {actions.busyKey === `insert:${entry.id}` ? '插入中…' : '插入画布'}
+        </button>
+      ) : null}
+      <button
+        className="os-button os-button--ghost personal-mini-button"
+        type="button"
+        data-testid="personal-asset-edit"
+        disabled={busy}
+        onClick={() => onEdit(true)}
+      >
+        编辑
+      </button>
+      <button
+        className="os-button os-button--ghost personal-mini-button personal-danger"
+        type="button"
+        data-testid="personal-asset-delete"
+        disabled={busy}
+        onClick={() => void actions.onDelete(entry.id)}
+      >
+        {actions.busyKey === `delete:${entry.id}` ? '删除中…' : '删除'}
+      </button>
+    </div>
   )
 }
 

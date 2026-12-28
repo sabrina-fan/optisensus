@@ -102,6 +102,8 @@ async function intercept(page: Page, mediaBytes = bytes) {
 test('单帧工作片只需同帧近远点对并提交 1 帧任务', async ({ page }) => {
   const { posts, blocked } = await intercept(page, oneFrame)
   await page.goto(origin + '/remake')
+  await page.getByText('MediaKit 逐帧深度', { exact: true }).click()
+  await expect(page.getByText(/单帧只需 1 个校准点，多帧至少 2 个/u)).toBeVisible()
   await page.getByRole('button', { name: 'MediaKit 逐帧校准' }).click({ timeout: 4500 })
   await page.getByLabel('深度档案').selectOption('kit')
   await page.locator('input[type=file]').setInputFiles({
