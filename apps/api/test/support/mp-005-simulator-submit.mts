@@ -1,6 +1,5 @@
 import { KEY, invalid, isRecord, exactKeys, patternOf } from './mp-005-simulator-fields.mts'
-import type { SimInvocationInput } from './mp-005-simulator-model.mts'
-import { SIM005_VERSION, type SimRequestClaims } from './mp-005-simulator-types.mts'
+import { SIM005_VERSION, type SimInvocationInput, type SimRequestClaims } from './mp-005-simulator-types.mts'
 import { forbidden } from './mp-005-simulator-auth.mts'
 
 export const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
@@ -55,13 +54,20 @@ function parseExpectedModel(model: unknown) {
   return { modelId: patternOf(model.modelId, /^[A-Za-z0-9._:/@-]{1,128}$/u), configVersion }
 }
 
-export function parseSubmit(body: unknown): { context: ParsedContext; input: SimInvocationInput } {
+export function parseSubmit(
+  body: unknown,
+  pricedProfile?: string,
+): { context: ParsedContext; input: SimInvocationInput } {
   if (!isRecord(body)) invalid()
   const pinned = Object.hasOwn(body, 'expectedModel')
-  exactKeys(body, SUBMIT_KEYS, ['expectedModel'])
+  const priced = pricedProfile !== undefined && body.profileKey === pricedProfile
+  exactKeys(body, SUBMIT_KEYS, priced ? ['expectedModel', 'expectedPriceVersion'] : ['expectedModel'])
   if (body.contractVersion !== SIM005_VERSION) invalid()
   const context = parseContext(body.context)
   const input: SimInvocationInput = {
+    ...(Object.hasOwn(body, 'expectedPriceVersion') && {
+      expectedPriceVersion: patternOf(body.expectedPriceVersion, KEY),
+    }),
     ...(pinned ? { expectedModel: parseExpectedModel(body.expectedModel) } : {}),
     purpose: patternOf(body.purpose, PURPOSE),
     profileKey: patternOf(body.profileKey, KEY),

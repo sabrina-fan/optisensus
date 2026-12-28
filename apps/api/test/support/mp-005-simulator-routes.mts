@@ -1,8 +1,10 @@
+import { validateInvocationModes } from './mp-005-simulator-modes.mts'
 import { KEY, invalid, isRecord, patternOf } from './mp-005-simulator-fields.mts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   SIM005_VERSION,
   SimHttpError,
+  type SimInvocationInput,
   type SimRequestClaims,
   type SimRequestRecord,
   type SimulatorState,
@@ -13,7 +15,7 @@ import {
   invocationView,
   lookupInvocation,
   submitInvocation,
-  type SimInvocationInput,
+  resolveSubmission,
 } from './mp-005-simulator-model.mts'
 import {
   header,
@@ -150,14 +152,26 @@ function rejectSubmit(
   sendProblem(ctx.response, failure.status, failure.code, ctx.trace.value, true)
 }
 
-async function handleSubmit(ctx: RouteContext): Promise<void> {
+async function handleSubmit(ctx: RouteContext, quote = false): Promise<void> {
   const body = await readJson(ctx.request)
   ctx.record.body = body
-  const { context, input } = parseSubmit(body)
+  const cost = ctx.state.options.modelCost
+  const { context, input } = parseSubmit(body, quote ? undefined : cost?.profileKey)
   ctx.trace.value = context.traceId
   const claims = authenticate(ctx.request, ctx.state, 'model.execute')
   ctx.record.claims = claims
   assertContextMatches(context, claims)
+  if (quote) {
+    if (!cost || cost.profileKey !== input.profileKey) throw new SimHttpError(404, 'NOT_FOUND')
+    validateInvocationModes(input.input, false)
+    resolveSubmission(ctx.state, claims, input)
+    sendJson(ctx.response, 200, {
+      contractVersion: SIM005_VERSION,
+      traceId: context.traceId,
+      quote: { priceVersion: cost.priceVersion, estimatedCny: cost.estimatedCny },
+    })
+    return
+  }
   const failure = ctx.state.submitFailures.shift()
   if (failure) {
     rejectSubmit(ctx, failure, claims, input)
@@ -269,6 +283,10 @@ async function dispatchInvocation(
   }
   if (isStreamRequest(method, parts)) {
     await handleStream(ctx)
+    return true
+  }
+  if (ctx.state.options.modelCost && method === 'POST' && ctx.url.pathname === '/v1/models/cost/quote') {
+    await handleSubmit(ctx, true)
     return true
   }
   if (isSubmitRequest(method, parts)) {

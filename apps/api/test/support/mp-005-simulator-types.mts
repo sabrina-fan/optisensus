@@ -3,7 +3,17 @@ import type { SimAnalysisScenario, SimSpeechScenario, SimSpeechState } from './m
 
 export const SIM005_VERSION = '0.8.0'
 
+type SimCny = { readonly currency: 'CNY'; readonly amount: string }
+export type SimModelCost = {
+  readonly profileKey: string
+  readonly priceVersion: string
+  readonly estimatedCny: SimCny
+  readonly calculatedCny: SimCny
+  readonly chargedCny: SimCny | null
+}
+
 export type SimulatorOptions = {
+  readonly modelCost?: SimModelCost
   readonly clientId: string
   readonly tenantId: string
   readonly environment: string
@@ -187,7 +197,16 @@ export type SimModeOutcome = {
 
 type SimInvocationError = { code: string; retryable: boolean }
 
+export type SimInvocationInput = Readonly<
+  Pick<SimInvocation, 'purpose' | 'profileKey' | 'idempotencyKey' | 'parameters'>
+> & {
+  readonly expectedPriceVersion?: string
+  readonly expectedModel?: { readonly modelId: string; readonly configVersion: number }
+  readonly input: Record<string, unknown>
+}
+
 export type SimInvocation = {
+  readonly cost?: SimModelCost
   id: string
   usageId: string
   ownerNamespace: string

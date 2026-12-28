@@ -3,6 +3,7 @@ import {
   SimHttpError,
   type SimCredential,
   type SimInvocation,
+  type SimInvocationInput,
   type SimProfile,
   type SimProfileConfig,
   type SimRequestClaims,
@@ -23,15 +24,6 @@ function shapedUsage(config: SimProfileConfig, usage: SimUsage | null): SimUsage
     outputTokens: usage.outputTokens,
     totalTokens: usage.totalTokens,
   }
-}
-
-export type SimInvocationInput = {
-  readonly expectedModel?: { readonly modelId: string; readonly configVersion: number }
-  readonly purpose: string
-  readonly profileKey: string
-  readonly idempotencyKey: string
-  readonly parameters: Record<string, unknown>
-  readonly input: Record<string, unknown>
 }
 
 export type SimSubmitResult = {
@@ -100,6 +92,7 @@ function findByIdempotency(
 
 function digestOf(input: SimInvocationInput): string {
   return sha256({
+    ...(input.expectedPriceVersion && { expectedPriceVersion: input.expectedPriceVersion }),
     purpose: input.purpose,
     profileKey: input.profileKey,
     parameters: input.parameters,
@@ -243,6 +236,7 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
   const id = randomUUID()
   const invocation: SimInvocation = {
     id,
+    ...(input.expectedPriceVersion && state.options.modelCost && { cost: { ...state.options.modelCost } }),
     usageId: `usage_${id}`,
     ownerNamespace: claims.ownerNamespace,
     actorId: claims.actorId,
@@ -305,6 +299,20 @@ export function submitInvocation(
   const digest = digestOf(input)
   const existing = findByIdempotency(state, claims.ownerNamespace, input.idempotencyKey)
   if (existing !== undefined) return replayOrConflict(existing, digest)
+  const { profile, ...selection } = resolveSubmission(state, claims, input)
+  if (input.expectedPriceVersion && input.expectedPriceVersion !== state.options.modelCost?.priceVersion)
+    throw new SimHttpError(409, 'PRICE_CHANGED')
+  enforceRateLimit(profile, selection.active.config)
+  const invocation = buildInvocation(state, { claims, input, traceId, digest, ...selection })
+  recordSubmission(state, invocation)
+  return { status: 202, replayed: false, invocation }
+}
+
+export function resolveSubmission(
+  state: SimulatorState,
+  claims: SimRequestClaims,
+  input: SimInvocationInput,
+) {
   const profile = requireProfile(state, claims.ownerNamespace, input.profileKey)
   const active = activeVersion(profile, input)
   const expected = input.expectedModel
@@ -326,18 +334,7 @@ export function submitInvocation(
     )
   }
   const credential = requireActiveCredential(state, claims.ownerNamespace, active.config)
-  enforceRateLimit(profile, active.config)
-  const invocation = buildInvocation(state, {
-    claims,
-    input,
-    traceId,
-    digest,
-    active,
-    parameters,
-    credential,
-  })
-  recordSubmission(state, invocation)
-  return { status: 202, replayed: false, invocation }
+  return { profile, active, parameters, credential }
 }
 
 function requireInvocation(

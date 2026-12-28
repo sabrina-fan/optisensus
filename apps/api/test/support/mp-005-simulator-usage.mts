@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { SimHttpError, type SimRequestRecord, type SimulatorState } from './mp-005-simulator-types.mts'
-import { assertIdentityHeaders, authenticateAny } from './mp-005-simulator-auth.mts'
+import { assertIdentityHeaders, authenticate, authenticateAny } from './mp-005-simulator-auth.mts'
 import { sendJson } from './mp-005-simulator-http.mts'
 import { lookupUsage, type SimUnifiedUsageRecord, completeTotals } from './mp-005-simulator-usage-records.mts'
 
@@ -58,6 +58,46 @@ function sendUsageResponse(response: ServerResponse, usage: SimUnifiedUsageRecor
   })
 }
 
+function isCostRequest(state: SimulatorState, path: UsageRequestPath, method: string | undefined) {
+  return state.options.modelCost && path.detail && path.parts[3] === 'cost' && method === 'GET'
+}
+
+function scopedUsage(state: SimulatorState, usageId: string, ownerNamespace: string) {
+  const usage = lookupUsage(state, usageId)
+  if (!usage) throw new SimHttpError(404, 'USAGE_NOT_FOUND')
+  if (usage.ownerNamespace !== ownerNamespace) throw new SimHttpError(403, 'USAGE_ACCESS_DENIED')
+  return usage
+}
+
+function sendCost(
+  state: SimulatorState,
+  request: IncomingMessage,
+  response: ServerResponse,
+  record: SimRequestRecord,
+  usageId: string,
+) {
+  const claims = authenticate(request, state, 'model.read')
+  record.claims = claims
+  assertIdentityHeaders(request, claims)
+  const usage = scopedUsage(state, usageId, claims.ownerNamespace)
+  const invocation =
+    usage.subjectKind === 'model_invocation' ? state.invocations.get(usage.subjectId) : undefined
+  if (!invocation?.cost) throw new SimHttpError(404, 'USAGE_NOT_FOUND')
+  if (invocation.ownerNamespace !== claims.ownerNamespace || invocation.actorId !== claims.actorId)
+    throw new SimHttpError(403, 'USAGE_ACCESS_DENIED')
+  const { priceVersion, estimatedCny, calculatedCny, chargedCny } = invocation.cost
+  sendJson(response, 200, {
+    usageId: invocation.usageId,
+    subjectKind: 'model_invocation',
+    subjectId: invocation.id,
+    state: chargedCny ? 'confirmed' : 'pending',
+    priceVersion,
+    estimatedCny,
+    calculatedCny,
+    chargedCny,
+  })
+}
+
 export function handleUsageSimulatorRequest(
   state: SimulatorState,
   request: IncomingMessage,
@@ -67,12 +107,14 @@ export function handleUsageSimulatorRequest(
 ): boolean {
   const path = usageRequestPath(url)
   if (path === null) return false
+  if (isCostRequest(state, path, request.method)) {
+    sendCost(state, request, response, record, path.usageId)
+    return true
+  }
   assertUsageMethod(request.method, path)
   const claims = authorizeUsageRequest(request, state, record)
   maybeFailUsageDetail(state, path.detail)
-  const usage = lookupUsage(state, path.usageId)
-  if (usage === undefined) throw new SimHttpError(404, 'USAGE_NOT_FOUND')
-  if (usage.ownerNamespace !== claims.ownerNamespace) throw new SimHttpError(403, 'USAGE_ACCESS_DENIED')
+  const usage = scopedUsage(state, path.usageId, claims.ownerNamespace)
   const hold = state.heldModelDetail
   if (
     path.detail &&
