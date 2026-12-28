@@ -228,7 +228,11 @@ export function useRunExecution(input: RunInput) {
     scope,
     toolMode,
     changeMode(value: string) {
-      if (busy || (value !== 'native' && value !== 'structured-json' && value !== 'prompt-json')) return
+      if (
+        busy ||
+        (value !== 'native' && value !== 'auto' && value !== 'structured-json' && value !== 'prompt-json')
+      )
+        return
       setToolMode(value)
       setSkill('')
       setApproval('')

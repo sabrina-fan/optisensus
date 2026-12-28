@@ -1,4 +1,5 @@
 'use client'
+import { useId } from 'react'
 import { RunResult } from './RunResult.tsx'
 import { SystemSkillField } from './SystemSkillField.tsx'
 import { TurnScopeFields } from './TurnScopeFields.tsx'
@@ -301,6 +302,7 @@ function Conversation(props: ConversationProps) {
 }
 
 function ToolModeField({ state }: { state: ReturnType<typeof useRunExecution> }) {
+  const description = useId()
   return (
     <div className={styles.row}>
       <label className={styles.field}>
@@ -308,17 +310,21 @@ function ToolModeField({ state }: { state: ReturnType<typeof useRunExecution> })
         <select
           className={styles.select}
           data-testid="assistant-tool-mode"
+          aria-describedby={description}
           value={state.toolMode}
           disabled={state.running}
           onChange={(event) => state.changeMode(event.target.value)}
         >
           <option value="native">原生工具（默认）</option>
+          <option value="auto">自动回退</option>
           <option value="structured-json">结构化 JSON</option>
           <option value="prompt-json">提示词 JSON</option>
         </select>
       </label>
-      <span className={styles.muted}>
-        模型不支持原生工具时可选结构化 JSON，不支持格式约束时可选提示词 JSON。
+      <span className={styles.muted} id={description} aria-live="polite">
+        {state.toolMode === 'auto'
+          ? '先用原生工具。收到模型的回退信号后，改用结构化 JSON，最多额外调用一次。两次调用分别计量，可能增加费用。'
+          : '模型不支持原生工具时可选结构化 JSON，不支持格式约束时可选提示词 JSON。'}
         各方式独立保存对话。切换不会自动发送，再次运行可能扣费。
       </span>
     </div>
