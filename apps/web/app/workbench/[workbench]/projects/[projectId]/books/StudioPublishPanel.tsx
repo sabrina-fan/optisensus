@@ -4,6 +4,13 @@ import type { StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import { StudioExportCard } from './StudioExportCard.tsx'
 import styles from './book-studio.module.css'
 
+// 书架与草稿异步加载，首次解析地址时浏览器可能还找不到锚点。
+function focusFilmHistory(panel: HTMLDivElement | null) {
+  if (!panel || window.location.hash !== '#films') return
+  panel.focus({ preventScroll: true })
+  panel.scrollIntoView({ block: 'start' })
+}
+
 function PublishHeader() {
   return (
     <div className={styles.cardHead}>
@@ -57,6 +64,17 @@ function PublishActions({
   )
 }
 
+type PublishPanelProps = {
+  base: string
+  bookId: string
+  draft: StudioDraft
+  canPublish: boolean
+  busy: string | null
+  canWrite: boolean
+  onFinal: () => void
+  onOneClick: () => void
+}
+
 export function StudioPublishPanel({
   base,
   bookId,
@@ -66,18 +84,15 @@ export function StudioPublishPanel({
   canWrite,
   onFinal,
   onOneClick,
-}: {
-  base: string
-  bookId: string
-  draft: StudioDraft
-  canPublish: boolean
-  busy: string | null
-  canWrite: boolean
-  onFinal: () => void
-  onOneClick: () => void
-}) {
+}: PublishPanelProps) {
   return (
-    <div className={styles.subPanel} id="films" tabIndex={-1} data-testid="book-studio-publish-panel">
+    <div
+      className={styles.subPanel}
+      id="films"
+      ref={focusFilmHistory}
+      tabIndex={-1}
+      data-testid="book-studio-publish-panel"
+    >
       <PublishHeader />
       <PublishActions
         draft={draft}

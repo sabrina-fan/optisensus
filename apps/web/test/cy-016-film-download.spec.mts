@@ -48,6 +48,25 @@ async function downloadFilm(page: Page, card: Locator, button: Locator) {
   await expect(card.getByTestId('book-studio-project-link')).toBeVisible()
 }
 
+async function revisitFromHistory(page: Page, projectId: string, workspaceId: string) {
+  await page.getByRole('link', { name: '历史成片', exact: true }).click()
+  await expect(page.getByTestId('history-empty')).toBeVisible()
+  await expect(page.getByTestId('history-total')).toHaveText('0 个版本')
+  const link = page.getByRole('link', { name: '查看图书出片历史' })
+  await expect(link).toBeVisible()
+  await expect(page.getByTestId('history-workspace')).toContainText('剪辑审批')
+  await themes(page, link, 'history')
+  await link.click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/workbench/cy/projects/' + projectId + '/books' &&
+      url.searchParams.get('workspaceId') === workspaceId &&
+      url.hash === '#films',
+  )
+  await expect(page.getByTestId('book-studio-publish-panel')).toBeInViewport()
+  await expect(page.getByTestId('book-studio-export')).toBeVisible()
+}
+
 test('CY-016 图书回访可单击下载原版 MP4，撤权后不复用旧链接', async ({ page }) => {
   const services = await startStudioWebServices()
   const blocked: string[] = []
@@ -64,6 +83,7 @@ test('CY-016 图书回访可单击下载原版 MP4，撤权后不复用旧链接
     await expect(download).toBeVisible()
     await themes(page, download, 'download')
     await downloadFilm(page, card, download)
+    await revisitFromHistory(page, services.projectId, services.workspaceId)
     const cookie = (await page.context().cookies(services.apiBase))
       .map((c) => c.name + '=' + c.value)
       .join('; ')
