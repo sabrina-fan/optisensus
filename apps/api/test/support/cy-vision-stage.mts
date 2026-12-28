@@ -157,6 +157,25 @@ function responseFor(round: number, batch: ReturnType<typeof call>[], protocol?:
   return { structured: analysis }
 }
 
+function capturePlatform(captures: string[]) {
+  return {
+    probe: () => probe,
+    extractFrame(
+      _actor: unknown,
+      source: ReturnType<typeof link>,
+      _probe: unknown,
+      plan: { selection: { point: unknown } },
+    ) {
+      captures.push(source.platformVersionId)
+      return {
+        actual: plan.selection.point,
+        versionId: 'av_frame_' + captures.length,
+        output: { sha256: digest, contentType: 'image/jpeg' },
+      }
+    },
+  }
+}
+
 function setup(
   batch: ReturnType<typeof call>[],
   change?: (flow: ReturnType<typeof edition>) => void,
@@ -165,6 +184,7 @@ function setup(
   const flow = edition()
   const captures: string[] = [],
     orders: string[] = []
+  const cancelledRounds = new Set<number>()
   const client = {
     async listCapabilities() {
       return [
@@ -183,31 +203,22 @@ function setup(
       const output = responseFor(orders.length, batch, protocol)
       return {
         replayed: false,
-        invocation: { invocationId: String(orders.length), status: 'succeeded', output },
+        invocation: {
+          invocationId: String(orders.length),
+          status: 'succeeded',
+          cancelRequested: cancelledRounds.has(orders.length),
+          output,
+        },
       }
     },
   }
   const context = stageContext(flow)
-  const platform = {
-    probe: () => probe,
-    extractFrame(
-      _actor: unknown,
-      source: ReturnType<typeof link>,
-      _probe: unknown,
-      plan: { selection: { point: unknown } },
-    ) {
-      captures.push(source.platformVersionId)
-      return {
-        actual: plan.selection.point,
-        versionId: 'av_frame_' + captures.length,
-        output: { sha256: digest, contentType: 'image/jpeg' },
-      }
-    },
-  }
+  const platform = capturePlatform(captures)
   const model = new ReferenceModelService({ forModel: () => client })
   return {
     captures,
     orders,
+    cancelledRounds,
     flow,
     send: (web = false) => runVision({ context, model, platform }, actor, web ? draft : body),
   }
@@ -302,5 +313,21 @@ test('CY-005 即使档案支持原生工具，普通 JSON 回执也不能读取�
       assert.deepEqual([s.orders.length, s.captures.length], [1, 8])
       if (protocol === 'json') assert.doesNotMatch(s.orders[0]!, /preview|final|out\//)
     }
+  }
+})
+
+test('CY-005 取消后到达的成功回执不得继续取帧、续单或交付研究', async (t) => {
+  for (const [round, frames] of [
+    [1, 8],
+    [2, 9],
+    [3, 15],
+  ] as const) {
+    await t.test('第' + round + '轮停止', async () => {
+      const s = setup([call('preview')])
+      s.cancelledRounds.add(round)
+      await assert.rejects(s.send(), { code: 'CY_REFERENCE_MODEL_FAILED' })
+      assert.equal(s.orders.length, round)
+      assert.equal(s.captures.length, frames)
+    })
   }
 })

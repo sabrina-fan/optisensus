@@ -1,3 +1,5 @@
+import { invocationView } from './support/mp-005-simulator-model.mts'
+import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
@@ -196,4 +198,30 @@ test('经统一模型网关生成结构化风格提案并支持追溯、编辑�
   // Initial proposal + two invalid structured outputs + one missing-profile lookup attempt.
   assert.equal(invocationPosts() - postsBefore, 4)
   await editAndActivate(scenario, proposal)
+  const sim = env.modelsSimulator!
+  const original = sim.invocation(scenario.group.namespace, sim.operations[0]!.invocationId)
+  assert.ok(original)
+  const before = await getOverview(ctx, scenario)
+  for (const status of ['cancelled', 'succeeded']) {
+    const key = 'late-' + status
+    sim.overrideNext(202, {
+      contractVersion: SIM005_VERSION,
+      traceId: key,
+      replayed: false,
+      invocation: { ...invocationView(original), invocationId: key, status, cancelRequested: true },
+    })
+    const result = await referenceRequest(
+      ctx,
+      scenario,
+      'POST',
+      `/analyses/${analysis.analysisId}/proposals`,
+      {
+        profileKey: 'style-default',
+        parameters: { tone: 'clean' },
+        idempotencyKey: key,
+      },
+    )
+    assertError(result, 502, 'CY_REFERENCE_MODEL_FAILED')
+    assert.deepEqual((await getOverview(ctx, scenario)).proposals, before.proposals)
+  }
 })

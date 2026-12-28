@@ -71,7 +71,7 @@ function isTerminal(invocation: ModelInvocationView): boolean {
   return status !== 'pending' && status !== 'running'
 }
 
-async function waitTerminal(
+async function waitForSuccess(
   client: Pick<ModelGatewayApi, 'lookupInvocation'>,
   caller: ModelGatewayCaller,
   key: string,
@@ -80,7 +80,7 @@ async function waitTerminal(
 ): Promise<ModelInvocationView> {
   let current = initial
   const deadline = Date.now() + TERMINAL_WAIT_MS
-  while (!isTerminal(current)) {
+  while (!current.cancelRequested && !isTerminal(current)) {
     if (Date.now() >= deadline) {
       throw new ReferenceError('CY_REFERENCE_MODEL_FAILED', '风格提案模型调用超时')
     }
@@ -93,6 +93,10 @@ async function waitTerminal(
       }
     }
   }
+  if (current.cancelRequested) {
+    throw new ReferenceError('CY_REFERENCE_MODEL_FAILED', '模型已收到取消请求，停止取帧和生成提案')
+  }
+  if (current.status !== 'succeeded') throw invocationError(current)
   return current
 }
 
@@ -182,8 +186,7 @@ export class ReferenceModelService {
         },
         trace,
       )
-      const invocation = await waitTerminal(client, caller, key, trace, result.invocation)
-      if (invocation.status !== 'succeeded') throw invocationError(invocation)
+      const invocation = await waitForSuccess(client, caller, key, trace, result.invocation)
       invocationIds.push(invocation.invocationId)
       return invocation.output
     })
@@ -216,8 +219,7 @@ export class ReferenceModelService {
       },
     }
     const submitted = await submitGenerationWithLookup(client, caller, request, traceId)
-    const invocation = await waitTerminal(client, caller, key, traceId, submitted.invocation)
-    if (invocation.status !== 'succeeded') throw invocationError(invocation)
+    const invocation = await waitForSuccess(client, caller, key, traceId, submitted.invocation)
     const content = parseModelProposalOutput(invocation.output, input.analysis.frames.length)
     if (content === undefined) {
       throw new ReferenceError('CY_REFERENCE_MODEL_OUTPUT_INVALID', '模型输出不符合风格提案结构')
