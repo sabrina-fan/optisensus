@@ -1,3 +1,4 @@
+import { staleDuringHold } from './edit-revision-layout-peer.mts'
 import { checkLayout } from './edit-revision-layout.mts'
 import { checkAutomatic } from './edit-revision-auto-frames.mts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
@@ -107,6 +108,8 @@ export async function checkOriginalVision(s: Scenario, env: ApiHttpTestEnvironme
   assert.equal((await generate({ annotationIds: annotationIds.toReversed() })).status, 409)
   assert.equal(s.submits().length, before + 1)
   await checkAutomatic(env, { ...s, profileKey, editId, annotationIds })
+  const retry = await createLayoutFlow(ctx, target, s.snapshot.snapshotId, s.proposalId)
+  await staleDuringHold(env, { ...s, profileKey, editId: retry.editId, annotationIds: [] }, true)
   const next = await createLayoutFlow(ctx, target, s.snapshot.snapshotId, s.proposalId)
   await checkLayout(env, { ...s, profileKey, editId: next.editId, annotationIds: [] })
 }

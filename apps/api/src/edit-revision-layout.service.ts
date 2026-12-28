@@ -1,6 +1,7 @@
+import { EditRevisionDatabaseService } from './edit-revision-database.service.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { isDeepStrictEqual } from 'node:util'
-import { AnimationRenderService } from './animation-render.service.js'
+import { EditRevisionLayoutRenderService } from './edit-revision-layout-render.service.js'
 import { artifactFromRender } from './edit-approval/artifacts.js'
 import { digestOf } from './edit-approval/digest.js'
 import type { EditApprovalFlowRecord } from './edit-approval/types.js'
@@ -40,7 +41,8 @@ function layoutOf({ scope, flow }: Context, slot: string) {
 export class EditRevisionLayoutService {
   private readonly pending = new Map<string, Promise<{ renderId: string; outputVersionId: string }>>()
   constructor(
-    @Inject(AnimationRenderService) private readonly renderer: AnimationRenderService,
+    @Inject(EditRevisionDatabaseService) private readonly database: EditRevisionDatabaseService,
+    @Inject(EditRevisionLayoutRenderService) private readonly renderer: EditRevisionLayoutRenderService,
     @Inject(EditRevisionResourcesService) private readonly resources: EditRevisionResourcesService,
     @Inject(EditRevisionAnnotationsService) private readonly annotations: EditRevisionAnnotationsService,
     @Inject(EditRevisionCaptureService) private readonly capture: EditRevisionCaptureService,
@@ -66,22 +68,6 @@ export class EditRevisionLayoutService {
     const allowed = await this.resources.resolveImageAsset(scope, asset)
     if (allowed.sha256 !== asset.sha256) stale()
   }
-  private async render(ctx: Context, layout: ReturnType<typeof layoutOf>) {
-    const { scope, flow } = ctx
-    const store = await this.resources.animations.store()
-    const records = await store.listRenders(editApprovalScopeOf(scope), flow.animationSnapshotId)
-    const saved = records.find(
-      (r) =>
-        r.mode === 'preview' &&
-        r.createdByUserId === scope.userId &&
-        isDeepStrictEqual(r.manifest.layout, layout),
-    )
-    const record =
-      saved ??
-      (await this.renderer.render(scope, flow.animationSnapshotId, 'preview', layout).catch(stale)).record
-    await this.check(ctx)
-    return { renderId: record.id, outputVersionId: record.outputVersionId }
-  }
   async image(ctx: Context, slot: string, renderId: string, mode: 'prepare' | 'existing') {
     const { scope, flow } = ctx
     const layout = layoutOf(ctx, slot)
@@ -106,7 +92,11 @@ export class EditRevisionLayoutService {
       approvalId: null,
       approvedByUserId: null,
     })
-    const { images } = await this.capture.auto({ ...ctx, layout: mode }, artifact, () => this.check(ctx))
+    const take = () => this.capture.auto({ ...ctx, layout: mode }, artifact, () => this.check(ctx))
+    const { images } =
+      mode === 'existing'
+        ? await take()
+        : await (await this.database.store()).withLayoutLock(layout.screenshotDigest, take)
     await this.check(ctx)
     return images[0] ?? stale()
   }
@@ -118,7 +108,8 @@ export class EditRevisionLayoutService {
       await this.check(ctx)
       const key = layout.screenshotDigest
       const pending =
-        this.pending.get(key) ?? this.render(ctx, layout).finally(() => this.pending.delete(key))
+        this.pending.get(key) ??
+        this.renderer.prepare(ctx, layout, () => this.check(ctx)).finally(() => this.pending.delete(key))
       this.pending.set(key, pending)
       return pending
     }

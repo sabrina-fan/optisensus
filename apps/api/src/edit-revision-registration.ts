@@ -1,3 +1,4 @@
+import { EditRevisionLayoutRenderService } from './edit-revision-layout-render.service.js'
 import { EditRevisionCaptureService } from './edit-revision-capture.service.js'
 import { EditRevisionLayoutService } from './edit-revision-layout.service.js'
 import { EditRevisionVisionService } from './edit-revision-vision.service.js'
@@ -21,6 +22,7 @@ export const EDIT_REVISION_PROVIDERS = [
   EditRevisionPatchesService,
   EditRevisionCaptureService,
   EditRevisionLayoutService,
+  EditRevisionLayoutRenderService,
   EditRevisionVisionService,
   EditRevisionHttpService,
 ]

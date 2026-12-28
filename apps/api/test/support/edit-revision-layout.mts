@@ -1,3 +1,4 @@
+import { checkPair, staleDuringHold } from './edit-revision-layout-peer.mts'
 import { createHash } from 'node:crypto'
 import { revokeEntitlement } from './permissions-http-flow.mts'
 import assert from 'node:assert/strict'
@@ -55,6 +56,7 @@ async function setup(env: ApiHttpTestEnvironment, s: Parameters<typeof usage>[0]
 }
 export async function checkLayout(env: ApiHttpTestEnvironment, s: Parameters<typeof usage>[0]) {
   const { ctx, target, editId } = s
+  await checkPair(env, s)
   const { layoutPreview, outputVersionId, after, points, prepare } = await setup(env, s)
   const sim = env.modelsSimulator!
   const calls = () => sim.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/invocations'))
@@ -91,7 +93,8 @@ export async function checkLayout(env: ApiHttpTestEnvironment, s: Parameters<typ
   assert.equal(calls().length, n + 1)
   assert.deepEqual(points, [500])
 
-  await invalidate(s, prepare)
+  await staleDuringHold(env, s)
+  assert.equal((await prepare()).status, 409)
   assert.equal((await patch({}, { idempotencyKey: 'changed', expectedFlowVersion: 2 })).status, 409)
   assert.deepEqual((await usage(s)).counts, paid.counts)
   const holds = env.platform.holdEvents.length
@@ -108,15 +111,6 @@ export async function checkLayout(env: ApiHttpTestEnvironment, s: Parameters<typ
   assert.equal((await patch()).status, 403)
   assert.equal(calls().length, n + 1)
   assert.deepEqual(points, [500])
-}
-
-async function invalidate(
-  { ctx, target, editId }: Parameters<typeof usage>[0],
-  prepare: Awaited<ReturnType<typeof setup>>['prepare'],
-) {
-  const changed = await revReq(ctx, target, editId, '/rechoose', { method: 'POST', body: { version: 1 } })
-  assert.equal(changed.status, 200)
-  assert.equal((await prepare()).status, 409)
 }
 
 function checkAttachment(body: unknown, layoutPreview: Awaited<ReturnType<typeof setup>>['layoutPreview']) {
