@@ -40,6 +40,31 @@ async function checkReceipt(
   assert.deepEqual(repeated.registered, receipt.registered)
 }
 
+async function usageCounts(harness: ModelHarness, target: ScriptVideoTarget) {
+  const response = await harness.request(
+    '/v1/workbench/workspaces/' + target.group.workspaceId + '/workbenches/ic/usage/summary',
+    { cookie: target.group.account.cookie },
+  )
+  return bodyOf<{ counts: { reservations: number; ledgerEntries: number } }>(response, 200).counts
+}
+
+function videoSubmitBodies(harness: ModelHarness) {
+  return modelRequests(harness.simulator, 'media.generate').map(modelSubmitBody)
+}
+
+const paramsInput = {
+  requestKey: 'video-params',
+  name: '合成横屏',
+  scriptsText: '横屏 12 秒\n旁白：出发。',
+  settings: {
+    autoGenerate: true,
+    videoProfileKey: 'seedance-video-async',
+    videoQuality: '480p',
+    videoGenerateAudio: false,
+    shootingRequirements: '跟拍',
+  },
+}
+
 // 定制构建 script-video/page-0c0ac75aa0d49120.js 的视频节点与 MP-005 GenerationInput。
 test('IC-017 提交所选视频档位，重复提交和重开沿用原单', async (t) => {
   const harness = await startModelHarness()
@@ -49,42 +74,22 @@ test('IC-017 提交所选视频档位，重复提交和重开沿用原单', asyn
   videoPrice(harness.simulator, 'seedance-video-async', true)
   await fundVideo(harness.base, target.group, 'vendor-l-seedance-async-v1')
   seedLProfiles(harness.simulator, target.group.namespace)
-  const input = {
-    requestKey: 'video-params',
-    name: '合成横屏',
-    scriptsText: '横屏 12 秒\n旁白：出发。',
-    settings: {
-      autoGenerate: true,
-      videoProfileKey: 'seedance-video-async',
-      videoQuality: '480p',
-      videoGenerateAudio: false,
-      shootingRequirements: '跟拍',
-    },
-  }
-  const post = () => scriptVideoRequest(ctx, target, 'POST', '', input)
-  const counts = async () => {
-    const response = await harness.request(
-      '/v1/workbench/workspaces/' + target.group.workspaceId + '/workbenches/ic/usage/summary',
-      { cookie: target.group.account.cookie },
-    )
-    return bodyOf<{ counts: { reservations: number; ledgerEntries: number } }>(response, 200).counts
-  }
-  const before = await counts()
+  const post = () => scriptVideoRequest(ctx, target, 'POST', '', paramsInput)
+  const before = await usageCounts(harness, target)
   const pending = bodyOf<ScriptDetail>(await post(), 201)
   assert.equal(taskOf(pending, 'video', '01').status, 'pending')
   assert.equal(modelRequests(harness.simulator).length, 0)
-  assert.deepEqual(await counts(), before)
+  assert.deepEqual(await usageCounts(harness, target), before)
   const first = await confirmVideos(ctx, target, pending)
   const task = taskOf(first, 'video', '01')
-  const requests = () => modelRequests(harness.simulator, 'media.generate').map(modelSubmitBody)
   assert.equal(first.version.settings.videoQuality, '480p')
   const metadata = first.preview.nodes.find((node) => node.role === 'video')?.metadata
   assert.equal(metadata?.vquality, '480p')
   assert.equal(metadata?.size, '864x496')
   assert.equal(metadata?.seconds, '12')
   assert.equal(metadata?.generateAudio, false)
-  assert.equal(requests().length, 1)
-  const sent = requests()[0]!
+  assert.equal(videoSubmitBodies(harness).length, 1)
+  const sent = videoSubmitBodies(harness)[0]!
   assert.equal(sent.profileKey, 'seedance-video-async')
   assert.deepEqual(sent.parameters, {
     prompt:
@@ -101,7 +106,7 @@ test('IC-017 提交所选视频档位，重复提交和重开沿用原单', asyn
   )
   assert.equal(task.status, 'succeeded')
   await checkReceipt(harness, target, task)
-  const billed = await counts()
+  const billed = await usageCounts(harness, target)
   assert.equal(billed.reservations, before.reservations + 1)
   assert.ok(billed.ledgerEntries > before.ledgerEntries)
   const replay = bodyOf<ScriptDetail>(await post(), 200)
@@ -111,11 +116,11 @@ test('IC-017 提交所选视频档位，重复提交和重开沿用原单', asyn
     200,
   )
   assert.deepEqual(reopened.tasks, first.tasks)
-  assert.deepEqual(await counts(), billed)
+  assert.deepEqual(await usageCounts(harness, target), billed)
   assert.equal(reopened.version.settings.videoQuality, '480p')
   assert.equal(reopened.version.settings.videoGenerateAudio, false)
   assert.equal(harness.simulator.operations.filter((op) => op.kind === 'submit').length, 1)
-  assert.equal(requests().length, 1)
+  assert.equal(videoSubmitBodies(harness).length, 1)
 })
 
 test('IC-017 旧档案 resolutions 为空时保留默认清晰度预览，提交不带档位', async (t) => {
