@@ -1,5 +1,5 @@
-import { resolveRuntimeUrl, type ConnectedBusinessClient } from '@optisensus/database'
-import { connectAccessStore, type AccessStore, type WorkspaceTransaction } from './access-store.js'
+import type { ConnectedBusinessClient } from '@optisensus/database'
+import type { AccessStore, WorkspaceTransaction } from './access-store.js'
 import { forOpening } from './access-records.js'
 import { TaskError } from './task-policy.js'
 import { setBudgetAccount, type SetBudgetAccountInput } from './usage-store.js'
@@ -21,25 +21,14 @@ async function requireTarget(tx: WorkspaceTransaction, input: SetBudgetAccountIn
   if (role !== 'admin' && role !== 'member') deny()
 }
 
-export function budgetAccountWriter(assets: ConnectedBusinessClient, assetsUrl: string) {
-  const {
-    OPTISENSUS_IDENTITY_DATABASE_URL: identity,
-    OPTISENSUS_PROJECT_DATABASE_URL: project,
-    OPTISENSUS_ASSETS_DATABASE_URL: runtimeAssets,
-  } = process.env
-  let pending: Promise<AccessStore> | undefined
-  async function write(input: SetBudgetAccountInput) {
-    // 独立账本调用只传入资产连接。业务服务必须具有完整的身份配置。
-    if (!runtimeAssets && !identity && !project) return setBudgetAccount(assets, input)
-    if (resolveRuntimeUrl('assets', runtimeAssets) !== assetsUrl) deny()
-    pending ??= connectAccessStore(
-      resolveRuntimeUrl('identity', identity),
-      resolveRuntimeUrl('project', project),
-    ).catch((error) => {
-      pending = undefined
-      throw error
-    })
-    const access = await pending
+export function budgetAccountWriter(
+  assets: ConnectedBusinessClient,
+  openAccess?: () => Promise<AccessStore>,
+) {
+  return async (input: SetBudgetAccountInput) => {
+    // 独立账本可直接调用，HTTP 服务由 TaskDatabaseService 注入同一权限仓储。
+    if (!openAccess) return setBudgetAccount(assets, input)
+    const access = await openAccess()
     // 与开通、撤权共用空间锁，持有至预算事务提交。不同角色连接不跨表授权。
     const result = await access.runWorkspaceTransaction(input.workspaceId, async (tx) => {
       await requireTarget(tx, input)
@@ -52,5 +41,4 @@ export function budgetAccountWriter(assets: ConnectedBusinessClient, assetsUrl: 
     })
     return result.locked ? result.value : deny()
   }
-  return { write, disconnect: async () => (await pending)?.disconnect() }
 }

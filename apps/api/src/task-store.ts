@@ -1,3 +1,4 @@
+import type { AccessStore } from './access-store.js'
 import { budgetAccountWriter } from './usage-target.js'
 import { reservationCny } from './budget-cny.js'
 import { deriveWrite, sameDerivation, type CanvasDeriveInput } from './task-store-derive-input.js'
@@ -360,10 +361,12 @@ async function createOrGetTask(
   }
 }
 
-function connectTaskStore(client: ConnectedBusinessClient, assetsUrl: string): TaskStore {
+type OpenAccess = () => Promise<AccessStore>
+
+function connectTaskStore(client: ConnectedBusinessClient, openAccess?: OpenAccess): TaskStore {
   const ops = txOps(client)
   const worker = taskWorkerStoreOperations(client)
-  const accounts = budgetAccountWriter(client, assetsUrl)
+  const writeBudget = budgetAccountWriter(client, openAccess)
   return {
     createCanvasDerive: async (input) => createOrGetTask(client, deriveWrite(input)),
     createOrGet: (input) => createOrGetTask(client, input),
@@ -386,7 +389,7 @@ function connectTaskStore(client: ConnectedBusinessClient, assetsUrl: string): T
     listScopedReservations: (taskId, scope) => listReservationsInScope(client, taskId, scope),
     ...taskCallBudgetMethods(client),
     settleTaskBudget: (taskId, input) => settleBudgetTransaction(client, taskId, input),
-    setBudgetAccount: accounts.write,
+    setBudgetAccount: writeBudget,
     createPricingRule: (input) => createPricingRule(client, input),
     findPricingRule: (scope, taskKind, operation, model) =>
       findActivePricingRule(client, scope, taskKind, operation, model),
@@ -395,12 +398,12 @@ function connectTaskStore(client: ConnectedBusinessClient, assetsUrl: string): T
     ...jmBudgetMethods(client),
     ...worker,
     disconnect: async () => {
-      await Promise.all([client.$disconnect(), accounts.disconnect()]).catch(() => undefined)
+      await client.$disconnect().catch(() => undefined)
     },
   }
 }
 
-export async function connectTaskDatabase(assetsUrl: string): Promise<TaskStore> {
+export async function connectTaskDatabase(assetsUrl: string, openAccess?: OpenAccess): Promise<TaskStore> {
   const client = await connectGeneratedClient('business', assetsUrl)
-  return connectTaskStore(client, assetsUrl)
+  return connectTaskStore(client, openAccess)
 }

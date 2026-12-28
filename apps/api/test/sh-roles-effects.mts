@@ -257,7 +257,12 @@ export async function roleEffects(t: TestContext) {
   t.after(() => env.db.$disconnect())
   const ic = await ready(env, 'ic')
   const cy = await ready(env, 'cy')
+  // 先为可写成员开户，再验证降级后即使有预算也不能提交。
+  const opening = env.openings.find((e) => e.workbench === 'jm')
+  assert.ok(opening)
+  await env.assign(opening, 'member')
   const jm = await ready(env, 'jm')
+  await env.assign(opening, 'viewer')
   await denyWrites(env, jm)
   await blocked(env, cy, async () => {
     await env.actor(cy.root + selection, 403, defaults, 'PUT')
