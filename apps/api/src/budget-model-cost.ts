@@ -33,6 +33,8 @@ async function confirmedBasis(
     cost.subjectKind !== detail.subjectKind
   )
     return 'usage_reference_mismatch'
+  const version = fee.metadata?.modelPriceVersion
+  if (version !== undefined && version !== cost.priceVersion) return 'model_price_mismatch'
   if (cost.state !== 'confirmed' || !cost.chargedCny) return 'model_cost_unconfirmed'
   if (fee.multiplierNumerator !== fee.multiplierDenominator) return 'model_cost_multiplier_conflict'
   const measured = legacyMicros(cost.chargedCny, undefined)

@@ -137,6 +137,8 @@ const fingerprintInputs = [
   'contracts/mp-cost/openapi.json',
   'contracts/mp-cny/openapi.json',
   'apps/api/src/model-cost.ts',
+  'apps/api/src/model-price-binding.ts',
+  'apps/api/src/budget-reservation-refs.ts',
   'apps/api/src/model-gateway-budget.ts',
   'apps/api/src/budget-model-cost.ts',
   'apps/api/src/budgeted-call.service.ts',

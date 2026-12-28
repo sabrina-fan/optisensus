@@ -170,11 +170,11 @@ export class ModelGatewayService {
     if (parsed === undefined) invalidInput()
     const client = this.modelClient()
     const trace = modelTrace()
-    const { handle, replay } = await prepareBudgetedStream(this.budgeted, client, call, parsed, trace)
+    const { handle, replay, priced } = await prepareBudgetedStream(this.budgeted, client, call, parsed, trace)
     if (replay) return replay
     let stream: ModelInvocationStream
     try {
-      stream = await client.openStream(call.caller, parsed, trace, signal)
+      stream = await client.openStream(call.caller, priced, trace, signal)
     } catch (error) {
       try {
         await this.budgeted.handleError(handle, error)

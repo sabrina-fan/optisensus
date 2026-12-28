@@ -313,7 +313,12 @@ export async function bindModelReceipt(
 export type ModelBinding = {
   userId: string
   attemptId: string
-  proof: { modelRequestDigest: string; modelInputDigest: string; modelProfileKey: string }
+  proof: {
+    modelRequestDigest: string
+    modelInputDigest: string
+    modelProfileKey: string
+    modelPriceVersion?: string
+  }
 }
 
 // 中台按命名空间和原键去重，业务 taskId 还包含用户、项目和用途。
@@ -341,6 +346,8 @@ export async function bindModelRequest(
     throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '模型请求预留已失效')
   }
   if (rows.every((row) => row.metadata?.modelRequestDigest === input.proof.modelRequestDigest)) {
+    if (rows.some((row) => row.metadata?.modelPriceVersion !== input.proof.modelPriceVersion))
+      throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '同一订单不能更换价目版本')
     await updateCallAttempts(tx, rows, input.attemptId, 'submit')
     return true
   }
