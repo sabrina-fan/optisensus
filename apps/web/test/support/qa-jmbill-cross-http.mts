@@ -169,6 +169,7 @@ export async function setup(stack: LocalStack, label: string) {
     await request(
       '/usage/pricing-rules',
       {
+        entitlementId,
         taskKind: 'jm_video_' + resolution,
         operation: profile.purpose,
         model,

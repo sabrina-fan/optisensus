@@ -5,13 +5,7 @@ import { after, before, test, type TestContext } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
-import {
-  acceptInvitation,
-  createActiveAccount,
-  inviteMember,
-  openingIdFor,
-  type PermissionContext,
-} from './support/permissions-http-flow.mts'
+import * as permissions from './support/permissions-http-flow.mts'
 import { publishPaceLanguage } from './support/jm-005-http-pace-scenarios.mts'
 import { taskOf } from './support/jm-http-flow.mts'
 import {
@@ -52,7 +46,7 @@ after(async () => {
   await proxy[Symbol.asyncDispose]()
   await env?.stop()
 })
-function context(): PermissionContext {
+function context(): permissions.PermissionContext {
   return {
     client: createApiClient(env.base),
     authUrl: env.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
@@ -74,7 +68,7 @@ function usage(base: Base, suffix: string, method = 'GET', body?: unknown) {
   )
 }
 function budgetTarget({ group }: Base) {
-  return { entitlementId: openingIdFor(group.namespace), userId: group.account.userId }
+  return { entitlementId: permissions.openingIdFor(group.namespace), userId: group.account.userId }
 }
 async function budget(base: Base, operation = 'speech.analyze') {
   const model = operation === 'speech.analyze' ? 'synthetic-speech-analysis-v1' : 'synthetic-speech-v1'
@@ -83,6 +77,7 @@ async function budget(base: Base, operation = 'speech.analyze') {
   const put = await usage(base, 'budgets', 'PUT', { ...target, model, unit, limitAmount: 10000 })
   assert.equal(put.status, 200, put.text)
   const rule = await usage(base, 'pricing-rules', 'POST', {
+    entitlementId: target.entitlementId,
     taskKind: 'speech',
     operation,
     model,
@@ -170,8 +165,13 @@ test('JM-005 旧模型已预留且受理丢号，发布新版后仍只查回原�
 })
 
 test('JM-013 转写已收费，分析丢回执后撤权重启，两单分别结算且不重发', async (t) => {
-  const { base, sim } = await reviewFixture(t, 'jm-spjm')
   const start = calls.length
+  const { base, sim } = await reviewFixture(t, 'jm-spjm')
+  const initial = await summary(base)
+  assert.equal(initial.counts.reservations, 0)
+  assert.equal(initial.totals.settledAmount, 0)
+  const submissions = calls.slice(start).filter((call) => /^POST \/v1\/(speech|models)\//u.test(call))
+  assert.deepEqual(submissions, [])
   intercept.drop = analysis
   const first = reviewedOf(await reviewSegment(base, 0)).review
   assert.ok(first.transcriptionId)
@@ -286,15 +286,15 @@ test('JM-013 转写受理后进程退出，尚未签发的分析只补一次', a
 test('JM-013 同项目成员不能接管原单，撤权找回转写后等分析授权恢复', async (t) => {
   const { base, sim } = await reviewFixture(t, 'jm-tx-owner')
   const email = 'jm-spjm-member@example.test'
-  const account = await createActiveAccount(base.ctx, email, '复核协作者')
-  const invite = await inviteMember(
+  const account = await permissions.createActiveAccount(base.ctx, email, '复核协作者')
+  const invite = await permissions.inviteMember(
     base.ctx,
     base.group.account.cookie,
     base.group.workspaceId,
     email,
     'member',
   )
-  await acceptInvitation(base.ctx, account.cookie, invite)
+  await permissions.acceptInvitation(base.ctx, account.cookie, invite)
   const member = { ...base, group: { ...base.group, account } }
   const start = calls.length
   intercept.drop = transcription
