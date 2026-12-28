@@ -4,7 +4,7 @@
 
 **Blocked by:** ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006
 
-**签收前置**　IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY
+**签收前置**　IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX
 
 **Status:** ready-for-human
 
@@ -13,6 +13,8 @@
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
 ## 验收标准
+
+- [ ] 复核 [SH-ROLES](SH-ROLES.md) 迁移、工作台独立授权和最后一名平台管理员保护。确认前端整改后 [QA-UX](QA-UX.md) 已按四角色完成实页复验，原版有效功能、项目工具归位和未决差异均有记录。
 
 - [ ] 核对[三方对照表](../../../docs/baseline/three-way-parity.md)覆盖 IC 17、CY 16、JM 16 项及各自必交动作。锁定原版证据、[原型确认稿](../../../docs/prototypes/README.md)的版本、HTML 入口和确认记录和双仓提交。逐项检查功能、视觉两列及批准记录，核对 CY-017～020 仍隐藏。原型缺页不得缩减功能范围，任一必交项待核、缺失或差异未经批准均阻断。SH、PL、MP 按各自工单另验。
 

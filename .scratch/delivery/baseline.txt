@@ -168,3 +168,7 @@ QA-PARITY
 MP-CNY
 MP-COST
 JM-CNY
+# 全角色产品审查范围决定见 issues/QA-UX.md
+QA-UX
+# 四角色授权范围决定见 issues/SH-ROLES.md
+SH-ROLES

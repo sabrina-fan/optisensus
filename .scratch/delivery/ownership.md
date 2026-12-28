@@ -32,6 +32,8 @@
 |---|---|---|---|---|
 | ENG-RIGHTS | [ENG-RIGHTS](issues/ENG-RIGHTS.md) | 【平台新增】核对内部许可与授权范围 | 无 | 无 |
 | QA-PARITY | [QA-PARITY](issues/QA-PARITY.md) | 【三个工作台】49 项后端行为一致性与差异关闭 | 无 | MP-DEPTH、MP-VAD、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED、ENG-COS |
+| QA-UX | [QA-UX](issues/QA-UX.md) | 全角色页面、原版操作体验与创作闭环审查 | 无 | SH-ROLES |
+| SH-ROLES | [SH-ROLES](issues/SH-ROLES.md) | 四角色权限与工作台独立授权 | BASE-003 | 无 |
 | PL-004 | [PL-004](issues/PL-004.md) | 【平台新增】扩展注册与版本兼容 · 按权限发现兼容扩展 | BASE-004 | 无 |
 | SH-001 | [SH-001](issues/SH-001.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】创作项目 · 独立创建与恢复项目 | BASE-004 | 无 |
 | UI-001 | [UI-001](issues/UI-001.md) | 【平台新增】跨工作台 UI 基础、主题与视觉回归 | BASE-004 | 无 |
@@ -132,4 +134,4 @@
 | QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME@核心 | 无 |
 | QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC | QA-JM |
 | UI-006 | [UI-006](issues/UI-006.md) | 【即梦自动生成工作台】任务侧栏与口播制作 | UI-002、JM-001、JM-011 | 无 |
-| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX |
