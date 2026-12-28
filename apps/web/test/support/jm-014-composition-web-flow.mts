@@ -9,7 +9,12 @@ import { taskItem } from './jm-013-segment-review-web-flow.mts'
 import type { NarrationWebServices } from './jm-001-narration-web-services.mts'
 import type { JmFinalCompositionsState } from '../../lib/jm-final-types.ts'
 
-export const JM014_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/JM-014')
+export const JM014_SCREENSHOT_DIR = resolve(
+  root,
+  process.env.JM014_PRIVATE_EVIDENCE === '1'
+    ? '.cache/jm-watermark/legacy'
+    : '.scratch/delivery/evidence/JM-014',
+)
 
 export async function jm014Screenshot(page: Page, name: string): Promise<void> {
   await mkdir(JM014_SCREENSHOT_DIR, { recursive: true })
@@ -61,11 +66,11 @@ async function ownerRequest(
 
 export async function createCompositionTask(
   services: NarrationWebServices,
-  options: { name: string; segments: string[] },
+  options: { name: string; segments: string[]; kind?: 'narration' | 'tour' },
 ): Promise<string> {
   const created = await ownerRequest(services, 'POST', tasksBase(services), {
     name: options.name,
-    kind: 'narration',
+    kind: options.kind ?? 'narration',
     script: options.segments.join('\n'),
     scene: 'JM-014 成片合成场景',
     speed: 1,

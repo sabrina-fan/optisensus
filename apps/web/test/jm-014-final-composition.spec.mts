@@ -171,3 +171,62 @@ test('JM-014 只读成员可查看成片并预览下载，但不能确认许可�
     resetSegmentReviewScenario(services)
   }
 })
+
+for (const kind of ['narration', 'tour'] as const)
+  test(
+    'JM-WATERMARK ' + kind + ' 素材使用确认可原样合成，重开预览下载不声明官方权益',
+    async ({ page }, info) => {
+      const { markedClip, assertMark } = await import('../../api/test/support/jm-watermark-clip.mts')
+      const { clickCompose, readFinalState } = await import('./support/jm-014-composition-web-flow.mts')
+      const blocked: string[] = []
+      await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+      const traffic = recordNarrationTraffic(page)
+      await loginNarration(page, services)
+      const taskId = await createCompositionTask(services, {
+        kind,
+        name: '保留渠道标识' + kind,
+        segments: [LINE],
+      })
+      await uploadClipViaApi(services, taskId, 0, kind === 'tour' ? markedClip() : clips.red4, '样片.mp4')
+      setSegmentReviewScenario(services, LINE)
+      try {
+        await reviewClipViaApi(services, taskId, 0)
+        await openNarrationPage(page, services, true)
+        await openCompositionTask(page, services, taskId)
+        const original = page.getByTestId('final-preserve-confirm')
+        const official = page.getByTestId('final-license-confirm')
+        await expect(official).not.toBeChecked()
+        await expect(page.getByTestId('final-compose-button')).toBeDisabled()
+        await page.getByTestId('final-compose-box').screenshot({ path: info.outputPath('options.png') })
+        await expect(original).toBeEnabled()
+        await expect(original).not.toBeChecked()
+        await original.check()
+        await expect(official).not.toBeChecked()
+        const response = await clickCompose(page, taskId)
+        expect(response.status()).toBe(201)
+        expect(response.request().postDataJSON()).toMatchObject({
+          licenseAuthorized: false,
+          materialAuthorized: true,
+          watermarkMode: 'preserve',
+          watermarkErase: false,
+        })
+        const composition = (await readFinalState(services, taskId)).compositions[0]!
+        expect(composition.license.officialWatermarkFree).toBe(false)
+        await openNarrationPage(page, services, true)
+        await openCompositionTask(page, services, taskId)
+        await expect(original).not.toBeChecked()
+        await expect(official).not.toBeChecked()
+        await expect(page.getByTestId('final-license-info')).toContainText('保留原片标识')
+        await page.getByTestId('final-composition-panel').screenshot({ path: info.outputPath('result.png') })
+        const downloaded = await assertPreviewAndBrowserDownload(
+          { page, taskId, services, traffic, blocked, clips },
+          composition,
+          { durationSeconds: 4, colors: [{ atSeconds: 2, color: 'red' }] },
+        )
+        if (kind === 'tour') assertMark(downloaded)
+        expect(blocked).toEqual([])
+      } finally {
+        resetSegmentReviewScenario(services)
+      }
+    },
+  )

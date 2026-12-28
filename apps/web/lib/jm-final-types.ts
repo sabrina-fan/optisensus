@@ -60,6 +60,8 @@ export type JmFinalCompositionView = {
   }
   license: {
     provider: string
+    watermarkMode?: 'preserve'
+    materialAuthorized?: true
     officialWatermarkFree: boolean
     watermarkErase: boolean
     confirmedAt: string
@@ -81,6 +83,7 @@ export type JmFinalCompositionPolicy = {
   billing: { submitsToJimeng: boolean; consumesCredits: boolean; note: string }
   license: {
     provider: string
+    preserveOriginalAllowed?: boolean
     officialWatermarkFreeRequired: boolean
     watermarkEraseDefault: boolean
     watermarkEraseEnabled: boolean
@@ -123,6 +126,8 @@ export type JmFinalComposeResult = {
 
 export type JmFinalComposeInput = {
   expectedVersion: number
-  licenseAuthorized: true
   watermarkErase: false
-}
+} & (
+  | { licenseAuthorized: true }
+  | { licenseAuthorized: false; watermarkMode: 'preserve'; materialAuthorized: true }
+)

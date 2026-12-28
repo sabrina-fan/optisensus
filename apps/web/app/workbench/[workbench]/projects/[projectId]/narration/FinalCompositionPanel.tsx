@@ -67,7 +67,7 @@ function fallbackPolicy(): JmFinalCompositionPolicy {
       officialWatermarkFreeRequired: true,
       watermarkEraseDefault: false,
       watermarkEraseEnabled: false,
-      note: '需确认即梦官方无水印授权；默认不启用 delogo 擦除。',
+      note: '保留原片标识，不擦除水印。授权选项以当前任务为准。',
     },
     limitations: FALLBACK_LIMITATIONS,
   }
@@ -195,8 +195,8 @@ type ComposeBoxProps = {
   canWrite: boolean
   working: boolean
   action: string | null
-  licenseConfirmed: boolean
-  onLicenseChange: (value: boolean) => void
+  authorization: FinalCompositionState['authorization']
+  onLicenseChange: (value: FinalCompositionState['authorization']) => void
   onCompose: () => void
 }
 
@@ -205,22 +205,34 @@ function ComposeBox(props: ComposeBoxProps) {
   const disabled = !props.canWrite || props.working || !data.ready
   return (
     <div className={styles.composeBox} data-testid="final-compose-box">
+      {data.policy.license.preserveOriginalAllowed && (
+        <label className={styles.licenseRow}>
+          <input
+            type="checkbox"
+            data-testid="final-preserve-confirm"
+            checked={props.authorization === 'preserve'}
+            disabled={disabled}
+            onChange={(e) => props.onLicenseChange(e.target.checked ? 'preserve' : null)}
+          />
+          <span>我有权使用当前素材，按原样合成并保留原片标识（包括可能存在的 AI 水印）。</span>
+        </label>
+      )}
       <label className={styles.licenseRow}>
         <input
           type="checkbox"
           data-testid="final-license-confirm"
-          checked={props.licenseConfirmed}
+          checked={props.authorization === 'official'}
           disabled={disabled}
-          onChange={(event) => props.onLicenseChange(event.target.checked)}
+          onChange={(event) => props.onLicenseChange(event.target.checked ? 'official' : null)}
         />
-        <span>我确认已获得即梦官方无水印授权，且本次合成不启用 delogo 擦除（不提交即梦、不消耗积分）。</span>
+        <span>我有权使用当前素材，且已获得即梦官方无水印授权。</span>
       </label>
       <div className={styles.actionRow}>
         <button
           className={styles.primaryButton}
           type="button"
           data-testid="final-compose-button"
-          disabled={!props.canWrite || !props.licenseConfirmed || !data.ready || props.working}
+          disabled={!props.canWrite || !props.authorization || !data.ready || props.working}
           onClick={props.onCompose}
         >
           {props.action === 'compose' ? '正在合成成片…' : '合成并保存当前成片'}
@@ -228,8 +240,8 @@ function ComposeBox(props: ComposeBoxProps) {
         <span className={styles.metaText}>
           {!data.ready
             ? '需全部片段通过复核或人工确认后才能合成。'
-            : !props.licenseConfirmed
-              ? '请先勾选官方无水印许可确认。'
+            : !props.authorization
+              ? '请按实际情况选择一项授权声明。'
               : '按当前分段顺序合成，并写入项目资产与归档。'}
         </span>
       </div>
@@ -254,13 +266,13 @@ function PanelData({ data, panel, final, working }: PanelDataProps) {
         canWrite={panel.canWrite}
         working={working}
         action={final.action}
-        licenseConfirmed={final.licenseConfirmed}
-        onLicenseChange={final.setLicenseConfirmed}
+        authorization={final.authorization}
+        onLicenseChange={final.setAuthorization}
         onCompose={final.compose}
       />
       {data.compositions.length === 0 ? (
         <p className={styles.noticeBox} data-testid="final-composition-empty">
-          还没有成片。待全部片段通过复核或人工确认后，确认官方无水印许可并合成第一版成片。
+          还没有成片。待全部片段通过复核或人工确认后，确认素材使用授权并合成第一版成片。
         </p>
       ) : (
         <div className={styles.compositionList} data-testid="final-composition-list">
@@ -332,7 +344,7 @@ export function FinalCompositionPanel(props: FinalCompositionPanelProps) {
         <PanelBody panel={props} final={final} working={working} />
       ) : (
         <p className={styles.metaText} data-testid="final-composition-needs-task">
-          请先保存或选择口播任务，再合成和查看成片。
+          请先保存或选择任务，再合成和查看成片。
         </p>
       )}
     </div>

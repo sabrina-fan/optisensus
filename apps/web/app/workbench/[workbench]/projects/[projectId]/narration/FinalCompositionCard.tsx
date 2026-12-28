@@ -113,8 +113,9 @@ function AssetArchiveLines({ composition }: { composition: JmFinalCompositionVie
         归档：{archive.archiveKey} · {archive.archiveDate} · 状态 {archive.status}
       </p>
       <p className={styles.detailLine} data-testid="final-license-info">
-        许可：{license.provider} · 官方无水印{license.officialWatermarkFree ? '已确认' : '未确认'} · delogo
-        擦除{license.watermarkErase ? '已启用' : '未启用'}
+        许可：{license.watermarkMode === 'preserve' ? '已确认素材使用授权 · 保留原片标识' : license.provider}{' '}
+        · 官方无水印{license.officialWatermarkFree ? '已确认' : '未确认'} · delogo 擦除
+        {license.watermarkErase ? '已启用' : '未启用'}
       </p>
     </>
   )
