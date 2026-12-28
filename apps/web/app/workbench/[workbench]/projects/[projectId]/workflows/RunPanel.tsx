@@ -6,12 +6,26 @@ import styles from './workflows.module.css'
 import { StepCard } from './StepCard.tsx'
 import { progressItems, runStatusLabel, timeText } from './workflow-format.ts'
 
+function recoveryHint(steps: WorkflowStep[]) {
+  const codes = new Set(
+    steps
+      .filter((step) => step.status === 'failed')
+      .map(({ error }) => (error && typeof error === 'object' && 'code' in error ? error.code : null)),
+  )
+  if (codes.has('BUDGET_ACCOUNT_MISSING'))
+    return '请先由工作台管理员为运行人配置预算账户并核对任务定价，再点击「仅恢复未完成步骤」。'
+  if (codes.has('PRICING_RULE_MISSING')) return '请先由工作台管理员配置任务定价，再点击「仅恢复未完成步骤」。'
+  if (codes.has('BUDGET_EXCEEDED'))
+    return '请由工作台管理员核对可用额度。预算充足后，点击「仅恢复未完成步骤」。'
+  return '已完成步骤保持结果不动；点击「仅恢复未完成步骤」只重试失败步骤及其未完成下游。'
+}
+
 function RunBanners({ run }: { run: WorkflowRun }) {
   if (run.status === 'failed') {
     return (
       <div className={styles.failureBanner} data-testid="workflow-failure-banner" role="status">
         <strong>运行已失败</strong>
-        <span>已完成步骤保持结果不动；点击「仅恢复未完成步骤」只重试失败步骤及其未完成下游。</span>
+        <span>{recoveryHint(run.steps)}</span>
       </div>
     )
   }
