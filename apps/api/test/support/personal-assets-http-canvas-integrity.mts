@@ -34,6 +34,7 @@ import {
   pendingOutbox,
   canvasPersonalHolder,
 } from './personal-assets-http-canvas-integrity-fixtures.mts'
+import { runLateImport } from './personal-assets-http-canvas-integrity-lease.mts'
 
 export { runReferenceRestoreScenario } from './personal-assets-http-canvas-integrity-references.mts'
 export { runCanvasReleaseAtomicityScenario } from './personal-assets-http-canvas-integrity-release.mts'
@@ -251,6 +252,10 @@ export async function runProvisionalOutboxLeaseScenario(
     ).length,
     0,
   )
+  await runLateImport(ctx, env, workspace)
+  assert.equal(platform.isHeld(binding.versionId, holder), true)
+  assert.equal(platform.isHeld(image.assetVersionId!, inFlightPersonal.holderId), true)
+  assert.deepEqual(await openCanvas(ctx, group, canvas.id), saved)
 }
 
 async function checkLeases(
