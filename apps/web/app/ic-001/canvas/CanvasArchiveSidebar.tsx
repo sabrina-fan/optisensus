@@ -81,6 +81,7 @@ function ImportControls({
         ref={fileInputRef}
         className={styles.fileInput}
         data-testid="archive-file-input"
+        aria-label="选择画布归档文件（ZIP）"
         type="file"
         accept=".zip,application/zip"
         onChange={onFileChange}

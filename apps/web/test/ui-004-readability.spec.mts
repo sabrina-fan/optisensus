@@ -101,3 +101,16 @@ test('UI-004 空画布打开小地图后仍能读到引导并用键盘返回创�
     await expect(page.getByText('从一个节点开始')).toHaveCount(0)
   })
 })
+
+test('UI-004 明亮画布节点类型清晰可读，归档选择器可按名称识别', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const { group } = await h.scenario('toolbar')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.emulateMedia({ colorScheme: 'light' })
+    await openCanvas(page, origin, group.workspaceId, group.account.cookie)
+    await theme(page, 'light')
+    await page.getByRole('button', { name: '添加文本', exact: true }).press('Enter')
+    await readable(page.getByTestId('board-node').locator('header small'), 'light')
+    await expect(page.getByTestId('archive-file-input')).toHaveAccessibleName('选择画布归档文件（ZIP）')
+  })
+})
