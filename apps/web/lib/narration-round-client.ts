@@ -78,7 +78,10 @@ export function fetchNarrationRounds(
     `${taskPath(workspaceId, projectId, taskId)}/rounds`,
     'GET',
     undefined,
-    parseRoundsEnvelope,
+    (payload) => {
+      const value = parseRoundsEnvelope(payload)
+      return value?.taskId === taskId ? value : undefined
+    },
     '历史轮次响应异常',
   )
 }
@@ -93,7 +96,10 @@ export function fetchNarrationRoundRecord(
     `${taskPath(workspaceId, projectId, taskId)}/rounds/${encodeURIComponent(roundKey)}/record`,
     'GET',
     undefined,
-    parseRoundRecordEnvelope,
+    (payload) => {
+      const value = parseRoundRecordEnvelope(payload)
+      return value?.record.task_id === taskId && value.record.round_key === roundKey ? value : undefined
+    },
     '历史记录响应异常',
   )
 }
@@ -123,7 +129,10 @@ export function fetchNarrationEditScript(
     `${taskPath(workspaceId, projectId, taskId)}/edit-script`,
     'GET',
     undefined,
-    parseEditScriptEnvelope,
+    (payload) => {
+      const value = parseEditScriptEnvelope(payload)
+      return value?.export.task_id === taskId ? value : undefined
+    },
     '剪辑稿导出响应异常',
   )
 }

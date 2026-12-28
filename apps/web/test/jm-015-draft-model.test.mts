@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import {
+  fetchNarrationEditScript,
+  fetchNarrationRoundRecord,
+  fetchNarrationRounds,
+} from '../lib/narration-round-client.ts'
 import { emptyNarrationForm } from '../lib/narration-form.ts'
 import { draftSnapshotToRaw, parseDraftEnvelope, parseDraftSnapshot } from '../lib/narration-draft-parse.ts'
 import { editorBaselineOf, snapshotFromState } from '../lib/narration-draft-model.ts'
@@ -286,4 +291,43 @@ test('JM-015 剪辑稿与重新制作响应解析接受长轮次键并拒绝缺�
     }),
     undefined,
   )
+})
+
+test('JM-015 导出只接收当前任务的独立剪辑稿', async (t) => {
+  const schema = 'jm.edit-script.export.v1'
+  const script = {
+    schema_version: schema,
+    task_id: 'task-a',
+    task_version: 3,
+    round: { number: 2, key: 'r2' },
+    planned_segments: [],
+    history: [],
+  }
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ status: 'ok', file_name: '稿件.json', schema_version: schema, export: script }),
+  )
+  const download = (task: string) => fetchNarrationEditScript('space', 'project', task)
+  assert.deepEqual((await download('task-a')).export, script)
+  await assert.rejects(download('task-b'), { code: 'NARRATION_RESPONSE_INVALID' })
+})
+
+test('JM-015 历史记录下载必须与请求的任务和轮次一致', async (t) => {
+  const schema = 'jm.generation-record.v1'
+  const record = { schema_version: schema, task_id: 'task-a', round_key: 'r1' }
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ status: 'ok', file_name: '历史.json', schema_version: schema, record }),
+  )
+  const download = (task: string, round: string) => fetchNarrationRoundRecord('space', 'project', task, round)
+  assert.deepEqual((await download('task-a', 'r1')).record, record)
+  await assert.rejects(download('task-b', 'r1'), { code: 'NARRATION_RESPONSE_INVALID' })
+  await assert.rejects(download('task-a', 'r2'), { code: 'NARRATION_RESPONSE_INVALID' })
+})
+
+test('JM-015 历史列表不得显示其他任务的轮次', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ status: 'ok', task_id: 'task-a', round_key: 'r1', round_number: 1, rounds: [] }),
+  )
+  const history = (task: string) => fetchNarrationRounds('space', 'project', task)
+  assert.equal((await history('task-a')).taskId, 'task-a')
+  await assert.rejects(history('task-b'), { code: 'NARRATION_RESPONSE_INVALID' })
 })
