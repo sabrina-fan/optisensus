@@ -1,0 +1,41 @@
+; MP-CNY. One fee unit and one source (measured or estimated).
+; Integers count millionths of a yuan. The unmarked amount has no verified currency.
+(set-logic QF_LIA)
+(declare-const verified Int)
+(declare-const legacy Int)
+(declare-const markedCount Int)
+(declare-const unmarkedCount Int)
+(assert (and (>= verified 0) (>= legacy 0) (>= markedCount 0) (>= unmarkedCount 0)))
+(assert (=> (= markedCount 0) (= verified 0)))
+(assert (=> (= unmarkedCount 0) (= legacy 0)))
+(define-fun total () Int (+ verified legacy))
+(define-fun present () Bool (> (+ markedCount unmarkedCount) 0))
+(define-fun oldVisible () Bool (and present (<= total 9007199254740991)))
+(define-fun cnyVisible () Bool
+  (and (> markedCount 0) (= unmarkedCount 0) (<= verified 999999999999999999)))
+(define-fun whole () Int (div verified 1000000))
+(define-fun fraction () Int (mod verified 1000000))
+(define-fun decoded () Int (+ (* whole 1000000) fraction))
+(push)
+; A mixed source cannot expose a CNY total, even if the unmarked fee is zero.
+(assert (or (and cnyVisible (or (> unmarkedCount 0) (not (= decoded total))
+                               (> whole 999999999999) (>= fraction 1000000)))
+            (and oldVisible (> total 9007199254740991))
+            (and (not present) (or oldVisible cnyVisible))))
+(check-sat)
+(pop)
+(push)
+; Known zero must be distinguishable from absence.
+(assert (and cnyVisible oldVisible (= total 0)))
+(check-sat)
+(pop)
+(push)
+; A valid decimal at the ceiling has no safe legacy representation.
+(assert (and cnyVisible (not oldVisible) (= total 999999999999999999)))
+(check-sat)
+(pop)
+(push)
+; A policy based only on the sum of unmarked fees wrongly accepts a mixed source.
+(assert (and (> markedCount 0) (> unmarkedCount 0) (= legacy 0) oldVisible (not cnyVisible)))
+(check-sat)
+(pop)
