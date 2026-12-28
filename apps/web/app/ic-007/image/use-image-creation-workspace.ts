@@ -45,7 +45,10 @@ export function useImageCreationWorkspace(
     storeTask,
     reloadAssets: resources.reloadAssets,
   })
+  const selectedTask =
+    session.tasks.find((task) => task.id === session.selectedTaskId) ?? session.tasks[0] ?? null
   const references = useImageReferenceActions({
+    taskId: selectedTask?.id ?? null,
     workspaceId,
     projectId: selection.projectId,
     canWrite,
@@ -54,8 +57,6 @@ export function useImageCreationWorkspace(
     appendAsset: resources.appendAsset,
   })
   const refresh = useRefreshAll(selection, resources)
-  const selectedTask =
-    session.tasks.find((task) => task.id === session.selectedTaskId) ?? session.tasks[0] ?? null
   const busy = generation.action.state === 'working' || references.upload.state === 'uploading'
   return {
     workspaceId,

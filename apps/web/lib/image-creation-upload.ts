@@ -1,5 +1,6 @@
 import { sendUploadPart } from './upload-part.ts'
-import { UploadPartError, type PartGrant } from './upload-grant.ts'
+import { uploadRecovery, verifiedPartNumbers } from './upload-recovery.ts'
+import { directGrant, UploadPartError, type PartGrant } from './upload-grant.ts'
 import { asRecord } from './identity-client.ts'
 import { requestImageJson, imageCreationProjectBase } from './image-creation-http.ts'
 import { textOf } from './image-creation-parse.ts'
@@ -31,7 +32,9 @@ type UploadedImageReference = {
   asset: ImageCreationAsset
 }
 
-type UploadResult = { ok: true; value: UploadedImageReference } | { ok: false; error: ImageCreationError }
+type UploadResult =
+  | { ok: true; value: UploadedImageReference }
+  | { ok: false; error: ImageCreationError; closed?: boolean }
 
 function positiveInt(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined
@@ -77,21 +80,19 @@ function parseTicket(payload: Record<string, unknown>): UploadTicket | undefined
   return core && grant ? { ...core, ...grant } : undefined
 }
 
-async function putAllParts(ticket: UploadTicket, file: PreparedImage): Promise<UploadResult | null> {
-  if (totalPartCount(file.byteSize, ticket.partSizeBytes) !== ticket.partCount) {
-    return { ok: false, error: { code: 'IMAGE_RESPONSE_INVALID', message: '上传凭据响应异常' } }
-  }
+async function putMissingParts(
+  ticket: UploadTicket,
+  file: PreparedImage,
+  verified: ReadonlySet<number>,
+  signal?: AbortSignal,
+) {
   for (let part = 1; part <= ticket.partCount; part += 1) {
+    signal?.throwIfAborted()
+    if (verified.has(part)) continue
     const bounds = partBoundsOf(file.byteSize, ticket.partSizeBytes, part)
-    if (!bounds) return { ok: false, error: { code: 'IMAGE_RESPONSE_INVALID', message: '上传会话异常' } }
-    try {
-      await sendUploadPart(ticket.grant, part, file.contentType, file.file.slice(bounds.start, bounds.end))
-    } catch (error) {
-      if (error instanceof UploadPartError) return { ok: false, error }
-      throw error
-    }
+    if (!bounds) throw new UploadPartError('IMAGE_RESPONSE_INVALID', '上传会话异常')
+    await sendUploadPart(ticket.grant, part, file.contentType, file.file.slice(bounds.start, bounds.end))
   }
-  return null
 }
 
 type UploadedVersion = {
@@ -162,7 +163,7 @@ async function completeUpload(
     },
     '参考图登记失败，请重试',
   )
-  if (!reply.ok) return { ok: false, error: reply.error }
+  if (!reply.ok) throw new UploadPartError(reply.error.code, reply.error.message, reply.status)
   const value = parseCompletedImage(reply.payload, input)
   if (!value) {
     return {
@@ -173,37 +174,120 @@ async function completeUpload(
   return { ok: true, value }
 }
 
-export async function uploadImageReference(
-  workspaceId: string,
-  projectId: string,
-  file: File,
-): Promise<UploadResult> {
-  const prepared = await prepareImage(file)
-  if (!prepared.ok) return prepared
-  const base = `${imageCreationProjectBase(workspaceId, projectId)}/assets`
-  const started = await requestImageJson(
+function startOrRenew(base: string, image: PreparedImage, uploadId?: string) {
+  if (uploadId) {
+    return requestImageJson(
+      `${base}/uploads/${encodeURIComponent(uploadId)}/grant`,
+      { method: 'POST' },
+      '无法续签参考图上传，请核对权限和有效期',
+    )
+  }
+  return requestImageJson(
     `${base}/uploads`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        fileName: file.name,
-        contentType: prepared.value.contentType,
-        byteSize: prepared.value.byteSize,
+        fileName: image.file.name,
+        contentType: image.contentType,
+        byteSize: image.byteSize,
       }),
     },
     '参考图上传初始化失败，请重试',
   )
-  if (!started.ok) return { ok: false, error: started.error }
-  const ticket = parseTicket(started.payload)
-  if (!ticket) {
-    return { ok: false, error: { code: 'IMAGE_RESPONSE_INVALID', message: '上传凭据响应异常' } }
+}
+
+function verifiedResume(image: PreparedImage, ticket: UploadTicket, previous: string, raw: unknown) {
+  const upload = asRecord(raw)
+  if (
+    !directGrant(ticket.grant) ||
+    ticket.uploadId !== previous ||
+    upload?.status !== 'pending' ||
+    upload.fileName !== image.file.name ||
+    upload.contentType !== image.contentType ||
+    upload.byteSize !== image.byteSize
+  ) {
+    throw new UploadPartError('IMAGE_RESPONSE_INVALID', '续签会话与原参考图不符')
   }
-  const failedPart = await putAllParts(ticket, prepared.value)
-  if (failedPart) return failedPart
-  return completeUpload(base, ticket, {
-    name: file.name,
-    sha256: prepared.value.sha256,
-    byteSize: prepared.value.byteSize,
-  })
+  return verifiedPartNumbers(image.file, ticket.partSizeBytes, upload.uploadedParts)
+}
+
+async function openUpload(
+  base: string,
+  image: PreparedImage,
+  previous: string | undefined,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted()
+  const started = await startOrRenew(base, image, previous)
+  if (!started.ok) {
+    const message = previous ? '无法续签参考图上传，请核对权限和有效期' : started.error.message
+    throw new UploadPartError(started.error.code, message, started.status)
+  }
+  const ticket = parseTicket(started.payload)
+  if (!ticket || totalPartCount(image.byteSize, ticket.partSizeBytes) !== ticket.partCount) {
+    throw new UploadPartError('IMAGE_RESPONSE_INVALID', '上传凭据响应异常')
+  }
+  const verified = previous
+    ? await verifiedResume(image, ticket, previous, started.payload.upload)
+    : new Set<number>()
+  return { ticket, verified }
+}
+
+// 临时授权失效仍可续签。只有服务端明确关闭上传时才放弃旧编号。
+function closedUpload(error: unknown): error is UploadPartError {
+  return (
+    error instanceof UploadPartError &&
+    error.status === 409 &&
+    ['ASSET_UPLOAD_EXPIRED', 'UPLOAD_EXPIRED', 'UPLOAD_NOT_PENDING'].includes(error.code)
+  )
+}
+
+async function transfer(
+  base: string,
+  image: PreparedImage,
+  recovery: ReturnType<typeof uploadRecovery>,
+  signal?: AbortSignal,
+): Promise<UploadResult> {
+  const { file, sha256, byteSize } = image
+  let pending = recovery.find(file, sha256)
+  try {
+    const { ticket, verified } = await openUpload(base, image, pending, signal)
+    signal?.throwIfAborted()
+    if (!pending && directGrant(ticket.grant)) {
+      pending = ticket.uploadId
+      recovery.save(file, sha256, pending)
+    }
+    await putMissingParts(ticket, image, verified, signal)
+    signal?.throwIfAborted()
+    const result = await completeUpload(base, ticket, { name: file.name, sha256, byteSize })
+    if (result.ok && pending) recovery.clear(pending)
+    return result
+  } catch (error) {
+    if (pending && closedUpload(error)) {
+      recovery.clear(pending)
+      return { ok: false, closed: true, error: { code: error.code, message: '上传会话已结束' } }
+    }
+    throw error
+  }
+}
+
+export async function uploadImageReference(
+  workspaceId: string,
+  projectId: string,
+  file: File,
+  manual?: { actorId: string; taskId: string | null; signal: AbortSignal },
+): Promise<UploadResult> {
+  const prepared = await prepareImage(file)
+  if (!prepared.ok) return prepared
+  const base = `${imageCreationProjectBase(workspaceId, projectId)}/assets`
+  const recovery = uploadRecovery(
+    manual ? ['ic-007-reference', manual.actorId, workspaceId, projectId, manual.taskId ?? 'draft'] : [],
+  )
+  try {
+    return await transfer(base, prepared.value, recovery, manual?.signal)
+  } catch (error) {
+    if (error instanceof UploadPartError) return { ok: false, error }
+    return { ok: false, error: { code: 'IMAGE_UPLOAD_FAILED', message: '参考图上传中断' } }
+  }
 }

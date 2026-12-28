@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { asRecord } from '../../../lib/identity-client.ts'
+import { requestImageJson } from '../../../lib/image-creation-http.ts'
 import { uploadImageReference } from '../../../lib/image-creation-upload.ts'
 import type {
   ImageCreationAsset,
@@ -14,6 +16,7 @@ const MAX_REFERENCES = 8
 export type ImageReferenceBindings = {
   workspaceId: string
   projectId: string
+  taskId: string | null
   canWrite: boolean
   draft: ImageCreationDraft
   setDraft: Dispatch<SetStateAction<ImageCreationDraft>>
@@ -29,26 +32,49 @@ function referenceOf(asset: ImageCreationAsset): ImageCreationReference {
   }
 }
 
+async function currentActor() {
+  const session = await requestImageJson('/api/auth/get-session')
+  const id = session.ok && asRecord(session.payload.user)?.id
+  return typeof id === 'string' && id.trim() ? id : undefined
+}
+
 async function uploadFiles(
   bindings: ImageReferenceBindings,
   files: readonly File[],
   setUpload: (status: ImageUploadStatus) => void,
+  signal: AbortSignal,
 ): Promise<void> {
   if (bindings.canWrite !== true || bindings.projectId === '') {
     setUpload({ state: 'error', code: 'IMAGE_READONLY', message: '当前账号不可写入项目' })
     return
   }
-  if (files.length === 0) return
   if (bindings.draft.references.length + files.length > MAX_REFERENCES) {
     setUpload({ state: 'error', code: 'IMAGE_TOO_MANY_REFERENCES', message: '参考图最多 8 张' })
     return
   }
   setUpload({ state: 'uploading', code: '', message: `正在上传 ${files.length} 张参考图…` })
+  const actorId = await currentActor()
+  if (signal.aborted) return
+  if (!actorId) {
+    setUpload({ state: 'error', code: 'IMAGE_READONLY', message: '无法确认当前账号，请重新登录后重选参考图' })
+    return
+  }
   let uploaded = 0
   for (const file of files) {
-    const result = await uploadImageReference(bindings.workspaceId, bindings.projectId, file)
+    const result = await uploadImageReference(bindings.workspaceId, bindings.projectId, file, {
+      signal,
+      actorId,
+      taskId: bindings.taskId,
+    })
+    if (signal.aborted) return
     if (!result.ok) {
-      setUpload({ state: 'error', code: result.error.code, message: result.error.message })
+      setUpload({
+        state: 'error',
+        code: result.error.code,
+        message: result.closed
+          ? '上传会话已结束，请重新选择原图开始新上传。'
+          : result.error.message + '。请重新选择原图。',
+      })
       return
     }
     uploaded += 1
@@ -65,8 +91,22 @@ async function uploadFiles(
 export function useImageReferenceActions(bindings: ImageReferenceBindings) {
   const [upload, setUpload] = useState<ImageUploadStatus>({ state: 'idle', code: '', message: '' })
 
+  const active = useRef<AbortController | null>(null)
+  useLayoutEffect(() => {
+    setUpload({ state: 'idle', code: '', message: '' })
+    return () => {
+      active.current?.abort()
+      active.current = null
+    }
+  }, [bindings.workspaceId, bindings.projectId, bindings.taskId, bindings.canWrite])
+
   function handleUploadFiles(files: readonly File[]): void {
-    void uploadFiles(bindings, files, setUpload)
+    if (files.length === 0 || active.current) return
+    const current = new AbortController()
+    active.current = current
+    void uploadFiles(bindings, files, setUpload, current.signal).finally(() => {
+      if (active.current === current) active.current = null
+    })
   }
 
   function toggleAsset(asset: ImageCreationAsset): void {

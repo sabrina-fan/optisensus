@@ -1,3 +1,4 @@
+import { registerImageResumeTests } from './support/ic-007-image-resume.mts'
 import assert from 'node:assert/strict'
 import { expect, test } from '@playwright/test'
 import {
@@ -409,3 +410,5 @@ test('只读成员可查看项目与模型但所有写入和派发控件禁用',
   await captureImageScreenshot(page, '15-viewer-readonly.png')
   expect(blocked).toEqual([])
 })
+
+registerImageResumeTests(() => runtime)
