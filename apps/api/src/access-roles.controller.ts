@@ -104,9 +104,19 @@ export class RolesController {
     audit: { action: string; workspaceId: string; actorId: string },
     value: Awaited<ReturnType<RolesController['apply']>>,
   ) {
-    if ('rows' in value && value.rows?.length)
-      for (const row of value.rows) logStructured('info', 'access.audit', { ...audit, ...row, outcome: 'ok' })
-    else logStructured('info', 'access.audit', { ...audit, ...value, outcome: 'ok' })
+    if ('rows' in value && value.rows?.length) {
+      for (const { userId, workbench, entitlementId, before, role } of value.rows) {
+        logStructured('info', 'access.audit', {
+          ...audit,
+          userId,
+          workbench,
+          entitlementId,
+          before,
+          role,
+          outcome: 'ok',
+        })
+      }
+    } else logStructured('info', 'access.audit', { ...audit, ...value, outcome: 'ok' })
   }
 
   private run(req: FastifyRequest, res: FastifyReply, action: Action) {

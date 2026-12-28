@@ -231,6 +231,24 @@ async function protect(h: ModelHarness, c: Context, other: ActiveAccount) {
   )
 }
 
+function verifyMigrationAudit(h: ModelHarness, c: Context) {
+  const events = h
+    .output()
+    .split('\n')
+    .filter((line) => line.startsWith('{') && line.includes('"roles.activate"'))
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((event) => event.workspaceId === c.workspaceId && event.userId)
+  assert.equal(events.length, 12)
+  assert.ok(events.every((event) => !('name' in event) && !('email' in event)))
+  const owner = events.find((event) => event.userId === c.account.userId && event.workbench === 'ic')
+  assert.partialDeepStrictEqual(owner, {
+    actorId: c.admin.userId,
+    before: 'owner',
+    role: 'admin',
+    outcome: 'ok',
+  })
+}
+
 function verifyAudit(h: ModelHarness, c: Context, member: ActiveAccount) {
   const lines = h
     .output()
@@ -275,6 +293,7 @@ test('SH-ROLES 预览后切换，按本次开通独立授权', async (t) => {
   assert.ok(ic)
   await boundaries(c, ic, member, outsider)
   await freshSpace(c)
+  verifyMigrationAudit(h, c)
   verifyAudit(h, c, member)
   await protect(h, c, outsider)
 })
