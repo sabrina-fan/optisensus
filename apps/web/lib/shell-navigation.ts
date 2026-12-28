@@ -1,6 +1,12 @@
 import type { ShellWorkspaceGroup } from '@optisensus/ui'
 import { orderedWorkbenches, workbenchNames } from './workbench-names.ts'
-import { isManagerRole, permissionLabel, ROLE_LABELS, type WorkspaceEntry } from './workbench-model.ts'
+import {
+  roleLabel,
+  isManagerRole,
+  permissionLabel,
+  ROLE_LABELS,
+  type WorkspaceEntry,
+} from './workbench-model.ts'
 
 export function overviewNavigationKey(): string {
   return 'overview'
@@ -30,7 +36,7 @@ export function buildShellNavigation(workspaces: readonly WorkspaceEntry[]): She
   return workspaces.map((workspace) => ({
     id: workspace.id,
     name: workspace.name,
-    roleLabel: ROLE_LABELS[workspace.role],
+    roleLabel: workspace.role ? ROLE_LABELS[workspace.role] : '逐台授权',
     workbenches: orderedWorkbenches(workspace.workbenches).map((entry) => ({
       key: workbenchNavigationKey(workspace.id, entry.workbench),
       ...(entry.label === entry.workbench.toUpperCase() + ' 工作台'
@@ -40,7 +46,7 @@ export function buildShellNavigation(workspaces: readonly WorkspaceEntry[]): She
           }
         : { label: entry.label }),
       href: workbenchHref(workspace.id, entry.workbench),
-      meta: permissionLabel(entry.canWrite),
+      meta: entry.entitlementId ? roleLabel(entry) : permissionLabel(entry.canWrite),
     })),
   }))
 }

@@ -6,7 +6,7 @@ import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-access.ts'
-import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { permissionLabel, roleLabel, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { BundleShelf } from '../bundles/BundleShelf.tsx'
 import { CyStart } from '../cy-start/CyStart.tsx'
 import { IcStart } from '../ic-start/IcStart.tsx'
@@ -335,7 +335,7 @@ function Settings({ detail }: { detail: WorkbenchDetail }) {
       <div className={layout.settings}>
         <span data-testid="detail-workbench-label">{detail.label}</span>
         <span data-testid="detail-role" data-role={detail.role}>
-          {ROLE_LABELS[detail.role]}
+          {roleLabel(detail)}
         </span>
         <a
           href={`/workbench/settings/models?workspaceId=${query}&workbench=${detail.workbench}`}

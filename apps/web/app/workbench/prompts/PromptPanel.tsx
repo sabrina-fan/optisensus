@@ -1,6 +1,6 @@
 'use client'
 
-import { isManagerRole, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { canConfigure, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { PromptCategoryBar } from './PromptCategoryBar.tsx'
 import { PromptEntryForm } from './PromptEntryForm.tsx'
 import { PromptEntryList } from './PromptEntryList.tsx'
@@ -46,7 +46,7 @@ export function PromptPanel({ detail }: { detail: WorkbenchDetail }) {
   return <WorkspacePrompts key={detail.workspace.id} detail={detail} />
 }
 function WorkspacePrompts({ detail }: { detail: WorkbenchDetail }) {
-  const controller = usePromptController(detail.workspace.id, detail.canWrite, isManagerRole(detail.role))
+  const controller = usePromptController(detail.workspace.id, detail.canWrite, canConfigure(detail))
   return (
     <section
       className={styles.panel}

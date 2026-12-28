@@ -67,12 +67,12 @@ export default async function RemakePage({ searchParams }: ToolPageProps) {
   }
   const options: RemakeWorkspaceOption[] = listed.data.flatMap((workspace) => {
     const entry = workspace.workbenches.find((item) => item.workbench === 'ic')
-    if (!entry) return []
+    if (!entry?.role) return []
     return [
       {
         id: workspace.id,
         name: workspace.name,
-        role: workspace.role,
+        role: entry.role,
         canWrite: entry.canWrite,
       },
     ]

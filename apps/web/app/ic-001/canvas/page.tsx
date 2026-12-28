@@ -36,13 +36,13 @@ function CanvasNotice({ testId, title, message }: { testId: string; title: strin
 function toWorkspaceOptions(entries: readonly WorkspaceEntry[]): CanvasWorkspaceOption[] {
   return entries.flatMap((workspace) => {
     const entry = workspace.workbenches.find((item) => item.workbench === 'ic')
-    if (!entry) return []
+    if (!entry?.role) return []
     return [
       {
-        detail: { ...entry, workspace: { id: workspace.id, name: workspace.name }, role: workspace.role },
+        detail: { ...entry, workspace: { id: workspace.id, name: workspace.name }, role: entry.role },
         id: workspace.id,
         name: workspace.name,
-        role: workspace.role,
+        role: entry.role,
         canWrite: entry.canWrite,
         projects: entry.projects.map((project) => ({
           id: project.id,

@@ -27,7 +27,7 @@ function workspaceHome(spaces: readonly WorkspaceEntry[]): string {
   const [space] = spaces
   if (!space || isManagerRole(space.role) || space.workbenches.length !== 1) return '/workbench'
   const [entry] = space.workbenches
-  if (!entry) return '/workbench'
+  if (!entry || entry.canManageMembers) return '/workbench'
   return '/workbench/' + entry.workbench + '?workspaceId=' + encodeURIComponent(space.id)
 }
 

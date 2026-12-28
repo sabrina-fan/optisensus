@@ -38,8 +38,8 @@ function icWorkspacesOf(
   if (listed.kind !== 'data') return null
   return listed.data.flatMap((workspace) => {
     const entry = workspace.workbenches.find((item) => item.workbench === 'ic')
-    if (!entry) return []
-    return [{ id: workspace.id, name: workspace.name, role: workspace.role, canWrite: entry.canWrite }]
+    if (!entry?.role) return []
+    return [{ id: workspace.id, name: workspace.name, role: entry.role, canWrite: entry.canWrite }]
   })
 }
 
