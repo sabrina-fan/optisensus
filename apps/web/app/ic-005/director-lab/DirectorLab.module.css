@@ -980,3 +980,66 @@
 .frameTagRight {
   pointer-events: none;
 }
+
+.tray {
+  padding: 10px 0;
+  font-size: 13px;
+}
+.shotList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  max-height: 360px;
+  overflow: auto;
+  margin: 8px 0;
+}
+.shotList > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border: 1px solid #8092ac;
+  border-radius: 8px;
+  padding: 4px;
+}
+.shotList button {
+  padding: 4px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+}
+.shotList button:first-child {
+  width: 100%;
+  padding: 0;
+}
+.shotList img {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  background: #0c1524;
+  display: block;
+  border-radius: 5px;
+}
+.shotList label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.zoom {
+  background: #101827;
+  border: none;
+  border-radius: 10px;
+  padding: 12px;
+}
+.zoom::backdrop {
+  background: #070b16d9;
+}
+.zoom img {
+  display: block;
+  max-width: 85vw;
+  max-height: 76vh;
+  object-fit: contain;
+  margin-bottom: 10px;
+}

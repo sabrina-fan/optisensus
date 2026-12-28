@@ -312,3 +312,27 @@ export function appendDirectorCapture(
   if (!writtenNode || !writtenEdge || !writtenMedia) throw new Error('导演台截图写入失败')
   return { document: next, node: writtenNode, edge: writtenEdge, media: writtenMedia }
 }
+
+// 暂存图只捕获拍摄快照。写回时按当下画布分配节点编号与位置，保留新机位和场景。
+export function prepareShot(document: LabDocument, input: DirectorCaptureWrite) {
+  validateCaptureInput(input)
+  const director = directorNodeOf(document)
+  const original = projectOf(document)
+  if (original.revision !== input.project.revision) throw new Error('取景版本已变化')
+  const camera = original.cameras.find((c) => c.id === input.cameraId)
+  if (!camera) throw new Error('所选机位不存在')
+  const expected = {
+    ...input.project,
+    cameras: input.project.cameras.map((c) =>
+      c.id === camera.id ? { ...c, transform: camera.transform } : c,
+    ),
+  }
+  if (JSON.stringify(expected) !== JSON.stringify(original)) throw new Error('取景来源已变化')
+  const source = assetReferenceOf(director)
+  return (target: LabDocument) => {
+    const current = directorNodeOf(target)
+    if (current.id !== director.id || JSON.stringify(assetReferenceOf(current)) !== JSON.stringify(source))
+      throw new Error('来源导演台已更换，请重新取景')
+    return buildCaptureNode(target, input)
+  }
+}

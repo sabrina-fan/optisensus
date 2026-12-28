@@ -5,7 +5,8 @@ import { captureBlockReason, type RuntimeTable } from './capture.ts'
 import { projectOf } from './document.ts'
 import type { DirectorProject, LabDocument } from './model.ts'
 import { useAssetRuntime } from './use-asset-runtime.ts'
-import { useCaptureAction, type CaptureState } from './use-capture-action.ts'
+import type { CaptureState } from './use-shot-tray.ts'
+import { useCaptureAction } from './use-capture-action.ts'
 import {
   useFixtureLoadActions,
   useLocalImportAction,
@@ -46,6 +47,7 @@ export type DirectorLabController = {
   loadStatus: LoadStatus
   loadFailure: string | null
   loading: boolean
+  tray: ReturnType<typeof useCaptureAction>['tray']
   captureState: CaptureState
   capturing: boolean
   captureBlockedReason: string | null
@@ -114,6 +116,7 @@ export function useDirectorLab(
     loadFailure: load.loadFailure,
     loading,
     panorama,
+    tray: captureAction.tray,
     captureState: captureAction.captureState,
     capturing: captureAction.capturing,
     captureBlockedReason,

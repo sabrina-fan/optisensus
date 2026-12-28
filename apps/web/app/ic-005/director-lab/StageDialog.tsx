@@ -82,6 +82,11 @@ function StageHeader({ controller, busy }: { controller: DirectorLabController; 
         {controller.actionError && <p role="alert">{controller.actionError}</p>}
       </div>
       <div className={styles.dialogActions}>
+        {controller.tray.canCancel && (
+          <button type="button" className={styles.secondaryButton} onClick={controller.tray.cancel}>
+            取消取景
+          </button>
+        )}
         <span className={styles.meta} data-testid="director-project-meta">
           工程 v{project.revision} · {project.assets.length} 素材 · {project.objects.length} 对象 ·{' '}
           {project.cameras.length} 机位

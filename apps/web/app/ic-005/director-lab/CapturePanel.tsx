@@ -1,5 +1,6 @@
 'use client'
 
+import { ShotTray } from './ShotTray.tsx'
 import { isCaptureNode } from './document.ts'
 import { readCaptureLineage } from './lineage.ts'
 import { cameraCapturePlan, selectedCameraIds } from './project.ts'
@@ -79,6 +80,7 @@ export function CapturePanel({ controller }: { controller: DirectorLabController
       <p className={styles.mono} data-testid="director-capture-spec">
         {specText}
       </p>
+      <ShotTray controller={controller} disabled={disabled} />
       {controller.document.directorId && (
         <button
           type="button"

@@ -1,5 +1,6 @@
 'use client'
 
+import { useShotTray } from './use-shot-tray.ts'
 import { useRef, useState } from 'react'
 import {
   captureBlockReason,
@@ -12,12 +13,7 @@ import { appendDirectorCapture, type DirectorCaptureResult } from './document.ts
 import type { DirectorProject, LabDocument } from './model.ts'
 import { selectedCameraIds, cameraCapturePlan, type CapturePlan } from './project.ts'
 import { loadPanoramaPixels, type PanoramaPixels, type PanoramaSourceContext } from './panorama-source.ts'
-import type { PersistentDocument } from './use-persistent-document.ts'
-
-export type CaptureState = {
-  state: 'idle' | 'working' | 'ok' | 'error'
-  text: string
-}
+import type { CaptureState, CaptureOptions } from './use-shot-tray.ts'
 
 async function createCaptureWrite(params: {
   cameraId: string
@@ -57,13 +53,6 @@ function captureIds(project: DirectorProject, batch: boolean) {
   if (!ids.length) throw new Error('请选择机位')
   return ids
 }
-type CaptureOptions = {
-  persistent: PersistentDocument
-  project: DirectorProject
-  runtime: RuntimeTable
-  loadFailure: string | null
-  sourceContext?: PanoramaSourceContext | undefined
-}
 async function renderShots(options: CaptureOptions, start: LabDocument, batch: boolean) {
   const { project } = options
   let document = start
@@ -86,11 +75,7 @@ async function renderShots(options: CaptureOptions, start: LabDocument, batch: b
   }
   return { document, messages }
 }
-export function useCaptureAction(options: CaptureOptions): {
-  captureState: CaptureState
-  capturing: boolean
-  capture: (mode?: 'current' | 'batch' | 'save') => Promise<void>
-} {
+export function useCaptureAction(options: CaptureOptions) {
   const [captureState, setCaptureState] = useState<CaptureState>({ state: 'idle', text: '尚未截图' })
   const [capturing, setCapturing] = useState(false)
   const capturingRef = useRef(false)
@@ -126,5 +111,6 @@ export function useCaptureAction(options: CaptureOptions): {
     }
   }
 
-  return { captureState, capturing, capture }
+  const tray = useShotTray(options, { busy: capturingRef, setBusy: setCapturing, status: setCaptureState })
+  return { captureState, capturing, capture, tray }
 }
