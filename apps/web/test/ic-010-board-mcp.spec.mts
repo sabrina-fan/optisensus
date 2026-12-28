@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seedLProfile } from '../../api/test/support/mp-005-l-fixtures.mts'
 import { resolve } from 'node:path'
+import { readable } from './support/qa-business-visual.mts'
 import {
   acceptInvitation,
   createActiveAccount,
@@ -231,3 +232,36 @@ test('IC-010 正式画布仅在授权内允许自动回退，切换不送单且�
     expect(requests).toHaveLength(1)
   })
 })
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`IC-010 正式画布 390 授权编号完整可见并可撤权 ${theme}`, async ({ page }, info) => {
+    await withAssistant(page, async (h, origin) => {
+      await page.emulateMedia({ colorScheme: theme })
+      await openBoard(page, h, origin)
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      const { grant } = await authorizeText(page)
+      await page.setViewportSize({ width: 390, height: 844 })
+      const select = page.getByTestId('grant-select')
+      const number = page.getByTestId('run-form').getByText(grant, { exact: true })
+      await select.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await page.screenshot({ path: info.outputPath('grant-' + theme + '.png'), animations: 'disabled' })
+      await expect(select).toBeInViewport({ ratio: 1 })
+      await expect(select).toHaveAccessibleDescription('授权编号 ' + grant)
+      await readable(number, theme)
+      const row = page.getByTestId('grant-row-' + grant)
+      const revoke = row.getByRole('button', { name: '立即撤权' })
+      await revoke.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await readable(row.getByText(grant, { exact: true }), theme)
+      await readable(row.getByText('有效 · rev', { exact: false }), theme)
+      await readable(revoke, theme)
+      await page.screenshot({ path: info.outputPath('revoke-' + theme + '.png'), animations: 'disabled' })
+      await revoke.click()
+      await expect(row).toContainText('已撤销')
+      await readable(row.getByText('已撤销', { exact: false }), theme)
+      await page.screenshot({ path: info.outputPath('revoked-' + theme + '.png'), animations: 'disabled' })
+      await expect(revoke).toHaveCount(0)
+      await expect(select).toHaveValue('')
+      await expect(number).toHaveCount(0)
+    })
+  })
+}

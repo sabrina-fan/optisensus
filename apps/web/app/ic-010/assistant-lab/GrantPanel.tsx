@@ -100,7 +100,7 @@ function GrantList(props: {
       {props.grants.map((grant) => (
         <li
           key={grant.id}
-          className={styles.card}
+          className={`${styles.card} ${styles.grantRecord}`}
           data-testid={`grant-row-${grant.id}`}
           data-status={grant.status}
           data-revision={grant.revision}
