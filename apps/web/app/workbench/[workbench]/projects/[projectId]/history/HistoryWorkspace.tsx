@@ -3,6 +3,7 @@
 import { FormMessage } from '@optisensus/ui'
 import { projectHistoryBasePath } from '../../../../../../lib/project-history-client.ts'
 import type { ProjectHistoryList } from '../../../../../../lib/project-history-types.ts'
+import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import { HistoryDeleteDialog } from './HistoryDeleteDialog.tsx'
 import { HistoryDetailPanel } from './HistoryDetailPanel.tsx'
 import { HistoryEntryCard, type HistoryEntryHandlers } from './HistoryEntryCard.tsx'
@@ -99,7 +100,7 @@ function HistoryListBody({
       <p className={styles.note} data-testid="history-empty">
         {state.query.deleted
           ? '回收区暂无已删除的历史成片。'
-          : '暂无匹配的历史成片。成片确认后会按版本归档到历史列表。'}
+          : '暂无匹配的历史成片。剪辑审批确认成片后会按版本归档。'}
       </p>
     )
   }
@@ -180,6 +181,15 @@ export function HistoryWorkspace({
   return (
     <div className={styles.page} data-testid="history-workspace" data-can-write={String(canWrite)}>
       <WorkspaceMessages state={state} canWrite={canWrite} />
+      <div className={styles.actions}>
+        <p className={styles.note}>这里只统计本项目剪辑审批归档的成片。图书成片按书籍和草稿单独保存。</p>
+        <a
+          className="os-button os-button--secondary"
+          href={cyProjectLink(workspaceId, projectId, 'books') + '#films'}
+        >
+          查看图书出片历史
+        </a>
+      </div>
       <HistorySearchBar
         list={state.list}
         applied={{ query: state.query.query, version: state.query.version, deleted: state.query.deleted }}
