@@ -1,6 +1,6 @@
 import { displayFee } from './money.js'
 import { snakeMoney } from './money-views.js'
-import { taskBudgetUsed } from './budget-estimate.js'
+import { PAUSE_MESSAGES, taskBudgetUsed } from './budget-estimate.js'
 import { loadBudgetDetail } from './budget-ops-helpers.js'
 import { pushBlocker } from './generation-remake-blockers.js'
 import type { RemakeBlockerView, RemakeCostView } from './generation-remake-types.js'
@@ -98,6 +98,10 @@ export async function resolveRemakeCost(
   const row = budget.rows.find((entry) => entry.index === input.segmentIndex) ?? null
   const cost = costOf(task, row, budget)
   pushBudgetBlockers(input.blockers, cost, budget.account !== null, task)
+  const reason = row?.pause_reason
+  if (reason === 'SEGMENT_ACTIVE' || reason === 'REVIEW_REQUIRED') {
+    pushBlocker(input.blockers, 'JM_SEGMENT_BUDGET_ACTIVE', PAUSE_MESSAGES[reason])
+  }
   if (task.feeCurrency === 'CNY')
     Object.assign(
       cost,
