@@ -30,7 +30,7 @@
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
-**2026-12-28 独立验收**　[IC 真实文本、JM 真实转写和 CY 远端导出](../evidence/QA-SHARED.md#独立中台联调)均有成功回执。模型实扣未知，真实 COS 直传未过，QA-JM 未签收，维持 `in-progress`。
+**2026-12-28 独立验收**　[IC 真实文本、JM 真实转写和 CY 远端导出](../evidence/QA-SHARED.md#独立中台联调)均有成功回执。[真实 COS 代理路径](../evidence/ENG-COS.md#三台真实代理留存)通过。模型实扣未知，真实 COS 直传未过，QA-JM 未签收，维持 `in-progress`。
 
 ## 验收标准
 
