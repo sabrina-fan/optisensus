@@ -1,10 +1,17 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type Route } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 const dir = resolve('../../.cache/video-ui/react')
 const origin = 'http://127.0.0.1:37810'
+const quote = {
+  source: 'provider',
+  priceVersion: 'test-video-price-v1',
+  estimate: 80,
+  available: 1_000_000,
+  confirmation: 'b'.repeat(64),
+}
 const generation = {
   kinds: ['video'],
   maxCount: 1,
@@ -69,7 +76,7 @@ test.beforeAll(() => {
  import '../../../apps/web/app/globals.css'
  import {createRoot} from 'react-dom/client'
  import {VideoWorkspace} from '../../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/VideoWorkspace.tsx'
- createRoot(document.getElementById('root')).render(<VideoWorkspace workspaceId="ws" projectId="p" canWrite/>)
+ createRoot(document.getElementById('root')).render(<VideoWorkspace workbench="ic" workspaceId="ws" projectId="p" canWrite/>)
  `,
   )
   execFileSync('../../node_modules/.bin/vite', ['build', dir], { timeout: 30000, stdio: 'pipe' })
@@ -91,7 +98,8 @@ function preflightResponse(body: Record<string, unknown>) {
   }
 }
 async function setup(page: Page) {
-  const checks: unknown[] = [],
+  const checks: Record<string, unknown>[] = [],
+    quotes: Record<string, unknown>[] = [],
     posts: unknown[] = [],
     blocked: string[] = []
   await page.route('**/*', (route) => {
@@ -122,24 +130,35 @@ async function setup(page: Page) {
         },
       })
     if (path.endsWith('/assets')) return route.fulfill({ json: { status: 'ok', assets } })
-    if (path.endsWith('/generate/preflight')) {
+    return handleGeneration(route, path)
+  })
+
+  function handleGeneration(route: Route, path: string) {
+    const req = route.request()
+    if (req.method() === 'GET' && path.endsWith('/models/generate/video/orders'))
+      return route.fulfill({ json: { status: 'ok', orders: [] } })
+    if (req.method() === 'POST' && path.endsWith('/models/generate/video/quote')) {
+      quotes.push(requestBody(req.postDataJSON()))
+      return route.fulfill({ json: { status: 'ok', quote } })
+    }
+    if (req.method() === 'POST' && path.endsWith('/models/generate/preflight')) {
       const body = requestBody(req.postDataJSON())
       checks.push(body)
       return route.fulfill({ json: preflightResponse(body) })
     }
-    if (path.endsWith('/generate')) {
+    if (req.method() === 'POST' && path.endsWith('/models/generate')) {
       posts.push(requestBody(req.postDataJSON()))
       return route.fulfill({ status: 422, json: { code: 'TEST_STOP', message: '合成拒绝' } })
     }
     blocked.push(path)
     return route.abort()
-  })
+  }
   await page.goto(origin)
-  return { checks, posts, blocked }
+  return { checks, quotes, posts, blocked }
 }
 
 test('IC-008 手选分辨率，帧与参考混用零请求，原单刷新仍显示原参数', async ({ page }) => {
-  const { checks, posts, blocked } = await setup(page)
+  const { checks, quotes, posts, blocked } = await setup(page)
   const field = (id: string) => page.getByTestId('video-' + id)
   await expect(field('model-select')).toHaveValue('new-video')
   await expect(field('model-select').locator('option')).toHaveCount(1)
@@ -158,11 +177,18 @@ test('IC-008 手选分辨率，帧与参考混用零请求，原单刷新仍显�
   await field('submit').click()
   await expect(field('model-panel')).toContainText('不能混用')
   expect(checks).toEqual([])
+  expect(quotes).toEqual([])
+  expect(posts).toEqual([])
   await field('reference-remove').last().click()
   await field('submit').click()
-  await expect.poll(() => posts.length).toBe(1)
-  expect(posts).toEqual(checks)
-  expect(posts[0]).toEqual({
+  await expect(field('cost-confirm')).toContainText('渠道报价 ¥0.00008')
+  await field('cost-confirm').screenshot({ path: resolve(dir, '../quote.png') })
+  expect(posts).toEqual([])
+  await expect(field('task-item')).toHaveCount(0)
+  expect(quotes).toEqual(checks)
+  expect(checks).toHaveLength(1)
+  expect(checks[0]).toEqual({
+    expectedModel: { modelId: 'demo', configVersion: 4 },
     purpose: 'media.generate',
     profileKey: 'new-video',
     kind: 'video',
@@ -173,6 +199,9 @@ test('IC-008 手选分辨率，帧与参考混用零请求，原单刷新仍显�
     parameters: { prompt: '统一\n\n树影', durationSec: 5 },
     references: [{ role: 'first_frame', assetId: 'a0', versionId: 'v0' }],
   })
+  await page.getByRole('button', { name: '确认生成', exact: true }).click()
+  await expect.poll(() => posts.length).toBe(1)
+  expect(posts).toEqual([{ ...checks[0], confirmation: quote.confirmation }])
   await expect(field('task-status')).toHaveAttribute('data-status', 'failed')
   await field('workspace').screenshot({ path: resolve(dir, '../form.png') })
   await page.reload()
@@ -183,7 +212,7 @@ test('IC-008 手选分辨率，帧与参考混用零请求，原单刷新仍显�
 })
 
 test('IC-008 预检尺寸冲突或非法时不创建订单', async ({ page }) => {
-  const { posts, blocked } = await setup(page)
+  const { quotes, posts, blocked } = await setup(page)
   await page.getByTestId('video-param-prompt').fill('雨景')
   await page.getByTestId('video-resolution').selectOption('720p')
   for (const resolution of ['480p', 720]) {
@@ -202,6 +231,7 @@ test('IC-008 预检尺寸冲突或非法时不创建订单', async ({ page }) =>
       typeof resolution === 'string' ? '不一致' : '响应异常',
       { timeout: 3000 },
     )
+    expect(quotes).toEqual([])
     expect(posts).toEqual([])
     await expect(page.getByTestId('video-task-item')).toHaveCount(0)
   }
