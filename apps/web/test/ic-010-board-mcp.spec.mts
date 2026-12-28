@@ -1,0 +1,188 @@
+import { expect, test, type Page } from '@playwright/test'
+import { seedLProfile } from '../../api/test/support/mp-005-l-fixtures.mts'
+import { resolve } from 'node:path'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  permissionChangedPassword,
+} from '../../api/test/support/permissions-http-flow.mts'
+import { submitLoginForm } from './support/permissions-web-browser.mts'
+import {
+  chatControls,
+  submitQuestion,
+  login,
+  withAssistant,
+  type Harness,
+} from './support/qa-ica-browser.mts'
+
+test.use({ trace: 'off', screenshot: 'off', video: 'off', viewport: { width: 1440, height: 900 } })
+
+async function openBoard(page: Page, h: Harness, origin: string) {
+  const { group } = await h.scenario('board-mcp')
+  seedLProfile(h.modelSimulator, group.namespace, {
+    profileKey: 'canvas-chat',
+    modelId: 'vendor-l-canvas-summary-v1',
+  })
+  await login(page, origin, group.account.cookie)
+  await page.goto(origin + '/ic-001/canvas?workspaceId=' + group.workspaceId)
+  await page.getByRole('button', { name: '新建空白画布' }).click()
+  await expect(page.getByTestId('canvas-version')).toHaveText('v1')
+  // 避免失败时 Playwright 的可访问性快照收录一次性令牌。
+  await page.addStyleTag({ content: '[data-testid="grant-token-value"] { visibility: hidden }' })
+  return group
+}
+
+test('IC-010 正式画布有未保存编辑时仍能撤权，保留草稿并禁止新授权', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    await openBoard(page, h, origin)
+    const assistant = page.getByRole('button', { name: '画布助手', exact: true })
+    await assistant.click()
+    const create = page.getByRole('button', { name: '创建 MCP 授权' })
+    await create.click()
+    const revoke = page.getByRole('button', { name: '立即撤权' })
+    await expect(revoke).toBeEnabled()
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: '添加文本', exact: true }).click()
+    await assistant.click()
+    await expect(create).toBeDisabled()
+    await expect(revoke).toBeEnabled()
+    await expect(page.getByTestId('grant-token')).toHaveCount(0)
+    await revoke.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: resolve('../../.cache/ic-010/draft.png') })
+    await revoke.click()
+    await expect(page.getByTestId('grant-list')).toContainText('已撤销')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('board-save')).toBeEnabled()
+    await expect(page.getByTestId('board-node')).toHaveCount(1)
+    await expect(page.getByTestId('canvas-version')).toHaveText('v1')
+  })
+})
+
+async function reloadBeforeReceipt(page: Page, question: string) {
+  let received!: (status: number) => void
+  let release!: () => void
+  const saved = new Promise<number>((resolve) => {
+    received = resolve
+  })
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    '**/assistant/run',
+    async (route) => {
+      const response = await route.fetch()
+      received(response.status())
+      await gate
+      await route.abort()
+    },
+    { times: 1 },
+  )
+  try {
+    await submitQuestion(page, question)
+    expect(await saved).toBe(200)
+    await expect(page.getByTestId('history-transcript')).not.toContainText(question)
+    await page.reload()
+  } finally {
+    release()
+  }
+}
+
+async function authorizeText(page: Page) {
+  const field = (id: string) => page.getByTestId(id)
+  const trigger = page.getByRole('button', { name: '画布助手', exact: true })
+  await page.getByRole('button', { name: '添加文本', exact: true }).click()
+  await page.getByRole('button', { name: '添加图片', exact: true }).click()
+  await field('board-save').click()
+  await expect(field('canvas-version')).toHaveText('v2')
+  await trigger.click()
+  const nodes = field('grant-node-list').getByRole('checkbox')
+  await expect(nodes).toHaveCount(2)
+  const excluded = (await nodes.last().getAttribute('data-testid'))!.slice('grant-node-'.length)
+  await nodes.last().uncheck()
+  const allowed = (await nodes.first().getAttribute('data-testid'))!.slice('grant-node-'.length)
+  await page.getByRole('button', { name: '创建 MCP 授权' }).click()
+  await expect(field('grant-token')).toBeVisible()
+  const grant = await field('grant-token').getAttribute('data-grant-id')
+  if (!grant) throw new Error('缺少授权编号')
+  await expect(field('grant-list')).toContainText('节点：' + allowed)
+  await expect(field('grant-list')).not.toContainText(excluded)
+  await expect(field('grant-list')).toContainText('工具：get_canvas_summary')
+  await field('grant-select').selectOption(grant)
+  await field('model-profile-select').selectOption('canvas-chat')
+  const refs = page.getByRole('group', { name: '本轮引用节点' }).getByRole('checkbox')
+  await expect(refs).toHaveCount(1)
+  await refs.check()
+  return { allowed, grant, refs, trigger }
+}
+
+async function checkViewer(
+  page: Page,
+  h: Harness,
+  origin: string,
+  group: Awaited<ReturnType<typeof openBoard>>,
+  question: string,
+) {
+  const boardUrl = page.url()
+  const field = (id: string) => page.getByTestId(id)
+  const ctx = h.context()
+  const viewer = await createActiveAccount(ctx, 'reader@example.test', '画布读者')
+  const invitation = await inviteMember(ctx, group.account.cookie, group.workspaceId, viewer.email, 'viewer')
+  await acceptInvitation(ctx, viewer.cookie, invitation)
+  async function switchAccount(email: string) {
+    await field('sign-out-button').click()
+    await expect(page).toHaveURL(origin + '/login')
+    await submitLoginForm(page, email, permissionChangedPassword)
+    await expect(field('workbench-detail').or(field('workbench-page'))).toBeVisible()
+    await page.goto(boardUrl)
+  }
+  await switchAccount(viewer.email)
+  await expect(field('board-status')).toContainText('只读')
+  await page.getByRole('button', { name: '画布助手', exact: true }).click()
+  await expect(field('grant-create')).toBeDisabled()
+  await expect(field('grant-empty')).toBeVisible()
+  await expect(field('grant-select').getByRole('option')).toHaveCount(1)
+  await expect(field('history-transcript')).not.toContainText(question)
+  await expect(field('grant-token')).toHaveCount(0)
+  await switchAccount(group.account.email)
+}
+
+test('IC-010 正式画布限定引用范围，回执前刷新和重新登录只读回原轮，撤权后隔离历史', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const group = await openBoard(page, h, origin)
+    const { field, panel, requests } = chatControls(page)
+    const { allowed, grant, refs, trigger } = await authorizeText(page)
+    const question = '请概括我选中的文本'
+    await reloadBeforeReceipt(page, question)
+    expect(requests[0]).toMatchObject({ grantId: grant, selectedNodeIds: [allowed] })
+    const checkRestored = async () => {
+      await trigger.click()
+      await expect(field('grant-select')).toHaveValue(grant)
+      await expect(panel).toContainText(question)
+      await expect(panel).toContainText('已读取画布')
+      await expect(field('grant-token')).toHaveCount(0)
+      await expect(refs).toHaveCount(1)
+    }
+    await checkRestored()
+    await panel.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: resolve('../../.cache/ic-010/restored.png') })
+    await checkViewer(page, h, origin, group, question)
+    await checkRestored()
+    const revoke = page.getByRole('button', { name: '立即撤权' })
+    await revoke.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: resolve('../../.cache/ic-010/active.png') })
+    await revoke.click()
+    await expect(field('grant-list')).toContainText('已撤销')
+    await expect(field('grant-select')).toHaveValue('')
+    await expect(refs).toHaveCount(0)
+    await expect(panel).not.toContainText(question)
+    await page.reload()
+    await trigger.click()
+    await expect(field('grant-list')).toContainText('已撤销')
+    await expect(field('grant-select').getByRole('option')).toHaveCount(1)
+    await expect(revoke).toHaveCount(0)
+    await field('grant-list').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: resolve('../../.cache/ic-010/revoked.png') })
+    expect(requests).toHaveLength(1)
+  })
+})

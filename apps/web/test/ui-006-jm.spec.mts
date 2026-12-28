@@ -177,6 +177,7 @@ test('报价缺失或模型撤权不可提交，恢复后按当前版本确认�
   try {
     await page.getByTestId('narration-models-refresh').click()
     await expect(page.getByTestId('narration-selected-model-warning')).toContainText('已撤销')
+    await expect(page.getByTestId('jm-price-1')).not.toContainText('微元')
     await expect(submit).toBeDisabled()
     await expect(page.getByTestId('narration-task-script')).toHaveValue('沿着山谷向前走。')
     await page.screenshot({ path: dir + '/revoked.png' })

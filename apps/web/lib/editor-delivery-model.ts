@@ -1,6 +1,7 @@
 import { parseEditorState } from './editor-model.ts'
 import type {
   DeliveryExport,
+  ExportResolution,
   DeliveryExportItem,
   DeliveryExportItemKind,
   DeliveryExportItemStatus,
@@ -209,16 +210,33 @@ function exportItemOf(value: unknown): DeliveryExportItem {
   }
 }
 
+export function deliverySize(source: EditorSnapshot['source'], resolution: ExportResolution) {
+  const [short, long] = resolution === '720p' ? ([720, 1280] as const) : ([1080, 1920] as const)
+  if (source.width === source.height) return { width: short, height: short }
+  return source.width > source.height ? { width: long, height: short } : { width: short, height: long }
+}
+
+function videoOutputOf(value: unknown, source: EditorSnapshot['source']) {
+  const output = recordOf(value, 'output')
+  const resolution = textOf(output, 'resolution')
+  if (resolution !== '720p' && resolution !== '1080p') throw new Error('成片规格异常')
+  const { width, height } = deliverySize(source, resolution)
+  if (output.width !== width || output.height !== height) throw new Error('成片规格与工程画幅不一致')
+  return { resolution, width, height } as const
+}
+
 function exportOf(value: unknown): DeliveryExport {
   const raw = recordOf(value, 'export')
+  const snapshot = snapshotOf(raw.snapshot)
   return {
     id: textOf(raw, 'id'),
     projectId: textOf(raw, 'projectId'),
     revision: intOf(raw, 'revision'),
+    ...(raw.output === undefined ? {} : { output: videoOutputOf(raw.output, snapshot.source) }),
     createdAt: textOf(raw, 'createdAt'),
     createdByUserId: textOf(raw, 'createdByUserId'),
     summary: summaryOf(raw.summary),
-    snapshot: snapshotOf(raw.snapshot),
+    snapshot,
     items: arrayOf(raw.items, 'items').map(exportItemOf),
   }
 }

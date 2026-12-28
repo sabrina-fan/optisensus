@@ -18,6 +18,7 @@ import {
 import type {
   DeliveryAttemptFailure,
   DeliveryExport,
+  ExportResolution,
   DeliveryExportItem,
   HandoffForm,
   HandoffView,
@@ -48,6 +49,7 @@ function replaceExport(list: readonly DeliveryExport[], next: DeliveryExport): D
 }
 
 function exportNoticeOf(exported: DeliveryExport): string {
+  if (exported.items.some((item) => item.status === 'pending')) return '导出正在处理，请稍后刷新查看进度。'
   const failed = exported.items.filter((item) => item.status === 'failed').length
   if (failed > 0) {
     return `导出已生成，但有 ${failed} 项失败，请查看原因并单独重试；原工程与修订未受影响。`
@@ -154,15 +156,20 @@ type ExportActionParams = {
 function useExportCreateAction({ base, setExports, refreshQuietly, feedback }: ExportActionParams) {
   const inFlight = useRef(false)
   const { setBusy, setError, setNotice } = feedback
+  const attempts = useRef(new Map<string, string>())
   return useCallback(
-    async (revision?: number): Promise<void> => {
+    async (revision?: number, resolution?: ExportResolution): Promise<void> => {
       if (inFlight.current) return
       inFlight.current = true
       setBusy(true)
       setError(null)
       setNotice(null)
       try {
-        const created = await createEditorExport(base, revision)
+        const key = JSON.stringify([base, revision, resolution])
+        const requestId = attempts.current.get(key) ?? crypto.randomUUID()
+        attempts.current.set(key, requestId)
+        const created = await createEditorExport(base, revision, resolution, requestId)
+        attempts.current.delete(key)
         setExports((current) => replaceExport(current, created))
         setNotice(exportNoticeOf(created))
         refreshQuietly()

@@ -30,6 +30,7 @@ export function exportViewOf(record: ExportRecord): ExportRecordView {
     id: record.id,
     projectId: record.projectId,
     revision: record.revision,
+    ...(record.output ? { output: record.output } : {}),
     createdAt: record.createdAt,
     createdByUserId: record.createdByUserId,
     summary: record.summary,

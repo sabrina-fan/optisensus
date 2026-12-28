@@ -6,7 +6,7 @@
   padding: 0.6rem;
   border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-md);
-  background: #211b16;
+  background: var(--os-color-surface);
   color: var(--os-color-text);
   font: 13px/1.5 var(--os-font-sans);
 }
@@ -40,7 +40,7 @@
   cursor: default;
 }
 .timeline :focus-visible {
-  outline: 2px solid #ffce85;
+  outline: 2px solid var(--os-color-focus);
   outline-offset: 2px;
 }
 .assets small {
@@ -64,7 +64,7 @@
 .lanes input {
   width: 100%;
   margin: 0;
-  accent-color: #ffce85;
+  accent-color: var(--os-color-accent);
   cursor: ew-resize;
   height: 25px;
 }

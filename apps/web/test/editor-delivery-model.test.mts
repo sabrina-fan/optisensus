@@ -302,3 +302,17 @@ test('展示文案、字节格式、工程链接与下载文件名', () => {
   assert.equal(extractDownloadName('attachment; filename="../evil"', 'fallback.bin'), 'fallback.bin')
   assert.equal(extractDownloadName(null, 'fallback.bin'), 'fallback.bin')
 })
+
+test('导出回执不能把错误尺寸、方向或未知规格显示为已选高清成片', () => {
+  const parse = (output: unknown) => parseExport({ status: 'ok', export: { ...exported, output } })
+  const hd = { resolution: '720p', width: 720, height: 1280 }
+  assert.deepEqual(parse(hd).output, hd)
+  for (const output of [
+    { ...hd, width: 719 },
+    { ...hd, resolution: '1080p' },
+    { ...hd, width: 1280, height: 720 },
+    { ...hd, resolution: '4k' },
+  ]) {
+    assert.throws(() => parse(output), /成片规格/u)
+  }
+})
