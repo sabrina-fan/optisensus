@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { promisify } from 'node:util'
+import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import type { AssetsPlatformStub } from '../../../api/test/support/assets-platform-stub.mts'
 import { sixPagePdf } from '../../../api/test/support/book-pdf-fixture.mts'
 import type { Mp003Simulator } from '../../../api/test/support/mp-003-simulator.mts'
@@ -18,6 +15,7 @@ import { permissionPasswords } from './permissions-web-fixtures.mts'
 import {
   closeParts,
   configureDeliveryFixtures,
+  generateEditorSource,
   generateReplacementPng,
   startEditorRuntime,
   uploadCyAsset,
@@ -25,7 +23,6 @@ import {
   type UploadedAsset,
 } from './editor-web-infra.mts'
 
-const execFileAsync = promisify(execFile)
 const screenshotDir = resolve(root, '.scratch/delivery/evidence/cy-016')
 
 type DeliveryMedia = { sourceMp4: Buffer; imagePng: Buffer }
@@ -63,52 +60,8 @@ export type DeliveryWebServices = {
   close: () => Promise<void>
 }
 
-async function generateSourceMp4(): Promise<Buffer> {
-  const work = await mkdtemp(join(tmpdir(), 'cy016-web-media-'))
-  try {
-    const output = join(work, 'source.mp4')
-    await execFileAsync(
-      'ffmpeg',
-      [
-        '-v',
-        'error',
-        '-y',
-        '-f',
-        'lavfi',
-        '-i',
-        'testsrc2=size=320x568:rate=24:duration=2',
-        '-f',
-        'lavfi',
-        '-i',
-        'sine=frequency=440:sample_rate=48000:duration=2',
-        '-c:v',
-        'libx264',
-        '-preset',
-        'ultrafast',
-        '-pix_fmt',
-        'yuv420p',
-        '-c:a',
-        'aac',
-        '-b:a',
-        '96k',
-        '-ar',
-        '48000',
-        '-ac',
-        '2',
-        '-movflags',
-        '+faststart',
-        output,
-      ],
-      { timeout: 60000 },
-    )
-    return await readFile(output)
-  } finally {
-    await rm(work, { recursive: true, force: true }).catch(() => undefined)
-  }
-}
-
 async function deliveryMediaBytes(): Promise<DeliveryMedia> {
-  return { sourceMp4: await generateSourceMp4(), imagePng: await generateReplacementPng() }
+  return { sourceMp4: await generateEditorSource(320, 568, 24), imagePng: await generateReplacementPng() }
 }
 
 async function seedSourceProject(

@@ -15,11 +15,11 @@ import { permissionPasswords } from './permissions-web-fixtures.mts'
 import {
   closeParts,
   configureFixtures,
+  generateEditorSource,
   generateProxyBytes,
   generateReplacementPng,
   sha256Of,
   startEditorRuntime,
-  syntheticSourceBytes,
   uploadCyAsset,
   type EditorRuntime,
   type UploadedAsset,
@@ -126,9 +126,9 @@ export async function startEditorWebServices(
 ): Promise<EditorWebServices> {
   await mkdir(screenshotDir, { recursive: true })
   const proxyBytes = await generateProxyBytes()
-  const sourceBytes = options.sourceBytes ?? syntheticSourceBytes()
+  const sourceBytes = options.sourceBytes ?? (await generateEditorSource())
   const imageBytes = await generateReplacementPng()
-  const runtime = await startEditorRuntime()
+  const runtime = await startEditorRuntime({ partSizeBytes: 1024 * 1024 })
   try {
     const prepared = await prepareAccount(runtime.api.base)
     const { source, image } = await uploadEditorAssets(runtime.api.base, prepared, sourceBytes, imageBytes)

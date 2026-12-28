@@ -37,7 +37,7 @@ import {
   webEntry,
 } from './identity-fixtures.mts'
 
-export { generateProxyBytes, generateReplacementPng } from './editor-web-media.mts'
+export { generateEditorSource, generateProxyBytes, generateReplacementPng } from './editor-web-media.mts'
 
 type Started = { process: RunningProcess; base: string }
 export type UploadedAsset = { assetId: string; versionId: string; sha256: string }
@@ -145,14 +145,6 @@ async function startWeb(webPort: number, apiBase: string): Promise<Started> {
 
 export function sha256Of(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
-}
-
-export function syntheticSourceBytes(): Buffer {
-  const bytes = Buffer.alloc(48, 0x12)
-  Buffer.from([0x00, 0x00, 0x00, 0x18]).copy(bytes, 0)
-  bytes.write('ftypisom', 4, 'ascii')
-  bytes.writeUInt32BE(0x406b7632, 44)
-  return bytes
 }
 
 export async function uploadCyAsset(

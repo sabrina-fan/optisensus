@@ -12,11 +12,11 @@ import { permissionPasswords } from './permissions-web-fixtures.mts'
 import {
   closeParts,
   configureFixtures,
+  generateEditorSource,
   generateProxyBytes,
   generateReplacementPng,
   sha256Of,
   startEditorRuntime,
-  syntheticSourceBytes,
   uploadCyAsset,
   type EditorRuntime,
   type UploadedAsset,
@@ -202,8 +202,12 @@ function servicesOf(runtime: EditorRuntime, seed: ManuscriptSeed): ManuscriptWeb
 export async function startManuscriptWebServices(): Promise<ManuscriptWebServices> {
   await mkdir(manuscriptScreenshotDir, { recursive: true })
   const [proxyBytes, imageBytes] = await Promise.all([generateProxyBytes(), generateReplacementPng()])
-  const sourceBytes = syntheticSourceBytes()
-  const runtime = await startEditorRuntime({ batchLabel: 'cy013web', apiLabel: 'CY-013 原稿校对 API' })
+  const sourceBytes = await generateEditorSource()
+  const runtime = await startEditorRuntime({
+    partSizeBytes: 1024 * 1024,
+    batchLabel: 'cy013web',
+    apiLabel: 'CY-013 原稿校对 API',
+  })
   try {
     const session = await prepareSession(runtime)
     const assets = await uploadProjectAssets(runtime.api.base, session, sourceBytes, imageBytes)
