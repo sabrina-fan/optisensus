@@ -66,7 +66,6 @@ test('IC-008 工作台入口、能力表单与不支持组合提交前拒绝', a
   await loginBrowserAccount(page, runtime.services.webBase, IC008_OWNER_EMAIL)
   await openVideoEntry(page, runtime)
   const generateRequests = modelSubmitRequests(page)
-  runtime.price.profileKey = IC008_MODELS.full
   await selectModel(page, IC008_MODELS.full)
   await expectFullModelCapabilities(page, generateRequests)
   await fillCapabilityForm(page, '合成 IC-008 能力表单镜头')
@@ -121,7 +120,6 @@ test('IC-008 浏览器丢回执后刷新保留并能用同一幂等键恢复，�
   }
   const captured: Record<string, unknown>[] = []
   await interceptLostReceipt(page, captured)
-  runtime.price.profileKey = IC008_MODELS.full
   await selectModel(page, IC008_MODELS.full)
   await fillPrompt(page, '合成 IC-008 丢回执恢复镜头')
   await page.getByTestId('video-aspect-ratio').selectOption('9:16')
@@ -140,7 +138,6 @@ test('IC-008 异步生成刷新后保留待查单任务，手动查单完成归�
   const simulator = runtime.services.modelSimulator
   const operationsBefore = simulator.operations.length
   const assetsBefore = await projectAssetCount(runtime)
-  runtime.price.profileKey = IC008_MODELS.async
   await selectModel(page, IC008_MODELS.async)
   await fillPrompt(page, '合成 IC-008 异步视频镜头')
   await page.getByTestId('video-aspect-ratio').selectOption('16:9')
@@ -209,7 +206,6 @@ test('IC-008 供应商暂时故障后保留同键任务并恢复成功', async (
       await route.fallback()
     },
   )
-  runtime.price.profileKey = IC008_MODELS.full
   await selectModel(page, IC008_MODELS.full)
   await fillPrompt(page, '合成 IC-008 服务故障恢复镜头')
   await page.getByTestId('video-submit').click()
@@ -243,7 +239,6 @@ test('IC-008 模型失败保留用量与错误，新幂等键重试生成独立�
   const simulator = runtime.services.modelSimulator
   const operationsBefore = simulator.operations.length
   const assetsBefore = await projectAssetCount(runtime)
-  runtime.price.profileKey = IC008_MODELS.fail
   await selectModel(page, IC008_MODELS.fail)
   await fillPrompt(page, '合成 IC-008 失败模型镜头')
   await page.getByTestId('video-submit').click()
@@ -330,7 +325,6 @@ async function confirmCost(page: import('@playwright/test').Page) {
 
 test('CY 项目直接进入视频创作，取消确认不提交，再次确认后归档', async ({ page }) => {
   const id = await prepareCyProject(runtime)
-  runtime.price.profileKey = IC008_MODELS.full
   await blockLocal(page, runtime)
   await loginBrowserAccount(page, runtime.services.webBase, IC008_OWNER_EMAIL)
   const { webBase, modelSimulator } = runtime.services

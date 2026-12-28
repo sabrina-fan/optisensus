@@ -89,7 +89,6 @@ export const IC008_ASSETS = {
 } as const
 
 export type VideoRuntime = {
-  readonly price: { profileKey: string }
   readonly services: WebServices
   readonly workspaceId: string
   readonly projectId: string
@@ -239,7 +238,7 @@ async function prepareVideoModels(
 }
 
 export async function setupVideoRuntime(): Promise<VideoRuntime> {
-  const { price, services } = await pricedServices()
+  const services = await pricedServices()
   let assets: ConnectedBusinessClient | undefined
   try {
     const owner = await createSessionAccount(services.apiBase, IC008_OWNER_EMAIL, '合成 IC-008 视频验收用户')
@@ -268,7 +267,6 @@ export async function setupVideoRuntime(): Promise<VideoRuntime> {
     await prepareVideoModels(services, namespace, owner, workspaceId)
     assets = await connectGeneratedClient('business', services.assetsDatabaseUrl)
     const base = {
-      price,
       services,
       workspaceId,
       projectId: project.id,
@@ -364,15 +362,17 @@ export function readArchivedVersionLink(runtime: VideoRuntime, platformVersionId
 
 async function pricedServices() {
   const amount = { currency: 'CNY' as const, amount: '0.000080' }
-  const price = {
-    profileKey: String(IC008_MODELS.full),
-    priceVersion: 'test-video-price-v1',
-    estimatedCny: amount,
-    calculatedCny: amount,
-    chargedCny: amount,
+  const services = await startWebServices({ holdsToModelSimulator: true, modelUsage: true })
+  for (const profileKey of [IC008_MODELS.full, IC008_MODELS.async, IC008_MODELS.fail]) {
+    services.modelSimulator.setModelCost({
+      profileKey,
+      priceVersion: 'test-video-price-v1',
+      estimatedCny: amount,
+      calculatedCny: amount,
+      chargedCny: amount,
+    })
   }
-  const services = await startWebServices({ holdsToModelSimulator: true, modelUsage: true, modelCost: price })
-  return { price, services }
+  return services
 }
 
 export async function prepareCyProject({ services, workspaceId, owner }: VideoRuntime) {
