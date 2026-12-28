@@ -1,10 +1,11 @@
+import { withVideoPrices } from './video-order-ic-fixture.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import type { GenerationInput } from '../src/canvas-assistant/generation-types.js'
 import * as flow from './support/mp-005-generation-flow.mts'
-import { projectModelsPath } from './support/mp-005-harness.mts'
+import { loopback, videoLoopback } from './support/qa-ica-visual-loopback.mts'
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
 import { modelRequests, modelSubmitBody } from './support/script-video-http-model-helpers.mts'
 
@@ -193,23 +194,6 @@ test('IC-010 编辑按 B A 顺序锁定版本，运行后切换恢复只查原�
   ])
 })
 
-function loopback(fx: flow.GenerationFixture) {
-  return {
-    async preflightProjectGeneration(_: unknown, body: unknown) {
-      const result = await fx.harness.request(
-        projectModelsPath(fx.sc, fx.projectA.id, '/generate/preflight'),
-        { method: 'POST', cookie: fx.sc.group.account.cookie, body },
-      )
-      assert.equal(result.status, 200, result.text)
-      return result
-    },
-    async generateProjectArtifacts(_: unknown, body: unknown) {
-      const result = await flow.postGeneration(fx, fx.projectA.id, body)
-      assert.ok(result.status < 300, result.text)
-      return result
-    },
-  }
-}
 const video = {
   ...image,
   profileKey: 'ica-video',
@@ -246,11 +230,13 @@ function videoInput(models: unknown): GenerationInput {
 }
 
 test('IC-010 两镜定稿整段静音六秒，音图引用保序，单笔视频归档', async (t) => {
-  const fx = await flow.startGenerationFixture()
+  const fx = await withVideoPrices(await flow.startGenerationFixture(), video)
   t.after(() => fx.close())
   const sim = fx.harness.simulator
   seedLProfile(sim, fx.ns, video)
-  const execute = await prepareVisual(videoInput(loopback(fx)))
+  const gateway = videoLoopback(fx)
+  const execute = await prepareVisual(videoInput(gateway))
+  await gateway.confirmPrice(100)
   assert.equal(modelRequests(sim).length, 0)
   const result = await execute()
   assert.equal(result.status, 'succeeded')
@@ -268,11 +254,13 @@ test('IC-010 两镜定稿整段静音六秒，音图引用保序，单笔视频�
   )
   assert.equal(generation.resolution, '720p')
   assert.equal(generation.aspectRatio, '16:9')
-  const defaults = videoInput(loopback(fx))
+  const defaults = videoInput(gateway)
   defaults.req.key = 'ica-video-defaults'
   delete defaults.args.seconds
   delete defaults.args.generateAudio
   const defaultPlan = await prepareVisual(defaults)
+  await gateway.confirmPrice(100)
+  assert.equal(modelRequests(sim).length, 1)
   assert.equal((await defaultPlan()).artifacts[0]?.durationMs, 4000)
   assert.equal(modelRequests(sim).length, 2)
 })

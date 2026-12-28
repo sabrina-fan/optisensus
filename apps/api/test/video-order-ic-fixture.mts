@@ -17,13 +17,16 @@ const cost = {
 }
 const confirmations = new Map<string, string>()
 
-export async function withVideoPrices(original: GenerationFixture): Promise<GenerationFixture> {
+export async function withVideoPrices(
+  original: GenerationFixture,
+  profile?: { profileKey: string; modelId: string },
+): Promise<GenerationFixture> {
   const simulator = await startMp005Simulator({
     ...identityConfig,
     publicKey,
     baseScope: identityConfig.scope,
     environment: 'test',
-    modelCost: cost,
+    modelCost: profile ? { ...cost, profileKey: profile.profileKey } : cost,
   })
   try {
     seedLProfiles(simulator, original.ns)
@@ -34,7 +37,7 @@ export async function withVideoPrices(original: GenerationFixture): Promise<Gene
       workspaceId,
       workbench: 'ic',
       entitlementId: openingIdFor(original.ns),
-      model: 'vendor-l-video-ic-v1',
+      model: profile?.modelId ?? 'vendor-l-video-ic-v1',
       operation: 'media.generate',
       limitAmountCny: { currency: 'CNY', amount: '1.000000' },
       terms: [
