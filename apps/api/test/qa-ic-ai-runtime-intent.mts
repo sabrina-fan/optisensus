@@ -38,6 +38,7 @@ const PROMPTS: IntentPrompt[] = [
   route('character-reference', '生成一张角色参考图', '图片创作', '角色设定'),
   route('scene-reference', '场景参考', '剧情与剧本 Skill'),
   route('scene-image', '场景图', '剧情与剧本 Skill', '图片创作'),
+  route('organize', '整理画布', '剧情与剧本 Skill', '画布整理'),
   route('audio-only', '生成音频'),
   route('motion-subject', '让路人避让动起来', '剧情与剧本 Skill', '视频创作', '单镜头'),
   route('motion-break', '让画面\r动起来', '剧情与剧本 Skill'),
