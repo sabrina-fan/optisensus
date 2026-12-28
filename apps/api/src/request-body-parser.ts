@@ -62,6 +62,12 @@ function isArchiveJsonPath(pathname: string): boolean {
 function jsonPolicy(request: FastifyRequest, limits: ApiUploadLimits) {
   const path = pathnameOf(request.url)
   if (
+    request.method === 'PUT' &&
+    /^\/v1\/workbench\/workspaces\/[^/]+\/workbenches\/ic\/canvases\/[^/]+\/document$/u.test(path)
+  ) {
+    return { bodyLimit: limits.canvasDocumentJson, tooLarge: bodyTooLarge }
+  }
+  if (
     request.method === 'POST' &&
     /^\/v1\/workbench\/workspaces\/[^/]+\/workbenches\/jm\/projects\/[^/]+\/jm\/tasks\/[^/]+\/draft$/u.test(
       path,

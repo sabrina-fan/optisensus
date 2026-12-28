@@ -40,6 +40,7 @@ async function withFastify<T>(
 ): Promise<T> {
   const fastify = Fastify({ logger: false })
   registerApiBodyParsers(fastify, limits)
+  fastify.put('/v1/workbench/workspaces/:workspaceId/*', async () => ({ ok: true }))
   fastify.post('/v1/workbench/workspaces/:workspaceId/*', async (request) => {
     if (handle) return handle(request.body as Buffer)
     return {
@@ -58,14 +59,20 @@ async function withFastify<T>(
   }
 }
 
-function streamingPost(baseUrl: string, path: string, contentType: string, size: number): Promise<Response> {
+function streamingRequest(
+  baseUrl: string,
+  path: string,
+  contentType: string,
+  size: number,
+  method = 'POST',
+): Promise<Response> {
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       controller.enqueue(new Uint8Array(size).fill(0x61))
     },
   })
   return fetch(`${baseUrl}${path}`, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': contentType },
     body,
     duplex: 'half',
@@ -137,7 +144,7 @@ test('W7 API JSON 解析器对无 Content-Length 的超限流提前拒绝且普�
   })
   await withFastify(limits, async (baseUrl) => {
     const over = await withDeadline(
-      streamingPost(baseUrl, ordinaryPath, 'application/json', 33),
+      streamingRequest(baseUrl, ordinaryPath, 'application/json', 33),
       1000,
       '普通 JSON 超限',
     )
@@ -150,7 +157,7 @@ test('W7 API JSON 解析器对无 Content-Length 的超限流提前拒绝且普�
     assert.equal(ok.status, 200)
 
     const archiveOver = await withDeadline(
-      streamingPost(baseUrl, archivePath, 'application/json', 64 * 1024 + 5),
+      streamingRequest(baseUrl, archivePath, 'application/json', 64 * 1024 + 5),
       1000,
       '归档 JSON 超限',
     )
@@ -169,7 +176,7 @@ test('W7 API 媒体原始请求体按配置上限拒绝无 Content-Length 的超
   const limits = resolveApiUploadLimits({ OPTISENSUS_API_PDF_BODY_BYTES: '32' })
   await withFastify(limits, async (baseUrl) => {
     const over = await withDeadline(
-      streamingPost(baseUrl, ordinaryPath, 'application/pdf', 33),
+      streamingRequest(baseUrl, ordinaryPath, 'application/pdf', 33),
       1000,
       'PDF 超限',
     )
@@ -240,7 +247,7 @@ test('W7 API 原始大请求并发上限在校验异常后释放', async () => {
         '校验异常释放',
       )
       const oversized = await withDeadline(
-        streamingPost(baseUrl, ordinaryPath, 'application/pdf', 65),
+        streamingRequest(baseUrl, ordinaryPath, 'application/pdf', 65),
         800,
         '解析超限',
       )
@@ -325,7 +332,7 @@ test('JM-015 API 草稿超限流保留业务错误且遵守显式 JSON 限制', 
   const path = '/v1/workbench/workspaces/w/workbenches/jm/projects/p/jm/tasks/t/draft'
   await withFastify(limits, async (baseUrl) => {
     const response = await withDeadline(
-      streamingPost(baseUrl, path + '?v=1', 'application/json', 1025),
+      streamingRequest(baseUrl, path + '?v=1', 'application/json', 1025),
       1500,
       '草稿上限',
     )
@@ -383,5 +390,26 @@ test('W7 分块媒体在写入途中超限仍返回 413 并释放已占用的额
       assert.equal(((await response.json()) as { code: string }).code, 'FST_ERR_CTP_BODY_TOO_LARGE')
       assert.equal(await pdfStatus(baseUrl, chunk), 200)
     }
+  })
+})
+
+test('IC-DIR-SHOT 仅 IC 画布文档 PUT 扩容，分块上传和显式 JSON 限制仍生效', async () => {
+  const path = '/v1/workbench/workspaces/ws-1/workbenches/ic/canvases/prj_1/document'
+  const headers = { 'Content-Type': 'application/json' }
+  await withFastify(resolveApiUploadLimits({}), async (base) => {
+    const body = '{}' + ' '.repeat(1024 * 1024 - 1)
+    const put = { method: 'PUT', headers, body }
+    assert.equal((await fetch(base + path + '?v=1', put)).status, 200)
+    assert.equal((await fetch(base + path, { method: 'POST', headers, body })).status, 413)
+    for (const other of [path.replace('/ic/', '/cy/'), path + '/extra', ordinaryPath]) {
+      assert.equal((await fetch(base + other, put)).status, 413)
+    }
+    const stream = streamingRequest(base, path, 'application/json', 4 * 1024 * 1024 - 32 * 1024 + 1, 'PUT')
+    assert.equal((await withDeadline(stream, 2000, '画布分块上传')).status, 413)
+  })
+  await withFastify(resolveApiUploadLimits({ OPTISENSUS_API_JSON_BODY_BYTES: '32' }), async (base) => {
+    const put = (size: number) => fetch(base + path, { method: 'PUT', headers, body: '{}'.padEnd(size) })
+    assert.equal((await put(32)).status, 200)
+    assert.equal((await put(33)).status, 413)
   })
 })
