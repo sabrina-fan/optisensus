@@ -323,3 +323,21 @@ python3 -B docs/check.py
 此前本机缺 `.venv/bin/python` 与 `.venv/bin/lint-imports` 的临时环境问题已用锁文件离线恢复，`pnpm check` 与定向 `pnpm fix` 均已通过。`pnpm architecture --fitness` 的 33 项架构测试与边界检查通过，但当前 HEAD 仍有 75 项既有可维护性债务导致命令退出 1；本次仅拆分新增测试，新增文件不再出现在债务清单，未修改基线或无关文件。该项仍作为当前工作树的整体门禁阻塞如实保留。
 
 本地可验证的三工作台隔离、关闭回退、能力关闭后固定流程、关闭浏览器后继续执行、权限与导出格式、预览和原片保护继续由既有本轮 6/6 与历史证据支撑。真实模型已通过远端 `14e58961` 五类最小入口和 `9aee` 四条 MediaKit/HappyWan 调用部分闭环；真实 COS 前缀可读写与 Range，但删除、版本控制、CORS、ACL 权限仍 403，完整生命周期未闭环。真实业务全链路、授权与费用条件仍缺，[QA-JM](../issues/QA-JM.md) 仍为 `in-progress`，因此 QA-SHARED 保持 `in-progress`，不能签收。未部署、未推送、未切换生产、未修改 SCRM 或生产对象。
+
+## 逐台授权与审批降权（2026-12-28 UTC）
+
+业务 `567243a7` 首跑 12/13。旧审批页收到 403 后自动导航，测试又立即手动刷新，两次均出现 ERR_ABORTED。在 `e873c54b` 重建仍能复现。`21f621e4` 只修改[浏览器用例](../../../apps/web/test/qa-shared-focus-workflow.spec.mts)。先等页面转为只读，再执行原来的手动刷新。前后均核对原运行编号、待确认状态、审批禁用与后继尝试为零。单例 1/1，工作流相关 5/5 与权限相关 8/8，合计去重 13/13。合入 `b3d3dbdc` 时再跑单例 1/1，见[手动刷新后实页](qa-shared/scoped-downgrade-1228.png)。
+
+- 旧制和逐台授权探针均观察到一次自动导航。IC 和 JM 推进同一 CY 运行均返回 404，授权管理员才可继续。
+- 逐台撤权后详情、清单、新签与旧页续签返回 403。已签地址在模拟的 2 秒有效期内仍可读，到期拒绝。其他工作台共六次取回字节一致。逐台关闭再开后没有继承旧角色，重新授权也不能读取旧归档。IC 同名个人素材仅导出本人正文，撤权后旧页面导出被拒。
+- 在 `b3d3dbdc` 整合 CY-011 期间，macOS 两个浏览器测试文件 3/3。验证临时数据库失败释放监听、Chromium 和 WebKit 播放及清理预览后原件不变、关浏览器时已受理任务由独立 Worker 推进至成功且重开可见。保留既有历史截图。
+- 使用本机临时库、正式 Web/API 和合成平台。此次没有 Windows 实机、真实 COS 或供应商联调。QA-JM 仍未签收。
+
+复跑前构建业务服务并隔离截图目录。在业务仓根执行以下命令。逐台探针与日志另存于 ic011-tests-qa 工作树 `.cache/qa-shared-scoped-1228/` 的 summary.md 和 fix-summary.md 所列目录。
+
+```sh
+pnpm --dir apps/web exec playwright test -c playwright.config.mts \
+  test/qa-shared-focus-workflow.spec.mts --workers=1 --global-timeout=210000 --update-snapshots=none
+node --test --test-concurrency=1 --test-timeout=230000 \
+  apps/web/test/qa-shared-preview-browser.test.mts apps/web/test/qa-shared-worker-browser.test.mts
+```
