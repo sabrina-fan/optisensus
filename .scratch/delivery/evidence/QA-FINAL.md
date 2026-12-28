@@ -204,3 +204,44 @@ IC-011 另在临时库以正式 API 和 Worker 复测。换素材 ID 或写入�
 - 业务 `pnpm check`、类型检查、`pnpm test`、`pnpm formal`、`pnpm architecture --fitness` 均通过。架构 37 项，新增债务 0，重复片段 2254 对，新增重复率不可比。主树 `pnpm verify full` 记录 `7f986cb6004149cd8507a6a11d0bf1c0`，74/78 匹配，CY-017～020 待定，16 条原版样例回放。另附早一版 `e62e258c` 的[逐号严格验收](qa-final-1228/strict-all-e62e258c.json)，74 项共 653 条样例。此项须在最终锁版后重跑。
 - Playwright 单工复测 4/4。普通成员直达资料发布页返回工作空间，不请求管理批次。同账号跨三台授权及会话降级通过。工作流在缺预算账户、无定价、余额不足时均未派单，管理员经 API 配置后，同一运行完成预览、审批与样片，见[缺账户](qa-final-1228/workflow-missing.png)与[恢复后](qa-final-1228/workflow-completed.png)。另验[画布助手自动回退](QA-AI.md#ic-010-显式自动回退)。工作流使用合成媒体回执，未验证管理网页开户。
 - 主树设置 `OPTISENSUS_RUNTIME_ROOT` 为中台主树绝对路径，执行 `pnpm --filter @optisensus/api test:qa`，73 项通过，0 项失败。真实 COS 和百炼文本调用两项跳过。取消后可补登记的正式结果仍按 MP-002 保留，见[授权复用反例](QA-RUNTIME.md#20-取消与补登记共用写入授权2026-12-28-utc)。
+
+### 9d424897 回归与真实环境复查（2026-12-28 UTC）
+
+业务 `9d424897` 和本机中台 `2a2aa682` 的十份契约一致。已部署中台为 `14e58961`，缺少本地后续加入的 MP-CNY 和 MP-COST 契约。以下分别列出本机复测、经已部署服务的真实调用与历史回读。保留未决项，未签收整票。
+
+#### 本地合成验收
+
+- CY-011 首次缺少选题范围，刷新后重试还会换请求号。现可选择[本书已存轮次](qa-final-1228/cy-ideas-scope.png)，同标签页内刷新后重试原请求，选稿重开仍显示[本轮引用](qa-final-1228/cy-ideas-draft.png)。正式页面验证跨轮隔离、跨书 422 和只读 403。使用临时库的合成历史记录，不含第三方采集。
+- JM-006、JM-012 首次缺少当前首段入口，版本参数返回 400。现可从复核片段绑定当前首段并取尾帧，见[浅色](qa-final-1228/jm-bind-light.png)与[深色](qa-final-1228/jm-bind-dark.png)。上传会话过期仍可操作。相同摘要换版后拒绝旧版本，连点复用，切换任务后不跟随迟到响应，第二段重做预览恢复且无新增模型调用。
+- MP-006-R 由业务测试客户端直连本机中台 HTTP 和 WebSocket，语音上游为本机替身。初次漏签 platform.probe 导致 401，补齐后验证跨主体 403、断线重连、重复片去重、取消和撤权。终稿缺起点时保留 0–200 ms 未确认区间。业务客户端读回唯一回执，46 tokens，费用未知。业务网页未接入实时麦克风。
+- 三台普通成员分别登录、重登和下载，3/3 通过。核对 10 次权限，20 次跨台读项目均为 403。IC 画布 ZIP 的内嵌图与下载逐字节一致，回导成功。CY 图书成片 252 帧、JM 口播 96 帧完整解码。三个成功场景均已回收临时库。此处使用平台替身，覆盖当前逐台授权版本，后续删除旧角色的改动需重新验证。
+- `30d2ddec` 的 IC-DATA / CY-DATA 合成包验证通过，Python 32 项、API 12 项、浏览器 7 项。四角色 HTTP 探针 129 个检查点通过，撤权后旧直链及 Range 均 403，撤回后旧资源 404，本人副本可读。未发布原包，人体模型与 11 项声音仍待许可核对。
+
+#### 验证命令和范围
+
+设置 `OPTISENSUS_RUNTIME_ROOT` 指向已构建的本机中台，使用临时 PostgreSQL 与 Redis。在业务仓根先运行 `pnpm build:business`。首次登记检查缺实时转写与首段取帧两个文件，补入 API 和 Web 的 test:qa 后通过。
+
+```sh
+pnpm test:registry
+node --test --test-concurrency=1 --test-timeout=160000 apps/api/test/qa-ai-wire-realtime.test.mts apps/api/test/qa-realtime-pair.test.mts apps/web/test/qa-jm-tail-current.test.mts
+pnpm --dir apps/web exec playwright test -c playwright.config.mts test/cy-011-research.spec.mts --workers=1 --global-timeout=200000 --update-snapshots=none --trace=off --output=../../.cache/cy-pair-run
+node --test --test-concurrency=1 --test-timeout=160000 apps/api/test/{qa-booktext-references,qa-booktext-ideas,book-studio-reference-http,book-studio-domain,qa-frame-pair,qa-jm-frame-bind}.test.mts apps/web/test/jm-011-remake-model.test.mts
+```
+
+上述三组依次为 9/9、1/1、34/34。检查、类型、架构、形式化和 `pnpm test` 通过，架构新增债务 0。`pnpm verify full` 运行号 `7d70030b541549d4bc01f0a82bb0e2ce`，`pnpm affected` 触发全量 `0aff3459fbe2487282a9397d0c33dbee`，均通过。分别运行 `pnpm migration:gate` 检查 CY-011、JM-006、JM-012 和 MP-006 通过。总表 74/78，CY-017～020 暂缓。16 条原版回放为总数，未把四次运行累加。锁版后仍需全编号复核。
+
+#### 真实调用与历史复查
+
+见[脱敏回执和下载核对](qa-final-1228/cloud-9d424897.json)。本轮业务 `30d2ddec` 的本机中台直连百炼测试在发往供应商前返回 OUTBOUND_URL_BLOCKED。保留拒绝记录，未调整网络策略。业务正式 HTTP 另接已部署中台，先查档案，未声明 max_tokens，选用已发布的无参数 qwen-plus v1。独立合成账号仅提交一次，HTTP 202，返回 OK。原键和原单两次回读一致，非成员 403。唯一成功回执输入 12、输出 1。临时预算保留 128 tokens 待核，结算 0。实扣金额未知。
+
+在 `9d424897` 通过已登记主体复查历史 Chat、OCR、文件转写、语音合成和实时转写，五笔均通过当前业务用量解析器和原单身份校验。另对四笔历史合成媒体单按原编号和命名空间只读核对归属，再用原主体访问部署端。初次查单使用 model.read 返回 403，按客户端契约改为 model.execute 查原单、model.read 查用量，两组各 4/4。九笔各有一条成功回执，供应商费用均未知，未重发。
+
+- 原主体重新获取短时预览授权，两条分离音轨、HappyWan 参考视频和深度视频均可下载，字节数和 SHA-256 与历史记录一致。首次探针误将签发路径当作下载路径，修为正式授权路径并保留同源限制。HappyWan 为 49 帧、2.041667 秒，回执 2 秒，有水印。另查 Seedance 旧拒绝单，调用内无用量数据，统一用量仍有一条失败回执，实扣未知。未重试该单。
+- 深度视频走不可寻址管道遇到 partial file。相同摘要的文件按可寻址方式完整解码 HEVC 10-bit 90 帧。业务 `30d2ddec` 回放跟踪 89/89 帧对，46 个关键帧，零回退。[实物核对](qa-final-1228/depth-export.png)从上到下为原片、深度和导出。固定版保留关键帧但使用计数为零，跟随版仅计实际使用的两镜。未核供应商保留及删除条件。
+- MP-VAD 另取既有同源 6 秒粉噪合成样片，在 `30d2ddec` 本地复验。分离双轨零样本延迟，兼容混音相对干声能量停顿少恢复 279 ms。两句原声同相分量在分离混音中分别再降低 26.56 和 26.40 dB，重叠背景相对自身停顿基准仍损失约 3.15 dB。未改默认混音，未验多人叠声和完整听感。
+- 本机模拟 COS 11/11。真实 COS 的桶地域查询为 200，版本、CORS、ACL 和两个浏览器来源的预检均为 403。正式测试在存储启动时返回 storage_config_invalid，未进入三台上传。本轮新增、删除的真实 COS 对象均为 0，旧保留对象未动。已部署中台的文件下载不会证明真实 COS 直传通过。
+
+#### 主树和交付复验
+
+- 业务主树快进至 `9d424897` 后重建并运行 `pnpm --filter @optisensus/api test:qa`。81 项中通过 79 项，失败 0 项。默认跳过真实 COS 和百炼 2 项，两项实测的实际入口和失败原因分别见上节。本机中台同一提交 `2a2aa682` 的 `pnpm --dir ../tc-agent-runtime platform:verify` 通过，SDK 27、数据库 74、API 1056、媒体 Worker 162、独立运行检查 11。
+- CY-016 从正式编辑器回访修订 0，导出横竖 720p 和 1080p。四片均为 30 fps、60 帧、音画各 2 秒，字幕及工程包核对通过。发现单独的编辑缺口。确认稿 `598d2f2a` 的 `cy.js` 第 606–629 行要求「基于此版编辑」复制所选版。此时选择 0 后另存 2 仍继承 1 的替换和字幕。保留该版本首败，下载旧版不能作为编辑副本通过的证据。

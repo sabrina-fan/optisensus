@@ -1,0 +1,512 @@
+{
+  "checkedAt": "2026-12-28T05:38:48.308Z",
+  "version": {
+    "http": 200,
+    "commit": "14e58961e5d641120ead96d01159c7ba8fd421b1",
+    "releaseId": "14e58961e5d6",
+    "dirty": false
+  },
+  "health": {
+    "http": 200,
+    "status": "ok",
+    "traceMatches": false
+  },
+  "ready": {
+    "http": 200,
+    "status": "ready",
+    "workerReady": true,
+    "traceMatches": true
+  },
+  "service": "platform-api",
+  "contractVersion": "0.8.0",
+  "capabilities": [
+    {
+      "purpose": "text.generate",
+      "provider": "bailian",
+      "configVersion": 1,
+      "available": true
+    },
+    {
+      "purpose": "speech.transcribe",
+      "provider": "bailian",
+      "configVersion": 2,
+      "available": true
+    },
+    {
+      "purpose": "vision.ocr",
+      "provider": "bailian",
+      "configVersion": 2,
+      "available": true
+    },
+    {
+      "purpose": "speech.synthesize",
+      "provider": "bailian",
+      "configVersion": 2,
+      "available": true
+    },
+    {
+      "purpose": "text.generate",
+      "provider": "bailian",
+      "configVersion": 1,
+      "available": true
+    },
+    {
+      "purpose": "video.generate",
+      "provider": "happywan",
+      "configVersion": 1,
+      "available": true
+    },
+    {
+      "purpose": "speech.vad",
+      "provider": "volcengine-mediakit",
+      "configVersion": 1,
+      "available": true
+    },
+    {
+      "purpose": "audio.separation",
+      "provider": "volcengine-mediakit",
+      "configVersion": 1,
+      "available": true
+    },
+    {
+      "purpose": "vision.depth",
+      "provider": "volcengine-mediakit",
+      "configVersion": 1,
+      "available": true
+    },
+    {
+      "purpose": "speech.transcribe.realtime",
+      "provider": "volcengine-agent-plan",
+      "configVersion": 1,
+      "available": true
+    },
+    {
+      "purpose": "video.generate",
+      "provider": "seedance",
+      "configVersion": 3,
+      "available": true
+    }
+  ],
+  "mode": "GET only",
+  "sourceRevision": "9d424897",
+  "originalUsage": {
+    "checkedAt": "2026-12-28T05:41:14.418Z",
+    "method": "GET",
+    "source": "QA-AI real-20261227",
+    "result": [
+      {
+        "kind": "chat",
+        "tag": "41ba3b5d5d6c",
+        "http": 200,
+        "contractValid": true,
+        "identityMatches": true,
+        "state": "unknown",
+        "receipts": 1,
+        "outcome": "succeeded",
+        "totalTokens": 50,
+        "feeMicros": null,
+        "unknownCount": 1
+      },
+      {
+        "kind": "ocr",
+        "tag": "c87c08c17f97",
+        "http": 200,
+        "contractValid": true,
+        "identityMatches": true,
+        "state": "unknown",
+        "receipts": 1,
+        "outcome": "succeeded",
+        "totalTokens": 505,
+        "feeMicros": null,
+        "unknownCount": 1
+      },
+      {
+        "kind": "file-asr",
+        "tag": "46c38dc5478c",
+        "http": 200,
+        "contractValid": true,
+        "identityMatches": true,
+        "state": "unknown",
+        "receipts": 1,
+        "outcome": "succeeded",
+        "totalTokens": null,
+        "feeMicros": null,
+        "unknownCount": 1
+      },
+      {
+        "kind": "tts",
+        "tag": "1a169ab64b40",
+        "http": 200,
+        "contractValid": true,
+        "identityMatches": true,
+        "state": "unknown",
+        "receipts": 1,
+        "outcome": "succeeded",
+        "totalTokens": null,
+        "feeMicros": null,
+        "unknownCount": 1
+      },
+      {
+        "kind": "realtime-002.result",
+        "tag": "0f2d6142a940",
+        "http": 200,
+        "contractValid": true,
+        "identityMatches": true,
+        "state": "unknown",
+        "receipts": 1,
+        "outcome": "succeeded",
+        "totalTokens": null,
+        "feeMicros": null,
+        "unknownCount": 1
+      }
+    ]
+  },
+  "originalMediaOrders": {
+    "checkedAt": "2026-12-28T05:45:01.489Z",
+    "method": "READ ONLY + GET",
+    "records": [
+      {
+        "purpose": "audio.separation",
+        "invocation": "24e94d6f3249",
+        "usage": "7476d99b0e88",
+        "actorVerified": true,
+        "orderHttp": 200,
+        "usageHttp": 200,
+        "sameOrder": true,
+        "status": "succeeded",
+        "usageLinked": true,
+        "state": "unknown",
+        "receipts": [
+          "succeeded"
+        ],
+        "feeMicros": null,
+        "unknownCount": 1
+      },
+      {
+        "purpose": "video.generate",
+        "invocation": "4fe4fb4e6a46",
+        "usage": "126b2aff09d8",
+        "actorVerified": true,
+        "orderHttp": 200,
+        "usageHttp": 200,
+        "sameOrder": true,
+        "status": "succeeded",
+        "usageLinked": true,
+        "state": "unknown",
+        "receipts": [
+          "succeeded"
+        ],
+        "feeMicros": null,
+        "unknownCount": 1
+      },
+      {
+        "purpose": "speech.vad",
+        "invocation": "51db22bf3395",
+        "usage": "096d283287fa",
+        "actorVerified": true,
+        "orderHttp": 200,
+        "usageHttp": 200,
+        "sameOrder": true,
+        "status": "succeeded",
+        "usageLinked": true,
+        "state": "unknown",
+        "receipts": [
+          "succeeded"
+        ],
+        "feeMicros": null,
+        "unknownCount": 1
+      },
+      {
+        "purpose": "vision.depth",
+        "invocation": "ae5a8efa821e",
+        "usage": "ab9fa9bbc791",
+        "actorVerified": true,
+        "orderHttp": 200,
+        "usageHttp": 200,
+        "sameOrder": true,
+        "status": "succeeded",
+        "usageLinked": true,
+        "state": "unknown",
+        "receipts": [
+          "succeeded"
+        ],
+        "feeMicros": null,
+        "unknownCount": 1
+      }
+    ]
+  },
+  "currentDownloads": {
+    "checkedAt": "2026-12-28T05:45:44.504Z",
+    "evidence": [
+      {
+        "purpose": "audio.separation",
+        "bytes": 264678,
+        "digest": "4593ce75397cd2297b014179badb00466995ecab37d4a59ae52f495edb71f802",
+        "grant": 201,
+        "read": 200,
+        "matches": true,
+        "pipeDecode": true
+      },
+      {
+        "purpose": "audio.separation",
+        "bytes": 264678,
+        "digest": "d1daff7eef55bce4d6fce57eb2fb65df7ff8543d8640a88a596300108a0015e0",
+        "grant": 201,
+        "read": 200,
+        "matches": true,
+        "pipeDecode": true
+      },
+      {
+        "purpose": "video.generate",
+        "bytes": 261647,
+        "digest": "a8eb8fdc1f28335d961d8d4cb4edda7dd725d55dc5f10a5f27aca26840a0c743",
+        "grant": 201,
+        "read": 200,
+        "matches": true,
+        "decodeSeekable": true,
+        "media": {
+          "codec_name": "h264",
+          "width": 480,
+          "height": 854,
+          "pix_fmt": "yuv420p",
+          "duration": "2.041667",
+          "nb_read_frames": "49"
+        },
+        "pipeDecode": true
+      },
+      {
+        "purpose": "vision.depth",
+        "bytes": 203280,
+        "digest": "7d4ea2e9909d3d8e39eae150fa9f97dc90063f2e5d5a8173ba400dfc4aa0f70f",
+        "grant": 201,
+        "read": 200,
+        "matches": true,
+        "decodeSeekable": true,
+        "media": {
+          "codec_name": "hevc",
+          "width": 640,
+          "height": 360,
+          "pix_fmt": "yuv420p10le",
+          "duration": "3.000000",
+          "nb_read_frames": "90"
+        },
+        "pipeDecode": false
+      }
+    ]
+  },
+  "newChat": {
+    "businessRevision": "30d2ddec",
+    "platformRelease": "14e58961",
+    "provider": "bailian",
+    "model": "qwen-plus",
+    "events": [
+      {
+        "time": "2026-12-28T05:41:39.104Z",
+        "stage": "before",
+        "http": 200,
+        "unit": "total_tokens",
+        "limit": 1000000,
+        "available": 1000000,
+        "reserved": 0,
+        "settled": 0,
+        "rows": [],
+        "entries": []
+      },
+      {
+        "time": "2026-12-28T05:41:39.664Z",
+        "stage": "single POST",
+        "http": 202,
+        "code": null,
+        "replayed": false,
+        "order": {
+          "idTag": "c987fa070326d8",
+          "status": "succeeded",
+          "modelCorrect": true,
+          "version": 1,
+          "emptyParams": true,
+          "code": null,
+          "exactOK": true,
+          "trimmedOK": true,
+          "hasProviderReceipt": true,
+          "usageTag": "54d2da39ba8489",
+          "input": 12,
+          "output": 1,
+          "total": 13
+        }
+      },
+      {
+        "time": "2026-12-28T05:41:39.729Z",
+        "stage": "lookup",
+        "order": {
+          "idTag": "c987fa070326d8",
+          "status": "succeeded",
+          "modelCorrect": true,
+          "version": 1,
+          "emptyParams": true,
+          "code": null,
+          "exactOK": true,
+          "trimmedOK": true,
+          "hasProviderReceipt": true,
+          "usageTag": "54d2da39ba8489",
+          "input": 12,
+          "output": 1,
+          "total": 13
+        },
+        "sameId": true,
+        "sameUsage": true
+      },
+      {
+        "time": "2026-12-28T05:41:39.818Z",
+        "stage": "business read",
+        "http": 200,
+        "order": {
+          "idTag": "c987fa070326d8",
+          "status": "succeeded",
+          "modelCorrect": true,
+          "version": 1,
+          "emptyParams": true,
+          "code": null,
+          "exactOK": true,
+          "trimmedOK": true,
+          "hasProviderReceipt": true,
+          "usageTag": "54d2da39ba8489",
+          "input": 12,
+          "output": 1,
+          "total": 13
+        },
+        "sameId": true,
+        "sameUsage": true
+      },
+      {
+        "time": "2026-12-28T05:41:39.834Z",
+        "stage": "denied read",
+        "http": 403,
+        "noOrder": true
+      },
+      {
+        "time": "2026-12-28T05:41:39.857Z",
+        "stage": "usage",
+        "sameId": true,
+        "status": "unknown",
+        "quantity": 0,
+        "receipts": [
+          "succeeded"
+        ],
+        "totals": [
+          {
+            "unit": "provider_fee_micros",
+            "measured": null,
+            "unknown": 1
+          },
+          {
+            "unit": "input_tokens",
+            "measured": 12,
+            "unknown": 0
+          },
+          {
+            "unit": "output_tokens",
+            "measured": 1,
+            "unknown": 0
+          },
+          {
+            "unit": "total_tokens",
+            "measured": 13,
+            "unknown": 0
+          }
+        ]
+      },
+      {
+        "time": "2026-12-28T05:41:39.874Z",
+        "stage": "after",
+        "http": 200,
+        "unit": "total_tokens",
+        "limit": 1000000,
+        "available": 999872,
+        "reserved": 128,
+        "settled": 0,
+        "rows": [
+          {
+            "status": "reserved",
+            "estimate": 128,
+            "settled": 0,
+            "sameUsage": true
+          }
+        ],
+        "entries": [
+          [
+            "reserve",
+            null
+          ],
+          [
+            "review",
+            "platform_usage_unknown"
+          ]
+        ]
+      }
+    ]
+  },
+  "cos": {
+    "businessRevision": "30d2ddec",
+    "platformRevision": "2a2aa682",
+    "objectsWritten": 0,
+    "reason": "storage_config_invalid",
+    "requests": [
+      {
+        "method": "GET",
+        "query": "location",
+        "sign": true,
+        "status": 200,
+        "regionMatch": true
+      },
+      {
+        "method": "GET",
+        "query": "versioning",
+        "sign": true,
+        "status": 403,
+        "denied": true
+      },
+      {
+        "method": "GET",
+        "query": "cors",
+        "sign": true,
+        "status": 403,
+        "denied": true
+      },
+      {
+        "method": "GET",
+        "query": "acl",
+        "sign": true,
+        "status": 403,
+        "denied": true
+      },
+      {
+        "method": "HEAD",
+        "query": "isolated-missing-key",
+        "sign": false,
+        "status": 403
+      },
+      {
+        "method": "HEAD",
+        "query": "isolated-missing-key",
+        "sign": true,
+        "status": 404
+      },
+      {
+        "method": "OPTIONS",
+        "query": "isolated-missing-key",
+        "origin": "localhost:3000",
+        "sign": false,
+        "status": 403,
+        "originAllowed": false
+      },
+      {
+        "method": "OPTIONS",
+        "query": "isolated-missing-key",
+        "origin": "127.0.0.1:3000",
+        "sign": false,
+        "status": 403,
+        "originAllowed": false
+      }
+    ]
+  }
+}
