@@ -164,18 +164,18 @@ const instructionPriority = `【事实优先级】
 
 function instructions(
   input: RunAssistantPayload,
-  hasTools: boolean,
+  names: string[],
   context: ReturnType<typeof authorizedContext>['context'],
   state: DialogExtras['agentState'],
 ) {
   const protocol =
-    (input.toolMode === 'structured-json' || input.toolMode === 'prompt-json') && hasTools
+    (input.toolMode === 'structured-json' || input.toolMode === 'prompt-json') && names.length > 0
       ? '使用本轮指定的 JSON 工具协议。'
       : '优先使用模型原生 Tool Calling。'
   const selected = context?.nodes.filter((node) => context.selectedNodeIds.includes(node.id)) ?? []
   const defaults = input.systemSkill
     ? []
-    : [workflow, ...domainGuidance(input.messages[0].content, script, selected, state)]
+    : [workflow, ...domainGuidance(input.messages[0].content, script, selected, state, names)]
   return [instructionStart + '- ' + protocol + instructionProtocol, ...defaults, instructionPriority].join(
     '\n\n',
   )
@@ -311,7 +311,7 @@ export function assistantPrompt(
     {
       role: 'system',
       content:
-        instructions(input, names.length > 0, context, state) +
+        instructions(input, names, context, state) +
         (names.join('、') || '无') +
         (guidance ? '\n' + limits + guidance : ''),
     },

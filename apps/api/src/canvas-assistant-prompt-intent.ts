@@ -1,25 +1,56 @@
+import { organizeGuide } from './canvas-assistant/guide-organize.js'
+import { audioGuide } from './canvas-assistant/guide-audio.js'
+import { extensionGuide } from './canvas-assistant/guide-extension.js'
+import { editingGuide } from './canvas-assistant/guide-editing.js'
+import { sequenceGuide } from './canvas-assistant/guide-sequence.js'
+import { singleGuide } from './canvas-assistant/guide-single.js'
+import { videoGuide } from './canvas-assistant/guide-video.js'
+import { storyboardGuide } from './canvas-assistant/guide-storyboard.js'
+import { characterGuide } from './canvas-assistant/guide-character.js'
+import { imageGuide } from './canvas-assistant/guide-image.js'
 import type { DialogExtras } from './canvas-assistant/dialog-tools.js'
 
 // 领域指引只描述创作决策，不向模型声明工具或授予执行权限。
 const image =
-  '【图片创作】先区分新图和局部修改。交代主体位置、构图、光线和比例。逐一说明参考图约束的是身份、产品外观还是环境，修改时列出必须保留的细节。'
+  '【图片创作】先区分新图和局部修改。交代主体位置、构图、光线和比例。逐一说明参考图约束的是身份、产品外观还是环境，修改时列出必须保留的细节。' +
+  '\n\n' +
+  imageGuide
 const character =
-  '【角色设定】为同一身份固定脸型、身材和服装特征。用一致的尺度与光线安排正面、侧面、背面和面部细节。缺少可用照片时先明确文字设定。'
+  '【角色设定】为同一身份固定脸型、身材和服装特征。用一致的尺度与光线安排正面、侧面、背面和面部细节。缺少可用照片时先明确文字设定。' +
+  '\n\n' +
+  characterGuide
 const storyboard =
-  '【分镜画面】按镜头顺序编号，每格标明景别、视角、动作落点和时长。检查前后格视线、人物位置和道具是否衔接，区分拼图与逐镜交付。'
+  '【分镜画面】按镜头顺序编号，每格标明景别、视角、动作落点和时长。检查前后格视线、人物位置和道具是否衔接，区分拼图与逐镜交付。' +
+  '\n\n' +
+  storyboardGuide
 const video =
-  '【视频创作】确认时长、画幅和可用的画面与声音参考。描述主体动作、镜头运动和声音发生的时间，标清每项参考在片段中的用途。'
-const single = '【单镜头】从起始构图写到最后定格，沿一个连续动作安排机位和节奏，交代对白与环境声的进入时机。'
+  '【视频创作】确认时长、画幅和可用的画面与声音参考。描述主体动作、镜头运动和声音发生的时间，标清每项参考在片段中的用途。' +
+  '\n\n' +
+  videoGuide
+const single =
+  '【单镜头】从起始构图写到最后定格，沿一个连续动作安排机位和节奏，交代对白与环境声的进入时机。' +
+  '\n\n' +
+  singleGuide
 const sequence =
-  '【多镜头】按时间段列出各镜头的画面、动作、声音和切点，检查时长总和，并核对相邻镜头的人物、光线与运动方向。'
+  '【多镜头】按时间段列出各镜头的画面、动作、声音和切点，检查时长总和，并核对相邻镜头的人物、光线与运动方向。' +
+  '\n\n' +
+  sequenceGuide
 const extension =
-  '【视频续写】先明确接在片尾还是补拍片头，再核对衔接帧的主体姿态、机位和声场。说明切换视角或保持连续运动的方式。'
+  '【视频续写】先明确接在片尾还是补拍片头，再核对衔接帧的主体姿态、机位和声场。说明切换视角或保持连续运动的方式。' +
+  '\n\n' +
+  extensionGuide
 const editing =
-  '【视频编辑】确定源片和修改区间，分开列出替换对象、风格或动作变化，以及必须保留的背景、镜头和声音。'
+  '【视频编辑】确定源片和修改区间，分开列出替换对象、风格或动作变化，以及必须保留的背景、镜头和声音。' +
+  '\n\n' +
+  editingGuide
 const audio =
-  '【声音创作】区分音色样本、最终台词和画面内声音。按说话人核对原文，注明语气、停顿、时长与同步位置，避免重复配音。'
+  '【声音创作】区分音色样本、最终台词和画面内声音。按说话人核对原文，注明语气、停顿、时长与同步位置，避免重复配音。' +
+  '\n\n' +
+  audioGuide
 const organize =
-  '【画布整理】先核对现有分组和连线，按场景、人物或制作阶段提出布局。保留依赖关系，整理建议本身不能授权移动或删除节点。'
+  '【画布整理】先核对现有分组和连线，按场景、人物或制作阶段提出布局。保留依赖关系，整理建议本身不能授权移动或删除节点。' +
+  '\n\n' +
+  organizeGuide
 
 const directMedia =
   /[文图]生视频|视频生成|[生改]图|生成(一张|图片|视频|音频|旁白)|配音|朗读|音色|(独立|旁白)音频/u
@@ -95,11 +126,34 @@ function mediaGuidance(intent: Intent) {
   return sections
 }
 
+// 只处理固定手册文案。未开放的工具保留创作含义，但不作为可调用名称出现。
+const operationLabels: Record<string, string> = {
+  arrange_nodes: '整理布局',
+  create_group: '创建分组',
+  delete_node: '删除节点',
+  edit_image: '图片编辑',
+  generate_audio: '独立朗读',
+  generate_image: '图片生成',
+  generate_video: '视频生成',
+  get_canvas_summary: '画布摘要',
+  get_generation_config: '授权档案',
+  get_media_task_status: '媒体任务状态',
+  get_node: '节点详情',
+  get_selected_nodes: '当前选区',
+}
+
+function scopedGuide(section: string, names: readonly string[]) {
+  return section.replace(/\b[a-z]+_[a-z_]+\b/gu, (name) =>
+    names.includes(name) ? name : (operationLabels[name] ?? name),
+  )
+}
+
 export function domainGuidance(
   message: string,
   script: string,
   selected: VisibleNode[],
   state: DialogExtras['agentState'],
+  names: readonly string[],
 ) {
   // 只对已授权、裁剪过的选中节点做分类。原始资料始终留在用户消息中。
   const notes = selected.flatMap((node) => [node.title, node.prompt, node.text])
@@ -112,5 +166,8 @@ export function domainGuidance(
   const sections = needsScript(intent) ? [script] : []
   sections.push(...mediaGuidance(intent))
   if (['references', 'review', 'complete'].includes(phase) || grouping.test(text)) sections.push(organize)
-  return sections
+  if (sections.every((section) => section === script)) return sections
+  const boundary =
+    '创作手册只用于规划，不能扩大本轮工具、可见节点和档案能力。未提供的操作只作建议。写入须本人确认，媒体每轮最多一项，费用逐项确认，不能自动重试。'
+  return [boundary, ...sections.map((section) => scopedGuide(section, names))]
 }
