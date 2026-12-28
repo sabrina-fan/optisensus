@@ -18,7 +18,8 @@
 | MP-006-R 实时转写接口 | 以测试客户端直连本地中台，断开并续传重复片，查终稿、未确认区间与用量 | API `qa-realtime-pair.test.mts`，需已构建的本地中台和 `OPTISENSUS_RUNTIME_ROOT`。语音供应商用本机替身，未覆盖业务网页麦克风 |
 | CY-001-B 停顿剪辑 | 关闭再开启复用分析，点重新分析后取消、失败、确认 | Web `cy-001-b-editor-browser.test.mts`，核对旧勾选与导出 |
 | IC-001-B、IC-014 | 窄屏导入画布并重命名，场景编排生成预览和成片 | Web `qa-business-visual.spec.mts`、`ic-014-popost.spec.mts`、`popost-model.test.mts`，检查控件边界及按原单恢复 |
-| IC-010 画布助手 | 从「打开画布项目」进入画布，打开助手侧栏，检查授权范围、刷新与撤权。检查设置没有验收页链接，再访问 `/ic-010/assistant-lab` 直链，核对保存与费用提示、返回所选工作空间 | 入口用 `ui-ic-navigation.spec.mts`，正式画布用 `ic-010-board-mcp.spec.mts`，验收页用 `ic-010-assistant.spec.mts`，另跑 `ic-010-parity.spec.mts` 与 API `canvas-assistant-policy.test.mts`。见[入口核验](../../../../.scratch/delivery/evidence/QA-UX.md) |
+| IC-010 画布助手 | 从「打开画布项目」进入画布，打开助手侧栏，检查授权范围、刷新与撤权。显式选择自动回退，核对费用提示和同条件续轮复用。检查设置没有验收页链接，再访问 `/ic-010/assistant-lab` 直链，核对保存与费用提示、返回所选工作空间 | 入口用 `ui-ic-navigation.spec.mts`，正式画布用 `ic-010-board-mcp.spec.mts`，验收页用 `ic-010-assistant.spec.mts`，另跑 `ic-010-parity.spec.mts` 与 API `canvas-assistant-policy.test.mts`。见[入口核验](../../../../.scratch/delivery/evidence/QA-UX.md) |
+| SH-005 工作流预算 | 本台管理员打开成员管理中的「工作流预算与定价」，为运行成员开通费用和时长账户，逐任务发布定价。成员回到原工作流，仅恢复未完成步骤 | Web `sh-workflow-budget.spec.mts`，API `tasks-usage-ledger-http.test.mts`，检查降权、迟到响应和并发开户不覆盖已有额度 |
 | SH-ROLES 四角色 | 从平台权限管理预览迁移并确认，在工作台成员管理核对权限。用同一账号跨台创作、配置、只读查单，降级后重试 | Web `sh-roles.spec.mts`、`sh-roles-mapping.spec.mts`，API `sh-roles-http.test.mts`、`sh-roles-config-http.test.mts`，数据库 `sh-roles.test.mts`，核对[迁移与账本](../../../../.scratch/delivery/evidence/SH-ROLES.md) |
 | CY-012、CY-015 图书计费 | 批量自由创作核价后确认，换价或撤权拒绝新单，待核保留预留，重放确认不重扣 | API `book-creation-billing-http.test.mts`，分别验证旧协议、待核和已确认实扣 |
 | IC-013 Hypit | 从项目进入工作台，采样、编排、预览、导出及重开 | Web `ic-013-hypit.spec.mts`，API `hypit-production.test.mts`，核对 [IC-013 证据](../../../../.scratch/delivery/evidence/IC-013.md) |

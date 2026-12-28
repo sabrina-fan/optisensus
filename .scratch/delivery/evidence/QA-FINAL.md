@@ -253,3 +253,15 @@ node --test --test-concurrency=1 --test-timeout=160000 apps/api/test/{qa-booktex
 整合 `216fbee6`，本机正式 Web、API、临时 PostgreSQL、合成媒体和模拟平台。执行 `pnpm build:business` 后，`pnpm --dir apps/web exec playwright test -c playwright.config.mts test/editor-copy.spec.mts test/ui-005-editor-export.spec.mts --workers=1 --global-timeout=230000 --update-snapshots=none --trace=off --output=../../.cache/cy-copy` 通过 6/6。两份竖屏成片完整解码，720×1280 和 1080×1920 均为 H.264 60 帧、2 秒，AAC 48 kHz 双声道、2 秒。类型、检查、架构 37 项、单测 356 项及 `pnpm migration:gate CY-016` 均通过。补验收地图后 `4cf4c9d1` 全量验证 `02fd356216774cca9863adfcaee21845`、受影响范围全量验证 `b9c2113cdb3749e28198590cbe158d8c` 通过。74/78，CY-017～020 暂缓。
 
 另核对业务 `d7a37e0a` 与中台 `2a2aa682`，`pnpm test:containers` 与 `pnpm test:integration run --target local-synthetic` 通过。批次 `cny-1228-a10` 的两组测试空间、库、队列和对象隔离，8 个误指场景全部拒绝。再次清理均报告已清理，执行、记录、存储行、文件、Redis 键均无残留，对照数据完整。此项只覆盖本机合成环境。
+
+## 19df4ec6 工作流开户、分单位合计与回归
+
+版本　业务 `19df4ec6` 已快进到本地 `feature/sunwentong`，中台 `2a2aa682`。本机合成环境，未推送或更新部署。
+
+- 工作台管理员从[成员管理](qa-final-1228/workflow-budget-ic.png)为本台运行成员开户并逐任务定价，运行人回原工作流恢复。旧 PUT 并发写两次均返回 200，首次增加 `createOnly` 时两次 400。`2b46675e` 与 `f6965b89` 让新开户只接受一次，冲突返回 409 且原额不变。旧调额入口仍有效。IC、CY、JM 正式页面与授权、迟到隔离在 `100f948c` 复验 6/6。
+- `b2202109`、`4abc7e3c` 修复混合单位和超安全整数导致的拒读。JM 两账户合计 9007199254.740992 元，原先 422，复测 200。旧 totals 保留安全字段，超界字段为 null。新版按账户单位与币种展示，未知币种不推断。整合后 JM-003 在 `b1113db5090e4880ad6043f2ce9ebf80` 揭示旧单一单位响应新增字段。`19df4ec6` 保留单组安全合计原结构，仅混合或超界时提供精确分组。旧客户端若只接受数字，超界时需升级。
+- JM-007 和 IC-010 已保留[首败及复验](QA-PARITY.md#首败复验)。中台本机与独立 Linux 测试详见 [QA-RUNTIME 第 23 节](QA-RUNTIME.md#23-同机隔离联验与逐引擎复验)。
+
+复跑　`pnpm build:business`，业务仓设置本地中台根路径后执行 `pnpm --filter @optisensus/api test:qa`。定向 `node --test --test-concurrency=2 --test-timeout=180000 apps/api/test/{jm-009-budget-http,tasks-usage-ledger-http}.test.mts`。工作流页面使用 `pnpm --dir apps/web exec playwright test -c playwright.config.mts test/sh-workflow-budget.spec.mts --workers=1 --global-timeout=191000 --update-snapshots=none --trace=off --output=../../.cache/sun-budget`。
+
+结果　合并后主树构建通过。预算接口 16/16，双仓 QA 81 通过、0 失败，真实 COS 与模型两项默认跳过，未重投。全量 `pnpm verify full` 通过，记录 `0a5f4af6efbb40598e895f890e0c9699`。单测 356/356，架构新增债务 0。受影响范围 `pnpm affected` 选择全量，记录 `d148ada3094347b19a16a16da262fb19`。迁移全量回放原版 16 条，新版匹配 74/78，CY-017～020 暂缓。另在主树按编号分别执行 `pnpm migration:gate`，[六项严格检查](qa-final-1228/strict-19df4ec6.json)均通过，共 40 条登记样例，这六项自身的原版回放数均为 0。未据此签收原版逐项等价、QA-UX 或全系统交付。
