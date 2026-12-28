@@ -165,6 +165,33 @@ function keywordLengthError(
   return null
 }
 
+function bailianKeywordError(keywords: unknown, weight: unknown): string | null {
+  if (typeof keywords !== 'string' || !keywords) {
+    return weight === undefined ? null : '填写热词后才能指定热词权重'
+  }
+  if (typeof weight !== 'number' || ![1, 2, 3, 4, 5, 50].includes(weight)) {
+    return '百炼独立热词需要指定权重 hotwordWeight（1 至 5 或 50）'
+  }
+  const words = keywords.split('，')
+  if (weight === 50 && words.length > 50) return '百炼超级热词最多 50 个'
+  if (
+    words.some((word) =>
+      /\P{ASCII}/u.test(word) ? Array.from(word).length > 15 : word.split(/ +/u).length > 7,
+    )
+  ) {
+    return '百炼热词含非 ASCII 字符时最多 15 个字符，纯 ASCII 最多 7 个片段'
+  }
+  return null
+}
+
+function bailianParameterError(
+  fields: Record<string, ModelParameterField>,
+  values: Record<string, unknown>,
+): string | null {
+  const weight = values.hotwordWeight ?? fields.hotwordWeight?.default
+  return bailianKeywordError(values.keywords, weight) ?? bailianHintError(fields, values)
+}
+
 function bailianHintError(
   fields: Record<string, ModelParameterField>,
   values: Record<string, unknown>,
@@ -219,7 +246,7 @@ function mappedKeywordError(
     const error = mappedTargetError(profile, name, field, resolved.value)
     if (error !== null) return error
   }
-  return profile.provider === 'bailian' ? bailianHintError(fields, { ...parameters, ...mapped }) : null
+  return profile.provider === 'bailian' ? bailianParameterError(fields, { ...parameters, ...mapped }) : null
 }
 
 export function buildTranscribePayload(input: {

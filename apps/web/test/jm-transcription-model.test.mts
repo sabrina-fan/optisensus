@@ -1,3 +1,4 @@
+import './support/jm-004-hotwords.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {

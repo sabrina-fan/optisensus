@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { configureWebModelBudget } from './support/model-budget-web-api.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginNarration } from './support/jm-001-narration-web-flow.mts'
@@ -11,7 +11,7 @@ import {
 
 type NarrationServices = Awaited<ReturnType<typeof startNarrationWebServices>>
 
-async function seedBailianDualHints(services: NarrationServices): Promise<void> {
+async function seedBailianProfiles(services: NarrationServices): Promise<void> {
   const model = 'qwen-audio-3.0-asr-flash'
   await configureWebModelBudget(
     services.apiBase,
@@ -41,6 +41,19 @@ async function seedBailianDualHints(services: NarrationServices): Promise<void> 
     parameters: {
       hints: { type: 'string', required: false },
       prompt: { type: 'string', required: false },
+    },
+  })
+  services.simulator.seedProfile(services.namespace, {
+    purpose: 'speech.transcribe',
+    profileKey: 'qa-words',
+    displayName: '合成独立热词',
+    provider: 'bailian',
+    credentialAlias: 'qa-asr',
+    modelId: model,
+    capabilities: ['speech.transcribe'],
+    parameters: {
+      keywords: { type: 'string', required: false },
+      hotwordWeight: { type: 'integer', required: false, min: 1, max: 50 },
     },
   })
 }
@@ -102,27 +115,32 @@ test('JM-004 切换档案后按长度选择模式，无可用模式时禁止提�
   }
 })
 
+async function prepareBailian(page: Page, services: NarrationServices, blocked: string[], profile: string) {
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  await seedBailianProfiles(services)
+  await loginNarration(page, services)
+  await openNarrationPage(page, services, true)
+  await createJm004Task(page)
+  await uploadJm004Benchmark(page, services)
+  await page.getByTestId('transcription-model-select').selectOption(profile)
+  const submissions: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/transcribe')) {
+      submissions.push(request.method())
+    }
+  })
+  const start = page.getByTestId('transcription-start-button')
+  return { start, submissions }
+}
+
 test('JM-004 百炼双提示超限时保留热词并在浏览器阻止转写请求', async ({ page }) => {
   const services = await startNarrationWebServices()
   try {
     const blocked: string[] = []
-    await blockExternal(page, services.webBase, blocked, [services.assetsBase])
-    await seedBailianDualHints(services)
-    await loginNarration(page, services)
-    await openNarrationPage(page, services, true)
-    await createJm004Task(page)
-    await uploadJm004Benchmark(page, services)
-    await page.getByTestId('transcription-model-select').selectOption('qa-dual')
+    const { start, submissions } = await prepareBailian(page, services, blocked, 'qa-dual')
     const terms = '合成'.repeat(92) + '𠀀末'
     const keywords = page.getByTestId('transcription-keywords-input')
     await keywords.fill(terms)
-    const submissions: string[] = []
-    page.on('request', (request) => {
-      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/transcribe')) {
-        submissions.push(request.method())
-      }
-    })
-    const start = page.getByTestId('transcription-start-button')
     await start.click()
     await expect(page.getByTestId('transcription-run-error')).toContainText(
       '百炼转写提示合计 402 码点，最多 400 码点',
@@ -133,6 +151,43 @@ test('JM-004 百炼双提示超限时保留热词并在浏览器阻止转写请�
       .getByTestId('narration-transcription')
       .screenshot({ path: test.info().outputPath('total.png') })
     await keywords.fill(terms.slice(0, -1))
+    const accepted = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/transcribe'),
+    )
+    await start.click()
+    expect((await accepted).status()).toBe(202)
+    expect(submissions).toEqual(['POST'])
+    expect(blocked).toEqual([])
+  } finally {
+    await services.close()
+  }
+})
+
+test('JM-004 百炼独立热词不合法时保留输入，修正后才提交一次', async ({ page }) => {
+  const services = await startNarrationWebServices()
+  try {
+    const blocked: string[] = []
+    const { start, submissions } = await prepareBailian(page, services, blocked, 'qa-words')
+    const keywords = page.getByTestId('transcription-keywords-input')
+    const weight = page.getByTestId('model-param-hotwordWeight')
+    for (const [words, value, message] of [
+      ['甲', '', '指定权重'],
+      ['甲', '6', '1 至 5 或 50'],
+      ['', '3', '填写热词'],
+      ['甲'.repeat(16), '3', '15 个字符'],
+    ] as const) {
+      await keywords.fill(words)
+      await weight.fill(value)
+      await start.click()
+      await expect(page.getByTestId('transcription-run-error')).toContainText(message)
+      await expect(keywords).toHaveValue(words)
+      await expect(weight).toHaveValue(value)
+      expect(submissions).toEqual([])
+    }
+    await page
+      .getByTestId('narration-transcription')
+      .screenshot({ path: test.info().outputPath('words.png') })
+    await keywords.fill('甲')
     const accepted = page.waitForResponse((response) =>
       new URL(response.url()).pathname.endsWith('/transcribe'),
     )
