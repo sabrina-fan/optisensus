@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
-import type { PermissionContext } from './support/permissions-http-flow.mts'
+import { openingIdFor, type PermissionContext } from './support/permissions-http-flow.mts'
 import { budgetTestBase } from './support/jm-009-http-fixtures.mts'
 import {
   budgetPermissionAndIsolationScenario,
@@ -98,7 +98,7 @@ async function summaryFixture(workbench: 'ic' | 'cy' | 'jm') {
     const saved = await ctx.client.request(base + '/budgets', {
       method: 'PUT',
       cookie,
-      body: { model, unit, userId, ...limit },
+      body: { entitlementId: openingIdFor(group.namespace), model, unit, userId, ...limit },
     })
     assert.equal(saved.status, 200)
   }

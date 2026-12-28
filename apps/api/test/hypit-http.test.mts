@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { installSampleWorker } from './hypit-sample-http.mts'
 import { readFile } from 'node:fs/promises'
@@ -179,6 +180,7 @@ async function configureAnalysis(
     parameters: {},
   })
   await configureTestModelBudget(env.base, group.account, {
+    entitlementId: openingIdFor(group.namespace),
     workspaceId: group.workspaceId,
     workbench: 'ic',
     model,
@@ -191,6 +193,7 @@ async function configureAnalysis(
     parameters: { language: { type: 'string', default: 'zh' } },
   })
   await configureTestModelBudget(env.base, group.account, {
+    entitlementId: openingIdFor(group.namespace),
     workspaceId: group.workspaceId,
     workbench: 'ic',
     model: 'synthetic-asr',
@@ -349,6 +352,7 @@ async function checkVisionRejected(env: Env, ctx: PreviewContext, group: Group, 
     parameters: {},
   })
   await configureTestModelBudget(env.base, group.account, {
+    entitlementId: openingIdFor(group.namespace),
     workspaceId: group.workspaceId,
     workbench: 'ic',
     model: 'synthetic-director',

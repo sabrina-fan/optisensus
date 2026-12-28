@@ -1,3 +1,4 @@
+import { openingIdFor } from './permissions-http-flow.mts'
 import { seedLProfile } from './mp-005-l-fixtures.mts'
 import assert from 'node:assert/strict'
 import { createPrivateKey } from 'node:crypto'
@@ -86,7 +87,13 @@ export async function putBudget(
 ): Promise<void> {
   const response = await budgetApi(sc, '/budgets', {
     method: 'PUT',
-    body: { userId: sc.group.account.userId, model, unit, limitAmount },
+    body: {
+      entitlementId: openingIdFor(sc.group.namespace),
+      userId: sc.group.account.userId,
+      model,
+      unit,
+      limitAmount,
+    },
   })
   assert.equal(response.status, 200, response.text)
 }

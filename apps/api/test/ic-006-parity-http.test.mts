@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { setup, startRun, runOf, imageWorkflowsPath } from './support/ic-006-image-workflow-support.mts'
 import { startModelHarness, type ModelHarness } from './support/mp-005-harness.mts'
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
@@ -56,6 +57,7 @@ async function planning() {
     parameters: { temperature: { type: 'number' } },
   })
   await configureTestModelBudget(harness.base, group.account, {
+    entitlementId: openingIdFor(group.namespace),
     workspaceId: group.workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

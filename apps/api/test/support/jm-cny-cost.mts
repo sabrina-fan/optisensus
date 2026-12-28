@@ -1,3 +1,4 @@
+import { openingIdFor } from './permissions-http-flow.mts'
 import { isRecord } from '../../src/mp-005-contract-base.ts'
 import { jmSend, jmTaskPath } from './jm-http-flow.mts'
 import { currentTask, type GenerationBase } from './jm-010-generation-fixtures.mts'
@@ -212,6 +213,7 @@ async function configure(base: GenerationBase, model: string) {
       method: 'PUT',
       cookie: group.account.cookie,
       body: {
+        entitlementId: openingIdFor(group.namespace),
         userId: group.account.userId,
         unit: 'provider_fee_micros',
         model,

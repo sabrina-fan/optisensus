@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { Mp005Simulator } from './mp-005-simulator.mts'
-import type { PermissionContext } from './permissions-http-flow.mts'
+import { openingIdFor, type PermissionContext } from './permissions-http-flow.mts'
 import type { ProjectIdentity, SyntheticGroup } from './projects-http-flow.mts'
 import { listModels, modelsOf, taskBody } from './jm-http-flow.mts'
 import type { JmModelsView, JmTaskView } from './jm-http-types.mts'
@@ -53,7 +53,13 @@ export async function setBudget(
     {
       method: 'PUT',
       cookie: group.account.cookie,
-      body: { userId: group.account.userId, model, unit, limitAmount },
+      body: {
+        entitlementId: openingIdFor(group.namespace),
+        userId: group.account.userId,
+        model,
+        unit,
+        limitAmount,
+      },
     },
   )
   assert.equal(response.status, 200, `设置预算失败: ${response.text}`)

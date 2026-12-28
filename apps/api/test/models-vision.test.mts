@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { connectGeneratedClient } from '@optisensus/database'
@@ -41,6 +42,7 @@ before(async () => {
     parameters: {},
   })
   await configureTestModelBudget(harness.base, account, {
+    entitlementId: openingIdFor(namespace),
     workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

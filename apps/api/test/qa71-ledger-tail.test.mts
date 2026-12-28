@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { channel } from 'node:diagnostics_channel'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -99,6 +100,7 @@ async function prepareVideoOrder(named: boolean, outcome: 'cancelled' | 'failed'
       purpose: 'media.generate',
     })
   await configureTestModelBudget(h.base, target.group.account, {
+    entitlementId: openingIdFor(target.group.namespace),
     workspaceId: target.group.workspaceId,
     workbench: 'ic',
     model: modelId,
@@ -178,6 +180,7 @@ test('分镜丢回执后按工作台原键恢复，未知用量只查一次且�
     purpose: 'script.storyboard',
   })
   await configureTestModelBudget(h.base, target.group.account, {
+    entitlementId: openingIdFor(target.group.namespace),
     workspaceId: target.group.workspaceId,
     workbench: 'ic',
     model: modelId,

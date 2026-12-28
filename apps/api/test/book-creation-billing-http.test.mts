@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { checkBatchBilling } from './support/book-batch-billing.mts'
 import { beforeNextFreeSubmit } from './support/book-model-simulator.mts'
 import assert from 'node:assert/strict'
@@ -25,6 +26,22 @@ const speechModel = 'synthetic-transcription-v1'
 const fee = 'provider_fee_micros'
 const compute = 'compute_ms'
 
+function putBookBudget(
+  ctx: FlowContext,
+  group: SyntheticGroup,
+  model: string,
+  unit: string,
+  limitAmount: number,
+) {
+  const { cookie, userId } = group.account
+  const entitlementId = openingIdFor(group.namespace)
+  return ctx.client.request(`/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy/usage/budgets`, {
+    method: 'PUT',
+    cookie,
+    body: { entitlementId, userId, model, unit, limitAmount },
+  })
+}
+
 function usage(ctx: FlowContext, group: SyntheticGroup) {
   const base = `/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy/usage`
   const cookie = group.account.cookie
@@ -32,11 +49,7 @@ function usage(ctx: FlowContext, group: SyntheticGroup) {
     async configure(specificEnabled: boolean) {
       for (const modelId of [model, speechModel]) {
         for (const unit of [fee, compute]) {
-          const response = await ctx.client.request(base + '/budgets', {
-            method: 'PUT',
-            cookie,
-            body: { userId: group.account.userId, model: modelId, unit, limitAmount: 1_000_000 },
-          })
+          const response = await putBookBudget(ctx, group, modelId, unit, 1_000_000)
           assert.equal(response.status, 200, response.text)
         }
       }
@@ -210,14 +223,7 @@ test('CY-012 allow 仅在没有预算账户时免预留，启用账户后重新�
   assert.deepEqual((await ledger.summary()).ledgerEntries, [])
   await createFreePricingRule(ctx, group)
   const second = await quote()
-  const account = await ctx.client.request(
-    `/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy/usage/budgets`,
-    {
-      method: 'PUT',
-      cookie: group.account.cookie,
-      body: { userId: group.account.userId, model, unit: compute, limitAmount: 10000 },
-    },
-  )
+  const account = await putBookBudget(ctx, group, model, compute, 10000)
   assert.equal(account.status, 200, account.text)
   assertError(await second(), 409, 'BOOK_CREATION_CONFIRMATION_INVALID')
   const catalog = await fetchCreationCatalog(ctx, group, book.id)
@@ -277,14 +283,7 @@ test('CY-012 deny 无预算账户时即使有价目也不提供可确认模型',
   )
 
   const fund = async (unit: string) => {
-    const response = await ctx.client.request(
-      `/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy/usage/budgets`,
-      {
-        method: 'PUT',
-        cookie: group.account.cookie,
-        body: { userId: group.account.userId, model, unit, limitAmount: 10000 },
-      },
-    )
+    const response = await putBookBudget(ctx, group, model, unit, 10000)
     assert.equal(response.status, 200, response.text)
     return fetchCreationCatalog(ctx, group, book.id)
   }

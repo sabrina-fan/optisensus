@@ -1,3 +1,4 @@
+import { openingIdFor } from './permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { createSyntheticGroup, type SyntheticGroup } from './projects-http-flow.mts'
@@ -79,12 +80,19 @@ async function configure(harness: BookStudioApiHarness, group: SyntheticGroup, y
     )
   const userId = group.account.userId
   await api('/budgets', 'PUT', {
+    entitlementId: openingIdFor(group.namespace),
     userId,
     model,
     unit: fee,
     ...(yuan ? { limitAmountCny: cny('100') } : { limitAmount: 1000000 }),
   })
-  await api('/budgets', 'PUT', { userId, model: speech, unit: 'compute_ms', limitAmount: 100000 })
+  await api('/budgets', 'PUT', {
+    entitlementId: openingIdFor(group.namespace),
+    userId,
+    model: speech,
+    unit: 'compute_ms',
+    limitAmount: 100000,
+  })
   await price(speech, 'speech', 'speech.transcribe', 'compute_ms', { estimateAmount: 100 })
   await publish(true)
   return { publish, summary: async () => (await api('/summary', 'GET')) as Summary }

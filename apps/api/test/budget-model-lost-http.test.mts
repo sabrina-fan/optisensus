@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { createServer, request } from 'node:http'
 import { EventEmitter, once } from 'node:events'
 import { parseModelSse } from './support/mp-005-l-fixtures.mts'
@@ -197,7 +198,13 @@ test('同空间另一个有预算的成员不能借原键取号或重复消费',
   for (const unit of [COMPUTE, FEE]) {
     const response = await budgetApi(sc, '/budgets', {
       method: 'PUT',
-      body: { userId: member.userId, model: SYNC_MODEL, unit, limitAmount: 1000 },
+      body: {
+        entitlementId: openingIdFor(sc.group.namespace),
+        userId: member.userId,
+        model: SYNC_MODEL,
+        unit,
+        limitAmount: 1000,
+      },
     })
     assert.equal(response.status, 200, response.text)
   }

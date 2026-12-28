@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { assertJmError } from './jm-http-flow.mts'
 import type { NarrationBase } from './jm-http-narration-fixtures.mts'
-import { acceptInvitation, createActiveAccount, inviteMember } from './permissions-http-flow.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  openingIdFor,
+} from './permissions-http-flow.mts'
 import {
   applyBudgetLibrary,
   budgetOf,
@@ -49,6 +54,7 @@ async function grantMemberBudget(base: NarrationBase, userId: string): Promise<v
       method: 'PUT',
       cookie: base.group.account.cookie,
       body: {
+        entitlementId: openingIdFor(base.group.namespace),
         userId,
         model: 'synthetic-video-v1',
         unit: 'provider_fee_micros',
