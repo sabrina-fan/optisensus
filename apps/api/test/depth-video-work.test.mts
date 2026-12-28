@@ -92,6 +92,29 @@ for (const scenario of ['other-project', 'revoked', 'over-limit']) {
   })
 }
 
+test(
+  'single-frame claim cannot bypass multi-frame calibration before upload or billing',
+  { timeout: 60000 },
+  async (t) => {
+    const { route, service, body, files, counts, store } = await workFixture(t, 'remake', 'remake')
+    const oneFrame = {
+      ...body,
+      frameCount: 1,
+      parameters: {
+        videoDepth: {
+          calibration: [body.parameters.videoDepth.calibration[0]],
+        },
+      },
+    }
+    await assert.rejects(service.submit(route, oneFrame), {
+      code: 'INVALID_DEPTH_REQUEST',
+    })
+    assert.equal(counts.submissions, 0)
+    assert.equal(files.has('temp'), false)
+    assert.equal(store.findJob(), undefined)
+  },
+)
+
 function assertSuccessfulWork(
   fixture: Awaited<ReturnType<typeof workFixture>>,
   trigger: 'canvas' | 'remake',
