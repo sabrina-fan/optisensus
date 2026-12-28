@@ -11,6 +11,7 @@ import {
 import { fetchPreviewAssets } from '../../../../../../lib/preview-client.ts'
 import type { EditorRevisionDetail, EditorState, InitEditorForm } from '../../../../../../lib/editor-types.ts'
 import type { PreviewAssetSummary } from '../../../../../../lib/preview-model.ts'
+import { draftFromSnapshot, pauseTrimDraftFromSnapshot } from '../../../../../../lib/editor-model.ts'
 import { useEditorDraft } from './use-editor-draft.ts'
 import { useEditorPauseTrim } from './use-editor-pause-trim.ts'
 
@@ -130,7 +131,7 @@ function useEditorReload(
   const { setBusy, setError, setNotice, setConflict } = activity
   return useCallback(() => {
     setBusy(true)
-    Promise.all([fetchEditorState(base), reloadAssets()])
+    return Promise.all([fetchEditorState(base), reloadAssets()])
       .then(([state]) => {
         setEditor(state)
         setViewDetail(state.active)
@@ -138,8 +139,12 @@ function useEditorReload(
         setConflict(null)
         setNotice('已重新加载最新修订。')
         setEpoch((value) => value + 1)
+        return true
       })
-      .catch((cause: unknown) => setError(errorMessageOf(cause, '工程剪辑重新加载失败')))
+      .catch((cause: unknown) => {
+        setError(errorMessageOf(cause, '工程剪辑重新加载失败'))
+        return false
+      })
       .finally(() => setBusy(false))
   }, [base, reloadAssets, setEditor, setViewDetail, setEpoch, setBusy, setError, setNotice, setConflict])
 }
@@ -200,6 +205,60 @@ function useEditorSave(base: string, docs: EditorDocuments, activity: EditorActi
   )
 }
 
+function useRevisionDraft(base: string, detail: EditorRevisionDetail | null, epoch: number) {
+  const snapshot = detail?.snapshot ?? null
+  const draft = useEditorDraft(snapshot, epoch)
+  const pauseTrim = useEditorPauseTrim(base, snapshot, epoch)
+  return { ...draft, pauseTrim }
+}
+
+function hasChanges(detail: EditorRevisionDetail, state: ReturnType<typeof useRevisionDraft>) {
+  const snapshot = detail.snapshot
+  return (
+    JSON.stringify(state.draft) !== JSON.stringify(draftFromSnapshot(snapshot)) ||
+    JSON.stringify(state.pauseTrim.draft) !== JSON.stringify(pauseTrimDraftFromSnapshot(snapshot))
+  )
+}
+
+function useWorkingDraft(base: string, docs: EditorDocuments, activity: EditorActivity) {
+  const latest = docs.editor?.active ?? null
+  const [copy, setCopy] = useState<EditorRevisionDetail | null>(null)
+  const [held, hold] = useState<{ detail: EditorRevisionDetail; epoch: number } | null>(null)
+  const original = useRevisionDraft(base, held?.detail ?? latest, held?.epoch ?? docs.epoch)
+  const branch = useRevisionDraft(base, copy, 0)
+  const save = useEditorSave(base, docs, activity)
+  const discardCopy = () => {
+    setCopy(null)
+    docs.setViewDetail(latest)
+    activity.setError(null)
+  }
+  return {
+    ...(copy ? branch : original),
+    copyRevision: copy?.revision,
+    heldRevision: held?.detail.revision,
+    resetDraft: () => {
+      hold(null)
+      setCopy(null)
+    },
+    startCopy: () => {
+      if (copy || activity.busy || !docs.viewDetail || docs.viewDetail.revision === latest?.revision) return
+      setCopy(docs.viewDetail)
+      activity.setError(null)
+      activity.setNotice(null)
+    },
+    discardCopy,
+    save: async (input: Parameters<typeof save>[0]) => {
+      const keep = copy && latest && hasChanges(latest, original)
+      const saved = await save(input)
+      if (saved) {
+        hold(keep ? (held ?? { detail: latest, epoch: docs.epoch }) : null)
+        setCopy(null)
+      }
+      return saved
+    },
+  }
+}
+
 export function useEditorWorkspace(base: string, assetsBase: string) {
   const docs = useEditorDocuments(base)
   const assets = useEditorAssets(assetsBase)
@@ -207,10 +266,7 @@ export function useEditorWorkspace(base: string, assetsBase: string) {
   const { selectRevision, viewLatest } = useRevisionView(base, docs, activity)
   const reload = useEditorReload(base, docs, assets, activity)
   const initialize = useEditorInitialize(base, docs, activity)
-  const save = useEditorSave(base, docs, activity)
-  const latestSnapshot = docs.editor?.active?.snapshot ?? null
-  const draftState = useEditorDraft(latestSnapshot, docs.epoch)
-  const pauseTrim = useEditorPauseTrim(base, latestSnapshot, docs.epoch)
+  const working = useWorkingDraft(base, docs, activity)
   return {
     editor: docs.editor,
     viewDetail: docs.viewDetail,
@@ -222,19 +278,13 @@ export function useEditorWorkspace(base: string, assetsBase: string) {
     assetError: assets.assetError,
     notice: activity.notice,
     conflict: activity.conflict,
-    draft: draftState.draft,
-    addReplacement: draftState.addReplacement,
-    updateReplacement: draftState.updateReplacement,
-    removeReplacement: draftState.removeReplacement,
-    addSubtitle: draftState.addSubtitle,
-    updateSubtitle: draftState.updateSubtitle,
-    removeSubtitle: draftState.removeSubtitle,
-    pauseTrim,
+    ...working,
     selectRevision,
     viewLatest,
-    reload,
+    reload: async () => {
+      if (await reload()) working.resetDraft()
+    },
     initialize,
-    save,
   }
 }
 
