@@ -422,3 +422,16 @@ doctor 首次缺 .venv/bin/python，验证环境准备后复跑通过。业务�
 - **计量与费用**：上述真实调用用量均 `state=unknown`，不能推断为零费用或已结清；Seedance 在 `14e58961` 单次返回 `MODEL_PROVIDER_REJECTED`、无任务号与产物，未重投。
 - **COS**：真实桶 `recordings/optisensus/` 前缀已验证 GetBucketLocation、PUT、HEAD、GET 与 Range；`DeleteObject`、版本控制、CORS、ACL 查询仍 403，浏览器 OPTIONS 返回 403 `PreflightMissingAllowOriginHeader`。完整上传生命周期与清理未闭环。
 - **仍阻断项**：远端正身份、跨空间授权、真实新单受理/查单、跨实例故障接管、取消与迟到回执、远端队列容量、生产容量策略、真实 COS 全生命周期、供应商费用与授权仍是阻断。QA-RUNTIME 保持 `in-progress`，不签收。
+
+## 14. 断网渲染与双仓复验
+
+版本　业务 f5eaca11，测试套件修复 8172b694，合入 6edaf82c。双仓本机回环采用业务 e5697679、中台 e818e38d。真实环境仍按前述证据分别判定。
+
+复跑　在隔离的 colima-optisensus 上下文确认本地有 optisensus-qa-runtime-r2:base-10725fd1 与 optisensus-render-sandbox:1。使用禁拉取的 Docker 入口并设置 OPTISENSUS_RENDER_DOCKER_SUITE_TIMEOUT_MS=240000，执行 `pnpm --filter @optisensus/api test:render-docker` 及 `pnpm --filter @optisensus/api test:hypit-grid`。
+
+结果　预置运行镜像使用了旧数据库入口，缺少 replaceIcSkills，混音测试在导入阶段失败，首轮 10/11。将本版数据库包描述和源码与 API 一同打包，保留原检查。隔离容器 production 11/11、串行 3/3，整合树复跑相同。另验宫格 1/1、断网 Linux 探针 10/10 及 8 个文件 42/42。本机 macOS 审批和 Popost HTTP 17/17。没有使用真实供应商或生产环境。
+
+- Linux arm64 实测卡片为 320×180、10 fps、3 帧，中文可读。转码 320×180、15 fps、8 帧，AAC 双声道 48 kHz，视频和音频相差约 0.33 ms。两片均完整解码。
+- 自研 Hypit 兼容渲染中，同轨双片段共窗拒绝且无产物。单片段和分轨分别输出 720×1280、30 fps、150 帧、5 秒。保留同轨差异。未获许可的执行仍拒绝。
+- 双仓使用 `pnpm test:integration run --target local-synthetic`，本机批次 cny-1228-a05 的 integration-evidence.json 为 ok，耗时约 50 秒，失败列表为空。该结果只覆盖本机双批隔离与清理。
+- 未覆盖生产 Linux 全流程、真实 COS、商业授权与音画主观容差，QA-RUNTIME 继续保留待验。
