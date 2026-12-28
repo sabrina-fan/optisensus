@@ -1,6 +1,7 @@
 'use client'
 
 import { shapes } from './primitives.ts'
+import { ObjectManager } from './ObjectManager.tsx'
 import { ObjectEditor } from './ObjectEditor.tsx'
 import type { DirectorAsset } from './model.ts'
 import type { LoadStatus } from './use-model-load-actions.ts'
@@ -181,28 +182,7 @@ function AssetSummaryLists({ controller }: { controller: DirectorLabController }
           ))}
         </ul>
       </div>
-      <div>
-        <h4 className={styles.subTitle}>场景对象</h4>
-        <ul className={styles.objectList}>
-          {project.objects.map((object) => {
-            const asset = project.assets.find((item) => item.id === object.assetId)
-            return (
-              <li
-                key={object.id}
-                className={styles.objectRow}
-                data-testid={`director-object-${object.id}`}
-                data-asset-id={object.assetId}
-              >
-                <strong>{object.name}</strong>
-                <span className={styles.muted}>
-                  {object.id} · 素材 {asset ? `${asset.name} v${asset.version}` : '缺失'} · 位置 (
-                  {object.transform.position.map((value) => value.toFixed(2)).join(', ')})
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
+      <ObjectManager controller={controller} />
     </div>
   )
 }

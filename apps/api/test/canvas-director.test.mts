@@ -359,3 +359,21 @@ test('导演台场景保留全景图版本配置，拒绝非法格式、范围�
     )
   }
 })
+
+test('IC-DIR/07 旧工程不补写对象状态，组、锁和机位标记按类型持久化', () => {
+  const project = directorProject()
+  assert.deepEqual(parseCanvasDirectorProject(project), project)
+  const object = project.objects[0]!
+  const camera = project.cameras[0]!
+  Object.assign(object, { groupId: 'g1', locked: true })
+  Object.assign(camera, { groupId: 'g1', locked: false, markerHidden: true })
+  assert.deepEqual(parseCanvasDirectorProject(project), project)
+  for (const patch of [{ groupId: '/' }, { locked: 1 }, { markerHidden: 'true' }]) {
+    const cameras = [{ ...camera, ...patch }, ...project.cameras.slice(1)]
+    expectError(() => parseCanvasDirectorProject({ ...project, cameras }), 'INVALID_CANVAS_DOCUMENT')
+  }
+  for (const patch of [{ groupId: '' }, { locked: 'true' }, { markerHidden: true }]) {
+    const objects = [{ ...object, ...patch }, ...project.objects.slice(1)]
+    expectError(() => parseCanvasDirectorProject({ ...project, objects }), 'INVALID_CANVAS_DOCUMENT')
+  }
+})

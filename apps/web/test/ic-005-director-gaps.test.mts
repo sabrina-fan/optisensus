@@ -252,3 +252,41 @@ async function oldActor(ref: string, hash: string) {
   }).document
   return { project, prior }
 }
+
+test('IC-DIR/07 同名对象不继承被删除目标的注视；删除末台机位失败且不改工程', async () => {
+  const { changeItems } = await import('../app/ic-005/director-lab/object-actions.ts')
+  const { addCharacter, updateCamera } = await import('../app/ic-005/director-lab/project.ts')
+  const pair = addCharacter(defaultProject()).project
+  const tracked = updateCamera(pair, 'cam_1', { targetObjectId: 'char_1' })
+  const same = changeItems(tracked, ['object:char_2'], { name: '角色 1' }).project
+  assert.equal(same.cameras[0]!.targetObjectId, 'char_1')
+  const removed = changeItems(same, ['object:char_1'], 'delete').project
+  assert.equal(removed.objects[0]!.name, '角色 1')
+  assert.equal(removed.cameras[0]!.targetObjectId, undefined)
+  assert.equal(removed.assets.length, 1)
+  const before = structuredClone(removed)
+  assert.throws(() => changeItems(removed, ['object:char_2', 'camera:cam_1'], 'delete'), /保留一个机位/)
+  assert.deepEqual(removed, before)
+})
+
+test('IC-DIR/07 混合选择的复制、平移、删除跳过锁定项，机位与渲染素材保持独立', async () => {
+  const { changeItems, sceneItems, itemKey } = await import('../app/ic-005/director-lab/object-actions.ts')
+  const { editObject } = await import('../app/ic-005/director-lab/edit-object.ts')
+  const { updateCamera } = await import('../app/ic-005/director-lab/project.ts')
+  const project = addCamera(defaultProject()).project
+  const locked = changeItems(project, ['camera:cam_1'], 'lock').project
+  const keys = sceneItems(locked).map(itemKey)
+  const copied = changeItems(locked, keys, 'copy')
+  assert.equal(copied.selection.length, 2)
+  const moved = changeItems(copied.project, keys, { move: [2, -1, 1] }).project
+  assert.deepEqual(moved.cameras[0], locked.cameras[0])
+  assert.deepEqual(moved.objects[1]!.transform.position, [0.5, 0, 0])
+  assert.deepEqual(moved.objects[0]!.transform.position, [2, -1, 1])
+  assert.equal(updateCamera(moved, 'cam_1', { fov: 70 }), moved)
+  const posed = editObject(moved, moved.objects[1]!.id, { joint: 'head.pitch', degrees: 15 })
+  assert.notEqual(posed.objects[0]!.assetId, posed.objects[1]!.assetId)
+  const remaining = changeItems(posed, keys, 'delete').project
+  assert.deepEqual(remaining.cameras[0], locked.cameras[0])
+  assert.equal(remaining.objects.length, 1)
+  assert.equal(remaining.assets.length, 1)
+})

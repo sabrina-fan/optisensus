@@ -22,6 +22,8 @@ export type DirectorAsset = {
 }
 
 export type DirectorObject = {
+  locked?: boolean
+  groupId?: string
   id: string
   assetId: string
   name: string
@@ -31,6 +33,9 @@ export type DirectorObject = {
 }
 
 export type DirectorCamera = {
+  locked?: boolean
+  groupId?: string
+  markerHidden?: boolean
   targetObjectId?: string
   id: string
   name: string

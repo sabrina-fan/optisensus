@@ -50,6 +50,8 @@ type CanvasDirectorTransform = {
 }
 
 type CanvasDirectorObject = {
+  locked?: boolean
+  groupId?: string
   id: string
   assetId: string
   name: string
@@ -59,6 +61,9 @@ type CanvasDirectorObject = {
 }
 
 type CanvasDirectorCamera = {
+  locked?: boolean
+  groupId?: string
+  markerHidden?: boolean
   targetObjectId?: string
   id: string
   name: string
@@ -181,10 +186,26 @@ function parseTransform(value: unknown): CanvasDirectorTransform {
   }
 }
 
+function itemFlags(record: Record<string, unknown>) {
+  return {
+    ...(record.locked === undefined ? {} : { locked: booleanValue(record.locked, '对象锁定', failDocument) }),
+    ...(record.groupId === undefined
+      ? {}
+      : { groupId: identifierValue(record.groupId, '分组 ID', failDocument) }),
+  }
+}
+
 function parseObject(value: unknown): CanvasDirectorObject {
   const record = plainRecord(value, '导演台对象', failDocument)
-  assertKeys(record, ['id', 'assetId', 'name', 'visible', 'transform'], ['color'], '导演台对象', failDocument)
+  assertKeys(
+    record,
+    ['id', 'assetId', 'name', 'visible', 'transform'],
+    ['color', 'locked', 'groupId'],
+    '导演台对象',
+    failDocument,
+  )
   const object: CanvasDirectorObject = {
+    ...itemFlags(record),
     id: identifierValue(record.id, '导演台对象 ID', failDocument),
     assetId: identifierValue(record.assetId, '对象素材 ID', failDocument),
     name: nameValue(record.name, '导演台对象名称', failDocument),
@@ -215,13 +236,17 @@ function parseCamera(value: unknown): CanvasDirectorCamera {
   assertKeys(
     record,
     ['id', 'name', 'fov', 'transform', 'aspectRatio'],
-    ['targetObjectId'],
+    ['targetObjectId', 'locked', 'groupId', 'markerHidden'],
     '导演台机位',
     failDocument,
   )
   return {
     id: identifierValue(record.id, '机位 ID', failDocument),
     name: nameValue(record.name, '机位名称', failDocument),
+    ...itemFlags(record),
+    ...(record.markerHidden === undefined
+      ? {}
+      : { markerHidden: booleanValue(record.markerHidden, '机位标记', failDocument) }),
     fov: fovValue(record.fov),
     transform: parseCameraTransform(record.transform),
     ...(record.targetObjectId === undefined

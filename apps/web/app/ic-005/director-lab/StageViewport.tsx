@@ -1,5 +1,6 @@
 'use client'
 
+import { pointerSelection } from './viewport-pick.ts'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { beginGesture, gesturePatch, orbitPoint, wheelPatch, type CameraGesture } from './camera-controls.ts'
 import { cameraTarget } from './camera-target.ts'
@@ -96,7 +97,6 @@ function startStageGesture(
     startClientY: event.clientY,
   }
   canvas.setPointerCapture(event.pointerId)
-  if (current.viewMode !== 'camera') current.setViewMode('camera')
   event.preventDefault()
 }
 
@@ -128,8 +128,13 @@ function wheelStage(event: WheelEvent, latest: ControllerRef) {
 
 function bindViewportControls(canvas: HTMLCanvasElement, latest: ControllerRef, gesture: GestureRef) {
   const start = (event: PointerEvent) => startStageGesture(event, canvas, latest, gesture)
-  const move = (event: PointerEvent) => moveStageGesture(event, latest, gesture)
-  const end = (event: PointerEvent) => endStageGesture(event, canvas, gesture)
+  const { move, end } = pointerSelection(
+    canvas,
+    latest,
+    gesture,
+    (event) => moveStageGesture(event, latest, gesture),
+    (event) => endStageGesture(event, canvas, gesture),
+  )
   const wheel = (event: WheelEvent) => wheelStage(event, latest)
   const menu = (event: Event) => event.preventDefault()
   canvas.addEventListener('pointerdown', start)

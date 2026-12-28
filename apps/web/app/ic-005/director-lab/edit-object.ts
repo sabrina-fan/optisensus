@@ -14,6 +14,7 @@ export function editObject(previous: DirectorProject, id: string, patch: ObjectE
   return mutateProject(previous, (draft) => {
     const object = draft.objects.find((entry) => entry.id === id)
     if (!object) throw new Error('所选对象不存在')
+    if (object.locked) throw new Error('请先解锁对象')
     if (patch.transform) {
       const { position, rotation, scale } = patch.transform
       if (![...position, ...rotation, ...scale].every(Number.isFinite) || scale.some((n) => n <= 0))

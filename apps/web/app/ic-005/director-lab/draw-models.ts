@@ -11,11 +11,12 @@ import {
   WebGLRenderer,
   MathUtils,
   type Material,
+  type Object3D,
 } from 'three'
 import { isMesh } from './model-scene.ts'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { CameraBasis } from './math.ts'
-import type { DirectorProject } from './model.ts'
+import type { DirectorObject, DirectorProject } from './model.ts'
 import type { Mesh as StageMesh } from './geometry.ts'
 import type { PanoramaPixels } from './panorama-source.ts'
 export type SceneRenderInput = {
@@ -45,6 +46,21 @@ function tint(material: Material, color: string, actor: boolean) {
   }
   return copy
 }
+export function placeModel(object: DirectorObject, source: Object3D) {
+  const model = clone(source)
+  const group = new Group()
+  const { position, rotation, scale } = object.transform
+  group.position.set(...position)
+  group.rotation.set(
+    MathUtils.degToRad(rotation[0]),
+    MathUtils.degToRad(rotation[1]),
+    MathUtils.degToRad(rotation[2]),
+    'ZXY',
+  )
+  group.scale.set(...scale)
+  group.add(model)
+  return group
+}
 function stage(input: SceneRenderInput, dispose: Material[]) {
   const scene = new Scene()
   const key = new DirectionalLight(0xffffff, 1.2)
@@ -53,37 +69,24 @@ function stage(input: SceneRenderInput, dispose: Material[]) {
   for (const object of input.project.objects) {
     const source = input.meshes.get(object.assetId)?.scene
     if (!source || !object.visible) continue
-    const model = clone(source)
+    const group = placeModel(object, source)
     const asset = input.project.assets.find((a) => a.id === object.assetId)
     const actor = asset?.source === 'builtin' && asset.kind === 'character'
     const color = object.color ?? (actor ? asset.color : undefined)
     if (color)
-      model.traverse((node) => {
+      group.traverse((node) => {
         if (!isMesh(node)) return
         const list: Material[] = Array.isArray(node.material) ? node.material : [node.material]
         const copies = list.map((m) => tint(m, color, actor))
         dispose.push(...copies)
         node.material = Array.isArray(node.material) ? copies : copies[0]!
       })
-    const group = new Group()
-    const { position, rotation, scale } = object.transform
-    group.position.set(...position)
-    group.rotation.set(
-      MathUtils.degToRad(rotation[0]),
-      MathUtils.degToRad(rotation[1]),
-      MathUtils.degToRad(rotation[2]),
-      'ZXY',
-    )
-    group.scale.set(...scale)
-    group.add(model)
     scene.add(group)
   }
   return scene
 }
-export function drawModels(ctx: CanvasRenderingContext2D, input: SceneRenderInput) {
-  if (!Array.from(input.meshes.values()).some((m) => m.scene)) return
-  const { basis, width, height } = input
-  const camera = new PerspectiveCamera(basis.fov, width / height, 0.08, 10000)
+export function modelCamera(basis: CameraBasis, aspect: number) {
+  const camera = new PerspectiveCamera(basis.fov, aspect, 0.08, 10000)
   camera.position.set(...basis.position)
   camera.quaternion.setFromRotationMatrix(
     new Matrix4().makeBasis(
@@ -92,6 +95,12 @@ export function drawModels(ctx: CanvasRenderingContext2D, input: SceneRenderInpu
       new Vector3(...basis.forward).negate(),
     ),
   )
+  return camera
+}
+export function drawModels(ctx: CanvasRenderingContext2D, input: SceneRenderInput) {
+  if (!Array.from(input.meshes.values()).some((m) => m.scene)) return
+  const { basis, width, height } = input
+  const camera = modelCamera(basis, width / height)
   renderer ??= new WebGLRenderer({ alpha: true, antialias: true })
   const gl = renderer.getContext()
   if (gl.isContextLost()) throw new Error('WebGL 上下文丢失')

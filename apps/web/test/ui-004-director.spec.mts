@@ -153,3 +153,119 @@ test('IC-DIR/06 六种几何体可独立变换、着色、复制并随画布重�
     await expect(page.getByTestId('director-capture')).toBeEnabled()
   })
 })
+
+test('IC-DIR/07 视口与列表同步，混合组移动、锁定和隐藏随工程重开', async ({ page }, info) => {
+  await openObjects(page, async () => {
+    const by = (id: string) => page.getByTestId(id)
+    const button = (name: string) => by('director-overlay').getByRole('button', { name, exact: true })
+    const stage = by('director-stage-canvas')
+    const editor = by('director-edit-object')
+    await button('添加立方体').click()
+    const box = await editor.inputValue()
+    const clickAt = async (x: number, y: number) => {
+      const size = await stage.boundingBox()
+      await stage.click({ position: { x: x * size!.width, y: y * size!.height } })
+    }
+    await clickAt(0.5, 0.47)
+    await expect(editor).toHaveValue('char_1')
+    await clickAt(0.37, 0.65)
+    await expect(editor).toHaveValue(box)
+    await page.getByLabel('对象名称', { exact: true }).fill('合成展台')
+    await button('重命名').click()
+    const search = page.getByLabel('搜索场景对象')
+    await search.fill('展台')
+    await expect(by('director-object-char_1')).toHaveCount(0)
+    await search.clear()
+    await page.getByLabel('多选角色 1').check()
+    await button('编组').click()
+    await page.getByLabel('平移 X').fill('0.5')
+    await button('移动所选').click()
+    await editor.selectOption(box)
+    await expect(by('director-position-x')).toHaveValue('-0.5')
+    await button('锁定所选').click()
+    await by('director-object-char_1').getByRole('button').click()
+    await button('移动所选').click()
+    await expect(by('director-position-x')).toHaveValue('1')
+    await button('隐藏所选').click()
+    await reopenObjects(page)
+    await by('director-object-char_1').getByRole('button').click()
+    await expect(page.getByText('已选 2 项', { exact: true })).toBeVisible()
+    await expect(by('director-object-char_1')).toContainText('隐藏')
+    await expect(by('director-object-' + box)).toContainText('锁定')
+    await expect(by('director-object-' + box)).toContainText('合成展台')
+    await button('显示所选').click()
+    await button('解锁所选').click()
+    await button('解组').click()
+    await editor.selectOption(box)
+    await expect(by('director-position-x')).toHaveValue('-0.5')
+    await by('director-object-' + box).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath('objects.png') })
+    await checkCameraMarker(page, clickAt, info.outputPath('overview.png'))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect.poll(() => by('director-overlay').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  })
+})
+
+async function checkCameraMarker(page: Page, clickAt: (x: number, y: number) => Promise<void>, path: string) {
+  const by = (id: string) => page.getByTestId(id)
+  const stage = by('director-stage-canvas')
+  const button = (name: string) => by('director-overlay').getByRole('button', { name, exact: true })
+  await by('director-add-camera').click()
+  await by('director-camera-cam_1').click()
+  await by('director-view-overview').click()
+  await clickAt(20 / 960, 520 / 540)
+  await expect(by('director-view-status')).toHaveAttribute('data-view', 'director')
+  await expect(by('director-camera-cam_2')).toHaveAttribute('data-active', 'true')
+  await stage.screenshot({ path: path })
+  await button('隐藏所选').click()
+  await expect(by('director-object-camera-cam_2')).toContainText('标记隐藏')
+  await expect(by('director-camera-cam_2')).toHaveAttribute('data-active', 'true')
+  await button('删除所选').click()
+  await expect(by('director-camera-cam_2')).toHaveCount(0)
+  await expect(by('director-camera-cam_1')).toHaveAttribute('data-active', 'true')
+  await expect(by('director-capture')).toBeEnabled()
+}
+
+test('IC-DIR/07 视口点选导入模型，隐藏后画布成图仅保留可见道具', async ({ page }, info) => {
+  const { fbx, materialPixels } = await import('./support/ic-005-color-panels.mts')
+  await openObjects(page, async () => {
+    const by = (id: string) => page.getByTestId(id)
+    await by('director-asset-panel').getByRole('button', { name: '添加立方体' }).click()
+    await by('director-object-color').fill('#ff0000')
+    await by('director-local-file').setInputFiles({
+      name: 'panels.fbx',
+      mimeType: 'application/octet-stream',
+      buffer: fbx,
+    })
+    await expect(by('director-load-status')).toHaveAttribute('data-state', 'ok')
+    const stage = by('director-stage-canvas')
+    await expect
+      .poll(async () => (await materialPixels(page, 'director-stage-canvas')).green)
+      .toBeGreaterThan(300)
+    const point = await stage.evaluate((el: HTMLCanvasElement) => {
+      const { width, height } = el
+      const { data } = el.getContext('2d')!.getImageData(0, 0, width, height)
+      const hits = []
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i]! < 40 && data[i + 1]! > 80 && data[i + 2]! < 40) hits.push(i / 4)
+      }
+      const pixel = hits[Math.floor(hits.length / 2)]!
+      return {
+        x: ((pixel % width) / width) * el.clientWidth,
+        y: (Math.floor(pixel / width) / height) * el.clientHeight,
+      }
+    })
+    await stage.click({ position: point })
+    await expect(by('director-edit-object')).toHaveValue('model_1')
+    await by('director-asset-panel').getByRole('button', { name: '隐藏所选' }).click()
+    await by('director-capture').click()
+    await expect(by('director-capture-status')).toHaveAttribute('data-state', 'ok')
+    await by('director-close').click()
+    const id = 'graph-image-director-shot-1'
+    await expect(by(id)).toBeVisible()
+    const picture = await materialPixels(page, id)
+    expect(picture.green).toBe(0)
+    expect(picture.red).toBeGreaterThan(300)
+    await by(id).screenshot({ path: info.outputPath('visible-only.png') })
+  })
+})

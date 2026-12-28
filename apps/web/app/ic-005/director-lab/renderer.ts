@@ -1,3 +1,4 @@
+import { cameraMarker, rememberPickingBasis } from './preview-basis.ts'
 import { drawPanorama } from './panorama-backdrop.ts'
 import type { PanoramaPixels } from './panorama-source.ts'
 import { drawModels, type SceneRenderInput } from './draw-models.ts'
@@ -250,8 +251,8 @@ function drawOverviewMarkers(ctx: CanvasRenderingContext2D, input: SceneRenderIn
   for (const camera of input.project.cameras) {
     const active = camera.id === input.project.activeCameraId
     const basis = basisFromTransform(camera.transform.position, camera.transform.rotation, camera.fov)
-    const start = projectPoint(camera.transform.position, input.basis, input.width, input.height)
-    if (!start.visible) continue
+    const start = cameraMarker(camera, input.basis, input.width, input.height)
+    if (!start) continue
     const tip: [number, number, number] = [
       camera.transform.position[0] + basis.forward[0] * 0.55,
       camera.transform.position[1] + basis.forward[1] * 0.55,
@@ -263,14 +264,30 @@ function drawOverviewMarkers(ctx: CanvasRenderingContext2D, input: SceneRenderIn
     ctx.lineWidth = active ? 2.4 : 1.5
     ctx.beginPath()
     ctx.moveTo(start.x, start.y)
-    ctx.lineTo(end.x, end.y)
+    if (!start.outside) ctx.lineTo(end.x, end.y)
     ctx.stroke()
     ctx.beginPath()
     ctx.arc(start.x, start.y, active ? 4.5 : 3.5, 0, Math.PI * 2)
     ctx.fill()
-    ctx.font = '600 12px system-ui, sans-serif'
-    ctx.fillText(`${camera.name}${active ? ' · 当前' : ''}`, start.x + 8, start.y - 6)
+    markerLabel(ctx, start, camera.name, active, input.width)
   }
+}
+
+function markerLabel(
+  ctx: CanvasRenderingContext2D,
+  start: { x: number; y: number; outside: boolean },
+  name: string,
+  active: boolean,
+  width: number,
+) {
+  ctx.font = '600 12px system-ui, sans-serif'
+  const right = start.x > width / 2
+  ctx.textAlign = right ? 'right' : 'left'
+  ctx.fillText(
+    [name, start.outside ? '画外' : '', active ? '当前' : ''].filter(Boolean).join(' · '),
+    start.x + (right ? -8 : 8),
+    start.y - 6,
+  )
 }
 
 function drawGuides(ctx: CanvasRenderingContext2D, width: number, height: number): void {
@@ -369,6 +386,7 @@ export function renderDirectorPreview(
     ctx.fillRect(0, 0, input.width, input.height)
     return
   }
+  rememberPickingBasis(canvas, basis)
   renderScene(ctx, {
     width: input.width,
     height: input.height,

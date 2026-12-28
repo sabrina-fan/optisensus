@@ -109,6 +109,12 @@ function validateAssets(value: unknown): { assetIds: Set<string>; storageKeys: S
   return { assetIds, storageKeys }
 }
 
+function validateFlags(rec: Rec) {
+  if (rec.locked !== undefined) bool(rec.locked, '锁定')
+  if (rec.groupId !== undefined && !/^[A-Za-z0-9._:-]{1,128}$/u.test(str(rec.groupId, '组 ID')))
+    fail('组 ID 无效')
+}
+
 function validateObject(value: unknown, assetIds: ReadonlySet<string>, ids: Set<string>): void {
   const rec = asRecord(value, '导演台对象')
   const id = str(rec.id, '对象 ID')
@@ -117,6 +123,7 @@ function validateObject(value: unknown, assetIds: ReadonlySet<string>, ids: Set<
   const assetId = str(rec.assetId, '对象素材 ID')
   if (!assetIds.has(assetId)) fail(`对象引用了不存在的素材：${assetId}`)
   str(rec.name, '对象名称', 200)
+  validateFlags(rec)
   bool(rec.visible, '对象可见性')
   validateTransform(rec.transform, true)
   if (rec.color !== undefined) hexColor(rec.color, '对象颜色')
@@ -135,6 +142,8 @@ function validateCamera(value: unknown, ids: Set<string>, objectIds: ReadonlySet
   if (ids.has(id)) fail(`机位 ID 重复：${id}`)
   ids.add(id)
   str(rec.name, '机位名称', 200)
+  validateFlags(rec)
+  if (rec.markerHidden !== undefined) bool(rec.markerHidden, '隐藏机位标记')
   const fov = fin(rec.fov, '机位视野')
   if (fov < 10 || fov > 120) fail('机位视野必须在 10 到 120 度之间')
   validateTransform(rec.transform, false)

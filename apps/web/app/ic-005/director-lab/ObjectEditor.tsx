@@ -5,6 +5,7 @@ import { poses, bodies, controls, limit, readSpec, type Spec } from './ue-contro
 import { angles } from './ue-poses.ts'
 import type { DirectorObject, DirectorAsset, Vec3 } from './model.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
+import css from './Objects.module.css'
 import styles from './DirectorLab.module.css'
 
 const fields = { position: '位置', rotation: '旋转 °', scale: '缩放' }
@@ -45,19 +46,23 @@ function VectorInput({
 
 export function ObjectEditor({ controller }: { controller: DirectorLabController }) {
   const { project, actions } = controller
-  const { selectedObject: selected, selectObject: setSelected } = actions
-  const object = project.objects.find((o) => o.id === selected) ?? project.objects[0]
-  if (!object) return null
-  const asset = project.assets.find((a) => a.id === object.assetId)
-  if (!asset) return null
-  const { transform, id } = object
-  const spec = actorSpec(asset)
+  const { selection, selectObject: setSelected } = actions
+  const object = project.objects.find((o) => 'object:' + o.id === selection[0])
   return (
     <div className={styles.cameraFields} inert={controller.loading || controller.capturing}>
       <div className={styles.numberRow}>
         <label className={styles.numberField}>
           编辑对象
-          <select data-testid="director-edit-object" value={id} onChange={(e) => setSelected(e.target.value)}>
+          <select
+            data-testid="director-edit-object"
+            value={object?.id ?? ''}
+            onChange={(e) => setSelected(e.target.value)}
+          >
+            {!object && (
+              <option value="" disabled>
+                选择人物或模型
+              </option>
+            )}
             {project.objects.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name}
@@ -65,9 +70,20 @@ export function ObjectEditor({ controller }: { controller: DirectorLabController
             ))}
           </select>
         </label>
-        <button type="button" className={styles.secondaryButton} onClick={() => actions.duplicate(id)}>
-          复制所选
-        </button>
+      </div>
+      {object && <Properties controller={controller} object={object} />}
+    </div>
+  )
+}
+function Properties({ controller, object }: { controller: DirectorLabController; object: DirectorObject }) {
+  const { project, actions } = controller
+  const asset = project.assets.find((a) => a.id === object.assetId)
+  if (!asset) return null
+  const { transform, id } = object
+  const spec = actorSpec(asset)
+  return (
+    <fieldset className={styles.cameraFields + ' ' + css.properties} disabled={object.locked}>
+      <div className={styles.numberRow}>
         {spec && <PoseFields actions={actions} id={id} spec={spec} />}{' '}
         <label className={styles.numberField}>
           对象颜色
@@ -98,7 +114,7 @@ export function ObjectEditor({ controller }: { controller: DirectorLabController
           change={(next) => actions.editObject(id, { transform: { ...transform, [field]: next } })}
         />
       ))}
-    </div>
+    </fieldset>
   )
 }
 type PoseProps = { actions: DirectorLabController['actions']; id: string; spec: Spec }
