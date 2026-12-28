@@ -137,7 +137,21 @@ async function verifyPrivate(api: string, user: Owner, body: string) {
   assert.deepEqual(asRecord(await response.json())?.entries, [])
   const other = await fetch(base + '/entries/' + String(id) + '/model', { headers })
   assert.equal(other.status, 404)
+  const save = () => fetch(base + '/entries', { method: 'POST', headers, body })
+  const saves = await Promise.all([save(), save()])
+  assert.deepEqual(
+    saves.map((r) => r.status),
+    [201, 201],
+  )
+  const [first, second] = await Promise.all(
+    saves.map(async (r) => asRecord(asRecord(await r.json())?.entry)?.id),
+  )
+  assert.equal(typeof first, 'string')
+  assert.equal(first, second)
+  assert.notEqual(first, id)
   await updateMemberRole(api, user.headers.Cookie, user.workspace, guest.userId, 'viewer')
+  const revoked = await fetch(base + '/entries/' + String(first) + '/model', { headers })
+  assert.equal(revoked.status, 403)
   const denied = await fetch(base + '/entries', { headers, body, method: 'POST' })
   assert.equal(denied.status, 403)
 }

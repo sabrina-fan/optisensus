@@ -1,3 +1,4 @@
+import { PersonalAssetError } from './errors.js'
 import { validateModel } from './model.js'
 import {
   newEntryId,
@@ -67,6 +68,13 @@ function mediaWrite(
   }
 }
 
+async function savedModel({ store, scope }: PersonalAssetOperations, digest: unknown) {
+  const current = await store.snapshot(scope)
+  const existing = current.entries.find((e) => e.kind === 'model' && e.metadata?.digest === digest)
+  if (existing && current.state) return { ...current, state: current.state, created: [existing] }
+  return null
+}
+
 export async function createMediaEntry(
   ops: PersonalAssetOperations,
   input: CreateEntryInput & { kind: 'image' | 'video' | 'audio' | 'model' },
@@ -76,11 +84,8 @@ export async function createMediaEntry(
   const { platform, caller, store, scope } = ops
   if (input.kind === 'model') {
     validateModel(input.bytes, input.contentType, input.metadata)
-    const current = await store.snapshot(scope)
-    const existing = current.entries.find(
-      (e) => e.kind === 'model' && e.metadata?.digest === input.metadata?.digest,
-    )
-    if (existing && current.state) return { ...current, state: current.state, created: [existing] }
+    const existing = await savedModel(ops, input.metadata?.digest)
+    if (existing) return existing
   }
   const entryId = newEntryId()
   const uploaded = await uploadPersonalBytes(platform, caller, {
@@ -100,6 +105,16 @@ export async function createMediaEntry(
     })
   } catch (error) {
     await releasePersonalHoldQuietly(platform, caller, uploaded.assetVersionId, holderId)
+    // A concurrent save may have committed after the initial lookup.
+    if (
+      input.kind === 'model' &&
+      error instanceof PersonalAssetError &&
+      error.code === 'PERSONAL_ASSET_CONFLICT'
+    ) {
+      await recheck?.()
+      const existing = await savedModel(ops, input.metadata?.digest)
+      if (existing) return existing
+    }
     throw error
   }
 }
