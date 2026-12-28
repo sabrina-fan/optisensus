@@ -30,6 +30,14 @@ async function inviteReviewer(page: Page, s: Awaited<ReturnType<typeof startWork
   return { member, ws }
 }
 
+async function expectReadonlyApproval(reviewer: Page, runId: string) {
+  await expectReadonly(reviewer)
+  await expect(reviewer.getByTestId('workflow-run')).toHaveAttribute('data-run-id', runId)
+  await expectRunStatus(reviewer, 'waiting_confirmation')
+  await expect(reviewer.getByTestId('workflow-approve-approval-gate')).toBeDisabled()
+  await expectStepStatus(reviewer, 'sample-render', 'pending', 0)
+}
+
 test('CY 预览关页后完成，原审批页降权不得放行，IC/JM 不能推进同一运行', async ({ page, browser }) => {
   const s = await startWorkflowWebServices()
   const blocked: string[] = []
@@ -65,10 +73,9 @@ test('CY 预览关页后完成，原审批页降权不得放行，IC/JM 不能�
     const denied = reviewer.waitForResponse((r) => r.url().endsWith('/steps/approval-gate/decision'))
     await approve.click()
     expect((await denied).status()).toBe(403)
+    await expectReadonlyApproval(reviewer, run)
     await reviewer.reload()
-    await expectReadonly(reviewer)
-    await expectStepStatus(reviewer, 'sample-render', 'pending', 0)
-    await expectRunStatus(reviewer, 'waiting_confirmation')
+    await expectReadonlyApproval(reviewer, run)
     await reviewer
       .getByTestId('workflows-page')
       .screenshot({ path: test.info().outputPath('downgraded.png') })
