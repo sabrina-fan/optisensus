@@ -390,3 +390,29 @@
   background: var(--os-color-danger-bg);
   border-color: var(--os-color-danger-border);
 }
+
+.modeSettings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.modeSettings summary {
+  cursor: pointer;
+}
+
+.modeSettings .field {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.modeSettings .select {
+  box-sizing: border-box;
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+}

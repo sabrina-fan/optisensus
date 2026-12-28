@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { hasExactKeys, isRecord } from '../mp-005-contract-base.js'
 import { ReferenceError } from './errors.js'
 import type { VisionFrames } from './vision-frames.js'
@@ -143,11 +144,40 @@ export async function studyMotion(
   }
 }
 
+function checkFrameText(text: unknown, structured: unknown) {
+  if (typeof text !== 'string') invalid()
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    invalid()
+  }
+  if (!isDeepStrictEqual(parsed, structured)) invalid()
+}
+
 function readTurn(output: unknown) {
   if (!isRecord(output)) invalid()
   const calls = output.toolCalls === undefined ? [] : output.toolCalls
   if (!Array.isArray(calls) || calls.length > 8) invalid()
-  return { calls, record: output }
+  const value = output.structured
+  if (!isRecord(value) || !Object.hasOwn(value, 'frameCalls')) return { calls, record: output }
+  if (calls.length) invalid()
+  checkFrameText(output.text, value)
+  return frameTurn(value, output)
+}
+
+function frameTurn(value: Record<string, unknown>, output: Record<string, unknown>) {
+  if (!Array.isArray(value.frameCalls) || value.frameCalls.length > 8) invalid()
+  if (!value.frameCalls.length) {
+    if (!hasExactKeys(value, ['frameCalls', 'report'])) invalid()
+    return { calls: [], record: { structured: value.report } }
+  }
+  if (
+    !hasExactKeys(value, ['frameCalls']) ||
+    !value.frameCalls.every((item: unknown) => isRecord(item) && hasExactKeys(item, ['name', 'arguments']))
+  )
+    invalid()
+  return { calls: value.frameCalls, record: output }
 }
 
 function attachPrevious(messages: Message[], input: VisionInput) {

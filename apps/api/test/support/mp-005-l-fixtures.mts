@@ -31,6 +31,7 @@ export function parseModelSse(text: string): ModelSseEvent[] {
 }
 
 export type LProfileSeed = {
+  readonly chatModes?: Record<string, unknown>
   readonly profileKey: string
   readonly modelId: string
   readonly purpose?: string
@@ -59,7 +60,7 @@ export function seedLProfile(simulator: Mp005Simulator, ns: string, input: LProf
   const provider = input.provider ?? 'http'
   const credentialAlias = input.credentialAlias ?? 'vendor-l'
   seedCredential(simulator, ns, credentialAlias, provider, 'encrypted')
-  simulator.seedProfile(ns, {
+  const profile = simulator.seedProfile(ns, {
     purpose,
     profileKey: input.profileKey,
     displayName: `合成模型 ${input.profileKey}`,
@@ -71,6 +72,7 @@ export function seedLProfile(simulator: Mp005Simulator, ns: string, input: LProf
     ...(input.generation === undefined ? {} : { generation: input.generation }),
     ...(input.usageShape === undefined ? {} : { usageShape: input.usageShape }),
   })
+  if (input.chatModes) profile.versions[0]!.config.chatModes = input.chatModes
 }
 
 export function seedBookTranscription(simulator: Mp005Simulator, namespace: string): void {

@@ -19,11 +19,12 @@ import {
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off', viewport: { width: 1440, height: 900 } })
 
-async function openBoard(page: Page, h: Harness, origin: string) {
+async function openBoard(page: Page, h: Harness, origin: string, chatModes?: Record<string, unknown>) {
   const { group } = await h.scenario('board-mcp')
   seedLProfile(h.modelSimulator, group.namespace, {
     profileKey: 'canvas-chat',
     modelId: 'vendor-l-canvas-summary-v1',
+    ...(chatModes && { provider: 'bailian', chatModes }),
   })
   await login(page, origin, group.account.cookie)
   await page.goto(origin + '/ic-001/canvas?workspaceId=' + group.workspaceId)
@@ -193,6 +194,9 @@ test('IC-010 正式画布仅在授权内允许自动回退，切换不送单且�
     await openBoard(page, h, origin)
     const { field, requests, send, panel } = chatControls(page)
     const { grant, allowed } = await authorizeText(page)
+    await expect(field('assistant-tool-mode')).toBeHidden()
+    await page.getByText('高级设置', { exact: true }).click()
+    await expect(field('assistant-tool-mode').locator('option[value="strict-json"]')).toBeDisabled()
     const mode = field('assistant-tool-mode')
     await expect(mode).toHaveValue('auto')
     await expect(mode.getByRole('option', { name: '自动回退', exact: true })).toHaveCount(1)
@@ -270,3 +274,36 @@ for (const theme of ['light', 'dark'] as const) {
     })
   })
 }
+
+test('SH-AI-MODE 正式画布展示已发布能力、费用和不可用原因，切换不送单', async ({ page }, info) => {
+  await withAssistant(page, async (h, origin) => {
+    await openBoard(page, h, origin, {
+      api: 'chat.completions',
+      nativeTools: true,
+      strictJsonSchema: true,
+      jsonSchema: false,
+      promptJson: true,
+      evidence: '模拟',
+      limitations: '不支持普通 Schema',
+    })
+    const { field, requests } = chatControls(page)
+    await authorizeText(page)
+    const mode = field('assistant-tool-mode')
+    await expect(mode).toBeHidden()
+    const reason = page.getByText(/仅收到专用回退信号时改用提示词 JSON/u)
+    await expect(reason).toContainText('两次调用分别计量')
+    await reason.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await expect(reason).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: info.outputPath('published.png') })
+    await page.getByText('高级设置', { exact: true }).click()
+    await expect(mode).toHaveValue('auto')
+    await expect(mode.locator('option[value="strict-json"]')).toBeDisabled()
+    await field('assistant-message').fill('概括画布')
+    await mode.selectOption('structured-json')
+    await expect(mode.locator('option:checked')).toContainText('仅查看历史')
+    await expect(field('assistant-run')).toBeDisabled()
+    await mode.selectOption('prompt-json')
+    await expect(field('assistant-run')).toBeEnabled()
+    expect(requests).toHaveLength(0)
+  })
+})

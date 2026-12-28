@@ -1,4 +1,4 @@
-import { invocationOptions, jsonProtocol, type ToolMode } from './tool-mode.js'
+import { chooseTools, invocationOptions, jsonProtocol, type ToolMode } from './tool-mode.js'
 import { isDialogTool } from './dialog-tools.js'
 import {
   beginRequest,
@@ -32,7 +32,13 @@ import {
   type ParsedOutput,
 } from '../canvas-assistant-output.js'
 import { assistantFail } from './errors.js'
-import { loadActiveGrant, recheck, type AssistantRunDeps, type TurnInput } from './turn-session.js'
+import {
+  reauthorizeFallback,
+  loadActiveGrant,
+  recheck,
+  type AssistantRunDeps,
+  type TurnInput,
+} from './turn-session.js'
 
 type Prior = Awaited<ReturnType<typeof history>>
 type Prepared = Awaited<ReturnType<typeof prepareStepRun>>
@@ -65,9 +71,10 @@ function stepProtocol(
   turn: TurnInput,
   agentState: ReturnType<typeof resumeDialog>,
   mode: ToolMode,
+  { declared, canFallback }: { declared: boolean; canFallback?: boolean },
 ) {
   const { canvas, grant } = turn
-  const options = invocationOptions(mode, turn.tools)
+  const options = invocationOptions(mode, turn.tools, declared)
   const prompt = assistantPrompt(
     canvas,
     grant,
@@ -85,7 +92,7 @@ function stepProtocol(
   )
   const [base, message] = prompt.messages
   const fallback =
-    deps.input.toolMode === 'auto' && grant && options.tools
+    canFallback && grant && options.tools
       ? '\n若确需使用本轮工具却无法发起原生调用，请单独返回 ' + fallbackSignal + '。能直接回答时正常作答。'
       : ''
   const system = { ...base, content: base.content + options.guidance + fallback }
@@ -94,15 +101,37 @@ function stepProtocol(
   return { ...options, prompt, system, current, budgetSystem, mode }
 }
 
-// history 已按主体、画布版本、授权、档案和模型版本校验直接前轮。
-// 只有自动模式且本轮工具契约未变时才沿用已成功的结构化协议。
-function initialProtocol(requested: ToolMode = 'native', turn: TurnInput, prior: Prior) {
-  if (requested !== 'auto') return { mode: requested }
-  const { grant, tools, boundary } = turn
-  if (!grant || !tools.length) return { mode: 'native' as const }
-  const fallbackTools = digest([grant.id, grant.revision, grant.allowedNodeIds, tools, boundary.turnScope])
-  const mode: ToolMode = fallbackTools === prior.fallbackTools ? 'structured-json' : 'native'
-  return { mode, fallbackTools }
+function scopeDigest({ grant, tools, boundary }: TurnInput, modes: unknown) {
+  if (!grant || !tools.length) return undefined
+  return digest([
+    grant.id,
+    grant.revision,
+    grant.allowedNodeIds,
+    tools,
+    boundary.turnScope,
+    ...(modes ? [modes, boundary.selectedNodeIds] : []),
+  ])
+}
+
+async function declaredModes(deps: AssistantRunDeps, turn: TurnInput, prior: Prior) {
+  if ((!deps.input.toolMode && !deps.explicitNative) || !turn.tools.length) return
+  const profile = await requireProfile(deps, turn.scope, prior.model, 'read')
+  if (profile.chatModes) prior.model ??= { modelId: profile.modelId, configVersion: profile.configVersion }
+  return profile.chatModes
+}
+
+// history 已核验主体、画布版本、授权和档案。仅沿用直接前轮的成功协议。
+async function initialProtocol(deps: AssistantRunDeps, turn: TurnInput, prior: Prior) {
+  const modes = await declaredModes(deps, turn, prior)
+  const requested = deps.input.toolMode ?? 'native'
+  const fallbackTools = requested === 'auto' ? scopeDigest(turn, modes) : undefined
+  const selected = chooseTools(
+    requested,
+    turn.tools,
+    modes,
+    fallbackTools !== undefined && fallbackTools === prior.fallbackTools,
+  )
+  return { ...selected, fallbackTools, declared: Boolean(modes) }
 }
 
 async function prepareStepRun(deps: AssistantRunDeps, turn: TurnInput, prior: Prior) {
@@ -110,8 +139,8 @@ async function prepareStepRun(deps: AssistantRunDeps, turn: TurnInput, prior: Pr
   if (!deps.input.idempotencyKey && grant?.allowedTools.some(isDialogTool))
     return assistantFail('INVALID_ASSISTANT_INPUT', '会话工具需要请求键')
   const agentState = resumeDialog(deps.input, prior.dialog)
-  const { mode, fallbackTools } = initialProtocol(deps.input.toolMode, turn, prior)
-  const options = stepProtocol(deps, turn, agentState, mode)
+  const { mode, fallbackTools, fallback, declared } = await initialProtocol(deps, turn, prior)
+  const options = stepProtocol(deps, turn, agentState, mode, { declared, canFallback: Boolean(fallback) })
   const { budgetSystem, current } = options
   const recovery = await beginRequest(deps, turn, prior.dialog)
   const runtime = { scope, recovery, key: key.id, fingerprint, recheck: () => recheck(deps, turn) }
@@ -124,7 +153,7 @@ async function prepareStepRun(deps: AssistantRunDeps, turn: TurnInput, prior: Pr
   )
   const memory = createMemory(deps, runtime, prior)
   await memory.prepare()
-  return { ...options, recovery, retained, memory, agentState, fallbackTools }
+  return { ...options, recovery, retained, memory, agentState, fallbackTools, fallback, declared }
 }
 
 async function stepMessages(
@@ -190,6 +219,7 @@ async function invokeStep(
     responseFormat: prepared.responseFormat,
     historyRange,
     idempotencyKey: stepKey,
+    ...(auto && { turnId: key.id }),
     ...(checkedProfile && { checkedProfile }),
     messages: [system, ...context, ...prior.messages, ...active],
     expectedModel: prior.model,
@@ -235,13 +265,15 @@ async function performStep(
   const { grant } = turn
   const { step } = frame
   const auto = deps.input.toolMode === 'auto'
-  if (auto && invocation.error)
+  if (invocation.error)
     return failInvocation(deps, grant, invocation, invocation.error.code, '模型调用未成功')
   const decode = auto ? parseAutoStep : parseAssistantStep
-  const parsed = decode(invocation.output, step, turn.tools.length > 0, prepared.mode)
+  // MP-005 prompt_json 与 Schema 回执都应包含与原文一致的 structured 对象。
+  const responseMode = prepared.responseFormat?.type === 'prompt_json' ? 'structured-json' : prepared.mode
+  const parsed = decode(invocation.output, step, turn.tools.length > 0, responseMode)
   if (parsed === null) return null
   if (!parsed) return failInvocation(deps, grant, invocation, 'invalid_response', '模型输出格式不合法')
-  if (deps.skill || (deps.input.toolMode && grant)) await recheck(deps, turn)
+  if (deps.skill || grant) await recheck(deps, turn)
   const plan = await planCalls(turn, deps, parsed, invocation)
   return { invocation, parsed, plan }
 }
@@ -272,7 +304,11 @@ export async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: P
     const selected = await stepMessages(deps, prior, prepared, transcript, active)
     const result = await performStep(deps, turn, prior, prepared, { step, selected })
     if (!result) {
-      Object.assign(prepared, stepProtocol(deps, turn, prepared.agentState, 'structured-json'))
+      if (!prepared.fallback)
+        return assistantFail('ASSISTANT_INVOCATION_FAILED', '当前档案没有可用的 JSON 回退方式')
+      await reauthorizeFallback(deps, turn)
+      Object.assign(prepared, stepProtocol(deps, turn, prepared.agentState, prepared.fallback, prepared))
+      prepared.fallback = undefined
       continue
     }
     step++
@@ -288,7 +324,7 @@ export async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: P
         retained: retained.retained,
         toolInvocationIds,
         transcript:
-          prepared.mode === 'structured-json' && prepared.fallbackTools
+          prepared.mode !== 'native' && prepared.fallbackTools
             ? [{ ...transcript[0], fallbackTools: prepared.fallbackTools }, ...transcript.slice(1)]
             : transcript,
         invocation,

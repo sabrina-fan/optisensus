@@ -1,3 +1,4 @@
+import { businessProtocol } from './model-gateway-protocol.js'
 import { pricedRequest } from './model-price-binding.js'
 import { matchesModelReceipt, missingInvocation, unreceiptedModelRequest } from './budgeted-call-reconcile.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
@@ -287,6 +288,7 @@ function submissionGateway<T>(
     submitInvocation: async (caller, request, trace) => {
       if (caller.actorId !== handle.userId || caller.ownerNamespace !== handle.scope.ownerNamespace)
         return conflict()
+      request = await businessProtocol(client, input.context, caller, request, trace)
       await bind(request)
       const order = priced ?? request
       if (lookupFirst) return authorizedRetry(client, handle, input.idempotencyKey)(caller, order, trace)

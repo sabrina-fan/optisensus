@@ -133,8 +133,8 @@ async function assertGeneratedTasks(page: Page): Promise<void> {
 }
 
 async function runHappyGenerationFlow(page: Page, runtime: ScriptVideoRuntime): Promise<void> {
-  await assertProfileOptions(page)
   await prepareTwoRowDraft(page, 'AI 自动生成')
+  await assertProfileOptions(page)
   await enableGeneration(page)
   await expect(page.getByTestId('script-video-storyboard-profile')).toHaveValue('storyboard-default')
   await expect(page.getByTestId('script-video-video-profile')).toHaveValue('video-default')

@@ -136,3 +136,26 @@ test('CY-005 空白风格字段不能作为成功结果进入研究历史', asyn
     code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID',
   })
 })
+
+test('SH-AI-MODE 兼容取帧按原范围校验，拒绝混合协议和虚构回执', async () => {
+  const frameCalls = [first, second].map((seconds) => ({
+    name: 'shotcraft_video_frames',
+    arguments: { asset: 'reference', seconds },
+  }))
+  const start = { frameCalls }
+  const finish = { frameCalls: [], report: analysis }
+  const output = (structured: unknown) => ({ structured, text: JSON.stringify(structured) })
+  const { result, calls } = run([output(start), output(finish)])
+  assert.deepEqual((await result).body.analysis, analysis)
+  assert.equal(calls.length, 2)
+  for (const bad of [
+    { ...output(start), text: '{}' },
+    { ...output(start), ...tool(first) },
+    output({ ...start, report: analysis }),
+    output({
+      frameCalls: [{ name: 'shotcraft_video_frames', arguments: { asset: 'reference', seconds: [7] } }],
+    }),
+  ]) {
+    await assert.rejects(run([bad, output(finish)]).result, { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
+  }
+})

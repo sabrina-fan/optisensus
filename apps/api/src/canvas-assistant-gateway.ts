@@ -54,12 +54,14 @@ type GatewayRequest = {
   idempotencyKey: string
   messages: Record<string, unknown>[]
   expectedModel?: ModelInvocationInput['expectedModel']
+  turnId?: string
   recovery: TurnMode
   checkedProfile?: Awaited<ReturnType<typeof requireProfile>>
   historyRange?: { start: number; end: number }
 }
 
 type GatewayDependencies = {
+  explicitNative?: boolean
   instruction: string
   gateway: PlatformGatewayService
   input: RunAssistantPayload
@@ -129,7 +131,7 @@ async function currentProfile(deps: GatewayDependencies, scope: AssistantScope) 
   const profiles = await client.listCapabilities(caller, { purpose: 'text.generate' }, traceId)
   const profile = profiles.find((item) => item.profileKey === deps.input.profileKey)
   if (
-    deps.input.toolMode === 'auto' &&
+    (deps.input.toolMode || deps.explicitNative) &&
     (!profile?.available ||
       profile.purpose !== 'text.generate' ||
       !profile.capabilities.includes('text.generate'))
@@ -145,7 +147,7 @@ export async function requireProfile(
   operation: 'read' | 'submit' = 'submit',
 ) {
   const profile = await currentProfile(deps, scope)
-  if (!model && profile && deps.input.toolMode === 'auto') return profile
+  if (!model && profile?.available) return profile
   if (!model || !profile?.available || profile.modelId !== model.modelId)
     return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '模型未授权或型号已变化')
   if (operation === 'submit') requireVersion(model, profile)
@@ -155,6 +157,19 @@ export async function requireProfile(
 function requireVersion(expected: { configVersion: number }, active: { configVersion: number }) {
   if (active.configVersion !== expected.configVersion)
     accessFail('MODEL_CONFIG_CHANGED', '模型配置已更新，请刷新后重新选择', 409, 'model_config_changed')
+}
+
+function verifyMissingOrder(
+  deps: GatewayDependencies,
+  request: GatewayRequest,
+  profile: GatewayRequest['checkedProfile'],
+) {
+  const { expectedModel } = request
+  if (request.recovery === 'lookup-only')
+    accessFail('MODEL_CONFIG_CHANGED', '系统提示词已更新，请核对原单后另开新一轮', 409, 'instruction_changed')
+  if (profile && expectedModel) requireVersion(expectedModel, profile)
+  if (deps.input.toolMode === 'auto' || profile?.chatModes)
+    return assistantFail('ASSISTANT_INVOCATION_FAILED', '尚未查到本轮原单，请稍后核对，不会自动重新提交')
 }
 
 // 同一档案热发布后仍可读取本人的原单。只有当前版本一致时才能提交尚未受理的步骤。
@@ -172,14 +187,7 @@ async function recover(
     return await conn.client.lookupInvocation(conn.caller, idempotencyKey, conn.traceId)
   } catch (error) {
     if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
-    if (request.recovery === 'lookup-only')
-      accessFail(
-        'MODEL_CONFIG_CHANGED',
-        '系统提示词已更新，请核对原单后另开新一轮',
-        409,
-        'instruction_changed',
-      )
-    if (profile && expectedModel) requireVersion(expectedModel, profile)
+    verifyMissingOrder(deps, request, profile)
     return undefined
   }
 }
@@ -220,6 +228,7 @@ export async function invokeModel(
         action: 'assistant.run',
         outcome: 'error',
         reason: error.code,
+        ...(request.turnId && error.code === 'BUDGET_EXCEEDED' && { id: 'budget_' + request.turnId }),
         details: { profileKey: input.profileKey, purpose: input.purpose },
       })
     }

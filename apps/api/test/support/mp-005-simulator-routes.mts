@@ -345,7 +345,8 @@ export async function handleSimulatorRequest(
       sendProblem(response, failure.status, failure.code, trace.value)
       return
     }
-    if (state.override !== undefined) {
+    // 合成的受理回执只属于提交，不能被送单前的能力复核消费。
+    if (state.override !== undefined && appliesTo(state.override.status, url)) {
       const override = state.override
       state.override = undefined
       sendJson(response, override.status, override.body)
@@ -366,4 +367,8 @@ export async function handleSimulatorRequest(
     }
     sendProblem(response, 500, 'INTERNAL_ERROR', trace.value)
   }
+}
+
+function appliesTo(status: number, url: URL) {
+  return status !== 202 || !url.pathname.endsWith('/capabilities')
 }

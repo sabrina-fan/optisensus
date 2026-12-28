@@ -1,4 +1,5 @@
 'use client'
+import { ToolModeField } from './ToolModeField.tsx'
 import { useId } from 'react'
 import { RunResult } from './RunResult.tsx'
 import { SystemSkillField } from './SystemSkillField.tsx'
@@ -291,7 +292,7 @@ function Conversation(props: ConversationProps) {
         onGrantChange={state.setSelectedGrantId}
         onRun={state.run}
       >
-        {settings.grant ? <ToolModeField state={execution} /> : null}
+        {settings.grant ? <ToolModeField state={execution} modes={settings.profile?.chatModes} /> : null}
         {execution.canSelectSkill && (
           <SystemSkillField
             workspaceId={props.workspaceId}
@@ -309,36 +310,6 @@ function Conversation(props: ConversationProps) {
       ) : null}
       {state.result ? <RunResult result={state.result} /> : null}
     </section>
-  )
-}
-
-function ToolModeField({ state }: { state: ReturnType<typeof useRunExecution> }) {
-  const description = useId()
-  return (
-    <div className={styles.row}>
-      <label className={styles.field}>
-        工具调用方式
-        <select
-          className={styles.select}
-          data-testid="assistant-tool-mode"
-          aria-describedby={description}
-          value={state.toolMode}
-          disabled={state.running}
-          onChange={(event) => state.changeMode(event.target.value)}
-        >
-          <option value="auto">自动回退</option>
-          <option value="native">原生工具</option>
-          <option value="structured-json">结构化 JSON</option>
-          <option value="prompt-json">提示词 JSON</option>
-        </select>
-      </label>
-      <span className={styles.muted} id={description} aria-live="polite">
-        {state.toolMode === 'auto'
-          ? '首次使用原生工具。收到模型回退信号时改用结构化 JSON，最多额外调用一次。两次调用分别计量，可能增加费用。回退成功后，同一对话中若授权、工具范围和模型配置不变，后续可直接沿用结构化 JSON。每轮都会重新核验权限。'
-          : '模型不支持原生工具时可选结构化 JSON，不支持格式约束时可选提示词 JSON。'}
-        各方式独立保存对话。切换不会自动发送，再次运行可能扣费。
-      </span>
-    </div>
   )
 }
 

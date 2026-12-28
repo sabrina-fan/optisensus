@@ -31,6 +31,7 @@ export function capabilityView(
     provider: config.provider,
     modelId: config.modelId,
     capabilities: config.capabilities,
+    chatModes: config.chatModes,
     configVersion: profile.publishedVersion,
     parameters: config.parameters,
     ...(includeGeneration && config.generation ? { generation: config.generation } : {}),

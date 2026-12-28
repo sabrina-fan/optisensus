@@ -172,6 +172,14 @@ function useTurnSkill(input: RunInput, draft: TurnDraft, dialog: ReturnType<type
   return { canSelectSkill, systemSkill, setSkill }
 }
 
+function unavailable(input: RunInput, toolMode: ToolMode) {
+  const modes = input.grant && input.profile?.chatModes
+  if (!modes) return false
+  if (toolMode === 'native') return !modes.nativeTools
+  if (toolMode === 'structured-json') return !modes.jsonSchema
+  return toolMode === 'prompt-json' && !modes.promptJson
+}
+
 function useTurnRequest(input: RunInput, draft: TurnDraft) {
   const { scope, message, setError, reset, approval } = draft
   const [result, setResult] = useState<AssistantRunResponse | null>(null)
@@ -181,7 +189,12 @@ function useTurnRequest(input: RunInput, draft: TurnDraft) {
   const skill = useTurnSkill(input, draft, dialog)
   const { systemSkill, setSkill } = skill
   const busy = running || dialog.loading
-  const disabled = !input.canWrite || !input.canvasId || dialog.failed || (!approval && !scope.ready)
+  const disabled =
+    unavailable(input, toolMode) ||
+    !input.canWrite ||
+    !input.canvasId ||
+    dialog.failed ||
+    (!approval && !scope.ready)
   const { questions } = dialog.interaction
   async function execute(answers?: number[]) {
     const question = submittedText(questions, answers, message)
@@ -190,7 +203,7 @@ function useTurnRequest(input: RunInput, draft: TurnDraft) {
     const payload = {
       ...turnPayload(input.profile, input.selectedGrantId, question, fields.selectedNodeIds, dialog.key),
       ...fields,
-      ...(toolMode === 'native' ? {} : { toolMode }),
+      ...(input.grant ? { toolMode } : {}),
       ...(systemSkill && { systemSkill }),
     }
     setError(null)
@@ -230,7 +243,11 @@ export function useRunExecution(input: RunInput) {
     changeMode(value: string) {
       if (
         busy ||
-        (value !== 'native' && value !== 'auto' && value !== 'structured-json' && value !== 'prompt-json')
+        (value !== 'native' &&
+          value !== 'auto' &&
+          value !== 'strict-json' &&
+          value !== 'structured-json' &&
+          value !== 'prompt-json')
       )
         return
       setToolMode(value)

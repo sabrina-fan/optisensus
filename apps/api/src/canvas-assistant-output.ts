@@ -116,7 +116,7 @@ function compatibilityStep(output: unknown, step: number, mode: ToolMode) {
   const message = compatibilityMessage(output)
   if (!message) return undefined
   const { parsed, text } = message
-  const structured = mode === 'structured-json'
+  const structured = mode !== 'prompt-json'
   const plain = structured ? undefined : parsed
   if (!text.startsWith('{')) return plain
   let value: unknown
