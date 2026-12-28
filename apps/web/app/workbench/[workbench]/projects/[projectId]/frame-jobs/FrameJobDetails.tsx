@@ -12,9 +12,11 @@ import {
   settlementLabel,
   shortHash,
   timeMs,
+  type FrameJobReservation,
   type FrameJobView,
   type FrameMediaTime,
 } from '../../../../../../lib/frame-jobs-types.ts'
+import amount from '../../../../AmountTable.module.css'
 import styles from './frame-jobs.module.css'
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
@@ -248,6 +250,20 @@ export function OutputSection({ job }: { job: FrameJobView }) {
   return <OutputPresentSection output={job.output} />
 }
 
+const reservationColumns: [string, (entry: FrameJobReservation) => string][] = [
+  ['单位', (entry) => usageUnit(entry.unit)],
+  ['模型', (entry) => entry.model],
+  ['状态', (entry) => reservationStatusLabel(entry.status)],
+  ['预估', (entry) => usageText(entry.unit, entry.estimatedAmount)],
+  ['实测', (entry) => usageText(entry.unit, entry.measuredQuantity)],
+  ['结算', (entry) => usageText(entry.unit, entry.settledAmount)],
+  [
+    '冲正/释放原因',
+    (entry) =>
+      usageText(entry.unit, entry.reversedAmount) + (entry.releaseReason ? ` · ${entry.releaseReason}` : ''),
+  ],
+]
+
 function ReservationTable({ job }: { job: FrameJobView }) {
   if (job.budget.reservations.length === 0) {
     return (
@@ -257,17 +273,15 @@ function ReservationTable({ job }: { job: FrameJobView }) {
     )
   }
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.table} data-testid="frame-reservations">
+    <div className={`${styles.tableWrap} ${amount.wrap}`}>
+      <table aria-label="取帧用量与预留" className={styles.table} data-testid="frame-reservations">
         <thead>
           <tr>
-            <th>单位</th>
-            <th>模型</th>
-            <th>状态</th>
-            <th>预估</th>
-            <th>实测</th>
-            <th>结算</th>
-            <th>冲正/释放原因</th>
+            {reservationColumns.map(([label]) => (
+              <th key={label} scope="col">
+                {label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -278,16 +292,14 @@ function ReservationTable({ job }: { job: FrameJobView }) {
               data-unit={entry.unit}
               data-status={entry.status}
             >
-              <td>{usageUnit(entry.unit)}</td>
-              <td>{entry.model}</td>
-              <td>{reservationStatusLabel(entry.status)}</td>
-              <td>{usageText(entry.unit, entry.estimatedAmount)}</td>
-              <td>{usageText(entry.unit, entry.measuredQuantity)}</td>
-              <td>{usageText(entry.unit, entry.settledAmount)}</td>
-              <td>
-                {usageText(entry.unit, entry.reversedAmount)}
-                {entry.releaseReason ? ` · ${entry.releaseReason}` : ''}
-              </td>
+              {reservationColumns.map(([label, read]) => (
+                <td key={label}>
+                  <span className={amount.label} aria-hidden="true">
+                    {label}
+                  </span>
+                  <span>{read(entry)}</span>
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>

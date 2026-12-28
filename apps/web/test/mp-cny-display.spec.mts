@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginAs } from './support/sh-004-models-web-flow.mts'
 import { startModelWebServices } from './support/sh-004-models-web-services.mts'
@@ -75,6 +75,39 @@ const bill = {
   ],
 }
 
+async function checkAmountTable(
+  table: Locator,
+  width: number,
+  layout: 'labels' | 'columns',
+  headers: string[],
+) {
+  await expect(table.getByRole('columnheader')).toHaveText(headers)
+  const cells = table.getByRole('cell')
+  const rows = await table.getByRole('row').count()
+  expect(rows).toBeGreaterThan(1)
+  await expect(cells).toHaveCount((rows - 1) * headers.length)
+  const clipped = await cells.evaluateAll((nodes) => {
+    const wrap = nodes[0]!.closest('table')!.parentElement!
+    const bounds = wrap.getBoundingClientRect()
+    return nodes.flatMap((node) => {
+      const box = node.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const outside = box.left < bounds.left - 1 || box.right > bounds.right + 1
+      const cropped = Array.from(range.getClientRects()).some(
+        (rect) => rect.left < box.left - 1 || rect.right > box.right + 1 || rect.bottom > box.bottom + 1,
+      )
+      return outside || cropped || node.scrollWidth > node.clientWidth + 1 ? [node.textContent] : []
+    })
+  })
+  expect(clipped, `${width}px 账表单元格超出容器或内容被裁切`).toEqual([])
+  for (const [i, cell] of (await cells.all()).entries()) {
+    const label = cell.getByText(headers[i % headers.length]!, { exact: true })
+    await expect(label).toBeVisible({ visible: layout === 'labels' })
+    await expect(label).toHaveAttribute('aria-hidden', 'true')
+  }
+}
+
 test('MP-CNY 管理后台用量按人民币展示双字段，保留未知与冲减', async ({ page }) => {
   const services = await startModelWebServices()
   try {
@@ -102,6 +135,12 @@ test('MP-CNY 管理后台用量按人民币展示双字段，保留未知与冲�
       await page.setViewportSize({ width, height: 900 })
       expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       await panel.screenshot({ path: test.info().outputPath('contract-' + width + '.png') })
+      await checkAmountTable(
+        panel.getByTestId('admin-usage-ledger'),
+        width,
+        width === 360 ? 'labels' : 'columns',
+        ['单位', '类型', '预占增量', '结算增量', '冲正增量', '原因'],
+      )
     }
     expect(blocked).toEqual([])
   } finally {
@@ -129,6 +168,18 @@ test('MP-CNY 旧取帧详情按元展示预估与结算，毫秒保持原单位'
     await expect(row).toContainText('0.000300 元')
     await expect(row).toContainText('0.000360 元')
     await row.screenshot({ path: test.info().outputPath('frame.png') })
+    for (const width of [1600, 1180, 920, 360]) {
+      await page.setViewportSize({ width, height: 900 })
+      const section = page.getByTestId('frame-job-usage-section')
+      await section.screenshot({ path: test.info().outputPath('frame-' + width + '.png') })
+      // 920px 时工作区切为单栏，详情反而比桌面双栏更宽。
+      await checkAmountTable(
+        section.getByTestId('frame-reservations'),
+        width,
+        width === 920 ? 'columns' : 'labels',
+        ['单位', '模型', '状态', '预估', '实测', '结算', '冲正/释放原因'],
+      )
+    }
     expect(blocked).toEqual([])
   } finally {
     await services.close()
