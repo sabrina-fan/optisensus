@@ -10,6 +10,8 @@ import {
   permissionApiRequest,
   revokeEntitlement,
 } from './support/permissions-web-api.mts'
+import { login } from './support/qa-ica-browser.mts'
+import { ensurePlatformAdminSession } from './support/platform-admin-web.ts'
 import { loginBrowserAccount } from './support/permissions-web-browser.mts'
 import { prepareWebPermissions, type WebPermissionData } from './support/permissions-web-setup.mts'
 
@@ -102,14 +104,17 @@ test('UI-003 双主题首屏可达全部获权工作台，最近作品有独立�
     for (const theme of ['light', 'dark'] as const) await inspectCards(page, width, theme)
 })
 
-test('UI-003 键盘续开长名作品，前进后退恢复原项目、滚动位置和相邻 Tab', async ({ page }) => {
+async function keyboardResume(page: Page, platform: boolean) {
   const { apiBase, webBase } = services
-  const owner = data.accounts.invitee
+  const owner = platform ? await ensurePlatformAdminSession(apiBase) : data.accounts.invitee
   const space = await createWorkspace(apiBase, owner.email, '剪辑空间')
   await grantEntitlement(apiBase, owner.cookie, space, 'cy')
   const project = await createProject(apiBase, owner.cookie, space, 'cy', '海岸作品' + 'W'.repeat(196))
   await page.setViewportSize({ width: 320, height: 540 })
-  await loginBrowserAccount(page, webBase, owner.email)
+  if (platform) {
+    await login(page, webBase, owner.cookie)
+    await page.goto(webBase + '/workbench')
+  } else await loginBrowserAccount(page, webBase, owner.email)
   const link = page.getByRole('link', { name: /继续创作 · 海岸作品/u })
   const previous = page.getByRole('button', { name: '新建项目' })
   await previous.focus()
@@ -136,6 +141,16 @@ test('UI-003 键盘续开长名作品，前进后退恢复原项目、滚动位�
   await page.keyboard.press('Tab')
   await expect(link).toBeFocused()
   await page.keyboard.press('Tab')
+}
+
+test('UI-003 键盘续开长名作品，前进后退恢复原项目、滚动位置和相邻 Tab', async ({ page }) => {
+  await keyboardResume(page, false)
+  await expect(page.getByTestId('probe-button')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /继续创作 · 海岸作品/u })).not.toBeFocused()
+})
+
+test('UI-003 平台管理员键盘续开后能继续 Tab 到连接诊断', async ({ page }) => {
+  await keyboardResume(page, true)
   await expect(page.getByTestId('probe-button')).toBeFocused()
 })
 

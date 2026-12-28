@@ -301,3 +301,38 @@ test('UI-003 登录分流忽略外部和伪造目标，撤权后旧直达拒绝�
   await expect(page.getByTestId('workspace-empty')).toBeVisible()
   await expect(page.getByTestId('workbench-link')).toHaveCount(0)
 })
+
+test('UI-003 三台名称完整同排，成员管理入口与画布库同主题且易点按', async ({ page }, info) => {
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  const cards = page.getByTestId('workbench-link')
+  await expect(cards).toHaveCount(3)
+  for (const width of [390, 768, 360, 661, 1024, 1440]) {
+    const colorScheme = width === 768 || width === 360 ? 'dark' : 'light'
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height: 900 })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+    const links = cards.getByRole('link', { name: '成员管理' })
+    await expect(links).toHaveCount(3)
+    const color = await cards
+      .getByRole('link', { name: '画布库' })
+      .evaluate((el) => getComputedStyle(el).color)
+    const titles = await cards.locator('strong').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        return range.getClientRects().length === 1 && node.scrollWidth <= node.clientWidth
+      }),
+    )
+    expect.soft(titles, String(width)).toEqual([true, true, true])
+    const actions = await links.evaluateAll(
+      (nodes, expected) =>
+        nodes.every(
+          (node) => getComputedStyle(node).color === expected && node.getBoundingClientRect().height >= 30,
+        ),
+      color,
+    )
+    expect.soft(actions, String(width)).toBe(true)
+    if (width === 390 || width === 768)
+      await page.screenshot({ path: info.outputPath('overview-' + width + '.png'), fullPage: true })
+  }
+})

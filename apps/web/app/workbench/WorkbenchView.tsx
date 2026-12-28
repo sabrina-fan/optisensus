@@ -163,28 +163,37 @@ function WorkbenchLinkCard({ workspace, entry }: { workspace: WorkspaceEntry; en
       <a className={styles.destination} href={`/workbench/${workbench}?workspaceId=${query}`}>
         <StudioPoster kind={workbench} />
         <StudioMark kind={workbench} />
-        <strong>{workbenchNames[workbench]}</strong>
-        <span className={styles.meta} data-testid="workbench-link-label">
-          {entry.label}
-        </span>
-        <span data-testid="workbench-permission" data-can-write={String(canWrite)}>
-          {entry.entitlementId ? roleLabel(entry) + ' · ' : ''}
-          {permissionLabel(canWrite)}
+        <span className={styles.studioInfo}>
+          <strong>{workbenchNames[workbench]}</strong>
+          <span className={styles.meta} data-testid="workbench-link-label">
+            {entry.label}
+          </span>
+          <span data-testid="workbench-permission" data-can-write={String(canWrite)}>
+            {entry.entitlementId ? roleLabel(entry) + ' · ' : ''}
+            {permissionLabel(canWrite)}
+          </span>
         </span>
         <span aria-hidden="true">↗</span>
       </a>
       <div className={styles.actions}>
-        {workbench === 'ic' && (
-          <a className="os-button os-button--secondary" href={'/ic-001/canvas?workspaceId=' + query}>
-            画布库
+        {entry.canManageMembers && (
+          <a
+            className="os-button os-button--secondary"
+            href={'/admin/roles?space=' + query + '&only=' + workbench}
+          >
+            成员管理
           </a>
         )}
-        {entry.canManageMembers && (
-          <a href={'/admin/roles?space=' + query + '&only=' + workbench}>成员管理</a>
-        )}
-        {canWrite && (
-          <NewProject workspaceId={workspaceId} workspaceName={workspace.name} workbench={workbench} />
-        )}
+        <div className={styles.creation}>
+          {workbench === 'ic' && (
+            <a className="os-button os-button--secondary" href={'/ic-001/canvas?workspaceId=' + query}>
+              画布库
+            </a>
+          )}
+          {canWrite && (
+            <NewProject workspaceId={workspaceId} workspaceName={workspace.name} workbench={workbench} />
+          )}
+        </div>
       </div>
     </div>
   )
