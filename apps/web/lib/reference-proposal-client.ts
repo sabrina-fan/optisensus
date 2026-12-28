@@ -120,7 +120,7 @@ export function createReferenceProposal(
 
 export function createReferenceLayoutProposal(
   base: string,
-  input: { layoutKey: string },
+  input: { layoutKey: string; frame?: number },
 ): Promise<ReferenceProposal> {
   return parseOrThrow(
     requestObject(`${base}/layout-proposals`, jsonInit('POST', input), '排版提案生成失败'),

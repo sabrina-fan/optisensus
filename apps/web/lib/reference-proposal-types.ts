@@ -68,6 +68,7 @@ export type ReferenceLayoutOption = {
 export type ReferenceProposalCitation = { frameIndex: number; note: string }
 
 export type ReferenceProposalContent = {
+  frame?: number
   title: string
   summary: string
   layoutKey: string

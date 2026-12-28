@@ -60,6 +60,7 @@ export const STYLE_PROPOSAL_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    frame: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
     title: { type: 'string', minLength: 1, maxLength: 80 },
     summary: { type: 'string', minLength: 1, maxLength: 400 },
     layoutKey: { type: 'string', enum: [...LAYOUT_KEYS] },

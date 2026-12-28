@@ -93,6 +93,10 @@ function assertSentModelRequest(analysis: AnalysisView, scenario: ModelFixture):
   assert.equal(sentInput.messages.length, 2)
   assert.equal(sentInput.responseFormat.type, 'json_schema')
   assert.equal(sentInput.responseFormat.name, 'cy_style_proposal')
+  const schema = sentInput.responseFormat.schema
+  assert.equal(schema.additionalProperties, false)
+  assert.equal((schema.properties as Record<string, { type: string }>).frame?.type, 'integer')
+  assert.ok(!(schema.required as string[]).includes('frame'))
   assert.ok(sentInput.messages[1]!.content.includes(analysis.frames[0]!.pointSeconds))
   assert.ok(sentInput.messages[1]!.content.includes(scenario.frame.sha256))
   assert.match(String(sent.idempotencyKey), /^cyref-[\da-f]{56}$/u)

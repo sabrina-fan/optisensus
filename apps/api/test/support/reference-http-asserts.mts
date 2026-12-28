@@ -31,6 +31,7 @@ export type AnalysisView = {
 }
 
 type ProposalContent = {
+  frame?: number
   title: string
   summary: string
   layoutKey: string

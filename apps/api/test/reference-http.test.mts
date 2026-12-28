@@ -291,3 +291,33 @@ test('无效区间不探测取图也不生成分析或改变当前来源', async
   assert.equal(overview.analyses.length, 0)
   assert.equal(overview.proposals.length, 0)
 })
+
+test('CY-LAYOUT-FRAME 模板指定帧按请求重放，修改保留历史并拒绝非法帧', async () => {
+  const scenario = await createReferenceScenario(env, ctx, 'layoutframe', 18)
+  const create = (frame: unknown) =>
+    referenceRequest(ctx, scenario, 'POST', '/layout-proposals', {
+      layoutKey: 'index-board',
+      requestKey: 'frame-1',
+      frame,
+    })
+  const { proposal } = bodyOf<{ proposal: ProposalView }>(await create(0), 201)
+  assert.equal(proposal.content.frame, 0)
+  assertError(await create(7), 409, 'CY_REFERENCE_REQUEST_CONFLICT')
+  const path = '/proposals/' + proposal.proposalId
+  for (const frame of [-1, 1.5, '1', null, Number.MAX_SAFE_INTEGER + 1]) {
+    assertError(await create(frame), 400, 'CY_REFERENCE_INVALID_INPUT')
+    assertError(
+      await referenceRequest(ctx, scenario, 'PATCH', path, {
+        expectedRevision: 1,
+        changes: { frame },
+      }),
+      400,
+      'CY_REFERENCE_INVALID_INPUT',
+    )
+  }
+  await patchProposal(ctx, scenario, proposal.proposalId, { expectedRevision: 1, changes: { frame: 7 } })
+  const replay = bodyOf<{ proposal: ProposalView }>(await create(0), 200).proposal
+  assert.equal(replay.content.frame, 7)
+  assert.equal(replay.originalContent.frame, 0)
+  assert.equal(replay.history[1]?.content.frame, 7)
+})
