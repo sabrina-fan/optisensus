@@ -53,6 +53,9 @@ export class EditRevisionPatchesService {
     @Inject(EditRevisionResourcesService) private readonly resources: EditRevisionResourcesService,
   ) {}
 
+  listProfiles(scope: EditApprovalHttpScope) {
+    return this.model.listProfiles(editApprovalScopeOf(scope), scope.userId)
+  }
   private async resolveModelPatchInput(
     scope: EditApprovalHttpScope,
     flow: EditApprovalFlowRecord,
@@ -130,6 +133,7 @@ export class EditRevisionPatchesService {
       profileKey: parsed.profileKey,
       invocation: {
         ...generated.invocation,
+        ...(parsed.layoutPreview ? { layoutPreview: parsed.layoutPreview } : {}),
         ...(parsed.visionMode ? { visionMode: parsed.visionMode } : {}),
         ...(parsed.includeCurrentFrames ? { includeCurrentFrames: true } : {}),
         replacementAsset: parsed.replacementAsset,

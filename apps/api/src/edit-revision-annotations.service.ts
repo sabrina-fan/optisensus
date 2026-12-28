@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AssetDatabaseService } from './asset-database.service.js'
@@ -218,6 +219,14 @@ export class EditRevisionAnnotationsService {
     }
   }
 
+  async assertCurrent(scope: EditApprovalHttpScope, flowId: string, selected: EditAnnotationRecord[]) {
+    const key = editApprovalScopeOf(scope)
+    const store = await this.context.store()
+    for (const entry of selected) {
+      const saved = await store.findAnnotation(key, flowId, entry.id)
+      if (!isDeepStrictEqual(saved, entry)) throw new EditRevisionError('EDIT_REVISION_STALE', '批注已更新')
+    }
+  }
   private async attachmentSample(scope: EditApprovalHttpScope, att: EditAnnotationAttachment) {
     if (!att.assetId) throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '缺少图片素材')
     const { sample } = await resolveRevisionImage(

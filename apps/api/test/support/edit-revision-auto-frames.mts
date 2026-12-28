@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process'
+import { ffmpegPathForTests } from './hypit-fixtures.mts'
 import type { SummaryView } from './usage-http-harness.mts'
 import assert from 'node:assert/strict'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
@@ -8,9 +10,13 @@ import { configureTestModelBudget } from './model-budget-test-api.mts'
 import { revReq } from './edit-revision-http-flow.mts'
 import type { Mp003Simulator, SimulatedExecution } from './mp-003-simulator-types.mts'
 
-async function finish(sim: Mp003Simulator, execution: SimulatedExecution, bytes: Buffer) {
+async function finish(sim: Mp003Simulator, execution: SimulatedExecution, source: Buffer | 'render') {
   const r = execution.request
   assert.ok(r.operation === 'media.frame' && r.selection.strategy === 'timestamp')
+  const bytes =
+    source === 'render'
+      ? await readPreviewFrame(r.transfer.readGrants[0]!.url, r.selection.point.pts)
+      : source
   const url = new URL(r.transfer.writeGrant.url)
   assert.equal(url.hostname, '127.0.0.1')
   const reply = await fetch(url, {
@@ -21,7 +27,7 @@ async function finish(sim: Mp003Simulator, execution: SimulatedExecution, bytes:
   })
   assert.ok(reply.ok)
   const { writeId, sha256 } = (await reply.json()) as { writeId: string; sha256: string }
-  const pts = r.selection.point.pts < 500 ? 0 : 500
+  const pts = Math.floor(r.selection.point.pts / 500) * 500
   sim.complete(execution.executionId, {
     objectVersion: writeId,
     sourceObjectVersion: r.assetVersionId,
@@ -34,7 +40,12 @@ async function finish(sim: Mp003Simulator, execution: SimulatedExecution, bytes:
   })
 }
 
-function configureMedia(sim: Mp003Simulator, id: string, bytes: Buffer, durationPts = 1000) {
+export function configureMedia(
+  sim: Mp003Simulator,
+  id: string,
+  bytes: Buffer | 'render',
+  durationPts = 1000,
+) {
   const points: number[] = []
   sim.setProbe(id, {
     width: 160,
@@ -92,7 +103,7 @@ type Scenario = {
   profileKey: string
   annotationIds: string[]
 }
-async function usage({ ctx, target: { group } }: Scenario) {
+export async function usage({ ctx, target: { group } }: Scenario) {
   const path = '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/cy/usage/summary'
   const res = await ctx.client.request(path, { cookie: group.account.cookie })
   assert.equal(res.status, 200)
@@ -185,4 +196,33 @@ function checkPackets(rows: { body?: unknown }[], sample: string, final: string)
     )
     assert.equal(new Set(images.map((x) => x.sample.assetVersionId)).size, n)
   }
+}
+
+async function readPreviewFrame(url: string, pts: number) {
+  assert.equal(new URL(url).hostname, '127.0.0.1')
+  const response = await fetch(url, { redirect: 'error' })
+  assert.ok(response.ok)
+  const input = Buffer.from(await response.arrayBuffer())
+  const frame = spawnSync(
+    ffmpegPathForTests(),
+    [
+      '-v',
+      'error',
+      '-protocol_whitelist',
+      'pipe',
+      '-i',
+      'pipe:0',
+      '-ss',
+      String(pts / 1000),
+      '-frames:v',
+      '1',
+      '-f',
+      'mjpeg',
+      'pipe:1',
+    ],
+    { input, timeout: 10000 },
+  )
+  assert.equal(frame.status, 0)
+  assert.ok(frame.stdout.length > 100)
+  return frame.stdout
 }

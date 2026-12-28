@@ -20,6 +20,7 @@ import type { TaskService } from './task.service.js'
 import { parseTaskRequest, type TaskView } from './task-policy.js'
 
 export type CaptureContext = {
+  existingOnly: boolean
   scope: EditApprovalHttpScope
   route: EditApprovalRoute
   store: TaskStore
@@ -111,10 +112,12 @@ async function frameTask(ctx: CaptureContext, plan: ReferenceFramePlan) {
       saved.cancelRequested
     )
       unavailable('取帧任务已失效')
+    if (ctx.existingOnly && saved.status !== 'succeeded') unavailable('排版预览尚未完成')
     const expected = taskBody(artifact, plan, key, saved.authorizationExpiresAt)
     if (saved.requestDigest !== parseTaskRequest(expected).digest) unavailable('取帧请求与当前画面不符')
     return existing
   }
+  if (ctx.existingOnly) unavailable('未找到已授权的排版图')
   const created = await tasks.createTask(route, taskBody(artifact, plan, key, new Date(Date.now() + 300000)))
   return (created.body as { task: TaskView }).task.id
 }
