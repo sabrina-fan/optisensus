@@ -2,7 +2,7 @@
 
 ## 增量复核
 
-2026-12-28，t17x 核对业务 `a17aa6dd`、中台 `ac12e01f` 的已提交内容。49 项后端行为中，**可签 12、待人工 5、待补证 29、需实现 3**。QA-PARITY 保持 `in-progress`。可签限对应后端范围，待补证继续由责任票跟进。
+当前判定见[锁版判定与原始记录](#锁版判定与原始记录)。以下为历史批次。2026-12-28，t17x 核对业务 `a17aa6dd`、中台 `ac12e01f` 的已提交内容。49 项后端行为中，**可签 12、待人工 5、待补证 29、需实现 3**。QA-PARITY 保持 `in-progress`。可签限对应后端范围，待补证继续由责任票跟进。
 
 - 可签 12 项　IC-001、IC-002、IC-003、IC-004、IC-009、CY-001、CY-002、CY-006、CY-008、CY-009、CY-010、JM-001
 - 待人工 5 项　IC-005、IC-010、IC-016、JM-003、JM-008
@@ -159,7 +159,7 @@ node tools/dev/node-test.mts --test-concurrency=2 --test-timeout=180000 \
 
 ## 汇总结论
 
-历史对照覆盖 49 项。当前判定见[增量复核](#增量复核)。IC-005 的模型、材质与批量机位已完成并定向 47/47 通过；IC-016 的实现与 MediaKit 合成样本回放已完成，剩余为供应商留存/出域/许可/费用条件。JM-001 预算差异按 [JM-CNY](JM-CNY.md) 完成分渠道核验，JM-003、JM-008 的主阻塞为真实平台与真人资料授权；其余依赖外部模型、真实 COS、人工复核或跨平台服务端的项目均保持 `仅离线`，不用接口存在或模拟成功代替生产等价。最新整合在 `392d59aa` 定向复跑 17 个文件 `146/146` 通过；首次 OpenCV 环境缺口已用离线缓存恢复，不作为剩余阻塞。
+历史对照覆盖 49 项。当前判定见[锁版判定与原始记录](#锁版判定与原始记录)。IC-005 的模型、材质与批量机位已完成并定向 47/47 通过；IC-016 的实现与 MediaKit 合成样本回放已完成，剩余为供应商留存/出域/许可/费用条件。JM-001 预算差异按 [JM-CNY](JM-CNY.md) 完成分渠道核验，JM-003、JM-008 的主阻塞为真实平台与真人资料授权；其余依赖外部模型、真实 COS、人工复核或跨平台服务端的项目均保持 `仅离线`，不用接口存在或模拟成功代替生产等价。最新整合在 `392d59aa` 定向复跑 17 个文件 `146/146` 通过；首次 OpenCV 环境缺口已用离线缓存恢复，不作为剩余阻塞。
 
 HappyWan 脱敏证据包括 2026-12-26 纯文本冒烟 [QA-AI/happywan-smoke-20261226.json](QA-AI/happywan-smoke-20261226.json) 和 2026-12-27 release `9aee`（当前 `14e58961` 的祖先）的 [视频+音频参考调用](QA-AI/real-20261227/remote-successful-invocations-20261227.json)。两次均请求 `durationSec=2`，实际探针均为 49 帧、2.041667 秒，平台回执产物 `asset.durationMs=2000`，用量状态均为 `unknown`。中台 `receiptDuration` 读取回执 `usage.output_video_duration`，并非对下载后 MP4 的实际时长探测；业务 API 已把 `attempt.durationSec` 与 `artifact.durationMs` 分开保存和返回，但当时 Web `jm-generation-format.ts` 只显示“2 秒”和“2000 ms”而未标注请求标称、供应商回执、实际媒体或计费口径。后续 `94560993` 已在 Web 卡片区分请求时长与平台回执时长，注明平台可能沿用请求值，实际片长和费用需另行核实。缺回执时不推算。整合 `9d639c33` 复跑 JM-010 浏览器 4/4、模型 6/6。见[旧协议窄屏重开实图](qa-final-1228/jm-duration-reopened.png)，请求 5 秒、合成回执 2400 ms，图中旧金额单位仅用于兼容回归。历史的 2000 ms 不能计作实际片长或已核实费用；`9aee` 真实成片可见 `AI Generated` 水印、实际费用未知，不能替代完整视频业务验收。
 
@@ -212,3 +212,18 @@ QA-PARITY 保持未签收，状态为 `in-progress`。QA-RUNTIME 已按同机隔
 原始记录　归档 qa-parity-delta-1228/qa-parity-delta-1228/ 下 report.md、groups-3182cbf7.md、followup-3182cbf7.md。
 
 归档根目录为 `/Users/tongchong/Desktop/optisensus/.cache/archived-worktrees/20261227-real/`。
+
+## 锁版判定与原始记录
+
+版本　2026-12-28，业务 `6644368c` 逐项核账后增量复验至 `c074e3e5`，中台 `c337e501`。业务后续至 `101b238f` 仅改文档和 Web 测试，未改产品。
+
+复跑　首轮 49 项中 46 项可签。IC-017 具名工作流受理前换版，任务误报 `SCRIPT_VIDEO_TASK_FAILED`。修复后在隔离 PG 和回环中台复跑 `apps/api/test/qa-icsv-workflow.test.mts`，14/14 通过。`apps/api/test/ic-017-prompts.test.mts` 连续两轮各 5/5。其余编号复用冻结证据，未运行原版或真实付费渠道。
+
+结果　**49 项中 47 项可签，2 项阻断，QA-PARITY 仍为 `in-progress`，不能签收。** 可签范围为 IC-001～013、IC-016、IC-017、CY-001～016、JM-001～016。[IC-017](IC-017.md) 在 `c074e3e5` 恢复具名任务的 `MODEL_CONFIG_CHANGED`，普通视频确认仍返回 409。两种换版场景均无供应商执行、无结算，预算已释放。真实渠道、授权与人工签字见[人工验收清单](../human-acceptance.md)，开发可签不代表这些条件已通过。
+
+解除条件　仅 IC-014、IC-015 因 [MP-VAD](MP-VAD.md) 可选分离短音效质量未通过。六秒同源样片 1120–1132 ms 的短音效在供应商背景轨已损失，混后左右声道振幅投影约 0.1265、0.1293，目标约 0.8。取得改进的同源回轨或经授权的独立无对白底轨后，须复验语音内、停顿和纯背景增益，确认成片短音效达到目标且未叠回原人声。默认兼容路径通过和人工听评均不能替代技术复验。
+
+原始记录　工作树 `/Users/tongchong/Desktop/.optisensus-worktrees/20261227-real/qa-parity-final-1228/` 下两轮目录均含 `report.md`、逐项 `matrix.tsv`、阻断 `model.tsv` 和人工与外部项 `external.tsv`。以增量矩阵第三列为当前判定。
+
+- `.cache/qa-parity-current-1228/` 的 `6644368c/named.log` 记录具名换版首败，`6644368c/vad.log` 和 `6644368c/gate/report.md` 记录短音效反证与复核。
+- `.cache/qa-parity-delta-1228/` 的 `c074e3e5/` 下，`workflow.log` 记录隔离目录缺依赖的启动失败，补齐本地依赖后见 `workflow-final.log`、`prompts1.log`、`prompts2.log`。命令与退出码见 `commands`、`status`。
