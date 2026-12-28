@@ -8,7 +8,7 @@ import {
   requestSignalWithTimeout,
   streamingInit,
 } from './proxy-body.ts'
-import { resolveWebUploadLimits, returnsNarrationTask } from './upload-limits.ts'
+import { narrationPromptLimit, resolveWebUploadLimits, returnsNarrationTask } from './upload-limits.ts'
 
 export type ProxyKind = 'auth' | 'workbench'
 
@@ -236,7 +236,7 @@ function responseBodyLimit(kind: ProxyKind, pathname: string, method: string, su
   )
     return 8 * 1024 * 1024
   if (isBookStudioPath(pathname)) return limits.bookStudioResponseBytes
-  if (isNarrationPromptsPath(pathname)) return limits.narrationPromptsResponseBytes
+  if (isNarrationPromptsPath(pathname)) return narrationPromptLimit(pathname, method, success, limits)
   if (isNarrationDraftPath(pathname)) return limits.draftResponseBytes
   if (success && returnsNarrationTask(pathname, method)) return limits.narrationTaskResponseBytes
   return limits.workbenchResponseBytes

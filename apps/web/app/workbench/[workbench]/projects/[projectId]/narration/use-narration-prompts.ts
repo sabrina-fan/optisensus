@@ -33,6 +33,7 @@ export type PromptsOptions = {
 }
 
 export type NarrationPromptsState = {
+  promptLoadError: string | null
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
   wardrobe: string
@@ -234,33 +235,65 @@ function usePromptsLoader(workspaceId: string, projectId: string, currentTask: J
     resetValues()
     setPreviewUrl(null)
   }, [resetValues, setPreviewUrl])
-  const taskId = currentTask?.id ?? null
-  const taskVersion = currentTask?.version ?? 0
+  const request = usePromptRequest(workspaceId, projectId, currentTask, applyPrompts, clear)
+  return { ...preview, ...values, applyPrompts, applyDraftSnapshot, ...request }
+}
+
+function usePromptRequest(
+  workspaceId: string,
+  projectId: string,
+  currentTask: JmTask | null,
+  applyPrompts: ActionRunner['applyPrompts'],
+  clear: () => void,
+) {
+  const taskId = currentTask?.id
+  const taskVersion = currentTask?.version
+  const [attempt, retry] = useState(0)
+  const [failure, setFailure] = useState<{ id: string; version: number; message: string } | null>(null)
   useEffect(() => {
-    if (!taskId) return clear()
+    setFailure(null)
+    if (!taskId || taskVersion === undefined) return clear()
     let cancelled = false
     void fetchNarrationPrompts(workspaceId, projectId, taskId)
-      .then((data) => (cancelled ? undefined : applyPrompts(data)))
-      .catch(() => undefined)
+      .then((data) => {
+        if (cancelled) return
+        if (data.task.id !== taskId || data.task.version !== taskVersion)
+          throw new Error('任务版本已变化，请重新打开原任务。')
+        return applyPrompts(data)
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setFailure({ id: taskId, version: taskVersion, message: errorMessageOf(error) })
+      })
     return () => {
       cancelled = true
     }
-  }, [applyPrompts, clear, projectId, taskId, taskVersion, workspaceId])
-  return { ...preview, ...values, applyPrompts, applyDraftSnapshot, clear }
+  }, [applyPrompts, clear, projectId, taskId, taskVersion, workspaceId, attempt])
+  return {
+    promptLoadError:
+      failure && failure.id === taskId && failure.version === taskVersion ? failure.message : null,
+    refreshPrompts: () => retry((value) => value + 1),
+  }
 }
 
 export function useNarrationPrompts(options: PromptsOptions): NarrationPromptsState {
   const { workspaceId, projectId, currentTask, canWrite } = options
   const state = usePromptsLoader(workspaceId, projectId, currentTask)
-  const { applyPrompts, applyDraftSnapshot, prompts, shootingMode, wardrobe, promptDrafts, clear } = state
-  const taskId = currentTask?.id ?? null
-  const refreshPrompts = useCallback(() => {
-    if (!taskId) return clear()
-    void fetchNarrationPrompts(workspaceId, projectId, taskId)
-      .then((data) => applyPrompts(data))
-      .catch(() => undefined)
-  }, [applyPrompts, clear, projectId, taskId, workspaceId])
-
+  const {
+    applyPrompts,
+    applyDraftSnapshot,
+    shootingMode,
+    wardrobe,
+    promptDrafts,
+    refreshPrompts,
+    promptLoadError,
+  } = state
+  const prompts =
+    state.prompts &&
+    state.prompts.task.id === currentTask?.id &&
+    state.prompts.task.version === currentTask.version &&
+    !promptLoadError
+      ? state.prompts
+      : null
   const runner: ActionRunner = { options, applyPrompts }
   const saveWithEdits = (edits: { index: number; text: string }[], message: string) => {
     if (!canWrite || !currentTask || !prompts) return
@@ -274,6 +307,7 @@ export function useNarrationPrompts(options: PromptsOptions): NarrationPromptsSt
     shootingMode,
     wardrobe,
     promptDrafts,
+    promptLoadError,
     previewUrl: state.previewUrl,
     setShootingMode: state.setShootingMode,
     setWardrobe: state.setWardrobe,

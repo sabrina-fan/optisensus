@@ -250,3 +250,83 @@ test('JM 长任务详情、保存和预算保留完整分段，其他接口和�
     },
   )
 })
+
+test('JM-006 288 段提示词只扩大成功 GET/PUT，错误、带看、请求体及其他路径仍有界', async () => {
+  const root = '/api/workbench/workspaces/ws/workbenches/jm/projects/p/jm/tasks/task-1'
+  const path = root + '/prompts'
+  const request = (url: string, method = 'GET', body = '{}') =>
+    proxyToBusinessApi(jsonRequest(url, method === 'GET' ? {} : { method, body }), 'workbench')
+  const segments = Array.from({ length: 288 }, (_, index) => ({ index, prompt: '合'.repeat(3500) }))
+  let body = JSON.stringify({
+    task: { segments },
+    segments: segments.map((s) => ({ ...s, auto_prompt: s.prompt })),
+  })
+  let status = 200
+  let calls = 0
+  await withUpstream(
+    () => {
+      calls++
+      return { status, body }
+    },
+    async () => {
+      for (const method of ['GET', 'PUT']) {
+        const result = await request(path, method)
+        assert.equal(result.status, 200)
+        assert.equal(await result.text(), body)
+      }
+      assert.equal(calls, 2)
+      assert.equal(
+        (
+          await request(
+            path,
+            'PUT',
+            JSON.stringify({ text: 'x'.repeat(WEB_UPLOAD_DEFAULTS.workbenchRequestBytes) }),
+          )
+        ).status,
+        413,
+      )
+      assert.equal(calls, 2)
+      for (const url of [
+        root + '/tour',
+        path + '/nested',
+        path.replace('/jm/', '/cy/'),
+        path.replace('task-1', 'trash'),
+      ])
+        assert.equal((await request(url)).status, 502)
+      assert.equal((await request(path, 'POST')).status, 502)
+      status = 403
+      assert.equal((await request(path)).status, 502)
+      status = 200
+      body = JSON.stringify({ text: 'x'.repeat(24 * 1024 * 1024) })
+      assert.equal((await request(path)).status, 502)
+    },
+  )
+})
+
+test('JM-006 显式提示词上限优先，工作台响应配置不乘倍数', async () => {
+  const path = '/api/workbench/workspaces/ws/workbenches/jm/projects/p/jm/tasks/task-1/prompts'
+  const request = () => proxyToBusinessApi(jsonRequest(path), 'workbench')
+  const body = JSON.stringify({ text: 'x'.repeat(1024) })
+  const name = 'OPTISENSUS_WEB_NARRATION_PROMPTS_RESPONSE_BYTES'
+  const generic = 'OPTISENSUS_WEB_WORKBENCH_RESPONSE_BYTES'
+  const previous = { [name]: process.env[name], [generic]: process.env[generic] }
+  try {
+    process.env[generic] = '1024'
+    delete process.env[name]
+    await withUpstream(
+      () => ({ body, status: 200 }),
+      async () => {
+        assert.equal((await request()).status, 502)
+        process.env[name] = '2048'
+        assert.equal((await request()).status, 200)
+        process.env[name] = '512'
+        assert.equal((await request()).status, 502)
+      },
+    )
+  } finally {
+    for (const key of [name, generic] as const) {
+      if (previous[key] === undefined) delete process.env[key]
+      else process.env[key] = previous[key]
+    }
+  }
+})

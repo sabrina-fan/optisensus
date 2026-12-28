@@ -118,3 +118,25 @@ export function returnsNarrationTask(pathname: string, method: string): boolean 
       /^budget\/(?:reserve|requests\/[\w-]+\/(?:release|mark-review|settle|reverse))$/u.test(action))
   )
 }
+
+// 提示词成功响应包含任务分段、当前提示词和自动提示词三份长文本。
+export function narrationPromptLimit(
+  pathname: string,
+  method: string,
+  success: boolean,
+  limits: WebUploadLimits,
+): number {
+  if (
+    !success ||
+    (method !== 'GET' && method !== 'PUT') ||
+    !/^\/api\/workbench\/workspaces\/[\w-]+\/workbenches\/jm\/projects\/[\w-]+\/jm\/tasks\/(?!trash\/)[\w-]+\/prompts$/u.test(
+      pathname,
+    )
+  )
+    return limits.narrationPromptsResponseBytes
+  if (process.env[ENV_NAMES.narrationPromptsResponseBytes] !== undefined)
+    return limits.narrationPromptsResponseBytes
+  if (process.env[ENV_NAMES.narrationTaskResponseBytes] !== undefined)
+    return limits.narrationTaskResponseBytes
+  return 3 * limits.narrationTaskResponseBytes
+}
