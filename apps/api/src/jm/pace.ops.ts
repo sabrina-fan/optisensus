@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { AccessError } from '../access-policy.ts'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
 import type { SpeechAnalysisLookupInput } from '../speech-gateway.client.ts'
 import type { JmCalibrateTaskStoreInput, JmUpdateTaskStoreInput } from '../jm-store-types.ts'
@@ -9,10 +10,10 @@ import {
   buildPaceProfile,
   buildPaceSnapshot,
   JM_PACE_ANALYSIS,
-  JM_PACE_MODEL_PARAMETERS,
   JM_PACE_NORMALIZATION,
   JM_SPEECH_ANALYSIS_PROFILE,
 } from './pace-calibration.ts'
+import { paceLookupParameters } from './pace-policy.ts'
 import { reservationDenied, resolvePaceOrder } from './pace-review-orders.ts'
 import { carryPromptOverrides, refreshSegmentPrompts } from './prompt-edits.ts'
 import { planTaskSegments } from './segmentation.ops.ts'
@@ -36,7 +37,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-function speechAnalysisInput(idempotencyKey: string, voice: JmTaskMediaRecord): SpeechAnalysisLookupInput {
+function speechAnalysisInput(
+  idempotencyKey: string,
+  voice: JmTaskMediaRecord,
+  parameters: JmJsonObject,
+): SpeechAnalysisLookupInput {
   return {
     idempotencyKey,
     source: {
@@ -50,10 +55,31 @@ function speechAnalysisInput(idempotencyKey: string, voice: JmTaskMediaRecord): 
     model: {
       purpose: 'speech.analyze',
       profileKey: JM_SPEECH_ANALYSIS_PROFILE,
-      parameters: JM_PACE_MODEL_PARAMETERS,
+      parameters,
     },
     analysis: JM_PACE_ANALYSIS,
   }
+}
+
+// 原单可能跨发布或撤权。只在查单明确返回参数冲突时核对其他历史格式，
+// 始终使用原键与同一音色，绝不补交或签发新授权。
+async function lookupPace(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  voice: JmTaskMediaRecord,
+  order: { key: string; parameters: JmJsonObject | undefined },
+) {
+  const { key } = order
+  for (const parameters of order.parameters ? [order.parameters] : paceLookupParameters) {
+    const request = speechAnalysisInput(key, voice, parameters)
+    try {
+      const submitted = await deps.speech.lookupAnalysis(callerOf(context), request, deps.traceId)
+      return { request, submitted, parameters }
+    } catch (error) {
+      if (!(error instanceof AccessError && error.code === 'SPEECH_IDEMPOTENCY_CONFLICT')) throw error
+    }
+  }
+  throw new JmError('JM_PACE_MEASURE_FAILED', '原单与校速参数不一致，请核对原单')
 }
 
 function waitMs(): number {
@@ -101,7 +127,7 @@ async function recordFailure(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
-  { view, pendingKey }: { view: SpeechAnalysisView | null; pendingKey: string | undefined },
+  { view, pending }: { view: SpeechAnalysisView | null; pending: JmJsonObject | undefined },
   error: JmError,
 ): Promise<void> {
   const numbers = measurementNumbers(view)
@@ -117,7 +143,7 @@ async function recordFailure(
     effectiveMs: numbers.effectiveMs,
     errorCode: error.code,
     errorMessage: error.message,
-    evidence: pendingKey ? { pendingKey, taskVersion: task.version } : measurementEvidence(view),
+    evidence: pending ?? measurementEvidence(view),
     createdByUserId: context.userId,
     now: deps.now(),
   })
@@ -142,23 +168,27 @@ async function measureReferencePace(
   task: JmTaskRecord,
   voice: JmTaskMediaRecord,
 ): Promise<MeasuredPace> {
-  let pendingKey: string | undefined
+  let pending: JmJsonObject | undefined
   let view: SpeechAnalysisView | null = null
   try {
-    const { key, recover } = await resolvePaceOrder(deps, context, task, voice)
-    const caller = callerOf(context)
-    const request = speechAnalysisInput(key, voice)
+    const order = await resolvePaceOrder(deps, context, task, voice)
+    const { key } = order
+    let request: SpeechAnalysisLookupInput
     let submitted: SpeechAnalysisView
-    if (recover) {
-      pendingKey = key
-      submitted = await deps.speech.lookupAnalysis(caller, request, deps.traceId)
+    if (order.recover) {
+      pending = { pendingKey: key, taskVersion: task.version, parameters: order.parameters ?? null }
+      const found = await lookupPace(deps, context, voice, order)
+      request = found.request
+      submitted = found.submitted
+      pending.parameters = found.parameters
     } else {
+      request = speechAnalysisInput(key, voice, order.parameters)
       const grant = await issueTaskReadGrant(deps, context, task.id, 'voice', 'transfer')
       if (grant.versionId !== voice.platformVersionId)
         throw new JmError('JM_TASK_CONFLICT', '音色已更换，请刷新后再测量')
-      pendingKey = key
+      pending = { pendingKey: key, taskVersion: task.version, parameters: order.parameters }
       submitted = await deps.speech.submitAnalysis(
-        caller,
+        callerOf(context),
         {
           ...request,
           source: { readGrant: { ...request.source.readGrant, url: grant.url, expiresAt: grant.expiresAt } },
@@ -168,12 +198,12 @@ async function measureReferencePace(
     }
     view = submitted
     view = await waitForAnalysis(deps, context, submitted, request)
-    pendingKey = undefined
+    pending = undefined
     return { view, profile: buildPaceProfile(view), analysis: buildPaceSnapshot(view) }
   } catch (error) {
-    if (reservationDenied(error)) pendingKey = undefined
+    if (reservationDenied(error)) pending = undefined
     const jmError = asJmError(error)
-    await recordFailure(deps, context, task, { view, pendingKey }, jmError).catch(() => undefined)
+    await recordFailure(deps, context, task, { view, pending }, jmError).catch(() => undefined)
     throw jmError
   }
 }
