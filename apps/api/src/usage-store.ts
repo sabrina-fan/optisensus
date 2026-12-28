@@ -31,6 +31,7 @@ export type SetBudgetAccountInput = LedgerScope & {
   readonly feeCurrency?: 'CNY' | null
   readonly limitAmount: number
   readonly createOnly?: true
+  readonly actorUserId?: string
   readonly now: Date
 }
 

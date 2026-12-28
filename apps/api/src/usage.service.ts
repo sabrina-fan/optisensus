@@ -120,6 +120,7 @@ export class UsageService {
         workspaceId: authorized.workspaceId,
         ownerNamespace: authorized.ownerNamespace,
         workbench: authorized.workbench,
+        actorUserId: authorized.userId,
         ...parsed,
         now: new Date(),
       })
