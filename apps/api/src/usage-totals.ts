@@ -61,16 +61,19 @@ export function budgetTotals(accounts: readonly BudgetAccountRecord[], includeJm
     if (group) group.push(row)
     else groups.set(key, [row])
   }
+  // 旧客户端对单一单位的安全合计按原结构解码。混合或超界时另给精确分组。
+  const exact = sum(accounts)
+  const amounts = project(exact, legacy)
+  const grouped = groups.size > 1 || Object.values(amounts).includes(null)
   const totalsByUnit = Array.from(groups.values(), (rows) => {
     const { unit, feeCurrency } = rows[0]!
     return { unit, feeCurrency: feeCurrency ?? null, ...project(sum(rows), (value) => value.toString()) }
   })
   // 旧版 totals 跨单位，仅供兼容。余额判断与展示均须使用各账户。
-  const exact = sum(accounts)
   const confirmed =
     accounts.length > 0 && accounts.every((a) => a.unit === FEE_UNIT && a.feeCurrency === 'CNY')
   return {
-    totals: { ...project(exact, legacy), ...(includeJmCurrency && confirmed && jmCurrency(exact)) },
-    totalsByUnit,
+    totals: { ...amounts, ...(includeJmCurrency && confirmed && jmCurrency(exact)) },
+    ...(grouped && { totalsByUnit }),
   }
 }
