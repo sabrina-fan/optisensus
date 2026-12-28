@@ -121,6 +121,18 @@ def sound_payload(row: Mapping[str, object], folder: str) -> dict[str, object]:
     return payload
 
 
+def unapproved_sound(key: str, member: Member, doc: Member | None, reason: str, omit: bool) -> Item:
+    return Item(
+        key,
+        "cy-sound",
+        key,
+        {},
+        (member, doc) if doc else (member,),
+        visibility="excluded" if omit else "hold",
+        reason="user_excluded_" + reason if omit else reason,
+    )
+
+
 def sounds(bundle: Bundle, index: dict[str, Member]) -> Iterator[Item]:
     excluded = excluded_members(bundle)
     library = text(bundle, index.get(INDEX))
@@ -174,12 +186,4 @@ def sounds(bundle: Bundle, index: dict[str, Member]) -> Iterator[Item]:
                 continue
             reason = "metadata_review"
         omit = excluded.get(name) is member and OMITTED.get(rel) == reason
-        yield Item(
-            key,
-            "cy-sound",
-            key,
-            {},
-            (member, doc) if doc else (member,),
-            visibility="excluded" if omit else "hold",
-            reason="user_excluded_" + reason if omit else reason,
-        )
+        yield unapproved_sound(key, member, doc, reason, omit)
