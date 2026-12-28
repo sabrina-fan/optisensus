@@ -98,3 +98,37 @@ Claude Code 的 qa-web-regression-1228/.cache/qa-ux-close/report.md 保留 29 �
 原始记录　../qa-web-regression-1228/.cache/qa-ux-close/report.md、../qa-ux-a11y-1228/.cache/qa-ux-a11y-1228/semantic-red.log、../ui001-visual-1228/.cache/ui001-visual-1228/mac-pre.log。
 
 相邻工作树路径以业务仓工作树根目录为起点。
+
+<a id="ux-lock-64164a63"></a>
+
+## 2026-12-28 · QA-UX 锁版开发签收
+
+版本　业务 `64164a63` × 中台 `c337e501`，t16d 在 `work/qa-ux-final-lock-1228` 复验。本文在 `ef64af15` 上登记该轮证据，未把后续提交计入实测版本。以上各轮首败和当时的判断保留。
+
+复跑　macOS arm64，Node 26.14.0、pnpm 11.21.0、Playwright 1.66.1。离线冻结依赖安装、`pnpm run doctor`、`pnpm build:business` 均退出 0。按原 13 项矩阵使用合成账号与素材、回环服务、隔离 PostgreSQL，阻断浏览器外联。未运行原版、真实付费任务或 Windows 实机。
+
+结果　13 项模型可验范围全部通过，开发侧无阻断，QA-UX 保持原验收要求并签为 `done`。20 份 Playwright JSON 共 112 次通过，扣除重复的视觉预检 9 次后为 103 项。13 份 Node 成功日志合计 157 项，去重共 **260/260**。表内按主题归集，复用用例只计一次。
+
+| 复验主题 | 通过数 | 核验内容 |
+|---|---:|---|
+| 四角色与权限 | 25 | 逐台授权、共享配置、审计、撤权和旧会话降级 |
+| 价格入口与模型设置 | 47 | 估价、混价、换价确认、限额、迟到扣退和预检 |
+| IC-007 | 1 | 同浏览器切换账号后草稿和任务隔离 |
+| IC-010 | 29 | 生成确认、恢复、拒绝和分轮摘要 |
+| IC-017 | 36 | 核心 API 14、提示词 5、工作流 14、正式页 3，换版保留拒绝原因 |
+| JM-015 | 7 | 剪辑稿、历史下载与只读权限，模型单测计在价格组 |
+| JM 长任务与语义 | 17 | 长稿恢复、动态反馈、转写及中台帧绑定 |
+| CY 取消与时间边界 | 44 | 迟到回执、视觉来源、审批隔离和时间轴 |
+| CY 改片与交付 | 15 | 授权、撤权、重开和成片下载 |
+| 严格 axe | 3 | 登录、IC 小画布、JM 口播及 CY 取帧共 7 次扫描，无自动判定违规 |
+| 空空间与 UI-003 | 15 | 创建、回访、只读、撤权、键盘和主题 |
+| UI-001 功能与布局 | 12 | 键盘、双主题、1440/768/390 三档视口 |
+| UI-001 官方视觉 | 9 | 官方文件直跑 9/9，私有输出预检不重复计数 |
+
+**视觉首败与关闭**　`b97c1579` 上 `detail-multi-light-desktop` 相差 958 像素，同组后续 13 个场景未执行。`bdeb984a` 更新 macOS、`64164a63` 同步 Windows 的 CY 详情入口各六组视觉与焦点基线。本轮未改基线。官方 `ui-001-visual.spec.mts` 在 macOS 直接复跑 9/9，46.9 秒，退出 0，无意外失败、跳过或重试通过。此前失败及未执行场景已关闭。`darwin` 和 `win32` 的基线元数据各 50 场景，Windows 本轮只核对基线。
+
+**环境首败与回收**　CY-007 首次把绝对路径拼到 `./` 后，报 `ERR_MODULE_NOT_FOUND`。改为 `--import "$OUT/pg.mjs"` 后 2/2。角色夹具默认输出的 6 张图已移到本轮 `evidence/base-004/`，原缓存恢复。隔离 PostgreSQL 使用 94 个独立 Compose 项目，回收检查显示容器、网络、卷残留均为 0。
+
+**人工边界**　[QA-UX 人工验收](../human-acceptance.md#qa-ux)仍需实际用户在目标设备无口头引导完成创建、编辑、回访和导出，逐台留录屏与误操作清单。axe 的 `incomplete` 对比度、可见文字与可访问名称一致性、视频字幕需人工复核。P2-6 转写取消与超时入口由产品负责人决定，现有条目见同一清单的 [QA-JM](../human-acceptance.md#qa-jm)。以上均未代签。未列入本轮的运行时意图夹具、JM 跨仓带看与混价重启用例不计入 260 项。
+
+**原始记录**　从业务工作树根目录进入 `../qa-web-regression-1228/.cache/qa-ux-final-lock-1228/`。逐项映射见 `report.md`，计数见 `run-results.txt`、`playwright-summary.json` 和各批日志。视觉结果见 `run-ui001-visual.log`、`json-ui001-visual.json`，首败和回收见 `run-cy007-browser-firstfail.log`、`resource-cleanup.txt`。旧红测见相邻 `qa-ux-lock-1228/report.md`。
