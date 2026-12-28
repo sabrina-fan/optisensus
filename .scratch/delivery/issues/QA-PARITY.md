@@ -32,7 +32,7 @@
 
 当前 49 项后端行为**没有剩余“缺实现”项**。IC-005 已补齐原创 GLB、FBX/OBJ、材质纹理/法线、批量机位与保存重开，定向 47/47 通过；IC-016 的逐帧处理与 MediaKit 接入已通过合成长片回放，但供应商删除/留存、地域/出域、许可、实际费用和删除条件仍未签收。JM-001 当时尚未确认预算口径，后续决定见上节；JM-003、JM-008 主要由真实平台与真人资料授权阻断；其余外部模型、真实 COS、人工复核及跨平台服务端项目按 `仅离线` 或 `待授权` 记录，没有把模拟成功或责任票 done 写成完整等价。
 
-签收前置 MP-DEPTH、MP-VAD、QA-AI、QA-JM、QA-RUNTIME、QA-SHARED、ENG-COS 当前**全部为 `in-progress`**，不再保留 `ready-for-agent` 等旧状态。MP-VAD 真实分离虽降低原声泄漏，但语音内短音效约 84% 被分到人声轨，默认保留原版兼容混音；ENG-COS 在真实桶的 `recordings/` 与 `recordings/optisensus/` 验证 PUT/HEAD/GET/Range，但 `DELETE`、版本控制、CORS、ACL 查询均 403，浏览器真实 OPTIONS 也被拒。上述任一阻断未关闭，QA-PARITY 与 QA-FINAL 均不得签收；五项验收复选框全部保持未勾选。
+[QA-RUNTIME](QA-RUNTIME.md) 已按同机独立 Linux 口径完成。MP-DEPTH、MP-VAD、QA-AI、QA-JM、QA-SHARED、ENG-COS 仍在验收。2026-12-28 对照 49 个后端编号，均有唯一同号记录。已补图书批量、首段尾帧和领域测试对应的 HTTP 证据链接。动作级差异及外部条件仍须逐项关闭，未代签。
 
 ## 367a2c7c 首查与分工
 
