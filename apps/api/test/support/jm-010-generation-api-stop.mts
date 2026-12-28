@@ -1,3 +1,4 @@
+import { assertJmError } from './jm-http-flow.mts'
 import assert from 'node:assert/strict'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import {
@@ -72,6 +73,7 @@ async function runStopNoCancelScenario(env: ApiHttpTestEnvironment): Promise<voi
   })
   const noCancelPending = attemptOfAttempt(await submitCurrent(noCancel, 1, 'jmg-stop-nocancel-one'))
   assert.equal(noCancelPending.status, 'pending')
+  const beforeStop = (await currentTask(noCancel)).version
   const firstStop = generationResponseOf(await stopGeneration(noCancel, { reason: '合成停止' }))
   assert.equal(firstStop.generation.stopped, true)
   assert.equal(firstStop.generation.stopReason, '合成停止')
@@ -99,6 +101,16 @@ async function runStopNoCancelScenario(env: ApiHttpTestEnvironment): Promise<voi
     request.path.endsWith('/cancel'),
   ).length
   await assertSubmitBlocked(noCancel, 2, 'jmg-stop-nocancel-two', 409, 'JM_GENERATION_STOPPED')
+  assertJmError(
+    await submitGeneration(noCancel, {
+      segmentIndex: 2,
+      expectedVersion: beforeStop,
+      idempotencyKey: 'jmg-stop-stale-page',
+    }),
+    noCancel.group,
+    409,
+    'JM_GENERATION_STOPPED',
+  )
   assert.equal(submitOperations(noCancel), 1)
   const secondStop = generationResponseOf(await stopGeneration(noCancel, {}))
   assert.equal(secondStop.generation.stopped, true)

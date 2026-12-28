@@ -19,7 +19,8 @@ import {
   stopUnacceptedSubmission,
 } from './generation-reconcile-marks.js'
 import { assertSendModel } from './budget-ops-helpers.js'
-import { invocationInputOf, SUBMIT_LEASE_MS } from './generation-submit.js'
+import { pricedInvocation } from './generation-invocation.js'
+import { SUBMIT_LEASE_MS } from './generation-submit.js'
 import { isGenerationActive, replaceGenerationRecord, type JmGenerationRecord } from './generation-types.js'
 import { processRecordBudgetIntent } from './generation-budget-intent.js'
 import { recordOfAttempt, stateOf } from './generation-view.js'
@@ -117,7 +118,7 @@ async function resubmitSubmitting(input: ReconcileInput): Promise<void> {
   const { deps, task, record, attemptId, original, caller } = input
   try {
     await assertSendModel(deps, original, task, record)
-    const submitted = await deps.models.submitInvocation(caller, invocationInputOf(record), deps.traceId)
+    const submitted = await deps.models.submitInvocation(caller, pricedInvocation(task, record), deps.traceId)
     await applyInvocationResult({
       deps,
       context: original,

@@ -158,6 +158,7 @@ export function appearanceTaskCreateData(
     scene: task.scene,
     speed: task.speed,
     budget: task.budget,
+    feeCurrency: task.feeCurrency ?? null,
     spent: task.spent,
     segments: [...task.segments],
     ...taskTimingData(task as never, dbNull),

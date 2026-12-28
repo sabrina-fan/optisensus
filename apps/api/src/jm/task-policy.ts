@@ -1,3 +1,4 @@
+import { budgetBody, budgetUnit } from './money.ts'
 import { isIdentifier } from '../access-policy.ts'
 import { MP005_PATTERNS, isJsonValue, isRecord } from '../mp-005-contract-base.ts'
 import { parseSegments } from './segments.ts'
@@ -135,6 +136,7 @@ export type CreateTaskInput = {
   script: string
   scene: string
   speed: number
+  feeCurrency?: 'CNY' | null
   budget: number
   creditBudget?: number
   spent: number
@@ -187,6 +189,7 @@ const createTaskKeys = [
   'scene',
   'speed',
   'budget',
+  'budget_cny',
   'credit_budget',
   'segments',
   'spent',
@@ -203,12 +206,16 @@ function tourSettingsField(record: Record<string, unknown>): { tourSettingsRaw?:
   return Object.hasOwn(record, 'tour_settings') ? { tourSettingsRaw: record.tour_settings } : {}
 }
 
+function sceneOf(record: Record<string, unknown>) {
+  return record.scene === undefined ? '' : (record.scene as string)
+}
 export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
   const raw = recordOf(body)
   if (!raw) return failure()
   const shape = checkAllowed(raw, createTaskKeys)
   if (!shape.ok) return failure(shape.tampered)
-  const record = creationDefaults(raw)
+  const record = budgetBody(creationDefaults(raw))
+  if (!record) return failure()
   if (!validTaskBodyBasics(record)) return failure()
   const segments = parseSegments(record.segments)
   if (!segments.ok) return segments
@@ -224,9 +231,10 @@ export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
       name: (record.name as string).trim(),
       kind: record.kind as JmPurpose,
       script: record.script as string,
-      scene: record.scene === undefined ? '' : (record.scene as string),
+      scene: sceneOf(record),
       speed: record.speed as number,
       budget: record.budget as number,
+      ...budgetUnit(record),
       ...creditBudgetInput(record),
       spent: record.spent === undefined ? 0 : (record.spent as number),
       segments: segments.value,
@@ -244,6 +252,7 @@ export type UpdateTaskInput = {
   script: string
   scene: string
   speed: number
+  feeCurrency?: 'CNY' | null
   budget: number
   creditBudget?: number
   expectedVersion: number
@@ -264,6 +273,7 @@ const updateTaskKeys = [
   'scene',
   'speed',
   'budget',
+  'budget_cny',
   'credit_budget',
   'expectedVersion',
   'duration_source',
@@ -333,9 +343,10 @@ function updateTaskValue(
   const value: UpdateTaskInput = {
     name: (record.name as string).trim(),
     script: record.script as string,
-    scene: record.scene === undefined ? '' : (record.scene as string),
+    scene: sceneOf(record),
     speed: record.speed as number,
     budget: record.budget as number,
+    ...budgetUnit(record),
     ...creditBudgetInput(record),
     expectedVersion: record.expectedVersion as number,
     ...parsed.timing,
@@ -349,7 +360,7 @@ function updateTaskValue(
 }
 
 export function parseUpdateTaskBody(body: unknown): JmParsed<UpdateTaskInput> {
-  const record = recordOf(body)
+  const record = budgetBody(recordOf(body))
   if (!record) return failure()
   const shape = checkAllowed(record, updateTaskKeys)
   if (!shape.ok) return failure(shape.tampered)

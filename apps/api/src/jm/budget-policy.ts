@@ -1,3 +1,4 @@
+import { budgetBody, budgetUnit } from './money.ts'
 import { isIdentifier } from '../access-policy.ts'
 import { checkAllowed, failure, recordOf, type JmParsed } from './values.ts'
 
@@ -15,18 +16,28 @@ function validReason(raw: unknown): raw is string {
   return typeof raw === 'string' && raw.trim().length > 0 && raw.length <= 256
 }
 
-export type TaskBudgetUpdateInput = { expectedVersion: number; budget: number; creditBudget?: number }
+export type TaskBudgetUpdateInput = {
+  expectedVersion: number
+  feeCurrency?: 'CNY' | null
+  budget: number
+  creditBudget?: number
+}
 
 export function parseTaskBudgetBody(body: unknown): JmParsed<TaskBudgetUpdateInput> {
   const record = recordOf(body)
   if (!record) return failure()
-  const shape = checkAllowed(record, ['expectedVersion', 'budget', 'credit_budget'])
+  const shape = checkAllowed(record, ['expectedVersion', 'budget_cny', 'budget', 'credit_budget'])
   if (!shape.ok) return failure(shape.tampered)
   if (!validVersion(record.expectedVersion)) return failure()
-  if (!validInteger(record.budget, 1)) {
+  const normalized = budgetBody(record)
+  if (!normalized || !validInteger(normalized.budget, 1)) {
     return failure(false, 'JM_BUDGET_INVALID', '任务预算必须为大于 0 的整数')
   }
-  const value: TaskBudgetUpdateInput = { expectedVersion: record.expectedVersion, budget: record.budget }
+  const value: TaskBudgetUpdateInput = {
+    expectedVersion: record.expectedVersion,
+    ...budgetUnit(record),
+    budget: normalized.budget,
+  }
   if (record.credit_budget !== undefined) {
     if (!validInteger(record.credit_budget, 1)) {
       return failure(false, 'JM_BUDGET_INVALID', '积分上限必须为大于 0 的整数')
@@ -155,6 +166,7 @@ export function parseSettleBudgetBody(body: unknown): JmParsed<SettleBudgetBodyI
 }
 
 export type ReverseBudgetBodyInput = {
+  feeCurrency?: 'CNY'
   amount: number
   reason: string
   idempotencyKey: string
@@ -163,19 +175,20 @@ export type ReverseBudgetBodyInput = {
 export function parseReverseBudgetBody(body: unknown): JmParsed<ReverseBudgetBodyInput> {
   const record = recordOf(body)
   if (!record) return failure()
-  const shape = checkAllowed(record, ['amount', 'reason', 'idempotencyKey'])
+  const shape = checkAllowed(record, ['amount', 'amount_cny', 'reason', 'idempotencyKey'])
   if (!shape.ok) return failure(shape.tampered)
-  if (
-    !validInteger(record.amount, 1) ||
-    !validReason(record.reason) ||
-    !isIdentifier(record.idempotencyKey)
-  ) {
+  const cny = Object.hasOwn(record, 'amount_cny')
+  const amount = cny
+    ? budgetBody({ budget: record.amount, budget_cny: record.amount_cny })?.budget
+    : record.amount
+  if (!validInteger(amount, 1) || !validReason(record.reason) || !isIdentifier(record.idempotencyKey)) {
     return failure()
   }
   return {
     ok: true,
     value: {
-      amount: record.amount,
+      amount,
+      ...(cny && { feeCurrency: 'CNY' }),
       reason: record.reason.trim(),
       idempotencyKey: record.idempotencyKey,
     },

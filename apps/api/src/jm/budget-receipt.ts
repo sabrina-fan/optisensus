@@ -1,3 +1,5 @@
+import { originalRequest, costAction, type QuotedRequest, type CostReader } from './model-cost.ts'
+import type { CostSnapshot } from './budget-types.ts'
 import type { PlatformCaller } from '../platform-assets.client.ts'
 import type { ModelInvocationView } from '../mp-005-views.ts'
 import { measuredQuantityOf, modelUsageIdentity, type UnifiedUsageDetail } from '../unified-usage.ts'
@@ -16,6 +18,7 @@ function errorInfo(error: unknown): { code: string } {
 export type BudgetAction =
   | {
       kind: 'settle'
+      cost?: CostSnapshot
       executionId: string
       usageId: string
       measuredFeeMicros: number | null
@@ -30,6 +33,7 @@ export type BudgetAction =
     }
   | {
       kind: 'review'
+      cost?: CostSnapshot
       reason: string
       providerRequestId?: string
       executionId?: string
@@ -99,9 +103,13 @@ export function terminalPlatformIntent(input: {
   })
 }
 
-type ReceiptRecord = Pick<JmGenerationRecord, 'origin' | 'invocationId' | 'providerRequestId'>
-type ReceiptTask = Pick<JmTaskRecord, 'id' | 'ownerNamespace' | 'projectId'>
-type ReceiptDeps = { traceId: string; models: Pick<JmOperationDeps['models'], 'getUsageDetail'> }
+type ReceiptRecord = Pick<JmGenerationRecord, 'origin' | 'invocationId' | 'providerRequestId'> & {
+  budgetRequestKey?: string
+}
+type ReceiptTask = Pick<JmTaskRecord, 'id' | 'ownerNamespace' | 'projectId' | 'feeCurrency'> & {
+  budgetRequests?: QuotedRequest[]
+}
+type ReceiptDeps = { traceId: string; models: Pick<JmOperationDeps['models'], 'getUsageDetail'> & CostReader }
 
 function callerOfRecord(record: ReceiptRecord, context: JmProjectContext): PlatformCaller {
   if (record.origin === null) {
@@ -273,6 +281,17 @@ export async function resolvePlatformIntent(input: {
     return reviewOf(`usage_detail_unavailable:${detail.errorCode}`, {
       ...refs,
       usageId: intent.usageId,
+    })
+  }
+  if (task.feeCurrency === 'CNY' && detail.state !== 'released') {
+    if (detailMismatch(detail, intent.invocationId, intent.usageId, providerRequestId))
+      return reviewOf('usage_reference_mismatch', refs)
+    if (!providerRequestId) return reviewOf('usage_reference_missing', refs)
+    return costAction(deps, callerOfRecord(record, context), {
+      invocationId: intent.invocationId,
+      usageId: intent.usageId,
+      providerRequestId,
+      request: originalRequest(task, record),
     })
   }
   return actionFromDetail(record, intent, detail)

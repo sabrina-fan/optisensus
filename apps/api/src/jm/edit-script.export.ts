@@ -1,3 +1,5 @@
+import { taskMoney } from './money.ts'
+import { snakeMoney } from './money-views.ts'
 import { buildPromptSegmentsView } from './prompt-edits.js'
 import { requireReferenceTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
 import {
@@ -71,6 +73,7 @@ function exportBodyOf(parts: ExportParts, plannedSegments: ReturnType<typeof pla
     scene: task.scene,
     speed: task.speed,
     budget: task.budget,
+    ...taskMoney(task),
     spent: task.spent,
     duration_source: task.durationSource,
     expected_seconds: task.expectedSeconds,
@@ -85,6 +88,12 @@ function exportBodyOf(parts: ExportParts, plannedSegments: ReturnType<typeof pla
     references: references.filter((entry) => entry.status === 'active').map(safeReference),
     media: mediaPair(media),
     budget_summary: {
+      ...(task.feeCurrency === 'CNY' &&
+        snakeMoney({ limit: task.budget, spent: task.spent, remaining: task.budget - task.spent }, [
+          'limit',
+          'spent',
+          'remaining',
+        ])),
       limit: task.budget,
       spent: task.spent,
       remaining: task.budget - task.spent,

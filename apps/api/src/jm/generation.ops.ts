@@ -68,7 +68,7 @@ export async function refreshGeneration(
   if (!isGenerationActive(record.status)) {
     if (record.budgetIntent === null) {
       await drainPortraitRelease(deps, context, record)
-      return { generation: generationView(task, state), attempt: attemptView(record) }
+      return { generation: generationView(task, state), attempt: attemptView(record, task) }
     }
     await processRecordBudgetIntent({ deps, context, taskId, attemptId: record.attemptId })
     await drainPortraitRelease(deps, context, record)
@@ -203,6 +203,6 @@ export async function stopGeneration(
   const attemptRecord = attemptId === null ? null : recordOfAttempt(freshState, attemptId)
   return {
     generation: generationView(fresh, freshState),
-    attempt: attemptRecord === null ? null : attemptView(attemptRecord),
+    attempt: attemptRecord === null ? null : attemptView(attemptRecord, fresh),
   }
 }

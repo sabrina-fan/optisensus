@@ -33,7 +33,7 @@ function committedCredits(requests: readonly JmBudgetRequestRecord[]): number | 
 
 export function checkCreditLimit(task: JmTaskRecord, limit?: number) {
   if (limit === undefined || limit === task.creditBudget) return
-  const occupied = committedCredits(task.budgetRequests)
+  const occupied = task.feeCurrency === 'CNY' ? 0 : committedCredits(task.budgetRequests)
   if (occupied !== null && limit < occupied) {
     throw new JmError('JM_BUDGET_INVALID', '积分上限不能低于本轮已占用的规划积分')
   }
@@ -42,10 +42,11 @@ export function checkCreditLimit(task: JmTaskRecord, limit?: number) {
 export function creditPlan(task: JmTaskRecord, quotes: readonly JmBudgetRowView[]) {
   const limit = task.creditBudget
   if (limit == null) return null
-  const committed = committedCredits(task.budgetRequests)
+  const committed = task.feeCurrency === 'CNY' ? 0 : committedCredits(task.budgetRequests)
   const rows = quotes.map(({ index, duration, profile, state }) => {
     const estimated = state === 'imported' ? 0 : estimate(profile.resolution, duration)
-    const pending = state === 'draft' || state === 'released' || state === 'cancelled'
+    const pending =
+      task.feeCurrency === 'CNY' || state === 'draft' || state === 'released' || state === 'cancelled'
     return { index, estimated, remaining: pending ? estimated : 0 }
   })
   const remaining = sum(rows.map((row) => row.remaining))

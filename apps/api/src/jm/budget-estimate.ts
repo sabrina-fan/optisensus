@@ -1,3 +1,4 @@
+import { money, quoteAmount } from './money.ts'
 import { createHash } from 'node:crypto'
 import type {
   BudgetAccountSnapshot,
@@ -214,9 +215,9 @@ const STATUS_ROW_INFO: Partial<
     rowPause: 'SEGMENT_ACTIVE',
     pending: false,
   }),
-  settled: () => ({
+  settled: (req) => ({
     state: 'settled',
-    basis: '已按实测用量完成结算并入账',
+    basis: req.feeCurrency === 'CNY' ? '已按确认实扣金额完成结算并入账' : '已按实测用量完成结算并入账',
     rowPause: null,
     pending: false,
   }),
@@ -245,7 +246,10 @@ function rowStateAndBasis(
   }
   return {
     state,
-    basis: `按平台价目 v${rule.version}（${profile.resolution} ${rule.ratePerSecond} 微元/秒 × ${duration} 秒）估算，提交前重新核价`,
+    basis:
+      rule.feeCurrency === 'CNY'
+        ? `按平台价目 v${rule.version}（${profile.resolution} ${money(rule.ratePerSecond)?.amount} 元/秒 × ${duration} 秒）估算，提交前重新核价`
+        : `按平台价目 v${rule.version}（${profile.resolution} ${rule.ratePerSecond} 微元/秒 × ${duration} 秒）估算，提交前重新核价`,
     rowPause: null,
     pending: true,
   }
@@ -270,7 +274,7 @@ function activeMetaOf(latest: JmBudgetRequestRecord | null) {
 }
 
 export function reservationShortfall(taskBudget: number, used: number, quote: number): number {
-  return Math.max(0, used + quote - taskBudget)
+  return Math.max(0, quote - (taskBudget - used))
 }
 
 type ReservationLimits = {
@@ -309,7 +313,7 @@ function buildRowView(
   const latest = latestSegmentRequest(task.budgetRequests, index)
   const totals = rowTotals(task.budgetRequests, index)
   const info = rowStateAndBasis(latest, importedSegment(segment), rule, profile, duration)
-  const estimatedAmount = rule ? rule.ratePerSecond * duration : null
+  const estimatedAmount = rule ? quoteAmount(rule.ratePerSecond, duration) : null
   return {
     index,
     duration,
@@ -363,7 +367,11 @@ export function computeBudgetEstimate(input: {
   const reconciliation = summarizeReconciliation(input.task.budgetRequests, input.ledgerTotals)
   const totals = computeTotals(rows, reconciliation, input.task.budget, input.account, limits.used)
   const pricingStatus = pricingStatusOf(rows)
-  const reason = pauseReason(limits, pricingStatus === 'unverified' ? null : totals.remaining)
+  const next = rows.find((row) => ['draft', 'released', 'cancelled'].includes(row.state))
+  const reason =
+    input.task.feeCurrency === 'CNY' && next
+      ? next.pause_reason
+      : pauseReason(limits, pricingStatus === 'unverified' ? null : totals.remaining)
   return {
     unit: JM_BUDGET_UNIT,
     pricing_status: pricingStatus,
