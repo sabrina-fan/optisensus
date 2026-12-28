@@ -21,6 +21,7 @@ export function seedTaskRound(seed: JmRoundSeed, ownerNamespace: string): Row {
     name: '合成口播任务',
     status: 'complete',
     archivedAt: CREATED_AT,
+    feeCurrency: 'CNY',
     budget: 300,
     spent: 0,
     authorized: false,

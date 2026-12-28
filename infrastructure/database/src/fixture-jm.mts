@@ -102,6 +102,7 @@ function seedTask(seed: JmSeed, ownerNamespace: string): Row {
     script: '合成测试文案',
     scene: '',
     speed: 4.2,
+    feeCurrency: 'CNY',
     budget: 300,
     creditBudget: null,
     spent: 0,
