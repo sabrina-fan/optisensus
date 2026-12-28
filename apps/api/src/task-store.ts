@@ -1,3 +1,4 @@
+import { budgetAccountWriter } from './usage-target.js'
 import { reservationCny } from './budget-cny.js'
 import { deriveWrite, sameDerivation, type CanvasDeriveInput } from './task-store-derive-input.js'
 import { randomUUID } from 'node:crypto'
@@ -34,7 +35,6 @@ import {
   budgetSummary,
   createPricingRule,
   reverseReservation,
-  setBudgetAccount,
   type BudgetSummary,
   type BudgetSummaryFilter,
   type CreatePricingRuleInput,
@@ -360,9 +360,10 @@ async function createOrGetTask(
   }
 }
 
-function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
+function connectTaskStore(client: ConnectedBusinessClient, assetsUrl: string): TaskStore {
   const ops = txOps(client)
   const worker = taskWorkerStoreOperations(client)
+  const accounts = budgetAccountWriter(client, assetsUrl)
   return {
     createCanvasDerive: async (input) => createOrGetTask(client, deriveWrite(input)),
     createOrGet: (input) => createOrGetTask(client, input),
@@ -385,7 +386,7 @@ function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
     listScopedReservations: (taskId, scope) => listReservationsInScope(client, taskId, scope),
     ...taskCallBudgetMethods(client),
     settleTaskBudget: (taskId, input) => settleBudgetTransaction(client, taskId, input),
-    setBudgetAccount: (input) => setBudgetAccount(client, input),
+    setBudgetAccount: accounts.write,
     createPricingRule: (input) => createPricingRule(client, input),
     findPricingRule: (scope, taskKind, operation, model) =>
       findActivePricingRule(client, scope, taskKind, operation, model),
@@ -394,12 +395,12 @@ function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
     ...jmBudgetMethods(client),
     ...worker,
     disconnect: async () => {
-      await client.$disconnect().catch(() => undefined)
+      await Promise.all([client.$disconnect(), accounts.disconnect()]).catch(() => undefined)
     },
   }
 }
 
 export async function connectTaskDatabase(assetsUrl: string): Promise<TaskStore> {
   const client = await connectGeneratedClient('business', assetsUrl)
-  return connectTaskStore(client)
+  return connectTaskStore(client, assetsUrl)
 }
