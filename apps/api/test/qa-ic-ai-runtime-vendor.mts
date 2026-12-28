@@ -52,6 +52,7 @@ async function respond(
   if (!accepted) return sendJson(response, 403, { error: 'rejected' })
   const scripted = state.scripts.shift()
   if (!scripted) return sendJson(response, 500, { error: 'unscripted' })
+  await scripted.beforeReply?.()
   const id = scripted.id ?? `qa-ic-ai-vendor-${++state.sequence}`
   sendJson(response, scripted.status ?? 200, { id, ...scripted.body })
 }

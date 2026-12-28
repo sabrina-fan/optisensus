@@ -206,12 +206,11 @@ async function replayTurn(
   await verifyQueries(deps, turn, proofOf(existing.conversation))
   if (existing.body.questions || existing.body.agentState || proofOf(existing.conversation).length)
     checkVersion(existing, canvas.version)
-  if (
-    deps.input.compression ||
-    deps.input.expectedModel ||
-    Reflect.get(existing.conversation, 'usesSummary')
-  ) {
-    checkVersion(existing, canvas.version)
+  const pinned = Boolean(
+    deps.input.compression || deps.input.expectedModel || Reflect.get(existing.conversation, 'usesSummary'),
+  )
+  if (pinned) checkVersion(existing, canvas.version)
+  if (pinned || deps.input.toolMode === 'auto') {
     await requireProfile(deps, scope, savedModel(existing), 'read')
   }
   return replay

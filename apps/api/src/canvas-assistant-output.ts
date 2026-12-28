@@ -23,6 +23,15 @@ function parseToolCall(value: unknown): AssistantToolCall | undefined {
   return { id: value.id, name: value.name, arguments: value.arguments }
 }
 
+export const fallbackSignal = '__CANVAS_AGENT_JSON_FALLBACK__'
+
+function requestsJsonFallback(output: unknown) {
+  if (!isRecord(output) || Object.keys(output).some((key) => key !== 'text' && key !== 'toolCalls'))
+    return false
+  const message = parseInvocationOutput(output)
+  return message?.text.trim() === fallbackSignal && !message.toolCalls.length
+}
+
 function invocationText(output: Record<string, unknown>) {
   if (Array.isArray(output.toolCalls) && output.toolCalls.length > 0) return output.text ?? ''
   return output.text
@@ -55,7 +64,7 @@ function decodeStep(output: unknown, step: number, hasTools: boolean): ParsedOut
   const native = parseInvocationOutput(output)
   if (!native || native.toolCalls.length || !hasTools) return native
   const text = native.text.trim()
-  if (text === '__CANVAS_AGENT_JSON_FALLBACK__') return undefined
+  if (text === fallbackSignal) return undefined
   if (!text.startsWith('{')) return native
   let payload: unknown
   try {
@@ -99,7 +108,7 @@ function compatibilityMessage(output: unknown) {
   const parsed = parseInvocationOutput(output)
   if (!parsed || !isRecord(output) || parsed.toolCalls.length) return undefined
   const text = parsed.text.trim()
-  if (!text || text === '__CANVAS_AGENT_JSON_FALLBACK__') return undefined
+  if (!text || text === fallbackSignal) return undefined
   return { parsed, text, output }
 }
 
@@ -127,9 +136,17 @@ export function parseAssistantStep(
   hasTools: boolean,
   mode: ToolMode = 'native',
 ) {
-  if (mode !== 'native' && hasTools) return compatibilityStep(output, step, mode)
+  if (mode !== 'native' && mode !== 'auto' && hasTools) return compatibilityStep(output, step, mode)
   const parsed = decodeStep(output, step, hasTools)
   if (!parsed) return undefined
   const ids = new Set(parsed.toolCalls.map((call) => call.id))
   return ids.size === parsed.toolCalls.length ? parsed : undefined
+}
+
+// null 表示在同一步切换协议。只有完整、无调用的原生信号能触发一次切换。
+export function parseAutoStep(output: unknown, step: number, hasTools: boolean, mode: ToolMode) {
+  if (mode === 'native' && hasTools && requestsJsonFallback(output)) return null
+  const parsed = parseAssistantStep(output, step, hasTools, mode)
+  if (parsed?.text.trim() !== fallbackSignal) return parsed
+  return parsed.toolCalls.length ? { ...parsed, text: '' } : undefined
 }

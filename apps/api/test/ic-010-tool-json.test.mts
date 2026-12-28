@@ -331,3 +331,15 @@ test('IC-010 原生回退信号不能充当成功回复或触发额外送单', a
   )
   assert.deepEqual(await listChanges(h, sc, id), [])
 })
+
+test('自动模式拒绝缺少文本生成能力的模型，不送单或生成提案', async () => {
+  const { send, id } = await setup('auto')
+  const configVersion = sim.publish(sc.group.namespace, 'canvas-update', {
+    capabilities: ['other.capability'],
+  })
+  const start = sim.requests.length
+  const res = await send({ selectedNodeIds: [], expectedModel: { ...model, configVersion } })
+  assert.equal(res.status, 403, res.text)
+  assert.equal(posts(start).length, 0)
+  assert.deepEqual(await listChanges(h, sc, id), [])
+})
