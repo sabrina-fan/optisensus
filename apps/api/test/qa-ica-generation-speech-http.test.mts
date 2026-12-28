@@ -219,6 +219,43 @@ async function checkArchive(artifact: Record<string, unknown>, media: ReturnType
   assert.equal(read.status, 200)
   assert.deepEqual(Buffer.from(await read.arrayBuffer()), bytes)
 }
+test('IC-010 音频工具按 MP-005 支持的结构发送，保留朗读、来源和音色约束', async () => {
+  const payload: Buffer[] = []
+  const capture = (req: IncomingMessage) => {
+    if (req.url !== '/v1/models/invocations' || req.method !== 'POST') return
+    payload.length = 0
+    req.on('data', (chunk: Buffer) => payload.push(chunk))
+  }
+  proxy.on('request', capture)
+  try {
+    await propose('voice-schema')
+  } finally {
+    proxy.off('request', capture)
+  }
+  const tools = record(json(Buffer.concat(payload).toString()).input).tools
+  assert.ok(Array.isArray(tools) && tools.length === 1)
+  const tool = record(tools[0])
+  assert.equal(tool.name, 'generate_audio')
+  assert.deepEqual(tool.parameters, {
+    type: 'object',
+    additionalProperties: false,
+    required: ['prompt', 'sourceNodeIds'],
+    properties: {
+      prompt: { type: 'string', minLength: 1 },
+      title: { type: 'string', minLength: 1 },
+      sourceNodeIds: { type: 'array', items: { type: 'string' }, maxItems: 120 },
+      voice: { type: 'string', minLength: 1 },
+      instructions: { type: 'string', minLength: 1 },
+    },
+  })
+  const description = String(tool.description)
+  assert.ok(description.length <= 500)
+  assert.match(description, /不得改删用户已确认文本/u)
+  assert.match(description, /已授权文本节点/u)
+  assert.match(description, /档案枚举/u)
+  assert.match(description, /仅当所选档案发布 instructions/u)
+})
+
 test('IC-010 本人确认后合成，正文、指令和音色分离，归档可读，应用后撤销', async () => {
   const start = calls.length
   const media = seed('apply')
