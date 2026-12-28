@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, type Page } from '@playwright/test'
+import { budgetEntitlementId } from './model-budget-web-api.mts'
 import { root } from './identity-fixtures.mts'
 import { permissionApiRequest } from './permissions-web-api.mts'
 import { loginAs } from './sh-004-models-web-flow.mts'
@@ -56,10 +57,17 @@ export async function seedAdminFixtures(services: ModelWebServices): Promise<voi
     },
   })
   assert.equal(prompt.status, 201, prompt.text)
+  const entitlementId = await budgetEntitlementId(
+    services.apiBase,
+    services.ownerCookie,
+    services.workspaceId,
+    'ic',
+  )
   const budget = await permissionApiRequest(services.apiBase, `${base}/usage/budgets`, {
     method: 'PUT',
     cookie: services.ownerCookie,
     body: {
+      entitlementId,
       userId: services.ownerUserId,
       model: 'vendor-a-sync-v1',
       unit: 'provider_fee_micros',

@@ -1,3 +1,4 @@
+import { budgetEntitlementId } from './model-budget-web-api.mts'
 import { bindWebApi } from './platform-admin-web.ts'
 import { randomBytes } from 'node:crypto'
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
@@ -168,6 +169,7 @@ async function startWebAt(port: number, apiBase: string): Promise<RunningProcess
 
 async function configureBudget(apiBase: string, account: SessionAccount, workspaceId: string): Promise<void> {
   const base = `/v1/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/usage`
+  const entitlementId = await budgetEntitlementId(apiBase, account.cookie, workspaceId, 'cy')
   for (const [unit, limitAmount] of [
     [QA_FRAME_REMOTE_FEE, 10_000_000],
     [QA_FRAME_REMOTE_DURATION, 10_000_000],
@@ -175,7 +177,7 @@ async function configureBudget(apiBase: string, account: SessionAccount, workspa
     const response = await permissionApiRequest(apiBase, `${base}/budgets`, {
       method: 'PUT',
       cookie: account.cookie,
-      body: { userId: account.userId, model: QA_FRAME_REMOTE_MODEL, unit, limitAmount },
+      body: { entitlementId, userId: account.userId, model: QA_FRAME_REMOTE_MODEL, unit, limitAmount },
     })
     if (response.status !== 200) throw new Error(`远端 QA 预算配置失败: ${response.status} ${response.text}`)
   }

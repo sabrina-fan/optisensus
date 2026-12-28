@@ -9,6 +9,7 @@ import type {
   SimGenerationConfig,
   SimParameterField,
 } from '../../../api/test/support/mp-005-simulator-types.mts'
+import { budgetEntitlementId } from './model-budget-web-api.mts'
 import { expectNotice, waitNarrationPage } from './jm-001-narration-web-flow.mts'
 import type { NarrationWebServices } from './jm-001-narration-web-services.mts'
 import { permissionApiRequest, type ApiResult } from './permissions-web-api.mts'
@@ -112,8 +113,15 @@ export async function seedGenerationWebUsage(
   services: NarrationWebServices,
   options?: { limit: number; ratePerSecond: number },
 ): Promise<void> {
+  const entitlementId = await budgetEntitlementId(
+    services.apiBase,
+    services.ownerCookie,
+    services.workspaceId,
+    'jm',
+  )
   for (const model of new Set([WEB_GEN_MODEL_ID, WEB_GEN_ASYNC_MODEL_ID])) {
     const budget = await ownerApi(services, 'PUT', `${workspaceBase(services)}/usage/budgets`, {
+      entitlementId,
       userId: services.ownerUserId,
       model,
       unit: 'provider_fee_micros',

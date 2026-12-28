@@ -1,3 +1,4 @@
+import { budgetEntitlementId } from './model-budget-web-api.mts'
 import { bindWebApi } from './platform-admin-web.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
@@ -138,6 +139,7 @@ async function startWeb(port: number, apiBase: string): Promise<RunningProcess> 
 
 async function configureBudget(apiBase: string, account: SessionAccount, workspaceId: string): Promise<void> {
   const base = `/v1/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/usage`
+  const entitlementId = await budgetEntitlementId(apiBase, account.cookie, workspaceId, 'cy')
   for (const [unit, limitAmount] of [
     [FEE, 1_000_000],
     [DURATION, 1_000_000],
@@ -146,6 +148,7 @@ async function configureBudget(apiBase: string, account: SessionAccount, workspa
       method: 'PUT',
       cookie: account.cookie,
       body: {
+        entitlementId,
         userId: account.userId,
         model: STUDIO_MODEL,
         unit,
