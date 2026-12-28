@@ -4,15 +4,17 @@
 
 **Blocked by:** DATA-001、CY-009、CY-014
 
-**Status:** ready-for-human
+**Status:** done
 
 **验收证据**　evidence/CY-DATA.md
+
+**人工验收**　未完成，见[人工验收清单](../human-acceptance.md#cy-data)。
 
 **负责人**　Codex Astra 独立线程
 
 **复用核对**　已核对 DATA-001 的随包默认归属、媒体授权与撤回能力，CY-009 的图鉴模板与参考限制，CY-014 的声音与混音链路，以及 `32cbf97a` 已提交的目录适配、浏览器流程和测试。本次补原包核验与 5 个基础 HUB 元数据保真，确认来源附件的扫描候选标签不能直接作为发布门禁，不重复实现图鉴或声音能力。
 
-**写入文件**　Optisensus/tools/bundle_release/cy.py、Optisensus/tools/bundle_release/test_cy.py、Optisensus/.scratch/delivery/issues/CY-DATA.md、Optisensus/.scratch/delivery/evidence/CY-DATA.md、Optisensus/.scratch/delivery/evidence/CY-DATA/ 下 5 张合成浏览器截图
+**写入文件**　Optisensus/tools/bundle_release/cy.py、Optisensus/tools/bundle_release/test_cy.py、Optisensus/tools/bundle_release/cy_sounds.py、Optisensus/tools/bundle_release/test_cy_sounds.py、Optisensus/.scratch/delivery/issues/CY-DATA.md、Optisensus/.scratch/delivery/evidence/CY-DATA.md、Optisensus/.scratch/delivery/evidence/CY-DATA/ 下 5 张合成浏览器截图
 
 **原任务归属**　CY-DATA
 

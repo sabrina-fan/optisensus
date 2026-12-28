@@ -2,7 +2,7 @@
 
 版本　Optisensus 当前工作树 `work/ic-data-close-1227`，核对 HEAD `367a2c7c6d685139a3fa8efb1159b7bede64bf5a`。其中 DATA-001 能力来自 `1ce2f2fd`，IC-DATA 清单适配与页面来自 `cc203c00`，两者均已在 HEAD 祖先中核对。本轮只补真实原包引用的发布清单与实包验收，未发现需要修改当前产品代码或旧预期的行为缺口。
 
-结果　**本地受控预置、API、临时 PostgreSQL 与离线浏览器验收通过，工单保持 `in-progress`，尚未签收。** 两个原包共生成 56 个共享条目、143 条媒体引用、92 份唯一内容。正式环境批次尚未发布，导演台人体 GLB 因 `standalone_license` 保持待审；原包和媒体均未进入 Git。
+结果　**本地受控预置、API、临时 PostgreSQL 与离线浏览器验收通过，当时工单为 `in-progress`，尚未签收。** 两个原包共生成 56 个共享条目、143 条媒体引用、92 份唯一内容。正式环境批次尚未发布，导演台人体 GLB 因 `standalone_license` 保持待审；原包和媒体均未进入 Git。
 
 ## 输入与清单
 
@@ -66,6 +66,8 @@
 
 ## 复跑与结果
 
+复跑　在 apps/web 运行 `pnpm exec playwright test ic-data.spec.mts --trace off`，完整本地命令与条件见下文。
+
 ```sh
 .venv/bin/python -B -m pytest -q tools/bundle_scan tools/bundle_release
 node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 apps/api/test/bundle-http.test.mts
@@ -96,3 +98,9 @@ pnpm build:business
 2026-12-28，业务构建 `71120914`。使用独立的本机库与同机隔离验收库，各自独立 PostgreSQL 实例、持久卷、账号、签名和端口，共用私有只读资料目录。未连接正式库。含合成数据的首次尝试被已撤回的 tutorial v1 拦截，返回 409。改用无夹具的全新空库迁移后重新预检，未覆盖历史记录。
 
 核准清单 `244b1ee4fb8df7082c4892b583957698d194d34f9bc9ce15b85094ef054f8835` 共享 36 项，单独分发的 GLB 暂缓。补充教程 `0722b553e7b3856d62f45c89933eb8555ba0e6e01166b87342cb57f04afd80ef` 共享 20 项。两套正式管理接口均预检零失败，发布分别返回 201。重启业务服务后每套库两个普通成员授权前访问 403，授权后 56 项键与清单一致，两来源均抽查分段读取 206，首 16 字节匹配。Chromium 打开画布的“随包创作资料”，实测 56 个条目和刷新按钮。原件、凭据及未脱敏清单均在仓库外。
+
+## 2026-12-28 开发验收
+
+两套持久库各核对 36 个 IC 条目与 20 个教程条目，两名成员逐库核对共享键和媒体范围读取。独立 GLB 不分发，网站内使用归 IC-GLB。
+
+开发范围通过。历史阶段的未签收记录保留，外部及人工项目见[人工验收清单](../human-acceptance.md#ic-data)。

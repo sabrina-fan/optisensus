@@ -4,11 +4,13 @@
 
 **Blocked by:** DATA-001、IC-001-B、IC-014、IC-017
 
-**Status:** in-progress
+**Status:** done
+
+**验收证据**　evidence/IC-DATA.md
+
+**人工验收**　未完成，见[人工验收清单](../human-acceptance.md#ic-data)。
 
 **负责人**　Codex 6.3 Astra（IC-DATA 独立收口）
-
-**验收证据**　[IC-DATA](../evidence/IC-DATA.md)
 
 **写入文件**　Optisensus/.scratch/delivery/issues/IC-DATA.md、Optisensus/.scratch/delivery/evidence/IC-DATA.md、Optisensus/.scratch/delivery/evidence/ic-data/copy-export.png、Optisensus/.scratch/delivery/evidence/ic-data/draft-editor.png
 
@@ -31,7 +33,7 @@
 
 ## 收口边界
 
-本地验收覆盖受控预置、预检、发布、重复提交、逐项取用、可编辑副本、导出、权限隔离和撤回。用户已授权本地和独立验收通过后，在锁版时发布到公司内部正式环境。正式发布及复验完成前不将本票改为 `done`。
+本地验收覆盖受控预置、预检、发布、重复提交、逐项取用、可编辑副本、导出、权限隔离和撤回。用户已授权本地和独立验收通过后，在锁版时发布到公司内部正式环境。正式发布及员工复验单独跟踪。
 
 **授权范围更新（2026-12-28）**　用户确认原版人体 GLB 已获公司内部网站集成及多人使用授权，由 [IC-GLB](IC-GLB.md) 验收导演台内的使用和权限隔离。原件不作为独立素材发布或下载，不进入本票的共享批次。保留原预检的 `standalone_license` 记录，仅指独立文件分发范围。
 

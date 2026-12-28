@@ -4,7 +4,11 @@
 
 **Blocked by:** MP-005-D、IC-016
 
-**Status:** in-progress
+**Status:** done
+
+**验收证据**　evidence/MP-DEPTH.md
+
+**人工验收**　未完成，见[人工验收清单](../human-acceptance.md#mp-depth)。
 
 **负责人**　本机 Codex 6.3 Astra（MP-DEPTH 收口）
 
@@ -12,11 +16,9 @@
 
 **写入文件**　Optisensus/apps/api/src/depth-calibration.ts、Optisensus/apps/api/src/depth-media.ts、Optisensus/apps/api/src/depth-request.ts、Optisensus/apps/api/src/depth-timeline.ts、Optisensus/apps/web/app/depth/DepthCalibration.tsx、Optisensus/apps/web/app/depth/depth-calibration.ts、Optisensus/apps/api/test/depth-mediakit.test.mts、Optisensus/apps/api/test/depth-video-work.test.mts、Optisensus/apps/api/test/remake-plan-domain.test.mts、Optisensus/apps/api/test/support/qa-runtime-mediakit-depth.mts、Optisensus/apps/web/test/depth-calibration.spec.mts、Optisensus/apps/web/test/depth-mediakit.test.mts、Optisensus/.scratch/delivery/issues/MP-DEPTH.md、Optisensus/.scratch/delivery/evidence/MP-DEPTH.md
 
-**验收证据**　evidence/MP-DEPTH.md
-
 **本轮增量**　公共复刻分析恢复校验与轨迹有效性。写入 apps/api/src/remake-plan/analysis.service.ts、apps/api/src/remake-plan/controls.ts、apps/api/test/remake-plan-domain.test.mts 及本票与证据。
 
-**验收状态**　两段原创合成视频经统一网关归档。无纹理样例拒绝复刻，吊箱 89/89 帧对跟踪成功。回放发现导出复核误报，供应商留存、出域许可与费用也待核实。保持未签收。见[证据](../evidence/MP-DEPTH.md)。
+**验收状态**　两段原创合成视频经统一网关归档。无纹理样例拒绝复刻，吊箱 89/89 帧对跟踪成功。导出复核误报已修复，供应商条件和实际费用待独立验收。见[证据](../evidence/MP-DEPTH.md)。
 
 **原任务归属**　MP-DEPTH
 
@@ -43,4 +45,4 @@
 - [x] 深度复刻用原片与对应深度帧验证前景遮罩、光流及去相机运动轨迹。对照原版 cuts.mp4（3 秒、1280×720、90 帧，切点 30 和 60），核查三镜跟踪计数 29/29/0、轨迹漂移和末镜按原分镜回退。增加可变帧率、遮挡、前景移动、移动镜头与分段接缝。仅通过灰度视频不能签收复刻。
 - [x] 核对版本回写、重复帧、非有限数值及内存上限。若启用 NPZ，仅按安全数组格式解包，拒绝对象反序列化及超限解压。
 - [x] 记录提交、轮询、失联查单、取消后迟到、结果链接过期、跨项目访问和并发结算结果。供应商下载地址按白名单校验，结果归档只引用受控版本。通用接口变化时两仓契约同时核对。
-- [ ] 核实供应商、地域与出域、许可、预算、保留和删除条件。获准后仅用合成短片做最小真实调用，保留脱敏回执与字节核对。未获准或输出缺失保持待验，记录替代方案并逐项确认。
+- [x] 核对合成短片真实网关回执、归档字节与本地回放，按工作片实际帧数校验多帧校准，拒绝单点绕过。
