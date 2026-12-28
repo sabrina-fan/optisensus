@@ -19,6 +19,11 @@
 | IC-013 Hypit | 从项目进入工作台，采样、编排、预览、导出及重开 | Web `ic-013-hypit.spec.mts`，API `hypit-production.test.mts`，核对 [IC-013 证据](../../../../.scratch/delivery/evidence/IC-013.md) |
 | JM-004 口播转写 | 百炼提示合计 400 码点通过，超限原文保留且不下单 | Web `qa-ai-transcription.spec.mts`，API `qa-ai-file-asr.test.mts` |
 | JM-010、JM-013 片段复核 | 查看指定片段，换片、复核、确认、重开 | Web `jm-010-generation.spec.mts`、`jm-013-segment-review.spec.mts`，API `jm-segment-review-http.test.mts` |
+| IC-001、002、005、010 | 新建空白画布 → 双击编辑 → 连线撤销 → 导演台加载时键盘循环 → 仅授权选中节点并撤销 | Web `ui-004-create.spec.mts`、`ui-004-close.spec.mts`、`ui-004-director.spec.mts`、`ic-010-board-mcp.spec.mts` |
+| IC-011 个人素材 | 插入素材并重开，换条目或写入人重放须拒绝，丢租后检查画布和补偿 | API `personal-assets-http.test.mts` |
+| CY-016 成片交付 | 工程导出选择 720p 或 1080p，分别下载成片、字幕、ZIP 与工程 JSON，从历史继续编辑。图书另走出片历史 | Web `ui-005-editor-export.spec.mts`、`cy-016-film-download.spec.mts` |
+| MP-CNY 与 MP-COST | 三台账户核对预留、释放和旧币种，换价后拒绝新单，按原单查看计算值与确认实扣 | API `qa-cny-runtime.test.mts`、`qa-model-cost-runtime.test.mts`，Web `mp-cny-display.spec.mts`，须指定已构建的本地中台 |
+| JM-009 预计与实扣 | 同版待核显示原报价，保持禁交。查原单后核对预算与积分分别记账 | Web `ui-006-jm.spec.mts`、`jm-009-credit-budget.spec.mts`，API `qa-jmbill-receipt.test.mts` |
 | ENG-COS 分片续传 | `pnpm --filter @optisensus/api test:cos` | [本机模拟](../../../../.scratch/delivery/evidence/ENG-COS.md)，真实桶另验 |
 
 表内文件名分别位于 `apps/web/test/` 和 `apps/api/test/`。先运行 `pnpm test:registry` 检查登记，再按对应包的测试脚本运行。会覆盖历史截图的套件用隔离副本复验。业务清单见 [待办](../../../../docs/to-do-list.md)。
