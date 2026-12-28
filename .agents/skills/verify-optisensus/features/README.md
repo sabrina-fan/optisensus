@@ -13,6 +13,9 @@
 | CY-007 取帧基线 | `pnpm exec vitest run tools/dev/frame-` 单仓合成验证，双仓执行 `node tools/dev/frame-baseline-verify.mts --provider-platform ../tc-agent-runtime/platform` | `.cache/frame-baseline/report.md` 与 `report.json`，仅离线核验 |
 | JM-005、JM-013 语速与语音复核 | 在口播任务中断后刷新、切换账号、重新登录，找回原单。分析明确失败后只补交分析 | `apps/web/test/qa-spjm-resume.spec.mts` 与 `apps/api/test/qa-spjm-recovery-http.test.mts` 核对按钮、版本、预留与单次结算。截图在 `.cache/qa51/` |
 | CY-011 图书工作室选题 | 选书、手动登记或导入、预览确认、重开并选稿 | Web `cy-011-book-reference-browser.test.mts`，API `qa-booktext-references.test.mts`，核对去重、跨书隔离、人工来源及最近十条 |
+| CY-011 同轮调研选稿 | 打开已有调研记录的书，在 AI 按书页扩写中选择本书轮次。响应丢失后刷新同一标签页，重试原请求。选稿重开核对引用 | Web `cy-011-research.spec.mts`，验证跨轮、跨书、撤权和重复请求。使用临时库预置的历史记录，不含采集 |
+| JM-006、JM-012 当前首段尾帧 | 在复核片段中换首段，选择「绑定当前首段并提取尾帧」，再检查第二段重做预览 | Web `qa-jm-tail-current.test.mts`，需已构建的本地中台和 `OPTISENSUS_RUNTIME_ROOT`。覆盖上传过期、同摘要换版、连点、切任务及撤权 |
+| MP-006-R 实时转写接口 | 以测试客户端直连本地中台，断开并续传重复片，查终稿、未确认区间与用量 | API `qa-realtime-pair.test.mts`，需已构建的本地中台和 `OPTISENSUS_RUNTIME_ROOT`。语音供应商用本机替身，未覆盖业务网页麦克风 |
 | CY-001-B 停顿剪辑 | 关闭再开启复用分析，点重新分析后取消、失败、确认 | Web `cy-001-b-editor-browser.test.mts`，核对旧勾选与导出 |
 | IC-001-B、IC-014 | 窄屏导入画布并重命名，场景编排生成预览和成片 | Web `qa-business-visual.spec.mts`、`ic-014-popost.spec.mts`、`popost-model.test.mts`，检查控件边界及按原单恢复 |
 | IC-010 画布助手 | 从「打开画布项目」进入画布，打开助手侧栏，检查授权范围、刷新与撤权。检查设置没有验收页链接，再访问 `/ic-010/assistant-lab` 直链，核对保存与费用提示、返回所选工作空间 | 入口用 `ui-ic-navigation.spec.mts`，正式画布用 `ic-010-board-mcp.spec.mts`，验收页用 `ic-010-assistant.spec.mts`，另跑 `ic-010-parity.spec.mts` 与 API `canvas-assistant-policy.test.mts`。见[入口核验](../../../../.scratch/delivery/evidence/QA-UX.md) |
