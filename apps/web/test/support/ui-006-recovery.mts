@@ -1,7 +1,7 @@
 import { channel } from 'node:diagnostics_channel'
 import { EventEmitter, once } from 'node:events'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import type { NarrationWebServices } from './jm-001-narration-web-services.mts'
 import {
   getGenerationViaApi,
@@ -91,6 +91,26 @@ async function verifySettlement(services: NarrationWebServices, { taskId, pendin
   })
 }
 
+async function verifyPendingAccess(page: Page, services: NarrationWebServices) {
+  const refresh = page.getByTestId('narration-models-refresh')
+  const price = page.getByTestId('jm-price-1')
+  const submit = page.getByTestId('narration-generation-submit-1')
+  services.simulator.setAuthorization(services.namespace, WEB_GEN_ASYNC_PROFILE, 'revoked', null)
+  try {
+    await refresh.click()
+    await expect(price).toContainText('已撤销')
+    await expect(price).not.toContainText('微元')
+    await expect(submit).toBeDisabled()
+    await price.screenshot({ path: services.screenshotDir + '/recovery-revoked.png' })
+  } finally {
+    services.simulator.setAuthorization(services.namespace, WEB_GEN_ASYNC_PROFILE, 'active', null)
+  }
+  await refresh.click()
+  await expect(price).toContainText('预计 500 微元')
+  await expect(price).toContainText('供应商实扣未知')
+  await expect(submit).toBeDisabled()
+}
+
 async function manualRecovery(
   page: Page,
   services: NarrationWebServices,
@@ -128,6 +148,32 @@ async function automaticRecovery(
   await expect(page.getByTestId('narration-generation-uncertain-1')).toHaveCount(0)
 }
 
+async function verifyPendingPrice(
+  page: Page,
+  services: NarrationWebServices,
+  price: Locator,
+  screenshot: string,
+  order: 'manual' | 'automatic',
+) {
+  await expect(price).toContainText('预计 500 微元')
+  await expect(price).toContainText('本段费用待核对')
+  await expect(price).toContainText('供应商实扣未知')
+  await price.screenshot({ path: screenshot + '-pending-price.png' })
+  await expect(price).toContainText('本轮占用 500 微元')
+  await expect(price).toContainText('已预留 500 微元')
+  await expect(price).toContainText('净实耗 0 微元')
+  await expect(price).toContainText('已花费 0 微元')
+  if (order === 'manual') {
+    const original = page.viewportSize()!
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(price).toBeVisible()
+    expect(await price.evaluate((node) => node.getBoundingClientRect().right <= innerWidth)).toBe(true)
+    await price.screenshot({ path: screenshot + '-narrow.png' })
+    await page.setViewportSize(original)
+    await verifyPendingAccess(page, services)
+  }
+}
+
 export async function verifyRecovery(
   page: Page,
   services: NarrationWebServices,
@@ -154,20 +200,7 @@ export async function verifyRecovery(
     const screenshot = services.screenshotDir + '/recovery-' + order
     await segment.screenshot({ path: screenshot + '-uncertain.png' })
     const price = segment.getByTestId('jm-price-1')
-    await expect(price).toContainText('预计 500 微元')
-    await price.screenshot({ path: screenshot + '-pending-price.png' })
-    await expect(price).toContainText('本轮占用 500 微元')
-    await expect(price).toContainText('已预留 500 微元')
-    await expect(price).toContainText('净实耗 0 微元')
-    await expect(price).toContainText('已花费 0 微元')
-    if (order === 'manual') {
-      const original = page.viewportSize()!
-      await page.setViewportSize({ width: 390, height: 844 })
-      await expect(price).toBeVisible()
-      expect(await price.evaluate((node) => node.getBoundingClientRect().right <= innerWidth)).toBe(true)
-      await price.screenshot({ path: screenshot + '-narrow.png' })
-      await page.setViewportSize(original)
-    }
+    await verifyPendingPrice(page, services, price, screenshot, order)
     if (order === 'manual') await manualRecovery(page, services, scenario, gate, path)
     else await automaticRecovery(page, services, taskId, gate)
     await expect(page.getByTestId('narration-generation-state-1')).toHaveAttribute('data-status', 'succeeded')
@@ -179,6 +212,7 @@ export async function verifyRecovery(
     await expect(segment).toContainText('已花费 80 微元')
     await expect(price).toContainText('已预留 0 微元')
     await expect(price).toContainText('净实耗 80 微元')
+    await expect(price).not.toContainText('供应商实扣未知')
     await price.screenshot({ path: screenshot + '-settled-price.png' })
     await segment.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await segment.screenshot({ path: screenshot + '.png', animations: 'disabled' })
