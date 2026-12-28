@@ -67,3 +67,28 @@ test('供应商逐单实扣须有账户、账单行和供应商订单，不接�
   ])
     expect(valid({ ...bill, ...override })).toBe(false)
 })
+
+test('账单响应区分未匹配、计算越界和已匹配差额', () => {
+  const valid = validator('BillResult')
+  const account = { reservedCny: amount('0.000000'), chargedCny: amount('3.100000') }
+  const result = { contractVersion: '0.8.0', traceId: 'trace', account }
+  const reconciliation = {
+    usageId: 'u',
+    state: 'confirmed',
+    priceVersion: 'seed-v1',
+    calculatedCny: amount('3.250000'),
+    differenceCny: amount('0.150000'),
+    direction: 'below',
+  }
+  expect(valid({ ...result, reconciliation })).toBe(true)
+  expect(valid({ ...result, reconciliation: null })).toBe(true)
+  expect(
+    valid({
+      ...result,
+      reconciliation: { usageId: 'u', state: 'confirmed', calculationError: 'AMOUNT_OUT_OF_RANGE' },
+    }),
+  ).toBe(true)
+  expect(valid({ ...result, reconciliation: { ...reconciliation, direction: 'unknown' } })).toBe(false)
+  expect(valid({ ...result, reconciliation: { ...reconciliation, differenceCny: null } })).toBe(false)
+  expect(valid(result)).toBe(false)
+})
