@@ -1,3 +1,4 @@
+import { seededOpeningId } from './qa-load-pricing.mts'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { requireWorkerKeys } from '../../../../tools/dev/integration/batch-state.mts'
@@ -112,6 +113,7 @@ export async function fixture(env: QaLoadEnvironment, group: SyntheticGroup) {
   const base = '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/' + group.workbench
   return {
     group,
+    entitlementId: seededOpeningId(env.context, group),
     versionId,
     execution: (id: string) => runtime.execution(id),
     tasks: '/projects/' + project.id + '/tasks',

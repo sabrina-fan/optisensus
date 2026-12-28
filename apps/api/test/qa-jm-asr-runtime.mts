@@ -143,14 +143,14 @@ async function publish(base: Base, endpoint: string, secret: string) {
   await base.post('profiles/' + profileKey + '/authorization', { state: 'active' })
 }
 
-async function fund({ ctx, group }: Base) {
+async function fund({ ctx, group, entitlementId }: Base) {
   const base = '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/jm/usage'
   const cookie = group.account.cookie
   const unit = 'total_tokens'
   const budget = await ctx.client.request(base + '/budgets', {
     cookie,
     method: 'PUT',
-    body: { userId: group.account.userId, model, unit, limitAmount: 1000 },
+    body: { entitlementId, userId: group.account.userId, model, unit, limitAmount: 1000 },
   })
   assert.equal(budget.status, 200, budget.text)
   const price = await ctx.client.request(base + '/pricing-rules', {

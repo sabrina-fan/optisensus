@@ -1,3 +1,4 @@
+import { seededOpeningId } from './support/qa-load-pricing.mts'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -107,6 +108,7 @@ async function setup(t: TestContext) {
       method: 'PUT',
       cookie: group.account.cookie,
       body: {
+        entitlementId: seededOpeningId(env.context, group),
         userId: group.account.userId,
         model: modelId,
         unit: 'provider_fee_micros',

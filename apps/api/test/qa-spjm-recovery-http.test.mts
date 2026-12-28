@@ -9,6 +9,7 @@ import {
   acceptInvitation,
   createActiveAccount,
   inviteMember,
+  openingIdFor,
   type PermissionContext,
 } from './support/permissions-http-flow.mts'
 import { publishPaceLanguage } from './support/jm-005-http-pace-scenarios.mts'
@@ -22,9 +23,8 @@ import {
   calibrateOf,
 } from './support/jm-005-http-flow.mts'
 import type { SummaryView } from './support/budgeted-call-http-fixtures.mts'
-import type { SegmentBase } from './support/jm-013-segment-review-fixtures.mts'
-
 import {
+  type SegmentBase,
   LINE,
   REVIEW_BODY,
   setupSegmentBase,
@@ -73,15 +73,14 @@ function usage(base: Base, suffix: string, method = 'GET', body?: unknown) {
     { cookie: base.group.account.cookie, method, body },
   )
 }
+function budgetTarget({ group }: Base) {
+  return { entitlementId: openingIdFor(group.namespace), userId: group.account.userId }
+}
 async function budget(base: Base, operation = 'speech.analyze') {
   const model = operation === 'speech.analyze' ? 'synthetic-speech-analysis-v1' : 'synthetic-speech-v1'
   const unit = 'provider_fee_micros'
-  const put = await usage(base, 'budgets', 'PUT', {
-    userId: base.group.account.userId,
-    model,
-    unit,
-    limitAmount: 10000,
-  })
+  const target = budgetTarget(base)
+  const put = await usage(base, 'budgets', 'PUT', { ...target, model, unit, limitAmount: 10000 })
   assert.equal(put.status, 200, put.text)
   const rule = await usage(base, 'pricing-rules', 'POST', {
     taskKind: 'speech',
@@ -336,7 +335,7 @@ test('JM-013 两单已收费后片段读取失败，人工重试只补本地复�
 
 async function analysisLimit(base: Base, limitAmount: number) {
   const response = await usage(base, 'budgets', 'PUT', {
-    userId: base.group.account.userId,
+    ...budgetTarget(base),
     model: 'synthetic-speech-analysis-v1',
     unit: 'provider_fee_micros',
     limitAmount,

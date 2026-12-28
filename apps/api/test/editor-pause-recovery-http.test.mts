@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -116,7 +117,13 @@ async function configure(env: ApiHttpTestEnvironment, seed: PauseSeed) {
     })
   const account = await usage('/budgets', {
     method: 'PUT',
-    body: { userId: group.account.userId, model, unit: FEE, limitAmount: 10000 },
+    body: {
+      entitlementId: openingIdFor(group.namespace),
+      userId: group.account.userId,
+      model,
+      unit: FEE,
+      limitAmount: 10000,
+    },
   })
   assert.equal(account.status, 200, account.text)
   const rule = await usage('/pricing-rules', {

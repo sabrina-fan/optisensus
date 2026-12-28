@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
@@ -192,6 +193,7 @@ function ensureSeedanceBudget(): Promise<void> {
   if (seedanceBudget === undefined) {
     const { workspaceId, account } = fx.sc.group
     seedanceBudget = configureTestModelBudget(fx.harness.base, account, {
+      entitlementId: openingIdFor(fx.sc.group.namespace),
       workspaceId,
       workbench: 'ic',
       model: 'vendor-l-seedance-v1',

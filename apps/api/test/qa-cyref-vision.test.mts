@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { createCanvas } from '@napi-rs/canvas'
 import { assetsPath, createGroupProject, referenceOf } from './support/assets-http-flow.mts'
 import assert from 'node:assert/strict'
@@ -186,6 +187,7 @@ async function prepare(env: ApiHttpTestEnvironment) {
     parameters: {},
   })
   await configureTestModelBudget(env.base, group.account, {
+    entitlementId: openingIdFor(group.namespace),
     workspaceId: group.workspaceId,
     workbench: 'cy',
     model,

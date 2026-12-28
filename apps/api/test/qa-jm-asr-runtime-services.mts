@@ -1,3 +1,4 @@
+import { seededOpeningId } from './support/qa-load-pricing.mts'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -72,5 +73,11 @@ export async function runtime(t: TestContext) {
   const group = await identity(env, 'jm')
   const ctx = { ...env.ctx, client: createApiClient(base) }
   const project = await createNamedProject(ctx, group, 'JM 文件转写回环')
-  return { ctx, group, project, ...platform(env, group, keys.privateKey) }
+  return {
+    ctx,
+    group,
+    project,
+    entitlementId: seededOpeningId(env.context, group),
+    ...platform(env, group, keys.privateKey),
+  }
 }

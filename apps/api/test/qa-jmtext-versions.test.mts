@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { databaseAdminUrl } from '@optisensus/database'
@@ -141,6 +142,7 @@ test('JM-012 同名上传片按各自导入时实拍提示恢复，不借后来�
     ['speech.analyze', 'synthetic-speech-analysis-v1'],
   ] as const) {
     await configureTestModelBudget(env.base, base.group.account, {
+      entitlementId: openingIdFor(base.group.namespace),
       workspaceId: base.group.workspaceId,
       workbench: 'jm',
       model,

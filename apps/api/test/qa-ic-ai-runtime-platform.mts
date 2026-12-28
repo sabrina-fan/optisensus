@@ -1,3 +1,4 @@
+import { seededOpeningId } from './support/qa-load-pricing.mts'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -243,6 +244,7 @@ export async function publishProfile(input: {
 
 export async function configureRuntimeBudget(s: QaLoadSetup, group: SyntheticGroup): Promise<void> {
   await configureTestModelBudget(s.urls.businessApi, group.account, {
+    entitlementId: seededOpeningId(s.context, group),
     workspaceId: group.workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

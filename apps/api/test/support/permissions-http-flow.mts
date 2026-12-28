@@ -317,13 +317,6 @@ export async function acceptInvitation(
   void ctx
 }
 
-export async function listInvitations(
-  _ctx: PermissionContext,
-  _cookie: string,
-): Promise<{ id: string; workspaceName: string; role: string; status: string }[]> {
-  return []
-}
-
 export async function updateMemberRole(
   ctx: PermissionContext,
   cookie: string,

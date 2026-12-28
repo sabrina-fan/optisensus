@@ -1,3 +1,4 @@
+import { seededOpeningId } from './support/qa-load-pricing.mts'
 import { frameModel as model, verifyImage, verifyExecution } from './qa-frame-pair-evidence.mts'
 import assert from 'node:assert/strict'
 import { jm } from './qa-frame-pair-jm.mts'
@@ -57,11 +58,12 @@ async function prepare(env: QaLoadEnvironment, bench: 'ic' | 'cy') {
     multiplierNumerator: 1,
     multiplierDenominator: 1,
   }))
+  const entitlementId = seededOpeningId(env.context, group)
   for (const { unit } of terms) {
     const budget = await ctx.client.request(usage + '/budgets', {
       cookie: group.account.cookie,
       method: 'PUT',
-      body: { userId: group.account.userId, model, unit, limitAmount: 100000 },
+      body: { entitlementId, userId: group.account.userId, model, unit, limitAmount: 100000 },
     })
     assert.equal(budget.status, 200)
   }

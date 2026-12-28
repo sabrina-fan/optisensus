@@ -1,4 +1,4 @@
-import type { PermissionContext } from './permissions-http-flow.mts'
+import { openingIdFor, type PermissionContext } from './permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import {
   createBudgetTask,
@@ -91,6 +91,7 @@ async function seedAccount(base: Parameters<typeof createBudgetTask>[0]) {
     method: 'PUT',
     cookie: group.account.cookie,
     body: {
+      entitlementId: openingIdFor(group.namespace),
       userId: group.account.userId,
       unit: 'provider_fee_micros',
       model: 'synthetic-video-v1',

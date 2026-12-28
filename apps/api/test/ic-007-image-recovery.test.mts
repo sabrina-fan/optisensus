@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import { after, before, test } from 'node:test'
@@ -257,6 +258,7 @@ test('IC-007 送单响应不明且网关查无，重启后只查不补发', asyn
 
 async function configureBudget({ harness, sc }: flow.GenerationFixture) {
   await configureTestModelBudget(harness.base, sc.group.account, {
+    entitlementId: openingIdFor(sc.group.namespace),
     workspaceId: sc.group.workspaceId,
     workbench: 'ic',
     model: pin.modelId,

@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
@@ -21,6 +22,7 @@ test('IC-006 助手在仅支持默认参数的文本档案下拒绝固定采样�
     parameters: {},
   })
   await configureTestModelBudget(h.base, group.account, {
+    entitlementId: openingIdFor(group.namespace),
     workspaceId: group.workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

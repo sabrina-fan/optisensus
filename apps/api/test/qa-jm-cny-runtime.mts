@@ -1,3 +1,4 @@
+import { seededOpeningId } from './support/qa-load-pricing.mts'
 import { isRecord } from '../src/mp-005-contract-base.ts'
 import assert from 'node:assert/strict'
 import { randomBytes, generateKeyPairSync, randomUUID } from 'node:crypto'
@@ -157,7 +158,7 @@ async function identity(s: QaLoadSetup) {
     },
   }
   const project = await createNamedProject(ctx, group, 'JM 人民币双仓测试')
-  return { ctx, group, project, simulator: s.simulator }
+  return { ctx, group, project, entitlementId: seededOpeningId(s.context, group), simulator: s.simulator }
 }
 
 export function adminOf(s: Pick<QaLoadSetup, 'context' | 'urls'>, group: SyntheticGroup, key: string) {

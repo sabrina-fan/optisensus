@@ -3,7 +3,7 @@ type Row = Record<string, unknown>
 export const CREATED_AT = '2026-01-01T00:00:00.000Z'
 export const UPDATED_AT = '2026-01-01T00:00:00.000Z'
 const EXPIRES_AT = '2030-01-01T00:00:00.000Z'
-export const INVITEE_EMAIL = 'invitee@example.test'
+const INVITEE_EMAIL = 'invitee@example.test'
 const USER_EMAIL = 'fixture-owner@example.test'
 const WORKSPACE_SLUG = 'synthetic-workspace'
 

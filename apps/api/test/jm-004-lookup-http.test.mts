@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { acceptInvitation, createActiveAccount, inviteMember } from './support/permissions-http-flow.mts'
+import { setBudget } from './support/jm-http-narration-fixtures.mts'
 import { after, before, test } from 'node:test'
 import { readTranscription, transcribe, transcriptionOf } from './support/jm-004-http-support.mts'
 import {
@@ -75,7 +76,7 @@ async function budget(base: TranscriptionBase, suffix: string, method = 'GET', b
 }
 
 async function enableBudget(base: TranscriptionBase) {
-  await budget(base, 'budgets', 'PUT', { userId: base.group.account.userId, model, unit, limitAmount: 1000 })
+  await setBudget(base.ctx, base.group, model, unit, 1000)
   await budget(base, 'pricing-rules', 'POST', {
     taskKind: 'speech',
     operation: 'speech.transcribe',
@@ -130,7 +131,7 @@ test('已有原预留，换签重交被拒、换模后缺单或异参均不释�
 
 test('原单无预算，重放时新增账户缺价目，预检拒绝后查回原单不建预留', async () => {
   const base = await loseReceipt('jm-preflight')
-  await budget(base, 'budgets', 'PUT', { userId: base.group.account.userId, model, unit, limitAmount: 1000 })
+  await setBudget(base.ctx, base.group, model, unit, 1000)
   const before = base.simulator.requests.filter((r) => r.path === path).length
   const found = transcriptionOf(await submit(base), 202)
   assert.ok(found.transcriptionId)

@@ -1,6 +1,7 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { checkAnalysisRecovery } from './support/ic-015-speech-assertions.mts'
 import { startRemakePeer } from './support/ic-015-peer.mts'
-import type { SummaryView } from './support/budgeted-call-http-fixtures.mts'
+import { usagePath, type SummaryView } from './support/budgeted-call-http-fixtures.mts'
 import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import { createServer, request } from 'node:http'
@@ -264,14 +265,9 @@ async function setBudget(f: Fixture, operation: 'vision.ocr' | 'speech.analysis'
   const model = speech ? 'vendor-speech-speech-analysis-default' : 'vendor-l-ocr-v1'
   const unit = 'provider_fee_micros'
   const usage = (suffix: string, method = 'GET', body?: unknown) =>
-    f.h
-      .context()
-      .client.request('/v1/workbench/workspaces/' + f.workspaceId + '/workbenches/ic/usage/' + suffix, {
-        cookie: f.account.cookie,
-        method,
-        body,
-      })
+    f.h.context().client.request(usagePath(f.sc, '/' + suffix), { cookie: f.account.cookie, method, body })
   const account = await usage('budgets', 'PUT', {
+    entitlementId: openingIdFor(f.namespace),
     userId: f.account.userId,
     model,
     unit,

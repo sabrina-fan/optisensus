@@ -304,8 +304,13 @@ export async function startQaLoadServices(
   seedBookTranscription(setup.simulator, cy.namespace)
   seedLProfiles(setup.simulator, cy.namespace)
   seedLProfiles(setup.simulator, ic.namespace)
-  await configureLoadModels(setup.urls.businessApi, cy, 'speech.transcribe', ['transcription-default'])
-  await configureLoadModels(setup.urls.businessApi, ic, 'vision.depth', ['depth-track', 'depth-async'])
+  await configureLoadModels(setup.context, setup.urls.businessApi, cy, 'speech.transcribe', [
+    'transcription-default',
+  ])
+  await configureLoadModels(setup.context, setup.urls.businessApi, ic, 'vision.depth', [
+    'depth-track',
+    'depth-async',
+  ])
   return { gateway, baseEnv, secrets, runtimeDb, groups: { cy, ic }, ctx }
 }
 

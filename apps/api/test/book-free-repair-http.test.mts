@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { assertEqualSpeech, withEqualSpeech } from './support/qa-booktext-equal-speech.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
@@ -47,7 +48,13 @@ async function budget(group: Group, limit: number) {
     const put = await client.request(path + '/budgets', {
       method: 'PUT',
       cookie,
-      body: { userId: group.account.userId, model: name, unit, limitAmount: name === model ? limit : 100000 },
+      body: {
+        entitlementId: openingIdFor(group.namespace),
+        userId: group.account.userId,
+        model: name,
+        unit,
+        limitAmount: name === model ? limit : 100000,
+      },
     })
     assert.equal(put.status, 200, put.text)
     const price = await client.request(path + '/pricing-rules', {

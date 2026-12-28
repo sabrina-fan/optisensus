@@ -1,3 +1,4 @@
+import { seededOpeningId } from './support/qa-load-pricing.mts'
 import { assistantPath } from './support/canvas-assistant-http.mts'
 import assert from 'node:assert/strict'
 import { createIcCanvas, createIcGrant, runBody } from './support/qa-ai-egress-matrix.mts'
@@ -160,12 +161,19 @@ export async function autoPlain(runtime: QaAiRuntime) {
 export async function autoBudget(runtime: QaAiRuntime) {
   const { send, calls, before } = await scenario(runtime, 'budget')
   const { workspaceId, account } = runtime.group
+  const entitlementId = seededOpeningId(runtime.setup.context, runtime.group)
   async function set(limitAmount: number) {
     const path = '/v1/workbench/workspaces/' + workspaceId + '/workbenches/ic/usage/budgets'
     const r = await runtime.client.request(path, {
       method: 'PUT',
       cookie: account.cookie,
-      body: { model: runtime.modelId, unit: 'total_tokens', userId: account.userId, limitAmount },
+      body: {
+        entitlementId,
+        model: runtime.modelId,
+        unit: 'total_tokens',
+        userId: account.userId,
+        limitAmount,
+      },
     })
     assert.equal(r.status, 200, r.text)
   }

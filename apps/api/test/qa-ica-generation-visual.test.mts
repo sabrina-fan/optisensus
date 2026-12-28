@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
@@ -60,6 +61,7 @@ test('IC-010 双图预检零送单，执行一次取得两个已归档版本', a
   seedLProfile(sim, fx.ns, image)
   const { workspaceId, account } = fx.sc.group
   await configureTestModelBudget(fx.harness.base, account, {
+    entitlementId: openingIdFor(fx.sc.group.namespace),
     workspaceId,
     workbench: 'ic',
     model: image.modelId,

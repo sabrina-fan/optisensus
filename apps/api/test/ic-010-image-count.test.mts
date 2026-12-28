@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import { readApplied } from './support/ic-010-query-applied.mts'
 import assert from 'node:assert/strict'
@@ -209,6 +210,7 @@ test('IC-010 第二笔余额不足不继续，凭据只结算第一笔，重放�
   const model = limited.expectedModel.modelId
   const unit = 'provider_fee_micros'
   await configureTestModelBudget(h.base, account, {
+    entitlementId: openingIdFor(namespace),
     workspaceId,
     workbench: 'ic',
     model,
@@ -219,7 +221,7 @@ test('IC-010 第二笔余额不足不继续，凭据只结算第一笔，重放�
   const budget = await h.request(path + 'budgets', {
     method: 'PUT',
     cookie: account.cookie,
-    body: { userId: account.userId, model, unit, limitAmount: 100 },
+    body: { entitlementId: openingIdFor(namespace), userId: account.userId, model, unit, limitAmount: 100 },
   })
   assert.equal(budget.status, 200, budget.text)
   const start = generated().length

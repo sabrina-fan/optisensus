@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
@@ -75,15 +76,18 @@ test('有预算账户时 fail-closed：缺价目、缺模型账户、额度不�
 
 test('作用域存在任何账户后，缺失当前用户或单位账户仍 fail-closed', async () => {
   const otherUser = await newModelScenario({ modelId: SYNC_MODEL })
-  await budgetApi(otherUser, '/budgets', {
+  const member = await harness.addMember(otherUser)
+  const funded = await budgetApi(otherUser, '/budgets', {
     method: 'PUT',
     body: {
-      userId: 'usr_other_synthetic',
+      entitlementId: openingIdFor(otherUser.group.namespace),
+      userId: member.userId,
       model: SYNC_MODEL,
       unit: FEE,
       limitAmount: 1000,
     },
   })
+  assert.equal(funded.status, 200, funded.text)
   await createRule(otherUser, 'model_invocation', 'text.generate', SYNC_MODEL, [
     { unit: FEE, estimateAmount: 100 },
   ])

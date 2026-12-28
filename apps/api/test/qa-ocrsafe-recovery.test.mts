@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import type { SummaryView } from './support/budgeted-call-http-fixtures.mts'
@@ -47,7 +48,13 @@ async function lostOrder(t: TestContext) {
     h.context().client.request(root + '/usage/' + path, { method, cookie: account.cookie, body: data })
   const model = 'vendor-l-ocr-v1'
   const unit = 'provider_fee_micros'
-  const limit = await usage('budgets', 'PUT', { userId: account.userId, model, unit, limitAmount: 100 })
+  const limit = await usage('budgets', 'PUT', {
+    entitlementId: openingIdFor(namespace),
+    userId: account.userId,
+    model,
+    unit,
+    limitAmount: 100,
+  })
   assert.equal(limit.status, 200, limit.text)
   const price = async (estimateAmount: number) => {
     const result = await usage('pricing-rules', 'POST', {

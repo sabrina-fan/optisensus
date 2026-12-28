@@ -39,7 +39,7 @@ export function workspaceView(row: Row): WorkspaceRecord {
   return { id: str(row, 'id'), name: str(row, 'name') }
 }
 
-export function grantsOf(value: unknown): Grants {
+function grantsOf(value: unknown): Grants {
   if (value == null) return {}
   if (typeof value !== 'object' || Array.isArray(value)) throw new Error('无效工作台授权')
   const entries = Object.entries(value).map(([key, v]) => [key, roleOf(v)] as const)

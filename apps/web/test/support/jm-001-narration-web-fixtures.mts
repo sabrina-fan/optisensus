@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
-import { configureWebModelBudget } from './model-budget-web-api.mts'
+import { budgetEntitlementId, configureWebModelBudget } from './model-budget-web-api.mts'
 import { speechProfileParameters } from '../../../api/test/support/jm-004-transcription-fixtures.mts'
 import {
   acceptInvitation,
@@ -214,7 +214,7 @@ async function setBudget(
   apiBase: string,
   cookie: string,
   workspaceId: string,
-  input: { userId: string; model: string; unit: string; limitAmount: number },
+  input: { entitlementId: string; userId: string; model: string; unit: string; limitAmount: number },
 ): Promise<void> {
   const response = await permissionApiRequest(
     apiBase,
@@ -323,13 +323,16 @@ export async function prepareNarrationAccounts(
   const project = await createProject(apiBase, account.cookie, workspaceId, 'jm', 'JM-001 口播项目')
   seedProfiles(simulator, namespace)
   seedSpeechProfiles(simulator, namespace)
+  const entitlementId = await budgetEntitlementId(apiBase, account.cookie, workspaceId, 'jm')
   await setBudget(apiBase, account.cookie, workspaceId, {
+    entitlementId,
     userId: account.userId,
     model: 'synthetic-video-v1',
     unit: 'provider_fee_micros',
     limitAmount: 5_000_000,
   })
   await setBudget(apiBase, account.cookie, workspaceId, {
+    entitlementId,
     userId: account.userId,
     model: 'synthetic-video-v1',
     unit: 'compute_ms',

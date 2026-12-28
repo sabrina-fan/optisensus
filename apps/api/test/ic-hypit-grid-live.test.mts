@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
@@ -24,7 +25,13 @@ async function budget(f: Live) {
     f.h.context().client.request(usagePath({ group }, suffix), { cookie: group.account.cookie, method, body })
   const model = 'synthetic-grid'
   const unit = 'compute_ms'
-  const put = await usage('/budgets', 'PUT', { model, unit, limitAmount: 80, userId: group.account.userId })
+  const put = await usage('/budgets', 'PUT', {
+    entitlementId: openingIdFor(group.namespace),
+    model,
+    unit,
+    limitAmount: 80,
+    userId: group.account.userId,
+  })
   assert.equal(put.status, 200, put.text)
   const rule = await usage('/pricing-rules', 'POST', {
     taskKind: 'hypit_media',

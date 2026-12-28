@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
@@ -58,6 +59,7 @@ test('预检接受精确版本，拒绝错误型号、版本以及畸形锁，�
 test('预检后同型号换版拒绝新单，原单查单与原键恢复仍返回已受理版本', async () => {
   const { account, workspaceId } = fx.sc.group
   await configureTestModelBudget(fx.harness.base, account, {
+    entitlementId: openingIdFor(fx.sc.group.namespace),
     workspaceId,
     workbench: 'ic',
     model: pin.modelId,

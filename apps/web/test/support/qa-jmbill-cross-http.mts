@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { syntheticClip } from '../../../api/test/support/jm-014-composition-media.mts'
 import type { JmTaskView, JmUploadView } from '../../../api/test/support/jm-http-types.mts'
+import { budgetEntitlementId } from './model-budget-web-api.mts'
 import { ensureModelProfile } from './qa-cy-local-stack-platform.mts'
 import type { LocalStack } from './qa-cy-local-stack.mts'
 import { ensurePlatformAdminSession } from './platform-admin-web.ts'
@@ -162,7 +163,8 @@ export async function setup(stack: LocalStack, label: string) {
   const request = business(apiBase, cookie, workspace)
   const model = profile.modelId
   const unit = 'provider_fee_micros'
-  await request('/usage/budgets', { userId, model, unit, limitAmount: 10000 }, 200, 'PUT')
+  const entitlementId = await budgetEntitlementId(apiBase, cookie, workspace, 'jm')
+  await request('/usage/budgets', { entitlementId, userId, model, unit, limitAmount: 10000 }, 200, 'PUT')
   for (const resolution of ['720p', '480p']) {
     await request(
       '/usage/pricing-rules',

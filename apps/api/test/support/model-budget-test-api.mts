@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createApiClient } from './identity-http-client.mts'
 
 type ModelBudget = {
-  entitlementId?: string
+  entitlementId: string
   workspaceId: string
   workbench: 'cy' | 'ic' | 'jm'
   model: string
