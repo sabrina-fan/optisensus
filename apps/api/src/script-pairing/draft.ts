@@ -44,7 +44,11 @@ function draftWord(word: TimelineWord): DraftWord {
 
 function sentenceReviewReasons(sentence: TimelineSentence, words: readonly DraftWord[]): string[] {
   const reasons: string[] = []
-  if (sentence.words.length === 0) addReason(reasons, REVIEW_MISSING_WORD_EVIDENCE)
+  // 句级回执可能保留末字，但已有词即使全有时码和置信度也未必覆盖整句。
+  const covered = words.reduce((count, word) => count + word.normalizedText.length, 0)
+  if (words.length === 0 || covered < sentence.normalizedText.length) {
+    addReason(reasons, REVIEW_MISSING_WORD_EVIDENCE)
+  }
   if (sentence.timingReason !== null) addReason(reasons, sentence.timingReason)
   else if (sentence.timingGap) addReason(reasons, 'missing_sentence_timing')
   if (sentence.beginMs === null || sentence.endMs === null) addReason(reasons, 'missing_sentence_timing')
