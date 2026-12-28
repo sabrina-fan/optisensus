@@ -1,6 +1,6 @@
 import { decimalFromMicros } from '../../lib/cny.ts'
 import { feeUnit, usageUnit, type UsageAmount } from '../../lib/usage-amount.ts'
-import { budgetTotalsByUnit, unitLabel, type UsageTotals } from '../../lib/usage-units.ts'
+import { budgetTotalsByUnit, unknownFeeLabel, unitLabel, type UsageTotals } from '../../lib/usage-units.ts'
 import styles from './BudgetUnitTotals.module.css'
 
 const fields = [
@@ -56,18 +56,25 @@ function Values({
 
 export function BudgetUnitTotals({ accounts, testPrefix, groupDigits = false, showCny = false }: Props) {
   return budgetTotalsByUnit(accounts).map((row) => {
-    const cny = showCny && row.unit === feeUnit
+    const cny = showCny && row.unit === feeUnit && !row.unknownCurrency
     const legacy =
       cny &&
       accounts
-        .filter((item) => item.unit === row.unit)
+        .filter((item) => item.unit === row.unit && item.limitAmount !== null)
         .every((item) => item.legacyAmounts || typeof item.limitAmount === 'number')
     return (
-      <div key={row.unit} data-unit={row.unit} data-testid="budget-unit-total" className={styles.group}>
-        <strong>{cny ? usageUnit(row.unit) : unitLabel(row.unit)}</strong>
+      <div
+        key={row.unknownCurrency ? 'unknown-fee' : row.unit}
+        data-unit={row.unit}
+        data-testid="budget-unit-total"
+        className={styles.group}
+      >
+        <strong>
+          {row.unknownCurrency ? unknownFeeLabel : cny ? usageUnit(row.unit) : unitLabel(row.unit)}
+        </strong>
         <Values
           row={row}
-          prefix={cny ? testPrefix + '-cny' : testPrefix}
+          prefix={row.unknownCurrency ? testPrefix + '-unknown' : cny ? testPrefix + '-cny' : testPrefix}
           cny={cny}
           groupDigits={groupDigits}
         />

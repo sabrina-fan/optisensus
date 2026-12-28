@@ -1,3 +1,4 @@
+import { budgetTotals } from './usage-totals.js'
 import { accountCny, entryCny, reservationCny, termCny, legacyMicros, FEE_UNIT } from './budget-cny.js'
 import { isIdentifier } from './access-policy.js'
 import {
@@ -290,26 +291,6 @@ export function pricingRuleView(record: PricingRuleRecord): Record<string, unkno
   }
 }
 
-function ledgerTotals(accounts: readonly BudgetAccountRecord[]): Record<string, number> {
-  let limitAmount = 0
-  let reservedAmount = 0
-  let settledAmount = 0
-  let reversedAmount = 0
-  for (const account of accounts) {
-    limitAmount += account.limitAmount
-    reservedAmount += account.reservedAmount
-    settledAmount += account.settledAmount
-    reversedAmount += account.reversedAmount
-  }
-  return {
-    limitAmount,
-    reservedAmount,
-    settledAmount,
-    reversedAmount,
-    availableAmount: limitAmount - reservedAmount - settledAmount + reversedAmount,
-  }
-}
-
 export function budgetSummaryView(
   scope: { readonly workspaceId: string; readonly ownerNamespace: string; readonly workbench: string },
   filters: UsageSummaryQuery,
@@ -319,7 +300,7 @@ export function budgetSummaryView(
     status: 'ok',
     scope,
     filters,
-    totals: ledgerTotals(summary.accounts),
+    ...budgetTotals(summary.accounts),
     counts: {
       accounts: summary.accounts.length,
       reservations: summary.reservations.length,

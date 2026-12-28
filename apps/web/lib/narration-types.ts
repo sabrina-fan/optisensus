@@ -325,7 +325,7 @@ export type JmBudgetAccount = JmBudgetTotals & {
   updatedAt: string
 }
 
-export type JmBudget = { totals: JmBudgetTotals; accounts: JmBudgetAccount[] }
+export type JmBudget = { totals: UsageTotals<number | null>; accounts: JmBudgetAccount[] }
 
 export type JmModels = {
   purpose: string

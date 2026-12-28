@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict'
+import { createSyntheticGroup } from './support/projects-http-flow.mts'
+import { listModels } from './support/jm-http-flow.mts'
 import { cnyCostScenario } from './support/jm-cny-cost.mts'
 import { cnyScenario } from './support/jm-cny.mts'
 import { after, before, test } from 'node:test'
@@ -81,3 +84,64 @@ test('JM-CNY 人民币独立读写，按段占额，超精度不能改旧值', a
 })
 
 test('JM-CNY 正式生成绑定报价与实扣，错版及重复回执不多扣', cnyCostScenario)
+
+const fee = 'provider_fee_micros'
+const cny = (amount: string) => ({ currency: 'CNY', amount })
+
+async function summaryFixture(workbench: 'ic' | 'cy' | 'jm') {
+  const ctx = jmContext()
+  const group = await createSyntheticGroup(ctx, 'totals-' + workbench, workbench)
+  const base = '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/' + workbench + '/usage'
+  const { cookie, userId } = group.account
+  async function add(model: string, unit: string, amount: number | string) {
+    const limit = typeof amount === 'string' ? { limitAmountCny: cny(amount) } : { limitAmount: amount }
+    const saved = await ctx.client.request(base + '/budgets', {
+      method: 'PUT',
+      cookie,
+      body: { model, unit, userId, ...limit },
+    })
+    assert.equal(saved.status, 200)
+  }
+  return {
+    add,
+    read: () => ctx.client.request(base + '/summary', { cookie }),
+    models: () => listModels(ctx, group),
+  }
+}
+
+for (const bench of ['ic', 'cy', 'jm'] as const) {
+  test('MP-CNY 大额汇总保留安全旧值，分开人民币、未知币种与 Token ' + bench, async () => {
+    const f = await summaryFixture(bench)
+    await f.add('a', fee, '9007199254.740991')
+    assert.partialDeepStrictEqual((await f.read()).body, { totals: { limitAmount: Number.MAX_SAFE_INTEGER } })
+    await f.add('b', fee, '0.000001')
+    if (bench === 'jm') {
+      const response = await f.models()
+      assert.equal(response.status, 200)
+      assert.partialDeepStrictEqual(response.body, {
+        budget: {
+          totals: { limitAmount: null, limit_amount_cny: cny('9007199254.740992'), reservedAmount: 0 },
+        },
+      })
+    }
+    await f.add('c', fee, 1)
+    await f.add('d', 'total_tokens', 50000)
+    const summary = await f.read()
+    assert.equal(summary.status, 200)
+    assert.partialDeepStrictEqual(summary.body, {
+      totals: {
+        limitAmount: null,
+        availableAmount: null,
+        reservedAmount: 0,
+        settledAmount: 0,
+        reversedAmount: 0,
+      },
+      counts: { accounts: 4, reservations: 0, ledgerEntries: 0 },
+      totalsByUnit: [
+        { unit: fee, feeCurrency: 'CNY', limitAmount: '9007199254740992' },
+        { unit: fee, feeCurrency: null, limitAmount: '1' },
+        { unit: 'total_tokens', feeCurrency: null, limitAmount: '50000' },
+      ],
+    })
+  })
+}

@@ -1,3 +1,4 @@
+import { parseLegacyTotals, totalKeys } from './usage-units.ts'
 import { usageAmount, reservationAmounts } from './usage-amount.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import type {
@@ -9,7 +10,6 @@ import type {
   UsageLedgerEntry,
   UsageReservation,
   UsageSummary,
-  UsageTotals,
   VersionView,
 } from './integration-types.ts'
 
@@ -18,8 +18,6 @@ const VERSION_TEXT = ['versionId', 'sha256', 'contentType', 'fileName', 'created
 const ASSET_TEXT = ['id', 'projectId', 'name', 'category', 'purpose', 'status'] as const
 const REFERENCE_TEXT = ['id', 'assetId', 'projectId', 'versionId', 'state', 'createdAt', 'updatedAt'] as const
 const TASK_TEXT = ['id', 'status'] as const
-const TOTAL_KEYS = ['limitAmount', 'reservedAmount', 'settledAmount', 'reversedAmount', 'availableAmount']
-
 function isSafeInt(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value)
 }
@@ -162,30 +160,6 @@ export function parseTaskPayloadTask(payload: JsonRecord): TaskSummary | undefin
   }
 }
 
-function parseAmounts(item: JsonRecord, keys: readonly string[]): number[] | undefined {
-  const values: number[] = []
-  for (const key of keys) {
-    const value = item[key]
-    if (!isSafeInt(value)) return undefined
-    values.push(value)
-  }
-  return values
-}
-
-function parseTotals(value: unknown): UsageTotals | undefined {
-  const item = asRecord(value)
-  if (!item) return undefined
-  const values = parseAmounts(item, TOTAL_KEYS)
-  if (!values) return undefined
-  return {
-    limitAmount: values[0] as number,
-    reservedAmount: values[1] as number,
-    settledAmount: values[2] as number,
-    reversedAmount: values[3] as number,
-    availableAmount: values[4] as number,
-  }
-}
-
 function accountAmounts(item: JsonRecord) {
   const limitAmount = usageAmount(item, 'limitAmount')
   const reservedAmount = usageAmount(item, 'reservedAmount')
@@ -211,7 +185,8 @@ function parseUsageAccount(value: unknown): UsageAccount | undefined {
   return {
     id: item.id,
     unit: item.unit,
-    ...(item.limitAmountCny !== undefined && TOTAL_KEYS.every((key) => isSafeInt(item[key]))
+    ...(item.feeCurrency === 'CNY' && { feeCurrency: 'CNY' as const }),
+    ...(item.limitAmountCny !== undefined && totalKeys.every((key) => isSafeInt(item[key]))
       ? { legacyAmounts: true as const }
       : {}),
     ...details,
@@ -268,7 +243,7 @@ function parseLedgerEntry(value: unknown): UsageLedgerEntry | undefined {
 
 export function parseUsageSummary(payload: JsonRecord): UsageSummary | undefined {
   if (payload.status !== 'ok') return undefined
-  const totals = parseTotals(payload.totals)
+  const totals = parseLegacyTotals(asRecord(payload.totals))
   const counts = asRecord(payload.counts)
   if (!totals || !counts) return undefined
   const { accounts: accountCount, reservations: reservationCount, ledgerEntries: ledgerCount } = counts
