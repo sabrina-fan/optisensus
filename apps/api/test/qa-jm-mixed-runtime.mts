@@ -52,7 +52,7 @@ function portraitClip(size = '720x1280', duration = 5, frequency = 440) {
   )
 }
 
-export async function services(t: TestContext, reverse: boolean) {
+async function startRuntime(t: TestContext) {
   assert.ok(process.env.OPTISENSUS_RUNTIME_ROOT, '须指定已构建的本机中台工作树')
   const admin = generateKeyPairSync('ed25519', {
     publicKeyEncoding: { type: 'spki', format: 'pem' },
@@ -78,19 +78,19 @@ export async function services(t: TestContext, reverse: boolean) {
     t.diagnostic(env.runId)
   })
 
+  return { env, admin }
+}
+export async function services(t: TestContext, reverse: boolean) {
+  const { env, admin } = await startRuntime(t)
   const group = await identity(env, 'jm')
 
   const video = portraitClip()
   const local = await vendor(t, [video, portraitClip('480x854', 6, 550), portraitClip('480x854', 6, 660)])
   const post = adminOf(env, group, admin.privateKey)
-  const rotate = await price(
-    post,
-    local.endpoint,
-    local.secret,
-    false,
-    reverse,
-    '/api/v3/contents/generations/tasks/{taskId}',
-  )
+  const rotate = await price(post, local.endpoint, local.secret, false, {
+    unpriced: reverse,
+    cancelPath: '/api/v3/contents/generations/tasks/{taskId}',
+  })
   await publishSpeech(post, local)
   const start = () => env.startExtraBusinessApi({})
   const api = { base: env.urls.businessApi, name: 'businessApi' }
@@ -99,55 +99,7 @@ export async function services(t: TestContext, reverse: boolean) {
   const entitlementId = seededOpeningId(env.context, group)
   const usage = usageReader(env, group)
   const base = { ctx, group, project, video, post, rotate, env, local, api, usage, reverse }
-  for (const [, operation, , model] of speechModels)
-    await configureTestModelBudget(api.base, group.account, {
-      entitlementId,
-      workspaceId: group.workspaceId,
-      workbench: 'jm',
-      model,
-      operation,
-      taskKind: 'speech',
-    })
-  const fund = await ctx.client.request(
-    '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/jm/usage/budgets',
-    {
-      method: 'PUT',
-      cookie: group.account.cookie,
-      body: {
-        entitlementId,
-        userId: group.account.userId,
-        model: modelId,
-        unit: 'provider_fee_micros',
-        limitAmountCny: cny('100'),
-      },
-    },
-  )
-  assert.equal(fund.status, 200)
-
-  const priced = reverse ? '480p' : '720p'
-  const rule = await ctx.client.request(
-    '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/jm/usage/pricing-rules',
-    {
-      method: 'POST',
-      cookie: group.account.cookie,
-      body: {
-        entitlementId,
-        taskKind: 'jm_video_' + priced,
-        operation: 'video.generate',
-        model: modelId,
-        terms: [
-          {
-            unit: 'provider_fee_micros',
-            estimateAmount: 1000025,
-            estimateAmountCny: cny('1.000025'),
-            multiplierNumerator: 1,
-            multiplierDenominator: 1,
-          },
-        ],
-      },
-    },
-  )
-  assert.equal(rule.status, 201, rule.text)
+  await fundVideoAndSpeech(base, entitlementId)
   return {
     ...base,
     async restart() {
@@ -202,3 +154,58 @@ export async function create(base: Mixed, name: string) {
   return { id: task.id, get, generate, version, budget, confirm, applied }
 }
 export type Task = Awaited<ReturnType<typeof create>>
+
+async function fundVideoAndSpeech(
+  { ctx, group, api, reverse }: Pick<Mixed, 'ctx' | 'group' | 'api' | 'reverse'>,
+  entitlementId: string,
+) {
+  for (const [, operation, , model] of speechModels)
+    await configureTestModelBudget(api.base, group.account, {
+      entitlementId,
+      workspaceId: group.workspaceId,
+      workbench: 'jm',
+      model,
+      operation,
+      taskKind: 'speech',
+    })
+  const fund = await ctx.client.request(
+    '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/jm/usage/budgets',
+    {
+      method: 'PUT',
+      cookie: group.account.cookie,
+      body: {
+        entitlementId,
+        userId: group.account.userId,
+        model: modelId,
+        unit: 'provider_fee_micros',
+        limitAmountCny: cny('100'),
+      },
+    },
+  )
+  assert.equal(fund.status, 200)
+
+  const priced = reverse ? '480p' : '720p'
+  const rule = await ctx.client.request(
+    '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/jm/usage/pricing-rules',
+    {
+      method: 'POST',
+      cookie: group.account.cookie,
+      body: {
+        entitlementId,
+        taskKind: 'jm_video_' + priced,
+        operation: 'video.generate',
+        model: modelId,
+        terms: [
+          {
+            unit: 'provider_fee_micros',
+            estimateAmount: 1000025,
+            estimateAmountCny: cny('1.000025'),
+            multiplierNumerator: 1,
+            multiplierDenominator: 1,
+          },
+        ],
+      },
+    },
+  )
+  assert.equal(rule.status, 201, rule.text)
+}

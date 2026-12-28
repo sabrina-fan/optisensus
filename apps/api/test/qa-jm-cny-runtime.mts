@@ -221,8 +221,7 @@ export async function price(
   endpoint: string,
   secret: string,
   include480 = false,
-  unpriced = false,
-  cancelPath?: string,
+  { unpriced = false, cancelPath }: { unpriced?: boolean; cancelPath?: string } = {},
 ) {
   await post('credentials', { alias: credentialAlias, provider: 'seedance', mode: 'encrypted', secret }, 201)
   const purpose = 'video.generate'
@@ -290,7 +289,7 @@ export async function runtime(t: TestContext, unpriced = false) {
   await services(s, admin.publicKey)
   const base = await identity(s)
   const post = adminOf(s, base.group, admin.privateKey)
-  const rotate = await price(post, vendor.endpoint, vendor.secret, false, unpriced)
+  const rotate = await price(post, vendor.endpoint, vendor.secret, false, { unpriced })
   return {
     ...base,
     post,

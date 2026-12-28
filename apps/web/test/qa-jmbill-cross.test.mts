@@ -1,3 +1,6 @@
+import './qa-jm-mixed-restart.mts'
+import './qa-jm-mixed-terminal.mts'
+import './qa-jm-mixed.mts'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { test, type TestContext } from 'node:test'

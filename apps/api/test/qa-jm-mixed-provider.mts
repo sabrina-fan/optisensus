@@ -16,6 +16,21 @@ export async function vendor(t: TestContext, clips: Buffer[]) {
   const orders: { id: string; resolution: string; duration: number }[] = []
   const speech: string[] = []
   const control = { async: false, failed: false, cancels: 0 }
+  function submit(body: string) {
+    const { resolution, duration } = JSON.parse(body) as {
+      resolution: string
+      duration: number
+    }
+    const id = 'mixed-' + (orders.length + 1)
+    orders.push({ id, resolution, duration })
+    if (control.async) return { id, status: 'running' }
+    return {
+      id,
+      status: 'succeeded',
+      content: { video_url: endpoint + '/' + id + '.mp4' },
+      usage: { total_tokens: 50000, input_tokens: 30000, output_tokens: 20000 },
+    }
+  }
   const server = createServer((req, res) => {
     const video = clips[orders.findIndex((o) => req.url === '/' + o.id + '.mp4')]
     if (req.method === 'GET' && video) {
@@ -32,20 +47,7 @@ export async function vendor(t: TestContext, clips: Buffer[]) {
     req.on('data', (chunk: Buffer) => parts.push(chunk))
     req.on('end', () => {
       if (req.method === 'POST' && req.url === tasks) {
-        const { resolution, duration } = JSON.parse(Buffer.concat(parts).toString()) as {
-          resolution: string
-          duration: number
-        }
-        const id = 'mixed-' + (orders.length + 1)
-        orders.push({ id, resolution, duration })
-        if (control.async) send({ id, status: 'running' })
-        else
-          send({
-            id,
-            status: 'succeeded',
-            content: { video_url: endpoint + '/' + id + '.mp4' },
-            usage: { total_tokens: 50000, input_tokens: 30000, output_tokens: 20000 },
-          })
+        send(submit(Buffer.concat(parts).toString()))
         return
       }
       const order = orders.find((o) => req.url === tasks + '/' + o.id)
@@ -58,40 +60,15 @@ export async function vendor(t: TestContext, clips: Buffer[]) {
         send({ id: order.id, status: control.failed ? 'failed' : 'running' })
         return
       }
-      if (req.method === 'POST' && req.url === asr) {
-        speech.push('asr')
-        send({
-          request_id: 'asr-' + speech.length,
-          output: {
-            text,
-            sentence: [
-              {
-                sentence_end: true,
-                begin_time: 0,
-                end_time: 4500,
-                words: [{ text, punctuation: '', begin_time: 0, end_time: 4500, fixed: true }],
-              },
-            ],
-          },
-          usage: { input_tokens: 31, output_tokens: 11, total_tokens: 42 },
-        })
-        return
-      }
-      if (req.method === 'POST' && req.url === analysis) {
-        speech.push('analysis')
-        send({
-          providerRequestId: 'analysis-' + speech.length,
-          status: 'succeeded',
-          output: {
-            voiceIntervals: [{ beginMs: 0, endMs: 4500 }],
-            words: [{ text, beginMs: 0, endMs: 4500 }],
-          },
-        })
-        return
-      }
+      if (req.method === 'POST' && speechResult(req.url, speech, send)) return
       res.writeHead(404).end()
     })
   })
+  const endpoint = await listen(t, server)
+  return { endpoint, secret, orders, speech, control }
+}
+
+async function listen(t: TestContext, server: ReturnType<typeof createServer>) {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(async () => {
@@ -101,8 +78,7 @@ export async function vendor(t: TestContext, clips: Buffer[]) {
   })
   const address = server.address()
   assert.ok(address && typeof address === 'object')
-  const endpoint = 'http://127.0.0.1:' + address.port
-  return { endpoint, secret, orders, speech, control }
+  return 'http://127.0.0.1:' + address.port
 }
 
 export const speechModels = [
@@ -150,4 +126,39 @@ export async function publishSpeech(
     await post('profiles/' + profileKey + '/publish', {}, 201)
     await post('profiles/' + profileKey + '/authorization', { state: 'active' })
   }
+}
+
+function speechResult(path: string | undefined, speech: string[], send: (data: unknown) => void) {
+  if (path === asr) {
+    speech.push('asr')
+    send({
+      request_id: 'asr-' + speech.length,
+      output: {
+        text,
+        sentence: [
+          {
+            sentence_end: true,
+            begin_time: 0,
+            end_time: 4500,
+            words: [{ text, punctuation: '', begin_time: 0, end_time: 4500, fixed: true }],
+          },
+        ],
+      },
+      usage: { input_tokens: 31, output_tokens: 11, total_tokens: 42 },
+    })
+    return true
+  }
+  if (path === analysis) {
+    speech.push('analysis')
+    send({
+      providerRequestId: 'analysis-' + speech.length,
+      status: 'succeeded',
+      output: {
+        voiceIntervals: [{ beginMs: 0, endMs: 4500 }],
+        words: [{ text, beginMs: 0, endMs: 4500 }],
+      },
+    })
+    return true
+  }
+  return false
 }

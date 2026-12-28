@@ -5,23 +5,9 @@ import type { GenerationAttemptView } from './support/jm-010-generation-types.mt
 import type { Mixed, Task } from './qa-jm-mixed-runtime.mts'
 
 export async function settle(base: Mixed, task: Task, a: GenerationAttemptView, refunds = false) {
-  const before = await task.budget()
-  const row = before.requests.find((r) => r.provider_request_id === a.providerRequestId)
-  assert.ok(row?.usage_id && a.providerRequestId && a.invocationId)
-  const priced = base.reverse ? a.segmentIndex === 2 : a.segmentIndex === 1
-  const estimate = priced ? (a.segmentIndex === 1 ? 5000125 : 6000150) : 0
-  assert.equal(before.reserved_total, estimate)
-  assert.equal(row.reserved_amount, estimate)
-  assert.equal(row.segment_index, a.segmentIndex)
-  assert.equal(row.resolution, a.resolution)
-  assert.equal(row.reservation_id !== null, priced)
-  const usageId = row.usage_id
-  const identity = { subjectId: a.invocationId, subjectKind: 'model_invocation', usageId }
-  const detail = await base.usage(usageId, 'detail')
-  assert.partialDeepStrictEqual(detail, {
-    ...identity,
-    receipts: [{ providerRequestId: a.providerRequestId }],
-  })
+  const { before, identity, priced } = await checkOriginal(base, task, a)
+  assert.ok(a.providerRequestId)
+  const { usageId } = identity
   const bill = {
     usageId,
     providerRequestId: a.providerRequestId,
@@ -69,4 +55,25 @@ export async function settle(base: Mixed, task: Task, a: GenerationAttemptView, 
     )
     console.log(JSON.stringify({ cost, net: after.actual_spent_total, entries: entries.map((e) => e.kind) }))
   }
+}
+
+async function checkOriginal(base: Mixed, task: Task, a: GenerationAttemptView) {
+  const before = await task.budget()
+  const row = before.requests.find((r) => r.provider_request_id === a.providerRequestId)
+  assert.ok(row?.usage_id && a.providerRequestId && a.invocationId)
+  const priced = base.reverse ? a.segmentIndex === 2 : a.segmentIndex === 1
+  const estimate = priced ? (a.segmentIndex === 1 ? 5000125 : 6000150) : 0
+  assert.equal(before.reserved_total, estimate)
+  assert.equal(row.reserved_amount, estimate)
+  assert.equal(row.segment_index, a.segmentIndex)
+  assert.equal(row.resolution, a.resolution)
+  assert.equal(row.reservation_id !== null, priced)
+  const usageId = row.usage_id
+  const identity = { subjectId: a.invocationId, subjectKind: 'model_invocation', usageId }
+  const detail = await base.usage(usageId, 'detail')
+  assert.partialDeepStrictEqual(detail, {
+    ...identity,
+    receipts: [{ providerRequestId: a.providerRequestId }],
+  })
+  return { before, identity, priced }
 }
