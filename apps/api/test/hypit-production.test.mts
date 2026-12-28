@@ -163,7 +163,7 @@ test('IC-013 仅有重复帧记录和空观察时拒绝生成方案，不请求�
   }
 })
 
-test('IC-013 视觉观察每批最多 90 张，长视频分批完成', async () => {
+test('IC-013 MP-005 每次视觉观察最多八张，95 帧时间窗连续且不漏帧', async () => {
   const batches: Array<{ frames: number; startMs: number; endMs: number }> = []
   let target: unknown
   const plan = await direct(batchEvidence(), { brief: '', targetSeconds: 12 }, '', async (request) => {
@@ -186,11 +186,70 @@ test('IC-013 视觉观察每批最多 90 张，长视频分批完成', async () 
     return '镜头方案'
   })
   assert.deepEqual(batches, [
-    { frames: 90, startMs: 0, endMs: 90_000 },
-    { frames: 5, startMs: 90_000, endMs: 95_000 },
+    ...Array.from({ length: 11 }, (_, i) => ({ frames: 8, startMs: i * 8000, endMs: (i + 1) * 8000 })),
+    { frames: 7, startMs: 88_000, endMs: 95_000 },
   ])
   assert.equal(target, 12)
-  assert.match(plan.timeline, /第 1 批观察[\s\S]*第 2 批观察/u)
+  assert.deepEqual(
+    plan.timeline.split('\n\n'),
+    Array.from({ length: 12 }, (_, i) => `第 ${i + 1} 批观察`),
+  )
+})
+
+test('IC-013 视觉图片合计恰好 8 MiB 同批，再多一字节另开时间窗', async () => {
+  const frames = [0, 1000, 2000].map((time, index) => ({
+    ...syntheticFrame(time),
+    jpeg: Buffer.alloc(index === 2 ? 1 : 4 * 1024 * 1024),
+  }))
+  const batches: unknown[] = []
+  await direct({ ...reviewEvidence(), frames }, { brief: '', targetSeconds: 12 }, '', async (turn) => {
+    if (!turn.frames.length) return '镜头方案'
+    batches.push([
+      turn.frames.map((f) => f.timestampMs),
+      (JSON.parse(turn.message) as { reviewWindow: unknown }).reviewWindow,
+    ])
+    return '{"text":"观察"}'
+  })
+  assert.deepEqual(batches, [
+    [[0, 1000], { startMs: 0, endMs: 2000 }],
+    [[2000], { startMs: 2000, endMs: 3000 }],
+  ])
+})
+
+test('IC-013 单帧超过 8 MiB 时拒绝发送', async () => {
+  const frames = [{ ...syntheticFrame(0), jpeg: Buffer.alloc(8 * 1024 * 1024 + 1) }]
+  let calls = 0
+  await assert.rejects(
+    direct({ ...reviewEvidence(), frames }, { brief: '', targetSeconds: 6 }, '', async () => {
+      calls += 1
+      return '不应调用'
+    }),
+    { code: 'MEDIA_INVALID' },
+  )
+  assert.equal(calls, 0)
+})
+
+test('IC-013 第二批断流后停止观察，不发送导演请求', async () => {
+  const sent: number[] = []
+  const failure = new Error('stream interrupted')
+  await assert.rejects(
+    direct(batchEvidence(), { brief: '', targetSeconds: 6 }, '', async (turn) => {
+      sent.push(turn.frames.length)
+      if (sent.length === 2) throw failure
+      return '{"text":"观察"}'
+    }),
+    failure,
+  )
+  assert.deepEqual(sent, [8, 8])
+})
+
+test('IC-013 有观察但导演返回空白时拒绝生成方案', async () => {
+  await assert.rejects(
+    direct(reviewEvidence(), { brief: '', targetSeconds: 6 }, '', async (turn) =>
+      turn.frames.length ? '{"text":"观察"}' : '   ',
+    ),
+    { code: 'MEDIA_INVALID' },
+  )
 })
 
 test('IC-013 拒绝带凭据、私网 IP 和非授权站点', async () => {

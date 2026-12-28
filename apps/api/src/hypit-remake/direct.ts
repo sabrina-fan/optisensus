@@ -81,15 +81,20 @@ function repeatNotes(repeats: readonly Repeat[]): Observation[] {
   }))
 }
 
-function batchBounds(frames: readonly Frame[], index: number, options: ObserveOptions): BatchBounds {
-  const from = options.ranges[0]?.startMs ?? 0
-  const to = options.ranges.at(-1)?.endMs ?? 0
-  const first = frames[index]
-  const next = frames[index + 90]
-  return {
-    startMs: index === 0 ? from : (first?.timestampMs ?? from),
-    endMs: next?.timestampMs ?? to,
+// MP-003 可以一次采样 90 帧，MP-005 的图文请求每单最多八张。
+const maxVisionImages = 8
+
+const maxVisionBytes = 8 * 1024 * 1024
+
+function visionGroup(frames: readonly Frame[], index: number) {
+  const group: Frame[] = []
+  let bytes = 0
+  for (const frame of frames.slice(index, index + maxVisionImages)) {
+    bytes += frame.jpeg.length
+    if (bytes > maxVisionBytes) break
+    group.push(frame)
   }
+  return group
 }
 
 function batchMessage(options: ObserveOptions, bounds: BatchBounds, first: Frame, last: Frame): string {
@@ -102,16 +107,15 @@ function batchMessage(options: ObserveOptions, bounds: BatchBounds, first: Frame
   })
 }
 
-function observeBatch(
-  frames: readonly Frame[],
-  index: number,
-  options: ObserveOptions,
-): ObserveBatch | undefined {
-  const group = frames.slice(index, index + 90)
+function observeBatch(frames: readonly Frame[], index: number, options: ObserveOptions): ObserveBatch {
+  const group = visionGroup(frames, index)
   const first = group[0]
   const last = group.at(-1)
-  if (!first || !last) return undefined
-  const bounds = batchBounds(frames, index, options)
+  if (!first || !last) fail('MEDIA_INVALID', '单张画面超过视觉模型的 8 MiB 上限')
+  const bounds = {
+    startMs: index === 0 ? (options.ranges[0]?.startMs ?? 0) : first.timestampMs,
+    endMs: frames[index + group.length]?.timestampMs ?? options.ranges.at(-1)?.endMs ?? 0,
+  }
   return {
     group,
     message: batchMessage(options, bounds, first, last),
@@ -138,9 +142,9 @@ async function observeGroup(batch: ObserveBatch, options: ObserveOptions, genera
 async function observe(frames: readonly Frame[], generate: Generate, options: ObserveOptions) {
   const notes: Observation[] = []
   const reviews: ReviewRange[] = []
-  for (let index = 0; index < frames.length; index += 90) {
+  for (let index = 0; index < frames.length;) {
     const batch = observeBatch(frames, index, options)
-    if (!batch) continue
+    index += batch.group.length
     const observed = await observeGroup(batch, options, generate)
     if (observed.note) notes.push(observed.note)
     reviews.push(...observed.reviews)
