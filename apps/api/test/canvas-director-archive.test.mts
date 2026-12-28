@@ -3,12 +3,18 @@ import { test } from 'node:test'
 import { crc32, deflateSync } from 'node:zlib'
 import { exportCanvasArchive } from '../src/canvas-archive-export.ts'
 import type {
+  CanvasDirectorProject,
   CanvasDocument,
   CanvasJsonObject,
   CanvasMediaSummary,
   CanvasProject,
 } from '../src/canvas/index.ts'
-import { captureDirectorFrame, createEmptyCanvasDocument } from '../src/canvas/index.ts'
+import {
+  CanvasError,
+  captureDirectorFrame,
+  createEmptyCanvasDocument,
+  parseCanvasDirectorProject,
+} from '../src/canvas/index.ts'
 import { parseImportArchive, sha256Hex } from '../src/imports/index.ts'
 import { exportArchive, importArchive } from './support/canvas-archive-http.mts'
 import { createCanvas, openCanvas, saveCanvasDocument } from './support/canvas-http-client.mts'
@@ -305,4 +311,19 @@ test('IC-005 默认模型保留来源和摘要，旧机位取景导出不改变�
   asset.sourceRef = '/' + model.path
   document.nodes[0]!.metadata.storageKey = model.storageKey
   assert.equal((await exportFresh(document)).ok, false)
+})
+
+test('IC-DIR/02 存档机位只绑本工程对象 ID，拒绝悬空、素材或其他机位', () => {
+  const project = withBuiltin().project as unknown as CanvasDirectorProject
+  const bind = (targetObjectId: unknown) => ({
+    ...project,
+    cameras: project.cameras.map((entry) => ({ ...entry, targetObjectId })),
+  })
+  assert.deepEqual(parseCanvasDirectorProject(bind('actor')), bind('actor'))
+  for (const invalid of [null, '', 1, 'missing', 'character', 'cam_1']) {
+    assert.throws(
+      () => parseCanvasDirectorProject(bind(invalid)),
+      (error: unknown) => error instanceof CanvasError && error.code === 'INVALID_CANVAS_DOCUMENT',
+    )
+  }
 })

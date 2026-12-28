@@ -59,6 +59,7 @@ type CanvasDirectorObject = {
 }
 
 type CanvasDirectorCamera = {
+  targetObjectId?: string
   id: string
   name: string
   fov: number
@@ -211,12 +212,21 @@ function fovValue(value: unknown): number {
 
 function parseCamera(value: unknown): CanvasDirectorCamera {
   const record = plainRecord(value, '导演台机位', failDocument)
-  assertKeys(record, ['id', 'name', 'fov', 'transform', 'aspectRatio'], [], '导演台机位', failDocument)
+  assertKeys(
+    record,
+    ['id', 'name', 'fov', 'transform', 'aspectRatio'],
+    ['targetObjectId'],
+    '导演台机位',
+    failDocument,
+  )
   return {
     id: identifierValue(record.id, '机位 ID', failDocument),
     name: nameValue(record.name, '机位名称', failDocument),
     fov: fovValue(record.fov),
     transform: parseCameraTransform(record.transform),
+    ...(record.targetObjectId === undefined
+      ? {}
+      : { targetObjectId: identifierValue(record.targetObjectId, '注视对象 ID', failDocument) }),
     aspectRatio: enumValue(record.aspectRatio, aspectRatios, '机位画幅'),
   }
 }
@@ -293,6 +303,10 @@ function validateReferences(
   }
   for (const object of project.objects) {
     if (!assets.has(object.assetId)) failDocument(`导演台对象引用了不存在的素材：${object.assetId}`)
+  }
+  for (const { targetObjectId } of project.cameras) {
+    if (targetObjectId !== undefined && !project.objects.some((object) => object.id === targetObjectId))
+      failDocument('机位注视对象不存在')
   }
   if (!project.cameras.some((camera) => camera.id === project.activeCameraId)) {
     failDocument(`当前机位不存在：${project.activeCameraId}`)

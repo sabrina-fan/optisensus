@@ -39,6 +39,7 @@ import {
 } from '../app/ic-005/director-lab/project.ts'
 import { parseDirectorProject, parseLabDocument } from '../app/ic-005/director-lab/validation.ts'
 
+import './support/ic-005-view-math.mts'
 const fixtureText = (name: string): Promise<string> =>
   readFile(new URL(`../public/ic-005/fixtures/${name}`, import.meta.url), 'utf8')
 

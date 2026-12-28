@@ -1,3 +1,4 @@
+import { syncCameraTargets } from './camera-target.ts'
 import type { DirectorProject, LabDocument } from './model.ts'
 import {
   ASPECT_RATIOS,
@@ -121,13 +122,14 @@ function validateObject(value: unknown, assetIds: ReadonlySet<string>, ids: Set<
   if (rec.color !== undefined) hexColor(rec.color, '对象颜色')
 }
 
-function validateObjects(value: unknown, assetIds: ReadonlySet<string>): void {
+function validateObjects(value: unknown, assetIds: ReadonlySet<string>): Set<string> {
   const items = list(value, '导演台对象列表', 128)
   const ids = new Set<string>()
   for (const item of items) validateObject(item, assetIds, ids)
+  return ids
 }
 
-function validateCamera(value: unknown, ids: Set<string>): void {
+function validateCamera(value: unknown, ids: Set<string>, objectIds: ReadonlySet<string>): void {
   const rec = asRecord(value, '导演台机位')
   const id = str(rec.id, '机位 ID')
   if (ids.has(id)) fail(`机位 ID 重复：${id}`)
@@ -137,13 +139,17 @@ function validateCamera(value: unknown, ids: Set<string>): void {
   if (fov < 10 || fov > 120) fail('机位视野必须在 10 到 120 度之间')
   validateTransform(rec.transform, false)
   oneOf(rec.aspectRatio, ASPECT_RATIOS, '机位画幅')
+  if (rec.targetObjectId !== undefined) {
+    const target = str(rec.targetObjectId, '机位注视对象 ID')
+    if (!objectIds.has(target)) fail('机位注视目标不存在')
+  }
 }
 
-function validateCameras(value: unknown): Set<string> {
+function validateCameras(value: unknown, objectIds: ReadonlySet<string>): Set<string> {
   const items = list(value, '导演台机位列表', 32)
   if (items.length === 0) fail('导演台至少需要一个机位')
   const ids = new Set<string>()
-  for (const item of items) validateCamera(item, ids)
+  for (const item of items) validateCamera(item, ids, objectIds)
   return ids
 }
 
@@ -177,8 +183,8 @@ export function parseDirectorProject(value: unknown): DirectorProject {
   int(rec.revision, '导演台修订号', 1)
   validateScene(rec.scene)
   const { assetIds } = validateAssets(rec.assets)
-  validateObjects(rec.objects, assetIds)
-  const cameraIds = validateCameras(rec.cameras)
+  const objectIds = validateObjects(rec.objects, assetIds)
+  const cameraIds = validateCameras(rec.cameras, objectIds)
   if (rec.selectedCameraIds !== undefined) {
     const ids = list(rec.selectedCameraIds, '已选机位', 32)
     if (new Set(ids).size !== ids.length || ids.some((id) => !cameraIds.has(str(id, '机位 ID'))))
@@ -186,7 +192,9 @@ export function parseDirectorProject(value: unknown): DirectorProject {
   }
   const activeCameraId = str(rec.activeCameraId, '当前机位 ID')
   if (!cameraIds.has(activeCameraId)) fail(`当前机位不存在：${activeCameraId}`)
-  return cloneJson(value) as DirectorProject
+  const project = cloneJson(value) as DirectorProject
+  syncCameraTargets(project)
+  return project
 }
 
 function validateSourceAssets(value: unknown, mediaKeys: ReadonlySet<string>): void {

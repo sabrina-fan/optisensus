@@ -1,6 +1,8 @@
 'use client'
 
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { beginGesture, gesturePatch, orbitPoint, wheelPatch, type CameraGesture } from './camera-controls.ts'
+import { cameraTarget } from './camera-target.ts'
 import { previewCanvasSize, runtimeMeshes } from './capture.ts'
 import { cameraCapturePlan, type CapturePlan } from './project.ts'
 import { renderDirectorPreview } from './renderer.ts'
@@ -70,16 +72,110 @@ function panoramaSuffix(project: DirectorLabController['project'], status: strin
     ? ['', 'pano-' + panorama.sourceSha256.slice(0, 8), panorama.yaw, panorama.radius, status].join(':')
     : ''
 }
-function ViewportFrame(props: {
+type ControllerRef = { current: DirectorLabController }
+type GestureRef = { current: CameraGesture | null }
+
+function stageCamera(controller: DirectorLabController) {
+  return controller.project.cameras.find((item) => item.id === controller.project.activeCameraId)
+}
+
+function startStageGesture(
+  event: PointerEvent,
+  canvas: HTMLCanvasElement,
+  latest: ControllerRef,
+  gesture: GestureRef,
+) {
+  if (event.button > 2) return
+  const current = latest.current
+  const camera = stageCamera(current)
+  if (!camera) return
+  const focus = cameraTarget(current.project, camera) ?? orbitPoint
+  gesture.current = {
+    ...beginGesture(camera, focus, event.button !== 0 || event.shiftKey),
+    startClientX: event.clientX,
+    startClientY: event.clientY,
+  }
+  canvas.setPointerCapture(event.pointerId)
+  if (current.viewMode !== 'camera') current.setViewMode('camera')
+  event.preventDefault()
+}
+
+function moveStageGesture(event: PointerEvent, latest: ControllerRef, gesture: GestureRef) {
+  const active = gesture.current
+  if (!active) return
+  latest.current.actions.updateCamera(
+    active.cameraId,
+    gesturePatch(active, event.clientX - active.startClientX, event.clientY - active.startClientY),
+  )
+}
+
+function endStageGesture(event: PointerEvent, canvas: HTMLCanvasElement, gesture: GestureRef) {
+  if (!gesture.current) return
+  gesture.current = null
+  if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+}
+
+function wheelStage(event: WheelEvent, latest: ControllerRef) {
+  if (!event.deltaY) return
+  event.preventDefault()
+  const current = latest.current
+  const camera = stageCamera(current)
+  if (!camera) return
+  if (current.viewMode !== 'camera') current.setViewMode('camera')
+  const focus = cameraTarget(current.project, camera) ?? orbitPoint
+  current.actions.updateCamera(camera.id, wheelPatch(beginGesture(camera, focus), event.deltaY))
+}
+
+function bindViewportControls(canvas: HTMLCanvasElement, latest: ControllerRef, gesture: GestureRef) {
+  const start = (event: PointerEvent) => startStageGesture(event, canvas, latest, gesture)
+  const move = (event: PointerEvent) => moveStageGesture(event, latest, gesture)
+  const end = (event: PointerEvent) => endStageGesture(event, canvas, gesture)
+  const wheel = (event: WheelEvent) => wheelStage(event, latest)
+  const menu = (event: Event) => event.preventDefault()
+  canvas.addEventListener('pointerdown', start)
+  canvas.addEventListener('pointermove', move)
+  canvas.addEventListener('pointerup', end)
+  canvas.addEventListener('pointercancel', end)
+  canvas.addEventListener('lostpointercapture', end)
+  canvas.addEventListener('wheel', wheel, { passive: false })
+  canvas.addEventListener('contextmenu', menu)
+  return () => {
+    canvas.removeEventListener('pointerdown', start)
+    canvas.removeEventListener('pointermove', move)
+    canvas.removeEventListener('pointerup', end)
+    canvas.removeEventListener('pointercancel', end)
+    canvas.removeEventListener('lostpointercapture', end)
+    canvas.removeEventListener('wheel', wheel)
+    canvas.removeEventListener('contextmenu', menu)
+  }
+}
+
+function useViewportControls(
+  canvasRef: React.RefObject<HTMLCanvasElement | null>,
+  controller: DirectorLabController,
+) {
+  const latest = useRef(controller)
+  const gesture = useRef<CameraGesture | null>(null)
+  latest.current = controller
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    return bindViewportControls(canvas, latest, gesture)
+  }, [canvasRef])
+}
+
+type FrameProps = {
   controller: DirectorLabController
   width: number
   height: number
   plan: CapturePlan | null
   overview: boolean
-}) {
+}
+function ViewportFrame(props: FrameProps) {
   const { controller, width, height, plan, overview } = props
   const { project, runtime, setRenderError } = controller
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  useViewportControls(canvasRef, controller)
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -115,6 +211,7 @@ function ViewportFrame(props: {
         width={width}
         height={height}
         aria-label={overview ? '导演台视角预览' : '当前机位取景预览'}
+        title={overview ? '拖动可切到当前机位取景' : '拖动旋转 · Shift 或右键拖动平移 · 滚轮缩放'}
       />
       <span className={styles.frameTag} data-testid="director-stage-badge">
         {overview ? '导演台视角' : '机位取景'}

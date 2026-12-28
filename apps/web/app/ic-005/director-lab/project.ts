@@ -1,3 +1,4 @@
+import { syncCameraTargets } from './camera-target.ts'
 import { UE_ACTOR, type FixtureModel } from './fixtures.ts'
 import type {
   AspectRatioValue,
@@ -11,6 +12,7 @@ import type {
 import { ASPECT_PRESETS, ASPECT_RATIOS, DIRECTOR_SCHEMA, OBJECT_PALETTE, cloneJson } from './model.ts'
 
 export type CameraPatch = {
+  targetObjectId?: string | null
   position?: Vec3
   rotation?: Vec3
   fov?: number
@@ -93,6 +95,7 @@ export function mutateProject(
 ): DirectorProject {
   const draft = cloneJson(previous)
   update(draft)
+  syncCameraTargets(draft, previous)
   if (draft.objects.length > 128 || draft.assets.length > 128) throw new Error('场景素材或对象超过 128 个')
   return commitProject(previous, draft)
 }
@@ -344,6 +347,8 @@ export function updateCamera(
   return mutateProject(previous, (draft) => {
     const camera = draft.cameras.find((item) => item.id === cameraId)
     if (!camera) return
+    if (patch.targetObjectId === null) delete camera.targetObjectId
+    else if (patch.targetObjectId !== undefined) camera.targetObjectId = patch.targetObjectId
     if (patch.position !== undefined) camera.transform.position = [...patch.position]
     if (patch.rotation !== undefined) camera.transform.rotation = [...patch.rotation]
     if (patch.fov !== undefined) camera.fov = patch.fov
