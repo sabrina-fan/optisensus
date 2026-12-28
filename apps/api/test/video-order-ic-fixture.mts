@@ -66,7 +66,7 @@ export async function submitIcVideo(f: GenerationFixture, body: Record<string, u
   const modelId = body.profileKey === 'video-ic' ? 'vendor-l-video-ic-v1' : 'vendor-l-seedance-v1'
   const request = { ...body, expectedModel: { modelId, configVersion: 1 } }
   const key = String(body.idempotencyKey)
-  cost.profileKey = String(body.profileKey)
+  f.harness.simulator.setModelCost({ ...cost, profileKey: String(body.profileKey) })
   let confirmation = confirmations.get(key)
   if (!confirmation) {
     const quote = await f.harness.request(projectModelsPath(f.sc, f.projectA.id, '/generate/video/quote'), {
