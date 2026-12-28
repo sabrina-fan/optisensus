@@ -53,8 +53,7 @@ export function NarrationTailFrameSection({
   onUploadFirstSegment,
   onExtractTailFrame,
 }: TailFrameSectionProps) {
-  const source = tailFrame.source
-  const cache = tailFrame.cache
+  const { source, cache } = tailFrame
   return (
     <div className={styles.promptSubCard} data-testid="narration-tail-frame-section">
       <div className={styles.subHead}>
@@ -74,6 +73,9 @@ export function NarrationTailFrameSection({
           {tailFrame.invalidation_reason}
         </p>
       ) : null}
+      <p className={styles.metaText}>
+        已在“复核片段”导入或更换首段？在第 1 段选择“绑定当前首段并提取尾帧”，无需重新上传。
+      </p>
       <div className={styles.actions}>
         <label className={styles.ghostButton}>
           上传/更换首段视频

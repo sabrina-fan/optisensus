@@ -309,3 +309,16 @@ test('JM-CNY 旧重做预览不推断币种，拒绝双字段金额冲突', () =
   const mismatch = { ...legacy, additional_estimated_amount_cny: { currency: 'CNY', amount: '1.000000' } }
   assert.equal(parsePreviewWith({ cost: mismatch }), undefined)
 })
+
+test('JM-012 尾帧换版提示指向复核片段，其他参考错误保留原提示', () => {
+  const code = 'JM_GENERATION_REFERENCE_INVALID'
+  const other = { code, message: '人物参考已过期' }
+  const preview = parsePreviewWith({
+    eligible: false,
+    blockers: [{ code, message: '尾帧缓存与当前首段版本不一致。请使用原上传编号' }, other],
+  })
+  assert.ok(preview)
+  assert.match(preview.blockers[0]!.message, /复核片段.*绑定当前首段并提取尾帧/)
+  assert.doesNotMatch(preview.blockers[0]!.message, /上传编号/)
+  assert.deepEqual(preview.blockers[1], other)
+})

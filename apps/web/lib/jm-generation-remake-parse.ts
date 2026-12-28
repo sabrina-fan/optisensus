@@ -54,12 +54,19 @@ function nullableSignedInt(value: unknown): number | null | undefined {
   return isSignedInt(value) ? value : undefined
 }
 
+export function tailBindingHint(code: unknown, message: string) {
+  if (code === 'JM_GENERATION_REFERENCE_INVALID' && message.startsWith('尾帧缓存与当前首段版本不一致')) {
+    return '尾帧与当前首段版本不一致。请打开“复核片段”，在第 1 段选择“绑定当前首段并提取尾帧”。'
+  }
+  return message
+}
+
 function parseRemakeBlocker(value: unknown): JmRemakeBlocker | undefined {
   const record = asRecord(value)
   if (!record) return undefined
   const valid = [isNonEmptyText(record.code, 128), isText(record.message, 1000)].every(Boolean)
   if (!valid) return undefined
-  return { code: record.code as string, message: record.message as string }
+  return { code: record.code as string, message: tailBindingHint(record.code, record.message as string) }
 }
 
 function parseRemakeBlockers(value: unknown): JmRemakeBlocker[] | undefined {

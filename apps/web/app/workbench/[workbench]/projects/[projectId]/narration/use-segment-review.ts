@@ -1,3 +1,4 @@
+import { useCurrentTail } from './use-current-tail.ts'
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { fetchModelCapabilities, modelSettingsBase } from '../../../../../../lib/model-settings-client.ts'
 import { fetchSegmentReviews, reviewErrorInfo } from '../../../../../../lib/jm-review-client.ts'
@@ -31,6 +32,7 @@ export type SegmentReviewState = {
   models: SegmentReviewModels
   preview: SegmentPreview | null
   confirmFor: SegmentConfirmation | null
+  bindTail: (() => Promise<void>) | null
   openConfirm: (index: number) => void
   cancelConfirm: () => void
   review: (index: number) => void
@@ -191,7 +193,9 @@ export function useSegmentReview(options: HookOptions): SegmentReviewState {
   const controller = useSegmentReviewController(options, taskId, dataState, models)
   const runtime = controller.runtime
   const submitting = useRef(false)
+  const bindTail = useCurrentTail(runtime, options.currentTask)
   return {
+    bindTail: dataState.error ? null : bindTail,
     data: dataState.data,
     loading: dataState.loading,
     error: dataState.error,
