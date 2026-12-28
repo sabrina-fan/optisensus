@@ -87,14 +87,24 @@ function DraftWorkspaceColumns({
           assets={store.assets}
           canWrite={canWrite}
           busyKey={store.busyKey}
-          onCreate={(input) => actions.create(input)}
+          onCreate={async (input) => {
+            if (!store.loading) return actions.create(input)
+            store.setNotice({ tone: 'info', text: '本次未保存，草稿与素材尚未读完。请在加载完成后重试。' })
+            return false
+          }}
         />
-        <DraftList
-          drafts={store.drafts}
-          selectedId={selected?.draftId}
-          busyKey={store.busyKey}
-          onOpen={(draftId) => actions.open(draftId)}
-        />
+        {store.loading && store.drafts.length === 0 ? (
+          <p className="gallery-empty" data-testid="draft-loading" role="status">
+            正在读取草稿与项目素材…
+          </p>
+        ) : (
+          <DraftList
+            drafts={store.drafts}
+            selectedId={selected?.draftId}
+            busyKey={store.busyKey}
+            onOpen={(draftId) => actions.open(draftId)}
+          />
+        )}
       </div>
       <div className="gallery-column">
         {selected ? (
@@ -123,7 +133,6 @@ function DraftWorkspace({ detail, projectId }: { detail: WorkbenchDetail; projec
   const actions = createDraftActions(store, base, assetsPath)
   const project = detail.projects.find((entry) => entry.id === projectId)
   const canWrite = project?.canWrite ?? false
-  const initialLoading = store.loading && store.drafts.length === 0 && !store.selected
   return (
     <>
       <DraftNoticeBar notice={store.notice} />
@@ -144,13 +153,7 @@ function DraftWorkspace({ detail, projectId }: { detail: WorkbenchDetail; projec
         </button>
         <span className="gallery-hint">刷新会回读草稿列表、授权过期状态与当前版本引用。</span>
       </div>
-      {initialLoading ? (
-        <p className="gallery-empty" data-testid="draft-loading">
-          正在读取草稿与项目素材…
-        </p>
-      ) : (
-        <DraftWorkspaceColumns store={store} actions={actions} canWrite={canWrite} />
-      )}
+      <DraftWorkspaceColumns store={store} actions={actions} canWrite={canWrite} />
     </>
   )
 }
@@ -188,7 +191,17 @@ export function DraftPanel({ detail }: { detail: WorkbenchDetail }) {
       ) : (
         <>
           <DraftProjectSelect detail={detail} projectId={projectId} onProjectChange={setProjectId} />
-          <DraftWorkspace key={projectId} detail={detail} projectId={projectId} />
+          <DraftWorkspace
+            key={JSON.stringify([
+              detail.workspace.id,
+              detail.workbench,
+              detail.entitlementId,
+              detail.role,
+              projectId,
+            ])}
+            detail={detail}
+            projectId={projectId}
+          />
         </>
       )}
     </section>
