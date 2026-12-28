@@ -1,4 +1,5 @@
-import { AccessError, accessFail } from './access-policy.js'
+import { accessFail } from './access-policy.js'
+import { ModelConfigRejected } from './model-config-rejected.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
 import { MP005_PATHS, platformTraceId } from './mp-005-contract.js'
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
@@ -99,13 +100,6 @@ export function responseInvalid(): never {
 
 function matchRule(status: number, code: string): FailureRule | undefined {
   return FAILURE_RULES.find((item) => item[0] === status && item[1] === code)
-}
-
-// 对外与配置暂不可用共用脱敏响应，内部只标记受理前明确拒绝的提交。
-export class ModelConfigRejected extends AccessError {
-  constructor() {
-    super('MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用', 503, 'model_config_rejected')
-  }
 }
 
 function isModelSubmission(route?: GatewayRoute): boolean {

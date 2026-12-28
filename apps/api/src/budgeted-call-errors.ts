@@ -1,5 +1,5 @@
 import { AccessError, accessFail } from './access-policy.js'
-import { ModelConfigRejected } from './model-gateway-http.js'
+import { ModelConfigRejected } from './model-config-rejected.js'
 import { TaskError } from './task-policy.js'
 import type { UnifiedUsageState } from './unified-usage.js'
 

@@ -16,7 +16,7 @@ import {
 } from './book-studio-gateway-text.js'
 import { normalizedContentType } from './book-gateway-support.js'
 import { BookError } from './books/errors.js'
-import { ModelConfigRejected } from './model-gateway-http.js'
+import { ModelConfigRejected } from './model-config-rejected.js'
 import { ModelSelectionService } from './model-selection.service.js'
 import { IdentityService } from './identity.service.js'
 import { platformTraceId } from './mp-005-contract.js'
