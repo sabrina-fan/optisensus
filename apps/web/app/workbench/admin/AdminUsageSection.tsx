@@ -1,4 +1,5 @@
 'use client'
+import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
 
 import { fetchAdminUsageSummary } from '../../../lib/admin-console-client.ts'
 import type {
@@ -25,8 +26,11 @@ function UsageAccounts({ accounts }: { accounts: readonly UsageAccount[] }) {
     <ul className={styles.list} data-testid="admin-usage-accounts">
       {accounts.map((account) => (
         <li key={account.id} data-testid="admin-usage-account-row" data-unit={account.unit}>
-          <strong>{account.unit}</strong> 上限 {account.limitAmount} · 预占 {account.reservedAmount} · 结算{' '}
-          {account.settledAmount} · 可用 {account.availableAmount}
+          <strong>{usageUnit(account.unit)}</strong> 上限 {usageText(account.unit, account.limitAmount)} ·
+          预占 {usageText(account.unit, account.reservedAmount)} · 结算{' '}
+          {usageText(account.unit, account.settledAmount)} · 冲正{' '}
+          {usageText(account.unit, account.reversedAmount)} · 可用{' '}
+          {usageText(account.unit, account.availableAmount)}
         </li>
       ))}
     </ul>
@@ -50,8 +54,11 @@ function UsageReservations({ reservations }: { reservations: readonly UsageReser
           data-unit={reservation.unit}
           data-status={reservation.status}
         >
-          <strong>{reservation.unit}</strong> 状态 {reservation.status} · 预估 {reservation.estimatedAmount} ·
-          结算 {reservation.settledAmount} · 实测 {reservation.measuredQuantity ?? '—'}
+          <strong>{usageUnit(reservation.unit)}</strong> 状态 {reservation.status} · 预估{' '}
+          {usageText(reservation.unit, reservation.estimatedAmount)} · 结算{' '}
+          {usageText(reservation.unit, reservation.settledAmount)} · 冲正{' '}
+          {usageText(reservation.unit, reservation.reversedAmount)} · 实测{' '}
+          {usageText(reservation.unit, reservation.measuredQuantity)}
         </li>
       ))}
     </ul>
@@ -87,11 +94,11 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
               data-unit={entry.unit}
               data-kind={entry.kind}
             >
-              <td>{entry.unit}</td>
+              <td>{usageUnit(entry.unit)}</td>
               <td>{entry.kind}</td>
-              <td>{entry.reservedDelta}</td>
-              <td>{entry.settledDelta}</td>
-              <td>{entry.reversedDelta}</td>
+              <td>{usageText(entry.unit, entry.reservedDelta)}</td>
+              <td>{usageText(entry.unit, entry.settledDelta)}</td>
+              <td>{usageText(entry.unit, entry.reversedDelta)}</td>
               <td>{entry.reason ?? '—'}</td>
             </tr>
           ))}
@@ -104,7 +111,7 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
 function UsageBody({ summary }: { summary: UsageSummary }) {
   return (
     <>
-      <BudgetUnitTotals accounts={summary.accounts} testPrefix="admin-usage" />
+      <BudgetUnitTotals showCny accounts={summary.accounts} testPrefix="admin-usage" />
       <p className={styles.metaText} data-testid="admin-usage-counts">
         预算账户 {summary.counts.accounts} · 预占 {summary.counts.reservations} · 账本{' '}
         {summary.counts.ledgerEntries}

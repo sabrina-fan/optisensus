@@ -1,3 +1,4 @@
+import { reservationAmounts } from './usage-amount.ts'
 import { parseMapping, parseTime } from './frame-studio-api-primitives.ts'
 import { asRecord } from './identity-client.ts'
 import type {
@@ -21,11 +22,6 @@ export function asNumber(value: unknown): number | undefined {
 export function asNullableString(value: unknown): string | null | undefined {
   if (value === null) return null
   return asString(value)
-}
-
-function asNullableNumber(value: unknown): number | null | undefined {
-  if (value === null) return null
-  return asNumber(value)
 }
 
 export function asBoolean(value: unknown): boolean | undefined {
@@ -121,15 +117,14 @@ export function parseError(value: unknown): FrameJobErrorInfo | undefined {
 export function parseReservation(value: unknown): FrameJobReservation | undefined {
   const row = asRecord(value)
   if (!row) return undefined
+  const amounts = reservationAmounts(row)
+  if (!amounts) return undefined
   const parsed = {
     reservationId: asString(row.reservationId),
     model: asString(row.model),
     unit: asString(row.unit),
     status: asString(row.status),
-    estimatedAmount: asNumber(row.estimatedAmount),
-    measuredQuantity: asNullableNumber(row.measuredQuantity),
-    settledAmount: asNumber(row.settledAmount),
-    reversedAmount: asNumber(row.reversedAmount),
+    ...amounts,
     releaseReason: asNullableString(row.releaseReason),
     executionId: asNullableString(row.executionId),
     usageId: asNullableString(row.usageId),

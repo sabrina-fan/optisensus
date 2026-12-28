@@ -1,3 +1,4 @@
+import { modelRequest } from './model-money.ts'
 import { asRecord } from './identity-client.ts'
 import { parseImageError } from './image-creation-parse.ts'
 import type { ImageCreationError } from './image-creation-types.ts'
@@ -25,13 +26,16 @@ export async function requestImageJson(
   if (!headers.has('Accept')) headers.set('Accept', 'application/json')
   let response: Response
   try {
-    response = await fetch(path, {
-      credentials: 'same-origin',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(30_000),
-      ...init,
-      headers,
-    })
+    response = await fetch(
+      path,
+      modelRequest(path, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(30_000),
+        ...init,
+        headers,
+      }),
+    )
   } catch {
     return {
       ok: false,

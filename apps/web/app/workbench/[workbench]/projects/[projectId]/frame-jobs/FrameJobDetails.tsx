@@ -1,4 +1,5 @@
 'use client'
+import { usageText, usageUnit } from '../../../../../../lib/usage-amount.ts'
 
 import type { ReactNode } from 'react'
 import { mappingEndMs, mappingStartMs } from '../../../../../../lib/frame-jobs-model.ts'
@@ -266,7 +267,7 @@ function ReservationTable({ job }: { job: FrameJobView }) {
             <th>预估</th>
             <th>实测</th>
             <th>结算</th>
-            <th>释放/原因</th>
+            <th>冲正/释放原因</th>
           </tr>
         </thead>
         <tbody>
@@ -277,14 +278,14 @@ function ReservationTable({ job }: { job: FrameJobView }) {
               data-unit={entry.unit}
               data-status={entry.status}
             >
-              <td>{entry.unit}</td>
+              <td>{usageUnit(entry.unit)}</td>
               <td>{entry.model}</td>
               <td>{reservationStatusLabel(entry.status)}</td>
-              <td>{entry.estimatedAmount}</td>
-              <td>{entry.measuredQuantity ?? '未测得'}</td>
-              <td>{entry.settledAmount}</td>
+              <td>{usageText(entry.unit, entry.estimatedAmount)}</td>
+              <td>{usageText(entry.unit, entry.measuredQuantity)}</td>
+              <td>{usageText(entry.unit, entry.settledAmount)}</td>
               <td>
-                {entry.reversedAmount}
+                {usageText(entry.unit, entry.reversedAmount)}
                 {entry.releaseReason ? ` · ${entry.releaseReason}` : ''}
               </td>
             </tr>

@@ -1,6 +1,6 @@
 'use client'
 
-import { formatMicros } from '../../../../../../lib/video-generation-model.ts'
+import { ModelFee } from '../../../../../../lib/model-fee.tsx'
 import { recoverableVideoTasks } from '../../../../../../lib/video-generation-tasks.ts'
 import {
   VIDEO_REFERENCE_ROLE_LABELS,
@@ -75,11 +75,10 @@ function TaskInvocationDetails({ task }: { task: VideoTaskRecord }) {
         {invocation.configVersion}
       </p>
       {usage ? (
-        <p className={styles.taskDetail} data-testid="video-task-usage">
+        <div className={styles.taskDetail} data-testid="video-task-usage">
           用量：输入 {usage.inputTokens ?? '—'} / 输出 {usage.outputTokens ?? '—'} / 合计{' '}
-          {usage.totalTokens ?? '—'} tokens · 模型费用{' '}
-          {usage.providerFeeMicros === undefined ? '未回传' : formatMicros(usage.providerFeeMicros)}
-        </p>
+          {usage.totalTokens ?? '—'} tokens · 模型费用 <ModelFee usage={usage} legacyUnit="微元" />
+        </div>
       ) : (
         <p className={styles.taskDetail} data-testid="video-task-usage">
           用量：等待完成后结算

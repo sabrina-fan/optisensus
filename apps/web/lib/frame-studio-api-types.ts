@@ -1,3 +1,4 @@
+import type { UsageAmount } from './usage-amount.ts'
 import type { PartGrant } from './upload-grant.ts'
 import type { FrameMapping, FrameMediaTime, StudioProbeTiming } from './frame-studio-rational.ts'
 
@@ -142,10 +143,11 @@ export type StudioJobReservation = {
   readonly model: string
   readonly unit: string
   readonly status: string
-  readonly estimatedAmount: number
-  readonly measuredQuantity: number | null
-  readonly settledAmount: number
-  readonly releasedAmount: number
+  readonly estimatedAmount: UsageAmount
+  readonly measuredQuantity: UsageAmount
+  readonly settledAmount: UsageAmount
+  readonly reversedAmount: UsageAmount
+  readonly releasedAmount?: UsageAmount
   readonly releaseReason: string | null
 }
 

@@ -1,3 +1,4 @@
+import { usageAmount, reservationAmounts } from './usage-amount.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import type {
   AssetDetail,
@@ -185,39 +186,63 @@ function parseTotals(value: unknown): UsageTotals | undefined {
   }
 }
 
+function accountAmounts(item: JsonRecord) {
+  const limitAmount = usageAmount(item, 'limitAmount')
+  const reservedAmount = usageAmount(item, 'reservedAmount')
+  const settledAmount = usageAmount(item, 'settledAmount')
+  const reversedAmount = usageAmount(item, 'reversedAmount')
+  const availableAmount = usageAmount(item, 'availableAmount')
+  if (
+    limitAmount === undefined ||
+    reservedAmount === undefined ||
+    settledAmount === undefined ||
+    reversedAmount === undefined ||
+    availableAmount === undefined
+  )
+    return undefined
+  return { limitAmount, reservedAmount, settledAmount, reversedAmount, availableAmount }
+}
+
 function parseUsageAccount(value: unknown): UsageAccount | undefined {
   const item = asRecord(value)
   if (!item || !isText(item.id) || !isText(item.unit)) return undefined
-  const totals = parseTotals(item)
-  return totals ? { id: item.id, unit: item.unit, ...totals } : undefined
-}
-
-function parseMeasured(value: unknown): number | null | undefined {
-  if (value === null) return null
-  return isSafeInt(value) ? value : undefined
+  const details = accountAmounts(item)
+  if (!details) return undefined
+  return {
+    id: item.id,
+    unit: item.unit,
+    ...(item.limitAmountCny !== undefined && TOTAL_KEYS.every((key) => isSafeInt(item[key]))
+      ? { legacyAmounts: true as const }
+      : {}),
+    ...details,
+  }
 }
 
 function parseUsageReservation(value: unknown): UsageReservation | undefined {
   const item = asRecord(value)
   if (!item || !isText(item.id) || !isText(item.unit) || !isText(item.status)) return undefined
-  const amounts = parseAmounts(item, ['estimatedAmount', 'settledAmount', 'reversedAmount'])
+  const amounts = reservationAmounts(item)
   if (!amounts) return undefined
-  const measuredQuantity = parseMeasured(item.measuredQuantity)
   const executionId = parseNullableText(item.executionId)
   const usageId = parseNullableText(item.usageId)
-  if (measuredQuantity === undefined) return undefined
   if (executionId === undefined || usageId === undefined) return undefined
   return {
     id: item.id,
     unit: item.unit,
     status: item.status,
-    estimatedAmount: amounts[0] as number,
-    settledAmount: amounts[1] as number,
-    reversedAmount: amounts[2] as number,
-    measuredQuantity,
+    ...amounts,
     executionId,
     usageId,
   }
+}
+
+function ledgerChanges(item: JsonRecord) {
+  const reservedDelta = usageAmount(item, 'reservedDelta')
+  const settledDelta = usageAmount(item, 'settledDelta')
+  const reversedDelta = usageAmount(item, 'reversedDelta')
+  if (reservedDelta === undefined || settledDelta === undefined || reversedDelta === undefined)
+    return undefined
+  return { reservedDelta, settledDelta, reversedDelta }
 }
 
 function parseLedgerEntry(value: unknown): UsageLedgerEntry | undefined {
@@ -225,10 +250,10 @@ function parseLedgerEntry(value: unknown): UsageLedgerEntry | undefined {
   if (!item || !isText(item.id) || !isText(item.unit) || !isText(item.kind) || !isText(item.taskId)) {
     return undefined
   }
-  const amounts = parseAmounts(item, ['reservedDelta', 'settledDelta', 'reversedDelta'])
+  const changes = ledgerChanges(item)
+  if (!changes) return undefined
   const reservationId = parseNullableText(item.reservationId)
   const reason = parseNullableText(item.reason)
-  if (!amounts) return undefined
   if (reservationId === undefined || reason === undefined) return undefined
   return {
     id: item.id,
@@ -237,9 +262,7 @@ function parseLedgerEntry(value: unknown): UsageLedgerEntry | undefined {
     taskId: item.taskId,
     reservationId,
     reason,
-    reservedDelta: amounts[0] as number,
-    settledDelta: amounts[1] as number,
-    reversedDelta: amounts[2] as number,
+    ...changes,
   }
 }
 

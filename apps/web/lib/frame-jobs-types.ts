@@ -1,3 +1,4 @@
+import type { UsageAmount } from './usage-amount.ts'
 export const FRAME_MAX_ATTACHMENTS = 3
 
 export type FrameMediaTime = {
@@ -50,10 +51,10 @@ export type FrameJobReservation = {
   model: string
   unit: string
   status: string
-  estimatedAmount: number
-  measuredQuantity: number | null
-  settledAmount: number
-  reversedAmount: number
+  estimatedAmount: UsageAmount
+  measuredQuantity: UsageAmount
+  settledAmount: UsageAmount
+  reversedAmount: UsageAmount
   releaseReason: string | null
   executionId: string | null
   usageId: string | null

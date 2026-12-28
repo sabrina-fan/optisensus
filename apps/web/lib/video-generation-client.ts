@@ -1,3 +1,4 @@
+import { modelRequest } from './model-money.ts'
 import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import {
   parseCapabilitiesEnvelope,
@@ -70,7 +71,7 @@ async function send(
 ): Promise<RequestOutcome> {
   let response: Response
   try {
-    response = await fetch(path, requestInit(method, body, timeoutMs))
+    response = await fetch(path, modelRequest(path, requestInit(method, body, timeoutMs)))
   } catch {
     throw new VideoGenerationClientError('VIDEO_SERVICE_UNAVAILABLE', '业务服务暂不可用，请稍后重试', 0)
   }

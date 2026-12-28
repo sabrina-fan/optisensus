@@ -1,3 +1,4 @@
+import { parseModelUsage } from './model-usage.ts'
 import type { JsonRecord } from './identity-client.ts'
 import {
   MODEL_SENSITIVE_KEY,
@@ -9,7 +10,6 @@ import {
   type ModelParameterField,
   type ModelParameterType,
   type ModelRateLimit,
-  type ModelUsage,
 } from './model-settings-types.ts'
 
 const PARAMETER_TYPES: readonly ModelParameterType[] = ['string', 'number', 'integer', 'boolean', 'enum']
@@ -251,28 +251,6 @@ export function parseModelCapability(value: unknown): ModelCapability | undefine
   }
 }
 
-const USAGE_KEYS = ['inputTokens', 'outputTokens', 'totalTokens', 'audioMs', 'providerFeeMicros'] as const
-
-type UsageKey = (typeof USAGE_KEYS)[number]
-
-function isUsageKey(value: string): value is UsageKey {
-  return (USAGE_KEYS as readonly string[]).includes(value)
-}
-
-function parseUsage(value: unknown): ModelUsage | null | undefined {
-  if (value === null) return null
-  if (!isRecord(value)) return undefined
-  if (Object.keys(value).some((key) => !isUsageKey(key))) return undefined
-  const usage: ModelUsage = {}
-  for (const key of USAGE_KEYS) {
-    if (!Object.hasOwn(value, key)) continue
-    const parsed = value[key]
-    if (!isSafeInt(parsed, 0)) return undefined
-    usage[key] = parsed
-  }
-  return usage
-}
-
 function parseInvocationError(value: unknown): ModelInvocation['error'] | undefined {
   if (value === null) return null
   if (!isRecord(value)) return undefined
@@ -338,7 +316,7 @@ function parseInvocationTail(
   | undefined {
   const providerRequestId = parseNullableString(value.providerRequestId, 128)
   const parameters = safeRecord(value.parameters)
-  const usage = parseUsage(value.usage)
+  const usage = parseModelUsage(value.usage)
   const error = parseInvocationError(value.error)
   const createdAt = parseString(value.createdAt, 64)
   const updatedAt = parseString(value.updatedAt, 64)
