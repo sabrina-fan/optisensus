@@ -48,6 +48,7 @@ function selectionContext(title: string, pages: BookPageRecord[], references: st
 
 export function aiIdeaRequest(input: {
   profileKey: string
+  parameters: Record<string, unknown>
   idempotencyKey: string
   references: IdeaReferences
   bookTitle: string
@@ -71,7 +72,7 @@ export function aiIdeaRequest(input: {
     request: {
       profileKey: input.profileKey,
       idempotencyKey: input.idempotencyKey,
-      parameters: {},
+      parameters: input.parameters,
       input: {
         messages: [
           { role: 'system', content: researchRun ? IDEAS_SYSTEM + RESEARCH_INSTRUCTION : IDEAS_SYSTEM },

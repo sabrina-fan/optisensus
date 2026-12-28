@@ -112,6 +112,7 @@ test('CY-011 只用本书已保存调研轮次出稿，失败重放、引用与�
     await failures(page, ctx)
     await selectDraft(page, ctx)
     await anotherBook(page, ctx)
+    await configuredIdeas(page, ctx)
     await readOnly(page, ctx)
     expect(blocked).toEqual([])
   } finally {
@@ -124,12 +125,16 @@ test('CY-011 只用本书已保存调研轮次出稿，失败重放、引用与�
 })
 
 type Context = Awaited<ReturnType<typeof prepare>>
-async function generate(page: Page, status: number) {
+async function submitIdeas(page: Page) {
   const result = page.waitForResponse(
     (res) => res.url().endsWith('/ideas') && res.request().method() === 'POST',
   )
   await page.getByTestId('book-studio-generate-ideas').click()
-  const response = await result
+  return result
+}
+
+async function generate(page: Page, status: number) {
+  const response = await submitIdeas(page)
   expect(response.status(), await response.text()).toBe(status)
   const data = response.request().postDataJSON() as { idempotencyKey: string }
   expect(data).toMatchObject({ mode: 'ai', researchRun: run, profileKey })
@@ -161,13 +166,7 @@ async function failures(page: Page, ctx: Context) {
 async function selectDraft(page: Page, ctx: Context) {
   const { sim, ns } = ctx
   const first = sim.invocation(ns, sim.operations[0]!.invocationId)!
-  const ideas = [1, 2, 3].map((n) => ({
-    title: '合成选题' + n,
-    category: 'pages',
-    script: '每天晨读一页并整理要点。'.repeat(10),
-    pageRefs: [4],
-    referenceIds: [referenceId],
-  }))
+  const ideas = syntheticIdeas()
   ctx.reply(JSON.stringify({ ideas }))
   await page.getByRole('button', { name: '放弃重试' }).click()
   await lostReply(page, ctx, first.idempotencyKey)
@@ -257,4 +256,47 @@ async function anotherBook(page: Page, ctx: Context) {
   expect(ctx.sim.operations).toHaveLength(2)
   await select.selectOption(ctx.id)
   await expect(page.getByTestId('book-studio-idea')).toHaveCount(3)
+}
+
+function syntheticIdeas() {
+  return [1, 2, 3].map((n) => ({
+    title: '合成选题' + n,
+    category: 'pages',
+    script: '每天晨读一页并整理要点。'.repeat(10),
+    pageRefs: [4],
+    referenceIds: [referenceId],
+  }))
+}
+
+async function configuredIdeas(page: Page, ctx: Context) {
+  const { sim, ns, workspaceId } = ctx
+  const key = 'ideas-selected'
+  seedLProfile(sim, ns, {
+    profileKey: key,
+    modelId,
+    purpose: 'book.ideas',
+    parameters: { reasoning_effort: { type: 'enum', enum: ['low', 'xhigh'] } },
+  })
+  sim.publish(ns, key, {})
+  const base = '/api/workbench/workspaces/' + workspaceId + '/workbenches/cy'
+  const endpoint = new URL(base + '/models/selections/book.ideas', ctx.url)
+  const defaultParameters = { reasoning_effort: 'xhigh' }
+  const saved = await page.request.put(endpoint.href, { data: { profileKey: key, defaultParameters } })
+  expect(saved.status(), await saved.text()).toBe(200)
+  await page.getByTestId('book-studio-ideas-mode').selectOption('ai')
+  await page.getByLabel('选题参考范围').selectOption(run)
+  ctx.reply(JSON.stringify({ ideas: syntheticIdeas() }))
+  const response = await submitIdeas(page)
+  expect(response.status(), await response.text()).toBe(200)
+  expect(response.request().postDataJSON()).not.toHaveProperty('profileKey')
+  const submission = sim.requests.findLast(
+    (req) => req.method === 'POST' && req.path.endsWith('/invocations'),
+  )
+  expect(submission?.body).toMatchObject({ profileKey: key, parameters: defaultParameters })
+  expect(JSON.stringify(submission?.body)).toContain('晨读节奏')
+  expect(JSON.stringify(submission?.body)).not.toMatch(/晚间翻页|手动记录/u)
+  await expect(page.getByTestId('book-studio-idea')).toHaveCount(6)
+  await page
+    .getByTestId('book-studio-ideas-panel')
+    .screenshot({ path: test.info().outputPath('selection.png') })
 }

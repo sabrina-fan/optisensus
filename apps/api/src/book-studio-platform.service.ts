@@ -55,6 +55,7 @@ function platformFailure(): never {
 }
 
 const ideaFailures = [
+  [409, 'LEDGER_IDEMPOTENCY_CONFLICT', '选题请求与原单不一致，请核对模型设置和参考范围。'],
   [403, 'MODEL_PROFILE_DISABLED', '模型已停用'],
   [403, 'MODEL_AUTHORIZATION_REVOKED', '模型授权已撤销'],
   [403, 'MODEL_AUTHORIZATION_EXPIRED', '模型授权已过期'],

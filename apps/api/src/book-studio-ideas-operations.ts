@@ -35,8 +35,11 @@ export async function generateIdeasOperation(
       if (evidence.length === 0) {
         throw new BookError('BOOK_NO_IDEAS', '没有提取到足够正文，请先补充可提取文字的PDF。')
       }
+      const selection = await runtime.selections.selectedFor(scope, 'book.ideas')
+      const profileKey = parsed.profileKey ?? selection?.profileKey ?? 'book-ideas-default'
       const ai = aiIdeaRequest({
-        profileKey: parsed.profileKey ?? 'book-ideas-default',
+        profileKey,
+        parameters: selection?.profileKey === profileKey ? selection.defaultParameters : {},
         idempotencyKey: parsed.idempotencyKey ?? `book-ideas-${bookId}-${randomHexId()}`,
         bookTitle: loaded.detail.book.title,
         pages: evidence,

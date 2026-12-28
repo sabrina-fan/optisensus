@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { generateStudioIdeas } from '../../../../../../lib/book-studio-client.ts'
 import { asRecord, readJsonRecord } from '../../../../../../lib/identity-client.ts'
+import { fetchModelSelections } from '../../../../../../lib/model-settings-client.ts'
 import type { StudioRun } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
 
@@ -59,13 +60,16 @@ function useGeneration({ base, bookId, researchRun, busy, canWrite, run }: Props
     void run(
       'ideas',
       async () => {
+        const selections = await fetchModelSelections(base.replace(/\/books$/u, '/models'))
+        const configured = selections.some((row) => row.purpose === 'book.ideas')
         if ((await actor()) !== order.user) throw new Error('当前账号已变化，请刷新图书页。')
         const key = sessionStorage.getItem(order.slot) ?? 'book-ideas-ui-' + crypto.randomUUID()
         sessionStorage.setItem(order.slot, key)
         setOrder({ ...order, key })
         const result = await generateStudioIdeas(base, bookId, {
           mode: 'ai',
-          profileKey: 'book-ideas-default',
+          // 已配置时由服务端按当前工作台解析档案和参数，未配置保留旧请求格式。
+          ...(!configured && { profileKey: 'book-ideas-default' }),
           idempotencyKey: key,
           ...(researchRun && { researchRun }),
         })

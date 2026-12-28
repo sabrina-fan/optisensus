@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { test } from 'node:test'
-import { startBookStudioApiHarness } from './support/book-studio-http-setup.mts'
+import { test, type TestContext } from 'node:test'
+import { startBookStudioApiHarness, type BookStudioApiHarness } from './support/book-studio-http-setup.mts'
 import { createSyntheticGroup } from './support/projects-http-flow.mts'
 import { studioPdf } from './support/book-studio-fixture.mts'
 import {
@@ -79,3 +79,112 @@ test(
     assert.equal(submissions.length, 1)
   },
 )
+
+function seedIdeaProfiles(
+  simulator: BookStudioApiHarness['simulator'],
+  namespace: string,
+  profileKey: string,
+  other: string,
+) {
+  for (const key of [profileKey, other]) {
+    seedLProfile(simulator, namespace, {
+      profileKey: key,
+      modelId: 'synthetic-book-ideas',
+      purpose: 'book.ideas',
+      parameters:
+        key === other
+          ? {}
+          : {
+              reasoning_effort: { type: 'enum', enum: ['low', 'xhigh'] },
+              temperature: { type: 'number', min: 0, max: 2 },
+            },
+    })
+    simulator.publish(namespace, key, {})
+  }
+}
+
+async function ideaSelectionFixture(t: TestContext) {
+  const h = await startBookStudioApiHarness({ apiEnv: { OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'deny' } })
+  t.after(() => h.stop())
+  const { ctx, simulator, submissions } = h
+  const group = await createSyntheticGroup(ctx, 'ideas-selection', 'cy')
+  const { id } = await importStudioBook(ctx, group, studioPdf())
+  const profileKey = 'ideas-selected'
+  const other = 'book-ideas-default'
+  seedIdeaProfiles(simulator, group.namespace, profileKey, other)
+  const root = `/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy`
+  const defaults = { reasoning_effort: 'xhigh', temperature: 0 }
+  const select = async (defaultParameters: Record<string, unknown>, key = profileKey) => {
+    const saved = await ctx.client.request(root + '/models/selections/book.ideas', {
+      method: 'PUT',
+      cookie: group.account.cookie,
+      body: { profileKey: key, defaultParameters },
+    })
+    assert.equal(saved.status, 200, saved.text)
+  }
+  const { cookie, userId } = group.account
+  const model = 'synthetic-book-ideas'
+  const unit = 'total_tokens'
+  const price = await ctx.client.request(root + '/usage/pricing-rules', {
+    method: 'POST',
+    cookie,
+    body: {
+      taskKind: 'model_invocation',
+      operation: 'book.ideas',
+      model,
+      terms: [{ unit, estimateAmount: 100, multiplierNumerator: 1, multiplierDenominator: 1 }],
+    },
+  })
+  assert.equal(price.status, 201, price.text)
+  await select(defaults)
+  const send = (idempotencyKey: string, key?: string) =>
+    generateIdeas(ctx, group, id, { mode: 'ai', idempotencyKey, ...(key && { profileKey: key }) })
+  const usage = async () => {
+    const response = await ctx.client.request(root + '/usage/summary', { cookie })
+    assert.equal(response.status, 200, response.text)
+    const view = response.body as { reservations: unknown[]; ledgerEntries: unknown[] }
+    assert.equal(view.reservations.length, 1)
+    return view.ledgerEntries
+  }
+  async function fund() {
+    const funded = await ctx.client.request(root + '/usage/budgets', {
+      method: 'PUT',
+      cookie,
+      body: { userId, model, unit, limitAmount: 10000 },
+    })
+    assert.equal(funded.status, 200, funded.text)
+  }
+  return { group, simulator, submissions, profileKey, other, defaults, select, send, usage, fund }
+}
+
+test('CY-011 AI 选题采用本台用途默认值，单次指定其他档案不带入这些参数', async (t) => {
+  const { group, simulator, submissions, profileKey, other, defaults, select, send, usage, fund } =
+    await ideaSelectionFixture(t)
+  assertError(await send('no-budget'), 409, 'BUDGET_ACCOUNT_MISSING')
+  await fund()
+  simulator.setAuthorization(group.namespace, profileKey, 'revoked', null)
+  assertError(await send('revoked'), 403, 'MODEL_AUTHORIZATION_REVOKED')
+  simulator.setAuthorization(group.namespace, profileKey, 'active', null)
+  simulator.setProfileEnabled(group.namespace, profileKey, false)
+  assertError(await send('disabled'), 403, 'MODEL_PROFILE_DISABLED')
+  simulator.setProfileEnabled(group.namespace, profileKey, true)
+  assert.equal(submissions.length, 0)
+  studioDetailOf(await send('selected'))
+  assert.equal(submissions[0]?.profileKey, profileKey)
+  assert.deepEqual(submissions[0]?.parameters, defaults)
+  const entries = await usage()
+  assert.ok(entries.length > 0)
+  await select({ reasoning_effort: 'low' })
+  assertError(await send('selected'), 409, 'LEDGER_IDEMPOTENCY_CONFLICT')
+  await select({}, other)
+  assertError(await send('selected'), 409, 'LEDGER_IDEMPOTENCY_CONFLICT')
+  assert.equal(submissions.length, 1)
+  assert.equal(simulator.operations.length, 1)
+  assert.deepEqual(await usage(), entries)
+  await select(defaults)
+  studioDetailOf(await send('same-profile', profileKey))
+  assert.deepEqual(submissions[1]?.parameters, defaults)
+  studioDetailOf(await send('override', other))
+  assert.equal(submissions[2]?.profileKey, other)
+  assert.deepEqual(submissions[2]?.parameters, {})
+})
