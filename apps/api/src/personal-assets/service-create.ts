@@ -75,6 +75,24 @@ async function savedModel({ store, scope }: PersonalAssetOperations, digest: unk
   return null
 }
 
+async function recoverModel(
+  ops: PersonalAssetOperations,
+  input: CreateEntryInput,
+  error: unknown,
+  recheck?: () => Promise<void>,
+) {
+  if (
+    input.kind !== 'model' ||
+    !(error instanceof PersonalAssetError) ||
+    error.code !== 'PERSONAL_ASSET_CONFLICT'
+  )
+    throw error
+  await recheck?.()
+  const existing = await savedModel(ops, input.metadata?.digest)
+  if (!existing) throw error
+  return existing
+}
+
 export async function createMediaEntry(
   ops: PersonalAssetOperations,
   input: CreateEntryInput & { kind: 'image' | 'video' | 'audio' | 'model' },
@@ -106,15 +124,6 @@ export async function createMediaEntry(
   } catch (error) {
     await releasePersonalHoldQuietly(platform, caller, uploaded.assetVersionId, holderId)
     // A concurrent save may have committed after the initial lookup.
-    if (
-      input.kind === 'model' &&
-      error instanceof PersonalAssetError &&
-      error.code === 'PERSONAL_ASSET_CONFLICT'
-    ) {
-      await recheck?.()
-      const existing = await savedModel(ops, input.metadata?.digest)
-      if (existing) return existing
-    }
-    throw error
+    return recoverModel(ops, input, error, recheck)
   }
 }
