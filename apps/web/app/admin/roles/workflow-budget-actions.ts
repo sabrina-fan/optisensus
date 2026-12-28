@@ -68,6 +68,11 @@ function failed(status?: number): Result {
   return { error: status === 403 ? denied : uncertain }
 }
 
+function openingFailure(status?: number): Result {
+  if (status === 409) return { error: '开户冲突，请刷新核对。未修改已有账户。' }
+  return failed(status)
+}
+
 async function open(
   scope: Scope,
   userId: string,
@@ -78,9 +83,7 @@ async function open(
   const { fee, time } = values(change)
   const fields = fee ? { unit: feeUnit, limitAmountCny: fee } : { unit: compute, limitAmount: time }
   const r = await request(base(scope) + 'budgets', { userId, model, ...fields, createOnly: true }, 'PUT')
-  if (r?.status === 409) return { error: '开户冲突，请刷新核对。未修改已有账户。' }
-  if (!r?.ok) return failed(r?.status)
-  if (!r.data) return failed()
+  if (!r?.ok || !r.data) return openingFailure(r?.status)
   const saved = limitsOf([r.data.account], scope, userId)
   if (saved[change.kind] !== (fee?.amount ?? time)) return { error: uncertain }
   return {

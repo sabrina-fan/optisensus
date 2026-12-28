@@ -1,8 +1,6 @@
 import type { UsageAmount } from './usage-amount.ts'
 import type { UsageTotals } from './usage-units.ts'
 
-export type { UsageTotals } from './usage-units.ts'
-
 export type IntegrationScope = {
   workspaceId: string
   workbench: string

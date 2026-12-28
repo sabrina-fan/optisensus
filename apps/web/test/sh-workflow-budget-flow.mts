@@ -43,7 +43,7 @@ export async function fixture(s: WorkflowWebServices, wb: Wb) {
   return { s, wb, user, manager, assign, summary, space }
 }
 export type Fixture = Awaited<ReturnType<typeof fixture>>
-export async function home(p: Page, f: Fixture, manager = false) {
+async function home(p: Page, f: Fixture, manager = false) {
   await login(p, f.s.webBase, manager ? f.manager.cookie : f.user.cookie)
   await p.goto(f.s.webBase + '/workbench')
   return p.locator('[data-testid=workbench-link][data-workbench=' + f.wb + ']')

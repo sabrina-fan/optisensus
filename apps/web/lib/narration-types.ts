@@ -315,9 +315,7 @@ export type JmPurgeResult = {
   purgedAt: string
 }
 
-export type JmBudgetTotals = UsageTotals
-
-export type JmBudgetAccount = JmBudgetTotals & {
+export type JmBudgetAccount = UsageTotals & {
   currency?: 'CNY'
   model: string
   unit: string
