@@ -1,3 +1,4 @@
+import { seededOpeningId } from './support/qa-load-pricing.mts'
 import { identity } from './support/qa-cny-runtime.mts'
 import { narration, verifyRemake, upload } from './qa-frame-pair-remake.mts'
 import { verifyExecution, verifyDenied } from './qa-frame-pair-evidence.mts'
@@ -13,7 +14,8 @@ export async function jm(env: QaLoadEnvironment) {
   const group = await identity(env, 'jm')
   const { ctx } = env
   const project = await createNamedProject(ctx, group, '指定段尾帧')
-  const base = { ctx, group, project, simulator: env.simulator }
+  const entitlementId = seededOpeningId(env.context, group)
+  const base = { ctx, group, project, simulator: env.simulator, entitlementId }
   const task = await narration(base)
   const post = (suffix: string, body: unknown) =>
     jmSend(ctx, group, 'POST', jmTaskPath(group, project.id) + '/' + task.id + suffix, body)

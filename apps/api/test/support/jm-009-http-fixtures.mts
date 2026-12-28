@@ -139,7 +139,7 @@ export async function budgetTestBase(
 }
 
 export async function seedJmPricingRules(
-  base: NarrationBase & { entitlementId?: string },
+  base: NarrationBase,
   rates: { rate720: number; rate480: number; model?: string; cny?: boolean },
 ): Promise<void> {
   const model = rates.model ?? 'synthetic-video-v1'

@@ -32,6 +32,7 @@ export type NarrationBase = {
   ctx: PermissionContext
   group: SyntheticGroup
   project: ProjectIdentity
+  entitlementId?: string
   simulator: Mp005Simulator
 }
 
@@ -43,7 +44,7 @@ function assertNoModelSecrets(response: ApiResponse, extra: readonly string[] = 
 
 export async function setBudget(
   ctx: PermissionContext,
-  group: SyntheticGroup,
+  group: SyntheticGroup & Pick<NarrationBase, 'entitlementId'>,
   model: string,
   unit: 'provider_fee_micros' | 'compute_ms',
   limitAmount: number,
@@ -54,7 +55,7 @@ export async function setBudget(
       method: 'PUT',
       cookie: group.account.cookie,
       body: {
-        entitlementId: openingIdFor(group.namespace),
+        entitlementId: group.entitlementId ?? openingIdFor(group.namespace),
         userId: group.account.userId,
         model,
         unit,

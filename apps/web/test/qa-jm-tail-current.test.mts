@@ -8,6 +8,7 @@ import { startOnPort } from '../../../tools/dev/services-harness.mts'
 import { FULL_SERVICE_SCOPE } from '../../../tools/dev/integration/identity-token.mts'
 import { buildWebEnv } from '../../../tools/dev/integration/service-env.mts'
 import { startQaLoadEnvironment } from '../../api/test/support/qa-load-environment.mts'
+import { seededOpeningId } from '../../api/test/support/qa-load-pricing.mts'
 import { identity } from '../../api/test/support/qa-cny-runtime.mts'
 import { createNamedProject } from '../../api/test/support/projects-http-flow.mts'
 import { createTask, jmSend, jmTaskPath, taskOf } from '../../api/test/support/jm-http-flow.mts'
@@ -19,7 +20,7 @@ import { deferred } from '../../api/test/support/worker-platform-proxy.mts'
 import { login } from './support/qa-ica-browser.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { webDir, webEntry } from './support/identity-fixtures.mts'
-import { revokeEntitlement } from './support/permissions-web-api.mts'
+import { revokeEntitlement } from '../../api/test/support/permissions-http-flow.mts'
 import { taskItem } from './support/jm-013-segment-review-web-flow.mts'
 
 async function environment(t: TestContext) {
@@ -138,7 +139,7 @@ async function browserSetup(t: TestContext) {
     if (r.method() === 'POST') writes.push(new URL(r.url()).pathname)
   })
   const rows = () => env.runtimeDb.executionRows(group.namespace)
-  const revoke = () => revokeEntitlement(env.urls.businessApi, group.account.cookie, group.workspaceId, 'jm')
+  const revoke = () => revokeEntitlement(env.ctx, group.account.cookie, group.workspaceId, 'jm')
   return { page, open, bind, notice, frame, blocked, add, current, post, other, writes, rows, revoke, env }
 }
 
@@ -283,7 +284,8 @@ test('JM-012 换版后直接绑定首段，二段重做预览恢复可用且不�
   const { ctx, simulator } = env
   const group = await identity(env, 'jm')
   const project = await createNamedProject(ctx, group, '口播二段重做')
-  const base = { ctx, group, project, simulator }
+  const entitlementId = seededOpeningId(env.context, group)
+  const base = { ctx, group, project, simulator, entitlementId }
   const task = await narration(base)
   const path = jmTaskPath(group, project.id) + '/' + task.id
   const post = (suffix: string, body: unknown) => jmSend(ctx, group, 'POST', path + suffix, body)

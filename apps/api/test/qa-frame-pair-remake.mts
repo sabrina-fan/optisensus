@@ -29,11 +29,12 @@ export async function upload(post: Post, prefix: string, bytes: Buffer) {
   return upload.uploadId
 }
 
-export async function narration(base: NarrationBase) {
+export async function narration(base: NarrationBase & { entitlementId: string }) {
   const { ctx, group, project, simulator } = base
   seedBaseProfiles(simulator, group.namespace)
   seedSpeechProfiles(simulator, group.namespace)
-  await setBudget(ctx, group, 'synthetic-video-v1', 'provider_fee_micros', 5000000)
+  const budgetGroup = { ...group, entitlementId: base.entitlementId }
+  await setBudget(ctx, budgetGroup, 'synthetic-video-v1', 'provider_fee_micros', 5000000)
   await seedJmPricingRules(base, { rate720: 100, rate480: 50 })
   const segments = NARRATION_SEGMENTS.slice(0, 2)
   const task = taskOf(
