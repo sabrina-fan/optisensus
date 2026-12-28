@@ -1,3 +1,4 @@
+import { budgetMoney, costMoney, moneyField } from './jm-cny.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import {
   isFiniteNumber,
@@ -103,6 +104,8 @@ function parseBudgetRow(value: unknown): JmTaskBudgetRow | undefined {
     profile,
     quote_signature: record.quote_signature as string,
     ...pricing,
+    ...costMoney(record),
+    actual_spent_amount_cny: moneyField(record, 'actual_spent_amount'),
     ...amounts,
     state: record.state as string,
     active_request_id: optText(record.active_request_id, 128),
@@ -129,6 +132,8 @@ function parseBudgetRequest(value: unknown): JmTaskBudgetRequest | undefined {
   if (!record || !requestFieldsValid(record)) return undefined
   return {
     idempotency_key: record.idempotency_key as string,
+    ...costMoney(record),
+    settled_amount_cny: moneyField(record, 'settled_amount'),
     segment_index: record.segment_index as number,
     duration_sec: record.duration_sec as number,
     resolution: record.resolution as string,
@@ -216,6 +221,7 @@ function parseAccount(value: unknown): JmTaskBudget['account'] | undefined {
     reserved_amount: record.reserved_amount as number,
     settled_amount: record.settled_amount as number,
     reversed_amount: record.reversed_amount as number,
+    available_amount_cny: moneyField(record, 'available_amount'),
     available_amount: record.available_amount as number,
   }
 }
@@ -234,6 +240,7 @@ function parseBudgetTotals(record: JsonRecord) {
     return undefined
   }
   return {
+    ...budgetMoney(record),
     estimated_remaining: nullable.estimated_remaining as number | null,
     estimated_total: nullable.estimated_total as number | null,
     task_budget_shortfall: nullable.task_budget_shortfall as number | null,

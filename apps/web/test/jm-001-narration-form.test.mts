@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildNarrationPayload, emptyNarrationForm, formFromTask } from '../lib/narration-form.ts'
-import { parseTaskValue } from '../lib/narration-parse.ts'
+import { parseTaskValue, parseModelsEnvelope } from '../lib/narration-parse.ts'
 import { buildMergedUpdatePayload } from '../lib/narration-save-merge.ts'
 import { roundSpending } from '../lib/narration-spending.ts'
 
@@ -166,4 +166,58 @@ test('新建默认 600 积分，微元独立，历史任务未设积分时不随
     if (credit_budget == null) assert.ok(!Object.hasOwn(saved.value, 'credit_budget'))
     else assert.equal(saved.value.credit_budget, credit_budget)
   }
+})
+
+test('人民币原文独立校验，非法输入不回退到整数旧预算', () => {
+  const form = { ...emptyNarrationForm(), name: '预算', budget: '700' }
+  const submit = (budgetCny: string) => buildNarrationPayload({ ...form, budgetCny }, undefined)
+  for (const text of ['', ' ', '1.0000000000000001', '1e2', '+1', '0', '9007199254.740992', ' 100'])
+    assert.equal(submit(text).ok, false, text)
+  for (const [text, amount] of [
+    ['100', '100.000000'],
+    ['3.2568', '3.256800'],
+    ['0.000001', '0.000001'],
+    ['9007199254.740991', '9007199254.740991'],
+  ] as const) {
+    const result = submit(text)
+    assert.ok(result.ok)
+    assert.equal('budget' in result.value, false)
+    assert.deepEqual(result.value.budget_cny, { currency: 'CNY', amount })
+    assert.equal(result.value.credit_budget, 600)
+  }
+})
+
+test('JM-CNY 平台账户仅在金额与币种逐项一致时显示为元', () => {
+  const totals = {
+    limitAmount: 1000000,
+    reservedAmount: 0,
+    settledAmount: 0,
+    reversedAmount: 0,
+    availableAmount: 1000000,
+  }
+  const model = (amount: string) =>
+    parseModelsEnvelope({
+      status: 'ok',
+      purpose: 'video.generate',
+      models: [],
+      budget: {
+        totals,
+        accounts: [
+          {
+            ...totals,
+            model: 'video',
+            unit: 'provider_fee_micros',
+            version: 1,
+            updatedAt: '2026-12-01',
+            limit_amount_cny: { currency: 'CNY', amount },
+            available_amount_cny: { currency: 'CNY', amount: '1.000000' },
+            reserved_amount_cny: { currency: 'CNY', amount: '0.000000' },
+            settled_amount_cny: { currency: 'CNY', amount: '0.000000' },
+            reversed_amount_cny: { currency: 'CNY', amount: '0.000000' },
+          },
+        ],
+      },
+    })?.budget.accounts[0]
+  assert.equal(model('1.000000')?.currency, 'CNY')
+  assert.equal(model('1.000001')?.currency, undefined)
 })

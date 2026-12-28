@@ -1,3 +1,4 @@
+import { inputYuan, parseYuan, type BudgetInput } from './jm-cny.ts'
 import {
   buildMemberParameters,
   initialMemberValues,
@@ -15,6 +16,7 @@ export type NarrationForm = {
   scene: string
   speed: string
   budget: string
+  budgetCny?: string | undefined
   creditBudget: string | undefined
   durationSource: JmDurationSource
   expectedSeconds: string
@@ -131,13 +133,11 @@ export function snapshotOfTask(task: JmTask | null): NarrationSnapshot | undefin
   return { modelProfileKey: task.modelProfileKey, modelParameters: task.modelParameters }
 }
 
-type Basics = {
+type Basics = BudgetInput & {
   name: string
   script: string
   scene: string
   speed: number
-  budget: number
-  credit_budget?: number
 }
 
 function hasControlCharacter(value: string): boolean {
@@ -156,11 +156,12 @@ function parseTaskName(raw: string): NarrationFormResult<string> {
   return { ok: true, value: name }
 }
 
-export type BudgetFields = Pick<NarrationForm, 'budget' | 'creditBudget'>
+export type BudgetFields = Pick<NarrationForm, 'budget' | 'creditBudget' | 'budgetCny'>
 
 export function budgetFields(task: JmTask | null): BudgetFields {
   return {
     budget: String(task?.budget ?? ''),
+    ...(task?.budget_cny !== undefined ? { budgetCny: inputYuan(task.budget_cny) } : {}),
     creditBudget: task?.credit_budget == null ? undefined : String(task.credit_budget),
   }
 }
@@ -182,14 +183,15 @@ export function parseBudget(raw: string, unit: '微元' | '积分' = '微元'): 
 export function parseBudgetFields(
   fields: BudgetFields,
   existing?: number | null,
-): NarrationFormResult<Pick<Basics, 'budget' | 'credit_budget'>> {
-  const fee = parseBudget(fields.budget)
+): NarrationFormResult<BudgetInput> {
+  const fee = fields.budgetCny === undefined ? parseBudget(fields.budget) : parseYuan(fields.budgetCny)
   if (!fee.ok) return fee
+  const amount = typeof fee.value === 'number' ? { budget: fee.value } : { budget_cny: fee.value }
   if (fields.creditBudget === undefined || (existing != null && fields.creditBudget === String(existing)))
-    return { ok: true, value: { budget: fee.value } }
+    return { ok: true, value: amount }
   const points = parseBudget(fields.creditBudget, '积分')
   if (!points.ok) return points
-  return { ok: true, value: { budget: fee.value, credit_budget: points.value } }
+  return { ok: true, value: { ...amount, credit_budget: points.value } }
 }
 
 function parseBasics(form: NarrationForm): NarrationFormResult<Basics> {
@@ -282,6 +284,7 @@ export function samePaceForm(form: NarrationForm, saved: NarrationForm): boolean
     'name',
     'scene',
     'budget',
+    'budgetCny',
     'creditBudget',
     'modelProfileKey',
   ] as const

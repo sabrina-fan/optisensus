@@ -1,3 +1,4 @@
+import type { TaskMoney } from './jm-cny.ts'
 import type { JmTask } from './narration-types.ts'
 
 export type JmRoundDownloadKind = 'full_video' | 'record' | 'segment'
@@ -28,7 +29,7 @@ export type JmRoundOutput = {
   createdAt: string | null
 }
 
-export type JmRoundHistory = {
+export type JmRoundHistory = TaskMoney & {
   roundNumber: number
   roundKey: string
   name: string

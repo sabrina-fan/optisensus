@@ -42,6 +42,7 @@ const FORM_TEXT_FIELDS: readonly (readonly [key: string, max: number])[] = [
 function hasFormTexts(
   record: Record<string, unknown>,
 ): record is Record<string, unknown> & { creditBudget?: string } {
+  if (record.budgetCny !== undefined && !isText(record.budgetCny, 64)) return false
   if (record.creditBudget !== undefined && !isText(record.creditBudget, 64)) return false
   return FORM_TEXT_FIELDS.every(([key, max]) => isText(record[key], max))
 }
@@ -70,6 +71,7 @@ function parseForm(value: unknown): NarrationForm | undefined {
     scene: record.scene as string,
     speed: record.speed as string,
     budget: record.budget as string,
+    ...(typeof record.budgetCny === 'string' ? { budgetCny: record.budgetCny } : {}),
     creditBudget: record.creditBudget,
     durationSource,
     expectedSeconds: record.expectedSeconds as string,

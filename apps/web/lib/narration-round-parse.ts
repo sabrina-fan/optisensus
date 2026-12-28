@@ -1,3 +1,4 @@
+import { taskMoney } from './jm-cny.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import {
   isNonEmptyText,
@@ -161,6 +162,7 @@ function parseRoundHistory(value: unknown): JmRoundHistory | undefined {
     name: record.name as string,
     status: record.status as string,
     archivedAt: record.archived_at as string,
+    ...taskMoney(record),
     budget: record.budget as number,
     spent: record.spent as number,
     authorized: record.authorized as boolean,

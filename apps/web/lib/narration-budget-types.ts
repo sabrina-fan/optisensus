@@ -1,6 +1,9 @@
+import type { budgetMoney, costMoney } from './jm-cny.ts'
+import type { Cny } from './cny.ts'
 import type { JmTask } from './narration-types.ts'
 
-export type JmTaskBudgetRow = {
+export type JmTaskBudgetRow = Partial<ReturnType<typeof costMoney>> & {
+  actual_spent_amount_cny?: Cny | null
   can_reserve?: boolean
   index: number
   duration: number
@@ -25,7 +28,8 @@ export type JmTaskBudgetRow = {
   pause_reason: string | null
 }
 
-export type JmTaskBudgetRequest = {
+export type JmTaskBudgetRequest = Partial<ReturnType<typeof costMoney>> & {
+  settled_amount_cny?: Cny | null
   idempotency_key: string
   segment_index: number
   duration_sec: number
@@ -80,7 +84,7 @@ export type CreditPlan = {
   rows: { index: number; estimated: number | null; remaining: number | null }[]
 }
 
-export type JmTaskBudget = {
+export type JmTaskBudget = Partial<ReturnType<typeof budgetMoney>> & {
   credit_plan?: CreditPlan | null
   unit: 'provider_fee_micros'
   pricing_status: 'configured' | 'partial' | 'unverified'
@@ -99,6 +103,7 @@ export type JmTaskBudget = {
     reserved_amount: number
     settled_amount: number
     reversed_amount: number
+    available_amount_cny?: Cny | null
     available_amount: number
   } | null
   account_shortfall: number | null
