@@ -2,6 +2,7 @@
 
 import { shapes } from './primitives.ts'
 import { ObjectManager } from './ObjectManager.tsx'
+import { CrowdPanel } from './CrowdPanel.tsx'
 import { ObjectEditor } from './ObjectEditor.tsx'
 import type { DirectorAsset } from './model.ts'
 import type { LoadStatus } from './use-model-load-actions.ts'
@@ -211,6 +212,7 @@ export function AssetPanel({ controller }: { controller: DirectorLabController }
           </button>
         ))}
       </div>
+      <CrowdPanel controller={controller} />
       <ObjectEditor controller={controller} />
       <AssetSummaryLists controller={controller} />
     </section>
