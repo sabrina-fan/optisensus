@@ -1,3 +1,4 @@
+import { accessFail } from '../access-policy.js'
 import type { DialogExtras } from '../canvas-assistant/dialog-tools.js'
 import type { bindTurn } from './turn-binding.js'
 import { digest, type TurnMode } from '../canvas-assistant/turn-key.js'
@@ -158,6 +159,20 @@ export async function beginTurn(
     if (details.fingerprint !== fingerprint)
       return assistantFail('INVALID_ASSISTANT_INPUT', '同一请求键不能更换请求内容')
     if (details.version !== version) return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
+    // 预算拒绝发生在受理前，没有中台原单。重放必须保留拒绝，不能在充值后补交。
+    if (
+      await client.canvasAssistantAudit.findFirst({
+        where: {
+          ...scopeWhere(scope),
+          canvasId,
+          id: 'budget_' + input.id,
+          action: 'assistant.run',
+          reason: 'BUDGET_EXCEEDED',
+        },
+        select: { id: true },
+      })
+    )
+      accessFail('BUDGET_EXCEEDED', '用户预算不足，暂停提交', 409, 'budget_exceeded')
     return details.instructionDigest === instructionDigest ? 'recover' : 'lookup-only'
   }
 }

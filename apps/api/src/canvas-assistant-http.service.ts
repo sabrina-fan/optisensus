@@ -170,6 +170,7 @@ export class CanvasAssistantService {
       const config = selection ? await settings.configuration(scope) : undefined
       const prompts = config?.prompts ?? (await settings.read(scope))
       const deps: AssistantRunDeps = {
+        explicitNative: body instanceof Object && Reflect.get(body, 'toolMode') === 'native',
         queryAccess: { route, workbench: this.workbench, assets: this.assets },
         instruction: prompts.text.trim(),
         ...(selection &&

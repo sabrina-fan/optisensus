@@ -10,6 +10,7 @@ import type { TurnBoundary, turnTools } from './turn-scope.js'
 import type { RunAssistantPayload } from './run-input.js'
 
 export type AssistantRunDeps = QueryDependencies & {
+  readonly explicitNative?: boolean
   readonly skill?: SystemSkill
   readonly checkSkill?: () => Promise<void>
   readonly instruction: string
@@ -71,4 +72,23 @@ export async function recheck(deps: AssistantRunDeps, turn: TurnInput) {
   const grant = await loadActiveGrant(deps, turn.scope)
   if (grant?.revision !== turn.grant?.revision)
     return assistantFail('ASSISTANT_GRANT_VERSION_CONFLICT', '授权版本已变化')
+}
+
+// 收到专用回退信号后，在下一次计费前重新核验登录主体和工作台写权限。
+export async function reauthorizeFallback(deps: AssistantRunDeps, turn: TurnInput) {
+  const { route, workbench } = deps.queryAccess
+  const current = await workbench.authorizeScope(
+    route.workspaceId,
+    route.workbench,
+    route.cookieHeader,
+    'assistant.run',
+    true,
+  )
+  if (
+    current.userId !== turn.scope.userId ||
+    current.ownerNamespace !== turn.scope.ownerNamespace ||
+    current.workbench !== turn.scope.workbench ||
+    current.workspaceId !== turn.scope.workspaceId
+  )
+    return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '当前授权主体已变化')
 }

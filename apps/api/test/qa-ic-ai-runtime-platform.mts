@@ -199,7 +199,7 @@ function adminPost(input: {
   }
 }
 
-function profileBody(vendorEndpoint: string): JsonRecord {
+function profileBody(vendorEndpoint: string) {
   return {
     profileKey: QA_IC_AI_PROFILE,
     purpose: 'text.generate',
@@ -239,7 +239,24 @@ export async function publishProfile(input: {
     await post('profiles/' + QA_IC_AI_PROFILE + '/authorization', { state })
   }
   await authorize('active')
-  return authorize
+  async function publishPromptFallback() {
+    const base = profileBody(input.vendorEndpoint)
+    const profileKey = QA_IC_AI_PROFILE + '-prompt'
+    const chatModes = {
+      api: 'chat.completions',
+      nativeTools: true,
+      strictJsonSchema: true,
+      jsonSchema: false,
+      promptJson: true,
+      evidence: '本地回环',
+      limitations: '无普通 Schema',
+    }
+    await post('profiles', { ...base, profileKey, config: { ...base.config, chatModes } }, 201)
+    await post('profiles/' + profileKey + '/publish', {}, 201)
+    await post('profiles/' + profileKey + '/authorization', { state: 'active' })
+    return profileKey
+  }
+  return { authorize, publishPromptFallback }
 }
 
 export async function configureRuntimeBudget(s: QaLoadSetup, group: SyntheticGroup): Promise<void> {

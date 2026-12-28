@@ -27,7 +27,10 @@ function instructions(
   state: DialogExtras['agentState'],
 ) {
   const protocol =
-    (input.toolMode === 'structured-json' || input.toolMode === 'prompt-json') && names.length > 0
+    (input.toolMode === 'strict-json' ||
+      input.toolMode === 'structured-json' ||
+      input.toolMode === 'prompt-json') &&
+    names.length > 0
       ? '使用本轮指定的 JSON 工具协议。\n- JSON 兼容路径不得包 Markdown 代码块；即使本轮只回复文字，也使用 actions 空数组。'
       : '优先使用模型原生 Tool Calling。'
   const selected = context?.nodes.filter((node) => context.selectedNodeIds.includes(node.id)) ?? []

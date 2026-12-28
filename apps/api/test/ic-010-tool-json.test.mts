@@ -1,7 +1,7 @@
-import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
+import { assistantReceipts, syntheticModes } from './support/mp-005-chat-fixtures.mts'
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
+
 import {
   apiCall,
   assistantPath,
@@ -37,10 +37,10 @@ beforeEach(async () => {
 })
 const edit = { tool: 'update_text_node', arguments: { nodeId: 'text-1', title: '蓝天' } }
 const model = { modelId: 'vendor-l-canvas-update-v1', configVersion: 1 }
-async function setup(toolMode: string) {
+async function setup(toolMode: string, allowedTools = ['get_canvas_summary', 'update_text_node']) {
   const { id } = await createAssistantCanvas(h, sc)
   const { grant } = await createGrant(h, sc, id, {
-    allowedTools: ['get_canvas_summary', 'update_text_node'],
+    allowedTools,
     allowedNodeIds: ['text-1'],
   })
   const body = {
@@ -56,35 +56,7 @@ async function setup(toolMode: string) {
     send: (options: Record<string, unknown> = {}) => runAssistant(h, sc, id, { ...body, ...options }),
   }
 }
-async function fixture(output: unknown) {
-  const base = await h.api(sc, '/invocations', {
-    method: 'POST',
-    body: submitBody('fixture-' + sim.requests.length, { profileKey: 'canvas-update' }),
-  })
-  sim.overrideNext(202, {
-    invocation: { ...invocationOf(base, 202), status: 'succeeded', output },
-    traceId: 'trace-ica-fixture',
-    contractVersion: SIM005_VERSION,
-    replayed: false,
-  })
-  return sim.requests.length
-}
-function posts(start: number) {
-  return sim.requests
-    .slice(start)
-    .filter((r) => r.body)
-    .map(
-      (r) =>
-        r.body as {
-          expectedModel: unknown
-          input: {
-            tools?: unknown
-            responseFormat?: { type: string }
-            messages: { role: string; content: string }[]
-          }
-        },
-    )
-}
+const { fixture, posts } = assistantReceipts(() => sc)
 for (const mode of ['structured-json', 'prompt-json']) {
   test(mode + ' 只提交一次，用户确认后才改标题', async () => {
     const { id, send } = await setup(mode)
@@ -342,4 +314,69 @@ test('自动模式拒绝缺少文本生成能力的模型，不送单或生成�
   assert.equal(res.status, 403, res.text)
   assert.equal(posts(start).length, 0)
   assert.deepEqual(await listChanges(h, sc, id), [])
+})
+
+function declareModes(jsonSchema: boolean, promptJson: boolean, nativeTools = false) {
+  seedLProfile(sim, sc.group.namespace, {
+    profileKey: 'canvas-update',
+    modelId: model.modelId,
+    provider: 'bailian',
+    chatModes: syntheticModes({ jsonSchema, promptJson, nativeTools }),
+  })
+}
+test('SH-AI-MODE 多工具保留参数，自动首次跳过原生和严格', async () => {
+  declareModes(true, true)
+  const { send } = await setup('auto')
+  const start = sim.requests.length
+  await send({ selectedNodeIds: [] })
+  const sent = posts(start)
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0]!.input.tools, undefined)
+  assert.equal(sent[0]!.input.responseFormat?.type, 'json_schema')
+  assert.doesNotMatch(JSON.stringify(sent[0]!.input.responseFormat), /"strict"/u)
+})
+test('SH-AI-MODE 严格不可保真及强制不可用协议均零送单', async () => {
+  declareModes(false, false)
+  const { send } = await setup('auto')
+  const start = sim.requests.length
+  for (const toolMode of ['strict-json', 'native', 'structured-json', 'prompt-json', 'auto']) {
+    const result = await send({ toolMode, selectedNodeIds: [], idempotencyKey: 'deny-' + toolMode })
+    assert.equal(result.status, 400, result.text)
+    assert.match(result.text, /严格|未声明|不支持/u)
+  }
+  assert.equal(posts(start).length, 0)
+})
+
+test('SH-AI-MODE 多工具逐项校验必填、可选和嵌套参数，错误批次不留提案', async () => {
+  declareModes(true, true)
+  const { send, id } = await setup('auto', ['update_node', 'create_text_node', 'update_text_node'])
+  const create = {
+    tool: 'create_text_node',
+    arguments: { title: '标题', content: '合成文本', position: { x: 1, y: 2 } },
+  }
+  for (const args of [{ title: '漏正文' }, { ...create.arguments, position: { x: 1 } }, edit.arguments]) {
+    const structured = { reply: '确认', actions: [edit, { tool: create.tool, arguments: args }] }
+    const index = await fixture({ structured, text: JSON.stringify(structured) })
+    const res = await send({ selectedNodeIds: [], idempotencyKey: 'bad-' + index })
+    assert.equal(res.status, 400, res.text)
+  }
+  assert.deepEqual(await listChanges(h, sc, id), [])
+  const structured = { reply: '确认', actions: [edit, create] }
+  await fixture({ structured, text: JSON.stringify(structured) })
+  const res = await send({ selectedNodeIds: [] })
+  assert.equal(res.status, 200, res.text)
+  assert.equal((await listChanges(h, sc, id)).length, 1)
+  assert.equal((await openAssistantCanvas(h, sc, id)).version, 1)
+})
+
+test('SH-AI-MODE 原生完整信号只额外提交一次已声明的提示词 JSON', async () => {
+  declareModes(false, true, true)
+  const { send } = await setup('auto')
+  const start = await fixture({ text: '__CANVAS_AGENT_JSON_FALLBACK__' })
+  const result = await send({ selectedNodeIds: [] })
+  assert.equal(result.status, 422, result.text)
+  const sent = posts(start)
+  assert.equal(sent.length, 1)
+  assert.deepEqual(sent[0]!.input.responseFormat, { type: 'prompt_json' })
+  assert.equal(sent[0]!.input.tools, undefined)
 })

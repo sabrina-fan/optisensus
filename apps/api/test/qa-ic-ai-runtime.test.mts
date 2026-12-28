@@ -70,3 +70,17 @@ test('IC-010 自动模式切换工具范围或新开对话时重新使用原生�
 
 test('IC-010 混合授权音频图片只提案一次，不拆单或重复计量', () => mixedAudioImage(runtime))
 test('IC-010 混合授权视频、编辑、音频和其他媒体工具保留字段规则', () => mixedVideo(runtime))
+
+test('SH-AI-MODE 已发布档案原生回退至提示词 JSON，重启后三轮四笔独立计量', async () => {
+  const profileKey = await runtime.publishPromptFallback()
+  const start = runtime.vendor.calls.length
+  await autoSticky({ ...runtime, profileKey })
+  const bodies = runtime.vendor.calls.slice(start).map((call) => call.body!)
+  assert.equal(bodies.length, 4)
+  assert.ok(Array.isArray(bodies[0]!.tools))
+  for (const body of bodies.slice(1)) {
+    assert.equal(body.tools, undefined)
+    assert.equal(body.response_format, undefined)
+    assert.match(JSON.stringify(body.messages), /仅输出完整 JSON 对象/u)
+  }
+})
