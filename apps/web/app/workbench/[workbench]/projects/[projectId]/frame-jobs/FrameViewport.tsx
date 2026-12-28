@@ -145,7 +145,7 @@ export function FrameViewport({ children, ...props }: FrameControls & { children
         <button type="button" aria-label="缩小画面" disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>
           −
         </button>
-        <button type="button" aria-label="恢复原始比例" onClick={() => setZoom(100)}>
+        <button type="button" aria-label={`恢复原始比例，当前 ${zoom}%`} onClick={() => setZoom(100)}>
           {zoom}%
         </button>
         <button type="button" aria-label="放大画面" disabled={zoom >= 400} onClick={() => setZoom(zoom + 25)}>

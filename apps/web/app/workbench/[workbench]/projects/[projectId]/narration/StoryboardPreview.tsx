@@ -90,19 +90,23 @@ export function StoryboardPreview(props: Props) {
           </small>
         </header>
         <div className={css.cues} role="group" aria-label="分段台词">
-          {lines.map((text, index) => (
-            <button
-              key={index}
-              type="button"
-              id={index === 0 ? 'jm-first-line' : undefined}
-              aria-label={'预览第 ' + (index + 1) + ' 段'}
-              aria-pressed={index === active}
-              onClick={() => select(index)}
-            >
-              <b>{String(index + 1).padStart(2, '0')}</b>
-              <span>{text || '空白台词'}</span>
-            </button>
-          ))}
+          {lines.map((text, index) => {
+            const number = String(index + 1).padStart(2, '0')
+            const line = text || '空白台词'
+            return (
+              <button
+                key={index}
+                type="button"
+                id={index === 0 ? 'jm-first-line' : undefined}
+                aria-label={`预览第 ${index + 1} 段：${number} ${line}`}
+                aria-pressed={index === active}
+                onClick={() => select(index)}
+              >
+                <b>{number}</b>
+                <span>{line}</span>
+              </button>
+            )
+          })}
         </div>
         <div className={studio.row}>
           <ToolButton tool="segments">编辑分段与时长</ToolButton>
