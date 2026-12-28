@@ -68,11 +68,21 @@ export async function mixedVideo(runtime: QaAiRuntime) {
   const video = find('generate_video')
   assert.deepEqual(video.parameters.properties.seconds, { type: 'integer', minimum: -1, maximum: 30 })
   assert.deepEqual(video.parameters.properties.generateAudio, { type: 'boolean' })
-  const instructions = video.description + system
-  assert.match(instructions, /内部各镜头时长之和须等于本次视频总时长/u)
-  assert.match(instructions, /仅在档案明确支持智能时长时使用/u)
-  assert.match(instructions, /无背景音乐和无字幕要求写入 prompt/u)
-  assert.match(instructions, /实际模型由所选已发布档案及锁定版本决定/u)
+  assert.equal(
+    video.description,
+    '创建视频节点和来源连线的提案。sourceNodeIds 只放真实直接来源，独立生成必须传空数组；其中图片、视频、音频分别按各自顺序编号。仅提出请求，须用户单独确认；每轮限一项。' +
+      '。prompt：完整视频提示词，可包含多个内部镜头。有已确认定稿且用户未要求修改时，直接完整填入定稿，不得摘要、删减或另写一版；保留镜头顺序、时间区间、对白/旁白全文和资产引用说明。各镜头时长之和须等于本次视频总时长；不能将各镜统一改成默认 videoSeconds，也不因有分镜就强制拆成多个生成任务。' +
+      '。sourceNodeIds：按本次实际直接来源的引用顺序传入；文本不占媒体编号，图片、视频、音频分别按各自顺序编号，只放已授权且可用的直接来源；独立生成必须传空数组 []，不得省略' +
+      '。seconds：本次视频任务的总时长（秒），不是每个内部镜头的时长。按所选档案的合法范围或离散值填写已确认时长；仅省略时使用档案默认值，不得把默认值当成上限。-1 仅用于支持智能时长的模型。必填且无默认时须提供' +
+      '。model：当前视频模型名称，仅用于标注；实际使用所选档案锁定的模型，不覆盖配置',
+  )
+  assert.ok(
+    system
+      .split('\n')
+      .includes(
+        'generate_video.generateAudio：仅在用户明确要求本次启用视频音频或将整个视频静音时传入。其余情况省略，沿用所选档案的默认值。无背景音乐和无字幕要求写入 prompt',
+      ),
+  )
   assert.match(find('edit_image').description, /至少包含一张已授权且可用的图片/u)
   assert.match(find('popost_render').description, /按顺序为未指定画面的分镜绑定/u)
   assert.deepEqual(find('hypit_media_inspect').parameters.properties.action, {
