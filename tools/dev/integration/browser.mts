@@ -208,12 +208,15 @@ async function assertUnitTotals(page: Page) {
   const amounts = await totals.evaluateAll((items) =>
     items.map((item) => ({
       unit: item.getAttribute('data-unit'),
+      cny: item.querySelector('[data-testid="integration-total-cny-settled"]')?.textContent,
       settled: item.querySelector('[data-testid="integration-total-settled"]')?.textContent,
     })),
   )
   if (
     amounts.length !== 2 ||
-    !amounts.some((item) => item.unit === 'provider_fee_micros' && item.settled === '360') ||
+    !amounts.some(
+      (item) => item.unit === 'provider_fee_micros' && item.settled === '360' && item.cny === '0.000360 元',
+    ) ||
     !amounts.some((item) => item.unit === 'compute_ms' && item.settled === '1200')
   )
     throw new IntegrationError('BROWSER_USAGE_INVALID', '网页未按微元和毫秒分别显示结算')

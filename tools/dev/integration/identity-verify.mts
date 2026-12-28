@@ -27,6 +27,7 @@ import {
   cleanupOwned,
   releasePrimaryCapacity,
 } from './identity-verify-capacity.mts'
+import { verifyCnyReplay } from './identity-verify-cny.mts'
 import { verifyForgedIdentity } from './identity-forgery.mts'
 
 const PRIMARY_NAMESPACE_SUFFIX = 'primary'
@@ -165,6 +166,7 @@ type IsolationResults = {
   forged: Awaited<ReturnType<typeof verifyForgedIdentity>>
   release: Awaited<ReturnType<typeof releasePrimaryCapacity>>
   cleanup: Awaited<ReturnType<typeof cleanupOwned>>
+  cny: Awaited<ReturnType<typeof verifyCnyReplay>>
 }
 
 function buildResult(setup: IsolationSetup, results: IsolationResults) {
@@ -195,6 +197,7 @@ function buildResult(setup: IsolationSetup, results: IsolationResults) {
     forged: results.forged,
     release: results.release,
     cleanup: results.cleanup,
+    cny: results.cny,
   }
 }
 
@@ -214,7 +217,9 @@ export async function verifyIdentityIsolation(input: IdentityVerifyInput) {
   })
   const release = await releasePrimaryCapacity(ctx, capacity.a3)
   const cleanup = await cleanupOwned(ctx, capacity.a3, secondUnaffected.b2)
+  const cny = await verifyCnyReplay(ctx)
   return buildResult(setup, {
+    cny,
     crossRead,
     crossMutation,
     crossQuery,
