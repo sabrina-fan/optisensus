@@ -1,6 +1,7 @@
 import { supportsPatchFrames, type PatchFrames } from './edit-revision-frames.js'
 import { createHash } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
+import { authorizedModelOf, uniqueModelProfile } from './model-gateway-budget.js'
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
 import { PlatformGatewayService, type ModelGatewayApi } from './platform-gateway.service.js'
 import type { ModelGatewayCaller } from './model-gateway.client.js'
@@ -195,9 +196,16 @@ export class EditRevisionModelService {
     }
   }
 
-  async requireVision(scope: EditRevisionScope, userId: string, profileKey: string) {
+  private async patchProfile(scope: EditRevisionScope, userId: string, profileKey: string) {
     const profiles = await this.listProfiles(scope, userId)
-    if (!profiles.some((p) => p.profileKey === profileKey && supportsPatchFrames(p))) {
+    const profile = uniqueModelProfile(profiles, { purpose: RECIPE_PATCH_PURPOSE, profileKey })
+    if (profile) authorizedModelOf(profile)
+    return profile
+  }
+
+  async requireVision(scope: EditRevisionScope, userId: string, profileKey: string) {
+    const profile = await this.patchProfile(scope, userId, profileKey)
+    if (!profile || !supportsPatchFrames(profile)) {
       throw new EditRevisionError(
         'EDIT_REVISION_INVALID_INPUT',
         '所选模型无法读取画面，请选择已授权的视觉模型',
@@ -222,6 +230,7 @@ export class EditRevisionModelService {
     replacementAsset: { assetId: string; versionId: string; fileName: string } | null
   }): Promise<{ invocation: PatchModelTrace; patch: RecipePatchOutput }> {
     if (input.frames) await this.requireVision(input.scope, input.userId, input.profileKey)
+    else await this.patchProfile(input.scope, input.userId, input.profileKey)
     const client = this.modelApi(input.scope, input.userId)
     const caller: ModelGatewayCaller = { ownerNamespace: input.scope.ownerNamespace, actorId: input.userId }
     const key = modelIdempotencyKey(input.scope, input.editFlowId, input.requestKey)
