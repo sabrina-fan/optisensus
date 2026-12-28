@@ -317,7 +317,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, input: SceneRenderInp
   ctx.save()
   const backdrop = input.archive ? drawArchiveBackdrop : drawBackdrop
   backdrop(ctx, input.width, input.height, input.project.scene.backgroundColor)
-  drawGrid(ctx, input)
+  if (input.overview || input.guides) drawGrid(ctx, input)
   drawShadows(ctx, input)
   drawTriangles(ctx, collectTriangles(input))
   drawModels(ctx, input)

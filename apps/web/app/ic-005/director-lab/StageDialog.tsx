@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { AssetPanel } from './AssetPanel.tsx'
 import { CameraPanel } from './CameraPanel.tsx'
 import { CapturePanel } from './CapturePanel.tsx'
+import { ScenePanel } from './ScenePanel.tsx'
 import { StageViewport } from './StageViewport.tsx'
 import type { DirectorLabController } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
@@ -103,6 +104,7 @@ function StageContent({ controller }: { controller: DirectorLabController }) {
     <div className={styles.stageLayout} inert={controller.capturing}>
       <div className={styles.stageMain}>
         <StageViewport controller={controller} />
+        <ScenePanel controller={controller} />
         <AssetPanel controller={controller} />
       </div>
       <aside className={styles.stageSide}>

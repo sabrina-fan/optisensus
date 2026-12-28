@@ -3,6 +3,7 @@
 import { applyDirectorProject, projectOf } from './document.ts'
 import type { DirectorProject, LabDocument } from './model.ts'
 import {
+  mutateProject,
   selectAllCameras,
   setCameraSelected,
   addCamera,
@@ -22,6 +23,7 @@ type Options = {
 }
 
 export type ProjectActions = {
+  updateScene: (patch: Partial<Pick<DirectorProject['scene'], 'backgroundColor' | 'showGrid'>>) => void
   editObject: (id: string, patch: ObjectEdit) => void
   addCharacter: () => void
   selectAll: (selected: boolean) => void
@@ -44,6 +46,12 @@ export function useProjectActions(options: Options): ProjectActions {
     }
   }
   return {
+    updateScene: (patch) =>
+      update((project) =>
+        mutateProject(project, (draft) => {
+          Object.assign(draft.scene, patch)
+        }),
+      ),
     editObject: (id, patch) => update((project) => editObject(project, id, patch)),
     addCharacter: () => update((project) => addCharacter(project).project),
     selectAll: (selected) => update((p) => selectAllCameras(p, selected)),
