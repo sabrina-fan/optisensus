@@ -36,25 +36,32 @@ function errorSuffix(job: StudioJobView): string {
   return `${retrySuffix(job.error.retryable)}${settlement}`
 }
 
-function StatusHeading({ job, cancelBadge }: { job: StudioJobView; cancelBadge: string }) {
+function StatusHeading({ job }: { job: StudioJobView }) {
+  const title = jobStatusLabel(job)
+  const badge = cancelBadgeText(job)
+  const prefix = title + ' · '
   return (
-    <h2
-      data-testid="studio-job-status"
-      data-status={job.status}
-      data-cancel-state={job.cancelState ?? ''}
-      data-cancel-requested={String(job.cancelRequested)}
-    >
-      {jobStatusLabel(job)}
-      {cancelBadge ? (
+    <>
+      <h2
+        aria-live="polite"
+        data-testid="studio-job-status"
+        data-status={job.status}
+        data-cancel-state={job.cancelState ?? ''}
+        data-cancel-requested={String(job.cancelRequested)}
+      >
+        {title}
+      </h2>
+      {badge ? (
         <span
+          role="status"
           className={styles.badge}
           data-testid="studio-job-cancel-badge"
           data-cancel-state={job.cancelState ?? ''}
         >
-          {cancelBadge}
+          {badge.startsWith(prefix) ? badge.slice(prefix.length) : badge}
         </span>
       ) : null}
-    </h2>
+    </>
   )
 }
 
@@ -97,16 +104,23 @@ function JobErrorLine({ job }: { job: StudioJobView }) {
 }
 
 export function JobHeader({ job }: { job: StudioJobView }) {
-  const cancelBadge = cancelBadgeText(job)
   return (
     <>
       <div className={styles.panelHead}>
         <div>
           <p className={styles.eyebrow}>任务与结果</p>
-          <StatusHeading job={job} cancelBadge={cancelBadge} />
+          <StatusHeading job={job} />
           <MetaLine job={job} />
         </div>
-        <span className={styles.badge} data-testid="studio-job-progress">
+        <span
+          className={styles.badge}
+          data-testid="studio-job-progress"
+          role="progressbar"
+          aria-label="取帧进度"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={job.progress}
+        >
           进度 {job.progress}%
         </span>
       </div>
