@@ -1,4 +1,5 @@
 import { AccessError, accessFail } from './access-policy.js'
+import { ModelConfigRejected } from './model-gateway-http.js'
 import { TaskError } from './task-policy.js'
 import type { UnifiedUsageState } from './unified-usage.js'
 
@@ -23,6 +24,7 @@ export function mapBudgetError(error: unknown): never {
 }
 
 export function isDefiniteRejection(error: unknown): boolean {
+  if (error instanceof ModelConfigRejected) return true
   if (!(error instanceof AccessError)) return false
   if (error.code.startsWith('PLATFORM_')) return false
   // Only pre-admission failures prove that no invocation or usage was created.

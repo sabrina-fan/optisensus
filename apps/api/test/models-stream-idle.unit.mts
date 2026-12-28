@@ -1,3 +1,4 @@
+import { fakeStore, handle } from './support/budgeted-call-failure-fixtures.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { generateKeyPairSync } from 'node:crypto'
 import { getEventListeners, once } from 'node:events'
@@ -51,6 +52,7 @@ async function loopback(send: (response: ServerResponse) => void) {
   const controller = new AbortController()
   return {
     controller,
+    client,
     requests,
     open: () => client.openStream(caller, input, 'trace-idle', controller.signal),
     async checkClosed() {
@@ -209,4 +211,41 @@ it('MP-005 下游在首次迭代前归还流也立即释放监听', async () => 
   await events.return(undefined)
   expect(getEventListeners(gateway.controller.signal, 'abort')).toHaveLength(0)
   await gateway.checkClosed()
+})
+
+it('MP-005 流式建立前的配置拒绝可释放，已返回片段后同码错误仍待核', async () => {
+  const failure = { code: 'MODEL_CONFIG_INVALID', message: '合成内部信息', retryable: false }
+  const denied = await loopback((response) => {
+    response.writeHead(400, { 'content-type': 'application/json' })
+    response.end(JSON.stringify(failure))
+  })
+  const error = await denied.open().catch((cause: unknown) => cause)
+  expect(error).toMatchObject({ code: 'MODEL_CONFIG_UNAVAILABLE', status: 503, message: '模型配置暂不可用' })
+  const before = fakeStore()
+  await expect(before.service.handleError(handle, error)).resolves.toEqual({ kind: 'released' })
+  await denied.checkClosed()
+
+  const interrupted = await loopback((response) => response.end(chunk + frame('error', failure)))
+  const { service, state } = fakeStore()
+  const stream = service.wrapStream({ handle, stream: await interrupted.open(), readDetail: undefined })
+  const events = []
+  for await (const event of stream.events) events.push(event)
+  expect(events.map((event) => event.type)).toEqual(['chunk', 'error'])
+  expect(events[1]).toMatchObject({ code: 'MODEL_CONFIG_UNAVAILABLE', message: '模型配置暂不可用' })
+  expect(state.releases).toHaveLength(0)
+  expect(state.reviews).toHaveLength(1)
+  await interrupted.checkClosed()
+})
+
+it('MP-005 查单即使与流式提交同路径也不能证明未受理', async () => {
+  const gateway = await loopback((response) => {
+    response.writeHead(400, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ code: 'MODEL_CONFIG_INVALID' }))
+  })
+  const error = await gateway.client
+    .getInvocation(caller, 'stream', 'trace-idle')
+    .catch((cause: unknown) => cause)
+  expect(gateway.requests).toEqual(['GET /v1/models/invocations/stream'])
+  const { service } = fakeStore()
+  await expect(service.handleError(handle, error)).resolves.toMatchObject({ kind: 'review' })
 })

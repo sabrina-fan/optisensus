@@ -182,3 +182,67 @@ test('重复终态通知并发到达时只结算一次且不重复扣费', async
   assert.equal(final.ledgerEntries.map((entry) => entry.id).join(','), ledgerIds)
   assert.equal(account(final, COMPUTE, ASYNC_MODEL).settledAmount, 17)
 })
+
+test('模型提交明确拒绝无效配置时释放两项预留，公开错误仍脱敏', async () => {
+  const sc = await newModelScenario({ modelId: SYNC_MODEL })
+  await configureModelBudget(sc, SYNC_MODEL)
+  harness.simulator.failNextSubmit(400, 'MODEL_CONFIG_INVALID')
+  const response = await submit(sc, 'budget-invalid-config')
+  assert.equal(response.status, 503, response.text)
+  assert.partialDeepStrictEqual(response.body, {
+    code: 'MODEL_CONFIG_UNAVAILABLE',
+    message: '模型配置暂不可用',
+  })
+  const view = await summary(sc)
+  assert.deepEqual(
+    view.reservations.map((row) => row.status),
+    ['released', 'released'],
+  )
+  assert.deepEqual(view.ledgerEntries.map((row) => row.kind).sort(), [
+    'release',
+    'release',
+    'reserve',
+    'reserve',
+  ])
+  for (const unit of [FEE, COMPUTE]) {
+    assert.equal(account(view, unit, SYNC_MODEL).reservedAmount, 0)
+    assert.equal(account(view, unit, SYNC_MODEL).settledAmount, 0)
+  }
+})
+
+test('配置服务 500 和同码 503 不足以证明模型未受理', async () => {
+  for (const [status, code, reason] of [
+    [500, 'MODEL_CONFIG_UNAVAILABLE', 'model_config_unavailable'],
+    [503, 'MODEL_CONFIG_INVALID', 'platform_unavailable'],
+  ] as const) {
+    const sc = await newModelScenario({ modelId: SYNC_MODEL })
+    await configureModelBudget(sc, SYNC_MODEL)
+    harness.simulator.failNextSubmit(status, code)
+    const response = await submit(sc, 'budget-config-unknown-' + status)
+    assert.equal(response.status, 503, response.text)
+    assertReservedWithReview(await summary(sc), 'call_outcome_unknown:' + reason)
+  }
+})
+
+test('丢失受理回执后查单返回 400 MODEL_CONFIG_INVALID 仍待核，恢复原单只结算一次', async () => {
+  const sc = await newModelScenario({ modelId: SYNC_MODEL })
+  await configureModelBudget(sc, SYNC_MODEL)
+  const key = 'lost-config-lookup'
+  harness.simulator.loseNextResponseAfterCommit()
+  assert.equal((await submit(sc, key)).status, 503)
+  const before = await summary(sc)
+  assert.equal(before.totals.reservedAmount, 150)
+  const start = harness.simulator.requests.length
+  harness.simulator.failNextLookup(400, 'MODEL_CONFIG_INVALID')
+  const lookup = await submit(sc, key)
+  assert.equal(lookup.status, 503, lookup.text)
+  const pending = await summary(sc)
+  assert.equal(pending.totals.reservedAmount, 150)
+  assert.ok(pending.ledgerEntries.some((entry) => entry.kind === 'review'))
+  assert.ok(pending.ledgerEntries.every((entry) => entry.kind !== 'release'))
+  assert.equal((await submit(sc, key)).status, 200)
+  assert.ok(harness.simulator.requests.slice(start).every((req) => req.method === 'GET'))
+  const recovered = await summary(sc)
+  assert.equal(recovered.totals.reservedAmount, 0)
+  assert.equal(recovered.totals.settledAmount, 17)
+})
