@@ -1,3 +1,4 @@
+import { formatCny, type Cny } from './cny.ts'
 import { legacyMicros } from './budget-cny.ts'
 import { parseGenerationConfigView, type ModelGenerationConfigView } from './mp-005-generation-view.ts'
 import { MP005_CONTRACT, MP005_PATTERNS, isJsonValue, isRecord } from './mp-005-contract.js'
@@ -60,6 +61,7 @@ export type ModelUsageView = {
   totalTokens?: number
   audioMs?: number
   providerFeeMicros?: number
+  providerFeeCny?: Cny | null
 }
 
 export type ModelInvocationView = {
@@ -316,15 +318,11 @@ function parseErrorView(value: unknown): ModelInvocationErrorView | undefined {
 
 const usageKeys = ['inputTokens', 'outputTokens', 'totalTokens', 'audioMs', 'providerFeeMicros'] as const
 
-type UsageKey = (typeof usageKeys)[number]
-
-function isUsageKey(value: string): value is UsageKey {
-  return (usageKeys as readonly string[]).includes(value)
-}
+const allowedUsageKeys = new Set<string>([...usageKeys, 'providerFeeCny'])
 
 function parseUsageView(value: unknown): ModelUsageView | undefined {
   if (!isRecord(value)) return undefined
-  if (Object.keys(value).some((key) => key !== 'providerFeeCny' && !isUsageKey(key))) return undefined
+  if (Object.keys(value).some((key) => !allowedUsageKeys.has(key))) return undefined
   const usage: ModelUsageView = {}
   for (const key of usageKeys) {
     if (!Object.hasOwn(value, key)) continue
@@ -332,14 +330,18 @@ function parseUsageView(value: unknown): ModelUsageView | undefined {
     if (parsed === undefined) return undefined
     usage[key] = parsed
   }
-  if (Object.hasOwn(value, 'providerFeeCny')) {
-    try {
-      const micros = legacyMicros(value.providerFeeCny, usage.providerFeeMicros)
-      if (micros !== null) usage.providerFeeMicros = micros
-    } catch (error) {
-      if (error instanceof RangeError) return undefined
-      throw error
-    }
+  if (!Object.hasOwn(value, 'providerFeeCny')) return usage
+  return withProviderFee(usage, value.providerFeeCny)
+}
+
+function withProviderFee(usage: ModelUsageView, fee: unknown): ModelUsageView | undefined {
+  try {
+    const micros = legacyMicros(fee, usage.providerFeeMicros)
+    if (micros !== null) usage.providerFeeMicros = micros
+    usage.providerFeeCny = micros === null ? null : formatCny(BigInt(micros))
+  } catch (error) {
+    if (error instanceof RangeError) return undefined
+    throw error
   }
   return usage
 }
@@ -404,4 +406,11 @@ export function parseInvocationSubmitResponse(
   return httpStatus === (envelope.replayed ? 200 : 202)
     ? { replayed: envelope.replayed, invocation }
     : undefined
+}
+
+export function invocationMoneyView(invocation: unknown, header: unknown): unknown {
+  if (!isRecord(invocation) || !isRecord(invocation.usage)) return invocation
+  const { providerFeeCny, ...legacy } = invocation.usage
+  const usage = header === 'CNY' ? { ...legacy, providerFeeCny: providerFeeCny ?? null } : legacy
+  return { ...invocation, usage }
 }

@@ -1,3 +1,4 @@
+import { invocationMoneyView } from './mp-005-views.js'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { AccessError } from './access-policy.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
@@ -42,7 +43,7 @@ async function pumpEvents(
       writeSse(reply, 'completed', {
         status: 'ok',
         replayed: event.replayed,
-        invocation: event.invocation,
+        invocation: invocationMoneyView(event.invocation, reply.request.headers['x-optisensus-money']),
       })
       return
     }

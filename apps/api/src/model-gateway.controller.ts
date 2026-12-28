@@ -1,6 +1,8 @@
+import { invocationMoneyView } from './mp-005-views.js'
+import { isRecord } from './mp-005-contract.js'
 import { Controller, Get, Inject, Post, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import { executeHttpResult, routeParam, sendHttpFailure } from './http-result.js'
+import { executeHttpResult, type HttpResult, routeParam, sendHttpFailure } from './http-result.js'
 import { modelRouteOf, queryOf } from './model-http.js'
 import { serveModelInvocationStream } from './model-gateway-stream.js'
 import { ModelGatewayService, type ModelGatewayProjectRoute } from './model-gateway.service.js'
@@ -14,13 +16,23 @@ function projectRouteOf(request: FastifyRequest): ModelGatewayProjectRoute {
   return { ...modelRouteOf(request), projectId: routeParam(request, 'projectId') }
 }
 
+function modelResult(reply: FastifyReply, event: string, run: () => Promise<HttpResult>): Promise<void> {
+  return executeHttpResult(reply, event, async () => {
+    const result = await run()
+    const { body } = result
+    if (!isRecord(body) || !body.invocation) return result
+    const invocation = invocationMoneyView(body.invocation, reply.request.headers['x-optisensus-money'])
+    return { ...result, body: { ...body, invocation } }
+  })
+}
+
 @Controller()
 export class ModelGatewayController {
   constructor(@Inject(ModelGatewayService) private readonly models: ModelGatewayService) {}
 
   @Get(`${base}/capabilities`)
   capabilities(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.request_failed', () =>
+    return modelResult(reply, 'models.request_failed', () =>
       this.models.capabilities(modelRouteOf(request), queryOf(request)),
     )
   }
@@ -51,56 +63,56 @@ export class ModelGatewayController {
 
   @Post(`${base}/invocations`)
   submitInvocation(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.request_failed', () =>
+    return modelResult(reply, 'models.request_failed', () =>
       this.models.submitInvocation(modelRouteOf(request), request.body),
     )
   }
 
   @Post(`${projectBase}/vision`)
   visionProjectSample(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.request_failed', () =>
+    return modelResult(reply, 'models.request_failed', () =>
       this.models.visionProjectSample(projectRouteOf(request), request.body),
     )
   }
 
   @Post(`${projectBase}/ocr`)
   ocrProjectSample(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.ocr_failed', () =>
+    return modelResult(reply, 'models.ocr_failed', () =>
       this.models.ocrProjectSample(projectRouteOf(request), request.body),
     )
   }
 
   @Post(`${projectBase}/depth`)
   depthProjectSample(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.depth_failed', () =>
+    return modelResult(reply, 'models.depth_failed', () =>
       this.models.depthProjectSample(projectRouteOf(request), request.body),
     )
   }
 
   @Post(`${projectBase}/generate/preflight`)
   preflightProjectGeneration(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.generate_preflight_failed', () =>
+    return modelResult(reply, 'models.generate_preflight_failed', () =>
       this.models.preflightProjectGeneration(projectRouteOf(request), request.body),
     )
   }
 
   @Post(`${projectBase}/generate/recover`)
   recoverImage(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.generate_recover_failed', () =>
+    return modelResult(reply, 'models.generate_recover_failed', () =>
       this.models.recoverImage(projectRouteOf(request), request.body),
     )
   }
 
   @Post(`${projectBase}/generate`)
   generateProjectArtifacts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.generate_failed', () =>
+    return modelResult(reply, 'models.generate_failed', () =>
       this.models.generateProjectArtifacts(projectRouteOf(request), request.body),
     )
   }
 
   @Get(`${projectBase}/generate/:invocationId`)
   collectGeneratedArtifacts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.generate_collect_failed', () =>
+    return modelResult(reply, 'models.generate_collect_failed', () =>
       this.models.collectGeneratedArtifacts(
         projectRouteOf(request),
         routeParam(request, 'invocationId'),
@@ -111,14 +123,14 @@ export class ModelGatewayController {
 
   @Get(`${base}/invocations/:invocationId`)
   getInvocation(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.request_failed', () =>
+    return modelResult(reply, 'models.request_failed', () =>
       this.models.getInvocation(modelRouteOf(request), routeParam(request, 'invocationId')),
     )
   }
 
   @Post(`${base}/invocations/:invocationId/cancel`)
   cancelInvocation(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'models.request_failed', () =>
+    return modelResult(reply, 'models.request_failed', () =>
       this.models.cancelInvocation(modelRouteOf(request), routeParam(request, 'invocationId'), request.body),
     )
   }

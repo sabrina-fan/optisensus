@@ -301,3 +301,24 @@ test('MP-005 流式调用的角色、匿名与流前中台错误均阻断且不�
   assertApiError(wrongMedia, 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
   assert.equal(harness.simulator.operations.length, operationsBefore)
 })
+
+test('MP-CNY 流式完成事件不猜测旧回执的币种', async () => {
+  const body = submitBody('stream-cny', {
+    profileKey: 'stream-basic',
+    parameters: { prompt: '合成流式' },
+    input: { stream: true, messages: [{ role: 'user', content: '合成输入' }] },
+  })
+  const response = await harness.api(sc, '/invocations/stream', {
+    method: 'POST',
+    body,
+    headers: { Accept: 'text/event-stream', 'X-Optisensus-Money': 'CNY' },
+  })
+  assert.deepEqual(completedInvocation(response).usage, {
+    inputTokens: 11,
+    outputTokens: 7,
+    totalTokens: 18,
+    providerFeeMicros: 9,
+    providerFeeCny: null,
+  })
+  assertStreamInvocation(completedInvocation(await stream(body)))
+})
