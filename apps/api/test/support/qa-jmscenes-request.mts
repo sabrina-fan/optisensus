@@ -45,33 +45,73 @@ export function daytime({ id, round_key }: GenerationBase['task']) {
 }
 
 type Extra = { label: 'product' | 'location' | 'tail_frame'; digest: string; version?: string }
+type ReferenceItem = {
+  label: 'person' | 'voice' | Extra['label']
+  digest: string
+  mediaType: string
+  version?: string
+}
+
+function expectedMedia(base: GenerationBase, label: 'person' | 'voice'): ReferenceItem {
+  const item = base.task.media[label]!
+  return { label, digest: item.sha256, mediaType: item.contentType }
+}
+
+function referenceSequence(base: GenerationBase, extras: Extra[]): ReferenceItem[] {
+  const attachments = extras.map((entry) => ({ ...entry, mediaType: 'image/png' }))
+  return base.task.kind === 'tour'
+    ? [expectedMedia(base, 'person'), expectedMedia(base, 'voice'), ...attachments]
+    : [expectedMedia(base, 'person'), ...attachments, expectedMedia(base, 'voice')]
+}
+
+function assertPortraitSource(
+  base: GenerationBase,
+  reference: GenerationAttemptView['references'][number],
+  item: ReferenceItem,
+): void {
+  assert.equal(reference.cropVersion, 'head-motion-face-v1')
+  assert.ok(reference.sourceVersionId)
+  assert.notEqual(reference.platformVersionId, reference.sourceVersionId)
+  const source = base.platform.version(reference.sourceVersionId)
+  assert.equal(source?.sha256, item.digest)
+  assert.equal(source?.contentType, item.mediaType)
+}
+
+function requestReference(
+  base: GenerationBase,
+  reference: GenerationAttemptView['references'][number],
+  item: ReferenceItem,
+  portrait: boolean,
+) {
+  const assetVersionId = reference.platformVersionId
+  assert.ok(assetVersionId)
+  if (portrait) {
+    assertPortraitSource(base, reference, item)
+  } else {
+    assert.equal(reference.digest, item.digest)
+    assert.equal(reference.mediaType, item.mediaType)
+  }
+  const asset = base.platform.version(assetVersionId)
+  assert.equal(asset?.sha256, reference.digest)
+  assert.equal(asset?.contentType, reference.mediaType)
+  assert.equal(asset?.ownerNamespace, base.group.namespace)
+  if (item.version) assert.equal(assetVersionId, item.version)
+  return {
+    role: item.label === 'voice' ? ('audio_reference' as const) : ('reference' as const),
+    sample: { assetVersionId, digest: reference.digest, mediaType: reference.mediaType },
+  }
+}
+
 function mediaReferences(base: GenerationBase, attempt: GenerationAttemptView, extras: Extra[]) {
   const tour = base.task.kind === 'tour'
-  const media = (label: 'person' | 'voice') => {
-    const item = base.task.media[label]!
-    return { label, digest: item.sha256, mediaType: item.contentType }
-  }
-  const attachments = extras.map((e) => ({ ...e, mediaType: 'image/png' }))
-  const sequence = tour
-    ? [media('person'), media('voice'), ...attachments]
-    : [media('person'), ...attachments, media('voice')]
+  const sequence = referenceSequence(base, extras)
   assert.deepEqual(
     attempt.references.map((r) => r.label),
     sequence.map((r) => r.label),
   )
-  const references = sequence.map((item, i) => {
-    const assetVersionId = attempt.references[i]!.platformVersionId
-    assert.ok(assetVersionId)
-    const asset = base.platform.version(assetVersionId)
-    assert.equal(asset?.sha256, item.digest)
-    assert.equal(asset?.contentType, item.mediaType)
-    assert.equal(asset?.ownerNamespace, base.group.namespace)
-    if ('version' in item && item.version) assert.equal(assetVersionId, item.version)
-    return {
-      role: item.label === 'voice' ? 'audio_reference' : 'reference',
-      sample: { assetVersionId, digest: item.digest, mediaType: item.mediaType },
-    }
-  })
+  const references = sequence.map((item, index) =>
+    requestReference(base, attempt.references[index]!, item, tour && item.label === 'person'),
+  )
   assert.equal(new Set(references.map((r) => r.sample.assetVersionId)).size, references.length)
   return references
 }

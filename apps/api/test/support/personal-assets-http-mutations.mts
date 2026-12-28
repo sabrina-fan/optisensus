@@ -255,11 +255,11 @@ async function exerciseSync(env: MutationEnv, textId: string, image: PersonalAss
   assert.equal(grant.status, 400)
 }
 
-export async function runMutationScenario(
+async function createMutationEnv(
   ctx: FlowContext,
   platform: AssetsPlatformStub,
   workspace: IcWorkspace,
-): Promise<void> {
+): Promise<MutationEnv> {
   const { workspaceId } = workspace
   const cookie = workspace.account.cookie
   const group = {
@@ -289,7 +289,7 @@ export async function runMutationScenario(
     expectedVersion: createdCanvas.version,
     document: { ...createdCanvas.document, nodes },
   })
-  const env: MutationEnv = {
+  return {
     ctx,
     cookie,
     workspaceId,
@@ -298,11 +298,16 @@ export async function runMutationScenario(
     nodeOne,
     nodeTwo,
   }
-  const text = await createText(ctx, cookie, workspaceId)
-  const textCreated = await listPersonal(ctx, cookie, workspaceId)
-  await rejectInvalidInputs(ctx, cookie, workspaceId, textCreated.receipt)
+}
+
+async function updateTextEntry(
+  ctx: FlowContext,
+  workspaceId: string,
+  cookie: string,
+  textId: string,
+): Promise<void> {
   const updated = bodyOf(
-    await requestPersonal(ctx, cookie, workspaceId, `/entries/${text.id}/update`, {
+    await requestPersonal(ctx, cookie, workspaceId, `/entries/${textId}/update`, {
       body: {
         title: '场景二提示词',
         content: '窗边书桌与台灯',
@@ -315,6 +320,19 @@ export async function runMutationScenario(
   assert.equal(updated.entry?.title, '场景二提示词')
   assert.equal(updated.entry?.content, '窗边书桌与台灯')
   assert.equal(updated.receipt.revision, 2)
+}
+
+export async function runMutationScenario(
+  ctx: FlowContext,
+  platform: AssetsPlatformStub,
+  workspace: IcWorkspace,
+): Promise<void> {
+  const env = await createMutationEnv(ctx, platform, workspace)
+  const { cookie, workspaceId } = env
+  const text = await createText(ctx, cookie, workspaceId)
+  const textCreated = await listPersonal(ctx, cookie, workspaceId)
+  await rejectInvalidInputs(ctx, cookie, workspaceId, textCreated.receipt)
+  await updateTextEntry(ctx, workspaceId, cookie, text.id)
   const image = await createImage(ctx, cookie, workspaceId, platform)
   await exerciseReferences(env, image.entry)
   await exerciseSync(env, text.id, image.entry)
