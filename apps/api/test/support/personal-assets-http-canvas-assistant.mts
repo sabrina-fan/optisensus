@@ -10,7 +10,8 @@ import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
 import { canvasOf, createCanvas } from './canvas-http-client.mts'
 import { syntheticPng, type IcWorkspace, type PersonalAssetEntryView } from './personal-assets-http-setup.mts'
-import { bindingOf, fixture, type Fixture } from './personal-assets-http-assistant-fixture.mts'
+import { bindingOf } from './personal-assets-http-canvas-shared.mts'
+import { fixture, type Fixture } from './personal-assets-http-assistant-fixture.mts'
 
 type Action = Awaited<ReturnType<Fixture['propose']>>['undo']
 type Deleted = Awaited<ReturnType<typeof releaseNode>>
