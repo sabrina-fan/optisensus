@@ -304,6 +304,9 @@ test('IC-010 未请求整理时即使已授权也不允许自动重排', async (
     turnScope: { mode: 'all' },
   })
   assert.equal(ok.status, 200)
+  const allowed = harness.simulator.requests.at(-1)?.body as { input: { messages: { content: string }[] } }
+  assert.match(allowed.input.messages[0]!.content, /## 10. arrange_nodes 使用/u)
+  assert.doesNotMatch(allowed.input.messages[0]!.content, /create_group|delete_node/u)
   assert.equal((await listChanges(harness, sc, id)).length, 1)
 })
 
