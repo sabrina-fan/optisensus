@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createApiClient } from './identity-http-client.mts'
 
 type ModelBudget = {
+  entitlementId?: string
   workspaceId: string
   workbench: 'cy' | 'ic' | 'jm'
   model: string
@@ -28,6 +29,7 @@ export async function configureTestModelBudget(
   apiBase: string,
   account: { cookie: string; userId: string },
   {
+    entitlementId,
     workspaceId,
     workbench,
     model,
@@ -41,6 +43,7 @@ export async function configureTestModelBudget(
     alsoFund = [],
   }: ModelBudget,
 ): Promise<void> {
+  assert.ok(entitlementId, '测试预算必须绑定开通号')
   const client = createApiClient(apiBase)
   const base = `/v1/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/${workbench}/usage`
   for (const userId of new Set([account.userId, ...alsoFund])) {
@@ -49,6 +52,7 @@ export async function configureTestModelBudget(
         method: 'PUT',
         cookie: account.cookie,
         body: {
+          entitlementId,
           userId,
           model,
           unit,
