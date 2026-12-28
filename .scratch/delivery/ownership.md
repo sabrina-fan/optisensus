@@ -74,6 +74,7 @@
 | MP-006-R | [MP-006-R](issues/MP-006-R.md) | 【平台新增】语音处理 · 实时转写 | MP-005 | 无 |
 | MP-006-T | [MP-006-T](issues/MP-006-T.md) | 【平台新增】语音处理 · 百炼语音合成 | MP-005 | 无 |
 | MP-006-V | [MP-006-V](issues/MP-006-V.md) | 【平台新增】语音处理 · 人声区间、静音与语速 | MP-003、MP-005 | 无 |
+| MP-CNY | [MP-CNY](issues/MP-CNY.md) | 双仓人民币金额契约与历史账本迁移 | MP-005 | 无 |
 | SH-004 | [SH-004](issues/SH-004.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】模型接入 · 网页配置模型与回退 | MP-005 | 无 |
 | CY-001-B | [CY-001-B](issues/CY-001-B.md) | 【CY·Studio】工程剪辑 · 按停顿剪辑口播 | CY-001、MP-006-V | 无 |
 | CY-003 | [CY-003](issues/CY-003.md) | 【CY·Studio】代码动画 · 动画配方预览与渲染 | CY-001、MP-007、SH-006 | 无 |
@@ -93,6 +94,7 @@
 | JM-003、JM-001 | [JM-001](issues/JM-001.md) | 【即梦自动生成工作台】授权模型选择与建立口播任务 | JM-002、SH-004 | 无 |
 | JM-004 | [JM-004](issues/JM-004.md) | 【即梦自动生成工作台】语音转写与标点恢复 · 转写、校订与回听 | MP-006、SH-004 | 无 |
 | MP-005-C | [MP-005-C](issues/MP-005-C.md) | 【平台新增】AI 模型 · 共享模型目录与作用域隔离 | MP-005、SH-004 | 无 |
+| MP-COST | [MP-COST](issues/MP-COST.md) | 模型用量计费与供应商账单对账 | MP-CNY | 无 |
 | QA-AI、QA-SPEECH | [QA-AI](issues/QA-AI.md) | 【三个工作台】模型调用、提示词与语音流程一致性 | ENG-ENV、MP-005-I、MP-005-S、MP-006-R | CY-004、IC-015-B、IC-016、JM-013 |
 | QA-HOST | [QA-HOST](issues/QA-HOST.md) | 【平台新增】业务服务器切换 | ENG-ENV、SH-007 | 无 |
 | QA-RUNTIME、QA-RENDER | [QA-RUNTIME](issues/QA-RUNTIME.md) | 【平台新增】跨仓契约与执行器验收 | ENG-ENV | CY-006、CY-012、IC-013、IC-014、IC-016、JM-010、MP-005-C、MP-005-I、MP-006-R |
@@ -117,6 +119,7 @@
 | CY-015、CY-015-B | [CY-015](issues/CY-015.md) | 【CY·Studio】批量配对、风格轮换与单条补交 | CY-012 | 无 |
 | JM-008、JM-008-B | [JM-008](issues/JM-008.md) | 【即梦自动生成工作台】人物、产品与同服装参考 | JM-007 | 无 |
 | MP-011、JM-010、JM-010-B | [JM-010](issues/JM-010.md) | 【即梦自动生成工作台】口播和带看分段编排、提交及取回 | JM-006、JM-009、MP-005-S、SH-005 | JM-008 |
+| JM-CNY | [JM-CNY](issues/JM-CNY.md) | 即梦 API 人民币预算与网页积分隔离 | MP-CNY、JM-009 | MP-COST |
 | UI-005 | [UI-005](issues/UI-005.md) | 【CY·Studio】模块首页与剪辑操作 | UI-002、CY-002、CY-007 | 无 |
 | JM-DATA | [JM-DATA](issues/JM-DATA.md) | 【即梦自动生成工作台】发布服装、场景与带看预设 | DATA-001、JM-007、JM-008 | 无 |
 | QA-CY | [QA-CY](issues/QA-CY.md) | 【CY·Studio】16 项独立验收 | CY-001-B、CY-004、CY-007、CY-008、CY-013、CY-014、CY-015、CY-016、QA-FRAME@重开 | 无 |
@@ -129,4 +132,4 @@
 | QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME@核心 | 无 |
 | QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC | QA-JM |
 | UI-006 | [UI-006](issues/UI-006.md) | 【即梦自动生成工作台】任务侧栏与口播制作 | UI-002、JM-001、JM-011 | 无 |
-| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY |
