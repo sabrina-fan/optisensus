@@ -123,6 +123,13 @@ export function attemptMetaOf(attempt: JmGenerationAttempt): string {
   return `${generationModeLabel(attempt.mode)} · ${attempt.resolution} · ${attempt.aspectRatio} · ${attempt.durationSec} 秒 · ${attempt.profileKey} v${attempt.configVersion}（${attempt.modelId}）`
 }
 
+export function generationDurationOf(attempt: JmGenerationAttempt): string {
+  const request = `请求时长 ${attempt.durationSec} 秒`
+  const receipt = attempt.artifact?.durationMs
+  if (receipt == null) return `${request} · 平台回执时长未提供`
+  return `${request} · 平台回执时长 ${receipt} ms。平台可能沿用请求值，实际片长和费用需另行核实。`
+}
+
 export function remakeCostText(cost: JmRemakeCost, cny = false): string {
   if (cost.additionalEstimatedAmount === null || (cny && cost.currency !== 'CNY'))
     return '新增预计消耗：待核价'

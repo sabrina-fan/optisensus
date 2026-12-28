@@ -10,6 +10,7 @@ import {
   artifactSummaryOf,
   attemptMetaOf,
   continuitySummaryOf,
+  generationDurationOf,
   generationModeLabel,
   generationPlanLabel,
   generationResolutionForPlan,
@@ -196,6 +197,11 @@ function SegmentArtifactSummary({
       >
         {artifact ? artifactSummaryOf(artifact) : '成片产物：尚无'}
       </p>
+      {latest && (
+        <div role="note" aria-label="时长来源" className={styles.metaText}>
+          {generationDurationOf(latest)}
+        </div>
+      )}
       <p
         className={styles.metaText}
         data-testid={`narration-generation-references-${segmentIndex}`}
