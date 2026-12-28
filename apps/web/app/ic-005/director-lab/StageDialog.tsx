@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, type ReactNode, type KeyboardEvent } from 'rea
 import { AssetPanel } from './AssetPanel.tsx'
 import { CameraPanel } from './CameraPanel.tsx'
 import { CapturePanel } from './CapturePanel.tsx'
+import { MoviePanel } from './MoviePanel.tsx'
 import { MotionPanel } from './MotionPanel.tsx'
 import { ScenePanel } from './ScenePanel.tsx'
 import { StageViewport } from './StageViewport.tsx'
@@ -84,6 +85,11 @@ function StageHeader({ controller, busy, saveStatus }: DialogProps & { busy: boo
         {controller.actionError && <p role="alert">{controller.actionError}</p>}
       </div>
       <div className={styles.dialogActions}>
+        {controller.video.encoding && (
+          <button type="button" className={styles.secondaryButton} onClick={controller.video.cancel}>
+            取消导出
+          </button>
+        )}
         {controller.tray.canCancel && (
           <button type="button" className={styles.secondaryButton} onClick={controller.tray.cancel}>
             取消取景
@@ -117,6 +123,7 @@ function StageContent({ controller }: { controller: DirectorLabController }) {
       </div>
       <aside className={styles.stageSide}>
         <CameraPanel controller={controller} />
+        <MoviePanel controller={controller} />
         <CapturePanel controller={controller} />
       </aside>
     </div>

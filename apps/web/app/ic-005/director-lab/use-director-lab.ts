@@ -50,6 +50,7 @@ export type DirectorLabController = {
   loadStatus: LoadStatus
   loadFailure: string | null
   loading: boolean
+  video: ReturnType<typeof useCaptureAction>['video']
   tray: ReturnType<typeof useCaptureAction>['tray']
   captureState: CaptureState
   capturing: boolean
@@ -118,6 +119,7 @@ export function useDirectorLab(
     loadFailure: load.loadFailure,
     loading,
     panorama,
+    video: captureAction.video,
     tray: captureAction.tray,
     captureState: captureAction.captureState,
     capturing: captureAction.capturing,

@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { DirectorSave, writeBlocks, type SaveOptions, type WriteBlock } from './director-save.ts'
 import { directorWriter, openDraft, validateFixtures, type DirectorDraft } from './director-draft.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
+import { MovieNode } from './MoviePanel.tsx'
 import { CaptureNodeCard } from './CanvasPanel.tsx'
 import { StageDialog } from './StageDialog.tsx'
 import { errorMessage } from './capture.ts'
@@ -246,6 +247,11 @@ export function CanvasDirectors(props: Props) {
       </div>
       {!draft && blocked !== null && <p role="alert">{writeBlocks[blocked]}</p>}
       {error && <p role="alert">{error}</p>}
+      {canvas.document.nodes
+        .filter((n) => n.type === 'video' && n.metadata.derivedKind === 'director-movie')
+        .map((n) => (
+          <MovieNode key={n.id} node={n} />
+        ))}
       {canvas.document.nodes.filter(isCaptureNode).map((node) => (
         <CaptureNodeCard key={node.id} node={node} />
       ))}

@@ -1,5 +1,6 @@
 'use client'
 
+import { useMovie } from './use-movie.ts'
 import { useShotTray } from './use-shot-tray.ts'
 import { useRef, useState } from 'react'
 import {
@@ -114,5 +115,6 @@ export function useCaptureAction(options: CaptureOptions) {
   }
 
   const tray = useShotTray(options, { busy: capturingRef, setBusy: setCapturing, status: setCaptureState })
-  return { captureState, capturing, capture, tray }
+  const video = useMovie(options, capturingRef, setCapturing)
+  return { captureState, capturing, capture, tray, video }
 }

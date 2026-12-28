@@ -102,7 +102,7 @@ export function createInitialDocument(): LabDocument {
   }
 }
 
-function directorNodeOf(document: LabDocument): LabNode {
+export function directorNodeOf(document: LabDocument): LabNode {
   const node = document.nodes.find(
     (entry) => entry.id === (document.directorId ?? DIRECTOR_NODE_ID) && entry.type === 'director',
   )
@@ -199,7 +199,7 @@ function nextCaptureNumber(document: LabDocument): number {
   return next
 }
 
-function capturePosition(document: LabDocument, director: LabNode): { x: number; y: number } {
+export function capturePosition(document: LabDocument, director: LabNode): { x: number; y: number } {
   let y = director.position.y
   for (const edge of document.edges) {
     if (edge.fromNodeId !== director.id) continue

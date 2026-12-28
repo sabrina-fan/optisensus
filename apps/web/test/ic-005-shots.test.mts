@@ -1,3 +1,4 @@
+import './support/ic-005-video.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium, expect, type Page } from '@playwright/test'
