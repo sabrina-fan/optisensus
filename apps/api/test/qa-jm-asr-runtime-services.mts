@@ -69,7 +69,8 @@ export async function runtime(t: TestContext) {
     t.diagnostic('临时环境已清理 ' + env.runId)
   })
   // 负载套件默认网关把语音转到模拟器。本次业务进程直连中台，保留正式媒体 Worker。
-  const { base } = await env.startExtraBusinessApi({ TC_PLATFORM_BASE_URL: env.urls.platformApi })
+  const overrides = { TC_PLATFORM_BASE_URL: env.urls.platformApi }
+  const { base, name } = await env.startExtraBusinessApi(overrides)
   const group = await identity(env, 'jm')
   const ctx = { ...env.ctx, client: createApiClient(base) }
   const project = await createNamedProject(ctx, group, 'JM 文件转写回环')
@@ -78,6 +79,12 @@ export async function runtime(t: TestContext) {
     group,
     project,
     entitlementId: seededOpeningId(env.context, group),
+    async restartApis() {
+      await env.stopService(name)
+      await env.restartPlatformApi()
+      const next = await env.startExtraBusinessApi(overrides, name)
+      ctx.client = createApiClient(next.base)
+    },
     ...platform(env, group, keys.privateKey),
   }
 }

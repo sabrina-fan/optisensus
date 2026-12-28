@@ -210,6 +210,12 @@ test(
     assert.partialDeepStrictEqual(row.timelineSummary, { sentenceCount: 2, wordCount: 2 })
     const { usageId, detail } = await verifyReceipt(scene, posted.transcriptionId)
     const after = await verifyBudget(scene, usageId)
+    assert.deepEqual(
+      row.backups.map((backup) => backup.text),
+      [task.script],
+    )
+    t.diagnostic(`同源视频 SHA-256 ${scene.source.sha256}，PCM SHA-256 ${sha256Hex(scene.wav.subarray(44))}`)
+    await base.restartApis()
     assert.deepEqual(await read(), row)
     assert.deepEqual(await summary(), after)
     assert.deepEqual(await base.usage(usageId), detail)
