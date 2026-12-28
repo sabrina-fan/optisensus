@@ -1,5 +1,7 @@
 import { uploadJmParts } from './jm-upload-part.ts'
-import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { directGrant, invalidGrant, UploadPartError } from './upload-grant.ts'
+import { uploadRecovery, verifiedPartNumbers } from './upload-recovery.ts'
+import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import { sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import { parseErrorEnvelope } from './model-settings-envelopes.ts'
 import {
@@ -149,36 +151,113 @@ async function renewUpload(
   )
 }
 
+function currentBenchmarkActor(): Promise<string> {
+  return request(
+    '/api/auth/get-session',
+    'GET',
+    undefined,
+    (payload) => {
+      const id = asRecord(asRecord(payload)?.user)?.id
+      return typeof id === 'string' && id.trim() ? id : undefined
+    },
+    '无法确认当前账号，请重新登录',
+  )
+}
+
+async function benchmarkDigest(file: File) {
+  try {
+    return await sha256OfBlob(file)
+  } catch {
+    throw new JmTranscriptionClientError('JM_BENCHMARK_READ_FAILED', '读取对标视频失败，请重新选择', 0)
+  }
+}
+
+type Progress = (completed: number, total: number) => void
+type BenchmarkOptions = { signal: AbortSignal; onProgress: Progress }
+
+async function uploadContext(options?: Progress | BenchmarkOptions) {
+  if (!options || typeof options === 'function') return { userId: '', onProgress: options, signal: undefined }
+  options.signal.throwIfAborted()
+  const userId = await currentBenchmarkActor()
+  options.signal.throwIfAborted()
+  return { ...options, userId }
+}
+
+function validateTicket(ticket: JmBenchmarkUploadTicket, file: File, pending: string | undefined) {
+  if (totalPartCount(file.size, ticket.partSizeBytes) !== ticket.partCount || ticket.partCount < 1) {
+    throw new JmTranscriptionClientError('JM_BENCHMARK_RESPONSE_INVALID', '对标视频上传会话响应异常', 0)
+  }
+  const direct = directGrant(ticket.uploadGrant)
+  if (
+    pending &&
+    (!direct ||
+      ticket.uploadId !== pending ||
+      ticket.fileName !== file.name ||
+      ticket.contentType !== fileInfo(file).contentType ||
+      ticket.byteSize !== file.size)
+  )
+    invalidGrant()
+  return direct
+}
+
 export async function uploadBenchmarkFile(
   workspaceId: string,
   projectId: string,
   taskId: string,
   file: File,
-  onProgress?: (completed: number, total: number) => void,
+  options?: Progress | BenchmarkOptions,
 ): Promise<JmBenchmark> {
   const prepared = fileInfo(file)
-  const ticket = await startUpload(workspaceId, projectId, taskId, file, prepared)
-  if (totalPartCount(prepared.byteSize, ticket.partSizeBytes) !== ticket.partCount || ticket.partCount < 1) {
-    throw new JmTranscriptionClientError('JM_BENCHMARK_RESPONSE_INVALID', '对标视频上传会话响应异常', 0)
-  }
-  let digest: string
+  const digest = await benchmarkDigest(file)
+  const { signal, userId, onProgress } = await uploadContext(options)
+  const recovery = uploadRecovery(['jm-benchmark', userId, workspaceId, projectId, taskId])
+  const pending = recovery.find(file, digest)
+  let activeId = pending
   try {
-    digest = await sha256OfBlob(file)
-  } catch {
-    throw new JmTranscriptionClientError('JM_BENCHMARK_READ_FAILED', '读取对标视频失败，请重新选择', 0)
+    const ticket = pending
+      ? await renewUpload(workspaceId, projectId, taskId, pending)
+      : await startUpload(workspaceId, projectId, taskId, file, prepared)
+    signal?.throwIfAborted()
+    const direct = validateTicket(ticket, file, pending)
+    if (direct && !pending) {
+      recovery.save(file, digest, ticket.uploadId)
+      activeId = ticket.uploadId
+    }
+    const verified = pending
+      ? await verifiedPartNumbers(file, ticket.partSizeBytes, ticket.uploadedParts)
+      : undefined
+    await uploadJmParts(
+      file,
+      ticket,
+      () => renewUpload(workspaceId, projectId, taskId, ticket.uploadId),
+      onProgress,
+      { verified, signal },
+    )
+    const benchmark = await request(
+      `${uploadPath(workspaceId, projectId, taskId, ticket.uploadId)}/complete`,
+      'POST',
+      { sha256: digest },
+      parseBenchmarkCompleteEnvelope,
+      '对标视频完成响应异常',
+    )
+    if (direct) recovery.clear(ticket.uploadId)
+    return benchmark
+  } catch (error) {
+    if (activeId && closedUpload(error)) {
+      recovery.clear(activeId)
+      throw new UploadPartError('UPLOAD_NOT_PENDING', '对标视频上传会话已结束，请重新选择文件开始上传', 409)
+    }
+    throw error
   }
-  await uploadJmParts(
-    file,
-    ticket,
-    () => renewUpload(workspaceId, projectId, taskId, ticket.uploadId),
-    onProgress,
-  )
-  return request(
-    `${uploadPath(workspaceId, projectId, taskId, ticket.uploadId)}/complete`,
-    'POST',
-    { sha256: digest },
-    parseBenchmarkCompleteEnvelope,
-    '对标视频完成响应异常',
+}
+
+function closedUpload(error: unknown): boolean {
+  if (!(error instanceof JmTranscriptionClientError || error instanceof UploadPartError)) return false
+  return (
+    (error.status === 409 || error.status === 410) &&
+    ['ASSET_UPLOAD_EXPIRED', 'JM_UPLOAD_NOT_PENDING', 'UPLOAD_EXPIRED', 'UPLOAD_NOT_PENDING'].includes(
+      error.code,
+    )
   )
 }
 

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { UploadPartError } from '../../../../../../lib/upload-grant.ts'
 import {
   transcriptionErrorMessage,
   uploadBenchmarkFile,
@@ -15,6 +16,13 @@ export type TranscriptionUploadState = {
   upload: (file: File) => void
 }
 
+function failureMessage(cause: unknown) {
+  const message = transcriptionErrorMessage(cause)
+  return cause instanceof UploadPartError && cause.retryable
+    ? message + '。请在本标签页重新选择同一文件以重试'
+    : message
+}
+
 export function useTranscriptionUpload(input: {
   workspaceId: string
   projectId: string
@@ -27,7 +35,20 @@ export function useTranscriptionUpload(input: {
   const [error, setError] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
 
-  const upload = (file: File): void => {
+  const active = useRef<AbortController | null>(null)
+  useLayoutEffect(() => {
+    setUploading(false)
+    setProgress(null)
+    setError(null)
+    setFileName(null)
+    return () => {
+      active.current?.abort()
+      active.current = null
+    }
+  }, [input.workspaceId, input.projectId, input.taskId, input.canWrite])
+
+  const upload = async (file: File): Promise<void> => {
+    if (active.current) return
     if (!input.canWrite) {
       setError('当前账号为只读成员，不能上传对标视频')
       return
@@ -36,24 +57,31 @@ export function useTranscriptionUpload(input: {
       setError('请先保存口播任务草稿再上传对标视频')
       return
     }
+    const controller = new AbortController()
+    active.current = controller
+    const { signal } = controller
     setUploading(true)
     setProgress(null)
     setError(null)
     setFileName(file.name)
-    uploadBenchmarkFile(input.workspaceId, input.projectId, input.taskId, file, (completed, total) => {
-      setProgress({ completed, total })
-    })
-      .then((benchmark) => {
+    try {
+      const benchmark = await uploadBenchmarkFile(input.workspaceId, input.projectId, input.taskId, file, {
+        signal,
+        onProgress(completed, total) {
+          if (!signal.aborted) setProgress({ completed, total })
+        },
+      })
+      if (!signal.aborted) input.onUploaded(benchmark)
+    } catch (cause) {
+      if (!signal.aborted) setError(failureMessage(cause))
+    } finally {
+      if (active.current === controller) {
+        active.current = null
         setUploading(false)
         setProgress(null)
-        input.onUploaded(benchmark)
-      })
-      .catch((cause: unknown) => {
-        setUploading(false)
-        setProgress(null)
-        setError(transcriptionErrorMessage(cause))
-      })
+      }
+    }
   }
 
-  return { uploading, progress, error, fileName, upload }
+  return { uploading, progress, error, fileName, upload: (file) => void upload(file) }
 }
