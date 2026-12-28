@@ -44,9 +44,9 @@ function draftWord(word: TimelineWord): DraftWord {
 
 function sentenceReviewReasons(sentence: TimelineSentence, words: readonly DraftWord[]): string[] {
   const reasons: string[] = []
-  // 句级回执可能保留末字，但已有词即使全有时码和置信度也未必覆盖整句。
-  const covered = words.reduce((count, word) => count + word.normalizedText.length, 0)
-  if (words.length === 0 || covered < sentence.normalizedText.length) {
+  // 部分回执只给句尾词的时码，不能仅凭总字数较少判定末字丢失。
+  const lastWord = words.findLast((word) => word.normalizedText.length > 0)
+  if (!lastWord || !sentence.normalizedText.endsWith(lastWord.normalizedText)) {
     addReason(reasons, REVIEW_MISSING_WORD_EVIDENCE)
   }
   if (sentence.timingReason !== null) addReason(reasons, sentence.timingReason)
