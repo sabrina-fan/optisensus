@@ -295,3 +295,41 @@ test('函数撤权的 PUBLIC 是角色，函数体和相邻语句中的表仍受
     expect(() => checkAccess(migration, source, tables)).toThrow(denied)
   }
 })
+
+test('函数撤权角色列表不是表名，同名表和函数体仍按归属检查', () => {
+  const migration = book.owner + '/migration.sql'
+  const revoke =
+    'REVOKE ALL ON FUNCTION business.bind_ic_canvas_import_resources(jsonb) FROM canvas_app, PUBLIC;'
+  expect(() => checkAccess(migration, revoke, tables)).not.toThrow()
+  for (const table of ['canvas_app', 'video_jobs', 'business.unknown_table']) {
+    const body = `CREATE FUNCTION f() RETURNS int LANGUAGE sql AS $$ SELECT id FROM ${table} $$;`
+    expect(() => checkAccess(migration, body + revoke, tables)).toThrow(table)
+    expect(() => checkAccess(migration, revoke + `SELECT id FROM ${table}`, tables)).toThrow(table)
+  }
+})
+
+test('触发器事件检查 ON 后的目标表，行字段比较保留子查询的表访问', () => {
+  const migration = 'infrastructure/database/prisma/business/migrations/test/migration.sql'
+  const rows = [
+    { ...book, schema: 'business', table: 'canvas_projects' },
+    { ...video, schema: 'auth' },
+  ]
+  const trigger = (target: string) => `CREATE TRIGGER guard_ic_canvas_import_digest
+    BEFORE INSERT OR UPDATE ON ${target}
+    FOR EACH ROW EXECUTE FUNCTION business.guard_ic_canvas_import_digest();`
+  const body = 'IF NEW.version IS DISTINCT FROM OLD.version THEN RETURN NEW; END IF;'
+  const allowed = trigger('business.canvas_projects')
+  expect(() => checkAccess(migration, allowed, rows)).not.toThrow()
+  expect(() => checkAccess(migration, body + allowed, rows)).not.toThrow()
+  for (const target of ['auth.video_jobs', 'business.unknown_table']) {
+    expect(() => checkAccess(migration, trigger(target), rows)).toThrow(target)
+    expect(() => checkAccess(migration, allowed + `UPDATE ${target} SET id=1`, rows)).toThrow(target)
+    expect(() =>
+      checkAccess(
+        migration,
+        `IF NEW.id IS DISTINCT FROM (SELECT id FROM ${target}) THEN RETURN OLD; END IF;`,
+        rows,
+      ),
+    ).toThrow(target)
+  }
+})
