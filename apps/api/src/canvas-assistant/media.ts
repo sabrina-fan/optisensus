@@ -77,7 +77,7 @@ export const mediaDefinitions = [
   ),
   definition(
     'analyze_video',
-    '当用户确实需要看懂、核实或拆解视频画面时分析已授权视频；只把视频作为生成参考时不要调用。起止毫秒须成对，普通每秒采样最多32秒，detailed 精细每半秒采样最多16秒；长片请指定区间',
+    '分析真实视频节点的画面，传 nodeId 和 question。默认每 1 秒取一帧。用户要求精细拆解，或问题需要看构图、表情、字幕或动作细节时，传 detailed: true，每 0.5 秒取一帧。只把视频作为生成参考时不要调用。仅分析已授权视频。起止毫秒须成对，普通最多32秒，精细最多16秒；长片请指定区间',
     videoProperties,
     ['nodeId', 'question'],
   ),

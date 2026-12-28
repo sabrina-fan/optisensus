@@ -40,13 +40,19 @@ const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
     properties: {},
     required: [],
   }),
-  neighbors('get_upstream_nodes', '用户问来源、上一步或依赖时，读取指定节点所有直接上游的授权摘要'),
-  neighbors('get_downstream_nodes', '用户问结果、后续或影响时，读取指定节点所有直接下游的授权摘要'),
+  neighbors(
+    'get_upstream_nodes',
+    '读取指定节点的所有直接上游节点。用户问来源、上一步或依赖时使用，仅返回授权摘要。',
+  ),
+  neighbors(
+    'get_downstream_nodes',
+    '读取指定节点的所有直接下游节点。用户问结果、后续或影响时使用，仅返回授权摘要。',
+  ),
   neighbors('get_connected_nodes', '读取指定节点直接连接的上下游节点。'),
   tool(
     'create_primary_script_node',
     'write',
-    '仅用于新创作流程首次创建正式主剧本或总制作稿，固定 550×600；不得用于普通笔记，已有正式剧本时不重建。正文同时作提示词，projectTitle 仅建议待命名项目的名称，是否采纳由本人确认，不能覆盖已命名项目。提供来源时须另获创建连线授权',
+    '仅用于新创作流程首次创建正式主剧本或总制作稿，固定使用主剧本节点尺寸。尺寸为 550×600；不得用于普通笔记，已有正式剧本时不重建。正文同时作提示词，projectTitle 仅建议待命名项目的名称，是否采纳由本人确认，不能覆盖已命名项目。提供来源时须另获创建连线授权',
     {
       type: 'object',
       additionalProperties: false,
@@ -105,7 +111,7 @@ const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
   tool(
     'create_text_node',
     'write',
-    '创建镜头、角色、产品、场景、声音说明或其他普通文本节点；不得用于首次正式主剧本或总制作稿，该用途改用 create_primary_script_node。省略位置时自动放置。sourceNodeIds 按直接来源顺序建立连线，需另获创建连线授权，不要重复连线。临时 nodeId 仅供同批后续引用，永久 ID 由服务端分配',
+    '创建镜头、角色、产品、场景、声音说明和其他普通文本节点；不得用于首次正式主剧本。首次正式主剧本或总制作稿改用 create_primary_script_node。省略位置时自动放置。sourceNodeIds 按直接来源顺序建立连线，需另获创建连线授权，不要重复连线。临时 nodeId 仅供同批后续引用，永久 ID 由服务端分配',
     {
       type: 'object',
       additionalProperties: false,
@@ -143,16 +149,21 @@ const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
     },
     required: ['nodeId'],
   }),
-  tool('delete_node', 'write', '仅在用户明确要求时删除授权范围内的节点及其关联连线', {
-    type: 'object',
-    additionalProperties: false,
-    properties: { nodeId: nodeIdSchema },
-    required: ['nodeId'],
-  }),
+  tool(
+    'delete_node',
+    'write',
+    '使用画布现有删除链路删除节点及关联连线。仅在用户明确要求时删除授权范围内的节点。',
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: { nodeId: nodeIdSchema },
+      required: ['nodeId'],
+    },
+  ),
   tool(
     'create_connection',
     'write',
-    '在授权节点之间创建有向来源连线；不得自连、连接分组节点或配置节点互连，也不得重复。省略端口时使用节点默认端口',
+    '在两个真实节点之间创建来源连线。仅限已授权的起点与终点，按指定方向连接；不得自连、连接分组节点或配置节点互连，也不得重复。省略端口时使用节点默认端口',
     {
       type: 'object',
       additionalProperties: false,
@@ -165,12 +176,17 @@ const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
       required: ['fromNodeId', 'toNodeId'],
     },
   ),
-  tool('delete_connection', 'write', '仅在用户明确要求时删除授权节点之间的指定真实连线，保留两端节点', {
-    type: 'object',
-    additionalProperties: false,
-    properties: { connectionId: nodeIdSchema },
-    required: ['connectionId'],
-  }),
+  tool(
+    'delete_connection',
+    'write',
+    '删除指定真实连线。仅在用户明确要求时删除授权节点之间的连线，保留两端节点。',
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: { connectionId: nodeIdSchema },
+      required: ['connectionId'],
+    },
+  ),
   tool(
     'arrange_nodes',
     'write',

@@ -29,7 +29,7 @@ const definitions: AssistantToolDefinition[] = [
     name: 'present_choices',
     kind: 'read',
     description:
-      '仅在下一步确实需要用户做选择时调用，一次提交一道或多道单选题；单独调用后等待作答。答案不能批准画布操作或费用。',
+      '只在下一步确实需要用户做选择时调用。一次提交一道或多道单选题。单独调用后等待作答。答案不能批准画布操作或费用。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -55,7 +55,7 @@ const definitions: AssistantToolDefinition[] = [
     name: 'set_agent_state',
     kind: 'write',
     description:
-      '单独记录本会话创作阶段、已确认方案与正式参考，供用户刷新页面后恢复继续；批准方案及节点不授予操作权限，也不能代替实际写入或单独确认。',
+      '保存当前创作阶段、已确认方案和正式参考，供刷新后继续。单独调用，仅恢复本会话；批准方案及节点不授予操作权限，也不能代替实际写入或单独确认。',
     parameters: { type: 'object', additionalProperties: false, properties: stateFields, required: ['phase'] },
   },
 ]
