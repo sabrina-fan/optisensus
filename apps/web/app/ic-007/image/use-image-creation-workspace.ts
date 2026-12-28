@@ -20,22 +20,23 @@ function useRefreshAll(
 }
 
 export function useImageCreationWorkspace(
-  workspaceId: string,
+  activeWorkspace: ImageCreationWorkspaceOption,
   workspaces: readonly ImageCreationWorkspaceOption[],
 ) {
-  const selection = useImageProjectSelection(workspaceId)
+  const { id: workspaceId, storageScope } = activeWorkspace
+  const selection = useImageProjectSelection(workspaceId, storageScope)
   const resources = useImageProjectResources(workspaceId, selection.projectId)
   const session = useImageSession(
-    workspaceId,
+    storageScope,
     selection.projectId,
     resources.capabilities,
     resources.capabilitiesLoading,
   )
-  const activeWorkspace = workspaces.find((item) => item.id === workspaceId)
   const selectedProject = selection.projects.find((item) => item.id === selection.projectId)
-  const canWrite = activeWorkspace?.canWrite === true && selectedProject?.canWrite !== false
+  const canWrite = activeWorkspace.canWrite && selectedProject?.canWrite === true
   const storeTask = createStoreTask(session.setTasks, session.setSelectedTaskId)
   const generation = useImageGenerationActions({
+    storageScope,
     workspaceId,
     projectId: selection.projectId,
     canWrite,

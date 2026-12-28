@@ -2,6 +2,7 @@ import type { CameraControl } from './camera/camera-control.ts'
 import type { ModelCapability, ModelInvocation, ModelUsage } from './model-settings-types.ts'
 
 export type ImageCreationWorkspaceOption = {
+  storageScope: string
   id: string
   name: string
   role: string

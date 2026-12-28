@@ -1,3 +1,4 @@
+import { directorLabUser } from '../../../lib/ic-director-access.ts'
 import { roleLabel } from '../../../lib/workbench-model.ts'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -34,6 +35,7 @@ function CreationNotice({ testId, title, message }: { testId: string; title: str
 }
 
 function icWorkspacesOf(
+  actorId: string,
   listed: Awaited<ReturnType<typeof loadWorkspaceList>>,
 ): ImageCreationWorkspaceOption[] | null {
   if (listed.kind !== 'data') return null
@@ -43,6 +45,7 @@ function icWorkspacesOf(
     return [
       {
         id: workspace.id,
+        storageScope: JSON.stringify([actorId, workspace.id, entry.entitlementId]),
         name: workspace.name,
         role: entry.entitlementId ? roleLabel(entry) : entry.role,
         canWrite: entry.canWrite,
@@ -81,16 +84,20 @@ export default async function ImageCreationPage({ searchParams }: ToolPageProps)
       />
     )
   }
-  if (listed.kind === 'denied') {
+  const actorId = await directorLabUser(cookie).catch(() => undefined)
+  if (!actorId) {
     return (
       <CreationNotice
-        testId="image-creation-denied"
-        title="无权访问 AI 图片创作"
-        message="当前账号没有可访问的无限画布工作空间。"
+        testId="image-creation-unavailable"
+        title="AI 图片创作暂不可用"
+        message="无法确认当前账号，请重新登录后再试。"
       />
     )
   }
-  const workspaces = selectToolWorkspaces(icWorkspacesOf(listed) ?? [], (await searchParams).workspaceId)
+  const workspaces = selectToolWorkspaces(
+    icWorkspacesOf(actorId, listed) ?? [],
+    (await searchParams).workspaceId,
+  )
   if (workspaces.length === 0) {
     return (
       <CreationNotice
@@ -100,5 +107,5 @@ export default async function ImageCreationPage({ searchParams }: ToolPageProps)
       />
     )
   }
-  return <ImageCreationWorkbench workspaces={workspaces} />
+  return <ImageCreationWorkbench key={actorId} workspaces={workspaces} />
 }

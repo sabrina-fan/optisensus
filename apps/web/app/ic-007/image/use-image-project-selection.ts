@@ -6,17 +6,17 @@ import { loadSelectedProject, saveSelectedProject } from '../../../lib/image-cre
 import type { ImageCreationProjectOption } from '../../../lib/image-creation-types.ts'
 
 function pickProjectId(
-  workspaceId: string,
+  storageScope: string,
   projects: readonly ImageCreationProjectOption[],
   current: string,
 ): string {
   if (current && projects.some((project) => project.id === current)) return current
-  const stored = loadSelectedProject(workspaceId)
+  const stored = loadSelectedProject(storageScope)
   if (stored && projects.some((project) => project.id === stored)) return stored
   return projects[0]?.id ?? ''
 }
 
-export function useImageProjectSelection(workspaceId: string) {
+export function useImageProjectSelection(workspaceId: string, storageScope: string) {
   const [projects, setProjects] = useState<ImageCreationProjectOption[]>([])
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [projectsError, setProjectsError] = useState('')
@@ -28,14 +28,14 @@ export function useImageProjectSelection(workspaceId: string) {
     const result = await fetchImageProjects(workspaceId)
     if (result.ok) {
       setProjects(result.projects)
-      setProjectId((current) => pickProjectId(workspaceId, result.projects, current))
+      setProjectId((current) => pickProjectId(storageScope, result.projects, current))
     } else {
       setProjects([])
       setProjectsError(result.error.message)
       setProjectId('')
     }
     setProjectsLoading(false)
-  }, [workspaceId])
+  }, [workspaceId, storageScope])
 
   useEffect(() => {
     void reloadProjects()
@@ -44,9 +44,9 @@ export function useImageProjectSelection(workspaceId: string) {
   const selectProject = useCallback(
     (nextId: string) => {
       setProjectId(nextId)
-      saveSelectedProject(workspaceId, nextId)
+      saveSelectedProject(storageScope, nextId)
     },
-    [workspaceId],
+    [storageScope],
   )
 
   return { projects, projectsLoading, projectsError, projectId, selectProject, reloadProjects }

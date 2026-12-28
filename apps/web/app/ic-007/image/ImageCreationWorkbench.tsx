@@ -10,11 +10,13 @@ export function ImageCreationWorkbench({
   workspaces: readonly ImageCreationWorkspaceOption[]
 }) {
   const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? '')
+  const workspace = workspaces.find((item) => item.id === workspaceId)
+  if (!workspace) return null
   return (
     <ImageCreationWorkspace
-      key={workspaceId}
+      key={workspace.storageScope}
       workspaces={workspaces}
-      workspaceId={workspaceId}
+      workspace={workspace}
       onWorkspaceChange={setWorkspaceId}
     />
   )

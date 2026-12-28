@@ -30,6 +30,7 @@ type StoreTask = (task: ImageCreationTask) => void
 type SetAction = (status: ImageActionStatus) => void
 
 export type ImageGenerationBindings = {
+  storageScope: string
   workspaceId: string
   projectId: string
   canWrite: boolean
@@ -95,7 +96,7 @@ function reserveSubmission(bindings: ImageGenerationBindings, spec: SubmitSpec) 
       registered: [],
     }
     if (spec.snapshot.split || configured)
-      reserveImagePart(bindings.workspaceId, bindings.projectId, reservation, spec.previousKey)
+      reserveImagePart(bindings.storageScope, bindings.projectId, reservation, spec.previousKey)
     bindings.storeTask(reservation)
   }
 }

@@ -6,39 +6,39 @@ import { loadImageCreationState, saveImageCreationState } from '../../../lib/ima
 import type { ImageCreationDraft, ImageCreationTask } from '../../../lib/image-creation-types.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 
-function storedStateFor(workspaceId: string, projectId: string) {
-  if (!workspaceId || !projectId) {
+function storedStateFor(storageScope: string, projectId: string) {
+  if (!storageScope || !projectId) {
     return { draft: emptyImageCreationDraft(), tasks: [] as ImageCreationTask[] }
   }
-  const stored = loadImageCreationState(workspaceId, projectId)
+  const stored = loadImageCreationState(storageScope, projectId)
   return stored ?? { draft: emptyImageCreationDraft(), tasks: [] }
 }
 
 export function useImageSession(
-  workspaceId: string,
+  storageScope: string,
   projectId: string,
   capabilities: readonly ModelCapability[],
   capabilitiesLoading: boolean,
 ) {
-  const key = `${workspaceId}:${projectId}`
+  const key = `${storageScope}:${projectId}`
   const [loadedKey, setLoadedKey] = useState('')
   const [draft, setDraft] = useState<ImageCreationDraft>(emptyImageCreationDraft)
   const [tasks, setTasks] = useState<ImageCreationTask[]>([])
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!workspaceId || !projectId) return
-    const loaded = storedStateFor(workspaceId, projectId)
+    if (!storageScope || !projectId) return
+    const loaded = storedStateFor(storageScope, projectId)
     setDraft(loaded.draft)
     setTasks(loaded.tasks)
     setSelectedTaskId(null)
     setLoadedKey(key)
-  }, [workspaceId, projectId, key])
+  }, [storageScope, projectId, key])
 
   useEffect(() => {
-    if (loadedKey !== key || !workspaceId || !projectId) return
-    saveImageCreationState(workspaceId, projectId, draft, tasks)
-  }, [loadedKey, key, workspaceId, projectId, draft, tasks])
+    if (loadedKey !== key || !storageScope || !projectId) return
+    saveImageCreationState(storageScope, projectId, draft, tasks)
+  }, [loadedKey, key, storageScope, projectId, draft, tasks])
 
   useEffect(() => {
     if (loadedKey !== key || capabilitiesLoading) return

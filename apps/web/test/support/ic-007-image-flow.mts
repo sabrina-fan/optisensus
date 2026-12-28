@@ -191,7 +191,14 @@ export async function injectStoredDraft(
   runtime: ImageCreationRuntime,
   draft: Record<string, unknown>,
 ): Promise<void> {
-  const key = `optisensus:image-creation:v1:${runtime.workspaceId}:${runtime.projectId}`
+  const key = await page.evaluate(
+    (id) =>
+      Object.keys(localStorage).find(
+        (key) => key.startsWith('optisensus:image-creation:v2:') && key.endsWith(':' + id),
+      ),
+    runtime.projectId,
+  )
+  assert.ok(key)
   await page.evaluate(
     ({ storageKey, state }) => window.localStorage.setItem(storageKey, JSON.stringify(state)),
     { storageKey: key, state: { version: 1, draft, tasks: [] } },

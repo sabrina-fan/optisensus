@@ -6,22 +6,23 @@ import type {
   ImageCreationTask,
 } from './image-creation-types.ts'
 
-function storageKey(workspaceId: string, projectId: string): string {
-  return `optisensus:image-creation:v1:${workspaceId}:${projectId}`
+// 旧版草稿没有账号归属，不能将其自动分配给下一个登录者。
+function storageKey(storageScope: string, projectId: string): string {
+  return `optisensus:image-creation:v2:${storageScope}:${projectId}`
 }
 
-function selectedProjectKey(workspaceId: string): string {
-  return `optisensus:image-creation:project:v1:${workspaceId}`
+function selectedProjectKey(storageScope: string): string {
+  return `optisensus:image-creation:project:v2:${storageScope}`
 }
 
 function defaultStoredState(): ImageCreationStoredState {
   return { version: 1, draft: emptyImageCreationDraft(), tasks: [] }
 }
 
-export function loadImageCreationState(workspaceId: string, projectId: string): ImageCreationStoredState {
-  if (typeof window === 'undefined' || !workspaceId || !projectId) return defaultStoredState()
+export function loadImageCreationState(storageScope: string, projectId: string): ImageCreationStoredState {
+  if (typeof window === 'undefined' || !storageScope || !projectId) return defaultStoredState()
   try {
-    const raw = window.localStorage.getItem(storageKey(workspaceId, projectId))
+    const raw = window.localStorage.getItem(storageKey(storageScope, projectId))
     return parseImageCreationStoredState(raw) ?? defaultStoredState()
   } catch {
     return defaultStoredState()
@@ -29,37 +30,37 @@ export function loadImageCreationState(workspaceId: string, projectId: string): 
 }
 
 export function saveImageCreationState(
-  workspaceId: string,
+  storageScope: string,
   projectId: string,
   draft: ImageCreationDraft,
   tasks: readonly ImageCreationTask[],
 ): void {
-  if (typeof window === 'undefined' || !workspaceId || !projectId) return
+  if (typeof window === 'undefined' || !storageScope || !projectId) return
   try {
     const state: ImageCreationStoredState = {
       version: 1,
       draft,
       tasks: tasks.slice(0, 20).map((task) => ({ ...task })),
     }
-    window.localStorage.setItem(storageKey(workspaceId, projectId), JSON.stringify(state))
+    window.localStorage.setItem(storageKey(storageScope, projectId), JSON.stringify(state))
   } catch {
     // 本地存储不可用时仍可在当前会话继续创作
   }
 }
 
-export function loadSelectedProject(workspaceId: string): string | undefined {
-  if (typeof window === 'undefined' || !workspaceId) return undefined
+export function loadSelectedProject(storageScope: string): string | undefined {
+  if (typeof window === 'undefined' || !storageScope) return undefined
   try {
-    return window.localStorage.getItem(selectedProjectKey(workspaceId)) ?? undefined
+    return window.localStorage.getItem(selectedProjectKey(storageScope)) ?? undefined
   } catch {
     return undefined
   }
 }
 
-export function saveSelectedProject(workspaceId: string, projectId: string): void {
-  if (typeof window === 'undefined' || !workspaceId || !projectId) return
+export function saveSelectedProject(storageScope: string, projectId: string): void {
+  if (typeof window === 'undefined' || !storageScope || !projectId) return
   try {
-    window.localStorage.setItem(selectedProjectKey(workspaceId), projectId)
+    window.localStorage.setItem(selectedProjectKey(storageScope), projectId)
   } catch {
     // 忽略存储失败
   }
@@ -67,12 +68,12 @@ export function saveSelectedProject(workspaceId: string, projectId: string): voi
 
 // 分单必须在发送前落盘。刷新只展示待核对的这一笔，不自动续跑剩余张数。
 export function reserveImagePart(
-  workspaceId: string,
+  storageScope: string,
   projectId: string,
   task: ImageCreationTask,
   previousKey?: string,
 ) {
-  const key = storageKey(workspaceId, projectId)
+  const key = storageKey(storageScope, projectId)
   const state = parseImageCreationStoredState(window.localStorage.getItem(key))
   if (!state) throw new Error('无法保存恢复键，请刷新并检查本地存储')
   const previous = state.tasks.find((t) => t.id === task.id)

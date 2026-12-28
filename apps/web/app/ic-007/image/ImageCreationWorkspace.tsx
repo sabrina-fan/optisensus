@@ -15,19 +15,19 @@ import styles from './ImageCreation.module.css'
 
 export function ImageCreationWorkspace({
   workspaces,
-  workspaceId,
+  workspace,
   onWorkspaceChange,
 }: {
   workspaces: readonly ImageCreationWorkspaceOption[]
-  workspaceId: string
+  workspace: ImageCreationWorkspaceOption
   onWorkspaceChange: (workspaceId: string) => void
 }) {
-  const controller = useImageCreationWorkspace(workspaceId, workspaces)
+  const controller = useImageCreationWorkspace(workspace, workspaces)
   return (
     <main
       className={styles.page}
       data-testid="image-creation-workbench"
-      data-workspace-id={workspaceId}
+      data-workspace-id={workspace.id}
       data-project-id={controller.projectId}
       data-can-write={String(controller.canWrite)}
     >
