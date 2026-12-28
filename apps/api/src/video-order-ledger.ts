@@ -39,6 +39,7 @@ function accept(order: VideoOrder, i: ModelInvocationView) {
   )
     mismatch()
   compareReferences(order, i)
+  advanceStatus(order, i)
   order.invocationId = i.invocationId
   order.credentialAlias = i.credentialAlias
   if (i.usageId) order.usageId = i.usageId
@@ -122,6 +123,7 @@ async function post(
   order.gross = bill.gross
   order.refunded = bill.refunded
   if (!first && !refund) return
+  order.overBudget = account.settledAmount + debit - account.reversedAmount - refund > account.limitAmount
   order.balanceBefore = account.settledAmount
   if (row) await settleVideoHold(tx, row, order, now)
   await writeVideoOrder(tx, order)
@@ -203,4 +205,8 @@ async function settleUnits(
     await tx.$queryRaw`RELEASE SAVEPOINT video_units`
     return error.reason
   }
+}
+function advanceStatus(order: VideoOrder, i: ModelInvocationView) {
+  if (!order.invocationStatus || ['running', 'pending'].includes(order.invocationStatus))
+    order.invocationStatus = i.status
 }

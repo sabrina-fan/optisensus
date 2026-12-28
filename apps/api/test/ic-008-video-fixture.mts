@@ -1,3 +1,4 @@
+import { withVideoPrices } from './video-order-ic-fixture.mts'
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './support/identity-http-client.mts'
 import * as flow from './support/mp-005-generation-flow.mts'
@@ -162,6 +163,7 @@ async function seedIcProfiles(): Promise<void> {
 
 export async function startVideoFixture() {
   fx = await flow.startGenerationFixture()
+  fx = await withVideoPrices(fx)
   await seedIcProfiles()
   const viewer = await fx.harness.addViewer(fx.sc)
   viewerCookie = viewer.cookie

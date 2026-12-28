@@ -1,3 +1,4 @@
+import { takeApprovedVideo, verifyVideoRequest } from './video-order-confirmation.js'
 import { reconcileVideo } from './video-order-reconcile.js'
 import { settlementBasis } from './budget-model-cost.js'
 import type { ModelBinding } from './budget-reservation-refs.js'
@@ -88,6 +89,8 @@ export class BudgetedCallService {
   ): Promise<BudgetedCallHandle> {
     const store = await this.store()
     const taskId = callTaskIdOf(input)
+    const approved = takeApprovedVideo(input, taskId)
+    if (approved) return approved
     const attemptId = randomUUID()
     const scope = input.scope
     try {
@@ -121,6 +124,7 @@ export class BudgetedCallService {
     if (!handle.active) return
     const store = await this.store()
     if (!handle.attemptId) throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '缺少模型提交尝试')
+    if (handle.video) return verifyVideoRequest(handle.video, proof)
     const bound = await store
       .bindModelRequest(handle.taskId, handle.scope, {
         userId: handle.userId,

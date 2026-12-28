@@ -1,3 +1,4 @@
+import { submitIcVideo } from './video-order-ic-fixture.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
@@ -37,7 +38,7 @@ test('IC-008 预检按模型状态拒绝缺失、停用、撤权与过期', veri
 test('IC-008 预检保持项目、素材与角色隔离', verifyProjectIsolation)
 
 test('IC-008 生成成功后归档为版本化视频资产', async () => {
-  const first = await flow.postGeneration(fx, fx.projectA.id, validBody('ic-generate-sync-1'))
+  const first = await submitIcVideo(fx, validBody('ic-generate-sync-1'))
   const response = flow.generationResponseOf(first, 202)
   assert.equal(response.invocation.status, 'succeeded')
   assert.equal(response.invocation.usage !== null, true)
@@ -87,7 +88,7 @@ test('IC-008 丢回执后查单重放不重复扣费与归档', async () => {
     },
   })
   fx.harness.simulator.loseNextResponseAfterCommit()
-  const lostRaw = await flow.postGeneration(fx, fx.projectA.id, lostBody)
+  const lostRaw = await submitIcVideo(fx, lostBody)
   const lost = flow.generationResponseOf(lostRaw, 200)
   assert.equal(lost.replayed, true)
   assert.equal(lost.invocation.status, 'succeeded')
@@ -97,7 +98,7 @@ test('IC-008 丢回执后查单重放不重复扣费与归档', async () => {
   assert.equal(await gen.projectAssetCount(fx, fx.projectA.id), assetsBefore + 1)
   assert.equal(gen.heldRequestCount(fx), holdsBefore + 1)
 
-  const replayRaw = await flow.postGeneration(fx, fx.projectA.id, lostBody)
+  const replayRaw = await submitIcVideo(fx, lostBody)
   const replay = flow.generationResponseOf(replayRaw, 200)
   assert.equal(replay.replayed, true)
   assert.deepEqual(replay.registered, lost.registered)
@@ -198,7 +199,14 @@ function ensureSeedanceBudget(): Promise<void> {
       workbench: 'ic',
       model: 'vendor-l-seedance-v1',
       operation: 'media.generate',
-      terms: [{ unit: 'provider_fee_micros', estimateAmount: 100 }],
+      limitAmountCny: { currency: 'CNY', amount: '1.000000' },
+      terms: [
+        {
+          unit: 'provider_fee_micros',
+          estimateAmount: 100,
+          estimateAmountCny: { currency: 'CNY', amount: '0.000100' },
+        },
+      ],
     })
   }
   return seedanceBudget
@@ -283,6 +291,8 @@ test('IC-008 已定价 Seedance 预检零预留，非法直接提交不占预算
   const bad = await preflight(fx.projectA.id, { ...request, references: [first, clip] })
   assert.equal(bad.status, 422, bad.text)
   const badDirect = await flow.postGeneration(fx, fx.projectA.id, {
+    expectedModel: { modelId: 'vendor-l-seedance-v1', configVersion: 1 },
+    confirmation: '0'.repeat(64),
     ...request,
     idempotencyKey: 'scene-funded-invalid-direct',
     references: [first, clip],
@@ -294,7 +304,7 @@ test('IC-008 已定价 Seedance 预检零预留，非法直接提交不占预算
   assert.equal(valid.status, 200, valid.text)
   assertNoPlatformExecution(...before)
   assert.deepEqual(await budgetCounts(), prior)
-  const accepted = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, request), 202)
+  const accepted = flow.generationResponseOf(await submitIcVideo(fx, request), 202)
   assert.equal(accepted.invocation.status, 'succeeded')
   assert.equal(simulator.operations.length, before[1] + 1)
   const posts = simulator.requests
@@ -346,7 +356,7 @@ test('IC-008 原单重放跳过新单预检，不因当前档案收窄而拒绝�
     profileKey: 'seedance-video',
     idempotencyKey: 'scene-replay-after-narrowing',
   }
-  const accepted = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, request), 202)
+  const accepted = flow.generationResponseOf(await submitIcVideo(fx, request), 202)
   assert.equal(accepted.invocation.status, 'succeeded')
   const prior = await budgetCounts()
   const before = [simulator.requests.length, simulator.operations.length] as const
@@ -354,7 +364,7 @@ test('IC-008 原单重放跳过新单预检，不因当前档案收窄而拒绝�
     generation: { ...SEEDANCE_VIDEO_GENERATION, resolutions: ['480p'] },
   })
   try {
-    const replay = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, request), 200)
+    const replay = flow.generationResponseOf(await submitIcVideo(fx, request), 200)
     assert.equal(replay.replayed, true)
     assert.equal(replay.invocation.invocationId, accepted.invocation.invocationId)
     assert.equal(simulator.operations.length, before[1])

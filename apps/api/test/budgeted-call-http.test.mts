@@ -328,3 +328,78 @@ test('视频预算保留非费用项，超限待核仍记人民币实扣', async
   assert.equal(account(view, FEE).settledAmount, 12000000)
   assert.equal((await orders.find(body))?.review, 'budget_exceeded_on_settlement')
 })
+
+test('IC 和 CY 项目视频公开入口要求服务端确认，失联恢复与取消不再投单', async (t) => {
+  t.after(() => harness.setEnv({ TC_PLATFORM_BASE_URL: harness.simulator.url }))
+  for (const wb of ['ic', 'cy'] as const) {
+    const f = await videoScenario(wb, 'vendor-async-video')
+    t.after(() => f.close())
+    await f.configure()
+    const address = f.server.address()
+    assert.ok(address && typeof address === 'object')
+    harness.setEnv({ TC_PLATFORM_BASE_URL: 'http://127.0.0.1:' + address.port })
+    await harness.restart()
+    const send = videoEndpoint(f)
+    const preview = await send('/video/quote', f.body)
+    assert.equal(preview.status, 200, preview.text)
+    const { quote } = preview.body as {
+      quote: { confirmation: string; estimate: number | null; source: string }
+    }
+    assert.equal(quote.estimate, null)
+    assert.equal(quote.source, 'unknown')
+    assert.equal((await send('', f.body)).status, 409)
+    assert.equal(
+      (await send('', { ...f.body, confirmation: quote.confirmation, estimatedCny: null })).status,
+      400,
+    )
+    assert.equal(f.state.invocations.size, 0)
+    const result = await send('', { ...f.body, confirmation: quote.confirmation })
+    assert.equal(result.status, 202, result.text)
+    const { invocation, fee } = result.body as {
+      invocation: { invocationId: string }
+      fee: { gross: number | null }
+    }
+    assert.equal(fee.gross, null)
+    const ref = { operation: f.body.purpose, idempotencyKey: f.body.idempotencyKey }
+    const recovery = await send('/video/recover', ref)
+    assert.equal(recovery.status, 200, recovery.text)
+    f.bill.chargedCny = cny(12)
+    const cancelled = await send('/video/cancel', { invocationId: invocation.invocationId })
+    assert.equal(cancelled.status, 200, cancelled.text)
+    assert.equal((cancelled.body as { fee: { gross: number } }).fee.gross, 12000000)
+    assert.equal((cancelled.body as { fee: { overBudget: boolean } }).fee.overBudget, true)
+    f.bill.refundedCny = cny(3)
+    await harness.restart()
+    const check = () => send('/video/collect', { invocationId: invocation.invocationId })
+    for (const response of await Promise.all([check(), check()])) {
+      assert.equal(response.status, 200, response.text)
+      assert.equal((response.body as { fee: { net: number } }).fee.net, 9000000)
+    }
+    const history = await send('/video/orders')
+    assert.equal(history.status, 200, history.text)
+    assert.equal((history.body as { orders: unknown[] }).orders.length, 1)
+    assert.equal(
+      f.state.requests.filter((r) => r.method === 'POST' && r.path === '/v1/models/invocations').length,
+      1,
+    )
+  }
+})
+
+function videoEndpoint(f: Awaited<ReturnType<typeof videoScenario>>) {
+  const wb = f.scope.workbench
+  const { workspaceId, projectId } = f.scope
+  const base =
+    '/v1/workbench/workspaces/' +
+    workspaceId +
+    '/workbenches/' +
+    wb +
+    '/projects/' +
+    projectId +
+    '/models/generate'
+  return (suffix: string, body?: unknown) =>
+    harness.request(base + suffix, {
+      cookie: f.sc.group.account.cookie,
+      method: body ? 'POST' : 'GET',
+      body,
+    })
+}

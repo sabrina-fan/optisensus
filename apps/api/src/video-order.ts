@@ -6,8 +6,10 @@ import { mapBudgetError } from './budgeted-call-errors.js'
 import { callTaskIdOf, modelKeyOf, missingInvocation } from './budgeted-call-reconcile.js'
 import type { BudgetedCallService } from './budgeted-call.service.js'
 import { authorizedModelOf, detailReader, requestDigest, uniqueModelProfile } from './model-gateway-budget.js'
-import type { ModelGatewayClient } from './model-gateway.client.js'
-import { pricedRequest } from './model-price-binding.js'
+import type { ModelGatewayApi } from './platform-gateway-types.js'
+import { approvedVideo } from './video-order-confirmation.js'
+import type { ConfirmedCallPrice } from './budgeted-call-types.js'
+import { videoRequest } from './model-price-binding.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import { parseGenerationBody } from './mp-005-contract.js'
 import { resolveGenerationInput } from './mp-005-generation.js'
@@ -17,7 +19,8 @@ import type { VideoOwner, VideoIntent, VideoProof } from './video-order-types.js
 
 type Dependencies = {
   budgeted: BudgetedCallService
-  client: ModelGatewayClient
+  client: ModelGatewayApi
+  managed?: (price: ConfirmedCallPrice) => ModelGatewayApi
   assets: AssetStore
   secret: Buffer
 }
@@ -49,6 +52,8 @@ async function prepare(deps: Dependencies, owner: VideoOwner, body: unknown) {
     scope,
     userId,
     kind: 'video',
+    count: parsed.count ?? 1,
+    ...(parsed.resolution && { resolution: parsed.resolution }),
     operation: purpose,
     idempotencyKey,
     profileKey,
@@ -78,6 +83,7 @@ async function quote({ client }: Dependencies, { caller, request, parsed, intent
     const { code, status, message } = check.failure
     accessFail(code, message, status, code.toLowerCase())
   }
+  if (!client.quoteCost) accessFail('MODEL_PRICE_UNVERIFIED', '核价服务不可用', 503, 'quote_unavailable')
   const q = await client.quoteCost(caller, request, trace)
   let estimate: number | null
   try {
@@ -145,7 +151,9 @@ export function projectVideoOrders(deps: Dependencies, owner: VideoOwner) {
       const p = await prepare(deps, owner, body)
       const { request, caller, trace } = p
       const handle = await issue(deps, p, confirmation)
-      const pinned = await pricedRequest(client, handle, request, trace)
+      const pinned = videoRequest(handle.video, request)
+      if (handle.attemptId && deps.managed)
+        return deps.managed(approvedVideo(handle)).submitInvocation(caller, pinned, trace)
       const result = handle.attemptId
         ? await client.submitInvocation(caller, pinned, trace).catch(async (error: unknown) => {
             await budgeted.handleError(handle, error)

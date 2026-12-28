@@ -41,7 +41,7 @@ export async function pricedRequest(
   return { ...request, expectedPriceVersion: quote.priceVersion }
 }
 
-function videoRequest(order: NonNullable<BudgetedCallHandle['video']>, request: ModelInvocationInput) {
+export function videoRequest(order: NonNullable<BudgetedCallHandle['video']>, request: ModelInvocationInput) {
   const { purpose, profileKey, parameters, input, expectedModel } = request
   if (
     order.requestDigest !== sha256Hex(canonicalJson({ purpose, profileKey, parameters, input })) ||

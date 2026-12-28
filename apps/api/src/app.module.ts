@@ -1,3 +1,5 @@
+import { VideoOrderWorker } from './video-order-worker.js'
+import { VideoOrderApi } from './video-order-api.js'
 import { Module } from '@nestjs/common'
 import { APP_INTERCEPTOR } from '@nestjs/core'
 import { SoundContextService } from './sound-context.service.js'
@@ -269,6 +271,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     BudgetedCallService,
     PlatformGatewayService,
     ModelGatewayService,
+    VideoOrderApi,
+    VideoOrderWorker,
     ModelConfigService,
     ModelSelectionService,
     SpeechGatewayService,

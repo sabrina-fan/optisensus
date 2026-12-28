@@ -42,7 +42,7 @@ import { JmRoundController } from './jm-round.controller.js'
 import { JmSegmentReviewController } from './jm-segment-review.controller.js'
 import { WorkflowController } from './workflows/workflow.controller.js'
 import { ImageWorkflowController } from './image-workflow.controller.js'
-import { ModelGatewayController } from './model-gateway.controller.js'
+import { ProjectGenerationController } from './video-order.controller.js'
 import { ModelConfigController } from './model-config.controller.js'
 import { ModelSelectionController } from './model-selection.controller.js'
 import { SpeechGatewayController } from './speech-gateway.controller.js'
@@ -102,7 +102,7 @@ export const APP_CONTROLLERS = [
   JmSegmentReviewController,
   WorkflowController,
   ImageWorkflowController,
-  ModelGatewayController,
+  ProjectGenerationController,
   ModelConfigController,
   ModelSelectionController,
   SpeechGatewayController,

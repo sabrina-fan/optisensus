@@ -149,9 +149,30 @@ async function admit(tx: BusinessTransaction, expected: VideoProof) {
   return handle(tx, video, true)
 }
 
-export function videoOrderStore(db: ConnectedBusinessClient) {
+function videoQueries(db: ConnectedBusinessClient) {
   return {
     opening: (owner: VideoOwner) => db.$transaction((tx) => videoOpening(tx, owner)),
+    due: () =>
+      db.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<
+          { video_order: VideoOrder }[]
+        >`SELECT business.claim_video_checks() AS video_order`
+        return rows.map((r) => r.video_order)
+      }),
+    history: (owner: VideoOwner) =>
+      db.$transaction(async (tx) => {
+        const entitlement = await videoOpening(tx, owner)
+        const { userId, scope } = owner
+        const [row] = await tx.$queryRaw<
+          { column1: VideoOrder[] | null }[]
+        >`VALUES (business.project_video_history(${scope.ownerNamespace},${scope.projectId},${userId}))`
+        return (row?.column1 ?? []).filter((order) => order.entitlementId === entitlement)
+      }),
+  }
+}
+export function videoOrderStore(db: ConnectedBusinessClient) {
+  return {
+    ...videoQueries(db),
     preview: (price: VideoPrice) =>
       db.$transaction(async (tx) => {
         const { proof, available } = await budget(tx, price)

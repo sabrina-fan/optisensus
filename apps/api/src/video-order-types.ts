@@ -4,6 +4,8 @@ import type { PriceSource } from './model-cost.js'
 export type VideoOwner = { scope: TaskScope; userId: string }
 export type VideoIntent = VideoOwner & {
   kind: 'video'
+  count?: number
+  resolution?: string
   operation: string
   idempotencyKey: string
   taskId: string
@@ -34,7 +36,9 @@ export type VideoOrder = VideoProof & {
   credentialAlias?: string
   providerRequestId?: string
   usageId?: string
+  invocationStatus?: string
   gross: number | null
   refunded: number
+  overBudget?: boolean
   balanceBefore?: number
 }
