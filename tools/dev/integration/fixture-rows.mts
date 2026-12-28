@@ -310,7 +310,12 @@ function membershipRow(runId: string, identity: (typeof IDENTITIES)[number], use
     id: `mem_${runId}_${identity.key}`,
     workspaceId: workspaceIdOf(runId, identity.key),
     userId,
-    role: 'owner',
+    workbenchRoles: Object.fromEntries(
+      identity.workbenches.map((workbench) => [
+        scopeIdsOf(runId, identity.key, workbench).entitlementId,
+        'admin',
+      ]),
+    ),
     createdAt: FIXTURE_TIMESTAMP,
     updatedAt: FIXTURE_TIMESTAMP,
   }

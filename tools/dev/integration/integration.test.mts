@@ -162,6 +162,26 @@ test('批次命名、随机密钥与夹具计划可重复且相互隔离', () =>
   expect(other.scopes[0]?.versions[0]?.sha256).not.toBe(plan.scopes[0]?.versions[0]?.sha256)
 })
 
+test('合成管理员只绑定本批本人空间的开通号，多台分别授权且不继承旧批授权', () => {
+  const users = { ic: 'a', cy: 'b', jm: 'c', multi: 'd' }
+  const { rows, scopes } = buildFixturePlan('roles-current', users)
+  const previous = buildFixturePlan('roles-previous', users).rows.workbenchEntitlements
+  for (const member of rows.memberships) {
+    const own = scopes.filter((scope) => scope.userId === member.userId)
+    expect(own).toHaveLength(member.userId === users.multi ? 3 : 1)
+    const grants = own.map((scope) => {
+      expect(scope.workspaceId).toBe(member.workspaceId)
+      const opening = rows.workbenchEntitlements.find((row) => row.ownerNamespace === scope.ownerNamespace)
+      expect(opening).toMatchObject({ workspaceId: member.workspaceId, workbench: scope.workbench })
+      expect(opening?.id).toBeTypeOf('string')
+      expect(previous.some((row) => row.id === opening?.id)).toBe(false)
+      return [opening?.id, 'admin']
+    })
+    expect(member.workbenchRoles).toEqual(Object.fromEntries(grants))
+    expect(member).not.toHaveProperty('role')
+  }
+})
+
 test('服务令牌与双身份授权签名可校验且 jti 不重复', () => {
   const { manifest, secrets, primaryPublicPem, secondPublicPem } = testRuntimeFixture()
   const primary = signActorToken({
