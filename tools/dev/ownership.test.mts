@@ -333,3 +333,28 @@ test('触发器事件检查 ON 后的目标表，行字段比较保留子查询�
     ).toThrow(target)
   }
 })
+
+test('SH-ROLES 约束触发器按目标表检查，UPDATE OF 列表不引入虚构表名', () => {
+  const migration = 'infrastructure/database/prisma/business/migrations/test/migration.sql'
+  const rows = [
+    { ...book, schema: 'business', table: 'workspaces' },
+    { ...video, schema: 'auth' },
+  ]
+  const constraint = (table: string) => `CREATE CONSTRAINT TRIGGER role_switch
+    AFTER UPDATE OF scoped_roles ON ${table}
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (OLD.scoped_roles <> NEW.scoped_roles)
+    EXECUTE FUNCTION business.check_role_switch();`
+  const multiple = (table: string) => `CREATE TRIGGER "switch"
+    BEFORE INSERT OR UPDATE OF "scope", role OR DELETE ON ${table}
+    FOR EACH ROW EXECUTE FUNCTION business.check_membership();`
+  for (const trigger of [constraint, multiple]) {
+    const allowed = trigger('business.workspaces')
+    expect(() => checkAccess(migration, allowed, rows)).not.toThrow()
+    for (const foreign of ['auth.video_jobs', 'business.unknown_table']) {
+      expect(() => checkAccess(migration, trigger(foreign), rows)).toThrow(foreign)
+      expect(() => checkAccess(migration, allowed + 'UPDATE ' + foreign + ' SET role = 1;', rows)).toThrow(
+        foreign,
+      )
+    }
+  }
+})

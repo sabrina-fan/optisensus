@@ -49,8 +49,14 @@ const revokeFunctionRoles =
   /((?:^|;)\s*revoke\s+(?:all(?:\s+privileges)?|execute)\s+on\s+function\s+(?:\w+\.)?\w+\([\w\s.,]*\))\s+from\s+\w+(?:\s*,\s*\w+)*(?=\s*(?:;|$))/giu
 
 // 把触发器事件头转换为目标表访问，后续表名、WHEN 子查询和函数体仍由同一规则检查。
-const triggerEvents =
-  /\bcreate\s+(?:or\s+replace\s+)?trigger\s+(?:"[^"]+"|\w+)\s+(?:before|after|instead\s+of)\s+(?:insert|update|delete|truncate)(?:\s+or\s+(?:insert|update|delete|truncate))*\s+on\s+/giu
+const triggerName = /(?:"(?:[^"]|"")+"|\w+)/u.source
+const triggerColumns = `\\s+of\\s+${triggerName}(?:\\s*,\\s*${triggerName})*`
+const triggerEvent = `(?:insert|update(?:${triggerColumns})?|delete|truncate)`
+const triggerEvents = new RegExp(
+  `\\bcreate\\s+(?:or\\s+replace\\s+)?(?:constraint\\s+)?trigger\\s+${triggerName}\\s+` +
+    `(?:before|after|instead\\s+of)\\s+${triggerEvent}(?:\\s+or\\s+${triggerEvent})*\\s+on\\s+`,
+  'giu',
+)
 const rowComparison = /\bis\s+(?:not\s+)?distinct\s+from(?=\s+(?:old|new)\s*\.)/giu
 
 export function sqlTableNames(source: string): Set<string> {
