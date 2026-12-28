@@ -103,6 +103,7 @@ function seedTask(seed: JmSeed, ownerNamespace: string): Row {
     scene: '',
     speed: 4.2,
     budget: 300,
+    creditBudget: null,
     spent: 0,
     segments: [{ text: '合成测试文案', file: '合成片段.mp4', status: 'complete' }],
     durationSource: 'auto',

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { createPrivateKey, randomUUID } from 'node:crypto'
 import { databaseAdminUrl } from '@optisensus/database'
-import type { AssetStore } from '../../src/asset-store.ts'
-import type { CanvasDocument, CanvasNode } from '../../src/canvas/index.ts'
+import type { CanvasDocument } from '../../src/canvas/index.ts'
 import {
   readIc011PersonalReferenceById,
   readIc011StoredReceipt,
@@ -26,49 +25,18 @@ import {
   type IcWorkspace,
   type PersonalAssetEntryView,
 } from './personal-assets-http-setup.mts'
-
-type Group = ReturnType<typeof groupOf>
-type AssetBinding = { assetId: string; versionLinkId: string; referenceId: string; versionId: string }
-
-function groupOf(workspace: IcWorkspace) {
-  return {
-    account: workspace.account,
-    workspaceId: workspace.workspaceId,
-    namespace: workspace.namespace,
-    workbench: 'ic' as const,
-  }
-}
-
-function canvasDocumentPath(workspaceId: string, canvasId: string): string {
-  return `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/canvases/${canvasId}/document`
-}
+import {
+  canvasNode,
+  createEntry,
+  groupOf,
+  saveDocument,
+  withAssetStore,
+  type Group,
+  type AssetBinding,
+} from './personal-assets-http-canvas-shared.mts'
 
 function assistantPath(workspaceId: string, canvasId: string, suffix: string): string {
   return `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/canvases/${canvasId}/assistant${suffix}`
-}
-
-function canvasNode(title: string): CanvasNode {
-  return {
-    id: randomUUID(),
-    type: 'image',
-    title,
-    position: { x: 80, y: 80 },
-    width: 288,
-    height: 232,
-    ports: [
-      { id: 'in', direction: 'input', mediaType: 'any' },
-      { id: 'out', direction: 'output', mediaType: 'any' },
-    ],
-    metadata: {},
-  }
-}
-
-export function bindingOf(node: CanvasNode): AssetBinding {
-  const value = node.metadata.assetReference
-  assert.ok(value && typeof value === 'object' && !Array.isArray(value))
-  const binding = value as Partial<AssetBinding>
-  assert.ok(binding.assetId && binding.versionLinkId && binding.referenceId && binding.versionId)
-  return binding as AssetBinding
 }
 
 async function createImageEntry(
@@ -76,21 +44,15 @@ async function createImageEntry(
   workspace: IcWorkspace,
   seed: number,
 ): Promise<PersonalAssetEntryView> {
-  const response = await requestPersonal(ctx, workspace.account.cookie, workspace.workspaceId, '/entries', {
-    body: {
-      kind: 'image',
-      title: `助手释放图片 ${seed}`,
-      fileName: `assistant-release-${seed}.png`,
-      contentType: 'image/png',
-      contentBase64: syntheticPng(seed, 240).toString('base64'),
-      width: 240,
-      height: 160,
-    },
+  return createEntry(ctx, workspace, {
+    kind: 'image',
+    title: `助手释放图片 ${seed}`,
+    fileName: `assistant-release-${seed}.png`,
+    contentType: 'image/png',
+    contentBase64: syntheticPng(seed, 240).toString('base64'),
+    width: 240,
+    height: 160,
   })
-  assert.equal(response.status, 201, response.text)
-  const entry = (response.body as { entry?: PersonalAssetEntryView }).entry
-  assert.ok(entry)
-  return entry
 }
 
 async function importedCanvas(
@@ -100,32 +62,15 @@ async function importedCanvas(
   name: string,
 ): Promise<CanvasProjectView> {
   const canvas = await createCanvas(ctx, group, { name })
-  const node = { ...canvasNode(name + '节点'), type: image.kind }
-  const response = await ctx.client.request(canvasDocumentPath(group.workspaceId, canvas.id), {
-    method: 'PUT',
-    cookie: group.account.cookie,
-    body: {
-      expectedVersion: canvas.version,
-      document: { ...canvas.document, nodes: [node] },
-      imports: [{ nodeId: node.id, entryId: image.id, requestId: randomUUID() }],
-    },
+  const node = { ...canvasNode('image', name + '节点', 80), type: image.kind }
+  const response = await saveDocument(ctx, {
+    group,
+    canvasId: canvas.id,
+    expectedVersion: canvas.version,
+    document: { ...canvas.document, nodes: [node] },
+    imports: [{ nodeId: node.id, entryId: image.id, requestId: randomUUID() }],
   })
   return canvasOf(response)
-}
-
-async function withAssetStore<T>(
-  env: ApiHttpTestEnvironment,
-  run: (store: AssetStore) => Promise<T>,
-): Promise<T> {
-  const { connectAssetStore } = (await import(
-    new URL('../../dist/asset-store.js', import.meta.url).href
-  )) as typeof import('../../src/asset-store.ts')
-  const store = await connectAssetStore(env.space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL!)
-  try {
-    return await run(store)
-  } finally {
-    await store.disconnect()
-  }
 }
 
 async function createGrant(

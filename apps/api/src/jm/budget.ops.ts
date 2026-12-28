@@ -1,4 +1,5 @@
 import { assertReserveVideo } from './model-video.ts'
+import { checkCreditLimit } from './credit-plan.ts'
 import {
   JM_BUDGET_UNIT,
   jmLedgerTaskKey,
@@ -57,7 +58,8 @@ export async function updateTaskBudgetCap(
         committed > 0 ? `预算不能低于已预留或已结算金额（${committed}）` : '任务预算必须为大于 0 的整数',
       )
     }
-    return tx.updateTaskBudget({ budget: input.budget, now: deps.now() })
+    checkCreditLimit(task, input.creditBudget)
+    return tx.updateTaskBudget({ ...input, now: deps.now() })
   })
   const loaded = await loadTaskWithMedia(deps, context, updated)
   return { ...loaded, budget: await loadBudgetDetail(deps, context, updated) }

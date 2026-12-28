@@ -1181,6 +1181,7 @@ model JmTask {
   scene              String   @default("")
   speed              Float
   budget             Float
+  creditBudget       Float?   @map("credit_budget")
   spent              Float    @default(0)
   segments           Json
   durationSource     String   @default("auto") @map("duration_source")

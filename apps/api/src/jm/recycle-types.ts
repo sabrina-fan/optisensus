@@ -20,6 +20,7 @@ export type JmTaskDeletionSummary = {
   sceneLength: number
   speed: number
   budget: number
+  credit_budget: number | null
   spent: number
   version: number
   libraryId: string | null

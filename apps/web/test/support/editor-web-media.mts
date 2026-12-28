@@ -13,7 +13,16 @@ export type ProxyBytesOptions = {
   fps?: number | undefined
 }
 
-export async function generateProxyBytes(options: ProxyBytesOptions = {}): Promise<Buffer> {
+export function generateProxyBytes(options: ProxyBytesOptions = {}) {
+  return generateVideo(options, false)
+}
+
+// Keep the uploaded source decodable and consistent with the probe used by the editor.
+export function generateEditorSource(width = 1080, height = 1920, fps = 30) {
+  return generateVideo({ width, height, fps }, true)
+}
+
+async function generateVideo(options: ProxyBytesOptions, withAudio: boolean): Promise<Buffer> {
   const durationSeconds = options.durationSeconds ?? 2
   const width = options.width ?? 404
   const height = options.height ?? 720
@@ -31,12 +40,16 @@ export async function generateProxyBytes(options: ProxyBytesOptions = {}): Promi
         'lavfi',
         '-i',
         `testsrc2=size=${width}x${height}:rate=${fps}:duration=${durationSeconds}`,
+        ...(withAudio
+          ? ['-f', 'lavfi', '-i', `sine=frequency=440:sample_rate=48000:duration=${durationSeconds}`]
+          : []),
         '-c:v',
         'libx264',
         '-preset',
         'ultrafast',
         '-pix_fmt',
         'yuv420p',
+        ...(withAudio ? ['-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '2'] : []),
         '-movflags',
         '+faststart',
         output,

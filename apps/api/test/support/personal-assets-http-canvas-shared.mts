@@ -42,7 +42,7 @@ export function groupOf(workspace: IcWorkspace, account = workspace.account): Gr
   }
 }
 
-export function canvasDocumentPath(workspaceId: string, canvasId: string): string {
+function canvasDocumentPath(workspaceId: string, canvasId: string): string {
   return `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/canvases/${canvasId}/document`
 }
 
