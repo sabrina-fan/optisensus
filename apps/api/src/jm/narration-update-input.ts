@@ -1,3 +1,5 @@
+import { assertBudgetUnit } from './money.ts'
+import { taskBudgetUsed } from './budget-reconcile.ts'
 import { checkCreditLimit } from './credit-plan.ts'
 import { JmError } from './errors.js'
 import { referencesLocked } from './reference-policy.js'
@@ -113,7 +115,7 @@ export async function updatedTaskInput(
     throw new JmError('JM_TASK_LOCKED', JM_LOCKED_MESSAGE)
   }
   const base = { deps, context, task, input }
-  checkCreditLimit(task, input.creditBudget)
+  const budget = updatedBudget(task, input)
   const timing = wholeTaskTiming(task, input)
   const style = styleOfUpdate(task, input)
   const tour = await updatedTour(base, timing, style)
@@ -135,10 +137,21 @@ export async function updatedTaskInput(
     name: input.name,
     scene: input.scene,
     speed: input.speed,
-    budget: input.budget,
-    ...(input.creditBudget === undefined ? {} : { creditBudget: input.creditBudget }),
+    ...budget,
     ...updatedTaskStyle(input),
     ...selection,
     ...tourPatch(tour),
+  }
+}
+
+function updatedBudget(task: JmTaskRecord, input: UpdateTaskInput) {
+  assertBudgetUnit(task, input)
+  if ((task.feeCurrency || input.feeCurrency) && input.budget < taskBudgetUsed(task))
+    throw new JmError('JM_BUDGET_INVALID', '任务预算不能低于已占用金额')
+  checkCreditLimit(task, input.creditBudget)
+  return {
+    budget: input.budget,
+    ...(input.feeCurrency && { feeCurrency: input.feeCurrency }),
+    ...(input.creditBudget === undefined ? {} : { creditBudget: input.creditBudget }),
   }
 }

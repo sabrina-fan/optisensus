@@ -149,6 +149,7 @@ function narrationBaseOf(base: GenerationBase): NarrationBase {
 }
 
 export type NarrationBaseOptions = {
+  cny?: boolean
   profileKey?: string
   segments?: { text: string; duration: number }[]
   budget?: number
@@ -207,7 +208,9 @@ async function createNarrationTaskRecord(input: {
       script,
       scene: '安静的米色客厅',
       speed: 4,
-      budget: input.options.budget ?? 5000,
+      ...(input.options.cny
+        ? { budget_cny: { currency: 'CNY', amount: '100' } }
+        : { budget: input.options.budget ?? 5000 }),
       segments,
       modelProfileKey: input.profileKey,
       modelParameters: input.options.modelParameters

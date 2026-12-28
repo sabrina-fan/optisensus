@@ -83,6 +83,7 @@ export type JmTaskRoundRecord = {
   name: string
   status: string
   archivedAt: string
+  feeCurrency?: 'CNY' | null
   budget: number
   spent: number
   authorized: boolean
@@ -103,6 +104,7 @@ export type JmCreateTaskRoundStoreInput = {
   name: string
   status: string
   archivedAt: Date
+  feeCurrency?: 'CNY' | null
   budget: number
   spent: number
   authorized: boolean
@@ -118,6 +120,7 @@ export type JmRestartTaskUpdate = {
   script: string
   scene: string
   speed: number
+  feeCurrency?: 'CNY' | null
   budget: number
   segments: readonly JmSegment[]
   durationSource: JmDurationSource
@@ -177,6 +180,8 @@ export type JmRoundHistoryView = {
   name: string
   status: string
   archived_at: string
+  budget_cny?: import('../cny.ts').Cny
+  spent_cny?: import('../cny.ts').Cny
   budget: number
   spent: number
   authorized: boolean

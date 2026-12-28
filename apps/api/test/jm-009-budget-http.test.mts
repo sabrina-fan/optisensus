@@ -1,3 +1,5 @@
+import { cnyCostScenario } from './support/jm-cny-cost.mts'
+import { cnyScenario } from './support/jm-cny.mts'
 import { after, before, test } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
@@ -73,3 +75,9 @@ test('用户接口拒绝伪造事实、跨成员隔离、进行中不可释放�
 test('JM-009 实际回执超出账户上限时整笔结算回滚，保留预留与待核对依据', async () => {
   await overLimitScenario(await budgetTestBase(jmContext(), env.modelsSimulator!, 'overlimit', 60))
 })
+
+test('JM-CNY 人民币独立读写，按段占额，超精度不能改旧值', async () => {
+  await cnyScenario(jmContext(), env.modelsSimulator!)
+})
+
+test('JM-CNY 正式生成绑定报价与实扣，错版及重复回执不多扣', cnyCostScenario)

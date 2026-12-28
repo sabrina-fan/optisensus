@@ -1,3 +1,5 @@
+import { displayFee } from './money.js'
+import { snakeMoney } from './money-views.js'
 import { taskBudgetUsed } from './budget-estimate.js'
 import { loadBudgetDetail } from './budget-ops-helpers.js'
 import { pushBlocker } from './generation-remake-blockers.js'
@@ -62,6 +64,7 @@ function pushBudgetBlockers(
   blockers: RemakeBlockerView[],
   cost: RemakeCostView,
   accountExists: boolean,
+  task: JmTaskRecord,
 ): void {
   if (cost.pricingStatus !== 'configured' || cost.additionalEstimatedAmount === null) {
     pushBlocker(blockers, 'JM_PRICING_RULE_MISSING', '尚未配置平台 API 价目规则，已暂停下一次付费提交')
@@ -72,7 +75,7 @@ function pushBudgetBlockers(
     pushBlocker(
       blockers,
       'JM_TASK_BUDGET_EXCEEDED',
-      `任务预算不足（差额 ${cost.shortfall}），已暂停下一次付费提交`,
+      `任务预算不足（差额 ${displayFee(task, cost.shortfall)}），已暂停下一次付费提交`,
     )
   }
   if (!accountExists) {
@@ -94,6 +97,22 @@ export async function resolveRemakeCost(
   const budget = await loadBudgetDetail(deps, context, task, input.modelId)
   const row = budget.rows.find((entry) => entry.index === input.segmentIndex) ?? null
   const cost = costOf(task, row, budget)
-  pushBudgetBlockers(input.blockers, cost, budget.account !== null)
+  pushBudgetBlockers(input.blockers, cost, budget.account !== null, task)
+  if (task.feeCurrency === 'CNY')
+    Object.assign(
+      cost,
+      snakeMoney(cost, [
+        'additionalEstimatedAmount',
+        'ratePerSecond',
+        'taskBudget',
+        'committedAmount',
+        'remainingBefore',
+        'remainingAfter',
+        'shortfall',
+        'accountAvailableBefore',
+        'accountAvailableAfter',
+        'accountShortfall',
+      ]),
+    )
   return { cost, quoteSignature: row?.quote_signature ?? null }
 }

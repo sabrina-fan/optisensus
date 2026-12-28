@@ -1,4 +1,5 @@
 import { assertJmVideo, assertVideoRows, supportsJmVideo } from './model-video.ts'
+import { snakeMoney } from './money-views.js'
 import type { BudgetAccountRecord } from '../budget-records.js'
 import type { ModelCapabilityView, ModelParameterFieldView } from '../mp-005-views.js'
 import type { JmTaskMediaRecord, JmTaskRecord } from './types.js'
@@ -85,9 +86,17 @@ function safeModelView(profile: ModelCapabilityView): ModelCapabilityView {
   }
 }
 
+const accountFields = [
+  'limitAmount',
+  'reservedAmount',
+  'settledAmount',
+  'reversedAmount',
+  'availableAmount',
+] as const
 function budgetAccountView(account: BudgetAccountRecord): JmBudgetAccountView {
   return {
     ...accountSnapshotOf(account),
+    ...(account.feeCurrency === 'CNY' && snakeMoney(accountSnapshotOf(account), accountFields)),
     version: account.version,
     updatedAt: account.updatedAt.toISOString(),
   }
@@ -109,7 +118,8 @@ function budgetView(accounts: readonly BudgetAccountRecord[]): JmBudgetView {
     totals.reversedAmount += account.reversedAmount
     totals.availableAmount += account.availableAmount
   }
-  return { totals, accounts: views }
+  const confirmed = accounts.length > 0 && accounts.every((account) => account.feeCurrency === 'CNY')
+  return { totals: confirmed ? { ...totals, ...snakeMoney(totals, accountFields) } : totals, accounts: views }
 }
 
 export async function listJmModels(

@@ -1,3 +1,6 @@
+import { sameSettledInput, invalidCharge } from './model-cost.ts'
+import { isDeepStrictEqual } from 'node:util'
+import type { CostSnapshot } from './budget-types.ts'
 import type { JmBudgetLedgerTx } from '../jm-budget-ledger.ts'
 import {
   loadBudgetDetail,
@@ -31,6 +34,7 @@ export type LockedBudgetResult = {
 }
 
 export type TrustedSettleInput = {
+  readonly cost?: CostSnapshot
   readonly executionId: string
   readonly usageId: string
   readonly measuredFeeMicros: number | null
@@ -45,6 +49,7 @@ export type TrustedReleaseInput = {
 }
 
 export type TrustedReviewInput = {
+  readonly cost?: CostSnapshot
   readonly reason: string
   readonly executionId?: string | null | undefined
   readonly usageId?: string | null | undefined
@@ -175,7 +180,9 @@ export async function applyTrustedReviewInLock(
     return { task, requestId: req.idempotencyKey, replayed: true }
   }
   const eff = effectiveReview(req, input)
-  if (sameReview(req, eff)) return { task, requestId: req.idempotencyKey, replayed: true }
+  const cost = eff.reason === input.reason ? input.cost : undefined
+  if (sameReview(req, eff) && (!cost || isDeepStrictEqual(req.cost, cost)))
+    return { task, requestId: req.idempotencyKey, replayed: true }
   try {
     await tx.markBudgetReview(req.ledgerTaskKey, eff.reason, {
       executionId: eff.bindExecutionId,
@@ -185,6 +192,7 @@ export async function applyTrustedReviewInLock(
   } catch (error) {
     mapTaskBudgetError(error)
   }
+  if (cost) await tx.updateReservationMetadata(req.ledgerTaskKey, { cost }, now)
   await patchProviderRequestId(tx, req, eff.patchProvider, now)
   return { task: await tx.hydrateTask(task), requestId: req.idempotencyKey, replayed: false }
 }
@@ -219,14 +227,10 @@ export async function applyTrustedReleaseInLock(
   return { task: await tx.hydrateTask(task), requestId: req.idempotencyKey, replayed: false }
 }
 
-function sameSettledInput(req: JmBudgetRequestRecord, input: TrustedSettleInput): boolean {
-  return (
-    req.executionId === input.executionId &&
-    req.usageId === input.usageId &&
-    req.measuredQuantity === input.measuredFeeMicros
-  )
+function settlementIssue(req: JmBudgetRequestRecord, input: TrustedSettleInput) {
+  if (referencesConflict(req, input)) return 'usage_reference_mismatch'
+  return invalidCharge(req, input) ? 'platform_usage_cost_unavailable' : null
 }
-
 function settledReviewInput(
   outcome: { readonly reason: string; readonly kind: 'review' },
   input: TrustedSettleInput,
@@ -257,12 +261,11 @@ export async function applyTrustedSettleInLock(
     assertSameSettled(req, input)
     return { task, requestId: req.idempotencyKey, replayed: true }
   }
-  if (req.status === 'released' || req.status === 'cancelled') {
+  if (['released', 'cancelled'].includes(req.status)) {
     throw new JmError('JM_BUDGET_STATE_INVALID', '已释放预留不能结算')
   }
-  if (referencesConflict(req, input)) {
-    return applyTrustedReviewInLock(tx, task, req, { reason: 'usage_reference_mismatch' }, now)
-  }
+  const reason = settlementIssue(req, input)
+  if (reason) return applyTrustedReviewInLock(tx, task, req, { reason }, now)
   const measured = input.measuredFeeMicros === null ? {} : { [JM_BUDGET_UNIT]: input.measuredFeeMicros }
   let outcome: Awaited<ReturnType<JmBudgetLedgerTx['settleTaskBudget']>>
   try {
@@ -283,6 +286,7 @@ export async function applyTrustedSettleInLock(
   if (outcome.kind === 'review') {
     return applyTrustedReviewInLock(tx, task, req, settledReviewInput(outcome, input), now)
   }
+  if (input.cost) await tx.updateReservationMetadata(req.ledgerTaskKey, { cost: input.cost }, now)
   await patchProviderRequestId(tx, req, input.providerRequestId, now)
   return { task: await tx.hydrateTask(task), requestId: req.idempotencyKey, replayed: false }
 }
@@ -382,6 +386,8 @@ export async function reverseSegmentBudget(
     taskId,
     async (tx, task) => {
       const req = requireRequest(task, requestId)
+      if (input.feeCurrency && req.feeCurrency !== input.feeCurrency)
+        throw new JmError('JM_BUDGET_INVALID', '预留币种不匹配')
       if (!req.reservationId) throw new JmError('JM_BUDGET_REQUEST_NOT_FOUND', '预留尚未绑定账本记录')
       const now = deps.now()
       let reversed: Awaited<ReturnType<JmBudgetLedgerTx['reverseReservation']>>

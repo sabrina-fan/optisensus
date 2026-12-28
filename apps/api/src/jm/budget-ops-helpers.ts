@@ -1,3 +1,4 @@
+import { moneyDetail } from './money-views.ts'
 import { creditPlan } from './credit-plan.ts'
 import { assertVideoPlan } from './model-video.ts'
 import type { JmGenerationRecord } from './generation-types.ts'
@@ -45,11 +46,14 @@ export function mapTaskBudgetError(error: unknown): never {
   }
 }
 
-export function pricingRulesFromRecords(records: readonly PricingRuleRecord[]): BudgetPricingRule[] {
+export function pricingRulesFromRecords(
+  records: readonly PricingRuleRecord[],
+  feeCurrency?: 'CNY' | null,
+): BudgetPricingRule[] {
   const result: BudgetPricingRule[] = []
   for (const record of records) {
     const term = record.terms.find((entry) => entry.unit === JM_BUDGET_UNIT)
-    if (!term) continue
+    if (!term || (term.feeCurrency ?? null) !== (feeCurrency ?? null)) continue
     result.push({
       id: record.id,
       taskKind: record.taskKind,
@@ -59,6 +63,7 @@ export function pricingRulesFromRecords(records: readonly PricingRuleRecord[]): 
       active: record.active,
       unit: JM_BUDGET_UNIT,
       ratePerSecond: term.estimateAmount,
+      feeCurrency: term.feeCurrency ?? null,
       multiplierNumerator: term.multiplierNumerator,
       multiplierDenominator: term.multiplierDenominator,
     })
@@ -75,7 +80,7 @@ export function accountSnapshotOf(account: BudgetAccountRecord): BudgetAccountSn
     settledAmount: account.settledAmount,
     reversedAmount: account.reversedAmount,
     availableAmount:
-      account.limitAmount - account.reservedAmount - account.settledAmount + account.reversedAmount,
+      account.limitAmount - account.reservedAmount - (account.settledAmount - account.reversedAmount),
   }
 }
 
@@ -164,8 +169,11 @@ export async function loadBudgetDetail(
       : Promise.resolve({ accounts: [], reservations: [], ledgerEntries: [] }),
     ledger.listJmLedgerEntriesByTaskKeys(scope, keys),
   ])
-  const rules = pricingRulesFromRecords(ruleRecords)
-  const account = summary.accounts[0] ? accountSnapshotOf(summary.accounts[0]) : null
+  const rules = pricingRulesFromRecords(ruleRecords, task.feeCurrency)
+  const account =
+    summary.accounts[0] && (summary.accounts[0].feeCurrency ?? null) === (task.feeCurrency ?? null)
+      ? accountSnapshotOf(summary.accounts[0])
+      : null
   const estimate = computeBudgetEstimate({
     task,
     modelId,
@@ -173,7 +181,10 @@ export async function loadBudgetDetail(
     account,
     ledgerTotals: ledgerTotalsOf(ledgerEntries),
   })
-  return budgetDetailView(estimate, task.budgetRequests, ledgerEntries, creditPlan(task, estimate.rows))
+  return moneyDetail(
+    task,
+    budgetDetailView(estimate, task.budgetRequests, ledgerEntries, creditPlan(task, estimate.rows)),
+  )
 }
 
 export function requireRequest(task: JmTaskRecord, requestId: string): JmBudgetRequestRecord {

@@ -48,6 +48,7 @@ export function taskUpdateData(input: JmUpdateTaskStoreInput, dbNull: object): R
     scene: input.scene,
     speed: input.speed,
     budget: input.budget,
+    ...(input.feeCurrency && { feeCurrency: input.feeCurrency }),
     ...(input.creditBudget === undefined ? {} : { creditBudget: input.creditBudget }),
     ...(input.segments === undefined ? {} : { segments: [...input.segments] }),
     ...(input.durationSource === undefined ? {} : { durationSource: input.durationSource }),

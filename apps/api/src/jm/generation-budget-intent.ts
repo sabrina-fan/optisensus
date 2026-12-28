@@ -76,24 +76,14 @@ async function applyTrustedAction(input: ApplyInput): Promise<void> {
   const { deps, context, task, record, action } = input
   const requestId = record.budgetRequestKey
   if (action.kind === 'settle') {
-    await trustedSettleSegmentBudget(deps, context, task.id, requestId, {
-      executionId: action.executionId,
-      usageId: action.usageId,
-      measuredFeeMicros: action.measuredFeeMicros,
-      ...(action.providerRequestId === undefined ? {} : { providerRequestId: action.providerRequestId }),
-    })
+    await trustedSettleSegmentBudget(deps, context, task.id, requestId, action)
     return
   }
   if (action.kind === 'release') {
     await trustedReleaseSegmentBudget(deps, context, task.id, requestId, action)
     return
   }
-  await trustedMarkSegmentBudgetReview(deps, context, task.id, requestId, {
-    reason: action.reason,
-    ...(action.providerRequestId === undefined ? {} : { providerRequestId: action.providerRequestId }),
-    ...(action.executionId === undefined ? {} : { executionId: action.executionId }),
-    ...(action.usageId === undefined ? {} : { usageId: action.usageId }),
-  })
+  await trustedMarkSegmentBudgetReview(deps, context, task.id, requestId, action)
 }
 
 const RETRYABLE_REVIEWS = [
