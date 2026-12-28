@@ -41,9 +41,12 @@ export function referenceGraph() {
   const canvas = 'references/InfiniteCanvas/upstream/web'
   const roots = [`${canvas}/src`, 'references/CY-Studio/app', 'references/即梦自动生成工作台/app']
   const files = run('git', ['ls-files', '-z', '--', ...roots]).split('\0')
+  // 保留其他模块指向探针的边，静态索引也不读取探针正文。
+  const excluded = Object.values(probes).map((probe) => probe.path)
+  for (const path of excluded) assert(files.includes(path), '缺少参考模块 ' + path)
   const python = files.filter((path) => path.endsWith('.py'))
   const graph: Graph = JSON.parse(
-    run('python3', ['-IBS', '-X', 'utf8', `${base}/python-imports.py`], JSON.stringify(python)),
+    run('python3', ['-IBS', '-X', 'utf8', `${base}/python-imports.py`, ...excluded], JSON.stringify(python)),
   )
   for (const root of roots) {
     const scripts = files.filter((p) => p.startsWith(root + '/') && /\.[mc]?[jt]sx?$/.test(p))
@@ -59,27 +62,26 @@ export function referenceGraph() {
         '-I',
         `^${root}/`,
         '-X',
-        'node_modules',
-        ...scripts,
+        ['node_modules', ...excluded.map((path) => '^' + path.replaceAll('.', '\\.') + '$')].join('|'),
+        ...scripts.filter((path) => !excluded.includes(path)),
       ]),
     ) as { modules: Module[] }
     const local = new Set(scripts)
     for (const module of modules) {
-      if (local.has(module.source)) {
+      if (local.has(module.source) && !excluded.includes(module.source)) {
         graph[module.source] = [
           ...new Set(module.dependencies.map((d) => d.resolved).filter((d) => local.has(d))),
         ].sort()
       }
     }
     assert(
-      scripts.every((p) => graph[p]),
+      scripts.every((p) => graph[p] || excluded.includes(p)),
       `依赖图未覆盖 ${scripts.filter((p) => !graph[p]).join(', ')}`,
     )
   }
   const entries = Object.entries(graph)
   const importers = Object.fromEntries(
     Object.entries(probes).map(([id, probe]) => {
-      assert(graph[probe.path], `缺少参考模块 ${id}`)
       const callers = entries.filter(([, deps]) => deps.includes(probe.path)).map(([file]) => file)
       return [id, callers.sort()]
     }),

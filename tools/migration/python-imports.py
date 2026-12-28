@@ -7,7 +7,7 @@ from pathlib import Path
 
 paths = {Path(s) for s in json.load(sys.stdin)}
 graph: dict[str, list[str]] = {}
-for path in sorted(paths):
+for path in sorted(paths - {Path(s) for s in sys.argv[1:]}):
     names: set[str] = set()
     for node in ast.walk(ast.parse(path.read_bytes(), filename=str(path))):
         if isinstance(node, ast.Import):

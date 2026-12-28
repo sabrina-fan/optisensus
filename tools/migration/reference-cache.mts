@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { referenceGraph } from './inventory.mts'
 import { run, output } from './contracts.mts'
 
-// 调用前已由 inventory 核对快照树与本机修改。仅复用静态引用索引，回放每次执行。
+// 调用前已由 inventory 核对快照树与本机修改。仅复用静态引用索引，不缓存授权和回放结果。
 const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 export function cachedReferences(tree: string) {
   const hash = createHash('sha256').update(

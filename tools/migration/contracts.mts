@@ -126,22 +126,28 @@ export function catalog() {
 
 export type Task = ReturnType<typeof catalog>[number]
 
-export const probes: Record<string, { path: string; digest: string; fn: string }> = {
-  'IC-006': {
-    path: 'references/InfiniteCanvas/upstream/web/src/lib/comfy-workflow-json.ts',
-    digest: 'bc610bff9d607c570549cd8b76cdf67e4fd314d1f12d2589bfedb4983ec1ecb7',
-    fn: 'parseComfyWorkflowJSON',
-  },
-  'CY-011': {
-    path: 'references/CY-Studio/app/book_browser.py',
-    digest: '355c4b5d9143d5cc53615b8a98bc5943e834b336722c82fb307fef13401e0342',
-    fn: 'source_for',
-  },
-  'JM-005': {
-    path: 'references/即梦自动生成工作台/app/balanced_segments.py',
-    digest: 'bf1481e5c8b54b8dabcc0257b3567f715c9287da62c080bd4a83cc1db3cb6185',
-    fn: 'split_script',
-  },
+export const probes: Readonly<Record<string, Readonly<{ path: string; digest: string; fn: string }>>> =
+  Object.freeze({
+    'IC-006': {
+      path: 'references/InfiniteCanvas/upstream/web/src/lib/comfy-workflow-json.ts',
+      digest: 'bc610bff9d607c570549cd8b76cdf67e4fd314d1f12d2589bfedb4983ec1ecb7',
+      fn: 'parseComfyWorkflowJSON',
+    },
+    'CY-011': {
+      path: 'references/CY-Studio/app/book_browser.py',
+      digest: '355c4b5d9143d5cc53615b8a98bc5943e834b336722c82fb307fef13401e0342',
+      fn: 'source_for',
+    },
+    'JM-005': {
+      path: 'references/即梦自动生成工作台/app/balanced_segments.py',
+      digest: 'bf1481e5c8b54b8dabcc0257b3567f715c9287da62c080bd4a83cc1db3cb6185',
+      fn: 'split_script',
+    },
+  })
+for (const probe of Object.values(probes)) Object.freeze(probe)
+
+function replayAuthorized(id: string) {
+  return Object.hasOwn(probes, id) && process.env.OPTISENSUS_MIGRATION_REPLAY === id
 }
 
 const scopes = ['frame', 'annotation', 'revision']
@@ -191,7 +197,7 @@ function validateTargets(targets: string, suites: Suites) {
 // imports in the tools or product. Feed the exact bytes checked above via stdin.
 export function replay(id: string, inputs: unknown[]) {
   const probe = probes[id]
-  assert(probe)
+  assert(probe && replayAuthorized(id), id + ' 原版回放待授权或不在白名单')
   const bytes = readFileSync(probe.path)
   assert.equal(createHash('sha256').update(bytes).digest('hex'), probe.digest, `原版文件变化 ${id}`)
   const source = bytes.toString('utf8')
@@ -244,11 +250,28 @@ export function targetPath(id: string) {
   return `${base}/targets/${id}.mts`
 }
 
+function checkBaseline(id: string, baseline: Sample[], gateId?: string) {
+  if (!Object.hasOwn(probes, id)) {
+    assert(!baseline.length, id + ' 无原版探针')
+    return
+  }
+  assert(baseline.length, id + ' 缺少原版回放样例')
+  if (gateId !== id || !replayAuthorized(id)) return
+  return compare(
+    baseline,
+    replay(
+      id,
+      baseline.map((s) => s.input),
+    ),
+  )
+}
+
 export function checkTask(
   task: Task,
   samples: Sample[] = [],
   target = targetPath(task.id),
   apiBuild?: string,
+  gateId?: string,
 ) {
   const { id, pending } = task
 
@@ -256,28 +279,22 @@ export function checkTask(
   const baseline = samples.filter((sample) => sample.replay)
   const current = samples.filter((sample) => sample.kind !== 'historical')
   const source = probes[id]?.path
-  const row = { ...task, count: current.length, replayCount: baseline.length, source }
+  const row = { ...task, count: current.length, replayPlanned: baseline.length, replayCount: 0, source }
   if (!samples.length) {
     assert(!existsSync(target), id + ' 有适配器但没有样例')
     return { ...row, state: pending ? 'pending' : 'empty' }
   }
-  if (source) {
-    assert(baseline.length, id + ' 缺少原版回放样例')
-    const differences = compare(
-      baseline,
-      replay(
-        id,
-        baseline.map((s) => s.input),
-      ),
-    )
+  const differences = checkBaseline(id, baseline, gateId)
+  if (differences) {
+    row.replayCount = baseline.length
     if (differences.length) return { ...row, state: 'drift', differences }
-  } else assert(!baseline.length, id + ' 无原版探针')
+  }
   if (!current.length) return { ...row, state: 'waiting' }
   return checkTarget(row, target, current, apiBuild)
 }
 
 function checkTarget(
-  row: Task & { count: number; replayCount: number; source: string | undefined },
+  row: Task & { count: number; replayPlanned: number; replayCount: number; source: string | undefined },
   target: string,
   samples: Sample[],
   apiBuild: string | undefined,
@@ -294,10 +311,12 @@ function checkTarget(
     const missing = scopes.filter((scope) => !samples.some((s) => s.scope === scope))
     if (missing.length) return { ...row, state: 'partial', missing }
   }
+  if (row.replayCount < row.replayPlanned) return { ...row, state: 'blocked' }
   return { ...row, state: 'matched', differences }
 }
 
-export type Row = Omit<ReturnType<typeof checkTask>, 'replayCount'> & {
+export type Row = Omit<ReturnType<typeof checkTask>, 'replayCount' | 'replayPlanned'> & {
+  replayPlanned?: number
   replayCount?: number
   missing?: string[]
 }
@@ -307,6 +326,6 @@ export function gate(rows: Row[], id?: string) {
   const blocked = selection.filter((row) => row.pending || row.count <= 0 || row.state !== 'matched')
   assert(
     !blocked.length,
-    `样例对照未通过 ${blocked.length}/${selection.length}，${blocked.map((row) => row.id).join(' ')}`,
+    `样例对照未通过 ${blocked.length}/${selection.length}，${blocked.map((row) => row.id + (row.state === 'blocked' ? ' 原版回放待授权' : '')).join(' ')}`,
   )
 }

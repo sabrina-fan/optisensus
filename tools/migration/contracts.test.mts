@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import {
   base,
   catalog,
@@ -20,6 +20,7 @@ import {
 import { readSuites, scenarioSamples } from './scenarios.mts'
 import { checkImports } from './inventory.mts'
 
+import { render } from './report.mts'
 import { scratch } from './scratch.mts'
 const tasks = catalog()
 const suites: Suites = readSuites()
@@ -83,15 +84,44 @@ test('模拟适配器接收输入，未接入、运行异常和对照失败均�
   assert.throws(() => gate([ok], 'no-id'), /未找到/)
 })
 
-test('改变期望会触发原版漂移，不能用新版结果覆盖', (t) => {
-  const task = tasks.find((t) => t.id === 'CY-011')!
-  const result = checkTask(
-    task,
-    [{ ...sample, kind: 'historical', replay: true, input: { book: {} } }],
-    scratch(t),
+// 在隔离副本中只替换探针路径和摘要，真实注册表始终只读。
+async function fixture(t: TestContext, id: string, code: string) {
+  const module = scratch(t)
+  const probe = probes[id]!
+  const path = module + (probe.path.endsWith('.ts') ? '.ts' : '.py')
+  writeFileSync(path, code)
+  const digest = createHash('sha256').update(code).digest('hex')
+  writeFileSync(
+    module,
+    readFileSync(base + '/contracts.mts', 'utf8')
+      .replace(probe.path, path)
+      .replace(probe.digest, digest),
   )
-  assert.equal(result.state, 'drift')
-  assert.throws(() => gate([result]), /未通过/)
+  writeFileSync(join(dirname(module), 'scenarios.mts'), readFileSync(base + '/scenarios.mts'))
+  const isolated = (await import('../../' + module)) as typeof import('./contracts.mts')
+  assert.equal(isolated.probes[id]?.path, path)
+  const previous = process.env.OPTISENSUS_MIGRATION_REPLAY
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPTISENSUS_MIGRATION_REPLAY
+    else process.env.OPTISENSUS_MIGRATION_REPLAY = previous
+  })
+  process.env.OPTISENSUS_MIGRATION_REPLAY = id
+  return isolated
+}
+
+test('授权仅限单个白名单编号，摘要变化即停止', async (t) => {
+  const id = 'JM-005'
+  const isolated = await fixture(t, id, 'def split_script(**case): return float("nan") if case else 42')
+  assert.deepEqual(isolated.replay(id, [{}]), [{ value: 42 }])
+  assert.throws(() => isolated.replay(id, [{ invalid: true }]), /Out of range float values/)
+  process.env.OPTISENSUS_MIGRATION_REPLAY = 'IC-006'
+  assert.throws(() => isolated.replay(id, []), /待授权/)
+  process.env.OPTISENSUS_MIGRATION_REPLAY = id
+  writeFileSync(isolated.probes[id]!.path, 'raise RuntimeError()')
+  assert.throws(() => isolated.replay(id, [{}]), /原版文件变化/)
+  process.env.OPTISENSUS_MIGRATION_REPLAY = 'fixture'
+  assert.throws(() => isolated.replay('fixture', []), /白名单/)
+  assert(Object.isFrozen(probes) && Object.isFrozen(probes[id]))
 })
 
 test('适配器必须使用准确编号，并对应已确认且有样例的任务', (t) => {
@@ -109,21 +139,16 @@ test('适配器必须使用准确编号，并对应已确认且有样例的任�
   }
 })
 
-test('原版回放拒绝丢失的字段和非有限值，保留字符串异常', (t) => {
-  const path = scratch(t) + '.ts'
-  const code = `function example(input: string) {
+test('原版回放拒绝丢失的字段和非有限值，保留字符串异常', async (t) => {
+  const code = `function parseComfyWorkflowJSON(input: string) {
     if (input === 'error') throw 'invalid input'
     return {nested: [({nan: NaN, infinity: Infinity, missing: undefined})[input]]}
   }`
-  writeFileSync(path, code)
-  probes.fixture = { path, digest: createHash('sha256').update(code).digest('hex'), fn: 'example' }
-  t.after(() => {
-    delete probes.fixture
-  })
+  const isolated = await fixture(t, 'IC-006', code)
   for (const key of ['nan', 'infinity', 'missing']) {
-    assert.throws(() => replay('fixture', [key]), /无法无损序列化/)
+    assert.throws(() => isolated.replay('IC-006', [key]), /无法无损序列化/)
   }
-  assert.deepEqual(replay('fixture', ['error']), [{ error: 'invalid input' }])
+  assert.deepEqual(isolated.replay('IC-006', ['error']), [{ error: 'invalid input' }])
 })
 
 test('Python 依赖图包含同目录相对导入和别名，不把上级同名模块算进来', (t) => {
@@ -136,6 +161,12 @@ test('Python 依赖图包含同目录相对导入和别名，不把上级同名�
   )
   const graph = JSON.parse(run('python3', ['-IBS', `${base}/python-imports.py`], JSON.stringify(paths)))
   assert.deepEqual(graph[paths[0]!], paths.slice(1, 4))
+  writeFileSync(paths[1]!, 'invalid syntax!')
+  const skipped = JSON.parse(
+    run('python3', ['-IBS', `${base}/python-imports.py`, paths[1]!], JSON.stringify(paths)),
+  ) as Record<string, string[]>
+  assert.deepEqual(skipped[paths[0]!], paths.slice(1, 4))
+  assert(!Object.hasOwn(skipped, paths[1]!))
 })
 
 test('本地编译器必须与仓库锁定的 TS 7 一致', () => {
@@ -216,9 +247,14 @@ test('导入迁移工具不会触发命令行或回放', () => {
   )
 })
 
-test('同编号只回放历史输入，独立验证新版，任一漂移均阻断', (t) => {
+test('同编号只回放历史输入，独立验证新版，任一漂移均阻断', async (t) => {
   const task = tasks.find((item) => item.id === 'CY-011')!
-  const history = suites[task.id]!.filter((entry) => entry.kind === 'historical')
+  const isolated = await fixture(t, task.id, 'def source_for(n): return n')
+  const history = suites[task.id]!.filter((entry) => entry.kind === 'historical').map((entry, n) => ({
+    ...entry,
+    input: { n },
+    expected: { value: n },
+  }))
   assert.equal(history.length, 5)
   const path = scratch(t)
   writeFileSync(
@@ -228,17 +264,20 @@ test('同编号只回放历史输入，独立验证新版，任一漂移均阻�
     if (JSON.stringify(inputs)!=='[[1,2]]') throw new Error('收到了非新版输入')
     console.log(JSON.stringify(inputs.map(value=>({value}))))`,
   )
-  const oldOnly = checkTask(task, history, path)
+  const authorizedCheck = (samples: Suites[string]) =>
+    isolated.checkTask(task, samples, path, undefined, task.id)
+  assert.equal(isolated.checkTask(task, [...history, sample], path).state, 'blocked')
+  const oldOnly = authorizedCheck(history)
   assert.equal(oldOnly.count, 0)
   assert.throws(() => gate([oldOnly]), /未通过/)
-  const mixed = checkTask(task, [...history, sample], path)
+  const mixed = authorizedCheck([...history, sample])
   assert.equal(mixed.replayCount, 5)
   assert.equal(mixed.count, 1)
   gate([mixed])
-  const drift = checkTask(task, [{ ...history[0]!, expected: null }, ...history.slice(1), sample], path)
+  const drift = authorizedCheck([{ ...history[0]!, expected: null }, ...history.slice(1), sample])
   assert.equal(drift.state, 'drift')
   assert.throws(() => gate([drift]), /未通过/)
-  const wrong = checkTask(task, [...history, { ...sample, expected: null }], path)
+  const wrong = authorizedCheck([...history, { ...sample, expected: null }])
   assert.equal(wrong.state, 'failed')
   assert.throws(() => gate([wrong]), /未通过/)
   assert.throws(() => gate([{ ...mixed, count: 0 }]), /未通过/)
@@ -275,4 +314,31 @@ test('原版保留的分段同时进入两条通路，旧协议不进入新版',
     assert(old.every((s) => s.kind === 'historical'))
   }
   assert.throws(() => validate(tasks, { ...suites, 'PL-001': [{ ...sample, behavior: ' ' }] }), /行为/)
+})
+
+test('默认不读探针，仍验证新版并明确阻断严格验收', (t) => {
+  const task = tasks.find((item) => item.id === 'CY-011')!
+  const history = suites[task.id]!.filter((entry) => entry.kind === 'historical')
+  const previous = process.env.OPTISENSUS_MIGRATION_REPLAY
+  delete process.env.OPTISENSUS_MIGRATION_REPLAY
+  const cwd = process.cwd()
+  const dir = dirname(scratch(t))
+  process.chdir(dir)
+  try {
+    writeFileSync('target.mts', 'console.log(\'[{"value":[1,2]}]\')')
+    const row = checkTask(task, [...history, sample], 'target.mts')
+    assert.equal(row.state, 'blocked')
+    assert.equal(checkTask(task, [...history, sample], 'target.mts', undefined, task.id).state, 'blocked')
+    assert.equal(row.replayCount, 0)
+    assert.equal(row.replayPlanned, 5)
+    const html = render([row], { tree: 'fixture', counts: {} }, '', {})
+    assert.match(html, /未回放，待授权/)
+    assert.doesNotMatch(html, /条通过/)
+    assert.throws(() => gate([row]), /CY-011.*待授权/)
+    assert.throws(() => replay(task.id, []), /待授权/)
+    assert.equal(checkTask(task, [...history, { ...sample, expected: null }], 'target.mts').state, 'failed')
+  } finally {
+    process.chdir(cwd)
+    if (previous !== undefined) process.env.OPTISENSUS_MIGRATION_REPLAY = previous
+  }
 })

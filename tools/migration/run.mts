@@ -97,19 +97,21 @@ function buildPlan(
       : !suites[task.id]
         ? '补充验收样例'
         : existsSync(targetPath(task.id))
-          ? '运行新旧对照'
+          ? probes[task.id]
+            ? '运行新版对照，原版回放需单项授权'
+            : '运行新版对照'
           : '等待新版接入',
   }))
 }
 
-function compareSuites(tasks: ReturnType<typeof catalog>, suites: Suites) {
+function compareSuites(tasks: ReturnType<typeof catalog>, suites: Suites, gateId?: string) {
   // 参数装饰器和参数属性需按实际 API 编译选项转译。每次共用一次 TS7 构建，不读取旧 dist。
   const cache = 'apps/api/.cache'
   mkdirSync(cache, { recursive: true })
   const build = mkdtempSync(cache + '/migration-')
   try {
     run('tsc', ['-p', 'apps/api/tsconfig.json', '--outDir', build], '', 60000)
-    return tasks.map((task) => checkTask(task, suites[task.id], targetPath(task.id), build))
+    return tasks.map((task) => checkTask(task, suites[task.id], targetPath(task.id), build, gateId))
   } finally {
     rmSync(build, { recursive: true, force: true })
   }
@@ -155,7 +157,7 @@ export async function runMigration({ command, id }: ReturnType<typeof options>) 
     return
   }
 
-  const rows = compareSuites(tasks, suites)
+  const rows = compareSuites(tasks, suites, command === 'gate' ? id : undefined)
   const time = new Date().toISOString()
   save('results', { time, snapshot, rows, runId: process.env.OPTISENSUS_RUN_ID })
   writeFileSync(`${output}/index.html`, render(rows, snapshot, time, suites))
@@ -165,8 +167,11 @@ export async function runMigration({ command, id }: ReturnType<typeof options>) 
   console.log((await runAsync('playwright', ['test', '-c', `${base}/playwright.config.mts`], 70000)).trim())
   inventory()
   const count = rows.reduce((n, r) => n + r.replayCount, 0)
+  const skipped = rows.filter((r) => r.replayPlanned && !r.replayCount)
+  if (count) console.log(`原版回放通过 ${count} 条。`)
+  if (skipped.length) console.log(`原版未回放，严格验收待授权：${skipped.map((r) => r.id).join(' ')}。`)
   console.log(
-    `原版 ${count} 条样例回放通过。新版样例一致 ${rows.filter((r) => r.state === 'matched').length}/${rows.length} 项，待定 ${rows.filter((r) => r.pending).length} 项。`,
+    `样例一致 ${rows.filter((r) => r.state === 'matched').length}/${rows.length} 项，待定 ${rows.filter((r) => r.pending).length} 项。`,
   )
   if (command === 'gate') gate(rows, id)
 }

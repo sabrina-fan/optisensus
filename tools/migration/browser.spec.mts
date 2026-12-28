@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { test, expect, type BrowserContext } from '@playwright/test'
-import { output } from './contracts.mts'
+import { output, type Row } from './contracts.mts'
 
 const denied = new WeakMap<BrowserContext, string[]>()
 test.beforeEach(async ({ context }) => {
@@ -28,6 +28,13 @@ test('离线验收报告按编号和待定状态筛选，展示行为样例', as
   await page.goto(url(`${output}/index.html`))
   const rows = page.locator('tbody tr:visible')
   await expect(rows).toHaveCount(78)
+  const { rows: results } = JSON.parse(readFileSync(`${output}/results.json`, 'utf8')) as { rows: Row[] }
+  const blocked = results.filter((row) => row.state === 'blocked')
+  await page.getByLabel('状态').selectOption('blocked')
+  await expect(rows).toHaveCount(blocked.length)
+  for (const row of blocked) {
+    await expect(rows.filter({ hasText: row.id })).toContainText('未回放，待授权')
+  }
   await page.getByLabel('状态').selectOption('pending')
   await expect(rows).toHaveCount(4)
   await expect(rows.first()).toContainText('CY-017')
