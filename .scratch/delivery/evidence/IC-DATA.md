@@ -104,3 +104,17 @@ pnpm build:business
 两套持久库各核对 36 个 IC 条目与 20 个教程条目，两名成员逐库核对共享键和媒体范围读取。独立 GLB 不分发，网站内使用归 IC-GLB。
 
 开发范围通过。历史阶段的未签收记录保留，外部及人工项目见[人工验收清单](../human-acceptance.md#ic-data)。
+
+<a id="close-1228"></a>
+
+## 2026-12-28 · c80d5e44 证据复核
+
+版本　bf724a44 独立复核、c6281b90 归档。
+
+复跑　按报告在隔离库复核 local/uat check、普通成员可见键和媒体摘要。
+
+结果　两库各两位普通成员核到共享 36 项、教程 20 项，合计 56。独立 GLB 不在发布批次。正式站确认仍未完成。
+
+原始记录　归档 data-close-1228/data-close-1228/report.md。
+
+归档根目录为 `/Users/tongchong/Desktop/optisensus/.cache/archived-worktrees/20261227-real/`。

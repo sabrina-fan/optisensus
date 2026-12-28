@@ -110,10 +110,10 @@
 | QA-AI、QA-SPEECH | [QA-AI](issues/QA-AI.md) | 【三个工作台】模型调用、提示词与语音流程一致性 | ENG-ENV、MP-005-I、MP-005-S、MP-006-R | CY-004、IC-015-B、IC-016、JM-013、SH-AI-MODE |
 | QA-HOST | [QA-HOST](issues/QA-HOST.md) | 【平台新增】业务服务器切换 | ENG-ENV、SH-007 | 无 |
 | QA-RUNTIME、QA-RENDER | [QA-RUNTIME](issues/QA-RUNTIME.md) | 【平台新增】跨仓契约与执行器验收 | ENG-ENV | CY-006、CY-012、IC-013、IC-014、IC-016、JM-010、MP-005-C、MP-005-I、MP-006-R |
-| CY-006 | [CY-006](issues/CY-006.md) | 【CY·Studio】截图与样片审批 · 画面与样片分步审批 | CY-003、CY-005、SH-005 | 无 |
+| CY-006 | [CY-006](issues/CY-006.md) | 【CY·Studio】截图与样片审批 · 画面与样片分步审批 | CY-003、CY-005@区间提案、SH-005 | 无 |
 | CY-011、CY-011-B | [CY-011](issues/CY-011.md) | 【CY·Studio】图书选稿、对齐与一键或分步出片 | CY-002、CY-003、CY-010、MP-005-L、MP-006、MP-006-T、SH-004、SH-005 | 无 |
 | CY-DATA | [CY-DATA](issues/CY-DATA.md) | 【CY·Studio】发布风格图鉴、模板与声音资源 | DATA-001、CY-009、CY-014 | 无 |
-| ENG-EVAL | [ENG-EVAL](issues/ENG-EVAL.md) | 【平台新增】按批次评测 Agent | IC-010 | 无 |
+| ENG-EVAL | [ENG-EVAL](issues/ENG-EVAL.md) | 【平台新增】按批次评测 Agent | IC-010@授权工具 | 无 |
 | IC-015-B | [IC-015-B](issues/IC-015-B.md) | 【无限画布】视频复刻 · 分镜、替换与复刻导出 | IC-014、IC-015、MP-005-L、MP-006-V | 无 |
 | IC-DATA | [IC-DATA](issues/IC-DATA.md) | 【无限画布】共享随包画布、创作工程与示例资源 | DATA-001、IC-001-B、IC-014、IC-017 | 无 |
 | IC-DIR/13 | [IC-DIR-VIDEO](issues/IC-DIR-VIDEO.md) | 【无限画布】动态分镜 MP4 导出与画布回写 | IC-DIR-MOTION | IC-DIR-SCENE |
@@ -129,8 +129,8 @@
 | JM-007 | [JM-007](issues/JM-007.md) | 【即梦自动生成工作台】场景带看与路线规划 · 带看路线与局部优化 | JM-005、MP-005-L | 无 |
 | JM-009 | [JM-009](issues/JM-009.md) | 【即梦自动生成工作台】API 费用估算与预算上限 · 费用估算与预算限制 | JM-005 | 无 |
 | JM-014 | [JM-014](issues/JM-014.md) | 【即梦自动生成工作台】视频合成与保存 · 合成、换片与下载 | JM-013、SH-007 | 无 |
-| QA-REUSE、QA-IC | [QA-IC](issues/QA-IC.md) | 【无限画布】17 项验收与取帧复用 | IC-001-B、IC-002、IC-003-B、IC-004、IC-005、IC-006、IC-007、IC-008、IC-009、IC-010、IC-011、IC-012、IC-013、IC-015-B、IC-016、IC-017、QA-FRAME@重开 | 无 |
-| SH-AI-MODE | [SH-AI-MODE](issues/SH-AI-MODE.md) | 【三个工作台】工具调用与结构化输出自动兼容 | MP-SCHEMA、IC-010 | 无 |
+| QA-REUSE、QA-IC | [QA-IC](issues/QA-IC.md) | 【无限画布】17 项验收与取帧复用 | IC-001-B、IC-002、IC-003-B、IC-004、IC-005、IC-006、IC-007、IC-008、IC-009、IC-010@授权工具、IC-011、IC-012、IC-013、IC-015-B、IC-016、IC-017、QA-FRAME@重开 | 无 |
+| SH-AI-MODE | [SH-AI-MODE](issues/SH-AI-MODE.md) | 【三个工作台】工具调用与结构化输出自动兼容 | MP-SCHEMA、IC-010@授权工具 | 无 |
 | CY-015、CY-015-B | [CY-015](issues/CY-015.md) | 【CY·Studio】批量配对、风格轮换与单条补交 | CY-012 | 无 |
 | CY-LAYOUT-FRAME | [CY-LAYOUT-FRAME](issues/CY-LAYOUT-FRAME.md) | 【CY·Studio】排版展示帧自动选择与手动调整 | CY-006、CY-007 | 无 |
 | JM-008、JM-008-B | [JM-008](issues/JM-008.md) | 【即梦自动生成工作台】人物、产品与同服装参考 | JM-007 | 无 |
@@ -151,4 +151,4 @@
 | QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME@核心 | 无 |
 | QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC | QA-JM |
 | UI-006 | [UI-006](issues/UI-006.md) | 【即梦自动生成工作台】任务侧栏与口播制作 | UI-002、JM-001、JM-011 | 无 |
-| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB、IC-DIR-SHOT、IC-DIR-SCENE、IC-DIR-CROWD、IC-DIR-ASSET、IC-DIR-VIDEO、IC-DIR-SAVE、IC-CLIPBOARD、CY-LAYOUT-FRAME |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB、IC-DIR-SHOT、IC-DIR-SCENE、IC-DIR-CROWD、IC-DIR-ASSET、IC-DIR-VIDEO、IC-DIR-SAVE、IC-CLIPBOARD、CY-LAYOUT-FRAME、IC-010、CY-005 |

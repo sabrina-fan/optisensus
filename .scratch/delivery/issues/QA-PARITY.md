@@ -28,7 +28,9 @@
 
 ## 2026-12-28 增量复核
 
-49 项后端行为中，**可签 12、待人工 5、待补证 29、需实现 3**。QA-PARITY 保持 `in-progress`。需实现的是 JM-009 预算预估、JM-010 生成提交和 JM-012 单段重做的缺价处理。IC-014、IC-015 待补证，关联 [MP-VAD](MP-VAD.md) 的分离背景质量未通过。详见[逐项分组](../evidence/QA-PARITY.md#增量复核)。
+历史批次的 49 项后端行为中，**可签 12、待人工 5、待补证 29、需实现 3**。QA-PARITY 保持 `in-progress`。需实现的是 JM-009 预算预估、JM-010 生成提交和 JM-012 单段重做的缺价处理。IC-014、IC-015 待补证，关联 [MP-VAD](MP-VAD.md) 的分离背景质量未通过。详见[逐项分组](../evidence/QA-PARITY.md#增量复核)。
+
+后续 3182cbf7 快照改列为可签 12、待人工 4、待补证 30、需实现 3。JM 三项已有缺价分支，旧判定不再作为当前主因。c80d5e44 仍需核对 IC-008/017 视频正式入口和 IC-010 原版差异。实机与渠道见[人工清单](../human-acceptance.md)。
 
 ## 2026-12-27 历史核对
 
@@ -54,6 +56,8 @@
 | 文件与实时 ASR、TTS、OCR、大模型、画布助手 | [QA-AI](QA-AI.md) 核对实际供应商出口、提示词、采样与工具声明，特别是 IC-010、JM-004。[百炼文件 ASR](https://help.aliyun.com/zh/model-studio/paraformer-recorded-speech-recognition-restful-api) 与 [Agent Plan 实时语音](https://docs.volcengine.com/docs/ark/agent-plan-enterprise-voice-model?lang=zh) 分别验收。已有 WebSocket 适配，复用并核对重连、最终结果与计量。 |
 | 即梦与视频                                 | [QA-JM](QA-JM.md) 对照 [Seedance 参数](https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh)，首尾帧、参考视频、全模态分别核验。其他供应商的成功记录不能替代指定供应商的受理、取回和用量证据。                                                                                                                                                  |
 | 共用后端与基础设施                         | [QA-RUNTIME](QA-RUNTIME.md) 核对远端身份、队列、Worker、渲染许可与追踪。[QA-SHARED](QA-SHARED.md) 核对权限、恢复和跨台隔离。[ENG-COS](ENG-COS.md) 核对真实桶、权限、撤权及[测试数据留存](../evidence/ENG-COS.md#测试数据留存决定)。继续由原票执行，禁止重复建设。                                                                                                                                                           |
+
+**锁版复核**　[查看 c80d5e44 判定与原始记录](../evidence/QA-PARITY.md#close-1228)
 
 ## 验收标准
 

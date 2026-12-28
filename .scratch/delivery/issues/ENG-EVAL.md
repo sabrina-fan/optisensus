@@ -2,7 +2,7 @@
 
 **What to build:** 默认关闭，仅显式选定的脱敏样例、工具证据和评分进入现有 Langfuse。
 
-**Blocked by:** IC-010
+**Blocked by:** IC-010@授权工具
 
 **Status:** done
 

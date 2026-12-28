@@ -705,3 +705,17 @@ interrupted 场景最终 SSE 事件名仍为 completed，内部 stream.complete=
 旧的 qa-ictext-context 和 qa-ai-ic-wire 把“更新授权范围内文本节点的标题或正文”写作预期。原版 InfiniteCanvas upstream 的 canvas-agent-tools.ts 第 154 行和产品均为“更新现有文本节点的标题或正文。”。用户确认按原版核实后同步。`10fe76da` 仅修正两处对应文字和注释。原严格比较、权限与计量断言保留。整合复跑 8/8，含 128 KiB 边界、整轮裁剪与提交前画布不变。
 
 CY 的单图来源与双实例计量详见[排版复验](CY-007.md#选中排版图与并发复验)。
+
+<a id="close-1228"></a>
+
+## 2026-12-28 · c80d5e44 证据复核
+
+版本　9fa558b4、02e361bd、c3b6d94e。
+
+复跑　按 [协议矩阵](SH-AI-MODE.md) 复跑，使用 t18h 的 guide.tsv、hash.tsv、fixtures.log 与三台供应商出口逐字段比较。
+
+结果　原版片段 22 组和动态样例 4 组相等仅限 t16d 样本。t18h 指出 IC 手册及工具文案、CY 研究与审批、JM 解码与热词映射未完全一致。定价夹具已修，见 [QA-JM](QA-JM.md)。保留 CY-012 批量夹具、全部失败分支与已发布配置下完整请求的技术复验。
+
+原始记录　../qa-web-regression-1228/.cache/qa-ai/report.md、../qa-ai-parity-close-1228/.cache/qa-ai-parity-close-1228/report.md、../sh-ai-mode-1228/.cache/sh-ai-mode-1228/report.md。
+
+相邻工作树路径以业务仓工作树根目录为起点。

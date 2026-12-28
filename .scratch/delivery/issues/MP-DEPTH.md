@@ -31,6 +31,8 @@
 1. 首选 [火山 AI MediaKit 深度动作捕捉](https://docs.volcengine.com/docs/intelligent-processing/deep-motion-capture?lang=zh)。按[开通指南](../../../docs/ai-mediakit.md)准备测试凭据。解码 HEVC 灰度视频并归一化，保留量化精度说明。不得将解码值标注为原始 FP32。
 2. 火山实测未达标时，逐项报请确认后再评估 [fal VDA-Small](https://fal.ai/models/fal-ai/depth-anything-video/api)。显式请求 `include_raw_depths=true`，验证 MP4、NPZ 形状、精度、方向和帧率。按供应商当期帧数上限验证长片分段与接缝。禁止自动切换或重复计费。
 
+**锁版复核**　[查看 c80d5e44 判定与原始记录](../evidence/MP-DEPTH.md#close-1228)
+
 ## 验收标准
 
 - [x] 按原版 `popost/depth.py`、`replica.mjs` 及业务库 `depth_jobs_frame_check`，两入口均按 30 fps 工作时间轴限制 1～5400 帧。覆盖 0、1、5399、5400、5401 帧，检查合法帧数不被上限误拒，越界零送单、零扣费。禁止扩至 18000 帧、截断或拆单规避。供应商 10 分钟边界仅在适配器层独立核对。

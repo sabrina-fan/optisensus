@@ -133,3 +133,17 @@
 据 mp-depth-1228 工作树 `.cache/mp-depth-1228/closeout.md`，`9538d5ab` 修复自报单帧绕过校准。首败 Missing expected rejection，上传前按工作片实帧复验后 API 75/75、生命周期 20/20、模拟回环 1/1、Web 35/35。历史 9aee 回放 89/89 帧对、46 键，5,400 帧六段接缝通过。未新投云单。
 
 开发范围通过。历史阶段的未签收记录保留，外部及人工项目见[人工验收清单](../human-acceptance.md#mp-depth)。
+
+<a id="close-1228"></a>
+
+## 2026-12-28 · c80d5e44 证据复核
+
+版本　9538d5ab、a17aa6dd、bc3db0d1。
+
+复跑　按 closeout.md 复核 depth-video-work 及分片接缝。
+
+结果　自报单帧绕过的问题已在上传前以实帧复核。历史 89/89 帧和 5400 帧接缝记录保留，无新增云单。
+
+原始记录　归档 mp-depth-1228/mp-depth-1228/closeout.md。
+
+归档根目录为 `/Users/tongchong/Desktop/optisensus/.cache/archived-worktrees/20261227-real/`。

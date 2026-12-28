@@ -406,3 +406,19 @@ git diff --check -- .scratch/delivery/evidence/QA-JM.md
 ## 2026-12-28 对标时长与计量
 
 [16 项入口与分支](QA-actions-jm.md)列出原版、确认稿、HTTP、页面和渠道。首败为 11 秒对标显式选择返回 422，自动按文案得到 10 秒。`bf19ac7f` 经 `ff3ac974` 合入，两路均为 11 秒，换片 10 秒、校速 12 秒和手填优先均已复测。损坏素材保留旧稿且不发分析单。[实页](QA-AI/jm-005-duration.png)及[校速回环](QA-AI.md)均用合成素材。历史 HappyWan 仅两秒带水印且未生成音频，Seedance 拒绝无产物。真实连续性、授权人声和无水印仍未通过，未知报价与实扣按渠道留空。
+
+<a id="close-1228"></a>
+
+## 2026-12-28 · c80d5e44 证据复核
+
+版本　358663c1、2a2ed621、5f420f56、1cc8b7f2、02e361bd。
+
+复跑　在 apps/api 执行 `node --test test/qa-spjm-recovery-http.test.mts` 和 `node --test --test-name-pattern="JM 视频定价拒绝" test/jm-009-budget-http.test.mts`，在 apps/web 配置本机 OPTISENSUS_RUNTIME_ROOT 后运行 `node --test test/qa-jmbill-cross.test.mts`。
+
+结果　两处定价首败 403，补本次开通号后语音 15/15、视频回环 3/3、缺号及错号 1/1。正向 201，拒绝不占版本，转写前无模型提交、预留或实扣。进度 16/16、模拟合成 4/4 分别见 [进度](JM-PROGRESS.md) 与 [水印](JM-WATERMARK.md)。仍需完成 MP-VIDEO-PRICE 前置和混合报价分段全链核对。
+
+原始记录　../sh-ai-mode-1228/.cache/qa-ai-fixtures/ 下 report.md、red-api、red-web、scan、api-final、wrong、web，归档 ic011-import-qa/jm-progress/final.log。
+
+归档根目录为 `/Users/tongchong/Desktop/optisensus/.cache/archived-worktrees/20261227-real/`。
+
+相邻工作树路径以业务仓工作树根目录为起点。

@@ -142,3 +142,17 @@ git diff --check
 两套持久库各核对 1,468 项共享内容，11 个声音排除且无媒体。两库共用媒体对象的长度及摘要已复核。正式站未发布。
 
 开发范围通过。历史阶段的未签收记录保留，外部及人工项目见[人工验收清单](../human-acceptance.md#cy-data)。
+
+<a id="close-1228"></a>
+
+## 2026-12-28 · c80d5e44 证据复核
+
+版本　bf724a44 独立复核、c6281b90 归档。
+
+复跑　按报告在隔离库复核 local/uat check、普通成员可见键和媒体摘要。
+
+结果　两库预检 1479 项，共享 1468、排除声音 11、待审及失败为零。正式站确认仍未完成。
+
+原始记录　归档 data-close-1228/data-close-1228/report.md。
+
+归档根目录为 `/Users/tongchong/Desktop/optisensus/.cache/archived-worktrees/20261227-real/`。

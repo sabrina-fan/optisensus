@@ -2,7 +2,7 @@
 
 **What to build:** 按锁定的两仓版本核对下列行为，复用同版本的实测记录，列出缺口与复测结论。
 
-**Blocked by:** IC-001-B、IC-002、IC-003-B、IC-004、IC-005、IC-006、IC-007、IC-008、IC-009、IC-010、IC-011、IC-012、IC-013、IC-015-B、IC-016、IC-017、QA-FRAME@重开
+**Blocked by:** IC-001-B、IC-002、IC-003-B、IC-004、IC-005、IC-006、IC-007、IC-008、IC-009、IC-010@授权工具、IC-011、IC-012、IC-013、IC-015-B、IC-016、IC-017、QA-FRAME@重开
 
 **Status:** done
 

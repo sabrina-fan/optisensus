@@ -4,11 +4,21 @@
 
 **Blocked by:** MP-COST、JM-CNY
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 **原任务归属**　MP-VIDEO-PRICE
 
 **复用核对**　双仓沿用 [MP-COST](MP-COST.md) 的价目、用量与对账和 [JM-CNY](JM-CNY.md) 的分段费用与人民币预算。按[费用决定](../cny-decision.md)只调整 API 视频生成。先复现 [HappyWan 询价 409](../evidence/QA-JM.md#独立中台转写及视频核价) 后业务无法提交的场景。保留已有报价、预算和历史订单的回归。
+
+**负责人**　work/mp-video-price-iccy-wire-1228
+
+**写入文件**　Optisensus/apps/api/src/video-order.ts
+
+**验收证据**　evidence/MP-VIDEO-PRICE.md
+
+**人工验收**　[未完成项目与通过标准](../human-acceptance.md#mp-video-price)
+
+**锁版复核**　[查看 c80d5e44 判定与原始记录](../evidence/MP-VIDEO-PRICE.md#close-1228)
 
 ## 验收标准
 

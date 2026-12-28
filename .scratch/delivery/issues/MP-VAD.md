@@ -27,6 +27,10 @@
 - 首选 [火山 AI MediaKit 语音端点识别 API](https://docs.volcengine.com/docs/intelligent-processing/detect-voice-activity?lang=zh)，按[开通指南](../../../docs/ai-mediakit.md)与深度工具共用测试凭据。异步读取 `result.voice_segments`，将秒换算为毫秒，保留 0.01 秒的来源精度。现有适配无法等价设置原版三项参数，保留端点偏差。若不达标，单列差异，再确认是否试用 [fal Silero VAD](https://fal.ai/models/fal-ai/silero-vad)。
 - [百炼录音文件识别](https://help.aliyun.com/zh/model-studio/paraformer-recorded-speech-recognition-restful-api) 的句子时间戳和[实时断句](https://help.aliyun.com/zh/model-studio/qwen-asr-realtime-interaction-process) 可复用作对照。未核实百炼独立文件 VAD 接口。只在复用现有结果符合对应场景时免二次调用。
 
+**人工验收**　[未完成项目与通过标准](../human-acceptance.md#mp-vad)
+
+**锁版复核**　[查看 c80d5e44 判定与原始记录](../evidence/MP-VAD.md#close-1228)
+
 ## 验收标准
 
 ### 分离与时间对齐
@@ -50,9 +54,6 @@
 
 **混音默认值（2026-12-28）**　按用户决定继续使用原版兼容混音，人声分离作为可选功能。不自动切换默认方式。
 
-## 待技术复核后分流
+## 质量复核
 
-以下缺口暂留本票。待 t17t 复核后再区分技术复测与人工验收，听评不能替代背景质量复测。
-
-- [ ] 获准后用真实供应商处理合成双人叠声和纯音乐样片，按人工标注核对召回率、端点误差。对同源兼容与分离混音听评残声、环境声、音乐、短音效、停顿和同步。须达到事先确认的阈值，记录语音内短音效衰减的接受结论并签字。默认仍为 `compatible`。
-- [ ] 在获准的真实环境核对故障、到期、撤权和恢复全链路，索取用量与账单。须有供应商和业务双方回执，失效及撤权后不可取轨，恢复无重复实扣，未知金额继续待核。
+同源短音效损失仍可复现，保护检查未通过。听评和供应商账单已分列，不能替代本票的质量复测。

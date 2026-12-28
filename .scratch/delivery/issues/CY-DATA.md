@@ -20,6 +20,8 @@
 
 **执行范围**　Optisensus · [工单规则](../guide.md) · [原版基线](../../../docs/baseline/original-behavior.md)
 
+**锁版复核**　[查看 c80d5e44 判定与原始记录](../evidence/CY-DATA.md#close-1228)
+
 ## 验收标准
 
 - [x] 按 [归属规则](DATA-001.md) 从原包风格目录的 10 组 1,390 条记录出发，合并原版 planner 中 5 个基础风格和 StyleDirections 的 12 个排版方向，按 17 个独立 HUB 标识核对[原版界面](../../../docs/baseline/original-behavior.md)共 1,407 项。LibraryStyles 中 188 个适配标识和 11 个片段特效标识均已在目录内，只补实现关联、时长和适用范围，不重复建条目。

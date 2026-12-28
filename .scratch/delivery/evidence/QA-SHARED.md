@@ -355,3 +355,17 @@ node --test --test-concurrency=1 --test-timeout=230000 \
 **2026-12-28 直传追加**　[三台浏览器实测](ENG-COS.md#三台正式浏览器直传)和[服务回退](ENG-COS.md#直传实例回退)已通过。首批正式入口各初始化一次，四次真实分片写入，重复确认均为同一版本。五项远端引用已释放。云端四个临时分片待清理，不能签收零残留。
 
 **2026-12-28 续传补验**　[IC 和 JM 真实同单续传](ENG-COS.md#ic-和-jm-真实同单续传)在业务 `5f272e0c` 及独立中台 `51dd2866` 上通过。与 CY 分批验收，三台均已覆盖刷新后重选原文件并补缺片。八项测试持有全部释放，八个云分片仍待清理。
+
+<a id="close-1228"></a>
+
+## 2026-12-28 · c80d5e44 证据复核
+
+版本　b0a5cf9a、208e92d2、1cc8b7f2、02e361bd。
+
+复跑　按归档运行 target、test、probe.mts 和 web，复核锁等待后的账本与版本。
+
+结果　旧开通和等待期间降权原可定价 201 或冲正 200。修后均 403，合法定价从 v1 开始，拒绝冲正不增流水。临时 PostgreSQL 29/29、Chromium 7/7。保留历史外联失败，模拟回归未替代真实账单。QA-JM 视频计价签收前置尚未完成。
+
+原始记录　归档 qa-shared-pricing-1228/qa-shared-pricing-1228/report.md、api-final.log、web.log，另见 [JM 夹具复验](QA-JM.md)。
+
+归档根目录为 `/Users/tongchong/Desktop/optisensus/.cache/archived-worktrees/20261227-real/`。

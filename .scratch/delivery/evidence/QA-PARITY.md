@@ -198,3 +198,17 @@ QA-PARITY 保持未签收，状态为 `in-progress`。QA-RUNTIME 已按同机隔
 |[即梦 16 项](QA-actions-jm.md)|69–84|87–102|输入草稿和播放控件没有独立的服务端动作。保存、读取、分段、参考版本、计费及下载另核。|
 
 [IC-013](QA-actions-ic.md#ic-013) 和 [JM-005](QA-actions-jm.md#jm-005) 已针对本次差异修复并重验。批注图片和台级推理配置在 [CY-007](QA-actions-cy.md#cy-007) 的出口仍需复验。其余未覆盖项保留各行结论，视觉归 [QA-UX](QA-UX.md)。
+
+<a id="close-1228"></a>
+
+## 2026-12-28 · c80d5e44 证据复核
+
+版本　3182cbf7 分组快照及后续 9fa558b4、02e361bd。
+
+复跑　逐行核对 groups-3182cbf7.md、followup-3182cbf7.md 和本版分支，按对应票复跑。
+
+结果　此前 49 项分为可签 12、待人工 4、待补证 30、需实现 3，保留历史口径，不外推到当前版本。IC-008/017 视频正式接线、IC-010 原文、CY-005 成果与 MP-VAD 质量仍未闭合。详见 [QA-AI](QA-AI.md)、[视频计价](MP-VIDEO-PRICE.md) 和 [质量反证](MP-VAD.md)。
+
+原始记录　归档 qa-parity-delta-1228/qa-parity-delta-1228/ 下 report.md、groups-3182cbf7.md、followup-3182cbf7.md。
+
+归档根目录为 `/Users/tongchong/Desktop/optisensus/.cache/archived-worktrees/20261227-real/`。
