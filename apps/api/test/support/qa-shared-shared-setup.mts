@@ -10,9 +10,7 @@ import type { AssetsPlatformStub } from './assets-platform-stub.mts'
 import { createCanvas, type CanvasProjectView } from './canvas-http-client.mts'
 import { canvasFixtureDocument } from './canvas-http-fixture.mts'
 import {
-  assertManifestConsistent,
-  createArchive,
-  deliveryItemSpec,
+  fetchGrant,
   listArchives,
   type DeliveryArchiveView,
   type DeliveryItemSpec,
@@ -42,11 +40,12 @@ import {
 
 export type Workbench = 'ic' | 'cy' | 'jm'
 
-const WORKBENCHES: readonly Workbench[] = ['ic', 'cy', 'jm']
+export const WORKBENCHES: readonly Workbench[] = ['ic', 'cy', 'jm']
 export const SAME_NAME = '同名工程'
 const SAME_ASSET_NAME = '同名素材'
 
 export type SharedWorkspace = {
+  download: (key: Workbench, grant: Parameters<typeof fetchGrant>[0]) => ReturnType<typeof fetchGrant>
   readonly ctx: PermissionContext
   readonly platform: AssetsPlatformStub
   readonly account: ActiveAccount
@@ -93,7 +92,7 @@ export async function prepareSharedWorkspace(
   ctx: PermissionContext,
   platform: AssetsPlatformStub,
   label: string,
-  projectName = SAME_NAME,
+  observe: (ws: SharedWorkspace) => SharedWorkspace = (ws) => ws,
 ): Promise<SharedWorkspace> {
   const account = await createActiveAccount(ctx, `qa-shared-${label}@example.test`, `QA-SHARED ${label}`)
   const workspaceId = await createWorkspace(ctx, `QA-SHARED ${label} 空间`, account.email)
@@ -101,13 +100,27 @@ export async function prepareSharedWorkspace(
   const groups = {} as Record<Workbench, SyntheticGroup>
   const projects = {} as Record<Workbench, ProjectIdentity>
   const assets = {} as Record<Workbench, UploadedAsset>
-  for (const [index, workbench] of WORKBENCHES.entries()) {
+  for (const workbench of WORKBENCHES) {
     const namespace = await grantEntitlement(ctx, account.cookie, workspaceId, workbench)
     namespaces[workbench] = namespace
     const group: SyntheticGroup = { account, workspaceId, namespace, workbench }
     groups[workbench] = group
-    projects[workbench] = await createNamedProject(ctx, group, projectName)
-    assets[workbench] = await uploadNewAsset(ctx, group, projects[workbench], {
+  }
+  const ws = observe({
+    ctx,
+    platform,
+    account,
+    workspaceId,
+    groups,
+    namespaces,
+    projects,
+    assets,
+    download: (_, grant) => fetchGrant(grant),
+  })
+  for (const [index, workbench] of WORKBENCHES.entries()) {
+    const group = groups[workbench]
+    projects[workbench] = await createNamedProject(ws.ctx, group, SAME_NAME)
+    assets[workbench] = await uploadNewAsset(ws.ctx, group, projects[workbench], {
       fileName: 'same-name.png',
       bytes: syntheticPng(51 + index),
       name: SAME_ASSET_NAME,
@@ -117,39 +130,7 @@ export async function prepareSharedWorkspace(
   }
   assert.equal(new Set(Object.values(projects).map((project) => project.id)).size, 3)
   assert.equal(new Set(Object.values(namespaces)).size, 3)
-  return { ctx, platform, account, workspaceId, groups, namespaces, projects, assets }
-}
-
-export async function createSameNameDeliveries(
-  ws: SharedWorkspace,
-): Promise<Record<Workbench, DeliveryCase>> {
-  const cases = {} as Record<Workbench, DeliveryCase>
-  const kinds = { ic: 'scene', cy: 'project', jm: 'draft' } as const
-  for (const [index, workbench] of WORKBENCHES.entries()) {
-    const spec = deliveryItemSpec(
-      'same-export',
-      kinds[workbench],
-      70 + index,
-      'application/json',
-      '同名导出.json',
-    )
-    const archive = await createArchive(ws.ctx, ws.groups[workbench], ws.projects[workbench], [spec], {
-      archiveDate: '2026-12-25',
-    })
-    assert.equal(archive.status, 'complete')
-    assert.equal(archive.workbench, workbench)
-    assert.equal(archive.projectId, ws.projects[workbench].id)
-    assertManifestConsistent(archive)
-    assert.ok(archive.items[0]?.versionId)
-    assert.ok(
-      ws.platform
-        .activeHolds(archive.items[0]!.versionId!)
-        .includes(`delivery:${archive.id}:${archive.items[0]!.id}`),
-    )
-    cases[workbench] = { archive, spec }
-  }
-  assert.equal(new Set(Object.values(cases).map((entry) => entry.archive.id)).size, 3)
-  return cases
+  return ws
 }
 
 export async function createWorkbenchRecords(ws: SharedWorkspace): Promise<WorkbenchRecords> {

@@ -1,3 +1,8 @@
+import { chromiumPathForTests, ffmpegPathForTests, ffprobePathForTests } from './support/hypit-fixtures.mts'
+import { observeWrites } from './support/qa-shared-observe.mts'
+import { createRevisions, generateFinal, recycleFinal } from './support/qa-shared-cy.mts'
+import { restartNarration } from './support/qa-shared-jm.mts'
+import { assertUnchanged } from './support/qa-shared-compare.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
@@ -8,6 +13,7 @@ import { verifyWorkbenchClosureScenario } from './support/qa-shared-closure-chec
 import { verifySameNameDeleteAndRestore } from './support/qa-shared-delete-restore-checks.mts'
 import {
   snapshotsOf,
+  createSameNameDeliveries,
   verifyAssetRenames,
   verifyCrossWorkbenchProjectsDenied,
   verifyInitialSameName,
@@ -15,7 +21,6 @@ import {
   verifySameNameExports,
 } from './support/qa-shared-export-rename-checks.mts'
 import {
-  createSameNameDeliveries,
   createWorkbenchRecords,
   listArchivesOf,
   listRecordsOf,
@@ -28,6 +33,15 @@ let env: ApiHttpTestEnvironment
 before(async () => {
   env = await startApiHttpTestEnvironment({
     batch: 'qashared',
+    media: true,
+    models: true,
+    readGrantTtlSeconds: 600,
+    partSizeBytes: 1024 * 1024,
+    extraEnv: {
+      HYPIT_CHROMIUM_PATH: chromiumPathForTests(),
+      OPTISENSUS_RENDER_FFMPEG: ffmpegPathForTests(),
+      OPTISENSUS_RENDER_FFPROBE: ffprobePathForTests(),
+    },
     label: 'QA-SHARED 隔离与关闭 API',
   })
 })
@@ -50,16 +64,20 @@ function context(): PermissionContext {
   }
 }
 
-test('同名工程在三类工作台分别改名、删除、恢复和导出互不影响', async () => {
-  const ws = await prepareSharedWorkspace(context(), env.platform, 'same-name')
+test('三台同名项目与素材改名、真实交付、画布重导、成片及任务回收逐次隔离', async () => {
+  const ws = await prepareSharedWorkspace(context(), env.platform, 'same-name', observeWrites)
   await verifyInitialSameName(ws, SAME_NAME)
-  const deliveries = await createSameNameDeliveries(ws)
-  const records = await createWorkbenchRecords(ws)
-  await verifySameNameExports(ws, deliveries)
+  const initial = await createWorkbenchRecords(ws)
+  const records = { ...initial, task: await restartNarration(ws, initial.task) }
+  await createRevisions(ws)
+  const entry = await generateFinal(ws)
+  const deliveries = await createSameNameDeliveries(ws, records)
+  const download = await verifySameNameExports(ws, deliveries)
   const snapshots = await snapshotsOf(ws)
   const renamed = await verifyProjectRenames(ws, snapshots)
   const assetRenamed = await verifyAssetRenames(ws, renamed)
-  await verifySameNameDeleteAndRestore(ws, records)
+  await recycleFinal(ws, entry)
+  await verifySameNameDeleteAndRestore(ws, records, download)
   await verifyCrossWorkbenchProjectsDenied(ws)
   for (const workbench of ['ic', 'cy', 'jm'] as const) {
     assert.deepEqual(await listArchivesOf(ws, workbench), assetRenamed[workbench].archives)
@@ -75,7 +93,7 @@ test('同名工程在三类工作台分别改名、删除、恢复和导出互�
 
 test('依次关闭其他工作台保留持有，单模块回退不影响其他结果与历史', async () => {
   const ws = await prepareSharedWorkspace(context(), env.platform, 'closures')
-  const deliveries = await createSameNameDeliveries(ws)
+  const deliveries = await createSameNameDeliveries(ws, 'closure-fixture')
   await createWorkbenchRecords(ws)
   const beforeRecords = await listRecordsOf(ws)
   const record = await verifyWorkbenchClosureScenario(ws, deliveries, beforeRecords)
@@ -87,4 +105,24 @@ test('依次关闭其他工作台保留持有，单模块回退不影响其他�
   assert.equal(record.jmAssetsAfterRollback, 2)
   assert.equal(record.jmArchivesAfterRollback, 2)
   console.log(`QA_SHARED_CLOSURE_RECORD ${JSON.stringify(record)}`)
+})
+
+test('隔离快照忽略临时签发时间，能发现 ID 与版本不变的内容篡改', () => {
+  const original = {
+    id: 'same',
+    version: 1,
+    updatedAt: 't1',
+    document: { nodes: [{ text: '原文' }] },
+    history: [{ sha256: 'a' }],
+  }
+  const later = { ...original, updatedAt: 't2' }
+  assertUnchanged(original, later, '时间变化')
+  assert.throws(
+    () => assertUnchanged(original, { ...later, document: { nodes: [{ text: '改写' }] } }, '节点'),
+    assert.AssertionError,
+  )
+  assert.throws(
+    () => assertUnchanged(original, { ...later, history: [{ sha256: 'b' }] }, '历史'),
+    assert.AssertionError,
+  )
 })

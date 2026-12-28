@@ -1,3 +1,5 @@
+import { assertUnchanged } from './qa-shared-compare.mts'
+import { narration } from './qa-shared-jm.mts'
 import assert from 'node:assert/strict'
 import { assertNoAssetLeak, assetsPath, syntheticPng, uploadNewAsset } from './assets-http-flow.mts'
 import {
@@ -29,7 +31,11 @@ function clipFrom(body: unknown, status: number): GalleryClipView {
   return payload.clip
 }
 
-async function verifyCanvasDeleteRestore(ws: SharedWorkspace, records: WorkbenchRecords): Promise<void> {
+async function verifyCanvasDeleteRestore(
+  ws: SharedWorkspace,
+  records: WorkbenchRecords,
+  download: Buffer,
+): Promise<void> {
   const beforeRecords = await listRecordsOf(ws)
   const before = {
     ic: await snapshotOf(ws, 'ic'),
@@ -42,12 +48,15 @@ async function verifyCanvasDeleteRestore(ws: SharedWorkspace, records: Workbench
   })
   assert.equal(exported.projects.length, 1)
   assert.equal(exported.projects[0]?.project.title, '同名画布')
+  const delivered = JSON.parse(download.toString('utf8')) as typeof exported
+  assert.deepEqual(delivered.projects, exported.projects)
   const deleted = await deleteCanvas(ws.ctx, ws.groups.ic, {
     canvasId: canvas.id,
     expectedVersion: canvas.version,
   })
   assert.equal(deleted.status, 'deleted')
   assert.ok(deleted.deletedAt)
+  assert.equal(deleted.version, canvas.version + 1)
   assert.deepEqual(await listCanvases(ws.ctx, ws.groups.ic), [])
   const all = await listCanvases(ws.ctx, ws.groups.ic, { includeDeleted: true })
   assert.deepEqual(
@@ -58,10 +67,12 @@ async function verifyCanvasDeleteRestore(ws: SharedWorkspace, records: Workbench
     cookie: ws.account.cookie,
   })
   assertCanvasFailure(missing, 404, 'CANVAS_PROJECT_NOT_FOUND', [canvas.name, canvas.id])
-  const imported = await importCanvasPackage(ws.ctx, ws.groups.ic, { package: exported })
+  const imported = await importCanvasPackage(ws.ctx, ws.groups.ic, { package: delivered })
   assert.equal(imported.length, 1)
   const restored = imported[0]!
   assert.notEqual(restored.id, canvas.id)
+  assert.equal(restored.version, 1)
+  assert.deepEqual(await openCanvas(ws.ctx, ws.groups.ic, restored.id), restored)
   assert.equal(restored.name, canvas.name)
   assert.deepEqual(restored.document, { ...canvas.document, autoTitlePending: false })
   assert.equal(restored.document.autoTitlePending, false)
@@ -136,6 +147,8 @@ async function verifyTaskDeleteRestore(ws: SharedWorkspace, records: WorkbenchRe
     cy: await snapshotOf(ws, 'cy'),
     jm: await snapshotOf(ws, 'jm'),
   }
+  const prior = await narration(ws, records.task.id)
+  assert.equal(prior.records.length, 1)
   const deleted = trashEntryOf(
     await deleteTask(ws.ctx, ws.groups.jm, ws.projects.jm.id, records.task.id, {
       confirmed: true,
@@ -172,6 +185,9 @@ async function verifyTaskDeleteRestore(ws: SharedWorkspace, records: WorkbenchRe
   assert.equal(restored.budget, records.task.budget)
   assert.deepEqual(restored.segments, records.task.segments)
   assert.equal(restored.version, deleted.version + 1)
+  const expected = { ...prior, task: { ...prior.task, version: prior.task.version + 2 } }
+  assertUnchanged(expected.task, restored, '恢复返回的完整口播任务')
+  assertUnchanged(expected, await narration(ws, restored.id), '口播任务重开与历史轮次记录')
   assert.deepEqual(taskTrashOf(await listTaskTrash(ws.ctx, ws.groups.jm, ws.projects.jm.id)), [])
   const activeAfter = await listTasks(ws.ctx, ws.groups.jm, ws.projects.jm.id)
   assert.ok(
@@ -185,47 +201,57 @@ async function verifyTaskDeleteRestore(ws: SharedWorkspace, records: WorkbenchRe
   }
 }
 
-async function verifyAssetDeleteReupload(ws: SharedWorkspace): Promise<void> {
+async function verifyAssetDeleteReupload(
+  ws: SharedWorkspace,
+  key: 'ic' | 'cy' | 'jm',
+  seed: number,
+): Promise<void> {
   const before = {
     ic: await snapshotOf(ws, 'ic'),
     cy: await snapshotOf(ws, 'cy'),
     jm: await snapshotOf(ws, 'jm'),
   }
   const beforeRecords = await listRecordsOf(ws)
-  const oldAsset = ws.assets.ic
-  const oldName = (await listAssetViews(ws, 'ic'))[0]?.name
+  const oldAsset = ws.assets[key]
+  const oldName = (await listAssetViews(ws, key)).find((a) => a.id === oldAsset.asset.id)?.name
   assert.ok(oldName)
   const deleteResponse = await ws.ctx.client.request(
-    `${assetsPath(ws.groups.ic, ws.projects.ic.id)}/${oldAsset.asset.id}`,
+    `${assetsPath(ws.groups[key], ws.projects[key].id)}/${oldAsset.asset.id}`,
     { method: 'DELETE', cookie: ws.account.cookie },
   )
   assert.equal(deleteResponse.status, 200, deleteResponse.text)
-  assertNoAssetLeak(deleteResponse, [ws.namespaces.ic, ws.workspaceId, ws.account.userId])
-  const afterDelete = await listAssetViews(ws, 'ic')
+  assertNoAssetLeak(deleteResponse, [ws.namespaces[key], ws.workspaceId, ws.account.userId])
+  const afterDelete = await listAssetViews(ws, key)
   assert.equal(
     afterDelete.some((asset) => asset.id === oldAsset.asset.id),
     false,
   )
-  const replacement = await uploadNewAsset(ws.ctx, ws.groups.ic, ws.projects.ic, {
+  const replacement = await uploadNewAsset(ws.ctx, ws.groups[key], ws.projects[key], {
     fileName: 'same-name-reselect.png',
-    bytes: syntheticPng(61),
+    bytes: syntheticPng(seed),
     name: oldName,
     category: 'image',
     purpose: 'reference',
   })
   assert.notEqual(replacement.asset.id, oldAsset.asset.id)
   assert.equal(replacement.asset.name, oldName)
-  const afterReupload = await listAssetViews(ws, 'ic')
-  assert.equal(afterReupload.length, 1)
-  assert.equal(afterReupload[0]?.id, replacement.asset.id)
-  assert.equal(afterReupload[0]?.currentVersion?.versionId, replacement.version.versionId)
+  const afterReupload = await listAssetViews(ws, key)
+  assert.equal(afterReupload.length, before[key].assets.length)
+  const selected = afterReupload.find((a) => a.id === replacement.asset.id)
+  assert.ok(selected?.currentVersion)
+  assert.equal(selected.currentVersion.sha256, replacement.version.sha256)
+  assert.equal(selected.currentVersion.versionNumber, 1)
+  assert.notEqual(replacement.version.versionId, oldAsset.version.versionId)
+  assert.equal(selected.id, replacement.asset.id)
+  assert.equal(selected.currentVersion.versionId, replacement.version.versionId)
   assert.notEqual(replacement.version.sha256, oldAsset.version.sha256)
-  for (const workbench of ['cy', 'jm'] as const) {
+  for (const workbench of ['ic', 'cy', 'jm'] as const) {
+    if (workbench === key) continue
     assert.deepEqual(await snapshotOf(ws, workbench), before[workbench])
   }
-  const icAfter = await snapshotOf(ws, 'ic')
-  assert.deepEqual(icAfter.project, before.ic.project)
-  assert.deepEqual(icAfter.archives, before.ic.archives)
+  const after = await snapshotOf(ws, key)
+  assert.deepEqual(after.project, before[key].project)
+  assert.deepEqual(after.archives, before[key].archives)
   const afterRecords = await listRecordsOf(ws)
   assert.deepEqual(afterRecords.canvases, beforeRecords.canvases)
   assert.deepEqual(afterRecords.clips, beforeRecords.clips)
@@ -235,9 +261,11 @@ async function verifyAssetDeleteReupload(ws: SharedWorkspace): Promise<void> {
 export async function verifySameNameDeleteAndRestore(
   ws: SharedWorkspace,
   records: WorkbenchRecords,
+  download: Buffer,
 ): Promise<void> {
-  await verifyCanvasDeleteRestore(ws, records)
+  await verifyCanvasDeleteRestore(ws, records, download)
   await verifyClipDeleteRestore(ws, records)
   await verifyTaskDeleteRestore(ws, records)
-  await verifyAssetDeleteReupload(ws)
+  for (const [index, key] of (['ic', 'cy', 'jm'] as const).entries())
+    await verifyAssetDeleteReupload(ws, key, 61 + index)
 }
