@@ -87,24 +87,27 @@ export function useSegmentPrice(task: JmTask, index: number, generation: Narrati
   const issue = reason ?? priceIssue(budget, generation, task)
   if (issue) return { ready: false, authorized: false, message: issue }
   const row = budget?.rows.find((entry) => entry.index === index)
-  if (!budget || !row || row.estimated_amount === null)
+  if (!budget || !row) return { ready: false, authorized: true, message: '暂无本段报价，请刷新费用估算。' }
+  return segmentPrice(task, budget, row)
+}
+
+function segmentPrice(task: JmTask, budget: BudgetView, row: BudgetView['rows'][number]) {
+  const reviewing = row.pause_reason === 'REVIEW_REQUIRED' || row.state === 'review_required'
+  const pending = '本段费用待核对，供应商实扣未知'
+  if (reviewing && (row.pricing_status !== 'configured' || row.estimated_amount === null))
+    return { ready: false, authorized: false, message: pending }
+  if (row.estimated_amount === null)
     return { ready: false, authorized: true, message: '暂无本段报价，请刷新费用估算。' }
   const blocked = segmentIssue(budget, row)
-  if (blocked) return { ready: false, authorized: false, message: blocked }
-  return {
-    ready: true,
-    authorized: true,
-    message: (
-      <CostItems
-        items={[
-          plannedCredits(budget, index),
-          `第 ${index} 段预计 ${formatAmount(row.estimated_amount)} 微元`,
-          `任务预算 ${formatAmount(task.budget)} 微元`,
-          ...spendingItems(budget),
-        ]}
-      />
-    ),
-  }
+  if (blocked && !reviewing) return { ready: false, authorized: false, message: blocked }
+  const items = [
+    plannedCredits(budget, row.index),
+    `第 ${row.index} 段预计 ${formatAmount(row.estimated_amount)} 微元`,
+    `任务预算 ${formatAmount(task.budget)} 微元`,
+    ...spendingItems(budget),
+  ]
+  if (reviewing) items.unshift(pending)
+  return { ready: !reviewing, authorized: !reviewing, message: <CostItems items={items} /> }
 }
 
 export function CostSummary({ task }: { task: JmTask | null }) {

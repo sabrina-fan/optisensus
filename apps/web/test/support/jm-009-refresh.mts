@@ -46,6 +46,7 @@ export async function verifyBudgetConflict(
   }
   const panel = page.getByTestId('narration-budget-panel')
   await expect(panel).toContainText('版本冲突')
+  await expect(page.getByTestId('jm-price-1')).not.toContainText('微元')
   await expect(page.getByTestId('jm-cost-summary')).toContainText('费用待核对')
   await expect(page.getByTestId('jm-cost-summary')).not.toContainText('已花费')
   await expect(script).toHaveValue('保留本地编辑。')
@@ -104,6 +105,7 @@ export async function verifyLateBudget(
   }
   await expect(page.getByTestId('narration-task-name')).toHaveValue('日落')
   await expect(page.getByTestId('narration-budget-cap-input')).toHaveValue('3200')
+  await expect(page.getByTestId('jm-price-1')).toContainText('已花费 0 微元')
   await expect(page.getByTestId('jm-cost-summary')).toContainText('已花费 0 微元')
   await expect(submit).toBeEnabled()
   expect(submitOperationCount(services)).toBe(before)
