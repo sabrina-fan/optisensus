@@ -1,3 +1,5 @@
+import { fundVideo, videoPrice } from './support/ic-video-price.mts'
+import { confirmVideos } from './support/script-video-http-videos.mts'
 import assert from 'node:assert/strict'
 import { connectScriptVideoStore } from '../src/script-video/store.ts'
 import type { Mp005Simulator } from './support/mp-005-simulator.mts'
@@ -56,8 +58,9 @@ test('模型配置列表、AI 分镜、自动生成与失败重试、依赖阻�
       space: harness.space,
       output: () => harness.output(),
     })
-    await runScriptVideoModelsScenario(harness.simulator, modelContext, 'models')
+    await runScriptVideoModelsScenario(harness.simulator, modelContext, 'models', harness.base)
     await verifyGenerationHistory(
+      harness.base,
       harness.simulator,
       modelContext,
       harness.space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL!,
@@ -91,13 +94,21 @@ async function createConcurrently(
   return first
 }
 
+async function historyTarget(base: string, ctx: PermissionContext, simulator: Mp005Simulator) {
+  const target = await createScriptVideoTarget(ctx, 'history')
+  videoPrice(simulator, 'video-default')
+  await fundVideo(base, target.group, 'vendor-l-video-v1')
+  seedScriptVideoModels(simulator, target)
+  return target
+}
 async function verifyGenerationHistory(
+  base: string,
   simulator: Mp005Simulator,
   ctx: PermissionContext,
   projectUrl: string,
 ): Promise<void> {
-  const target = await createScriptVideoTarget(ctx, 'history')
-  seedScriptVideoModels(simulator, target)
+  const target = await historyTarget(base, ctx, simulator)
+
   const before = modelRequests(simulator, 'media.generate').length
   const shootingRequirements = '近景\n原稿：\n台词含“原稿”'
   const original = '竖屏 8 秒\n甲说：“原稿：”\n拍摄要求：保持安静'
@@ -113,7 +124,7 @@ async function verifyGenerationHistory(
       videoGenerateAudio: false,
     },
   }
-  const first = await createConcurrently(ctx, target, input)
+  const first = await confirmVideos(ctx, target, await createConcurrently(ctx, target, input))
   const { copyId } = first.copy
   const one = taskOf(first, 'video', '01')
   const two = taskOf(first, 'video', '02')
@@ -121,13 +132,14 @@ async function verifyGenerationHistory(
   assert.equal(two.result.durationMs, 8000)
   assert.notEqual(one.result.assetVersionId, two.result.assetVersionId)
   const replacement = '竖屏 8 秒\n甲说：“改稿。”'
-  const next = bodyOf<ScriptDetail>(
+  const updatedCopy = bodyOf<ScriptDetail>(
     await scriptVideoRequest(ctx, target, 'PATCH', '/' + copyId, {
       expectedVersion: 1,
       scriptsText: replacement,
     }),
     200,
   )
+  const next = await confirmVideos(ctx, target, updatedCopy)
   const updated = taskOf(next, 'video', '01')
   assert.equal(updated.status, 'succeeded')
   assert.notEqual(updated.result.assetVersionId, one.result.assetVersionId)

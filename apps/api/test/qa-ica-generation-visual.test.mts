@@ -43,6 +43,8 @@ function input(models: unknown): GenerationInput {
     req: {
       key,
       name: 'generate_image',
+      options: {},
+      services: models,
       scope: { userId: 'owner' },
       route: { projectId: 'project' },
       recovering: false,
@@ -235,8 +237,9 @@ test('IC-010 两镜定稿整段静音六秒，音图引用保序，单笔视频�
   const sim = fx.harness.simulator
   seedLProfile(sim, fx.ns, video)
   const gateway = videoLoopback(fx)
-  const execute = await prepareVisual(videoInput(gateway))
-  await gateway.confirmPrice(100)
+  const firstVideo = videoInput(gateway)
+  const execute = await prepareVisual(firstVideo)
+  firstVideo.req.options.confirmation = await gateway.confirmPrice(100)
   assert.equal(modelRequests(sim).length, 0)
   const result = await execute()
   assert.equal(result.status, 'succeeded')
@@ -259,7 +262,7 @@ test('IC-010 两镜定稿整段静音六秒，音图引用保序，单笔视频�
   delete defaults.args.seconds
   delete defaults.args.generateAudio
   const defaultPlan = await prepareVisual(defaults)
-  await gateway.confirmPrice(100)
+  defaults.req.options.confirmation = await gateway.confirmPrice(100)
   assert.equal(modelRequests(sim).length, 1)
   assert.equal((await defaultPlan()).artifacts[0]?.durationMs, 4000)
   assert.equal(modelRequests(sim).length, 2)

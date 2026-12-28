@@ -6,7 +6,7 @@ import type { MediaRequest, Outcome } from './media-action.js'
 import type { GenerationInput } from './generation-types.js'
 import { prepareImageBatch } from './generation-batch.js'
 import { prepareAudio } from './generation-audio.js'
-import { prepareVisual } from './generation-visual.js'
+import { prepareVisual, submission } from './generation-visual.js'
 import { generationGraph, validateGenerationGraph } from './generation-graph.js'
 
 function decision(options: MediaRequest['options'], kind: GenerationKind) {
@@ -15,6 +15,7 @@ function decision(options: MediaRequest['options'], kind: GenerationKind) {
     'profileKey',
     'expectedModel',
     'generationMode',
+    ...(kind === 'video' && options.generationMode === 'execute' ? ['confirmation'] : []),
     ...(split ? ['confirmedCount'] : []),
   ])
   const profileKey = identifier(data.profileKey)
@@ -53,7 +54,7 @@ async function sourcesOf(req: MediaRequest, args: GenerationInput['args']) {
   return references
 }
 
-export async function prepareGeneration(req: MediaRequest, kind: GenerationKind) {
+async function generationInput(req: MediaRequest, kind: GenerationKind) {
   const args = generationArgs(kind, req.args)
   const { profile, draft, split } = await selection(req, kind)
   const defaultVoice = profile.parameters.voice?.default
@@ -61,6 +62,19 @@ export async function prepareGeneration(req: MediaRequest, kind: GenerationKind)
     args.voice = defaultVoice
   const references = await sourcesOf(req, args)
   const input: GenerationInput = { req, args, profile, kind, references, models: req.services.models }
+  return { input, split, draft }
+}
+export async function quoteGeneration(req: MediaRequest) {
+  const { input } = await generationInput(
+    { ...req, options: { ...req.options, generationMode: 'execute' } },
+    'video',
+  )
+  validateGenerationGraph(input)
+  return req.services.videoOrders.quote(req.route, submission(input))
+}
+export async function prepareGeneration(req: MediaRequest, kind: GenerationKind) {
+  const { input, split, draft } = await generationInput(req, kind)
+  const { args, profile } = input
   const { profileKey, modelId, configVersion } = profile
   const details = { kind, profileKey, modelId, configVersion, count: args.count ?? 1 }
   if (split) return prepareImageBatch(input, details)

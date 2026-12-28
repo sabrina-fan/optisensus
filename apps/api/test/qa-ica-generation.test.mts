@@ -1,3 +1,4 @@
+import { fundVideo, videoPrice } from './support/ic-video-price.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import { readApplied } from './support/ic-010-query-applied.mts'
 import assert from 'node:assert/strict'
@@ -166,13 +167,40 @@ test('IC-010 并发确认只生成一次，图片归档后明确回填，编辑�
 })
 test('IC-010 整段双镜视频只送一笔，静音、时长和完整原文保持不变', async () => {
   const start = generated().length
+  const paid = await h.newScenario('ic')
+  const project = await h.createProject(paid, '单笔核价')
+  seedLProfile(sim, paid.group.namespace, { profileKey, modelId: 'assistant-chat-v1' })
+  seedVisualProfile(sim, paid.group.namespace, 'video')
   const p = await proposal(
     'generate_video',
     { prompt, sourceNodeIds: [], generateAudio: false, seconds: 6, size: '16:9' },
     'scene-video',
+    undefined,
+    { sc: paid, projectId: project.id },
   )
   assert.equal(p.result.status, 200, p.result.text)
-  const done = await complete(p, { ...video, generationMode: 'execute' })
+  videoPrice(sim, video.profileKey)
+  const unfunded = await p.decide({ ...video, generationMode: 'quote' })
+  assert.partialDeepStrictEqual(unfunded.body, { code: 'BUDGET_ACCOUNT_MISSING' })
+  await fundVideo(h.base, paid.group, video.expectedModel.modelId)
+  const requestVideo = { ...video, generationMode: 'execute' }
+  const refused = await p.decide(requestVideo)
+  assert.equal(refused.status, 409, refused.text)
+  assert.partialDeepStrictEqual(refused.body, { code: 'PRICE_CHANGED' })
+  const preview = await p.decide({ ...video, generationMode: 'quote' })
+  assert.equal(preview.status, 200, preview.text)
+  const { quote } = preview.body as { quote: { confirmation: string } }
+  assert.partialDeepStrictEqual(quote, { estimate: null, overrunRisk: true })
+  assert.equal(generated().length, start)
+  videoPrice(sim, video.profileKey, true)
+  const stale = await p.decide({ ...requestVideo, confirmation: quote.confirmation })
+  videoPrice(sim, video.profileKey)
+  assert.equal(stale.status, 409, stale.text)
+  assert.partialDeepStrictEqual(stale.body, { code: 'PRICE_CHANGED' })
+  assert.equal(generated().length, start)
+  const confirmed = { ...requestVideo, confirmation: quote.confirmation }
+  const [done, replay] = await Promise.all([complete(p, confirmed), complete(p, confirmed)])
+  assert.equal(done.result.taskId, replay.result.taskId)
   assert.equal(generated().length, start + 1)
   const request = modelSubmitBody(generated().at(-1)!)
   assert.deepEqual(request.parameters, { prompt, aspectRatio: '16:9', durationSec: 6, generateAudio: false })

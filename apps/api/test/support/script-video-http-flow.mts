@@ -129,6 +129,7 @@ export function seedScriptVideoProfile(
       (mediaGenerate
         ? {
             prompt: { type: 'string', minLength: 1 },
+            aspectRatio: { type: 'enum', enum: ['16:9', '9:16'] },
             durationSec: { type: 'integer', min: 4, max: 30 },
             generateAudio: { type: 'boolean' },
           }

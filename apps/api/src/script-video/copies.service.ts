@@ -1,3 +1,4 @@
+import { isRecord } from '../mp-005-contract.js'
 import { workflowOptions } from './workflow.ts'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
@@ -220,7 +221,8 @@ export class ScriptVideoCopiesService {
   }
 
   async retryTasks(route: ScriptVideoRoute, scope: ScriptVideoHttpScope, copyId: string, body: unknown) {
-    const input = parseRetryTasksBody(body)
+    const action = isRecord(body) && 'videoAction' in body ? videoDecision(body) : undefined
+    const input = parseRetryTasksBody(action ? { version: action.version } : body)
     const store = await this.database.store()
     const owner = ownerScopeOf(scope)
     const copy = await this.requireCopy(store, owner, copyId)
@@ -229,7 +231,27 @@ export class ScriptVideoCopiesService {
     }
     const version = await store.findVersion(owner, copyId, copy.latestVersion)
     if (!version) throw new ScriptVideoError('SCRIPT_VIDEO_COPY_NOT_FOUND', '脚本副本不存在或无权访问')
-    await this.tasks.retryFailed(route, scope, store, version, input)
+    if (action) {
+      const quote = await this.tasks.videoDecision(route, scope, store, version, action)
+      if (quote) return { status: 200, body: { status: 'ok', ...quote } }
+    } else await this.tasks.retryFailed(route, scope, store, version, input)
     return { status: 200, body: { status: 'ok', ...(await this.detailOf(store, scope, copy, version)) } }
   }
+}
+
+function videoDecision(body: Record<string, unknown>) {
+  const { videoAction, taskId, confirmation, version } = body
+  if (
+    typeof taskId !== 'string' ||
+    !Number.isSafeInteger(version) ||
+    !(
+      (videoAction === 'quote' && Object.keys(body).length === 3) ||
+      (videoAction === 'confirm' &&
+        Object.keys(body).length === 4 &&
+        typeof confirmation === 'string' &&
+        confirmation.length > 0)
+    )
+  )
+    throw new ScriptVideoError('SCRIPT_VIDEO_INVALID_INPUT', '请核对视频报价和当前版本')
+  return { taskId, version, confirmation: typeof confirmation === 'string' ? confirmation : undefined }
 }

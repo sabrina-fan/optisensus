@@ -77,6 +77,18 @@ function RetryTaskButton({
   canWrite: boolean
   onRetry: (task: ScriptTaskView) => void
 }) {
+  if (task.kind === 'video' && task.status === 'pending')
+    return (
+      <button
+        type="button"
+        className={styles.buttonSmall}
+        disabled={busy || !canWrite}
+        data-testid="script-video-quote"
+        onClick={() => onRetry(task)}
+      >
+        核对第 {task.itemKey} 段费用并生成
+      </button>
+    )
   if (task.status !== 'failed') return null
   return (
     <button

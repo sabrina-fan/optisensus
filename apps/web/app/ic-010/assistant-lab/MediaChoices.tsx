@@ -150,11 +150,19 @@ export function matchesRecovery(
   if (decision.action === 'reject') return Object.keys(body).length === 1
   if (!tool?.generation)
     return !('generationMode' in body || 'expectedModel' in body || 'confirmedCount' in body)
+  if (tool.generation === 'video') return validVideoRecovery(body, version)
   if (body.generationMode === 'split')
     return tool.generation === 'image' && splitDecision(body, version, count)
   return !('confirmedCount' in body) && validGenerationDecision(body, version)
 }
 
+function validVideoRecovery(body: Data, version: number | undefined) {
+  if (body.generationMode === 'draft') return validGenerationDecision(body, version)
+  return (
+    body.generationMode === 'recover' &&
+    validGenerationDecision({ ...body, generationMode: 'execute' }, version)
+  )
+}
 function splitDecision(body: Data, version: number | undefined, count: unknown) {
   const { confirmedCount, ...rest } = body
   return (

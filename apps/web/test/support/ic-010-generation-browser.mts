@@ -1,3 +1,5 @@
+import { videoPrice, videoBudget } from '../../../api/test/support/ic-video-price.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { SIM005_VERSION } from '../../../api/test/support/mp-005-simulator-types.mts'
 import { expect, type Page } from '@playwright/test'
 import { observePosts, submitQuestion, login, type Harness } from './qa-ica-browser.mts'
@@ -76,6 +78,7 @@ export async function open(page: Page, h: Harness, origin: string, asyncImage = 
     })
     await submitQuestion(page, '合成提案 ' + name)
     await expect(field('media-approval')).toBeVisible()
+    if (name === 'generate_video') await fundVideoBrowser(h, group)
   }
   return {
     field,
@@ -94,4 +97,16 @@ export async function open(page: Page, h: Harness, origin: string, asyncImage = 
 
 export function openImages(page: Page, h: Harness, origin: string, asyncImage = false) {
   return open(page, h, origin, asyncImage, true)
+}
+
+async function fundVideoBrowser(h: Harness, group: Awaited<ReturnType<Harness['scenario']>>['group']) {
+  const sim = h.modelSimulator
+  videoPrice(sim, 'assistant-video')
+  await configureWebModelBudget(h.base, group.account, {
+    workspaceId: group.workspaceId,
+    workbench: 'ic',
+    model: 'assistant-video-v1',
+    operation: 'media.generate',
+    ...videoBudget,
+  })
 }

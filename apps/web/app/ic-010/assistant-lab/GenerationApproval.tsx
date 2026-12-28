@@ -51,6 +51,7 @@ export function GenerationSummary({
 }
 
 type Props = {
+  video: boolean
   disabled: boolean
   model: Choice | undefined
   request: Data
@@ -58,15 +59,20 @@ type Props = {
 }
 
 function confirmLabel(mode: string, count?: number) {
+  if (mode === 'quote') return '核对视频费用'
   if (mode === 'split') return '确认逐张调用，接受 ' + count + ' 笔计费'
   if (mode === 'execute') return '确认调用并接受计费'
   return mode === 'draft' ? '确认创建草稿' : '确认本次操作'
 }
-export function GenerationConfirm({ disabled, model, request, onConfirm }: Props) {
+function actionOf(video: boolean, mode: string) {
+  return video && mode === 'execute' ? 'quote' : mode
+}
+export function GenerationConfirm({ disabled, model, request, onConfirm, video }: Props) {
   const [mode, setMode] = useState('')
   const { turnKey, projectId, expectedVersion } = request
   const count = model?.splitCount
   const execute = mode === (count ? 'split' : 'execute')
+  const action = actionOf(video, mode)
   function confirm() {
     if (disabled || !model?.expectedModel || (!execute && mode !== 'draft')) return
     onConfirm({
@@ -75,8 +81,8 @@ export function GenerationConfirm({ disabled, model, request, onConfirm }: Props
       expectedVersion,
       profileKey: model.id,
       expectedModel: model.expectedModel,
-      generationMode: mode,
-      ...(execute && count ? { confirmedCount: count } : {}),
+      generationMode: action,
+      ...(mode === 'split' ? { confirmedCount: count } : {}),
     })
   }
   return (
@@ -106,7 +112,7 @@ export function GenerationConfirm({ disabled, model, request, onConfirm }: Props
         disabled={disabled || !mode || !model?.expectedModel}
         onClick={confirm}
       >
-        {confirmLabel(mode, count)}
+        {confirmLabel(action, count)}
       </button>
     </>
   )

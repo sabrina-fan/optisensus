@@ -51,11 +51,15 @@ export function videoLoopback(fx: flow.GenerationFixture) {
       assert.equal(refused.status, 409, refused.text)
       assert.partialDeepStrictEqual(refused.body, { code: 'PRICE_CHANGED' })
       confirmation = quote.confirmation
+      return confirmation
     },
-    async generateProjectArtifacts(route: unknown, body: object) {
-      assert.ok(confirmation)
-      assert.deepEqual(body, pending)
-      return gateway.generateProjectArtifacts(route, { ...body, confirmation })
+    videoOrders: {
+      async submit(route: unknown, { confirmation: token, ...body }: { confirmation?: string }) {
+        assert.ok(confirmation)
+        assert.deepEqual(body, pending)
+        assert.equal(token, confirmation)
+        return (await gateway.generateProjectArtifacts(route, { ...body, confirmation })).body
+      },
     },
   }
 }

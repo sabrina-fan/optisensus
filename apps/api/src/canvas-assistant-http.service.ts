@@ -1,4 +1,5 @@
 import { renderTilePage } from './hypit/assistant-tiles.js'
+import { VideoOrderApi } from './video-order-api.js'
 import { ModelGatewayService } from './model-gateway.service.js'
 import { selectedSkill } from './canvas-assistant/system-refs.js'
 import { IdentityService } from './identity.service.js'
@@ -52,6 +53,7 @@ export class CanvasAssistantService {
   private readonly guard = new AccessGuard()
 
   @Optional() @Inject('IC_HYPIT_MEDIA_LEDGER') private readonly hypitLedger?: HypitLedger
+  @Inject(VideoOrderApi) private readonly videoOrders!: VideoOrderApi
   @Inject(ModelGatewayService) private readonly models!: ModelGatewayService
   @Inject(IdentityService) private readonly identity!: IdentityService
   @Inject(AccessDatabaseService) private readonly access!: AccessDatabaseService
@@ -202,7 +204,7 @@ export class CanvasAssistantService {
       const store = await this.canvases.store()
       const openCanvas = () => store.open({ scope: canvasScopeOf(scope), projectId: canvasId })
       const canvas = await openCanvas()
-      const { popost, depth, platform, remake, plans, assets, gateway, workbench } = this
+      const { popost, depth, platform, remake, plans, assets, gateway, workbench, models, videoOrders } = this
       const tools = { popost, depth, platform, remake, plans, assets, gateway, workbench }
       const inspection = videoInspection(this.identity, scope, gateway)
       return mediaRequest(
@@ -214,12 +216,13 @@ export class CanvasAssistantService {
           workbench: this.workbench,
           services: {
             ...tools,
+            models,
+            videoOrders,
             openCanvas,
             inspection,
             ...(this.hypitLedger ? { ledger: this.hypitLedger } : {}),
             runtime: inspection,
             tiles: { renderTilePage },
-            models: this.models,
           },
         },
         body,
@@ -378,13 +381,8 @@ export class CanvasAssistantService {
     writable: boolean,
     operation: (scope: AssistantHttpScope) => Promise<T>,
   ): Promise<T> {
-    return withAssistantScope(
-      { workbench: this.workbench, guard: this.guard },
-      route,
-      action,
-      writable,
-      operation,
-    )
+    const { workbench, guard } = this
+    return withAssistantScope({ workbench, guard }, route, action, writable, operation)
   }
 
   private parse<T>(parsed: AssistantParseResult<T>, scope: AssistantHttpScope, action: string): T {

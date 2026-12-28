@@ -1,3 +1,7 @@
+import { authorizedModelOf } from '../model-gateway-budget.js'
+import { ModelTaskError, unknownReceipt, uncertain, RECEIPT_UNKNOWN, CANCELLED } from './model-errors.ts'
+export { ModelTaskError, CANCELLED, RECEIPT_UNKNOWN } from './model-errors.ts'
+import { VideoOrderApi } from '../video-order-api.js'
 import { workflowOrder, unresolved, workflowOnly } from './workflow.ts'
 import { parseGenerationOutput } from '../mp-005-generation.js'
 import { Inject, Injectable } from '@nestjs/common'
@@ -17,28 +21,16 @@ const POLL_MS = 40
 const STORYBOARD_PURPOSE = 'script.storyboard'
 const VIDEO_PURPOSE = 'media.generate'
 
-export class ModelTaskError extends Error {
-  readonly code: string
-  readonly invocationId: string | undefined
-
-  constructor(code: string, message: string, invocationId?: string) {
-    super(message)
-    this.name = 'ModelTaskError'
-    this.code = code
-    this.invocationId = invocationId
-  }
-}
-
 type InvocationBody = { invocation: ModelInvocationView }
 type GenerationBody = InvocationBody & {
-  generation: { artifacts: unknown[] } | null
+  generation: { artifacts: readonly unknown[] } | null
   registered: GenerationRegistration[]
 }
 type GenerationRegistration = {
   index: number
   assetId: string
   assetName: string
-  version: { versionId: string; sha256: string; byteSize: number; contentType: string; fileName: string }
+  version: Record<string, unknown>
 }
 
 function sleep(ms: number): Promise<void> {
@@ -85,20 +77,36 @@ function successResult(invocation: ModelInvocationView, extra: Partial<TaskResul
   }
 }
 
+function registeredVersion(version: Record<string, unknown>, id: string) {
+  const { versionId, sha256, byteSize, contentType, fileName } = version
+  if (
+    typeof versionId !== 'string' ||
+    typeof sha256 !== 'string' ||
+    typeof byteSize !== 'number' ||
+    typeof contentType !== 'string' ||
+    typeof fileName !== 'string'
+  )
+    throw unknownReceipt(id)
+  return { versionId, sha256, byteSize, contentType, fileName }
+}
 function videoResult(invocation: ModelInvocationView, body: GenerationBody): TaskResult {
   const registration = body.registered[0]
   const artifact = body.generation?.artifacts[0] as Record<string, unknown> | undefined
   if (!registration) {
     throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频生成未返回可用素材', invocation.invocationId)
   }
+  const { versionId, sha256, byteSize, contentType, fileName } = registeredVersion(
+    registration.version,
+    invocation.invocationId,
+  )
   return successResult(invocation, {
     assetId: registration.assetId,
     assetName: registration.assetName,
-    assetVersionId: registration.version.versionId,
-    digest: registration.version.sha256,
-    byteSize: registration.version.byteSize,
-    mediaType: registration.version.contentType,
-    fileName: registration.version.fileName,
+    assetVersionId: versionId,
+    digest: sha256,
+    byteSize,
+    mediaType: contentType,
+    fileName,
     ...(typeof artifact?.width === 'number' ? { width: artifact.width } : {}),
     ...(typeof artifact?.height === 'number' ? { height: artifact.height } : {}),
     ...(typeof artifact?.durationMs === 'number' ? { durationMs: artifact.durationMs } : {}),
@@ -136,21 +144,8 @@ function videoParameters(
   return parameters
 }
 
-export const CANCELLED = 'SCRIPT_VIDEO_CANCELLED'
-export const RECEIPT_UNKNOWN = 'SCRIPT_VIDEO_RECEIPT_UNKNOWN'
-
-function unknownReceipt(id?: string) {
-  return new ModelTaskError(RECEIPT_UNKNOWN, '模型回执待核对，重试只查询原单', id)
-}
-
-function uncertain(error: unknown) {
-  return (
-    error instanceof AccessError &&
-    ['PLATFORM_UNAVAILABLE', 'PLATFORM_RESPONSE_INVALID', 'MODEL_PROVIDER_UNAVAILABLE'].includes(error.code)
-  )
-}
-
 type ModelRequest = {
+  confirmation?: string
   route: ScriptVideoRoute
   scope: ScriptVideoHttpScope
   profileKey: string
@@ -184,6 +179,7 @@ function checkVideoReceipt(invocation: ModelInvocationView, body?: GenerationBod
 @Injectable()
 export class ScriptVideoModelService {
   constructor(
+    @Inject(VideoOrderApi) private readonly videoOrders: VideoOrderApi,
     @Inject(ModelGatewayService) private readonly models: ModelGatewayService,
     @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
   ) {}
@@ -212,7 +208,11 @@ export class ScriptVideoModelService {
         const cancel = !cancelSent && (await input.shouldStop())
         if (cancel) cancelSent = true
         if (operation === VIDEO_PURPOSE) {
-          current = await this.models.readProjectInvocation(input.route, current.invocationId, cancel)
+          current =
+            input.settings.videoWorkflowRef === null
+              ? (await this.videoOrders.read(input.route, { invocationId: current.invocationId }, cancel))
+                  .invocation
+              : await this.models.readProjectInvocation(input.route, current.invocationId, cancel)
         } else {
           const polled = cancel
             ? await this.models.cancelInvocation(input.route, current.invocationId, {})
@@ -319,69 +319,82 @@ export class ScriptVideoModelService {
     }
   }
 
+  async ordinaryVideo(input: ModelRequest & { storyboard: string | undefined }) {
+    const profile = await this.selectedProfile(input, VIDEO_PURPOSE)
+    authorizedModelOf(profile)
+    if (workflowOnly(profile)) unresolved()
+    const parameters = videoParameters(profile.parameters, input.row, input.settings, input.storyboard)
+    return {
+      purpose: VIDEO_PURPOSE,
+      expectedModel: { modelId: profile.modelId, configVersion: profile.configVersion },
+      profileKey: input.profileKey,
+      idempotencyKey: input.idempotencyKey,
+      parameters,
+      kind: 'video',
+      aspectRatio: input.row.ratio,
+      ...videoResolution(profile, input.settings.videoQuality),
+      count: 1,
+    }
+  }
+  resumeVideo(input: ModelRequest) {
+    return this.videoOrders.resume(input.route, VIDEO_PURPOSE, input.idempotencyKey)
+  }
+  async quoteVideo(input: ModelRequest & { storyboard: string | undefined }) {
+    return this.videoOrders.quote(input.route, await this.ordinaryVideo(input))
+  }
   private async videoOrder(
     input: ModelRequest & { storyboard: string | undefined },
   ): Promise<GenerationBody> {
-    if (input.recovering) {
-      const invocation = await this.recoverOrder(input, VIDEO_PURPOSE)
-      return { invocation, generation: null, registered: [] }
-    }
-    const profile = await this.selectedProfile(input, VIDEO_PURPOSE)
-    const parameters = videoParameters(profile.parameters, input.row, input.settings, input.storyboard)
     if (input.settings.videoWorkflowRef !== null) {
+      if (input.recovering)
+        return { invocation: await this.recoverOrder(input, VIDEO_PURPOSE), generation: null, registered: [] }
+      const profile = await this.selectedProfile(input, VIDEO_PURPOSE)
+      const parameters = videoParameters(profile.parameters, input.row, input.settings, input.storyboard)
       const invocation = await this.submitWorkflow(input, profile, parameters)
       return { invocation, generation: null, registered: [] }
     }
-    if (workflowOnly(profile))
-      throw new ModelTaskError(
-        'SCRIPT_VIDEO_WORKFLOW_UNRESOLVED',
-        '无法确认视频工作流版本，已停止生成，请检查工作流配置',
-      )
-    const result = await this.models
-      .generateProjectArtifacts(input.route, {
-        purpose: VIDEO_PURPOSE,
-        expectedModel: { modelId: profile.modelId, configVersion: profile.configVersion },
-        profileKey: input.profileKey,
-        idempotencyKey: input.idempotencyKey,
-        parameters,
-        kind: 'video',
-        aspectRatio: input.row.ratio,
-        ...videoResolution(profile, input.settings.videoQuality),
-        count: 1,
+    const orders = this.videoOrders
+    try {
+      if (input.recovering)
+        return await orders.recover(input.route, {
+          operation: VIDEO_PURPOSE,
+          idempotencyKey: input.idempotencyKey,
+        })
+      return await orders.submit(input.route, {
+        ...(await this.ordinaryVideo(input)),
+        confirmation: input.confirmation,
       })
-      .catch((error: unknown) => {
-        if (uncertain(error)) throw unknownReceipt()
-        throw error
-      })
-    return result.body as GenerationBody
+    } catch (error) {
+      if (input.recovering || uncertain(error)) throw unknownReceipt(input.invocationId ?? undefined)
+      throw error
+    }
   }
 
   private async collectVideo(route: ScriptVideoRoute, invocation: ModelInvocationView, workflow: boolean) {
-    if (workflow) checkVideoReceipt(invocation)
-    const kind = workflow ? 'workflow' : 'video'
+    if (!workflow) return this.videoOrders.read(route, { invocationId: invocation.invocationId }, false)
+    checkVideoReceipt(invocation)
+    const kind = 'workflow'
     const collected = (await this.models
       .collectGeneratedArtifacts(route, invocation.invocationId, { kind, count: '1' })
       .catch(() => {
         throw unknownReceipt(invocation.invocationId)
       })) as AccessResult
     const body = collected.body as GenerationBody
-    if (workflow) {
-      if (body.invocation.invocationId !== invocation.invocationId || body.invocation.status !== 'succeeded')
-        throw unknownReceipt(invocation.invocationId)
-      checkVideoReceipt(body.invocation, body)
-    }
+    if (body.invocation.invocationId !== invocation.invocationId || body.invocation.status !== 'succeeded')
+      throw unknownReceipt(invocation.invocationId)
+    checkVideoReceipt(body.invocation, body)
     return body
   }
 
-  async runVideo(input: ModelRequest & { storyboard: string | undefined }): Promise<TaskResult> {
+  async runVideo(
+    input: ModelRequest & { storyboard: string | undefined },
+    original?: GenerationBody,
+  ): Promise<TaskResult> {
     try {
-      let body = await this.videoOrder(input)
+      let body = original ?? (await this.videoOrder(input))
       let invocation = await this.waitInvocation(input, body.invocation, VIDEO_PURPOSE)
       const workflow = input.settings.videoWorkflowRef !== null
-      if (
-        invocation.status === 'succeeded' &&
-        (workflow || input.recovering || !isTerminal(body.invocation))
-      ) {
+      if (invocation.status === 'succeeded' && (workflow || !isTerminal(body.invocation))) {
         body = await this.collectVideo(input.route, invocation, workflow)
         invocation = body.invocation
       }
@@ -395,6 +408,7 @@ export class ScriptVideoModelService {
       }
       return videoResult(invocation, body)
     } catch (error) {
+      if (error instanceof AccessError) throw error
       throw asModelError(error)
     }
   }

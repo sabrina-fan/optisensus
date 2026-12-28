@@ -1,3 +1,4 @@
+import { accessFail } from '../access-policy.js'
 import { prepareOutput } from './hypit-access.js'
 import { permissionFor, hypitPermission, isHypitOutput } from './hypit-policy.js'
 import { bindTurn } from '../canvas-assistant-store/turn-binding.js'
@@ -5,7 +6,7 @@ import { coalesce } from './media-flight.js'
 import { prepareMedia } from './media-prepare.js'
 import { projectChange } from './media-render.js'
 import { generationKind } from './generation-fields.js'
-import { prepareGeneration } from './generation.js'
+import { prepareGeneration, quoteGeneration } from './generation.js'
 import { authorizeHistory, digest, turnId } from './media-dialog.js'
 import type { CanvasAssistantStore } from '../canvas-assistant-store/index.js'
 
@@ -18,6 +19,7 @@ type Context = MediaBase & Pick<MediaRequest, 'route'>
 const optionKeys = [
   'profileKey',
   'generationMode',
+  'confirmation',
   'confirmedCount',
   'confirmedJobs',
   'expectedModel',
@@ -166,10 +168,29 @@ async function complete(
   return response(turnKey, saved, fingerprint)
 }
 
+async function videoApproval(req: MediaRequest, recoveringVideo: boolean) {
+  const { name, options, expectedVersion, canvas } = req
+  const { confirmation } = options
+  if (generationKind(name) === 'video') {
+    if (options.generationMode === 'quote') {
+      if (canvas.version !== expectedVersion) return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
+      return { status: 200, body: { status: 'ok', ...(await quoteGeneration(req)) } }
+    }
+    if (!recoveringVideo && options.generationMode === 'execute' && typeof confirmation !== 'string')
+      accessFail('PRICE_CHANGED', '请先核对并确认视频费用', 409, 'video_confirmation_required')
+  } else if (confirmation !== undefined) return invalidMedia()
+  return undefined
+}
 export async function confirmMedia(ctx: Context, input: Confirmation) {
   const source = await loadProposal(ctx, input)
   const key = turnKeyOf(source)
-  const fingerprint = digest([source.receipt.fingerprint, input])
+  // 报价可以在未受理时刷新。持久化指纹仍锁定提案、档案、版本和执行方式。
+  const recoveringVideo =
+    generationKind(source.proposal.name) === 'video' && input.options.generationMode === 'recover'
+  if (recoveringVideo)
+    input.options = { ...input.options, generationMode: 'execute', confirmation: undefined }
+  const { confirmation: _confirmation, ...intent } = input.options
+  const fingerprint = digest([source.receipt.fingerprint, { ...input, options: intent }])
   const target = turn(ctx, key)
   const name = source.proposal.name
   const { options, expectedVersion } = input
@@ -186,6 +207,8 @@ export async function confirmMedia(ctx: Context, input: Confirmation) {
     recovering: false,
     expectedVersion,
   }
+  const preview = await videoApproval(req, recoveringVideo)
+  if (preview) return preview
   if (generationKind(name)) {
     const existing = await ctx.store.readTurn(target)
     if (existing) {

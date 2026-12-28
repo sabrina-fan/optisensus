@@ -1,3 +1,6 @@
+import { configureTestModelBudget } from './model-budget-test-api.mts'
+import { openingIdFor } from './permissions-http-flow.mts'
+import { fundVideo, videoPrice } from './ic-video-price.mts'
 import assert from 'node:assert/strict'
 import type { Mp005Simulator } from './mp-005-simulator.mts'
 import { modelRequests, modelSubmitBody, taskOf } from './script-video-http-model-helpers.mts'
@@ -194,9 +197,23 @@ export async function runScriptVideoModelsScenario(
   simulator: Mp005Simulator,
   ctx: PermissionContext,
   label: string,
+  base: string,
 ): Promise<void> {
   const target = await createScriptVideoTarget(ctx, label)
   seedScriptVideoModels(simulator, target)
+  videoPrice(simulator, 'video-default')
+  videoPrice(simulator, 'video-backup', true)
+  for (const model of ['vendor-l-storyboard-v1', 'vendor-l-storyboard-backup-v1']) {
+    await configureTestModelBudget(base, target.group.account, {
+      workspaceId: target.group.workspaceId,
+      entitlementId: openingIdFor(target.group.namespace),
+      workbench: 'ic',
+      operation: 'script.storyboard',
+      model,
+    })
+  }
+  await fundVideo(base, target.group, 'vendor-l-video-v1')
+  await fundVideo(base, target.group, 'vendor-l-video-backup-v1')
   seedScriptVideoProfile(simulator, target.group.namespace, {
     profileKey: 'storyboard-backup',
     modelId: 'vendor-l-storyboard-backup-v1',

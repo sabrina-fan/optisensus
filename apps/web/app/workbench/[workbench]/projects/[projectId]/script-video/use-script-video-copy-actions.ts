@@ -5,6 +5,7 @@ import {
   createScriptCopy,
   previewScript,
   retryScriptTasks,
+  confirmScriptVideo,
   updateScriptCopy,
   type ScriptRetryInput,
 } from '../../../../../../lib/script-video-client.ts'
@@ -165,6 +166,16 @@ function useRetryTasksAction(controller: ScriptVideoStateController): CopyAction
         label: 'retry-tasks',
         fallback: '失败任务重试失败',
         task: async () => {
+          if (target?.kind === 'video' && target.status === 'pending') {
+            const value = await confirmScriptVideo(base, detail.copy.copyId, target)
+            const remaining = value.tasks.filter((t) => t.status === 'failed').length
+            return {
+              notice: remaining
+                ? `视频任务已更新，仍有 ${remaining} 项失败。`
+                : '视频任务已更新，请核对生成结果。',
+              value,
+            }
+          }
           const updated = await retryScriptTasks(base, detail.copy.copyId, {
             ...retryInputOf(detail.version.version, target),
             requestKey,
@@ -173,9 +184,11 @@ function useRetryTasksAction(controller: ScriptVideoStateController): CopyAction
           return {
             notice: updated.tasks.some((task) => task.status === 'stopped' || task.status === 'cancelled')
               ? '分镜已停止，请核对各项回执。'
-              : failed === 0
-                ? '失败任务已全部重试完成。'
-                : `已重试失败任务，仍有 ${failed} 项失败。`,
+              : updated.tasks.some((t) => t.kind === 'video' && t.status === 'pending')
+                ? '请逐段核对视频费用并确认生成。'
+                : failed === 0
+                  ? '失败任务已全部重试完成。'
+                  : `已重试失败任务，仍有 ${failed} 项失败。`,
             value: updated,
           }
         },

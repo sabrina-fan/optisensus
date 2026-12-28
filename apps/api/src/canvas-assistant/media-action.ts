@@ -14,6 +14,7 @@ type MediaServices = {
   ledger?: import('./hypit-ledger.js').HypitLedger
   tiles?: import('./hypit-runtime.js').TileTools
   runtime?: (source: Source) => import('./hypit-runtime.js').RunInput['runtime']
+  videoOrders: import('../video-order-api.js').VideoOrderApi
   models: import('../model-gateway.service.js').ModelGatewayService
   workbench: import('../workbench-access.service.js').WorkbenchAccessService
   openCanvas: () => Promise<CanvasProject>

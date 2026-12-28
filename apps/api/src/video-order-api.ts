@@ -140,6 +140,17 @@ export class VideoOrderApi {
       })
     return { ...(await this.result(ctx, invocation)), replayed }
   }
+  // 内部入口用自己的稳定任务键恢复。只有从未建立原单才允许继续核价。
+  async resume(route: ModelGatewayProjectRoute, operation: string, idempotencyKey: string) {
+    const ctx = await this.context(route)
+    const prior = await ctx.orders.recover(operation, idempotencyKey)
+    if (!prior) return null
+    const current =
+      prior.status === 'pending' || prior.status === 'running'
+        ? await this.refresh(ctx.owner, prior.invocationId)
+        : prior
+    return this.result(ctx, current)
+  }
   async recover(route: ModelGatewayProjectRoute, body: unknown) {
     const ctx = await this.context(route)
     if (

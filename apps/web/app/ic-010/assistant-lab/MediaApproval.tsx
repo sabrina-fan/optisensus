@@ -262,6 +262,7 @@ function Decision({
             key={JSON.stringify([v.body.projectId, v.body.profileKey])}
             disabled={cannotConfirm}
             model={v.choices.models.find((item) => item.id === v.body.profileKey)}
+            video={tool.generation === 'video'}
             request={v.body}
             onConfirm={(body) => state.decide({ action: 'confirm', body })}
           />

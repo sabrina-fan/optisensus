@@ -1,3 +1,4 @@
+import { confirmVideo, parseVideoQuote } from '../../../lib/video-price.ts'
 import { turnPayload, type Reasoning } from './reasoning.ts'
 import { checkedSource, type Checked } from './hypit-check.ts'
 import { useCallback, useEffect, useState, useRef } from 'react'
@@ -202,12 +203,47 @@ function useTask(state: ReturnType<typeof useReceipt>) {
   }
   return perform
 }
+function recoveryDecision(decision: Decision): Decision {
+  const { confirmation, ...body } = decision.body
+  if (!confirmation) return decision
+  return { ...decision, body: { ...body, generationMode: 'recover' } }
+}
+async function videoDecision(
+  { workspaceId, canvasId }: Props,
+  decision: Decision,
+  setError: (message: string) => void,
+) {
+  const preview = await mediaCommand(workspaceId, canvasId, 'confirm', decision.body)
+  if (!preview.ok) return setError(preview.error.message)
+  try {
+    const confirmation = await confirmVideo(
+      parseVideoQuote(preview.value.quote),
+      String(decision.body.profileKey),
+    )
+    return { ...decision, body: { ...decision.body, generationMode: 'execute', confirmation } }
+  } catch (error) {
+    return setError(error instanceof Error ? error.message : '无法确认费用')
+  }
+}
+
+function resetDecision(error: { status: number; code?: string | undefined }, cursor: Cursor) {
+  if (error.code === 'PRICE_CHANGED') return true
+  return (
+    !cursor.decision &&
+    ([400, 403, 404, 412].includes(error.status) || error.code === 'ASSISTANT_CHANGE_STALE')
+  )
+}
 function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pending: boolean) {
   const { workspaceId, canvasId } = input
   const { cursor, remember, restore, setError } = state
   return async function decide(decision: Decision) {
     if (!pending || !cursor) return
-    const pointer = { ...cursor, decision }
+    if (decision.body.generationMode === 'quote') {
+      const confirmed = await videoDecision(input, decision, setError)
+      if (!confirmed) return
+      decision = confirmed
+    }
+    const pointer = { ...cursor, decision: recoveryDecision(decision) }
     remember(pointer)
     const response = await mediaCommand(workspaceId, canvasId, decision.action, decision.body)
     if (!response.ok) {
@@ -216,12 +252,7 @@ function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pendi
           ? '当前执行、许可或核价服务不可用，请稍后核对原单。'
           : response.error.message,
       )
-      if (
-        ([400, 403, 404, 412].includes(response.error.status) ||
-          response.error.code === 'ASSISTANT_CHANGE_STALE') &&
-        !cursor.decision
-      )
-        remember({ key: cursor.key })
+      if (resetDecision(response.error, cursor)) remember({ key: cursor.key })
       return
     }
     if (response.value.status === 'pending') {

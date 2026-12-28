@@ -107,7 +107,7 @@ function validateReferences(input: GenerationInput, config: Published) {
     invalid('模型不支持该引用组合')
 }
 
-function submission(input: GenerationInput) {
+export function submission(input: GenerationInput) {
   const { kind, profile, req } = input
   if (kind === 'audio') invalid('不支持的媒体类型')
   const config = profile.generation
@@ -133,6 +133,15 @@ function submission(input: GenerationInput) {
     references: input.references.map(({ role, assetId, versionId }) => ({ role, assetId, versionId })),
     idempotencyKey: req.key,
   } as const
+}
+
+async function videoReceipt(req: GenerationInput['req'], body: ReturnType<typeof submission>) {
+  const api = req.services.videoOrders
+  if (req.recovering || !req.options.confirmation) {
+    const receipt = await api.resume(req.route, body.purpose, body.idempotencyKey)
+    if (receipt) return receipt
+  }
+  return api.submit(req.route, { ...body, confirmation: req.options.confirmation })
 }
 
 export async function prepareVisual(input: GenerationInput): Promise<GenerationPlan> {
@@ -180,9 +189,12 @@ export async function prepareVisual(input: GenerationInput): Promise<GenerationP
     return receipt
   }
   return async () => {
-    const receipt = req.recovering
-      ? await recover()
-      : ((await models.generateProjectArtifacts(req.route, body)).body as Receipt)
+    const receipt =
+      kind === 'video'
+        ? await videoReceipt(req, body)
+        : req.recovering
+          ? await recover()
+          : ((await models.generateProjectArtifacts(req.route, body)).body as Receipt)
     const order = checkOrder(receipt.invocation)
     if (order.status === 'succeeded') return completed(receipt, kind, count)
     const ids = { taskId: order.invocationId, usageId: order.usageId, artifacts: [] }

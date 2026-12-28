@@ -1,3 +1,4 @@
+import { parseVideoQuote, confirmVideo } from './video-price.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import { parseArchiveEnvelope, parseGrantEnvelope } from './script-video-archive-parsers.ts'
 import {
@@ -13,6 +14,7 @@ import {
   parsePreviewEnvelope,
 } from './script-video-parse-base.ts'
 import type {
+  ScriptTaskView,
   ScriptArchive,
   ScriptCopyDetail,
   ScriptCopySummary,
@@ -189,6 +191,31 @@ export function stopScriptTasks(
       `${base}/${encodeURIComponent(copyId)}/tasks/stop`,
       jsonInit('POST', input),
       '停止请求未送达',
+    ),
+    parseCopyEnvelope,
+    '脚本副本响应异常',
+  )
+}
+
+export async function confirmScriptVideo(base: string, copyId: string, task: ScriptTaskView) {
+  const url = base + '/' + encodeURIComponent(copyId) + '/tasks/retry'
+  const request = { version: task.version, taskId: task.taskId }
+  const preview = await requestObject(
+    url,
+    jsonInit('POST', { ...request, videoAction: 'quote' }),
+    '视频核价失败',
+  )
+  if (!preview.quote) return parseOrThrow(Promise.resolve(preview), parseCopyEnvelope, '脚本副本响应异常')
+  const confirmation = await confirmVideo(
+    parseVideoQuote(preview.quote),
+    task.profileKey,
+    '第 ' + task.itemKey + ' 段',
+  )
+  return parseOrThrow(
+    requestObject(
+      url,
+      jsonInit('POST', { ...request, videoAction: 'confirm', confirmation }),
+      '视频提交失败',
     ),
     parseCopyEnvelope,
     '脚本副本响应异常',

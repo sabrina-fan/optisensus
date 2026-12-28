@@ -1,3 +1,4 @@
+import { videoPrice, videoBudget } from '../../../api/test/support/ic-video-price.mts'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -24,7 +25,10 @@ import { seedScriptVideoProfile } from '../../../api/test/support/script-video-h
 export const IC017_EMAIL = 'web-ic-017-owner@example.test'
 export const IC017_MEMBER_EMAIL = 'web-ic-017-member@example.test'
 export const IC017_VIEWER_EMAIL = 'web-ic-017-viewer@example.test'
-export const IC017_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-017')
+export const IC017_EVIDENCE_DIR = resolve(
+  root,
+  process.env.IC017_EVIDENCE_DIR ?? '.scratch/delivery/evidence/ic-017',
+)
 export const IC017_SCRIPTS_TWO = [
   '场景：办公室收箱子\n竖屏 8 秒\n女1 把笔记本放进纸箱。\n女2：你就这么走了？',
   '场景：客厅遛狗\n横屏 12 秒\n傍晚，小狗叼着牵引绳转圈。\n主人：走，我们去散步。',
@@ -100,6 +104,7 @@ async function seedProfiles(services: WebServices, seeded: SeededAccounts): Prom
       purpose: 'media.generate',
     },
   ] as const
+  videoPrice(services.modelSimulator, 'video-default')
   for (const profile of profiles) {
     seedScriptVideoProfile(services.modelSimulator, namespace, profile)
     await configureWebModelBudget(services.apiBase, seeded.owner, {
@@ -107,6 +112,7 @@ async function seedProfiles(services: WebServices, seeded: SeededAccounts): Prom
       workbench: 'ic',
       model: profile.modelId,
       operation: profile.purpose,
+      ...(profile.purpose === 'media.generate' && videoBudget),
     })
   }
 }

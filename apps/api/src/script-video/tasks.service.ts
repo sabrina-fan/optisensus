@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
-import { isUniqueViolation } from '../delivery-failures.js'
-import { digestOf } from './canonical.ts'
+import { AccessError } from '../access-policy.js'
+import { ensureTask, idempotencyKey, taskRequestKey, rowOf } from './task-keys.ts'
 import { ScriptVideoError } from './errors.ts'
 import type { ScriptVideoHttpScope, ScriptVideoRoute } from './http-support.ts'
 import { ownerScopeOf } from './http-support.ts'
@@ -20,7 +20,6 @@ import type { ScriptVideoStore, TaskPatch } from './store.ts'
 import type {
   ScriptRow,
   ScriptSettings,
-  ScriptTaskKind,
   ScriptVideoOwnerScope,
   ScriptVideoTaskRecord,
   ScriptVideoVersionRecord,
@@ -30,6 +29,7 @@ import type {
 const STORYBOARD_DEPENDENCY_CODE = 'SCRIPT_VIDEO_STORYBOARD_FAILED'
 
 type TaskContext = {
+  confirmation?: string
   batchKey: string
   route: ScriptVideoRoute
   scope: ScriptVideoHttpScope
@@ -58,107 +58,8 @@ function ownerOf(context: TaskContext): ScriptVideoOwnerScope {
   return ownerScopeOf(context.scope)
 }
 
-function idempotencyKey(context: TaskContext, task: ScriptVideoTaskRecord): string {
-  const digest = digestOf({
-    workspaceId: context.scope.workspaceId,
-    ownerNamespace: context.scope.ownerNamespace,
-    projectId: context.scope.projectId,
-    ownerUserId: context.scope.userId,
-    copyId: task.copyId,
-    version: task.version,
-    kind: task.kind,
-    itemKey: task.itemKey,
-    attempt: task.attempt,
-    profileKey: task.profileKey,
-  })
-  return `sv-${digest.slice(0, 60)}`
-}
-
-function taskRequestKey(
-  scope: ScriptVideoOwnerScope,
-  input: { copyId: string; version: number; kind: ScriptTaskKind; itemKey: string; attempt: number },
-): string {
-  return `svq-${digestOf({ ...scope, ...input }).slice(0, 60)}`
-}
-
-function rowOf(version: ScriptVideoVersionRecord, itemKey: string): ScriptRow | undefined {
-  return version.snapshot.rows.find((row) => row.itemKey === itemKey)
-}
-
-function newTask(
-  context: TaskContext,
-  row: ScriptRow,
-  kind: ScriptTaskKind,
-  profileKey: string,
-  attempt: number,
-): ScriptVideoTaskRecord {
-  const now = new Date().toISOString()
-  const owner = ownerOf(context)
+function modelInput(context: TaskContext, task: ScriptVideoTaskRecord, row: ScriptRow) {
   return {
-    id: `svt_${randomUUID()}`,
-    scope: owner,
-    copyId: context.version.copyId,
-    version: context.version.version,
-    kind,
-    itemKey: row.itemKey,
-    status: 'pending',
-    attempt,
-    profileKey,
-    requestKey: taskRequestKey(owner, {
-      copyId: context.version.copyId,
-      version: context.version.version,
-      kind,
-      itemKey: row.itemKey,
-      attempt,
-    }),
-    invocationId: null,
-    result: { batchKey: context.batchKey },
-    errorCode: null,
-    errorMessage: null,
-    createdByUserId: context.scope.userId,
-    createdAt: now,
-    updatedAt: now,
-  }
-}
-
-async function ensureTask(
-  context: TaskContext,
-  row: ScriptRow,
-  kind: ScriptTaskKind,
-  profileKey: string,
-): Promise<ScriptVideoTaskRecord> {
-  const existing = await context.store.findTask(
-    ownerOf(context),
-    context.version.copyId,
-    context.version.version,
-    kind,
-    row.itemKey,
-  )
-  if (existing) return existing
-  const record = newTask(context, row, kind, profileKey, 1)
-  try {
-    return await context.store.createTask(record)
-  } catch (error) {
-    if (!isUniqueViolation(error)) throw error
-    const raced = await context.store.findTask(
-      ownerOf(context),
-      context.version.copyId,
-      context.version.version,
-      kind,
-      row.itemKey,
-    )
-    if (!raced) throw error
-    return raced
-  }
-}
-
-async function runModel(
-  context: TaskContext,
-  task: ScriptVideoTaskRecord,
-  row: ScriptRow,
-  storyboard?: string,
-): Promise<RunOutcome> {
-  const input = {
     route: context.route,
     scope: context.scope,
     invocationId: task.invocationId,
@@ -168,14 +69,25 @@ async function runModel(
     idempotencyKey: idempotencyKey(context, task),
     row,
     settings: context.version.snapshot.settings,
+    ...(context.confirmation && { confirmation: context.confirmation }),
   }
+}
+async function runModel(
+  context: TaskContext,
+  task: ScriptVideoTaskRecord,
+  row: ScriptRow,
+  storyboard?: string,
+  original?: NonNullable<Awaited<ReturnType<ScriptVideoModelService['resumeVideo']>>>,
+): Promise<RunOutcome> {
+  const input = modelInput(context, task, row)
   try {
     const result =
       task.kind === 'storyboard'
         ? await context.models.runStoryboard(input)
-        : await context.models.runVideo({ ...input, storyboard })
+        : await context.models.runVideo({ ...input, storyboard }, original)
     return { ok: true, result, invocationId: result.invocationId }
   } catch (error) {
+    if (error instanceof AccessError && context.confirmation) throw error
     return {
       ok: false,
       error:
@@ -251,6 +163,27 @@ async function executeVideo(
       },
       task,
     )
+  }
+  if (
+    context.version.snapshot.settings.videoWorkflowRef === null &&
+    !context.confirmation &&
+    task.errorCode !== RECEIPT_UNKNOWN
+  ) {
+    try {
+      await context.models.ordinaryVideo({ ...modelInput(context, task, row), storyboard })
+      return task
+    } catch (error) {
+      const failure =
+        error instanceof ModelTaskError
+          ? error
+          : new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频档案不可用')
+      return context.store.updateTask(
+        ownerOf(context),
+        task.id,
+        failurePatch({ ok: false, error: failure }),
+        task,
+      )
+    }
   }
   const outcome = await runModel(context, task, row, storyboard)
   return context.store.updateTask(
@@ -348,6 +281,17 @@ async function claimDependentVideos(
   return videos
 }
 
+async function decisionTask(context: TaskContext, taskId: string) {
+  const { store, scope, version } = context
+  const tasks = await store.listTasks(ownerOf(context), version.copyId, version.version)
+  const task = tasks.find((t) => t.id === taskId && t.kind === 'video' && t.createdByUserId === scope.userId)
+  const row = task && rowOf(version, task.itemKey)
+  if (!task || !row || version.snapshot.settings.videoWorkflowRef !== null)
+    throw new ScriptVideoError('SCRIPT_VIDEO_INVALID_INPUT', '请选择本人的普通视频任务')
+  if (task.status !== 'succeeded' && (taskState(task) !== 'pending' || task.errorCode))
+    throw new ScriptVideoError('SCRIPT_VIDEO_TASK_NOT_RETRYABLE', '当前任务不可提交')
+  return { task, row }
+}
 @Injectable()
 export class ScriptVideoTasksService {
   constructor(@Inject(ScriptVideoModelService) private readonly models: ScriptVideoModelService) {}
@@ -373,6 +317,44 @@ export class ScriptVideoTasksService {
       }
     }
     await runExisting(context, prepared)
+  }
+
+  async videoDecision(
+    route: ScriptVideoRoute,
+    scope: ScriptVideoHttpScope,
+    store: ScriptVideoStore,
+    version: ScriptVideoVersionRecord,
+    { taskId, confirmation }: { taskId: string; confirmation: string | undefined },
+  ) {
+    const context: TaskContext = {
+      route,
+      scope,
+      store,
+      version,
+      models: this.models,
+      batchKey: taskId,
+      ...(confirmation === undefined ? {} : { confirmation }),
+    }
+    const { task, row } = await decisionTask(context, taskId)
+    if (task.status === 'succeeded') return
+    const storyboard = await storyboardOf(context, task)
+    if (version.snapshot.settings.aiStoryboard && !storyboard)
+      throw new ScriptVideoError('SCRIPT_VIDEO_TASK_NOT_RETRYABLE', '请等待分镜完成')
+    if (confirmation) {
+      await executeVideo(context, task)
+      return
+    }
+    const input = modelInput(context, task, row)
+    const original = await this.models.resumeVideo(input)
+    if (!original) return this.models.quoteVideo({ ...input, storyboard })
+    const outcome = await runModel(context, task, row, storyboard, original)
+    await store.updateTask(
+      ownerOf(context),
+      task.id,
+      outcome.ok ? successPatch(outcome) : failurePatch(outcome),
+      task,
+    )
+    return undefined
   }
 
   async retryFailed(

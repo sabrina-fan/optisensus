@@ -132,6 +132,16 @@ async function assertGeneratedTasks(page: Page): Promise<void> {
   }
 }
 
+async function confirmRow(page: Page, item: string) {
+  const card = taskCard(page, 'video', item)
+  await expect(card).toHaveAttribute('data-status', 'pending')
+  await card.getByTestId('script-video-quote').click()
+  const dialog = page.getByTestId('video-cost-confirm')
+  await expect(dialog).toContainText('可能超出预算')
+  await captureScriptVideoScreenshot(page, '04-video-quote.png')
+  await dialog.getByRole('button', { name: '知悉风险，继续生成' }).click()
+  await expect(card).toHaveAttribute('data-status', 'succeeded', { timeout: 20000 })
+}
 async function runHappyGenerationFlow(page: Page, runtime: ScriptVideoRuntime): Promise<void> {
   await prepareTwoRowDraft(page, 'AI 自动生成')
   await assertProfileOptions(page)
@@ -142,6 +152,9 @@ async function runHappyGenerationFlow(page: Page, runtime: ScriptVideoRuntime): 
   const videoBefore = modelRequests(runtime.services.modelSimulator, 'media.generate').length
   await saveDraft(page, 2)
   await expectTaskSummary(page, 2, 4, 0)
+  assert.equal(modelRequests(runtime.services.modelSimulator, 'media.generate').length, videoBefore)
+  await confirmRow(page, '01')
+  await confirmRow(page, '02')
   await assertGeneratedTasks(page)
   await expectGeneratedPreview(page)
   assert.equal(
@@ -191,6 +204,7 @@ async function retryFirstStoryboard(page: Page, runtime: ScriptVideoRuntime): Pr
   const videoBefore = modelRequests(runtime.services.modelSimulator, 'media.generate').length
   await taskCard(page, 'storyboard', '01').getByTestId('script-video-retry-task').click()
   await waitActionDone(page, 'retry-tasks')
+  await confirmRow(page, '01')
   await expectTaskSummary(page, 2, 4, 2)
   await expectTask(page, {
     kind: 'storyboard',
@@ -229,6 +243,7 @@ async function retryRemaining(page: Page, runtime: ScriptVideoRuntime): Promise<
   const videoBefore = modelRequests(runtime.services.modelSimulator, 'media.generate').length
   await page.getByTestId('script-video-retry-all').click()
   await waitActionDone(page, 'retry-tasks')
+  await confirmRow(page, '02')
   await expectTaskSummary(page, 2, 4, 0)
   await expectTask(page, {
     kind: 'storyboard',
@@ -259,7 +274,7 @@ async function retryRemaining(page: Page, runtime: ScriptVideoRuntime): Promise<
     profileKey: 'video-default',
     text: '1024x576 ·',
   })
-  await expect(page.getByTestId('script-video-notice')).toContainText('失败任务已全部重试完成')
+  await expect(page.getByTestId('script-video-notice')).toContainText('视频任务已更新')
   await expect(page.getByTestId('script-video-retry-all')).toBeDisabled()
   assert.equal(modelRequests(runtime.services.modelSimulator, 'media.generate').length, videoBefore + 1)
   await expectGeneratedPreview(page)
