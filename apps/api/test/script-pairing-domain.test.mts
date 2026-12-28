@@ -401,3 +401,30 @@ function syntheticTimeline(): NonNullable<SpeechTranscriptionView['timeline']> {
     repeatedLinesPreserved: true,
   }
 }
+
+test('重复句仅后句缺末字的词级证据时，保留原句和词时码并标明待核', () => {
+  const timeline = syntheticTimeline()
+  const draft = buildTimestampedDraft({
+    ...timeline,
+    sentences: [
+      timeline.sentences[0]!,
+      {
+        ...timeline.sentences[1]!,
+        words: [word(0, '今天天气很', 6000, 8100, 0.99)],
+      },
+    ],
+    timingGaps: [],
+    gapCount: 0,
+    wordCount: 4,
+  })
+  assert.equal(draft.reviewRequired, true)
+  assert.deepEqual(draft.reviewReasons, ['missing_word_evidence'])
+  assert.equal(draft.sentences[0]!.reviewRequired, false)
+  const second = draft.sentences[1]!
+  assert.equal(second.reviewRequired, true)
+  assert.deepEqual(second.reviewReasons, ['missing_word_evidence'])
+  assert.equal(second.text, '今天天氣很好，')
+  assert.equal(second.endMs, 8400)
+  assert.equal(second.words.length, 1)
+  assert.equal(second.words[0]!.endMs, 8100)
+})
