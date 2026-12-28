@@ -1,5 +1,8 @@
 'use client'
 
+import { useState } from 'react'
+import { StudioIdeaGeneration } from './StudioIdeaGeneration.tsx'
+import { StudioCitations } from './StudioCitations.tsx'
 import {
   generateStudioIdeas,
   selectStudioIdea,
@@ -13,11 +16,13 @@ import type { StudioRun } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
 
 function IdeaCard({
+  book,
   idea,
   busy,
   canWrite,
   onSelect,
 }: {
+  book: StudioBookDetail
   idea: StudioIdea
   busy: string | null
   canWrite: boolean
@@ -43,6 +48,7 @@ function IdeaCard({
       </div>
       <p className={styles.scriptPreview}>{idea.script}</p>
       <p className={styles.hint}>{idea.adaptation}</p>
+      <StudioCitations book={book} source={idea} />
       <div className={styles.cardFoot}>
         <span className={styles.tags}>
           {idea.tags.map((tag) => (
@@ -66,38 +72,42 @@ function IdeaCard({
   )
 }
 
-function IdeasActions({
-  base,
-  bookId,
-  mode,
-  onModeChange,
-  busy,
-  canWrite,
-  run,
+function ReferenceScopePicker({
+  book,
+  researchRun,
+  choose,
+  disabled,
 }: {
-  base: string
-  bookId: string
-  mode: 'local' | 'ai'
-  onModeChange: (mode: 'local' | 'ai') => void
-  busy: string | null
-  canWrite: boolean
-  run: StudioRun
+  book: StudioBookDetail
+  researchRun: string
+  choose: (value: string) => void
+  disabled: boolean
 }) {
-  const generate = (): void => {
-    const body =
-      mode === 'ai'
-        ? {
-            mode: 'ai' as const,
-            profileKey: 'book-ideas-default',
-            idempotencyKey: `book-ideas-ui-${Date.now()}`,
-          }
-        : { mode: 'local' as const }
-    void run(
-      'ideas',
-      () => generateStudioIdeas(base, bookId, body),
-      mode === 'ai' ? 'AI 稿件已生成。' : '已根据书页生成基础稿。',
-    )
-  }
+  const rounds = new Map(
+    book.references?.flatMap((ref) => (ref.researchRun ? [[ref.researchRun, ref] as const] : [])),
+  )
+  if (!rounds.size) return null
+  return (
+    <label className={styles.field}>
+      <span>选题参考范围</span>
+      <select value={researchRun} disabled={disabled} onChange={(event) => choose(event.target.value)}>
+        <option value="">本书最近 10 条</option>
+        {Array.from(rounds, ([key, ref]) => (
+          <option key={key} value={key}>
+            {ref.account} · {key}
+          </option>
+        ))}
+      </select>
+      {researchRun && <span className={styles.hint}>只用本轮已保存的参考，每篇稿件至少引用一条。</span>}
+    </label>
+  )
+}
+
+function IdeasActions({ base, book, mode, onModeChange, busy, canWrite, run }: Omit<IdeasProps, 'scope'>) {
+  const bookId = book.id
+  const [researchRun, choose] = useState('')
+  const generate = () =>
+    void run('ideas', () => generateStudioIdeas(base, bookId, { mode: 'local' }), '已根据书页生成基础稿。')
   return (
     <div className={styles.actions}>
       <label className={styles.field}>
@@ -112,15 +122,35 @@ function IdeasActions({
           <option value="ai">AI 按书页扩写</option>
         </select>
       </label>
-      <button
-        type="button"
-        className="os-button os-button--primary"
-        data-testid="book-studio-generate-ideas"
-        disabled={busy !== null || !canWrite}
-        onClick={generate}
-      >
-        {busy === 'ideas' ? '生成中…' : '生成稿件'}
-      </button>
+      {mode === 'ai' && (
+        <ReferenceScopePicker
+          book={book}
+          researchRun={researchRun}
+          choose={choose}
+          disabled={!!busy || !canWrite}
+        />
+      )}
+      {mode === 'ai' ? (
+        <StudioIdeaGeneration
+          key={researchRun}
+          base={base}
+          bookId={bookId}
+          researchRun={researchRun}
+          busy={busy}
+          canWrite={canWrite}
+          run={run}
+        />
+      ) : (
+        <button
+          type="button"
+          className="os-button os-button--primary"
+          data-testid="book-studio-generate-ideas"
+          disabled={busy !== null || !canWrite}
+          onClick={generate}
+        >
+          {busy === 'ideas' ? '生成中…' : '生成稿件'}
+        </button>
+      )}
     </div>
   )
 }
@@ -155,7 +185,8 @@ export function StudioIdeasPanel(props: IdeasProps) {
         </div>
         <IdeasActions
           base={base}
-          bookId={book.id}
+          key={book.id}
+          book={book}
           mode={mode}
           onModeChange={onModeChange}
           busy={busy}
@@ -171,7 +202,14 @@ export function StudioIdeasPanel(props: IdeasProps) {
       ) : (
         <div className={styles.ideaList}>
           {book.ideas.map((idea) => (
-            <IdeaCard key={idea.id} idea={idea} busy={busy} canWrite={canWrite} onSelect={select} />
+            <IdeaCard
+              book={book}
+              key={idea.id}
+              idea={idea}
+              busy={busy}
+              canWrite={canWrite}
+              onSelect={select}
+            />
           ))}
         </div>
       )}

@@ -19,6 +19,7 @@ export type StudioIdea = {
   script: string
   pageRefs: number[]
   referenceIds: string[]
+  researchRun?: string
   adaptation: string
   tags: string[]
 }
@@ -124,19 +125,8 @@ type GallerySummary = {
   styles: { id: string; name: string; canPreview: boolean }[]
   snapshotHash?: string
 }
-export type StudioDraft = {
-  id: string
+export type StudioDraft = Omit<StudioIdea, 'salesVerified'> & {
   ideaId: string
-  title: string
-  category: string
-  script: string
-  pageRefs: number[]
-  referenceIds: string[]
-  adaptation: string
-  tags: string[]
-  generator: string
-  date: string
-  created: string
   revision: number
   stage: string
   audio: StudioAudio | null
@@ -311,7 +301,9 @@ export const registerStudioReference = (base: string, bookId: string, body: Refe
 export function generateStudioIdeas(
   base: string,
   bookId: string,
-  body: { mode: 'local' } | { mode: 'ai'; profileKey?: string; idempotencyKey?: string },
+  body:
+    | { mode: 'local' }
+    | { mode: 'ai'; researchRun?: string; profileKey?: string; idempotencyKey?: string },
 ): Promise<StudioBookDetail> {
   return mutateBook(base, bookId, '/ideas', jsonInit('POST', body), '生成稿件失败')
 }

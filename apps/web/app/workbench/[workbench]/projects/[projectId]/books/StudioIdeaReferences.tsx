@@ -41,7 +41,8 @@ function ReferenceRecord({ entry }: { entry: StudioReference }) {
       </div>
       <p className={styles.scriptPreview}>{entry.caption}</p>
       <p className={styles.hint}>
-        {categoryLabel(entry.category)} · {entry.created} {entry.video ? '· 已关联视频' : ''}
+        {categoryLabel(entry.category)} · {entry.created}{' '}
+        {entry.researchRun && '· 调研轮次 ' + entry.researchRun} {entry.video ? '· 已关联视频' : ''}
       </p>
       {extraFields.map(([key, label]) =>
         entry[key] && !(key === 'observedAt' && entry.created === entry.observedAt) ? (
@@ -288,12 +289,14 @@ export function StudioIdeaReferences(props: Props) {
           选题参考 · {entries.length} 条
         </button>
         <span className={styles.note}>
-          {props.canWrite ? '手动登记 · 待核实' : '只读'} · AI 选稿参考最近 10 条
+          {props.canWrite ? '手动登记 · 待核实' : '只读'} · AI 选稿默认参考最近 10 条
         </span>
       </div>
       {open ? (
         <>
-          <p className={styles.note}>同书相同账号和文案会更新原记录。登记不会生成稿件或访问链接。</p>
+          <p className={styles.note}>
+            同书相同账号和文案会更新手动记录，已保存的调研记录不能覆盖。登记不会生成稿件或访问链接。
+          </p>
           {props.canWrite ? <Registration {...props} /> : null}
           {entries
             .slice()
