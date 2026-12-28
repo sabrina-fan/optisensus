@@ -232,8 +232,8 @@ export class EditRevisionAnnotationsService {
   }
 
   /** 调用方先用 annotationForFlow 按当前流程标记历史附件。 */
-  async resolvePatchImage(scope: EditApprovalHttpScope, att: EditAnnotationAttachment) {
-    if (att.isHistorical) return null
+  async resolvePatchImage(scope: EditApprovalHttpScope, att: EditAnnotationAttachment, mode?: 'original') {
+    if (att.isHistorical && mode !== 'original') return null
     if (att.kind !== 'frame_job')
       return { type: 'image_asset' as const, sample: await this.attachmentSample(scope, att) }
     const frame = att.frameJobId ? await this.registeredFrame(scope, att.frameJobId) : null

@@ -92,6 +92,7 @@ function patchMessages(input: {
     recipe: input.revision.recipe,
     edit: input.edit,
     annotations,
+    ...(input.frames?.automatic ? { automaticFrames: input.frames.automatic } : {}),
     replacementAsset: input.replacementAsset,
   }
   const text = `请基于以下版本化模板与当前配方上下文生成结构化补丁。\n修改要求：${feedback}\n上下文：${JSON.stringify(context)}`
@@ -192,7 +193,7 @@ export class EditRevisionModelService {
     }
   }
 
-  private async requireVision(scope: EditRevisionScope, userId: string, profileKey: string) {
+  async requireVision(scope: EditRevisionScope, userId: string, profileKey: string) {
     const profiles = await this.listProfiles(scope, userId)
     if (!profiles.some((p) => p.profileKey === profileKey && supportsPatchFrames(p))) {
       throw new EditRevisionError(

@@ -229,6 +229,7 @@ export function workspaceView(input: {
       status: tpl.status,
     })),
     patchInputVersion: 2,
+    patchVisionVersion: 1,
     modelProfiles: input.modelProfiles.map(modelProfileView),
     selectedPatchProfileKey:
       input.selectedPatchProfileKey === undefined

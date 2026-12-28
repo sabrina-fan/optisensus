@@ -1,8 +1,7 @@
-import { EditRevisionAnnotationsService } from './edit-revision-annotations.service.js'
-import { resolvePatchFrames } from './edit-revision-frames.js'
+import { EditRevisionVisionService } from './edit-revision-vision.service.js'
 import { replayOrConflict } from './edit-revision-replay.js'
 import { Inject, Injectable } from '@nestjs/common'
-import type { EditApprovalHttpScope } from './edit-approval-http-support.js'
+import type { EditApprovalHttpScope, EditApprovalRoute } from './edit-approval-http-support.js'
 import { editApprovalScopeOf } from './edit-approval-http-support.js'
 import type { EditApprovalFlowRecord } from './edit-approval/types.js'
 import { EditRevisionContextService } from './edit-revision-context.service.js'
@@ -36,12 +35,21 @@ import {
 import type { EditPatchRecord, EditRevisionRecord } from './edit-revision/types.js'
 import { requestDigestOf } from './observability-records.js'
 
+type GenerateInput = {
+  route: EditApprovalRoute
+  scope: EditApprovalHttpScope
+  flow: EditApprovalFlowRecord
+  current: EditRevisionRecord
+  body: unknown
+  started: number
+}
+
 @Injectable()
 export class EditRevisionPatchesService {
   constructor(
     @Inject(EditRevisionContextService) private readonly context: EditRevisionContextService,
     @Inject(EditRevisionModelService) private readonly model: EditRevisionModelService,
-    @Inject(EditRevisionAnnotationsService) private readonly annotations: EditRevisionAnnotationsService,
+    @Inject(EditRevisionVisionService) private readonly vision: EditRevisionVisionService,
     @Inject(EditRevisionResourcesService) private readonly resources: EditRevisionResourcesService,
   ) {}
 
@@ -49,6 +57,7 @@ export class EditRevisionPatchesService {
     scope: EditApprovalHttpScope,
     flow: EditApprovalFlowRecord,
     parsed: GeneratePatchBody,
+    route: EditApprovalRoute,
   ) {
     const store = await this.context.store()
     const template = await this.resources.resolveTemplate(scope, parsed.templateId, parsed.templateVersion)
@@ -62,13 +71,7 @@ export class EditRevisionPatchesService {
       if (!entry) throw new EditRevisionError('EDIT_REVISION_ANNOTATION_NOT_FOUND', '批注不存在或无权访问')
       return entry
     })
-    const frames = parsed.includeCurrentFrames
-      ? await resolvePatchFrames(
-          (att) => this.annotations.resolvePatchImage(scope, att),
-          flow.version,
-          selected,
-        )
-      : undefined
+    const frames = await this.vision.resolve({ scope, flow, parsed, selected, route })
     const context = {
       frames,
       template: {
@@ -86,13 +89,11 @@ export class EditRevisionPatchesService {
   }
 
   private async invokeAndBuildPatch(
-    scope: EditApprovalHttpScope,
-    flow: EditApprovalFlowRecord,
-    current: EditRevisionRecord,
+    input: GenerateInput,
     parsed: GeneratePatchBody,
-    inputVersion: 1 | 2,
   ): Promise<EditPatchRecord> {
-    const { template, selected, context } = await this.resolveModelPatchInput(scope, flow, parsed)
+    const { scope, flow, current, route } = input
+    const { template, selected, context } = await this.resolveModelPatchInput(scope, flow, parsed, route)
     const generated = await this.model.generatePatch({
       scope: editApprovalScopeOf(scope),
       editFlowId: flow.id,
@@ -100,7 +101,7 @@ export class EditRevisionPatchesService {
       profileKey: parsed.profileKey,
       parameters: parsed.parameters,
       requestKey: parsed.idempotencyKey,
-      inputVersion,
+      inputVersion: patchInputVersion(input.body),
       edit: revisionEditOf(flow),
       prompt: parsed.prompt,
       revision: current,
@@ -129,7 +130,8 @@ export class EditRevisionPatchesService {
       profileKey: parsed.profileKey,
       invocation: {
         ...generated.invocation,
-        ...(context.frames ? { includeCurrentFrames: true } : {}),
+        ...(parsed.visionMode ? { visionMode: parsed.visionMode } : {}),
+        ...(parsed.includeCurrentFrames ? { includeCurrentFrames: true } : {}),
         replacementAsset: parsed.replacementAsset,
       },
       operations: generated.patch.operations,
@@ -140,13 +142,7 @@ export class EditRevisionPatchesService {
     })
   }
 
-  async generate(input: {
-    scope: EditApprovalHttpScope
-    flow: EditApprovalFlowRecord
-    current: EditRevisionRecord
-    body: unknown
-    started: number
-  }): Promise<{ replayed: boolean; patch: EditPatchRecord }> {
+  async generate(input: GenerateInput): Promise<{ replayed: boolean; patch: EditPatchRecord }> {
     const { scope, flow, current, body, started } = input
     const parsed = parseGeneratePatchBody(body, await this.context.patchSelection(scope))
     const store = await this.context.store()
@@ -155,7 +151,7 @@ export class EditRevisionPatchesService {
     const existing = await findExisting()
     if (existing) return replayOrConflict(existing, parsed)
     assertRevisionFresh({ revision: current.revision, flowVersion: flow.version }, parsed)
-    const preview = await this.invokeAndBuildPatch(scope, flow, current, parsed, patchInputVersion(body))
+    const preview = await this.invokeAndBuildPatch(input, parsed)
     let saved: EditPatchRecord
     try {
       saved = await store.createPatch(preview)

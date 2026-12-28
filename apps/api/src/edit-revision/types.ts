@@ -135,6 +135,7 @@ export type PatchPreviewSnapshot = {
 
 export type PatchModelTrace = {
   includeCurrentFrames?: true
+  visionMode?: 'original'
   /** 旧预览未单独记录请求里的替换素材。 */
   replacementAsset?: { assetId: string; versionId: string } | null
   status: string
