@@ -309,8 +309,9 @@ export function SegmentGenerationCard(props: SegmentCardProps) {
   const state = cardState(props)
   const target = useReceiptTarget(props.segmentIndex)
   const price = useSegmentPrice(props.task, props.segmentIndex, props.generation)
+  if (price.priceVersion) state.priceVersion = price.priceVersion
   state.blocked ||= !price.ready
-  if (price.pendingBill && state.latest) state.canRefresh = true
+  if (price.canCheckBill && state.latest) state.canRefresh = true
   const { task, position, segmentIndex, segmentText } = props
   const latest = state.latest
   return (

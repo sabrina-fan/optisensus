@@ -347,6 +347,12 @@ function parseRemakeCost(value: unknown): JmRemakeCost | undefined {
   if (pricing === undefined || totals === undefined) return undefined
   const currency = verifiedCurrency(record, moneyKeys)
   if (!currency) return undefined
+  if (
+    record.price_source === 'unknown' &&
+    record.additionalEstimatedAmount === null &&
+    record.pricingStatus === 'unverified'
+  )
+    return { ...pricing, ...totals, ...currency, price_source: 'unknown' }
   return { ...pricing, ...totals, ...currency }
 }
 

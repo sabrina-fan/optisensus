@@ -102,13 +102,19 @@ async function failAction(deps: GenerationActionDeps, error: unknown): Promise<v
   await syncChanged(deps.options)
 }
 
-export function runSubmit(deps: GenerationActionDeps, mode: JmGenerationMode, segmentIndex: number): void {
+export function runSubmit(
+  deps: GenerationActionDeps,
+  mode: JmGenerationMode,
+  segmentIndex: number,
+  expectedPriceVersion?: string,
+): void {
   if (blocked(deps)) return
   const idempotencyKey = takeKey(deps.keys, mode, segmentIndex)
   deps.setAction(`${mode}-${segmentIndex}`)
   deps.setNotice(null)
   const request = mode === 'generate' ? submitJmGeneration : replaceJmGeneration
   const input = {
+    ...(expectedPriceVersion ? { expectedPriceVersion } : {}),
     segmentIndex,
     expectedVersion: expectedTaskVersion(deps.dataState.data, deps.options.currentTask),
     idempotencyKey,

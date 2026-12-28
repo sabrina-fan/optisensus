@@ -100,6 +100,8 @@ function referenceView(reference: JmGenerationReferenceRecord): JmGenerationRefe
 }
 
 export function attemptView(record: JmGenerationRecord, task: JmTaskRecord): JmGenerationAttemptView {
+  const request = task.budgetRequests.find((r) => r.idempotencyKey === record.budgetRequestKey)
+  const reservedAmount = request?.priceSource === 'unknown' ? null : record.reservedAmount
   return {
     attemptId: record.attemptId,
     segmentIndex: record.segmentIndex,
@@ -118,8 +120,12 @@ export function attemptView(record: JmGenerationRecord, task: JmTaskRecord): JmG
     invocationId: record.invocationId,
     providerRequestId: record.providerRequestId,
     idempotencyKey: record.idempotencyKey,
-    reservedAmount: record.reservedAmount,
-    ...(task.feeCurrency === 'CNY' && { reserved_amount_cny: money(record.reservedAmount) }),
+    reservedAmount,
+    ...(request?.priceSource && {
+      price_source: request.priceSource,
+      price_version: request.expectedPriceVersion,
+    }),
+    ...(task.feeCurrency === 'CNY' && { reserved_amount_cny: money(reservedAmount) }),
     errorCode: record.errorCode,
     errorMessage: record.errorMessage,
     stopRequested: record.stopRequested,

@@ -1,7 +1,7 @@
 import { drainPortraitRelease } from './generation-portrait-release.ts'
 import { AccessError } from '../access-policy.ts'
 import { applyInvocationResult } from './generation-apply.ts'
-import { processRecordBudgetIntent } from './generation-budget-intent.ts'
+import { refreshConfirmedCost, processRecordBudgetIntent } from './generation-budget-intent.ts'
 import type { GenerationRefreshBodyInput, GenerationStopBodyInput } from './generation-policy.ts'
 import { originalCallerOf, originalContextOf, reconcileGenerationRecord } from './generation-reconcile.ts'
 import { activeGenerationRecord, isGenerationActive, replaceGenerationRecord } from './generation-types.ts'
@@ -67,6 +67,7 @@ export async function refreshGeneration(
   const record = refreshRecordOf(state, input)
   if (!isGenerationActive(record.status)) {
     if (record.budgetIntent === null) {
+      await refreshConfirmedCost(deps, context, task, record)
       await drainPortraitRelease(deps, context, record)
       return { generation: generationView(task, state), attempt: attemptView(record, task) }
     }

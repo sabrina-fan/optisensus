@@ -221,6 +221,7 @@ export async function price(
   endpoint: string,
   secret: string,
   include480 = false,
+  unpriced = false,
 ) {
   await post('credentials', { alias: credentialAlias, provider: 'seedance', mode: 'encrypted', secret }, 201)
   const purpose = 'video.generate'
@@ -256,7 +257,7 @@ export async function price(
   await post('profiles/' + profileKey + '/publish', {}, 201)
   await post('profiles/' + profileKey + '/authorization', { state: 'active' })
   const tariff = videoTariff()
-  await post('cost/prices', tariff)
+  await post('cost/prices', unpriced ? { ...tariff, resolution: '480p' } : tariff)
   if (include480) await post('cost/prices', { ...tariff, resolution: '480p', priceVersion: 'jm-480' })
   return () =>
     post('cost/prices', {
@@ -267,7 +268,7 @@ export async function price(
     })
 }
 
-export async function runtime(t: TestContext) {
+export async function runtime(t: TestContext, unpriced = false) {
   const s = await prepareQaLoadSetup(resolve(import.meta.dirname, '../../..'))
   t.after(async () => {
     await s.dispose()
@@ -282,7 +283,7 @@ export async function runtime(t: TestContext) {
   await services(s, admin.publicKey)
   const base = await identity(s)
   const post = adminOf(s, base.group, admin.privateKey)
-  const rotate = await price(post, vendor.endpoint, vendor.secret)
+  const rotate = await price(post, vendor.endpoint, vendor.secret, false, unpriced)
   return {
     ...base,
     post,

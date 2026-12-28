@@ -131,6 +131,8 @@ export function generationDurationOf(attempt: JmGenerationAttempt): string {
 }
 
 export function remakeCostText(cost: JmRemakeCost, cny = false): string {
+  if (cny && cost.currency === 'CNY' && cost.price_source === 'unknown')
+    return '费用未知，可能超出预算，按原单核对实扣'
   if (cost.additionalEstimatedAmount === null || (cny && cost.currency !== 'CNY'))
     return '新增预计消耗：待核价'
   if (cny) return '新增预计消耗：' + microsYuan(cost.additionalEstimatedAmount)

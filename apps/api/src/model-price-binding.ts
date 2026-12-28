@@ -30,6 +30,7 @@ export async function pricedRequest(
   const caller = { actorId: handle.userId, ownerNamespace: handle.scope.ownerNamespace }
   const quote = await client.quoteCost(caller, request, trace)
   if (
+    quote.estimatedCny === null ||
     fee.multiplierNumerator !== fee.multiplierDenominator ||
     parseCny(quote.estimatedCny) !== BigInt(fee.estimatedAmount) ||
     (request.expectedPriceVersion !== undefined && request.expectedPriceVersion !== quote.priceVersion)

@@ -1,11 +1,23 @@
 import type { ModelInvocationInput } from '../mp-005-contract.ts'
-import { legacyMicros } from '../budget-cny.ts'
+
 import { JM_MODEL_PURPOSE, type JmTaskRecord } from './types.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import { JmError } from './errors.ts'
 import type { JmGenerationRecord } from './generation-types.ts'
 
-function invocationInputOf(record: JmGenerationRecord): ModelInvocationInput {
+export function invocationInputOf(
+  record: Pick<
+    JmGenerationRecord,
+    | 'profileKey'
+    | 'modelId'
+    | 'configVersion'
+    | 'modelIdempotencyKey'
+    | 'parameters'
+    | 'references'
+    | 'aspectRatio'
+    | 'resolution'
+  >,
+): ModelInvocationInput {
   return {
     purpose: JM_MODEL_PURPOSE,
     profileKey: record.profileKey,
@@ -36,16 +48,14 @@ export async function quoteVersion(
   context: JmProjectContext,
   task: JmTaskRecord,
   key: string,
-  estimate: number,
 ) {
-  if (task.feeCurrency !== 'CNY') return {}
+  if (task.feeCurrency !== 'CNY') return null
   const record = task.generationState?.records.find((r) => r.budgetRequestKey === key)
-  // 独立占额没有调用参数，不能用于生成提交。
-  if (!record) return {}
+  if (!record) return null
   const quote = await deps.models.quoteCost?.(callerOf(context), invocationInputOf(record), deps.traceId)
-  if (!quote?.priceVersion || !sameEstimate(quote.estimatedCny, estimate))
-    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '平台报价与分段估价不一致，请重新核价')
-  return { expectedPriceVersion: quote.priceVersion }
+  if (!quote?.priceVersion || (quote.priceSource === 'unknown') !== (quote.estimatedCny === null))
+    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '请重新核价')
+  return quote
 }
 
 export function pricedInvocation(task: JmTaskRecord, record: JmGenerationRecord): ModelInvocationInput {
@@ -55,13 +65,4 @@ export function pricedInvocation(task: JmTaskRecord, record: JmGenerationRecord)
   if (!req?.expectedPriceVersion || req.feeCurrency !== 'CNY')
     throw new JmError('JM_BUDGET_STATE_INVALID', '缺少人民币预留报价，禁止提交')
   return { ...input, expectedPriceVersion: req.expectedPriceVersion }
-}
-
-function sameEstimate(amount: unknown, estimate: number) {
-  try {
-    return legacyMicros(amount, undefined) === estimate
-  } catch (error) {
-    if (error instanceof RangeError) return false
-    throw error
-  }
 }

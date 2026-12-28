@@ -1,3 +1,4 @@
+import { jmLedgerTaskKey } from './jm/budget-estimate.ts'
 import { JmError } from './jm/errors.ts'
 import { currentRoundRequests, type RoundBudgetSource } from './jm/budget-rounds.js'
 import type { BusinessModels } from '@optisensus/database'
@@ -11,8 +12,7 @@ function metadataOf(record: JmBudgetRequestRecord | JmBudgetRequestMetadata): Jm
     ...(Number.isSafeInteger(record.roundNumber) && (record.roundNumber ?? 0) > 0
       ? { roundNumber: record.roundNumber }
       : {}),
-    ...(record.expectedPriceVersion && { expectedPriceVersion: record.expectedPriceVersion }),
-    ...(record.cost && { cost: record.cost }),
+    ...priceMetadata(record),
     idempotencyKey: record.idempotencyKey,
     requestDigest: record.requestDigest,
     ledgerTaskKey: record.ledgerTaskKey,
@@ -311,6 +311,8 @@ async function deriveTaskBudget(
 function keysOf(tasks: readonly JmTaskRecord[]): string[] {
   const keys = new Set<string>()
   for (const task of tasks) {
+    for (const record of task.generationState?.records ?? [])
+      keys.add(jmLedgerTaskKey(task.id, record.budgetRequestKey))
     for (const request of task.budgetRequests) {
       if (typeof request.ledgerTaskKey === 'string' && request.ledgerTaskKey.length > 0) {
         keys.add(request.ledgerTaskKey)
@@ -347,16 +349,15 @@ async function loadBudgetRows(
   )
   const keys = new Set(legacyKeys)
   for (const reservation of reservationList) keys.add(reservation.taskId)
-  const entries =
+  const raw =
     keys.size === 0
       ? []
-      : (
-          await client.ledgerEntry.findMany({
-            where: { taskId: { in: [...keys] } },
-            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          })
-        ).map(toLedgerEntry)
-  return { reservations: reservationList, entries }
+      : await client.ledgerEntry.findMany({
+          where: { taskId: { in: [...keys] } },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        })
+  for (const task of tasks) readUnheld(task, raw)
+  return { reservations: reservationList, entries: raw.map(toLedgerEntry) }
 }
 
 export async function hydrateTasks(
@@ -369,4 +370,46 @@ export async function hydrateTasks(
   for (const task of tasks) {
     Object.assign(task, await deriveTaskBudget(task, reservations, entries, rounds))
   }
+}
+
+function readUnheld(task: JmTaskRecord, entries: readonly Record<string, unknown>[]) {
+  if (task.feeCurrency !== 'CNY') return
+  const keys = new Set(task.generationState?.records.map((r) => jmLedgerTaskKey(task.id, r.budgetRequestKey)))
+  const orders = new Map(task.budgetRequests.map((r) => [r.ledgerTaskKey, r]))
+  for (const row of entries) {
+    if (!matchesScope(task, row)) continue
+    const order = row.jmVideoOrder as JmBudgetRequestRecord
+    if (
+      !keys.has(order.ledgerTaskKey) ||
+      row.taskId !== order.ledgerTaskKey ||
+      order.unheldAccountId !== row.accountId
+    )
+      continue
+    if (newer(order, orders.get(order.ledgerTaskKey))) orders.set(order.ledgerTaskKey, order)
+  }
+  task.budgetRequests = [...orders.values()]
+}
+
+function priceMetadata(record: JmBudgetRequestMetadata) {
+  return {
+    ...(record.feeCurrency && { feeCurrency: record.feeCurrency }),
+    ...(record.journalRevision && { journalRevision: record.journalRevision }),
+    ...(record.unheldAccountId && { unheldAccountId: record.unheldAccountId }),
+    ...(record.priceSource && { priceSource: record.priceSource }),
+    ...(record.expectedPriceVersion && { expectedPriceVersion: record.expectedPriceVersion }),
+    ...(record.cost && { cost: record.cost }),
+  }
+}
+
+function matchesScope(task: JmTaskRecord, row: Record<string, unknown>) {
+  return !(
+    !row.jmVideoOrder ||
+    row.projectId !== task.projectId ||
+    row.ownerNamespace !== task.ownerNamespace ||
+    row.workspaceId !== task.workspaceId ||
+    row.workbench !== task.workbench
+  )
+}
+function newer(next: JmBudgetRequestRecord, prior?: JmBudgetRequestRecord) {
+  return (next.journalRevision ?? 0) > (prior?.journalRevision ?? 0)
 }

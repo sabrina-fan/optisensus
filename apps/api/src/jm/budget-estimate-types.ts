@@ -58,6 +58,9 @@ export type JmBudgetRowState =
   | 'imported'
 
 export type JmBudgetRowView = {
+  price_source?: import('../model-cost.ts').PriceSource
+  price_version?: string | null
+  video_signature?: string
   index: number
   duration: number
   profile: {

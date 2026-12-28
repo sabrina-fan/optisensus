@@ -197,7 +197,7 @@ export function mediaReady(
   return { person, voice }
 }
 
-async function requireAuthorizedLibrary(
+export async function requireAuthorizedLibrary(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
@@ -236,12 +236,11 @@ async function assertBudgetReadyForGeneration(
   if (task.segments.length === 0) return
   const budget = await loadBudgetDetail(deps, context, task, profile.modelId)
   assertVideoRows(profile, task, budget.rows, segmentIndex)
-  const hasBudgetSetup =
-    task.budgetRequests.length > 0 || budget.pricing_status !== 'unverified' || budget.account !== null
-  if (!hasBudgetSetup && segmentIndex === undefined) return
+  if (segmentIndex === undefined && !hasSetup(task, budget)) return
   const row = budget.rows.find((entry) => entry.index === segmentIndex)
   if (segmentIndex !== undefined && !row) throw new JmError('JM_SEGMENTS_INVALID', '分段不存在')
   const reason = row ? row.pause_reason : budget.pause_reason
+  if (needsVideoQuote(task, reason, segmentIndex)) return
   if (!reason) return
   const mapping: Record<JmPauseReason, JmError['code']> = {
     MODEL_REQUIRED: 'JM_MODEL_REQUIRED',
@@ -271,4 +270,15 @@ export async function checkGenerationReady(
   assertJmVideo(profile)
   await assertBudgetReadyForGeneration(deps, context, task, profile, segmentIndex)
   return { model: safeModelView(profile) }
+}
+
+function needsVideoQuote(task: JmTaskRecord, reason: JmPauseReason | null, segmentIndex?: number) {
+  return (
+    task.feeCurrency === 'CNY' &&
+    segmentIndex !== undefined &&
+    ['PRICING_RULE_MISSING', 'TASK_BUDGET_EXCEEDED', 'ACCOUNT_BUDGET_EXCEEDED'].includes(reason ?? '')
+  )
+}
+function hasSetup(task: JmTaskRecord, budget: Awaited<ReturnType<typeof loadBudgetDetail>>) {
+  return task.budgetRequests.length > 0 || budget.pricing_status !== 'unverified' || budget.account !== null
 }

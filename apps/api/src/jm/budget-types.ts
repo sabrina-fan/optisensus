@@ -1,6 +1,7 @@
 type JmBudgetRequestStatus = 'reserved' | 'review_required' | 'settled' | 'released' | 'cancelled'
 
 export type CostSnapshot = {
+  refunded?: number
   state: 'pending' | 'confirmed' | 'conflict'
   calculated: number | null
   charged: number | null
@@ -9,6 +10,9 @@ export type CostSnapshot = {
 export type JmBudgetRequestMetadata = {
   feeCurrency?: 'CNY' | null
   expectedPriceVersion?: string
+  priceSource?: import('../model-cost.ts').PriceSource
+  unheldAccountId?: string
+  journalRevision?: number
   cost?: CostSnapshot
   roundNumber?: number
   idempotencyKey: string
@@ -46,4 +50,37 @@ export type JmBudgetRequestRecord = JmBudgetRequestMetadata & {
   updatedAt: string
   settledAt: string | null
   releasedAt: string | null
+}
+
+export type TrustedSettleInput = {
+  readonly cost?: CostSnapshot
+  readonly executionId: string
+  readonly usageId: string
+  readonly measuredFeeMicros: number | null
+  readonly providerRequestId?: string | null | undefined
+}
+
+export type TrustedReleaseInput = {
+  readonly releaseKind: 'released' | 'cancelled'
+  readonly usageId?: string | null
+  readonly reason: string
+  readonly providerRequestId?: string | null | undefined
+}
+
+export type TrustedReviewInput = {
+  readonly cost?: CostSnapshot
+  readonly reason: string
+  readonly executionId?: string | null | undefined
+  readonly usageId?: string | null | undefined
+  readonly providerRequestId?: string | null | undefined
+}
+
+export type EffectiveReview = {
+  readonly reason: string
+  readonly desiredExecutionId: string | null
+  readonly desiredUsageId: string | null
+  readonly desiredProviderRequestId: string | null
+  readonly bindExecutionId: string | null
+  readonly bindUsageId: string | null
+  readonly patchProvider: string | null
 }

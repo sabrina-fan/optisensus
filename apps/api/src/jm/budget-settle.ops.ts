@@ -1,6 +1,7 @@
+import { saveJournal, settleVideo } from './video-journal.ts'
 import { sameSettledInput, invalidCharge } from './model-cost.ts'
 import { isDeepStrictEqual } from 'node:util'
-import type { CostSnapshot } from './budget-types.ts'
+
 import type { JmBudgetLedgerTx } from '../jm-budget-ledger.ts'
 import {
   loadBudgetDetail,
@@ -33,29 +34,10 @@ export type LockedBudgetResult = {
   targetUserId?: string | null
 }
 
-export type TrustedSettleInput = {
-  readonly cost?: CostSnapshot
-  readonly executionId: string
-  readonly usageId: string
-  readonly measuredFeeMicros: number | null
-  readonly providerRequestId?: string | null | undefined
-}
-
-export type TrustedReleaseInput = {
-  readonly releaseKind: 'released' | 'cancelled'
-  readonly usageId?: string | null
-  readonly reason: string
-  readonly providerRequestId?: string | null | undefined
-}
-
-export type TrustedReviewInput = {
-  readonly cost?: CostSnapshot
-  readonly reason: string
-  readonly executionId?: string | null | undefined
-  readonly usageId?: string | null | undefined
-  readonly providerRequestId?: string | null | undefined
-}
-
+import type { EffectiveReview, TrustedSettleInput } from './budget-types.ts'
+export type { TrustedSettleInput } from './budget-types.ts'
+import type { TrustedReleaseInput, TrustedReviewInput } from './budget-types.ts'
+export type { TrustedReleaseInput, TrustedReviewInput } from './budget-types.ts'
 type LockOptions = { readonly lockGeneration?: boolean }
 
 export async function withBudgetTaskLock<T>(
@@ -106,16 +88,6 @@ export async function finishBudgetOutcome(
     ...(result.targetUserId === undefined ? {} : { targetUserId: result.targetUserId }),
     budget: await loadBudgetDetail(deps, context, task),
   }
-}
-
-type EffectiveReview = {
-  readonly reason: string
-  readonly desiredExecutionId: string | null
-  readonly desiredUsageId: string | null
-  readonly desiredProviderRequestId: string | null
-  readonly bindExecutionId: string | null
-  readonly bindUsageId: string | null
-  readonly patchProvider: string | null
 }
 
 function differs(existing: string | null, incoming: string | null | undefined): boolean {
@@ -176,13 +148,28 @@ export async function applyTrustedReviewInLock(
   input: TrustedReviewInput,
   now: Date,
 ): Promise<LockedBudgetResult> {
-  if (req.status === 'settled' || req.status === 'released' || req.status === 'cancelled') {
+  if (['settled', 'released', 'cancelled'].includes(req.status)) {
     return { task, requestId: req.idempotencyKey, replayed: true }
   }
   const eff = effectiveReview(req, input)
   const cost = eff.reason === input.reason ? input.cost : undefined
   if (sameReview(req, eff) && (!cost || isDeepStrictEqual(req.cost, cost)))
     return { task, requestId: req.idempotencyKey, replayed: true }
+  if (req.unheldAccountId)
+    return saveJournal(
+      tx,
+      task,
+      {
+        ...req,
+        ...(cost && { cost }),
+        status: 'review_required',
+        reviewReason: eff.reason,
+        executionId: eff.desiredExecutionId,
+        usageId: eff.desiredUsageId,
+        providerRequestId: eff.desiredProviderRequestId,
+      },
+      now,
+    )
   try {
     await tx.markBudgetReview(req.ledgerTaskKey, eff.reason, {
       executionId: eff.bindExecutionId,
@@ -218,6 +205,13 @@ export async function applyTrustedReleaseInLock(
   if (input.usageId && releaseReferencesConflict(req, input)) {
     return applyTrustedReviewInLock(tx, task, req, { reason: 'usage_reference_mismatch' }, now)
   }
+  if (req.unheldAccountId)
+    return saveJournal(
+      tx,
+      task,
+      { ...req, status: input.releaseKind, releaseReason: input.reason, releasedAt: now.toISOString() },
+      now,
+    )
   try {
     await tx.releaseTaskBudget(req.ledgerTaskKey, input.reason, now, input.releaseKind)
   } catch (error) {
@@ -257,6 +251,7 @@ export async function applyTrustedSettleInLock(
   input: TrustedSettleInput,
   now: Date,
 ): Promise<LockedBudgetResult> {
+  if (confirmedVideo(req, input)) return settleVideo(tx, task, req, input, now)
   if (req.status === 'settled') {
     assertSameSettled(req, input)
     return { task, requestId: req.idempotencyKey, replayed: true }
@@ -266,7 +261,7 @@ export async function applyTrustedSettleInLock(
   }
   const reason = settlementIssue(req, input)
   if (reason) return applyTrustedReviewInLock(tx, task, req, { reason }, now)
-  const measured = input.measuredFeeMicros === null ? {} : { [JM_BUDGET_UNIT]: input.measuredFeeMicros }
+  const measured = measuredUsage(input.measuredFeeMicros)
   let outcome: Awaited<ReturnType<JmBudgetLedgerTx['settleTaskBudget']>>
   try {
     outcome = await tx.settleTaskBudget(req.ledgerTaskKey, {
@@ -416,4 +411,11 @@ export async function reverseSegmentBudget(
     { lockGeneration: true },
   )
   return finishBudgetOutcome(deps, context, result)
+}
+function confirmedVideo(req: JmBudgetRequestRecord, input: TrustedSettleInput) {
+  return input.cost && !settlementIssue(req, input) && !['released', 'cancelled'].includes(req.status)
+}
+
+function measuredUsage(value: number | null) {
+  return value === null ? {} : { [JM_BUDGET_UNIT]: value }
 }

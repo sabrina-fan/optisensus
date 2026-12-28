@@ -179,6 +179,7 @@ export type JmRemakeModel = {
 }
 
 export type JmRemakeCost = {
+  price_source?: 'unknown'
   currency?: 'CNY'
   unit: 'provider_fee_micros'
   additionalEstimatedAmount: number | null

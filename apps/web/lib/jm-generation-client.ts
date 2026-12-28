@@ -130,6 +130,7 @@ export function fetchJmGeneration(
 }
 
 export type GenerationSubmitInput = {
+  expectedPriceVersion?: string
   segmentIndex: number
   expectedVersion: number
   idempotencyKey: string

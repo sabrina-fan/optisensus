@@ -18,9 +18,9 @@ import { budgetOf, putTaskBudget, getBudget, seedJmPricingRules } from './suppor
 import { generationResponseOf, NARRATION_SEGMENTS } from './support/jm-010-generation-fixtures.mts'
 
 type Runtime = Awaited<ReturnType<typeof runtime>>
-async function prepare(base: Runtime) {
+async function prepare(base: Runtime, unknown = false) {
   const { ctx, group, project } = base
-  await fund(base)
+  await fund(base, unknown)
   const segments = NARRATION_SEGMENTS.slice(0, 2)
   const task = taskOf(
     await createTask(ctx, group, project, {
@@ -36,29 +36,28 @@ async function prepare(base: Runtime) {
     }),
     201,
   )
-  const voice = execFileSync(
-    'ffmpeg',
-    ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-f', 'mp3', 'pipe:1'],
-    { timeout: 10000 },
-  )
-  const library = await createReadyLibrary(ctx, group, { person: clip(false), voice })
+  const library = await syntheticLibrary(base)
   const applied = taskOf(await applyLibrary(ctx, group, project, task.id, { libraryId: library.id }), 200)
   const path = jmTaskPath(group, project.id) + '/' + task.id + '/generation/'
 
   const send = (action: string, body: unknown) => jmSend(ctx, group, 'POST', path + action, body)
-  const blocked = await send('submit', {
-    expectedVersion: applied.version,
-    segmentIndex: 1,
-    idempotencyKey: 'jm-too-low',
-  })
-  assertJmError(blocked, group, 409, 'JM_TASK_BUDGET_EXCEEDED')
-  const before = budgetOf(await getBudget(base, task.id))
-  assert.deepEqual(before.ledger_entries, [])
-  assert.deepEqual(before.requests, [])
-  assert.partialDeepStrictEqual(before, {
-    account: { available_amount_cny: cny('100.000000') },
-    rows: [{ index: 1, estimated_amount_cny: cny('5.000125'), can_reserve: false }],
-  })
+  if (unknown) {
+    await checkUnpriced(base, task)
+  } else {
+    const blocked = await send('submit', {
+      expectedVersion: applied.version,
+      segmentIndex: 1,
+      idempotencyKey: 'jm-too-low',
+    })
+    assertJmError(blocked, group, 409, 'JM_TASK_BUDGET_EXCEEDED')
+    const before = budgetOf(await getBudget(base, task.id))
+    assert.deepEqual(before.ledger_entries, [])
+    assert.deepEqual(before.requests, [])
+    assert.partialDeepStrictEqual(before, {
+      account: { available_amount_cny: cny('100.000000') },
+      rows: [{ index: 1, estimated_amount_cny: cny('5.000125'), can_reserve: false }],
+    })
+  }
   const changed = taskOf(
     await putTaskBudget(base, task.id, { expectedVersion: applied.version, budget_cny: cny('100') }),
     200,
@@ -185,7 +184,7 @@ test('JM-CNY 双仓核价、待核、实扣、重放与错单拒绝', async (t) 
   assert.equal(base.count(), 1)
 })
 
-async function fund(base: Runtime) {
+async function fund(base: Runtime, unknown: boolean) {
   const { ctx, group } = base
   const url = '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/jm/usage/budgets'
   const account = await ctx.client.request(url, {
@@ -200,7 +199,8 @@ async function fund(base: Runtime) {
     },
   })
   assert.equal(account.status, 200, account.text)
-  await seedJmPricingRules(base, { model: modelId, cny: true, rate720: 1000025, rate480: 500000 })
+  if (!unknown)
+    await seedJmPricingRules(base, { model: modelId, cny: true, rate720: 1000025, rate480: 500000 })
 }
 
 async function reconcile(
@@ -229,4 +229,104 @@ async function reconcile(
   for (const response of await Promise.all([task.refresh(attemptId), task.refresh(attemptId)]))
     generationResponseOf(response)
   await checkCost(true)
+}
+
+test('MP-VIDEO-PRICE 首段无报价无预留，迟到实扣与退款按原单只记一次', async (t) => {
+  const base = await runtime(t, true)
+  const task = await prepare(base, true)
+  const res = await task.submit()
+  if (res.status !== 200) {
+    const view = await task.read()
+    t.diagnostic(
+      JSON.stringify({
+        status: res.status,
+        count: base.count(),
+        requests: view.requests.map((x) => x.status),
+      }),
+    )
+  }
+  const first = generationResponseOf(res)
+  assert.equal(first.attempt?.status, 'succeeded')
+  const usageId = (await task.read()).requests[0]?.usage_id
+  const { providerRequestId, attemptId } = first.attempt!
+  assert.ok(usageId && providerRequestId)
+  assert.partialDeepStrictEqual(await task.read(), {
+    requests: [
+      {
+        reservation_id: null,
+        price_source: 'unknown',
+        estimated_amount_cny: null,
+        status: 'review_required',
+      },
+    ],
+    account: { available_amount_cny: cny('100.000000') },
+  })
+  assert.equal(
+    (await task.read()).ledger_entries.some((e) => e.kind === 'reserve'),
+    false,
+  )
+  assert.equal(generationResponseOf(await task.submit()).replayed, true)
+  const bill = { usageId, providerRequestId, credentialAlias, billId: 'late', chargedCny: cny('111') }
+  await base.post('cost/bills', bill)
+  for (const r of await Promise.all([task.refresh(attemptId), task.refresh(attemptId)]))
+    generationResponseOf(r)
+  assert.partialDeepStrictEqual(await task.read(), {
+    account: { available_amount_cny: cny('-11.000000') },
+    actual_spent_total_cny: cny('111.000000'),
+  })
+  await base.post('cost/bills', { ...bill, kind: 'refund', billId: 'r1', chargedCny: cny('20') })
+  for (const r of await Promise.all([task.refresh(attemptId), task.refresh(attemptId)]))
+    generationResponseOf(r)
+  const final = await task.read()
+  assert.partialDeepStrictEqual(final, {
+    account: { available_amount_cny: cny('9.000000') },
+    actual_spent_total_cny: cny('91.000000'),
+  })
+  assert.equal(final.ledger_entries.filter((e) => e.kind === 'settle').length, 1)
+  assert.equal(final.ledger_entries.filter((e) => e.kind === 'reversal').length, 1)
+  assert.equal(base.count(), 1)
+})
+
+test('MP-VIDEO-PRICE 已报价也按原单结算超额与累计退款，不重复冲正', async (t) => {
+  const base = await runtime(t)
+  const task = await prepare(base)
+  const first = generationResponseOf(await task.submit())
+  const { providerRequestId, attemptId } = first.attempt!
+  const usageId = (await task.read()).requests[0]!.usage_id
+  const bill = { usageId, providerRequestId, credentialAlias, billId: 'over', chargedCny: cny('110') }
+  await base.post('cost/bills', bill)
+  generationResponseOf(await task.refresh(attemptId))
+  assert.partialDeepStrictEqual(await task.read(), {
+    account: { available_amount_cny: cny('-10.000000') },
+    reserved_total: 0,
+    actual_spent_total: 110000000,
+  })
+  await base.post('cost/bills', { ...bill, billId: 'back', kind: 'refund', chargedCny: cny('30') })
+  for (const r of await Promise.all([task.refresh(attemptId), task.refresh(attemptId)]))
+    generationResponseOf(r)
+  const final = await task.read()
+  assert.partialDeepStrictEqual(final, {
+    account: { available_amount_cny: cny('20.000000') },
+    actual_spent_total: 80000000,
+  })
+  for (const kind of ['reserve', 'settle', 'reversal'])
+    assert.equal(final.ledger_entries.filter((e) => e.kind === kind).length, 1)
+  assert.equal(base.count(), 1)
+})
+
+async function checkUnpriced(base: Runtime, task: { id: string }) {
+  const preview = budgetOf(await getBudget(base, task.id))
+  assert.partialDeepStrictEqual(preview, {
+    rows: [{ index: 1, price_source: 'unknown', estimated_amount_cny: null, can_reserve: true }],
+  })
+  assert.equal(base.count(), 0)
+}
+
+async function syntheticLibrary({ ctx, group }: Runtime) {
+  const voice = execFileSync(
+    'ffmpeg',
+    ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-f', 'mp3', 'pipe:1'],
+    { timeout: 10000 },
+  )
+  return createReadyLibrary(ctx, group, { person: clip(false), voice })
 }

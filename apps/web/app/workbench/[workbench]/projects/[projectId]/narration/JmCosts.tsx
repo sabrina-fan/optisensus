@@ -9,6 +9,7 @@ import { segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
 import styles from './narration.module.css'
 
 function pendingIssue(row: Row) {
+  if (row.state === 'reserved') return '本段已预留，请勿重复占额'
   if (row.cost_state === 'conflict') return '费用冲突，暂停提交'
   if (
     row.state === 'review_required' ||
@@ -18,14 +19,20 @@ function pendingIssue(row: Row) {
     return '费用待对账，暂停提交'
   return null
 }
+function unknownIssue(budget: Budget, row: Row) {
+  if (!budget.account || budget.account.available_amount <= 0) return '账户未配置或余额不足'
+  const amount = budget.available_amount_cny?.amount
+  if (!amount || amount.startsWith('-') || amount === '0.000000') return '任务余额不足'
+  return row.can_reserve && !row.pause_reason ? null : '本段暂不可提交'
+}
 export function cnyIssue(budget: Budget, row: Row) {
   const issue = pendingIssue(row)
   if (issue) return issue
-  if (!budget.task_budget_cny || !budget.available_amount_cny || !row.estimated_amount_cny)
-    return '人民币预算或报价待核对'
-  if (row.state === 'reserved') return '本段已预留，请勿重复占额'
+  if (!budget.task_budget_cny || !budget.available_amount_cny) return '人民币预算或报价待核对'
   if (row.can_reserve === undefined) return '本段准入待核对'
   if (row.state === 'settled' && !row.can_reserve && !row.pause_reason) return '本段已结算'
+  if (row.price_source === 'unknown') return unknownIssue(budget, row)
+  if (!row.estimated_amount_cny) return '人民币预算或报价待核对'
   return segmentIssue(budget, row)
 }
 
@@ -38,8 +45,21 @@ function stateText(item: Row | Request) {
 export function SegmentCosts({ item }: { item: Row | Request }) {
   return (
     <span className={styles.budgetAmounts}>
-      <span>预计 {yuan(item.estimated_amount_cny)}</span>
-      <span>预留 {yuan(item.reserved_amount_cny)}</span>
+      {item.price_source === 'unknown' ? (
+        <span>费用未知，可能超出预算。按原单核对实际账单。</span>
+      ) : (
+        <>
+          <span>
+            {item.price_source === 'admin'
+              ? '管理员估价'
+              : item.price_source === 'provider'
+                ? '渠道报价 · 预计'
+                : '预计'}{' '}
+            {yuan(item.estimated_amount_cny)}
+          </span>
+          <span>预留 {yuan(item.reserved_amount_cny)}</span>
+        </>
+      )}
       <span>计算费用 {yuan(item.calculated_cny)}</span>
       <span>供应商实扣 {item.charged_cny ? yuan(item.charged_cny) : '未知'}</span>
       <span>{stateText(item)}</span>

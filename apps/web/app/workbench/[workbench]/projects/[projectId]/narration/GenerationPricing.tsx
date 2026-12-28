@@ -85,7 +85,13 @@ function CostItems({ items }: { items: string[] }) {
   ))
 }
 
-type SegmentPrice = { ready: boolean; authorized: boolean; message: ReactNode; pendingBill?: boolean }
+type SegmentPrice = {
+  priceVersion?: string
+  ready: boolean
+  authorized: boolean
+  message: ReactNode
+  canCheckBill?: boolean
+}
 export function useSegmentPrice(
   task: JmTask,
   index: number,
@@ -98,19 +104,7 @@ export function useSegmentPrice(
   const row = budget?.rows.find((entry) => entry.index === index)
   if (!budget || !row) return { ready: false, authorized: true, message: '暂无本段报价，请刷新费用估算。' }
   if (cny) {
-    const block = cnyIssue(budget, row)
-    return {
-      pendingBill:
-        row.state === 'review_required' || row.cost_state === 'pending' || row.cost_state === 'conflict',
-      ready: !block,
-      authorized: !block,
-      message: (
-        <>
-          {block ?? '本段可提交'} · 任务可用 {yuan(budget.available_amount_cny)}
-          <SegmentCosts item={row} />
-        </>
-      ),
-    }
+    return cnyPrice(budget, row)
   }
   return segmentPrice(task, budget, row)
 }
@@ -186,5 +180,21 @@ export function useAuthorizedBudget(budget: BudgetView | null) {
     estimated_remaining_cny: null,
     shortfall_cny: null,
     rows: budget.rows.map((row) => ({ ...row, estimated_amount_cny: null, can_reserve: false })),
+  }
+}
+
+function cnyPrice(budget: BudgetView, row: BudgetView['rows'][number]) {
+  const block = cnyIssue(budget, row)
+  return {
+    ...(row.price_source && typeof row.price_version === 'string' ? { priceVersion: row.price_version } : {}),
+    canCheckBill: row.state === 'review_required' || row.cost_state != null,
+    ready: !block,
+    authorized: !block,
+    message: (
+      <>
+        {block ?? '本段可提交'} · 任务可用 {yuan(budget.available_amount_cny)}
+        <SegmentCosts item={row} />
+      </>
+    ),
   }
 }

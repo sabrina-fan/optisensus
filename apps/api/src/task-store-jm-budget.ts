@@ -4,6 +4,8 @@ import { markBudgetReview } from './budget-reservation-refs.js'
 import type { BudgetReservationRecord, LedgerEntryRecord, PricingRuleRecord } from './budget-records.js'
 import { hydrateTasks } from './jm-budget-hydrate.js'
 import {
+  saveUnheld,
+  postVideo,
   findActiveJmPricingRules,
   findJmReservationForTaskKey,
   listJmLedgerEntriesByTaskKeys,
@@ -30,6 +32,8 @@ function jmBudgetTransaction(
     workbench: scope.workbench,
   }
   return {
+    postVideo: (task, order, prior, now) => postVideo(transaction, task, order, prior, now),
+    saveUnheld: (task, order, now) => saveUnheld(transaction, task, order, now),
     lockGeneration: async () => {
       await transaction.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`jm_generation:${jmTaskId}`})::bigint)::text)`
     },

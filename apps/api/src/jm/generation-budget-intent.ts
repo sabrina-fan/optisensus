@@ -223,3 +223,36 @@ export async function processRecordBudgetIntent(input: {
     replacement: null,
   })
 }
+
+export async function refreshConfirmedCost(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  record: JmGenerationRecord,
+) {
+  const req = task.budgetRequests.find((r) => r.idempotencyKey === record.budgetRequestKey)
+  if (
+    req?.status !== 'settled' ||
+    !req.usageId ||
+    req.feeCurrency !== 'CNY' ||
+    !record.invocationId ||
+    !record.origin
+  )
+    return
+  const ledger = ledgerContextOf(task, record, context)
+  const action = await actionForIntent({
+    deps,
+    context: ledger,
+    task,
+    record,
+    intent: {
+      kind: 'platform',
+      invocationId: record.invocationId,
+      usageId: req.usageId,
+      providerRequestId: req.providerRequestId,
+      releaseKind: 'released',
+      reason: 'refund',
+    },
+  })
+  if (action?.kind === 'settle') await applyTrustedAction({ deps, context: ledger, task, record, action })
+}
