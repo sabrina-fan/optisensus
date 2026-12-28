@@ -26,22 +26,23 @@ const directMedia =
 const project = /从头开始|完整制作|多镜头|短片|剧情|广告|宣传片|故事|剧本|脚本/u
 const writing = /旁白|对白|文案|改写|梗概|分镜头|镜头拆解|拆镜头|人物小传|(角色|场景)需求/u
 const picture = /海报|肖像|换装|图[片像]|[改生]图|设定[图表]|四视图|关键帧|分镜|拼图|宫格/u
-const reference = /(商品|产品|汽车|包装|场景|内饰|材质)参考|产品标准|(场景|产品|角色|参考)图/u
-const identity = /换装|转面|脏污|湿透|受伤|(年龄|服装)变体|(身份|角色)一致|四视图|设定表|(人物|角色)设定/u
-const panels = /镜头预演|连续分镜|分镜板|故事板|宫格|拼图|mosaic|storyboard/iu
+const reference = /(商品|产品|汽车|包装|内饰|材质)参考|产品标准|(场景|产品|角色|参考)图/u
+const identity =
+  /换装|转面|脏污|湿透|受伤|(年龄|服装)变体|(身份|角色)一致|四视图|设定表|角色参考|(人物|角色)设定/u
+const panels = /镜头预演|连续分镜|分镜板|故事板|宫格|拼图|mosaic|storyboard/u
 const motion =
-  /运镜|动画化|一镜到底|让[^让\n]+动起来|渲染镜头|生成片段|视频(生成|续写)|(生成|重绘|编辑|修改|续写|做|[图文]生)视频/u
+  /运镜|动画化|一镜到底|渲染镜头|生成片段|视频(生成|续写)|(生成|重绘|编辑|修改|续写|做|[图文]生)视频/u
 const continuation =
   /同机位|一镜到底|前传|下一段|延长|续写|补拍|串行|链式|连续镜头|(后续|连续)片段|(接着|继续)视频/u
 const revision =
   /动作改写|重新设计动作|调色|重渲染|换成|[换改]风格|替换(主体|产品)|局部(编辑|修改)|(重绘|重制|编辑|修改)视频/u
 const montage =
-  /镜头序列|多段?镜头|蒙太奇|音乐视频|MV|能量弧|密度图|分镜(板|拼图)|storyboard|(品牌|广告|宣传)片/iu
-const speech = /配音|朗读|语音|音色|旁白|声音样本|角色声音|最终对白|(生成|独立|对白)音频/u
+  /镜头序列|多段?镜头|蒙太奇|音乐视频|MV|能量弧|密度图|分镜(板|拼图)|storyboard|(品牌|广告|宣传)片/u
+const speech = /配音|朗读|语音|音色|旁白|声音样本|角色声音|最终对白|(独立|对白)音频/u
 const grouping = /画布太乱|收纳|分组|归类|排列|布局|整理/u
 
 type VisibleNode = { type: string; title: string; text?: string | undefined; prompt?: string | undefined }
-type Intent = { message: string; text: string; phase: string; types: Set<string> }
+type Intent = { message: string; text: string; phase: string; types: Set<string>; selectedBoard: boolean }
 
 function needsImage({ text, phase, types }: Intent) {
   if (phase === 'references' || phase === 'storyboard') return true
@@ -60,14 +61,14 @@ function visualGuidance(intent: Intent) {
   return sections
 }
 
-function videoGuidance({ text, message, types }: Intent) {
+function videoGuidance({ text, message, types, selectedBoard }: Intent) {
   const selected = types.has('video')
   const variations = []
   if (continuation.test(text) || (selected && /往后|前面|继续|接着|下一段|延长/u.test(message)))
     variations.push(extension)
   if (revision.test(text) || (selected && /改|调整|换|编辑|重做|重绘/u.test(message)))
     variations.push(editing)
-  if (montage.test(text)) variations.push(sequence)
+  if (selectedBoard || montage.test(text)) variations.push(sequence)
   return variations.length ? [video, ...variations] : [video, single]
 }
 
@@ -77,10 +78,19 @@ function needsScript({ message, phase, text }: Intent) {
   return writing.test(text) || /剧[情本]|脚本|宣传片|广告|故事/u.test(text)
 }
 
+function requestsMotion(text: string) {
+  if (motion.test(text)) return true
+  // “让”和“动起来”之间须有内容，允许重复出现“让”，但不能跨行。
+  return text.split(/[\r\n\u2028\u2029]/u).some((line) => {
+    const start = line.indexOf('让')
+    return start >= 0 && line.lastIndexOf('动起来') > start + 1
+  })
+}
+
 function mediaGuidance(intent: Intent) {
   const { phase, types, text } = intent
   const sections = visualGuidance(intent)
-  if (phase === 'video' || types.has('video') || motion.test(text)) sections.push(...videoGuidance(intent))
+  if (phase === 'video' || types.has('video') || requestsMotion(text)) sections.push(...videoGuidance(intent))
   if (phase === 'audio' || types.has('audio') || speech.test(text)) sections.push(audio)
   return sections
 }
@@ -92,11 +102,13 @@ export function domainGuidance(
   state: DialogExtras['agentState'],
 ) {
   // 只对已授权、裁剪过的选中节点做分类。原始资料始终留在用户消息中。
-  const notes = selected.flatMap((node) => [node.title, node.text, node.prompt])
-  const text = [message, state?.brief, state?.approvedPlan, ...notes].filter(Boolean).join('\n')
+  const notes = selected.flatMap((node) => [node.title, node.prompt, node.text])
+  const text = [message, state?.brief, state?.approvedPlan, ...notes].filter(Boolean).join(' ')
   const phase = state?.phase ?? 'intake'
   const types = new Set(selected.map((node) => node.type))
-  const intent = { message, text, phase, types }
+  // 只有选中节点的标题对 storyboard 忽略大小写，且仅影响视频分支。
+  const selectedBoard = selected.some((node) => /storyboard/iu.test(node.title))
+  const intent = { message, text, phase, types, selectedBoard }
   const sections = needsScript(intent) ? [script] : []
   sections.push(...mediaGuidance(intent))
   if (['references', 'review', 'complete'].includes(phase) || grouping.test(text)) sections.push(organize)
