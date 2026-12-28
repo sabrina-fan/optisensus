@@ -110,10 +110,14 @@
 - 缺背景、重复人声、源片冒充背景及 100 ms 超时均无自动降级。撤权拒绝，复权只查原单，迟到无效回执未新增提交。各场只发一次分离请求。
 - 历史同源单人实物回放中，真实分离较兼容混音的人声投影再降 26.55 和 26.39 dB，语音时背景较自身停顿低 3.15 dB。兼容恢复较干声停顿少 279 ms。VAD 与分离耗时 32.703、57.413 秒，均计 6000 audio_ms，费用未知。双人供应商分离与完整场景听测仍待验，本轮未新下单。
 
-## 2026-12-28 开发验收
+## 2026-12-28 定向回归
 
 据 t17t 报告 `/Users/tongchong/Desktop/.optisensus-worktrees/20261227-real/mp-vad-1228/.cache/vad/report.md`，业务 `bf724a44`、中台 `ac12e01f`（回环构建 `51dd2866`）。首次回环缺 OpenCV 返回 503，离线补环境后 API 43/43、双人叠声与故障子集 7/7、双仓回环 17/17、中台 43/43（含非 VAD）、Web 5/5。日志同目录 media.log、talkers.log、loop-final.log、runtime.log、web.log。
 
 复跑　在业务根运行 `node --test --test-concurrency=1 --test-timeout=170000 apps/api/test/{popost-vad,popost-dub,popost-dub-media,mp-vad-mix-archive,mp-vad-mix-synthetic,mp-vad-quality,mp-vad/offline}.test.mts`。历史 9aee 离线复算为 410–2240 ms、精度 10 ms。双人样例为合成，真实背景轨短音效衰减仍在，若上游同时错置角色与摘要，仅靠元数据无法识别。默认 `compatible`。
 
-开发范围通过。历史阶段的未签收记录保留，外部及人工项目见[人工验收清单](../human-acceptance.md#mp-vad)。
+## 2026-12-28 背景质量复核
+
+结果　可选分离混音的背景质量未通过。六秒历史实单中，语音内短音效目标增益约 0.8，上游背景轨仅保留 0.1581–0.1617，混音后为 0.1265–0.1293。纯背景约 0.7946，停顿瞬态约 0.764。上游分轨已损失音效，单独调整本地增益不能恢复被分走的内容。上述回归通过仅说明对应功能路径可用。MP-VAD 恢复 `in-progress`，待 t17t 处理。
+
+依据为上文 t17t 报告及 t17x 的 `../qa-parity-delta-1228/.cache/qa-parity-delta-1228/report.md` 第 C 项（相对工作树根）。本次只核对既有记录，未重新调用供应商。
