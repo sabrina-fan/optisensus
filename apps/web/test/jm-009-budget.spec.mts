@@ -1,3 +1,4 @@
+import { budgetEntitlementId } from './support/model-budget-web-api.mts'
 import {
   captureDrawer,
   checkBudgetInput,
@@ -58,6 +59,12 @@ test.afterAll(async () => {
 })
 
 async function seedPricingRules(page: Page): Promise<void> {
+  const entitlementId = await budgetEntitlementId(
+    services.apiBase,
+    services.ownerCookie,
+    services.workspaceId,
+    'jm',
+  )
   const url = `${services.webBase}/api/workbench/workspaces/${services.workspaceId}/workbenches/jm/usage/pricing-rules`
   for (const [taskKind, estimateAmount] of [
     ['jm_video_720p', 20],
@@ -65,6 +72,7 @@ async function seedPricingRules(page: Page): Promise<void> {
   ] as const) {
     const res = await page.request.post(url, {
       data: {
+        entitlementId,
         taskKind,
         operation: 'video.generate',
         model: 'synthetic-video-v1',

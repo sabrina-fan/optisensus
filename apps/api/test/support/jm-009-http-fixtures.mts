@@ -2,7 +2,7 @@ import { formatCny } from '../../src/cny.ts'
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { Mp005Simulator } from './mp-005-simulator.mts'
-import type { PermissionContext } from './permissions-http-flow.mts'
+import { openingIdFor, type PermissionContext } from './permissions-http-flow.mts'
 import { createTask, getTask, jmSend, jmTaskPath, taskOf } from './jm-http-flow.mts'
 import { createReadyLibrary } from './jm-http-fixtures.mts'
 import { seedBaseProfiles, setBudget, type NarrationBase } from './jm-http-narration-fixtures.mts'
@@ -139,7 +139,7 @@ export async function budgetTestBase(
 }
 
 export async function seedJmPricingRules(
-  base: NarrationBase,
+  base: NarrationBase & { entitlementId?: string },
   rates: { rate720: number; rate480: number; model?: string; cny?: boolean },
 ): Promise<void> {
   const model = rates.model ?? 'synthetic-video-v1'
@@ -152,6 +152,7 @@ export async function seedJmPricingRules(
       method: 'POST',
       cookie: base.group.account.cookie,
       body: {
+        entitlementId: base.entitlementId ?? openingIdFor(base.group.namespace),
         taskKind,
         operation: 'video.generate',
         model,
