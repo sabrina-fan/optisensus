@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { overlap } from './mp-vad-mix-talkers.mts'
+import { recoverTracks, recoverTimeout } from './mp-vad-mix-recovery.mts'
 import { decode, renderMix, studio } from './mp-vad-mix-fixture.mts'
 import { rms, verifyBed, verifyReplacement, windowOf } from './mp-vad-mix-signal.mts'
 
@@ -85,3 +87,11 @@ test(
     t.diagnostic(JSON.stringify(clock))
   },
 )
+
+test('MP-VAD 两人叠声分别量测原声残留、粉噪与短音效损失', { timeout: 60000 }, overlap)
+test(
+  'MP-VAD Audio 双轨缺背景、角色重复、下载错轨均阻断，恢复后仅用原单背景',
+  { timeout: 60000 },
+  recoverTracks,
+)
+test('MP-VAD Audio 双轨受理超时后撤权拒绝、复权查回，迟到坏回执不触发重发', { timeout: 8000 }, recoverTimeout)
