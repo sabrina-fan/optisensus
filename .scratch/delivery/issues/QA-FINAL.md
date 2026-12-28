@@ -18,6 +18,8 @@
 
 **最终锁版预审**　[查看 f6f32cbb × c337e501 模型范围评审、首败复验与未决事项](../evidence/QA-FINAL.md#final-lock-20261228)。保留 `ready-for-human`，待技术阻断解除、AGY 终审及人工签收。
 
+**最终锁版与 AGY 终审**　[查看 bb1a2da0 × bd1ab027 最终门禁、容器回收审计与代码架构通过结论](../evidence/QA-FINAL.md#final-lock-bb1a2da0)。保留 `ready-for-human`，待 MP-VAD 技术阻断解除与人工签收。
+
 ## 验收标准
 
 - [ ] 全部开发完成后统一提交[人工验收清单](../human-acceptance.md)，逐项核实实机、外部条件、差异与签字。开发完成不代表 QA 通过或正式发布。

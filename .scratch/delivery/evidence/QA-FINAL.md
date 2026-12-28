@@ -354,3 +354,19 @@ node --test --test-concurrency=1 --test-timeout=160000 apps/api/test/{qa-booktex
 - `qa-ai-final-1228/.cache/qa-frame-fixture-1228/` 保存修复前后 API、Web、回归及清理记录。
 - `ic-dir-crowd-perf-1228/.cache/final-delivery-audit-1228/` 保存逐票、编号和分支核对表。`cy005-close-1228/.cache/final-worktree-dedup-1228/` 保存业务工作树与保护清单。
 - 中台独立树 `/Users/tongchong/Desktop/.tc-agent-runtime-worktrees/mp-video-price-ui-1228/.cache/final-platform-gate-1228/` 保存 `report.md`、`status.tsv`、`verify.log`、`verify-repeat.log`、`image.log`、`pg-version.log` 与 `end`。
+
+<a id="final-lock-bb1a2da0"></a>
+
+## 2026-12-28 · 最终锁版、AGY 终审与双仓门禁
+
+**最终锁版：业务 `bb1a2da0d6f2f0019d92db10f83909f2a6b3a514` × 中台 `bd1ab027f7f1efc9a83bde8be86d2da4a755efef`。**
+
+AGY 沿用既有只读线程 `sunwentong-macbook/t1m` 完成最终增量复审，结论为 **交付代码与架构终审通过，未发现新增 P0/P1**。首轮 0 P0、4 P1、7 P2 中，P1-1 停机排空由中台 `c6df3d62` 关闭，P1-2 原版回放自动执行由业务 `d2deb08e` 与文档 `bb1a2da0` 关闭，P1-3 经正式权限测试确认为协作核账边界且非阻断，P1-4 反代模板与文档由中台 `15d4e689`、`bd1ab027` 及业务 `bb1a2da0` 关闭，P2-2 语音取消竞态由中台 `86976717` 关闭。其余 P2 可延后，不扩大为新阻断。完整整改、包摘要与源码行号证据见[AGY 最终架构审查与双仓锁版门禁](ARCH-REVIEW-AGY-FINAL-20261228.md)。
+
+业务 `bb1a2da0` 的最终门禁全部通过：文档与工单检查、10/10 跨仓契约、`pnpm check`、类型、业务构建、Vitest 49 文件 372 项加 pytest 82 项与 65 子测试、形式化、37/37 架构检查且新增债务 0、`pnpm verify quick` 运行号 `ecf2eac997a74ab49098cc4c8468dfe0`、PostgreSQL 16.9 容器权限、74 个行为编号 753/753、迁移默认核验 71 `matched`/3 `blocked`/4 `pending` 且原版回放 0 次、21 个正式 QA 文件退出 0。`pnpm migration:gate JM-005` 未获单项授权时按预期退出 1。资源审计确认 61 个隔离 PostgreSQL 实例成对停止，13 个 Compose 项目零残留。
+
+中台 `bd1ab027` 的 `platform:check` 与完整 `platform:verify` 全部通过。SDK 33、数据库 74、API 1,093、媒体 Worker 162，合计 1,362/1,362，运行演练 11/11，两包构建通过，数据库为 PostgreSQL 17.12。87 个随机临时容器全部回收，既存 4 个 `tc-platform-*` 容器前后一致，网络与卷零残留。
+
+工单现状保持 140 张执行票中 137 张 `done`、2 张 `in-progress`、1 张 `ready-for-human`，另有 8 张 `wontfix`。[MP-VAD](MP-VAD.md) 的可选分离短音效技术指标仍阻断，默认保持 `compatible`。[QA-PARITY](QA-PARITY.md) 随该技术阻断保持 `in-progress`。QA-FINAL 保持 `ready-for-human`，全部人工实机、真实外部环境、许可与签字事项统一保留在[人工验收清单](../human-acceptance.md)的 21 张主责票、48 项中。
+
+本轮未推送、未部署、未创建 PR，未执行真实外联、付费、生产迁移或原版回放。未运行会触发原版回放的完整 `pnpm verify`。历史分支、工作树与私有证据全部保留，未执行清理。最终门禁与本机审查记录位于业务 `.cache/final-gate-bb1a2da0-1228/`、中台 `.cache/final-gate-bd1ab027-1228/` 及业务 `.cache/final-arch-review-1228/`。
