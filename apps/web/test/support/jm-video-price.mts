@@ -59,7 +59,7 @@ export async function unpricedVideo(
   bill.confirmed = true
   await refreshCost(page)
   await expect(page.getByTestId('narration-task-available')).toContainText('96.750000 元')
-  bill.refund = true
+  bill.refund = '1.000000'
   await refreshCost(page)
   await expect(page.getByTestId('narration-task-available')).toContainText('97.750000 元')
   await expect(price).toContainText('冲正 1.000000 元')

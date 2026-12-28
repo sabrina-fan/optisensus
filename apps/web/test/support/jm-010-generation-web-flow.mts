@@ -122,7 +122,7 @@ function taskBase(services: NarrationWebServices): string {
   return `${workspaceBase(services)}/projects/${services.projectId}/jm/tasks`
 }
 
-function generationPath(services: NarrationWebServices, taskId: string, suffix = ''): string {
+export function generationPath(services: NarrationWebServices, taskId: string, suffix = ''): string {
   return `${taskBase(services)}/${taskId}/generation${suffix}`
 }
 
@@ -195,6 +195,7 @@ export async function getGenerationViaApi(
 }
 
 export type BudgetSummary = {
+  ledger_entries: { kind: string; reserved_delta: number; settled_delta: number; reversed_delta: number }[]
   actual_spent_total: number
   reserved_total: number
   account: { settled_amount: number; reserved_amount: number } | null

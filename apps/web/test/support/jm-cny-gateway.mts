@@ -5,8 +5,11 @@ import type { PlatformGateway } from '../../../api/test/support/platform-gateway
 
 const amount = (amount: string) => ({ currency: 'CNY', amount })
 const version = 'jm-web-v1'
+type Price = { source: 'admin' | 'provider' | 'unknown'; estimate: string | null; charge: string }
 export type Bill = {
-  refund?: boolean
+  refund?: string | null
+  prices?: Record<string, Price>
+  orderKey?: (subjectId: string) => string | undefined
   unknown?: boolean
   confirmed: boolean
   submitted: string[]
@@ -21,7 +24,12 @@ function record(raw: Buffer) {
 // 仅模拟中台报价与查账，模型、用量明细和业务账本仍走原测试服务。
 export async function withJmBill(upstream: PlatformGateway, bill: Bill): Promise<PlatformGateway> {
   const subjects = new Map<string, string>()
-  const quoted = new Set<string>()
+  const quoted = new Map<string, Price | undefined>()
+  const orders = new Map<string, Price | undefined>()
+  function readOrder(subject: string | undefined) {
+    const key = subject && bill.orderKey?.(subject)
+    return key ? orders.get(key) : undefined
+  }
   const server = createServer((req, res) => {
     void serve(req, res).catch(() => {
       res.writeHead(502)
@@ -32,7 +40,8 @@ export async function withJmBill(upstream: PlatformGateway, bill: Bill): Promise
     const path = req.url ?? '/'
     const cost = /^\/v1\/usage\/([^/]+)\/cost$/u.exec(path)
     if (cost) {
-      sendCost(res, bill, cost[1]!, subjects)
+      const subject = subjects.get(cost[1]!)
+      sendCost(res, bill, cost[1]!, subject, readOrder(subject))
       return
     }
     let body = await bodyOf(req)
@@ -40,20 +49,13 @@ export async function withJmBill(upstream: PlatformGateway, bill: Bill): Promise
       const data = record(body)
       const key = String(data.idempotencyKey)
       if (path === '/v1/models/cost/quote') {
-        quoted.add(key)
-        res.setHeader('content-type', 'application/json')
-        res.end(
-          JSON.stringify({
-            contractVersion: data.contractVersion,
-            traceId: asRecord(data.context)?.traceId,
-            quote: bill.unknown
-              ? { priceSource: 'unknown', priceVersion: version, estimatedCny: null }
-              : { estimatedCny: amount('5.000000'), priceVersion: version },
-          }),
-        )
+        replyQuote(bill, quoted, res, data, key)
         return
       }
-      if (data.expectedPriceVersion) body = checkedSubmission(bill, quoted, data, key)
+      if (data.expectedPriceVersion) {
+        body = checkedSubmission(bill, quoted, data, key)
+        if (!orders.has(key)) orders.set(key, quoted.get(key))
+      }
     }
     await forward(upstream.url, req, res, body, subjects)
   }
@@ -69,6 +71,25 @@ export async function withJmBill(upstream: PlatformGateway, bill: Bill): Promise
       await upstream.close()
     },
   }
+}
+
+function replyQuote(
+  bill: Bill,
+  quoted: Map<string, Price | undefined>,
+  res: ServerResponse,
+  data: Record<string, unknown>,
+  key: string,
+) {
+  const price = bill.prices?.[String(asRecord(asRecord(data.input)?.generation)?.resolution)]
+  quoted.set(key, price)
+  res.setHeader('content-type', 'application/json')
+  res.end(
+    JSON.stringify({
+      contractVersion: data.contractVersion,
+      traceId: asRecord(data.context)?.traceId,
+      quote: quoteOf(bill, price),
+    }),
+  )
 }
 
 async function forward(
@@ -99,19 +120,32 @@ async function forward(
   res.end(payload)
 }
 
-function sendCost(res: ServerResponse, bill: Bill, usageId: string, subjects: Map<string, string>) {
+function quoteOf(bill: Bill, price?: Price) {
+  const priceSource = price?.source ?? (bill.unknown ? 'unknown' : undefined)
+  const estimatedCny = priceSource === 'unknown' ? null : amount(price?.estimate ?? '5.000000')
+  return { priceSource, estimatedCny, priceVersion: version }
+}
+
+function sendCost(
+  res: ServerResponse,
+  bill: Bill,
+  usageId: string,
+  subjectId: string | undefined,
+  price?: Price,
+) {
+  const quote = quoteOf(bill, price)
+  const charge = amount(price?.charge ?? '3.250000')
   res.setHeader('content-type', 'application/json')
   res.end(
     JSON.stringify({
       usageId,
-      subjectId: subjects.get(usageId),
+      subjectId,
       subjectKind: 'model_invocation',
       state: bill.confirmed ? 'confirmed' : 'pending',
-      ...(bill.unknown && { priceSource: 'unknown' }),
-      estimatedCny: bill.unknown ? null : amount('5.000000'),
-      calculatedCny: bill.unknown ? null : amount('3.250000'),
-      ...(bill.refund && { refundedCny: amount('1.000000') }),
-      chargedCny: bill.confirmed ? amount('3.250000') : null,
+      ...quote,
+      calculatedCny: quote.estimatedCny ? charge : null,
+      ...(bill.refund && { refundedCny: amount(bill.refund) }),
+      chargedCny: bill.confirmed ? charge : null,
       priceVersion: bill.priceVersion,
     }),
   )
@@ -123,7 +157,12 @@ async function bodyOf(req: IncomingMessage) {
   return Buffer.concat(chunks)
 }
 
-function checkedSubmission(bill: Bill, quoted: Set<string>, data: Record<string, unknown>, key: string) {
+function checkedSubmission(
+  bill: Bill,
+  quoted: Map<string, Price | undefined>,
+  data: Record<string, unknown>,
+  key: string,
+) {
   if (data.expectedPriceVersion !== version || !quoted.has(key)) throw new Error('报价与提交不匹配')
   bill.submitted.push(key)
   delete data.expectedPriceVersion
