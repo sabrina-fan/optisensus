@@ -1,13 +1,9 @@
 'use client'
+import { displayAccount } from '../../../lib/usage-units.ts'
 import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
 
 import { fetchAdminUsageSummary } from '../../../lib/admin-console-client.ts'
-import type {
-  UsageAccount,
-  UsageLedgerEntry,
-  UsageReservation,
-  UsageSummary,
-} from '../../../lib/integration-types.ts'
+import type { UsageLedgerEntry, UsageReservation, UsageSummary } from '../../../lib/integration-types.ts'
 import amount from '../AmountTable.module.css'
 import styles from '../settings/models/ModelSettingsPanel.module.css'
 import { AdminSectionHeader } from './AdminShared.tsx'
@@ -15,7 +11,7 @@ import { useAdminData } from './use-admin-data.ts'
 
 import { BudgetUnitTotals } from '../BudgetUnitTotals.tsx'
 
-function UsageAccounts({ accounts }: { accounts: readonly UsageAccount[] }) {
+function UsageAccounts({ accounts }: { accounts: readonly ReturnType<typeof displayAccount>[] }) {
   if (accounts.length === 0) {
     return (
       <p className={styles.metaText} data-testid="admin-usage-account-empty">
@@ -27,8 +23,8 @@ function UsageAccounts({ accounts }: { accounts: readonly UsageAccount[] }) {
     <ul className={styles.list} data-testid="admin-usage-accounts">
       {accounts.map((account) => (
         <li key={account.id} data-testid="admin-usage-account-row" data-unit={account.unit}>
-          <strong>{usageUnit(account.unit)}</strong> 上限 {usageText(account.unit, account.limitAmount)} ·
-          预占 {usageText(account.unit, account.reservedAmount)} · 结算{' '}
+          <strong>{account.label}</strong> 上限 {usageText(account.unit, account.limitAmount)} · 预占{' '}
+          {usageText(account.unit, account.reservedAmount)} · 结算{' '}
           {usageText(account.unit, account.settledAmount)} · 冲正{' '}
           {usageText(account.unit, account.reversedAmount)} · 可用{' '}
           {usageText(account.unit, account.availableAmount)}
@@ -120,14 +116,15 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
 }
 
 function UsageBody({ summary }: { summary: UsageSummary }) {
+  const accounts = summary.accounts.map(displayAccount)
   return (
     <>
-      <BudgetUnitTotals showCny accounts={summary.accounts} testPrefix="admin-usage" />
+      <BudgetUnitTotals showCny accounts={accounts} testPrefix="admin-usage" />
       <p className={styles.metaText} data-testid="admin-usage-counts">
         预算账户 {summary.counts.accounts} · 预占 {summary.counts.reservations} · 账本{' '}
         {summary.counts.ledgerEntries}
       </p>
-      <UsageAccounts accounts={summary.accounts} />
+      <UsageAccounts accounts={accounts} />
       <UsageReservations reservations={summary.reservations} />
       <UsageLedger entries={summary.ledgerEntries} />
     </>

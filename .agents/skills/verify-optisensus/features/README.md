@@ -13,9 +13,13 @@
 | CY-007 取帧基线 | `pnpm exec vitest run tools/dev/frame-` 单仓合成验证，双仓执行 `node tools/dev/frame-baseline-verify.mts --provider-platform ../tc-agent-runtime/platform` | `.cache/frame-baseline/report.md` 与 `report.json`，仅离线核验 |
 | JM-005、JM-013 语速与语音复核 | 在口播任务中断后刷新、切换账号、重新登录，找回原单。分析明确失败后只补交分析 | `apps/web/test/qa-spjm-resume.spec.mts` 与 `apps/api/test/qa-spjm-recovery-http.test.mts` 核对按钮、版本、预留与单次结算。截图在 `.cache/qa51/` |
 | CY-011 图书工作室选题 | 选书、手动登记或导入、预览确认、重开并选稿 | Web `cy-011-book-reference-browser.test.mts`，API `qa-booktext-references.test.mts`，核对去重、跨书隔离、人工来源及最近十条 |
+| CY-011 同轮调研选稿 | 打开已有调研记录的书，在 AI 按书页扩写中选择本书轮次。响应丢失后刷新同一标签页，重试原请求。选稿重开核对引用 | Web `cy-011-research.spec.mts`，验证跨轮、跨书、撤权和重复请求。使用临时库预置的历史记录，不含采集 |
+| JM-006、JM-012 当前首段尾帧 | 在复核片段中换首段，选择「绑定当前首段并提取尾帧」，再检查第二段重做预览 | Web `qa-jm-tail-current.test.mts`，需已构建的本地中台和 `OPTISENSUS_RUNTIME_ROOT`。覆盖上传过期、同摘要换版、连点、切任务及撤权 |
+| MP-006-R 实时转写接口 | 以测试客户端直连本地中台，断开并续传重复片，查终稿、未确认区间与用量 | API `qa-realtime-pair.test.mts`，需已构建的本地中台和 `OPTISENSUS_RUNTIME_ROOT`。语音供应商用本机替身，未覆盖业务网页麦克风 |
 | CY-001-B 停顿剪辑 | 关闭再开启复用分析，点重新分析后取消、失败、确认 | Web `cy-001-b-editor-browser.test.mts`，核对旧勾选与导出 |
 | IC-001-B、IC-014 | 窄屏导入画布并重命名，场景编排生成预览和成片 | Web `qa-business-visual.spec.mts`、`ic-014-popost.spec.mts`、`popost-model.test.mts`，检查控件边界及按原单恢复 |
-| IC-010 画布助手 | 从「打开画布项目」进入画布，打开助手侧栏，检查授权范围、刷新与撤权。设置中的同名链接进入本机验收页，须分别取证 | 正式画布用 `ic-010-board-mcp.spec.mts`，验收页用 `ic-010-assistant.spec.mts`，另跑 `ic-010-parity.spec.mts` 与 API `canvas-assistant-policy.test.mts`。见[入口核验](../../../../.scratch/delivery/evidence/QA-UX.md) |
+| IC-010 画布助手 | 从「打开画布项目」进入画布，打开助手侧栏，检查授权范围、刷新与撤权。显式选择自动回退，核对费用提示和同条件续轮复用。检查设置没有验收页链接，再访问 `/ic-010/assistant-lab` 直链，核对保存与费用提示、返回所选工作空间 | 入口用 `ui-ic-navigation.spec.mts`，正式画布用 `ic-010-board-mcp.spec.mts`，验收页用 `ic-010-assistant.spec.mts`，另跑 `ic-010-parity.spec.mts` 与 API `canvas-assistant-policy.test.mts`。见[入口核验](../../../../.scratch/delivery/evidence/QA-UX.md) |
+| SH-005 工作流预算 | 本台管理员打开成员管理中的「工作流预算与定价」，为运行成员开通费用和时长账户，逐任务发布定价。成员回到原工作流，仅恢复未完成步骤 | Web `sh-workflow-budget.spec.mts`，API `tasks-usage-ledger-http.test.mts`，检查降权、迟到响应和并发开户不覆盖已有额度 |
 | SH-ROLES 四角色 | 从平台权限管理预览迁移并确认，在工作台成员管理核对权限。用同一账号跨台创作、配置、只读查单，降级后重试 | Web `sh-roles.spec.mts`、`sh-roles-mapping.spec.mts`，API `sh-roles-http.test.mts`、`sh-roles-config-http.test.mts`，数据库 `sh-roles.test.mts`，核对[迁移与账本](../../../../.scratch/delivery/evidence/SH-ROLES.md) |
 | CY-012、CY-015 图书计费 | 批量自由创作核价后确认，换价或撤权拒绝新单，待核保留预留，重放确认不重扣 | API `book-creation-billing-http.test.mts`，分别验证旧协议、待核和已确认实扣 |
 | IC-013 Hypit | 从项目进入工作台，采样、编排、预览、导出及重开 | Web `ic-013-hypit.spec.mts`，API `hypit-production.test.mts`，核对 [IC-013 证据](../../../../.scratch/delivery/evidence/IC-013.md) |
@@ -23,7 +27,7 @@
 | JM-010、JM-013 片段复核 | 查看指定片段，换片、复核、确认、重开 | Web `jm-010-generation.spec.mts`、`jm-013-segment-review.spec.mts`，API `jm-segment-review-http.test.mts` |
 | IC-001、002、005、010 | 新建空白画布 → 双击编辑 → 连线撤销 → 导演台加载时键盘循环 → 仅授权选中节点并撤销 | Web `ui-004-create.spec.mts`、`ui-004-close.spec.mts`、`ui-004-director.spec.mts`、`ic-010-board-mcp.spec.mts` |
 | IC-011 个人素材 | 插入素材并重开，换条目或写入人重放须拒绝，丢租后检查画布和补偿 | API `personal-assets-http.test.mts` |
-| CY-016 成片交付 | 工程导出选择 720p 或 1080p，分别下载成片、字幕、ZIP 与工程 JSON，从历史继续编辑。图书另走出片历史 | Web `ui-005-editor-export.spec.mts`、`cy-016-film-download.spec.mts` |
+| CY-016 成片交付 | 回看旧修订，选择「基于此版编辑」。核对放弃和另存后原草稿均可取回、并发冲突保留输入、只读不可写。选择 720p 或 1080p，分别下载成片、字幕、ZIP 与工程 JSON。图书另走出片历史 | Web `editor-copy.spec.mts`、`ui-005-editor-export.spec.mts`、`cy-016-film-download.spec.mts` |
 | MP-CNY 与 MP-COST | 三台账户核对预留、释放和旧币种，换价后拒绝新单，按原单查看计算值与确认实扣 | API `qa-cny-runtime.test.mts`、`qa-model-cost-runtime.test.mts`，Web `mp-cny-display.spec.mts`，须指定已构建的本地中台 |
 | JM-009 预计与实扣 | 同版待核显示原报价，保持禁交。查原单后核对预算与积分分别记账 | Web `ui-006-jm.spec.mts`、`jm-009-credit-budget.spec.mts`，API `qa-jmbill-receipt.test.mts` |
 | JM-CNY 即梦预算 | 以元设限，预留后重开，从原单查到实扣。另查网页积分 | Web `jm-cny.spec.mts`，API `jm-009-budget-http.test.mts`、`qa-jm-cny-runtime.test.mts`，核对[双仓账本和实图](../../../../.scratch/delivery/evidence/JM-CNY.md) |

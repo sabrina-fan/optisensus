@@ -229,7 +229,18 @@ function basicScope(mode: unknown): TurnScope | undefined {
   }
 }
 
+// 自动切换可能产生第二笔调用。写入轮须显式提交本轮选区，允许空选区。
+function validAutoScope(record: RecordValue, value: RunAssistantPayload) {
+  return (
+    Boolean(value.idempotencyKey) &&
+    (record.turnScope === undefined ||
+      record.selectedNodeIds !== undefined ||
+      parseTurnScope(record.turnScope)?.mode === 'read')
+  )
+}
+
 function applyTurnScope(record: RecordValue, value: RunAssistantPayload) {
+  if (value.toolMode === 'auto' && !validAutoScope(record, value)) return false
   if (Object.hasOwn(record, 'turnScope')) {
     const scope = parseTurnScope(record.turnScope)
     if (

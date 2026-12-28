@@ -3,6 +3,7 @@
 import type { StudioBookDetail, StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import { editingActionsFor, productionActionsFor } from './book-studio-actions.ts'
 import { canPublishDraft, chosenLayoutOf, isLayoutStale } from './book-studio-format.ts'
+import { StudioCitations } from './StudioCitations.tsx'
 import { StudioReferences, type ReferenceScope } from './StudioReferences.tsx'
 import { AudioPanel } from './StudioAudioPanel.tsx'
 import { LayoutPanel } from './StudioLayoutPanel.tsx'
@@ -186,6 +187,7 @@ function DraftEditor(props: DraftEditorProps) {
       data-revision={draft.revision}
       data-stage={draft.stage}
     >
+      <StudioCitations book={book} source={draft} />
       <div className={styles.draftGrid}>
         <DraftScriptColumn
           draft={draft}

@@ -179,3 +179,93 @@ IC-011 另在临时库以正式 API 和 Worker 复测。换素材 ID 或写入�
 两仓业务 `73df22a6` 与中台 `e818e38d` 采用正式 API、Worker 和临时数据，供应商与对象存储按本机合成环境验证。执行 `pnpm test:integration run --target local-synthetic`，显式指定两个工作树、独立运行编号、工作目录与证据目录。前一轮业务 `567243a7` 的 cny-1228-a06 为 55.115 秒。本轮 [cny-1228-a07 脱敏清单](qa-final-1228/integration-a07.json)为 52.789 秒，双批相互隔离，8 项误指全部按预期拒绝。两批服务无强制终止，二次清理均确认已清空，执行、存储行、文件、Redis 键和平台记录残留均为零。
 
 验收参照 `598d2f2a:docs/prototypes/redesign`，目录对象为 `8d1578d4b2e1a62790550f98c9d9962d9053f64f`。工作树含后续原型脚本和测试改动，复核确认稿须按提交号读取。以上为整合阶段的本机复验。完整四角色 QA-UX、同版真实外部验收、逐项差异批准及锁版终审仍待完成。
+
+### 业务 e62e258c 与中台 2a2aa682 复验（2026-12-28 UTC）
+
+- [cny-1228-a08 脱敏清单](qa-final-1228/integration-a08.json)记录两仓完整提交与原报告摘要。合成联调 43.607 秒，八个误指按预期拒绝，双批隔离，十个服务正常停止，二次清理确认已清空，对照数据保留。十份契约逐字节一致。API 的 `test:qa` 通过 56 项，真实 COS 和百炼两项跳过。中台全套及[取消时序与存储保留问题](QA-RUNTIME.md#16-媒体取消与缓存2026-12-28-utc)单列。
+- 业务先执行 `pnpm run doctor`，再执行 `pnpm test`、`pnpm formal`、`pnpm test:containers`、`pnpm architecture --fitness`，全部通过。Vitest 主套件 356 项，数据库越权 30 次均拒绝，架构测试 37 项，可维护性新增债务为零。重复片段 2252 对，本次未取得可比新增重复率。
+- 受影响检查首败为 IC-010 测试夹具多余导出。删除未使用的转导出，保留行为断言。双仓 IC-010 回归 4/4，失败记录 `a0576551da57495285ca9e615bf0b0ef` 复跑通过，复跑号 `31fdb20dc1944ded869cc1ffcee97228`。独立 `pnpm affected` 全量通过，记录 `44eff0b5f96945b8be3336739140fd00`。
+- [逐号严格门禁](qa-final-1228/strict-1ca0b78e.json)在业务 `1ca0b78e` 逐一执行 `pnpm migration:gate 编号`，纳入的 74 项通过，登记样例 653 条，其中原版回放 16 条。暂缓的 CY-017～020 不计入。随后在 `e62e258c` [复测六项](qa-final-1228/strict-e62e258c.json)，IC-010、CY-011、JM-004、JM-010、PL-001 和 PL-005 通过。两个批次的编号统计不可相加，仍需锁版复测。
+
+### 三台资料与权限（2026-12-28 UTC）
+
+业务 `e62e258c`。合成包在隔离测试空间内执行预检、发布、检索、应用、重开与撤回。普通成员只在授权工作台可读，个人副本隔离，目录分页不显示正文。启动失败后回收本批资源。以下仅覆盖合成资料，未发布原包、未解锁许可暂缓项。
+
+- API 使用 Node 单工执行 ic-data-access、cy-data、bundle-http、cy-bundle-freeze，12/12 通过。Python 的 tools/bundle_scan 和 tools/bundle_release 为 57 项及 65 个子例通过。
+- apps/web 目录使用 Playwright 单工，禁止更新基线。ic-data、ic-data-catalog、cy-data、jm-data 共 7/7。bundle-admin、bundle-publish、ui-bundle-role 共 19/19，含管理页模拟错误、真实业务 HTTP、子进程隔离及启动失败回收，未将所有用例计作双仓实联。
+- 实测截图见[画布资料目录](qa-final-1228/ic-catalog.png)、[工程卡片快照](qa-final-1228/cy-hub.png)与[即梦服装副本](qa-final-1228/jm-wardrobe.png)。
+
+### 双仓主树复验（2026-12-28 UTC）
+
+业务 `b124abae`，中台 `2a2aa682`。本次复核使用临时库、合成账号和本机模拟供应商。真实服务、未获批的素材、权限改造后的独立体验复审及 AGY 终审仍待完成。
+
+- 主树执行 `pnpm test:integration run --target local-synthetic`，指定两仓根目录及独立工作、证据目录。[cny-1228-a09 脱敏记录](qa-final-1228/integration-a09.json)含提交、原报告摘要与回收数量。41.571 秒，双批重复准备计数不变，同应用同键复用，跨应用独立，两向越权读取均为 403。8 个误指按预期拒绝，浏览器无外部请求被拦截。10 个服务正常停止，两批二次清理均已空，控制样本保留。
+- `pnpm contract:compare` 十份一致。独立树首次按默认相邻路径找不到中台，指定同版 platform 目录后通过，双仓主树按默认目录复跑通过。中台检查可从业务仓运行 `pnpm --dir ../tc-agent-runtime platform:check`、SDK 27/27、API 的 usage、models-s、execution-media.e2e 三组 41/41，API 与媒体 Worker 均构建通过。
+- 业务 `pnpm check`、类型检查、`pnpm test`、`pnpm formal`、`pnpm architecture --fitness` 均通过。架构 37 项，新增债务 0，重复片段 2254 对，新增重复率不可比。主树 `pnpm verify full` 记录 `7f986cb6004149cd8507a6a11d0bf1c0`，74/78 匹配，CY-017～020 待定，16 条原版样例回放。另附早一版 `e62e258c` 的[逐号严格验收](qa-final-1228/strict-all-e62e258c.json)，74 项共 653 条样例。此项须在最终锁版后重跑。
+- Playwright 单工复测 4/4。普通成员直达资料发布页返回工作空间，不请求管理批次。同账号跨三台授权及会话降级通过。工作流在缺预算账户、无定价、余额不足时均未派单，管理员经 API 配置后，同一运行完成预览、审批与样片，见[缺账户](qa-final-1228/workflow-missing.png)与[恢复后](qa-final-1228/workflow-completed.png)。另验[画布助手自动回退](QA-AI.md#ic-010-显式自动回退)。工作流使用合成媒体回执，未验证管理网页开户。
+- 主树设置 `OPTISENSUS_RUNTIME_ROOT` 为中台主树绝对路径，执行 `pnpm --filter @optisensus/api test:qa`，73 项通过，0 项失败。真实 COS 和百炼文本调用两项跳过。取消后可补登记的正式结果仍按 MP-002 保留，见[授权复用反例](QA-RUNTIME.md#20-取消与补登记共用写入授权2026-12-28-utc)。
+
+### 9d424897 回归与真实环境复查（2026-12-28 UTC）
+
+业务 `9d424897` 和本机中台 `2a2aa682` 的十份契约一致。已部署中台为 `14e58961`，缺少本地后续加入的 MP-CNY 和 MP-COST 契约。以下分别列出本机复测、经已部署服务的真实调用与历史回读。保留未决项，未签收整票。
+
+#### 本地合成验收
+
+- CY-011 首次缺少选题范围，刷新后重试还会换请求号。现可选择[本书已存轮次](qa-final-1228/cy-ideas-scope.png)，同标签页内刷新后重试原请求，选稿重开仍显示[本轮引用](qa-final-1228/cy-ideas-draft.png)。正式页面验证跨轮隔离、跨书 422 和只读 403。使用临时库的合成历史记录，不含第三方采集。
+- JM-006、JM-012 首次缺少当前首段入口，版本参数返回 400。现可从复核片段绑定当前首段并取尾帧，见[浅色](qa-final-1228/jm-bind-light.png)与[深色](qa-final-1228/jm-bind-dark.png)。上传会话过期仍可操作。相同摘要换版后拒绝旧版本，连点复用，切换任务后不跟随迟到响应，第二段重做预览恢复且无新增模型调用。
+- MP-006-R 由业务测试客户端直连本机中台 HTTP 和 WebSocket，语音上游为本机替身。初次漏签 platform.probe 导致 401，补齐后验证跨主体 403、断线重连、重复片去重、取消和撤权。终稿缺起点时保留 0–200 ms 未确认区间。业务客户端读回唯一回执，46 tokens，费用未知。业务网页未接入实时麦克风。
+- 三台普通成员分别登录、重登和下载，3/3 通过。核对 10 次权限，20 次跨台读项目均为 403。IC 画布 ZIP 的内嵌图与下载逐字节一致，回导成功。CY 图书成片 252 帧、JM 口播 96 帧完整解码。三个成功场景均已回收临时库。此处使用平台替身，覆盖当前逐台授权版本，后续删除旧角色的改动需重新验证。
+- `30d2ddec` 的 IC-DATA / CY-DATA 合成包验证通过，Python 32 项、API 12 项、浏览器 7 项。四角色 HTTP 探针 129 个检查点通过，撤权后旧直链及 Range 均 403，撤回后旧资源 404，本人副本可读。未发布原包，人体模型与 11 项声音仍待许可核对。
+
+#### 验证命令和范围
+
+设置 `OPTISENSUS_RUNTIME_ROOT` 指向已构建的本机中台，使用临时 PostgreSQL 与 Redis。在业务仓根先运行 `pnpm build:business`。首次登记检查缺实时转写与首段取帧两个文件，补入 API 和 Web 的 test:qa 后通过。
+
+```sh
+pnpm test:registry
+node --test --test-concurrency=1 --test-timeout=160000 apps/api/test/qa-ai-wire-realtime.test.mts apps/api/test/qa-realtime-pair.test.mts apps/web/test/qa-jm-tail-current.test.mts
+pnpm --dir apps/web exec playwright test -c playwright.config.mts test/cy-011-research.spec.mts --workers=1 --global-timeout=200000 --update-snapshots=none --trace=off --output=../../.cache/cy-pair-run
+node --test --test-concurrency=1 --test-timeout=160000 apps/api/test/{qa-booktext-references,qa-booktext-ideas,book-studio-reference-http,book-studio-domain,qa-frame-pair,qa-jm-frame-bind}.test.mts apps/web/test/jm-011-remake-model.test.mts
+```
+
+上述三组依次为 9/9、1/1、34/34。检查、类型、架构、形式化和 `pnpm test` 通过，架构新增债务 0。`pnpm verify full` 运行号 `7d70030b541549d4bc01f0a82bb0e2ce`，`pnpm affected` 触发全量 `0aff3459fbe2487282a9397d0c33dbee`，均通过。分别运行 `pnpm migration:gate` 检查 CY-011、JM-006、JM-012 和 MP-006 通过。总表 74/78，CY-017～020 暂缓。16 条原版回放为总数，未把四次运行累加。锁版后仍需全编号复核。
+
+#### 真实调用与历史复查
+
+见[脱敏回执和下载核对](qa-final-1228/cloud-9d424897.json)。本轮业务 `30d2ddec` 的本机中台直连百炼测试在发往供应商前返回 OUTBOUND_URL_BLOCKED。保留拒绝记录，未调整网络策略。业务正式 HTTP 另接已部署中台，先查档案，未声明 max_tokens，选用已发布的无参数 qwen-plus v1。独立合成账号仅提交一次，HTTP 202，返回 OK。原键和原单两次回读一致，非成员 403。唯一成功回执输入 12、输出 1。临时预算保留 128 tokens 待核，结算 0。实扣金额未知。
+
+在 `9d424897` 通过已登记主体复查历史 Chat、OCR、文件转写、语音合成和实时转写，五笔均通过当前业务用量解析器和原单身份校验。另对四笔历史合成媒体单按原编号和命名空间只读核对归属，再用原主体访问部署端。初次查单使用 model.read 返回 403，按客户端契约改为 model.execute 查原单、model.read 查用量，两组各 4/4。九笔各有一条成功回执，供应商费用均未知，未重发。
+
+- 原主体重新获取短时预览授权，两条分离音轨、HappyWan 参考视频和深度视频均可下载，字节数和 SHA-256 与历史记录一致。首次探针误将签发路径当作下载路径，修为正式授权路径并保留同源限制。HappyWan 为 49 帧、2.041667 秒，回执 2 秒，有水印。另查 Seedance 旧拒绝单，调用内无用量数据，统一用量仍有一条失败回执，实扣未知。未重试该单。
+- 深度视频走不可寻址管道遇到 partial file。相同摘要的文件按可寻址方式完整解码 HEVC 10-bit 90 帧。业务 `30d2ddec` 回放跟踪 89/89 帧对，46 个关键帧，零回退。[实物核对](qa-final-1228/depth-export.png)从上到下为原片、深度和导出。固定版保留关键帧但使用计数为零，跟随版仅计实际使用的两镜。未核供应商保留及删除条件。
+- MP-VAD 另取既有同源 6 秒粉噪合成样片，在 `30d2ddec` 本地复验。分离双轨零样本延迟，兼容混音相对干声能量停顿少恢复 279 ms。两句原声同相分量在分离混音中分别再降低 26.56 和 26.40 dB，重叠背景相对自身停顿基准仍损失约 3.15 dB。未改默认混音，未验多人叠声和完整听感。
+- 本机模拟 COS 11/11。真实 COS 的桶地域查询为 200，版本、CORS、ACL 和两个浏览器来源的预检均为 403。正式测试在存储启动时返回 storage_config_invalid，未进入三台上传。本轮新增、删除的真实 COS 对象均为 0，旧保留对象未动。已部署中台的文件下载不会证明真实 COS 直传通过。
+
+#### 主树和交付复验
+
+- 业务主树快进至 `9d424897` 后重建并运行 `pnpm --filter @optisensus/api test:qa`。81 项中通过 79 项，失败 0 项。默认跳过真实 COS 和百炼 2 项，两项实测的实际入口和失败原因分别见上节。本机中台同一提交 `2a2aa682` 的 `pnpm --dir ../tc-agent-runtime platform:verify` 通过，SDK 27、数据库 74、API 1056、媒体 Worker 162、独立运行检查 11。
+- CY-016 从正式编辑器回访修订 0，导出横竖 720p 和 1080p。四片均为 30 fps、60 帧、音画各 2 秒，字幕及工程包核对通过。发现单独的编辑缺口。确认稿 `598d2f2a` 的 `cy.js` 第 606–629 行要求「基于此版编辑」复制所选版。此时选择 0 后另存 2 仍继承 1 的替换和字幕。保留该版本首败，下载旧版不能作为编辑副本通过的证据。
+
+### CY-016 旧修订另存与整合复验
+
+上节首败由 `d7c4e47b` 修复。按确认稿 `598d2f2a` 的 `cy.js` 第 606–629 行，回看修订 0 时可显式选择「基于此版编辑」。在修订 1 有未保存输入时，放弃副本或另存 2 均可返回原草稿。回读三份工程 JSON，2 只有副本字幕，未带入 1 的替换和第二条字幕。双窗口冲突 409 保留输入，只读账号无写入口，直写 403。草稿只在当前页面保留，刷新会重置。实测 [390 像素回看](qa-final-1228/cy-revision-review.png) 和 [编辑副本](qa-final-1228/cy-revision-copy.png)。
+
+整合 `216fbee6`，本机正式 Web、API、临时 PostgreSQL、合成媒体和模拟平台。执行 `pnpm build:business` 后，`pnpm --dir apps/web exec playwright test -c playwright.config.mts test/editor-copy.spec.mts test/ui-005-editor-export.spec.mts --workers=1 --global-timeout=230000 --update-snapshots=none --trace=off --output=../../.cache/cy-copy` 通过 6/6。两份竖屏成片完整解码，720×1280 和 1080×1920 均为 H.264 60 帧、2 秒，AAC 48 kHz 双声道、2 秒。类型、检查、架构 37 项、单测 356 项及 `pnpm migration:gate CY-016` 均通过。补验收地图后 `4cf4c9d1` 全量验证 `02fd356216774cca9863adfcaee21845`、受影响范围全量验证 `b9c2113cdb3749e28198590cbe158d8c` 通过。74/78，CY-017～020 暂缓。
+
+另核对业务 `d7a37e0a` 与中台 `2a2aa682`，`pnpm test:containers` 与 `pnpm test:integration run --target local-synthetic` 通过。批次 `cny-1228-a10` 的两组测试空间、库、队列和对象隔离，8 个误指场景全部拒绝。再次清理均报告已清理，执行、记录、存储行、文件、Redis 键均无残留，对照数据完整。此项只覆盖本机合成环境。
+
+## 19df4ec6 工作流开户、分单位合计与回归
+
+版本　业务 `19df4ec6` 已快进到本地 `feature/sunwentong`，中台 `2a2aa682`。本机合成环境，未推送或更新部署。
+
+- 工作台管理员从[成员管理](qa-final-1228/workflow-budget-ic.png)为本台运行成员开户并逐任务定价，运行人回原工作流恢复。旧 PUT 并发写两次均返回 200，首次增加 `createOnly` 时两次 400。`2b46675e` 与 `f6965b89` 让新开户只接受一次，冲突返回 409 且原额不变。旧调额入口仍有效。IC、CY、JM 正式页面与授权、迟到隔离在 `100f948c` 复验 6/6。
+- `b2202109`、`4abc7e3c` 修复混合单位和超安全整数导致的拒读。JM 两账户合计 9007199254.740992 元，原先 422，复测 200。旧 totals 保留安全字段，超界字段为 null。新版按账户单位与币种展示，未知币种不推断。整合后 JM-003 在 `b1113db5090e4880ad6043f2ce9ebf80` 揭示旧单一单位响应新增字段。`19df4ec6` 保留单组安全合计原结构，仅混合或超界时提供精确分组。旧客户端若只接受数字，超界时需升级。
+- JM-007 和 IC-010 已保留[首败及复验](QA-PARITY.md#首败复验)。中台本机与独立 Linux 测试详见 [QA-RUNTIME 第 23 节](QA-RUNTIME.md#23-同机隔离联验与逐引擎复验)。
+
+复跑　`pnpm build:business`，业务仓设置本地中台根路径后执行 `pnpm --filter @optisensus/api test:qa`。定向 `node --test --test-concurrency=2 --test-timeout=180000 apps/api/test/{jm-009-budget-http,tasks-usage-ledger-http}.test.mts`。工作流页面使用 `pnpm --dir apps/web exec playwright test -c playwright.config.mts test/sh-workflow-budget.spec.mts --workers=1 --global-timeout=191000 --update-snapshots=none --trace=off --output=../../.cache/sun-budget`。
+
+结果　合并后主树构建通过。预算接口 16/16，双仓 QA 81 通过、0 失败，真实 COS 与模型两项默认跳过，未重投。全量 `pnpm verify full` 通过，记录 `0a5f4af6efbb40598e895f890e0c9699`。单测 356/356，架构新增债务 0。受影响范围 `pnpm affected` 选择全量，记录 `d148ada3094347b19a16a16da262fb19`。迁移全量回放原版 16 条，新版匹配 74/78，CY-017～020 暂缓。另在主树按编号分别执行 `pnpm migration:gate`，[六项严格检查](qa-final-1228/strict-19df4ec6.json)均通过，共 40 条登记样例，这六项自身的原版回放数均为 0。未据此签收原版逐项等价、QA-UX 或全系统交付。
+
+## 2026-12-28 分项复核
+
+[样例和界面](QA-PARITY.md#图书选题与授权展示复验)与[独立中台联调](QA-SHARED.md#独立中台联调)分开记账。`ea8bd5c1` 修复模型明确拒绝后预留未释放，五类合成拒绝占用从 700 回到 700，无新增受理。断流和未知结果仍待核。全量复跑发现 JM-010 迁移入口无法载入 HTTP 参数属性，`e68a6710` 分离错误类型后该编号门禁与 26 项单测通过。未代签锁版、真实对账或终审。

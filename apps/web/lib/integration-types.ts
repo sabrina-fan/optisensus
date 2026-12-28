@@ -1,8 +1,6 @@
 import type { UsageAmount } from './usage-amount.ts'
 import type { UsageTotals } from './usage-units.ts'
 
-export type { UsageTotals } from './usage-units.ts'
-
 export type IntegrationScope = {
   workspaceId: string
   workbench: string
@@ -64,7 +62,12 @@ export type TaskSummary = {
   writeMaxBytes: number
 }
 
-export type UsageAccount = UsageTotals<UsageAmount> & { id: string; unit: string; legacyAmounts?: true }
+export type UsageAccount = UsageTotals<UsageAmount> & {
+  id: string
+  unit: string
+  feeCurrency?: 'CNY'
+  legacyAmounts?: true
+}
 
 export type UsageReservation = {
   id: string
@@ -91,7 +94,7 @@ export type UsageLedgerEntry = {
 }
 
 export type UsageSummary = {
-  totals: UsageTotals
+  totals: UsageTotals<number | null>
   counts: { accounts: number; reservations: number; ledgerEntries: number }
   accounts: UsageAccount[]
   reservations: UsageReservation[]

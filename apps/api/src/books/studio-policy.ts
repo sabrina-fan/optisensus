@@ -73,13 +73,27 @@ function ideaSelection(record: RecordValue): Pick<StudioIdeasBody, 'mode' | 'res
   return { mode, researchRun }
 }
 
+function ideaProfile(record: RecordValue): ReturnType<typeof optionalKey> {
+  if (!Object.hasOwn(record, 'profileFallback')) return optionalKey(record, 'profileKey')
+  // 网页的旧默认值不代表单次指定，按省略档案处理，由业务层读取本台最新选择。
+  if (record.mode !== 'ai' || record.profileFallback !== true || record.profileKey !== 'book-ideas-default')
+    return { ok: false }
+  return { ok: true }
+}
+
 export function parseStudioIdeasBody(body: unknown): StudioParseResult<StudioIdeasBody> {
-  const parsed = allowedRecord(body, ['mode', 'profileKey', 'idempotencyKey', 'researchRun'])
+  const parsed = allowedRecord(body, [
+    'mode',
+    'profileKey',
+    'profileFallback',
+    'idempotencyKey',
+    'researchRun',
+  ])
   if (!parsed.ok) return parsed
   const record = parsed.value
   const selection = ideaSelection(record)
   if (!selection) return { ok: false, tampered: false }
-  const profileKey = optionalKey(record, 'profileKey')
+  const profileKey = ideaProfile(record)
   if (!profileKey.ok) return { ok: false, tampered: false }
   const idempotencyKey = optionalKey(record, 'idempotencyKey')
   if (!idempotencyKey.ok) return { ok: false, tampered: false }

@@ -1,17 +1,13 @@
+import { displayAccount } from '../../../lib/usage-units.ts'
 import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
-import type {
-  UsageAccount,
-  UsageLedgerEntry,
-  UsageReservation,
-  UsageSummary,
-} from '../../../lib/integration-types.ts'
+import type { UsageLedgerEntry, UsageReservation, UsageSummary } from '../../../lib/integration-types.ts'
 
 import { BudgetUnitTotals } from '../BudgetUnitTotals.tsx'
 
-function AccountRow({ account }: { account: UsageAccount }) {
+function AccountRow({ account }: { account: ReturnType<typeof displayAccount> }) {
   return (
     <li data-testid={`integration-account-${account.unit}`} data-unit={account.unit}>
-      <strong>{usageUnit(account.unit)}</strong>
+      <strong>{account.label}</strong>
       <span>limit={usageText(account.unit, account.limitAmount)}</span>
       <span>reserved={usageText(account.unit, account.reservedAmount)}</span>
       <span>settled={usageText(account.unit, account.settledAmount)}</span>
@@ -77,6 +73,7 @@ function LedgerTable({ entries }: { entries: readonly UsageLedgerEntry[] }) {
 }
 
 export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined }) {
+  const accounts = usage?.accounts.map(displayAccount) ?? []
   return (
     <section className="integration-section" data-testid="integration-ledger">
       <div className="section-head">
@@ -94,12 +91,12 @@ export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined })
         </p>
       ) : (
         <>
-          <BudgetUnitTotals showCny accounts={usage.accounts} testPrefix="integration-total" />
+          <BudgetUnitTotals showCny accounts={accounts} testPrefix="integration-total" />
           <div className="integration-two-col">
             <div>
               <h3>预算账户</h3>
               <ul className="integration-list" data-testid="integration-accounts">
-                {usage.accounts.map((account) => (
+                {accounts.map((account) => (
                   <AccountRow key={account.id} account={account} />
                 ))}
               </ul>

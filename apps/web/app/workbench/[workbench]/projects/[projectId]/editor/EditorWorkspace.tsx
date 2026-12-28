@@ -59,7 +59,7 @@ function WorkspaceMessages({
             className="os-button os-button--primary"
             disabled={state.busy}
             data-testid="editor-reload"
-            onClick={state.reload}
+            onClick={() => void state.reload()}
           >
             重新加载最新修订
           </button>
@@ -119,7 +119,12 @@ function EditorReadyContent({
     <>
       <div className={room.desk}>
         <EditorPreviewPanel
-          tools={timelineTools(state, assetOptions, canWrite, viewed.revision === latest.revision)}
+          tools={timelineTools(
+            state,
+            assetOptions,
+            canWrite,
+            viewed.revision === (state.copyRevision ?? latest.revision),
+          )}
           assetsBase={assetsBase}
           detail={viewed}
           latestRevision={state.editor?.currentRevision ?? null}
@@ -233,17 +238,18 @@ function EditorDeliveryPanels({
   )
 }
 
-export function EditorWorkspace({
-  workspaceId,
-  projectId,
-  projectName,
-  canWrite,
-}: {
+type WorkspaceProps = {
   workspaceId: string
   projectId: string
   projectName: string
   canWrite: boolean
-}) {
+}
+
+export function EditorWorkspace(props: WorkspaceProps) {
+  return <ProjectEditor key={editorBasePath(props.workspaceId, props.projectId)} {...props} />
+}
+
+function ProjectEditor({ workspaceId, projectId, projectName, canWrite }: WorkspaceProps) {
   const base = editorBasePath(workspaceId, projectId)
   const assetsBase = previewBasePath(workspaceId, 'cy', projectId)
   const state = useEditorWorkspace(base, assetsBase)

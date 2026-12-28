@@ -1,4 +1,5 @@
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common'
+import { AccessDatabaseService } from './access-database.service.js'
 import { accessFail } from './access-policy.js'
 import { IdentityService } from './identity.service.js'
 import { connectTaskDatabase, type TaskStore } from './task-store.js'
@@ -7,7 +8,10 @@ import { connectTaskDatabase, type TaskStore } from './task-store.js'
 export class TaskDatabaseService implements OnModuleDestroy {
   private storePromise: Promise<TaskStore> | undefined
 
-  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
+  constructor(
+    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(AccessDatabaseService) private readonly access: AccessDatabaseService,
+  ) {}
 
   async store(): Promise<TaskStore> {
     const { assetsUrl } = this.identity.accessDatabaseUrls()
@@ -15,10 +19,12 @@ export class TaskDatabaseService implements OnModuleDestroy {
       accessFail('TASKS_NOT_CONFIGURED', '任务服务未配置数据库连接', 503, 'tasks_not_configured')
     }
     if (!this.storePromise) {
-      this.storePromise = connectTaskDatabase(assetsUrl).catch((error: unknown) => {
-        this.storePromise = undefined
-        throw error
-      })
+      this.storePromise = connectTaskDatabase(assetsUrl, () => this.access.store()).catch(
+        (error: unknown) => {
+          this.storePromise = undefined
+          throw error
+        },
+      )
     }
     return this.storePromise
   }

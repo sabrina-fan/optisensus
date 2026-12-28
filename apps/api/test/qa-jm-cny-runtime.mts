@@ -20,9 +20,8 @@ import { startManagedService } from '../../../tools/dev/integration/process-runn
 import { secretValuesOf } from '../../../tools/dev/integration/safety.mts'
 import { profileKey, modelId, credentialAlias, cny } from './qa-model-cost-runtime.mts'
 
-async function provider(setup: QaLoadSetup) {
+export async function provider(setup: Pick<QaLoadSetup, 'defer'>, video = clip(false)) {
   const secret = randomBytes(24).toString('hex')
-  const video = clip(false)
   const orders: unknown[] = []
   const server = createServer((req, res) => {
     if (
@@ -161,7 +160,7 @@ async function identity(s: QaLoadSetup) {
   return { ctx, group, project, simulator: s.simulator }
 }
 
-function adminOf(s: QaLoadSetup, group: SyntheticGroup, key: string) {
+export function adminOf(s: Pick<QaLoadSetup, 'context' | 'urls'>, group: SyntheticGroup, key: string) {
   return async (path: string, body: unknown, status = 200) => {
     const { manifest, runtimeSecrets } = s.context
     const { token } = signActorToken({
@@ -197,7 +196,31 @@ function adminOf(s: QaLoadSetup, group: SyntheticGroup, key: string) {
   }
 }
 
-async function price(post: ReturnType<typeof adminOf>, endpoint: string, secret: string) {
+function videoTariff() {
+  // 65 元/百万 token，按秒整数估算。15385 × 5 秒 = 76925 token。
+  return {
+    profileKey,
+    modelId,
+    priceVersion: 'jm-v1',
+    effectiveAt: '2020-01-01T00:00:00.000Z',
+    resolution: '720p',
+    inputType: 'video',
+    unit: 'total_tokens',
+    unitPriceCny: cny('65'),
+    perUnits: 1000000,
+    estimateUnits: 15385,
+    minimumUnits: 0,
+    estimateBasis: 'second',
+    limitCny: cny('100'),
+  }
+}
+
+export async function price(
+  post: ReturnType<typeof adminOf>,
+  endpoint: string,
+  secret: string,
+  include480 = false,
+) {
   await post('credentials', { alias: credentialAlias, provider: 'seedance', mode: 'encrypted', secret }, 201)
   const purpose = 'video.generate'
   await post(
@@ -231,23 +254,9 @@ async function price(post: ReturnType<typeof adminOf>, endpoint: string, secret:
   )
   await post('profiles/' + profileKey + '/publish', {}, 201)
   await post('profiles/' + profileKey + '/authorization', { state: 'active' })
-  // 65 元/百万 token，按秒整数估算。15385 × 5 秒 = 76925 token。
-  const tariff = {
-    profileKey,
-    modelId,
-    priceVersion: 'jm-v1',
-    effectiveAt: '2020-01-01T00:00:00.000Z',
-    resolution: '720p',
-    inputType: 'video',
-    unit: 'total_tokens',
-    unitPriceCny: cny('65'),
-    perUnits: 1000000,
-    estimateUnits: 15385,
-    minimumUnits: 0,
-    estimateBasis: 'second',
-    limitCny: cny('100'),
-  }
+  const tariff = videoTariff()
   await post('cost/prices', tariff)
+  if (include480) await post('cost/prices', { ...tariff, resolution: '480p', priceVersion: 'jm-480' })
   return () =>
     post('cost/prices', {
       ...tariff,

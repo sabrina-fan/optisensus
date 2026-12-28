@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { AccessError } from '../access-policy.ts'
 import { callTaskIdOf } from '../budgeted-call-reconcile.ts'
 import type { ModelCapabilityView } from '../mp-005-views.ts'
@@ -5,7 +6,12 @@ import { policyFingerprintOf } from '../policy-fingerprint.ts'
 import { JmError } from './errors.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import { JM_SPEECH_ANALYSIS_PROFILE, paceIdempotencyKey } from './pace-calibration.ts'
-import { pacePolicyFingerprint } from './pace-policy.ts'
+import {
+  paceLookupParameters,
+  paceParameters,
+  pacePolicyFingerprint,
+  validatePaceParameters,
+} from './pace-policy.ts'
 import { modelAvailabilityError } from './transcription-policy.ts'
 import type { JmPaceMeasurementRecord, JmTaskMediaRecord, JmTaskRecord } from './types.ts'
 
@@ -102,6 +108,13 @@ export async function resolvePaceOrder(
     (row) => row.createdByUserId === context.userId,
   )
   const previous = previousKey(measurements, task)
+  function recover(key: string) {
+    const evidence = measurements.find((row) => row.evidence?.pendingKey === key)?.evidence
+    const parameters = paceLookupParameters.find((candidate) =>
+      isDeepStrictEqual(candidate, evidence?.parameters),
+    )
+    return { key, recover: true as const, parameters }
+  }
   const fingerprint = policyFingerprintOf({ context, voiceVersion: voice.platformVersionId })
   const order = paceIdempotencyKey(
     task.id,
@@ -111,16 +124,17 @@ export async function resolvePaceOrder(
     fingerprint,
   )
   const saved = await existingPaceOrder(deps, context, previous, order)
-  if (saved) return { key: saved, recover: true }
+  if (saved) return recover(saved)
 
   const capability = await analysisCapability(deps, context)
   const unavailable = modelAvailabilityError(capability)
   const policyKey = paceRequestKey(context, task, voice, measurements, capability)
-  if (previous && (unavailable || previous === policyKey || previous === order))
-    return { key: previous, recover: true }
+  if (previous && (unavailable || previous === policyKey || previous === order)) return recover(previous)
   // 兼容旧版已按策略指纹预留的原单。无预留模式仍按模型与授权版本区分测量。
-  if (await reservedAnalysis(deps, context, policyKey)) return { key: policyKey, recover: true }
+  if (await reservedAnalysis(deps, context, policyKey)) return recover(policyKey)
   if (unavailable) throw unavailable
+  const parameters = paceParameters(capability)
+  validatePaceParameters(capability, parameters)
   const mode = await (await deps.budget()).quoteBudgetMode(context.scope, context.userId, null)
-  return { key: mode === 'unmetered' ? policyKey : order, recover: false }
+  return { key: mode === 'unmetered' ? policyKey : order, recover: false as const, parameters }
 }

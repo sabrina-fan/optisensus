@@ -16,6 +16,7 @@ export type StudioReferenceInput = {
 
 export type StudioReference = Required<Omit<StudioReferenceInput, 'referenceVideo'>> & {
   id: string
+  researchRun?: string
   source: string
   created: string
   video: string | null

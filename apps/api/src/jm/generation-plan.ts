@@ -116,7 +116,7 @@ function assertTailMatchesFirst(
   if (!matches) {
     throw new JmError(
       'JM_GENERATION_REFERENCE_INVALID',
-      '尾帧缓存与当前首段版本不一致，请重新确认首段并提取尾帧',
+      '尾帧缓存与当前首段版本不一致。请先绑定当前首段的原版本，再提取尾帧。手动导入时请使用该分段的原上传编号，重新上传同一文件会产生新版本。',
     )
   }
 }

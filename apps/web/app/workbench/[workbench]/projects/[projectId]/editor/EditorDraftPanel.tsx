@@ -11,8 +11,58 @@ import { EditorSubtitleList } from './EditorSubtitleList.tsx'
 import { ReplacementEditor } from './EditorDraftRows.tsx'
 import styles from './editor.module.css'
 
-function DraftHeading({ currentRevision }: { currentRevision: number | null }) {
-  return <span className={styles.hint}>基于修订 {currentRevision ?? '—'} · 保存为新版本</span>
+function revealDraft(node: HTMLDivElement | null) {
+  node?.scrollIntoView({ block: 'center', behavior: 'instant' })
+}
+
+function DraftHeading({ state, canWrite }: { state: EditorWorkspaceState; canWrite: boolean }) {
+  const latest = state.editor?.currentRevision
+  const viewed = state.viewDetail?.revision
+  if (!canWrite) return <span className={styles.hint}>只读查看修订 {viewed}</span>
+  if (state.copyRevision !== undefined)
+    return (
+      <div className={styles.actions} ref={revealDraft} key="copy" role="status">
+        <strong>正在编辑修订 {state.copyRevision} 的副本</strong>
+        <span className={styles.hint}>预览和导出使用已保存版本。另存后生成新修订。</span>
+        <button type="button" className="os-button" disabled={state.busy} onClick={state.discardCopy}>
+          放弃副本，返回原草稿
+        </button>
+      </div>
+    )
+  if (state.heldRevision !== undefined)
+    return (
+      <div className={styles.actions}>
+        <strong>已返回修订 {state.heldRevision} 的未保存草稿</strong>
+        <span className={styles.hint}>副本已另存。继续保存原草稿会创建新修订。</span>
+        <button
+          type="button"
+          className="os-button"
+          disabled={state.busy}
+          onClick={() => {
+            state.resetDraft()
+            state.viewLatest()
+          }}
+        >
+          放弃原草稿，载入最新修订
+        </button>
+      </div>
+    )
+  if (viewed !== undefined && viewed !== latest)
+    return (
+      <div className={styles.actions} key={viewed} ref={revealDraft}>
+        <strong>只读回看修订 {viewed}</strong>
+        <button
+          type="button"
+          className="os-button os-button--primary"
+          disabled={state.busy}
+          onClick={state.startCopy}
+        >
+          基于此版编辑
+        </button>
+        <span className={styles.hint}>下方仍是修订 {latest} 的草稿。放弃副本可返回此草稿。</span>
+      </div>
+    )
+  return <span className={styles.hint}>基于修订 {latest} · 保存为新版本</span>
 }
 
 function DraftEditors({
@@ -95,7 +145,7 @@ export function EditorDraftPanel({
 }) {
   return (
     <section className={styles.panel} data-testid="editor-draft-panel">
-      <DraftHeading currentRevision={latestRevision} />
+      <DraftHeading state={state} canWrite={canWrite} />
 
       {canWrite ? (
         <>

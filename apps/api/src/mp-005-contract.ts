@@ -52,6 +52,7 @@ export const MP005_CONTRACT = {
 
 export const MP005_PATHS = {
   capabilities: '/v1/models/capabilities',
+  costQuote: '/v1/models/cost/quote',
   invocations: '/v1/models/invocations',
   stream: '/v1/models/invocations/stream',
   invocationLookup: '/v1/models/invocations/lookup',

@@ -362,3 +362,26 @@ test('MP-CNY 无币种历史预算和价目保留原值，不自动转为人民�
   )
   assert.deepEqual((await usageClient(h).summary(sc, '?model=' + model)).accounts, [saved])
 })
+
+test('SH-ROLES 并发开户只接受一个上限，重试保留原账户，显式调额仍可用', async () => {
+  const sc = await h.scenario('cy')
+  const model = 'workflow-open'
+  const target = { model, userId: sc.group.account.userId, unit: FEE }
+  const change = (amount: string) => ({ ...target, limitAmountCny: { currency: 'CNY', amount } })
+  const open = (amount: string) => h.usage(sc, 'PUT', '/budgets', { ...change(amount), createOnly: true })
+  const replies = await Promise.all([open('3.256800'), open('7.000001')])
+  assert.deepEqual(
+    replies.map((r) => r.status).sort((a, b) => a - b),
+    [200, 409],
+  )
+  const accepted = bodyOf(
+    replies.find((r) => r.status === 200)!,
+    200,
+  ).account
+  assert.equal(bodyOf(await open('10.000000'), 409).code, 'BUDGET_CONFLICT')
+  const read = () => usageClient(h).summary(sc, '?model=' + model)
+  bodyOf(await h.usage(sc, 'PUT', '/budgets', { ...change('11.000000'), createOnly: 'true' }), 400)
+  assert.deepEqual((await read()).accounts, [accepted])
+  bodyOf(await h.usage(sc, 'PUT', '/budgets', change('8.000000')), 200)
+  assert.equal(accountOf(await read(), FEE).limitAmount, 8000000)
+})

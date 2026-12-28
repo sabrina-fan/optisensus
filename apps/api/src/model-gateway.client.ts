@@ -179,7 +179,7 @@ export class ModelGatewayClient {
         if (idle.signal.aborted) throw error
         responseInvalid()
       }
-      this.transport.failUpstream(response.status, payloadError)
+      this.transport.failUpstream(response.status, payloadError, { method: 'POST', path: MP005_PATHS.stream })
     }
     if (!isEventStream(response.headers.get('content-type') ?? '')) responseInvalid()
     return body
@@ -270,7 +270,7 @@ export class ModelGatewayClient {
   ): Promise<ModelQuote> {
     const context = this.transport.contextOf(caller)
     const trace = platformTraceId(traceId)
-    const result = await this.transport.request('POST', '/v1/models/cost/quote', {
+    const result = await this.transport.request('POST', MP005_PATHS.costQuote, {
       scope: 'model.execute',
       caller,
       traceId: trace,

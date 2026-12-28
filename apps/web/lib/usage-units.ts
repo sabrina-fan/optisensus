@@ -1,10 +1,39 @@
-import { feeUnit, type UsageAmount } from './usage-amount.ts'
+import { feeUnit, usageUnit, type UsageAmount } from './usage-amount.ts'
 export type UsageTotals<T = number> = {
   limitAmount: T
   reservedAmount: T
   settledAmount: T
   reversedAmount: T
   availableAmount: T
+}
+
+export const totalKeys = [
+  'limitAmount',
+  'reservedAmount',
+  'settledAmount',
+  'reversedAmount',
+  'availableAmount',
+] as const
+
+// 仅旧版合计允许用 null 表示无法无损表示的整数，账户行仍单独校验。
+export function parseLegacyTotals(
+  row: Record<string, unknown> | undefined,
+): UsageTotals<number | null> | undefined {
+  if (!row) return undefined
+  const { limitAmount, reservedAmount, settledAmount, reversedAmount, availableAmount } = row
+  if (
+    !legacyValue(limitAmount) ||
+    !legacyValue(reservedAmount) ||
+    !legacyValue(settledAmount) ||
+    !legacyValue(reversedAmount) ||
+    !legacyValue(availableAmount)
+  )
+    return undefined
+  return { limitAmount, reservedAmount, settledAmount, reversedAmount, availableAmount }
+}
+
+function legacyValue(value: unknown): value is number | null {
+  return value === null || Number.isSafeInteger(value)
 }
 
 const labels = new Map([
@@ -40,15 +69,43 @@ function sum(accounts: readonly Account[], field: keyof UsageTotals) {
   return result
 }
 
+function unknownCurrency(account: Account) {
+  return account.unit === feeUnit && totalKeys.every((key) => account[key] === null)
+}
+
+export const unknownFeeLabel = '供应商费用（币种待核对）'
+
+// 旧客户端仍能核对原始整数。展示人民币前要求本账户有明确的币种依据。
+export function displayAccount(account: Account & { id: string; feeCurrency?: 'CNY'; legacyAmounts?: true }) {
+  if (
+    account.unit !== feeUnit ||
+    account.feeCurrency === 'CNY' ||
+    totalKeys.some((key) => typeof account[key] === 'object' && account[key] !== null)
+  ) {
+    return { ...account, label: usageUnit(account.unit) }
+  }
+  return {
+    ...account,
+    label: unknownFeeLabel,
+    limitAmount: null,
+    reservedAmount: null,
+    settledAmount: null,
+    reversedAmount: null,
+    availableAmount: null,
+  }
+}
+
 export function budgetTotalsByUnit(accounts: readonly Account[]) {
-  const groups = new Map<string, Account[]>()
+  const groups = new Map<string | null, Account[]>()
   for (const account of accounts) {
-    const group = groups.get(account.unit)
+    const key = unknownCurrency(account) ? null : account.unit
+    const group = groups.get(key)
     if (group) group.push(account)
-    else groups.set(account.unit, [account])
+    else groups.set(key, [account])
   }
   return Array.from(groups, ([unit, group]) => ({
-    unit,
+    unit: unit ?? feeUnit,
+    ...(unit === null && { unknownCurrency: true }),
     limitAmount: sum(group, 'limitAmount'),
     reservedAmount: sum(group, 'reservedAmount'),
     settledAmount: sum(group, 'settledAmount'),

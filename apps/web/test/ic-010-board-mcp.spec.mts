@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seedLProfile } from '../../api/test/support/mp-005-l-fixtures.mts'
 import { resolve } from 'node:path'
+import { readable } from './support/qa-business-visual.mts'
 import {
   acceptInvitation,
   createActiveAccount,
@@ -186,3 +187,86 @@ test('IC-010 正式画布限定引用范围，回执前刷新和重新登录只�
     expect(requests).toHaveLength(1)
   })
 })
+
+test('IC-010 正式画布仅在授权内允许自动回退，切换不送单且历史分开', async ({ page }, info) => {
+  await withAssistant(page, async (h, origin) => {
+    await openBoard(page, h, origin)
+    const { field, requests, send, panel } = chatControls(page)
+    const { grant, allowed } = await authorizeText(page)
+    const mode = field('assistant-tool-mode')
+    await expect(mode).toHaveValue('native')
+    await expect(mode.getByRole('option', { name: '自动回退', exact: true })).toHaveCount(1)
+    await mode.selectOption('auto')
+    await expect(mode).toHaveAccessibleDescription(/最多额外调用一次.*分别计量.*费用/)
+    await expect(mode).toHaveAccessibleDescription(/首次使用原生工具.*回退信号.*结构化 JSON/)
+    await expect(mode).toHaveAccessibleDescription(
+      /回退成功后.*同一对话.*授权、工具范围和模型配置不变.*可直接沿用结构化 JSON.*每轮.*重新核验权限/,
+    )
+    const question = '概括这段文字'
+    await field('assistant-message').fill(question)
+    await expect(field('assistant-run')).toBeEnabled()
+    const hint = page.getByText('首次使用原生工具。')
+    await hint.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await expect(hint).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: info.outputPath('auto-mode.png'), animations: 'disabled' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await hint.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await expect(mode).toBeInViewport({ ratio: 1 })
+    await expect(hint).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: info.outputPath('auto-mode-390.png'), animations: 'disabled' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    expect(requests).toHaveLength(0)
+    await send(question)
+    await expect(field('run-reply')).toHaveText('已读取画布')
+    expect(requests[0]).toMatchObject({ toolMode: 'auto', grantId: grant, selectedNodeIds: [allowed] })
+    await mode.selectOption('native')
+    await expect(panel).not.toContainText(question)
+    await mode.selectOption('auto')
+    await expect(panel).toContainText(question)
+    await expect(panel).toContainText('已读取画布')
+    await field('grant-select').selectOption('')
+    await expect(mode).toHaveCount(0)
+    await expect(panel).not.toContainText(question)
+    await field('grant-select').selectOption(grant)
+    await expect(mode).toHaveValue('native')
+    expect(requests).toHaveLength(1)
+  })
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`IC-010 正式画布 390 授权编号完整可见并可撤权 ${theme}`, async ({ page }, info) => {
+    await withAssistant(page, async (h, origin) => {
+      await page.emulateMedia({ colorScheme: theme })
+      await openBoard(page, h, origin)
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      const { grant } = await authorizeText(page)
+      await page.setViewportSize({ width: 390, height: 844 })
+      const select = page.getByTestId('grant-select')
+      const number = page.getByTestId('run-form').getByText(grant, { exact: true })
+      await select.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await page.screenshot({ path: info.outputPath('grant-' + theme + '.png'), animations: 'disabled' })
+      await expect(select).toBeInViewport({ ratio: 1 })
+      await expect(page.getByTestId('model-profile-select')).toBeInViewport({ ratio: 1 })
+      const model = page.getByTestId('model-capability-meta')
+      await expect(model).toContainText('canvas-chat')
+      await expect(model).toContainText('vendor-l-canvas-summary-v1')
+      await readable(model, theme)
+      await expect(select).toHaveAccessibleDescription('授权编号 ' + grant)
+      await readable(number, theme)
+      const row = page.getByTestId('grant-row-' + grant)
+      const revoke = row.getByRole('button', { name: '立即撤权' })
+      await revoke.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await readable(row.getByText(grant, { exact: true }), theme)
+      await readable(row.getByText('有效 · rev', { exact: false }), theme)
+      await readable(revoke, theme)
+      await page.screenshot({ path: info.outputPath('revoke-' + theme + '.png'), animations: 'disabled' })
+      await revoke.click()
+      await expect(row).toContainText('已撤销')
+      await readable(row.getByText('已撤销', { exact: false }), theme)
+      await page.screenshot({ path: info.outputPath('revoked-' + theme + '.png'), animations: 'disabled' })
+      await expect(revoke).toHaveCount(0)
+      await expect(select).toHaveValue('')
+      await expect(number).toHaveCount(0)
+    })
+  })
+}

@@ -390,3 +390,15 @@ git diff --check -- .scratch/delivery/evidence/QA-JM.md
 **产物与费用**　产物为 H.264 480×854、24 fps、49 帧，实际 2.041667 秒（261,647 字节，SHA-256 `a8eb8fdc1f28335d961d8d4cb4edda7dd725d55dc5f10a5f27aca26840a0c743`），画面可见 `AI Generated` 水印。平台回执 `durationMs=2000` 与下载后实际媒体验证时长不同。用量记录 `state=unknown`、`quantity=0`，`provider_fee_micros` 为 `null/unknown`，实际费用未知。
 
 **证据与结论**　[脱敏调用与计量](QA-AI/real-20261227/remote-successful-invocations-20261227.json)、[MediaKit 与媒体回放统计](mediakit-20261227/remote-9aee-verification.json)、[真实成片截图](mediakit-20261227/remote-9aee-happywan.png)。该调用关闭了平台侧“HappyWan 仅纯文本冒烟”的旧缺口，但仍未验证 Optisensus 业务全链路、真实人物/音色授权、官方无水印、费用结算与真实 COS 清理，因此不改变 `in-progress` 状态。
+
+## 所选接口的最小真实样片复查（2026-12-28 UTC）
+
+复用 QA-AI 上节所列 HappyWan 参考视频原单。业务 `9d424897` 通过已部署中台 `14e58961` 核验原主体，订单、用量 GET 均为 200，关联一致，单条成功回执。对已保存版本重新申请短时授权 201，下载 200，完整解码 49 帧，261,647 字节，SHA-256 与原件一致。见[回执、时长与摘要](qa-final-1228/cloud-9d424897.json)。没有新建视频订单。该结果只满足与 QA-AI 共用的接口冒烟项。
+
+供应商用量未知，未确认实扣。成片仍有水印。跨段连续性、业务档案、真人与音色授权、真实 COS 和带看流程仍需独立核对。带看本机回归另发现仅首段时长冲突时第二段自定义场景和服装被重置，需独立修复及回访，不签整票。
+
+## 独立中台转写及视频核价
+
+2026-12-28 UTC，业务 `520dcb2c`、独立中台 `0e29dc19`，正式 HTTP 与测试身份。合成视频的 10.078 秒音轨只提交一次，百炼返回 34 字一段。重启后同单同账，业务撤权后 403，无新增出站。用量未知，账单 pending，预留 100 token 待核。HappyWan 五秒 720p、480p 均 409 PRICE_NOT_FOUND，未预留、未生成。既有带水印样片不能证明无水印或跨段连续性。已释放素材并清理临时库。
+
+**视频费用记录范围**　当前按实际渠道分别记录报价、用量及供应商确认实扣，精确核价暂缓。第三方通道未披露时保留未知，不套用直连价。五秒无参考的 HappyWan 与 Seedance 各两档，四次询价均 409 PRICE_NOT_FOUND。未创建价目或改变预算放行逻辑。

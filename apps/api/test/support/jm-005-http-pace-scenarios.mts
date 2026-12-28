@@ -260,3 +260,28 @@ export async function paceAuthorizationPolicyScenario(base: NarrationBase): Prom
   assert.ok(restored.measurement.analysisId)
   assert.equal(speechAnalysisRequests(base, beforeRestored).submits.length, 1)
 }
+
+export function publishPaceLanguage(base: NarrationBase, name: string) {
+  base.simulator.publish(base.group.namespace, 'analysis-default', {
+    provider: 'speech-analysis',
+    capabilities: ['speech.analysis'],
+    parameters: { [name]: { type: 'string' } },
+  })
+}
+
+export async function paceLanguageScenario(base: NarrationBase): Promise<void> {
+  const { applied } = await createAutoPaceTask(base, 76)
+  const measure = (task: JmTaskView) => calibrateTask(base, task.id, { expectedVersion: task.version })
+  const before = base.simulator.requests.length
+  publishPaceLanguage(base, 'language_hints')
+  const first = calibrateOf(await measure(applied))
+  base.simulator.publish(base.group.namespace, 'analysis-default', { parameters: {} })
+  const second = calibrateOf(await measure(first.task))
+  base.simulator.publish(base.group.namespace, 'analysis-default', {
+    parameters: { language: { type: 'enum', enum: ['en'] } },
+  })
+  assertJmError(await measure(second.task), base.group, 400, 'JM_MODEL_PARAMETERS_INVALID')
+  const { submits } = speechAnalysisRequests(base, before)
+  const parameters = submits.map(({ model }) => (model as Record<string, unknown>).parameters)
+  assert.deepEqual(parameters, [{ language_hints: 'zh' }, {}])
+}

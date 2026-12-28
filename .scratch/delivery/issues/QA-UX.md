@@ -8,7 +8,13 @@
 
 **入口核验**　[IC-010 同名入口及实测截图](../evidence/QA-UX.md)已记录。四角色整合复验时分别核对正式画布助手与本机验收页。
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　既有 Claude Code 会话负责只读审查，整合线程核对证据及登记结果。
+
+**复用核对**　按 SH-ROLES 正式四角色、旧空间迁移记录、三方对照表和确认稿 `598d2f2a` 复验。起始版本 `8d273456`。使用独立工作树的合成账户和正式 Web/API，保留原有视觉基线。审查发现的问题另行修复，再由原审查会话复验。
+
+**写入文件**　Optisensus/.scratch/delivery/evidence/QA-UX.md
 
 **原任务归属**　QA-UX
 

@@ -33,6 +33,7 @@ export type SegmentCardProps = {
   uploadProgress: UploadProgressView | null
   preview: PreviewView | null
   confirmOpen: boolean
+  onBindTail: (() => Promise<void>) | null
   onReview: () => void
   onUpload: (file: File) => void
   onOpenConfirm: () => void
@@ -162,6 +163,16 @@ function ClipActions({ segment, card, reviewDisabled, reviewLabel, canConfirm }:
       >
         试听当前版本
       </button>
+      {card.onBindTail && (
+        <button
+          type="button"
+          className={styles.ghostButton}
+          disabled={card.working || previewingHistory(card)}
+          onClick={() => void card.onBindTail?.()}
+        >
+          {card.action === 'tail' ? '正在绑定并提取…' : '绑定当前首段并提取尾帧'}
+        </button>
+      )}
     </div>
   )
 }

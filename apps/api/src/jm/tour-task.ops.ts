@@ -222,12 +222,16 @@ function fillMissingTours(
 
 function restoreTourPlans(input: PrepareTourSegmentsInput, segments: readonly JmSegment[]): JmSegment[] {
   const carried = carryTourPlans(input.task.segments, segments)
-  if (!carried.some((segment) => readTourData(segment))) return decorateFor(input, segments)
   const base = fillMissingTours(input, segments, carried)
+  const planned = applyPlanRows(input, base, input.plan)
+  if (planned) return planned
+  if (!carried.some((segment) => readTourData(segment))) return base
+  // 只有明确重新规划时才允许用默认路线替换不再可用的旧方案。
   try {
     return reapplyStoredRows(input, base)
   } catch (error) {
-    if (error instanceof JmError && error.code === 'JM_TOUR_PLAN_INVALID') return decorateFor(input, segments)
+    if (input.source === 'replan' && error instanceof JmError && error.code === 'JM_TOUR_PLAN_INVALID')
+      return decorateFor(input, segments)
     throw error
   }
 }
@@ -241,8 +245,7 @@ export function prepareTourSegments(input: PrepareTourSegmentsInput): JmSegment[
     return applyPlanRows(input, decorated, input.plan) ?? decorated
   }
   if (input.segmentsChanged || missingTour(segments)) {
-    const kept = restoreTourPlans(input, segments)
-    return applyPlanRows(input, kept, input.plan) ?? kept
+    return restoreTourPlans(input, segments)
   }
   const planned = applyPlanRows(input, segments, input.plan)
   if (planned) return planned

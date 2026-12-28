@@ -333,3 +333,60 @@
   overflow-wrap: anywhere;
   color: #963c18;
 }
+
+.grantField {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.modelInfo {
+  overflow-wrap: anywhere;
+}
+
+.modelField,
+.grantField .field {
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.modelField .select,
+.grantField .select {
+  min-width: 0;
+}
+
+.grantNumber {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.grantNumber .mono,
+.grantRecord .mono {
+  display: block;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.grantRecord.card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border);
+}
+
+.grantRecord .muted {
+  color: var(--os-color-text-muted);
+}
+
+.grantRecord .badge[data-status='active'] {
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+}
+
+.grantRecord .badge[data-status='revoked'],
+.grantRecord button.dangerButton {
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border-color: var(--os-color-danger-border);
+}

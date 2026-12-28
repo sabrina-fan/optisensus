@@ -13,6 +13,7 @@ import {
   noValidVoiceScenario,
   paceAuthorizationPolicyScenario,
   paceCalibrationScenario,
+  paceLanguageScenario,
   paceModelPolicyScenario,
 } from './support/jm-005-http-pace-scenarios.mts'
 import { manualSegmentsScenario } from './support/jm-005-http-manual-scenarios.mts'
@@ -80,4 +81,8 @@ test('手改单段可回读，重新计算与语速校准保留手改段', async
 
 test('规划失败保留草稿、同时改稿不一致拒绝、跨项目跨工作台与只读隔离', async () => {
   await segmentationGuardsScenario(await baseOf('guard'))
+})
+
+test('校速按语音分析档案的标量语言字段提交中文提示', async () => {
+  await paceLanguageScenario(await baseOf('pace-language'))
 })

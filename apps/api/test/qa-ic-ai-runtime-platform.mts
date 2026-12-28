@@ -95,7 +95,7 @@ async function bootService(input: {
   readonly name: 'platform' | 'business'
   readonly url: string
   readonly env: Record<string, string>
-}): Promise<void> {
+}) {
   const { setup: s, gateway, credentialKey, name, url, env } = input
   const plan = servicePlan(s, name)
   const service = await startManagedService({
@@ -114,9 +114,14 @@ async function bootService(input: {
         }).catch(() => null)
       )?.ok === true,
   })
-  s.defer(async () => {
-    await service.stop()
-  })
+  let stopped = false
+  const stop = async () => {
+    if (stopped) return
+    assert.ok((await service.stop()).stopped)
+    stopped = true
+  }
+  s.defer(stop)
+  return stop
 }
 
 export async function startPlatformServices(input: {
@@ -124,7 +129,7 @@ export async function startPlatformServices(input: {
   readonly gateway: QaLoadGateway
   readonly credentialKey: string
   readonly admin: AdminKey
-}): Promise<void> {
+}) {
   const { setup: s, gateway, credentialKey, admin } = input
   const target = serviceTarget(s)
   const boot = {
@@ -138,12 +143,18 @@ export async function startPlatformServices(input: {
     url: s.urls.platformApi,
     env: platformEnvironment({ target, credentialKey, admin }),
   })
-  await bootService({
-    ...boot,
-    name: 'business',
-    url: s.urls.businessApi,
-    env: businessEnvironment(target, gateway),
-  })
+  const startBusiness = () =>
+    bootService({
+      ...boot,
+      name: 'business',
+      url: s.urls.businessApi,
+      env: businessEnvironment(target, gateway),
+    })
+  let stopBusiness = await startBusiness()
+  return async () => {
+    await stopBusiness()
+    stopBusiness = await startBusiness()
+  }
 }
 
 function adminPost(input: {
@@ -209,7 +220,7 @@ export async function publishProfile(input: {
   readonly admin: AdminKey
   readonly vendorEndpoint: string
   readonly vendorSecret: string
-}): Promise<void> {
+}) {
   const post = adminPost({ setup: input.setup, group: input.group, admin: input.admin })
   await post(
     'credentials',
@@ -223,7 +234,11 @@ export async function publishProfile(input: {
   )
   await post('profiles', profileBody(input.vendorEndpoint), 201)
   await post('profiles/' + QA_IC_AI_PROFILE + '/publish', {}, 201)
-  await post('profiles/' + QA_IC_AI_PROFILE + '/authorization', { state: 'active' })
+  const authorize = async (state: 'active' | 'revoked') => {
+    await post('profiles/' + QA_IC_AI_PROFILE + '/authorization', { state })
+  }
+  await authorize('active')
+  return authorize
 }
 
 export async function configureRuntimeBudget(s: QaLoadSetup, group: SyntheticGroup): Promise<void> {

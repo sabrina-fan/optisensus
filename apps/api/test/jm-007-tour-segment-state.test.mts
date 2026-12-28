@@ -210,3 +210,38 @@ test('重复台词分别保留对应路线，已带路线的第一行不会再�
   assert.equal(tourOf(rows[0]!).notes, '生产区补充说明')
   assert.equal(tourOf(rows[1]!).notes, '检验区补充说明')
 })
+
+test('缩短步行段时按显式修正的路线校验，保留未修改的服装，明确重规划仍能生成新路线', () => {
+  const current = settings()
+  const segments = applyTourPlan({
+    script,
+    settings: current,
+    segments: planned(),
+    rows: [
+      { area: 'production', movement: 'walk', end_area: 'inspection' },
+      { area: 'display', outfit_mode: 'custom', outfit_custom: '蓝色工装' },
+    ],
+  })
+  const input = {
+    task: { script, speed: 4, segments },
+    previousSettings: current,
+    nextSettings: current,
+    nextScript: script,
+    nextSpeed: 4,
+    segments: [{ ...segments[0]!, duration: 10 }, segments[1]!],
+    segmentsChanged: true,
+  }
+  const revised = prepareTourSegments({
+    ...input,
+    source: 'save_plan',
+    plan: [
+      { area: 'production', movement: 'stay', end_area: '' },
+      { area: 'display', movement: 'stay' },
+    ],
+  })
+  assert.equal(tourOf(revised[0]!).movement, 'stay')
+  assert.equal(tourOf(revised[1]!).outfit_custom, '蓝色工装')
+  const replanned = prepareTourSegments({ ...input, source: 'replan' })
+  assert.equal(replanned.length, 2)
+  assert.equal(replanned[0]?.duration, 10)
+})

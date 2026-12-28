@@ -341,3 +341,13 @@ pnpm --dir apps/web exec playwright test -c playwright.config.mts \
 node --test --test-concurrency=1 --test-timeout=230000 \
   apps/web/test/qa-shared-preview-browser.test.mts apps/web/test/qa-shared-worker-browser.test.mts
 ```
+
+## 独立中台联调
+
+2026-12-28 UTC，业务 `520dcb2c`、独立测试中台 `0e29dc19`，专用 PG、TLS、合成素材。[IC 和 JM 真实模型](QA-AI.md#独立中台模型回执)均成功，费用待核。下列 CY 结果使用远端私有卷，未访问腾讯云桶。
+
+- 早期 HTTP 探测失败，切到 HTTPS 后通过。随后业务读回失败，定位到探针误拦同源授权。仅允许指定同源授权的 GET、PUT 后复测。
+- `rff319cadd87` 单次取帧成功，预览像素通过，跨空间查单、用量、授权分别 403、404、403。计量 172 ms，四笔流水。MP4 下载 200，三帧音画解码通过。07:00:51 两次写授权 415。
+- 在独立 API 文件类型清单补入 application/x-subrip、application/zip。07:05:19 新批 `rf2526e98faf` 仅导出，三次写授权 201、写入 200。SRT 51 字节、ZIP 3250 字节，本人 200、匿名 401、非成员 403。中文时间码、摘要、三个成员 CRC、工程清单、字幕与原片均通过。已释放持有，清理待办 0，未证明物理删除。
+
+**2026-12-28 COS 追加**　[真实代理留存](ENG-COS.md#三台真实代理留存)已由三台正式业务 API 验证。解除引用和撤权分开验证，三个版本仍可由受权只读客户端读回。

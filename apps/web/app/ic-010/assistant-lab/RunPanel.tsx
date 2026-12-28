@@ -1,4 +1,5 @@
 'use client'
+import { useId } from 'react'
 import { RunResult } from './RunResult.tsx'
 import { SystemSkillField } from './SystemSkillField.tsx'
 import { TurnScopeFields } from './TurnScopeFields.tsx'
@@ -29,7 +30,7 @@ function ProfileField(props: {
   onProfileChange: (value: string) => void
 }) {
   return (
-    <label className={styles.field} htmlFor="assistant-profile">
+    <label className={`${styles.field} ${styles.modelField}`} htmlFor="assistant-profile">
       模型配置
       <select
         id="assistant-profile"
@@ -56,29 +57,39 @@ function GrantField(props: {
   running: boolean
   onGrantChange: (value: string) => void
 }) {
+  const description = useId()
+  const selected = props.activeGrants.find((grant) => grant.id === props.selectedGrantId)
   return (
-    <label className={styles.field} htmlFor="assistant-grant">
-      授权
-      <select
-        id="assistant-grant"
-        className={styles.select}
-        data-testid="grant-select"
-        value={props.selectedGrantId}
-        onChange={(event) => props.onGrantChange(event.target.value)}
-        disabled={props.running}
-      >
-        <option value="">不使用授权（普通对话）</option>
-        {props.activeGrants.map((grant) => (
-          <option key={grant.id} value={grant.id}>
-            {grant.allowedTools
-              .map((n) => mediaTool(n)?.label)
-              .filter(Boolean)
-              .join('、') || grant.id}
-            （{grant.revision}）
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className={styles.grantField}>
+      <label className={styles.field} htmlFor="assistant-grant">
+        授权
+        <select
+          id="assistant-grant"
+          aria-describedby={selected ? description : undefined}
+          className={styles.select}
+          data-testid="grant-select"
+          value={props.selectedGrantId}
+          onChange={(event) => props.onGrantChange(event.target.value)}
+          disabled={props.running}
+        >
+          <option value="">不使用授权（普通对话）</option>
+          {props.activeGrants.map((grant) => (
+            <option key={grant.id} value={grant.id}>
+              {grant.allowedTools
+                .map((n) => mediaTool(n)?.label)
+                .filter(Boolean)
+                .join('、') || `画布工具 · …${grant.id.slice(-8)}`}
+              （{grant.revision}）
+            </option>
+          ))}
+        </select>
+      </label>
+      {selected ? (
+        <div id={description} className={styles.grantNumber}>
+          授权编号 <span className={styles.mono}>{selected.id}</span>
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -162,8 +173,9 @@ function RunForm(props: {
         />
       </div>
       {selected ? (
-        <p className={styles.muted} data-testid="model-capability-meta">
-          网关动态模型：{selected.provider} / {selected.modelId} · 配置版本 {selected.configVersion}
+        <p className={`${styles.muted} ${styles.modelInfo}`} data-testid="model-capability-meta">
+          配置：{selected.profileKey} · 网关动态模型：{selected.provider} / {selected.modelId} · 配置版本{' '}
+          {selected.configVersion}
         </p>
       ) : (
         <p className={styles.hint} data-testid="model-empty">
@@ -301,6 +313,7 @@ function Conversation(props: ConversationProps) {
 }
 
 function ToolModeField({ state }: { state: ReturnType<typeof useRunExecution> }) {
+  const description = useId()
   return (
     <div className={styles.row}>
       <label className={styles.field}>
@@ -308,17 +321,21 @@ function ToolModeField({ state }: { state: ReturnType<typeof useRunExecution> })
         <select
           className={styles.select}
           data-testid="assistant-tool-mode"
+          aria-describedby={description}
           value={state.toolMode}
           disabled={state.running}
           onChange={(event) => state.changeMode(event.target.value)}
         >
           <option value="native">原生工具（默认）</option>
+          <option value="auto">自动回退</option>
           <option value="structured-json">结构化 JSON</option>
           <option value="prompt-json">提示词 JSON</option>
         </select>
       </label>
-      <span className={styles.muted}>
-        模型不支持原生工具时可选结构化 JSON，不支持格式约束时可选提示词 JSON。
+      <span className={styles.muted} id={description} aria-live="polite">
+        {state.toolMode === 'auto'
+          ? '首次使用原生工具。收到模型回退信号时改用结构化 JSON，最多额外调用一次。两次调用分别计量，可能增加费用。回退成功后，同一对话中若授权、工具范围和模型配置不变，后续可直接沿用结构化 JSON。每轮都会重新核验权限。'
+          : '模型不支持原生工具时可选结构化 JSON，不支持格式约束时可选提示词 JSON。'}
         各方式独立保存对话。切换不会自动发送，再次运行可能扣费。
       </span>
     </div>

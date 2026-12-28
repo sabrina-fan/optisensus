@@ -24,18 +24,7 @@ import {
 } from './qa-ic-ai-runtime-types.mts'
 import { startVendor } from './qa-ic-ai-runtime-vendor.mts'
 
-export {
-  QA_IC_AI_PROFILE,
-  QA_IC_AI_MODEL,
-  QA_IC_AI_CREDENTIAL,
-  plainReply,
-  toolCallReply,
-  type JsonRecord,
-  type VendorReply,
-  type VendorCall,
-  type BusinessSummary,
-} from './qa-ic-ai-runtime-types.mts'
-export type { ApiClient, ApiResponse }
+export type { ApiResponse }
 
 function errorCodeOf(response: ApiResponse): string {
   if (!response.body || typeof response.body !== 'object' || Array.isArray(response.body)) return ''
@@ -163,9 +152,9 @@ export async function startQaAiRuntime() {
   const vendor = await startVendor(s)
   const gateway = await startTlsGateway(s)
   const credentialKey = randomBytes(32).toString('hex')
-  await startPlatformServices({ setup: s, gateway, credentialKey, admin })
+  const restartBusiness = await startPlatformServices({ setup: s, gateway, credentialKey, admin })
   const { client, group, ctx } = await createAccountContext(s)
-  await publishProfile({
+  const authorize = await publishProfile({
     setup: s,
     group,
     admin,
@@ -173,7 +162,11 @@ export async function startQaAiRuntime() {
     vendorSecret: vendor.secret,
   })
   await configureRuntimeBudget(s, group)
-  return buildRuntime({ setup: s, client, group, ctx, vendor, gateway, credentialKey })
+  return {
+    authorize,
+    restartBusiness,
+    ...buildRuntime({ setup: s, client, group, ctx, vendor, gateway, credentialKey }),
+  }
 }
 
 export type QaAiRuntime = Awaited<ReturnType<typeof startQaAiRuntime>>

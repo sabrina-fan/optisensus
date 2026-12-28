@@ -143,3 +143,21 @@ test('DATA-001 大目录超过普通响应上限仍可检索，普通成员分�
     files.close()
   }
 })
+
+test('DATA-001 非平台管理员直达发布页时不显示后台或请求批次', async ({ page }, info) => {
+  await withAssistant(page, async (h, origin) => {
+    const { group } = await h.scenario('bundle')
+    await login(page, origin, group.account.cookie)
+    const requests: string[] = []
+    page.on('request', (req) => {
+      if (new URL(req.url()).pathname.startsWith('/admin/bundles/api')) requests.push(req.method())
+    })
+    const result = await page.goto(origin + '/admin/bundles')
+    await expect(page).toHaveURL(origin + '/workbench')
+    await expect(page.getByTestId('workbench-page')).toBeVisible()
+    expect(await result?.text()).not.toContain('批次摘要')
+    await expect(page.getByRole('heading', { name: '资料发布' })).toHaveCount(0)
+    expect(requests).toHaveLength(0)
+    await page.screenshot({ path: info.outputPath('member-home.png'), animations: 'disabled' })
+  })
+})

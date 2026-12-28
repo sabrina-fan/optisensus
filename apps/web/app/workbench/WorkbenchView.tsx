@@ -34,6 +34,8 @@ export function WorkbenchView({
 }) {
   const navigation = buildShellNavigation(workspaces)
   const projectList = useProjectReturn(user.id)
+  // 旧诊断只检查默认命名空间，不能用于判断逐台授权的工作空间。
+  const showLegacyProbe = user.platformAdmin || !workspaces.some((space) => space.role === null)
 
   return (
     <WorkbenchShell
@@ -63,7 +65,7 @@ export function WorkbenchView({
           <span data-testid="workbench-user">
             {user.name} · {user.email}
           </span>
-          <ConnectionDiagnostics entry={entry} />
+          {showLegacyProbe && <ConnectionDiagnostics entry={entry} />}
         </footer>
       </section>
     </WorkbenchShell>

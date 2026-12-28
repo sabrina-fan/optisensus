@@ -221,3 +221,30 @@ test('JM-CNY 平台账户仅在金额与币种逐项一致时显示为元', () =
   assert.equal(model('1.000000')?.currency, 'CNY')
   assert.equal(model('1.000001')?.currency, undefined)
 })
+
+test('JM 模型列表允许合计超界，账户仍要求安全整数', () => {
+  const account = {
+    model: 'video',
+    unit: 'total_tokens',
+    version: 1,
+    updatedAt: '2026-12-01',
+    limitAmount: Number.MAX_SAFE_INTEGER,
+    reservedAmount: 0,
+    settledAmount: 0,
+    reversedAmount: 0,
+    availableAmount: Number.MAX_SAFE_INTEGER,
+  }
+  const totals = { ...account, limitAmount: null, availableAmount: null }
+  const parse = (limitAmount: number | null) =>
+    parseModelsEnvelope({
+      status: 'ok',
+      purpose: 'video.generate',
+      models: [],
+      budget: {
+        totals,
+        accounts: [account, { ...account, model: 'second', limitAmount, availableAmount: 1 }],
+      },
+    })
+  assert.equal(parse(1)?.budget.accounts.length, 2)
+  for (const invalid of [null, 0.5, Number.MAX_SAFE_INTEGER + 1]) assert.equal(parse(invalid), undefined)
+})

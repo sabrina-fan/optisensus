@@ -11,6 +11,7 @@ import {
   inviteMember,
   type PermissionContext,
 } from './support/permissions-http-flow.mts'
+import { publishPaceLanguage } from './support/jm-005-http-pace-scenarios.mts'
 import { taskOf } from './support/jm-http-flow.mts'
 import {
   segmentationBase,
@@ -394,4 +395,27 @@ test('JM-013 旧页面只找回原单的请求不能触发已失败分析的新�
   assert.equal(stale.status, 409)
   assertSinglePair(start)
   assert.equal((await summary(base)).totals.settledAmount, 120)
+})
+
+test('JM-005 标量语言校速已受理但丢号，改档后按原参数只查一次', async () => {
+  const { base, measure } = await paceFixture('language-lost', 98)
+  publishPaceLanguage(base, 'language_hints')
+  const start = calls.length
+  intercept.drop = analysis
+  assert.equal((await measure()).status, 502)
+  assert.equal(intercept.drop, '')
+  const original = (await summary(base)).reservations[0]
+  assert.ok(original)
+  publishPaceLanguage(base, 'language')
+  assert.equal(calibrateOf(await measure()).task.speed, 4.55)
+  assert.deepEqual(
+    calls.slice(start).filter((path) => path.startsWith('POST ' + analysis)),
+    ['POST ' + analysis, 'POST ' + analysis + '/lookup'],
+  )
+  const after = await summary(base)
+  assert.deepEqual(
+    after.reservations.map((row) => row.id),
+    [original.id],
+  )
+  assert.equal(after.totals.settledAmount, 500)
 })

@@ -346,11 +346,6 @@ function Settings({ detail }: { detail: WorkbenchDetail }) {
         {detail.canManageMembers && (
           <a href={'/admin/roles?space=' + query + '&only=' + detail.workbench}>成员管理</a>
         )}
-        {detail.workbench === 'ic' && (
-          <a href={`/ic-010/assistant-lab?workspaceId=${query}`} data-testid="detail-assistant-lab-link">
-            画布助手
-          </a>
-        )}
       </div>
     </details>
   )
