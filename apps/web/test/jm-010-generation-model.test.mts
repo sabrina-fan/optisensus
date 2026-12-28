@@ -5,6 +5,7 @@ import {
   artifactSummaryOf,
   attemptMetaOf,
   continuitySummaryOf,
+  generationDurationOf,
   generationModeLabel,
   generationPlanLabel,
   generationResolutionForPlan,
@@ -273,6 +274,24 @@ test('JM-010 生成编排展示 JM-008 参考标签、版本追踪与非法状�
     `参考版本：产品 av_product_2（r2，jmr_product，holder jm-ref:jmr_product:2）；服装参考 av_wardrobe_1（r1，jmr_wardrobe，holder jm-ref:jmr_wardrobe:1）；首段上衣参考 av_extract（extract jmwe_one，holder jm-wardrobe:jmwe_one，source av_first，crop-${'1'.repeat(16)}）`,
   )
   assert.equal(referencesTraceOf([]), '参考版本：无')
+})
+
+test('JM-010 回看旧请求时按原单位区分请求与回执，缺值不按请求补算', () => {
+  const attempt = attemptOf()
+  const describe = (durationMs: number | null) =>
+    generationDurationOf({ ...attempt, artifact: { ...attempt.artifact!, durationMs } })
+  assert.equal(
+    describe(2400),
+    '请求时长 5 秒 · 平台回执时长 2400 ms。平台可能沿用请求值，实际片长和费用需另行核实。',
+  )
+  const historical = attemptOf({
+    durationSec: 2,
+    parameters: { durationSec: 2 },
+    artifact: { ...attempt.artifact!, durationMs: 2000 },
+  })
+  assert.match(generationDurationOf(historical), /^请求时长 2 秒 · 平台回执时长 2000 ms。平台可能沿用请求值/u)
+  assert.equal(describe(null), '请求时长 5 秒 · 平台回执时长未提供')
+  assert.match(describe(0), /平台回执时长 0 ms/u)
 })
 
 test('JM-010 生成编排展示文案覆盖连续性、供应商任务号与路径错误信息', () => {

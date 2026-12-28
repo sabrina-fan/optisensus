@@ -25,6 +25,7 @@ import {
   createGenerationTaskViaApi,
   getGenerationViaApi,
   openGenerationTask,
+  reloadAndOpenGenerationTask,
   seedGenerationWebProfiles,
   seedGenerationWebUsage,
   submitGenerationViaApi,
@@ -103,8 +104,28 @@ test('异步供应商任务：提交后保留任务号与待查单，原授权�
   await openNarrationPage(page, services, true)
   await openGenerationTask(page, services, taskId)
   const pending = await submitAsyncFirstNarrationSegment(page, services, taskId)
+  const segment = page.getByTestId('narration-generation-segment-1')
+  await expect(
+    page.getByTestId('narration-generation-segment-2').getByRole('note', { name: '时长来源' }),
+  ).toHaveCount(0)
+  const duration = segment.getByRole('note', { name: '时长来源' })
+  await expect(duration).toHaveText('请求时长 5 秒 · 平台回执时长未提供')
   const succeeded = await refreshAsyncFirstNarrationSegment(page, services, taskId, pending)
+  assert.equal(succeeded.durationSec, 5)
+  assert.equal(succeeded.artifact?.durationMs, 2400)
+  await expect(duration).toContainText('请求时长 5 秒 · 平台回执时长 2400 ms')
   await assertAsyncPersistence(services, taskId, pending, succeeded)
+  await reloadAndOpenGenerationTask(page, services, taskId)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(duration).toBeVisible()
+  await expect(duration).toHaveText(
+    '请求时长 5 秒 · 平台回执时长 2400 ms。平台可能沿用请求值，实际片长和费用需另行核实。',
+  )
+  await duration.scrollIntoViewIfNeeded()
+  await expect(duration).toBeInViewport({ ratio: 1 })
+  expect(await duration.ariaSnapshot()).toContain('请求时长 5 秒 · 平台回执时长 2400 ms')
+  expect(await duration.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+  await page.screenshot({ path: test.info().outputPath('duration-reopened.png') })
   await finishWebAudit(page, traffic, services, blocked)
 })
 
