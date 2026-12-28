@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { bundleFixture, bundleItem } from './support/bundle-fixtures.mts'
 import { startBookStudioApiHarness } from './support/book-studio-http-setup.mts'
 import { flowAdminRequest } from './support/platform-admin-http.mts'
+import { revokeEntitlement } from './support/permissions-http-flow.mts'
 import { createNamedProject, createSyntheticGroup } from './support/projects-http-flow.mts'
 import {
   createTask,
@@ -211,11 +212,7 @@ async function checkBook(
   assert.equal((await pick('OPUS-SYN')).status, 200)
   assertError(await postTaskRaw(ctx, group, projectId, taskInput(templateId)), 403, 'TEMPLATE_UNAUTHORIZED')
 
-  const revoke = await ctx.client.request('/v1/workspaces/' + group.workspaceId + '/entitlements/cy', {
-    method: 'DELETE',
-    cookie: group.account.cookie,
-  })
-  assert.equal(revoke.status, 200)
+  await revokeEntitlement(ctx, group.account.cookie, group.workspaceId, 'cy')
   assert.equal((await pick('OPUS-SYN')).status, 403)
   assert.equal((await postTaskRaw(ctx, group, projectId, taskInput(local.templateId))).status, 403)
 }

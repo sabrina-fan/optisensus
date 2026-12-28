@@ -6,8 +6,8 @@ export const WORKBENCH_LABELS: Readonly<Record<WorkbenchKind, string>> = {
   jm: 'JM 工作台',
 }
 
-export type WorkspaceRole = 'owner' | 'admin' | 'member' | 'viewer'
-const WORKSPACE_ROLES: readonly WorkspaceRole[] = ['owner', 'admin', 'member', 'viewer']
+export type WorkbenchRole = 'admin' | 'member' | 'viewer'
+const WORKBENCH_ROLES: readonly WorkbenchRole[] = ['admin', 'member', 'viewer']
 
 export type AccessResult = {
   status: number
@@ -35,7 +35,6 @@ export function accessFail(code: string, message: string, status: number, reason
 }
 
 const identifierPattern = /^[A-Za-z0-9._:-]{1,128}$/u
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u
 const identityFields = [
   'actorId',
   'role',
@@ -54,30 +53,20 @@ export function isWorkbenchKind(value: unknown): value is WorkbenchKind {
   return typeof value === 'string' && (WORKBENCH_KINDS as readonly string[]).includes(value)
 }
 
-export function isWorkspaceRole(value: unknown): value is WorkspaceRole {
-  return typeof value === 'string' && (WORKSPACE_ROLES as readonly string[]).includes(value)
+export function isWorkbenchRole(value: unknown): value is WorkbenchRole {
+  return typeof value === 'string' && (WORKBENCH_ROLES as readonly string[]).includes(value)
 }
 
 export function isIdentifier(value: unknown): value is string {
   return typeof value === 'string' && identifierPattern.test(value)
 }
 
-export function canWriteRole(role: WorkspaceRole): boolean {
+export function canWriteRole(role: WorkbenchRole): boolean {
   return role !== 'viewer'
 }
 
-export function canManageWorkspace(role: WorkspaceRole): boolean {
-  return role === 'owner' || role === 'admin'
-}
-
-export function canAssignRole(actorRole: WorkspaceRole, newRole: WorkspaceRole): boolean {
-  if (actorRole === 'owner') return true
-  return actorRole === 'admin' && (newRole === 'member' || newRole === 'viewer')
-}
-
-export function canManageTargetRole(actorRole: WorkspaceRole, targetRole: WorkspaceRole): boolean {
-  if (actorRole === 'owner') return true
-  return actorRole === 'admin' && (targetRole === 'member' || targetRole === 'viewer')
+export function canManageWorkbench(role: WorkbenchRole): boolean {
+  return role === 'admin'
 }
 
 type RecordValue = Record<string, unknown>
@@ -102,14 +91,6 @@ function validName(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 200 && value.trim().length > 0
 }
 
-export function normalizeEmail(value: string): string {
-  return value.trim().toLowerCase()
-}
-
-function validEmail(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length <= 254 && emailPattern.test(normalizeEmail(value))
-}
-
 export function projectView(row: Record<string, unknown>): {
   id: string
   name: string
@@ -125,37 +106,6 @@ export function projectView(row: Record<string, unknown>): {
 }
 
 export type ParsedValue<T> = { ok: true; value: T } | { ok: false; tampered: boolean }
-
-export function parseWorkspaceCreateBody(body: unknown): ParsedValue<{ name: string; email: string }> {
-  const parsed = exactRecord(body, ['name', 'ownerEmail'])
-  if (!parsed.ok) return parsed
-  if (!validName(parsed.record.name) || !validEmail(parsed.record.ownerEmail)) {
-    return { ok: false, tampered: false }
-  }
-  return {
-    ok: true,
-    value: { name: parsed.record.name, email: normalizeEmail(parsed.record.ownerEmail) },
-  }
-}
-
-export function parseInvitationBody(body: unknown): ParsedValue<{ email: string; role: WorkspaceRole }> {
-  const parsed = exactRecord(body, ['email', 'role'])
-  if (!parsed.ok) return parsed
-  if (!validEmail(parsed.record.email) || !isWorkspaceRole(parsed.record.role)) {
-    return { ok: false, tampered: false }
-  }
-  return {
-    ok: true,
-    value: { email: normalizeEmail(parsed.record.email), role: parsed.record.role },
-  }
-}
-
-export function parseRoleBody(body: unknown): ParsedValue<WorkspaceRole> {
-  const parsed = exactRecord(body, ['role'])
-  if (!parsed.ok) return parsed
-  if (!isWorkspaceRole(parsed.record.role)) return { ok: false, tampered: false }
-  return { ok: true, value: parsed.record.role }
-}
 
 export function parseWorkbenchBody(body: unknown): ParsedValue<WorkbenchKind> {
   const parsed = exactRecord(body, ['workbench'])

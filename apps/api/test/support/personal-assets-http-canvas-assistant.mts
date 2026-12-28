@@ -4,7 +4,12 @@ import {
   failAssistantOutbox,
   expireAssistantLease,
 } from '../../../../infrastructure/database/support/ic011-assistant-resource-probe.mts'
-import { acceptInvitation, createActiveAccount, inviteMember } from './permissions-http-flow.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  updateMemberRole,
+} from './permissions-http-flow.mts'
 import { insertIc011AssetOutbox } from '../../../../infrastructure/database/support/ic011-resource-release-probe.mts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
@@ -317,13 +322,13 @@ async function revokedDuringHold(fx: Fixture, author: Fixture) {
   const undo = change.undo()
   await gate.started
   try {
-    const path = '/v1/workspaces/' + fx.group.workspaceId + '/members/' + author.group.account.userId
-    const result = await fx.ctx.client.request(path, {
-      method: 'PATCH',
-      cookie: fx.group.account.cookie,
-      body: { role: 'viewer' },
-    })
-    assert.equal(result.status, 200, result.text)
+    await updateMemberRole(
+      fx.ctx,
+      fx.group.account.cookie,
+      fx.group.workspaceId,
+      author.group.account.userId,
+      'viewer',
+    )
   } finally {
     gate.release()
   }

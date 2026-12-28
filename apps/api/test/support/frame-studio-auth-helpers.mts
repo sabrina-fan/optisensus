@@ -6,6 +6,8 @@ import {
   acceptInvitation,
   createActiveAccount,
   inviteMember,
+  removeMember,
+  revokeEntitlement,
   type ActiveAccount,
   type PermissionContext,
 } from './permissions-http-flow.mts'
@@ -42,19 +44,11 @@ export async function removeStudioMember(
   sc: StudioScenario,
   userId: string,
 ): Promise<void> {
-  const response = await createApiClient(h.base).request(
-    `/v1/workspaces/${sc.group.workspaceId}/members/${userId}`,
-    { method: 'DELETE', cookie: sc.group.account.cookie },
-  )
-  assert.equal(response.status, 200, response.text)
+  await removeMember(contextOf(h), sc.group.account.cookie, sc.group.workspaceId, userId)
 }
 
 export async function revokeStudioCyEntitlement(h: FrameStudioHarness, sc: StudioScenario): Promise<void> {
-  const response = await createApiClient(h.base).request(
-    `/v1/workspaces/${sc.group.workspaceId}/entitlements/cy`,
-    { method: 'DELETE', cookie: sc.group.account.cookie },
-  )
-  assert.equal(response.status, 200, response.text)
+  await revokeEntitlement(contextOf(h), sc.group.account.cookie, sc.group.workspaceId, 'cy')
 }
 
 export async function signInStudioAccount(

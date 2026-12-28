@@ -9,7 +9,7 @@ import {
 } from '../../../../infrastructure/database/support/container.mts'
 import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
 import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
-import type { ApiResponse } from './identity-http-client.mts'
+import type { ApiResponse, RequestOptions } from './identity-http-client.mts'
 import { createApiClient } from './identity-http-client.mts'
 import {
   adminToken,
@@ -93,6 +93,7 @@ export type FrameStudioHarness = {
     body?: unknown,
   ): Promise<ApiResponse>
   output(): string
+  request(path: string, options?: RequestOptions): Promise<ApiResponse>
   startWorker(options?: {
     env?: Readonly<Record<string, string>>
     readyTimeoutMs?: number
@@ -364,6 +365,7 @@ function createHarness(
     rawGet: harnessRawGet,
     usage: harnessUsage,
     output: () => ctx.running?.output() ?? '',
+    request: (path, options) => createApiClient(ctx.base).request(path, options),
     startWorker: startStudioWorker,
     stopWorker: stopStudioWorker,
     close: closeStudioHarness,

@@ -1,6 +1,5 @@
-import { accessFail, canManageWorkspace, type ParsedValue } from './access-policy.js'
+import { accessFail, canManageWorkbench, type ParsedValue, type WorkbenchRole } from './access-policy.js'
 import { logStructured } from './observability-log.js'
-import type { MembershipRecord } from './access-records.js'
 
 type Fields = Readonly<Record<string, unknown>>
 type Failure = { code: string; message: string; status?: number }
@@ -25,8 +24,12 @@ export class AccessGuard {
     })
   }
 
-  requireManager(membership: MembershipRecord, action: string, fields: Fields): void {
-    if (!canManageWorkspace(membership.role)) {
+  requireManager(
+    membership: { readonly userId: string; readonly role: WorkbenchRole },
+    action: string,
+    fields: Fields,
+  ): void {
+    if (!canManageWorkbench(membership.role)) {
       this.deny(
         action,
         'role_forbidden',

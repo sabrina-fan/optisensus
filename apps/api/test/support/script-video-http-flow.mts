@@ -19,7 +19,7 @@ import {
   type ProjectIdentity,
   type SyntheticGroup,
 } from './projects-http-flow.mts'
-import type { WorkspaceRole } from '../../src/access-policy.ts'
+import type { WorkbenchRole } from '../../src/access-policy.ts'
 
 export const SCRIPTS_TWO = [
   '场景：办公室收箱子\n竖屏 8 秒\n女1 把笔记本放进纸箱。\n女2：你就这么走了？',
@@ -94,7 +94,7 @@ export async function addScriptVideoMember(
   ctx: PermissionContext,
   target: ScriptVideoTarget,
   label: string,
-  role: WorkspaceRole,
+  role: WorkbenchRole,
 ): Promise<string> {
   const email = `sv-${label}-${role}@example.test`
   const account = await createActiveAccount(ctx, email, `SV ${label} ${role}`)

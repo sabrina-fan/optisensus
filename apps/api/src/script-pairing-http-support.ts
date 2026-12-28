@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from './access-policy.js'
+import type { WorkbenchRole } from './access-policy.js'
 import type { ScriptPairingScope } from './script-pairing/types.js'
 
 export type ScriptPairingRoute = {
@@ -14,7 +14,7 @@ export type ScriptPairingHttpScope = {
   ownerNamespace: string
   projectId: string
   workbench: 'cy'
-  role: WorkspaceRole
+  role: WorkbenchRole
   canWrite: boolean
 }
 

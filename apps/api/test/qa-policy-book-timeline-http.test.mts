@@ -12,7 +12,12 @@ import { createDraftWithAudio } from './support/book-studio-creation-http-suppor
 import { assertError } from './support/book-studio-http-assert.mts'
 import { studioPdf } from './support/book-studio-fixture.mts'
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
-import { acceptInvitation, createActiveAccount, inviteMember } from './support/permissions-http-flow.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  updateMemberRole,
+} from './support/permissions-http-flow.mts'
 
 let harness: BookStudioApiHarness
 let ctx: FlowContext
@@ -115,11 +120,7 @@ test('不同成员时间轴缓存隔离，角色降级后拒绝且不产生新�
   const memberLock = await lockStudioDraft(ctx, memberGroup, bookId, draftId)
   assert.equal(memberLock.status, 200, memberLock.text)
   assert.equal(speechPosts(), base + 2, '不同成员不应复用彼此的时间轴缓存')
-  const downgraded = await ctx.client.request(
-    `/v1/workspaces/${group.workspaceId}/members/${member.userId}`,
-    { method: 'PATCH', cookie: group.account.cookie, body: { role: 'viewer' } },
-  )
-  assert.equal(downgraded.status, 200, downgraded.text)
+  await updateMemberRole(ctx, group.account.cookie, group.workspaceId, member.userId, 'viewer')
   const denied = await lockStudioDraft(ctx, memberGroup, bookId, draftId)
   assert.equal(denied.status, 403, denied.text)
   assert.equal(speechPosts(), base + 2, '降级后不得触碰缓存或重新转写')

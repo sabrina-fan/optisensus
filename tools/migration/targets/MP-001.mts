@@ -96,7 +96,7 @@ async function list({ workspaceId, workbench, member, role }: Outputs) {
     { id: 'ws1', name: 'test' },
     { id: 'ws2', name: 'other' },
   ]
-  const memberships = member ? [{ id: 'm1', workspaceId: 'ws1', userId: 'alice', role }] : []
+  const memberships = member ? [{ id: 'm1', workspaceId: 'ws1', userId: 'alice', grants: { e1: role } }] : []
   const entitlements = [
     { id: 'e1', workspaceId: 'ws1', workbench: 'ic' as const, ownerNamespace: 'ns_a' },
     { id: 'e2', workspaceId: 'ws2', workbench: 'ic' as const, ownerNamespace: 'ns_b' },

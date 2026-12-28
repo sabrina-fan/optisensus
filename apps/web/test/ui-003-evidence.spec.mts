@@ -239,7 +239,11 @@ async function verifyConnectionDiagnostics(page: Page, probes: () => number) {
     id: 'membership-ui003-evidence',
     workspaceId: 'workspace-web',
     userId: data.accounts.multi.userId,
-    role: 'owner',
+    grants: {
+      'entitlement-web-ic': 'admin',
+      'entitlement-web-cy': 'admin',
+      'entitlement-web-jm': 'admin',
+    },
   })
   await page.getByTestId('probe-button').click()
   await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'ok')

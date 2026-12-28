@@ -12,7 +12,7 @@ import {
   listOutputsBody,
 } from './extensions-http-flow.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
-import { grantEntitlement } from './permissions-http-flow.mts'
+import { grantEntitlement, removeMember, revokeEntitlement } from './permissions-http-flow.mts'
 
 const filmGrain = { kind: 'effect', name: 'effect.film-grain', version: '1.0.0' } as const
 const filmGrainInput = { videoVersionId: 'video-1', intensity: 0.5 }
@@ -126,20 +126,6 @@ export async function verifyMultiWorkbenchNamespaceIsolation(
   ])
 }
 
-async function revokeEntitlement(
-  ctx: FlowContext,
-  cookie: string,
-  workspaceId: string,
-  workbench: string,
-): Promise<void> {
-  const response = await ctx.client.request(`/v1/workspaces/${workspaceId}/entitlements/${workbench}`, {
-    method: 'DELETE',
-    cookie,
-  })
-  assert.equal(response.status, 200)
-  assert.deepEqual(response.body, { status: 'ok' })
-}
-
 async function verifyRevokedAccessDenied(
   ctx: FlowContext,
   data: ExtensionHttpData,
@@ -184,11 +170,7 @@ export async function verifyRevocationIsolation(ctx: FlowContext, data: Extensio
     [newId],
   )
 
-  const removed = await ctx.client.request(`/v1/workspaces/${ws}/members/${data.accounts.member.userId}`, {
-    method: 'DELETE',
-    cookie: owner,
-  })
-  assert.equal(removed.status, 200)
+  await removeMember(ctx, owner, ws, data.accounts.member.userId)
   assertWorkbenchDenied(await discoverExtensions(ctx, member, ws, 'ic'), [
     freshNamespace,
     data.namespaces.ic,

@@ -73,13 +73,6 @@
     {
       "owner": "platform/identity",
       "schema": "business",
-      "table": "invitations",
-      "model": "invitation",
-      "role": "identity_app"
-    },
-    {
-      "owner": "platform/identity",
-      "schema": "business",
       "table": "workbench_entitlements",
       "model": "workbenchEntitlement",
       "role": "identity_app"
@@ -1036,7 +1029,6 @@
       "infrastructure/database/src/ic-system-skills.mts",
       "apps/api/src/access-workspace-store.ts",
       "apps/api/src/access-entitlement-store.ts",
-      "apps/api/src/access-invitation-store.ts",
       "apps/api/src/access-store.ts"
     ],
     "platform/project": [

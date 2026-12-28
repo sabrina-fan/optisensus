@@ -78,7 +78,11 @@ export async function createFirstAccount(ctx: FlowContext): Promise<void> {
     id: 'membership-http-test-owner',
     workspaceId: 'workspace-http',
     userId: createdUser.id,
-    role: 'owner',
+    grants: {
+      'entitlement-http-ic': 'admin',
+      'entitlement-http-cy': 'admin',
+      'entitlement-http-jm': 'admin',
+    },
   })
   const stored = await readStoredCredential(ctx.authUrl, ownerEmail, true)
   assert.equal(stored.userId, createdUser.id)

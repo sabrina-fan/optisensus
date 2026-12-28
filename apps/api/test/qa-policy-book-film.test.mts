@@ -36,7 +36,7 @@ const SCOPE: ServiceScope = {
   workspaceId: 'ws_1',
   workbench: 'cy',
   ownerNamespace: 'ns_1',
-  role: 'owner',
+  role: 'admin',
   canWrite: true,
 }
 

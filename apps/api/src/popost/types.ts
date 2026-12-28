@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from '../access-policy.js'
+import type { WorkbenchRole } from '../access-policy.js'
 
 export type PopostFormat = 'video' | 'graphic'
 export type PopostStyle = 'dissolve' | 'signal'
@@ -17,7 +17,7 @@ export type PopostOwnerScope = PopostScope & { ownerUserId: string }
 
 export type PopostHttpScope = PopostScope & {
   userId: string
-  role: WorkspaceRole
+  role: WorkbenchRole
   canWrite: boolean
 }
 

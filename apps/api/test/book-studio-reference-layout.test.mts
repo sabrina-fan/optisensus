@@ -29,7 +29,7 @@ const scope = {
   workspaceId: 'ws',
   workbench: 'cy' as const,
   ownerNamespace: 'ns',
-  role: 'owner' as const,
+  role: 'admin' as const,
   canWrite: true,
 }
 const script = '正文。结尾。'

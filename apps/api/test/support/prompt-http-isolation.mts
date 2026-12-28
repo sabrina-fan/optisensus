@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
-import { acceptInvitation, createActiveAccount, inviteMember } from './permissions-http-flow.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  grantEntitlement,
+  inviteMember,
+  revokeEntitlement,
+} from './permissions-http-flow.mts'
 import { createPromptGroup } from './prompt-http-fixtures.mts'
 import {
   assertPromptFailure,
@@ -217,20 +223,10 @@ async function verifyNamespaceRotation(ctx: PermissionContext): Promise<void> {
     title: '轮换前提示词',
     promptText: '轮换前正文',
   })
-  const revoked = await ctx.client.request(`/v1/workspaces/${group.workspaceId}/entitlements/ic`, {
-    method: 'DELETE',
-    cookie: group.account.cookie,
-  })
-  assert.equal(revoked.status, 200)
+  await revokeEntitlement(ctx, group.account.cookie, group.workspaceId, 'ic')
   const denied = await ctx.client.request(promptsPath(group), { cookie: group.account.cookie })
   assertPromptFailure(denied, 403, 'WORKBENCH_FORBIDDEN', [group.namespace, prompt.title])
-  const granted = await ctx.client.request(`/v1/workspaces/${group.workspaceId}/entitlements`, {
-    method: 'POST',
-    cookie: group.account.cookie,
-    body: { workbench: 'ic' },
-  })
-  assert.equal(granted.status, 201)
-  const namespace = (granted.body as { entitlement: { ownerNamespace: string } }).entitlement.ownerNamespace
+  const namespace = await grantEntitlement(ctx, group.account.cookie, group.workspaceId, 'ic')
   assert.notEqual(namespace, group.namespace)
   const rotated: SyntheticGroup = { ...group, namespace }
   assert.equal((await listPrompts(ctx, rotated)).total, 0)
