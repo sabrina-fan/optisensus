@@ -1,16 +1,52 @@
 import { expect, test, type Page } from '@playwright/test'
+import { deferred } from '../../api/test/support/worker-platform-proxy.mts'
 import { login, withAssistant } from './support/qa-ica-browser.mts'
 
-async function checkFocus(page: Page) {
+async function checkFocus(page: Page, focusShot: string) {
   const overlay = page.getByTestId('director-overlay')
   const close = page.getByTestId('director-close')
   const trigger = page.getByTestId('canvas-director-new')
-  await trigger.press('Enter')
+  const stage = page.getByTestId('director-stage')
+  const batch = overlay.getByRole('button', { name: /批量截图/ })
+  const model = deferred()
+  await page.route(
+    '**/ic-005/models/*.glb',
+    async (route) => {
+      await model.promise
+      await route.fallback()
+    },
+    { times: 1 },
+  )
+  try {
+    await trigger.press('Enter')
+    await expect(close).toBeFocused()
+    await expect(page.getByTestId('director-stage-canvas')).toBeVisible()
+    await expect(stage).toHaveAttribute('data-ready', 'false')
+    await page.keyboard.press('Shift+Tab')
+    await expect(overlay.locator(':focus')).toHaveCount(1)
+    await expect(close).not.toBeFocused()
+    await expect(batch).toBeFocused()
+    await expect(batch).toBeDisabled()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('director-capture-status')).toHaveAttribute('data-state', 'idle')
+  } finally {
+    model.resolve()
+  }
+  await expect(stage).toHaveAttribute('data-ready', 'true')
+  await expect(page.getByTestId('director-capture')).toBeEnabled()
+  await expect(batch).toBeEnabled()
+  await expect(batch).toBeFocused()
+  await page.screenshot({ path: focusShot, animations: 'disabled' })
+  await page.keyboard.press('Tab')
   await expect(close).toBeFocused()
-  await expect(page.getByTestId('director-stage-canvas')).toBeVisible()
   await page.keyboard.press('Shift+Tab')
-  await expect(overlay.locator(':focus')).toHaveCount(1)
-  await expect(close).not.toBeFocused()
+  await expect(batch).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByTestId('director-capture')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(overlay.getByRole('button', { name: '保存工程与机位' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await expect(close).toBeFocused()
   await page.getByTestId('archive-export-button').evaluate((el) => el.focus())
@@ -36,7 +72,7 @@ test('IC-005 导演台隔离背景导出，循环焦点，返回原入口', asyn
       for (let n = 0; n < 3 && (await page.locator('html').getAttribute('data-theme')) !== theme; n++)
         await page.getByTestId('theme-toggle').first().click()
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-      await checkFocus(page)
+      await checkFocus(page, info.outputPath(theme + '-keyboard.png'))
       await trigger.click()
       const overlay = page.getByTestId('director-overlay')
       await expect(page.getByTestId('director-stage')).toHaveAttribute('data-ready', 'true')

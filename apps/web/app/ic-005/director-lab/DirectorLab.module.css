@@ -208,10 +208,11 @@
   border: 1px solid #b9cce0;
 }
 
-.secondaryButton:hover:not(:disabled) {
+.secondaryButton:hover:not(:disabled, [aria-disabled='true']) {
   background: #e6f0fb;
 }
 
+.secondaryButton[aria-disabled='true'],
 .secondaryButton:disabled,
 .dangerButton:disabled,
 .captureButton:disabled,

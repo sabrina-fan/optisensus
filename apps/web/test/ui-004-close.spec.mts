@@ -200,8 +200,17 @@ async function checkResponsiveConnections(page: Page, { nodes, surface, edges }:
       expect((await edges.getAttribute('d'))?.length).toBeGreaterThan(20)
       await nodes.last().getByLabel('输入端口').click()
       await expect(edges).toHaveCount(0)
+      const status = page.getByTestId('board-status')
+      await expect(status).toContainText('已断开输入连线')
       await page.keyboard.press('Control+z')
       await expect(edges).toHaveCount(1)
+      await expect(status).toContainText('已撤销 · 当前 1 条连线')
+      await page.keyboard.press('Control+Shift+z')
+      await expect(edges).toHaveCount(0)
+      await expect(status).toContainText('已重做 · 当前 0 条连线')
+      await page.keyboard.press('Control+z')
+      await expect(edges).toHaveCount(1)
+      await expect(status).toContainText('已撤销 · 当前 1 条连线')
       await page.screenshot({
         path: evidence + 'close-' + theme + '-' + width + '.png',
         animations: 'disabled',

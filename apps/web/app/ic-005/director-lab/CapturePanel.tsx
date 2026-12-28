@@ -65,6 +65,8 @@ export function CapturePanel({ controller }: { controller: DirectorLabController
   const plan = active ? cameraCapturePlan(project, active.id) : null
   const blocked = controller.captureBlockedReason !== null
   const disabled = blocked || controller.capturing || !controller.hydrated
+  const selected = selectedCameraIds(project).length
+  const batchDisabled = disabled || !selected
   const specText = plan
     ? `输出：${plan.filename} · ${plan.width}×${plan.height} · ${plan.camera.name} · 工程 v${project.revision}`
     : '输出：无机位'
@@ -97,13 +99,16 @@ export function CapturePanel({ controller }: { controller: DirectorLabController
       >
         {controller.capturing ? '正在取景并校验 PNG…' : '截图当前机位并写回画布'}
       </button>
+      {/* 保留对话框末端的焦点，模型就绪时只改变能否执行。 */}
       <button
         type="button"
         className={styles.secondaryButton}
-        disabled={disabled || !selectedCameraIds(project).length}
-        onClick={() => void controller.actions.capture('batch')}
+        aria-disabled={batchDisabled}
+        onClick={() => {
+          if (!batchDisabled) void controller.actions.capture('batch')
+        }}
       >
-        批量截图并写回（{selectedCameraIds(project).length}）
+        批量截图并写回（{selected}）
       </button>
       <CaptureStatus state={controller.captureState.state} text={controller.captureState.text} />
       <LatestCapture controller={controller} />
