@@ -1,3 +1,4 @@
+import { DefinitionTarget } from './DefinitionTarget.tsx'
 import { workbenchNames } from '../../../lib/workbench-names.ts'
 import { id, labels, role, rows, type Bench } from './access.ts'
 import { update } from './actions.ts'
@@ -73,7 +74,12 @@ export function Opening({ row, platform, space, workbench }: Props) {
       )}
       {row && (
         <>
-          {platform && <Assignment scope={scope} />}
+          {platform && (
+            <>
+              <DefinitionTarget space={space} workbench={workbench} />
+              <Assignment scope={scope} />
+            </>
+          )}
           {rows(row.members).map((member) => (
             <Assignment key={id(member.userId) + role(member.role)} member={member} scope={scope} />
           ))}

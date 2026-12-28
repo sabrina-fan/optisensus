@@ -7,7 +7,7 @@ import {
   modelSettingsBase,
 } from '../../../../lib/model-settings-client.ts'
 import type { ModelCapability, ModelWorkbenchSelection } from '../../../../lib/model-settings-model.ts'
-import { roleLabel, type WorkbenchDetail } from '../../../../lib/workbench-model.ts'
+import { canConfigure, roleLabel, type WorkbenchDetail } from '../../../../lib/workbench-model.ts'
 import { IcSystemPromptsPanel } from './IcSystemPromptsPanel.tsx'
 import { ModelMemberPanel } from './ModelMemberPanel.tsx'
 import { ModelSelectionPanel } from './ModelSelectionPanel.tsx'
@@ -25,10 +25,6 @@ async function loadModelSettings(base: string): Promise<LoadedData> {
     fetchModelSelections(base),
   ])
   return { capabilities, selections }
-}
-
-function isModelManager(detail: WorkbenchDetail): boolean {
-  return detail.canConfigure ?? (detail.role === 'owner' || detail.role === 'admin')
 }
 
 function PanelHeader({
@@ -163,7 +159,7 @@ function PanelBody({
       ) : (
         <p className={styles.hint} data-testid="model-settings-role-hint">
           当前角色为{roleLabel(detail)}
-          ，仅可查看并选择已授权的模型配置；工作台默认选择需所有者或管理员维护，共享模型目录仅限平台管理员维护。越权修改会被服务端拒绝并记录审计。
+          ，仅可查看并选择已授权的模型配置；工作台默认选择需本台管理员维护，共享模型目录仅限平台管理员维护。越权修改会被服务端拒绝并记录审计。
         </p>
       )}
       <ModelMemberPanel
@@ -180,7 +176,7 @@ function PanelBody({
 
 export function ModelSettingsPanel({ detail }: { detail: WorkbenchDetail }) {
   const base = modelSettingsBase(detail.workspace.id, detail.workbench)
-  const canManage = isModelManager(detail)
+  const canManage = canConfigure(detail)
   const state = useModelSettingsData(base)
   const [refresh, setRefresh] = useState(0)
   const [notice, setNotice] = useState<ModelNotice | null>(null)

@@ -196,6 +196,7 @@ function ImageWorkflowsPageView({
           base={base}
           templatesBase={templatesBase}
           canvasesBase={canvasesBase}
+          canConfigure={detail.canConfigure ?? project.canWrite}
           canWrite={project.canWrite}
         />
       </section>

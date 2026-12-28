@@ -54,10 +54,12 @@ export function ImageWorkflowWorkspace({
   templatesBase,
   canvasesBase,
   canWrite,
+  canConfigure,
 }: {
   base: string
   templatesBase: string
   canvasesBase: string
+  canConfigure: boolean
   canWrite: boolean
 }) {
   const wf = useImageWorkflowWorkspace({ base, templatesBase, canvasesBase, canWrite })
@@ -68,10 +70,15 @@ export function ImageWorkflowWorkspace({
     <div className={styles.page} data-testid="image-workflow-workspace">
       <Feedback wf={wf} />
       {!canWrite ? <ReadonlyNote /> : null}
+      {canWrite && !canConfigure && (
+        <p className={styles.panelNote}>
+          请选择管理员已绑定的模板，填写本次参数并运行。模板和节点映射由工作台管理员维护。
+        </p>
+      )}
       {wf.state.loading ? null : (
         <div className={styles.layout}>
           <div className={styles.column}>
-            <BindingPanel wf={wf} canWrite={canWrite} />
+            <BindingPanel wf={wf} canWrite={canWrite && canConfigure} />
             <RunHistory
               runs={wf.state.runs}
               activeRunId={run?.runId ?? null}

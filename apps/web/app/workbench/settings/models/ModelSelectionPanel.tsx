@@ -338,7 +338,7 @@ export function ModelSelectionPanel({ base, capabilities, selections, onRefresh,
         <div>
           <h3>本工作台模型选择与业务参数</h3>
           <p className={styles.hint} data-testid="shared-catalog-readonly-notice">
-            共享模型目录、凭据与版本发布由平台管理员统一维护。工作空间所有者与管理员仅可在此为本工作台选择已授权模型并配置允许的业务参数默认值，不可写入共享目录。
+            共享模型目录、凭据与版本发布由平台管理员统一维护。有配置权限的管理员可在此为本工作台选择已授权模型并配置允许的业务参数默认值，不可写入共享目录。
           </p>
         </div>
       </div>

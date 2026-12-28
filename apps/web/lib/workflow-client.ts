@@ -1,4 +1,5 @@
-import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { refreshDeniedAccess } from './access-refresh.ts'
+import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import type { WorkflowCreated, WorkflowDefinition, WorkflowRun, WorkflowSample } from './workflow-types.ts'
 
 export class WorkflowClientError extends Error {
@@ -36,6 +37,7 @@ async function requestObject(
     credentials: 'same-origin',
   })
   const payload = await readJsonRecord(response)
+  if (init?.method === 'POST') refreshDeniedAccess(response, payload)
   if (!response.ok) {
     const code = typeof payload?.code === 'string' ? payload.code : 'WORKFLOW_REQUEST_FAILED'
     throw new WorkflowClientError(code, safeErrorMessage(payload, fallback), response.status)
@@ -121,4 +123,38 @@ export async function decideWorkflowStep(
     '提交审批决定失败',
   )
   return runOf(payload, '工作流运行响应异常')
+}
+
+function summary(value: unknown) {
+  const row = asRecord(value)
+  if (
+    !row ||
+    typeof row.workflowId !== 'string' ||
+    typeof row.name !== 'string' ||
+    typeof row.latestVersion !== 'number'
+  )
+    throw Error('工作流版本无效')
+  return { workflowId: row.workflowId, name: row.name, latestVersion: row.latestVersion }
+}
+export async function listPublished(base: string) {
+  const data = await requestObject(base, undefined, '工作流列表读取失败')
+  if (!Array.isArray(data.workflows)) throw Error('工作流列表无效')
+  return data.workflows.map(summary)
+}
+export async function readPublished(base: string, key: string) {
+  const data = await requestObject(base + '/' + encodeURIComponent(key), undefined, '读取定义失败')
+  const row = asRecord(data.workflow)
+  if (!row || !asRecord(row.definition)) throw Error('无法读取工作流定义')
+  return { ...summary(row), definition: row.definition }
+}
+export async function publishDefinition(
+  base: string,
+  name: string,
+  definition: unknown,
+  current?: { workflowId: string; latestVersion: number },
+) {
+  const path = current ? base + '/' + encodeURIComponent(current.workflowId) + '/versions' : base
+  const body = current ? { expectedVersion: current.latestVersion, definition } : { name, definition }
+  const result = await requestObject(path, postJson(body), '工作流发布失败')
+  return summary(result.workflow)
 }

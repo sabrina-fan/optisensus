@@ -1,3 +1,5 @@
+import { roleLabel } from '../../../lib/workbench-model.ts'
+import { selectToolWorkspaces } from '../../../lib/ic-tool-workspaces.ts'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
@@ -30,26 +32,21 @@ function Notice({ testId, title, message }: { testId: string; title: string; mes
   )
 }
 
-function requestedWorkspaceId(value: string | string[] | undefined): string | undefined {
-  if (value === undefined) return undefined
-  return typeof value === 'string' ? value : ''
-}
-
 type WorkspaceListData = Extract<Awaited<ReturnType<typeof loadWorkspaceList>>, { kind: 'data' }>['data']
 
 function icWorkspaceOptions(workspaces: WorkspaceListData): AssistantWorkspaceOption[] {
   return workspaces.flatMap((workspace) => {
     const entry = workspace.workbenches.find((item) => item.workbench === 'ic')
     if (!entry?.role) return []
-    return [{ id: workspace.id, name: workspace.name, role: entry.role, canWrite: entry.canWrite }]
+    return [
+      {
+        id: workspace.id,
+        name: workspace.name,
+        role: entry.entitlementId ? roleLabel(entry) : entry.role,
+        canWrite: entry.canWrite,
+      },
+    ]
   })
-}
-
-function initialWorkspaceId(
-  workspaces: readonly AssistantWorkspaceOption[],
-  requested: string | undefined,
-): string {
-  return workspaces.some((item) => item.id === requested) ? (requested as string) : (workspaces[0]?.id ?? '')
 }
 
 export default async function AssistantLabPage({ searchParams }: PageProps) {
@@ -85,8 +82,9 @@ export default async function AssistantLabPage({ searchParams }: PageProps) {
       />
     )
   }
-  const workspaces = icWorkspaceOptions(listed.data)
-  if (workspaces.length === 0) {
+  const workspaces = selectToolWorkspaces(icWorkspaceOptions(listed.data), (await searchParams).workspaceId)
+  const initial = workspaces[0]
+  if (!initial) {
     return (
       <Notice
         testId="assistant-lab-denied"
@@ -95,9 +93,5 @@ export default async function AssistantLabPage({ searchParams }: PageProps) {
       />
     )
   }
-  const query = await searchParams
-  const requested = requestedWorkspaceId(query.workspaceId)
-  return (
-    <AssistantLab workspaces={workspaces} initialWorkspaceId={initialWorkspaceId(workspaces, requested)} />
-  )
+  return <AssistantLab workspaces={workspaces} initialWorkspaceId={initial.id} />
 }

@@ -1,0 +1,33 @@
+.panel,
+.panel form,
+.panel label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 10px;
+}
+.panel {
+  border: 1px solid var(--os-color-border);
+  border-radius: 14px;
+  padding: 16px;
+}
+.panel h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.panel :is(select, input, textarea, pre) {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-border);
+  border-radius: 8px;
+  padding: 10px;
+  color: inherit;
+  overflow: auto;
+}
+.panel :is(textarea, pre) {
+  font: 13px/1.5 var(--os-font-mono);
+}
+.panel [role='alert'] {
+  color: var(--os-color-danger);
+}

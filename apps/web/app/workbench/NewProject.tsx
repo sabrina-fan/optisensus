@@ -1,5 +1,6 @@
 'use client'
 
+import { refreshDeniedAccess } from '../../lib/access-refresh.ts'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { asRecord, readJsonRecord } from '../../lib/identity-client.ts'
 import type { WorkbenchKind } from '../../lib/workbench-model.ts'
@@ -20,7 +21,7 @@ async function create(target: Target, name: string) {
     redirect: 'error',
   })
   if (response.status === 401) return { error: '登录已过期，请重新登录。' }
-  if (response.status === 403) window.location.reload()
+  if (response.status === 403) refreshDeniedAccess(response, await readJsonRecord(response))
   if ([403, 404].includes(response.status)) return { error: '当前工作台已不可写，请刷新后查看权限。' }
   if (!response.ok) return { error: '无法创建项目，请稍后重试。' }
   const id = await createdId(response)

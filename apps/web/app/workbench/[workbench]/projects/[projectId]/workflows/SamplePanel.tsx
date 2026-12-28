@@ -84,6 +84,7 @@ function SampleActions({
 
 export function SamplePanel({
   sample,
+  canCreate,
   canWrite,
   busy,
   onStart,
@@ -91,6 +92,7 @@ export function SamplePanel({
   onMissingCheck,
 }: {
   sample: WorkflowSample
+  canCreate: boolean
   canWrite: boolean
   busy: string | null
   onStart: () => void
@@ -116,12 +118,13 @@ export function SamplePanel({
       </div>
       <DefinitionSteps steps={sample.definition.steps} />
       <SampleActions
-        canWrite={canWrite}
+        canWrite={canWrite && canCreate}
         busy={busy}
         onStart={onStart}
         onCycleCheck={onCycleCheck}
         onMissingCheck={onMissingCheck}
       />
+      {canWrite && !canCreate && <p>请选择上方已发布的版本运行。样例定义由管理员维护。</p>}
       {!canWrite ? (
         <p className={styles.readonlyNote} data-testid="workflow-readonly-note">
           当前为只读成员：可以查看样例与运行状态，不能创建、推进、审批或恢复运行。
