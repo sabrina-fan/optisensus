@@ -141,6 +141,8 @@ export async function prepareMediaJob(
     })
     const timeline = await prepareWork(dir, config)
     const { frameCount } = timeline
+    if (!videoCalibration(job.parameters, frameCount))
+      return depthFail('INVALID_DEPTH_REQUEST', '工作片缺少逐帧校准参数', 400)
     if (job.cameraMotion.some((k) => k.frame >= frameCount))
       return depthFail('INVALID_DEPTH_REQUEST', '相机关键帧越界')
     const file = await media(join(dir, 'work.mp4'))
