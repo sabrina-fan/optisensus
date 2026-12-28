@@ -1,9 +1,9 @@
 import { runAdapter } from '../adapter.mts'
 import { access, statusOf, type Bench } from '../workbench-fixture.mts'
-import type { WorkbenchRole } from '../../../apps/api/src/access-policy.ts'
+import { workbenchRole, type SampleRole } from '../sample-role.mts'
 const { historyRetentionExpiry, historyIsRestorable } =
   await import('../../../apps/api/src/project-history/rules.ts')
-type Input = { workbench: Bench; route: Bench | 'other'; role: WorkbenchRole; body: Record<string, string> }
+type Input = { workbench: Bench; route: Bench | 'other'; role: SampleRole; body: Record<string, string> }
 type Body = { project: { name: string; id: string; version: number } }
 type Coexist = { workbench: Bench; create: Bench[]; name: string; rename: string }
 async function coexist(input: Coexist) {
@@ -33,7 +33,8 @@ await runAdapter(async (input: Input | Coexist | { retention: [string, string] }
     )
   }
   if ('create' in input) return coexist(input)
-  const { workbench, route, role, body } = input
+  const { workbench, route, body } = input
+  const role = workbenchRole(input.role)
   const { service, membership } = access('member')
   const created = await service.createProject('ws', workbench, { name: '同名' }, undefined)
   const { project } = created.body as Body

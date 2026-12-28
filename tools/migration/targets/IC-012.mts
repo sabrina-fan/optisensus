@@ -1,9 +1,9 @@
 import { jsonObject, runAdapter } from '../adapter.mts'
-import type { WorkbenchRole } from '../../../apps/api/src/access-policy.ts'
+import { workbenchRole, type SampleRole } from '../sample-role.mts'
 import { parseAdminUsersPayload } from '../../../apps/web/lib/admin-console-model.ts'
 const { AccessGuard } = await import('../../../apps/api/src/access-guard.ts')
 const { AccessError, parseWorkspaceSettingsBody } = await import('../../../apps/api/src/access-policy.ts')
-type Input = { role: WorkbenchRole; body: unknown } | { payload: unknown }
+type Input = { role: SampleRole; body: unknown } | { payload: unknown }
 
 await runAdapter((input: Input) => {
   if ('payload' in input) return parseAdminUsersPayload(input.payload)
@@ -18,7 +18,7 @@ await runAdapter((input: Input) => {
       if (event !== 'access.decision') throw new Error('意外日志事件')
       denials.push({ outcome, reason, action: loggedAction })
     }
-    guard.requireManager({ userId: 'account', role: input.role }, action, fields)
+    guard.requireManager({ userId: 'account', role: workbenchRole(input.role) }, action, fields)
     const value = guard.parseBody(parseWorkspaceSettingsBody(input.body), action, fields)
     return { value, denials }
   } catch (error) {

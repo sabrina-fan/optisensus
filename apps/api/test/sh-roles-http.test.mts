@@ -68,6 +68,12 @@ async function migrate(
     userId: account.userId,
     role: 'owner',
   })
+  await api(account.cookie, roles + '/assign', 400, {
+    ...openings[0],
+    userId: member.userId,
+    role: 'viewer',
+    actorId: 'forged-operator',
+  })
   await api(account.cookie, base + '/members/' + member.userId, 404, { role: 'admin' }, 'PATCH')
   await api(account.cookie, base + '/invitations', 404, { email: outsider.email, role: 'admin' })
   await api(account.cookie, base + '/entitlements/ic', 404, undefined, 'DELETE')
@@ -246,6 +252,13 @@ function verifyAudit(h: ModelHarness, c: Context, member: ActiveAccount) {
     outcome: 'ok',
   })
   assert.ok(events.some((row) => row.actorId === c.account.userId && row.outcome === 'denied'))
+  assert.ok(
+    events.some(
+      (row) =>
+        row.actorId === c.account.userId && row.outcome === 'denied' && row.reason === 'identity_tampering',
+    ),
+  )
+  assert.ok(!h.output().includes('forged-operator'))
   for (const secret of [c.admin.cookie, c.account.cookie, member.cookie, permissionChangedPassword])
     assert.ok(!h.output().includes(secret))
 }

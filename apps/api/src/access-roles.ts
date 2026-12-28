@@ -95,6 +95,8 @@ type Assignment = {
 }
 
 export function assignment(body: unknown): Assignment {
+  if (body && typeof body === 'object' && Object.hasOwn(body, 'actorId'))
+    accessFail('INVALID_INPUT', '请求参数不合法', 400, 'identity_tampering')
   const { workbench, entitlementId, userId, role } = fields(body, [
     'workbench',
     'entitlementId',

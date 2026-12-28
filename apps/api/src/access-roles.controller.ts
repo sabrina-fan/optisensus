@@ -4,7 +4,7 @@ import type { FastifyRequest, FastifyReply } from 'fastify'
 import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { IdentityService } from './identity.service.js'
-import { accessFail, isIdentifier, parseWorkspaceSettingsBody } from './access-policy.js'
+import { AccessError, accessFail, isIdentifier, parseWorkspaceSettingsBody } from './access-policy.js'
 import { assign, assignment, fields, invalid, openings, toggle } from './access-roles.js'
 import { logStructured } from './observability-log.js'
 import type { WorkspaceTransaction, WorkspaceRecord } from './access-store.js'
@@ -117,7 +117,8 @@ export class RolesController {
         this.auditChange(audit, value)
         return { status: 200, body: { status: 'ok', ...value } }
       } catch (error) {
-        logStructured('info', 'access.audit', { ...audit, outcome: 'denied' })
+        const reason = error instanceof AccessError ? error.reason : 'request_failed'
+        logStructured('info', 'access.audit', { ...audit, outcome: 'denied', reason })
         throw error
       }
     })
