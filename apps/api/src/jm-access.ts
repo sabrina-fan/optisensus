@@ -216,16 +216,10 @@ export class JmAccess {
       projectId: authorized.project.id,
     }
     if (options.managerOnly === true) {
-      this.guard.requireManager(
-        {
-          id: `membership:${authorized.workspaceId}:${authorized.userId}`,
-          workspaceId: authorized.workspaceId,
-          userId: authorized.userId,
-          role: authorized.role,
-        },
-        action,
-        { ...fields, actorUserId: authorized.userId },
-      )
+      this.guard.requireManager({ userId: authorized.userId, role: authorized.role }, action, {
+        ...fields,
+        actorUserId: authorized.userId,
+      })
     }
     if (authorized.workbench !== 'jm') {
       return this.guard.deny(action, 'workbench_forbidden', fields, {

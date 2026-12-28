@@ -9,7 +9,7 @@ import { createCanvas } from './canvas-http-client.mts'
 import { exportArchive, importArchive } from './canvas-archive-http.mts'
 import assert from 'node:assert/strict'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
-import type { PermissionContext } from './permissions-http-flow.mts'
+import { revokeEntitlement, type PermissionContext } from './permissions-http-flow.mts'
 import { createNamedProject, createSyntheticGroup, type SyntheticGroup } from './projects-http-flow.mts'
 import { canvasArchive, canvasArchiveDigests } from './canvas-archive-fixture.mts'
 
@@ -228,11 +228,7 @@ export async function revokeDuringHold(
   const pending = send()
   try {
     await Promise.race([gate.started, pending.then((r) => assert.fail('未到持有阶段 ' + r.status))])
-    const revoked = await ctx.client.request('/v1/workspaces/' + actor.workspaceId + '/entitlements/ic', {
-      method: 'DELETE',
-      cookie: actor.account.cookie,
-    })
-    assert.equal(revoked.status, 200)
+    await revokeEntitlement(ctx, actor.account.cookie, actor.workspaceId, 'ic')
   } finally {
     gate.release()
   }

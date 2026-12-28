@@ -7,6 +7,7 @@ import {
   createWorkspace,
   grantEntitlement,
   inviteMember,
+  revokeEntitlement,
 } from './permissions-http-flow.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
 import { buildPdfFixture, sixPagePdf } from './book-pdf-fixture.mts'
@@ -191,11 +192,7 @@ async function assertNamespaceRotation(
   book: BookDetail,
 ): Promise<void> {
   const holdsBefore = platform.activeHolds(book.source.versionId)
-  const revoked = await ctx.client.request(`/v1/workspaces/${fixture.workspaceId}/entitlements/cy`, {
-    method: 'DELETE',
-    cookie: fixture.account.cookie,
-  })
-  assert.equal(revoked.status, 200)
+  await revokeEntitlement(ctx, fixture.account.cookie, fixture.workspaceId, 'cy')
   const closed = await ctx.client.request(booksPath(group), { cookie: fixture.account.cookie })
   assertBookFailure(closed, {
     status: 403,

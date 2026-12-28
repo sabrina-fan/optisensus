@@ -100,7 +100,11 @@ test('UI-003 多台中文作品入口与按需连接诊断', async ({ page }) =>
     id: 'membership-diagnostic-owner',
     workspaceId: 'workspace-web',
     userId: data.accounts.multi.userId,
-    role: 'owner',
+    grants: {
+      'entitlement-web-ic': 'admin',
+      'entitlement-web-cy': 'admin',
+      'entitlement-web-jm': 'admin',
+    },
   })
   await page.getByRole('button', { name: '连接诊断' }).click()
   await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'ok')

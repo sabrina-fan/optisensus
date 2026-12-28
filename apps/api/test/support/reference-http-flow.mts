@@ -15,7 +15,7 @@ import { syntheticVideo } from './preview-http-flow.mts'
 import { createNamedProject, createSyntheticGroup } from './projects-http-flow.mts'
 import { sha256Hex, uploadNewAsset, type UploadedAsset } from './assets-http-flow.mts'
 import type { ProjectIdentity, SyntheticGroup } from './projects-http-flow.mts'
-import type { WorkspaceRole } from '../../src/access-policy.ts'
+import type { WorkbenchRole } from '../../src/access-policy.ts'
 
 const REFERENCE_PROBE: ProbeFixture = {
   width: 1280,
@@ -198,7 +198,7 @@ export async function addWorkspaceAccount(
   ctx: PermissionContext,
   group: SyntheticGroup,
   email: string,
-  role: WorkspaceRole,
+  role: WorkbenchRole,
 ): Promise<string> {
   const account = await createActiveAccount(ctx, email, `参考片 ${role}`)
   const invitationId = await inviteMember(ctx, group.account.cookie, group.workspaceId, email, role)

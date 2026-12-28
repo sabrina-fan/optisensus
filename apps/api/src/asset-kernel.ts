@@ -1,4 +1,4 @@
-import { forOpening } from './access-records.js'
+import { forOpening, type ScopedMembership } from './access-records.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { AccessGuard } from './access-guard.js'
 import {
@@ -9,13 +9,7 @@ import {
   type AccessResult,
   type ParsedValue,
 } from './access-policy.js'
-import type {
-  AccessStore,
-  EntitlementRecord,
-  MembershipRecord,
-  ProjectSummary,
-  WorkspaceRecord,
-} from './access-store.js'
+import type { AccessStore, EntitlementRecord, ProjectSummary, WorkspaceRecord } from './access-store.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { drainAssetOutboxRow, type AssetOutboxDrainDeps } from './asset-outbox-drain.js'
 import type { AssetRecord, ReferenceRecord, UploadIntentRecord, VersionLinkRecord } from './asset-records.js'
@@ -33,7 +27,7 @@ export type AssetContext = {
   userId: string
   accessStore: AccessStore
   assetStore: AssetStore
-  membership: MembershipRecord
+  membership: ScopedMembership
   workspace: WorkspaceRecord
   entitlement: EntitlementRecord
   project: ProjectSummary

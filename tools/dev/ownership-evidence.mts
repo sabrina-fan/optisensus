@@ -1,5 +1,5 @@
 import { qualified, validateRegistry, type OwnershipRegistry, type Table } from './ownership-registry.mts'
-import { sqlName, sqlTableNames, stripSqlComments } from './ownership-scan.mts'
+import { prismaModelBlocks, sqlName, sqlTableNames, stripSqlComments } from './ownership-scan.mts'
 
 export type RoleOwnership = {
   owner: string
@@ -56,15 +56,11 @@ function checkRoles(registry: OwnershipRegistry, roles: readonly RoleOwnership[]
 }
 
 function parsePrismaModels(source: string): ModelEvidence[] {
-  const models: ModelEvidence[] = []
-  for (const match of source.matchAll(/\bmodel\s+(\w+)\s*\{([^}]*)\}/gu)) {
-    const name = match[1]!
-    const body = match[2]!
+  return prismaModelBlocks(source).map(({ name, body }) => {
     const table = /@@map\s*\(\s*"([^"]+)"\s*\)/u.exec(body)?.[1] ?? name
     const schema = /@@schema\s*\(\s*"([^"]+)"\s*\)/u.exec(body)?.[1] ?? 'public'
-    models.push({ name, delegate: name.charAt(0).toLowerCase() + name.slice(1), schema, table })
-  }
-  return models
+    return { name, delegate: name.charAt(0).toLowerCase() + name.slice(1), schema, table }
+  })
 }
 
 function checkOneSchema(
@@ -98,8 +94,9 @@ function checkPrismaSchemas(registry: OwnershipRegistry, schemas: SchemaEvidence
   }
 }
 
-function checkReferencedTables(source: string, schema: string, allRows: Table[]): void {
+function checkReferencedTables(source: string, schema: string, allRows: Table[], dropped: Set<string>): void {
   for (const name of sqlTableNames(source)) {
+    if (dropped.has(name)) continue
     const row = allRows.find((entry) => qualified(entry) === name)
     if (!row) fail(`中央迁移 ${schema} 引用未登记表 ${name}`)
     if ((row.schema ?? 'public') !== schema) fail(`中央迁移 ${schema} 跨域引用 ${name}`)
@@ -112,13 +109,32 @@ function parseQualified(raw: string): string {
   return sqlName(match[1]!) + '.' + sqlName(match[2]!)
 }
 
-function collectCreatedTables(sources: MigrationEvidence[], schema: string, allRows: Table[]): Set<string> {
+function collectDroppedTables(sources: MigrationEvidence[], schema: string): Set<string> {
+  const dropped = new Set<string>()
+  const pattern =
+    /\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?((?:"[^"]+"|[A-Za-z_]\w*)\s*\.\s*(?:"[^"]+"|[A-Za-z_]\w*))/giu
+  for (const { source } of sources) {
+    for (const match of source.matchAll(pattern)) {
+      const name = parseQualified(match[1]!)
+      if ((name.split('.')[0] ?? '') === schema) dropped.add(name)
+    }
+  }
+  return dropped
+}
+
+function collectCreatedTables(
+  sources: MigrationEvidence[],
+  schema: string,
+  allRows: Table[],
+  dropped: Set<string>,
+): Set<string> {
   const created = new Set<string>()
   const pattern =
     /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?((?:"[^"]+"|[A-Za-z_]\w*)\s*\.\s*(?:"[^"]+"|[A-Za-z_]\w*))(?=\s|\()/giu
   for (const { source } of sources) {
     for (const match of source.matchAll(pattern)) {
       const name = parseQualified(match[1]!)
+      if (dropped.has(name)) continue
       const row = allRows.find((entry) => qualified(entry) === name)
       if (!row) fail(`中央迁移 ${schema} 创建未登记表 ${name}`)
       if ((row.schema ?? 'public') !== schema) fail(`中央迁移 ${schema} 跨域建表 ${name}`)
@@ -193,11 +209,15 @@ function collectGrants(
   sources: MigrationEvidence[],
   schema: string,
   allRows: Table[],
+  dropped: Set<string>,
 ): Map<string, TableGrant> {
   const byTable = new Map<string, TableGrant>()
   for (const { source } of sources) {
     for (const grant of parseGrants(source)) {
-      for (const name of grant.tables) applyGrant(name, schema, allRows, grant, byTable)
+      for (const name of grant.tables) {
+        if (dropped.has(name)) continue
+        applyGrant(name, schema, allRows, grant, byTable)
+      }
     }
   }
   return byTable
@@ -215,9 +235,10 @@ function checkDomainMigrations(
     }
   }
   const clean = sources.map((entry) => ({ ...entry, source: stripSqlComments(entry.source) }))
-  const created = collectCreatedTables(clean, schema, allRows)
-  const grants = collectGrants(clean, schema, allRows)
-  for (const { source } of clean) checkReferencedTables(source, schema, allRows)
+  const dropped = collectDroppedTables(clean, schema)
+  const created = collectCreatedTables(clean, schema, allRows, dropped)
+  const grants = collectGrants(clean, schema, allRows, dropped)
+  for (const { source } of clean) checkReferencedTables(source, schema, allRows, dropped)
   for (const row of rows) {
     const name = qualified(row)
     if (!created.has(name)) fail('中央迁移未创建登记表 ' + name)

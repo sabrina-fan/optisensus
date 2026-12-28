@@ -10,9 +10,12 @@ import {
   probePath,
   projectNames,
   projectsPath,
+  removeMember,
+  updateMemberRole,
   type PermissionContext,
   type ProjectView,
 } from './permissions-http-flow.mts'
+import { flowAdminRequest } from './platform-admin-http.mts'
 import {
   assertProbeIdentity,
   findWorkspace,
@@ -28,6 +31,7 @@ export async function regrantFreshNamespace(
 ): Promise<{ namespace: string; project: ProjectView }> {
   const { accounts, workspaces } = data
   const namespace = await grantEntitlement(ctx, accounts.ic.cookie, workspaces.ic, 'ic')
+  await updateMemberRole(ctx, accounts.ic.cookie, workspaces.ic, accounts.invitee.userId, 'member')
   assert.notEqual(namespace, state.oldIcNamespace)
   const workspacesAfter = await listWorkbenches(ctx, accounts.invitee.cookie)
   const workspace = findWorkspace(workspacesAfter, workspaces.ic)
@@ -67,16 +71,10 @@ export async function downgradeAndRemoveMember(
   regranted: { namespace: string; project: ProjectView },
 ): Promise<void> {
   const { accounts, workspaces } = data
-  const memberPath = `/v1/workspaces/${workspaces.ic}/members/${accounts.invitee.userId}`
-  const downgraded = await ctx.client.request(memberPath, {
-    method: 'PATCH',
-    cookie: accounts.ic.cookie,
-    body: { role: 'viewer' },
-  })
-  assert.equal(downgraded.status, 200)
+  await updateMemberRole(ctx, accounts.ic.cookie, workspaces.ic, accounts.invitee.userId, 'viewer')
   const afterDowngrade = await listWorkbenches(ctx, accounts.invitee.cookie)
   const workspace = findWorkspace(afterDowngrade, workspaces.ic)
-  assert.equal(workspace.role, 'viewer')
+  assert.ok(workspace.workbenches.every((entry) => entry.role === 'viewer'))
   for (const entry of workspace.workbenches) {
     assert.equal(entry.canWrite, false)
     assert.equal(entry.projects[0]?.canWrite, false)
@@ -96,12 +94,7 @@ export async function downgradeAndRemoveMember(
   assertRoleForbidden(update)
   const listing = await listProjects(ctx, accounts.invitee.cookie, workspaces.ic, 'ic')
   assert.deepEqual(projectNames(listing.projects), ['重新开通项目'])
-  const removed = await ctx.client.request(memberPath, {
-    method: 'DELETE',
-    cookie: accounts.ic.cookie,
-  })
-  assert.equal(removed.status, 200)
-  assert.deepEqual(removed.body, { status: 'ok' })
+  await removeMember(ctx, accounts.ic.cookie, workspaces.ic, accounts.invitee.userId)
   await verifyRemovedMemberDenied(ctx, data)
   await verifyLastOwnerGuard(ctx, data)
 }
@@ -132,40 +125,57 @@ async function verifyRemovedMemberDenied(ctx: PermissionContext, data: Permissio
 
 async function verifyLastOwnerGuard(ctx: PermissionContext, data: PermissionData): Promise<void> {
   const { accounts, workspaces } = data
-  const selfPath = `/v1/workspaces/${workspaces.ic}/members/${accounts.ic.userId}`
-  const demoteSelf = await ctx.client.request(selfPath, {
-    method: 'PATCH',
-    cookie: accounts.ic.cookie,
-    body: { role: 'viewer' },
-  })
-  assert.equal(demoteSelf.status, 409)
-  assert.equal((demoteSelf.body as { code?: string }).code, 'LAST_OWNER')
-  const removeSelf = await ctx.client.request(selfPath, {
-    method: 'DELETE',
+  const state = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles`, {
     cookie: accounts.ic.cookie,
   })
-  assert.equal(removeSelf.status, 409)
-  assert.equal((removeSelf.body as { code?: string }).code, 'LAST_OWNER')
-  const detail = await ctx.client.request(`/v1/workspaces/${workspaces.ic}`, {
+  assert.equal(state.status, 200)
+  const opening = (
+    state.body as { workbenches: { workbench: string; entitlementId: string }[] }
+  ).workbenches.find((entry) => entry.workbench === 'ic')
+  assert.ok(opening)
+  const base = `/v1/workspaces/${workspaces.ic}/roles/assign`
+  for (const role of ['viewer', null] as const) {
+    const demoteSelf = await ctx.client.request(base, {
+      method: 'POST',
+      cookie: accounts.ic.cookie,
+      body: {
+        workbench: 'ic',
+        entitlementId: opening.entitlementId,
+        userId: accounts.ic.userId,
+        role,
+      },
+    })
+    assert.equal(demoteSelf.status, 403)
+    assert.equal((demoteSelf.body as { code?: string }).code, 'ROLE_FORBIDDEN')
+  }
+  const legacy = await ctx.client.request(`/v1/workspaces/${workspaces.ic}`, {
     cookie: accounts.ic.cookie,
   })
-  assert.equal(detail.status, 200)
-  assert.equal((detail.body as { role: string }).role, 'owner')
+  assert.equal(legacy.status, 404)
 }
 
 export async function verifyLifecycleAuditAndRedaction(
   ctx: PermissionContext,
   data: PermissionData,
 ): Promise<void> {
-  const invalidInvite = await ctx.client.request(`/v1/workspaces/${data.workspaces.ic}/invitations`, {
+  const state = await flowAdminRequest(ctx, `/v1/workspaces/${data.workspaces.ic}/roles`)
+  assert.equal(state.status, 200)
+  const opening = (
+    state.body as { workbenches: { workbench: string; entitlementId: string }[] }
+  ).workbenches.find((entry) => entry.workbench === 'ic')
+  assert.ok(opening)
+  const invalidAssign = await flowAdminRequest(ctx, `/v1/workspaces/${data.workspaces.ic}/roles/assign`, {
     method: 'POST',
-    cookie: data.accounts.ic.cookie,
-    body: { email: 'not-an-email', role: 'member' },
+    body: {
+      workbench: 'ic',
+      entitlementId: opening.entitlementId,
+      userId: data.accounts.invitee.userId,
+      role: 'owner',
+    },
   })
-  assertInvalidInput(invalidInvite)
+  assertInvalidInput(invalidAssign)
   const output = ctx.output()
   for (const reason of [
-    'invitation_unavailable',
     'role_forbidden',
     'entitlement_missing',
     'project_not_found_or_unowned',
@@ -175,14 +185,7 @@ export async function verifyLifecycleAuditAndRedaction(
   ]) {
     assert.ok(output.includes(`"reason":"${reason}"`), `审计日志应包含拒绝原因 ${reason}`)
   }
-  for (const action of [
-    'invite_member',
-    'accept_invitation',
-    'update_member_role',
-    'grant_entitlement',
-    'revoke_entitlement',
-    'remove_member',
-  ]) {
+  for (const action of ['roles.assign', 'roles.opening', 'roles.create']) {
     assert.ok(output.includes(`"action":"${action}"`), `审计日志应包含成功动作 ${action}`)
   }
   const forbiddenSecrets = [

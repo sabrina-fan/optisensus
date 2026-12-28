@@ -1,6 +1,6 @@
 // Trusted release runner only. Its authenticated scope is rechecked against the
 // offline copy. No session, administrator connection or raw inventory is exported.
-import { canManageWorkspace, isIdentifier, isWorkspaceRole } from '../../apps/api/src/access-policy.ts'
+import { canManageWorkbench, isIdentifier, isWorkbenchRole } from '../../apps/api/src/access-policy.ts'
 import {
   adminSqlTransaction,
   DATABASE_MARKER,
@@ -17,7 +17,7 @@ function authorizedScope(value: unknown) {
   requireValid(value && typeof value === 'object' && !Array.isArray(value))
   const { workspaceId, ownerNamespace, workbench, userId, role } = value as Record<string, unknown>
   requireValid(workbench === 'cy' && isIdentifier(workspaceId) && isIdentifier(ownerNamespace))
-  requireValid(isIdentifier(userId) && isWorkspaceRole(role) && canManageWorkspace(role))
+  requireValid(isIdentifier(userId) && isWorkbenchRole(role) && canManageWorkbench(role))
   return { workspaceId, ownerNamespace, workbench, userId, role }
 }
 
@@ -61,7 +61,7 @@ async function authorize(q: SqlExecutor, scope: ReturnType<typeof authorizedScop
 FROM business.workbench_entitlements e
 JOIN business.workspaces w ON w.id=e.workspace_id
 JOIN business.memberships m ON m.workspace_id=w.id
-WHERE e.workbench='cy' AND w.id=$1 AND e.owner_namespace=$2 AND m.user_id=$3 AND m.role=$4`,
+WHERE e.workbench='cy' AND w.id=$1 AND e.owner_namespace=$2 AND m.user_id=$3 AND (m.workbench_roles ->> e.id)=$4`,
     [scope.workspaceId, scope.ownerNamespace, scope.userId, scope.role],
   )
   const snapshot = result.rows[0]?.snapshot

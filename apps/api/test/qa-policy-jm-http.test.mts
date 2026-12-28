@@ -4,7 +4,12 @@ import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import type { PermissionContext } from './support/permissions-http-flow.mts'
-import { acceptInvitation, createActiveAccount, inviteMember } from './support/permissions-http-flow.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  updateMemberRole,
+} from './support/permissions-http-flow.mts'
 import { promptTestBase, type PromptTestBase } from './support/jm-006-http-fixtures.mts'
 import {
   extractTailFrame,
@@ -82,12 +87,7 @@ async function downgrade(
   base: { workspaceId: string; account: { cookie: string } },
   userId: string,
 ) {
-  const response = await ctx.client.request(`/v1/workspaces/${base.workspaceId}/members/${userId}`, {
-    method: 'PATCH',
-    cookie: base.account.cookie,
-    body: { role: 'viewer' },
-  })
-  assert.equal(response.status, 200, response.text)
+  await updateMemberRole(ctx, base.account.cookie, base.workspaceId, userId, 'viewer')
 }
 
 type TailSetup = {

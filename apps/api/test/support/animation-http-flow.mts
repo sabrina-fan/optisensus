@@ -11,7 +11,7 @@ import {
   type FlowContext,
 } from './identity-http-fixtures.mts'
 import { fixturePath } from './hypit-fixtures.mts'
-import { createActiveAccount } from './permissions-http-flow.mts'
+import { acceptInvitation, createActiveAccount, inviteMember } from './permissions-http-flow.mts'
 import {
   createNamedProject,
   createSyntheticGroup,
@@ -334,17 +334,13 @@ export async function createAnimationViewer(ctx: FlowContext, target: AnimationT
     `viewer-${target.group.account.userId}@example.test`,
     '动画只读',
   )
-  const invited = await ctx.client.request(`/v1/workspaces/${target.group.workspaceId}/invitations`, {
-    method: 'POST',
-    cookie: target.group.account.cookie,
-    body: { email: account.email, role: 'viewer' },
-  })
-  assert.equal(invited.status, 201)
-  const invitationId = (invited.body as { invitation: { id: string } }).invitation.id
-  const accepted = await ctx.client.request(`/v1/invitations/${invitationId}/accept`, {
-    method: 'POST',
-    cookie: account.cookie,
-  })
-  assert.equal(accepted.status, 200)
+  const invitationId = await inviteMember(
+    ctx,
+    target.group.account.cookie,
+    target.group.workspaceId,
+    account.email,
+    'viewer',
+  )
+  await acceptInvitation(ctx, account.cookie, invitationId)
   return account.cookie
 }

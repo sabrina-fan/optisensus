@@ -154,14 +154,14 @@ async function checkAccess(env: Record<string, string>) {
     assert.equal(run({ ...env, [keys.imports]: bad }, 2).status, 'invalid')
   await adminSqlExecute(
     env[keys.identity]!,
-    `UPDATE business.memberships SET role='viewer' WHERE workspace_id=$1`,
+    `UPDATE business.memberships SET workbench_roles = jsonb_set(workbench_roles, '{entitlement-cylegacy-cy}', '"viewer"') WHERE workspace_id=$1`,
     [scope.workspaceId],
   )
   assert.equal(run(env, 2, { role: 'viewer' }).status, 'invalid')
   assert.equal(run(env, 2).status, 'invalid')
   await adminSqlExecute(
     env[keys.identity]!,
-    `UPDATE business.memberships SET role='admin' WHERE workspace_id=$1`,
+    `UPDATE business.memberships SET workbench_roles = jsonb_set(workbench_roles, '{entitlement-cylegacy-cy}', '"admin"') WHERE workspace_id=$1`,
     [scope.workspaceId],
   )
   assert.equal(run(env, 1, { role: 'admin' }).status, 'blocked')

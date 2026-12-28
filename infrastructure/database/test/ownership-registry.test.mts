@@ -88,7 +88,7 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
   assert.doesNotThrow(() => validateRegistry(current))
   assert.doesNotThrow(() => validateRealTableRegistry(current, evidence()))
   const originalTables = Object.keys(originalCounts).sort()
-  assert.equal(originalTables.length, 138)
+  assert.equal(originalTables.length, 137)
   for (const entries of [current.tables, OWNERSHIP]) {
     const hypit = new Set(['hypit_build_runs', 'hypit_media_runs', 'hypit_media_receipts'])
     for (const name of hypit) {
@@ -101,12 +101,12 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
     const namesWithOrders = entries
       .filter((item) => !hypit.has(item.table))
       .map(({ schema, table }) => `${schema}.${table}`)
-    assert.equal(namesWithOrders.length, 143)
+    assert.equal(namesWithOrders.length, 142)
     const allNames = namesWithOrders.filter((name) => name !== 'business.image_order_bindings')
-    assert.equal(allNames.length, 142)
+    assert.equal(allNames.length, 141)
     const names = allNames.filter((name) => !bundleNames.has(name))
     assert.deepEqual(names.filter((name) => name !== 'business.ic_system_prompts').sort(), originalTables)
-    assert.equal(names.length, 139)
+    assert.equal(names.length, 138)
   }
   const registration = {
     schema: 'business',

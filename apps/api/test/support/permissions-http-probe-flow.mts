@@ -106,7 +106,7 @@ function assertAuditReasonsAndRedaction(ctx: PermissionContext, data: Permission
   ]) {
     assert.ok(output.includes(`"reason":"${reason}"`), `审计日志应包含拒绝原因 ${reason}`)
   }
-  for (const action of ['create_workspace', 'create_project', 'grant_entitlement']) {
+  for (const action of ['roles.create', 'create_project', 'roles.opening']) {
     assert.ok(output.includes(`"action":"${action}"`), `审计日志应包含成功动作 ${action}`)
   }
   const forbiddenSecrets = [

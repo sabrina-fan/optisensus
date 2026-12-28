@@ -19,7 +19,7 @@ const ownerScope: ExtensionScopeSeed = {
   workspaceId: 'ws_a',
   workbench: 'ic',
   ownerNamespace: 'ns_owner_ic',
-  role: 'owner',
+  role: 'admin',
 }
 
 const multiIcScope: ExtensionScopeSeed = {
@@ -27,7 +27,7 @@ const multiIcScope: ExtensionScopeSeed = {
   workspaceId: 'ws_multi',
   workbench: 'ic',
   ownerNamespace: 'ns_multi_ic',
-  role: 'owner',
+  role: 'admin',
 }
 
 const multiCyScope: ExtensionScopeSeed = {
@@ -35,7 +35,7 @@ const multiCyScope: ExtensionScopeSeed = {
   workspaceId: 'ws_multi',
   workbench: 'cy',
   ownerNamespace: 'ns_multi_cy',
-  role: 'owner',
+  role: 'admin',
 }
 
 const viewerScope: ExtensionScopeSeed = {

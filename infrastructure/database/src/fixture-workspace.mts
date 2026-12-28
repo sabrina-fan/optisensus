@@ -1,4 +1,4 @@
-import { CREATED_AT, INVITEE_EMAIL, UPDATED_AT } from './fixture-auth.mts'
+import { CREATED_AT, UPDATED_AT } from './fixture-auth.mts'
 
 type Row = Record<string, unknown>
 
@@ -9,13 +9,12 @@ export function assertLabel(label: string): void {
 export function businessWorkspaceRows(
   label: string,
   workspaceName: string,
-): { workspace: Row; membership: Row; invitation: Row } {
+): { workspace: Row; membership: Row } {
   const workspaceId = `workspace-${label}`
   const userId = `user-${label}`
   const workspace: Row = {
     id: workspaceId,
     name: workspaceName,
-    scopedRoles: false,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   }
@@ -23,22 +22,13 @@ export function businessWorkspaceRows(
     id: `membership-${label}`,
     workspaceId,
     userId,
-    role: 'owner',
-    workbenchRoles: null,
+    workbenchRoles: {
+      [`entitlement-${label}-ic`]: 'admin',
+      [`entitlement-${label}-cy`]: 'admin',
+      [`entitlement-${label}-jm`]: 'admin',
+    },
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   }
-  const invitation: Row = {
-    id: `business-invitation-${label}`,
-    workspaceId,
-    email: INVITEE_EMAIL,
-    role: 'member',
-    status: 'pending',
-    invitedByUserId: userId,
-    createdAt: CREATED_AT,
-    acceptedAt: null,
-    acceptedByUserId: null,
-    revokedAt: null,
-  }
-  return { workspace, membership, invitation }
+  return { workspace, membership }
 }

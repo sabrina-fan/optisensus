@@ -1,5 +1,5 @@
 import { capabilities, scopeMember } from './access-role-scopes.js'
-import { forOpening } from './access-records.js'
+import { forOpening, type ScopedMembership } from './access-records.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import {
@@ -11,16 +11,10 @@ import {
   type AccessResult,
   type ParsedValue,
   type WorkbenchKind,
-  type WorkspaceRole,
+  type WorkbenchRole,
 } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
-import type {
-  AccessStore,
-  EntitlementRecord,
-  MembershipRecord,
-  ProjectSummary,
-  WorkspaceRecord,
-} from './access-store.js'
+import type { AccessStore, EntitlementRecord, ProjectSummary, WorkspaceRecord } from './access-store.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { IdentityConfigError } from './identity-config.js'
 import { noteTrace } from './observability-context.js'
@@ -37,7 +31,7 @@ import { createServiceToken } from './service-token.js'
 type ScopeContext = {
   userId: string
   store: AccessStore
-  membership: MembershipRecord
+  membership: ScopedMembership
   workspace: WorkspaceRecord
   entitlement: EntitlementRecord
 }
@@ -47,13 +41,13 @@ export type AuthorizedWorkbenchScope = {
   workspaceId: string
   workbench: WorkbenchKind
   ownerNamespace: string
-  role: WorkspaceRole
+  role: WorkbenchRole
   canWrite: boolean
 }
 
 export type AuthorizedProjectScope = AuthorizedWorkbenchScope & { project: ProjectSummary }
 
-function projectView(project: ProjectSummary, role: MembershipRecord['role']) {
+function projectView(project: ProjectSummary, role: WorkbenchRole) {
   return { ...project, canWrite: canWriteRole(role) }
 }
 
@@ -134,7 +128,6 @@ export class WorkbenchAccessService {
       ...fields,
       cookieHeader,
       platform: session.user.role === 'platform_admin',
-      scoped: workspace.scopedRoles === true,
     })
     if (!membership) this.denyWorkbench(action, 'membership_missing', fields)
     noteTrace({ ...fields, ownerNamespace: entitlement.ownerNamespace })
@@ -231,7 +224,6 @@ export class WorkbenchAccessService {
       body: {
         status: 'ok',
         workspace: { id: context.workspace.id, name: context.workspace.name },
-        role: context.membership.role,
         workbench: context.entitlement.workbench,
         label: WORKBENCH_LABELS[context.entitlement.workbench],
         ...capabilities(context.membership, context.entitlement),

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import type { ApiResponse } from './identity-http-client.mts'
 import { identityConfig } from './identity-http-fixtures.mts'
 import {
   assertInvalidInput,
@@ -17,8 +16,6 @@ import {
 import { verifyProbesAndAudit } from './permissions-http-probe-flow.mts'
 import { projectNamesByWorkbench, workspaceNames, type PermissionData } from './permissions-http-setup.mts'
 
-const workspaceForbiddenBody = { code: 'WORKSPACE_FORBIDDEN', message: '无权访问该工作空间' } as const
-
 type OverviewExpectation = {
   workspaceId: string
   workspaceName: string
@@ -31,7 +28,7 @@ function assertOverview(workspaces: WorkspaceEntry[], expected: OverviewExpectat
   assert.ok(workspace)
   assert.equal(workspace.id, expected.workspaceId)
   assert.equal(workspace.name, expected.workspaceName)
-  assert.equal(workspace.role, 'owner')
+  assert.ok(workspace.workbenches.length > 0)
   assert.deepEqual(workbenchSummaries(workspaces), {
     [expected.workspaceId]: Object.keys(expected.workbenches).sort(),
   })
@@ -172,42 +169,44 @@ async function verifyUnauthorizedWorkbenchReads(ctx: PermissionContext, data: Pe
   assert.equal((anonymous.body as { code?: string }).code, 'SESSION_REQUIRED')
 }
 
-function assertWorkspaceForbidden(response: ApiResponse, forbiddenTexts: readonly string[]): void {
-  assert.equal(response.status, 403)
-  assert.deepEqual(response.body, workspaceForbiddenBody)
-  for (const text of forbiddenTexts) assert.ok(!response.text.includes(text))
-}
-
 async function verifyWorkspaceDetailDenial(ctx: PermissionContext, data: PermissionData): Promise<void> {
   const { accounts, workspaces } = data
-  const icWorkspace = await ctx.client.request(`/v1/workspaces/${workspaces.ic}`, {
+  const foreign = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles`, {
     cookie: accounts.cy.cookie,
   })
-  assertWorkspaceForbidden(icWorkspace, [workspaceNames.ic, accounts.ic.email])
-  const missingWorkspace = await ctx.client.request('/v1/workspaces/ws_missing', {
-    cookie: accounts.cy.cookie,
-  })
-  assertWorkspaceForbidden(missingWorkspace, [workspaceNames.ic, accounts.ic.email])
-  assert.deepEqual(icWorkspace.body, missingWorkspace.body)
-  assert.equal(icWorkspace.text, missingWorkspace.text)
-  const multiForeign = await ctx.client.request(`/v1/workspaces/${workspaces.ic}`, {
+  assert.equal(foreign.status, 403)
+  assert.equal((foreign.body as { code?: string }).code, 'ROLE_FORBIDDEN')
+  assert.equal(foreign.text.includes(workspaceNames.ic), false)
+  assert.equal(foreign.text.includes(accounts.ic.email), false)
+  const multiForeign = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles`, {
     cookie: accounts.multi.cookie,
   })
-  assertWorkspaceForbidden(multiForeign, [workspaceNames.ic])
-  const ownWorkspace = await ctx.client.request(`/v1/workspaces/${workspaces.cy}`, {
+  assert.equal(multiForeign.status, 403)
+  assert.equal(multiForeign.text.includes(workspaceNames.ic), false)
+  const ownWorkspace = await ctx.client.request(`/v1/workspaces/${workspaces.cy}/roles`, {
     cookie: accounts.cy.cookie,
   })
   assert.equal(ownWorkspace.status, 200)
   const own = ownWorkspace.body as {
     workspace: { id: string; name: string }
-    role: string
-    members: { userId: string; role: string }[]
-    entitlements: { workbench: string; label: string }[]
+    platformAdmin: boolean
+    workbenches: {
+      workbench: string
+      entitlementId: string
+      members: { userId: string; role: string }[]
+    }[]
   }
   assert.deepEqual(own.workspace, { id: workspaces.cy, name: workspaceNames.cy })
-  assert.equal(own.role, 'owner')
-  assert.deepEqual(own.members, [{ userId: accounts.cy.userId, role: 'owner' }])
-  assert.deepEqual(own.entitlements, [{ workbench: 'cy', label: 'CY 工作台' }])
+  assert.equal(own.platformAdmin, false)
+  assert.deepEqual(
+    own.workbenches.map((entry) => ({ workbench: entry.workbench, members: entry.members })),
+    [
+      {
+        workbench: 'cy',
+        members: [{ userId: accounts.cy.userId, name: '合成 CY 负责人', role: 'admin' }],
+      },
+    ],
+  )
 }
 
 async function verifyForgedProjects(ctx: PermissionContext, data: PermissionData): Promise<void> {
@@ -298,15 +297,35 @@ async function verifyClientTampering(ctx: PermissionContext, data: PermissionDat
     afterUpdate.projects.find((project) => project.id === projects.ic.id)?.name,
     projectNamesByWorkbench.icExisting,
   )
-  const tamperedRole = await ctx.client.request(
-    `/v1/workspaces/${workspaces.ic}/members/${accounts.ic.userId}`,
-    { method: 'PATCH', cookie: accounts.ic.cookie, body: { role: 'viewer', actorId: accounts.cy.userId } },
-  )
-  assertInvalidInput(tamperedRole)
-  const badRole = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/members/${accounts.ic.userId}`, {
-    method: 'PATCH',
+  await verifyRoleTampering(ctx, data)
+}
+
+async function verifyRoleTampering(ctx: PermissionContext, data: PermissionData): Promise<void> {
+  const { accounts, workspaces } = data
+  const roles = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles`, {
     cookie: accounts.ic.cookie,
-    body: { role: 'superuser' },
+  })
+  assert.equal(roles.status, 200)
+  const opening = (
+    roles.body as { workbenches: { workbench: string; entitlementId: string }[] }
+  ).workbenches.find((entry) => entry.workbench === 'ic')
+  assert.ok(opening)
+  const assignBody = {
+    workbench: 'ic',
+    entitlementId: opening.entitlementId,
+    userId: accounts.ic.userId,
+    role: 'viewer',
+  }
+  const tamperedRole = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles/assign`, {
+    method: 'POST',
+    cookie: accounts.ic.cookie,
+    body: { ...assignBody, actorId: accounts.cy.userId },
+  })
+  assertInvalidInput(tamperedRole)
+  const badRole = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles/assign`, {
+    method: 'POST',
+    cookie: accounts.ic.cookie,
+    body: { ...assignBody, role: 'superuser' },
   })
   assertInvalidInput(badRole)
 }

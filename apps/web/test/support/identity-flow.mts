@@ -47,7 +47,11 @@ export async function createAssignedAccount(ctx: WebFlowContext): Promise<void> 
     id: 'membership-web-test-owner',
     workspaceId: 'workspace-web',
     userId: createdUser.id,
-    role: 'owner',
+    grants: {
+      'entitlement-web-ic': 'admin',
+      'entitlement-web-cy': 'admin',
+      'entitlement-web-jm': 'admin',
+    },
   })
 
   const publicSignUp = await fetch(`${webBase}/api/auth/sign-up/email`, {

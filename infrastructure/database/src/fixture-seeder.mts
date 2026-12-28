@@ -8,7 +8,6 @@ type Seeder = {
 }
 
 const NULL_FIELDS_BY_TABLE: Record<string, readonly string[]> = {
-  memberships: ['workbenchRoles'],
   hypit_build_runs: ['proof', 'output'],
   budget_reservations: ['metadata'],
   remake_frame_bases: ['resultJson', 'errorJson'],

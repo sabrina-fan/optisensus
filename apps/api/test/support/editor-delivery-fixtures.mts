@@ -3,7 +3,12 @@ import type { ApiResponse } from './identity-http-client.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
 import type { EditorGroup, EditorStateView } from './editor-http-flow.mts'
 import { requestEditor } from './editor-http-flow.mts'
-import { createActiveAccount, projectsPath } from './permissions-http-flow.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  projectsPath,
+} from './permissions-http-flow.mts'
 import {
   createNamedProject,
   createSyntheticGroup,
@@ -248,18 +253,14 @@ export async function viewerAccount(
   label: string,
 ): Promise<{ cookie: string; email: string }> {
   const account = await createActiveAccount(ctx, `cy016-${label}@example.test`, `CY016 ${label}`)
-  const invited = await ctx.client.request(`/v1/workspaces/${group.workspaceId}/invitations`, {
-    method: 'POST',
-    cookie: group.account.cookie,
-    body: { email: account.email, role: 'viewer' },
-  })
-  assert.equal(invited.status, 201)
-  const invitationId = (invited.body as { invitation: { id: string } }).invitation.id
-  const accepted = await ctx.client.request(`/v1/invitations/${invitationId}/accept`, {
-    method: 'POST',
-    cookie: account.cookie,
-  })
-  assert.equal(accepted.status, 200)
+  const invitationId = await inviteMember(
+    ctx,
+    group.account.cookie,
+    group.workspaceId,
+    account.email,
+    'viewer',
+  )
+  await acceptInvitation(ctx, account.cookie, invitationId)
   return { cookie: account.cookie, email: account.email }
 }
 

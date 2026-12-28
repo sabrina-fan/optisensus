@@ -18,6 +18,7 @@ import {
   grantEntitlement,
   inviteMember,
   listProjects,
+  revokeEntitlement,
   projectsPath,
 } from './permissions-http-flow.mts'
 import { createNamedProject, type ProjectIdentity, type SyntheticGroup } from './projects-http-flow.mts'
@@ -80,11 +81,7 @@ export async function prepareIsolation(base: AssetScenario): Promise<IsolationSc
 export async function assertEntitlementRevoked(s: IsolationScenario): Promise<void> {
   const icHolds = s.platform.activeHolds(s.icAsset.version.versionId)
   assert.equal(icHolds.length, 2)
-  const revoked = await s.ctx.client.request(`/v1/workspaces/${s.workspaceId}/entitlements/ic`, {
-    method: 'DELETE',
-    cookie: s.account.cookie,
-  })
-  assert.equal(revoked.status, 200)
+  await revokeEntitlement(s.ctx, s.account.cookie, s.workspaceId, 'ic')
   const icList = await s.ctx.client.request(`${projectsPath(s.workspaceId, 'ic')}/${s.icProject.id}/assets`, {
     cookie: s.account.cookie,
   })

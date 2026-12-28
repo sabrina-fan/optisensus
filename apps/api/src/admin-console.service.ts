@@ -4,7 +4,7 @@ import {
   parseWorkspaceSettingsBody,
   WORKBENCH_LABELS,
   type AccessResult,
-  type WorkspaceRole,
+  type WorkbenchRole,
 } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { AccessDatabaseService } from './access-database.service.js'
@@ -17,18 +17,34 @@ import type {
 } from './access-store.js'
 import { IdentityService } from './identity.service.js'
 import { requestDigestOf } from './observability-digest.js'
+import { forOpening } from './access-records.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
 
 type ManagerContext = {
   userId: string
   workspace: WorkspaceRecord
   membership: MembershipRecord
+  entitlements: EntitlementRecord[]
   store: AccessStore
+}
+
+function isWorkbenchAdmin(membership: MembershipRecord, entitlements: readonly EntitlementRecord[]): boolean {
+  return entitlements.some((entitlement) => forOpening(membership, entitlement)?.role === 'admin')
+}
+
+function primaryRole(membership: MembershipRecord, entitlements: readonly EntitlementRecord[]) {
+  const roles = entitlements.flatMap((entitlement) => {
+    const role = forOpening(membership, entitlement)?.role
+    return role ? [role] : []
+  })
+  if (roles.includes('admin')) return 'admin' as const
+  if (roles.includes('member')) return 'member' as const
+  return 'viewer' as const
 }
 
 type SettingsOutcome = {
   workspace: WorkspaceRecord
-  role: WorkspaceRole
+  role: WorkbenchRole
   entitlements: EntitlementRecord[]
 }
 
@@ -82,17 +98,23 @@ export class AdminConsoleService {
     if (!membership) this.denyWorkspace(action, 'membership_missing', fields)
     const workspace = await store.workspaceById(workspaceId)
     if (!workspace) this.denyWorkspace(action, 'workspace_missing', fields)
-    this.guard.requireManager(membership, action, fields)
-    return { userId: session.user.id, workspace, membership, store }
+    const entitlements = await store.entitlementsForWorkspace(workspaceId)
+    if (!isWorkbenchAdmin(membership, entitlements)) {
+      this.guard.requireManager({ userId: membership.userId, role: 'viewer' }, action, fields)
+    }
+    return { userId: session.user.id, workspace, membership, entitlements, store }
   }
 
   async listUsers(workspaceId: string, cookieHeader: string | undefined): Promise<AccessResult> {
     const action = 'admin.users.list'
     const context = await this.requireManager(workspaceId, cookieHeader, action)
     const memberships = await context.store.membershipsForWorkspace(workspaceId)
-    const users = await this.identity.findUsersByIds(memberships.map((member) => member.userId))
+    const visible = memberships.filter((member) =>
+      context.entitlements.some((entitlement) => forOpening(member, entitlement)),
+    )
+    const users = await this.identity.findUsersByIds(visible.map((member) => member.userId))
     const byId = new Map(users.map((user) => [user.id, user]))
-    const rows = memberships.flatMap((member) => {
+    const rows = visible.flatMap((member) => {
       const user = byId.get(member.userId)
       if (!user) return []
       return [
@@ -100,7 +122,7 @@ export class AdminConsoleService {
           userId: user.id,
           name: user.name,
           email: user.email,
-          role: member.role,
+          role: primaryRole(member, context.entitlements),
           mustChangePassword: user.mustChangePassword,
         },
       ]
@@ -117,7 +139,7 @@ export class AdminConsoleService {
       body: {
         status: 'ok',
         workspace: workspaceView(context.workspace),
-        role: context.membership.role,
+        role: 'admin',
         users: rows,
       },
     }
@@ -126,7 +148,6 @@ export class AdminConsoleService {
   async getSettings(workspaceId: string, cookieHeader: string | undefined): Promise<AccessResult> {
     const action = 'admin.settings.read'
     const context = await this.requireManager(workspaceId, cookieHeader, action)
-    const entitlements = await context.store.entitlementsForWorkspace(workspaceId)
     this.guard.log('admin.audit', {
       outcome: 'ok',
       action,
@@ -138,8 +159,8 @@ export class AdminConsoleService {
       body: {
         status: 'ok',
         workspace: workspaceView(context.workspace),
-        role: context.membership.role,
-        workbenches: workbenchViews(entitlements),
+        role: 'admin',
+        workbenches: workbenchViews(context.entitlements),
       },
     }
   }
@@ -159,12 +180,14 @@ export class AdminConsoleService {
     if (!membership) this.denyWorkspace(action, 'membership_missing', fields)
     const workspace = await transactionClient.workspaceById(workspaceId)
     if (!workspace) this.denyWorkspace(action, 'workspace_missing', fields)
-    this.guard.requireManager(membership, action, fields)
+    const entitlements = await transactionClient.entitlementsForWorkspace(workspaceId)
+    if (!isWorkbenchAdmin(membership, entitlements)) {
+      this.guard.requireManager({ userId: membership.userId, role: 'viewer' }, action, fields)
+    }
     const name = this.guard.parseBody(parseWorkspaceSettingsBody(input.body), action, fields)
     const updated = await transactionClient.updateWorkspaceName(workspaceId, name)
     if (!updated) this.denyWorkspace(action, 'workspace_missing', fields)
-    const entitlements = await transactionClient.entitlementsForWorkspace(workspaceId)
-    return { workspace: updated, role: membership.role, entitlements }
+    return { workspace: updated, role: 'admin', entitlements }
   }
 
   private async recordSettingsAudit(input: AuditInput): Promise<void> {

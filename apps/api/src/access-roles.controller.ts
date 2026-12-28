@@ -5,12 +5,12 @@ import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { IdentityService } from './identity.service.js'
 import { accessFail, isIdentifier, parseWorkspaceSettingsBody } from './access-policy.js'
-import { activate, assign, assignment, fields, invalid, openings, preview, toggle } from './access-roles.js'
+import { assign, assignment, fields, invalid, openings, toggle } from './access-roles.js'
 import { logStructured } from './observability-log.js'
 import type { WorkspaceTransaction, WorkspaceRecord } from './access-store.js'
 
 const base = 'v1/workspaces/:workspaceId/roles'
-type Action = 'preview' | 'activate' | 'opening' | 'assign' | 'read'
+type Action = 'opening' | 'assign' | 'read'
 type Actor = { actorId: string; platform: boolean }
 
 @Controller()
@@ -57,18 +57,10 @@ export class RolesController {
         workspaceId: id,
         outcome: 'ok',
       })
-      return { status: 201, body: { status: 'ok', workspace: { id, name: parsed.value, scopedRoles: true } } }
+      return { status: 201, body: { status: 'ok', workspace: { id, name: parsed.value } } }
     })
   }
 
-  @Get(base + '/preview')
-  plan(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
-    return this.run(req, res, 'preview')
-  }
-  @Post(base + '/activate')
-  activate(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
-    return this.run(req, res, 'activate')
-  }
   @Get(base)
   list(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
     return this.run(req, res, 'read')
@@ -89,12 +81,6 @@ export class RolesController {
     { actorId, platform }: Actor,
     body: unknown,
   ) {
-    if (action === 'activate') return activate(tx, w, this.identity, actorId, body)
-    if (action === 'preview') {
-      if (w.scopedRoles) accessFail('ALREADY_SCOPED', '已切换独立授权', 409, 'already_scoped')
-      return preview(tx, w, this.identity, actorId)
-    }
-    if (!w.scopedRoles) accessFail('MIGRATION_REQUIRED', '请先预览并切换独立授权', 409, 'legacy')
     if (action === 'read') return openings(tx, w, actorId, platform, this.identity)
     if (action === 'opening') return toggle(tx, w.id, body)
     return assign(tx, w.id, assignment(body), { actorId, platform }, this.identity)
@@ -104,19 +90,7 @@ export class RolesController {
     audit: { action: string; workspaceId: string; actorId: string },
     value: Awaited<ReturnType<RolesController['apply']>>,
   ) {
-    if ('rows' in value && value.rows?.length) {
-      for (const { userId, workbench, entitlementId, before, role } of value.rows) {
-        logStructured('info', 'access.audit', {
-          ...audit,
-          userId,
-          workbench,
-          entitlementId,
-          before,
-          role,
-          outcome: 'ok',
-        })
-      }
-    } else logStructured('info', 'access.audit', { ...audit, ...value, outcome: 'ok' })
+    logStructured('info', 'access.audit', { ...audit, ...value, outcome: 'ok' })
   }
 
   private run(req: FastifyRequest, res: FastifyReply, action: Action) {
@@ -136,8 +110,7 @@ export class RolesController {
           if (!w) accessFail('WORKSPACE_NOT_FOUND', '空间不存在', 404, 'workspace_missing')
           return this.apply(action, tx, w, actor, req.body)
         }
-        if (action === 'read' || action === 'preview')
-          return { status: 200, body: { status: 'ok', ...(await operation(store)) } }
+        if (action === 'read') return { status: 200, body: { status: 'ok', ...(await operation(store)) } }
         const outcome = await store.runWorkspaceTransaction(workspaceId, operation)
         if (!outcome.locked) accessFail('WORKSPACE_NOT_FOUND', '空间不存在', 404, 'workspace_missing')
         const value = outcome.value

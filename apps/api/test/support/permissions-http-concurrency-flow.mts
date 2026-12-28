@@ -1,100 +1,92 @@
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import {
-  acceptInvitation,
   createActiveAccount,
   createWorkspace,
+  grantEntitlement,
   inviteMember,
   type PermissionContext,
 } from './permissions-http-flow.mts'
 
-type MemberView = { userId: string; role: string }
+type RoleState = {
+  workbenches: {
+    workbench: string
+    entitlementId: string
+    members: { userId: string; role: string }[]
+  }[]
+}
 
-function roleChange(
+async function roleState(ctx: PermissionContext, cookie: string, workspaceId: string): Promise<RoleState> {
+  const response = await ctx.client.request(`/v1/workspaces/${workspaceId}/roles`, { cookie })
+  assert.equal(response.status, 200, response.text)
+  return response.body as RoleState
+}
+
+function assign(
   ctx: PermissionContext,
   cookie: string,
-  workspaceId: string,
-  targetUserId: string,
+  input: {
+    workspaceId: string
+    entitlementId: string
+    userId: string
+    role: 'admin' | 'member' | 'viewer' | null
+  },
 ): Promise<ApiResponse> {
-  return ctx.client.request(`/v1/workspaces/${workspaceId}/members/${targetUserId}`, {
-    method: 'PATCH',
+  return ctx.client.request(`/v1/workspaces/${input.workspaceId}/roles/assign`, {
+    method: 'POST',
     cookie,
-    body: { role: 'member' },
+    body: { workbench: 'ic', entitlementId: input.entitlementId, userId: input.userId, role: input.role },
   })
-}
-
-async function verifyConcurrentOwnerDemotion(
-  ctx: PermissionContext,
-  workspaceId: string,
-  ownerA: { cookie: string; userId: string },
-  ownerB: { cookie: string; userId: string },
-): Promise<string> {
-  const results = await Promise.all([
-    roleChange(ctx, ownerA.cookie, workspaceId, ownerB.userId),
-    roleChange(ctx, ownerB.cookie, workspaceId, ownerA.userId),
-  ])
-  const statuses = results.map((response) => response.status).sort((left, right) => left - right)
-  assert.deepEqual(statuses, [200, 403])
-  const winnerCookie = results[0]!.status === 200 ? ownerA.cookie : ownerB.cookie
-  const detail = await ctx.client.request(`/v1/workspaces/${workspaceId}`, {
-    cookie: winnerCookie,
-  })
-  assert.equal(detail.status, 200)
-  const members = (detail.body as { members: MemberView[] }).members
-  assert.equal(members.filter((member) => member.role === 'owner').length, 1)
-  return winnerCookie
-}
-
-async function verifyLastOwnerRemovalBlocked(
-  ctx: PermissionContext,
-  workspaceId: string,
-  owner: { cookie: string; userId: string },
-): Promise<void> {
-  const demote = await roleChange(ctx, owner.cookie, workspaceId, owner.userId)
-  assert.equal(demote.status, 409)
-  assert.deepEqual(demote.body, {
-    code: 'LAST_OWNER',
-    message: '工作空间至少保留一名所有者',
-  })
-}
-
-async function verifyConcurrentInvitationAcceptance(
-  ctx: PermissionContext,
-  workspaceId: string,
-  ownerCookie: string,
-): Promise<void> {
-  const invitee = await createActiveAccount(ctx, 'perm-concurrent-invitee@example.test', '合成并发受邀成员')
-  const invitationId = await inviteMember(ctx, ownerCookie, workspaceId, invitee.email, 'viewer')
-  const results = await Promise.all([
-    ctx.client.request(`/v1/invitations/${invitationId}/accept`, {
-      method: 'POST',
-      cookie: invitee.cookie,
-    }),
-    ctx.client.request(`/v1/invitations/${invitationId}/accept`, {
-      method: 'POST',
-      cookie: invitee.cookie,
-    }),
-  ])
-  assert.deepEqual(
-    results.map((response) => response.status).sort((left, right) => left - right),
-    [200, 404],
-  )
-  const detail = await ctx.client.request(`/v1/workspaces/${workspaceId}`, {
-    cookie: ownerCookie,
-  })
-  const members = (detail.body as { members: MemberView[] }).members
-  assert.equal(members.filter((member) => member.userId === invitee.userId).length, 1)
 }
 
 export async function verifyConcurrentMembershipSafety(ctx: PermissionContext): Promise<void> {
-  const ownerA = await createActiveAccount(ctx, 'perm-owner-a@example.test', '合成所有者甲')
-  const ownerB = await createActiveAccount(ctx, 'perm-owner-b@example.test', '合成所有者乙')
-  const workspaceName = '并发事务空间'
-  const workspaceId = await createWorkspace(ctx, workspaceName, ownerA.email)
-  const invitationId = await inviteMember(ctx, ownerA.cookie, workspaceId, ownerB.email, 'owner')
-  await acceptInvitation(ctx, ownerB.cookie, invitationId)
-  const winnerCookie = await verifyConcurrentOwnerDemotion(ctx, workspaceId, ownerA, ownerB)
-  const winner = winnerCookie === ownerA.cookie ? ownerA : ownerB
-  await verifyLastOwnerRemovalBlocked(ctx, workspaceId, winner)
-  await verifyConcurrentInvitationAcceptance(ctx, workspaceId, winnerCookie)
+  const ownerA = await createActiveAccount(ctx, 'perm-owner-a@example.test', '合成工作台管理员甲')
+  const ownerB = await createActiveAccount(ctx, 'perm-owner-b@example.test', '合成并发成员乙')
+  const workspaceId = await createWorkspace(ctx, '并发事务空间', ownerA.email)
+  await grantEntitlement(ctx, ownerA.cookie, workspaceId, 'ic')
+  await inviteMember(ctx, ownerA.cookie, workspaceId, ownerB.email, 'member')
+  const initial = await roleState(ctx, ownerA.cookie, workspaceId)
+  const opening = initial.workbenches.find((entry) => entry.workbench === 'ic')
+  assert.ok(opening)
+  const target = (userId: string, role: 'viewer' | null) => ({
+    workspaceId,
+    entitlementId: opening.entitlementId,
+    userId,
+    role,
+  })
+
+  const results = await Promise.all([
+    assign(ctx, ownerA.cookie, target(ownerB.userId, 'viewer')),
+    assign(ctx, ownerA.cookie, target(ownerB.userId, null)),
+  ])
+  assert.deepEqual(
+    results.map((response) => response.status),
+    [200, 200],
+  )
+  const after = await roleState(ctx, ownerA.cookie, workspaceId)
+  const targetMembers = after.workbenches
+    .flatMap((entry) => entry.members)
+    .filter((member) => member.userId === ownerB.userId)
+  assert.ok(targetMembers.length <= 1)
+  for (const entry of after.workbenches) {
+    assert.equal(new Set(entry.members.map((member) => member.userId)).size, entry.members.length)
+  }
+
+  const selfDemote = await Promise.all([
+    assign(ctx, ownerA.cookie, target(ownerA.userId, 'viewer')),
+    assign(ctx, ownerA.cookie, target(ownerA.userId, null)),
+  ])
+  for (const response of selfDemote) {
+    assert.equal(response.status, 403)
+    assert.equal((response.body as { code?: string }).code, 'ROLE_FORBIDDEN')
+  }
+
+  const legacyInvitations = await ctx.client.request('/v1/invitations', { cookie: ownerA.cookie })
+  assert.equal(legacyInvitations.status, 404)
+  const legacyMembers = await ctx.client.request(`/v1/workspaces/${workspaceId}/members/${ownerB.userId}`, {
+    method: 'PATCH',
+    cookie: ownerA.cookie,
+    body: { role: 'member' },
+  })
+  assert.equal(legacyMembers.status, 404)
 }
