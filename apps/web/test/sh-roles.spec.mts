@@ -4,11 +4,13 @@ import {
   createSessionAccount,
   inviteMember,
   createWorkspace,
+  grantEntitlement,
+  permissionApiRequest,
 } from './support/permissions-web-api.mts'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { startModelWebServices, type ModelWebServices } from './support/sh-004-models-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
-import { grantEntitlement, createProject, permissionApiRequest } from './support/permissions-web-api.mts'
+import { migrate } from './support/sh-roles-migration.mts'
 
 async function session(page: Page, s: ModelWebServices, cookie: string) {
   const blocked: string[] = []
@@ -18,31 +20,6 @@ async function session(page: Page, s: ModelWebServices, cookie: string) {
   await page.context().addCookies([{ url: s.webBase, name, value: cookie.slice(split + 1) }])
   await page.goto(s.webBase + '/workbench')
   return blocked
-}
-
-async function roles(s: ModelWebServices, path: string, body?: unknown) {
-  const response = await permissionApiRequest(
-    s.apiBase,
-    '/v1/workspaces/' + s.workspaceId + '/roles' + path,
-    { cookie: s.adminCookie, method: body ? 'POST' : 'GET', body },
-  )
-  expect(response.status).toBe(200)
-  return response.body
-}
-
-async function migrate(s: ModelWebServices) {
-  await grantEntitlement(s.apiBase, s.ownerCookie, s.workspaceId, 'jm')
-  const jm = await createProject(s.apiBase, s.ownerCookie, s.workspaceId, 'jm', '只读样例')
-  const plan = await roles(s, '/preview')
-  await roles(s, '/activate', { revision: plan.revision })
-  const rows = plan.rows as { workbench: string; entitlementId: string; userId: string }[]
-  async function set(workbench: string, role: string | null) {
-    const entitlementId = rows.find((row) => row.workbench === workbench)?.entitlementId
-    await roles(s, '/assign', { workbench, entitlementId, userId: s.memberUserId, role })
-  }
-  await set('ic', 'admin')
-  await set('jm', 'viewer')
-  return { set, projects: { ...s.projects, jm: jm.id } }
 }
 
 test('同一账号三台独立权限与旧会话降级', async ({ page }) => {
