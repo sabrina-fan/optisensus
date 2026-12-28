@@ -90,7 +90,9 @@ function patchMessages(input: {
     currentRevision: input.revision.revision,
     template: input.template,
     recipe: input.revision.recipe,
-    edit: input.edit,
+    edit: input.frames?.layout
+      ? { ...input.edit, slot: input.frames.layout.slot, layoutImage: input.frames.layout.image }
+      : input.edit,
     annotations,
     ...(input.frames?.automatic ? { automaticFrames: input.frames.automatic } : {}),
     replacementAsset: input.replacementAsset,

@@ -26,6 +26,13 @@ export class EditRevisionController {
     )
   }
 
+  @Post(`${base}/layout-preview`)
+  layoutPreview(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'edit_revision.request_failed', () =>
+      this.revisions.layoutPreview(routeOf(request), routeParam(request, 'editId'), request.body),
+    )
+  }
+
   @Post(`${base}/annotations`)
   createAnnotation(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'edit_revision.request_failed', () =>

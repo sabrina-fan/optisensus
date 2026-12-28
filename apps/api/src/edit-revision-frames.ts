@@ -9,6 +9,7 @@ type FrameImage = { type: 'image_asset'; sample: AuthorizedSample }
 export type PatchFrames = {
   positions: number[]
   images: FrameImage[]
+  layout?: { slot: string; image: number }
   automatic?: { image: number; seconds: number; version: string }[]
 }
 

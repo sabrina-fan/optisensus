@@ -25,7 +25,9 @@ function CandidateHeader({ detail }: { detail: EditApprovalDetail }) {
         <h2>{title}</h2>
         <p className={styles.note}>
           {detail.screenshotMode === 'layouts'
-            ? '选择 A/B/C 记录排版意向。下图为素材排版示意，样片按绑定的动画配方渲染，不会套用示意图样式。'
+            ? detail.stage === 'screenshots'
+              ? '下图为素材排版示意。确认前可进入「取帧批注与改片」，选择视觉模型和方案，生成排版预览。确认此画面后将生成样片。'
+              : '下图为素材排版示意，实际效果请查看已生成的视频。'
             : '参考帧用于确认风格，样片使用绑定的动画素材和配方。'}
         </p>
       </div>

@@ -237,6 +237,7 @@ export type RevisionWorkspaceData = {
     stage: 'screenshots' | 'sample' | 'final'
     version: number
     screenshotMode: 'layouts' | 'reference'
+    layoutChoices?: { slot: string; name: string }[]
     animationSnapshotId: string
     animationSnapshotDigest: string
     proposalId: string

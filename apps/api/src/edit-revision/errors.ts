@@ -1,4 +1,5 @@
 export type EditRevisionErrorCode =
+  | 'EDIT_REVISION_LAYOUT_PAUSED'
   | 'EDIT_REVISION_INVALID_INPUT'
   | 'EDIT_REVISION_WORKBENCH_FORBIDDEN'
   | 'EDIT_REVISION_FLOW_NOT_FOUND'
@@ -48,6 +49,7 @@ export const EDIT_REVISION_FAILURES: Readonly<Record<EditRevisionErrorCode, Edit
     status: 409,
     message: '目标修订已更新，请先选择版本后再绑定批注。',
   },
+  EDIT_REVISION_LAYOUT_PAUSED: { status: 409, message: '任务已暂停，请先继续执行再生成排版预览。' },
   EDIT_REVISION_STALE: {
     status: 409,
     message: '修订版本已过期，请刷新查看最新修订后重试。',

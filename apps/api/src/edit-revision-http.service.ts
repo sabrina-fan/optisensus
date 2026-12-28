@@ -1,3 +1,4 @@
+import { EditRevisionLayoutService } from './edit-revision-layout.service.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
@@ -6,7 +7,6 @@ import { editApprovalScopeOf } from './edit-approval-http-support.js'
 import type { EditApprovalFlowRecord } from './edit-approval/types.js'
 import { EditRevisionAnnotationsService } from './edit-revision-annotations.service.js'
 import { EditRevisionContextService } from './edit-revision-context.service.js'
-import { EditRevisionModelService } from './edit-revision-model.service.js'
 import { EditRevisionPatchesService } from './edit-revision-patches.service.js'
 import { EditRevisionResourcesService } from './edit-revision-resources.service.js'
 import { type RenderWithPlayback, workspaceView } from './edit-revision-views.js'
@@ -16,10 +16,10 @@ import type { EditRevisionRecord } from './edit-revision/types.js'
 @Injectable()
 export class EditRevisionHttpService {
   constructor(
+    @Inject(EditRevisionLayoutService) private readonly layout: EditRevisionLayoutService,
     @Inject(EditRevisionContextService) private readonly context: EditRevisionContextService,
     @Inject(EditRevisionAnnotationsService) private readonly annotations: EditRevisionAnnotationsService,
     @Inject(EditRevisionPatchesService) private readonly patches: EditRevisionPatchesService,
-    @Inject(EditRevisionModelService) private readonly model: EditRevisionModelService,
     @Inject(EditRevisionResourcesService) private readonly resources: EditRevisionResourcesService,
   ) {}
 
@@ -137,7 +137,7 @@ export class EditRevisionHttpService {
         this.annotations.resolveAttachmentPreviews(scope, annotations),
         this.annotations.listCompletedFrameJobs(scope),
         this.resources.listAvailableAssets(scope),
-        this.model.listProfiles(editApprovalScopeOf(scope), scope.userId),
+        this.patches.listProfiles(scope),
         this.context.patchSelection(scope),
       ])
     return {
@@ -165,6 +165,13 @@ export class EditRevisionHttpService {
     return this.context.run(route, 'read_edit_revisions', false, async (scope) => ({
       status: 200,
       body: await this.buildWorkspace(scope, editId),
+    }))
+  }
+
+  layoutPreview(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
+    return this.context.run(route, 'generate_edit_patch', true, async (scope) => ({
+      status: 200,
+      body: await this.layout.prepare({ scope, route, flow: await this.loadFlow(scope, editId) }, body),
     }))
   }
 

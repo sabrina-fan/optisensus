@@ -133,7 +133,9 @@ export type PatchPreviewSnapshot = {
   previewDigest: string
 }
 
+export type LayoutPreview = { slot: 'A' | 'B' | 'C'; renderId: string; versionId: string; sha256: string }
 export type PatchModelTrace = {
+  layoutPreview?: LayoutPreview
   includeCurrentFrames?: true
   visionMode?: 'original'
   /** 旧预览未单独记录请求里的替换素材。 */

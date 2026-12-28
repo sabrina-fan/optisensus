@@ -183,6 +183,15 @@ function modelProfileView(profile: ModelCapabilityView): Record<string, unknown>
   }
 }
 
+function layoutChoices(flow: EditApprovalFlowRecord) {
+  if (flow.stage !== 'screenshots' || flow.screenshotMode !== 'layouts') return {}
+  return {
+    layoutChoices: flow.state.candidates.flatMap((c) =>
+      c.kind === 'layout' ? [{ slot: c.slot, name: c.name }] : [],
+    ),
+  }
+}
+
 export function workspaceView(input: {
   flow: EditApprovalFlowRecord
   revisions: readonly EditRevisionRecord[]
@@ -207,6 +216,7 @@ export function workspaceView(input: {
       stage: flow.stage,
       version: flow.version,
       screenshotMode: flow.screenshotMode,
+      ...layoutChoices(flow),
       animationSnapshotId: flow.animationSnapshotId,
       animationSnapshotDigest: flow.animationSnapshotDigest,
       proposalId: flow.proposalId,

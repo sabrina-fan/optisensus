@@ -132,6 +132,7 @@ export type GeneratePatchRequest = {
   prompt: string
   includeCurrentFrames?: true
   visionMode?: 'original'
+  layoutPreview?: LayoutPreview
   annotationIds: string[]
   expectedRevision: number
   expectedFlowVersion: number
@@ -286,4 +287,38 @@ export function revisionErrorText(error: unknown, fallback: string): string {
   if (error instanceof EditRevisionApiError) return `${error.message}（${error.code}）`
   if (error instanceof Error && error.message.length > 0) return error.message
   return fallback
+}
+
+export type LayoutPreview = { slot: string; versionId: string; sha256: string; renderId: string }
+
+export async function prepareLayout(base: string, expectedFlowVersion: number, slot: string) {
+  const fallback = '排版预览暂不可用，请重新生成'
+  const request = async (renderId?: string) => {
+    const response = await fetch(base + '/layout-preview', postInit({ expectedFlowVersion, slot, renderId }))
+    const body = await readJsonRecord(response)
+    if (!response.ok || !body) throw new Error(safeErrorMessage(body, fallback))
+    return body
+  }
+  const { renderId } = await request()
+  if (typeof renderId !== 'string' || !renderId) throw new Error(fallback)
+  const { layoutPreview, previewUrl } = await request(renderId)
+  return readLayout({ layoutPreview, previewUrl }, slot, renderId)
+}
+function readLayout(
+  { layoutPreview, previewUrl }: { layoutPreview: unknown; previewUrl: unknown },
+  slot: string,
+  renderId: string,
+) {
+  const preview = layoutPreview as LayoutPreview | undefined
+  if (
+    preview?.slot !== slot ||
+    preview.renderId !== renderId ||
+    typeof preview.versionId !== 'string' ||
+    !preview.versionId ||
+    !/^[0-9a-f]{64}$/u.test(preview.sha256) ||
+    typeof previewUrl !== 'string' ||
+    !/^https?:\/\//u.test(previewUrl)
+  )
+    throw new Error('排版预览与所选方案不符')
+  return { preview, previewUrl }
 }

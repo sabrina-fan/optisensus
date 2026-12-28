@@ -1,3 +1,4 @@
+import { checkLayout } from './edit-revision-layout.mts'
 import { checkAutomatic } from './edit-revision-auto-frames.mts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import assert from 'node:assert/strict'
@@ -106,6 +107,8 @@ export async function checkOriginalVision(s: Scenario, env: ApiHttpTestEnvironme
   assert.equal((await generate({ annotationIds: annotationIds.toReversed() })).status, 409)
   assert.equal(s.submits().length, before + 1)
   await checkAutomatic(env, { ...s, profileKey, editId, annotationIds })
+  const next = await createLayoutFlow(ctx, target, s.snapshot.snapshotId, s.proposalId)
+  await checkLayout(env, { ...s, profileKey, editId: next.editId, annotationIds: [] })
 }
 
 function checkOrder(s: Scenario, images: Awaited<ReturnType<typeof uploadNewAsset>>[], current: string) {

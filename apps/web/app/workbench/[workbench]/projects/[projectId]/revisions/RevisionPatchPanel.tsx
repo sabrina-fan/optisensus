@@ -102,7 +102,7 @@ function usePatchDraft(props: Props) {
   const { templateId, templateVersion, changeTemplate } = usePatchTemplate(data)
   const [prompt, setPrompt] = useState('')
   const [selectedAnnotations, setSelectedAnnotations] = useState<string[]>([])
-  const frames = useFrameChoice(data, profileKey, selectedAnnotations, props.canWrite, props.busy !== null)
+  const frames = useFrameChoice(props, profileKey, selectedAnnotations)
   const uploader = useReplacementUploader(workspaceId, projectId, onNotice, onError)
   const submit = async () => {
     const ok = await onGenerate({
@@ -115,7 +115,7 @@ function usePatchDraft(props: Props) {
       replacementAsset: parseReplacementKey(uploader.replacementKey),
     })
     if (!ok) {
-      if (frames.fields.visionMode) {
+      if ('visionMode' in frames.fields && frames.fields.visionMode) {
         frames.clear()
         onNotice('视觉授权已清除。如需重试相同请求，请重新勾选视觉改片。')
       }
@@ -134,6 +134,7 @@ function usePatchDraft(props: Props) {
     templateVersion,
     profileKey,
     frameControl: frames.control,
+    preparing: frames.pending,
     setProfileKey: (value: string) => {
       frames.clear()
       setProfileKey(value)
@@ -243,7 +244,7 @@ export function RevisionPatchPanel(props: Props) {
         limit={data.patchInputVersion === 2 ? 14_000 : 4000}
         canWrite={canWrite}
         busy={busy}
-        uploading={s.uploader.uploading}
+        uploading={s.uploader.uploading || s.preparing}
         prompt={s.prompt}
         profileKey={s.profileKey}
         onPrompt={s.setPrompt}

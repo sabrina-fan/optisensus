@@ -2,7 +2,7 @@ import type { ModelSelectionInput } from '../model-selection.js'
 import { isIdentifier } from '../access-policy.ts'
 import { EditRevisionError } from './errors.ts'
 import { assertNoForbiddenShellInPrompt } from './shell-guard.ts'
-import type { AnnotationAttachmentKind, ConflictResolution } from './types.ts'
+import type { LayoutPreview, AnnotationAttachmentKind, ConflictResolution } from './types.ts'
 
 type RecordValue = Record<string, unknown>
 
@@ -29,6 +29,7 @@ export type CreateAnnotationBody = {
 export type GeneratePatchBody = {
   includeCurrentFrames?: true
   visionMode?: 'original'
+  layoutPreview?: LayoutPreview
   templateId: string
   templateVersion: number
   profileKey: string
@@ -217,6 +218,7 @@ export function parseGeneratePatchBody(body: unknown, selection?: ModelSelection
     'inputVersion',
     'includeCurrentFrames',
     'visionMode',
+    'layoutPreview',
     'profileKey',
     'parameters',
     'prompt',
@@ -240,6 +242,7 @@ export function parseGeneratePatchBody(body: unknown, selection?: ModelSelection
     templateVersion: positiveInt(body.templateVersion, 'templateVersion'),
     profileKey,
     ...parseFrameChoice(body, version),
+    ...(body.layoutPreview === undefined ? {} : { layoutPreview: parsePreview(body) }),
     parameters: { ...defaults, ...parseParameters(body.parameters) },
     prompt,
     annotationIds: parseAnnotationIds(body.annotationIds),
@@ -286,5 +289,32 @@ export function parseUndoRevisionBody(body: unknown): UndoRevisionBody {
     expectedRevision: positiveInt(body.expectedRevision, 'expectedRevision'),
     expectedFlowVersion: positiveInt(body.expectedFlowVersion, 'expectedFlowVersion'),
     reason: requiredReason(body.reason),
+  }
+}
+
+function parsePreview(body: RecordValue): LayoutPreview {
+  const p = body.layoutPreview
+  if (body.visionMode !== 'original' || !isObject(p)) invalid()
+  checkKeys(p, ['slot', 'renderId', 'versionId', 'sha256'])
+  if (typeof p.sha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(p.sha256)) invalid()
+  return {
+    slot: layoutSlot(p.slot),
+    renderId: requiredId(p.renderId, 'renderId'),
+    versionId: requiredId(p.versionId, 'versionId'),
+    sha256: p.sha256,
+  }
+}
+
+function layoutSlot(slot: unknown) {
+  if (slot !== 'A' && slot !== 'B' && slot !== 'C') invalid()
+  return slot
+}
+export function parseLayoutRequest(value: unknown) {
+  if (!isObject(value)) invalid()
+  checkKeys(value, ['expectedFlowVersion', 'slot', 'renderId'])
+  return {
+    slot: layoutSlot(value.slot),
+    version: positiveInt(value.expectedFlowVersion, 'expectedFlowVersion'),
+    renderId: value.renderId === undefined ? undefined : requiredId(value.renderId, 'renderId'),
   }
 }
