@@ -245,3 +245,11 @@ node --test --test-concurrency=1 --test-timeout=160000 apps/api/test/{qa-booktex
 
 - 业务主树快进至 `9d424897` 后重建并运行 `pnpm --filter @optisensus/api test:qa`。81 项中通过 79 项，失败 0 项。默认跳过真实 COS 和百炼 2 项，两项实测的实际入口和失败原因分别见上节。本机中台同一提交 `2a2aa682` 的 `pnpm --dir ../tc-agent-runtime platform:verify` 通过，SDK 27、数据库 74、API 1056、媒体 Worker 162、独立运行检查 11。
 - CY-016 从正式编辑器回访修订 0，导出横竖 720p 和 1080p。四片均为 30 fps、60 帧、音画各 2 秒，字幕及工程包核对通过。发现单独的编辑缺口。确认稿 `598d2f2a` 的 `cy.js` 第 606–629 行要求「基于此版编辑」复制所选版。此时选择 0 后另存 2 仍继承 1 的替换和字幕。保留该版本首败，下载旧版不能作为编辑副本通过的证据。
+
+### CY-016 旧修订另存与整合复验
+
+上节首败由 `d7c4e47b` 修复。按确认稿 `598d2f2a` 的 `cy.js` 第 606–629 行，回看修订 0 时可显式选择「基于此版编辑」。在修订 1 有未保存输入时，放弃副本或另存 2 均可返回原草稿。回读三份工程 JSON，2 只有副本字幕，未带入 1 的替换和第二条字幕。双窗口冲突 409 保留输入，只读账号无写入口，直写 403。草稿只在当前页面保留，刷新会重置。实测 [390 像素回看](qa-final-1228/cy-revision-review.png) 和 [编辑副本](qa-final-1228/cy-revision-copy.png)。
+
+整合 `216fbee6`，本机正式 Web、API、临时 PostgreSQL、合成媒体和模拟平台。执行 `pnpm build:business` 后，`pnpm --dir apps/web exec playwright test -c playwright.config.mts test/editor-copy.spec.mts test/ui-005-editor-export.spec.mts --workers=1 --global-timeout=230000 --update-snapshots=none --trace=off --output=../../.cache/cy-copy` 通过 6/6。两份竖屏成片完整解码，720×1280 和 1080×1920 均为 H.264 60 帧、2 秒，AAC 48 kHz 双声道、2 秒。类型、检查、架构 37 项、单测 356 项及 `pnpm migration:gate CY-016` 均通过。补验收地图后 `4cf4c9d1` 全量验证 `02fd356216774cca9863adfcaee21845`、受影响范围全量验证 `b9c2113cdb3749e28198590cbe158d8c` 通过。74/78，CY-017～020 暂缓。
+
+另核对业务 `d7a37e0a` 与中台 `2a2aa682`，`pnpm test:containers` 与 `pnpm test:integration run --target local-synthetic` 通过。批次 `cny-1228-a10` 的两组测试空间、库、队列和对象隔离，8 个误指场景全部拒绝。再次清理均报告已清理，执行、记录、存储行、文件、Redis 键均无残留，对照数据完整。此项只覆盖本机合成环境。
