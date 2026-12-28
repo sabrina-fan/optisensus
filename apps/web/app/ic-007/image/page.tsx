@@ -1,3 +1,4 @@
+import { roleLabel } from '../../../lib/workbench-model.ts'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
@@ -39,7 +40,14 @@ function icWorkspacesOf(
   return listed.data.flatMap((workspace) => {
     const entry = workspace.workbenches.find((item) => item.workbench === 'ic')
     if (!entry?.role) return []
-    return [{ id: workspace.id, name: workspace.name, role: entry.role, canWrite: entry.canWrite }]
+    return [
+      {
+        id: workspace.id,
+        name: workspace.name,
+        role: entry.entitlementId ? roleLabel(entry) : entry.role,
+        canWrite: entry.canWrite,
+      },
+    ]
   })
 }
 

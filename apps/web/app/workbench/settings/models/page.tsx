@@ -11,6 +11,7 @@ import {
   type WorkbenchDetailResult,
 } from '../../../../lib/workbench-access.ts'
 import {
+  canConfigure,
   permissionLabel,
   roleLabel,
   type WorkbenchDetail,
@@ -35,7 +36,7 @@ type SearchParams = {
 type WorkbenchCandidate = { workspaceId: string; workbench: WorkbenchKind }
 
 function queryText(value: string | string[] | undefined): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
+  return Array.isArray(value) ? '' : value
 }
 
 function candidatesOf(workspaces: readonly WorkspaceEntry[]): WorkbenchCandidate[] {
@@ -54,18 +55,12 @@ function resolveTarget(
   workbenchQuery: string | undefined,
 ): WorkbenchCandidate | undefined {
   const candidates = candidatesOf(workspaces)
-  if (workspaceQuery && workbenchQuery) {
-    return { workspaceId: workspaceQuery, workbench: workbenchQuery as WorkbenchKind }
-  }
-  if (workspaceQuery) {
-    return candidates.find((candidate) => candidate.workspaceId === workspaceQuery) ?? candidates[0]
-  }
-  if (workbenchQuery) {
-    return candidates.find((candidate) => candidate.workbench === workbenchQuery) ?? candidates[0]
-  }
-  return candidates[0]
+  return candidates.find(
+    (candidate) =>
+      (workspaceQuery === undefined || candidate.workspaceId === workspaceQuery) &&
+      (workbenchQuery === undefined || candidate.workbench === workbenchQuery),
+  )
 }
-
 function SettingsDenied() {
   return (
     <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="model-settings-denied-shell">
@@ -97,6 +92,14 @@ function SettingsUnavailable({ message }: { message: string }) {
         />
       </div>
     </AppShell>
+  )
+}
+
+function MissingTarget({ query }: { query: SearchParams }) {
+  return query.workspaceId !== undefined || query.workbench !== undefined ? (
+    <SettingsDenied />
+  ) : (
+    <SettingsEmpty />
   )
 }
 
@@ -168,7 +171,7 @@ function Switcher({
 }
 
 function SettingsMeta({ detail }: { detail: WorkbenchDetail }) {
-  const canManage = detail.canConfigure ?? (detail.role === 'owner' || detail.role === 'admin')
+  const canManage = canConfigure(detail)
   return (
     <dl className="meta">
       <div>
@@ -264,7 +267,7 @@ export default async function ModelSettingsPage({ searchParams }: { searchParams
   if (listed.kind === 'unavailable') return <SettingsUnavailable message={listed.message} />
   const workspaces = listed.data
   const selected = resolveTarget(workspaces, queryText(query.workspaceId), queryText(query.workbench))
-  if (!selected) return <SettingsEmpty />
+  if (!selected) return <MissingTarget query={query} />
   const result: WorkbenchDetailResult = await loadWorkbenchAccess(
     baseUrl,
     cookie,

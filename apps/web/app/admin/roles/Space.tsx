@@ -29,7 +29,7 @@ async function Preview({ space }: { space: string }) {
       {plan.excluded.map((user: unknown) => (
         <p key={id(user)}>{id(user)}</p>
       ))}
-      <form action={update}>
+      <form key={id(plan.revision)} action={update}>
         <input type="hidden" name="action" value="activate" />
         <input type="hidden" name="space" value={space} />
         <input type="hidden" name="revision" value={id(plan.revision)} />

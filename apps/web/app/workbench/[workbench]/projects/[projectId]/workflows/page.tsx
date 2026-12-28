@@ -178,7 +178,12 @@ function WorkflowsPageView({
           </a>
         </div>
         <WorkflowsPageMeta detail={detail} project={project} />
-        <WorkflowWorkspace base={base} canWrite={project.canWrite} />
+        <WorkflowWorkspace
+          key={base}
+          base={base}
+          canWrite={project.canWrite}
+          configure={detail.canConfigure}
+        />
       </section>
     </WorkbenchShell>
   )

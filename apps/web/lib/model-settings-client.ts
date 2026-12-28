@@ -1,3 +1,4 @@
+import { refreshDeniedAccess } from './access-refresh.ts'
 import { modelRequest } from './model-money.ts'
 import { asRecord, readJsonRecord, safeErrorMessage } from './identity-client.ts'
 import {
@@ -56,6 +57,7 @@ async function send(
   }
   const payload = await readJsonRecord(response)
   if (!response.ok) {
+    if (method !== 'GET') refreshDeniedAccess(response, payload)
     const parsed = parseErrorEnvelope(payload)
     throw new ModelSettingsError(
       parsed?.code ?? 'MODEL_SETTINGS_REQUEST_FAILED',

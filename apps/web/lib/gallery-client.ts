@@ -1,3 +1,4 @@
+import { refreshDeniedAccess } from './access-refresh.ts'
 import type { GalleryLibrary, GalleryTaskPayload, GalleryTemplateView } from './gallery-model.ts'
 import {
   parseClipResult,
@@ -37,6 +38,7 @@ async function requestRaw(path: string, input: RequestInput): Promise<GalleryRes
       window.location.assign('/login')
       return { ok: false, message: '会话已失效' }
     }
+    if (input.method === 'POST') refreshDeniedAccess(response, payload)
     if (!response.ok) return failureOf(payload, '图鉴请求失败')
     return { ok: true, data: payload }
   } catch {

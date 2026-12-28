@@ -17,7 +17,7 @@ function PromptPanelHeader({ controller }: { controller: ReturnType<typeof usePr
         <p className={styles.eyebrow}>INFINITE CANVAS · 提示词库</p>
         <h2>提示词分类、检索与生成快照</h2>
         <p className={styles.hint}>
-          系统分类由空间管理员维护，其他分类由成员协作。保存快照不会调用模型。生图时可从提示词库填入正文。
+          系统分类由本台管理员维护，其他分类由成员协作。保存快照不会调用模型。生图时可从提示词库填入正文。
         </p>
       </div>
       <span className={styles.countBadge} data-testid="prompt-summary">

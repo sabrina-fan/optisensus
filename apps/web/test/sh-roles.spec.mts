@@ -1,3 +1,4 @@
+import { seedEntry, authorized } from './support/gallery-web-api.mts'
 import { createSessionAccount, inviteMember, createWorkspace } from './support/permissions-web-api.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { startModelWebServices, type ModelWebServices } from './support/sh-004-models-web-services.mts'
@@ -106,7 +107,7 @@ test('平台管理预览及成员授权', async ({ page }) => {
     await target.getByRole('button').click()
     await expect(target).toHaveCount(0)
     await ic.getByLabel('授权邮箱').fill(s.memberEmail)
-    await ic.getByRole('combobox').first().selectOption('admin')
+    await ic.getByLabel('个人角色').first().selectOption('admin')
     await ic.getByRole('button', { name: '授予权限' }).click()
     await expect(target.getByRole('combobox')).toHaveValue('admin')
     await narrow(page, 'platform')
@@ -207,6 +208,187 @@ test('平台管理员保护与开通新空间', async ({ page }) => {
     await jm.getByRole('button', { name: '开通工作台' }).click()
     await expect(jm.getByLabel('授权邮箱')).toBeVisible()
     await expect(jm.locator('[data-user]')).toHaveCount(0)
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+async function publishAsPlatform(
+  page: Page,
+  s: ModelWebServices,
+  projects: Record<'ic' | 'cy' | 'jm', string>,
+) {
+  const forbidden: string[] = []
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname
+    if (path.includes('/projects') && !path.endsWith('/workflows') && !path.includes('/workflows/'))
+      forbidden.push(path)
+    if (path.includes('/runs')) forbidden.push(path)
+  })
+  const blocked = await session(page, s, s.adminCookie)
+  await page.getByRole('link', { name: '平台权限管理' }).click()
+  await page.getByRole('link', { name: /SH-004 模型空间/ }).click()
+  for (const key of ['cy', 'jm'] as const) {
+    const panel = page.getByTestId('opening-' + key)
+    await panel.getByLabel('项目编号').fill(projects[key], { timeout: 5000 })
+    await panel.getByRole('button', { name: '维护工作流' }).click()
+    await panel.getByRole('button', { name: '发布新工作流' }).click()
+    await expect(panel.getByText('已发布版本 v1')).toBeVisible()
+    await panel.getByRole('button', { name: '发布新版本' }).click()
+    await expect(panel.getByText('已发布版本 v2')).toBeVisible()
+    await expect(panel.getByRole('button', { name: '运行已发布版本' })).toHaveCount(0)
+  }
+  expect(forbidden).toEqual([])
+  await page.goto(
+    s.webBase + '/workbench/cy/projects/' + projects.cy + '/workflows?workspaceId=' + s.workspaceId,
+  )
+  await expect(page.getByTestId('workflows-denied')).toBeVisible()
+  return blocked
+}
+test('平台只维护定义，三台按授权发布、运行或只读', async ({ page }) => {
+  const s = await startModelWebServices()
+  try {
+    const { projects, set } = await migrate(s)
+    const blocked = await publishAsPlatform(page, s, projects)
+    await page.context().clearCookies()
+    const userBlocked = await session(page, s, s.memberCookie)
+    for (const key of ['ic', 'jm', 'cy'] as const) {
+      await page.goto(
+        s.webBase +
+          '/workbench/' +
+          key +
+          '/projects/' +
+          projects[key] +
+          '/workflows?workspaceId=' +
+          s.workspaceId,
+      )
+      await expect(page.getByTestId('workflow-sample')).toBeVisible()
+      const create = page.getByRole('button', { name: '发布新工作流' })
+      const run = page.getByRole('button', { name: '运行已发布版本' })
+      if (key === 'ic') {
+        await create.click()
+        await expect(page.getByText('已发布版本 v1')).toBeVisible()
+      } else {
+        await expect(page.getByText('当前版本 v2')).toBeVisible()
+        await expect(create).toHaveCount(0)
+        await expect(page.getByTestId('workflow-start-run')).toBeDisabled()
+      }
+      if (key === 'jm') await expect(run).toHaveCount(0)
+      else {
+        await run.click()
+        await expect(page.getByTestId('workflow-run')).toBeVisible()
+      }
+    }
+    await set('cy', 'viewer')
+    await page.getByRole('button', { name: '运行已发布版本' }).click()
+    await expect(page.getByTestId('workflows-permission')).toHaveText('只读')
+    expect([...blocked, ...userBlocked]).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+test('普通用户可创作但不能改共享模板和节点映射', async ({ page }) => {
+  const s = await startModelWebServices()
+  try {
+    const { set } = await migrate(s)
+    await set('ic', 'member')
+    const blocked = await session(page, s, s.memberCookie)
+    await page.goto(s.webBase + '/workbench/cy?workspaceId=' + s.workspaceId)
+    await page.getByRole('button', { name: '风格图鉴', exact: true }).click()
+    await expect(page.getByTestId('gallery-template-name')).toBeDisabled()
+    await page.goto(
+      s.webBase + '/workbench/ic/projects/' + s.projects.ic + '/image-workflows?workspaceId=' + s.workspaceId,
+    )
+    await expect(page.getByTestId('image-workflow-template-select')).toBeDisabled()
+    await expect(page.getByTestId('image-workflows-permission')).toContainText('可读写')
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+test('工作台管理员降级后的旧页面不能写图鉴共享模板', async ({ page }) => {
+  const s = await startModelWebServices()
+  try {
+    const { set } = await migrate(s)
+    await set('cy', 'admin')
+    await seedEntry(s.apiBase, s.ownerCookie, s.workspaceId, {
+      entryKey: 'OPUS-001',
+      library: 'opus',
+      name: '合成',
+      family: 'OPUS',
+      note: '本机',
+      coverSource: 'source',
+      previewSource: 'source',
+      authorization: authorized('LIC-OPUS-001'),
+    })
+    const blocked = await session(page, s, s.memberCookie)
+    await page.goto(s.webBase + '/workbench/cy?workspaceId=' + s.workspaceId)
+    await page.getByRole('button', { name: '风格图鉴', exact: true }).click()
+    await page.getByTestId('gallery-template-name').fill('禁止写入')
+    await page.getByTestId('gallery-template-entry').selectOption('OPUS-001')
+    await set('cy', 'member')
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith('/gallery/templates') && r.request().method() === 'POST',
+    )
+    await page.getByTestId('gallery-template-create').click()
+    expect((await response).status()).toBe(403)
+    await expect(page.getByTestId('detail-role')).toHaveText('普通用户')
+    await expect(page.getByTestId('gallery-template-name')).toBeDisabled()
+    const read = await permissionApiRequest(
+      s.apiBase,
+      '/v1/workbench/workspaces/' + s.workspaceId + '/workbenches/cy/gallery/templates',
+      { cookie: s.ownerCookie },
+    )
+    expect(read.status).toBe(200)
+    expect(read.body.templates).toEqual([])
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+test('按台配置与无权空间不能回落到其他空间', async ({ page }) => {
+  const s = await startModelWebServices()
+  try {
+    await migrate(s)
+    const blocked = await session(page, s, s.memberCookie)
+    const base = s.webBase + '/workbench/settings/models?workspaceId='
+    for (const key of ['ic', 'cy', 'jm']) {
+      await page.goto(base + s.workspaceId + '&workbench=' + key)
+      await expect(page.getByTestId('model-settings-permission')).toHaveAttribute(
+        'data-can-manage',
+        String(key === 'ic'),
+      )
+    }
+    await page.goto(base + 'ws_not_authorized')
+    await expect(page.getByTestId('model-settings-denied')).toBeVisible()
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+test('画布助手只接受指定授权空间，模型配置拒绝重复范围', async ({ page }) => {
+  const s = await startModelWebServices()
+  try {
+    await migrate(s)
+    const blocked = await session(page, s, s.memberCookie)
+    const url = s.webBase + '/ic-010/assistant-lab?workspaceId='
+    await page.goto(url + 'ws_missing')
+    await expect(page.getByTestId('assistant-lab-denied')).toBeVisible()
+    await page.goto(url + s.workspaceId)
+    await expect(
+      page
+        .getByTestId('assistant-workspace-select')
+        .locator('option:checked')
+        .filter({ hasText: '工作台管理员' }),
+    ).toHaveCount(1)
+    await page.goto(
+      s.webBase + '/workbench/settings/models?workspaceId=' + s.workspaceId + '&workspaceId=ws_missing',
+    )
+    await expect(page.getByTestId('model-settings-denied')).toBeVisible()
     expect(blocked).toEqual([])
   } finally {
     await s.close()

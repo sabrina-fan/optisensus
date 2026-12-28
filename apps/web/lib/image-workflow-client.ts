@@ -1,3 +1,4 @@
+import { refreshDeniedAccess } from './access-refresh.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import type {
   CanvasDetail,
@@ -52,6 +53,7 @@ async function requestObject(
   })
   const payload = await readJsonRecord(response)
   if (!response.ok) {
+    if (init?.method === 'POST') refreshDeniedAccess(response, payload)
     const code = typeof payload?.code === 'string' ? payload.code : 'IMAGE_WORKFLOW_REQUEST_FAILED'
     throw new ImageWorkflowClientError(code, safeErrorMessage(payload, fallback), response.status)
   }

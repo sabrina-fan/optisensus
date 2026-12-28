@@ -97,12 +97,13 @@ function GalleryBody({ detail, projectId }: { detail: WorkbenchDetail; projectId
   const state = useGalleryCatalog(base)
   const project = detail.projects.find((entry) => entry.id === projectId)
   const canWrite = project?.canWrite ?? false
+  const manageTemplates = canWrite && (detail.canConfigure ?? true)
   return (
     <>
       <CyBundlePicker
         workspaceId={detail.workspace.id}
         kind="cy-style"
-        disabled={!canWrite || state.loading || !!state.busyKey}
+        disabled={!manageTemplates || state.loading || !!state.busyKey}
         actions={(item) =>
           item.payload.kind === 'engine'
             ? []
@@ -132,7 +133,7 @@ function GalleryBody({ detail, projectId }: { detail: WorkbenchDetail; projectId
           <GalleryTemplates
             entries={state.entries}
             templates={state.templates}
-            canWrite={canWrite}
+            canWrite={manageTemplates}
             busyKey={state.busyKey}
             onCreate={state.createTemplate}
             onUpdate={state.updateTemplate}
