@@ -18,6 +18,7 @@ function seedCanvasProject(seed: CanvasSeed): Row {
     name: '合成画布项目',
     status: 'active',
     version: 1,
+    importIdentityDigest: null,
     document: {
       viewport: { x: 0, y: 0, k: 1 },
       backgroundMode: 'lines',

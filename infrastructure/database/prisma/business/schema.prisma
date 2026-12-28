@@ -234,6 +234,7 @@ model CanvasProject {
   status         String    @default("active")
   version        Int       @default(1)
   document       Json
+  importIdentityDigest String? @map("import_identity_digest")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")

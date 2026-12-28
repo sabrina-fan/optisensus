@@ -45,12 +45,21 @@ export function stripSqlComments(source: string): string {
 }
 
 // 仅移除完整函数撤权语句的角色子句，保留函数体和其他语句中的 FROM。
-const revokeFunctionPublic =
-  /((?:^|;)\s*revoke\s+(?:all(?:\s+privileges)?|execute)\s+on\s+function\s+(?:\w+\.)?\w+\([\w\s.,]*\))\s+from\s+public(?=\s*(?:;|$))/giu
+const revokeFunctionRoles =
+  /((?:^|;)\s*revoke\s+(?:all(?:\s+privileges)?|execute)\s+on\s+function\s+(?:\w+\.)?\w+\([\w\s.,]*\))\s+from\s+\w+(?:\s*,\s*\w+)*(?=\s*(?:;|$))/giu
+
+// 把触发器事件头转换为目标表访问，后续表名、WHEN 子查询和函数体仍由同一规则检查。
+const triggerEvents =
+  /\bcreate\s+(?:or\s+replace\s+)?trigger\s+(?:"[^"]+"|\w+)\s+(?:before|after|instead\s+of)\s+(?:insert|update|delete|truncate)(?:\s+or\s+(?:insert|update|delete|truncate))*\s+on\s+/giu
+const rowComparison = /\bis\s+(?:not\s+)?distinct\s+from(?=\s+(?:old|new)\s*\.)/giu
 
 export function sqlTableNames(source: string): Set<string> {
   const names = new Set<string>()
-  for (const match of source.replace(revokeFunctionPublic, '$1').matchAll(sql)) {
+  const statements = source
+    .replace(revokeFunctionRoles, '$1')
+    .replace(triggerEvents, 'UPDATE ')
+    .replace(rowComparison, '<>')
+  for (const match of statements.matchAll(sql)) {
     const schema = match[2] ? sqlName(match[1]!) : 'public'
     names.add(schema + '.' + sqlName(match[2] ?? match[1]!))
   }
