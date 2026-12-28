@@ -51,6 +51,15 @@ function mismatch(): never {
   throw new UploadPartError('UPLOAD_PART_MISMATCH', '已上传的分片与所选文件不符，请检查原文件')
 }
 
+async function verifiedPart(file: File, partSizeBytes: number, entry: unknown) {
+  const part = asRecord(entry)
+  if (!part || typeof part.partNumber !== 'number') mismatch()
+  const bounds = partBoundsOf(file.size, partSizeBytes, part.partNumber)
+  if (!bounds || part.byteSize !== bounds.end - bounds.start) mismatch()
+  if (part.sha256 !== (await sha256OfBlob(file.slice(bounds.start, bounds.end)))) mismatch()
+  return part.partNumber
+}
+
 export async function verifiedPartNumbers(
   file: File,
   partSizeBytes: number,
@@ -59,13 +68,8 @@ export async function verifiedPartNumbers(
   if (!Array.isArray(uploadedParts) || !Number.isSafeInteger(partSizeBytes) || partSizeBytes < 1) mismatch()
   const verified = new Set<number>()
   for (const entry of uploadedParts) {
-    const part = asRecord(entry)
-    const number = part?.partNumber
-    if (!part || typeof number !== 'number' || verified.has(number)) mismatch()
-    const bounds = partBoundsOf(file.size, partSizeBytes, number)
-    if (!bounds || part.byteSize !== bounds.end - bounds.start) mismatch()
-    const bytes = file.slice(bounds.start, bounds.end)
-    if (part.sha256 !== (await sha256OfBlob(bytes))) mismatch()
+    const number = await verifiedPart(file, partSizeBytes, entry)
+    if (verified.has(number)) mismatch()
     verified.add(number)
   }
   return verified
