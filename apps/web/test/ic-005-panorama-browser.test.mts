@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { chromium, expect, type Page } from '@playwright/test'
@@ -91,6 +92,10 @@ test('IC-DIR-SCENE 项目画布保存全景来源和截图，重开可继续取�
     await page.screenshot({ path: resolve(root, '.cache/ic-005/canvas-panorama.png') })
     await verifyOrbitGrid(page)
     await checkFormats(page)
+    const fresh = await browser.newPage({ serviceWorkers: 'block' })
+    await blockExternal(fresh, services.webBase, blocked)
+    await fresh.context().addCookies(await page.context().cookies())
+    await checkDeniedExport(fresh, saved, services.webBase)
     assert.deepEqual(blocked, [])
   } finally {
     await page.close()
@@ -227,4 +232,44 @@ async function verifyOrbitGrid(page: Page) {
   await expect(grid).not.toBeChecked()
   await press('清空暂存')
   await grid.check()
+}
+
+async function checkDeniedExport(
+  page: Page,
+  saved: NonNullable<ReturnType<typeof parseCanvas>>,
+  base: string,
+) {
+  const source = saved.document.nodes.find((node) => node.type === 'panorama')!
+  const director = checkSavedScene(saved)
+  const data = await readFile(resolve(root, 'apps/web/public/ic-004/fixtures/grid.png'))
+  const storageKey = 'test:archived'
+  delete source.metadata.dataUrl
+  source.metadata.storageKey = storageKey
+  const project = director.metadata.directorProject as { scene: { panorama: { archived?: boolean } } }
+  project.scene.panorama.archived = true
+  saved.document.media.push({ storageKey, path: 'test/grid.png', mimeType: 'image/png', bytes: data.length })
+  await page.route('**/canvases/' + saved.id, (route) =>
+    route.fulfill({ json: { status: 'ok', canvas: saved } }),
+  )
+  let denied = false
+  await page.route('**/media/preview?**nodeId=' + source.id, (route) =>
+    route.fulfill(denied ? { status: 403 } : { contentType: 'image/png', body: data }),
+  )
+  await page.goto(base + '/ic-001/canvas')
+  await page.getByTestId('canvas-item').filter({ hasText: '全景画布' }).click()
+  await page.getByTestId('canvas-director-' + director.id).click()
+  const canvas = page.getByTestId('director-stage-canvas')
+  const pixels = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL())
+  await expect(canvas).toHaveAttribute('data-render-key', /ready$/u)
+  const before = await pixels()
+  denied = true
+  const video = page.getByRole('button', { name: '导出 MP4' })
+  await video.click()
+  const panel = page.getByTestId('director-movie')
+  await expect(panel).toContainText('无权读取')
+  assert.ok((await pixels()) !== before)
+  await expect(page.getByTestId('panorama-strip')).toHaveCount(0)
+  await expect(page.getByTestId('director-capture')).toBeDisabled()
+  await expect(video).toBeDisabled()
+  await expect(panel.getByRole('link')).toHaveCount(0)
 }

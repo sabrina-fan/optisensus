@@ -2,14 +2,13 @@ import { makeMp4 } from './mp4.ts'
 import { type DirectorProject, type LabDocument } from './model.ts'
 import { defaultTimeline, sampleMotion } from './motion.ts'
 import { runtimeMeshes } from './capture.ts'
-import { loadPanoramaPixels } from './panorama-source.ts'
 import { cameraBasis } from './math.ts'
 import { renderScene } from './renderer.ts'
 import type { CaptureOptions } from './use-shot-tray.ts'
 
 export type Format = { height: number; width: number; fps: number }
 export type Movie = Format & { blob: Blob; count: number; id: string; project: DirectorProject }
-type RenderOptions = Pick<CaptureOptions, 'runtime' | 'sourceContext'> & {
+type RenderOptions = Pick<CaptureOptions, 'runtime' | 'readPanorama'> & {
   project: DirectorProject
   doc: LabDocument
   format: Format
@@ -96,8 +95,7 @@ async function encoderConfig({ width, height, fps }: Format) {
 async function drawFrames(input: RenderOptions, track: ReturnType<typeof avcTrack>, count: number) {
   const { doc, project, format, signal } = input
   const { width, height, fps } = format
-  const pano = project.scene.panorama
-  const panorama = pano ? await loadPanoramaPixels(doc, pano, input.sourceContext) : undefined
+  const panorama = await input.readPanorama(doc)
   const meshes = runtimeMeshes(project, input.runtime)
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -154,6 +152,7 @@ export async function renderMovie(input: RenderOptions): Promise<Movie> {
     signal.throwIfAborted()
     track.check()
     const blob = track.finish(count)
+    if (!blob.size) throw new Error('视频为空，请重新导出')
     return { ...format, project, count, blob, id: 'movie-' + crypto.randomUUID() }
   } finally {
     if (track.encoder.state !== 'closed') track.encoder.close()
