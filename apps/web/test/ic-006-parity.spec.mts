@@ -12,24 +12,29 @@ import {
   bindConfigNodeInUi,
   fillRunItem,
   submitRunAndWait,
+  type ApiRun,
 } from './support/ic-006-image-workflow-web-flow.mts'
+
+async function prepareLighthouse(page: Page, services: ImageWorkflowWebServices, blocked: string[]) {
+  await blockExternal(page, services.webBase, blocked)
+  services.simulator.publish(services.namespace, 'image-default', {
+    parameters: { prompt: { type: 'string', required: true } },
+  })
+  await login(page, services)
+  await openImageWorkflowsPage(page, services)
+  await bindConfigNodeInUi(page, {
+    ...services.syncTemplate,
+    ...services.syncCanvas,
+    templateName: services.syncTemplate.name,
+  })
+  await fillRunItem(page, 0, '海岸', { subject: '灯塔' })
+}
 
 test('IC-006 规划后人工修改草稿，再逐张提交归档', async ({ page }) => {
   const services = await startImageWorkflowWebServices()
   try {
     const blocked: string[] = []
-    await blockExternal(page, services.webBase, blocked)
-    services.simulator.publish(services.namespace, 'image-default', {
-      parameters: { prompt: { type: 'string', required: true } },
-    })
-    await login(page, services)
-    await openImageWorkflowsPage(page, services)
-    await bindConfigNodeInUi(page, {
-      ...services.syncTemplate,
-      ...services.syncCanvas,
-      templateName: services.syncTemplate.name,
-    })
-    await fillRunItem(page, 0, '海岸', { subject: '灯塔' })
+    await prepareLighthouse(page, services, blocked)
     await page.route('**/image-workflows/drafts', async (route) => {
       const body = route.request().postDataJSON() as { variables: unknown }
       expect(body.variables).toEqual({ subject: '灯塔', style: '水彩' })
@@ -221,6 +226,52 @@ test('IC-006 文章配图先走预算文本规划，完整消息无额外系统�
       },
     ])
     expect(blocked).toEqual([])
+  } finally {
+    await services.close()
+  }
+})
+
+test('IC-006 免审核仅在规划张数匹配时逐张派单并回填归档版本', async ({ page }) => {
+  const services = await startImageWorkflowWebServices()
+  try {
+    const blocked: string[] = []
+    await prepareLighthouse(page, services, blocked)
+    const drafts = [
+      { title: '晨', prompt: '晨光中的灯塔' },
+      { title: '晚', prompt: '晚霞中的灯塔' },
+    ]
+    await page.route('**/image-workflows/drafts', (route) => route.fulfill({ json: { drafts } }))
+    const calls = () =>
+      services.simulator.requests.filter((r) => r.path === '/v1/models/invocations' && r.method === 'POST')
+    await page.getByLabel('文本模型配置键').fill('planner')
+    await page.getByLabel('目标张数').fill('3')
+    const review = page.getByLabel('生成前审核提示词')
+    await review.uncheck()
+    await page.getByRole('button', { name: '规划并直接生成 3 张' }).click()
+    await expect(page.getByLabel('第 2 张提示词')).toHaveValue(drafts[1]!.prompt)
+    expect(calls()).toHaveLength(0)
+    await page.getByRole('button', { name: '返回变量设置' }).click()
+    await expect(review).toBeChecked()
+    await page.getByLabel('目标张数').fill('2')
+    await review.uncheck()
+    const pending = page.waitForResponse(
+      (r) => r.url().endsWith('/image-workflows/runs') && r.request().method() === 'POST',
+    )
+    await page.getByRole('button', { name: '规划并直接生成 2 张' }).click()
+    const response = await pending
+    expect(response.status()).toBe(202)
+    const { run } = (await response.json()) as { run: ApiRun }
+    expect(run.progress.succeeded).toBe(2)
+    expect(run.items.map((i) => i.prompt)).toEqual(drafts.map((d) => d.prompt))
+    const versions = run.items.flatMap((i) => i.result!.registered.map((e) => e.version.versionId))
+    expect(versions).toHaveLength(2)
+    expect(new Set(versions).size).toBe(2)
+    const detail = page.getByTestId('image-workflow-run-detail')
+    await expect(detail).toHaveAttribute('data-run-id', run.runId)
+    for (const item of run.items) await expect(detail).toContainText(item.result!.registered[0]!.assetId)
+    expect(calls()).toHaveLength(2)
+    expect(blocked).toEqual([])
+    await detail.screenshot({ path: test.info().outputPath('direct.png') })
   } finally {
     await services.close()
   }

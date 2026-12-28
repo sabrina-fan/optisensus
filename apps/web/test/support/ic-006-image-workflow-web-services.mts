@@ -77,7 +77,7 @@ export type ImageWorkflowWebServices = {
   close: () => Promise<void>
 }
 
-const screenshotDir = resolve(root, '.scratch/delivery/evidence/ic-006')
+const screenshotDir = process.env.IC006_SCREENSHOT_DIR ?? resolve(root, '.scratch/delivery/evidence/ic-006')
 
 function databaseName(): string {
   return `optisensus_test_${randomUUID().replaceAll('-', '').slice(0, 12)}`
