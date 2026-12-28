@@ -289,6 +289,21 @@ function executeWrite(context: Batch, call: AssistantToolCall, raw: unknown): vo
   else writeGraphNode(context, call)
 }
 
+// 直接编辑器的布局参数不属于模型协议。原生和 JSON 回执均须按同一声明复核。
+function checkModelFields(call: AssistantToolCall) {
+  const schema = assistantToolNamed(call.name)?.parameters
+  if (!schema) return
+  const properties = schema.properties
+  const required = schema.required
+  if (
+    !properties ||
+    Object.keys(call.arguments).some((key) => !Object.hasOwn(properties, key)) ||
+    (Array.isArray(required) && required.some((key: string) => !Object.hasOwn(call.arguments, key)))
+  ) {
+    return assistantFail('ASSISTANT_TOOL_ARGUMENTS_INVALID', '画布工具参数与声明不一致')
+  }
+}
+
 function executeCall(context: Batch, call: AssistantToolCall): void {
   const definition = assistantToolNamed(call.name)
   if (!definition || !context.allowedTools.has(call.name)) {
@@ -377,6 +392,7 @@ export function planToolCalls(
   const beforeDocument = context.document
   for (const call of calls) {
     try {
+      if (turn) checkModelFields(call)
       executeCall(batch, call)
       assertChangeWithinAllowedNodes(beforeDocument, batch.document, batch.allowedNodeIds)
     } catch (error) {

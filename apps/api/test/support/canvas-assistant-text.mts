@@ -29,14 +29,10 @@ export function registerTextTests(suite: Suite) {
   registerCreationTests(suite)
   registerChangeTests(suite)
   const { h, sc, setup, model } = suite
-  test('IC-010 JSON 同批显式和自动放置普通文本不重叠，自动位置参照本批已提议节点', async () => {
+  test('IC-010 JSON 同批自动放置普通文本不重叠，自动位置参照本批已提议节点', async () => {
     const f = await setup(['create_text_node'], [])
     const args = { title: '段落', content: '合成正文' }
-    await model(
-      [action('create_text_node', { ...args, position: { x: 0, y: 0 } }), action('create_text_node', args)],
-      'canvas-update',
-      true,
-    )
+    await model([action('create_text_node', args), action('create_text_node', args)], 'canvas-update', true)
     const response = await runAssistant(h, sc, f.id, {
       ...runBody(f.grantId, 'canvas-update'),
       turnScope: { mode: 'edit' },
@@ -65,7 +61,7 @@ function registerCreationTests({ h, sc, setup, model }: Suite) {
       }
     }
     const params = input.tools.find((t) => t.name === 'create_text_node')!.parameters
-    assert.ok(params.properties.sourceNodeIds)
+    assert.deepEqual(Object.keys(params.properties).sort(), ['content', 'sourceNodeIds', 'title'])
     assert.deepEqual(params.required, ['title', 'content'])
     assert.ok(input.tools.some((t) => t.name === 'create_connection'))
   })

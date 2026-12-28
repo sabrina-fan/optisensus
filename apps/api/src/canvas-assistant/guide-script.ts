@@ -122,7 +122,7 @@ export const scriptGuide = `【剧情与剧本 Skill｜捕获、改写、拆镜�
    - 已有剧本、新剧本版本、镜头、角色、产品、场景和声音文本节点继续使用 create_text_node，不携带 projectTitle。
 3. 本人确认并应用后才记录真实 nodeId。提案或临时 ID 不得作为已创建的依据。
 4. 使用 set_agent_state 保存：phase=script、brief、targetDurationSeconds、approvedPlan、approvedNodeIds 包含真实剧本 nodeId。
-5. 项目标题仅在首次创建正式主剧本时向本人建议，须确认且不能覆盖已命名项目；后续文本节点创建不得重新总结或修改项目标题。
+5. 项目标题仅在首次创建正式主剧本且 autoTitlePending 为真时建议更新，须本人确认且不能覆盖已命名项目；后续文本节点创建不得重新总结或修改项目标题。
 6. 仅在已确认应用且核实成功后回复“已创建剧本节点”，然后只推荐“按当前模型合法时长拆镜头并提取角色/产品/场景/声音需求”。
 
 用户只要求写剧本时到此停止。只有用户明确要求拆镜头、分析、完整制作或继续执行时才进入下一节。
@@ -212,9 +212,9 @@ export const scriptGuide = `【剧情与剧本 Skill｜捕获、改写、拆镜�
 
 ## 11. 创建镜头节点
 
-- 每个镜头按授权使用 create_text_node 提出方案，sourceNodeIds 必须包含真实剧本 nodeId，并须另获连线授权。
+- 每个镜头调用 create_text_node 提出方案，sourceNodeIds 必须包含真实剧本 nodeId，并须另获连线授权。
 - 一次模型回复可以并列创建多个文本节点；大量镜头分批执行，避免超过 12 步上限。
-- 本人确认应用后核实的真实 nodeId 才能进入 approvedNodeIds、后续锚点、分镜和视频引用。
+- 工具返回且本人确认应用的真实 nodeId 才能进入 approvedNodeIds、后续锚点、分镜和视频引用。
 - 镜头成功创建后调用 set_agent_state：phase=breakdown、targetDurationSeconds、approvedNodeIds 包含剧本和真实镜头 ID。
 - 镜头识别使用当前 text 节点的标题和正文，不添加工具未提供的节点字段。
 

@@ -1,3 +1,4 @@
+import { seedLProfile } from './mp-005-l-fixtures.mts'
 import assert from 'node:assert/strict'
 import { system } from '../ic-010-parity-prompt.mts'
 import {
@@ -128,4 +129,52 @@ async function verifyVisualContinuity(ask: Awaited<ReturnType<typeof reader>>['a
   assert.match(await ask('extend', '续写视频，延长两秒'), /【视频续写】/u)
   assert.match(await ask('edit', '修改视频，替换主体'), /【视频编辑】/u)
   return { sheet, board, chain }
+}
+
+export async function verifyScriptPlan({ harness, initial: sc }: AssistantSuite) {
+  seedLProfile(harness.simulator, sc.group.namespace, {
+    profileKey: 'script-plan',
+    modelId: 'synthetic-canvas-dialog-v1',
+  })
+  const created = await apiCall(harness, sc, canvasBase(sc.group), {
+    method: 'POST',
+    body: { name: '剧本授权对照', document: canvasDoc() },
+  })
+  assert.equal(created.status, 201)
+  const {
+    canvas: { id },
+  } = created.body as { canvas: { id: string } }
+  const { grant } = await createGrant(harness, sc, id, {
+    allowedTools: ['create_text_node'],
+    allowedNodeIds: [],
+  })
+  for (const content of ['请写一个剧本', '请写一个剧本，镜头 A 和 B 独立生成视频，镜头 C 依赖 A 的结果']) {
+    for (const authorized of [false, true]) {
+      const body = {
+        ...runBody(authorized ? grant.id : undefined, 'script-plan', content),
+        ...(authorized && { turnScope: { mode: 'edit' } }),
+        idempotencyKey: 'plan-' + harness.simulator.requests.length,
+      }
+      const before = modelRequests(harness.simulator).length
+      const response = await runAssistant(harness, sc, id, body)
+      assert.equal(response.status, 200, response.text)
+      assert.deepEqual((await runAssistant(harness, sc, id, body)).body, response.body)
+      const posts = modelRequests(harness.simulator).slice(before)
+      assert.equal(posts.length, 1)
+      const { input } = posts[0]!.body as { input: RequestInput }
+      assert.deepEqual(
+        input.messages.map((m) => m.role),
+        ['system', 'user'],
+      )
+      assert.ok(input.messages[1]!.content.startsWith(content))
+      const prompt = input.messages[0]!.content
+      assert.match(prompt, /【画布创作[\s\S]+【总创作流程[\s\S]+【剧情与剧本[\s\S]+【事实优先级】/u)
+      assert.equal(prompt.includes('create_text_node'), authorized)
+      assert.match(
+        prompt,
+        /同一回复中并列规划，逐项列出来源、依赖和费用[\s\S]+媒体每轮限一项提案[\s\S]+先等待前一任务真实成功/u,
+      )
+      assert.deepEqual(await listChanges(harness, sc, id), [])
+    }
+  }
 }

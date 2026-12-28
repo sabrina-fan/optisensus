@@ -349,8 +349,10 @@ test('IC-010 不带来源的主剧本不需连线授权，保留已命名项目�
   assert.equal(saved.document.nodes.at(-1)?.metadata.prompt, args.content)
 })
 
-test('IC-010 助手原生与 JSON 均可创建来源和主稿，临时标识映射为真实边', async () => {
-  const f = await setup(['create_text_node', script, 'create_connection'], [])
+test('IC-010 原生与 JSON 均拒绝模型指定临时标识和位置，主稿仅连接已授权的真实来源', async () => {
+  const doc = canvasDoc()
+  doc.nodes[0]!.position = { x: 100, y: 200 }
+  const f = await setup(['create_text_node', script, 'create_connection'], ['text-1'], doc)
   const actions = [
     action('create_text_node', {
       title: '来源',
@@ -362,16 +364,22 @@ test('IC-010 助手原生与 JSON 均可创建来源和主稿，临时标识映�
   ]
   for (const json of [false, true]) {
     await model(actions, 'canvas-update', json)
+    const invalid = await runAssistant(h, sc, f.id, {
+      ...runBody(f.grantId, 'canvas-update'),
+      turnScope: { mode: 'edit' },
+    })
+    assert.equal(invalid.status, 400, invalid.text)
+    assert.deepEqual((await openAssistantCanvas(h, sc, f.id)).document, doc)
+    await model([action(script, scriptArgs)], 'canvas-update', json)
     const res = await runAssistant(h, sc, f.id, {
       ...runBody(f.grantId, 'canvas-update'),
       turnScope: { mode: 'edit' },
     })
     assert.equal(res.status, 200, res.text)
     const { change, toolResults } = res.body as Body
-    const source = toolResults[0]!.result.nodeId
-    const draft = toolResults[1]!.result.nodeId
-    assert.notEqual(source, 'source')
-    assert.deepEqual(change.preview.addedNodeIds, [source, draft])
+    const source = 'text-1'
+    const draft = toolResults[0]!.result.nodeId
+    assert.deepEqual(change.preview.addedNodeIds, [draft])
     assert.equal(change.preview.addedEdgeIds.length, 1)
     assert.equal((await confirmChange(h, sc, f.id, change.id)).status, 200)
     const { document } = await openAssistantCanvas(h, sc, f.id)

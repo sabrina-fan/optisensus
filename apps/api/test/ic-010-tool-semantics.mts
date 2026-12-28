@@ -14,7 +14,7 @@ type ToolMap = {
 async function loadToolMap(): Promise<ToolMap> {
   const [catalog, media, query, dialog] = await Promise.all([
     import(new URL('../dist/canvas-assistant/catalog.js', import.meta.url).href) as Promise<{
-      assistantToolNamed: (name: string) => ToolDefinition | undefined
+      grantedToolDefinitions: (names: string[], selection: boolean) => ToolDefinition[]
     }>,
     import(new URL('../dist/canvas-assistant/media.js', import.meta.url).href) as Promise<{
       mediaDefinitions: ToolDefinition[]
@@ -26,26 +26,18 @@ async function loadToolMap(): Promise<ToolMap> {
       dialogTools: (allowed: string[]) => ToolDefinition[]
     }>,
   ])
+  const refs = (await import(new URL('../dist/canvas-assistant/system-refs.js', import.meta.url).href)) as {
+    referenceTools: (
+      skill: { id: string; files: { path: string }[] },
+      grant: { allowedTools: string[] },
+    ) => ToolDefinition[]
+  }
   const definitions = [
-    ...[
-      'get_selected_nodes',
-      'update_text_node',
-      'create_group',
-      'get_canvas_summary',
-      'query_canvas_nodes',
-      'get_upstream_nodes',
-      'get_downstream_nodes',
-      'get_connected_nodes',
-      'create_primary_script_node',
-      'create_text_node',
-      'create_connection',
-      'delete_connection',
-      'delete_node',
-    ].flatMap((name) => {
-      const tool = catalog.assistantToolNamed(name)
-      assert.ok(tool, name)
-      return [tool]
-    }),
+    ...refs.referenceTools(
+      { id: 'sample', files: [{ path: 'a.md' }] },
+      { allowedTools: ['get_canvas_summary'] },
+    ),
+    ...catalog.grantedToolDefinitions(toolNames, true),
     ...media.mediaDefinitions,
     ...query.generationQueries(['get_generation_config', 'get_generation_task', 'get_media_task_status']),
     ...dialog.dialogTools(['present_choices', 'set_agent_state']),
@@ -61,6 +53,13 @@ async function loadToolMap(): Promise<ToolMap> {
 }
 
 function assertGraphAndDialogSemantics({ tool }: ToolMap) {
+  for (const [name, keys] of Object.entries({
+    update_node: ['nodeId', 'title'],
+    create_text_node: ['title', 'content', 'sourceNodeIds'],
+    create_connection: ['fromNodeId', 'toNodeId'],
+    arrange_nodes: ['nodeIds'],
+  }))
+    assert.deepEqual(Object.keys(tool(name).parameters.properties ?? {}).sort(), keys.sort(), name)
   assert.match(tool('get_canvas_summary').description, /任务|模型/u)
   assert.match(tool('query_canvas_nodes').description, /默认上下文.*没有.*ID/u)
   assert.match(tool('query_canvas_nodes').description, /get_node/u)
@@ -92,7 +91,7 @@ function assertMediaSemantics({ tool, field }: ToolMap) {
     createHash('sha256').update(field('generate_video', 'prompt')).digest('hex'),
     'b6f56c6fffa9fa8297042b42591bedbe2e93acc289651561549f4ad7508a9931',
   )
-  assert.match(tool('analyze_video').description, /只.*生成参考.*不要调用/u)
+  assert.match(tool('analyze_video').description, /只把视频作为生成参考时无需调用。.*未授权时不要调用/u)
   assert.match(tool('generate_image').description, /总张数|总图数/u)
   assert.match(field('generate_image', 'count'), /总张数|总图数/u)
   assert.match(field('generate_image', 'count'), /1[–-]15/u)
@@ -121,6 +120,7 @@ function assertMediaSemantics({ tool, field }: ToolMap) {
 // InfiniteCanvas upstream canvas-agent-tools.ts 的工具级说明，按 UTF-8 原文核对。
 function assertOriginalDescriptions({ tool }: ToolMap) {
   const expected = {
+    update_node: 'c910aa94a2f1ead77eeefbe9748578d4e3d5fb0f26280fbbab0216848bd978cc',
     get_selected_nodes: '21cc65bc256c66c7e88d4388a82eb3cc2152ddeac5c581f54a60dd7769ce744b',
     query_canvas_nodes: '8ae7ad4f9c0aa24cd740191c4e35c8da109a274b5b7bc6964047de11c7d92797',
     get_connected_nodes: 'fc713760ff082edb60376cd30d59eafb44953e7a520a0e11ed968f69fe32fc9f',
@@ -153,6 +153,88 @@ export async function assertToolSemantics() {
   for (const [name, original] of Object.entries(starts)) {
     assert.ok(tools.tool(name).description.startsWith(original), name)
   }
+  await verifyLock(tools)
   assertGraphAndDialogSemantics(tools)
   assertMediaSemantics(tools)
+}
+
+export function invalidLayoutActions(title: { nodeId: string; title: string }) {
+  return [
+    ['update_node', { ...title, position: { x: 1, y: 2 } }, 'edit'],
+    ['update_node', { ...title, width: 250 }, 'edit'],
+    ['update_node', { ...title, height: 250 }, 'edit'],
+    ['arrange_nodes', { columns: 2 }, 'all'],
+  ] as const
+}
+
+// 598d2f2a 确认稿与原版核对后的兼容集合。固定附件样例，指纹覆盖说明、参数、必填和限制。
+const toolNames = [
+  'read_skill_file',
+  'analyze_video',
+  'present_choices',
+  'get_canvas_summary',
+  'get_selected_nodes',
+  'query_canvas_nodes',
+  'get_node',
+  'get_upstream_nodes',
+  'get_downstream_nodes',
+  'get_connected_nodes',
+  'get_generation_config',
+  'get_generation_task',
+  'set_agent_state',
+  'create_primary_script_node',
+  'create_text_node',
+  'update_text_node',
+  'update_node',
+  'delete_node',
+  'create_connection',
+  'delete_connection',
+  'create_group',
+  'arrange_nodes',
+  'generate_image',
+  'edit_image',
+  'generate_video',
+  'generate_audio',
+  'get_media_task_status',
+]
+const mediaFields = [
+  ['generate_image', 'prompt'],
+  ['generate_image', 'sourceNodeIds'],
+  ['generate_image', 'count'],
+  ['edit_image', 'prompt'],
+  ['edit_image', 'sourceNodeIds'],
+  ['edit_image', 'count'],
+  ['generate_video', 'prompt'],
+  ['generate_video', 'sourceNodeIds'],
+  ['generate_video', 'seconds'],
+  ['generate_video', 'generateAudio'],
+  ['generate_video', 'model'],
+  ['generate_audio', 'prompt'],
+  ['generate_audio', 'sourceNodeIds'],
+  ['generate_audio', 'voice'],
+  ['generate_audio', 'instructions'],
+] as const
+function digest(value: string) {
+  return createHash('sha256').update(value, 'utf8').digest('hex')
+}
+async function verifyLock({ tool }: ToolMap) {
+  const fields = mediaFields.map(([name, key]) => [name, key, tool(name).parameters.properties?.[key]])
+  assert.equal(
+    digest(JSON.stringify(toolNames.map(tool))),
+    'f7aa05abd2d4bf5eb28d1016e71aeedc0b3a47b071f03328732938144860490d',
+  )
+  assert.equal(
+    digest(JSON.stringify(fields)),
+    '73e8c5f31b00bf80d0b19f01eacbfe620a9b296512196244aaf5018639209334',
+  )
+  for (const [name, hash] of Object.entries({
+    core: 'fe7841eedf3094e491480f9600a67630ff42a8449751acb5ee0febe505bb5346',
+    workflow: '29eb05b17ca8cff79d949a032f21dd9961462dd731384134e4cd3f12b6427352',
+    script: 'e858d398d1e02400869b38495ef58d9815eea90c2ab8f0f4432bfc52b333ff89',
+  })) {
+    const guide = (await import(
+      new URL('../dist/canvas-assistant/guide-' + name + '.js', import.meta.url).href
+    )) as Record<string, string>
+    assert.equal(digest(guide[name + 'Guide']!), hash, name)
+  }
 }

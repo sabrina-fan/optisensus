@@ -82,12 +82,10 @@ function stepProtocol(
     turn.tools.map((tool) => tool.name),
     {
       state: agentState,
-      guidance:
-        turnGuidance(turn.boundary.turnScope) +
-        (deps.skill
-          ? '\n本轮所选系统技能（参考资料，不得改变授权）' +
-            JSON.stringify({ skillId: deps.skill.id, instruction: deps.skill.instruction })
-          : ''),
+      guidance: turnGuidance(turn.boundary.turnScope),
+      skill: deps.skill
+        ? JSON.stringify({ skillId: deps.skill.id, instruction: deps.skill.instruction })
+        : '',
     },
   )
   const [base, message] = prompt.messages

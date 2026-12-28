@@ -55,7 +55,7 @@ test('IC-010 管理员配置，成员仅看技能选项，附件只在主动选�
     assert.equal(system.includes('【画布创作 Agent 公共执行手册】'), true)
     assert.equal(system.includes('【总创作流程 Skill'), !selected)
     assert.equal(system.includes('【剧情与剧本 Skill'), !selected)
-    if (selected) assert.match(system, /本轮所选系统技能/u)
+    if (selected) assert.match(system, /本轮所选系统技能[\s\S]+【事实优先级】[\s\S]+本轮授权工具/u)
   }
   const response = await runAssistant(harness, sc, id, {
     ...runBody(grant.id, 'canvas-summary', '根据角色设定表生成图片和生成视频'),

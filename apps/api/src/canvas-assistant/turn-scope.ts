@@ -123,7 +123,7 @@ export function turnGuidance(scope: TurnScope) {
     case 'read':
       return '本轮只读。可按授权查阅并回答，不得提出画布变更。'
     case 'edit':
-      return '本轮可按要求创建或更新节点、创建连线，不得删除或自动重排。创建文本节点可用临时 ID，同批另行连接。'
+      return '本轮可按要求创建或更新节点、创建连线，不得删除或自动重排。只引用真实节点 ID，新节点确认应用后才能另行连接。'
     case 'selected':
       return '本轮仅可整理 selectedNodeIds 中的节点。省略 nodeIds 即按本轮选区顺序整理，显式列表最多 100 个，不得扩展到其他节点或改动内容与连线。'
     case 'all':

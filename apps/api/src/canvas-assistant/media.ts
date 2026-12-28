@@ -53,31 +53,31 @@ const editImageProperties = {
 export const mediaDefinitions = [
   definition(
     'generate_image',
-    '创建图片节点与来源连线的提案；prompt 使用完整定稿，count 是本次目标总张数；sourceNodeIds 按引用顺序传入，文本不占媒体编号，独立生成必须传空数组 []。单笔上限更低时只有用户明确逐张计费才可拆分',
+    '创建图片节点和来源连线的提案。sourceNodeIds 只放真实直接来源，独立生成必须传空数组；其中图片按数组顺序编号为图片1、图片2。count 是目标总张数',
     generationProperties.image,
     generationRequired,
   ),
   definition(
     'edit_image',
-    '创建图片编辑提案；至少引用一张已授权图片作编辑依据，sourceNodeIds 按引用顺序传入；count 是目标总张数，单笔上限更低时只有用户明确逐张计费才可拆分',
+    '创建图片编辑节点和来源连线的提案；必须提供至少一个真实图片来源节点，图片按 sourceNodeIds 顺序编号。count 是目标总张数',
     editImageProperties,
     generationRequired,
   ),
   definition(
     'generate_video',
-    '按完整定稿创建一条视频节点与来源连线的提案；sourceNodeIds 按引用顺序传入，文本不占编号，图片与视频和音频分别编号，独立生成必须传空数组 []',
+    '创建视频节点和来源连线的提案。sourceNodeIds 只放真实直接来源，独立生成必须传空数组；其中图片、视频、音频分别按各自顺序编号',
     generationProperties.video,
     generationRequired,
   ),
   definition(
     'generate_audio',
-    '创建独立音频或朗读节点与来源连线的提案；prompt 只放实际朗读正文，演绎说明放 instructions；sourceNodeIds 当前只接受文本作者来源，独立生成使用空数组 []；不支持声音克隆或音频参考',
+    '创建独立音频节点和来源连线的提案。prompt 是实际朗读文本，instructions 是音色/演绎说明；sourceNodeIds 只放真实直接来源，独立生成必须传空数组，当前只接受文本作者来源；不支持声音克隆或音频参考',
     generationProperties.audio,
     generationRequired,
   ),
   definition(
     'analyze_video',
-    '分析真实视频节点的画面，传 nodeId 和 question。默认每 1 秒取一帧。用户要求精细拆解，或问题需要看构图、表情、字幕或动作细节时，传 detailed: true，每 0.5 秒取一帧。只把视频作为生成参考时不要调用。仅分析已授权视频。起止毫秒须成对，普通最多32秒，精细最多16秒；长片请指定区间',
+    '分析真实视频节点的画面，传 nodeId 和 question。默认每 1 秒取一帧。用户要求精细拆解，或问题需要看构图、表情、字幕或动作细节时，传 detailed: true，每 0.5 秒取一帧。只把视频作为生成参考时无需调用。仅分析已授权视频，未授权时不要调用。起止毫秒须成对，普通最多32秒，精细最多16秒；长片请指定区间',
     videoProperties,
     ['nodeId', 'question'],
   ),

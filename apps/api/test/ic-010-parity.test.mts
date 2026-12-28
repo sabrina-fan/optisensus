@@ -1,8 +1,8 @@
-import { verifyIntent } from './support/ic-010-intent.mts'
+import { verifyIntent, verifyScriptPlan } from './support/ic-010-intent.mts'
 import { assertToolSemantics } from './ic-010-tool-semantics.mts'
 import { assertWriteHistory, verifyNodeReadHistory } from './ic-010-tool-history.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
-import { system, noGrantSystem, summaryEditSystem } from './ic-010-parity-prompt.mts'
+import { historicalManuals, system, noGrantSystem, summaryEditSystem } from './ic-010-parity-prompt.mts'
 import { createHash } from 'node:crypto'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import assert from 'node:assert/strict'
@@ -256,7 +256,7 @@ test('IC-010 授权范围内按类型编号，正文和提示词独立截到 400
   const first = document.nodes[0]!
   first.metadata = {
     content: '甲'.repeat(4000) + '尾',
-    prompt: '乙'.repeat(4000) + '尾',
+    prompt: '乙'.repeat(3999) + '🌿尾',
     sourceNodeId: 'text-2',
     extra: '不可传出',
   }
@@ -280,7 +280,7 @@ test('IC-010 授权范围内按类型编号，正文和提示词独立截到 400
   assert.equal(result.status, 200)
   const sent = harness.simulator.requests[start]?.body as { input: { messages: { content: string }[] } }
   const content = sent.input.messages[1]!.content
-  assert.ok(content.includes('"text":"' + '甲'.repeat(4000) + '","prompt":"' + '乙'.repeat(4000) + '"'))
+  assert.ok(content.includes('"text":"' + '甲'.repeat(4000) + '","prompt":"' + '乙'.repeat(3999) + '"'))
   assert.doesNotMatch(content + result.text, /尾|不可传出|text-2|edge-1/u)
 })
 
@@ -313,7 +313,8 @@ test('IC-010 未请求整理时即使已授权也不允许自动重排', async (
 })
 
 // UTF-8 基准来自原产品提示词段落，行间 LF 保持不变。
-test('IC-010 公共手册、工作流与剧本入口原文指纹', () => {
+test('IC-010 保留修订前手册指纹供追溯', () => {
+  const historical = historicalManuals.replaceAll(' 节点详情', ' get_node') + '\n【事实优先级】'
   const entries = [
     ['【画布创作', '## 7. 工具调用协议', 'a3881c8bfe2b0e92f10b1a0359177c1f2a65c980169f1def891ca8f6277dadcc'],
     [
@@ -329,10 +330,12 @@ test('IC-010 公共手册、工作流与剧本入口原文指纹', () => {
     ['【剧情与剧本', '【事实优先级】', '716980818292409f08068ba94447160a6ae8895c2dc7ff3c7a481f97a6b8b8ae'],
   ] as const
   for (const [from, to, hash] of entries) {
-    const bytes = system.slice(system.indexOf(from), system.indexOf(to) - 2)
+    const bytes = historical.slice(historical.indexOf(from), historical.indexOf(to) - 2)
     assert.equal(createHash('sha256').update(bytes, 'utf8').digest('hex'), hash, from)
   }
 })
+
+test('IC-010 同一剧本按授权声明工具，独立镜头并列规划，依赖串行且不送单', () => verifyScriptPlan(suite))
 
 test('IC-010 工具声明补齐原版手册中影响操作的同名语义', assertToolSemantics)
 

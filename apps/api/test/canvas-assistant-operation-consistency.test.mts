@@ -97,3 +97,22 @@ test('IC-010 批内后续操作越权时不留下临时授权、操作或结果'
   assert.deepEqual(context.operations, [])
   assert.deepEqual(context.toolResults, [])
 })
+
+test('IC-010 最后一整轮超限时不泄回更旧历史，保留本轮问题及授权上下文', async () => {
+  const path = new URL('../dist/canvas-assistant/history-window.js', import.meta.url)
+  const { retainRecentTurns } = (await import(
+    path.href
+  )) as typeof import('../src/canvas-assistant/history-window.ts')
+  const old = [
+    { role: 'user', content: '更旧' },
+    { role: 'assistant', content: '旧答' },
+  ]
+  const recent = [
+    { role: 'user', content: '最近' },
+    { role: 'assistant', content: '中'.repeat(40000) },
+  ]
+  const system = [{ role: 'system', content: '规则' }]
+  const question = [{ role: 'user', content: '甲'.repeat(6000) }]
+  assert.deepEqual(retainRecentTurns([old, recent], system, question, {}).messages, [])
+  assert.deepEqual(retainRecentTurns([recent, old], system, question, {}).messages, old)
+})

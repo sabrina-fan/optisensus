@@ -46,7 +46,7 @@ function createTextCall(): RawToolCall {
   return {
     id: 'call-1',
     name: 'create_text_node',
-    arguments: { title: '合成画布笔记', content: '助手合成的正文', position: { x: 120, y: 80 } },
+    arguments: { title: '合成画布笔记', content: '助手合成的正文' },
   }
 }
 
@@ -102,7 +102,7 @@ const CANVAS_SCENARIOS: readonly (readonly [string, readonly RawToolCall[]])[] =
     'canvas-connect',
     [{ id: 'call-1', name: 'create_connection', arguments: { fromNodeId: 'text-1', toNodeId: 'text-2' } }],
   ],
-  ['canvas-arrange', [{ id: 'call-1', name: 'arrange_nodes', arguments: { columns: 2 } }]],
+  ['canvas-arrange', [{ id: 'call-1', name: 'arrange_nodes', arguments: {} }]],
   ['canvas-query', [{ id: 'call-1', name: 'query_canvas_nodes', arguments: { keyword: '合成' } }]],
   ['canvas-get-node', [{ id: 'call-1', name: 'get_node', arguments: { nodeId: 'text-1' } }]],
   [

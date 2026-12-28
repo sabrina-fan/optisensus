@@ -22,17 +22,15 @@ export function retainRecentTurns(
   options: Options,
 ) {
   const retained: CompleteTurn[] = []
-  let messages = turns.flat()
   for (let index = turns.length - 1; index >= 0; index--) {
     const turn = turns[index]!
     const trial = [...turn, ...retained.flat()]
     const historyRange = { start: before.length, end: before.length + trial.length }
     if (fitsCanvasContext([...before, ...trial, ...active], { ...options, historyRange })) {
       retained.unshift(turn)
-      messages = trial
     } else break
   }
-  return { retained, messages }
+  return { retained, messages: retained.flat() }
 }
 
 export function selectCanvasHistory(

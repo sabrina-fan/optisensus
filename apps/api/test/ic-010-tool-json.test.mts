@@ -1,3 +1,4 @@
+import { invalidLayoutActions } from './ic-010-tool-semantics.mts'
 import { assistantReceipts, syntheticModes } from './support/mp-005-chat-fixtures.mts'
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
@@ -352,9 +353,15 @@ test('SH-AI-MODE 多工具逐项校验必填、可选和嵌套参数，错误批
   const { send, id } = await setup('auto', ['update_node', 'create_text_node', 'update_text_node'])
   const create = {
     tool: 'create_text_node',
-    arguments: { title: '标题', content: '合成文本', position: { x: 1, y: 2 } },
+    arguments: { title: '标题', content: '合成文本', sourceNodeIds: [] },
   }
-  for (const args of [{ title: '漏正文' }, { ...create.arguments, position: { x: 1 } }, edit.arguments]) {
+  for (const args of [
+    { title: '漏正文' },
+    { ...create.arguments, position: { x: 1 } },
+    { ...create.arguments, position: { x: 1, y: 2 } },
+    { ...create.arguments, sourceNodeIds: [12] },
+    edit.arguments,
+  ]) {
     const structured = { reply: '确认', actions: [edit, { tool: create.tool, arguments: args }] }
     const index = await fixture({ structured, text: JSON.stringify(structured) })
     const res = await send({ selectedNodeIds: [], idempotencyKey: 'bad-' + index })
@@ -379,4 +386,26 @@ test('SH-AI-MODE 原生完整信号只额外提交一次已声明的提示词 JS
   assert.equal(sent.length, 1)
   assert.deepEqual(sent[0]!.input.responseFormat, { type: 'prompt_json' })
   assert.equal(sent[0]!.input.tools, undefined)
+})
+
+test('IC-010 模型只可改标题，布局扩展参数整批拒绝且不留提案', async () => {
+  const { send, id } = await setup('prompt-json', ['update_node', 'arrange_nodes'])
+  const title = { nodeId: 'text-1', title: '新标题' }
+  for (const [tool, args, mode] of invalidLayoutActions(title)) {
+    const start = await fixture({
+      text: JSON.stringify({ reply: '待确认', actions: [{ tool, arguments: args }] }),
+    })
+    const input = { idempotencyKey: 'layout-' + start, turnScope: { mode } }
+    const result = await send(input)
+    assert.equal(result.status, 400, result.text)
+    // fixture 覆盖首个响应，模拟器只记录之后的真实请求。
+    assert.equal(posts(start).length, 0)
+    assert.deepEqual(await listChanges(h, sc, id), [])
+  }
+  await fixture({
+    text: JSON.stringify({ reply: '待确认', actions: [{ tool: 'update_node', arguments: title }] }),
+  })
+  assert.equal((await send()).status, 200)
+  assert.equal((await listChanges(h, sc, id)).length, 1)
+  assert.equal((await openAssistantCanvas(h, sc, id)).version, 1)
 })
