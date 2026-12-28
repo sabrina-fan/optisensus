@@ -51,6 +51,15 @@ async function peer(env: ApiHttpTestEnvironment) {
   }
 }
 
+async function flowStamp({ ctx, target, editId }: Scenario) {
+  const reply = await revReq(ctx, target, editId, '')
+  assert.equal(reply.status, 200)
+  const { edit } = reply.body as { edit: { version: number; updatedAt: string } }
+  assert.equal(edit.version, 1)
+  assert.ok(Number.isFinite(Date.parse(edit.updatedAt)))
+  return edit.updatedAt
+}
+
 export async function checkPair(env: ApiHttpTestEnvironment, s: Scenario) {
   const { ctx, target, editId } = s
   const prepare = (client: typeof ctx.client, renderId?: string) =>
@@ -58,6 +67,7 @@ export async function checkPair(env: ApiHttpTestEnvironment, s: Scenario) {
       method: 'POST',
       body: { expectedFlowVersion: 1, slot: 'A', renderId },
     })
+  const stamp = await flowStamp(s)
   const second = await peer(env)
   try {
     const before = env.platform.holdEvents.length
@@ -86,6 +96,7 @@ export async function checkPair(env: ApiHttpTestEnvironment, s: Scenario) {
     console.info('CY-007 pair', JSON.stringify(counts))
     assert.deepEqual(counts, { versions: 1, holds: 1, points: [[500]], reservations: 2, status: [200, 200] })
     assert.deepEqual(a.body, b.body)
+    assert.equal(await flowStamp(s), stamp)
     const preview = (response: typeof a) => (response.body as { layoutPreview: unknown }).layoutPreview
     assert.ok(preview(left))
     assert.deepEqual(preview(left), preview(right))
@@ -95,6 +106,11 @@ export async function checkPair(env: ApiHttpTestEnvironment, s: Scenario) {
     assert.deepEqual(preview(await prepare(ctx.client, rows[0]!.renderId)), preview(left))
     assert.deepEqual((await usage(s)).counts, after.counts)
     assert.deepEqual(points, [[500]])
+    assert.equal(await flowStamp(s), stamp)
+    assert.equal(
+      env.platform.holdEvents.slice(before).filter((e) => e.holderId.startsWith('animation:')).length,
+      1,
+    )
     assert.ok(env.platform.isHeld(rows[0]!.outputVersionId, 'animation:' + rows[0]!.renderId))
   } finally {
     await second.close()
@@ -111,6 +127,13 @@ async function renderIds({ ctx, target, editId }: Scenario) {
 export async function staleDuringHold(env: ApiHttpTestEnvironment, s: Scenario, failRelease = false) {
   const { ctx, target, editId } = s
   const before = await renderIds(s)
+  const usageBefore = (await usage(s)).counts
+  const retained = env.platform.holdEvents.filter(
+    (e) =>
+      e.action === 'acquire' &&
+      before.some((id) => e.holderId === 'animation:' + id) &&
+      env.platform.isHeld(e.versionId, e.holderId),
+  )
   const count = env.platform.holdEvents.length
   const gate = env.platform.pauseNextHold()
   const pending = revReq(ctx, target, editId, '/layout-preview', {
@@ -150,6 +173,9 @@ export async function staleDuringHold(env: ApiHttpTestEnvironment, s: Scenario, 
   }
   assert.equal(env.platform.isHeld(hold.versionId, hold.holderId), false)
   assert.deepEqual(kept, before)
+  assert.deepEqual((await usage(s)).counts, usageBefore)
+  if (!failRelease) assert.ok(retained.length >= 2)
+  for (const prior of retained) assert.ok(env.platform.isHeld(prior.versionId, prior.holderId))
 }
 
 type Summary = Awaited<ReturnType<typeof usage>>
