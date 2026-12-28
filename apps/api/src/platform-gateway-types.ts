@@ -1,3 +1,4 @@
+import type { ModelCost, ModelQuote } from './model-cost.js'
 import type { ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelCapabilitiesQuery, ModelInvocationInput } from './mp-005-contract.js'
 import type { ModelCapabilityView, ModelInvocationSubmitResult, ModelInvocationView } from './mp-005-views.js'
@@ -38,6 +39,8 @@ export type ModelGatewayApi = {
   lookupInvocation(caller: ModelGatewayCaller, key: string, traceId: string): Promise<ModelInvocationView>
   getInvocation(caller: ModelGatewayCaller, id: string, traceId: string): Promise<ModelInvocationView>
   cancelInvocation(caller: ModelGatewayCaller, id: string, traceId: string): Promise<ModelInvocationView>
+  quoteCost?(caller: ModelGatewayCaller, input: ModelInvocationInput, traceId: string): Promise<ModelQuote>
+  getUsageCost?(caller: ModelGatewayCaller, usageId: string, traceId: string): Promise<ModelCost>
   getUsageDetail(caller: ModelGatewayCaller, usageId: string, traceId: string): Promise<UnifiedUsageDetail>
 }
 
