@@ -121,10 +121,40 @@ async function checkReopened(page: Page, path: string) {
   await page.getByTestId('canvas-director-director-1').click()
   await expect(page.getByTestId('director-stage')).toHaveAttribute('data-ready', 'true')
   await checkMoreFormats(page)
+  await checkEmptyMovie(page)
   await page.getByTestId('director-close').click()
   await expect(movie).toHaveCount(2)
   const downloadAgain = page.waitForEvent('download')
   await movie.first().getByRole('link').click()
   await (await downloadAgain).saveAs(copy)
   assert.deepEqual(await readFile(path), await readFile(copy))
+}
+
+async function checkEmptyMovie(page: Page) {
+  const panel = page.getByTestId('director-movie')
+  const previous = await panel.getByRole('link').getAttribute('href')
+  assert.ok(previous)
+  await page.evaluate(() => {
+    window.Blob = class extends Blob {
+      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
+        super(options?.type === 'video/mp4' ? [] : parts, options)
+      }
+    }
+  })
+  await panel.getByRole('button', { name: '导出 MP4' }).click()
+  await expect(panel).toContainText('视频为空', { timeout: 30000 })
+  await expect(panel).not.toContainText('导出完成')
+  await expect(panel.getByRole('link')).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: '写回视频节点' })).toHaveCount(0)
+  assert.equal(
+    await page.evaluate(
+      (url) =>
+        fetch(url).then(
+          () => true,
+          () => false,
+        ),
+      previous,
+    ),
+    false,
+  )
 }

@@ -152,6 +152,7 @@ export async function renderMovie(input: RenderOptions): Promise<Movie> {
     signal.throwIfAborted()
     track.check()
     const blob = track.finish(count)
+    if (!blob.size) throw new Error('视频为空，请重新导出')
     return { ...format, project, count, blob, id: 'movie-' + crypto.randomUUID() }
   } finally {
     if (track.encoder.state !== 'closed') track.encoder.close()
