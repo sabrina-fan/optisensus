@@ -33,7 +33,7 @@ import {
   type DeliveryRoute,
   type DeliveryServiceScope,
 } from './editor-delivery/service-support.js'
-import type { ExportRecord } from './editor-delivery/types.js'
+import type { ExportRecord, ExportItemRecord } from './editor-delivery/types.js'
 import { exportItemViewOf, exportViewOf } from './editor-delivery/views.js'
 import type { EditorSnapshot } from './editor/types.js'
 import type { PlatformCaller } from './platform-assets.client.js'
@@ -121,10 +121,15 @@ export class EditorExportService {
     const assets = await loadSnapshotAssets(await this.loadDepsOf(scope), target.snapshot)
     const store = await this.database.store()
     const handoff = await store.findHandoffByTarget(handoffScopeOf(scope), scope.projectId)
-    const record = newExportRecord(scope, target, new Date().toISOString())
+    const record = newExportRecord(scope, target, new Date().toISOString(), input.resolution, input.requestId)
     if (handoff?.sourceKind === 'book-draft')
       await bindBookSound(await this.sounds.store(), deliveryScopeOf(scope), record, handoff)
-    await store.createExport(record)
+    const result = await store.createExport(record)
+    if (!result.created)
+      return {
+        status: 200,
+        body: { status: 'ok', export: exportViewOf(result.record) },
+      }
     const deps = this.itemDepsOf(scope, store)
     const sourceTask = sourceTaskOf(handoff)
     for (const item of record.items) {
@@ -155,11 +160,22 @@ export class EditorExportService {
     const store = await this.database.store()
     const record = await store.findExport(deliveryScopeOf(scope), exportId)
     if (!record) throw new EditorDeliveryError('EXPORT_NOT_FOUND')
-    const item = record.items.find((candidate) => candidate.id === itemId)
-    if (!item) throw new EditorDeliveryError('EXPORT_ITEM_NOT_FOUND')
-    if (item.status === 'ready') throw new EditorDeliveryError('EXPORT_ITEM_ALREADY_READY')
+    const previous = record.items.find((candidate) => candidate.id === itemId)
+    if (!previous) throw new EditorDeliveryError('EXPORT_ITEM_NOT_FOUND')
+    if (previous.status === 'ready') throw new EditorDeliveryError('EXPORT_ITEM_ALREADY_READY')
+    // 只有超出整轮下载、合成和上传窗口的遗留任务才允许重新接手。
+    if (previous.status === 'pending' && Date.now() - Date.parse(previous.updatedAt) < 15 * 60_000)
+      throw new EditorDeliveryError('EXPORT_ITEM_BUSY')
+    const item = await store.updateExportItem(deliveryScopeOf(scope), exportId, itemId, {
+      expected: previous,
+      status: 'pending',
+      errorCode: null,
+      errorMessage: null,
+      markAttempt: false,
+    })
+    if (!item) throw new EditorDeliveryError('EXPORT_ITEM_BUSY')
     const deps = this.itemDepsOf(scope, store)
-    const assets = await this.loadAssetsForRetry(scope, store, exportId, itemId, record.snapshot)
+    const assets = await this.loadAssetsForRetry(scope, store, item, record.snapshot)
     const handoff = await store.findHandoffByTarget(handoffScopeOf(scope), scope.projectId)
     const sourceTask = sourceTaskOf(handoff)
     const result = await runExportItem(deps, {
@@ -192,8 +208,7 @@ export class EditorExportService {
   private async loadAssetsForRetry(
     scope: DeliveryServiceScope,
     store: EditorDeliveryStore,
-    exportId: string,
-    itemId: string,
+    item: ExportItemRecord,
     snapshot: EditorSnapshot,
   ): Promise<Map<string, Buffer>> {
     try {
@@ -201,7 +216,8 @@ export class EditorExportService {
     } catch (error) {
       const failure =
         error instanceof EditorDeliveryError ? error : new EditorDeliveryError('EXPORT_ASSET_MISSING')
-      await store.updateExportItem(deliveryScopeOf(scope), exportId, itemId, {
+      await store.updateExportItem(deliveryScopeOf(scope), item.exportId, item.id, {
+        expected: item,
         status: 'failed',
         errorCode: failure.code,
         errorMessage: genericMessageOf(failure.code),

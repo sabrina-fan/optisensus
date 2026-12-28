@@ -42,13 +42,15 @@ type CreateHandoffResult =
   | { kind: 'created'; handoff: HandoffRecord }
   | { kind: 'reused'; handoff: HandoffRecord }
 
+type CreateExportResult = { created: boolean; record: ExportRecord }
+
 export type EditorDeliveryStore = {
   findHandoffBySource(scope: HandoffScope, key: HandoffSourceKey): Promise<HandoffRecord | null>
   findHandoffByTarget(scope: HandoffScope, projectId: string): Promise<HandoffRecord | null>
   listHandoffs(scope: HandoffScope, projectId: string): Promise<HandoffRecord[]>
   createHandoffWithProject(input: CreateHandoffWithProjectInput): Promise<CreateHandoffResult>
   deleteHandoffTarget(scope: HandoffScope, handoffId: string, targetProjectId: string): Promise<boolean>
-  createExport(record: ExportRecord): Promise<ExportRecord>
+  createExport(record: ExportRecord): Promise<CreateExportResult>
   findExport(scope: EditorDeliveryScope, exportId: string): Promise<ExportRecord | null>
   listExports(scope: EditorDeliveryScope): Promise<ExportRecord[]>
   updateExportItem(
@@ -297,15 +299,22 @@ function handoffMethodsOf(client: BusinessClient): HandoffStoreMethods {
   }
 }
 
-async function createExportOf(client: BusinessClient, record: ExportRecord): Promise<ExportRecord> {
+async function createExportOf(client: BusinessClient, record: ExportRecord): Promise<CreateExportResult> {
   checkedDeliveryScope(record)
-  await client.$transaction(async (tx) => {
-    await tx.projectExport.create({ data: exportRow(record) })
-    if (record.items.length > 0) {
-      await tx.projectExportItem.createMany({ data: record.items.map(exportItemRow) })
-    }
-  })
-  return record
+  try {
+    await client.$transaction(async (tx) => {
+      await tx.projectExport.create({ data: exportRow(record) })
+      if (record.items.length > 0) {
+        await tx.projectExportItem.createMany({ data: record.items.map(exportItemRow) })
+      }
+    })
+    return { created: true, record }
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error
+    const existing = await findExportOf(client, record, record.id)
+    if (!existing) throw error
+    return { created: false, record: existing }
+  }
 }
 
 async function findExportOf(
@@ -346,8 +355,9 @@ async function updateExportItemOf(
   const checked = checkedDeliveryScope(input.scope)
   const now = new Date()
   const where = { id: input.itemId, exportId: input.exportId, ...deliveryScopeWhere(checked) }
+  const { updatedAt, status, attemptCount } = input.update.expected
   const updated = await client.projectExportItem.updateMany({
-    where,
+    where: { ...where, updatedAt: new Date(updatedAt), status, attemptCount },
     data: updateDataOf(input.update, now),
   })
   if (updated.count === 0) return null

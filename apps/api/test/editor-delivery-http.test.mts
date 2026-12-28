@@ -1,3 +1,4 @@
+import { runResolutionScenario, verifyAspect } from './support/editor-delivery-resolution.mts'
 import { after, before, test } from 'node:test'
 import type { FlowContext } from './support/identity-http-fixtures.mts'
 import { editorContext } from './support/editor-http-flow.mts'
@@ -37,4 +38,12 @@ test('CY-016 缺素材明确提示且不破坏原任务、历史导出与修订'
 
 test('CY-016 权限隔离、viewer 只读、请求篡改、未初始化导出与导出项错误', async () => {
   await runDeliveryGuardsScenario(ctx)
+})
+
+test('CY-016 导出规格保留时间线、音轨与字幕，重试和请求重放隔离修订', async () => {
+  await runResolutionScenario(ctx, env)
+})
+
+test('CY-016 导出规格横片等比居中、方形画面与无声源补轨', async () => {
+  await verifyAspect(ctx)
 })

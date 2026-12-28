@@ -198,10 +198,6 @@ function EditorContent({
   )
 }
 
-function viewedRevisionOf(state: EditorState): number | null {
-  return state.viewDetail?.revision ?? state.editor?.active?.revision ?? state.editor?.currentRevision ?? null
-}
-
 function EditorDeliveryPanels({
   state,
   delivery,
@@ -218,7 +214,6 @@ function EditorDeliveryPanels({
   canWrite: boolean
 }) {
   if (!state.editor) return null
-  const viewedRevision = viewedRevisionOf(state)
   return (
     <>
       <EditorHandoffPanel
@@ -231,7 +226,7 @@ function EditorDeliveryPanels({
       <EditorExportPanel
         state={delivery}
         canWrite={canWrite}
-        targetRevision={viewedRevision}
+        viewed={state.viewDetail ?? state.editor.active}
         editorBusy={state.busy}
       />
     </>

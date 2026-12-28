@@ -10,6 +10,7 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/wo
 import type { WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { EditorWorkspace } from './EditorWorkspace.tsx'
+import room from './room.module.css'
 import styles from '../../../../cy-start/entry.module.css'
 
 export const metadata: Metadata = {
@@ -120,8 +121,7 @@ function EditorPageView({
   return (
     <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
       <section
-        className={styles.entry}
-        data-theme="dark"
+        className={`${styles.entry} ${room.cut}`}
         data-mode="cut"
         data-testid="editor-page"
         data-workspace-id={detail.workspace.id}

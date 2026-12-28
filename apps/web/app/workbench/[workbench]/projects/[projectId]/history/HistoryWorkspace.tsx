@@ -165,15 +165,28 @@ function buildHandlers(state: HistoryWorkspaceState): HistoryEntryHandlers {
   }
 }
 
-export function HistoryWorkspace({
-  workspaceId,
-  projectId,
-  canWrite,
-}: {
-  workspaceId: string
-  projectId: string
-  canWrite: boolean
-}) {
+type HistoryProject = { workspaceId: string; projectId: string; canWrite: boolean }
+
+function ProjectLinks({ workspaceId, projectId, canWrite }: HistoryProject) {
+  return (
+    <div className={styles.actions}>
+      <p className={styles.note}>这里只统计本项目剪辑审批归档的成片。图书成片按书籍和草稿单独保存。</p>
+      {canWrite ? (
+        <a className="os-button os-button--primary" href={cyProjectLink(workspaceId, projectId, 'editor')}>
+          继续编辑本项目
+        </a>
+      ) : null}
+      <a
+        className="os-button os-button--secondary"
+        href={cyProjectLink(workspaceId, projectId, 'books') + '#films'}
+      >
+        查看图书出片历史
+      </a>
+    </div>
+  )
+}
+
+export function HistoryWorkspace({ workspaceId, projectId, canWrite }: HistoryProject) {
   const base = projectHistoryBasePath(workspaceId, projectId)
   const state = useHistoryWorkspace(base)
   const now = new Date()
@@ -181,15 +194,7 @@ export function HistoryWorkspace({
   return (
     <div className={styles.page} data-testid="history-workspace" data-can-write={String(canWrite)}>
       <WorkspaceMessages state={state} canWrite={canWrite} />
-      <div className={styles.actions}>
-        <p className={styles.note}>这里只统计本项目剪辑审批归档的成片。图书成片按书籍和草稿单独保存。</p>
-        <a
-          className="os-button os-button--secondary"
-          href={cyProjectLink(workspaceId, projectId, 'books') + '#films'}
-        >
-          查看图书出片历史
-        </a>
-      </div>
+      <ProjectLinks workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
       <HistorySearchBar
         list={state.list}
         applied={{ query: state.query.query, version: state.query.version, deleted: state.query.deleted }}

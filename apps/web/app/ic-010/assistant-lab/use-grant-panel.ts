@@ -1,5 +1,5 @@
 import { mediaGrant, mediaTool, hypitPermission } from './media-tools.ts'
-import { useEffect, useState, useEffectEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { createGrant, listGrants, revokeGrant } from './assistant-api.ts'
 import { ASSISTANT_TOOL_OPTIONS, type AssistantGrant } from './assistant-types.ts'
 
@@ -39,20 +39,11 @@ function errorNotice(prefix: string, message: string, code: string): GrantNotice
   return { state: 'error', message: `${message}（${code}）` }
 }
 
-function useGrantForm(canvasId: string, nodeIds: readonly string[]) {
+function useGrantForm(nodeIds: readonly string[]) {
   const [selectedTools, setSelectedTools] = useState<string[]>(['get_canvas_summary'])
-  const [selectedNodes, setSelectedNodes] = useState<string[]>([])
+  const [selectedNodes, setSelectedNodes] = useState(() => [...nodeIds])
   const [token, setToken] = useState<GrantToken | null>(null)
   const [notice, setNotice] = useState<GrantNotice>(null)
-
-  const initialNodes = useEffectEvent(() => setSelectedNodes([...nodeIds]))
-  useEffect(() => {
-    setSelectedTools(['get_canvas_summary'])
-    initialNodes()
-    setToken(null)
-    setNotice(null)
-    // 仅在切换画布时重置授权范围表单。
-  }, [canvasId])
 
   return {
     selectedTools,
@@ -179,7 +170,7 @@ export function useGrantPanelState(input: {
   onMutated: () => void
 }) {
   const [busy, setBusy] = useState(false)
-  const form = useGrantForm(input.canvasId, input.nodeIds)
+  const form = useGrantForm(input.nodeIds)
   const records = useGrantRecords(
     input.workspaceId,
     input.canvasId,

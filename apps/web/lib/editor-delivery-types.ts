@@ -57,7 +57,10 @@ export type DeliveryExportItem = {
   updatedAt: string
 }
 
+export type ExportResolution = '720p' | '1080p'
+
 export type DeliveryExport = {
+  output?: { resolution: ExportResolution; width: number; height: number }
   id: string
   projectId: string
   revision: number
