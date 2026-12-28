@@ -75,6 +75,27 @@ async function createArray(page: Page, scenario: string) {
   await page.getByRole('button', { name: '确认添加群众' }).click()
 }
 
+async function checkDrag(page: Page, info: TestInfo) {
+  const canvas = page.getByTestId('director-stage-canvas')
+  await page.getByTestId('director-view-camera').click()
+  await canvas.scrollIntoViewIfNeeded()
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('群众阵列画布不可见')
+  const x = Math.floor(box.x + box.width / 2)
+  const y = Math.floor(box.y + box.height / 2)
+  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())
+  const before = await pixels()
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 18, y + 6)
+  await canvas.screenshot({ path: info.outputPath('drag.png') })
+  expect((await pixels()) !== before).toBe(true)
+  await page.mouse.move(x, y)
+  await page.mouse.up()
+  await canvas.screenshot({ path: info.outputPath('released.png') })
+  expect((await pixels()) === before).toBe(true)
+}
+
 export async function checkCrowd(page: Page, scenario: string, reopen: () => Promise<void>, info: TestInfo) {
   const by = (key: string) => page.getByTestId('director-' + key)
   await createArray(page, scenario)
@@ -87,6 +108,7 @@ export async function checkCrowd(page: Page, scenario: string, reopen: () => Pro
   else await reopen()
   expect(await members(page)).toEqual(ids)
   if (scenario === '近上限') {
+    await checkDrag(page, info)
     await by('edit-object').selectOption(ids[0]!)
     await expect(by('position-x')).toHaveValue('-6.6')
     await by('joint-angle').fill('24')

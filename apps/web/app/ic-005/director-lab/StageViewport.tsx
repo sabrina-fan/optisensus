@@ -7,6 +7,7 @@ import { beginGesture, gesturePatch, orbitPoint, wheelPatch, type CameraGesture 
 import { cameraTarget } from './camera-target.ts'
 import { previewCanvasSize, runtimeMeshes } from './capture.ts'
 import { cameraCapturePlan, type CapturePlan } from './project.ts'
+import { releaseCrowdDrag } from './draw-models.ts'
 import { renderDirectorPreview } from './renderer.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
@@ -127,14 +128,25 @@ function wheelStage(event: WheelEvent, latest: ControllerRef) {
   current.actions.updateCamera(camera.id, wheelPatch(beginGesture(camera, focus), event.deltaY))
 }
 
-function bindViewportControls(canvas: HTMLCanvasElement, latest: ControllerRef, gesture: GestureRef) {
+function bindViewportControls(
+  canvas: HTMLCanvasElement,
+  latest: ControllerRef,
+  gesture: GestureRef,
+  setDragging: (active: boolean) => void,
+) {
   const start = (event: PointerEvent) => startStageGesture(event, canvas, latest, gesture)
   const { move, end } = pointerSelection(
     canvas,
     latest,
     gesture,
-    (event) => moveStageGesture(event, latest, gesture),
-    (event) => endStageGesture(event, canvas, gesture),
+    (event) => {
+      setDragging(true)
+      moveStageGesture(event, latest, gesture)
+    },
+    (event) => {
+      setDragging(false)
+      endStageGesture(event, canvas, gesture)
+    },
   )
   const wheel = (event: WheelEvent) => wheelStage(event, latest)
   const menu = (event: Event) => event.preventDefault()
@@ -146,6 +158,7 @@ function bindViewportControls(canvas: HTMLCanvasElement, latest: ControllerRef, 
   canvas.addEventListener('wheel', wheel, { passive: false })
   canvas.addEventListener('contextmenu', menu)
   return () => {
+    releaseCrowdDrag(canvas)
     canvas.removeEventListener('pointerdown', start)
     canvas.removeEventListener('pointermove', move)
     canvas.removeEventListener('pointerup', end)
@@ -160,14 +173,16 @@ function useViewportControls(
   canvasRef: React.RefObject<HTMLCanvasElement | null>,
   controller: DirectorLabController,
 ) {
+  const [dragging, setDragging] = useState(false)
   const latest = useRef(controller)
   const gesture = useRef<CameraGesture | null>(null)
   latest.current = controller
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    return bindViewportControls(canvas, latest, gesture)
+    return bindViewportControls(canvas, latest, gesture, setDragging)
   }, [canvasRef])
+  return dragging
 }
 
 type FrameProps = {
@@ -186,7 +201,7 @@ function ViewportFrame(props: FrameProps) {
   const { controller, width, height, plan, overview, thirds } = props
   const { project, runtime, setRenderError } = controller
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  useViewportControls(canvasRef, controller)
+  const dragging = useViewportControls(canvasRef, controller)
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -199,6 +214,7 @@ function ViewportFrame(props: FrameProps) {
         project,
         cameraId: project.activeCameraId,
         meshes,
+        dragging,
         overview,
         thirds,
         ...(controller.panorama.status === 'ready' ? { panorama: controller.panorama.pixels } : {}),
@@ -212,7 +228,7 @@ function ViewportFrame(props: FrameProps) {
       canvas.dataset.ready = 'false'
       setRenderError('预览失败：' + String(error))
     }
-  }, [project, runtime, overview, width, height, setRenderError, controller.panorama, thirds])
+  }, [project, runtime, overview, width, height, setRenderError, controller.panorama, thirds, dragging])
 
   return (
     <div className={styles.canvasFrame} style={frameStyle(width, height)}>

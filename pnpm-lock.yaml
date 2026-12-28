@@ -169,6 +169,9 @@ importers:
       '@optisensus/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      meshoptimizer:
+        specifier: 1.1.1
+        version: 1.1.1
       next:
         specifier: 16.5.3
         version: 16.5.3(@babel/core@8.0.10)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

@@ -22,7 +22,12 @@ function bind(asset: DirectorAsset, state: ActorState): RuntimeAsset {
     return {
       ...entry,
       status: 'ready',
-      mesh: { scene: poseActor(state.scene, asset), vertices: [], triangles: [] },
+      mesh: {
+        actorSource: state.scene.uuid,
+        scene: poseActor(state.scene, asset),
+        vertices: [],
+        triangles: [],
+      },
     }
   } catch (err) {
     return { ...entry, status: 'error', error: errorMessage(err) }

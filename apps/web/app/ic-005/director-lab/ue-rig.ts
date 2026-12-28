@@ -1,4 +1,4 @@
-import { Bone, Box3, Euler, MathUtils, Quaternion, Vector3, type Object3D } from 'three'
+import { Bone, Box3, SkinnedMesh, Euler, MathUtils, Quaternion, Vector3, type Object3D } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { readSpec, limit, type Body } from './ue-controls.ts'
 import { angles } from './ue-poses.ts'
@@ -129,5 +129,9 @@ export function poseActor(scene: Object3D, asset: DirectorAsset) {
   const bounds = new Box3().setFromObject(root, true)
   if (!bounds.isEmpty()) root.position.y -= bounds.min.y
   root.updateMatrixWorld(true)
+  // Three.js sorts each instance by its local sphere. Compute it once per pose before cloning.
+  root.traverse((node) => {
+    if (node instanceof SkinnedMesh) node.computeBoundingSphere()
+  })
   return root
 }

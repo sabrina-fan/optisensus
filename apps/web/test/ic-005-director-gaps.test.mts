@@ -324,3 +324,54 @@ test('IC-DIR-MOTION 四种速度、注视、自动记录与撤销不污染静态
   assert.equal(editKey(copied, copied.timeline!.keys[0]!, 'delete').timeline!.keys.length, 1)
   assert.equal(base.timeline, undefined)
 })
+test('IC-DIR/05 同姿势阵列实例在首帧前已有匹配蒙皮的局部包围球，骨架独立', async () => {
+  const { Bone, BufferGeometry, Float32BufferAttribute, Skeleton, SkinnedMesh, Vector3 } =
+    await import('three')
+  const { poseActor } = await import('../app/ic-005/director-lab/ue-rig.ts')
+  const { placeModel } = await import('../app/ic-005/director-lab/draw-models.ts')
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute([1, 0, 0, 3, 0, 0], 3))
+  geometry.setAttribute('skinIndex', new Float32BufferAttribute(Array(8).fill(0), 4))
+  geometry.setAttribute('skinWeight', new Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0], 4))
+  const source = new SkinnedMesh(geometry)
+  const bone = new Bone()
+  bone.name = 'Bip001_L_Forearm_09'
+  source.add(bone)
+  source.bind(new Skeleton([bone]))
+  const project = defaultProject()
+  const posed = poseActor(source, project.assets[0]!)
+  const instances = [0, 10].map((x) => {
+    const group = placeModel(project.objects[0]!, posed)
+    group.position.x = x
+    group.updateMatrixWorld(true)
+    const mesh = group.children[0]
+    assert.ok(mesh instanceof SkinnedMesh)
+    assert.ok(mesh.boundingSphere)
+    const center = mesh
+      .getVertexPosition(0, new Vector3())
+      .lerp(mesh.getVertexPosition(1, new Vector3()), 0.5)
+    assert.ok(mesh.boundingSphere.center.distanceTo(center) < 1e-6)
+    assert.ok(Math.abs(mesh.boundingSphere.radius - 1) < 1e-6)
+    return mesh
+  })
+  assert.notEqual(instances[0]!.skeleton.bones[0], instances[1]!.skeleton.bones[0])
+  assert.equal(source.boundingSphere, null)
+})
+
+test('IC-DIR/05 大阵列拖动减少三角面，保留蒙皮数据和完整取景几何', async () => {
+  const { SphereGeometry, Float32BufferAttribute } = await import('three')
+  const { MeshoptSimplifier } = await import('meshoptimizer/simplifier')
+  const { crowdPreviewGeometry } = await import('../app/ic-005/director-lab/crowd-preview-geometry.ts')
+  await MeshoptSimplifier.ready
+  const full = new SphereGeometry(1, 80, 64)
+  const original = full.index!.array.slice()
+  full.setAttribute(
+    'skinWeight',
+    new Float32BufferAttribute(new Float32Array(full.getAttribute('position').count * 4), 4),
+  )
+  const preview = crowdPreviewGeometry(full)
+  assert.ok(preview.index && preview.index.count > 0 && preview.index.count < original.length / 4)
+  assert.equal(preview.getAttribute('position'), full.getAttribute('position'))
+  assert.equal(preview.getAttribute('skinWeight'), full.getAttribute('skinWeight'))
+  assert.deepEqual(full.index!.array, original)
+})

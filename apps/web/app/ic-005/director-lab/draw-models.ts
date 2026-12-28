@@ -13,6 +13,7 @@ import {
   type Material,
   type Object3D,
 } from 'three'
+import { crowdPreviewGeometry } from './crowd-preview-geometry.ts'
 import { isMesh } from './model-scene.ts'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { CameraBasis } from './math.ts'
@@ -28,6 +29,7 @@ export type SceneRenderInput = {
   guides: boolean
   thirds?: boolean
   overview: boolean
+  dragging?: boolean
   archive?: boolean
   panorama?: PanoramaPixels | undefined
 }
@@ -62,7 +64,24 @@ export function placeModel(object: DirectorObject, source: Object3D) {
   group.add(model)
   return group
 }
-function stage(input: SceneRenderInput, dispose: Material[]) {
+function crowdDrag(input: SceneRenderInput) {
+  return (
+    input.dragging === true &&
+    input.project.objects.filter((o) => o.visible && o.id.startsWith('crowd_')).length >= 24
+  )
+}
+
+function prepareActor(group: Group, object: DirectorObject, input: SceneRenderInput, simplify: boolean) {
+  const asset = input.project.assets.find((a) => a.id === object.assetId)
+  if (asset?.source !== 'builtin' || asset.kind !== 'character') return
+  if (simplify && object.id.startsWith('crowd_'))
+    group.traverse((node) => {
+      if (isMesh(node)) node.geometry = crowdPreviewGeometry(node.geometry)
+    })
+  return asset
+}
+
+function stage(input: SceneRenderInput, dispose: Material[], simplify: boolean) {
   const scene = new Scene()
   const key = new DirectionalLight(0xffffff, 1.2)
   key.position.set(8, 10, 6)
@@ -71,14 +90,13 @@ function stage(input: SceneRenderInput, dispose: Material[]) {
     const source = input.meshes.get(object.assetId)?.scene
     if (!source || !object.visible) continue
     const group = placeModel(object, source)
-    const asset = input.project.assets.find((a) => a.id === object.assetId)
-    const actor = asset?.source === 'builtin' && asset.kind === 'character'
-    const color = object.color ?? (actor ? asset.color : undefined)
+    const actor = prepareActor(group, object, input, simplify)
+    const color = object.color ?? actor?.color
     if (color)
       group.traverse((node) => {
         if (!isMesh(node)) return
         const list: Material[] = Array.isArray(node.material) ? node.material : [node.material]
-        const copies = list.map((m) => tint(m, color, actor))
+        const copies = list.map((m) => tint(m, color, Boolean(actor)))
         dispose.push(...copies)
         node.material = Array.isArray(node.material) ? copies : copies[0]!
       })
@@ -98,8 +116,33 @@ export function modelCamera(basis: CameraBasis, aspect: number) {
   )
   return camera
 }
+// A camera gesture changes the view, not the actors. Never share a scene across canvases or GLB loads.
+const drags = new WeakMap<HTMLCanvasElement, { key: string; scene: Scene; materials: Material[] }>()
+
+export function releaseCrowdDrag(canvas: HTMLCanvasElement) {
+  const previous = drags.get(canvas)
+  if (!previous) return
+  drags.delete(canvas)
+  for (const material of previous.materials) material.dispose()
+}
+
+function previewStage(canvas: HTMLCanvasElement, input: SceneRenderInput, dispose: Material[]) {
+  if (!crowdDrag(input)) {
+    releaseCrowdDrag(canvas)
+    return stage(input, dispose, false)
+  }
+  const sources = Array.from(input.meshes, ([id, mesh]) => [id, mesh.actorSource ?? mesh.scene?.uuid])
+  const key = JSON.stringify([input.project.objects, input.project.assets, sources])
+  const previous = drags.get(canvas)
+  if (previous?.key === key) return previous.scene
+  releaseCrowdDrag(canvas)
+  const scene = stage(input, dispose, true)
+  drags.set(canvas, { key, scene, materials: dispose.splice(0) })
+  return scene
+}
+
 export function drawModels(ctx: CanvasRenderingContext2D, input: SceneRenderInput) {
-  if (!Array.from(input.meshes.values()).some((m) => m.scene)) return
+  if (!Array.from(input.meshes.values()).some((m) => m.scene)) return releaseCrowdDrag(ctx.canvas)
   const { basis, width, height } = input
   const camera = modelCamera(basis, width / height)
   renderer ??= new WebGLRenderer({ alpha: true, antialias: true })
@@ -108,7 +151,7 @@ export function drawModels(ctx: CanvasRenderingContext2D, input: SceneRenderInpu
   renderer.setSize(width, height, false)
   const dispose: Material[] = []
   try {
-    renderer.render(stage(input, dispose), camera)
+    renderer.render(previewStage(ctx.canvas, input, dispose), camera)
     if (gl.getError() !== gl.NO_ERROR) throw new Error('WebGL 材质渲染失败')
     ctx.drawImage(renderer.domElement, 0, 0)
   } finally {

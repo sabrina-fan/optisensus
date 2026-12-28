@@ -2,6 +2,7 @@ import { MAX_STAGE_FILE_BYTES, type Vec3 } from './model.ts'
 
 export type Mesh = {
   scene?: import('three').Object3D
+  actorSource?: string
   vertices: Vec3[]
   triangles: Array<[number, number, number]>
 }

@@ -367,6 +367,7 @@ export function renderDirectorPreview(
     cameraId: string
     meshes: ReadonlyMap<string, Mesh>
     overview: boolean
+    dragging?: boolean
     thirds?: boolean
     panorama?: PanoramaPixels | undefined
   },
@@ -397,6 +398,7 @@ export function renderDirectorPreview(
     guides: !input.overview,
     thirds: input.thirds ?? true,
     overview: input.overview,
+    dragging: input.dragging ?? false,
     ...(input.panorama ? { panorama: input.panorama } : {}),
   })
 }
