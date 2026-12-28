@@ -6,7 +6,7 @@ import {
   createInitialDocument,
   projectOf,
 } from '../app/ic-005/director-lab/document.ts'
-import { BROKEN_FIXTURE, LEGACY_FIXTURE, PROP_FIXTURE } from '../app/ic-005/director-lab/fixtures.ts'
+import { BROKEN_FIXTURE, PROP_FIXTURE } from '../app/ic-005/director-lab/fixtures.ts'
 import { normalizeForKind, parseObj } from '../app/ic-005/director-lab/geometry.ts'
 import { readCaptureLineage } from '../app/ic-005/director-lab/lineage.ts'
 import {
@@ -43,24 +43,20 @@ const fixtureText = (name: string): Promise<string> =>
   readFile(new URL(`../public/ic-005/fixtures/${name}`, import.meta.url), 'utf8')
 
 test('合成模型样例可解析、归一化并拒绝损坏模型', async () => {
-  const [mannequin, prop, broken] = await Promise.all([
-    fixtureText('mannequin-synth.obj'),
-    fixtureText('prop-synth.obj'),
-    fixtureText('broken-synth.obj'),
-  ])
-  const character = parseObj(mannequin)
+  const [prop, broken] = await Promise.all([fixtureText('prop-synth.obj'), fixtureText('broken-synth.obj')])
+  const character = parseObj(prop)
   assert.ok(character.vertices.length > 20)
   assert.ok(character.triangles.length > 10)
   const normalized = normalizeForKind(character, 'character')
   const ys = normalized.vertices.map((vertex) => vertex[1])
   assert.ok(Math.min(...ys) >= -1e-9)
   assert.ok(Math.abs(Math.max(...ys) - 1.8) < 1e-6)
-  const loaded = await loadModelText(mannequin, 'character', {
-    sha256: LEGACY_FIXTURE.sha256,
-    bytes: LEGACY_FIXTURE.bytes,
+  const loaded = await loadModelText(prop, 'character', {
+    sha256: PROP_FIXTURE.sha256,
+    bytes: PROP_FIXTURE.bytes,
   })
-  assert.equal(loaded.sha256, LEGACY_FIXTURE.sha256)
-  assert.equal(loaded.bytes, LEGACY_FIXTURE.bytes)
+  assert.equal(loaded.sha256, PROP_FIXTURE.sha256)
+  assert.equal(loaded.bytes, PROP_FIXTURE.bytes)
   const propMesh = normalizeForKind(parseObj(prop), 'model')
   const propYs = propMesh.vertices.map((vertex) => vertex[1])
   assert.ok(Math.abs(Math.max(...propYs) - 1.25) < 1e-6)
@@ -341,7 +337,7 @@ test('截图写回追加图片节点、连线与媒体并校验修订号', () =>
   assert.equal(lineage.directorRevision, first.project.revision)
   assert.equal(lineage.cameraName, '机位 1')
   assert.match(lineage.summary, /来源:director-1/)
-  assert.match(lineage.summary, /素材 合成角色 v1/)
+  assert.match(lineage.summary, /素材 UE 人偶 v1/)
   assert.match(lineage.summary, /ref:ref_synth_director/)
   const second = appendDirectorCapture(written.document, input)
   assert.equal(second.node.id, 'director-shot-2')

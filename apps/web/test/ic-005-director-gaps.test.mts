@@ -86,22 +86,19 @@ test('FBX 与 GLB 加载保持字节数和摘要版本校验', async () => {
   )
 })
 
-test('内置角色为仓库原创 GLB，用户导入按 FBX/OBJ 记录独立 MIME', async () => {
+test('内置角色固定 UE 骨骼版本且无归档媒体，用户导入按 FBX/OBJ 记录独立 MIME', async () => {
   const initial = defaultProject()
   const builtin = initial.assets[0]
   assert.equal(builtin?.source, 'builtin')
   assert.equal(builtin?.mimeType, 'model/gltf-binary')
-  assert.equal(builtin?.sourceRef, '/ic-005/models/director-mannequin-original.glb')
-  const glb = await readFile(
-    new URL('../public/ic-005/models/director-mannequin-original.glb', import.meta.url),
+  assert.equal(builtin?.sourceRef, 'ue/1/standard/stand')
+  assert.equal(builtin?.bytes, 750464)
+  assert.equal(builtin?.sha256, '5622c6150467fb96ff70d30eb3393286131c8523feaa3b78f80515d499cb1a14')
+  assert.equal(builtin?.storageKey, undefined)
+  await assert.rejects(
+    loadModelFiles([{ name: 'actor.glb', bytes: new Uint8Array(750464) }], 'character', builtin),
+    /512 KB/,
   )
-  assert.equal(glb.readUInt32LE(0), 0x46546c67)
-  assert.equal(glb.readUInt32LE(4), 2)
-  const files = [{ name: 'actor.glb', bytes: glb }]
-  const actor = await loadModelFiles(files, 'character', builtin)
-  assert.ok(actor.stats.triangles > 100 && actor.stats.normals === actor.stats.vertices)
-  await assert.rejects(loadModelFiles(files, 'character', { bytes: 1 }), /字节数/)
-  await assert.rejects(loadModelFiles(files, 'character', { sha256: 'a'.repeat(64) }), /摘要/)
   const fbx = addLocalModel(initial, {
     fileName: 'rig.fbx',
     bytes: 128,
@@ -153,3 +150,105 @@ test('无效 Kd 不能以黑色或缺省材质通过', async () => {
     /材质颜色/,
   )
 })
+
+test('IC-GLB 合成骨骼独立调节左肘、保留右肘和绑定姿势，重开可恢复', async () => {
+  const { Bone, Group } = await import('three')
+  const { editObject } = await import('../app/ic-005/director-lab/edit-object.ts')
+  const { poseActor } = await import('../app/ic-005/director-lab/ue-rig.ts')
+  const root = new Group()
+  for (const name of ['Bip001_L_Forearm_09', 'Bip001_R_Forearm_033']) {
+    const bone = new Bone()
+    bone.name = name
+    root.add(bone)
+  }
+  const before = defaultProject()
+  const after = editObject(before, 'char_1', { joint: 'leftElbow.bend', degrees: 60 })
+  const saved = structuredClone(after)
+  const actor = poseActor(
+    root,
+    saved.assets.find((a) => a.id === saved.objects[0]?.assetId)!,
+  )
+  assert.ok(Math.abs(actor.children[0]!.rotation.z + (35 * Math.PI) / 180) < 1e-6)
+  assert.ok(Math.abs(actor.children[1]!.rotation.z - (25 * Math.PI) / 180) < 1e-6)
+  assert.equal(root.children[0]?.rotation.z, 0)
+  assert.notDeepEqual(before, after)
+})
+test('IC-GLB 旧内置模型确认前不修改，确认后只迁一次，保留自导入及原取景', async () => {
+  const { projectOf } = await import('../app/ic-005/director-lab/document.ts')
+  const { migrateActors } = await import('../app/ic-005/director-lab/ue-migration.ts')
+  for (const [ref, hash, expected] of [
+    [
+      '/ic-005/models/director-mannequin-original.glb',
+      '0ec35f74936a421e6338521f32b1d8a46e18c3d4404c52d4fd782140883521f9',
+      'standard/stand',
+    ],
+    [
+      '/ic-005/fixtures/mannequin-synth.obj',
+      '472f0c802861c3b884fed9ebcefbc230bad98dc2fdaa36e331420a69c534ae29',
+      'standard/stand',
+    ],
+    ['mannequin/v1/broad/sit', '', 'broad/sit'],
+  ] as const) {
+    const { project, prior } = await oldActor(ref, hash)
+    const copy = structuredClone(prior)
+    assert.throws(() => migrateActors(prior, () => false), /取消/)
+    assert.deepEqual(prior, copy)
+    const migrated = migrateActors(prior, () => true)
+    const { parseLabDocument } = await import('../app/ic-005/director-lab/validation.ts')
+    const result = projectOf(parseLabDocument(migrated))
+    assert.ok(!migrated.media.some((m) => m.storageKey === 'director:model:legacy'))
+    if (hash) assert.ok(JSON.stringify(migrated.nodes[1]?.metadata.sourceAssets).includes(hash))
+    assert.equal(result.assets[0]?.sourceRef, 'ue/1/' + expected)
+    assert.equal(result.assets[0]?.color, '#abcd12')
+    assert.deepEqual(result.assets[1], project.assets[1])
+    assert.deepEqual(result.objects, project.objects)
+    assert.deepEqual(result.cameras, project.cameras)
+    assert.deepEqual(migrated.edges, prior.edges)
+    assert.equal(migrated.nodes[1]?.metadata.dataUrl, prior.nodes[1]?.metadata.dataUrl)
+    assert.deepEqual(
+      migrateActors(migrated, () => assert.fail('重复迁移')),
+      migrated,
+    )
+    assert.deepEqual(prior, copy)
+  }
+})
+
+async function oldActor(ref: string, hash: string) {
+  const { createInitialDocument, projectOf, applyDirectorProject, appendDirectorCapture } =
+    await import('../app/ic-005/director-lab/document.ts')
+  const initial = createInitialDocument()
+  const project = projectOf(initial)
+  const asset = project.assets[0]!
+  const obj = ref.endsWith('.obj')
+  project.assets[0] = {
+    id: asset.id,
+    kind: 'character',
+    source: obj ? 'fixture' : 'builtin',
+    sourceRef: ref,
+    name: '旧角色',
+    color: '#abcd12',
+    version: 2,
+    ...(hash
+      ? {
+          bytes: obj ? 9709 : 78716,
+          sha256: hash,
+          storageKey: 'director:model:legacy',
+          mimeType: obj ? 'model/obj' : 'model/gltf-binary',
+        }
+      : {}),
+  }
+  const local = { ...project.assets[0], id: 'local', source: 'local' as const }
+  delete local.storageKey
+  project.assets.push(local)
+  project.objects[0]!.transform = { position: [1, 2, 3], scale: [0.8, 1, 1], rotation: [10, 20, 30] }
+  const prior = appendDirectorCapture(applyDirectorProject(initial, project), {
+    project,
+    cameraId: 'cam_1',
+    width: 1280,
+    height: 720,
+    dataUrl: 'data:image/png;base64,' + 'A'.repeat(64),
+    bytes: 128,
+    sha256: 'b'.repeat(64),
+  }).document
+  return { project, prior }
+}

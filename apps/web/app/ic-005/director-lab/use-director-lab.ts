@@ -18,6 +18,7 @@ import { useProjectActions, type ProjectActions } from './use-project-actions.ts
 type ViewMode = 'camera' | 'director'
 
 export type ControllerActions = ProjectActions & {
+  retryActor: () => void
   loadProp: () => Promise<void>
   loadBroken: () => Promise<void>
   importLocalFile: (file: File[]) => Promise<void>
@@ -56,10 +57,10 @@ function assetsLoading(project: DirectorProject, runtime: RuntimeTable): boolean
   })
 }
 
-export function useDirectorLab(persistent: PersistentDocument): DirectorLabController {
+export function useDirectorLab(persistent: PersistentDocument, endpoint: string): DirectorLabController {
   const { document, documentRef, commitDocument, hydrated, restored, storageWarning } = persistent
   const project = useMemo(() => projectOf(document), [document])
-  const assetRuntime = useAssetRuntime(project)
+  const assetRuntime = useAssetRuntime(project, endpoint)
   const runtime = assetRuntime.runtime
   const [actionError, setActionError] = useState<string | null>(null)
   const [stageOpen, setStageOpen] = useState(false)
@@ -74,6 +75,7 @@ export function useDirectorLab(persistent: PersistentDocument): DirectorLabContr
     renderError ?? (load.loading ? '正在载入模型' : captureBlockReason(project, runtime, load.loadFailure))
   const stageReady = hydrated && !assetsLoading(project, runtime)
   const actions: ControllerActions = {
+    retryActor: assetRuntime.retry,
     ...projectActions,
     ...fixtureActions,
     ...localActions,

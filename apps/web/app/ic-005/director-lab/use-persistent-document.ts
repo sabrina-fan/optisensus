@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { migrateActors } from './ue-migration.ts'
 import { createInitialDocument } from './document.ts'
 import type { LabDocument } from './model.ts'
 import { loadLabState, saveLabState } from './persistence.ts'
@@ -38,6 +39,12 @@ export function usePersistentDocument(): PersistentDocument {
 
   useEffect(() => {
     const loaded = loadLabState(localStore())
+    try {
+      loaded.document = migrateActors(loaded.document, (message) => window.confirm(message))
+    } catch (error) {
+      setLoadWarning(error instanceof Error ? error.message : '旧工程迁移失败')
+      return
+    }
     documentRef.current = loaded.document
     setDocument(loaded.document)
     setRestored(loaded.restored)

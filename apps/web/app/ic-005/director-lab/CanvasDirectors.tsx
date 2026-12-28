@@ -7,7 +7,9 @@ import { CaptureNodeCard } from './CanvasPanel.tsx'
 import { StageDialog } from './StageDialog.tsx'
 import { errorMessage } from './capture.ts'
 import { applyDirectorProject, createInitialDocument, isCaptureNode, projectOf } from './document.ts'
-import { LEGACY_FIXTURE, PROP_FIXTURE } from './fixtures.ts'
+import { migrateActors } from './ue-migration.ts'
+import { actorEndpoint } from './ue-loader.ts'
+import { PROP_FIXTURE } from './fixtures.ts'
 import type { LabDocument } from './model.ts'
 import { useDirectorLab } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
@@ -32,16 +34,15 @@ function openDirector(canvas: CanvasProject, selected?: string): LabDocument {
     metadata: { status: 'success' },
   }
   const draft = { directorId: director.id, nodes: existing ? nodes : [...nodes, director], edges, media }
-  const project = director.metadata.directorProject === undefined ? projectOf(initial) : projectOf(draft)
+  if (director.metadata.directorProject === undefined) return applyDirectorProject(draft, projectOf(initial))
+  const opened = migrateActors(draft, (message) => window.confirm(message))
+  const project = projectOf(opened)
   for (const asset of project.assets) {
-    if (
-      asset.source === 'fixture' &&
-      ![LEGACY_FIXTURE, PROP_FIXTURE].some((f) => f.path === asset.sourceRef)
-    ) {
+    if (asset.source === 'fixture' && ![PROP_FIXTURE].some((f) => f.path === asset.sourceRef)) {
       throw new Error('该工程引用了非本机合成模型，已阻止加载')
     }
   }
-  return applyDirectorProject(draft, project)
+  return opened
 }
 
 const writeBlocks = {
@@ -59,37 +60,40 @@ function useCanvasStage({ canvas, workspaceId, initial, onClose, blocked, onBloc
   const [document, setDocument] = useState(initial)
   const documentRef = useRef(document)
   const version = useRef(canvas.version)
-  const controller = useDirectorLab({
-    document,
-    documentRef,
-    hydrated: true,
-    restored: true,
-    storageWarning: null,
-    commitDocument(next) {
-      documentRef.current = next
-      setDocument(next)
-    },
-    async saveCapture({ nodes, edges, media }) {
-      const saved = await saveCanvasDocument(workspaceId, canvas.id, version.current, {
-        ...canvas.document,
-        nodes,
-        edges,
-        media,
-      })
-      if (!saved.ok) {
-        if (saved.error.status === 413) throw new Error('画布文档超过大小限制，无法继续追加截图')
-        const { status } = saved.error
-        if (status === 412 || status === 403) {
-          onBlock(status)
-          throw new Error(writeBlocks[status])
+  const controller = useDirectorLab(
+    {
+      document,
+      documentRef,
+      hydrated: true,
+      restored: true,
+      storageWarning: null,
+      commitDocument(next) {
+        documentRef.current = next
+        setDocument(next)
+      },
+      async saveCapture({ nodes, edges, media }) {
+        const saved = await saveCanvasDocument(workspaceId, canvas.id, version.current, {
+          ...canvas.document,
+          nodes,
+          edges,
+          media,
+        })
+        if (!saved.ok) {
+          if (saved.error.status === 413) throw new Error('画布文档超过大小限制，无法继续追加截图')
+          const { status } = saved.error
+          if (status === 412 || status === 403) {
+            onBlock(status)
+            throw new Error(writeBlocks[status])
+          }
+          throw new Error(saved.error.message)
         }
-        throw new Error(saved.error.message)
-      }
-      if (saved.value.id !== canvas.id || saved.value.version !== version.current + 1)
-        throw new Error('画布版本不匹配')
-      version.current = saved.value.version
+        if (saved.value.id !== canvas.id || saved.value.version !== version.current + 1)
+          throw new Error('画布版本不匹配')
+        version.current = saved.value.version
+      },
     },
-  })
+    actorEndpoint(workspaceId, canvas.id),
+  )
   return {
     ...controller,
     captureBlockedReason: blocked === null ? controller.captureBlockedReason : writeBlocks[blocked],

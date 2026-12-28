@@ -1,3 +1,4 @@
+import { defaultRig } from './ue-controls.ts'
 import type { AssetKind } from './model.ts'
 
 export type FixtureModel = {
@@ -11,26 +12,15 @@ export type FixtureModel = {
   color: string
 }
 
-export const LEGACY_FIXTURE: FixtureModel = {
-  key: 'mannequin',
+export const UE_ACTOR: FixtureModel = {
+  key: 'ue-v1',
   kind: 'character',
-  label: '合成角色',
-  path: '/ic-005/fixtures/mannequin-synth.obj',
-  mimeType: 'model/obj',
-  bytes: 9709,
-  sha256: '472f0c802861c3b884fed9ebcefbc230bad98dc2fdaa36e331420a69c534ae29',
-  color: '#5b9cf6',
-}
-
-export const MANNEQUIN_FIXTURE: FixtureModel = {
-  key: 'mannequin-glb',
-  kind: 'character',
-  label: '合成角色',
-  path: '/ic-005/models/director-mannequin-original.glb',
+  label: 'UE 人偶',
+  path: defaultRig,
   mimeType: 'model/gltf-binary',
-  bytes: 78716,
-  sha256: '0ec35f74936a421e6338521f32b1d8a46e18c3d4404c52d4fd782140883521f9',
-  color: '#5b9cf6',
+  bytes: 750464,
+  sha256: '5622c6150467fb96ff70d30eb3393286131c8523feaa3b78f80515d499cb1a14',
+  color: '#f3f5f7',
 }
 
 export const PROP_FIXTURE: FixtureModel = {

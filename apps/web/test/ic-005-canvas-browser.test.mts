@@ -8,84 +8,17 @@ import { chromium, expect, type Page } from '@playwright/test'
 import { asRecord, parseCanvas } from '../lib/canvas-archive-wire.ts'
 import type { CanvasProject } from '../lib/canvas-archive-types.ts'
 import { root } from './support/identity-fixtures.mts'
-import { startWebServices } from './support/identity-web-services.mts'
+import { directorServices, owner, create, type Owner } from './support/ic-005-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
   acceptInvitation,
   inviteMember,
   updateMemberRole,
   createSessionAccount,
-  createWorkspace,
-  grantEntitlement,
 } from './support/permissions-web-api.mts'
 import { permissionPasswords } from './support/permissions-web-fixtures.mts'
 
 const evidence = resolve(root, '.cache/ic-005')
-async function owner(api: string, name: string) {
-  const email = name + '@example.test'
-  const { cookie } = await createSessionAccount(api, email, name)
-  const workspace = await createWorkspace(api, email, name)
-  await grantEntitlement(api, cookie, workspace, 'ic')
-  const base = api + '/v1/workbench/workspaces/' + workspace + '/workbenches/ic/canvases'
-  return { workspace, email, base, headers: { Cookie: cookie, 'Content-Type': 'application/json' } }
-}
-
-type Owner = Awaited<ReturnType<typeof owner>>
-async function create(user: Owner, name: string, existing: boolean) {
-  const nodes = existing
-    ? ['left', 'right'].map((id, x) => ({
-        id,
-        type: 'director',
-        title: id,
-        position: { x: x * 500, y: 96 },
-        width: 360,
-        height: 260,
-        ports: [{ id: 'result', direction: 'output', mediaType: 'any' }],
-        metadata:
-          id === 'right'
-            ? {
-                status: 'success',
-                storageKey: 'director:shot-1',
-                assetReference: { assetId: 'asset_scene', referenceId: 'ref_scene', versionId: 'ver_scene' },
-              }
-            : { status: 'success' },
-      }))
-    : []
-  const document = {
-    viewport: { x: 2, y: 5, k: 1.25 },
-    backgroundMode: 'lines',
-    showImageInfo: true,
-    nodes,
-    edges: [],
-    media: existing
-      ? [
-          {
-            storageKey: 'director:shot-1',
-            path: 'director/scene.json',
-            mimeType: 'application/json',
-            bytes: 2,
-          },
-        ]
-      : [],
-    chatSessions: [],
-    activeChatId: null,
-    agentConfig: null,
-    autoTitlePending: false,
-    sidePanel: { open: true, width: 280 },
-    agentPanel: { open: false, width: 390 },
-  }
-  const res = await fetch(user.base, {
-    method: 'POST',
-    headers: user.headers,
-    body: JSON.stringify({ name, document }),
-  })
-  const body: unknown = await res.json()
-  assert.equal(res.status, 201, JSON.stringify(body))
-  const canvas = parseCanvas(asRecord(body)?.canvas)
-  assert.ok(canvas)
-  return canvas
-}
-
 async function read(user: Owner, id: string) {
   const res = await fetch(user.base + '/' + id, { headers: user.headers })
   assert.equal(res.status, 200)
@@ -202,7 +135,7 @@ test(
   'IC-005 项目画布 FBX 多色取景、人偶姿势、重开、版本冲突、授权与跨空间隔离',
   { timeout: 120000 },
   async (t) => {
-    const services = await startWebServices()
+    const services = await directorServices()
     t.after(() => services.close())
     const browser = await chromium.launch({
       args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
@@ -212,6 +145,7 @@ test(
     const other = await owner(services.apiBase, 'other')
     const empty = await create(user, '空画布', false)
     const prior = await create(user, '双导演', true)
+    await verifyModelBoundary(services.webBase, user, other, prior.id)
     const page = await browser.newPage({ viewport: { width: 1440, height: 1460 }, serviceWorkers: 'block' })
     page.setDefaultTimeout(8000)
     const blocked: string[] = []
@@ -286,7 +220,7 @@ async function revoke({
   blocked,
   saved,
 }: {
-  services: Awaited<ReturnType<typeof startWebServices>>
+  services: Awaited<ReturnType<typeof directorServices>>
   user: Owner
   browser: import('@playwright/test').Browser
   blocked: string[]
@@ -314,6 +248,9 @@ async function revoke({
   await open.click()
   await expect(guest.getByTestId('director-capture')).toBeEnabled()
   await updateMemberRole(services.apiBase, user.headers.Cookie, user.workspace, account.userId, 'viewer')
+  const endpoint = services.webBase + actorPath(user, saved.id)
+  assert.equal((await loadRig(endpoint, account.cookie)).status, 403)
+  assert.equal((await loadRig(endpoint, user.headers.Cookie)).status, 200)
   const denied = guest.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/document'))
   await guest.getByTestId('director-capture').click()
   assert.equal((await denied).status(), 403)
@@ -375,3 +312,78 @@ async function shots(page: Page, user: Owner, empty: CanvasProject) {
   await expect(page.getByTestId('canvas-node-count')).toHaveText('6')
   return batch
 }
+
+function actorPath(user: Owner, id: string) {
+  return (
+    '/api/ic/director/actor?' + new URLSearchParams({ workspaceId: user.workspace, canvasId: id }).toString()
+  )
+}
+function loadRig(url: string, cookie = '') {
+  return fetch(url, { method: 'POST', headers: { cookie, 'x-director-render': 'ue-v1' } })
+}
+async function verifyModelBoundary(base: string, user: Owner, other: Owner, id: string) {
+  const url = base + actorPath(user, id)
+  assert.equal((await fetch(url, { headers: user.headers })).status, 405)
+  assert.equal((await loadRig(url)).status, 401)
+  assert.equal((await loadRig(url, other.headers.Cookie)).status, 403)
+  assert.equal((await loadRig(base + actorPath(other, id), other.headers.Cookie)).status, 403)
+  const res = await loadRig(url, user.headers.Cookie)
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get('cache-control') ?? '', /no-store/)
+  const data = new Uint8Array(await res.arrayBuffer())
+  assert.equal(data.length, 750464)
+  assert.equal(
+    createHash('sha256').update(data).digest('hex'),
+    '5622c6150467fb96ff70d30eb3393286131c8523feaa3b78f80515d499cb1a14',
+  )
+  for (const legacy of [
+    'models/director-mannequin-original.glb',
+    'fixtures/mannequin-synth.obj',
+    'models/ue-mannequin-retopology.glb',
+  ]) {
+    assert.equal((await fetch(base + '/ic-005/' + legacy)).status, 404)
+  }
+}
+
+test('IC-GLB 旧版工程保留原件直到确认保存，换设备不再迁移', { timeout: 100000 }, async (t) => {
+  const services = await directorServices()
+  t.after(() => services.close())
+  const browser = await chromium.launch({
+    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+  })
+  t.after(() => browser.close())
+  const user = await owner(services.apiBase, 'migration')
+  const prior = await create(user, '旧版场景', true)
+  const { legacyCanvas, openProject } = await import('./support/ic-005-migration.mts')
+  await legacyCanvas(user, prior)
+  const before = await read(user, prior.id)
+  const page = await openProject(browser, services.webBase, user, '旧版场景')
+  const open = page.getByTestId('canvas-director-left')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await open.click()
+  await expect(page.getByText(/已取消迁移/)).toBeVisible()
+  assert.deepEqual(await read(user, prior.id), before)
+  page.once('dialog', (dialog) => dialog.accept())
+  await open.click()
+  await expect(page.getByTestId('director-capture')).toBeEnabled()
+  assert.deepEqual(await read(user, prior.id), before)
+  await page.getByTestId('director-edit-object').selectOption('char_3')
+  await expect(page.getByTestId('director-pose')).toHaveValue('sit')
+  await page.getByTestId('director-joint').selectOption('leftElbow.bend')
+  await page.getByTestId('director-joint-angle').fill('40')
+  await shoot(page)
+  const saved = await read(user, prior.id)
+  assert.equal(saved.version, before.version + 1)
+  assert.ok(!JSON.stringify(saved.document).includes('mannequin/v1/'))
+  await page.context().close()
+  const other = await openProject(browser, services.webBase, user, '旧版场景')
+  await other.getByTestId('canvas-director-left').click()
+  await expect(other.getByTestId('director-stage')).toHaveAttribute('data-objects', '3')
+  await other.getByTestId('director-edit-object').selectOption('char_3')
+  await expect(other.getByTestId('director-pose')).toHaveValue('sit')
+  await other.getByTestId('director-joint').selectOption('leftElbow.bend')
+  await expect(other.getByTestId('director-joint-angle')).toHaveValue('40')
+  await expect(other.getByTestId('director-capture')).toBeEnabled()
+  await other.getByTestId('director-stage').screenshot({ path: resolve(evidence, 'migrated.png') })
+  assert.deepEqual(await read(user, prior.id), saved)
+})

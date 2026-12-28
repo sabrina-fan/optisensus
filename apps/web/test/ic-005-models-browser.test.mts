@@ -59,7 +59,7 @@ test('IC-005 本地 FBX 分材质、场景编辑、截图和原字节重绑', { 
   }
 })
 
-test('IC-005 内置合成人偶独立摆姿、改色并恢复取景', { timeout: 45000 }, async () => {
+test('IC-005 内置 UE 人偶独立摆姿、改色并恢复取景', { timeout: 45000 }, async () => {
   const { page, context, blocked } = await active().openPage()
   try {
     await openStage(page)
@@ -77,7 +77,7 @@ test('IC-005 内置合成人偶独立摆姿、改色并恢复取景', { timeout:
     const raised = await materialPixels(page, 'director-stage-canvas')
     assert.notEqual(standing.red, raised.red)
     await page.getByTestId('director-edit-object').selectOption('char_2')
-    await expect(pose).toHaveValue('fixture')
+    await expect(pose).toHaveValue('stand')
     await expect(page.getByTestId('director-body')).toBeVisible()
     await page.getByTestId('director-body').selectOption('broad')
     await pose.selectOption('walk')
@@ -206,7 +206,7 @@ test('IC-005 同一人偶连续切换已核实的姿势，不创建多余对象�
     }
     assert.equal(shapes.size, 20)
     await expect(page.getByTestId('director-stage')).toHaveAttribute('data-objects', '1')
-    await expect(page.getByTestId('director-stage')).toHaveAttribute('data-assets', '2')
+    await expect(page.getByTestId('director-stage')).toHaveAttribute('data-assets', '1')
     assert.deepEqual(blocked, [])
   } finally {
     await context.close()

@@ -1,6 +1,5 @@
 import { importFbx } from './fbx-import.ts'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { LEGACY_FIXTURE, MANNEQUIN_FIXTURE, PROP_FIXTURE, BROKEN_FIXTURE } from './fixtures.ts'
+import { PROP_FIXTURE, BROKEN_FIXTURE } from './fixtures.ts'
 import { MAX_STAGE_FILE_BYTES, type AssetKind } from './model.ts'
 import { type ModelFile, parseExternal, prepareScene } from './model-scene.ts'
 
@@ -35,16 +34,14 @@ function validateFiles(files: ModelFile[]) {
 }
 export async function loadModelFiles(files: ModelFile[], kind: AssetKind, expected: ExpectedModel = {}) {
   const identity = await identify(files, expected)
-  const models = files.filter((f) => /\.(obj|fbx|glb)$/iu.test(f.name))
+  const models = files.filter((f) => /\.(obj|fbx)$/iu.test(f.name))
   const file = models[0]
   if (!file || models.length !== 1) throw new Error('请选择一个 FBX 或 OBJ 模型和配套文件')
-  const known = [LEGACY_FIXTURE, PROP_FIXTURE].some((f) => f.sha256 === identity.sha256)
+  const known = [PROP_FIXTURE].some((f) => f.sha256 === identity.sha256)
   const scene =
-    identity.sha256 === MANNEQUIN_FIXTURE.sha256 && kind === 'character'
-      ? (await new GLTFLoader().parseAsync(new Uint8Array(file.bytes).buffer, '')).scene
-      : typeof Worker !== 'undefined' && /\.fbx$/iu.test(file.name)
-        ? await importFbx(file, files)
-        : await parseExternal(file, files, known)
+    typeof Worker !== 'undefined' && /\.fbx$/iu.test(file.name)
+      ? await importFbx(file, files)
+      : await parseExternal(file, files, known)
   return { ...identity, ...prepareScene(scene, kind) }
 }
 
@@ -52,9 +49,7 @@ export async function loadModelText(text: string, kind: AssetKind, expected: Exp
   return loadModelFiles([{ name: 'input.obj', bytes: new TextEncoder().encode(text) }], kind, expected)
 }
 export async function fetchModel(sourceRef: string, kind: AssetKind, expected: ExpectedModel = {}) {
-  const entry = [LEGACY_FIXTURE, MANNEQUIN_FIXTURE, PROP_FIXTURE, BROKEN_FIXTURE].find(
-    (f) => f.path === sourceRef && f.kind === kind,
-  )
+  const entry = [PROP_FIXTURE, BROKEN_FIXTURE].find((f) => f.path === sourceRef && f.kind === kind)
   if (!entry || expected.sha256 !== entry.sha256 || expected.bytes !== entry.bytes)
     throw new Error('模型来源、字节数或摘要与保存版本不一致')
   const response = await fetch(sourceRef, { cache: 'no-store', redirect: 'error' })
