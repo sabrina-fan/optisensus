@@ -30,9 +30,9 @@ import {
   createActiveAccount,
   inviteMember,
   permissionChangedPassword,
+  updateMemberRole,
 } from '../../api/test/support/permissions-http-flow.mts'
 import { configureWebModelBudget } from './support/model-budget-web-api.mts'
-import { updateMemberRole } from './support/permissions-web-api.mts'
 type Services = Pick<
   EditRevisionWebServices,
   'webBase' | 'workspaceId' | 'projectId' | 'editId' | 'email' | 'password'
@@ -284,7 +284,7 @@ async function checkSessions(page: Page, fx: Fixture) {
 }
 
 async function checkViewer(next: Page, { env, account, s, member }: Fixture) {
-  await updateMemberRole(env.base, account.cookie, s.workspaceId, member.userId, 'viewer')
+  await updateMemberRole(animationContextOf(env), account.cookie, s.workspaceId, member.userId, 'viewer')
   await next.context().clearCookies()
   await login(next, s, member.email)
   await next.goto(url(s))
