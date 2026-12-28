@@ -175,7 +175,7 @@ function useTurnSkill(input: RunInput, draft: TurnDraft, dialog: ReturnType<type
 function useTurnRequest(input: RunInput, draft: TurnDraft) {
   const { scope, message, setError, reset, approval } = draft
   const [result, setResult] = useState<AssistantRunResponse | null>(null)
-  const [toolMode, setToolMode] = useState<ToolMode>('native')
+  const [toolMode, setToolMode] = useState<ToolMode>(input.grant ? 'auto' : 'native')
   const dialog = useDialog({ ...input, toolMode })
   const { running, submit, clear } = useSubmission(input, dialog)
   const skill = useTurnSkill(input, draft, dialog)

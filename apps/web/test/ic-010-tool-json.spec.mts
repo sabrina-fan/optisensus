@@ -8,6 +8,8 @@ test('IC-010 明确切换工具方式才重新发送，历史和请求键隔离'
     await expect(field('grant-select').locator('option')).toHaveCount(2)
     await field('grant-select').selectOption({ index: 1 })
     const mode = field('assistant-tool-mode')
+    await expect(mode).toHaveValue('auto')
+    await mode.selectOption('native')
     await expect(mode).toHaveValue('native')
     const question = '总结当前画布'
     await submitQuestion(page, question)

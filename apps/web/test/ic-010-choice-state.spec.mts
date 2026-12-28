@@ -89,7 +89,7 @@ test('IC-010 选择题重开、完整续轮、本人确认创作记忆、切授�
     await field('state-approve').check()
     await field('assistant-tool-mode').selectOption('prompt-json')
     await expect(field('dialog-state')).toHaveCount(0)
-    await field('assistant-tool-mode').selectOption('native')
+    await field('assistant-tool-mode').selectOption('auto')
     await expect(field('state-pending')).toContainText('雪景开场')
     await expect(field('state-approve')).not.toBeChecked()
     await field('state-approve').check()

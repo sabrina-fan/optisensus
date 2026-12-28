@@ -326,8 +326,8 @@ function ToolModeField({ state }: { state: ReturnType<typeof useRunExecution> })
           disabled={state.running}
           onChange={(event) => state.changeMode(event.target.value)}
         >
-          <option value="native">原生工具（默认）</option>
           <option value="auto">自动回退</option>
+          <option value="native">原生工具</option>
           <option value="structured-json">结构化 JSON</option>
           <option value="prompt-json">提示词 JSON</option>
         </select>
