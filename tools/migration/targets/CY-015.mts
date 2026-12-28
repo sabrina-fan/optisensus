@@ -181,6 +181,7 @@ function retryFixture(input: Retry) {
     },
     findRun: () => null,
     listRuns: () => [],
+    removedRunIds: () => Promise.resolve(new Set<string>()),
   }
   const runtime = {
     withScope: (_route: unknown, _event: string, _write: boolean, run: (s: typeof scope) => unknown) =>
