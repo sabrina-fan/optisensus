@@ -287,13 +287,6 @@ export async function inviteMember(
   return `inv_assign_${userId}`
 }
 
-export async function listInvitations(
-  _apiBase: string,
-  _cookie: string,
-): Promise<{ id: string; workspaceName: string; role: string; status: string }[]> {
-  return []
-}
-
 export async function acceptInvitation(
   _apiBase: string,
   _cookie: string,

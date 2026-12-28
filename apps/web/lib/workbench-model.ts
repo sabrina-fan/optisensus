@@ -41,7 +41,7 @@ export function permissionLabel(canWrite: boolean): string {
   return canWrite ? '可读写' : '只读'
 }
 
-export function isManagerRole(role: WorkbenchRole | null | undefined): boolean {
+function isManagerRole(role: WorkbenchRole | null | undefined): boolean {
   return role === 'admin'
 }
 
