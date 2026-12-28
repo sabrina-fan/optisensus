@@ -1,3 +1,4 @@
+import type { JmComposeInput } from './composition-policy.ts'
 import { AccessError } from '../access-policy.ts'
 import { assetLibraryHolderId } from '../asset-records.ts'
 import type { PlatformCaller } from '../platform-assets.client.ts'
@@ -22,7 +23,7 @@ export type PublishCompositionInput = {
   deps: JmOperationDeps
   context: JmProjectContext
   task: JmTaskRecord
-  expectedVersion: number
+  authorization: JmComposeInput
   compositionId: string
   versionNumber: number
   media: ComposedMedia
@@ -126,7 +127,7 @@ async function persistedComposition(input: {
   deps: JmOperationDeps
   context: JmProjectContext
   task: JmTaskRecord
-  expectedVersion: number
+  authorization: JmComposeInput
   compositionId: string
   versionNumber: number
   media: ComposedMedia
@@ -141,7 +142,7 @@ async function persistedComposition(input: {
     id: input.compositionId,
     taskId: input.task.id,
     scope: input.context.scope,
-    expectedVersion: input.expectedVersion,
+    expectedVersion: input.authorization.expectedVersion,
     versionNumber: input.versionNumber,
     sourceSegments: input.media.sources,
     fileName: input.fileName,
@@ -168,8 +169,8 @@ async function persistedComposition(input: {
     archiveKey: archive.archiveKey,
     archiveDate: archive.archiveDate,
     archiveManifestSha256: archive.manifestSha256!,
-    licenseProvider: 'jimeng',
-    licenseAuthorized: true,
+    licenseProvider: input.authorization.licenseAuthorized ? 'jimeng' : 'source_material',
+    licenseAuthorized: input.authorization.licenseAuthorized,
     watermarkErase: false,
     createdByUserId: input.context.userId,
     now: input.now,
@@ -204,7 +205,7 @@ export async function publishComposition(input: PublishCompositionInput): Promis
       deps: input.deps,
       context: input.context,
       task: input.task,
-      expectedVersion: input.expectedVersion,
+      authorization: input.authorization,
       compositionId: input.compositionId,
       versionNumber: input.versionNumber,
       media: input.media,

@@ -91,6 +91,14 @@ async function assertViewerReadOnly(
     watermarkErase: false,
   })
   assertJmError(denied, base.group, 403, 'ROLE_FORBIDDEN')
+  const preserved = await viewerRequest(base, viewer, 'POST', statePath, {
+    expectedVersion: version,
+    licenseAuthorized: false,
+    watermarkMode: 'preserve',
+    materialAuthorized: true,
+    watermarkErase: false,
+  })
+  assertJmError(preserved, base.group, 403, 'ROLE_FORBIDDEN')
   assert.equal(platformUploadCreates(platform), uploadsBefore)
   const grant = await viewerRequest(base, viewer, 'POST', `${statePath}/${compositionId}/read-grants`, {
     purpose: 'preview',

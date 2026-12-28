@@ -6,6 +6,7 @@ import {
   runComposeAction,
   runDownloadAction,
   runPreviewAction,
+  type Authorization,
   type FinalCompositionNotice,
   type FinalCompositionPreview,
   type FinalCompositionRuntime,
@@ -20,8 +21,8 @@ export type FinalCompositionState = {
   reload: () => void
   notice: FinalCompositionNotice | null
   action: string | null
-  licenseConfirmed: boolean
-  setLicenseConfirmed: (value: boolean) => void
+  authorization: Authorization
+  setAuthorization: (value: Authorization) => void
   preview: FinalCompositionPreview | null
   compose: () => void
   previewComposition: (compositionId: string) => void
@@ -91,35 +92,35 @@ function useFinalCompositionData(
 type LocalState = {
   notice: FinalCompositionNotice | null
   action: string | null
-  licenseConfirmed: boolean
+  authorization: Authorization
   preview: FinalCompositionPreview | null
   setNotice: Dispatch<SetStateAction<FinalCompositionNotice | null>>
   setAction: Dispatch<SetStateAction<string | null>>
-  setLicenseConfirmed: Dispatch<SetStateAction<boolean>>
+  setAuthorization: Dispatch<SetStateAction<Authorization>>
   setPreview: Dispatch<SetStateAction<FinalCompositionPreview | null>>
 }
 
 function useFinalCompositionLocal(taskId: string, taskVersion: number): LocalState {
   const [notice, setNotice] = useState<FinalCompositionNotice | null>(null)
   const [action, setAction] = useState<string | null>(null)
-  const [licenseConfirmed, setLicenseConfirmed] = useState(false)
+  const [authorization, setAuthorization] = useState<Authorization>(null)
   const [preview, setPreview] = useState<FinalCompositionPreview | null>(null)
   useEffect(() => {
     setNotice(null)
-    setLicenseConfirmed(false)
+    setAuthorization(null)
     setPreview(null)
   }, [taskId])
   useEffect(() => {
-    setLicenseConfirmed(false)
+    setAuthorization(null)
   }, [taskId, taskVersion])
   return {
     notice,
     action,
-    licenseConfirmed,
+    authorization,
     preview,
     setNotice,
     setAction,
-    setLicenseConfirmed,
+    setAuthorization,
     setPreview,
   }
 }
@@ -143,7 +144,8 @@ export function useFinalComposition(options: HookOptions): FinalCompositionState
     setAction: local.setAction,
     setNotice: local.setNotice,
     setPreview: local.setPreview,
-    setLicenseConfirmed: local.setLicenseConfirmed,
+    authorization: local.authorization,
+    setAuthorization: local.setAuthorization,
   }
   return {
     data: dataState.data,
@@ -152,8 +154,8 @@ export function useFinalComposition(options: HookOptions): FinalCompositionState
     reload: dataState.reload,
     notice: local.notice,
     action: local.action,
-    licenseConfirmed: local.licenseConfirmed,
-    setLicenseConfirmed: local.setLicenseConfirmed,
+    authorization: local.authorization,
+    setAuthorization: local.setAuthorization,
     preview: local.preview,
     compose: () => {
       void runComposeAction(runtime)

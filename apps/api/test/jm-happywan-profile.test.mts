@@ -348,3 +348,57 @@ test('终态回执暂缺用量号，原调用补号后并发刷新只结算一�
   }
   await assertSettledOnce(base, invocation.usageId)
 })
+
+test('JM-WATERMARK 同项目新任务显式选 Seedance，旧 HappyWan 单按原渠道刷新，故障不跨档重发', async () => {
+  const { GENERATION_MODEL_ID, GENERATION_PROFILE } = await import('./support/jm-010-generation-fixtures.mts')
+  const { createTask, taskOf, applyLibrary } = await import('./support/jm-http-flow.mts')
+  const { createReadyLibrary } = await import('./support/jm-http-fixtures.mts')
+  const { seedJmPricingRules } = await import('./support/jm-009-http-fixtures.mts')
+  const base = await narrationBase(env, 'jm-channel-switch', { profileKey: GENERATION_ASYNC_PROFILE })
+  seedHappyWanProfile(base)
+  const old = attemptOfAttempt(await submitCurrent(base, 1, 'keep-old-channel'))
+  assert.equal(old.status, 'pending')
+  const { ctx, group, project, models } = base
+  await seedJmPricingRules(
+    { ctx, group, project, simulator: models },
+    { rate720: 100, rate480: 50, model: GENERATION_MODEL_ID },
+  )
+  const library = await createReadyLibrary(ctx, group, { name: '合成切换素材' })
+  async function newTask(name: string) {
+    const task = taskOf(
+      await createTask(ctx, group, project.id, {
+        name,
+        kind: 'narration',
+        script: NARRATION_SEGMENTS[0]!.text,
+        scene: '合成场景',
+        speed: 4,
+        budget: 5000,
+        segments: NARRATION_SEGMENTS.slice(0, 1),
+        modelProfileKey: GENERATION_PROFILE,
+        modelParameters: { prompt: '合成提示', durationSec: 5 },
+      }),
+      201,
+    )
+    const applied = taskOf(
+      await applyLibrary(ctx, group, project.id, task.id, { libraryId: library.id }),
+      200,
+    )
+    return { ...base, task: applied, modelId: GENERATION_MODEL_ID, profileKey: GENERATION_PROFILE }
+  }
+  const fresh = attemptOfAttempt(await submitCurrent(await newTask('新渠道'), 1, 'explicit-seedance'))
+  assert.equal(fresh.status, 'succeeded')
+  assert.equal(models.invocation(group.namespace, fresh.invocationId!)?.provider, 'seedance')
+  const resumed = attemptOfAttempt(await refreshGeneration(base, { attemptId: old.attemptId }))
+  assert.equal(resumed.status, 'succeeded')
+  assert.equal(resumed.invocationId, old.invocationId)
+  assert.equal(models.invocation(group.namespace, resumed.invocationId!)?.provider, 'happywan')
+  const failure = await newTask('新渠道失败')
+  models.failNextSubmit(502, 'MODEL_PROVIDER_UNAVAILABLE')
+  const uncertain = attemptOfAttempt(await submitCurrent(failure, 1, 'no-fallback'))
+  assert.equal(uncertain.status, 'uncertain')
+  await refreshGeneration(failure, { attemptId: uncertain.attemptId })
+  assert.deepEqual(
+    invocationSubmitBodies(base).map((b) => b.profileKey),
+    [GENERATION_ASYNC_PROFILE, GENERATION_PROFILE, GENERATION_PROFILE],
+  )
+})

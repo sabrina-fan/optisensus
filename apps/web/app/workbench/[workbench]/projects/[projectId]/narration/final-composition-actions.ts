@@ -19,6 +19,8 @@ export type FinalCompositionPreview = {
   url: string
 }
 
+export type Authorization = 'preserve' | 'official' | null
+
 export type FinalCompositionRuntime = {
   workspaceId: string
   projectId: string
@@ -33,7 +35,8 @@ export type FinalCompositionRuntime = {
   setAction: (value: string | null) => void
   setNotice: (notice: FinalCompositionNotice | null) => void
   setPreview: Dispatch<SetStateAction<FinalCompositionPreview | null>>
-  setLicenseConfirmed: (value: boolean) => void
+  authorization: Authorization
+  setAuthorization: (value: Authorization) => void
 }
 
 function composeBlocked(runtime: FinalCompositionRuntime): boolean {
@@ -54,7 +57,7 @@ function composeFailureNotice(error: unknown): FinalCompositionNotice {
 }
 
 export async function runComposeAction(runtime: FinalCompositionRuntime): Promise<void> {
-  if (composeBlocked(runtime)) return
+  if (composeBlocked(runtime) || !runtime.authorization) return
   const data = runtime.data
   if (!data || !data.ready) {
     runtime.setNotice({
@@ -68,11 +71,17 @@ export async function runComposeAction(runtime: FinalCompositionRuntime): Promis
   try {
     const result = await composeFinalVersion(runtime.workspaceId, runtime.projectId, runtime.taskId, {
       expectedVersion: runtime.taskVersion,
-      licenseAuthorized: true,
+      ...(runtime.authorization === 'preserve'
+        ? {
+            licenseAuthorized: false as const,
+            materialAuthorized: true as const,
+            watermarkMode: 'preserve' as const,
+          }
+        : { licenseAuthorized: true as const }),
       watermarkErase: false,
     })
     runtime.setData(result.state)
-    runtime.setLicenseConfirmed(false)
+    runtime.setAuthorization(null)
     runtime.setNotice({
       tone: 'ok',
       text: `已生成成片 v${result.composition.versionNumber}（${result.composition.output.durationSeconds.toFixed(1)} 秒），已写入项目资产并完成归档。`,

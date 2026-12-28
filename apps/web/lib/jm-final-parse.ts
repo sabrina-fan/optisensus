@@ -207,6 +207,23 @@ function parseLicense(value: unknown): JmFinalCompositionView['license'] | undef
   const officialWatermarkFree = booleanField(record, 'officialWatermarkFree')
   const watermarkErase = booleanField(record, 'watermarkErase')
   if (hasMissing([texts, officialWatermarkFree, watermarkErase])) return undefined
+  if (texts!.provider === 'source_material') {
+    if (
+      record.watermarkMode !== 'preserve' ||
+      record.materialAuthorized !== true ||
+      officialWatermarkFree ||
+      watermarkErase
+    )
+      return undefined
+    return {
+      ...texts!,
+      watermarkMode: 'preserve',
+      materialAuthorized: true,
+      officialWatermarkFree: false,
+      watermarkErase: false,
+    }
+  }
+  if (record.watermarkMode !== undefined || record.materialAuthorized !== undefined) return undefined
   return { ...texts!, officialWatermarkFree: officialWatermarkFree!, watermarkErase: watermarkErase! }
 }
 
@@ -298,6 +315,7 @@ function parsePolicyLicense(value: unknown): JmFinalCompositionPolicy['license']
   if (hasMissing([texts, required, eraseDefault, eraseEnabled])) return undefined
   return {
     ...texts!,
+    preserveOriginalAllowed: record.preserveOriginalAllowed === true,
     officialWatermarkFreeRequired: required!,
     watermarkEraseDefault: eraseDefault!,
     watermarkEraseEnabled: eraseEnabled!,

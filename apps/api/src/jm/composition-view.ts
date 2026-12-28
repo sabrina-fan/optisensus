@@ -69,6 +69,8 @@ export type CompositionView = {
   }
   license: {
     provider: string
+    materialAuthorized?: true
+    watermarkMode?: 'preserve'
     officialWatermarkFree: boolean
     watermarkErase: boolean
     confirmedAt: string
@@ -205,6 +207,9 @@ export function compositionView(
     },
     license: {
       provider: record.licenseProvider,
+      ...(record.licenseProvider === 'source_material'
+        ? { materialAuthorized: true as const, watermarkMode: 'preserve' as const }
+        : {}),
       officialWatermarkFree: record.licenseAuthorized,
       watermarkErase: record.watermarkErase,
       confirmedAt: record.createdAt,
