@@ -23,8 +23,6 @@ import {
   identityConfig,
   privatePem,
   publicKey,
-  resetEmail,
-  resetNext,
   sessionSecret,
   syntheticDatabaseName,
   type FlowContext,
@@ -38,6 +36,7 @@ import {
   verifyResetRejected,
   verifySignOutAndLogRedaction,
 } from './support/identity-http-reset-flow.mts'
+import { createActiveAccount, permissionChangedPassword } from './support/permissions-http-flow.mts'
 import { startPlatformStub, type PlatformStub } from './support/identity-platform-stub.mts'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -112,8 +111,8 @@ after(async () => {
   await platform?.close().catch(() => undefined)
 })
 
-test('公开入口、首次改密、审核重置、旧会话失效与服务身份探针', async () => {
-  const ctx: FlowContext = {
+function flowContext(): FlowContext {
+  return {
     client: createApiClient(base),
     authUrl,
     identityUrl,
@@ -124,6 +123,10 @@ test('公开入口、首次改密、审核重置、旧会话失效与服务身�
     sessionSecret,
     privatePem,
   }
+}
+
+test('公开入口、首次改密、审核重置、旧会话失效与服务身份探针', async () => {
+  const ctx = flowContext()
   await verifyPublicEntryClosed(ctx)
   await verifyAdminGate(ctx)
   await createFirstAccount(ctx)
@@ -190,12 +193,13 @@ async function startHttpsApi(): Promise<HttpsApi> {
 }
 
 test('HTTPS 公开地址下 Better Auth 会话 Cookie 使用 __Secure- 前缀并可通过公开入口验证', async () => {
+  const { email } = await createActiveAccount(flowContext(), 'https-cookie@example.test', '合成 HTTPS 账号')
   const httpsApi = await startHttpsApi()
   try {
     const client = createApiClient(httpsApi.base)
     const signedIn = await client.request('/api/auth/sign-in/email', {
       method: 'POST',
-      body: { email: resetEmail, password: resetNext },
+      body: { email, password: permissionChangedPassword },
     })
     assert.equal(signedIn.status, 200)
     const session = client.sessionFrom(signedIn, '__Secure-better-auth.session_token')
@@ -203,7 +207,7 @@ test('HTTPS 公开地址下 Better Auth 会话 Cookie 使用 __Secure- 前缀并
       .getSetCookie()
       .find((value) => value.startsWith('__Secure-better-auth.session_token='))
     assert.ok(rawCookie)
-    assert.match(rawCookie, /Secure/u)
+    assert.match(rawCookie, /;\s*Secure(?:;|$)/u)
     assert.match(rawCookie, /HttpOnly/u)
     assert.match(rawCookie, /SameSite=Lax/u)
     assert.ok(
@@ -211,7 +215,7 @@ test('HTTPS 公开地址下 Better Auth 会话 Cookie 使用 __Secure- 前缀并
     )
     const current = await client.request('/api/auth/get-session', { cookie: session.cookie })
     assert.equal(current.status, 200)
-    assert.equal((current.body as { user: { email: string } }).user.email, resetEmail)
+    assert.equal((current.body as { user: { email: string } }).user.email, email)
     const workbench = await client.request('/v1/workbench', { cookie: session.cookie })
     assert.equal(workbench.status, 200)
     const signedOut = await client.request('/api/auth/sign-out', {
@@ -226,7 +230,7 @@ test('HTTPS 公开地址下 Better Auth 会话 Cookie 使用 __Secure- 前缀并
           (value) =>
             value.startsWith('__Secure-better-auth.session_token=;') &&
             value.includes('Max-Age=0') &&
-            value.includes('Secure'),
+            /;\s*Secure(?:;|$)/u.test(value),
         ),
     )
   } finally {

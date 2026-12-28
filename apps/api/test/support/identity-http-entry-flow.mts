@@ -53,7 +53,13 @@ export async function verifyAdminGate(ctx: FlowContext): Promise<void> {
     headers: { authorization: `Bearer ${ctx.adminToken}` },
     body: { name: '静态令牌工作空间', ownerEmail },
   })
-  assert.equal(legacyWorkspace.status, 401)
+  assert.equal(legacyWorkspace.status, 404, '已删除的空间创建入口不得恢复')
+  const roleSpace = await ctx.client.request('/v1/admin/role-spaces', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${ctx.adminToken}` },
+    body: { name: '静态令牌工作空间' },
+  })
+  assert.equal(roleSpace.status, 401, '静态令牌不得创建工作空间')
   const wrongBootstrap = await ctx.client.request('/v1/admin/bootstrap', {
     method: 'POST',
     headers: { [BOOTSTRAP_TOKEN_HEADER]: 'wrong-bootstrap-token-2026-synthetic' },
