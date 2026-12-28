@@ -1,3 +1,4 @@
+import { createSessionAccount, inviteMember, createWorkspace } from './support/permissions-web-api.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { startModelWebServices, type ModelWebServices } from './support/sh-004-models-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -71,6 +72,141 @@ test('同一账号三台独立权限与旧会话降级', async ({ page }) => {
     await page.goto(s.webBase + '/workbench')
     await expect(tile('ic')).toBeVisible()
     await expect(tile('cy')).toHaveCount(0)
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+test('平台管理预览及成员授权', async ({ page }) => {
+  const s = await startModelWebServices()
+  try {
+    const outsider = await createSessionAccount(s.apiBase, 'other@example.test', '合成外部用户')
+    const invitation = await inviteMember(s.apiBase, s.ownerCookie, s.workspaceId, outsider.email, 'admin')
+    const blocked = await session(page, s, s.adminCookie)
+    await page.getByRole('link', { name: '平台权限管理' }).click({ timeout: 5000 })
+    await page.getByRole('link', { name: /SH-004 模型空间/ }).click()
+    await expect(page.getByRole('heading', { name: '迁移预览' })).toBeVisible()
+    await expect(page.getByText(/待作废邀请 1 个/)).toBeVisible()
+    await grantEntitlement(s.apiBase, s.ownerCookie, s.workspaceId, 'jm')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: '确认切换' }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('授权依据已变化')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: '确认切换' }).click()
+    const ic = page.getByTestId('opening-ic')
+    await expect(ic).toBeVisible()
+    const old = await permissionApiRequest(s.apiBase, '/v1/invitations/' + invitation + '/accept', {
+      cookie: outsider.cookie,
+      method: 'POST',
+    })
+    expect(old.status).toBe(404)
+    const target = ic.locator('[data-user="' + s.memberUserId + '"]')
+    await expect(target.getByRole('combobox')).toHaveValue('member')
+    await target.getByRole('combobox').selectOption('remove')
+    await target.getByRole('button').click()
+    await expect(target).toHaveCount(0)
+    await ic.getByLabel('授权邮箱').fill(s.memberEmail)
+    await ic.getByRole('combobox').first().selectOption('admin')
+    await ic.getByRole('button', { name: '授予权限' }).click()
+    await expect(target.getByRole('combobox')).toHaveValue('admin')
+    await narrow(page, 'platform')
+    page.once('dialog', (dialog) => dialog.accept())
+    await ic.getByRole('button', { name: '关闭工作台' }).click()
+    await ic.getByRole('button', { name: '开通工作台' }).click()
+    await expect(ic.getByRole('button', { name: '关闭工作台' })).toBeVisible()
+    await expect(ic.locator('[data-user]')).toHaveCount(0)
+    const check = await permissionApiRequest(
+      s.apiBase,
+      '/v1/workbench/workspaces/' + s.workspaceId + '/workbenches/ic/projects',
+      { cookie: s.memberCookie },
+    )
+    expect(check.status).toBe(403)
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+async function narrow(page: Page, label: string) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const theme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.screenshot({ path: test.info().outputPath(label + '-' + theme + '.png'), fullPage: true })
+  }
+}
+
+test('工作台管理员仅调本台已授权普通和只读成员', async ({ page }) => {
+  const s = await startModelWebServices()
+  try {
+    const other = await createSessionAccount(s.apiBase, 'else@example.test', '合成另空间')
+    const otherSpace = await createWorkspace(s.apiBase, other.email, '隔离空间')
+    await grantEntitlement(s.apiBase, other.cookie, otherSpace, 'ic')
+    const { set } = await migrate(s)
+    await set('ic', 'member')
+    const blocked = await session(page, s, s.ownerCookie)
+    await expect(page.getByText('隔离空间')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: '平台权限管理' })).toHaveCount(0)
+    await page
+      .locator('[data-testid="workbench-link"][data-workbench="ic"]')
+      .getByRole('link', { name: '成员管理' })
+      .click()
+    const target = page.locator('[data-user="' + s.memberUserId + '"]')
+    await expect(target.getByRole('combobox')).toHaveValue('member')
+    await expect(page.getByTestId('opening-cy')).toHaveCount(0)
+    await expect(page.getByLabel('授权邮箱')).toHaveCount(0)
+    await expect(target.locator('option[value=admin]')).toHaveCount(0)
+    await target.getByRole('combobox').selectOption('viewer')
+    await target.getByRole('button').click()
+    await expect(page.getByText('更改已保存。')).toBeVisible()
+    await page.reload()
+    await expect(target.getByRole('combobox')).toHaveValue('viewer')
+    await narrow(page, 'members')
+    await target.getByRole('combobox').selectOption('remove')
+    await target.getByRole('button').click()
+    await expect(target).toHaveCount(0)
+    await page.goto(s.webBase + '/workbench/ic?workspaceId=' + otherSpace)
+    await expect(page.getByTestId('workbench-detail')).toHaveCount(0)
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+test('平台管理员保护与开通新空间', async ({ page }) => {
+  const s = await startModelWebServices()
+  try {
+    const blocked = await session(page, s, s.adminCookie)
+    await page.getByRole('link', { name: '平台权限管理' }).click()
+    await page.getByText('账号与平台管理员').click()
+    const form = page.getByRole('form', { name: '撤销平台管理员' })
+    await form.getByLabel('账号邮箱').fill('platform-admin@example.test')
+    page.once('dialog', (dialog) => dialog.accept())
+    await form.getByRole('button').click()
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('必须保留至少一名有效平台管理员。')
+    for (const label of ['任命平台管理员', '撤销平台管理员']) {
+      const detail = page.locator('details').filter({ hasText: '账号与平台管理员' })
+      if (!(await detail.evaluate((el) => el.hasAttribute('open')))) await detail.locator('summary').click()
+      const account = page.getByRole('form', { name: label })
+      await account.getByLabel('账号邮箱').fill(s.memberEmail)
+      page.once('dialog', (dialog) => dialog.accept())
+      const applied = page.waitForResponse(
+        (reply) => reply.request().method() === 'POST' && reply.url().includes('/admin/roles'),
+      )
+      await account.getByRole('button').click()
+      await applied
+      await expect(page.getByText('更改已保存。')).toBeVisible()
+      await page.goto(s.webBase + '/admin/roles')
+    }
+    await page.getByLabel('空间名称').fill('新建独立空间')
+    await page.getByRole('button', { name: '新建空间' }).click()
+    await page.getByRole('link', { name: /新建独立空间/ }).click()
+    const jm = page.getByTestId('opening-jm')
+    await jm.getByRole('button', { name: '开通工作台' }).click()
+    await expect(jm.getByLabel('授权邮箱')).toBeVisible()
+    await expect(jm.locator('[data-user]')).toHaveCount(0)
     expect(blocked).toEqual([])
   } finally {
     await s.close()
