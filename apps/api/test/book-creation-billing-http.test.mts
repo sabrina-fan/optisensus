@@ -57,6 +57,7 @@ function usage(ctx: FlowContext, group: SyntheticGroup) {
         method: 'POST',
         cookie,
         body: {
+          entitlementId: openingIdFor(group.namespace),
           taskKind: 'speech',
           operation: 'speech.transcribe',
           model: speechModel,
@@ -69,6 +70,7 @@ function usage(ctx: FlowContext, group: SyntheticGroup) {
         method: 'POST',
         cookie,
         body: {
+          entitlementId: openingIdFor(group.namespace),
           taskKind: 'model_invocation',
           operation: 'book.free',
           model,

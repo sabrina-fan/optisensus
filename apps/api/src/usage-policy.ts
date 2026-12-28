@@ -23,7 +23,7 @@ const BUDGET_KEYS = [
   'createOnly',
   'entitlementId',
 ]
-const RULE_KEYS = ['taskKind', 'model', 'operation', 'terms']
+const RULE_KEYS = ['entitlementId', 'taskKind', 'model', 'operation', 'terms']
 const TERM_KEYS = [
   'unit',
   'estimateAmount',
@@ -31,7 +31,7 @@ const TERM_KEYS = [
   'multiplierNumerator',
   'multiplierDenominator',
 ]
-const REVERSAL_KEYS = ['reservationId', 'amount', 'amountCny', 'reason', 'idempotencyKey']
+const REVERSAL_KEYS = ['entitlementId', 'reservationId', 'amount', 'amountCny', 'reason', 'idempotencyKey']
 const SUMMARY_KEYS = ['userId', 'model', 'unit', 'taskId', 'projectId']
 
 export type BudgetAccountInput = {
@@ -45,6 +45,7 @@ export type BudgetAccountInput = {
 }
 
 export type PricingRuleInput = {
+  readonly entitlementId?: string
   readonly taskKind: string
   readonly model: string
   readonly operation: string
@@ -52,6 +53,7 @@ export type PricingRuleInput = {
 }
 
 export type ReversalInput = {
+  readonly entitlementId?: string
   readonly reservationId: string
   readonly amount: number
   readonly requireCny: boolean
@@ -162,6 +164,7 @@ export function parsePricingRuleBody(body: unknown): PricingRuleInput {
   const fields = exactFields(body, RULE_KEYS, ['taskKind', 'model', 'terms'])
   const operation = fields.operation === undefined ? 'media.frame' : identifierOf(fields.operation)
   return {
+    ...(fields.entitlementId === undefined ? {} : { entitlementId: identifierOf(fields.entitlementId) }),
     taskKind: taskKindOf(fields.taskKind),
     model: identifierOf(fields.model),
     operation,
@@ -172,6 +175,7 @@ export function parsePricingRuleBody(body: unknown): PricingRuleInput {
 export function parseReversalBody(body: unknown): ReversalInput {
   const fields = exactFields(body, REVERSAL_KEYS, ['reservationId', 'reason', 'idempotencyKey'])
   return {
+    ...(fields.entitlementId === undefined ? {} : { entitlementId: identifierOf(fields.entitlementId) }),
     reservationId: identifierOf(fields.reservationId),
     amount: amountOf(FEE_UNIT, fields.amount, fields.amountCny, 1),
     requireCny: fields.amountCny !== undefined,

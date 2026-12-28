@@ -34,6 +34,7 @@ async function budget(f: Live) {
   })
   assert.equal(put.status, 200, put.text)
   const rule = await usage('/pricing-rules', 'POST', {
+    entitlementId: openingIdFor(group.namespace),
     taskKind: 'hypit_media',
     operation: 'media.frame',
     model,

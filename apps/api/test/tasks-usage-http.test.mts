@@ -350,6 +350,7 @@ test('同一操作并发发布多个模型的价目，版本连续且不会争�
   const versions = await Promise.all(
     ['alpha', 'beta', 'alpha', 'gamma'].map(async (model) => {
       const response = await h.usage(sc, 'POST', '/pricing-rules', {
+        entitlementId: openingIdFor(sc.group.namespace),
         taskKind: 'node_frame',
         model,
         terms: [{ unit: FEE, estimateAmount: 300, multiplierNumerator: 1, multiplierDenominator: 1 }],
@@ -402,6 +403,7 @@ test('人民币预算与价目原文写入，冲突、越界及错单位拒绝�
   assert.deepEqual(summary.accounts, [saved])
   const price = (fields: Record<string, unknown>) =>
     h.usage(sc, 'POST', '/pricing-rules', {
+      entitlementId: openingIdFor(sc.group.namespace),
       model,
       taskKind: 'cny_frame',
       terms: [{ unit: FEE, multiplierNumerator: 1, multiplierDenominator: 1, ...fields }],

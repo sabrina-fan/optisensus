@@ -70,7 +70,7 @@ async function prepare(env: QaLoadEnvironment, bench: 'ic' | 'cy') {
   const price = await ctx.client.request(usage + '/pricing-rules', {
     cookie: group.account.cookie,
     method: 'POST',
-    body: { taskKind: bench === 'ic' ? 'remake_frame' : 'clip_frame', model, terms },
+    body: { entitlementId, taskKind: bench === 'ic' ? 'remake_frame' : 'clip_frame', model, terms },
   })
   assert.equal(price.status, 201, price.text)
   const uploaded = await uploadNewAsset(ctx, group, project, {

@@ -129,6 +129,7 @@ async function configure(env: ApiHttpTestEnvironment, seed: PauseSeed) {
   const rule = await usage('/pricing-rules', {
     method: 'POST',
     body: {
+      entitlementId: openingIdFor(group.namespace),
       taskKind: 'speech',
       operation: 'speech.analyze',
       model,

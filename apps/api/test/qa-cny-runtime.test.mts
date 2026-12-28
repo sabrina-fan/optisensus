@@ -31,7 +31,15 @@ async function configure(f: Fixture, client: Client) {
     limitAmountCny: projection(client, '100.000000'),
   })
   const terms = [{ unit, ...estimate, multiplierNumerator: 1, multiplierDenominator: 1 }]
-  const rule = bodyOf(await f.request('/usage/pricing-rules', 'POST', { model, taskKind, terms }), 201)
+  const rule = bodyOf(
+    await f.request('/usage/pricing-rules', 'POST', {
+      entitlementId: f.entitlementId,
+      model,
+      taskKind,
+      terms,
+    }),
+    201,
+  )
   assert.partialDeepStrictEqual(rule.rule, {
     terms: [{ unit, estimateAmount: 3_256_800, estimateAmountCny: projection(client, '3.256800') }],
   })

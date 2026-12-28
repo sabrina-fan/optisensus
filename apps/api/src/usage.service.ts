@@ -138,6 +138,7 @@ export class UsageService {
     return this.withScope(route, action, 'manage', async (authorized, store) => {
       const parsed = parsePricingRuleBody(body)
       const rule = await store.createPricingRule({
+        actorUserId: authorized.userId,
         workspaceId: authorized.workspaceId,
         ownerNamespace: authorized.ownerNamespace,
         workbench: authorized.workbench,
@@ -160,6 +161,7 @@ export class UsageService {
     return this.withScope(route, action, 'manage', async (authorized, store) => {
       const parsed = parseReversalBody(body)
       const result = await store.reverseReservation({
+        actorUserId: authorized.userId,
         workspaceId: authorized.workspaceId,
         ownerNamespace: authorized.ownerNamespace,
         workbench: authorized.workbench,

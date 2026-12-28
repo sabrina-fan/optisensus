@@ -130,6 +130,7 @@ async function ideaSelectionFixture(t: TestContext) {
     method: 'POST',
     cookie,
     body: {
+      entitlementId: openingIdFor(group.namespace),
       taskKind: 'model_invocation',
       operation: 'book.ideas',
       model,

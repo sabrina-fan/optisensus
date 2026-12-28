@@ -1,3 +1,4 @@
+import { checkPricingAccess, checkReversalAccess } from './support/usage-admin-race.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
@@ -195,6 +196,7 @@ async function reverseFeeAndReplay(
   setup: ReversalSetup,
 ): Promise<void> {
   const reversalBody = {
+    entitlementId: openingIdFor(sc.group.namespace),
     reservationId: setup.feeReservation.id,
     amount: 200,
     reason: 'synthetic_adjustment',
@@ -219,6 +221,7 @@ async function reverseFeeAndReplay(
   assert.equal(replay.replayed, true)
   assert.equal((replay.entry as LedgerView).id, entry.id)
   const byYuan = {
+    entitlementId: openingIdFor(sc.group.namespace),
     reservationId: reversalBody.reservationId,
     reason: reversalBody.reason,
     idempotencyKey: reversalBody.idempotencyKey,
@@ -250,6 +253,7 @@ async function assertReversalBounds(
   setup: ReversalSetup,
 ): Promise<void> {
   const over = await h.usage(sc, 'POST', '/reversals', {
+    entitlementId: openingIdFor(sc.group.namespace),
     reservationId: setup.durationReservation.id,
     amount: 1203,
     reason: 'synthetic_over',
@@ -260,6 +264,7 @@ async function assertReversalBounds(
 
   const full = bodyOf(
     await h.usage(sc, 'POST', '/reversals', {
+      entitlementId: openingIdFor(sc.group.namespace),
       reservationId: setup.durationReservation.id,
       amount: 1202,
       reason: 'synthetic_full',
@@ -269,6 +274,7 @@ async function assertReversalBounds(
   )
   assert.equal((full.reservation as ReservationView).reversedAmount, 1202)
   const exhausted = await h.usage(sc, 'POST', '/reversals', {
+    entitlementId: openingIdFor(sc.group.namespace),
     reservationId: setup.durationReservation.id,
     amount: 1,
     reason: 'synthetic_after_full',
@@ -298,6 +304,7 @@ async function assertReversalErrors(
   const releasedReservation = reservationOf(releasedSummary, FEE)
   assert.equal(releasedReservation.status, 'released')
   const notSettled = await h.usage(sc, 'POST', '/reversals', {
+    entitlementId: openingIdFor(sc.group.namespace),
     reservationId: releasedReservation.id,
     amount: 1,
     reason: 'synthetic_released',
@@ -307,6 +314,7 @@ async function assertReversalErrors(
   assert.equal((notSettled.body as { code: string }).code, 'RESERVATION_NOT_SETTLED')
 
   const missing = await h.usage(sc, 'POST', '/reversals', {
+    entitlementId: openingIdFor(sc.group.namespace),
     reservationId: 'brsv_missing_reservation',
     amount: 1,
     reason: 'synthetic_missing',
@@ -356,6 +364,7 @@ test('MP-CNY 无币种历史预算和价目保留原值，不自动转为人民�
   })
   const result = bodyOf(
     await h.usage(sc, 'POST', '/pricing-rules', {
+      entitlementId: openingIdFor(sc.group.namespace),
       model,
       taskKind: 'unknown_frame',
       terms: [{ unit: FEE, estimateAmount: 10, multiplierNumerator: 1, multiplierDenominator: 1 }],
@@ -396,4 +405,12 @@ test('SH-ROLES 并发开户只接受一个上限，重试保留原账户，显�
   assert.deepEqual((await read()).accounts, [accepted])
   bodyOf(await h.usage(sc, 'PUT', '/budgets', change('8.000000')), 200)
   assert.equal(accountOf(await read(), FEE).limitAmount, 8000000)
+})
+
+test('QA-SHARED 定价拒绝跨空间、等待期间降级及重开后旧页，失败不占用版本', () => checkPricingAccess(h))
+
+test('QA-SHARED 冲正拒绝跨空间、降级及关停重开期间排队的请求，账本不变', async () => {
+  const sc = await h.scenario('ic')
+  const { feeReservation } = await settleForReversal(h, usageClient(h), sc, 'qa-reversal')
+  await checkReversalAccess(h, sc, feeReservation.id)
 })

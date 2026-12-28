@@ -138,6 +138,7 @@ async function ready(env: Env, workbench: string) {
       'PUT',
     )
   await config(root + '/usage/pricing-rules', 201, {
+    entitlementId: e.id,
     taskKind: 'model_invocation',
     operation: purpose,
     model: ASYNC_MODEL,
@@ -240,6 +241,7 @@ async function speechRead(env: Env, cy: Bench) {
       'PUT',
     )
   await manage(cy.root + '/usage/pricing-rules', 201, {
+    entitlementId: cy.e.id,
     taskKind: 'speech',
     operation: 'speech.transcribe',
     model: SPEECH_MODEL,

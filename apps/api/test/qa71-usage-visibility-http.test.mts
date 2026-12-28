@@ -6,6 +6,7 @@ import {
   acceptInvitation,
   createActiveAccount,
   grantEntitlement,
+  openingIdFor,
   inviteMember,
   type PermissionContext,
 } from './support/permissions-http-flow.mts'
@@ -46,6 +47,7 @@ async function createPair(h: TaskHarness, sc: TaskScenario, author: TaskScenario
   const userId = author.group.account.userId
   await usage.putBudget(sc, { userId, model, unit: 'compute_ms', limitAmount: 9000 })
   const body = {
+    entitlementId: openingIdFor(sc.group.namespace),
     taskKind: 'clip_frame',
     model,
     terms: [{ unit: 'compute_ms', estimateAmount: 400, multiplierNumerator: 1, multiplierDenominator: 1 }],
@@ -64,6 +66,7 @@ test('SH-004 同台可读任务保留任务明细，账户及总额仅本人和�
   const author = await join(ctx, sc, 'member')
   const admin = await join(ctx, sc, 'admin')
   const id = await createPair(h, sc, author)
+  await grantEntitlement(ctx, sc.group.account.cookie, sc.group.workspaceId, 'cy')
   const viewer = await join(ctx, sc, 'viewer')
   const query = '?taskId=' + id
   const usage = usageClient(h)
@@ -77,7 +80,6 @@ test('SH-004 同台可读任务保留任务明细，账户及总额仅本人和�
   const outsider = await h.scenario('jm')
   const foreign = { ...sc, group: { ...sc.group, account: outsider.group.account } }
   assert.equal((await h.usage(foreign, 'GET', '/summary' + query)).status, 403)
-  await grantEntitlement(ctx, sc.group.account.cookie, sc.group.workspaceId, 'cy')
   const cy = { ...viewer, group: { ...viewer.group, workbench: 'cy' as const } }
   assert.deepEqual((await usage.summary(cy, query)).counts, {
     accounts: 0,
