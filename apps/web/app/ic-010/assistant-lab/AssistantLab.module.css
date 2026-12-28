@@ -339,11 +339,17 @@
   max-width: 100%;
 }
 
+.modelInfo {
+  overflow-wrap: anywhere;
+}
+
+.modelField,
 .grantField .field {
   max-width: 100%;
   white-space: nowrap;
 }
 
+.modelField .select,
 .grantField .select {
   min-width: 0;
 }

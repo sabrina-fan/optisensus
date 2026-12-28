@@ -30,7 +30,7 @@ function ProfileField(props: {
   onProfileChange: (value: string) => void
 }) {
   return (
-    <label className={styles.field} htmlFor="assistant-profile">
+    <label className={`${styles.field} ${styles.modelField}`} htmlFor="assistant-profile">
       模型配置
       <select
         id="assistant-profile"
@@ -173,8 +173,9 @@ function RunForm(props: {
         />
       </div>
       {selected ? (
-        <p className={styles.muted} data-testid="model-capability-meta">
-          网关动态模型：{selected.provider} / {selected.modelId} · 配置版本 {selected.configVersion}
+        <p className={`${styles.muted} ${styles.modelInfo}`} data-testid="model-capability-meta">
+          配置：{selected.profileKey} · 网关动态模型：{selected.provider} / {selected.modelId} · 配置版本{' '}
+          {selected.configVersion}
         </p>
       ) : (
         <p className={styles.hint} data-testid="model-empty">
