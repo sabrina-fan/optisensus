@@ -99,6 +99,7 @@ test('UI-001 主题跟随系统、切换持久化、刷新不闪与跨页面共�
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme-preference', 'system')
   await expect(page.getByRole('button', { name: '主题：跟随系统' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Optisensus 创作平台 首页/u })).toBeVisible()
 
   await page.getByTestId('theme-toggle').click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')

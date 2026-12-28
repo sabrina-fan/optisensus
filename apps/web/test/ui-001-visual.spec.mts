@@ -132,6 +132,8 @@ test('UI-001 视觉基线：登录、会话过期与首次改密', async ({ page
   await page.getByTestId('login-submit').click()
   await expect(page).toHaveURL(/\/change-password$/u)
   await expect(page.getByTestId('change-password-page')).toBeVisible()
+  // 跳转后路由播报区会晚于改密表单挂载，等它进入可访问树再取快照。
+  await expect(page.getByRole('alert')).toBeAttached()
   await captureUi001Baseline(page, testInfo, first)
   for (const combo of DUAL.slice(1)) {
     const current = scenario('change-password', '首次改密页', 'first-login', combo)

@@ -30,9 +30,21 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 function applyTheme(preference: ThemePreference, systemPrefersDark: boolean): void {
   const resolved = resolveTheme(preference, systemPrefersDark)
   const root = document.documentElement
+  const changed = root.dataset.theme !== resolved
   root.dataset.theme = resolved
   root.dataset.themePreference = preference
   root.style.colorScheme = resolved
+  // 切换主题时文字与底色须同时生效，避免深色文字短暂叠在深色背景上。
+  if (changed && typeof CSSTransition !== 'undefined') {
+    for (const transition of document.getAnimations()) {
+      if (
+        transition instanceof CSSTransition &&
+        ['background-color', 'color'].includes(transition.transitionProperty)
+      ) {
+        transition.finish()
+      }
+    }
+  }
 }
 
 function readStoredPreference(): ThemePreference {

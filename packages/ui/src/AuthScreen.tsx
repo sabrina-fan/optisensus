@@ -18,13 +18,16 @@ export function AuthScreen({ brand, eyebrow, title, lede, testId, children }: Au
         跳到主要内容
       </a>
       <header className="os-auth-topbar">
-        <a className="os-brand" href={brand.href} aria-label={`${brand.name} 首页`}>
+        <a
+          className="os-brand"
+          href={brand.href}
+          aria-label={['O', brand.name, brand.tagline, '首页'].filter(Boolean).join(' ')}
+        >
           <span className="os-brand-mark" aria-hidden="true">
             O
-          </span>
+          </span>{' '}
           <span className="os-brand-text">
-            <strong>{brand.name}</strong>
-            {brand.tagline ? <span>{brand.tagline}</span> : null}
+            <strong>{brand.name}</strong> {brand.tagline ? <span>{brand.tagline}</span> : null}
           </span>
         </a>
         <ThemeToggle />

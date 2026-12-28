@@ -14,10 +14,10 @@
         "width": 390,
         "height": 844
       },
-      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"设置新密码\":\n    - paragraph: IDENTITY · 首次改密\n    - heading \"设置新密码\" [level=1]\n    - text: 当前账号：\n    - strong: ui-visual-first-login@example.test\n    - text: 。首次登录必须修改初始密码后才能进入工作台。 当前密码\n    - textbox \"当前密码\" [required]\n    - text: 新密码\n    - textbox \"新密码\" [required]\n    - button \"更新密码\"\n- alert",
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"O Optisensus 创作平台 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"设置新密码\":\n    - paragraph: IDENTITY · 首次改密\n    - heading \"设置新密码\" [level=1]\n    - text: 当前账号：\n    - strong: ui-visual-first-login@example.test\n    - text: 。首次登录必须修改初始密码后才能进入工作台。 当前密码\n    - textbox \"当前密码\" [required]\n    - text: 新密码\n    - textbox \"新密码\" [required]\n    - button \"更新密码\"\n- alert",
       "focusOrder": [
         "a:跳到主要内容@16,12",
-        "a:Optisensus 首页@16,16",
+        "a:O Optisensus 创作平台 首页@16,16",
         "button#theme-toggle:主题：跟随系统@237,12",
         "input#change-current-password:当前密码@33,427",
         "input#change-new-password:新密码@33,516",
@@ -36,10 +36,10 @@
         "width": 1440,
         "height": 900
       },
-      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"设置新密码\":\n    - paragraph: IDENTITY · 首次改密\n    - heading \"设置新密码\" [level=1]\n    - text: 当前账号：\n    - strong: ui-visual-first-login@example.test\n    - text: 。首次登录必须修改初始密码后才能进入工作台。 当前密码\n    - textbox \"当前密码\" [required]\n    - text: 新密码\n    - textbox \"新密码\" [required]\n    - button \"更新密码\"\n- alert",
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"O Optisensus 创作平台 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"设置新密码\":\n    - paragraph: IDENTITY · 首次改密\n    - heading \"设置新密码\" [level=1]\n    - text: 当前账号：\n    - strong: ui-visual-first-login@example.test\n    - text: 。首次登录必须修改初始密码后才能进入工作台。 当前密码\n    - textbox \"当前密码\" [required]\n    - text: 新密码\n    - textbox \"新密码\" [required]\n    - button \"更新密码\"\n- alert",
       "focusOrder": [
         "a:跳到主要内容@16,12",
-        "a:Optisensus 首页@204,20",
+        "a:O Optisensus 创作平台 首页@204,20",
         "button#theme-toggle:主题：跟随系统@1095,16",
         "input#change-current-password:当前密码@475,458",
         "input#change-new-password:新密码@475,547",
@@ -280,10 +280,10 @@
         "width": 1440,
         "height": 900
       },
-      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"O Optisensus 创作平台 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
       "focusOrder": [
         "a:跳到主要内容@16,60",
-        "a:Optisensus 首页@22,9",
+        "a:O Optisensus 创作平台 首页@22,9",
         "button#theme-toggle:主题：跟随系统@1277,5",
         "input#login-email:邮箱@908,429",
         "input#login-password:密码@908,516",
@@ -303,10 +303,10 @@
         "width": 390,
         "height": 844
       },
-      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"O Optisensus 创作平台 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
       "focusOrder": [
         "a:跳到主要内容@16,60",
-        "a:Optisensus 首页@22,27",
+        "a:O Optisensus 创作平台 首页@22,27",
         "button#theme-toggle:主题：跟随系统@231,23",
         "input#login-email:邮箱@24,574",
         "input#login-password:密码@24,661",
@@ -326,10 +326,10 @@
         "width": 1440,
         "height": 900
       },
-      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"O Optisensus 创作平台 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
       "focusOrder": [
         "a:跳到主要内容@16,60",
-        "a:Optisensus 首页@22,9",
+        "a:O Optisensus 创作平台 首页@22,9",
         "button#theme-toggle:主题：跟随系统@1277,5",
         "input#login-email:邮箱@908,429",
         "input#login-password:密码@908,516",
@@ -349,10 +349,10 @@
         "width": 390,
         "height": 844
       },
-      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"O Optisensus 创作平台 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
       "focusOrder": [
         "a:跳到主要内容@16,60",
-        "a:Optisensus 首页@22,27",
+        "a:O Optisensus 创作平台 首页@22,27",
         "button#theme-toggle:主题：跟随系统@231,23",
         "input#login-email:邮箱@24,574",
         "input#login-password:密码@24,661",
@@ -372,10 +372,10 @@
         "width": 390,
         "height": 844
       },
-      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。\n    - paragraph: IDENTITY · 会话\n    - heading \"会话已过期\" [level=2]\n    - text: 请重新登录后再继续操作。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"O Optisensus 创作平台 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。\n    - paragraph: IDENTITY · 会话\n    - heading \"会话已过期\" [level=2]\n    - text: 请重新登录后再继续操作。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
       "focusOrder": [
         "a:跳到主要内容@16,60",
-        "a:Optisensus 首页@22,22",
+        "a:O Optisensus 创作平台 首页@22,22",
         "button#theme-toggle:主题：跟随系统@231,18",
         "input#login-email:邮箱@24,579",
         "input#login-password:密码@24,666",
@@ -395,10 +395,10 @@
         "width": 1440,
         "height": 900
       },
-      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。\n    - paragraph: IDENTITY · 会话\n    - heading \"会话已过期\" [level=2]\n    - text: 请重新登录后再继续操作。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"O Optisensus 创作平台 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: OPTISENSUS / 创作空间\n    - heading \"登录工作台\" [level=1]\n    - text: 请使用管理员分配的账号。首次登录后，请设置新密码。\n    - paragraph: IDENTITY · 会话\n    - heading \"会话已过期\" [level=2]\n    - text: 请重新登录后再继续操作。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- img \"沙丘暮色样片\":\n  - text: Between the dunes.\n  - paragraph: 01 / 沙丘之上 · OPTISENSUS\n- alert",
       "focusOrder": [
         "a:跳到主要内容@16,60",
-        "a:Optisensus 首页@22,9",
+        "a:O Optisensus 创作平台 首页@22,9",
         "button#theme-toggle:主题：跟随系统@1277,5",
         "input#login-email:邮箱@908,482",
         "input#login-password:密码@908,569",
