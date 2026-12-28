@@ -7,6 +7,7 @@ import {
   createWorkspace,
   grantEntitlement,
   inviteMember,
+  revokeEntitlement,
   type ActiveAccount,
 } from './permissions-http-flow.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
@@ -193,11 +194,7 @@ export async function verifyNamespaceRotationDenial(ctx: PermissionContext): Pro
     name: '轮换前画布',
     document: canvasFixtureDocument(),
   })
-  const revoked = await ctx.client.request(`/v1/workspaces/${fixture.workspaceId}/entitlements/ic`, {
-    method: 'DELETE',
-    cookie: fixture.account.cookie,
-  })
-  assert.equal(revoked.status, 200)
+  await revokeEntitlement(ctx, fixture.account.cookie, fixture.workspaceId, 'ic')
   const forbidden = [canvas.name, canvas.id, ic.namespace]
   const denied = await ctx.client.request(canvasesPath(ic), { cookie: fixture.account.cookie })
   assertCanvasFailure(denied, 403, 'WORKBENCH_FORBIDDEN', forbidden)

@@ -35,29 +35,46 @@ function client(h: ModelHarness, cookie: string) {
 }
 
 async function setup(h: ModelHarness) {
-  const admin = client(h, (await harnessAdminSession(h)).cookie)
+  const adminSession = await harnessAdminSession(h)
+  const admin = client(h, adminSession.cookie)
   const sc = await h.newScenario('ic')
   const { workspaceId, account } = sc.group
   const actor = client(h, account.cookie)
   const manager = await h.addMember(sc)
   const base = '/v1/workspaces/' + workspaceId
-  await actor(base + '/members/' + manager.userId, 200, { role: 'admin' }, 'PATCH')
-  for (const workbench of ['cy', 'jm']) await actor(base + '/entitlements', 201, { workbench })
   const roles = base + '/roles'
-  const { revision, openings } = (await admin(roles + '/preview')).body as {
-    revision: string
-    openings: Opening[]
+  const ownerNamespaces: Record<string, string> = { ic: sc.group.namespace }
+  for (const workbench of ['cy', 'jm'] as const) {
+    const opened = (await admin(roles + '/opening', 200, { workbench, entitlementId: null })).body as {
+      ownerNamespace: string
+    }
+    ownerNamespaces[workbench] = opened.ownerNamespace
   }
-  await admin(roles + '/activate', 200, { revision })
-  const assign = (e: Opening, role: string | null) =>
-    admin(roles + '/assign', 200, {
-      userId: account.userId,
+  const state = (await admin(roles)).body as {
+    workbenches: { workbench: string; entitlementId: string }[]
+  }
+  const openings: Opening[] = state.workbenches.map((entry) => ({
+    workbench: entry.workbench,
+    id: entry.entitlementId,
+    ownerNamespace: ownerNamespaces[entry.workbench]!,
+  }))
+  const assignAs = (cookie: string, e: Opening, userId: string, role: string | null) =>
+    client(h, cookie)(roles + '/assign', 200, {
+      userId,
       entitlementId: e.id,
       workbench: e.workbench,
       role,
     })
-  for (const e of openings)
-    await assign(e, e.workbench === 'ic' ? 'admin' : e.workbench === 'cy' ? 'member' : 'viewer')
+  for (const e of openings) {
+    await assignAs(
+      adminSession.cookie,
+      e,
+      account.userId,
+      e.workbench === 'ic' ? 'admin' : e.workbench === 'cy' ? 'member' : 'viewer',
+    )
+    await assignAs(adminSession.cookie, e, manager.userId, 'admin')
+  }
+  const assign = (e: Opening, role: string | null) => assignAs(adminSession.cookie, e, account.userId, role)
   const db = await connectGeneratedClient('business', h.adminUrl)
   return {
     admin,

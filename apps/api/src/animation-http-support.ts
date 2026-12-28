@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from './access-policy.js'
+import type { WorkbenchRole } from './access-policy.js'
 import type { AnimationScope } from './animation/types.js'
 
 export type AnimationRoute = {
@@ -14,7 +14,7 @@ export type AnimationHttpScope = {
   ownerNamespace: string
   projectId: string
   workbench: 'cy'
-  role: WorkspaceRole
+  role: WorkbenchRole
   canWrite: boolean
 }
 

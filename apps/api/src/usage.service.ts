@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessGuard } from './access-guard.js'
-import { canManageWorkspace, type AccessResult } from './access-policy.js'
+import { canManageWorkbench, type AccessResult } from './access-policy.js'
 import { TaskError } from './task-policy.js'
 import type { TaskStore } from './task-store.js'
 import { TaskDatabaseService } from './task-database.service.js'
@@ -52,7 +52,7 @@ export class UsageService {
   }
 
   private requireManager({ workspaceId, userId, role, workbench }: AuthorizedWorkbenchScope, action: string) {
-    this.guard.requireManager({ id: `scope:${workspaceId}:${userId}`, workspaceId, userId, role }, action, {
+    this.guard.requireManager({ userId, role }, action, {
       workspaceId,
       workbench,
       actorUserId: userId,
@@ -61,7 +61,7 @@ export class UsageService {
 
   private summaryFilters(authorized: AuthorizedWorkbenchScope, query: unknown) {
     const filters = parseUsageSummaryQuery(query)
-    if (canManageWorkspace(authorized.role)) return filters
+    if (canManageWorkbench(authorized.role)) return filters
     if (filters.userId && filters.userId !== authorized.userId)
       this.requireManager(authorized, 'read_usage_summary')
     // 成员可核对协作任务的账本。个人账户、项目和工作台汇总只能查本人。
@@ -192,7 +192,7 @@ export class UsageService {
         workbench: authorized.workbench,
       }
       const summary = await store.budgetSummary({ ...scope, ...filters })
-      const accounts = canManageWorkspace(authorized.role)
+      const accounts = canManageWorkbench(authorized.role)
         ? summary.accounts
         : summary.accounts.filter((account) => account.userId === authorized.userId)
       const summaryView = { ...summary, accounts }

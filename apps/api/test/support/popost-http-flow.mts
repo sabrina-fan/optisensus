@@ -18,7 +18,7 @@ import {
   type ProjectIdentity,
   type SyntheticGroup,
 } from './projects-http-flow.mts'
-import type { WorkspaceRole } from '../../src/access-policy.ts'
+import type { WorkbenchRole } from '../../src/access-policy.ts'
 import { makeSyntheticPng, makeWav, seedPlatformVersion, speechAudioFixture } from './popost-fixtures.mts'
 
 export type PopostTarget = {
@@ -224,7 +224,7 @@ export async function addPopostMember(
   ctx: PermissionContext,
   target: PopostTarget,
   label: string,
-  role: WorkspaceRole,
+  role: WorkbenchRole,
 ): Promise<string> {
   const email = `pp-${label}-${role}@example.test`
   const account = await createActiveAccount(ctx, email, `PP ${label} ${role}`)

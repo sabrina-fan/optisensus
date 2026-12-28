@@ -1,5 +1,5 @@
 import { useCompiledApi } from './adapter.mts'
-import type { WorkbenchKind, WorkspaceRole, AccessResult } from '../../apps/api/src/access-policy.ts'
+import type { WorkbenchKind, WorkbenchRole, AccessResult } from '../../apps/api/src/access-policy.ts'
 import type { AccessDatabaseService } from '../../apps/api/src/access-database.service.ts'
 import type { IdentityService } from '../../apps/api/src/identity.service.ts'
 
@@ -35,13 +35,20 @@ export function table(rows: Row[]) {
     },
   }
 }
-export function access(role: WorkspaceRole, rows: Row[] = [], extra: Row = {}) {
-  const membership = { role }
+export function access(role: WorkbenchRole, rows: Row[] = [], extra: Row = {}) {
+  const grants: Record<string, WorkbenchRole> = {
+    ent_ns7: role,
+    ent_ns2: role,
+    ent_ns9: role,
+  }
+  const membership = { id: 'mem_test', workspaceId: 'ws', userId: 'tester', role, grants }
   const store = {
     ...projectOperations({ project: table(rows) } as unknown as Parameters<typeof projectOperations>[0]),
     membershipFor: () => membership,
     workspaceById: (id: string) => ({ id }),
     entitlementFor: (workspaceId: string, workbench: Bench) => ({
+      id: 'ent_' + (workspaceId === 'ws' ? namespaces[workbench] : 'ns8'),
+      workspaceId,
       workbench,
       ownerNamespace: workspaceId === 'ws' ? namespaces[workbench] : 'ns8',
     }),

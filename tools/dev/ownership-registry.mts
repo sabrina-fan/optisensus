@@ -10,6 +10,7 @@ export type OwnershipRegistry = {
 export type AccessOptions = {
   sources?: Record<string, readonly string[]>
   boundaries?: AccessBoundaries
+  droppedTables?: ReadonlySet<string>
 }
 
 const identifier = /^[a-z_][a-z0-9_]{0,62}$/

@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from './access-policy.js'
+import type { WorkbenchRole } from './access-policy.js'
 import type { ReferenceScope } from './reference-proposals/types.js'
 
 export type ReferenceRoute = {
@@ -14,7 +14,7 @@ export type ReferenceHttpScope = {
   ownerNamespace: string
   projectId: string
   workbench: 'cy'
-  role: WorkspaceRole
+  role: WorkbenchRole
   canWrite: boolean
 }
 

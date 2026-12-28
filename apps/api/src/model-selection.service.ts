@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
-import { accessFail, canManageWorkspace, type AccessResult } from './access-policy.js'
+import { accessFail, canManageWorkbench, type AccessResult } from './access-policy.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { AccessGuard } from './access-guard.js'
 import { PlatformGatewayService } from './platform-gateway.service.js'
@@ -35,7 +35,7 @@ export class ModelSelectionService {
       route.cookieHeader,
       action,
     )
-    if (!canManageWorkspace(scope.role)) {
+    if (!canManageWorkbench(scope.role)) {
       const fields = {
         userId: scope.userId,
         workspaceId: scope.workspaceId,
@@ -60,7 +60,7 @@ export class ModelSelectionService {
     const store = await this.database.store()
     const { prompts, skills, options } = await store.icSystemPrompts.configuration(scope)
     const systemPrompts =
-      editSkills && canManageWorkspace(scope.role) && skills.length
+      editSkills && canManageWorkbench(scope.role) && skills.length
         ? { ...prompts, systemSkills: JSON.stringify(skills) }
         : prompts
     return {

@@ -28,11 +28,6 @@ function http(h: ModelHarness) {
 
 type Api = ReturnType<typeof http>
 type Opening = { workbench: string; entitlementId: string }
-type Plan = {
-  revision: string
-  rows: (Opening & { userId: string; before: string; role: string })[]
-  openings: { id: string; workbench: string }[]
-}
 type Context = {
   api: Api
   admin: PlatformAdminSession
@@ -50,42 +45,34 @@ async function migrate(
 ) {
   const { api, admin, workspaceId, roles, account } = c
   const base = '/v1/workspaces/' + workspaceId
-  await api(account.cookie, base + '/members/' + manager.userId, 200, { role: 'admin' }, 'PATCH')
-  const invitation = (await api(account.cookie, base + '/invitations', 201, {
-    email: outsider.email,
-    role: 'admin',
-  })) as { invitation: { id: string } }
-  const first = (await api(admin.cookie, roles + '/preview')) as Plan
-  await api(account.cookie, base + '/entitlements', 201, { workbench: 'cy' })
-  await api(admin.cookie, roles + '/activate', 409, { revision: first.revision })
-  await api(account.cookie, base + '/entitlements', 201, { workbench: 'jm' })
-  const plan = (await api(admin.cookie, roles + '/preview')) as Plan
-  assert.equal(plan.rows.length, 12)
-  for (const [user, before, role] of [
-    [account, 'owner', 'admin'],
-    [member, 'member', 'member'],
-    [viewer, 'viewer', 'viewer'],
-    [manager, 'admin', 'admin'],
-  ] as const) {
-    const rows = plan.rows.filter((r) => r.userId === user.userId)
-    assert.equal(rows.length, 3)
-    for (const row of rows) assert.partialDeepStrictEqual(row, { before, role })
+  for (const workbench of ['cy', 'jm'] as const)
+    await api(admin.cookie, roles + '/opening', 200, { workbench, entitlementId: null })
+  const state = (await api(admin.cookie, roles)) as {
+    workbenches: { workbench: string; entitlementId: string }[]
   }
-  const activate = () => api(admin.cookie, roles + '/activate', 200, { revision: plan.revision })
-  assert.partialDeepStrictEqual(await activate(), { changed: true, revokedInvitations: 1 })
-  assert.partialDeepStrictEqual(await activate(), { changed: false })
-  await api(
-    outsider.cookie,
-    '/v1/invitations/' + invitation.invitation.id + '/accept',
-    404,
-    undefined,
-    'POST',
-  )
-  await api(account.cookie, base + '/entitlements', 403, { workbench: 'jm' })
-  await api(account.cookie, base + '/members/' + member.userId, 403, { role: 'owner' }, 'PATCH')
-  await api(account.cookie, base + '/invitations', 403, { email: outsider.email, role: 'admin' })
-  await api(account.cookie, base + '/entitlements/ic', 403, undefined, 'DELETE')
-  return plan.openings.map((e) => ({ workbench: e.workbench, entitlementId: e.id }))
+  const openings = state.workbenches.map((entry) => ({
+    workbench: entry.workbench,
+    entitlementId: entry.entitlementId,
+  }))
+  assert.equal(openings.length, 3)
+  for (const [user, role] of [
+    [account, 'admin'],
+    [member, 'member'],
+    [viewer, 'viewer'],
+    [manager, 'admin'],
+  ] as const) {
+    for (const opening of openings) await set(c, opening, user.userId, role)
+  }
+  await api(admin.cookie, roles + '/assign', 400, {
+    ...openings[0],
+    userId: account.userId,
+    role: 'owner',
+  })
+  await api(account.cookie, base + '/members/' + member.userId, 404, { role: 'admin' }, 'PATCH')
+  await api(account.cookie, base + '/invitations', 404, { email: outsider.email, role: 'admin' })
+  await api(account.cookie, base + '/entitlements/ic', 404, undefined, 'DELETE')
+  await api(account.cookie, roles + '/opening', 403, { workbench: 'jm', entitlementId: null })
+  return openings
 }
 
 function set(
@@ -131,7 +118,6 @@ async function matrix(c: Context, es: Opening[], manager: ActiveAccount) {
     workspaces: [
       {
         id: workspaceId,
-        role: null,
         workbenches: [
           { workbench: 'cy', role: 'member', canConfigure: false, canWrite: true },
           { workbench: 'ic', role: 'admin', canConfigure: true, canWrite: true },
@@ -208,7 +194,7 @@ async function freshSpace(c: Context) {
   await api(account.cookie, roles + '/opening', 403, { workbench: 'jm', entitlementId: null })
   await set({ ...c, roles }, { workbench: 'ic', entitlementId }, account.userId, 'admin')
   await api(account.cookie, path, 201, { name: '新空间创作' })
-  await api(account.cookie, '/v1/workspaces/' + workspace.id + '/entitlements', 403, { workbench: 'jm' })
+  await api(account.cookie, '/v1/workspaces/' + workspace.id + '/entitlements', 404, { workbench: 'jm' })
   assert.partialDeepStrictEqual(await api(account.cookie, roles), {
     workbenches: [{ workbench: 'ic', members: [{ userId: account.userId, role: 'admin' }] }],
   })
@@ -235,18 +221,12 @@ function verifyMigrationAudit(h: ModelHarness, c: Context) {
   const events = h
     .output()
     .split('\n')
-    .filter((line) => line.startsWith('{') && line.includes('"roles.activate"'))
+    .filter((line) => line.startsWith('{') && line.includes('"roles.assign"'))
     .map((line) => JSON.parse(line) as Record<string, unknown>)
-    .filter((event) => event.workspaceId === c.workspaceId && event.userId)
-  assert.equal(events.length, 12)
+    .filter((event) => event.workspaceId === c.workspaceId && event.outcome === 'ok')
+  assert.ok(events.length >= 12)
   assert.ok(events.every((event) => !('name' in event) && !('email' in event)))
-  const owner = events.find((event) => event.userId === c.account.userId && event.workbench === 'ic')
-  assert.partialDeepStrictEqual(owner, {
-    actorId: c.admin.userId,
-    before: 'owner',
-    role: 'admin',
-    outcome: 'ok',
-  })
+  assert.ok(events.some((event) => event.role === 'admin' && event.targetUserId === c.account.userId))
 }
 
 function verifyAudit(h: ModelHarness, c: Context, member: ActiveAccount) {

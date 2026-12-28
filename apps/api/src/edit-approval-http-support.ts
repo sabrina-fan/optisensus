@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from './access-policy.js'
+import type { WorkbenchRole } from './access-policy.js'
 import type { EditApprovalScope } from './edit-approval/types.js'
 
 export type EditApprovalRoute = {
@@ -14,7 +14,7 @@ export type EditApprovalHttpScope = {
   ownerNamespace: string
   projectId: string
   workbench: 'cy'
-  role: WorkspaceRole
+  role: WorkbenchRole
   canWrite: boolean
 }
 

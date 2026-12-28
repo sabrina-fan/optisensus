@@ -84,7 +84,6 @@ export type SyntheticBatch = {
   business: {
     workspace: Row
     membership: Row
-    invitation: Row
     entitlements: Row[]
     projects: Row[]
     assets: Row[]
@@ -329,7 +328,6 @@ function workspaceBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     ...authBatchRows(batch.auth),
     'business.workspaces': [batch.business.workspace],
     'business.memberships': [batch.business.membership],
-    'business.invitations': [batch.business.invitation],
     'business.workbench_entitlements': batch.business.entitlements,
     'business.projects': batch.business.projects,
     'business.assets': batch.business.assets,

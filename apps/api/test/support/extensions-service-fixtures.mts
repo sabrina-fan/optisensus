@@ -7,7 +7,7 @@ import {
   string,
   type ExtensionDefinition,
 } from '@optisensus/extensions'
-import { accessFail, type WorkbenchKind, type WorkspaceRole } from '../../src/access-policy.ts'
+import { accessFail, type WorkbenchKind, type WorkbenchRole } from '../../src/access-policy.ts'
 import {
   ExtensionOperations,
   type ExtensionDatabasePort,
@@ -21,7 +21,7 @@ export type ExtensionScopeSeed = {
   workspaceId: string
   workbench: WorkbenchKind
   ownerNamespace: string
-  role: WorkspaceRole
+  role: WorkbenchRole
 }
 
 export type ExtensionServiceFixture = {
@@ -37,7 +37,12 @@ const silentGuard: ExtensionGuardPort = {
 
 function membershipView(scope: ExtensionScopeSeed | undefined, workspaceId: string, userId: string) {
   if (!scope) return null
-  return { id: `mem_${workspaceId}_${userId}`, workspaceId, userId, role: scope.role }
+  return {
+    id: `mem_${workspaceId}_${userId}`,
+    workspaceId,
+    userId,
+    grants: { [`ent_${scope.ownerNamespace}`]: scope.role },
+  }
 }
 
 function workspaceView(workspaceId: string, scopes: readonly ExtensionScopeSeed[]) {

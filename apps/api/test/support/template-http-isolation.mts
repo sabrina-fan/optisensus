@@ -6,6 +6,7 @@ import {
   createWorkspace,
   grantEntitlement,
   inviteMember,
+  revokeEntitlement,
 } from './permissions-http-flow.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
 import {
@@ -239,11 +240,7 @@ export async function verifyTemplateAccessIsolation(ctx: PermissionContext): Pro
   }
   await verifyForeignWorkspaceDenial(ctx, owner, foreignGroup)
   await verifyViewerReadOnly(ctx, owner, template)
-  const revoked = await ctx.client.request(`/v1/workspaces/${owner.workspaceId}/entitlements/ic`, {
-    method: 'DELETE',
-    cookie: owner.account.cookie,
-  })
-  assert.equal(revoked.status, 200)
+  await revokeEntitlement(ctx, owner.account.cookie, owner.workspaceId, 'ic')
   const denied = await ctx.client.request(templatesPath(owner.groups.ic), {
     cookie: owner.account.cookie,
   })

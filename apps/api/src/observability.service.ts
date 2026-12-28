@@ -170,20 +170,11 @@ export class ObservabilityService {
       action,
       false,
     )
-    this.guard.requireManager(
-      {
-        id: `scope:${authorized.workspaceId}:${authorized.userId}`,
-        workspaceId: authorized.workspaceId,
-        userId: authorized.userId,
-        role: authorized.role,
-      },
-      action,
-      {
-        workspaceId: authorized.workspaceId,
-        workbench: authorized.workbench,
-        actorUserId: authorized.userId,
-      },
-    )
+    this.guard.requireManager({ userId: authorized.userId, role: authorized.role }, action, {
+      workspaceId: authorized.workspaceId,
+      workbench: authorized.workbench,
+      actorUserId: authorized.userId,
+    })
     if (projectId === undefined) {
       return {
         authorized,

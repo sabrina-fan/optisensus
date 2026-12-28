@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import type { AccessResult, WorkspaceRole } from './access-policy.js'
+import type { AccessResult, WorkbenchRole } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
 import { ProjectHistoryDatabaseService } from './project-history-database.service.js'
@@ -24,7 +24,7 @@ export type ProjectHistoryHttpScope = {
   ownerNamespace: string
   projectId: string
   workbench: 'cy'
-  role: WorkspaceRole
+  role: WorkbenchRole
   canWrite: boolean
 }
 

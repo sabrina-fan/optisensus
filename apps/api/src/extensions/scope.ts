@@ -1,10 +1,10 @@
-import { forOpening } from '../access-records.ts'
+import { forOpening, type MembershipRecord } from '../access-records.ts'
 import type { ExtensionCaller } from '@optisensus/extensions'
 import {
   canWriteRole,
   isIdentifier,
   isWorkbenchKind,
-  type WorkspaceRole,
+  type WorkbenchRole,
   type WorkbenchKind,
 } from '../access-policy.ts'
 import { extensionPermissionsForRole } from './permissions.ts'
@@ -29,7 +29,7 @@ type ExtensionMembership = {
   readonly id: string
   readonly workspaceId: string
   readonly userId: string
-  readonly role: WorkspaceRole
+  readonly role: WorkbenchRole
 }
 
 type ExtensionWorkspace = {
@@ -45,7 +45,7 @@ type ExtensionEntitlement = {
 }
 
 export type ExtensionScopeStore = {
-  membershipFor(workspaceId: string, userId: string): Promise<ExtensionMembership | null>
+  membershipFor(workspaceId: string, userId: string): Promise<MembershipRecord | null>
   workspaceById(workspaceId: string): Promise<ExtensionWorkspace | null>
   entitlementFor(workspaceId: string, workbench: string): Promise<ExtensionEntitlement | null>
 }

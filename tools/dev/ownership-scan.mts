@@ -36,6 +36,37 @@ const sql =
 const sqlGate =
   /\b(select|insert\s+into|update\s+[\w".]+(?:\s+(?:as\s+)?\w+)?\s+set|delete\s+from|truncate|(?:create|alter|drop)\s+table)\b/i
 
+function findModelBodyEnd(source: string, start: number): number {
+  let depth = 1
+  let index = start
+  let inString = false
+  while (index < source.length && depth > 0) {
+    const char = source[index]!
+    if (inString) {
+      if (char === '\\') index += 1
+      else if (char === '"') inString = false
+    } else if (char === '"') inString = true
+    else if (char === '{') depth += 1
+    else if (char === '}') depth -= 1
+    index += 1
+  }
+  return depth === 0 ? index : -1
+}
+
+export function prismaModelBlocks(source: string): { name: string; body: string }[] {
+  const blocks: { name: string; body: string }[] = []
+  const pattern = /\bmodel\s+(\w+)\s*\{/gu
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(source)) !== null) {
+    const start = pattern.lastIndex
+    const end = findModelBodyEnd(source, start)
+    if (end < 0) break
+    blocks.push({ name: match[1]!, body: source.slice(start, end - 1) })
+    pattern.lastIndex = end
+  }
+  return blocks
+}
+
 export function sqlName(raw: string): string {
   return raw.startsWith('"') ? raw.slice(1, -1) : raw.toLowerCase()
 }
@@ -106,11 +137,10 @@ function allowedFor(file: string, rows: Table[], options: AccessOptions): Table[
 }
 
 function checkSchema(source: string, allowed: Table[], fail: (name: string) => Error): void {
-  for (const match of source.matchAll(/\bmodel\s+(\w+)\s*\{([^}]*)\}/gu)) {
-    const name = match[1]!
+  for (const { name, body } of prismaModelBlocks(source)) {
     const model = name.charAt(0).toLowerCase() + name.slice(1)
-    const table = /@@map\s*\(\s*"([^"]+)"\s*\)/u.exec(match[2]!)?.[1] ?? name
-    const schema = /@@schema\s*\(\s*"([^"]+)"\s*\)/u.exec(match[2]!)?.[1] ?? 'public'
+    const table = /@@map\s*\(\s*"([^"]+)"\s*\)/u.exec(body)?.[1] ?? name
+    const schema = /@@schema\s*\(\s*"([^"]+)"\s*\)/u.exec(body)?.[1] ?? 'public'
     if (!allowed.some((row) => row.model === model && qualified(row) === schema + '.' + table)) {
       throw fail(name)
     }
@@ -180,12 +210,19 @@ function checkPrisma(source: string, rows: Table[], allowed: Table[], fail: (nam
   }
 }
 
-function checkSql(source: string, allowed: Table[], file: string, fail: (name: string) => Error): void {
+function checkSql(
+  source: string,
+  allowed: Table[],
+  file: string,
+  fail: (name: string) => Error,
+  dropped?: ReadonlySet<string>,
+): void {
   if (!file.endsWith('.sql') && !sqlGate.test(source)) return
   const body = file.endsWith('.sql')
     ? stripSqlComments(source)
     : source.replace(/^\s*(?:import|export)\s+[^;\n]*?\s+from\s+['"][^'"\n]+['"];?/gmu, '')
   for (const name of sqlTableNames(body)) {
+    if (dropped?.has(name)) continue
     if (!allowed.some((row) => qualified(row) === name)) throw fail(name)
   }
 }
@@ -199,11 +236,28 @@ export function checkAccess(file: string, source: string, rows: Table[], options
       : rows
     : allowedFor(file, rows, options)
   const fail = (name: string) => new Error('数据所有权违规 ' + file + ' 无权访问或尚未登记 ' + name)
+  const dropped = central?.kind === 'migration' && file.endsWith('.sql') ? options.droppedTables : undefined
   if (file.endsWith('.prisma')) return checkSchema(source, allowed, fail)
   if (!file.endsWith('.sql')) blockAccess(file, source, rows)
-  else return checkSql(source, allowed, file, fail)
+  else return checkSql(source, allowed, file, fail, dropped)
   checkPrisma(source, rows, allowed, fail)
   checkSql(source, allowed, file, fail)
+}
+
+function droppedTablesFromMigrations(files: string[]): Set<string> {
+  const dropped = new Set<string>()
+  const pattern =
+    /\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?((?:"[^"]+"|[A-Za-z_]\w*)\s*\.\s*(?:"[^"]+"|[A-Za-z_]\w*))/giu
+  for (const file of files) {
+    if (!/infrastructure\/database\/prisma\/[^/]+\/migrations\/.+\.sql$/u.test(file)) continue
+    const source = stripSqlComments(readFileSync(file, 'utf8'))
+    for (const match of source.matchAll(pattern)) {
+      const raw = match[1]!
+      const parts = raw.split('.').map((part) => sqlName(part.trim()))
+      if (parts.length === 2) dropped.add(parts.join('.'))
+    }
+  }
+  return dropped
 }
 
 export function checkOwnership(files: string[]): void {
@@ -211,6 +265,7 @@ export function checkOwnership(files: string[]): void {
   const options: AccessOptions = {
     sources: registry.sources,
     ...(registry.boundaries ? { boundaries: registry.boundaries } : {}),
+    droppedTables: droppedTablesFromMigrations(files),
   }
   for (const file of files) {
     if (

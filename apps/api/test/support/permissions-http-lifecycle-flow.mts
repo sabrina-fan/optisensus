@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import { identityConfig } from './identity-http-fixtures.mts'
 import {
-  acceptInvitation,
   assertInvalidInput,
   assertRoleForbidden,
   assertWorkbenchForbidden,
@@ -13,14 +12,14 @@ import {
   probePath,
   projectNames,
   projectsPath,
+  revokeEntitlement,
+  updateMemberRole,
   type PermissionContext,
   type ProjectView,
   type WorkspaceEntry,
 } from './permissions-http-flow.mts'
+import { flowAdminRequest } from './platform-admin-http.mts'
 import { projectNamesByWorkbench, workspaceNames, type PermissionData } from './permissions-http-setup.mts'
-
-const workspaceForbiddenBody = { code: 'WORKSPACE_FORBIDDEN', message: '无权访问该工作空间' } as const
-const invitationUnavailableBody = { code: 'INVITATION_NOT_FOUND', message: '邀请不存在或已失效' } as const
 
 export function findWorkspace(workspaces: WorkspaceEntry[], workspaceId: string): WorkspaceEntry {
   const workspace = workspaces.find((item) => item.id === workspaceId)
@@ -32,16 +31,6 @@ export function workbenchEntry(workspace: WorkspaceEntry, workbench: string) {
   const entry = workspace.workbenches.find((item) => item.workbench === workbench)
   assert.ok(entry, `应能看到工作台 ${workbench}`)
   return entry
-}
-
-function assertWorkspaceForbidden(response: ApiResponse): void {
-  assert.equal(response.status, 403)
-  assert.deepEqual(response.body, workspaceForbiddenBody)
-}
-
-function assertInvitationUnavailable(response: ApiResponse): void {
-  assert.equal(response.status, 404)
-  assert.deepEqual(response.body, invitationUnavailableBody)
 }
 
 export function assertProbeIdentity(response: ApiResponse, ownerNamespace: string, actorId: string): void {
@@ -61,71 +50,22 @@ export function assertProbeIdentity(response: ApiResponse, ownerNamespace: strin
 export async function verifyInvitationRules(ctx: PermissionContext, data: PermissionData): Promise<string> {
   const { accounts, workspaces } = data
   const invitePath = `/v1/workspaces/${workspaces.ic}/invitations`
-  const unknown = await ctx.client.request(invitePath, {
+  const legacyCreate = await ctx.client.request(invitePath, {
     method: 'POST',
     cookie: accounts.ic.cookie,
-    body: { email: 'unknown-invitee@example.test', role: 'viewer' },
+    body: { email: accounts.invitee.email, role: 'viewer' },
   })
-  assert.equal(unknown.status, 404)
-  assert.equal((unknown.body as { code?: string }).code, 'ACCOUNT_NOT_FOUND')
-  const outsider = await ctx.client.request(invitePath, {
-    method: 'POST',
+  assert.equal(legacyCreate.status, 404)
+  const legacyList = await ctx.client.request('/v1/invitations', {
     cookie: accounts.invitee.cookie,
-    body: { email: accounts.cy.email, role: 'viewer' },
   })
-  assertWorkspaceForbidden(outsider)
-  const invitationId = await inviteMember(
-    ctx,
-    accounts.ic.cookie,
-    workspaces.ic,
-    accounts.invitee.email,
-    'viewer',
-  )
-  const duplicate = await ctx.client.request(invitePath, {
-    method: 'POST',
-    cookie: accounts.ic.cookie,
-    body: { email: accounts.invitee.email, role: 'member' },
-  })
-  assert.equal(duplicate.status, 409)
-  assert.equal((duplicate.body as { code?: string }).code, 'INVITATION_EXISTS')
-  const wrongAccount = await ctx.client.request(`/v1/invitations/${invitationId}/accept`, {
-    method: 'POST',
-    cookie: accounts.cy.cookie,
-  })
-  assertInvitationUnavailable(wrongAccount)
-  await assertPendingInvitationListed(ctx, data, invitationId)
-  await acceptInvitation(ctx, accounts.invitee.cookie, invitationId)
-  const accepted = await ctx.client.request(`/v1/invitations/${invitationId}/accept`, {
+  assert.equal(legacyList.status, 404)
+  const legacyAccept = await ctx.client.request('/v1/invitations/inv_removed/accept', {
     method: 'POST',
     cookie: accounts.invitee.cookie,
   })
-  assertInvitationUnavailable(accepted)
-  const listAfter = await ctx.client.request('/v1/invitations', {
-    cookie: accounts.invitee.cookie,
-  })
-  assert.equal(listAfter.status, 200)
-  assert.deepEqual((listAfter.body as { invitations: unknown[] }).invitations, [])
-  return invitationId
-}
-
-async function assertPendingInvitationListed(
-  ctx: PermissionContext,
-  data: PermissionData,
-  invitationId: string,
-): Promise<void> {
-  const pending = await ctx.client.request('/v1/invitations', {
-    cookie: data.accounts.invitee.cookie,
-  })
-  assert.equal(pending.status, 200)
-  assert.deepEqual((pending.body as { invitations: unknown[] }).invitations, [
-    {
-      id: invitationId,
-      workspaceId: data.workspaces.ic,
-      workspaceName: workspaceNames.ic,
-      role: 'viewer',
-      status: 'pending',
-    },
-  ])
+  assert.equal(legacyAccept.status, 404)
+  return inviteMember(ctx, accounts.ic.cookie, workspaces.ic, accounts.invitee.email, 'viewer')
 }
 
 async function assertViewerRefresh(ctx: PermissionContext, data: PermissionData): Promise<WorkspaceEntry> {
@@ -133,7 +73,7 @@ async function assertViewerRefresh(ctx: PermissionContext, data: PermissionData)
   assert.equal(workspaces.length, 1)
   const workspace = findWorkspace(workspaces, data.workspaces.ic)
   assert.equal(workspace.name, workspaceNames.ic)
-  assert.equal(workspace.role, 'viewer')
+  assert.ok(workspace.workbenches.every((entry) => entry.role === 'viewer'))
   assert.deepEqual(
     workspace.workbenches.map((entry) => entry.workbench),
     ['ic'],
@@ -171,23 +111,65 @@ export async function verifyViewerReadOnly(ctx: PermissionContext, data: Permiss
     cookie: accounts.invitee.cookie,
     body: { email: accounts.cy.email, role: 'member' },
   })
-  assertRoleForbidden(invite)
+  assert.equal(invite.status, 404)
   const grant = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/entitlements`, {
     method: 'POST',
     cookie: accounts.invitee.cookie,
     body: { workbench: 'cy' },
   })
-  assertRoleForbidden(grant)
+  assert.equal(grant.status, 404)
   const role = await ctx.client.request(
     `/v1/workspaces/${workspaces.ic}/members/${accounts.invitee.userId}`,
     { method: 'PATCH', cookie: accounts.invitee.cookie, body: { role: 'owner' } },
   )
-  assertRoleForbidden(role)
+  assert.equal(role.status, 404)
   const remove = await ctx.client.request(
     `/v1/workspaces/${workspaces.ic}/members/${accounts.invitee.userId}`,
     { method: 'DELETE', cookie: accounts.invitee.cookie },
   )
-  assertRoleForbidden(remove)
+  assert.equal(remove.status, 404)
+  const opening = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles/opening`, {
+    method: 'POST',
+    cookie: accounts.invitee.cookie,
+    body: { workbench: 'cy', entitlementId: null },
+  })
+  assert.equal(opening.status, 403)
+}
+
+async function promoteInvitee(ctx: PermissionContext, data: PermissionData): Promise<void> {
+  const { accounts, workspaces } = data
+  const state = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles`, {
+    cookie: accounts.ic.cookie,
+  })
+  assert.equal(state.status, 200)
+  const opening = (
+    state.body as { workbenches: { workbench: string; entitlementId: string }[] }
+  ).workbenches.find((entry) => entry.workbench === 'ic')
+  assert.ok(opening)
+  const assignBody = {
+    workbench: 'ic',
+    entitlementId: opening.entitlementId,
+    userId: accounts.invitee.userId,
+    role: 'member',
+  }
+  const tampered = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles/assign`, {
+    method: 'POST',
+    cookie: accounts.ic.cookie,
+    body: { ...assignBody, actorId: accounts.cy.userId },
+  })
+  assertInvalidInput(tampered)
+  const promoted = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles/assign`, {
+    method: 'POST',
+    cookie: accounts.ic.cookie,
+    body: assignBody,
+  })
+  assert.equal(promoted.status, 200)
+  assert.partialDeepStrictEqual(promoted.body, {
+    workbench: 'ic',
+    targetUserId: accounts.invitee.userId,
+    before: 'viewer',
+    role: 'member',
+  })
 }
 
 export async function promoteMemberAndCreateProject(
@@ -195,27 +177,10 @@ export async function promoteMemberAndCreateProject(
   data: PermissionData,
 ): Promise<ProjectView> {
   const { accounts, workspaces } = data
-  const memberPath = `/v1/workspaces/${workspaces.ic}/members/${accounts.invitee.userId}`
-  const tampered = await ctx.client.request(memberPath, {
-    method: 'PATCH',
-    cookie: accounts.ic.cookie,
-    body: { role: 'member', actorId: accounts.cy.userId },
-  })
-  assertInvalidInput(tampered)
-  const promoted = await ctx.client.request(memberPath, {
-    method: 'PATCH',
-    cookie: accounts.ic.cookie,
-    body: { role: 'member' },
-  })
-  assert.equal(promoted.status, 200)
-  assert.deepEqual((promoted.body as { membership: unknown }).membership, {
-    workspaceId: workspaces.ic,
-    userId: accounts.invitee.userId,
-    role: 'member',
-  })
+  await promoteInvitee(ctx, data)
   const workspacesAfter = await listWorkbenches(ctx, accounts.invitee.cookie)
   const workspace = findWorkspace(workspacesAfter, workspaces.ic)
-  assert.equal(workspace.role, 'member')
+  assert.equal(workbenchEntry(workspace, 'ic').role, 'member')
   assert.equal(workbenchEntry(workspace, 'ic').canWrite, true)
   const created = await ctx.client.request(projectsPath(workspaces.ic, 'ic'), {
     method: 'POST',
@@ -237,7 +202,7 @@ export async function promoteMemberAndCreateProject(
     cookie: accounts.invitee.cookie,
     body: { workbench: 'cy' },
   })
-  assertRoleForbidden(memberManage)
+  assert.equal(memberManage.status, 404)
   return project
 }
 
@@ -255,6 +220,7 @@ export async function grantCyAndVerifyRefresh(
 ): Promise<EntitlementState> {
   const { accounts, workspaces } = data
   const cyNamespace = await grantEntitlement(ctx, accounts.ic.cookie, workspaces.ic, 'cy')
+  await updateMemberRole(ctx, accounts.ic.cookie, workspaces.ic, accounts.invitee.userId, 'member')
   const workspacesAfter = await listWorkbenches(ctx, accounts.invitee.cookie)
   const workspace = findWorkspace(workspacesAfter, workspaces.ic)
   assert.deepEqual(workspace.workbenches.map((entry) => entry.workbench).sort(), ['cy', 'ic'])
@@ -295,12 +261,19 @@ export async function revokeIcStopsImmediately(
 ): Promise<void> {
   const { accounts, workspaces } = data
   const probesBefore = ctx.probes.length
-  const revoked = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/entitlements/ic`, {
-    method: 'DELETE',
+  const roles = await flowAdminRequest(ctx, `/v1/workspaces/${workspaces.ic}/roles`)
+  assert.equal(roles.status, 200)
+  const icOpening = (
+    roles.body as { workbenches: { workbench: string; entitlementId: string }[] }
+  ).workbenches.find((entry) => entry.workbench === 'ic')
+  assert.ok(icOpening)
+  const adminDenied = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/roles/opening`, {
+    method: 'POST',
     cookie: accounts.ic.cookie,
+    body: { workbench: 'ic', entitlementId: icOpening.entitlementId },
   })
-  assert.equal(revoked.status, 200)
-  assert.deepEqual(revoked.body, { status: 'ok' })
+  assert.equal(adminDenied.status, 403)
+  await revokeEntitlement(ctx, accounts.ic.cookie, workspaces.ic, 'ic')
   const workspacesAfter = await listWorkbenches(ctx, accounts.invitee.cookie)
   const workspace = findWorkspace(workspacesAfter, workspaces.ic)
   assert.deepEqual(
@@ -322,10 +295,10 @@ export async function revokeIcStopsImmediately(
   })
   assertWorkbenchForbidden(probe)
   assert.equal(ctx.probes.length, probesBefore)
-  const revokeAgain = await ctx.client.request(`/v1/workspaces/${workspaces.ic}/entitlements/ic`, {
-    method: 'DELETE',
-    cookie: accounts.ic.cookie,
+  const stale = await flowAdminRequest(ctx, `/v1/workspaces/${workspaces.ic}/roles/opening`, {
+    method: 'POST',
+    body: { workbench: 'ic', entitlementId: icOpening.entitlementId },
   })
-  assert.equal(revokeAgain.status, 404)
-  assert.equal((revokeAgain.body as { code?: string }).code, 'ENTITLEMENT_NOT_FOUND')
+  assert.equal(stale.status, 409)
+  assert.equal((stale.body as { code?: string }).code, 'ROLE_STATE_CHANGED')
 }

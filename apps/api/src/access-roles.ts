@@ -1,12 +1,13 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import {
   accessFail,
   isWorkbenchKind,
   isIdentifier,
-  isWorkspaceRole,
+  isWorkbenchRole,
   type WorkbenchKind,
+  type WorkbenchRole,
 } from './access-policy.js'
-import { forOpening, type ScopedRole, type WorkspaceRecord } from './access-records.js'
+import { forOpening, type WorkspaceRecord } from './access-records.js'
 import type { WorkspaceTransaction as Tx } from './access-store.js'
 import type { IdentityService } from './identity.service.js'
 
@@ -37,60 +38,6 @@ async function accountNames(identity: IdentityService, members: readonly { userI
   return new Map(accounts.map((account) => [account.id, account.name]))
 }
 
-export async function preview(
-  tx: Tx,
-  workspace: WorkspaceRecord,
-  identity: IdentityService,
-  actorId: string,
-) {
-  const id = workspace.id
-  const members = (await tx.membershipsForWorkspace(id)).sort((a, b) => a.id.localeCompare(b.id))
-  const accounts = await accountNames(identity, members)
-  const openings = await tx.entitlementsForWorkspace(id)
-  const pendingIds = await tx.pendingIds(id)
-  const rows = members.flatMap((m) =>
-    openings.map((e) => ({
-      userId: m.userId,
-      name: accounts.get(m.userId) ?? null,
-      workbench: e.workbench,
-      entitlementId: e.id,
-      before: m.role,
-      role: accounts.has(m.userId) ? (m.role === 'owner' ? 'admin' : m.role) : null,
-    })),
-  )
-  const excluded = members.filter((m) => !accounts.has(m.userId)).map((m) => m.userId)
-  const revision = createHash('sha256')
-    .update(JSON.stringify({ actorId, workspace, members, openings, pendingIds, excluded }))
-    .digest('hex')
-  return { workspace, members, openings, rows, excluded, pendingIds, revision }
-}
-
-export async function activate(
-  tx: Tx,
-  workspace: WorkspaceRecord,
-  identity: IdentityService,
-  actorId: string,
-  body: unknown,
-) {
-  const { revision } = fields(body, ['revision'])
-  if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision)) invalid()
-  if (workspace.scopedRoles) return { changed: false }
-  const plan = await preview(tx, workspace, identity, actorId)
-  if (plan.revision !== revision) changed()
-  await tx.activateRoles(workspace.id)
-  const byUser = new Map<string, Record<string, ScopedRole>>()
-  for (const row of plan.rows) {
-    if (!row.role) continue
-    const grants = byUser.get(row.userId) ?? {}
-    grants[row.entitlementId] = row.role
-    byUser.set(row.userId, grants)
-  }
-  for (const member of plan.members) {
-    await tx.setGrants(workspace.id, member.userId, byUser.get(member.userId) ?? {})
-  }
-  return { changed: true, rows: plan.rows, revokedInvitations: plan.pendingIds.length }
-}
-
 export async function openings(
   tx: Tx,
   workspace: WorkspaceRecord,
@@ -98,7 +45,6 @@ export async function openings(
   platform: boolean,
   identity: IdentityService,
 ) {
-  if (!workspace.scopedRoles) changed()
   const es = await tx.entitlementsForWorkspace(workspace.id)
   const members = await tx.membershipsForWorkspace(workspace.id)
   const actor = members.find((m) => m.userId === actorId)
@@ -134,14 +80,19 @@ export async function toggle(tx: Tx, id: string, body: unknown) {
       ownerNamespace: 'ns_' + randomUUID().replaceAll('-', ''),
       workbench,
     })
-    return { workbench, before: null, entitlementId: e.id }
+    return { workbench, before: null, entitlementId: e.id, ownerNamespace: e.ownerNamespace }
   }
   if (!current || current.id !== entitlementId) changed()
   await tx.deleteEntitlement(id, workbench)
-  return { workbench, before: current.id, entitlementId: null }
+  return { workbench, before: current.id, entitlementId: null, ownerNamespace: current.ownerNamespace }
 }
 
-type Assignment = { workbench: WorkbenchKind; entitlementId: string; userId: string; role: ScopedRole | null }
+type Assignment = {
+  workbench: WorkbenchKind
+  entitlementId: string
+  userId: string
+  role: WorkbenchRole | null
+}
 
 export function assignment(body: unknown): Assignment {
   const { workbench, entitlementId, userId, role } = fields(body, [
@@ -154,16 +105,16 @@ export function assignment(body: unknown): Assignment {
     !isWorkbenchKind(workbench) ||
     !isIdentifier(userId) ||
     !isIdentifier(entitlementId) ||
-    !(role === null || (isWorkspaceRole(role) && role !== 'owner'))
+    !(role === null || isWorkbenchRole(role))
   )
     invalid()
   return { workbench, entitlementId, userId, role }
 }
 
 function authorizeChange(
-  actor: ScopedRole | 'owner' | undefined,
+  actor: WorkbenchRole | undefined,
   before: string | null,
-  role: ScopedRole | null,
+  role: WorkbenchRole | null,
 ) {
   if (actor !== 'admin' || !before || before === 'admin' || role === 'admin') forbidden()
 }
@@ -204,6 +155,5 @@ async function saveAssignment(
   if (role === null) delete grants[entitlementId]
   else grants[entitlementId] = role
   if (target) await tx.setGrants(id, userId, grants)
-  else if (role)
-    await tx.createMembership({ id: 'mem_' + randomUUID(), workspaceId: id, userId, role: 'viewer', grants })
+  else if (role) await tx.createMembership({ id: 'mem_' + randomUUID(), workspaceId: id, userId, grants })
 }

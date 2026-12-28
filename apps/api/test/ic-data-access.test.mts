@@ -9,6 +9,7 @@ import {
   assertRoleForbidden,
   assertWorkbenchForbidden,
   inviteMember,
+  revokeEntitlement,
 } from './support/permissions-http-flow.mts'
 import { buildZip } from './support/imports-zip-builder.mts'
 import { exportArchive, importArchive, requestArchiveImport } from './support/canvas-archive-http.mts'
@@ -156,11 +157,7 @@ async function checkCopies(path: string, viewer: SyntheticGroup) {
 }
 
 async function revoke(path: string, copy: string, viewer: SyntheticGroup) {
-  const revoked = await ctx.client.request('/v1/workspaces/' + owner.workspaceId + '/entitlements/ic', {
-    method: 'DELETE',
-    cookie: owner.account.cookie,
-  })
-  assert.equal(revoked.status, 200, revoked.text)
+  await revokeEntitlement(ctx, owner.account.cookie, owner.workspaceId, 'ic')
   for (const group of [owner, viewer]) {
     for (const suffix of ['', path, path + '/media/file-0', copy, copy + '/media/file-0']) {
       assertWorkbenchForbidden(await request(group, suffix), [project.title, image.sha256])

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { canManageWorkspace, type AccessResult } from './access-policy.js'
+import { canManageWorkbench, type AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { PromptDatabaseService } from './prompt-database.service.js'
 import {
@@ -30,7 +30,7 @@ type PromptHttpScope = AuthorizedWorkbenchScope & { workbench: 'ic' }
 
 function promptScopeOf(scope: PromptHttpScope): PromptScope {
   return {
-    canManage: canManageWorkspace(scope.role),
+    canManage: canManageWorkbench(scope.role),
     workspaceId: scope.workspaceId,
     workbench: scope.workbench,
     ownerNamespace: scope.ownerNamespace,

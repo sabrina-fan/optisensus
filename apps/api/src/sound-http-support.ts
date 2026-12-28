@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from './access-policy.js'
+import type { WorkbenchRole } from './access-policy.js'
 import type { EditorSnapshot } from './editor/types.js'
 import { SoundError } from './sound/errors.js'
 import type { SoundScope, SoundTimeline } from './sound/types.js'
@@ -17,7 +17,7 @@ export type SoundHttpScope = {
   ownerNamespace: string
   projectId: string
   workbench: 'cy'
-  role: WorkspaceRole
+  role: WorkbenchRole
   canWrite: boolean
 }
 
