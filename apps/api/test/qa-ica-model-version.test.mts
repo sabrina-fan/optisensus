@@ -7,6 +7,7 @@ import { usagePath, type SummaryView } from './support/budgeted-call-http-fixtur
 import { channel } from 'node:diagnostics_channel'
 import type { IncomingMessage } from 'node:http'
 import { after, test } from 'node:test'
+import { runHistoryLong } from './support/ic-010-history-long.mts'
 import assert from 'node:assert/strict'
 import {
   createAssistantCanvas,
@@ -17,7 +18,8 @@ import {
 import { startAssistantSuite, runBody } from './support/canvas-assistant-suite.mts'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 
-const { harness, next } = await startAssistantSuite()
+const suite = await startAssistantSuite()
+const { harness, next } = suite
 after(() => harness.close())
 const sim = harness.simulator
 const endpoint = '/v1/models/invocations'
@@ -391,3 +393,5 @@ for (const lost of [1, 2]) {
     await checkBill(lost)
   })
 }
+
+test('IC-010 长上下文跨两笔检查点，逐笔计量且重放无新调用', () => runHistoryLong(suite))

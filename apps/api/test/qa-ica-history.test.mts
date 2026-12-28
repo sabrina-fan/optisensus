@@ -2,6 +2,7 @@ import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { canvasBase, canvasDoc } from './support/canvas-assistant-http.mts'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import assert from 'node:assert/strict'
+import { runHistoryLimits } from './support/ic-010-history-limits.mts'
 import { after, test } from 'node:test'
 import {
   apiCall,
@@ -15,7 +16,8 @@ import {
 } from './support/canvas-assistant-http.mts'
 import { editBody, runBody, startAssistantSuite } from './support/canvas-assistant-suite.mts'
 
-const { harness, initial: sc } = await startAssistantSuite()
+const suite = await startAssistantSuite()
+const { harness, initial: sc } = suite
 after(() => harness.close())
 const history = (id: string, body: Record<string, unknown>) =>
   apiCall(harness, sc, assistantPath(sc.group, id, '/history'), { method: 'POST', body })
@@ -219,3 +221,5 @@ test('IC-010 从编辑切回只读，显式回放配对的原生工具历史且�
   assert.equal((next.messages[3] as { name?: string }).name, 'update_text_node')
   assert.deepEqual(await listChanges(harness, sc, id), proposals)
 })
+
+test('IC-010 纯手册超窗仍受 128 KiB 上限保护且无模型或提案', () => runHistoryLimits(suite))
