@@ -73,13 +73,13 @@ test('UI-003 单台空空间真实创建、刷新、返回、继续与撤权', a
   await expect(page).toHaveURL(url)
   await revokeEntitlement(apiBase, owner.cookie, space, 'jm')
   await page.goBack()
-  await expect(page.getByTestId('workbench-empty')).toBeVisible()
+  await expect(page.getByTestId('workspace-empty')).toBeVisible()
   await expect(page.getByText('海岸的声音')).toHaveCount(0)
   await page.goto(url)
   await expect(page.getByTestId('narration-denied')).toBeVisible()
 })
 
-test('UI-003 多台中文作品入口与按需连接诊断', async ({ page }) => {
+test('UI-003 多台中文作品入口、普通账号零诊断与平台管理员按需连接诊断', async ({ page }) => {
   let probes = 0
   page.on('request', (request) => {
     if (request.url().endsWith('/platform-probe')) probes++
@@ -89,29 +89,44 @@ test('UI-003 多台中文作品入口与按需连接诊断', async ({ page }) =>
   for (const name of ['无限画布', 'CY·Studio', '即梦工作台']) {
     await expect(page.getByTestId('workbench-page').getByText(name, { exact: true })).toBeVisible()
   }
+  await expect(page.getByTestId('probe-button')).toHaveCount(0)
+  await expect(page.getByTestId('probe-status')).toHaveCount(0)
+  await expect(page.getByTestId('workbench-entry')).toHaveCount(0)
+  await page.reload({ waitUntil: 'networkidle' })
   expect(probes).toBe(0)
-  await expect(page.getByTestId('workbench-entry')).toBeHidden()
-  await page.getByRole('button', { name: '连接诊断' }).click()
+
+  const admin = await ensurePlatformAdminSession(services.apiBase)
+  await page.context().clearCookies()
+  const [name, ...rest] = admin.cookie.split('=')
+  await page.context().addCookies([{ name: name!, value: rest.join('='), url: services.webBase }])
+  await page.goto(services.webBase + '/workbench', { waitUntil: 'networkidle' })
+  const probeButton = page.getByTestId('probe-button')
+  await expect(probeButton).toBeVisible()
+  expect(probes).toBe(0)
+  await probeButton.click()
   await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'error')
   await expect(page.getByTestId('workbench-entry')).toBeHidden()
   await expect(page.getByTestId('probe-service')).toHaveCount(0)
   await page.keyboard.press('Escape')
+  await expect(probeButton).toBeFocused()
+  expect(probes).toBe(1)
   await seedWorkspaceMembership(services.identityUrl, {
-    id: 'membership-diagnostic-owner',
+    id: 'membership-diagnostic-platform-admin',
     workspaceId: 'workspace-web',
-    userId: data.accounts.multi.userId,
+    userId: admin.userId,
     grants: {
       'entitlement-web-ic': 'admin',
       'entitlement-web-cy': 'admin',
       'entitlement-web-jm': 'admin',
     },
   })
-  await page.getByRole('button', { name: '连接诊断' }).click()
+  await probeButton.click()
   await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'ok')
+  await expect(page.getByTestId('probe-service')).toHaveText('platform-api')
   await expect(page.getByTestId('workbench-entry')).toBeVisible()
   expect(probes).toBe(2)
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('probe-button')).toBeFocused()
+  await expect(probeButton).toBeFocused()
   await expect(page.getByTestId('probe-service')).toBeHidden()
   await expect(page.getByTestId('probe-service')).toHaveCount(0)
 })
@@ -119,16 +134,12 @@ test('UI-003 多台中文作品入口与按需连接诊断', async ({ page }) =>
 test('UI-003 只读工作空间不显示创建或管理操作', async ({ page }) => {
   const { apiBase, webBase } = services
   const viewer = data.accounts.cy
-  const invitation = await inviteMember(
-    apiBase,
-    data.accounts.jm.cookie,
-    data.workspaces.jm,
-    viewer.email,
-    'viewer',
-  )
-  await acceptInvitation(apiBase, viewer.cookie, invitation)
+  await inviteMember(apiBase, data.accounts.jm.cookie, data.workspaces.jm, viewer.email, 'viewer')
   await loginBrowserAccount(page, webBase, viewer.email)
-  const space = page.locator('[data-testid="workspace-item"][data-role="viewer"]')
+  const space = page.locator(`[data-testid="workspace-item"][data-workspace-id="${data.workspaces.jm}"]`)
+  await expect(space).toHaveCount(1)
+  await expect(space.getByTestId('workspace-role')).toHaveText('逐台授权')
+  await expect(space.getByTestId('workbench-permission')).toHaveText('只读用户 · 只读')
   await expect(space.getByRole('link', { name: /查看作品/ })).toBeVisible()
   await expect(space.getByRole('button', { name: '新建项目' })).toHaveCount(0)
   await expect(space.getByTestId('workspace-admin-link')).toHaveCount(0)
@@ -287,6 +298,6 @@ test('UI-003 登录分流忽略外部和伪造目标，撤权后旧直达拒绝�
   await permissionScreenshot(page, 'landing-revoked.png')
   await submitBrowserLogin(page, webBase, user.email)
   await expect(page).toHaveURL(webBase + '/workbench')
-  await expect(page.getByTestId('workbench-empty')).toBeVisible()
+  await expect(page.getByTestId('workspace-empty')).toBeVisible()
   await expect(page.getByTestId('workbench-link')).toHaveCount(0)
 })

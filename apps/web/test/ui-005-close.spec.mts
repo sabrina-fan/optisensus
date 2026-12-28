@@ -52,7 +52,7 @@ async function expectNoDeferredEntry(page: Page) {
   await expect(page.getByText(new RegExp(forbidden, 'u'))).toHaveCount(0)
 }
 
-test('UI-005 暂缓入口在所有 CY 页面、项目工具和焦点序列中均不暴露', async ({ page }) => {
+test('UI-005 暂缓入口在所有 CY 页面、项目导航和焦点序列中均不暴露', async ({ page }) => {
   const services = await startEditorWebServices({
     sourceBytes: await generateProxyBytes({ durationSeconds: 2 }),
   })
@@ -87,9 +87,9 @@ test('UI-005 暂缓入口在所有 CY 页面、项目工具和焦点序列中均
       })
       await expect(page.locator('main')).toBeVisible()
       await expectNoDeferredEntry(page)
-      const toolsButton = page.getByRole('button', { name: /项目工具/u })
+      const toolsButton = page.getByRole('button', { name: /项目导航/u })
       if ((await toolsButton.count()) > 0) await toolsButton.click()
-      const menu = page.getByRole('navigation', { name: '项目工具' })
+      const menu = page.getByRole('navigation', { name: '项目导航' })
       await expect(menu).toBeVisible()
       await expect(menu.getByRole('link')).toHaveCount(10)
       for (const link of await menu.getByRole('link').all()) {

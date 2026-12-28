@@ -116,7 +116,7 @@ export async function checkCutRoom(page: Page) {
 export async function checkInterrupt(page: Page) {
   const cursor = page.getByRole('slider', { name: '工程播放头' })
   const frame = await cursor.inputValue()
-  const menu = page.getByRole('button', { name: /项目工具/u })
+  const menu = page.getByRole('button', { name: /项目导航/u })
   await menu.press('Enter')
   await page.keyboard.press('Tab')
   await expect(page.locator('#cy-tools a:focus')).toHaveCount(1)
