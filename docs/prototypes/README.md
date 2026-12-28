@@ -16,7 +16,11 @@ node --test docs/prototypes/optisensus.test.mts
 
 ## UI-002 高保真 HTML
 
-在仓库根目录启动 Claude Code，按阶段调用[项目设计技能](../../.claude/skills/optisensus-design/SKILL.md)。先执行 `/optisensus-design 画布首稿`，负责人确认后，同一命令依次使用参数 `CY`、`即梦`、`公共页面`、`全量复核`。设计指导见 [frontend-design](../../.claude/skills/frontend-design/SKILL.md)。
+确认稿为 `598d2f2a`，原版有效功能与操作习惯继续保留。未覆盖页面沿用确认稿的布局语言、配色、组件与动效。管理后台单独导航，创作页面隐藏无权的管理入口，暂时不可用的已授权功能保留原因和恢复方式。
+
+按 [QA-UX](../../.scratch/delivery/issues/QA-UX.md) 逐页核对功能归位。取消独立项目工具区，作品交付回到导出和历史，风格图鉴回到 CY 创作，提示词库与个人素材回到画布编辑器，离线草稿融入保存与恢复。核对每项旧操作仍可达。按 [SH-ROLES](../../.scratch/delivery/issues/SH-ROLES.md) 区分运行工作流与修改共享配置，分别验证四角色、未授权和未登录状态。
+
+早期原型制作流程见[项目设计技能](../../.claude/skills/optisensus-design/SKILL.md)和 [frontend-design](../../.claude/skills/frontend-design/SKILL.md)。
 
 首稿交付 `redesign/index.html`。用原生 HTML、CSS 变量、CSS、普通 JavaScript 和本地 Lucide SVG，复杂过渡用 Web Animations API。允许附带相对路径的本地资源。直接双击或从仓库根目录运行 `open docs/prototypes/redesign/index.html`，断网可操作，无需构建或启动服务。
 
