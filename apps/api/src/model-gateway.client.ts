@@ -1,3 +1,4 @@
+import { readModelCost, readModelQuote, type ModelCost, type ModelQuote } from './model-cost.js'
 import { modelStreamIdle } from './model-stream-idle.js'
 import { AccessError } from './access-policy.js'
 import type { ServiceJwtConfig } from './identity-config.js'
@@ -55,6 +56,7 @@ function invocationPayload(
       actorId: caller.actorId,
       traceId,
     },
+    ...(input.expectedPriceVersion !== undefined ? { expectedPriceVersion: input.expectedPriceVersion } : {}),
     ...(input.expectedModel ? { expectedModel: input.expectedModel } : {}),
     purpose: input.purpose,
     profileKey: input.profileKey,
@@ -259,6 +261,36 @@ export class ModelGatewayClient {
     const usage = result.status === 200 ? parseUnifiedUsage(result.payload) : undefined
     if (usage === undefined) responseInvalid()
     return usage
+  }
+
+  async quoteCost(
+    caller: ModelGatewayCaller,
+    input: ModelInvocationInput,
+    traceId: string,
+  ): Promise<ModelQuote> {
+    const context = this.transport.contextOf(caller)
+    const trace = platformTraceId(traceId)
+    const result = await this.transport.request('POST', '/v1/models/cost/quote', {
+      scope: 'model.execute',
+      caller,
+      traceId: trace,
+      body: invocationPayload(context, caller, input, trace),
+    })
+    if (result.status !== 200) return responseInvalid()
+    return readModelQuote(result.payload, trace, MP005_CONTRACT.version)
+  }
+
+  async getUsageCost(caller: ModelGatewayCaller, usageId: string, traceId: string): Promise<ModelCost> {
+    if (!usageId.trim() || usageId === '.' || usageId === '..') return responseInvalid()
+    const { config } = this.transport.contextOf(caller)
+    const result = await this.transport.request('GET', UNIFIED_USAGE_PATHS.usage(usageId) + '/cost', {
+      scope: 'model.read',
+      caller,
+      traceId,
+      headers: this.transport.identityHeaders(caller, config),
+    })
+    if (result.status !== 200) return responseInvalid()
+    return readModelCost(result.payload, usageId)
   }
 
   async getUsageDetail(

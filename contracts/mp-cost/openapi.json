@@ -1,0 +1,669 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MP-COST 模型计费与逐单核销",
+    "version": "0.8.0",
+    "description": "按固定价目版本和单项计量计算人民币金额，计算结果与供应商实扣分列。只有已确认的逐单账单能产生实扣。"
+  },
+  "security": [
+    {
+      "service": []
+    }
+  ],
+  "paths": {
+    "/v1/usage/{usageId}/cost": {
+      "get": {
+        "operationId": "getUsageCost",
+        "summary": "按原主体读取一笔用量的估算、计算与实扣金额",
+        "parameters": [
+          {
+            "name": "usageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "X-TENANT-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "X-NAMESPACE",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "X-ACTOR-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "X-TRACE-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageCost"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "输入、权限、价目、余额或账单校验失败。不可据此推断费用为零。"
+          }
+        }
+      }
+    },
+    "/v1/models/cost/prices": {
+      "post": {
+        "operationId": "modelCostPrices",
+        "summary": "平台管理员按模型、规格和输入发布价目版本",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Price"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "输入、权限、价目、余额或账单校验失败。不可据此推断费用为零。"
+          }
+        }
+      }
+    },
+    "/v1/models/cost/bills": {
+      "post": {
+        "operationId": "modelCostBills",
+        "summary": "平台管理员导入已核实的逐单供应商实扣",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Bill"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "输入、权限、价目、余额或账单校验失败。不可据此推断费用为零。"
+          }
+        }
+      }
+    },
+    "/v1/models/cost/quote": {
+      "post": {
+        "operationId": "modelCostQuote",
+        "summary": "按待提交输入核价，不预留或派单",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "输入、权限、价目、余额或账单校验失败。不可据此推断费用为零。"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "service": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Cny": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "properties": {
+          "currency": {
+            "const": "CNY"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,11})\\.[0-9]{6}$"
+          }
+        }
+      },
+      "CnyInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "properties": {
+          "currency": {
+            "const": "CNY"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$"
+          }
+        }
+      },
+      "Price": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profileKey",
+          "modelId",
+          "priceVersion",
+          "resolution",
+          "inputType",
+          "unit",
+          "unitPriceCny",
+          "perUnits",
+          "minimumUnits",
+          "estimateBasis",
+          "estimateUnits",
+          "limitCny",
+          "effectiveAt"
+        ],
+        "properties": {
+          "profileKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "modelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "priceVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "resolution": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "inputType": {
+            "type": "string",
+            "enum": [
+              "text",
+              "image",
+              "video",
+              "audio"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "total_tokens",
+              "input_tokens",
+              "output_tokens",
+              "audio_ms",
+              "characters",
+              "request"
+            ]
+          },
+          "unitPriceCny": {
+            "$ref": "#/components/schemas/CnyInput"
+          },
+          "perUnits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "minimumUnits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "estimateBasis": {
+            "type": "string",
+            "enum": [
+              "request",
+              "second"
+            ]
+          },
+          "estimateUnits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "limitCny": {
+            "$ref": "#/components/schemas/CnyInput"
+          },
+          "effectiveAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"
+          }
+        }
+      },
+      "Bill": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "credentialAlias",
+          "billId",
+          "providerRequestId",
+          "chargedCny"
+        ],
+        "properties": {
+          "credentialAlias": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "billId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "providerRequestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "chargedCny": {
+            "$ref": "#/components/schemas/CnyInput"
+          },
+          "usageId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          }
+        }
+      },
+      "Context": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "environment": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tenantId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "namespace": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actorId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "traceId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+          }
+        },
+        "required": [
+          "clientId",
+          "environment",
+          "tenantId",
+          "namespace",
+          "actorId",
+          "traceId"
+        ]
+      },
+      "QuoteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contractVersion",
+          "context",
+          "purpose",
+          "profileKey",
+          "idempotencyKey",
+          "parameters",
+          "input"
+        ],
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "context": {
+            "$ref": "#/components/schemas/Context"
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "profileKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "parameters": {
+            "type": "object"
+          },
+          "input": {
+            "type": "object"
+          },
+          "expectedModel": {
+            "type": "object",
+            "description": "自 0.7.0 起支持。新单受理前原子核对模型与配置版本。换版返回 409 MODEL_CONFIG_CHANGED，已受理的同键请求沿用原单。",
+            "additionalProperties": false,
+            "properties": {
+              "modelId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._:/@-]{1,128}$"
+              },
+              "configVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "modelId",
+              "configVersion"
+            ]
+          },
+          "expectedPriceVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          }
+        },
+        "description": "parameters 与 input 沿用 MP-005 0.8.0 对应模型的约束。核价成功后，提交同一输入时附加 expectedPriceVersion 锁定版本。"
+      },
+      "QuoteResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contractVersion",
+          "traceId",
+          "quote"
+        ],
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "quote": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "estimatedCny",
+              "priceVersion"
+            ],
+            "properties": {
+              "estimatedCny": {
+                "$ref": "#/components/schemas/Cny"
+              },
+              "priceVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^\\S(?:.*\\S)?$"
+              }
+            }
+          }
+        }
+      },
+      "PriceResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contractVersion",
+          "traceId",
+          "priceVersion"
+        ],
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "priceVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          }
+        }
+      },
+      "BillResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contractVersion",
+          "traceId",
+          "account"
+        ],
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "account": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reservedCny",
+              "chargedCny"
+            ],
+            "properties": {
+              "reservedCny": {
+                "$ref": "#/components/schemas/Cny"
+              },
+              "chargedCny": {
+                "$ref": "#/components/schemas/Cny"
+              }
+            }
+          }
+        }
+      },
+      "UsageCost": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "usageId",
+          "subjectKind",
+          "subjectId",
+          "state",
+          "estimatedCny",
+          "calculatedCny",
+          "chargedCny",
+          "priceVersion"
+        ],
+        "properties": {
+          "usageId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "subjectKind": {
+            "type": "string",
+            "enum": [
+              "model_invocation",
+              "media_execution"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "conflict"
+            ]
+          },
+          "estimatedCny": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cny"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calculatedCny": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cny"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chargedCny": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cny"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priceVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^\\S(?:.*\\S)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "if": {
+          "properties": {
+            "state": {
+              "const": "confirmed"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "chargedCny": {
+              "$ref": "#/components/schemas/Cny"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "chargedCny": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    }
+  }
+}

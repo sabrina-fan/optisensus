@@ -76,6 +76,7 @@ export function platformTraceId(candidate: string | undefined): string {
 }
 
 export type ModelInvocationInput = {
+  readonly expectedPriceVersion?: string
   readonly expectedModel?: { readonly modelId: string; readonly configVersion: number }
   readonly purpose: string
   readonly profileKey: string
@@ -83,6 +84,8 @@ export type ModelInvocationInput = {
   readonly parameters: Record<string, unknown>
   readonly input: Record<string, unknown>
 }
+
+export type PinnedModelInput = ModelInvocationInput & Required<Pick<ModelInvocationInput, 'expectedModel'>>
 
 export type ModelOcrSubmission = {
   readonly purpose: string
