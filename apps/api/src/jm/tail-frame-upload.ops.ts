@@ -16,6 +16,7 @@ import { normalizedContentType } from './policy.ts'
 import type { FirstSegmentCompleteInput, FirstSegmentUploadInput } from './prompt-policy.ts'
 import {
   appendTailFrameEvent,
+  assertTailSourceSize,
   emptyTailFrameState,
   tailFrameView,
   type JmTailFrameView,
@@ -91,11 +92,38 @@ export async function createFirstSegmentUpload(
   }
 }
 
-async function resolveUploadedVersion(
+async function resolveActiveVideo(
   deps: JmOperationDeps,
   context: JmProjectContext,
+  taskId: string,
+  input: Extract<FirstSegmentCompleteInput, { segmentVersionId: string }>,
+): Promise<PlatformVersion> {
+  const versions = await deps.store.segmentVersionsForTask(taskId, context.scope)
+  const first = versions.find((v) => v.segmentIndex === 0 && v.isActive)
+  if (!first || first.id !== input.segmentVersionId || first.sha256 !== input.sha256) {
+    throw new JmError('JM_TASK_CONFLICT', '首段版本已变化，请刷新后重新选择当前首段')
+  }
+  const stored = await deps.platform.getVersion(callerOf(context), first.platformVersionId)
+  if (
+    stored.status !== 'ready' ||
+    stored.versionId !== first.platformVersionId ||
+    stored.sha256 !== first.sha256 ||
+    stored.byteSize !== first.byteSize ||
+    normalizedContentType(stored.contentType) !== normalizedContentType(first.contentType) ||
+    !normalizedContentType(stored.contentType).startsWith('video/')
+  ) {
+    throw new JmError('JM_UPLOAD_DIGEST_MISMATCH', '首段原片已不可用或与当前版本不符，请刷新后重试')
+  }
+  return stored
+}
+
+async function resolveFirstVideo(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
   input: FirstSegmentCompleteInput,
 ): Promise<PlatformVersion> {
+  if ('segmentVersionId' in input) return resolveActiveVideo(deps, context, taskId, input)
   const caller = callerOf(context)
   const upload = await deps.platform.getUpload(caller, input.uploadId)
   if (!normalizedContentType(upload.contentType).startsWith('video/')) {
@@ -235,6 +263,39 @@ function nextBoundState(
   }
 }
 
+async function prepareSource(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  input: FirstSegmentCompleteInput,
+) {
+  const taskId = task.id
+  const version = await resolveFirstVideo(deps, context, taskId, input)
+  const size = await probeVideoSize(deps, context, version)
+  const active = 'segmentVersionId' in input
+  if (active) assertTailSourceSize(size)
+  // 并发绑定同一版本时，失败方只能释放自己的持有。
+  const existing = task.tailFrameState?.source
+  const needsHold = existing?.platformVersionId !== version.versionId
+  const sourceHolder = needsHold
+    ? active
+      ? 'jm-first:' + randomUUID()
+      : taskFirstSegmentHolderId(taskId)
+    : existing.holderId
+  const source: JmFirstSegmentSource = {
+    platformVersionId: version.versionId,
+    holderId: sourceHolder,
+    fileName: version.fileName,
+    contentType: normalizedContentType(version.contentType),
+    byteSize: version.byteSize,
+    sha256: version.sha256,
+    width: size.width,
+    height: size.height,
+    boundAt: deps.now().toISOString(),
+  }
+  return { source, needsHold }
+}
+
 export async function completeFirstSegmentUpload(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -251,25 +312,19 @@ export async function completeFirstSegmentUpload(
     throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
   }
   assertFirstSegmentEditable(task)
-  const version = await resolveUploadedVersion(deps, context, input)
-  const size = await probeVideoSize(deps, context, version)
+  const { source, needsHold } = await prepareSource(deps, context, task, input)
   const now = deps.now()
-  const sourceHolder = taskFirstSegmentHolderId(taskId)
-  const source: JmFirstSegmentSource = {
-    platformVersionId: version.versionId,
-    holderId: sourceHolder,
-    fileName: version.fileName,
-    contentType: normalizedContentType(version.contentType),
-    byteSize: version.byteSize,
-    sha256: version.sha256,
-    width: size.width,
-    height: size.height,
-    boundAt: now.toISOString(),
+  if (
+    'segmentVersionId' in input &&
+    task.tailFrameState &&
+    isSameSource(task.tailFrameState.source, source)
+  ) {
+    const media = await deps.store.taskMediaFor(taskId, context.scope)
+    return { task, media, tail_frame: tailFrameView(task.tailFrameState), cacheInvalidated: false }
   }
   const planned = nextBoundState(task.tailFrameState, source, now.toISOString())
-  const needsHold = task.tailFrameState?.source?.platformVersionId !== source.platformVersionId
   if (needsHold) {
-    await deps.platform.acquireHold(callerOf(context), source.platformVersionId, sourceHolder)
+    await deps.platform.acquireHold(callerOf(context), source.platformVersionId, source.holderId)
   }
   let updated: JmTaskRecord
   try {
@@ -283,7 +338,7 @@ export async function completeFirstSegmentUpload(
     })
   } catch (error) {
     if (needsHold)
-      await releaseQuietly(deps.platform, callerOf(context), source.platformVersionId, sourceHolder)
+      await releaseQuietly(deps.platform, callerOf(context), source.platformVersionId, source.holderId)
     throw error
   }
   await drainOutbox(deps, context)

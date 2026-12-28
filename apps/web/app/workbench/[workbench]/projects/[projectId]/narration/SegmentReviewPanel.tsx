@@ -179,6 +179,7 @@ function segmentCardPropsOf(
     preview,
     confirmOpen:
       review.confirmFor?.index === segment.index && review.confirmFor.versionId === segment.activeVersionId,
+    onBindTail: segment.index === 0 ? review.bindTail : null,
     onReview: () => review.review(segment.index),
     onUpload: (file) => review.uploadClip(segment.index, file),
     onOpenConfirm: () => review.openConfirm(segment.index),

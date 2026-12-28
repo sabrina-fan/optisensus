@@ -1,3 +1,4 @@
+import { tailBindingHint } from './jm-generation-remake-parse.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import { parseErrorEnvelope } from './narration-parse.ts'
 import { narrationTasksPath } from './narration-client.ts'
@@ -92,7 +93,7 @@ async function send(
     const parsed = parseErrorEnvelope(payload)
     throw new JmGenerationClientError(
       parsed?.code ?? 'JM_GENERATION_REQUEST_FAILED',
-      safeErrorMessage(payload, '生成编排请求失败，请稍后重试'),
+      tailBindingHint(parsed?.code, safeErrorMessage(payload, '生成编排请求失败，请稍后重试')),
       response.status,
     )
   }

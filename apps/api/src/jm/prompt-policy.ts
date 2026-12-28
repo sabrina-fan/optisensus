@@ -131,23 +131,18 @@ export function parseFirstSegmentUploadBody(body: unknown): JmParsed<FirstSegmen
 
 export type FirstSegmentCompleteInput = {
   expectedVersion: number
-  uploadId: string
   sha256: string
-}
+} & ({ uploadId: string } | { segmentVersionId: string })
 
 export function parseFirstSegmentCompleteBody(body: unknown): JmParsed<FirstSegmentCompleteInput> {
   const record = recordOf(body)
   if (!record) return failure()
-  const shape = checkAllowed(record, ['expectedVersion', 'uploadId', 'sha256'])
+  const active = Object.hasOwn(record, 'segmentVersionId')
+  const shape = checkAllowed(record, ['expectedVersion', active ? 'segmentVersionId' : 'uploadId', 'sha256'])
   if (!shape.ok) return failure(shape.tampered)
-  if (!validExpectedVersion(record.expectedVersion) || !isIdentifier(record.uploadId)) return failure()
-  if (!isSha256Hex(record.sha256)) return failure()
-  return {
-    ok: true,
-    value: {
-      expectedVersion: record.expectedVersion,
-      uploadId: record.uploadId,
-      sha256: record.sha256,
-    },
-  }
+  if (!validExpectedVersion(record.expectedVersion) || !isSha256Hex(record.sha256)) return failure()
+  const id = active ? record.segmentVersionId : record.uploadId
+  if (!isIdentifier(id)) return failure()
+  const source = active ? { segmentVersionId: id } : { uploadId: id }
+  return { ok: true, value: { expectedVersion: record.expectedVersion, sha256: record.sha256, ...source } }
 }

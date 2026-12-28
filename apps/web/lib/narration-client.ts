@@ -326,7 +326,7 @@ export function completeFirstSegmentUpload(
   workspaceId: string,
   projectId: string,
   taskId: string,
-  input: { expectedVersion: number; uploadId: string; sha256: string },
+  input: { expectedVersion: number; sha256: string } & ({ uploadId: string } | { segmentVersionId: string }),
 ): Promise<JmFirstSegmentCompleteResult> {
   return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/first-segment/complete`,
