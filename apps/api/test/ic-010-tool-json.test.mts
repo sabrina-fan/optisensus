@@ -318,3 +318,16 @@ test('拒绝非法模式、协议注入及结构化回执不一致', async () =>
   }
   assert.deepEqual(await listChanges(h, sc, id), [])
 })
+
+test('IC-010 原生回退信号不能充当成功回复或触发额外送单', async () => {
+  const { send, id } = await setup('native')
+  const start = await fixture({ text: '__CANVAS_AGENT_JSON_FALLBACK__' })
+  const result = await send({ messages: [{ role: 'user', content: '生成一张图片' }] })
+  assert.equal(result.status, 422, result.text)
+  assert.equal(
+    sim.requests.slice(start).filter((r) => r.method === 'POST' && r.path === '/v1/models/invocations')
+      .length,
+    1,
+  )
+  assert.deepEqual(await listChanges(h, sc, id), [])
+})
