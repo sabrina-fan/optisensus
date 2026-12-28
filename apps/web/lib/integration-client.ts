@@ -14,7 +14,7 @@ import type {
   VersionView,
 } from './integration-types.ts'
 
-type TaskInit = { method: 'GET' | 'POST'; body?: unknown }
+type TaskInit = { method: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal }
 
 const UNAVAILABLE = '业务服务暂不可用，请稍后重试'
 
@@ -76,6 +76,7 @@ async function requestWorkbench(
         : { Accept: 'application/json' },
       credentials: 'same-origin',
       cache: 'no-store',
+      ...(init.signal && { signal: init.signal }),
       ...(hasBody ? { body: JSON.stringify(init.body) } : {}),
     })
   } catch {
@@ -158,8 +159,13 @@ export async function reconcileTask(
 export async function loadUsageSummary(
   scope: IntegrationScope,
   taskId: string,
+  signal?: AbortSignal,
 ): Promise<CallResult<UsageSummary>> {
-  const result = await requestWorkbench(usageSummaryPath(scope, taskId))
+  const timeout = AbortSignal.timeout(5000)
+  const result = await requestWorkbench(usageSummaryPath(scope, taskId), {
+    method: 'GET',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  })
   if (result.kind !== 'data') return result
   const parsed = parseUsageSummary(result.data)
   return parsed ? { kind: 'data', data: parsed } : { kind: 'error', message: '用量账本响应异常' }

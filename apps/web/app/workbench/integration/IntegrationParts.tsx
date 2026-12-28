@@ -311,6 +311,7 @@ function TaskPanelLayout({
 }
 
 export function TaskPanel({
+  children,
   task,
   usage,
   busy,
@@ -319,6 +320,7 @@ export function TaskPanel({
   onCreate,
   onReconcile,
 }: {
+  children: React.ReactNode
   task: TaskSummary | undefined
   usage: UsageSummary | undefined
   busy: boolean
@@ -343,6 +345,7 @@ export function TaskPanel({
         onReconcile={onReconcile}
       />
       <TaskPanelLayout task={task} usage={usage} busy={busy} error={error} />
+      {children}
       <IntegrationUsage usage={usage} />
     </section>
   )

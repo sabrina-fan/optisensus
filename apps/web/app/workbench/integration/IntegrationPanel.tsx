@@ -1,5 +1,6 @@
 'use client'
 
+import { SettlementCheck } from './SettlementCheck.tsx'
 import { useRouter } from 'next/navigation.js'
 import { useEffect, useState } from 'react'
 import {
@@ -41,8 +42,10 @@ type TaskFlowContext = {
   router: Router
   setBusy: (value: boolean) => void
   setError: (value: string) => void
+  previousId: string | undefined
+  setUsageError: (value: string) => void
   setTask: (value: TaskSummary) => void
-  setUsage: (value: UsageSummary) => void
+  setUsage: (value: UsageSummary | undefined) => void
 }
 
 function pickWorkspace(workspaces: WorkspaceEntry[], id: string | undefined): WorkspaceEntry | undefined {
@@ -110,13 +113,15 @@ async function runTaskFlow(
       return
     }
     context.setTask(result.data)
+    if (context.previousId !== result.data.id) context.setUsage(undefined)
+    context.setUsageError('')
     const usage = await loadUsageSummary(context.scope, result.data.id)
     if (usage.kind === 'redirect') {
       context.router.replace(usage.to)
       return
     }
     if (usage.kind === 'error') {
-      context.setError(usage.message)
+      context.setUsageError(usage.message)
       return
     }
     context.setUsage(usage.data)
@@ -159,18 +164,22 @@ function useAssetState(selection: IntegrationSelection, router: Router): AssetVi
 function useTaskFlow(selection: IntegrationSelection, detail: AssetPanelData['detail'], router: Router) {
   const [task, setTask] = useState<TaskSummary | undefined>(undefined)
   const [usage, setUsage] = useState<UsageSummary | undefined>(undefined)
+  const [usageError, setUsageError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const selectionKey = `${selection.workspace.id}|${selection.workbench.workbench}|${selection.project.id}`
-  useEffect(() => {
-    setTask(undefined)
-    setUsage(undefined)
-    setError('')
-  }, [selectionKey])
   const run = (flow: (scope: IntegrationScope) => Promise<CallResult<TaskSummary>>) => {
     if (busy) return
     const scope = scopeOf(selection)
-    const context: TaskFlowContext = { scope, router, setBusy, setError, setTask, setUsage }
+    const context: TaskFlowContext = {
+      scope,
+      router,
+      setBusy,
+      setError,
+      setTask,
+      setUsage,
+      previousId: task?.id,
+      setUsageError,
+    }
     void runTaskFlow(context, () => flow(scope))
   }
   const onCreate = () => {
@@ -184,7 +193,7 @@ function useTaskFlow(selection: IntegrationSelection, detail: AssetPanelData['de
     if (!task) return
     run((scope) => reconcileTask(scope, task.id))
   }
-  return { task, usage, busy, error, onCreate, onReconcile }
+  return { task, usage, setUsage, usageError, setUsageError, busy, error, onCreate, onReconcile }
 }
 
 function IntegrationBody({ selection, user }: { selection: IntegrationSelection; user: IntegrationUser }) {
@@ -199,11 +208,24 @@ function IntegrationBody({ selection, user }: { selection: IntegrationSelection;
         task={flow.task}
         usage={flow.usage}
         busy={flow.busy}
-        error={flow.error}
+        error={flow.error || flow.usageError}
         canCreate={assetState.data?.detail !== undefined}
         onCreate={flow.onCreate}
         onReconcile={flow.onReconcile}
-      />
+      >
+        {!flow.busy &&
+          flow.task?.status === 'succeeded' &&
+          (!flow.usage || flow.usage.reservations.some((item) => item.status === 'reserved')) && (
+            <SettlementCheck
+              key={flow.task.id}
+              scope={scopeOf(selection)}
+              taskId={flow.task.id}
+              onUsage={flow.setUsage}
+              initialError={flow.usageError}
+              onError={flow.setUsageError}
+            />
+          )}
+      </TaskPanel>
     </>
   )
 }
@@ -244,7 +266,11 @@ export function IntegrationPanel({
           <span className="gallery-auth-badge">本地合成 · {selection ? '已就绪' : '待准备'}</span>
         </div>
         {selection ? (
-          <IntegrationBody selection={selection} user={user} />
+          <IntegrationBody
+            key={JSON.stringify([user.id, scopeOf(selection)])}
+            selection={selection}
+            user={user}
+          />
         ) : (
           <p className="integration-empty" data-testid="integration-empty">
             当前账号暂无可用工作空间、工作台或项目。
