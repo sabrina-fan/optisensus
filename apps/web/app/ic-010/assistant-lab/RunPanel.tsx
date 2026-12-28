@@ -323,7 +323,7 @@ function ToolModeField({ state }: { state: ReturnType<typeof useRunExecution> })
       </label>
       <span className={styles.muted} id={description} aria-live="polite">
         {state.toolMode === 'auto'
-          ? '先用原生工具。收到模型的回退信号后，改用结构化 JSON，最多额外调用一次。两次调用分别计量，可能增加费用。'
+          ? '首次使用原生工具。收到模型回退信号时改用结构化 JSON，最多额外调用一次。两次调用分别计量，可能增加费用。回退成功后，同一对话中若授权、工具范围和模型配置不变，后续可直接沿用结构化 JSON。每轮都会重新核验权限。'
           : '模型不支持原生工具时可选结构化 JSON，不支持格式约束时可选提示词 JSON。'}
         各方式独立保存对话。切换不会自动发送，再次运行可能扣费。
       </span>
