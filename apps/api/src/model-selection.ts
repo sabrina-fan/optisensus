@@ -18,11 +18,16 @@ export function parseSelectionPurpose(raw: unknown): string | undefined {
   return typeof raw === 'string' && MP005_PATTERNS.purpose.test(raw) ? raw : undefined
 }
 
+function allowedParameter(key: string, value: unknown): boolean {
+  if (key === 'max_tokens') return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+  return MP005_PATTERNS.parameterName.test(key) && !isSensitiveConfigKey(key)
+}
+
 function parseDefaultParameters(body: Record<string, unknown>): Record<string, unknown> | undefined {
   const rawParams = Object.hasOwn(body, 'defaultParameters') ? body.defaultParameters : {}
   if (!isRecord(rawParams)) return undefined
   for (const key of Object.keys(rawParams)) {
-    if (!MP005_PATTERNS.parameterName.test(key) || isSensitiveConfigKey(key)) return undefined
+    if (!allowedParameter(key, rawParams[key])) return undefined
   }
   return rawParams
 }
@@ -65,9 +70,10 @@ export function validateSelectionParameters(
 ): Record<string, unknown> | undefined {
   const clean: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(parameters)) {
-    if (isSensitiveConfigKey(key)) return undefined
+    if (!allowedParameter(key, value) || !Object.hasOwn(capability.parameters, key)) return undefined
     const field = capability.parameters[key]
     if (field === undefined || !matchesField(field, value)) return undefined
+    if (key === 'max_tokens' && field.type !== 'integer') return undefined
     clean[key] = value
   }
   return clean

@@ -71,6 +71,7 @@ before(async () => {
         capabilities: ['text.generate'],
         parameters: {
           prompt: { type: 'string', required: true, minLength: 1, maxLength: 200 },
+          max_tokens: { type: 'integer', min: 1, max: 32768, required: false },
           temperature: { type: 'number', required: false, min: 0, max: 2, default: 0.2 },
         },
         rateLimit: { maxRequests: 2, windowMs: 60_000 },
@@ -227,4 +228,84 @@ test('MP-005-C 模拟器拒绝业务身份伪造 model.admin 及错配 X-Catalog
   for (const secret of [SHARED_SECRET, adminToken, privatePem, platformAdminPrivatePem]) {
     assert.ok(!output.includes(secret), `日志不得泄露敏感信息 ${secret.slice(0, 12)}`)
   }
+})
+
+test('SH-004 工作台按已授权档案保存 max_tokens，拒绝非法值且不覆盖原选择', async () => {
+  const save = (defaultParameters: Record<string, unknown>) =>
+    harness.api(cy, '/selections/text.generate', {
+      method: 'PUT',
+      body: { profileKey: SHARED_KEY, defaultParameters },
+    })
+  const defaults = { max_tokens: 768, temperature: 0 }
+  const result = await save(defaults)
+  assert.equal(result.status, 200, result.text)
+  const saved = (result.body as { selection: { defaultParameters: unknown } }).selection
+  assert.deepEqual(saved.defaultParameters, defaults)
+  const read = async () => {
+    const reply = await harness.api(cy, '/selections')
+    assert.equal(reply.status, 200)
+    assertNoLeak(reply, [SHARED_SECRET, cy.group.namespace])
+    assert.deepEqual((reply.body as { selections: unknown[] }).selections, [saved])
+  }
+  await read()
+  for (const value of [0, -1, 32769, 1.5, '768', true, null, [768], { token: 'synthetic' }]) {
+    const rejected = await save({ max_tokens: value })
+    assert.equal(rejected.status, 400)
+  }
+  for (const name of [
+    'token',
+    'access_token',
+    'max_token',
+    'max_tokens_key',
+    'MAX_TOKENS',
+    'max_tokens.secret',
+    'apiKey',
+    'credential',
+    'unlisted',
+    'constructor',
+  ]) {
+    assert.equal((await save({ [name]: 1 })).status, 400, name)
+  }
+  assert.equal((await save({ temperature: { max_tokens: 1 } })).status, 400)
+  await read()
+})
+
+test('SH-004 max_tokens 必须由所选可用档案显式声明为整数并符合该档案上下界', async () => {
+  const profileKey = 'bounded-selection'
+  const ns = ic.group.namespace
+  const save = async (defaultParameters: Record<string, unknown>, status: number) => {
+    const r = await harness.api(ic, '/selections/text.generate', {
+      method: 'PUT',
+      body: { profileKey, defaultParameters },
+    })
+    assert.equal(r.status, status, r.text)
+  }
+  harness.simulator.seedProfile(ns, {
+    purpose: 'text.generate',
+    profileKey,
+    modelId: 'bounded-chat',
+    provider: 'http',
+    credentialAlias: 'vendor-shared',
+    parameters: { access_token: { type: 'integer' } },
+  })
+  await save({ max_tokens: 8 }, 400)
+  await save({ access_token: 8 }, 400)
+  harness.simulator.publish(ns, profileKey, { parameters: { max_tokens: { type: 'number' } } })
+  await save({ max_tokens: 8 }, 400)
+  harness.simulator.publish(ns, profileKey, {
+    parameters: { max_tokens: { type: 'integer', min: 7, max: 12 } },
+  })
+  await save({ max_tokens: 6 }, 400)
+  await save({ max_tokens: 7 }, 200)
+  await save({ max_tokens: 12 }, 200)
+  await save({ max_tokens: 13 }, 400)
+  harness.simulator.setAuthorization(ns, profileKey, 'revoked', null)
+  await save({ max_tokens: 9 }, 403)
+  const reply = await harness.api(ic, '/selections')
+  assert.equal(reply.status, 200)
+  const { selections } = reply.body as { selections: { defaultParameters: unknown }[] }
+  assert.deepEqual(
+    selections.map((s) => s.defaultParameters),
+    [{ max_tokens: 12 }],
+  )
 })

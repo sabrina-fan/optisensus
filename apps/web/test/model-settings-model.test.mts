@@ -348,3 +348,37 @@ test('调用记录用量允许缺省 providerFeeMicros，且拒绝未知字段�
     assert.equal(parseModelInvocation({ ...base, usage }), undefined)
   }
 })
+
+test('SH-004 工作台回读仅保留顶层精确命名的正整数 max_tokens', () => {
+  const parse = (value: unknown) =>
+    parseSelectionEnvelope({
+      status: 'ok',
+      selection: {
+        purpose: 'text.generate',
+        profileKey: 'shared-chat',
+        updatedAt: '2026-12-25T00:00:00.000Z',
+        updatedByUserId: 'owner',
+        defaultParameters: {
+          max_tokens: value,
+          token: SECRET_MARKER,
+          MAX_TOKENS: 1,
+          max_tokens_key: 1,
+          access_token: 1,
+          options: { max_tokens: 42, apiKey: SECRET_MARKER },
+        },
+      },
+    })?.defaultParameters
+  assert.deepEqual(parse(768), { max_tokens: 768, options: {} })
+  for (const bad of [
+    0,
+    -1,
+    0.5,
+    Number.MAX_SAFE_INTEGER + 1,
+    SECRET_MARKER,
+    null,
+    true,
+    [1],
+    { token: SECRET_MARKER },
+  ])
+    assert.deepEqual(parse(bad), { options: {} })
+})
