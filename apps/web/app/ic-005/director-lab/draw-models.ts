@@ -45,9 +45,9 @@ function tint(material: Material, color: string, actor: boolean) {
 }
 function stage(input: SceneRenderInput, dispose: Material[]) {
   const scene = new Scene()
-  const key = new DirectionalLight(0xffffff, 2.1)
-  key.position.set(-3, 5, 4)
-  scene.add(key, new AmbientLight(0xffffff, 1.4))
+  const key = new DirectionalLight(0xffffff, 1.2)
+  key.position.set(8, 10, 6)
+  scene.add(key, new AmbientLight(0xffffff, 1.15))
   for (const object of input.project.objects) {
     const source = input.meshes.get(object.assetId)?.scene
     if (!source || !object.visible) continue

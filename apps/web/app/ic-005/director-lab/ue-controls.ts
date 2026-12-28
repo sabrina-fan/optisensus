@@ -37,7 +37,7 @@ export type Pose = keyof typeof poses
 export const prefix = 'ue/1/'
 export const defaultRig = prefix + 'standard/stand'
 export type Spec = { body: Body; pose: Pose; changes: Record<string, number> }
-export const axes = {
+const axes = {
   pitch: '俯仰',
   roll: '侧倾',
   yaw: '转向',
@@ -57,7 +57,8 @@ const groups = {
   Knee: ['膝', 'bend'],
   Foot: ['脚', 'pitch roll twist'],
 } as const
-export const controls = Object.entries(groups).flatMap(([group, [label, fields]]) => {
+// v1 的关节序号用于回读已保存的工程，新增字段只能追加。
+const slots = Object.entries(groups).flatMap(([group, [label, fields]]) => {
   const sides = /^[A-Z]/u.test(group) ? ['left', 'right'] : ['']
   return sides.flatMap((side) =>
     fields.split(' ').map((axis) => ({
@@ -66,16 +67,32 @@ export const controls = Object.entries(groups).flatMap(([group, [label, fields]]
     })),
   )
 })
+const labels: Record<string, string> = {
+  'body.pitch': '身体前倾',
+  'body.yaw': '身体转身',
+  'torso.pitch': '躯干前倾',
+  'torso.yaw': '躯干扭转',
+  'head.pitch': '头部点头',
+  'head.roll': '头部歪头',
+  'head.yaw': '头部转头',
+  'leftShoulder.pitch': '左肩前举',
+  'rightShoulder.pitch': '右肩前举',
+  'leftHip.pitch': '左髋前抬',
+  'rightHip.pitch': '右髋前抬',
+}
+export const controls = slots
+  .filter((item) => !/(Hand|Foot|offsetY)/u.test(item.key))
+  .map(({ key, label }) => ({ key, label: labels[key] ?? label }))
 export function limit(body: Body) {
   return body === 'chibi' ? 58 : body === 'child' ? 72 : 90
 }
 function validChange(key: string, value: number) {
   const max = key === 'body.offsetY' ? 1 : 90
-  if (!Number.isFinite(value) || Math.abs(value) > max || !controls.some((item) => item.key === key))
+  if (!Number.isFinite(value) || Math.abs(value) > max || !slots.some((item) => item.key === key))
     throw new Error('无效关节参数')
 }
-export function encode(spec: Spec) {
-  const values = controls
+function encode(spec: Spec) {
+  const values = slots
     .map(({ key }) => spec.changes[key] ?? '')
     .join(',')
     .replace(/,+$/u, '')
@@ -96,7 +113,7 @@ export function readSpec(sourceRef = ''): Spec {
   const changes: Record<string, number> = {}
   values.split(',').forEach((value, index) => {
     if (!value) return
-    const key = controls[index]?.key ?? ''
+    const key = slots[index]?.key ?? ''
     validChange(key, Number(value))
     changes[key] = Number(value)
   })

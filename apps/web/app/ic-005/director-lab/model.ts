@@ -5,7 +5,7 @@ export type Vec3 = [number, number, number]
 export type DirectorSchema = 'optisensus.director/1'
 export type AssetKind = 'character' | 'model'
 export type AssetSource = 'builtin' | 'fixture' | 'local'
-export type AspectRatioValue = 'auto' | '1:1' | '2:1' | '3:4' | '4:3' | '16:9' | '21:9' | '9:16'
+export type AspectRatioValue = 'auto' | '1:1' | '2:1' | '3:4' | '4:3' | '16:9' | '21:9' | '9:16' | '1908:802'
 
 export type DirectorAsset = {
   id: string
@@ -153,6 +153,7 @@ export const ASPECT_RATIOS: readonly AspectRatioValue[] = [
   '16:9',
   '21:9',
   '9:16',
+  '1908:802',
 ]
 
 export const ASPECT_PRESETS: readonly AspectPreset[] = [
@@ -164,6 +165,7 @@ export const ASPECT_PRESETS: readonly AspectPreset[] = [
   { value: '16:9', label: '16:9', ratio: 16 / 9, width: 1280, height: 720 },
   { value: '21:9', label: '21:9', ratio: 21 / 9, width: 1680, height: 720 },
   { value: '9:16', label: '9:16', ratio: 9 / 16, width: 720, height: 1280 },
+  { value: '1908:802', label: '1908×802', ratio: 1908 / 802, width: 1908, height: 802 },
 ]
 
 export const OBJECT_PALETTE: readonly string[] = [

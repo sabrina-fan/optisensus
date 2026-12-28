@@ -98,15 +98,8 @@ export function ObjectEditor({ controller }: { controller: DirectorLabController
     </div>
   )
 }
-function PoseFields({
-  actions,
-  id,
-  spec,
-}: {
-  actions: DirectorLabController['actions']
-  id: string
-  spec: Spec
-}) {
+type PoseProps = { actions: DirectorLabController['actions']; id: string; spec: Spec }
+function PoseFields({ actions, id, spec }: PoseProps) {
   return (
     <>
       <label className={styles.numberField}>
@@ -149,18 +142,10 @@ function actorSpec(asset: DirectorAsset) {
     return
   }
 }
-function JointEditor({
-  actions,
-  id,
-  spec,
-}: {
-  actions: DirectorLabController['actions']
-  id: string
-  spec: Spec
-}) {
+function JointEditor({ actions, id, spec }: PoseProps) {
   const [key, select] = useState('head.pitch')
-  const height = key === 'body.offsetY'
-  const max = height ? 1 : limit(spec.body)
+  const max = 90
+  const title = controls.find((item) => item.key === key)?.label
   const value = Math.max(-max, Math.min(max, angles(spec)[key] ?? 0))
   return (
     <div className={styles.jointRow}>
@@ -175,18 +160,32 @@ function JointEditor({
         </select>
       </label>
       <label className={styles.numberField}>
-        {value}
-        {height ? ' 米' : '°'}
+        {title} · 渲染范围 ±{limit(spec.body)}°
         <input
           data-testid="director-joint-angle"
           type="range"
           min={-max}
           max={max}
-          step={height ? 0.01 : 1}
+          step={1}
           value={value}
           onChange={(event) =>
             actions.editObject(id, { joint: key, degrees: event.currentTarget.valueAsNumber })
           }
+        />
+      </label>
+      <label className={styles.numberField}>
+        角度 °
+        <input
+          type="number"
+          min={-max}
+          max={max}
+          step={1}
+          value={value}
+          onChange={(event) => {
+            const degrees = event.currentTarget.valueAsNumber
+            if (Number.isInteger(degrees) && Math.abs(degrees) <= max)
+              actions.editObject(id, { joint: key, degrees })
+          }}
         />
       </label>
       <button

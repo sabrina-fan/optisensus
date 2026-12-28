@@ -129,10 +129,20 @@ function paletteColor(index: number): string {
   return OBJECT_PALETTE[((index % length) + length) % length] ?? '#5b9cf6'
 }
 
+const actorColors = [
+  UE_ACTOR.color,
+  '#e0524d',
+  '#e91e63',
+  '#f2a900',
+  '#9c4dcc',
+  '#12b886',
+  '#00b8d9',
+  '#ff7a45',
+]
 function characterSlotX(index: number): number {
   if (index <= 1) return 0
-  const ring = Math.ceil((index - 1) / 2) * 0.95
-  return index % 2 === 0 ? ring : -ring
+  const ring = Math.ceil((index - 1) / 2) * 1.25
+  return index % 2 === 0 ? -ring : ring
 }
 
 function modelSlot(index: number): Vec3 {
@@ -166,7 +176,7 @@ export function addCharacter(previous: DirectorProject): {
     const object = objectTransform(characterAsset.id, [characterSlotX(index), 0, 0])
     object.id = objectId
     object.name = `角色 ${index}`
-
+    object.color = actorColors[(index - 1) % actorColors.length]!
     draft.objects.push(object)
   })
   const object = project.objects.find((item) => item.id === objectId)
