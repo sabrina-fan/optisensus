@@ -64,6 +64,7 @@ test('IC-DIR/02 同名对象按 ID 跟随，换目标、解除及删除后保留
 test('IC-DIR/01 快捷机位保持其他机位并支持重置', () => {
   const base = addCamera(defaultProject()).project
   const side = cameraPreset('side')
+  assert.ok(Math.abs(Math.hypot(side.position[0], side.position[1] - 1.05, side.position[2]) - 4.6) < 1e-8)
   assert.deepEqual(side.rotation, [-12, 84, 0])
   assert.ok(side.position[1] > orbitPoint[1] && side.position[0] < orbitPoint[0])
   const top = cameraPreset('top')

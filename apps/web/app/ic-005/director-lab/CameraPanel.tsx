@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   cameraPreset,
   cameraViewPresets,
@@ -14,6 +14,10 @@ import { ASPECT_PRESETS, ASPECT_RATIOS, type AspectRatioValue } from './model.ts
 import { selectedCameraIds, type CameraPatch } from './project.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
+
+const cameraViewKeys = Object.keys(cameraViewPresets) as CameraViewPreset[]
+const yawPitchAxes = [0, 1]
+const freeAxes: number[] = []
 
 function NumberField(props: {
   label: string
@@ -149,7 +153,7 @@ function useTargetRemovalNotice(props: {
     if (missing) onLost(camera.id, missing.name + '（' + missing.id + '）')
     else if (camera.targetObjectId) onRestore(camera.id)
     lastProject.current = project
-  }, [camera.id, camera.targetObjectId, project])
+  }, [camera.id, camera.targetObjectId, onLost, onRestore, project])
 }
 
 function CameraViewButtons(props: {
@@ -162,7 +166,7 @@ function CameraViewButtons(props: {
   const update = (patch: CameraPatch): void => controller.actions.updateCamera(camera.id, patch)
   return (
     <div className={styles.vecRow} role="group" aria-label="快捷机位">
-      {(Object.keys(cameraViewPresets) as CameraViewPreset[]).map((preset) => (
+      {cameraViewKeys.map((preset) => (
         <button
           type="button"
           key={preset}
@@ -300,7 +304,7 @@ function CameraFields(props: {
         prefix="camera-rotation"
         values={rotation}
         step={1}
-        disabled={camera.targetObjectId !== undefined ? [0, 1] : []}
+        disabled={camera.targetObjectId !== undefined ? yawPitchAxes : freeAxes}
         onChange={(axis, value) => update({ rotation: patchVec(camera, 'rotation', axis, value) })}
       />
       <CameraLensFields camera={camera} update={update} />
@@ -311,17 +315,17 @@ function CameraFields(props: {
 export function CameraPanel({ controller }: { controller: DirectorLabController }) {
   const { project } = controller
   const [lostTargets, setLostTargets] = useState<Record<string, string>>({})
-  const onLost = (cameraId: string, label: string) => {
+  const onLost = useCallback((cameraId: string, label: string) => {
     setLostTargets((current) => (current[cameraId] === label ? current : { ...current, [cameraId]: label }))
-  }
-  const onRestore = (cameraId: string) => {
+  }, [])
+  const onRestore = useCallback((cameraId: string) => {
     setLostTargets((current) => {
       if (!(cameraId in current)) return current
       const next = { ...current }
       delete next[cameraId]
       return next
     })
-  }
+  }, [])
   const active = project.cameras.find((camera) => camera.id === project.activeCameraId)
   return (
     <section className={styles.sidePanel} data-testid="director-camera-panel">

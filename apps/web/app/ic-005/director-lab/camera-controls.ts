@@ -22,11 +22,11 @@ export const defaultCameraView = {
 function wrapYaw(value: number): number {
   return ((((value + 180) % 360) + 360) % 360) - 180
 }
-export function orbitView(
-  orbit: readonly number[],
+function orbitView(
+  orbit: readonly [number, number, number],
   focus = orbitPoint,
 ): Pick<DirectorCamera['transform'], 'position' | 'rotation'> {
-  const [yaw, pitch, distance] = orbit.map(rad) as [number, number, number]
+  const [yaw, pitch, distance] = [rad(orbit[0]), rad(orbit[1]), orbit[2]]
   const outward: Vec3 = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]
   return {
     position: add3(focus, outward.map((value) => value * distance) as Vec3),
