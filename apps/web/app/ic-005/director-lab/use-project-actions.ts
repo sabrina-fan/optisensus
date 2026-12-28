@@ -20,7 +20,9 @@ import {
   panoramaDigest,
   type PanoramaSourceContext,
 } from './panorama-source.ts'
-import { useRef, type MutableRefObject } from 'react'
+import { addPrimitive, type Shape } from './primitives.ts'
+import { duplicateObject } from './object-actions.ts'
+import { useState, useRef, type MutableRefObject } from 'react'
 
 type Options = {
   documentRef: MutableRefObject<LabDocument>
@@ -30,6 +32,10 @@ type Options = {
 }
 
 export type ProjectActions = {
+  selectedObject: string
+  selectObject: (id: string) => void
+  addShape: (shape: Shape) => void
+  duplicate: (id: string) => void
   updateScene: (patch: Partial<Pick<DirectorProject['scene'], 'backgroundColor' | 'showGrid'>>) => void
   selectPanorama: (sourceNodeId: string) => Promise<void>
   importPanorama: (file: File) => Promise<void>
@@ -221,9 +227,26 @@ export function useProjectActions(options: Options): ProjectActions {
       setActionError(errorMessage(error))
     }
   }
+  const [selectedObject, selectObject] = useState('')
   const scene = useSceneActions(options, update)
   return {
     ...scene,
+    selectedObject,
+    selectObject,
+    addShape: (shape) =>
+      update((project) => {
+        const id = 'shape_' + crypto.randomUUID()
+        const next = addPrimitive(project, shape, id)
+        selectObject(id)
+        return next
+      }),
+    duplicate: (source) =>
+      update((project) => {
+        const id = 'copy_' + crypto.randomUUID()
+        const next = duplicateObject(project, source, id)
+        selectObject(id)
+        return next
+      }),
     editObject: (id, patch) => update((project) => editObject(project, id, patch)),
     addCharacter: () => update((project) => addCharacter(project).project),
     selectAll: (selected) => update((p) => selectAllCameras(p, selected)),

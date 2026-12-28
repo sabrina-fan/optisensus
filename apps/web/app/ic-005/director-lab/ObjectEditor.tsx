@@ -45,7 +45,7 @@ function VectorInput({
 
 export function ObjectEditor({ controller }: { controller: DirectorLabController }) {
   const { project, actions } = controller
-  const [selected, setSelected] = useState('')
+  const { selectedObject: selected, selectObject: setSelected } = actions
   const object = project.objects.find((o) => o.id === selected) ?? project.objects[0]
   if (!object) return null
   const asset = project.assets.find((a) => a.id === object.assetId)
@@ -65,6 +65,9 @@ export function ObjectEditor({ controller }: { controller: DirectorLabController
             ))}
           </select>
         </label>
+        <button type="button" className={styles.secondaryButton} onClick={() => actions.duplicate(id)}>
+          复制所选
+        </button>
         {spec && <PoseFields actions={actions} id={id} spec={spec} />}{' '}
         <label className={styles.numberField}>
           对象颜色

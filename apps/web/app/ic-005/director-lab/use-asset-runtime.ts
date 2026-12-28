@@ -5,6 +5,7 @@ import { assetFingerprint, errorMessage, type RuntimeAsset, type RuntimeTable } 
 import { useUeActor } from './use-ue-actor.ts'
 import type { Mesh } from './geometry.ts'
 
+import { primitiveMesh } from './primitives.ts'
 import { fetchModel } from './model-loader.ts'
 import type { DirectorAsset, DirectorProject } from './model.ts'
 
@@ -75,6 +76,11 @@ function syncAsset(asset: DirectorAsset, store: RuntimeStore): void {
     return
   }
   if (asset.source === 'builtin' && asset.kind === 'character') return
+  const mesh = primitiveMesh(asset)
+  if (mesh) {
+    store.put(asset.id, { ...baseEntry(asset), status: 'ready', mesh })
+    return
+  }
   if (asset.source === 'local') {
     store.put(asset.id, {
       ...baseEntry(asset),

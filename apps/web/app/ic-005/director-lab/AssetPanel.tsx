@@ -1,5 +1,6 @@
 'use client'
 
+import { shapes } from './primitives.ts'
 import { ObjectEditor } from './ObjectEditor.tsx'
 import type { DirectorAsset } from './model.ts'
 import type { LoadStatus } from './use-model-load-actions.ts'
@@ -217,6 +218,19 @@ export function AssetPanel({ controller }: { controller: DirectorLabController }
         </span>
       </div>
       <LoadControls controller={controller} />
+      <div className={styles.buttonRow} role="group" aria-label="几何体">
+        {shapes.map(({ key, name }) => (
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            disabled={controller.loading || controller.capturing}
+            key={key}
+            onClick={() => controller.actions.addShape(key)}
+          >
+            添加{name}
+          </button>
+        ))}
+      </div>
       <ObjectEditor controller={controller} />
       <AssetSummaryLists controller={controller} />
     </section>
