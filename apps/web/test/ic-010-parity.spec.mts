@@ -32,6 +32,18 @@ async function interruptFirstReply(page: Page) {
   return requests
 }
 
+async function verifyReasoning(page: Page, requests: unknown[]) {
+  const field = (id: string) => page.getByTestId(id)
+  const panel = field('assistant-run-panel')
+  const reasoning = panel.getByRole('combobox', { name: '推理模式' })
+  await reasoning.selectOption('on')
+  await field('assistant-run').click()
+  await expect(field('run-error')).toContainText('推理开关')
+  expect(requests).toHaveLength(0)
+  await panel.screenshot({ path: resolve('../../.cache/ic010/reasoning.png') })
+  await reasoning.selectOption('profile')
+}
+
 test('IC-010 选中节点，断线后恢复原轮，继续对话，撤下授权后清空上下文', async ({ page }) => {
   const services = await startAssistantWebServices()
   try {
@@ -59,6 +71,7 @@ test('IC-010 选中节点，断线后恢复原轮，继续对话，撤下授权�
     await note.check()
     const requests = await interruptFirstReply(page)
     await field('assistant-message').fill('  请更新选中笔记的标题与正文  ')
+    await verifyReasoning(page, requests)
     await panel.screenshot({ path: resolve('../../.cache/icassist34/selection.png') })
     await field('assistant-run').click()
     await expect(field('run-error')).toBeVisible()

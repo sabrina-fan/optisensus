@@ -1,6 +1,5 @@
 import { mediaTools } from './media-tools.ts'
 import type { CanvasDocument } from '../../../lib/canvas-archive-types.ts'
-import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 
 export type AssistantWorkspaceOption = {
   id: string
@@ -32,7 +31,7 @@ export const ASSISTANT_TOOL_OPTIONS: readonly AssistantToolOption[] = [
   { name: 'create_group', label: '创建分组', kind: 'write' },
   { name: 'create_text_node', label: '创建文本节点', kind: 'write' },
   { name: 'update_text_node', label: '更新文本节点', kind: 'write' },
-  { name: 'update_node', label: '更新节点标题/位置/尺寸', kind: 'write' },
+  { name: 'update_node', label: '更新节点标题（MCP 还可调整位置与尺寸）', kind: 'write' },
   { name: 'delete_node', label: '删除节点', kind: 'write' },
   { name: 'create_connection', label: '创建连线', kind: 'write' },
   { name: 'delete_connection', label: '删除连线', kind: 'write' },
@@ -202,30 +201,7 @@ export function syntheticCanvasDocument(): CanvasDocument {
   }
 }
 
-function parameterValue(
-  name: string,
-  field: ModelCapability['parameters'][string],
-  message: string,
-): unknown {
-  if (field.default !== undefined) return field.default
-  if (!field.required) return undefined
-  if (field.type === 'string') {
-    const max = field.maxLength === undefined ? 4000 : Math.max(1, Math.min(field.maxLength, 4000))
-    return message.trim().slice(0, max) || '请分析当前画布'
-  }
-  if (field.type === 'enum') return field.enum?.[0]
-  if (field.type === 'boolean') return false
-  return field.min ?? 0
-}
-
-export function buildModelParameters(capability: ModelCapability, message: string): Record<string, unknown> {
-  const parameters: Record<string, unknown> = {}
-  for (const [name, field] of Object.entries(capability.parameters)) {
-    const value = parameterValue(name, field, message)
-    if (value !== undefined) parameters[name] = value
-  }
-  return parameters
-}
+export { buildModelParameters } from './reasoning.ts'
 
 export function documentNodeLines(document: CanvasDocument): string[] {
   return document.nodes.map((node) => {

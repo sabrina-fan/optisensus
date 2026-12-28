@@ -1,3 +1,4 @@
+import { turnPayload, type Reasoning } from './reasoning.ts'
 import { submittedText } from './dialog-interaction.ts'
 import { useTurnScope, type ScopeContext } from './use-turn-scope.ts'
 import { useDialog } from './use-dialog.ts'
@@ -5,7 +6,7 @@ import { mediaGrant } from './media-tools.ts'
 import { useEffect, useState, useRef } from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { loadTextCapabilities, runAssistant, type RunAssistantInput, type ToolMode } from './assistant-api.ts'
-import { buildModelParameters, type AssistantGrant, type AssistantRunResponse } from './assistant-types.ts'
+import { type AssistantGrant, type AssistantRunResponse } from './assistant-types.ts'
 
 type RunError = { code: string; message: string } | null
 
@@ -49,24 +50,6 @@ function useTextCapabilities(workspaceId: string) {
   return { capabilities, capabilityError, profileKey, setProfileKey }
 }
 
-export function turnPayload(
-  profile: ModelCapability,
-  grantId: string,
-  question: string,
-  selectedNodeIds: string[],
-  previousTurnKey?: string,
-) {
-  return {
-    purpose: 'text.generate' as const,
-    profileKey: profile.profileKey,
-    expectedModel: { modelId: profile.modelId, configVersion: profile.configVersion },
-    parameters: buildModelParameters(profile, question),
-    messages: [{ role: 'user' as const, content: question }],
-    ...(grantId ? { grantId } : {}),
-    ...(previousTurnKey ? { previousTurnKey } : {}),
-    selectedNodeIds,
-  }
-}
 function useSummary(input: RunInput) {
   const [accepted, setAccepted] = useState(false)
   const { profile, canvasVersion } = input
@@ -180,7 +163,10 @@ function unavailable(input: RunInput, toolMode: ToolMode) {
   return toolMode === 'prompt-json' && !modes.promptJson
 }
 
-function useTurnRequest(input: RunInput, draft: TurnDraft) {
+function dialogResponse(value: AssistantRunResponse, systemSkill: unknown) {
+  return systemSkill ? { ...value, reply: '系统技能回复仅当次显示。' } : value
+}
+function useTurnRequest(input: RunInput, draft: TurnDraft, reasoning: Reasoning) {
   const { scope, message, setError, reset, approval } = draft
   const [result, setResult] = useState<AssistantRunResponse | null>(null)
   const [toolMode, setToolMode] = useState<ToolMode>(input.grant ? 'auto' : 'native')
@@ -195,13 +181,17 @@ function useTurnRequest(input: RunInput, draft: TurnDraft) {
     !input.canvasId ||
     dialog.failed ||
     (!approval && !scope.ready)
-  const { questions } = dialog.interaction
   async function execute(answers?: number[]) {
-    const question = submittedText(questions, answers, message)
+    const question = submittedText(dialog.interaction.questions, answers, message)
     if (!question || !input.profile || busy || disabled) return
     const fields = submissionFields(draft, answers)
+    const turn = turnPayload(input.profile, input.selectedGrantId, question, fields.selectedNodeIds, {
+      previousTurnKey: dialog.key,
+      reasoning,
+    })
+    if (turn instanceof Error) return setError({ code: 'INVALID_MODEL_PARAMETERS', message: turn.message })
     const payload = {
-      ...turnPayload(input.profile, input.selectedGrantId, question, fields.selectedNodeIds, dialog.key),
+      ...turn,
       ...fields,
       ...(input.grant ? { toolMode } : {}),
       ...(systemSkill && { systemSkill }),
@@ -219,26 +209,36 @@ function useTurnRequest(input: RunInput, draft: TurnDraft) {
     clear()
     reset()
     setSkill('')
-    dialog.append(
-      key,
-      question,
-      systemSkill ? { ...response.value, reply: '系统技能回复仅当次显示。' } : response.value,
-    )
+    dialog.append(key, question, dialogResponse(response.value, systemSkill))
     setResult(response.value)
     input.onMutated()
   }
-  return { result, setResult, toolMode, setToolMode, dialog, clear, skill, busy, disabled, execute }
+  return {
+    result,
+    setResult,
+    toolMode,
+    setToolMode,
+    dialog,
+    clear,
+    skill,
+    busy,
+    disabled,
+    execute,
+  }
 }
 
 export function useRunExecution(input: RunInput) {
+  const [reasoning, setReasoning] = useState<Reasoning>('profile')
   const draft = useTurnDraft(input)
   const { scope, summary, message, error, setError, changeMessage, reset, approval, setApproval } = draft
   const { result, setResult, toolMode, setToolMode, dialog, clear, skill, busy, disabled, execute } =
-    useTurnRequest(input, draft)
+    useTurnRequest(input, draft, reasoning)
   const { canSelectSkill, systemSkill, setSkill } = skill
   return {
     summary,
     scope,
+    reasoning,
+    setReasoning,
     toolMode,
     changeMode(value: string) {
       if (

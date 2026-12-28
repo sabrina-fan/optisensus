@@ -141,6 +141,31 @@ function RunControls(props: {
   )
 }
 
+function ReasoningField({
+  state,
+}: {
+  state: Pick<ReturnType<typeof useRunExecution>, 'running' | 'reasoning' | 'setReasoning'>
+}) {
+  return (
+    <label className={styles.field}>
+      推理模式
+      <select
+        className={styles.select}
+        disabled={state.running}
+        value={state.reasoning}
+        onChange={(event) => {
+          const value = event.target.value
+          if (value === 'profile' || value === 'on' || value === 'off') state.setReasoning(value)
+        }}
+      >
+        <option value="profile">沿用档案</option>
+        <option value="on">开启推理</option>
+        <option value="off">关闭推理</option>
+      </select>
+    </label>
+  )
+}
+
 function RunForm(props: {
   waitingForChoices?: boolean
   children: React.ReactNode
@@ -292,6 +317,7 @@ function Conversation(props: ConversationProps) {
         onGrantChange={state.setSelectedGrantId}
         onRun={state.run}
       >
+        <ReasoningField state={execution} />
         {settings.grant ? <ToolModeField state={execution} modes={settings.profile?.chatModes} /> : null}
         {execution.canSelectSkill && (
           <SystemSkillField
@@ -305,7 +331,8 @@ function Conversation(props: ConversationProps) {
       </RunForm>
       {state.error ? (
         <p className={styles.status} data-state="error" data-testid="run-error" data-code={state.error.code}>
-          {state.error.message}（{state.error.code}）保持输入不变可重试本轮。
+          {state.error.message}（{state.error.code}）
+          {state.error.code === 'INVALID_MODEL_PARAMETERS' ? '本轮未发送。' : '保持输入不变可重试本轮。'}
         </p>
       ) : null}
       {state.result ? <RunResult result={state.result} /> : null}
@@ -357,6 +384,7 @@ function MediaConversation(
         onMessageChange={chat.setMessage}
         onRun={chat.run}
       >
+        <ReasoningField state={chat} />
         <MediaTurns
           chat={chat}
           workspaceId={workspaceId}

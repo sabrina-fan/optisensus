@@ -1,9 +1,10 @@
+import { turnPayload, type Reasoning } from './reasoning.ts'
 import { checkedSource, type Checked } from './hypit-check.ts'
 import { useCallback, useEffect, useState, useRef } from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { mediaCommand, runAssistant } from './assistant-api.ts'
-import { turnPayload } from './use-run-panel.ts'
+
 import type { AssistantToolResult } from './assistant-types.ts'
 
 export type Data = Record<string, unknown>
@@ -134,6 +135,7 @@ function useReceipt(input: Props) {
 export function useMediaChat(input: Props) {
   const state = useReceipt(input)
   const { workspaceId, canvasId, grantId, profile } = input
+  const [reasoning, setReasoning] = useState<Reasoning>('profile')
   const [message, setMessage] = useState('')
   const [selectedNodeIds, setSelected] = useState<string[]>([])
   const { cursor, history, remember, restore, setError } = state
@@ -145,8 +147,12 @@ export function useMediaChat(input: Props) {
     const pointer = cursor?.submitting
       ? cursor
       : { key: crypto.randomUUID(), previousTurnKey: history?.turnKey, submitting: true }
+    const payload = turnPayload(profile, grantId, message.trim(), selectedNodeIds, {
+      previousTurnKey: pointer.previousTurnKey,
+      reasoning,
+    })
+    if (payload instanceof Error) return setError(payload.message)
     remember(pointer)
-    const payload = turnPayload(profile, grantId, message.trim(), selectedNodeIds, pointer.previousTurnKey)
     const reply = await runAssistant(workspaceId, canvasId, { ...payload, idempotencyKey: pointer.key })
     if (!reply.ok) {
       setError(reply.error.message + '。可用相同内容重试原轮。')
@@ -159,6 +165,8 @@ export function useMediaChat(input: Props) {
   }
   const decide = mediaDecision(input, state, pending)
   return {
+    reasoning,
+    setReasoning,
     message,
     setMessage,
     selectedNodeIds,
