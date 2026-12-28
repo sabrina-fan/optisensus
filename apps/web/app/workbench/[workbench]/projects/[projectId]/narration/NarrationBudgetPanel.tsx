@@ -1,4 +1,9 @@
 'use client'
+import { useAuthorizedBudget } from './GenerationPricing.tsx'
+import { hasPending, cnyIssue, SegmentCosts, CnyTotals } from './JmCosts.tsx'
+import { useState } from 'react'
+import { yuan } from '../../../../../../lib/jm-cny.ts'
+import { useJmCny } from './JmMoney.tsx'
 
 import { BudgetCapEditor } from './BudgetCapEditor.tsx'
 import { plannedCredits, segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
@@ -23,7 +28,11 @@ function amountText(value: number | null): string {
   return value === null ? '待核价' : formatAmount(value)
 }
 
-function budgetStatus(budget: BudgetView, pending: boolean) {
+function budgetStatus(budget: BudgetView, pending: boolean, cny: boolean) {
+  if (cny)
+    return budget.rows.some((row) => !cnyIssue(budget, row))
+      ? '按段核对，可提交符合条件的分段'
+      : '暂无可提交分段'
   if (budget.paused && budget.rows.some((row) => row.can_reserve === true)) return '整单预估不足，按段核对'
   if (budget.paused) return `已暂停（${budget.pause_message ?? budget.pause_reason ?? '额度受限'}）`
   return pending ? '额度未暂停' : '额度充足，可提交'
@@ -40,22 +49,24 @@ function BudgetStatusHeader({
   disabled: boolean
   onRefresh: () => void
 }) {
-  const pending = budget?.requests.some((request) => request.status === 'review_required') ?? false
+  const cny = useJmCny()
+  const pending = hasPending(budget)
   return (
     <div className={styles.panelHead}>
       <div>
         <h3>API 费用估算与预算上限</h3>
         <p className={styles.metaText}>
-          单位：{unitLabel('provider_fee_micros')} · 预估、预留、实耗分别显示，修改时长或参数后自动重报价。
+          单位：{cny ? '人民币元' : unitLabel('provider_fee_micros')} ·
+          预估、预留、实耗分别显示，修改时长或参数后自动重报价。
         </p>
       </div>
       <div className={styles.actions}>
         {budget ? (
           <span
-            className={budget.paused ? styles.dangerBadge : styles.okBadge}
+            className={budget.paused || pending ? styles.dangerBadge : styles.okBadge}
             data-testid="narration-budget-status"
           >
-            {budgetStatus(budget, pending)}
+            {budgetStatus(budget, pending, cny)}
           </span>
         ) : null}
         <button
@@ -70,7 +81,9 @@ function BudgetStatusHeader({
       </div>
       {pending && budget && (
         <p role="status" className={styles.noticeError} data-testid="narration-budget-review">
-          供应商费用待核对。当前共预留 {formatAmount(budget.reserved_total)} 微元，待核费用尚未计入实耗。
+          供应商费用待核对。当前共预留{' '}
+          {cny ? yuan(budget.reserved_total_cny) : formatAmount(budget.reserved_total) + ' 微元'}
+          ，待核费用尚未计入实耗。
         </p>
       )}
     </div>
@@ -82,6 +95,7 @@ function creditText(value: number | null) {
 }
 
 function CreditSummary({ budget }: { budget: BudgetView }) {
+  const cny = useJmCny()
   const plan = budget.credit_plan
   return (
     <div data-testid="narration-credit-plan" className={styles.metaText}>
@@ -95,7 +109,20 @@ function CreditSummary({ budget }: { budget: BudgetView }) {
       ) : (
         '暂无积分估算。'
       )}
-      积分仅用于规划，与平台微元限额独立。整单差额仅提示，提交前逐段核价。
+      {cny ? (
+        <>
+          <p>
+            网页积分仅用于规划，需单独登录即梦网页并授权。以网页有效报价为准，预留不代表已扣款。此处不会派单。
+          </p>
+          {budget.rows.map((row) => (
+            <p key={row.index}>
+              第 {row.index} 段 · {plannedCredits(budget, row.index)}
+            </p>
+          ))}
+        </>
+      ) : (
+        '积分仅用于规划，与平台微元限额独立。整单差额仅提示，提交前逐段核价。'
+      )}
     </div>
   )
 }
@@ -132,6 +159,9 @@ function BudgetSummaryStrip({ budget }: { budget: BudgetView }) {
   )
 }
 
+function canReserveRow(row: JmTaskBudgetRow, disabled: boolean, issue: string | null) {
+  return !disabled && !issue && !['reserved', 'review_required', 'settled'].includes(row.state)
+}
 function BudgetSegmentRow({
   row,
   budget,
@@ -143,13 +173,9 @@ function BudgetSegmentRow({
   disabled: boolean
   onReserve: (index: number, signature: string) => void
 }) {
-  const issue = segmentIssue(budget, row)
-  const canReserve =
-    !disabled &&
-    !issue &&
-    row.state !== 'reserved' &&
-    row.state !== 'review_required' &&
-    row.state !== 'settled'
+  const cny = useJmCny()
+  const issue = cny ? cnyIssue(budget, row) : segmentIssue(budget, row)
+  const canReserve = canReserveRow(row, disabled, issue)
   return (
     <li className={styles.segmentRow} data-testid={`narration-budget-row-${row.index}`}>
       <div className={styles.segmentHead}>
@@ -170,16 +196,20 @@ function BudgetSegmentRow({
           预留额度
         </button>
       </div>
-      <div className={styles.budgetAmounts}>
-        <span>{plannedCredits(budget, row.index)}</span>
-        <span>预估 {amountText(row.estimated_amount)} 微元</span>
-        <span>预留 {formatAmount(row.reserved_amount)}</span>
-        <span>实耗 {formatAmount(row.actual_spent_amount)}</span>
-        {row.reversed_amount > 0 ? <span>冲正 {formatAmount(row.reversed_amount)}</span> : null}
-        <span>签名 {row.quote_signature.slice(0, 12)}</span>
-      </div>
+      {cny ? (
+        <SegmentCosts item={row} />
+      ) : (
+        <div className={styles.budgetAmounts}>
+          <span>{plannedCredits(budget, row.index)}</span>
+          <span>预估 {amountText(row.estimated_amount)} 微元</span>
+          <span>预留 {formatAmount(row.reserved_amount)}</span>
+          <span>实耗 {formatAmount(row.actual_spent_amount)}</span>
+          {row.reversed_amount > 0 ? <span>冲正 {formatAmount(row.reversed_amount)}</span> : null}
+          <span>签名 {row.quote_signature.slice(0, 12)}</span>
+        </div>
+      )}
       {issue && <p className={styles.metaText}>{issue}</p>}
-      <p className={styles.metaText}>{row.basis}</p>
+      {!cny && <p className={styles.metaText}>{row.basis}</p>}
     </li>
   )
 }
@@ -193,6 +223,7 @@ function BudgetRequestList({
   disabled: boolean
   onRelease: (requestId: string) => void
 }) {
+  const cny = useJmCny()
   if (requests.length === 0) return null
   return (
     <div className={styles.promptSubCard} data-testid="narration-budget-requests">
@@ -201,9 +232,16 @@ function BudgetRequestList({
         {requests.map((req) => (
           <li key={req.idempotency_key}>
             第 {req.segment_index} 段 · <code>{req.idempotency_key}</code> ·{' '}
-            {ROW_STATE_LABELS[req.status] ?? req.status} · 预留 {formatAmount(req.reserved_amount)} · 结算{' '}
-            {formatAmount(req.settled_amount)}
-            {req.reversed_amount > 0 ? ` · 冲正 ${formatAmount(req.reversed_amount)}` : ''}
+            {ROW_STATE_LABELS[req.status] ?? req.status}{' '}
+            {cny ? (
+              <SegmentCosts item={req} />
+            ) : (
+              <>
+                {' '}
+                · 预留 {formatAmount(req.reserved_amount)} · 结算 {formatAmount(req.settled_amount)}
+                {req.reversed_amount > 0 ? ` · 冲正 ${formatAmount(req.reversed_amount)}` : ''}
+              </>
+            )}
             {req.status === 'reserved' ? (
               <>
                 {' '}
@@ -241,6 +279,8 @@ type NarrationBudgetPanelProps = {
 }
 
 export function NarrationBudgetPanel(props: NarrationBudgetPanelProps) {
+  const cny = useJmCny()
+  const [web, setWeb] = useState(false)
   if (!props.currentTask) {
     return (
       <section className={styles.sectionBlock} data-testid="narration-budget-panel">
@@ -252,6 +292,59 @@ export function NarrationBudgetPanel(props: NarrationBudgetPanelProps) {
   const budget = props.budget
   return (
     <section className={styles.sectionBlock} data-testid="narration-budget-panel">
+      {cny && (
+        <div className={styles.actions}>
+          {['API 人民币', '网页积分规划'].map((label, i) => (
+            <button
+              key={label}
+              className={styles.ghostButton}
+              type="button"
+              aria-pressed={web === (i === 1)}
+              onClick={() => setWeb(i === 1)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {web ? (
+        budget ? (
+          <CreditSummary budget={budget} />
+        ) : (
+          <BudgetUnavailable {...props} />
+        )
+      ) : (
+        <ApiBudget {...props} />
+      )}
+    </section>
+  )
+}
+
+function BudgetUnavailable(props: NarrationBudgetPanelProps) {
+  return props.budgetConflict ? (
+    <div role="alert">
+      <p>任务版本冲突，已保留本地编辑，旧报价已停用。同步后请核对草稿和最新费用。</p>
+      <button
+        type="button"
+        className={styles.ghostButton}
+        disabled={props.busy}
+        onClick={props.budgetConflict}
+      >
+        同步最新任务
+      </button>
+    </div>
+  ) : (
+    <p className={styles.metaText}>
+      {props.budgetLoading ? '正在加载报价与账本…' : '暂未取得报价与账本，请刷新重试。'}
+    </p>
+  )
+}
+
+function ApiBudget(props: NarrationBudgetPanelProps) {
+  const cny = useJmCny()
+  const budget = useAuthorizedBudget(props.budget)
+  return (
+    <>
       <BudgetStatusHeader
         budget={budget}
         loading={props.budgetLoading}
@@ -266,9 +359,15 @@ export function NarrationBudgetPanel(props: NarrationBudgetPanelProps) {
       />
       {budget ? (
         <>
-          <CreditSummary budget={budget} />
-          <strong>平台费用（微元）</strong>
-          <BudgetSummaryStrip budget={budget} />
+          {cny ? (
+            <CnyTotals budget={budget} />
+          ) : (
+            <>
+              <CreditSummary budget={budget} />
+              <strong>平台费用（微元）</strong>
+              <BudgetSummaryStrip budget={budget} />
+            </>
+          )}
           {budget.rows.length > 0 ? (
             <ul className={styles.segmentList}>
               {budget.rows.map((row) => (
@@ -293,26 +392,6 @@ export function NarrationBudgetPanel(props: NarrationBudgetPanelProps) {
       ) : (
         <BudgetUnavailable {...props} />
       )}
-    </section>
-  )
-}
-
-function BudgetUnavailable(props: NarrationBudgetPanelProps) {
-  return props.budgetConflict ? (
-    <div role="alert">
-      <p>任务版本冲突，已保留本地编辑，旧报价已停用。同步后请核对草稿和最新费用。</p>
-      <button
-        type="button"
-        className={styles.ghostButton}
-        disabled={props.busy}
-        onClick={props.budgetConflict}
-      >
-        同步最新任务
-      </button>
-    </div>
-  ) : (
-    <p className={styles.metaText}>
-      {props.budgetLoading ? '正在加载报价与账本…' : '暂未取得报价与账本，请刷新重试。'}
-    </p>
+    </>
   )
 }

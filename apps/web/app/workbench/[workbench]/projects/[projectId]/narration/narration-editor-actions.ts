@@ -39,6 +39,7 @@ export type NarrationEditorOptions = {
 }
 
 export type EditorContext = NarrationEditorOptions & {
+  cny: boolean
   form: NarrationForm
   currentTask: JmTask | null
   busy: boolean
@@ -78,11 +79,15 @@ async function saveAction(context: EditorContext): Promise<void> {
   context.setNotice(null)
   const model = selectedModelOf(context.models, context.form.modelProfileKey)
   const taskBefore = context.currentTask
+  const form = {
+    ...context.form,
+    budgetCny: context.cny ? (context.form.budgetCny ?? (taskBefore ? '' : '100')) : undefined,
+  }
   const hadDraft = context.draft.hasDraft()
   const tourFields = context.form.kind === 'tour' ? { tour_settings: context.form.tourSettings } : {}
   if (taskBefore) {
     const merged = buildMergedUpdatePayload({
-      form: context.form,
+      form,
       model,
       snapshot: snapshotOfTask(taskBefore),
       currentTask: taskBefore,
@@ -104,7 +109,7 @@ async function saveAction(context: EditorContext): Promise<void> {
     )
     return
   }
-  const created = buildNarrationPayload(context.form, model, snapshotOfTask(null))
+  const created = buildNarrationPayload(form, model, snapshotOfTask(null))
   if (!created.ok) {
     context.setFormError(created.message)
     return

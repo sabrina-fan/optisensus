@@ -37,6 +37,7 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
+    budgetProtocol: 'legacy',
     screenshotDir: JM011_SCREENSHOT_DIR,
     label: 'JM-011 恢复、停止与单段重做 Web',
     batch: 'jm011web',

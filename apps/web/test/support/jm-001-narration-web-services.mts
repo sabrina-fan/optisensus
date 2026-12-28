@@ -1,3 +1,4 @@
+import { withJmBill, type Bill } from './jm-cny-gateway.mts'
 import { bindWebApi } from './platform-admin-web.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
@@ -56,6 +57,8 @@ export type NarrationWebServices = NarrationAccounts & {
 }
 
 export type NarrationWebServiceOptions = {
+  bill?: Bill
+  budgetProtocol?: 'legacy' | 'CNY'
   screenshotDir?: string
   label?: string
   batch?: string
@@ -128,11 +131,11 @@ async function startApi(
   return { process: started.running, base: bindWebApi(started.port, started.running.child) }
 }
 
-async function startWeb(webPort: number, apiBase: string, label: string): Promise<Started> {
+async function startWeb(webPort: number, apiBase: string, label: string, protocol = 'CNY'): Promise<Started> {
   const running = await startOnPort(webPort, {
     args: [webEntry],
     cwd: webDir,
-    env: (port) => webEnv(port, apiBase),
+    env: (port) => ({ ...webEnv(port, apiBase), OPTISENSUS_JM_BUDGET_PROTOCOL: protocol }),
     health: (port) => `http://127.0.0.1:${port}/api/health`,
     label: `${label} Web`,
   })
@@ -162,6 +165,7 @@ async function cleanup(parts: CleanupParts): Promise<void> {
 async function startModelPlatform(
   partSizeBytes: number,
   withMedia: boolean,
+  bill?: Bill,
 ): Promise<{
   assets: AssetsPlatformStub
   simulator: Mp005Simulator
@@ -198,7 +202,7 @@ async function startModelPlatform(
     { prefix: '/v1/speech/', target: simulator.url },
   ]
   const gateway = await startPlatformGateway({ routes, fallback: assets.url })
-  return { assets, simulator, mediaSimulator, gateway }
+  return { assets, simulator, mediaSimulator, gateway: bill ? await withJmBill(gateway, bill) : gateway }
 }
 
 type CloseHandlerParts = {
@@ -234,6 +238,7 @@ export async function startNarrationWebServices(
   const { assets, simulator, mediaSimulator, gateway } = await startModelPlatform(
     partSizeBytes,
     options.media === true,
+    options.bill,
   )
   simulator.setCapabilityExtra({
     secret: 'SYNTHETIC_JM_CAPABILITY_SECRET',
@@ -253,7 +258,7 @@ export async function startNarrationWebServices(
     })
     const webPort = await freePort()
     api = await startApi(space, gateway.url, webPort, label)
-    web = await startWeb(webPort, api.base, label)
+    web = await startWeb(webPort, api.base, label, options.budgetProtocol)
     const owner = await prepareNarrationAccounts(api.base, simulator, options)
     const apiProcess = api.process
     const screenshot = async (page: Page, name: string): Promise<void> => {

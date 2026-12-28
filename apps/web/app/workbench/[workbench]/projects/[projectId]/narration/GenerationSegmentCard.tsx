@@ -100,7 +100,7 @@ function cardState(props: SegmentCardProps): SegmentCardState {
     [...attempts].reverse().find((attempt) => attempt.status === 'succeeded' && attempt.versionId !== null) ??
     null
   const hasVersion = lastSucceeded !== null
-  const activeAttempt = latest !== null && ACTIVE_STATUSES.includes(latest.status)
+  const canRefresh = latest !== null && ACTIVE_STATUSES.includes(latest.status)
   const blocked =
     props.working || !props.canWrite || props.data.stopped || props.data.activeAttemptId !== null
   return {
@@ -108,7 +108,7 @@ function cardState(props: SegmentCardProps): SegmentCardState {
     latest,
     lastSucceeded,
     hasVersion,
-    activeAttempt,
+    canRefresh,
     blocked,
     artifact: latest?.artifact ?? null,
   }
@@ -304,6 +304,7 @@ export function SegmentGenerationCard(props: SegmentCardProps) {
   const target = useReceiptTarget(props.segmentIndex)
   const price = useSegmentPrice(props.task, props.segmentIndex, props.generation)
   state.blocked ||= !price.ready
+  if (price.pendingBill && state.latest) state.canRefresh = true
   const { task, position, segmentIndex, segmentText } = props
   const latest = state.latest
   return (

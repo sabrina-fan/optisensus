@@ -26,7 +26,7 @@ let services: NarrationWebServices
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
-  services = await startNarrationWebServices()
+  services = await startNarrationWebServices({ budgetProtocol: 'legacy' })
 })
 
 test.afterAll(async () => {

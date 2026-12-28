@@ -1,3 +1,4 @@
+import { taskMoney } from './jm-cny.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import {
   isFiniteNumber,
@@ -98,6 +99,7 @@ export function parseTaskSummary(value: unknown): JmTaskSummary | undefined {
     scriptLength: record.scriptLength as number,
     sceneLength: record.sceneLength as number,
     speed: record.speed as number,
+    ...taskMoney(record),
     budget: record.budget as number,
     credit_budget: isPositiveInt(record.credit_budget) ? record.credit_budget : null,
     spent: record.spent as number,

@@ -1,3 +1,4 @@
+import type { Cny } from './cny.ts'
 export type ReferenceRole = 'person' | 'product' | 'location' | 'wardrobe' | 'scene_image'
 export type ReferenceStatus = 'active' | 'removed'
 export type ReferenceHistoryEvent = 'bound' | 'replaced' | 'removed' | 'copied_from'
@@ -121,6 +122,10 @@ export type AppearancePromptHistory = {
 }
 
 export type AppearanceBudget = {
+  sourceBudgetCny?: Cny | null
+  sourceSpentCny?: Cny | null
+  targetBudgetCny?: Cny | null
+  targetSpentCny?: Cny | null
   sourceBudget: number
   sourceSpent: number
   targetBudget: number

@@ -149,7 +149,7 @@ export function stopNotice(stopReason: string | null): NarrationGenerationNotice
   }
 }
 
-export function remakePreviewNotice(preview: JmRemakePreview): NarrationGenerationNotice {
+export function remakePreviewNotice(preview: JmRemakePreview, cny = false): NarrationGenerationNotice {
   if (!preview.eligible) {
     const detail =
       preview.blockers.length > 0
@@ -161,7 +161,7 @@ export function remakePreviewNotice(preview: JmRemakePreview): NarrationGenerati
     preview.currentVersion === null ? '当前无成片' : `当前 v${preview.currentVersion.versionNumber}`
   return {
     tone: 'ok',
-    text: `第${preview.segmentIndex}段重做预览：${current} → 新版本 v${preview.nextVersionNumber}，${remakeCostText(preview.cost)}；确认后才会提交扣费，其他分段保持不变`,
+    text: `第${preview.segmentIndex}段重做预览：${current} → 新版本 v${preview.nextVersionNumber}，${remakeCostText(preview.cost, cny)}；确认后才会提交扣费，其他分段保持不变`,
   }
 }
 

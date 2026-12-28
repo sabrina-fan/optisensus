@@ -301,3 +301,11 @@ test('JM-012 重做路径携带分段序号且对工作区、项目与任务编�
     '/api/workbench/workspaces/ws%20one/workbenches/jm/projects/prj%20one/jm/tasks/jmt%2Fone/generation/remake',
   )
 })
+
+test('JM-CNY 旧重做预览不推断币种，拒绝双字段金额冲突', () => {
+  const legacy = costOf()
+  assert.equal(remakeCostText(legacy, true), '新增预计消耗：待核价')
+  assert.equal(remakeBudgetText(legacy, true), '预算币种待核对')
+  const mismatch = { ...legacy, additional_estimated_amount_cny: { currency: 'CNY', amount: '1.000000' } }
+  assert.equal(parsePreviewWith({ cost: mismatch }), undefined)
+})
