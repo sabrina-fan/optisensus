@@ -1,5 +1,7 @@
 'use client'
 
+import { triggerDeliveryDownload } from '../../../../../../lib/editor-delivery-client.ts'
+import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts'
 import {
   deliveryExportKindLabel,
   deliveryExportStatusLabel,
@@ -194,35 +196,55 @@ function ExportHistory({ state, canWrite }: { state: EditorDeliveryState; canWri
   )
 }
 
+function ExportHeader() {
+  return (
+    <div className={styles.panelHead}>
+      <div>
+        <a href="#cut" className={styles.eyebrow}>
+          ↑ 返回剪辑台
+        </a>
+        <p className={styles.eyebrow}>成片交付</p>
+        <h2>MP4、SRT 下载与可编辑工程 ZIP 打包</h2>
+        <p className={styles.note}>
+          服务端按当前修订生成 MP4、SRT 和含素材的工程 ZIP，保留每次导出记录。单独下载 JSON 不发起渲染。
+        </p>
+      </div>
+      <span className={styles.badge}>服务端生成 ZIP</span>
+    </div>
+  )
+}
+
+function downloadProject({ revision, snapshot }: EditorRevisionDetail) {
+  const json = JSON.stringify(
+    { revision, snapshot },
+    (key, value: unknown) => {
+      if ((key === 'fileName' || key === 'name') && typeof value === 'string') {
+        return value.split(/[?#]/u)[0]?.split(/[\\/]/u).at(-1)
+      }
+      return value
+    },
+    2,
+  )
+  triggerDeliveryDownload(new Blob([json], { type: 'application/json' }), `project-r${revision}.json`)
+}
+
 export function EditorExportPanel({
   state,
   canWrite,
-  targetRevision,
+  viewed,
   editorBusy,
 }: {
   state: EditorDeliveryState
   canWrite: boolean
-  targetRevision: number | null
+  viewed: EditorRevisionDetail | null
   editorBusy: boolean
 }) {
   const actions = state.exportsState
+  const targetRevision = viewed?.revision ?? null
   const disabled = !canWrite || editorBusy || actions.busy || targetRevision === null
   return (
     <section className={styles.panel} id="export" tabIndex={-1} data-testid="editor-export-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <a href="#cut" className={styles.eyebrow}>
-            ↑ 返回剪辑台
-          </a>
-          <p className={styles.eyebrow}>成片交付</p>
-          <h2>MP4、SRT 下载与可编辑工程 ZIP 打包</h2>
-          <p className={styles.note}>
-            基于当前查看修订由 Linux 服务端渲染 MP4 与 SRT、打包可编辑工程
-            ZIP；每次导出追加记录，旧导出仍可查，缺素材时明确提示且不破坏原工程。
-          </p>
-        </div>
-        <span className={styles.badge}>服务端生成 ZIP</span>
-      </div>
+      <ExportHeader />
       {canWrite ? (
         <div className={styles.actions}>
           <button
@@ -234,8 +256,16 @@ export function EditorExportPanel({
           >
             {actions.busy ? '正在渲染与打包…' : '生成 MP4、SRT 与工程 ZIP'}
           </button>
+          <button
+            type="button"
+            className="os-button os-button--secondary"
+            disabled={disabled}
+            onClick={() => viewed && downloadProject(viewed)}
+          >
+            下载工程 JSON
+          </button>
           <span className={styles.hint} data-testid="editor-export-target">
-            当前查看修订 {targetRevision ?? '—'}；导出不修改源工程与历史修订。
+            当前查看修订 {targetRevision ?? '—'}；JSON 仅含已保存的剪辑数据和素材引用，不含媒体文件。
           </span>
         </div>
       ) : (
