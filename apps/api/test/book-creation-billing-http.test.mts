@@ -1,3 +1,4 @@
+import { checkBatchBilling } from './support/book-batch-billing.mts'
 import { beforeNextFreeSubmit } from './support/book-model-simulator.mts'
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
@@ -313,3 +314,9 @@ test('CY-012 核价后在中台接单前换版，原确认不能产生新版本�
   assert.ok(free.length > 0)
   assert.ok(free.every((r) => r.status === 'released' && !r.settledAmount))
 })
+
+for (const state of ['legacy', 'pending', 'confirmed'] as const) {
+  test(`CY-012/CY-015 批量自由创作计费 ${state}，换价与撤权阻断，重复确认不重扣`, async (t) => {
+    await checkBatchBilling(t, state)
+  })
+}

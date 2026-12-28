@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { isRecord } from './mp-005-simulator-shared.mts'
 // Observe the real HTTP payload. Only explicit test faults override a provider receipt.
 export type BookSubmission = {
+  expectedPriceVersion?: string
   expectedModel?: { modelId: string; configVersion: number }
   idempotencyKey: string
   purpose: string

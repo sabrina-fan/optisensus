@@ -1,3 +1,4 @@
+import type { SimModelCost } from './mp-005-simulator-types.mts'
 import { startBookModelSimulator, type BookSubmission } from './book-model-simulator.mts'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -42,6 +43,7 @@ export type BookStudioApiHarness = {
 type StartedApi = { running: RunningProcess; base: string }
 
 export type BookStudioHarnessOptions = {
+  modelCost?: SimModelCost
   apiEnv?: Record<string, string>
 }
 
@@ -132,8 +134,9 @@ function cleanupStepsOf(parts: StartupParts): CleanupStep[] {
   ]
 }
 
-async function startBookSimulator(): Promise<Mp005Simulator> {
+async function startBookSimulator(modelCost?: SimModelCost): Promise<Mp005Simulator> {
   return startMp005Simulator({
+    ...(modelCost && { modelCost }),
     clientId: identityConfig.clientId,
     tenantId: identityConfig.tenantId,
     environment: 'test',
@@ -173,7 +176,7 @@ export async function startBookStudioApiHarness(
       publicKey,
       partSizeBytes: 512,
     })
-    simulator = await startBookSimulator()
+    simulator = await startBookSimulator(options.modelCost)
     seedBookTranscription(simulator, 'book-studio-harness')
     bookModel = await startBookModelSimulator(simulator.url)
     gateway = await bookGateway(bookModel.url, simulator.url, platform.url)

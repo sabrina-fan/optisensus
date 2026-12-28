@@ -35,6 +35,7 @@ type CreationModelView = {
 }
 
 type CreationBillingView = {
+  status: 'priced' | 'blocked' | 'unmetered'
   taskKind: string
   operation: string
   model: string
@@ -43,6 +44,7 @@ type CreationBillingView = {
   terms: {
     unit: string
     estimateAmount: number
+    estimateAmountCny?: { currency: 'CNY'; amount: string } | null
     multiplierNumerator: number
     multiplierDenominator: number
   }[]
