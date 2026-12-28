@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { beforeSubmission } from './support/qa-icsv-receipt.mts'
 import { invocationView } from './support/mp-005-simulator-model.mts'
 import { startModelHarness } from './support/mp-005-harness.mts'
-import { modelRequests, modelSubmitBody } from './support/script-video-http-model-helpers.mts'
+import { modelRequests, modelSubmitBody, taskOf } from './support/script-video-http-model-helpers.mts'
 import {
   bodyOf,
   createScriptVideoTarget,
@@ -162,6 +162,7 @@ test('IC-017 分镜取消、状态未知或查单超时时停止后续分镜和�
   const original = sim.invocation(target.group.namespace, seed.tasks[0]!.invocationId!)
   assert.ok(original)
   for (const status of ['cancelled', 'unknown', 'pending']) {
+    const before = modelRequests(sim).length
     const stopOverride = beforeSubmission(sim.url, () =>
       sim.overrideNext(202, {
         contractVersion: SIM005_VERSION,
@@ -189,20 +190,29 @@ test('IC-017 分镜取消、状态未知或查单超时时停止后续分镜和�
       201,
     )
     assert.equal(sim.operations.length, 1)
-    assert.equal(copy.tasks.length, 4)
-    assert.deepEqual(
-      copy.tasks.map((task) => task.status),
-      [status === 'cancelled' ? 'cancelled' : 'failed', 'stopped', 'stopped', 'stopped'],
-    )
-    assert.equal(
-      copy.tasks.find((task) => task.invocationId)?.errorCode,
-      status === 'cancelled' ? null : 'SCRIPT_VIDEO_RECEIPT_UNKNOWN',
-    )
+    assert.equal(modelRequests(sim).length, before + 1)
+    assertStoppedTasks(copy, status)
 
     if (status !== 'pending') continue
     await verifyTimeoutRetry(h, target, copy)
   }
 })
+
+function assertStoppedTasks(copy: ScriptDetail, status: string) {
+  assert.equal(copy.tasks.length, 4)
+  const first = taskOf(copy, 'storyboard', '01')
+  assert.equal(first.status, status === 'cancelled' ? 'cancelled' : 'failed')
+  assert.equal(first.errorCode, status === 'cancelled' ? null : 'SCRIPT_VIDEO_RECEIPT_UNKNOWN')
+  assert.equal(first.invocationId, 'inv_icsv' + status)
+  for (const task of [
+    taskOf(copy, 'storyboard', '02'),
+    taskOf(copy, 'video', '01'),
+    taskOf(copy, 'video', '02'),
+  ]) {
+    assert.equal(task.status, 'stopped')
+    assert.equal(task.invocationId, null)
+  }
+}
 
 async function verifyTimeoutRetry(
   h: Awaited<ReturnType<typeof startModelHarness>>,
