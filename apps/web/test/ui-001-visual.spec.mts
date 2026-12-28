@@ -166,13 +166,7 @@ test('UI-001 视觉基线：工作区总览、工作台详情、空状态与无�
       { waitUntil: 'networkidle' },
     )
     await expect(page.getByTestId('workbench-detail')).toBeVisible()
-    const dateInput = page.getByTestId('delivery-date-input')
-    await dateInput.evaluate((element) => {
-      const input = element as HTMLInputElement
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '2026-12-24')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    await expect(dateInput).toHaveValue('2026-12-24')
+    await expect(page.getByTestId('delivery-panel')).toHaveCount(0)
     await captureUi001Baseline(page, testInfo, current)
   }
   for (const [index, combo] of FULL.entries()) {
@@ -195,6 +189,27 @@ test('UI-001 视觉基线：工作区总览、工作台详情、空状态与无�
     await page.goto(`${services.webBase}/workbench/cy`, { waitUntil: 'networkidle' })
     await expect(page.getByTestId('workbench-denied')).toBeVisible()
     await captureUi001Baseline(page, testInfo, current)
+  }
+})
+
+test('UI-001 从 CY 工作台进入项目剪辑后可以设置交付日期', async ({ page }) => {
+  await blockExternal(page, services.webBase, services.blocked)
+  await loginBrowserAccount(page, services.webBase, permissionEmails.multi)
+  const workspace = encodeURIComponent(data.workspaces.multi)
+  const project = encodeURIComponent(data.projects.multiCy.id)
+  for (const combo of [...FULL, ...TABLET]) {
+    await prepareBaselineView(page, scenario('detail', '工作台详情', 'multi', combo))
+    await page.goto(`${services.webBase}/workbench/cy?workspaceId=${workspace}`, { waitUntil: 'networkidle' })
+    const studio = page.getByRole('region', { name: 'CY 创作工作台' })
+    await studio.getByRole('link', { name: '进入剪辑' }).click()
+    await expect(page).toHaveURL(
+      `${services.webBase}/workbench/cy/projects/${project}/editor?workspaceId=${workspace}`,
+    )
+    const delivery = page.getByTestId('editor-delivery-section')
+    await delivery.getByText('作品交付归档', { exact: true }).click()
+    const dateInput = delivery.getByTestId('delivery-date-input')
+    await dateInput.fill('2026-12-24')
+    await expect(dateInput).toHaveValue('2026-12-24')
   }
 })
 
