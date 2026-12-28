@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import {
@@ -339,7 +340,13 @@ test('MP-CNY 无币种历史预算和价目保留原值，不自动转为人民�
   const sc = await h.scenario('ic')
   const model = 'unknown-fee-unit'
   const userId = sc.group.account.userId
-  const old = { model, userId, unit: FEE, limitAmount: 3256800 }
+  const old = {
+    entitlementId: openingIdFor(sc.group.namespace),
+    model,
+    userId,
+    unit: FEE,
+    limitAmount: 3256800,
+  }
   const saved = bodyOf(await h.usage(sc, 'PUT', '/budgets', old), 200).account
   assert.partialDeepStrictEqual(saved, {
     limitAmount: 3256800,
@@ -366,7 +373,12 @@ test('MP-CNY 无币种历史预算和价目保留原值，不自动转为人民�
 test('SH-ROLES 并发开户只接受一个上限，重试保留原账户，显式调额仍可用', async () => {
   const sc = await h.scenario('cy')
   const model = 'workflow-open'
-  const target = { model, userId: sc.group.account.userId, unit: FEE }
+  const target = {
+    entitlementId: openingIdFor(sc.group.namespace),
+    model,
+    userId: sc.group.account.userId,
+    unit: FEE,
+  }
   const change = (amount: string) => ({ ...target, limitAmountCny: { currency: 'CNY', amount } })
   const open = (amount: string) => h.usage(sc, 'PUT', '/budgets', { ...change(amount), createOnly: true })
   const replies = await Promise.all([open('3.256800'), open('7.000001')])

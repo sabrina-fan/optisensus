@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import {
@@ -185,6 +186,7 @@ test('并发提交只批准预算内任务且失败事务不残留预留或任�
   assert.equal((taskList.tasks as unknown[]).length, 1)
 
   const lower = await h.usage(sc, 'PUT', '/budgets', {
+    entitlementId: openingIdFor(sc.group.namespace),
     userId,
     model,
     unit: FEE,
@@ -372,7 +374,12 @@ function cny(amount: string) {
 test('人民币预算与价目原文写入，冲突、越界及错单位拒绝且不改余额', async () => {
   const sc = await h.scenario('cy')
   const model = 'cny-model'
-  const base = { userId: sc.group.account.userId, model, unit: FEE }
+  const base = {
+    entitlementId: openingIdFor(sc.group.namespace),
+    userId: sc.group.account.userId,
+    model,
+    unit: FEE,
+  }
   const put = (fields: Record<string, unknown>) => h.usage(sc, 'PUT', '/budgets', { ...base, ...fields })
   const saved = bodyOf(await put({ limitAmountCny: cny('100') }), 200).account
   assert.partialDeepStrictEqual(saved, {

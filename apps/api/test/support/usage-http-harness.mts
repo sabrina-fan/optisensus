@@ -1,3 +1,4 @@
+import { openingIdFor } from './permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { TaskHarness, TaskScenario } from './tasks-http-harness.mts'
@@ -106,7 +107,10 @@ export function reservationOf(view: SummaryView, unit: string): ReservationView 
 }
 
 async function putBudget(h: TaskHarness, sc: TaskScenario, input: PutBudgetInput): Promise<AccountView> {
-  const response = await h.usage(sc, 'PUT', '/budgets', input)
+  const response = await h.usage(sc, 'PUT', '/budgets', {
+    ...input,
+    entitlementId: openingIdFor(sc.group.namespace),
+  })
   return bodyOf(response, 200).account as AccountView
 }
 

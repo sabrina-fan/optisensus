@@ -8,6 +8,8 @@ import {
   assertRoleForbidden,
   createActiveAccount,
   inviteMember,
+  openingIdFor,
+  updateMemberRole,
   roleForbiddenBody,
   type PermissionContext,
 } from './support/permissions-http-flow.mts'
@@ -200,7 +202,13 @@ async function assertOwnerWrites(
   member: { userId: string; label: 'member' | 'viewer' },
 ) {
   const u = usageClient(h)
-  const body = { userId: member.userId, model, unit: FEE, limitAmount: 9999 }
+  const body = {
+    entitlementId: openingIdFor(sc.group.namespace),
+    userId: member.userId,
+    model,
+    unit: FEE,
+    limitAmount: 9999,
+  }
   const ownerBudget = bodyOf(await h.usage(sc, 'PUT', '/budgets', body), 200)
   assert.equal((ownerBudget.account as { userId: string }).userId, member.userId)
   bodyOf(
@@ -349,13 +357,25 @@ test('BASE-007 非管理成员只能汇总本人用量，保留同工作台按�
       const mine = bodyOf(await query('/summary' + filter), 200) as unknown as SummaryView
       assert.deepEqual(snapshot(mine), { accounts: [], reservations: [], ledgerEntries: [] })
     }
+    // 先以可写角色开户，降级后读取原账户。
+    const changeRole = (next: string) =>
+      updateMemberRole(
+        permissionContext(),
+        sc.group.account.cookie,
+        sc.group.workspaceId,
+        identity.userId,
+        next,
+      )
+    if (role === 'viewer') await changeRole('member')
     const configured = await usageAs(sc.group.account.cookie, sc, 'PUT', '/budgets', {
+      entitlementId: openingIdFor(sc.group.namespace),
       userId: identity.userId,
       model: 'summary-member-model',
       unit: FEE,
       limitAmount: 500,
     })
     assert.equal(configured.status, 200)
+    if (role === 'viewer') await changeRole('viewer')
     const own = bodyOf(await query('/summary'), 200) as unknown as SummaryView
     assert.deepEqual(
       own.accounts.map((item) => item.userId),
