@@ -1,3 +1,4 @@
+import { checkSegmentStorage } from './jm/segments.js'
 import { JmStoreConflictError } from './jm/errors.js'
 import type { JmCreateTaskStoreInput, JmUpdateTaskStoreInput } from './jm-store-types.js'
 
@@ -13,6 +14,7 @@ export function jsonOrNull(value: unknown, dbNull: object): unknown {
 }
 
 export function taskTimingData(input: JmCreateTaskStoreInput, dbNull: object): Row {
+  checkSegmentStorage(input.segments)
   return {
     creditBudget: input.creditBudget ?? null,
     durationSource: input.durationSource,
@@ -41,6 +43,18 @@ function optionalPromptUpdateData(input: JmUpdateTaskStoreInput, dbNull: object)
   }
 }
 
+function planUpdateData(input: JmUpdateTaskStoreInput, dbNull: object): Row {
+  if (input.segments) checkSegmentStorage(input.segments)
+  return {
+    ...(input.segments === undefined ? {} : { segments: [...input.segments] }),
+    ...(input.durationSource === undefined ? {} : { durationSource: input.durationSource }),
+    ...(input.expectedSeconds === undefined ? {} : { expectedSeconds: input.expectedSeconds }),
+    ...(input.timing === undefined ? {} : { timing: jsonOrNull(input.timing, dbNull) }),
+    ...(input.paceProfile === undefined ? {} : { paceProfile: jsonOrNull(input.paceProfile, dbNull) }),
+    ...(input.paceAnalysis === undefined ? {} : { paceAnalysis: jsonOrNull(input.paceAnalysis, dbNull) }),
+  }
+}
+
 export function taskUpdateData(input: JmUpdateTaskStoreInput, dbNull: object): Row {
   return {
     name: input.name,
@@ -50,12 +64,7 @@ export function taskUpdateData(input: JmUpdateTaskStoreInput, dbNull: object): R
     budget: input.budget,
     ...(input.feeCurrency && { feeCurrency: input.feeCurrency }),
     ...(input.creditBudget === undefined ? {} : { creditBudget: input.creditBudget }),
-    ...(input.segments === undefined ? {} : { segments: [...input.segments] }),
-    ...(input.durationSource === undefined ? {} : { durationSource: input.durationSource }),
-    ...(input.expectedSeconds === undefined ? {} : { expectedSeconds: input.expectedSeconds }),
-    ...(input.timing === undefined ? {} : { timing: jsonOrNull(input.timing, dbNull) }),
-    ...(input.paceProfile === undefined ? {} : { paceProfile: jsonOrNull(input.paceProfile, dbNull) }),
-    ...(input.paceAnalysis === undefined ? {} : { paceAnalysis: jsonOrNull(input.paceAnalysis, dbNull) }),
+    ...planUpdateData(input, dbNull),
     ...(input.tourSettings === undefined ? {} : { tourSettings: jsonOrNull(input.tourSettings, dbNull) }),
     ...optionalPromptUpdateData(input, dbNull),
     modelProfileKey: input.modelProfileKey,

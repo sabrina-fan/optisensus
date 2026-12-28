@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { startJmConcurrencyHarness } from './support/jm-write-concurrency-fixtures.mts'
-import { assertJmError, generateOf, generateTask, taskOf } from './support/jm-http-flow.mts'
+import {
+  assertJmError,
+  generateOf,
+  generateTask,
+  listTasks,
+  taskOf,
+  tasksOf,
+} from './support/jm-http-flow.mts'
 import {
   applyReadyLibrary,
   createSegTask,
@@ -176,6 +183,104 @@ test('JM-001 生成前检查明确尚未提交且后续分段提交将重新核�
   assert.equal(ready.message, '生成前检查通过；尚未提交供应商生成，开始生成时将按当前报价与授权再次确认')
   assert.deepEqual(
     simulator.operations.filter((row) => row.kind === 'submit'),
+    [],
+  )
+})
+
+test('JM-001 长口播自动提示词不挤占输入限额，主保存后重开保留每段', async (t) => {
+  const harness = await startJmConcurrencyHarness('JM-001 长口播')
+  t.after(() => harness.env.stop())
+  const simulator = harness.simulator()
+  const base = await segmentationBase(harness.context(), simulator, 'longtask')
+  for (const count of [287, 288]) {
+    const segments = Array.from({ length: count }, (_, i) => ({
+      text: '段' + (i + 1),
+      duration: 5 + (i % 2),
+    }))
+    const form = {
+      name: '合成长口播' + count,
+      script: segments.map((item) => item.text).join('\n'),
+      scene: 'QA-UX 长任务合成场景',
+      speed: 4,
+      budget: 5000,
+    }
+    const response = await createSegTask(base, { ...form, kind: 'narration', segments })
+    const created = taskOf(response)
+    t.diagnostic(
+      `${count}段，输入${JSON.stringify(segments).length}字符，展开${JSON.stringify(created.segments).length}字符，响应${Buffer.byteLength(response.text)}字节`,
+    )
+    assert.ok(JSON.stringify(created.segments).length > 1_000_000)
+    assert.deepEqual(
+      created.segments.map(({ text, duration }) => ({ text, duration })),
+      segments,
+    )
+    assert.ok(created.segments.every(({ prompt }) => typeof prompt === 'string' && prompt.length > 0))
+    const saved = taskOf(
+      await updateTaskOf(base, created.id, { ...form, expectedVersion: 1, name: '已保存' + count }),
+      200,
+    )
+    assert.equal(saved.version, 2)
+    assert.deepEqual(saved.segments, created.segments)
+    const reopened = taskOf(await getTaskOf(base, created.id), 200)
+    assert.equal(reopened.name, '已保存' + count)
+    assert.deepEqual(reopened.segments, saved.segments)
+  }
+  assert.deepEqual(
+    simulator.operations.filter((r) => r.kind === 'submit'),
+    [],
+  )
+})
+
+test('JM-001 分段数量、输入与提示词展开后的存储上限独立校验，越界不创建或覆盖', async (t) => {
+  const harness = await startJmConcurrencyHarness('JM-001 口播边界')
+  t.after(() => harness.env.stop())
+  const simulator = harness.simulator()
+  const base = await segmentationBase(harness.context(), simulator, 'longbound')
+  const form = { name: '合成边界', script: '风', scene: '河边', speed: 4, budget: 5000 }
+  const create = (segments: unknown, scene = form.scene) =>
+    createSegTask(base, { ...form, kind: 'narration', scene, segments })
+  const row = { text: '风', duration: 5, note: '' }
+  row.note = 'x'.repeat(1_000_000 - JSON.stringify([row]).length)
+  const exact = taskOf(await create([row]))
+  const scene = '灯'.repeat(16_000)
+  const overflow = await create([row], scene)
+  assertJmError(overflow, base.group, 422, 'JM_SEGMENTS_INVALID')
+  assert.match(overflow.text, /提示词/u)
+  const rejected = await updateTaskOf(base, exact.id, { ...form, expectedVersion: 1, scene })
+  assertJmError(rejected, base.group, 422, 'JM_SEGMENTS_INVALID')
+  const kept = taskOf(await getTaskOf(base, exact.id), 200)
+  assert.equal(kept.version, 1)
+  assert.equal(kept.scene, form.scene)
+  assert.deepEqual(kept.segments, exact.segments)
+  const tooLarge = await create([{ ...row, note: row.note + 'x' }])
+  assertJmError(tooLarge, base.group, 400, 'INVALID_JM_INPUT')
+  assert.match(tooLarge.text, /1000000/u)
+  const injected = await create([{ ...row, prompt: '伪造的自动提示词', index: 1 }])
+  assertJmError(injected, base.group, 400, 'INVALID_JM_INPUT')
+  assert.match(injected.text, /1000000/u)
+  const many = Array.from({ length: 2000 }, () => ({ text: '风', duration: 5 }))
+  const tooMany = await create([...many, many[0]])
+  assertJmError(tooMany, base.group, 400, 'INVALID_JM_INPUT')
+  assert.match(tooMany.text, /2000/u)
+  assert.deepEqual(
+    tasksOf(await listTasks(base.ctx, base.group, base.project)).map((task) => task.id),
+    [exact.id],
+  )
+  const response = await create(many)
+  const largest = taskOf(response)
+  t.diagnostic(`2000段响应${Buffer.byteLength(response.text)}字节`)
+  assert.equal(largest.segments.length, 2000)
+  assert.match(String(largest.segments.at(-1)?.prompt), /第2000段/u)
+  const saved = taskOf(
+    await updateTaskOf(base, largest.id, { ...form, name: '满额保存', expectedVersion: 1 }),
+    200,
+  )
+  assert.equal(saved.version, 2)
+  const reopened = taskOf(await getTaskOf(base, largest.id), 200)
+  assert.equal(reopened.name, '满额保存')
+  assert.deepEqual(reopened.segments, largest.segments)
+  assert.deepEqual(
+    simulator.operations.filter((r) => r.kind === 'submit'),
     [],
   )
 })
