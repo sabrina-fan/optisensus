@@ -7,6 +7,7 @@ import { CaptureNodeCard } from './CanvasPanel.tsx'
 import { StageDialog } from './StageDialog.tsx'
 import { errorMessage } from './capture.ts'
 import { applyDirectorProject, createInitialDocument, isCaptureNode, projectOf } from './document.ts'
+import { migrateActors } from './ue-migration.ts'
 import { actorEndpoint } from './ue-loader.ts'
 import { PROP_FIXTURE } from './fixtures.ts'
 import type { LabDocument } from './model.ts'
@@ -33,13 +34,15 @@ function openDirector(canvas: CanvasProject, selected?: string): LabDocument {
     metadata: { status: 'success' },
   }
   const draft = { directorId: director.id, nodes: existing ? nodes : [...nodes, director], edges, media }
-  const project = director.metadata.directorProject === undefined ? projectOf(initial) : projectOf(draft)
+  if (director.metadata.directorProject === undefined) return applyDirectorProject(draft, projectOf(initial))
+  const opened = migrateActors(draft, (message) => window.confirm(message))
+  const project = projectOf(opened)
   for (const asset of project.assets) {
     if (asset.source === 'fixture' && ![PROP_FIXTURE].some((f) => f.path === asset.sourceRef)) {
       throw new Error('该工程引用了非本机合成模型，已阻止加载')
     }
   }
-  return applyDirectorProject(draft, project)
+  return opened
 }
 
 const writeBlocks = {

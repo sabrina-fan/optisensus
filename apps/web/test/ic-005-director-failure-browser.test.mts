@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { attr, text, waitAttr, waitText } from './support/ic-005-director-lab-harness.mts'
 import { installDirectorLab } from './support/ic-005-director-lab-runner.mts'
 
@@ -199,6 +199,26 @@ test('加载失败不产生失效图片，本地模型重开可辨认版本并�
     await verifyReopenMissing(page, firstSha, active.screenshotPath('reopen-local-missing.png'))
     await rejectMismatchThenReimport(page, propText)
     await captureSecondLocal(page, firstSha, active.screenshotPath('reimport-captured.png'), blocked)
+  } finally {
+    await context.close()
+  }
+})
+
+test('IC-GLB 损坏响应不产生截图，重试重新鉴权且可恢复', async () => {
+  const { page, context, blocked } = await activeHarness().openPage()
+  try {
+    await page.route('**/api/ic/director/actor?*', (route) => route.fulfill({ status: 200, body: 'wrong' }), {
+      times: 1,
+    })
+    await page.reload()
+    await page.getByTestId('director-open').click()
+    const guard = page.getByTestId('director-capture-guard')
+    await expect(guard).toContainText('损坏')
+    await expect(page.getByTestId('director-capture')).toBeDisabled()
+    await expect(page.getByTestId('graph-summary')).toHaveAttribute('data-shots', '0')
+    await page.getByRole('button', { name: '重试加载人偶' }).click()
+    await expect(page.getByTestId('director-capture')).toBeEnabled()
+    assert.deepEqual(blocked, [])
   } finally {
     await context.close()
   }

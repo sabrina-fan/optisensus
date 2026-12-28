@@ -173,3 +173,82 @@ test('IC-GLB 合成骨骼独立调节左肘、保留右肘和绑定姿势，重�
   assert.equal(root.children[0]?.rotation.z, 0)
   assert.notDeepEqual(before, after)
 })
+test('IC-GLB 旧内置模型确认前不修改，确认后只迁一次，保留自导入及原取景', async () => {
+  const { projectOf } = await import('../app/ic-005/director-lab/document.ts')
+  const { migrateActors } = await import('../app/ic-005/director-lab/ue-migration.ts')
+  for (const [ref, hash, expected] of [
+    [
+      '/ic-005/models/director-mannequin-original.glb',
+      '0ec35f74936a421e6338521f32b1d8a46e18c3d4404c52d4fd782140883521f9',
+      'standard/stand',
+    ],
+    [
+      '/ic-005/fixtures/mannequin-synth.obj',
+      '472f0c802861c3b884fed9ebcefbc230bad98dc2fdaa36e331420a69c534ae29',
+      'standard/stand',
+    ],
+    ['mannequin/v1/broad/sit', '', 'broad/sit'],
+  ] as const) {
+    const { project, prior } = await oldActor(ref, hash)
+    const copy = structuredClone(prior)
+    assert.throws(() => migrateActors(prior, () => false), /取消/)
+    assert.deepEqual(prior, copy)
+    const migrated = migrateActors(prior, () => true)
+    const { parseLabDocument } = await import('../app/ic-005/director-lab/validation.ts')
+    const result = projectOf(parseLabDocument(migrated))
+    assert.ok(!migrated.media.some((m) => m.storageKey === 'director:model:legacy'))
+    if (hash) assert.ok(JSON.stringify(migrated.nodes[1]?.metadata.sourceAssets).includes(hash))
+    assert.equal(result.assets[0]?.sourceRef, 'ue/1/' + expected)
+    assert.equal(result.assets[0]?.color, '#abcd12')
+    assert.deepEqual(result.assets[1], project.assets[1])
+    assert.deepEqual(result.objects, project.objects)
+    assert.deepEqual(result.cameras, project.cameras)
+    assert.deepEqual(migrated.edges, prior.edges)
+    assert.equal(migrated.nodes[1]?.metadata.dataUrl, prior.nodes[1]?.metadata.dataUrl)
+    assert.deepEqual(
+      migrateActors(migrated, () => assert.fail('重复迁移')),
+      migrated,
+    )
+    assert.deepEqual(prior, copy)
+  }
+})
+
+async function oldActor(ref: string, hash: string) {
+  const { createInitialDocument, projectOf, applyDirectorProject, appendDirectorCapture } =
+    await import('../app/ic-005/director-lab/document.ts')
+  const initial = createInitialDocument()
+  const project = projectOf(initial)
+  const asset = project.assets[0]!
+  const obj = ref.endsWith('.obj')
+  project.assets[0] = {
+    id: asset.id,
+    kind: 'character',
+    source: obj ? 'fixture' : 'builtin',
+    sourceRef: ref,
+    name: '旧角色',
+    color: '#abcd12',
+    version: 2,
+    ...(hash
+      ? {
+          bytes: obj ? 9709 : 78716,
+          sha256: hash,
+          storageKey: 'director:model:legacy',
+          mimeType: obj ? 'model/obj' : 'model/gltf-binary',
+        }
+      : {}),
+  }
+  const local = { ...project.assets[0], id: 'local', source: 'local' as const }
+  delete local.storageKey
+  project.assets.push(local)
+  project.objects[0]!.transform = { position: [1, 2, 3], scale: [0.8, 1, 1], rotation: [10, 20, 30] }
+  const prior = appendDirectorCapture(applyDirectorProject(initial, project), {
+    project,
+    cameraId: 'cam_1',
+    width: 1280,
+    height: 720,
+    dataUrl: 'data:image/png;base64,' + 'A'.repeat(64),
+    bytes: 128,
+    sha256: 'b'.repeat(64),
+  }).document
+  return { project, prior }
+}
