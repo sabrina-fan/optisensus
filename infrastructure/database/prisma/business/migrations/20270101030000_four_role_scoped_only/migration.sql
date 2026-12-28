@@ -1,5 +1,33 @@
--- Four-role model: workbench-scoped grants only. Legacy workspace roles, migration
--- preview/activation state, and pending invitations are removed.
+BEGIN;
+-- Freeze the scope checked below until the old columns and invitations are gone.
+LOCK TABLE business.workspaces, business.memberships, business.invitations IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE business.workbench_entitlements IN SHARE MODE;
+
+-- Only the previous release's reviewed activation may translate legacy roles.
+-- An explicit empty grant map is a revocation. NULL is not consent to revoke.
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM business.workspaces WHERE NOT scoped_roles)
+     OR EXISTS (SELECT FROM business.memberships WHERE workbench_roles IS NULL) THEN
+    RAISE EXCEPTION 'SH_ROLES_CONFIRMATION_REQUIRED' USING ERRCODE = '23514',
+      HINT = 'Preview and confirm every workspace on the previous release before upgrading.';
+  END IF;
+  -- The old membership trigger checked keys at assignment, not when an opening moved.
+  IF EXISTS (
+    SELECT FROM (
+      SELECT workspace_id, jsonb_object_keys(workbench_roles) AS opening_id
+      FROM business.memberships
+    ) AS assigned
+    WHERE NOT EXISTS (
+      SELECT FROM business.workbench_entitlements e
+      WHERE e.workspace_id = assigned.workspace_id AND e.id = assigned.opening_id
+    )
+  ) THEN
+    RAISE EXCEPTION 'SH_ROLES_INVALID_OPENING' USING ERRCODE = '23514',
+      HINT = 'Resolve missing or cross-workspace opening grants before upgrading.';
+  END IF;
+END $$;
+
 DROP TRIGGER membership_opening ON business.memberships;
 DROP FUNCTION business.check_membership_opening();
 DROP TRIGGER role_switch ON business.workspaces;
@@ -7,7 +35,6 @@ DROP FUNCTION business.check_role_switch();
 ALTER TABLE business.memberships DROP CONSTRAINT scoped_roles_check;
 ALTER TABLE business.memberships DROP CONSTRAINT memberships_role_check;
 
-UPDATE business.memberships SET workbench_roles = '{}'::jsonb WHERE workbench_roles IS NULL;
 ALTER TABLE business.memberships
   ALTER COLUMN workbench_roles SET DEFAULT '{}'::jsonb,
   ALTER COLUMN workbench_roles SET NOT NULL,
@@ -82,3 +109,5 @@ AS $$
   FOR SHARE OF w, e, p, m, t, v
   RETURNING true
 $$;
+
+COMMIT;
