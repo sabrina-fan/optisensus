@@ -293,3 +293,64 @@ node --test --test-concurrency=1 --test-timeout=160000 apps/api/test/{qa-booktex
 原始记录　[人工清单](../human-acceptance.md)、[后端差异](QA-PARITY.md)、[用户路径](QA-UX.md)、[跨台](QA-SHARED.md)。
 
 本轮基线固定为 c80d5e44。仅对照本地 Git 历史、原始执行日志和脱敏输出，复跑栏列出复验入口。本次只运行工单生成、文档检查与差异校验，未重跑产品。后续主线的 IC-010、CY-005、报价契约变更已列在对应证据尾部，不计入本批签收。
+
+<a id="final-lock-20261228"></a>
+
+## 2026-12-28 · 最终锁版模型范围预审
+
+**业务 `f6f32cbb` × 中台 `c337e501`。** JM 尾帧夹具首败已关闭。新版行为及双仓离线回归通过。[后端一致性矩阵](QA-PARITY.md#parity-lock-20261228)仍为 47/49 可签，IC-014、IC-015 共用的 MP-VAD 短音效质量尚未达标。QA-FINAL 保持 `ready-for-human`，13 项总验收均未代签。本节按下列原始记录预审，保留上节历史版本判定。
+
+### 业务门禁与首败
+
+首轮 `525def23` 的 `test:qa` 退出 1，85 通过、2 失败、2 跳过。JM 子例及父例同因失败，预算请求发出前，预置身份夹具误读动态建台的开通号。修复源 `c594213d` 与合入版 `f6f32cbb` 同父同树，补丁一致，仅改 5 个测试文件（+15/-9），未改产品代码。预算和定价改用本批预置开通号，Web 撤权使用本批测试上下文。[单文件与整组复验](QA-RUNTIME.md#frame-lock-20261228)均通过。
+
+下表逐项对应 t18q 锁版目录的 `status`，`$G` 指该目录。除取帧单文件在 `apps/api` 执行外，业务命令从仓根执行。
+
+| 命令 | 退出码 | 实测范围与结果 |
+| --- | ---: | --- |
+| `pnpm run doctor` | 0 | 开发环境检查通过 |
+| `pnpm --silent verify list --json` | 0 | 读取验证入口与副作用 |
+| `pnpm --silent verify drift --json` | 7 | `baseline=null`，无可用基线，未修改基线 |
+| `pnpm --silent verify quick --dry-run --json` | 0 | 预演快速检查 |
+| `pnpm contract:compare /Users/tongchong/Desktop/tc-agent-runtime/platform` | 0 | 10/10 份契约版本与摘要一致 |
+| `pnpm check` | 0 | JS/TS 5,196 个文件、Python 38 个文件 |
+| `pnpm typecheck` | 0 | 类型检查通过 |
+| `pnpm build:business` | 0 | 数据库、API、Web 构建通过 |
+| `pnpm test:containers` | 0 | 三模块读写、30 次越权拒绝、事务与 Redis 入队出队通过 |
+| `pnpm architecture --fitness` | 0 | 37/37，新增债务 0，新增重复率不可比 |
+| `pnpm test` | 0 | Vitest 49 文件 372/372，pytest 82 项及 65 个子测试，登记与媒体各 3 项，Turbo 两项缓存命中 |
+| `pnpm formal` | 0 | Vitest 7 项、Python 1 项，66 份输入摘要不变 |
+| `pnpm verify quick --json` | 0 | 仅执行 check，首次通过，`trackedDirty=false` |
+| `pnpm test:behavior` | 0 | 74 个编号、110 个文件，753/753，零跳过 |
+| `python3 $G/reconcile.py` | 0 | 逐例与官方文件、编号及计数一致 |
+| `node ../../tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 test/qa-frame-pair.test.mts` | 0 | IC、CY、JM 及父例 4/4 |
+| `pnpm --filter @optisensus/api test:qa` | 0 | 21 文件 89 条，87 通过、0 失败、0 取消，真实 COS 和真实模型各跳过 1 条 |
+| `python3 $G/resources.py` | 0 | 本轮临时资源残留 0 |
+
+形式化验证中，TLC 覆盖 96 个状态、230 步，8 项规则成立。Lean 证明闭合，Z3 前三项为 `sat / unsat / sat`。负控复现重复发送和授权后撤权仍签发的反例。结论限于模型。
+
+业务侧通过 `NODE_OPTIONS` 加载 `pg.mjs` 和 `qa-pg.mjs`，使用本机回环随机端口、SCRAM 隔离的 PostgreSQL 16.9。行为 41、容器检查 1、取帧 1、双仓 QA 19，共 62 个实例逐一匹配启停。14 个 Compose 项目的容器、网络、卷和本轮临时目录、进程均零残留，缓存路径已恢复。此批未覆盖业务 PG 17 容器。
+
+### 中台独立门禁
+
+中台 `c337e501` 独立门禁当时只读对照业务 `525def23`，业务 doctor 与契约比对均退出 0。合入夹具后的双仓对照见上表。以下命令中 `$P` 指中台独立工作树根目录。`pnpm --dir "$P" run platform:check` 退出 0。首次 `pnpm --dir "$P" run platform:verify` 退出 1，自设 `TMPDIR` 指向证据目录时，`changed-types.test.mjs:39` 的合成风险测试遇到 Oxlint 子进程失败。最小复现 `repro-long` 退出 1，恢复系统临时目录后 `repro-default` 退出 0。普通文件两种路径均通过。未分辨路径长度与目录嵌套的影响，按临时环境夹具问题关闭，未记产品缺陷。
+
+保留两个 Vitest worker、全部测试、断言和构建脚本，完整 `platform:verify` 复验退出 0，耗时 224.04 秒。SDK 33、DB 74、API 1,085、媒体 Worker 162，共 **1,354/1,354**。四包构建通过。脚本 29/29，独立进程、边界、配置失败、恢复、令牌及合成回退演练 11/11，分列计数。数据库验证空库、重复迁移、摘要、权限隔离及重建保护，25 个迁移文件顺序一致。
+
+中台使用官方 `postgres:17-alpine` 缓存镜像，容器内实测 PostgreSQL 17.12。按随机名称核对 DB 1、迁移 1、API 85，共 87 个容器，残留 0。未操作预存的 4 个其他容器。
+
+### 交付范围与待决事项
+
+- [排期](../ticket-plan.md)共 140 张执行票，137 张 `done`，MP-VAD 和 QA-PARITY 两张 `in-progress`，QA-FINAL 一张 `ready-for-human`。另列 8 张 `wontfix`。[覆盖表](../coverage.md)的 78 个编号中，CY-017～020 暂缓并保持隐藏。其余 74 个与本轮 `official/all.json` 编号集合完全一致。本轮未执行完整 verify、原版回放或逐号严格迁移复验，历史记录按原版本保留。
+- 历史后端矩阵 IC 15/17、CY 16/16、JM 16/16。唯一技术阻断为 [MP-VAD](MP-VAD.md) 可选分离的语音内短音效损失，目标约 0.8，成片仅 0.12646/0.12932。默认保留 `compatible`。上游须改善同源回轨，或取得授权独立无对白底轨，再由模型侧复验事件增益和原声泄漏。人工听评不能替代技术复验。
+- `525def23` 审计截止快照覆盖双仓 848 条本地分支（业务 740、中台 108）及 22 棵工作树（业务 18、中台 4）。未发现明确遗漏的应合产品补丁。18 棵业务树均有私有材料，工作树、未保存文件和独有证据均保留。弱引用保护范围包括 stash、仅 reflog 可达的提交和无当前引用的对象。本轮未删除或强清。快照时在途的夹具改动按上文最终提交核销。
+- **AGY 架构与底层终审待执行。** 按[总验收要求](../issues/QA-FINAL.md)在功能和 QA 收口后核对双仓同版，保留发现、整改及复审证据。终审完成后，本节只需追加文档结论及证据索引。既有[人工验收清单](../human-acceptance.md)按各自授权和签字条件执行，本轮未实调外部服务、付费、签收或发布。
+
+### 原始记录
+
+业务侧路径相对本机独立树父目录 `/Users/tongchong/Desktop/.optisensus-worktrees/20261227-real/`，各目录均有 `report.md`。
+
+- `mp-vad-decision-1228/.cache/final-gate-f6f32cbb-1228/` 保存 `base`、`runtime-version`、`patch-check.txt`、`status`、各命令日志、`official/all.json`、`ids.tsv`、`files.tsv`、`cases.tsv`、`resources.log` 与 `projects.txt`。首轮见同树 `.cache/final-gate-1228/`。
+- `qa-ai-final-1228/.cache/qa-frame-fixture-1228/` 保存修复前后 API、Web、回归及清理记录。
+- `ic-dir-crowd-perf-1228/.cache/final-delivery-audit-1228/` 保存逐票、编号和分支核对表。`cy005-close-1228/.cache/final-worktree-dedup-1228/` 保存业务工作树与保护清单。
+- 中台独立树 `/Users/tongchong/Desktop/.tc-agent-runtime-worktrees/mp-video-price-ui-1228/.cache/final-platform-gate-1228/` 保存 `report.md`、`status.tsv`、`verify.log`、`verify-repeat.log`、`image.log`、`pg-version.log` 与 `end`。

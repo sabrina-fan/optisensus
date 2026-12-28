@@ -569,3 +569,17 @@ IC 源片终点 422。CY 源偏移 2.5 秒，附件时间仍为相对 3.875 秒�
 - 自研 Popost 整片 30+46 帧，换旁白产生新摘要，旧版 ZIP 保持。审批撤销与换版后原快照不再放行。四组样片与成片分别逐字节相同，含上述引擎样片共 12 份视频另行完整解码。
 
 签收覆盖本机与同机独立 Linux 测试环境。生产 Worker 沙箱、上游许可、异机同版部署、真实实扣及容量不在本项结论内。
+
+<a id="frame-lock-20261228"></a>
+
+## 24. 2026-12-28 · JM 尾帧与跨版本重做锁版复验
+
+**首败**　业务 `525def23` × 中台 `c337e501` 的 API `test:qa` 退出 1，85 通过、2 失败、2 跳过。失败计入 JM-006 / JM-012 子例及其父例。单跑 `qa-frame-pair.test.mts` 和仅跑 JM 均在预算 PUT 前报“测试场景未记录开通号”。预置身份没有经过动态建台，测试夹具却从动态建台的进程内记录读取开通号，尚未进入尾帧业务。
+
+**修复**　源提交 `c594213d` 与合入版 `f6f32cbb` 同父同树，仅改 5 个测试文件（+15/-9）。API 和 Web 夹具按本批空间、工作台与命名空间取得预置开通号，预算和定价共用该号，动态建台仍走原路径。Web 撤权前另遇固定引导凭据 401，改用本批测试上下文。保留撤权 403、尾帧缓存、异版本重做 409 和零新增派单断言。未改产品代码。
+
+**修复树复验**　PG 16.9 和仓库默认 PG 17 均先复现、再各通过 4/4，JM 输出 PNG 摘要一致。PG 16.9 另有 7 文件 36/36、Web 2/2，共 42/42（含父例）。清理核对 27 个实例、16 个运行标识，服务与工作区残留均为 0。
+
+**合入后复验**　`f6f32cbb × c337e501` 在 `apps/api` 执行 `node ../../tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 test/qa-frame-pair.test.mts`，IC、CY、JM 及父例 4/4。仓根执行 `pnpm --filter @optisensus/api test:qa`，21 文件 89 条，87 通过、0 失败、0 取消，真实 COS 与真实模型按开关跳过 2 条。两次命令均退出 0，单文件与整组重叠。该轮全部门禁的 62 个隔离 PG 16.9 实例和 14 个 Compose 项目零残留。夹具首败关闭。
+
+原始记录按同级工作树定位。首轮见 `mp-vad-decision-1228/.cache/final-gate-1228/` 下的 `first-failure.md`、`qa.log`、`frame1.log`、`frame-min.log`。修复树见 `qa-ai-final-1228/.cache/qa-frame-fixture-1228/` 下的 `report.md`、`red16.log`、`red.log`、`final16.log`、`final17.log`、`web-red.log`、`web-final.log`、`web-pass.log`、`regression16.log` 与 `cleanup.log`。合入后见[锁版门禁与资源记录](QA-FINAL.md#final-lock-20261228)。
