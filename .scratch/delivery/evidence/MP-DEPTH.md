@@ -94,7 +94,7 @@
 
 - 当时真实火山 MediaKit 同版实测未执行：本机没有获准使用的真实测试凭据，且当时禁止真实外联、付费和访问远端环境；现已在 `9aee` 完成真实 API 深度调用、HEVC 10-bit 产物取回与离线轨迹回放。真实结果链接过期、取消行为、配额和实际结算仍未验证。
 - 供应商计费预算、地域与出域、许可、保留和删除条件仍需由采购/合规与账号负责人确认；真实调用只取得 `usage state=unknown`，不能推断免费或已结清。
-- 离线与模拟范围内没有剩余代码或测试阻塞；因真实供应商删除/留存、地域与出域、许可、实际费用及业务全链路等外部条件未闭环，MP-DEPTH 保持 `in-progress`、不签收。
+- 离线与模拟范围内没有剩余代码或测试阻塞；因真实供应商删除/留存、地域与出域、许可、实际费用及业务全链路等外部条件未闭环，当时 MP-DEPTH 为 `in-progress`、不签收。
 
 ## 2026-12-27 公共复刻分析复核与真实调用预检
 
@@ -127,3 +127,9 @@
 - 旧快照缺应用标记、空分镜、null 分镜列表或元素均 422，无查补单和版本写入。null 列表修复前为 500。无快照旧受理首次实测先查单再错误补交语音，修复后只查原单一次，深度无效即 422，无 OCR 或 ASR 提交。
 - 单独测试文件由已登记的 remake-plan-domain 入口加载，保留旧断言。测试夹具显式选择本地媒体沙箱并恢复环境。API build、定向 Oxlint --type-aware、Oxfmt 通过。在 apps/api 执行 `env -i PATH="$PATH" node --test --test-timeout=60000 --test-concurrency=1 test/remake-plan-domain.test.mts test/remake-plan-media.test.mts test/api-test-registry.test.mts`，15/15 通过。
 - `pnpm architecture --fitness` 架构测试 33 项通过。原 analyzeReference 复杂度 14、usableTrack 复杂度 11、领域文件 431 行与恢复用例 76 行告警消除。核对 .cache/architecture/report.json，本次六个源码与测试文件 issues 为空，新增重复率 0.00%。全仓仍有范围外 88 项债务，命令退出 1，未改基线。无页面改动，未截图。
+
+## 2026-12-28 开发验收
+
+据 mp-depth-1228 工作树 `.cache/mp-depth-1228/closeout.md`，`9538d5ab` 修复自报单帧绕过校准。首败 Missing expected rejection，上传前按工作片实帧复验后 API 75/75、生命周期 20/20、模拟回环 1/1、Web 35/35。历史 9aee 回放 89/89 帧对、46 键，5,400 帧六段接缝通过。未新投云单。
+
+开发范围通过。历史阶段的未签收记录保留，外部及人工项目见[人工验收清单](../human-acceptance.md#mp-depth)。
