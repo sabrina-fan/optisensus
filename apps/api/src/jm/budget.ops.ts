@@ -4,6 +4,7 @@ import {
   JM_BUDGET_UNIT,
   jmLedgerTaskKey,
   quoteSignature,
+  reservationShortfall,
   resolvePricingRuleForProfile,
   segmentGenerationProfile,
   sha256Hex,
@@ -110,12 +111,9 @@ async function prepareFreshReserve(
     throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '分段时长或参数已变化，报价已失效，请重新核价后预留')
   }
   const estimatedAmount = rule.ratePerSecond * durationSec
-  const committed = taskBudgetUsed(task)
-  if (committed + estimatedAmount > task.budget) {
-    throw new JmError(
-      'JM_TASK_BUDGET_EXCEEDED',
-      `任务预算不足（差额 ${committed + estimatedAmount - task.budget}），已暂停下一次付费提交`,
-    )
+  const shortfall = reservationShortfall(task.budget, taskBudgetUsed(task), estimatedAmount)
+  if (shortfall > 0) {
+    throw new JmError('JM_TASK_BUDGET_EXCEEDED', `任务预算不足（差额 ${shortfall}），已暂停下一次付费提交`)
   }
   return { model, modelId: model.modelId, durationSec, profile, rule, signature, estimatedAmount }
 }
