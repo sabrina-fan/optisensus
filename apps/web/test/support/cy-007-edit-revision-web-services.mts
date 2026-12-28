@@ -30,6 +30,7 @@ export { chromiumPathForTests }
 const editRevisionScreenshotDir = resolve(root, '.scratch/delivery/evidence/cy-007')
 
 export type EditRevisionWebServices = {
+  simulator: EditorRuntime['simulator']
   apiBase: string
   webBase: string
   platformOrigin: string
@@ -72,11 +73,14 @@ export async function editRevisionScreenshot(
 }
 
 async function createApprovedEditFlow(
-  apiBase: string,
-  cookie: string,
-  workspaceId: string,
-  projectId: string,
+  {
+    apiBase,
+    cookie,
+    workspaceId,
+    projectId,
+  }: { apiBase: string; cookie: string; workspaceId: string; projectId: string },
   snapshotId: string,
+  layoutOnly: boolean,
 ): Promise<string> {
   const refBase = `${apiBase}/v1/workbench/workspaces/${workspaceId}/workbenches/cy/projects/${projectId}/reference-proposals`
   const propRes = await apiJson(`${refBase}/layout-proposals`, cookie, 'POST', {
@@ -91,6 +95,7 @@ async function createApprovedEditFlow(
     proposalId,
   })
   const editId = String((createdFlow.edit as { editId: string }).editId)
+  if (layoutOnly) return editId
   const shots = await apiJson(`${editsBase}/${editId}/approvals`, cookie, 'POST', {
     stage: 'screenshots',
     version: 1,
@@ -113,9 +118,12 @@ async function prepareReplacementPng(): Promise<{ imageBytes: Buffer; replacemen
 async function seedFlowAndAssets(
   runtime: EditorRuntime,
   account: { cookie: string; userId: string },
-  workspaceId: string,
-  ownerNamespace: string,
-  projectId: string,
+  {
+    workspaceId,
+    ownerNamespace,
+    projectId,
+    layoutOnly,
+  }: { workspaceId: string; ownerNamespace: string; projectId: string; layoutOnly: boolean },
 ) {
   assert.ok(runtime.modelsSimulator)
   const model = 'vendor-recipe-patch-v1'
@@ -147,11 +155,9 @@ async function seedFlowAndAssets(
     output: { width: 160, height: 90, fps: 2, frames: 20 },
   })
   const editId = await createApprovedEditFlow(
-    runtime.api.base,
-    account.cookie,
-    workspaceId,
-    projectId,
+    target,
     String((snapRes.snapshot as { snapshotId: string }).snapshotId),
+    layoutOnly,
   )
   const frameJobId = await seedCompletedFrameJob(runtime.space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL!, {
     workspaceId,
@@ -170,7 +176,10 @@ async function seedFlowAndAssets(
   return { editId, frameJobId, replacementPngPath }
 }
 
-export async function startEditRevisionWebServices(selectModel = false): Promise<EditRevisionWebServices> {
+export async function startEditRevisionWebServices(
+  selectModel = false,
+  layoutOnly = false,
+): Promise<EditRevisionWebServices> {
   await mkdir(editRevisionScreenshotDir, { recursive: true })
   const runtime: EditorRuntime = await startEditorRuntime({
     readGrantTtlSeconds: 600,
@@ -195,12 +204,19 @@ export async function startEditRevisionWebServices(selectModel = false): Promise
       'cy',
       'CY-007 批注改片项目',
     )
-    const seeded = await seedFlowAndAssets(runtime, account, workspaceId, ownerNamespace, project.id)
+    const seeded = await seedFlowAndAssets(runtime, account, {
+      workspaceId,
+      ownerNamespace,
+      projectId: project.id,
+      layoutOnly,
+    })
+    if (layoutOnly) await frameBudget(runtime, account, workspaceId)
     if (selectModel) await selectPatchModel(runtime, ownerNamespace, workspaceId, account.cookie)
     let closed = false
     return {
       apiBase: runtime.api.base,
       webBase: runtime.web.base,
+      simulator: runtime.simulator,
       platformOrigin: new URL(runtime.platform.url).origin,
       email,
       password: permissionPasswords.changed,
@@ -245,4 +261,18 @@ async function selectPatchModel(
     'PUT',
     { profileKey, defaultParameters: { reasoning_effort: 'xhigh' } },
   )
+}
+
+async function frameBudget(
+  runtime: EditorRuntime,
+  account: { cookie: string; userId: string },
+  workspaceId: string,
+) {
+  await configureWebModelBudget(runtime.api.base, account, {
+    workspaceId,
+    workbench: 'cy',
+    operation: 'media.frame',
+    model: 'frame-model-studio',
+    taskKind: 'clip_frame',
+  })
 }

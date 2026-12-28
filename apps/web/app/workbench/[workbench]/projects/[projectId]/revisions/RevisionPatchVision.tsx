@@ -1,5 +1,7 @@
 'use client'
 
+import { editRevisionBasePath, type LayoutPreview } from '../../../../../../lib/edit-revision-client.ts'
+import { useLayoutPreview } from './RevisionLayoutPreview.tsx'
 import { useEffect, useState } from 'react'
 import type { RevisionAnnotation, RevisionWorkspaceData } from '../../../../../../lib/edit-revision-types.ts'
 import styles from './edit-revision.module.css'
@@ -25,20 +27,23 @@ function VisionScope({
   data,
   images,
   enabled,
+  layout,
 }: {
   data: RevisionWorkspaceData
   images: Attachment[]
+  layout: ReturnType<typeof useLayoutPreview>
   enabled: boolean
 }) {
+  const layoutStage = data.edit.stage === 'screenshots'
+  const ready = layout.preview
+  const sending = enabled && (!layoutStage || !!ready || images.length > 0)
   return (
     <div className={styles.visionScope} data-testid="rev-vision-scope" aria-live="polite">
       <strong>
-        {enabled ? '本次发送给模型' : '本次只发文字和定位信息'} · 编辑目标 R{data.currentRevision.revision}
+        {sending ? '本次发送给模型' : '本次只发文字和定位信息'} · 编辑目标 R{data.currentRevision.revision}
       </strong>
-      <span>
-        {!enabled && '开启后'}
-        {images.length > 0 && `手选 ${images.length} 张，再`}自动附{automaticImages(data.edit.stage)}
-      </span>
+      {layout.control}
+      <ScopeText stage={data.edit.stage} images={images} enabled={enabled} ready={ready} />
       {images.length > 0 && (
         <ol>
           {images.map((image, index) => (
@@ -89,15 +94,29 @@ function selection(data: RevisionWorkspaceData, profileKey: string, ids: string[
 }
 
 export function useFrameChoice(
-  data: RevisionWorkspaceData,
+  {
+    workspaceId,
+    projectId,
+    data,
+    busy: activity,
+    canWrite,
+  }: {
+    workspaceId: string
+    projectId: string
+    data: RevisionWorkspaceData
+    busy: string | null
+    canWrite: boolean
+  },
   profileKey: string,
   ids: string[],
-  canWrite: boolean,
-  busy: boolean,
 ) {
+  const base = editRevisionBasePath(workspaceId, projectId, data.edit.editId)
+  const busy = activity !== null
   const [approval, approve] = useState<string | null>(null)
   const { key, images, original, visible, exceedsLimit } = selection(data, profileKey, ids, canWrite)
-  const checked = key !== null && approval === key
+  const layout = useLayoutPreview(base, data.edit, busy, () => approve(null))
+  const consent = key && JSON.stringify([key, layout.preview])
+  const checked = consent !== null && approval === consent
   useEffect(() => {
     if (!checked) approve(null)
   }, [checked])
@@ -117,22 +136,56 @@ export function useFrameChoice(
         <input
           type="checkbox"
           checked={checked}
-          disabled={busy}
-          onChange={(e) => approve(e.target.checked ? key : null)}
+          disabled={busy || layout.pending}
+          onChange={(e) => approve(e.target.checked ? consent : null)}
         />
         {original ? '启用视觉改片' : '向模型发送 ' + images.length + ' 张当前画面'}
       </label>
       {original ? (
-        <VisionScope data={data} images={images} enabled={checked} />
+        <VisionScope layout={layout} data={data} images={images} enabled={checked} />
       ) : (
         <p className={styles.note}>仅发送所选批注中的当前画面。历史画面仅用于定位，替换素材不会发送。</p>
       )}
     </div>
   )
-  const fields = !checked
+  const fields = frameFields(checked, original, layout.preview)
+  return { fields, control, clear, pending: layout.pending }
+}
+
+function frameFields(checked: boolean, original: boolean, preview: LayoutPreview | undefined) {
+  return !checked
     ? {}
     : original
-      ? { visionMode: 'original' as const }
+      ? { visionMode: 'original' as const, ...(preview ? { layoutPreview: preview } : {}) }
       : { includeCurrentFrames: true as const }
-  return { fields, control, clear }
+}
+
+function ScopeText({
+  stage,
+  images,
+  enabled,
+  ready,
+}: {
+  stage: RevisionWorkspaceData['edit']['stage']
+  images: Attachment[]
+  enabled: boolean
+  ready: LayoutPreview | undefined
+}) {
+  const layoutStage = stage === 'screenshots'
+  return (
+    <>
+      {layoutStage && !ready ? (
+        <span>
+          {images.length > 0 && (enabled ? '发送' : '开启后发送') + '手选 ' + images.length + ' 张。'}
+          本次未附排版图。仅在有排版方案且生成预览并启用视觉改片后，才会自动附当前排版图 1 张。
+        </span>
+      ) : (
+        <span>
+          {!enabled && '开启后'}
+          {images.length > 0 && `手选 ${images.length} 张，再`}自动附{automaticImages(stage)}
+          {ready && ' · 方案 ' + ready.slot}
+        </span>
+      )}
+    </>
+  )
 }
