@@ -1,7 +1,7 @@
 import { isIdentifier } from '../access-policy.ts'
 import { EDITOR_MAX_SUBTITLES, EDITOR_MAX_SUBTITLE_LENGTH, type SubtitleInput } from '../editor/types.ts'
 import { EditorDeliveryError } from './errors.ts'
-import type { HandoffInput, HandoffSourceKind } from './types.ts'
+import type { ExportResolution, HandoffInput, HandoffSourceKind } from './types.ts'
 
 type RecordValue = Record<string, unknown>
 
@@ -168,11 +168,23 @@ export function parseEmptyBody(body: unknown): void {
   if (!record || Object.keys(record).length > 0) invalid()
 }
 
-export function parseExportBody(body: unknown): { revision?: number } {
+type ExportInput = { revision?: number; resolution?: ExportResolution; requestId?: string }
+
+export function parseExportBody(body: unknown): ExportInput {
   if (body === undefined) return {}
-  const record = exactRecord(body, ['revision'], [])
-  if (!Object.hasOwn(record, 'revision') || record.revision === undefined) return {}
-  const { revision } = record
-  if (!safeInt(revision) || revision < 0) invalid()
-  return { revision }
+  const { revision, resolution, requestId } = exactRecord(body, ['revision', 'resolution', 'requestId'], [])
+  const input: ExportInput = {}
+  if (requestId !== undefined) {
+    if (!isIdentifier(requestId)) invalid()
+    input.requestId = requestId
+  }
+  if (revision !== undefined) {
+    if (!safeInt(revision) || revision < 0) invalid()
+    input.revision = revision
+  }
+  if (resolution !== undefined) {
+    if (resolution !== '720p' && resolution !== '1080p') invalid()
+    input.resolution = resolution
+  }
+  return input
 }

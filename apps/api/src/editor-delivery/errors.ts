@@ -13,6 +13,7 @@ export type EditorDeliveryErrorCode =
   | 'EXPORT_REVISION_NOT_FOUND'
   | 'EXPORT_ITEM_NOT_FOUND'
   | 'EXPORT_ITEM_NOT_READY'
+  | 'EXPORT_ITEM_BUSY'
   | 'EXPORT_ITEM_ALREADY_READY'
   | 'EXPORT_RENDER_FAILED'
   | 'EXPORT_UPLOAD_FAILED'
@@ -91,6 +92,11 @@ export const EDITOR_DELIVERY_FAILURES: Readonly<Record<EditorDeliveryErrorCode, 
     status: 409,
     message: '导出项尚未就绪，无法下载。',
     reason: 'export_item_not_ready',
+  },
+  EXPORT_ITEM_BUSY: {
+    status: 409,
+    message: '导出项正在处理或已更新，请刷新导出历史。',
+    reason: 'export_item_busy',
   },
   EXPORT_ITEM_ALREADY_READY: {
     status: 409,

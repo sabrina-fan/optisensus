@@ -15,6 +15,8 @@ import type {
   ExportItemKind,
   ExportItemRecord,
   ExportRecord,
+  ExportResolution,
+  VideoOutput,
   HandoffRecord,
   ProjectPackageMetadata,
 } from './types.js'
@@ -156,6 +158,7 @@ function newItemRecords(
   exportId: string,
   revision: number,
   now: string,
+  output?: VideoOutput,
 ): ExportItemRecord[] {
   const stem = `project-${safeStem(scope.projectId)}-r${revision}`
   return ITEM_KINDS.map(([kind, extension, contentType]) =>
@@ -164,19 +167,42 @@ function newItemRecords(
       exportId,
       scope,
       kind,
-      fileName: `${stem}${extension}`,
+      fileName: `${stem}${output ? '-' + output.resolution : ''}${extension}`,
       contentType,
       now,
     }),
   )
 }
 
+function videoOutput(source: EditorSnapshot['source'], resolution: ExportResolution): VideoOutput {
+  const short = resolution === '1080p' ? 1080 : 720
+  const long = (short * 16) / 9
+  return {
+    resolution,
+    width: source.width > source.height ? long : short,
+    height: source.height > source.width ? long : short,
+  }
+}
+
 export function newExportRecord(
   scope: DeliveryServiceScope,
   revision: EditorRevisionRecord,
   now: string,
+  resolution?: ExportResolution,
+  requestId?: string,
 ): ExportRecord {
-  const exportId = `exp_${randomUUID()}`
+  const output = resolution && videoOutput(revision.snapshot.source, resolution)
+  const key = [
+    scope.workspaceId,
+    scope.ownerNamespace,
+    scope.workbench,
+    scope.projectId,
+    scope.userId,
+    revision.revision,
+    resolution ?? 'source',
+    requestId,
+  ]
+  const exportId = requestId ? 'exp_' + sha256Of(Buffer.from(JSON.stringify(key))) : `exp_${randomUUID()}`
   return {
     id: exportId,
     workspaceId: scope.workspaceId,
@@ -188,7 +214,8 @@ export function newExportRecord(
     summary: revision.summary,
     createdByUserId: scope.userId,
     createdAt: now,
-    items: newItemRecords(scope, exportId, revision.revision, now),
+    ...(output ? { output } : {}),
+    items: newItemRecords(scope, exportId, revision.revision, now, output),
   }
 }
 
@@ -220,7 +247,7 @@ async function buildItemBytes(
   try {
     if (kind === 'video') {
       const mix = record.snapshot.bookSound === undefined ? undefined : await renderBookMix(record)
-      return await renderProjectVideo({ snapshot: record.snapshot, assets, mix })
+      return await renderProjectVideo({ snapshot: record.snapshot, assets, mix, output: record.output })
     }
     return buildProjectPackage({
       snapshot: record.snapshot,
@@ -244,6 +271,7 @@ async function recordItemFailure(
   failure: EditorDeliveryError,
 ): Promise<ItemRunResult> {
   const updated = await deps.store.updateExportItem(deps.scope, item.exportId, item.id, {
+    expected: item,
     status: 'failed',
     errorCode: failure.code,
     errorMessage: genericMessageOf(failure.code),
@@ -272,6 +300,7 @@ export async function runExportItem(deps: ExportItemDeps, ctx: ItemRunContext): 
       holderId: `exportitem:${ctx.item.id}`,
     })
     const updated = await deps.store.updateExportItem(deps.scope, ctx.record.id, ctx.item.id, {
+      expected: ctx.item,
       status: 'ready',
       byteSize: uploaded.byteSize,
       sha256: uploaded.sha256,

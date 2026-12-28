@@ -4,16 +4,18 @@ import { editorAssetKey } from '../editor/timeline.ts'
 import { outputTimelineOf } from '../editor/pause-timeline.ts'
 import type { EditorSnapshot } from '../editor/types.ts'
 import { resolveTools } from '../render/engine-support.ts'
-import { probeMediaFile } from '../render/media.ts'
+import { probeMediaFile, type ProbedMedia } from '../render/media.ts'
 import { runSandboxCommand } from '../render/process.ts'
 import { buildSandboxEnv } from '../render/sandbox-policy.ts'
 import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../render/scratch.ts'
 import { buildRenderArgs } from './render-plan.ts'
+import type { VideoOutput } from './types.ts'
 
 export type ProjectVideoRenderInput = {
   mix?: Buffer | undefined
   snapshot: EditorSnapshot
+  output?: VideoOutput | undefined
   assets: ReadonlyMap<string, Buffer>
 }
 
@@ -62,24 +64,40 @@ async function writeInputFiles(
   return { sourcePath, replacementPaths }
 }
 
-function assertRenderedOutput(
-  probe: Awaited<ReturnType<typeof probeMediaFile>>,
-  snapshot: EditorSnapshot,
-): void {
+function assertRenderedOutput(probe: ProbedMedia, { snapshot, output }: ProjectVideoRenderInput): void {
   const video = probe.video
   if (!video || !probe.audio) throw new Error('成片缺少视频或音轨')
-  if (video.codec !== 'h264' || video.pixelFormat !== 'yuv420p') {
-    throw new Error('成片编码不符合约定')
-  }
-  if (video.width !== snapshot.source.width || video.height !== snapshot.source.height) {
-    throw new Error('成片尺寸与时间线不一致')
-  }
+  assertVideoFormat(video, output ?? snapshot.source)
   if (Math.abs(video.frameRate - snapshot.source.fps) > 0.02) {
     throw new Error('成片帧率与时间线不一致')
   }
-  if (video.frameCount !== null && video.frameCount !== outputTimelineOf(snapshot).outputFrameCount) {
+  const frames = outputTimelineOf(snapshot).outputFrameCount
+  if (output) assertDeliveryAudio(probe.audio, frames / snapshot.source.fps)
+  if (video.frameCount === null ? output !== undefined : video.frameCount !== frames)
     throw new Error('成片帧数与时间线不一致')
+}
+
+function assertVideoFormat(
+  video: NonNullable<ProbedMedia['video']>,
+  size: { width: number; height: number },
+) {
+  if (video.codec !== 'h264' || video.pixelFormat !== 'yuv420p') {
+    throw new Error('成片编码不符合约定')
   }
+  if (video.width !== size.width || video.height !== size.height) {
+    throw new Error('成片尺寸与导出规格不一致')
+  }
+}
+
+function assertDeliveryAudio(audio: NonNullable<ProbedMedia['audio']>, seconds: number) {
+  if (
+    audio.codec !== 'aac' ||
+    audio.sampleRate !== 48000 ||
+    audio.channels !== 2 ||
+    audio.durationSeconds === null ||
+    Math.abs(audio.durationSeconds - seconds) > 0.1
+  )
+    throw new Error('成片音轨格式或时长异常')
 }
 
 async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRenderInput): Promise<Buffer> {
@@ -101,6 +119,7 @@ async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRende
   const args = buildRenderArgs({
     snapshot,
     sourcePath,
+    output: input.output,
     bookMix: !!input.mix,
     replacementPaths,
     hasAudio: sourceProbe.audio !== null,
@@ -128,12 +147,13 @@ async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRende
     countFrames: true,
     invalidCode: 'RENDER_OUTPUT_INVALID',
   })
-  assertRenderedOutput(outputProbe, snapshot)
+  assertRenderedOutput(outputProbe, input)
   return await readFile(outputPath)
 }
 
 export async function renderProjectVideo(input: ProjectVideoRenderInput): Promise<Buffer> {
   if (
+    !input.output &&
     input.mix &&
     input.snapshot.replacements.length === 0 &&
     outputTimelineOf(input.snapshot).removedFrames === 0

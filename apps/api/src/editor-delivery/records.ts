@@ -199,10 +199,18 @@ export function exportItemRow(record: ExportItemRecord): Row {
   }
 }
 
+function readOutput(value: unknown) {
+  const output = objectOf(value, 'videoOutput')
+  const resolution = textOf(output, 'resolution')
+  if (resolution !== '720p' && resolution !== '1080p') missing('resolution')
+  return { resolution, width: intOf(output, 'width'), height: intOf(output, 'height') } as const
+}
+
 export function exportRecord(row: Row, items: readonly Row[]): ExportRecord {
   const workbench = textOf(row, 'workbench')
   if (workbench !== 'cy') missing('workbench')
-  const snapshot = objectOf(row.snapshotJson, 'snapshotJson') as unknown as EditorSnapshot
+  const { videoOutput, ...data } = objectOf(row.snapshotJson, 'snapshotJson')
+  const snapshot = data as unknown as EditorSnapshot
   const summary = objectOf(row.summaryJson, 'summaryJson') as unknown as EditorRevisionSummary
   return {
     id: textOf(row, 'id'),
@@ -212,6 +220,7 @@ export function exportRecord(row: Row, items: readonly Row[]): ExportRecord {
     projectId: textOf(row, 'projectId'),
     revision: intOf(row, 'revision'),
     snapshot,
+    ...(videoOutput === undefined ? {} : { output: readOutput(videoOutput) }),
     summary,
     createdByUserId: textOf(row, 'createdByUserId'),
     createdAt: isoOf(row.createdAt, 'createdAt'),
@@ -227,7 +236,7 @@ export function exportRow(record: Omit<ExportRecord, 'items'>): Row {
     workbench: record.workbench,
     projectId: record.projectId,
     revision: record.revision,
-    snapshotJson: record.snapshot,
+    snapshotJson: record.output ? { ...record.snapshot, videoOutput: record.output } : record.snapshot,
     summaryJson: record.summary,
     createdByUserId: record.createdByUserId,
     createdAt: new Date(record.createdAt),

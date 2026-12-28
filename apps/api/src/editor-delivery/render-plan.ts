@@ -1,8 +1,10 @@
 import { outputTimelineOf, type OutputTimeline } from '../editor/pause-timeline.ts'
 import type { EditorReplacement, EditorSnapshot } from '../editor/types.ts'
+import type { VideoOutput } from './types.ts'
 
 export type RenderPlanInput = {
   snapshot: EditorSnapshot
+  output?: VideoOutput | undefined
   sourcePath: string
   replacementPaths: readonly string[]
   bookMix?: boolean
@@ -158,7 +160,15 @@ export function buildRenderArgs(input: RenderPlanInput): string[] {
   const timeline = outputTimelineOf(snapshot)
   const outputDuration = secondsOf(timeline.outputFrameCount, fps)
   const filters: string[] = []
-  const videoOut = videoFilterChain(snapshot, timeline, filters)
+  let videoOut = videoFilterChain(snapshot, timeline, filters)
+  // 合成后再缩放，保证替换镜头和底片使用同一工程画幅。
+  if (input.output) {
+    const { width, height } = input.output
+    filters.push(
+      `[${videoOut}]scale=${width}:${height}:flags=lanczos:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[delivery]`,
+    )
+    videoOut = 'delivery'
+  }
   // A verified mix already contains the entire picture and AAC track. Let both streams reach EOF.
   const copy = input.bookMix && timeline.removedFrames === 0
   if (!copy) filters.push(audioFilter(snapshot, input.hasAudio, timeline, filters))
@@ -182,6 +192,7 @@ export function buildRenderArgs(input: RenderPlanInput): string[] {
     'libx264',
     '-preset',
     'veryfast',
+    ...(input.output ? ['-crf', '18'] : []),
     '-pix_fmt',
     'yuv420p',
     '-threads',

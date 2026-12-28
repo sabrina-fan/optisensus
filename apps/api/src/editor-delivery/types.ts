@@ -71,7 +71,11 @@ export type ExportItemRecord = {
   updatedAt: string
 }
 
+export type ExportResolution = '720p' | '1080p'
+export type VideoOutput = { resolution: ExportResolution; width: number; height: number }
+
 export type ExportRecord = {
+  output?: VideoOutput
   id: string
   workspaceId: string
   ownerNamespace: string
@@ -107,6 +111,7 @@ export type ExportUploadedVersion = {
 }
 
 export type ExportItemUpdate = {
+  expected: Pick<ExportItemRecord, 'updatedAt' | 'status' | 'attemptCount'>
   status: ExportItemStatus
   byteSize?: number | null
   sha256?: string | null
@@ -133,6 +138,7 @@ export type ExportItemView = {
 }
 
 export type ExportRecordView = {
+  output?: VideoOutput
   id: string
   projectId: string
   revision: number
