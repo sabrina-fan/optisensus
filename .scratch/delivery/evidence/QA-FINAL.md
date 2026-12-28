@@ -265,3 +265,7 @@ node --test --test-concurrency=1 --test-timeout=160000 apps/api/test/{qa-booktex
 复跑　`pnpm build:business`，业务仓设置本地中台根路径后执行 `pnpm --filter @optisensus/api test:qa`。定向 `node --test --test-concurrency=2 --test-timeout=180000 apps/api/test/{jm-009-budget-http,tasks-usage-ledger-http}.test.mts`。工作流页面使用 `pnpm --dir apps/web exec playwright test -c playwright.config.mts test/sh-workflow-budget.spec.mts --workers=1 --global-timeout=191000 --update-snapshots=none --trace=off --output=../../.cache/sun-budget`。
 
 结果　合并后主树构建通过。预算接口 16/16，双仓 QA 81 通过、0 失败，真实 COS 与模型两项默认跳过，未重投。全量 `pnpm verify full` 通过，记录 `0a5f4af6efbb40598e895f890e0c9699`。单测 356/356，架构新增债务 0。受影响范围 `pnpm affected` 选择全量，记录 `d148ada3094347b19a16a16da262fb19`。迁移全量回放原版 16 条，新版匹配 74/78，CY-017～020 暂缓。另在主树按编号分别执行 `pnpm migration:gate`，[六项严格检查](qa-final-1228/strict-19df4ec6.json)均通过，共 40 条登记样例，这六项自身的原版回放数均为 0。未据此签收原版逐项等价、QA-UX 或全系统交付。
+
+## 2026-12-28 分项复核
+
+[样例和界面](QA-PARITY.md#图书选题与授权展示复验)与[独立中台联调](QA-SHARED.md#独立中台联调)分开记账。`ea8bd5c1` 修复模型明确拒绝后预留未释放，五类合成拒绝占用从 700 回到 700，无新增受理。断流和未知结果仍待核。全量复跑发现 JM-010 迁移入口无法载入 HTTP 参数属性，`e68a6710` 分离错误类型后该编号门禁与 26 项单测通过。未代签锁版、真实对账或终审。

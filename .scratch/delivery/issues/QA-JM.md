@@ -61,3 +61,5 @@ Seedance 直连 403，既有 HappyWan 冒烟仅验证无参考的静音视频，
 **当前真实尝试（20261227 UTC）**　同版中台 `14e58961` 对 Seedance 纯文本 480p 仅提交并查询一次，返回 `MODEL_PROVIDER_REJECTED`、`retryable=false`，无任务号、输出或用量，未重投。见 [脱敏记录](../evidence/QA-AI/real-20261227/seedance-real-20261227.json) 与 [QA-JM 当前尝试](../evidence/QA-JM.md#当前部署-seedance-单次尝试2026-12-27-utc)。供应商账户或凭据不可用仍是外部阻断，不改变 `in-progress` 状态。
 
 **HappyWan reference 真实调用（2026-12-27 UTC，release `9aee`）**　中台 release `9aee77e81c74`（当前部署 `14e58961` 的祖先，HappyWan provider 未变）完成一次视频+音频参考的 `omniReferenceTaskType=reference` 调用，invocation `da508f28-fab5-4fac-9add-94b9fd873f91`，`succeeded`。产物 480×854、24 fps、49 帧、实际 2.041667 秒，带 `AI Generated` 水印；回执 `durationMs=2000` 与媒体验证时长不同；用量 `unknown/0`、费用未知。见[证据](../evidence/QA-JM.md#9aee-happywan-reference-真实调用2026-12-27-utc)和[真实成片截图](../evidence/mediakit-20261227/remote-9aee-happywan.png)。平台侧不再只有带水印纯文本冒烟，但业务全链路、真人/音色授权、官方无水印、费用与真实 COS 仍阻断，继续 `in-progress`。
+
+**2026-12-28 更新**　[独立中台实测](../evidence/QA-JM.md#独立中台转写及视频核价)确认转写、查单和业务撤权。视频核价缺价格，未新增生成。末项保持未签。
