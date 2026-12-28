@@ -1,3 +1,5 @@
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import { test } from 'node:test'
@@ -108,4 +110,120 @@ test('MP-005-C 业务模型网关传输层绝不允许签发 model.admin', async
     (error: unknown) => error instanceof Error && error.name === 'IdentityConfigError',
     '业务传输层必须拒绝 model.admin 签发',
   )
+})
+
+const chatModes = {
+  api: 'chat.completions',
+  nativeTools: true,
+  strictJsonSchema: true,
+  jsonSchema: false,
+  promptJson: true,
+  evidence: '模拟接口',
+  limitations: '封闭对象',
+}
+
+test('MP-SCHEMA 能力目录保留版本声明，非法声明整条拒绝，模式拒绝保留 422', async () => {
+  const { parseCapabilitiesResponse } = (await import(
+    new URL('../dist/mp-005-views.js', import.meta.url).href
+  )) as typeof import('../src/mp-005-views.ts')
+  const { failModelUpstream } = (await import(
+    new URL('../dist/model-gateway-http.js', import.meta.url).href
+  )) as typeof import('../src/model-gateway-http.ts')
+  const profile = {
+    profileKey: 'chat',
+    purpose: 'text.chat',
+    displayName: '测试',
+    provider: 'bailian',
+    modelId: 'chat-v1',
+    configVersion: 3,
+    capabilities: ['text.generate'],
+    parameters: {},
+    rateLimit: null,
+    available: true,
+    unavailableReason: null,
+    authorization: { state: 'active', authorized: true, expiresAt: null },
+  }
+  const read = (extra: object) =>
+    parseCapabilitiesResponse({
+      contractVersion: '0.8.0',
+      traceId: 'fixture',
+      profiles: [{ ...profile, ...extra }],
+    })
+  assert.deepEqual(read({}), [profile])
+  assert.deepEqual(read({ chatModes }), [{ ...profile, chatModes }])
+  assert.equal(read({ chatModes: { ...chatModes, strictJsonSchema: 'true' } }), undefined)
+  assert.equal(read({ chatModes, provider: 'http' }), undefined)
+  for (const code of ['MODEL_MODE_UNSUPPORTED', 'MODEL_SCHEMA_UNSUPPORTED'])
+    assert.throws(() => failModelUpstream(422, { code }, 'execution'), { code, status: 422 })
+})
+
+test('MP-SCHEMA 管理端读取已发布档案保留七字段并拦截未知字段', async () => {
+  const { parseProfileResponse } = (await import(
+    new URL('../dist/mp-005-admin-views.js', import.meta.url).href
+  )) as typeof import('../src/mp-005-admin-views.ts')
+  const now = '2026-12-28T00:00:00.000Z'
+  const read = (modes: unknown) =>
+    parseProfileResponse({
+      contractVersion: '0.8.0',
+      traceId: 'fixture',
+      profile: {
+        profileKey: 'chat',
+        purpose: 'text.chat',
+        displayName: '测试',
+        publishedVersion: 2,
+        enabled: true,
+        authorization: { state: 'active', authorized: true, expiresAt: null },
+        createdBy: 'admin',
+        createdAt: now,
+        updatedAt: now,
+        draftUpdatedBy: 'admin',
+        draftUpdatedAt: now,
+        draft: {
+          provider: 'bailian',
+          modelId: 'chat-v1',
+          credentialAlias: 'fixture',
+          capabilities: ['text.generate'],
+          parameters: {},
+          chatModes: modes,
+        },
+      },
+    })
+  assert.deepEqual(read(chatModes)?.draft.chatModes, chatModes)
+  assert.equal(read({ ...chatModes, secret: 'synthetic' }), undefined)
+})
+
+test('MP-SCHEMA 目录读取显式协商能力字段，旧服务返回普通 JSON 时不重试', async (t) => {
+  const { ModelGatewayClient } = (await import(
+    new URL('../dist/model-gateway.client.js', import.meta.url).href
+  )) as typeof import('../src/model-gateway.client.ts')
+  const { ModelConfigClient } = (await import(
+    new URL('../dist/model-config.client.js', import.meta.url).href
+  )) as typeof import('../src/model-config.client.ts')
+  const identity = resolveIdentityConfig(adminEnv())
+  const seen: unknown[] = []
+  const server = createServer((req, res) => {
+    seen.push([req.url, req.headers.accept])
+    res
+      .writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ contractVersion: '0.8.0', traceId: 'fixture', profiles: [] }))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(async () => {
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  })
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const platform = { baseUrl: 'http://127.0.0.1:' + String(address.port), timeoutMs: 3000 }
+  const caller = { actorId: 'tester', ownerNamespace: 'ns_alpha' }
+  const gateway = new ModelGatewayClient(platform, identity.serviceJwt)
+  const admin = new ModelConfigClient(platform, identity.platformAdminJwt)
+  assert.deepEqual(await gateway.listCapabilities(caller, {}, 'fixture'), [])
+  assert.deepEqual(await admin.listProfiles(caller, undefined, 'fixture'), [])
+  const accept = 'application/vnd.mp005.chat+json, application/json'
+  assert.deepEqual(seen, [
+    ['/v1/models/capabilities', accept],
+    ['/v1/models/profiles', accept],
+  ])
 })

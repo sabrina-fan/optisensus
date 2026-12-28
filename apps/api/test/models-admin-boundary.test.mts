@@ -146,3 +146,37 @@ test('SH-004 管理输入拒绝非法创建、改稿、发布、回退与授权�
     assert.equal(parseAuthorizationBody(badBody), undefined)
   }
 })
+
+test('MP-SCHEMA 管理端创建和修改保留完整声明，拒绝无法发布的声明', () => {
+  const chatModes = {
+    api: 'chat.completions',
+    nativeTools: true,
+    strictJsonSchema: true,
+    jsonSchema: false,
+    promptJson: true,
+    evidence: '模拟接口',
+    limitations: '封闭对象',
+  }
+  const config = { ...ADMIN_PARSE_CONFIG, provider: 'bailian', providerOptions: {}, chatModes }
+  assert.deepEqual(parseProfileUpdateBody({ config }), { config })
+  assert.deepEqual(
+    parseProfileCreateBody({ profileKey: 'test', purpose: 'text.chat', config })?.config,
+    config,
+  )
+  for (const patch of [
+    { provider: 'http' },
+    { capabilities: [] },
+    { providerOptions: { imageResultOrigins: [] } },
+    ...[
+      { extra: true },
+      { strictJsonSchema: 1 },
+      { promptJson: undefined },
+      { nativeTools: 'true' },
+      { jsonSchema: null },
+      { api: 'responses' },
+      { evidence: ' ' },
+      { limitations: 'x'.repeat(501) },
+    ].map((fields) => ({ chatModes: { ...chatModes, ...fields } })),
+  ])
+    assert.equal(parseProfileConfigInput({ ...config, ...patch }), undefined)
+})

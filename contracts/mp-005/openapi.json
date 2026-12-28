@@ -38,11 +38,11 @@
         ],
         "responses": {
           "200": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CapabilityListResponse"
+                  "$ref": "#/components/schemas/LegacyCapabilityListResponse"
                 },
                 "examples": {
                   "capabilities": {
@@ -92,6 +92,53 @@
                     }
                   }
                 }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityListResponse"
+                },
+                "examples": {
+                  "chat": {
+                    "value": {
+                      "contractVersion": "0.8.0",
+                      "traceId": "trace-1",
+                      "profiles": [
+                        {
+                          "profileKey": "chat-fixture",
+                          "purpose": "text.chat",
+                          "displayName": "默认对话模型",
+                          "provider": "bailian",
+                          "modelId": "synthetic-chat-v1",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "configVersion": 1,
+                          "parameters": {},
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "available": true,
+                          "unavailableReason": null,
+                          "authorization": {
+                            "state": "active",
+                            "authorized": true,
+                            "expiresAt": null
+                          },
+                          "chatModes": {
+                            "api": "chat.completions",
+                            "nativeTools": true,
+                            "strictJsonSchema": true,
+                            "jsonSchema": true,
+                            "promptJson": true,
+                            "evidence": "本机模拟供应商版本 1",
+                            "limitations": "工具仅同步，严格模式使用封闭对象"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
               }
             }
           },
@@ -135,11 +182,11 @@
         ],
         "responses": {
           "200": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileListResponse"
+                  "$ref": "#/components/schemas/LegacyProfileListResponse"
                 },
                 "examples": {
                   "profiles": {
@@ -198,6 +245,11 @@
                       ]
                     }
                   }
+                }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileListResponse"
                 }
               }
             }
@@ -291,6 +343,38 @@
                       }
                     }
                   }
+                },
+                "chat": {
+                  "value": {
+                    "profileKey": "chat-fixture",
+                    "purpose": "text.chat",
+                    "displayName": "默认对话模型",
+                    "config": {
+                      "provider": "bailian",
+                      "modelId": "synthetic-chat-v1",
+                      "credentialAlias": "vendor-primary",
+                      "capabilities": [
+                        "text.generate"
+                      ],
+                      "parameters": {},
+                      "rateLimit": {
+                        "maxRequests": 60,
+                        "windowMs": 60000
+                      },
+                      "providerOptions": {
+                        "endpoint": "http://127.0.0.1:8080"
+                      },
+                      "chatModes": {
+                        "api": "chat.completions",
+                        "nativeTools": true,
+                        "strictJsonSchema": true,
+                        "jsonSchema": true,
+                        "promptJson": true,
+                        "evidence": "本机模拟供应商版本 1",
+                        "limitations": "工具仅同步，严格模式使用封闭对象"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -298,11 +382,11 @@
         },
         "responses": {
           "201": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileResponse"
+                  "$ref": "#/components/schemas/LegacyProfileResponse"
                 },
                 "examples": {
                   "created": {
@@ -360,6 +444,11 @@
                     }
                   }
                 }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
               }
             }
           },
@@ -404,11 +493,11 @@
         ],
         "responses": {
           "200": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileResponse"
+                  "$ref": "#/components/schemas/LegacyProfileResponse"
                 },
                 "examples": {
                   "profile": {
@@ -465,6 +554,11 @@
                       }
                     }
                   }
+                }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
                 }
               }
             }
@@ -551,11 +645,11 @@
         },
         "responses": {
           "200": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileResponse"
+                  "$ref": "#/components/schemas/LegacyProfileResponse"
                 },
                 "examples": {
                   "updated": {
@@ -612,6 +706,11 @@
                       }
                     }
                   }
+                }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
                 }
               }
             }
@@ -673,11 +772,11 @@
         },
         "responses": {
           "201": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublishResponse"
+                  "$ref": "#/components/schemas/LegacyPublishResponse"
                 },
                 "examples": {
                   "published": {
@@ -776,6 +875,11 @@
                     }
                   }
                 }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishResponse"
+                }
               }
             }
           },
@@ -837,11 +941,11 @@
         },
         "responses": {
           "201": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublishResponse"
+                  "$ref": "#/components/schemas/LegacyPublishResponse"
                 },
                 "examples": {
                   "rolledBack": {
@@ -940,6 +1044,11 @@
                     }
                   }
                 }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishResponse"
+                }
               }
             }
           },
@@ -998,11 +1107,11 @@
         },
         "responses": {
           "200": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileResponse"
+                  "$ref": "#/components/schemas/LegacyProfileResponse"
                 },
                 "examples": {
                   "disabled": {
@@ -1059,6 +1168,11 @@
                       }
                     }
                   }
+                }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
                 }
               }
             }
@@ -1118,11 +1232,11 @@
         },
         "responses": {
           "200": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileResponse"
+                  "$ref": "#/components/schemas/LegacyProfileResponse"
                 },
                 "examples": {
                   "enabled": {
@@ -1179,6 +1293,11 @@
                       }
                     }
                   }
+                }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
                 }
               }
             }
@@ -1246,11 +1365,11 @@
         },
         "responses": {
           "200": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileResponse"
+                  "$ref": "#/components/schemas/LegacyProfileResponse"
                 },
                 "examples": {
                   "authorized": {
@@ -1308,6 +1427,11 @@
                     }
                   }
                 }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
               }
             }
           },
@@ -1351,11 +1475,11 @@
         ],
         "responses": {
           "200": {
-            "description": "成功响应",
+            "description": "成功响应。显式 Accept: application/vnd.mp005.chat+json 时可返回 chatModes，默认 JSON 保持旧版字段。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VersionListResponse"
+                  "$ref": "#/components/schemas/LegacyVersionListResponse"
                 },
                 "examples": {
                   "versions": {
@@ -1407,6 +1531,11 @@
                       ]
                     }
                   }
+                }
+              },
+              "application/vnd.mp005.chat+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionListResponse"
                 }
               }
             }
@@ -1988,6 +2117,155 @@
                       }
                     }
                   }
+                },
+                "strict": {
+                  "value": {
+                    "contractVersion": "0.8.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.chat",
+                    "profileKey": "chat-fixture",
+                    "idempotencyKey": "strict-sync",
+                    "parameters": {},
+                    "input": {
+                      "prompt": "返回包含 title 字符串的 JSON 对象",
+                      "responseFormat": {
+                        "type": "json_schema",
+                        "name": "note",
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "strict": true
+                      }
+                    },
+                    "expectedModel": {
+                      "modelId": "synthetic-chat-v1",
+                      "configVersion": 1
+                    }
+                  }
+                },
+                "ordinary": {
+                  "value": {
+                    "contractVersion": "0.8.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.chat",
+                    "profileKey": "chat-fixture",
+                    "idempotencyKey": "ordinary-sync",
+                    "parameters": {},
+                    "input": {
+                      "prompt": "返回包含 title 字符串的 JSON 对象",
+                      "responseFormat": {
+                        "type": "json_schema",
+                        "name": "note",
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "expectedModel": {
+                      "modelId": "synthetic-chat-v1",
+                      "configVersion": 1
+                    }
+                  }
+                },
+                "promptJson": {
+                  "value": {
+                    "contractVersion": "0.8.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.chat",
+                    "profileKey": "chat-fixture",
+                    "idempotencyKey": "promptJson-sync",
+                    "parameters": {},
+                    "input": {
+                      "prompt": "返回包含 title 字符串的 JSON 对象",
+                      "responseFormat": {
+                        "type": "prompt_json"
+                      }
+                    },
+                    "expectedModel": {
+                      "modelId": "synthetic-chat-v1",
+                      "configVersion": 1
+                    }
+                  }
+                },
+                "native": {
+                  "value": {
+                    "contractVersion": "0.8.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.chat",
+                    "profileKey": "chat-fixture",
+                    "idempotencyKey": "native-sync",
+                    "parameters": {},
+                    "input": {
+                      "prompt": "返回包含 title 字符串的 JSON 对象",
+                      "tools": [
+                        {
+                          "name": "note",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "title"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      ]
+                    },
+                    "expectedModel": {
+                      "modelId": "synthetic-chat-v1",
+                      "configVersion": 1
+                    }
+                  }
                 }
               }
             }
@@ -2089,6 +2367,34 @@
               }
             }
           },
+          "422": {
+            "description": "模式未声明、不支持或严格结构不兼容，建单前拒绝，不自动降级或重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "MODEL_MODE_UNSUPPORTED": {
+                    "value": {
+                      "code": "MODEL_MODE_UNSUPPORTED",
+                      "message": "MODEL_MODE_UNSUPPORTED",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  },
+                  "MODEL_SCHEMA_UNSUPPORTED": {
+                    "value": {
+                      "code": "MODEL_SCHEMA_UNSUPPORTED",
+                      "message": "MODEL_SCHEMA_UNSUPPORTED",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "default": {
             "description": "错误响应",
             "content": {
@@ -2169,6 +2475,117 @@
                       "prompt": "synthetic stream prompt"
                     }
                   }
+                },
+                "strict": {
+                  "value": {
+                    "contractVersion": "0.8.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.chat",
+                    "profileKey": "chat-fixture",
+                    "idempotencyKey": "strict-stream",
+                    "parameters": {},
+                    "input": {
+                      "prompt": "返回包含 title 字符串的 JSON 对象",
+                      "stream": true,
+                      "responseFormat": {
+                        "type": "json_schema",
+                        "name": "note",
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "strict": true
+                      }
+                    },
+                    "expectedModel": {
+                      "modelId": "synthetic-chat-v1",
+                      "configVersion": 1
+                    }
+                  }
+                },
+                "ordinary": {
+                  "value": {
+                    "contractVersion": "0.8.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.chat",
+                    "profileKey": "chat-fixture",
+                    "idempotencyKey": "ordinary-stream",
+                    "parameters": {},
+                    "input": {
+                      "prompt": "返回包含 title 字符串的 JSON 对象",
+                      "stream": true,
+                      "responseFormat": {
+                        "type": "json_schema",
+                        "name": "note",
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "expectedModel": {
+                      "modelId": "synthetic-chat-v1",
+                      "configVersion": 1
+                    }
+                  }
+                },
+                "promptJson": {
+                  "value": {
+                    "contractVersion": "0.8.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.chat",
+                    "profileKey": "chat-fixture",
+                    "idempotencyKey": "promptJson-stream",
+                    "parameters": {},
+                    "input": {
+                      "prompt": "返回包含 title 字符串的 JSON 对象",
+                      "stream": true,
+                      "responseFormat": {
+                        "type": "prompt_json"
+                      }
+                    },
+                    "expectedModel": {
+                      "modelId": "synthetic-chat-v1",
+                      "configVersion": 1
+                    }
+                  }
                 }
               }
             }
@@ -2182,6 +2599,34 @@
                 "schema": {
                   "type": "string",
                   "description": "每帧为 event: chunk|completed|error 与 data: JSON；JSON 形状见 StreamChunkEvent/StreamCompletedEvent/StreamErrorEvent。"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "模式未声明、不支持或严格结构不兼容，建单前拒绝，不自动降级或重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "MODEL_MODE_UNSUPPORTED": {
+                    "value": {
+                      "code": "MODEL_MODE_UNSUPPORTED",
+                      "message": "MODEL_MODE_UNSUPPORTED",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  },
+                  "MODEL_SCHEMA_UNSUPPORTED": {
+                    "value": {
+                      "code": "MODEL_SCHEMA_UNSUPPORTED",
+                      "message": "MODEL_SCHEMA_UNSUPPORTED",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
                 }
               }
             }
@@ -3067,6 +3512,9 @@
           },
           "generation": {
             "$ref": "#/components/schemas/GenerationConfig"
+          },
+          "chatModes": {
+            "$ref": "#/components/schemas/ChatModes"
           }
         },
         "required": [
@@ -3075,6 +3523,31 @@
           "credentialAlias",
           "capabilities",
           "parameters"
+        ],
+        "anyOf": [
+          {
+            "properties": {
+              "chatModes": false
+            }
+          },
+          {
+            "properties": {
+              "provider": {
+                "const": "bailian"
+              },
+              "capabilities": {
+                "contains": {
+                  "const": "text.generate"
+                }
+              },
+              "generation": false,
+              "providerOptions": {
+                "properties": {
+                  "imageResultOrigins": false
+                }
+              }
+            }
+          }
         ]
       },
       "Authorization": {
@@ -3181,6 +3654,9 @@
           },
           "generation": {
             "$ref": "#/components/schemas/GenerationConfig"
+          },
+          "chatModes": {
+            "$ref": "#/components/schemas/ChatModes"
           }
         },
         "required": [
@@ -3196,7 +3672,25 @@
           "available",
           "unavailableReason",
           "authorization"
-        ]
+        ],
+        "if": {
+          "required": [
+            "chatModes"
+          ]
+        },
+        "then": {
+          "properties": {
+            "provider": {
+              "const": "bailian"
+            },
+            "capabilities": {
+              "contains": {
+                "const": "text.generate"
+              }
+            },
+            "generation": false
+          }
+        }
       },
       "ProfileView": {
         "type": "object",
@@ -3698,7 +4192,8 @@
               }
             }
           }
-        }
+        },
+        "description": "严格及 prompt_json 在完整校验后交付。失败 output 为 null，保留已知用量。非法结构 MODEL_STRUCTURED_OUTPUT_INVALID，截断 MODEL_PROVIDER_ERROR，断流 MODEL_STREAM_INTERRUPTED。"
       },
       "ProfileCreateRequest": {
         "type": "object",
@@ -3900,8 +4395,29 @@
             },
             "description": "图文理解使用 messages。系统和助手消息为字符串，用户图文消息见 VisionUserContent。禁止在图片位置传入 URL、data URL 或原始字节。",
             "properties": {
-              "realtime": false
-            }
+              "realtime": false,
+              "chatModes": false,
+              "response_format": false,
+              "strict": false,
+              "responseFormat": {
+                "$ref": "#/components/schemas/ModelResponseFormat"
+              }
+            },
+            "anyOf": [
+              {
+                "properties": {
+                  "responseFormat": false
+                }
+              },
+              {
+                "properties": {
+                  "tools": false,
+                  "ocr": false,
+                  "depth": false,
+                  "generation": false
+                }
+              }
+            ]
           },
           "expectedModel": {
             "type": "object",
@@ -5417,6 +5933,677 @@
             }
           }
         }
+      },
+      "ChatModes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "api": {
+            "const": "chat.completions"
+          },
+          "nativeTools": {
+            "type": "boolean"
+          },
+          "strictJsonSchema": {
+            "type": "boolean"
+          },
+          "jsonSchema": {
+            "type": "boolean"
+          },
+          "promptJson": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "^(?!.*[\\u0000-\\u001f\\u007f])(?=.*\\S).+$"
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "^(?!.*[\\u0000-\\u001f\\u007f])(?=.*\\S).+$"
+          }
+        },
+        "required": [
+          "api",
+          "nativeTools",
+          "strictJsonSchema",
+          "jsonSchema",
+          "promptJson",
+          "evidence",
+          "limitations"
+        ]
+      },
+      "StrictChatObject": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "object"
+          },
+          "properties": {
+            "type": "object",
+            "maxProperties": 64,
+            "propertyNames": {
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StrictChatNode"
+            }
+          },
+          "required": {
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "additionalProperties": {
+            "const": false
+          }
+        },
+        "required": [
+          "type",
+          "properties",
+          "required",
+          "additionalProperties"
+        ],
+        "description": "每层 required 必须与 properties 键集合相等。服务端递归校验，最大深度 16，最多 256 个节点。"
+      },
+      "StrictChatNode": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StrictChatObject"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "array"
+              },
+              "items": {
+                "$ref": "#/components/schemas/StrictChatNode"
+              }
+            },
+            "required": [
+              "type",
+              "items"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "string"
+              },
+              "enum": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "integer"
+              },
+              "enum": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer"
+                }
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "number"
+              },
+              "enum": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "boolean"
+              },
+              "enum": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "null"
+              },
+              "enum": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "null"
+                }
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        ]
+      },
+      "ModelResponseFormat": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "enum": [
+                  "json_object",
+                  "prompt_json"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "json_schema"
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+                "default": "response"
+              },
+              "schema": {
+                "type": "object"
+              },
+              "strict": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "schema"
+            ],
+            "if": {
+              "required": [
+                "strict"
+              ],
+              "properties": {
+                "strict": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrictChatObject"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "LegacyProfileConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "modelId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:/@-]{1,128}$"
+          },
+          "credentialAlias": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "capabilities": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{0,63}$"
+            }
+          },
+          "parameters": {
+            "type": "object",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ParameterField"
+            }
+          },
+          "rateLimit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RateLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "providerOptions": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "generation": {
+            "$ref": "#/components/schemas/GenerationConfig"
+          }
+        },
+        "required": [
+          "provider",
+          "modelId",
+          "credentialAlias",
+          "capabilities",
+          "parameters"
+        ]
+      },
+      "LegacyProfileView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profileKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "draft": {
+            "$ref": "#/components/schemas/LegacyProfileConfig"
+          },
+          "publishedVersion": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "authorization": {
+            "$ref": "#/components/schemas/Authorization"
+          },
+          "draftUpdatedBy": {
+            "type": "string"
+          },
+          "draftUpdatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "profileKey",
+          "purpose",
+          "displayName",
+          "draft",
+          "publishedVersion",
+          "enabled",
+          "authorization",
+          "draftUpdatedBy",
+          "draftUpdatedAt",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "LegacyVersionView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "action": {
+            "enum": [
+              "publish",
+              "rollback"
+            ]
+          },
+          "sourceVersion": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "config": {
+            "$ref": "#/components/schemas/LegacyProfileConfig"
+          },
+          "changeSummary": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "version",
+          "action",
+          "sourceVersion",
+          "purpose",
+          "displayName",
+          "config",
+          "changeSummary",
+          "actorId",
+          "createdAt"
+        ]
+      },
+      "LegacyCapability": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profileKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "modelId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:/@-]{1,128}$"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "configVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ParameterField"
+            }
+          },
+          "rateLimit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RateLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "unavailableReason": {
+            "oneOf": [
+              {
+                "enum": [
+                  "MODEL_PROFILE_DISABLED",
+                  "MODEL_AUTHORIZATION_REVOKED",
+                  "MODEL_AUTHORIZATION_EXPIRED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "authorization": {
+            "$ref": "#/components/schemas/Authorization"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/GenerationConfig"
+          }
+        },
+        "required": [
+          "profileKey",
+          "purpose",
+          "displayName",
+          "provider",
+          "modelId",
+          "capabilities",
+          "configVersion",
+          "parameters",
+          "rateLimit",
+          "available",
+          "unavailableReason",
+          "authorization"
+        ]
+      },
+      "LegacyCapabilityListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyCapability"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "profiles"
+        ]
+      },
+      "LegacyProfileResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/LegacyProfileView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "profile"
+        ]
+      },
+      "LegacyProfileListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyProfileView"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "profiles"
+        ]
+      },
+      "LegacyVersionListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyVersionView"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "versions"
+        ]
+      },
+      "LegacyPublishResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/LegacyProfileView"
+          },
+          "version": {
+            "$ref": "#/components/schemas/LegacyVersionView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "profile",
+          "version"
+        ]
       }
     }
   }

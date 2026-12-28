@@ -1,4 +1,5 @@
-import { parseGenerationConfigView, type ModelGenerationConfigView } from './mp-005-generation-view.ts'
+import type { ChatModes } from './mp-005-chat.ts'
+import type { ModelGenerationConfigView } from './mp-005-generation-view.ts'
 import { MP005_PATTERNS, isJsonValue, isRecord, isSensitiveConfigKey } from './mp-005-contract.js'
 import {
   defined,
@@ -11,6 +12,7 @@ import {
   parseParameters,
   parsePattern,
   parsePositiveInt,
+  parseProfileFeatures,
   parseRateLimit,
   parseString,
   type ModelAuthorizationView,
@@ -19,6 +21,7 @@ import {
 } from './mp-005-views.js'
 
 type ModelProfileConfigView = {
+  readonly chatModes?: ChatModes
   provider: string
   modelId: string
   credentialAlias: string
@@ -123,9 +126,8 @@ function parseProfileConfig(value: unknown): ModelProfileConfigView | undefined 
     providerOptions: parseProviderOptions(value.providerOptions),
   }
   if (!defined(fields)) return undefined
-  if (value.generation === undefined) return fields
-  const generation = parseGenerationConfigView(value.generation)
-  return generation === undefined ? undefined : { ...fields, generation }
+  const features = parseProfileFeatures(value)
+  return features && { ...fields, ...features }
 }
 
 function parseProfile(value: unknown): ModelProfileAdminView | undefined {
