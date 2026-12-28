@@ -58,6 +58,23 @@ function portraitClip() {
   )
 }
 
+// 同库复核实例会恢复视频账单。仅合成转写和分析单留在语音模拟器，其他用量转交原中台。
+function routeVideoUsage(t: TestContext, env: Awaited<ReturnType<typeof startQaLoadEnvironment>>) {
+  const forward = globalThis.fetch
+  const prefix = env.provider.url + '/v1/usage/'
+  t.mock.method(globalThis, 'fetch', (...args: Parameters<typeof fetch>) => {
+    const url = args[0]
+    if (
+      typeof url === 'string' &&
+      url.startsWith(prefix) &&
+      !/^usage_sp[ca]_sim_/u.test(url.slice(prefix.length))
+    ) {
+      return forward(env.urls.platformApi + url.slice(env.provider.url.length), args[1])
+    }
+    return forward(...args)
+  })
+}
+
 async function services(t: TestContext) {
   assert.ok(process.env.OPTISENSUS_RUNTIME_ROOT, '须指定已构建的本机中台工作树')
   const admin = generateKeyPairSync('ed25519', {
@@ -78,6 +95,7 @@ async function services(t: TestContext) {
     assert.equal(existsSync(env.workspace), false)
     t.diagnostic(env.runId)
   })
+  routeVideoUsage(t, env)
   const group = await identity(env, 'jm')
   const video = portraitClip()
   const vendor = await provider({ defer: (step) => t.after(step) }, video)
@@ -144,6 +162,7 @@ async function setup(t: TestContext) {
   const budget = await readBudget()
   assert.equal(budget.account?.available_amount, 100000000)
   const path = jmTaskPath(group, project.id) + '/' + task.id
+  const recover = () => jmSend(env.ctx, group, 'GET', path + '/generation')
   const post = (suffix: string, body: unknown) => jmSend(env.ctx, group, 'POST', path + suffix, body)
   const generate = (action: string, body: unknown) =>
     jmSend(ctx, group, 'POST', path + '/generation/' + action, body)
@@ -152,7 +171,7 @@ async function setup(t: TestContext) {
   const version = async () => taskOf(await getTask(ctx, group, project, task.id), 200).version
   seedSpeechProfiles(env.simulator, group.namespace)
   setReviewScenarios(env.simulator, segments[0]!.text, { durationMs: 5000 })
-  return { group, post, generate, preview, version, applied, vendor, video, readBudget, adminPost }
+  return { group, post, generate, preview, version, applied, vendor, video, readBudget, adminPost, recover }
 }
 
 test('JM-006 / JM-012 生成首段取帧后仅重做第二段', async (t) => {
@@ -181,17 +200,20 @@ test('JM-006 / JM-012 生成首段取帧后仅重做第二段', async (t) => {
   const plan = await preview()
   assert.equal(plan.eligible, true, JSON.stringify(plan.blockers))
   assert.equal(plan.currentVersion?.sha256, sha256Hex(second))
-  const result = attemptOfAttempt(
-    await generate('remake', {
-      segmentIndex: 2,
-      expectedVersion: plan.taskVersion,
-      previewSignature: plan.previewSignature,
-      idempotencyKey: 'jm-bind-second',
-    }),
-  )
+  await assertRecoveryPreservesPreview(base, plan.taskVersion)
+  const request = {
+    segmentIndex: 2,
+    expectedVersion: plan.taskVersion,
+    previewSignature: plan.previewSignature,
+    idempotencyKey: 'jm-bind-second',
+  }
+  const result = attemptOfAttempt(await generate('remake', request))
   assert.equal(result.status, 'succeeded', result.errorCode ?? '')
   assert.equal(result.mode, 'replace')
   assert.equal(result.segmentIndex, 2)
+  const replay = attemptOfAttempt(await generate('remake', request))
+  assert.equal(replay.attemptId, result.attemptId)
+  assert.equal(replay.versionId, result.versionId)
   assert.equal(vendor.count(), 2)
   const after = await preview()
   assert.equal(after.currentVersion?.versionId, result.versionId)
@@ -206,6 +228,20 @@ test('JM-006 / JM-012 生成首段取帧后仅重做第二段', async (t) => {
 })
 
 type Scenario = Awaited<ReturnType<typeof setup>>
+
+// 在预览和重做之间主动从复核实例查首段待核回执，覆盖后台恢复与提交交错的时序。
+async function assertRecoveryPreservesPreview(base: Scenario, version: number) {
+  const before = await base.readBudget()
+  assert.equal(before.requests[0]?.status, 'review_required')
+  assert.ok(before.requests[0]?.usage_id)
+  const recovery = await base.recover()
+  assert.equal(recovery.status, 200, recovery.text)
+  const after = await base.readBudget()
+  assert.equal(await base.version(), version)
+  assert.deepEqual(after.requests, before.requests)
+  assert.deepEqual(after.ledger_entries, before.ledger_entries)
+  assert.equal(base.vendor.count(), 1)
+}
 
 async function reconcileSecond(base: Scenario, attemptId: string, plan: ReturnType<typeof previewOf>) {
   const { readBudget, group, generate, adminPost, vendor } = base
