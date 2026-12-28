@@ -217,9 +217,13 @@ function sharedVideoManifest(pngBytes: Buffer, videoBytes: Buffer): Record<strin
   }
 }
 
-export function sharedVideoPackage(): PackageFixture {
+function syntheticVideoBytes() {
   const videoBytes = Buffer.alloc(5000, 0x56)
   Buffer.from('synthetic-webm-shared-video-').copy(videoBytes, 0)
+  return videoBytes
+}
+
+export function sharedVideoPackage(videoBytes: Buffer = syntheticVideoBytes()): PackageFixture {
   const pngBytes = syntheticPng()
   const manifest = sharedVideoManifest(pngBytes, videoBytes)
   const archive = buildZip([

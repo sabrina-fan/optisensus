@@ -1,3 +1,4 @@
+import { verifyMarkedTransfer } from './support/ic-011-marked-transfer.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import type { FlowContext } from './support/identity-http-fixtures.mts'
@@ -142,4 +143,16 @@ for (const removed of ['node', 'asset'] as const) {
 
 test('IC-011 登记冲突且补偿失败时 Worker 能回收孤立持有，不误释放个人素材', async () => {
   await checkConcurrentRemoval(ctx, harness.env, 'node', true)
+})
+
+test('IC-011 水印视频跨空间转移后按新条目重登读取，不能挪用来源授权', async () => {
+  const requests = harness.env.platform.requests
+  const start = requests.length
+  await verifyMarkedTransfer(ctx)
+  const transfer = requests.slice(start)
+  assert.ok(transfer.length > 0)
+  assert.deepEqual(
+    transfer.filter((r) => /^\/v1\/(models|speech|usage)\//.test(r.pathname)),
+    [],
+  )
 })
