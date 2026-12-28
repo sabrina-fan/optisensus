@@ -140,8 +140,7 @@ function McpInstructions() {
       <p className={styles.hint}>
         独立 MCP 客户端向业务 API 的 <span className={styles.mono}>/v1/mcp/canvas</span> 发送 JSON-RPC 2.0
         请求，携带 <span className={styles.mono}>Authorization: Bearer &lt;令牌&gt;</span>。
-        仅暴露该授权内工具与节点；写工具只生成待确认变更，不自动落库；撤销后下一次请求立即失效。本页不调用
-        Codex、外部网页或真实外网。
+        客户端只能使用授权范围内的工具与节点。写操作需确认后才生效，撤销授权后将拒绝后续请求。请勿向他人分享令牌。
       </p>
     </div>
   )

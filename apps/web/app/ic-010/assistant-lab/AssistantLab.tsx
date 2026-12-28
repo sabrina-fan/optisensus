@@ -25,12 +25,10 @@ function LabHeader(props: {
 }) {
   return (
     <header className={styles.header}>
-      <p className={styles.eyebrow}>IC-010 · 无限画布 · 画布助手与工具调用</p>
+      <p className={styles.eyebrow}>IC-010 · 画布助手验收页</p>
       <h1 className={styles.title}>受控画布助手、独立 MCP 授权与变更审计</h1>
       <p className={styles.lede}>
-        画布助手经中台统一模型网关调用已发布模型，并持有独立 MCP
-        工具授权；只执行本人授权范围内的结构化画布节点操作，写操作保存为待确认变更，支持确认、拒绝、撤销与审计。仅使用合成画布、临时
-        PostgreSQL、本机模拟服务和离线 Chromium，不连接真实外网、Codex、COS、付费任务或生产库。
+        新建的画布会保存到所选工作空间。运行助手会调用当前环境配置的模型，可能产生费用。日常创作请进入画布项目，在画布中打开助手。
       </p>
       <div className={styles.toolbar}>
         <label className={styles.field} htmlFor="assistant-workspace">
@@ -55,8 +53,11 @@ function LabHeader(props: {
         <a className={styles.button} href="/workbench">
           返回工作空间总览
         </a>
-        <a className={styles.button} href="/ic-001/canvas">
-          画布项目管理
+        <a
+          className={styles.button}
+          href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(props.workspaceId)}
+        >
+          进入画布项目
         </a>
       </div>
     </header>
@@ -116,8 +117,7 @@ function LabPanels(props: { lab: LabState; workspaceId: string; canWrite: boolea
 function LabFooter() {
   return (
     <p className={styles.footer} data-testid="assistant-lab-footer">
-      本页仅用于 IC-010 本机验收：模型经中台 MP-005 网关本机模拟，画布与助手数据保存在临时
-      PostgreSQL；撤权、越界目标、未授权工具和非法结构均不执行；变更确认/撤销采用版本校验，不修改任何真实外部服务。
+      请使用测试空间和合成素材。助手只能在本人授权的范围内调用工具。画布变更需确认后才会应用，可拒绝、撤销或查看审计记录。
     </p>
   )
 }
