@@ -1,0 +1,170 @@
+{
+  "version": "4f532fd532809953a63e8698b2617413fdc97d44",
+  "kind": "cy",
+  "role": "member",
+  "actions": [
+    {
+      "action": "正式预览并切换",
+      "before": "member",
+      "role": "member",
+      "workbench": "cy",
+      "changed": true
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "cy",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "7ab0fd3b31",
+      "projects": 1
+    },
+    {
+      "action": "迁移授权"
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "cy",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "7ab0fd3b31",
+      "projects": 1
+    },
+    {
+      "action": "登录页 → 单工作台成员"
+    },
+    {
+      "action": "01-landing",
+      "overflow": 0
+    },
+    {
+      "action": "新建项目并打开"
+    },
+    {
+      "action": "02-editor",
+      "overflow": 0
+    },
+    {
+      "action": "从新工程剪辑回工作台，选择本项目的图书剪辑"
+    },
+    {
+      "action": "03-draft",
+      "overflow": 0
+    },
+    {
+      "action": "导入合成 PDF，打开六页图书，生成创意并修改文案"
+    },
+    {
+      "action": "04-film",
+      "overflow": 0
+    },
+    {
+      "action": "锁定配音 → 选第 2 套排版 → 确认 → 渲染并播放"
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "cy",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "7ab0fd3b31",
+      "projects": 2
+    },
+    {
+      "action": "退出并重新登录同一空间"
+    },
+    {
+      "action": "05-after-login",
+      "overflow": 0
+    },
+    {
+      "action": "重新选择原项目 → 图书剪辑 → 打开同名图书 → 出片历史"
+    },
+    {
+      "action": "subtitles.srt",
+      "bytes": 109,
+      "sha256": "bfc23905add23f2d87de4857fe934c61a01b5896c291e6ae600999adc7ba888c"
+    },
+    {
+      "action": "点击下载 subtitles.srt"
+    },
+    {
+      "action": "book.zip",
+      "bytes": 271514,
+      "sha256": "8869327b2cd05b56d201444b1628d156aaafc3d73b8e319dfd6d0544e3bfa581"
+    },
+    {
+      "action": "工程包校验",
+      "entries": 4
+    },
+    {
+      "action": "点击下载 book.zip"
+    },
+    {
+      "action": "实播后暂停",
+      "seconds": 8.4,
+      "width": 1080,
+      "height": 1920
+    },
+    {
+      "action": "06-download",
+      "overflow": 0
+    },
+    {
+      "action": "book.mp4",
+      "bytes": 307663,
+      "sha256": "c3a346d163a0180cbc9341cc18ec1572527fcf6272e16b2589d081a47a576b3d",
+      "probe": {
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1080,
+            "height": 1920,
+            "nb_frames": "252",
+            "side_data_list": [
+              {}
+            ]
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "nb_frames": "395"
+          }
+        ],
+        "format": {
+          "duration": "8.400000"
+        }
+      },
+      "decoded": true
+    },
+    {
+      "action": "图书出片历史 → 单击下载 MP4 → 比对回访成片"
+    },
+    {
+      "action": "06-project-history",
+      "overflow": 0
+    },
+    {
+      "action": "项目通用历史未收录图书成片"
+    },
+    {
+      "action": "项目历史成片中交叉查找"
+    },
+    {
+      "action": "完成"
+    }
+  ],
+  "blocked": 0,
+  "pageErrors": 0
+}

@@ -1,0 +1,168 @@
+{
+  "version": "4f532fd532809953a63e8698b2617413fdc97d44",
+  "kind": "jm",
+  "role": "member",
+  "actions": [
+    {
+      "action": "正式预览并切换",
+      "before": "member",
+      "role": "member",
+      "workbench": "jm",
+      "changed": true
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "jm",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "f5dd8efdbc",
+      "projects": 1
+    },
+    {
+      "action": "迁移授权"
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "jm",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "f5dd8efdbc",
+      "projects": 1
+    },
+    {
+      "action": "登录页 → 单工作台成员"
+    },
+    {
+      "action": "01-landing",
+      "overflow": 0
+    },
+    {
+      "action": "新建项目并打开"
+    },
+    {
+      "action": "人民币与积分独立，请求与回执一致",
+      "budget_cny": {
+        "currency": "CNY",
+        "amount": "100.000000"
+      },
+      "credit_budget": 600
+    },
+    {
+      "action": "02-v2",
+      "overflow": 0
+    },
+    {
+      "action": "制作台新建口播，修改标题与正文并保存"
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "jm",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "f5dd8efdbc",
+      "projects": 2
+    },
+    {
+      "action": "退出并重新登录同一空间"
+    },
+    {
+      "action": "从项目名进入制作台，选择原任务，核对身份与文案"
+    },
+    {
+      "action": "语速校准与均衡分段 → 按目标均衡分段"
+    },
+    {
+      "action": "实播后暂停",
+      "seconds": 4,
+      "width": 720,
+      "height": 1280
+    },
+    {
+      "action": "03-review",
+      "overflow": 0
+    },
+    {
+      "action": "复核片段 → 手工导入合成片段 → 试听 → 模拟语音复核"
+    },
+    {
+      "action": "04-composed",
+      "overflow": 0
+    },
+    {
+      "action": "合成与下载 → 验证授权门槛 → 本机合成"
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "jm",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "f5dd8efdbc",
+      "projects": 2
+    },
+    {
+      "action": "退出并重新登录同一空间"
+    },
+    {
+      "action": "从项目名进入制作台，选择原任务，核对身份与文案"
+    },
+    {
+      "action": "实播后暂停",
+      "seconds": 4,
+      "width": 720,
+      "height": 1280
+    },
+    {
+      "action": "05-final",
+      "overflow": 0
+    },
+    {
+      "action": "speech.mp4",
+      "bytes": 37656,
+      "sha256": "59a9fe24f5d605c910f4496c4f143def00d5b299e13567d5e139238b4277e971",
+      "probe": {
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 720,
+            "height": 1280,
+            "nb_frames": "96"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "nb_frames": "174"
+          }
+        ],
+        "format": {
+          "duration": "4.000000"
+        }
+      },
+      "decoded": true
+    },
+    {
+      "action": "重新登录后预览成片并下载核对回执摘要"
+    },
+    {
+      "action": "完成"
+    }
+  ],
+  "blocked": 0,
+  "pageErrors": 0
+}

@@ -1,0 +1,128 @@
+{
+  "version": "4f532fd532809953a63e8698b2617413fdc97d44",
+  "kind": "ic",
+  "role": "member",
+  "actions": [
+    {
+      "action": "正式预览并切换",
+      "before": "member",
+      "role": "member",
+      "workbench": "ic",
+      "changed": true
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "ic",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "04b52afbe9",
+      "projects": 0
+    },
+    {
+      "action": "迁移授权"
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "ic",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "04b52afbe9",
+      "projects": 0
+    },
+    {
+      "action": "登录页 → 单工作台成员"
+    },
+    {
+      "action": "01-landing",
+      "overflow": 0
+    },
+    {
+      "action": "打开画布项目 → 空库新建空白画布"
+    },
+    {
+      "action": "画布库改名"
+    },
+    {
+      "action": "02-doubleclick",
+      "overflow": 0
+    },
+    {
+      "action": "添加文本 → 双击编辑正文"
+    },
+    {
+      "action": "导入本机测试图并从正文连到图片"
+    },
+    {
+      "action": "保存 → 刷新核对正文、连线和图片宽度"
+    },
+    {
+      "action": "02-saved",
+      "overflow": 0
+    },
+    {
+      "action": "列表和详情核对",
+      "workbench": "ic",
+      "role": "member",
+      "canWrite": true,
+      "canConfigure": false,
+      "canManageMembers": false,
+      "scopedRoles": true,
+      "workspaceRole": null,
+      "opening": "04b52afbe9",
+      "projects": 0
+    },
+    {
+      "action": "退出并重新登录同一空间"
+    },
+    {
+      "action": "返回总览 → 最近画布 → 同名作品"
+    },
+    {
+      "action": "03-reopened",
+      "overflow": 0
+    },
+    {
+      "action": "media.png",
+      "bytes": 1079,
+      "sha256": "b85c8c3c3e8d3d8f66215cf98dc984f591b44a0feb541d7c7050be1b7b3047c0"
+    },
+    {
+      "action": "预览并核对下载素材原字节"
+    },
+    {
+      "action": "04-export",
+      "overflow": 0
+    },
+    {
+      "action": "canvas.zip",
+      "bytes": 2897,
+      "sha256": "0ae292514e216cb6f6ffbf12dfaa8655b4467a0a27dfdfdb550693d2a8218855"
+    },
+    {
+      "action": "归档检查",
+      "count": 1,
+      "title": true,
+      "body": true
+    },
+    {
+      "action": "05-roundtrip",
+      "overflow": 0
+    },
+    {
+      "action": "画布库导出 ZIP → 校验清单与完整性 → 从页面回导"
+    },
+    {
+      "action": "完成"
+    }
+  ],
+  "blocked": 0,
+  "pageErrors": 0
+}
