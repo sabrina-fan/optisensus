@@ -56,7 +56,8 @@ function checkMessages(body: unknown, assetId: string, versionId: string, sha256
   const expected = [
     {
       role: 'system',
-      content: '你是短视频视觉风格研究助手。根据参考片区间与关键帧摘要，输出可追溯的风格提案。',
+      content:
+        '你是短视频视觉风格研究助手。根据参考片区间与关键帧摘要，输出可追溯的风格提案。仅在已知目标动画时间轴时可用 frame 指定从 0 开始的展示帧号，不能用参考片引用序号代替。',
     },
     {
       role: 'user',

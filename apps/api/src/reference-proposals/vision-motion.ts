@@ -123,10 +123,10 @@ export async function studyMotion(
     await frames.recheck()
     attachPrevious(messages, input)
     const output = await submit(messages, round)
-    const { calls, record } = readTurn(output)
+    const { calls, record, sources } = readTurn(output, aliases)
     await frames.recheck()
     if (!calls.length) return { analysis: parseReport(record, times), referenceTimes: times }
-    const plans = calls.map((call: unknown) => frameCall(call, input, aliases))
+    const plans = calls.map((call: unknown) => frameCall(call, input, sources))
     const count = plans.reduce((n, plan) => n + plan.times.length, 0)
     total += count
     if (count > 8 || total > 48) invalid()
@@ -157,15 +157,16 @@ function checkFrameText(text: unknown, structured: unknown) {
   if (!isDeepStrictEqual(parsed, structured)) invalid()
 }
 
-function readTurn(output: unknown) {
+function readTurn(output: unknown, sources: readonly string[]) {
   if (!isRecord(output)) invalid()
   const calls = output.toolCalls === undefined ? [] : output.toolCalls
   if (!Array.isArray(calls) || calls.length > 8) invalid()
   const value = output.structured
-  if (!isRecord(value) || !Object.hasOwn(value, 'frameCalls')) return { calls, record: output }
+  if (!isRecord(value) || !Object.hasOwn(value, 'frameCalls')) return { calls, record: output, sources }
   if (calls.length) invalid()
   checkFrameText(output.text, value)
-  return frameTurn(value, output)
+  // frameCalls 只承载双片协议。阶段别名仅供原生 toolCalls 使用。
+  return { ...frameTurn(value, output), sources: ['video', 'reference'] }
 }
 
 function frameTurn(value: Record<string, unknown>, output: Record<string, unknown>) {

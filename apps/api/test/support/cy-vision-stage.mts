@@ -147,7 +147,21 @@ const draft = {
   idempotencyKey: 'web-stage',
   draft: { ack: true, script: '合成', configVersion: 1, parentId: null },
 }
-function setup(batch: ReturnType<typeof call>[], change?: (flow: ReturnType<typeof edition>) => void) {
+function responseFor(round: number, batch: ReturnType<typeof call>[], protocol?: 'native' | 'json') {
+  if (round === 1) {
+    if (!protocol) return { toolCalls: batch }
+    const structured = { frameCalls: batch }
+    return { structured, text: JSON.stringify(structured) }
+  }
+  if (round === 2) return { toolCalls: [call('reference', [1, 1.2, 1.4]), call('reference', [3, 3.2, 3.4])] }
+  return { structured: analysis }
+}
+
+function setup(
+  batch: ReturnType<typeof call>[],
+  change?: (flow: ReturnType<typeof edition>) => void,
+  protocol?: 'native' | 'json',
+) {
   const flow = edition()
   const captures: string[] = [],
     orders: string[] = []
@@ -158,6 +172,7 @@ function setup(batch: ReturnType<typeof call>[], change?: (flow: ReturnType<type
           profileKey: 'vision',
           configVersion: 1,
           available: true,
+          chatModes: protocol && { nativeTools: protocol === 'native' },
           capabilities: ['text.generate', 'vision.analyze'],
         },
       ]
@@ -165,12 +180,7 @@ function setup(batch: ReturnType<typeof call>[], change?: (flow: ReturnType<type
     async submitInvocation(_caller: unknown, request: unknown) {
       orders.push(JSON.stringify(request))
       if (orders.length === 1) change?.(flow)
-      const output =
-        orders.length === 1
-          ? { toolCalls: batch }
-          : orders.length === 2
-            ? { toolCalls: [call('reference', [1, 1.2, 1.4]), call('reference', [3, 3.2, 3.4])] }
-            : { structured: analysis }
+      const output = responseFor(orders.length, batch, protocol)
       return {
         replayed: false,
         invocation: { invocationId: String(orders.length), status: 'succeeded', output },
@@ -281,5 +291,16 @@ test('CY-005 样片阶段只发布本版样片别名，禁止提前读取成片'
       assert.equal(s.captures[8], 'av_sample')
     }
     assert.doesNotMatch(s.orders[0]!, /final/)
+  }
+})
+
+test('CY-005 即使档案支持原生工具，普通 JSON 回执也不能读取审批成果', async () => {
+  for (const protocol of ['json', 'native'] as const) {
+    for (const asset of ['preview', 'final', 'out/sample.mp4', 'out/final.mp4']) {
+      const s = setup([call('reference'), call(asset)], undefined, protocol)
+      await assert.rejects(s.send(), { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
+      assert.deepEqual([s.orders.length, s.captures.length], [1, 8])
+      if (protocol === 'json') assert.doesNotMatch(s.orders[0]!, /preview|final|out\//)
+    }
   }
 })
