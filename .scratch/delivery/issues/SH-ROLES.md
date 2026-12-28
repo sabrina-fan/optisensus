@@ -4,7 +4,13 @@
 
 **Blocked by:** BASE-003
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　t17b 服务端和迁移，t17d 正式前端，t4r 整合复验
+
+**复用核对**　沿用现有账号、工作空间、工作台开通及资源归属。服务端 c0fae335、c1d8a2e6 已合入 e0c42797，见[迁移与授权矩阵](../evidence/SH-ROLES.md)。正式页面完成后再签收。
+
+**写入文件**　Optisensus/apps/api/src/access-roles.ts、Optisensus/apps/api/src/access-roles.controller.ts、Optisensus/apps/api/src/access-role-scopes.ts、Optisensus/apps/api/src/workbench-access.service.ts、Optisensus/infrastructure/database/prisma/business/migrations/20270101020000_sh_roles/migration.sql、Optisensus/infrastructure/database/prisma/auth/migrations/20270101020000_sh_roles/migration.sql、Optisensus/apps/web/app/workbench/WorkbenchView.tsx、Optisensus/apps/web/test/sh-roles.spec.mts、Optisensus/.scratch/delivery/evidence/SH-ROLES.md
 
 **原任务归属**　SH-ROLES
 
