@@ -15,6 +15,7 @@ export type ContractName =
   | 'mp-005'
   | 'mp-006'
   | 'mp-cny'
+  | 'mp-cost'
 
 export const contractNames: readonly ContractName[] = [
   'mp-002',
@@ -26,6 +27,7 @@ export const contractNames: readonly ContractName[] = [
   'mp-005',
   'mp-006',
   'mp-cny',
+  'mp-cost',
 ]
 
 const mediaV31Schemas = [
@@ -99,6 +101,7 @@ const layouts: Record<
       'StreamErrorEvent',
     ],
   },
+  'mp-cost': { localDirectory: 'contracts/mp-cost', requestVersionSchemas: [] },
   'mp-cny': {
     localDirectory: 'contracts/mp-cny',
     requestVersionSchemas: [],
