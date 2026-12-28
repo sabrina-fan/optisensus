@@ -69,7 +69,10 @@ async function chart() {
   assert.deepEqual(results.split(/\s+/), ['sat', 'unsat', 'sat'])
   const amounts = command(z3, ['-T:15', 'Cny.smt2'])
   assert.deepEqual(amounts.split(/\s+/), ['unsat', 'sat', 'sat', 'sat'])
-  writeFileSync(join(scratch, 'z3.txt'), results + '\n' + amounts)
+  const cost = command(z3, ['-T:15', 'ModelCost.smt2'])
+  assert.deepEqual(cost.split(/\s+/), ['unsat', 'sat', 'sat', 'sat'])
+  writeFileSync(join(scratch, 'z3.txt'), [results, amounts, cost].join('\n'))
+  console.log('Z3 逐单确认后只扣实付一次，待核保留预留，实扣零可释放')
   console.log('Z3 人民币合计可无损还原，缺币种不换算，零值和上界可达')
   console.log('Z3 正常模型可满足，结算不守恒无解，重复扣款反例可满足')
 }
@@ -131,6 +134,12 @@ const fingerprintInputs = [
   'apps/api/src/canvas-derived-asset.ts',
   'apps/api/src/canvas-frame-request.ts',
   'apps/api/src/asset-preview-write-platform.ts',
+  'contracts/mp-cost/openapi.json',
+  'contracts/mp-cny/openapi.json',
+  'apps/api/src/model-cost.ts',
+  'apps/api/src/model-gateway-budget.ts',
+  'apps/api/src/budget-model-cost.ts',
+  'apps/api/src/budgeted-call.service.ts',
   'apps/api/src/budget-lifecycle.ts',
   'apps/api/src/budget-scope.ts',
   'apps/api/src/budget-hypit.ts',
@@ -154,9 +163,15 @@ const fingerprintInputs = [
   'tools/dev/execution.machine.mts',
   'tools/dev/formal.test.mts',
   'tools/dev/formal.mts',
-  ...['Frame.cfg', 'Frame.tla', 'Gate.lean', 'Quota.smt2', 'Cny.smt2', 'frame-view.mjs'].map(
-    (name) => 'tools/formal/' + name,
-  ),
+  ...[
+    'Frame.cfg',
+    'Frame.tla',
+    'Gate.lean',
+    'Quota.smt2',
+    'Cny.smt2',
+    'ModelCost.smt2',
+    'frame-view.mjs',
+  ].map((name) => 'tools/formal/' + name),
 ]
 function fingerprint() {
   return Object.fromEntries(

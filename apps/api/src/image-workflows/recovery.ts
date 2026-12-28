@@ -1,6 +1,6 @@
 import { AccessError, accessFail } from '../access-policy.js'
 import type { BudgetedCallService } from '../budgeted-call.service.js'
-import { modelTrace } from '../model-gateway-budget.js'
+import { detailReader, modelTrace } from '../model-gateway-budget.js'
 import type { PlatformGatewayService } from '../platform-gateway.service.js'
 import type { ImageWorkflowStore } from '../image-workflow-store.js'
 import type { WorkflowModels } from './model.js'
@@ -43,7 +43,7 @@ export async function recoverInvocation(
       verifyGeneration(run, item, invocation)
       return invocation
     },
-    (id) => client.getUsageDetail(caller, id, trace),
+    detailReader(client, caller, trace),
   )
   return recovered?.invocationId ?? null
 }

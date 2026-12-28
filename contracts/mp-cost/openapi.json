@@ -530,7 +530,8 @@
         "required": [
           "contractVersion",
           "traceId",
-          "account"
+          "account",
+          "reconciliation"
         ],
         "properties": {
           "contractVersion": {
@@ -556,6 +557,135 @@
                 "$ref": "#/components/schemas/Cny"
               }
             }
+          },
+          "reconciliation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "usageId",
+                  "state",
+                  "priceVersion",
+                  "calculatedCny",
+                  "differenceCny",
+                  "direction"
+                ],
+                "properties": {
+                  "usageId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "confirmed",
+                      "conflict"
+                    ]
+                  },
+                  "priceVersion": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^\\S(?:.*\\S)?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "calculatedCny": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Cny"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "differenceCny": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Cny"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "direction": {
+                    "enum": [
+                      "equal",
+                      "below",
+                      "above",
+                      null
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "differenceCny": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "direction": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "direction": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "const": "confirmed"
+                    },
+                    "calculatedCny": {
+                      "$ref": "#/components/schemas/Cny"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "usageId",
+                  "state",
+                  "calculationError"
+                ],
+                "properties": {
+                  "usageId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "confirmed",
+                      "conflict"
+                    ]
+                  },
+                  "calculationError": {
+                    "const": "AMOUNT_OUT_OF_RANGE"
+                  }
+                }
+              }
+            ]
           }
         }
       },
