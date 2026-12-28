@@ -132,6 +132,15 @@ export async function createWorkspace(
   return body.workspace.id
 }
 
+// 以创建时的命名空间固定开通号，旧场景不能在重开后自动绑定新账户。
+const openingIds = new Map<string, string>()
+
+export function openingIdFor(namespace: string): string {
+  const id = openingIds.get(namespace)
+  assert.ok(id, '测试场景未记录开通号')
+  return id
+}
+
 export async function grantEntitlement(
   ctx: PermissionContext,
   _cookie: string,
@@ -143,8 +152,10 @@ export async function grantEntitlement(
     body: { workbench, entitlementId: null },
   })
   assert.equal(granted.status, 200, granted.text)
-  const body = granted.body as { ownerNamespace: string }
+  const body = granted.body as { ownerNamespace: string; entitlementId: string }
   assert.match(body.ownerNamespace, /^ns_[a-f0-9]{32}$/u)
+  assert.ok(body.entitlementId)
+  openingIds.set(body.ownerNamespace, body.entitlementId)
   const ownerEmail = owners.get(workspaceId)
   if (ownerEmail) {
     const ownerId = await lookupUserId(ctx, ownerEmail)
@@ -152,8 +163,7 @@ export async function grantEntitlement(
       method: 'POST',
       body: {
         workbench,
-        entitlementId: (await roleState(ctx, workspaceId)).workbenches.find((w) => w.workbench === workbench)!
-          .entitlementId,
+        entitlementId: body.entitlementId,
         userId: ownerId,
         role: 'admin',
       },
