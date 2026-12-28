@@ -58,11 +58,12 @@ function assertSubmitAllowed(
   state: JmGenerationState,
   input: GenerationSubmitBodyInput,
 ): void {
-  if (input.expectedVersion !== undefined && task.version !== input.expectedVersion) {
-    throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
-  }
+  // 停止后查单仍可能推进版本。新提交应始终收到停止原因。
   if (state.stoppedAt !== null) {
     throw new JmError('JM_GENERATION_STOPPED', '任务已停止，不能继续生成下一段')
+  }
+  if (input.expectedVersion !== undefined && task.version !== input.expectedVersion) {
+    throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
   }
   if (activeGenerationRecord(state)) {
     throw new JmError('JM_GENERATION_IN_PROGRESS', '当前有生成任务正在进行，请先查单或停止')
