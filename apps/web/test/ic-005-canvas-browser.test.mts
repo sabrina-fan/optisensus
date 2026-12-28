@@ -398,3 +398,14 @@ test('IC-GLB 两名员工独立项目并行使用原版第三机位，换设备�
   t.after(() => browser.close())
   await simultaneousStages(browser, services)
 })
+
+test('IC-DIR-VIEW 交互取景与绑定在保存重开后保持，快捷机位不影响其他机位', { timeout: 100000 }, async (t) => {
+  const { verifyView } = await import('./support/ic-005-view.mts')
+  const services = await directorServices()
+  t.after(() => services.close())
+  const browser = await chromium.launch({
+    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+  })
+  t.after(() => browser.close())
+  await verifyView(browser, services)
+})

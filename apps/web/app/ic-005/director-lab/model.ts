@@ -31,6 +31,7 @@ export type DirectorObject = {
 }
 
 export type DirectorCamera = {
+  targetObjectId?: string
   id: string
   name: string
   fov: number
