@@ -12,8 +12,6 @@ async function requireAccess(access: AccessStore, input: SetBudgetAccountInput) 
   const { workspaceId, workbench, ownerNamespace, userId, actorUserId } = input
   const workspace = await access.workspaceById(workspaceId)
   if (!workspace) deny()
-  // 旧制保留历史预算管理语义。完成全量切换后仅移除此分支。
-  if (!workspace.scopedRoles) return
   const opening = await access.entitlementFor(workspaceId, workbench)
   if (!opening || opening.ownerNamespace !== ownerNamespace) deny()
   const member = await access.membershipFor(workspaceId, userId)
