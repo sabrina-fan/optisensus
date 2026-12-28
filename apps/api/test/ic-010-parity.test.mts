@@ -1,3 +1,4 @@
+import { verifyIntent } from './support/ic-010-intent.mts'
 import { assertToolSemantics } from './ic-010-tool-semantics.mts'
 import { assertWriteHistory, verifyNodeReadHistory } from './ic-010-tool-history.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
@@ -390,3 +391,5 @@ test('IC-010 已受理但提案越权的键不能改为另一请求再次执行'
   assert.equal(harness.simulator.requests.length, count)
   assert.deepEqual(await listChanges(harness, sc, id), [])
 })
+
+test('IC-010 同一只读授权按本轮创作意图选择领域指引，续轮不沿用旧意图', () => verifyIntent(suite))
