@@ -387,7 +387,8 @@ export function requestVideo(draft: Draft, items: Catalog) {
   }
   const result = validateVideoDraft(policy, form, items.assets, newVideoIdempotencyKey())
   if (!result.ok) throw new Error(result.errors.join('，'))
-  return result.body
+  const { modelId, configVersion } = policy.profile
+  return { ...result.body, expectedModel: { modelId, configVersion } }
 }
 
 export function exportPlan(plan: Plan) {

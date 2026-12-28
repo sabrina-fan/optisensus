@@ -3,6 +3,7 @@ import { startWebServices, type WebServices } from './support/identity-web-servi
 import { blockExternal } from './support/identity-web-support.mts'
 import { setRoutes, type Capture } from './support/ic-013-hypit-routes.mts'
 import {
+  confirmUnknown,
   analyzeWithStop,
   choosePersonalSource,
   openHypit,
@@ -87,6 +88,7 @@ test('IC-013 分析终态失败后换键重试，视频参数被拒后可编辑�
   )
   const generate = page.getByRole('button', { name: '生成视频' })
   await generate.click()
+  await confirmUnknown(page)
   await expect(page.getByRole('status')).toContainText('请修改视频参数')
   await expect(page.getByLabel('复刻提示词')).toBeEditable()
   await expect(page.getByRole('button', { name: '继续查询' })).toHaveCount(0)
@@ -94,6 +96,7 @@ test('IC-013 分析终态失败后换键重试，视频参数被拒后可编辑�
   await page.reload()
   await page.getByLabel('复刻提示词').fill('从海面推向沙滩')
   await generate.click()
+  await confirmUnknown(page)
   await expect(page.getByRole('button', { name: '停止查询' })).toBeVisible()
   expect(capture.generate).toHaveLength(1)
   expect(blocked).toEqual([])

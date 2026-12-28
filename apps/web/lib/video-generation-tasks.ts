@@ -27,7 +27,7 @@ function newVideoTaskId(): string {
 }
 
 export function serializeVideoTasks(tasks: readonly VideoTaskRecord[]): string {
-  return JSON.stringify(tasks)
+  return JSON.stringify(tasks.map((task) => ({ ...task, fee: undefined })))
 }
 
 export function createSubmittingTask(input: {
@@ -86,6 +86,7 @@ export function applyVideoSubmitResult(
     status: statusOfInvocation(result.invocation.status),
     replayed: result.replayed,
     invocation: result.invocation,
+    ...(result.fee && { fee: result.fee }),
     generation: result.generation,
     registered: result.registered,
     error: taskErrorOfInvocation(result.invocation.error),
@@ -129,6 +130,7 @@ export function applyVideoCollectResult(
     ...task,
     status: statusOfInvocation(result.invocation.status),
     invocation: result.invocation,
+    ...(result.fee && { fee: result.fee }),
     generation: result.generation,
     registered: result.registered,
     error: taskErrorOfInvocation(result.invocation.error),

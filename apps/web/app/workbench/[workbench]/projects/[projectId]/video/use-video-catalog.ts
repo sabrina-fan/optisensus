@@ -52,15 +52,16 @@ function draftAfterReload(
 async function loadCatalog(
   workspaceId: string,
   projectId: string,
+  wb: 'ic' | 'cy',
 ): Promise<{ models: ModelCapability[]; assets: VideoAsset[]; policies: VideoModelPolicy[] }> {
   const [models, assets] = await Promise.all([
-    fetchVideoCreationModels(workspaceId),
-    fetchVideoAssets(workspaceId, projectId),
+    fetchVideoCreationModels(workspaceId, wb),
+    fetchVideoAssets(workspaceId, projectId, wb),
   ])
   return { models, assets, policies: videoPoliciesOf(models) }
 }
 
-export function useVideoCatalog(workspaceId: string, projectId: string): VideoCatalog {
+export function useVideoCatalog(workspaceId: string, projectId: string, wb: 'ic' | 'cy'): VideoCatalog {
   const [models, setModels] = useState<ModelCapability[]>([])
   const [assets, setAssets] = useState<VideoAsset[]>([])
   const [draft, setDraft] = useState<VideoFormDraft | null>(null)
@@ -73,16 +74,16 @@ export function useVideoCatalog(workspaceId: string, projectId: string): VideoCa
   )
   const reloadAssets = useCallback(async () => {
     try {
-      setAssets(await fetchVideoAssets(workspaceId, projectId))
+      setAssets(await fetchVideoAssets(workspaceId, projectId, wb))
     } catch {
       // 成功后刷新素材列表失败不影响已归档结果展示
     }
-  }, [workspaceId, projectId])
+  }, [workspaceId, projectId, wb])
   const reload = useCallback(async () => {
     setLoading(true)
     setLoadError(null)
     try {
-      const loaded = await loadCatalog(workspaceId, projectId)
+      const loaded = await loadCatalog(workspaceId, projectId, wb)
       setModels(loaded.models)
       setAssets(loaded.assets)
       setDraft((current) => draftAfterReload(current, loaded.policies))
@@ -91,7 +92,7 @@ export function useVideoCatalog(workspaceId: string, projectId: string): VideoCa
     } finally {
       setLoading(false)
     }
-  }, [workspaceId, projectId])
+  }, [workspaceId, projectId, wb])
   useEffect(() => {
     void reload()
   }, [reload])

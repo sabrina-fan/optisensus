@@ -14,7 +14,7 @@ import {
 } from '../../../lib/model-settings-client.ts'
 import { parseInvocationSubmitEnvelope } from '../../../lib/model-settings-envelopes.ts'
 import type { ModelCapability, ModelInvocation } from '../../../lib/model-settings-types.ts'
-import { collectVideoGeneration, submitVideoGeneration } from '../../../lib/video-generation-client.ts'
+import { nodeVideo } from './canvas-node-video.ts'
 import { appendTextResult, field, planNode, textTargetCount } from './canvas-node-plan.ts'
 import { nodePurpose, nodeRequest, type VideoOptions } from './canvas-node-request.ts'
 
@@ -114,13 +114,21 @@ async function generate(
   if (!projectId) throw new Error('请选择可写项目')
   const path = imageCreationProjectBase(workspaceId, projectId) + '/models/generate'
   const count = Number(body.count)
+  if (body.kind === 'video') {
+    const result = await nodeVideo(run, body, id, async () => {
+      await preflight(path, body, profile)
+      await authorizedProfile(run, 'video')
+      await currentCanvas(run)
+      await reserve()
+    })
+    return receipt(result.invocation, profile, id, result.output)
+  }
   if (!id) {
     await preflight(path, body, profile)
     await authorizedProfile(run, field(body.kind))
     await currentCanvas(run)
     await reserve()
   }
-  if (body.kind === 'video') return generateVideo(run, body, id)
   const payload = id
     ? await request(path + '/' + encodeURIComponent(id) + '?kind=image&count=' + count)
     : await request(path, body)
@@ -283,20 +291,6 @@ function audioVersion(value: Record<string, unknown>) {
     : ''
 }
 
-async function generateVideo(run: NodeRun, body: Record<string, unknown>, id: string | null) {
-  const { workspaceId, projectId, profile } = run
-  const count = Number(body.count)
-  const result = id
-    ? await collectVideoGeneration(workspaceId, projectId, id)
-    : await submitVideoGeneration(workspaceId, projectId, body as Parameters<typeof submitVideoGeneration>[2])
-  const versions = result.registered.map((r) => r.version.versionId)
-  const ok =
-    result.generation?.kind === 'video' &&
-    result.generation.artifacts.length === count &&
-    versions.length === count
-  return receipt(result.invocation, profile, id, ok ? versions.join('、') : '')
-}
-
 export function nodeScope(run: NodeRun, requestBody: Record<string, unknown>) {
   const { workspaceId, canvas, nodeId, profile } = run
   const scope = [
@@ -415,4 +409,10 @@ async function vision(run: NodeRun, body: Record<string, unknown>, id: string | 
   if (!result) throw new Error('看图回执无效，请按原输入恢复')
   const { invocation } = result
   return receipt(invocation, run.profile, id, field(asRecord(invocation.output)?.text))
+}
+
+export function nodeErrorMessage(error: unknown) {
+  if (!(error instanceof Error)) return '节点生成失败'
+  const code = field(asRecord(error)?.code)
+  return code ? code + ' · ' + error.message : error.message
 }

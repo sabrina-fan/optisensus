@@ -2,6 +2,9 @@
 
 import {
   preflightVideoGeneration,
+  confirmVideoGeneration,
+  recoverVideoGeneration,
+  videoPath,
   submitVideoGeneration,
   videoFailureInfoOf,
 } from '../../../../../../lib/video-generation-client.ts'
@@ -23,7 +26,7 @@ export function useVideoRecover(
   catalog: VideoCatalog,
   store: VideoTaskStore,
 ): VideoRecoverAction {
-  const { workspaceId, projectId, canWrite, busyKey, setBusyKey, setNotice, inFlightRef } = session
+  const { canWrite, busyKey, setBusyKey, setNotice, inFlightRef } = session
   const { reloadAssets } = catalog
   const { replaceTask } = store
   const recoverTask = async (task: VideoTaskRecord): Promise<void> => {
@@ -38,7 +41,7 @@ export function useVideoRecover(
       updatedAt: nowIso(),
     }))
     try {
-      const result = await submitVideoGeneration(workspaceId, projectId, task.request)
+      const result = await resume(session, task)
       applySubmissionOutcome({ replaceTask, setNotice, reloadAssets }, task.id, result)
     } catch (caught) {
       const failure = videoFailureInfoOf(caught)
@@ -75,9 +78,14 @@ export function useVideoRetry(
     setNotice(null)
     const retried = retryVideoTask(task, nowIso())
     try {
-      await preflightVideoGeneration(workspaceId, projectId, retried.request)
+      const profile = catalog.policies.find((p) => p.profile.profileKey === task.request.profileKey)?.profile
+      if (!profile) throw new Error('原模型档案不可用')
+      retried.request.expectedModel = { modelId: profile.modelId, configVersion: profile.configVersion }
+      const path = videoPath(workspaceId, projectId, session.workbench)
+      await preflightVideoGeneration(workspaceId, projectId, retried.request, session.workbench)
+      const confirmation = await confirmVideoGeneration(path, retried.request)
       persistTasks([retried, ...tasksRef.current])
-      const result = await submitVideoGeneration(workspaceId, projectId, retried.request)
+      const result = await submitVideoGeneration(path, retried.request, confirmation)
       applySubmissionOutcome({ replaceTask, setNotice, reloadAssets }, retried.id, result)
     } catch (caught) {
       const failure = videoFailureInfoOf(caught)
@@ -93,4 +101,19 @@ export function useVideoRetry(
     }
   }
   return { retryTask, publicState: { retryTask } }
+}
+
+async function resume(session: VideoSession, task: VideoTaskRecord) {
+  const { workspaceId, projectId, workbench } = session
+  const path = videoPath(workspaceId, projectId, workbench)
+  const request = task.request
+  try {
+    return await recoverVideoGeneration(path, request)
+  } catch (error) {
+    if (!request.expectedModel || videoFailureInfoOf(error).code !== 'VIDEO_ORDER_NOT_FOUND') throw error
+    // 本地没有受理意图时才允许用户再次核价确认。服务端还会按原键查中台。
+    await preflightVideoGeneration(workspaceId, projectId, request, workbench)
+    const confirmation = await confirmVideoGeneration(path, request)
+    return submitVideoGeneration(path, request, confirmation)
+  }
 }

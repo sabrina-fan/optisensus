@@ -1,3 +1,4 @@
+import { approveEstimate, canvasEstimate } from './support/canvas-video-estimate.mts'
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import * as client from '../app/ic-001/canvas/canvas-node-client.ts'
@@ -91,6 +92,9 @@ function offline(t: TestContext, run: client.NodeRun) {
     if (path.endsWith('/canvases/demo')) return ok({ canvas: stub.canvas })
     if (path.includes('/models/capabilities?')) return ok({ profiles: [stub.profile] })
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Body) : undefined
+    if (path.endsWith('/video/recover'))
+      return Response.json({ code: 'VIDEO_ORDER_NOT_FOUND' }, { status: 404 })
+    if (path.endsWith('/video/quote')) return ok({ quote: canvasEstimate })
     if (path.endsWith('/preflight') && body) return ok({ preflight: stub.preflight(body) })
     if (path.endsWith('/document') && body) {
       posts.push(body)
@@ -340,8 +344,11 @@ test('面板选项仅覆盖已发布字段，预检后按原值完整提交', ti
     watermark: { type: 'boolean', required: false },
   }
   const stub = offline(t, run)
+  approveEstimate(t)
   const videoOptions = { seconds: '10', generateAudio: 'true', watermark: 'false' }
   await assert.rejects(client.runNodes({ ...run, videoOptions }), /视频|请求/u)
+  assert.equal(stub.posts[0]?.confirmation, 'b'.repeat(64))
+  assert.deepEqual(stub.posts[0]?.expectedModel, { modelId: 'studio', configVersion: 2 })
   assert.deepEqual(stub.posts[0]?.parameters, {
     prompt: '山风\n吹过。',
     duration: '10',

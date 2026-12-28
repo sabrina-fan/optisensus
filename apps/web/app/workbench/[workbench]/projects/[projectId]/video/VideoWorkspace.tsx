@@ -1,4 +1,5 @@
 'use client'
+import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
 
 import type { VideoNotice } from '../../../../../../lib/video-generation-types.ts'
 import styles from './video.module.css'
@@ -52,18 +53,24 @@ function LoadStatus({
   )
 }
 
-export function VideoWorkspace({
-  workspaceId,
-  projectId,
-  canWrite,
-}: {
+type WorkspaceProps = {
   workspaceId: string
   projectId: string
   canWrite: boolean
-}) {
-  const state = useVideoWorkspace(workspaceId, projectId, canWrite)
+  workbench: 'ic' | 'cy'
+}
+export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: WorkspaceProps) {
+  const state = useVideoWorkspace(workspaceId, projectId, canWrite, workbench)
   return (
     <div className={styles.page} data-testid="video-workspace">
+      {canWrite && (
+        <VideoOrderHistory
+          workspaceId={workspaceId}
+          projectId={projectId}
+          workbench={workbench}
+          onReceipt={state.applyReceipt}
+        />
+      )}
       <NoticeBar notice={state.notice} />
       <LoadStatus loading={state.loading} error={state.loadError} onRetry={() => void state.reload()} />
       <div className={styles.layout}>

@@ -135,21 +135,20 @@ function projectLinks(workbench: string, projectId: string, query: string): Proj
     )
   }
   if (workbench === 'ic') {
-    links.push(
-      {
-        className: 'detail-library-link',
-        href: href('image-workflows'),
-        testId: 'detail-image-workflows-link',
-        label: '图片工作流',
-      },
-      {
-        className: 'detail-library-link',
-        href: href('video'),
-        testId: 'detail-ic-video-link',
-        label: 'AI 视频创作',
-      },
-    )
+    links.push({
+      className: 'detail-library-link',
+      href: href('image-workflows'),
+      testId: 'detail-image-workflows-link',
+      label: '图片工作流',
+    })
   }
+  if (workbench === 'ic' || workbench === 'cy')
+    links.push({
+      className: 'detail-library-link',
+      href: href('video'),
+      testId: `detail-${workbench}-video-link`,
+      label: 'AI 视频创作',
+    })
   if (workbench === 'jm') {
     links.push({
       className: 'detail-library-link',

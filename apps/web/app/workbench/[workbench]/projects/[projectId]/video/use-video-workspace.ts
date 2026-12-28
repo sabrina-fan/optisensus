@@ -1,7 +1,11 @@
 'use client'
 
-import { videoTasksStorageKey } from '../../../../../../lib/video-generation-tasks.ts'
+import {
+  applyVideoCollectResult,
+  videoTasksStorageKey,
+} from '../../../../../../lib/video-generation-tasks.ts'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
+import { collectResultNotice } from './video-workspace-outcomes.ts'
 import { useVideoCatalog } from './use-video-catalog.ts'
 import { useVideoCollect } from './use-video-collect.ts'
 import { useVideoForm } from './use-video-form.ts'
@@ -15,10 +19,13 @@ export function useVideoWorkspace(
   workspaceId: string,
   projectId: string,
   canWrite: boolean,
+  workbench: 'ic' | 'cy',
 ): VideoWorkspaceController {
-  const session = useVideoSession(workspaceId, projectId, canWrite)
-  const catalog = useVideoCatalog(workspaceId, projectId)
-  const store = useVideoTaskStore(videoTasksStorageKey(workspaceId, projectId))
+  const session = useVideoSession(workspaceId, projectId, canWrite, workbench)
+  const catalog = useVideoCatalog(workspaceId, projectId, workbench)
+  const store = useVideoTaskStore(
+    (workbench === 'cy' ? 'cy:' : '') + videoTasksStorageKey(workspaceId, projectId),
+  )
   const form = useVideoForm(catalog, session)
   const submit = useVideoSubmit(session, catalog, form, store)
   const recover = useVideoRecover(session, catalog, store)
@@ -35,6 +42,15 @@ export function useVideoWorkspace(
     ...collect.publicState,
     ...results.publicState,
     tasks: store.tasks,
+    applyReceipt(key, result) {
+      session.setNotice(collectResultNotice(result.invocation.status))
+      const task = store.tasksRef.current.find((t) => t.idempotencyKey === key)
+      if (task)
+        store.replaceTask(task.id, (current) =>
+          applyVideoCollectResult(current, result, new Date().toISOString()),
+        )
+      if (result.registered.length) void catalog.reloadAssets()
+    },
     notice: session.notice,
     busyKey: session.busyKey,
   }

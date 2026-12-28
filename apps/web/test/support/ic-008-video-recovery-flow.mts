@@ -96,7 +96,8 @@ export async function recoverLostReceipt(input: {
   const restored = page.getByTestId('video-task-item').first()
   const recoverResponse = page.waitForResponse(
     (response) =>
-      response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/models/generate'),
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname.endsWith('/models/generate/video/recover'),
   )
   await restored.getByTestId('video-task-recover').click()
   const recoveredResponse = await recoverResponse

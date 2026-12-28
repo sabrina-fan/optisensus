@@ -2,6 +2,8 @@
 
 import {
   preflightVideoGeneration,
+  confirmVideoGeneration,
+  videoPath,
   submitVideoGeneration,
   videoClientErrorOf,
   videoFailureInfoOf,
@@ -27,13 +29,13 @@ export type VideoSubmitAction = {
 }
 
 async function verifyVideo(
-  { workspaceId, projectId }: VideoSession,
+  { workspaceId, projectId, workbench }: VideoSession,
   body: Parameters<typeof preflightVideoGeneration>[2],
   version: number,
   verify: () => Promise<void>,
 ) {
   await verify()
-  const plan = await preflightVideoGeneration(workspaceId, projectId, body)
+  const plan = await preflightVideoGeneration(workspaceId, projectId, body, workbench)
   if (
     plan.profileKey !== body.profileKey ||
     plan.configVersion !== version ||
@@ -75,17 +77,13 @@ export function useVideoSubmit(
 ): VideoSubmitAction {
   const { workspaceId, projectId, canWrite, busyKey, setBusyKey, setNotice } = session
   const { draft, selectedPolicy, assets, reloadAssets } = catalog
-  const system = useIcGenerationPrompt(workspaceId, 'video')
+  const ic = useIcGenerationPrompt(session.workbench === 'ic' ? workspaceId : '', 'video')
+  const system = session.workbench === 'ic' ? ic : { ...ic, value: '', verify: async () => {} }
   const wire = wirePreview(draft, selectedPolicy, system)
   const { setFormErrors } = form
   const { tasksRef, persistTasks, replaceTask } = store
   const finish = (taskId: string, result: VideoSubmitResult) =>
     applySubmissionOutcome({ replaceTask, setNotice, reloadAssets }, taskId, result)
-  const fail = (taskId: string, caught: unknown) => {
-    const failure = videoFailureInfoOf(caught)
-    replaceTask(taskId, (task) => applyVideoSubmitFailure(task, failure, nowIso()))
-    setNotice(submitErrorNotice(failure))
-  }
   const submit = async (): Promise<void> => {
     if (!canWrite || draft === null || selectedPolicy === undefined || busyKey !== null) return
     if (rejectUnreadySubmit(system, form, session)) return
@@ -101,19 +99,24 @@ export function useVideoSubmit(
     setBusyKey('submit')
     let taskId: string | null = null
     try {
-      await verifyVideo(session, validation.body, selectedPolicy.profile.configVersion, system.verify)
+      const { modelId, configVersion } = selectedPolicy.profile
+      const body = { ...validation.body, expectedModel: { modelId, configVersion } }
+      const path = videoPath(workspaceId, projectId, session.workbench)
+      await verifyVideo(session, body, configVersion, system.verify)
+      const confirmation = await confirmVideoGeneration(path, body)
+      await system.verify()
       const task = createSubmittingTask({
-        request: validation.body,
+        request: body,
         profileDisplayName: selectedPolicy.profile.displayName,
         now: nowIso(),
       })
       taskId = task.id
       persistTasks([task, ...tasksRef.current])
-      const result = await submitVideoGeneration(workspaceId, projectId, task.request)
+      const result = await submitVideoGeneration(path, task.request, confirmation)
       finish(task.id, result)
     } catch (caught) {
       if (taskId !== null) {
-        fail(taskId, caught)
+        fail(store, session, taskId, caught)
       } else {
         const message = videoClientErrorOf(caught, '视频生成预检失败，请稍后重试').message
         setFormErrors([message])
@@ -124,4 +127,10 @@ export function useVideoSubmit(
     }
   }
   return { submit, publicState: { submit, wire } }
+}
+
+function fail({ replaceTask }: VideoTaskStore, { setNotice }: VideoSession, taskId: string, caught: unknown) {
+  const failure = videoFailureInfoOf(caught)
+  replaceTask(taskId, (task) => applyVideoSubmitFailure(task, failure, nowIso()))
+  setNotice(submitErrorNotice(failure))
 }

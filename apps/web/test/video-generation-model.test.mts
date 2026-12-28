@@ -232,3 +232,15 @@ test('视频草稿校验拒绝不可用模型与未声明比例的模型', () =>
     assert.ok(ratioResult.errors.some((message) => message.includes('未声明画面比例选项')))
   }
 })
+
+test('视频预览显示管理员估价、明确零价与未知风险，退款后按净额展示', async () => {
+  const { videoQuoteText, videoFeeText } = await import('../lib/video-price.ts')
+  const price = { source: 'unknown' as const, estimate: null, priceVersion: 'p1' }
+  assert.match(videoQuoteText(price), /费用未知.*超.*预算/u)
+  assert.match(videoQuoteText({ ...price, source: 'provider', estimate: 0 }), /0\.00/u)
+  assert.match(videoQuoteText({ ...price, source: 'admin', estimate: 1200000 }), /管理员估价.*1\.20/u)
+  assert.match(
+    videoFeeText({ ...price, gross: 12000000, refunded: 3000000, net: 9000000, review: null }),
+    /实扣.*12.*退款.*3.*净额.*9/u,
+  )
+})

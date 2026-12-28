@@ -46,7 +46,7 @@ export function useVideoCollect(
       if (manual) setBusyKey(`task:${task.id}:collect`)
       const invocationId = task.invocation.invocationId
       try {
-        const result = await collectVideoGeneration(workspaceId, projectId, invocationId)
+        const result = await collectVideoGeneration(workspaceId, projectId, invocationId, session.workbench)
         replaceTask(task.id, (current) => applyVideoCollectResult(current, result, nowIso()))
         const notice = collectResultNotice(result.invocation.status)
         if (notice !== null) setNotice(notice)
@@ -62,7 +62,17 @@ export function useVideoCollect(
         if (manual) setBusyKey(null)
       }
     },
-    [busyKey, projectId, reloadAssets, replaceTask, setBusyKey, setNotice, workspaceId],
+    [
+      inFlightRef,
+      session.workbench,
+      busyKey,
+      projectId,
+      reloadAssets,
+      replaceTask,
+      setBusyKey,
+      setNotice,
+      workspaceId,
+    ],
   )
   useEffect(() => {
     if (!tasksLoaded) return

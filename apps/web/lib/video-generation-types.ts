@@ -67,6 +67,7 @@ export type VideoGenerationReference = {
 }
 
 export type VideoGenerationRequestBody = {
+  expectedModel?: { modelId: string; configVersion: number }
   purpose: 'media.generate'
   profileKey: string
   idempotencyKey: string
@@ -112,6 +113,7 @@ export type VideoRegistration = {
 }
 
 export type VideoGenerationResult = {
+  fee?: import('./video-price.ts').VideoFee
   invocation: ModelInvocation
   generation: VideoGenerationOutput | null
   registered: VideoRegistration[]
@@ -140,6 +142,7 @@ export type VideoTaskStatus = 'submitting' | 'pending' | 'succeeded' | 'failed' 
 export type VideoTaskError = { code: string; message: string }
 
 export type VideoTaskRecord = {
+  fee?: import('./video-price.ts').VideoFee
   id: string
   idempotencyKey: string
   createdAt: string

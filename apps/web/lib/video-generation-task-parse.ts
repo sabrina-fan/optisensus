@@ -103,6 +103,7 @@ function parseRequest(value: unknown): VideoGenerationRequestBody | undefined {
   return {
     purpose: 'media.generate',
     profileKey: record.profileKey as string,
+    ...pinned(record.expectedModel),
     idempotencyKey: record.idempotencyKey as string,
     parameters,
     kind: 'video',
@@ -295,4 +296,11 @@ export function parseVideoTasks(raw: string | null): VideoTaskRecord[] {
     if (task) tasks.push(task)
   }
   return tasks
+}
+
+function pinned(value: unknown) {
+  const r = asRecord(value)
+  return r && typeof r.modelId === 'string' && typeof r.configVersion === 'number'
+    ? { expectedModel: { modelId: r.modelId, configVersion: r.configVersion } }
+    : {}
 }

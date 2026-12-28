@@ -11,6 +11,7 @@ import {
   holdRequestsOf,
   modelSubmitRequests,
   projectAssetCount,
+  prepareCyProject,
   setupVideoRuntime,
   submitInvocationsOf,
   type VideoRuntime,
@@ -65,6 +66,7 @@ test('IC-008 工作台入口、能力表单与不支持组合提交前拒绝', a
   await loginBrowserAccount(page, runtime.services.webBase, IC008_OWNER_EMAIL)
   await openVideoEntry(page, runtime)
   const generateRequests = modelSubmitRequests(page)
+  runtime.price.profileKey = IC008_MODELS.full
   await selectModel(page, IC008_MODELS.full)
   await expectFullModelCapabilities(page, generateRequests)
   await fillCapabilityForm(page, '合成 IC-008 能力表单镜头')
@@ -119,11 +121,13 @@ test('IC-008 浏览器丢回执后刷新保留并能用同一幂等键恢复，�
   }
   const captured: Record<string, unknown>[] = []
   await interceptLostReceipt(page, captured)
+  runtime.price.profileKey = IC008_MODELS.full
   await selectModel(page, IC008_MODELS.full)
   await fillPrompt(page, '合成 IC-008 丢回执恢复镜头')
   await page.getByTestId('video-aspect-ratio').selectOption('9:16')
   await addReference(page, 0, 'first_frame', IC008_ASSETS.grid.assetId)
   await page.getByTestId('video-submit').click()
+  await confirmCost(page)
   const expected = await expectLostReceiptState({ page, runtime, captured, simulator, before })
   await captureIc008Screenshot(page, '07-receipt-lost-recovering.png')
   await expectRecoveringAfterReload(page, expected.idempotencyKey, simulator, before.operationsBefore)
@@ -136,11 +140,13 @@ test('IC-008 异步生成刷新后保留待查单任务，手动查单完成归�
   const simulator = runtime.services.modelSimulator
   const operationsBefore = simulator.operations.length
   const assetsBefore = await projectAssetCount(runtime)
+  runtime.price.profileKey = IC008_MODELS.async
   await selectModel(page, IC008_MODELS.async)
   await fillPrompt(page, '合成 IC-008 异步视频镜头')
   await page.getByTestId('video-aspect-ratio').selectOption('16:9')
 
   await page.getByTestId('video-submit').click()
+  await confirmCost(page)
   await expect(page.getByTestId('video-task-item')).toHaveCount(1, { timeout: 15_000 })
   const task = page.getByTestId('video-task-item').first()
   await expect(task).toHaveAttribute('data-status', 'pending', { timeout: 15_000 })
@@ -163,8 +169,9 @@ test('IC-008 异步生成刷新后保留待查单任务，手动查单完成归�
   await expect(restored).toHaveAttribute('data-invocation-id', invocationId)
   const collectResponse = page.waitForResponse(
     (response) =>
-      response.request().method() === 'GET' &&
-      new URL(response.url()).pathname.endsWith(`/models/generate/${invocationId}`),
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname.endsWith('/models/generate/video/collect') &&
+      (response.request().postDataJSON() as { invocationId?: unknown }).invocationId === invocationId,
   )
   await restored.getByTestId('video-task-collect').click()
   const collectedResponse = await collectResponse
@@ -202,9 +209,11 @@ test('IC-008 供应商暂时故障后保留同键任务并恢复成功', async (
       await route.fallback()
     },
   )
+  runtime.price.profileKey = IC008_MODELS.full
   await selectModel(page, IC008_MODELS.full)
   await fillPrompt(page, '合成 IC-008 服务故障恢复镜头')
   await page.getByTestId('video-submit').click()
+  await confirmCost(page)
   await expect(page.getByTestId('video-task-item')).toHaveCount(1, { timeout: 15_000 })
   const task = page.getByTestId('video-task-item').first()
   await expect(task).toHaveAttribute('data-status', 'recovering', { timeout: 15_000 })
@@ -218,6 +227,7 @@ test('IC-008 供应商暂时故障后保留同键任务并恢复成功', async (
   await captureIc008Screenshot(page, '11-provider-outage-recovering.png')
 
   await task.getByTestId('video-task-recover').click()
+  await confirmCost(page)
   await expect(task).toHaveAttribute('data-status', 'succeeded', { timeout: 15_000 })
   await expect(task).toHaveAttribute('data-idempotency-key', idempotencyKey)
   await expect(task.getByTestId('video-task-replayed')).toHaveCount(0)
@@ -233,9 +243,11 @@ test('IC-008 模型失败保留用量与错误，新幂等键重试生成独立�
   const simulator = runtime.services.modelSimulator
   const operationsBefore = simulator.operations.length
   const assetsBefore = await projectAssetCount(runtime)
+  runtime.price.profileKey = IC008_MODELS.fail
   await selectModel(page, IC008_MODELS.fail)
   await fillPrompt(page, '合成 IC-008 失败模型镜头')
   await page.getByTestId('video-submit').click()
+  await confirmCost(page)
   await expect(page.getByTestId('video-task-item')).toHaveCount(1, { timeout: 15_000 })
   const first = page.getByTestId('video-task-item').first()
   await expect(first).toHaveAttribute('data-status', 'failed', { timeout: 15_000 })
@@ -254,6 +266,7 @@ test('IC-008 模型失败保留用量与错误，新幂等键重试生成独立�
   await captureIc008Screenshot(page, '13-generation-failed.png')
 
   await first.getByTestId('video-task-retry').click()
+  await confirmCost(page)
   await expect(page.getByTestId('video-task-item')).toHaveCount(2, { timeout: 15_000 })
   const retried = page.getByTestId('video-task-item').first()
   await expect(retried).toHaveAttribute('data-status', 'failed', { timeout: 15_000 })
@@ -277,7 +290,20 @@ test('IC-008 只读角色查看能力模型但不能提交或恢复任务', asyn
   const generateRequests = modelSubmitRequests(page)
   await gotoVideoPage(page, runtime, false)
   await expect(page.getByTestId('video-role')).toHaveAttribute('data-role', 'viewer')
-  await expect(page.getByTestId('video-role')).toHaveText('查看者')
+  // SH-ROLES 的只读用户不能读取提交人的受保护账单。
+  await expect(page.getByTestId('video-role')).toHaveText('只读用户')
+  await expect(page.getByText(/我的视频账单/u)).toHaveCount(0)
+  const history = await page.request.get(
+    new URL(
+      'api/workbench/workspaces/' +
+        runtime.workspaceId +
+        '/workbenches/ic/projects/' +
+        runtime.projectId +
+        '/models/generate/video/orders',
+      runtime.services.webBase,
+    ).href,
+  )
+  expect(history.status()).toBe(403)
   await expect(page.getByTestId('video-permission')).toHaveAttribute('data-can-write', 'false')
   await expect(page.getByTestId('video-readonly-note')).toBeVisible()
   await expect(page.getByTestId('video-readonly-note')).toContainText('当前角色只读')
@@ -295,4 +321,36 @@ test('IC-008 只读角色查看能力模型但不能提交或恢复任务', asyn
   await expect(page.getByTestId('video-submit')).toBeDisabled()
   expect(generateRequests).toEqual([])
   await captureIc008Screenshot(page, '15-viewer-readonly.png')
+})
+
+async function confirmCost(page: import('@playwright/test').Page) {
+  await expect(page.getByTestId('video-cost-confirm')).toContainText('渠道报价 ¥0.00008')
+  await page.getByRole('button', { name: '确认生成', exact: true }).click()
+}
+
+test('CY 项目直接进入视频创作，取消确认不提交，再次确认后归档', async ({ page }) => {
+  const id = await prepareCyProject(runtime)
+  runtime.price.profileKey = IC008_MODELS.full
+  await blockLocal(page, runtime)
+  await loginBrowserAccount(page, runtime.services.webBase, IC008_OWNER_EMAIL)
+  const { webBase, modelSimulator } = runtime.services
+  await page.goto(webBase + '/workbench/cy?workspaceId=' + runtime.workspaceId)
+  const link = page.getByTestId('detail-cy-video-link')
+  await expect(link).toHaveAttribute(
+    'href',
+    '/workbench/cy/projects/' + id + '/video?workspaceId=' + runtime.workspaceId,
+  )
+  await link.click()
+  await expect(page.getByTestId('video-page')).toHaveAttribute('data-workbench', 'cy')
+  const before = modelSimulator.operations.length
+  await selectModel(page, IC008_MODELS.full)
+  await fillPrompt(page, '合成的傍晚')
+  await page.getByTestId('video-submit').click()
+  await page.getByRole('button', { name: '暂不生成' }).click()
+  await expect(page.getByTestId('video-task-item')).toHaveCount(0)
+  expect(submitInvocationsOf(modelSimulator, before)).toHaveLength(0)
+  await submitExpectSuccess(page)
+  expect(submitInvocationsOf(modelSimulator, before)).toHaveLength(1)
+  await expect(page.getByText(/我的视频账单 · 最近 1 笔/u)).toBeVisible()
+  await captureIc008Screenshot(page, '16-cy-video.png')
 })

@@ -1,5 +1,7 @@
-import { modelRequest } from './model-money.ts'
-import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { confirmVideo, parseVideoFee, parseVideoQuote, type VideoWorkbench } from './video-price.ts'
+import { send, VideoGenerationClientError } from './video-generation-http.ts'
+export { VideoGenerationClientError }
+import { asRecord, type JsonRecord } from './identity-client.ts'
 import {
   parseCapabilitiesEnvelope,
   parseModelInvocation,
@@ -20,73 +22,18 @@ import {
   type VideoTaskError,
 } from './video-generation-types.ts'
 
-const DEFAULT_TIMEOUT_MS = 15_000
 const SUBMIT_TIMEOUT_MS = 60_000
 
-export class VideoGenerationClientError extends Error {
-  override readonly name = 'VideoGenerationClientError'
-  readonly code: string
-  readonly status: number
-
-  constructor(code: string, message: string, status: number) {
-    super(message)
-    this.code = code
-    this.status = status
-  }
+function videoTeamBase(workspaceId: string, wb: VideoWorkbench = 'ic'): string {
+  return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/${wb}`
 }
 
-function videoTeamBase(workspaceId: string): string {
-  return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/ic`
+function videoProjectBase(workspaceId: string, projectId: string, wb: VideoWorkbench = 'ic'): string {
+  return `${videoTeamBase(workspaceId, wb)}/projects/${encodeURIComponent(projectId)}`
 }
 
-function videoProjectBase(workspaceId: string, projectId: string): string {
-  return `${videoTeamBase(workspaceId)}/projects/${encodeURIComponent(projectId)}`
-}
-
-function videoModelsBase(workspaceId: string): string {
-  return `${videoTeamBase(workspaceId)}/models`
-}
-
-function requestInit(method: string, body: unknown, timeoutMs: number): RequestInit {
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-  return {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    cache: 'no-store',
-    credentials: 'same-origin',
-    signal: AbortSignal.timeout(timeoutMs),
-  }
-}
-
-type RequestOutcome = { status: number; payload: JsonRecord }
-
-async function send(
-  path: string,
-  method: string,
-  body: unknown,
-  fallback: string,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-): Promise<RequestOutcome> {
-  let response: Response
-  try {
-    response = await fetch(path, modelRequest(path, requestInit(method, body, timeoutMs)))
-  } catch {
-    throw new VideoGenerationClientError('VIDEO_SERVICE_UNAVAILABLE', '业务服务暂不可用，请稍后重试', 0)
-  }
-  const payload = await readJsonRecord(response)
-  if (!response.ok) {
-    const code =
-      payload !== undefined && typeof payload.code === 'string' && payload.code.length > 0
-        ? payload.code
-        : 'VIDEO_REQUEST_FAILED'
-    throw new VideoGenerationClientError(code, safeErrorMessage(payload, fallback), response.status)
-  }
-  if (!payload) {
-    throw new VideoGenerationClientError('VIDEO_RESPONSE_INVALID', fallback, response.status)
-  }
-  return { status: response.status, payload }
+function videoModelsBase(workspaceId: string, wb: VideoWorkbench = 'ic'): string {
+  return `${videoTeamBase(workspaceId, wb)}/models`
 }
 
 function invalidResponse(status: number): VideoGenerationClientError {
@@ -98,9 +45,9 @@ export async function fetchVideoModels(workspaceId: string): Promise<ModelCapabi
 }
 
 // The common settings parser intentionally projects away generation. Keep it only in IC-008.
-export async function fetchVideoCreationModels(workspaceId: string) {
+export async function fetchVideoCreationModels(workspaceId: string, wb: VideoWorkbench = 'ic') {
   const { payload, status } = await send(
-    videoModelsBase(workspaceId) + '/capabilities?purpose=' + VIDEO_PURPOSE,
+    videoModelsBase(workspaceId, wb) + '/capabilities?purpose=' + VIDEO_PURPOSE,
     'GET',
     undefined,
     '视频模型读取失败',
@@ -163,9 +110,13 @@ function parseVideoAsset(value: unknown): VideoAsset | undefined {
   }
 }
 
-export async function fetchVideoAssets(workspaceId: string, projectId: string): Promise<VideoAsset[]> {
+export async function fetchVideoAssets(
+  workspaceId: string,
+  projectId: string,
+  wb: VideoWorkbench = 'ic',
+): Promise<VideoAsset[]> {
   const { status, payload } = await send(
-    `${videoProjectBase(workspaceId, projectId)}/assets`,
+    `${videoProjectBase(workspaceId, projectId, wb)}/assets`,
     'GET',
     undefined,
     '项目素材列表加载失败',
@@ -259,9 +210,10 @@ export async function preflightVideoGeneration(
   workspaceId: string,
   projectId: string,
   body: VideoGenerationRequestBody,
+  wb: VideoWorkbench = 'ic',
 ): Promise<VideoPreflightPlan> {
   const { status, payload } = await send(
-    `${videoProjectBase(workspaceId, projectId)}/models/generate/preflight`,
+    `${videoProjectBase(workspaceId, projectId, wb)}/models/generate/preflight`,
     'POST',
     body,
     '视频生成预检失败',
@@ -292,59 +244,109 @@ function parseGenerationPayload(
     invocation,
     generation,
     registered,
+    ...(payload.fee !== undefined && { fee: parseVideoFee(payload.fee) }),
     ...(typeof payload.replayed === 'boolean' ? { replayed: payload.replayed } : {}),
   }
 }
 
+export function videoPath(workspaceId: string, projectId: string, wb: VideoWorkbench = 'ic') {
+  return videoProjectBase(workspaceId, projectId, wb) + '/models/generate'
+}
+export async function confirmVideoGeneration(path: string, body: VideoGenerationRequestBody) {
+  const { payload } = await send(path + '/video/quote', 'POST', body, '视频核价失败')
+  return confirmVideo(parseVideoQuote(payload.quote), body.profileKey, body.resolution)
+}
 export async function submitVideoGeneration(
-  workspaceId: string,
-  projectId: string,
+  path: string,
   body: VideoGenerationRequestBody,
+  confirmation: string,
 ): Promise<VideoSubmitResult> {
   const { status, payload } = await send(
-    `${videoProjectBase(workspaceId, projectId)}/models/generate`,
+    path,
     'POST',
-    body,
+    { ...body, confirmation },
     '视频生成提交失败',
     SUBMIT_TIMEOUT_MS,
   )
   const parsed = parseGenerationPayload(payload, status, true)
-  return {
-    invocation: parsed.invocation,
-    generation: parsed.generation,
-    registered: parsed.registered,
-    replayed: parsed.replayed === true,
-  }
+  return { ...parsed, replayed: parsed.replayed === true }
 }
-
+export async function recoverVideoGeneration(
+  path: string,
+  body: { purpose: string; idempotencyKey: string },
+): Promise<VideoSubmitResult> {
+  const { status, payload } = await send(
+    path + '/video/recover',
+    'POST',
+    { operation: body.purpose, idempotencyKey: body.idempotencyKey },
+    '原单尚未查到',
+    SUBMIT_TIMEOUT_MS,
+  )
+  return { ...parseGenerationPayload(payload, status, true), replayed: true }
+}
 export async function collectVideoGeneration(
   workspaceId: string,
   projectId: string,
   invocationId: string,
-): Promise<VideoGenerationResult> {
+  wb: VideoWorkbench = 'ic',
+  cancel = false,
+) {
+  const path = videoPath(workspaceId, projectId, wb)
   const { status, payload } = await send(
-    `${videoProjectBase(workspaceId, projectId)}/models/generate/${encodeURIComponent(invocationId)}`,
-    'GET',
-    undefined,
-    '视频生成查单失败',
+    path + '/video/' + (cancel ? 'cancel' : 'collect'),
+    'POST',
+    { invocationId },
+    '视频查单失败',
     SUBMIT_TIMEOUT_MS,
-  )
-  const parsed = parseGenerationPayload(payload, status, false)
-  return {
-    invocation: parsed.invocation,
-    generation: parsed.generation,
-    registered: parsed.registered,
-  }
+  ).catch((error: unknown) => {
+    if (cancel || !(error instanceof VideoGenerationClientError) || error.code !== 'VIDEO_ORDER_NOT_FOUND')
+      throw error
+    return send(
+      path + '/' + encodeURIComponent(invocationId),
+      'GET',
+      undefined,
+      '历史视频查单失败',
+      SUBMIT_TIMEOUT_MS,
+    )
+  })
+  const result = parseGenerationPayload(payload, status, false)
+  if (result.invocation.invocationId !== invocationId) throw invalidResponse(status)
+  return result
 }
-
+export async function videoHistory(path: string) {
+  const { payload, status } = await send(path + '/video/orders', 'GET', undefined, '视频账单读取失败')
+  if (!Array.isArray(payload.orders)) throw invalidResponse(status)
+  return payload.orders.map((entry) => {
+    const row = asRecord(entry)
+    if (
+      !row ||
+      typeof row.taskId !== 'string' ||
+      typeof row.model !== 'string' ||
+      typeof row.idempotencyKey !== 'string'
+    )
+      throw invalidResponse(status)
+    return {
+      taskId: row.taskId,
+      model: row.model,
+      idempotencyKey: row.idempotencyKey,
+      fee: parseVideoFee(row.fee),
+      invocationId: typeof row.invocationId === 'string' ? row.invocationId : null,
+      status: String(row.invocationStatus ?? row.state),
+      operation:
+        row.operation === 'video.generate' ? ('video.generate' as const) : ('media.generate' as const),
+    }
+  })
+}
 export async function fetchVideoReadGrant(
-  workspaceId: string,
+  target: string | { workspaceId: string; workbench: VideoWorkbench },
   projectId: string,
   assetId: string,
   versionId: string,
   purpose: 'preview' | 'transfer',
 ): Promise<VideoReadGrant> {
-  const path = `${videoProjectBase(workspaceId, projectId)}/assets/${encodeURIComponent(assetId)}/versions/${encodeURIComponent(versionId)}/read-grants`
+  const { workspaceId, workbench: wb } =
+    typeof target === 'string' ? { workspaceId: target, workbench: 'ic' as const } : target
+  const path = `${videoProjectBase(workspaceId, projectId, wb)}/assets/${encodeURIComponent(assetId)}/versions/${encodeURIComponent(versionId)}/read-grants`
   const { status, payload } = await send(path, 'POST', { purpose }, '视频读取授权失败')
   const grant = asRecord(payload.grant)
   if (

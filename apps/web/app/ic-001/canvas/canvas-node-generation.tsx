@@ -1,4 +1,5 @@
 'use client'
+import { VideoOrderHistory } from '../../../lib/VideoOrderHistory.tsx'
 import { NodePromptField } from './NodePromptField.tsx'
 import { useProfiles, useNodePrompt } from './use-node-prompt.ts'
 import { useState } from 'react'
@@ -15,7 +16,7 @@ import { VideoSettings, ProjectSelect } from './canvas-node-options.tsx'
 import { describeRequest, nodeRequest, supportsVision, type VideoOptions } from './canvas-node-request.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { field, nodeDraft, nodeKind, planNode, textTargetCount } from './canvas-node-plan.ts'
-import { runNodes, saveNodeText, type NodeRun } from './canvas-node-client.ts'
+import { nodeErrorMessage as message, runNodes, saveNodeText, type NodeRun } from './canvas-node-client.ts'
 import styles from './CanvasArchive.module.css'
 
 type Props = {
@@ -24,12 +25,6 @@ type Props = {
   projects: readonly CanvasProjectOption[]
   disabled: boolean
   onSaved: () => void | Promise<void>
-}
-
-function message(error: unknown) {
-  if (!(error instanceof Error)) return '节点生成失败'
-  const code = field(asRecord(error)?.code)
-  return code ? code + ' · ' + error.message : error.message
 }
 
 function preview(
@@ -184,6 +179,9 @@ function NodeForm(props: FormProps) {
         />
       ) : null}
       <NodePreview state={state} />
+      {state.kind === 'video' && state.projectId && (
+        <VideoOrderHistory workspaceId={props.workspaceId} projectId={state.projectId} />
+      )}
       <NodeActions state={state} />
       <SaveText {...props} state={state} />
     </div>

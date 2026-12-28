@@ -1,6 +1,6 @@
 'use client'
 
-import { ModelFee } from '../../../../../../lib/model-fee.tsx'
+import { videoFeeText } from '../../../../../../lib/video-price.ts'
 import { recoverableVideoTasks } from '../../../../../../lib/video-generation-tasks.ts'
 import {
   VIDEO_REFERENCE_ROLE_LABELS,
@@ -74,10 +74,12 @@ function TaskInvocationDetails({ task }: { task: VideoTaskRecord }) {
         调用 <code>{invocation.invocationId}</code> · 状态 {invocation.status} · 模型配置 v
         {invocation.configVersion}
       </p>
+      {task.fee && <p className={styles.taskDetail}>{videoFeeText(task.fee)}</p>}
       {usage ? (
         <div className={styles.taskDetail} data-testid="video-task-usage">
           用量：输入 {usage.inputTokens ?? '—'} / 输出 {usage.outputTokens ?? '—'} / 合计{' '}
-          {usage.totalTokens ?? '—'} tokens · 模型费用 <ModelFee usage={usage} legacyUnit="微元" />
+          {usage.totalTokens ?? '—'} tokens
+          {task.fee?.gross != null && task.fee.gross < 10000 && <> · 实扣 {task.fee.gross} 微元</>}
         </div>
       ) : (
         <p className={styles.taskDetail} data-testid="video-task-usage">

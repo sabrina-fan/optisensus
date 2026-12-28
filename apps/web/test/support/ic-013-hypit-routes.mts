@@ -6,6 +6,7 @@ export type Capture = {
   generate: Record<string, unknown>[]
   lastProfile: string
   popostWrites: number
+  recovered?: unknown
   generateFailures?: number
   analyzeFailures?: number
 }
@@ -174,6 +175,7 @@ async function registerAnalysisRoute(page: Page, capture: Capture): Promise<void
 }
 
 async function registerGenerationRoutes(page: Page, capture: Capture): Promise<void> {
+  await registerVideoPrices(page, capture)
   await page.route(/\/models\/generate$/u, (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>
     capture.generate.push(body)
@@ -185,22 +187,9 @@ async function registerGenerationRoutes(page: Page, capture: Capture): Promise<v
         json: { code: 'GATEWAY_TIMEOUT', message: '视频提交超时，请继续查询' },
       })
     }
-    return route.fulfill({
-      json: {
-        status: 'ok',
-        ...submitResult({
-          invocation: invocation({
-            invocationId: 'inv_1',
-            status: 'pending',
-            profileKey: capture.lastProfile,
-          }),
-          generation: null,
-          registered: [],
-        }),
-      },
-    })
+    return route.fulfill({ json: pendingOrder(capture.lastProfile, false) })
   })
-  await page.route(/\/models\/generate\/inv_1$/u, (route) =>
+  await page.route(/\/models\/generate\/video\/collect$/u, (route) =>
     route.fulfill({
       json: {
         status: 'ok',
@@ -238,4 +227,40 @@ export async function setRoutes(page: Page, webBase: string, capture: Capture): 
   await registerPersonalRoutes(page, webBase)
   await registerModelRoutes(page, capture)
   await registerPopostRoutes(page, capture)
+}
+
+async function registerVideoPrices(page: Page, capture: Capture) {
+  await page.route(/\/models\/generate\/video\/quote$/u, (route) =>
+    route.fulfill({
+      json: {
+        status: 'ok',
+        quote: {
+          source: 'unknown',
+          estimate: null,
+          available: 10000000,
+          priceVersion: 'unpriced-test',
+          confirmation: 'a'.repeat(64),
+        },
+      },
+    }),
+  )
+  await page.route(/\/models\/generate\/video\/orders$/u, (route) =>
+    route.fulfill({ json: { status: 'ok', orders: [] } }),
+  )
+  await page.route(/\/models\/generate\/video\/recover$/u, (route) => {
+    capture.recovered = route.request().postDataJSON() as unknown
+    return route.fulfill({ json: pendingOrder(capture.lastProfile, true) })
+  })
+}
+
+function pendingOrder(profileKey: string, replayed: boolean) {
+  return {
+    status: 'ok',
+    ...submitResult({
+      invocation: invocation({ invocationId: 'inv_1', status: 'pending', profileKey }),
+      generation: null,
+      registered: [],
+    }),
+    replayed,
+  }
 }

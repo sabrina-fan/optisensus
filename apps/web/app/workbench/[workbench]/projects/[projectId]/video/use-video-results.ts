@@ -41,14 +41,14 @@ async function downloadFromGrant(url: string, fileName: string): Promise<void> {
 }
 
 export function useVideoResults(session: VideoSession): VideoResultsAction {
-  const { workspaceId, projectId, busyKey, setBusyKey, setNotice } = session
+  const { projectId, busyKey, setBusyKey, setNotice } = session
   const [preview, setPreview] = useState<VideoPreview | null>(null)
   const playResult = async (task: VideoTaskRecord, registration: VideoRegistration) => {
     if (busyKey !== null) return
     setBusyKey('result:play')
     try {
       const grant = await fetchVideoReadGrant(
-        workspaceId,
+        session,
         projectId,
         registration.assetId,
         registration.version.versionId,
@@ -70,7 +70,7 @@ export function useVideoResults(session: VideoSession): VideoResultsAction {
     setNotice(null)
     try {
       const grant = await fetchVideoReadGrant(
-        workspaceId,
+        session,
         projectId,
         registration.assetId,
         registration.version.versionId,

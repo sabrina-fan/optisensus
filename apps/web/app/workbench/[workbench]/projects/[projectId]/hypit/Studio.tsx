@@ -1,4 +1,5 @@
 'use client'
+import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
 
 import { useEffect, useRef } from 'react'
 import { AnalysisPanel } from './AnalysisPanel.tsx'
@@ -81,6 +82,13 @@ export function Studio(project: Project) {
           </>
         ) : null}
       </fieldset>
+      {project.canWrite && (
+        <VideoOrderHistory
+          workspaceId={project.workspaceId}
+          projectId={project.projectId}
+          onReceipt={(key, result) => state.videoReceipt(key, result)}
+        />
+      )}
       <ReplacementConfirm state={state} />
       <AnalysisProgress state={state} />
       {state.draft.plan ? <GenerationActions state={state} canWrite={project.canWrite} /> : null}

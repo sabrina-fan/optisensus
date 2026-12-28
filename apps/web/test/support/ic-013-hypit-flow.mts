@@ -14,8 +14,8 @@ import type { Capture } from './ic-013-hypit-routes.mts'
 
 const CUTS = resolve(root, 'apps/web/public/ic-013/fixtures/cuts.mp4')
 const CFR25 = resolve(root, 'apps/web/public/ic-013/fixtures/cfr25.mp4')
-const SCREENSHOT = resolve(root, '.scratch/delivery/evidence/ic-013/integration-recovery.png')
-
+const evidence = resolve(root, process.env.IC013_SCREENSHOT_DIR ?? '.scratch/delivery/evidence/ic-013')
+const SCREENSHOT = resolve(evidence, 'integration-recovery.png')
 export async function openHypit(
   page: Page,
   apiBase: string,
@@ -75,6 +75,7 @@ export async function startAndStopGeneration(page: Page, capture: Capture): Prom
   await page.getByLabel('画面比例').selectOption('9:16')
   await page.getByLabel('使用原片作为参考视频').check()
   await page.getByRole('button', { name: '生成视频' }).click()
+  await confirmUnknown(page)
   await expect(page.getByRole('button', { name: '停止查询' })).toBeVisible()
   await page.getByRole('button', { name: '停止查询' }).click()
   await expect(page.getByRole('status')).toContainText('停止查询不会取消服务端生成')
@@ -95,6 +96,7 @@ export async function verifyTimedOutSubmitRecovery(page: Page, capture: Capture)
   await page.getByRole('button', { name: '生成复刻方案' }).click()
   await expect(page.getByLabel('复刻提示词')).toBeVisible()
   await page.getByRole('button', { name: '生成视频' }).click()
+  await confirmUnknown(page)
   await expect(page.getByRole('status')).toContainText('视频提交超时')
   await expect(page.getByText('任务状态 · submitting')).toBeVisible()
   expect(capture.generate).toHaveLength(1)
@@ -105,8 +107,8 @@ export async function verifyTimedOutSubmitRecovery(page: Page, capture: Capture)
   await expect(resume).toBeEnabled()
   await resume.click()
   await expect(page.getByRole('button', { name: '停止查询' })).toBeVisible()
-  expect(capture.generate).toHaveLength(2)
-  expect(capture.generate[1]?.idempotencyKey).toBe(originalKey)
+  expect(capture.generate).toHaveLength(1)
+  expect(capture.recovered).toEqual({ operation: 'media.generate', idempotencyKey: originalKey })
   await page.getByRole('button', { name: '停止查询' }).click()
 }
 
@@ -147,6 +149,7 @@ export async function verifyTaskResetAndForget(page: Page): Promise<void> {
   await page.getByLabel('视频模型').selectOption('hypit-video-b')
   await expect(page.getByLabel('成片时长（秒）')).toHaveValue('5')
   await page.getByRole('button', { name: '生成视频' }).click()
+  await confirmUnknown(page)
   await page.getByRole('button', { name: '停止查询' }).click()
   await page.getByRole('button', { name: '不再跟踪' }).click()
   const dialog = page.getByRole('alertdialog')
@@ -213,7 +216,7 @@ export async function verifyPopostHandoff(page: Page, capture: Capture): Promise
   expect(capture.popostWrites).toBe(0)
   expect(url.searchParams.get('handoff')).toBeTruthy()
   await page.getByTestId('popost-action-status').screenshot({
-    path: resolve(root, '.scratch/delivery/evidence/ic-013/integration-handoff.png'),
+    path: resolve(evidence, 'integration-handoff.png'),
   })
   const handoffLeft = await page.evaluate(() =>
     Array.from({ length: sessionStorage.length }, (_, index) => sessionStorage.key(index)).some((key) =>
@@ -360,4 +363,9 @@ export async function verifyHandoffLifecycle(page: Page, capture: Capture) {
   await expect(script).toHaveValue('本地交接')
   await verifyRecoveryDenials(page, version)
   await verifyManualCreate(page, capture)
+}
+
+export async function confirmUnknown(page: Page) {
+  await expect(page.getByTestId('video-cost-confirm')).toContainText('费用未知，实扣可能超出预算')
+  await page.getByRole('button', { name: '知悉风险，继续生成' }).click()
 }

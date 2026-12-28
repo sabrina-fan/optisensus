@@ -91,6 +91,8 @@ export async function fillFullReferenceForm(page: Page, prompt: string): Promise
 
 export async function submitExpectSuccess(page: Page): Promise<Locator> {
   await page.getByTestId('video-submit').click()
+  await expect(page.getByTestId('video-cost-confirm')).toContainText('渠道报价 ¥0.00008')
+  await page.getByRole('button', { name: '确认生成', exact: true }).click()
   await expect(page.getByTestId('video-task-item')).toHaveCount(1, { timeout: 15_000 })
   const task = page.getByTestId('video-task-item').first()
   await expect(task).toHaveAttribute('data-status', 'succeeded', { timeout: 15_000 })

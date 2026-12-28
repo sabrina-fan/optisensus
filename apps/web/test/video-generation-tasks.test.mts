@@ -209,3 +209,19 @@ test('任务解析拒绝缺失字段或非法调用状态的记录', () => {
   corrupt[0]!.status = 'unknown-status'
   assert.deepEqual(parseVideoTasks(JSON.stringify(corrupt)), [])
 })
+
+test('视频账单只从当前登录主体读取，浏览器任务缓存不保存费用', () => {
+  const task = createdTask()
+  const fee = {
+    source: 'admin' as const,
+    priceVersion: 'private-version',
+    estimate: 500000,
+    gross: null,
+    refunded: 0,
+    net: null,
+    review: 'cost_pending',
+  }
+  const data = serializeVideoTasks([{ ...task, fee }])
+  assert.ok(!data.includes('private-version'))
+  assert.deepEqual(parseVideoTasks(data), [task])
+})

@@ -21,6 +21,10 @@ export type VideoPreview = {
 }
 
 export type VideoWorkspaceController = {
+  applyReceipt: (
+    key: string,
+    result: import('../../../../../../lib/video-generation-types.ts').VideoGenerationResult,
+  ) => void
   loading: boolean
   loadError: string | null
   notice: VideoNotice | null

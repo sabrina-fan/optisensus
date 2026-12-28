@@ -30,7 +30,10 @@ import { blockExternal } from './identity-web-support.mts'
 
 export const IC008_OWNER_EMAIL = 'web-ic-008-owner@example.test'
 export const IC008_VIEWER_EMAIL = 'web-ic-008-viewer@example.test'
-const IC008_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-008')
+const IC008_EVIDENCE_DIR = resolve(
+  root,
+  process.env.IC008_SCREENSHOT_DIR ?? '.scratch/delivery/evidence/ic-008',
+)
 const IC008_CUTS_PATH = resolve(root, 'apps/web/public/ic-013/fixtures/cuts.mp4')
 
 export const IC008_MODELS = {
@@ -86,6 +89,7 @@ export const IC008_ASSETS = {
 } as const
 
 export type VideoRuntime = {
+  readonly price: { profileKey: string }
   readonly services: WebServices
   readonly workspaceId: string
   readonly projectId: string
@@ -212,20 +216,30 @@ async function prepareVideoModels(
   namespace: string,
   owner: SessionAccount,
   workspaceId: string,
+  workbench: 'ic' | 'cy' = 'ic',
 ): Promise<void> {
   seedIc008Profiles(services.modelSimulator, namespace)
   for (const model of Object.values(VIDEO_MODEL_IDS)) {
     await configureWebModelBudget(services.apiBase, owner, {
       workspaceId,
-      workbench: 'ic',
+      workbench,
       operation: 'media.generate',
       model,
+      limitAmountCny: { currency: 'CNY', amount: '1.000000' },
+      terms: [
+        {
+          unit: 'provider_fee_micros',
+          estimateAmount: 100,
+          estimateAmountCny: { currency: 'CNY', amount: '0.000100' },
+        },
+        { unit: 'compute_ms', estimateAmount: 50 },
+      ],
     })
   }
 }
 
 export async function setupVideoRuntime(): Promise<VideoRuntime> {
-  const services = await startWebServices({ holdsToModelSimulator: true })
+  const { price, services } = await pricedServices()
   let assets: ConnectedBusinessClient | undefined
   try {
     const owner = await createSessionAccount(services.apiBase, IC008_OWNER_EMAIL, '合成 IC-008 视频验收用户')
@@ -254,6 +268,7 @@ export async function setupVideoRuntime(): Promise<VideoRuntime> {
     await prepareVideoModels(services, namespace, owner, workspaceId)
     assets = await connectGeneratedClient('business', services.assetsDatabaseUrl)
     const base = {
+      price,
       services,
       workspaceId,
       projectId: project.id,
@@ -345,4 +360,24 @@ export function readArchivedAsset(runtime: VideoRuntime, assetId: string) {
 
 export function readArchivedVersionLink(runtime: VideoRuntime, platformVersionId: string) {
   return readGeneratedVersionLink(runtime.assets, platformVersionId)
+}
+
+async function pricedServices() {
+  const amount = { currency: 'CNY' as const, amount: '0.000080' }
+  const price = {
+    profileKey: String(IC008_MODELS.full),
+    priceVersion: 'test-video-price-v1',
+    estimatedCny: amount,
+    calculatedCny: amount,
+    chargedCny: amount,
+  }
+  const services = await startWebServices({ holdsToModelSimulator: true, modelUsage: true, modelCost: price })
+  return { price, services }
+}
+
+export async function prepareCyProject({ services, workspaceId, owner }: VideoRuntime) {
+  const ns = await grantEntitlement(services.apiBase, owner.cookie, workspaceId, 'cy')
+  const project = await createProject(services.apiBase, owner.cookie, workspaceId, 'cy', '合成 CY 视频项目')
+  await prepareVideoModels(services, ns, owner, workspaceId, 'cy')
+  return project.id
 }

@@ -25,6 +25,7 @@ export type WebPlatformOptions = {
   readGrantScheme?: 'http' | 'https'
   readThroughPlatform?: boolean
   modelUsage?: boolean
+  modelCost?: Parameters<typeof startMp005Simulator>[0]['modelCost']
   holdsToModelSimulator?: boolean
 }
 
@@ -98,8 +99,9 @@ async function listen(server: ReturnType<typeof createServer>): Promise<string> 
   return `http://127.0.0.1:${address.port}`
 }
 
-async function startModelSimulator(): Promise<Mp005Simulator> {
+async function startModelSimulator(modelCost: WebPlatformOptions['modelCost']): Promise<Mp005Simulator> {
   return startMp005Simulator({
+    ...(modelCost && { modelCost }),
     clientId: identity.clientId,
     tenantId: identity.tenantId,
     environment: identity.environment ?? 'test',
@@ -142,7 +144,7 @@ export async function startWebPlatformCombined(
     cors: true,
   })
   const simulator = await startMp003Simulator()
-  const modelSimulator = await startModelSimulator()
+  const modelSimulator = await startModelSimulator(options.modelCost)
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
     const target =
