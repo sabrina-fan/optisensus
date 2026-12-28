@@ -166,9 +166,13 @@ export class ReferenceModelService {
     const parameters = tool.parameters
     const properties = {
       ...parameters.properties,
-      asset: { type: 'string', description: aliases.join('、'), enum: aliases },
+      asset: { ...parameters.properties.asset, enum: aliases },
     }
-    const frameTool = { ...tool, parameters: { ...parameters, properties } }
+    const frameTool = {
+      ...tool,
+      description: tool.description + 'asset 仅限 ' + aliases.join('、') + '。',
+      parameters: { ...parameters, properties },
+    }
     const study = await studyMotion(input, frames, aliases, async (messages, round) => {
       const order = input.session
         ? JSON.stringify([actor.userId, input.idempotencyKey])

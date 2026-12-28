@@ -236,6 +236,19 @@ test('CY-005 同审批版本的样片、成片和成果别名读取准确版本�
   assert.deepEqual(s.captures.slice(8, 12), ['av_sample', 'av_final', 'av_sample', 'av_final'])
   assert.equal(s.orders.length, 3)
   assert.match(s.orders[0]!, /out\/sample\.mp4/)
+  const aliases = ['video', 'reference', 'preview', 'out/sample.mp4', 'final', 'out/final.mp4']
+  for (const order of s.orders) {
+    const { input } = JSON.parse(order) as {
+      input: { tools: { description: string; parameters: { properties: { asset: unknown } } }[] }
+    }
+    assert.equal(input.tools.length, 1)
+    const tool = input.tools[0]!
+    assert.equal(
+      tool.description,
+      '提取任务片源的真实画面。仅启用视觉输入时可用。asset 仅限 ' + aliases.join('、') + '。',
+    )
+    assert.deepEqual(tool.parameters.properties.asset, { type: 'string', enum: aliases })
+  }
   assert.doesNotMatch(
     s.orders.join(''),
     /av_sample|av_final|shotcraft_submit_edit|shotcraft_style_reference|直接修改绑定/,

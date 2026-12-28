@@ -128,13 +128,12 @@ function checkRequest(body: unknown, digests: string[], expected: string) {
   assert.deepEqual(tools, [
     {
       name: 'shotcraft_video_frames',
-      description: '提取任务片源的真实画面。仅启用视觉输入时可用。',
+      description: '提取任务片源的真实画面。仅启用视觉输入时可用。asset 仅限 video、reference。',
       parameters: {
         type: 'object',
         properties: {
           asset: {
             type: 'string',
-            description: 'video、reference',
             enum: ['video', 'reference'],
           },
           seconds: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: 3 },
@@ -184,32 +183,38 @@ test('CY-005 首轮和重选逐字核对 MP-005 图文，原片三帧先于参�
   assert.equal(frameSubmissions(env), 16)
 })
 
-test('SH-AI-MODE 参考研究无原生能力时首单保留取帧工具和图片', { timeout: 90000 }, async (t) => {
-  const env = await startApiHttpTestEnvironment({
-    batch: 'qacyjson',
-    label: '参考协议',
-    media: true,
-    models: true,
-    readGrantTtlSeconds: 600,
+for (const mode of ['json_schema', 'prompt_json'] as const) {
+  test('CY-005 ' + mode + ' 保留双片取帧和图片，拒绝无运动证据的回复', { timeout: 90000 }, async (t) => {
+    const env = await startApiHttpTestEnvironment({
+      batch: mode === 'json_schema' ? 'qacyjson' : 'qacyprompt',
+      label: '参考协议',
+      media: true,
+      models: true,
+      readGrantTtlSeconds: 600,
+    })
+    t.after(() => env.stop())
+    const { calls, send, first } = await prepare(env, mode)
+    const response = await send(first)
+    assert.equal(calls().length, 1, 'HTTP ' + response.status)
+    const { input } = calls()[0]!.body as {
+      input: { tools?: unknown; responseFormat: unknown; messages: { content: unknown }[] }
+    }
+    assert.equal(input.tools, undefined)
+    if (mode === 'prompt_json') assert.deepEqual(input.responseFormat, { type: 'prompt_json' })
+    else assert.partialDeepStrictEqual(input.responseFormat, { type: 'json_schema', name: 'cy_frame_study' })
+    assert.match(String(input.messages[0]!.content), /asset 仅限 video、reference。/u)
+    assert.doesNotMatch(JSON.stringify(input), /preview|final|out\//u)
+    assert.match(String(input.messages[0]!.content), /shotcraft_video_frames/)
+    assert.match(String(input.messages[0]!.content), /maxItems":3/)
+    assert.equal((input.messages[1]!.content as unknown[]).length, 9)
+    // 模拟器的普通标题对象缺少取帧和运动证据，应被业务校验拒绝。
+    assert.equal(frameSubmissions(env), 8)
+    assert.equal(response.status, 422)
+    assert.match(JSON.stringify(response.body), /CY_REFERENCE_MODEL_OUTPUT_INVALID/)
   })
-  t.after(() => env.stop())
-  const { calls, send, first } = await prepare(env, true)
-  const response = await send(first)
-  assert.equal(calls().length, 1, 'HTTP ' + response.status)
-  const { input } = calls()[0]!.body as {
-    input: { tools?: unknown; responseFormat: unknown; messages: { content: unknown }[] }
-  }
-  assert.equal(input.tools, undefined)
-  assert.deepEqual(input.responseFormat, { type: 'prompt_json' })
-  assert.match(String(input.messages[0]!.content), /shotcraft_video_frames/)
-  assert.match(String(input.messages[0]!.content), /maxItems":3/)
-  assert.equal((input.messages[1]!.content as unknown[]).length, 9)
-  // 模拟器的普通标题对象缺少取帧和运动证据，应被业务校验拒绝。
-  assert.equal(response.status, 422)
-  assert.match(JSON.stringify(response.body), /CY_REFERENCE_MODEL_OUTPUT_INVALID/)
-})
+}
 
-async function prepare(env: ApiHttpTestEnvironment, published = false) {
+async function prepare(env: ApiHttpTestEnvironment, published?: 'json_schema' | 'prompt_json') {
   const ctx = referenceContext(env)
   const scenario = await createReferenceScenario(env, ctx, 'cyvision')
   const { group, asset } = scenario
@@ -241,7 +246,7 @@ async function prepare(env: ApiHttpTestEnvironment, published = false) {
         api: 'chat.completions',
         nativeTools: false,
         strictJsonSchema: true,
-        jsonSchema: false,
+        jsonSchema: published === 'json_schema',
         promptJson: true,
         evidence: '模拟',
         limitations: '合成',

@@ -13,7 +13,6 @@ export const visionText = {
       properties: {
         asset: {
           type: 'string',
-          description: 'video、reference',
         },
         seconds: {
           type: 'array',
