@@ -81,7 +81,7 @@ export const emptyCatalog: Catalog = {
 export const initial: Draft = {
   source: null,
   brief: '',
-  language: 'zh',
+  language: '',
   mode: 'normal',
   vision: '',
   director: '',

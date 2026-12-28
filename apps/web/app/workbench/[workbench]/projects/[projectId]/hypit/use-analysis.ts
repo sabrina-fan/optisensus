@@ -28,8 +28,7 @@ function analysisBody(draft: Draft, source: Source, run: string) {
     mode: draft.mode,
     vision: draft.vision,
     director: draft.director,
-    speech: draft.speech,
-    speechVersion: draft.speechVersion ?? undefined,
+    ...(draft.language ? { speech: draft.speech, speechVersion: draft.speechVersion ?? undefined } : {}),
     run,
   }
 }
@@ -58,9 +57,11 @@ export function useAnalysis(project: Project, state: DraftController) {
       await action(
         '检测切点、抽帧并分析原片',
         async () => {
-          const speechVersion = draft.run
-            ? draft.speechVersion
-            : (state.items.speech.find((item) => item.profileKey === draft.speech)?.configVersion ?? null)
+          const speechVersion = !draft.language
+            ? null
+            : draft.run
+              ? draft.speechVersion
+              : (state.items.speech.find((item) => item.profileKey === draft.speech)?.configVersion ?? null)
           if (!draft.run) patch({ run, speechVersion })
           let response: { plan?: Plan; stage?: string }
           try {
