@@ -1,4 +1,5 @@
 import type { LedgerEntryRecord } from '../budget-records.ts'
+import type { creditPlan } from './credit-plan.ts'
 import type { JmBudgetEstimateResult, LedgerTotalsInput } from './budget-estimate.ts'
 import type { JmBudgetRequestRecord } from './types.ts'
 
@@ -47,6 +48,7 @@ type JmBudgetLedgerEntryView = {
 }
 
 export type JmBudgetDetailView = JmBudgetEstimateResult & {
+  credit_plan: ReturnType<typeof creditPlan>
   requests: JmBudgetRequestView[]
   ledger_entries: JmBudgetLedgerEntryView[]
 }
@@ -115,9 +117,11 @@ export function budgetDetailView(
   estimate: JmBudgetEstimateResult,
   requests: readonly JmBudgetRequestRecord[],
   entries: readonly LedgerEntryRecord[],
+  plan: JmBudgetDetailView['credit_plan'],
 ): JmBudgetDetailView {
   return {
     ...estimate,
+    credit_plan: plan,
     requests: requests.map(requestViewOf),
     ledger_entries: entries.map(ledgerEntrySafeView),
   }

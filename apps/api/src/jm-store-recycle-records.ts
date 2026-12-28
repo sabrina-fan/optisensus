@@ -56,6 +56,7 @@ function deletionSummary(raw: unknown): JmTaskDeletionSummary {
     sceneLength: numberValue(entry, 'sceneLength'),
     speed: numberValue(entry, 'speed'),
     budget: numberValue(entry, 'budget'),
+    credit_budget: optionalNumber(entry, 'credit_budget'),
     spent: numberValue(entry, 'spent'),
     version: numberValue(entry, 'version'),
     libraryId: optionalText(entry, 'libraryId'),

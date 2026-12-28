@@ -30,6 +30,7 @@ export function budgetLockOperations(client: ConnectedBusinessClient, budgetClie
               where: { id: taskId, ...scope, deletedAt: null },
               data: {
                 budget: input.budget,
+                ...(input.creditBudget === undefined ? {} : { creditBudget: input.creditBudget }),
                 version: { increment: 1 },
                 updatedAt: input.now,
               },

@@ -108,6 +108,7 @@ export type JmCreateTaskStoreInput = {
   scene: string
   speed: number
   budget: number
+  creditBudget?: number
   spent: number
   segments: readonly JmSegment[]
   durationSource: JmDurationSource
@@ -139,6 +140,7 @@ export type JmUpdateTaskStoreInput = {
   scene: string
   speed: number
   budget: number
+  creditBudget?: number
   segments?: readonly JmSegment[]
   durationSource?: JmDurationSource
   expectedSeconds?: number | null

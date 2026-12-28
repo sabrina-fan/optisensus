@@ -14,6 +14,7 @@ export function jsonOrNull(value: unknown, dbNull: object): unknown {
 
 export function taskTimingData(input: JmCreateTaskStoreInput, dbNull: object): Row {
   return {
+    creditBudget: input.creditBudget ?? null,
     durationSource: input.durationSource,
     expectedSeconds: input.expectedSeconds,
     timing: jsonOrNull(input.timing, dbNull),
@@ -47,6 +48,7 @@ export function taskUpdateData(input: JmUpdateTaskStoreInput, dbNull: object): R
     scene: input.scene,
     speed: input.speed,
     budget: input.budget,
+    ...(input.creditBudget === undefined ? {} : { creditBudget: input.creditBudget }),
     ...(input.segments === undefined ? {} : { segments: [...input.segments] }),
     ...(input.durationSource === undefined ? {} : { durationSource: input.durationSource }),
     ...(input.expectedSeconds === undefined ? {} : { expectedSeconds: input.expectedSeconds }),

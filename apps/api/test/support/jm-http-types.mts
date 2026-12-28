@@ -74,6 +74,7 @@ export type JmPaceMeasurementView = {
 }
 
 export type JmTaskView = {
+  credit_budget?: number | null
   id: string
   projectId: string
   name: string
