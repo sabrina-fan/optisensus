@@ -9,7 +9,7 @@ import type { CanvasSelection } from './use-canvas-selection.ts'
 export function useCanvasList(workspaceId: string, selection: CanvasSelection) {
   const { canvas, selectedId, applyCanvas, setDetailLoading, setActionState, resetCanvas } = selection
   const [canvases, setCanvases] = useState<CanvasProjectSummary[]>([])
-  const [listLoading, setListLoading] = useState(false)
+  const [listLoading, setListLoading] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
 
   const mergeSummary = useCallback((project: CanvasProject) => {

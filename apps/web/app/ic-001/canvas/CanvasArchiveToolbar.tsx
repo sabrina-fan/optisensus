@@ -56,7 +56,7 @@ export function CanvasToolbar({
         className={styles.button}
         data-testid="canvas-refresh-button"
         onClick={() => void handleRefresh()}
-        disabled={busy !== null}
+        disabled={busy !== null || state.collection.listLoading || state.collection.detailLoading}
       >
         刷新列表
       </button>
