@@ -20,6 +20,7 @@ import {
 } from './support/jm-010-generation-api-checks.mts'
 import {
   GENERATION_ASYNC_PROFILE,
+  NARRATION_SEGMENTS,
   generationOf,
   getGeneration,
   readBudget,
@@ -251,4 +252,44 @@ test('周期恢复只取在途或有未处理账务的任务，不重复装载�
   } finally {
     await store.disconnect()
   }
+})
+
+test('单段准入：已结算首段可用剩余500微元重做，预览不重复计算旧支出', async () => {
+  const base = await narrationBase(env, 'order-row-remake', {
+    budget: 580,
+    segments: [...NARRATION_SEGMENTS.slice(0, 2), { ...NARRATION_SEGMENTS[2]!, duration: 5 }],
+  })
+  const first = attemptOfAttempt(await submitCurrent(base, 1, 'row-original'))
+  const budget = await readBudget(base)
+  assert.equal(budget.rows[0]?.state, 'settled')
+  assert.equal(budget.rows[0]?.remaining_estimate_amount, 0)
+  assert.equal(budget.rows[0]?.can_reserve, true)
+  assert.equal(budget.rows[0]?.pause_reason, null)
+  assert.equal(budget.actual_spent_total, 80)
+  assert.equal(budget.estimated_remaining, 550)
+  assert.equal(budget.shortfall, 50)
+  assert.equal(budget.paused, true)
+  const preview = previewOf(await previewRemake(base, 1))
+  assert.equal(preview.eligible, true)
+  assert.equal(preview.cost.committedAmount, 80)
+  assert.equal(preview.cost.additionalEstimatedAmount, 500)
+  assert.equal(preview.cost.remainingAfter, 0)
+  assert.equal(submitOperations(base), 1)
+  const body = {
+    segmentIndex: 1,
+    idempotencyKey: 'row-remake',
+    expectedVersion: preview.taskVersion,
+    previewSignature: preview.previewSignature,
+  }
+  const remade = attemptOfAttempt(await remakeGeneration(base, body))
+  assert.equal(remade.status, 'succeeded')
+  assert.notEqual(remade.versionId, first.versionId)
+  assert.equal(generationResponseOf(await remakeGeneration(base, body)).replayed, true)
+  const after = await readBudget(base)
+  assert.equal(after.actual_spent_total, 160)
+  assert.equal(after.reserved_total, 0)
+  assert.equal(after.rows[0]?.can_reserve, false)
+  assert.equal(after.rows[0]?.pause_reason, 'TASK_BUDGET_EXCEEDED')
+  assert.equal(after.reconciliation.balanced, true)
+  assert.equal(submitOperations(base), 2)
 })

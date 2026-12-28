@@ -188,7 +188,7 @@ export async function acquirePortraitHold(
   const task = await deps.store.taskById(taskId, context.scope)
   if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
   const media = await deps.store.taskMediaFor(taskId, context.scope)
-  await checkGenerationReady(deps, context, task, media)
+  await checkGenerationReady(deps, context, task, media, record.segmentIndex)
   if (!media.some((item) => item.role === 'person' && item.platformVersionId === portrait.sourceVersionId))
     invalid()
 }

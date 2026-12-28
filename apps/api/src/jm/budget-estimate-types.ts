@@ -82,6 +82,7 @@ export type JmBudgetRowView = {
   review_reason: string | null
   provider_request_id: string | null
   basis: string
+  can_reserve: boolean
   pause_reason: JmPauseReason | null
 }
 

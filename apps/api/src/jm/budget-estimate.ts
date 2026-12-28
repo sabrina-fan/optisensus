@@ -36,7 +36,7 @@ const JM_DEFAULT_ASPECT_RATIO = '9:16' as const
 
 const VALID_RESOLUTIONS = new Set<string>(['480p', '720p', '1080p'])
 
-const PAUSE_MESSAGES: Readonly<Record<JmPauseReason, string>> = {
+export const PAUSE_MESSAGES: Readonly<Record<JmPauseReason, string>> = {
   MODEL_REQUIRED: '请先选择视频生成模型后再估算与预留费用',
   PRICING_RULE_MISSING: '尚未配置平台 API 价目规则，已暂停下一次付费提交',
   BUDGET_ACCOUNT_MISSING: '当前用户尚未配置平台预算账户，已暂停下一次付费提交',
@@ -269,17 +269,43 @@ function activeMetaOf(latest: JmBudgetRequestRecord | null) {
   }
 }
 
+export function reservationShortfall(taskBudget: number, used: number, quote: number): number {
+  return Math.max(0, used + quote - taskBudget)
+}
+
+type ReservationLimits = {
+  modelId: string | null
+  taskBudget: number
+  used: number
+  account: BudgetAccountSnapshot | null
+}
+
+function pauseReason(limits: ReservationLimits, amount: number | null): JmPauseReason | null {
+  if (!limits.modelId) return 'MODEL_REQUIRED'
+  if (amount === null) return 'PRICING_RULE_MISSING'
+  if (amount > 0 && !limits.account) return 'BUDGET_ACCOUNT_MISSING'
+  if (reservationShortfall(limits.taskBudget, limits.used, amount) > 0) return 'TASK_BUDGET_EXCEEDED'
+  if (limits.account && amount > limits.account.availableAmount) return 'ACCOUNT_BUDGET_EXCEEDED'
+  return null
+}
+
+function reservationStatus(info: RowInfo, limits: ReservationLimits, quote: number | null) {
+  // 已结算或导入的段不计入全片待支出，但再次预留仍要按本段新报价核额。
+  const reason = info.rowPause ?? pauseReason(limits, quote)
+  return { can_reserve: reason === null, pause_reason: reason }
+}
+
 function buildRowView(
   task: JmTaskRecord,
-  modelId: string | null,
   rules: readonly BudgetPricingRule[],
   segment: JmSegment,
   position: number,
+  limits: ReservationLimits,
 ): JmBudgetRowView {
   const index = segmentIndexOf(segment, position)
   const duration = durationOf(segment)
   const profile = segmentGenerationProfile(task.kind, index, task.modelParameters)
-  const rule = resolvePricingRuleForProfile(rules, modelId, profile.resolution)
+  const rule = resolvePricingRuleForProfile(rules, limits.modelId, profile.resolution)
   const latest = latestSegmentRequest(task.budgetRequests, index)
   const totals = rowTotals(task.budgetRequests, index)
   const info = rowStateAndBasis(latest, importedSegment(segment), rule, profile, duration)
@@ -307,7 +333,7 @@ function buildRowView(
     state: info.state,
     ...activeMetaOf(latest),
     basis: info.basis,
-    pause_reason: info.rowPause,
+    ...reservationStatus(info, limits, estimatedAmount),
   }
 }
 
@@ -318,24 +344,6 @@ function pricingStatusOf(rows: readonly JmBudgetRowView[]): 'configured' | 'part
   return configured === 0 ? 'unverified' : 'partial'
 }
 
-function pauseDecision(input: {
-  modelId: string | null
-  pricingStatus: 'configured' | 'partial' | 'unverified'
-  remaining: number | null
-  taskShortfall: number | null
-  account: BudgetAccountSnapshot | null
-  accountShortfall: number | null
-}): { paused: boolean; reason: JmPauseReason | null } {
-  if (!input.modelId) return { paused: true, reason: 'MODEL_REQUIRED' }
-  if (input.pricingStatus === 'unverified' || input.remaining === null) {
-    return { paused: true, reason: 'PRICING_RULE_MISSING' }
-  }
-  if (input.remaining > 0 && input.account === null) return { paused: true, reason: 'BUDGET_ACCOUNT_MISSING' }
-  if ((input.taskShortfall ?? 0) > 0) return { paused: true, reason: 'TASK_BUDGET_EXCEEDED' }
-  if ((input.accountShortfall ?? 0) > 0) return { paused: true, reason: 'ACCOUNT_BUDGET_EXCEEDED' }
-  return { paused: false, reason: null }
-}
-
 export function computeBudgetEstimate(input: {
   task: JmTaskRecord
   modelId: string | null
@@ -343,26 +351,19 @@ export function computeBudgetEstimate(input: {
   account: BudgetAccountSnapshot | null
   ledgerTotals: LedgerTotalsInput
 }): JmBudgetEstimateResult {
+  const limits = {
+    modelId: input.modelId,
+    taskBudget: input.task.budget,
+    used: taskBudgetUsed(input.task),
+    account: input.account,
+  }
   const rows = input.task.segments.map((segment, position) =>
-    buildRowView(input.task, input.modelId, input.rules, segment, position),
+    buildRowView(input.task, input.rules, segment, position, limits),
   )
   const reconciliation = summarizeReconciliation(input.task.budgetRequests, input.ledgerTotals)
-  const totals = computeTotals(
-    rows,
-    reconciliation,
-    input.task.budget,
-    input.account,
-    taskBudgetUsed(input.task),
-  )
+  const totals = computeTotals(rows, reconciliation, input.task.budget, input.account, limits.used)
   const pricingStatus = pricingStatusOf(rows)
-  const decision = pauseDecision({
-    modelId: input.modelId,
-    pricingStatus,
-    remaining: totals.remaining,
-    taskShortfall: totals.taskShortfall,
-    account: input.account,
-    accountShortfall: totals.accountShortfall,
-  })
+  const reason = pauseReason(limits, pricingStatus === 'unverified' ? null : totals.remaining)
   return {
     unit: JM_BUDGET_UNIT,
     pricing_status: pricingStatus,
@@ -377,9 +378,9 @@ export function computeBudgetEstimate(input: {
     account: publicAccountOf(input.account),
     account_shortfall: totals.accountShortfall,
     shortfall: totals.shortfall,
-    paused: decision.paused,
-    pause_reason: decision.reason,
-    pause_message: decision.reason ? PAUSE_MESSAGES[decision.reason] : null,
+    paused: reason !== null,
+    pause_reason: reason,
+    pause_message: reason ? PAUSE_MESSAGES[reason] : null,
     rows,
     reconciliation,
   }
