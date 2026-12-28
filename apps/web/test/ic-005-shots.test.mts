@@ -263,6 +263,7 @@ test('IC-DIR-MOTION 角色道具和机位同场预览，重开定位后截图保
   const keys = asRecord(project?.timeline)?.keys
   assert.ok(Array.isArray(keys))
   assert.equal(keys.length, 3)
+  await checkMotionCurves(page)
   assert.deepEqual(blocked, [])
 })
 
@@ -320,4 +321,26 @@ async function checkManualKeys(page: Page) {
   await scrub.fill('30')
   await click('删除关键帧')
   await expect(x).toHaveValue('1')
+}
+
+async function checkMotionCurves(page: Page) {
+  const panel = page.getByTestId('motion-panel')
+  const scrub = panel.getByLabel('分镜播放头')
+  const speed = panel.getByLabel('速度')
+  await expect(panel.getByRole('button', { name: /分镜轨道/ })).toHaveCount(3)
+  for (const [curve, positions] of [
+    ['ease-in', [0, 0.18693, 0.63071, 1.24372, 2]],
+    ['ease-out', [0, 0.75628, 1.36929, 1.81307, 2]],
+    ['ease-in-out', [0, 0.25832, 1, 1.74168, 2]],
+    ['linear', [0, 0.5, 1, 1.5, 2]],
+  ] as const) {
+    await scrub.fill('60')
+    await speed.selectOption(curve)
+    for (const [index, expected] of positions.entries()) {
+      await scrub.fill(String(index * 15))
+      const x = Number(await page.getByTestId('director-position-x').inputValue())
+      assert.ok(Math.abs(x - expected) < 0.00001, `${curve} 第 ${index * 15} 帧人物 X 为 ${x}`)
+      await expect(page.getByTestId('camera-fov')).toHaveValue(String(45 + index * 5))
+    }
+  }
 }
