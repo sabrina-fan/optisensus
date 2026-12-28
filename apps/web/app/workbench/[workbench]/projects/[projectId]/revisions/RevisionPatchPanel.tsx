@@ -82,8 +82,7 @@ function useReplacementUploader(
   return { replacementKey, setReplacementKey, uploading, uploadedAsset, handleUpload, reset }
 }
 
-function useFrameChoice(data: RevisionWorkspaceData, profileKey: string, ids: string[]) {
-  const [approval, approve] = useState<string | null>(null)
+function frameSelection(data: RevisionWorkspaceData, profileKey: string, ids: string[]) {
   const profile = data.modelProfiles.find((p) => p.profileKey === profileKey && p.available)
   const frames = ids
     .flatMap((id) => data.annotations.find((a) => a.id === id)?.attachments ?? [])
@@ -102,9 +101,15 @@ function useFrameChoice(data: RevisionWorkspaceData, profileKey: string, ids: st
           frames.map((f) => [f.id, f.versionId, f.sha256]),
         ])
       : null
+  return { key, count: frames.length, visible, exceedsLimit: profile?.supportsFrames && overLimit }
+}
+
+function useFrameChoice(data: RevisionWorkspaceData, profileKey: string, ids: string[]) {
+  const [approval, approve] = useState<string | null>(null)
+  const { key, count, visible, exceedsLimit } = frameSelection(data, profileKey, ids)
   const checked = key !== null && approval === key
   const clear = () => approve(null)
-  const control = !visible ? null : profile.supportsFrames && overLimit ? (
+  const control = !visible ? null : exceedsLimit ? (
     <p className={styles.note}>每次最多发送 3 张画面，合计不超过 8 MiB。请减少所选批注，或继续只发送文字。</p>
   ) : key === null ? (
     <p className={styles.note}>此模型仅接收批注文字和定位信息</p>
@@ -112,7 +117,7 @@ function useFrameChoice(data: RevisionWorkspaceData, profileKey: string, ids: st
     <div>
       <label className={styles.checkLabel}>
         <input type="checkbox" checked={checked} onChange={(e) => approve(e.target.checked ? key : null)} />
-        向模型发送 {frames.length} 张当前画面
+        向模型发送 {count} 张当前画面
       </label>
       <p className={styles.note}>仅发送所选批注中的当前画面。历史画面仅用于定位，替换素材不会发送。</p>
     </div>

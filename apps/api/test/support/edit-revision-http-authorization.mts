@@ -82,6 +82,32 @@ function captureBody(assetId: string, versionId: string, sourceVersionId: string
   }
 }
 
+async function checkWithdrawnCapture(
+  ctx: PermissionContext,
+  target: RevTarget,
+  editId: string,
+  template: Workspace['currentRevision'],
+  annotationId: string,
+) {
+  unavailable(
+    await revReq(ctx, target, editId, '/patches/generate', {
+      method: 'POST',
+      body: {
+        templateId: template.templateId,
+        templateVersion: template.templateVersion,
+        expectedRevision: 1,
+        expectedFlowVersion: 3,
+        idempotencyKey: 'withdrawn-capture-v2',
+        profileKey: 'recipe-patch-vision',
+        inputVersion: 2,
+        includeCurrentFrames: true,
+        annotationIds: [annotationId],
+        prompt: '按已保存批注修改标题',
+      },
+    }),
+  )
+}
+
 export async function checkRevisionImageGrants(
   ctx: PermissionContext,
   target: RevTarget,
@@ -123,6 +149,7 @@ export async function checkRevisionImageGrants(
   assert.deepEqual(detached.versions, [])
   unavailable(await annotate(ref.versionId))
   unavailable(await replace(ref.versionId))
+  await checkWithdrawnCapture(ctx, target, input.editId, active, annotationId)
   // 同一附件编号可以出现在不同批注中，不能把本项目图片链接借给已撤回的附件。
   assert.equal((await annotate(input.assetVersionId, input.assetId)).status, 201)
   assert.equal((await reopen()).preview, null)

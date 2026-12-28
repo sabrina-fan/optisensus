@@ -234,6 +234,7 @@ async function selectPatchModel(
     modelId: 'vendor-recipe-patch-v1',
     purpose: 'recipe.patch',
     provider: 'bailian',
+    credentialAlias: 'cy-patch-vision',
     capabilities: ['text.generate', 'vision.analyze'],
     parameters: { reasoning_effort: { type: 'enum', enum: ['low', 'xhigh'] } },
   })

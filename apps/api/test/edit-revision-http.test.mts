@@ -12,6 +12,7 @@ import {
   editOf,
 } from './support/edit-approval-http-flow.mts'
 import { chromiumPathForTests, ffmpegPathForTests, ffprobePathForTests } from './support/hypit-fixtures.mts'
+import { seedPatchVision } from './support/edit-revision-frames.mts'
 import { seedCompletedFrameJob } from './support/edit-revision-frame-seed.mts'
 import { revReq, runAuthzIsolationChecks, seedPatchProfiles } from './support/edit-revision-http-flow.mts'
 import { runAnnotationAndRemoveChecks } from './support/edit-revision-http-annotations.mts'
@@ -27,6 +28,7 @@ async function seedAndVerifyWorkspace(env: ApiHttpTestEnvironment) {
   const { target, snapshot, proposalId } = fixture
   assert.ok(env.modelsSimulator)
   seedPatchProfiles(env.modelsSimulator, target.group.namespace)
+  seedPatchVision(env.modelsSimulator, target.group.namespace)
   const frameJobId = await seedCompletedFrameJob(env.space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL!, {
     workspaceId: target.group.workspaceId,
     ownerNamespace: target.group.namespace,
@@ -83,6 +85,10 @@ test(
     try {
       const { ctx, fixture, editId, frameJobId, approvedFinal } = await seedAndVerifyWorkspace(env)
       const { target, template } = fixture
+      const submissions = () =>
+        env.modelsSimulator!.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/invocations'))
+          .length
+      const before = submissions()
       const annotationId = await runAnnotationAndRemoveChecks(ctx, target, {
         editId,
         frameJobId,
@@ -90,14 +96,13 @@ test(
         assetVersionId: fixture.asset.version.versionId,
         finalOutputVersionId: approvedFinal.final!.outputVersionId,
       })
+      assert.equal(submissions(), before)
       const patch1Id = await runShellAndPatchIdempotencyChecks(ctx, target, {
         editId,
         templateId: template.templateId,
         templateVersion: template.version,
         annotationId,
-        modelSubmits: () =>
-          env.modelsSimulator!.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/invocations'))
-            .length,
+        modelSubmits: submissions,
       })
       const r2TemplateVersion = await runApplyAndConflictChecks(ctx, target, {
         editId,

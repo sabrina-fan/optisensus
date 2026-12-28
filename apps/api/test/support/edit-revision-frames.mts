@@ -37,6 +37,21 @@ function assertCurrentOnly(request: unknown, image: Image) {
   ])
 }
 
+export function seedPatchVision(sim: Mp005Simulator, namespace: string) {
+  const profileKey = 'recipe-patch-vision'
+  seedLProfile(sim, namespace, {
+    profileKey,
+    modelId: 'vendor-recipe-patch-vision',
+    purpose: 'recipe.patch',
+    provider: 'bailian',
+    credentialAlias: 'cy-patch-vision',
+    capabilities: ['text.generate', 'vision.analyze'],
+    parameters: {},
+  })
+  sim.publish(namespace, profileKey, {})
+  return profileKey
+}
+
 export async function checkPatchFrames(
   scenario: {
     base: { profileKey: string }
@@ -50,16 +65,7 @@ export async function checkPatchFrames(
   capture: (seconds: string) => Promise<string>,
 ) {
   const { base, target, snapshot, submits, req } = scenario
-  const profileKey = 'recipe-patch-vision'
-  seedLProfile(sim, target.group.namespace, {
-    profileKey,
-    modelId: 'vendor-recipe-patch-vision',
-    purpose: 'recipe.patch',
-    provider: 'bailian',
-    capabilities: ['text.generate', 'vision.analyze'],
-    parameters: {},
-  })
-  sim.publish(target.group.namespace, profileKey, {})
+  const profileKey = seedPatchVision(sim, target.group.namespace)
   const send = (idempotencyKey: string, overrides: Record<string, unknown> = {}) =>
     req('/patches/generate', {
       ...base,
