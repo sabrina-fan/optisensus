@@ -1,5 +1,6 @@
 'use client'
 
+import { GenerationResult } from './GenerationResult.tsx'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import { SegmentGenerationCard } from './GenerationSegmentCard.tsx'
 import styles from './narration.module.css'
@@ -11,7 +12,7 @@ type NarrationGenerationPanelProps = {
   currentTask: JmTask | null
   canWrite: boolean
   busy: boolean
-  onChanged: () => Promise<void> | void
+  onChanged: (background?: boolean) => Promise<void> | void
 }
 
 function ReadonlyNote({ canWrite }: { canWrite: boolean }) {
@@ -53,7 +54,13 @@ function PanelIntro() {
 
 function panelStatusText(data: NarrationGenerationState['data'], loading: boolean): string {
   if (!data) return loading ? '正在加载生成状态…' : '尚未加载生成状态'
-  const state = data.stopped ? '已停止' : data.activeAttemptId !== null ? '生成进行中' : '可编排提交'
+  const state = data.stopped
+    ? data.activeAttemptId
+      ? '已停止后续提交，原单仍待确认'
+      : '已停止'
+    : data.activeAttemptId !== null
+      ? '生成进行中'
+      : '可编排提交'
   return `${state} · 任务 v${data.taskVersion}`
 }
 
@@ -181,6 +188,7 @@ function PanelNotices({
       {generation.notice ? (
         <p
           className={generation.notice.tone === 'ok' ? styles.noticeOk : styles.noticeError}
+          role="status"
           data-testid="narration-generation-notice"
           data-tone={generation.notice.tone}
         >
@@ -283,6 +291,7 @@ export function NarrationGenerationPanel(props: NarrationGenerationPanelProps) {
       />
       <PanelControls panelProps={props} generation={generation} stopped={stopped} data={data} />
       <PanelNotices generation={generation} data={data} />
+      <GenerationResult workspaceId={props.workspaceId} projectId={props.projectId} data={data} />
       {props.currentTask ? (
         <GenerationBody
           task={props.currentTask}

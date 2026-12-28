@@ -51,6 +51,23 @@ const SEEDANCE_GENERATION: SimGenerationConfig = {
   workflows: [],
 }
 
+export function seedTourProgressProfile(services: NarrationWebServices) {
+  services.simulator.seedProfile(services.namespace, {
+    purpose: 'video.generate',
+    profileKey: 'tour-progress-async',
+    displayName: '合成带看异步模型',
+    modelId: WEB_GEN_ASYNC_MODEL_ID,
+    provider: 'seedance',
+    credentialAlias: 'vendor-seedance',
+    providerOptions: { async: true },
+    capabilities: ['video.generate', 'media.generate', 'generation.video'],
+    parameters: {
+      ...SEEDANCE_PARAMETERS,
+      prompt: { type: 'string', required: true, minLength: 1, maxLength: 14500 },
+    },
+    generation: SEEDANCE_GENERATION,
+  })
+}
 export function seedGenerationWebProfiles(services: NarrationWebServices): void {
   const simulator = services.simulator
   simulator.seedCredential(services.namespace, {
@@ -250,6 +267,7 @@ export async function createGenerationTaskViaApi(
   services: NarrationWebServices,
   input: {
     name: string
+    tourLibrary?: string
     budgetCny?: string
     segments: { text: string; duration: number }[]
     profileKey: string
@@ -258,7 +276,7 @@ export async function createGenerationTaskViaApi(
 ): Promise<string> {
   const created = await ownerApi(services, 'POST', taskBase(services), {
     name: input.name,
-    kind: 'narration',
+    kind: input.tourLibrary ? 'tour' : 'narration',
     script: input.segments.map((segment) => segment.text).join('\n'),
     scene: 'JM-010 合成场景',
     speed: 4,
@@ -274,7 +292,7 @@ export async function createGenerationTaskViaApi(
   assert.equal(created.status, 201, `创建任务失败: ${created.text}`)
   const task = created.body.task as { id: string }
   const applied = await ownerApi(services, 'POST', `${taskBase(services)}/${task.id}/apply-library`, {
-    libraryId: services.authorizedLibraryId,
+    libraryId: input.tourLibrary ?? services.authorizedLibraryId,
   })
   assert.equal(applied.status, 200, `套用素材库失败: ${applied.text}`)
   return task.id

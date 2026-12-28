@@ -279,18 +279,18 @@ async function uploadMedia(
   if (completed.status !== 201) throw new Error(`完成上传失败: ${completed.text}`)
 }
 
-async function createLibrary(
+export async function createLibrary(
   apiBase: string,
   cookie: string,
   workspaceId: string,
-  input: { name: string; validUntil: string | null },
+  input: { name: string; validUntil: string | null; tourPortrait?: Buffer },
 ): Promise<string> {
   const created = await permissionApiRequest(apiBase, libraryPath(workspaceId), {
     method: 'POST',
     cookie,
     body: {
       name: input.name,
-      purpose: 'narration',
+      purpose: input.tourPortrait ? 'tour' : 'narration',
       authorization: { allowedProjects: 'all', externalTransmission: true, validUntil: input.validUntil },
     },
   })
@@ -300,7 +300,7 @@ async function createLibrary(
     role: 'person',
     fileName: '合成人物.mp4',
     contentType: 'video/mp4',
-    bytes: Buffer.from('synthetic-jm-person-web-0001', 'utf8'),
+    bytes: input.tourPortrait ?? Buffer.from('synthetic-jm-person-web-0001', 'utf8'),
   })
   await uploadMedia(apiBase, cookie, workspaceId, libraryId, {
     role: 'voice',

@@ -203,13 +203,15 @@ async function syncTaskAfterSegmentAction(context: EditorContext): Promise<void>
   }
 }
 
-async function syncTaskAfterGenerationAction(context: EditorContext): Promise<void> {
+async function syncTaskAfterGenerationAction(context: EditorContext, background = false): Promise<void> {
   const taskId = context.currentTask?.id
   if (!taskId) return
   await fetchNarrationTask(context.workspaceId, context.projectId, taskId)
     .then(async (task) => {
       context.setCurrentTask((current) =>
-        current?.id === taskId && task.version >= current.version ? task : current,
+        current?.id === taskId && !(background && context.draft.hasDraft()) && task.version >= current.version
+          ? task
+          : current,
       )
       await context.reloadTasks().catch(() => undefined)
     })
@@ -382,7 +384,7 @@ export function buildEditorHandlers(context: EditorContext, tourCatalog: TourCat
     generate: () => void generateAction(context),
     syncTaskAfterTranscription: () => syncTaskAfterTranscriptionAction(context),
     syncTaskAfterSegment: () => syncTaskAfterSegmentAction(context),
-    syncTaskAfterGeneration: () => syncTaskAfterGenerationAction(context),
+    syncTaskAfterGeneration: (background?: boolean) => syncTaskAfterGenerationAction(context, background),
     clearDeletedTask: (taskId: string) => clearDeletedTaskAction(context, taskId),
     syncTaskAfterReference: () => syncTaskAfterReferenceAction(context),
     syncTaskAfterCopy: (task: JmTask) => syncTaskAfterCopyAction(context, task),
