@@ -16,6 +16,7 @@ import {
   revokeEntitlement,
 } from './support/permissions-web-api.mts'
 import { loginBrowserAccount, submitBrowserLogin } from './support/permissions-web-browser.mts'
+import { ensurePlatformAdminSession } from './support/platform-admin-web.ts'
 import { prepareWebPermissions, type WebPermissionData } from './support/permissions-web-setup.mts'
 
 test.describe.configure({ mode: 'serial' })
@@ -188,7 +189,8 @@ async function verifyMultiEntries(page: Page, webBase: string, probes: () => num
   for (const name of ['无限画布', 'CY·Studio', '即梦工作台']) {
     await expect(page.getByTestId('workbench-page').getByText(name, { exact: true })).toBeVisible()
   }
-  await expect(page.getByTestId('workbench-entry')).toBeHidden()
+  await expect(page.getByTestId('probe-button')).toHaveCount(0)
+  await expect(page.getByTestId('workbench-entry')).toHaveCount(0)
   await expect(page.getByTestId('probe-service')).toHaveCount(0)
   await expectNormalCreationText(page)
   await expectCoversSettled(page)
@@ -234,28 +236,44 @@ async function captureMultiResponsiveOverview(page: Page) {
 async function verifyConnectionDiagnostics(page: Page, probes: () => number) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  const admin = await ensurePlatformAdminSession(services.apiBase)
+  await page.context().clearCookies()
+  const [name, ...rest] = admin.cookie.split('=')
+  await page.context().addCookies([{ name: name!, value: rest.join('='), url: services.webBase }])
+  await page.goto(`${services.webBase}/workbench`, { waitUntil: 'networkidle' })
+  await expect(page.getByTestId('workbench-page')).toBeVisible()
+  const probeButton = page.getByTestId('probe-button')
+  await expect(probeButton).toBeVisible()
   expect(probes()).toBe(0)
+  await probeButton.click()
+  await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'error')
+  await expect(page.getByTestId('workbench-entry')).toBeHidden()
+  await expect(page.getByTestId('probe-service')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(probeButton).toBeFocused()
+  expect(probes()).toBe(1)
   await seedWorkspaceMembership(services.identityUrl, {
     id: 'membership-ui003-evidence',
     workspaceId: 'workspace-web',
-    userId: data.accounts.multi.userId,
+    userId: admin.userId,
     grants: {
       'entitlement-web-ic': 'admin',
       'entitlement-web-cy': 'admin',
       'entitlement-web-jm': 'admin',
     },
   })
-  await page.getByTestId('probe-button').click()
+  await probeButton.click()
   await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'ok')
   await expect(page.getByTestId('probe-service')).toHaveText('platform-api')
   await expect(page.getByTestId('workbench-entry')).toBeVisible()
   await shot(page, '09-connection-diagnostics-light-1440.png')
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('probe-button')).toBeFocused()
+  await expect(probeButton).toBeFocused()
   await expect(page.getByTestId('probe-service')).toHaveCount(0)
-  expect(probes()).toBe(1)
+  expect(probes()).toBe(2)
   await page.reload({ waitUntil: 'networkidle' })
-  expect(probes()).toBe(1)
+  await expect(page.getByTestId('probe-button')).toBeVisible()
+  expect(probes()).toBe(2)
 }
 
 test('UI-003 实页证据：单台空空间、真实创建、刷新返回与继续', async ({ page }) => {
@@ -269,7 +287,7 @@ test('UI-003 实页证据：单台空空间、真实创建、刷新返回与继�
   await verifySingleReturn(page, session, projectId, probes)
 })
 
-test('UI-003 实页证据：多台中文入口、双主题三视口与按需连接诊断', async ({ page }) => {
+test('UI-003 实页证据：多台中文入口、双主题三视口与平台管理员按需连接诊断', async ({ page }) => {
   const { webBase } = services
   const probes = trackProbeRequests(page)
   await verifyMultiEntries(page, webBase, probes)

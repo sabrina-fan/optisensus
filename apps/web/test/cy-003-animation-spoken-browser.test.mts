@@ -195,7 +195,7 @@ async function setupSource(page: Page, s: Setup, runtime: EditorRuntime) {
     await page.getByTestId('editor-init-' + field).fill(String(value))
   await page.getByTestId('editor-init-submit').click()
   await expect(page.getByTestId('editor-current-revision')).toHaveAttribute('data-revision', '0')
-  await page.getByRole('button', { name: /项目工具/ }).click()
+  await page.getByRole('button', { name: /项目导航/ }).click()
   await page.getByRole('link', { name: '代码动画' }).click()
   await page.waitForLoadState('networkidle')
   await expect(page.getByTestId('animation-workspace')).toBeVisible()

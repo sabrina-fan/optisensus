@@ -12,22 +12,13 @@ import {
   expectReadonly,
 } from './support/sh-005-workflow-web-flow.mts'
 import { startWorkflowWebServices } from './support/sh-005-workflow-web-services.mts'
-import { acceptInvitation, createSessionAccount } from './support/permissions-web-api.mts'
+import { assignMemberByEmail, createSessionAccount } from './support/permissions-web-api.mts'
 import { projectApiPath } from './support/delivery-web-flow.mts'
 
-async function inviteReviewer(page: Page, s: Awaited<ReturnType<typeof startWorkflowWebServices>>) {
+async function assignReviewer(s: Awaited<ReturnType<typeof startWorkflowWebServices>>) {
   const member = await createSessionAccount(s.apiBase, 'reviewer@example.test', '合成审批成员')
-  const ws = s.apiBase + '/v1/workspaces/' + s.workspaceId
-  const invitation = await page.request.post(ws + '/invitations', {
-    data: { email: member.email, role: 'member' },
-  })
-  expect(invitation.status()).toBe(201)
-  await acceptInvitation(
-    s.apiBase,
-    member.cookie,
-    ((await invitation.json()) as { invitation: { id: string } }).invitation.id,
-  )
-  return { member, ws }
+  await assignMemberByEmail(s.apiBase, s.workspaceId, member.email, 'member')
+  return { member }
 }
 
 async function expectReadonlyApproval(reviewer: Page, runId: string) {
@@ -45,7 +36,7 @@ test('CY 预览关页后完成，原审批页降权不得放行，IC/JM 不能�
   try {
     await blockExternal(page, s.webBase, blocked)
     await login(page, s)
-    const { member, ws } = await inviteReviewer(page, s)
+    const { member } = await assignReviewer(s)
     const producer = await page.context().newPage()
     await openWorkflowPage(producer, s, 'cy')
     const run = await startSampleRun(producer)
@@ -68,8 +59,7 @@ test('CY 预览关页后完成，原审批页降权不得放行，IC/JM 不能�
       expect([403, 404]).toContain(cross.status())
       expect(await cross.text()).not.toContain('draft-preview')
     }
-    const downgrade = await page.request.patch(ws + '/members/' + member.userId, { data: { role: 'viewer' } })
-    expect(downgrade.status()).toBe(200)
+    await assignMemberByEmail(s.apiBase, s.workspaceId, member.email, 'viewer')
     const denied = reviewer.waitForResponse((r) => r.url().endsWith('/steps/approval-gate/decision'))
     await approve.click()
     expect((await denied).status()).toBe(403)
