@@ -87,10 +87,21 @@ export class RolesController {
   }
 
   private auditChange(
-    audit: { action: string; workspaceId: string; actorId: string },
+    { action, workspaceId, actorId }: { action: string; workspaceId: string; actorId: string },
     value: Awaited<ReturnType<RolesController['apply']>>,
   ) {
-    logStructured('info', 'access.audit', { ...audit, ...value, outcome: 'ok' })
+    if (!('workbench' in value)) return
+    const { workbench, before, entitlementId } = value
+    logStructured('info', 'access.audit', {
+      action,
+      workspaceId,
+      actorId,
+      workbench,
+      before,
+      entitlementId,
+      ...('targetUserId' in value ? { targetUserId: value.targetUserId, role: value.role } : {}),
+      outcome: 'ok',
+    })
   }
 
   private run(req: FastifyRequest, res: FastifyReply, action: Action) {
