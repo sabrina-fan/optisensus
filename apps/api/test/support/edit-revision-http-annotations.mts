@@ -102,6 +102,31 @@ function assertRemovedCleanly(body: Record<string, unknown>): void {
   assert.ok(after.body.includes(after.attachments[0]!.marker))
 }
 
+async function assertAnnotationMarkerLimit(
+  ctx: PermissionContext,
+  target: RevTarget,
+  input: AnnotationInput,
+) {
+  const attachments = buildAnnotationAttachments(input).slice(0, 1)
+  const submit = (body: string) =>
+    revReq(ctx, target, input.editId, '/annotations', {
+      method: 'POST',
+      body: { body, targetRevision: 1, targetFlowVersion: 3, attachments },
+    })
+  const suffix = ' [cy-frame seq=1 seconds=0.042 version=video-hist-v1]'
+  const text = '甲'.repeat(14_000 - suffix.length)
+  const tooLong = await submit(text + '乙')
+  assert.equal(tooLong.status, 400)
+  assert.equal((tooLong.body as { code: string }).code, 'EDIT_REVISION_INVALID_INPUT')
+  const exact = await submit(text)
+  assert.equal(exact.status, 201)
+  const reopened = await revReq(ctx, target, input.editId, '/revisions')
+  assert.equal(reopened.status, 200)
+  const entries = annotationsOf(reopened.body).filter((item) => item.body.startsWith(text))
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0]!.body, text + suffix)
+}
+
 export async function runAnnotationAndRemoveChecks(
   ctx: PermissionContext,
   target: RevTarget,
@@ -124,6 +149,7 @@ export async function runAnnotationAndRemoveChecks(
   )
   assert.equal(removedRes.status, 200, removedRes.text)
   assertRemovedCleanly(removedRes.body as Record<string, unknown>)
+  await assertAnnotationMarkerLimit(ctx, target, input)
   return ann.id
 }
 

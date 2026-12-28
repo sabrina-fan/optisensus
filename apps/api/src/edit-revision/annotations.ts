@@ -116,7 +116,12 @@ export function appendMissingMarkers(body: string, attachments: readonly EditAnn
   const missing = attachments.filter((item) => !body.includes(item.marker)).map((item) => item.marker)
   if (missing.length === 0) return body.trim()
   const trimmed = body.trim()
-  return trimmed.length === 0 ? missing.join(' ') : `${trimmed} ${missing.join(' ')}`
+  const result = trimmed.length === 0 ? missing.join(' ') : `${trimmed} ${missing.join(' ')}`
+  // 自动补齐的标记也占用正文空间，按 PostgreSQL char_length 的码点口径核对。
+  if (Array.from(result).length > 14_000) {
+    throw new EditRevisionError('EDIT_REVISION_INVALID_INPUT', '批注含附图标记不能超过 14000 个字符')
+  }
+  return result
 }
 
 export type VersionConflictInput = {
