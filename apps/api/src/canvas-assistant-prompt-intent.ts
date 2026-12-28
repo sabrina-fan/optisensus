@@ -140,9 +140,22 @@ const operationLabels: Record<string, string> = {
   get_media_task_status: '媒体任务状态',
   get_node: '节点详情',
   get_selected_nodes: '当前选区',
+  get_upstream_nodes: '上游节点',
+  get_downstream_nodes: '下游节点',
+  get_connected_nodes: '关联节点',
+  query_canvas_nodes: '节点检索',
+  get_generation_task: '生成任务查询',
+  set_agent_state: '会话状态记录',
+  create_primary_script_node: '主剧本提案',
+  create_text_node: '文本节点提案',
+  update_text_node: '文本更新提案',
+  update_node: '节点更新提案',
+  create_connection: '连线提案',
+  delete_connection: '移除连线提案',
+  present_choices: '选择题',
 }
 
-function scopedGuide(section: string, names: readonly string[]) {
+export function scopedGuide(section: string, names: readonly string[]) {
   return section.replace(/\b[a-z]+_[a-z_]+\b/gu, (name) =>
     names.includes(name) ? name : (operationLabels[name] ?? name),
   )
@@ -166,8 +179,9 @@ export function domainGuidance(
   const sections = needsScript(intent) ? [script] : []
   sections.push(...mediaGuidance(intent))
   if (['references', 'review', 'complete'].includes(phase) || grouping.test(text)) sections.push(organize)
-  if (sections.every((section) => section === script)) return sections
+  const guides = sections.map((section) => scopedGuide(section, names))
+  if (sections.every((section) => section === script)) return guides
   const boundary =
     '创作手册只用于规划，不能扩大本轮工具、可见节点和档案能力。未提供的操作只作建议。写入须本人确认，媒体每轮最多一项，费用逐项确认，不能自动重试。'
-  return [boundary, ...sections.map((section) => scopedGuide(section, names))]
+  return [boundary, ...guides]
 }

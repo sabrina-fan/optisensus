@@ -158,8 +158,9 @@ export async function verifyIcWireBudget(suite: EgressSuite) {
     },
   })
   const history: { role: string; content: string }[] = []
+  // 三册固定手册占约 44 KiB。保留十轮、原生提案和转义字符，最后一轮补到精确字节边界。
   for (let i = 1; i <= 10; i++) {
-    const content = '  第' + i + '轮\r\n' + '雪'.repeat(3970) + '\t𠀀  '
+    const content = '  第' + i + '轮\r\n' + '雪'.repeat(2780) + '\t𠀀  '
     const key = 'wire-read-' + i
     await checkTurn(f, { key, previous, content, input: readInput(history, content, true) })
     history.push({ role: 'user', content }, { role: 'assistant', content: reply })

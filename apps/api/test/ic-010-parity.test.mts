@@ -2,7 +2,7 @@ import { verifyIntent } from './support/ic-010-intent.mts'
 import { assertToolSemantics } from './ic-010-tool-semantics.mts'
 import { assertWriteHistory, verifyNodeReadHistory } from './ic-010-tool-history.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
-import { system } from './ic-010-parity-prompt.mts'
+import { system, noGrantSystem, summaryEditSystem } from './ic-010-parity-prompt.mts'
 import { createHash } from 'node:crypto'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import assert from 'node:assert/strict'
@@ -200,7 +200,9 @@ for (const text of ['', undefined]) {
       toolCallId: 'summary-read',
       content: `{"canvasId":"${id}","version":1,"nodeCount":1,"edgeCount":0,"mediaCount":0,"nodes":[{"id":"text-1","type":"text","title":"合成笔记","position":{"x":0,"y":0}}],"edges":[],"canvasContext":{"project":{"id":"${id}","title":"合成画布助手验收画布","nodeCount":1,"connectionCount":0},"selectedNodeIds":[],"nodes":[{"id":"text-1","type":"text","title":"合成笔记"}],"connections":[]}}`,
     })
-    assert.doesNotMatch(JSON.stringify(sent.input), /合成正文|第二段|text-2|edge-1/u)
+    const [manual, ...messages] = sent.input.messages
+    assert.deepEqual(manual, { role: 'system', content: summaryEditSystem })
+    assert.doesNotMatch(JSON.stringify({ ...sent.input, messages }), /合成正文|第二段|text-2|edge-1/u)
     assert.deepEqual((await runAssistant(harness, sc, id, body)).body, result.body)
     assert.equal((await listChanges(harness, sc, id)).length, 1)
   })
@@ -313,18 +315,18 @@ test('IC-010 未请求整理时即使已授权也不允许自动重排', async (
 // UTF-8 基准来自原产品提示词段落，行间 LF 保持不变。
 test('IC-010 公共手册、工作流与剧本入口原文指纹', () => {
   const entries = [
-    ['【画布创作', '## 7. 工具调用协议', '88e2df07a3e03b2c9926e2eed3f53dd1372ba8effa192606fde0ff122d92f9ae'],
+    ['【画布创作', '## 7. 工具调用协议', 'a3881c8bfe2b0e92f10b1a0359177c1f2a65c980169f1def891ca8f6277dadcc'],
     [
       '【总创作流程',
       '## 5. 从空白创意开始',
-      'c6c5f539670ded54a05e4e6c129058fcd7542755bf02570fa23e785b9b421260',
+      'd2605f00c4a12f43e85230255a05860fd4c1dc5ca3e3987da418a7d16da7f05e',
     ],
     [
       '## 5. 从空白创意开始',
       '【剧情与剧本',
-      'c7803bd81d1307b914c2934bfb2b1334714bae2dbf3f181abaa4524a0f218d22',
+      '0e2fc0b84f031ba270c2a77709d0c1574b3fc876f9442a5823f42262575d4515',
     ],
-    ['【剧情与剧本', '【事实优先级】', 'bbbbfcb174e61d960585855384673579c3123e6825ed4a0d858f95a67a786401'],
+    ['【剧情与剧本', '【事实优先级】', '716980818292409f08068ba94447160a6ae8895c2dc7ff3c7a481f97a6b8b8ae'],
   ] as const
   for (const [from, to, hash] of entries) {
     const bytes = system.slice(system.indexOf(from), system.indexOf(to) - 2)
@@ -345,7 +347,7 @@ test('IC-010 普通对话无画布数据，历史不能跨画布或由客户端�
   assert.deepEqual(sent.input, {
     historyRange: { start: 1, end: 1 },
     messages: [
-      { role: 'system', content: system.replace('授权工具：get_node', '授权工具：无') },
+      { role: 'system', content: noGrantSystem },
       { role: 'user', content: '聊聊创意' },
     ],
   })
