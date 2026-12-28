@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 type ToolDefinition = {
   name: string
@@ -27,6 +28,9 @@ async function loadToolMap(): Promise<ToolMap> {
   ])
   const definitions = [
     ...[
+      'get_selected_nodes',
+      'update_text_node',
+      'create_group',
       'get_canvas_summary',
       'query_canvas_nodes',
       'get_upstream_nodes',
@@ -104,8 +108,27 @@ function assertMediaSemantics({ tool, field }: ToolMap) {
   assert.match(field('generate_audio', 'instructions'), /档案.*instructions|档案.*支持/u)
 }
 
+// InfiniteCanvas upstream canvas-agent-tools.ts 的工具级说明，按 UTF-8 原文核对。
+function assertOriginalDescriptions({ tool }: ToolMap) {
+  const expected = {
+    get_selected_nodes: '21cc65bc256c66c7e88d4388a82eb3cc2152ddeac5c581f54a60dd7769ce744b',
+    query_canvas_nodes: '8ae7ad4f9c0aa24cd740191c4e35c8da109a274b5b7bc6964047de11c7d92797',
+    get_connected_nodes: 'fc713760ff082edb60376cd30d59eafb44953e7a520a0e11ed968f69fe32fc9f',
+    update_text_node: '108eef41ed59ac722d85668d4419b82a466b54233757d04b468a496341d6acc4',
+    create_group: 'c2c8ea5d7ad1843266200f49eaa78c712ee02d25aa6f55577e2e59c054bf34b8',
+  }
+  const actual = Object.fromEntries(
+    Object.keys(expected).map((name) => [
+      name,
+      createHash('sha256').update(tool(name).description, 'utf8').digest('hex'),
+    ]),
+  )
+  assert.deepEqual(actual, expected)
+}
+
 export async function assertToolSemantics() {
   const tools = await loadToolMap()
+  assertOriginalDescriptions(tools)
   assertGraphAndDialogSemantics(tools)
   assertMediaSemantics(tools)
 }

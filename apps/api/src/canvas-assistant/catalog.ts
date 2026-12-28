@@ -34,23 +34,15 @@ function neighbors(name: string, description: string) {
 }
 
 const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
-  tool(
-    'get_selected_nodes',
-    'read',
-    '用户指向选中项时优先按画布顺序读取本轮选区摘要，未选择时返回空列表，不沿用历史选择。',
-    {
-      type: 'object',
-      additionalProperties: false,
-      properties: {},
-      required: [],
-    },
-  ),
+  tool('get_selected_nodes', 'read', '读取用户当前选中的真实画布节点。', {
+    type: 'object',
+    additionalProperties: false,
+    properties: {},
+    required: [],
+  }),
   neighbors('get_upstream_nodes', '用户问来源、上一步或依赖时，读取指定节点所有直接上游的授权摘要'),
   neighbors('get_downstream_nodes', '用户问结果、后续或影响时，读取指定节点所有直接下游的授权摘要'),
-  neighbors(
-    'get_connected_nodes',
-    '用户问前后关联或上下游时，分别返回授权内直接上游 upstream 和下游 downstream 节点摘要',
-  ),
+  neighbors('get_connected_nodes', '读取指定节点直接连接的上下游节点。'),
   tool(
     'create_primary_script_node',
     'write',
@@ -67,7 +59,7 @@ const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
       required: ['title', 'content', 'projectTitle'],
     },
   ),
-  tool('create_group', 'write', '仅将至少两个不同的、未分组的普通节点组成新组，保持成员位置。', {
+  tool('create_group', 'write', '把两个或更多节点放进本项目 group 节点。', {
     type: 'object',
     additionalProperties: false,
     properties: { title: titleSchema, nodeIds: { ...idsSchema, minItems: 2 } },
@@ -87,17 +79,17 @@ const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
   tool(
     'query_canvas_nodes',
     'read',
-    '默认上下文没有目标节点 ID 时，按 ID、类型或关键字只读查询授权节点摘要；找到 ID 后用 get_node 读取详情。关键字匹配标题和正文，另有 get_node 权限时也匹配可读提示词。传 page 或 pageSize 时分页，默认第 1 页、每页 20 条',
+    '当默认上下文中没有目标节点 ID 时，按 ID、关键词或类型只读查询画布节点；找到 ID 后再用 get_node 读取详情。',
     {
       type: 'object',
       additionalProperties: false,
       properties: {
         nodeId: nodeIdSchema,
+        keyword: { type: 'string', minLength: 1, maxLength: 200 },
         type: {
           type: 'string',
           enum: ['text', 'image', 'audio', 'video', 'config', 'group', 'panorama', 'director'],
         },
-        keyword: { type: 'string', minLength: 1, maxLength: 200 },
         page: { type: 'integer', minimum: 1 },
         pageSize: { type: 'integer', minimum: 1, maximum: 50 },
       },
@@ -129,7 +121,7 @@ const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
       required: ['title', 'content'],
     },
   ),
-  tool('update_text_node', 'write', '更新授权范围内文本节点的标题或正文', {
+  tool('update_text_node', 'write', '更新现有文本节点的标题或正文。', {
     type: 'object',
     additionalProperties: false,
     properties: {
