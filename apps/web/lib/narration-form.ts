@@ -15,6 +15,7 @@ export type NarrationForm = {
   scene: string
   speed: string
   budget: string
+  creditBudget: string | undefined
   durationSource: JmDurationSource
   expectedSeconds: string
   timingTouched: boolean
@@ -39,6 +40,7 @@ export function emptyNarrationForm(): NarrationForm {
     scene: '',
     speed: '6.3',
     budget: '100',
+    creditBudget: '600',
     durationSource: 'auto',
     expectedSeconds: '',
     timingTouched: false,
@@ -101,7 +103,7 @@ export function formFromTask(task: JmTask, models: readonly ModelCapability[]): 
     script: task.script,
     scene: task.scene,
     speed: String(task.speed),
-    budget: String(task.budget),
+    ...budgetFields(task),
     durationSource: task.duration_source,
     expectedSeconds: expectedSecondsOf(task),
     timingTouched: timingTouchedOf(task),
@@ -129,7 +131,14 @@ export function snapshotOfTask(task: JmTask | null): NarrationSnapshot | undefin
   return { modelProfileKey: task.modelProfileKey, modelParameters: task.modelParameters }
 }
 
-type Basics = { name: string; script: string; scene: string; speed: number; budget: number }
+type Basics = {
+  name: string
+  script: string
+  scene: string
+  speed: number
+  budget: number
+  credit_budget?: number
+}
 
 function hasControlCharacter(value: string): boolean {
   for (const character of value) {
@@ -147,18 +156,40 @@ function parseTaskName(raw: string): NarrationFormResult<string> {
   return { ok: true, value: name }
 }
 
-export function parseBudget(raw: string): NarrationFormResult<number> {
+export type BudgetFields = Pick<NarrationForm, 'budget' | 'creditBudget'>
+
+export function budgetFields(task: JmTask | null): BudgetFields {
+  return {
+    budget: String(task?.budget ?? ''),
+    creditBudget: task?.credit_budget == null ? undefined : String(task.credit_budget),
+  }
+}
+
+export function parseBudget(raw: string, unit: '微元' | '积分' = '微元'): NarrationFormResult<number> {
   const text = raw.trim()
-  if (!text) return { ok: false, message: '请填写预算' }
+  if (!text) return { ok: false, message: unit === '积分' ? '请填写积分上限' : '请填写预算' }
   const value = Number(text)
   // 转成 Number 后，小数尾数可能因精度限制消失。
   if (value < 1 || !/^\d+(?:\.0+)?$/u.test(text)) {
-    return { ok: false, message: '请输入大于 0 的整数，单位为微元' }
+    return { ok: false, message: '请输入大于 0 的整数，单位为' + unit }
   }
   if (!Number.isSafeInteger(value)) {
-    return { ok: false, message: `预算不能超过 ${Number.MAX_SAFE_INTEGER} 微元` }
+    return { ok: false, message: `预算不能超过 ${Number.MAX_SAFE_INTEGER} ` + unit }
   }
   return { ok: true, value }
+}
+
+export function parseBudgetFields(
+  fields: BudgetFields,
+  existing?: number | null,
+): NarrationFormResult<Pick<Basics, 'budget' | 'credit_budget'>> {
+  const fee = parseBudget(fields.budget)
+  if (!fee.ok) return fee
+  if (fields.creditBudget === undefined || (existing != null && fields.creditBudget === String(existing)))
+    return { ok: true, value: { budget: fee.value } }
+  const points = parseBudget(fields.creditBudget, '积分')
+  if (!points.ok) return points
+  return { ok: true, value: { budget: fee.value, credit_budget: points.value } }
 }
 
 function parseBasics(form: NarrationForm): NarrationFormResult<Basics> {
@@ -169,7 +200,7 @@ function parseBasics(form: NarrationForm): NarrationFormResult<Basics> {
   if (!form.speed.trim()) return { ok: false, message: '请填写语速' }
   const speed = Number(form.speed)
   if (!Number.isFinite(speed) || speed <= 0) return { ok: false, message: '语速必须为大于 0 的数字' }
-  const budget = parseBudget(form.budget)
+  const budget = parseBudgetFields(form)
   if (!budget.ok) return budget
   return {
     ok: true,
@@ -178,7 +209,7 @@ function parseBasics(form: NarrationForm): NarrationFormResult<Basics> {
       script: form.script,
       scene: form.scene,
       speed,
-      budget: budget.value,
+      ...budget.value,
     },
   }
 }
@@ -240,4 +271,22 @@ export function buildNarrationPayload(
   const timing = parseTimingFields(form)
   if (!timing.ok) return timing
   return { ok: true, value: { ...basics.value, ...selection.value, ...timing.value } }
+}
+
+export function samePaceForm(form: NarrationForm, saved: NarrationForm): boolean {
+  const fields = [
+    'script',
+    'speed',
+    'expectedSeconds',
+    'durationSource',
+    'name',
+    'scene',
+    'budget',
+    'creditBudget',
+    'modelProfileKey',
+  ] as const
+  return (
+    fields.every((key) => form[key] === saved[key]) &&
+    JSON.stringify(form.parameterValues) === JSON.stringify(saved.parameterValues)
+  )
 }

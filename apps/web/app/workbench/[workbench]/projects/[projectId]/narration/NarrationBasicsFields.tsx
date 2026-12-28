@@ -105,7 +105,22 @@ export function TaskSettings({ form, disabled, kindLocked, onFieldChange }: Basi
         </select>
       </label>
       <label className={styles.field}>
-        <span>预算（微元）</span>
+        <span>任务积分上限（仅用于规划）</span>
+        <input
+          className={styles.input}
+          data-testid="narration-task-credit-budget"
+          type="number"
+          step="1"
+          min="1"
+          max={Number.MAX_SAFE_INTEGER}
+          placeholder="未设置"
+          value={form.creditBudget ?? ''}
+          disabled={disabled}
+          onChange={(event) => onFieldChange('creditBudget', event.target.value)}
+        />
+      </label>
+      <label className={styles.field}>
+        <span>平台预算（微元，独立限额）</span>
         <input
           className={styles.input}
           data-testid="narration-task-budget"

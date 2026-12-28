@@ -6,6 +6,7 @@ import {
   isPositiveInt,
 } from './narration-parse-primitives.ts'
 import type {
+  CreditPlan,
   JmTaskBudget,
   JmTaskBudgetLedgerEntry,
   JmTaskBudgetMutationResult,
@@ -65,6 +66,7 @@ function parseBudgetRowAmounts(record: JsonRecord) {
 }
 
 function rowHeaderValid(record: JsonRecord): boolean {
+  if (record.pause_reason != null && !isNonEmptyText(record.pause_reason, 64)) return false
   const texts = isNonEmptyText(record.quote_signature, 128) && isNonEmptyText(record.state, 64)
   const nums = isPositiveInt(record.index) && isNonNegativeInt(record.duration)
   return texts && nums && isNonEmptyText(record.basis, 500)
@@ -89,11 +91,13 @@ function parseRowPricing(record: JsonRecord) {
 function parseBudgetRow(value: unknown): JmTaskBudgetRow | undefined {
   const record = asRecord(value)
   if (!record || !rowHeaderValid(record)) return undefined
+  if (record.can_reserve !== undefined && typeof record.can_reserve !== 'boolean') return undefined
   const profile = parseBudgetRowProfile(record.profile)
   const amounts = parseBudgetRowAmounts(record)
   const pricing = parseRowPricing(record)
   if (!profile || !amounts || !pricing) return undefined
   return {
+    ...(record.can_reserve === undefined ? {} : { can_reserve: record.can_reserve }),
     index: record.index as number,
     duration: record.duration as number,
     profile,
@@ -253,9 +257,38 @@ function parsePricingStatus(value: unknown): JmTaskBudget['pricing_status'] | un
   return value === 'configured' || value === 'partial' || value === 'unverified' ? value : undefined
 }
 
+function parseCreditRow(value: unknown) {
+  const row = asRecord(value)
+  if (!row || !isPositiveInt(row.index)) return undefined
+  const estimated = nullableInt(row.estimated)
+  const remaining = nullableInt(row.remaining)
+  if (estimated === undefined || remaining === undefined) return undefined
+  return { index: row.index, estimated, remaining }
+}
+
+function parseCreditPlan(value: unknown): CreditPlan | null | undefined {
+  if (value == null) return null
+  const plan = asRecord(value)
+  if (!plan || !isPositiveInt(plan.limit)) return undefined
+  const rows = parseList(plan.rows, parseCreditRow)
+  const committed = nullableInt(plan.committed)
+  const remaining_estimate = nullableInt(plan.remaining_estimate)
+  const shortfall = nullableInt(plan.shortfall)
+  if (!rows || committed === undefined || remaining_estimate === undefined || shortfall === undefined)
+    return undefined
+  return { limit: plan.limit, committed, remaining_estimate, shortfall, rows }
+}
+
 function parseTaskBudget(value: unknown): JmTaskBudget | undefined {
   const record = asRecord(value)
-  if (!record || typeof record.paused !== 'boolean') return undefined
+  if (!record) return undefined
+  const credit_plan = parseCreditPlan(record.credit_plan)
+  if (credit_plan === undefined) return undefined
+  return parseBudgetDetails(record, credit_plan)
+}
+
+function parseBudgetDetails(record: JsonRecord, credit_plan: CreditPlan | null): JmTaskBudget | undefined {
+  if (typeof record.paused !== 'boolean') return undefined
   const totals = parseBudgetTotals(record)
   const account = parseAccount(record.account)
   const reconciliation = parseReconciliation(record.reconciliation)
@@ -275,6 +308,7 @@ function parseTaskBudget(value: unknown): JmTaskBudget | undefined {
     return undefined
   }
   return {
+    credit_plan,
     unit: 'provider_fee_micros',
     pricing_status: pricingStatus,
     ...totals,

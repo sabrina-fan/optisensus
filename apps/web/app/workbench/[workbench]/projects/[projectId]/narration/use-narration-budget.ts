@@ -6,17 +6,17 @@ import {
   reserveNarrationSegmentBudget,
   updateNarrationBudgetCap,
 } from '../../../../../../lib/narration-client.ts'
-import { parseBudget } from '../../../../../../lib/narration-form.ts'
+import { budgetFields, parseBudgetFields, type BudgetFields } from '../../../../../../lib/narration-form.ts'
 import type { JmTaskBudgetMutationResult } from '../../../../../../lib/narration-budget-types.ts'
 import { roundSpending, type BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 
 export type NarrationBudgetState = {
   budget: BudgetView | null
-  budgetCapDraft: string
+  budgetCapDraft: BudgetFields
   budgetLoading: boolean
   budgetConflict: (() => void) | null
-  setBudgetCapDraft: (value: string) => void
+  setBudgetCapDraft: (value: BudgetFields) => void
   refreshBudget: () => void
   saveBudgetCap: () => void
   reserveSegment: (segmentIndex: number, quoteSignature: string) => void
@@ -68,7 +68,7 @@ async function runBudgetMutation(
 function budgetHandlers(
   ctx: MutationCtx,
   loadBudget: (targetId: string) => Promise<void>,
-  budgetCapDraft: string,
+  budgetCapDraft: BudgetFields,
 ) {
   const { workspaceId, projectId, currentTask, canWrite, reloadModels } = ctx
   return {
@@ -79,14 +79,14 @@ function budgetHandlers(
     },
     saveBudgetCap: () => {
       if (!canWrite || !currentTask || ctx.busy) return
-      const parsed = parseBudget(budgetCapDraft)
+      const parsed = parseBudgetFields(budgetCapDraft, currentTask.credit_budget)
       if (!parsed.ok) return ctx.setNotice({ tone: 'error', text: parsed.message })
       void runBudgetMutation(
         ctx,
         () =>
           updateNarrationBudgetCap(workspaceId, projectId, currentTask.id, {
             expectedVersion: currentTask.version,
-            budget: parsed.value,
+            ...parsed.value,
           }),
         (r) => `任务预算已更新（v${r.task.version}）`,
         true,
@@ -124,7 +124,7 @@ function budgetHandlers(
   }
 }
 
-type BudgetEditor = { options: BudgetHookOptions; capEdit: string | null }
+type BudgetEditor = { options: BudgetHookOptions; capEdit: BudgetFields | null }
 
 function reconcileQuote(editor: BudgetEditor, incoming: JmTask) {
   const { options, capEdit } = editor
@@ -158,7 +158,7 @@ function selectQuote(quote: ScopedQuote | null, options: BudgetHookOptions) {
   }
 }
 
-function useBudgetQuote(options: BudgetHookOptions, capEdit: string | null) {
+function useBudgetQuote(options: BudgetHookOptions, capEdit: BudgetFields | null) {
   const [quote, setQuote] = useState<ScopedQuote | null>(null)
   const [budgetLoading, setBudgetLoading] = useState(false)
   const { workspaceId, projectId, currentTask, setNotice } = options
@@ -218,11 +218,12 @@ function useBudgetQuote(options: BudgetHookOptions, capEdit: string | null) {
 }
 
 export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetState {
-  const [capEdit, setCapEdit] = useState<string | null>(null)
+  const [capEdit, setCapEdit] = useState<BudgetFields | null>(null)
   const { currentTask } = options
   const { budget, budgetLoading, loadBudget, conflict } = useBudgetQuote(options, capEdit)
   useEffect(() => setCapEdit(null), [currentTask?.id])
-  const budgetCapDraft = capEdit ?? String(currentTask?.budget ?? '')
+  const saved = budgetFields(currentTask)
+  const budgetCapDraft = capEdit ?? saved
   const ctx: MutationCtx = {
     ...options,
     canWrite: options.canWrite && !!budget,
@@ -233,7 +234,8 @@ export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetS
     budgetConflict: conflict,
     budgetCapDraft,
     budgetLoading,
-    setBudgetCapDraft: (value) => setCapEdit(value === String(currentTask?.budget) ? null : value),
+    setBudgetCapDraft: (value) =>
+      setCapEdit(value.budget === saved.budget && value.creditBudget === saved.creditBudget ? null : value),
     ...budgetHandlers(ctx, loadBudget, budgetCapDraft),
   }
 }

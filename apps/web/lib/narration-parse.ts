@@ -252,6 +252,7 @@ function isTaskCoreContent(record: JsonRecord): boolean {
     isText(record.script, 200_000) &&
     isText(record.scene, 20_000) &&
     isFiniteNumber(record.speed) &&
+    (record.credit_budget == null || isPositiveInt(record.credit_budget)) &&
     isNonNegativeNumber(record.budget) &&
     isNonNegativeNumber(record.spent)
   )
@@ -323,6 +324,7 @@ function parseTaskCore(record: JsonRecord) {
     scene: record.scene as string,
     speed: record.speed as number,
     budget: record.budget as number,
+    credit_budget: isPositiveInt(record.credit_budget) ? record.credit_budget : null,
     spent: record.spent as number,
     ...optional,
     version: record.version as number,

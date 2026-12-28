@@ -228,6 +228,7 @@ export type JmTask = {
   scene: string
   speed: number
   budget: number
+  credit_budget?: number | null
   spent: number
   segments: JmTaskSegment[]
   duration_source: JmDurationSource
@@ -263,6 +264,7 @@ export type JmTaskSummary = {
   sceneLength: number
   speed: number
   budget: number
+  credit_budget?: number | null
   spent: number
   version: number
   libraryId: string | null
@@ -344,6 +346,7 @@ export type NarrationTaskCore = {
   scene: string
   speed: number
   budget: number
+  credit_budget?: number
   modelProfileKey: string | null
   modelParameters: Record<string, unknown>
 }

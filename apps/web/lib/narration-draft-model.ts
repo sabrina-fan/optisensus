@@ -44,6 +44,7 @@ function baselineSource(task: JmTask): Record<string, unknown> {
     scene: task.scene,
     speed: task.speed,
     budget: task.budget,
+    credit_budget: task.credit_budget ?? undefined,
     duration_source: task.duration_source,
     expected_seconds: task.expected_seconds,
     shooting_mode: task.shooting_mode,
