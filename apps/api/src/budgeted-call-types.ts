@@ -1,3 +1,4 @@
+import type { ModelCost } from './model-cost.js'
 import type { BudgetReservationRecord } from './budget-records.js'
 import type { TaskScope } from './task-records.js'
 import type { UnifiedUsageDetail } from './unified-usage.js'
@@ -41,7 +42,10 @@ export type UsageReference = {
   readonly executionId: string | null
 }
 
-export type UsageDetailReader = (usageId: string) => Promise<UnifiedUsageDetail>
+export type UsageDetailReader = {
+  (usageId: string): Promise<UnifiedUsageDetail>
+  readCost?: (usageId: string) => Promise<ModelCost>
+}
 
 export type BudgetedReconcileOutcome =
   | { readonly kind: 'no_budget' }

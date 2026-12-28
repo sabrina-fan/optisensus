@@ -354,3 +354,65 @@ it('流式完成事件按统一用量结算；详情不可用保留待核对且�
   expect(unavailable.state.settles).toHaveLength(0)
   expect(unavailable.state.releases).toHaveLength(0)
 })
+
+const amount = (value: string) => ({ currency: 'CNY' as const, amount: value })
+const bill = {
+  usageId: 'usage_test',
+  subjectId: 'inv_test',
+  subjectKind: 'model_invocation' as const,
+  state: 'confirmed' as const,
+  priceVersion: 'seed-v1',
+  estimatedCny: amount('5.000000'),
+  calculatedCny: amount('3.250000'),
+  chargedCny: amount('3.100000'),
+}
+
+async function reconcileCny(patch: Record<string, unknown>, rawUnknown = false) {
+  const { state, service } = fakeStore()
+  Object.assign(state.reservations[0]!, {
+    feeCurrency: 'CNY',
+    multiplierNumerator: 1,
+    multiplierDenominator: 1,
+  })
+  const readDetail = Object.assign(
+    async () =>
+      rawUnknown
+        ? {
+            ...settledDetail,
+            totals: [
+              { unit: 'provider_fee_micros' as const, measured: null, estimated: null, unknownCount: 1 },
+            ],
+          }
+        : settledDetail,
+    { readCost: async () => ({ ...bill, ...patch }) },
+  )
+  await service.finish(
+    handle,
+    { usageId: 'usage_test', modelInvocationId: 'inv_test', executionId: 'exec_test' },
+    readDetail,
+    true,
+  )
+  return state
+}
+
+it('MP-COST 已有用量但没有同一原单实扣凭据时保留人民币预留', async () => {
+  for (const patch of [
+    { state: 'pending', chargedCny: null },
+    { state: 'conflict', chargedCny: null },
+    { subjectId: 'inv_other' },
+    { usageId: 'usage_other' },
+    { chargedCny: amount('999999999999.999999') },
+  ]) {
+    const result = await reconcileCny(patch)
+    expect(result.settles).toHaveLength(0)
+    expect(result.releases).toHaveLength(0)
+    expect(result.reviews).toHaveLength(1)
+  }
+})
+
+it('MP-COST 按确认实扣结算，不拿实测或计算替代，非金额单位保持原值', async () => {
+  const confirmed = await reconcileCny({})
+  expect(confirmed.settles).toMatchObject([{ measured: { provider_fee_micros: 3100000, compute_ms: 17 } }])
+  const zero = await reconcileCny({ chargedCny: amount('0.000000') }, true)
+  expect(zero.settles).toMatchObject([{ measured: { provider_fee_micros: 0 } }])
+})

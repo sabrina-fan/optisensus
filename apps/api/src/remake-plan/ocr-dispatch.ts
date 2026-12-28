@@ -1,4 +1,5 @@
 import type { BudgetedCallService } from '../budgeted-call.service.js'
+import { detailReader } from '../model-gateway-budget.ts'
 import type { ModelInvocationView } from '../mp-005-views.ts'
 import { AccessError } from '../access-policy.ts'
 import { randomUUID } from 'node:crypto'
@@ -120,7 +121,7 @@ async function recover(frame: OcrFrame, record: OcrDispatch, ctx: DispatchContex
       verifyReceipt(receipt, frame, record)
       return receipt
     },
-    (id) => model.getUsageDetail(caller, id, trace),
+    detailReader(model, caller, trace),
   )
   if (found) return found
   // 仅按键明确查无受理且原预留允许时补交。先持久化次数，跨进程也只补一次。

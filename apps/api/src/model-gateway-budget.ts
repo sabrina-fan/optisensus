@@ -1,9 +1,15 @@
 import { matchesModelReceipt, missingInvocation, unreceiptedModelRequest } from './budgeted-call-reconcile.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
-import type { BudgetedCallHandle, BudgetedCallInput, ConfirmedCallPrice } from './budgeted-call-types.js'
+import type {
+  UsageDetailReader,
+  BudgetedCallHandle,
+  BudgetedCallInput,
+  ConfirmedCallPrice,
+} from './budgeted-call-types.js'
 import { AccessError, accessFail } from './access-policy.js'
 import { invocationStatusIsTerminal, type BudgetedCallService } from './budgeted-call.service.js'
 import type { IdentityService } from './identity.service.js'
+import type { ModelGatewayApi } from './platform-gateway-types.js'
 import type { ModelGatewayClient, ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
 import type { ModelCapabilityView, ModelInvocationView } from './mp-005-views.js'
@@ -23,11 +29,14 @@ export {
 } from './model-gateway-scope.js'
 
 export function detailReader(
-  client: ModelGatewayClient,
+  client: Pick<ModelGatewayApi, 'getUsageDetail' | 'getUsageCost'>,
   caller: ModelGatewayCaller,
   trace: string,
-): (usageId: string) => Promise<Awaited<ReturnType<ModelGatewayClient['getUsageDetail']>>> {
-  return (usageId) => client.getUsageDetail(caller, usageId, trace)
+): UsageDetailReader {
+  const read: UsageDetailReader = (usageId) => client.getUsageDetail(caller, usageId, trace)
+  const getCost = client.getUsageCost?.bind(client)
+  if (getCost) read.readCost = (usageId) => getCost(caller, usageId, trace)
+  return read
 }
 
 export function modelTrace(): string {

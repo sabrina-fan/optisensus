@@ -1,3 +1,4 @@
+import { settlementBasis } from './budget-model-cost.js'
 import type { ModelBinding } from './budget-reservation-refs.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
@@ -246,33 +247,6 @@ export class BudgetedCallService {
     return { kind: 'review', reason: 'usage_reference_missing' }
   }
 
-  private async loadTerminalDetail(
-    handle: BudgetedCallHandle,
-    usageId: string,
-    reference: UsageReference,
-    readDetail: UsageDetailReader | undefined,
-    now: Date,
-  ): Promise<{ readonly detail: UnifiedUsageDetail } | { readonly outcome: BudgetedReconcileOutcome }> {
-    if (readDetail === undefined) {
-      const reason = 'usage_detail_unavailable:reader_missing'
-      await this.markReview(handle, reason, { ...reference, usageId }, now)
-      return { outcome: { kind: 'review', reason } }
-    }
-    let detail: UnifiedUsageDetail
-    try {
-      detail = await readDetail(usageId)
-    } catch (error) {
-      const reason = `usage_detail_unavailable:${errorCode(error)}`
-      await this.markReview(handle, reason, { ...reference, usageId }, now)
-      return { outcome: { kind: 'review', reason } }
-    }
-    if (detail.usageId !== usageId) {
-      await this.markReview(handle, 'usage_reference_mismatch', { ...reference, usageId }, now)
-      return { outcome: { kind: 'review', reason: 'usage_reference_mismatch' } }
-    }
-    return { detail }
-  }
-
   async finish(
     handle: BudgetedCallHandle,
     reference: UsageReference,
@@ -292,9 +266,10 @@ export class BudgetedCallService {
     const { usageId } = groupReference(reference, reservations)
     if (usageId === null) return this.finishWithoutUsage(handle, reference, terminal, now)
     if (!terminal) return { kind: 'bound' }
-    const loaded = await this.loadTerminalDetail(handle, usageId, reference, readDetail, now)
-    if ('outcome' in loaded) return loaded.outcome
-    return this.applyDetail(handle, loaded.detail, { ...reference, usageId }, terminal, now)
+    const bound = { ...reference, usageId }
+    const basis = await settlementBasis(bound, reservations, readDetail)
+    if (typeof basis === 'string') return this.reviewWithReason(handle, basis, bound, now)
+    return this.applyDetail(handle, basis, bound, terminal, now)
   }
 
   private async reconcileGroups(
