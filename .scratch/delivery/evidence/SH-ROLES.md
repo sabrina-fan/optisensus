@@ -23,3 +23,9 @@
 以 `GET /v1/workbench/workbenches` 返回的各台 role、entitlementId、canWrite、canConfigure、canManageMembers 判断权限。已切换空间的 role 为空。平台开通或撤回使用 `/roles/opening`，授撤使用 `/roles/assign`，包含本次开通编号。重开不继承授权。越权管理返回 403。临时库验证最后一名有效平台管理员保护和并发变更。合成账号随专测生成并清理。
 
 待复验正式导航和管理操作、旧会话降级、三台创作闭环及视觉交互。QA-UX 以完整前端合入后的版本重新取证。
+
+## 降级查单和账本保护
+
+验收树 `ea7e5088` 合入 `9445dddb`。同一合成账号在 IC 为管理员，在 CY 为普通用户，在 JM 为只读用户。CY 用户下单后降为只读，首次复现查询模型原单时两笔预留被结算，查询语音原单时额外读取了用量详情。两条路径现都校验原单号，按本次授权决定是否对账。只读查单时九张业务表保持不变，恢复写权限后正常结算。只读提交、流式调用和取消均拒绝。普通用户能为单次请求设置温度 0.8，共享值仍为 0.3。
+
+本机临时 PostgreSQL、正式业务 HTTP、模拟中台。执行 `pnpm --filter @optisensus/api... build` 后运行 `node --test --test-concurrency=1 --test-timeout=140000 apps/api/test/sh-roles-http.test.mts apps/api/test/sh-roles-config-http.test.mts`，5 项通过，含共享图鉴、节点映射和成员名单。随后 `pnpm formal`、`pnpm knip` 通过。独立树的首败日志是 `.cache/sh-roles-effects/red.log` 和 `.cache/sh-roles-effects/red-speech.log`。

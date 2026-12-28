@@ -6,6 +6,8 @@
 
 **签收前置**　SH-ROLES
 
+**入口核验**　[IC-010 同名入口及实测截图](../evidence/QA-UX.md)已记录。四角色整合复验时分别核对正式画布助手与本机验收页。
+
 **Status:** ready-for-agent
 
 **原任务归属**　QA-UX
