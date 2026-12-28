@@ -63,9 +63,23 @@ test('IC-008 预检与最终模型请求保留四种参考和系统词，刷新�
   await expect(page.getByText(expected, { exact: true })).toBeVisible()
   await page.getByText(expected, { exact: true }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: resolve(root, '.cache/qa71/video.png') })
-  await submitExpectSuccess(page)
-  assert.deepEqual(traffic.submitBodies, traffic.preflightBodies)
+  const [pricing] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname.endsWith('/models/generate/video/quote'),
+    ),
+    submitExpectSuccess(page),
+  ])
+  assert.equal(pricing.status(), 200)
+  const { quote } = (await pricing.json()) as { quote: { confirmation: string } }
   assert.equal(traffic.submitBodies.length, 1)
+  const { confirmation, ...business } = traffic.submitBodies[0] as Record<string, unknown>
+  assert.ok(typeof confirmation === 'string')
+  assert.match(confirmation, /^[a-f0-9]{64}$/u)
+  assert.equal(confirmation, quote.confirmation)
+  assert.deepEqual(business, pricing.request().postDataJSON())
+  assert.deepEqual([business], traffic.preflightBodies)
   const body = traffic.submitBodies[0] as {
     parameters: { prompt: string }
     references: { role: string }[]
@@ -126,6 +140,7 @@ async function lostReceipt(page: Page, { services }: VideoRuntime, change: (valu
   await interceptLostReceipt(page, [])
   await fillFullReferenceForm(page, '流云')
   await page.getByTestId('video-submit').click()
+  await page.getByRole('button', { name: '确认生成', exact: true }).click()
   const task = page.getByTestId('video-task-item').first()
   await expect(task).toHaveAttribute('data-status', 'recovering')
   await change('另一设置')
