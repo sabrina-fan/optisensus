@@ -5,7 +5,13 @@ import { ensureTask, idempotencyKey, taskRequestKey, rowOf } from './task-keys.t
 import { ScriptVideoError } from './errors.ts'
 import type { ScriptVideoHttpScope, ScriptVideoRoute } from './http-support.ts'
 import { ownerScopeOf } from './http-support.ts'
-import { CANCELLED, ModelTaskError, RECEIPT_UNKNOWN, ScriptVideoModelService } from './model.service.ts'
+import {
+  asModelError,
+  CANCELLED,
+  ModelTaskError,
+  RECEIPT_UNKNOWN,
+  ScriptVideoModelService,
+} from './model.service.ts'
 import {
   confirmedCancellation,
   endsBatch,
@@ -173,10 +179,7 @@ async function executeVideo(
       await context.models.ordinaryVideo({ ...modelInput(context, task, row), storyboard })
       return task
     } catch (error) {
-      const failure =
-        error instanceof ModelTaskError
-          ? error
-          : new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频档案不可用')
+      const failure = asModelError(error)
       return context.store.updateTask(
         ownerOf(context),
         task.id,

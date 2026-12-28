@@ -1,3 +1,5 @@
+import { fundVideo, videoPrice } from './support/ic-video-price.mts'
+import { confirmVideos } from './support/script-video-http-videos.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { generationResponseOf } from './support/mp-005-generation-flow.mts'
@@ -44,6 +46,8 @@ test('IC-017 提交所选视频档位，重复提交和重开沿用原单', asyn
   t.after(() => harness.close())
   const ctx = scriptVideoContextOf(harness)
   const target = await createScriptVideoTarget(ctx, 'params')
+  videoPrice(harness.simulator, 'seedance-video-async', true)
+  await fundVideo(harness.base, target.group, 'vendor-l-seedance-async-v1')
   seedLProfiles(harness.simulator, target.group.namespace)
   const input = {
     requestKey: 'video-params',
@@ -58,7 +62,19 @@ test('IC-017 提交所选视频档位，重复提交和重开沿用原单', asyn
     },
   }
   const post = () => scriptVideoRequest(ctx, target, 'POST', '', input)
-  const first = bodyOf<ScriptDetail>(await post(), 201)
+  const counts = async () => {
+    const response = await harness.request(
+      '/v1/workbench/workspaces/' + target.group.workspaceId + '/workbenches/ic/usage/summary',
+      { cookie: target.group.account.cookie },
+    )
+    return bodyOf<{ counts: { reservations: number; ledgerEntries: number } }>(response, 200).counts
+  }
+  const before = await counts()
+  const pending = bodyOf<ScriptDetail>(await post(), 201)
+  assert.equal(taskOf(pending, 'video', '01').status, 'pending')
+  assert.equal(modelRequests(harness.simulator).length, 0)
+  assert.deepEqual(await counts(), before)
+  const first = await confirmVideos(ctx, target, pending)
   const task = taskOf(first, 'video', '01')
   const requests = () => modelRequests(harness.simulator, 'media.generate').map(modelSubmitBody)
   assert.equal(first.version.settings.videoQuality, '480p')
@@ -85,6 +101,9 @@ test('IC-017 提交所选视频档位，重复提交和重开沿用原单', asyn
   )
   assert.equal(task.status, 'succeeded')
   await checkReceipt(harness, target, task)
+  const billed = await counts()
+  assert.equal(billed.reservations, before.reservations + 1)
+  assert.ok(billed.ledgerEntries > before.ledgerEntries)
   const replay = bodyOf<ScriptDetail>(await post(), 200)
   assert.deepEqual(replay.tasks, first.tasks)
   const reopened = bodyOf<ScriptDetail>(
@@ -92,6 +111,7 @@ test('IC-017 提交所选视频档位，重复提交和重开沿用原单', asyn
     200,
   )
   assert.deepEqual(reopened.tasks, first.tasks)
+  assert.deepEqual(await counts(), billed)
   assert.equal(reopened.version.settings.videoQuality, '480p')
   assert.equal(reopened.version.settings.videoGenerateAudio, false)
   assert.equal(harness.simulator.operations.filter((op) => op.kind === 'submit').length, 1)
@@ -103,8 +123,10 @@ test('IC-017 旧档案 resolutions 为空时保留默认清晰度预览，提交
   t.after(() => harness.close())
   const ctx = scriptVideoContextOf(harness)
   const target = await createScriptVideoTarget(ctx, 'legacy')
+  videoPrice(harness.simulator, 'video-default', true)
+  await fundVideo(harness.base, target.group, 'vendor-l-video-v1')
   seedScriptVideoModels(harness.simulator, target)
-  const copy = bodyOf<ScriptDetail>(
+  const pending = bodyOf<ScriptDetail>(
     await scriptVideoRequest(ctx, target, 'POST', '', {
       requestKey: 'video-legacy',
       name: '合成竖屏',
@@ -114,6 +136,8 @@ test('IC-017 旧档案 resolutions 为空时保留默认清晰度预览，提交
     }),
     201,
   )
+  assert.equal(taskOf(pending, 'video', '01').status, 'pending')
+  const copy = await confirmVideos(ctx, target, pending)
   assert.equal(taskOf(copy, 'video', '01').status, 'succeeded')
   assert.equal(copy.version.settings.videoQuality, '720p')
   assert.equal(copy.version.settings.videoGenerateAudio, true)
@@ -220,6 +244,8 @@ test('IC-017 不支持所选档位时零送单，发布新档位后手动重试�
   t.after(() => harness.close())
   const ctx = scriptVideoContextOf(harness)
   const target = await createScriptVideoTarget(ctx, 'limited')
+  videoPrice(harness.simulator, 'video-default', true)
+  await fundVideo(harness.base, target.group, 'vendor-l-video-v1')
   const ns = target.group.namespace
   seedScriptVideoModels(harness.simulator, target)
   harness.simulator.publish(ns, 'video-default', { generation: videoConfig })
@@ -245,10 +271,12 @@ test('IC-017 不支持所选档位时零送单，发布新档位后手动重试�
     generation: { ...videoConfig, resolutions: ['720p', '1080p'] },
   })
   const path = '/' + failed.copy.copyId + '/tasks/retry'
-  const retried = bodyOf<ScriptDetail>(
+  const pending = bodyOf<ScriptDetail>(
     await scriptVideoRequest(ctx, target, 'POST', path, { kind: 'video' }),
     200,
   )
+  assert.equal(taskOf(pending, 'video', '01').status, 'pending')
+  const retried = await confirmVideos(ctx, target, pending)
   assert.equal(taskOf(retried, 'video', '01').status, 'succeeded')
   const requests = modelRequests(harness.simulator).map(modelSubmitBody)
   assert.equal(requests.length, 1)
@@ -263,9 +291,11 @@ test('IC-017 旧中台省略 generation 时兼容，发布档位后默认 720p �
   t.after(() => harness.close())
   const ctx = scriptVideoContextOf(harness)
   const target = await createScriptVideoTarget(ctx, 'upgrade')
+  videoPrice(harness.simulator, 'video-default', true)
+  await fundVideo(harness.base, target.group, 'vendor-l-video-v1')
   seedScriptVideoModels(harness.simulator, target)
   const create = async (requestKey: string) => {
-    const copy = bodyOf<ScriptDetail>(
+    const pending = bodyOf<ScriptDetail>(
       await scriptVideoRequest(ctx, target, 'POST', '', {
         requestKey,
         name: '默认清晰度',
@@ -274,6 +304,8 @@ test('IC-017 旧中台省略 generation 时兼容，发布档位后默认 720p �
       }),
       201,
     )
+    assert.equal(taskOf(pending, 'video', '01').status, 'pending')
+    const copy = await confirmVideos(ctx, target, pending)
     assert.equal(taskOf(copy, 'video', '01').status, 'succeeded')
   }
   harness.simulator.setCapabilityExtra({ generation: undefined })

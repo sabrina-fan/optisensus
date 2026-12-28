@@ -1,3 +1,5 @@
+import { fundVideo, videoPrice } from './support/ic-video-price.mts'
+import { confirmVideos } from './support/script-video-http-videos.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -31,8 +33,17 @@ for (const kind of ['storyboard', 'video']) {
           ? { aiStoryboard: true, storyboardProfileKey: 'storyboard-default' }
           : { autoGenerate: true, videoProfileKey: 'video-default' },
     }
+    if (kind === 'video') {
+      videoPrice(sim, 'video-default')
+      await fundVideo(harness.base, target.group, 'vendor-l-video-v1')
+    }
     sim.loseNextResponseAfterCommit()
-    const created = bodyOf<ScriptDetail>(await scriptVideoRequest(ctx, target, 'POST', '', input), 201)
+    const initial = bodyOf<ScriptDetail>(await scriptVideoRequest(ctx, target, 'POST', '', input), 201)
+    if (kind === 'video') {
+      assert.equal(initial.tasks[0]?.status, 'pending')
+      assert.equal(modelRequests(sim).length, 0)
+    }
+    const created = kind === 'video' ? await confirmVideos(ctx, target, initial) : initial
     assert.equal(created.tasks[0]?.status, 'succeeded', JSON.stringify(created.tasks))
     await harness.restart()
     const next = scriptVideoContextOf(harness)

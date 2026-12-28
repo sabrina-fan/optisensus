@@ -41,7 +41,7 @@ function isTerminal(invocation: ModelInvocationView): boolean {
   return invocation.status !== 'pending' && invocation.status !== 'running'
 }
 
-function asModelError(error: unknown, invocationId?: string): ModelTaskError {
+export function asModelError(error: unknown, invocationId?: string): ModelTaskError {
   if (error instanceof ModelTaskError) return error
   if (error instanceof AccessError) return new ModelTaskError(error.code, error.message, invocationId)
   return new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '模型调用失败', invocationId)
