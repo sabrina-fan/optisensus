@@ -179,3 +179,18 @@ IC-011 另在临时库以正式 API 和 Worker 复测。换素材 ID 或写入�
 两仓业务 `73df22a6` 与中台 `e818e38d` 采用正式 API、Worker 和临时数据，供应商与对象存储按本机合成环境验证。执行 `pnpm test:integration run --target local-synthetic`，显式指定两个工作树、独立运行编号、工作目录与证据目录。前一轮业务 `567243a7` 的 cny-1228-a06 为 55.115 秒。本轮 [cny-1228-a07 脱敏清单](qa-final-1228/integration-a07.json)为 52.789 秒，双批相互隔离，8 项误指全部按预期拒绝。两批服务无强制终止，二次清理均确认已清空，执行、存储行、文件、Redis 键和平台记录残留均为零。
 
 验收参照 `598d2f2a:docs/prototypes/redesign`，目录对象为 `8d1578d4b2e1a62790550f98c9d9962d9053f64f`。工作树含后续原型脚本和测试改动，复核确认稿须按提交号读取。以上为整合阶段的本机复验。完整四角色 QA-UX、同版真实外部验收、逐项差异批准及锁版终审仍待完成。
+
+### 业务 e62e258c 与中台 2a2aa682 复验（2026-12-28 UTC）
+
+- [cny-1228-a08 脱敏清单](qa-final-1228/integration-a08.json)记录两仓完整提交与原报告摘要。合成联调 43.607 秒，八个误指按预期拒绝，双批隔离，十个服务正常停止，二次清理确认已清空，对照数据保留。十份契约逐字节一致。API 的 `test:qa` 通过 56 项，真实 COS 和百炼两项跳过。中台全套及[取消时序与存储保留问题](QA-RUNTIME.md#16-媒体取消与缓存2026-12-28-utc)单列。
+- 业务先执行 `pnpm run doctor`，再执行 `pnpm test`、`pnpm formal`、`pnpm test:containers`、`pnpm architecture --fitness`，全部通过。Vitest 主套件 356 项，数据库越权 30 次均拒绝，架构测试 37 项，可维护性新增债务为零。重复片段 2252 对，本次未取得可比新增重复率。
+- 受影响检查首败为 IC-010 测试夹具多余导出。删除未使用的转导出，保留行为断言。双仓 IC-010 回归 4/4，失败记录 `a0576551da57495285ca9e615bf0b0ef` 复跑通过，复跑号 `31fdb20dc1944ded869cc1ffcee97228`。独立 `pnpm affected` 全量通过，记录 `44eff0b5f96945b8be3336739140fd00`。
+- [逐号严格门禁](qa-final-1228/strict-1ca0b78e.json)在业务 `1ca0b78e` 逐一执行 `pnpm migration:gate 编号`，纳入的 74 项通过，登记样例 653 条，其中原版回放 16 条。暂缓的 CY-017～020 不计入。随后在 `e62e258c` [复测六项](qa-final-1228/strict-e62e258c.json)，IC-010、CY-011、JM-004、JM-010、PL-001 和 PL-005 通过。两个批次的编号统计不可相加，仍需锁版复测。
+
+### 三台资料与权限（2026-12-28 UTC）
+
+业务 `e62e258c`。合成包在隔离测试空间内执行预检、发布、检索、应用、重开与撤回。普通成员只在授权工作台可读，个人副本隔离，目录分页不显示正文。启动失败后回收本批资源。以下仅覆盖合成资料，未发布原包、未解锁许可暂缓项。
+
+- API 使用 Node 单工执行 ic-data-access、cy-data、bundle-http、cy-bundle-freeze，12/12 通过。Python 的 tools/bundle_scan 和 tools/bundle_release 为 57 项及 65 个子例通过。
+- apps/web 目录使用 Playwright 单工，禁止更新基线。ic-data、ic-data-catalog、cy-data、jm-data 共 7/7。bundle-admin、bundle-publish、ui-bundle-role 共 19/19，含管理页模拟错误、真实业务 HTTP、子进程隔离及启动失败回收，未将所有用例计作双仓实联。
+- 实测截图见[画布资料目录](qa-final-1228/ic-catalog.png)、[工程卡片快照](qa-final-1228/cy-hub.png)与[即梦服装副本](qa-final-1228/jm-wardrobe.png)。

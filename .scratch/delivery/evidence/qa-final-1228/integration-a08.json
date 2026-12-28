@@ -1,0 +1,134 @@
+{
+  "status": "ok",
+  "testRunId": "cny-1228-a08",
+  "target": "local-synthetic",
+  "startedAt": "2026-12-28T04:49:36.709Z",
+  "durationMs": 43607,
+  "failures": [],
+  "sourceSha256": "6b5311b04456e9c0402df01167918b8599a22871db1280ccc635e6ac7b0c0c34",
+  "business": "e62e258c22e5bc7b740207556c96afcf4284a920",
+  "platform": "2a2aa682fccf94ba10156c96b8d56bbbdda28c7c",
+  "isolated": true,
+  "refusals": [
+    {
+      "name": "target_production_prepare",
+      "expectedCode": "PRODUCTION_TARGET_REJECTED",
+      "code": "PRODUCTION_TARGET_REJECTED",
+      "rejected": true
+    },
+    {
+      "name": "run_id_missing_prepare",
+      "expectedCode": "RUN_ID_REQUIRED",
+      "code": "RUN_ID_REQUIRED",
+      "rejected": true
+    },
+    {
+      "name": "run_id_invalid_prepare",
+      "expectedCode": "RUN_ID_INVALID",
+      "code": "RUN_ID_INVALID",
+      "rejected": true
+    },
+    {
+      "name": "cleanup_evidence_missing_argument",
+      "expectedCode": "EVIDENCE_REQUIRED",
+      "code": "EVIDENCE_REQUIRED",
+      "rejected": true
+    },
+    {
+      "name": "cleanup_evidence_missing_file",
+      "expectedCode": "EVIDENCE_MISSING",
+      "code": "EVIDENCE_MISSING",
+      "rejected": true
+    },
+    {
+      "name": "cleanup_evidence_mismatch",
+      "expectedCode": "EVIDENCE_MISMATCH",
+      "code": "EVIDENCE_MISMATCH",
+      "rejected": true
+    },
+    {
+      "name": "cleanup_target_production",
+      "expectedCode": "PRODUCTION_TARGET_REJECTED",
+      "code": "PRODUCTION_TARGET_REJECTED",
+      "rejected": true
+    },
+    {
+      "name": "run_target_production",
+      "expectedCode": "PRODUCTION_TARGET_REJECTED",
+      "code": "PRODUCTION_TARGET_REJECTED",
+      "rejected": true
+    }
+  ],
+  "a": {
+    "summary": {
+      "testRunId": "cny-1228-a08-a",
+      "databaseExists": false,
+      "controlsPass": true,
+      "runtimeCleaned": true,
+      "runtimeStatus": "ok",
+      "remaining": {
+        "executions": 0,
+        "platformRecords": 0,
+        "storageRows": 0,
+        "files": 0,
+        "redisKeys": 0
+      },
+      "storageFiles": 0,
+      "tmpFiles": 0,
+      "started": false
+    },
+    "removed": {
+      "runtime": {
+        "records": 193,
+        "storageRows": 21,
+        "files": 5,
+        "redisKeys": 3
+      },
+      "businessDatabaseDropped": true
+    },
+    "secondAlreadyClean": true,
+    "stopped": [
+      "web",
+      "businessWorker",
+      "businessApi",
+      "platformWorker",
+      "platformApi"
+    ]
+  },
+  "b": {
+    "summary": {
+      "testRunId": "cny-1228-a08-b",
+      "databaseExists": false,
+      "controlsPass": true,
+      "runtimeCleaned": true,
+      "runtimeStatus": "ok",
+      "remaining": {
+        "executions": 0,
+        "platformRecords": 0,
+        "storageRows": 0,
+        "files": 0,
+        "redisKeys": 0
+      },
+      "storageFiles": 0,
+      "tmpFiles": 0,
+      "started": false
+    },
+    "removed": {
+      "runtime": {
+        "records": 151,
+        "storageRows": 10,
+        "files": 3,
+        "redisKeys": 3
+      },
+      "businessDatabaseDropped": true
+    },
+    "secondAlreadyClean": true,
+    "stopped": [
+      "web",
+      "businessWorker",
+      "businessApi",
+      "platformWorker",
+      "platformApi"
+    ]
+  }
+}
