@@ -1,3 +1,4 @@
+import { modelRequest } from './model-money.ts'
 import { asRecord, readJsonRecord, safeErrorMessage } from './identity-client.ts'
 import {
   parseCapabilitiesEnvelope,
@@ -49,7 +50,7 @@ async function send(
 ): Promise<{ response: Response; payload: Record<string, unknown> | undefined }> {
   let response: Response
   try {
-    response = await fetch(path, requestInit(method, body))
+    response = await fetch(path, modelRequest(path, requestInit(method, body)))
   } catch {
     throw new ModelSettingsError('MODEL_SETTINGS_UNAVAILABLE', '业务服务暂不可用，请稍后重试', 0)
   }

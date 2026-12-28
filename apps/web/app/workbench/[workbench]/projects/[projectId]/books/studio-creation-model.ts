@@ -1,3 +1,4 @@
+import { feeUnit, usageAmount, usageText, usageUnit } from '../../../../../../lib/usage-amount.ts'
 import { unitLabel } from '../../../../../../lib/usage-units.ts'
 import type {
   CreationBilling,
@@ -96,11 +97,28 @@ export function confirmationBodyOf(
 }
 
 export function billingTermText(term: CreationBillingTerm): string {
-  const label = unitLabel(term.unit)
+  const amount = usageAmount(term, 'estimateAmount')
+  if (amount === undefined) return '报价金额不一致或无效'
+  if (amount === null) return '预估金额待核对'
+  const label = term.unit === feeUnit ? usageUnit(term.unit) : unitLabel(term.unit)
+  return formatTerm(term, label, usageText(term.unit, amount))
+}
+
+function formatTerm(term: CreationBillingTerm, label: string, estimate: string) {
   if (term.multiplierNumerator === term.multiplierDenominator && term.multiplierDenominator > 0) {
-    return `${label}：按预估 ${term.estimateAmount} 预留，按实际用量结算`
+    return `${label}：按预估 ${estimate} 预留，按实际用量结算`
   }
-  return `${label}：预留 ${term.estimateAmount}，结算按实际用量 × ${term.multiplierNumerator}/${term.multiplierDenominator} 向上取整`
+  return `${label}：预留 ${estimate}，结算按实际用量 × ${term.multiplierNumerator}/${term.multiplierDenominator} 向上取整`
+}
+
+export function billingDescription(billing: CreationBilling) {
+  let text = billing.description
+  for (const term of billing.terms) {
+    if (term.unit !== feeUnit || term.estimateAmount == null) continue
+    const legacy = formatTerm(term, unitLabel(term.unit), String(term.estimateAmount))
+    text = text.replaceAll(legacy, billingTermText(term))
+  }
+  return text
 }
 
 export function showsBillingTerms(billing: CreationBilling): boolean {
@@ -122,7 +140,7 @@ function modelEvidenceLines(free: CreationFreeMeta): string[] {
 function billingEvidenceLines(free: CreationFreeMeta): string[] {
   if (free.billing === undefined) return []
   const billing = free.billing
-  return [`计费摘要：${billing.description}`, `计费摘要值：${billing.digest}`]
+  return [`计费摘要：${billingDescription(billing)}`, `计费摘要值：${billing.digest}`]
 }
 
 function confirmationEvidenceLines(free: CreationFreeMeta): string[] {

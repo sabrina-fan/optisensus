@@ -1,3 +1,4 @@
+import type { UsageAmount } from './usage-amount.ts'
 import type { UsageTotals } from './usage-units.ts'
 
 export type { UsageTotals } from './usage-units.ts'
@@ -63,16 +64,16 @@ export type TaskSummary = {
   writeMaxBytes: number
 }
 
-export type UsageAccount = UsageTotals & { id: string; unit: string }
+export type UsageAccount = UsageTotals<UsageAmount> & { id: string; unit: string; legacyAmounts?: true }
 
 export type UsageReservation = {
   id: string
   unit: string
   status: string
-  estimatedAmount: number
-  settledAmount: number
-  reversedAmount: number
-  measuredQuantity: number | null
+  estimatedAmount: UsageAmount
+  settledAmount: UsageAmount
+  reversedAmount: UsageAmount
+  measuredQuantity: UsageAmount
   executionId: string | null
   usageId: string | null
 }
@@ -84,9 +85,9 @@ export type UsageLedgerEntry = {
   taskId: string
   reservationId: string | null
   reason: string | null
-  reservedDelta: number
-  settledDelta: number
-  reversedDelta: number
+  reservedDelta: UsageAmount
+  settledDelta: UsageAmount
+  reversedDelta: UsageAmount
 }
 
 export type UsageSummary = {

@@ -1,3 +1,4 @@
+import { reservationAmounts, usageAmount } from './usage-amount.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import type { StudioJobOutput, StudioJobReservation, StudioJobView } from './frame-studio-api-types.ts'
 import { missing, numberField, parseMapping, parseTime, stringOf } from './frame-studio-api-primitives.ts'
@@ -43,46 +44,30 @@ function parseJobOutput(value: unknown): StudioJobOutput | null {
   }
 }
 
-type ReservationFields = {
-  readonly reservationId: string
-  readonly model: string
-  readonly unit: string
-  readonly status: string
-  readonly estimatedAmount: number
-  readonly settledAmount: number
-}
-
-function reservationFieldsOf(row: JsonRecord): ReservationFields | undefined {
-  const fields = {
-    reservationId: stringOf(row.reservationId),
-    model: stringOf(row.model),
-    unit: stringOf(row.unit),
-    status: stringOf(row.status),
-    estimatedAmount: numberField(row.estimatedAmount),
-    settledAmount: numberField(row.settledAmount),
-  }
-  if (missing(Object.values(fields))) return undefined
-  return {
-    reservationId: fields.reservationId!,
-    model: fields.model!,
-    unit: fields.unit!,
-    status: fields.status!,
-    estimatedAmount: fields.estimatedAmount!,
-    settledAmount: fields.settledAmount!,
-  }
-}
-
 function parseReservation(value: unknown): StudioJobReservation | undefined {
   const row = asRecord(value)
   if (!row) return undefined
-  const fields = reservationFieldsOf(row)
-  if (!fields) return undefined
-  const releasedAmount = numberField(row.reversedAmount ?? row.releasedAmount) ?? 0
-  const measuredRaw = row.measuredQuantity
-  const measuredQuantity =
-    typeof measuredRaw === 'number' && Number.isFinite(measuredRaw) ? measuredRaw : null
+  const reservationId = stringOf(row.reservationId)
+  const model = stringOf(row.model)
+  const unit = stringOf(row.unit)
+  const status = stringOf(row.status)
+  if (!reservationId || !model || !unit || !status) return undefined
+  const amounts = studioAmounts(row)
+  if (!amounts) return undefined
+  return { reservationId, model, unit, status, ...amounts }
+}
+
+function studioAmounts(row: JsonRecord) {
+  const amounts = reservationAmounts(row, true)
+  if (!amounts) return undefined
+  const releasedAmount = row.releasedAmount === undefined ? undefined : usageAmount(row, 'releasedAmount')
+  if (row.releasedAmount !== undefined && releasedAmount === undefined) return undefined
   const releaseReason = typeof row.releaseReason === 'string' ? row.releaseReason : null
-  return { ...fields, measuredQuantity, releasedAmount, releaseReason }
+  return {
+    ...amounts,
+    ...(releasedAmount === undefined ? {} : { releasedAmount }),
+    releaseReason,
+  }
 }
 
 type JobHeader = {

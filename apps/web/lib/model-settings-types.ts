@@ -1,3 +1,4 @@
+import type { Cny } from './cny.ts'
 export type ModelParameterType = 'string' | 'number' | 'integer' | 'boolean' | 'enum'
 
 export type ModelParameterField = {
@@ -54,6 +55,7 @@ export type ModelUsage = {
   totalTokens?: number
   audioMs?: number
   providerFeeMicros?: number
+  providerFeeCny?: Cny | null
 }
 
 export type ModelCapability = {

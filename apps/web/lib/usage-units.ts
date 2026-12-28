@@ -1,9 +1,10 @@
-export type UsageTotals = {
-  limitAmount: number
-  reservedAmount: number
-  settledAmount: number
-  reversedAmount: number
-  availableAmount: number
+import { feeUnit, type UsageAmount } from './usage-amount.ts'
+export type UsageTotals<T = number> = {
+  limitAmount: T
+  reservedAmount: T
+  settledAmount: T
+  reversedAmount: T
+  availableAmount: T
 }
 
 const labels = new Map([
@@ -20,14 +21,21 @@ export function unitLabel(unit: string) {
   return labels.get(unit) ?? unit
 }
 
-type Account = UsageTotals & { unit: string }
+type Account = UsageTotals<UsageAmount> & { unit: string }
 
-// 各单位独立限额。单个账户必须是安全整数，多账户求和可超出安全整数范围。
+// 各单位独立限额。旧协议的单个账户必须是安全整数，多账户求和可超出安全整数范围。
 function sum(accounts: readonly Account[], field: keyof UsageTotals) {
   let result = 0n
   for (const account of accounts) {
-    if (!Number.isSafeInteger(account[field])) return null
-    result += BigInt(account[field])
+    const value = account[field]
+    if (value === null) return null
+    if (typeof value === 'number') {
+      if (!Number.isSafeInteger(value)) return null
+      result += BigInt(value)
+    } else {
+      if (account.unit !== feeUnit) return null
+      result += BigInt(value.amount.replace('.', ''))
+    }
   }
   return result
 }

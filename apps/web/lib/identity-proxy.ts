@@ -1,3 +1,4 @@
+import { requestsModelCny } from './model-money.ts'
 import { resolveBusinessApiBase, SESSION_COOKIE_NAME } from './api-base.ts'
 import {
   cancelBody,
@@ -126,6 +127,7 @@ function allowedRequestHeaders(request: Request): Headers {
   if (origin) headers.set('Origin', origin)
   const userAgent = request.headers.get('user-agent')
   if (userAgent && userAgent.length <= MAX_USER_AGENT_LENGTH) headers.set('User-Agent', userAgent)
+  if (requestsModelCny(request)) headers.set('X-Optisensus-Money', 'CNY')
   const fileName = request.headers.get('x-filename')
   if (fileName && fileName.length <= MAX_FILENAME_HEADER_LENGTH) headers.set('X-Filename', fileName)
   return headers

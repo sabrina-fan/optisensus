@@ -1,0 +1,166 @@
+import { expect, test } from '@playwright/test'
+import { blockExternal } from './support/identity-web-support.mts'
+import { loginAs } from './support/sh-004-models-web-flow.mts'
+import { startModelWebServices } from './support/sh-004-models-web-services.mts'
+import { openAdminFromOverview, seedAdminFixtures } from './support/ic-012-admin-flow.mts'
+import { startFrameWebServices } from './support/frame-jobs-web-services.mts'
+import { loginBrowserAccount } from './support/permissions-web-browser.mts'
+import { openFrameJobs } from './support/frame-jobs-web-fixtures.mts'
+import {
+  assertAcceptedLedger,
+  assertComposerMeta,
+  assertSucceededSettlement,
+} from './support/frame-jobs-web-submit-checks.mts'
+import { clickReconcile, expectJobStatus, readJobIdentity } from './support/frame-jobs-web-common.mts'
+import { setupImageCreationRuntime, IC007_PROFILES } from './support/ic-007-image-runtime.mts'
+import {
+  blockLocal,
+  loginImageUser,
+  openImageWorkbench,
+  fillImageForm,
+  submitImageForm,
+  expectTaskStatus,
+} from './support/ic-007-image-flow.mts'
+
+const cny = (amount: string) => ({ currency: 'CNY', amount })
+const unit = 'provider_fee_micros'
+const totals = {
+  limitAmount: 100000000,
+  reservedAmount: 5000000,
+  settledAmount: 3256800,
+  reversedAmount: 0,
+  availableAmount: 91743200,
+}
+const bill = {
+  status: 'ok',
+  totals,
+  counts: { accounts: 1, reservations: 1, ledgerEntries: 1 },
+  accounts: [
+    {
+      id: 'local',
+      unit,
+      ...totals,
+      limitAmountCny: cny('100.000000'),
+      reservedAmountCny: cny('5.000000'),
+      settledAmountCny: cny('3.256800'),
+      reversedAmountCny: cny('0.000000'),
+      availableAmountCny: cny('91.743200'),
+    },
+  ],
+  reservations: [
+    {
+      id: 'r',
+      unit,
+      status: 'reserved',
+      estimatedAmountCny: cny('5.000000'),
+      settledAmountCny: cny('0.000000'),
+      measuredQuantityCny: null,
+      reversedAmountCny: cny('0.000000'),
+      executionId: null,
+      usageId: null,
+    },
+  ],
+  ledgerEntries: [
+    {
+      id: 'entry',
+      unit,
+      kind: 'release',
+      taskId: 'local',
+      reservationId: 'r',
+      reason: null,
+      reservedDeltaCny: cny('-0.000001'),
+      settledDeltaCny: cny('0.000000'),
+      reversedDeltaCny: cny('0.000000'),
+    },
+  ],
+}
+
+test('MP-CNY 管理后台用量按人民币展示双字段，保留未知与冲减', async ({ page }) => {
+  const services = await startModelWebServices()
+  try {
+    await seedAdminFixtures(services)
+    const blocked: string[] = []
+    await blockExternal(page, services.webBase, blocked)
+    await loginAs(page, services)
+    await openAdminFromOverview(page, services)
+    const panel = page.getByTestId('admin-usage-section')
+    await expect(panel.getByTestId('admin-usage-cny-limit')).toHaveText('0.100000 元')
+    await expect(page.getByTestId('admin-extension-row')).toHaveCount(4)
+    await panel.screenshot({ path: test.info().outputPath('local.png') })
+    await page.route('**/usage/summary', (route) => route.fulfill({ json: bill }))
+    await page.reload()
+    await expect(panel.getByTestId('admin-usage-cny-limit')).toHaveText('100.000000 元')
+    await expect(panel.getByTestId('admin-usage-cny-available')).toHaveText('91.743200 元')
+    await expect(panel.getByTestId('admin-usage-reservation-row')).toContainText('实测 待核对')
+    await expect(panel.getByTestId('admin-usage-ledger-row')).toContainText('-0.000001 元')
+    await expect(panel.getByTestId('admin-usage-cny-settled')).toHaveText('3.256800 元')
+    await expect(page.getByTestId('admin-extension-row')).toHaveCount(4)
+    await expect(page.getByTestId('admin-model-profile-row')).toHaveCount(1)
+    await expect(panel.getByTestId('admin-usage-reservation-row')).toContainText('冲正 0.000000 元')
+    expect(await panel.innerText()).not.toMatch(/微元|积分|micros/u)
+    for (const width of [1180, 360]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await panel.screenshot({ path: test.info().outputPath('contract-' + width + '.png') })
+    }
+    expect(blocked).toEqual([])
+  } finally {
+    await services.close()
+  }
+})
+
+test('MP-CNY 旧取帧详情按元展示预估与结算，毫秒保持原单位', async ({ page }) => {
+  const services = await startFrameWebServices()
+  try {
+    const blocked: string[] = []
+    await blockExternal(page, services.webBase, blocked)
+    await loginBrowserAccount(page, services.webBase, services.account.email)
+    await openFrameJobs(page, services, services.project.id)
+    await assertComposerMeta(page)
+    await page.getByTestId('frame-attach-submit').click()
+    await expectJobStatus(page, 'accepted')
+    await assertAcceptedLedger(page)
+    const { jobId, executionId } = await readJobIdentity(page)
+    services.simulator.complete(executionId)
+    await clickReconcile(page)
+    await expectJobStatus(page, 'succeeded')
+    await assertSucceededSettlement(page, services, jobId)
+    const row = page.locator('[data-testid="frame-reservation"][data-unit="provider_fee_micros"]')
+    await expect(row).toContainText('0.000300 元')
+    await expect(row).toContainText('0.000360 元')
+    await row.screenshot({ path: test.info().outputPath('frame.png') })
+    expect(blocked).toEqual([])
+  } finally {
+    await services.close()
+  }
+})
+
+test('MP-CNY 图片模型回执主显人民币，重开不丢最小精度', async ({ page }) => {
+  const runtime = await setupImageCreationRuntime()
+  try {
+    const blocked = await blockLocal(page, runtime)
+    await loginImageUser(page, runtime)
+    await openImageWorkbench(page, runtime)
+    await fillImageForm(page, {
+      prompt: '合成海风',
+      profileKey: IC007_PROFILES.standard,
+      aspectRatio: '16:9',
+      countInput: '1',
+    })
+    const generation = page.waitForRequest(
+      (req) => req.url().endsWith('/models/generate') && req.method() === 'POST',
+    )
+    await submitImageForm(page)
+    expect((await generation).headers()['x-optisensus-money']).toBe('CNY')
+    await expectTaskStatus(page, 'succeeded')
+    const usage = page.getByTestId('image-task-usage')
+    await expect(usage.getByTestId('model-fee-cny')).toHaveText('0.000080 元')
+    await page.reload()
+    await expect(usage.getByTestId('model-fee-cny')).toHaveText('0.000080 元')
+    expect(await usage.innerText()).not.toMatch(/微元|积分|micros/u)
+    await usage.screenshot({ path: test.info().outputPath('image.png') })
+    expect(blocked).toEqual([])
+  } finally {
+    await runtime.close()
+  }
+})

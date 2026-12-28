@@ -186,6 +186,7 @@ export function buildImageGenerationBody(
   }
 }
 
+/** @deprecated 仅保留旧积分展示协议。人民币费用使用 ModelFee。 */
 export function formatFeeMicros(micros: number): string {
   return `${(micros / 1_000_000).toFixed(2)} 积分`
 }

@@ -315,10 +315,6 @@ export function validateVideoDraft(
   return { ok: true, body }
 }
 
-export function formatMicros(value: number): string {
-  return `${value.toLocaleString('zh-CN')} 微元`
-}
-
 export function formatByteSize(value: number): string {
   if (value < 1024) return `${value} B`
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`

@@ -1,5 +1,6 @@
 'use client'
 
+import { ModelFee } from '../../../../lib/model-fee.tsx'
 import { formatDateTime, type ModelInvocation } from '../../../../lib/model-settings-model.ts'
 import styles from './ModelSettingsPanel.module.css'
 import { errorCodeLabel, invocationStatusLabel } from './model-settings-ui.ts'
@@ -89,6 +90,13 @@ function InvocationCard({
     >
       <InvocationHeader invocation={invocation} refreshing={refreshing} onRefresh={onRefresh} />
       <InvocationMetaGrid invocation={invocation} />
+      {invocation.usage && (
+        <p className={styles.metaText}>
+          供应商费用 <ModelFee usage={invocation.usage} /> · 输入 {invocation.usage.inputTokens ?? '—'} / 输出{' '}
+          {invocation.usage.outputTokens ?? '—'} / 合计 {invocation.usage.totalTokens ?? '—'} Token · 时长{' '}
+          {invocation.usage.audioMs ?? '—'} 毫秒
+        </p>
+      )}
       {invocation.error ? (
         <p className={styles.noticeError} data-testid="model-invocation-error">
           {errorCodeLabel(invocation.error.code)}（{invocation.error.code}）

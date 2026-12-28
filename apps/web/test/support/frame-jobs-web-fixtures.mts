@@ -54,6 +54,10 @@ export async function loginAndOpenFrameJobs(
   await expect(link).toBeVisible()
   await link.click()
   await expect(page.getByTestId('frame-jobs-page')).toBeVisible()
+  await expect(page).toHaveURL((url) => url.searchParams.get('studio') === '1')
+  await expect(page.getByTestId('frame-studio-workspace')).toBeVisible()
+  // 正式入口进入工作室，旧版提交与恢复场景使用原有兼容路由。
+  await openFrameJobs(page, services, projectId)
 }
 
 export async function openFrameJobs(

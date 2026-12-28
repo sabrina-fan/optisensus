@@ -1,3 +1,4 @@
+import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
 import type {
   UsageAccount,
   UsageLedgerEntry,
@@ -10,11 +11,12 @@ import { BudgetUnitTotals } from '../BudgetUnitTotals.tsx'
 function AccountRow({ account }: { account: UsageAccount }) {
   return (
     <li data-testid={`integration-account-${account.unit}`} data-unit={account.unit}>
-      <strong>{account.unit}</strong>
-      <span>limit={account.limitAmount}</span>
-      <span>reserved={account.reservedAmount}</span>
-      <span>settled={account.settledAmount}</span>
-      <span>available={account.availableAmount}</span>
+      <strong>{usageUnit(account.unit)}</strong>
+      <span>limit={usageText(account.unit, account.limitAmount)}</span>
+      <span>reserved={usageText(account.unit, account.reservedAmount)}</span>
+      <span>settled={usageText(account.unit, account.settledAmount)}</span>
+      <span>reversed={usageText(account.unit, account.reversedAmount)}</span>
+      <span>available={usageText(account.unit, account.availableAmount)}</span>
     </li>
   )
 }
@@ -22,11 +24,12 @@ function AccountRow({ account }: { account: UsageAccount }) {
 function ReservationRow({ reservation }: { reservation: UsageReservation }) {
   return (
     <li data-testid="integration-reservation" data-unit={reservation.unit} data-status={reservation.status}>
-      <strong>{reservation.unit}</strong>
+      <strong>{usageUnit(reservation.unit)}</strong>
       <span>status={reservation.status}</span>
-      <span>estimated={reservation.estimatedAmount}</span>
-      <span>settled={reservation.settledAmount}</span>
-      <span>measured={reservation.measuredQuantity ?? '—'}</span>
+      <span>estimated={usageText(reservation.unit, reservation.estimatedAmount)}</span>
+      <span>settled={usageText(reservation.unit, reservation.settledAmount)}</span>
+      <span>reversed={usageText(reservation.unit, reservation.reversedAmount)}</span>
+      <span>measured={usageText(reservation.unit, reservation.measuredQuantity)}</span>
     </li>
   )
 }
@@ -34,11 +37,11 @@ function ReservationRow({ reservation }: { reservation: UsageReservation }) {
 function LedgerRow({ entry }: { entry: UsageLedgerEntry }) {
   return (
     <tr data-testid="integration-ledger-row" data-unit={entry.unit} data-kind={entry.kind}>
-      <td>{entry.unit}</td>
+      <td>{usageUnit(entry.unit)}</td>
       <td>{entry.kind}</td>
-      <td>{entry.reservedDelta}</td>
-      <td>{entry.settledDelta}</td>
-      <td>{entry.reversedDelta}</td>
+      <td>{usageText(entry.unit, entry.reservedDelta)}</td>
+      <td>{usageText(entry.unit, entry.settledDelta)}</td>
+      <td>{usageText(entry.unit, entry.reversedDelta)}</td>
       <td>{entry.reason ?? '—'}</td>
     </tr>
   )
@@ -91,7 +94,7 @@ export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined })
         </p>
       ) : (
         <>
-          <BudgetUnitTotals accounts={usage.accounts} testPrefix="integration-total" />
+          <BudgetUnitTotals showCny accounts={usage.accounts} testPrefix="integration-total" />
           <div className="integration-two-col">
             <div>
               <h3>预算账户</h3>
