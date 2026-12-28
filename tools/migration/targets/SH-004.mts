@@ -1,6 +1,6 @@
 import { runAdapter } from '../adapter.mts'
 import { access, statusOf, type Bench } from '../workbench-fixture.mts'
-import type { WorkbenchRole } from '../../../apps/api/src/access-policy.ts'
+import { workbenchRole, type SampleRole } from '../sample-role.mts'
 import type { ObservabilityRecorder } from '../../../apps/api/src/observability-recorder.ts'
 import type { PlatformGatewayService } from '../../../apps/api/src/platform-gateway.service.ts'
 import type { AccessStore } from '../../../apps/api/src/access-store.ts'
@@ -10,7 +10,7 @@ const { ModelSelectionService } = await import('../../../apps/api/src/model-sele
 const { parseCapabilitiesResponse } = await import('../../../apps/api/src/mp-005-views.ts')
 const { AuthError } = await import('../../../infrastructure/database/src/index.mts')
 
-type Input = { workbench: Bench; role: WorkbenchRole } & (
+type Input = { workbench: Bench; role: SampleRole } & (
   | { catalog: true }
   | ({ purpose: string; parameters: Record<string, unknown> } & (
       | { available: boolean }
@@ -22,7 +22,7 @@ await runAdapter(async (input: Input) => {
   const route = { workbench, workspaceId: 'ws', cookieHeader: 'synthetic' }
   const writes: unknown[][] = []
   const audit: unknown[][] = []
-  const { service, identity, database } = access(role, [], {
+  const { service, identity, database } = access(workbenchRole(role), [], {
     upsertModelSelection(row: Parameters<AccessStore['upsertModelSelection']>[0]) {
       writes.push([row.ownerNamespace, row.purpose, row.profileKey, JSON.parse(row.defaultParametersJson)])
       return row

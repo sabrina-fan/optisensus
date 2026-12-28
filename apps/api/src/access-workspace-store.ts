@@ -62,14 +62,6 @@ export async function membershipsForWorkspace(
   return rows.map(membershipView)
 }
 
-export async function createWorkspace(
-  businessClient: BusinessModels,
-  input: { id: string; name: string },
-): Promise<WorkspaceRecord> {
-  const row = await businessClient.workspace.create({ data: { id: input.id, name: input.name } })
-  return workspaceView(row)
-}
-
 export async function createMembership(
   businessClient: BusinessModels,
   input: {

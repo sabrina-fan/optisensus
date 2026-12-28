@@ -44,7 +44,13 @@ export function access(role: WorkbenchRole, rows: Row[] = [], extra: Row = {}) {
   const membership = { id: 'mem_test', workspaceId: 'ws', userId: 'tester', role, grants }
   const store = {
     ...projectOperations({ project: table(rows) } as unknown as Parameters<typeof projectOperations>[0]),
-    membershipFor: () => membership,
+    membershipFor: (workspaceId: string) => {
+      if (workspaceId === 'ws') return membership
+      // SH-001 在另一空间也有同台权限，必须由项目归属检查拒绝跨空间项目号。
+      if (workspaceId === 'ws2')
+        return { id: 'mem_other', workspaceId, userId: 'tester', grants: { ent_ns8: membership.role } }
+      return null
+    },
     workspaceById: (id: string) => ({ id }),
     entitlementFor: (workspaceId: string, workbench: Bench) => ({
       id: 'ent_' + (workspaceId === 'ws' ? namespaces[workbench] : 'ns8'),

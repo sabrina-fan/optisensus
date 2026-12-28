@@ -24,17 +24,6 @@ import {
 } from './qa-ic-ai-runtime-types.mts'
 import { startVendor } from './qa-ic-ai-runtime-vendor.mts'
 
-export {
-  QA_IC_AI_PROFILE,
-  QA_IC_AI_MODEL,
-  QA_IC_AI_CREDENTIAL,
-  plainReply,
-  toolCallReply,
-  type JsonRecord,
-  type VendorReply,
-  type VendorCall,
-  type BusinessSummary,
-} from './qa-ic-ai-runtime-types.mts'
 export type { ApiClient, ApiResponse }
 
 function errorCodeOf(response: ApiResponse): string {
