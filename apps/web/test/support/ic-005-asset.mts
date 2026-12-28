@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { root } from './identity-fixtures.mts'
 import { parseCanvas, asRecord } from '../../lib/canvas-archive-wire.ts'
@@ -41,6 +43,9 @@ test('IC-DIR-ASSET 主动保存个人模型，换设备插入独立项目副本'
     const copy = await create(user, title, false)
     const next = await openProject(browser, services.webBase, user, title)
     await next.getByTestId('canvas-director-new').click()
+    // Isolate the project copy from the separately licensed built-in mannequin.
+    await next.getByRole('button', { name: '删除所选', exact: true }).click()
+    await expect(next.getByTestId('director-stage')).toHaveAttribute('data-objects', '0')
     await next.getByTestId('director-open-library').click()
     await next.getByRole('button', { name: '添加到工程' }).click()
     await expect(next.getByTestId('director-library-status')).toContainText('已添加项目副本')
@@ -95,6 +100,23 @@ import {
 } from './permissions-web-api.mts'
 async function verifyPrivate(api: string, user: Owner, body: string) {
   const base = user.base.replace(/canvases$/u, 'personal-assets')
+  for (const name of ['broken-synth.obj', 'textured-synth.obj', 'character-synth.fbx', 'broken.fbx']) {
+    const data =
+      name === 'broken.fbx'
+        ? Buffer.from('FBXVersion: 7400')
+        : await readFile(resolve(root, 'apps/web/public/ic-005/fixtures', name))
+    const invalid = {
+      ...asRecord(JSON.parse(body)),
+      contentBase64: data.toString('base64'),
+      metadata: { files: [[name, data.length]], digest: createHash('sha256').update(data).digest('hex') },
+    }
+    const result = await fetch(base + '/entries', {
+      method: 'POST',
+      headers: user.headers,
+      body: JSON.stringify(invalid),
+    })
+    assert.equal(result.status, 400, name)
+  }
   const replay = await fetch(base + '/entries', { method: 'POST', headers: user.headers, body })
   assert.equal(replay.status, 201)
   const own = await fetch(base, { headers: user.headers })
@@ -119,49 +141,61 @@ async function verifyPrivate(api: string, user: Owner, body: string) {
   const denied = await fetch(base + '/entries', { headers, body, method: 'POST' })
   assert.equal(denied.status, 403)
 }
-test('IC-DIR-ASSET 缺件阻断、断网恢复、重复保存、贴图回读及授权隔离', { timeout: 100000 }, async (t) => {
-  const services = await directorServices(true)
-  t.after(() => services.close())
-  const browser = await chromium.launch({
-    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
-  })
-  t.after(() => browser.close())
-  const user = await owner(services.apiBase, 'texture')
-  await create(user, '配套文件', false)
-  const page = await openProject(browser, services.webBase, user, '配套文件')
-  await page.getByTestId('canvas-director-new').click()
-  const files = ['textured-synth.obj', 'textured-synth.mtl', 'synth-checker.png'].map((n) =>
-    resolve(root, 'apps/web/public/ic-005/fixtures', n),
+for (const format of ['obj', 'fbx'])
+  test(
+    'IC-DIR-ASSET ' + format + ' 缺件阻断、断网恢复、重复保存、贴图回读及授权隔离',
+    { timeout: 100000 },
+    async (t) => {
+      const services = await directorServices(true)
+      t.after(() => services.close())
+      const browser = await chromium.launch({
+        args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+      })
+      t.after(() => browser.close())
+      const user = await owner(services.apiBase, 'texture')
+      await create(user, '配套文件', false)
+      const page = await openProject(browser, services.webBase, user, '配套文件')
+      await page.getByTestId('canvas-director-new').click()
+      const names =
+        format === 'fbx'
+          ? ['character-synth.fbx', 'synth-checker.png']
+          : ['textured-synth.obj', 'textured-synth.mtl', 'synth-checker.png']
+      const files = names.map((n) => resolve(root, 'apps/web/public/ic-005/fixtures', n))
+      const input = page.getByTestId('director-local-file')
+      await input.setInputFiles(files.slice(0, -1))
+      await expect(page.getByTestId('director-load-failure')).toContainText('缺少纹理')
+      await expect(page.getByTestId('director-save-model')).toHaveCount(0)
+      await input.setInputFiles(files)
+      const save = page.getByTestId('director-save-model')
+      await page.route('**/personal-assets/entries', (route) => route.abort(), { times: 1 })
+      await save.click()
+      await expect(page.getByTestId('director-library-status')).toContainText('重试')
+      await expect(page.getByTestId('director-library-item')).toHaveCount(0)
+      const request = page.waitForRequest('**/personal-assets/entries')
+      await save.dblclick()
+      await expect(page.getByTestId('director-library-item')).toHaveCount(1)
+      await expect(page.getByTestId('director-library-item').locator('img')).toHaveJSProperty(
+        'naturalWidth',
+        72,
+      )
+      await verifyPrivate(services.apiBase, user, (await request).postData()!)
+      await page.context().close()
+      await create(user, '贴图复用', false)
+      const copy = await openProject(browser, services.webBase, user, '贴图复用')
+      await copy.getByTestId('canvas-director-new').click()
+      await copy.getByTestId('director-open-library').click()
+      await copy.route(
+        '**/media/preview?*',
+        (route) => route.fulfill({ status: 200, contentType: 'model/vnd.optisensus.bundle', body: 'bad' }),
+        { times: 1 },
+      )
+      await copy.getByRole('button', { name: '添加到工程' }).click()
+      await copy.getByRole('button', { name: '重试加载模型' }).click({ timeout: 7000 })
+      await expect(copy.getByTestId('director-asset-asset_local_1')).toHaveAttribute('data-status', 'ready')
+      const colors = await materialPixels(copy, 'director-stage-canvas')
+      assert.ok(colors.red > 300 && colors.green > 300, JSON.stringify(colors))
+      await copy
+        .getByTestId('director-stage')
+        .screenshot({ path: resolve(root, '.cache/dir-asset/texture-' + format + '.png') })
+    },
   )
-  const input = page.getByTestId('director-local-file')
-  await input.setInputFiles(files.slice(0, 2))
-  await expect(page.getByTestId('director-load-failure')).toContainText('缺少纹理')
-  await expect(page.getByTestId('director-save-model')).toHaveCount(0)
-  await input.setInputFiles(files)
-  const save = page.getByTestId('director-save-model')
-  await page.route('**/personal-assets/entries', (route) => route.abort(), { times: 1 })
-  await save.click()
-  await expect(page.getByTestId('director-library-status')).toContainText('重试')
-  await expect(page.getByTestId('director-library-item')).toHaveCount(0)
-  const request = page.waitForRequest('**/personal-assets/entries')
-  await save.dblclick()
-  await expect(page.getByTestId('director-library-item')).toHaveCount(1)
-  await expect(page.getByTestId('director-library-item').locator('img')).toHaveJSProperty('naturalWidth', 72)
-  await verifyPrivate(services.apiBase, user, (await request).postData()!)
-  await page.context().close()
-  await create(user, '贴图复用', false)
-  const copy = await openProject(browser, services.webBase, user, '贴图复用')
-  await copy.getByTestId('canvas-director-new').click()
-  await copy.getByTestId('director-open-library').click()
-  await copy.route(
-    '**/media/preview?*',
-    (route) => route.fulfill({ status: 200, contentType: 'model/vnd.optisensus.bundle', body: 'bad' }),
-    { times: 1 },
-  )
-  await copy.getByRole('button', { name: '添加到工程' }).click()
-  await copy.getByRole('button', { name: '重试加载模型' }).click({ timeout: 7000 })
-  await expect(copy.getByTestId('director-asset-asset_local_1')).toHaveAttribute('data-status', 'ready')
-  const colors = await materialPixels(copy, 'director-stage-canvas')
-  assert.ok(colors.red > 300 && colors.green > 300, JSON.stringify(colors))
-  await copy.getByTestId('director-stage').screenshot({ path: resolve(root, '.cache/dir-asset/texture.png') })
-})
