@@ -375,6 +375,7 @@ function parseUploadTicket(value: unknown): JmBenchmarkUploadTicket | undefined 
     byteSize: upload.byteSize,
     partSizeBytes: upload.partSizeBytes,
     partCount: upload.partCount,
+    uploadedParts: upload.uploadedParts,
     uploadGrant: grant,
   }
 }

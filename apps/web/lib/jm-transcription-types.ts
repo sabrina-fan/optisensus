@@ -31,6 +31,7 @@ export type JmBenchmarkUploadTicket = {
   byteSize: number
   partSizeBytes: number
   partCount: number
+  uploadedParts?: unknown
   uploadGrant: JmBenchmarkUploadGrant
 }
 
