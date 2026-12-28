@@ -1,3 +1,4 @@
+import { EditApprovalDatabaseService } from './edit-approval-database.service.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
@@ -18,6 +19,7 @@ export class ReferenceContextService {
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(ReferenceDatabaseService) private readonly database: ReferenceDatabaseService,
+    @Inject(EditApprovalDatabaseService) private readonly approvals: EditApprovalDatabaseService,
     @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
     @Inject(ObservabilityRecorder) private readonly observability: ObservabilityRecorder,
   ) {}
@@ -106,6 +108,10 @@ export class ReferenceContextService {
 
   async store(): Promise<ReferenceStore> {
     return this.database.store()
+  }
+
+  approvalStore() {
+    return this.approvals.store()
   }
 
   async assetStore(): Promise<AssetStore> {

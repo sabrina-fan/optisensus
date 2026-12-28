@@ -59,6 +59,8 @@ function run(outputs: unknown[]) {
     video: [1.5, 5.7, 8.3],
     reference: [1.55, 2.65, 3.8, 4.9, 5.6],
     prompt: '甲\n乙 ',
+    aliases: [],
+    async preflight() {},
     async recheck() {},
     async extract(role: string, times: number[]) {
       return times.map((t) => ({

@@ -115,6 +115,38 @@ const analysis = {
 function call(asset: string, seconds = [1]) {
   return { name: 'shotcraft_video_frames', arguments: { asset, seconds } }
 }
+function stageContext(flow: ReturnType<typeof edition>) {
+  const assets = {
+    assetById: (id: string) => ({ id, status: 'active', projectId: 'p' }),
+    versionLinkByPlatformId: link,
+    versionLinksForAsset: (id: string) => [link(id === 'video' ? 'v' : 'r')],
+    referenceFor: () => ({ id: 'ref', state: 'active', platformVersionId: 'v', versionLinkId: 'v' }),
+  }
+  let record: unknown = null
+  const store = {
+    findAnalysisByRequestKey: () => record,
+    createAnalysis: (row: unknown) => {
+      record = row
+    },
+    replaceVision: (row: unknown) => {
+      record = row
+      return true
+    },
+  }
+  return {
+    store: () => store,
+    assetStore: () => assets,
+    approvalStore: () => ({ findFlow: () => flow, listFlows: () => [flow] }),
+  }
+}
+const draft = {
+  command: 'start',
+  video,
+  reference,
+  profileKey: 'vision',
+  idempotencyKey: 'web-stage',
+  draft: { ack: true, script: '合成', configVersion: 1, parentId: null },
+}
 function setup(batch: ReturnType<typeof call>[], change?: (flow: ReturnType<typeof edition>) => void) {
   const flow = edition()
   const captures: string[] = [],
@@ -145,16 +177,7 @@ function setup(batch: ReturnType<typeof call>[], change?: (flow: ReturnType<type
       }
     },
   }
-  const assets = {
-    assetById: (id: string) => ({ id, status: 'active', projectId: 'p' }),
-    versionLinkByPlatformId: link,
-    versionLinksForAsset: (id: string) => [link(id === 'video' ? 'v' : 'r')],
-    referenceFor: () => ({ id: 'ref', state: 'active', platformVersionId: 'v', versionLinkId: 'v' }),
-  }
-  const context = {
-    assetStore: () => assets,
-    approvalStore: () => ({ findFlow: () => flow, listFlows: () => [flow] }),
-  }
+  const context = stageContext(flow)
   const platform = {
     probe: () => probe,
     extractFrame(
@@ -172,7 +195,12 @@ function setup(batch: ReturnType<typeof call>[], change?: (flow: ReturnType<type
     },
   }
   const model = new ReferenceModelService({ forModel: () => client })
-  return { captures, orders, flow, send: () => runVision({ context, model, platform }, actor, body) }
+  return {
+    captures,
+    orders,
+    flow,
+    send: (web = false) => runVision({ context, model, platform }, actor, web ? draft : body),
+  }
 }
 test('CY-005 同审批版本的样片、成片和成果别名读取准确版本，不向模型传平台地址', async () => {
   const s = setup(['preview', 'final', 'out/sample.mp4', 'out/final.mp4'].map((name) => call(name)))
@@ -192,6 +220,7 @@ test('CY-005 整批预检拒绝未知别名、越界或失效阶段，拒绝后�
     call('video', [10]),
     call('final', [10]),
     call('reference', [6]),
+    call('reference', [5.9999]),
   ]) {
     const s = setup([call('video'), bad])
     await assert.rejects(s.send(), { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
@@ -224,5 +253,33 @@ test('CY-005 拒绝过期或其他项目的审批版本，首次取帧前即停�
     change(s.flow)
     await assert.rejects(s.send(), { code: 'CY_REFERENCE_ASSET_VERSION_UNAVAILABLE' })
     assert.deepEqual([s.captures.length, s.orders.length], [0, 0])
+  }
+})
+
+test('CY-005 网页原单重开只复用同一阶段，成果换版不重发也不取帧', async () => {
+  const s = setup([call('final')])
+  assert.equal((await s.send(true)).status, 201)
+  assert.equal(s.captures[8], 'av_final')
+  assert.equal((await s.send(true)).status, 200)
+  s.flow.state.final.outputVersionId = 'av_replaced'
+  await assert.rejects(s.send(true), { code: 'CY_REFERENCE_ASSET_VERSION_UNAVAILABLE' })
+  assert.deepEqual([s.orders.length, s.captures.length], [3, 15])
+})
+
+test('CY-005 样片阶段只发布本版样片别名，禁止提前读取成片', async () => {
+  for (const asset of ['preview', 'out/sample.mp4', 'final', 'out/final.mp4']) {
+    const s = setup([call(asset)])
+    s.flow.stage = 'sample'
+    s.flow.version = 2
+    s.flow.state.approvals.pop()
+    Object.assign(s.flow.state, { final: null })
+    if (asset.includes('final')) {
+      await assert.rejects(s.send(true), { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
+      assert.deepEqual([s.orders.length, s.captures.length], [1, 8])
+    } else {
+      assert.equal((await s.send(true)).status, 201)
+      assert.equal(s.captures[8], 'av_sample')
+    }
+    assert.doesNotMatch(s.orders[0]!, /final/)
   }
 })

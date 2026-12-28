@@ -215,7 +215,8 @@ function Consent({ state }: { state: VisionState }) {
       <label className={styles.visionAck}>
         <input type="checkbox" checked={draft.ack} onChange={(e) => update({ ack: e.target.checked })} />
         <span>
-          同意将本轮文案、必要画面{selected ? '和上轮研究结果' : ''}发送给
+          同意将本轮文案、原片与参考片的必要画面（含唯一匹配且已授权的样片、成片画面）
+          {selected ? '和上轮研究结果' : ''}发送给
           {model ? model.provider + ' / ' + model.modelId : '所选模型'}。不发送完整视频或音轨。
         </span>
       </label>

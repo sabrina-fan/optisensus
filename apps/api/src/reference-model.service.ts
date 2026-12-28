@@ -1,7 +1,8 @@
 import { studyMotion } from './reference-proposals/vision-motion.js'
 import { visionText } from './reference-proposals/vision-text.js'
 import type { VisionInput } from './reference-proposals/vision-input.js'
-import type { VisionActor, VisionFrames } from './reference-proposals/vision-frames.js'
+import type { VisionActor } from './reference-proposals/vision-stage.js'
+import type { VisionFrames } from './reference-proposals/vision-frames.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
 import type { ModelGatewayCaller } from './model-gateway.client.js'
@@ -152,7 +153,19 @@ export class ReferenceModelService {
       throw new ReferenceError('CY_REFERENCE_INVALID_INPUT', '请选择有视觉权限的模型')
     }
     const invocationIds: string[] = []
-    const study = await studyMotion(input, frames, async (messages, round) => {
+    const aliases = [
+      'video',
+      'reference',
+      ...(profile.chatModes?.nativeTools === false ? [] : frames.aliases),
+    ]
+    const tool = visionText.tool
+    const parameters = tool.parameters
+    const properties = {
+      ...parameters.properties,
+      asset: { type: 'string', description: aliases.join('、'), enum: aliases },
+    }
+    const frameTool = { ...tool, parameters: { ...parameters, properties } }
+    const study = await studyMotion(input, frames, aliases, async (messages, round) => {
       const order = input.session
         ? JSON.stringify([actor.userId, input.idempotencyKey])
         : input.idempotencyKey
@@ -165,7 +178,7 @@ export class ReferenceModelService {
           profileKey: input.profileKey,
           parameters: {},
           idempotencyKey: key,
-          input: { messages, tools: [visionText.tool] },
+          input: { messages, tools: [frameTool] },
         },
         trace,
       )

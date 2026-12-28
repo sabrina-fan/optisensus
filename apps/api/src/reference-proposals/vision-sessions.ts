@@ -1,3 +1,4 @@
+import { visionStage, type VisionActor } from './vision-stage.js'
 import { VisionRun, isStudyComplete, withVisionOrder } from './vision-run.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { canonicalJson } from '../mp-003-contract.js'
@@ -8,7 +9,7 @@ import type { ReferencePlatformService } from '../reference-platform.service.js'
 import { accessibleVideoLink } from '../reference-http-records.js'
 import type { ReferenceAnalysisRecord } from './types.js'
 import { ReferenceError } from './errors.js'
-import { visionFrames, type VisionActor } from './vision-frames.js'
+import { visionFrames } from './vision-frames.js'
 import { visionInput, type VisionInput } from './vision-input.js'
 
 type Study = Awaited<ReturnType<ReferenceModelService['vision']>>['body']
@@ -44,20 +45,34 @@ function sessionOf(record: ReferenceAnalysisRecord) {
   return source.vision
 }
 
-async function authorize(context: ReferenceContextService, actor: VisionActor, entry: Session) {
+function stageKey(record: ReferenceAnalysisRecord) {
+  return (record.source as { stageKey?: string }).stageKey
+}
+
+async function authorize(context: ReferenceContextService, actor: VisionActor, row: ReferenceAnalysisRecord) {
+  const entry = sessionOf(row)
+  const expected = stageKey(row)
   const assets = await context.assetStore()
   await accessibleVideoLink(assets, actor, entry.video)
   await accessibleVideoLink(assets, actor, entry.reference)
+  if (expected) {
+    const stage = await visionStage(context, actor, {
+      video: entry.video,
+      reference: entry.reference,
+      session: { configVersion: entry.configVersion },
+    })
+    if (stage?.token !== expected)
+      throw new ReferenceError('CY_REFERENCE_ASSET_VERSION_UNAVAILABLE', '阶段版本已更新')
+  }
 }
 
 export async function history(context: ReferenceContextService, actor: VisionActor) {
   const rows = await (await context.store()).visionHistory(actor, actor.userId)
   const sessions: Session[] = []
   for (const row of rows) {
-    const entry = sessionOf(row)
     try {
-      await authorize(context, actor, entry)
-      sessions.push(entry)
+      await authorize(context, actor, row)
+      sessions.push(sessionOf(row))
     } catch (error) {
       if (!(error instanceof ReferenceError) || !error.code.startsWith('CY_REFERENCE_ASSET_')) throw error
     }
@@ -132,7 +147,8 @@ export async function runVision(services: Services, actor: VisionActor, body: un
   const assets = await context.assetStore()
   if (!isRecord(body) || !Object.hasOwn(body, 'draft')) {
     const input = visionInput(body)
-    return model.vision(actor, input, await visionFrames(assets, actor, platform, input))
+    const stage = await visionStage(context, actor, input)
+    return model.vision(actor, input, await visionFrames(assets, actor, platform, input, { stage }))
   }
   const draft = webInput(body)
   if (!matchesPattern(body.idempotencyKey, MP005_PATTERNS.profileKey)) invalid()
@@ -144,6 +160,20 @@ export async function runVision(services: Services, actor: VisionActor, body: un
     body.idempotencyKey,
   ])
   return withVisionOrder(order, () => study(services, actor, body, draft))
+}
+
+async function prepareBound(
+  services: Services,
+  actor: VisionActor,
+  body: Record<string, unknown>,
+  draft: ReturnType<typeof webInput>,
+  existing: ReferenceAnalysisRecord | null,
+) {
+  const input = await prepare(services, actor, body, draft)
+  const stage = await visionStage(services.context, actor, input)
+  if (existing && stageKey(existing) !== stage?.token) conflict()
+  if (draft.parentId && input.session?.parentStage !== stage?.token) conflict()
+  return { input, stage }
 }
 
 async function study(
@@ -161,18 +191,18 @@ async function study(
     conflict()
   if (existing && isStudyComplete(existing)) {
     const session = sessionOf(existing)
-    await authorize(context, actor, session)
+    await authorize(context, actor, existing)
     return { status: 200, body: { status: 'ok', session, replayed: true } }
   }
-  const input = await prepare(services, actor, body, draft)
+  const { input, stage } = await prepareBound(services, actor, body, draft, existing)
   const run = new VisionRun(store)
-  const frames = await visionFrames(await context.assetStore(), actor, platform, input, run)
+  const frames = await visionFrames(await context.assetStore(), actor, platform, input, { stage, run })
   const entry: ReferenceAnalysisRecord = {
     scope: actor,
     id: existing?.id ?? 'cyref-vis-' + randomUUID(),
     requestKey,
     bindingKey,
-    source: frames.source,
+    source: { ...frames.source, ...(stage && { stageKey: stage.token }) },
     probe: frames.probe,
     interval: input.reference,
     frames: [],
@@ -192,7 +222,7 @@ async function study(
       reference: input.reference,
       profileKey: input.profileKey,
     }
-    const source = { ...frames.source, vision: session }
+    const source = { ...entry.source, vision: session }
     await run.publish({ ...entry, source, createdAt: session.createdAt, frames: frames.initial })
     return { status: 201, body: { status: 'ok', session, replayed: false } }
   } catch (error) {
@@ -211,7 +241,7 @@ export async function sessionFrames(
     (entry) => entry.id === id,
   )
   if (!row) throw new ReferenceError('CY_REFERENCE_ANALYSIS_NOT_FOUND', '研究记录不存在或无权访问')
-  await authorize(context, actor, sessionOf(row))
+  await authorize(context, actor, row)
   const granted = await platform.framePlaybacks(actor, row.frames)
   const frames = row.frames.map((f) => ({ time: f.actualSeconds, url: granted.get(f.index)?.url }))
   return { status: 200, body: { status: 'ok', frames } }
@@ -242,5 +272,7 @@ async function resume(services: Services, actor: VisionActor, input: VisionInput
     conflict()
   input.command = 'rechoose'
   input.project.seen = [parent.id]
+  const previousStage = stageKey(previous)
+  if (previousStage) input.session.parentStage = previousStage
   input.session.previous = JSON.stringify(parent.analysis)
 }

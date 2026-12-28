@@ -66,7 +66,7 @@ function parseReport(output: Record<string, unknown>, times: number[]) {
   return report(parsed, times)
 }
 
-function frameCall(call: unknown, input: VisionInput) {
+function frameCall(call: unknown, input: VisionInput, aliases: readonly string[]) {
   if (
     !isRecord(call) ||
     call.name !== visionText.tool.name ||
@@ -75,7 +75,7 @@ function frameCall(call: unknown, input: VisionInput) {
   )
     invalid()
   const { asset, seconds } = call.arguments
-  if (asset !== 'reference' && asset !== 'video') invalid()
+  if (typeof asset !== 'string' || !aliases.includes(asset)) invalid()
   if (!Array.isArray(seconds) || seconds.length < 1 || seconds.length > 3) invalid()
   const times = seconds.map((s: unknown) => {
     if (typeof s !== 'number' || !Number.isFinite(s) || s < 0 || s > 10800) invalid()
@@ -83,7 +83,7 @@ function frameCall(call: unknown, input: VisionInput) {
       invalid()
     return s
   })
-  return { asset: asset as 'video' | 'reference', times }
+  return { asset, times }
 }
 
 type Message = { role: string; content: unknown }
@@ -104,6 +104,7 @@ function followup(prompt: string, batches: Batch[]): Message[] {
 export async function studyMotion(
   input: VisionInput,
   frames: VisionFrames,
+  aliases: readonly string[],
   submit: (messages: Message[], round: number) => Promise<unknown>,
 ) {
   const initial = [
@@ -123,12 +124,13 @@ export async function studyMotion(
     attachPrevious(messages, input)
     const output = await submit(messages, round)
     const { calls, record } = readTurn(output)
+    await frames.recheck()
     if (!calls.length) return { analysis: parseReport(record, times), referenceTimes: times }
-    const plans = calls.map((call: unknown) => frameCall(call, input))
+    const plans = calls.map((call: unknown) => frameCall(call, input, aliases))
     const count = plans.reduce((n, plan) => n + plan.times.length, 0)
     total += count
     if (count > 8 || total > 48) invalid()
-    await frames.recheck()
+    await frames.preflight(plans)
     for (const plan of plans) {
       const captured = await frames.extract(plan.asset, plan.times)
       const images = captured.map((f) => f.image)

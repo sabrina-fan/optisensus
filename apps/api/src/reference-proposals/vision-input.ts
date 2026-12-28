@@ -98,7 +98,7 @@ export function visionInput(raw: unknown) {
   }
 }
 export type VisionInput = ReturnType<typeof visionInput> & {
-  session?: { configVersion: number; previous?: string }
+  session?: { configVersion: number; previous?: string; parentStage?: string }
 }
 
 function stateText(value: unknown): string {
@@ -140,7 +140,8 @@ export function visionPrompt(input: VisionInput, video: number[], reference: num
     ...project,
     command,
     state: stateText(state),
-    style: '未指定',
+    start: input.reference.startSeconds,
+    end: input.reference.endSeconds,
     images: '原片：' + labels(video) + '；参考片：' + labels(reference),
     times: '[' + reference.map(secondsLiteral).join(', ') + ']',
   }

@@ -25,6 +25,8 @@ const MAX_LONG_EDGE = 1280
 const FRAME_WAIT_MS = 20_000
 const POLL_MS = 20
 
+type FrameSource = Pick<VersionLinkRecord, 'platformVersionId' | 'sha256' | 'byteSize'>
+
 type SourceGrant = {
   role: 'source'
   url: string
@@ -143,7 +145,7 @@ export class ReferencePlatformService {
     throw new ReferenceError('CY_REFERENCE_PROBE_FAILED', '中台读取授权无效')
   }
 
-  async probe(scope: ReferenceScope & { userId: string }, link: VersionLinkRecord): Promise<ProbeResultV3> {
+  async probe(scope: ReferenceScope & { userId: string }, link: FrameSource): Promise<ProbeResultV3> {
     const runtime = this.runtime(scope)
     const result = await probeMediaSource({
       platform: runtime.platform,
@@ -165,7 +167,7 @@ export class ReferencePlatformService {
 
   private sourceGrant(
     grant: PlatformReadGrant,
-    link: VersionLinkRecord,
+    link: FrameSource,
     code: 'CY_REFERENCE_PROBE_FAILED' | 'CY_REFERENCE_FRAME_FAILED',
   ): SourceGrant {
     const valid =
@@ -212,7 +214,7 @@ export class ReferencePlatformService {
 
   private frameRequest(
     runtime: FrameMediaRuntime,
-    link: VersionLinkRecord,
+    link: FrameSource,
     readGrant: SourceGrant,
     writeGrant: { writeId: string; url: string; expiresAt: string; maxBytes: number },
     { selection, vision }: { selection: FrameRequestV2['selection']; vision: boolean },
@@ -262,7 +264,7 @@ export class ReferencePlatformService {
 
   async extractFrame(
     scope: ReferenceScope & { userId: string },
-    link: VersionLinkRecord,
+    link: FrameSource,
     probe: ProbeResultV3,
     plan: ReferenceFramePlan,
     vision = false,
