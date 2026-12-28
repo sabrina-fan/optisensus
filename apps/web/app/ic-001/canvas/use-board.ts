@@ -1,3 +1,4 @@
+import { copyMetadata } from './board-copy.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CanvasDocument, CanvasNode, CanvasPersonalImport } from '../../../lib/canvas-archive-types.ts'
 import type { PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
@@ -98,8 +99,7 @@ function useHistory(initial: Snapshot, locked: boolean) {
   }
 }
 function copyNode(node: CanvasNode): CanvasNode {
-  const metadata = { ...node.metadata }
-  delete metadata.importRequestId
+  const metadata = copyMetadata(node, new Map())
   return {
     ...node,
     id: crypto.randomUUID(),
