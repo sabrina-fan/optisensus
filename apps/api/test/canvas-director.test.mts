@@ -377,3 +377,28 @@ test('IC-DIR/07 旧工程不补写对象状态，组、锁和机位标记按类�
     expectError(() => parseCanvasDirectorProject({ ...project, objects }), 'INVALID_CANVAS_DOCUMENT')
   }
 })
+
+test('IC-DIR-MOTION 只接收有效轨道和关键帧，不改静态工程', () => {
+  const project = directorProject()
+  const key = { target: 'object:char_1', field: 'position', frame: 30, value: [1, 0, -1], easing: 'linear' }
+  const parse = (keys: unknown[]) =>
+    parseCanvasDirectorProject({ ...project, timeline: { frames: 60, keys } })
+  assert.deepEqual(parse([key]).timeline, { frames: 60, keys: [key] })
+  assert.equal(parseCanvasDirectorProject(project).timeline, undefined)
+  for (const patch of [
+    { frame: -1 },
+    { frame: 61 },
+    { frame: 0.5 },
+    { target: 'object:missing' },
+    { extra: true },
+    { field: 'scale', value: [1, 0, 1] },
+    { target: 'camera:cam_1', field: 'scale' },
+    { field: 'fov', value: 60 },
+    { field: 'fov', target: 'camera:cam_2', value: 121 },
+    { easing: 'other' },
+    { value: [1, Infinity, 3] },
+  ]) {
+    assert.throws(() => parse([{ ...key, ...patch }]), CanvasError)
+  }
+  assert.throws(() => parse([key, key]), CanvasError)
+})

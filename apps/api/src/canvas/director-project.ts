@@ -1,3 +1,4 @@
+import { parseTimeline } from './director-timeline.ts'
 import type { CanvasMediaSummary, CanvasNode } from './types.ts'
 import {
   assertKeys,
@@ -98,6 +99,7 @@ export type CanvasDirectorProject = {
   assets: CanvasDirectorAsset[]
   objects: CanvasDirectorObject[]
   cameras: CanvasDirectorCamera[]
+  timeline?: ReturnType<typeof parseTimeline>
   selectedCameraIds?: string[]
   activeCameraId: string
 }
@@ -343,7 +345,7 @@ export function parseCanvasDirectorProject(value: unknown): CanvasDirectorProjec
   assertKeys(
     record,
     ['schema', 'version', 'revision', 'scene', 'assets', 'objects', 'cameras', 'activeCameraId'],
-    ['selectedCameraIds'],
+    ['selectedCameraIds', 'timeline'],
     '导演台工程',
     failDocument,
   )
@@ -374,6 +376,7 @@ export function parseCanvasDirectorProject(value: unknown): CanvasDirectorProjec
       failDocument('已选机位无效')
     project.selectedCameraIds = ids
   }
+  if (record.timeline !== undefined) project.timeline = parseTimeline(record.timeline, objects, cameras)
   validateReferences(project)
   return project
 }
