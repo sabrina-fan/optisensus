@@ -164,3 +164,7 @@ QA-PARITY
 ?OPT-SEND
 ?OPT-VIEW
 ?OPT-WATCH
+# API 人民币计费范围决定见 cny-decision.md
+MP-CNY
+MP-COST
+JM-CNY
