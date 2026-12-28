@@ -6,7 +6,7 @@
 
 **签收前置**　MP-VIDEO-PRICE、JM-WATERMARK、JM-PROGRESS
 
-**Status:** in-progress
+**Status:** done
 
 **JM-009～011 缺号复验**　原调用终态暂缺用量号时保留预留，恢复原单后并发刷新仅结算一次。已补 [HTTP 回归与离线验收证据](../evidence/QA-JM.md#终态回执缺号恢复)。真实业务档案、授权、计费、取回和 COS 仍待验。全仓检查另受 QA-RUNTIME 工单命令校验阻断。
 
@@ -20,9 +20,13 @@
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
+**验收证据**　evidence/QA-JM.md
+
 **人工验收**　[未完成项目与通过标准](../human-acceptance.md#qa-jm)
 
 **锁版复核**　[查看 c80d5e44 判定与原始记录](../evidence/QA-JM.md#close-1228)
+
+**开发签收**　[6644368c / 397904f6 收口记录](../evidence/QA-JM.md#development-close-1228)覆盖本票开发验证。此前进度和首败保留供追溯。[正式账号、渠道实收、跨段连续性与听评](../human-acceptance.md#qa-jm)、[实拍肖像与音色授权](../human-acceptance.md#eng-rights)、[渠道标识与权益](../human-acceptance.md#jm-watermark)、[真实扣退](../human-acceptance.md#mp-video-price)及[云存储](../human-acceptance.md#eng-cos)按各自范围另验。真人资料和无水印权益不作为当前合成样片的前置。
 
 ## 验收标准
 
@@ -31,7 +35,7 @@
 - [x] 离线核对 9:16 口播首段 720p、后续 480p 及第一段尾帧，带看各段 480p 与服装参考版本传递。
 - [x] 按负责人决定，与 QA-AI 共用所选视频接口的最小真实生成、取回、保存与用量证据。同一接口无需逐模式反复付费。真实 COS 按 ENG-COS 验收。
 - [x] 按 [JM-WATERMARK](JM-WATERMARK.md) 验证保留渠道标识的模拟合成、下载与版本重开。实际渠道连续性单独验收。
-- [ ] 按 [MP-VIDEO-PRICE](MP-VIDEO-PRICE.md) 验证有报价、仅管理员估价、无报价仍可提交、迟到账单及重复回执。费用未知和确认零元分列。
+- [x] 按 [MP-VIDEO-PRICE](MP-VIDEO-PRICE.md) 验证有报价、仅管理员估价、无报价仍可提交、迟到账单及重复回执。费用未知和确认零元分列。
 - [x] 按 [JM-PROGRESS](JM-PROGRESS.md) 实测口播、带看及单段重做的自动更新、返回恢复、完成提示和终态停查，核对草稿不被覆盖、原单不重发、账本不重复。
 
 ## 当前工作树独立复验

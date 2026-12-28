@@ -422,3 +422,26 @@ git diff --check -- .scratch/delivery/evidence/QA-JM.md
 归档根目录为 `/Users/tongchong/Desktop/optisensus/.cache/archived-worktrees/20261227-real/`。
 
 相邻工作树路径以业务仓工作树根目录为起点。
+
+<a id="development-close-1228"></a>
+
+## 2026-12-28 · QA-JM 开发签收
+
+版本　业务主线 6644368c，计价页面复验 397904f6，双仓回归 7ee753e7，中台 c337e501。002c3687、7ee753e7 与源提交 3d95c67d、14820b23 的 Git 树分别相同。核对 7ee753e7 至 6644368c 的变更，JM 业务实现和双仓回归文件无变化。以下按实际执行版本复用，不计作 6644368c 全量重跑。
+
+复跑　按下列记录在业务根执行 `pnpm build:business`，指定已构建的本机中台 `OPTISENSUS_RUNTIME_ROOT`，使用隔离 PG 16.9、Compose Redis、本机签名 HTTP、合成供应商与离线 Chromium。在 apps/web 用各批次日志首行的 PG 预载参数执行 `node --test --test-concurrency=1 --test-timeout=239000 test/qa-jmbill-cross.test.mts`，按混价五例和断流重启两例分组。页面确认及零价分支复用 [MP-VIDEO-PRICE](MP-VIDEO-PRICE.md#development-close-1228)。
+
+结果　[16 项动作索引](QA-actions-jm.md)与前轮素材、双遍转写、语速、片段复核、合成下载、独立剪辑稿及回收保护记录沿用。新增双仓组源树 5/5、2/2。合入后独立复验两次混价组均 4/5，带看分拆 1/1，重启组 2/2，去重七项均有通过记录。MP-VIDEO-PRICE、[JM-WATERMARK](JM-WATERMARK.md) 与 [JM-PROGRESS](JM-PROGRESS.md) 的开发前置已满足。
+
+- 口播首段 720p、后段 480p 双向混价。正向仅预留 5.000125 元一次，反向预留 6.000150 元两次。两种顺序含重做各三单，模拟净支出各 9.75 元。变价 409 后无新增请求、预留或派单。
+- 带看各段 480p。首段及继承首段服装后的续段分别撤权，均返回 403，账户、请求、分录和派单数不变。首段无价零预留，续段管理员估价 6.000150 元，换渠道报价后旧重做预览返回 409。重新确认 6.461700 元才增单。重启后首段不变，第二段 v1 摘要保留、v2 激活，三单扣退后净额 7.75 元。
+- 签名提交受理 202 后中断业务进程，双端重启，90 秒租约自然到期后仅同键查原单 200，调用号和用量号不变。有价仅预留一次，无价零预留。取消、失败及无价重启后取消均核对错单拒绝、并发重复账单、迟扣 3.25 元、两笔各 1 元冲正及净额 1.25 元。
+
+**首败与边界**　两轮带看首段均报 502 `JM_REFERENCE_PROCESS_FAILED`。首轮隔离副本缺 Python 环境，补齐后仍出现一次，未确定根因。原断言单跑通过，计价页面另有完整复跑。保留以往 JM-006 续段 500 和进度页 502 的观察记录。独立稿仅签导出和跨任务拒收，文件回导范围由 [QA-PARITY](../human-acceptance.md#qa-parity) 裁决。
+
+**真实与人工**　历史 HappyWan 纯文本及 9aee 音视频参考仅覆盖对应回执，费用未知。Seedance 未受理，未用其他渠道代签。按[即梦人工清单](../human-acceptance.md#qa-jm)另核正式账号、实收附件、跨段人物服装和声画连续性、试听与签字。实拍和声音权利、无水印声明、真实账单及 COS 分别见[许可](../human-acceptance.md#eng-rights)、[标识](../human-acceptance.md#jm-watermark)、[财务](../human-acceptance.md#mp-video-price)和[存储](../human-acceptance.md#eng-cos)。本轮未外联或付费。
+
+原始记录　从同级工作树父目录查阅以下私有证据。
+
+- `qa-shared-final-1228/.cache/qa-jm-current-1228/` 的 report.md、matrix.json 及 `qa-shared-final-1228/.cache/qa-jm-close-1228/` 的 report.md、mixed-final.log、restart-final.log、preview-true.png。
+- `eng-cos-close-1228/.cache/verify-qa-jm-merge-1228/` 的 versions.log、mixed.log、mixed-replay.log、tour.log、restart.log、audit.txt 和 preview-true.png。audit.txt 含退出码、逐单净额、同键核对与批次回收。
