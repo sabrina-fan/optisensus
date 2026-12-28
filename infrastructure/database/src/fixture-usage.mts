@@ -129,6 +129,7 @@ function ledgerRow(seed: UsageSeed, spec: LedgerSpec): Row {
     taskId: `task-${seed.label}-${TASK_ID_SUFFIX}`,
     reservationId: `budget-reservation-${seed.label}-ic-${suffix}`,
     kind: spec.kind,
+    jmVideoOrder: null,
     reservedDelta: spec.reservedDelta,
     settledDelta: spec.settledDelta,
     reversedDelta: spec.reversedDelta,

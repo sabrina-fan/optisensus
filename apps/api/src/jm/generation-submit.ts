@@ -24,6 +24,7 @@ import type { GenerationSubmitResult, JmGenerationAttemptView, JmGenerationView 
 import { checkGenerationReady, mediaReady } from './model.ops.ts'
 import { callerOf, requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import type { JmSegmentVersionRecord } from './segment-types.ts'
+import { verifyVideoQuote } from './video-quote.ts'
 import { pricedInvocation } from './generation-invocation.ts'
 import type { JmTaskRecord } from './types.ts'
 
@@ -244,15 +245,14 @@ async function reserveAttemptBudget(
     await assertSendModel(deps, context, task, record)
     return pricedInvocation(task, record)
   } catch (cause) {
-    const error =
-      expectedQuoteSignature && cause instanceof JmError && cause.code === 'JM_BUDGET_REQUEST_CONFLICT'
-        ? new JmError('JM_REMAKE_PREVIEW_STALE', '重做报价已变化，请重新预览')
-        : cause
+    const error = reserveError(cause, expectedQuoteSignature)
     const info = errorInfo(error)
     const fresh = await deps.store.taskById(taskId, context.scope)
     const request = fresh?.budgetRequests.find((entry) => entry.idempotencyKey === record.budgetRequestKey)
     const budgetIntent =
-      request?.status === 'reserved' ? releaseBudgetIntent('released', info.code.slice(0, 256)) : null
+      request?.status === 'reserved' || request?.unheldAccountId
+        ? releaseBudgetIntent('released', info.code.slice(0, 256))
+        : null
     await markRecordFailed({
       deps,
       context,
@@ -369,7 +369,12 @@ export async function submitGeneration(
 ): Promise<GenerationSubmitResult> {
   const { mode, input, previewSignature } = request
   const initialTask = await requireTask(deps.store, taskId, context.scope)
-  const digest = requestDigest(taskId, input.segmentIndex, mode, previewSignature ?? null)
+  const digest = requestDigest(
+    taskId,
+    input.segmentIndex,
+    mode,
+    previewSignature ?? (input.expectedPriceVersion ? 'price:' + input.expectedPriceVersion : null),
+  )
   const initialState = stateOf(initialTask)
   const replay = findReplay(initialTask, initialState, input, digest, mode)
   if (replay) {
@@ -383,11 +388,18 @@ export async function submitGeneration(
       : await assertRemakePreview(deps, context, initialTask, input.segmentIndex, previewSignature)
   const prepared = await prepareSubmit(deps, context, initialTask, mode, input)
   if (preview) assertPreparedRemake(preview, prepared)
+  const signature = preview?.quoteSignature ?? (await verifyVideoQuote(deps, context, initialTask, input))
   await prepareTourPortrait(deps, context, initialTask, prepared.plan.references)
   const created = await createAttempt(deps, context, { taskId, mode, input, digest, prepared })
   if (created.kind === 'replayed') return created.replay
   const record = created.record
-  const invocationInput = await reserveAttemptBudget(deps, context, taskId, record, preview?.quoteSignature)
+  const invocationInput = await reserveAttemptBudget(deps, context, taskId, record, signature)
   const response = await runSubmittedInvocation(deps, context, taskId, record, invocationInput)
   return { replayed: false, generation: response.generation, attempt: response.attempt }
+}
+
+function reserveError(cause: unknown, expectedQuoteSignature?: string) {
+  return expectedQuoteSignature && cause instanceof JmError && cause.code === 'JM_BUDGET_REQUEST_CONFLICT'
+    ? new JmError('JM_REMAKE_PREVIEW_STALE', '重做报价已变化，请重新预览')
+    : cause
 }

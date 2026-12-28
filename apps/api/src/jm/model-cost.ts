@@ -6,7 +6,7 @@ import { isRecord } from '../mp-005-contract-base.ts'
 
 export type QuotedRequest = Pick<
   JmBudgetRequestRecord,
-  'feeCurrency' | 'expectedPriceVersion' | 'estimatedAmount' | 'idempotencyKey'
+  'priceSource' | 'feeCurrency' | 'expectedPriceVersion' | 'estimatedAmount' | 'idempotencyKey'
 >
 export type CostReader = {
   getUsageCost?: (caller: PlatformCaller, usageId: string, trace: string) => Promise<unknown>
@@ -25,7 +25,8 @@ function snapshot(data: Record<string, unknown>): CostSnapshot {
   const calculated = amount(data.calculatedCny)
   const charged = amount(data.chargedCny)
   if ((state === 'confirmed') !== (charged !== null)) throw new RangeError('实扣与费用状态不一致')
-  return { state, priceVersion, calculated, charged }
+  const refunded = refundAmount(data, charged)
+  return { state, priceVersion, calculated, charged, ...(refunded && { refunded }) }
 }
 
 export async function costAction(
@@ -47,7 +48,10 @@ export async function costAction(
     if (!sameUsage(data, usageId, invocationId))
       return { kind: 'review' as const, reason: 'usage_reference_mismatch' }
     const cost = snapshot(data)
-    if (!verifiedPrice(request, cost, amount(data.estimatedCny)))
+    if (
+      (request?.priceSource && request.priceSource !== data.priceSource) ||
+      !verifiedPrice(request, cost, amount(data.estimatedCny))
+    )
       return { ...review, reason: 'platform_usage_cost_price_mismatch' }
     if (cost.state !== 'confirmed') return { ...review, cost, reason: 'platform_usage_cost_' + cost.state }
     return { kind: 'settle' as const, ...refs, cost, measuredFeeMicros: cost.charged }
@@ -58,7 +62,8 @@ export async function costAction(
 
 function verifiedPrice(req: QuotedRequest | undefined, cost: CostSnapshot, estimate: number | null) {
   if (!req || !matchesQuote(req, cost)) return false
-  return estimate === null || estimate === req.estimatedAmount
+  if (req.priceSource === 'unknown') return estimate === null
+  return estimate === req.estimatedAmount || (!req.priceSource && estimate === null)
 }
 function matchesQuote(req: QuotedRequest, cost: CostSnapshot) {
   return (
@@ -105,4 +110,10 @@ export function sameSettledInput(
     req.measuredQuantity === input.measuredFeeMicros &&
     isDeepStrictEqual(req.cost, input.cost)
   )
+}
+
+function refundAmount(data: Record<string, unknown>, charged: number | null) {
+  const refunded = data.refundedCny === undefined ? 0 : amount(data.refundedCny)
+  if (refunded === null || refunded > (charged ?? 0)) throw new RangeError('退款金额无效')
+  return refunded
 }

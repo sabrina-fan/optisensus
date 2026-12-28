@@ -86,7 +86,7 @@ export function computeTotals(
   rows: readonly JmBudgetRowView[],
   reconciliation: JmBudgetReconciliation,
   taskBudget: number,
-  account: BudgetAccountSnapshot | null,
+  account: Pick<BudgetAccountSnapshot, 'availableAmount'> | null,
   taskUsed: number,
 ) {
   const unknown = rows.some((row) => row.remaining_estimate_amount === null)

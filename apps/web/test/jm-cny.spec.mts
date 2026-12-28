@@ -1,3 +1,4 @@
+import { unpricedVideo } from './support/jm-video-price.mts'
 import { asRecord } from '../lib/identity-client.ts'
 import { captureDrawer } from './support/jm-009-budget-checks.mts'
 import {
@@ -20,7 +21,7 @@ import {
 import { openNarrationPage } from './support/jm-004-transcription-web-flow.mts'
 import { clickAndAwait } from './support/sh-004-models-web-flow.mts'
 
-const bill = { confirmed: false, submitted: [] as string[], priceVersion: 'jm-web-v1' }
+const bill = { unknown: false, confirmed: false, submitted: [] as string[], priceVersion: 'jm-web-v1' }
 let services: NarrationWebServices
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
@@ -399,3 +400,7 @@ async function expectPending(page: Page) {
   await expect(page.getByTestId('narration-generation-replace-1')).toBeDisabled()
   await expect(page.getByTestId('narration-generation-refresh-1')).toBeEnabled()
 }
+
+test('MP-VIDEO-PRICE 原单无价明确提醒，重开查实扣与重做不代发', async ({ page }, info) => {
+  await unpricedVideo(page, info, { bill, services, open, expectPending })
+})

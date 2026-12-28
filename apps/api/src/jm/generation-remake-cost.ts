@@ -1,13 +1,13 @@
 import { displayFee } from './money.js'
 import { snakeMoney } from './money-views.js'
 import { PAUSE_MESSAGES, taskBudgetUsed } from './budget-estimate.js'
-import { loadBudgetDetail } from './budget-ops-helpers.js'
+import { videoBudget } from './video-quote.ts'
 import { pushBlocker } from './generation-remake-blockers.js'
 import type { RemakeBlockerView, RemakeCostView } from './generation-remake-types.js'
 import type { JmOperationDeps, JmProjectContext } from './ops-shared.js'
 import type { JmTaskRecord } from './types.js'
 
-type BudgetDetail = Awaited<ReturnType<typeof loadBudgetDetail>>
+type BudgetDetail = Awaited<ReturnType<typeof videoBudget>>
 type BudgetRow = BudgetDetail['rows'][number]
 
 function budgetFigures(
@@ -94,14 +94,10 @@ export async function resolveRemakeCost(
   task: JmTaskRecord,
   input: { segmentIndex: number; modelId: string | null; blockers: RemakeBlockerView[] },
 ): Promise<{ cost: RemakeCostView; quoteSignature: string | null }> {
-  const budget = await loadBudgetDetail(deps, context, task, input.modelId)
+  const budget = await videoBudget(deps, context, task, input.segmentIndex)
   const row = budget.rows.find((entry) => entry.index === input.segmentIndex) ?? null
   const cost = costOf(task, row, budget)
-  pushBudgetBlockers(input.blockers, cost, budget.account !== null, task)
-  const reason = row?.pause_reason
-  if (reason === 'SEGMENT_ACTIVE' || reason === 'REVIEW_REQUIRED') {
-    pushBlocker(input.blockers, 'JM_SEGMENT_BUDGET_ACTIVE', PAUSE_MESSAGES[reason])
-  }
+  checkCost(row, cost, budget, task, input)
   if (task.feeCurrency === 'CNY')
     Object.assign(
       cost,
@@ -118,5 +114,32 @@ export async function resolveRemakeCost(
         'accountShortfall',
       ]),
     )
-  return { cost, quoteSignature: row?.quote_signature ?? null }
+  return { cost, quoteSignature: row?.video_signature ?? row?.quote_signature ?? null }
+}
+
+function checkCost(
+  row: BudgetRow | null,
+  cost: RemakeCostView,
+  budget: BudgetDetail,
+  task: JmTaskRecord,
+  input: { blockers: RemakeBlockerView[] },
+) {
+  if (row?.price_source === 'unknown' && row.video_signature) checkUnpriced(row, cost, input.blockers)
+  else pushBudgetBlockers(input.blockers, cost, budget.account !== null, task)
+  const reason = row?.pause_reason
+  if (reason === 'SEGMENT_ACTIVE' || reason === 'REVIEW_REQUIRED') {
+    pushBlocker(input.blockers, 'JM_SEGMENT_BUDGET_ACTIVE', PAUSE_MESSAGES[reason])
+  }
+}
+function checkUnpriced(row: BudgetRow, cost: RemakeCostView, blockers: RemakeBlockerView[]) {
+  Object.assign(cost, { price_source: 'unknown' })
+  const reason = row.pause_reason
+  if (!reason) return
+  const code =
+    reason === 'BUDGET_ACCOUNT_MISSING'
+      ? 'JM_BUDGET_ACCOUNT_MISSING'
+      : reason === 'TASK_BUDGET_EXCEEDED'
+        ? 'JM_TASK_BUDGET_EXCEEDED'
+        : 'JM_BUDGET_EXCEEDED'
+  pushBlocker(blockers, code, PAUSE_MESSAGES[reason])
 }

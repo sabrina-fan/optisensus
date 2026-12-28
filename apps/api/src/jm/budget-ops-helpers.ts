@@ -212,7 +212,7 @@ export type BuildRequestInput = {
   profile: { resolution: '480p' | '720p' | '1080p'; aspectRatio: '9:16'; mode: 'standard' | 'draft' }
   rule: { id: string; version: number; ratePerSecond: number }
   signature: string
-  reservation: { id: string }
+  reservation: { id: string } | null
   nowIso: string
 }
 
@@ -221,7 +221,7 @@ export function buildRequestMetadata(input: BuildRequestInput): JmBudgetRequestM
     idempotencyKey: input.body.idempotencyKey,
     requestDigest: input.digest,
     ledgerTaskKey: input.ledgerTaskKey,
-    reservationId: input.reservation.id,
+    reservationId: input.reservation?.id ?? null,
     segmentIndex: input.body.segmentIndex,
     durationSec: input.durationSec,
     resolution: input.profile.resolution,

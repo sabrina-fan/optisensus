@@ -25,8 +25,8 @@ export type NarrationGenerationState = {
   remakePreview: JmRemakePreview | null
   setStopReason: (value: string) => void
   reload: () => void
-  submit: (segmentIndex: number) => void
-  replace: (segmentIndex: number) => void
+  submit: (segmentIndex: number, priceVersion?: string) => void
+  replace: (segmentIndex: number, priceVersion?: string) => void
   refresh: (attemptId?: string) => void
   stop: () => void
   previewRemake: (segmentIndex: number) => void
@@ -125,8 +125,10 @@ function useGenerationActions(
     stopReason,
     remakePreview,
     setStopReason,
-    submit: (segmentIndex: number) => runSubmit(deps, 'generate', segmentIndex),
-    replace: (segmentIndex: number) => runSubmit(deps, 'replace', segmentIndex),
+    submit: (segmentIndex: number, priceVersion?: string) =>
+      runSubmit(deps, 'generate', segmentIndex, priceVersion),
+    replace: (segmentIndex: number, priceVersion?: string) =>
+      runSubmit(deps, 'replace', segmentIndex, priceVersion),
     refresh: progress.refresh,
     stop: () => runStop(deps),
     previewRemake: (segmentIndex: number) => runPreviewRemake(deps, segmentIndex),

@@ -6,6 +6,7 @@ import styles from './narration.module.css'
 import type { NarrationGenerationState } from './use-narration-generation.ts'
 
 export type SegmentActionState = {
+  priceVersion?: string
   latest: JmGenerationAttempt | null
   lastSucceeded: JmGenerationAttempt | null
   hasVersion: boolean
@@ -44,11 +45,13 @@ function PrimaryAction({
   generation,
   segmentIndex,
   blocked,
+  priceVersion,
   hasVersion,
 }: {
   generation: NarrationGenerationState
   segmentIndex: number
   blocked: boolean
+  priceVersion?: string | undefined
   hasVersion: boolean
 }) {
   if (hasVersion) {
@@ -58,7 +61,7 @@ function PrimaryAction({
         type="button"
         data-testid={`narration-generation-replace-${segmentIndex}`}
         disabled={blocked}
-        onClick={() => generation.replace(segmentIndex)}
+        onClick={() => generation.replace(segmentIndex, priceVersion)}
       >
         确认费用并单段替换
       </button>
@@ -70,7 +73,7 @@ function PrimaryAction({
       type="button"
       data-testid={`narration-generation-submit-${segmentIndex}`}
       disabled={blocked}
-      onClick={() => generation.submit(segmentIndex)}
+      onClick={() => generation.submit(segmentIndex, priceVersion)}
     >
       确认费用并提交生成
     </button>
@@ -135,6 +138,7 @@ export function SegmentActions(props: ActionProps & { canWrite: boolean; state: 
   return (
     <div className={styles.actions}>
       <PrimaryAction
+        priceVersion={state.priceVersion}
         generation={generation}
         segmentIndex={segmentIndex}
         blocked={state.blocked}

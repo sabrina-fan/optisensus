@@ -1,3 +1,5 @@
+import { legacyMicros } from '../budget-cny.ts'
+import { videoBudget, quoteDigest } from './video-quote.ts'
 import { quoteVersion } from './generation-invocation.ts'
 import { assertBudgetUnit, quoteAmount, displayFee } from './money.ts'
 import { assertReserveVideo } from './model-video.ts'
@@ -37,7 +39,7 @@ export async function readTaskBudget(
   const task = await requireTask(deps.store, taskId, context.scope)
   const [media, budget] = await Promise.all([
     deps.store.taskMediaFor(task.id, context.scope),
-    loadBudgetDetail(deps, context, task),
+    videoBudget(deps, context, task),
   ])
   return { task, media, budget }
 }
@@ -109,13 +111,13 @@ async function prepareFreshReserve(
   const profile = segmentGenerationProfile(task.kind, input.segmentIndex, task.modelParameters)
   assertReserveVideo(model, task, input.segmentIndex, profile.resolution, input.idempotencyKey)
   const rules = pricingRulesFromRecords(await tx.findActivePricingRules(), task.feeCurrency)
-  const rule = resolvePricingRuleForProfile(rules, model.modelId, profile.resolution)
-  if (!rule) throw new JmError('JM_PRICING_RULE_MISSING', '尚未配置平台 API 价目规则，已暂停下一次付费提交')
-  const signature = quoteSignature(task, segment, profile, rule)
-  if (input.expectedQuoteSignature && input.expectedQuoteSignature !== signature) {
-    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '分段时长或参数已变化，报价已失效，请重新核价后预留')
-  }
-  const estimatedAmount = quoteAmount(rule.ratePerSecond, durationSec)
+  const local = resolvePricingRuleForProfile(rules, model.modelId, profile.resolution)
+  const quote = await quoteVersion(deps, context, task, input.idempotencyKey)
+  const base = quoteSignature(task, segment, profile, local)
+  const signature = quote ? quoteDigest(base, quote) : base
+  const { pricing, estimatedAmount, rule } = resolveCharge(local, quote, durationSec, input, signature)
+  if (quote && taskBudgetUsed(task) >= task.budget)
+    throw new JmError('JM_TASK_BUDGET_EXCEEDED', '任务额度已耗尽')
   const shortfall = reservationShortfall(task.budget, taskBudgetUsed(task), estimatedAmount)
   if (shortfall > 0) {
     throw new JmError(
@@ -123,7 +125,7 @@ async function prepareFreshReserve(
       `任务预算不足（差额 ${displayFee(task, shortfall)}），已暂停下一次付费提交`,
     )
   }
-  return { model, modelId: model.modelId, durationSec, profile, rule, signature, estimatedAmount }
+  return { model, modelId: model.modelId, durationSec, profile, rule, signature, estimatedAmount, pricing }
 }
 
 type ReserveLedgerInput = {
@@ -183,26 +185,24 @@ export async function reserveSegmentBudget(
     const task = await deps.store.taskById(taskId, context.scope)
     if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
     const existing = task.budgetRequests.find((req) => req.idempotencyKey === input.idempotencyKey)
-    if (existing) {
-      if (existing.requestDigest !== digest) {
-        throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '同一幂等键不能用于不同的预留参数')
-      }
-      return { task, requestId: existing.idempotencyKey, replayed: true }
-    }
+    if (existing) return existingOrder(task, existing, digest)
     if (await tx.reservationForTaskKey(ledgerTaskKey)) {
       throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '该预留键已有原单，不能跨轮次重复使用')
     }
     const prepared = await prepareFreshReserve(tx, deps, context, task, input)
-    const pricing = await quoteVersion(deps, context, task, input.idempotencyKey, prepared.estimatedAmount)
+    const pricing = prepared.pricing
     const now = deps.now()
-    const reserved = await reserveInLedger({
-      tx,
-      context,
-      jmTaskId: task.id,
-      ledgerTaskKey,
-      prepared,
-      now,
-    })
+    const unknown = 'priceSource' in pricing && pricing.priceSource === 'unknown'
+    const reserved = unknown
+      ? null
+      : await reserveInLedger({
+          tx,
+          context,
+          jmTaskId: task.id,
+          ledgerTaskKey,
+          prepared,
+          now,
+        })
     const request = buildRequestMetadata({
       task,
       body: input,
@@ -214,9 +214,10 @@ export async function reserveSegmentBudget(
       profile: prepared.profile,
       rule: prepared.rule,
       signature: prepared.signature,
-      reservation: reserved.reservation,
+      reservation: reserved?.reservation ?? null,
       nowIso: now.toISOString(),
     })
+    if (!reserved) return recordUnpriced(tx, task, { ...request, ...pricing }, now)
     await tx.updateReservationMetadata(
       ledgerTaskKey,
       { ...request, ...pricing, roundNumber: task.roundNumber },
@@ -226,4 +227,80 @@ export async function reserveSegmentBudget(
     return { task: saved, requestId: request.idempotencyKey, replayed: reserved.kind === 'replayed' }
   })
   return finishBudgetOutcome(deps, context, result)
+}
+
+function resolveCharge(
+  local: ReturnType<typeof resolvePricingRuleForProfile>,
+  quote: Awaited<ReturnType<typeof quoteVersion>>,
+  duration: number,
+  input: ReserveBudgetBodyInput,
+  signature: string,
+) {
+  if (input.expectedQuoteSignature && input.expectedQuoteSignature !== signature)
+    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '分段或价格已变，请重新核价')
+  if (!quote) {
+    if (!local) throw new JmError('JM_PRICING_RULE_MISSING', '缺少平台价目规则')
+    return {
+      rule: local,
+      estimatedAmount: quoteAmount(local.ratePerSecond, duration),
+      pricing: {},
+    }
+  }
+  const amount = legacyMicros(quote.estimatedCny, undefined)
+  if (!quote.priceSource && local && amount !== quoteAmount(local.ratePerSecond, duration))
+    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '平台报价与分段估价不一致，请重新核价')
+  const rule = {
+    id: 'video:' + quote.priceVersion,
+    feeCurrency: 'CNY' as const,
+    version: 1,
+    ratePerSecond: 0,
+    multiplierNumerator: 1,
+    multiplierDenominator: 1,
+  }
+  return {
+    rule,
+    estimatedAmount: amount ?? 0,
+    pricing: {
+      expectedPriceVersion: quote.priceVersion,
+      ...(quote.priceSource && { priceSource: quote.priceSource }),
+    },
+  }
+}
+async function recordUnpriced(
+  tx: JmBudgetLedgerTx,
+  task: JmTaskRecord,
+  request: ReturnType<typeof buildRequestMetadata>,
+  now: Date,
+) {
+  const saved = await tx.saveUnheld(
+    task,
+    {
+      ...request,
+
+      roundNumber: task.roundNumber,
+      feeCurrency: 'CNY',
+      status: 'review_required',
+      estimatedAmount: 0,
+      reservedAmount: 0,
+      settledAmount: 0,
+      reversedAmount: 0,
+      measuredQuantity: null,
+      executionId: null,
+      usageId: null,
+      reviewReason: 'platform_usage_cost_pending',
+      releaseReason: null,
+      updatedAt: now.toISOString(),
+      settledAt: null,
+      releasedAt: null,
+    },
+    now,
+  )
+  return { task: saved, requestId: request.idempotencyKey, replayed: false }
+}
+
+function existingOrder(task: JmTaskRecord, existing: JmTaskRecord['budgetRequests'][number], digest: string) {
+  if (existing.requestDigest !== digest) {
+    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '同一幂等键不能用于不同的预留参数')
+  }
+  return { task, requestId: existing.idempotencyKey, replayed: true }
 }

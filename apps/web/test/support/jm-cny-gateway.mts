@@ -5,7 +5,13 @@ import type { PlatformGateway } from '../../../api/test/support/platform-gateway
 
 const amount = (amount: string) => ({ currency: 'CNY', amount })
 const version = 'jm-web-v1'
-export type Bill = { confirmed: boolean; submitted: string[]; priceVersion: string }
+export type Bill = {
+  refund?: boolean
+  unknown?: boolean
+  confirmed: boolean
+  submitted: string[]
+  priceVersion: string
+}
 function record(raw: Buffer) {
   const value = asRecord(JSON.parse(raw.toString()))
   if (!value) throw new Error('缺少模型请求')
@@ -40,7 +46,9 @@ export async function withJmBill(upstream: PlatformGateway, bill: Bill): Promise
           JSON.stringify({
             contractVersion: data.contractVersion,
             traceId: asRecord(data.context)?.traceId,
-            quote: { estimatedCny: amount('5.000000'), priceVersion: version },
+            quote: bill.unknown
+              ? { priceSource: 'unknown', priceVersion: version, estimatedCny: null }
+              : { estimatedCny: amount('5.000000'), priceVersion: version },
           }),
         )
         return
@@ -99,8 +107,10 @@ function sendCost(res: ServerResponse, bill: Bill, usageId: string, subjects: Ma
       subjectId: subjects.get(usageId),
       subjectKind: 'model_invocation',
       state: bill.confirmed ? 'confirmed' : 'pending',
-      estimatedCny: amount('5.000000'),
-      calculatedCny: amount('3.250000'),
+      ...(bill.unknown && { priceSource: 'unknown' }),
+      estimatedCny: bill.unknown ? null : amount('5.000000'),
+      calculatedCny: bill.unknown ? null : amount('3.250000'),
+      ...(bill.refund && { refundedCny: amount('1.000000') }),
       chargedCny: bill.confirmed ? amount('3.250000') : null,
       priceVersion: bill.priceVersion,
     }),

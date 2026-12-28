@@ -15,6 +15,7 @@ function optionalExpectedVersion(value: unknown): JmParsed<number | undefined> {
 }
 
 export type GenerationSubmitBodyInput = {
+  expectedPriceVersion?: string
   segmentIndex: number
   expectedVersion?: number
   idempotencyKey: string
@@ -23,8 +24,15 @@ export type GenerationSubmitBodyInput = {
 export function parseGenerationSubmitBody(body: unknown): JmParsed<GenerationSubmitBodyInput> {
   const record = recordOf(body)
   if (!record) return failure()
-  const shape = checkAllowed(record, ['segmentIndex', 'expectedVersion', 'idempotencyKey'])
+  const shape = checkAllowed(record, [
+    'segmentIndex',
+    'expectedVersion',
+    'idempotencyKey',
+    'expectedPriceVersion',
+  ])
   if (!shape.ok) return failure(shape.tampered)
+  const price = record.expectedPriceVersion
+  if (!validPriceVersion(price)) return failure()
   if (!validPositiveInteger(record.segmentIndex)) return failure()
   if (!isIdentifier(record.idempotencyKey)) return failure()
   const expectedVersion = optionalExpectedVersion(record.expectedVersion)
@@ -32,6 +40,7 @@ export function parseGenerationSubmitBody(body: unknown): JmParsed<GenerationSub
   return {
     ok: true,
     value: {
+      ...(price !== undefined && { expectedPriceVersion: price }),
       segmentIndex: record.segmentIndex,
       idempotencyKey: record.idempotencyKey,
       ...(expectedVersion.value === undefined ? {} : { expectedVersion: expectedVersion.value }),
@@ -143,4 +152,7 @@ export function parseGenerationStopBody(body: unknown): JmParsed<GenerationStopB
       ...(expectedVersion.value === undefined ? {} : { expectedVersion: expectedVersion.value }),
     },
   }
+}
+function validPriceVersion(v: unknown): v is string | undefined {
+  return v === undefined || (typeof v === 'string' && !!v.trim() && v.length <= 128)
 }

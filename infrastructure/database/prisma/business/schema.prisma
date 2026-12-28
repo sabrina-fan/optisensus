@@ -962,6 +962,7 @@ model BudgetReservation {
 }
 
 model LedgerEntry {
+  jmVideoOrder Json? @map("jm_video_order")
   id             String   @id
   accountId      String   @map("account_id")
   workspaceId    String   @map("workspace_id")

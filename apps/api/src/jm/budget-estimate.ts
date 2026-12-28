@@ -341,7 +341,7 @@ function buildRowView(
   }
 }
 
-function pricingStatusOf(rows: readonly JmBudgetRowView[]): 'configured' | 'partial' | 'unverified' {
+export function pricingStatusOf(rows: readonly JmBudgetRowView[]): 'configured' | 'partial' | 'unverified' {
   if (rows.length === 0) return 'unverified'
   const configured = rows.filter((row) => row.pricing_status === 'configured').length
   if (configured === rows.length) return 'configured'

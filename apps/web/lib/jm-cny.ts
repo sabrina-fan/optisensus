@@ -35,7 +35,7 @@ export function parseYuan(raw: string) {
 type Wire = Record<string, unknown>
 export function moneyField(row: Wire, key: string) {
   const value = row[key + '_cny']
-  return value == null ? null : (readCny(value, row[key]) ?? null)
+  return value == null ? null : (readCny(value, row[key], key === 'available_amount') ?? null)
 }
 
 export function budgetMoney(row: Wire) {
@@ -55,6 +55,7 @@ export function costMoney(row: Wire) {
   const version = row.price_version
   const cost_state = state === 'pending' || state === 'confirmed' ? state : state == null ? null : 'conflict'
   return {
+    price_source: priceSource(row, version),
     cost_state,
     price_version: typeof version === 'string' || typeof version === 'number' ? version : null,
     reversed_amount_cny: moneyField(row, 'reversed_amount'),
@@ -75,4 +76,15 @@ export function verifiedCurrency(record: Wire, moneyKeys: readonly string[]) {
     ({ key, wire }) => wire in record && readCny(record[wire], record[key], true) !== undefined,
   )
   return valid ? { currency: 'CNY' as const } : null
+}
+function priceSource(row: Wire, version: unknown) {
+  if (
+    row.price_source === 'unknown' &&
+    row.estimated_amount_cny === null &&
+    typeof version === 'string' &&
+    version.trim()
+  )
+    return 'unknown' as const
+  if (row.price_source === 'admin' || row.price_source === 'provider') return row.price_source
+  return null
 }

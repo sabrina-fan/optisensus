@@ -264,8 +264,8 @@ export function GenerationRemakePreview(props: GenerationRemakePreviewProps) {
         eligible={
           (!cny || preview.cost.currency === 'CNY') &&
           preview.eligible &&
-          preview.cost.pricingStatus === 'configured' &&
-          preview.cost.additionalEstimatedAmount !== null
+          ((preview.cost.pricingStatus === 'configured' && preview.cost.additionalEstimatedAmount !== null) ||
+            (cny && preview.cost.price_source === 'unknown'))
         }
         nextVersionNumber={preview.nextVersionNumber}
         onConfirm={onConfirm}
