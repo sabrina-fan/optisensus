@@ -155,7 +155,7 @@ export class EditRevisionPatchesService {
     started: number
   }): Promise<{ replayed: boolean; patch: EditPatchRecord }> {
     const { scope, flow, current, body, started } = input
-    const parsed = parseGeneratePatchBody(body)
+    const parsed = parseGeneratePatchBody(body, await this.context.patchSelection(scope))
     const store = await this.context.store()
     const findExisting = () =>
       store.findPatchByIdempotency(editApprovalScopeOf(scope), flow.id, parsed.idempotencyKey)

@@ -83,13 +83,16 @@ function useReplacementUploader(
 
 function usePatchDraft(props: Props) {
   const { workspaceId, projectId, data, onGenerate, onNotice, onError } = props
-  const defaultModel = data.modelProfiles.find((item) => item.available) ?? data.modelProfiles[0]
+  const [chosen, setProfileKey] = useState<string | null>(null)
+  const preferred =
+    chosen ?? data.selectedPatchProfileKey ?? data.modelProfiles.find((p) => p.available)?.profileKey
+  const profileKey =
+    data.modelProfiles.find((p) => p.profileKey === preferred && p.available)?.profileKey ?? ''
   const [templateSelection, setTemplateSelection] = useState<PatchTemplateSelection | null>(null)
   useEffect(() => {
     setTemplateSelection(null)
   }, [data.currentRevision.revision])
   const { templateId, templateVersion } = resolvePatchTemplateSelection(data, templateSelection)
-  const [profileKey, setProfileKey] = useState(defaultModel?.profileKey ?? '')
   const [prompt, setPrompt] = useState('')
   const [selectedAnnotations, setSelectedAnnotations] = useState<string[]>([])
   const uploader = useReplacementUploader(workspaceId, projectId, onNotice, onError)

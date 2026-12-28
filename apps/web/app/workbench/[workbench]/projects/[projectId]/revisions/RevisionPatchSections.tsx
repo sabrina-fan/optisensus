@@ -155,21 +155,7 @@ export function PatchConfigSelectors({
             ))}
           </select>
         </label>
-        <label className={styles.field}>
-          <span>SH-004 授权模型</span>
-          <select
-            value={profileKey}
-            onChange={(event) => onProfileChange(event.target.value)}
-            data-testid="rev-model-select"
-          >
-            {data.modelProfiles.length === 0 ? <option value="">无可用补丁模型</option> : null}
-            {data.modelProfiles.map((profile) => (
-              <option key={profile.profileKey} value={profile.profileKey} disabled={!profile.available}>
-                {profile.displayName}（{profile.profileKey}）
-              </option>
-            ))}
-          </select>
-        </label>
+        <ModelSelector data={data} profileKey={profileKey} onProfileChange={onProfileChange} />
       </div>
       <span className={styles.code} data-testid="rev-template-resolved">
         当前使用模板 {templateId}@v{templateVersion}
@@ -257,5 +243,37 @@ export function AnnotationCheckboxes({
         </label>
       ))}
     </div>
+  )
+}
+
+function ModelSelector({
+  data,
+  profileKey,
+  onProfileChange,
+}: {
+  data: RevisionWorkspaceData
+  profileKey: string
+  onProfileChange: (profileKey: string) => void
+}) {
+  return (
+    <label className={styles.field}>
+      <span>SH-004 授权模型</span>
+      <select
+        value={profileKey}
+        onChange={(event) => onProfileChange(event.target.value)}
+        data-testid="rev-model-select"
+      >
+        {!profileKey && (
+          <option value="" disabled>
+            {data.modelProfiles.some((p) => p.available) ? '原档案不可用，请重新选择' : '无可用补丁模型'}
+          </option>
+        )}
+        {data.modelProfiles.map((profile) => (
+          <option key={profile.profileKey} value={profile.profileKey} disabled={!profile.available}>
+            {profile.displayName}（{profile.profileKey}）
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }

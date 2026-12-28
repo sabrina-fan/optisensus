@@ -50,7 +50,7 @@ async function captureWhilePlaying(page: Page) {
 }
 
 test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, async (t) => {
-  const services = await startEditRevisionWebServices()
+  const services = await startEditRevisionWebServices(true)
   let browser: Browser | undefined
   try {
     browser = await chromium.launch({
@@ -61,6 +61,7 @@ test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, a
     const blocked: string[] = []
     await blockExternal(page, services.webBase, blocked, [services.platformOrigin, services.apiBase])
     await loginAndOpen(page, services)
+    const model = await verifyPatchSelection(page)
     await t.test('JPEG 编码期间跳转，保留点击时的播放器时间和标签', async () => {
       await captureWhilePlaying(page)
     })
@@ -93,6 +94,7 @@ test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, a
       assert.equal(keys[1], keys[0])
       await expect(page.getByTestId('rev-patch-card')).toHaveCount(1)
       await page.reload()
+      await expect(model).toHaveValue('recipe-patch-selected')
       await expect(page.getByTestId('rev-patch-card')).toHaveCount(1)
       await expect(page.getByTestId('rev-active-target')).toContainText('R1')
       await page.getByTestId('rev-patch-card').scrollIntoViewIfNeeded()
@@ -104,3 +106,12 @@ test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, a
     await services.close()
   }
 })
+
+async function verifyPatchSelection(page: Page) {
+  const model = page.getByTestId('rev-model-select')
+  await expect(model).toHaveValue('recipe-patch-selected')
+  await model.locator('..').screenshot({ path: '../../.cache/cyrevise34/selected-model.png' })
+  await model.selectOption('recipe-patch-default')
+  await expect(model).toHaveValue('recipe-patch-default')
+  return model
+}

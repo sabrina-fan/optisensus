@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { checkPatchSelection } from './support/edit-revision-selection.mts'
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import { animationContextOf } from './support/animation-http-flow.mts'
@@ -338,6 +339,7 @@ test('CY-007 业务改片出口按审批阶段携带当前版本，预览与重�
     })
     await t.test('替换素材上下文和合成敏感串脱敏', () => checkReplacement(scenario, output))
     await t.test('输入框与消息字节上限', () => checkBoundaries(scenario))
+    await t.test('改片按台选档案继承参数，单次覆盖与同键重放隔离', () => checkPatchSelection(scenario, sim))
   } finally {
     await env.stop()
   }

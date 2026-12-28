@@ -9,6 +9,7 @@ import {
   EditRevisionError,
   type EditRevisionErrorCode,
 } from './edit-revision/errors.js'
+import { ModelSelectionService } from './model-selection.service.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
@@ -27,8 +28,13 @@ export class EditRevisionContextService {
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(EditRevisionDatabaseService) private readonly database: EditRevisionDatabaseService,
+    @Inject(ModelSelectionService) private readonly selections: ModelSelectionService,
     @Inject(ObservabilityRecorder) private readonly observability: ObservabilityRecorder,
   ) {}
+
+  patchSelection(scope: EditApprovalHttpScope) {
+    return this.selections.selectedFor(scope, 'recipe.patch')
+  }
 
   private obsScope(scope: EditApprovalHttpScope) {
     return {

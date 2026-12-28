@@ -46,7 +46,7 @@ export type EditRevisionWebServices = {
 async function apiJson(
   url: string,
   cookie: string,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
   body?: unknown,
 ): Promise<Record<string, unknown>> {
   const response = await fetch(url, {
@@ -170,7 +170,7 @@ async function seedFlowAndAssets(
   return { editId, frameJobId, replacementPngPath }
 }
 
-export async function startEditRevisionWebServices(): Promise<EditRevisionWebServices> {
+export async function startEditRevisionWebServices(selectModel = false): Promise<EditRevisionWebServices> {
   await mkdir(editRevisionScreenshotDir, { recursive: true })
   const runtime: EditorRuntime = await startEditorRuntime({
     readGrantTtlSeconds: 600,
@@ -196,6 +196,7 @@ export async function startEditRevisionWebServices(): Promise<EditRevisionWebSer
       'CY-007 批注改片项目',
     )
     const seeded = await seedFlowAndAssets(runtime, account, workspaceId, ownerNamespace, project.id)
+    if (selectModel) await selectPatchModel(runtime, ownerNamespace, workspaceId, account.cookie)
     let closed = false
     return {
       apiBase: runtime.api.base,
@@ -218,4 +219,27 @@ export async function startEditRevisionWebServices(): Promise<EditRevisionWebSer
     await closeParts(runtime)
     throw error
   }
+}
+
+async function selectPatchModel(
+  runtime: EditorRuntime,
+  ownerNamespace: string,
+  workspaceId: string,
+  cookie: string,
+) {
+  const simulator = runtime.modelsSimulator!
+  const profileKey = 'recipe-patch-selected'
+  seedLProfile(simulator, ownerNamespace, {
+    profileKey,
+    modelId: 'vendor-recipe-patch-v1',
+    purpose: 'recipe.patch',
+    parameters: { reasoning_effort: { type: 'enum', enum: ['low', 'xhigh'] } },
+  })
+  simulator.publish(ownerNamespace, profileKey, {})
+  await apiJson(
+    `${runtime.api.base}/v1/workbench/workspaces/${workspaceId}/workbenches/cy/models/selections/recipe.patch`,
+    cookie,
+    'PUT',
+    { profileKey, defaultParameters: { reasoning_effort: 'xhigh' } },
+  )
 }

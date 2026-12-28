@@ -251,6 +251,7 @@ export type RevisionWorkspaceData = {
   availableAssets: RevisionAssetOption[]
   templates: RevisionTemplateOption[]
   modelProfiles: RevisionModelOption[]
+  selectedPatchProfileKey?: string | null
   approvals: RevisionApprovalSummary[]
 }
 

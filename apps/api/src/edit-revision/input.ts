@@ -1,3 +1,4 @@
+import type { ModelSelectionInput } from '../model-selection.js'
 import { isIdentifier } from '../access-policy.ts'
 import { EditRevisionError } from './errors.ts'
 import { assertNoForbiddenShellInPrompt } from './shell-guard.ts'
@@ -189,7 +190,7 @@ function parseParameters(value: unknown): Record<string, unknown> {
   return value
 }
 
-export function parseGeneratePatchBody(body: unknown): GeneratePatchBody {
+export function parseGeneratePatchBody(body: unknown, selection?: ModelSelectionInput): GeneratePatchBody {
   if (!isObject(body)) invalid()
   checkKeys(body, [
     'templateId',
@@ -208,11 +209,13 @@ export function parseGeneratePatchBody(body: unknown): GeneratePatchBody {
   }
   const prompt = body.prompt.trimStart().replace(/(?<![\p{L}\p{N}_])sk-[A-Za-z0-9_-]{16,}/gu, '[已隐藏]')
   assertNoForbiddenShellInPrompt(prompt)
+  const profileKey = requiredId(body.profileKey, 'profileKey')
+  const defaults = selection?.profileKey === profileKey ? selection.defaultParameters : {}
   return {
     templateId: requiredId(body.templateId, 'templateId'),
     templateVersion: positiveInt(body.templateVersion, 'templateVersion'),
-    profileKey: requiredId(body.profileKey, 'profileKey'),
-    parameters: parseParameters(body.parameters),
+    profileKey,
+    parameters: { ...defaults, ...parseParameters(body.parameters) },
     prompt,
     annotationIds: parseAnnotationIds(body.annotationIds),
     expectedRevision: positiveInt(body.expectedRevision, 'expectedRevision'),

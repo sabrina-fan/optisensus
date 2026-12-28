@@ -194,6 +194,7 @@ export function workspaceView(input: {
   availableAssets: readonly AssetOptionView[]
   templates: readonly TemplateSummary[]
   modelProfiles: readonly ModelCapabilityView[]
+  selectedPatchProfileKey: string | undefined
 }): Record<string, unknown> {
   const { flow } = input
   const revisionViews = input.revisions.map((rev) => revisionView(rev, input.renders, flow.state.approvals))
@@ -226,6 +227,11 @@ export function workspaceView(input: {
       status: tpl.status,
     })),
     modelProfiles: input.modelProfiles.map(modelProfileView),
+    selectedPatchProfileKey:
+      input.selectedPatchProfileKey === undefined
+        ? null
+        : (input.modelProfiles.find((p) => p.available && p.profileKey === input.selectedPatchProfileKey)
+            ?.profileKey ?? ''),
     approvals: flow.state.approvals.map(approvalSummary),
   }
 }

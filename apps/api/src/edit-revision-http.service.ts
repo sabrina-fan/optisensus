@@ -132,12 +132,14 @@ export class EditRevisionHttpService {
       kind: 'editing-style',
       includeRetired: false,
     })
-    const [attachmentPreviews, completedFrameJobs, availableAssets, modelProfiles] = await Promise.all([
-      this.annotations.resolveAttachmentPreviews(scope, annotations),
-      this.annotations.listCompletedFrameJobs(scope),
-      this.resources.listAvailableAssets(scope),
-      this.model.listProfiles(editApprovalScopeOf(scope), scope.userId),
-    ])
+    const [attachmentPreviews, completedFrameJobs, availableAssets, modelProfiles, selection] =
+      await Promise.all([
+        this.annotations.resolveAttachmentPreviews(scope, annotations),
+        this.annotations.listCompletedFrameJobs(scope),
+        this.resources.listAvailableAssets(scope),
+        this.model.listProfiles(editApprovalScopeOf(scope), scope.userId),
+        this.context.patchSelection(scope),
+      ])
     return {
       status: 'ok',
       ...extra,
@@ -154,6 +156,7 @@ export class EditRevisionHttpService {
         availableAssets,
         templates,
         modelProfiles,
+        selectedPatchProfileKey: selection?.profileKey,
       }),
     }
   }
