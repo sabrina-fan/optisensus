@@ -325,7 +325,7 @@ export async function createDraftWithAudio(
   ctx: FlowContext,
   group: SyntheticGroup,
   bookId: string,
-  wav: Buffer = syntheticSpeechWav(),
+  wav: Buffer | { bytes: Buffer; fileName: string } = syntheticSpeechWav(),
   script = STUDIO_SCRIPT,
 ): Promise<StudioDraftView> {
   const generated = studioDetailOf(await generateIdeas(ctx, group, bookId, { mode: 'local' }))
@@ -343,9 +343,8 @@ export async function createDraftWithAudio(
   const uploaded = studioDetailOf(
     await uploadStudioAudio(ctx, group, bookId, draft.id, {
       revision: afterEdit.revision,
-      bytes: wav,
+      ...(Buffer.isBuffer(wav) ? { bytes: wav, fileName: 'cy012-speech.wav' } : wav),
       contentType: 'audio/wav',
-      fileName: 'cy012-speech.wav',
     }),
   )
   return draftOf(uploaded, draft.id)

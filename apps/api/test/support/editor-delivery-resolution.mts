@@ -25,7 +25,7 @@ function ffmpeg(args: string[], input?: Buffer) {
   })
 }
 
-async function seed(ctx: FlowContext, shape?: { width: number; height: number }) {
+export async function seed(ctx: FlowContext, shape?: { width: number; height: number }) {
   const target = await createDeliveryGroup(ctx, shape ? 'wide' + shape.width : 'resolution')
   const bytes = shape
     ? ffmpeg([
@@ -63,7 +63,7 @@ async function seed(ctx: FlowContext, shape?: { width: number; height: number })
   return target
 }
 
-async function checkVideo(
+export async function checkVideo(
   ctx: FlowContext,
   target: EditorGroup,
   view: ExportView,
