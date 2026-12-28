@@ -14,7 +14,15 @@ import { failure, isRecord } from './task-service-shared.js'
 
 const MAX = Number.MAX_SAFE_INTEGER
 const TASK_KIND = /^[a-z][a-z0-9_-]{0,63}$/u
-const BUDGET_KEYS = ['userId', 'model', 'unit', 'limitAmount', 'limitAmountCny', 'createOnly']
+const BUDGET_KEYS = [
+  'userId',
+  'model',
+  'unit',
+  'limitAmount',
+  'limitAmountCny',
+  'createOnly',
+  'entitlementId',
+]
 const RULE_KEYS = ['taskKind', 'model', 'operation', 'terms']
 const TERM_KEYS = [
   'unit',
@@ -33,6 +41,7 @@ export type BudgetAccountInput = {
   readonly feeCurrency: 'CNY' | null
   readonly limitAmount: number
   readonly createOnly?: true
+  readonly entitlementId?: string
 }
 
 export type PricingRuleInput = {
@@ -119,6 +128,7 @@ export function parseBudgetAccountBody(body: unknown): BudgetAccountInput {
   const unit = unitOf(fields.unit)
   return {
     ...(fields.createOnly === true ? { createOnly: true } : {}),
+    ...(fields.entitlementId === undefined ? {} : { entitlementId: identifierOf(fields.entitlementId) }),
     userId: identifierOf(fields.userId),
     model: identifierOf(fields.model),
     unit,

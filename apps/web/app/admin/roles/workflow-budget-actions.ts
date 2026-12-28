@@ -4,6 +4,7 @@ import { asRecord } from '../../../lib/identity-client.ts'
 import { readCny } from '../../../lib/cny.ts'
 import { feeUnit } from '../../../lib/usage-amount.ts'
 import { bench, id, request, rolePath, rows } from './access.ts'
+import { openingBudgetRequest } from './workflow-budget-client.ts'
 import { describe, model, values, type Change, type Limits, type Scope } from './workflow-budget.ts'
 
 const denied = '授权或开通状态已变化，请刷新后核对本台权限。'
@@ -82,7 +83,8 @@ async function open(
   if (limits[change.kind] !== null) return { error: '账户已存在，请刷新核对。未修改已有账户。' }
   const { fee, time } = values(change)
   const fields = fee ? { unit: feeUnit, limitAmountCny: fee } : { unit: compute, limitAmount: time }
-  const r = await request(base(scope) + 'budgets', { userId, model, ...fields, createOnly: true }, 'PUT')
+  const opening = openingBudgetRequest(scope, userId, fields)
+  const r = await request(opening.path, opening.body, opening.method)
   if (!r?.ok || !r.data) return openingFailure(r?.status)
   const saved = limitsOf([r.data.account], scope, userId)
   if (saved[change.kind] !== (fee?.amount ?? time)) return { error: uncertain }

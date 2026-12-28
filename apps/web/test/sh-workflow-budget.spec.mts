@@ -1,3 +1,4 @@
+import { openingBudgetRequest } from '../app/admin/roles/workflow-budget-client.ts'
 import { deferred } from '../../api/test/support/worker-platform-proxy.mts'
 import { ensurePlatformAdminSession } from './support/platform-admin-web.ts'
 import {
@@ -179,4 +180,24 @@ test('QA-SHARED 迟到开户回执不跨人，旧页面不能覆盖已开账户'
     await old.close()
     await s.close()
   }
+})
+
+test('QA-SHARED 网页开户请求绑定当前开通', () => {
+  const req = openingBudgetRequest(
+    { space: 'space_1', workbench: 'cy', entitlementId: 'ent_opening_1' },
+    'user_1',
+    { unit: 'provider_fee_micros' },
+  )
+  expect(req).toMatchObject({
+    method: 'PUT',
+    path: '/v1/workbench/workspaces/space_1/workbenches/cy/usage/budgets',
+    body: { userId: 'user_1', createOnly: true, entitlementId: 'ent_opening_1' },
+  })
+  expect(() =>
+    openingBudgetRequest(
+      { space: 'space_1', workbench: 'other' as 'cy', entitlementId: 'ent_opening_1' },
+      'user_1',
+      { unit: 'provider_fee_micros' },
+    ),
+  ).toThrow('授权编号无效')
 })

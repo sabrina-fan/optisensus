@@ -131,7 +131,12 @@ async function ready(env: Env, workbench: string) {
     multiplierDenominator: 1,
   }))
   for (const { unit } of terms)
-    await config(root + '/usage/budgets', 200, { userId, model: ASYNC_MODEL, unit, limitAmount: 1000 }, 'PUT')
+    await config(
+      root + '/usage/budgets',
+      200,
+      { userId, model: ASYNC_MODEL, unit, limitAmount: 1000, entitlementId: e.id },
+      'PUT',
+    )
   await config(root + '/usage/pricing-rules', 201, {
     taskKind: 'model_invocation',
     operation: purpose,
@@ -231,7 +236,7 @@ async function speechRead(env: Env, cy: Bench) {
     await manage(
       cy.root + '/usage/budgets',
       200,
-      { userId, model: SPEECH_MODEL, unit, limitAmount: 100000 },
+      { userId, model: SPEECH_MODEL, unit, limitAmount: 100000, entitlementId: cy.e.id },
       'PUT',
     )
   await manage(cy.root + '/usage/pricing-rules', 201, {

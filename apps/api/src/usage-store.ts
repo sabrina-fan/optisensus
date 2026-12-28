@@ -32,6 +32,7 @@ export type SetBudgetAccountInput = LedgerScope & {
   readonly limitAmount: number
   readonly createOnly?: true
   readonly actorUserId?: string
+  readonly entitlementId?: string
   readonly now: Date
 }
 

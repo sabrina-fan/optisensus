@@ -1,5 +1,6 @@
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import type { AccessStore } from './access-store.js'
+import type { WorkbenchRole } from './access-policy.js'
 import { forOpening } from './access-records.js'
 import { TaskError } from './task-policy.js'
 import { setBudgetAccount, type SetBudgetAccountInput } from './usage-store.js'
@@ -8,19 +9,34 @@ function deny(): never {
   throw new TaskError('TASK_ACTION_FORBIDDEN', '预算目标不可用')
 }
 
-async function requireAccess(access: AccessStore, input: SetBudgetAccountInput) {
-  const { workspaceId, workbench, ownerNamespace, userId, actorUserId } = input
-  const workspace = await access.workspaceById(workspaceId)
+async function requireOpening(access: AccessStore, input: SetBudgetAccountInput) {
+  const workspace = await access.workspaceById(input.workspaceId)
   if (!workspace) deny()
-  const opening = await access.entitlementFor(workspaceId, workbench)
-  if (!opening || opening.ownerNamespace !== ownerNamespace) deny()
+  const opening = await access.entitlementFor(input.workspaceId, input.workbench)
+  if (!opening || opening.ownerNamespace !== input.ownerNamespace) deny()
+  if (input.entitlementId !== opening.id) deny()
+  return opening
+}
+
+type Opening = Awaited<ReturnType<typeof requireOpening>>
+
+async function requireRole(
+  access: AccessStore,
+  workspaceId: string,
+  opening: Opening,
+  userId: string,
+  roles: readonly WorkbenchRole[],
+) {
   const member = await access.membershipFor(workspaceId, userId)
-  const role = member?.grants && forOpening(member, opening)?.role
-  if (role !== 'admin' && role !== 'member') deny()
-  if (!actorUserId) deny()
-  const actor = await access.membershipFor(workspaceId, actorUserId)
-  const actorRole = actor?.grants && forOpening(actor, opening)?.role
-  if (actorRole !== 'admin' && actorRole !== 'member') deny()
+  const role = forOpening(member, opening)?.role
+  if (!role || !roles.includes(role)) deny()
+}
+
+async function requireAccess(access: AccessStore, input: SetBudgetAccountInput) {
+  const opening = await requireOpening(access, input)
+  if (!input.actorUserId) deny()
+  await requireRole(access, input.workspaceId, opening, input.userId, ['admin', 'member'])
+  await requireRole(access, input.workspaceId, opening, input.actorUserId, ['admin'])
 }
 
 export function budgetAccountWriter(
