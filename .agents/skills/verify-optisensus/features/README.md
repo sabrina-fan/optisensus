@@ -26,7 +26,7 @@
 | JM-010、JM-013 片段复核 | 查看指定片段，换片、复核、确认、重开 | Web `jm-010-generation.spec.mts`、`jm-013-segment-review.spec.mts`，API `jm-segment-review-http.test.mts` |
 | IC-001、002、005、010 | 新建空白画布 → 双击编辑 → 连线撤销 → 导演台加载时键盘循环 → 仅授权选中节点并撤销 | Web `ui-004-create.spec.mts`、`ui-004-close.spec.mts`、`ui-004-director.spec.mts`、`ic-010-board-mcp.spec.mts` |
 | IC-011 个人素材 | 插入素材并重开，换条目或写入人重放须拒绝，丢租后检查画布和补偿 | API `personal-assets-http.test.mts` |
-| CY-016 成片交付 | 工程导出选择 720p 或 1080p，分别下载成片、字幕、ZIP 与工程 JSON，从历史继续编辑。图书另走出片历史 | Web `ui-005-editor-export.spec.mts`、`cy-016-film-download.spec.mts` |
+| CY-016 成片交付 | 回看旧修订，选择「基于此版编辑」。核对放弃和另存后原草稿均可取回、并发冲突保留输入、只读不可写。选择 720p 或 1080p，分别下载成片、字幕、ZIP 与工程 JSON。图书另走出片历史 | Web `editor-copy.spec.mts`、`ui-005-editor-export.spec.mts`、`cy-016-film-download.spec.mts` |
 | MP-CNY 与 MP-COST | 三台账户核对预留、释放和旧币种，换价后拒绝新单，按原单查看计算值与确认实扣 | API `qa-cny-runtime.test.mts`、`qa-model-cost-runtime.test.mts`，Web `mp-cny-display.spec.mts`，须指定已构建的本地中台 |
 | JM-009 预计与实扣 | 同版待核显示原报价，保持禁交。查原单后核对预算与积分分别记账 | Web `ui-006-jm.spec.mts`、`jm-009-credit-budget.spec.mts`，API `qa-jmbill-receipt.test.mts` |
 | JM-CNY 即梦预算 | 以元设限，预留后重开，从原单查到实扣。另查网页积分 | Web `jm-cny.spec.mts`，API `jm-009-budget-http.test.mts`、`qa-jm-cny-runtime.test.mts`，核对[双仓账本和实图](../../../../.scratch/delivery/evidence/JM-CNY.md) |
