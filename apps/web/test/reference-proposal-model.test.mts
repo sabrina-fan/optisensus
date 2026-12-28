@@ -254,3 +254,14 @@ test('展示格式处理秒数、排版名、摘要与引用文本', () => {
   assert.equal(contentMotionNotesText(proposal.content), '主体缓慢推近')
   assert.equal(editableCitationsText(proposal.content), '0: 开场构图')
 })
+
+test('CY-LAYOUT-FRAME 保留可选展示帧，兼容无帧历史并拒绝非整数', () => {
+  const proposal = proposalOf()
+  const content = proposal.content as Record<string, unknown>
+  content.frame = 0
+  const parsed = parseReferenceProposalEnvelope({ proposal })
+  assert.equal(parsed?.content.frame, 0)
+  assert.equal(parsed?.originalContent.frame, undefined)
+  content.frame = 1.5
+  assert.equal(parseReferenceProposalEnvelope({ proposal }), undefined)
+})

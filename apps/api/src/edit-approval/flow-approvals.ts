@@ -52,12 +52,14 @@ function snapshotMatchesFlow(
     throw new EditApprovalError('EDIT_APPROVAL_INVALID_INPUT', '截图快照摘要不一致')
   }
   const expected = {
+    manualFrames: flow.state.manualFrames ?? {},
     binding: flow.state.binding,
     timeline: flow.state.timeline,
     sampleRange: flow.state.sampleRange,
     mode: flow.state.screenshotMode,
   }
   const actual = {
+    manualFrames: snapshot.manualFrames ?? {},
     binding: snapshot.binding,
     timeline: snapshot.timeline,
     sampleRange: snapshot.sampleRange,

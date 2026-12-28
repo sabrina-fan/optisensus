@@ -1,3 +1,4 @@
+import { captionFade } from './card-motion.ts'
 import { cardBoxes, type CardLayout } from './card-layout.ts'
 import { MACOS_CJK_FALLBACKS, fontManifestEntry } from './templates.ts'
 import { renderFail } from './errors.ts'
@@ -72,17 +73,18 @@ function fillStyle(options: CardDocumentOptions): string {
 // 只按受控版式和绝对帧号计算。单帧直接展示落稳画面。
 function layoutMotion(layout: CardLayout | undefined): string {
   if (!layout || layout.layoutKey === 'atlas-route') return ''
+  const { start, end } = captionFade[layout.layoutKey]
   const progress = `
     var progress = frames === 1 ? 1 : n / span;
     var source = document.getElementById('render-source');
     var caption = document.getElementById('render-caption');
+    caption.style.opacity = Math.max(0, Math.min(1, (progress - ${start}) / ${end - start}));
   `
   if (layout.layoutKey === 'stage-dark') {
     return (
       progress +
       `
       source.style.transform = 'scale(' + (1 + 0.08 * progress) + ')';
-      caption.style.opacity = Math.min(1, progress * 4);
     `
     )
   }
@@ -90,7 +92,6 @@ function layoutMotion(layout: CardLayout | undefined): string {
     progress +
     `
     source.style.transform = 'translateY(' + (Math.max(0, 1 - progress * 4) * 4) + '%)';
-    caption.style.opacity = Math.max(0, Math.min(1, (progress - 0.25) * 4));
   `
   )
 }

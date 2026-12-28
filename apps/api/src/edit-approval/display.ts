@@ -1,3 +1,4 @@
+import { captionFade } from '../render/card-motion.ts'
 import type { EditApprovalState } from './types.ts'
 import type { LayoutKey } from '../reference-proposals/types.ts'
 import { EditApprovalError } from './errors.ts'
@@ -28,30 +29,42 @@ export function displayFrame(input: Window) {
   if (!stable) return { frame: center, reason: '区间中点' }
   return { frame: within(center, stable) ? center : middle(stable), reason: '稳定画面' }
 }
-// Matches card-template layoutMotion: index-board finishes the title fade at 50%, stage-dark at 25%.
 function settled(key: LayoutKey, frames: number) {
-  const progress = { 'index-board': 0.5, 'stage-dark': 0.25, 'atlas-route': 0 }[key]
-  return [{ start: Math.ceil((frames - 1) * progress), end: frames }]
+  return { start: Math.ceil((frames - 1) * captionFade[key].end), end: frames }
 }
+
 const slots = ['A', 'B', 'C'] as const
+
 function ranges(state: EditApprovalState) {
+  const { frames, fps } = state.timeline
+  const { startFrame: start, endFrame: end } = state.sampleRange
+  if (!Number.isSafeInteger(fps) || fps <= 0 || start < 0 || end > frames || end <= start) return []
+  if (state.screenshotMode === 'layouts') return slots.map(() => ({ start, end }))
+  return referenceRanges(state, { start, end })
+}
+
+function referenceRanges(state: EditApprovalState, { start, end }: Span) {
   const { frames } = state.timeline
-  const full = { start: 0, end: frames }
-  if (state.screenshotMode === 'layouts') return slots.map(() => full)
   const nodes = state.candidates.filter((c) => c.kind === 'frame').sort((a, b) => a.fraction - b.fraction)
-  if (nodes.length !== 3 || frames < 3 || !state.binding.referencePalette) return []
-  const first = Math.max(
-    1,
-    Math.min(frames - 2, Math.round(((nodes[0]!.fraction + nodes[1]!.fraction) * frames) / 2)),
-  )
-  const last = Math.max(
-    first + 1,
-    Math.min(frames - 1, Math.round(((nodes[1]!.fraction + nodes[2]!.fraction) * frames) / 2)),
-  )
+  if (nodes.length !== 3 || end - start < 3 || !state.binding.referencePalette) return []
+
+  // Reference fractions locate narration nodes, not cuts in the rendered animation.
+  // Partition the settled span and keep the leading transition available for explicit picks.
+  const ready = Math.max(start, settled(state.binding.proposalLayoutKey, frames).start)
+  const origin = end - ready >= 3 ? ready : start
+  const split = (i: number) =>
+    origin + Math.round(((nodes[i]!.fraction + nodes[i + 1]!.fraction) * (end - origin)) / 2)
+  // Older flows may have a saved B or C before the new cut. Keep those frames in their original slots.
+  const lastLimit = Math.min(end - 1, state.manualFrames?.C ?? end - 1)
+  const firstLimit = Math.min(lastLimit - 1, state.manualFrames?.B ?? lastLimit - 1)
+  if (firstLimit <= start)
+    throw new EditApprovalError('EDIT_APPROVAL_INVALID_INPUT', '手选帧超出当前片段，请重新选择')
+  const first = Math.min(firstLimit, Math.max(origin + 1, split(0)))
+  const last = Math.min(lastLimit, Math.max(first + 1, split(1)))
   return [
-    { start: 0, end: first },
+    { start, end: first },
     { start: first, end: last },
-    { start: last, end: frames },
+    { start: last, end },
   ]
 }
 export function displayChoices(state: EditApprovalState) {
@@ -66,7 +79,7 @@ export function displayChoices(state: EditApprovalState) {
       ...range,
       manual: state.manualFrames?.[slot],
       proposal,
-      stable: settled(key, frames),
+      stable: [settled(key, frames)],
     })
     return { ...choice, ...range, slot, fps, name: layout?.name ?? '讲解节点 ' + (i + 1) }
   })

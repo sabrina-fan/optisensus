@@ -384,3 +384,16 @@ test('驳回样片记录退回原因并使旧确认失效', () => {
   assert.equal(rejected.event.outcome, 'rejected')
   assert.equal(rejected.event.reason, '字幕需要调整')
 })
+
+test('CY-LAYOUT-FRAME 同版本号不同手选帧的截图不能用于确认', () => {
+  const { flow } = initialEditFlow(layoutInput(), ACTOR, NOW)
+  flow.state.manualFrames = { B: 7 }
+  const snapshot = lockScreenshotSnapshot(flow, { version: 1, slot: 'B' }, ACTOR, NOW)
+  const sample = sampleArtifact(flow, snapshot)
+  const other = initialEditFlow(layoutInput(), ACTOR, NOW).flow
+  other.state.manualFrames = { B: 6 }
+  assert.throws(
+    () => completeScreenshotsApproval(other, snapshot, sample, ACTOR, LATER),
+    /快照与当前版本不一致/u,
+  )
+})

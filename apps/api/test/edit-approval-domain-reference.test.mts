@@ -110,3 +110,53 @@ test('参考模式必须确认同一区间内恰好 3 个不同关键帧', () =>
   loop = rechooseCandidates(loop, { version: 3 }, ACTOR, NOW).flow
   expectCode(() => rechooseCandidates(loop, { version: 4 }, ACTOR, NOW), 'EDIT_APPROVAL_RECHOOSE_EXHAUSTED')
 })
+
+import { displayChoices } from '../src/edit-approval/display.ts'
+
+test('CY-LAYOUT-FRAME 参考节点落在标题完整展示段，指定帧和手选优先且恢复可复现', () => {
+  const input = referenceInput()
+  input.binding = { ...input.binding, referencePalette: ['#000000', '#ffffff'] }
+  const { state } = initialEditFlow(input, ACTOR, NOW).flow
+  const auto = displayChoices(state)
+  assert.equal(new Set(auto.map((c) => c.frame)).size, 3)
+  for (const { frame, start, end, reason } of auto) {
+    assert.ok(start <= frame && frame < end)
+    assert.equal(reason, '稳定画面')
+    assert.ok((frame / 19 - 0.25) * 4 >= 1)
+  }
+  state.binding.proposalFrame = 20
+  assert.deepEqual(displayChoices(state), auto)
+  state.binding.proposalFrame = 7
+  const specified = displayChoices(state)
+  assert.equal(specified.filter((c) => c.reason === '方案指定').length, 1)
+  assert.equal(specified[0]?.frame, 7)
+  state.manualFrames = { A: 0 }
+  assert.equal(displayChoices(state)[0]?.frame, 0)
+  state.manualFrames = {}
+  assert.deepEqual(displayChoices(state), specified)
+  delete state.binding.proposalFrame
+  assert.deepEqual(displayChoices(state), auto)
+  state.manualFrames = { B: 7, C: 14 }
+  assert.deepEqual(
+    displayChoices(state)
+      .slice(1)
+      .map((c) => c.frame),
+    [7, 14],
+  )
+})
+
+test('CY-LAYOUT-FRAME 有效区间全在入场内时只取各段中点，帧率失效不展示', () => {
+  const input = referenceInput()
+  input.binding = { ...input.binding, referencePalette: ['#000000', '#ffffff'], proposalFrame: 10 }
+  const { state } = initialEditFlow(input, ACTOR, NOW).flow
+  state.sampleRange = { startFrame: 2, endFrame: 10, startSeconds: 1, endSeconds: 5 }
+  const choices = displayChoices(state)
+  assert.equal(choices.length, 3)
+  for (const choice of choices) {
+    assert.ok(choice.start >= 2 && choice.end <= 10)
+    assert.equal(choice.reason, '区间中点')
+    assert.equal(choice.frame, Math.floor((choice.start + choice.end) / 2))
+  }
+  state.timeline.fps = 0
+  assert.deepEqual(displayChoices(state), [])
+})

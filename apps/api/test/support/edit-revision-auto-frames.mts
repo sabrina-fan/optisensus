@@ -45,6 +45,7 @@ export function configureMedia(
   id: string,
   bytes: Buffer | 'render',
   durationPts = 1000,
+  beforeFinish?: () => Promise<void>,
 ) {
   const points: number[] = []
   sim.setProbe(id, {
@@ -70,7 +71,9 @@ export function configureMedia(
       assert.ok(r.operation === 'media.frame' && r.selection.strategy === 'timestamp')
       assert.deepEqual(r.output.sizing, { mode: 'box', maxWidth: 640, maxHeight: 960 })
       points.push(r.selection.point.pts)
-      void finish(sim, e, bytes).catch(() => sim.fail(e.executionId, 'INVALID_FRAME', false))
+      void Promise.resolve(beforeFinish?.())
+        .then(() => finish(sim, e, bytes))
+        .catch(() => sim.fail(e.executionId, 'INVALID_FRAME', false))
     },
   })
   return points

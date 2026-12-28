@@ -113,7 +113,7 @@ export type LayoutProposalInput = {
 }
 
 export function parseLayoutBody(body: unknown): LayoutProposalInput | undefined {
-  const source = body === undefined || body === null ? {} : body
+  const source = body ?? {}
   if (!isRecord(source)) return undefined
   if (!presentKeys(source, ['layoutKey', 'requestKey', 'frame']) || !validOptionalFrame(source))
     return undefined
