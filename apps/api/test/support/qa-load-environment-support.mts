@@ -186,13 +186,15 @@ function flowContextOf(context: BatchContext, businessUrl: string, group: Synthe
   }
 }
 
-async function startGateway(setup: QaLoadSetup): Promise<QaLoadGateway> {
+async function startGateway(setup: QaLoadSetup, runtimeModels = false): Promise<QaLoadGateway> {
   const gateway = await startQaLoadGateway({
-    routes: [
-      { prefix: '/v1/models/', target: setup.provider.url },
-      { prefix: '/v1/speech/', target: setup.provider.url },
-      { prefix: '/v1/usage/', target: setup.provider.url },
-    ],
+    routes: runtimeModels
+      ? []
+      : [
+          { prefix: '/v1/models/', target: setup.provider.url },
+          { prefix: '/v1/speech/', target: setup.provider.url },
+          { prefix: '/v1/usage/', target: setup.provider.url },
+        ],
     fallback: setup.urls.platformApi,
     tlsDir: resolve(setup.workspace, 'tls'),
   })
@@ -276,7 +278,7 @@ export async function startQaLoadServices(
   options: QaLoadEnvironmentOptions,
   managed: Map<string, ManagedService>,
 ): Promise<QaLoadServices> {
-  const gateway = await startGateway(setup)
+  const gateway = await startGateway(setup, options.runtimeModels)
   const baseEnv = businessBaseEnv(
     setup.context,
     setup.dirs,
@@ -301,6 +303,7 @@ export async function startQaLoadServices(
   const cy = await fixtureGroup(setup.context, setup.urls.businessApi, 'cy')
   const ic = await fixtureGroup(setup.context, setup.urls.businessApi, 'ic')
   const ctx = flowContextOf(setup.context, setup.urls.businessApi, cy)
+  if (options.runtimeModels) return { gateway, baseEnv, secrets, runtimeDb, groups: { cy, ic }, ctx }
   seedBookTranscription(setup.simulator, cy.namespace)
   seedLProfiles(setup.simulator, cy.namespace)
   seedLProfiles(setup.simulator, ic.namespace)

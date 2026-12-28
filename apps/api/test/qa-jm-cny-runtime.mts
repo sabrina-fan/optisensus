@@ -222,6 +222,7 @@ export async function price(
   secret: string,
   include480 = false,
   unpriced = false,
+  cancelPath?: string,
 ) {
   await post('credentials', { alias: credentialAlias, provider: 'seedance', mode: 'encrypted', secret }, 201)
   const purpose = 'video.generate'
@@ -249,7 +250,13 @@ export async function price(
           referenceRoles: ['reference', 'audio_reference', 'video_reference'],
           maxReferences: 8,
         },
-        providerOptions: { endpoint, timeoutMs: 5000, downloadTimeoutMs: 5000, maxVideoBytes: 8000000 },
+        providerOptions: {
+          endpoint,
+          ...(cancelPath ? { cancelPath } : {}),
+          timeoutMs: 5000,
+          downloadTimeoutMs: 5000,
+          maxVideoBytes: 8000000,
+        },
       },
     },
     201,
@@ -294,7 +301,7 @@ export async function runtime(t: TestContext, unpriced = false) {
   }
 }
 
-function usageReader(s: QaLoadSetup, group: SyntheticGroup) {
+export function usageReader(s: Pick<QaLoadSetup, 'context' | 'urls'>, group: SyntheticGroup) {
   const { manifest, runtimeSecrets } = s.context
   return async (usageId: string, view: 'detail' | 'cost') => {
     const actorId = group.account.userId

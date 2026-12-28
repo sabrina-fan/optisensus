@@ -17,6 +17,7 @@ export type QaLoadDirs = {
 }
 
 export type QaLoadEnvironmentOptions = {
+  runtimeModels?: boolean
   runId?: string
   platformPolicy?: string
   providerDelayMs?: number
