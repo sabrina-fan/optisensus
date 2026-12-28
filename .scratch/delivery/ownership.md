@@ -68,6 +68,7 @@
 | CY-007、CY-007-B | [CY-007](issues/CY-007.md) | 【CY·Studio】取帧批注、版本化改片与撤销 | FRAME-03 | CY-006 |
 | IC-003-B、IC-003-C | [IC-003-B](issues/IC-003-B.md) | 【无限画布】波形、蒙版、裁剪与取帧生成节点 | IC-003、SH-002-P | 无 |
 | IC-017 | [IC-017](issues/IC-017.md) | 【无限画布】脚本视频与示例工程 · 脚本视频与示例副本 | MP-007、SH-006、SH-007 | 无 |
+| IC-GLB | [IC-GLB](issues/IC-GLB.md) | 【无限画布】公司内部网站多人使用原版骨骼人偶 | IC-005 | 无 |
 | MP-005-D | [MP-005-D](issues/MP-005-D.md) | 【平台新增】AI 模型 · 云深度请求与回片 | MP-005 | 无 |
 | MP-005-I | [MP-005-I](issues/MP-005-I.md) | 【平台新增】AI 模型 · 图片、视频与工作流任务 | MP-005 | 无 |
 | MP-005-L、MP-005-O | [MP-005-L](issues/MP-005-L.md) | 【平台新增】百炼文本、视觉、工具与字幕识别 | MP-005 | 无 |
@@ -134,4 +135,4 @@
 | QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME@核心 | 无 |
 | QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC | QA-JM |
 | UI-006 | [UI-006](issues/UI-006.md) | 【即梦自动生成工作台】任务侧栏与口播制作 | UI-002、JM-001、JM-011 | 无 |
-| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB |

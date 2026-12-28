@@ -172,3 +172,5 @@ JM-CNY
 QA-UX
 # 四角色授权范围决定见 issues/SH-ROLES.md
 SH-ROLES
+# 公司内部网站多人使用原版人偶范围决定见 issues/IC-GLB.md
+IC-GLB
