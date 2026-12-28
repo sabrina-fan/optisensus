@@ -13,18 +13,18 @@ const commonParameters = new Set([
 
 type References = ModelGenerationSubmission['references']
 
-function supportsDimensions(
+function dimensionFailure(
   profile: ModelCapabilityView,
   submission: ModelGenerationSubmission,
   ratio: string | undefined,
 ) {
   const { generation } = profile
   const { resolution, aspectRatio } = submission
-  if (!generation?.kinds.includes('video')) return false
-  if (!resolution || !resolutions.has(resolution) || !generation.resolutions.includes(resolution))
-    return false
-  if (!ratio || !ratios.has(ratio)) return false
-  return aspectRatio === undefined || generation.aspectRatios.includes(aspectRatio)
+  if (!generation?.kinds.includes('video') || !resolution || !ratio) return 'combination'
+  if (!generation.resolutions.includes(resolution)) return 'combination'
+  if (aspectRatio !== undefined && !generation.aspectRatios.includes(aspectRatio)) return 'combination'
+  if (!resolutions.has(resolution) || !ratios.has(ratio)) return 'provider'
+  return undefined
 }
 
 function supportsDuration(duration: unknown, happyWan: boolean) {
@@ -38,6 +38,7 @@ function supportsParameters(
   resolution: ModelGenerationSubmission['resolution'],
   happyWan: boolean,
 ) {
+  if (!happyWan && (typeof parameters.prompt !== 'string' || !parameters.prompt.trim())) return false
   for (const name of Object.keys(parameters)) {
     if (!commonParameters.has(name) && (happyWan || name !== 'draft')) return false
   }
@@ -45,12 +46,13 @@ function supportsParameters(
   return supportsDuration(parameters.durationSec, happyWan)
 }
 
-function supportsReferences(references: References, happyWan: boolean) {
+function referenceFailure(references: References, happyWan: boolean) {
+  if (references.some((ref) => ref.realPerson && !ref.assetUri)) return 'authorization'
   for (const ref of references) {
-    if (ref.role === 'mask' || (ref.realPerson && !ref.assetUri)) return false
-    if (happyWan && ref.assetUri !== undefined) return false
+    if (ref.role === 'mask') return 'provider'
+    if (happyWan && ref.assetUri !== undefined) return 'provider'
   }
-  return true
+  return undefined
 }
 
 function supportsFrameTask(
@@ -101,19 +103,22 @@ function supportsTask(
 
 // MP-005 advertises these adapters' roles and dimensions in generation.
 // A profile can narrow the wire options, but cannot enable new provider modes.
-export function supportsVideoScene(
+export function videoSceneFailure(
   profile: ModelCapabilityView,
   submission: ModelGenerationSubmission,
   mediaTypes: readonly string[],
   parameters: Record<string, unknown>,
-): boolean {
-  if (submission.workflow !== undefined || (submission.count ?? 1) !== 1) return false
-  const { references, resolution, aspectRatio } = submission
+): 'combination' | 'authorization' | 'provider' | undefined {
+  const { references, resolution, aspectRatio, count = 1 } = submission
   const happyWan = profile.provider === 'happywan'
   const ratio = aspectRatio ?? (happyWan ? 'adaptive' : undefined)
-  if (!supportsDimensions(profile, submission, ratio)) return false
-  if (!supportsParameters(parameters, resolution, happyWan)) return false
-  if (!supportsReferences(references, happyWan)) return false
-
-  return supportsTask(references, mediaTypes, parameters, ratio === 'adaptive', happyWan)
+  if (submission.workflow !== undefined) return 'combination'
+  const dimensions = dimensionFailure(profile, submission, ratio)
+  if (dimensions) return dimensions
+  const invalidReference = referenceFailure(references, happyWan)
+  if (invalidReference) return invalidReference
+  if (count !== 1) return 'provider'
+  if (!supportsParameters(parameters, resolution, happyWan)) return 'provider'
+  if (!supportsTask(references, mediaTypes, parameters, ratio === 'adaptive', happyWan)) return 'combination'
+  return undefined
 }

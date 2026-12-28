@@ -34,8 +34,9 @@ function signature(secret: Buffer, proof: VideoProof) {
 
 async function prepare(deps: Dependencies, owner: VideoOwner, body: unknown) {
   const parsed = parseGenerationBody(body)
+  if (!parsed) accessFail('INVALID_INPUT', '请求参数不合法', 400, 'invalid_video')
   if (
-    !parsed?.expectedModel ||
+    !parsed.expectedModel ||
     parsed.kind !== 'video' ||
     parsed.workflow ||
     !['media.generate', 'video.generate'].includes(parsed.purpose)
@@ -78,6 +79,7 @@ async function quote({ client }: Dependencies, { caller, request, parsed, intent
     profile,
     parsed,
     request.input.generation.references.map((r) => r.sample.mediaType),
+    'video-order',
   )
   if (!check.ok) {
     const { code, status, message } = check.failure

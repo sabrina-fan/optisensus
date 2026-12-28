@@ -1,4 +1,4 @@
-import { supportsVideoScene } from './mp-005-video-preflight.ts'
+import { videoSceneFailure } from './mp-005-video-preflight.ts'
 import {
   MP005_GENERATION_KINDS,
   MP005_GENERATION_LIMITS,
@@ -322,10 +322,23 @@ function usesVideoAdapter(profile: ModelCapabilityView, submission: ModelGenerat
   return submission.kind === 'video' && (profile.provider === 'seedance' || profile.provider === 'happywan')
 }
 
+function videoFailure(
+  reason: NonNullable<ReturnType<typeof videoSceneFailure>>,
+  profile: ModelCapabilityView,
+  context: 'preflight' | 'video-order',
+) {
+  if (context !== 'video-order' || profile.provider !== 'seedance') return combinationUnsupported()
+  if (reason === 'authorization')
+    return failure(422, 'MODEL_GENERATION_AUTHORIZATION_REQUIRED', '模型生成缺少真人授权')
+  if (reason === 'provider') return failure(422, 'MODEL_GENERATION_UNSUPPORTED', '模型供应商不支持该生成任务')
+  return combinationUnsupported()
+}
+
 export function preflightGeneration(
   profile: ModelCapabilityView,
   submission: ModelGenerationSubmission,
   mediaTypes: readonly string[],
+  context: 'preflight' | 'video-order' = 'preflight',
 ): GenerationPreflightResult {
   const video = usesVideoAdapter(profile, submission)
   const unavailable = profileFailure(profile, submission, video)
@@ -334,7 +347,8 @@ export function preflightGeneration(
   if (parameters === undefined) return invalidParameters()
   if (mediaTypes.length !== submission.references.length) return combinationUnsupported()
   if (video) {
-    if (!supportsVideoScene(profile, submission, mediaTypes, parameters)) return combinationUnsupported()
+    const reason = videoSceneFailure(profile, submission, mediaTypes, parameters)
+    if (reason) return videoFailure(reason, profile, context)
   } else {
     const options = optionsFailure(profile, submission)
     if (options !== undefined) return options
