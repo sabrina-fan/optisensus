@@ -1,4 +1,5 @@
 'use client'
+import { rawQuantity, usageText, usageUnit } from '../../../../../../lib/usage-amount.ts'
 
 import type { StudioJobEvent, StudioJobView } from '../../../../../../lib/frame-studio-api.ts'
 import { formatRationalTime } from '../../../../../../lib/frame-studio-rational.ts'
@@ -189,12 +190,14 @@ function Reservations({ job }: { job: StudioJobView }) {
           data-testid="studio-reservation"
           data-unit={entry.unit}
           data-status={entry.status}
-          data-settled-amount={entry.settledAmount}
-          data-measured={entry.measuredQuantity ?? ''}
+          data-settled-amount={rawQuantity(entry.settledAmount)}
+          data-measured={rawQuantity(entry.measuredQuantity) ?? ''}
         >
-          预留 {entry.unit} · {reservationLabel(entry.status)}（{entry.status}） · 预估{' '}
-          {entry.estimatedAmount} · 实测 {entry.measuredQuantity ?? '—'} · 结算 {entry.settledAmount} · 释放{' '}
-          {entry.releasedAmount}
+          预留 {usageUnit(entry.unit)} · {reservationLabel(entry.status)}（{entry.status}） · 预估{' '}
+          {usageText(entry.unit, entry.estimatedAmount)} · 实测{' '}
+          {usageText(entry.unit, entry.measuredQuantity)} · 结算 {usageText(entry.unit, entry.settledAmount)}{' '}
+          · 冲正 {usageText(entry.unit, entry.reversedAmount)}
+          {entry.releasedAmount !== undefined && <> · 释放 {usageText(entry.unit, entry.releasedAmount)}</>}
           {entry.releaseReason ? ` · ${entry.releaseReason}` : ''}
         </p>
       ))}

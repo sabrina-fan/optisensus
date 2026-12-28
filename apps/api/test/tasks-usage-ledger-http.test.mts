@@ -343,6 +343,7 @@ test('MP-CNY 无币种历史预算和价目保留原值，不自动转为人民�
   const saved = bodyOf(await h.usage(sc, 'PUT', '/budgets', old), 200).account
   assert.partialDeepStrictEqual(saved, {
     limitAmount: 3256800,
+    feeCurrency: null,
     limitAmountCny: null,
     availableAmountCny: null,
   })

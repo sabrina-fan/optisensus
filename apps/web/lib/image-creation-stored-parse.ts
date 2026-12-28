@@ -1,3 +1,4 @@
+import { parseModelUsage } from './model-usage.ts'
 import { parseCameraControl } from './camera/camera-control.ts'
 import { asRecord } from './identity-client.ts'
 import { parseModelInvocation } from './model-settings-model.ts'
@@ -13,7 +14,6 @@ import type {
   ImageCreationStoredState,
   ImageCreationTask,
   ImageCreationTaskStatus,
-  ImageCreationUsage,
 } from './image-creation-types.ts'
 
 const RATIO = /^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$/u
@@ -163,29 +163,6 @@ function parseErrorRecord(value: unknown): ImageCreationError | undefined {
   return fields ? { ...fields } : undefined
 }
 
-const USAGE_KEYS = ['inputTokens', 'outputTokens', 'totalTokens', 'providerFeeMicros'] as const
-
-type UsageKey = (typeof USAGE_KEYS)[number]
-
-function isUsageKey(value: string): value is UsageKey {
-  return (USAGE_KEYS as readonly string[]).includes(value)
-}
-
-function parseUsageRecord(value: unknown): ImageCreationUsage | null | undefined {
-  if (value === null) return null
-  const record = asRecord(value)
-  if (!record) return undefined
-  if (Object.keys(record).some((key) => !isUsageKey(key))) return undefined
-  const usage: ImageCreationUsage = {}
-  for (const key of USAGE_KEYS) {
-    if (!Object.hasOwn(record, key)) continue
-    const parsed = safeInt(record[key], 0)
-    if (parsed === undefined) return undefined
-    usage[key] = parsed
-  }
-  return usage
-}
-
 type StoredTaskBase = Pick<
   ImageCreationTask,
   'id' | 'idempotencyKey' | 'createdAt' | 'updatedAt' | 'status' | 'snapshot'
@@ -222,7 +199,7 @@ type StoredTaskMeta = Pick<ImageCreationTask, 'invocationId' | 'invocation' | 'e
 function parseStoredTaskMeta(record: Record<string, unknown>): StoredTaskMeta | undefined {
   const invocation = optionalValue(record.invocation, parseModelInvocation)
   const error = optionalValue(record.error, parseErrorRecord)
-  const usage = optionalValue(record.usage, parseUsageRecord)
+  const usage = optionalValue(record.usage, parseModelUsage)
   if (!invocation.ok || !error.ok || !usage.ok) return undefined
   return {
     ...(typeof record.invocationId === 'string' ? { invocationId: record.invocationId } : {}),

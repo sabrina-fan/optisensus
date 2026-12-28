@@ -15,7 +15,12 @@ type ModelBudget = {
     | 'clip_sample'
     | 'narration_tail_frame'
     | 'narration_compose'
-  terms?: readonly { unit: 'provider_fee_micros' | 'compute_ms' | 'total_tokens'; estimateAmount: number }[]
+  limitAmountCny?: { currency: 'CNY'; amount: string }
+  terms?: readonly {
+    unit: 'provider_fee_micros' | 'compute_ms' | 'total_tokens'
+    estimateAmount: number
+    estimateAmountCny?: { currency: 'CNY'; amount: string }
+  }[]
   alsoFund?: readonly string[]
 }
 
@@ -32,6 +37,7 @@ export async function configureTestModelBudget(
       { unit: 'provider_fee_micros', estimateAmount: 100 },
       { unit: 'compute_ms', estimateAmount: 50 },
     ],
+    limitAmountCny,
     alsoFund = [],
   }: ModelBudget,
 ): Promise<void> {
@@ -42,7 +48,13 @@ export async function configureTestModelBudget(
       const budget = await client.request(`${base}/budgets`, {
         method: 'PUT',
         cookie: account.cookie,
-        body: { userId, model, unit, limitAmount: 1_000_000 },
+        body: {
+          userId,
+          model,
+          unit,
+          limitAmount: 1_000_000,
+          ...(unit === 'provider_fee_micros' && limitAmountCny && { limitAmountCny }),
+        },
       })
       assert.equal(budget.status, 200, `测试预算配置失败 ${budget.status}`)
     }

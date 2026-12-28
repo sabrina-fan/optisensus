@@ -1,7 +1,12 @@
 'use client'
 
 import type { CreationBilling, CreationModel } from '../../../../../../lib/book-studio-creation-client.ts'
-import { billingTermText, showsBillingTerms } from './studio-creation-model.ts'
+import {
+  billingDescription,
+  legacyBillingTerms,
+  billingTermText,
+  showsBillingTerms,
+} from './studio-creation-model.ts'
 import styles from './book-studio.module.css'
 
 export function ModelSummary({ model, testId }: { model: CreationModel; testId?: string }) {
@@ -39,22 +44,31 @@ export function BillingCard({
       </p>
     )
   }
+  const description = billingDescription(billing)
+  const legacy = showsBillingTerms(billing) ? legacyBillingTerms(billing.terms) : []
   return (
     <div className={styles.creationBilling} data-testid={testId}>
-      <strong>计费条件：{billing.description}</strong>
+      <strong>计费条件：{description}</strong>
       <span>
         任务类型 {billing.taskKind} · 操作 {billing.operation} · 模型 {billing.model}
       </span>
       <span>
         定价规则 {billing.pricingRuleId ?? '未绑定'} · 版本 {billing.pricingRuleVersion ?? '-'}
       </span>
-      {billing.status === undefined && showsBillingTerms(billing) ? (
+      {showsBillingTerms(billing) &&
+      !billing.terms.every((term) => description.includes(billingTermText(term))) ? (
         <ul>
           {billing.terms.map((term, index) => (
             <li key={index}>{billingTermText(term)}</li>
           ))}
         </ul>
       ) : null}
+      {legacy.length > 0 && (
+        <details>
+          <summary>旧版协议明细</summary>
+          {legacy.join('；')}
+        </details>
+      )}
       <code>计费摘要 {billing.digest}</code>
     </div>
   )

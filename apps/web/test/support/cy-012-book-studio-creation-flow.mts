@@ -348,6 +348,7 @@ async function verifyFollowAndConfirmBatchFree(
   await expect(freeRun.getByTestId('creation-pending-billing')).toContainText(
     '算力（毫秒）：按预估 6000 预留，按实际用量结算',
   )
+  await expect(freeRun.getByTestId('creation-pending-billing').locator('strong')).toContainText('0.002400')
   await expect(freeRun.getByTestId('creation-pending-billing')).toContainText(
     '供应商费用（微元）：按预估 2400 预留，按实际用量结算',
   )

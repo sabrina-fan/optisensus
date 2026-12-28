@@ -1,3 +1,5 @@
+import type { Cny } from './cny.ts'
+import { usageAmount } from './usage-amount.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import type { StudioBookDetail } from './book-studio-client.ts'
 
@@ -5,7 +7,8 @@ export type CreationModeId = 'smart' | 'random' | 'pick' | 'follow' | 'free'
 
 export type CreationBillingTerm = {
   unit: string
-  estimateAmount: number
+  estimateAmount?: number | null
+  estimateAmountCny?: Cny | null
   multiplierNumerator: number
   multiplierDenominator: number
 }
@@ -242,10 +245,21 @@ export function parseBook(payload: JsonRecord, fallback: string): StudioBookDeta
   return book as unknown as StudioBookDetail
 }
 
+function validBilling(raw: unknown) {
+  if (raw == null) return true
+  const billing = recordOf(raw)
+  if (!billing || !Array.isArray(billing.terms)) return false
+  return billing.terms.every((term: unknown) => {
+    const row = recordOf(term)
+    return row && typeof row.unit === 'string' && usageAmount(row, 'estimateAmount') !== undefined
+  })
+}
+
 function parseRun(value: unknown, fallback: string): CreationRun {
   const run = recordOf(value)
   if (
     run === undefined ||
+    !validBilling(run.billing) ||
     typeof run.id !== 'string' ||
     typeof run.mode !== 'string' ||
     typeof run.status !== 'string'
@@ -269,6 +283,7 @@ function parseCatalog(value: unknown): CreationCatalog {
     !Array.isArray(catalog.sources) ||
     !Array.isArray(catalog.unavailableSources) ||
     !Array.isArray(catalog.freeModels) ||
+    !catalog.freeModels.every((model: unknown) => validBilling(recordOf(model)?.billing)) ||
     typeof catalog.maxStyles !== 'number'
   ) {
     throw invalidResponse('创作目录响应无效')
@@ -283,6 +298,7 @@ function parsePlan(value: unknown): CreationPlan {
   const plan = recordOf(value)
   if (
     plan === undefined ||
+    !validBilling(plan.billing) ||
     typeof plan.mode !== 'string' ||
     typeof plan.styleId !== 'string' ||
     typeof plan.seed !== 'string'

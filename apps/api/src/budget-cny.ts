@@ -21,6 +21,7 @@ function money(record: FeeRecord, value: number | null, format = formatCny) {
 export function accountCny(record: BudgetAccountRecord, available: number) {
   if (record.unit !== FEE_UNIT) return {}
   return {
+    feeCurrency: record.feeCurrency ?? null,
     limitAmountCny: money(record, record.limitAmount),
     reservedAmountCny: money(record, record.reservedAmount),
     settledAmountCny: money(record, record.settledAmount),
@@ -32,6 +33,7 @@ export function accountCny(record: BudgetAccountRecord, available: number) {
 export function reservationCny(record: BudgetReservationRecord) {
   if (record.unit !== FEE_UNIT) return {}
   return {
+    feeCurrency: record.feeCurrency ?? null,
     estimatedAmountCny: money(record, record.estimatedAmount),
     settledAmountCny: money(record, record.settledAmount),
     reversedAmountCny: money(record, record.reversedAmount),
@@ -42,6 +44,7 @@ export function reservationCny(record: BudgetReservationRecord) {
 export function entryCny(record: LedgerEntryRecord) {
   if (record.unit !== FEE_UNIT) return {}
   return {
+    feeCurrency: record.feeCurrency ?? null,
     reservedDeltaCny: money(record, record.reservedDelta, formatCnyDelta),
     settledDeltaCny: money(record, record.settledDelta, formatCnyDelta),
     reversedDeltaCny: money(record, record.reversedDelta, formatCnyDelta),
@@ -49,7 +52,9 @@ export function entryCny(record: LedgerEntryRecord) {
 }
 
 export function termCny(term: FeeRecord & { unit: string; estimateAmount: number }) {
-  return term.unit === FEE_UNIT ? { estimateAmountCny: money(term, term.estimateAmount) } : {}
+  return term.unit === FEE_UNIT
+    ? { feeCurrency: term.feeCurrency ?? null, estimateAmountCny: money(term, term.estimateAmount) }
+    : {}
 }
 
 export function validLegacyFee(value: Record<string, unknown>): boolean {

@@ -141,7 +141,13 @@ async function configureBudget(apiBase: string, account: SessionAccount, workspa
     const response = await permissionApiRequest(apiBase, `${base}/budgets`, {
       method: 'PUT',
       cookie: account.cookie,
-      body: { userId: account.userId, model: FRAME_MODEL, unit, limitAmount },
+      body: {
+        userId: account.userId,
+        model: FRAME_MODEL,
+        unit,
+        limitAmount,
+        ...(unit === FEE && { limitAmountCny: { currency: 'CNY', amount: '1.000000' } }),
+      },
     })
     if (response.status !== 200) throw new Error(`预算配置失败: ${response.status} ${response.text}`)
   }
@@ -152,7 +158,13 @@ async function configureBudget(apiBase: string, account: SessionAccount, workspa
       taskKind: 'clip_frame',
       model: FRAME_MODEL,
       terms: [
-        { unit: FEE, estimateAmount: 300, multiplierNumerator: 1, multiplierDenominator: 1 },
+        {
+          unit: FEE,
+          estimateAmount: 300,
+          estimateAmountCny: { currency: 'CNY', amount: '0.000300' },
+          multiplierNumerator: 1,
+          multiplierDenominator: 1,
+        },
         { unit: DURATION, estimateAmount: 1000, multiplierNumerator: 1, multiplierDenominator: 1 },
       ],
     },

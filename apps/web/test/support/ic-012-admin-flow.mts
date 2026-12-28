@@ -64,6 +64,7 @@ export async function seedAdminFixtures(services: ModelWebServices): Promise<voi
       model: 'vendor-a-sync-v1',
       unit: 'provider_fee_micros',
       limitAmount: 100000,
+      limitAmountCny: { currency: 'CNY', amount: '0.100000' },
     },
   })
   assert.equal(budget.status, 200, budget.text)

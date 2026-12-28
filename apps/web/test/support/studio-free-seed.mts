@@ -35,8 +35,13 @@ export async function seedFreeCreation(
       model: profile.modelId,
       operation: 'book.free',
       taskKind: profile.profileKey === 'free-variant' ? 'model_invocation' : 'book_free',
+      limitAmountCny: { currency: 'CNY', amount: '1.000000' },
       terms: [
-        { unit: 'provider_fee_micros', estimateAmount: 2400 },
+        {
+          unit: 'provider_fee_micros',
+          estimateAmount: 2400,
+          estimateAmountCny: { currency: 'CNY', amount: '0.002400' },
+        },
         { unit: 'compute_ms', estimateAmount: 6000 },
       ],
     })

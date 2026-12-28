@@ -172,6 +172,7 @@ export type SimUsage = {
   outputTokens: number
   totalTokens: number
   providerFeeMicros?: number
+  providerFeeCny?: { currency: 'CNY'; amount: string }
 }
 
 export type SimModeStatus = 'succeeded' | 'failed' | 'interrupted'

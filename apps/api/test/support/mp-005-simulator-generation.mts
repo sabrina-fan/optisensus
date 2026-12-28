@@ -21,6 +21,7 @@ const GENERATION_USAGE: SimUsage = {
   outputTokens: 20,
   totalTokens: 70,
   providerFeeMicros: 80,
+  providerFeeCny: { currency: 'CNY', amount: '0.000080' },
 }
 
 function combinationUnsupported(): never {
