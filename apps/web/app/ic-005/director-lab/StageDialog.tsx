@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, type ReactNode, type KeyboardEvent } from 'react'
 import { AssetPanel } from './AssetPanel.tsx'
 import { CameraPanel } from './CameraPanel.tsx'
 import { CapturePanel } from './CapturePanel.tsx'
@@ -24,7 +24,8 @@ function cycleFocus(event: KeyboardEvent<HTMLDialogElement>) {
   ;(target ?? dialog).focus()
 }
 
-export function StageDialog({ controller }: { controller: DirectorLabController }) {
+type DialogProps = { controller: DirectorLabController; saveStatus?: ReactNode }
+export function StageDialog({ controller, saveStatus }: DialogProps) {
   const { project } = controller
   const busy = controller.capturing || controller.loading
   const ref = useRef<HTMLDialogElement>(null)
@@ -59,13 +60,13 @@ export function StageDialog({ controller }: { controller: DirectorLabController 
         data-cameras={project.cameras.length}
         data-assets={project.assets.length}
       >
-        <StageHeader controller={controller} busy={busy} />
+        <StageHeader saveStatus={saveStatus} controller={controller} busy={busy} />
         <StageContent controller={controller} />
       </div>
     </dialog>
   )
 }
-function StageHeader({ controller, busy }: { controller: DirectorLabController; busy: boolean }) {
+function StageHeader({ controller, busy, saveStatus }: DialogProps & { busy: boolean }) {
   const { project } = controller
   return (
     <header className={styles.dialogHeader}>
@@ -76,7 +77,7 @@ function StageHeader({ controller, busy }: { controller: DirectorLabController; 
         <h2 className={styles.dialogTitle}>角色、模型与机位取景</h2>
         {controller.document.directorId && (
           <p className={styles.meta}>
-            节点 {controller.document.directorId} · 截图时自动保存，也可单独保存机位。关闭会丢弃未保存的修改。
+            节点 {controller.document.directorId} · {saveStatus}
           </p>
         )}
         {controller.actionError && <p role="alert">{controller.actionError}</p>}

@@ -1,7 +1,8 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import { saveCanvasDocument } from '../../../lib/canvas-archive-client.ts'
+import { DirectorSave, writeBlocks, type SaveOptions, type WriteBlock } from './director-save.ts'
+import { directorWriter, openDraft, validateFixtures, type DirectorDraft } from './director-draft.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { CaptureNodeCard } from './CanvasPanel.tsx'
 import { StageDialog } from './StageDialog.tsx'
@@ -9,7 +10,6 @@ import { errorMessage } from './capture.ts'
 import { applyDirectorProject, createInitialDocument, isCaptureNode, projectOf } from './document.ts'
 import { migrateActors } from './ue-migration.ts'
 import { actorEndpoint } from './ue-loader.ts'
-import { PROP_FIXTURE } from './fixtures.ts'
 import type { LabDocument } from './model.ts'
 import { useDirectorLab } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
@@ -21,6 +21,12 @@ type Props = {
   onSaved: () => void | Promise<void>
 }
 
+function newDirectorId(nodes: LabDocument['nodes']) {
+  let index = 2
+  while (nodes.some((n) => n.id === 'director-' + index)) index++
+  return 'director-' + index
+}
+
 function openDirector(canvas: CanvasProject, selected?: string): LabDocument {
   const { nodes, edges, media } = canvas.document
   const existing = nodes.find((node) => node.id === selected && node.type === 'director')
@@ -29,38 +35,29 @@ function openDirector(canvas: CanvasProject, selected?: string): LabDocument {
   const template = initial.nodes[0]!
   const director = existing ?? {
     ...template,
-    id: nodes.some((node) => node.id === template.id) ? 'director-' + crypto.randomUUID() : template.id,
+    id: nodes.some((node) => node.id === template.id) ? newDirectorId(nodes) : template.id,
     position: { x: nodes.reduce((x, node) => Math.max(x, node.position.x + node.width + 96), 120), y: 96 },
     metadata: { status: 'success' },
   }
   const draft = { directorId: director.id, nodes: existing ? nodes : [...nodes, director], edges, media }
   if (director.metadata.directorProject === undefined) return applyDirectorProject(draft, projectOf(initial))
   const opened = migrateActors(draft, (message) => window.confirm(message))
-  const project = projectOf(opened)
-  for (const asset of project.assets) {
-    if (asset.source === 'fixture' && ![PROP_FIXTURE].some((f) => f.path === asset.sourceRef)) {
-      throw new Error('该工程引用了非本机合成模型，已阻止加载')
-    }
-  }
+  validateFixtures(opened)
   return opened
 }
 
-const writeBlocks = {
-  412: '画布版本已变化，请返回画布后重新打开导演台',
-  403: '无权写入当前画布，请刷新页面核对权限',
-}
-type WriteBlock = keyof typeof writeBlocks
-type StageProps = Props & {
-  initial: LabDocument
-  onClose: (saved: boolean) => void
-  blocked: WriteBlock | null
-  onBlock: (status: WriteBlock) => void
-}
-function useCanvasStage({ canvas, workspaceId, initial, onClose, blocked, onBlock }: StageProps) {
-  const [document, setDocument] = useState(initial)
+type StageProps = Props &
+  SaveOptions & {
+    onClose: (saved: boolean) => void
+    blocked: WriteBlock | null
+  }
+function useCanvasStage(props: StageProps) {
+  const { canvas, workspaceId, blocked, onClose } = props
+  const [document, setDocument] = useState(props.draft.document)
   const documentRef = useRef(document)
-  const version = useRef(canvas.version)
-  const [savedVersion, setSavedVersion] = useState(canvas.version)
+  const [status, setStatus] = useState({ text: '', retry: false, version: canvas.version, dirty: false })
+  const [writer] = useState(() => new DirectorSave(props, setStatus))
+  useLayoutEffect(() => writer.start(), [writer])
   const controller = useDirectorLab(
     {
       document,
@@ -71,42 +68,76 @@ function useCanvasStage({ canvas, workspaceId, initial, onClose, blocked, onBloc
       commitDocument(next) {
         documentRef.current = next
         setDocument(next)
+        writer.edit(next)
       },
-      async saveCapture({ nodes, edges, media }) {
-        const saved = await saveCanvasDocument(workspaceId, canvas.id, version.current, {
-          ...canvas.document,
-          nodes,
-          edges,
-          media,
-        })
-        if (!saved.ok) {
-          if (saved.error.status === 413) throw new Error('画布文档超过大小限制，无法继续追加截图')
-          const { status } = saved.error
-          if (status === 412 || status === 403) {
-            onBlock(status)
-            throw new Error(writeBlocks[status])
-          }
-          throw new Error(saved.error.message)
-        }
-        if (saved.value.id !== canvas.id || saved.value.version !== version.current + 1)
-          throw new Error('画布版本不匹配')
-        version.current = saved.value.version
-        setSavedVersion(saved.value.version)
-      },
+      saveCapture: writer.manual,
     },
     actorEndpoint(workspaceId, canvas.id),
-    { workspaceId, canvasId: canvas.id, canvasVersion: savedVersion },
+    { workspaceId, canvasId: canvas.id, canvasVersion: status.version },
   )
-  return {
-    ...controller,
-    captureBlockedReason: blocked === null ? controller.captureBlockedReason : writeBlocks[blocked],
-    closeStage: () => onClose(version.current !== canvas.version),
+  const capture: typeof controller.actions.capture = async (mode) => {
+    writer.pause(true)
+    try {
+      await controller.actions.capture(mode)
+    } finally {
+      writer.pause(false)
+    }
   }
+  const state = controller.captureState
+  const stale = state.text.startsWith('已保存') && status.dirty
+  const controls = {
+    ...controller,
+    actions: { ...controller.actions, capture },
+    captureState: stale ? { state: 'idle' as const, text: '工程有新修改' } : state,
+    captureBlockedReason: blocked === null ? controller.captureBlockedReason : writeBlocks[blocked],
+    closeStage: () => writer.close(onClose),
+  }
+  return { controls, writer, status }
 }
-
 function CanvasStage(props: StageProps) {
-  const controller = useCanvasStage(props)
-  return <StageDialog controller={controller} />
+  const { controls, writer, status } = useCanvasStage(props)
+  const notice = (
+    <SaveNotice
+      status={status}
+      writer={writer}
+      blocked={props.blocked}
+      onClose={props.onClose}
+      busy={controls.capturing}
+    />
+  )
+  return <StageDialog controller={controls} saveStatus={notice} />
+}
+function SaveNotice({
+  status,
+  writer,
+  blocked,
+  onClose,
+  busy,
+}: Pick<StageProps, 'blocked' | 'onClose'> & {
+  status: { text: string; retry: boolean; dirty: boolean }
+  writer: DirectorSave
+  busy: boolean
+}) {
+  return (
+    <span data-testid="director-save-status" role="status">
+      {status.text}
+      {blocked === 412 && status.dirty && (
+        <button
+          type="button"
+          className={styles.secondaryButton}
+          disabled={busy}
+          onClick={() => writer.discard(onClose)}
+        >
+          放弃本地修改并重载
+        </button>
+      )}
+      {status.retry && (
+        <button type="button" disabled={busy} className={styles.secondaryButton} onClick={writer.retry}>
+          重试保存
+        </button>
+      )}
+    </span>
+  )
 }
 
 // Saving changes the canvas version and remounts the controls. Follow the
@@ -138,28 +169,51 @@ function useDirectorReturn(workspaceId: string, canvasId: string) {
   return { panel, entry, remember, follow }
 }
 
-export function CanvasDirectors(props: Props) {
+function useStageEntry(props: Props) {
   const { panel, entry, remember, follow } = useDirectorReturn(props.workspaceId, props.canvas.id)
-  const [draft, setDraft] = useState<LabDocument | null>(null)
+  const [draft, setDraft] = useState<{ userId: string; draft: DirectorDraft } | null>(null)
+  const [opening, setOpening] = useState(false)
   // The parent keys this component by workspace, canvas and version.
   const [blocked, setBlocked] = useState<WriteBlock | null>(null)
   const [error, setError] = useState('')
-  const { canvas, disabled, onSaved } = props
-  const directors = canvas.document.nodes.filter((node) => node.type === 'director')
-  const open = (button: HTMLButtonElement, id?: string) => {
+  const { canvas, onSaved } = props
+
+  const open = async (button: HTMLButtonElement, id?: string) => {
+    if (opening) return
     remember(button)
     try {
       setError('')
-      setDraft(openDirector(canvas, id))
+      setOpening(true)
+      const initial = openDirector(canvas, id)
+      const userId = await directorWriter(props.workspaceId)
+      if (!userId) {
+        setBlocked(403)
+        return
+      }
+      setDraft({ userId, draft: openDraft(initial, [userId, props.workspaceId, canvas.id]) })
     } catch (cause) {
       setError(errorMessage(cause))
+    } finally {
+      setOpening(false)
     }
   }
   function close(saved: boolean) {
-    if (saved) follow(draft?.directorId)
+    if (saved) follow(draft?.draft.document.directorId)
     setDraft(null)
+    if (blocked === 412) setBlocked(null)
     if (saved || blocked === 412) void onSaved()
   }
+  function onBlock(code: WriteBlock, hide: boolean) {
+    setBlocked(code)
+    if (hide) setDraft(null)
+  }
+  return { panel, entry, draft, opening, blocked, error, open, close, onBlock }
+}
+
+export function CanvasDirectors(props: Props) {
+  const { panel, entry, draft, opening, blocked, error, open, close, onBlock } = useStageEntry(props)
+  const { canvas, disabled } = props
+  const directors = canvas.document.nodes.filter((n) => n.type === 'director')
   return (
     <section ref={panel} data-testid="canvas-directors" className={styles.shotGrid}>
       <div className={styles.dialogActions}>
@@ -168,8 +222,9 @@ export function CanvasDirectors(props: Props) {
             className={styles.secondaryButton}
             type="button"
             data-testid="canvas-director-new"
+            aria-busy={opening}
             disabled={disabled || blocked !== null}
-            onClick={(e) => open(e.currentTarget)}
+            onClick={(e) => void open(e.currentTarget)}
           >
             新建三维导演台并取景
           </button>
@@ -181,8 +236,9 @@ export function CanvasDirectors(props: Props) {
             type="button"
             className={styles.secondaryButton}
             data-testid={'canvas-director-' + node.id}
+            aria-busy={opening}
             disabled={disabled || blocked !== null}
-            onClick={(e) => open(e.currentTarget, node.id)}
+            onClick={(e) => void open(e.currentTarget, node.id)}
           >
             导演台取景 · {node.title}（{node.id}）
           </button>
@@ -194,7 +250,7 @@ export function CanvasDirectors(props: Props) {
         <CaptureNodeCard key={node.id} node={node} />
       ))}
       {draft && !disabled && (
-        <CanvasStage {...props} initial={draft} onClose={close} blocked={blocked} onBlock={setBlocked} />
+        <CanvasStage {...props} {...draft} onClose={close} blocked={blocked} onBlock={onBlock} />
       )}
     </section>
   )

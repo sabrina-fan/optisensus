@@ -1,3 +1,4 @@
+import './support/ic-005-save.mts'
 import { returnToOverviewAfterLogin, submitLoginForm } from './support/permissions-web-browser.mts'
 import { fbx, materialPixels } from './support/ic-005-color-panels.mts'
 import assert from 'node:assert/strict'
