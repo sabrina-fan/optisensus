@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { runAdapter } from '../adapter.mts'
 import {
   createInitialDocument,
@@ -11,7 +12,7 @@ import {
   cameraCapturePlan,
   type CameraPatch,
 } from '../../../apps/web/app/ic-005/director-lab/project.ts'
-import { PROP_FIXTURE } from '../../../apps/web/app/ic-005/director-lab/fixtures.ts'
+import { PROP_FIXTURE, UE_ACTOR } from '../../../apps/web/app/ic-005/director-lab/fixtures.ts'
 import { cameraBasis, projectPoint } from '../../../apps/web/app/ic-005/director-lab/math.ts'
 import type { Vec3 } from '../../../apps/web/app/ic-005/director-lab/model.ts'
 const {
@@ -22,8 +23,24 @@ const {
   parseCanvasDirectorProject,
 } = await import('../../../apps/api/src/canvas/index.ts')
 type Input = { camera: CameraPatch; points: Vec3[]; revision?: number; cameraId?: string }
-function cameraScene(input: Input) {
+// IC-005 原样例使用换模前的工程。只恢复保存的资源描述，不读取旧模型。
+function legacyDocument() {
   const initial = createInitialDocument()
+  const project = projectOf(initial)
+  const actor = project.assets.find((asset) => asset.kind === 'character')
+  assert.ok(actor)
+  Object.assign(actor, {
+    name: '合成角色',
+    sourceRef: '/ic-005/models/director-mannequin-original.glb',
+    storageKey: 'director:model:mannequin-glb',
+    bytes: 78716,
+    sha256: '0ec35f74936a421e6338521f32b1d8a46e18c3d4404c52d4fd782140883521f9',
+    color: '#5b9cf6',
+  })
+  return applyDirectorProject(initial, project)
+}
+
+function cameraScene(input: Input, initial: ReturnType<typeof createInitialDocument>) {
   const scene = addFixtureModel(projectOf(initial), PROP_FIXTURE)
   const third = addCamera(addCamera(scene.project).project)
   const project = updateCamera(third.project, third.camera.id, input.camera)
@@ -34,8 +51,9 @@ function cameraScene(input: Input) {
   })
   return { doc, plan, project }
 }
-await runAdapter((input: Input) => {
-  const { doc, plan, project } = cameraScene(input)
+function take(input: Input, scene: ReturnType<typeof cameraScene>) {
+  const { doc, plan, project } = scene
+  const before = structuredClone(doc)
   let capture
   try {
     capture = captureDirectorFrame(doc, {
@@ -54,6 +72,7 @@ await runAdapter((input: Input) => {
     })
   } catch (error) {
     if (!(error instanceof CanvasError && error.code === 'INVALID_CANVAS_DOCUMENT')) throw error
+    assert.deepEqual(doc, before)
     return {
       error: error.code,
       nodes: doc.nodes.map((n) => n.type),
@@ -62,6 +81,10 @@ await runAdapter((input: Input) => {
     }
   }
   const saved = parseCanvasDocument(JSON.parse(JSON.stringify(capture.document)))
+  assert.deepEqual(saved.media, [
+    ...before.media,
+    { storageKey: 'shot', path: 'shot.png', mimeType: 'image/png', bytes: 123 },
+  ])
   const m = saved.nodes.find((n) => n.id === 'shot')!.metadata
   const reopened = parseCanvasDirectorProject(
     saved.nodes.find((n) => n.type === 'director')!.metadata.directorProject,
@@ -87,4 +110,22 @@ await runAdapter((input: Input) => {
     assets,
     position: camera.transform.position,
   }
+}
+
+await runAdapter((input: Input) => {
+  const legacy = take(input, cameraScene(input, legacyDocument()))
+  const current = cameraScene(input, createInitialDocument())
+  assert.equal(current.project.assets.find((asset) => asset.kind === 'character')?.sha256, UE_ACTOR.sha256)
+  assert.deepEqual(
+    current.doc.media.map((item) => item.sha256),
+    [PROP_FIXTURE.sha256],
+  )
+  const result = take(input, current)
+  if (legacy.error) {
+    assert.equal(result.error, legacy.error)
+    assert.equal(result.media, current.doc.media.length)
+  } else {
+    assert.deepEqual(result, legacy)
+  }
+  return legacy
 })
