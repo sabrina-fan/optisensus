@@ -5,9 +5,12 @@ import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './supp
 import type { PermissionContext } from './support/permissions-http-flow.mts'
 import { createNamedProject, createSyntheticGroup } from './support/projects-http-flow.mts'
 import assert from 'node:assert/strict'
-import { jmSend, taskOf, updateTask } from './support/jm-http-flow.mts'
+import { jmSend, jmTaskPath, taskOf, updateTask } from './support/jm-http-flow.mts'
 import {
   createTourTask,
+  getTourTask,
+  TOUR_SEGMENTS,
+  snapshotSegments,
   readTour,
   tourTaskPath,
   tourDetailOf,
@@ -141,4 +144,39 @@ test('只改带看基础服装也要更新分镜、当前提示词和快照，�
   assert.equal(versions.length, 2)
   assert.deepEqual(versions[1]?.snapshot, before.snapshot)
   assert.deepEqual(versions[0]?.snapshot, after.snapshot)
+})
+
+test('保存分段拒绝过短步行路线，原版本和其他段换装不变，最短时长仍可保存', async () => {
+  const base = await tourBaseOf('keep-route')
+  const task = await createTourTask(base)
+  const plan = tourRows()
+  plan[0] = { area: 'production', movement: 'walk', end_area: 'inspection' }
+  plan[1] = { area: 'display', movement: 'stay', outfit_mode: 'custom', outfit_custom: '蓝色工装外套' }
+  const saved = await saveTour(base, task.id, { expectedVersion: task.version, plan })
+  assert.equal(saved.status, 200)
+  const before = await getTourTask(base, task.id)
+  const route = tourDetailOf(await readTour(base, task.id))
+  const path = jmTaskPath(base.group, base.project.id) + '/' + task.id + '/segments'
+  const resize = (duration: number) =>
+    jmSend(base.ctx, base.group, 'PUT', path, {
+      expectedVersion: before.version,
+      segments: TOUR_SEGMENTS.map((row, i) => (i === 0 ? { ...row, duration } : row)),
+    })
+  const rejected = await resize(10)
+  assert.equal(rejected.status, 400)
+  assert.deepEqual(rejected.body, {
+    code: 'JM_TOUR_PLAN_INVALID',
+    message: '这条路线建议至少16秒，请选择较近终点、延长本段或留在本区域',
+  })
+  assert.deepEqual(await getTourTask(base, task.id), before)
+  assert.deepEqual(tourDetailOf(await readTour(base, task.id)), route)
+  const updated = taskOf(await resize(16), 200)
+  assert.equal(updated.version, before.version + 1)
+  const after = tourDetailOf(await readTour(base, task.id))
+  assert.equal(after.route_version, 3)
+  const rows = snapshotSegments(after)
+  assert.equal(rows[0]?.duration, 16)
+  assert.equal(rows[0]?.end_area, 'inspection')
+  assert.equal(rows[1]?.area, 'display')
+  assert.equal(rows[1]?.outfit_custom, '蓝色工装外套')
 })
