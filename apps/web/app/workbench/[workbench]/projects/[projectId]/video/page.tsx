@@ -6,7 +6,7 @@ import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
-import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
+import { permissionLabel, roleLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { VideoWorkspace } from './VideoWorkspace.tsx'
 
@@ -138,7 +138,7 @@ function VideoPageMeta({
       <div>
         <dt>成员角色</dt>
         <dd data-testid="video-role" data-role={detail.role}>
-          {ROLE_LABELS[detail.role]}
+          {roleLabel(detail)}
         </dd>
       </div>
       <div>

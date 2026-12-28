@@ -4,6 +4,7 @@ import { StateView } from '@optisensus/ui'
 
 import { buildShellNavigation, overviewNavigationKey } from '../../lib/shell-navigation.ts'
 import {
+  roleLabel,
   isManagerRole,
   permissionLabel,
   ROLE_LABELS,
@@ -74,7 +75,7 @@ function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
           headingLevel={2}
           testId="workspace-empty"
           title="尚未加入任何工作空间"
-          description="请联系空间所有者邀请你加入。"
+          description="请联系平台管理员分配工作台权限。"
           className="workspace-empty-state"
         />
       ) : (
@@ -105,7 +106,7 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceEntry }) {
       <header className={styles.spaceHead}>
         <h2 data-testid="workspace-name">{workspace.name}</h2>
         <span data-testid="workspace-role" data-role={workspace.role}>
-          {ROLE_LABELS[workspace.role]}
+          {workspace.role ? ROLE_LABELS[workspace.role] : '逐台授权'}
         </span>
         {isManagerRole(workspace.role) ? (
           <a
@@ -124,7 +125,7 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceEntry }) {
           headingLevel={3}
           testId="workbench-empty"
           title="尚未开通任何工作台"
-          description="空间所有者开通后，入口会出现在这里。"
+          description="管理员开通后，入口会出现在这里。"
           className="workspace-empty-state"
         />
       ) : (
@@ -171,6 +172,7 @@ function WorkbenchLinkCard({ workspace, entry }: { workspace: WorkspaceEntry; en
           {entry.label}
         </span>
         <span data-testid="workbench-permission" data-can-write={String(canWrite)}>
+          {entry.entitlementId ? roleLabel(entry) + ' · ' : ''}
           {permissionLabel(canWrite)}
         </span>
         <span aria-hidden="true">↗</span>

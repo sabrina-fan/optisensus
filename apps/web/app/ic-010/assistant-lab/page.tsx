@@ -40,8 +40,8 @@ type WorkspaceListData = Extract<Awaited<ReturnType<typeof loadWorkspaceList>>, 
 function icWorkspaceOptions(workspaces: WorkspaceListData): AssistantWorkspaceOption[] {
   return workspaces.flatMap((workspace) => {
     const entry = workspace.workbenches.find((item) => item.workbench === 'ic')
-    if (!entry) return []
-    return [{ id: workspace.id, name: workspace.name, role: workspace.role, canWrite: entry.canWrite }]
+    if (!entry?.role) return []
+    return [{ id: workspace.id, name: workspace.name, role: entry.role, canWrite: entry.canWrite }]
   })
 }
 

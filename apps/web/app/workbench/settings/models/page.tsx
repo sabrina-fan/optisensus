@@ -12,7 +12,7 @@ import {
 } from '../../../../lib/workbench-access.ts'
 import {
   permissionLabel,
-  ROLE_LABELS,
+  roleLabel,
   type WorkbenchDetail,
   type WorkbenchKind,
   type WorkspaceEntry,
@@ -168,7 +168,7 @@ function Switcher({
 }
 
 function SettingsMeta({ detail }: { detail: WorkbenchDetail }) {
-  const canManage = detail.role === 'owner' || detail.role === 'admin'
+  const canManage = detail.canConfigure ?? (detail.role === 'owner' || detail.role === 'admin')
   return (
     <dl className="meta">
       <div>
@@ -178,7 +178,7 @@ function SettingsMeta({ detail }: { detail: WorkbenchDetail }) {
       <div>
         <dt>成员角色</dt>
         <dd data-testid="model-settings-role" data-role={detail.role}>
-          {ROLE_LABELS[detail.role]}
+          {roleLabel(detail)}
         </dd>
       </div>
       <div>

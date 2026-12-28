@@ -70,7 +70,7 @@ function AdminMeta({ workspace, entry }: { workspace: WorkspaceEntry; entry: Wor
       <div>
         <dt>成员角色</dt>
         <dd data-testid="admin-role" data-role={workspace.role}>
-          {ROLE_LABELS[workspace.role]}
+          {workspace.role && ROLE_LABELS[workspace.role]}
         </dd>
       </div>
       <div>
@@ -128,6 +128,7 @@ export function AdminConsoleView({
   workspace: WorkspaceEntry
   entry: WorkbenchEntry | undefined
 }) {
+  if (!workspace.role) return null
   const target: AdminConsoleTarget = {
     workspaceId: workspace.id,
     workspaceName: workspace.name,

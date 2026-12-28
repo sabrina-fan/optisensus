@@ -10,6 +10,10 @@ export type ProjectSummary = {
 }
 
 export type WorkbenchEntry = {
+  role?: WorkspaceRole
+  entitlementId?: string
+  canConfigure?: boolean
+  canManageMembers?: boolean
   workbench: WorkbenchKind
   label: string
   canWrite: boolean
@@ -19,17 +23,13 @@ export type WorkbenchEntry = {
 export type WorkspaceEntry = {
   id: string
   name: string
-  role: WorkspaceRole
+  role: WorkspaceRole | null
   workbenches: WorkbenchEntry[]
 }
 
-export type WorkbenchDetail = {
+export type WorkbenchDetail = WorkbenchEntry & {
   workspace: { id: string; name: string }
   role: WorkspaceRole
-  workbench: WorkbenchKind
-  label: string
-  canWrite: boolean
-  projects: ProjectSummary[]
 }
 
 export const ROLE_LABELS: Readonly<Record<WorkspaceRole, string>> = {
@@ -43,6 +43,15 @@ export function permissionLabel(canWrite: boolean): string {
   return canWrite ? '可读写' : '只读'
 }
 
-export function isManagerRole(role: WorkspaceRole): boolean {
+export function isManagerRole(role: WorkspaceRole | null): boolean {
   return role === 'owner' || role === 'admin'
+}
+
+export function roleLabel(entry: WorkbenchEntry) {
+  if (!entry.role) return ''
+  if (!entry.entitlementId) return ROLE_LABELS[entry.role]
+  return { admin: '工作台管理员', member: '普通用户', viewer: '只读用户', owner: '所有者' }[entry.role]
+}
+export function canConfigure(detail: WorkbenchDetail) {
+  return detail.canConfigure ?? isManagerRole(detail.role)
 }
