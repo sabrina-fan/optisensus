@@ -4,7 +4,7 @@
 
 **Blocked by:** ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006
 
-**签收前置**　IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB
+**签收前置**　IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB、IC-DIR-SHOT、IC-DIR-SCENE、IC-DIR-CROWD、IC-DIR-ASSET、IC-DIR-VIDEO、IC-DIR-SAVE、IC-CLIPBOARD、CY-LAYOUT-FRAME
 
 **Status:** ready-for-human
 
@@ -13,6 +13,12 @@
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
 ## 验收标准
+
+- [ ] 按 [IC-CLIPBOARD](IC-CLIPBOARD.md) 复验同一正式画布成组复制、内部连线、整次撤销和保存重开，核实未重复发单或扣费。
+
+- [ ] 按 [CY-LAYOUT-FRAME](CY-LAYOUT-FRAME.md) 复验排版手选、方案指定、稳定区间和中点回退，核对有无参考片两条路径的渲染图、版本审批和选帧零新增模型调用。
+
+- [ ] 按[三维导演台补充范围](../director-decision.md)逐项复核 01～15 的九张执行票及同工程联验。核对静态取景、环绕选图、个人模型复用、时间轴和 MP4 回写，确认构图辅助不进入截图或成片。验证自动保存、断网恢复和双窗口冲突保护，重开后核验来源、权限和成片可播放性。
 
 - [ ] 复核 [SH-ROLES](SH-ROLES.md) 迁移、工作台独立授权和最后一名平台管理员保护。确认前端整改后 [QA-UX](QA-UX.md) 已按四角色完成实页复验，原版有效功能、项目工具归位和未决差异均有记录。
 

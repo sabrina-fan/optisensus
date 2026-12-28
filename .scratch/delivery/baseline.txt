@@ -174,3 +174,31 @@ QA-UX
 SH-ROLES
 # 公司内部网站多人使用原版人偶范围决定见 issues/IC-GLB.md
 IC-GLB
+# 三维导演台第 01～15 项范围决定见 director-decision.md
+IC-DIR/01
+IC-DIR/02
+IC-DIR/03
+IC-DIR/04
+IC-DIR/05
+IC-DIR/06
+IC-DIR/07
+IC-DIR/08
+IC-DIR/09
+IC-DIR/10
+IC-DIR/11
+IC-DIR/12
+IC-DIR/13
+IC-DIR/14
+IC-DIR/15
+# 三台模型协议自动兼容范围决定见 issues/MP-SCHEMA.md
+MP-SCHEMA
+SH-AI-MODE
+# API 视频缺价及带水印样片范围见 cny-decision.md、video-provider-handoff.md
+MP-VIDEO-PRICE
+JM-WATERMARK
+# IC-002 正式画布补充操作
+IC-CLIPBOARD
+# JM-010、JM-011 视频生成进度与返回恢复
+JM-PROGRESS
+# CY-006、CY-007 排版展示帧
+CY-LAYOUT-FRAME
