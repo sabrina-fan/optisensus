@@ -67,7 +67,10 @@ async function chart() {
   const z3 = resolve('.venv', process.platform === 'win32' ? 'Scripts/z3.exe' : 'bin/z3')
   const results = command(z3, ['-T:15', 'Quota.smt2'])
   assert.deepEqual(results.split(/\s+/), ['sat', 'unsat', 'sat'])
-  writeFileSync(join(scratch, 'z3.txt'), results)
+  const amounts = command(z3, ['-T:15', 'Cny.smt2'])
+  assert.deepEqual(amounts.split(/\s+/), ['unsat', 'sat', 'sat', 'sat'])
+  writeFileSync(join(scratch, 'z3.txt'), results + '\n' + amounts)
+  console.log('Z3 人民币合计可无损还原，缺币种不换算，零值和上界可达')
   console.log('Z3 正常模型可满足，结算不守恒无解，重复扣款反例可满足')
 }
 async function negative() {
@@ -151,7 +154,7 @@ const fingerprintInputs = [
   'tools/dev/execution.machine.mts',
   'tools/dev/formal.test.mts',
   'tools/dev/formal.mts',
-  ...['Frame.cfg', 'Frame.tla', 'Gate.lean', 'Quota.smt2', 'frame-view.mjs'].map(
+  ...['Frame.cfg', 'Frame.tla', 'Gate.lean', 'Quota.smt2', 'Cny.smt2', 'frame-view.mjs'].map(
     (name) => 'tools/formal/' + name,
   ),
 ]

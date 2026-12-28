@@ -8,6 +8,7 @@ import type {
   UsageReservation,
   UsageSummary,
 } from '../../../lib/integration-types.ts'
+import amount from '../AmountTable.module.css'
 import styles from '../settings/models/ModelSettingsPanel.module.css'
 import { AdminSectionHeader } from './AdminShared.tsx'
 import { useAdminData } from './use-admin-data.ts'
@@ -65,6 +66,15 @@ function UsageReservations({ reservations }: { reservations: readonly UsageReser
   )
 }
 
+const ledgerColumns: [string, (entry: UsageLedgerEntry) => string][] = [
+  ['单位', (entry) => usageUnit(entry.unit)],
+  ['类型', (entry) => entry.kind],
+  ['预占增量', (entry) => usageText(entry.unit, entry.reservedDelta)],
+  ['结算增量', (entry) => usageText(entry.unit, entry.settledDelta)],
+  ['冲正增量', (entry) => usageText(entry.unit, entry.reversedDelta)],
+  ['原因', (entry) => entry.reason ?? '—'],
+]
+
 function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
   if (entries.length === 0) {
     return (
@@ -74,16 +84,15 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
     )
   }
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.table} data-testid="admin-usage-ledger">
+    <div className={`${styles.tableWrap} ${amount.wrap}`}>
+      <table aria-label="用量账本流水" className={styles.table} data-testid="admin-usage-ledger">
         <thead>
           <tr>
-            <th>单位</th>
-            <th>类型</th>
-            <th>预占增量</th>
-            <th>结算增量</th>
-            <th>冲正增量</th>
-            <th>原因</th>
+            {ledgerColumns.map(([label]) => (
+              <th key={label} scope="col">
+                {label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -94,12 +103,14 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
               data-unit={entry.unit}
               data-kind={entry.kind}
             >
-              <td>{usageUnit(entry.unit)}</td>
-              <td>{entry.kind}</td>
-              <td>{usageText(entry.unit, entry.reservedDelta)}</td>
-              <td>{usageText(entry.unit, entry.settledDelta)}</td>
-              <td>{usageText(entry.unit, entry.reversedDelta)}</td>
-              <td>{entry.reason ?? '—'}</td>
+              {ledgerColumns.map(([label, read]) => (
+                <td key={label}>
+                  <span className={amount.label} aria-hidden="true">
+                    {label}
+                  </span>
+                  <span>{read(entry)}</span>
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>

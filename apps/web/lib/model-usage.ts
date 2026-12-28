@@ -16,6 +16,11 @@ function validCounter(field: unknown): field is number {
   return typeof field === 'number' && Number.isSafeInteger(field) && field >= 0 && !Object.is(field, -0)
 }
 
+function providerFee(field: unknown, micros: unknown) {
+  if (field === undefined || field === null) return field
+  return readCny(field, micros)
+}
+
 export function parseModelUsage(value: unknown): ModelUsage | null | undefined {
   if (value === null) return null
   const row = asRecord(value)
@@ -23,8 +28,8 @@ export function parseModelUsage(value: unknown): ModelUsage | null | undefined {
   const usage: ModelUsage = {}
   for (const [key, field] of Object.entries(row)) {
     if (key === 'providerFeeCny') {
-      const cny = field === null ? null : readCny(field, row.providerFeeMicros)
-      if (cny === undefined || field === undefined) return undefined
+      const cny = providerFee(field, row.providerFeeMicros)
+      if (cny === undefined) return undefined
       usage.providerFeeCny = cny
       continue
     }

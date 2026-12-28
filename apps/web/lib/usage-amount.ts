@@ -13,10 +13,14 @@ export function usageAmount(row: Row, key: string): UsageAmount | undefined {
   const old = row[key]
   const amount = row[key + 'Cny']
   if (row.unit !== feeUnit) return amount === undefined ? quantity(key, old) : undefined
-  if (row.feeCurrency === null) {
+  return feeAmount(row.feeCurrency, key, old, amount)
+}
+
+function feeAmount(currency: unknown, key: string, old: unknown, amount: unknown) {
+  if (currency === null) {
     return amount === null && quantity(key, old) !== undefined ? null : undefined
   }
-  if (row.feeCurrency !== undefined && row.feeCurrency !== 'CNY') return undefined
+  if (currency !== undefined && currency !== 'CNY') return undefined
   const parsed = readCny(amount, old, key.endsWith('Delta'))
   if (parsed === undefined) return undefined
   return amount === undefined && typeof old === 'number' ? old : parsed
