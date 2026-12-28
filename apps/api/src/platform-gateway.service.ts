@@ -53,6 +53,7 @@ type SpeechErrorHandler = (handle: BudgetedCallHandle, error: unknown) => Promis
 type SpeechBound = Pick<Bound, 'scope' | 'userId' | 'caller'> & {
   readonly client: SpeechGatewayClient
   readonly onSubmitError: SpeechErrorHandler
+  readonly reconcileReads: boolean
 }
 
 /**
@@ -296,6 +297,7 @@ export class PlatformGatewayService {
       const trace = this.traceOf(traceId)
       let view = await read(effective, requestedId, trace)
       verifySpeechOrder([], view, requestedId, expected)
+      if (operation === 'refresh' && !bound.reconcileReads) return view
       if (operation === 'refresh' && (await mayAdvanceSpeech(this.access, this.budgeted, bound, view))) {
         view = await read(effective, requestedId, trace, 'advance')
         verifySpeechOrder([], view, requestedId, expected)
@@ -409,12 +411,14 @@ export class PlatformGatewayService {
     scope: PlatformGatewayScope,
     userId: string,
     onSubmitError: SpeechErrorHandler = (handle, error) => this.handleCallError(handle, error),
+    reconcileReads = true,
   ): SpeechGatewayApi {
     const client = new SpeechGatewayClient(
       resolveApiConfig(process.env).platform,
       this.identity.serviceJwtConfig(),
     )
-    return this.boundedSpeechApi({ ...this.boundOf(scope, userId), client, onSubmitError })
+    const bound = { ...this.boundOf(scope, userId), client, onSubmitError, reconcileReads }
+    return this.boundedSpeechApi(bound)
   }
 
   /** 只读模型能力查询，不预留、不调用供应商。 */
