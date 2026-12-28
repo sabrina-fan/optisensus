@@ -1,3 +1,4 @@
+import { expandedLimit, type ResponseLimit } from './narration-response-limit.ts'
 const KIB = 1024
 const MIB = 1024 * 1024
 const GIB = 1024 * 1024 * 1024
@@ -100,12 +101,21 @@ export function resolveWebUploadLimits(
   return result as WebUploadLimits
 }
 
-export function returnsNarrationTask(pathname: string, method: string): boolean {
+function taskRoute(pathname: string) {
   const route =
     /^\/api\/workbench\/workspaces\/[\w-]+\/workbenches\/jm\/projects\/[\w-]+\/jm\/tasks(?:\/([\w-]+)(?:\/(.+))?)?$/u.exec(
       pathname,
     )
-  if (!route || route[1] === 'trash') return false
+  return route?.[1] === 'trash' ? null : route
+}
+
+export function returnsNarrationPrompts(pathname: string, method: string) {
+  return (method === 'GET' || method === 'PUT') && taskRoute(pathname)?.[2] === 'prompts'
+}
+
+export function returnsNarrationTask(pathname: string, method: string): boolean {
+  const route = taskRoute(pathname)
+  if (!route) return false
   if (!route[1]) return method === 'POST'
   const action = route[2] ?? ''
   if (method === 'GET') return ['', 'budget'].includes(action)
@@ -119,24 +129,10 @@ export function returnsNarrationTask(pathname: string, method: string): boolean 
   )
 }
 
-// 提示词成功响应包含任务分段、当前提示词和自动提示词三份长文本。
-export function narrationPromptLimit(
-  pathname: string,
-  method: string,
-  success: boolean,
-  limits: WebUploadLimits,
-): number {
-  if (
-    !success ||
-    (method !== 'GET' && method !== 'PUT') ||
-    !/^\/api\/workbench\/workspaces\/[\w-]+\/workbenches\/jm\/projects\/[\w-]+\/jm\/tasks\/(?!trash\/)[\w-]+\/prompts$/u.test(
-      pathname,
-    )
-  )
-    return limits.narrationPromptsResponseBytes
-  if (process.env[ENV_NAMES.narrationPromptsResponseBytes] !== undefined)
+export function narrationTaskLimit(limits: WebUploadLimits, prompts = false): ResponseLimit {
+  if (prompts && process.env[ENV_NAMES.narrationPromptsResponseBytes] !== undefined)
     return limits.narrationPromptsResponseBytes
   if (process.env[ENV_NAMES.narrationTaskResponseBytes] !== undefined)
     return limits.narrationTaskResponseBytes
-  return 3 * limits.narrationTaskResponseBytes
+  return expandedLimit(limits.narrationTaskResponseBytes, prompts)
 }

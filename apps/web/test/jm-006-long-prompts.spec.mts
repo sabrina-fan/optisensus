@@ -99,28 +99,34 @@ test('长任务提示词加载失败可见，手动重读后只保存一次并�
   await page.screenshot({ path: services.screenshotDir + '/saved.png' })
 })
 
-test('288 段提示词代理读写返回完整末段和更新版本', async () => {
-  const path = await taskPath(288)
+async function checkLongPrompts(count: number, text: string, thresholdMiB: number) {
+  const path = await taskPath(count)
   const headers = { Cookie: services.ownerCookie, 'Content-Type': 'application/json' }
   for (const method of ['GET', 'PUT']) {
     const response = await fetch(path, {
       method,
       headers,
       ...(method === 'PUT'
-        ? { body: JSON.stringify({ expectedVersion: 1, edits: [{ index: 288, text: '末段' }] }) }
+        ? { body: JSON.stringify({ expectedVersion: 1, edits: [{ index: count, text: text }] }) }
         : {}),
     })
     expect(response.status).toBe(200)
     const bytes = await response.bytes()
-    expect(bytes.length).toBeGreaterThan(8 * 1024 * 1024)
+    console.log(method, 'prompts', bytes.length)
+    expect(bytes.length).toBeGreaterThan(thresholdMiB * 1024 * 1024)
     const data = JSON.parse(new TextDecoder().decode(bytes)) as {
       task: { version: number }
       segments: unknown[]
     }
-    expect(data.segments).toHaveLength(288)
+    expect(data.segments).toHaveLength(count)
     expect(data.task.version).toBe(method === 'GET' ? 1 : 2)
-    if (method === 'PUT') expect(data.segments[287]).toMatchObject({ prompt_override: '末段' })
+    if (method === 'PUT') expect(data.segments[count - 1]).toMatchObject({ prompt_override: text })
   }
+  return { path, headers }
+}
+
+test('288 段提示词代理读写返回完整末段和更新版本', async () => {
+  await checkLongPrompts(288, '末段', 8)
 })
 
 test('提示词已落库但写响应丢失时提示先核对原任务，不自动重投', async ({ page }) => {
@@ -152,4 +158,19 @@ test('提示词已落库但写响应丢失时提示先核对原任务，不自�
       expect.objectContaining({ index: 1, prompt_override: '核对单次写入' }),
     ]),
   })
+})
+
+test('2000 段自动提示词从创建到修改和任务重开返回完整末段', async () => {
+  const { path, headers } = await checkLongPrompts(2000, '最终末段', 24)
+  const detail = await fetch(path.slice(0, -'/prompts'.length), { headers })
+  expect(detail.status).toBe(200)
+  const bytes = await detail.bytes()
+  console.log('GET task', bytes.length)
+  expect(bytes.length).toBeGreaterThan(8 * 1024 * 1024)
+  const { task } = JSON.parse(new TextDecoder().decode(bytes)) as {
+    task: { version: number; segments: unknown[] }
+  }
+  expect(task.version).toBe(2)
+  expect(task.segments).toHaveLength(2000)
+  expect(task.segments[1999]).toMatchObject({ prompt_override: '最终末段' })
 })

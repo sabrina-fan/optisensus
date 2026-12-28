@@ -330,3 +330,31 @@ test('JM-006 显式提示词上限优先，工作台响应配置不乘倍数', a
     }
   }
 })
+
+test('JM 仅给实际分段提示词计额，普通信封多一个字节仍拦截', async () => {
+  const path = '/api/workbench/workspaces/ws/workbenches/jm/projects/p/jm/tasks/task-1'
+  const request = (url: string) => proxyToBusinessApi(jsonRequest(url), 'workbench')
+  let body = ''
+  await withUpstream(
+    () => ({ status: 200, body }),
+    async () => {
+      for (const prompts of [false, true]) {
+        const url = prompts ? path + '/prompts' : path
+        const size = (prompts ? 24 : 8) * 1024 * 1024
+        const segment = { prompt: '尾'.repeat(14500) }
+        const payload = {
+          task: { segments: [segment] },
+          ...(prompts ? { segments: [{ ...segment, auto_prompt: segment.prompt }] } : {}),
+          note: '',
+        }
+        const extra = Buffer.byteLength(segment.prompt) * (prompts ? 3 : 1)
+        payload.note = 'x'.repeat(size + extra - Buffer.byteLength(JSON.stringify(payload)))
+        body = JSON.stringify(payload)
+        assert.equal((await request(url)).status, 200)
+        payload.note += 'x'
+        body = JSON.stringify(payload)
+        assert.equal((await request(url)).status, 502)
+      }
+    },
+  )
+})
