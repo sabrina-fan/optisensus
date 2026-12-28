@@ -16,6 +16,8 @@ import { createReadyLibrary } from './support/jm-http-fixtures.mts'
 import { applyLibrary, createTask, jmSend, jmTaskPath, taskOf, getTask } from './support/jm-http-flow.mts'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import { vendor, publishSpeech, speechModels } from './qa-jm-mixed-provider.mts'
+import { singlePortrait } from './support/jm-008-synthetic-portrait.mts'
+import { tourTaskBody, tourRows } from './support/jm-007-tour-http-flow.mts'
 import { REVIEW_BODY } from './support/jm-013-segment-review-fixtures.mts'
 import { NARRATION_SEGMENTS } from './support/jm-010-generation-fixtures.mts'
 import { FULL_SERVICE_SCOPE } from '../../../tools/dev/integration/identity-token.mts'
@@ -80,11 +82,11 @@ async function startRuntime(t: TestContext) {
 
   return { env, admin }
 }
-export async function services(t: TestContext, reverse: boolean) {
+export async function services(t: TestContext, reverse: boolean, tour = false) {
   const { env, admin } = await startRuntime(t)
   const group = await identity(env, 'jm')
 
-  const video = portraitClip()
+  const video = tour ? portraitClip('480x854') : portraitClip()
   const local = await vendor(t, [video, portraitClip('480x854', 6, 550), portraitClip('480x854', 6, 660)])
   const post = adminOf(env, group, admin.privateKey)
   const rotate = await price(post, local.endpoint, local.secret, false, {
@@ -98,7 +100,7 @@ export async function services(t: TestContext, reverse: boolean) {
   const project = await createNamedProject(ctx, group, '双仓混价')
   const entitlementId = seededOpeningId(env.context, group)
   const usage = usageReader(env, group)
-  const base = { ctx, group, project, video, post, rotate, env, local, api, usage, reverse }
+  const base = { ctx, group, project, video, post, rotate, env, local, api, usage, reverse, tour }
   await fundVideoAndSpeech(base, entitlementId)
   return {
     ...base,
@@ -116,7 +118,8 @@ export async function create(base: Mixed, name: string) {
   const task = taskOf(
     await createTask(ctx, group, project, {
       name,
-      kind: 'narration',
+      kind: base.tour ? 'tour' : 'narration',
+      ...(base.tour ? { tour_settings: tourTaskBody().tour_settings } : {}),
       script: segments.map((s) => s.text).join('\n'),
       scene: '客厅',
       speed: 4,
@@ -131,10 +134,21 @@ export async function create(base: Mixed, name: string) {
     ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-f', 'mp3', 'pipe:1'],
     { timeout: 10000 },
   )
-  const library = await createReadyLibrary(ctx, group, { person: video, voice })
+  const library = await createReadyLibrary(ctx, group, {
+    person: base.tour ? singlePortrait() : video,
+    voice,
+    purpose: base.tour ? 'tour' : 'narration',
+  })
   const applied = taskOf(await applyLibrary(ctx, group, project, task.id, { libraryId: library.id }), 200)
 
   const path = jmTaskPath(group, project.id) + '/' + task.id
+  if (base.tour) {
+    const plan = tourRows()
+      .slice(0, 2)
+      .map((r) => ({ ...r, outfit_mode: 'base' }))
+    const saved = await jmSend(ctx, group, 'PUT', path + '/tour', { expectedVersion: applied.version, plan })
+    assert.equal(saved.status, 200, saved.text)
+  }
   const get = (suffix: string) => jmSend(ctx, group, 'GET', path + suffix)
   const post = (suffix: string, body: unknown) => jmSend(ctx, group, 'POST', path + suffix, body)
   const version = async () => taskOf(await getTask(ctx, group, project, task.id), 200).version
@@ -148,7 +162,12 @@ export async function create(base: Mixed, name: string) {
     assert.deepEqual(base.local.speech, ['asr', 'analysis'])
     const confirmed = await post('/segments/0/confirm', { confirmed: true, versionId })
     assert.equal(confirmed.status, 200, confirmed.text)
-    const tail = await post('/tail-frame', { expectedVersion: await version() })
+    const tail = base.tour
+      ? await post('/wardrobe/extract', {
+          expectedVersion: await version(),
+          crop: { x: 48, y: 220, width: 400, height: 400 },
+        })
+      : await post('/tail-frame', { expectedVersion: await version() })
     assert.equal(tail.status, 200, tail.text)
   }
   return { id: task.id, get, generate, version, budget, confirm, applied }

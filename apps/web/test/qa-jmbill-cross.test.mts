@@ -1,3 +1,4 @@
+import './qa-jm-tour-cross.mts'
 import './qa-jm-mixed-restart.mts'
 import './qa-jm-mixed-terminal.mts'
 import './qa-jm-mixed.mts'

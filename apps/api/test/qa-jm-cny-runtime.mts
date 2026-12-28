@@ -197,7 +197,7 @@ export function adminOf(s: Pick<QaLoadSetup, 'context' | 'urls'>, group: Synthet
   }
 }
 
-function videoTariff() {
+export function videoTariff() {
   // 65 元/百万 token，按秒整数估算。15385 × 5 秒 = 76925 token。
   return {
     profileKey,

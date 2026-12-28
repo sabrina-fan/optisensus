@@ -4,8 +4,14 @@ import { generationResponseOf } from './support/jm-010-generation-fixtures.mts'
 import type { GenerationAttemptView } from './support/jm-010-generation-types.mts'
 import type { Mixed, Task } from './qa-jm-mixed-runtime.mts'
 
-export async function settle(base: Mixed, task: Task, a: GenerationAttemptView, refunds = false) {
-  const { before, identity, priced } = await checkOriginal(base, task, a)
+export async function settle(
+  base: Mixed,
+  task: Task,
+  a: GenerationAttemptView,
+  refunds = false,
+  quoted?: string | null,
+) {
+  const { before, identity, expected } = await checkOriginal(base, task, a, quoted)
   assert.ok(a.providerRequestId)
   const { usageId } = identity
   const bill = {
@@ -24,7 +30,7 @@ export async function settle(base: Mixed, task: Task, a: GenerationAttemptView, 
     const cost = await base.usage(usageId, 'cost')
     assert.partialDeepStrictEqual(cost, {
       ...identity,
-      estimatedCny: priced ? cny(a.segmentIndex === 1 ? '5.000125' : '6.000150') : null,
+      estimatedCny: expected,
       state: 'confirmed',
       chargedCny: cny('3.250000'),
       ...(i && { refundedCny: cny(i + '.000000') }),
@@ -57,17 +63,18 @@ export async function settle(base: Mixed, task: Task, a: GenerationAttemptView, 
   }
 }
 
-async function checkOriginal(base: Mixed, task: Task, a: GenerationAttemptView) {
+async function checkOriginal(base: Mixed, task: Task, a: GenerationAttemptView, quoted?: string | null) {
   const before = await task.budget()
   const row = before.requests.find((r) => r.provider_request_id === a.providerRequestId)
   assert.ok(row?.usage_id && a.providerRequestId && a.invocationId)
-  const priced = base.reverse ? a.segmentIndex === 2 : a.segmentIndex === 1
-  const estimate = priced ? (a.segmentIndex === 1 ? 5000125 : 6000150) : 0
+  const value = quoted === undefined ? narrationPrice(base, a) : quoted
+  const expected = value === null ? null : cny(value)
+  const estimate = value === null ? 0 : Number(value.replace('.', ''))
   assert.equal(before.reserved_total, estimate)
   assert.equal(row.reserved_amount, estimate)
   assert.equal(row.segment_index, a.segmentIndex)
   assert.equal(row.resolution, a.resolution)
-  assert.equal(row.reservation_id !== null, priced)
+  assert.equal(row.reservation_id !== null, value !== null)
   const usageId = row.usage_id
   const identity = { subjectId: a.invocationId, subjectKind: 'model_invocation', usageId }
   const detail = await base.usage(usageId, 'detail')
@@ -75,5 +82,11 @@ async function checkOriginal(base: Mixed, task: Task, a: GenerationAttemptView) 
     ...identity,
     receipts: [{ providerRequestId: a.providerRequestId }],
   })
-  return { before, identity, priced }
+  return { before, identity, expected }
+}
+
+function narrationPrice(base: Mixed, a: GenerationAttemptView) {
+  const priced = base.reverse ? a.segmentIndex === 2 : a.segmentIndex === 1
+  if (!priced) return null
+  return a.segmentIndex === 1 ? '5.000125' : '6.000150'
 }
