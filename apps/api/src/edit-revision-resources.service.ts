@@ -4,6 +4,9 @@ import { AnimationDatabaseService } from './animation-database.service.js'
 import { buildAnimationSnapshot, snapshotDigestOf } from './animation/snapshot.js'
 import type { AnimationImageType, AnimationTemplateDocument } from './animation/types.js'
 import { animationImageType } from './animation/values.js'
+import { AccessError } from './access-policy.js'
+import type { AssetStore } from './asset-store.js'
+import { resolveAuthorizedSample } from './mp-005-sample.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { EditApprovalBindingService } from './edit-approval-binding.service.js'
 import { EditApprovalDatabaseService } from './edit-approval-database.service.js'
@@ -19,6 +22,30 @@ import type { AssetOptionView } from './edit-revision-views.js'
 import { TemplateDatabaseService } from './template-database.service.js'
 import { TemplateError } from './templates/errors.js'
 import type { TemplateVersion } from './templates/types.js'
+
+export async function resolveRevisionImage(
+  store: AssetStore,
+  scope: EditApprovalHttpScope,
+  assetId: string,
+  versionId: string,
+) {
+  const sample = await resolveAuthorizedSample(store, scope, assetId, versionId).catch((error: unknown) => {
+    if (error instanceof AccessError && error.code === 'ASSET_FORBIDDEN') {
+      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '图片版本不存在或无权访问')
+    }
+    throw error
+  })
+  const link = await store.versionLinkByPlatformId(versionId, scope.workspaceId, scope.ownerNamespace)
+  if (
+    !link ||
+    link.assetId !== assetId ||
+    link.sha256 !== sample.digest ||
+    !['image/png', 'image/jpeg', 'image/webp'].includes(sample.mediaType)
+  ) {
+    throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '图片版本无效或格式不支持')
+  }
+  return { link, sample }
+}
 
 @Injectable()
 export class EditRevisionResourcesService {
@@ -89,31 +116,13 @@ export class EditRevisionResourcesService {
     target: { assetId: string; versionId: string },
   ): Promise<RevisionAssetSnapshot> {
     const store = await this.assets.store()
-    const asset = await store.assetById(target.assetId, scope.workspaceId, scope.ownerNamespace)
-    if (!asset || asset.status !== 'active') {
-      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '替换素材不存在或无权访问')
-    }
-    const accessible =
-      asset.projectId === scope.projectId ||
-      (await store.referenceFor(scope.projectId, asset.id, scope.workspaceId, scope.ownerNamespace))
-        ?.state === 'active'
-    if (!accessible) {
-      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '替换素材不属于当前项目')
-    }
-    const link = await store.versionLinkByPlatformId(
-      target.versionId,
-      scope.workspaceId,
-      scope.ownerNamespace,
-    )
-    if (!link || link.assetId !== asset.id) {
-      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '替换素材版本不存在或无权访问')
-    }
+    const { link } = await resolveRevisionImage(store, scope, target.assetId, target.versionId)
     const contentType = animationImageType(link.contentType) as AnimationImageType | undefined
     if (!contentType) {
       throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '替换素材仅支持 PNG 或 JPEG 图片')
     }
     return {
-      assetId: asset.id,
+      assetId: target.assetId,
       versionId: link.platformVersionId,
       fileName: link.fileName,
       sha256: link.sha256,
@@ -128,8 +137,14 @@ export class EditRevisionResourcesService {
     const options: AssetOptionView[] = []
     for (const asset of records) {
       if (asset.status !== 'active') continue
+      const shared = asset.projectId !== scope.projectId
+      const ref = shared
+        ? await store.referenceFor(scope.projectId, asset.id, scope.workspaceId, scope.ownerNamespace)
+        : null
+      if (shared && ref?.state !== 'active') continue
       const links = await store.versionLinksForAsset(asset.id, scope.workspaceId, scope.ownerNamespace)
       for (const link of links) {
+        if (shared && ref?.platformVersionId !== link.platformVersionId) continue
         if (!['image/png', 'image/jpeg'].includes(link.contentType.toLowerCase())) continue
         options.push({
           assetId: asset.id,
