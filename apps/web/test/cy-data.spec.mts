@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { bundleFixture } from '../../api/test/support/bundle-fixtures.mts'
+import { openCyGalleryPanel } from './support/panel-navigation.mts'
 import { uploadPdf } from './support/cy-011-book-studio-flow.mts'
 import { initializeRevisionZero } from './support/cy-001-editor-flow.mts'
 import {
@@ -98,7 +99,7 @@ async function visuals({ runtime, page, info, go }: Flow, u: User) {
   const origin = runtime.web.base
   const by = (s: string) => page.getByTestId(s)
   await login(page, origin, u.cookie)
-  await page.goto(origin + '/workbench/cy?workspaceId=' + u.workspaceId)
+  await openCyGalleryPanel(page, origin, u.workspaceId, u.id)
   const panel = await pick(page)
   await panel.getByText('另存为图鉴模板').click()
   await expect(panel.getByRole('status')).toContainText('已另存')
