@@ -8,14 +8,12 @@ import {
   type CanvasPersonalImport,
 } from './canvas-personal-import-validation.ts'
 import {
-  cleanupTemporaryImports,
-  markTemporaryImportsDone,
   prepareImports,
   type ImportResources,
   type ImportSpec,
   type PreparedImports,
-  type TemporaryReleases,
 } from './canvas-personal-import-resources.ts'
+import { compensateReservations, type CanvasReservation } from './canvas-hold-reservations.js'
 import { PersonalAssetError } from './personal-assets/errors.ts'
 import {
   canvasDocumentRelease,
@@ -140,13 +138,19 @@ async function bindImportsInTransaction(
   transaction: Pick<BusinessTransaction, '$queryRaw'>,
   input: SaveCanvasDocumentWithPersonalAssetsInput,
   document: CanvasDocument,
-  specs: readonly ImportSpec[],
+  prepared: PreparedImports,
   now: Date,
 ): Promise<CanvasPersonalSnapshot> {
   const payload = {
     ...importScope(input),
     now: now.toISOString(),
-    imports: specs.map((spec) => bindingPayload(input.canvasId, document, spec)),
+    reservations: Object.fromEntries(
+      prepared.reservations.map(({ holderId, outboxId, owner, token }) => [
+        holderId,
+        { outboxId, owner, token },
+      ]),
+    ),
+    imports: prepared.specs.map((spec) => bindingPayload(input.canvasId, document, spec)),
   }
   try {
     const [row] = await transaction.$queryRaw<{ column1: string | null }[]>`
@@ -201,9 +205,7 @@ async function saveLocked(
           )
           const users = [...released.personalUsers]
           if (prepared) {
-            users.push(
-              await bindImportsInTransaction(transaction, input, persisted.document, prepared.specs, now),
-            )
+            users.push(await bindImportsInTransaction(transaction, input, persisted.document, prepared, now))
           }
           await writeCanvasPersonalReceiptsInTransaction(transaction, receiptScope, users, now)
           return released
@@ -220,7 +222,7 @@ export async function saveCanvasDocumentWithPersonalAssets(
   const document = parseCanvasDocument(input.document)
   const imports = input.imports ?? []
   validateImportDeclarations(imports)
-  const temporary: TemporaryReleases = { projectOutbox: [], personalOutbox: [] }
+  const temporary: CanvasReservation[] = []
   const state: SaveState = {}
   let saved: CanvasProject
   try {
@@ -234,15 +236,14 @@ export async function saveCanvasDocumentWithPersonalAssets(
     saved = await saveLocked(input, document, prepared, state)
   } catch (error) {
     // 锁内事务已回滚，补偿失败仍由 outbox 对账，保留原始错误。
-    await cleanupTemporaryImports(input, temporary).catch(() => undefined)
+    await compensateReservations(input, temporary).catch(() => undefined)
     throw error
   }
   // 只有真正写入的事务才会返回释放记录。并发重放也可能已准备临时持有。
   if (!state.releases) {
-    await cleanupTemporaryImports(input, temporary)
+    await compensateReservations(input, temporary)
     return saved
   }
-  await markTemporaryImportsDone(input, temporary)
   await drainCanvasReleasesBestEffort(input, state.releases)
   return saved
 }

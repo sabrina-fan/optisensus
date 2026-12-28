@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import type { AssetStore } from './asset-store.ts'
-import type { OutboxLeaseInput } from './asset-store-types.ts'
 import type { CanvasDocument, CanvasNode, CanvasMediaSummary } from './canvas/index.ts'
 import type { CanvasPersonalImport } from './canvas-personal-import-validation.ts'
-import { drainCanvasReleasesBestEffort, type CanvasReleaseOutbox } from './canvas-resource-release.ts'
+import {
+  acquireReservedHold,
+  reservationFor,
+  reserveCanvasHold,
+  type CanvasReservation,
+} from './canvas-hold-reservations.js'
 import { newReferenceId, referenceHolder } from './personal-assets/common.ts'
 import { PersonalAssetError } from './personal-assets/errors.ts'
 import {
@@ -50,21 +54,11 @@ export type ImportSpec = {
   project?: ProjectBinding
 }
 
-type TemporaryOutbox = CanvasReleaseOutbox & {
-  lease: OutboxLeaseInput
-}
-
-export type TemporaryReleases = {
-  projectOutbox: TemporaryOutbox[]
-  personalOutbox: TemporaryOutbox[]
-}
-
 export type PreparedImports = {
   specs: ImportSpec[]
   document: CanvasDocument
+  reservations: CanvasReservation[]
 }
-
-const IMPORT_RELEASE_LEASE_MS = 120_000
 
 function conflict(): never {
   throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
@@ -76,38 +70,6 @@ function extensionOf(fileName: string, contentType: string): string {
   if (/^[A-Za-z0-9]{1,16}$/u.test(raw)) return raw.toLowerCase()
   const subtype = contentType.split('/')[1]?.split(';')[0]?.trim().toLowerCase() ?? ''
   return /^[a-z0-9]{1,16}$/u.test(subtype) ? subtype : 'bin'
-}
-
-async function enqueueTemporaryOutbox(
-  input: ImportResources,
-  target: TemporaryOutbox[],
-  leaseOwner: string,
-  platformVersionId: string,
-  holderId: string,
-): Promise<void> {
-  const row: TemporaryOutbox = {
-    outboxId: `out_${randomUUID()}`,
-    platformVersionId,
-    holderId,
-    lease: {
-      owner: leaseOwner,
-      token: randomUUID(),
-      expiresAt: new Date(Date.now() + IMPORT_RELEASE_LEASE_MS),
-    },
-  }
-  // 先进入内存列表，即使数据库写入响应丢失也能按精确 ID 清理。
-  target.push(row)
-  await input.assetStore.enqueueReleaseOutbox(
-    {
-      id: row.outboxId,
-      workspaceId: input.scope.workspaceId,
-      ownerNamespace: input.scope.ownerNamespace,
-      platformVersionId,
-      holderId,
-      operation: 'release',
-    },
-    row.lease,
-  )
 }
 
 function mediaNode(spec: ImportSpec, file: PersonalAssetFileRecord, project: ProjectBinding): CanvasNode {
@@ -136,7 +98,7 @@ async function copyMedia(
   input: ImportResources,
   spec: ImportSpec,
   file: PersonalAssetFileRecord,
-  temporary: TemporaryReleases,
+  temporary: CanvasReservation[],
   leaseOwner: string,
 ): Promise<ImportSpec> {
   const { node, personalHolderId } = spec
@@ -153,22 +115,20 @@ async function copyMedia(
     holderId: `canvas-personal:${input.canvasId}:${node.id}:${randomUUID().slice(0, 8)}`,
     upload,
   }
-  await enqueueTemporaryOutbox(
-    input,
-    temporary.projectOutbox,
-    leaseOwner,
-    upload.assetVersionId,
-    project.holderId,
-  )
-  await enqueueTemporaryOutbox(
-    input,
-    temporary.personalOutbox,
-    leaseOwner,
-    file.assetVersionId,
-    personalHolderId,
-  )
-  await acquirePersonalHold(input.platform, input.caller, upload.assetVersionId, project.holderId)
-  await acquirePersonalHold(input.platform, input.caller, file.assetVersionId, personalHolderId)
+  const projectHold = reservationFor(leaseOwner, project.holderId, upload.assetVersionId)
+  const personalHold = reservationFor(leaseOwner, personalHolderId, file.assetVersionId)
+  // 两个候选持有者都须先登记。若数据库应答丢失，仍可用精确 ID 回收。
+  const holds = [projectHold, personalHold]
+  temporary.push(...holds)
+  for (const hold of holds) await reserveCanvasHold(input, hold)
+  for (const hold of holds) {
+    await acquireReservedHold(
+      input,
+      hold,
+      () => acquirePersonalHold(input.platform, input.caller, hold.platformVersionId, hold.holderId),
+      conflict,
+    )
+  }
 
   return {
     ...spec,
@@ -196,7 +156,7 @@ async function prepareOne(
   input: ImportResources,
   declaration: CanvasPersonalImport,
   node: CanvasNode,
-  temporary: TemporaryReleases,
+  temporary: CanvasReservation[],
   leaseOwner: string,
 ): Promise<ImportSpec> {
   const { workspaceId, ownerNamespace, userId } = input.scope
@@ -226,7 +186,7 @@ export async function prepareImports(
   input: ImportResources,
   document: CanvasDocument,
   imports: readonly CanvasPersonalImport[],
-  temporary: TemporaryReleases,
+  temporary: CanvasReservation[],
 ): Promise<PreparedImports> {
   const leaseOwner = `canvas-import:${randomUUID()}`
   const specs: ImportSpec[] = []
@@ -240,49 +200,9 @@ export async function prepareImports(
     byId.set(node.id, spec.node)
     if (spec.media) media.push(spec.media)
   }
-  await renewTemporaryLeases(input, temporary)
   return {
     specs,
+    reservations: temporary,
     document: { ...document, nodes: document.nodes.map((node) => byId.get(node.id) ?? node), media },
-  }
-}
-
-async function renewTemporaryLeases(input: ImportResources, temporary: TemporaryReleases): Promise<void> {
-  for (const row of [...temporary.projectOutbox, ...temporary.personalOutbox]) {
-    const now = new Date()
-    const renewed = await input.assetStore.renewOutboxLease(
-      row.outboxId,
-      row.lease.owner,
-      now,
-      new Date(now.getTime() + IMPORT_RELEASE_LEASE_MS),
-      row.lease.token,
-    )
-    if (!renewed) conflict()
-  }
-}
-
-export async function cleanupTemporaryImports(
-  input: ImportResources,
-  temporary: TemporaryReleases,
-): Promise<void> {
-  for (const row of [...temporary.projectOutbox, ...temporary.personalOutbox]) {
-    await input.assetStore
-      .releaseOutboxLease(row.outboxId, row.lease.owner, row.lease.token)
-      .catch(() => undefined)
-  }
-
-  await drainCanvasReleasesBestEffort(input, temporary)
-}
-
-export async function markTemporaryImportsDone(
-  input: ImportResources,
-  temporary: TemporaryReleases,
-): Promise<void> {
-  for (const row of [...temporary.projectOutbox, ...temporary.personalOutbox]) {
-    await input.assetStore
-      .markOutboxDone(row.outboxId, {
-        fence: { owner: row.lease.owner, token: row.lease.token },
-      })
-      .catch(() => undefined)
   }
 }
