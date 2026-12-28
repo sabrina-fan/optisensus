@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { startModelHarness, type ModelHarness, type ModelScenario } from './support/mp-005-harness.mts'
+import { startModelHarness, type ModelHarness } from './support/mp-005-harness.mts'
 import { harnessAdminSession } from './support/platform-admin-http.mts'
 import { authorized, entryBody } from './support/gallery-http-fixtures.mts'
 import { galleryPath } from './support/gallery-http-client.mts'
@@ -10,19 +10,6 @@ import {
   documentWithConfig,
   imageWorkflowsPath,
 } from './support/ic-006-image-workflow-support.mts'
-
-async function activate(h: ModelHarness, sc: ModelScenario) {
-  const admin = await harnessAdminSession(h)
-  const member = await h.addMember(sc)
-  const path = '/v1/workspaces/' + sc.group.workspaceId + '/roles'
-  const cookie = admin.cookie
-  const plan = await h.request(path + '/preview', { cookie })
-  assert.equal(plan.status, 200)
-  const { revision } = plan.body as { revision: string }
-  const applied = await h.request(path + '/activate', { cookie, method: 'POST', body: { revision } })
-  assert.equal(applied.status, 200)
-  return member.cookie
-}
 
 function post(h: ModelHarness, cookie: string, path: string, body: Record<string, unknown>) {
   return h.request(path, { method: 'POST', cookie, body })
@@ -38,7 +25,7 @@ test('SH-ROLES 普通用户可以查看图鉴，不能用图鉴入口改共享�
   await h.restart()
   const sc = await h.newScenario('cy')
   const manager = sc.group.account.cookie
-  const cookie = await activate(h, sc)
+  const { cookie } = await h.addMember(sc)
   const base = galleryPath(sc.group)
   const source = entryBody({
     entryKey: 'OPUS-001',
@@ -82,7 +69,7 @@ test('SH-ROLES 普通用户不能改 IC 工作流节点映射，拒绝不占用�
   const h = await startModelHarness()
   t.after(() => h.close())
   const sc = await h.newScenario('ic')
-  const cookie = await activate(h, sc)
+  const { cookie } = await h.addMember(sc)
   const project = await h.createProject(sc)
   const template = await createTemplate(h, sc, '授权模板')
   const canvas = await createCanvas(
@@ -108,40 +95,46 @@ test('SH-ROLES 普通用户不能改 IC 工作流节点映射，拒绝不占用�
   assert.equal(accepted.status, 201, accepted.text)
 })
 
-test('SH-ROLES 管理员按姓名核对迁移与授权，撤权后成员从列表消失', async (t) => {
+test('SH-ROLES 管理员按姓名核对授权且看不到邮箱，撤权后成员从本台列表消失', async (t) => {
   const h = await startModelHarness()
   t.after(() => h.close())
-  const { cookie } = await harnessAdminSession(h)
-  const sc = await h.newScenario('cy')
+  const admin = await harnessAdminSession(h)
+  const sc = await h.newScenario('ic')
+  const manager = sc.group.account
   const member = await h.addMember(sc)
   const path = '/v1/workspaces/' + sc.group.workspaceId + '/roles'
-  const preview = await h.request(path + '/preview', { cookie })
-  assert.equal(preview.status, 200)
-  type Row = { userId: string; name: string; role: string; entitlementId: string }
-  const plan = preview.body as { revision: string; rows: Row[] }
-  const row = plan.rows.find((r) => r.userId === member.userId)
-  assert.ok(row)
-  assert.equal(row.name, '模型成员')
-  assert.ok(!preview.text.includes(member.email))
-  const applied = await post(h, cookie, path + '/activate', { revision: plan.revision })
-  assert.equal(applied.status, 200)
-  const read = async () => {
-    const r = await h.request(path, { cookie: sc.group.account.cookie })
-    assert.equal(r.status, 200)
-    assert.ok(!r.text.includes(member.email))
-    return (r.body as { workbenches: { members: Row[] }[] }).workbenches.flatMap((w) => w.members)
+  const opened = await post(h, admin.cookie, path + '/opening', { workbench: 'cy', entitlementId: null })
+  assert.equal(opened.status, 200, opened.text)
+  const { entitlementId } = opened.body as { entitlementId: string }
+  const assign = async (userId: string, role: 'admin' | 'member' | null) => {
+    const result = await post(h, admin.cookie, path + '/assign', {
+      workbench: 'cy',
+      entitlementId,
+      userId,
+      role,
+    })
+    assert.equal(result.status, 200, result.text)
   }
-  assert.deepEqual(
-    (await read()).find((r) => r.userId === member.userId),
-    { userId: member.userId, name: '模型成员', role: 'member' },
-  )
+  type Row = { userId: string; name: string; role: string }
+  type Opening = { workbench: string; entitlementId: string; members: Row[] }
+  const read = async (cookie: string) => {
+    const result = await h.request(path, { cookie })
+    assert.equal(result.status, 200, result.text)
+    assert.ok(!result.text.includes(member.email))
+    const { workbenches } = result.body as { workbenches: Opening[] }
+    const cy = workbenches.find((w) => w.workbench === 'cy')
+    assert.ok(cy)
+    assert.equal(cy.entitlementId, entitlementId)
+    return cy.members.find((row) => row.userId === member.userId)
+  }
+  await assign(manager.userId, 'admin')
+  assert.equal(await read(manager.cookie), undefined)
+  await assign(member.userId, 'member')
+  const expected = { userId: member.userId, name: '模型成员', role: 'member' }
+  assert.deepEqual(await read(admin.cookie), expected)
+  assert.deepEqual(await read(manager.cookie), expected)
   assert.equal((await h.request(path, { cookie: member.cookie })).status, 403)
-  const revoked = await post(h, cookie, path + '/assign', {
-    userId: member.userId,
-    role: null,
-    workbench: 'cy',
-    entitlementId: row.entitlementId,
-  })
-  assert.equal(revoked.status, 200)
-  assert.ok(!(await read()).some((r) => r.userId === member.userId))
+  await assign(member.userId, null)
+  assert.equal(await read(admin.cookie), undefined)
+  assert.equal(await read(manager.cookie), undefined)
 })
