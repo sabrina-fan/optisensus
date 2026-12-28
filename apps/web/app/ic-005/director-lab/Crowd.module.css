@@ -1,0 +1,39 @@
+.container {
+  margin: 10px 0;
+}
+.panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #859bb666;
+  padding: 12px;
+  border-radius: 10px;
+}
+.form,
+.diagram {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.fields {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
+}
+.fields input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.diagram {
+  text-align: center;
+  font-size: 14px;
+}
+.diagram svg {
+  display: block;
+  width: 100%;
+  background: #142338;
+  border-radius: 8px;
+  fill: #75ccff;
+}

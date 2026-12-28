@@ -270,3 +270,61 @@ test('IC-DIR/07 视口点选导入模型，隐藏后画布成图仅保留可见�
     await by(id).screenshot({ path: info.outputPath('visible-only.png') })
   })
 })
+
+test('IC-DIR/05 四种群众阵列实时布局，取消、过界不写，确认只生成一组', async ({ page }, info) => {
+  await openObjects(page, async () => {
+    const stage = page.getByTestId('director-stage')
+    const open = page.getByRole('button', { name: '添加群众阵列' })
+    const field = (name: string) => page.getByLabel(name, { exact: true })
+    const preview = page.getByTestId('crowd-preview')
+    const confirm = page.getByRole('button', { name: '确认添加群众' })
+    const revision = await stage.getAttribute('data-revision')
+    await open.click({ timeout: 5000 })
+    await expect(preview).toContainText('共 9 人')
+    await expect(field('群众间距')).toHaveValue('1.2')
+    await field('群众行数').fill('2')
+    await expect(preview.locator('circle')).toHaveCount(6)
+    const layouts = new Set<string>()
+    for (const layout of ['矩形', '圆形', '弧形', '队列']) {
+      await field('排列方式').selectOption({ label: layout })
+      if (layout !== '矩形') await field('群众人数').fill('6')
+      const points = await preview
+        .locator('circle')
+        .evaluateAll((nodes) => nodes.map((n) => [n.getAttribute('cx'), n.getAttribute('cy')]))
+      expect(new Set(points.map((p) => p.join(','))).size).toBe(6)
+      layouts.add(JSON.stringify(points))
+    }
+    expect(layouts.size).toBe(4)
+    await page.getByRole('button', { name: '取消阵列' }).click()
+    await expect(stage).toHaveAttribute('data-revision', revision!)
+    await expect(stage).toHaveAttribute('data-objects', '1')
+    await open.click()
+    for (const [label, value] of [
+      ['群众行数', '0'],
+      ['群众行数', '1.5'],
+      ['群众间距', '0'],
+      ['群众间距', '11'],
+    ] as const) {
+      await field(label).fill(value)
+      await expect(confirm).toBeDisabled()
+      await expect(page.getByTestId('crowd-error')).toBeVisible()
+      await field(label).fill('1')
+    }
+    await field('群众行数').fill('12')
+    await field('群众列数').fill('12')
+    await expect(confirm).toBeDisabled()
+    await expect(page.getByTestId('crowd-error')).toContainText('127')
+    await expect(stage).toHaveAttribute('data-revision', revision!)
+    await field('群众行数').fill('2')
+    await field('群众列数').fill('3')
+    await page.getByTestId('crowd-form').screenshot({ path: info.outputPath('preview.png') })
+    await confirm.click()
+    await expect(stage).toHaveAttribute('data-objects', '7')
+    await expect(stage).toHaveAttribute('data-revision', String(Number(revision) + 1))
+    await expect(page.getByText('已选 6 项', { exact: true })).toBeVisible()
+    await expect(preview).toHaveCount(0)
+    await expect(page.getByTestId('director-position-x')).toHaveValue('-1')
+    await expect(page.getByTestId('director-position-z')).toHaveValue('1.5')
+    await page.getByTestId('director-stage-canvas').screenshot({ path: info.outputPath('six.png') })
+  })
+})
