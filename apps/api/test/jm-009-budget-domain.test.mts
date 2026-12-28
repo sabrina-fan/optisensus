@@ -391,3 +391,22 @@ test('预算请求体校验拒绝零预算、非法幂等键与伪造身份字�
   assert.equal(parseReverseBudgetBody({ amount: 50, reason: 'refund', idempotencyKey: 'rev-1' }).ok, true)
   assert.equal(parseReverseBudgetBody({ amount: 0, reason: 'refund', idempotencyKey: 'rev-1' }).ok, false)
 })
+
+test('单段准入：旧支出向上取整，当前报价与任务和账户可用额分别比较', () => {
+  for (const [budget, availableAmount, reason] of [
+    [581, 480, null],
+    [580, 480, 'TASK_BUDGET_EXCEEDED'],
+    [581, 479, 'ACCOUNT_BUDGET_EXCEEDED'],
+  ] as const) {
+    const quote = computeBudgetEstimate({
+      task: sampleTask({ budget, spent: 100.25 }),
+      modelId: 'synthetic-video-v1',
+      rules: sampleRules(),
+      account: sampleAccount({ availableAmount, reservedAmount: 5000 - availableAmount }),
+      ledgerTotals: { reserved: 0, settled: 0, reversed: 0, entryCount: 0 },
+    })
+    assert.equal(quote.rows[0]?.pause_reason, reason)
+    assert.equal(quote.rows[0]?.can_reserve, reason === null)
+    assert.equal(quote.rows[1]?.can_reserve, true)
+  }
+})

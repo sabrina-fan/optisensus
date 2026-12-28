@@ -26,6 +26,8 @@ async function assertUnverifiedPaused(base: NarrationBase, taskId: string): Prom
   assert.equal(unverified.pricing_status, 'unverified')
   assert.equal(unverified.paused, true)
   assert.equal(unverified.pause_reason, 'PRICING_RULE_MISSING')
+  assert.equal(unverified.rows[0]?.can_reserve, false)
+  assert.equal(unverified.rows[0]?.pause_reason, 'PRICING_RULE_MISSING')
   assertJmError(
     await reserveBudget(base, taskId, { segmentIndex: 1, idempotencyKey: 'req-no-price' }),
     base.group,
@@ -210,6 +212,8 @@ async function assertUnknownReceiptReview(base: NarrationBase): Promise<void> {
   assert.equal(secondRequest.settled_at, null)
   assert.equal(secondRequest.released_at, null)
   assert.equal(reviewed.reserved_total, 200)
+  assert.equal(reviewed.rows[0]?.can_reserve, false)
+  assert.equal(reviewed.rows[0]?.pause_reason, 'REVIEW_REQUIRED')
   assert.equal(reviewed.reconciliation.balanced, true)
   assertJmError(
     await reserveBudget(base, task.id, { segmentIndex: 1, idempotencyKey: 'review-blocked-1' }),

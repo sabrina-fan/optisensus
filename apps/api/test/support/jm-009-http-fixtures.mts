@@ -34,6 +34,7 @@ type BudgetRowView = {
   reservation_id: string | null
   review_reason: string | null
   provider_request_id: string | null
+  can_reserve: boolean
   basis: string
   pause_reason: string | null
 }

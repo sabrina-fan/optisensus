@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { after, before, test } from 'node:test'
+import { budgetOf, releaseBudget, reserveBudget } from './support/jm-009-http-fixtures.mts'
+import { assertJmError } from './support/jm-http-flow.mts'
+import {
+  assertSubmitBlocked,
+  narrationBase,
+  replaceCurrent,
+  submitCurrent,
+} from './support/jm-010-generation-api-checks.mts'
+import { generationResponseOf, readBudget, submitOperations } from './support/jm-010-generation-fixtures.mts'
 import { jmGeneratedBytes } from './support/mp-005-simulator-generation.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import {
@@ -106,4 +115,74 @@ test('样片模式边界：显式 1080p/720p 覆盖统一按 480p 样片估算�
 
 test('生成结果写回遇到并发手改，保留新文案与时长且只生成一个版本并结算一次', async () => {
   await runConcurrentActivationScenario(env)
+})
+
+test('单段准入：整片还差299微元时，首段手动预留和生成均可占用500微元', async () => {
+  const base = await narrationBase(env, 'row-budget', { budget: 501 })
+  const api = { ctx: base.ctx, group: base.group, project: base.project, simulator: base.models }
+  const quote = await readBudget(base)
+  assert.deepEqual(
+    quote.rows.map((row) => row.estimated_amount),
+    [500, 300],
+  )
+  assert.equal(quote.estimated_total, 800)
+  assert.equal(quote.shortfall, 299)
+  assert.equal(quote.paused, true)
+  assert.equal(quote.pause_reason, 'TASK_BUDGET_EXCEEDED')
+  assert.deepEqual(
+    quote.rows.map((row) => [row.can_reserve, row.pause_reason]),
+    [
+      [true, null],
+      [true, null],
+    ],
+  )
+  const key = 'jmg-row-manual'
+  const held = budgetOf(await reserveBudget(api, base.task.id, { segmentIndex: 1, idempotencyKey: key }))
+  assert.equal(held.reserved_total, 500)
+  assert.deepEqual(
+    held.rows.map((row) => [row.can_reserve, row.pause_reason]),
+    [
+      [false, 'SEGMENT_ACTIVE'],
+      [false, 'TASK_BUDGET_EXCEEDED'],
+    ],
+  )
+  await assertSubmitBlocked(base, 2, 'jmg-row-held', 409, 'JM_TASK_BUDGET_EXCEEDED')
+  assert.equal(submitOperations(base), 0)
+  budgetOf(
+    await releaseBudget(api, base.task.id, key, { reason: 'cancelled_before_submit', kind: 'cancelled' }),
+  )
+  const submitted = generationResponseOf(await submitCurrent(base, 1, 'jmg-row-first'))
+  assert.equal(submitted.attempt?.status, 'succeeded')
+  assert.equal(submitOperations(base), 1)
+  const after = await readBudget(base)
+  assert.equal(generationResponseOf(await submitCurrent(base, 1, 'jmg-row-first')).replayed, true)
+  assert.equal(submitOperations(base), 1)
+  assert.equal(after.actual_spent_total, 80)
+  assert.deepEqual(
+    after.rows.map((row) => [row.can_reserve, row.pause_reason]),
+    [
+      [false, 'TASK_BUDGET_EXCEEDED'],
+      [true, null],
+    ],
+  )
+  assert.equal(after.reserved_total, 0)
+  assert.equal(after.reconciliation.balanced, true)
+})
+
+test('单段准入：账户仅够首段时可生成，结算后按可用余额拒绝再次换片', async () => {
+  const base = await narrationBase(env, 'row-account', { account: 500 })
+  const quote = await readBudget(base)
+  assert.equal(quote.account_shortfall, 300)
+  assert.equal(quote.pause_reason, 'ACCOUNT_BUDGET_EXCEEDED')
+  assert.equal(quote.rows[0]?.can_reserve, true)
+  const result = generationResponseOf(await submitCurrent(base, 1, 'jmg-account-exact'))
+  assert.equal(result.attempt?.status, 'succeeded')
+  const after = await readBudget(base)
+  assert.equal(after.account?.available_amount, 420)
+  assert.equal(after.paused, false)
+  assert.equal(after.rows[0]?.can_reserve, false)
+  assert.equal(after.rows[0]?.pause_reason, 'ACCOUNT_BUDGET_EXCEEDED')
+  assertJmError(await replaceCurrent(base, 1, 'jmg-account-replace'), base.group, 409, 'JM_BUDGET_EXCEEDED')
+  assert.equal(submitOperations(base), 1)
+  assert.equal((await readBudget(base)).requests.length, 1)
 })
