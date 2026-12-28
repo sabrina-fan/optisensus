@@ -120,6 +120,13 @@ test('未知与估算实耗保留预留待核对，补齐实测后一次性结�
   await assertPartialNoSettlement(u, sc, created.id)
 
   h.simulator.setUsageTotals(accepted.executionId, [
+    { unit: FEE, measured: 0, estimated: null, unknownCount: 1 },
+    { unit: DURATION, measured: 1200, estimated: null, unknownCount: 0 },
+  ])
+  taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+  await assertPartialNoSettlement(u, sc, created.id)
+
+  h.simulator.setUsageTotals(accepted.executionId, [
     { unit: FEE, measured: 360, estimated: null, unknownCount: 0 },
     { unit: DURATION, measured: 1200, estimated: null, unknownCount: 0 },
   ])
@@ -197,6 +204,21 @@ async function reverseFeeAndReplay(
   const replay = bodyOf(await h.usage(sc, 'POST', '/reversals', reversalBody), 200)
   assert.equal(replay.replayed, true)
   assert.equal((replay.entry as LedgerView).id, entry.id)
+  const byYuan = {
+    reservationId: reversalBody.reservationId,
+    reason: reversalBody.reason,
+    idempotencyKey: reversalBody.idempotencyKey,
+    amountCny: { currency: 'CNY', amount: '0.000200' },
+  }
+  bodyOf(
+    await h.usage(sc, 'POST', '/reversals', { ...byYuan, reservationId: setup.durationReservation.id }),
+    400,
+  )
+  bodyOf(await h.usage(sc, 'POST', '/reversals', { ...byYuan, amount: 201 }), 400)
+  assert.partialDeepStrictEqual(bodyOf(await h.usage(sc, 'POST', '/reversals', byYuan), 200), {
+    replayed: true,
+    entry: { id: entry.id, reversedDeltaCny: byYuan.amountCny },
+  })
   const afterReplay = await u.summary(sc, `?taskId=${setup.taskId}`)
   assert.equal(accountOf(afterReplay, FEE).reversedAmount, 200)
   assert.equal(accountOf(afterReplay, FEE).availableAmount, 4700)

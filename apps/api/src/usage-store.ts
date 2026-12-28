@@ -1,3 +1,4 @@
+import { FEE_UNIT } from './budget-cny.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import {
@@ -48,6 +49,7 @@ export type CreatePricingRuleInput = LedgerScope & {
 export type ReverseReservationInput = LedgerScope & {
   readonly reservationId: string
   readonly amount: number
+  readonly requireCny?: boolean
   readonly reason: string
   readonly idempotencyKey: string
   readonly now: Date
@@ -88,7 +90,7 @@ export async function setBudgetAccount(
   const existing = await client.budgetAccount.findFirst({ where: key })
   if (existing !== null) {
     const changed = await casAccount(client, String(existing.id), input.now, (account) => {
-      const used = account.reservedAmount + account.settledAmount - account.reversedAmount
+      const used = account.reservedAmount + (account.settledAmount - account.reversedAmount)
       if (input.limitAmount < used) {
         throw new TaskError('BUDGET_LIMIT_BELOW_USED', '预算上限低于已占用或已结算额度')
       }
@@ -251,21 +253,7 @@ async function reverseOnce(
   client: ConnectedBusinessClient,
   input: ReverseReservationInput,
 ): Promise<ReverseReservationResult> {
-  return client.$transaction(async (tx) => {
-    const row = await tx.budgetReservation.findUnique({ where: { id: input.reservationId } })
-    if (
-      row === null ||
-      row.workspaceId !== input.workspaceId ||
-      row.ownerNamespace !== input.ownerNamespace ||
-      row.workbench !== input.workbench
-    ) {
-      throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
-    }
-    const reservation = toReservation(row)
-    const replayed = await reversedEntryOf(tx, reservation, input)
-    if (replayed !== null) return replayed
-    return applyReversal(tx, reservation, input)
-  })
+  return client.$transaction((tx) => reverseReservationInTransaction(tx, input))
 }
 
 export async function reverseReservationInTransaction(
@@ -282,6 +270,8 @@ export async function reverseReservationInTransaction(
     throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
   }
   const reservation = toReservation(row)
+  if (input.requireCny && reservation.unit !== FEE_UNIT)
+    throw new TaskError('INVALID_INPUT', '冲正单位不匹配')
   const replayed = await reversedEntryOf(client, reservation, input)
   if (replayed !== null) return replayed
   return applyReversal(client, reservation, input)

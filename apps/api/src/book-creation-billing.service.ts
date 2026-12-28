@@ -1,3 +1,5 @@
+import { termCny } from './budget-cny.js'
+import type { Cny } from './cny.js'
 import { createHash } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { canonicalJson } from './books/creation-free.js'
@@ -19,6 +21,7 @@ export type FreeBillingScope = {
 type FreeBillingTermView = {
   unit: UsageUnit
   estimateAmount: number
+  estimateAmountCny?: Cny
   multiplierNumerator: number
   multiplierDenominator: number
 }
@@ -36,7 +39,7 @@ export type FreeBillingView = {
 }
 
 const UNIT_LABELS: Record<UsageUnit, string> = {
-  provider_fee_micros: '供应商费用（微元）',
+  provider_fee_micros: '供应商费用（人民币元）',
   compute_ms: '算力（毫秒）',
   input_tokens: '输入词元（Token）',
   output_tokens: '输出词元（Token）',
@@ -50,19 +53,21 @@ function termsOf(rule: PricingRuleRecord | null): FreeBillingTermView[] {
   return rule.terms.map((term) => ({
     unit: term.unit,
     estimateAmount: term.estimateAmount,
+    ...termCny(term),
     multiplierNumerator: term.multiplierNumerator,
     multiplierDenominator: term.multiplierDenominator,
   }))
 }
 
 function termText(term: FreeBillingTermView): string {
+  const estimate = term.estimateAmountCny?.amount ?? term.estimateAmount
   const label = UNIT_LABELS[term.unit]
   if (term.multiplierNumerator === term.multiplierDenominator && term.multiplierDenominator > 0) {
-    return `${label}：按预估 ${term.estimateAmount} 预留，按实际用量结算`
+    return `${label}：按预估 ${estimate} 预留，按实际用量结算`
   }
   const rate =
     term.multiplierDenominator === 0 ? '—' : `${term.multiplierNumerator}/${term.multiplierDenominator}`
-  return `${label}：预留 ${term.estimateAmount}，结算按实际用量 × ${rate} 向上取整`
+  return `${label}：预留 ${estimate}，结算按实际用量 × ${rate} 向上取整`
 }
 
 function conditionsOf(

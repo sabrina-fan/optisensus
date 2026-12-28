@@ -1,3 +1,4 @@
+import { reservationCny } from './budget-cny.js'
 import { deriveWrite, sameDerivation, type CanvasDeriveInput } from './task-store-derive-input.js'
 import { randomUUID } from 'node:crypto'
 import {
@@ -320,6 +321,7 @@ async function createNewTask(
           reservationId: entry.id,
           unit: entry.unit,
           estimatedAmount: entry.estimatedAmount,
+          ...reservationCny(entry),
           multiplierNumerator: entry.multiplierNumerator,
           multiplierDenominator: entry.multiplierDenominator,
         })),

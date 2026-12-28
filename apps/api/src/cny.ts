@@ -4,19 +4,21 @@ const amountPattern = /^(0|[1-9][0-9]{0,11})(?:\.([0-9]{1,6}))?$/u
 const scale = 1_000_000n
 const maxMicros = 999_999_999_999_999_999n
 
-export function parseCny(value: unknown): bigint {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    Array.isArray(value) ||
-    Object.keys(value).length !== 2 ||
-    !('currency' in value) ||
-    value.currency !== 'CNY' ||
-    !('amount' in value) ||
-    typeof value.amount !== 'string' ||
-    !Object.hasOwn(value, 'currency') ||
-    !Object.hasOwn(value, 'amount')
+function isCny(value: object): value is Cny {
+  const keys = Object.keys(value)
+  return (
+    keys.length === 2 &&
+    keys.includes('currency') &&
+    keys.includes('amount') &&
+    'currency' in value &&
+    value.currency === 'CNY' &&
+    'amount' in value &&
+    typeof value.amount === 'string'
   )
+}
+
+export function parseCny(value: unknown): bigint {
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || !isCny(value))
     throw new RangeError('Invalid CNY amount')
   const match = amountPattern.exec(value.amount)
   if (!match) throw new RangeError('Invalid CNY decimal')
@@ -38,10 +40,14 @@ export function formatCnyDelta(micros: bigint): Cny {
 export function readCnyMicros(cny: unknown, legacy: unknown): bigint | null {
   const current = cny === undefined || cny === null ? null : parseCny(cny)
   if (legacy === undefined) return current
-  if (legacy !== null && (typeof legacy !== 'number' || !Number.isSafeInteger(legacy) || legacy < 0)) {
-    throw new RangeError('Invalid legacy micros')
-  }
-  const previous = legacy === null ? null : BigInt(legacy)
+  const previous = parseLegacy(legacy)
   if (cny !== undefined && previous !== current) throw new RangeError('Conflicting CNY amounts')
   return previous
+}
+
+function parseLegacy(value: unknown): bigint | null {
+  if (value === null) return null
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+    throw new RangeError('Invalid legacy micros')
+  return BigInt(value)
 }
