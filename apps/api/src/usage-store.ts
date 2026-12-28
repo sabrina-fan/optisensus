@@ -30,6 +30,7 @@ export type SetBudgetAccountInput = LedgerScope & {
   readonly unit: UsageUnit
   readonly feeCurrency?: 'CNY' | null
   readonly limitAmount: number
+  readonly createOnly?: true
   readonly now: Date
 }
 
@@ -90,7 +91,8 @@ export async function setBudgetAccount(
     model: input.model,
     unit: input.unit,
   }
-  const existing = await client.budgetAccount.findFirst({ where: key })
+  // 开户以唯一约束裁决并发，禁止在冲突后转成调额。
+  const existing = input.createOnly ? null : await client.budgetAccount.findFirst({ where: key })
   if (existing !== null) {
     const changed = await casAccount(client, String(existing.id), input.now, (account) => {
       if (input.feeCurrency === 'CNY' && account.feeCurrency !== 'CNY')
@@ -121,6 +123,7 @@ export async function setBudgetAccount(
     return toAccount(row)
   } catch (error) {
     if (!uniqueViolation(error)) throw error
+    if (input.createOnly) throw new TaskError('BUDGET_CONFLICT', '预算账户已存在')
     return setBudgetAccount(client, input)
   }
 }
