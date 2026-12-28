@@ -57,6 +57,12 @@ function referenceOf(value: unknown, researchRun?: string): Reference[] {
 export function referenceViews(state: StudioState) {
   return (state.references ?? []).map((row) => ({
     ...Object.fromEntries(publicFields.map((key) => [key, row[key]])),
+    ...(row.researchRun &&
+    /^[0-9a-f]{16}$/u.test(row.researchRun) &&
+    hasText(row.account) &&
+    hasText(row.caption)
+      ? { researchRun: row.researchRun }
+      : {}),
     ...(row.referenceVideo ? { referenceVideo: row.referenceVideo } : {}),
   }))
 }
