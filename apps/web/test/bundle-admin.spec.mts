@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
-import { startOnFreePort } from '../../../tools/dev/services-harness.mts'
+import { ensurePlatformAdminSession } from './support/platform-admin-web.ts'
+import { login } from './support/qa-ica-browser.mts'
+import { startWebServices, type WebServices } from './support/identity-web-services.mts'
 
 function gate() {
   let resolve!: () => void
@@ -29,34 +30,20 @@ const sample = {
     { key: 'cache-3', status: 'excluded', reason: 'cache' },
   ],
 }
-let server: Awaited<ReturnType<typeof startOnFreePort>>
+let server: WebServices
 test.use({ trace: 'off', serviceWorkers: 'block' })
 test.beforeAll(async () => {
-  server = await startOnFreePort({
-    args: ['scripts/start.mts'],
-    cwd: fileURLToPath(new URL('../', import.meta.url)),
-    env: (port) => ({
-      ...process.env,
-      OPTISENSUS_WEB_HOST: '127.0.0.1',
-      OPTISENSUS_WEB_PORT: String(port),
-      OPTISENSUS_API_BASE_URL: 'http://127.0.0.1:1',
-      NEXT_TELEMETRY_DISABLED: '1',
-      NODE_ENV: 'production',
-    }),
-    health: (port) => 'http://127.0.0.1:' + port + '/api/health',
-    label: 'DATA-001 Web',
-  })
+  server = await startWebServices()
 })
 test.afterAll(async () => {
-  await server?.running.stop()
+  await server?.close()
 })
 
 type Respond = (path: string, route: Route) => Promise<void>
 async function open(page: Page, respond: Respond) {
-  const origin = 'http://127.0.0.1:' + server.port
-  await page
-    .context()
-    .addCookies([{ url: origin, name: 'better-auth.session_token', value: 'synthetic-test-session' }])
+  const origin = server.webBase
+  const admin = await ensurePlatformAdminSession(server.apiBase)
+  await login(page, origin, admin.cookie)
   await page.context().route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
@@ -313,7 +300,7 @@ test('分页与筛选不改变批次失败总数，汇总失败时不能发布',
 })
 
 test('未登录访问专页跳转登录，不能读取批次', async ({ page }) => {
-  const origin = 'http://127.0.0.1:' + server.port
+  const origin = server.webBase
   let calls = 0
   await page.context().route('**/*', (route) => {
     const url = new URL(route.request().url())
