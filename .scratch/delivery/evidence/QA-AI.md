@@ -719,3 +719,19 @@ CY 的单图来源与双实例计量详见[排版复验](CY-007.md#选中排版�
 原始记录　../qa-web-regression-1228/.cache/qa-ai/report.md、../qa-ai-parity-close-1228/.cache/qa-ai-parity-close-1228/report.md、../sh-ai-mode-1228/.cache/sh-ai-mode-1228/report.md。
 
 相邻工作树路径以业务仓工作树根目录为起点。
+
+<a id="development-close-1228"></a>
+
+## 2026-12-28 · QA-AI 锁版开发签收
+
+版本　业务 `6644368c`，中台 `c337e501`。语音测试夹具修复 `31a29304` 已合入业务主线 `6818e13a`。以下统计对应本次复核的业务锁版及夹具修复。
+
+复跑　使用隔离 PostgreSQL、本机签名 HTTP、合成中台与供应商替身、离线 Chromium，按两项前置和六条主体验收逐项核对。214 次通过，扣除 10 次同用例采集复跑后为 204/204。11 个签名场景覆盖旧档案、原生工具、严格与普通 JSON Schema、提示词 JSON、非法回执与原单重放。留存 128 份出站请求指纹，场景和指纹不另计测试数。
+
+结果　八项在模型可验范围内通过，未发现稳定产品缺陷。22 组静态文本中 21 组逐字一致。CY-005 原工程写入指令与当前只读研究指令的首差在 UTF-8 字节偏移 23（从零计），保留原基线。4 个固定合成输入的动态样例均一致，另核对了 CY-011 完整两条消息。历史实调归档初查 27 份匹配，缺少被 Git 忽略的 `realtime-002.selfcheck.log`。从同项目 `ic011-integration` 工作树找到同哈希原件后，归档校验 28/28 通过。
+
+**首败与复测**　语音跨仓测试在 CY 工作台开通前查询成员角色，返回 403 `ROLE_FORBIDDEN`，尚未进入语音调用。仅调整测试夹具，先由空间负责人开通工作台，再分配协作角色。复测 8/8 通过，保留撤权、跨用户隔离、丢回执后只查原单和单次结算断言。
+
+**签收边界**　未运行原版，未新增真实外联或付费。历史回执只证明原版本与原路径，归档校验不代表同锁版真实联调。IC 手册与工具、CY 研究与工程权限、JM 语音参数的未批准差异继续阻断对应功能。差异裁决、真实供应商实收与实付账单见[人工验收清单](../human-acceptance.md#qa-ai)，费用未知时不得按零元签收。盲听见 [MP-VAD 人工验收](../human-acceptance.md#mp-vad)。
+
+原始记录　以 `qa-ai-final-1228` 工作树为根，目录 `.cache/qa-ai-current-1228/6644368c/`。总报告与逐项判定见 `report.md`、`matrix.tsv`、`totals.tsv`，复跑命令与首败见 `commands`、`cross.log`、`cross2.log`。对照与实收见 `frozen.tsv`、`text-diff.tsv`、`signed.tsv`、`fingerprints.tsv`，归档校验与待决项见 `archive-paths`、`archive-verified.log`、`decisions.tsv`。
