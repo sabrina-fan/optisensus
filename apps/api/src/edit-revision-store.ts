@@ -1,4 +1,12 @@
-import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
+import type { EditApprovalFlowRecord } from './edit-approval/types.js'
+import { animationRenderRow } from './animation-records.js'
+import type { AnimationRenderRecord } from './animation/types.js'
+import { EditRevisionError } from './edit-revision/errors.js'
+import {
+  connectGeneratedClient,
+  type BusinessTransaction,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
 import {
   annotationRecord,
   annotationRow,
@@ -16,7 +24,9 @@ import type {
 
 type Row = Record<string, unknown>
 
+type PublishLayout = (flow: EditApprovalFlowRecord, record: AnimationRenderRecord) => Promise<void>
 export type EditRevisionStore = {
+  withLayoutLock<T>(digest: string, run: (publish: PublishLayout) => Promise<T>): Promise<T>
   listRevisions(scope: EditRevisionScope, editFlowId: string): Promise<EditRevisionRecord[]>
   createRevision(record: EditRevisionRecord): Promise<EditRevisionRecord>
   listAnnotations(scope: EditRevisionScope, editFlowId: string): Promise<EditAnnotationRecord[]>
@@ -248,6 +258,19 @@ function patchStoreMethods(client: ConnectedBusinessClient) {
 export async function connectEditRevisionStore(projectUrl: string): Promise<EditRevisionStore> {
   const client = await connectGeneratedClient('business', projectUrl)
   return {
+    withLayoutLock<T>(digest: string, run: (publish: PublishLayout) => Promise<T>) {
+      const transaction: (
+        callback: (tx: BusinessTransaction) => Promise<T>,
+        options?: { timeout: number },
+      ) => Promise<T> = client.$transaction.bind(client)
+      return transaction(
+        async (tx) => {
+          await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtextextended(${'cy-layout:' + digest},0::bigint))::text)`
+          return run((flow, record) => publishLayout(tx, flow, record))
+        },
+        { timeout: 120_000 },
+      )
+    },
     ...revisionStoreMethods(client),
     ...annotationStoreMethods(client),
     ...patchStoreMethods(client),
@@ -255,4 +278,35 @@ export async function connectEditRevisionStore(projectUrl: string): Promise<Edit
       await client.$disconnect()
     },
   }
+}
+
+// 渲染和持有期间允许审批换版。只在正式登记时锁定仍匹配的流程行。
+async function publishLayout(
+  tx: BusinessTransaction,
+  flow: EditApprovalFlowRecord,
+  record: AnimationRenderRecord,
+) {
+  const scope = checkedScope(record.scope)
+  const { id: flowId, version } = flow
+  const updatedAt = new Date(flow.updatedAt)
+  const locked = await tx.projectEditApprovalFlow.updateMany({
+    where: {
+      ...scope,
+      id: flowId,
+      stage: 'screenshots',
+      screenshotMode: 'layouts',
+      version,
+      updatedAt,
+      animationSnapshotId: record.snapshotId,
+      animationSnapshotDigest: record.snapshotDigest,
+    },
+    data: { updatedAt },
+  })
+  if (locked.count !== 1) throw new EditRevisionError('EDIT_REVISION_STALE', '排版已变更，请重新选择方案')
+  const paused = await tx.projectEditApprovalCheckpoint.findFirst({
+    where: { ...scope, flowId, status: 'active' },
+    select: { id: true },
+  })
+  if (paused) throw new EditRevisionError('EDIT_REVISION_LAYOUT_PAUSED', '任务已暂停，请先继续执行')
+  await tx.projectAnimationRender.create({ data: animationRenderRow(record) })
 }
