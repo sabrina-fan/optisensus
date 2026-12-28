@@ -108,13 +108,7 @@ function isModelSubmission(route?: GatewayRoute): boolean {
   )
 }
 
-export function failModelUpstream(
-  status: number,
-  payload: unknown,
-  policy: FailurePolicy,
-  route?: GatewayRoute,
-): never {
-  const code = platformProblemCode(payload, route?.path)
+function failIfCostAccountMissing(status: number, code: string | undefined, route?: GatewayRoute): void {
   if (
     status === 409 &&
     code === 'ACCOUNT_NOT_FOUND' &&
@@ -123,12 +117,9 @@ export function failModelUpstream(
   ) {
     accessFail(code, '模型费用账户未配置', 409, 'account_not_found')
   }
-  if (policy === 'execution' && status === 400 && code === 'MODEL_CONFIG_INVALID') {
-    if (isModelSubmission(route)) throw new ModelConfigRejected()
-    accessFail('MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用', 503, 'model_config_unavailable')
-  }
-  const rule = code === undefined ? undefined : matchRule(status, code)
-  if (rule !== undefined) accessFail(rule[3], rule[4], rule[2], rule[3].toLowerCase())
+}
+
+function failUnmappedRequest(status: number, code: string | undefined): never {
   failPlatformContentTypeIfDenied(status, code)
   if (status === 401) {
     accessFail(
@@ -142,6 +133,23 @@ export function failModelUpstream(
     accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
   }
   accessFail('PLATFORM_REQUEST_FAILED', '中台拒绝或无法完成请求', 502, 'platform_rejected')
+}
+
+export function failModelUpstream(
+  status: number,
+  payload: unknown,
+  policy: FailurePolicy,
+  route?: GatewayRoute,
+): never {
+  const code = platformProblemCode(payload, route?.path)
+  failIfCostAccountMissing(status, code, route)
+  if (policy === 'execution' && status === 400 && code === 'MODEL_CONFIG_INVALID') {
+    if (isModelSubmission(route)) throw new ModelConfigRejected()
+    accessFail('MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用', 503, 'model_config_unavailable')
+  }
+  const rule = code === undefined ? undefined : matchRule(status, code)
+  if (rule !== undefined) accessFail(rule[3], rule[4], rule[2], rule[3].toLowerCase())
+  failUnmappedRequest(status, code)
 }
 
 function scopesOf(config: ServiceJwtConfig, scope: GatewayScope): string {
