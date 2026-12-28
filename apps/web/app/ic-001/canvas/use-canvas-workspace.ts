@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { summaryOf } from './canvas-archive-model.ts'
 import { type CanvasOperation, manageCanvas, openCanvas } from '../../../lib/canvas-archive-client.ts'
 import type { CanvasWorkspaceOption, BusyState } from './canvas-archive-model.ts'
@@ -10,15 +11,12 @@ import { useCanvasExport } from './use-canvas-export.ts'
 import { useCanvasFrame } from './use-canvas-frame.ts'
 import { useCanvasImport } from './use-canvas-import.ts'
 
-type WorkspaceCollection = {
-  refresh: () => Promise<void>
-  selectCanvas: (canvasId: string) => Promise<void>
-}
+type Collection = ReturnType<typeof useCanvasCollection>
 
 async function refreshCollection(
   busy: BusyState,
   setBusy: (value: BusyState) => void,
-  collection: WorkspaceCollection,
+  collection: Collection,
 ): Promise<void> {
   if (busy !== null) return
   setBusy('refresh')
@@ -29,33 +27,38 @@ async function refreshCollection(
   }
 }
 
-async function selectCollection(
-  busy: BusyState,
-  collection: WorkspaceCollection,
-  canvasId: string,
-): Promise<void> {
+async function selectCollection(busy: BusyState, collection: Collection, canvasId: string): Promise<void> {
   if (busy !== null) return
-  await collection.selectCanvas(canvasId)
+  await collection.selectCanvas(canvasId, collection.mergeSummary)
 }
 
-type Collection = ReturnType<typeof useCanvasCollection>
+function useCanvasReload(collection: Collection): () => Promise<void> {
+  const { workspaceId, canvas, detailLoading, applyCanvas, mergeSummary, setActionState } = collection
+  const active = useRef<{ canvas: CanvasProject; request: number } | null>(null)
 
-function useCanvasReload(
-  workspaceId: string,
-  canvasId: string | null,
-  collection: Collection,
-): () => Promise<void> {
-  const { applyCanvas, mergeSummary, setActionState } = collection
+  // 切换开始即失效。重开同一画布也属于新的选择，不能只比较画布 ID。
+  useLayoutEffect(() => {
+    if (!canvas || detailLoading) return
+    active.current = { canvas, request: 0 }
+    return () => {
+      active.current = null
+    }
+  }, [workspaceId, canvas, detailLoading])
+
   return useCallback(async (): Promise<void> => {
-    if (canvasId === null) return
-    const opened = await openCanvas(workspaceId, canvasId)
+    const selection = active.current
+    if (!selection || selection.canvas !== canvas) return
+    const request = ++selection.request
+    const opened = await openCanvas(workspaceId, canvas.id)
+    if (active.current !== selection || selection.request !== request) return
     if (opened.ok) {
+      if (opened.value.id !== canvas.id || opened.value.version < canvas.version) return
       applyCanvas(opened.value)
       mergeSummary(opened.value)
       return
     }
     setActionState({ state: 'error', message: `画布刷新失败：${opened.error.message}` })
-  }, [workspaceId, canvasId, applyCanvas, mergeSummary, setActionState])
+  }, [workspaceId, canvas, applyCanvas, mergeSummary, setActionState])
 }
 
 async function runManagement(
@@ -129,7 +132,7 @@ export function useCanvasWorkspace(options: WorkspaceOptions) {
 
   const handleRefresh = (): Promise<void> => refreshCollection(busy, setBusy, collection)
   const handleSelect = (canvasId: string): Promise<void> => selectCollection(busy, collection, canvasId)
-  const reloadCanvas = useCanvasReload(workspaceId, collection.canvas?.id ?? null, collection)
+  const reloadCanvas = useCanvasReload(collection)
 
   return {
     busy,

@@ -20,7 +20,7 @@ export function useCanvasSelection(workspaceId: string) {
   }, [])
 
   const selectCanvas = useCallback(
-    async (canvasId: string) => {
+    async (canvasId: string, onSelected?: (project: CanvasProject) => void) => {
       const sequence = ++request.current
       setSelectedId(canvasId)
       setDetailLoading(true)
@@ -35,6 +35,7 @@ export function useCanvasSelection(workspaceId: string) {
         opened.value.deletedAt === null
       ) {
         applyCanvas(opened.value)
+        onSelected?.(opened.value)
         return
       }
       setSelectedId(current.current)
