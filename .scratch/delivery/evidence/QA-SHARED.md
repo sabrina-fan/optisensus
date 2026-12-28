@@ -260,7 +260,7 @@ node --env-file=/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-cos.
 
 负责人随后确认：隔离测试对象删除失败可以接受，但每次必须放在 `recordings/optisensus/<purpose>/<唯一 runId>/` 下并登记实际对象键，不得重试删除或按前缀清理。主线程的独立真实探针已证明目标前缀 PUT/HEAD/GET 与 Range 可用、DELETE 403；完整平台路径仍被 `GetBucketVersioning`、CORS 查询权限和本机特殊地址出站策略阻断，因此本票不将真实 COS 记为通过。
 
-### 真实模型失败
+### 真实模型：本机透明代理阶段失败
 
 模型配置路径为 `/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-model.env`。只记录使用到的变量名 `PLATFORM_MODEL_CREDENTIAL_KEY`、`PLATFORM_BOOTSTRAP_BAILIAN_API_KEY`、`PLATFORM_BOOTSTRAP_BAILIAN_BASE_URL`、`PLATFORM_BOOTSTRAP_BAILIAN_CHAT_MODEL`，未回显配置值。
 
@@ -276,6 +276,8 @@ node \
 ```
 
 结果　拆分后复跑退出 1，稳定错误码 `OUTBOUND_URL_BLOCKED`，错误发生于供应商连接前，没有请求触达获准模型接口，没有有效 usage 或费用证据。未修改默认出站策略，未伪造成功调用或用历史 HappyWan 视频调用替代本次文本模型证据。
+
+**后续真实补充（2026-12-27 UTC）**　上述 `OUTBOUND_URL_BLOCKED special` 是本机透明代理环境的阶段性结果，不代表远端部署同样失败。远端 `14e58961` 已用合成输入完成 Chat、TTS、文件转写、OCR、实时 ASR `-002` 五类最小真实入口（5/5）；release `9aee`（当前部署祖先，provider 未变）另完成 MediaKit 深度、分离、VAD 与 HappyWan reference 四条真实调用。另一次真实 COS 前缀探针已证明 `recordings/optisensus/` 下 GetBucketLocation、PUT、HEAD、GET、Range 可用，但 `DeleteObject`、版本控制、CORS、ACL 查询仍为 403，浏览器真实 OPTIONS 返回 403 `PreflightMissingAllowOriginHeader`。真实模型的最小入口已部分关闭，真实 COS 完整生命周期、业务全链路、授权、费用与清理仍未关闭。
 
 ### 本地复验与签收
 
@@ -320,4 +322,4 @@ python3 -B docs/check.py
 
 此前本机缺 `.venv/bin/python` 与 `.venv/bin/lint-imports` 的临时环境问题已用锁文件离线恢复，`pnpm check` 与定向 `pnpm fix` 均已通过。`pnpm architecture --fitness` 的 33 项架构测试与边界检查通过，但当前 HEAD 仍有 75 项既有可维护性债务导致命令退出 1；本次仅拆分新增测试，新增文件不再出现在债务清单，未修改基线或无关文件。该项仍作为当前工作树的整体门禁阻塞如实保留。
 
-本地可验证的三工作台隔离、关闭回退、能力关闭后固定流程、关闭浏览器后继续执行、权限与导出格式、预览和原片保护继续由既有本轮 6/6 与历史证据支撑。真实 COS、真实模型和 COS/CAM 权限尚未闭环，[QA-JM](../issues/QA-JM.md) 仍为 `in-progress`，因此 QA-SHARED 保持 `in-progress`，不能签收。未部署、未推送、未切换生产、未修改 SCRM 或生产对象。
+本地可验证的三工作台隔离、关闭回退、能力关闭后固定流程、关闭浏览器后继续执行、权限与导出格式、预览和原片保护继续由既有本轮 6/6 与历史证据支撑。真实模型已通过远端 `14e58961` 五类最小入口和 `9aee` 四条 MediaKit/HappyWan 调用部分闭环；真实 COS 前缀可读写与 Range，但删除、版本控制、CORS、ACL 权限仍 403，完整生命周期未闭环。真实业务全链路、授权与费用条件仍缺，[QA-JM](../issues/QA-JM.md) 仍为 `in-progress`，因此 QA-SHARED 保持 `in-progress`，不能签收。未部署、未推送、未切换生产、未修改 SCRM 或生产对象。

@@ -374,7 +374,7 @@ node node_modules/vitest/vitest.mjs run --reporter=verbose --maxWorkers=1 src/{m
 - API / Worker 的 MemoryMax 为 1536 MiB / 2 GiB，执行超时 600000 ms，探针 1500 ms，inline 分派。未配置 PLATFORM_CAPACITY_POLICY，execution/service.ts 默认 unlimitedCapacityPolicy。进程内存上限无法证明应用、提供方和全局队列并发受限，线上容量验收阻断。
 - PostgreSQL 16.16 迁移 22/22，platform_runtime 非超级用户，无继承、建库、建角色或绕过 RLS 权限，持有对象 0。schema 允许 USAGE、拒绝 CREATE，数据库拒绝 CREATE/TEMP。platform 的 26 表均未开启 RLS，空间隔离依赖应用授权。
 - API 只加载 platform.env，当前本地驱动，目录权限 700，分片 5 MiB、对象上限 128 MiB。未加载 platform-cos.env。按主线程反馈，真实 COS 联调缺 CAM 的 GetBucketVersioning 和 DeleteObject 权限，本轮未验证真实 COS 读写、版本或清理。
-- 只读目录共 6 个启用档案、11 个版本。当前发布项如下，未见百炼生图、HappyWan 或 MediaKit。历史模型调用成功 15、失败 2、未知 1，未重试。
+- 只读目录共 6 个启用档案、11 个版本。该快照早于后续 `14e58961` 五类真实冒烟与 `9aee` 四条 MediaKit/HappyWan 调用；当时未见百炼生图、HappyWan 或 MediaKit。历史模型调用成功 15、失败 2、未知 1，未重试。
 
 |档案|版本|模型|
 |---|---|---|
@@ -415,3 +415,10 @@ pnpm --dir /Users/tongchong/Desktop/.optisensus-worktrees/20261227-1217/qa-runti
 doctor 首次缺 .venv/bin/python，验证环境准备后复跑通过。业务总门禁退出 1，运行 ID `ca183e361fc64a98b857ee7a5b40f989`，`python:types` 报 381 条错误，涉及 tools/bundle_scan 等本票未改文件。未调整检查配置。按 pstack 根因、边界、行为验证、幂等和共享状态隔离原则核对，按 verify-optisensus 记录复验，按 real-world-testing 复核 HTTP 发布边界与相邻合法路径。
 
 本轮无可用业务测试 JWT 签发材料，线上正向身份、跨空间授权、新单受理与查单、跨实例故障接管、取消及迟到回执均待验。远端容量、真实 COS、付费供应商及第 11 节其他未闭环项保留。QA-RUNTIME 维持 in-progress，不放行 QA-FINAL。
+
+## 13. 真实调用补充（2026-12-27 UTC）
+
+- **模型入口**：当前部署 `platform-api 14e58961` 完成 Chat、TTS、文件转写、OCR、实时 ASR `-002` 五类最小真实调用，均成功；实时 ASR `-001` 为验收客户端等待器缺陷，已用新固定键 `-002` 通过。四个真实视频/媒体能力调用发生在祖先 release `9aee77e81c74`：MediaKit 深度、人声分离、VAD、HappyWan reference（视频+音频参考）均成功，详见 [QA-AI 真实汇总](QA-AI/real-20261227/SUMMARY.md) 与 [MediaKit 远端统计](mediakit-20261227/remote-9aee-verification.json)。
+- **计量与费用**：上述真实调用用量均 `state=unknown`，不能推断为零费用或已结清；Seedance 在 `14e58961` 单次返回 `MODEL_PROVIDER_REJECTED`、无任务号与产物，未重投。
+- **COS**：真实桶 `recordings/optisensus/` 前缀已验证 GetBucketLocation、PUT、HEAD、GET 与 Range；`DeleteObject`、版本控制、CORS、ACL 查询仍 403，浏览器 OPTIONS 返回 403 `PreflightMissingAllowOriginHeader`。完整上传生命周期与清理未闭环。
+- **仍阻断项**：远端正身份、跨空间授权、真实新单受理/查单、跨实例故障接管、取消与迟到回执、远端队列容量、生产容量策略、真实 COS 全生命周期、供应商费用与授权仍是阻断。QA-RUNTIME 保持 `in-progress`，不签收。

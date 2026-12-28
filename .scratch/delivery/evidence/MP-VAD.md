@@ -15,6 +15,13 @@
 - 人声和背景均为 44.1 kHz 双声道 WAV，各 1,058,478 字节，6 秒，摘要、完整读取和 Range 通过。两轨之和与输入相关 0.99982，重采样至 48 kHz 后参考波形互相关峰为零偏移。分别核对两句人声与纯背景。相对兼容混音，原声投影降低约 18.38–24.30 dB。80% 音量下，纯背景增益 0.7946，停顿短音效增益约 0.764。语音内相同音效只剩 0.1265–0.1293，约 84% 的幅度投影被分到人声轨。损失已在云返回中存在。
 - 两次正式 VAD 与两个成功的 Audio 均记录 6,000 audio_ms。最新两单经独立第二实例及第一实例重启后按原键复查，调用与用量各保持两条。其他用户查不到原单，其他工作空间不能读取音轨。费用字段为空，未按零费用记账。临时实例、数据库、测试存储、连接和本地私钥均已回收，未切换线上服务。
 
+### 9aee 真实分离与 VAD（release 9aee）
+
+- **版本边界**：真实调用发生在 `9aee77e81c74`（commit `9aee77e81c7470132814efce773a32d39d555ba4`，`dirty=false`），是本次取证时部署版本 `14e58961` 的祖先；后续在模型目录内仅调整出站解析与相关测试，另有 COS、媒体执行器和 PostgreSQL 夹具等变更，未改 MediaKit provider。
+- **人声分离**：invocation `314d0a33-f82a-45b3-9399-1f08f4804436`，provider request `amk-tool-separate-voice-2939219447554`，状态 `succeeded`。输入为 16 kHz 单声道 3 秒 WAV（96,078 字节，SHA-256 `68c23962…b62de7`）；输出 voice/background 均为 44.1 kHz、3 秒、264,678 字节（voice SHA-256 `4593ce75…1f802`，background `d1daff7e…015e0`）。重采样至 48 kHz 后，输入与 voice 相关 0.954663、与 background 相关 0.302575、voice 与 background 相关 0.005176、双轨和与输入相关 0.999984。
+- **VAD**：invocation `25e9d0e5-18c8-41ab-a319-cf718c4e7ead`，provider request `amk-tool-detect-voice-activity-3013347264002`，状态 `succeeded`；输出 `410–2240 ms`，`durationMs=3000`、`precisionMs=10`。
+- **计量与边界**：两条用量记录 `state=unknown`、`quantity=0`，`provider_fee_micros` 为 `null/unknown`，实际费用未知。该组只证明 3 秒合成音频的真实双轨取回、基本相关性和 10 ms 区间，不替代 6 秒原版样例、完整业务链路或主观音质验收。证据见[远端统计](mediakit-20261227/remote-9aee-verification.json)和[四条真实调用摘要](QA-AI/real-20261227/remote-successful-invocations-20261227.json)。
+
 ### 固定输入与故障回归
 
 原来按浮点秒判断增益，2,450 ms 首帧延后了 48 个样本。统一 48 kHz、首 PTS 0，每帧 48 样本，按整数帧号判定，保留原版闭区间末端。44.1 kHz 与 48 kHz 的峰值误差均降至 0.501 PCM16 单位以内。原版 1 ms 窗与模拟 10 ms 窗分别保留，两者不可互换。
@@ -81,8 +88,8 @@
 4. 当前工作树首次执行模拟回环时缺少 Prisma 生成客户端 `infrastructure/database/generated/auth/client.ts`。执行本仓既有 `pnpm --dir infrastructure/database run generate` 与 `pnpm --dir infrastructure/database run build` 后，锁定中台回环通过。该失败属于本机验证环境准备问题，未放宽断言。
 5. 首次运行 `pnpm verify` 时，工作区 JS/TS 质量段通过，最终在 `python:types` 失败并报告 381 个错误，样本均位于本轮未修改的 `tools/` Python 文件，例如 `tools/bundle_scan/test_scan.py` 的 Python 3.9 联合类型提示。本票未修改这些文件，未跳过或放宽门禁，定向类型检查、构建、定向测试与 `pnpm verify` 中通过的 JS/TS 检查仍独立有效。
 
-## 剩余阻塞
+## 剩余阻塞（9aee 真实调用后的当前口径）
 
-- 本机默认出站守卫阻断 MediaKit 固定域名，线上共享库又没有 MediaKit VAD 或分离档案，且禁止修改共享配置，因此真实 VAD 与真实人声背景音分离仍未执行。
-- 真实供应商侧的人声与背景轨身份、轨道有效期、真实时长与起点、云端 10 ms 边界偏差、错误、取消、重试、幂等和重复回执行为均未验证。现有结果仅证明本机业务代码、MP-005 约定和模拟供应商回环符合预期。
-- 真实背景分离质量、原人声残留、背景连续性、音效损失、6 秒原版样例的云端边界偏差、真实耗时与真实费用均未验收，默认策略继续保留原版兼容混音路径。
+- **已部分关闭（历史）**：此前本机透明代理把 MediaKit 域名解析到特殊用途地址，出站守卫返回 `OUTBOUND_URL_BLOCKED special`，线上共享库又没有 MediaKit VAD 或分离档案，当时真实调用无法执行。该历史边界保留，但已由上方 `9aee` 的三秒真实分离与 VAD 调用部分关闭。
+- **仍未验收**：3 秒真实调用已验证基本双轨身份、44.1 kHz 时长、输入相关性和 10 ms VAD 区间；6 秒原版样例的云端边界偏差、真实失败/取消/重试/重复回执、产物有效期、跨实例恢复与真实耗时仍未验证。
+- **质量与费用**：真实背景分离质量、原人声残留、背景连续性、语音内音效损失、主观听感与音效验收、实际费用均未完成；四条 9aee 用量均为 `unknown`，不能推断免费。默认策略继续保留原版兼容混音路径，MP-VAD 保持 `in-progress`、不签收。

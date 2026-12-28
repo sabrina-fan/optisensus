@@ -1,0 +1,430 @@
+{
+    "source": {
+        "access": "read-only SELECT whitelist",
+        "schema": "platform",
+        "system": "platform-api",
+        "database": "tc_platform"
+    },
+    "invocations": [
+        {
+            "id": "6e8029a2-1730-472d-ace5-4c2c40d314d3",
+            "usage": null,
+            "output": {
+                "kind": "video-depth",
+                "codec": "hevc",
+                "sample": {
+                    "digest": "8714907ce07ebf3042aa6848bed18c6f7d8b54fd280a8f6f274bf0ee365521cc",
+                    "mediaType": "video/mp4",
+                    "assetVersionId": "av_2bc7d36c-d899-422f-8d4c-61c2478a7f5a"
+                },
+                "artifact": {
+                    "digest": "7d4ea2e9909d3d8e39eae150fa9f97dc90063f2e5d5a8173ba400dfc4aa0f70f",
+                    "byteSize": 203280,
+                    "mediaType": "video/mp4",
+                    "platformVersionId": "av_05d814d8-5fc9-4b05-801d-8c8490727874"
+                },
+                "durationMs": 3000,
+                "representation": "relative-grayscale"
+            },
+            "status": "succeeded",
+            "modelId": "video-depth",
+            "purpose": "vision.depth",
+            "usageId": "usage_88791a46-81a6-4d46-a1b2-a550062fb0ec",
+            "provider": "volcengine-mediakit",
+            "createdAt": "2026-12-28T02:50:45.838+08:00",
+            "mediaTool": {
+                "kind": "video-depth",
+                "scene": null,
+                "width": 640,
+                "height": 360,
+                "sample": {
+                    "digest": "8714907ce07ebf3042aa6848bed18c6f7d8b54fd280a8f6f274bf0ee365521cc",
+                    "mediaType": "video/mp4",
+                    "assetVersionId": "av_2bc7d36c-d899-422f-8d4c-61c2478a7f5a"
+                },
+                "durationMs": 3000,
+                "frameCount": 90,
+                "fpsNumerator": 30,
+                "outputFormat": null,
+                "fpsDenominator": 1
+            },
+            "updatedAt": "2026-12-28T02:55:37.44+08:00",
+            "generation": null,
+            "parameters": null,
+            "profileKey": "mk-video-depth",
+            "completedAt": "2026-12-28T02:55:37.44+08:00",
+            "inputDigest": "fadfe785a35f50c0b04c67658331730a866dfd733faab02e9e32948424ef2763",
+            "configVersion": 1,
+            "requestDigest": "4bcd325b8128f7eb7ff9ce59399f50a7f1aff1f035d9c9d28b41bcaea3d3ef11",
+            "idempotencyKey": "qa-9aee-depth-8714907ce07ebf3042aa6848bed18c6f",
+            "cancelRequested": false,
+            "credentialAlias": "optisensus-mediakit-test",
+            "providerRequestId": "amk-tool-video-depth-3034922529026"
+        },
+        {
+            "id": "314d0a33-f82a-45b3-9399-1f08f4804436",
+            "usage": {
+                "audioMs": 3000
+            },
+            "output": {
+                "kind": "separate-voice",
+                "scene": "Audio",
+                "sample": {
+                    "digest": "68c23962acb25012a154e195431302297a6b50264ff840d237d7acf659b62de7",
+                    "mediaType": "audio/wav",
+                    "assetVersionId": "av_b73d73d2-2ff0-45f9-98ad-21258fc95e89"
+                },
+                "tracks": [
+                    {
+                        "role": "voice",
+                        "artifact": {
+                            "digest": "4593ce75397cd2297b014179badb00466995ecab37d4a59ae52f495edb71f802",
+                            "byteSize": 264678,
+                            "mediaType": "audio/wav",
+                            "platformVersionId": "av_c7b8a4fd-b743-41b8-8b3a-2cb35a1ae9c0"
+                        }
+                    },
+                    {
+                        "role": "background",
+                        "artifact": {
+                            "digest": "d1daff7eef55bce4d6fce57eb2fb65df7ff8543d8640a88a596300108a0015e0",
+                            "byteSize": 264678,
+                            "mediaType": "audio/wav",
+                            "platformVersionId": "av_6b317e0d-027b-4096-9e94-2fe4fa1c133e"
+                        }
+                    }
+                ],
+                "durationMs": 3000
+            },
+            "status": "succeeded",
+            "modelId": "separate-voice",
+            "purpose": "audio.separation",
+            "usageId": "usage_8f230a41-3a5e-4d1d-94e6-991ebdcddbc5",
+            "provider": "volcengine-mediakit",
+            "createdAt": "2026-12-28T02:51:04.522+08:00",
+            "mediaTool": {
+                "kind": "separate-voice",
+                "scene": "Audio",
+                "width": null,
+                "height": null,
+                "sample": {
+                    "digest": "68c23962acb25012a154e195431302297a6b50264ff840d237d7acf659b62de7",
+                    "mediaType": "audio/wav",
+                    "assetVersionId": "av_b73d73d2-2ff0-45f9-98ad-21258fc95e89"
+                },
+                "durationMs": null,
+                "frameCount": null,
+                "fpsNumerator": null,
+                "outputFormat": "wav",
+                "fpsDenominator": null
+            },
+            "updatedAt": "2026-12-28T02:51:20.384+08:00",
+            "generation": null,
+            "parameters": null,
+            "profileKey": "mk-separate-voice",
+            "completedAt": "2026-12-28T02:51:20.384+08:00",
+            "inputDigest": "fe9b893dabd819027edbec29dcc7a1b3b877cb29e9c306ca1256ac5ec57eff07",
+            "configVersion": 1,
+            "requestDigest": "3968e264efd9e2889a94533aed5e987402f84a6aad478968162ca746f729ab4d",
+            "idempotencyKey": "dub-784e6c4aed7dcabe83d11e0b85703dcb4d36f677c6e5a936312cb1fd4220dfa8",
+            "cancelRequested": false,
+            "credentialAlias": "optisensus-mediakit-test",
+            "providerRequestId": "amk-tool-separate-voice-2939219447554"
+        },
+        {
+            "id": "25e9d0e5-18c8-41ab-a319-cf718c4e7ead",
+            "usage": {
+                "audioMs": 3000
+            },
+            "output": {
+                "kind": "detect-voice-activity",
+                "sample": {
+                    "digest": "68c23962acb25012a154e195431302297a6b50264ff840d237d7acf659b62de7",
+                    "mediaType": "audio/wav",
+                    "assetVersionId": "av_b73d73d2-2ff0-45f9-98ad-21258fc95e89"
+                },
+                "segments": [
+                    {
+                        "endMs": 2240,
+                        "startMs": 410
+                    }
+                ],
+                "durationMs": 3000,
+                "precisionMs": 10
+            },
+            "status": "succeeded",
+            "modelId": "detect-voice-activity",
+            "purpose": "speech.vad",
+            "usageId": "usage_07b82ec9-1346-4a61-b58e-7d437a4cf38c",
+            "provider": "volcengine-mediakit",
+            "createdAt": "2026-12-28T02:51:20.503+08:00",
+            "mediaTool": {
+                "kind": "detect-voice-activity",
+                "scene": null,
+                "width": null,
+                "height": null,
+                "sample": {
+                    "digest": "68c23962acb25012a154e195431302297a6b50264ff840d237d7acf659b62de7",
+                    "mediaType": "audio/wav",
+                    "assetVersionId": "av_b73d73d2-2ff0-45f9-98ad-21258fc95e89"
+                },
+                "durationMs": null,
+                "frameCount": null,
+                "fpsNumerator": null,
+                "outputFormat": null,
+                "fpsDenominator": null
+            },
+            "updatedAt": "2026-12-28T02:51:25.666+08:00",
+            "generation": null,
+            "parameters": null,
+            "profileKey": "mk-detect-voice-activity",
+            "completedAt": "2026-12-28T02:51:25.666+08:00",
+            "inputDigest": "79549854ce310bb2da6dec489819ab05b30eccf1ab6ca9bfb8d26540eec34e04",
+            "configVersion": 1,
+            "requestDigest": "747a7e76a8cd1a9eb7aa92e7cfa667b5a41d73dfd4ae223ae796a4ee40689474",
+            "idempotencyKey": "dub-743e0b0a7c077614ceb408f1309e9ab46398a6ee248bc7235bb580b617c20d49",
+            "cancelRequested": false,
+            "credentialAlias": "optisensus-mediakit-test",
+            "providerRequestId": "amk-tool-detect-voice-activity-3013347264002"
+        },
+        {
+            "id": "da508f28-fab5-4fac-9add-94b9fd873f91",
+            "usage": null,
+            "output": {
+                "kind": "video",
+                "artifacts": [
+                    {
+                        "index": 0,
+                        "width": 480,
+                        "digest": "a8eb8fdc1f28335d961d8d4cb4edda7dd725d55dc5f10a5f27aca26840a0c743",
+                        "height": 854,
+                        "byteSize": 261647,
+                        "mediaType": "video/mp4",
+                        "durationMs": 2000,
+                        "platformVersionId": "av_5fbe156c-e1d7-4434-a0d5-c12f1b7d8e85"
+                    }
+                ]
+            },
+            "status": "succeeded",
+            "modelId": "happywan",
+            "purpose": "video.generate",
+            "usageId": "usage_8cc7fe67-6420-47f1-a880-74512810baab",
+            "provider": "happywan",
+            "createdAt": "2026-12-28T03:11:39.605+08:00",
+            "mediaTool": null,
+            "updatedAt": "2026-12-28T03:13:34.099+08:00",
+            "generation": {
+                "kind": "video",
+                "count": 1,
+                "references": [
+                    {
+                        "role": "reference",
+                        "sample": {
+                            "digest": "8714907ce07ebf3042aa6848bed18c6f7d8b54fd280a8f6f274bf0ee365521cc",
+                            "mediaType": "video/mp4",
+                            "assetVersionId": "av_2bc7d36c-d899-422f-8d4c-61c2478a7f5a"
+                        }
+                    },
+                    {
+                        "role": "audio_reference",
+                        "sample": {
+                            "digest": "68c23962acb25012a154e195431302297a6b50264ff840d237d7acf659b62de7",
+                            "mediaType": "audio/wav",
+                            "assetVersionId": "av_b73d73d2-2ff0-45f9-98ad-21258fc95e89"
+                        }
+                    }
+                ],
+                "resolution": "480p",
+                "aspectRatio": "9:16"
+            },
+            "parameters": {
+                "watermark": true,
+                "durationSec": 2,
+                "generateAudio": false,
+                "promptPresent": true,
+                "omniReferenceTaskType": "reference"
+            },
+            "profileKey": "jm-happywan",
+            "completedAt": "2026-12-28T03:13:34.099+08:00",
+            "inputDigest": "653e97325b359c9311b28d972053768b3dbb9251900d0d20305a744780df2e52",
+            "configVersion": 1,
+            "requestDigest": "20bb157c5df5f70f10985411ea17f121330c8087f120ec9ca48ef27abb5bd989",
+            "idempotencyKey": "qa-jm-9aee-20261227-one",
+            "cancelRequested": false,
+            "credentialAlias": "optisensus-happywan-test",
+            "providerRequestId": "a4f355d9-3ea3-4c6a-bd6a-e259168881ac"
+        }
+    ],
+    "usageRecords": [
+        {
+            "id": "usage_88791a46-81a6-4d46-a1b2-a550062fb0ec",
+            "state": "unknown",
+            "quantity": 0,
+            "createdAt": "2026-12-28T02:50:45.838+08:00",
+            "subjectId": "6e8029a2-1730-472d-ace5-4c2c40d314d3",
+            "updatedAt": "2026-12-28T02:55:37.44+08:00",
+            "executionId": null,
+            "subjectKind": "model_invocation",
+            "assetVersionId": null,
+            "ownerNamespace": "qa-mk-9aee-20261227"
+        },
+        {
+            "id": "usage_8f230a41-3a5e-4d1d-94e6-991ebdcddbc5",
+            "state": "unknown",
+            "quantity": 0,
+            "createdAt": "2026-12-28T02:51:04.522+08:00",
+            "subjectId": "314d0a33-f82a-45b3-9399-1f08f4804436",
+            "updatedAt": "2026-12-28T02:51:20.384+08:00",
+            "executionId": null,
+            "subjectKind": "model_invocation",
+            "assetVersionId": null,
+            "ownerNamespace": "qa-mk-9aee-20261227"
+        },
+        {
+            "id": "usage_07b82ec9-1346-4a61-b58e-7d437a4cf38c",
+            "state": "unknown",
+            "quantity": 0,
+            "createdAt": "2026-12-28T02:51:20.503+08:00",
+            "subjectId": "25e9d0e5-18c8-41ab-a319-cf718c4e7ead",
+            "updatedAt": "2026-12-28T02:51:25.666+08:00",
+            "executionId": null,
+            "subjectKind": "model_invocation",
+            "assetVersionId": null,
+            "ownerNamespace": "qa-mk-9aee-20261227"
+        },
+        {
+            "id": "usage_8cc7fe67-6420-47f1-a880-74512810baab",
+            "state": "unknown",
+            "quantity": 0,
+            "createdAt": "2026-12-28T03:11:39.605+08:00",
+            "subjectId": "da508f28-fab5-4fac-9add-94b9fd873f91",
+            "updatedAt": "2026-12-28T03:13:34.099+08:00",
+            "executionId": null,
+            "subjectKind": "model_invocation",
+            "assetVersionId": null,
+            "ownerNamespace": "qa-mk-9aee-20261227"
+        }
+    ],
+    "usageReceipts": [
+        {
+            "id": "urcpt_42d53e73-570e-4aee-a1c7-ebc729318bb2",
+            "outcome": "succeeded",
+            "usageId": "usage_8f230a41-3a5e-4d1d-94e6-991ebdcddbc5",
+            "provider": "volcengine-mediakit",
+            "sequence": 0,
+            "createdAt": "2026-12-28T02:51:20.384+08:00",
+            "receiptKey": "model:314d0a33-f82a-45b3-9399-1f08f4804436",
+            "receivedAt": "2026-12-28T02:51:20.384+08:00",
+            "executionId": null,
+            "contentDigest": "faa1775a154d282f29049406faa300167a55daba92c89c1d946f64f29549e07e",
+            "providerRequestId": "amk-tool-separate-voice-2939219447554"
+        },
+        {
+            "id": "urcpt_fabbc32e-97f3-4873-b71a-a96eb9b221c7",
+            "outcome": "succeeded",
+            "usageId": "usage_07b82ec9-1346-4a61-b58e-7d437a4cf38c",
+            "provider": "volcengine-mediakit",
+            "sequence": 0,
+            "createdAt": "2026-12-28T02:51:25.666+08:00",
+            "receiptKey": "model:25e9d0e5-18c8-41ab-a319-cf718c4e7ead",
+            "receivedAt": "2026-12-28T02:51:25.666+08:00",
+            "executionId": null,
+            "contentDigest": "784658055dcd580021619d0aea69e683ce5fb0d58a32575ac4b924577438da3f",
+            "providerRequestId": "amk-tool-detect-voice-activity-3013347264002"
+        },
+        {
+            "id": "urcpt_878ca0b3-3e82-450d-a176-550fa61b1a94",
+            "outcome": "succeeded",
+            "usageId": "usage_88791a46-81a6-4d46-a1b2-a550062fb0ec",
+            "provider": "volcengine-mediakit",
+            "sequence": 0,
+            "createdAt": "2026-12-28T02:55:37.44+08:00",
+            "receiptKey": "model:6e8029a2-1730-472d-ace5-4c2c40d314d3",
+            "receivedAt": "2026-12-28T02:55:37.44+08:00",
+            "executionId": null,
+            "contentDigest": "2386ef6e85e20990f15b01a772bfc12258eb328cc4f0262d8537943f6b7a0fdb",
+            "providerRequestId": "amk-tool-video-depth-3034922529026"
+        },
+        {
+            "id": "urcpt_e55e3fb6-58f1-43cd-ba25-717e9e6527c3",
+            "outcome": "succeeded",
+            "usageId": "usage_8cc7fe67-6420-47f1-a880-74512810baab",
+            "provider": "happywan",
+            "sequence": 0,
+            "createdAt": "2026-12-28T03:13:34.099+08:00",
+            "receiptKey": "model:da508f28-fab5-4fac-9add-94b9fd873f91",
+            "receivedAt": "2026-12-28T03:13:34.099+08:00",
+            "executionId": null,
+            "contentDigest": "5cbf9006d428f7662f4c2e20138e871659bdf251fc7ff26f791216537d6d085e",
+            "providerRequestId": "a4f355d9-3ea3-4c6a-bd6a-e259168881ac"
+        }
+    ],
+    "usageMeterEntries": [
+        {
+            "id": "umtr_743641d4-ff22-4a24-a60c-3c1094124f85",
+            "unit": "audio_ms",
+            "source": "measured",
+            "usageId": "usage_8f230a41-3a5e-4d1d-94e6-991ebdcddbc5",
+            "quantity": 3000,
+            "createdAt": "2026-12-28T02:51:20.384+08:00",
+            "dedupeKey": "receipt:urcpt_42d53e73-570e-4aee-a1c7-ebc729318bb2:audio_ms",
+            "receiptId": "urcpt_42d53e73-570e-4aee-a1c7-ebc729318bb2",
+            "executionId": null
+        },
+        {
+            "id": "umtr_785b79ef-f9b1-4c99-b25e-62aaad8c373c",
+            "unit": "provider_fee_micros",
+            "source": "unknown",
+            "usageId": "usage_8f230a41-3a5e-4d1d-94e6-991ebdcddbc5",
+            "quantity": null,
+            "createdAt": "2026-12-28T02:51:20.384+08:00",
+            "dedupeKey": "receipt:urcpt_42d53e73-570e-4aee-a1c7-ebc729318bb2:provider_fee_micros",
+            "receiptId": "urcpt_42d53e73-570e-4aee-a1c7-ebc729318bb2",
+            "executionId": null
+        },
+        {
+            "id": "umtr_73ef2dab-4bb7-48de-97e1-a472d7a3d879",
+            "unit": "audio_ms",
+            "source": "measured",
+            "usageId": "usage_07b82ec9-1346-4a61-b58e-7d437a4cf38c",
+            "quantity": 3000,
+            "createdAt": "2026-12-28T02:51:25.666+08:00",
+            "dedupeKey": "receipt:urcpt_fabbc32e-97f3-4873-b71a-a96eb9b221c7:audio_ms",
+            "receiptId": "urcpt_fabbc32e-97f3-4873-b71a-a96eb9b221c7",
+            "executionId": null
+        },
+        {
+            "id": "umtr_73838153-d0d7-4f4a-9289-275de016a531",
+            "unit": "provider_fee_micros",
+            "source": "unknown",
+            "usageId": "usage_07b82ec9-1346-4a61-b58e-7d437a4cf38c",
+            "quantity": null,
+            "createdAt": "2026-12-28T02:51:25.666+08:00",
+            "dedupeKey": "receipt:urcpt_fabbc32e-97f3-4873-b71a-a96eb9b221c7:provider_fee_micros",
+            "receiptId": "urcpt_fabbc32e-97f3-4873-b71a-a96eb9b221c7",
+            "executionId": null
+        },
+        {
+            "id": "umtr_9633bff7-0490-4b7d-a104-c889b5290979",
+            "unit": "provider_fee_micros",
+            "source": "unknown",
+            "usageId": "usage_88791a46-81a6-4d46-a1b2-a550062fb0ec",
+            "quantity": null,
+            "createdAt": "2026-12-28T02:55:37.44+08:00",
+            "dedupeKey": "receipt:urcpt_878ca0b3-3e82-450d-a176-550fa61b1a94:provider_fee_micros",
+            "receiptId": "urcpt_878ca0b3-3e82-450d-a176-550fa61b1a94",
+            "executionId": null
+        },
+        {
+            "id": "umtr_18a28390-59c1-4f8e-a4cb-aea5ea3c3817",
+            "unit": "provider_fee_micros",
+            "source": "unknown",
+            "usageId": "usage_8cc7fe67-6420-47f1-a880-74512810baab",
+            "quantity": null,
+            "createdAt": "2026-12-28T03:13:34.099+08:00",
+            "dedupeKey": "receipt:urcpt_e55e3fb6-58f1-43cd-ba25-717e9e6527c3:provider_fee_micros",
+            "receiptId": "urcpt_e55e3fb6-58f1-43cd-ba25-717e9e6527c3",
+            "executionId": null
+        }
+    ]
+}

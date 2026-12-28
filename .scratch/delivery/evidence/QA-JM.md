@@ -58,14 +58,14 @@
 
 1. **真实业务档案**　缺少经批准的正式视频模型档案、企业账号/模型权限与可用凭据别名；本轮未读取任何密钥值，也未发布或切换模型档案。
 2. **参考链接**　没有经授权、可追溯且适用于测试的视频/图片/人物/音色参考链接；本地只用合成上传资产，不能证明外部链接抓取、授权、保留期与失效行为。
-3. **真实生成与取回**　未调用 Seedance、HappyWan 或任何供应商代码/接口；共享 HappyWan 记录只覆盖一次非真人、无参考纯文本视频，不能证明口播与带看完整请求、视频模型受理、取回、重做、取消或失败终态。
+3. **真实生成与取回**　本段 2026-12-27 早先复核时未调用供应商；后续 `9aee` 平台侧已完成一次带水印 HappyWan reference 模式真实生成、查单与取回（见文末），但仍不能证明 Optisensus 业务全链路、口播/带看完整请求、重做、取消或失败终态。
 4. **真人及音色授权**　未取得真实人物、肖像、参考视频、录音与音色的使用授权，未验证真实 `asset://` 规则或音色一致性，禁止上传真人资料。
 5. **实际费用与失败计费**　本轮只验证固定回执与本地账本；真实报价、预留金额、按秒/分辨率计费、失败或取消是否仍收费、晚到用量和退费口径均未知。
-6. **无水印条件**　缺少供应商官方无水印书面许可与真实成片核验；本地仅验证许可门禁与禁止 `delogo` 擦除，不能证明实际产物无水印。
+6. **无水印条件**　缺少供应商官方无水印书面许可；9aee 真实调用明确设置 `watermark=true`，产物可见 `AI Generated` 水印，不能证明无水印交付链路。
 7. **真实连续性**　本地固定媒体验证了引用参数、尾帧尺寸、服装版本与拼接顺序；不能证明真实模型生成的脸部、人物、服装、镜头、动作、声音与接缝质量。
 8. **真实 COS 与媒体服务**　本轮只用本地 COS 文件系统模拟器和模拟媒体处理，未验证腾讯云原生直传、桶权限、跨域、Range、缩略/下载时效、清理与临时授权。
 
-结论　QA-JM 的 16 项本地模拟路径在当前 HEAD 均可复核，但真实业务档案、参考链接、真实供应商生成与取回、真人及音色授权、实际费用、无水印条件、真实连续性和真实 COS 仍是外部阻断。工单保持 `in-progress`，三个验收复选框均保持未勾选，不记作真实签收。
+结论　QA-JM 的 16 项本地模拟路径在当前 HEAD 均可复核。平台侧 `9aee` 已完成一次 HappyWan reference 模式（视频+音频参考）真实生成与取回，但该调用带水印且费用未知；真实业务档案与业务全链路、受控参考授权、真人及音色授权、实际费用、无水印条件、真实连续性和真实 COS 仍是外部阻断。工单保持 `in-progress`，三个验收复选框均保持未勾选，不记作真实签收。
 
 ## 终态回执缺号恢复
 
@@ -380,3 +380,13 @@ git diff --check -- .scratch/delivery/evidence/QA-JM.md
 ## 当前部署 Seedance 单次尝试（2026-12-27 UTC）
 
 在 `tc-agent-runtime/platform-api 0.1.0`、提交 `14e58961` 的测试部署上，对 `volcengine-seedance-2-5-default` 仅提交一次纯文本、9:16、480p、4 秒、开启水印、静音、无参考的请求，随后只读查询一次，没有重投。脱敏记录在 [QA-AI 共用证据](QA-AI/real-20261227/seedance-real-20261227.json)：调用 463 ms 后以 `MODEL_PROVIDER_REJECTED`、`retryable=false` 失败，无供应商任务号、输出和用量，未形成可验收视频任务。该次结果确认当前供应商账户或凭据仍不能创建任务；不证明口播、带看、参考、真人、音色、无水印或费用链路，QA-JM 维持 `in-progress`。
+
+## 9aee HappyWan reference 真实调用（2026-12-27 UTC）
+
+**版本边界**　真实调用记录在 release `9aee77e81c74`（commit `9aee77e81c7470132814efce773a32d39d555ba4`，`dirty=false`），是本次取证时部署版本 `14e58961` 的祖先；`9aee` 到 `14e58961` 在模型目录内仅调整出站解析与相关测试，另有 COS、媒体执行器和 PostgreSQL 夹具等变更，HappyWan provider 未变。不得写成在 `14e58961` 上发起。
+
+**实际调用**　invocation `da508f28-fab5-4fac-9add-94b9fd873f91`，provider request `a4f355d9-3ea3-4c6a-bd6a-e259168881ac`，状态 `succeeded`。参考输入为 `crate-9aee.mp4`（role `reference`，SHA-256 `8714907c…365521cc`）和 `voice-9aee.wav`（role `audio_reference`，SHA-256 `68c23962…b62de7`）；参数为 `durationSec=2`、`watermark=true`、`generateAudio=false`、`omniReferenceTaskType=reference`，480p、9:16。
+
+**产物与费用**　产物为 H.264 480×854、24 fps、49 帧，实际 2.041667 秒（261,647 字节，SHA-256 `a8eb8fdc1f28335d961d8d4cb4edda7dd725d55dc5f10a5f27aca26840a0c743`），画面可见 `AI Generated` 水印。平台回执 `durationMs=2000` 与下载后实际媒体验证时长不同。用量记录 `state=unknown`、`quantity=0`，`provider_fee_micros` 为 `null/unknown`，实际费用未知。
+
+**证据与结论**　[脱敏调用与计量](QA-AI/real-20261227/remote-successful-invocations-20261227.json)、[MediaKit 与媒体回放统计](mediakit-20261227/remote-9aee-verification.json)、[真实成片截图](mediakit-20261227/remote-9aee-happywan.png)。该调用关闭了平台侧“HappyWan 仅纯文本冒烟”的旧缺口，但仍未验证 Optisensus 业务全链路、真实人物/音色授权、官方无水印、费用结算与真实 COS 清理，因此不改变 `in-progress` 状态。

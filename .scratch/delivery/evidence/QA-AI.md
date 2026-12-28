@@ -455,6 +455,19 @@ pnpm verify feature JM-004 --json
 
 **Seedance 单次真实尝试**　同一已部署版本使用纯文本、9:16、480p、4 秒、开启水印、无音频、无参考的单次 `video.generate` 请求，只提交 1 次并只读查询 1 次。[脱敏记录](QA-AI/real-20261227/seedance-real-20261227.json)显示调用在 463 ms 内以 `MODEL_PROVIDER_REJECTED`、`retryable=false` 失败，`providerRequestId=null`，无输出、无用量，未创建可追踪供应商任务。遵守单次约束未重投，该结果只证明当前账号或凭据被供应商拒绝，不能作为 Seedance 受理、计费或业务验收证据。
 
+## 9aee MediaKit 与 HappyWan 真实调用补充（2026-12-27 UTC）
+
+**版本边界**　以下四条调用记录在 release `9aee77e81c74`（commit `9aee77e81c7470132814efce773a32d39d555ba4`，`dirty=false`），是本次取证时部署版本 `14e58961` 的祖先；`9aee` 到 `14e58961` 在模型目录内仅调整出站解析与相关测试，另有 COS、媒体执行器和 PostgreSQL 夹具等变更，MediaKit 与 HappyWan provider 未变。它们与前述 `14e58961` 的五类最小冒烟分属不同调用，不得混写版本。
+
+**四条成功调用**
+
+- MediaKit 深度 invocation `6e8029a2-1730-472d-ace5-4c2c40d314d3`：640×360、30 fps、90 帧 3 秒输入，取回 HEVC Main 10 640×360、90 帧 3 秒产物；`depth-flow.py` 回放 89/89、46 键、`netDxPx=-175.264`。
+- MediaKit 人声分离 invocation `314d0a33-f82a-45b3-9399-1f08f4804436`：16 kHz 单声道 3 秒输入，取回 44.1 kHz 3 秒 voice/background 双轨；48 kHz 重采样后输入与 voice 相关 0.954663、与 background 相关 0.302575、双轨和与输入 0.999984。
+- MediaKit VAD invocation `25e9d0e5-18c8-41ab-a319-cf718c4e7ead`：输出 `410–2240 ms`，`durationMs=3000`、`precisionMs=10`。
+- HappyWan reference invocation `da508f28-fab5-4fac-9add-94b9fd873f91`：视频 `reference` 加音频 `audio_reference`，参数 `durationSec=2`、`watermark=true`、`generateAudio=false`、`omniReferenceTaskType=reference`；产物 H.264 480×854、24 fps、49 帧、实际 2.041667 秒，带 `AI Generated` 水印；回执 `durationMs=2000` 与实际媒体时长不同。
+
+**计量与签收边界**　四条用量记录均为 `state=unknown`、`quantity=0`，`provider_fee_micros` 为 `null/unknown`，实际费用未知。实时 ASR 中台端已通过，但业务 WebSocket 路由仍未接入；MediaKit 与 HappyWan 只验证平台侧真实受理、取回和离线回放，不替代业务全链路、授权样片、费用和最终签收。证据见[实时/接口汇总](QA-AI/real-20261227/SUMMARY.md)、[四条调用与计量](QA-AI/real-20261227/remote-successful-invocations-20261227.json)、[MediaKit 统计](mediakit-20261227/remote-9aee-verification.json)、[深度对照图](mediakit-20261227/remote-9aee-source-depth.png)和[HappyWan 成片](mediakit-20261227/remote-9aee-happywan.png)。
+
 ## JM-004 百炼提示合计上限复验
 
 业务 `feature/sunwentong b6b26f3a`、中台 `b1dc0579`，含并行未提交改动。QA-AI 保持 **in-progress**。本次关闭双提示超限在受理后才失败的问题。[旧回环](QA-AI/recheck-offline-20261227.md)记录修复前状态，其中断言 402 码点受理的脚本只适用于当时版本。

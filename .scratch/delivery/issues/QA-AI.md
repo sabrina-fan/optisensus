@@ -58,3 +58,5 @@
 **当前版最小真实冒烟（20261227 UTC）**　在已部署 `tc-agent-runtime/platform-api 14e58961` 使用合成输入和独立验收命名空间完成五类真实接口冒烟，Chat、TTS、文件转写、OCR、实时 ASR 均通过。实时 ASR 首轮 `-001` 因验收客户端等待器误判且未发送 PCM，修正后用新固定键 `-002` 完成 5 分片、5 ack、终稿与用量留存；充值、重投和自动重试均未使用。所有供应商费用保持 `unknown`，实时终稿缺少起点的未确认区间和业务 WebSocket 路由缺口已记录。详见[当前版最小真实冒烟](../evidence/QA-AI.md#当前版最小真实冒烟2026-12-27-utc)与[脱敏归档](../evidence/QA-AI/real-20261227/SUMMARY.md)。本次只完成平台最小真实入口，不替代业务全流程、恢复、容量或最终签收，保持 `in-progress`。
 
 **Seedance 外部阻断（20261227 UTC）**　同版 `14e58961` 仅做一次纯文本 480p 视频提交与一次只读查询；调用返回 `MODEL_PROVIDER_REJECTED`、`retryable=false`，无供应商任务号、输出或用量。未重投，当前供应商账户或凭据仍不可用；详见[脱敏记录](../evidence/QA-AI/real-20261227/seedance-real-20261227.json)。业务视频验收继续阻断。
+
+**9aee 真实能力补充（20261227 UTC）**　release `9aee77e81c74`（当前部署 `14e58961` 的祖先，provider 实现未变）完成四条真实调用：MediaKit 深度、分离、VAD 与 HappyWan reference（视频+音频参考）均 `succeeded`。深度回放 89/89、分离输入语音相关 0.954663、VAD 410–2240 ms；HappyWan 产物 2.041667 秒、带 `AI Generated` 水印，回执 2000 ms。四条用量均为 `unknown/0`、费用未知；实时 ASR 业务 WebSocket 路由仍未接入。详见[9aee 补充证据](../evidence/QA-AI.md#9aee-mediakit-与-happywan-真实调用补充2026-12-27-utc)。这些平台侧成功不替代业务全链路、授权、费用与最终签收，QA-AI 继续 `in-progress`。
