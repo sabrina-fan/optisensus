@@ -210,34 +210,10 @@ function applyResolvedAction(
   now: Date,
 ): Promise<LockedBudgetResult> {
   if (action.kind === 'settle') {
-    return applyTrustedSettleInLock(
-      tx,
-      task,
-      req,
-      {
-        executionId: action.executionId,
-        usageId: action.usageId,
-        measuredFeeMicros: action.measuredFeeMicros,
-        ...(action.providerRequestId === undefined ? {} : { providerRequestId: action.providerRequestId }),
-      },
-      now,
-    )
+    return applyTrustedSettleInLock(tx, task, req, action, now)
   }
-  if (action.kind === 'release') {
-    return applyTrustedReleaseInLock(tx, task, req, action, now)
-  }
-  return applyTrustedReviewInLock(
-    tx,
-    task,
-    req,
-    {
-      reason: action.reason,
-      ...(action.providerRequestId === undefined ? {} : { providerRequestId: action.providerRequestId }),
-      ...(action.executionId === undefined ? {} : { executionId: action.executionId }),
-      ...(action.usageId === undefined ? {} : { usageId: action.usageId }),
-    },
-    now,
-  )
+  if (action.kind === 'release') return applyTrustedReleaseInLock(tx, task, req, action, now)
+  return applyTrustedReviewInLock(tx, task, req, action, now)
 }
 
 type FinalSettleInput = {

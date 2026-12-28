@@ -9,7 +9,7 @@ export type SegmentActionState = {
   latest: JmGenerationAttempt | null
   lastSucceeded: JmGenerationAttempt | null
   hasVersion: boolean
-  activeAttempt: boolean
+  canRefresh: boolean
   blocked: boolean
 }
 
@@ -149,7 +149,7 @@ export function SegmentActions(props: ActionProps & { canWrite: boolean; state: 
         />
       ) : null}
       <RemakePreviewAction generation={generation} segmentIndex={segmentIndex} working={working} />
-      {state.activeAttempt ? (
+      {state.canRefresh ? (
         <RefreshAction
           generation={generation}
           segmentIndex={segmentIndex}

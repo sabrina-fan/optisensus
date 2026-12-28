@@ -18,6 +18,9 @@ const TAR_ENTRIES = [
   'apps/api/test',
   'apps/api/package.json',
   'apps/web/public/ic-013/fixtures',
+  // Runner 以 Node 默认条件解析工作区数据库包，API 必须加载同版本的导出。
+  'infrastructure/database/package.json',
+  'infrastructure/database/src',
 ]
 
 const CONTAINER_NAME = `optisensus-render-docker-suite-${randomBytes(6).toString('hex')}`

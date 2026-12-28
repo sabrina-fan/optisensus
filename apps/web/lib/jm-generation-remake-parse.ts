@@ -1,3 +1,4 @@
+import { verifiedCurrency } from './jm-cny.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import { isNonEmptyText, isNonNegativeInt, isPositiveInt, isText } from './narration-parse-primitives.ts'
 import type {
@@ -319,13 +320,27 @@ function parseRemakeCostTotals(record: JsonRecord): CostTotals | undefined {
   }
 }
 
+const moneyKeys = [
+  'additionalEstimatedAmount',
+  'ratePerSecond',
+  'taskBudget',
+  'committedAmount',
+  'remainingBefore',
+  'remainingAfter',
+  'shortfall',
+  'accountAvailableBefore',
+  'accountAvailableAfter',
+  'accountShortfall',
+] as const
 function parseRemakeCost(value: unknown): JmRemakeCost | undefined {
   const record = asRecord(value)
   if (!record) return undefined
   const pricing = parseRemakeCostPricing(record)
   const totals = parseRemakeCostTotals(record)
   if (pricing === undefined || totals === undefined) return undefined
-  return { ...pricing, ...totals }
+  const currency = verifiedCurrency(record, moneyKeys)
+  if (!currency) return undefined
+  return { ...pricing, ...totals, ...currency }
 }
 
 type RemakePreviewFields = Omit<JmRemakePreview, 'relation' | 'previewSignature'> & {

@@ -1,4 +1,5 @@
 'use client'
+import { useJmCny } from './JmMoney.tsx'
 
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import studio from './studio.module.css'
@@ -89,6 +90,7 @@ export function ScriptFields({ form, disabled, onFieldChange }: BasicsFieldProps
 }
 
 export function TaskSettings({ form, disabled, kindLocked, onFieldChange }: BasicsFieldProps) {
+  const cny = useJmCny()
   return (
     <div className={styles.twoColumns}>
       <label className={styles.field}>
@@ -105,7 +107,7 @@ export function TaskSettings({ form, disabled, kindLocked, onFieldChange }: Basi
         </select>
       </label>
       <label className={styles.field}>
-        <span>任务积分上限（仅用于规划）</span>
+        <span>{cny ? '网页积分上限（独立规划）' : '任务积分上限（仅用于规划）'}</span>
         <input
           className={styles.input}
           data-testid="narration-task-credit-budget"
@@ -120,18 +122,16 @@ export function TaskSettings({ form, disabled, kindLocked, onFieldChange }: Basi
         />
       </label>
       <label className={styles.field}>
-        <span>平台预算（微元，独立限额）</span>
+        <span>{cny ? 'API 人民币预算（元）' : '平台预算（微元，独立限额）'}</span>
         <input
           className={styles.input}
           data-testid="narration-task-budget"
-          type="number"
-          step="1"
-          min="1"
-          max={Number.MAX_SAFE_INTEGER}
+          type={cny ? 'text' : 'number'}
+          inputMode="decimal"
           required
-          value={form.budget}
+          value={cny ? (form.budgetCny ?? (kindLocked ? '' : '100')) : form.budget}
           disabled={disabled}
-          onChange={(event) => onFieldChange('budget', event.target.value)}
+          onChange={(event) => onFieldChange(cny ? 'budgetCny' : 'budget', event.target.value)}
         />
       </label>
       <label className={styles.field}>

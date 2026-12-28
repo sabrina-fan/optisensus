@@ -45,6 +45,7 @@ type GenerationDataState = {
 }
 
 export type GenerationActionDeps = {
+  cny?: boolean
   options: GenerationOptions
   dataState: GenerationDataState
   taskId: string
@@ -177,7 +178,7 @@ export function runPreviewRemake(deps: GenerationActionDeps, segmentIndex: numbe
   void fetchJmRemakePreview(deps.options.workspaceId, deps.options.projectId, deps.taskId, segmentIndex)
     .then((preview) => {
       deps.setRemakePreview(preview)
-      deps.setNotice(remakePreviewNotice(preview))
+      deps.setNotice(remakePreviewNotice(preview, deps.cny))
     })
     .catch((error: unknown) => failAction(deps, error))
     .finally(() => {

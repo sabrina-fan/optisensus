@@ -1,3 +1,4 @@
+import type { TaskMoney } from './jm-cny.ts'
 import type { UsageTotals } from './usage-units.ts'
 import type { ModelCapability } from './model-settings-types.ts'
 import type { JmTourTaskSummary, TourSettings } from './narration-tour-types.ts'
@@ -219,7 +220,7 @@ export type JmTaskSegment = Record<string, unknown> & {
   manual?: boolean
 }
 
-export type JmTask = {
+export type JmTask = TaskMoney & {
   id: string
   projectId: string
   name: string
@@ -255,7 +256,7 @@ export type JmTask = {
   updatedAt: string
 }
 
-export type JmTaskSummary = {
+export type JmTaskSummary = TaskMoney & {
   id: string
   projectId: string
   name: string
@@ -317,6 +318,7 @@ export type JmPurgeResult = {
 export type JmBudgetTotals = UsageTotals
 
 export type JmBudgetAccount = JmBudgetTotals & {
+  currency?: 'CNY'
   model: string
   unit: string
   version: number
@@ -340,13 +342,11 @@ export type JmGenerateResult = {
 
 export type NarrationNotice = { tone: 'ok' | 'error'; text: string }
 
-export type NarrationTaskCore = {
+export type NarrationTaskCore = import('./jm-cny.ts').BudgetInput & {
   name: string
   script: string
   scene: string
   speed: number
-  budget: number
-  credit_budget?: number
   modelProfileKey: string | null
   modelParameters: Record<string, unknown>
 }

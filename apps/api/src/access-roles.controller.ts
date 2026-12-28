@@ -95,7 +95,7 @@ export class RolesController {
       return preview(tx, w, this.identity, actorId)
     }
     if (!w.scopedRoles) accessFail('MIGRATION_REQUIRED', '请先预览并切换独立授权', 409, 'legacy')
-    if (action === 'read') return openings(tx, w, actorId, platform)
+    if (action === 'read') return openings(tx, w, actorId, platform, this.identity)
     if (action === 'opening') return toggle(tx, w.id, body)
     return assign(tx, w.id, assignment(body), { actorId, platform }, this.identity)
   }

@@ -1,4 +1,7 @@
 'use client'
+import { cnyFromMicros } from '../../../../../../lib/cny.ts'
+import { feeUnit, usageText, usageUnit } from '../../../../../../lib/usage-amount.ts'
+import { useJmCny } from './JmMoney.tsx'
 
 import { useState } from 'react'
 import { BudgetUnitTotals } from '../../../../BudgetUnitTotals.tsx'
@@ -13,6 +16,26 @@ import type { ModelCapability } from '../../../../../../lib/model-settings-model
 import type { JmBudget, JmModels, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
 
+function accountAmounts(a: JmBudget['accounts'][number]) {
+  if (a.unit !== feeUnit) return a
+  if (a.currency !== 'CNY')
+    return {
+      unit: a.unit,
+      limitAmount: null,
+      settledAmount: null,
+      reservedAmount: null,
+      reversedAmount: null,
+      availableAmount: null,
+    }
+  return {
+    ...a,
+    limitAmount: cnyFromMicros(a.limitAmount) ?? null,
+    reservedAmount: cnyFromMicros(a.reservedAmount) ?? null,
+    settledAmount: cnyFromMicros(a.settledAmount) ?? null,
+    reversedAmount: cnyFromMicros(a.reversedAmount) ?? null,
+    availableAmount: cnyFromMicros(a.availableAmount) ?? null,
+  }
+}
 function ModelCard({ model }: { model: ModelCapability }) {
   const status = modelStatusText(model)
   const parameters = Object.keys(model.parameters)
@@ -50,6 +73,10 @@ function ModelCard({ model }: { model: ModelCapability }) {
 }
 
 function BudgetAccountRow({ account }: { account: JmBudget['accounts'][number] }) {
+  const cny = useJmCny() && account.unit === feeUnit
+  const display = cny
+    ? (n: number) => usageText(account.unit, account.currency === 'CNY' ? n : null)
+    : formatAmount
   return (
     <div
       className={styles.budgetRow}
@@ -58,21 +85,24 @@ function BudgetAccountRow({ account }: { account: JmBudget['accounts'][number] }
       data-model={account.model}
     >
       <div>
-        <strong>{unitLabel(account.unit)}</strong>
+        <strong>{cny ? usageUnit(account.unit) : unitLabel(account.unit)}</strong>
         <code>{account.model}</code>
       </div>
       <div className={styles.budgetAmounts}>
-        <span>可用 {formatAmount(account.availableAmount)}</span>
-        <span>总额 {formatAmount(account.limitAmount)}</span>
-        <span>已结算 {formatAmount(account.settledAmount)}</span>
-        <span>预留 {formatAmount(account.reservedAmount)}</span>
-        <span>冲正 {formatAmount(account.reversedAmount)}</span>
+        <span>可用 {display(account.availableAmount)}</span>
+        <span>总额 {display(account.limitAmount)}</span>
+        <span>已结算 {display(account.settledAmount)}</span>
+        <span>预留 {display(account.reservedAmount)}</span>
+        <span>冲正 {display(account.reversedAmount)}</span>
       </div>
     </div>
   )
 }
 
 function BudgetBlock({ budget }: { budget: JmBudget | null }) {
+  const cny = useJmCny()
+  const accounts = budget?.accounts ?? []
+  const totals = cny ? accounts.map(accountAmounts) : accounts
   return (
     <section className={styles.budgetPanel} data-testid="narration-budget">
       <div className={styles.subHead}>
@@ -81,7 +111,7 @@ function BudgetBlock({ budget }: { budget: JmBudget | null }) {
       </div>
       {budget ? (
         <>
-          <BudgetUnitTotals accounts={budget.accounts} testPrefix="narration-budget" groupDigits />
+          <BudgetUnitTotals showCny={cny} accounts={totals} testPrefix="narration-budget" groupDigits />
           {budget.accounts.length === 0 ? (
             <p className={styles.metaText} data-testid="narration-budget-empty">
               当前身份尚未配置预算额度。

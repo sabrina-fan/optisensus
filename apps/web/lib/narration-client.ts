@@ -384,7 +384,7 @@ export function updateNarrationBudgetCap(
   workspaceId: string,
   projectId: string,
   taskId: string,
-  input: { expectedVersion: number; budget: number; credit_budget?: number },
+  input: { expectedVersion: number } & import('./jm-cny.ts').BudgetInput,
 ): Promise<JmTaskBudgetMutationResult> {
   return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/budget`,

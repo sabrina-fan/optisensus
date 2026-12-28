@@ -37,6 +37,7 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
+    budgetProtocol: 'legacy',
     screenshotDir: '.scratch/delivery/evidence/JM-008',
     label: 'JM-008',
     batch: 'jm008web',

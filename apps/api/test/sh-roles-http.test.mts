@@ -1,3 +1,4 @@
+import { roleEffects } from './sh-roles-effects.mts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { startModelHarness, type ModelHarness } from './support/mp-005-harness.mts'
@@ -277,3 +278,5 @@ test('SH-ROLES 预览后切换，按本次开通独立授权', async (t) => {
   verifyAudit(h, c, member)
   await protect(h, c, outsider)
 })
+
+test('SH-ROLES 同账号三台分权，付费提交、降级查单与撤权不越界', roleEffects)

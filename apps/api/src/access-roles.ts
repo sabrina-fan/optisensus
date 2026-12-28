@@ -13,7 +13,7 @@ import type { IdentityService } from './identity.service.js'
 export function invalid(): never {
   return accessFail('INVALID_INPUT', '请求参数不合法', 400, 'invalid_input')
 }
-export function forbidden(): never {
+function forbidden(): never {
   return accessFail('ROLE_FORBIDDEN', '当前角色无权执行该操作', 403, 'role_forbidden')
 }
 function changed(): never {
@@ -32,6 +32,11 @@ export function fields(body: unknown, keys: string[]) {
   return body as Record<string, unknown>
 }
 
+async function accountNames(identity: IdentityService, members: readonly { userId: string }[]) {
+  const accounts = await identity.findUsersByIds(members.map((m) => m.userId))
+  return new Map(accounts.map((account) => [account.id, account.name]))
+}
+
 export async function preview(
   tx: Tx,
   workspace: WorkspaceRecord,
@@ -40,12 +45,13 @@ export async function preview(
 ) {
   const id = workspace.id
   const members = (await tx.membershipsForWorkspace(id)).sort((a, b) => a.id.localeCompare(b.id))
-  const accounts = new Set((await identity.findUsersByIds(members.map((m) => m.userId))).map((u) => u.id))
+  const accounts = await accountNames(identity, members)
   const openings = await tx.entitlementsForWorkspace(id)
   const pendingIds = await tx.pendingIds(id)
   const rows = members.flatMap((m) =>
     openings.map((e) => ({
       userId: m.userId,
+      name: accounts.get(m.userId) ?? null,
       workbench: e.workbench,
       entitlementId: e.id,
       before: m.role,
@@ -85,13 +91,23 @@ export async function activate(
   return { changed: true, rows: plan.rows, revokedInvitations: plan.pendingIds.length }
 }
 
-export async function openings(tx: Tx, workspace: WorkspaceRecord, actorId: string, platform: boolean) {
+export async function openings(
+  tx: Tx,
+  workspace: WorkspaceRecord,
+  actorId: string,
+  platform: boolean,
+  identity: IdentityService,
+) {
   if (!workspace.scopedRoles) changed()
   const es = await tx.entitlementsForWorkspace(workspace.id)
   const members = await tx.membershipsForWorkspace(workspace.id)
   const actor = members.find((m) => m.userId === actorId)
   const visible = es.filter((e) => platform || forOpening(actor ?? null, e)?.role === 'admin')
   if (!platform && !visible.length) forbidden()
+  const accounts = await accountNames(
+    identity,
+    members.filter((m) => visible.some((e) => forOpening(m, e))),
+  )
   return {
     workspace,
     platformAdmin: platform,
@@ -100,7 +116,7 @@ export async function openings(tx: Tx, workspace: WorkspaceRecord, actorId: stri
       entitlementId: e.id,
       members: members.flatMap((m) => {
         const role = forOpening(m, e)?.role
-        return role ? [{ userId: m.userId, role }] : []
+        return role ? [{ userId: m.userId, name: accounts.get(m.userId) ?? null, role }] : []
       }),
     })),
   }

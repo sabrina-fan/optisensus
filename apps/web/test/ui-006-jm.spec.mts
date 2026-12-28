@@ -46,6 +46,7 @@ let services: NarrationWebServices
 const dir = '../../.cache/ui-006'
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
+    budgetProtocol: 'legacy',
     screenshotDir: '.cache/ui-006',
     batch: 'ui006jm',
     label: 'UI-006',

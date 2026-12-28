@@ -1,3 +1,4 @@
+import { taskMoney } from './money.ts'
 import type { JmFinalCompositionRecord } from './composition-types.js'
 import type { JmTaskReferenceRecord } from './reference-types.js'
 import type { JmSegmentVersionRecord } from './segment-types.js'
@@ -76,6 +77,7 @@ export function buildRoundSnapshot(input: RoundSnapshotInput): JmJsonObject {
     shooting_mode: task.shootingMode,
     wardrobe: task.wardrobe,
     budget: task.budget,
+    ...taskMoney(task),
     credit_budget: task.creditBudget ?? null,
     spent: task.spent,
     authorized: roundAuthorizedOf(task),

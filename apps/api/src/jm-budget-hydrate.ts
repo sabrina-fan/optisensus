@@ -11,6 +11,8 @@ function metadataOf(record: JmBudgetRequestRecord | JmBudgetRequestMetadata): Jm
     ...(Number.isSafeInteger(record.roundNumber) && (record.roundNumber ?? 0) > 0
       ? { roundNumber: record.roundNumber }
       : {}),
+    ...(record.expectedPriceVersion && { expectedPriceVersion: record.expectedPriceVersion }),
+    ...(record.cost && { cost: record.cost }),
     idempotencyKey: record.idempotencyKey,
     requestDigest: record.requestDigest,
     ledgerTaskKey: record.ledgerTaskKey,
@@ -146,6 +148,7 @@ function deriveRecord(
   const reservedAmount = reservation.status === 'reserved' ? reservation.estimatedAmount : 0
   return {
     ...meta,
+    feeCurrency: reservation.feeCurrency ?? null,
     status,
     providerRequestId: prefer(meta.providerRequestId, stored.providerRequestId),
     estimatedAmount: reservation.estimatedAmount,

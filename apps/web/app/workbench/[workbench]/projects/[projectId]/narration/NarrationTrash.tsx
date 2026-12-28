@@ -1,4 +1,6 @@
 'use client'
+import { yuan } from '../../../../../../lib/jm-cny.ts'
+import { useJmCny } from './JmMoney.tsx'
 
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { JmTaskDeletionAction, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
@@ -19,7 +21,8 @@ function TrashSummary({ entry }: { entry: JmTaskTrashEntry }) {
         <span className={styles.dangerBadge}>已删除 · v{entry.version}</span>
       </div>
       <p className={styles.taskItemMeta}>
-        删除时间 {entry.deletedAt} · 预算 {entry.summary.budget} · 已用 {entry.summary.spent}
+        删除时间 {entry.deletedAt} · 预算 {useJmCny() ? yuan(entry.summary.budget_cny) : entry.summary.budget}{' '}
+        · 已用 {useJmCny() ? yuan(entry.summary.spent_cny) : entry.summary.spent}
       </p>
       <p className={styles.taskItemMeta}>
         文案 {entry.summary.scriptLength} 字 · 场景 {entry.summary.sceneLength} 字 · 模型{' '}

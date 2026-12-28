@@ -1,3 +1,4 @@
+import { microsYuan } from './jm-cny.ts'
 import type {
   JmGenerationArtifact,
   JmGenerationReference,
@@ -122,23 +123,26 @@ export function attemptMetaOf(attempt: JmGenerationAttempt): string {
   return `${generationModeLabel(attempt.mode)} · ${attempt.resolution} · ${attempt.aspectRatio} · ${attempt.durationSec} 秒 · ${attempt.profileKey} v${attempt.configVersion}（${attempt.modelId}）`
 }
 
-export function remakeCostText(cost: JmRemakeCost): string {
-  if (cost.additionalEstimatedAmount === null) return '新增预计消耗：待核价'
+export function remakeCostText(cost: JmRemakeCost, cny = false): string {
+  if (cost.additionalEstimatedAmount === null || (cny && cost.currency !== 'CNY'))
+    return '新增预计消耗：待核价'
+  if (cny) return '新增预计消耗：' + microsYuan(cost.additionalEstimatedAmount)
   return `新增预计消耗：${formatAmount(cost.additionalEstimatedAmount)} ${unitLabel(cost.unit)}`
 }
 
-export function remakeBudgetText(cost: JmRemakeCost): string {
-  const after = cost.remainingAfter === null ? '待核价' : formatAmount(cost.remainingAfter)
+export function remakeBudgetText(cost: JmRemakeCost, cny = false): string {
+  if (cny && cost.currency !== 'CNY') return '预算币种待核对'
+  const display = cny ? microsYuan : formatAmount
+  const after = cost.remainingAfter === null ? '待核价' : display(cost.remainingAfter)
   const account =
     cost.accountAvailableBefore === null
       ? ''
-      : ` · 平台账户可用 ${formatAmount(cost.accountAvailableBefore)} → ${
-          cost.accountAvailableAfter === null ? '待核价' : formatAmount(cost.accountAvailableAfter)
+      : ` · 平台账户可用 ${display(cost.accountAvailableBefore)} → ${
+          cost.accountAvailableAfter === null ? '待核价' : display(cost.accountAvailableAfter)
         }`
-  const budgetShortfall = cost.shortfall > 0 ? ` · 预算差额 ${formatAmount(cost.shortfall)}` : ''
-  const accountShortfall =
-    cost.accountShortfall > 0 ? ` · 账户差额 ${formatAmount(cost.accountShortfall)}` : ''
-  return `任务预算 ${formatAmount(cost.taskBudget)} · 已占用 ${formatAmount(cost.committedAmount)} · 重做前剩余 ${formatAmount(cost.remainingBefore)} · 重做后剩余 ${after}${account}${budgetShortfall}${accountShortfall}`
+  const budgetShortfall = cost.shortfall > 0 ? ` · 预算差额 ${display(cost.shortfall)}` : ''
+  const accountShortfall = cost.accountShortfall > 0 ? ` · 账户差额 ${display(cost.accountShortfall)}` : ''
+  return `任务预算 ${display(cost.taskBudget)} · 已占用 ${display(cost.committedAmount)} · 重做前剩余 ${display(cost.remainingBefore)} · 重做后剩余 ${after}${account}${budgetShortfall}${accountShortfall}`
 }
 
 export function remakeStaleSegmentLine(stale: JmRemakeStaleSegment): string {

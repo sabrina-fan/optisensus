@@ -1,3 +1,4 @@
+import { taskMoney } from './money.ts'
 import type { JmTaskDeletionRecord } from './recycle-types.ts'
 import type { PlatformUpload } from '../platform-assets.client.ts'
 import { tailFrameView, type JmTailFrameView } from './tail-frame.ts'
@@ -275,6 +276,7 @@ export function taskView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]
     scene: task.scene,
     speed: task.speed,
     budget: task.budget,
+    ...taskMoney(task),
     credit_budget: task.creditBudget ?? null,
     spent: task.spent,
     segments: task.segments,
@@ -317,6 +319,7 @@ export function taskSummaryView(task: JmTaskRecord, media: readonly JmTaskMediaR
     sceneLength: task.scene.length,
     speed: task.speed,
     budget: task.budget,
+    ...taskMoney(task),
     credit_budget: task.creditBudget ?? null,
     spent: task.spent,
     version: task.version,

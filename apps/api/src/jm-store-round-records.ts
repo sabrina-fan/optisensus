@@ -108,6 +108,7 @@ export function toJmTaskRoundRecord(row: Row): JmTaskRoundRecord {
     name: text(row, 'name'),
     status: text(row, 'status'),
     archivedAt: dateValue(row, 'archivedAt'),
+    feeCurrency: row.feeCurrency === 'CNY' ? 'CNY' : null,
     budget: numberValue(row, 'budget'),
     spent: numberValue(row, 'spent'),
     authorized: storedBool(row, 'authorized'),

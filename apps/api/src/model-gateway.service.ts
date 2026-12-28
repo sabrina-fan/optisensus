@@ -17,6 +17,7 @@ import {
   registrationScopeOf,
   runBudgetedModelCall,
   type ModelCallContext,
+  type AuthorizedModelCall,
 } from './model-gateway-budget.ts'
 import { recoverImageOrder } from './model-gateway-image-recovery.js'
 import type { BudgetedOrderRecovery } from './model-gateway-order.js'
@@ -131,14 +132,15 @@ export class ModelGatewayService {
   }
 
   private async readInvocation(
-    call: ModelCallContext,
+    call: AuthorizedModelCall,
     id: string,
     operation: 'getInvocation' | 'cancelInvocation',
   ) {
     const client = this.modelClient()
     const trace = modelTrace()
     const invocation = await client[operation](call.caller, id, trace)
-    await reconcileReadSafe(this.budgeted, call, id, invocation, detailReader(client, call.caller, trace))
+    const reconcile = call.canWrite ? detailReader(client, call.caller, trace) : null
+    await reconcileReadSafe(this.budgeted, call, id, invocation, reconcile)
     return invocation
   }
 
@@ -170,11 +172,11 @@ export class ModelGatewayService {
     if (parsed === undefined) invalidInput()
     const client = this.modelClient()
     const trace = modelTrace()
-    const { handle, replay } = await prepareBudgetedStream(this.budgeted, client, call, parsed, trace)
+    const { handle, replay, priced } = await prepareBudgetedStream(this.budgeted, client, call, parsed, trace)
     if (replay) return replay
     let stream: ModelInvocationStream
     try {
-      stream = await client.openStream(call.caller, parsed, trace, signal)
+      stream = await client.openStream(call.caller, priced, trace, signal)
     } catch (error) {
       try {
         await this.budgeted.handleError(handle, error)

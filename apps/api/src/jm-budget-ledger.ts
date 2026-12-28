@@ -33,6 +33,7 @@ export type ReserveJmBudgetInput = JmLedgerScope & {
   readonly jmTaskId?: string
   readonly metadata?: Record<string, unknown> | null
   readonly pricingRuleId: string
+  readonly feeCurrency?: 'CNY' | null
   readonly estimatedAmount: number
   readonly multiplierNumerator: number
   readonly multiplierDenominator: number
@@ -134,6 +135,7 @@ function reservationRowsBase(input: ReserveJmBudgetInput) {
     userId: input.userId,
     model: input.model,
     unit: input.unit,
+    feeCurrency: input.feeCurrency ?? null,
     taskId: input.ledgerTaskKey,
   }
 }
@@ -152,11 +154,13 @@ async function claimJmAccount(client: BusinessModels, input: ReserveJmBudgetInpu
   if (accountRow === null) throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
   const accountId = String(accountRow.id)
   await casAccount(client, accountId, input.now, (account) => {
-    const nextReserved = account.reservedAmount + input.estimatedAmount
-    if (nextReserved + account.settledAmount - account.reversedAmount > account.limitAmount) {
+    if ((account.feeCurrency ?? null) !== (input.feeCurrency ?? null))
+      throw new TaskError('BUDGET_ACCOUNT_MISSING', '账户币种与任务不匹配')
+    const nextReserved = BigInt(account.reservedAmount) + BigInt(input.estimatedAmount)
+    if (nextReserved > BigInt(account.limitAmount - (account.settledAmount - account.reversedAmount))) {
       throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
     }
-    return { data: { reservedAmount: BigInt(nextReserved) }, result: null }
+    return { data: { reservedAmount: nextReserved }, result: null }
   })
   return accountId
 }

@@ -1,3 +1,4 @@
+import { taskMoney } from './money.ts'
 import { JmError } from './errors.js'
 import { callerOf, requireReferenceTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
 import { assertReadGrantResponse } from './read-grant.js'
@@ -121,6 +122,7 @@ function recordOfRound(task: JmTaskRecord, round: JmTaskRoundRecord): Record<str
   return {
     ...recordBaseOf(task, round, snapshot),
     budget: round.budget,
+    ...taskMoney(round),
     spent: round.spent,
     authorized: round.authorized,
     library_name: typeof snapshot.library_name === 'string' ? snapshot.library_name : null,

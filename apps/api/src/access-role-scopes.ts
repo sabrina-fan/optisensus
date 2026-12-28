@@ -18,6 +18,11 @@ const sharedWrites = new Set([
   'update_template',
   'copy_template',
   'retire_template',
+  'gallery_create_entry',
+  'gallery_create_template',
+  'gallery_update_template',
+  'gallery_retire_template',
+  'bind_image_workflow',
 ])
 
 type Request = {

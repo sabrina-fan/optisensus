@@ -1,3 +1,4 @@
+import { JmMoney } from './JmMoney.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -173,34 +174,36 @@ function NarrationPageView({
         data-role={detail.role}
         data-can-write={String(project.canWrite)}
       >
-        <NarrationWorkspace
-          key={JSON.stringify([detail.workspace.id, project.id])}
-          workspaceId={detail.workspace.id}
-          projectId={project.id}
-          canWrite={project.canWrite}
-        >
-          <header className={studio.header}>
-            <div>
-              <NarrationPageMeta detail={detail} project={project} />
-            </div>
-            <div className={studio.links}>
-              <a
-                className="os-button os-button--ghost"
-                href={`/workbench/jm/projects/${project.id}/workflows?workspaceId=${query}`}
-                data-testid="narration-workflow-link"
-              >
-                创作工作流
-              </a>
-              <a
-                className="os-button os-button--ghost back-link"
-                href={`/workbench/jm?workspaceId=${query}`}
-                data-testid="back-to-workbench"
-              >
-                返回工作台
-              </a>
-            </div>
-          </header>
-        </NarrationWorkspace>
+        <JmMoney cny={process.env.OPTISENSUS_JM_BUDGET_PROTOCOL !== 'legacy'}>
+          <NarrationWorkspace
+            key={JSON.stringify([detail.workspace.id, project.id])}
+            workspaceId={detail.workspace.id}
+            projectId={project.id}
+            canWrite={project.canWrite}
+          >
+            <header className={studio.header}>
+              <div>
+                <NarrationPageMeta detail={detail} project={project} />
+              </div>
+              <div className={studio.links}>
+                <a
+                  className="os-button os-button--ghost"
+                  href={`/workbench/jm/projects/${project.id}/workflows?workspaceId=${query}`}
+                  data-testid="narration-workflow-link"
+                >
+                  创作工作流
+                </a>
+                <a
+                  className="os-button os-button--ghost back-link"
+                  href={`/workbench/jm?workspaceId=${query}`}
+                  data-testid="back-to-workbench"
+                >
+                  返回工作台
+                </a>
+              </div>
+            </header>
+          </NarrationWorkspace>
+        </JmMoney>
       </section>
     </WorkbenchShell>
   )

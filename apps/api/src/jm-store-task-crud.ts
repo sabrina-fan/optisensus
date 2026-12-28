@@ -256,6 +256,7 @@ async function createTaskTransaction(
       scene: input.scene,
       speed: input.speed,
       budget: input.budget,
+      ...(input.feeCurrency && { feeCurrency: input.feeCurrency }),
       spent: input.spent,
       segments: [...input.segments],
       ...taskTimingData(input, dbNull),

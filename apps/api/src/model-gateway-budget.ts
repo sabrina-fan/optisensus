@@ -1,9 +1,16 @@
+import { pricedRequest } from './model-price-binding.js'
 import { matchesModelReceipt, missingInvocation, unreceiptedModelRequest } from './budgeted-call-reconcile.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
-import type { BudgetedCallHandle, BudgetedCallInput, ConfirmedCallPrice } from './budgeted-call-types.js'
+import type {
+  UsageDetailReader,
+  BudgetedCallHandle,
+  BudgetedCallInput,
+  ConfirmedCallPrice,
+} from './budgeted-call-types.js'
 import { AccessError, accessFail } from './access-policy.js'
 import { invocationStatusIsTerminal, type BudgetedCallService } from './budgeted-call.service.js'
 import type { IdentityService } from './identity.service.js'
+import type { ModelGatewayApi } from './platform-gateway-types.js'
 import type { ModelGatewayClient, ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
 import type { ModelCapabilityView, ModelInvocationView } from './mp-005-views.js'
@@ -20,14 +27,18 @@ export {
   authorizeProjectCall,
   registrationScopeOf,
   type ModelCallContext,
+  type AuthorizedModelCall,
 } from './model-gateway-scope.js'
 
 export function detailReader(
-  client: ModelGatewayClient,
+  client: Pick<ModelGatewayApi, 'getUsageDetail' | 'getUsageCost'>,
   caller: ModelGatewayCaller,
   trace: string,
-): (usageId: string) => Promise<Awaited<ReturnType<ModelGatewayClient['getUsageDetail']>>> {
-  return (usageId) => client.getUsageDetail(caller, usageId, trace)
+): UsageDetailReader {
+  const read: UsageDetailReader = (usageId) => client.getUsageDetail(caller, usageId, trace)
+  const getCost = client.getUsageCost?.bind(client)
+  if (getCost) read.readCost = (usageId) => getCost(caller, usageId, trace)
+  return read
 }
 
 export function modelTrace(): string {
@@ -93,6 +104,7 @@ async function bindRequest(
     modelRequestDigest: requestDigest(request),
     modelInputDigest: sha256Hex(canonicalJson(request.input)),
     modelProfileKey: request.profileKey,
+    ...(request.expectedPriceVersion && { modelPriceVersion: request.expectedPriceVersion }),
   }
   if (
     beforeResubmit &&
@@ -196,8 +208,12 @@ export async function prepareBudgetedStream(
   })
   const { handle } = prepared
   if (!prepared.readOnly && !lostReceipt(handle)) {
-    await bindRequest(budgeted, handle, request)
-    return { handle }
+    const priced = await pricedRequest(client, handle, request, trace).catch(async (error: unknown) => {
+      await budgeted.handleError(handle, error)
+      throw error
+    })
+    await bindRequest(budgeted, handle, priced)
+    return { handle, priced }
   }
   const replayClientForStream = replayClient(client, handle, request.idempotencyKey)
   const { invocation } = await replayClientForStream.submitInvocation(call.caller, request, trace)
@@ -245,6 +261,7 @@ function submissionGateway<T>(
   const { handle } = prepared
   const lookupFirst = !input.beforeResubmit && !prepared.readOnly && lostReceipt(handle)
   let binding = false
+  let priced: ModelInvocationInput | undefined
   let boundDigest: string | undefined
   const bind = async (request: ModelInvocationInput) => {
     if (
@@ -259,8 +276,9 @@ function submissionGateway<T>(
       if (digest !== boundDigest) return conflict()
       return
     }
+    priced = await pricedRequest(client, handle, request, input.trace)
     binding = true
-    await bindRequest(input.budgeted, handle, request, input.beforeResubmit)
+    await bindRequest(input.budgeted, handle, priced, input.beforeResubmit)
     boundDigest = digest
     binding = false
   }
@@ -270,8 +288,9 @@ function submissionGateway<T>(
       if (caller.actorId !== handle.userId || caller.ownerNamespace !== handle.scope.ownerNamespace)
         return conflict()
       await bind(request)
-      if (lookupFirst) return authorizedRetry(client, handle, input.idempotencyKey)(caller, request, trace)
-      return prepared.client.submitInvocation(caller, request, trace)
+      const order = priced ?? request
+      if (lookupFirst) return authorizedRetry(client, handle, input.idempotencyKey)(caller, order, trace)
+      return prepared.client.submitInvocation(caller, order, trace)
     },
   }
   return { gateway, bind, isBinding: () => binding }
@@ -354,10 +373,12 @@ export async function reconcileReadSafe(
   context: ModelCallContext,
   requestedId: string,
   invocation: ModelInvocationView,
-  readDetail: ReturnType<typeof detailReader>,
+  readDetail: ReturnType<typeof detailReader> | null,
 ): Promise<void> {
   if (invocation.invocationId !== requestedId)
     accessFail('PLATFORM_RESPONSE_INVALID', '中台返回的调用号不一致', 502, 'invocation_mismatch')
+  // 只读查询也要核对原单号，但不得绑定回执、释放预留或结算。
+  if (readDetail === null) return
   const { scope, userId } = context
   const terminal = invocationStatusIsTerminal(invocation.status)
   const reference = { usageId: invocation.usageId, executionId: invocation.providerRequestId }

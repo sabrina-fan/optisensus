@@ -1,3 +1,5 @@
+import { requestMoney } from './money-views.ts'
+import { taskMoney } from './money.ts'
 import type { JmBudgetRequestRecord, JmPromptHistoryEntry, JmSegment, JmTaskMediaRecord } from './types.js'
 import type { JmTaskReferenceRecord } from './reference-types.js'
 import type {
@@ -144,6 +146,7 @@ export function roundHistoryView(record: JmTaskRoundRecord): JmRoundHistoryView 
     status: record.status,
     archived_at: record.archivedAt,
     budget: record.budget,
+    ...taskMoney(record),
     spent: record.spent,
     authorized: record.authorized,
     output: outputViewOf(record.output),
@@ -227,6 +230,7 @@ export function safeBudgetRequests(requests: readonly JmBudgetRequestRecord[]): 
     mode: entry.mode,
     status: entry.status,
     estimated_amount: entry.estimatedAmount,
+    ...requestMoney(entry),
     reserved_amount: entry.reservedAmount,
     settled_amount: entry.settledAmount,
     reversed_amount: entry.reversedAmount,

@@ -1,3 +1,4 @@
+import { moneyField } from './jm-cny.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import { isNonEmptyText } from './narration-parse-primitives.ts'
 import {
@@ -65,6 +66,14 @@ function parseBudget(value: unknown): AppearanceBudget | undefined {
   const relation = record.relation
   if (!numbers || relation !== 'copied_without_charge') return undefined
   return {
+    ...('source_budget_cny' in record
+      ? {
+          sourceBudgetCny: moneyField(record, 'source_budget'),
+          sourceSpentCny: moneyField(record, 'source_spent'),
+          targetBudgetCny: moneyField(record, 'target_budget'),
+          targetSpentCny: moneyField(record, 'target_spent'),
+        }
+      : {}),
     sourceBudget: numbers.source_budget,
     sourceSpent: numbers.source_spent,
     targetBudget: numbers.target_budget,

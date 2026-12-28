@@ -149,3 +149,25 @@ node tools/dev/recovery/drill.mts --stage full --runtime-root ../tc-agent-runtim
 ## 最终评审
 
 [AGY 增量复审](ARCH-REVIEW-AGY-FINAL-20261226.md) 的 5/5 关闭仅对应 83615034 + b1dc0579。功能与 QA 收口、本地提交及同版复跑后，按工单由 sunwentong MacBook 的 agy（Gemini Helium XHigh、完全访问、禁用 Plan）终审分层边界、中台统一能力、模型语音、存储媒体、调度计量、安全隔离、契约及代码与文档工单一致性。记录送审双 SHA、范围、结论、采纳项修复、新版复测与复审。任一必交证据、许可、实测、回退或阻断项未闭环，整版继续阻断。发布另行申请。
+
+## 2026-12-28 UTC 整合复核
+
+本节续记前面的历史快照。当前仍阻断。主树新增 3b3ab7b5 已并入业务整合分支。执行票 123 张，另有 8 项暂不纳入。逐项覆盖与前置以当前[执行票](../issues/QA-FINAL.md)为准。
+
+### 三台操作复核
+
+原型按 598d2f2a。业务 aa003e84 集成以下改动。在同批工作树用正式页面、合成账户、临时库和平台替身执行三个工作台的定向场景 7/7，再执行 `qa-business-visual.spec.mts`，三宽双主题 18/18。复跑时使用隔离工作树，在 apps/web 运行 `pnpm exec playwright test -c playwright.config.mts qa-business-visual.spec.mts --workers=1 --global-timeout=261000 --update-snapshots=none`。以下图片保留采样时状态，不覆盖原基线。
+
+| 工作台 | 首次失败和修复 | 实测与剩余边界 |
+|---|---|---|
+| IC | 水合时丢失新建点击、在途刷新覆盖创建、节点按下即捕获导致双击失效，见 4592f28b 和 cc3ee3b6。cb12b21f 修复导演台加载前后焦点环和撤销提示。db6081bd 修复草稿阻止撤权和初始节点授权错位。 | [窄屏归档](qa-final-1228/ic-dark-narrow.png)显示一个画布、六节点、两连线。核对创建、重开、双击、撤权和回执前刷新。助手仅一次请求。外部 MCP、真实模型和提示词等价性未签。 |
+| CY | 原工程缺独立 JSON 和高清规格，390 宽历史标题换行。fbc18708、ea0e9bfb、a723b0a4、bcd9bb7e 分别处理主题、修订回访和高清交付。 | [导出记录](qa-final-1228/export-spec.png)可下载竖片两档，实测 30 fps、60 帧、2 秒、AAC 48 kHz 双声道。字幕与原素材 ZIP 保留，JSON 只含修订和引用。图书在同项目入口另看出片历史，授权与剪辑归档分开。 |
+| JM | 旧测试等待已更名标题，845f7bec 按口播文案定位。待核时页面吞掉原单报价，d8a287ce 保留同版报价，撤权和错版隐藏。 | [平板保存回访](qa-final-1228/jm-light-tablet.png)是四角色和人民币切换前的旧页面，不能作新角色或 JM-CNY 的证据。手动和后台查原单均未重复派发。 |
+
+IC-011 另在临时库以正式 API 和 Worker 复测。换素材 ID 或写入人伪重放从 200 改为 412，47a6d792 保留原件删除后原请求重放。迟到持有、阻塞行锁时丢租和释放失败按 67db8f25、7e49b7b6 复测，17/17。重跑 `node --test --test-timeout=240000 apps/api/test/personal-assets-http.test.mts`。确认画布与回执不被改写，待补偿可恢复，原请求重试不重复持有。
+
+### 签收边界
+
+- 金额切换见 [MP-CNY](MP-CNY.md)，计算值和供应商实扣见 [MP-COST](MP-COST.md)。合成回环未产生实际扣款。
+- 角色迁移与工作台授权按 SH-ROLES 验收。QA-UX 由用户启动的既有 Claude Code 会话独立审查。下游复验须使用角色改造后版本。
+- 待核原件许可、真实服务与存储条件、提示词差异、逐项视觉与操作签收，不能据离线样例判定完成。锁版后再按工单要求安排架构终审。

@@ -22,6 +22,7 @@ import { clickAndAwait } from './support/sh-004-models-web-flow.mts'
 let services: NarrationWebServices
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
+    budgetProtocol: 'legacy',
     screenshotDir: test.info().outputPath('budget'),
     label: 'JM-009',
     batch: 'jm009credit',

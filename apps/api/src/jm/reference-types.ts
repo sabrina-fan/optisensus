@@ -254,6 +254,7 @@ export type JmCreateAppearanceCopyStoreInput = {
     scene: string
     speed: number
     budget: number
+    feeCurrency?: 'CNY' | null
     creditBudget: number | null
     spent: number
     segments: readonly Record<string, unknown>[]

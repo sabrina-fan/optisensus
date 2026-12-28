@@ -1,3 +1,4 @@
+import { taskMoney, verifiedCurrency } from './jm-cny.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import { parseModelCapability } from './model-settings-parse.ts'
 import {
@@ -179,6 +180,7 @@ function parseBudgetAccount(value: unknown): JmBudgetAccount | undefined {
   }
   return {
     ...totals,
+    ...verifiedCurrency(record, Object.keys(totals)),
     model: record.model,
     unit: record.unit,
     version: record.version,
@@ -323,6 +325,7 @@ function parseTaskCore(record: JsonRecord) {
     script: record.script as string,
     scene: record.scene as string,
     speed: record.speed as number,
+    ...taskMoney(record),
     budget: record.budget as number,
     credit_budget: isPositiveInt(record.credit_budget) ? record.credit_budget : null,
     spent: record.spent as number,
