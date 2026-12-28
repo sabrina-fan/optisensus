@@ -234,9 +234,10 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
   const result = invocationResult(input.input, outcome, active, parameters)
   const providerRequestId = `provider-${++state.sequence}`
   const id = randomUUID()
+  const cost = state.prices.get(input.profileKey)
   const invocation: SimInvocation = {
     id,
-    ...(input.expectedPriceVersion && state.options.modelCost && { cost: { ...state.options.modelCost } }),
+    ...(input.expectedPriceVersion && cost && { cost: { ...cost } }),
     usageId: `usage_${id}`,
     ownerNamespace: claims.ownerNamespace,
     actorId: claims.actorId,
@@ -300,7 +301,10 @@ export function submitInvocation(
   const existing = findByIdempotency(state, claims.ownerNamespace, input.idempotencyKey)
   if (existing !== undefined) return replayOrConflict(existing, digest)
   const { profile, ...selection } = resolveSubmission(state, claims, input)
-  if (input.expectedPriceVersion && input.expectedPriceVersion !== state.options.modelCost?.priceVersion)
+  if (
+    input.expectedPriceVersion &&
+    input.expectedPriceVersion !== state.prices.get(input.profileKey)?.priceVersion
+  )
     throw new SimHttpError(409, 'PRICE_CHANGED')
   enforceRateLimit(profile, selection.active.config)
   const invocation = buildInvocation(state, { claims, input, traceId, digest, ...selection })

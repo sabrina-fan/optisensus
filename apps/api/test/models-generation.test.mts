@@ -1,3 +1,8 @@
+import { VIDEO_GENERATION } from './ic-008-video-fixture.mts'
+import { seedLProfile } from './support/mp-005-l-fixtures.mts'
+import { fundVideo, videoPrice } from './support/ic-video-price.mts'
+import { usagePath, account, FEE, type SummaryView } from './support/budgeted-call-http-fixtures.mts'
+import { projectModelsPath } from './support/mp-005-harness.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import * as flow from './support/mp-005-generation-flow.mts'
@@ -117,13 +122,44 @@ async function assertReplayAndConflict(
   assert.equal(await gen.projectAssetCount(fx, fx.projectA.id), assetsBefore + 2)
 }
 
-async function submitVideoCase(): Promise<{
+const videoModel = 'vendor-l-video-v1'
+async function confirmVideo(fx: flow.GenerationFixture, body: Record<string, unknown>) {
+  const { harness, sc, projectA } = fx
+  const cookie = sc.group.account.cookie
+  const operations = harness.simulator.operations.length
+  const rejected = await flow.postGeneration(fx, projectA.id, body)
+  assert.equal(rejected.status, 409, rejected.text)
+  assert.partialDeepStrictEqual(rejected.body, { code: 'PRICE_CHANGED' })
+  const quoteResponse = await harness.request(projectModelsPath(sc, projectA.id, '/generate/video/quote'), {
+    method: 'POST',
+    cookie,
+    body,
+  })
+  assert.equal(quoteResponse.status, 200, quoteResponse.text)
+  const { quote } = quoteResponse.body as { quote: { estimate: number; confirmation: string } }
+  assert.equal(quote.estimate, 100)
+  assert.match(quote.confirmation, /^[a-f0-9]{64}$/u)
+  const summary = await harness.request(usagePath(sc, '/summary'), { cookie })
+  assert.equal(summary.status, 200, summary.text)
+  const view = summary.body as SummaryView
+  assert.equal(account(view, FEE, videoModel).reservedAmount, 0)
+  assert.equal(view.reservations.length, 0)
+  assert.equal(view.ledgerEntries.length, 0)
+  assert.equal(harness.simulator.operations.length, operations)
+  assert.ok(
+    !harness.simulator.requests.some((r) => r.method === 'POST' && r.path === '/v1/models/invocations'),
+  )
+  return quote.confirmation
+}
+
+async function submitVideoCase(fx: flow.GenerationFixture): Promise<{
   readonly response: flow.GenerationResponse
   readonly assetsBefore: number
 }> {
   const assetsBefore = await gen.projectAssetCount(fx, fx.projectA.id)
   const requestsBefore = fx.harness.simulator.requests.length
   const body = flow.generationBody('gen-video-1', {
+    expectedModel: { modelId: videoModel, configVersion: 1 },
     profileKey: 'video-default',
     kind: 'video',
     references: [
@@ -135,7 +171,8 @@ async function submitVideoCase(): Promise<{
     aspectRatio: '16:9',
     count: 2,
   })
-  const raw = await flow.postGeneration(fx, fx.projectA.id, body)
+  const confirmation = await confirmVideo(fx, body)
+  const raw = await flow.postGeneration(fx, fx.projectA.id, { ...body, confirmation })
   const response = flow.generationResponseOf(raw, 202)
   gen.assertSubmitBody(gen.submitRecord(fx, requestsBefore), fx, {
     profileKey: 'video-default',
@@ -186,9 +223,14 @@ function assertVideoOutput(output: flow.GenerationOutputView): void {
   }
 }
 
-async function assertVideoStored(response: flow.GenerationResponse, assetsBefore: number): Promise<void> {
+async function assertVideoStored(
+  fx: flow.GenerationFixture,
+  response: flow.GenerationResponse,
+  assetsBefore: number,
+): Promise<void> {
   const output = gen.generatedOf(response)
   assertVideoOutput(output)
+  assert.equal(response.registered.length, 2)
   for (const [index, registration] of response.registered.entries()) {
     const [artifact] = gen.artifactAndRegistration(response, index)
     await gen.assertRegisteredArtifact(fx, artifact, registration, {
@@ -303,13 +345,31 @@ test('MP-005-I 同步图片生成按序解析参考图、比例与数量并登�
   await assertReplayAndConflict(body, response, assetsBefore)
 })
 
-test('MP-005-I 视频生成携带首尾帧与音视频引用并登记产物', async () => {
+test('MP-005-I 视频生成携带首尾帧与音视频引用并登记产物', async (t) => {
+  const fx = await flow.startGenerationFixture()
+  t.after(() => fx.close())
+  // 通用视频预检同时读取能力令牌和画幅枚举，按相同的档案上限发布。
+  seedLProfile(fx.harness.simulator, fx.ns, {
+    profileKey: 'video-default',
+    purpose: 'media.generate',
+    modelId: videoModel,
+    generation: VIDEO_GENERATION,
+    capabilities: [
+      'generation.video',
+      'generation.max_count.' + VIDEO_GENERATION.maxCount,
+      'generation.max_references.' + VIDEO_GENERATION.maxReferences,
+      ...VIDEO_GENERATION.referenceRoles.map((role) => 'generation.role.' + role),
+    ],
+    parameters: { aspectRatio: { type: 'enum', enum: VIDEO_GENERATION.aspectRatios } },
+  })
+  videoPrice(fx.harness.simulator, 'video-default', true)
+  await fundVideo(fx.harness.base, fx.sc.group, videoModel)
   const operationsBefore = fx.harness.simulator.operations.length
-  const { response, assetsBefore } = await submitVideoCase()
+  const { response, assetsBefore } = await submitVideoCase(fx)
   assert.equal(fx.harness.simulator.operations.length, operationsBefore + 1)
   const output = gen.generatedOf(response)
   assert.equal(output.kind, 'video')
-  await assertVideoStored(response, assetsBefore)
+  await assertVideoStored(fx, response, assetsBefore)
 })
 
 test('MP-005-I 工作流生成命中配置版本并支持视频产物', async () => {

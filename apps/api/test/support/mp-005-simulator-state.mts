@@ -19,6 +19,7 @@ function clone<T>(value: T): T {
 
 export function createSimulatorState(options: SimulatorOptions): SimulatorState {
   return {
+    prices: new Map(options.modelCost ? [[options.modelCost.profileKey, options.modelCost]] : []),
     options,
     speech: {
       records: new Map(),

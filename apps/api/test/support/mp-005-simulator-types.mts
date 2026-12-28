@@ -7,8 +7,9 @@ type SimCny = { readonly currency: 'CNY'; readonly amount: string }
 export type SimModelCost = {
   readonly profileKey: string
   readonly priceVersion: string
-  readonly estimatedCny: SimCny
-  readonly calculatedCny: SimCny
+  readonly priceSource?: 'unknown'
+  readonly estimatedCny: SimCny | null
+  readonly calculatedCny: SimCny | null
   readonly chargedCny: SimCny | null
 }
 
@@ -275,6 +276,7 @@ export class SimHttpError extends Error {
 }
 
 export type SimulatorState = {
+  readonly prices: Map<string, SimModelCost>
   readonly options: SimulatorOptions
   readonly speech: SimSpeechState
   readonly requests: SimRequestRecord[]
@@ -314,6 +316,7 @@ export type SimulatorControls = {
   seedProfile(ownerNamespace: string, input: SimProfileInput): SimProfile
   publish(ownerNamespace: string, profileKey: string, change: SimProfileChange): number
   rollback(ownerNamespace: string, profileKey: string, targetVersion: number): number
+  setModelCost(cost: SimModelCost): void
   setProfileEnabled(ownerNamespace: string, profileKey: string, enabled: boolean): void
   setAuthorization(
     ownerNamespace: string,

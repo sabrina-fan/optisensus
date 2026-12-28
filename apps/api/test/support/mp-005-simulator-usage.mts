@@ -59,7 +59,7 @@ function sendUsageResponse(response: ServerResponse, usage: SimUnifiedUsageRecor
 }
 
 function isCostRequest(state: SimulatorState, path: UsageRequestPath, method: string | undefined) {
-  return state.options.modelCost && path.detail && path.parts[3] === 'cost' && method === 'GET'
+  return state.prices.size > 0 && path.detail && path.parts[3] === 'cost' && method === 'GET'
 }
 
 function scopedUsage(state: SimulatorState, usageId: string, ownerNamespace: string) {
@@ -92,6 +92,7 @@ function sendCost(
     subjectId: invocation.id,
     state: chargedCny ? 'confirmed' : 'pending',
     priceVersion,
+    priceSource: invocation.cost.priceSource,
     estimatedCny,
     calculatedCny,
     chargedCny,

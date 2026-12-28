@@ -134,6 +134,9 @@ function simulatorControls(
       publishProfile(state, ownerNamespace, profileKey, change),
     rollback: (ownerNamespace, profileKey, targetVersion) =>
       rollbackProfile(state, ownerNamespace, profileKey, targetVersion),
+    setModelCost(cost) {
+      state.prices.set(cost.profileKey, cost)
+    },
     setProfileEnabled: (ownerNamespace, profileKey, enabled) =>
       setProfileEnabled(state, ownerNamespace, profileKey, enabled),
     setAuthorization: (ownerNamespace, profileKey, authorizationState, expiresAt) =>

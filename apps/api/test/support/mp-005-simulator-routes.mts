@@ -152,10 +152,15 @@ function rejectSubmit(
   sendProblem(ctx.response, failure.status, failure.code, ctx.trace.value, true)
 }
 
+function costFor(ctx: RouteContext, body: unknown) {
+  return isRecord(body) && typeof body.profileKey === 'string'
+    ? ctx.state.prices.get(body.profileKey)
+    : undefined
+}
 async function handleSubmit(ctx: RouteContext, quote = false): Promise<void> {
   const body = await readJson(ctx.request)
   ctx.record.body = body
-  const cost = ctx.state.options.modelCost
+  const cost = costFor(ctx, body)
   const { context, input } = parseSubmit(body, quote ? undefined : cost?.profileKey)
   ctx.trace.value = context.traceId
   const claims = authenticate(ctx.request, ctx.state, 'model.execute')
@@ -168,7 +173,11 @@ async function handleSubmit(ctx: RouteContext, quote = false): Promise<void> {
     sendJson(ctx.response, 200, {
       contractVersion: SIM005_VERSION,
       traceId: context.traceId,
-      quote: { priceVersion: cost.priceVersion, estimatedCny: cost.estimatedCny },
+      quote: {
+        priceSource: cost.priceSource,
+        priceVersion: cost.priceVersion,
+        estimatedCny: cost.estimatedCny,
+      },
     })
     return
   }
@@ -285,7 +294,7 @@ async function dispatchInvocation(
     await handleStream(ctx)
     return true
   }
-  if (ctx.state.options.modelCost && method === 'POST' && ctx.url.pathname === '/v1/models/cost/quote') {
+  if (ctx.state.prices.size && method === 'POST' && ctx.url.pathname === '/v1/models/cost/quote') {
     await handleSubmit(ctx, true)
     return true
   }
