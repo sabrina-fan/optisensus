@@ -12,19 +12,28 @@ export async function reviewReset(requestId: string, decision: 'approve' | 'reje
     undefined,
     'POST',
   )
-  if (result?.status === 401 || result?.status === 403) {
+  if (!result?.ok || !result.data) return reviewFailure(result?.status)
+  return reviewedRequest(requestId, decision, result.data)
+}
+
+function reviewFailure(status?: number) {
+  if (status === 401 || status === 403) {
     return { error: '审核权限已失效，请重新登录。' }
   }
-  if (result?.status === 409 || result?.status === 404) {
+  if (status === 409 || status === 404) {
     return { error: '申请已处理或不存在，请刷新列表。' }
   }
-  const record = asRecord(result?.data?.request)
+  return { error: '未能确认审核结果，请刷新列表核对。' }
+}
+
+function reviewedRequest(requestId: string, decision: 'approve' | 'reject', data: Record<string, unknown>) {
+  const record = asRecord(data.request)
   const expected = decision === 'approve' ? 'approved' : 'rejected'
-  if (!result?.ok || record?.id !== requestId || record.status !== expected) {
+  if (record?.id !== requestId || record.status !== expected) {
     return { error: '未能确认审核结果，请刷新列表核对。' }
   }
   if (decision === 'reject') return { rejected: true }
-  const link = result.data?.resetLink
+  const link = data.resetLink
   if (typeof link !== 'string' || typeof record.expiresAt !== 'string') {
     return { error: '申请已批准，但未取得有效链接。请联系申请人重新申请。' }
   }

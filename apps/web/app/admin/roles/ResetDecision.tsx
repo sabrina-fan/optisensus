@@ -44,7 +44,7 @@ export function ResetDecision({ id, email }: { id: string; email: string }) {
       }
     })
   }
-  if (result?.error) return <span role="alert">{result.error}</span>
+  if (result && 'error' in result) return <span role="alert">{result.error}</span>
   if (result?.rejected) return <span role="status">已拒绝</span>
   if (result?.link) return <ResetLink link={result.link} expiresAt={result.expiresAt} />
   return (
