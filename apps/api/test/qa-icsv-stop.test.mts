@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import { usagePath, type SummaryView } from './support/budgeted-call-http-fixtures.mts'
@@ -22,6 +23,7 @@ async function stopFixture(t: import('node:test').TestContext) {
   const sim = h.simulator
   seedScriptVideoModels(sim, target)
   await configureTestModelBudget(h.base, target.group.account, {
+    entitlementId: openingIdFor(target.group.namespace),
     workspaceId: target.group.workspaceId,
     workbench: 'ic',
     model: 'vendor-l-storyboard-v1',

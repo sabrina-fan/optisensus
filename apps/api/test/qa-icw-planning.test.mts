@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { createHash } from 'node:crypto'
 import { connectGeneratedClient } from '@optisensus/database'
 import { seedLAsset } from '../../../infrastructure/database/support/mp-005-assets.mts'
@@ -29,6 +30,7 @@ async function planner() {
     parameters: { temperature: { type: 'number' } },
   })
   await configureTestModelBudget(harness.base, group.account, {
+    entitlementId: openingIdFor(group.namespace),
     workspaceId: group.workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

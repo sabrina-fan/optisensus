@@ -1,3 +1,4 @@
+import { seededOpeningId } from './qa-load-pricing.mts'
 import { secretValuesOf } from '../../../../tools/dev/integration/safety.mts'
 import { configureTestModelBudget } from './model-budget-test-api.mts'
 import { randomBytes, generateKeyPairSync, randomUUID } from 'node:crypto'
@@ -188,6 +189,7 @@ export async function loop(t: TestContext, endpoint: string, secret: string) {
   for (const [modelId, purpose] of Object.entries(purposes)) {
     await configureTestModelBudget(s.business, user.group.account, {
       workbench: 'ic',
+      entitlementId: seededOpeningId(s.ctx, user.group),
       workspaceId: user.group.workspaceId,
       model: modelId,
       operation: purpose,

@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
@@ -20,6 +21,7 @@ test('IC-006 无系统词系列首尾档逐字保留转义和变量，越界与�
     parameters: { temperature: { type: 'number' } },
   })
   await configureTestModelBudget(h.base, group.account, {
+    entitlementId: openingIdFor(group.namespace),
     workspaceId: group.workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

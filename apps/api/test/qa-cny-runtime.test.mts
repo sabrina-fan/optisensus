@@ -23,7 +23,8 @@ async function configure(f: Fixture, client: Client) {
   const budget = client === 'legacy' ? { limitAmount: 100_000_000 } : { limitAmountCny: cny('100') }
   const estimate =
     client === 'legacy' ? { estimateAmount: 3_256_800 } : { estimateAmountCny: cny('3.256800') }
-  const saved = bodyOf(await f.request('/usage/budgets', 'PUT', { ...account, ...budget }), 200)
+  const target = { ...account, entitlementId: f.entitlementId }
+  const saved = bodyOf(await f.request('/usage/budgets', 'PUT', { ...target, ...budget }), 200)
   assert.partialDeepStrictEqual(saved.account, {
     ...account,
     limitAmount: 100_000_000,
@@ -41,7 +42,7 @@ async function configure(f: Fixture, client: Client) {
   if (client === 'cny') {
     // 旧客户端更新已确认为人民币的同一账户，随后由新版恢复预算。
     const update = async (fields: Record<string, unknown>) =>
-      bodyOf(await f.request('/usage/budgets', 'PUT', { ...account, ...fields }), 200).account
+      bodyOf(await f.request('/usage/budgets', 'PUT', { ...target, ...fields }), 200).account
     const id = (saved.account as { id: string }).id
     assert.partialDeepStrictEqual(await update({ limitAmount: 101_000_001 }), {
       id,

@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import {
@@ -102,6 +103,7 @@ async function setup(fx: flow.GenerationFixture) {
     parameters: {},
   })
   await configureTestModelBudget(h.base, account, {
+    entitlementId: openingIdFor(sc.group.namespace),
     workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

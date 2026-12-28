@@ -19,8 +19,7 @@ import {
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
 import { invocationView } from './support/mp-005-simulator-model.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
-import { acceptInvitation, createActiveAccount, inviteMember } from './support/permissions-http-flow.mts'
-
+import * as permissions from './support/permissions-http-flow.mts'
 const { connectBookStore } = (await import(
   new URL('../dist/book-store.js', import.meta.url).href
 )) as typeof import('../src/book-store.ts')
@@ -251,11 +250,11 @@ test('CY-011 手动登记按账号和文案去重，重启后基础稿与 AI 使
 test('CY-011 手动参考校验写权限和输入，拒绝冒充平台核查及跨书引用', async (t) => {
   const { ctx, group, id, submissions } = await setupBook(t, 'manualdeny', [])
   const email = 'manual-refs@example.test'
-  const viewer = await createActiveAccount(ctx, email, '图书只读成员')
-  await acceptInvitation(
+  const viewer = await permissions.createActiveAccount(ctx, email, '图书只读成员')
+  await permissions.acceptInvitation(
     ctx,
     viewer.cookie,
-    await inviteMember(ctx, group.account.cookie, group.workspaceId, email, 'viewer'),
+    await permissions.inviteMember(ctx, group.account.cookie, group.workspaceId, email, 'viewer'),
   )
   const original = { account: '合成甲', caption: '未验证的标题' }
   const register = (body: object, cookie = group.account.cookie) =>
@@ -373,11 +372,12 @@ test('CY-011 选题预算缺价目、缺账户和余额不足均在发单前拒�
   const root = `/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy/usage`
   const { cookie, userId } = group.account
   const model = 'synthetic-book-ideas'
+  const entitlementId = permissions.openingIdFor(group.namespace)
   const fund = async (unit: string, limitAmount: number) => {
     const response = await ctx.client.request(root + '/budgets', {
       method: 'PUT',
       cookie,
-      body: { userId, model, unit, limitAmount },
+      body: { entitlementId, userId, model, unit, limitAmount },
     })
     assert.equal(response.status, 200, response.text)
   }

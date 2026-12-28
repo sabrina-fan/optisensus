@@ -192,6 +192,7 @@ async function fund(base: Runtime) {
     method: 'PUT',
     cookie: group.account.cookie,
     body: {
+      entitlementId: base.entitlementId,
       userId: group.account.userId,
       unit: 'provider_fee_micros',
       model: modelId,

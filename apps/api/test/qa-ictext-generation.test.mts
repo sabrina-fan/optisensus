@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { nodeRequest } from '../../web/app/ic-001/canvas/canvas-node-request.ts'
@@ -35,6 +36,7 @@ test('IC-003 文本系统词与两目标经业务入口逐单出站，同键重�
   const key = 'node-text'
   seedLProfile(h.simulator, fx.ns, { profileKey: key, modelId: key, parameters: {} })
   await configureTestModelBudget(h.base, sc.group.account, {
+    entitlementId: openingIdFor(sc.group.namespace),
     workspaceId: sc.group.workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

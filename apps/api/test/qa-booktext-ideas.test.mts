@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test, type TestContext } from 'node:test'
@@ -151,7 +152,7 @@ async function ideaSelectionFixture(t: TestContext) {
     const funded = await ctx.client.request(root + '/usage/budgets', {
       method: 'PUT',
       cookie,
-      body: { userId, model, unit, limitAmount: 10000 },
+      body: { entitlementId: openingIdFor(group.namespace), userId, model, unit, limitAmount: 10000 },
     })
     assert.equal(funded.status, 200, funded.text)
   }

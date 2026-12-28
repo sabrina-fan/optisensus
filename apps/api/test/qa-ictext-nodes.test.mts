@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { synthesisApi, synthesisOf } from './support/mp-006-test-support.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -50,6 +51,7 @@ test('IC-003 文本修改和排除上游的完整单轮请求到达模型边界'
   const { harness: h, sc, ns } = fx
   seedLProfile(h.simulator, ns, { profileKey: 'ic-copy', modelId: 'ic-copy', parameters: {} })
   await configureTestModelBudget(h.base, sc.group.account, {
+    entitlementId: openingIdFor(sc.group.namespace),
     workspaceId: sc.group.workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

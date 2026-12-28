@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { system } from './ic-010-parity-prompt.mts'
 import { createHash } from 'node:crypto'
@@ -33,6 +34,7 @@ async function scenario(profileKey = 'canvas-chat') {
 async function funded(sc: Awaited<ReturnType<typeof next>>, model: string) {
   const { workspaceId, account } = sc.group
   await configureTestModelBudget(harness.base, account, {
+    entitlementId: openingIdFor(sc.group.namespace),
     workspaceId,
     workbench: 'ic',
     operation: 'text.generate',

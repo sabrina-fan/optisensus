@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { channel } from 'node:diagnostics_channel'
 import type { IncomingMessage } from 'node:http'
 import { beforeSubmission, holdReceipt } from './support/qa-icsv-receipt.mts'
@@ -28,6 +29,7 @@ async function fixture(t: TestContext, modelId = model, operation = 'media.gener
   seedScriptVideoModels(sim, target)
   seedWorkflow(sim, target.group.namespace, modelId)
   await configureTestModelBudget(h.base, target.group.account, {
+    entitlementId: openingIdFor(target.group.namespace),
     workspaceId: target.group.workspaceId,
     workbench: 'ic',
     model: modelId,
@@ -144,6 +146,7 @@ test('IC-017 异步工作流收到取消终态后不再送下一条', async (t) 
 test('IC-017 仅工作流档案必须指定版本，未命名限制时按发布列表，分镜文案不变', async (t) => {
   const { sim, request, target, h } = await fixture(t, 'synthetic-workflow-video')
   await configureTestModelBudget(h.base, target.group.account, {
+    entitlementId: openingIdFor(target.group.namespace),
     workspaceId: target.group.workspaceId,
     workbench: 'ic',
     model: 'vendor-l-storyboard-v1',

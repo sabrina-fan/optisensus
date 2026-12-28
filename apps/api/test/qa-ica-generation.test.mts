@@ -1,3 +1,4 @@
+import { openingIdFor } from './support/permissions-http-flow.mts'
 import { readApplied } from './support/ic-010-query-applied.mts'
 import assert from 'node:assert/strict'
 import { connectGeneratedClient } from '@optisensus/database'
@@ -250,6 +251,7 @@ test('IC-010 异步生成丢失首个回执，待处理按原键复查至完成�
   })
   const options = { ...asyncProfile, generationMode: 'execute' }
   await configureTestModelBudget(h.base, account, {
+    entitlementId: openingIdFor(namespace),
     workspaceId,
     workbench: 'ic',
     model: asyncProfile.expectedModel.modelId,
