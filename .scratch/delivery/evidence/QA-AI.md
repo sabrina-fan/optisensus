@@ -672,3 +672,11 @@ check.mts 每项首次 POST 后重启本批业务进程，按 invocationId GET �
 |double|在 dup 基础上，私有代理原样复制首轮真实中台 completed 帧一次|double.log，签名中台 3 个流请求含重放 2 次，供应商只 1 次，业务首轮只出一个终态，6 token，重启 GET 及同键并发一致|
 
 interrupted 场景最终 SSE 事件名仍为 completed，内部 stream.complete=false、chunkCount=1、MODEL_STREAM_INTERRUPTED。8 个场景均为每键一次供应商 POST、一个预留、一份用量回执、reserve/review 各一，未知费用待核，结算 0。未把缺失 token 当作 0。没有检验真实账单、矛盾的费用通知、跨实例竞争、中台崩溃、非空正文增量重复或六个产品页面的流式交付。
+
+## 原版优先与语音复核
+
+2026-12-28，按用户决定优先保留原版提示词、默认值、模型参数、工具说明及调用逻辑。确有缺陷才调整，差异单列，不能用成功响应代替完整出口比对。
+
+- IC-003 / IC-010，单音频与图像、视频混合工具的声明被中台拒绝 400。业务 0f9cd210、21d44bbf 合入 b40e3afb，将不兼容的嵌套字段说明移至工具级，超长说明连同字段名完整放入系统消息并计入上下文。属于协议适配，提示词位置发生变化。双仓回环与媒体专项 97/97，覆盖丢回执、重启、音色和同键计量。见 ic011-canvas/.cache/ic-schema/report.md。
+- CY-004，句级有末字而词表短缺时原先漏报待核。9b4fe882 合入 4cea9c2d，缺词时标记 missing_word_evidence，原句和时码不变。领域 13/13、HTTP 8/8、双仓回环 1/1。三条转写路径各一单，重启无重复，300 帧音画均为 10 秒。见 ic011-import-qa/.cache/cy-speech-edge/report.md。
+- 均使用本机合成素材与供应商替身，未据此确认真实识别质量、供应商主动重复推送或实际扣费。

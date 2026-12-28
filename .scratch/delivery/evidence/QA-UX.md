@@ -55,3 +55,9 @@ Claude Code 的三批交付 `3846bfc4`、`0ad9a521`、`b26445cc` 已进业务主
 | 离线与恢复 | 4 | 离线和恢复分别保留总览的逐台授权与菜单变化 |
 
 复跑命令为 `pnpm --dir apps/web exec playwright test 'ui-001(-visual|-layout-audit)?\.spec\.mts$' --workers=1 --global-timeout=260000 --update-snapshots=none`。只复验日期路径可追加 `-g 设置交付日期`。本机逐图对照位于 `.cache/review-3d2b/index.html`。本批不替代 Claude Code 的独立审查，未调整黄金样本，保留视觉差异待审。
+
+## 2026-12-28 三台动作复验
+
+既有 Claude Code 会话在 d8e69d6c 独立树只读复核，动作 9/9、既有安全回归 6/6。四角色和三台共 12 组，覆盖项目工具、创作下载重开、断网恢复、双标签冲突和权限变化。CY 校验 720p MP4、字幕与 ZIP，JM 下载合成片。报告与截图在 qa-web-regression-1228/.cache/qa-ux-actions/report.md 及 evidence/。第 7 节列出的未测项保留。
+
+UI-001 正式 18/20。macOS 50 个场景中 30 一致、20 有变化，保留两平台 102 份基线。首次打开离线草稿时立即输入标题可能丢失，另行复现。降级自动刷新到只读，无内联提示。
