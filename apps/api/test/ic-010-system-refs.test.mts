@@ -56,6 +56,15 @@ test('IC-010 管理员配置，成员仅看技能选项，附件只在主动选�
     assert.equal(system.includes('【剧情与剧本 Skill'), !selected)
     if (selected) assert.match(system, /本轮所选系统技能/u)
   }
+  const response = await runAssistant(harness, sc, id, {
+    ...runBody(grant.id, 'canvas-summary', '根据角色设定表生成图片和生成视频'),
+    systemSkill: selection,
+  })
+  assert.equal(response.status, 200, response.text)
+  const { input } = harness.simulator.requests.at(-1)!.body as { input: { messages: { content: string }[] } }
+  const prompt = input.messages[0]!.content
+  assert.match(prompt, /本轮所选系统技能/u)
+  assert.doesNotMatch(prompt, /【总创作流程 Skill|【剧情与剧本 Skill|【角色设定】|【图片创作】|【视频创作】/u)
   assert.equal((await harness.api(await next(), path)).text.includes('outline'), false)
 })
 

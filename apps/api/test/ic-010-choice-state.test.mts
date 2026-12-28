@@ -376,3 +376,25 @@ for (const toolMode of ['structured-json', 'prompt-json']) {
     assert.doesNotMatch(JSON.stringify(input), /伪造正文/u)
   })
 }
+
+test('IC-010 分流读取本会话阶段、简报和刚确认的方案，不沿用其他会话记忆', async () => {
+  const { run } = await setup()
+  reply('set_agent_state', { phase: 'video', brief: '人物四视图甲', approvedPlan: '样本乙配音' })
+  const proposed = await run('plan', '记录', { turnScope: { mode: 'edit' } })
+  assert.equal(proposed.status, 200)
+  const approveState = (proposed.body as { pendingApproval: { id: string } }).pendingApproval.id
+  const inspect = async (key: string, extra: Record<string, unknown>) => {
+    const start = harness.simulator.requests.length
+    await run(key, '继续', extra)
+    const sent = harness.simulator.requests.slice(start).find((row) => row.body)
+    return (sent!.body as { input: { messages: { content: string }[] } }).input.messages[0]!.content
+  }
+  const active = await inspect('approve', {
+    previousTurnKey: 'plan',
+    approveState,
+    turnScope: { mode: 'read' },
+  })
+  assert.match(active, /【角色设定】[\s\S]*【视频创作】[\s\S]*【声音创作】/u)
+  assert.doesNotMatch(active, /【剧情与剧本 Skill|人物四视图甲|样本乙配音/u)
+  assert.doesNotMatch(await inspect('fresh', {}), /【图片创作】|【声音创作】|【视频创作】/u)
+})

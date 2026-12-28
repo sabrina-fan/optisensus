@@ -1,3 +1,5 @@
+import type { DialogExtras } from './canvas-assistant/dialog-tools.js'
+
 // 领域指引只描述创作决策，不向模型声明工具或授予执行权限。
 const image =
   '【图片创作】先区分新图和局部修改。交代主体位置、构图、光线和比例。逐一说明参考图约束的是身份、产品外观还是环境，修改时列出必须保留的细节。'
@@ -38,30 +40,65 @@ const montage =
 const speech = /配音|朗读|语音|音色|旁白|声音样本|角色声音|最终对白|(生成|独立|对白)音频/u
 const grouping = /画布太乱|收纳|分组|归类|排列|布局|整理/u
 
-function visualGuidance(text: string) {
+type VisibleNode = { type: string; title: string; text?: string | undefined; prompt?: string | undefined }
+type Intent = { message: string; text: string; phase: string; types: Set<string> }
+
+function needsImage({ text, phase, types }: Intent) {
+  if (phase === 'references' || phase === 'storyboard') return true
+  return types.has('image') || types.has('panorama') || picture.test(text) || reference.test(text)
+}
+
+function visualGuidance(intent: Intent) {
+  const { text, phase } = intent
   const sections: string[] = []
-  if (picture.test(text) || reference.test(text)) {
+  if (needsImage(intent)) {
     sections.push(image)
-    if (identity.test(text)) sections.push(character)
+    const cast = phase === 'references' && /人物|角色|主角|配角|演员/u.test(text)
+    if (cast || identity.test(text)) sections.push(character)
   }
-  if (panels.test(text)) sections.push(storyboard)
+  if (phase === 'storyboard' || panels.test(text)) sections.push(storyboard)
   return sections
 }
 
-function videoGuidance(text: string) {
-  if (!motion.test(text)) return []
+function videoGuidance({ text, message, types }: Intent) {
+  const selected = types.has('video')
   const variations = []
-  if (continuation.test(text)) variations.push(extension)
-  if (revision.test(text)) variations.push(editing)
+  if (continuation.test(text) || (selected && /往后|前面|继续|接着|下一段|延长/u.test(message)))
+    variations.push(extension)
+  if (revision.test(text) || (selected && /改|调整|换|编辑|重做|重绘/u.test(message)))
+    variations.push(editing)
   if (montage.test(text)) variations.push(sequence)
   return variations.length ? [video, ...variations] : [video, single]
 }
 
-export function domainGuidance(message: string, script: string) {
-  const sections = []
-  if (!directMedia.test(message) || project.test(message) || writing.test(message)) sections.push(script)
-  sections.push(...visualGuidance(message), ...videoGuidance(message))
-  if (speech.test(message)) sections.push(audio)
-  if (grouping.test(message)) sections.push(organize)
+function needsScript({ message, phase, text }: Intent) {
+  if (['concept', 'script', 'breakdown'].includes(phase)) return true
+  if (phase === 'intake' && (!directMedia.test(message) || project.test(message))) return true
+  return writing.test(text) || /剧[情本]|脚本|宣传片|广告|故事/u.test(text)
+}
+
+function mediaGuidance(intent: Intent) {
+  const { phase, types, text } = intent
+  const sections = visualGuidance(intent)
+  if (phase === 'video' || types.has('video') || motion.test(text)) sections.push(...videoGuidance(intent))
+  if (phase === 'audio' || types.has('audio') || speech.test(text)) sections.push(audio)
+  return sections
+}
+
+export function domainGuidance(
+  message: string,
+  script: string,
+  selected: VisibleNode[],
+  state: DialogExtras['agentState'],
+) {
+  // 只对已授权、裁剪过的选中节点做分类。原始资料始终留在用户消息中。
+  const notes = selected.flatMap((node) => [node.title, node.text, node.prompt])
+  const text = [message, state?.brief, state?.approvedPlan, ...notes].filter(Boolean).join('\n')
+  const phase = state?.phase ?? 'intake'
+  const types = new Set(selected.map((node) => node.type))
+  const intent = { message, text, phase, types }
+  const sections = needsScript(intent) ? [script] : []
+  sections.push(...mediaGuidance(intent))
+  if (['references', 'review', 'complete'].includes(phase) || grouping.test(text)) sections.push(organize)
   return sections
 }
