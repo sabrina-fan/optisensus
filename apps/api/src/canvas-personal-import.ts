@@ -106,6 +106,36 @@ function bindingPayload(canvasId: string, document: CanvasDocument, spec: Import
   }
 }
 
+function importScope(input: SaveCanvasDocumentWithPersonalAssetsInput) {
+  return {
+    canvasId: input.canvasId,
+    workspaceId: input.scope.workspaceId,
+    ownerNamespace: input.scope.ownerNamespace,
+    workbench: 'ic',
+    userId: input.scope.userId,
+    expectedVersion: input.expectedVersion,
+  }
+}
+
+async function verifyReplay(
+  transaction: Pick<BusinessTransaction, '$queryRaw'>,
+  input: SaveCanvasDocumentWithPersonalAssetsInput,
+  imports: readonly CanvasPersonalImport[],
+): Promise<void> {
+  const payload = {
+    ...importScope(input),
+    imports: imports.map(({ nodeId, entryId, requestId }) => ({
+      nodeId,
+      entryId,
+      importRequestId: requestId,
+    })),
+  }
+  const [row] = await transaction.$queryRaw<{ column1: boolean }[]>`
+    VALUES (business.matches_ic_canvas_imports(${JSON.stringify(payload)}::jsonb))
+  `
+  if (row?.column1 !== true) versionConflict()
+}
+
 async function bindImportsInTransaction(
   transaction: Pick<BusinessTransaction, '$queryRaw'>,
   input: SaveCanvasDocumentWithPersonalAssetsInput,
@@ -114,12 +144,7 @@ async function bindImportsInTransaction(
   now: Date,
 ): Promise<CanvasPersonalSnapshot> {
   const payload = {
-    canvasId: input.canvasId,
-    workspaceId: input.scope.workspaceId,
-    ownerNamespace: input.scope.ownerNamespace,
-    workbench: 'ic',
-    userId: input.scope.userId,
-    expectedVersion: input.expectedVersion,
+    ...importScope(input),
     now: now.toISOString(),
     imports: specs.map((spec) => bindingPayload(input.canvasId, document, spec)),
   }
@@ -161,7 +186,10 @@ async function saveLocked(
       async run(locked, saveState) {
         const current = locked.current
         const now = clock()
-        if (validateSave(current, document, imports, input.expectedVersion) === 'replay') return current
+        if (validateSave(current, document, imports, input.expectedVersion) === 'replay') {
+          await locked.runInTransaction((transaction) => verifyReplay(transaction, input, imports))
+          return current
+        }
         if (imports.length > 0 && !prepared) versionConflict()
         const persisted = await locked.persist(prepared?.document ?? document)
         const receiptScope = { ...scope, canvasId: input.canvasId }
