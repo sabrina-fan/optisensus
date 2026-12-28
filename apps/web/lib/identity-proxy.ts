@@ -8,7 +8,7 @@ import {
   requestSignalWithTimeout,
   streamingInit,
 } from './proxy-body.ts'
-import { resolveWebUploadLimits } from './upload-limits.ts'
+import { resolveWebUploadLimits, returnsNarrationTask } from './upload-limits.ts'
 
 export type ProxyKind = 'auth' | 'workbench'
 
@@ -226,7 +226,7 @@ function isNarrationDraftPath(pathname: string): boolean {
   )
 }
 
-function responseBodyLimit(kind: ProxyKind, pathname: string): number {
+function responseBodyLimit(kind: ProxyKind, pathname: string, method: string, success: boolean): number {
   const limits = resolveWebUploadLimits()
   if (kind === 'auth') return limits.authResponseBytes
   if (
@@ -238,6 +238,7 @@ function responseBodyLimit(kind: ProxyKind, pathname: string): number {
   if (isBookStudioPath(pathname)) return limits.bookStudioResponseBytes
   if (isNarrationPromptsPath(pathname)) return limits.narrationPromptsResponseBytes
   if (isNarrationDraftPath(pathname)) return limits.draftResponseBytes
+  if (success && returnsNarrationTask(pathname, method)) return limits.narrationTaskResponseBytes
   return limits.workbenchResponseBytes
 }
 
@@ -245,12 +246,13 @@ async function proxyUpstreamResponse(
   kind: ProxyKind,
   upstream: Response,
   pathname: string,
+  method: string,
 ): Promise<Response> {
   if (upstream.status >= 500) {
     await cancelBody(upstream)
     return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
   }
-  const responseLimit = responseBodyLimit(kind, pathname)
+  const responseLimit = responseBodyLimit(kind, pathname, method, upstream.ok)
   const text = await safeUpstreamBody(upstream, responseLimit)
   if (text === undefined) {
     return jsonError(502, proxyCode(kind, 'UPSTREAM_RESPONSE_INVALID'), '业务响应异常，请稍后重试')
@@ -419,5 +421,5 @@ export async function proxyToBusinessApi(request: Request, kind: ProxyKind): Pro
   if (!upstream) {
     return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
   }
-  return proxyUpstreamResponse(kind, upstream, url.pathname)
+  return proxyUpstreamResponse(kind, upstream, url.pathname, method)
 }

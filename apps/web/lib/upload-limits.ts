@@ -10,6 +10,8 @@ export const WEB_UPLOAD_DEFAULTS = {
   // 快照最多 1 MiB，另计草稿信封。
   draftRequestBytes: MIB + 16 * KIB,
   draftResponseBytes: MIB + 16 * KIB,
+  // 任务包含分段、长稿、时间证据，预算接口还会逐段返回账务明细。
+  narrationTaskResponseBytes: 8 * MIB,
   narrationPromptsResponseBytes: 2 * MIB,
   bookStudioRequestBytes: 150_000_000,
   bookStudioResponseBytes: 2 * MIB,
@@ -34,6 +36,7 @@ export type WebUploadLimits = {
   readonly workbenchResponseBytes: number
   readonly draftRequestBytes: number
   readonly draftResponseBytes: number
+  readonly narrationTaskResponseBytes: number
   readonly narrationPromptsResponseBytes: number
   readonly bookStudioRequestBytes: number
   readonly bookStudioResponseBytes: number
@@ -58,6 +61,7 @@ const ENV_NAMES = {
   workbenchResponseBytes: 'OPTISENSUS_WEB_WORKBENCH_RESPONSE_BYTES',
   draftRequestBytes: 'OPTISENSUS_WEB_WORKBENCH_REQUEST_BYTES',
   draftResponseBytes: 'OPTISENSUS_WEB_WORKBENCH_RESPONSE_BYTES',
+  narrationTaskResponseBytes: 'OPTISENSUS_WEB_WORKBENCH_RESPONSE_BYTES',
   narrationPromptsResponseBytes: 'OPTISENSUS_WEB_NARRATION_PROMPTS_RESPONSE_BYTES',
   bookStudioRequestBytes: 'OPTISENSUS_WEB_BOOK_STUDIO_REQUEST_BYTES',
   bookStudioResponseBytes: 'OPTISENSUS_WEB_BOOK_STUDIO_RESPONSE_BYTES',
@@ -94,4 +98,23 @@ export function resolveWebUploadLimits(
     result[key] = integer(env[envName], envName, WEB_UPLOAD_DEFAULTS[key])
   }
   return result as WebUploadLimits
+}
+
+export function returnsNarrationTask(pathname: string, method: string): boolean {
+  const route =
+    /^\/api\/workbench\/workspaces\/[\w-]+\/workbenches\/jm\/projects\/[\w-]+\/jm\/tasks(?:\/([\w-]+)(?:\/(.+))?)?$/u.exec(
+      pathname,
+    )
+  if (!route || route[1] === 'trash') return false
+  if (!route[1]) return method === 'POST'
+  const action = route[2] ?? ''
+  if (method === 'GET') return ['', 'budget'].includes(action)
+  if (method === 'PUT') return ['', 'budget', 'segments'].includes(action)
+  return (
+    method === 'POST' &&
+    (/^(?:restore|restart|apply-library|save-as-template|copy-appearance|plan|calibrate|generate)$/u.test(
+      action,
+    ) ||
+      /^budget\/(?:reserve|requests\/[\w-]+\/(?:release|mark-review|settle|reverse))$/u.test(action))
+  )
 }

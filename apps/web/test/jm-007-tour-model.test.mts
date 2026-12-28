@@ -212,3 +212,41 @@ test('长带看历史只对即梦指定路径使用提示词上限，普通接�
     },
   )
 })
+
+test('JM 长任务详情、保存和预算保留完整分段，其他接口和过大响应仍拦截', async () => {
+  const root = '/api/workbench/workspaces/ws/workbenches/jm/projects/p/jm/tasks'
+  const detail = root + '/task-1'
+  const segments = Array.from({ length: 60 }, (_, index) => ({ index, text: '口播'.repeat(1700) }))
+  let body = JSON.stringify({ task: { segments } })
+  let status = 200
+  const get = (path: string) => proxyToBusinessApi(jsonRequest(path), 'workbench')
+  const put = (path: string) =>
+    proxyToBusinessApi(jsonRequest(path, { method: 'PUT', body: '{}' }), 'workbench')
+  await withUpstream(
+    () => ({ status, body }),
+    async () => {
+      for (const path of [detail, detail + '/budget']) {
+        const response = await get(path)
+        assert.equal(response.status, 200, path)
+        assert.equal(await response.text(), body)
+      }
+      for (const path of [detail, detail + '/segments', detail + '/budget']) {
+        assert.equal(await (await put(path)).text(), body, path)
+      }
+      for (const path of [
+        root,
+        root + '/trash',
+        detail + '/references',
+        detail + '/budget/x',
+        detail.replace('/jm/', '/cy/'),
+      ]) {
+        assert.equal((await get(path)).status, 502, path)
+      }
+      status = 403
+      assert.equal((await get(detail)).status, 502)
+      status = 200
+      body = JSON.stringify({ task: { script: 'x'.repeat(8 * 1024 * 1024) } })
+      assert.equal((await get(detail)).status, 502)
+    },
+  )
+})
