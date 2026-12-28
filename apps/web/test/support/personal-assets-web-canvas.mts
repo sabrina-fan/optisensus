@@ -5,7 +5,6 @@ import type { WebServices } from './identity-web-services.mts'
 import { loginBrowserAccount } from './permissions-web-browser.mts'
 import { permissionApiRequest } from './permissions-web-api.mts'
 import type { WebPermissionData } from './permissions-web-setup.mts'
-import { openIcWorkbench } from './personal-assets-web-flow.mts'
 import { personalScreenshot } from './personal-assets-web-fixtures.mts'
 
 type CanvasEnv = { services: WebServices; data: WebPermissionData }
@@ -228,15 +227,18 @@ async function verifyPrimaryStyle(page: Page, theme: 'light' | 'dark'): Promise<
 
 export async function runCanvasLibraryScenario(page: Page, env: CanvasEnv): Promise<void> {
   await prepareBrowser(page, env)
-  await openIcWorkbench(page, env.services.webBase, env.data.workspaces.ic)
-  await expect(page.getByTestId('personal-asset-item')).toHaveCount(4, { timeout: 15000 })
-  await page.getByRole('button', { name: '个人素材', exact: true }).click()
-  await expect(page.getByTestId('personal-assets-panel')).toBeInViewport()
+  await page.goto(
+    `${env.services.webBase}/workbench/ic?workspaceId=${encodeURIComponent(env.data.workspaces.ic)}`,
+    { waitUntil: 'networkidle' },
+  )
+  await expect(page.getByTestId('personal-assets-panel')).toHaveCount(0)
   await expect(page.getByTestId('personal-asset-insert')).toHaveCount(0)
   await personalScreenshot(page, 'personal-assets-main-no-insert.png')
 
   const canvas = await createCanvas(env, '插入按钮双主题')
   await openCanvasPage(page, env, canvas.id)
+  await openAssetsPanel(page)
+  await expect(page.getByTestId('personal-asset-insert')).toHaveCount(4)
   await verifyPrimaryStyle(page, 'light')
   await verifyPrimaryStyle(page, 'dark')
 }

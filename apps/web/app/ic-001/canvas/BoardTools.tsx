@@ -1,6 +1,7 @@
 import { DeliveryPanel } from '../../workbench/DeliveryPanel.tsx'
 import { PromptPanel } from '../../workbench/prompts/PromptPanel.tsx'
 import { PersonalAssetsPanel } from '../../workbench/personal-assets/PersonalAssetsPanel.tsx'
+import { DraftPanel } from '../../workbench/draft/DraftPanel.tsx'
 import type { PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
 import { useToolPopup } from './use-tool-popup.ts'
 import { useRef, useState, type RefObject } from 'react'
@@ -29,7 +30,7 @@ export function CreativeLinks({
   )
 }
 function CreativeActions({ state, b }: { state: CanvasWorkspaceController; b: Board }) {
-  const [source, set] = useState<'assets' | 'prompts' | 'delivery' | null>(null)
+  const [source, set] = useState<'assets' | 'prompts' | 'delivery' | 'drafts' | null>(null)
   const workspace = state.activeWorkspace
   if (!workspace) return null
   const query = '?workspaceId=' + encodeURIComponent(workspace.id)
@@ -56,7 +57,7 @@ function CreativeActions({ state, b }: { state: CanvasWorkspaceController; b: Bo
   )
 }
 
-type CreativeSource = 'assets' | 'prompts' | 'delivery' | null
+type CreativeSource = 'assets' | 'prompts' | 'delivery' | 'drafts' | null
 
 function CreativeSourceButtons({
   source,
@@ -69,6 +70,7 @@ function CreativeSourceButtons({
     ['assets', '我的素材'],
     ['prompts', '提示词库'],
     ['delivery', '交付归档'],
+    ['drafts', '离线草稿'],
   ]
   return (
     <>
@@ -97,6 +99,7 @@ function CreativeSourceContent({
   if (!state.activeWorkspace?.detail) return null
   if (source === 'delivery') return <DeliveryPanel detail={state.activeWorkspace.detail} />
   if (source === 'prompts') return <PromptPanel detail={state.activeWorkspace.detail} />
+  if (source === 'drafts') return <DraftPanel detail={state.activeWorkspace.detail} />
   if (source !== 'assets') return null
   return (
     <PersonalAssetsPanel

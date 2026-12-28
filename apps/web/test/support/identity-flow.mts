@@ -125,7 +125,8 @@ export async function changePasswordAndRelogin(ctx: WebFlowContext): Promise<voi
   await page.getByTestId('login-submit').click()
   await expect(page).toHaveURL(/\/workbench$/u)
   await expect(page.getByTestId('workbench-user')).toContainText(email)
-  await expect(page.getByTestId('workbench-entry')).toContainText('identity-test-entry')
+  await expect(page.getByTestId('workbench-link')).toHaveCount(3)
+  await expect(page.getByTestId('probe-button')).toHaveCount(0)
   await screenshot(page, '05-workbench.png')
 }
 

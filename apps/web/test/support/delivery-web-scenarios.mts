@@ -16,6 +16,7 @@ import {
 } from './delivery-web-flow.mts'
 import { permissionApiRequest, type SessionAccount } from './permissions-web-api.mts'
 import type { WebPermissionData } from './permissions-web-setup.mts'
+import { openCyDeliveryPanel, openIcCanvasTool, openJmDeliveryPanel } from './panel-navigation.mts'
 
 export type DeliverySpecContext = {
   services: WebServices
@@ -83,8 +84,14 @@ export async function verifyWorkbenchArchive(
   page: Page,
   entry: WorkbenchCase,
 ): Promise<string> {
-  const url = `${services.webBase}/workbench/${entry.workbench}?workspaceId=${encodeURIComponent(data.workspaces.multi)}`
-  await page.goto(url, { waitUntil: 'networkidle' })
+  const workspaceId = data.workspaces.multi
+  if (entry.workbench === 'ic') {
+    await openIcCanvasTool(page, services.webBase, workspaceId, '交付归档')
+  } else if (entry.workbench === 'cy') {
+    await openCyDeliveryPanel(page, services.webBase, workspaceId, entry.projectId)
+  } else {
+    await openJmDeliveryPanel(page, services.webBase, workspaceId, entry.projectId)
+  }
   const panel = page.getByTestId('delivery-panel')
   await expect(panel).toBeVisible()
   await expect(panel).toHaveAttribute('data-workbench', entry.workbench)
@@ -138,9 +145,7 @@ export async function verifyPartialFailureAndRetry(
   const ws = data.workspaces.ic
   const project = data.projects.ic
   const owner = data.accounts.ic
-  await page.goto(`${services.webBase}/workbench/ic?workspaceId=${encodeURIComponent(ws)}`, {
-    waitUntil: 'networkidle',
-  })
+  await openIcCanvasTool(page, services.webBase, ws, '交付归档')
   const files: SyntheticDeliveryFile[] = [
     { name: 'retry-canvas.png', mimeType: 'image/png', buffer: pngBytes },
     {

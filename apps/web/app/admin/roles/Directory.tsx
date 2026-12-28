@@ -67,7 +67,7 @@ export async function Directory() {
             href={'/admin/roles?space=' + encodeURIComponent(id(space.id))}
           >
             <strong>{String(space.name)}</strong>
-            <span>{space.scopedRoles === true ? '管理授权' : '迁移预览'} →</span>
+            <span>管理授权 →</span>
           </a>
         ))}
       </section>

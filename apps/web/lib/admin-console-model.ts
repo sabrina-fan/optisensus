@@ -1,5 +1,5 @@
 import { asRecord } from './identity-client.ts'
-import type { WorkbenchKind, WorkspaceRole } from './workbench-model.ts'
+import type { WorkbenchKind, WorkbenchRole } from './workbench-model.ts'
 
 type AdminWorkspaceView = { id: string; name: string }
 
@@ -7,13 +7,13 @@ export type AdminUserRow = {
   userId: string
   name: string
   email: string
-  role: WorkspaceRole
+  role: WorkbenchRole
   mustChangePassword: boolean
 }
 
 export type AdminUsersPayload = {
   workspace: AdminWorkspaceView
-  role: WorkspaceRole
+  role: WorkbenchRole
   users: AdminUserRow[]
 }
 
@@ -21,7 +21,7 @@ export type AdminWorkbenchOption = { workbench: string; label: string }
 
 export type AdminSettingsPayload = {
   workspace: AdminWorkspaceView
-  role: WorkspaceRole
+  role: WorkbenchRole
   workbenches: AdminWorkbenchOption[]
 }
 
@@ -51,16 +51,16 @@ export type AdminLogRow = {
 export type AdminConsoleTarget = {
   workspaceId: string
   workspaceName: string
-  role: WorkspaceRole
+  role: WorkbenchRole
   workbench?: WorkbenchKind
   workbenchLabel?: string
 }
 
-const ROLES: readonly WorkspaceRole[] = ['owner', 'admin', 'member', 'viewer']
+const ROLES: readonly WorkbenchRole[] = ['admin', 'member', 'viewer']
 
-function roleOf(value: unknown): WorkspaceRole | undefined {
+function roleOf(value: unknown): WorkbenchRole | undefined {
   return typeof value === 'string' && (ROLES as readonly string[]).includes(value)
-    ? (value as WorkspaceRole)
+    ? (value as WorkbenchRole)
     : undefined
 }
 

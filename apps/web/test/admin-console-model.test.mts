@@ -63,7 +63,7 @@ function usersPayload(overrides: Record<string, unknown> = {}) {
   return {
     status: 'ok',
     workspace: { id: 'ws_1', name: '空间' },
-    role: 'owner',
+    role: 'admin',
     users: [
       {
         userId: 'u1',
@@ -229,21 +229,36 @@ test('日志响应只保留白名单字段并拒绝非法耗时', () => {
   )
 })
 
-test('管理后台导航仅对所有者与管理员追加入口', () => {
+function scopedWorkspace(
+  id: string,
+  name: string,
+  workbench: 'ic' | 'jm',
+  label: string,
+  role: 'admin' | 'member',
+): WorkspaceEntry {
+  return {
+    id,
+    name,
+    workbenches: [
+      {
+        workbench,
+        label,
+        role,
+        entitlementId: 'ent-' + workbench,
+        canConfigure: role === 'admin',
+        canManageMembers: role === 'admin',
+        canWrite: true,
+        projects: [],
+      },
+    ],
+  }
+}
+
+test('管理后台导航仅对逐台工作台管理员追加入口', () => {
   const workspaces: WorkspaceEntry[] = [
-    {
-      id: 'ws-owner',
-      name: '所有者空间',
-      role: 'owner',
-      workbenches: [{ workbench: 'ic', label: 'IC', canWrite: true, projects: [] }],
-    },
-    {
-      id: 'ws-member',
-      name: '成员空间',
-      role: 'member',
-      workbenches: [{ workbench: 'ic', label: 'IC', canWrite: true, projects: [] }],
-    },
-    { id: 'ws-admin', name: '管理员空间', role: 'admin', workbenches: [] },
+    scopedWorkspace('ws-owner', '管理员空间', 'ic', 'IC', 'admin'),
+    scopedWorkspace('ws-member', '成员空间', 'ic', 'IC', 'member'),
+    scopedWorkspace('ws-admin', '另外管理员空间', 'jm', 'JM', 'admin'),
   ]
   const base = buildShellNavigation(workspaces)
   const admin = buildAdminShellNavigation(workspaces)
@@ -256,6 +271,6 @@ test('管理后台导航仅对所有者与管理员追加入口', () => {
   assert.equal(last.label, '管理后台')
   assert.equal(last.href, '/workbench/admin?workspaceId=ws-owner')
   assert.deepEqual(admin[1], base[1])
-  assert.equal(admin[2]!.workbenches.length, 1)
+  assert.equal(admin[2]!.workbenches.length, 2)
   assert.equal(adminNavigationHref('ws space'), '/workbench/admin?workspaceId=ws%20space')
 })

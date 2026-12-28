@@ -29,7 +29,7 @@ test.afterAll(async () => {
   await services?.close()
 })
 
-test('所有者从总览进入管理后台查看各区块并更新设置留下审计', async ({ page }) => {
+test('工作台管理员从总览进入管理后台查看各区块并更新设置留下审计', async ({ page }) => {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   const traffic = recordTraffic(page)

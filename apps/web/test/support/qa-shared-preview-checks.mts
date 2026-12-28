@@ -7,6 +7,7 @@ import { expect, type Browser, type Page } from '@playwright/test'
 import { blockExternal } from './identity-web-support.mts'
 import type { WindowsCheck } from './qa-windows-browser.mts'
 import type { PreviewWebServices } from './preview-web-services.mts'
+import { grantEntitlement, revokeEntitlement } from './permissions-web-api.mts'
 
 type JsonResponse = { status: number; text: string; body: Record<string, unknown> }
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -55,24 +56,18 @@ export async function closeOtherWorkbenchesSequentially(services: PreviewWebServ
   assert.equal(initialHolds.length, 2)
   const namespaces: string[] = []
   for (const workbench of ['cy', 'jm'] as const) {
-    const granted = await apiCall(services, `/v1/workspaces/${services.workspaceId}/entitlements`, {
-      method: 'POST',
-      cookie: services.accountCookie,
-      body: { workbench },
-    })
-    assert.equal(granted.status, 201, granted.text)
-    const entitlement = granted.body.entitlement as { ownerNamespace: string }
-    assert.match(entitlement.ownerNamespace, /^ns_[a-f0-9]{32}$/u)
-    namespaces.push(entitlement.ownerNamespace)
+    const namespace = await grantEntitlement(
+      services.apiBase,
+      services.accountCookie,
+      services.workspaceId,
+      workbench,
+    )
+    assert.match(namespace, /^ns_[a-f0-9]{32}$/u)
+    namespaces.push(namespace)
   }
   assert.deepEqual(await workbenchNames(services), ['cy', 'ic', 'jm'])
   for (const [index, workbench] of ['cy', 'jm'].entries()) {
-    const closed = await apiCall(
-      services,
-      `/v1/workspaces/${services.workspaceId}/entitlements/${workbench}`,
-      { method: 'DELETE', cookie: services.accountCookie },
-    )
-    assert.equal(closed.status, 200, closed.text)
+    await revokeEntitlement(services.apiBase, services.accountCookie, services.workspaceId, workbench)
     assert.deepEqual(await workbenchNames(services), index === 0 ? ['ic', 'jm'] : ['ic'])
     const denied = await apiCall(
       services,

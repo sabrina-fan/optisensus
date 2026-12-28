@@ -9,40 +9,19 @@ import {
   fillRunItem,
   submitRunAndWait,
 } from './support/ic-006-image-workflow-web-flow.mts'
-import { permissionApiRequest } from './support/permissions-web-api.mts'
+import { assignMemberByEmail } from './support/permissions-web-api.mts'
 
-async function prepareMappingRoles(s: Awaited<ReturnType<typeof startImageWorkflowWebServices>>) {
-  const path = '/v1/workspaces/' + s.workspaceId + '/roles'
-  const preview = await permissionApiRequest(s.apiBase, path + '/preview', { admin: true })
-  expect(preview.status).toBe(200)
-  const migrated = await permissionApiRequest(s.apiBase, path + '/activate', {
-    admin: true,
-    method: 'POST',
-    body: { revision: preview.body.revision },
-  })
-  expect(migrated.status).toBe(200)
-  const users = preview.body.rows as { before: string; userId: string; entitlementId: string }[]
-  for (const [before, role] of [
-    ['viewer', 'admin'],
-    ['owner', 'member'],
-  ] as const) {
-    const user = users.find((item) => item.before === before)
-    expect(user).toBeDefined()
-    const assigned = await permissionApiRequest(s.apiBase, path + '/assign', {
-      admin: true,
-      method: 'POST',
-      body: { workbench: 'ic', role, userId: user?.userId, entitlementId: user?.entitlementId },
-    })
-    expect(assigned.status).toBe(200)
-  }
+async function prepareScopedRoles(s: Awaited<ReturnType<typeof startImageWorkflowWebServices>>) {
+  await assignMemberByEmail(s.apiBase, s.workspaceId, s.viewerEmail, 'admin')
+  await assignMemberByEmail(s.apiBase, s.workspaceId, s.email, 'member')
 }
 
-test('独立授权的普通用户使用管理员发布的映射，只改本次参数并执行', async ({ page }) => {
+test('独立授权的普通用户使用管理员维护的模板，只改本次参数并执行', async ({ page }) => {
   const s = await startImageWorkflowWebServices()
   try {
     const blocked: string[] = []
     await blockExternal(page, s.webBase, blocked)
-    await prepareMappingRoles(s)
+    await prepareScopedRoles(s)
     await login(page, s, s.viewerEmail)
     await openFromWorkbenchDetail(page, s)
     const mapped = await bindConfigNodeInUi(page, {

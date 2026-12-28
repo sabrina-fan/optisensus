@@ -22,7 +22,7 @@ export function CyProjectNav({
   current: CyTool
 }) {
   return (
-    <nav className={styles.tools} aria-label="项目工具">
+    <nav className={styles.tools} aria-label="项目导航">
       {tools.map(([tool, title]) => (
         <a
           key={tool}

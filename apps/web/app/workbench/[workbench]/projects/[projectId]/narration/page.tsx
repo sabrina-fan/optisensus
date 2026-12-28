@@ -11,6 +11,8 @@ import { permissionLabel, roleLabel, type WorkbenchDetail } from '../../../../..
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import studio from './studio.module.css'
 import { NarrationWorkspace } from './NarrationWorkspace.tsx'
+import { DeliveryPanel } from '../../../../DeliveryPanel.tsx'
+import { DraftPanel } from '../../../../draft/DraftPanel.tsx'
 
 export const metadata: Metadata = {
   title: '即梦口播任务 · Optisensus',
@@ -153,6 +155,55 @@ function NarrationPageMeta({
   )
 }
 
+function NarrationPageHeader({
+  detail,
+  project,
+  query,
+}: {
+  detail: WorkbenchDetail
+  project: { id: string; name: string; canWrite: boolean }
+  query: string
+}) {
+  return (
+    <header className={studio.header}>
+      <div>
+        <NarrationPageMeta detail={detail} project={project} />
+      </div>
+      <div className={studio.links}>
+        <a
+          className="os-button os-button--ghost"
+          href={`/workbench/jm/projects/${project.id}/workflows?workspaceId=${query}`}
+          data-testid="narration-workflow-link"
+        >
+          创作工作流
+        </a>
+        <a
+          className="os-button os-button--ghost back-link"
+          href={`/workbench/jm?workspaceId=${query}`}
+          data-testid="back-to-workbench"
+        >
+          返回工作台
+        </a>
+      </div>
+    </header>
+  )
+}
+
+function NarrationPanels({ detail }: { detail: WorkbenchDetail }) {
+  return (
+    <>
+      <details className="os-card workbench-card" data-testid="narration-delivery-section">
+        <summary>作品交付归档</summary>
+        <DeliveryPanel detail={detail} />
+      </details>
+      <details className="os-card workbench-card" data-testid="narration-drafts-section">
+        <summary>离线草稿与恢复</summary>
+        <DraftPanel detail={detail} />
+      </details>
+    </>
+  )
+}
+
 function NarrationPageView({
   detail,
   project,
@@ -181,29 +232,10 @@ function NarrationPageView({
             projectId={project.id}
             canWrite={project.canWrite}
           >
-            <header className={studio.header}>
-              <div>
-                <NarrationPageMeta detail={detail} project={project} />
-              </div>
-              <div className={studio.links}>
-                <a
-                  className="os-button os-button--ghost"
-                  href={`/workbench/jm/projects/${project.id}/workflows?workspaceId=${query}`}
-                  data-testid="narration-workflow-link"
-                >
-                  创作工作流
-                </a>
-                <a
-                  className="os-button os-button--ghost back-link"
-                  href={`/workbench/jm?workspaceId=${query}`}
-                  data-testid="back-to-workbench"
-                >
-                  返回工作台
-                </a>
-              </div>
-            </header>
+            <NarrationPageHeader detail={detail} project={project} query={query} />
           </NarrationWorkspace>
         </JmMoney>
+        <NarrationPanels detail={detail} />
       </section>
     </WorkbenchShell>
   )

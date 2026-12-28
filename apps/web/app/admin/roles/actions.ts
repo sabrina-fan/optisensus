@@ -47,7 +47,6 @@ async function assign(path: string, data: FormData, workbench: string, entitleme
 async function change(data: FormData, space: string) {
   const path = rolePath(space)
   const action = text(data, 'action')
-  if (action === 'activate') return request(path + '/activate', { revision: text(data, 'revision') })
   const workbench = bench(data.get('workbench'))
   const entitlementId = text(data, 'entitlementId')
   if (action === 'opening')

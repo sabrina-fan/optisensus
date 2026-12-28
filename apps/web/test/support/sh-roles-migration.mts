@@ -15,11 +15,11 @@ async function roles(s: ModelWebServices, path: string, body?: unknown) {
 export async function migrate(s: ModelWebServices) {
   await grantEntitlement(s.apiBase, s.ownerCookie, s.workspaceId, 'jm')
   const jm = await createProject(s.apiBase, s.ownerCookie, s.workspaceId, 'jm', '只读样例')
-  const plan = await roles(s, '/preview')
-  await roles(s, '/activate', { revision: plan.revision })
-  const rows = plan.rows as { workbench: string; entitlementId: string; userId: string }[]
+  const state = await roles(s, '')
+  const openings = state.workbenches as { workbench: string; entitlementId: string }[]
   async function set(workbench: string, role: string | null) {
-    const entitlementId = rows.find((row) => row.workbench === workbench)?.entitlementId
+    const entitlementId = openings.find((row) => row.workbench === workbench)?.entitlementId
+    expect(entitlementId).toBeTruthy()
     await roles(s, '/assign', { workbench, entitlementId, userId: s.memberUserId, role })
   }
   await set('ic', 'admin')

@@ -153,7 +153,13 @@ async function verifyHistoryRestore(page: Page, clipId: string, baselineTaskCoun
 }
 
 export async function verifyGalleryAcceptance(page: Page, context: GalleryWebContext): Promise<void> {
-  await loginAndOpenGallery(page, context.services, permissionEmails.cy, context.fixtures.cy.workspaceId)
+  await loginAndOpenGallery(
+    page,
+    context.services,
+    permissionEmails.cy,
+    context.fixtures.cy.workspaceId,
+    context.fixtures.cy.projectId,
+  )
   await verifyEntryCards(page)
   await galleryScreenshot(page, 'gallery-overview.png')
   await verifyCatalogFilters(page)

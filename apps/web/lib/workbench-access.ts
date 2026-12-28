@@ -5,7 +5,7 @@ import type {
   WorkbenchEntry,
   WorkbenchKind,
   WorkspaceEntry,
-  WorkspaceRole,
+  WorkbenchRole,
 } from './workbench-model.ts'
 
 export type WorkbenchListResult =
@@ -35,8 +35,8 @@ function isWorkbenchKind(value: unknown): value is WorkbenchKind {
   return value === 'ic' || value === 'cy' || value === 'jm'
 }
 
-function isWorkspaceRole(value: unknown): value is WorkspaceRole {
-  return value === 'owner' || value === 'admin' || value === 'member' || value === 'viewer'
+function isWorkbenchRoleValue(value: unknown): value is WorkbenchRole {
+  return value === 'admin' || value === 'member' || value === 'viewer'
 }
 
 function isIdentifier(value: unknown): value is string {
@@ -95,16 +95,16 @@ function parseProjects(value: unknown): ProjectSummary[] | undefined {
 
 function scopedAccess(row: Record<string, unknown>) {
   const { role, entitlementId, canConfigure, canManageMembers } = row
-  if (!isWorkspaceRole(role) || role === 'owner' || !isIdentifier(entitlementId)) return undefined
+  if (!isWorkbenchRoleValue(role) || !isIdentifier(entitlementId)) return undefined
   if (typeof canConfigure !== 'boolean' || typeof canManageMembers !== 'boolean') return undefined
   return { role, entitlementId, canConfigure, canManageMembers }
 }
 
-function parseWorkbenchEntry(value: unknown, legacy: WorkspaceRole | null): WorkbenchEntry | undefined {
+function parseWorkbenchEntry(value: unknown): WorkbenchEntry | undefined {
   const entry = asRecord(value)
   if (!entry || !isWorkbenchKind(entry.workbench) || typeof entry.label !== 'string') return undefined
   if (typeof entry.canWrite !== 'boolean') return undefined
-  const scope = legacy === null ? scopedAccess(entry) : { role: legacy }
+  const scope = scopedAccess(entry)
   if (!scope) return undefined
   const projects = parseProjects(entry.projects)
   if (!projects) return undefined
@@ -117,24 +117,17 @@ function parseWorkbenchEntry(value: unknown, legacy: WorkspaceRole | null): Work
   }
 }
 
-function workspaceRole(row: Record<string, unknown>) {
-  if (row.scopedRoles === true) return row.role === null ? null : undefined
-  return isWorkspaceRole(row.role) ? row.role : undefined
-}
-
 function parseWorkspace(value: unknown): WorkspaceEntry | undefined {
   const workspace = asRecord(value)
   if (!workspace || !isIdentifier(workspace.id) || typeof workspace.name !== 'string') return undefined
   if (!Array.isArray(workspace.workbenches)) return undefined
-  const role = workspaceRole(workspace)
-  if (role === undefined) return undefined
   const workbenches: WorkbenchEntry[] = []
   for (const item of workspace.workbenches) {
-    const entry = parseWorkbenchEntry(item, role)
+    const entry = parseWorkbenchEntry(item)
     if (!entry) return undefined
     workbenches.push(entry)
   }
-  return { id: workspace.id, name: workspace.name, role, workbenches }
+  return { id: workspace.id, name: workspace.name, workbenches }
 }
 
 function parseWorkspaceList(payload: unknown): WorkspaceEntry[] | undefined {
@@ -155,11 +148,11 @@ function parseDetailWorkspace(value: unknown): { id: string; name: string } | un
   return { id: workspace.id, name: workspace.name }
 }
 
-function parseWorkbenchDetail(payload: unknown, scoped: boolean): WorkbenchDetail | undefined {
+function parseWorkbenchDetail(payload: unknown): WorkbenchDetail | undefined {
   const body = asRecord(payload)
-  if (body?.status !== 'ok' || !isWorkspaceRole(body.role)) return undefined
+  if (body?.status !== 'ok' || !isWorkbenchRoleValue(body.role)) return undefined
   const workspace = parseDetailWorkspace(body.workspace)
-  const entry = parseWorkbenchEntry(body, scoped || body.entitlementId !== undefined ? null : body.role)
+  const entry = parseWorkbenchEntry(body)
   if (!entry || !workspace) return undefined
   return { ...entry, role: body.role, workspace }
 }
@@ -204,7 +197,6 @@ export async function loadWorkbenchAccess(
   if (redirect) return redirect
   if (outcome.failed) return { kind: 'unavailable', message: unavailableMessage }
   if (outcome.status === 403 || outcome.status === 400) return { kind: 'denied' }
-  const detail =
-    outcome.status === 200 ? parseWorkbenchDetail(outcome.payload, selected.role === null) : undefined
+  const detail = outcome.status === 200 ? parseWorkbenchDetail(outcome.payload) : undefined
   return detail ? { kind: 'data', data: detail } : { kind: 'unavailable', message: genericUnavailable }
 }

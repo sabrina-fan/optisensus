@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { root } from './identity-fixtures.mts'
 import { loginBrowserAccount } from './permissions-web-browser.mts'
+import { openCyGalleryPanel } from './panel-navigation.mts'
 import type { WebServices } from './identity-web-services.mts'
 
 const galleryEvidenceDir = resolve(root, '.scratch/delivery/evidence/cy-009')
@@ -40,12 +41,10 @@ export async function loginAndOpenGallery(
   services: WebServices,
   email: string,
   workspaceId: string,
+  projectId: string,
 ): Promise<void> {
   await loginBrowserAccount(page, services.webBase, email)
-  await page.goto(`${services.webBase}/workbench/cy?workspaceId=${encodeURIComponent(workspaceId)}`, {
-    waitUntil: 'networkidle',
-  })
-  await expect(page.getByTestId('gallery-panel')).toBeVisible()
+  await openCyGalleryPanel(page, services.webBase, workspaceId, projectId)
   await expect(page.getByTestId('gallery-panel')).toHaveAttribute('data-workbench', 'cy')
   await expect(page.getByTestId('gallery-entry')).toHaveCount(7)
 }

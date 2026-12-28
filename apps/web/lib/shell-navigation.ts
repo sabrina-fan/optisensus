@@ -1,12 +1,6 @@
 import type { ShellWorkspaceGroup } from '@optisensus/ui'
 import { orderedWorkbenches, workbenchNames } from './workbench-names.ts'
-import {
-  roleLabel,
-  isManagerRole,
-  permissionLabel,
-  ROLE_LABELS,
-  type WorkspaceEntry,
-} from './workbench-model.ts'
+import { roleLabel, permissionLabel, type WorkspaceEntry } from './workbench-model.ts'
 
 export function overviewNavigationKey(): string {
   return 'overview'
@@ -36,7 +30,7 @@ export function buildShellNavigation(workspaces: readonly WorkspaceEntry[]): She
   return workspaces.map((workspace) => ({
     id: workspace.id,
     name: workspace.name,
-    roleLabel: workspace.role ? ROLE_LABELS[workspace.role] : '逐台授权',
+    roleLabel: '逐台授权',
     workbenches: orderedWorkbenches(workspace.workbenches).map((entry) => ({
       key: workbenchNavigationKey(workspace.id, entry.workbench),
       ...(entry.label === entry.workbench.toUpperCase() + ' 工作台'
@@ -52,12 +46,12 @@ export function buildShellNavigation(workspaces: readonly WorkspaceEntry[]): She
 }
 
 /**
- * 管理后台导航复用同一工作区列表，只给所有者/管理员追加后台入口。
+ * 管理后台导航复用同一工作区列表，只给工作台管理员追加后台入口。
  */
 export function buildAdminShellNavigation(workspaces: readonly WorkspaceEntry[]): ShellWorkspaceGroup[] {
   return buildShellNavigation(workspaces).map((group, index) => {
     const source = workspaces[index]
-    if (!source || !isManagerRole(source.role)) return group
+    if (!source || !source.workbenches.some((entry) => entry.canManageMembers)) return group
     return {
       ...group,
       workbenches: [

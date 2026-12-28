@@ -10,6 +10,7 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/wo
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { HistoryWorkspace } from './HistoryWorkspace.tsx'
+import { DraftPanel } from '../../../../draft/DraftPanel.tsx'
 import styles from './history.module.css'
 
 export const metadata: Metadata = {
@@ -190,6 +191,10 @@ function HistoryPageView({
           projectId={project.id}
           canWrite={project.canWrite}
         />
+        <details className="os-card workbench-card" data-testid="history-drafts-section">
+          <summary>离线草稿与恢复</summary>
+          <DraftPanel detail={detail} />
+        </details>
       </section>
     </WorkbenchShell>
   )

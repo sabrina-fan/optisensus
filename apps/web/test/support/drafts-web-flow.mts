@@ -5,6 +5,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import type { WebServices } from './identity-web-services.mts'
 import { root } from './identity-fixtures.mts'
 import { loginBrowserAccount } from './permissions-web-browser.mts'
+import { openCyDraftPanel } from './panel-navigation.mts'
 
 const draftsEvidenceDir = resolve(root, '.scratch/delivery/evidence/eng-off')
 
@@ -20,12 +21,10 @@ export async function loginAndOpenDrafts(
   services: WebServices,
   email: string,
   workspaceId: string,
+  projectId: string,
 ): Promise<void> {
   await loginBrowserAccount(page, services.webBase, email)
-  await page.goto(`${services.webBase}/workbench/cy?workspaceId=${encodeURIComponent(workspaceId)}`, {
-    waitUntil: 'domcontentloaded',
-  })
-  await expect(page.getByTestId('draft-panel')).toBeVisible()
+  await openCyDraftPanel(page, services.webBase, workspaceId, projectId)
   await expect(page.getByTestId('draft-panel')).toHaveAttribute('data-workbench', 'cy')
   await expect(page.getByTestId('draft-create')).toBeVisible()
 }

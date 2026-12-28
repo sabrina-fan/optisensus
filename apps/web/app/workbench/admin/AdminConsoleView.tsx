@@ -1,11 +1,6 @@
 import type { AdminConsoleTarget } from '../../../lib/admin-console-model.ts'
 import { adminNavigationKey, buildAdminShellNavigation } from '../../../lib/shell-navigation.ts'
-import {
-  isManagerRole,
-  ROLE_LABELS,
-  type WorkbenchEntry,
-  type WorkspaceEntry,
-} from '../../../lib/workbench-model.ts'
+import type { WorkbenchEntry, WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 import { AdminConsolePanel } from './AdminConsolePanel.tsx'
 
@@ -48,7 +43,9 @@ function AdminSwitcher({
   workspaces: readonly WorkspaceEntry[]
   selected: Selection
 }) {
-  const managed = workspaces.filter((workspace) => isManagerRole(workspace.role))
+  const managed = workspaces.filter((workspace) =>
+    workspace.workbenches.some((entry) => entry.canManageMembers),
+  )
   if (managed.length === 0) return null
   return (
     <nav className="model-settings-switcher" data-testid="admin-workbench-switcher" aria-label="选择管理范围">
@@ -68,9 +65,9 @@ function AdminMeta({ workspace, entry }: { workspace: WorkspaceEntry; entry: Wor
         <dd data-testid="admin-workspace">{workspace.name}</dd>
       </div>
       <div>
-        <dt>成员角色</dt>
-        <dd data-testid="admin-role" data-role={workspace.role}>
-          {workspace.role && ROLE_LABELS[workspace.role]}
+        <dt>授权方式</dt>
+        <dd data-testid="admin-role" data-role="admin">
+          逐台授权
         </dd>
       </div>
       <div>
@@ -82,7 +79,7 @@ function AdminMeta({ workspace, entry }: { workspace: WorkspaceEntry; entry: Wor
       <div>
         <dt>管理权限</dt>
         <dd data-testid="admin-permission" data-can-manage="true">
-          所有者 / 管理员可查看与更新设置
+          工作台管理员可查看与更新设置
         </dd>
       </div>
     </dl>
@@ -128,11 +125,10 @@ export function AdminConsoleView({
   workspace: WorkspaceEntry
   entry: WorkbenchEntry | undefined
 }) {
-  if (!workspace.role) return null
   const target: AdminConsoleTarget = {
     workspaceId: workspace.id,
     workspaceName: workspace.name,
-    role: workspace.role,
+    role: 'admin',
     ...(entry ? { workbench: entry.workbench, workbenchLabel: entry.label } : {}),
   }
   return (
@@ -144,7 +140,7 @@ export function AdminConsoleView({
         className="os-card workbench-card detail-card"
         data-testid="admin-console-page"
         data-workspace-id={workspace.id}
-        data-role={workspace.role}
+        data-role="admin"
         data-workbench={entry?.workbench ?? ''}
       >
         <div className="head">
@@ -152,7 +148,7 @@ export function AdminConsoleView({
             <p className="eyebrow">WORKBENCH · 管理后台</p>
             <h1>管理后台</h1>
             <p className="lede">
-              所有者与管理员在此查看用户、模型、技能、用量与日志，并更新工作空间设置；所有变更写入审计。
+              工作台管理员在此查看成员、模型、技能、用量与日志，并更新工作空间设置；所有变更写入审计。
             </p>
           </div>
           <AdminHeaderActions workspace={workspace} entry={entry} />

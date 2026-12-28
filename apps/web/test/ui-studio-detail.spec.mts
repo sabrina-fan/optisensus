@@ -36,8 +36,8 @@ test.afterEach(() => {
 async function open(page: Page, bench: string, space = data.workspaces.multi) {
   await page.goto(services.webBase + '/workbench/' + bench + '?workspaceId=' + encodeURIComponent(space))
   await expect(page.getByTestId('workbench-detail')).toBeVisible()
-  await expect(page.getByTestId('delivery-panel')).toBeAttached()
-  if (bench === 'cy') await expect(page.getByTestId('gallery-entry')).toHaveCount(7)
+  await expect(page.getByTestId('delivery-panel')).toHaveCount(0)
+  await expect(page.getByTestId('gallery-panel')).toHaveCount(0)
 }
 
 async function measure(page: Page, label: string) {
@@ -109,16 +109,12 @@ test('多项目切换模块保留工作空间、工程与正式取帧路径，�
   const frame = prefix + 'frame-jobs?workspaceId=' + space + '&studio=1'
   await expect(studio.getByRole('link', { name: '取帧任务' })).toHaveAttribute('href', frame)
   await expect(older.getByTestId('detail-frame-jobs-link')).toHaveAttribute('href', frame)
-  const btn = page.getByRole('button', { name: '风格图鉴', exact: true })
-  await btn.press('Enter')
-  const gallery = page.getByRole('group', { name: '风格图鉴', exact: true })
-  await expect(gallery).toBeFocused()
-  await expect(page.getByTestId('delivery-panel')).toBeHidden()
-  await page.keyboard.press('Tab')
-  const back = gallery.getByRole('button', { name: '返回工具栏' })
-  await expect(back).toBeFocused()
-  await back.press('Enter')
-  await expect(btn).toBeFocused()
+  await expect(older.getByRole('link', { name: '参考片研究' })).toHaveAttribute(
+    'href',
+    prefix + 'reference-proposals?workspaceId=' + space,
+  )
+  await expect(page.getByRole('button', { name: '风格图鉴', exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('delivery-panel')).toHaveCount(0)
   await expect(selector).toHaveValue(first.id)
 })
 

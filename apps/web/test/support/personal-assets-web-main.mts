@@ -116,7 +116,7 @@ async function verifyReloadSessions(
 ): Promise<void> {
   const assetsOrigin = new URL(env.services.assets.url).origin
   const counts = { total: 8, videos: 4, images: 2 }
-  await page.reload({ waitUntil: 'networkidle' })
+  await openIcWorkbench(page, env.services.webBase, env.data.workspaces.ic)
   await assertLibraryReadableAfterReload(page, {
     fixture,
     expected: state.all,

@@ -52,7 +52,7 @@ async function requestGrants(page: Page, services: DraftWebContext['services']):
 
 export async function verifyAuthorizationExpiry(page: Page, context: DraftWebContext): Promise<void> {
   const { services, drafts } = context
-  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId)
+  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId, drafts.mainProjectId)
   const before = readGrantRequestCount(services)
   await createDraftViaUi(page, {
     title: '授权过期草稿',

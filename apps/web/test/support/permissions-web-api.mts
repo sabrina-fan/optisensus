@@ -118,45 +118,117 @@ export function probePath(workspaceId: string, workbench: string): string {
   return `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/platform-probe`
 }
 
-export async function createWorkspace(apiBase: string, ownerEmail: string, name: string): Promise<string> {
-  const created = await permissionApiRequest(apiBase, '/v1/admin/workspaces', {
+const owners = new Map<string, string>()
+
+async function lookupUserId(apiBase: string, email: string): Promise<string> {
+  const found = await permissionApiRequest(apiBase, '/v1/admin/role-spaces/lookup', {
     method: 'POST',
     admin: true,
-    body: { name, ownerEmail },
+    body: { email },
   })
-  assert.equal(created.status, 201)
-  return (created.body.workspace as { id: string }).id
+  assert.equal(found.status, 200, found.text)
+  return (found.body.user as { id: string }).id
+}
+
+async function roleState(apiBase: string, workspaceId: string) {
+  const state = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/roles`, {
+    admin: true,
+  })
+  assert.equal(state.status, 200, state.text)
+  return state.body.workbenches as {
+    workbench: string
+    entitlementId: string
+    members: { userId: string; role: string }[]
+  }[]
+}
+
+function scopedRole(role: string): 'admin' | 'member' | 'viewer' {
+  if (role === 'owner' || role === 'admin') return 'admin'
+  if (role === 'member') return 'member'
+  if (role === 'viewer') return 'viewer'
+  throw new Error(`未知角色: ${role}`)
+}
+
+async function assignAll(
+  apiBase: string,
+  workspaceId: string,
+  userId: string,
+  role: 'admin' | 'member' | 'viewer' | null,
+): Promise<void> {
+  for (const opening of await roleState(apiBase, workspaceId)) {
+    const assigned = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/roles/assign`, {
+      method: 'POST',
+      admin: true,
+      body: {
+        workbench: opening.workbench,
+        entitlementId: opening.entitlementId,
+        userId,
+        role,
+      },
+    })
+    assert.equal(assigned.status, 200, assigned.text)
+  }
+}
+
+export async function createWorkspace(apiBase: string, ownerEmail: string, name: string): Promise<string> {
+  const created = await permissionApiRequest(apiBase, '/v1/admin/role-spaces', {
+    method: 'POST',
+    admin: true,
+    body: { name },
+  })
+  assert.equal(created.status, 201, created.text)
+  const id = (created.body.workspace as { id: string }).id
+  owners.set(id, ownerEmail)
+  await lookupUserId(apiBase, ownerEmail)
+  return id
 }
 
 export async function grantEntitlement(
   apiBase: string,
-  cookie: string,
+  _cookie: string,
   workspaceId: string,
   workbench: string,
 ): Promise<string> {
-  const granted = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/entitlements`, {
+  const granted = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/roles/opening`, {
     method: 'POST',
-    cookie,
-    body: { workbench },
+    admin: true,
+    body: { workbench, entitlementId: null },
   })
-  assert.equal(granted.status, 201)
-  const entitlement = granted.body.entitlement as { ownerNamespace: string }
+  assert.equal(granted.status, 200, granted.text)
+  const entitlement = granted.body as { ownerNamespace: string; entitlementId: string }
   assert.match(entitlement.ownerNamespace, /^ns_[a-f0-9]{32}$/u)
+  const ownerEmail = owners.get(workspaceId)
+  if (ownerEmail) {
+    const ownerId = await lookupUserId(apiBase, ownerEmail)
+    const assigned = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/roles/assign`, {
+      method: 'POST',
+      admin: true,
+      body: {
+        workbench,
+        entitlementId: entitlement.entitlementId,
+        userId: ownerId,
+        role: 'admin',
+      },
+    })
+    assert.equal(assigned.status, 200, assigned.text)
+  }
   return entitlement.ownerNamespace
 }
 
 export async function revokeEntitlement(
   apiBase: string,
-  cookie: string,
+  _cookie: string,
   workspaceId: string,
   workbench: string,
 ): Promise<void> {
-  const revoked = await permissionApiRequest(
-    apiBase,
-    `/v1/workspaces/${workspaceId}/entitlements/${workbench}`,
-    { method: 'DELETE', cookie },
-  )
-  assert.equal(revoked.status, 200)
+  const opening = (await roleState(apiBase, workspaceId)).find((item) => item.workbench === workbench)
+  assert.ok(opening, `工作台未开通: ${workbench}`)
+  const revoked = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/roles/opening`, {
+    method: 'POST',
+    admin: true,
+    body: { workbench, entitlementId: opening.entitlementId },
+  })
+  assert.equal(revoked.status, 200, revoked.text)
 }
 
 export async function createProject(
@@ -171,7 +243,7 @@ export async function createProject(
     cookie,
     body: { name },
   })
-  assert.equal(created.status, 201)
+  assert.equal(created.status, 201, created.text)
   return created.body.project as ProjectView
 }
 
@@ -182,11 +254,22 @@ export async function listProjects(
   workbench: string,
 ): Promise<{ canWrite: boolean; projects: ProjectView[] }> {
   const listed = await permissionApiRequest(apiBase, projectsPath(workspaceId, workbench), { cookie })
-  assert.equal(listed.status, 200)
+  assert.equal(listed.status, 200, listed.text)
   return {
     canWrite: Boolean(listed.body.canWrite),
     projects: listed.body.projects as ProjectView[],
   }
+}
+
+export async function assignMemberByEmail(
+  apiBase: string,
+  workspaceId: string,
+  email: string,
+  role: string,
+): Promise<string> {
+  const userId = await lookupUserId(apiBase, email)
+  await assignAll(apiBase, workspaceId, userId, scopedRole(role))
+  return userId
 }
 
 export async function inviteMember(
@@ -196,30 +279,27 @@ export async function inviteMember(
   email: string,
   role: string,
 ): Promise<string> {
-  const invited = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/invitations`, {
-    method: 'POST',
+  const actorState = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/roles`, {
     cookie,
-    body: { email, role },
   })
-  assert.equal(invited.status, 201)
-  return (invited.body.invitation as { id: string }).id
+  assert.equal(actorState.status, 200, actorState.text)
+  const userId = await assignMemberByEmail(apiBase, workspaceId, email, role)
+  return `inv_assign_${userId}`
 }
 
 export async function listInvitations(
-  apiBase: string,
-  cookie: string,
+  _apiBase: string,
+  _cookie: string,
 ): Promise<{ id: string; workspaceName: string; role: string; status: string }[]> {
-  const listed = await permissionApiRequest(apiBase, '/v1/invitations', { cookie })
-  assert.equal(listed.status, 200)
-  return listed.body.invitations as { id: string; workspaceName: string; role: string; status: string }[]
+  return []
 }
 
-export async function acceptInvitation(apiBase: string, cookie: string, invitationId: string): Promise<void> {
-  const accepted = await permissionApiRequest(apiBase, `/v1/invitations/${invitationId}/accept`, {
-    method: 'POST',
-    cookie,
-  })
-  assert.equal(accepted.status, 200)
+export async function acceptInvitation(
+  _apiBase: string,
+  _cookie: string,
+  invitationId: string,
+): Promise<void> {
+  assert.match(invitationId, /^inv_assign_/u)
 }
 
 export async function updateMemberRole(
@@ -229,12 +309,11 @@ export async function updateMemberRole(
   userId: string,
   role: string,
 ): Promise<void> {
-  const updated = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/members/${userId}`, {
-    method: 'PATCH',
+  const actorState = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/roles`, {
     cookie,
-    body: { role },
   })
-  assert.equal(updated.status, 200)
+  assert.equal(actorState.status, 200, actorState.text)
+  await assignAll(apiBase, workspaceId, userId, scopedRole(role))
 }
 
 export async function removeMember(
@@ -243,9 +322,9 @@ export async function removeMember(
   workspaceId: string,
   userId: string,
 ): Promise<void> {
-  const removed = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/members/${userId}`, {
-    method: 'DELETE',
+  const actorState = await permissionApiRequest(apiBase, `/v1/workspaces/${workspaceId}/roles`, {
     cookie,
   })
-  assert.equal(removed.status, 200)
+  assert.equal(actorState.status, 200, actorState.text)
+  await assignAll(apiBase, workspaceId, userId, null)
 }

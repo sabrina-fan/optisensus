@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
 import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
-import { isManagerRole, type WorkspaceEntry } from '../../../lib/workbench-model.ts'
+import type { WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { loadWorkbench } from '../../workbench/workbench-session.ts'
 
 export const dynamic = 'force-dynamic'
@@ -25,7 +25,8 @@ async function destination(): Promise<string> {
 function workspaceHome(spaces: readonly WorkspaceEntry[]): string {
   if (spaces.length !== 1) return '/workbench'
   const [space] = spaces
-  if (!space || isManagerRole(space.role) || space.workbenches.length !== 1) return '/workbench'
+  if (!space || space.workbenches.length !== 1) return '/workbench'
+  if (space.workbenches.some((item) => item.canManageMembers)) return '/workbench'
   const [entry] = space.workbenches
   if (!entry || entry.canManageMembers) return '/workbench'
   return '/workbench/' + entry.workbench + '?workspaceId=' + encodeURIComponent(space.id)

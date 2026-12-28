@@ -1,10 +1,11 @@
 import { uploadDraftWebAsset } from './support/drafts-web-api.mts'
 import { openDraftItem } from './support/drafts-web-flow.mts'
+import { openCyDraftPanel, openIcCanvasTool } from './support/panel-navigation.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { prepareWebPermissions, type WebPermissionData } from './support/permissions-web-setup.mts'
-import { loginBrowserAccount, assertDeniedPage } from './support/permissions-web-browser.mts'
+import { loginBrowserAccount } from './support/permissions-web-browser.mts'
 import {
   acceptInvitation,
   inviteMember,
@@ -48,6 +49,12 @@ async function login(page: Page, user: SessionAccount) {
   await blockExternal(page, services.webBase, services.blocked, [new URL(services.assets.url).origin])
   await loginBrowserAccount(page, services.webBase, user.email)
 }
+async function assertCanvasDenied(page: Page, forbiddenTexts: readonly string[]): Promise<void> {
+  await expect(page.getByTestId('canvas-archive-denied')).toBeVisible()
+  const content = await page.locator('body').innerText()
+  for (const text of forbiddenTexts) expect(content).not.toContain(text)
+}
+
 function roots() {
   const ws = data.workspaces.multi
   const { multiIc, multiCy, multiJm } = data.projects
@@ -86,6 +93,15 @@ async function archive(bench: 'ic' | 'cy' | 'jm') {
   }
 }
 type Archive = Awaited<ReturnType<typeof archive>>
+async function createCanvas(user: SessionAccount, workspaceId: string): Promise<string> {
+  const res = await permissionApiRequest(
+    services.apiBase,
+    '/v1/workbench/workspaces/' + workspaceId + '/workbenches/ic/canvases',
+    { method: 'POST', cookie: user.cookie, body: { name: '共享焦点画布' } },
+  )
+  expect(res.status, res.text).toBe(201)
+  return (res.body.canvas as { id: string }).id
+}
 async function checkArchives(viewer: SessionAccount, [ic, cy, jm]: [Archive, Archive, Archive]) {
   for (const [current, other] of [
     [ic, cy],
@@ -119,8 +135,9 @@ test('三台同权同归档键，跨项目不能下载，移除查看者后原�
     cy = await archive('cy'),
     jm = await archive('jm')
   await checkArchives(viewer, [ic, cy, jm])
+  const canvasId = await createCanvas(data.accounts.multi, data.workspaces.multi)
   await login(page, viewer)
-  await page.goto(services.webBase + '/workbench/ic?workspaceId=' + data.workspaces.multi)
+  await openIcCanvasTool(page, services.webBase, data.workspaces.multi, '交付归档', { canvasId })
   await expect(page.getByTestId('delivery-readonly-note')).toBeVisible()
   const detail = await openArchive(page, ic.id)
   const button = page.getByTestId('delivery-download')
@@ -150,7 +167,7 @@ test('三台同权同归档键，跨项目不能下载，移除查看者后原�
   expect((await renew).status()).toBe(403)
   expect(count()).toBe(before)
   await page.reload()
-  await assertDeniedPage(page, [ic.file, data.projects.multiIc.name])
+  await assertCanvasDenied(page, [ic.file, data.projects.multiIc.name])
   await page.screenshot({ path: test.info().outputPath('revoked.png') })
   expect((await api(data.accounts.multi, ic.path)).text).toContain(ic.file)
 })
@@ -171,7 +188,7 @@ test('两名可写成员同名个人素材隔离，移除后旧导出入口拒�
   const b = await create(member, '仅成员可见')
   expect(a).not.toBe(b)
   await login(page, member)
-  await page.goto(services.webBase + '/workbench/ic?workspaceId=' + data.workspaces.multi)
+  await openIcCanvasTool(page, services.webBase, data.workspaces.multi, '我的素材')
   const cards = page.getByTestId('personal-asset-item')
   await expect(cards).toHaveCount(1)
   await expect(cards).toHaveAttribute('data-entry-id', b)
@@ -191,7 +208,7 @@ test('两名可写成员同名个人素材隔离，移除后旧导出入口拒�
     expect(res.text).not.toContain('仅成员可见')
   }
   await page.reload()
-  await assertDeniedPage(page, ['同名卡片'])
+  await assertCanvasDenied(page, ['同名卡片'])
 })
 
 test('CY 草稿编辑途中降权，拒绝原页保存和渲染，旧版本在撤权后不可读', async ({ page }) => {
@@ -211,7 +228,7 @@ test('CY 草稿编辑途中降权，拒绝原页保存和渲染，旧版本在�
     expect(res.text).not.toContain(content.text)
   }
   await login(page, member)
-  await page.goto(services.webBase + '/workbench/cy?workspaceId=' + workspaceId)
+  await openCyDraftPanel(page, services.webBase, workspaceId, data.projects.multiCy.id)
   await openDraftItem(page, id)
   await page.getByTestId('draft-edit-text').fill('不得覆盖')
   await updateMemberRole(services.apiBase, owner.cookie, workspaceId, member.userId, 'viewer')
@@ -235,7 +252,7 @@ test('CY 草稿编辑途中降权，拒绝原页保存和渲染，旧版本在�
 const kinds = { ic: 'workflow', cy: 'editing-style', jm: 'narration' } as const
 test('同名三类模板逐一升级，旧版仍可读，降权后不能再发布，移除后历史不可查', async () => {
   const { jm: member, multi: owner } = data.accounts
-  await join(member, 'member')
+  await join(member, 'admin')
   const paths = []
   for (const b of ['ic', 'cy', 'jm'] as const) {
     const base = workspace(b) + '/templates'

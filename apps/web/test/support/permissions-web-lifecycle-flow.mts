@@ -3,11 +3,9 @@ import { expect } from '@playwright/test'
 import type { WebFlowContext } from './identity-flow.mts'
 import { adminToken, identity, sessionSecret } from './identity-fixtures.mts'
 import {
-  acceptInvitation,
   createProject,
   grantEntitlement,
   inviteMember,
-  listInvitations,
   listProjects,
   permissionApiRequest,
   probePath,
@@ -43,10 +41,10 @@ function icOverview(
   return {
     workspaceId: data.workspaces.ic,
     workspaceName: permissionWorkspaceNames.ic,
-    role,
     workbenches: workbenches.map((item) => ({
       workbench: item.key,
       label: labels[item.key],
+      role,
       projectNames: item.projects,
     })),
   }
@@ -58,22 +56,7 @@ async function verifyInviteAndViewer(ctx: WebFlowContext, data: WebPermissionDat
   await page.goto(`${webBase}/workbench`, { waitUntil: 'networkidle' })
   await expect(page.getByTestId('workspace-empty')).toBeVisible()
   await permissionScreenshot(page, '08-invitee-no-workspace.png')
-  const invitationId = await inviteMember(
-    apiBase,
-    data.accounts.ic.cookie,
-    data.workspaces.ic,
-    permissionEmails.invitee,
-    'viewer',
-  )
-  const pending = await listInvitations(apiBase, data.accounts.invitee.cookie)
-  expect(pending.length).toBe(1)
-  expect(pending[0]).toMatchObject({
-    id: invitationId,
-    workspaceName: permissionWorkspaceNames.ic,
-    role: 'viewer',
-    status: 'pending',
-  })
-  await acceptInvitation(apiBase, data.accounts.invitee.cookie, invitationId)
+  await inviteMember(apiBase, data.accounts.ic.cookie, data.workspaces.ic, permissionEmails.invitee, 'viewer')
   await page.reload({ waitUntil: 'networkidle' })
   await assertOverview(
     page,
@@ -167,6 +150,13 @@ async function verifyProbeBeforeRevoke(
 async function grantCyAndRefresh(ctx: WebFlowContext, data: WebPermissionData): Promise<string> {
   const { page, apiBase } = ctx
   const cyNamespace = await grantEntitlement(apiBase, data.accounts.ic.cookie, data.workspaces.ic, 'cy')
+  await updateMemberRole(
+    apiBase,
+    data.accounts.ic.cookie,
+    data.workspaces.ic,
+    data.accounts.invitee.userId,
+    'member',
+  )
   await page.reload({ waitUntil: 'networkidle' })
   await assertOverview(
     page,
@@ -254,15 +244,7 @@ function verifyAuditAndRedaction(ctx: WebFlowContext): void {
   for (const reason of ['role_forbidden', 'entitlement_missing', 'membership_missing']) {
     expect(output, `审计日志应包含拒绝原因 ${reason}`).toContain(`"reason":"${reason}"`)
   }
-  for (const action of [
-    'invite_member',
-    'accept_invitation',
-    'update_member_role',
-    'grant_entitlement',
-    'revoke_entitlement',
-    'remove_member',
-    'create_project',
-  ]) {
+  for (const action of ['roles.opening', 'roles.assign', 'create_project']) {
     expect(output, `审计日志应包含成功动作 ${action}`).toContain(`"action":"${action}"`)
   }
   for (const secret of [

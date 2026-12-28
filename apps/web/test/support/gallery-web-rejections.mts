@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { openIcCanvasTool } from './panel-navigation.mts'
 import {
   assertDetailItem,
   clipCard,
@@ -70,13 +71,11 @@ export async function verifyGalleryRejections(page: Page, context: GalleryWebCon
     context.services,
     permissionEmails.multi,
     context.fixtures.multi.workspaceId,
+    context.fixtures.multi.projectId,
   )
   await verifyDeniedReferences(page, context)
   await verifyRecoveryAndRetire(page, context)
-  await page.goto(
-    `${context.services.webBase}/workbench/ic?workspaceId=${encodeURIComponent(context.fixtures.multi.workspaceId)}`,
-    { waitUntil: 'networkidle' },
-  )
+  await openIcCanvasTool(page, context.services.webBase, context.fixtures.multi.workspaceId, '交付归档')
   await expect(page.getByTestId('gallery-panel')).toHaveCount(0)
   await expect(page.getByTestId('delivery-panel')).toBeVisible()
 }
@@ -87,6 +86,7 @@ export async function verifyGalleryViewerReadOnly(page: Page, context: GalleryWe
     context.services,
     context.fixtures.multi.viewerEmail,
     context.fixtures.multi.workspaceId,
+    context.fixtures.multi.projectId,
   )
   await expect(page.getByTestId('gallery-readonly-note')).toBeVisible()
   await expect(page.getByTestId('gallery-entry')).toHaveCount(7)

@@ -10,6 +10,8 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/wo
 import type { WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { EditorWorkspace } from './EditorWorkspace.tsx'
+import { DeliveryPanel } from '../../../../DeliveryPanel.tsx'
+import { DraftPanel } from '../../../../draft/DraftPanel.tsx'
 import room from './room.module.css'
 import styles from '../../../../cy-start/entry.module.css'
 
@@ -135,6 +137,14 @@ function EditorPageView({
           projectName={project.name}
           canWrite={project.canWrite}
         />
+        <details className="os-card workbench-card" data-testid="editor-delivery-section">
+          <summary>作品交付归档</summary>
+          <DeliveryPanel detail={detail} />
+        </details>
+        <details className="os-card workbench-card" data-testid="editor-drafts-section">
+          <summary>离线草稿与恢复</summary>
+          <DraftPanel detail={detail} />
+        </details>
       </section>
     </WorkbenchShell>
   )

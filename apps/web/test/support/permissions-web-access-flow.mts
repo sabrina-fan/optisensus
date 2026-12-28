@@ -27,16 +27,16 @@ const labels = {
 function overviewFor(
   workspaceId: string,
   workspaceName: string,
-  role: 'owner' | 'viewer' | 'member',
+  role: 'admin' | 'viewer' | 'member',
   workbenches: { key: 'ic' | 'cy' | 'jm'; projects: string[] }[],
 ): ExpectedOverview {
   return {
     workspaceId,
     workspaceName,
-    role,
     workbenches: workbenches.map((item) => ({
       workbench: item.key,
       label: labels[item.key],
+      role,
       projectNames: item.projects,
     })),
   }
@@ -75,7 +75,7 @@ async function verifyIcBrowser(ctx: WebFlowContext, data: WebPermissionData): Pr
   await page.goto(`${webBase}/workbench`, { waitUntil: 'networkidle' })
   await assertOverview(
     page,
-    overviewFor(data.workspaces.ic, permissionWorkspaceNames.ic, 'owner', [
+    overviewFor(data.workspaces.ic, permissionWorkspaceNames.ic, 'admin', [
       { key: 'ic', projects: [permissionProjectNames.ic] },
     ]),
   )
@@ -97,7 +97,7 @@ async function verifyCyBrowser(ctx: WebFlowContext, data: WebPermissionData): Pr
   await page.goto(`${webBase}/workbench`, { waitUntil: 'networkidle' })
   await assertOverview(
     page,
-    overviewFor(data.workspaces.cy, permissionWorkspaceNames.cy, 'owner', [
+    overviewFor(data.workspaces.cy, permissionWorkspaceNames.cy, 'admin', [
       { key: 'cy', projects: [permissionProjectNames.cy] },
     ]),
   )
@@ -111,7 +111,7 @@ async function verifyCyBrowser(ctx: WebFlowContext, data: WebPermissionData): Pr
     workspaceName: permissionWorkspaceNames.cy,
     workbench: 'cy',
     label: labels.cy,
-    role: 'owner',
+    role: 'admin',
     projectNames: [permissionProjectNames.cy],
   })
   await assertBodyExcludes(page, [
@@ -130,7 +130,7 @@ async function verifyJmBrowser(ctx: WebFlowContext, data: WebPermissionData): Pr
   await page.goto(`${webBase}/workbench`, { waitUntil: 'networkidle' })
   await assertOverview(
     page,
-    overviewFor(data.workspaces.jm, permissionWorkspaceNames.jm, 'owner', [
+    overviewFor(data.workspaces.jm, permissionWorkspaceNames.jm, 'admin', [
       { key: 'jm', projects: [permissionProjectNames.jm] },
     ]),
   )
@@ -144,7 +144,7 @@ async function verifyMultiBrowser(ctx: WebFlowContext, data: WebPermissionData):
   await page.goto(`${webBase}/workbench`, { waitUntil: 'networkidle' })
   await assertOverview(
     page,
-    overviewFor(data.workspaces.multi, permissionWorkspaceNames.multi, 'owner', [
+    overviewFor(data.workspaces.multi, permissionWorkspaceNames.multi, 'admin', [
       { key: 'ic', projects: [permissionProjectNames.multiIc] },
       { key: 'cy', projects: [permissionProjectNames.multiCy] },
       { key: 'jm', projects: [permissionProjectNames.multiJm] },
@@ -162,7 +162,7 @@ async function verifyMultiBrowser(ctx: WebFlowContext, data: WebPermissionData):
     workspaceName: permissionWorkspaceNames.multi,
     workbench: 'cy',
     label: labels.cy,
-    role: 'owner',
+    role: 'admin',
     projectNames: [permissionProjectNames.multiCy],
   })
   await assertBodyExcludes(page, [
