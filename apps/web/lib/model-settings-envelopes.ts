@@ -51,6 +51,22 @@ export function parseInvocationEnvelope(payload: unknown): ModelInvocation | und
   return parseModelInvocation(body.invocation)
 }
 
+function selectionDefaults(value: unknown) {
+  const raw = asRecord(value)
+  const defaultParameters = safeRecord(raw)
+  if (!raw || !defaultParameters) return undefined
+  // 仅在工作台默认参数顶层恢复计数，不放宽通用敏感键过滤。
+  const limit = raw.max_tokens
+  if (
+    Object.hasOwn(raw, 'max_tokens') &&
+    typeof limit === 'number' &&
+    Number.isSafeInteger(limit) &&
+    limit > 0
+  )
+    defaultParameters.max_tokens = limit
+  return defaultParameters
+}
+
 function parseSelectionRecord(value: unknown): ModelWorkbenchSelection | undefined {
   const item = asRecord(value)
   if (
@@ -62,7 +78,7 @@ function parseSelectionRecord(value: unknown): ModelWorkbenchSelection | undefin
   ) {
     return undefined
   }
-  const defaultParameters = safeRecord(item.defaultParameters)
+  const defaultParameters = selectionDefaults(item.defaultParameters)
   if (!defaultParameters) return undefined
   return {
     purpose: item.purpose,

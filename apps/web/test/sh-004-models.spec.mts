@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
   assertNoSecretLeak,
+  clickAndAwait,
   loginAs,
   openModelSettingsDirect,
   recordTraffic,
@@ -300,6 +301,47 @@ test('普通成员仅可选择授权模型，越权修改共享目录被拒绝',
   expect(overreach.status).toBe(403)
   expect(overreach.body.code).toBe('PLATFORM_ADMIN_FORBIDDEN')
 
+  await assertNoSecretLeak(page, traffic, services)
+  expect(blocked).toEqual([])
+})
+
+test('SH-004 保存工作台默认 max_tokens，重开表单回填已保存值', async ({ page }, info) => {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked)
+  const traffic = recordTraffic(page)
+  await createAndPublish('token-limit-chat', {
+    ...CONFIG_B,
+    parameters: {
+      max_tokens: { type: 'integer', min: 1, max: 32768, default: 97, required: false },
+      temperature: { type: 'number', min: 0, max: 2, default: 0, required: false },
+    },
+  })
+  await loginAs(page, services)
+  await openModelSettingsDirect(page, services, 'ic', 'owner')
+  const form = page.getByTestId('model-selection-form')
+  await form.getByTestId('model-selection-profile').selectOption('token-limit-chat')
+  const field = form.getByTestId('model-param-max_tokens')
+  await expect(field).toHaveValue('97')
+  await field.fill('768')
+  const saved = await clickAndAwait(
+    page,
+    form.getByTestId('model-selection-save'),
+    'PUT',
+    '/selections/text.generate',
+    200,
+  )
+  const body: unknown = await saved.json()
+  expect(body).toEqual(
+    expect.objectContaining({
+      selection: expect.objectContaining({ defaultParameters: { temperature: 0, max_tokens: 768 } }),
+    }),
+  )
+  await expect(page.getByTestId('model-selection-row')).toContainText('"max_tokens":768')
+  await page.reload()
+  await expect(form.getByTestId('model-selection-profile')).toHaveValue('token-limit-chat')
+  await expect(field).toHaveValue('768')
+  await expect(form.getByTestId('model-param-temperature')).toHaveValue('0')
+  await page.getByTestId('model-selection-panel').screenshot({ path: info.outputPath('max-tokens.png') })
   await assertNoSecretLeak(page, traffic, services)
   expect(blocked).toEqual([])
 })
