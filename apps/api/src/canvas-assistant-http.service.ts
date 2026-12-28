@@ -42,7 +42,7 @@ import {
 } from './canvas-assistant/index.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { PlatformGatewayService } from './platform-gateway.service.js'
-import { drainCanvasReleasesBestEffort, type CanvasResourceRelease } from './canvas-resource-release.ts'
+import { assistantStorage } from './canvas-assistant-resource-storage.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
 import { withAssistantScope, recordAssistantAudit, canvasScopeOf } from './canvas-assistant/http-support.js'
@@ -126,12 +126,13 @@ export class CanvasAssistantService {
         })
         return { status: 200, body: { status: 'ok', grant } }
       } catch (error) {
+        const { code } = auditFieldsOf(error)
         await this.auditSafe(scope, canvasId, {
           action: 'grant.revoke',
           outcome: 'denied',
           grantId,
-          reason: auditFieldsOf(error).code,
-          details: { code: auditFieldsOf(error).code },
+          reason: code,
+          details: { code },
         })
         throw error
       }
@@ -264,7 +265,7 @@ export class CanvasAssistantService {
           canvasId,
           changeId,
           ...input,
-          onCommitted: (release) => this.drainReleasedReferences(scope, release),
+          storage: assistantStorage(this.assets, this.gateway, this.workbench, route, scope),
           checkMedia: async (grant, media) => {
             const access = { route, assets: this.assets, workbench: this.workbench }
             await authorizeHistory({ scope: boundScope, grant, store, access, deps: { canvasId } }, { media })
@@ -326,7 +327,7 @@ export class CanvasAssistantService {
           canvasId,
           changeId,
           ...(input.expectedVersion === undefined ? {} : { expectedVersion: input.expectedVersion }),
-          onCommitted: (release) => this.drainReleasedReferences(scope, release),
+          storage: assistantStorage(this.assets, this.gateway, this.workbench, route, scope),
         })
         await this.audit(scope, canvasId, {
           action: 'change.undo',
@@ -365,32 +366,9 @@ export class CanvasAssistantService {
     changeId: string,
     error: unknown,
   ): Promise<void> {
-    await this.auditSafe(scope, canvasId, {
-      action,
-      outcome: 'denied',
-      changeId,
-      reason: auditFieldsOf(error).code,
-      details: { changeId, code: auditFieldsOf(error).code },
-    })
-  }
-
-  private async drainReleasedReferences(
-    scope: AssistantHttpScope,
-    release: CanvasResourceRelease,
-  ): Promise<void> {
-    await drainCanvasReleasesBestEffort(
-      {
-        assetStore: await this.assets.store(),
-        platform: this.gateway.forAssets(),
-        caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
-        scope: {
-          workspaceId: scope.workspaceId,
-          ownerNamespace: scope.ownerNamespace,
-          workbench: 'ic',
-        },
-      },
-      release,
-    )
+    const { code } = auditFieldsOf(error)
+    const details = { changeId, code }
+    await this.auditSafe(scope, canvasId, { action, outcome: 'denied', changeId, reason: code, details })
   }
 
   private async withScope<T extends AccessResult>(

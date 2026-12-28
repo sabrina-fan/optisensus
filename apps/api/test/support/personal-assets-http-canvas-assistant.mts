@@ -1,212 +1,361 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { databaseAdminUrl } from '@optisensus/database'
-import type { AssetStore } from '../../src/asset-store.ts'
-import type { CanvasDocument, CanvasNode } from '../../src/canvas/index.ts'
 import {
-  installIc011ReceiptFailureTrigger,
-  seedIc011AssistantChange,
-} from '../../../../infrastructure/database/support/ic011-resource-release-probe.mts'
+  failAssistantOutbox,
+  expireAssistantLease,
+} from '../../../../infrastructure/database/support/ic011-assistant-resource-probe.mts'
+import { acceptInvitation, createActiveAccount, inviteMember } from './permissions-http-flow.mts'
+import { insertIc011AssetOutbox } from '../../../../infrastructure/database/support/ic011-resource-release-probe.mts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
-import { canvasOf, createCanvas, openCanvas, type CanvasProjectView } from './canvas-http-client.mts'
-import {
-  listPersonal,
-  requestPersonal,
-  syntheticPng,
-  type IcWorkspace,
-  type PersonalAssetEntryView,
-} from './personal-assets-http-setup.mts'
+import { canvasOf, createCanvas } from './canvas-http-client.mts'
+import { syntheticPng, type IcWorkspace, type PersonalAssetEntryView } from './personal-assets-http-setup.mts'
+import { bindingOf, fixture, type Fixture } from './personal-assets-http-assistant-fixture.mts'
 
-type Group = ReturnType<typeof groupOf>
-type AssetBinding = { assetId: string; versionLinkId: string; referenceId: string; versionId: string }
+type Action = Awaited<ReturnType<Fixture['propose']>>['undo']
+type Deleted = Awaited<ReturnType<typeof releaseNode>>
 
-function groupOf(workspace: IcWorkspace) {
-  return {
-    account: workspace.account,
-    workspaceId: workspace.workspaceId,
-    namespace: workspace.namespace,
-    workbench: 'ic' as const,
-  }
-}
-
-function canvasDocumentPath(workspaceId: string, canvasId: string): string {
-  return `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/canvases/${canvasId}/document`
-}
-
-function assistantPath(workspaceId: string, canvasId: string, suffix: string): string {
-  return `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/canvases/${canvasId}/assistant${suffix}`
-}
-
-function canvasNode(title: string): CanvasNode {
-  return {
-    id: randomUUID(),
-    type: 'image',
-    title,
-    position: { x: 80, y: 80 },
-    width: 288,
-    height: 232,
-    ports: [
-      { id: 'in', direction: 'input', mediaType: 'any' },
-      { id: 'out', direction: 'output', mediaType: 'any' },
-    ],
-    metadata: {},
-  }
-}
-
-function bindingOf(node: CanvasNode): AssetBinding {
-  const value = node.metadata.assetReference
-  assert.ok(value && typeof value === 'object' && !Array.isArray(value))
-  const binding = value as Partial<AssetBinding>
-  assert.ok(binding.assetId && binding.versionLinkId && binding.referenceId && binding.versionId)
-  return binding as AssetBinding
-}
-
-async function createImageEntry(
-  ctx: FlowContext,
-  workspace: IcWorkspace,
-  seed: number,
-): Promise<PersonalAssetEntryView> {
-  const response = await requestPersonal(ctx, workspace.account.cookie, workspace.workspaceId, '/entries', {
-    body: {
-      kind: 'image',
-      title: `助手释放图片 ${seed}`,
-      fileName: `assistant-release-${seed}.png`,
-      contentType: 'image/png',
-      contentBase64: syntheticPng(seed, 240).toString('base64'),
-      width: 240,
-      height: 160,
-    },
-  })
-  assert.equal(response.status, 201, response.text)
-  const entry = (response.body as { entry?: PersonalAssetEntryView }).entry
-  assert.ok(entry)
-  return entry
-}
-
-async function importedCanvas(
-  ctx: FlowContext,
-  group: Group,
-  workspace: IcWorkspace,
-  image: PersonalAssetEntryView,
-  name: string,
-): Promise<CanvasProjectView> {
-  const canvas = await createCanvas(ctx, group, { name })
-  const node = canvasNode(name + '节点')
-  const response = await ctx.client.request(canvasDocumentPath(group.workspaceId, canvas.id), {
-    method: 'PUT',
-    cookie: group.account.cookie,
-    body: {
-      expectedVersion: canvas.version,
-      document: { ...canvas.document, nodes: [node] },
-      imports: [{ nodeId: node.id, entryId: image.id, requestId: randomUUID() }],
-    },
-  })
-  return canvasOf(response)
-}
-
-async function withAssetStore<T>(
-  env: ApiHttpTestEnvironment,
-  run: (store: AssetStore) => Promise<T>,
-): Promise<T> {
-  const { connectAssetStore } = (await import(
-    new URL('../../dist/asset-store.js', import.meta.url).href
-  )) as typeof import('../../src/asset-store.ts')
-  const store = await connectAssetStore(env.space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL!)
+async function receiptRollback(fx: Fixture, run: Action) {
+  const drop = await fx.receiptFailure()
   try {
-    return await run(store)
+    const failed = await run()
+    assert.ok(failed.status >= 500, failed.text)
   } finally {
-    await store.disconnect()
+    await drop()
   }
 }
 
-async function createGrant(
-  ctx: FlowContext,
-  group: Group,
-  canvasId: string,
-  nodeId: string,
-): Promise<string> {
-  const response = await ctx.client.request(assistantPath(group.workspaceId, canvasId, '/grants'), {
-    method: 'POST',
-    cookie: group.account.cookie,
-    body: { allowedTools: ['delete_node'], allowedNodeIds: [nodeId] },
+async function releaseNode(fx: Fixture, image: PersonalAssetEntryView, legacy = false) {
+  const canvas = await fx.imported(image, legacy ? '助手撤销释放' : '助手确认释放')
+  const node = canvas.document.nodes[0]!
+  const ref = bindingOf(node)
+  const { platform } = fx
+  const initial = platform.activeHolds(ref.versionId)
+  assert.equal(initial.length, 1)
+  const holder = initial[0]!
+  assert.match(holder, new RegExp(`^canvas-personal:${canvas.id}:${node.id}:[0-9a-f]{8}$`))
+  const personalId = (await fx.refs(image))[0]!.id
+  assert.ok(platform.isHeld(image.assetVersionId!, 'personal-ref:' + personalId))
+  const change = await fx.deleteNode(canvas, legacy)
+  const run = legacy ? change.undo : change.confirm
+  const receipt = (await fx.list()).receipt
+  await receiptRollback(fx, run)
+  assert.deepEqual(await fx.open(canvas.id), canvas)
+  assert.deepEqual((await fx.list()).receipt, receipt)
+  assert.equal((await fx.refs(image)).length, 1)
+  assert.equal(await fx.project(canvas.id, ref), 'active')
+  assert.ok(platform.isHeld(ref.versionId, holder))
+  assert.deepEqual(await fx.pending(), [])
+  const removed = canvasOf(await run())
+  assert.equal(removed.version, canvas.version + 1)
+  assert.equal(removed.document.nodes.length, 0)
+  assert.equal(await fx.project(canvas.id, ref), 'released')
+  assert.equal((await fx.refs(image)).length, 0)
+  assert.equal(platform.isHeld(ref.versionId, holder), false)
+  assert.equal(platform.isHeld(image.assetVersionId!, 'personal-ref:' + personalId), false)
+  assert.deepEqual(await fx.pending(), [])
+  assert.doesNotMatch(
+    (await change.detail()).text,
+    /releasedResources|holderId|outboxId|generation|personal-ref:/u,
+  )
+  return { canvas, change, holder, ref, removed, personalId, image }
+}
+
+async function verifyRollback(fx: Fixture, deleted: Deleted) {
+  const { ref, canvas, image, removed, personalId } = deleted
+  assert.deepEqual(await fx.open(canvas.id), removed)
+  assert.equal(await fx.project(canvas.id, ref), 'released')
+  assert.equal((await fx.ref(personalId))?.state, 'released')
+  assert.deepEqual(fx.platform.activeHolds(ref.versionId), [])
+  assert.deepEqual(fx.platform.activeHolds(image.assetVersionId!), ['personal-entry:' + image.id])
+  assert.deepEqual(await fx.pending(), [])
+}
+
+async function outboxRollback(fx: Fixture, deleted: Deleted) {
+  for (const stage of ['reserve', 'commit'] as const) {
+    const drop = await failAssistantOutbox(fx.adminUrl, fx.group.workspaceId, stage)
+    try {
+      const result = await deleted.change.undo()
+      assert.ok(result.status >= 500, result.text)
+    } finally {
+      await drop()
+    }
+    await verifyRollback(fx, deleted)
+  }
+}
+
+async function lostLease(fx: Fixture, deleted: Deleted, failRelease = false) {
+  const gate = fx.platform.pauseNextHold()
+  const pending = deleted.change.undo()
+  await gate.started
+  try {
+    const [outbox] = await fx.pending()
+    assert.ok(outbox)
+    await expireAssistantLease(fx.adminUrl, outbox.id)
+    await fx.drain(outbox.id)
+    if (failRelease) fx.platform.failNext('release')
+    assert.equal(fx.platform.isHeld(outbox.platformVersionId, outbox.holderId), false)
+    assert.deepEqual(await fx.pending(), [])
+  } finally {
+    gate.release()
+  }
+  const response = await pending
+  assert.equal(response.status, 409, response.text)
+  if (failRelease) {
+    const [retry] = await fx.pending()
+    assert.ok(retry)
+    assert.ok(fx.platform.isHeld(retry.platformVersionId, retry.holderId))
+    await fx.drain(retry.id)
+  }
+  await verifyRollback(fx, deleted)
+}
+
+async function restoreRelease(fx: Fixture, deleted: Deleted) {
+  const { canvas, change, holder, ref, personalId, image, removed } = deleted
+  const receipt = (await fx.list()).receipt
+  fx.platform.failNext('hold')
+  const failed = await change.undo()
+  assert.equal(failed.status, 503, failed.text)
+  await verifyRollback(fx, deleted)
+  await receiptRollback(fx, change.undo)
+  await verifyRollback(fx, deleted)
+  assert.deepEqual((await fx.list()).receipt, receipt)
+  const gate = fx.platform.pauseNextHold()
+  const first = change.undo()
+  await gate.started
+  let second
+  try {
+    const rows = await fx.pending()
+    assert.ok(rows.length > 0 && rows.every((row) => row.leaseOwner?.startsWith('canvas-assistant:')))
+    second = await change.undo()
+  } finally {
+    gate.release()
+  }
+  const loser = await first
+  assert.equal(loser.status, 409, loser.text)
+  const restored = canvasOf(second)
+  assert.deepEqual(restored.document, canvas.document)
+  assert.equal(restored.version, removed.version + 1)
+  assert.equal(await fx.project(canvas.id, ref), 'active')
+  assert.equal((await fx.refs(image)).length, 1)
+  const privateRef = await fx.ref(personalId)
+  assert.ok(privateRef)
+  assert.equal(privateRef.generation, 2)
+  assert.equal(privateRef.state, 'active')
+  assert.notEqual(privateRef.holderId, 'personal-ref:' + personalId)
+  assert.deepEqual(
+    fx.platform.activeHolds(image.assetVersionId!).sort(),
+    ['personal-entry:' + image.id, privateRef.holderId].sort(),
+  )
+  assert.equal(fx.platform.isHeld(ref.versionId, holder), false)
+  assert.equal(fx.platform.activeHolds(ref.versionId).length, 1)
+  assert.deepEqual(await fx.pending(), [])
+  const { revision, digest, entryCount } = (await fx.list()).receipt
+  assert.equal(revision, receipt.revision + 1)
+  assert.deepEqual(await fx.stored(), { revision, digest, entryCount })
+  assert.deepEqual((await fx.preview(restored)).bytes, syntheticPng(83, 240))
+}
+
+async function invalidNewBinding(fx: Fixture) {
+  const entry = await fx.addImage(90)
+  const original = await fx.imported(entry, '不允许跨画布伪造引用')
+  const other = await createCanvas(fx.ctx, fx.group, { name: '助手引用隔离' })
+  const originalNode = original.document.nodes[0]!
+  const ref = bindingOf(originalNode)
+  const badVersions = [
+    originalNode.metadata,
+    { assetReference: { assetId: ref.assetId, versionId: randomUUID() } },
+    { sourceAssetReference: { ...ref, versionLinkId: randomUUID() } },
+    { importRequestId: randomUUID() },
+    { assetReference: { referenceId: ref.referenceId } },
+  ]
+  for (const metadata of badVersions) {
+    const after = { ...original.document, nodes: [{ ...originalNode, metadata }] }
+    const change = await fx.propose(other, after)
+    const response = await change.confirm()
+    assert.equal(response.status, 400, response.text)
+    assert.deepEqual(await fx.open(other.id), other)
+    assert.deepEqual(await fx.pending(), [])
+  }
+}
+
+async function deletedEntry(fx: Fixture) {
+  const entry = await fx.addImage(92)
+  const canvas = await fx.imported(entry, '已删除个人条目')
+  const change = await fx.deleteNode(canvas)
+  const ref = bindingOf(canvas.document.nodes[0]!)
+  canvasOf(await change.confirm())
+  const deleted = await fx.personal('/entries/' + entry.id + '/delete')
+  assert.equal(deleted.status, 200, deleted.text)
+  const before = (await fx.list()).receipt
+  const restored = canvasOf(await change.undo())
+  assert.equal(await fx.project(canvas.id, ref), 'active')
+  assert.deepEqual((await fx.preview(restored)).bytes, syntheticPng(92, 240))
+  assert.deepEqual((await fx.list()).receipt, before)
+  assert.deepEqual(fx.platform.activeHolds(entry.assetVersionId!), [])
+  assert.deepEqual(await fx.pending(), [])
+}
+
+async function textRestore(fx: Fixture) {
+  const created = await fx.personal('/entries', { kind: 'text', title: '助手撤销文本', content: '独立文本' })
+  assert.equal(created.status, 201, created.text)
+  const { entry } = created.body as { entry: PersonalAssetEntryView }
+  const canvas = await fx.imported(entry, '文本撤销')
+  const id = (await fx.refs(entry))[0]!.id
+  const count = fx.platform.holdEvents.length
+  const change = await fx.deleteNode(canvas)
+  canvasOf(await change.confirm())
+  assert.deepEqual(await fx.refs(entry), [])
+  const restored = canvasOf(await change.undo())
+  assert.deepEqual(restored.document, canvas.document)
+  assert.equal((await fx.refs(entry))[0]?.id, id)
+  assert.equal((await fx.ref(id))?.generation, 2)
+  assert.equal(fx.platform.holdEvents.length, count)
+  assert.deepEqual(await fx.pending(), [])
+}
+
+async function replaceBinding(fx: Fixture) {
+  const previous = await fx.addImage(94)
+  const next = await fx.addImage(95)
+  const original = await fx.imported(next, '同一节点替换个人素材')
+  const node = original.document.nodes[0]!
+  const empty = await fx.save(original, { ...original.document, nodes: [], media: [] })
+  const replaced = await fx.save(
+    empty,
+    { ...empty.document, nodes: [{ ...node, metadata: {} }] },
+    previous.id,
+  )
+  const ref = bindingOf(replaced.document.nodes[0]!)
+  const target = bindingOf(node)
+  // Old proposals can omit default ports, which parseCanvasDocument reconstructs.
+  const legacy = structuredClone(original.document)
+  Reflect.deleteProperty(legacy.nodes[0]!, 'ports')
+  const change = await fx.propose(replaced, legacy)
+  const switched = canvasOf(await change.confirm())
+  assert.equal(await fx.project(original.id, ref), 'released')
+  assert.equal(await fx.project(original.id, target), 'active')
+  assert.deepEqual(await fx.refs(previous), [])
+  assert.equal((await fx.refs(next)).length, 1)
+  assert.deepEqual((await fx.preview(switched)).bytes, syntheticPng(95, 240))
+  const restored = canvasOf(await change.undo())
+  assert.equal(await fx.project(original.id, ref), 'active')
+  assert.equal(await fx.project(original.id, target), 'released')
+  assert.equal((await fx.refs(previous)).length, 1)
+  assert.deepEqual(await fx.refs(next), [])
+  assert.deepEqual((await fx.preview(restored)).bytes, syntheticPng(94, 240))
+  assert.deepEqual(await fx.pending(), [])
+}
+
+async function collaborator(fx: Fixture) {
+  const { ctx, group } = fx
+  const member = await createActiveAccount(ctx, 'ic011-assistant-collab@example.test', '画布助手协作者')
+  const invite = await inviteMember(ctx, group.account.cookie, group.workspaceId, member.email, 'member')
+  await acceptInvitation(ctx, member.cookie, invite)
+  return fixture(ctx, fx.env, { ...group, account: member })
+}
+
+async function sharedOwner(fx: Fixture) {
+  const author = await collaborator(fx)
+  const image = await fx.addImage(97)
+  const canvas = await fx.imported(image, '协作撤销')
+  const [primary] = await fx.refs(image)
+  assert.ok(primary)
+  const sibling = await fx.imported(image, '同来源另一画布')
+  const other = (await fx.refs(image)).find((r) => r.id !== primary.id)
+  assert.ok(other)
+  const privateReceipt = (await author.list()).receipt
+  const change = await author.deleteNode(canvas)
+  assert.equal((await change.confirm(fx.group.account.cookie)).status, 404)
+  fx.platform.failNext('release')
+  canvasOf(await change.confirm())
+  const [pending] = await fx.pending()
+  assert.ok(pending)
+  assert.ok(fx.platform.isHeld(pending.platformVersionId, pending.holderId))
+  assert.deepEqual(await fx.refs(image), [other])
+  assert.equal((await change.undo(fx.group.account.cookie)).status, 404)
+  const before = (await fx.list()).receipt
+  const result = await change.undo()
+  assert.doesNotMatch(result.text, /personal-ref:|releasedResources|holderId|outboxId/u)
+  const restored = canvasOf(result)
+  assert.equal((await fx.list()).receipt.revision, before.revision + 1)
+  assert.deepEqual((await author.list()).receipt, privateReceipt)
+  assert.equal(fx.platform.isHeld(pending.platformVersionId, pending.holderId), false)
+  assert.deepEqual(await fx.pending(), [])
+  const renewed = await fx.ref(primary.id)
+  assert.equal(renewed?.generation, 2)
+  assert.equal(renewed?.state, 'active')
+  assert.ok(renewed)
+  const id = 'out_' + randomUUID()
+  await insertIc011AssetOutbox(fx.adminUrl, {
+    id,
+    workspaceId: fx.group.workspaceId,
+    ownerNamespace: fx.group.namespace,
+    platformVersionId: image.assetVersionId!,
+    holderId: 'personal-ref:' + primary.id,
   })
-  assert.equal(response.status, 201, response.text)
-  const grant = (response.body as { grant?: { id: string } }).grant
-  assert.ok(grant)
-  return grant.id
-}
-
-async function seedChange(
-  adminUrl: string,
-  group: Group,
-  input: {
-    canvasId: string
-    grantId: string
-    nodeId: string
-    baseVersion: number
-    before: CanvasDocument
-    after: CanvasDocument
-    status: 'pending' | 'applied'
-    appliedVersion?: number
-  },
-): Promise<string> {
-  return seedIc011AssistantChange(adminUrl, {
-    workspaceId: group.workspaceId,
-    ownerNamespace: group.namespace,
-    userId: group.account.userId,
-    canvasId: input.canvasId,
-    grantId: input.grantId,
-    nodeId: input.nodeId,
-    baseVersion: input.baseVersion,
-    beforeDocument: input.before,
-    afterDocument: input.after,
-    status: input.status,
-    ...(input.appliedVersion === undefined ? {} : { appliedVersion: input.appliedVersion }),
-  })
-}
-
-async function installReceiptFailureTrigger(adminUrl: string, userId: string): Promise<() => Promise<void>> {
-  return installIc011ReceiptFailureTrigger(adminUrl, userId)
-}
-
-async function referenceCount(ctx: FlowContext, group: Group, entryId: string): Promise<number> {
-  const entries = (await listPersonal(ctx, group.account.cookie, group.workspaceId)).entries
-  return entries.find((entry) => entry.id === entryId)?.references.length ?? 0
-}
-
-async function projectReferenceState(
-  env: ApiHttpTestEnvironment,
-  group: Group,
-  canvasId: string,
-  binding: AssetBinding,
-): Promise<string | undefined> {
-  return withAssetStore(
-    env,
-    async (store) =>
-      (await store.referenceFor(canvasId, binding.assetId, group.workspaceId, group.namespace))?.state,
+  await fx.drain(id)
+  assert.deepEqual(await fx.pending(), [])
+  assert.deepEqual(
+    fx.platform.activeHolds(image.assetVersionId!).sort(),
+    ['personal-entry:' + image.id, 'personal-ref:' + other.id, renewed.holderId].sort(),
   )
+  assert.equal((await fx.ref(other.id))?.generation, 1)
+  assert.deepEqual((await author.preview(restored)).bytes, syntheticPng(97, 240))
+  assert.deepEqual((await fx.preview(sibling)).bytes, syntheticPng(97, 240))
+  await revokedDuringHold(fx, author)
 }
 
-function canvasPersonalHolder(
-  versionId: string,
-  activeHolds: string[],
-  canvasId: string,
-  nodeId: string,
-): string {
-  const prefix = `canvas-personal:${canvasId}:${nodeId}:`
-  const holders = activeHolds.filter(
-    (holderId) => holderId.startsWith(prefix) && /^[0-9a-f]{8}$/.test(holderId.slice(prefix.length)),
-  )
-  assert.equal(holders.length, 1, `版本 ${versionId} 应有唯一项目持有`)
-  return holders[0]!
+async function revokedDuringHold(fx: Fixture, author: Fixture) {
+  const image = await fx.addImage(99)
+  const canvas = await fx.imported(image, '恢复等待期间降为只读')
+  const ref = bindingOf(canvas.document.nodes[0]!)
+  const change = await author.deleteNode(canvas)
+  const removed = canvasOf(await change.confirm())
+  const before = (await fx.list()).receipt
+  const gate = fx.platform.pauseNextHold()
+  const undo = change.undo()
+  await gate.started
+  try {
+    const path = '/v1/workspaces/' + fx.group.workspaceId + '/members/' + author.group.account.userId
+    const result = await fx.ctx.client.request(path, {
+      method: 'PATCH',
+      cookie: fx.group.account.cookie,
+      body: { role: 'viewer' },
+    })
+    assert.equal(result.status, 200, result.text)
+  } finally {
+    gate.release()
+  }
+  const denied = await undo
+  assert.equal(denied.status, 403, denied.text)
+  assert.deepEqual(await fx.open(canvas.id), removed)
+  assert.deepEqual((await fx.list()).receipt, before)
+  assert.deepEqual(fx.platform.activeHolds(ref.versionId), [])
+  assert.deepEqual(fx.platform.activeHolds(image.assetVersionId!), ['personal-entry:' + image.id])
+  assert.deepEqual(await fx.pending(), [])
 }
 
-async function pendingCanvasOutboxes(env: ApiHttpTestEnvironment, group: Group): Promise<number> {
-  return withAssetStore(
-    env,
-    async (store) => (await store.pendingOutbox(group.workspaceId, group.namespace)).length,
-  )
+async function concurrentSave(fx: Fixture) {
+  const image = await fx.addImage(98)
+  const canvas = await fx.imported(image, '撤销等待时继续保存')
+  const ref = bindingOf(canvas.document.nodes[0]!)
+  const change = await fx.deleteNode(canvas)
+  const removed = canvasOf(await change.confirm())
+  const gate = fx.platform.pauseNextHold()
+  const undo = change.undo()
+  await gate.started
+  let saved
+  try {
+    saved = await fx.save(removed, { ...removed.document, showImageInfo: !removed.document.showImageInfo })
+  } finally {
+    gate.release()
+  }
+  assert.equal((await undo).status, 409)
+  assert.deepEqual(await fx.open(canvas.id), saved)
+  assert.deepEqual(await fx.refs(image), [])
+  assert.deepEqual(fx.platform.activeHolds(ref.versionId), [])
+  assert.deepEqual(fx.platform.activeHolds(image.assetVersionId!), ['personal-entry:' + image.id])
+  assert.deepEqual(await fx.pending(), [])
 }
 
 export async function runAssistantResourceReleaseScenario(
@@ -214,118 +363,18 @@ export async function runAssistantResourceReleaseScenario(
   env: ApiHttpTestEnvironment,
   workspace: IcWorkspace,
 ): Promise<void> {
-  const group = groupOf(workspace)
-  const adminUrl = databaseAdminUrl(env.container.adminUrl, env.space.database)
-  const platform = env.platform
-  const image = await createImageEntry(ctx, workspace, 83)
-
-  const confirmCanvas = await importedCanvas(ctx, group, workspace, image, '助手确认释放')
-  const confirmNode = confirmCanvas.document.nodes[0]!
-  const confirmBinding = bindingOf(confirmNode)
-  const confirmHolder = canvasPersonalHolder(
-    confirmBinding.versionId,
-    platform.activeHolds(confirmBinding.versionId),
-    confirmCanvas.id,
-    confirmNode.id,
-  )
-  assert.equal(
-    platform.isHeld(
-      image.assetVersionId!,
-      `personal-ref:${
-        (await listPersonal(ctx, group.account.cookie, group.workspaceId)).entries.find(
-          (entry) => entry.id === image.id,
-        )!.references[0]!.id
-      }`,
-    ),
-    true,
-  )
-  const confirmGrant = await createGrant(ctx, group, confirmCanvas.id, confirmNode.id)
-  const confirmAfter = { ...confirmCanvas.document, nodes: [] }
-  const confirmChange = await seedChange(adminUrl, group, {
-    canvasId: confirmCanvas.id,
-    grantId: confirmGrant,
-    nodeId: confirmNode.id,
-    baseVersion: confirmCanvas.version,
-    before: confirmCanvas.document,
-    after: confirmAfter,
-    status: 'pending',
-  })
-
-  const dropConfirmTrigger = await installReceiptFailureTrigger(adminUrl, group.account.userId)
-  let failedConfirm
-  try {
-    failedConfirm = await ctx.client.request(
-      assistantPath(group.workspaceId, confirmCanvas.id, `/changes/${confirmChange}/confirm`),
-      { method: 'POST', cookie: group.account.cookie, body: {} },
-    )
-  } finally {
-    await dropConfirmTrigger()
-  }
-  assert.ok(failedConfirm.status >= 500, failedConfirm.text)
-  assert.deepEqual(await openCanvas(ctx, group, confirmCanvas.id), confirmCanvas)
-  assert.equal(await referenceCount(ctx, group, image.id), 1)
-  assert.equal(platform.isHeld(confirmBinding.versionId, confirmHolder), true)
-  assert.equal(await pendingCanvasOutboxes(env, group), 0)
-
-  const confirmedResponse = await ctx.client.request(
-    assistantPath(group.workspaceId, confirmCanvas.id, `/changes/${confirmChange}/confirm`),
-    { method: 'POST', cookie: group.account.cookie, body: {} },
-  )
-  const confirmed = canvasOf(confirmedResponse)
-  assert.equal(confirmed.version, confirmCanvas.version + 1)
-  assert.equal(confirmed.document.nodes.length, 0)
-  assert.equal(await projectReferenceState(env, group, confirmCanvas.id, confirmBinding), 'released')
-  assert.equal(await referenceCount(ctx, group, image.id), 0)
-  assert.equal(platform.isHeld(confirmBinding.versionId, confirmHolder), false)
-  assert.equal(await pendingCanvasOutboxes(env, group), 0)
-
-  const undoCanvas = await importedCanvas(ctx, group, workspace, image, '助手撤销释放')
-  const undoNode = undoCanvas.document.nodes[0]!
-  const undoBinding = bindingOf(undoNode)
-  const undoHolder = canvasPersonalHolder(
-    undoBinding.versionId,
-    platform.activeHolds(undoBinding.versionId),
-    undoCanvas.id,
-    undoNode.id,
-  )
-  const undoGrant = await createGrant(ctx, group, undoCanvas.id, undoNode.id)
-  const undoBefore = { ...undoCanvas.document, nodes: [] }
-  const undoChange = await seedChange(adminUrl, group, {
-    canvasId: undoCanvas.id,
-    grantId: undoGrant,
-    nodeId: undoNode.id,
-    baseVersion: undoCanvas.version - 1,
-    before: undoBefore,
-    after: undoCanvas.document,
-    status: 'applied',
-    appliedVersion: undoCanvas.version,
-  })
-
-  const dropUndoTrigger = await installReceiptFailureTrigger(adminUrl, group.account.userId)
-  let failedUndo
-  try {
-    failedUndo = await ctx.client.request(
-      assistantPath(group.workspaceId, undoCanvas.id, `/changes/${undoChange}/undo`),
-      { method: 'POST', cookie: group.account.cookie, body: {} },
-    )
-  } finally {
-    await dropUndoTrigger()
-  }
-  assert.ok(failedUndo.status >= 500, failedUndo.text)
-  assert.deepEqual(await openCanvas(ctx, group, undoCanvas.id), undoCanvas)
-  assert.equal(await referenceCount(ctx, group, image.id), 1)
-  assert.equal(platform.isHeld(undoBinding.versionId, undoHolder), true)
-  assert.equal(await pendingCanvasOutboxes(env, group), 0)
-
-  const undoneResponse = await ctx.client.request(
-    assistantPath(group.workspaceId, undoCanvas.id, `/changes/${undoChange}/undo`),
-    { method: 'POST', cookie: group.account.cookie, body: {} },
-  )
-  const undone = canvasOf(undoneResponse)
-  assert.equal(undone.version, undoCanvas.version + 1)
-  assert.equal(undone.document.nodes.length, 0)
-  assert.equal(await projectReferenceState(env, group, undoCanvas.id, undoBinding), 'released')
-  assert.equal(await referenceCount(ctx, group, image.id), 0)
-  assert.equal(platform.isHeld(undoBinding.versionId, undoHolder), false)
-  assert.equal(await pendingCanvasOutboxes(env, group), 0)
+  const fx = fixture(ctx, env, workspace)
+  const image = await fx.addImage(83)
+  const deleted = await releaseNode(fx, image)
+  await releaseNode(fx, image, true)
+  await outboxRollback(fx, deleted)
+  await lostLease(fx, deleted)
+  await lostLease(fx, deleted, true)
+  await restoreRelease(fx, deleted)
+  await invalidNewBinding(fx)
+  await textRestore(fx)
+  await deletedEntry(fx)
+  await replaceBinding(fx)
+  await sharedOwner(fx)
+  await concurrentSave(fx)
 }
