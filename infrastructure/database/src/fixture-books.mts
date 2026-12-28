@@ -111,6 +111,8 @@ function seedBookCreationRun(seed: BookSeed, bookId: string): Row {
   }
   return {
     id: `book-creation-${seed.label}-1`,
+    removedAt: null,
+    removedByUserId: null,
     bookId,
     workspaceId: seed.workspaceId,
     ownerNamespace: seed.ownerNamespace('cy'),

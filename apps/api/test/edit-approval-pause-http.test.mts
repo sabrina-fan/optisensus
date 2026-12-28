@@ -1,3 +1,4 @@
+import './support/cy-task-removal.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { corruptActiveCheckpointDigest } from '../../../infrastructure/database/support/cy-008-test-db.mts'

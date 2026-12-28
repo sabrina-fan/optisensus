@@ -293,6 +293,7 @@ async function publishLayout(
     where: {
       ...scope,
       id: flowId,
+      removedAt: null,
       stage: 'screenshots',
       screenshotMode: flow.screenshotMode,
       version,

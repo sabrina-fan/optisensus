@@ -266,5 +266,15 @@ export function useCreationCatalog(base: string, book: StudioBookDetail) {
       active = false
     }
   }, [base, book, refreshToken])
-  return { catalog, loading, error, setError, refresh }
+  return {
+    catalog,
+    loading,
+    error,
+    setError,
+    refresh,
+    forget: (id: string) =>
+      setCatalog((current) =>
+        current ? { ...current, runs: current.runs.filter((run) => run.id !== id) } : current,
+      ),
+  }
 }

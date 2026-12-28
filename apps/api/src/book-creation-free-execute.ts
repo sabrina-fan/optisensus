@@ -282,7 +282,7 @@ async function duplicateOf(
   run: CreationRunRecord,
   fingerprint: string,
 ): Promise<string | null> {
-  const runs = await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId)
+  const runs = await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId, true)
   const existingRun = runs.find(
     (entry) =>
       entry.id !== run.id &&

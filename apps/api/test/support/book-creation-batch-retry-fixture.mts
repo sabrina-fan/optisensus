@@ -180,6 +180,7 @@ function storeOf(state: World, onCreateRun?: (run: CreationRunRecord) => void) {
       state.runs.set(id, updated)
       return updated
     },
+    removedRunIds: async () => new Set<string>(),
     listRuns: async () => [...state.runs.values()],
     createRun: async (scope: BookWriteScope, run: CreationRunRecord) => {
       requireOwner(state, scope)

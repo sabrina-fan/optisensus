@@ -101,7 +101,9 @@ export async function reconcileAwaiting(
       item.status === 'awaiting-confirmation' && (requested === undefined || requested.includes(item.index)),
   )
   if (awaiting.length === 0) return batch
-  for (const item of awaiting) await recoveredItem(base, item, batch)
+  const removed = await base.store.removedRunIds(bookScopeOf(base.scope), base.bookId, batch.id)
+  for (const item of awaiting)
+    if (!item.runId || !removed.has(item.runId)) await recoveredItem(base, item, batch)
   return findBatchOrThrow(base, batch.id)
 }
 
@@ -354,6 +356,10 @@ async function runSelected(
   selected: readonly BatchItemRecord[],
   retry: boolean,
 ) {
+  // 领取租约前其他进程可能已移除目标，执行前再核对。
+  const removed = await base.store.removedRunIds(bookScopeOf(base.scope), base.bookId, batch.id)
+  if (selected.some((item) => item.runId && removed.has(item.runId)))
+    throw new BookError('BOOK_CREATION_RUN_NOT_FOUND', '创作记录不存在。')
   const lanes = new Map<string, Promise<void>>()
   const tasks: Promise<void>[] = []
   for (const item of selected) {

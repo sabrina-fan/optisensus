@@ -137,6 +137,7 @@ export type CreationCatalog = {
   freeModels: CreationModel[]
   defaultFreeProfileKey: string | null
   freeModelsError?: { code: string; message: string }
+  latestBatchId?: string | null
   runs: CreationRun[]
 }
 
@@ -390,4 +391,13 @@ export async function confirmStudioCreation(
     book: parseBook(payload, '确认自由创作响应无效'),
     creation: parseRun(payload.creation, '确认自由创作响应无效'),
   }
+}
+
+export async function removeStudioRun(base: string, bookId: string, run: CreationRun) {
+  const result = await requestCreation(
+    bookPath(base, bookId, `/creation/runs/${encodeURIComponent(run.id)}/remove`),
+    jsonInit('POST', { confirmed: true, version: run.version }),
+    '任务移除失败，请刷新后再试。',
+  )
+  if (result.status !== 'ok') throw new Error('无法确认移除结果，请刷新列表。')
 }

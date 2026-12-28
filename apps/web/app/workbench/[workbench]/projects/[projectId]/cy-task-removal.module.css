@@ -1,0 +1,31 @@
+.trigger {justify-self:end}
+.trigger,.confirm {
+ font: inherit;
+ font-size: 0.875rem;
+ color:var(--os-color-danger);
+ background: transparent;
+ cursor:pointer;
+ border:1px solid transparent;
+ padding:0.5rem 0.75rem;
+ border-radius:var(--os-radius-md);
+}
+.trigger:hover,.confirm {
+ background:var(--os-color-danger-bg);
+ border-color:var(--os-color-danger-border);
+}
+.trigger:disabled,.confirm:disabled {opacity:.55;cursor:default}
+.dialog {
+ width:min(26rem,90vw);
+ margin:auto;
+ padding:1.5rem;
+ border:1px solid var(--os-color-border);
+ border-radius:var(--os-radius-md);
+ background:var(--os-color-surface-raised);
+ color:var(--os-color-text);
+ box-shadow:0 12px 40px #0003;
+}
+.dialog::backdrop {background:rgb(15 18 22 / 52%)}
+.dialog h2 {font-size:1.2rem;margin:0}
+.dialog p {margin:1rem 0;line-height:1.65;overflow-wrap:anywhere}
+.dialog footer {display:flex;justify-content:flex-end;gap:.75rem}
+.error {color:var(--os-color-danger)}

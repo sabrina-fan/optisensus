@@ -89,7 +89,7 @@ export async function planForRequest(
 ): Promise<CreationPlanResult> {
   const index = ctx.runtime.draftIndex(ctx.loaded.state, draftId)
   const draft = ctx.loaded.state.drafts[index]!
-  const runs = overrides.runs ?? (await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId))
+  const runs = overrides.runs ?? (await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId, true))
   const source = sourceOf(ctx, request)
   const { history, batchUsed } = historyOfRuns(runs, request, draft)
   const plan = resolveCreationPlan({

@@ -212,7 +212,7 @@ function BatchActions({
   onRefresh: () => void
   onRetryFailed: () => void
 }) {
-  const failed = batch?.summary.failed ?? 0
+  const failed = batch?.items.filter((item) => item.status === 'failed').length ?? 0
   const active = batch?.status === 'running'
   return (
     <div className={styles.creationActions}>
@@ -286,6 +286,9 @@ export function StudioCreationBatchView(props: BatchViewProps) {
           data-status={batch.status}
         >
           <BatchCounts summary={batch.summary} />
+          {batch.summary.total > batch.items.length && (
+            <p className={styles.note}>汇总包含已移除的 {batch.summary.total - batch.items.length} 项。</p>
+          )}
           <BatchMetrics summary={batch.summary} />
           <BatchItems
             batch={batch}

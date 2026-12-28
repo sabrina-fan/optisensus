@@ -1,4 +1,6 @@
+import { withEditActivity } from './edit-approval-removal.js'
 import { randomUUID } from 'node:crypto'
+import { EditApprovalError } from './edit-approval/errors.js'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import {
   editApprovalCheckpointCreateRow,
@@ -65,6 +67,8 @@ type EditApprovalCheckpointUpdate = {
 }
 
 export type EditApprovalStore = {
+  activity<T>(id: string, operation: () => Promise<T>): Promise<T>
+  remove(scope: EditApprovalScope, id: string, version: number, userId: string): Promise<void>
   createFlow(input: EditApprovalCreateInput): Promise<{
     record: EditApprovalFlowRecord
     event: EditApprovalEventRecord
@@ -160,12 +164,12 @@ async function saveFlow(
   const record = { ...input.record, scope }
   const outcome = await client.$transaction(async (tx) => {
     const updated = await tx.projectEditApprovalFlow.updateMany({
-      where: { ...scopeWhere(scope), id: record.id, version: input.expectedVersion },
+      where: { ...scopeWhere(scope), removedAt: null, id: record.id, version: input.expectedVersion },
       data: flowUpdateData(record),
     })
     if (updated.count !== 1) {
       const existing = await tx.projectEditApprovalFlow.findFirst({
-        where: { ...scopeWhere(scope), id: record.id },
+        where: { ...scopeWhere(scope), removedAt: null, id: record.id },
       })
       return existing
         ? ({ kind: 'stale', currentVersion: oldVersionOf(existing) } as const)
@@ -193,12 +197,12 @@ async function resumeFlow(
   try {
     const outcome = await client.$transaction(async (tx) => {
       const updated = await tx.projectEditApprovalFlow.updateMany({
-        where: { ...scopeWhere(scope), id: record.id, version: input.expectedVersion },
+        where: { ...scopeWhere(scope), removedAt: null, id: record.id, version: input.expectedVersion },
         data: flowUpdateData(record),
       })
       if (updated.count !== 1) {
         const existing = await tx.projectEditApprovalFlow.findFirst({
-          where: { ...scopeWhere(scope), id: record.id },
+          where: { ...scopeWhere(scope), removedAt: null, id: record.id },
         })
         return existing
           ? ({ kind: 'stale', currentVersion: oldVersionOf(existing) } as const)
@@ -265,27 +269,10 @@ async function updateActiveCheckpoint(
 export async function connectEditApprovalStore(projectUrl: string): Promise<EditApprovalStore> {
   const client = await connectGeneratedClient('business', projectUrl)
   return {
+    activity: (id, operation) => withEditActivity(projectUrl, id, operation),
+    remove: (scope, id, version, userId) => removeEdit(client, checkedScope(scope), id, version, userId),
     createFlow: (input) => createFlow(client, input),
-    async listFlows(scope) {
-      const rows = await client.projectEditApprovalFlow.findMany({
-        where: scopeWhere(checkedScope(scope)),
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      })
-      return rows.map(editApprovalFlowRecord)
-    },
-    async findFlow(scope, id) {
-      const row = await client.projectEditApprovalFlow.findFirst({
-        where: { ...scopeWhere(checkedScope(scope)), id },
-      })
-      return row ? editApprovalFlowRecord(row) : null
-    },
-    async listEvents(scope, flowId) {
-      const rows = await client.projectEditApprovalEvent.findMany({
-        where: { ...scopeWhere(checkedScope(scope)), flowId },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      })
-      return rows.map(editApprovalEventRecord)
-    },
+    ...visibleFlowQueries(client),
     saveFlow: (input) => saveFlow(client, input),
     async findActiveCheckpoint(scope, flowId) {
       const row = await client.projectEditApprovalCheckpoint.findFirst({
@@ -318,6 +305,60 @@ export async function connectEditApprovalStore(projectUrl: string): Promise<Edit
     resumeFlow: (input) => resumeFlow(client, input),
     async disconnect() {
       await client.$disconnect()
+    },
+  }
+}
+
+async function removeEdit(
+  client: ConnectedBusinessClient,
+  scope: EditApprovalScope,
+  id: string,
+  version: number,
+  userId: string,
+) {
+  await client.$transaction(async (tx) => {
+    // 同一任务的两次移除串行，第二次按最新可见性返回 404。
+    await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtextextended(${id},806))::text)`
+    const where = { ...scopeWhere(scope), id, removedAt: null }
+    const row = await tx.projectEditApprovalFlow.findFirst({ where })
+    if (!row) throw new EditApprovalError('EDIT_APPROVAL_NOT_FOUND', '审批流程不存在或无权访问')
+    if (row.version !== version)
+      throw new EditApprovalError('EDIT_APPROVAL_VERSION_MISMATCH', '任务已更新，请刷新后再试。')
+    const [lock] = await tx.$queryRaw<
+      { column1: boolean }[]
+    >`VALUES (pg_try_advisory_xact_lock(hashtextextended(${id},805)))`
+    if (!lock?.column1) throw new EditApprovalError('EDIT_APPROVAL_BUSY', '任务正在处理，请稍后再试。')
+    const saved = await tx.projectEditApprovalFlow.updateMany({
+      where: { ...where, version },
+      data: { removedAt: new Date(), removedByUserId: userId, version: { increment: 1 } },
+    })
+    if (!saved.count) throw new EditApprovalError('EDIT_APPROVAL_CONFLICT', '任务已更新，请刷新后再试。')
+  })
+}
+
+function visibleFlowQueries(
+  client: ConnectedBusinessClient,
+): Pick<EditApprovalStore, 'listFlows' | 'findFlow' | 'listEvents'> {
+  return {
+    async listFlows(scope) {
+      const rows = await client.projectEditApprovalFlow.findMany({
+        where: { ...scopeWhere(checkedScope(scope)), removedAt: null },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
+      return rows.map(editApprovalFlowRecord)
+    },
+    async findFlow(scope, id) {
+      const row = await client.projectEditApprovalFlow.findFirst({
+        where: { ...scopeWhere(checkedScope(scope)), id, removedAt: null },
+      })
+      return row ? editApprovalFlowRecord(row) : null
+    },
+    async listEvents(scope, flowId) {
+      const rows = await client.projectEditApprovalEvent.findMany({
+        where: { ...scopeWhere(checkedScope(scope)), flowId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
+      return rows.map(editApprovalEventRecord)
     },
   }
 }

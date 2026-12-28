@@ -5,6 +5,7 @@ import {
   editApprovalErrorText,
   fetchEditApprovalDetail,
   fetchEditApprovalFlows,
+  removeEditTask,
   fetchEditApprovalOptions,
 } from '../../../../../../lib/edit-approval-client.ts'
 import { editApprovalSummaryOf } from '../../../../../../lib/edit-approval-model.ts'
@@ -32,6 +33,7 @@ export type EditApprovalDocuments = {
   setNotice: Dispatch<SetStateAction<string | null>>
   setResume: Dispatch<SetStateAction<EditResumeSummary | null>>
   select: (editId: string) => void
+  remove: (flow: EditApprovalSummary) => Promise<void>
   refresh: () => void
   applyDetail: (detail: EditApprovalDetail) => void
 }
@@ -271,6 +273,27 @@ export function useEditApprovalDocuments(base: string): EditApprovalDocuments {
     setNotice: state.setNotice,
     setResume: state.setResume,
     select,
+    async remove(flow) {
+      state.setBusy('remove')
+      state.setError(null)
+      state.setNotice(null)
+      try {
+        await removeEditTask(base, flow)
+        const remaining = state.flows.filter((entry) => entry.editId !== flow.editId)
+        state.setFlows(remaining)
+        if (state.selectedId === flow.editId) {
+          state.setResume(null)
+          state.setDetail(null)
+          const index = state.flows.findIndex((entry) => entry.editId === flow.editId)
+          const next = remaining[index] ?? remaining.at(-1)
+          state.setSelectedId(next?.editId ?? null)
+          if (next) await loadDetail(base, next.editId)
+        }
+        state.setNotice('任务已移除，素材和已导出的成片已保留。')
+      } finally {
+        state.setBusy(null)
+      }
+    },
     refresh,
     applyDetail,
   }

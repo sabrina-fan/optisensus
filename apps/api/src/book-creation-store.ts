@@ -1,6 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { businessDbNull, type BusinessModels, type ConnectedBusinessClient } from '@optisensus/database'
-import { lockBatchWrite, type BookWriteScope } from './book-creation-batch-store.js'
+import {
+  businessDbNull,
+  type BusinessModels,
+  type BusinessTransaction,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
+import {
+  findBatch,
+  lockBatchVisibility,
+  lockBatchWrite,
+  type BookWriteScope,
+} from './book-creation-batch-store.js'
 import { BookError } from './books/errors.js'
 import type { CreationRunRecord } from './books/creation-types.js'
 import type { BookScope } from './books/types.js'
@@ -27,7 +37,9 @@ type CreationRunPatch = Partial<
 >
 
 export type CreationRunStore = {
-  listRuns(scope: BookScope, bookId: string): Promise<CreationRunRecord[]>
+  removeRun(input: Parameters<typeof removeCreation>[1]): Promise<void>
+  removedRunIds(scope: BookScope, bookId: string, batchId: string): Promise<Set<string>>
+  listRuns(scope: BookScope, bookId: string, includeRemoved?: boolean): Promise<CreationRunRecord[]>
   createRun(scope: BookWriteScope, input: CreationRunInput): Promise<CreationRunRecord>
   findRun(scope: BookScope, bookId: string, runId: string): Promise<CreationRunRecord | null>
   updateRun(
@@ -110,10 +122,11 @@ async function listRuns(
   client: BusinessModels,
   scope: BookScope,
   bookId: string,
+  includeRemoved = false,
 ): Promise<CreationRunRecord[]> {
   const checked = checkedScope(scope)
   const rows = await client.bookCreationRun.findMany({
-    where: { bookId, ...scopeWhere(checked) },
+    where: { bookId, ...scopeWhere(checked), ...(includeRemoved ? {} : { removedAt: null }) },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   })
   return rows.map((row) => runRecordOf(row as unknown as Record<string, unknown>))
@@ -184,7 +197,7 @@ async function findRun(
   runId: string,
 ): Promise<CreationRunRecord | null> {
   const row = await client.bookCreationRun.findFirst({
-    where: { id: runId, bookId, ...scopeWhere(checkedScope(scope)) },
+    where: { id: runId, removedAt: null, bookId, ...scopeWhere(checkedScope(scope)) },
   })
   return row ? runRecordOf(row as unknown as Record<string, unknown>) : null
 }
@@ -225,7 +238,7 @@ async function updateRun(
 ): Promise<CreationRunRecord> {
   const checked = checkedScope(input.scope)
   const now = new Date()
-  const where = { id: input.runId, bookId: input.bookId, ...scopeWhere(checked) }
+  const where = { id: input.runId, removedAt: null, bookId: input.bookId, ...scopeWhere(checked) }
   return client.$transaction(async (transaction) => {
     await requireBook(transaction, checked, input.bookId)
     await lockBatchWrite(transaction, input.scope, input.bookId)
@@ -250,10 +263,65 @@ async function updateRun(
 export async function connectCreationRunStore(client: ConnectedBusinessClient): Promise<CreationRunStore> {
   const dbNull = await businessDbNull()
   return {
-    listRuns: (scope, bookId) => listRuns(client, scope, bookId),
+    removeRun: (input) => removeCreation(client, { ...input, scope: checkedScope(input.scope) }),
+    async removedRunIds(scope, bookId, batchId) {
+      const rows = await client.bookCreationRun.findMany({
+        where: { ...scopeWhere(checkedScope(scope)), bookId, batchId, removedAt: { not: null } },
+        select: { id: true },
+      })
+      return new Set(rows.map((row) => String(row.id)))
+    },
+    listRuns: (scope, bookId, includeRemoved) => listRuns(client, scope, bookId, includeRemoved),
     createRun: (scope, input) => createRun(client, dbNull, scope, input),
     findRun: (scope, bookId, runId) => findRun(client, scope, bookId, runId),
     updateRun: (scope, bookId, runId, expectedVersion, patch) =>
       updateRun(client, dbNull, { scope, bookId, runId, expectedVersion, patch }),
   }
+}
+
+type Removal = { scope: BookScope; bookId: string; id: string; version: number; userId: string }
+
+async function requireIdleBatch(tx: BusinessTransaction, input: Removal, batchId: string) {
+  await lockBatchVisibility(tx, batchId)
+  const batch = await findBatch(tx, input.scope, input.bookId, batchId)
+  if (
+    !batch ||
+    batch.status === 'running' ||
+    (batch.summary.lease?.expiresAt ?? 0) > Date.now() ||
+    batch.items.some((item) => item.status === 'pending' || item.status === 'running')
+  ) {
+    throw new BookError('BOOK_CREATION_BATCH_RUNNING', '批次仍在执行中，请稍后查看结果。')
+  }
+}
+
+function missing() {
+  return new BookError('BOOK_CREATION_RUN_NOT_FOUND', '创作记录不存在。')
+}
+
+function requireIdleRender(value: unknown) {
+  const render = value as { leaseUntil?: number; stage?: string; invocationId?: string } | null
+  if (render?.stage === 'model-pending' && render.invocationId)
+    throw new BookError('BOOK_CREATION_STATE_INVALID', '模型回执待查，请先在原记录中再次确认查单。')
+  if (Number(render?.leaseUntil) > Date.now())
+    throw new BookError('BOOK_CREATION_STATE_INVALID', '创作仍在执行。')
+}
+
+function removeCreation(client: ConnectedBusinessClient, input: Removal) {
+  const { scope, bookId, id, version, userId } = input
+  const where = { ...scopeWhere(scope), bookId, id, removedAt: null }
+  return client.$transaction(async (tx) => {
+    const run = await tx.bookCreationRun.findFirst({ where })
+    if (!run) throw missing()
+    if (typeof run.batchId === 'string') await requireIdleBatch(tx, input, run.batchId)
+    requireIdleRender(run.render)
+    if (run.version === version) {
+      const result = await tx.bookCreationRun.updateMany({
+        where: { ...where, version },
+        data: { removedAt: new Date(), removedByUserId: userId, version: { increment: 1 } },
+      })
+      if (result.count === 1) return
+      if (!(await tx.bookCreationRun.findFirst({ where }))) throw missing()
+    }
+    throw new BookError('BOOK_CREATION_STATE_INVALID', '任务已更新，请刷新后再试。')
+  })
 }

@@ -161,22 +161,35 @@ export class EditRevisionHttpService {
     }
   }
 
+  private active(
+    route: EditApprovalRoute,
+    editId: string,
+    action: string,
+    writable: boolean,
+    operation: (scope: EditApprovalHttpScope) => Promise<AccessResult>,
+  ) {
+    return this.context.run(route, action, writable, async (scope) => {
+      const store = await this.resources.approvalDb.store()
+      return store.activity(editId, () => operation(scope))
+    })
+  }
+
   getWorkspace(route: EditApprovalRoute, editId: string): Promise<AccessResult> {
-    return this.context.run(route, 'read_edit_revisions', false, async (scope) => ({
+    return this.active(route, editId, 'read_edit_revisions', false, async (scope) => ({
       status: 200,
       body: await this.buildWorkspace(scope, editId),
     }))
   }
 
   layoutPreview(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'generate_edit_patch', true, async (scope) => ({
+    return this.active(route, editId, 'generate_edit_patch', true, async (scope) => ({
       status: 200,
       body: await this.layout.prepare({ scope, route, flow: await this.loadFlow(scope, editId) }, body),
     }))
   }
 
   createAnnotation(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'create_edit_annotation', true, async (scope) => {
+    return this.active(route, editId, 'create_edit_annotation', true, async (scope) => {
       const started = Date.now()
       const flow = await this.loadFlow(scope, editId)
       const revisions = await this.ensureRevisions(scope, flow)
@@ -200,7 +213,7 @@ export class EditRevisionHttpService {
     annotationId: string,
     attachmentId: string,
   ): Promise<AccessResult> {
-    return this.context.run(route, 'remove_edit_annotation_attachment', true, async (scope) => {
+    return this.active(route, editId, 'remove_edit_annotation_attachment', true, async (scope) => {
       const started = Date.now()
       await this.loadFlow(scope, editId)
       await this.annotations.removeAttachment({
@@ -215,7 +228,7 @@ export class EditRevisionHttpService {
   }
 
   generatePatch(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'generate_edit_patch', true, async (scope) => {
+    return this.active(route, editId, 'generate_edit_patch', true, async (scope) => {
       const started = Date.now()
       const flow = await this.loadFlow(scope, editId)
       const revisions = await this.ensureRevisions(scope, flow)
@@ -243,7 +256,7 @@ export class EditRevisionHttpService {
     patchId: string,
     body: unknown,
   ): Promise<AccessResult> {
-    return this.context.run(route, 'reject_edit_patch', true, async (scope) => {
+    return this.active(route, editId, 'reject_edit_patch', true, async (scope) => {
       const started = Date.now()
       await this.loadFlow(scope, editId)
       await this.patches.reject({ scope, editFlowId: editId, patchId, body, started })
@@ -257,7 +270,7 @@ export class EditRevisionHttpService {
     patchId: string,
     body: unknown,
   ): Promise<AccessResult> {
-    return this.context.run(route, 'apply_edit_patch', true, async (scope) => {
+    return this.active(route, editId, 'apply_edit_patch', true, async (scope) => {
       const started = Date.now()
       const flow = await this.loadFlow(scope, editId)
       const revisions = await this.ensureRevisions(scope, flow)
@@ -280,7 +293,7 @@ export class EditRevisionHttpService {
   }
 
   undoRevision(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'undo_edit_revision', true, async (scope) => {
+    return this.active(route, editId, 'undo_edit_revision', true, async (scope) => {
       const started = Date.now()
       const flow = await this.loadFlow(scope, editId)
       const revisions = await this.ensureRevisions(scope, flow)

@@ -22,6 +22,7 @@ export type EditApprovalErrorCode =
   | 'EDIT_APPROVAL_NO_CHANGE'
   | 'EDIT_APPROVAL_RENDER_FAILED'
   | 'EDIT_APPROVAL_PLAYBACK_UNAVAILABLE'
+  | 'EDIT_APPROVAL_BUSY'
   | 'EDIT_APPROVAL_CONFLICT'
   | 'EDIT_APPROVAL_PAUSED'
   | 'EDIT_APPROVAL_ALREADY_PAUSED'
@@ -75,6 +76,7 @@ export const EDIT_APPROVAL_FAILURES: Readonly<Record<EditApprovalErrorCode, Edit
   EDIT_APPROVAL_NO_CHANGE: { status: 422, message: '新版本输入与当前版本一致，无需换版。' },
   EDIT_APPROVAL_RENDER_FAILED: { status: 502, message: '样片或成片渲染未通过核对。' },
   EDIT_APPROVAL_PLAYBACK_UNAVAILABLE: { status: 502, message: '播放授权暂不可用，请刷新后重试。' },
+  EDIT_APPROVAL_BUSY: { status: 409, message: '任务正在处理，请稍后再试。' },
   EDIT_APPROVAL_CONFLICT: { status: 409, message: '审批流程已被更新，请刷新后重试。' },
   EDIT_APPROVAL_PAUSED: {
     status: 409,

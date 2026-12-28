@@ -407,6 +407,8 @@ model BookCreationRun {
   sourceExportId String?  @map("source_export_id")
   draftExportId  String?  @map("draft_export_id")
   errorCode      String?  @map("error_code")
+  removedAt       DateTime? @map("removed_at")
+  removedByUserId String?   @map("removed_by_user_id")
   createdByUserId String  @map("created_by_user_id")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
@@ -2444,6 +2446,8 @@ model ProjectEditApprovalFlow {
   stage                   String
   version                 Int
   stateJson               Json     @map("state_json")
+  removedAt       DateTime? @map("removed_at")
+  removedByUserId String?   @map("removed_by_user_id")
   createdByUserId         String   @map("created_by_user_id")
   createdAt               DateTime @default(now()) @map("created_at")
   updatedByUserId         String   @map("updated_by_user_id")

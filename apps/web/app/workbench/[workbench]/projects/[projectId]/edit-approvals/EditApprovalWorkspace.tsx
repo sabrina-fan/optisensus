@@ -241,7 +241,8 @@ function WorkspaceTop({
       <EditFlowList
         flows={state.flows}
         selectedId={state.selectedId}
-        busy={state.busy}
+        busy={state.detailLoading ? 'detail' : state.busy}
+        onRemove={canWrite ? state.remove : undefined}
         onSelect={state.select}
       />
     </div>

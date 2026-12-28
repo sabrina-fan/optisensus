@@ -1,3 +1,4 @@
+import { confirmedVersion } from './cy-task-removal.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { EditApprovalBindingService } from './edit-approval-binding.service.js'
@@ -55,6 +56,22 @@ export class EditApprovalHttpService {
     @Inject(EditApprovalPauseService) private readonly pauses: EditApprovalPauseService,
     @Inject(ProjectHistoryArchiveService) private readonly archive: ProjectHistoryArchiveService,
   ) {}
+
+  remove(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
+    return this.context.run(route, 'remove_edit_approval', true, async (scope) => {
+      const version = confirmedVersion(body)
+      if (version === null) throw invalidApprovalInput()
+      const started = Date.now()
+      await (await this.context.store()).remove(editApprovalScopeOf(scope), editId, version, scope.userId)
+      await this.context.audit(scope, 'remove_edit_approval', {
+        resourceType: 'edit_approval',
+        resourceId: editId,
+        resultSummary: { version },
+        durationMs: Date.now() - started,
+      })
+      return { status: 200, body: { status: 'ok' } }
+    })
+  }
 
   private async detailBody(
     scope: EditApprovalHttpScope,
@@ -217,12 +234,12 @@ export class EditApprovalHttpService {
   }
 
   approvals(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'approve_edit_stage', true, async (scope) => {
+    return this.context.active(route, editId, 'approve_edit_stage', async (scope) => {
       const started = Date.now()
-      const parsed = parseApprovalBody(body)
-      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      const parsed = parseApprovalBody(body)
+      if (!parsed) throw invalidApprovalInput()
       await this.assertNotPaused(scope, record)
       const outcome = await this.approveOutcome(scope, record, parsed)
       const action = approvalActionName(parsed)
@@ -243,12 +260,12 @@ export class EditApprovalHttpService {
   }
 
   rechoose(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'rechoose_edit_candidates', true, async (scope) => {
+    return this.context.active(route, editId, 'rechoose_edit_candidates', async (scope) => {
       const started = Date.now()
-      const parsed = parseVersionBody(body)
-      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      const parsed = parseVersionBody(body)
+      if (!parsed) throw invalidApprovalInput()
       await this.assertNotPaused(scope, record)
       const now = new Date().toISOString()
       const result = rechooseCandidates(flowSnapshotOf(record), parsed, scope.userId, now)
@@ -268,12 +285,12 @@ export class EditApprovalHttpService {
   }
 
   revoke(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'revoke_edit_approval', true, async (scope) => {
+    return this.context.active(route, editId, 'revoke_edit_approval', async (scope) => {
       const started = Date.now()
-      const parsed = parseRevokeBody(body)
-      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      const parsed = parseRevokeBody(body)
+      if (!parsed) throw invalidApprovalInput()
       await this.assertNotPaused(scope, record)
       const now = new Date().toISOString()
       const result = revokeApprovals(flowSnapshotOf(record), parsed, scope.userId, now)
@@ -293,12 +310,12 @@ export class EditApprovalHttpService {
   }
 
   revise(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'revise_edit_version', true, async (scope) => {
+    return this.context.active(route, editId, 'revise_edit_version', async (scope) => {
       const started = Date.now()
-      const parsed = parseReviseBody(body)
-      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      const parsed = parseReviseBody(body)
+      if (!parsed) throw invalidApprovalInput()
       await this.assertNotPaused(scope, record)
       assertFlowVersion(record, parsed.version)
       const resolved = await this.binding.resolve(scope, {
@@ -333,12 +350,12 @@ export class EditApprovalHttpService {
   }
 
   pause(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'pause_edit_approval', true, async (scope) => {
+    return this.context.active(route, editId, 'pause_edit_approval', async (scope) => {
       const started = Date.now()
-      const parsed = parsePauseBody(body)
-      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      const parsed = parsePauseBody(body)
+      if (!parsed) throw invalidApprovalInput()
       const outcome = await this.pauses.pause(scope, record, parsed)
       await this.context.audit(scope, 'pause_edit_approval', {
         resourceType: 'edit_approval',
@@ -361,12 +378,12 @@ export class EditApprovalHttpService {
   }
 
   resume(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
-    return this.context.run(route, 'resume_edit_approval', true, async (scope) => {
+    return this.context.active(route, editId, 'resume_edit_approval', async (scope) => {
       const started = Date.now()
-      const parsed = parseResumeBody(body)
-      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      const parsed = parseResumeBody(body)
+      if (!parsed) throw invalidApprovalInput()
       const outcome = await this.pauses.resume(scope, record, parsed)
       await this.context.audit(scope, 'resume_edit_approval', {
         resourceType: 'edit_approval',

@@ -7,6 +7,7 @@ import {
 } from '../../../../../../lib/book-studio-creation-batch-client.ts'
 import {
   confirmStudioCreation,
+  removeStudioRun,
   createStudioCreation,
   planStudioCreation,
   type CreationCatalog,
@@ -273,6 +274,24 @@ export function useCreationActions(input: CreationActionsInput) {
       if (!inFlight.current) addBatchAction(ctx)
     },
     submitBatch: () => void runExclusive(() => submitBatchAction(ctx)),
+    removeRun: (run: CreationRun) =>
+      runExclusive(async () => {
+        ctx.feedback.setBusy('remove:' + run.id)
+        ctx.feedback.setError(null)
+        ctx.feedback.setNotice(null)
+        try {
+          await removeStudioRun(ctx.base, ctx.book.id, run)
+          ctx.batch.clearCheck(run.id)
+          ctx.catalogState.forget(run.id)
+          const batch = ctx.batchState.batch
+          if (batch && run.batchId === batch.id) {
+            ctx.batchState.setBatch({ ...batch, items: batch.items.filter((item) => item.runId !== run.id) })
+          }
+          ctx.feedback.setNotice('任务已移除，素材和已导出的成片已保留。')
+        } finally {
+          ctx.feedback.setBusy(null)
+        }
+      }),
     confirmRun: (run: CreationRun) => void runExclusive(() => confirmRunAction(ctx, run)),
     retryBatch: (indexes?: number[]) => void runExclusive(() => retryBatchAction(ctx, indexes)),
     refreshBatch: () => void runExclusive(() => reloadBatch(ctx)),

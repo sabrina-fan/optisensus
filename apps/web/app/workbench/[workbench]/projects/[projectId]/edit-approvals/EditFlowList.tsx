@@ -1,5 +1,6 @@
 'use client'
 
+import { CyTaskRemoval } from '../CyTaskRemoval.tsx'
 import { editModeLabel, editStageLabel, shortEditDigest } from '../../../../../../lib/edit-approval-model.ts'
 import type { EditApprovalSummary } from '../../../../../../lib/edit-approval-types.ts'
 import styles from './edit-approval.module.css'
@@ -9,11 +10,13 @@ function FlowItem({
   selected,
   disabled,
   onSelect,
+  onRemove,
 }: {
   flow: EditApprovalSummary
   selected: boolean
   disabled: boolean
   onSelect: (editId: string) => void
+  onRemove: ((flow: EditApprovalSummary) => Promise<void>) | undefined
 }) {
   return (
     <li>
@@ -34,6 +37,7 @@ function FlowItem({
             {editStageLabel(flow.stage)}
           </span>
           <span className={styles.tag}>v{flow.version}</span>
+          <span className={styles.tag}>#{flow.editId.slice(-8)}</span>
         </span>
         <span className={styles.listMeta}>
           {editModeLabel(flow.screenshotMode)} · {flow.animationTitle} · 提案 v{flow.proposalRevision}
@@ -42,6 +46,14 @@ function FlowItem({
           样片 {shortEditDigest(flow.sampleOutputSha256)} · 成片 {shortEditDigest(flow.finalOutputSha256)}
         </span>
       </button>
+      {onRemove && (
+        <CyTaskRemoval
+          key={flow.version}
+          label={flow.title + ' · #' + flow.editId.slice(-8)}
+          disabled={disabled}
+          onRemove={() => onRemove(flow)}
+        />
+      )}
     </li>
   )
 }
@@ -51,11 +63,13 @@ export function EditFlowList({
   selectedId,
   busy,
   onSelect,
+  onRemove,
 }: {
   flows: EditApprovalSummary[]
   selectedId: string | null
   busy: string | null
   onSelect: (editId: string) => void
+  onRemove: ((flow: EditApprovalSummary) => Promise<void>) | undefined
 }) {
   return (
     <section className={styles.panel} data-testid="edit-flow-list">
@@ -80,6 +94,7 @@ export function EditFlowList({
               flow={flow}
               selected={flow.editId === selectedId}
               disabled={busy !== null}
+              onRemove={onRemove}
               onSelect={onSelect}
             />
           ))}

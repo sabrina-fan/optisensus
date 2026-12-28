@@ -311,3 +311,12 @@ export function editApprovalErrorText(cause: unknown, fallback: string): string 
   if (cause instanceof Error && cause.message.length > 0) return cause.message
   return fallback
 }
+
+export async function removeEditTask(base: string, flow: EditApprovalSummary) {
+  const result = await requestObject(
+    `${base}/${encodeURIComponent(flow.editId)}/remove`,
+    jsonInit('POST', { confirmed: true, version: flow.version }),
+    '任务移除失败，请刷新后再试。',
+  )
+  if (result.status !== 'ok') throw new Error('无法确认移除结果，请刷新列表。')
+}

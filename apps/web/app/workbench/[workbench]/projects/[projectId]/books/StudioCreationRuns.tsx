@@ -1,5 +1,6 @@
 'use client'
 
+import { CyTaskRemoval } from '../CyTaskRemoval.tsx'
 import type {
   CreationCatalog,
   CreationFreeMeta,
@@ -175,6 +176,7 @@ function RunSummaryHint({ run }: { run: CreationRun }) {
 }
 
 function RunCard({
+  onRemove,
   run,
   catalog,
   checked,
@@ -183,6 +185,7 @@ function RunCard({
   onCheck,
   onConfirm,
 }: {
+  onRemove: () => Promise<void>
   run: CreationRun
   catalog: CreationCatalog
   checked: boolean
@@ -220,6 +223,14 @@ function RunCard({
         onConfirm={onConfirm}
       />
       <FreeEvidence run={run} />
+      {canWrite && (
+        <CyTaskRemoval
+          key={run.version}
+          label={runModeSummary(run, catalog) + ' · #' + run.id.slice(-8)}
+          disabled={busy}
+          onRemove={onRemove}
+        />
+      )}
     </article>
   )
 }
@@ -235,7 +246,7 @@ export function StudioCreationRuns(props: RunsProps) {
       </div>
       {ordered.length === 0 ? (
         <p className={styles.note} data-testid="creation-no-runs">
-          还没有创作记录。五种模式与批量创作的结果都会保留在这里，刷新或重启后仍可查看。
+          还没有创作记录。这里会显示单条与批量制作任务。
         </p>
       ) : (
         <div className={styles.creationRunList}>
@@ -245,7 +256,8 @@ export function StudioCreationRuns(props: RunsProps) {
               run={run}
               catalog={catalog}
               checked={batch.checks[run.id] === true}
-              busy={feedback.busy === `confirm:${run.id}`}
+              busy={feedback.busy !== null}
+              onRemove={() => actions.removeRun(run)}
               canWrite={canWrite}
               onCheck={(checked) => batch.setCheck(run.id, checked)}
               onConfirm={() => actions.confirmRun(run)}

@@ -27,6 +27,7 @@ import {
   creationBatchPairOperation,
   creationCatalogOperation,
   creationConfirmOperation,
+  creationRemoveOperation,
   creationCreateOperation,
   creationPlanOperation,
 } from './book-creation-operations.js'
@@ -178,6 +179,15 @@ export class BookStudioService {
     body: unknown,
   ): Promise<AccessResult> {
     return creationCreateOperation(this.runtime, route, bookId, draftId, body)
+  }
+
+  async creationRemove(
+    route: BookStudioRoute,
+    bookId: string,
+    runId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return creationRemoveOperation(this.runtime, route, bookId, runId, body)
   }
 
   async creationConfirm(

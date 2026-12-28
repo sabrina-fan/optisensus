@@ -124,6 +124,8 @@ function flowRow(seed: EditApprovalSeed): Row {
     stage: 'screenshots',
     version: 1,
     stateJson: stateJson(seed),
+    removedAt: null,
+    removedByUserId: null,
     createdByUserId: `user-${seed.label}`,
     createdAt: CREATED_AT,
     updatedByUserId: `user-${seed.label}`,

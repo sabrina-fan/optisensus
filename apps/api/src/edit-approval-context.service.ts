@@ -90,6 +90,18 @@ export class EditApprovalContextService {
     }
   }
 
+  active(
+    route: EditApprovalRoute,
+    editId: string,
+    action: string,
+    operation: (scope: EditApprovalHttpScope) => Promise<AccessResult>,
+  ) {
+    return this.run(route, action, true, async (scope) => {
+      const store = await this.store()
+      return store.activity(editId, () => operation(scope))
+    })
+  }
+
   private async fail(
     scope: EditApprovalHttpScope,
     action: string,

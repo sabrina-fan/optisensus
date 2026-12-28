@@ -21,7 +21,7 @@ async function reserveFreeContext(ctx: CreationContext, run: CreationRunRecord) 
   const draft = ctx.loaded.state.drafts[ctx.runtime.draftIndex(ctx.loaded.state, run.draftId)]!
   if (!draft.audio) throw new BookError('BOOK_CREATION_CONFIRMATION_INVALID', '请先绑定配音。')
   const scope = bookScopeOf(ctx.scope)
-  const history = await ctx.store.listRuns(scope, ctx.bookId)
+  const history = await ctx.store.listRuns(scope, ctx.bookId, true)
   if (
     history.some(
       (other) =>

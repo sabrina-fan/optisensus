@@ -45,6 +45,13 @@ export class EditApprovalController {
     )
   }
 
+  @Post(`${base}/:editId/remove`)
+  remove(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'edit_approval.request_failed', () =>
+      this.edits.remove(routeOf(request), routeParam(request, 'editId'), request.body),
+    )
+  }
+
   @Post(`${base}/:editId/approvals`)
   approvals(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'edit_approval.request_failed', () =>

@@ -1,3 +1,5 @@
+import { confirmedVersion } from './cy-task-removal.js'
+import { batchKeyOf, isBatchLocked, batchRunning } from './book-creation-batch-sync.js'
 import { creationCatalogStyles } from './book-creation-catalog.ts'
 import type { AccessResult } from './access-policy.js'
 import type { CreationContext } from './book-creation-planner.js'
@@ -102,6 +104,7 @@ export async function creationCatalogOperation(
           freeModels: models.freeModels,
           defaultFreeProfileKey: models.defaultFreeProfileKey,
           ...(models.freeModelsError === undefined ? {} : { freeModelsError: models.freeModelsError }),
+          latestBatchId: await store.latestBatchId(bookScopeOf(scope), bookId),
           runs: runs.map(creationRunView),
         },
       },
@@ -167,6 +170,28 @@ export async function creationCreateOperation(
   })
 }
 
+export function creationRemoveOperation(
+  runtime: BookStudioRuntime,
+  route: BookStudioRoute,
+  bookId: string,
+  runId: string,
+  body: unknown,
+): Promise<AccessResult> {
+  return runtime.withScope(route, 'book_studio_creation_remove', true, async (scope) => {
+    runtime.requireBookId(bookId)
+    const version = confirmedVersion(body)
+    if (version === null) throw new BookError('INVALID_BOOK_INPUT', '请求参数不合法')
+    const store = await runtime.database.store()
+    const key = bookScopeOf(scope)
+    const run = await store.findRun(key, bookId, runId)
+    if (!run) throw new BookError('BOOK_CREATION_RUN_NOT_FOUND', '创作记录不存在。')
+    if (run.batchId && isBatchLocked(batchKeyOf(scope, bookId, run.batchId))) throw batchRunning()
+    await store.removeRun({ scope: key, bookId, id: runId, userId: scope.userId, version })
+    runtime.audit(scope, 'book_creation_remove', bookId, { runId, version })
+    return { status: 200, body: { status: 'ok' } }
+  })
+}
+
 export async function creationConfirmOperation(
   runtime: BookStudioRuntime,
   route: BookStudioRoute,
@@ -176,11 +201,11 @@ export async function creationConfirmOperation(
 ): Promise<AccessResult> {
   return runtime.withScope(route, 'book_studio_creation_confirm', true, async (scope) => {
     runtime.requireBookId(bookId)
-    const parsed = parseCreationConfirmBody(body)
     const store = await runtime.database.store()
     const loaded = await runtime.loaded(store, scope, bookId)
     const run = await store.findRun(bookScopeOf(scope), bookId, runId)
     if (run === null) throw new BookError('BOOK_CREATION_RUN_NOT_FOUND', '创作记录不存在。')
+    const parsed = parseCreationConfirmBody(body)
     const ctx: CreationContext = { runtime, store, scope, loaded, bookId }
     try {
       const confirmed = await confirmFreeCreation(ctx, run, parsed)

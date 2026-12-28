@@ -44,16 +44,18 @@ async function batchResponse(
   const loaded = await runtime.loaded(store, scope, bookId)
   const book = await runtime.bookView(scope, loaded)
   const runs = await store.listRuns(bookScopeOf(scope), bookId)
+  const removed = await store.removedRunIds(bookScopeOf(scope), bookId, batch.id)
+  const items = batch.items.filter((item) => !item.runId || !removed.has(item.runId))
   const byId = new Map(runs.map((run) => [run.id, run]))
   const creations: Record<string, unknown>[] = []
-  for (const item of batch.items) {
+  for (const item of items) {
     if (item.runId === null) continue
     const run = byId.get(item.runId)
     if (run !== undefined) creations.push(creationRunView(run))
   }
   return {
     status: 200,
-    body: { status: 'ok', book, creations, batch: batchView(batch) },
+    body: { status: 'ok', book, creations, batch: batchView({ ...batch, items }) },
   }
 }
 
@@ -231,9 +233,15 @@ async function performRetry(input: RetryInput): Promise<AccessResult> {
     throw new BookError('INVALID_BOOK_INPUT', '请求参数不合法')
   }
   if (batchOwned(initial)) throw batchRunning()
-  const batch = await reconcileAwaiting(base, initial, requested)
+  const removed = await store.removedRunIds(bookScopeOf(scope), bookId, batchId)
+  const visible = initial.items.filter((item) => !item.runId || !removed.has(item.runId))
+  if (requested?.some((index) => !visible.some((item) => item.index === index)))
+    throw new BookError('BOOK_CREATION_RUN_NOT_FOUND', '创作记录不存在。')
+  const batch = await reconcileAwaiting(base, initial, requested ?? visible.map((item) => item.index))
   const targets = retryableItems(batch).filter(
-    (item) => requested === undefined || requested.includes(item.index),
+    (item) =>
+      (!item.runId || !removed.has(item.runId)) &&
+      (requested === undefined || requested.includes(item.index)),
   )
   if (targets.length === 0) return batchResponse(services, scope, batch)
   const loaded = await runtime.loaded(store, scope, bookId)

@@ -11,6 +11,7 @@ import type { CreationCatalog } from '../../../../../../lib/book-studio-creation
 import { errorText } from './book-studio-format.ts'
 
 function latestBatchIdOf(catalog: CreationCatalog | null): string | null {
+  if (catalog?.latestBatchId) return catalog.latestBatchId
   const runs = catalog?.runs ?? []
   for (let index = runs.length - 1; index >= 0; index -= 1) {
     const batchId = runs[index]?.batchId

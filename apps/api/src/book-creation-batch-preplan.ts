@@ -65,7 +65,7 @@ async function preplanOne(input: {
 }
 
 export async function preplanBatch(ctx: CreationContext, body: CreationBatchBody): Promise<BatchPreplan> {
-  const runs = await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId)
+  const runs = await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId, true)
   const catalog = body.items.some(({ request }) => request.mode !== 'free' && request.mode !== 'follow')
     ? { styles: await creationCatalogStyles(ctx.runtime, ctx.scope) }
     : {}

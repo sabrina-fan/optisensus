@@ -48,6 +48,7 @@ export async function lockBatchWrite(
 }
 
 export type CreationBatchStore = {
+  latestBatchId(scope: BookScope, bookId: string): Promise<string | null>
   listBatches(scope: BookScope, bookId: string): Promise<CreationBatchRecord[]>
   findBatch(scope: BookScope, bookId: string, batchId: string): Promise<CreationBatchRecord | null>
   createBatch(scope: BookScope, input: CreationBatchCreateInput): Promise<CreationBatchRecord>
@@ -139,7 +140,7 @@ async function listBatches(
   return rows.map((row) => batchRecordOf(row as unknown as Record<string, unknown>))
 }
 
-async function findBatch(
+export async function findBatch(
   client: BusinessModels,
   scope: BookScope,
   bookId: string,
@@ -215,6 +216,7 @@ async function updateBatch(
   const now = new Date()
   return client.$transaction(async (transaction) => {
     await requireBook(transaction, checked, bookId)
+    await lockBatchVisibility(transaction, batchId)
     await lockBatchWrite(transaction, input.scope, bookId)
     const data: Row = { updatedAt: now, version: expectedVersion + 1 }
     if (patch.status !== undefined) data.status = patch.status
@@ -244,10 +246,23 @@ export async function connectCreationBatchStore(
   client: ConnectedBusinessClient,
 ): Promise<CreationBatchStore> {
   return {
+    async latestBatchId(scope, bookId) {
+      const row = await client.bookCreationBatch.findFirst({
+        where: { bookId, ...scopeWhere(checkedScope(scope)) },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true },
+      })
+      return row ? String(row.id) : null
+    },
     listBatches: (scope, bookId) => listBatches(client, scope, bookId),
     findBatch: (scope, bookId, batchId) => findBatch(client, scope, bookId, batchId),
     createBatch: (scope, input) => createBatch(client, scope, input),
     updateBatch: (scope, bookId, batchId, expectedVersion, patch) =>
       updateBatch(client, { scope, bookId, batchId, expectedVersion, patch }),
   }
+}
+
+// 与子项移除共用事务锁，确保读取批次状态到标记移除期间不会换主或领取新租约。
+export async function lockBatchVisibility(tx: BusinessTransaction, id: string) {
+  await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtextextended(${id},807))::text)`
 }
