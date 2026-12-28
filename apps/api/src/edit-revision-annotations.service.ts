@@ -4,6 +4,7 @@ import { AssetDatabaseService } from './asset-database.service.js'
 import type { EditApprovalHttpScope } from './edit-approval-http-support.js'
 import { editApprovalScopeOf } from './edit-approval-http-support.js'
 import type { EditApprovalFlowRecord } from './edit-approval/types.js'
+import { resolveRevisionImage } from './edit-revision-resources.service.js'
 import { EditRevisionContextService } from './edit-revision-context.service.js'
 import {
   appendMissingMarkers,
@@ -15,6 +16,7 @@ import { EditRevisionError } from './edit-revision/errors.js'
 import { parseCreateAnnotationBody, type AttachmentRequestInput } from './edit-revision/input.js'
 import type {
   AnnotationAttachmentInput,
+  EditAnnotationAttachment,
   EditAnnotationRecord,
   EditRevisionRecord,
 } from './edit-revision/types.js'
@@ -111,6 +113,33 @@ export class EditRevisionAnnotationsService {
     return items
   }
 
+  private async registeredFrame(scope: EditApprovalHttpScope, jobId: string) {
+    const task = await (await this.tasks.store()).findTask(editApprovalScopeOf(scope), jobId)
+    const meta = task && frameJobMetaOf(task)
+    if (!meta) {
+      throw new EditRevisionError('EDIT_REVISION_FRAME_JOB_UNAVAILABLE', '所选取帧任务尚未完成或无权访问')
+    }
+    const { registration, verification } = task.outputJson as Record<string, Record<string, unknown>>
+    const assetId = registration?.assetId
+    const versionId = registration?.platformVersionId
+    // 早期任务只记录登记状态，可保留定位，但没有可发送的图片版本。
+    if (assetId === undefined && versionId === undefined) return { meta, sample: null }
+    if (
+      typeof assetId !== 'string' ||
+      typeof versionId !== 'string' ||
+      versionId === meta.sourceVersionId ||
+      verification?.sourceVersionId !== meta.sourceVersionId ||
+      verification.sha256 !== meta.sha256
+    ) {
+      throw new EditRevisionError('EDIT_REVISION_FRAME_JOB_UNAVAILABLE', '取帧登记与核验结果不符')
+    }
+    const { sample } = await resolveRevisionImage(await this.assets.store(), scope, assetId, versionId)
+    if (sample.digest !== meta.sha256 || sample.mediaType !== meta.contentType) {
+      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '登记图片与取帧结果不符')
+    }
+    return { meta, sample }
+  }
+
   private async resolveFrameJobAttachment(
     scope: EditApprovalHttpScope,
     raw: AttachmentRequestInput,
@@ -118,12 +147,7 @@ export class EditRevisionAnnotationsService {
     if (!raw.frameJobId) {
       throw new EditRevisionError('EDIT_REVISION_INVALID_INPUT', 'frame_job 附件缺少 frameJobId')
     }
-    const store = await this.tasks.store()
-    const task = await store.findTask(editApprovalScopeOf(scope), raw.frameJobId)
-    const meta = task ? frameJobMetaOf(task) : null
-    if (!meta) {
-      throw new EditRevisionError('EDIT_REVISION_FRAME_JOB_UNAVAILABLE', '所选取帧任务尚未完成或无权访问')
-    }
+    const { meta } = await this.registeredFrame(scope, raw.frameJobId)
     return {
       id: raw.id,
       kind: 'frame_job',
@@ -141,22 +165,6 @@ export class EditRevisionAnnotationsService {
     }
   }
 
-  private async assertProjectAssetAccess(scope: EditApprovalHttpScope, assetId: string): Promise<void> {
-    const assetStore = await this.assets.store()
-    const asset = await assetStore.assetById(assetId, scope.workspaceId, scope.ownerNamespace)
-    if (!asset || asset.status !== 'active') {
-      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '附件图片素材不存在或无权访问')
-    }
-    const ref =
-      asset.projectId === scope.projectId
-        ? 'active'
-        : (await assetStore.referenceFor(scope.projectId, asset.id, scope.workspaceId, scope.ownerNamespace))
-            ?.state
-    if (ref !== 'active') {
-      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '附件图片素材不存在或无权访问')
-    }
-  }
-
   private async resolveAssetAttachment(
     scope: EditApprovalHttpScope,
     raw: AttachmentRequestInput,
@@ -167,19 +175,7 @@ export class EditRevisionAnnotationsService {
     if (raw.width === undefined || raw.height === undefined) {
       throw new EditRevisionError('EDIT_REVISION_INVALID_INPUT', '图片附件缺少 width 或 height')
     }
-    await this.assertProjectAssetAccess(scope, raw.assetId)
-    const assetStore = await this.assets.store()
-    const link = await assetStore.versionLinkByPlatformId(
-      raw.versionId,
-      scope.workspaceId,
-      scope.ownerNamespace,
-    )
-    if (!link || link.assetId !== raw.assetId) {
-      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '附件图片版本不存在或无权访问')
-    }
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(link.contentType.toLowerCase())) {
-      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '附件仅支持 PNG、JPEG 或 WebP 图片')
-    }
+    const { link } = await resolveRevisionImage(await this.assets.store(), scope, raw.assetId, raw.versionId)
     return {
       id: raw.id,
       kind: raw.kind,
@@ -196,6 +192,36 @@ export class EditRevisionAnnotationsService {
     }
   }
 
+  private async attachmentSample(scope: EditApprovalHttpScope, att: EditAnnotationAttachment) {
+    if (!att.assetId) throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '缺少图片素材')
+    const { sample } = await resolveRevisionImage(
+      await this.assets.store(),
+      scope,
+      att.assetId,
+      att.versionId,
+    )
+    if (sample.digest !== att.sha256)
+      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '批注图片摘要不匹配')
+    return sample
+  }
+
+  /** 调用方先用 annotationForFlow 按当前流程标记历史附件。 */
+  async resolvePatchImage(scope: EditApprovalHttpScope, att: EditAnnotationAttachment) {
+    if (att.isHistorical) return null
+    if (att.kind !== 'frame_job')
+      return { type: 'image_asset' as const, sample: await this.attachmentSample(scope, att) }
+    const frame = att.frameJobId ? await this.registeredFrame(scope, att.frameJobId) : null
+    if (
+      !frame?.sample ||
+      frame.meta.sourceVersionId !== att.sourceVersionId ||
+      att.versionId !== att.sourceVersionId ||
+      frame.sample.digest !== att.sha256
+    ) {
+      throw new EditRevisionError('EDIT_REVISION_FRAME_JOB_UNAVAILABLE', '取帧附件与登记成品不符')
+    }
+    return { type: 'image_asset' as const, sample: frame.sample }
+  }
+
   async playbackUrlOf(scope: EditApprovalHttpScope, versionId: string): Promise<string | null> {
     const caller = this.platform.callerOf(scope)
     return this.platform
@@ -209,16 +235,28 @@ export class EditRevisionAnnotationsService {
     annotations: readonly EditAnnotationRecord[],
   ): Promise<Map<string, string>> {
     const map = new Map<string, string>()
-    const caller = this.platform.callerOf(scope)
-    for (const ann of annotations) {
-      for (const att of ann.attachments) {
-        if (att.kind === 'frame_job' || !att.assetId) continue
-        try {
-          const playback = await this.platform.playback(caller, att.versionId)
-          map.set(att.id, playback.url)
-        } catch {
-          // 预览授权暂不可用时不阻断批注读取。
-        }
+    // 视图以附件 ID 查找预览，跨批注的同名附件不能互借授权。
+    const unique = new Map<string, EditAnnotationAttachment | null>()
+    for (const att of annotations.flatMap((ann) => ann.attachments)) {
+      const prev = unique.get(att.id)
+      if (prev === undefined) unique.set(att.id, att)
+      else if (
+        !prev ||
+        prev.assetId !== att.assetId ||
+        prev.versionId !== att.versionId ||
+        prev.sha256 !== att.sha256 ||
+        prev.kind !== att.kind
+      )
+        unique.set(att.id, null)
+    }
+    for (const att of unique.values()) {
+      if (!att || att.kind === 'frame_job') continue
+      try {
+        const sample = await this.attachmentSample(scope, att)
+        const url = await this.playbackUrlOf(scope, sample.assetVersionId)
+        if (url) map.set(att.id, url)
+      } catch {
+        // 授权失效时仍保留批注及历史定位。
       }
     }
     return map

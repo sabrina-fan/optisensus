@@ -1,3 +1,4 @@
+import { checkRevisionImageGrants } from './edit-revision-http-authorization.mts'
 import assert from 'node:assert/strict'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import { revReq, type RevTarget } from './edit-revision-http-flow.mts'
@@ -150,6 +151,7 @@ export async function runAnnotationAndRemoveChecks(
   assert.equal(removedRes.status, 200, removedRes.text)
   assertRemovedCleanly(removedRes.body as Record<string, unknown>)
   await assertAnnotationMarkerLimit(ctx, target, input)
+  await checkRevisionImageGrants(ctx, target, input)
   return ann.id
 }
 
