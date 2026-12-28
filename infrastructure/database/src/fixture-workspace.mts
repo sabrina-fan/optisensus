@@ -15,6 +15,7 @@ export function businessWorkspaceRows(
   const workspace: Row = {
     id: workspaceId,
     name: workspaceName,
+    scopedRoles: false,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   }
@@ -23,6 +24,7 @@ export function businessWorkspaceRows(
     workspaceId,
     userId,
     role: 'owner',
+    workbenchRoles: null,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   }

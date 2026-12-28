@@ -47,6 +47,7 @@ export type AuthServiceConfig = {
 }
 
 export type PlatformAdminGrantResult = {
+  previousRole: string
   user: AuthUser
   changed: boolean
 }
@@ -80,8 +81,8 @@ export type AuthService = {
   resetPassword(input: { token: string; newPassword: string }): Promise<{ userId: string }>
   requireWorkbenchAccess(cookieHeader: string | undefined): Promise<AuthSessionResult>
   bootstrapPlatformAdmin(input: { email: string; name?: string; password: string }): Promise<AuthUser>
-  grantPlatformAdmin(input: { email: string }): Promise<PlatformAdminGrantResult>
-  revokePlatformAdmin(input: { userId: string }): Promise<PlatformAdminGrantResult>
+  grantPlatformAdmin(input: { email: string; actorId?: string }): Promise<PlatformAdminGrantResult>
+  revokePlatformAdmin(input: { userId: string; actorId?: string }): Promise<PlatformAdminGrantResult>
   requirePlatformAdminAccess(cookieHeader: string | undefined): Promise<AuthSessionResult>
   disconnect(): Promise<void>
 }

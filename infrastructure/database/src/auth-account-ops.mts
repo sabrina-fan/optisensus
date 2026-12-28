@@ -133,7 +133,8 @@ export async function getSession(
     returnHeaders: true,
   })) as unknown as SessionResult
   const payload = result.response
-  if (!payload) return { session: null, setCookie: setCookiesFrom(result.headers) }
+  if (!payload || ('banned' in payload.user && payload.user.banned === true))
+    return { session: null, setCookie: setCookiesFrom(result.headers) }
   return {
     session: {
       user: betterAuthUserView(payload.user),

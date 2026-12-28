@@ -21,7 +21,7 @@ async function withAdminLock<T>(deps: AuthDeps, run: () => Promise<T>): Promise<
 
 async function storedUser(deps: AuthDeps, userId: string): Promise<AuthUser | null> {
   const row = await deps.client.user.findUnique({ where: { id: userId } })
-  return row ? betterAuthUserView(row) : null
+  return row && row.banned !== true ? betterAuthUserView(row) : null
 }
 
 export async function bootstrapPlatformAdmin(
@@ -37,47 +37,63 @@ export async function bootstrapPlatformAdmin(
   })
 }
 
+async function checkAdministrator(deps: AuthDeps, actorId: string | undefined) {
+  if (actorId === undefined) return
+  const actor = await storedUser(deps, actorId)
+  if (actor?.role !== PLATFORM_ADMIN_ROLE || actor.mustChangePassword)
+    fail('PLATFORM_ADMIN_FORBIDDEN', '仅平台管理员可执行该操作', actorId)
+}
+
 export async function grantPlatformAdmin(
   deps: AuthDeps,
-  input: { email: string },
+  input: { email: string; actorId?: string },
 ): Promise<PlatformAdminGrantResult> {
   const email = normalizeEmail(input.email)
   return withAdminLock(deps, async () => {
+    await checkAdministrator(deps, input.actorId)
     const row = await deps.client.user.findUnique({ where: { email } })
     if (!row) fail('USER_NOT_FOUND', '账号不存在')
     const userId = text(row, 'id')
     if (row.role === PLATFORM_ADMIN_ROLE) {
-      return { user: betterAuthUserView(row), changed: false }
+      return { previousRole: betterAuthUserView(row).role, user: betterAuthUserView(row), changed: false }
     }
     const updated = await deps.client.user.update({
       where: { id: userId },
       data: { role: PLATFORM_ADMIN_ROLE },
     })
     await deps.context.internalAdapter.deleteUserSessions(userId)
-    return { user: betterAuthUserView(updated), changed: true }
+    return { previousRole: betterAuthUserView(row).role, user: betterAuthUserView(updated), changed: true }
   })
 }
 
 export async function revokePlatformAdmin(
   deps: AuthDeps,
-  input: { userId: string },
+  input: { userId: string; actorId?: string },
 ): Promise<PlatformAdminGrantResult> {
   const userId = typeof input.userId === 'string' ? input.userId.trim() : ''
   if (userId.length === 0) fail('INVALID_INPUT', '用户编号不能为空')
   return withAdminLock(deps, async () => {
+    await checkAdministrator(deps, input.actorId)
     const row = await deps.client.user.findUnique({ where: { id: userId } })
     if (!row) fail('USER_NOT_FOUND', '账号不存在')
     if (row.role !== PLATFORM_ADMIN_ROLE) {
-      return { user: betterAuthUserView(row), changed: false }
+      return { previousRole: betterAuthUserView(row).role, user: betterAuthUserView(row), changed: false }
     }
-    const count = await deps.client.user.count({ where: { role: PLATFORM_ADMIN_ROLE } })
-    if (count <= 1) fail('LAST_PLATFORM_ADMIN', '至少保留一名平台管理员')
+    const remaining = await deps.client.user.count({
+      where: {
+        id: { not: userId },
+        role: PLATFORM_ADMIN_ROLE,
+        OR: [{ banned: false }, { banned: null }],
+        ...(row.mustChangePassword ? {} : { mustChangePassword: false }),
+      },
+    })
+    if (remaining === 0 && row.banned !== true) fail('LAST_PLATFORM_ADMIN', '至少保留一名平台管理员')
     const updated = await deps.client.user.update({
       where: { id: userId },
       data: { role: 'user' },
     })
     await deps.context.internalAdapter.deleteUserSessions(userId)
-    return { user: betterAuthUserView(updated), changed: true }
+    return { previousRole: betterAuthUserView(row).role, user: betterAuthUserView(updated), changed: true }
   })
 }
 
