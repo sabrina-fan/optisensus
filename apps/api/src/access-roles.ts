@@ -13,7 +13,7 @@ import type { IdentityService } from './identity.service.js'
 export function invalid(): never {
   return accessFail('INVALID_INPUT', '请求参数不合法', 400, 'invalid_input')
 }
-export function forbidden(): never {
+function forbidden(): never {
   return accessFail('ROLE_FORBIDDEN', '当前角色无权执行该操作', 403, 'role_forbidden')
 }
 function changed(): never {
