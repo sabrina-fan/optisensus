@@ -24,6 +24,31 @@ CREDIT = re.compile(
 )
 
 
+# User exclusions apply only to this verified archive, even after a future pin update.
+EXCLUSION_ARCHIVE = "e79668e57bd6aa5a2f55f6022f0d88879d19847e066484b25fa2f93bdee5e2cf"
+OMITTED = {
+    "library/circle-5573dd33be87d15.wav": "index_unverified",
+    "library/cross-6ed7418e75aecb7.wav": "index_unverified",
+    "library/cross-c5e4450191ad089.wav": "index_unverified",
+    "library/publish-d3c2a3ea37b6754.wav": "index_unverified",
+    "samples/select-hover.wav": "sample_rights",
+    "samples/click-press.wav": "sample_rights",
+    "samples/whoosh-short.wav": "sample_rights",
+    "samples/type-enter.wav": "sample_rights",
+    "samples/click-soft.wav": "sample_rights",
+    "samples/select-toggle-on.wav": "sample_rights",
+    "cat-walk.mp3": "mixkit_scope",
+}
+
+
+def excluded_members(bundle: Bundle) -> dict[str, Member]:
+    if bundle.source != "cy" or bundle.report()["sha256"] != EXCLUSION_ARCHIVE:
+        return {}
+    return {
+        m.name[0]: m for m in bundle.members if len(m.name) == 1 and m.name[0].removeprefix(ROOT) in OMITTED
+    }
+
+
 class ClipFile(TypedDict):
     file: str
 
@@ -97,6 +122,7 @@ def sound_payload(row: Mapping[str, object], folder: str) -> dict[str, object]:
 
 
 def sounds(bundle: Bundle, index: dict[str, Member]) -> Iterator[Item]:
+    excluded = excluded_members(bundle)
     library = text(bundle, index.get(INDEX))
     refs = clips(library) if library else {}
     samples = credits(text(bundle, index.get(CREDITS)))
@@ -147,6 +173,13 @@ def sounds(bundle: Bundle, index: dict[str, Member]) -> Iterator[Item]:
                 )
                 continue
             reason = "metadata_review"
+        omit = excluded.get(name) is member and OMITTED.get(rel) == reason
         yield Item(
-            key, "cy-sound", key, {}, (member, doc) if doc else (member,), visibility="hold", reason=reason
+            key,
+            "cy-sound",
+            key,
+            {},
+            (member, doc) if doc else (member,),
+            visibility="excluded" if omit else "hold",
+            reason="user_excluded_" + reason if omit else reason,
         )
