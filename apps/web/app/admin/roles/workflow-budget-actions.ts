@@ -8,7 +8,7 @@ import { describe, model, values, type Change, type Limits, type Scope } from '.
 
 const denied = '授权或开通状态已变化，请刷新后核对本台权限。'
 const uncertain = '未能确认保存结果，请先核对账户或联系管理员查证定价，切勿重复提交。'
-// 同进程内串行保护同一配置，跨实例仍需业务 API 支持条件创建。
+// 同进程拒绝重复提交。跨实例开户由业务端唯一约束保护。
 const saving = new Set<string>()
 const compute = 'compute_ms'
 type Result = { error: string } | { limits: Limits; message: string }
@@ -77,7 +77,8 @@ async function open(
   if (limits[change.kind] !== null) return { error: '账户已存在，请刷新核对。未修改已有账户。' }
   const { fee, time } = values(change)
   const fields = fee ? { unit: feeUnit, limitAmountCny: fee } : { unit: compute, limitAmount: time }
-  const r = await request(base(scope) + 'budgets', { userId, model, ...fields }, 'PUT')
+  const r = await request(base(scope) + 'budgets', { userId, model, ...fields, createOnly: true }, 'PUT')
+  if (r?.status === 409) return { error: '开户冲突，请刷新核对。未修改已有账户。' }
   if (!r?.ok) return failed(r?.status)
   if (!r.data) return failed()
   const saved = limitsOf([r.data.account], scope, userId)
