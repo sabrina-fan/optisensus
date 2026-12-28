@@ -57,6 +57,8 @@ test('IC-005 关闭导演台的迟到回读不会切回旧画布或覆盖重开�
   const releaseB = await closeWithDelayedRead(page, b.id)
   await item(a.name).click()
   await expect(detail).toHaveAttribute('data-canvas-id', a.id)
+  await expect(detail).toHaveAttribute('data-version', String(a.version + 1))
+  await expect(item(a.name)).toHaveAttribute('data-version', String(a.version + 1))
   await item(b.name).click()
   await expect(detail).toHaveAttribute('data-canvas-id', b.id)
   await edit(page, '62', '73')
