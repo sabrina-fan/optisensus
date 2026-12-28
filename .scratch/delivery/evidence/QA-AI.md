@@ -638,3 +638,37 @@ node --test --test-concurrency=1 --test-timeout=180000 \
 | 异常与重放 | [同一原单并发查账](../../../apps/api/test/budgeted-call-failure-http.test.mts) 验证只结算一次 | 对各适用入口补重复回执、断流恢复与结果保存证据 |
 | 语音 | [校速与复核](#jm-005-校速和-jm-013-复核) 覆盖静音边界和漏词 | 三台分别串联固定回执、合成音频、音画时长及用户复核 |
 | 真实调用 | [五类平台回执](QA-AI/real-20261227/SUMMARY.md) 和[独立中台业务回执](#独立中台模型回执) | Seedance 仅有拒绝记录，无产物。已有成功回执的费用缺失时仍为未知 |
+
+## 2026-12-28 六个业务入口与回执复验
+
+业务起点 `3d2afb61`，中台工作树 `f330ec60`，本机签名 HTTP 与供应商替身。档案、文本指纹、场景差异及命令见各台记录。实测不涉及新增付费订单。
+
+|入口|复核结果|仍需判定|
+|---|---|---|
+|[IC-006](QA-actions-ic.md#ic-006)|草拟四分支的完整请求与独立静态基准一致，温度 0.2。图片提交、查单、下载各一次。|图片供应商超时和断传|
+|[IC-010](QA-actions-ic.md#ic-010)|工具轮次、续轮、空白、断流、超时和重启并发重放。显式 auto 才能触发额外计量。|原核心手册与现 system 比较首差字节 2134，工具文案和默认回退不同|
+|[CY-011](QA-actions-cy.md#cy-011)|普通选题与限定本轮各两条消息逐字匹配，换档或改上限重放 409。|其他 PDF 解析结果及 Responses 路径|
+|[CY-007](QA-actions-cy.md#cy-007)|显式 API 参数及 JSON Schema 送达。同步响应截断后原键恢复。|原工具指令与受控补丁差异。页面保存 xhigh 后改片仍可发送档案 high。有图时需核对图片本身。|
+|[JM-004](QA-actions-jm.md#jm-004)|两条重复句、末句和回读按固定回执核对。正式双仓专测验百炼替身实际音频及热词。|旧 Whisper 与百炼的解码差异，长片真实逐字时间|
+|[JM-005](QA-actions-jm.md#jm-005)|业务 `ff3ac974` 双仓校速及故障恢复 2/2。首次私有夹具缺开通号 403，补齐后替身收到标量 `language_hints=zh`，16 字 5500 ms 得 2.91 字/秒，丢回执和重启只查原单。|真实校速渠道及音色质量|
+
+[JM-013](QA-actions-jm.md#jm-013) 复核在转写后独立分析。业务 `ff3ac974` 跑 `qa-jm-asr-runtime`、`qa-ic-ai-runtime`、`jm-005-segmentation-http` 合计 28/28。中台 `f330ec60` 的 usage、execution-inline-usage、models-s 三组 26/26，涵盖乱序和重复通知、双实例同键冲突、迟到及取消。业务 `142d7853` 双仓模型与即梦人民币 2/2，预留 5.000125 元，计算 3.25 元，模拟确认 3.10 元，余额 96.90 元，单次出站。真实费用缺失时保持待核。
+
+### 公共 SSE 的独立回环
+
+业务 `ff3ac974`，见[控制器](../../../apps/api/src/model-gateway.controller.ts#L40)和[订正后的工作台路由](MP-005-L.md#L11)。只验证公共 API。未找到六个页面直接使用该 SSE 的证据。各台同步 JSON、任务进度及实时转写 WS 分开记录。日志位于 `ic011-canvas/.cache/sse-wire/`。首轮代理缓冲无法证明实时到达，改为直连签名中台并以客户端放行第二块。重复包注入只用于首轮。
+
+check.mts 每项首次 POST 后重启本批业务进程，按 invocationId GET 对比完整原单，再并发两次同键 POST。每次回读只出现一次 completed，replayed=true，调用记录、输出、用量与原单完全一致。中台签名查用量，核 subjectId、单回执、实际 token 和费用状态，业务 summary 查预留与账本。下列前六项见 check.log，同一逻辑下每项独立键。
+
+|场景|供应商行为|业务实收与计量|
+|---|---|---|
+|gate|发甲，收到业务客户端第一块才放行乙及结束|两个顺序 chunk、一个 completed，甲乙，succeeded，4+2=6 token|
+|dup|重复空 delta 的 stop 终包、usage 和 [DONE]|输出甲乙一次，6 token，未加倍|
+|cut|首块甲后断开 socket|只持久化甲，interrupted，缺用量保持 null|
+|eof|首块甲后正常 EOF，未给完成信号|同上，未冒充成功|
+|idle|首块后挂起，档案 5000ms，替身保底断开 8000ms|5032ms 结束，保留甲，interrupted，缺用量保持 null|
+|partial|甲后仅发用量再 EOF|interrupted，已收 4+1=5 token 保留|
+|disconnect|业务客户端收到甲后取消读取，重启业务，恢复查单|disconnect.log，GET 200，原单已成功，双重放均仅 completed、甲乙。客户端停止读取不表明上游已取消|
+|double|在 dup 基础上，私有代理原样复制首轮真实中台 completed 帧一次|double.log，签名中台 3 个流请求含重放 2 次，供应商只 1 次，业务首轮只出一个终态，6 token，重启 GET 及同键并发一致|
+
+interrupted 场景最终 SSE 事件名仍为 completed，内部 stream.complete=false、chunkCount=1、MODEL_STREAM_INTERRUPTED。8 个场景均为每键一次供应商 POST、一个预留、一份用量回执、reserve/review 各一，未知费用待核，结算 0。未把缺失 token 当作 0。没有检验真实账单、矛盾的费用通知、跨实例竞争、中台崩溃、非空正文增量重复或六个产品页面的流式交付。
