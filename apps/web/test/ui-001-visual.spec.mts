@@ -337,3 +337,33 @@ test('UI-001 视觉基线：离线提示与恢复提示', async ({ page }, testI
     await captureUi001Baseline(page, testInfo, restoredScenario)
   }
 })
+
+test('CY 交付表单在交互就绪前不接受会被覆盖的输入', async ({ page }) => {
+  await blockExternal(page, services.webBase, services.blocked)
+  await loginBrowserAccount(page, services.webBase, permissionEmails.multi)
+  const workspace = encodeURIComponent(data.workspaces.multi)
+  const project = encodeURIComponent(data.projects.multiCy.id)
+  let resume: () => void
+  const scripts = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.route('**/_next/static/**/*.js*', async (route) => {
+    await scripts
+    await route.fallback()
+  })
+  const delivery = page.getByTestId('editor-delivery-section')
+  const date = delivery.getByTestId('delivery-date-input')
+  try {
+    await page.goto(`${services.webBase}/workbench/cy/projects/${project}/editor?workspaceId=${workspace}`, {
+      waitUntil: 'commit',
+    })
+    await delivery.getByText('作品交付归档', { exact: true }).click()
+    await expect(date).toBeDisabled()
+    await expect(delivery.getByTestId('delivery-key-input')).toBeDisabled()
+    await expect(delivery.getByTestId('delivery-file-input')).toBeDisabled()
+  } finally {
+    resume!()
+  }
+  await date.fill('2026-12-24')
+  await expect(date).toHaveValue('2026-12-24')
+})

@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import type { DeliveryWorkbenchConfig, DeliveryWorkbenchKind } from '../../lib/delivery-model.ts'
 import {
   useFileSelection,
@@ -167,6 +168,9 @@ export function DeliveryUploadForm({
   disabled: boolean
   onCreated: (archive: DeliveryArchiveView, reused: boolean) => void
 }) {
+  // 服务端已显示表单时，客户端可能尚未接管日期、标识及文件选择。
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
   const meta = useUploadMeta()
   const selection = useFileSelection(config)
   const { error, busy, submit } = useUploadSubmission({
@@ -179,9 +183,9 @@ export function DeliveryUploadForm({
   })
   return (
     <form className="delivery-form" data-testid="delivery-form" onSubmit={(event) => void submit(event)}>
-      <DeliveryFormInputs meta={meta} selection={selection} disabled={disabled} busy={busy} />
+      <DeliveryFormInputs meta={meta} selection={selection} disabled={disabled || !ready} busy={busy} />
       <DeliveryFileList config={config} selection={selection} />
-      <DeliveryFormFooter error={error} disabled={disabled} busy={busy} />
+      <DeliveryFormFooter error={error} disabled={disabled || !ready} busy={busy} />
     </form>
   )
 }
