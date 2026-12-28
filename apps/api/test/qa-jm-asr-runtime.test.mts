@@ -152,6 +152,26 @@ async function verifyBudget({ model, summary, base }: Scene, usageId: string) {
   return after
 }
 
+function assertTranscript(row: ReturnType<typeof transcriptionOf>, script: string) {
+  assert.equal(row.status, 'succeeded')
+  assert.deepEqual(
+    row.segments.map((s) => [s.beginMs, s.endMs]),
+    [
+      [0, 1200],
+      [6000, 7200],
+    ],
+  )
+  assert.equal(row.originalText, '合成词。合成词。')
+  assert.equal(row.progress?.percent, 100)
+  assert.equal(row.progress?.totalSeconds, 10)
+  assert.equal(row.rawText, '合成詞。\n合成詞。')
+  assert.partialDeepStrictEqual(row.timelineSummary, { sentenceCount: 2, wordCount: 2 })
+  assert.deepEqual(
+    row.backups.map((backup) => backup.text),
+    [script],
+  )
+}
+
 test(
   'QA-AI JM-004 文件转写经中台送达百炼，保留热词与两遍时间，重查不重复受理',
   { timeout: 180000 },
@@ -195,25 +215,9 @@ test(
       row = current
       assert.equal(row.error, null, JSON.stringify(row.error))
     }
-    assert.equal(row.status, 'succeeded')
-    assert.deepEqual(
-      row.segments.map((s) => [s.beginMs, s.endMs]),
-      [
-        [0, 1200],
-        [6000, 7200],
-      ],
-    )
-    assert.equal(row.originalText, '合成词。合成词。')
-    assert.equal(row.progress?.percent, 100)
-    assert.equal(row.progress?.totalSeconds, 10)
-    assert.equal(row.rawText, '合成詞。\n合成詞。')
-    assert.partialDeepStrictEqual(row.timelineSummary, { sentenceCount: 2, wordCount: 2 })
+    assertTranscript(row, task.script)
     const { usageId, detail } = await verifyReceipt(scene, posted.transcriptionId)
     const after = await verifyBudget(scene, usageId)
-    assert.deepEqual(
-      row.backups.map((backup) => backup.text),
-      [task.script],
-    )
     t.diagnostic(`同源视频 SHA-256 ${scene.source.sha256}，PCM SHA-256 ${sha256Hex(scene.wav.subarray(44))}`)
     await base.restartApis()
     assert.deepEqual(await read(), row)
