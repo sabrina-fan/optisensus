@@ -159,19 +159,13 @@ function personalOutbox(
       })
       return ownedReleases(client, scope, rows)
     },
-    async pendingOutboxByHolder(scope, holderId) {
-      const rows = await client.assetHoldOutbox.findMany({
-        where: {
-          workspaceId: scope.workspaceId,
-          ownerNamespace: scope.ownerNamespace,
-          holderId,
-          operation: 'release',
-          status: 'pending',
-        },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      })
-      return rows.map(toOutboxRecord)
-    },
+    pendingOutboxByHolder: (scope, holderId) =>
+      outbox.pending({
+        workspaceId: scope.workspaceId,
+        ownerNamespace: scope.ownerNamespace,
+        holderId,
+        operation: 'release',
+      }),
     isActiveHolder: (scope, holderId, platformVersionId) =>
       client.$transaction((tx) => activePersonalHold(tx, scope, holderId, platformVersionId)),
     async claimOutboxLease(input) {

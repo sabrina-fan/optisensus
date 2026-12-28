@@ -120,6 +120,7 @@ export type PersonalAssetEntryFilter = {
 }
 
 export type PersonalAssetReferenceInput = {
+  reservation: { outboxId: string; owner: string; token: string } | null
   canvasId: string
   canvasVersion: number
   nodeId: string

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from '../access-policy.js'
+import { AssetDatabaseService } from '../asset-database.service.js'
 import { AccessGuard } from '../access-guard.js'
 import { CanvasDatabaseService } from '../canvas-database.service.js'
 import { CanvasError } from '../canvas/index.js'
@@ -48,6 +49,7 @@ export class PersonalAssetsService {
   constructor(
     @Inject(WorkbenchAccessService) workbench: WorkbenchAccessService,
     @Inject(PersonalAssetsDatabaseService) private readonly database: PersonalAssetsDatabaseService,
+    @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
     @Inject(CanvasDatabaseService) private readonly canvases: CanvasDatabaseService,
     @Inject(IdentityService) private readonly identity: IdentityService,
   ) {
@@ -250,7 +252,7 @@ export class PersonalAssetsService {
       }
       const store = await this.database.store()
       const outcome = await addPersonalReference(
-        this.ops(scope, store),
+        { ...this.ops(scope, store), assetStore: await this.assets.store() },
         { entryId, ...input, canvasVersion },
         new Date(),
       )

@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
-import type { AssetsPlatformStub } from './assets-platform-stub.mts'
+import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
+import {
+  pendingOutbox,
+  drainPendingOutboxByHolder,
+} from './personal-assets-http-canvas-integrity-fixtures.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
 import { createCanvas } from './canvas-http-client.mts'
 import {
@@ -12,22 +16,15 @@ import {
 } from './personal-assets-http-canvas-shared.mts'
 import {
   createIcWorkspace,
+  type IcWorkspace,
   listPersonal,
   requestPersonal,
   syntheticPng,
 } from './personal-assets-http-setup.mts'
 
-export async function checkConcurrentRemoval(
-  ctx: FlowContext,
-  platform: AssetsPlatformStub,
-  removed: 'node' | 'asset',
-) {
-  const workspace = await createIcWorkspace(ctx, 'concurrent-' + removed)
+async function prepareReference(ctx: FlowContext, label: string) {
+  const workspace = await createIcWorkspace(ctx, 'concurrent-' + label)
   const group = groupOf(workspace)
-  const {
-    workspaceId,
-    account: { cookie },
-  } = group
   const entry = await createEntry(ctx, workspace, {
     kind: 'image',
     title: '登记时并发删除',
@@ -45,6 +42,24 @@ export async function checkConcurrentRemoval(
       document: { ...canvas.document, nodes: [node] },
     }),
   )
+  return { workspace, group, entry, canvas, node, saved }
+}
+
+export async function checkConcurrentRemoval(
+  ctx: FlowContext,
+  env: ApiHttpTestEnvironment,
+  removed: 'node' | 'asset',
+  failRelease = false,
+) {
+  const { platform } = env
+  const { workspace, group, entry, canvas, node, saved } = await prepareReference(
+    ctx,
+    removed + (failRelease ? '-retry' : ''),
+  )
+  const {
+    workspaceId,
+    account: { cookie },
+  } = group
   const gate = platform.pauseNextHold()
   const pending = requestPersonal(ctx, cookie, workspaceId, `/entries/${entry.id}/references`, {
     body: { target: `canvas:${canvas.id}:node:${node.id}` },
@@ -66,6 +81,7 @@ export async function checkConcurrentRemoval(
       })
       assert.equal(removal.status, 200, removal.text)
     }
+    if (failRelease) platform.failNext('release')
   } finally {
     gate.release()
   }
@@ -82,5 +98,18 @@ export async function checkConcurrentRemoval(
     [],
   )
   const expected = removed === 'node' ? [`personal-entry:${entry.id}`] : []
+  if (failRelease) await verifyDeferredRelease(env, workspace, entry.assetVersionId!)
+  assert.deepEqual(await pendingOutbox(env, workspace), [])
   assert.deepEqual(platform.activeHolds(entry.assetVersionId!), expected)
+}
+
+async function verifyDeferredRelease(env: ApiHttpTestEnvironment, workspace: IcWorkspace, versionId: string) {
+  const rows = await pendingOutbox(env, workspace)
+  assert.equal(rows.length, 1)
+  const [row] = rows
+  assert.ok(row)
+  assert.equal(row.platformVersionId, versionId)
+  assert.match(row.holderId, /^personal-ref:/u)
+  assert.equal(env.platform.isHeld(row.platformVersionId, row.holderId), true)
+  await drainPendingOutboxByHolder(env, workspace, row.holderId)
 }

@@ -1,4 +1,5 @@
 import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
+import { withHoldLease, writeHoldInTransaction } from '../hold-outbox.js'
 import { PersonalAssetError, isUniqueViolation } from './errors.js'
 import { writeReceipt } from './store-receipt.js'
 import { lockPersonalScope } from './store-locks.js'
@@ -142,6 +143,28 @@ async function lockReferenceTarget(
     throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
 }
 
+async function settleReferenceHold(
+  tx: BusinessTransaction,
+  scope: PersonalAssetScope,
+  { reservation, assetVersionId, holderId }: PersonalAssetReferenceInput,
+) {
+  if (assetVersionId === null && reservation === null) return
+  if (!assetVersionId || !reservation) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
+  const key = {
+    id: reservation.outboxId,
+    workspaceId: scope.workspaceId,
+    ownerNamespace: scope.ownerNamespace,
+    platformVersionId: assetVersionId,
+    operation: 'release',
+    holderId,
+  }
+  const done = await withHoldLease(
+    () => writeHoldInTransaction(tx.assetHoldOutbox, key, reservation, { kind: 'done', now: new Date() }),
+    false,
+  )
+  if (!done) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
+}
+
 async function registerReference(
   tx: BusinessTransaction,
   scope: PersonalAssetScope,
@@ -177,6 +200,7 @@ export async function createReferenceOp(
   try {
     return await client.$transaction(async (tx) => {
       await lockReferenceTarget(tx, scope, reference)
+      await settleReferenceHold(tx, scope, reference)
       const row = await registerReference(tx, scope, reference, now)
       const entries = await readActiveEntries(tx, scope)
       const { receipt, state } = await writeReceipt(tx, scope, entries, now, receiptId)

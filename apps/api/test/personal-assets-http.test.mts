@@ -135,7 +135,11 @@ for (const removed of ['node', 'asset'] as const) {
   test(
     'IC-011 平台持有期间删除' + (removed === 'node' ? '目标节点' : '个人条目') + '，拒绝登记且不留孤立持有',
     async () => {
-      await checkConcurrentRemoval(ctx, harness.env.platform, removed)
+      await checkConcurrentRemoval(ctx, harness.env, removed)
     },
   )
 }
+
+test('IC-011 登记冲突且补偿失败时 Worker 能回收孤立持有，不误释放个人素材', async () => {
+  await checkConcurrentRemoval(ctx, harness.env, 'node', true)
+})
