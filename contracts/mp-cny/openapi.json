@@ -1,0 +1,401 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MP-CNY 人民币费用回执与查询",
+    "version": "1.0.0",
+    "description": "金额按人民币元传输。微元字段只用于兼容核对，传入双字段必须精确一致。来源未知保留空值，原始币种不明的历史记录在核实前禁止换算。实测用量与估算分别汇总，均不代表已核销的供应商账单。"
+  },
+  "security": [
+    {
+      "service": []
+    }
+  ],
+  "paths": {
+    "/v1/usage/{usageId}/cny": {
+      "get": {
+        "operationId": "getUsageCny",
+        "summary": "按调用人、客户端、环境、租户及命名空间查单",
+        "parameters": [
+          {
+            "name": "usageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "X-TENANT-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "X-NAMESPACE",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "X-ACTOR-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "X-TRACE-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageCny"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入不合法"
+          },
+          "401": {
+            "description": "身份无效"
+          },
+          "403": {
+            "description": "无权操作"
+          },
+          "404": {
+            "description": "记录不存在或主体不匹配"
+          },
+          "409": {
+            "description": "回执冲突、金额越界或币种未经核实"
+          }
+        }
+      }
+    },
+    "/v2/executions/{executionId}/usage-receipts-cny": {
+      "post": {
+        "operationId": "recordUsageCny",
+        "summary": "仅媒体工作进程可上报一笔人民币费用回执",
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入不合法"
+          },
+          "401": {
+            "description": "身份无效"
+          },
+          "403": {
+            "description": "无权操作"
+          },
+          "404": {
+            "description": "记录不存在或主体不匹配"
+          },
+          "409": {
+            "description": "回执冲突、金额越界或币种未经核实"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "service": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "CnyInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "properties": {
+          "currency": {
+            "const": "CNY"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$"
+          }
+        }
+      },
+      "Cny": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "properties": {
+          "currency": {
+            "const": "CNY"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,11})\\.[0-9]{6}$"
+          }
+        }
+      },
+      "FeeMeter": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "unit",
+              "source",
+              "quantityCny"
+            ],
+            "properties": {
+              "unit": {
+                "const": "provider_fee_micros"
+              },
+              "source": {
+                "enum": [
+                  "measured",
+                  "estimated"
+                ]
+              },
+              "quantityCny": {
+                "$ref": "#/components/schemas/CnyInput"
+              },
+              "quantity": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "unit",
+              "source",
+              "quantityCny"
+            ],
+            "properties": {
+              "unit": {
+                "const": "provider_fee_micros"
+              },
+              "source": {
+                "const": "unknown"
+              },
+              "quantityCny": {
+                "type": "null"
+              },
+              "quantity": {
+                "type": "null"
+              }
+            }
+          }
+        ]
+      },
+      "ReceiptInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "providerRequestId",
+          "receiptKey",
+          "sequence",
+          "outcome",
+          "meters"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "maxLength": 128
+          },
+          "providerRequestId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "maxLength": 128
+          },
+          "receiptKey": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "maxLength": 128
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "outcome": {
+            "enum": [
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "meters": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/FeeMeter"
+            }
+          },
+          "attemptId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "maxLength": 128
+          }
+        }
+      },
+      "ReceiptResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "receiptId",
+          "duplicate"
+        ],
+        "properties": {
+          "receiptId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "duplicate": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UsageCny": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "usageId",
+          "subjectKind",
+          "subjectId",
+          "state",
+          "measuredCny",
+          "estimatedCny",
+          "unknownCount"
+        ],
+        "properties": {
+          "usageId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "subjectKind": {
+            "enum": [
+              "media_execution",
+              "model_invocation"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "state": {
+            "enum": [
+              "reserved",
+              "settled",
+              "released",
+              "unknown"
+            ]
+          },
+          "measuredCny": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Cny"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimatedCny": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Cny"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unknownCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    }
+  }
+}
