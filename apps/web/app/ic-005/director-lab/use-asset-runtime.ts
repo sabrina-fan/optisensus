@@ -1,16 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { assetFingerprint, errorMessage, type RuntimeAsset, type RuntimeTable } from './capture.ts'
-import {
-  Mesh as ThreeMesh,
-  BufferGeometry,
-  Float32BufferAttribute,
-  MeshStandardMaterial,
-  DoubleSide,
-} from 'three'
+import { useUeActor } from './use-ue-actor.ts'
 import type { Mesh } from './geometry.ts'
-import { mannequin, mannequinSpec } from './mannequin.ts'
+
 import { fetchModel } from './model-loader.ts'
 import type { DirectorAsset, DirectorProject } from './model.ts'
 
@@ -74,33 +68,13 @@ async function loadFixtureAsset(
   }
 }
 
-function poseMesh(mesh: Mesh) {
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(mesh.vertices.flat(), 3))
-  geometry.setIndex(mesh.triangles.flat())
-  geometry.computeVertexNormals()
-  return {
-    ...mesh,
-    scene: new ThreeMesh(geometry, new MeshStandardMaterial({ side: DoubleSide, color: '#39b8f0' })),
-  }
-}
-function bindPose(asset: DirectorAsset, store: RuntimeStore) {
-  if (asset.source === 'builtin' && asset.kind === 'character') {
-    const pose = mannequinSpec(asset.sourceRef)
-    if (pose) {
-      store.put(asset.id, { ...baseEntry(asset), status: 'ready', mesh: poseMesh(mannequin(pose)) })
-      return true
-    }
-  }
-  return false
-}
 function syncAsset(asset: DirectorAsset, store: RuntimeStore): void {
   const fingerprint = assetFingerprint(asset)
   const existing = store.runtimeRef.current[asset.id]
   if (existing !== undefined && existing.fingerprint === fingerprint && existing.status !== 'loading') {
     return
   }
-  if (bindPose(asset, store)) return
+  if (asset.source === 'builtin' && asset.kind === 'character') return
   if (asset.source === 'local') {
     store.put(asset.id, {
       ...baseEntry(asset),
@@ -127,7 +101,11 @@ function beginLoad(asset: DirectorAsset, fingerprint: string, store: RuntimeStor
   void loadFixtureAsset(asset, fingerprint, store)
 }
 
-export function useAssetRuntime(project: DirectorProject): {
+export function useAssetRuntime(
+  project: DirectorProject,
+  endpoint: string,
+): {
+  retry: () => void
   runtime: RuntimeTable
   markReady: (asset: DirectorAsset, mesh: Mesh, sha256: string) => void
 } {
@@ -158,5 +136,7 @@ export function useAssetRuntime(project: DirectorProject): {
     put(asset.id, { ...baseEntry(asset), status: 'ready', mesh, sha256 })
   }
 
-  return { runtime, markReady }
+  const { actors, retry } = useUeActor(project.assets, endpoint)
+  const combined = useMemo(() => ({ ...runtime, ...actors }), [runtime, actors])
+  return { runtime: combined, markReady, retry }
 }

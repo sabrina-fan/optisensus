@@ -1,12 +1,14 @@
-import { isBody, isPose, bodies, poses, mannequinSpec } from './mannequin.ts'
+import { updateSpec } from './ue-controls.ts'
 import { cloneJson, type DirectorProject, type DirectorObject, type DirectorAsset } from './model.ts'
-import { MANNEQUIN_FIXTURE } from './fixtures.ts'
-import { mutateProject, ensureFixtureAsset, uniqueAssetId } from './project.ts'
+
+import { mutateProject, uniqueAssetId } from './project.ts'
 export type ObjectEdit = {
   transform?: DirectorObject['transform']
   color?: string | null
   body?: string
   pose?: string
+  joint?: string
+  degrees?: number
 }
 export function editObject(previous: DirectorProject, id: string, patch: ObjectEdit): DirectorProject {
   return mutateProject(previous, (draft) => {
@@ -23,27 +25,15 @@ export function editObject(previous: DirectorProject, id: string, patch: ObjectE
       if (!/^#[0-9a-f]{6}$/iu.test(patch.color)) throw new Error('对象颜色无效')
       object.color = patch.color
     }
-    if (!patch.pose && !patch.body) return
+    if (![patch.pose, patch.body, patch.joint].some(Boolean)) return
     changePose(draft, object, patch)
   })
-}
-function poseData(asset: DirectorAsset, patch: ObjectEdit) {
-  const spec = mannequinSpec(asset.sourceRef)
-  const pose = patch.pose ?? spec?.pose ?? 'stand'
-  const body = patch.body ?? spec?.body ?? 'standard'
-  if (!isPose(pose) || !isBody(body)) throw new Error('角色体型或姿势无效')
-  const sourceRef = 'mannequin/v1/' + body + '/' + pose
-  const name = bodies[body].label + ' · ' + poses[pose]
-  return { name, sourceRef }
 }
 function changePose(draft: DirectorProject, object: DirectorObject, patch: ObjectEdit) {
   const asset = draft.assets.find((a) => a.id === object.assetId)
   if (asset?.kind !== 'character') throw new Error('仅内置角色支持摆姿')
-  if (patch.body === 'fixture' || patch.pose === 'fixture') {
-    object.assetId = ensureFixtureAsset(draft, MANNEQUIN_FIXTURE).id
-    return
-  }
-  const { name, sourceRef } = poseData(asset, patch)
+  if (asset.source !== 'builtin') throw new Error('仅内置角色支持摆姿')
+  const { name, sourceRef } = updateSpec(asset, patch)
   assignPose(draft, object, asset, name, sourceRef)
 }
 function assignPose(
@@ -54,13 +44,9 @@ function assignPose(
   sourceRef: string,
 ) {
   const id = object.id
-  const spec = mannequinSpec(asset.sourceRef)
+
   // Keep the same asset for this actor, without changing any other actor sharing its previous pose.
-  if (
-    asset.source === 'builtin' &&
-    spec &&
-    !draft.objects.some((o) => o.id !== id && o.assetId === asset.id)
-  ) {
+  if (asset.source === 'builtin' && !draft.objects.some((o) => o.id !== id && o.assetId === asset.id)) {
     if (asset.sourceRef !== sourceRef) {
       asset.version += 1
       asset.name = name
@@ -69,7 +55,7 @@ function assignPose(
     return
   }
   if (draft.assets.length >= 128) throw new Error('角色素材数量已达上限')
-  const assetId = uniqueAssetId(draft.assets, 'mannequin_pose')
-  draft.assets.push({ id: assetId, kind: 'character', name, version: 1, source: 'builtin', sourceRef })
+  const assetId = uniqueAssetId(draft.assets, 'ue_actor')
+  draft.assets.push({ ...asset, id: assetId, name, version: 1, sourceRef })
   object.assetId = assetId
 }

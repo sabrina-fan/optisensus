@@ -2,51 +2,52 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
+import { directorServices, owner, create, type Owner } from './ic-005-services.mts'
+import type { WebServices } from './identity-web-services.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
-const webDir = resolve(root, 'apps/web')
-const screenshotDir = resolve(root, '.scratch/delivery/evidence/ic-005')
+
+const screenshotDir = resolve(root, '.cache/ic-glb/lab')
 
 export class DirectorLabHarness {
-  private readonly server: RunningProcess
+  private readonly server: WebServices
   private readonly browser: Browser
   private readonly base: string
 
-  private constructor(server: RunningProcess, browser: Browser, base: string) {
+  private readonly user: Owner
+  private readonly canvas: string
+  private constructor(server: WebServices, browser: Browser, user: Owner, canvas: string) {
+    this.user = user
+    this.canvas = canvas
     this.server = server
     this.browser = browser
-    this.base = base
+    this.base = server.webBase
   }
 
   static async start(): Promise<DirectorLabHarness> {
     await mkdir(screenshotDir, { recursive: true })
-    const started = await startOnFreePort({
-      args: [resolve(webDir, 'scripts/start.mts')],
-      cwd: webDir,
-      env: (port) => ({
-        ...process.env,
-        NODE_ENV: 'production',
-        OPTISENSUS_WEB_HOST: '127.0.0.1',
-        OPTISENSUS_WEB_PORT: String(port),
-      }),
-      health: (port) => `http://127.0.0.1:${port}/api/health`,
-      label: 'Web',
-    })
-    const browser = await chromium.launch({
-      headless: true,
-      args: ['--autoplay-policy=no-user-gesture-required'],
-    })
-    return new DirectorLabHarness(started.running, browser, `http://127.0.0.1:${started.port}`)
+    const server = await directorServices()
+    try {
+      const user = await owner(server.apiBase, 'lab')
+      const canvas = await create(user, '取景', false)
+      const browser = await chromium.launch({
+        headless: true,
+        args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+      })
+      return new DirectorLabHarness(server, browser, user, canvas.id)
+    } catch (err) {
+      await server.close()
+      throw err
+    }
   }
 
   async close(): Promise<void> {
     await this.browser.close().catch(() => undefined)
-    await this.server.stop().catch(() => undefined)
+    await this.server.close().catch(() => undefined)
   }
 
   pageUrl(): string {
-    return `${this.base}/ic-005/director-lab`
+    return `${this.base}/ic-005/director-lab?workspaceId=${this.user.workspace}&canvasId=${this.canvas}`
   }
 
   screenshotPath(name: string): string {
@@ -55,6 +56,11 @@ export class DirectorLabHarness {
 
   async openPage(): Promise<{ context: BrowserContext; page: Page; blocked: string[] }> {
     const context = await this.browser.newContext({ viewport: { width: 1440, height: 1000 } })
+    const cookie = this.user.headers.Cookie
+    const index = cookie.indexOf('=')
+    await context.addCookies([
+      { url: this.base, name: cookie.slice(0, index), value: cookie.slice(index + 1) },
+    ])
     const blocked: string[] = []
     await context.route('**/*', (route) => {
       const url = route.request().url()

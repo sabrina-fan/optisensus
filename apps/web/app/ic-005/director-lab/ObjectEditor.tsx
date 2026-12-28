@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { poses, bodies, mannequinSpec } from './mannequin.ts'
-import type { DirectorObject, Vec3 } from './model.ts'
+import { poses, bodies, controls, limit, readSpec, type Spec } from './ue-controls.ts'
+import { angles } from './ue-poses.ts'
+import type { DirectorObject, DirectorAsset, Vec3 } from './model.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
 
@@ -50,7 +51,7 @@ export function ObjectEditor({ controller }: { controller: DirectorLabController
   const asset = project.assets.find((a) => a.id === object.assetId)
   if (!asset) return null
   const { transform, id } = object
-  const spec = mannequinSpec(asset.sourceRef)
+  const spec = actorSpec(asset)
   return (
     <div className={styles.cameraFields} inert={controller.loading || controller.capturing}>
       <div className={styles.numberRow}>
@@ -64,7 +65,7 @@ export function ObjectEditor({ controller }: { controller: DirectorLabController
             ))}
           </select>
         </label>
-        {asset.kind === 'character' && <PoseFields actions={actions} id={id} spec={spec} />}{' '}
+        {spec && <PoseFields actions={actions} id={id} spec={spec} />}{' '}
         <label className={styles.numberField}>
           对象颜色
           <input
@@ -85,6 +86,7 @@ export function ObjectEditor({ controller }: { controller: DirectorLabController
           </button>
         )}
       </div>
+      {spec && <JointEditor id={id} actions={actions} spec={spec} />}
       {(['position', 'rotation', 'scale'] as const).map((field) => (
         <VectorInput
           key={field}
@@ -103,21 +105,20 @@ function PoseFields({
 }: {
   actions: DirectorLabController['actions']
   id: string
-  spec: ReturnType<typeof mannequinSpec>
+  spec: Spec
 }) {
   return (
     <>
       <label className={styles.numberField}>
         人偶体型
         <select
-          value={spec?.body ?? 'fixture'}
+          value={spec.body}
           data-testid="director-body"
           onChange={(e) => actions.editObject(id, { body: e.target.value })}
         >
-          <option value="fixture">合成样例</option>
           {Object.entries(bodies).map(([value, body]) => (
             <option key={value} value={value}>
-              {body.label}
+              {body}
             </option>
           ))}
         </select>
@@ -126,11 +127,10 @@ function PoseFields({
       <label className={styles.numberField}>
         人偶姿势
         <select
-          value={spec?.pose ?? 'fixture'}
+          value={spec.pose}
           data-testid="director-pose"
           onChange={(e) => actions.editObject(id, { pose: e.target.value })}
         >
-          <option value="fixture">合成样例</option>
           {Object.entries(poses).map(([value, name]) => (
             <option key={value} value={value}>
               {name}
@@ -139,5 +139,63 @@ function PoseFields({
         </select>
       </label>
     </>
+  )
+}
+function actorSpec(asset: DirectorAsset) {
+  if (asset.kind !== 'character' || asset.source !== 'builtin') return
+  try {
+    return readSpec(asset.sourceRef)
+  } catch {
+    return
+  }
+}
+function JointEditor({
+  actions,
+  id,
+  spec,
+}: {
+  actions: DirectorLabController['actions']
+  id: string
+  spec: Spec
+}) {
+  const [key, select] = useState('head.pitch')
+  const height = key === 'body.offsetY'
+  const max = height ? 1 : limit(spec.body)
+  const value = Math.max(-max, Math.min(max, angles(spec)[key] ?? 0))
+  return (
+    <div className={styles.jointRow}>
+      <label className={styles.numberField}>
+        关节
+        <select data-testid="director-joint" value={key} onChange={(event) => select(event.target.value)}>
+          {controls.map((item) => (
+            <option key={item.key} value={item.key}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={styles.numberField}>
+        {value}
+        {height ? ' 米' : '°'}
+        <input
+          data-testid="director-joint-angle"
+          type="range"
+          min={-max}
+          max={max}
+          step={height ? 0.01 : 1}
+          value={value}
+          onChange={(event) =>
+            actions.editObject(id, { joint: key, degrees: event.currentTarget.valueAsNumber })
+          }
+        />
+      </label>
+      <button
+        type="button"
+        className={styles.secondaryButton}
+        onClick={() => actions.editObject(id, { pose: spec.pose })}
+      >
+        复位关节
+      </button>
+    </div>
   )
 }

@@ -1,35 +1,4 @@
-IC-005 · Optisensus 原创静态人偶 v1
-
-director-mannequin-original.glb 由本项目的 mannequin.ts 按关节和椭球环参数生成。
-生成入口为 apps/web/scripts/ic-005-character.mts。在仓库根目录运行
-pnpm --filter @optisensus/web ic-005:character
-输出为 glTF 2.0 二进制，78716 字节。
-SHA-256 0ec35f74936a421e6338521f32b1d8a46e18c3d4404c52d4fd782140883521f9
-
-配套样例 character-synth.fbx、textured-synth.obj、textured-synth.mtl 和
-synth-checker.png 是项目自制的双三角面板和 16×16 棋盘格。
-上述人偶及样例随 Optisensus 项目使用、修改及分发，未采用第三方模型、
-Sketchfab 资产、原版几何或纹理。未另授独立素材库许可。
-
-Three.js 0.188.0 and its official loaders
-The MIT License
-
-Copyright © 2010-2026 three.js authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+UE Mannequin (Retopology) — William Luque
+https://sketchfab.com/3d-models/ue-mannequin-retopology-5394d9f894374a2ab7c57a21929ce4c2
+Sketchfab Standard License · https://sketchfab.com/licenses
+仅限经授权的公司内部导演台使用。模型由受控服务提供，禁止独立分发。

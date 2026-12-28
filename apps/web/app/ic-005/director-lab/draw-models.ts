@@ -30,9 +30,14 @@ export type SceneRenderInput = {
 
 let renderer: WebGLRenderer | undefined
 
-function tint(material: Material, color: string) {
+function tint(material: Material, color: string, actor: boolean) {
   const copy = material.clone()
   if (copy instanceof MeshPhongMaterial || copy instanceof MeshStandardMaterial) {
+    if (actor && copy.name === 'SK_Mannequin_M_UE4Man_ChestLogo') return copy
+    if (actor && copy instanceof MeshStandardMaterial) {
+      copy.roughness = 0.68
+      copy.metalness = 0.04
+    }
     copy.color.set(color)
     copy.vertexColors = false
   }
@@ -47,12 +52,14 @@ function stage(input: SceneRenderInput, dispose: Material[]) {
     const source = input.meshes.get(object.assetId)?.scene
     if (!source || !object.visible) continue
     const model = clone(source)
-    const color = object.color
+    const asset = input.project.assets.find((a) => a.id === object.assetId)
+    const actor = asset?.source === 'builtin' && asset.kind === 'character'
+    const color = object.color ?? (actor ? asset.color : undefined)
     if (color)
       model.traverse((node) => {
         if (!isMesh(node)) return
         const list: Material[] = Array.isArray(node.material) ? node.material : [node.material]
-        const copies = list.map((m) => tint(m, color))
+        const copies = list.map((m) => tint(m, color, actor))
         dispose.push(...copies)
         node.material = Array.isArray(node.material) ? copies : copies[0]!
       })

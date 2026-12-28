@@ -1,4 +1,4 @@
-import { MANNEQUIN_FIXTURE, type FixtureModel } from './fixtures.ts'
+import { UE_ACTOR, type FixtureModel } from './fixtures.ts'
 import type {
   AspectRatioValue,
   DirectorAsset,
@@ -39,7 +39,7 @@ function fixtureAsset(fixture: FixtureModel, id: string, version = 1): DirectorA
     version,
     source: fixture.kind === 'character' ? 'builtin' : 'fixture',
     sourceRef: fixture.path,
-    storageKey: `director:model:${fixture.key}`,
+    ...(fixture.kind === 'character' ? {} : { storageKey: 'director:model:' + fixture.key }),
     mimeType: fixture.mimeType,
     bytes: fixture.bytes,
     sha256: fixture.sha256,
@@ -57,7 +57,7 @@ export function defaultProject(): DirectorProject {
     version: 1,
     revision: 1,
     scene: { backgroundColor: '#101b2d', groundHeight: 0, showGrid: true },
-    assets: [fixtureAsset(MANNEQUIN_FIXTURE, 'asset_mannequin')],
+    assets: [fixtureAsset(UE_ACTOR, 'asset_mannequin')],
     objects: [
       {
         id: 'char_1',
@@ -155,10 +155,9 @@ export function addCharacter(previous: DirectorProject): {
   project: DirectorProject
   object: DirectorObject
 } {
-  let characterAsset = previous.assets.find((asset) => asset.kind === 'character')
   let objectId = ''
   const project = mutateProject(previous, (draft) => {
-    if (!characterAsset) characterAsset = ensureFixtureAsset(draft, MANNEQUIN_FIXTURE)
+    const characterAsset = ensureFixtureAsset(draft, UE_ACTOR)
     const index = nextIndex(
       draft.objects.map((item) => item.id),
       'char_',

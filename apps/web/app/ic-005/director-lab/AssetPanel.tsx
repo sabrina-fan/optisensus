@@ -52,6 +52,11 @@ function AssetRow({ controller, asset }: { controller: DirectorLabController; as
       </div>
       <span className={`${styles.badge} ${badgeClass}`} data-testid={`director-asset-status-${asset.id}`}>
         {info.text}
+        {info.status === 'error' && asset.source === 'builtin' && (
+          <button type="button" onClick={controller.actions.retryActor}>
+            重试加载人偶
+          </button>
+        )}
       </span>
     </li>
   )

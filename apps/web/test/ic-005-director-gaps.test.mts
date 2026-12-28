@@ -86,22 +86,19 @@ test('FBX 与 GLB 加载保持字节数和摘要版本校验', async () => {
   )
 })
 
-test('内置角色为仓库原创 GLB，用户导入按 FBX/OBJ 记录独立 MIME', async () => {
+test('内置角色固定 UE 骨骼版本且无归档媒体，用户导入按 FBX/OBJ 记录独立 MIME', async () => {
   const initial = defaultProject()
   const builtin = initial.assets[0]
   assert.equal(builtin?.source, 'builtin')
   assert.equal(builtin?.mimeType, 'model/gltf-binary')
-  assert.equal(builtin?.sourceRef, '/ic-005/models/director-mannequin-original.glb')
-  const glb = await readFile(
-    new URL('../public/ic-005/models/director-mannequin-original.glb', import.meta.url),
+  assert.equal(builtin?.sourceRef, 'ue/1/standard/stand')
+  assert.equal(builtin?.bytes, 750464)
+  assert.equal(builtin?.sha256, '5622c6150467fb96ff70d30eb3393286131c8523feaa3b78f80515d499cb1a14')
+  assert.equal(builtin?.storageKey, undefined)
+  await assert.rejects(
+    loadModelFiles([{ name: 'actor.glb', bytes: new Uint8Array(750464) }], 'character', builtin),
+    /512 KB/,
   )
-  assert.equal(glb.readUInt32LE(0), 0x46546c67)
-  assert.equal(glb.readUInt32LE(4), 2)
-  const files = [{ name: 'actor.glb', bytes: glb }]
-  const actor = await loadModelFiles(files, 'character', builtin)
-  assert.ok(actor.stats.triangles > 100 && actor.stats.normals === actor.stats.vertices)
-  await assert.rejects(loadModelFiles(files, 'character', { bytes: 1 }), /字节数/)
-  await assert.rejects(loadModelFiles(files, 'character', { sha256: 'a'.repeat(64) }), /摘要/)
   const fbx = addLocalModel(initial, {
     fileName: 'rig.fbx',
     bytes: 128,
@@ -152,4 +149,27 @@ test('无效 Kd 不能以黑色或缺省材质通过', async () => {
     ),
     /材质颜色/,
   )
+})
+
+test('IC-GLB 合成骨骼独立调节左肘、保留右肘和绑定姿势，重开可恢复', async () => {
+  const { Bone, Group } = await import('three')
+  const { editObject } = await import('../app/ic-005/director-lab/edit-object.ts')
+  const { poseActor } = await import('../app/ic-005/director-lab/ue-rig.ts')
+  const root = new Group()
+  for (const name of ['Bip001_L_Forearm_09', 'Bip001_R_Forearm_033']) {
+    const bone = new Bone()
+    bone.name = name
+    root.add(bone)
+  }
+  const before = defaultProject()
+  const after = editObject(before, 'char_1', { joint: 'leftElbow.bend', degrees: 60 })
+  const saved = structuredClone(after)
+  const actor = poseActor(
+    root,
+    saved.assets.find((a) => a.id === saved.objects[0]?.assetId)!,
+  )
+  assert.ok(Math.abs(actor.children[0]!.rotation.z + (35 * Math.PI) / 180) < 1e-6)
+  assert.ok(Math.abs(actor.children[1]!.rotation.z - (25 * Math.PI) / 180) < 1e-6)
+  assert.equal(root.children[0]?.rotation.z, 0)
+  assert.notDeepEqual(before, after)
 })

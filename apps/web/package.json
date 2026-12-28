@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ic-005:character": "node scripts/ic-005-character.mts",
     "dev": "next dev",
     "build": "next build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -25,10 +24,10 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
-    "@types/three": "0.188.0",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "typescript": "7.0.2"
   },
   "engines": {
