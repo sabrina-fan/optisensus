@@ -107,3 +107,41 @@ test('SH-ROLES 普通用户不能改 IC 工作流节点映射，拒绝不占用�
   const accepted = await post(h, sc.group.account.cookie, path, body)
   assert.equal(accepted.status, 201, accepted.text)
 })
+
+test('SH-ROLES 管理员按姓名核对迁移与授权，撤权后成员从列表消失', async (t) => {
+  const h = await startModelHarness()
+  t.after(() => h.close())
+  const { cookie } = await harnessAdminSession(h)
+  const sc = await h.newScenario('cy')
+  const member = await h.addMember(sc)
+  const path = '/v1/workspaces/' + sc.group.workspaceId + '/roles'
+  const preview = await h.request(path + '/preview', { cookie })
+  assert.equal(preview.status, 200)
+  type Row = { userId: string; name: string; role: string; entitlementId: string }
+  const plan = preview.body as { revision: string; rows: Row[] }
+  const row = plan.rows.find((r) => r.userId === member.userId)
+  assert.ok(row)
+  assert.equal(row.name, '模型成员')
+  assert.ok(!preview.text.includes(member.email))
+  const applied = await post(h, cookie, path + '/activate', { revision: plan.revision })
+  assert.equal(applied.status, 200)
+  const read = async () => {
+    const r = await h.request(path, { cookie: sc.group.account.cookie })
+    assert.equal(r.status, 200)
+    assert.ok(!r.text.includes(member.email))
+    return (r.body as { workbenches: { members: Row[] }[] }).workbenches.flatMap((w) => w.members)
+  }
+  assert.deepEqual(
+    (await read()).find((r) => r.userId === member.userId),
+    { userId: member.userId, name: '模型成员', role: 'member' },
+  )
+  assert.equal((await h.request(path, { cookie: member.cookie })).status, 403)
+  const revoked = await post(h, cookie, path + '/assign', {
+    userId: member.userId,
+    role: null,
+    workbench: 'cy',
+    entitlementId: row.entitlementId,
+  })
+  assert.equal(revoked.status, 200)
+  assert.ok(!(await read()).some((r) => r.userId === member.userId))
+})
