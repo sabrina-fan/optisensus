@@ -57,29 +57,39 @@ function GrantField(props: {
   running: boolean
   onGrantChange: (value: string) => void
 }) {
+  const description = useId()
+  const selected = props.activeGrants.find((grant) => grant.id === props.selectedGrantId)
   return (
-    <label className={styles.field} htmlFor="assistant-grant">
-      授权
-      <select
-        id="assistant-grant"
-        className={styles.select}
-        data-testid="grant-select"
-        value={props.selectedGrantId}
-        onChange={(event) => props.onGrantChange(event.target.value)}
-        disabled={props.running}
-      >
-        <option value="">不使用授权（普通对话）</option>
-        {props.activeGrants.map((grant) => (
-          <option key={grant.id} value={grant.id}>
-            {grant.allowedTools
-              .map((n) => mediaTool(n)?.label)
-              .filter(Boolean)
-              .join('、') || grant.id}
-            （{grant.revision}）
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className={styles.grantField}>
+      <label className={styles.field} htmlFor="assistant-grant">
+        授权
+        <select
+          id="assistant-grant"
+          aria-describedby={selected ? description : undefined}
+          className={styles.select}
+          data-testid="grant-select"
+          value={props.selectedGrantId}
+          onChange={(event) => props.onGrantChange(event.target.value)}
+          disabled={props.running}
+        >
+          <option value="">不使用授权（普通对话）</option>
+          {props.activeGrants.map((grant) => (
+            <option key={grant.id} value={grant.id}>
+              {grant.allowedTools
+                .map((n) => mediaTool(n)?.label)
+                .filter(Boolean)
+                .join('、') || `画布工具 · …${grant.id.slice(-8)}`}
+              （{grant.revision}）
+            </option>
+          ))}
+        </select>
+      </label>
+      {selected ? (
+        <div id={description} className={styles.grantNumber}>
+          授权编号 <span className={styles.mono}>{selected.id}</span>
+        </div>
+      ) : null}
+    </div>
   )
 }
 
