@@ -94,12 +94,23 @@ function stepProtocol(
   return { ...options, prompt, system, current, budgetSystem, mode }
 }
 
+// history 已按主体、画布版本、授权、档案和模型版本校验直接前轮。
+// 只有自动模式且本轮工具契约未变时才沿用已成功的结构化协议。
+function initialProtocol(requested: ToolMode = 'native', turn: TurnInput, prior: Prior) {
+  if (requested !== 'auto') return { mode: requested }
+  const { grant, tools, boundary } = turn
+  if (!grant || !tools.length) return { mode: 'native' as const }
+  const fallbackTools = digest([grant.id, grant.revision, grant.allowedNodeIds, tools, boundary.turnScope])
+  const mode: ToolMode = fallbackTools === prior.fallbackTools ? 'structured-json' : 'native'
+  return { mode, fallbackTools }
+}
+
 async function prepareStepRun(deps: AssistantRunDeps, turn: TurnInput, prior: Prior) {
   const { scope, grant, key, fingerprint } = turn
   if (!deps.input.idempotencyKey && grant?.allowedTools.some(isDialogTool))
     return assistantFail('INVALID_ASSISTANT_INPUT', '会话工具需要请求键')
   const agentState = resumeDialog(deps.input, prior.dialog)
-  const mode = deps.input.toolMode === 'auto' ? 'native' : (deps.input.toolMode ?? 'native')
+  const { mode, fallbackTools } = initialProtocol(deps.input.toolMode, turn, prior)
   const options = stepProtocol(deps, turn, agentState, mode)
   const { budgetSystem, current } = options
   const recovery = await beginRequest(deps, turn, prior.dialog)
@@ -113,7 +124,7 @@ async function prepareStepRun(deps: AssistantRunDeps, turn: TurnInput, prior: Pr
   )
   const memory = createMemory(deps, runtime, prior)
   await memory.prepare()
-  return { ...options, recovery, retained, memory, agentState }
+  return { ...options, recovery, retained, memory, agentState, fallbackTools }
 }
 
 async function stepMessages(
@@ -276,7 +287,10 @@ export async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: P
         memory,
         retained: retained.retained,
         toolInvocationIds,
-        transcript,
+        transcript:
+          prepared.mode === 'structured-json' && prepared.fallbackTools
+            ? [{ ...transcript[0], fallbackTools: prepared.fallbackTools }, ...transcript.slice(1)]
+            : transcript,
         invocation,
         parsed,
         planned: { ...plan, results },

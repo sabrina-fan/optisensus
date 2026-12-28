@@ -152,7 +152,7 @@ export async function startQaAiRuntime() {
   const vendor = await startVendor(s)
   const gateway = await startTlsGateway(s)
   const credentialKey = randomBytes(32).toString('hex')
-  await startPlatformServices({ setup: s, gateway, credentialKey, admin })
+  const restartBusiness = await startPlatformServices({ setup: s, gateway, credentialKey, admin })
   const { client, group, ctx } = await createAccountContext(s)
   const authorize = await publishProfile({
     setup: s,
@@ -162,7 +162,11 @@ export async function startQaAiRuntime() {
     vendorSecret: vendor.secret,
   })
   await configureRuntimeBudget(s, group)
-  return { authorize, ...buildRuntime({ setup: s, client, group, ctx, vendor, gateway, credentialKey }) }
+  return {
+    authorize,
+    restartBusiness,
+    ...buildRuntime({ setup: s, client, group, ctx, vendor, gateway, credentialKey }),
+  }
 }
 
 export type QaAiRuntime = Awaited<ReturnType<typeof startQaAiRuntime>>
