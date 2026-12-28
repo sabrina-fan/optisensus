@@ -16,6 +16,7 @@ import { loadPanoramaPixels, type PanoramaPixels, type PanoramaSourceContext } f
 import type { CaptureState, CaptureOptions } from './use-shot-tray.ts'
 
 async function createCaptureWrite(params: {
+  frame?: number | undefined
   cameraId: string
   document: LabDocument
   project: DirectorProject
@@ -37,6 +38,7 @@ async function createCaptureWrite(params: {
     ...(params.panorama ? { panorama: params.panorama } : {}),
   })
   const result = appendDirectorCapture(params.document, {
+    frame: params.frame,
     project: params.project,
     cameraId: plan.camera.id,
     width: plan.width,

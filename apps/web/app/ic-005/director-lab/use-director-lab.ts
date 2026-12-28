@@ -1,5 +1,7 @@
 'use client'
 
+import { sampleMotion } from './motion.ts'
+import { useMotion } from './use-motion.ts'
 import { useMemo, useState } from 'react'
 import { captureBlockReason, type RuntimeTable } from './capture.ts'
 import { projectOf } from './document.ts'
@@ -30,6 +32,7 @@ export type ControllerActions = ProjectActions & {
 }
 
 export type DirectorLabController = {
+  motion: ReturnType<typeof useMotion>
   document: LabDocument
   project: DirectorProject
   runtime: RuntimeTable
@@ -75,19 +78,14 @@ export function useDirectorLab(
   endpoint: string,
   sourceContext?: PanoramaSourceContext,
 ): DirectorLabController {
-  const { document, documentRef, commitDocument, hydrated, restored, storageWarning } = persistent
-  const project = useMemo(() => projectOf(document), [document])
-  const assetRuntime = useAssetRuntime(project, endpoint)
-  const runtime = assetRuntime.runtime
-  const [actionError, setActionError] = useState<string | null>(null)
+  const { document, hydrated, restored, storageWarning } = persistent
+  const base = useMemo(() => projectOf(document), [document])
+  const motion = useMotion(base)
+  const project = useMemo(() => sampleMotion(base, motion.frame), [base, motion.frame])
+  const stage = useStageActions(persistent, project, motion, endpoint, sourceContext)
+  const { runtime, load, captureAction } = stage
   const [stageOpen, setStageOpen] = useState(false)
   const [viewMode, setViewMode] = useState<ViewMode>('camera')
-  const projectActions = useProjectActions({ documentRef, commitDocument, setActionError, sourceContext })
-  const load = useModelLoadState()
-  const fixtureActions = useFixtureLoadActions({ persistent, bindAsset: assetRuntime.markReady, load })
-  const localActions = useLocalImportAction({ persistent, runtime, bindAsset: assetRuntime.markReady, load })
-  const loadFailure = load.loadFailure
-  const captureAction = useCaptureAction({ persistent, project, runtime, loadFailure, sourceContext })
   const panorama = usePanoramaState(document, project, sourceContext)
   const [renderError, setRenderError] = useState<string | null>(null)
   const panoramaBlock = blockedPanorama(panorama)
@@ -99,6 +97,7 @@ export function useDirectorLab(
   const stageReady = hydrated && !assetsLoading(project, runtime) && panorama.status !== 'loading'
   return {
     document,
+    motion,
     project,
     runtime,
     hydrated,
@@ -106,11 +105,14 @@ export function useDirectorLab(
     storageWarning,
     stageReady,
     setRenderError,
-    actionError,
+    actionError: stage.actionError,
     stageOpen,
     viewMode,
     openStage: () => setStageOpen(true),
-    closeStage: () => setStageOpen(false),
+    closeStage: () => {
+      motion.pause()
+      setStageOpen(false)
+    },
     setViewMode,
     loadStatus: load.loadStatus,
     loadFailure: load.loadFailure,
@@ -121,12 +123,54 @@ export function useDirectorLab(
     capturing: captureAction.capturing,
     captureBlockedReason,
     actions: {
-      retryActor: assetRuntime.retry,
-      ...projectActions,
-      ...fixtureActions,
-      ...localActions,
+      retryActor: stage.assetRuntime.retry,
+      ...stage.projectActions,
+      ...stage.fixtureActions,
+      ...stage.localActions,
       clearLoadError: load.clearError,
       capture: captureAction.capture,
     },
+  }
+}
+
+function useStageActions(
+  persistent: PersistentDocument,
+  project: DirectorProject,
+  motion: ReturnType<typeof useMotion>,
+  endpoint: string,
+  sourceContext?: PanoramaSourceContext,
+) {
+  const { documentRef, commitDocument } = persistent
+  const assetRuntime = useAssetRuntime(project, endpoint)
+  const runtime = assetRuntime.runtime
+  const [actionError, setActionError] = useState<string | null>(null)
+  const projectActions = useProjectActions({
+    motion,
+    documentRef,
+    commitDocument,
+    setActionError,
+    sourceContext,
+  })
+  const load = useModelLoadState()
+  const fixtureActions = useFixtureLoadActions({ persistent, bindAsset: assetRuntime.markReady, load })
+  const localActions = useLocalImportAction({ persistent, runtime, bindAsset: assetRuntime.markReady, load })
+  const loadFailure = load.loadFailure
+  const captureAction = useCaptureAction({
+    frame: project.timeline ? motion.frame : undefined,
+    persistent,
+    project,
+    runtime,
+    loadFailure,
+    sourceContext,
+  })
+  return {
+    runtime,
+    projectActions,
+    assetRuntime,
+    load,
+    fixtureActions,
+    localActions,
+    captureAction,
+    actionError,
   }
 }

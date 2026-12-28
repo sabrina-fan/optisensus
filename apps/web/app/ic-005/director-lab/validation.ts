@@ -1,3 +1,4 @@
+import { validateMotion } from './motion-validation.ts'
 import { syncCameraTargets } from './camera-target.ts'
 import type { DirectorProject, LabDocument } from './model.ts'
 import {
@@ -202,6 +203,7 @@ export function parseDirectorProject(value: unknown): DirectorProject {
   const activeCameraId = str(rec.activeCameraId, '当前机位 ID')
   if (!cameraIds.has(activeCameraId)) fail(`当前机位不存在：${activeCameraId}`)
   const project = cloneJson(value) as DirectorProject
+  if (rec.timeline !== undefined) validateMotion(rec.timeline, objectIds, cameraIds)
   syncCameraTargets(project)
   return project
 }

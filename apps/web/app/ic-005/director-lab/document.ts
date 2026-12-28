@@ -1,3 +1,4 @@
+import { sampleMotion } from './motion.ts'
 import type {
   CaptureMetadata,
   DirectorAsset,
@@ -20,6 +21,7 @@ import { defaultProject, snapshotSourceAssets } from './project.ts'
 import { parseDirectorProject } from './validation.ts'
 
 export type DirectorCaptureWrite = {
+  frame?: number | undefined
   project: DirectorProject
   cameraId: string
   width: number
@@ -228,6 +230,7 @@ function buildCaptureMetadata(options: {
     sourceDirectorSchema: DIRECTOR_SCHEMA,
     sourceDirectorVersion: 1,
     sourceDirectorRevision: project.revision,
+    ...(input.frame === undefined ? {} : { sourceFrame: input.frame }),
     captureId: `cap-${number}`,
     cameraId: camera.id,
     cameraName: camera.name,
@@ -294,7 +297,7 @@ export function appendDirectorCapture(
 ): DirectorCaptureResult {
   validateCaptureInput(input)
   const current = directorNodeOf(document)
-  const stored = parseDirectorProject(current.metadata.directorProject)
+  const stored = sampleMotion(parseDirectorProject(current.metadata.directorProject), input.frame ?? 0)
   if (stored.revision !== input.project.revision) {
     throw new Error(`导演台工程修订号不一致：期望 ${stored.revision}，收到 ${input.project.revision}`)
   }
@@ -317,7 +320,7 @@ export function appendDirectorCapture(
 export function prepareShot(document: LabDocument, input: DirectorCaptureWrite) {
   validateCaptureInput(input)
   const director = directorNodeOf(document)
-  const original = projectOf(document)
+  const original = sampleMotion(projectOf(document), input.frame ?? 0)
   if (original.revision !== input.project.revision) throw new Error('取景版本已变化')
   const camera = original.cameras.find((c) => c.id === input.cameraId)
   if (!camera) throw new Error('所选机位不存在')

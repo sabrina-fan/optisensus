@@ -14,6 +14,7 @@ export type CaptureState = {
 }
 
 export type CaptureOptions = {
+  frame?: number | undefined
   persistent: PersistentDocument
   project: DirectorProject
   runtime: RuntimeTable
@@ -63,7 +64,7 @@ export function useShotTray(options: CaptureOptions, controls: Controls) {
       const document = persistent.documentRef.current
       try {
         const batch = await stageShots(
-          { project, document, runtime, loadFailure, context: sourceContext },
+          { project, document, runtime, loadFailure, context: sourceContext, frame: options.frame },
           count,
           abort.signal,
         )

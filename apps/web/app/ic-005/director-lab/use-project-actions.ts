@@ -1,5 +1,7 @@
 'use client'
 
+import { recordMotion, sampleMotion } from './motion.ts'
+import type { useMotion } from './use-motion.ts'
 import { applyDirectorProject, projectOf } from './document.ts'
 import type { DirectorProject, LabDocument } from './model.ts'
 import {
@@ -21,6 +23,7 @@ import { useObjectActions } from './use-object-actions.ts'
 import { useRef, type MutableRefObject } from 'react'
 
 type Options = {
+  motion: ReturnType<typeof useMotion>
   documentRef: MutableRefObject<LabDocument>
   commitDocument: (next: LabDocument) => void
   setActionError: (message: string | null) => void
@@ -28,6 +31,7 @@ type Options = {
 }
 
 export type ProjectActions = ReturnType<typeof useObjectActions> & {
+  editTimeline: UpdateProject
   updateScene: (patch: Partial<Pick<DirectorProject['scene'], 'backgroundColor' | 'showGrid'>>) => void
   selectPanorama: (sourceNodeId: string) => Promise<void>
   importPanorama: (file: File) => Promise<void>
@@ -216,14 +220,24 @@ export function useProjectActions(options: Options): ProjectActions {
       setActionError(errorMessage(error))
     }
   }
+  const { motion } = options
+  const transform: UpdateProject = (updater) =>
+    update((base) => {
+      motion.pause()
+      if (!motion.auto) return updater(base)
+      const prior = sampleMotion(base, motion.frame)
+      const changed = updater(prior)
+      return changed === prior ? base : recordMotion(base, prior, changed, motion.frame, motion.easing)
+    })
   const scene = useSceneActions(options, update)
-  const objects = useObjectActions(update, projectOf(documentRef.current))
+  const objects = useObjectActions(transform, projectOf(documentRef.current))
   return {
+    editTimeline: update,
     ...scene,
     ...objects,
-    editObject: (id, patch) => update((project) => editObject(project, id, patch)),
+    editObject: (id, patch) => transform((project) => editObject(project, id, patch)),
     selectAll: (selected) => update((p) => selectAllCameras(p, selected)),
     toggleCamera: (id, selected) => update((p) => setCameraSelected(p, id, selected)),
-    updateCamera: (cameraId, patch) => update((project) => updateCamera(project, cameraId, patch)),
+    updateCamera: (cameraId, patch) => transform((project) => updateCamera(project, cameraId, patch)),
   }
 }

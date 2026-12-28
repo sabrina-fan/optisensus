@@ -40,6 +40,7 @@ export function orbitProject(project: DirectorProject, angle: number): DirectorP
 }
 
 export type StageInput = {
+  frame?: number | undefined
   project: DirectorProject
   document: LabDocument
   runtime: RuntimeTable
@@ -71,7 +72,7 @@ export async function stageShots(input: StageInput, count: ShotCount, signal: Ab
       panorama,
     })
     signal.throwIfAborted()
-    const frame = { ...png, project: snapshot, cameraId: camera.id }
+    const frame = { ...png, frame: input.frame, project: snapshot, cameraId: camera.id }
     shots.push({
       id: crypto.randomUUID(),
       label: angle === null ? camera.name : angle + '°',

@@ -95,6 +95,13 @@ export function mutateProject(
 ): DirectorProject {
   const draft = cloneJson(previous)
   update(draft)
+  if (draft.timeline) {
+    const targets = new Set([
+      ...draft.objects.map((o) => 'object:' + o.id),
+      ...draft.cameras.map((c) => 'camera:' + c.id),
+    ])
+    draft.timeline.keys = draft.timeline.keys.filter((key) => targets.has(key.target))
+  }
   syncCameraTargets(draft, previous)
   if (draft.objects.length > 128 || draft.assets.length > 128) throw new Error('场景素材或对象超过 128 个')
   return commitProject(previous, draft)

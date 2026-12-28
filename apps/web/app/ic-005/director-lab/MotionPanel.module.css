@@ -1,0 +1,110 @@
+.panel {
+  background: #142339;
+  color: #eff6ff;
+  padding: 14px;
+  border-radius: 12px;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row,
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.title {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.panel button,
+.panel select,
+.panel input[type='number'] {
+  font: inherit;
+  background: #243956;
+  color: #f0f7ff;
+  border: 1px solid #6783a5;
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+.panel input[type='number'] {
+  width: 76px;
+  background: #0f1c2d;
+}
+.panel input::placeholder {
+  color: #c0d2ed;
+}
+.panel button {
+  cursor: pointer;
+}
+.panel button:hover,
+.panel button[aria-pressed='true'] {
+  background: #235e80;
+  border-color: #72dfed;
+}
+.panel button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.panel input {
+  accent-color: #72dfed;
+}
+.panel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.panel small,
+.clock {
+  color: #ccddf2;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.scrub {
+  width: 100%;
+  margin: 0;
+}
+.tracks {
+  max-height: 162px;
+  overflow: auto;
+}
+.track {
+  display: grid;
+  grid-template-columns: minmax(64px, 24%) 1fr;
+  gap: 15px;
+  align-items: center;
+  margin: 3px 10px 3px 0;
+}
+.track > button {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-align: left;
+}
+.rail {
+  position: relative;
+  height: 28px;
+  background: repeating-linear-gradient(90deg, #344960 0 1px, #1c3049 1px 10%);
+  border-radius: 3px;
+}
+.cursor {
+  position: absolute;
+  height: 100%;
+  width: 2px;
+  background: #74e7ff;
+}
+.panel .dot {
+  position: absolute;
+  border-radius: 2px;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  min-height: 13px;
+  width: 13px;
+  background: #ffcf72;
+  border: 1px solid #382000;
+  padding: 0;
+}

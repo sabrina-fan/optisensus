@@ -290,3 +290,37 @@ test('IC-DIR/07 混合选择的复制、平移、删除跳过锁定项，机位�
   assert.equal(remaining.objects.length, 1)
   assert.equal(remaining.assets.length, 1)
 })
+
+test('IC-DIR-MOTION 四种速度、注视、自动记录与撤销不污染静态取景', async () => {
+  const { sampleMotion, recordMotion, editKey } = await import('../app/ic-005/director-lab/motion.ts')
+  const base = defaultProject()
+  base.cameras[0]!.targetObjectId = 'char_1'
+  const { mutateProject } = await import('../app/ic-005/director-lab/project.ts')
+  const end = mutateProject(base, (d) => {
+    d.objects[0]!.transform.position = [4, 0, 0]
+  })
+  const keyed = recordMotion(base, base, end, 120, 'linear')
+  assert.equal(keyed.timeline?.keys.length, 1)
+  assert.deepEqual(keyed.objects, base.objects)
+  const key = keyed.timeline!.keys[0]!
+  for (const [easing, points] of [
+    ['linear', [1, 2, 3]],
+    ['ease-in', [0.37386, 1.26143, 2.48745]],
+    ['ease-out', [1.51255, 2.73857, 3.62614]],
+    ['ease-in-out', [0.51665, 2, 3.48335]],
+  ] as const) {
+    const p = editKey(keyed, { ...key, easing }, 'set')
+    const at = (frame: number) => sampleMotion(p, frame).objects[0]!.transform.position[0]
+    assert.equal(at(0), 0)
+    assert.equal(at(120), 4)
+    for (const [index, value] of points.entries()) assert.ok(Math.abs(at(30 * (index + 1)) - value) < 0.001)
+    assert.ok(sampleMotion(p, 60).cameras[0]!.transform.rotation[1] > 0)
+  }
+  const moved = editKey(keyed, key, 'move', 60)
+  assert.equal(moved.timeline!.keys[0]!.frame, 60)
+  const copied = editKey(moved, moved.timeline!.keys[0]!, 'copy', 90)
+  assert.equal(copied.timeline!.keys.length, 2)
+  assert.throws(() => editKey(copied, copied.timeline!.keys[0]!, 'move', 90), /已有关键帧/)
+  assert.equal(editKey(copied, copied.timeline!.keys[0]!, 'delete').timeline!.keys.length, 1)
+  assert.equal(base.timeline, undefined)
+})

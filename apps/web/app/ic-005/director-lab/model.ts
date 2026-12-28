@@ -2,6 +2,12 @@ import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 
 export type Vec3 = [number, number, number]
 
+export const curves = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const
+export type Curve = (typeof curves)[number]
+export type Field = 'position' | 'rotation' | 'scale' | 'fov'
+export type Key = { target: string; field: Field; frame: number; easing: Curve; value: number | Vec3 }
+export type Timeline = { frames: number; keys: Key[] }
+
 export type DirectorSchema = 'optisensus.director/1'
 export type AssetKind = 'character' | 'model'
 export type AssetSource = 'builtin' | 'fixture' | 'local'
@@ -63,6 +69,7 @@ export type DirectorScene = {
 }
 
 export type DirectorProject = {
+  timeline?: Timeline
   schema: DirectorSchema
   version: 1
   revision: number
@@ -103,6 +110,7 @@ export type CaptureMetadata = {
   sourceDirectorSchema: DirectorSchema
   sourceDirectorVersion: 1
   sourceDirectorRevision: number
+  sourceFrame?: number
   captureId: string
   cameraId: string
   cameraName: string
