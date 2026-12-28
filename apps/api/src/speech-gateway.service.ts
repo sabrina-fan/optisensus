@@ -4,7 +4,7 @@ import { BudgetedCallService, type BudgetedCallHandle } from './budgeted-call.se
 import {
   authorizeModelCall,
   logBudgetReconcileFailure,
-  type ModelCallContext,
+  type AuthorizedModelCall,
 } from './model-gateway-budget.js'
 import { PlatformGatewayService } from './platform-gateway.service.js'
 import {
@@ -42,9 +42,12 @@ export class SpeechGatewayService {
     return authorizeModelCall(this.workbench, route, action, writable)
   }
 
-  private client(call: ModelCallContext) {
-    return this.gateway.forSpeech(call.scope, call.userId, (handle, error) =>
-      this.handleSubmitError(handle, error),
+  private client(call: AuthorizedModelCall) {
+    return this.gateway.forSpeech(
+      call.scope,
+      call.userId,
+      (handle, error) => this.handleSubmitError(handle, error),
+      call.canWrite,
     )
   }
 

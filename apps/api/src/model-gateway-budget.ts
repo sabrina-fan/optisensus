@@ -27,6 +27,7 @@ export {
   authorizeProjectCall,
   registrationScopeOf,
   type ModelCallContext,
+  type AuthorizedModelCall,
 } from './model-gateway-scope.js'
 
 export function detailReader(
@@ -372,10 +373,12 @@ export async function reconcileReadSafe(
   context: ModelCallContext,
   requestedId: string,
   invocation: ModelInvocationView,
-  readDetail: ReturnType<typeof detailReader>,
+  readDetail: ReturnType<typeof detailReader> | null,
 ): Promise<void> {
   if (invocation.invocationId !== requestedId)
     accessFail('PLATFORM_RESPONSE_INVALID', '中台返回的调用号不一致', 502, 'invocation_mismatch')
+  // 只读查询也要核对原单号，但不得绑定回执、释放预留或结算。
+  if (readDetail === null) return
   const { scope, userId } = context
   const terminal = invocationStatusIsTerminal(invocation.status)
   const reference = { usageId: invocation.usageId, executionId: invocation.providerRequestId }

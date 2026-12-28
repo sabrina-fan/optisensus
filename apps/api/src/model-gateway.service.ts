@@ -17,6 +17,7 @@ import {
   registrationScopeOf,
   runBudgetedModelCall,
   type ModelCallContext,
+  type AuthorizedModelCall,
 } from './model-gateway-budget.ts'
 import { recoverImageOrder } from './model-gateway-image-recovery.js'
 import type { BudgetedOrderRecovery } from './model-gateway-order.js'
@@ -131,14 +132,15 @@ export class ModelGatewayService {
   }
 
   private async readInvocation(
-    call: ModelCallContext,
+    call: AuthorizedModelCall,
     id: string,
     operation: 'getInvocation' | 'cancelInvocation',
   ) {
     const client = this.modelClient()
     const trace = modelTrace()
     const invocation = await client[operation](call.caller, id, trace)
-    await reconcileReadSafe(this.budgeted, call, id, invocation, detailReader(client, call.caller, trace))
+    const reconcile = call.canWrite ? detailReader(client, call.caller, trace) : null
+    await reconcileReadSafe(this.budgeted, call, id, invocation, reconcile)
     return invocation
   }
 

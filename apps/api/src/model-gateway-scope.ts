@@ -9,15 +9,19 @@ export type ModelCallContext = {
   readonly userId: string
 }
 
+export type AuthorizedModelCall = ModelCallContext & { readonly canWrite: boolean }
+
 type AuthorizedIdentity = {
+  readonly canWrite: boolean
   readonly workspaceId: string
   readonly workbench: string
   readonly ownerNamespace: string
   readonly userId: string
 }
 
-function callScopeOf(authorized: AuthorizedIdentity, projectId: string): ModelCallContext {
+function callScopeOf(authorized: AuthorizedIdentity, projectId: string): AuthorizedModelCall {
   return {
+    canWrite: authorized.canWrite,
     caller: { ownerNamespace: authorized.ownerNamespace, actorId: authorized.userId },
     scope: {
       workspaceId: authorized.workspaceId,
@@ -34,7 +38,7 @@ export async function authorizeModelCall(
   route: ModelRoute,
   action: string,
   writable: boolean,
-): Promise<ModelCallContext> {
+): Promise<AuthorizedModelCall> {
   const authorized = await workbench.authorizeScope(
     route.workspaceId,
     route.workbench,
@@ -56,7 +60,7 @@ export async function authorizeProjectCall(
   action: string,
 ): Promise<{
   readonly scope: Awaited<ReturnType<WorkbenchAccessService['authorizeProjectScope']>>
-  readonly call: ModelCallContext
+  readonly call: AuthorizedModelCall
 }> {
   const scope = await workbench.authorizeProjectScope(
     {
