@@ -14,7 +14,18 @@ export type ModelParameterField = {
 
 export type ModelRateLimit = { maxRequests: number; windowMs: number }
 
+export type ChatModes = {
+  api: 'chat.completions'
+  nativeTools: boolean
+  strictJsonSchema: boolean
+  jsonSchema: boolean
+  promptJson: boolean
+  evidence: string
+  limitations: string
+}
+
 export type ModelConfig = {
+  chatModes?: ChatModes
   provider: string
   modelId: string
   credentialAlias: string
@@ -59,6 +70,7 @@ export type ModelUsage = {
 }
 
 export type ModelCapability = {
+  chatModes?: ChatModes
   profileKey: string
   purpose: string
   displayName: string
@@ -95,6 +107,7 @@ export type ModelInvocation = {
 }
 
 export type ConfigFormValues = {
+  chatModes?: ChatModes
   provider: string
   modelId: string
   credentialAlias: string

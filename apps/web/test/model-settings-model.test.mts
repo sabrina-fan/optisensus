@@ -382,3 +382,35 @@ test('SH-004 工作台回读仅保留顶层精确命名的正整数 max_tokens',
   ])
     assert.deepEqual(parse(bad), { options: {} })
 })
+
+test('MP-SCHEMA 编辑档案不丢失能力声明，能力列表拒绝伪布尔值', () => {
+  const chatModes = {
+    api: 'chat.completions',
+    nativeTools: true,
+    strictJsonSchema: true,
+    jsonSchema: false,
+    promptJson: true,
+    evidence: '模拟接口',
+    limitations: '封闭对象',
+  }
+  const raw = draftConfig({ provider: 'bailian', chatModes })
+  const config = parseModelConfig(raw)
+  assert.ok(config)
+  const edited = configFromForm(formatConfigForm(config))
+  assert.ok(edited.ok)
+  assert.deepEqual(edited.value.chatModes, chatModes)
+  const profile = {
+    ...raw,
+    profileKey: 'chat',
+    purpose: 'text.chat',
+    displayName: '测试',
+    configVersion: 2,
+    available: true,
+    unavailableReason: null,
+    authorization: { state: 'active', authorized: true, expiresAt: null },
+  }
+  const read = (modes: unknown) =>
+    parseCapabilitiesEnvelope({ status: 'ok', profiles: [{ ...profile, chatModes: modes }] })
+  assert.deepEqual(read(chatModes)?.[0]?.chatModes, chatModes)
+  assert.equal(read({ ...chatModes, nativeTools: 'false' }), undefined)
+})

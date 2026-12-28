@@ -2,6 +2,7 @@ import { parseModelUsage } from './model-usage.ts'
 import type { JsonRecord } from './identity-client.ts'
 import {
   MODEL_SENSITIVE_KEY,
+  type ChatModes,
   type ModelAdminProfile,
   type ModelAuthorization,
   type ModelCapability,
@@ -136,6 +137,48 @@ function parseConfigParameters(value: unknown): Record<string, ModelParameterFie
   return parameters
 }
 
+function chatNote(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    value.length <= 500 &&
+    Array.from(value).every((char) => char.charCodeAt(0) > 31 && char.charCodeAt(0) !== 127)
+  )
+}
+
+export function chatConfig(value: JsonRecord): { chatModes?: ChatModes } | undefined {
+  if (!Object.hasOwn(value, 'chatModes')) return {}
+  const modes = value.chatModes
+  if (!isRecord(modes) || Object.keys(modes).length !== 7 || value.provider !== 'bailian') return undefined
+  if (
+    !Array.isArray(value.capabilities) ||
+    !value.capabilities.includes('text.generate') ||
+    value.generation !== undefined
+  )
+    return undefined
+  if (isRecord(value.providerOptions) && Object.hasOwn(value.providerOptions, 'imageResultOrigins'))
+    return undefined
+  return chatDeclaration(modes)
+}
+
+function chatDeclaration(modes: JsonRecord): { chatModes: ChatModes } | undefined {
+  const { api, nativeTools, strictJsonSchema, jsonSchema, promptJson, evidence, limitations } = modes
+  if (
+    api !== 'chat.completions' ||
+    typeof nativeTools !== 'boolean' ||
+    typeof jsonSchema !== 'boolean' ||
+    typeof strictJsonSchema !== 'boolean' ||
+    typeof promptJson !== 'boolean'
+  )
+    return undefined
+  if (!chatNote(evidence) || !chatNote(limitations)) return undefined
+  return { chatModes: { api, nativeTools, strictJsonSchema, jsonSchema, promptJson, evidence, limitations } }
+}
+
+function configOptions(value: unknown) {
+  return safeRecord(value ?? {})
+}
+
 export function parseModelConfig(value: unknown): ModelConfig | undefined {
   if (!isRecord(value)) return undefined
   const provider = parseString(value.provider, 64)
@@ -143,11 +186,23 @@ export function parseModelConfig(value: unknown): ModelConfig | undefined {
   const credentialAlias = parseString(value.credentialAlias, 128)
   const capabilities = parseStringList(value.capabilities)
   const rateLimit = parseRateLimit(value.rateLimit)
-  const providerOptions = safeRecord(value.providerOptions ?? {})
+  const providerOptions = configOptions(value.providerOptions)
   const parameters = parseConfigParameters(value.parameters)
   if (!provider || !modelId || !credentialAlias || !capabilities) return undefined
   if (rateLimit === undefined || !providerOptions || !parameters) return undefined
-  return { provider, modelId, credentialAlias, capabilities, parameters, rateLimit, providerOptions }
+  const chat = chatConfig(value)
+  return (
+    chat && {
+      ...chat,
+      provider,
+      modelId,
+      credentialAlias,
+      capabilities,
+      parameters,
+      rateLimit,
+      providerOptions,
+    }
+  )
 }
 
 function parseAuthorization(value: unknown): ModelAuthorization | undefined {
@@ -234,6 +289,8 @@ function parseCapabilityCore(
 
 export function parseModelCapability(value: unknown): ModelCapability | undefined {
   if (!isRecord(value)) return undefined
+  const chat = chatConfig(value)
+  if (!chat) return undefined
   const core = parseCapabilityCore(value)
   const parameters = parseConfigParameters(value.parameters)
   const rateLimit = parseRateLimit(value.rateLimit)
@@ -243,6 +300,7 @@ export function parseModelCapability(value: unknown): ModelCapability | undefine
   if (typeof value.available !== 'boolean' || unavailableReason === undefined) return undefined
   return {
     ...core,
+    ...chat,
     parameters,
     rateLimit,
     available: value.available,

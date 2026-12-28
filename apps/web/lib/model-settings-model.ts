@@ -1,3 +1,4 @@
+import { chatConfig } from './model-settings-parse.ts'
 import type { JsonRecord } from './identity-client.ts'
 import {
   type ConfigFormValues,
@@ -27,6 +28,7 @@ function isRecord(value: unknown): value is JsonRecord {
 
 export function formatConfigForm(config: ModelConfig): ConfigFormValues {
   return {
+    ...(config.chatModes && { chatModes: config.chatModes }),
     provider: config.provider,
     modelId: config.modelId,
     credentialAlias: config.credentialAlias,
@@ -93,9 +95,17 @@ export function configFromForm(values: ConfigFormValues): ModelFormResult<ModelC
   if (!providerOptions.ok) return providerOptions
   const parameters = parseJsonObject(values.parameters, '参数定义')
   if (!parameters.ok) return parameters
+  const chat = chatConfig({
+    ...values,
+    provider,
+    capabilities: capabilities.value,
+    providerOptions: providerOptions.value,
+  })
+  if (!chat) return { ok: false, message: '请核对对话能力与供应商配置' }
   return {
     ok: true,
     value: {
+      ...chat,
       provider,
       modelId,
       credentialAlias,
