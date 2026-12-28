@@ -1,3 +1,10 @@
+import {
+  actorPath,
+  loadRig,
+  verifyModelBoundary,
+  prepareTray,
+  verifyTrayDenial,
+} from './support/ic-005-write-access.mts'
 import { returnToOverviewAfterLogin, submitLoginForm } from './support/permissions-web-browser.mts'
 import { fbx, materialPixels } from './support/ic-005-color-panels.mts'
 import assert from 'node:assert/strict'
@@ -235,7 +242,11 @@ async function revoke({
     'member',
   )
   await acceptInvitation(services.apiBase, account.cookie, invitation)
-  const guest = await browser.newPage({ viewport: { width: 1440, height: 1200 }, serviceWorkers: 'block' })
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1200 },
+    serviceWorkers: 'block',
+  })
+  const guest = await context.newPage()
   guest.setDefaultTimeout(8000)
   await blockExternal(guest, services.webBase, blocked)
   await guest.goto(services.webBase + '/login')
@@ -247,6 +258,7 @@ async function revoke({
   await guest.getByTestId('canvas-item').filter({ hasText: '双导演' }).click()
   await open.click()
   await expect(guest.getByTestId('director-capture')).toBeEnabled()
+  const tray = await prepareTray(guest, services.webBase, blocked)
   await updateMemberRole(services.apiBase, user.headers.Cookie, user.workspace, account.userId, 'viewer')
   const endpoint = services.webBase + actorPath(user, saved.id)
   assert.equal((await loadRig(endpoint, account.cookie)).status, 403)
@@ -255,6 +267,7 @@ async function revoke({
   await guest.getByTestId('director-capture').click()
   assert.equal((await denied).status(), 403)
   await expect(guest.getByTestId('director-capture-status')).toHaveAttribute('data-state', 'error')
+  await verifyTrayDenial(tray)
   await expect(guest.getByTestId('director-capture')).toBeDisabled()
   await expect(guest.getByTestId('director-capture-guard')).toContainText('无权写入')
   await guest.getByTestId('director-capture-panel').screenshot({ path: resolve(evidence, 'revoked.png') })
@@ -311,38 +324,6 @@ async function shots(page: Page, user: Owner, empty: CanvasProject) {
   await page.getByTestId('director-close').click()
   await expect(page.getByTestId('canvas-node-count')).toHaveText('6')
   return batch
-}
-
-function actorPath(user: Owner, id: string) {
-  return (
-    '/api/ic/director/actor?' + new URLSearchParams({ workspaceId: user.workspace, canvasId: id }).toString()
-  )
-}
-function loadRig(url: string, cookie = '') {
-  return fetch(url, { method: 'POST', headers: { cookie, 'x-director-render': 'ue-v1' } })
-}
-async function verifyModelBoundary(base: string, user: Owner, other: Owner, id: string) {
-  const url = base + actorPath(user, id)
-  assert.equal((await fetch(url, { headers: user.headers })).status, 405)
-  assert.equal((await loadRig(url)).status, 401)
-  assert.equal((await loadRig(url, other.headers.Cookie)).status, 403)
-  assert.equal((await loadRig(base + actorPath(other, id), other.headers.Cookie)).status, 403)
-  const res = await loadRig(url, user.headers.Cookie)
-  assert.equal(res.status, 200)
-  assert.match(res.headers.get('cache-control') ?? '', /no-store/)
-  const data = new Uint8Array(await res.arrayBuffer())
-  assert.equal(data.length, 750464)
-  assert.equal(
-    createHash('sha256').update(data).digest('hex'),
-    '5622c6150467fb96ff70d30eb3393286131c8523feaa3b78f80515d499cb1a14',
-  )
-  for (const legacy of [
-    'models/director-mannequin-original.glb',
-    'fixtures/mannequin-synth.obj',
-    'models/ue-mannequin-retopology.glb',
-  ]) {
-    assert.equal((await fetch(base + '/ic-005/' + legacy)).status, 404)
-  }
 }
 
 test('IC-GLB 旧版工程保留原件直到确认保存，换设备不再迁移', { timeout: 100000 }, async (t) => {

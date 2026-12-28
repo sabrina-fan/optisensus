@@ -89,6 +89,7 @@ test('IC-DIR-SCENE 项目画布保存全景来源和截图，重开可继续取�
     await expect(page.getByTestId('director-capture')).toBeEnabled()
     await page.getByTestId('panorama-strip').scrollIntoViewIfNeeded()
     await page.screenshot({ path: resolve(root, '.cache/ic-005/canvas-panorama.png') })
+    await verifyOrbitGrid(page)
     await checkFormats(page)
     assert.deepEqual(blocked, [])
   } finally {
@@ -181,3 +182,32 @@ test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构�
   await press('退出全屏')
   assert.deepEqual(blocked, [])
 })
+
+async function verifyOrbitGrid(page: Page) {
+  const grid = page.getByRole('checkbox', { name: '显示网格' })
+  const shots = page.getByTestId('pending-shot')
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const hashes = () => shots.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-sha256')))
+  await expect(grid).toBeChecked()
+  await press('环绕十二方位')
+  await expect(shots).toHaveCount(12, { timeout: 30000 })
+  const first = await hashes()
+  assert.equal(new Set(first).size, 12)
+  assert.deepEqual(
+    await shots.locator('img').evaluateAll((ns) => ns.map((n) => n.getAttribute('alt'))),
+    Array.from({ length: 12 }, (_, i) => i * 30 + '°'),
+  )
+  await expect(grid).toBeChecked()
+  await press('清空暂存')
+  await expect(shots).toHaveCount(0)
+  await grid.uncheck()
+  await press('环绕四方位')
+  await expect(shots).toHaveCount(4, { timeout: 15000 })
+  assert.deepEqual(
+    await hashes(),
+    first.filter((_, i) => i % 3 === 0),
+  )
+  await expect(grid).not.toBeChecked()
+  await press('清空暂存')
+  await grid.check()
+}
