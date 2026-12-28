@@ -297,3 +297,39 @@ CY 首片 5 MiB 后拦截第二片首次准备请求。[刷新后重选同一文
 原始记录　../qa-web-regression-1228/.cache/eng-cos/report.md 第三、四节。
 
 相邻工作树路径以业务仓工作树根目录为起点。
+
+## 2026-12-28 · 正式页片内断流复验
+
+业务 `work/eng-cos-close-1228`，基线 `563275f5`，中台 `01125c86`，MP-002 0.2.0。仅修正 ENG-COS 客户端测试夹具。工单保持 `in-progress`。
+
+### 云端只读复核
+
+- 复用主树 `.cache/uat-delivery-1228/{direct,resume}/head-direct.log`、`player/{verified,swap}.log` 和上文留存记录。首批 3 版 4 片、续传批 2 版 4 片，13 项签名 HEAD 200、匿名 403。真实 CY 续传来自首批，第二批只有 IC、JM。远端独立播放器及私有卷换版仍按原层级记账。
+- 本机中台候选配置前缀核对为 `recordings/optisensus/`。用中台客户端核验未开启版本控制通过。签名 GET versioning 200、cors 200，来源为 `http://localhost:3000` 和 `http://127.0.0.1:3000`。此前复核报告第四节的“版本开启”有误。GET acl 403 AccessDenied，仍缺桶管理员只读 ACL、桶策略与最小权限审计回执。
+- 本机 18754、18764 均无监听，历史测试库的业务项目已回收。不能按既有验收脚本核对专用证书、指定中台版本与 workerReady。云端复验需恢复获准的隔离入口、测试身份和项目映射，单独安排可重启实例。本轮没有申请临时云授权，没有云端写入、删除、规则更改、线上切换或付费请求。保留清单不变。
+
+### 本机隔离实测
+
+生产构建 Web 和业务 API、Chromium、临时 PostgreSQL、中台存储 HTTP 服务和回环模拟桶。合成 PNG 或 MP4 加随机填充，每件 5,767,168 字节。浏览器仅连本机，测试 TLS 转发将模拟桶地址映射到合成域名，回送模拟桶时恢复原 Host。只在本机模拟传输，不计入真实 COS。
+
+先让第一片 5 MiB 确认，模拟桶前的 TLS 转发收到尾片部分正文即断开连接，持续到上传报错。关闭中台 HTTP 服务与数据库连接，保留同一库、存储目录和模拟桶，重新构造存储服务并监听新端口。刷新原标签，JM 重开原稿，重选同一文件，CY 点击续传。断言只初始化一次、续签后上传号相同且仅有首片，首片摘要一致，完整转发的 PUT 仅为 5,242,880 和 524,288 字节各一次。此处覆盖服务重建，未杀掉宿主进程或重启主机。
+
+| 入口 | 两次断开前收到的尾片字节 | 下载文件与完成回执的 SHA-256 |
+|---|---|---|
+| [IC 参考图](eng-cos/ic-done.png) | 15159、16384 | `7fc027c80b921de8308f00628d7ddda015cc4a0c7a2426a4c0cc3b0ff72ba50d` |
+| [CY 待续传](eng-cos/cy-pending.png) | 15161、16384 | `b556e7724930b7259e083100cee235cf844e17924ec5a511d31a776fca97630a` |
+| JM 对标视频 | 15159、16384 | `f6ac1de8fe8f23ac3d95d22e09bbb8a5581787e88386c2001f5d76c382e506bb` |
+
+三台初始化 201、续签 200、完成 201、重复确认 200。IC、CY 重放版本号相同，JM 重放核对对标摘要。preview 与 transfer 指向同版本，跨片 5242869–5242890 返回 206 且 22 字节相符。浏览器通过测试脚本使用 transfer 读取 200，触发下载并核对落盘文件，未验证页面专用下载按钮。撤销工作台资格后两类新签发均 403，已签 preview 立即读仍为 206，到期后 403。
+
+[CY 正式页源播放器](eng-cos/cy-done.png)经同源 video 路径播放至 ended，320×240、50 帧。截图同时显示 PROBE_FAILED，本次只启用中台存储服务，未核准素材定位或取帧。IC 正式页显示参考图文件与版本，未内联解码。JM 自动申请读授权 200，无转写内容，播放器数为 0。未请求转写。三台云端正式页恢复、同项目换版和完整预览仍未签收。
+
+本工作树临时探针位于 `.cache/eng/{play.mts,front.mts,runtime.mjs}`，不含真实配置。指定 OPTISENSUS_RUNTIME_ROOT 为本机中台路径，测试证书限本机。分别执行 `node .cache/eng/play.mts jm` 与 `node .cache/eng/play.mts cy ic`，均退出 0，日志为 `.cache/finaljm.log` 和 `.cache/finalcy.log`。脚本及原始日志仅在本机留存。
+
+### 首败和复跑
+
+- 探针首轮在准备分片前连接关闭，改用只通往本机两个合成域名的 CONNECT 转发。单次断流被 Chromium 自动重试，改为持续断开到页面提示失败。JM 首次因模型目录 503 无法重开，改用空目录，再等待原稿 v1 和文件输入可用。CY 浏览器可访问的测试域名在业务 API 取视频时返回 503，改由本机中台为读请求签发回环地址。未放宽正式 Web 授权校验。
+- `apps/api/test/eng-cos-client.test.mts` 首跑 2 项在权限检查抛 TypeError。旧夹具只提供 role，缺少按开通 ID 索引的 grants。改用现行 admin、viewer 和开通记录，补三台仅持旧开通授权时拒绝续签且不请求中台。单文件 5/5。另 5 项素材 HTTP 首跑遇到 Docker 地址池耗尽，未清理他人资源。复跑 `cd apps/api && node ../../tools/dev/node-test.mts --test-concurrency=1 --test-timeout=180000 test/eng-cos-client.test.mts test/asset-contract.test.mts test/assets-http.test.mts test/w7-upload-hardening.test.mts` 15/15，退出 0。
+- 根目录 `pnpm --filter @optisensus/api test:cos` 11/11，`cd apps/web && node ../../tools/dev/node-test.mts --test-concurrency=1 --test-timeout=180000 test/eng-cos-direct.test.mts` 13/13，均退出 0。三台历史引用由回环测试核对换版、原引用和旧版下载。未复建同项目云端换片。
+- 初次 doctor 缺原型与 Python 环境，离线安装后 `pnpm run doctor` 通过。根目录无 build 脚本，`pnpm -r build`、`pnpm typecheck`、`pnpm check`、`pnpm contract:compare ~/Desktop/tc-agent-runtime/platform`（10 份）均退出 0。`verify drift` 无基线，`pnpm verify quick` 退出 0，记录 `.cache/verify/bb84d053ce6943f580f872efb7a0c40a/`。full 仅预演，`tools/migration/contracts.mts` 会执行原版函数，按本轮限制未运行。
+- `pnpm architecture --fitness` 改动前后均退出 1。37 项架构测试通过，唯一新增债务在范围外 `contracts/mp-005/contract.test.mts:446`，max-lines 419 行。未更改基线。

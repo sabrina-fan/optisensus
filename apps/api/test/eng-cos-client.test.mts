@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createPrivateKey } from 'node:crypto'
 import { test, type TestContext } from 'node:test'
+import type { WorkbenchRole } from '../src/access-policy.ts'
 import type { JmOperationDeps, JmProjectContext } from '../src/jm/ops-shared.ts'
 import { identityConfig, privatePem } from './support/identity-http-fixtures.mts'
 import { uploadMediaVersion, putUploadPart } from '../src/imports-upload.ts'
@@ -53,7 +54,7 @@ function capture(t: TestContext) {
   return calls
 }
 
-function assets(role: string) {
+function assets(role: WorkbenchRole, opening = 'opening_demo') {
   const deps = [
     {
       requireWorkbenchSession: async () => ({ user: { id: caller.actorId } }),
@@ -61,9 +62,10 @@ function assets(role: string) {
     },
     {
       store: async () => ({
-        membershipFor: async () => ({ role }),
+        membershipFor: async () => ({ grants: { [opening]: role } }),
         workspaceById: async () => ({ id: 'workspace_demo' }),
         entitlementFor: async (_: string, workbench: string) => ({
+          id: 'opening_demo',
           workbench,
           ownerNamespace: caller.ownerNamespace,
         }),
@@ -77,7 +79,7 @@ function assets(role: string) {
 
 test('项目素材创建与续签标记浏览器，拒绝后不重试，读操作和旧 SDK 无标记', async (t) => {
   const calls = capture(t)
-  const api = assets('owner')
+  const api = assets('admin')
   for (const workbench of ['ic', 'cy', 'jm']) {
     const route = {
       workspaceId: 'workspace_demo',
@@ -94,6 +96,9 @@ test('项目素材创建与续签标记浏览器，拒绝后不重试，读操�
       ['GET', path + '/upl_demo', null, true],
     ])
     await assert.rejects(assets('viewer').renewUploadGrant(route, 'upl_demo'), { code: 'ROLE_FORBIDDEN' })
+    await assert.rejects(assets('admin', 'old_opening').renewUploadGrant(route, 'upl_demo'), {
+      code: 'WORKBENCH_FORBIDDEN',
+    })
     assert.equal(calls.length, 0)
   }
   await assert.rejects(platform.createUpload(caller, input), { code: 'ASSET_VERSION_UNAVAILABLE' })
@@ -208,7 +213,7 @@ test('后台收到误签的直传或未知授权时拒绝 PUT，禁止删改标�
 })
 
 test('网页续签保留中台授权原文，拒绝其他会话的同名票据', async (t) => {
-  const api = assets('owner')
+  const api = assets('admin')
   const route = {
     workspaceId: 'workspace_demo',
     projectId: 'project_demo',
