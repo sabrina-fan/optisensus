@@ -100,15 +100,9 @@ test(
     const oneFrame = {
       ...body,
       frameCount: 1,
-      parameters: {
-        videoDepth: {
-          calibration: [body.parameters.videoDepth.calibration[0]],
-        },
-      },
+      parameters: { videoDepth: { calibration: [body.parameters.videoDepth.calibration[0]] } },
     }
-    await assert.rejects(service.submit(route, oneFrame), {
-      code: 'INVALID_DEPTH_REQUEST',
-    })
+    await assert.rejects(service.submit(route, oneFrame), { code: 'INVALID_DEPTH_REQUEST' })
     assert.equal(counts.submissions, 0)
     assert.equal(files.has('temp'), false)
     assert.equal(store.findJob(), undefined)
@@ -177,35 +171,14 @@ test(
     const dir = await mkdtemp(join(tmpdir(), 'depth-vfr-'))
     t.after(() => rm(dir, { recursive: true, force: true }))
     const bytes = Buffer.concat([20, 100, 230, 50, 60, 70, 80, 90].map((y) => Buffer.alloc(96 * 96, y)))
-    execFileSync(
-      'ffmpeg',
-      [
-        '-v',
-        'error',
-        '-f',
-        'rawvideo',
-        '-pix_fmt',
-        'gray',
-        '-s',
-        '96x96',
-        '-r',
-        '30',
-        '-i',
-        'pipe:0',
-        '-vf',
-        'setpts=if(eq(N\\,0)\\,0\\,N+1)',
-        '-fps_mode',
-        'vfr',
-        '-c:v',
-        'libx264',
-        '-bf',
-        '0',
-        '-pix_fmt',
-        'yuv420p',
-        'source.mp4',
-      ],
-      { cwd: dir, input: bytes, timeout: 8000 },
-    )
+    const input = ['-f', 'rawvideo', '-pix_fmt', 'gray', '-s', '96x96', '-r', '30', '-i', 'pipe:0']
+    const timing = ['-vf', 'setpts=if(eq(N\\,0)\\,0\\,N+1)', '-fps_mode', 'vfr']
+    const encoding = ['-c:v', 'libx264', '-bf', '0', '-pix_fmt', 'yuv420p']
+    execFileSync('ffmpeg', ['-v', 'error', ...input, ...timing, ...encoding, 'source.mp4'], {
+      cwd: dir,
+      input: bytes,
+      timeout: 8000,
+    })
     const timeline = await prepareWork(dir, {
       calibration: [
         { frame: 0, near: [1, 1], far: [2, 2] },
