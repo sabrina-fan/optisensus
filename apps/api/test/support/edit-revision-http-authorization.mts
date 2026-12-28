@@ -20,11 +20,7 @@ function unavailable(response: { status: number; body: unknown }) {
   assert.equal((response.body as { code: string }).code, 'EDIT_REVISION_ASSET_UNAVAILABLE')
 }
 
-export async function checkRevisionImageGrants(
-  ctx: PermissionContext,
-  target: RevTarget,
-  input: { editId: string; finalOutputVersionId: string; assetId: string; assetVersionId: string },
-) {
+async function shareFirstVersion(ctx: PermissionContext, target: RevTarget) {
   const { group, project } = target
   const home = await createGroupProject(ctx, group, '图像授权来源')
   const upload = (seed: number, assetId?: string) =>
@@ -44,42 +40,63 @@ export async function checkRevisionImageGrants(
   const ref = referenceOf(await ctx.client.request(path, { method: 'POST', cookie, body: {} }), 201)
   assert.equal(ref.versionId, first.version.versionId)
   const second = await upload(12, assetId)
+  return { assetId, path, cookie, ref, second }
+}
+
+async function readGrantState(
+  ctx: PermissionContext,
+  target: RevTarget,
+  editId: string,
+  annotationId: string,
+  assetId: string,
+) {
+  const res = await revReq(ctx, target, editId, '/revisions')
+  assert.equal(res.status, 200)
+  const { workspace } = res.body as { workspace: Workspace }
+  const ann = workspace.annotations.find((item) => item.id === annotationId)
+  assert.ok(ann)
+  return {
+    preview: ann.attachments[0]!.previewUrl,
+    versions: workspace.availableAssets.filter((a) => a.assetId === assetId).map((a) => a.versionId),
+    ...workspace.currentRevision,
+  }
+}
+
+function captureBody(assetId: string, versionId: string, sourceVersionId: string) {
+  return {
+    body: '共享图片批注',
+    targetRevision: 1,
+    targetFlowVersion: 3,
+    attachments: [
+      {
+        id: 'shared-capture',
+        kind: 'player_capture',
+        assetId,
+        versionId,
+        sourceVersionId,
+        seconds: '0.1',
+        width: 160,
+        height: 90,
+      },
+    ],
+  }
+}
+
+export async function checkRevisionImageGrants(
+  ctx: PermissionContext,
+  target: RevTarget,
+  input: { editId: string; finalOutputVersionId: string; assetId: string; assetVersionId: string },
+) {
+  const { assetId, path, cookie, ref, second } = await shareFirstVersion(ctx, target)
   const annotate = (versionId: string, imageId = assetId) =>
     revReq(ctx, target, input.editId, '/annotations', {
       method: 'POST',
-      body: {
-        body: '共享图片批注',
-        targetRevision: 1,
-        targetFlowVersion: 3,
-        attachments: [
-          {
-            id: 'shared-capture',
-            kind: 'player_capture',
-            assetId: imageId,
-            versionId,
-            sourceVersionId: input.finalOutputVersionId,
-            seconds: '0.1',
-            width: 160,
-            height: 90,
-          },
-        ],
-      },
+      body: captureBody(imageId, versionId, input.finalOutputVersionId),
     })
   const saved = await annotate(ref.versionId)
   assert.equal(saved.status, 201)
   const { annotationId } = saved.body as { annotationId: string }
-  const reopen = async () => {
-    const res = await revReq(ctx, target, input.editId, '/revisions')
-    assert.equal(res.status, 200)
-    const { workspace } = res.body as { workspace: Workspace }
-    const ann = workspace.annotations.find((item) => item.id === annotationId)
-    assert.ok(ann)
-    return {
-      preview: ann.attachments[0]!.previewUrl,
-      versions: workspace.availableAssets.filter((a) => a.assetId === assetId).map((a) => a.versionId),
-      ...workspace.currentRevision,
-    }
-  }
+  const reopen = () => readGrantState(ctx, target, input.editId, annotationId, assetId)
   const active = await reopen()
   assert.ok(active.preview)
   unavailable(await annotate(second.version.versionId))
