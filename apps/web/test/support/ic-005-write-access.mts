@@ -43,18 +43,49 @@ export async function prepareTray(guest: Page, web: string, blocked: string[]) {
   await tray.goto(web + '/ic-001/canvas')
   await tray.getByTestId('canvas-item').filter({ hasText: '双导演' }).click()
   await tray.getByTestId('canvas-director-left').click()
-  await tray.getByRole('button', { name: '暂存当前机位' }).click()
-  await tray.getByTestId('pending-shot').getByRole('checkbox').check()
-  return tray
+  const writes: string[] = []
+  tray.on('request', (request) => {
+    if (request.method() === 'PUT') writes.push(request.url())
+  })
+  await selectShot(tray)
+  const hash = await selectShot(guest)
+  return { tray, writes, hash }
 }
 
-export async function verifyTrayDenial(tray: Page) {
-  const denied = tray.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/document'))
-  const write = tray.getByRole('button', { name: '写回所选（1）' })
+async function selectShot(page: Page) {
+  await page.getByRole('button', { name: '暂存当前机位' }).click()
+  const shot = page.getByTestId('pending-shot')
+  await shot.getByRole('checkbox').check()
+  await expect(page.getByRole('button', { name: '写回所选（1）' })).toBeEnabled()
+  const hash = await shot.getAttribute('data-sha256')
+  assert.ok(hash)
+  return hash
+}
+
+export async function verifyTrayDenial(
+  guest: Page,
+  { tray, writes, hash }: Awaited<ReturnType<typeof prepareTray>>,
+  screenshot: string,
+) {
+  const write = guest.getByRole('button', { name: '写回所选（1）' })
+  const denied = guest.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/document'))
   await write.click()
   assert.equal((await denied).status(), 403)
-  await expect(tray.getByTestId('director-capture-status')).toHaveAttribute('data-state', 'error')
+  const status = guest.getByTestId('director-capture-status')
+  await expect(status).toHaveAttribute('data-state', 'error')
+  await expect(status).toContainText('无权写入')
   await expect(write).toBeDisabled()
-  await expect(tray.getByTestId('pending-shot')).toHaveCount(1)
+  const shot = guest.getByTestId('pending-shot')
+  await expect(shot).toHaveAttribute('data-sha256', hash)
+  await expect(shot.getByRole('checkbox')).toBeChecked()
+
+  // 另一窗口收到撤权通知后直接关闭导演台，不再展示会话暂存图。
+  const panel = tray.getByTestId('canvas-directors')
+  await expect(panel.getByRole('alert')).toContainText('无权写入')
+  await expect(tray.getByTestId('director-overlay')).toHaveCount(0)
+  await expect(tray.getByTestId('pending-shot')).toHaveCount(0)
+  await expect(tray.getByTestId('canvas-director-left')).toBeDisabled()
+  await panel.screenshot({ path: screenshot })
   await tray.close()
+  assert.deepEqual(writes, [])
 }
