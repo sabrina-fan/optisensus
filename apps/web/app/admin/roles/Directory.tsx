@@ -1,3 +1,4 @@
+import { ResetRequests } from './ResetRequests.tsx'
 import { id, read, rows, spacesPath } from './access.ts'
 import { update } from './actions.ts'
 import { Submit } from './Submit.tsx'
@@ -49,6 +50,7 @@ export async function Directory() {
   return (
     <>
       <Accounts />
+      <ResetRequests />
       <section>
         <h2>工作空间</h2>
         <p>新空间需要先开通工作台，再逐台授予个人权限。</p>

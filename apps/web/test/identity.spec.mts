@@ -1,3 +1,4 @@
+import { createSessionAccount, permissionApiRequest } from './support/permissions-web-api.mts'
 import { expect, test } from '@playwright/test'
 import { seedWorkspaceMembership } from '../../../infrastructure/database/support/workspace-fixtures.mts'
 import {
@@ -94,4 +95,54 @@ test('平台管理员首页连接诊断验证中台短时 EdDSA JWT', async ({ b
   } finally {
     await context.close()
   }
+})
+
+test('平台管理员在权限页拒绝或批准重置，链接只呈现一次，普通账号不能审核', async ({ page }, info) => {
+  const { apiBase, webBase, blocked } = services
+  await blockExternal(page, webBase, blocked)
+  const email = 'reset-review@example.test'
+  const member = await createSessionAccount(apiBase, email, '合成重置申请人')
+  const apply = async () => {
+    const response = await permissionApiRequest(apiBase, '/api/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+    })
+    expect(response.status).toBe(202)
+  }
+  const list = '/v1/admin/password-reset-requests'
+  await apply()
+  expect((await permissionApiRequest(apiBase, list, { cookie: member.cookie })).status).toBe(403)
+  const session = await ensurePlatformAdminSession(apiBase)
+  const [name, ...rest] = session.cookie.split('=')
+  await page.context().addCookies([{ name: name!, value: rest.join('='), url: webBase }])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(webBase + '/admin/roles')
+  const panel = page.getByRole('region', { name: '密码重置审核' })
+  const target = panel.getByRole('group', { name: email + ' 的重置申请' })
+  await expect(panel).toContainText(email)
+  await panel.screenshot({ path: info.outputPath('pending.png') })
+  page.on('dialog', (dialog) => void dialog.accept())
+  await target.getByRole('button', { name: '拒绝' }).click()
+  await expect(panel).toContainText('已拒绝')
+  await expect(panel.getByLabel('一次性重置链接')).toHaveCount(0)
+  await apply()
+  await page.reload()
+  await target.getByRole('button', { name: '批准' }).click()
+  const link = await panel.getByLabel('一次性重置链接').inputValue()
+  expect(new URL(link).origin).toBe(webBase)
+  expect(new URL(link).pathname).toBe('/reset-password')
+  expect(page.url()).not.toContain('token=')
+  await page.reload()
+  await expect(panel).toBeVisible()
+  await expect(panel).not.toContainText(email)
+  await expect(panel.getByLabel('一次性重置链接')).toHaveCount(0)
+  await page.context().clearCookies()
+  await page.goto(link)
+  await page.getByTestId('reset-new-password').fill('Changed-Reset-Example-2026!')
+  await page.getByTestId('reset-password-submit').click()
+  await expect(page.getByTestId('reset-password-success')).toBeVisible()
+  const denied = await permissionApiRequest(apiBase, '/v1/admin/password-reset-requests', {
+    cookie: member.cookie,
+  })
+  expect([401, 403]).toContain(denied.status)
 })
