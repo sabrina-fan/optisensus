@@ -369,3 +369,23 @@ node --test --test-concurrency=1 --test-timeout=230000 \
 原始记录　归档 qa-shared-pricing-1228/qa-shared-pricing-1228/report.md、api-final.log、web.log，另见 [JM 夹具复验](QA-JM.md)。
 
 归档根目录为 `/Users/tongchong/Desktop/optisensus/.cache/archived-worktrees/20261227-real/`。
+
+<a id="final-c074e3e5"></a>
+
+## 2026-12-28 · QA-SHARED 开发签收
+
+版本　业务 `6644368c` → `c074e3e5`，中台 `c337e501`。期间 `a87811a6` 补齐人工清单，`0eea33f0` 记录 MP-VAD 技术边界，`c6ab0106` 签收 QA-JM 与视频计价开发验证。IC-017 的 `f442ac3b` 补齐普通视频预算、报价和本人确认，`293ee240` 按任务类型核对分镜与视频重试次数，`c074e3e5` 保留具名工作流换版的错误码和重新核价提示。
+
+复跑　先在业务仓运行 `pnpm build:business`，用 `node --test --test-concurrency=1 --test-timeout=240000` 分别执行 `apps/api/test/qa-icsv-workflow.test.mts` 和 `apps/api/test/ic-017-prompts.test.mts`，后者独立运行两次。再按前次共享矩阵复跑 S1～S3 和 IC-017 相关 API、Worker 与 Web。使用隔离 PostgreSQL 16.9、正式业务服务、合成中台和供应商、离线 Chromium 与 WebKit。中台按 `pnpm contract:compare` 核对 10 份契约。来源 t18q，工作树 `mp-vad-decision-1228` 的 `.cache/qa-shared-final-1228/` 保存分组命令、逐例结果、截图和临时库回收记录。
+
+结果　首轮去重 421/422，复验后 422/422，包括仓内用例 420 项及两个离线探针。原共享矩阵 381/381（含 CY 故障探针），另验工作流 14/14、提示词两轮各 5/5（只计一次）、其余脚本视频 API 18/19 后复验 19/19、Web 2/2 和换版提示探针 1/1。未发现新增产品缺陷。[QA-JM](../issues/QA-JM.md) 前置已满足，三项开发验证通过。
+
+- S1　三台同名工程改名和导出隔离。恢复分别验证 IC 画布包重导取得新 ID、CY 图鉴片段和 JM 回收任务。双引擎预览清理后原片摘要与持有未变。未验证三台顶层工程原 ID 恢复。
+- S2　依次关闭 CY、IC 后持有保留，JM 仍可读写。CY 请求返回 503 时 IC、JM 结果不变，重放不增单。中台离线只保存文字与已持有引用，未确认时不发布或渲染。
+- S3　禁用 Agent 后三台固定流程直连模拟网关。关页后已受理任务由独立 Worker 完成，重开可见。未上传文件重选、三台入口、策略、撤权、模型缓存和导出格式均通过。工作流换版后刷新仍显示 `MODEL_CONFIG_CHANGED`，模拟供应商调用为零。
+
+本轮首败　`qa-icsv-recovery.test.mts:193` 按数组位置断言状态，首跑首两项为 stopped、failed。单例复跑 1/1，原组复跑 19/19。独立探针第 6 次复现同毫秒创建的分镜按随机 ID 排序，02 排在 01 前。按条目号核对，只有 01 有调用号且报回执未知，02 和两条视频均已停止。未发现后续误送单。保留该测试的顺序依赖风险，未改用例。见 `related.log`、`recoveryOne.jsonl`、`orderProbe.log`、`relatedRetry.log`。
+
+历史首败　此前 `b97c1579` 提示词原文件 2/5。`6644368c` 工作流首跑 10/14，普通视频夹具修正后 13/14，余下具名工作流丢失换版原因。提示词曾因同毫秒创建的任务顺序不定出现 4/5。原始记录见同树 `.cache/qa-shared-lock-1228/` 和 `.cache/ic017-shared-close-1228/`。历史外联失败及各次复验沿用原版本记录。
+
+人工边界　真实 COS、渠道账单与退款、Windows 无独显实机适用性及真实音色跨段连续性由[QA-SHARED 人工清单](../human-acceptance.md#qa-shared)汇总，分别对照 ENG-COS、MP-VIDEO-PRICE 与 QA-JM。此次未新增真实外联、付费或 Windows 实机测试。

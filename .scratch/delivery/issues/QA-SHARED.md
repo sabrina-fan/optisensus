@@ -6,7 +6,7 @@
 
 **签收前置**　QA-JM
 
-**Status:** in-progress
+**Status:** done
 
 **原任务归属**　QA-SHARED
 
@@ -16,7 +16,9 @@
 
 **写入文件**　Optisensus/apps/api/test/qa-shared-agent-gateway.test.mts、Optisensus/apps/api/test/qa-shared-isolation-http.test.mts、Optisensus/apps/api/test/qa-shared-real-external.test.mts、Optisensus/apps/api/test/support/qa-shared-real-external-common.mts、Optisensus/apps/api/test/support/qa-shared-real-external-fixtures.mts、Optisensus/apps/api/test/support/qa-shared-real-external-cleanup.mts、Optisensus/apps/api/test/support/qa-shared-real-external-cos.mts、Optisensus/apps/api/test/support/qa-shared-real-external-model.mts、Optisensus/apps/api/test/support/qa-load-environment.mts、Optisensus/apps/api/test/support/qa-load-environment-support.mts、Optisensus/apps/api/test/support/qa-load-environment-types.mts、Optisensus/infrastructure/database/support/qa-storage-cleanup-runtime-db.mts、Optisensus/apps/api/test/support/qa-shared-shared-setup.mts、Optisensus/apps/api/test/support/qa-shared-export-rename-checks.mts、Optisensus/apps/api/test/support/qa-shared-delete-restore-checks.mts、Optisensus/apps/api/test/support/qa-shared-closure-checks.mts、Optisensus/apps/api/test/support/api-http-test-env.mts、Optisensus/apps/web/test/qa-shared-preview-browser.test.mts、Optisensus/apps/web/test/qa-shared-worker-browser.test.mts、Optisensus/apps/web/test/qa-windows-browser.test.mts、Optisensus/apps/web/test/support/qa-shared-preview-checks.mts、Optisensus/apps/web/test/support/qa-shared-worker-browser-checks.mts、Optisensus/apps/web/test/support/qa-windows-browser-driver.mts、Optisensus/apps/web/test/support/frame-studio-web-services.mts、Optisensus/.scratch/delivery/evidence/QA-SHARED.md、Optisensus/.scratch/delivery/evidence/qa-shared/、Optisensus/.scratch/delivery/issues/QA-SHARED.md、Optisensus/.scratch/delivery/ownership.md、Optisensus/.scratch/delivery/ticket-plan.md
 
-**本地验收记录**　evidence/QA-SHARED.md
+**验收证据**　evidence/QA-SHARED.md
+
+**人工验收**　[待核项目与通过标准](../human-acceptance.md#qa-shared)
 
 **前次进度**　QA-JM 仍在验收。火山直连创建被拒，已按要求验证一次[阿里 HappyWan 非真人纯文本视频](../evidence/QA-AI/happywan-smoke-20261226.json)，未覆盖口播、带看、真人参考与无水印交付。[Windows 视觉基线](../evidence/UI-001.md)和[跨机画布操作](../evidence/QA-IC.md)已有实机记录。仍需锁定双仓提交复跑共享预览、后台任务与硬件差异检查。
 
@@ -42,4 +44,6 @@
 
 **范围更新（2026-12-28）**　[QA-JM](QA-JM.md) 本次仅验合成人物及合成音色。真人专项另列未检。UI-001 的 [macOS 与 Windows 复验](../evidence/UI-001.md#逐台授权后双端复验)已覆盖 50 个场景。跨端业务专项仍按各自实际版本签收。
 
-**签收状态**　本票分项已有通过记录。[QA-JM](QA-JM.md) 的视频计价验证尚未完成，原签收前置仍有效。
+**前次签收状态**　本票分项已有通过记录。[QA-JM](QA-JM.md) 的视频计价验证尚未完成，原签收前置仍有效。
+
+**2026-12-28 开发签收**　[QA-JM](QA-JM.md) 和 [MP-VIDEO-PRICE](MP-VIDEO-PRICE.md) 已完成开发验证。业务 `c074e3e5` 与中台 `c337e501` 的[共享能力复验](../evidence/QA-SHARED.md#final-c074e3e5)通过，S1～S3 开发验收完成。真实 COS、渠道账单、Windows 实机和真实音色连续性按[人工清单](../human-acceptance.md#qa-shared)另验。
