@@ -14,7 +14,16 @@ const projects = ['甲', '乙'].map((name, index) => ({
   updatedAt: '2026-12-24T08:00:00Z',
   canWrite: true,
 }))
-const cy = { workbench: 'cy', label: 'CY', canWrite: true, projects }
+const cy = {
+  workbench: 'cy',
+  label: 'CY',
+  canWrite: true,
+  projects,
+  role: 'member',
+  entitlementId: 'ent-cy',
+  canConfigure: true,
+  canManageMembers: false,
+}
 const template = { ...templateCore(), status: 'active', latestVersion: 1 }
 function ok(data: object) {
   return { status: 200, body: JSON.stringify({ status: 'ok', ...data }) }
@@ -22,9 +31,8 @@ function ok(data: object) {
 
 function reply({ url = '' }: Observation) {
   if (url === '/v1/workbench/workbenches')
-    return ok({ workspaces: [{ ...workspace, role: 'owner', workbenches: [cy] }] })
-  if (url === '/v1/workbench/workspaces/ws/workbenches/cy/projects')
-    return ok({ workspace, role: 'owner', ...cy })
+    return ok({ workspaces: [{ ...workspace, role: 'member', workbenches: [cy] }] })
+  if (url === '/v1/workbench/workspaces/ws/workbenches/cy/projects') return ok({ workspace, ...cy })
   if (url.endsWith('/gallery/entries')) return ok({ entries: [entryValue()] })
   if (url.includes('/gallery/templates?')) return ok({ templates: [template] })
   return projectReply(url)
@@ -76,7 +84,12 @@ async function withGallery(page: Page, run: (base: string) => Promise<void>) {
       await page
         .context()
         .addCookies([{ name: 'better-auth.session_token', value: 'synthetic', url: origin }])
-      await page.goto(origin + '/workbench/cy?workspaceId=ws')
+      await page.goto(origin + '/workbench/cy/projects/prj-1/reference-proposals?workspaceId=ws')
+      const section = page.getByTestId('style-gallery-section')
+      await expect(section).toBeVisible()
+      if (!(await section.evaluate((element) => element.hasAttribute('open')))) {
+        await section.locator(':scope > summary').click()
+      }
       await expect(page.getByTestId('gallery-task-item-source-1')).toHaveValue('prj-1-clip')
       await run(origin + '/api/workbench/workspaces/ws/workbenches/cy/gallery')
       expect(blocked).toEqual([])

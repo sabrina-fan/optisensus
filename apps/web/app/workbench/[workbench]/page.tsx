@@ -16,14 +16,13 @@ import { NewProject } from '../NewProject.tsx'
 import { workbenchNames } from '../project-links.ts'
 import { creationLinks, workspaceTools } from './project-links.ts'
 import { StudioEntries } from './StudioEntries.tsx'
-import { StudioTools } from './StudioTools.tsx'
 import { ProjectCover } from '../ProjectCover.tsx'
 import layout from './studio-detail.module.css'
 import styles from './project-links.module.css'
 
 export const metadata: Metadata = {
   title: '工作台详情 · Optisensus',
-  description: '按工作空间成员角色与开通范围展示指定工作台及所属项目。',
+  description: '按工作台逐台授权与开通范围展示指定工作台及所属项目。',
 }
 
 export const dynamic = 'force-dynamic'
@@ -385,7 +384,6 @@ function WorkbenchDetailView({
           <Settings detail={detail} />
         </StudioEntries>
         <BundleShelf key={detail.workspace.id + ':' + detail.workbench} detail={detail} />
-        <StudioTools key={detail.workspace.id + ':' + detail.workbench + ':tools'} detail={detail} />
       </section>
     </WorkbenchShell>
   )

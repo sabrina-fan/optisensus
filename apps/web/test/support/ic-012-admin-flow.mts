@@ -133,8 +133,8 @@ async function selectWorkbenchIfNeeded(page: Page, workspaceId: string, workbenc
 
 async function waitAdminReady(page: Page, services: ModelWebServices): Promise<void> {
   const pageRoot = page.getByTestId('admin-console-page')
-  await expect(pageRoot).toHaveAttribute('data-role', 'owner')
-  await expect(page.getByTestId('admin-console-panel')).toHaveAttribute('data-role', 'owner')
+  await expect(pageRoot).toHaveAttribute('data-role', 'admin')
+  await expect(page.getByTestId('admin-console-panel')).toHaveAttribute('data-role', 'admin')
   for (const testId of [
     'admin-users-loading',
     'admin-settings-loading',
@@ -146,7 +146,7 @@ async function waitAdminReady(page: Page, services: ModelWebServices): Promise<v
     await expect(page.getByTestId(testId)).toHaveCount(0)
   }
   await expect(page.getByTestId('admin-workspace')).toHaveText(ADMIN_INITIAL_NAME)
-  await expect(page.getByTestId('admin-role')).toHaveAttribute('data-role', 'owner')
+  await expect(page.getByTestId('admin-role')).toHaveAttribute('data-role', 'admin')
   await expect(page.getByTestId('admin-workbench')).toHaveText('ic')
   await expect(page.getByTestId('admin-model-settings-link')).toHaveAttribute(
     'href',
@@ -163,8 +163,8 @@ export async function assertOwnerSections(page: Page, services: ModelWebServices
   const users = page.getByTestId('admin-user-row')
   await expect(users.filter({ hasText: services.email })).toHaveCount(1)
   await expect(users.filter({ hasText: services.memberEmail })).toHaveCount(1)
-  await expect(users.filter({ hasText: '所有者' })).toHaveCount(1)
-  await expect(users.filter({ hasText: '成员' })).toHaveCount(1)
+  await expect(users.filter({ hasText: '工作台管理员' })).toHaveCount(1)
+  await expect(users.filter({ hasText: '普通用户' })).toHaveCount(1)
 
   await assertAdminModels(page, 'ic')
 

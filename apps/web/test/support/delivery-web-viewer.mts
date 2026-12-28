@@ -13,6 +13,7 @@ import {
 } from './delivery-web-flow.mts'
 import type { DeliverySpecContext } from './delivery-web-scenarios.mts'
 import { permissionApiRequest, type SessionAccount } from './permissions-web-api.mts'
+import { openIcCanvasTool } from './panel-navigation.mts'
 
 const pngBytes = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 
@@ -50,7 +51,26 @@ async function createOwnerArchive(
   return (created.body.archive as { id: string }).id
 }
 
-type ViewerArchives = { partialId: string; completeId: string; completeBytes: Buffer }
+type ViewerArchives = {
+  partialId: string
+  completeId: string
+  completeBytes: Buffer
+  canvasId: string
+}
+
+async function createOwnerCanvas(
+  services: WebServices,
+  owner: SessionAccount,
+  workspaceId: string,
+): Promise<string> {
+  const created = await permissionApiRequest(
+    services.apiBase,
+    `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/canvases`,
+    { method: 'POST', cookie: owner.cookie, body: { name: '只读交付查看画布' } },
+  )
+  assert.equal(created.status, 201, created.text)
+  return (created.body.canvas as { id: string }).id
+}
 
 async function prepareViewerArchives(
   { services, data }: DeliverySpecContext,
@@ -73,7 +93,8 @@ async function prepareViewerArchives(
     file: { name: 'complete.png', mimeType: 'image/png', buffer: completeBytes },
     buffer: completeBytes,
   })
-  return { partialId, completeId, completeBytes }
+  const canvasId = await createOwnerCanvas(services, owner, ws)
+  return { partialId, completeId, completeBytes, canvasId }
 }
 
 async function verifyViewerDenials(page: Page, deliveryApi: string, partialId: string): Promise<void> {
@@ -123,9 +144,7 @@ export async function verifyViewerReadOnly(ctx: DeliverySpecContext, page: Page)
   const ws = data.workspaces.ic
   const project = data.projects.ic
   const archives = await prepareViewerArchives(ctx, data.accounts.ic)
-  await page.goto(`${services.webBase}/workbench/ic?workspaceId=${encodeURIComponent(ws)}`, {
-    waitUntil: 'networkidle',
-  })
+  await openIcCanvasTool(page, services.webBase, ws, '交付归档', { canvasId: archives.canvasId })
   await expect(page.getByTestId('delivery-readonly-note')).toBeVisible()
   await expect(page.getByTestId('delivery-submit')).toBeDisabled()
   await expect(page.getByTestId('delivery-file-input')).toBeDisabled()

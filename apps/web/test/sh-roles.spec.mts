@@ -11,6 +11,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { startModelWebServices, type ModelWebServices } from './support/sh-004-models-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { migrate } from './support/sh-roles-migration.mts'
+import { openCyGalleryPanel } from './support/panel-navigation.mts'
 
 async function session(page: Page, s: ModelWebServices, cookie: string) {
   const blocked: string[] = []
@@ -69,7 +70,7 @@ async function revoke(target: Locator, s: ModelWebServices) {
   await expect(target).toHaveCount(0)
 }
 
-test('平台管理预览及成员授权', async ({ page }) => {
+test('平台管理工作台开通与成员授权', async ({ page }) => {
   const s = await startModelWebServices()
   try {
     const outsider = await createSessionAccount(s.apiBase, 'other@example.test', '合成外部用户')
@@ -77,21 +78,15 @@ test('平台管理预览及成员授权', async ({ page }) => {
     const blocked = await session(page, s, s.adminCookie)
     await page.getByRole('link', { name: '平台权限管理' }).click({ timeout: 5000 })
     await page.getByRole('link', { name: /SH-004 模型空间/ }).click()
-    await expect(page.getByRole('heading', { name: '迁移预览' })).toBeVisible()
-    await expect(page.getByText(memberName, { exact: true })).toHaveCount(2)
-    await expect(page.getByText(s.memberUserId, { exact: true })).toHaveCount(2)
-    await expect(page.getByText('所有者 → 工作台管理员', { exact: true })).toHaveCount(2)
-    await expect(page.getByText('成员 → 普通用户', { exact: true })).toHaveCount(2)
-    await narrow(page, 'preview')
-    await expect(page.getByText(/待作废邀请 1 个/)).toBeVisible()
-    await grantEntitlement(s.apiBase, s.ownerCookie, s.workspaceId, 'jm')
-    await page.getByRole('checkbox').check()
-    await page.getByRole('button', { name: '确认切换' }).click()
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('授权依据已变化')
-    await page.getByRole('checkbox').check()
-    await page.getByRole('button', { name: '确认切换' }).click()
     const ic = page.getByTestId('opening-ic')
     await expect(ic).toBeVisible()
+    const cy = page.getByTestId('opening-cy')
+    await expect(cy).toBeVisible()
+    const jm = page.getByTestId('opening-jm')
+    await expect(jm.getByText('未开通')).toBeVisible()
+    await expect(ic.locator('[data-user="' + outsider.userId + '"]').getByRole('combobox')).toHaveValue(
+      'admin',
+    )
     const old = await permissionApiRequest(s.apiBase, '/v1/invitations/' + invitation + '/accept', {
       cookie: outsider.cookie,
       method: 'POST',
@@ -105,6 +100,9 @@ test('平台管理预览及成员授权', async ({ page }) => {
     await ic.getByLabel('个人角色').first().selectOption('admin')
     await ic.getByRole('button', { name: '授予权限' }).click()
     await expect(target.getByRole('combobox')).toHaveValue('admin')
+    await grantEntitlement(s.apiBase, s.ownerCookie, s.workspaceId, 'jm')
+    await page.reload()
+    await expect(jm.getByText('已开通')).toBeVisible()
     await narrow(page, 'platform')
     page.once('dialog', (dialog) => dialog.accept())
     await ic.getByRole('button', { name: '关闭工作台' }).click()
@@ -288,8 +286,7 @@ test('普通用户可创作但不能改共享模板和节点映射', async ({ pa
     const { set } = await migrate(s)
     await set('ic', 'member')
     const blocked = await session(page, s, s.memberCookie)
-    await page.goto(s.webBase + '/workbench/cy?workspaceId=' + s.workspaceId)
-    await page.getByRole('button', { name: '风格图鉴', exact: true }).click()
+    await openCyGalleryPanel(page, s.webBase, s.workspaceId, s.projects.cy)
     await expect(page.getByTestId('gallery-template-name')).toBeDisabled()
     await page.goto(
       s.webBase + '/workbench/ic/projects/' + s.projects.ic + '/image-workflows?workspaceId=' + s.workspaceId,
@@ -318,8 +315,7 @@ test('工作台管理员降级后的旧页面不能写图鉴共享模板', async
       authorization: authorized('LIC-OPUS-001'),
     })
     const blocked = await session(page, s, s.memberCookie)
-    await page.goto(s.webBase + '/workbench/cy?workspaceId=' + s.workspaceId)
-    await page.getByRole('button', { name: '风格图鉴', exact: true }).click()
+    await openCyGalleryPanel(page, s.webBase, s.workspaceId, s.projects.cy)
     await page.getByTestId('gallery-template-name').fill('禁止写入')
     await page.getByTestId('gallery-template-entry').selectOption('OPUS-001')
     await set('cy', 'member')
@@ -328,8 +324,9 @@ test('工作台管理员降级后的旧页面不能写图鉴共享模板', async
     )
     await page.getByTestId('gallery-template-create').click()
     expect((await response).status()).toBe(403)
-    await expect(page.getByTestId('detail-role')).toHaveText('普通用户')
     await expect(page.getByTestId('gallery-template-name')).toBeDisabled()
+    await page.goto(s.webBase + '/workbench/cy?workspaceId=' + s.workspaceId)
+    await expect(page.getByTestId('detail-role')).toHaveText('普通用户')
     const read = await permissionApiRequest(
       s.apiBase,
       '/v1/workbench/workspaces/' + s.workspaceId + '/workbenches/cy/gallery/templates',

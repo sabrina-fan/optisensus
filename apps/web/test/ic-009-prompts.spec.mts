@@ -5,6 +5,7 @@ import { startWebServices, type WebServices } from './support/identity-web-servi
 import { blockExternal } from './support/identity-web-support.mts'
 import { root } from './support/identity-fixtures.mts'
 import { loginBrowserAccount } from './support/permissions-web-browser.mts'
+import { openIcCanvasTool } from './support/panel-navigation.mts'
 import {
   setupPromptWorkspace,
   verifyPromptLibraryFlow,
@@ -36,21 +37,13 @@ test.afterAll(async () => {
 test('IC-009 提示词分类、搜索、引用、编辑删除与生成快照读回', async ({ page }) => {
   await blockExternal(page, services.webBase, services.blocked)
   await loginBrowserAccount(page, services.webBase, fixtures.ownerEmail)
-  await page.goto(
-    `${services.webBase}/workbench/ic?workspaceId=${encodeURIComponent(fixtures.workspaceId)}`,
-    { waitUntil: 'networkidle' },
-  )
-  await expect(page.getByTestId('prompt-panel')).toBeVisible()
+  await openIcCanvasTool(page, services.webBase, fixtures.workspaceId, '提示词库')
   await verifyPromptLibraryFlow(page, evidenceDir)
 })
 
 test('IC-009 只读角色可读回快照但不能写入提示词库', async ({ page }) => {
   await blockExternal(page, services.webBase, services.blocked)
   await loginBrowserAccount(page, services.webBase, fixtures.viewerEmail)
-  await page.goto(
-    `${services.webBase}/workbench/ic?workspaceId=${encodeURIComponent(fixtures.workspaceId)}`,
-    { waitUntil: 'networkidle' },
-  )
-  await expect(page.getByTestId('prompt-panel')).toBeVisible()
+  await openIcCanvasTool(page, services.webBase, fixtures.workspaceId, '提示词库')
   await verifyPromptViewerReadOnly(page)
 })

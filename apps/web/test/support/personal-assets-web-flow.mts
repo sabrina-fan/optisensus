@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { expect, type Page } from '@playwright/test'
 import type { WebPersonalPackage } from './personal-assets-web-fixtures.mts'
 import { waitForVideosPlayable } from './personal-assets-web-fixtures.mts'
+import { openIcCanvasTool } from './panel-navigation.mts'
 
 export type ReceiptAttrs = {
   receiptId: string
@@ -19,9 +20,7 @@ export type CardEntry = {
 }
 
 export async function openIcWorkbench(page: Page, webBase: string, workspaceId: string): Promise<void> {
-  await page.goto(`${webBase}/workbench/ic?workspaceId=${encodeURIComponent(workspaceId)}`, {
-    waitUntil: 'networkidle',
-  })
+  await openIcCanvasTool(page, webBase, workspaceId, '我的素材')
   await expect(page.getByTestId('personal-assets-panel')).toBeVisible()
   await expect(page.getByTestId('personal-receipt')).toBeVisible()
 }

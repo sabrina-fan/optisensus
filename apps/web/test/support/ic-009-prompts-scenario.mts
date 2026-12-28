@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, type Page } from '@playwright/test'
+import { selectIcCanvasTool } from './panel-navigation.mts'
 import {
   acceptInvitation,
   createSessionAccount,
@@ -198,7 +199,8 @@ async function verifyDeleteKeepsSnapshot(page: Page): Promise<void> {
 
 async function verifyReloadPersists(page: Page, evidenceDir: string): Promise<void> {
   await page.reload({ waitUntil: 'networkidle' })
-  await expect(page.getByTestId('prompt-panel')).toBeVisible()
+  await expect(page.getByTestId('board')).toBeVisible({ timeout: 20_000 })
+  await selectIcCanvasTool(page, '提示词库')
   await expect(page.getByTestId('prompt-category-item')).toHaveCount(2)
   await expect(page.getByTestId('prompt-item')).toHaveCount(2)
   await expect(promptItem(page, '晨雾公园')).toHaveCount(0)

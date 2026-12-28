@@ -37,7 +37,7 @@ export function CyProjectHeader({ detail, project, current }: Props) {
       <div className={styles.actions}>
         <a href={cyProjectLink(workspace.id, project.id, 'history')}>历史成片</a>
         <button type="button" popoverTarget="cy-tools">
-          项目工具 ⌄
+          项目导航 ⌄
         </button>
         <div className={styles.menu} popover="auto" id="cy-tools">
           <CyProjectNav workspaceId={workspace.id} projectId={project.id} current={current} />

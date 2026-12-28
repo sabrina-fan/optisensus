@@ -2,10 +2,9 @@ import { expect, type Page } from '@playwright/test'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
 const ROLE_TEXT = {
-  owner: '所有者',
-  admin: '管理员',
-  member: '成员',
-  viewer: '查看者',
+  admin: '工作台管理员',
+  member: '普通用户',
+  viewer: '只读用户',
 } as const
 
 type Role = keyof typeof ROLE_TEXT
@@ -13,6 +12,7 @@ type Role = keyof typeof ROLE_TEXT
 type ExpectedWorkbench = {
   workbench: string
   label: string
+  role: Role
   projectNames: string[]
   canWrite?: boolean
 }
@@ -20,7 +20,6 @@ type ExpectedWorkbench = {
 export type ExpectedOverview = {
   workspaceId: string
   workspaceName: string
-  role: Role
   workbenches: ExpectedWorkbench[]
 }
 
@@ -68,14 +67,15 @@ export async function loginBrowserAccount(page: Page, webBase: string, email: st
 async function assertWorkbenchLink(
   workspace: ReturnType<Page['getByTestId']>,
   expected: ExpectedWorkbench,
-  defaultCanWrite: boolean,
 ): Promise<void> {
-  const canWrite = expected.canWrite ?? defaultCanWrite
+  const canWrite = expected.canWrite ?? canWriteForRole(expected.role)
   const link = workspace.locator(`[data-testid="workbench-link"][data-workbench="${expected.workbench}"]`)
   await expect(link).toHaveCount(1)
   await expect(link.getByTestId('workbench-link-label')).toHaveText(expected.label)
   await expect(link.getByTestId('workbench-permission')).toHaveAttribute('data-can-write', String(canWrite))
-  await expect(link.getByTestId('workbench-permission')).toHaveText(canWrite ? '可读写' : '只读')
+  await expect(link.getByTestId('workbench-permission')).toHaveText(
+    `${ROLE_TEXT[expected.role]} · ${canWrite ? '可读写' : '只读'}`,
+  )
   const list = workspace.locator(`[data-testid="project-list"][data-workbench="${expected.workbench}"]`)
   await expect(list).toHaveCount(1)
   await expect(list).toHaveAttribute(
@@ -96,14 +96,12 @@ export async function assertOverview(page: Page, expected: ExpectedOverview): Pr
   await expect(page.getByTestId('workspace-item')).toHaveCount(1)
   const workspace = page.getByTestId('workspace-item')
   await expect(workspace).toHaveAttribute('data-workspace-id', expected.workspaceId)
-  await expect(workspace).toHaveAttribute('data-role', expected.role)
+  await expect(workspace).not.toHaveAttribute('data-role')
   await expect(workspace.getByTestId('workspace-name')).toHaveText(expected.workspaceName)
-  await expect(workspace.getByTestId('workspace-role')).toHaveAttribute('data-role', expected.role)
-  await expect(workspace.getByTestId('workspace-role')).toHaveText(ROLE_TEXT[expected.role])
+  await expect(workspace.getByTestId('workspace-role')).toHaveText('逐台授权')
   await expect(workspace.getByTestId('workbench-link')).toHaveCount(expected.workbenches.length)
-  const defaultCanWrite = canWriteForRole(expected.role)
   for (const item of expected.workbenches) {
-    await assertWorkbenchLink(workspace, item, defaultCanWrite)
+    await assertWorkbenchLink(workspace, item)
   }
 }
 

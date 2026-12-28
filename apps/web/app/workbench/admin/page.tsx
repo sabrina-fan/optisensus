@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
-import { isManagerRole, type WorkbenchEntry, type WorkspaceEntry } from '../../../lib/workbench-model.ts'
+import type { WorkbenchEntry, WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { AdminConsoleView } from './AdminConsoleView.tsx'
 
 export const metadata: Metadata = {
@@ -49,7 +49,7 @@ function AdminDenied() {
           testId="admin-console-denied"
           eyebrow="WORKBENCH · 管理后台"
           title="无权访问管理后台"
-          description="仅工作空间所有者或管理员可进入管理后台，普通成员请返回工作台。"
+          description="仅工作台管理员可进入管理后台，其他成员请返回工作台。"
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>
@@ -90,7 +90,9 @@ export default async function AdminConsolePage({ searchParams }: { searchParams:
   }
   if (listed.kind === 'denied') return <AdminDenied />
   if (listed.kind === 'unavailable') return <AdminUnavailable message={listed.message} />
-  const managed = listed.data.filter((workspace) => isManagerRole(workspace.role))
+  const managed = listed.data.filter((workspace) =>
+    workspace.workbenches.some((entry) => entry.canManageMembers),
+  )
   const requestedWorkspace = queryText(query.workspaceId)
   if (requestedWorkspace !== undefined && !managed.some((workspace) => workspace.id === requestedWorkspace)) {
     return <AdminDenied />

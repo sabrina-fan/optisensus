@@ -47,7 +47,7 @@ async function assertRecoveredWithReplacement(page: Page, replacementAssetId: st
 
 export async function verifyReselectRecovery(page: Page, context: DraftWebContext): Promise<void> {
   const { services, drafts } = context
-  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId)
+  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId, drafts.mainProjectId)
   await createDraftViaUi(page, {
     title: '待删除草稿',
     text: '第一版待删除素材',

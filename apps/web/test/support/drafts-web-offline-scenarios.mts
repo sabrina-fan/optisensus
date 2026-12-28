@@ -40,7 +40,7 @@ async function assertVersionHistory(page: Page, expectedCurrent: number): Promis
 
 export async function verifyOfflineHistoryAndPublish(page: Page, context: DraftWebContext): Promise<void> {
   const { services, drafts } = context
-  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId)
+  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId, drafts.mainProjectId)
   const requestsBefore = services.assets.requests.length
   const draftId = await createDraftViaUi(page, {
     title: '离线保存草稿',
@@ -117,7 +117,7 @@ export async function verifyPendingReconcile(page: Page, context: DraftWebContex
     projectId: drafts.pendingProjectId,
   }
   // 待确认草稿创建后即开始计算授权期，先完成登录并打开工作台。
-  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId)
+  await loginAndOpenDrafts(page, services, permissionEmails.cy, drafts.workspaceId, drafts.mainProjectId)
   const pending = await createPendingDraftViaApi(services, data.accounts.cy.cookie, target, {
     assetId: drafts.assets.active.assetId,
     title: '离线待确认草稿',

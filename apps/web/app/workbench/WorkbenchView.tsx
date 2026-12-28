@@ -5,9 +5,7 @@ import { StateView } from '@optisensus/ui'
 import { buildShellNavigation, overviewNavigationKey } from '../../lib/shell-navigation.ts'
 import {
   roleLabel,
-  isManagerRole,
   permissionLabel,
-  ROLE_LABELS,
   type WorkbenchEntry,
   type WorkspaceEntry,
 } from '../../lib/workbench-model.ts'
@@ -63,7 +61,7 @@ export function WorkbenchView({
           <span data-testid="workbench-user">
             {user.name} · {user.email}
           </span>
-          <ConnectionDiagnostics entry={entry} />
+          {user.platformAdmin && <ConnectionDiagnostics entry={entry} />}
         </footer>
       </section>
     </WorkbenchShell>
@@ -102,18 +100,11 @@ function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
 function WorkspaceCard({ workspace }: { workspace: WorkspaceEntry }) {
   const entries = orderedWorkbenches(workspace.workbenches)
   return (
-    <article
-      className={styles.space}
-      data-testid="workspace-item"
-      data-workspace-id={workspace.id}
-      data-role={workspace.role}
-    >
+    <article className={styles.space} data-testid="workspace-item" data-workspace-id={workspace.id}>
       <header className={styles.spaceHead}>
         <h2 data-testid="workspace-name">{workspace.name}</h2>
-        <span data-testid="workspace-role" data-role={workspace.role}>
-          {workspace.role ? ROLE_LABELS[workspace.role] : '逐台授权'}
-        </span>
-        {isManagerRole(workspace.role) ? (
+        <span data-testid="workspace-role">逐台授权</span>
+        {workspace.workbenches.some((item) => item.canManageMembers) ? (
           <a
             className="os-button os-button--ghost os-button--small"
             href={`/workbench/admin?workspaceId=${encodeURIComponent(workspace.id)}`}

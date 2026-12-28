@@ -14,11 +14,14 @@ const workspaces: WorkspaceEntry[] = [
   {
     id: 'ws-multi',
     name: '多工作台空间',
-    role: 'owner',
     workbenches: [
       {
         workbench: 'ic',
         label: 'IC 灵感工作台',
+        role: 'member',
+        entitlementId: 'ent-ic',
+        canConfigure: false,
+        canManageMembers: false,
         canWrite: true,
         projects: [
           { id: 'p-ic', name: '项目 A', version: 1, updatedAt: '2026-01-01T00:00:00.000Z', canWrite: true },
@@ -27,12 +30,20 @@ const workspaces: WorkspaceEntry[] = [
       {
         workbench: 'cy',
         label: 'CY 创作工作台',
+        role: 'viewer',
+        entitlementId: 'ent-cy',
+        canConfigure: false,
+        canManageMembers: false,
         canWrite: false,
         projects: [],
       },
       {
         workbench: 'jm',
         label: 'JM 矩阵工作台',
+        role: 'member',
+        entitlementId: 'ent-jm',
+        canConfigure: false,
+        canManageMembers: false,
         canWrite: true,
         projects: [],
       },
@@ -41,7 +52,6 @@ const workspaces: WorkspaceEntry[] = [
   {
     id: 'ws/unsafe id',
     name: '仅有空间',
-    role: 'viewer',
     workbenches: [],
   },
 ]
@@ -54,29 +64,29 @@ test('工作台导航仅映射已授权工作区数据，并按配置输出标�
   assert.deepEqual(multi, {
     id: 'ws-multi',
     name: '多工作台空间',
-    roleLabel: '所有者',
+    roleLabel: '逐台授权',
     workbenches: [
       {
         key: workbenchNavigationKey('ws-multi', 'ic'),
         label: 'IC 灵感工作台',
         href: '/workbench/ic?workspaceId=ws-multi',
-        meta: '可读写',
+        meta: '普通用户',
       },
       {
         key: workbenchNavigationKey('ws-multi', 'cy'),
         label: 'CY 创作工作台',
         href: '/workbench/cy?workspaceId=ws-multi',
-        meta: '只读',
+        meta: '只读用户',
       },
       {
         key: workbenchNavigationKey('ws-multi', 'jm'),
         label: 'JM 矩阵工作台',
         href: '/workbench/jm?workspaceId=ws-multi',
-        meta: '可读写',
+        meta: '普通用户',
       },
     ],
   })
-  assert.equal(empty.roleLabel, '查看者')
+  assert.equal(empty.roleLabel, '逐台授权')
   assert.deepEqual(empty.workbenches, [])
   assert.equal(overviewNavigationKey(), 'overview')
   assert.notEqual(workbenchNavigationKey('ws-multi', 'ic'), workbenchNavigationKey('ws-multi', 'cy'))
@@ -87,8 +97,18 @@ test('导航构建不依赖产品名分支，未授权的数据不会凭空出�
     {
       id: 'ws-custom',
       name: '自定义空间',
-      role: 'member',
-      workbenches: [{ workbench: 'jm', label: '任意配置名称', canWrite: false, projects: [] }],
+      workbenches: [
+        {
+          workbench: 'jm',
+          label: '任意配置名称',
+          role: 'viewer',
+          entitlementId: 'ent-jm',
+          canConfigure: false,
+          canManageMembers: false,
+          canWrite: false,
+          projects: [],
+        },
+      ],
     },
   ])
   assert.equal(custom[0]?.workbenches[0]?.label, '任意配置名称')
@@ -100,8 +120,18 @@ test('导航构建不依赖产品名分支，未授权的数据不会凭空出�
     {
       id: 'ws with space',
       name: '编码空间',
-      role: 'owner',
-      workbenches: [{ workbench: 'ic', label: '空间命名', canWrite: true, projects: [] }],
+      workbenches: [
+        {
+          workbench: 'ic',
+          label: '空间命名',
+          role: 'member',
+          entitlementId: 'ent-ic',
+          canConfigure: false,
+          canManageMembers: false,
+          canWrite: true,
+          projects: [],
+        },
+      ],
     },
   ])
   assert.equal(encoded[0]?.workbenches[0]?.href, '/workbench/ic?workspaceId=ws%20with%20space')
@@ -150,7 +180,16 @@ test('缺少工作空间或项目时不生成项目创作链接', () => {
 test('从总览选择只读空间后按该空间构建入口，撤权后不回退到其他同名工作台', async (t) => {
   const workspace = { id: 'ws:viewer', name: '只读空间' }
   const project = { id: 'prj-view', name: '只读项目', version: 1, updatedAt: '2026-01-01', canWrite: false }
-  const entry = { workbench: 'ic', label: 'IC 工作台', canWrite: false, projects: [project] } as const
+  const entry = {
+    workbench: 'ic',
+    label: 'IC 工作台',
+    role: 'viewer',
+    entitlementId: 'ent-ic',
+    canConfigure: false,
+    canManageMembers: false,
+    canWrite: false,
+    projects: [project],
+  } as const
   const detail = { ...entry, workspace, role: 'viewer', status: 'ok' }
   const listed = {
     status: 'ok',

@@ -53,7 +53,7 @@ test('多工作台账号在移动端切换创作工具时隔离项目和权限',
   expect(services.blocked).toEqual([])
 })
 
-test('PL-001 邀请已分配身份、变更角色与开通范围并撤权后刷新验证实际访问', async ({ page }) => {
+test('PL-001 逐台分配身份、变更角色与开通范围并撤权后刷新验证实际访问', async ({ page }) => {
   await blockExternal(page, services.webBase, services.blocked)
   await verifyInvitationLifecycleWeb(contextFor(page), data)
 })

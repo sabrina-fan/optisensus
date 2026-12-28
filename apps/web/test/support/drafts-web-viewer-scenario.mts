@@ -4,7 +4,7 @@ import type { DraftWebContext } from './drafts-web-fixtures.mts'
 
 export async function verifyViewerReadOnly(page: Page, context: DraftWebContext): Promise<void> {
   const { services, drafts } = context
-  await loginAndOpenDrafts(page, services, drafts.viewerEmail, drafts.workspaceId)
+  await loginAndOpenDrafts(page, services, drafts.viewerEmail, drafts.workspaceId, drafts.mainProjectId)
   await expect(page.getByTestId('draft-readonly-note')).toBeVisible()
   await expect(page.getByTestId('draft-title')).toBeDisabled()
   await expect(page.getByTestId('draft-text')).toBeDisabled()
