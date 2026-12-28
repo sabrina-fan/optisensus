@@ -1,10 +1,10 @@
-import { asRecord } from '../../../../../lib/canvas-archive-wire.ts'
+import { canRenderActor, validDirectorId } from '../../../../../lib/ic-director-access.ts'
 import { createHash } from 'node:crypto'
 import { open } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import { cookies } from 'next/headers.js'
-import { readSessionCookie, resolveBusinessApiBase } from '../../../../../lib/api-base.ts'
-import { loadWorkspaceList } from '../../../../../lib/workbench-access.ts'
+import { readSessionCookie } from '../../../../../lib/api-base.ts'
+
 import { sameOriginRequest } from '../../../../../lib/identity-proxy.ts'
 import { UE_ACTOR } from '../../../../ic-005/director-lab/fixtures.ts'
 
@@ -16,33 +16,6 @@ const headers = {
   'Content-Type': 'application/octet-stream',
 }
 const reject = (status: number) => new Response(null, { status, headers })
-
-async function permitted(cookie: string, workspace: string, canvas: string) {
-  const base = resolveBusinessApiBase()
-  if (!base) throw new Error()
-  const list = await loadWorkspaceList(base, cookie)
-  if (list.kind === 'unavailable') throw new Error()
-  if (list.kind !== 'data') return false
-  const space = list.data.find((w) => w.id === workspace)
-  if (!space?.workbenches.some((entry) => entry.workbench === 'ic' && entry.canWrite)) return false
-  return activeCanvas(base, cookie, workspace, canvas)
-}
-async function activeCanvas(base: string, cookie: string, workspace: string, canvas: string) {
-  const result = await fetch(
-    base + '/v1/workbench/workspaces/' + workspace + '/workbenches/ic/canvases/' + canvas,
-    {
-      headers: { cookie },
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(8000),
-    },
-  )
-  if (result.status >= 500) throw new Error()
-  if (!result.ok) return false
-  const data = asRecord(await result.json())
-  const project = asRecord(data?.canvas)
-  return project?.id === canvas && project.status === 'active'
-}
 
 async function licensedModel() {
   const path = process.env.OPTISENSUS_DIRECTOR_UE_GLB
@@ -70,9 +43,9 @@ export async function POST(request: Request) {
   const params = new URL(request.url).searchParams
   const workspace = params.get('workspaceId') ?? ''
   const canvas = params.get('canvasId') ?? ''
-  if (![workspace, canvas].every((id) => /^[\w-]{1,128}$/u.test(id))) return reject(400)
+  if (!validDirectorId(workspace) || !validDirectorId(canvas)) return reject(400)
   try {
-    if (!(await permitted(cookie, workspace, canvas))) return reject(403)
+    if (!(await canRenderActor(cookie, workspace, canvas))) return reject(403)
     return await licensedModel()
   } catch {
     return reject(503)

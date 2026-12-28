@@ -37,11 +37,14 @@ function defaultState(warning?: string): LoadedLabState {
     : { document: createInitialDocument(), restored: false, warning }
 }
 
-export function loadLabState(storage: Pick<Storage, 'getItem'> | null | undefined): LoadedLabState {
+export function loadLabState(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+  scope = STORAGE_KEY,
+): LoadedLabState {
   if (!storage) return defaultState()
   let raw: string | null
   try {
-    raw = storage.getItem(STORAGE_KEY)
+    raw = storage.getItem(scope)
   } catch {
     return defaultState('无法读取本地存储，已载入空白样例')
   }
@@ -58,10 +61,11 @@ export function loadLabState(storage: Pick<Storage, 'getItem'> | null | undefine
 export function saveLabState(
   storage: Pick<Storage, 'setItem'> | null | undefined,
   document: LabDocument,
+  scope = STORAGE_KEY,
 ): { ok: boolean; error?: string } {
   if (!storage) return { ok: false, error: '本地存储不可用' }
   try {
-    storage.setItem(STORAGE_KEY, serializeLabState(document))
+    storage.setItem(scope, serializeLabState(document))
     return { ok: true }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : '写入本地存储失败' }

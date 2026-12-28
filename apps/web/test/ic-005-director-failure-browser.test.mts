@@ -207,18 +207,33 @@ test('加载失败不产生失效图片，本地模型重开可辨认版本并�
 test('IC-GLB 损坏响应不产生截图，重试重新鉴权且可恢复', async () => {
   const { page, context, blocked } = await activeHarness().openPage()
   try {
-    await page.route('**/api/ic/director/actor?*', (route) => route.fulfill({ status: 200, body: 'wrong' }), {
-      times: 1,
-    })
+    const actor = '**/api/ic/director/actor?*'
+    await page.route(actor, (route) => route.fulfill({ status: 200, body: 'wrong' }))
     await page.reload()
     await page.getByTestId('director-open').click()
     const guard = page.getByTestId('director-capture-guard')
     await expect(guard).toContainText('损坏')
     await expect(page.getByTestId('director-capture')).toBeDisabled()
     await expect(page.getByTestId('graph-summary')).toHaveAttribute('data-shots', '0')
+    await page.unroute(actor)
     await page.getByRole('button', { name: '重试加载人偶' }).click()
     await expect(page.getByTestId('director-capture')).toBeEnabled()
     assert.deepEqual(blocked, [])
+  } finally {
+    await context.close()
+  }
+})
+
+test('IC-GLB 退出后复制验收页链接不能继续使用上一账号的本机工程', async () => {
+  const { page, context } = await activeHarness().openPage()
+  try {
+    await openReadyStage(page)
+    await page.getByTestId('director-capture').click()
+    await expect(page.getByTestId('director-capture-status')).toHaveAttribute('data-state', 'ok')
+    await context.clearCookies()
+    await page.reload()
+    await expect(page.getByTestId('director-lab')).toHaveCount(0)
+    await expect(page.getByTestId('graph-image-director-shot-1')).toHaveCount(0)
   } finally {
     await context.close()
   }

@@ -59,12 +59,17 @@ function LabNotices({ controller }: { controller: DirectorLabController }) {
   )
 }
 
-export function DirectorLab() {
-  const persistent = usePersistentDocument()
-  const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
-  const workspace = query.get('workspaceId'),
-    canvas = query.get('canvasId')
-  const controller = useDirectorLab(persistent, workspace && canvas ? actorEndpoint(workspace, canvas) : '')
+export function DirectorLab({
+  scope,
+  workspaceId,
+  canvasId,
+}: {
+  scope: string
+  workspaceId: string
+  canvasId: string
+}) {
+  const persistent = usePersistentDocument(scope)
+  const controller = useDirectorLab(persistent, actorEndpoint(workspaceId, canvasId))
   return (
     <main
       className={styles.lab}
@@ -78,7 +83,7 @@ export function DirectorLab() {
       {controller.stageOpen && <StageDialog controller={controller} />}
       <footer className={styles.footer} data-testid="director-footer">
         本页仅用于 IC-005 本机验收：工程与截图元数据保存在本机
-        localStorage（optisensus:ic-005:director-lab:v1），重开恢复并识别导演台与模型版本；本地模型文件不持久化，重开需重新导入。模型加载失败会阻止取景写回，不产生失效图片节点。
+        localStorage（按账号与画布隔离），重开恢复并识别导演台与模型版本；本地模型文件不持久化，重开需重新导入。模型加载失败会阻止取景写回，不产生失效图片节点。
       </footer>
     </main>
   )
