@@ -4,7 +4,13 @@
 
 **Blocked by:** IC-005
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　Codex t17b 独立开发，主线程集成复验。
+
+**复用核对**　沿用 IC-005 导演台、画布鉴权和机位控制。受控原件由网站按已授权画布加载，旧工程迁移和双人独立控制按本票验收。
+
+**写入文件**　Optisensus/apps/web/app/api/ic/director/actor/route.ts、Optisensus/apps/web/app/ic-005/director-lab/AssetPanel.tsx、Optisensus/apps/web/app/ic-005/director-lab/CanvasDirectors.tsx、Optisensus/apps/web/app/ic-005/director-lab/DirectorLab.module.css、Optisensus/apps/web/app/ic-005/director-lab/DirectorLab.tsx、Optisensus/apps/web/app/ic-005/director-lab/ObjectEditor.tsx、Optisensus/apps/web/app/ic-005/director-lab/draw-models.ts、Optisensus/apps/web/app/ic-005/director-lab/edit-object.ts、Optisensus/apps/web/app/ic-005/director-lab/fixtures.ts、Optisensus/apps/web/app/ic-005/director-lab/mannequin.ts、Optisensus/apps/web/app/ic-005/director-lab/model-loader.ts、Optisensus/apps/web/app/ic-005/director-lab/project.ts、Optisensus/apps/web/app/ic-005/director-lab/ue-controls.ts、Optisensus/apps/web/app/ic-005/director-lab/ue-loader.ts、Optisensus/apps/web/app/ic-005/director-lab/ue-poses.ts、Optisensus/apps/web/app/ic-005/director-lab/ue-rig.ts、Optisensus/apps/web/app/ic-005/director-lab/use-asset-runtime.ts、Optisensus/apps/web/app/ic-005/director-lab/use-director-lab.ts、Optisensus/apps/web/app/ic-005/director-lab/use-ue-actor.ts、Optisensus/apps/web/package.json、Optisensus/apps/web/public/ic-005/fixtures/mannequin-synth.obj、Optisensus/apps/web/public/ic-005/models/NOTICE.txt、Optisensus/apps/web/public/ic-005/models/director-mannequin-original.glb、Optisensus/apps/web/scripts/ic-005-character.mts、Optisensus/apps/web/test/ic-005-canvas-browser.test.mts、Optisensus/apps/web/test/ic-005-director-browser.test.mts、Optisensus/apps/web/test/ic-005-director-failure-browser.test.mts、Optisensus/apps/web/test/ic-005-director-gaps.test.mts、Optisensus/apps/web/test/ic-005-director.test.mts、Optisensus/apps/web/test/ic-005-models-browser.test.mts、Optisensus/apps/web/test/support/ic-005-director-lab-harness.mts、Optisensus/apps/web/test/support/ic-005-services.mts、Optisensus/apps/web/app/ic-005/director-lab/ue-migration.ts、Optisensus/apps/web/app/ic-005/director-lab/use-persistent-document.ts、Optisensus/.scratch/delivery/issues/IC-GLB.md
 
 **原任务归属**　IC-GLB
 
