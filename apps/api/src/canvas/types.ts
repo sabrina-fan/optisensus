@@ -18,6 +18,7 @@ export type CanvasNodeType =
   | 'group'
   | 'panorama'
   | 'director'
+  | 'model'
 
 export type CanvasBackgroundMode = 'dots' | 'lines' | 'blank'
 export type CanvasPortDirection = 'input' | 'output'

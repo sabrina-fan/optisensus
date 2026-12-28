@@ -63,9 +63,19 @@ async function authorizedLink(
   return asset?.status === 'active'
 }
 
+function checkModelSource(node: CanvasNode, media: CanvasMediaSummary) {
+  if (
+    node.type === 'model' &&
+    (!node.metadata.assetReference ||
+      media.bytes > 524288 ||
+      !media.storageKey.startsWith('canvas-personal:'))
+  )
+    return unavailable()
+}
 function checkedType(node: CanvasNode, media: CanvasMediaSummary) {
   const type = normalizedContentType(media.mimeType)
   const kind = node.type === 'panorama' ? 'image' : node.type
+  checkModelSource(node, media)
   if (!safeFormat(type) || !type.startsWith(kind + '/')) return unavailable()
   if (
     !matchesOptional(node.metadata.bytes, media.bytes) ||
