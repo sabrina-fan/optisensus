@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { openStudioBook, type StudioExport } from '../../../../../../lib/book-studio-client.ts'
 import { asRecord } from '../../../../../../lib/identity-client.ts'
+import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
 import styles from './book-studio.module.css'
 
 export type FilmScope = { base: string; bookId: string; draftId: string }
@@ -79,9 +80,58 @@ function FilmPlayer({ entry, onError }: { entry: StudioExport; onError: () => vo
   )
 }
 
-function ExportLinks({ entry }: { entry: StudioExport }) {
+function FilmDownload({ scope, entry }: { scope: FilmScope; entry: StudioExport }) {
+  const [state, setState] = useState<'ready' | 'pending' | 'failed'>('ready')
+  const pending = useRef(false)
+  async function download() {
+    if (pending.current) return
+    pending.current = true
+    setState('pending')
+    try {
+      const url = await readPlayback(scope, entry)
+      if (!url) throw new Error('未获成片授权')
+      const response = await fetch(url, { cache: 'no-store', credentials: 'omit' })
+      if (!response.ok) throw new Error('成片获取失败')
+      const file = await response.blob()
+      if ((await sha256OfBlob(file)) !== entry.sha256) throw new Error('成片校验失败')
+      const link = document.createElement('a')
+      link.download = entry.file
+      link.href = URL.createObjectURL(file)
+      try {
+        link.click()
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      }
+      setState('ready')
+    } catch {
+      setState('failed')
+    } finally {
+      pending.current = false
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="os-button os-button--secondary"
+        disabled={state === 'pending'}
+        onClick={() => void download()}
+      >
+        {state === 'pending' ? '正在下载…' : '下载 MP4'}
+      </button>
+      {state === 'failed' && (
+        <p className={styles.note} role="alert">
+          下载失败，请检查访问权限或稍后重试。
+        </p>
+      )}
+    </>
+  )
+}
+
+function ExportLinks({ entry, scope }: { entry: StudioExport; scope: FilmScope }) {
   return (
     <div className={styles.exportLinks}>
+      <FilmDownload entry={entry} scope={scope} />
       {entry.playbackUrl ? (
         <a
           className={styles.link}
@@ -157,7 +207,7 @@ export function StudioFilmPlayback({ entry, scope }: { entry: StudioExport; scop
           </button>
         </>
       )}
-      <ExportLinks entry={current} />
+      <ExportLinks entry={current} scope={scope} />
     </>
   )
 }
