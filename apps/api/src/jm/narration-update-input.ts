@@ -1,3 +1,4 @@
+import { forPlanning } from './benchmark-duration.js'
 import { assertBudgetUnit } from './money.ts'
 import { taskBudgetUsed } from './budget-reconcile.ts'
 import { checkCreditLimit } from './credit-plan.ts'
@@ -86,15 +87,16 @@ function updatedSegments(
   return { segments, promptHistory }
 }
 
-function wholeTaskTiming(task: JmTaskRecord, input: UpdateTaskInput) {
+async function wholeTaskTiming({ deps, context, task, input }: UpdateContext) {
   // Legacy whole-task writes can omit all timing fields. Re-plan an existing
   // narration before checking whether its manual prompts still identify the same lines.
   const replan =
     task.kind === 'narration' &&
     task.segments.length > 0 &&
     (input.script !== task.script || input.speed !== task.speed)
+  const needsTiming = replan || input.durationSource !== undefined || input.expectedSeconds !== undefined
   return updateTimingFields(
-    task,
+    needsTiming ? await forPlanning(deps, context, task, input) : task,
     replan ? { ...input, durationSource: input.durationSource ?? task.durationSource } : input,
   )
 }
@@ -116,7 +118,7 @@ export async function updatedTaskInput(
   }
   const base = { deps, context, task, input }
   const budget = updatedBudget(task, input)
-  const timing = wholeTaskTiming(task, input)
+  const timing = await wholeTaskTiming(base)
   const style = styleOfUpdate(task, input)
   const tour = await updatedTour(base, timing, style)
   const segments = updatedSegments(

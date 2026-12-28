@@ -1,7 +1,27 @@
+import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { syntheticClip } from './support/jm-014-composition-media.mts'
+import { uploadBenchmark } from './support/jm-004-http-support.mts'
+import {
+  applyReadyLibrary,
+  calibrateOf,
+  calibrateTask,
+  segmentationBase,
+  createSegTask,
+  legacyLongBody,
+  planTask,
+  updateTaskOf,
+  getTaskOf,
+} from './support/jm-005-http-flow.mts'
+import { taskOf, assertJmError } from './support/jm-http-flow.mts'
+
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
-import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
+import {
+  createTestFlowContext,
+  startApiHttpTestEnvironment,
+  type ApiHttpTestEnvironment,
+} from './support/api-http-test-env.mts'
 import type { PermissionContext } from './support/permissions-http-flow.mts'
 import type { NarrationBase } from './support/jm-http-narration-fixtures.mts'
 import {
@@ -17,7 +37,6 @@ import {
   paceModelPolicyScenario,
 } from './support/jm-005-http-pace-scenarios.mts'
 import { manualSegmentsScenario } from './support/jm-005-http-manual-scenarios.mts'
-import { segmentationBase } from './support/jm-005-http-flow.mts'
 
 let env: ApiHttpTestEnvironment
 
@@ -85,4 +104,64 @@ test('规划失败保留草稿、同时改稿不一致拒绝、跨项目跨工�
 
 test('校速按语音分析档案的标量语言字段提交中文提示', async () => {
   await paceLanguageScenario(await baseOf('pace-language'))
+})
+
+test('已上传对标视频按实际时长分段，换片重规划，损坏不覆稿且不发校速单', async (t) => {
+  const local = await startApiHttpTestEnvironment({
+    batch: 'jm',
+    label: '对标时长',
+    models: true,
+    partSizeBytes: 1048576,
+  })
+  t.after(() => local.stop())
+  const base = await segmentationBase(createTestFlowContext(local), local.modelsSimulator!, 'duration')
+  const script = '甲乙丙丁戊己庚辛壬癸。'.repeat(5)
+  const draft = taskOf(await createSegTask(base, legacyLongBody({ script, speed: 5 })), 201)
+  const upload = (bytes: Buffer) => uploadBenchmark(base.ctx, base.group, base.project.id, draft.id, bytes)
+  const clip = (seconds: number) => syntheticClip({ color: 'red', seconds, width: 160, height: 240 })
+  const save = (duration_source: string, expectedVersion: number, expected_seconds: number | null = null) =>
+    updateTaskOf(base, draft.id, {
+      name: draft.name,
+      scene: draft.scene,
+      script,
+      speed: draft.speed,
+      budget: draft.budget,
+      duration_source,
+      expectedVersion,
+      expected_seconds,
+    })
+  await upload(clip(11))
+  const auto = taskOf(await save('auto', draft.version), 200)
+  assert.equal(auto.timing?.total_seconds, 11)
+  const planned = taskOf(await save('benchmark', auto.version), 200)
+  assert.equal(planned.timing?.total_seconds, 11)
+  assert.match(planned.timing!.source, /按对标视频时长/u)
+  assert.equal(planned.expected_seconds, null)
+  await upload(clip(10))
+  const again = taskOf(await planTask(base, draft.id, { expectedVersion: planned.version }), 200)
+  assert.equal(again.timing?.total_seconds, 10)
+  await upload(Buffer.from('invalid synthetic mp4'))
+  assertJmError(
+    await planTask(base, draft.id, { expectedVersion: again.version }),
+    base.group,
+    422,
+    'JM_PLAN_FAILED',
+  )
+  assert.deepEqual(taskOf(await getTaskOf(base, draft.id), 200), again)
+  const voice = await applyReadyLibrary(base, draft.id, 91)
+  const apply = () => calibrateTask(base, draft.id, { expectedVersion: voice.version })
+  assertJmError(await apply(), base.group, 422, 'JM_PLAN_FAILED')
+  assert.equal(local.modelsSimulator!.requests.filter((r) => r.method === 'POST').length, 0)
+  await upload(clip(12))
+  const calibrated = calibrateOf(await apply()).task
+  assert.equal(calibrated.speed, 4.55)
+  assert.equal(calibrated.timing?.total_seconds, 12)
+  assert.match(calibrated.timing!.source, /按对标视频时长/u)
+  const manual = taskOf(await save('benchmark', calibrated.version, 11), 200)
+  assert.equal(manual.timing?.total_seconds, 11)
+  assert.match(manual.timing!.source, /按指定总时长/u)
+  assert.deepEqual(
+    local.modelsSimulator!.requests.filter((r) => r.method === 'POST').map((r) => r.path),
+    ['/v1/speech/analyses'],
+  )
 })

@@ -3,6 +3,7 @@ import { JmError } from './errors.ts'
 import { JM_DURATION_SOURCES, type JmDurationSource, type JmTiming } from './types.ts'
 
 export type PlanScriptInput = {
+  benchmarkSeconds?: number | undefined
   script: string
   speed: number
   durationSource: JmDurationSource
@@ -32,6 +33,9 @@ function initialTotal(input: PlanScriptInput): TotalSelection {
   const expected = input.expectedSeconds
   if (expected !== null && expected !== undefined && expected !== ('' as unknown) && expected !== 0) {
     return { label: '按指定总时长', requested: Number(expected) }
+  }
+  if (input.durationSource !== 'text' && input.benchmarkSeconds !== undefined) {
+    return { label: '按对标视频时长', requested: input.benchmarkSeconds }
   }
   if (input.durationSource === 'benchmark') {
     planFailure('请先上传对标视频，或选择按文案语速估算')

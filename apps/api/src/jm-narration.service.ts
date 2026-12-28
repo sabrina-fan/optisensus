@@ -1,3 +1,4 @@
+import { forPlanning } from './jm/benchmark-duration.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { JmAccess, type JmLibraryRoute, type JmProjectRoute } from './jm-access.js'
@@ -134,7 +135,7 @@ export class JmNarrationService {
       const task = await requireTask(deps.store, taskId, context.scope)
       assertVersion(task, input.expectedVersion)
       if (taskLocked(task)) throw new JmError('JM_TASK_LOCKED', JM_LOCKED_MESSAGE)
-      const planned = replanStoredTask(task)
+      const planned = replanStoredTask(await forPlanning(deps, context, task))
       const tour =
         task.kind === 'tour'
           ? await buildTourTaskUpdate(deps, context, task, {

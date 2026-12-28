@@ -201,12 +201,7 @@ export async function decodePcm(
   return audio
 }
 
-export async function downloadVersionBytes(
-  platform: PlatformAssetsClient,
-  caller: PlatformCaller,
-  versionId: string,
-  expected: { sha256: string; byteSize: number },
-): Promise<Buffer> {
+async function transferGrant(platform: PlatformAssetsClient, caller: PlatformCaller, versionId: string) {
   const grant = await platform.issueReadGrant(caller, versionId, 'transfer')
   if (
     grant.versionId !== versionId ||
@@ -217,5 +212,43 @@ export async function downloadVersionBytes(
   ) {
     accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_grant_mismatch')
   }
+  return grant
+}
+
+// 对标视频可能很大。分块核验后交给沙箱写入，完整性检查通过前不探测。
+export async function* downloadVersionStream(
+  platform: PlatformAssetsClient,
+  caller: PlatformCaller,
+  versionId: string,
+  expected: { sha256: string; byteSize: number },
+): AsyncGenerator<Uint8Array> {
+  const grant = await transferGrant(platform, caller, versionId)
+  const response = await fetchGrantResponse(grant, versionId)
+  if (!response.body) invalidGrantResponse()
+  const digest = createHash('sha256')
+  let size = 0
+  const reader = response.body.getReader()
+  try {
+    while (true) {
+      const chunk = await reader.read().catch(platformUnavailable)
+      if (chunk.done) break
+      size += chunk.value.byteLength
+      if (size > expected.byteSize) invalidGrantResponse()
+      digest.update(chunk.value)
+      yield chunk.value
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined)
+  }
+  if (size !== expected.byteSize || digest.digest('hex') !== expected.sha256) invalidGrantResponse()
+}
+
+export async function downloadVersionBytes(
+  platform: PlatformAssetsClient,
+  caller: PlatformCaller,
+  versionId: string,
+  expected: { sha256: string; byteSize: number },
+): Promise<Buffer> {
+  const grant = await transferGrant(platform, caller, versionId)
   return fetchGrantBytes(grant, expected, versionId)
 }
