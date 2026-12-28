@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { BusinessTransaction } from '@optisensus/database'
+import type { HoldOutboxRecord } from './asset-records.js'
 import type { AssetStore } from './asset-store.ts'
 import { CanvasError, diffCanvasNodeResources } from './canvas/index.ts'
 import { snapshotDigest } from './personal-assets/canonical.ts'
@@ -41,12 +42,6 @@ export type CanvasReleaseScope = {
   ownerNamespace: string
   workbench: 'ic'
   now?: Date
-}
-
-type ReleaseFunctionResult = {
-  projectOutbox?: unknown
-  personalOutbox?: unknown
-  personalUsers?: unknown
 }
 
 const CANVAS_RELEASE_LEASE_MS = 60_000
@@ -99,11 +94,10 @@ export function parseCanvasPersonalSnapshot(value: unknown): CanvasPersonalSnaps
 
 export function databaseErrorHasMarker(error: unknown, marker: string): boolean {
   if (!isRecord(error) || error.code !== 'P2010') return false
-  const message = typeof error.message === 'string' ? error.message : ''
   const meta = isRecord(error.meta) ? error.meta : undefined
-  const metaMessage = typeof meta?.message === 'string' ? meta.message : ''
-  const metaDetail = typeof meta?.detail === 'string' ? meta.detail : ''
-  return message.includes(marker) || metaMessage.includes(marker) || metaDetail.includes(marker)
+  return [error.message, meta?.message, meta?.detail].some(
+    (value) => typeof value === 'string' && value.includes(marker),
+  )
 }
 
 export function canvasDocumentRelease(
@@ -180,15 +174,17 @@ export async function releaseCanvasResourcesInTransaction(
   if (typeof releasedRow?.column1 !== 'string') {
     invalidReleaseResponse('画布资源释放函数未返回结果')
   }
-  let released: ReleaseFunctionResult
+  return releaseFromJson(releasedRow.column1)
+}
+
+function releaseFromJson(source: string): CanvasResourceRelease {
+  let released: unknown
   try {
-    const parsed: unknown = JSON.parse(releasedRow.column1)
-    if (!isRecord(parsed)) invalidReleaseResponse('画布资源释放结果不是对象')
-    released = parsed
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith('画布资源释放结果')) throw error
+    released = JSON.parse(source)
+  } catch {
     invalidReleaseResponse('画布资源释放结果不是有效 JSON')
   }
+  if (!isRecord(released)) invalidReleaseResponse('画布资源释放结果不是对象')
   return {
     projectOutbox: outboxList(released.projectOutbox, 'projectOutbox'),
     personalOutbox: outboxList(released.personalOutbox, 'personalOutbox'),
@@ -237,103 +233,106 @@ export async function writeCanvasPersonalReceiptsInTransaction(
   }
 }
 
-export function canvasDeleteRelease(canvasId: string): CanvasDocumentRelease & {
-  releaseAllProject: boolean
-  personalPrefix: string
-} {
-  return {
-    projectReferences: [],
-    personalTargets: [],
-    releaseAllProject: true,
-    personalPrefix: `canvas:${canvasId}:node:`,
+export async function releaseDeletedCanvas(
+  transaction: Pick<BusinessTransaction, '$queryRaw'>,
+  scope: Omit<CanvasReleaseScope, 'now'>,
+): Promise<CanvasResourceRelease> {
+  const now = new Date()
+  const release = await releaseCanvasResourcesInTransaction(
+    transaction,
+    { ...scope, now },
+    {
+      projectReferences: [],
+      personalTargets: [],
+      releaseAllProject: true,
+      personalPrefix: 'canvas:' + scope.canvasId + ':node:',
+    },
+  )
+  await writeCanvasPersonalReceiptsInTransaction(transaction, scope, release.personalUsers, now)
+  return release
+}
+
+type ReleaseServices = {
+  assetStore: Pick<
+    AssetStore,
+    'claimOutboxLease' | 'releaseOutboxLease' | 'holderIsActive' | 'markOutboxDone'
+  >
+  platform: Pick<PlatformAssetsClient, 'releaseHold'>
+  caller: PlatformCaller
+  scope: { workspaceId: string; ownerNamespace: string; workbench: 'ic' }
+}
+
+function matchesRelease(
+  scope: ReleaseServices['scope'],
+  expected: CanvasReleaseOutbox,
+  row: HoldOutboxRecord,
+) {
+  return (
+    row.id === expected.outboxId &&
+    row.workspaceId === scope.workspaceId &&
+    row.ownerNamespace === scope.ownerNamespace &&
+    row.platformVersionId === expected.platformVersionId &&
+    row.holderId === expected.holderId &&
+    row.operation === 'release' &&
+    row.status === 'pending'
+  )
+}
+
+async function drainRelease(
+  { assetStore, scope, caller, platform }: ReleaseServices,
+  expected: CanvasReleaseOutbox,
+  owner: string,
+) {
+  const now = new Date()
+  const { holderId, platformVersionId, outboxId } = expected
+  const row = await assetStore.claimOutboxLease(
+    outboxId,
+    owner,
+    now,
+    new Date(now.getTime() + CANVAS_RELEASE_LEASE_MS),
+    {
+      where: {
+        workspaceId: scope.workspaceId,
+        ownerNamespace: scope.ownerNamespace,
+        holderId,
+        platformVersionId,
+        operation: 'release',
+      },
+    },
+  )
+  if (!row || row.leaseOwner !== owner || !row.leaseToken) return
+  const token = row.leaseToken
+  if (!matchesRelease(scope, expected, row)) {
+    await assetStore.releaseOutboxLease(row.id, owner, token)
+    return
   }
+  try {
+    if (!(await assetStore.holderIsActive({ ...scope, holderId, platformVersionId }))) {
+      await platform.releaseHold(caller, platformVersionId, holderId)
+    }
+    if (await assetStore.markOutboxDone(row.id, { fence: { owner, token } })) return
+  } catch {
+    // 保留 pending，交给 Worker 接续。
+  }
+  await assetStore.releaseOutboxLease(row.id, owner, token)
 }
 
 export async function drainCanvasReleasesBestEffort(
-  input: {
-    assetStore: Pick<
-      AssetStore,
-      'claimOutboxLease' | 'releaseOutboxLease' | 'holderIsActive' | 'markOutboxDone'
-    >
-    platform: Pick<PlatformAssetsClient, 'releaseHold'>
-    caller: PlatformCaller
-    scope: { workspaceId: string; ownerNamespace: string; workbench: 'ic' }
-  },
+  source: ReleaseServices | (() => Promise<ReleaseServices>),
   release: Pick<CanvasResourceRelease, 'projectOutbox' | 'personalOutbox'> | undefined,
 ): Promise<void> {
   if (!release) return
-  const owner = `canvas-drain:${randomUUID()}`
-
-  const drainRows = async (rows: readonly CanvasReleaseOutbox[]): Promise<void> => {
-    for (const expected of rows) {
-      try {
-        const now = new Date()
-        const claimed = await input.assetStore.claimOutboxLease(
-          expected.outboxId,
-          owner,
-          now,
-          new Date(now.getTime() + CANVAS_RELEASE_LEASE_MS),
-          {
-            where: {
-              workspaceId: input.scope.workspaceId,
-              ownerNamespace: input.scope.ownerNamespace,
-              platformVersionId: expected.platformVersionId,
-              holderId: expected.holderId,
-              operation: 'release',
-            },
-          },
-        )
-        if (!claimed) continue
-        try {
-          if (
-            claimed.id !== expected.outboxId ||
-            claimed.workspaceId !== input.scope.workspaceId ||
-            claimed.ownerNamespace !== input.scope.ownerNamespace ||
-            claimed.platformVersionId !== expected.platformVersionId ||
-            claimed.holderId !== expected.holderId ||
-            claimed.operation !== 'release' ||
-            claimed.status !== 'pending' ||
-            typeof claimed.leaseToken !== 'string' ||
-            claimed.leaseToken.length === 0
-          ) {
-            await input.assetStore
-              .releaseOutboxLease(claimed.id, owner, claimed.leaseToken)
-              .catch(() => undefined)
-            continue
-          }
-          const active = await input.assetStore.holderIsActive({
-            workspaceId: input.scope.workspaceId,
-            ownerNamespace: input.scope.ownerNamespace,
-            workbench: input.scope.workbench,
-            holderId: claimed.holderId,
-            platformVersionId: claimed.platformVersionId,
-          })
-          if (!active) {
-            await input.platform.releaseHold(input.caller, claimed.platformVersionId, claimed.holderId)
-          }
-          await input.assetStore.markOutboxDone(claimed.id, {
-            now: new Date(),
-            fence: { owner, token: claimed.leaseToken },
-          })
-        } catch {
-          await input.assetStore
-            .releaseOutboxLease(claimed.id, owner, claimed.leaseToken)
-            .catch(() => undefined)
-        }
-      } catch {
-        // 租约领取失败时保留 pending，交给共享 Worker 继续核对与重试。
-      }
-    }
-  }
-
+  const rows = [...release.projectOutbox, ...release.personalOutbox]
+  if (!rows.length) return
+  // 业务事务已提交。资源服务初始化失败不得转成删除失败，出箱记录由 Worker 接手。
+  let services: ReleaseServices
   try {
-    await drainRows(release.projectOutbox)
+    services = typeof source === 'function' ? await source() : source
   } catch {
-    // 业务事务已经提交；对账不可用不能把成功写入报成失败。
+    return
   }
-  try {
-    await drainRows(release.personalOutbox)
-  } catch {
-    // 业务事务已经提交；对账不可用不能把成功写入报成失败。
+  const owner = 'canvas-drain:' + randomUUID()
+  for (const row of rows) {
+    await drainRelease(services, row, owner).catch(() => undefined)
   }
 }

@@ -26,7 +26,7 @@ const apiEntry = resolve(root, 'apps/api/dist/main.js')
 export type CanvasApiHarness = {
   readonly ctx: FlowContext
   readonly platform: AssetsPlatformStub | undefined
-  restart(): Promise<FlowContext>
+  restart(options?: { withoutAssetRole?: boolean }): Promise<FlowContext>
   stop(): Promise<void>
 }
 
@@ -137,9 +137,11 @@ export async function startCanvasApiHarness(
     return {
       ctx: contextFor(started.base, space, started.running, withPlatform),
       platform,
-      async restart() {
+      async restart(options) {
         await started!.running.stop()
-        started = await startCanvasApi(space.runtimeEnv, platform?.url)
+        const env = { ...space.runtimeEnv }
+        if (options?.withoutAssetRole) env.OPTISENSUS_ASSETS_DATABASE_URL = ''
+        started = await startCanvasApi(env, platform?.url)
         return contextFor(started.base, space, started.running, withPlatform)
       },
       stop,

@@ -19,7 +19,7 @@ import {
   verifyWorkbenchAndEntitlementDenial,
 } from './support/canvas-http-isolation.mts'
 import { verifyConcurrentDocumentSaves, verifyConcurrentRenames } from './support/canvas-http-concurrency.mts'
-import { createCanvas, openCanvas } from './support/canvas-http-client.mts'
+import { canvasPath, createCanvas, listCanvases, openCanvas } from './support/canvas-http-client.mts'
 import { canvasFixtureDocument } from './support/canvas-http-fixture.mts'
 
 let harness: CanvasApiHarness
@@ -71,4 +71,26 @@ test('IC-001 跨空间、跨工作台、命名空间轮换与权限隔离', asyn
   await verifyViewerReadOnly(ctx, group, canvas)
   await verifyTamperedInputs(ctx, group, canvas)
   assert.deepEqual(await openCanvas(ctx, group, canvas.id), canvas)
+})
+
+test('IC-001 未配置素材角色时，画布删除返回真实提交状态并且重启后版本只增加一次', async () => {
+  const group = await createGroup(ctx, 'without-assets')
+  const canvas = await createCanvas(ctx, group, { name: '隔离回收服务' })
+  const suspended = await harness.restart({ withoutAssetRole: true })
+  try {
+    const response = await suspended.client.request(canvasPath(group, canvas.id), {
+      method: 'DELETE',
+      cookie: group.account.cookie,
+      body: { expectedVersion: canvas.version },
+    })
+    const rows = await listCanvases(suspended, group, { includeDeleted: true })
+    const stored = rows.find((row) => row.id === canvas.id)
+    assert.equal(stored?.status, 'deleted')
+    assert.equal(stored.version, canvas.version + 1)
+    assert.equal(response.status, 200, response.text)
+  } finally {
+    ctx = await harness.restart()
+  }
+  const restored = await listCanvases(ctx, group, { includeDeleted: true })
+  assert.equal(restored.find((row) => row.id === canvas.id)?.version, canvas.version + 1)
 })
