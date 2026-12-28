@@ -1,3 +1,4 @@
+import { FEE_UNIT, reservationCny } from './budget-cny.js'
 import { LedgerAbort, type BudgetReservationRecord, type SettleBudgetResult } from './budget-records.js'
 import type { UsageDetail } from './mp-003-client-support.js'
 import type { TaskRecord, TaskScope } from './task-records.js'
@@ -13,6 +14,7 @@ function reservationEventView(reservation: BudgetReservationRecord): Record<stri
     unit: reservation.unit,
     status: reservation.status,
     estimatedAmount: reservation.estimatedAmount,
+    ...reservationCny(reservation),
     measuredQuantity: reservation.measuredQuantity,
     settledAmount: reservation.settledAmount,
     reversedAmount: reservation.reversedAmount,
@@ -42,6 +44,7 @@ export async function releaseBudgetInTx(
 function measuredMapOf(detail: UsageDetail): Readonly<Record<string, number>> {
   const measured: Record<string, number> = {}
   for (const total of detail.totals) {
+    if (total.unit === FEE_UNIT && total.unknownCount > 0) continue
     if (typeof total.measured === 'number') measured[total.unit] = total.measured
   }
   return measured

@@ -274,3 +274,63 @@ test('MP-005 真实百炼三字段用量可解析并走通调用，未知字段�
     )
   }
 })
+
+test('MP-CNY 模型查单向旧客户端无损返回费用，币种、精度及双字段冲突拒绝', async () => {
+  const full = await baselineInvocation('cny-fee-1', 'chat-valid')
+  const fetchUsage = (usage: Record<string, unknown>) => {
+    harness.simulator.overrideNext(200, {
+      contractVersion: SIM005_VERSION,
+      traceId: 'trace-override-01',
+      invocation: { ...full, usage },
+    })
+    return getInvocation(full.invocationId)
+  }
+  const providerFeeCny = { currency: 'CNY', amount: '3.256800' }
+  const legacy = { inputTokens: 4, providerFeeMicros: 3256800 }
+  for (const usage of [
+    { inputTokens: 4, providerFeeCny },
+    { ...legacy, providerFeeCny },
+  ]) {
+    assert.deepEqual(invocationOf(await fetchUsage(usage), 200).usage, legacy)
+  }
+  assert.deepEqual(invocationOf(await fetchUsage({ inputTokens: 4, providerFeeCny: null }), 200).usage, {
+    inputTokens: 4,
+  })
+  for (const usage of [
+    { providerFeeCny, providerFeeMicros: 3256801 },
+    { providerFeeCny: null, providerFeeMicros: 0 },
+    { providerFeeCny: { currency: 'USD', amount: '1' } },
+    { providerFeeCny: { currency: 'CNY', amount: '1.0000001' } },
+    { providerFeeCny: { currency: 'CNY', amount: '9007199254.740992' } },
+  ]) {
+    assertApiError(await fetchUsage(usage), 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
+  }
+})
+
+test('MP-CNY 查单仅按请求头显示已确认的人民币，未知费用显式为空', async () => {
+  const full = await baselineInvocation('cny-query-1', 'chat-valid')
+  const get = async (usage: Record<string, unknown>, currency: string) => {
+    harness.simulator.overrideNext(200, {
+      contractVersion: SIM005_VERSION,
+      traceId: 'trace-override-01',
+      invocation: { ...full, usage },
+    })
+    return invocationOf(
+      await harness.api(sc, `/invocations/${full.invocationId}`, {
+        headers: { 'X-Optisensus-Money': currency },
+      }),
+      200,
+    ).usage
+  }
+  const confirmed = { providerFeeCny: { currency: 'CNY', amount: '3.2568' } }
+  assert.deepEqual(await get(confirmed, 'CNY'), {
+    providerFeeMicros: 3256800,
+    providerFeeCny: { currency: 'CNY', amount: '3.256800' },
+  })
+  assert.deepEqual(await get(confirmed, 'USD'), { providerFeeMicros: 3256800 })
+  assert.deepEqual(await get({ totalTokens: 6 }, 'CNY'), { totalTokens: 6, providerFeeCny: null })
+  assert.deepEqual(await get({ providerFeeMicros: 12 }, 'CNY'), {
+    providerFeeMicros: 12,
+    providerFeeCny: null,
+  })
+})

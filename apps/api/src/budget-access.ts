@@ -24,10 +24,11 @@ export async function hasRuleAccounts(
   // 报价只核对用户的账户覆盖，确认时再由预留事务校验余额和价目版本。
   const rows = await client.budgetAccount.findMany({
     where: { workspaceId, ownerNamespace, workbench, userId, model: rule.model },
-    select: { unit: true },
+    select: { unit: true, feeCurrency: true },
   })
-  const units = new Set(rows.map((row) => row.unit))
-  return rule.terms.every((term) => units.has(term.unit))
+  return rule.terms.every((term) =>
+    rows.some((row) => row.unit === term.unit && (row.feeCurrency ?? null) === (term.feeCurrency ?? null)),
+  )
 }
 
 export interface AccountChange<T> {
@@ -47,7 +48,7 @@ export async function casAccount<T>(
     const account = toAccount(row)
     const step = change(account)
     const updated = await client.budgetAccount.updateMany({
-      where: { id: accountId, version: account.version },
+      where: { id: accountId, version: account.version, feeCurrency: account.feeCurrency ?? null },
       data: { ...step.data, version: { increment: 1 }, updatedAt: now },
     })
     if (updated.count === 1) {
@@ -115,8 +116,9 @@ function accountKey({
   userId,
   model,
   unit,
+  feeCurrency,
 }: BudgetAccountRecord | BudgetReservationRecord) {
-  return { workspaceId, ownerNamespace, workbench, userId, model, unit }
+  return { workspaceId, ownerNamespace, workbench, userId, model, unit, feeCurrency: feeCurrency ?? null }
 }
 
 // 等锁后 PostgreSQL 会重验余额边界。只在其他事务改变额度或实耗导致边界失效时重新取数。
@@ -216,12 +218,14 @@ export async function requirePayableRule(
   for (const rule of rules) {
     const prices = terms.filter((t) => t.ruleId === rule.id)
     if (!prices.length) continue
-    const balances = accounts.filter((a) => a.model === rule.model)
-    if (!prices.every((term) => balances.some((a) => a.unit === term.unit))) continue
-    if (
-      prices.every((term) => balances.some((a) => a.unit === term.unit && canReserve(a, term.estimateAmount)))
-    )
-      return
+    const matches = prices.map((term) => ({
+      term,
+      account: accounts.find(
+        (a) => a.model === rule.model && a.unit === term.unit && a.feeCurrency === term.feeCurrency,
+      ),
+    }))
+    if (matches.some(({ account }) => !account)) continue
+    if (matches.every(({ term, account }) => account && canReserve(account, term.estimateAmount))) return
     insufficient = true
   }
   if (insufficient) throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')

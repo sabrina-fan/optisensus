@@ -1,3 +1,4 @@
+import { FEE_UNIT, validLegacyFee } from './budget-cny.ts'
 import {
   parseExecutionV2,
   parseExecutionV3,
@@ -395,12 +396,12 @@ export function usageOutcomeOf(response: ParsedResponse): UsageOutcome {
 
 function nonNegativeNumberOrNull(value: unknown): number | null | undefined {
   if (value === null) return null
-  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
-  return undefined
+  return nonNegativeQuantityOf(value)
 }
 
 function usageTotalOf(value: unknown): UsageTotal | undefined {
   if (!isRecord(value) || typeof value.unit !== 'string') return undefined
+  if (value.unit === FEE_UNIT && !validLegacyFee(value)) return undefined
   const measured = nonNegativeNumberOrNull(value.measured)
   const estimated = nonNegativeNumberOrNull(value.estimated)
   if (measured === undefined || estimated === undefined) return undefined
@@ -422,6 +423,7 @@ function totalsOf(value: unknown): UsageTotal[] | undefined {
   for (const raw of value) {
     const total = usageTotalOf(raw)
     if (total === undefined) return undefined
+    if (total.unit === FEE_UNIT && totals.some((item) => item.unit === total.unit)) return undefined
     totals.push(total)
   }
   return totals

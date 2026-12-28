@@ -1,3 +1,4 @@
+import { reservationCny } from './budget-cny.js'
 import type { BudgetReservationRecord } from './budget-records.js'
 import { frameJobRequestOf, MAX_FRAME_ATTACHMENTS } from './frame-job-policy.js'
 import type { FrameAttachmentEvidence } from './frame-attachments.js'
@@ -87,6 +88,7 @@ function reservationView(reservation: BudgetReservationRecord): ReservationView 
     unit: reservation.unit,
     status: reservation.status,
     estimatedAmount: reservation.estimatedAmount,
+    ...reservationCny(reservation),
     measuredQuantity: reservation.measuredQuantity,
     settledAmount: reservation.settledAmount,
     reversedAmount: reservation.reversedAmount,

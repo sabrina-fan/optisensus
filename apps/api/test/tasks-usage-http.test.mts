@@ -30,6 +30,11 @@ after(async () => {
 
 async function assertReservedState(u: UsageClient, sc: TaskScenario, taskId: string): Promise<void> {
   const reserved = await u.summary(sc, `?taskId=${taskId}`)
+  assert.partialDeepStrictEqual(reservationOf(reserved, FEE), {
+    estimatedAmountCny: cny('0.000300'),
+    measuredQuantityCny: null,
+  })
+  assert.equal('estimatedAmountCny' in reservationOf(reserved, DURATION), false)
   assert.equal(reserved.reservations.length, 2)
   assert.equal(accountOf(reserved, FEE).reservedAmount, 300)
   assert.equal(accountOf(reserved, DURATION).reservedAmount, 1000)
@@ -51,6 +56,19 @@ async function assertSettledState(
   assert.equal(accountOf(settled, DURATION).settledAmount, 1200)
   const feeReservation = reservationOf(settled, FEE)
   const durationReservation = reservationOf(settled, DURATION)
+  assert.partialDeepStrictEqual(feeReservation, {
+    settledAmountCny: cny('0.000360'),
+    measuredQuantityCny: cny('0.000360'),
+    reversedAmountCny: cny('0.000000'),
+  })
+  assert.partialDeepStrictEqual(
+    settled.ledgerEntries.find((e) => e.unit === FEE && e.kind === 'settle'),
+    {
+      reservedDeltaCny: cny('-0.000300'),
+      settledDeltaCny: cny('0.000360'),
+      reversedDeltaCny: cny('0.000000'),
+    },
+  )
   assert.equal(feeReservation.status, 'settled')
   assert.equal(feeReservation.measuredQuantity, 360)
   assert.equal(feeReservation.settledAmount, 360)
@@ -113,6 +131,7 @@ test('成功执行按实测费用与时长分单位结算一次并可按维度�
   await u.configure(sc, {
     model,
     taskKind: 'node_frame',
+    cny: { limit: '0.001000', estimate: '0.000300' },
     limits: { fee: 1000, duration: 2000 },
     terms: { feeEstimate: 300, durationEstimate: 1000 },
   })
@@ -344,4 +363,46 @@ test('同一操作并发发布多个模型的价目，版本连续且不会争�
     versions,
     Array.from({ length: 4 }, (_, i) => versions[0]! + i),
   )
+})
+
+function cny(amount: string) {
+  return { currency: 'CNY', amount }
+}
+
+test('人民币预算与价目原文写入，冲突、越界及错单位拒绝且不改余额', async () => {
+  const sc = await h.scenario('cy')
+  const model = 'cny-model'
+  const base = { userId: sc.group.account.userId, model, unit: FEE }
+  const put = (fields: Record<string, unknown>) => h.usage(sc, 'PUT', '/budgets', { ...base, ...fields })
+  const saved = bodyOf(await put({ limitAmountCny: cny('100') }), 200).account
+  assert.partialDeepStrictEqual(saved, {
+    limitAmount: 100000000,
+    limitAmountCny: cny('100.000000'),
+    availableAmountCny: cny('100.000000'),
+  })
+  for (const fields of [
+    { limitAmountCny: cny('0') },
+    { limitAmountCny: cny('0.0000001') },
+    { limitAmountCny: cny('1e2') },
+    { limitAmountCny: cny('1000000000000') },
+    { limitAmountCny: cny('9007199254.740992') },
+    { limitAmountCny: { currency: 'USD', amount: '1' } },
+    { limitAmountCny: cny('3.2568'), limitAmount: 3256801 },
+    { limitAmountCny: cny('3'), unit: DURATION },
+  ])
+    bodyOf(await put(fields), 400)
+  const summary = await usageClient(h).summary(sc, `?model=${model}`)
+  assert.deepEqual(summary.accounts, [saved])
+  const price = (fields: Record<string, unknown>) =>
+    h.usage(sc, 'POST', '/pricing-rules', {
+      model,
+      taskKind: 'cny_frame',
+      terms: [{ unit: FEE, multiplierNumerator: 1, multiplierDenominator: 1, ...fields }],
+    })
+  bodyOf(await price({ estimateAmountCny: cny('3.2568'), estimateAmount: 1 }), 400)
+  const rule = bodyOf(await price({ estimateAmountCny: cny('3.2568') }), 201).rule
+  assert.partialDeepStrictEqual(rule, {
+    version: 1,
+    terms: [{ estimateAmount: 3256800, estimateAmountCny: cny('3.256800') }],
+  })
 })

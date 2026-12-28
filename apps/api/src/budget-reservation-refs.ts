@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
 import { unboundAttempts, updateCallAttempts } from './budget-access.js'
 import { TaskError } from './task-policy.js'
-import { toReservation, type BudgetReservationRecord } from './budget-records.js'
+import { ledgerScope, toReservation, type BudgetReservationRecord } from './budget-records.js'
 import { budgetOps, requireScopedReservations, type ReservationScope } from './budget-lifecycle.js'
 
 export async function bindReservationReferences(
@@ -81,14 +81,7 @@ export async function markBudgetReview(
     await client.ledgerEntry.create({
       data: {
         id: `bldg_${randomUUID()}`,
-        accountId: reservation.accountId,
-        workspaceId: reservation.workspaceId,
-        ownerNamespace: reservation.ownerNamespace,
-        projectId: reservation.projectId,
-        workbench: reservation.workbench,
-        userId: reservation.userId,
-        model: reservation.model,
-        unit: reservation.unit,
+        ...ledgerScope(reservation),
         taskId: reservation.taskId,
         reservationId: reservation.id,
         kind: 'review',
