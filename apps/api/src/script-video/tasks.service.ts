@@ -8,7 +8,7 @@ import { ownerScopeOf } from './http-support.ts'
 import {
   asModelError,
   CANCELLED,
-  ModelTaskError,
+  type ModelTaskError,
   RECEIPT_UNKNOWN,
   ScriptVideoModelService,
 } from './model.service.ts'
@@ -94,13 +94,7 @@ async function runModel(
     return { ok: true, result, invocationId: result.invocationId }
   } catch (error) {
     if (error instanceof AccessError && context.confirmation) throw error
-    return {
-      ok: false,
-      error:
-        error instanceof ModelTaskError
-          ? error
-          : new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '模型调用失败'),
-    }
+    return { ok: false, error: asModelError(error) }
   }
 }
 
