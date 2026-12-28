@@ -1,3 +1,4 @@
+import { pricedRequest } from './model-price-binding.js'
 import { matchesModelReceipt, missingInvocation, unreceiptedModelRequest } from './budgeted-call-reconcile.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import type {
@@ -102,6 +103,7 @@ async function bindRequest(
     modelRequestDigest: requestDigest(request),
     modelInputDigest: sha256Hex(canonicalJson(request.input)),
     modelProfileKey: request.profileKey,
+    ...(request.expectedPriceVersion && { modelPriceVersion: request.expectedPriceVersion }),
   }
   if (
     beforeResubmit &&
@@ -205,8 +207,12 @@ export async function prepareBudgetedStream(
   })
   const { handle } = prepared
   if (!prepared.readOnly && !lostReceipt(handle)) {
-    await bindRequest(budgeted, handle, request)
-    return { handle }
+    const priced = await pricedRequest(client, handle, request, trace).catch(async (error: unknown) => {
+      await budgeted.handleError(handle, error)
+      throw error
+    })
+    await bindRequest(budgeted, handle, priced)
+    return { handle, priced }
   }
   const replayClientForStream = replayClient(client, handle, request.idempotencyKey)
   const { invocation } = await replayClientForStream.submitInvocation(call.caller, request, trace)
@@ -254,6 +260,7 @@ function submissionGateway<T>(
   const { handle } = prepared
   const lookupFirst = !input.beforeResubmit && !prepared.readOnly && lostReceipt(handle)
   let binding = false
+  let priced: ModelInvocationInput | undefined
   let boundDigest: string | undefined
   const bind = async (request: ModelInvocationInput) => {
     if (
@@ -268,8 +275,9 @@ function submissionGateway<T>(
       if (digest !== boundDigest) return conflict()
       return
     }
+    priced = await pricedRequest(client, handle, request, input.trace)
     binding = true
-    await bindRequest(input.budgeted, handle, request, input.beforeResubmit)
+    await bindRequest(input.budgeted, handle, priced, input.beforeResubmit)
     boundDigest = digest
     binding = false
   }
@@ -279,8 +287,9 @@ function submissionGateway<T>(
       if (caller.actorId !== handle.userId || caller.ownerNamespace !== handle.scope.ownerNamespace)
         return conflict()
       await bind(request)
-      if (lookupFirst) return authorizedRetry(client, handle, input.idempotencyKey)(caller, request, trace)
-      return prepared.client.submitInvocation(caller, request, trace)
+      const order = priced ?? request
+      if (lookupFirst) return authorizedRetry(client, handle, input.idempotencyKey)(caller, order, trace)
+      return prepared.client.submitInvocation(caller, order, trace)
     },
   }
   return { gateway, bind, isBinding: () => binding }

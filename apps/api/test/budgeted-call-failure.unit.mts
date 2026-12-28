@@ -375,6 +375,7 @@ async function reconcileCny(patch: Record<string, unknown>, rawUnknown = false) 
   const { state, service } = fakeStore()
   Object.assign(state.reservations[0]!, {
     feeCurrency: 'CNY',
+    metadata: { modelPriceVersion: 'seed-v1' },
     multiplierNumerator: 1,
     multiplierDenominator: 1,
   })
@@ -405,6 +406,7 @@ it('MP-COST 已有用量但没有同一原单实扣凭据时保留人民币预�
     { state: 'conflict', chargedCny: null },
     { subjectId: 'inv_other' },
     { usageId: 'usage_other' },
+    { priceVersion: 'seed-v2' },
     { chargedCny: amount('999999999999.999999') },
   ]) {
     const result = await reconcileCny(patch)
