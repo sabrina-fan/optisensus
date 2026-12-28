@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
-import { NO_GRANT_SYSTEM, createIcCanvas, runBody } from './support/qa-ai-egress-matrix.mts'
+import { canvasBase, canvasDoc } from './support/canvas-assistant-http.mts'
+import {
+  GET_NODE_TOOL,
+  NO_GRANT_SYSTEM,
+  createIcCanvas,
+  createIcGrant,
+  runBody,
+} from './support/qa-ai-egress-matrix.mts'
 import { assertMetering, assertRedacted, expectVendorCall } from './qa-ic-ai-runtime-assertions.mts'
 import type { ApiResponse, QaAiRuntime } from './qa-ic-ai-runtime-fixture.mts'
 import { plainReply, type JsonRecord } from './qa-ic-ai-runtime-types.mts'
@@ -10,7 +17,34 @@ type IntentPrompt = {
   readonly check: (prompt: string) => void
 }
 
+function route(key: string, content: string, ...sections: string[]): IntentPrompt {
+  return {
+    key,
+    content,
+    check(prompt) {
+      const headers = prompt.matchAll(
+        /^【(剧情与剧本 Skill|图片创作|角色设定|分镜画面|视频创作|单镜头|多镜头|视频续写|视频编辑|声音创作|画布整理)[】｜]/gmu,
+      )
+      assert.deepEqual(
+        Array.from(headers, (match) => match[1]),
+        sections,
+        content,
+      )
+    },
+  }
+}
+
 const PROMPTS: IntentPrompt[] = [
+  route('character-reference', '生成一张角色参考图', '图片创作', '角色设定'),
+  route('scene-reference', '场景参考', '剧情与剧本 Skill'),
+  route('scene-image', '场景图', '剧情与剧本 Skill', '图片创作'),
+  route('audio-only', '生成音频'),
+  route('motion-subject', '让路人避让动起来', '剧情与剧本 Skill', '视频创作', '单镜头'),
+  route('motion-break', '让画面\r动起来', '剧情与剧本 Skill'),
+  route('audio-narration', '生成旁白', '剧情与剧本 Skill', '声音创作'),
+  route('upper-board', '生成视频 STORYBOARD', '视频创作', '单镜头'),
+  route('lower-board', '生成视频 storyboard', '分镜画面', '视频创作', '多镜头'),
+  route('video-order', '生成视频，续写，调色，镜头序列', '视频创作', '视频续写', '视频编辑', '多镜头'),
   {
     key: 'neutral',
     content: '  你好\n',
@@ -120,6 +154,49 @@ function assertPromptDifferences(observed: Map<string, string>): void {
   assert.notEqual(observed.get('video'), observed.get('board'))
 }
 
+async function verifySelection(runtime: QaAiRuntime) {
+  const document = canvasDoc()
+  document.nodes[0]!.title = 'STORYBOARD 甲'
+  document.nodes[0]!.metadata.content = '动起来'
+  document.nodes[1]!.title = '未授权的朗读指令'
+  const created = await runtime.client.request(canvasBase(runtime.group), {
+    method: 'POST',
+    cookie: runtime.group.account.cookie,
+    body: { name: '合成选区意图', document },
+  })
+  assert.equal(created.status, 201, created.text)
+  const { canvas } = created.body as { canvas: { id: string } }
+  const grantId = await createIcGrant(runtime.ctx, runtime.group, canvas.id)
+  const before = await runtime.summary()
+  const cases = [
+    { ids: ['text-1'], entry: route('selected-title', '生成视频', '视频创作', '多镜头') },
+    { ids: [], entry: route('unselected-title', '生成视频', '视频创作', '单镜头') },
+    { ids: ['text-1'], entry: route('joined-context', '让', '剧情与剧本 Skill', '视频创作', '多镜头') },
+  ]
+  for (const { ids, entry } of cases) {
+    const start = runtime.vendor.calls.length
+    runtime.vendor.script(plainReply('合成回复'))
+    const response = await runtime.runAssistant(canvas.id, {
+      ...runBody(runtime.profileKey, entry.content),
+      grantId,
+      selectedNodeIds: ids,
+      idempotencyKey: 'qa-ic-ai-intent-' + entry.key,
+    })
+    assert.equal(response.status, 200, response.text)
+    assertRedacted(runtime, [response], entry.key)
+    assert.equal(runtime.vendor.calls.length - start, 1)
+    const call = runtime.vendor.calls[start]
+    expectVendorCall(runtime, call, entry.key)
+    assert.deepEqual(call!.body!.tools, [{ type: 'function', function: GET_NODE_TOOL }])
+    const messages = call!.body!.messages as { role: string; content: string }[]
+    assert.equal(messages[0]?.role, 'system')
+    assert.doesNotMatch(JSON.stringify(messages), /未授权的朗读指令/u)
+    entry.check(messages[0]!.content)
+  }
+  await assertMetering(runtime, before, await runtime.summary(), cases.length)
+  return cases.map(({ entry }) => entry.key)
+}
+
 export async function runIntentScenario(
   runtime: QaAiRuntime,
   diagnostic: (line: string) => void,
@@ -147,4 +224,5 @@ export async function runIntentScenario(
       totalMeasuredTokens: added.length * 6,
     }),
   )
+  diagnostic(JSON.stringify({ selection: await verifySelection(runtime) }))
 }
