@@ -35,7 +35,8 @@ function validConfidence(value: unknown): boolean {
 
 function validateResponseFormat(value: unknown): void {
   if (!isRecord(value)) invalidRequest()
-  if (value.type !== 'json_object' && value.type !== 'json_schema') invalidRequest()
+  if (value.type !== 'prompt_json' && value.type !== 'json_object' && value.type !== 'json_schema')
+    invalidRequest()
   if (value.type === 'json_schema' && !isRecord(value.schema)) invalidRequest()
 }
 
@@ -150,7 +151,7 @@ function structuredText(
 
 function validStructured(parsed: unknown, format: Record<string, unknown>): boolean {
   if (parsed === undefined) return false
-  if (format.type === 'json_object') return isRecord(parsed)
+  if (format.type === 'prompt_json' || format.type === 'json_object') return isRecord(parsed)
   if (format.type !== 'json_schema') return false
   return matchesSchema(format.schema, parsed)
 }

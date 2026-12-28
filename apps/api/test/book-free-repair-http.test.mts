@@ -1,3 +1,4 @@
+import { seedLProfile } from './support/mp-005-l-fixtures.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import { assertEqualSpeech, withEqualSpeech } from './support/qa-booktext-equal-speech.mts'
 import assert from 'node:assert/strict'
@@ -78,10 +79,29 @@ async function budget(group: Group, limit: number) {
 }
 
 let nextGroup = 0
-async function setup(limit: number) {
+async function setup(limit: number, strict = false) {
   const { ctx } = harness
   const group = await createSyntheticGroup(ctx, 'freerepair' + ++nextGroup, 'cy')
   seedFreeProfiles(harness, group.namespace)
+  if (strict) {
+    seedLProfile(harness.simulator, group.namespace, {
+      profileKey: 'free-default',
+      purpose: 'book.free',
+      provider: 'bailian',
+      modelId: model,
+      parameters: {},
+      capabilities: ['book.free', 'text.generate'],
+      chatModes: {
+        api: 'chat.completions',
+        nativeTools: true,
+        strictJsonSchema: true,
+        jsonSchema: true,
+        promptJson: true,
+        evidence: '本机模拟',
+        limitations: '仅合成',
+      },
+    })
+  }
   const ledger = await budget(group, limit)
   const book = await importStudioBook(ctx, group, studioPdf())
   const draft = await createDraftWithAudio(ctx, group, book.id)
@@ -196,4 +216,26 @@ test('CY-012 两次无效后结束，超时不修正', async () => {
   assertError(await timeout.confirm(), 502, 'BOOK_AI_FAILED')
   assert.equal(timeout.requests().length, 1)
   assert.equal((await timeout.read()).render?.stage, 'model')
+})
+
+test('SH-AI-MODE 图书自由创作保留完整分镜和动作表，首单严格且重放不增单', async () => {
+  const env = await setup(200, true)
+  const result = await withEqualSpeech(harness, env.confirm)
+  assert.equal(result.status, 200, result.text)
+  assert.equal((await env.confirm()).status, 200)
+  assert.equal(env.requests().length, 1)
+  const format = env.requests()[0]!.input.responseFormat
+  assert.partialDeepStrictEqual(format, {
+    type: 'json_schema',
+    name: 'book_free',
+    strict: true,
+    schema: {
+      required: ['name', 'concept', 'partner', 'heroBreak', 'shots', 'code', 'beats'],
+      additionalProperties: false,
+      properties: {
+        shots: { items: { required: ['scene', 'role', 'style', 'caption', 'at', 'hold'] } },
+        beats: { items: { required: ['scene', 'frame', 'sound', 'action'] } },
+      },
+    },
+  })
 })

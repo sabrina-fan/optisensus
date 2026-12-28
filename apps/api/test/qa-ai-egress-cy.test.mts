@@ -178,3 +178,34 @@ test('QA-AI CY 出口矩阵：推理档位、边界参数与脱敏回执', { tim
     assertSuiteReceiptsRedacted(suite),
   )
 })
+
+test('SH-AI-MODE 改片配方按完整 Schema 选择提示词 JSON，保留参数', async (t) => {
+  const suite = await startEgressSuite('SH-AI-MODE 改片')
+  t.after(() => suite.cleanup())
+  const cy = await prepareCySuite(suite)
+  suite.simulator.setCapabilityExtra({
+    capabilities: ['recipe.patch', 'text.generate'],
+    provider: 'bailian',
+    chatModes: {
+      api: 'chat.completions',
+      nativeTools: true,
+      strictJsonSchema: true,
+      jsonSchema: false,
+      promptJson: true,
+      evidence: '模拟',
+      limitations: '仅严格',
+    },
+  })
+  const start = suite.simulator.requests.length
+  const result = await cy.send('mode-prompt', { temperature: 0 }, '调整标题')
+  expectStatus(result, 201, '改片')
+  const request = oneRequest(suite.simulator, start, 'POST', '/v1/models/invocations', '改片')
+  const input = record(request.input, '改片请求')
+  assert.deepEqual(input.responseFormat, { type: 'prompt_json' })
+  assert.deepEqual(request.expectedModel, { modelId: cy.modelId, configVersion: 1 })
+  assert.deepEqual(request.parameters, { temperature: 0 })
+  assert.ok(JSON.stringify((input.messages as { content: string }[])[0]!.content).includes('replace_asset'))
+  assert.ok(
+    (input.messages as { content: string }[])[0]!.content.includes(JSON.stringify(RECIPE_PATCH_SCHEMA)),
+  )
+})

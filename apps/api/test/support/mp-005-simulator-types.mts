@@ -83,6 +83,7 @@ export type SimGenerationConfig = {
 }
 
 export type SimProfileConfig = {
+  chatModes?: Record<string, unknown>
   provider: string
   modelId: string
   credentialAlias: string
