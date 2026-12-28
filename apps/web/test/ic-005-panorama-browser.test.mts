@@ -154,6 +154,11 @@ async function checkFrameMask(page: Page) {
   assert.notEqual(await mask.evaluate((el) => getComputedStyle(el).boxShadow), 'none')
 }
 
+async function captureShot(page: Page, count: number) {
+  await page.getByTestId('director-capture').click()
+  await expect(page.getByTestId('graph-summary')).toHaveAttribute('data-shots', String(count))
+}
+
 test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构图和写回一致', { timeout: 90000 }, async (t) => {
   const { DirectorLabHarness } = await import('./support/ic-005-director-lab-harness.mts')
   const harness = await DirectorLabHarness.start()
@@ -171,8 +176,7 @@ test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构�
   const rotation = await by('camera-spec').textContent()
   const withGuides = await snapshot()
   await expect(by('director-stage-canvas')).toHaveAttribute('width', '960')
-  await by('director-capture').click()
-  await expect(by('graph-summary')).toHaveAttribute('data-shots', '1')
+  await captureShot(page, 1)
   await press('进入全屏')
   await expect(by('director-viewport')).toHaveAttribute('data-expanded', 'true')
   await checkFrameMask(page)
@@ -188,13 +192,13 @@ test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构�
   await press('退出全屏')
   await expect(by('director-viewport')).toHaveAttribute('data-expanded', 'false')
   assert.equal(await by('camera-spec').textContent(), rotation)
-  await by('director-capture').click()
-  await expect(by('graph-summary')).toHaveAttribute('data-shots', '2')
+  await captureShot(page, 2)
   const sha = await by('graph-node-director-shot-1').getAttribute('data-sha256')
   assert.match(sha ?? '', /^[0-9a-f]{64}$/u)
   assert.equal(await by('graph-node-director-shot-2').getAttribute('data-sha256'), sha)
   await by('camera-aspect').selectOption('9:16')
   await press('九宫格')
+  const portrait = await by('camera-spec').textContent()
   await press('进入全屏')
   await expect(by('director-viewport')).toHaveAttribute('data-expanded', 'true')
   await checkFrameMask(page)
@@ -202,6 +206,14 @@ test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构�
   assert.ok(rect && Math.abs(rect.width / rect.height - 9 / 16) < 0.005)
   await page.screenshot({ path: harness.screenshotPath('view-portrait.png') })
   await press('退出全屏')
+  assert.equal(await by('camera-spec').textContent(), portrait)
+  await captureShot(page, 3)
+  const portraitSha = await by('graph-node-director-shot-3').getAttribute('data-sha256')
+  assert.match(portraitSha ?? '', /^[0-9a-f]{64}$/u)
+  assert.notEqual(portraitSha, sha)
+  await press('九宫格')
+  await captureShot(page, 4)
+  assert.equal(await by('graph-node-director-shot-4').getAttribute('data-sha256'), portraitSha)
   assert.deepEqual(blocked, [])
 })
 
