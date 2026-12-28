@@ -230,8 +230,10 @@ test('IC-017 空分镜阻断视频，重开后重试仅发送成功分镜，重�
     200,
   )
   const done = await state.confirmVideo(pending, 4)
+  assert.equal(done.tasks.length, 2)
+  const tasks = [taskOf(done, 'storyboard', '01'), taskOf(done, 'video', '01')]
   assert.deepEqual(
-    done.tasks.map((task) => [task.status, task.attempt]),
+    tasks.map((task) => [task.status, task.attempt]),
     [
       ['succeeded', 3],
       ['succeeded', 2],
