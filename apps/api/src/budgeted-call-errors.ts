@@ -29,9 +29,13 @@ export function isDefiniteRejection(error: unknown): boolean {
   if (error.code.startsWith('PLATFORM_')) return false
   // Only pre-admission failures prove that no invocation or usage was created.
   if (error.status === 409)
-    return ['MODEL_CONFIG_CHANGED', 'PRICE_CHANGED', 'PRICE_NOT_FOUND', 'INSUFFICIENT_FUNDS'].includes(
-      error.code,
-    )
+    return [
+      'MODEL_CONFIG_CHANGED',
+      'PRICE_CHANGED',
+      'PRICE_NOT_FOUND',
+      'ACCOUNT_NOT_FOUND',
+      'INSUFFICIENT_FUNDS',
+    ].includes(error.code)
   return [400, 401, 403, 404, 422].includes(error.status)
 }
 

@@ -115,6 +115,14 @@ export function failModelUpstream(
   route?: GatewayRoute,
 ): never {
   const code = platformProblemCode(payload, route?.path)
+  if (
+    status === 409 &&
+    code === 'ACCOUNT_NOT_FOUND' &&
+    route?.method === 'POST' &&
+    (route.path === MP005_PATHS.costQuote || route.path === MP005_PATHS.invocations)
+  ) {
+    accessFail(code, '模型费用账户未配置', 409, 'account_not_found')
+  }
   if (policy === 'execution' && status === 400 && code === 'MODEL_CONFIG_INVALID') {
     if (isModelSubmission(route)) throw new ModelConfigRejected()
     accessFail('MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用', 503, 'model_config_unavailable')

@@ -1,3 +1,4 @@
+import { fullFormats } from 'ajv-formats/dist/formats.js'
 import SwaggerParser from '@apidevtools/swagger-parser'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { createHash } from 'node:crypto'
@@ -19,7 +20,7 @@ test('逐单实扣契约参与双仓版本与摘要核对', async () => {
 })
 
 function validator(name: string) {
-  const ajv = new Ajv2020({ strict: false })
+  const ajv = new Ajv2020({ formats: fullFormats, strict: false })
   ajv.addSchema({ $id: id, components: readContract(readFileSync(file, 'utf8')).doc.components })
   return ajv.compile({ $ref: id + '#/components/schemas/' + name })
 }
@@ -39,10 +40,21 @@ test('计算值不证明已扣款，待核和冲突账单不得返回实扣金�
     priceVersion: 'v1',
   }
   expect(valid(cost)).toBe(true)
+  expect(valid({ ...cost, estimatedCny: null })).toBe(true)
+  const refundedCny = amount('1.000000')
+  expect(valid({ ...cost, priceSource: 'unknown', estimatedCny: null, refundedCny })).toBe(true)
+  expect(valid({ ...cost, priceSource: 'unknown' })).toBe(false)
+  expect(valid({ ...cost, priceSource: 'other' })).toBe(false)
+  expect(valid({ ...cost, refundedCny: null })).toBe(false)
+  for (const priceSource of ['provider', 'admin']) {
+    expect(valid({ ...cost, priceSource, refundedCny })).toBe(true)
+    expect(valid({ ...cost, priceSource, estimatedCny: null })).toBe(false)
+  }
   expect(valid({ ...cost, chargedCny: amount('0.000000') })).toBe(true)
   expect(valid({ ...cost, chargedCny: null })).toBe(false)
   for (const state of ['pending', 'conflict']) {
     expect(valid({ ...cost, state })).toBe(false)
+    expect(valid({ ...cost, state, chargedCny: null, refundedCny })).toBe(false)
     expect(valid({ ...cost, state, chargedCny: null })).toBe(true)
   }
 })
@@ -56,6 +68,9 @@ test('供应商逐单实扣须有账户、账单行和供应商订单，不接�
     chargedCny: amount('3.10'),
   }
   expect(valid(bill)).toBe(true)
+  expect(valid({ ...bill, kind: 'charge' })).toBe(true)
+  expect(valid({ ...bill, kind: 'refund' })).toBe(true)
+  expect(valid({ ...bill, kind: 'other' })).toBe(false)
   for (const override of [
     { credentialAlias: '' },
     { billId: null },
@@ -91,4 +106,48 @@ test('账单响应区分未匹配、计算越界和已匹配差额', () => {
   expect(valid({ ...result, reconciliation: { ...reconciliation, direction: 'unknown' } })).toBe(false)
   expect(valid({ ...result, reconciliation: { ...reconciliation, differenceCny: null } })).toBe(false)
   expect(valid(result)).toBe(false)
+})
+
+test('核价仅未知来源允许空估价，所有来源都必须绑定版本', () => {
+  const validate = validator('QuoteResult')
+  const valid = (quote: unknown) => validate({ contractVersion: '0.8.0', traceId: 't', quote })
+  for (const source of [
+    {},
+    { priceSource: 'provider' },
+    { priceSource: 'admin' },
+    { priceSource: 'unknown' },
+  ]) {
+    const unknown = source.priceSource === 'unknown'
+    const estimatedCny = unknown ? null : amount('1.000000')
+    expect(valid({ ...source, estimatedCny, priceVersion: 'v1' })).toBe(true)
+    expect(valid({ ...source, estimatedCny })).toBe(false)
+    expect(valid({ ...source, estimatedCny: unknown ? amount('1.000000') : null, priceVersion: 'v1' })).toBe(
+      false,
+    )
+  }
+  expect(valid({ priceSource: 'other', estimatedCny: amount('1.000000'), priceVersion: 'v1' })).toBe(false)
+})
+
+test('价目来源与启用标记可省略，未知来源不能发布价目', () => {
+  const valid = validator('Price')
+  const price = {
+    profileKey: 'seed',
+    modelId: 'video',
+    priceVersion: 'v1',
+    resolution: '720p',
+    inputType: 'text',
+    unit: 'request',
+    unitPriceCny: amount('1.00'),
+    perUnits: 1,
+    minimumUnits: 0,
+    estimateBasis: 'request',
+    estimateUnits: 1,
+    limitCny: amount('2.00'),
+    effectiveAt: '2026-12-01T00:00:00.000Z',
+  }
+  expect(valid(price)).toBe(true)
+  expect(valid({ ...price, priceSource: 'admin', enabled: false })).toBe(true)
+  expect(valid({ ...price, priceSource: 'provider', enabled: true })).toBe(true)
+  expect(valid({ ...price, priceSource: 'unknown' })).toBe(false)
+  expect(valid({ ...price, enabled: 0 })).toBe(false)
 })
