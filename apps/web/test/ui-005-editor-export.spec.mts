@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { readFile, writeFile } from 'node:fs/promises'
+import { downloadExportItem } from './support/editor-delivery-web-verify.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startEditorWebServices, type EditorWebServices } from './support/editor-web-services.mts'
@@ -107,6 +109,51 @@ test('UI-005 390 像素历史标题完整分行，返回当前项目继续编辑
     await history.getByRole('link', { name: '继续编辑本项目' }).click()
     await expect(page).toHaveURL(editor)
     await expect(page.getByTestId('editor-current-revision')).toHaveAttribute('data-revision', '0')
+    expect(blocked).toEqual([])
+  } finally {
+    await services.close()
+  }
+})
+
+test('UI-005 选择成片规格，下载真实 MP4 与 SRT 并回访导出历史', async ({ page }) => {
+  const services = await startEditorWebServices()
+  try {
+    const blocked = await startProject(page, services)
+    const panel = page.getByTestId('editor-export-panel')
+    const choice = panel.getByRole('combobox', { name: '成片规格' })
+    await expect(choice).toHaveValue('source')
+    for (const [resolution, width, height] of [
+      ['720p', 720, 1280],
+      ['1080p', 1080, 1920],
+    ] as const) {
+      await choice.selectOption(resolution)
+      await panel.getByTestId('editor-export-create').click()
+      const record = panel.getByTestId('editor-export-record').filter({ hasText: resolution })
+      await expect(record).toContainText(width + ' × ' + height, { timeout: 45000 })
+      const video = await downloadExportItem(page, record, 'video')
+      expect(video.fileName).toContain(resolution + '.mp4')
+      const file = '../../.cache/cy-' + resolution + '.mp4'
+      await writeFile(file, video.bytes)
+      const probe = execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', file], {
+        timeout: 15000,
+        encoding: 'utf8',
+      })
+      expect(JSON.parse(probe)).toMatchObject({
+        streams: [
+          { codec_name: 'h264', width, height, nb_frames: '60', avg_frame_rate: '30/1', pix_fmt: 'yuv420p' },
+          { codec_name: 'aac', sample_rate: '48000', channels: 2 },
+        ],
+      })
+      const srt = await downloadExportItem(page, record, 'subtitle')
+      expect(srt.bytes.toString()).toBe('1\n00:00:00,000 --> 00:00:01,000\n初版字幕：保留原音轨\n')
+    }
+    await page.reload()
+    await expect(panel.getByTestId('editor-export-record')).toHaveCount(2)
+    await expect(panel.getByTestId('editor-export-history')).toContainText('720 × 1280')
+    await expect(panel.getByTestId('editor-export-history')).toContainText('1080 × 1920')
+    await choice.selectOption('1080p')
+    await page.setViewportSize({ width: 1180, height: 1600 })
+    await panel.screenshot({ path: '../../.cache/export-spec.png' })
     expect(blocked).toEqual([])
   } finally {
     await services.close()

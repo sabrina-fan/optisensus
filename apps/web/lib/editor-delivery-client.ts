@@ -9,6 +9,7 @@ import {
 } from './editor-delivery-model.ts'
 import type {
   DeliveryExport,
+  ExportResolution,
   DeliveryExportItem,
   HandoffPayload,
   HandoffResult,
@@ -53,10 +54,18 @@ export async function fetchEditorHandoffs(base: string): Promise<HandoffView[]> 
   return parseHandoffList(body).handoffs
 }
 
-export async function createEditorExport(base: string, revision?: number): Promise<DeliveryExport> {
-  const requestBody = revision === undefined ? {} : { revision }
+export async function createEditorExport(
+  base: string,
+  revision?: number,
+  resolution?: ExportResolution,
+  requestId?: string,
+): Promise<DeliveryExport> {
+  const requestBody = { revision, resolution, requestId }
   const body = await requestObject(`${base}/exports`, postJson(requestBody), '成片与工程包导出失败')
-  return parseExport(body)
+  const result = parseExport(body)
+  if (result.output?.resolution !== resolution || (revision !== undefined && result.revision !== revision))
+    throw new EditorApiError('EDITOR_DELIVERY_RESPONSE_INVALID', '返回的成片规格或修订与请求不符', 502)
+  return result
 }
 
 export async function fetchEditorExports(base: string): Promise<DeliveryExport[]> {

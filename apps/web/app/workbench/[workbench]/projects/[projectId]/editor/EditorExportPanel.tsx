@@ -1,13 +1,19 @@
 'use client'
 
+import { useState } from 'react'
 import { triggerDeliveryDownload } from '../../../../../../lib/editor-delivery-client.ts'
 import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts'
 import {
+  deliverySize,
   deliveryExportKindLabel,
   deliveryExportStatusLabel,
   formatByteSize,
 } from '../../../../../../lib/editor-delivery-model.ts'
-import type { DeliveryExport, DeliveryExportItem } from '../../../../../../lib/editor-delivery-types.ts'
+import type {
+  DeliveryExport,
+  DeliveryExportItem,
+  ExportResolution,
+} from '../../../../../../lib/editor-delivery-types.ts'
 import type { EditorDeliveryState } from './use-editor-delivery.ts'
 import styles from './editor.module.css'
 
@@ -115,6 +121,7 @@ function ExportRecordCard({
   state: EditorDeliveryState
   canWrite: boolean
 }) {
+  const size = exported.output ?? exported.snapshot.source
   return (
     <li
       className={styles.historyItem}
@@ -128,6 +135,7 @@ function ExportRecordCard({
           <span className={styles.historyTime}>{compactTime(exported.createdAt)}</span>
         </div>
         <p className={styles.historyMeta}>
+          {exported.output?.resolution ?? '源规格'} · {size.width} × {size.height} ·{' '}
           {exported.summary.description} · {exported.summary.subtitleCount} 条字幕 ·{' '}
           {exported.summary.replacementCount} 处替换
         </p>
@@ -206,7 +214,8 @@ function ExportHeader() {
         <p className={styles.eyebrow}>成片交付</p>
         <h2>MP4、SRT 下载与可编辑工程 ZIP 打包</h2>
         <p className={styles.note}>
-          服务端按当前修订生成 MP4、SRT 和含素材的工程 ZIP，保留每次导出记录。单独下载 JSON 不发起渲染。
+          规格仅影响 MP4。高清成片按横版 16∶9、竖版 9∶16 或方形等比留边，字幕单独下载为 SRT。工程 ZIP
+          保留原素材。
         </p>
       </div>
       <span className={styles.badge}>服务端生成 ZIP</span>
@@ -228,6 +237,43 @@ function downloadProject({ revision, snapshot }: EditorRevisionDetail) {
   triggerDeliveryDownload(new Blob([json], { type: 'application/json' }), `project-r${revision}.json`)
 }
 
+function ResolutionSelect({
+  viewed,
+  value,
+  onChange,
+  disabled,
+}: {
+  viewed: EditorRevisionDetail | null
+  value: ExportResolution | undefined
+  onChange: (value: ExportResolution | undefined) => void
+  disabled: boolean
+}) {
+  return (
+    <label className={styles.compactField}>
+      成片规格
+      <select
+        disabled={disabled}
+        value={value ?? 'source'}
+        onChange={(event) => {
+          const next = event.target.value
+          onChange(next === '720p' || next === '1080p' ? next : undefined)
+        }}
+      >
+        <option value="source">源规格</option>
+        {(['1080p', '720p'] as const).map((resolution) => {
+          const size = viewed && deliverySize(viewed.snapshot.source, resolution)
+          return (
+            <option key={resolution} value={resolution}>
+              {resolution}
+              {size ? ` · ${size.width} × ${size.height}` : ''}
+            </option>
+          )
+        })}
+      </select>
+    </label>
+  )
+}
+
 export function EditorExportPanel({
   state,
   canWrite,
@@ -239,6 +285,7 @@ export function EditorExportPanel({
   viewed: EditorRevisionDetail | null
   editorBusy: boolean
 }) {
+  const [resolution, setResolution] = useState<ExportResolution>()
   const actions = state.exportsState
   const targetRevision = viewed?.revision ?? null
   const disabled = !canWrite || editorBusy || actions.busy || targetRevision === null
@@ -247,12 +294,13 @@ export function EditorExportPanel({
       <ExportHeader />
       {canWrite ? (
         <div className={styles.actions}>
+          <ResolutionSelect viewed={viewed} value={resolution} onChange={setResolution} disabled={disabled} />
           <button
             type="button"
             className="os-button os-button--primary"
             disabled={disabled}
             data-testid="editor-export-create"
-            onClick={() => void actions.create(targetRevision ?? undefined)}
+            onClick={() => void actions.create(targetRevision ?? undefined, resolution)}
           >
             {actions.busy ? '正在渲染与打包…' : '生成 MP4、SRT 与工程 ZIP'}
           </button>
