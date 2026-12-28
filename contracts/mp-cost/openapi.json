@@ -118,7 +118,7 @@
     "/v1/models/cost/bills": {
       "post": {
         "operationId": "modelCostBills",
-        "summary": "平台管理员导入已核实的逐单供应商实扣",
+        "summary": "平台管理员导入已核实的逐单供应商实扣或退款",
         "requestBody": {
           "required": true,
           "content": {
@@ -315,6 +315,17 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"
+          },
+          "priceSource": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "admin"
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "省略时沿用原价目生效规则。"
           }
         }
       },
@@ -354,6 +365,14 @@
             "minLength": 1,
             "maxLength": 128,
             "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "charge",
+              "refund"
+            ],
+            "default": "charge"
           }
         }
       },
@@ -487,13 +506,52 @@
             ],
             "properties": {
               "estimatedCny": {
-                "$ref": "#/components/schemas/Cny"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Cny"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "priceVersion": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 128,
                 "pattern": "^\\S(?:.*\\S)?$"
+              },
+              "priceSource": {
+                "type": "string",
+                "enum": [
+                  "provider",
+                  "admin",
+                  "unknown"
+                ]
+              }
+            },
+            "if": {
+              "required": [
+                "priceSource"
+              ],
+              "properties": {
+                "priceSource": {
+                  "const": "unknown"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "estimatedCny": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "estimatedCny": {
+                  "$ref": "#/components/schemas/Cny"
+                }
               }
             }
           }
@@ -756,7 +814,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "confirmed 时为退款前的毛实扣金额。"
           },
           "priceVersion": {
             "anyOf": [
@@ -770,6 +829,18 @@
                 "type": "null"
               }
             ]
+          },
+          "priceSource": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "admin",
+              "unknown"
+            ]
+          },
+          "refundedCny": {
+            "$ref": "#/components/schemas/Cny",
+            "description": "累计已退金额，仅已确认实扣时可提供。"
           }
         },
         "if": {
@@ -790,6 +861,41 @@
           "properties": {
             "chargedCny": {
               "type": "null"
+            }
+          }
+        },
+        "dependentSchemas": {
+          "priceSource": {
+            "if": {
+              "required": [
+                "priceSource"
+              ],
+              "properties": {
+                "priceSource": {
+                  "const": "unknown"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "estimatedCny": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "estimatedCny": {
+                  "$ref": "#/components/schemas/Cny"
+                }
+              }
+            }
+          },
+          "refundedCny": {
+            "properties": {
+              "state": {
+                "const": "confirmed"
+              }
             }
           }
         }
