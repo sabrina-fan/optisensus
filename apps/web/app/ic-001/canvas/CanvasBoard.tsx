@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useEffect, useRef, useState } from 'react'
+import { useBoardClipboard } from './board-clipboard.ts'
 import { ConnectionMenu } from './ConnectionMenu.tsx'
 import { BoardIcon } from './BoardIcon.tsx'
 import { BoardAssistant } from './BoardAssistant.tsx'
@@ -54,17 +55,20 @@ function GraphLayer({ b, g, edit }: { b: Board; g: Gestures; edit: (id: string) 
   const nodes = g.preview?.nodes ?? b.current.nodes
   const { x, y, k } = b.view
   const { vertical, horizontal } = g.preview?.guides ?? {}
+  const guideY = useMemo(() => ({ top: y + (horizontal ?? 0) * k }), [y, horizontal, k])
+  const guideX = useMemo(() => ({ left: x + (vertical ?? 0) * k }), [x, vertical, k])
+  const world = useMemo(
+    () => ({ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')' }),
+    [x, y, k],
+  )
   return (
     <>
-      <div
-        className={styles.world}
-        style={{ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')' }}
-      >
+      <div className={styles.world} style={world}>
         <Edges b={b} nodes={nodes} />
         <Nodes b={b} nodes={nodes} edit={edit} />
       </div>
-      {vertical !== undefined && <i className={styles.guideX} style={{ left: x + vertical * k }} />}
-      {horizontal !== undefined && <i className={styles.guideY} style={{ top: y + horizontal * k }} />}
+      {vertical !== undefined && <i className={styles.guideX} style={guideX} />}
+      {horizontal !== undefined && <i className={styles.guideY} style={guideY} />}
       {g.box && <div className={styles.box} style={g.box} />}
     </>
   )
@@ -73,11 +77,24 @@ function point(e: { currentTarget: HTMLElement; clientX: number; clientY: number
   const r = e.currentTarget.getBoundingClientRect()
   return { x: e.clientX - r.left, y: e.clientY - r.top }
 }
-function Surface({ b, edit }: { b: Board; edit: (id: string) => void }) {
-  const g = useGestures(b)
-  const fit = useFit(b)
+function useSurfaceStyle(b: Board) {
   const { x, y, k } = b.view
   const spacing = Math.max(14, 24 * k) + 'px'
+  return useMemo(
+    () => ({ backgroundPosition: x + 'px ' + y + 'px', backgroundSize: spacing + ' ' + spacing }),
+    [x, y, spacing],
+  )
+}
+type SurfaceProps = {
+  workspace: CanvasWorkspaceController['activeWorkspace']
+  b: Board
+  edit: (id: string) => void
+}
+function Surface({ b, edit, workspace }: SurfaceProps) {
+  const clipboard = useBoardClipboard(b, workspace?.id ?? '')
+  const g = useGestures(b)
+  const fit = useFit(b)
+  const surfaceStyle = useSurfaceStyle(b)
   return (
     <div
       className={styles.surface}
@@ -89,7 +106,7 @@ function Surface({ b, edit }: { b: Board; edit: (id: string) => void }) {
       tabIndex={0}
       aria-label="无限画布编辑区"
       ref={b.surface}
-      style={{ backgroundPosition: x + 'px ' + y + 'px', backgroundSize: spacing + ' ' + spacing }}
+      style={surfaceStyle}
       onPointerDown={g.down}
       onPointerMove={g.move}
       onPointerUp={g.up}
@@ -103,8 +120,9 @@ function Surface({ b, edit }: { b: Board; edit: (id: string) => void }) {
         e.preventDefault()
         attach(b, e.dataTransfer.files[0], screenToWorld(b.view, point(e)))
       }}
+      onCopy={clipboard.copy}
       onPaste={(e) => {
-        if (b.locked) return
+        if (clipboard.paste(e)) return
         const text = e.clipboardData.getData('text/plain')
         if (text) b.add('text', undefined, { content: text })
         else attach(b, e.clipboardData.files[0])
@@ -208,7 +226,7 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
   return (
     <section ref={board} className={styles.board} onKeyDown={shortcut}>
       <Bar b={b} state={state} canvas={canvas} />
-      <Surface b={b} edit={edit} />
+      <Surface b={b} edit={edit} workspace={state.activeWorkspace} />
       {b.pending && !b.locked && <ConnectionMenu b={b} anchor={b.pending.anchor} />}
       <footer role="status" data-testid="board-status">
         {state.canWrite ? (dirty ? '有未保存的修改' : '已保存') : '只读'} · v{canvas.version}　

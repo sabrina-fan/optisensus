@@ -1,3 +1,4 @@
+import './support/ic-clipboard.mts'
 import { mediaScene, destinations } from './support/ui-004-media.mts'
 import { assistant, connections, portClearance } from './support/ui-004-connections.mts'
 import { lens, restoredLens } from './support/ui-004-optics.mts'
