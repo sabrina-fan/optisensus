@@ -366,4 +366,4 @@ test('BASE-007 非管理成员只能汇总本人用量，保留同工作台按�
   assert.deepEqual(snapshot(await u.summary(sc, '?userId=' + sc.group.account.userId)), before)
 })
 
-test('QA-SHARED 四角色开户及调额只允许本次开通的可写成员，撤权保留旧账', () => budgetTargetAccess(h))
+test('QA-SHARED 四角色预算目标资格与重开开通绑定', () => budgetTargetAccess(h))
