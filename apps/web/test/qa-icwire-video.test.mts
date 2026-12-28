@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { resolve } from 'node:path'
-import { chromium, expect, type Page } from '@playwright/test'
+import { chromium, expect, type Page, type Request } from '@playwright/test'
 import { root } from './support/identity-fixtures.mts'
 import { interceptLostReceipt } from './support/ic-008-video-recovery-flow.mts'
 import { IC008_ASSETS, setupVideoRuntime, type VideoRuntime } from './support/ic-008-video-runtime.mts'
@@ -137,18 +137,44 @@ async function assertFinalInvocation({ services }: VideoRuntime, expected: strin
 
 async function lostReceipt(page: Page, { services }: VideoRuntime, change: (value: string) => Promise<void>) {
   const traffic = recordGenerateRequests(page)
-  await interceptLostReceipt(page, [])
+  const committed: Record<string, unknown>[] = []
+  const recoveries: Request[] = []
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname.endsWith('/models/generate/video/recover')
+    )
+      recoveries.push(request)
+  })
+  await interceptLostReceipt(page, committed)
   await fillFullReferenceForm(page, '流云')
   await page.getByTestId('video-submit').click()
   await page.getByRole('button', { name: '确认生成', exact: true }).click()
   const task = page.getByTestId('video-task-item').first()
   await expect(task).toHaveAttribute('data-status', 'recovering')
+  assert.equal(committed.length, 1)
+  const original = committed[0]!
+  assert.equal(original.replayed, false)
+  const { invocationId } = original.invocation as { invocationId: string }
+  assert.ok(invocationId)
+  const { purpose, idempotencyKey } = traffic.submitBodies[0] as { purpose: string; idempotencyKey: string }
+  await expect(task).toHaveAttribute('data-idempotency-key', idempotencyKey)
+  const submissions = () => services.modelSimulator.operations.filter((o) => o.kind === 'submit').length
+  assert.equal(submissions(), 2)
   await change('另一设置')
   await page.reload()
   await task.getByTestId('video-task-recover').click()
   await expect(task).toHaveAttribute('data-status', 'succeeded')
   await expect(task).toContainText('后续\n\n流云')
-  assert.equal(traffic.submitBodies.length, 2)
-  assert.deepEqual(traffic.submitBodies[0], traffic.submitBodies[1])
-  assert.equal(services.modelSimulator.operations.filter((o) => o.kind === 'submit').length, 2)
+  assert.equal(traffic.submitBodies.length, 1)
+  assert.equal(recoveries.length, 1)
+  const recovery = recoveries[0]!
+  assert.deepEqual(recovery.postDataJSON(), { operation: purpose, idempotencyKey })
+  const response = await recovery.response()
+  assert.ok(response)
+  assert.equal(response.status(), 200)
+  assert.partialDeepStrictEqual(await response.json(), { replayed: true, invocation: { invocationId } })
+  await expect(task).toHaveAttribute('data-idempotency-key', idempotencyKey)
+  await expect(task).toHaveAttribute('data-invocation-id', invocationId)
+  assert.equal(submissions(), 2)
 }
