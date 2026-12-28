@@ -23,7 +23,8 @@ export function BoardAssistant({
   const [grants, set] = useState<AssistantGrant[]>([])
   const [refreshKey, refresh] = useState(0)
   const workspaceId = state.collection.workspaceId
-  const canWrite = state.canWrite && !dirty && state.busy === null
+  const canRevoke = state.canWrite && state.busy === null
+  const canWrite = canRevoke && !dirty
   const common = { workspaceId, canvas, canWrite, refreshKey, onMutated: () => refresh((n) => n + 1) }
   return (
     <aside className={styles.assistant}>
@@ -31,7 +32,7 @@ export function BoardAssistant({
         <button onClick={close}>关闭助手</button>
         {dirty && <p role="status">请先保存画布，再使用助手修改节点。</p>}
         <RunPanel {...common} grants={grants} refresh={() => void state.reloadCanvas()} />
-        <GrantPanel {...common} onGrantsChange={set} />
+        <GrantPanel {...common} canRevoke={canRevoke} onGrantsChange={set} />
         <ChangePanel
           {...common}
           canvasId={canvas.id}

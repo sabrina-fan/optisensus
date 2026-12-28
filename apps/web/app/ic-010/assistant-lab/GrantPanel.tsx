@@ -10,6 +10,7 @@ type Props = {
   workspaceId: string
   canvas: CanvasProject | null
   canWrite: boolean
+  canRevoke?: boolean
   refreshKey: number
   onGrantsChange: (grants: AssistantGrant[]) => void
   onMutated: () => void
@@ -182,6 +183,10 @@ function GrantRecords(props: {
 }
 
 export function GrantPanel(props: Props) {
+  return <CanvasGrants key={props.canvas?.id} {...props} />
+}
+
+function CanvasGrants(props: Props) {
   const { workspaceId, canvas, canWrite, refreshKey, onGrantsChange, onMutated } = props
   const canvasId = canvas?.id ?? ''
   const nodeIds = canvas?.document.nodes.map((node) => node.id) ?? []
@@ -222,7 +227,12 @@ export function GrantPanel(props: Props) {
           {state.form.notice.message}
         </p>
       ) : null}
-      <GrantRecords grants={state.grants} busy={state.busy} canWrite={canWrite} onRevoke={state.onRevoke} />
+      <GrantRecords
+        grants={state.grants}
+        busy={state.busy}
+        canWrite={props.canRevoke ?? canWrite}
+        onRevoke={state.onRevoke}
+      />
     </section>
   )
 }
