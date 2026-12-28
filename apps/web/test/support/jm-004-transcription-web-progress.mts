@@ -33,12 +33,14 @@ export async function assertHotwordBoundaries(page: Page, traffic: ModelTraffic)
 export async function assertProgressStage(page: Page, expected: StageExpectation): Promise<void> {
   const box = progressBox(page, expected.status)
   await expect(box).toBeVisible()
+  await expect(box).toHaveAttribute('aria-live', 'polite')
   await expect(page.getByTestId('transcription-status')).toHaveText(expected.label)
   await expect(page.getByTestId('transcription-progress-message')).toHaveText(expected.message)
   await expect(page.getByTestId('transcription-progress-percent')).toHaveText('处理中')
   const bar = page.getByTestId('transcription-progressbar')
   await expect(bar).toHaveAttribute('data-indeterminate', 'true')
   expect(await bar.getAttribute('aria-valuenow')).toBeNull()
+  await expect(bar).toHaveAttribute('aria-valuetext', '处理中')
   await expect(page.getByTestId('transcription-progress-time')).toHaveText('已识别音频 0:00 / 0:10')
   await expect(page.getByTestId(`transcription-step-${expected.activeStep}`)).toHaveAttribute(
     'data-step-status',
@@ -53,6 +55,7 @@ export async function waitTranscriptionComplete(page: Page): Promise<void> {
   const bar = page.getByTestId('transcription-progressbar')
   await expect(bar).toHaveAttribute('data-indeterminate', 'false')
   await expect(bar).toHaveAttribute('aria-valuenow', '100')
+  await expect(bar).toHaveAttribute('aria-valuetext', '100%')
   await expect(page.getByTestId('transcription-progress-time')).toHaveText('已识别音频 0:10 / 0:10')
   for (let index = 0; index < 4; index += 1) {
     await expect(page.getByTestId(`transcription-step-${index}`)).toHaveAttribute('data-step-status', 'done')

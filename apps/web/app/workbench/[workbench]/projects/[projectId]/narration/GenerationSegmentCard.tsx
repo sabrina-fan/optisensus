@@ -131,6 +131,8 @@ function SegmentHead({
       </span>
       <span
         className={attemptBadgeClass(latest)}
+        role="status"
+        aria-label={`第${segmentIndex}段生成状态`}
         data-testid={`narration-generation-state-${segmentIndex}`}
         data-status={latest?.status ?? 'none'}
       >

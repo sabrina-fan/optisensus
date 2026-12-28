@@ -65,6 +65,7 @@ function ProgressBar({ percent, active }: { percent: number | null; active: bool
         role="progressbar"
         aria-label="转写进度"
         data-testid="transcription-progressbar"
+        aria-valuetext="处理中"
         data-indeterminate="true"
       >
         <span className={styles.progressFillIndeterminate} />
@@ -79,6 +80,7 @@ function ProgressBar({ percent, active }: { percent: number | null; active: bool
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
+      aria-valuetext={`${percent}%`}
       data-testid="transcription-progressbar"
       data-indeterminate="false"
     >
@@ -117,6 +119,7 @@ export function TranscriptionProgress({ transcription }: { transcription: JmTran
   return (
     <div
       className={styles.progress}
+      aria-live="polite"
       data-testid="transcription-progress"
       data-status={transcription.status}
       data-progress-stage={transcription.progress?.stage ?? ''}

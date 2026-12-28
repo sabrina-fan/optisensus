@@ -107,6 +107,9 @@ test('异步供应商任务：提交后保留任务号与待查单，原授权�
   await openNarrationPage(page, services, true)
   await openGenerationTask(page, services, taskId)
   const pending = await submitAsyncFirstNarrationSegment(page, services, taskId)
+  await expect(page.getByTestId('narration-generation-status')).toHaveRole('status')
+  await expect(page.getByTestId('narration-generation-notice')).toHaveRole('status')
+  await expect(page.getByTestId('narration-generation-state-1')).toHaveRole('status')
   const segment = page.getByTestId('narration-generation-segment-1')
   await expect(
     page.getByTestId('narration-generation-segment-2').getByRole('note', { name: '时长来源' }),

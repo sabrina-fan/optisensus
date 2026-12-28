@@ -95,6 +95,7 @@ function PanelStatus({
         <h3>生成状态</h3>
         <span
           className={statusBadgeClass(stopped, active)}
+          role="status"
           data-testid="narration-generation-status"
           data-stopped={stopped ? 'true' : 'false'}
           data-active-attempt-id={active ?? ''}
