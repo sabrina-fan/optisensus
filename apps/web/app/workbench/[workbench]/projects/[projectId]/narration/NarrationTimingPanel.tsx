@@ -137,7 +137,7 @@ function TimingControls({
           disabled={disabled}
           onChange={(event) => onFieldChange('durationSource', event.target.value)}
         >
-          <option value="auto">自动估算（按文案与语速）</option>
+          <option value="auto">自动估算（优先对标视频）</option>
           <option value="text">按目标总时长</option>
           <option value="benchmark">按对标视频基准</option>
         </select>
@@ -150,7 +150,7 @@ function TimingControls({
           type="number"
           step="0.1"
           min="0"
-          placeholder="留空按语速估算"
+          placeholder="留空按所选来源估算"
           value={form.expectedSeconds}
           disabled={disabled}
           onChange={(event) => onFieldChange('expectedSeconds', event.target.value)}

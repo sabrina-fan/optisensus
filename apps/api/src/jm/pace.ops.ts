@@ -1,3 +1,4 @@
+import { forPlanning, type PlanningTask } from './benchmark-duration.js'
 import { randomUUID } from 'node:crypto'
 import { AccessError } from '../access-policy.ts'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
@@ -209,7 +210,7 @@ async function measureReferencePace(
 }
 
 function plannedFieldsOf(
-  task: JmTaskRecord,
+  task: PlanningTask,
   profile: JmPaceProfile,
 ): { segments?: JmSegment[]; timing?: JmTiming } {
   if (task.script.trim().length === 0) return {}
@@ -218,6 +219,7 @@ function plannedFieldsOf(
     speed: profile.speed,
     durationSource: task.durationSource,
     expectedSeconds: task.expectedSeconds,
+    benchmarkSeconds: task.benchmarkSeconds,
     previous: task.segments,
   })
   const carried = carryPromptOverrides(task.segments, planned.segments)
@@ -289,11 +291,12 @@ export async function calibrateTaskPace(
   const media = await deps.store.taskMediaFor(task.id, context.scope)
   const voice = media.find((entry) => entry.role === 'voice')
   if (!voice) throw new JmError('JM_VOICE_REQUIRED', '请先上传音色参考音频')
+  const planningTask = mode === 'apply' ? await forPlanning(deps, context, task) : task
   const measured = await measureReferencePace(deps, context, task, voice)
   let stored: { task: JmTaskRecord; measurement: JmPaceMeasurementRecord }
   try {
     stored = await deps.store.applyPaceCalibration(
-      calibrationStoreInput(context, task, measured, mode, deps.now()),
+      calibrationStoreInput(context, planningTask, measured, mode, deps.now()),
     )
   } catch (error) {
     throw asJmError(error)

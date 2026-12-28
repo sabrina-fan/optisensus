@@ -14,6 +14,7 @@ export type PlannedTaskOutput = {
 }
 
 export type PlanTaskInput = {
+  benchmarkSeconds?: number | undefined
   script: string
   speed: number
   durationSource: JmDurationSource
@@ -33,6 +34,7 @@ export function planTaskSegments(input: PlanTaskInput): PlannedTaskOutput {
     )
   }
   const base = planScript({
+    benchmarkSeconds: input.benchmarkSeconds,
     script: input.script,
     speed: input.speed,
     durationSource: input.durationSource,
@@ -67,6 +69,7 @@ export type ExtendedUpdateOutput = {
 }
 
 type TaskTimingState = {
+  benchmarkSeconds?: number | undefined
   script: string
   speed: number
   durationSource: JmDurationSource
@@ -141,6 +144,7 @@ function replannedUpdate(
     speed: input.speed,
     durationSource,
     expectedSeconds,
+    benchmarkSeconds: task.benchmarkSeconds,
     previous: task.segments,
   })
   return {
@@ -200,6 +204,7 @@ export function replanStoredTask(task: TaskTimingState): PlannedTaskOutput {
     speed: task.speed,
     durationSource: task.durationSource,
     expectedSeconds: task.expectedSeconds,
+    benchmarkSeconds: task.benchmarkSeconds,
     previous: task.segments,
   })
 }

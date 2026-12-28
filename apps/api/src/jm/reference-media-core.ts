@@ -65,7 +65,7 @@ function toolUnavailable(error: unknown): boolean {
 }
 
 export async function withSandbox<T>(
-  bytes: Buffer,
+  bytes: Buffer | AsyncIterable<Uint8Array>,
   extension: string,
   operation: (context: SandboxContext) => Promise<T>,
 ): Promise<T> {
