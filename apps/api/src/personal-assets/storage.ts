@@ -227,8 +227,10 @@ export async function drainPersonalOutbox(
   scope: PersonalAssetScope,
   options: { readonly outboxIds?: readonly string[]; readonly ignoreBackoff?: boolean } = {},
 ): Promise<{ drained: number; pending: number }> {
-  const ids = options.outboxIds === undefined ? undefined : [...new Set(options.outboxIds)]
-  const rows = ids === undefined ? await store.pendingOutbox(scope) : ids.map((id) => ({ id }))
+  const rows =
+    options.outboxIds === undefined
+      ? await store.pendingOutbox(scope)
+      : [...new Set(options.outboxIds)].map((id) => ({ id }))
   const owner = `personal-drain:${randomUUID()}`
   let drained = 0
   let pending = 0

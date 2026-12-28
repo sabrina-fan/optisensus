@@ -1,3 +1,4 @@
+import { activePersonalHold } from './personal-assets/store-outbox.js'
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import type { WorkbenchKind } from './access-policy.js'
 import { toHoldOutboxRecord, type OutboxLeaseFence } from './asset-records.js'
@@ -29,16 +30,7 @@ export function outboxStoreOperations(assetsClient: ConnectedBusinessClient) {
           select: { id: true },
         })
         if (project) return true
-        const [personal] = await tx.$queryRaw<{ column1: boolean }[]>`
-          VALUES (business.ic_personal_holder_active(
-            ${input.workspaceId},
-            ${input.ownerNamespace},
-            ${input.workbench},
-            ${input.holderId},
-            ${input.platformVersionId}
-          ))
-        `
-        return personal?.column1 === true
+        return activePersonalHold(tx, input, input.holderId, input.platformVersionId)
       }),
     pendingOutbox: (workspaceId: string, ownerNamespace: string) =>
       store.pending({ workspaceId, ownerNamespace }),

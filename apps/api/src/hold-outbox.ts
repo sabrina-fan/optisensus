@@ -52,10 +52,7 @@ type ClaimOptions = {
 
 async function claim(
   table: Table,
-  id: string,
-  owner: string,
-  now: Date,
-  expiresAt: Date,
+  { id, owner, now, expiresAt }: { id: string; owner: string; now: Date; expiresAt: Date },
   options?: ClaimOptions,
 ) {
   if (expiresAt.getTime() <= Date.now()) return null
@@ -198,7 +195,7 @@ export function holdOutbox<T>(
       expiresAt: Date,
       options?: ClaimOptions,
     ) => {
-      const row = await claim(table, id, owner, now, expiresAt, options)
+      const row = await claim(table, { id, owner, now, expiresAt }, options)
       return row === null ? null : decode(row)
     },
     renewOutboxLease: (id: string, owner: string, now: Date, expiresAt: Date, token?: string | null) =>

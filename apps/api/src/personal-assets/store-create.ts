@@ -206,18 +206,6 @@ export async function reviveReferenceOp(
   }
 }
 
-export async function deleteReferenceOp(
-  client: { $transaction<T>(fn: (tx: BusinessTransaction) => Promise<T>): Promise<T> },
-  input: { scope: PersonalAssetScope; referenceId: string },
-): Promise<void> {
-  await client.$transaction(async (tx) => {
-    await lockPersonalScope(tx, input.scope)
-    await tx.personalAssetReference.deleteMany({
-      where: { ...scopeWhere(input.scope), id: input.referenceId },
-    })
-  })
-}
-
 export async function releaseReferenceOp(
   client: { $transaction<T>(fn: (tx: BusinessTransaction) => Promise<T>): Promise<T> },
   input: {

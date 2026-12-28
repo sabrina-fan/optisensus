@@ -16,10 +16,21 @@ import {
   projectReference,
   saveDocument,
   savedCanvas,
+  withAssetStore,
   type AssetBinding,
   type Group,
 } from './personal-assets-http-canvas-shared.mts'
-import { listPersonal, syntheticPng, type IcWorkspace } from './personal-assets-http-setup.mts'
+import { databaseAdminUrl } from '@optisensus/database'
+import {
+  insertIc011AssetOutbox,
+  readIc011AssetOutboxStatus,
+} from '../../../../infrastructure/database/support/ic011-resource-release-probe.mts'
+import {
+  listPersonal,
+  requestPersonal,
+  syntheticPng,
+  type IcWorkspace,
+} from './personal-assets-http-setup.mts'
 
 type CollaborationFixture = {
   ownerGroup: Group
@@ -139,6 +150,51 @@ async function assertSharedReadAndForbiddenImports(
   assert.deepEqual(await openCanvas(ctx, fixture.ownerGroup, fixture.canvas.id), fixture.saved)
 }
 
+async function assertReconciliationIsPrivate(
+  ctx: FlowContext,
+  env: ApiHttpTestEnvironment,
+  fixture: CollaborationFixture,
+  member: Group,
+): Promise<void> {
+  const { ownerGroup, imageVersionId, ownerImageReferenceId, imageEntryId } = fixture
+  const adminUrl = databaseAdminUrl(env.container.adminUrl, env.space.database)
+  const rows = [`personal-ref:${ownerImageReferenceId}`, `personal-entry:${imageEntryId}`].map(
+    (holderId) => ({ id: `out_test_active_${randomUUID()}`, holderId }),
+  )
+  for (const row of rows) {
+    assert.equal(env.platform.isHeld(imageVersionId, row.holderId), true)
+    const live = await withAssetStore(env, (store) =>
+      store.holderIsActive({
+        workspaceId: ownerGroup.workspaceId,
+        ownerNamespace: ownerGroup.namespace,
+        workbench: 'ic',
+        platformVersionId: imageVersionId,
+        holderId: row.holderId,
+      }),
+    )
+    assert.equal(live, true)
+    await insertIc011AssetOutbox(adminUrl, {
+      ...row,
+      workspaceId: ownerGroup.workspaceId,
+      ownerNamespace: ownerGroup.namespace,
+      platformVersionId: imageVersionId,
+    })
+  }
+  const reconcile = async (group: Group, expected: number) => {
+    const response = await requestPersonal(ctx, group.account.cookie, group.workspaceId, '/reconcile', {
+      body: {},
+    })
+    assert.equal(response.status, 200, response.text)
+    for (const row of rows) {
+      assert.equal(env.platform.isHeld(imageVersionId, row.holderId), true, row.holderId)
+      assert.equal(await readIc011AssetOutboxStatus(adminUrl, row.id), expected ? 'done' : 'pending')
+    }
+    assert.deepEqual(response.body, { status: 'ok', outbox: { drained: expected, pending: 0 } })
+  }
+  await reconcile(member, 0)
+  await reconcile(ownerGroup, 2)
+}
+
 async function assertMemberRemovalReleasesReferences(
   ctx: FlowContext,
   env: ApiHttpTestEnvironment,
@@ -194,5 +250,6 @@ export async function runCanvasCollaborationScenario(
   const fixture = await createCollaborationFixture(ctx, workspace)
   const { member, viewer } = await collaborators(ctx, workspace)
   await assertSharedReadAndForbiddenImports(ctx, fixture, member, viewer)
+  await assertReconciliationIsPrivate(ctx, env, fixture, member)
   await assertMemberRemovalReleasesReferences(ctx, env, fixture, member)
 }

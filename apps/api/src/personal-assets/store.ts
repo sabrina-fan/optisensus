@@ -1,17 +1,17 @@
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import type { OutboxLeaseFence } from '../asset-records.js'
 import { holdOutbox } from '../hold-outbox.js'
+import { personalOutboxPrefixes } from './holders.js'
 import { snapshotDigest } from './canonical.js'
 import {
   createEntriesOp,
   createReferenceOp,
-  deleteReferenceOp,
   releaseReferenceOp,
   reviveReferenceOp,
   type CreateEntriesResult,
   type ReferenceMutationResult,
 } from './store-create.js'
-import { releaseReferencesByTargetsOp, type ReleasedReferencesResult } from './store-release.js'
+import { activePersonalHold, ownedReleases } from './store-outbox.js'
 import { readActiveEntries, readEntry, readState } from './store-snapshot.js'
 import { scopeWhere, toOutboxRecord, toReferenceRecord, receiptOfState } from './store-records.js'
 import { applySyncOp, updateEntryOp, type SyncResult, type UpdateEntryResult } from './store-sync.js'
@@ -53,19 +53,9 @@ type PersonalOutboxAttemptOptions = PersonalOutboxResultOptions & {
   errorCode?: string
 }
 
-const personalOutboxPrefixes = [
-  { holderId: { startsWith: 'personal-ref:' } },
-  { holderId: { startsWith: 'personal-entry:' } },
-]
-
 export type PersonalAssetStore = {
   snapshot(scope: PersonalAssetScope): Promise<PersonalAssetSnapshot>
   entry(scope: PersonalAssetScope, entryId: string): Promise<PersonalAssetRecord | null>
-  activeReference(
-    scope: PersonalAssetScope,
-    entryId: string,
-    target: string,
-  ): Promise<PersonalAssetReferenceRecord | null>
   referenceByTarget(
     scope: PersonalAssetScope,
     entryId: string,
@@ -102,14 +92,6 @@ export type PersonalAssetStore = {
     now: Date
     receiptId: string
   }): Promise<ReferenceMutationResult | null>
-  deleteReference(input: { scope: PersonalAssetScope; referenceId: string }): Promise<void>
-  releaseReferencesByTargets(input: {
-    workspaceId: string
-    ownerNamespace: string
-    workbench: 'ic'
-    targets: string[]
-    now: Date
-  }): Promise<ReleasedReferencesResult>
   updateEntry(input: {
     scope: PersonalAssetScope
     entryId: string
@@ -140,11 +122,6 @@ export async function connectPersonalAssetStore(assetsUrl: string): Promise<Pers
 }
 
 function storeOf(client: ConnectedBusinessClient): PersonalAssetStore {
-  const outbox = holdOutbox(
-    client.assetHoldOutbox,
-    (run) => client.$transaction((tx) => run(tx.assetHoldOutbox)),
-    toOutboxRecord,
-  )
   return {
     async snapshot(scope) {
       const [entries, state] = await Promise.all([readActiveEntries(client, scope), readState(client, scope)])
@@ -152,12 +129,6 @@ function storeOf(client: ConnectedBusinessClient): PersonalAssetStore {
       return { entries, state, receipt: receiptOfState(state, snapshot.digest, snapshot.entryCount) }
     },
     entry: (scope, entryId) => readEntry(client, scope, entryId),
-    async activeReference(scope, entryId, target) {
-      const row = await client.personalAssetReference.findFirst({
-        where: { ...scopeWhere(scope), entryId, target, state: 'active' },
-      })
-      return row ? toReferenceRecord(row) : null
-    },
     async referenceByTarget(scope, entryId, target) {
       const row = await client.personalAssetReference.findFirst({
         where: { ...scopeWhere(scope), entryId, target },
@@ -168,46 +139,62 @@ function storeOf(client: ConnectedBusinessClient): PersonalAssetStore {
     createReference: (input) => createReferenceOp(client, input),
     reviveReference: (input) => reviveReferenceOp(client, input),
     releaseReference: (input) => releaseReferenceOp(client, input),
-    deleteReference: (input) => deleteReferenceOp(client, input),
-    releaseReferencesByTargets: (input) => releaseReferencesByTargetsOp(client, input),
     updateEntry: (input) => updateEntryOp(client, input),
     sync: (input) => applySyncOp(client, input),
-    pendingOutbox: (scope) =>
-      outbox.pending({
+    ...personalOutbox(client),
+    disconnect: () => client.$disconnect(),
+  }
+}
+
+function personalOutbox(
+  client: ConnectedBusinessClient,
+): Pick<
+  PersonalAssetStore,
+  | 'pendingOutbox'
+  | 'pendingOutboxByHolder'
+  | 'isActiveHolder'
+  | 'claimOutboxLease'
+  | 'releaseOutboxLease'
+  | 'markOutboxDone'
+  | 'markOutboxAttempt'
+> {
+  const outbox = holdOutbox(
+    client.assetHoldOutbox,
+    (run) => client.$transaction((tx) => run(tx.assetHoldOutbox)),
+    toOutboxRecord,
+  )
+  return {
+    async pendingOutbox(scope) {
+      const rows = await outbox.pending({
         workspaceId: scope.workspaceId,
         ownerNamespace: scope.ownerNamespace,
+        operation: 'release',
         OR: personalOutboxPrefixes,
-      }),
+      })
+      return ownedReleases(client, scope, rows)
+    },
     async pendingOutboxByHolder(scope, holderId) {
       const rows = await client.assetHoldOutbox.findMany({
         where: {
           workspaceId: scope.workspaceId,
           ownerNamespace: scope.ownerNamespace,
           holderId,
+          operation: 'release',
           status: 'pending',
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       })
       return rows.map(toOutboxRecord)
     },
-    async isActiveHolder(scope, holderId, platformVersionId) {
-      const row = await client.personalAssetReference.findFirst({
-        where: {
-          ...scopeWhere(scope),
-          holderId,
-          state: 'active',
-          assetVersionId: platformVersionId,
-        },
-        select: { id: true },
-      })
-      return row !== null
-    },
+    isActiveHolder: (scope, holderId, platformVersionId) =>
+      client.$transaction((tx) => activePersonalHold(tx, scope, holderId, platformVersionId)),
     async claimOutboxLease(input) {
       const row = await outbox.claimOutboxLease(input.id, input.owner, input.now, input.expiresAt, {
         ignoreBackoff: input.ignoreBackoff ?? false,
         where: {
           workspaceId: input.scope.workspaceId,
           ownerNamespace: input.scope.ownerNamespace,
+          operation: 'release',
           OR: personalOutboxPrefixes,
         },
       })
@@ -219,6 +206,5 @@ function storeOf(client: ConnectedBusinessClient): PersonalAssetStore {
       outbox.markOutboxDone(outboxId, options?.now ?? new Date(), options),
     markOutboxAttempt: (outboxId, options) =>
       outbox.markOutboxAttempt(outboxId, options?.now ?? new Date(), options),
-    disconnect: () => client.$disconnect(),
   }
 }
