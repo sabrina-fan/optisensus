@@ -55,6 +55,7 @@ test.beforeAll(async () => {
 })
 
 test.afterEach(() => {
+  services.simulator.setCredentialStatus(services.namespace, 'vendor-seedance', 'active')
   resetSegmentReviewScenario(services)
 })
 
@@ -118,3 +119,20 @@ test('JM-011 只读成员可预览重做与下载当前成片，但不能确认�
   await jm011Screenshot(page, '06-viewer-preview-download.png')
   await finishWebAudit(page, traffic, services, blocked)
 })
+
+test('JM-PROGRESS 口播原单自动完成、保留草稿并按版本打开成片', async ({ page }, info) => {
+  const { verifyProgress } = await import('./support/jm-progress.mts')
+  await verifyProgress(page, services, info)
+})
+
+for (const mode of ['tour', 'remake'] as const)
+  test('JM-PROGRESS 进度更新 ' + mode, async ({ page }, info) => {
+    const { progressMode } = await import('./support/jm-progress.mts')
+    await progressMode(page, services, mode, info)
+  })
+
+for (const scenario of ['visibility', 'reconnect', 'windows', 'revoked', 'lost', 'viewer'] as const)
+  test('JM-PROGRESS 恢复 ' + scenario, async ({ page }) => {
+    const checks = await import('./support/jm-progress-recovery.mts')
+    await checks[scenario](page, services)
+  })

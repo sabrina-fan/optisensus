@@ -1,3 +1,4 @@
+import { useGenerationProgress } from './use-generation-progress.ts'
 import { useJmCny } from './JmMoney.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { fetchJmGeneration, jmGenerationErrorInfo } from '../../../../../../lib/jm-generation-client.ts'
@@ -7,7 +8,6 @@ import {
   runConfirmRemake,
   runDownloadSegment,
   runPreviewRemake,
-  runRefresh,
   runStop,
   runSubmit,
   type GenerationActionDeps,
@@ -118,15 +118,16 @@ function useGenerationActions(
     setRemakePreview,
   }
 
+  const progress = useGenerationProgress(deps, dataState.loading)
   return {
     notice,
-    action,
+    action: progress.checking ? 'checking' : action,
     stopReason,
     remakePreview,
     setStopReason,
     submit: (segmentIndex: number) => runSubmit(deps, 'generate', segmentIndex),
     replace: (segmentIndex: number) => runSubmit(deps, 'replace', segmentIndex),
-    refresh: (attemptId?: string) => runRefresh(deps, attemptId),
+    refresh: progress.refresh,
     stop: () => runStop(deps),
     previewRemake: (segmentIndex: number) => runPreviewRemake(deps, segmentIndex),
     confirmRemake: (preview: JmRemakePreview) => runConfirmRemake(deps, preview),
@@ -142,7 +143,7 @@ export function useNarrationGeneration(options: GenerationOptions): NarrationGen
   const dataState = useGenerationData(options.workspaceId, options.projectId, taskId, taskVersion)
   const controller = useGenerationActions(options, dataState, taskId)
   return {
-    data: dataState.data,
+    data: dataState.data?.taskId === taskId ? dataState.data : null,
     loading: dataState.loading,
     error: dataState.error,
     reload: dataState.reload,

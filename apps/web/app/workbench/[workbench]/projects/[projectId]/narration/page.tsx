@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { JmMoney } from './JmMoney.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -34,6 +35,7 @@ type LoadedNarrationPage =
   | { kind: 'denied' }
   | {
       kind: 'ready'
+      sessionKey: string
       detail: WorkbenchDetail
       project: { id: string; name: string; canWrite: boolean }
       navigation: ReturnType<typeof buildShellNavigation>
@@ -71,6 +73,9 @@ async function resolveNarrationPage(
   const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
   return {
     kind: 'ready',
+    sessionKey: createHash('sha256')
+      .update(JSON.stringify(['jm', cookie, access.data.workspace.id, params.projectId]))
+      .digest('hex'),
     detail: access.data,
     project: { id: project.id, name: project.name, canWrite: project.canWrite },
     navigation,
@@ -85,7 +90,14 @@ export default async function NarrationPage({ params, searchParams }: PageProps)
   }
   if (loaded.kind === 'denied') return <NarrationDenied />
   if (loaded.kind === 'unavailable') return <NarrationUnavailable message={loaded.message} />
-  return <NarrationPageView detail={loaded.detail} project={loaded.project} navigation={loaded.navigation} />
+  return (
+    <NarrationPageView
+      key={loaded.sessionKey}
+      detail={loaded.detail}
+      project={loaded.project}
+      navigation={loaded.navigation}
+    />
+  )
 }
 
 function NarrationDenied() {

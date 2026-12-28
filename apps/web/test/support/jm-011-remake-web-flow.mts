@@ -25,7 +25,12 @@ import { clickAndAwait } from './sh-004-models-web-flow.mts'
 import type { JmGenerationAttempt, JmGenerationView } from '../../lib/jm-generation-types.ts'
 import type { JmFinalCompositionsState } from '../../lib/jm-final-types.ts'
 
-export const JM011_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/JM-011')
+export const JM011_SCREENSHOT_DIR = resolve(
+  root,
+  process.env.JM_PROGRESS_EVIDENCE === '1'
+    ? '.cache/jm-progress/legacy11'
+    : '.scratch/delivery/evidence/JM-011',
+)
 
 export async function jm011Screenshot(page: Page, name: string): Promise<void> {
   await mkdir(JM011_SCREENSHOT_DIR, { recursive: true })

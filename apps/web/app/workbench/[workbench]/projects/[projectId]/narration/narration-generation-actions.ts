@@ -1,7 +1,6 @@
 import {
   fetchJmRemakePreview,
   jmGenerationErrorInfo,
-  refreshJmGeneration,
   remakeJmGeneration,
   replaceJmGeneration,
   stopJmGeneration,
@@ -21,7 +20,6 @@ import {
   downloadFailureNotice,
   downloadNotice,
   failureNotice,
-  refreshNotice,
   remakeFailureNotice,
   remakePreviewNotice,
   remakeSuccessNotice,
@@ -35,7 +33,7 @@ export type GenerationOptions = {
   currentTask: JmTask | null
   canWrite: boolean
   busy: boolean
-  onChanged: () => Promise<void> | void
+  onChanged: (background?: boolean) => Promise<void> | void
 }
 
 type GenerationDataState = {
@@ -126,23 +124,6 @@ export function runSubmit(deps: GenerationActionDeps, mode: JmGenerationMode, se
       if (jmGenerationErrorInfo(error).status !== 0) dropKey(deps.keys, mode, segmentIndex)
       await failAction(deps, error)
     })
-    .finally(() => {
-      deps.setAction(null)
-    })
-}
-
-export function runRefresh(deps: GenerationActionDeps, attemptId?: string): void {
-  if (blocked(deps)) return
-  deps.setAction(`refresh-${attemptId ?? 'latest'}`)
-  deps.setNotice(null)
-  const input = attemptId === undefined ? {} : { attemptId }
-  void refreshJmGeneration(deps.options.workspaceId, deps.options.projectId, deps.taskId, input)
-    .then(async (result) => {
-      deps.dataState.setData(result.generation)
-      deps.setNotice(refreshNotice(result.attempt))
-      await syncChanged(deps.options)
-    })
-    .catch((error: unknown) => failAction(deps, error))
     .finally(() => {
       deps.setAction(null)
     })

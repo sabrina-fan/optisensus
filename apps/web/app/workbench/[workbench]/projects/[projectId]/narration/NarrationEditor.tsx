@@ -170,7 +170,7 @@ type NarrationEditorProps = {
   onCalibrate: () => void
   onSaveSegments: () => void
   onSegmentTaskChanged: () => Promise<void> | void
-  onGenerationTaskChanged: () => Promise<void> | void
+  onGenerationTaskChanged: (background?: boolean) => Promise<void> | void
   tour: TourEditorState
   onTourFieldChange: (field: TourSettingsField, value: string | boolean) => void
   promptLoadError: string | null

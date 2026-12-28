@@ -19,7 +19,7 @@ type NarrationAuxiliaryPanelsProps = {
   onFieldChange: (field: keyof NarrationForm, value: string) => void
   onTranscriptionSucceeded: () => Promise<void> | void
   onSegmentTaskChanged: () => Promise<void> | void
-  onGenerationTaskChanged: () => Promise<void> | void
+  onGenerationTaskChanged: (background?: boolean) => Promise<void> | void
 }
 
 export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
