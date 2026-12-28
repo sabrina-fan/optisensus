@@ -1,6 +1,11 @@
 import { seedEntry, authorized } from './support/gallery-web-api.mts'
-import { createSessionAccount, inviteMember, createWorkspace } from './support/permissions-web-api.mts'
-import { expect, test, type Page } from '@playwright/test'
+import {
+  acceptInvitation,
+  createSessionAccount,
+  inviteMember,
+  createWorkspace,
+} from './support/permissions-web-api.mts'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { startModelWebServices, type ModelWebServices } from './support/sh-004-models-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { grantEntitlement, createProject, permissionApiRequest } from './support/permissions-web-api.mts'
@@ -9,9 +14,8 @@ async function session(page: Page, s: ModelWebServices, cookie: string) {
   const blocked: string[] = []
   await blockExternal(page, s.webBase, blocked)
   const split = cookie.indexOf('=')
-  await page
-    .context()
-    .addCookies([{ url: s.webBase, name: cookie.slice(0, split), value: cookie.slice(split + 1) }])
+  const name = cookie.slice(0, split)
+  await page.context().addCookies([{ url: s.webBase, name, value: cookie.slice(split + 1) }])
   await page.goto(s.webBase + '/workbench')
   return blocked
 }
@@ -78,6 +82,16 @@ test('同一账号三台独立权限与旧会话降级', async ({ page }) => {
     await s.close()
   }
 })
+const memberName = 'SH-004 普通成员'
+async function revoke(target: Locator, s: ModelWebServices) {
+  await expect(target.getByText(memberName, { exact: true })).toBeVisible()
+  await expect(target.getByText(s.memberUserId, { exact: true })).toBeVisible()
+  await expect(target).not.toContainText(s.memberEmail)
+  await target.getByRole('combobox').selectOption('remove')
+  await target.getByRole('button').click()
+  await expect(target).toHaveCount(0)
+}
+
 test('平台管理预览及成员授权', async ({ page }) => {
   const s = await startModelWebServices()
   try {
@@ -87,6 +101,9 @@ test('平台管理预览及成员授权', async ({ page }) => {
     await page.getByRole('link', { name: '平台权限管理' }).click({ timeout: 5000 })
     await page.getByRole('link', { name: /SH-004 模型空间/ }).click()
     await expect(page.getByRole('heading', { name: '迁移预览' })).toBeVisible()
+    await expect(page.getByText(memberName, { exact: true })).toHaveCount(2)
+    await expect(page.getByText(s.memberUserId, { exact: true })).toHaveCount(2)
+    await narrow(page, 'preview')
     await expect(page.getByText(/待作废邀请 1 个/)).toBeVisible()
     await grantEntitlement(s.apiBase, s.ownerCookie, s.workspaceId, 'jm')
     await page.getByRole('checkbox').check()
@@ -103,9 +120,8 @@ test('平台管理预览及成员授权', async ({ page }) => {
     expect(old.status).toBe(404)
     const target = ic.locator('[data-user="' + s.memberUserId + '"]')
     await expect(target.getByRole('combobox')).toHaveValue('member')
-    await target.getByRole('combobox').selectOption('remove')
-    await target.getByRole('button').click()
-    await expect(target).toHaveCount(0)
+    await revoke(target, s)
+    await expect(ic).not.toContainText(memberName)
     await ic.getByLabel('授权邮箱').fill(s.memberEmail)
     await ic.getByLabel('个人角色').first().selectOption('admin')
     await ic.getByRole('button', { name: '授予权限' }).click()
@@ -135,6 +151,7 @@ async function narrow(page: Page, label: string) {
     await page.reload()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     await page.screenshot({ path: test.info().outputPath(label + '-' + theme + '.png'), fullPage: true })
   }
 }
@@ -142,6 +159,10 @@ async function narrow(page: Page, label: string) {
 test('工作台管理员仅调本台已授权普通和只读成员', async ({ page }) => {
   const s = await startModelWebServices()
   try {
+    const longName = 'Studio'.repeat(9)
+    const user = await createSessionAccount(s.apiBase, 'long@example.test', longName)
+    const invite = await inviteMember(s.apiBase, s.ownerCookie, s.workspaceId, user.email, 'viewer')
+    await acceptInvitation(s.apiBase, user.cookie, invite)
     const other = await createSessionAccount(s.apiBase, 'else@example.test', '合成另空间')
     const otherSpace = await createWorkspace(s.apiBase, other.email, '隔离空间')
     await grantEntitlement(s.apiBase, other.cookie, otherSpace, 'ic')
@@ -164,10 +185,11 @@ test('工作台管理员仅调本台已授权普通和只读成员', async ({ pa
     await expect(page.getByText('更改已保存。')).toBeVisible()
     await page.reload()
     await expect(target.getByRole('combobox')).toHaveValue('viewer')
+    await expect(page.getByText('SH-004 管理员', { exact: true })).toBeVisible()
+    await expect(page.getByText(longName, { exact: true })).toBeVisible()
     await narrow(page, 'members')
-    await target.getByRole('combobox').selectOption('remove')
-    await target.getByRole('button').click()
-    await expect(target).toHaveCount(0)
+    await revoke(target, s)
+    await expect(page.getByRole('main')).not.toContainText(memberName)
     await page.goto(s.webBase + '/workbench/ic?workspaceId=' + otherSpace)
     await expect(page.getByTestId('workbench-detail')).toHaveCount(0)
     expect(blocked).toEqual([])
@@ -213,6 +235,9 @@ test('平台管理员保护与开通新空间', async ({ page }) => {
     await s.close()
   }
 })
+function workflowUrl(s: ModelWebServices, key: string, project: string) {
+  return `${s.webBase}/workbench/${key}/projects/${project}/workflows?workspaceId=${s.workspaceId}`
+}
 async function publishAsPlatform(
   page: Page,
   s: ModelWebServices,
@@ -239,9 +264,7 @@ async function publishAsPlatform(
     await expect(panel.getByRole('button', { name: '运行已发布版本' })).toHaveCount(0)
   }
   expect(forbidden).toEqual([])
-  await page.goto(
-    s.webBase + '/workbench/cy/projects/' + projects.cy + '/workflows?workspaceId=' + s.workspaceId,
-  )
+  await page.goto(workflowUrl(s, 'cy', projects.cy))
   await expect(page.getByTestId('workflows-denied')).toBeVisible()
   return blocked
 }
@@ -253,15 +276,7 @@ test('平台只维护定义，三台按授权发布、运行或只读', async ({
     await page.context().clearCookies()
     const userBlocked = await session(page, s, s.memberCookie)
     for (const key of ['ic', 'jm', 'cy'] as const) {
-      await page.goto(
-        s.webBase +
-          '/workbench/' +
-          key +
-          '/projects/' +
-          projects[key] +
-          '/workflows?workspaceId=' +
-          s.workspaceId,
-      )
+      await page.goto(workflowUrl(s, key, projects[key]))
       await expect(page.getByTestId('workflow-sample')).toBeVisible()
       const create = page.getByRole('button', { name: '发布新工作流' })
       const run = page.getByRole('button', { name: '运行已发布版本' })

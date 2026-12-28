@@ -87,3 +87,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.identity {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  justify-items: start;
+}
+.identity code {
+  max-width: 100%;
+  white-space: normal;
+  color: var(--os-color-text-muted);
+}

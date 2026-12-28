@@ -1,3 +1,4 @@
+import { MemberIdentity } from './MemberIdentity.tsx'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { workbenchNames } from '../../../lib/workbench-names.ts'
 import { bench, benches, id, labels, read, role, rolePath, rows, spacesPath, type Bench } from './access.ts'
@@ -16,7 +17,7 @@ async function Preview({ space }: { space: string }) {
       <p>仅迁移当前已开通的工作台。空间所有者改为工作台管理员，不获得平台权限。切换后不能恢复旧授权。</p>
       {rows(plan.rows).map((row) => (
         <div className={styles.item} key={id(row.userId) + ':' + id(row.entitlementId)}>
-          <code>{id(row.userId)}</code>
+          <MemberIdentity userId={id(row.userId)} name={row.name} />
           <strong>{workbenchNames[bench(row.workbench)]}</strong>
           <span>
             {String(row.before)} → {row.role === null ? '不授权' : labels[role(row.role)]}
