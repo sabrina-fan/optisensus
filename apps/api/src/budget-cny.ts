@@ -26,7 +26,7 @@ export function accountCny(record: BudgetAccountRecord, available: number) {
     reservedAmountCny: money(record, record.reservedAmount),
     settledAmountCny: money(record, record.settledAmount),
     reversedAmountCny: money(record, record.reversedAmount),
-    availableAmountCny: money(record, available),
+    availableAmountCny: money(record, available, formatCnyDelta),
   }
 }
 

@@ -1,3 +1,4 @@
+import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import { accessFail } from './access-policy.js'
 import { FEE_UNIT } from './budget-cny.js'
 import { parseCny } from './cny.js'
@@ -24,6 +25,7 @@ export async function pricedRequest(
   request: ModelInvocationInput,
   trace: string,
 ): Promise<ModelInvocationInput> {
+  if (handle.video) return videoRequest(handle.video, request)
   const fee = handle.reservations.find((row) => row.unit === FEE_UNIT && row.feeCurrency === 'CNY')
   if (!fee) return request
   if (fee.metadata?.modelRequestDigest) return replayPrice(fee.metadata.modelPriceVersion, request)
@@ -37,4 +39,16 @@ export async function pricedRequest(
   )
     changed()
   return { ...request, expectedPriceVersion: quote.priceVersion }
+}
+
+function videoRequest(order: NonNullable<BudgetedCallHandle['video']>, request: ModelInvocationInput) {
+  const { purpose, profileKey, parameters, input, expectedModel } = request
+  if (
+    order.requestDigest !== sha256Hex(canonicalJson({ purpose, profileKey, parameters, input })) ||
+    order.idempotencyKey !== request.idempotencyKey ||
+    order.model !== expectedModel?.modelId ||
+    order.configVersion !== expectedModel.configVersion
+  )
+    changed()
+  return replayPrice(order.priceVersion, request)
 }
