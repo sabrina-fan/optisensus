@@ -56,6 +56,7 @@ async function requestProbe(signal: AbortSignal): Promise<ProbeOutcome> {
       credentials: 'same-origin',
     })
     const payload = await readJsonRecord(response)
+    if (response.status === 403) return { error: '当前账号无法查询默认连接。请联系平台管理员检查连接。' }
     if (!response.ok) {
       return { error: safeErrorMessage(payload, '服务身份探针失败') }
     }

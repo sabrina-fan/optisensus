@@ -37,6 +37,7 @@ test('同一账号三台独立权限与旧会话降级', async ({ page }) => {
       await expect(tile(bench)).toContainText(label)
       await expect(tile(bench).getByRole('button', { name: /新建/ })).toHaveCount(bench === 'jm' ? 0 : 1)
     }
+    await expect(page.getByRole('button', { name: '连接诊断' })).toHaveCount(0)
     await tile('cy').locator('a').first().click()
     await expect(page.getByTestId('detail-role')).toHaveText('普通用户')
     await set('cy', 'viewer')
