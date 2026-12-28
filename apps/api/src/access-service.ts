@@ -1,10 +1,11 @@
+import { listAuthorizedWorkbenches } from './access-role-scopes.js'
+import { forOpening } from './access-records.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import {
   accessFail,
   canAssignRole,
   canManageTargetRole,
-  canWriteRole,
   isIdentifier,
   isWorkbenchKind,
   parseRoleBody,
@@ -211,6 +212,19 @@ export class AccessService {
       session.user.id,
       'read_workspace',
     )
+    if (membership.grants)
+      return {
+        status: 200,
+        body: {
+          status: 'ok',
+          workspace,
+          role: null,
+          members: [],
+          entitlements: (await store.entitlementsForWorkspace(workspace.id))
+            .filter((e) => forOpening(membership, e))
+            .map((e) => ({ workbench: e.workbench, label: WORKBENCH_LABELS[e.workbench] })),
+        },
+      }
     const members = await store.membershipsForWorkspace(workspace.id)
     const entitlements = await store.entitlementsForWorkspace(workspace.id)
     return {
@@ -368,32 +382,6 @@ export class AccessService {
   async listWorkbenches(cookieHeader: string | undefined): Promise<AccessResult> {
     const session = await this.identity.requireWorkbenchSession(cookieHeader)
     const store = await this.database.store()
-    const memberships = await store.workspacesForUser(session.user.id)
-    const workspaces = []
-    for (const membership of memberships) {
-      const entitlements = await store.entitlementsForWorkspace(membership.id)
-      const workbenches = []
-      for (const entitlement of entitlements) {
-        const canWrite = canWriteRole(membership.role)
-        const projects = await store.projectsFor(
-          membership.id,
-          entitlement.workbench,
-          entitlement.ownerNamespace,
-        )
-        workbenches.push({
-          workbench: entitlement.workbench,
-          label: WORKBENCH_LABELS[entitlement.workbench],
-          canWrite,
-          projects: projects.map((project) => ({ ...project, canWrite })),
-        })
-      }
-      workspaces.push({
-        id: membership.id,
-        name: membership.name,
-        role: membership.role,
-        workbenches,
-      })
-    }
-    return { status: 200, body: { status: 'ok', workspaces } }
+    return listAuthorizedWorkbenches(store, session.user.id)
   }
 }

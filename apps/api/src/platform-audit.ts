@@ -26,6 +26,7 @@ export type PlatformAuditEvent = {
   readonly changed?: boolean
   readonly count?: number
   readonly status?: string
+  readonly previousRole?: string
   readonly role?: string
   readonly workspaceId?: string
   readonly workbench?: string
@@ -68,6 +69,7 @@ const OPTIONAL_AUDIT_KEYS = [
   'changed',
   'count',
   'status',
+  'previousRole',
   'role',
   'workspaceId',
   'workbench',

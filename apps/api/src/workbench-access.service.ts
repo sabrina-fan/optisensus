@@ -1,3 +1,5 @@
+import { capabilities, scopeMember } from './access-role-scopes.js'
+import { forOpening } from './access-records.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import {
@@ -121,19 +123,21 @@ export class WorkbenchAccessService {
     const store = await this.database.store()
     const userId = session.user.id
     const fields = { userId, workspaceId, workbench }
-    const membership = isIdentifier(workspaceId) ? await store.membershipFor(workspaceId, userId) : null
-    if (!membership) this.denyWorkbench(action, 'membership_missing', fields)
     if (!isWorkbenchKind(workbench)) this.denyWorkbench(action, 'invalid_workbench', fields)
     const workspace = await store.workspaceById(workspaceId)
     if (!workspace) this.denyWorkbench(action, 'workspace_missing', fields)
     const entitlement = await store.entitlementFor(workspaceId, workbench)
     if (!entitlement) this.denyWorkbench(action, 'entitlement_missing', fields)
-    noteTrace({
-      userId,
-      workspaceId: workspace.id,
-      workbench: entitlement.workbench,
-      ownerNamespace: entitlement.ownerNamespace,
+    const raw = isIdentifier(workspaceId) ? await store.membershipFor(workspaceId, userId) : null
+    const membership = await scopeMember(this.identity, raw, entitlement, {
+      action,
+      ...fields,
+      cookieHeader,
+      platform: session.user.role === 'platform_admin',
+      scoped: workspace.scopedRoles === true,
     })
+    if (!membership) this.denyWorkbench(action, 'membership_missing', fields)
+    noteTrace({ ...fields, ownerNamespace: entitlement.ownerNamespace })
     return { userId, store, membership, workspace, entitlement }
   }
 
@@ -230,6 +234,7 @@ export class WorkbenchAccessService {
         role: context.membership.role,
         workbench: context.entitlement.workbench,
         label: WORKBENCH_LABELS[context.entitlement.workbench],
+        ...capabilities(context.membership, context.entitlement),
         canWrite: canWriteRole(context.membership.role),
         projects: projects.map((project) => projectView(project, context.membership.role)),
       },
@@ -393,7 +398,10 @@ export class WorkbenchAccessService {
         workbench: config.ownerNamespace,
       })
     }
-    const membership = await store.membershipFor(entitlement.workspaceId, session.user.id)
+    const membership = forOpening(
+      await store.membershipFor(entitlement.workspaceId, session.user.id),
+      entitlement,
+    )
     if (!membership) {
       this.denyWorkbench('probe_legacy', 'membership_missing', {
         userId: session.user.id,

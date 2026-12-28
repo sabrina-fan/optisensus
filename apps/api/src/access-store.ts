@@ -1,3 +1,4 @@
+import { workspaceView } from './access-records.js'
 import { icPromptOperations } from './ic-system-prompts.js'
 import {
   connectGeneratedClient,
@@ -43,6 +44,9 @@ import type {
 export type { EntitlementRecord, MembershipRecord, ProjectSummary, WorkspaceRecord }
 
 export type WorkspaceTransaction = {
+  setGrants(workspaceId: string, userId: string, grants: import('./access-records.js').Grants): Promise<void>
+  activateRoles(workspaceId: string): Promise<void>
+  pendingIds(workspaceId: string): Promise<string[]>
   workspaceById(workspaceId: string): Promise<WorkspaceRecord | null>
   membershipFor(workspaceId: string, userId: string): Promise<MembershipRecord | null>
   membershipsForWorkspace(workspaceId: string): Promise<MembershipRecord[]>
@@ -53,6 +57,7 @@ export type WorkspaceTransaction = {
     workspaceId: string
     userId: string
     role: WorkspaceRole
+    grants?: import('./access-records.js').Grants
   }): Promise<MembershipRecord>
   updateMembershipRole(
     workspaceId: string,
@@ -83,6 +88,8 @@ export type WorkspaceTransaction = {
 type WorkspaceTransactionResult<T> = { locked: true; value: T } | { locked: false }
 
 export type AccessStore = WorkspaceTransaction & {
+  createScopedWorkspace(id: string, name: string): Promise<void>
+  roleSpaces(): Promise<WorkspaceRecord[]>
   icSystemPrompts: ReturnType<typeof icPromptOperations>
   workspacesForUser(userId: string): Promise<WorkspaceSummary[]>
   entitlementByNamespace(ownerNamespace: string): Promise<EntitlementRecord | null>
@@ -151,6 +158,26 @@ export type AccessStore = WorkspaceTransaction & {
 
 function workspaceTransaction(businessClient: BusinessModels): WorkspaceTransaction {
   return {
+    async setGrants(workspaceId, userId, grants) {
+      await businessClient.membership.update({
+        where: { workspaceId_userId: { workspaceId, userId } },
+        data: { role: 'viewer', workbenchRoles: grants },
+      })
+    },
+    async activateRoles(workspaceId) {
+      await businessClient.workspace.update({ where: { id: workspaceId }, data: { scopedRoles: true } })
+      await businessClient.invitation.updateMany({
+        where: { workspaceId, status: 'pending' },
+        data: { status: 'revoked', revokedAt: new Date() },
+      })
+    },
+    async pendingIds(workspaceId) {
+      const rows = await businessClient.invitation.findMany({
+        where: { workspaceId, status: 'pending' },
+        orderBy: { id: 'asc' },
+      })
+      return rows.map((row) => String(row.id))
+    },
     workspaceById: (workspaceId) => workspaceById(businessClient, workspaceId),
     membershipFor: (workspaceId, userId) => membershipFor(businessClient, workspaceId, userId),
     membershipsForWorkspace: (workspaceId) => membershipsForWorkspace(businessClient, workspaceId),
@@ -292,6 +319,12 @@ export async function connectAccessStore(identityUrl: string, projectUrl: string
   }
   return {
     ...workspaceOperations(identityClient),
+    async createScopedWorkspace(id, name) {
+      await identityClient.workspace.create({ data: { id, name, scopedRoles: true } })
+    },
+    async roleSpaces() {
+      return (await identityClient.workspace.findMany({ orderBy: { id: 'asc' } })).map(workspaceView)
+    },
     ...entitlementOperations(identityClient),
     ...invitationOperations(identityClient),
     ...projectOperations(projectClient),

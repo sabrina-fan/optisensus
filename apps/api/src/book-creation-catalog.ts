@@ -1,3 +1,4 @@
+import { forOpening } from './access-records.ts'
 import { cuePool } from './book-studio-cues.ts'
 import { bundleSource } from './templates/version-storage.ts'
 import { TemplateError } from './templates/errors.ts'
@@ -125,10 +126,11 @@ export async function creationCatalogStyles(runtime: BookStudioRuntime, context:
 
 async function requireWriteAccess(runtime: BookStudioRuntime, scope: ServiceScope) {
   const access = await runtime.access.store()
-  const [member, entitlement] = await Promise.all([
+  const [raw, entitlement] = await Promise.all([
     access.membershipFor(scope.workspaceId, scope.userId),
     access.entitlementFor(scope.workspaceId, scope.workbench),
   ])
+  const member = forOpening(raw, entitlement)
   if (!member || !canWriteRole(member.role) || entitlement?.ownerNamespace !== scope.ownerNamespace) {
     throw new BookError('BOOK_WORKBENCH_FORBIDDEN', '无权在此工作台创作。')
   }

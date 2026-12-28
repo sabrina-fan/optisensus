@@ -1,3 +1,4 @@
+import { forOpening } from '../access-records.ts'
 import type { ExtensionCaller } from '@optisensus/extensions'
 import {
   canWriteRole,
@@ -109,13 +110,14 @@ export async function resolveExtensionScope(
   const store = await ports.database.store()
   const userId = session.user.id
   const fields = { userId, workspaceId, workbench }
-  const membership = isIdentifier(workspaceId) ? await store.membershipFor(workspaceId, userId) : null
-  if (!membership) denyWorkbench(ports.guard, action, 'membership_missing', fields)
   if (!isWorkbenchKind(workbench)) denyWorkbench(ports.guard, action, 'invalid_workbench', fields)
   const workspace = await store.workspaceById(workspaceId)
   if (!workspace) denyWorkbench(ports.guard, action, 'workspace_missing', fields)
   const entitlement = await store.entitlementFor(workspaceId, workbench)
   if (!entitlement) denyWorkbench(ports.guard, action, 'entitlement_missing', fields)
+  const raw = isIdentifier(workspaceId) ? await store.membershipFor(workspaceId, userId) : null
+  const membership = forOpening(raw, entitlement)
+  if (!membership) denyWorkbench(ports.guard, action, 'membership_missing', fields)
   return {
     userId,
     membership,

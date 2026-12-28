@@ -72,7 +72,13 @@ export async function createWorkspace(
 
 export async function createMembership(
   businessClient: BusinessModels,
-  input: { id: string; workspaceId: string; userId: string; role: WorkspaceRole },
+  input: {
+    id: string
+    workspaceId: string
+    userId: string
+    role: WorkspaceRole
+    grants?: import('./access-records.js').Grants
+  },
 ): Promise<MembershipRecord> {
   const row = await businessClient.membership.create({
     data: {
@@ -80,6 +86,7 @@ export async function createMembership(
       workspaceId: input.workspaceId,
       userId: input.userId,
       role: input.role,
+      ...(input.grants ? { workbenchRoles: input.grants } : {}),
     },
   })
   return membershipView(row)

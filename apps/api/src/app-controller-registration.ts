@@ -1,3 +1,4 @@
+import { RolesController } from './access-roles.controller.js'
 import { AppController } from './app.controller.js'
 import { IdentityController } from './identity.controller.js'
 import { AccessController } from './access.controller.js'
@@ -60,6 +61,7 @@ export const APP_CONTROLLERS = [
   AppController,
   IdentityController,
   AccessController,
+  RolesController,
   AdminConsoleController,
   AssetController,
   ExtensionsController,
