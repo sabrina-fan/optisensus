@@ -89,12 +89,17 @@ test('即梦 · 新建草稿分镜随文案和键盘选段同步，不产生生�
   const preview = page.getByTestId('jm-preview-line')
   await expect(preview).toHaveText('清晨的风穿过山谷。')
   const second = page.getByRole('button', { name: '预览第 2 段' })
+  await expect(page.getByRole('button', { name: '预览第 1 段' })).toHaveAccessibleName(
+    /01\s*清晨的风穿过山谷。/u,
+  )
+  await expect(second).toHaveAccessibleName(/02\s*阳光落在远处的山脊上。/u)
   await second.focus()
   await page.keyboard.press('Enter')
   await expect(second).toHaveAttribute('aria-pressed', 'true')
   await expect(preview).toHaveText('阳光落在远处的山脊上。')
   await script.fill('新的第一段')
   await expect(preview).toHaveText('新的第一段')
+  await expect(page.getByRole('button', { name: '预览第 1 段' })).toHaveAccessibleName(/01\s*新的第一段/u)
   await expect(second).toHaveCount(0)
   expect(submitted).toEqual([])
   expect(blocked).toEqual([])
