@@ -15,6 +15,9 @@ test('普通与 SSE 入口隔离，两个入口自 0.7.0 起支持锁定模型',
     const streaming = { ...ordinary, input: { stream: true, prompt: 'synthetic' } }
     expect(submit(ordinary)).toBe(true)
     expect(stream(streaming)).toBe(true)
+    expect(submit({ ...ordinary, expectedPriceVersion: 'quote-v1' })).toBe(true)
+    expect(stream({ ...streaming, expectedPriceVersion: 'quote-v1' })).toBe(true)
+    expect(stream({ ...streaming, expectedPriceVersion: ' quote-v1' })).toBe(false)
     expect(stream(ordinary)).toBe(false)
     expect(submit(streaming)).toBe(false)
     expect(submit({ ...ordinary, expectedModel })).toBe(contractVersion !== '0.6.0')

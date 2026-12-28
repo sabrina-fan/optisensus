@@ -41,6 +41,10 @@
 
 自 0.7.0 起，普通及流式提交均可在请求顶层传入 `expectedModel`，同时指定 `modelId` 和正整数 `configVersion`。平台在受理新单的事务内复核档案、版本、授权及凭据。版本或模型不符返回 `409 MODEL_CONFIG_CHANGED`，不会占用用量或限流名额，也不会调用供应商。业务端提示重新核价。该条件不传给供应商，不改变原请求摘要。相同主体用原键和原始输入重放时仍返回原单，换参仍报冲突。
 
+普通及流式提交在 0.6.0、0.7.0 和 0.8.0 均可在请求顶层传入 `expectedPriceVersion`。原样传递报价返回的 `priceVersion`，必须是非空字符串，首尾无空白（JavaScript `trim()` 后不变），不含 NUL，最长 128 个 UTF-16 码元。该字段独立于 `expectedModel`，0.6.0 仍不能传入 `expectedModel`。
+
+报价版本参与幂等摘要。已受理请求按原键和原参数重放时返回原单。新单核价发现版本不符时返回 `409 PRICE_CHANGED`，不会派单，调用方需重新核价。
+
 ## AI MediaKit 异步工具
 
 仅 0.8.0 的 `POST /v1/models/invocations` 支持 `input.mediaTool`。此时 `input` 只含这一项，`parameters` 必须为 `{}`。三个用途分别配置 `volcengine-mediakit` 档案，沿用 `profileKey`、`idempotencyKey` 与可选的 `expectedModel`。禁止混入流式标记、外部地址、凭据或供应商参数。SSE 入口只接受 `input.stream=true`，不接收这些工具。
