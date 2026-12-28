@@ -243,7 +243,17 @@ export type EditResumeSummary = {
   flowVersion: number
 }
 
+export type DisplayChoice = {
+  slot: string
+  name: string
+  reason: string
+  frame: number
+  fps: number
+  start: number
+  end: number
+}
 export type EditApprovalDetail = EditApprovalSummary & {
+  displayFrames?: DisplayChoice[]
   binding: EditBinding
   timeline: EditTimeline
   sampleRange: EditSampleRange

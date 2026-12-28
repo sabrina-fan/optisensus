@@ -315,6 +315,8 @@ test('模型结构化输出和文本 JSON 都可解析且非法结构被拒绝',
     ...defaultLayoutContent(LAYOUT_OPTIONS[2]!),
     citations: [{ frameIndex: 0, note: '首帧' }],
   }
+  assert.equal(parseModelProposalOutput({ structured: { ...content, frame: 0 } }, 4)?.frame, 0)
+  assert.deepEqual(parseModelProposalOutput({ structured: { ...content, frame: -1 } }, 4), content)
   assert.deepEqual(parseModelProposalOutput({ structured: content }, 4), content)
   assert.deepEqual(parseModelProposalOutput({ text: JSON.stringify(content) }, 4), content)
   assert.equal(parseModelProposalOutput({ text: 'not-json' }, 4), undefined)

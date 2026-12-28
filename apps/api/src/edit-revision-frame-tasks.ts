@@ -34,7 +34,8 @@ export function unavailable(message: string): never {
   throw new EditRevisionError('EDIT_REVISION_FRAME_JOB_UNAVAILABLE', message)
 }
 
-export function framePlans(probe: ProbeResultV3, artifact: RenderArtifact) {
+export function framePlans(probe: ProbeResultV3, artifact: RenderArtifact, frame?: number) {
+  if (frame !== undefined) checkLayoutTiming(probe, artifact, frame)
   const duration = (probe.durationPts * probe.timeBaseNumerator) / probe.timeBaseDenominator
   if (
     !probe.endConfirmed ||
@@ -44,7 +45,10 @@ export function framePlans(probe: ProbeResultV3, artifact: RenderArtifact) {
   )
     unavailable('探测结果与当前渲染不一致')
   return [0.12, 0.5, 0.88].map((fraction, index) => {
-    const time = Math.min(duration * fraction, Math.max(0, duration - 0.08))
+    const time =
+      frame !== undefined && index === 1
+        ? Math.ceil((frame * 1000) / artifact.fps) / 1000
+        : Math.min(duration * fraction, Math.max(0, duration - 0.08))
     const mapped = mapPreviewTime(probe, visionSeconds(time, 3))
     if (!mapped.ok) unavailable('不能定位当前视频画面')
     const { requestedSeconds, pointSeconds, selection } = mapped
@@ -184,4 +188,14 @@ export async function capture(ctx: CaptureContext, plan: ReferenceFramePlan) {
     type: 'image_asset' as const,
     sample: { assetVersionId: v.versionId, digest: v.sha256, mediaType: v.contentType },
   }
+}
+
+function checkLayoutTiming(probe: ProbeResultV3, artifact: RenderArtifact, frame: number) {
+  if (
+    !Number.isSafeInteger(frame) ||
+    frame < 0 ||
+    frame >= artifact.frames ||
+    probe.frameRateNumerator !== artifact.fps * probe.frameRateDenominator
+  )
+    unavailable('排版帧或帧率与当前动画不符')
 }

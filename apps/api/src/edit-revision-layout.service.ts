@@ -1,3 +1,4 @@
+import { displayChoice, setDisplayFrame } from './edit-revision-display.js'
 import { EditRevisionDatabaseService } from './edit-revision-database.service.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { isDeepStrictEqual } from 'node:util'
@@ -22,9 +23,13 @@ function stale(): never {
   throw new EditRevisionError('EDIT_REVISION_STALE', '排版预览已失效，请重新选择方案')
 }
 function layoutOf({ scope, flow }: Context, slot: string) {
-  const candidate = flow.state.candidates.find((c) => c.kind === 'layout' && c.slot === slot)
-  if (flow.stage !== 'screenshots' || flow.screenshotMode !== 'layouts' || candidate?.kind !== 'layout')
-    stale()
+  displayChoice(flow, slot)
+  const { referencePalette, proposalLayoutKey } = flow.state.binding
+  const candidate =
+    flow.screenshotMode === 'reference' && referencePalette
+      ? { kind: 'layout' as const, palette: referencePalette, layoutKey: proposalLayoutKey, variant: 0 }
+      : flow.state.candidates.find((c) => c.kind === 'layout' && c.slot === slot)
+  if (!candidate || candidate.kind === 'frame') stale()
   const { layoutKey, variant, palette } = candidate
   const screenshotDigest = digestOf({
     actor: scope.userId,
@@ -92,7 +97,8 @@ export class EditRevisionLayoutService {
       approvalId: null,
       approvedByUserId: null,
     })
-    const take = () => this.capture.auto({ ...ctx, layout: mode }, artifact, () => this.check(ctx))
+    const { frame } = displayChoice(flow, slot)
+    const take = () => this.capture.auto({ ...ctx, frame, layout: mode }, artifact, () => this.check(ctx))
     const { images } =
       mode === 'existing'
         ? await take()
@@ -101,9 +107,13 @@ export class EditRevisionLayoutService {
     return images[0] ?? stale()
   }
   async prepare(ctx: Context, body: unknown) {
-    const { slot, version, renderId } = parseLayoutRequest(body)
+    const { slot, version, renderId, setFrame } = parseLayoutRequest(body)
     if (version !== ctx.flow.version) stale()
     const layout = layoutOf(ctx, slot)
+    if (setFrame !== undefined) {
+      await this.check(ctx)
+      return setDisplayFrame(await this.resources.approvalDb.store(), ctx, slot, setFrame)
+    }
     if (!renderId) {
       await this.check(ctx)
       const key = layout.screenshotDigest

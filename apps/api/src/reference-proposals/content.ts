@@ -94,7 +94,7 @@ export function parseProposalContent(
   frameCount: number,
 ): ProposalContent | undefined {
   if (!isRecord(value)) return undefined
-  const keys = Object.keys(value)
+  const keys = Object.keys(value).filter((key) => key !== 'frame')
   if (keys.length !== CONTENT_KEYS.length || !CONTENT_KEYS.every((key) => keys.includes(key))) {
     return undefined
   }
@@ -102,7 +102,13 @@ export function parseProposalContent(
   if (fields === undefined) return undefined
   const citations = parseCitations(value.citations, kind, frameCount)
   if (citations === undefined) return undefined
-  return { ...fields, citations }
+  return {
+    ...fields,
+    citations,
+    ...(typeof value.frame === 'number' && Number.isSafeInteger(value.frame) && value.frame >= 0
+      ? { frame: value.frame }
+      : {}),
+  }
 }
 
 export function applyContentEdit(

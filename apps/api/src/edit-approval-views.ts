@@ -1,3 +1,4 @@
+import { displayChoices } from './edit-approval/display.js'
 import { cardBoxes } from './render/card-layout.js'
 import type { AnimationPlayback } from './animation-platform.service.js'
 import { frameCandidateOf } from './edit-approval/candidates.js'
@@ -212,6 +213,7 @@ export function flowDetailView(
     referenceFrameCount: state.referenceFrames.length,
     layoutRound: state.layoutRound,
     seenCount: state.seen.length,
+    ...(record.stage === 'screenshots' ? { displayFrames: displayChoices(state) } : {}),
     screenshotSnapshot: state.screenshotSnapshot
       ? lockedSnapshotView(state.screenshotSnapshot, playbacks.frames)
       : null,

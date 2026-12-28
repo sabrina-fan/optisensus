@@ -292,14 +292,18 @@ export class EditApprovalBindingService {
     const snapshot = await this.snapshotOf(scope, input.animationSnapshotId)
     const { proposal } = await this.proposalRecord(scope, input.proposalId)
     const layoutSeed = this.layoutSeedOf(proposal.content)
+    const hint = proposal.content.frame === undefined ? {} : { proposalFrame: proposal.content.frame }
     if (proposal.kind === 'layouts') {
       return {
         title: proposal.content.title,
-        binding: this.bindingFor(snapshot, proposal, {
-          analysisId: null,
-          interval: null,
-          source: null,
-        }),
+        binding: {
+          ...hint,
+          ...this.bindingFor(snapshot, proposal, {
+            analysisId: null,
+            interval: null,
+            source: null,
+          }),
+        },
         timeline: { ...snapshot.plan.payload.timeline },
         layoutSeed,
         referenceFrames: [],
@@ -310,6 +314,7 @@ export class EditApprovalBindingService {
       title: proposal.content.title,
       binding: {
         ...resolved.binding,
+        ...hint,
         referencePalette: layoutSeed.palette,
         animationSnapshotId: snapshot.record.id,
         animationSnapshotDigest: snapshot.plan.snapshotDigest,

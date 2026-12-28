@@ -48,7 +48,7 @@ export function useLayoutPreview(
 }
 
 type ChoiceProps = {
-  choices: { slot: string; name: string }[]
+  choices: NonNullable<RevisionWorkspaceData['edit']['layoutChoices']>
   slot: string
   busy: boolean
   pending: boolean
@@ -70,6 +70,7 @@ function LayoutChoice({
   showError,
   reset,
 }: ChoiceProps) {
+  const chosen = choices.find((c) => c.slot === slot)
   return (
     <>
       <label className={styles.field}>
@@ -83,6 +84,7 @@ function LayoutChoice({
           ))}
         </select>
       </label>
+      <FrameLabel chosen={chosen} />
       {slot && (
         <div className={styles.actions}>
           <button
@@ -109,5 +111,15 @@ function LayoutChoice({
         />
       )}
     </>
+  )
+}
+
+function FrameLabel({ chosen }: { chosen: ChoiceProps['choices'][number] | undefined }) {
+  if (!chosen?.fps || chosen.frame === undefined) return null
+  return (
+    <span>
+      {chosen.reason} · 第 {chosen.frame} 帧 · {(chosen.frame / chosen.fps).toFixed(3)}{' '}
+      秒（可在截图审批中换帧）
+    </span>
   )
 }

@@ -311,8 +311,15 @@ function layoutSlot(slot: unknown) {
 }
 export function parseLayoutRequest(value: unknown) {
   if (!isObject(value)) invalid()
-  checkKeys(value, ['expectedFlowVersion', 'slot', 'renderId'])
+  checkKeys(value, ['expectedFlowVersion', 'slot', 'renderId', 'setFrame'])
+  const setFrame = value.setFrame
+  if (
+    setFrame !== undefined &&
+    (value.renderId !== undefined || (setFrame !== null && typeof setFrame !== 'number'))
+  )
+    invalid()
   return {
+    setFrame,
     slot: layoutSlot(value.slot),
     version: positiveInt(value.expectedFlowVersion, 'expectedFlowVersion'),
     renderId: value.renderId === undefined ? undefined : requiredId(value.renderId, 'renderId'),

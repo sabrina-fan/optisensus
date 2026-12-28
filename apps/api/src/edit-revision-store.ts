@@ -294,7 +294,7 @@ async function publishLayout(
       ...scope,
       id: flowId,
       stage: 'screenshots',
-      screenshotMode: 'layouts',
+      screenshotMode: flow.screenshotMode,
       version,
       updatedAt,
       animationSnapshotId: record.snapshotId,

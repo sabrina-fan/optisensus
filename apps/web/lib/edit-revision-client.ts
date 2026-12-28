@@ -322,3 +322,15 @@ function readLayout(
     throw new Error('排版预览与所选方案不符')
   return { preview, previewUrl }
 }
+
+export async function chooseDisplayFrame(
+  base: string,
+  expectedFlowVersion: number,
+  slot: string,
+  setFrame: number | null,
+) {
+  const response = await fetch(base + '/layout-preview', postInit({ expectedFlowVersion, slot, setFrame }))
+  const body = await readJsonRecord(response)
+  if (!response.ok || !body || typeof body.version !== 'number')
+    throw new Error(safeErrorMessage(body, '方案已变化，请刷新后重新选择'))
+}
