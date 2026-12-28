@@ -358,6 +358,13 @@ test('CY-011 模型停用、撤权与过期分别提示，系统认证和供应�
   await denied('BOOK_AI_FAILED', 'AI 生成稿件失败，请稍后重试。', 502)
   assert.deepEqual(studioDetailOf(await snapshotStudio(ctx, group, id)).ideas, [])
   assert.equal(simulator.operations.length, 0)
+  simulator.failNextSubmit(400, 'MODEL_CONFIG_INVALID')
+  await denied('MODEL_CONFIG_UNAVAILABLE', '选题模型配置无效，请联系管理员检查工作台模型设置。', 503)
+  simulator.failNextSubmit(500, 'MODEL_CONFIG_UNAVAILABLE')
+  await denied('BOOK_AI_FAILED', 'AI 生成稿件失败，请稍后重试。', 502)
+  simulator.failNextSubmit(503, 'MODEL_CONFIG_INVALID')
+  await denied('BOOK_AI_FAILED', 'AI 生成稿件失败，请稍后重试。', 502)
+  assert.deepEqual(studioDetailOf(await snapshotStudio(ctx, group, id)).ideas, [])
   assert.equal(studioDetailOf(await submit()).ideas.length, 3)
 })
 

@@ -16,6 +16,7 @@ import {
 } from './book-studio-gateway-text.js'
 import { normalizedContentType } from './book-gateway-support.js'
 import { BookError } from './books/errors.js'
+import { ModelConfigRejected } from './model-gateway-http.js'
 import { ModelSelectionService } from './model-selection.service.js'
 import { IdentityService } from './identity.service.js'
 import { platformTraceId } from './mp-005-contract.js'
@@ -384,6 +385,14 @@ export class BookStudioPlatformService {
       })
       return result
     } catch (error) {
+      if (error instanceof ModelConfigRejected) {
+        throw new AccessError(
+          error.code,
+          '选题模型配置无效，请联系管理员检查工作台模型设置。',
+          error.status,
+          error.reason,
+        )
+      }
       if (error instanceof AccessError) {
         const failure = ideaFailures.find(([status, code]) => status === error.status && code === error.code)
         if (failure) throw new AccessError(error.code, failure[2], error.status, error.reason)

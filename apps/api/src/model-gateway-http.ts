@@ -1,6 +1,6 @@
-import { accessFail } from './access-policy.js'
+import { AccessError, accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
-import { platformTraceId } from './mp-005-contract.js'
+import { MP005_PATHS, platformTraceId } from './mp-005-contract.js'
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 import { failPlatformContentTypeIfDenied, platformProblemCode } from './platform-upstream-failures.js'
 import { createServiceToken } from './service-token.js'
@@ -31,6 +31,7 @@ type FailureRule = readonly [
 ]
 
 type FailurePolicy = 'validation' | 'execution'
+type GatewayRoute = { readonly method: string; readonly path: string }
 
 const FAILURE_RULES: readonly FailureRule[] = [
   [400, 'INVALID_REQUEST', 400, 'INVALID_INPUT', '请求参数不合法'],
@@ -100,14 +101,28 @@ function matchRule(status: number, code: string): FailureRule | undefined {
   return FAILURE_RULES.find((item) => item[0] === status && item[1] === code)
 }
 
+// 对外与配置暂不可用共用脱敏响应，内部只标记受理前明确拒绝的提交。
+export class ModelConfigRejected extends AccessError {
+  constructor() {
+    super('MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用', 503, 'model_config_rejected')
+  }
+}
+
+function isModelSubmission(route?: GatewayRoute): boolean {
+  return (
+    route?.method === 'POST' && (route.path === MP005_PATHS.invocations || route.path === MP005_PATHS.stream)
+  )
+}
+
 export function failModelUpstream(
   status: number,
   payload: unknown,
   policy: FailurePolicy,
-  path?: string,
+  route?: GatewayRoute,
 ): never {
-  const code = platformProblemCode(payload, path)
+  const code = platformProblemCode(payload, route?.path)
   if (policy === 'execution' && status === 400 && code === 'MODEL_CONFIG_INVALID') {
+    if (isModelSubmission(route)) throw new ModelConfigRejected()
     accessFail('MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用', 503, 'model_config_unavailable')
   }
   const rule = code === undefined ? undefined : matchRule(status, code)
@@ -200,8 +215,8 @@ export class ModelGatewayTransport {
     return { config, environment, resolvedTrace, token }
   }
 
-  failUpstream(status: number, payload: unknown): never {
-    failModelUpstream(status, payload, this.failurePolicy)
+  failUpstream(status: number, payload: unknown, route?: GatewayRoute): never {
+    failModelUpstream(status, payload, this.failurePolicy, route)
   }
 
   streamFailure(code: string): { readonly code: string; readonly message: string } {
@@ -245,7 +260,7 @@ export class ModelGatewayTransport {
     } catch {
       responseInvalid()
     }
-    if (!response.ok) failModelUpstream(response.status, payload, this.failurePolicy, path)
+    if (!response.ok) this.failUpstream(response.status, payload, { method, path })
     return { status: response.status, payload }
   }
 }

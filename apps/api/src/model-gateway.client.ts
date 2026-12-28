@@ -179,7 +179,7 @@ export class ModelGatewayClient {
         if (idle.signal.aborted) throw error
         responseInvalid()
       }
-      this.transport.failUpstream(response.status, payloadError)
+      this.transport.failUpstream(response.status, payloadError, { method: 'POST', path: MP005_PATHS.stream })
     }
     if (!isEventStream(response.headers.get('content-type') ?? '')) responseInvalid()
     return body
