@@ -1,3 +1,6 @@
+import { priceHistory, type Estimate } from './model-config-prices.js'
+import { parseEnvelope } from './mp-005-views.js'
+import { platformProblemCode } from './platform-upstream-failures.js'
 import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type PlatformAdminJwtConfig } from './identity-config.js'
 import {
@@ -33,6 +36,13 @@ export type PlatformAdminCaller = {
   readonly ownerNamespace?: string
 }
 
+function rejectPriceConflict(path: string, status: number, payload: unknown) {
+  if (path === MP005_PATHS.costPrices && status === 409) {
+    const code = platformProblemCode(payload)
+    if (code === 'PRICE_CONFLICT' || code === 'ACCOUNT_LIMIT_CONFLICT')
+      accessFail(code, '价格版本、生效时间或账户上限冲突', 409, 'price_conflict')
+  }
+}
 export class ModelConfigClient {
   private readonly platform: PlatformConfig
   private readonly adminConfig: PlatformAdminJwtConfig | undefined
@@ -104,8 +114,27 @@ export class ModelConfigClient {
     } catch {
       responseInvalid()
     }
+    rejectPriceConflict(path, response.status, payload)
     if (!response.ok) failModelUpstream(response.status, payload, 'validation')
     return { status: response.status, payload }
+  }
+
+  async prices(caller: PlatformAdminCaller, profileKey: string, traceId: string) {
+    const result = await this.request(
+      caller,
+      traceId,
+      'GET',
+      MP005_PATHS.costPrices + '?profileKey=' + encodeURIComponent(profileKey),
+    )
+    const history = priceHistory(result.payload, profileKey)
+    if (result.status !== 200 || !history) responseInvalid()
+    return history
+  }
+
+  async publishEstimate(caller: PlatformAdminCaller, input: Estimate, traceId: string) {
+    const result = await this.request(caller, traceId, 'POST', MP005_PATHS.costPrices, input)
+    if (result.status !== 200 || parseEnvelope(result.payload)?.priceVersion !== input.priceVersion)
+      responseInvalid()
   }
 
   async listProfiles(

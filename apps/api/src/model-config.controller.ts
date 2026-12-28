@@ -15,6 +15,20 @@ function adminAuthOf(request: FastifyRequest): PlatformAdminAuth {
 export class ModelConfigController {
   constructor(@Inject(ModelConfigService) private readonly config: ModelConfigService) {}
 
+  @Get(`${platformBase}/prices`)
+  prices(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'model-config.request_failed', () =>
+      this.config.prices(adminAuthOf(request), queryOf(request)),
+    )
+  }
+
+  @Post(`${platformBase}/prices`)
+  publishEstimate(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'model-config.request_failed', () =>
+      this.config.publishEstimate(adminAuthOf(request), request.body),
+    )
+  }
+
   @Get(`${platformBase}/profiles`)
   listPlatformProfiles(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'model-config.request_failed', () =>

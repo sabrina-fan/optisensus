@@ -1,3 +1,4 @@
+import { loadWorkbench } from '../../workbench-session.ts'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -203,10 +204,12 @@ function SettingsMeta({ detail }: { detail: WorkbenchDetail }) {
 }
 
 function WorkbenchSettingsView({
+  platformAdmin,
   detail,
   workspaces,
   selected,
 }: {
+  platformAdmin: boolean
   detail: WorkbenchDetail
   workspaces: readonly WorkspaceEntry[]
   selected: WorkbenchCandidate
@@ -232,6 +235,11 @@ function WorkbenchSettingsView({
             </p>
           </div>
           <div className="detail-header-actions">
+            {platformAdmin && (
+              <a className="os-button os-button--secondary" href="/admin/prices">
+                视频估价
+              </a>
+            )}
             <a
               className="os-button os-button--ghost"
               href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
@@ -249,6 +257,10 @@ function WorkbenchSettingsView({
   )
 }
 
+async function isPlatformAdmin(baseUrl: string, cookie: string) {
+  const session = await loadWorkbench(baseUrl, cookie)
+  return session.kind === 'data' && session.data.user.platformAdmin
+}
 export default async function ModelSettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const query = await searchParams
   const cookie = readSessionCookie(await cookies())
@@ -282,6 +294,7 @@ export default async function ModelSettingsPage({ searchParams }: { searchParams
   if (result.kind === 'unavailable') return <SettingsUnavailable message={result.message} />
   return (
     <WorkbenchSettingsView
+      platformAdmin={await isPlatformAdmin(baseUrl, cookie)}
       detail={result.data}
       workspaces={workspaces}
       selected={{

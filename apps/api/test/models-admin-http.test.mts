@@ -1,3 +1,4 @@
+import { price, assertPriceRejections } from './support/mp-005-price-scenarios.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import {
@@ -335,4 +336,42 @@ test('MP-005-C 平台管理员可创建、轮换与吊销共享凭据且响应�
   const output = ctx.harness.output()
   assert.ok(!output.includes(createSecret), '日志不得包含创建凭据明文')
   assert.ok(!output.includes(rotateSecret), '日志不得包含轮换凭据明文')
+})
+
+test('MP-VIDEO-PRICE 仅平台管理员可读写视频估价，拒绝伪造来源与非法单位', async () => {
+  await assertPriceRejections(ctx)
+  const trace = 'trace-estimate-1'
+  const result = await contextApi(ctx, '/prices', {
+    method: 'POST',
+    body: price,
+    headers: { 'x-trace-id': trace },
+  })
+  assert.equal(result.status, 200)
+  assertRecordedAdminRequest(
+    ctx,
+    ctx.harness.simulator.requests.at(-1),
+    'POST',
+    '/v1/models/cost/prices',
+    trace,
+  )
+  assert.equal((await contextApi(ctx, '/prices', { method: 'POST', body: price })).status, 200)
+  assert.equal(
+    (await contextApi(ctx, '/prices', { method: 'POST', body: { ...price, perUnits: 2 } })).status,
+    409,
+  )
+  const history = await contextApi(ctx, '/prices?profileKey=video-main')
+  assert.equal(history.status, 200)
+  assertNoLeak(history, [ctx.ns, 'synthetic-secret'])
+  const logs = await waitForModelLogs(ctx.harness, (entries) =>
+    entries.some(
+      (entry) =>
+        entry.traceId === trace && entry.action === 'models.prices.publish' && entry.outcome === 'ok',
+    ),
+  )
+  assert.ok(
+    logs.some(
+      (entry) =>
+        entry.traceId === trace && entry.actorId === ctx.actorId && entry.priceVersion === price.priceVersion,
+    ),
+  )
 })

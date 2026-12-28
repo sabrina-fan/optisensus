@@ -151,3 +151,42 @@ test('价目来源与启用标记可省略，未知来源不能发布价目', ()
   expect(valid({ ...price, priceSource: 'unknown' })).toBe(false)
   expect(valid({ ...price, enabled: 0 })).toBe(false)
 })
+
+test('管理员历史保留明确零价、停用与无账户，拒绝混入凭据', () => {
+  const valid = validator('PriceHistory')
+  const price = {
+    channel: 'vendor/main',
+    modelId: 'model',
+    priceVersion: 'v1',
+    resolution: '720p',
+    inputType: 'text',
+    unit: 'request',
+    perUnits: 1,
+    estimateUnits: 1,
+    minimumUnits: 0,
+    estimateBasis: 'request',
+    priceSource: 'admin',
+    enabled: false,
+    unitPriceCny: amount('0.000000'),
+    effectiveAt: '2026-01-01T00:00:00.000Z',
+  }
+  const history = {
+    contractVersion: '0.8.0',
+    traceId: 'trace',
+    profileKey: 'video',
+    profileVersion: 1,
+    modelId: 'model',
+    channel: 'vendor/main',
+    limitCny: null,
+    prices: [price],
+  }
+  expect(valid(history)).toBe(true)
+  for (const change of [
+    { secret: 'synthetic' },
+    { unitPriceCny: null },
+    { priceSource: 'unknown' },
+    { perUnits: 0 },
+  ]) {
+    expect(valid({ ...history, prices: [{ ...price, ...change }] })).toBe(false)
+  }
+})

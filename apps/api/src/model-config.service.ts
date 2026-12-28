@@ -1,3 +1,4 @@
+import { prices, publishEstimate } from './model-config-price-actions.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
@@ -39,6 +40,12 @@ export class ModelConfigService {
   private summaryOf = profileAuditSummary
   private credentialSummaryOf = credentialAuditSummary
 
+  prices(auth: PlatformAdminAuth, query: Record<string, unknown>) {
+    return prices(this.kit, auth, query)
+  }
+  publishEstimate(auth: PlatformAdminAuth, body: unknown) {
+    return publishEstimate(this.kit, auth, body)
+  }
   async listProfiles(
     auth: PlatformAdminAuth,
     route: ModelRoute | undefined,

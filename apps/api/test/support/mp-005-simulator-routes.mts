@@ -331,7 +331,7 @@ async function dispatch(ctx: RouteContext): Promise<void> {
   }
   const parts = requireParts(ctx.url.pathname)
   if (await dispatchInvocation(ctx, method, parts)) return
-  if (isAdminRequest(parts)) {
+  if (isAdminRequest(parts) || ctx.url.pathname === '/v1/models/cost/prices') {
     await handleSimulatorAdmin(ctx, parts)
     return
   }

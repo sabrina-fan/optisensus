@@ -1,0 +1,55 @@
+.page.page {
+  width: min(100%, 1160px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.page.page form label {
+  flex: 1 1 20%;
+  min-width: min(185px, 100%);
+}
+.scroll {
+  overflow: auto;
+}
+.scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.scroll caption {
+  text-align: left;
+  color: var(--os-color-text-muted);
+  padding-bottom: 12px;
+}
+.scroll :is(th, td) {
+  text-align: left;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--os-color-border);
+  min-width: 94px;
+}
+.scroll th {
+  background: var(--os-color-surface-muted);
+}
+.scroll td:first-child {
+  min-width: 115px;
+}
+.scroll td:nth-child(2) {
+  min-width: 112px;
+}
+.scroll td:nth-child(7) {
+  min-width: 82px;
+}
+.scroll td div {
+  display: flex;
+  gap: 12px;
+}
+.scroll button {
+  background: none;
+  color: var(--os-color-accent);
+  padding: 4px 0;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.scroll button:hover {
+  text-decoration: underline;
+}

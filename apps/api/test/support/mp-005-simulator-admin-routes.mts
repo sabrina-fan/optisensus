@@ -339,8 +339,57 @@ async function handleProfiles(ctx: AdminContext, parts: readonly string[], metho
   await handleProfileRoute(ctx, claims, profileKey, parts, method)
 }
 
+const priceRows = new WeakMap<AdminContext['state'], Record<string, unknown>[]>()
+
+async function simulatePrices(ctx: AdminContext, method: string) {
+  adminClaims(ctx)
+  const channel = 'vendor/main'
+  const prices = priceRows.get(ctx.state) ?? [
+    {
+      profileKey: 'video-main',
+      modelId: 'video-model',
+      channel,
+      priceVersion: 'provider-1',
+      priceSource: 'provider',
+      resolution: '480p',
+      inputType: 'video',
+      unit: 'request',
+      perUnits: 1,
+      estimateUnits: 1,
+      estimateBasis: 'second',
+      minimumUnits: 1,
+      enabled: true,
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      unitPriceCny: { currency: 'CNY', amount: '0.000000' },
+    },
+  ]
+  if (method === 'GET') {
+    sendJson(
+      ctx.response,
+      200,
+      envelope(ctx, {
+        profileKey: ctx.url.searchParams.get('profileKey'),
+        profileVersion: 1,
+        modelId: 'video-model',
+        channel,
+        limitCny: { currency: 'CNY', amount: '100.000000' },
+        prices: prices.filter((item) => item.profileKey === ctx.url.searchParams.get('profileKey')),
+        secret: 'synthetic-secret',
+      }),
+    )
+    return
+  }
+  const body = await bodyOf(ctx)
+  if (!isRecord(body) || body.priceSource !== 'admin' || body.expectedProfileVersion !== 1) invalid()
+  const previous = prices.find((item) => item.priceVersion === body.priceVersion)
+  if (previous && previous.perUnits !== body.perUnits) throw new SimHttpError(409, 'PRICE_CONFLICT')
+  if (!previous) priceRows.set(ctx.state, [{ ...body, channel, secret: 'synthetic-secret' }, ...prices])
+  sendJson(ctx.response, 200, envelope(ctx, { priceVersion: body.priceVersion }))
+}
+
 export async function handleSimulatorAdmin(ctx: AdminContext, parts: readonly string[]): Promise<void> {
   const method = ctx.request.method ?? 'GET'
+  if (parts[2] === 'cost') return simulatePrices(ctx, method)
   if (parts[2] === 'profiles') return handleProfiles(ctx, parts, method)
   if (parts[2] === 'credentials') return handleCredentials(ctx, parts, method)
   throw new SimHttpError(404, 'NOT_FOUND')

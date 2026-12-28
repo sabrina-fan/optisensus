@@ -49,6 +49,9 @@ export async function Directory() {
   if (!result) return <p role="alert">无法获取空间列表，请刷新重试。</p>
   return (
     <>
+      <a className={styles.item} href="/admin/prices">
+        视频估价
+      </a>
       <Accounts />
       <ResetRequests />
       <section>

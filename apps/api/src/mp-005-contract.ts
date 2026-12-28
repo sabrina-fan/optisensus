@@ -55,6 +55,7 @@ export const MP005_CATALOG_ACCEPT = 'application/vnd.mp005.chat+json, applicatio
 
 export const MP005_PATHS = {
   capabilities: '/v1/models/capabilities',
+  costPrices: '/v1/models/cost/prices',
   costQuote: '/v1/models/cost/quote',
   invocations: '/v1/models/invocations',
   stream: '/v1/models/invocations/stream',

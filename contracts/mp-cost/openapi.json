@@ -113,6 +113,38 @@
             "description": "输入、权限、价目、余额或账单校验失败。不可据此推断费用为零。"
           }
         }
+      },
+      "get": {
+        "operationId": "listModelPrices",
+        "summary": "平台管理员以 model.admin 查询视频档案当前渠道和各渠道历史版本，按生效时间倒序",
+        "parameters": [
+          {
+            "name": "profileKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^\\S(?:.*\\S)?$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "当前账户不存在时 limitCny 为 null。沿用 MP-005 响应版本。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistory"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "输入、权限、价目、余额或账单校验失败。不可据此推断费用为零。"
+          }
+        }
       }
     },
     "/v1/models/cost/bills": {
@@ -326,6 +358,12 @@
           "enabled": {
             "type": "boolean",
             "description": "省略时沿用原价目生效规则。"
+          },
+          "expectedProfileVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "视频估价携带查询时的已发布档案版本。旧调用可省略。"
           }
         }
       },
@@ -896,6 +934,176 @@
               "state": {
                 "const": "confirmed"
               }
+            }
+          }
+        }
+      },
+      "PriceVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "modelId",
+          "priceVersion",
+          "resolution",
+          "inputType",
+          "unit",
+          "unitPriceCny",
+          "perUnits",
+          "minimumUnits",
+          "estimateBasis",
+          "estimateUnits",
+          "effectiveAt",
+          "priceSource",
+          "enabled",
+          "channel"
+        ],
+        "properties": {
+          "modelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "priceVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "resolution": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "inputType": {
+            "type": "string",
+            "enum": [
+              "text",
+              "image",
+              "video",
+              "audio"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "total_tokens",
+              "input_tokens",
+              "output_tokens",
+              "audio_ms",
+              "characters",
+              "request"
+            ]
+          },
+          "unitPriceCny": {
+            "$ref": "#/components/schemas/Cny"
+          },
+          "perUnits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "minimumUnits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "estimateBasis": {
+            "type": "string",
+            "enum": [
+              "request",
+              "second"
+            ]
+          },
+          "estimateUnits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "effectiveAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"
+          },
+          "priceSource": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "admin"
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "省略时沿用原价目生效规则。"
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 161,
+            "description": "供应商标识与渠道别名，不含密钥。"
+          }
+        }
+      },
+      "PriceHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contractVersion",
+          "traceId",
+          "profileKey",
+          "modelId",
+          "profileVersion",
+          "channel",
+          "limitCny",
+          "prices"
+        ],
+        "properties": {
+          "contractVersion": {
+            "const": "0.8.0"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "profileKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "modelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^\\S(?:.*\\S)?$"
+          },
+          "profileVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 161,
+            "description": "供应商标识与渠道别名，不含密钥。"
+          },
+          "limitCny": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cny"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceVersion"
             }
           }
         }
