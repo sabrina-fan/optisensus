@@ -31,7 +31,15 @@ export async function setup(s: WorkflowWebServices) {
     const workflows = base + '/projects/' + project.id + '/workflows'
     const url =
       s.webBase + '/workbench/' + workbench + '/projects/' + project.id + '/workflows?workspaceId=' + ws
-    return { workbench, base, workflows, url, assign, owner: role === 'admin' ? user : manager }
+    return {
+      workbench,
+      entitlementId,
+      base,
+      workflows,
+      url,
+      assign,
+      owner: role === 'admin' ? user : manager,
+    }
   }
   const ic = await open('ic', 'admin')
   const cy = await open('cy', 'member')
@@ -73,7 +81,13 @@ const terms = [
 ]
 export async function fund(ctx: Context, target: Target, limitAmount: number) {
   for (const { unit } of terms) {
-    const body = { userId: ctx.user.userId, model, unit, limitAmount }
+    const body = {
+      userId: ctx.user.userId,
+      model,
+      unit,
+      limitAmount,
+      entitlementId: target.entitlementId,
+    }
     const put = (cookie: string) =>
       permissionApiRequest(ctx.s.apiBase, target.base + '/usage/budgets', { method: 'PUT', cookie, body })
     if (target.workbench === 'cy') expect((await put(ctx.user.cookie)).status).toBe(403)
