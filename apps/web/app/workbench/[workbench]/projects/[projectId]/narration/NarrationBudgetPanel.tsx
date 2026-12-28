@@ -1,5 +1,6 @@
 'use client'
 
+import { parseBudget } from '../../../../../../lib/narration-form.ts'
 import { formatAmount, unitLabel } from '../../../../../../lib/narration-format.ts'
 import type { JmTaskBudgetRequest, JmTaskBudgetRow } from '../../../../../../lib/narration-budget-types.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
@@ -20,6 +21,11 @@ function amountText(value: number | null): string {
   return value === null ? '待核价' : formatAmount(value)
 }
 
+function budgetStatus(budget: BudgetView, pending: boolean) {
+  if (budget.paused) return `已暂停（${budget.pause_message ?? budget.pause_reason ?? '额度受限'}）`
+  return pending ? '额度未暂停' : '额度充足，可提交'
+}
+
 function BudgetStatusHeader({
   budget,
   loading,
@@ -31,7 +37,7 @@ function BudgetStatusHeader({
   disabled: boolean
   onRefresh: () => void
 }) {
-  const paused = budget?.paused ?? false
+  const pending = budget?.requests.some((request) => request.status === 'review_required') ?? false
   return (
     <div className={styles.panelHead}>
       <div>
@@ -43,10 +49,10 @@ function BudgetStatusHeader({
       <div className={styles.actions}>
         {budget ? (
           <span
-            className={paused ? styles.dangerBadge : styles.okBadge}
+            className={budget.paused ? styles.dangerBadge : styles.okBadge}
             data-testid="narration-budget-status"
           >
-            {paused ? `已暂停（${budget.pause_message ?? budget.pause_reason ?? '额度受限'}）` : '可提交'}
+            {budgetStatus(budget, pending)}
           </span>
         ) : null}
         <button
@@ -59,6 +65,11 @@ function BudgetStatusHeader({
           {loading ? '核价中…' : '刷新报价与账本'}
         </button>
       </div>
+      {pending && budget && (
+        <p role="status" className={styles.noticeError} data-testid="narration-budget-review">
+          供应商费用待核对。当前共预留 {formatAmount(budget.reserved_total)} 微元，待核费用尚未计入实耗。
+        </p>
+      )}
     </div>
   )
 }
@@ -74,6 +85,7 @@ function BudgetCapEditor({
   onDraftChange: (value: string) => void
   onSave: () => void
 }) {
+  const parsed = parseBudget(budgetCapDraft)
   return (
     <div className={styles.actions}>
       <label className={styles.segmentDuration}>
@@ -83,7 +95,10 @@ function BudgetCapEditor({
           data-testid="narration-budget-cap-input"
           type="number"
           step="1"
-          min="0"
+          min="1"
+          max={Number.MAX_SAFE_INTEGER}
+          aria-invalid={!parsed.ok}
+          aria-describedby={parsed.ok ? undefined : 'jm-budget-cap-error'}
           value={budgetCapDraft}
           disabled={disabled}
           onChange={(event) => onDraftChange(event.target.value)}
@@ -98,6 +113,11 @@ function BudgetCapEditor({
       >
         更新任务预算
       </button>
+      {!parsed.ok && (
+        <p id="jm-budget-cap-error" role="alert" className={styles.noticeError}>
+          {parsed.message}
+        </p>
+      )}
     </div>
   )
 }
@@ -127,8 +147,8 @@ function BudgetSummaryStrip({ budget }: { budget: BudgetView }) {
         data-testid="narration-budget-reconcile"
       >
         {budget.reconciliation.balanced
-          ? `已对账（${budget.reconciliation.entry_count} 条分录）`
-          : '存在账本差异'}
+          ? `内部账本已对账（${budget.reconciliation.entry_count} 条分录）`
+          : '内部账本存在差异'}
       </span>
     </div>
   )

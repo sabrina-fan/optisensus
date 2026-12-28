@@ -1,3 +1,9 @@
+import {
+  captureDrawer,
+  checkBudgetInput,
+  createCapTask,
+  rejectZero,
+} from './support/jm-009-budget-checks.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
@@ -13,6 +19,11 @@ import {
   type NarrationWebServices,
 } from './support/jm-001-narration-web-services.mts'
 import {
+  createGenerationTaskViaApi,
+  getGenerationViaApi,
+  seedGenerationWebProfiles,
+  seedGenerationWebUsage,
+  WEB_GEN_PROFILE,
   getBudgetViaApi,
   getTaskViaApi,
   ownerApi,
@@ -33,7 +44,7 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
-    screenshotDir: '.scratch/delivery/evidence/JM-009',
+    screenshotDir: test.info().outputPath('budget'),
     label: 'JM-009',
     batch: 'jm009web',
     email: 'web-jm-009-owner@example.test',
@@ -131,8 +142,7 @@ async function submitRealBudgetGeneration(taskId: string) {
 
 async function verifyRequoteReserveReleaseAndSettle(page: Page, taskId: string): Promise<void> {
   // Budget 0 rejected and preserves old value.
-  await page.getByTestId('narration-budget-cap-input').fill('0')
-  await clickAndAwait(page, page.getByTestId('narration-budget-cap-save'), 'PUT', '/budget', 422)
+  await rejectZero(page, services, taskId)
   await expectNotice(page, 'error', '大于 0')
 
   // Raise task budget to 1200 -> shortfall clears.
@@ -236,5 +246,46 @@ test('只读成员可查看预算预估、预留、实耗与对账明细，全�
   await services.screenshot(page, '06-viewer-readonly.png')
   await assertNoSecretLeak(page, traffic, services, expectedOperations)
   expect(services.simulator.operations).toHaveLength(expectedOperations)
+  expect(blocked).toEqual([])
+})
+
+test('任务预算原文校验拒绝精度丢失，安全边界单次写入', async ({ page }) => {
+  const taskId = await createCapTask(services)
+  const { blocked } = await openOwner(page)
+  await page.locator(`[data-task-id="${taskId}"][data-testid="narration-task-item"]`).click()
+  await checkBudgetInput(page, services, taskId)
+  expect(blocked).toEqual([])
+})
+
+test('供应商费用待核对时保留预留，内部账本平衡不代表结清', async ({ page }) => {
+  seedGenerationWebProfiles(services)
+  await seedGenerationWebUsage(services)
+  const taskId = await createGenerationTaskViaApi(services, {
+    name: '合成晨间播报',
+    profileKey: WEB_GEN_PROFILE,
+    segments: [{ text: '海风吹过树梢。', duration: 5 }],
+  })
+  services.simulator.setNextUsageOverride({ state: 'unknown', feeUnknown: true })
+  const attempt = await submitGenerationViaApi(services, taskId, 1, 'jm009-fee-pending')
+  const { blocked } = await openOwner(page)
+  await page.locator(`[data-task-id="${taskId}"][data-testid="narration-task-item"]`).click()
+  await page.getByRole('button', { name: '预算 5000 微元' }).click()
+  const status = page.getByTestId('narration-budget-status')
+  const review = page.getByTestId('narration-budget-review')
+  await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('500')
+  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('0')
+  await expect(review).toContainText('供应商费用待核对')
+  await expect(review).toContainText('500 微元')
+  await expect(status).not.toContainText('可提交')
+  await expect(page.getByTestId('narration-budget-reconcile')).toContainText('内部账本已对账')
+  await expect(page.getByTestId('narration-budget-reserve-1')).toBeDisabled()
+  await captureDrawer(page, 'pending')
+  const invocation = services.simulator.invocation(services.namespace, attempt.invocationId!)
+  services.simulator.setUsageOverride(invocation!.usageId, undefined)
+  await getGenerationViaApi(services, taskId)
+  await clickAndAwait(page, page.getByTestId('narration-budget-refresh'), 'GET', '/budget', 200)
+  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('80')
+  await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('0')
+  await expect(review).toHaveCount(0)
   expect(blocked).toEqual([])
 })
