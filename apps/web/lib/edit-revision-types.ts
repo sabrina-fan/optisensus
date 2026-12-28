@@ -253,6 +253,7 @@ export type RevisionWorkspaceData = {
   templates: RevisionTemplateOption[]
   modelProfiles: RevisionModelOption[]
   patchInputVersion?: 2
+  patchVisionVersion?: 1
   selectedPatchProfileKey?: string | null
   approvals: RevisionApprovalSummary[]
 }

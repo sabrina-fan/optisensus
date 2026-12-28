@@ -11,6 +11,7 @@ import {
   revisionErrorText,
   undoRevision,
   type CreateAnnotationRequest,
+  type GeneratePatchRequest,
 } from '../../../../../../lib/edit-revision-client.ts'
 import { currentCyActor } from '../../../../../../lib/cy-attempt.ts'
 import { submitRevisionDraft } from '../../../../../../lib/edit-revision-retry.ts'
@@ -23,15 +24,10 @@ type Runner = (
   fallbackText: string,
 ) => Promise<boolean>
 
-type PatchGenerateInput = {
-  templateId: string
-  templateVersion: number
-  profileKey: string
-  prompt: string
-  includeCurrentFrames?: true
-  annotationIds: string[]
-  replacementAsset: { assetId: string; versionId: string } | null
-}
+export type PatchGenerateInput = Omit<
+  GeneratePatchRequest,
+  'inputVersion' | 'expectedRevision' | 'expectedFlowVersion' | 'idempotencyKey' | 'parameters'
+>
 
 function useRevisionRunner(
   setData: (next: RevisionWorkspaceData) => void,

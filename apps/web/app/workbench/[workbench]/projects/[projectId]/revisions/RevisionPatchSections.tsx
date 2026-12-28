@@ -7,6 +7,7 @@ import {
   summarizeDiffEntry,
 } from '../../../../../../lib/edit-revision-model.ts'
 import type { RevisionPatch, RevisionWorkspaceData } from '../../../../../../lib/edit-revision-types.ts'
+import { hasOriginalVision, imageLabel } from './RevisionPatchVision.tsx'
 import styles from './edit-revision.module.css'
 
 export function PatchCard({
@@ -239,6 +240,16 @@ export function AnnotationCheckboxes({
           />
           <span>
             引用 R{ann.targetRevision} 批注（{ann.attachments.length} 图）
+            {hasOriginalVision(data) && (
+              <>
+                {' '}
+                {ann.attachments.map(imageLabel).join('、')} ·{' '}
+                {ann.attachments
+                  .reduce((text, image) => text.replace(image.marker, ''), ann.body)
+                  .trim()
+                  .slice(0, 45)}
+              </>
+            )}
           </span>
         </label>
       ))}
