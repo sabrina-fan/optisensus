@@ -1,6 +1,6 @@
 import './support/ic-005-video.mts'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import { chromium, expect, type Page } from '@playwright/test'
 import { directorServices, owner, create, type Owner } from './support/ic-005-services.mts'
 import { permissionPasswords } from './support/permissions-web-fixtures.mts'
@@ -96,7 +96,7 @@ async function startDirector(page: Page, web: string, user: Owner) {
   await expect(by('director-stage')).toHaveAttribute('data-ready', 'true')
 }
 
-test('正式画布取消不留暂存，写入失败保留快照，重试两张仅生成一版', { timeout: 105000 }, async (t) => {
+async function openShotCanvas(t: TestContext) {
   const services = await directorServices()
   t.after(() => services.close())
   const user = await owner(services.apiBase, 'orbit')
@@ -109,6 +109,55 @@ test('正式画布取消不留暂存，写入失败保留快照，重试两张�
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   await startDirector(page, services.webBase, user)
+  return { page, user, prior, blocked }
+}
+
+test(
+  'IC-DIR-SHOT 同画布四向写回后追加十二向中的两张，重开保留六张图与来源',
+  { timeout: 105000 },
+  async (t) => {
+    const { page, user, prior, blocked } = await openShotCanvas(t)
+    await page.getByTestId('director-add-character').click()
+    await page.getByTestId('camera-fov').fill('34')
+    await expect(page.getByTestId('director-save-status')).toContainText('已保存')
+    const initial = await readScene(user, prior.id)
+    const pending = page.getByTestId('pending-shot')
+    const hashes: string[] = []
+    for (const [name, count, selected] of [
+      ['环绕四方位', 4, 4],
+      ['环绕十二方位', 12, 2],
+    ] as const) {
+      await page.getByRole('button', { name }).click()
+      await expect(pending).toHaveCount(count, { timeout: 30000 })
+      for (let index = 0; index < selected; index++) {
+        const shot = pending.nth(index)
+        await shot.getByRole('checkbox').check()
+        hashes.push((await shot.getAttribute('data-sha256'))!)
+      }
+      const saved = page.waitForResponse(
+        (r) => r.request().method() === 'PUT' && r.url().endsWith('/document'),
+      )
+      await page.getByRole('button', { name: '写回所选（' + selected + '）' }).click()
+      assert.equal((await saved).status(), 200)
+      await expect(pending).toHaveCount(count - selected)
+    }
+    const final = await readScene(user, prior.id)
+    assert.equal(final.version, initial.version + 2)
+    assert.equal(final.document.edges.length, 6)
+    await page.reload()
+    await page.getByTestId('canvas-item').filter({ hasText: prior.name }).click()
+    for (const [i, hash] of hashes.entries()) {
+      const node = page.getByTestId('graph-node-director-shot-' + (i + 1))
+      await expect(node).toHaveAttribute('data-sha256', hash)
+      await expect(node).toHaveAttribute('data-width', '1280')
+      await expect(node).toHaveAttribute('data-height', '720')
+    }
+    assert.deepEqual(blocked, [])
+  },
+)
+
+test('正式画布取消不留暂存，写入失败保留快照，重试两张仅生成一版', { timeout: 105000 }, async (t) => {
+  const { page, user, prior, blocked } = await openShotCanvas(t)
   const by = (id: string) => page.getByTestId(id)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const shots = by('pending-shot')
