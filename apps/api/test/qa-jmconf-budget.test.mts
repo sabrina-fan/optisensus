@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { after, before, test, type TestContext } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import { narrationBase, requestsOf, submitCurrent } from './support/jm-010-generation-api-checks.mts'
 import { assertJmError, jmSend, jmTaskPath } from './support/jm-http-flow.mts'
 import { channel } from 'node:diagnostics_channel'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import {
   currentTask,
   readBudget,
   type GenerationBase,
   generationResponseOf,
+  generationOf,
+  getGeneration,
   invocationSubmitBodies,
   refreshGeneration,
   GENERATION_ASYNC_PROFILE,
@@ -88,37 +90,54 @@ test('JM-009 停用拒绝新增占额，已预留同键重放保留原单', asyn
   assert.deepEqual(replay.ledger_entries, original.ledger_entries)
 })
 
-for (const remake of [false, true]) {
-  test(`JM-010/012 ${remake ? '重做' : '首次'}预留取得旧配置后发布新版，发送前释放且不扣款`, async () => {
-    const base = await narrationBase(env, remake ? 'conf-remake' : 'conf-first')
+// 仅在本用例的模拟网关转发能力查询前读回目标尝试，不依赖预览与预检的查询次数。
+function publishAtReservation(t: TestContext, base: GenerationBase, key: string, reserved: boolean) {
+  const forward = globalThis.fetch
+  const capabilities = base.models.url + '/v1/models/capabilities'
+  let published = false
+  t.mock.method(globalThis, 'fetch', async (...args: Parameters<typeof fetch>) => {
+    const url = args[0]
+    if (!published && typeof url === 'string' && url.split('?')[0] === capabilities) {
+      const view = generationOf(await getGeneration(base))
+      const attempt = view.attempts.find(
+        (a) => a.idempotencyKey === key && a.attemptId === view.activeAttemptId,
+      )
+      const amount = attempt?.reservedAmount
+      const ready = reserved ? typeof amount === 'number' && amount > 0 : amount === null
+      if (ready && !published) {
+        publish(base)
+        published = true
+      }
+    }
+    return forward(...args)
+  })
+  return () => assert.ok(published, '未到达目标尝试的换版同步点')
+}
+
+for (const [name, scenario] of [
+  ['首次预留取得旧配置后发布新版，发送前释放且不扣款', 'first'],
+  ['重做预留取得旧配置后发布新版，发送前释放且不扣款', 'remake'],
+  ['重做预留前发布新版，不占额、不发送且不扣款', 'early'],
+] as const) {
+  test(`JM-010/012 ${name}`, async (t) => {
+    const base = await narrationBase(env, 'conf-' + scenario)
+    const remake = scenario !== 'first'
+    const reserved = scenario !== 'early'
     if (remake) generationResponseOf(await submitCurrent(base, 1, 'conf-original'))
     const preview = remake ? previewOf(await previewRemake(base, 1)) : null
     const beforeBudget = await readBudget(base)
     const sent = invocationSubmitBodies(base).length
-    const events = channel('http.server.response.finish')
-    const host = new URL(base.models.url).host
-    // 模拟器按预览（仅重做）、生成预检、预留返回 v1，随后热发布。
-    let remaining = remake ? 3 : 2
-    function change(message: unknown) {
-      const { response } = message as { response: ServerResponse }
-      if (
-        response.req.headers.host === host &&
-        response.req.url?.startsWith('/v1/models/capabilities') &&
-        --remaining === 0
-      )
-        publish(base)
-    }
-    events.subscribe(change)
-    const result = await (
-      preview
-        ? remakeGeneration(base, {
-            segmentIndex: 1,
-            idempotencyKey: 'conf-replace',
-            expectedVersion: preview.taskVersion,
-            previewSignature: preview.previewSignature,
-          })
-        : submitCurrent(base, 1, 'conf-submit')
-    ).finally(() => events.unsubscribe(change))
+    const idempotencyKey = remake ? 'conf-replace' : 'conf-submit'
+    const assertPublished = publishAtReservation(t, base, idempotencyKey, reserved)
+    const result = await (preview
+      ? remakeGeneration(base, {
+          segmentIndex: 1,
+          idempotencyKey,
+          expectedVersion: preview.taskVersion,
+          previewSignature: preview.previewSignature,
+        })
+      : submitCurrent(base, 1, idempotencyKey))
+    assertPublished()
     const budget = await readBudget(base)
     assert.deepEqual(
       [
@@ -130,7 +149,25 @@ for (const remake of [false, true]) {
       [409, 0, 0, 0],
     )
     assertJmError(result, base.group, 409, 'JM_MODEL_CONFIG_CHANGED')
-    assert.ok(requestsOf(budget, 1).some((r) => r.status === 'released'))
+    if (!reserved) {
+      assert.deepEqual(budget.requests, beforeBudget.requests)
+      assert.deepEqual(budget.ledger_entries, beforeBudget.ledger_entries)
+      return
+    }
+    const added = requestsOf(budget, 1).filter(
+      (r) => !beforeBudget.requests.some((b) => b.idempotency_key === r.idempotency_key),
+    )
+    assert.deepEqual(
+      added.map((r) => r.status),
+      ['released'],
+    )
+    const entries = budget.ledger_entries.slice(beforeBudget.ledger_entries.length)
+    assert.deepEqual(
+      entries.map((e) => e.kind),
+      ['reserve', 'release'],
+    )
+    assert.ok(entries[0]!.reserved_delta > 0)
+    assert.equal(entries[1]!.reserved_delta, -entries[0]!.reserved_delta)
   })
 }
 
