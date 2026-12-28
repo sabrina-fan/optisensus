@@ -1,14 +1,22 @@
 import { isRecord } from './mp-005-simulator-shared.mts'
 
+function userText(content: unknown) {
+  const first: unknown = Array.isArray(content) ? content[0] : content
+  const text = isRecord(first) && first.type === 'text' ? first.text : first
+  return typeof text === 'string' ? text : null
+}
+
 function extractContextJson(input: Record<string, unknown>): Record<string, unknown> | null {
   const messages = input.messages
   if (!Array.isArray(messages)) return null
   for (const message of messages) {
-    if (!isRecord(message) || message.role !== 'user' || typeof message.content !== 'string') continue
-    const idx = message.content.indexOf('上下文：')
+    if (!isRecord(message) || message.role !== 'user') continue
+    const text = userText(message.content)
+    if (!text) continue
+    const idx = text.indexOf('上下文：')
     if (idx < 0) continue
     try {
-      const parsed: unknown = JSON.parse(message.content.slice(idx + '上下文：'.length))
+      const parsed: unknown = JSON.parse(text.slice(idx + '上下文：'.length))
       return isRecord(parsed) ? parsed : null
     } catch {
       return null

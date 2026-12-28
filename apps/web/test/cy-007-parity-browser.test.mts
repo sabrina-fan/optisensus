@@ -64,6 +64,7 @@ test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, a
     const model = await verifyPatchSelection(page)
     await t.test('JPEG 编码期间跳转，保留点击时的播放器时间和标签', async () => {
       await captureWhilePlaying(page)
+      await verifyFrameChoice(page)
     })
     await t.test('首个预览已保存但响应丢失，再按生成只取回一份', async () => {
       const keys: string[] = []
@@ -75,6 +76,7 @@ test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, a
             'idempotencyKey' in payload &&
             typeof payload.idempotencyKey === 'string',
         )
+        assert.ok('includeCurrentFrames' in payload && payload.includeCurrentFrames === true)
         keys.push(payload.idempotencyKey)
         const response = await route.fetch()
         if (keys.length === 1 && response.status() === 201) await route.abort()
@@ -117,6 +119,7 @@ async function verifyPatchSelection(page: Page) {
 }
 
 async function verifyLongPrompt(page: Page) {
+  await page.unroute('**/patches/generate')
   const input = page.getByTestId('rev-patch-prompt-input')
   const generate = page.getByTestId('rev-generate-patch-button')
   const long = '甲'.repeat(13_999) + '尾'
@@ -155,4 +158,19 @@ async function verifyLegacyPrompt(page: Page) {
   await expect(input.locator('..')).toContainText('/4000')
   await input.fill('甲'.repeat(4001))
   await expect(page.getByTestId('rev-generate-patch-button')).toBeDisabled()
+}
+
+async function verifyFrameChoice(page: Page) {
+  await expect(page.getByText('此模型仅接收批注文字和定位信息')).toBeVisible()
+  await page.getByTestId('rev-model-select').selectOption('recipe-patch-selected')
+  const send = page.getByRole('checkbox', { name: '向模型发送 1 张当前画面' })
+  await expect(send).not.toBeChecked()
+  await send.check()
+  const model = page.getByTestId('rev-model-select')
+  await model.selectOption('recipe-patch-default')
+  await expect(send).toHaveCount(0)
+  await model.selectOption('recipe-patch-selected')
+  await expect(send).not.toBeChecked()
+  await send.check()
+  await send.locator('../..').screenshot({ path: '../../.cache/cyrevise34/frame-consent.png' })
 }

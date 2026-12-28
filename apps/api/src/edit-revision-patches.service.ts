@@ -1,4 +1,6 @@
-import { isDeepStrictEqual } from 'node:util'
+import { EditRevisionAnnotationsService } from './edit-revision-annotations.service.js'
+import { resolvePatchFrames } from './edit-revision-frames.js'
+import { replayOrConflict } from './edit-revision-replay.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { EditApprovalHttpScope } from './edit-approval-http-support.js'
 import { editApprovalScopeOf } from './edit-approval-http-support.js'
@@ -34,41 +36,14 @@ import {
 import type { EditPatchRecord, EditRevisionRecord } from './edit-revision/types.js'
 import { requestDigestOf } from './observability-records.js'
 
-function requestedReplacement(patch: EditPatchRecord): GeneratePatchBody['replacementAsset'] {
-  if (patch.modelInvocation.replacementAsset !== undefined) return patch.modelInvocation.replacementAsset
-  const op = patch.operations.find((item) => item.op === 'replace_asset')
-  return op ? { assetId: op.assetId, versionId: op.versionId } : null
-}
-
 @Injectable()
 export class EditRevisionPatchesService {
   constructor(
     @Inject(EditRevisionContextService) private readonly context: EditRevisionContextService,
     @Inject(EditRevisionModelService) private readonly model: EditRevisionModelService,
+    @Inject(EditRevisionAnnotationsService) private readonly annotations: EditRevisionAnnotationsService,
     @Inject(EditRevisionResourcesService) private readonly resources: EditRevisionResourcesService,
   ) {}
-
-  private replayOrConflict(
-    existing: EditPatchRecord,
-    request: GeneratePatchBody,
-  ): { replayed: true; patch: EditPatchRecord } {
-    const original: GeneratePatchBody = {
-      prompt: existing.prompt,
-      templateId: existing.templateId,
-      templateVersion: existing.templateVersion,
-      profileKey: existing.modelProfileKey,
-      parameters: existing.modelInvocation.parameters,
-      annotationIds: existing.annotationIds,
-      expectedRevision: existing.baseRevision,
-      expectedFlowVersion: existing.baseFlowVersion,
-      idempotencyKey: existing.idempotencyKey,
-      replacementAsset: requestedReplacement(existing),
-    }
-    if (!isDeepStrictEqual(original, request)) {
-      throw new EditRevisionError('EDIT_REVISION_PATCH_CONFLICT', '幂等键对应不同的补丁生成请求')
-    }
-    return { replayed: true, patch: existing }
-  }
 
   private async resolveModelPatchInput(
     scope: EditApprovalHttpScope,
@@ -87,7 +62,27 @@ export class EditRevisionPatchesService {
       if (!entry) throw new EditRevisionError('EDIT_REVISION_ANNOTATION_NOT_FOUND', '批注不存在或无权访问')
       return entry
     })
-    return { template, replacement, selected }
+    const frames = parsed.includeCurrentFrames
+      ? await resolvePatchFrames(
+          (att) => this.annotations.resolvePatchImage(scope, att),
+          flow.version,
+          selected,
+        )
+      : undefined
+    const context = {
+      frames,
+      template: {
+        templateId: template.templateId,
+        version: template.version,
+        snapshotHash: template.snapshotHash,
+        name: template.name,
+      },
+      annotations: selected,
+      replacementAsset: replacement
+        ? { assetId: replacement.assetId, versionId: replacement.versionId, fileName: replacement.fileName }
+        : null,
+    }
+    return { template, selected, context }
   }
 
   private async invokeAndBuildPatch(
@@ -97,7 +92,7 @@ export class EditRevisionPatchesService {
     parsed: GeneratePatchBody,
     inputVersion: 1 | 2,
   ): Promise<EditPatchRecord> {
-    const { template, replacement, selected } = await this.resolveModelPatchInput(scope, flow, parsed)
+    const { template, selected, context } = await this.resolveModelPatchInput(scope, flow, parsed)
     const generated = await this.model.generatePatch({
       scope: editApprovalScopeOf(scope),
       editFlowId: flow.id,
@@ -109,16 +104,7 @@ export class EditRevisionPatchesService {
       edit: revisionEditOf(flow),
       prompt: parsed.prompt,
       revision: current,
-      template: {
-        templateId: template.templateId,
-        version: template.version,
-        snapshotHash: template.snapshotHash,
-        name: template.name,
-      },
-      annotations: selected,
-      replacementAsset: replacement
-        ? { assetId: replacement.assetId, versionId: replacement.versionId, fileName: replacement.fileName }
-        : null,
+      ...context,
     })
     assertSelectedAsset(generated.patch.operations, parsed.replacementAsset)
     const replaceOp = generated.patch.operations.find((op) => op.op === 'replace_asset')
@@ -141,7 +127,11 @@ export class EditRevisionPatchesService {
       annotationIds: selected.map((e) => e.id),
       idempotencyKey: parsed.idempotencyKey,
       profileKey: parsed.profileKey,
-      invocation: { ...generated.invocation, replacementAsset: parsed.replacementAsset },
+      invocation: {
+        ...generated.invocation,
+        ...(context.frames ? { includeCurrentFrames: true } : {}),
+        replacementAsset: parsed.replacementAsset,
+      },
       operations: generated.patch.operations,
       diff,
       draft,
@@ -163,7 +153,7 @@ export class EditRevisionPatchesService {
     const findExisting = () =>
       store.findPatchByIdempotency(editApprovalScopeOf(scope), flow.id, parsed.idempotencyKey)
     const existing = await findExisting()
-    if (existing) return this.replayOrConflict(existing, parsed)
+    if (existing) return replayOrConflict(existing, parsed)
     assertRevisionFresh({ revision: current.revision, flowVersion: flow.version }, parsed)
     const preview = await this.invokeAndBuildPatch(scope, flow, current, parsed, patchInputVersion(body))
     let saved: EditPatchRecord
@@ -173,7 +163,7 @@ export class EditRevisionPatchesService {
       // 两个会话可能同时读到空记录，按流程与幂等键回读唯一胜出的预览。
       const winner = await findExisting()
       if (!winner) throw error
-      return this.replayOrConflict(winner, parsed)
+      return replayOrConflict(winner, parsed)
     }
     await this.context.audit(scope, 'generate_edit_patch', {
       resourceType: 'edit_patch',

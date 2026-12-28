@@ -233,6 +233,8 @@ async function selectPatchModel(
     profileKey,
     modelId: 'vendor-recipe-patch-v1',
     purpose: 'recipe.patch',
+    provider: 'bailian',
+    capabilities: ['text.generate', 'vision.analyze'],
     parameters: { reasoning_effort: { type: 'enum', enum: ['low', 'xhigh'] } },
   })
   simulator.publish(ownerNamespace, profileKey, {})

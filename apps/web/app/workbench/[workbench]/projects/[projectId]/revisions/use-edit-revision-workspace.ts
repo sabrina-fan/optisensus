@@ -28,6 +28,7 @@ type PatchGenerateInput = {
   templateVersion: number
   profileKey: string
   prompt: string
+  includeCurrentFrames?: true
   annotationIds: string[]
   replacementAsset: { assetId: string; versionId: string } | null
 }

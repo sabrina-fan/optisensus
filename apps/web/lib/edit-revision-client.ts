@@ -123,6 +123,7 @@ export type GeneratePatchRequest = {
   profileKey: string
   parameters?: Record<string, unknown>
   prompt: string
+  includeCurrentFrames?: true
   annotationIds: string[]
   expectedRevision: number
   expectedFlowVersion: number

@@ -1,3 +1,4 @@
+import { checkPatchFrames } from './support/edit-revision-frames.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkLongPrompt } from './support/edit-revision-long-prompt.mts'
@@ -192,6 +193,7 @@ async function checkFinal(s: Scenario, preview: string, output: string) {
   assert.equal(reopened.patches.length, 3)
   assert.equal(reopened.revisions.length, 1)
   assert.deepEqual(reopened.currentRevision.recipe, initial.currentRevision.recipe)
+  return { newer, older }
 }
 
 function expectedAttachments({
@@ -313,7 +315,7 @@ test('CY-007 业务改片出口按审批阶段携带当前版本，预览与重�
     const scenario = await setup(env)
     const { prior, preview, output, sha } = await checkStages(scenario)
     env.modelsSimulator!.loseNextResponseAfterCommit()
-    await checkFinal(scenario, preview, output)
+    const ids = await checkFinal(scenario, preview, output)
     const sim = env.modelsSimulator!
     assert.equal(
       sim.requests.filter((r) => r.method === 'GET' && r.path.endsWith('/invocations/lookup')).length,
@@ -342,6 +344,9 @@ test('CY-007 业务改片出口按审批阶段携带当前版本，预览与重�
     await t.test('输入框与消息字节上限', () => checkBoundaries(scenario))
     await t.test('新版说明 14000 字完整送达并可重开，超一字不发单', () => checkLongPrompt(scenario))
     await t.test('改片按台选档案继承参数，单次覆盖与同键重放隔离', () => checkPatchSelection(scenario, sim))
+    await t.test('视觉档案仅接收选中的当前画面，历史图只定位，重放不再发单', () =>
+      checkPatchFrames(scenario, sim, ids, (seconds) => annotate(scenario, 3, '补充画面', output, seconds)),
+    )
   } finally {
     await env.stop()
   }

@@ -27,6 +27,7 @@ export type CreateAnnotationBody = {
 }
 
 export type GeneratePatchBody = {
+  includeCurrentFrames?: true
   templateId: string
   templateVersion: number
   profileKey: string
@@ -196,12 +197,19 @@ export function patchInputVersion(body: unknown): 1 | 2 {
   return 2
 }
 
+function parseFrameChoice(value: unknown, version: 1 | 2): Pick<GeneratePatchBody, 'includeCurrentFrames'> {
+  if (value === undefined) return {}
+  if (version !== 2 || value !== true) invalid()
+  return { includeCurrentFrames: true }
+}
+
 export function parseGeneratePatchBody(body: unknown, selection?: ModelSelectionInput): GeneratePatchBody {
   if (!isObject(body)) invalid()
   checkKeys(body, [
     'templateId',
     'templateVersion',
     'inputVersion',
+    'includeCurrentFrames',
     'profileKey',
     'parameters',
     'prompt',
@@ -211,7 +219,8 @@ export function parseGeneratePatchBody(body: unknown, selection?: ModelSelection
     'idempotencyKey',
     'replacementAsset',
   ])
-  const limit = patchInputVersion(body) === 2 ? 14_000 : 4000
+  const version = patchInputVersion(body)
+  const limit = version === 2 ? 14_000 : 4000
   if (typeof body.prompt !== 'string' || body.prompt.trim().length === 0 || body.prompt.length > limit) {
     invalid(`改片说明须在 1～${limit} 个字符之间`)
   }
@@ -223,6 +232,7 @@ export function parseGeneratePatchBody(body: unknown, selection?: ModelSelection
     templateId: requiredId(body.templateId, 'templateId'),
     templateVersion: positiveInt(body.templateVersion, 'templateVersion'),
     profileKey,
+    ...parseFrameChoice(body.includeCurrentFrames, version),
     parameters: { ...defaults, ...parseParameters(body.parameters) },
     prompt,
     annotationIds: parseAnnotationIds(body.annotationIds),

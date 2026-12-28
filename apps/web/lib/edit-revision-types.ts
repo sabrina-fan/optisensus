@@ -221,6 +221,7 @@ type RevisionTemplateOption = {
 }
 
 type RevisionModelOption = {
+  supportsFrames?: boolean
   profileKey: string
   displayName: string
   purpose: string

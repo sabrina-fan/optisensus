@@ -1,3 +1,4 @@
+import { supportsPatchFrames } from './edit-revision-frames.js'
 import { annotationForFlow } from './edit-revision/annotations.js'
 import type { AnimationRenderRecord } from './animation/types.js'
 import type { ApprovalRecord, EditApprovalFlowRecord } from './edit-approval/types.js'
@@ -176,6 +177,7 @@ function modelProfileView(profile: ModelCapabilityView): Record<string, unknown>
     displayName: profile.displayName,
     purpose: profile.purpose,
     available: profile.available,
+    supportsFrames: supportsPatchFrames(profile),
     unavailableReason: profile.unavailableReason,
     configVersion: profile.configVersion,
   }

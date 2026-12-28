@@ -1,3 +1,4 @@
+import { supportsPatchFrames, type PatchFrames } from './edit-revision-frames.js'
 import { createHash } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
@@ -34,7 +35,7 @@ function modelIdempotencyKey(scope: EditRevisionScope, editFlowId: string, reque
 
 type RevisionEdit = ReturnType<typeof revisionEditOf>
 
-function feedbackAttachments(selected: readonly EditAnnotationRecord[]) {
+function feedbackAttachments(selected: readonly EditAnnotationRecord[], attached?: PatchFrames) {
   const frames: string[] = []
   let image = 0
   const annotations = selected.map((ann) => ({
@@ -46,15 +47,17 @@ function feedbackAttachments(selected: readonly EditAnnotationRecord[]) {
       image += 1
       const sourceVersionId = att.sourceVersionId ?? null
       const seconds = Number(att.savedSeconds)
-      if (att.kind !== 'static' && sourceVersionId) {
+      // 图文请求中的序号对应实际出站顺序。未发出的帧只在批注中保留定位。
+      const sentIndex = attached ? attached.positions.indexOf(image) + 1 : image
+      if (att.kind !== 'static' && sourceVersionId && sentIndex) {
         // Preserve the original spaced JSON and number spelling in the locator.
         frames.push(
-          `{"image": ${image}, "seconds": ${seconds}, "version": ${JSON.stringify(sourceVersionId)}}`,
+          `{"image": ${sentIndex}, "seconds": ${seconds}, "version": ${JSON.stringify(sourceVersionId)}}`,
         )
       }
       return {
         sequence: att.sequence,
-        image,
+        image: sentIndex || null,
         savedSeconds: att.savedSeconds,
         versionId: att.versionId,
         sourceVersionId,
@@ -68,6 +71,7 @@ function feedbackAttachments(selected: readonly EditAnnotationRecord[]) {
 }
 
 function patchMessages(input: {
+  frames?: PatchFrames | undefined
   edit: RevisionEdit
   revision: EditRevisionRecord
   template: { templateId: string; version: number; snapshotHash: string; name: string }
@@ -77,6 +81,7 @@ function patchMessages(input: {
 }): Record<string, unknown>[] {
   const { annotations, frames } = feedbackAttachments(
     input.annotations.map((ann) => annotationForFlow(ann, input.edit.flowVersion)),
+    input.frames,
   )
   const feedback = frames.length
     ? `${input.prompt}\n\n播放器取帧（图片序号、所用版本和播放器时间，仅用于定位）：[${frames.join(', ')}]`
@@ -89,6 +94,7 @@ function patchMessages(input: {
     annotations,
     replacementAsset: input.replacementAsset,
   }
+  const text = `请基于以下版本化模板与当前配方上下文生成结构化补丁。\n修改要求：${feedback}\n上下文：${JSON.stringify(context)}`
   return [
     {
       role: 'system',
@@ -97,7 +103,7 @@ function patchMessages(input: {
     },
     {
       role: 'user',
-      content: `请基于以下版本化模板与当前配方上下文生成结构化补丁。\n修改要求：${feedback}\n上下文：${JSON.stringify(context)}`,
+      content: input.frames ? [{ type: 'text', text }, ...input.frames.images] : text,
     },
   ]
 }
@@ -186,6 +192,16 @@ export class EditRevisionModelService {
     }
   }
 
+  private async requireVision(scope: EditRevisionScope, userId: string, profileKey: string) {
+    const profiles = await this.listProfiles(scope, userId)
+    if (!profiles.some((p) => p.profileKey === profileKey && supportsPatchFrames(p))) {
+      throw new EditRevisionError(
+        'EDIT_REVISION_INVALID_INPUT',
+        '所选模型无法读取画面，请选择已授权的视觉模型',
+      )
+    }
+  }
+
   async generatePatch(input: {
     scope: EditRevisionScope
     editFlowId: string
@@ -195,12 +211,14 @@ export class EditRevisionModelService {
     edit: RevisionEdit
     requestKey: string
     inputVersion?: 1 | 2
+    frames?: PatchFrames | undefined
     prompt: string
     revision: EditRevisionRecord
     template: { templateId: string; version: number; snapshotHash: string; name: string }
     annotations: readonly EditAnnotationRecord[]
     replacementAsset: { assetId: string; versionId: string; fileName: string } | null
   }): Promise<{ invocation: PatchModelTrace; patch: RecipePatchOutput }> {
+    if (input.frames) await this.requireVision(input.scope, input.userId, input.profileKey)
     const client = this.modelApi(input.scope, input.userId)
     const caller: ModelGatewayCaller = { ownerNamespace: input.scope.ownerNamespace, actorId: input.userId }
     const key = modelIdempotencyKey(input.scope, input.editFlowId, input.requestKey)

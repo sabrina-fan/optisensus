@@ -26,6 +26,7 @@ type Props = {
     templateVersion: number
     profileKey: string
     prompt: string
+    includeCurrentFrames?: true
     annotationIds: string[]
     replacementAsset: { assetId: string; versionId: string } | null
   }) => Promise<boolean>
@@ -81,6 +82,44 @@ function useReplacementUploader(
   return { replacementKey, setReplacementKey, uploading, uploadedAsset, handleUpload, reset }
 }
 
+function useFrameChoice(data: RevisionWorkspaceData, profileKey: string, ids: string[]) {
+  const [approval, approve] = useState<string | null>(null)
+  const profile = data.modelProfiles.find((p) => p.profileKey === profileKey && p.available)
+  const frames = ids
+    .flatMap((id) => data.annotations.find((a) => a.id === id)?.attachments ?? [])
+    .filter((att) => !att.isHistorical && att.kind !== 'static')
+  const overLimit = frames.length > 3 || frames.reduce((sum, f) => sum + f.byteSize, 0) > 8 * 1024 * 1024
+  const visible = data.patchInputVersion === 2 && profile && frames.length > 0
+  const key =
+    visible && profile.supportsFrames && !overLimit
+      ? JSON.stringify([
+          data.edit.editId,
+          data.currentRevision.revision,
+          data.edit.version,
+          profileKey,
+          profile.configVersion,
+          ids,
+          frames.map((f) => [f.id, f.versionId, f.sha256]),
+        ])
+      : null
+  const checked = key !== null && approval === key
+  const clear = () => approve(null)
+  const control = !visible ? null : profile.supportsFrames && overLimit ? (
+    <p className={styles.note}>每次最多发送 3 张画面，合计不超过 8 MiB。请减少所选批注，或继续只发送文字。</p>
+  ) : key === null ? (
+    <p className={styles.note}>此模型仅接收批注文字和定位信息</p>
+  ) : (
+    <div>
+      <label className={styles.checkLabel}>
+        <input type="checkbox" checked={checked} onChange={(e) => approve(e.target.checked ? key : null)} />
+        向模型发送 {frames.length} 张当前画面
+      </label>
+      <p className={styles.note}>仅发送所选批注中的当前画面。历史画面仅用于定位，替换素材不会发送。</p>
+    </div>
+  )
+  return { checked, control, clear }
+}
+
 function usePatchDraft(props: Props) {
   const { workspaceId, projectId, data, onGenerate, onNotice, onError } = props
   const [chosen, setProfileKey] = useState<string | null>(null)
@@ -95,6 +134,7 @@ function usePatchDraft(props: Props) {
   const { templateId, templateVersion } = resolvePatchTemplateSelection(data, templateSelection)
   const [prompt, setPrompt] = useState('')
   const [selectedAnnotations, setSelectedAnnotations] = useState<string[]>([])
+  const frames = useFrameChoice(data, profileKey, selectedAnnotations)
   const uploader = useReplacementUploader(workspaceId, projectId, onNotice, onError)
   const submit = async () => {
     const ok = await onGenerate({
@@ -103,14 +143,18 @@ function usePatchDraft(props: Props) {
       profileKey,
       prompt,
       annotationIds: selectedAnnotations,
+      ...(frames.checked ? { includeCurrentFrames: true } : {}),
       replacementAsset: parseReplacementKey(uploader.replacementKey),
     })
     if (!ok) return
     setPrompt((current) => (current === prompt ? '' : current))
+    frames.clear()
     uploader.reset()
   }
-  const toggleAnnotation = (id: string, checked: boolean) =>
+  const toggleAnnotation = (id: string, checked: boolean) => {
+    frames.clear()
     setSelectedAnnotations((prev) => (checked ? [...prev, id] : prev.filter((item) => item !== id)))
+  }
   const changeTemplate = (id: string, ver?: number) => {
     const latest = data.templates.find((item) => item.templateId === id)?.latestVersion
     setTemplateSelection({
@@ -122,7 +166,11 @@ function usePatchDraft(props: Props) {
     templateId,
     templateVersion,
     profileKey,
-    setProfileKey,
+    frameControl: frames.control,
+    setProfileKey: (value: string) => {
+      frames.clear()
+      setProfileKey(value)
+    },
     prompt,
     setPrompt,
     selectedAnnotations,
@@ -223,6 +271,7 @@ export function RevisionPatchPanel(props: Props) {
         onSelect={s.uploader.setReplacementKey}
       />
       <AnnotationCheckboxes data={data} selected={s.selectedAnnotations} onToggle={s.toggleAnnotation} />
+      {canWrite && s.frameControl}
       <PatchPromptControls
         limit={data.patchInputVersion === 2 ? 14_000 : 4000}
         canWrite={canWrite}
