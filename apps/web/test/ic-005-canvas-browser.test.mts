@@ -387,3 +387,14 @@ test('IC-GLB 旧版工程保留原件直到确认保存，换设备不再迁移'
   await other.getByTestId('director-stage').screenshot({ path: resolve(evidence, 'migrated.png') })
   assert.deepEqual(await read(user, prior.id), saved)
 })
+
+test('IC-GLB 两名员工独立项目并行使用原版第三机位，换设备保留各自角色', { timeout: 105000 }, async (t) => {
+  const { simultaneousStages } = await import('./support/ic-005-pair.mts')
+  const services = await directorServices()
+  t.after(() => services.close())
+  const browser = await chromium.launch({
+    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+  })
+  t.after(() => browser.close())
+  await simultaneousStages(browser, services)
+})

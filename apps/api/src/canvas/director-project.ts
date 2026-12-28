@@ -17,7 +17,16 @@ import {
 type CanvasDirectorSchema = 'optisensus.director/1'
 type CanvasDirectorAssetKind = 'character' | 'model'
 type CanvasDirectorAssetSource = 'builtin' | 'fixture' | 'local'
-type CanvasDirectorAspectRatio = 'auto' | '1:1' | '2:1' | '3:4' | '4:3' | '16:9' | '21:9' | '9:16'
+type CanvasDirectorAspectRatio =
+  | 'auto'
+  | '1:1'
+  | '2:1'
+  | '3:4'
+  | '4:3'
+  | '16:9'
+  | '21:9'
+  | '9:16'
+  | '1908:802'
 type CanvasDirectorVec3 = [number, number, number]
 
 type CanvasDirectorAsset = {
@@ -86,6 +95,7 @@ const aspectRatios: readonly CanvasDirectorAspectRatio[] = [
   '16:9',
   '21:9',
   '9:16',
+  '1908:802',
 ]
 const colorPattern = /^#[0-9a-fA-F]{6}$/u
 const MAX_ASSETS = 128
