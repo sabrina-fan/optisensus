@@ -54,6 +54,16 @@ function platformFailure(): never {
   throw new BookError('BOOK_PLATFORM_FAILED', '中台服务暂不可用，请稍后重试。')
 }
 
+const ideaFailures = [
+  [403, 'MODEL_PROFILE_DISABLED', '模型已停用'],
+  [403, 'MODEL_AUTHORIZATION_REVOKED', '模型授权已撤销'],
+  [403, 'MODEL_AUTHORIZATION_EXPIRED', '模型授权已过期'],
+  [409, 'PRICING_RULE_MISSING', '任务定价或结算规则未配置'],
+  [409, 'BUDGET_ACCOUNT_MISSING', '用户预算账户未配置'],
+  [409, 'BUDGET_EXCEEDED', '用户预算不足，暂停提交'],
+  [503, 'SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未通过中台校验'],
+] as const
+
 function mapPlatformError(error: unknown, fallback: 'platform' | 'speech' | 'ai'): never {
   if (error instanceof BookError) throw error
   if (fallback === 'speech') throw new BookError('BOOK_SPEECH_FAILED', '配音对齐失败，请稍后重试。')
@@ -373,6 +383,10 @@ export class BookStudioPlatformService {
       })
       return result
     } catch (error) {
+      if (error instanceof AccessError) {
+        const failure = ideaFailures.find(([status, code]) => status === error.status && code === error.code)
+        if (failure) throw new AccessError(error.code, failure[2], error.status, error.reason)
+      }
       mapPlatformError(error, 'ai')
     }
   }

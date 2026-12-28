@@ -329,3 +329,77 @@ test('CY-011 同书并发登记和选稿各自保存，重复登记只占一条�
   assert.deepEqual(new Set(accounts), new Set(['合成甲', '合成乙']))
   assert.deepEqual(rows(await snapshotStudio(ctx, group, other.id)), [])
 })
+
+test('CY-011 模型停用、撤权与过期分别提示，系统认证和供应商拒绝不误报撤权', async (t) => {
+  const { ctx, group, id, simulator } = await setupBook(t, 'bookauth', [])
+  const profile = 'book-ideas-default'
+  const ns = group.namespace
+  const submit = () => generateIdeas(ctx, group, id, { mode: 'ai' })
+  async function denied(code: string, message: string, status = 403) {
+    const response = await submit()
+    assertError(response, status, code)
+    assert.deepEqual(response.body, { code, message })
+  }
+  simulator.setAuthorization(ns, profile, 'revoked', null)
+  await denied('MODEL_AUTHORIZATION_REVOKED', '模型授权已撤销')
+  simulator.setAuthorization(ns, profile, 'active', '2020-01-01T00:00:00.000Z')
+  await denied('MODEL_AUTHORIZATION_EXPIRED', '模型授权已过期')
+  simulator.setAuthorization(ns, profile, 'active', null)
+  simulator.setProfileEnabled(ns, profile, false)
+  await denied('MODEL_PROFILE_DISABLED', '模型已停用')
+  simulator.setProfileEnabled(ns, profile, true)
+  for (const code of ['FORBIDDEN', 'MODEL_ACCESS_DENIED', 'MODEL_CREDENTIAL_REVOKED']) {
+    simulator.failNext(403, code)
+    await denied('BOOK_AI_FAILED', 'AI 生成稿件失败，请稍后重试。', 502)
+  }
+  simulator.failNext(401, 'UNAUTHENTICATED')
+  await denied('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未通过中台校验', 503)
+  simulator.failNext(503, 'MODEL_AUTHORIZATION_REVOKED')
+  await denied('BOOK_AI_FAILED', 'AI 生成稿件失败，请稍后重试。', 502)
+  assert.deepEqual(studioDetailOf(await snapshotStudio(ctx, group, id)).ideas, [])
+  assert.equal(simulator.operations.length, 0)
+  assert.equal(studioDetailOf(await submit()).ideas.length, 3)
+})
+
+test('CY-011 选题预算缺价目、缺账户和余额不足均在发单前拒绝', async (t) => {
+  const { ctx, group, id, simulator, submissions } = await setupBook(t, 'bookfund', [])
+  const root = `/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy/usage`
+  const { cookie, userId } = group.account
+  const model = 'synthetic-book-ideas'
+  const fund = async (unit: string, limitAmount: number) => {
+    const response = await ctx.client.request(root + '/budgets', {
+      method: 'PUT',
+      cookie,
+      body: { userId, model, unit, limitAmount },
+    })
+    assert.equal(response.status, 200, response.text)
+  }
+  const submit = () => generateIdeas(ctx, group, id, { mode: 'ai' })
+  await fund('compute_ms', 100)
+  assertError(await submit(), 409, 'PRICING_RULE_MISSING')
+  const price = await ctx.client.request(root + '/pricing-rules', {
+    method: 'POST',
+    cookie,
+    body: {
+      taskKind: 'model_invocation',
+      operation: 'book.ideas',
+      model,
+      terms: [
+        { unit: 'total_tokens', estimateAmount: 100, multiplierNumerator: 1, multiplierDenominator: 1 },
+      ],
+    },
+  })
+  assert.equal(price.status, 201, price.text)
+  assertError(await submit(), 409, 'BUDGET_ACCOUNT_MISSING')
+  await fund('total_tokens', 99)
+  assertError(await submit(), 409, 'BUDGET_EXCEEDED')
+  assert.equal(submissions.length, 0)
+  assert.deepEqual(studioDetailOf(await snapshotStudio(ctx, group, id)).ideas, [])
+  await fund('total_tokens', 100)
+  simulator.setAuthorization(group.namespace, 'book-ideas-default', 'revoked', null)
+  assertError(await submit(), 403, 'MODEL_AUTHORIZATION_REVOKED')
+  assert.equal(submissions.length, 0)
+  simulator.setAuthorization(group.namespace, 'book-ideas-default', 'active', null)
+  assert.equal(studioDetailOf(await submit()).ideas.length, 3)
+  assert.equal(submissions.length, 1)
+})
