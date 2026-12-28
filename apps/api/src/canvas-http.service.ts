@@ -15,7 +15,6 @@ import {
   saveCanvasDocumentWithPersonalAssets,
 } from './canvas-personal-import.ts'
 import {
-  canvasFailureByCode,
   parseCaptureCanvasFrameBody,
   parseCanvasDeriveBody,
   parseCopyCanvasBody,
@@ -30,23 +29,17 @@ import {
   parseSaveCanvasDocumentBody,
   type CanvasParseResult,
 } from './canvas-http-policy.js'
-import { CanvasError, type CanvasScope } from './canvas/index.js'
+import { type CanvasHttpScope, type CanvasRoute, withCanvasScope } from './canvas-http-scope.js'
+import { type CanvasScope } from './canvas/index.js'
 import { parseExpectedVersion } from './canvas/scope.js'
 import { IdentityService } from './identity.service.js'
 import { parseImportArchive } from './imports/index.ts'
 import { PlatformAssetsClient } from './platform-assets.client.ts'
 import { PersonalAssetsDatabaseService } from './personal-assets-database.service.js'
-import { PERSONAL_ASSET_FAILURES, PersonalAssetError } from './personal-assets/errors.js'
 import { resolveApiConfig } from './platform-readiness.ts'
-import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
+import { WorkbenchAccessService } from './workbench-access.service.js'
 
-export type CanvasRoute = {
-  workspaceId: string
-  workbench: string
-  cookieHeader: string | undefined
-}
-
-type CanvasHttpScope = AuthorizedWorkbenchScope & { workbench: 'ic' }
+export type { CanvasHttpScope, CanvasRoute } from './canvas-http-scope.js'
 
 function canvasScopeOf(scope: CanvasHttpScope): CanvasScope {
   return {
@@ -59,15 +52,12 @@ function canvasScopeOf(scope: CanvasHttpScope): CanvasScope {
 @Injectable()
 export class CanvasService {
   private readonly guard = new AccessGuard()
-
-  constructor(
-    @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
-    @Inject(CanvasDatabaseService) private readonly database: CanvasDatabaseService,
-    @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
-    @Inject(PersonalAssetsDatabaseService) private readonly personal: PersonalAssetsDatabaseService,
-    @Inject(TaskDatabaseService) private readonly tasks: TaskDatabaseService,
-    @Inject(IdentityService) private readonly identity: IdentityService,
-  ) {}
+  @Inject(WorkbenchAccessService) private readonly workbench!: WorkbenchAccessService
+  @Inject(CanvasDatabaseService) private readonly database!: CanvasDatabaseService
+  @Inject(AssetDatabaseService) private readonly assets!: AssetDatabaseService
+  @Inject(PersonalAssetsDatabaseService) private readonly personal!: PersonalAssetsDatabaseService
+  @Inject(TaskDatabaseService) private readonly tasks!: TaskDatabaseService
+  @Inject(IdentityService) private readonly identity!: IdentityService
 
   private platform(): PlatformAssetsClient {
     return new PlatformAssetsClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
@@ -382,57 +372,10 @@ export class CanvasService {
     writable: boolean,
     operation: (scope: CanvasHttpScope) => Promise<T>,
   ): Promise<T> {
-    const authorized = await this.workbench.authorizeScope(
-      route.workspaceId,
-      route.workbench,
-      route.cookieHeader,
-      action,
-      writable,
+    return withCanvasScope(
+      { guard: this.guard, workbench: this.workbench },
+      { route, action, writable, operation },
     )
-    if (authorized.workbench !== 'ic') {
-      this.guard.deny(
-        action,
-        'canvas_workbench_forbidden',
-        {
-          userId: authorized.userId,
-          workspaceId: authorized.workspaceId,
-          workbench: authorized.workbench,
-        },
-        { code: 'CANVAS_WORKBENCH_FORBIDDEN', message: '画布仅属于 IC 工作台', status: 403 },
-      )
-    }
-    const scope: CanvasHttpScope = { ...authorized, workbench: 'ic' }
-    try {
-      return await operation(scope)
-    } catch (error) {
-      if (error instanceof PersonalAssetError) {
-        const failure = PERSONAL_ASSET_FAILURES[error.code]
-        return this.guard.deny(
-          action,
-          'personal_asset_rule',
-          {
-            userId: scope.userId,
-            workspaceId: scope.workspaceId,
-            workbench: scope.workbench,
-            code: error.code,
-          },
-          { code: error.code, ...failure },
-        )
-      }
-      if (!(error instanceof CanvasError)) throw error
-      const failure = canvasFailureByCode[error.code]
-      return this.guard.deny(
-        action,
-        'canvas_rule',
-        {
-          userId: scope.userId,
-          workspaceId: scope.workspaceId,
-          workbench: scope.workbench,
-          code: error.code,
-        },
-        { code: error.code, ...failure },
-      )
-    }
   }
 
   private parse<T>(parsed: CanvasParseResult<T>, scope: CanvasHttpScope, action: string): T {

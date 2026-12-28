@@ -11,19 +11,10 @@ export type { CanvasDirectorCaptureInput } from './director.ts'
 export { parseCanvasDirectorProject } from './director-project.ts'
 export type { CanvasDirectorProject } from './director-project.ts'
 export { createCanvasExportPackage, parseCanvasPackage } from './package.ts'
-export {
-  captureVideoFrame,
-  deleteCanvasNodes,
-  deriveAudioTrack,
-  deriveTrimmedMedia,
-  diffCanvasNodeResources,
-} from './operations.ts'
-export type {
-  CanvasAudioExtractInput,
-  CanvasFrameCaptureInput,
-  CanvasResourceDiff,
-  CanvasTrimInput,
-} from './operations.ts'
+export { captureVideoFrame, deleteCanvasNodes, deriveAudioTrack, deriveTrimmedMedia } from './operations.ts'
+export type { CanvasAudioExtractInput, CanvasFrameCaptureInput, CanvasTrimInput } from './operations.ts'
+export { diffCanvasNodeResources } from './resource-references.ts'
+export type { CanvasResourceDiff } from './resource-references.ts'
 export {
   frameIndexAt,
   lastVideoFrameIndex,

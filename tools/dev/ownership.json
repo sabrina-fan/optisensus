@@ -1084,6 +1084,7 @@
     ],
     "platform/canvas": [
       "apps/api/src/canvas-store.ts",
+      "apps/api/src/canvas-store-transactions.ts",
       "apps/api/src/remake-store.ts",
       "apps/api/src/remake-plan-store.ts",
       "apps/api/src/prompt-store-categories.ts",

@@ -6,6 +6,7 @@ import {
   deriveAudioTrack,
   deriveTrimmedMedia,
   deleteCanvasNodes,
+  diffCanvasNodeResources,
   frameIndexAt,
   lastVideoFrameIndex,
   parseCanvasDocument,
@@ -136,6 +137,30 @@ test('删除节点保留其余节点仍在使用的原片与素材引用，清�
   assert.deepEqual(allVideoRefs.releasedAssetReferences, ['ref_video'])
 
   expectCode(() => deleteCanvasNodes(original, ['missing']), 'INVALID_CANVAS_DOCUMENT')
+})
+
+test('资源差异保留同一引用后续节点缺失的资产标识', () => {
+  const previous = mediaDocument()
+  previous.nodes = previous.nodes.filter((node) => node.id === 'video-1' || node.id === 'audio-1')
+  previous.edges = []
+  previous.media = previous.media.filter(
+    (entry) => entry.storageKey === 'video:one' || entry.storageKey === 'audio:two',
+  )
+  const audio = previous.nodes.find((node) => node.id === 'audio-1')!
+  delete audio.metadata.assetReference
+  audio.metadata.sourceAssetReference = { referenceId: 'ref_video' }
+  const next = mediaDocument()
+  next.nodes = []
+  next.edges = []
+  next.media = []
+
+  assert.deepEqual(diffCanvasNodeResources(previous, next).releasedAssetReferences, [
+    {
+      referenceId: 'ref_video',
+      assetId: 'ast_video',
+      mediaKeys: ['audio:two', 'video:one'],
+    },
+  ])
 })
 
 test('分离音轨生成新音频节点与来源连线，保留原片和引用', () => {

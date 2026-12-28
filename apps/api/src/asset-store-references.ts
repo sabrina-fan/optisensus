@@ -219,19 +219,61 @@ async function markReferenceReleased(
   return updatedRow
 }
 
+async function referenceForOperation(
+  assetsClient: ConnectedBusinessClient,
+  projectId: string,
+  assetId: string,
+  workspaceId: string,
+  ownerNamespace: string,
+): Promise<ReferenceRecord | null> {
+  const row = await assetsClient.assetReference.findFirst({
+    where: { projectId, assetId, workspaceId, ownerNamespace },
+  })
+  return row ? toReferenceRecord(row) : null
+}
+
+async function referencesForAssetOperation(
+  assetsClient: ConnectedBusinessClient,
+  assetId: string,
+  workspaceId: string,
+  ownerNamespace: string,
+): Promise<ReferenceRecord[]> {
+  const rows = await assetsClient.assetReference.findMany({
+    where: { assetId, workspaceId, ownerNamespace },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows.map(toReferenceRecord)
+}
+
+async function referencesForProjectOperation(
+  assetsClient: ConnectedBusinessClient,
+  projectId: string,
+  workspaceId: string,
+  ownerNamespace: string,
+): Promise<ReferenceRecord[]> {
+  const rows = await assetsClient.assetReference.findMany({
+    where: { projectId, workspaceId, ownerNamespace },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows.map(toReferenceRecord)
+}
+
+async function referenceByHolderOperation(
+  assetsClient: ConnectedBusinessClient,
+  holderId: string,
+  workspaceId: string,
+  ownerNamespace: string,
+): Promise<ReferenceRecord | null> {
+  const row = await assetsClient.assetReference.findFirst({
+    where: { holderId, workspaceId, ownerNamespace },
+  })
+  return row ? toReferenceRecord(row) : null
+}
+
 export function referenceStoreOperations(assetsClient: ConnectedBusinessClient) {
   return {
-    async referenceFor(
-      projectId: string,
-      assetId: string,
-      workspaceId: string,
-      ownerNamespace: string,
-    ): Promise<ReferenceRecord | null> {
-      const row = await assetsClient.assetReference.findFirst({
-        where: { projectId, assetId, workspaceId, ownerNamespace },
-      })
-      return row ? toReferenceRecord(row) : null
-    },
+    referenceFor: (projectId: string, assetId: string, workspaceId: string, ownerNamespace: string) =>
+      referenceForOperation(assetsClient, projectId, assetId, workspaceId, ownerNamespace),
 
     referenceById: (
       referenceId: string,
@@ -242,40 +284,12 @@ export function referenceStoreOperations(assetsClient: ConnectedBusinessClient) 
     ) =>
       selectReference(assetsClient, refKeyOf(referenceId, projectId, assetId, workspaceId, ownerNamespace)),
 
-    async referencesForAsset(
-      assetId: string,
-      workspaceId: string,
-      ownerNamespace: string,
-    ): Promise<ReferenceRecord[]> {
-      const rows = await assetsClient.assetReference.findMany({
-        where: { assetId, workspaceId, ownerNamespace },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      })
-      return rows.map(toReferenceRecord)
-    },
-
-    async referencesForProject(
-      projectId: string,
-      workspaceId: string,
-      ownerNamespace: string,
-    ): Promise<ReferenceRecord[]> {
-      const rows = await assetsClient.assetReference.findMany({
-        where: { projectId, workspaceId, ownerNamespace },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      })
-      return rows.map(toReferenceRecord)
-    },
-
-    async referenceByHolder(
-      holderId: string,
-      workspaceId: string,
-      ownerNamespace: string,
-    ): Promise<ReferenceRecord | null> {
-      const row = await assetsClient.assetReference.findFirst({
-        where: { holderId, workspaceId, ownerNamespace },
-      })
-      return row ? toReferenceRecord(row) : null
-    },
+    referencesForAsset: (assetId: string, workspaceId: string, ownerNamespace: string) =>
+      referencesForAssetOperation(assetsClient, assetId, workspaceId, ownerNamespace),
+    referencesForProject: (projectId: string, workspaceId: string, ownerNamespace: string) =>
+      referencesForProjectOperation(assetsClient, projectId, workspaceId, ownerNamespace),
+    referenceByHolder: (holderId: string, workspaceId: string, ownerNamespace: string) =>
+      referenceByHolderOperation(assetsClient, holderId, workspaceId, ownerNamespace),
 
     createReference: (input: CreateReferenceInput) => createReference(assetsClient, input),
     createPendingReference: (input: CreatePendingReferenceInput) =>

@@ -8,7 +8,7 @@ export type CanvasParseResult<T> = { ok: true; value: T } | { ok: false; tampere
 
 export type CreateCanvasPayload = { name: unknown; document?: unknown }
 export type RenameCanvasPayload = { expectedVersion: unknown; name: unknown }
-export type CanvasPersonalImportPayload = {
+type CanvasPersonalImportPayload = {
   nodeId: string
   entryId: string
   requestId: string
@@ -92,30 +92,31 @@ export function parseRenameCanvasBody(body: unknown): CanvasParseResult<RenameCa
   return optionalFields<RenameCanvasPayload>(body as RecordValue, ['expectedVersion', 'name'])
 }
 
+const personalImportKeys = new Set(['nodeId', 'entryId', 'requestId'])
+const canvasNodeIdPattern = /^[A-Za-z0-9._:-]{1,128}$/u
+const entryIdPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/u
+
+function parsePersonalImport(value: unknown): CanvasPersonalImportPayload | undefined {
+  const record = recordOf(value)
+  if (!record || Object.keys(record).some((key) => !personalImportKeys.has(key))) return undefined
+  const { nodeId, entryId, requestId } = record
+  if (typeof nodeId !== 'string' || !canvasNodeIdPattern.test(nodeId)) return undefined
+  if (typeof entryId !== 'string' || !entryIdPattern.test(entryId)) return undefined
+  if (typeof requestId !== 'string' || !requestUuid.test(requestId)) return undefined
+  return { nodeId, entryId, requestId }
+}
+
 function parsePersonalImports(value: unknown): CanvasPersonalImportPayload[] | undefined {
   if (!Array.isArray(value) || value.length > 64) return undefined
   const nodeIds = new Set<string>()
   const requestIds = new Set<string>()
   const imports: CanvasPersonalImportPayload[] = []
   for (const item of value) {
-    const record = recordOf(item)
-    if (!record || Object.keys(record).some((key) => !['nodeId', 'entryId', 'requestId'].includes(key)))
-      return undefined
-    const { nodeId, entryId, requestId } = record
-    if (
-      typeof nodeId !== 'string' ||
-      !/^[A-Za-z0-9._:-]{1,128}$/u.test(nodeId) ||
-      typeof entryId !== 'string' ||
-      !/^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/u.test(entryId) ||
-      typeof requestId !== 'string' ||
-      !requestUuid.test(requestId) ||
-      nodeIds.has(nodeId) ||
-      requestIds.has(requestId)
-    )
-      return undefined
-    nodeIds.add(nodeId)
-    requestIds.add(requestId)
-    imports.push({ nodeId, entryId, requestId })
+    const parsed = parsePersonalImport(item)
+    if (!parsed || nodeIds.has(parsed.nodeId) || requestIds.has(parsed.requestId)) return undefined
+    nodeIds.add(parsed.nodeId)
+    requestIds.add(parsed.requestId)
+    imports.push(parsed)
   }
   return imports
 }
