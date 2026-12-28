@@ -162,3 +162,49 @@ test('SH-AI-MODE 兼容取帧按原范围校验，拒绝混合协议和虚构回
     await assert.rejects(run([bad, output(finish)]).result, { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
   }
 })
+
+for (const [from, to, accepted] of [
+  [1, 1.05, true],
+  [1.1, 1.149999, false],
+  [1.1, 1.15, true],
+  [1.1, 1.150001, true],
+  [1.1, 1.16, true],
+  [1.1, 2.599999, true],
+  [1.1, 2.6, true],
+  [1.1, 2.600001, false],
+  [1.22, 2.72, true],
+] as const) {
+  test(`CY-005 参考运动 ${from} → ${to} 秒${accepted ? '保留原时刻' : '越界拒绝'}`, async () => {
+    const report = { ...analysis, motions: [{ ...motion, from, to }, analysis.motions[1]!] }
+    const { result } = run([tool([from, to, 2.8]), tool(second), { structured: report }])
+    if (!accepted) return assert.rejects(result, { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
+    const response = await result
+    assert.equal(response.status, 200)
+    assert.deepEqual(response.body.analysis, report)
+  })
+}
+
+test('CY-005 两组运动起点至少相隔一秒，报时与实际帧偏差严格小于十五毫秒', async () => {
+  for (const [start, end, accepted] of [
+    [2.009999, 1.2, false],
+    [2.01, 1.2, true],
+    [2.010001, 1.2, true],
+    [2.02, 1.185001, true],
+    [2.02, 1.185, false],
+    [2.02, 1.184999, false],
+    [2.02, 1.214999, true],
+    [2.02, 1.215, false],
+    [2.02, 1.215001, false],
+  ] as const) {
+    const report = {
+      ...analysis,
+      motions: [
+        { ...motion, from: 1.01, to: end },
+        { ...motion, from: start, to: 2.4 },
+      ],
+    }
+    const { result } = run([tool([1.01, 1.2, 1.4]), tool([start, 2.2, 2.4]), { structured: report }])
+    if (accepted) assert.deepEqual((await result).body.analysis, report)
+    else await assert.rejects(result, { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
+  }
+})

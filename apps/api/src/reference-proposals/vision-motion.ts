@@ -15,8 +15,20 @@ function detail(value: unknown) {
   return value
 }
 
+// 只吸收秒数相减时的浮点舍入误差，保留原始时刻和各边界的开闭规则。
+function compareSpan(from: number, to: number, limit: number) {
+  const delta = to - from - limit
+  const tolerance = Number.EPSILON * (Math.abs(from) + Math.abs(to) + limit)
+  return Math.abs(delta) <= tolerance ? 0 : delta
+}
+
 function observed(value: unknown, times: number[]) {
-  if (typeof value !== 'number' || !times.some((t) => Math.abs(t - value) < 0.015)) invalid()
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    !times.some((t) => compareSpan(Math.min(t, value), Math.max(t, value), 0.015) < 0)
+  )
+    invalid()
   return value
 }
 
@@ -33,7 +45,7 @@ function report(value: unknown, times: number[]) {
     if (!isRecord(row)) invalid()
     const from = observed(row.from, times),
       to = observed(row.to, times)
-    if (to - from < 0.05 || to - from > 1.5) invalid()
+    if (compareSpan(from, to, 0.05) < 0 || compareSpan(from, to, 1.5) > 0) invalid()
     return {
       from,
       to,
@@ -44,7 +56,7 @@ function report(value: unknown, times: number[]) {
     }
   })
   const starts = motions.map((item) => item.from)
-  if (Math.max(...starts) - Math.min(...starts) < 1) invalid()
+  if (compareSpan(Math.min(...starts), Math.max(...starts), 1) < 0) invalid()
   return {
     composition: detail(value.composition),
     typography: detail(value.typography),
