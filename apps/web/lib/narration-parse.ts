@@ -1,3 +1,4 @@
+import { parseLegacyTotals, totalKeys, type UsageTotals } from './usage-units.ts'
 import { taskMoney, verifiedCurrency } from './jm-cny.ts'
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import { parseModelCapability } from './model-settings-parse.ts'
@@ -19,7 +20,6 @@ import type {
   JmAuthorization,
   JmBudget,
   JmBudgetAccount,
-  JmBudgetTotals,
   JmGenerateResult,
   JmLibraries,
   JmLibrary,
@@ -145,32 +145,17 @@ export function parseLibrariesEnvelope(payload: unknown): JmLibraries | undefine
   return { defaultLibraryId, libraries }
 }
 
-function parseBudgetTotals(record: JsonRecord): JmBudgetTotals | undefined {
-  const fields = [
-    'limitAmount',
-    'reservedAmount',
-    'settledAmount',
-    'reversedAmount',
-    'availableAmount',
-  ] as const
-  for (const field of fields) {
-    if (!isFiniteNumber(record[field])) return undefined
-  }
-  return {
-    limitAmount: record.limitAmount as number,
-    reservedAmount: record.reservedAmount as number,
-    settledAmount: record.settledAmount as number,
-    reversedAmount: record.reversedAmount as number,
-    availableAmount: record.availableAmount as number,
-  }
+function isAccountTotals(totals: UsageTotals<number | null>): totals is UsageTotals {
+  return totalKeys.every((key) => totals[key] !== null)
 }
 
 function parseBudgetAccount(value: unknown): JmBudgetAccount | undefined {
   const record = asRecord(value)
   if (!record) return undefined
-  const totals = parseBudgetTotals(record)
+  const totals = parseLegacyTotals(record)
   if (
     !totals ||
+    !isAccountTotals(totals) ||
     !isNonEmptyText(record.model, 128) ||
     !isNonEmptyText(record.unit, 64) ||
     !isPositiveInt(record.version) ||
@@ -191,8 +176,7 @@ function parseBudgetAccount(value: unknown): JmBudgetAccount | undefined {
 function parseBudget(value: unknown): JmBudget | undefined {
   const record = asRecord(value)
   if (!record || !Array.isArray(record.accounts)) return undefined
-  const totalsRecord = asRecord(record.totals)
-  const totals = totalsRecord ? parseBudgetTotals(totalsRecord) : undefined
+  const totals = parseLegacyTotals(asRecord(record.totals))
   if (!totals) return undefined
   const accounts: JmBudgetAccount[] = []
   for (const item of record.accounts) {

@@ -10,7 +10,7 @@ import {
 } from '../app/workbench/[workbench]/projects/[projectId]/books/studio-creation-model.ts'
 import { parseModelInvocation } from '../lib/model-settings-model.ts'
 import { parseCnyInput, readCny, formatCny, cnyFromMicros } from '../lib/cny.ts'
-import { budgetTotalsByUnit } from '../lib/usage-units.ts'
+import { budgetTotalsByUnit, displayAccount } from '../lib/usage-units.ts'
 import { usageText } from '../lib/usage-amount.ts'
 import { parseRuns } from '../lib/book-studio-creation-client.ts'
 
@@ -313,4 +313,61 @@ test('MP-CNY 已标明币种未知的历史账本可读，不能当人民币累�
 test('MP-CNY 网关保留原数值同时声明币种未知时，任务仍可读，不能标成人民币', () => {
   const usage = { totalTokens: 3, providerFeeMicros: 80, providerFeeCny: null }
   assert.deepEqual(invocation(usage)?.usage, { totalTokens: 3, providerFeeCny: null })
+})
+
+test('MP-CNY 旧合计溢出时仍能读取账户，人民币、待核费用与词元分别累计', () => {
+  const huge = { ...totals, limitAmount: null, availableAmount: null }
+  const amounts = {
+    reservedAmountCny: cny('0.000000'),
+    settledAmountCny: cny('0.000000'),
+    reversedAmountCny: cny('0.000000'),
+  }
+  const known = (id: string, amount: string) => ({
+    id,
+    unit,
+    ...amounts,
+    feeCurrency: 'CNY',
+    limitAmountCny: cny(amount),
+    availableAmountCny: cny(amount),
+  })
+  const accounts = [
+    known('a', '9007199254.740991'),
+    known('b', '0.000001'),
+    {
+      ...account,
+      feeCurrency: null,
+      limitAmountCny: null,
+      availableAmountCny: null,
+      reservedAmountCny: null,
+      settledAmountCny: null,
+      reversedAmountCny: null,
+    },
+    { ...account, id: 'tokens', unit: 'total_tokens', limitAmount: 50000 },
+  ]
+  const wire = { ...summary, accounts, totals: huge, counts: { ...summary.counts, accounts: 4 } }
+  const parsed = parseUsageSummary(wire)
+  assert.ok(parsed)
+  assert.deepEqual(
+    budgetTotalsByUnit(parsed.accounts).map((row) => row.limitAmount),
+    [9007199254740992n, null, 50000n],
+  )
+  for (const limitAmount of [undefined, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(parseUsageSummary({ ...wire, totals: { ...huge, limitAmount } }), undefined)
+    assert.equal(
+      parseUsageSummary({ ...wire, accounts: [{ ...account, unit: 'total_tokens', limitAmount }] }),
+      undefined,
+    )
+  }
+})
+
+test('MP-CNY 旧账户只有微元数时保留原数，不在页面认定人民币', () => {
+  const row = parseUsageSummary(summary)?.accounts[0]
+  assert.ok(row)
+  assert.equal(row.limitAmount, 100000000)
+  assert.equal(displayAccount(row).limitAmount, null)
+  assert.equal(displayAccount(row).label, '供应商费用（币种待核对）')
+  const confirmed = parseUsageSummary({ ...summary, accounts: [{ ...account, feeCurrency: 'CNY' }] })
+    ?.accounts[0]
+  assert.ok(confirmed)
+  assert.equal(displayAccount(confirmed).limitAmount, 100000000)
 })
