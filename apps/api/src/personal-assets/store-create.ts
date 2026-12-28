@@ -119,6 +119,51 @@ export type ReferenceMutationResult = {
   outboxIds: string[]
 }
 
+async function lockReferenceTarget(
+  tx: BusinessTransaction,
+  scope: PersonalAssetScope,
+  reference: PersonalAssetReferenceInput,
+) {
+  // 与画布保存同序，先锁定预检过的画布版本，再锁定个人素材。平台请求始终在事务外。
+  const [target] = await tx.$queryRaw<{ column1: boolean }[]>`
+    VALUES (business.lock_ic_reference_target(
+      ${scope.workspaceId}, ${scope.ownerNamespace}, ${reference.canvasId},
+      ${reference.canvasVersion}::integer, ${reference.nodeId}
+    ))
+  `
+  if (target?.column1 !== true) throw new PersonalAssetError('PERSONAL_ASSET_INVALID_INPUT')
+  await lockPersonalScope(tx, scope)
+  const entry = await tx.personalAsset.findFirst({
+    where: { ...scopeWhere(scope), id: reference.entryId, status: 'active' },
+    select: { assetVersionId: true },
+  })
+  if (!entry) throw new PersonalAssetError('PERSONAL_ASSET_NOT_FOUND')
+  if (entry.assetVersionId !== reference.assetVersionId)
+    throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
+}
+
+async function registerReference(
+  tx: BusinessTransaction,
+  scope: PersonalAssetScope,
+  reference: PersonalAssetReferenceInput,
+  now: Date,
+) {
+  const { referenceId: id, entryId, target, assetVersionId, holderId, generation } = reference
+  const key = { ...scopeWhere(scope), id, entryId, target }
+  const data = { assetVersionId, holderId, state: 'active', generation, updatedAt: now }
+  if (generation === 1) {
+    return tx.personalAssetReference.create({ data: { ...key, ...data, createdAt: now } })
+  }
+  const revived = await tx.personalAssetReference.updateMany({
+    where: { ...key, state: 'released', generation: generation - 1 },
+    data,
+  })
+  if (revived.count !== 1) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
+  const row = await tx.personalAssetReference.findFirst({ where: key })
+  if (!row) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
+  return row
+}
+
 export async function createReferenceOp(
   client: { $transaction<T>(fn: (tx: BusinessTransaction) => Promise<T>): Promise<T> },
   input: {
@@ -128,77 +173,14 @@ export async function createReferenceOp(
     receiptId: string
   },
 ): Promise<ReferenceMutationResult> {
+  const { scope, reference, now, receiptId } = input
   try {
     return await client.$transaction(async (tx) => {
-      await lockPersonalScope(tx, input.scope)
-      const inserted = await tx.personalAssetReference.create({
-        data: {
-          id: input.reference.referenceId,
-          ...scopeWhere(input.scope),
-          entryId: input.reference.entryId,
-          assetVersionId: input.reference.assetVersionId,
-          target: input.reference.target,
-          holderId: input.reference.holderId,
-          state: 'active',
-          generation: input.reference.generation,
-          createdAt: input.now,
-          updatedAt: input.now,
-        },
-      })
-      const entries = await readActiveEntries(tx, input.scope)
-      const { receipt, state } = await writeReceipt(tx, input.scope, entries, input.now, input.receiptId)
-      return { entries, reference: toReferenceRecord(inserted), receipt, state, outboxIds: [] }
-    })
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
-    throw error
-  }
-}
-
-export async function reviveReferenceOp(
-  client: { $transaction<T>(fn: (tx: BusinessTransaction) => Promise<T>): Promise<T> },
-  input: {
-    scope: PersonalAssetScope
-    referenceId: string
-    entryId: string
-    target: string
-    assetVersionId: string | null
-    holderId: string
-    expectedGeneration: number
-    generation: number
-    now: Date
-    receiptId: string
-  },
-): Promise<ReferenceMutationResult> {
-  try {
-    return await client.$transaction(async (tx) => {
-      await lockPersonalScope(tx, input.scope)
-      const where = scopeWhere(input.scope)
-      const revived = await tx.personalAssetReference.updateMany({
-        where: {
-          ...where,
-          id: input.referenceId,
-          entryId: input.entryId,
-          target: input.target,
-          state: 'released',
-          generation: input.expectedGeneration,
-        },
-        data: {
-          assetVersionId: input.assetVersionId,
-          holderId: input.holderId,
-          state: 'active',
-          generation: input.generation,
-          updatedAt: input.now,
-        },
-      })
-      if (revived.count !== 1) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
-      const entries = await readActiveEntries(tx, input.scope)
-      const { receipt, state } = await writeReceipt(tx, input.scope, entries, input.now, input.receiptId)
-      const updated = await tx.personalAssetReference.findFirst({
-        where: { ...where, id: input.referenceId, entryId: input.entryId, target: input.target },
-      })
-      if (!updated) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')
-      return { entries, reference: toReferenceRecord(updated), receipt, state, outboxIds: [] }
+      await lockReferenceTarget(tx, scope, reference)
+      const row = await registerReference(tx, scope, reference, now)
+      const entries = await readActiveEntries(tx, scope)
+      const { receipt, state } = await writeReceipt(tx, scope, entries, now, receiptId)
+      return { entries, reference: toReferenceRecord(row), receipt, state, outboxIds: [] }
     })
   } catch (error) {
     if (isUniqueViolation(error)) throw new PersonalAssetError('PERSONAL_ASSET_CONFLICT')

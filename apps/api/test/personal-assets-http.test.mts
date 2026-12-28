@@ -10,6 +10,7 @@ import {
   type PersonalAssetEntryView,
   type PersonalAssetReceipt,
 } from './support/personal-assets-http-setup.mts'
+import { checkConcurrentRemoval } from './support/personal-assets-http-reference-races.mts'
 import { runLibraryScenario } from './support/personal-assets-http-library.mts'
 import { runMutationScenario } from './support/personal-assets-http-mutations.mts'
 import { runCanvasInsertScenario } from './support/personal-assets-http-canvas.mts'
@@ -129,3 +130,12 @@ test('IC-011 非法压缩包、只读角色、跨区隔离、跨工作台与释�
   await runIsolationScenario(ctx, workspace, body.entries, body.receipt)
   await runOutboxRetryScenario(ctx, harness.env.platform, workspace)
 })
+
+for (const removed of ['node', 'asset'] as const) {
+  test(
+    'IC-011 平台持有期间删除' + (removed === 'node' ? '目标节点' : '个人条目') + '，拒绝登记且不留孤立持有',
+    async () => {
+      await checkConcurrentRemoval(ctx, harness.env.platform, removed)
+    },
+  )
+}

@@ -7,7 +7,6 @@ import {
   createEntriesOp,
   createReferenceOp,
   releaseReferenceOp,
-  reviveReferenceOp,
   type CreateEntriesResult,
   type ReferenceMutationResult,
 } from './store-create.js'
@@ -73,18 +72,6 @@ export type PersonalAssetStore = {
     now: Date
     receiptId: string
   }): Promise<ReferenceMutationResult>
-  reviveReference(input: {
-    scope: PersonalAssetScope
-    referenceId: string
-    entryId: string
-    target: string
-    assetVersionId: string | null
-    holderId: string
-    expectedGeneration: number
-    generation: number
-    now: Date
-    receiptId: string
-  }): Promise<ReferenceMutationResult>
   releaseReference(input: {
     scope: PersonalAssetScope
     entryId: string
@@ -137,7 +124,6 @@ function storeOf(client: ConnectedBusinessClient): PersonalAssetStore {
     },
     createEntries: (input) => createEntriesOp(client, input),
     createReference: (input) => createReferenceOp(client, input),
-    reviveReference: (input) => reviveReferenceOp(client, input),
     releaseReference: (input) => releaseReferenceOp(client, input),
     updateEntry: (input) => updateEntryOp(client, input),
     sync: (input) => applySyncOp(client, input),

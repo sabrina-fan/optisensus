@@ -1,6 +1,6 @@
 import { newReceiptId, newReferenceId, referenceHolder, type PersonalAssetOperations } from './common.js'
 import { PersonalAssetError } from './errors.js'
-import { requireId } from './policy.js'
+import { requireId, type CanvasReferenceTarget } from './policy.js'
 import {
   acquirePersonalHold,
   drainPersonalOutbox,
@@ -17,9 +17,22 @@ export type ReferenceOutcome = {
   outbox: { drained: number; pending: number } | null
 }
 
+async function releasePreviousGeneration(
+  { store, scope, platform, caller }: PersonalAssetOperations,
+  existing: PersonalAssetReferenceRecord,
+) {
+  const pending = await store.pendingOutboxByHolder(scope, existing.holderId)
+  const versions = new Set(pending.map((row) => row.platformVersionId))
+  if (existing.assetVersionId) versions.add(existing.assetVersionId)
+  for (const version of versions) {
+    await releasePersonalHold(platform, caller, version, existing.holderId)
+  }
+  return pending.map((row) => row.id)
+}
+
 export async function addPersonalReference(
   ops: PersonalAssetOperations,
-  input: { entryId: string; target: string },
+  input: CanvasReferenceTarget & { entryId: string; canvasVersion: number },
   now: Date,
 ): Promise<ReferenceOutcome> {
   const { platform, caller, store, scope } = ops
@@ -31,86 +44,27 @@ export async function addPersonalReference(
     const snapshot = await store.snapshot(scope)
     return { reference: existing, receipt: snapshot.receipt, created: false, outbox: null }
   }
+  const oldIds = existing ? await releasePreviousGeneration(ops, existing) : []
   const referenceId = existing?.id ?? newReferenceId()
-  const generation = existing ? existing.generation + 1 : 1
+  const generation = (existing?.generation ?? 0) + 1
   const holderId = referenceHolder(referenceId, generation)
-  const assetVersionId = entry.file?.assetVersionId ?? null
-
-  let oldPending: Awaited<ReturnType<typeof store.pendingOutboxByHolder>> = []
-  if (existing) {
-    oldPending = await store.pendingOutboxByHolder(scope, existing.holderId)
-    const shouldRelease = new Map<string, { platformVersionId: string; holderId: string }>()
-    for (const row of oldPending) {
-      if (!row.platformVersionId || !row.holderId) continue
-      shouldRelease.set(`${row.platformVersionId}\u0000${row.holderId}`, {
-        platformVersionId: row.platformVersionId,
-        holderId: row.holderId,
-      })
-    }
-    if (existing.assetVersionId && existing.holderId) {
-      shouldRelease.set(`${existing.assetVersionId}\u0000${existing.holderId}`, {
-        platformVersionId: existing.assetVersionId,
-        holderId: existing.holderId,
-      })
-    }
-    for (const row of shouldRelease.values()) {
-      await releasePersonalHold(platform, caller, row.platformVersionId, row.holderId)
-    }
-  }
-
-  let acquired = false
-  if (assetVersionId) {
-    await acquirePersonalHold(platform, caller, assetVersionId, holderId)
-    acquired = true
-  }
+  const { assetVersionId } = entry
+  if (assetVersionId) await acquirePersonalHold(platform, caller, assetVersionId, holderId)
   let result
   try {
-    result = existing
-      ? await store.reviveReference({
-          scope,
-          referenceId,
-          entryId,
-          target: input.target,
-          assetVersionId,
-          holderId,
-          expectedGeneration: existing.generation,
-          generation,
-          now,
-          receiptId: newReceiptId(),
-        })
-      : await store.createReference({
-          scope,
-          reference: {
-            referenceId,
-            entryId,
-            target: input.target,
-            assetVersionId,
-            holderId,
-            generation,
-          },
-          now,
-          receiptId: newReceiptId(),
-        })
+    result = await store.createReference({
+      scope,
+      reference: { ...input, entryId, referenceId, assetVersionId, holderId, generation },
+      now,
+      receiptId: newReceiptId(),
+    })
   } catch (error) {
-    if (assetVersionId && acquired) {
-      await releasePersonalHoldQuietly(platform, caller, assetVersionId, holderId)
-    }
+    if (assetVersionId) await releasePersonalHoldQuietly(platform, caller, assetVersionId, holderId)
     throw error
   }
-
-  let outbox: Awaited<ReturnType<typeof settlePersonalOutboxes>> | null = null
-  if (oldPending.length > 0) {
-    try {
-      outbox = await settlePersonalOutboxes(
-        store,
-        scope,
-        oldPending.map((row) => row.id),
-      )
-    } catch {
-      // 引用已提交，旧 outbox 仅可尽力结算；失败时交给共享 Worker 对账。
-      outbox = { drained: 0, pending: new Set(oldPending.map((row) => row.id)).size }
-    }
-  }
+  const outbox = oldIds.length
+    ? await settlePersonalOutboxes(store, scope, oldIds).catch(() => ({ drained: 0, pending: oldIds.length }))
+    : null
   return { reference: result.reference, receipt: result.receipt, created: true, outbox }
 }
 

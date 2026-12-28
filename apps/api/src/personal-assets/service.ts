@@ -229,6 +229,7 @@ export class PersonalAssetsService {
       const input = parseReferenceBody(body)
       const scope = scopeOf(context)
       const canvasStore = await this.canvases.store()
+      let canvasVersion: number
       try {
         const canvas = await canvasStore.open({
           scope: {
@@ -238,6 +239,7 @@ export class PersonalAssetsService {
           },
           projectId: input.canvasId,
         })
+        canvasVersion = canvas.version
         if (!canvas.document.nodes.some((node) => node.id === input.nodeId)) {
           throw new PersonalAssetError('PERSONAL_ASSET_INVALID_INPUT')
         }
@@ -249,7 +251,7 @@ export class PersonalAssetsService {
       const store = await this.database.store()
       const outcome = await addPersonalReference(
         this.ops(scope, store),
-        { entryId, target: input.target },
+        { entryId, ...input, canvasVersion },
         new Date(),
       )
       return {

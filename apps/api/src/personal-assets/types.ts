@@ -120,6 +120,9 @@ export type PersonalAssetEntryFilter = {
 }
 
 export type PersonalAssetReferenceInput = {
+  canvasId: string
+  canvasVersion: number
+  nodeId: string
   referenceId: string
   entryId: string
   target: string

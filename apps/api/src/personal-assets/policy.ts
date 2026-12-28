@@ -283,7 +283,7 @@ export function parseGrantBody(raw: unknown): 'preview' | 'transfer' {
 export type CanvasReferenceTarget = { target: string; canvasId: string; nodeId: string }
 
 function referenceTargetOf(value: unknown): CanvasReferenceTarget {
-  if (typeof value !== 'string' || value.length > 280) invalid()
+  if (typeof value !== 'string' || value.length > 200) invalid()
   const match = REFERENCE_TARGET_PATTERN.exec(value)
   if (!match) invalid()
   return { target: value, canvasId: match[1]!, nodeId: match[2]! }
