@@ -6,6 +6,7 @@ import {
   reserveNarrationSegmentBudget,
   updateNarrationBudgetCap,
 } from '../../../../../../lib/narration-client.ts'
+import { parseBudget } from '../../../../../../lib/narration-form.ts'
 import type { JmTaskBudgetMutationResult } from '../../../../../../lib/narration-budget-types.ts'
 import { roundSpending, type BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
@@ -77,14 +78,15 @@ function budgetHandlers(
       void reloadModels?.().catch(() => undefined)
     },
     saveBudgetCap: () => {
-      if (!canWrite || !currentTask) return
-      const parsed = Number(budgetCapDraft.trim())
+      if (!canWrite || !currentTask || ctx.busy) return
+      const parsed = parseBudget(budgetCapDraft)
+      if (!parsed.ok) return ctx.setNotice({ tone: 'error', text: parsed.message })
       void runBudgetMutation(
         ctx,
         () =>
           updateNarrationBudgetCap(workspaceId, projectId, currentTask.id, {
             expectedVersion: currentTask.version,
-            budget: parsed,
+            budget: parsed.value,
           }),
         (r) => `任务预算已更新（v${r.task.version}）`,
         true,

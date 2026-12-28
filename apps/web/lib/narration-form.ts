@@ -147,7 +147,7 @@ function parseTaskName(raw: string): NarrationFormResult<string> {
   return { ok: true, value: name }
 }
 
-function parseBudget(raw: string): NarrationFormResult<number> {
+export function parseBudget(raw: string): NarrationFormResult<number> {
   const text = raw.trim()
   if (!text) return { ok: false, message: '请填写预算' }
   const value = Number(text)
