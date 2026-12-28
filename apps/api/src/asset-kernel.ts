@@ -1,3 +1,4 @@
+import { forOpening } from './access-records.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { AccessGuard } from './access-guard.js'
 import {
@@ -159,15 +160,16 @@ export class AssetKernel {
       workbench: route.workbench,
       projectId: route.projectId,
     }
-    const membership = isIdentifier(route.workspaceId)
-      ? await accessStore.membershipFor(route.workspaceId, userId)
-      : null
-    if (!membership) this.denyWorkbench(action, 'membership_missing', fields)
     if (!isWorkbenchKind(route.workbench)) this.denyWorkbench(action, 'invalid_workbench', fields)
     const workspace = await accessStore.workspaceById(route.workspaceId)
     if (!workspace) this.denyWorkbench(action, 'workspace_missing', fields)
     const entitlement = await accessStore.entitlementFor(route.workspaceId, route.workbench)
     if (!entitlement) this.denyWorkbench(action, 'entitlement_missing', fields)
+    const raw = isIdentifier(route.workspaceId)
+      ? await accessStore.membershipFor(route.workspaceId, userId)
+      : null
+    const membership = forOpening(raw, entitlement)
+    if (!membership) this.denyWorkbench(action, 'membership_missing', fields)
     if (!isIdentifier(route.projectId)) {
       return this.guard.deny(action, 'project_not_found_or_unowned', fields, {
         code: 'PROJECT_FORBIDDEN',

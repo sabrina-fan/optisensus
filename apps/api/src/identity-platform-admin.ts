@@ -146,7 +146,10 @@ export async function runGrantPlatformAdmin(
     const session = await requireAdmin(cookieHeader)
     actor = { actorType: 'platform_admin', actorId: session.user.id }
     const { service } = await deps.auth()
-    const result = await service.grantPlatformAdmin({ email: stringField(input, ['email']) })
+    const result = await service.grantPlatformAdmin({
+      actorId: session.user.id,
+      email: stringField(input, ['email']),
+    })
     logPlatformAudit({
       actor,
       action,
@@ -154,6 +157,7 @@ export async function runGrantPlatformAdmin(
       resourceId: result.user.id,
       targetUserId: result.user.id,
       outcome: 'ok',
+      previousRole: result.previousRole,
       role: result.user.role,
       changed: result.changed,
       requestDigest,
@@ -179,7 +183,7 @@ export async function runRevokePlatformAdmin(
     const session = await requireAdmin(cookieHeader)
     actor = { actorType: 'platform_admin', actorId: session.user.id }
     const { service } = await deps.auth()
-    const result = await service.revokePlatformAdmin({ userId })
+    const result = await service.revokePlatformAdmin({ userId, actorId: session.user.id })
     logPlatformAudit({
       actor,
       action,
@@ -187,6 +191,7 @@ export async function runRevokePlatformAdmin(
       resourceId: result.user.id,
       targetUserId: result.user.id,
       outcome: 'ok',
+      previousRole: result.previousRole,
       role: result.user.role,
       changed: result.changed,
       durationMs: Date.now() - started,

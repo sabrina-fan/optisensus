@@ -1,3 +1,4 @@
+import { forOpening } from '../access-records.ts'
 import { Inject, Injectable } from '@nestjs/common'
 import { isDeepStrictEqual } from 'node:util'
 import { AccessDatabaseService } from '../access-database.service.js'
@@ -113,9 +114,10 @@ export class HypitSources {
 
   private async writable({ workspaceId, ownerNamespace, projectId, userId }: Scope) {
     const db = await this.access.store()
-    const member = await db.membershipFor(workspaceId, userId)
+    const entitlement = await db.entitlementFor(workspaceId, 'ic')
+    const member = forOpening(await db.membershipFor(workspaceId, userId), entitlement)
     if (!member || !canWriteRole(member.role) || !(await db.workspaceById(workspaceId))) denied()
-    if ((await db.entitlementFor(workspaceId, 'ic'))?.ownerNamespace !== ownerNamespace) denied()
+    if (entitlement?.ownerNamespace !== ownerNamespace) denied()
     if (!(await db.projectFor(workspaceId, 'ic', ownerNamespace, projectId))) denied()
   }
 
