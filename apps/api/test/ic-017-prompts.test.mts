@@ -1,3 +1,7 @@
+import { fundVideo, videoPrice } from './support/ic-video-price.mts'
+import { configureTestModelBudget } from './support/model-budget-test-api.mts'
+import { openingIdFor } from './support/permissions-http-flow.mts'
+import { confirmVideos } from './support/script-video-http-videos.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { beforeSubmission } from './support/qa-icsv-receipt.mts'
 import assert from 'node:assert/strict'
@@ -35,9 +39,27 @@ async function fixture(label: string) {
     const ctx = scriptVideoContextOf(harness)
     const target = await createScriptVideoTarget(ctx, label)
     seedScriptVideoModels(harness.simulator, target)
+    const { group } = target
+    await configureTestModelBudget(harness.base, group.account, {
+      workspaceId: group.workspaceId,
+      entitlementId: openingIdFor(group.namespace),
+      workbench: 'ic',
+      operation: 'script.storyboard',
+      model: 'vendor-l-storyboard-v1',
+    })
+    videoPrice(harness.simulator, 'video-default', true)
+    await fundVideo(harness.base, group, 'vendor-l-video-v1')
     const requests = () => modelRequests(harness.simulator).map(modelSubmitBody)
     const post = (input: Record<string, unknown>) => scriptVideoRequest(ctx, target, 'POST', '', input)
-    return { harness, target, requests, post }
+    const confirmVideo = async (pending: ScriptDetail, priorRequests: number) => {
+      assert.equal(taskOf(pending, 'video', '01').status, 'pending')
+      assert.equal(requests().length, priorRequests)
+      const done = await confirmVideos(scriptVideoContextOf(harness), target, pending)
+      assert.equal(taskOf(done, 'video', '01').status, 'succeeded')
+      assert.equal(requests().length, priorRequests + 1)
+      return done
+    }
+    return { harness, target, requests, post, confirmVideo }
   } catch (error) {
     await harness.close()
     throw error
@@ -101,14 +123,15 @@ function checkVideo(
   generateAudio: boolean,
 ) {
   assert.equal(body.purpose, 'media.generate')
+  assert.equal(body.expectedPriceVersion, 'known-1')
   assert.deepEqual(body.input, { generation: { kind: 'video', references: [], aspectRatio, count: 1 } })
   assert.deepEqual(body.parameters, { prompt, durationSec, generateAudio })
 }
 
 test('IC-017 关闭分镜时视频指令、原文、拍摄要求按直连顺序用双换行分隔', async (t) => {
-  const { harness, post, requests } = await fixture('plain')
+  const { harness, post, requests, confirmVideo } = await fixture('plain')
   t.after(() => harness.close())
-  const copy = bodyOf<ScriptDetail>(
+  const pending = bodyOf<ScriptDetail>(
     await post({
       requestKey: 'plain-video',
       name: '原文',
@@ -117,7 +140,7 @@ test('IC-017 关闭分镜时视频指令、原文、拍摄要求按直连顺序�
     }),
     201,
   )
-  assert.equal(taskOf(copy, 'video', '01').status, 'succeeded')
+  await confirmVideo(pending, 0)
   const sent = requests()
   assert.equal(sent.length, 1)
   const instruction =
@@ -172,6 +195,7 @@ test('IC-017 分镜回执只去首尾空白，视频保留内部换行、引号�
   assert.equal(taskOf(copy, 'storyboard', '01').result.promptText, '旁白：  "再来"\\再来！\n甲：走，走！')
   const prompt = '根据下方完整分镜拍成一条视频。\n\n旁白：  "再来"\\再来！\n甲：走，走！'
   fingerprint(prompt, 'feba26eba936bad4cddf0c40940caeb8de22cfcd6be452f5e82b9c2b0190cec3')
+  await state.confirmVideo(copy, 2)
   const sent = state.requests()
   assert.equal(sent.length, 3)
   checkVideo(sent[2]!, prompt, '16:9', 12, true)
@@ -201,10 +225,11 @@ test('IC-017 空分镜阻断视频，重开后重试仅发送成功分镜，重�
   assert.equal(taskOf(denied, 'storyboard', '01').status, 'failed')
   assert.equal(taskOf(denied, 'video', '01').errorCode, 'SCRIPT_VIDEO_STORYBOARD_FAILED')
   assert.equal(requests().length, 3)
-  const done = bodyOf<ScriptDetail>(
+  const pending = bodyOf<ScriptDetail>(
     await scriptVideoRequest(ctx, target, 'POST', path + '/tasks/retry', { kind: 'storyboard' }),
     200,
   )
+  const done = await state.confirmVideo(pending, 4)
   assert.deepEqual(
     done.tasks.map((task) => [task.status, task.attempt]),
     [
