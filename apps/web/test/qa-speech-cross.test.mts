@@ -88,6 +88,7 @@ async function setup(t: TestContext) {
   const a = await createSessionAccount(apiBase, 'qa-a@example.test', '甲')
   const manager = await createSessionAccount(apiBase, 'qa-admin@example.test', '空间负责人')
   const workspaceId = await createWorkspace(apiBase, manager.email, '合成测试')
+  const namespace = await grantEntitlement(apiBase, manager.cookie, workspaceId, 'cy')
   await acceptInvitation(
     apiBase,
     a.cookie,
@@ -95,7 +96,6 @@ async function setup(t: TestContext) {
   )
   const setRole = (role: 'viewer' | 'admin') =>
     updateMemberRole(apiBase, manager.cookie, workspaceId, a.userId, role)
-  const namespace = await grantEntitlement(apiBase, a.cookie, workspaceId, 'cy')
   const b = await createSessionAccount(apiBase, 'qa-b@example.test', '乙')
   await acceptInvitation(
     apiBase,
