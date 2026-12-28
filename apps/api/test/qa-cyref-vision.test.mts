@@ -158,7 +158,32 @@ test('CY-005 首轮和重选逐字核对 MP-005 图文，原片三帧先于参�
   assert.equal(frameSubmissions(env), 16)
 })
 
-async function prepare(env: ApiHttpTestEnvironment) {
+test('SH-AI-MODE 参考研究无原生能力时首单保留取帧工具和图片', { timeout: 90000 }, async (t) => {
+  const env = await startApiHttpTestEnvironment({
+    batch: 'qacyjson',
+    label: '参考协议',
+    media: true,
+    models: true,
+    readGrantTtlSeconds: 600,
+  })
+  t.after(() => env.stop())
+  const { calls, send, first } = await prepare(env, true)
+  const response = await send(first)
+  assert.equal(calls().length, 1, 'HTTP ' + response.status)
+  const { input } = calls()[0]!.body as {
+    input: { tools?: unknown; responseFormat: unknown; messages: { content: unknown }[] }
+  }
+  assert.equal(input.tools, undefined)
+  assert.deepEqual(input.responseFormat, { type: 'prompt_json' })
+  assert.match(String(input.messages[0]!.content), /shotcraft_video_frames/)
+  assert.match(String(input.messages[0]!.content), /maxItems":3/)
+  assert.equal((input.messages[1]!.content as unknown[]).length, 9)
+  // 模拟器的普通标题对象缺少取帧和运动证据，应被业务校验拒绝。
+  assert.equal(response.status, 422)
+  assert.match(JSON.stringify(response.body), /CY_REFERENCE_MODEL_OUTPUT_INVALID/)
+})
+
+async function prepare(env: ApiHttpTestEnvironment, published = false) {
   const ctx = referenceContext(env)
   const scenario = await createReferenceScenario(env, ctx, 'cyvision')
   const { group, asset } = scenario
@@ -183,6 +208,19 @@ async function prepare(env: ApiHttpTestEnvironment) {
   seedLProfile(env.modelsSimulator!, group.namespace, {
     profileKey,
     modelId: model,
+    ...(published && {
+      provider: 'bailian',
+      credentialAlias: 'cy-mode',
+      chatModes: {
+        api: 'chat.completions',
+        nativeTools: false,
+        strictJsonSchema: true,
+        jsonSchema: false,
+        promptJson: true,
+        evidence: '模拟',
+        limitations: '合成',
+      },
+    }),
     capabilities: ['text.generate', 'vision.analyze'],
     parameters: {},
   })
