@@ -5,6 +5,7 @@ import { buildAnimationSnapshot, snapshotDigestOf } from './animation/snapshot.j
 import type { AnimationImageType, AnimationTemplateDocument } from './animation/types.js'
 import { animationImageType } from './animation/values.js'
 import { AccessError } from './access-policy.js'
+import type { AssetRecord } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
 import { resolveAuthorizedSample } from './mp-005-sample.js'
 import { AssetDatabaseService } from './asset-database.service.js'
@@ -45,6 +46,16 @@ export async function resolveRevisionImage(
     throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '图片版本无效或格式不支持')
   }
   return { link, sample }
+}
+
+async function availableVersions(store: AssetStore, scope: EditApprovalHttpScope, asset: AssetRecord) {
+  if (asset.status !== 'active') return []
+  const { projectId, workspaceId, ownerNamespace } = scope
+  if (asset.projectId === projectId) return store.versionLinksForAsset(asset.id, workspaceId, ownerNamespace)
+  const ref = await store.referenceFor(projectId, asset.id, workspaceId, ownerNamespace)
+  if (ref?.state !== 'active') return []
+  const links = await store.versionLinksForAsset(asset.id, workspaceId, ownerNamespace)
+  return links.filter((link) => link.platformVersionId === ref.platformVersionId)
 }
 
 @Injectable()
@@ -136,15 +147,8 @@ export class EditRevisionResourcesService {
     const records = await store.assetsForProject(scope.projectId, scope.workspaceId, scope.ownerNamespace)
     const options: AssetOptionView[] = []
     for (const asset of records) {
-      if (asset.status !== 'active') continue
-      const shared = asset.projectId !== scope.projectId
-      const ref = shared
-        ? await store.referenceFor(scope.projectId, asset.id, scope.workspaceId, scope.ownerNamespace)
-        : null
-      if (shared && ref?.state !== 'active') continue
-      const links = await store.versionLinksForAsset(asset.id, scope.workspaceId, scope.ownerNamespace)
+      const links = await availableVersions(store, scope, asset)
       for (const link of links) {
-        if (shared && ref?.platformVersionId !== link.platformVersionId) continue
         if (!['image/png', 'image/jpeg'].includes(link.contentType.toLowerCase())) continue
         options.push({
           assetId: asset.id,

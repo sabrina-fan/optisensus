@@ -30,7 +30,7 @@ import type { TaskRecord } from './task-records.js'
 import { AnimationPlatformService } from './animation-platform.service.js'
 import { requestDigestOf } from './observability-records.js'
 
-function verifiedFrameOutput(task: TaskRecord): Record<string, unknown> | null {
+function verifiedFrameOutput(task: TaskRecord) {
   if (task.status !== 'succeeded' || !isFrameJobTask(task)) return null
   const output = task.outputJson
   if (typeof output !== 'object' || output === null || Array.isArray(output)) return null
@@ -38,7 +38,7 @@ function verifiedFrameOutput(task: TaskRecord): Record<string, unknown> | null {
   const verification = out.verification as Record<string, unknown> | undefined
   const registration = out.registration as Record<string, unknown> | undefined
   if (verification?.verified !== true || registration?.registered !== true) return null
-  return out
+  return { out, verification, registration }
 }
 
 function numOr(value: unknown, fallback: number): number {
@@ -65,9 +65,7 @@ function frameImageMeta(
   }
 }
 
-function frameJobMetaOf(task: TaskRecord): FrameJobViewItem | null {
-  const out = verifiedFrameOutput(task)
-  if (!out) return null
+function frameJobMetaOf(task: TaskRecord, out: Record<string, unknown>): FrameJobViewItem {
   const request = taskRequestOf(task.requestJson)
   const { requestPoint } = frameJobRequestOf(request)
   const meta = frameImageMeta(out, request.source.width, request.source.height, task.sourceSha256)
@@ -93,6 +91,44 @@ function currentTargetVersionOf(flow: EditApprovalFlowRecord, current: EditRevis
   return flow.state.final?.outputVersionId ?? flow.state.sample?.outputVersionId ?? current.assetVersionId
 }
 
+function registeredImageOf(
+  { registration, verification }: NonNullable<ReturnType<typeof verifiedFrameOutput>>,
+  meta: FrameJobViewItem,
+) {
+  const { assetId, platformVersionId: versionId } = registration
+  // 早期任务只记录登记状态，可保留定位，但没有可发送的图片版本。
+  if (assetId === undefined && versionId === undefined) return null
+  if (
+    typeof assetId !== 'string' ||
+    typeof versionId !== 'string' ||
+    versionId === meta.sourceVersionId ||
+    verification.sourceVersionId !== meta.sourceVersionId ||
+    verification.sha256 !== meta.sha256
+  ) {
+    throw new EditRevisionError('EDIT_REVISION_FRAME_JOB_UNAVAILABLE', '取帧登记与核验结果不符')
+  }
+  return { assetId, versionId }
+}
+
+function previewCandidates(annotations: readonly EditAnnotationRecord[]) {
+  // 视图以附件 ID 查找预览，跨批注的同名附件不能互借授权。
+  const unique = new Map<string, EditAnnotationAttachment | null>()
+  for (const att of annotations.flatMap((ann) => ann.attachments)) {
+    const prev = unique.get(att.id)
+    if (prev === undefined) unique.set(att.id, att)
+    else if (
+      !prev ||
+      prev.assetId !== att.assetId ||
+      prev.versionId !== att.versionId ||
+      prev.sha256 !== att.sha256 ||
+      prev.kind !== att.kind
+    ) {
+      unique.set(att.id, null)
+    }
+  }
+  return unique.values()
+}
+
 @Injectable()
 export class EditRevisionAnnotationsService {
   constructor(
@@ -107,32 +143,22 @@ export class EditRevisionAnnotationsService {
     const rows = await store.listTasks(editApprovalScopeOf(scope))
     const items: FrameJobViewItem[] = []
     for (const row of rows) {
-      const meta = frameJobMetaOf(row)
-      if (meta) items.push(meta)
+      const verified = verifiedFrameOutput(row)
+      if (verified) items.push(frameJobMetaOf(row, verified.out))
     }
     return items
   }
 
   private async registeredFrame(scope: EditApprovalHttpScope, jobId: string) {
     const task = await (await this.tasks.store()).findTask(editApprovalScopeOf(scope), jobId)
-    const meta = task && frameJobMetaOf(task)
-    if (!meta) {
+    const verified = task && verifiedFrameOutput(task)
+    if (!verified) {
       throw new EditRevisionError('EDIT_REVISION_FRAME_JOB_UNAVAILABLE', '所选取帧任务尚未完成或无权访问')
     }
-    const { registration, verification } = task.outputJson as Record<string, Record<string, unknown>>
-    const assetId = registration?.assetId
-    const versionId = registration?.platformVersionId
-    // 早期任务只记录登记状态，可保留定位，但没有可发送的图片版本。
-    if (assetId === undefined && versionId === undefined) return { meta, sample: null }
-    if (
-      typeof assetId !== 'string' ||
-      typeof versionId !== 'string' ||
-      versionId === meta.sourceVersionId ||
-      verification?.sourceVersionId !== meta.sourceVersionId ||
-      verification.sha256 !== meta.sha256
-    ) {
-      throw new EditRevisionError('EDIT_REVISION_FRAME_JOB_UNAVAILABLE', '取帧登记与核验结果不符')
-    }
+    const meta = frameJobMetaOf(task, verified.out)
+    const image = registeredImageOf(verified, meta)
+    if (!image) return { meta, sample: null }
+    const { assetId, versionId } = image
     const { sample } = await resolveRevisionImage(await this.assets.store(), scope, assetId, versionId)
     if (sample.digest !== meta.sha256 || sample.mediaType !== meta.contentType) {
       throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '登记图片与取帧结果不符')
@@ -235,21 +261,7 @@ export class EditRevisionAnnotationsService {
     annotations: readonly EditAnnotationRecord[],
   ): Promise<Map<string, string>> {
     const map = new Map<string, string>()
-    // 视图以附件 ID 查找预览，跨批注的同名附件不能互借授权。
-    const unique = new Map<string, EditAnnotationAttachment | null>()
-    for (const att of annotations.flatMap((ann) => ann.attachments)) {
-      const prev = unique.get(att.id)
-      if (prev === undefined) unique.set(att.id, att)
-      else if (
-        !prev ||
-        prev.assetId !== att.assetId ||
-        prev.versionId !== att.versionId ||
-        prev.sha256 !== att.sha256 ||
-        prev.kind !== att.kind
-      )
-        unique.set(att.id, null)
-    }
-    for (const att of unique.values()) {
+    for (const att of previewCandidates(annotations)) {
       if (!att || att.kind === 'frame_job') continue
       try {
         const sample = await this.attachmentSample(scope, att)
