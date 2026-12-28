@@ -145,3 +145,34 @@ for (const bench of ['ic', 'cy', 'jm'] as const) {
     })
   })
 }
+
+test('JM 视频定价拒绝缺失和跨台开通号，拒绝后首次合法定价仍为首版', async () => {
+  const ctx = jmContext()
+  const group = await createSyntheticGroup(ctx, 'jm-price-owner', 'jm')
+  const other = await createSyntheticGroup(ctx, 'jm-price-other', 'jm')
+  const url = `/v1/workbench/workspaces/${group.workspaceId}/workbenches/jm/usage/pricing-rules`
+  const price = (entitlementId?: string) =>
+    ctx.client.request(url, {
+      method: 'POST',
+      cookie: group.account.cookie,
+      body: {
+        entitlementId,
+        taskKind: 'jm_video_720p',
+        operation: 'video.generate',
+        model: 'synthetic-video-v1',
+        terms: [
+          {
+            unit: 'provider_fee_micros',
+            estimateAmount: 20,
+            multiplierNumerator: 1,
+            multiplierDenominator: 1,
+          },
+        ],
+      },
+    })
+  assert.equal((await price()).status, 403)
+  assert.equal((await price(openingIdFor(other.namespace))).status, 403)
+  const created = await price(openingIdFor(group.namespace))
+  assert.equal(created.status, 201)
+  assert.partialDeepStrictEqual(created.body, { rule: { version: 1, active: true } })
+})

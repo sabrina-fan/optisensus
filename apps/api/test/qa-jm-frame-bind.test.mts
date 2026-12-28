@@ -101,14 +101,15 @@ async function services(t: TestContext) {
 async function setup(t: TestContext) {
   const { env, ctx, group, video, vendor, adminPost } = await services(t)
   const project = await createNamedProject(ctx, group, '生成首段重做')
-  const base = { ctx, project, group, simulator: env.simulator }
+  const entitlementId = seededOpeningId(env.context, group)
+  const base = { ctx, project, group, simulator: env.simulator, entitlementId }
   const fund = await ctx.client.request(
     '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/jm/usage/budgets',
     {
       method: 'PUT',
       cookie: group.account.cookie,
       body: {
-        entitlementId: seededOpeningId(env.context, group),
+        entitlementId,
         userId: group.account.userId,
         model: modelId,
         unit: 'provider_fee_micros',

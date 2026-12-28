@@ -1,3 +1,4 @@
+import { openingIdFor } from './permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
@@ -36,6 +37,7 @@ async function seedSpeechBudget(base: GenerationBase): Promise<void> {
       method: 'POST',
       cookie: base.group.account.cookie,
       body: {
+        entitlementId: openingIdFor(base.group.namespace),
         taskKind: 'speech',
         operation,
         model,

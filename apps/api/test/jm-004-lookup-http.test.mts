@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
-import { acceptInvitation, createActiveAccount, inviteMember } from './support/permissions-http-flow.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  openingIdFor,
+} from './support/permissions-http-flow.mts'
 import { setBudget } from './support/jm-http-narration-fixtures.mts'
 import { after, before, test } from 'node:test'
 import { readTranscription, transcribe, transcriptionOf } from './support/jm-004-http-support.mts'
@@ -78,6 +83,7 @@ async function budget(base: TranscriptionBase, suffix: string, method = 'GET', b
 async function enableBudget(base: TranscriptionBase) {
   await setBudget(base.ctx, base.group, model, unit, 1000)
   await budget(base, 'pricing-rules', 'POST', {
+    entitlementId: openingIdFor(base.group.namespace),
     taskKind: 'speech',
     operation: 'speech.transcribe',
     model,

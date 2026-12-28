@@ -157,6 +157,7 @@ async function fund({ ctx, group, entitlementId }: Base) {
     cookie,
     method: 'POST',
     body: {
+      entitlementId,
       taskKind: 'speech',
       model,
       operation,

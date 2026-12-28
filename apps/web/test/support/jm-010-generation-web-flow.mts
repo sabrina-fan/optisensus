@@ -152,6 +152,7 @@ export async function seedGenerationWebUsage(
       ['jm_video_480p', options?.ratePerSecond ?? WEB_GEN_RATE_480],
     ] as const) {
       const rule = await ownerApi(services, 'POST', `${workspaceBase(services)}/usage/pricing-rules`, {
+        entitlementId,
         taskKind,
         operation: 'video.generate',
         model,
