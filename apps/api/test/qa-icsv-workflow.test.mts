@@ -1,3 +1,4 @@
+import { videoPrice, videoBudget } from './support/ic-video-price.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import { channel } from 'node:diagnostics_channel'
 import type { IncomingMessage } from 'node:http'
@@ -9,6 +10,7 @@ import { usagePath, type SummaryView } from './support/budgeted-call-http-fixtur
 import { startModelHarness } from './support/mp-005-harness.mts'
 import { modelRequests, modelSubmitBody } from './support/script-video-http-model-helpers.mts'
 import {
+  errorOf,
   bodyOf,
   createScriptVideoTarget,
   scriptVideoContextOf,
@@ -18,6 +20,7 @@ import {
 } from './support/script-video-http-flow.mts'
 import { model, seedWorkflow, workflow } from './support/qa-icsv-workflow.mts'
 
+const ordinaryModel = 'vendor-l-video-v1'
 const settings = { autoGenerate: true, videoProfileKey: 'scene-flow', videoWorkflowRef: workflow }
 const input = { requestKey: 'scene-test', name: '合成工作流', scriptsText: '横屏 8 秒\n旁白：早安', settings }
 
@@ -28,13 +31,16 @@ async function fixture(t: TestContext, modelId = model, operation = 'media.gener
   const sim = h.simulator
   seedScriptVideoModels(sim, target)
   seedWorkflow(sim, target.group.namespace, modelId)
+  const ordinary = modelId === ordinaryModel
+  if (ordinary) videoPrice(sim, 'video-default', true)
   await configureTestModelBudget(h.base, target.group.account, {
     entitlementId: openingIdFor(target.group.namespace),
     workspaceId: target.group.workspaceId,
     workbench: 'ic',
     model: modelId,
     operation,
-    terms: [{ unit: 'total_tokens', estimateAmount: 100 }],
+    ...(ordinary && { limitAmountCny: videoBudget.limitAmountCny }),
+    terms: [{ unit: 'total_tokens', estimateAmount: 100 }, ...(ordinary ? videoBudget.terms : [])],
   })
   const summary = async () =>
     bodyOf<SummaryView>(
@@ -43,7 +49,35 @@ async function fixture(t: TestContext, modelId = model, operation = 'media.gener
     )
   const request = (method: 'POST' | 'GET' | 'PATCH', path: string, body?: unknown) =>
     scriptVideoRequest(scriptVideoContextOf(h), target, method, path, body)
-  return { h, sim, request, summary, target }
+  async function prepare(order: unknown) {
+    if (!ordinary) return () => request('POST', '', order)
+    const copy = bodyOf<ScriptDetail>(await request('POST', '', order), 201)
+    const task = copy.tasks[0]!
+    assert.equal(task.status, 'pending')
+    const path = '/' + copy.copy.copyId + '/tasks/retry'
+    const ref = { taskId: task.taskId, version: task.version }
+    const { quote } = bodyOf<{ quote: { confirmation: string; priceVersion: string; estimate: number } }>(
+      await request('POST', path, { ...ref, videoAction: 'quote' }),
+      200,
+    )
+    assert.equal(quote.priceVersion, 'known-1')
+    assert.equal(quote.estimate, 100)
+    assert.equal(modelRequests(sim).length, 0)
+    assert.equal((await summary()).reservations.length, 0)
+    return async () => {
+      const response = await request('POST', path, {
+        ...ref,
+        videoAction: 'confirm',
+        confirmation: quote.confirmation,
+      })
+      if (response.status === 409) {
+        const current = bodyOf<ScriptDetail>(await request('GET', '/' + copy.copy.copyId), 200)
+        assert.equal(current.tasks[0]?.invocationId, null)
+      }
+      return response
+    }
+  }
+  return { h, sim, request, summary, target, prepare }
 }
 
 test('IC-017 具名工作流按发布版本生成，丢回执重开只结算一笔', async (t) => {
@@ -184,7 +218,7 @@ for (const variant of [
   {
     label: '普通视频',
     settings: { autoGenerate: true, videoProfileKey: 'video-default' },
-    modelId: 'vendor-l-video-v1',
+    modelId: ordinaryModel,
     operation: 'media.generate',
   },
   {
@@ -196,7 +230,9 @@ for (const variant of [
 ]) {
   const storyboard = variant.operation === 'script.storyboard'
   const key = variant.settings.videoProfileKey ?? variant.settings.storyboardProfileKey!
+  const ordinary = variant.modelId === ordinaryModel
   const order = { ...input, settings: variant.settings }
+  const units = ordinary ? ['provider_fee_micros', 'total_tokens'] : ['total_tokens']
   function verifyReceipt(
     bill: SummaryView,
     receipt: import('./support/mp-005-simulator-types.mts').SimInvocation | undefined,
@@ -204,25 +240,31 @@ for (const variant of [
     assert.ok(receipt?.usage)
     // MP-005 合成文本 4 + 2，媒体 50 + 20。两者按对应的原始用量回执结算。
     assert.equal(receipt.usage.totalTokens, storyboard ? 6 : 70)
-    assert.equal(bill.reservations.length, 1)
-    assert.equal(bill.reservations[0]?.usageId, receipt.usageId)
-    assert.equal(bill.reservations[0]?.status, 'settled')
+    assert.deepEqual(bill.reservations.map((row) => row.unit).sort(), units)
+    for (const row of bill.reservations) {
+      assert.equal(row.usageId, receipt.usageId)
+      assert.equal(row.status, 'settled')
+      assert.equal(row.settledAmount, row.unit === 'total_tokens' ? receipt.usage.totalTokens : 100)
+    }
     assert.equal(bill.totals.reservedAmount, 0)
-    assert.equal(bill.totals.settledAmount, receipt.usage.totalTokens)
-    assert.equal(bill.ledgerEntries.filter((row) => row.kind === 'settle').length, 1)
+    assert.equal(bill.totals.settledAmount, receipt.usage.totalTokens + (ordinary ? 100 : 0))
+    assert.deepEqual(
+      bill.ledgerEntries
+        .filter((row) => row.kind === 'settle')
+        .map((row) => row.unit)
+        .sort(),
+      units,
+    )
   }
   test('IC-017 ' + variant.label + '在受理前同模型换版，拒绝旧版、释放预算且不回落', async (t) => {
-    const { sim, target, request, summary } = await fixture(t, variant.modelId, variant.operation)
+    const { sim, target, prepare, summary } = await fixture(t, variant.modelId, variant.operation)
+    const submit = await prepare(order)
     let published = 0
     const unsubscribe = beforeSubmission(sim.url, () => {
       published = sim.publish(target.group.namespace, key, { displayName: '合成换版' })
     })
-    const response = await request('POST', '', order).finally(unsubscribe)
-    const created = bodyOf<ScriptDetail>(response, 201)
+    const response = await submit().finally(unsubscribe)
     assert.equal(published, 2)
-    assert.equal(created.tasks[0]?.status, 'failed')
-    assert.equal(created.tasks[0]?.errorCode, 'MODEL_CONFIG_CHANGED')
-    assert.equal(created.tasks[0]?.invocationId, null)
     assert.equal(sim.operations.length, 0)
     const sent = modelRequests(sim).map(modelSubmitBody)
     assert.equal(sent.length, 1)
@@ -230,25 +272,35 @@ for (const variant of [
     const bill = await summary()
     assert.equal(bill.totals.settledAmount, 0)
     assert.equal(bill.totals.reservedAmount, 0)
-    assert.deepEqual(
-      bill.reservations.map((row) => row.status),
-      ['released'],
-    )
-    assert.equal(bill.reservations[0]?.usageId, null)
+    assert.deepEqual(bill.reservations.map((row) => row.unit).sort(), units)
+    for (const row of bill.reservations) {
+      assert.equal(row.status, 'released')
+      assert.equal(row.usageId, null)
+    }
+    if (ordinary) errorOf(response, 409, 'MODEL_CONFIG_CHANGED')
+    else {
+      const created = bodyOf<ScriptDetail>(response, 201)
+      assert.equal(created.tasks[0]?.status, 'failed')
+      assert.equal(created.tasks[0]?.errorCode, 'MODEL_CONFIG_CHANGED')
+      assert.equal(created.tasks[0]?.invocationId, null)
+    }
   })
   test('IC-017 ' + variant.label + '回执与首次查单均丢失，下架后重启按原键恢复任务及账单', async (t) => {
-    const { request, sim, h, target, summary } = await fixture(t, variant.modelId, variant.operation)
+    const { request, sim, h, target, summary, prepare } = await fixture(t, variant.modelId, variant.operation)
     const events = channel('http.server.request.start')
     const port = Number(new URL(sim.url).port)
     const failLookup = (message: unknown) => {
+      // 普通视频确认前会先查旧键。只在受理后的查单注入故障。
+      if (!sim.operations.some((op) => op.kind === 'submit')) return
       const { request: req } = message as { request: IncomingMessage }
       if (req.socket.localPort === port && req.method === 'GET' && req.url?.includes('idempotencyKey='))
         sim.failNext(503, 'PLATFORM_UNAVAILABLE')
     }
+    const submit = await prepare(order)
     events.subscribe(failLookup)
     sim.loseNextResponseAfterCommit()
-    const created = await request('POST', '', order).finally(() => events.unsubscribe(failLookup))
-    const copy = bodyOf<ScriptDetail>(created, 201)
+    const created = await submit().finally(() => events.unsubscribe(failLookup))
+    const copy = bodyOf<ScriptDetail>(created, ordinary ? 200 : 201)
     assert.equal(copy.tasks[0]?.errorCode, 'SCRIPT_VIDEO_RECEIPT_UNKNOWN')
     sim.setProfileEnabled(target.group.namespace, key, false)
     await h.restart()
@@ -272,13 +324,16 @@ for (const variant of [
   })
 
   test('IC-017 ' + variant.label + '受理后丢回执，查单前换模型仍恢复原版本且只结算一次', async (t) => {
-    const { sim, target, request, summary, h } = await fixture(t, variant.modelId, variant.operation)
+    const { sim, target, request, summary, h, prepare } = await fixture(t, variant.modelId, variant.operation)
     const publish = (modelId: string) => sim.publish(target.group.namespace, key, { modelId })
     assert.equal(publish(variant.modelId), 2)
     const events = channel('http.server.request.start')
     const port = Number(new URL(sim.url).port)
+    const submit = await prepare(order)
     let published = 0
     function replaceBeforeLookup(message: unknown) {
+      // 普通视频确认前会先查旧键。只在受理后的查单注入故障。
+      if (!sim.operations.some((op) => op.kind === 'submit')) return
       const { request: req } = message as { request: IncomingMessage }
       if (req.socket.localPort !== port || req.method !== 'GET' || !req.url?.includes('idempotencyKey='))
         return
@@ -287,8 +342,8 @@ for (const variant of [
     }
     events.subscribe(replaceBeforeLookup)
     sim.loseNextResponseAfterCommit()
-    const response = await request('POST', '', order).finally(() => events.unsubscribe(replaceBeforeLookup))
-    const created = bodyOf<ScriptDetail>(response, 201)
+    const response = await submit().finally(() => events.unsubscribe(replaceBeforeLookup))
+    const created = bodyOf<ScriptDetail>(response, ordinary ? 200 : 201)
     assert.equal(published, 3)
     const task = created.tasks[0]!
     assert.equal(task.status, 'succeeded')
