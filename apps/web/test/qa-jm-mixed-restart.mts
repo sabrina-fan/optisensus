@@ -5,9 +5,10 @@ import { services, create, type Mixed } from '../../api/test/qa-jm-mixed-runtime
 import { settle } from '../../api/test/qa-jm-mixed-billing.mts'
 import { attemptOfAttempt, generationResponseOf } from '../../api/test/support/jm-010-generation-fixtures.mts'
 
-test('丢回执后重启两端，只查同键原单', async (t) => {
-  const base = await services(t, false)
-  const task = await create(base, '丢回执')
+async function recover(t: TestContext, unpriced: boolean) {
+  const base = await services(t, unpriced)
+  const task = await create(base, unpriced ? '无价断流' : '丢回执')
+  base.local.control.async = unpriced
   const trace = observeCrash(t, base)
   const request = { expectedVersion: task.applied.version, idempotencyKey: 'mixed-restart', segmentIndex: 1 }
   await assert.rejects(task.generate('submit', request), /fetch failed|socket|reset/iu)
@@ -19,14 +20,19 @@ test('丢回执后重启两端，只查同键原单', async (t) => {
   await base.restart()
   assert.equal(base.local.orders.length, 1)
   const held = await task.budget()
-  assert.equal(held.reserved_total, 5000125)
+  assert.equal(held.reserved_total, unpriced ? 0 : 5000125)
   assert.equal(held.requests.length, 1)
   // 等待正式 90 秒提交租约自然过期，不修改数据库或应用时钟。
   await waitForLease(Math.max(0, received + 90100 - Date.now()))
   const a = attemptOfAttempt(await task.generate('refresh', {}))
   assert.equal(a.invocationId, original.invocationId)
-  assert.equal(a.status, 'succeeded')
   assert.deepEqual(calls, [original, { ...original, lookup: true, status: 200 }])
+  return { base, task, calls, original, held, request, a }
+}
+
+test('丢回执后重启两端，只查同键原单', async (t) => {
+  const { base, task, calls, original, held, request, a } = await recover(t, false)
+  assert.equal(a.status, 'succeeded')
   const replay = generationResponseOf(await task.generate('submit', request))
   assert.equal(replay.replayed, true)
   assert.equal(replay.attempt?.attemptId, a.attemptId)
@@ -89,3 +95,23 @@ function observeCrash(t: TestContext, base: Mixed) {
   })
   return () => ({ calls, received })
 }
+
+test('JM-011 无价断流后双端重启，取消原单并核对迟扣和累计退款', async (t) => {
+  const { base, task, calls, original, a } = await recover(t, true)
+  assert.ok(['pending', 'running'].includes(a.status))
+  const done = attemptOfAttempt(await task.generate('stop', { reason: '恢复后取消' }))
+  assert.equal(done.status, 'cancelled')
+  assert.equal(done.attemptId, a.attemptId)
+  assert.equal(done.invocationId, original.invocationId)
+  assert.equal(base.local.control.cancels, 1)
+  await settle(base, task, done, true)
+  const final = await task.budget()
+  assert.equal(final.requests.length, 1)
+  assert.equal(final.requests[0]?.usage_id, original.usageId)
+  assert.equal(final.requests[0]?.reservation_id, null)
+  assert.equal(final.ledger_entries.filter((e) => e.kind === 'reserve').length, 0)
+  assert.equal(final.actual_spent_total, 1250000)
+  assert.equal(final.account?.available_amount, 98750000)
+  assert.equal(calls.filter((c) => !c.lookup).length, 1)
+  assert.equal(base.local.orders.length, 1)
+})
