@@ -160,7 +160,8 @@ async function submitPinnedTask(
   return task
 }
 
-async function assertOwnerModelSelection(page: Page): Promise<void> {
+async function assertWorkbenchAdminModelSelection(page: Page): Promise<void> {
+  await expect(page.getByTestId('model-settings-role')).toHaveText('工作台管理员')
   await expect(page.getByTestId('shared-catalog-readonly-notice')).toBeVisible()
   await expect(page.getByTestId('model-selection-panel')).toBeVisible()
   await expect(page.getByTestId('model-admin-panel')).toHaveCount(0)
@@ -249,7 +250,7 @@ async function assertRevokedModelUnavailable(page: Page): Promise<void> {
   await expect(page.getByTestId('model-profile-radio-revoked-model')).toBeDisabled()
 }
 
-test('平台管理员发布与回退后，所有者选择模型并验证新旧任务固定版本', async ({ page }) => {
+test('平台管理员发布与回退后，工作台管理员选择模型并验证新旧任务固定版本', async ({ page }, info) => {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   const traffic = recordTraffic(page)
@@ -257,8 +258,10 @@ test('平台管理员发布与回退后，所有者选择模型并验证新旧�
   await createAndPublish('chat-default', CONFIG_A)
 
   await loginAs(page, services)
-  await openModelSettingsDirect(page, services, 'ic', 'owner')
-  await assertOwnerModelSelection(page)
+  await openModelSettingsDirect(page, services, 'ic', 'admin')
+  await assertWorkbenchAdminModelSelection(page)
+  await page.getByTestId('model-settings-role').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('workbench-admin.png') })
   const task1 = await verifyVersionOne(page)
   const task2 = await verifyVersionTwo(page, task1)
   await verifyRollback(page, task2)
@@ -305,7 +308,7 @@ test('普通成员仅可选择授权模型，越权修改共享目录被拒绝',
   expect(blocked).toEqual([])
 })
 
-test('SH-004 保存工作台默认 max_tokens，重开表单回填已保存值', async ({ page }, info) => {
+test('SH-004 工作台管理员保存工作台默认 max_tokens，重开表单回填已保存值', async ({ page }, info) => {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   const traffic = recordTraffic(page)
@@ -317,7 +320,7 @@ test('SH-004 保存工作台默认 max_tokens，重开表单回填已保存值',
     },
   })
   await loginAs(page, services)
-  await openModelSettingsDirect(page, services, 'ic', 'owner')
+  await openModelSettingsDirect(page, services, 'ic', 'admin')
   const form = page.getByTestId('model-selection-form')
   await form.getByTestId('model-selection-profile').selectOption('token-limit-chat')
   const field = form.getByTestId('model-param-max_tokens')
