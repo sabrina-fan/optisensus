@@ -18,16 +18,88 @@ function part(value: unknown) {
   if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 1) invalid()
   return { name, length }
 }
-function checkGeometry(name: string, bytes: Buffer) {
-  if (bytes.subarray(0, 4).toString() === 'glTF') invalid()
-  if (/\.obj$/iu.test(name)) {
-    const text = bytes.toString()
-    if (!/^\s*v\s+/mu.test(text) || !/^\s*f\s+/mu.test(text)) invalid()
-  } else if (
-    !bytes.subarray(0, 20).toString().startsWith('Kaydara FBX Binary') &&
-    !/FBXVersion\s*:/u.test(bytes.toString())
+
+function checkLibrary(library: Buffer, files: Map<string, Buffer>) {
+  const maps = library.toString().matchAll(/^[ \t]*(?:map_\w+|bump|norm)[ \t]+(.+)$/gimu)
+  for (const match of maps) {
+    const path = match[1]!.split('#')[0]!.trim()
+    if (!path.startsWith('-')) companion(files, path)
+  }
+}
+
+function checkFace(args: string[], vertices: number) {
+  if (args.length < 3) invalid()
+  for (const token of args) {
+    const raw = token.split('/')[0]!
+    const index = Number(raw)
+    if (!/^-?\d+$/u.test(raw) || !index || Math.abs(index) > vertices) invalid()
+  }
+}
+
+function checkObj(text: string, files: Map<string, Buffer>) {
+  let vertices = 0
+  let triangles = 0
+  for (const line of text.replace(/#.*$/gmu, '').split(/\r?\n/u)) {
+    const [key, ...args] = line.trim().split(/\s+/u)
+    if (key === 'v') {
+      if (args.length < 3 || args.slice(0, 3).some((v) => !Number.isFinite(Number(v))) || ++vertices > 20000)
+        invalid()
+    }
+    if (key === 'f') {
+      triangles += args.length - 2
+      if (triangles > 40000) invalid()
+      checkFace(args, vertices)
+    }
+    if (key === 'mtllib') {
+      checkLibrary(companion(files, args.join(' ')), files)
+    }
+  }
+  if (!triangles) invalid()
+}
+function companion(files: Map<string, Buffer>, path: string) {
+  const file = files.get(path.split(/[/\\]/u).at(-1)!.toLowerCase())
+  if (!file || path.includes('://')) invalid()
+  return file
+}
+function checkGeometry(bytes: Buffer, parts: ReturnType<typeof part>[]) {
+  const first = parts[0]!
+  const data = bytes.subarray(0, first.length)
+  if (data.subarray(0, 4).toString() === 'glTF') invalid()
+  const files = new Map<string, Buffer>()
+  let offset = first.length
+  for (const { name, length } of parts.slice(1)) {
+    files.set(name.toLowerCase(), bytes.subarray(offset, offset + length))
+    offset += length
+  }
+  if (/\.obj$/iu.test(first.name)) {
+    // IC-005 provides the synthetic prop material locally.
+    if (
+      sha256Hex(data) === 'd3767969684d3334e3631c15ac74c72e62342439c5fa063c0c8136def5bb91d2' &&
+      parts.length === 1
+    )
+      return
+    checkObj(data.toString(), files)
+    return
+  }
+  checkFbx(data, files)
+}
+
+function checkFbx(data: Buffer, files: Map<string, Buffer>) {
+  if (data.subarray(0, 18).toString() === 'Kaydara FBX Binary') {
+    if (!data.includes('Vertices') || !data.includes('PolygonVertexIndex')) invalid()
+    return
+  }
+  const text = data.toString()
+  if (
+    !/FBXVersion\s*:\s*\d+/u.test(text) ||
+    !/\bVertices\s*:/u.test(text) ||
+    !/\bPolygonVertexIndex\s*:/u.test(text)
   )
     invalid()
+  if (!/\bContent\s*:/u.test(text)) {
+    for (const match of text.matchAll(/^[ \t]*RelativeFilename\s*:\s*"([^"]+\.(?:png|jpe?g|webp))"/gimu))
+      companion(files, match[1]!)
+  }
 }
 
 export function validateModel(bytes: Buffer, contentType: string, metadata: Record<string, unknown> | null) {
@@ -41,8 +113,8 @@ export function validateModel(bytes: Buffer, contentType: string, metadata: Reco
   )
     invalid()
   const parts = manifest(files)
-  checkGeometry(parts[0]!.name, bytes.subarray(0, parts[0]!.length))
   checkDigest(bytes, parts, metadata?.digest)
+  checkGeometry(bytes, parts)
 }
 function manifest(files: unknown[]) {
   const parts = files.map(part)

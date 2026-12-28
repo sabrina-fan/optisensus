@@ -105,3 +105,58 @@ export async function checkCrowd(page: Page, scenario: string, reopen: () => Pro
   await expect(by('capture-status')).toHaveAttribute('data-state', 'ok')
   if (before.length) expect(await sample(page)).toEqual(before)
 }
+
+export async function checkCrowdAutosave(page: Page, count: number) {
+  const by = (key: string) => page.getByTestId('director-' + key)
+  const field = (name: string) => page.getByLabel(name, { exact: true })
+  await page.getByRole('button', { name: '添加群众阵列' }).click()
+  const confirm = page.getByRole('button', { name: '确认添加群众' })
+  await field('排列方式').selectOption({ label: '队列' })
+  for (const value of ['0', '-1', '1.5', '128']) {
+    await field('群众人数').fill(value)
+    await expect(confirm).toBeDisabled()
+    await expect(page.getByTestId('crowd-error')).toBeVisible()
+  }
+  await field('群众人数').fill('127')
+  await expect(page.getByTestId('crowd-preview').locator('circle')).toHaveCount(127)
+  await expect(confirm).toBeEnabled()
+  await field('排列方式').selectOption({ label: '矩形' })
+  await field('群众行数').fill(count === 6 ? '2' : '10')
+  await field('群众列数').fill(count === 6 ? '3' : '12')
+  for (const key of ['体型', '身高', '姿势']) await field('随机' + key).check()
+  await confirm.click()
+  const ids = await members(page)
+  expect(new Set(ids).size).toBe(count)
+  const initial = await sampleEnds(page, ids)
+  await by('edit-object').selectOption(ids[0]!)
+  await by('joint-angle').fill('24')
+  const before = await sampleEnds(page, ids)
+  expect(before.slice(1)).toEqual(initial.slice(1))
+  expect(before[0]?.[0]).toBe('24')
+  await expect(by('save-status')).toContainText('已保存')
+  await by('close').click()
+  await page.reload()
+  await page.getByTestId('canvas-director-director-1').click()
+  await expect(by('stage')).toHaveAttribute('data-ready', 'true')
+  expect(await members(page)).toEqual(ids)
+  await by('add-camera').click()
+  await by('camera-cam_1').click()
+  expect(await sampleEnds(page, ids)).toEqual(before)
+  await expect(by('capture')).toBeDisabled()
+}
+
+async function sampleEnds(page: Page, ids: string[]) {
+  const by = (key: string) => page.getByTestId('director-' + key)
+  const result = []
+  for (const id of [ids[0]!, ids[1]!, ids.at(-1)!]) {
+    await by('edit-object').selectOption(id)
+    result.push(
+      await Promise.all(
+        ['joint-angle', 'body', 'pose', 'scale-y', 'position-x', 'position-z'].map((key) =>
+          by(key).inputValue(),
+        ),
+      ),
+    )
+  }
+  return result
+}
