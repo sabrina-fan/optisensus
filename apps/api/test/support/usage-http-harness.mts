@@ -61,9 +61,16 @@ export type SummaryView = {
   ledgerEntries: LedgerView[]
 }
 
-type PutBudgetInput = { userId: string; model: string; unit: string; limitAmount: number }
+type PutBudgetInput = {
+  limitAmountCny?: { currency: 'CNY'; amount: string }
+  userId: string
+  model: string
+  unit: string
+  limitAmount: number
+}
 
 type ConfigureInput = {
+  readonly cny?: { limit: string; estimate: string }
   readonly model: string
   readonly taskKind: string
   readonly limits: { readonly fee: number; readonly duration: number }
@@ -108,7 +115,7 @@ async function createRule(
   sc: TaskScenario,
   taskKind: string,
   model: string,
-  terms: readonly Record<string, number | string>[],
+  terms: readonly Record<string, unknown>[],
 ): Promise<Record<string, unknown>> {
   const response = await h.usage(sc, 'POST', '/pricing-rules', { taskKind, model, terms })
   return bodyOf(response, 201).rule as Record<string, unknown>
@@ -126,6 +133,7 @@ async function configure(h: TaskHarness, sc: TaskScenario, input: ConfigureInput
     model: input.model,
     unit: 'provider_fee_micros',
     limitAmount: input.limits.fee,
+    ...(input.cny && { limitAmountCny: { currency: 'CNY' as const, amount: input.cny.limit } }),
   })
   await putBudget(h, sc, {
     userId,
@@ -137,6 +145,7 @@ async function configure(h: TaskHarness, sc: TaskScenario, input: ConfigureInput
     {
       unit: 'provider_fee_micros',
       estimateAmount: input.terms.feeEstimate,
+      ...(input.cny && { estimateAmountCny: { currency: 'CNY', amount: input.cny.estimate } }),
       multiplierNumerator: 1,
       multiplierDenominator: 1,
     },

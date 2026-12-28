@@ -21,7 +21,7 @@ export type FreeBillingScope = {
 type FreeBillingTermView = {
   unit: UsageUnit
   estimateAmount: number
-  estimateAmountCny?: Cny
+  estimateAmountCny?: Cny | null
   multiplierNumerator: number
   multiplierDenominator: number
 }
@@ -60,6 +60,7 @@ function termsOf(rule: PricingRuleRecord | null): FreeBillingTermView[] {
 }
 
 function termText(term: FreeBillingTermView): string {
+  if (term.estimateAmountCny === null) return '供应商费用币种待核实'
   const estimate = term.estimateAmountCny?.amount ?? term.estimateAmount
   const label = UNIT_LABELS[term.unit]
   if (term.multiplierNumerator === term.multiplierDenominator && term.multiplierDenominator > 0) {

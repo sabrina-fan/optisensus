@@ -29,6 +29,7 @@ export type BudgetAccountInput = {
   readonly userId: string
   readonly model: string
   readonly unit: UsageUnit
+  readonly feeCurrency: 'CNY' | null
   readonly limitAmount: number
 }
 
@@ -117,6 +118,7 @@ export function parseBudgetAccountBody(body: unknown): BudgetAccountInput {
     userId: identifierOf(fields.userId),
     model: identifierOf(fields.model),
     unit,
+    feeCurrency: fields.limitAmountCny === undefined ? null : 'CNY',
     limitAmount: amountOf(unit, fields.limitAmount, fields.limitAmountCny, unit === FEE_UNIT ? 1 : 0),
   }
 }
@@ -126,6 +128,7 @@ function parseTerm(value: unknown): PricingRuleTermInput {
   const unit = unitOf(fields.unit)
   return {
     unit,
+    feeCurrency: fields.estimateAmountCny === undefined ? null : 'CNY',
     estimateAmount: amountOf(unit, fields.estimateAmount, fields.estimateAmountCny, 0),
     multiplierNumerator: integerOf(fields.multiplierNumerator, 1),
     multiplierDenominator: integerOf(fields.multiplierDenominator, 1),

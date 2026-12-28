@@ -10,41 +10,52 @@ export function legacyMicros(cny: unknown, legacy: unknown): number | null {
   return Number(micros)
 }
 
-function money(value: number) {
+type FeeRecord = { feeCurrency?: 'CNY' | null }
+
+function money(record: FeeRecord, value: number | null, format = formatCny) {
+  if (record.feeCurrency !== 'CNY' || value === null) return null
   if (!Number.isSafeInteger(value)) throw new RangeError('Unsafe legacy micros')
-  return formatCny(BigInt(value))
+  return format(BigInt(value))
 }
 
 export function accountCny(record: BudgetAccountRecord, available: number) {
   if (record.unit !== FEE_UNIT) return {}
   return {
-    limitAmountCny: money(record.limitAmount),
-    reservedAmountCny: money(record.reservedAmount),
-    settledAmountCny: money(record.settledAmount),
-    reversedAmountCny: money(record.reversedAmount),
-    availableAmountCny: money(available),
+    limitAmountCny: money(record, record.limitAmount),
+    reservedAmountCny: money(record, record.reservedAmount),
+    settledAmountCny: money(record, record.settledAmount),
+    reversedAmountCny: money(record, record.reversedAmount),
+    availableAmountCny: money(record, available),
   }
 }
 
 export function reservationCny(record: BudgetReservationRecord) {
   if (record.unit !== FEE_UNIT) return {}
   return {
-    estimatedAmountCny: money(record.estimatedAmount),
-    settledAmountCny: money(record.settledAmount),
-    reversedAmountCny: money(record.reversedAmount),
-    measuredQuantityCny: record.measuredQuantity === null ? null : money(record.measuredQuantity),
+    estimatedAmountCny: money(record, record.estimatedAmount),
+    settledAmountCny: money(record, record.settledAmount),
+    reversedAmountCny: money(record, record.reversedAmount),
+    measuredQuantityCny: money(record, record.measuredQuantity),
   }
 }
 
 export function entryCny(record: LedgerEntryRecord) {
   if (record.unit !== FEE_UNIT) return {}
   return {
-    reservedDeltaCny: formatCnyDelta(BigInt(record.reservedDelta)),
-    settledDeltaCny: formatCnyDelta(BigInt(record.settledDelta)),
-    reversedDeltaCny: formatCnyDelta(BigInt(record.reversedDelta)),
+    reservedDeltaCny: money(record, record.reservedDelta, formatCnyDelta),
+    settledDeltaCny: money(record, record.settledDelta, formatCnyDelta),
+    reversedDeltaCny: money(record, record.reversedDelta, formatCnyDelta),
   }
 }
 
-export function termCny(term: { unit: string; estimateAmount: number }) {
-  return term.unit === FEE_UNIT ? { estimateAmountCny: money(term.estimateAmount) } : {}
+export function termCny(term: FeeRecord & { unit: string; estimateAmount: number }) {
+  return term.unit === FEE_UNIT ? { estimateAmountCny: money(term, term.estimateAmount) } : {}
+}
+
+export function validLegacyFee(value: Record<string, unknown>): boolean {
+  const fields = ['unit', 'measured', 'estimated', 'unknownCount']
+  return (
+    Object.keys(value).every((key) => fields.includes(key)) &&
+    [value.measured, value.estimated].every((amount) => amount === null || Number.isSafeInteger(amount))
+  )
 }

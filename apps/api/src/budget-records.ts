@@ -18,6 +18,7 @@ export interface BudgetAccountRecord {
   readonly workbench: string
   readonly userId: string
   readonly model: string
+  readonly feeCurrency?: 'CNY' | null
   readonly unit: UsageUnit
   readonly limitAmount: number
   readonly reservedAmount: number
@@ -31,6 +32,7 @@ export interface BudgetAccountRecord {
 export interface PricingRuleTermRecord {
   readonly id: string
   readonly ruleId: string
+  readonly feeCurrency?: 'CNY' | null
   readonly unit: UsageUnit
   readonly estimateAmount: number
   readonly multiplierNumerator: number
@@ -60,6 +62,7 @@ export interface BudgetReservationRecord {
   readonly workbench: string
   readonly userId: string
   readonly model: string
+  readonly feeCurrency?: 'CNY' | null
   readonly unit: UsageUnit
   readonly taskId: string
   readonly jmTaskId: string | null
@@ -91,6 +94,7 @@ export interface LedgerEntryRecord {
   readonly workbench: string
   readonly userId: string
   readonly model: string
+  readonly feeCurrency?: 'CNY' | null
   readonly unit: UsageUnit
   readonly taskId: string
   readonly reservationId: string | null
@@ -184,6 +188,7 @@ export function toAccount(row: Row): BudgetAccountRecord {
     userId: text(row.userId),
     model: text(row.model),
     unit: unitOf(row.unit),
+    feeCurrency: row.feeCurrency === 'CNY' ? 'CNY' : null,
     limitAmount: intOf(row.limitAmount),
     reservedAmount: intOf(row.reservedAmount),
     settledAmount: intOf(row.settledAmount),
@@ -199,6 +204,7 @@ export function toPricingRuleTerm(row: Row): PricingRuleTermRecord {
     id: text(row.id),
     ruleId: text(row.ruleId),
     unit: unitOf(row.unit),
+    feeCurrency: row.feeCurrency === 'CNY' ? 'CNY' : null,
     estimateAmount: intOf(row.estimateAmount),
     multiplierNumerator: intOf(row.multiplierNumerator),
     multiplierDenominator: intOf(row.multiplierDenominator),
@@ -232,6 +238,7 @@ export function toReservation(row: Row): BudgetReservationRecord {
     userId: text(row.userId),
     model: text(row.model),
     unit: unitOf(row.unit),
+    feeCurrency: row.feeCurrency === 'CNY' ? 'CNY' : null,
     taskId: text(row.taskId),
     jmTaskId: textOrNull(row.jmTaskId),
     metadata: recordOrNull(row.metadata),
@@ -257,6 +264,22 @@ export function toReservation(row: Row): BudgetReservationRecord {
   }
 }
 
+export function ledgerScope(reservation: BudgetReservationRecord) {
+  const { accountId, workspaceId, ownerNamespace, projectId, workbench, userId, model, unit, feeCurrency } =
+    reservation
+  return {
+    accountId,
+    workspaceId,
+    ownerNamespace,
+    projectId,
+    workbench,
+    userId,
+    model,
+    unit,
+    feeCurrency: feeCurrency ?? null,
+  }
+}
+
 export function toLedgerEntry(row: Row): LedgerEntryRecord {
   return {
     id: text(row.id),
@@ -268,6 +291,7 @@ export function toLedgerEntry(row: Row): LedgerEntryRecord {
     userId: text(row.userId),
     model: text(row.model),
     unit: unitOf(row.unit),
+    feeCurrency: row.feeCurrency === 'CNY' ? 'CNY' : null,
     taskId: text(row.taskId),
     reservationId: textOrNull(row.reservationId),
     kind: text(row.kind) as LedgerEntryRecord['kind'],

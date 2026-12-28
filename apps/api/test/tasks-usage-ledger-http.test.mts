@@ -126,6 +126,18 @@ test('未知与估算实耗保留预留待核对，补齐实测后一次性结�
   taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
   await assertPartialNoSettlement(u, sc, created.id)
 
+  const known = { unit: FEE, measured: 360, estimated: null, unknownCount: 0 }
+  const duration = { unit: DURATION, measured: 1200, estimated: null, unknownCount: 0 }
+  for (const fees of [
+    [known, { ...known, measured: 0 }],
+    [{ ...known, estimated: 0.25 }],
+    [{ ...known, currency: 'USD' }],
+  ]) {
+    h.simulator.setUsageTotals(accepted.executionId, [...fees, duration])
+    taskOf(await h.postAction(sc, created.id, 'reconcile'), 200)
+    await assertPartialNoSettlement(u, sc, created.id)
+  }
+
   h.simulator.setUsageTotals(accepted.executionId, [
     { unit: FEE, measured: 360, estimated: null, unknownCount: 0 },
     { unit: DURATION, measured: 1200, estimated: null, unknownCount: 0 },
@@ -149,6 +161,7 @@ async function settleForReversal(
   await u.configure(sc, {
     model,
     taskKind: 'reversal_frame',
+    cny: { limit: '0.005000', estimate: '0.000300' },
     limits: { fee: 5000, duration: 5000 },
     terms: { feeEstimate: 300, durationEstimate: 1000, durationNumerator: 3, durationDenominator: 2 },
   })
@@ -320,4 +333,31 @@ test('冲正幂等保持原结算并受剩余结算额约束，释放预留不�
   await reverseFeeAndReplay(h, u, sc, setup)
   await assertReversalBounds(h, u, sc, setup)
   await assertReversalErrors(h, u, sc, model)
+})
+
+test('MP-CNY 无币种历史预算和价目保留原值，不自动转为人民币', async () => {
+  const sc = await h.scenario('ic')
+  const model = 'unknown-fee-unit'
+  const userId = sc.group.account.userId
+  const old = { model, userId, unit: FEE, limitAmount: 3256800 }
+  const saved = bodyOf(await h.usage(sc, 'PUT', '/budgets', old), 200).account
+  assert.partialDeepStrictEqual(saved, {
+    limitAmount: 3256800,
+    limitAmountCny: null,
+    availableAmountCny: null,
+  })
+  const result = bodyOf(
+    await h.usage(sc, 'POST', '/pricing-rules', {
+      model,
+      taskKind: 'unknown_frame',
+      terms: [{ unit: FEE, estimateAmount: 10, multiplierNumerator: 1, multiplierDenominator: 1 }],
+    }),
+    201,
+  )
+  assert.partialDeepStrictEqual(result.rule, { terms: [{ estimateAmount: 10, estimateAmountCny: null }] })
+  bodyOf(
+    await h.usage(sc, 'PUT', '/budgets', { ...old, limitAmountCny: { currency: 'CNY', amount: '3.2568' } }),
+    409,
+  )
+  assert.deepEqual((await usageClient(h).summary(sc, '?model=' + model)).accounts, [saved])
 })

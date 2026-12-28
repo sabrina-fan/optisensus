@@ -5,6 +5,7 @@ import { TaskError } from './task-policy.js'
 import {
   LedgerAbort,
   toAccount,
+  ledgerScope,
   toReservation,
   type BudgetReservationRecord,
   type MeasuredUsageInput,
@@ -51,6 +52,8 @@ export async function reservationAccounts(
   return rule.terms.map((term) => {
     const account = accounts.get(term.unit)
     if (!account) throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
+    if (account.feeCurrency !== term.feeCurrency)
+      throw new TaskError('BUDGET_CONFLICT', '预算与价目币种不匹配')
     if (!canReserve(account, term.estimateAmount))
       throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
     return { account, term }
@@ -77,6 +80,7 @@ export function reservationRows(
       },
     }),
     unit: term.unit,
+    feeCurrency: term.feeCurrency ?? null,
     status: 'reserved',
     estimatedAmount: BigInt(term.estimateAmount),
     multiplierNumerator: BigInt(term.multiplierNumerator),
@@ -99,6 +103,7 @@ export function reservationRows(
     accountId,
     ...ledgerBase,
     unit: term.unit,
+    feeCurrency: term.feeCurrency ?? null,
     reservationId,
     kind: 'reserve',
     reservedDelta: BigInt(term.estimateAmount),
@@ -204,14 +209,7 @@ async function releaseReservation(
 export function releaseEntry(reservation: BudgetReservationRecord, reason: string, now: Date, tag?: string) {
   return {
     id: `bldg_${randomUUID()}`,
-    accountId: reservation.accountId,
-    workspaceId: reservation.workspaceId,
-    ownerNamespace: reservation.ownerNamespace,
-    projectId: reservation.projectId,
-    workbench: reservation.workbench,
-    userId: reservation.userId,
-    model: reservation.model,
-    unit: reservation.unit,
+    ...ledgerScope(reservation),
     taskId: reservation.taskId,
     reservationId: reservation.id,
     kind: 'release',
@@ -264,14 +262,7 @@ async function settleStep(
   await client.ledgerEntry.create({
     data: {
       id: `bldg_${randomUUID()}`,
-      accountId: reservation.accountId,
-      workspaceId: reservation.workspaceId,
-      ownerNamespace: reservation.ownerNamespace,
-      projectId: reservation.projectId,
-      workbench: reservation.workbench,
-      userId: reservation.userId,
-      model: reservation.model,
-      unit: reservation.unit,
+      ...ledgerScope(reservation),
       taskId,
       reservationId: reservation.id,
       kind: 'settle',

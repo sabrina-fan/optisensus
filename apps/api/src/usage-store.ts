@@ -6,6 +6,7 @@ import {
   toLedgerEntry,
   toPricingRule,
   toPricingRuleTerm,
+  ledgerScope,
   toReservation,
   type BudgetAccountRecord,
   type BudgetReservationRecord,
@@ -27,12 +28,14 @@ export type SetBudgetAccountInput = LedgerScope & {
   readonly userId: string
   readonly model: string
   readonly unit: UsageUnit
+  readonly feeCurrency?: 'CNY' | null
   readonly limitAmount: number
   readonly now: Date
 }
 
 export type PricingRuleTermInput = {
   readonly unit: UsageUnit
+  readonly feeCurrency?: 'CNY' | null
   readonly estimateAmount: number
   readonly multiplierNumerator: number
   readonly multiplierDenominator: number
@@ -90,6 +93,8 @@ export async function setBudgetAccount(
   const existing = await client.budgetAccount.findFirst({ where: key })
   if (existing !== null) {
     const changed = await casAccount(client, String(existing.id), input.now, (account) => {
+      if (input.feeCurrency === 'CNY' && account.feeCurrency !== 'CNY')
+        throw new TaskError('BUDGET_CONFLICT', '请先核实历史账户币种')
       const used = account.reservedAmount + (account.settledAmount - account.reversedAmount)
       if (input.limitAmount < used) {
         throw new TaskError('BUDGET_LIMIT_BELOW_USED', '预算上限低于已占用或已结算额度')
@@ -103,6 +108,7 @@ export async function setBudgetAccount(
       data: {
         id: `bacct_${randomUUID()}`,
         ...key,
+        feeCurrency: input.feeCurrency ?? null,
         limitAmount: BigInt(input.limitAmount),
         reservedAmount: 0n,
         settledAmount: 0n,
@@ -155,6 +161,7 @@ export async function createPricingRule(
             id: `prtm_${randomUUID()}`,
             ruleId,
             unit: term.unit,
+            feeCurrency: term.feeCurrency ?? null,
             estimateAmount: BigInt(term.estimateAmount),
             multiplierNumerator: BigInt(term.multiplierNumerator),
             multiplierDenominator: BigInt(term.multiplierDenominator),
@@ -216,6 +223,8 @@ async function applyReversal(
   })
   if (changed.count === 0) throw new TaskError('BUDGET_CONFLICT', '预算预留并发更新冲突')
   await casAccount(client, reservation.accountId, input.now, (account) => {
+    if (account.feeCurrency !== reservation.feeCurrency)
+      throw new TaskError('BUDGET_CONFLICT', '账户与预留币种不匹配')
     const nextReversed = account.reversedAmount + input.amount
     if (nextReversed > account.settledAmount) {
       throw new TaskError('BUDGET_ACCOUNT_INCONSISTENT', '预算账户状态不一致')
@@ -225,14 +234,7 @@ async function applyReversal(
   const entryRow = await client.ledgerEntry.create({
     data: {
       id: `bldg_${randomUUID()}`,
-      accountId: reservation.accountId,
-      workspaceId: reservation.workspaceId,
-      ownerNamespace: reservation.ownerNamespace,
-      projectId: reservation.projectId,
-      workbench: reservation.workbench,
-      userId: reservation.userId,
-      model: reservation.model,
-      unit: reservation.unit,
+      ...ledgerScope(reservation),
       taskId: reservation.taskId,
       reservationId: reservation.id,
       kind: 'reversal',
@@ -270,7 +272,7 @@ export async function reverseReservationInTransaction(
     throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
   }
   const reservation = toReservation(row)
-  if (input.requireCny && reservation.unit !== FEE_UNIT)
+  if (input.requireCny && (reservation.unit !== FEE_UNIT || reservation.feeCurrency !== 'CNY'))
     throw new TaskError('INVALID_INPUT', '冲正单位不匹配')
   const replayed = await reversedEntryOf(client, reservation, input)
   if (replayed !== null) return replayed

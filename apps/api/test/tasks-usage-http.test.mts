@@ -131,6 +131,7 @@ test('成功执行按实测费用与时长分单位结算一次并可按维度�
   await u.configure(sc, {
     model,
     taskKind: 'node_frame',
+    cny: { limit: '0.001000', estimate: '0.000300' },
     limits: { fee: 1000, duration: 2000 },
     terms: { feeEstimate: 300, durationEstimate: 1000 },
   })
@@ -384,6 +385,7 @@ test('人民币预算与价目原文写入，冲突、越界及错单位拒绝�
     { limitAmountCny: cny('0.0000001') },
     { limitAmountCny: cny('1e2') },
     { limitAmountCny: cny('1000000000000') },
+    { limitAmountCny: cny('9007199254.740992') },
     { limitAmountCny: { currency: 'USD', amount: '1' } },
     { limitAmountCny: cny('3.2568'), limitAmount: 3256801 },
     { limitAmountCny: cny('3'), unit: DURATION },
