@@ -1,3 +1,7 @@
+:global([data-theme='light']) .cut[data-mode='cut'] {
+  background:
+    radial-gradient(ellipse at 42% 0, var(--os-color-accent-soft), transparent 40rem), var(--os-color-surface);
+}
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -43,7 +47,7 @@
   min-width: 0;
 }
 .desk > :global(.os-panel) {
-  background: #211b16;
+  background: var(--os-color-surface);
 }
 .desk :global(.os-panel-content) {
   padding: 0.65rem;
