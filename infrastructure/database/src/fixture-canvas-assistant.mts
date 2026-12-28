@@ -60,6 +60,7 @@ function changeRow(
     operations: [{ tool: 'get_canvas_summary', targetIds: [] }],
     beforeDocument: fixtureDocument(),
     afterDocument: fixtureDocument(),
+    releasedResources: { references: [] },
     appliedVersion: null,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,

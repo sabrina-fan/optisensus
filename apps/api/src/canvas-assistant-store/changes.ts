@@ -1,13 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { CanvasError, parseCanvasDocument, type CanvasDocument, type CanvasProject } from '../canvas/index.js'
-import {
-  canvasDocumentRelease,
-  releaseCanvasResourcesInTransaction,
-  writeCanvasPersonalReceiptsInTransaction,
-  type CanvasResourceRelease,
-} from '../canvas-resource-release.js'
+import { drainCanvasReleasesBestEffort, type CanvasResourceRelease } from '../canvas-resource-release.js'
+import { commitResources, planResources } from './resources.js'
+import { withAssistantHolds, type AssistantStorage, type PreparedResources } from './resource-holds.js'
 import {
   assertChangeWithinAllowedNodes,
   assistantFail,
@@ -47,10 +44,12 @@ export type ConfirmChangeInput = ChangeTargetInput & {
   expectedVersion?: number
   adoptSuggestedTitle?: true
   checkMedia?: CheckMediaAccess
+  storage?: () => Promise<AssistantStorage>
   onCommitted?: (release: CanvasResourceRelease) => Promise<void>
 }
 export type UndoChangeInput = ChangeTargetInput & {
   expectedVersion?: number
+  storage?: () => Promise<AssistantStorage>
   onCommitted?: (release: CanvasResourceRelease) => Promise<void>
 }
 
@@ -231,144 +230,123 @@ function pendingVersion(row: Row, expectedVersion: number | undefined): number {
   return baseVersion
 }
 
-export async function confirmChangeRecord(
-  client: ConnectedBusinessClient,
-  input: ConfirmChangeInput,
-): Promise<{ change: AssistantChangeView; canvas: CanvasProject }> {
-  let released: CanvasResourceRelease | undefined
-  const result = await client.$transaction(async (transaction) => {
-    const existing = await changeRow(transaction, input)
-    if (existing.status !== 'pending') {
-      return assistantFail('ASSISTANT_CHANGE_STATE_CONFLICT', '只有待确认的变更可以确认')
-    }
-    const baseVersion = pendingVersion(existing, input.expectedVersion)
-    const grant = await requireActiveGrant(transaction, {
-      scope: input.scope,
-      canvasId: input.canvasId,
-      grantId: String(existing.grantId),
-    })
-    const canvas = await activeCanvas(transaction, input)
-    if (versionField(canvas) !== baseVersion) {
-      return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化，请重新生成变更')
-    }
-    const beforeDocument = changeDataFrom(canvas.document)
-    if (!isDeepStrictEqual(beforeDocument, changeDataFrom(existing.beforeDocument))) {
-      return assistantFail('ASSISTANT_CHANGE_STALE', '画布原始内容已变化，请重新生成变更')
-    }
-    const afterDocument = changeDataFrom(existing.afterDocument)
-    assertChangeWithinAllowedNodes(beforeDocument, afterDocument, new Set(grant.allowedNodeIds))
-    const mode = await verifyTurnBinding(transaction, grant, existing, String(canvas.name), input.checkMedia)
-    const name = await confirmedTitle(transaction, grant, existing, canvas, {
-      mode,
-      adopt: input.adoptSuggestedTitle,
-    })
-    const updatedCanvas = await writeCanvasVersion(transaction, {
-      ...input,
-      existing: canvas,
-      expectedVersion: baseVersion,
-      document: afterDocument,
-      name,
-    })
-    const now = new Date()
-    const change = await writeChangeStatus(transaction, {
-      ...input,
-      existing,
-      expectedStatus: 'pending',
-      data: { status: 'applied', appliedVersion: baseVersion + 1, confirmedAt: now, updatedAt: now },
-    })
-    const release = await releaseCanvasResourcesInTransaction(
-      transaction,
-      {
-        canvasId: input.canvasId,
-        workspaceId: input.scope.workspaceId,
-        ownerNamespace: input.scope.ownerNamespace,
-        workbench: 'ic',
-        now,
-      },
-      canvasDocumentRelease(input.canvasId, beforeDocument, afterDocument),
-    )
-    await writeCanvasPersonalReceiptsInTransaction(
-      transaction,
-      {
-        canvasId: input.canvasId,
-        workspaceId: input.scope.workspaceId,
-        ownerNamespace: input.scope.ownerNamespace,
-        workbench: 'ic',
-      },
-      release.personalUsers,
-      now,
-    )
-    released = release
-    return { change, canvas: updatedCanvas }
-  })
-  if (released) await input.onCommitted?.(released).catch(() => undefined)
-  return result
+type Action = { kind: 'confirm'; input: ConfirmChangeInput } | { kind: 'undo'; input: UndoChangeInput }
+type Result = { change: AssistantChangeView; canvas: CanvasProject }
+
+async function lockedCanvas(tx: BusinessTransaction, input: ChangeTargetInput, expectedVersion: number) {
+  const key = { ...input.scope, canvasId: input.canvasId }
+  const [locked] = await tx.$queryRaw<{ column1: boolean }[]>`
+    VALUES (business.lock_canvas_project(${JSON.stringify(key)}::jsonb))
+  `
+  if (!locked?.column1) return assistantFail('ASSISTANT_CHANGE_STALE', '画布不存在或已变化')
+  const canvas = await activeCanvas(tx, input)
+  if (versionField(canvas) !== expectedVersion) {
+    return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化，请重新生成变更')
+  }
+  return canvas
 }
 
-export async function undoChangeRecord(
-  client: ConnectedBusinessClient,
-  input: UndoChangeInput,
-): Promise<{ change: AssistantChangeView; canvas: CanvasProject }> {
-  let released: CanvasResourceRelease | undefined
-  const result = await client.$transaction(async (transaction) => {
-    const existing = await changeRow(transaction, input)
-    if (existing.status !== 'applied') {
-      return assistantFail('ASSISTANT_CHANGE_STATE_CONFLICT', '只有已确认的变更可以撤销')
-    }
-    const appliedVersion = versionField({ version: existing.appliedVersion })
-    if (input.expectedVersion !== undefined && input.expectedVersion !== appliedVersion) {
-      return assistantFail('ASSISTANT_CHANGE_STALE', '画布已继续变化，无法撤销该变更')
-    }
-    const canvas = await activeCanvas(transaction, input)
-    const afterDocument = changeDataFrom(existing.afterDocument)
-    const beforeDocument = changeDataFrom(existing.beforeDocument)
-    if (
-      versionField(canvas) !== appliedVersion ||
-      !isDeepStrictEqual(changeDataFrom(canvas.document), afterDocument)
-    ) {
-      return assistantFail('ASSISTANT_CHANGE_STALE', '画布已继续变化，无法撤销该变更')
-    }
-    const updatedCanvas = await writeCanvasVersion(transaction, {
-      ...input,
-      existing: canvas,
-      expectedVersion: appliedVersion,
-      document: beforeDocument,
-      name: await restoredTitle(transaction, input, existing, canvas),
-    })
-    const now = new Date()
-    const change = await writeChangeStatus(transaction, {
-      ...input,
-      existing,
-      expectedStatus: 'applied',
-      data: { status: 'undone', undoneAt: now, updatedAt: now },
-    })
-    const release = await releaseCanvasResourcesInTransaction(
-      transaction,
-      {
-        canvasId: input.canvasId,
-        workspaceId: input.scope.workspaceId,
-        ownerNamespace: input.scope.ownerNamespace,
-        workbench: 'ic',
-        now,
-      },
-      canvasDocumentRelease(input.canvasId, afterDocument, beforeDocument),
-    )
-    await writeCanvasPersonalReceiptsInTransaction(
-      transaction,
-      {
-        canvasId: input.canvasId,
-        workspaceId: input.scope.workspaceId,
-        ownerNamespace: input.scope.ownerNamespace,
-        workbench: 'ic',
-      },
-      release.personalUsers,
-      now,
-    )
-    released = release
-    return { change, canvas: updatedCanvas }
+async function confirmContext(tx: BusinessTransaction, input: ConfirmChangeInput, existing: Row) {
+  if (existing.status !== 'pending') {
+    return assistantFail('ASSISTANT_CHANGE_STATE_CONFLICT', '只有待确认的变更可以确认')
+  }
+  const expectedVersion = pendingVersion(existing, input.expectedVersion)
+  const grant = await requireActiveGrant(tx, {
+    scope: input.scope,
+    canvasId: input.canvasId,
+    grantId: String(existing.grantId),
   })
-  if (released) await input.onCommitted?.(released).catch(() => undefined)
-  return result
+  const canvas = await lockedCanvas(tx, input, expectedVersion)
+  const from = changeDataFrom(canvas.document)
+  if (!isDeepStrictEqual(from, changeDataFrom(existing.beforeDocument))) {
+    return assistantFail('ASSISTANT_CHANGE_STALE', '画布原始内容已变化，请重新生成变更')
+  }
+  const to = changeDataFrom(existing.afterDocument)
+  assertChangeWithinAllowedNodes(from, to, new Set(grant.allowedNodeIds))
+  const mode = await verifyTurnBinding(tx, grant, existing, String(canvas.name), input.checkMedia)
+  const name = () => confirmedTitle(tx, grant, existing, canvas, { mode, adopt: input.adoptSuggestedTitle })
+  return { canvas, from, to, expectedVersion, name }
+}
+
+async function undoContext(tx: BusinessTransaction, input: UndoChangeInput, existing: Row) {
+  if (existing.status !== 'applied') {
+    return assistantFail('ASSISTANT_CHANGE_STATE_CONFLICT', '只有已确认的变更可以撤销')
+  }
+  const expectedVersion = versionField({ version: existing.appliedVersion })
+  if (input.expectedVersion !== undefined && input.expectedVersion !== expectedVersion) {
+    return assistantFail('ASSISTANT_CHANGE_STALE', '画布已继续变化，无法撤销该变更')
+  }
+  const canvas = await lockedCanvas(tx, input, expectedVersion)
+  const from = changeDataFrom(existing.afterDocument)
+  const to = changeDataFrom(existing.beforeDocument)
+  if (!isDeepStrictEqual(changeDataFrom(canvas.document), from)) {
+    return assistantFail('ASSISTANT_CHANGE_STALE', '画布已继续变化，无法撤销该变更')
+  }
+  const name = () => restoredTitle(tx, input, existing, canvas)
+  return { canvas, from, to, expectedVersion, name }
+}
+
+async function transition(tx: BusinessTransaction, action: Action, prepared?: PreparedResources) {
+  const { input } = action
+  const existing = await changeRow(tx, input)
+  const context =
+    action.kind === 'confirm'
+      ? await confirmContext(tx, action.input, existing)
+      : await undoContext(tx, action.input, existing)
+  const resources = await planResources(tx, input, existing, context, prepared)
+  if (!prepared && resources.plan.some((ref) => ref.state === 'released')) {
+    return { kind: 'reserve' as const, plan: resources.plan }
+  }
+  const canvas = await writeCanvasVersion(tx, {
+    ...input,
+    existing: context.canvas,
+    expectedVersion: context.expectedVersion,
+    document: context.to,
+    name: await context.name(),
+  })
+  const now = new Date()
+  const { release, releasedResources } = await commitResources(tx, resources, now)
+  const change = await writeChangeStatus(tx, {
+    ...input,
+    existing,
+    expectedStatus: resources.key.status,
+    data:
+      action.kind === 'confirm'
+        ? {
+            status: 'applied',
+            appliedVersion: canvas.version,
+            confirmedAt: now,
+            updatedAt: now,
+            releasedResources,
+          }
+        : { status: 'undone', undoneAt: now, updatedAt: now },
+  })
+  return { kind: 'committed' as const, result: { change, canvas }, release }
+}
+
+async function notifyRelease(input: ConfirmChangeInput | UndoChangeInput, release: CanvasResourceRelease) {
+  if (input.onCommitted) return input.onCommitted(release)
+  if (!input.storage || !(release.projectOutbox.length || release.personalOutbox.length)) return
+  await drainCanvasReleasesBestEffort(await input.storage(), release)
+}
+
+async function applyChange(client: ConnectedBusinessClient, action: Action): Promise<Result> {
+  const attempt = (prepared?: PreparedResources) =>
+    client.$transaction((tx) => transition(tx, action, prepared))
+  const first = await attempt()
+  const outcome =
+    first.kind === 'reserve' ? await withAssistantHolds(action.input.storage, first.plan, attempt) : first
+  if (outcome.kind !== 'committed') return assistantFail('ASSISTANT_CHANGE_STALE', '画布引用已变化')
+  await notifyRelease(action.input, outcome.release).catch(() => undefined)
+  return outcome.result
+}
+
+export function confirmChangeRecord(client: ConnectedBusinessClient, input: ConfirmChangeInput) {
+  return applyChange(client, { kind: 'confirm', input })
+}
+
+export function undoChangeRecord(client: ConnectedBusinessClient, input: UndoChangeInput) {
+  return applyChange(client, { kind: 'undo', input })
 }
 
 export async function rejectChangeRecord(

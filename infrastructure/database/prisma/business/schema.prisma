@@ -280,6 +280,7 @@ model CanvasAssistantChange {
   operations     Json
   beforeDocument Json      @map("before_document")
   afterDocument  Json      @map("after_document")
+  releasedResources Json? @map("released_resources")
   appliedVersion Int?      @map("applied_version")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
