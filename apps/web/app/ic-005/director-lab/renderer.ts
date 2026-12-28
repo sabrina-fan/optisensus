@@ -1,3 +1,5 @@
+import { drawPanorama } from './panorama-backdrop.ts'
+import type { PanoramaPixels } from './panorama-source.ts'
 import { drawModels, type SceneRenderInput } from './draw-models.ts'
 import type { Mesh } from './geometry.ts'
 import {
@@ -316,7 +318,20 @@ function drawGuides(ctx: CanvasRenderingContext2D, width: number, height: number
 export function renderScene(ctx: CanvasRenderingContext2D, input: SceneRenderInput): void {
   ctx.save()
   const backdrop = input.archive ? drawArchiveBackdrop : drawBackdrop
-  backdrop(ctx, input.width, input.height, input.project.scene.backgroundColor)
+  const panorama = input.project.scene.panorama
+  if (panorama && input.panorama) {
+    drawPanorama({
+      ctx,
+      width: input.width,
+      height: input.height,
+      source: input.panorama,
+      basis: input.basis,
+      panorama,
+      backgroundColor: input.project.scene.backgroundColor,
+    })
+  } else {
+    backdrop(ctx, input.width, input.height, input.project.scene.backgroundColor)
+  }
   if (input.overview || input.guides) drawGrid(ctx, input)
   drawShadows(ctx, input)
   drawTriangles(ctx, collectTriangles(input))
@@ -335,6 +350,7 @@ export function renderDirectorPreview(
     cameraId: string
     meshes: ReadonlyMap<string, Mesh>
     overview: boolean
+    panorama?: PanoramaPixels | undefined
   },
 ): void {
   const ctx = canvas.getContext('2d')
@@ -361,5 +377,6 @@ export function renderDirectorPreview(
     meshes: input.meshes,
     guides: !input.overview,
     overview: input.overview,
+    ...(input.panorama ? { panorama: input.panorama } : {}),
   })
 }

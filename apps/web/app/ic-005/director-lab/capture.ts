@@ -3,6 +3,7 @@ import type { Mesh } from './geometry.ts'
 import { cameraBasis } from './math.ts'
 import type { DirectorAsset, DirectorProject } from './model.ts'
 import { renderScene } from './renderer.ts'
+import type { PanoramaPixels } from './panorama-source.ts'
 
 type RuntimeStatus = 'loading' | 'ready' | 'error' | 'missing'
 
@@ -144,6 +145,7 @@ export async function renderDirectorPng(input: {
   width: number
   height: number
   meshes: ReadonlyMap<string, Mesh>
+  panorama?: PanoramaPixels | undefined
 }): Promise<RenderedPng> {
   const camera = input.project.cameras.find((entry) => entry.id === input.cameraId)
   if (!camera) throw new Error(`截图机位不存在：${input.cameraId}`)
@@ -161,6 +163,7 @@ export async function renderDirectorPng(input: {
     archive: input.archive === true,
     guides: false,
     overview: false,
+    ...(input.panorama ? { panorama: input.panorama } : {}),
   })
   const dataUrl = await encodeCanvasPng(ctx)
   return validatePngDataUrl(dataUrl, input.width, input.height)

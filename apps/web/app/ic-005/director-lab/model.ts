@@ -38,10 +38,22 @@ export type DirectorCamera = {
   aspectRatio: AspectRatioValue
 }
 
-type DirectorScene = {
+export type DirectorPanorama = {
+  archived?: true
+  sourceNodeId: string
+  sourceSha256: string
+  name: string
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
+  bytes: number
+  yaw: number
+  radius: number
+}
+
+export type DirectorScene = {
   backgroundColor: string
   groundHeight: number
   showGrid: boolean
+  panorama?: DirectorPanorama
 }
 
 export type DirectorProject = {

@@ -66,10 +66,22 @@ type CanvasDirectorCamera = {
   aspectRatio: CanvasDirectorAspectRatio
 }
 
+type CanvasDirectorPanorama = {
+  archived?: true
+  sourceNodeId: string
+  sourceSha256: string
+  name: string
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
+  bytes: number
+  yaw: number
+  radius: number
+}
+
 type CanvasDirectorScene = {
   backgroundColor: string
   groundHeight: number
   showGrid: boolean
+  panorama?: CanvasDirectorPanorama
 }
 
 export type CanvasDirectorProject = {
@@ -209,13 +221,54 @@ function parseCamera(value: unknown): CanvasDirectorCamera {
   }
 }
 
+function panoramaLength(record: Record<string, unknown>) {
+  const bytes = integerAtLeast(record.bytes, '全景图大小', failDocument, 1)
+  if (record.archived !== undefined && record.archived !== true) failDocument('全景图来源无效')
+  if (bytes > (record.archived ? 32 * 1024 * 1024 : 512 * 1024)) failDocument('全景图大小超出限制')
+  return bytes
+}
+function parsePanorama(value: unknown): CanvasDirectorPanorama {
+  const record = plainRecord(value, '全景背景', failDocument)
+  assertKeys(
+    record,
+    ['sourceNodeId', 'sourceSha256', 'name', 'mimeType', 'bytes', 'yaw', 'radius'],
+    ['archived'],
+    '全景背景',
+    failDocument,
+  )
+  const mimeType = stringValue(record.mimeType, '全景图格式', failDocument)
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(mimeType)) failDocument('全景图格式无效')
+  const yaw = finiteNumber(record.yaw, '全景图水平旋转', failDocument)
+  if (yaw < -180 || yaw > 180) failDocument('全景图水平旋转必须在 -180 到 180 之间')
+  const radius = finiteNumber(record.radius, '全景球半径', failDocument)
+  if (radius < 10 || radius > 300) failDocument('全景球半径必须在 10 到 300 之间')
+  const bytes = panoramaLength(record)
+  return {
+    ...(record.archived ? { archived: true as const } : {}),
+    sourceNodeId: identifierValue(record.sourceNodeId, '全景图节点', failDocument),
+    sourceSha256: sha256Value(record.sourceSha256, '全景图摘要', failDocument),
+    name: nameValue(record.name, '全景图名称', failDocument),
+    mimeType: mimeType as CanvasDirectorPanorama['mimeType'],
+    bytes,
+    yaw,
+    radius,
+  }
+}
+
 function parseScene(value: unknown): CanvasDirectorScene {
   const record = plainRecord(value, '导演台场景', failDocument)
-  assertKeys(record, ['backgroundColor', 'groundHeight', 'showGrid'], [], '导演台场景', failDocument)
+  assertKeys(
+    record,
+    ['backgroundColor', 'groundHeight', 'showGrid'],
+    ['panorama'],
+    '导演台场景',
+    failDocument,
+  )
   return {
     backgroundColor: colorValue(record.backgroundColor, '场景背景色'),
     groundHeight: finiteNumber(record.groundHeight, '场景地面高度', failDocument),
     showGrid: booleanValue(record.showGrid, '场景网格开关', failDocument),
+    ...(record.panorama === undefined ? {} : { panorama: parsePanorama(record.panorama) }),
   }
 }
 

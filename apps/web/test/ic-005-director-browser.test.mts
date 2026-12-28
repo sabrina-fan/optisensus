@@ -1,4 +1,8 @@
+import { racePanorama } from './support/ic-005-panorama-race.mts'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import type { Page } from '@playwright/test'
 import { attr, text, waitAttr, waitText } from './support/ic-005-director-lab-harness.mts'
@@ -262,3 +266,113 @@ test('导演台：网格仅供构图，单张和批量成图一致，场景偏�
     await context.close()
   }
 })
+
+function fixture(name: string): string {
+  return fileURLToPath(new URL(`../public/ic-004/fixtures/${name}`, import.meta.url))
+}
+
+async function waitPanoramaKey(page: Page, yaw: number, radius: number): Promise<void> {
+  await page.waitForFunction(
+    ({ yaw, radius }) => {
+      const canvas = document.querySelector(
+        '[data-testid="director-stage-canvas"]',
+      ) as HTMLCanvasElement | null
+      const key = canvas?.dataset.renderKey ?? ''
+      return (
+        canvas?.dataset.ready === 'true' && key.includes(':pano-') && key.endsWith(`:${yaw}:${radius}:ready`)
+      )
+    },
+    { yaw, radius },
+    { timeout: 20000 },
+  )
+}
+
+async function canvasSample(page: Page): Promise<string> {
+  return page.getByTestId('director-stage-canvas').evaluate((node) => {
+    const canvas = node as HTMLCanvasElement
+    const ctx = canvas.getContext('2d')!
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+    let text = ''
+    for (let offset = 0; offset < data.length; offset += 4 * 4093)
+      text += `${data[offset]},${data[offset + 1]},${data[offset + 2]};`
+    return text
+  })
+}
+
+test('导演台：全景图来源、旋转、半径、干净成图及重开保留', { timeout: 120000 }, async () => {
+  const active = activeHarness()
+  const { context, page, blocked } = await active.openPage()
+  const grid = await readFile(fixture('grid.png'))
+  const gridAlt = await readFile(fixture('grid-alt.png'))
+  const gridSha = createHash('sha256').update(grid).digest('hex')
+  const altSha = createHash('sha256').update(gridAlt).digest('hex')
+  try {
+    await openReadyStage(page)
+    const noPanorama = await canvasSample(page)
+    await page.getByLabel('导入本机全景图').setInputFiles(fixture('grid.png'))
+    await page.getByTestId('panorama-meta').waitFor()
+    assert.match(await text(page, 'panorama-meta'), new RegExp(gridSha.slice(0, 12)))
+    await waitPanoramaKey(page, 0, 60)
+    assert.notEqual(await canvasSample(page), noPanorama)
+    await page.getByLabel('全景图来源').selectOption('')
+    await waitCanvasKey(page, 'camera:cam_1:3:1')
+    assert.equal(await page.getByTestId('panorama-strip').count(), 0)
+
+    await page.getByLabel('全景图来源').selectOption({ label: 'grid.png' })
+    await page.getByTestId('panorama-meta').waitFor()
+    await waitPanoramaKey(page, 0, 60)
+    await page.getByLabel('导入本机全景图').setInputFiles(fixture('grid-alt.png'))
+    await page.waitForFunction(
+      (digest) => document.querySelector('[data-testid="panorama-meta"]')?.textContent?.includes(digest),
+      altSha.slice(0, 12),
+    )
+    await waitPanoramaKey(page, 0, 60)
+    await racePanorama(page, altSha, fixture('grid.png'))
+    const yawAfterDrag = await rotatePanorama(page)
+    const panoramaWithGrid = await canvasSample(page)
+    assert.equal(await page.getByRole('checkbox', { name: '显示网格' }).isChecked(), true)
+    await page.getByTestId('director-capture').click()
+    await waitAttr(page, 'graph-summary', 'shots', '1')
+    const first = await attr(page, 'graph-node-director-shot-1', 'sha256')
+    await page.getByRole('checkbox', { name: '显示网格' }).uncheck()
+    await waitPanoramaKey(page, yawAfterDrag, 24)
+    assert.notEqual(await canvasSample(page), panoramaWithGrid)
+    await page.getByTestId('director-capture').click()
+    await waitAttr(page, 'graph-summary', 'shots', '2')
+    assert.equal(await attr(page, 'graph-node-director-shot-2', 'sha256'), first)
+    await page.screenshot({ path: active.screenshotPath('panorama-grid.png') })
+
+    await page.reload()
+    await openReadyStage(page)
+    await waitPanoramaKey(page, yawAfterDrag, 24)
+    assert.equal(await page.getByLabel('全景图水平旋转').inputValue(), String(yawAfterDrag))
+    assert.equal(await page.getByLabel('全景球半径').inputValue(), '24')
+    assert.equal(await page.getByRole('checkbox', { name: '显示网格' }).isChecked(), false)
+    assert.match(await text(page, 'panorama-meta'), new RegExp(altSha.slice(0, 12)))
+    assert.deepEqual(blocked, [])
+  } finally {
+    await context.close()
+  }
+})
+
+async function rotatePanorama(page: Page) {
+  const beforeYaw = await canvasSample(page)
+  await page.getByLabel('全景图水平旋转').fill('37')
+  await waitPanoramaKey(page, 37, 60)
+  assert.notEqual(await canvasSample(page), beforeYaw)
+  assert.equal(await text(page, 'panorama-yaw'), '37°')
+  const strip = await page.getByTestId('panorama-strip').boundingBox()
+  assert.ok(strip)
+  await page.mouse.move(strip.x + 100, strip.y + 50)
+  await page.mouse.down()
+  await page.mouse.move(strip.x + 40, strip.y + 50, { steps: 3 })
+  await page.mouse.up()
+  await page.waitForFunction(
+    () => Number(document.querySelector('[data-testid="panorama-strip"]')?.getAttribute('data-yaw')) < 20,
+  )
+  const yawAfterDrag = Number(await page.getByTestId('panorama-strip').getAttribute('data-yaw'))
+  assert.ok(Number.isFinite(yawAfterDrag))
+  await page.getByLabel('全景球半径').fill('24')
+  await waitPanoramaKey(page, yawAfterDrag, 24)
+  return yawAfterDrag
+}

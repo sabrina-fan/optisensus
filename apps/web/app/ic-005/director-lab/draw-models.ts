@@ -17,6 +17,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { CameraBasis } from './math.ts'
 import type { DirectorProject } from './model.ts'
 import type { Mesh as StageMesh } from './geometry.ts'
+import type { PanoramaPixels } from './panorama-source.ts'
 export type SceneRenderInput = {
   width: number
   height: number
@@ -26,6 +27,7 @@ export type SceneRenderInput = {
   guides: boolean
   overview: boolean
   archive?: boolean
+  panorama?: PanoramaPixels | undefined
 }
 
 let renderer: WebGLRenderer | undefined

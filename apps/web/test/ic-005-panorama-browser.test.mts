@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { chromium, expect, type Page } from '@playwright/test'
+import { asRecord, parseCanvas } from '../lib/canvas-archive-wire.ts'
+import { root } from './support/identity-fixtures.mts'
+import { directorServices, owner, create, type Owner } from './support/ic-005-services.mts'
+import { blockExternal } from './support/identity-web-support.mts'
+import { permissionPasswords } from './support/permissions-web-fixtures.mts'
+async function openScene(page: Page, user: Owner, webBase: string) {
+  await page.goto(webBase + '/login')
+  await page.getByTestId('login-email').fill(user.email)
+  await page.getByTestId('login-password').fill(permissionPasswords.changed)
+  await page.getByTestId('login-submit').click()
+  await expect(page).toHaveURL(/\/workbench$/u)
+  await page.goto(webBase + '/ic-001/canvas')
+  await page.getByTestId('canvas-item').filter({ hasText: '全景画布' }).click()
+  await page.getByTestId('canvas-director-new').click()
+  await expect(page.getByTestId('director-stage')).toHaveAttribute('data-ready', 'true')
+  await page
+    .getByLabel('导入本机全景图')
+    .setInputFiles(resolve(root, 'apps/web/public/ic-004/fixtures/grid.png'))
+  await expect(page.getByTestId('panorama-meta')).toContainText('grid.png')
+  await page.waitForFunction(() => {
+    const key =
+      document.querySelector('[data-testid="director-stage-canvas"]')?.getAttribute('data-render-key') ?? ''
+    return key.includes(':pano-') && key.endsWith(':0:60:ready')
+  })
+}
+function checkSavedScene(saved: NonNullable<ReturnType<typeof parseCanvas>>) {
+  const source = saved.document.nodes.find((node) => node.type === 'panorama')
+  assert.ok(source)
+  assert.equal(source.metadata.mimeType, 'image/png')
+  const director = saved.document.nodes.find((node) => node.type === 'director')
+  assert.ok(director)
+  assert.equal(
+    (director.metadata.directorProject as { scene: { panorama: { yaw: number; radius: number } } }).scene
+      .panorama.yaw,
+    25,
+  )
+  assert.ok(
+    saved.document.edges.some((edge) => edge.fromNodeId === source.id && edge.toNodeId === director.id),
+  )
+
+  return director
+}
+test('IC-DIR-SCENE 项目画布保存全景来源和截图，重开可继续取景', { timeout: 120000 }, async (t) => {
+  const services = await directorServices()
+  t.after(() => services.close())
+  const browser = await chromium.launch({
+    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+  })
+  t.after(() => browser.close())
+  const user = await owner(services.apiBase, 'panorama')
+  const canvas = await create(user, '全景画布', false)
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, serviceWorkers: 'block' })
+  page.setDefaultTimeout(10000)
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked)
+  try {
+    await openScene(page, user, services.webBase)
+    await page.getByLabel('全景图水平旋转').fill('25')
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[data-testid="director-stage-canvas"]')
+        ?.getAttribute('data-render-key')
+        ?.endsWith(':25:60:ready'),
+    )
+    await page.getByTestId('director-capture').click()
+    await expect(page.getByTestId('director-capture-status')).toHaveAttribute('data-state', 'ok')
+    await page.getByTestId('director-close').click()
+    await expect(page.getByTestId('canvas-node-count')).toHaveText('3')
+    const response = await fetch(user.base + '/' + canvas.id, { headers: user.headers })
+    assert.equal(response.status, 200)
+    const saved = parseCanvas(asRecord(await response.json())?.canvas)
+    assert.ok(saved)
+    assert.equal(saved.version, canvas.version + 1)
+    const director = checkSavedScene(saved)
+
+    await page.reload()
+    await page.getByTestId('canvas-item').filter({ hasText: '全景画布' }).click()
+    await page.getByTestId('canvas-director-' + director.id).click()
+    await expect(page.getByTestId('panorama-meta')).toContainText('grid.png')
+    await page.waitForFunction(() => {
+      const key =
+        document.querySelector('[data-testid="director-stage-canvas"]')?.getAttribute('data-render-key') ?? ''
+      return key.includes(':pano-') && key.endsWith(':25:60:ready')
+    })
+    await expect(page.getByTestId('director-capture')).toBeEnabled()
+    await page.getByTestId('panorama-strip').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: resolve(root, '.cache/ic-005/canvas-panorama.png') })
+    await checkFormats(page)
+    assert.deepEqual(blocked, [])
+  } finally {
+    await page.close()
+  }
+})
+
+async function checkFormats(page: Page) {
+  const control = page.getByLabel('导入本机全景图')
+  await control.setInputFiles({ name: 'bad.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('broken') })
+  await expect(page.getByRole('alert').filter({ hasText: '无法解码' })).toBeVisible()
+  await expect(page.getByTestId('panorama-meta')).toContainText('grid.png')
+  for (const mimeType of ['image/jpeg', 'image/webp']) {
+    const data = await page.evaluate((mime) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 513
+      canvas.height = 256
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = '#123abc'
+      ctx.fillRect(0, 0, 513, 256)
+      return canvas.toDataURL(mime)
+    }, mimeType)
+    const name = 'scene.' + mimeType.slice(6)
+    await control.setInputFiles({ name, mimeType, buffer: Buffer.from(data.split(',')[1]!, 'base64') })
+    await expect(page.getByTestId('panorama-meta')).toContainText(name)
+    await expect(page.getByTestId('panorama-strip')).toBeVisible()
+    await expect(page.getByTestId('director-capture')).toBeEnabled()
+  }
+  await page.getByLabel('全景图水平旋转').fill('70')
+  await page.getByRole('button', { name: '重置全景' }).click()
+  await expect(page.getByLabel('全景图水平旋转')).toHaveValue('0')
+}

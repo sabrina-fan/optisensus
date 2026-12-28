@@ -8,7 +8,7 @@ import {
   cloneJson,
 } from './model.ts'
 
-const NODE_TYPES = ['director', 'image', 'text', 'audio', 'video', 'config', 'group'] as const
+const NODE_TYPES = ['director', 'image', 'panorama', 'text', 'audio', 'video', 'config', 'group'] as const
 const PORT_DIRECTIONS = ['input', 'output'] as const
 const PORT_TYPES = ['any', 'text', 'image', 'audio', 'video'] as const
 const PNG_PREFIX = 'data:image/png;base64,'
@@ -152,6 +152,22 @@ function validateScene(value: unknown): void {
   hexColor(rec.backgroundColor, '场景背景色')
   fin(rec.groundHeight, '场景地面高度')
   bool(rec.showGrid, '场景网格开关')
+  if (rec.panorama === undefined) return
+  const pano = asRecord(rec.panorama, '全景背景')
+  if (!/^[A-Za-z0-9._:-]{1,128}$/u.test(str(pano.sourceNodeId, '全景图节点', 128))) fail('全景图节点无效')
+  const sha = str(pano.sourceSha256, '全景图摘要', 64)
+  if (!SHA_PATTERN.test(sha)) fail('全景图摘要无效')
+  if (!str(pano.name, '全景图名称', 200).trim()) fail('全景图名称无效')
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(pano.mimeType as string)) fail('全景图格式无效')
+  if (pano.archived !== undefined && pano.archived !== true) fail('全景图来源无效')
+  int(pano.bytes, '全景图大小', 1, pano.archived ? 32 * 1024 * 1024 : 512 * 1024)
+  validatePanoramaView(pano)
+}
+function validatePanoramaView(pano: Rec) {
+  const yaw = fin(pano.yaw, '全景图水平旋转')
+  if (yaw < -180 || yaw > 180) fail('全景图水平旋转必须在 -180 到 180 之间')
+  const radius = fin(pano.radius, '全景球半径')
+  if (radius < 10 || radius > 300) fail('全景球半径必须在 10 到 300 之间')
 }
 
 export function parseDirectorProject(value: unknown): DirectorProject {

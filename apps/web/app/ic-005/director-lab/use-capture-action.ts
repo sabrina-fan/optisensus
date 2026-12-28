@@ -11,6 +11,7 @@ import {
 import { appendDirectorCapture, type DirectorCaptureResult } from './document.ts'
 import type { DirectorProject, LabDocument } from './model.ts'
 import { selectedCameraIds, cameraCapturePlan, type CapturePlan } from './project.ts'
+import { loadPanoramaPixels, type PanoramaPixels, type PanoramaSourceContext } from './panorama-source.ts'
 import type { PersistentDocument } from './use-persistent-document.ts'
 
 export type CaptureState = {
@@ -24,6 +25,8 @@ async function createCaptureWrite(params: {
   project: DirectorProject
   runtime: RuntimeTable
   loadFailure: string | null
+  panorama?: PanoramaPixels | undefined
+  sourceContext?: PanoramaSourceContext | undefined
 }): Promise<{ result: DirectorCaptureResult; plan: CapturePlan }> {
   const block = captureBlockReason(params.project, params.runtime, params.loadFailure)
   if (block) throw new Error(`已阻止截图写回：${block}`)
@@ -35,6 +38,7 @@ async function createCaptureWrite(params: {
     width: plan.width,
     height: plan.height,
     meshes: runtimeMeshes(params.project, params.runtime),
+    ...(params.panorama ? { panorama: params.panorama } : {}),
   })
   const result = appendDirectorCapture(params.document, {
     project: params.project,
@@ -53,12 +57,36 @@ function captureIds(project: DirectorProject, batch: boolean) {
   if (!ids.length) throw new Error('请选择机位')
   return ids
 }
-export function useCaptureAction(options: {
+type CaptureOptions = {
   persistent: PersistentDocument
   project: DirectorProject
   runtime: RuntimeTable
   loadFailure: string | null
-}): {
+  sourceContext?: PanoramaSourceContext | undefined
+}
+async function renderShots(options: CaptureOptions, start: LabDocument, batch: boolean) {
+  const { project } = options
+  let document = start
+  const panorama = project.scene.panorama
+    ? await loadPanoramaPixels(start, project.scene.panorama, options.sourceContext)
+    : undefined
+  const ids = captureIds(project, batch)
+  const messages = []
+  for (const cameraId of ids) {
+    const { result, plan } = await createCaptureWrite({
+      ...options,
+      document,
+      cameraId,
+      panorama,
+    })
+    document = result.document
+    messages.push(
+      `${result.node.id} ← ${result.edge.fromNodeId}（${plan.filename}，${result.media.bytes} 字节，来源 导演台 v${project.revision} · ${plan.camera.name}）`,
+    )
+  }
+  return { document, messages }
+}
+export function useCaptureAction(options: CaptureOptions): {
   captureState: CaptureState
   capturing: boolean
   capture: (mode?: 'current' | 'batch' | 'save') => Promise<void>
@@ -80,16 +108,7 @@ export function useCaptureAction(options: {
         setCaptureState({ state: 'ok', text: '已保存工程与机位 v' + project.revision })
         return
       }
-      let document = start
-      const ids = captureIds(project, mode === 'batch')
-      const messages = []
-      for (const cameraId of ids) {
-        const { result, plan } = await createCaptureWrite({ ...options, document, cameraId })
-        document = result.document
-        messages.push(
-          `${result.node.id} ← ${result.edge.fromNodeId}（${plan.filename}，${result.media.bytes} 字节，来源 导演台 v${project.revision} · ${plan.camera.name}）`,
-        )
-      }
+      const { document, messages } = await renderShots(options, start, mode === 'batch')
       if (start !== options.persistent.documentRef.current) throw new Error('取景期间工程已修改')
       await options.persistent.saveCapture?.(document)
       options.persistent.commitDocument(document)

@@ -13,6 +13,8 @@ import {
   type LoadStatus,
 } from './use-model-load-actions.ts'
 import type { PersistentDocument } from './use-persistent-document.ts'
+import { usePanoramaState, type PanoramaState } from './use-panorama-state.ts'
+import type { PanoramaSourceContext } from './panorama-source.ts'
 import { useProjectActions, type ProjectActions } from './use-project-actions.ts'
 
 type ViewMode = 'camera' | 'director'
@@ -48,6 +50,7 @@ export type DirectorLabController = {
   capturing: boolean
   captureBlockedReason: string | null
   actions: ControllerActions
+  panorama: PanoramaState
 }
 
 function assetsLoading(project: DirectorProject, runtime: RuntimeTable): boolean {
@@ -57,7 +60,19 @@ function assetsLoading(project: DirectorProject, runtime: RuntimeTable): boolean
   })
 }
 
-export function useDirectorLab(persistent: PersistentDocument, endpoint: string): DirectorLabController {
+function blockedPanorama(panorama: PanoramaState) {
+  return panorama.status === 'error'
+    ? panorama.message
+    : panorama.status === 'loading'
+      ? '正在载入全景背景'
+      : null
+}
+
+export function useDirectorLab(
+  persistent: PersistentDocument,
+  endpoint: string,
+  sourceContext?: PanoramaSourceContext,
+): DirectorLabController {
   const { document, documentRef, commitDocument, hydrated, restored, storageWarning } = persistent
   const project = useMemo(() => projectOf(document), [document])
   const assetRuntime = useAssetRuntime(project, endpoint)
@@ -65,23 +80,21 @@ export function useDirectorLab(persistent: PersistentDocument, endpoint: string)
   const [actionError, setActionError] = useState<string | null>(null)
   const [stageOpen, setStageOpen] = useState(false)
   const [viewMode, setViewMode] = useState<ViewMode>('camera')
-  const projectActions = useProjectActions({ documentRef, commitDocument, setActionError })
+  const projectActions = useProjectActions({ documentRef, commitDocument, setActionError, sourceContext })
   const load = useModelLoadState()
   const fixtureActions = useFixtureLoadActions({ persistent, bindAsset: assetRuntime.markReady, load })
   const localActions = useLocalImportAction({ persistent, runtime, bindAsset: assetRuntime.markReady, load })
-  const captureAction = useCaptureAction({ persistent, project, runtime, loadFailure: load.loadFailure })
+  const loadFailure = load.loadFailure
+  const captureAction = useCaptureAction({ persistent, project, runtime, loadFailure, sourceContext })
+  const panorama = usePanoramaState(document, project, sourceContext)
   const [renderError, setRenderError] = useState<string | null>(null)
+  const panoramaBlock = blockedPanorama(panorama)
+  const loading = load.loading || panorama.status === 'loading'
   const captureBlockedReason =
-    renderError ?? (load.loading ? '正在载入模型' : captureBlockReason(project, runtime, load.loadFailure))
-  const stageReady = hydrated && !assetsLoading(project, runtime)
-  const actions: ControllerActions = {
-    retryActor: assetRuntime.retry,
-    ...projectActions,
-    ...fixtureActions,
-    ...localActions,
-    clearLoadError: load.clearError,
-    capture: captureAction.capture,
-  }
+    renderError ??
+    panoramaBlock ??
+    (load.loading ? '正在载入模型' : captureBlockReason(project, runtime, load.loadFailure))
+  const stageReady = hydrated && !assetsLoading(project, runtime) && panorama.status !== 'loading'
   return {
     document,
     project,
@@ -99,10 +112,18 @@ export function useDirectorLab(persistent: PersistentDocument, endpoint: string)
     setViewMode,
     loadStatus: load.loadStatus,
     loadFailure: load.loadFailure,
-    loading: load.loading,
+    loading,
+    panorama,
     captureState: captureAction.captureState,
     capturing: captureAction.capturing,
     captureBlockedReason,
-    actions,
+    actions: {
+      retryActor: assetRuntime.retry,
+      ...projectActions,
+      ...fixtureActions,
+      ...localActions,
+      clearLoadError: load.clearError,
+      capture: captureAction.capture,
+    },
   }
 }

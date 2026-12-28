@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { previewCanvasSize, runtimeMeshes } from './capture.ts'
 import { cameraCapturePlan, type CapturePlan } from './project.ts'
 import { renderDirectorPreview } from './renderer.ts'
@@ -64,6 +64,12 @@ function ViewportToolbar(props: {
   )
 }
 
+function panoramaSuffix(project: DirectorLabController['project'], status: string) {
+  const panorama = project.scene.panorama
+  return panorama
+    ? ['', 'pano-' + panorama.sourceSha256.slice(0, 8), panorama.yaw, panorama.radius, status].join(':')
+    : ''
+}
 function ViewportFrame(props: {
   controller: DirectorLabController
   width: number
@@ -75,7 +81,7 @@ function ViewportFrame(props: {
   const { project, runtime, setRenderError } = controller
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const meshes = runtimeMeshes(project, runtime)
@@ -87,15 +93,18 @@ function ViewportFrame(props: {
         cameraId: project.activeCameraId,
         meshes,
         overview,
+        ...(controller.panorama.status === 'ready' ? { panorama: controller.panorama.pixels } : {}),
       })
-      canvas.dataset.renderKey = `${overview ? 'director' : 'camera'}:${project.activeCameraId}:${project.revision}:${meshes.size}`
+      const suffix = panoramaSuffix(project, controller.panorama.status)
+      canvas.dataset.renderKey = `${overview ? 'director' : 'camera'}:${project.activeCameraId}:${project.revision}:${meshes.size}${suffix}`
       canvas.dataset.ready = 'true'
       setRenderError(null)
     } catch (error) {
+      canvas.width = width
       canvas.dataset.ready = 'false'
       setRenderError('预览失败：' + String(error))
     }
-  }, [project, runtime, overview, width, height, setRenderError])
+  }, [project, runtime, overview, width, height, setRenderError, controller.panorama])
 
   return (
     <div className={styles.canvasFrame}>
@@ -117,7 +126,7 @@ function ViewportFrame(props: {
       )}
       {!controller.stageReady && (
         <div className={styles.loadingOverlay} data-testid="stage-pending">
-          模型加载中，取景预览将自动刷新…
+          {controller.loading ? '模型加载中，取景预览将自动刷新…' : '预览暂不可用'}
         </div>
       )}
     </div>

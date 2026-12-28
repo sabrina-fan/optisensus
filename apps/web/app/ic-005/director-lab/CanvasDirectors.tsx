@@ -60,6 +60,7 @@ function useCanvasStage({ canvas, workspaceId, initial, onClose, blocked, onBloc
   const [document, setDocument] = useState(initial)
   const documentRef = useRef(document)
   const version = useRef(canvas.version)
+  const [savedVersion, setSavedVersion] = useState(canvas.version)
   const controller = useDirectorLab(
     {
       document,
@@ -90,9 +91,11 @@ function useCanvasStage({ canvas, workspaceId, initial, onClose, blocked, onBloc
         if (saved.value.id !== canvas.id || saved.value.version !== version.current + 1)
           throw new Error('画布版本不匹配')
         version.current = saved.value.version
+        setSavedVersion(saved.value.version)
       },
     },
     actorEndpoint(workspaceId, canvas.id),
+    { workspaceId, canvasId: canvas.id, canvasVersion: savedVersion },
   )
   return {
     ...controller,
