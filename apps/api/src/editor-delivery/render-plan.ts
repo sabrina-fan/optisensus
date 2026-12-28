@@ -55,28 +55,17 @@ function replacementFilter(replacement: EditorReplacement, index: number, snapsh
   return `${input}${fit},trim=duration=${windowSeconds},setpts=PTS-STARTPTS[r${index}]`
 }
 
-function mappedWindow(
-  replacement: EditorReplacement,
-  timeline: OutputTimeline,
-  fps: number,
-): { start: string; end: string } {
-  const [fromFrame, toFrame] =
-    timeline.removedFrames === 0
-      ? [replacement.fromFrame, replacement.toFrame]
-      : [timeline.mapFrame(replacement.fromFrame), timeline.mapFrame(replacement.toFrame)]
-  return { start: secondsOf(fromFrame, fps), end: secondsOf(toFrame, fps) }
-}
-
 function overlayFilter(
   replacement: EditorReplacement,
   index: number,
-  snapshot: EditorSnapshot,
   previous: string,
   timeline: OutputTimeline,
 ): string {
-  const window = mappedWindow(replacement, timeline, snapshot.source.fps)
+  // 在定帧率时间线上直接比较帧号，避免小数秒舍入推迟半开区间边界。
+  const start = timeline.mapFrame(replacement.fromFrame)
+  const end = timeline.mapFrame(replacement.toFrame)
   const current = `[r${index}]`
-  return `[${previous}]${current}overlay=0:0:enable='gte(t,${window.start})*lt(t,${window.end})'[v${index}]`
+  return `[${previous}]${current}overlay=0:0:enable='gte(n,${start})*lt(n,${end})'[v${index}]`
 }
 
 function trimmedBaseFilter(snapshot: EditorSnapshot, timeline: OutputTimeline, filters: string[]): void {
@@ -106,7 +95,7 @@ function videoFilterChain(snapshot: EditorSnapshot, timeline: OutputTimeline, fi
   let current = 'base'
   for (const [index, replacement] of snapshot.replacements.entries()) {
     filters.push(replacementFilter(replacement, index, snapshot))
-    filters.push(overlayFilter(replacement, index, snapshot, current, timeline))
+    filters.push(overlayFilter(replacement, index, current, timeline))
     current = `v${index}`
   }
   return current

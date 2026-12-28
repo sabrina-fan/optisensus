@@ -217,7 +217,7 @@ test('停顿剪辑渲染计划裁掉源视频与音轨、重映射替换与字�
   assert.match(filter, /\[0:v\]trim=start_frame=0:end_frame=51/u)
   assert.match(filter, /\[0:v\]trim=start_frame=114:end_frame=180/u)
   assert.match(filter, /concat=n=2:v=1:a=0\[base\]/u)
-  assert.match(filter, /overlay=0:0:enable='gte\(t,1\.900000\)\*lt\(t,2\.900000\)'/u)
+  assert.match(filter, /overlay=0:0:enable='gte\(n,57\)\*lt\(n,87\)'/u)
   assert.match(filter, /\[0:a\][^;]*atrim=start=0\.000000:end=1\.700000/u)
   assert.match(filter, /\[0:a\][^;]*atrim=start=3\.800000:end=6\.000000/u)
   assert.equal(args[args.indexOf('-frames:v') + 1], '117')

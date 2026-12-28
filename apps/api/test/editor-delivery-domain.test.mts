@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { resolveTools } from '../src/render/engine-support.ts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
@@ -316,7 +321,7 @@ test('渲染计划覆盖源片循环、替换窗叠加、原音轨与无音轨�
   assert.ok(args.includes('-stream_loop'))
   assert.ok(args.includes('-loop'))
   const filter = args[args.indexOf('-filter_complex') + 1] ?? ''
-  assert.match(filter, /overlay=0:0:enable='gte\(t,0\.500000\)\*lt\(t,1\.000000\)'/u)
+  assert.match(filter, /overlay=0:0:enable='gte\(n,12\)\*lt\(n,24\)'/u)
   assert.match(filter, /\[0:a\]aresample=48000/u)
   assert.equal(args[args.indexOf('-frames:v') + 1], '48')
   assert.equal(args[args.indexOf('-c:v') + 1], 'libx264')
@@ -331,4 +336,49 @@ test('渲染计划覆盖源片循环、替换窗叠加、原音轨与无音轨�
   const silentFilter = silent[silent.indexOf('-filter_complex') + 1] ?? ''
   assert.match(silentFilter, /anullsrc=channel_layout=stereo/u)
   assert.ok(!silentFilter.includes('[0:a]'))
+})
+
+test('30fps 定时插图编码后逐帧符合半开区间，含 1 秒和 1.25 秒起点', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'editor-overlay-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const sourcePath = join(dir, 'source.mp4')
+  const imagePath = join(dir, 'image.png')
+  const outputPath = join(dir, 'output.mp4')
+  const ffmpeg = (args: string[]) =>
+    execFileSync(resolveTools(undefined).ffmpegPath, ['-v', 'error', ...args], { timeout: 20000 })
+  ffmpeg(['-f', 'lavfi', '-i', 'color=black:s=64x64:r=30:d=5', sourcePath])
+  ffmpeg(['-f', 'lavfi', '-i', 'color=white:s=64x64', '-frames:v', '1', imagePath])
+  const image = imageAsset(Buffer.from('image'))
+  const base = snapshotOf(videoAsset(Buffer.from('video')), image)
+  for (const fromFrame of [30, 38]) {
+    const snapshot = {
+      ...base,
+      source: { ...base.source, width: 64, height: 64, fps: 30, frameCount: 150 },
+      replacements: [
+        { nodeId: 'video-main', instance: 'main', fromFrame, toFrame: fromFrame + 60, asset: image },
+      ],
+    }
+    ffmpeg(
+      buildRenderArgs({ snapshot, sourcePath, replacementPaths: [imagePath], hasAudio: false, outputPath }),
+    )
+    const pixels = ffmpeg([
+      '-i',
+      outputPath,
+      '-vf',
+      'scale=1:1',
+      '-fps_mode',
+      'passthrough',
+      '-pix_fmt',
+      'gray',
+      '-f',
+      'rawvideo',
+      'pipe:1',
+    ])
+    assert.equal(pixels.length, 150)
+    const visible = Array.from(pixels).flatMap((value, frame) => (value > 127 ? [frame] : []))
+    assert.deepEqual(
+      visible,
+      Array.from({ length: 60 }, (_, i) => fromFrame + i),
+    )
+  }
 })
