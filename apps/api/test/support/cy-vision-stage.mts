@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+const { runVision } = (await import(
+  new URL('../../dist/reference-proposals/vision-sessions.js', import.meta.url).href
+)) as {
+  runVision(this: void, services: unknown, actor: unknown, body: unknown): Promise<{ status: number }>
+}
+const { ReferenceModelService } = (await import(
+  new URL('../../dist/reference-model.service.js', import.meta.url).href
+)) as {
+  ReferenceModelService: new (gateway: unknown) => unknown
+}
+const actor = { workspaceId: 'w', ownerNamespace: 'n', workbench: 'cy', projectId: 'p', userId: 'u' }
+const video = { assetId: 'video', versionId: 'v' }
+const reference = { assetId: 'reference', versionId: 'r', startSeconds: 1, endSeconds: 6 }
+const project = {
+  taskId: 'eda_flow',
+  version: '3',
+  frames: 300,
+  fps: 30,
+  width: 640,
+  height: 360,
+  script: '合成',
+  captions: [],
+  seen: [],
+  options: [],
+}
+const body = { command: 'start', profileKey: 'vision', idempotencyKey: 'order', video, reference, project }
+const digest = 'a'.repeat(64)
+function link(id: string) {
+  return {
+    id,
+    platformVersionId: id,
+    assetId: id === 'v' ? 'video' : 'reference',
+    contentType: 'video/mp4',
+    sha256: digest,
+    byteSize: 100,
+  }
+}
+function artifact(name: string, flowVersion: number) {
+  return {
+    renderId: name,
+    outputVersionId: 'av_' + name,
+    outputBytes: 100,
+    outputSha256: digest,
+    fileName: name + '.mp4',
+    verification: { ok: true, failures: [] },
+    actorUserId: 'u',
+    snapshotDigest: 'animation',
+    screenshotSnapshotDigest: 'locked',
+    flowVersion,
+    approvalId: flowVersion === 2 ? 'approved' : null,
+    approvedByUserId: flowVersion === 2 ? 'u' : null,
+  }
+}
+function edition() {
+  const approval = {
+    status: 'active',
+    decision: 'approved',
+    actorUserId: 'u',
+    sampleRenderId: 'sample',
+    sampleOutputSha256: digest,
+    snapshotDigest: 'locked',
+  }
+  const binding = {
+    original: { ...video, referenceId: 'ref', sha256: digest, byteSize: 100 },
+    referenceSource: { ...reference, sha256: digest },
+    referenceInterval: reference,
+    animationSnapshotDigest: 'animation',
+  }
+  return {
+    id: 'eda_flow',
+    scope: actor,
+    createdByUserId: 'u',
+    stage: 'final',
+    version: 3,
+    state: {
+      binding,
+      screenshotSnapshot: { digest: 'locked', approvedVersion: 1, binding },
+      approvals: [
+        { ...approval, stage: 'screenshots', version: 1 },
+        { ...approval, stage: 'sample', id: 'approved', version: 2 },
+      ],
+      sample: artifact('sample', 1),
+      final: artifact('final', 2),
+    },
+  }
+}
+const probe = {
+  rotation: 0,
+  width: 640,
+  height: 360,
+  codedWidth: 640,
+  codedHeight: 360,
+  firstPts: 0,
+  durationPts: 1000,
+  timeBaseNumerator: 1,
+  timeBaseDenominator: 100,
+  frameRateNumerator: 30,
+  frameRateDenominator: 1,
+  endConfirmed: true,
+}
+const motion = { path: '由左至右', easing: '渐慢停留', transition: '渐隐淡出', adaptation: '对应公园段' }
+const analysis = {
+  composition: '居中半身',
+  typography: '粗黑标题',
+  palette: '黑白配色',
+  material: '纸张纹理',
+  motions: [
+    { from: 1, to: 1.2, ...motion },
+    { from: 3, to: 3.4, ...motion },
+  ],
+}
+function call(asset: string, seconds = [1]) {
+  return { name: 'shotcraft_video_frames', arguments: { asset, seconds } }
+}
+function setup(batch: ReturnType<typeof call>[], change?: (flow: ReturnType<typeof edition>) => void) {
+  const flow = edition()
+  const captures: string[] = [],
+    orders: string[] = []
+  const client = {
+    async listCapabilities() {
+      return [
+        {
+          profileKey: 'vision',
+          configVersion: 1,
+          available: true,
+          capabilities: ['text.generate', 'vision.analyze'],
+        },
+      ]
+    },
+    async submitInvocation(_caller: unknown, request: unknown) {
+      orders.push(JSON.stringify(request))
+      if (orders.length === 1) change?.(flow)
+      const output =
+        orders.length === 1
+          ? { toolCalls: batch }
+          : orders.length === 2
+            ? { toolCalls: [call('reference', [1, 1.2, 1.4]), call('reference', [3, 3.2, 3.4])] }
+            : { structured: analysis }
+      return {
+        replayed: false,
+        invocation: { invocationId: String(orders.length), status: 'succeeded', output },
+      }
+    },
+  }
+  const assets = {
+    assetById: (id: string) => ({ id, status: 'active', projectId: 'p' }),
+    versionLinkByPlatformId: link,
+    versionLinksForAsset: (id: string) => [link(id === 'video' ? 'v' : 'r')],
+    referenceFor: () => ({ id: 'ref', state: 'active', platformVersionId: 'v', versionLinkId: 'v' }),
+  }
+  const context = {
+    assetStore: () => assets,
+    approvalStore: () => ({ findFlow: () => flow, listFlows: () => [flow] }),
+  }
+  const platform = {
+    probe: () => probe,
+    extractFrame(
+      _actor: unknown,
+      source: ReturnType<typeof link>,
+      _probe: unknown,
+      plan: { selection: { point: unknown } },
+    ) {
+      captures.push(source.platformVersionId)
+      return {
+        actual: plan.selection.point,
+        versionId: 'av_frame_' + captures.length,
+        output: { sha256: digest, contentType: 'image/jpeg' },
+      }
+    },
+  }
+  const model = new ReferenceModelService({ forModel: () => client })
+  return { captures, orders, flow, send: () => runVision({ context, model, platform }, actor, body) }
+}
+test('CY-005 同审批版本的样片、成片和成果别名读取准确版本，不向模型传平台地址', async () => {
+  const s = setup(['preview', 'final', 'out/sample.mp4', 'out/final.mp4'].map((name) => call(name)))
+  assert.equal((await s.send()).status, 200)
+  assert.deepEqual(s.captures.slice(8, 12), ['av_sample', 'av_final', 'av_sample', 'av_final'])
+  assert.equal(s.orders.length, 3)
+  assert.match(s.orders[0]!, /out\/sample\.mp4/)
+  assert.doesNotMatch(
+    s.orders.join(''),
+    /av_sample|av_final|shotcraft_submit_edit|shotcraft_style_reference|直接修改绑定/,
+  )
+})
+test('CY-005 整批预检拒绝未知别名、越界或失效阶段，拒绝后零补帧、零续单', async () => {
+  for (const bad of [
+    call('out/../final.mp4'),
+    call('out/old.mp4'),
+    call('video', [10]),
+    call('final', [10]),
+    call('reference', [6]),
+  ]) {
+    const s = setup([call('video'), bad])
+    await assert.rejects(s.send(), { code: 'CY_REFERENCE_MODEL_OUTPUT_INVALID' })
+    assert.equal(s.captures.length, 8)
+    assert.equal(s.orders.length, 1)
+  }
+  for (const change of [
+    (f: ReturnType<typeof edition>) => f.version++,
+    (f: ReturnType<typeof edition>) => {
+      f.state.approvals[1]!.status = 'revoked'
+    },
+  ]) {
+    const s = setup([call('preview')], change)
+    await assert.rejects(s.send(), { code: 'CY_REFERENCE_ASSET_VERSION_UNAVAILABLE' })
+    assert.equal(s.captures.length, 8)
+    assert.equal(s.orders.length, 1)
+  }
+})
+test('CY-005 拒绝过期或其他项目的审批版本，首次取帧前即停止', async () => {
+  for (const change of [
+    (f: ReturnType<typeof edition>) => f.version++,
+    (f: ReturnType<typeof edition>) => {
+      f.scope = { ...actor, projectId: 'other' }
+    },
+    (f: ReturnType<typeof edition>) => {
+      f.state.final.approvalId = 'other'
+    },
+  ]) {
+    const s = setup([call('final')])
+    change(s.flow)
+    await assert.rejects(s.send(), { code: 'CY_REFERENCE_ASSET_VERSION_UNAVAILABLE' })
+    assert.deepEqual([s.captures.length, s.orders.length], [0, 0])
+  }
+})
