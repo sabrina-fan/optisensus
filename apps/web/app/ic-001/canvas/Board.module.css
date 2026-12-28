@@ -196,6 +196,9 @@
   font-weight: 600;
   white-space: nowrap;
 }
+:global([data-theme='light']) .node header small {
+  color: var(--os-color-accent-soft-text);
+}
 .node header button {
   margin-left: auto;
 }
