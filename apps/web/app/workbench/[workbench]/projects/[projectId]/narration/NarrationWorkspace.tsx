@@ -51,6 +51,8 @@ function WorkspaceStatus({ loading, error, retry }: Pick<NarrationDataState, 'lo
 
 function editorPromptProps(editor: EditorState) {
   return {
+    promptLoadError: editor.promptLoadError,
+    refreshPrompts: editor.refreshPrompts,
     prompts: editor.prompts,
     shootingMode: editor.shootingMode,
     wardrobe: editor.wardrobe,

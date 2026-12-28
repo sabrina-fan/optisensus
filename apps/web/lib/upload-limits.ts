@@ -1,3 +1,4 @@
+import { expandedLimit, type ResponseLimit } from './narration-response-limit.ts'
 const KIB = 1024
 const MIB = 1024 * 1024
 const GIB = 1024 * 1024 * 1024
@@ -100,12 +101,21 @@ export function resolveWebUploadLimits(
   return result as WebUploadLimits
 }
 
-export function returnsNarrationTask(pathname: string, method: string): boolean {
+function taskRoute(pathname: string) {
   const route =
     /^\/api\/workbench\/workspaces\/[\w-]+\/workbenches\/jm\/projects\/[\w-]+\/jm\/tasks(?:\/([\w-]+)(?:\/(.+))?)?$/u.exec(
       pathname,
     )
-  if (!route || route[1] === 'trash') return false
+  return route?.[1] === 'trash' ? null : route
+}
+
+export function returnsNarrationPrompts(pathname: string, method: string) {
+  return (method === 'GET' || method === 'PUT') && taskRoute(pathname)?.[2] === 'prompts'
+}
+
+export function returnsNarrationTask(pathname: string, method: string): boolean {
+  const route = taskRoute(pathname)
+  if (!route) return false
   if (!route[1]) return method === 'POST'
   const action = route[2] ?? ''
   if (method === 'GET') return ['', 'budget'].includes(action)
@@ -117,4 +127,12 @@ export function returnsNarrationTask(pathname: string, method: string): boolean 
     ) ||
       /^budget\/(?:reserve|requests\/[\w-]+\/(?:release|mark-review|settle|reverse))$/u.test(action))
   )
+}
+
+export function narrationTaskLimit(limits: WebUploadLimits, prompts = false): ResponseLimit {
+  if (prompts && process.env[ENV_NAMES.narrationPromptsResponseBytes] !== undefined)
+    return limits.narrationPromptsResponseBytes
+  if (process.env[ENV_NAMES.narrationTaskResponseBytes] !== undefined)
+    return limits.narrationTaskResponseBytes
+  return expandedLimit(limits.narrationTaskResponseBytes, prompts)
 }

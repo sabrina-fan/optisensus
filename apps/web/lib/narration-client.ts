@@ -304,7 +304,15 @@ export function saveNarrationPrompts(
     input,
     (payload) => parsePromptsEnvelope(payload, parseTask),
     '保存提示词响应异常',
-  )
+  ).catch((error: unknown) => {
+    if (!(error instanceof NarrationClientError)) throw error
+    const { code, status } = error
+    if (status === 0 || status >= 500 || code === 'NARRATION_RESPONSE_INVALID') {
+      const message = '提示词保存结果未确认，请重新打开原任务核对版本和内容，避免重复提交。'
+      throw new NarrationClientError(code, message, status)
+    }
+    throw error
+  })
 }
 
 export function createFirstSegmentUpload(

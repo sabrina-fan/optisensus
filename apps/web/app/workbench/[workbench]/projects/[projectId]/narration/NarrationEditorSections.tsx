@@ -78,6 +78,8 @@ export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
 type NarrationPromptsSectionProps = {
   styleLocked: boolean
   currentTask: JmTask | null
+  promptLoadError: string | null
+  refreshPrompts: () => void
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
   wardrobe: string
@@ -97,6 +99,8 @@ export function NarrationPromptsSection(props: NarrationPromptsSectionProps) {
   return (
     <NarrationPromptsPanel
       currentTask={props.currentTask}
+      promptLoadError={props.promptLoadError}
+      refreshPrompts={props.refreshPrompts}
       prompts={props.prompts}
       shootingMode={props.shootingMode}
       wardrobe={props.wardrobe}

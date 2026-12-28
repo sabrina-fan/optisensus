@@ -3,12 +3,17 @@ import { resolveBusinessApiBase, SESSION_COOKIE_NAME } from './api-base.ts'
 import {
   cancelBody,
   openBoundedRequestBody,
-  readBoundedResponseText,
   readBoundedStream,
   requestSignalWithTimeout,
   streamingInit,
 } from './proxy-body.ts'
-import { resolveWebUploadLimits, returnsNarrationTask } from './upload-limits.ts'
+import { withinResponseLimit, type ResponseLimit } from './narration-response-limit.ts'
+import {
+  narrationTaskLimit,
+  returnsNarrationPrompts,
+  resolveWebUploadLimits,
+  returnsNarrationTask,
+} from './upload-limits.ts'
 
 export type ProxyKind = 'auth' | 'workbench'
 
@@ -184,17 +189,18 @@ export function sameOriginRequest(request: Request): boolean {
   return expected !== undefined && origin === expected
 }
 
-async function safeUpstreamBody(upstream: Response, limit: number): Promise<string | undefined> {
+async function safeUpstreamBody(upstream: Response, limit: ResponseLimit): Promise<string | undefined> {
   const contentType = upstream.headers.get('content-type')?.toLowerCase() ?? ''
   if (!contentType.includes('application/json')) {
     await cancelBody(upstream)
     return undefined
   }
-  const text = await readBoundedResponseText(upstream, limit)
-  if (text === undefined) return undefined
+  const result = await readBoundedStream(upstream.body, typeof limit === 'number' ? limit : limit.maximum)
+  if (!result.ok) return undefined
+  const text = new TextDecoder().decode(result.bytes)
   try {
     const parsed: unknown = JSON.parse(text)
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
+    if (!withinResponseLimit(limit, result.bytes.length, parsed)) return undefined
   } catch {
     return undefined
   }
@@ -226,7 +232,12 @@ function isNarrationDraftPath(pathname: string): boolean {
   )
 }
 
-function responseBodyLimit(kind: ProxyKind, pathname: string, method: string, success: boolean): number {
+function responseBodyLimit(
+  kind: ProxyKind,
+  pathname: string,
+  method: string,
+  success: boolean,
+): ResponseLimit {
   const limits = resolveWebUploadLimits()
   if (kind === 'auth') return limits.authResponseBytes
   if (
@@ -236,9 +247,10 @@ function responseBodyLimit(kind: ProxyKind, pathname: string, method: string, su
   )
     return 8 * 1024 * 1024
   if (isBookStudioPath(pathname)) return limits.bookStudioResponseBytes
+  if (success && returnsNarrationPrompts(pathname, method)) return narrationTaskLimit(limits, true)
   if (isNarrationPromptsPath(pathname)) return limits.narrationPromptsResponseBytes
   if (isNarrationDraftPath(pathname)) return limits.draftResponseBytes
-  if (success && returnsNarrationTask(pathname, method)) return limits.narrationTaskResponseBytes
+  if (success && returnsNarrationTask(pathname, method)) return narrationTaskLimit(limits)
   return limits.workbenchResponseBytes
 }
 

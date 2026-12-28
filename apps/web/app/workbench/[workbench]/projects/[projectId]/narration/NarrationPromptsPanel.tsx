@@ -123,6 +123,8 @@ function HistoryList({ history }: { history: readonly JmPromptHistoryEntry[] }) 
 type NarrationPromptsPanelProps = {
   styleLocked: boolean
   currentTask: JmTask | null
+  promptLoadError: string | null
+  refreshPrompts: () => void
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
   wardrobe: string
@@ -208,20 +210,36 @@ function PromptSegmentsBody({
   )
 }
 
+function PromptLoadState(props: NarrationPromptsPanelProps) {
+  const { currentTask } = props
+  return (
+    <div className={styles.sectionBlock} data-testid="narration-prompts-panel">
+      <div className={styles.subHead}>
+        <h3>连续口播与镜头提示词</h3>
+      </div>
+      {currentTask && props.promptLoadError ? (
+        <>
+          <p className={styles.noticeError} role="alert">
+            提示词加载失败。{props.promptLoadError}
+          </p>
+          <button className={styles.ghostButton} type="button" onClick={props.refreshPrompts}>
+            重新加载提示词
+          </button>
+        </>
+      ) : (
+        <p className={styles.metaText}>
+          {currentTask
+            ? '正在加载提示词…'
+            : '保存草稿并生成分段后，可查看与编辑每段提示词、运镜、服装与首段 PNG 尾帧缓存。'}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function NarrationPromptsPanel(props: NarrationPromptsPanelProps) {
   const { currentTask, prompts, disabled } = props
-  if (!currentTask || !prompts) {
-    return (
-      <div className={styles.sectionBlock} data-testid="narration-prompts-panel">
-        <div className={styles.subHead}>
-          <h3>连续口播与镜头提示词</h3>
-        </div>
-        <p className={styles.metaText}>
-          保存草稿并生成分段后，可查看与编辑每段提示词、运镜、服装与首段 PNG 尾帧缓存。
-        </p>
-      </div>
-    )
-  }
+  if (!currentTask || !prompts) return <PromptLoadState {...props} />
   return (
     <div className={styles.sectionBlock} data-testid="narration-prompts-panel">
       <div className={styles.subHead}>

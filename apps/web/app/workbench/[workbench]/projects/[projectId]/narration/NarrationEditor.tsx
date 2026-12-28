@@ -173,6 +173,8 @@ type NarrationEditorProps = {
   onGenerationTaskChanged: () => Promise<void> | void
   tour: TourEditorState
   onTourFieldChange: (field: TourSettingsField, value: string | boolean) => void
+  promptLoadError: string | null
+  refreshPrompts: () => void
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
   wardrobe: string
