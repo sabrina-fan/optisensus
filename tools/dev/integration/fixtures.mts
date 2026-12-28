@@ -174,8 +174,8 @@ async function seedFixtureRows(
 ): Promise<Record<string, number>> {
   return {
     workspaces: await ensureRows(db.identity.workspace, rows.workspaces),
-    memberships: await ensureRows(db.identity.membership, rows.memberships),
     workbenchEntitlements: await ensureRows(db.identity.workbenchEntitlement, rows.workbenchEntitlements),
+    memberships: await ensureRows(db.identity.membership, rows.memberships),
     projects: await ensureRows(db.project.project, rows.projects),
     assets: await ensureRows(db.assets.asset, rows.assets),
     assetVersionLinks: await ensureRows(db.assets.assetVersionLink, rows.assetVersionLinks),
