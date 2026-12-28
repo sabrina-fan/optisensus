@@ -2,14 +2,15 @@ import { catalog } from '../migration/contracts.mts'
 import assert from 'node:assert/strict'
 
 export const commands = {
-  full: '默认工程检查，含原版回放与已接入的对照，允许缺新版。同步 Python 环境，可能下载依赖',
-  behavior: '按编号验证新版行为，构建数据库与 API，使用本地临时数据库。原版对照另跑 feature',
+  full: '默认工程检查，含新版迁移对照与 Chromium 验收，不回放原版，允许缺新版。同步 Python 环境，可能下载依赖',
+  behavior:
+    '按编号验证新版行为，构建数据库与 API，使用本地临时数据库。原版对照仅在单项授权后另跑 migration:gate',
   risks:
     '权限矩阵、状态机、取帧精度和回执回归，数据库并发另跑 pnpm test:risks:db，双仓本地压力另跑 pnpm test:risks:load',
   quick: '只读检查工作区代码与边界，使用工具缓存',
   affected: '按工作区变更回归，范围不明跑 full。查看具体范围用 pnpm affected --plan',
-  feature: '<编号> 完整迁移回放后严格核对一个编号',
-  workspace: '<IC|CY|JM|SH|PL|MP> 严格核对整个前缀，含待定项',
+  feature: '<编号> 生成该编号的新版迁移对照；不回放原版，严格门禁另用 migration:gate',
+  workspace: '<IC|CY|JM|SH|PL|MP> 生成该前缀的新版迁移对照；不回放原版，含待定项',
   architecture:
     '[--deep|--matrix|--diff|--fitness|--erosion|--hotspots] 生成架构报告，deep 与 fitness 另跑架构测试',
   formal: '性质测试、TLC、Lean、Z3，写入本机报告',

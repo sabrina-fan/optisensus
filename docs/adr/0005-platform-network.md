@@ -21,7 +21,7 @@ Optisensus 与 `tc-agent-runtime` 分属独立仓库和服务器。本次不使�
 
 **已部署记录**　2026-12-25 核对的中台版本为`ff502db5c94e`。当时平台路由的请求体上限为 16 MiB，默认分片为 5 MiB。
 
-**本地代码**　中台提交`dc5c88eb`的`platform/deploy/nginx-platform-api.conf`保留普通请求 16 MiB 上限。仅对象授权路径`/platform-api/v1/cos/grants/`接受至多 2048 MiB 的请求体，限制为 GET、HEAD 和 PUT，关闭该路径的访问日志和错误日志。存储服务仍按`platform/api/src/storage/config.ts`和每次授权校验，默认对象上限 128 MiB、分片 5 MiB，可配置上限分别为 2 GiB、64 MiB。变更限额时同时核对授权、服务与代理。模板尚未据此部署，不能用代理上限推断当前环境的可用容量。
+**本地代码**　中台提交`15d4e689`的`platform/deploy/nginx-platform-api.conf`保留普通请求 16 MiB 上限。仅对象授权路径`/platform-api/v1/cos/grants/`接受至多 2048 MiB 的请求体，放行 GET/HEAD/PUT/POST/OPTIONS（GET 隐含 HEAD），关闭该路径的访问日志和错误日志。POST 与 OPTIONS 继续由 API 校验来源、动作和签名，其他方法由 Nginx 拒绝。存储服务仍按`platform/api/src/storage/config.ts`和每次授权校验，默认对象上限 128 MiB、分片 5 MiB，可配置上限分别为 2 GiB、64 MiB。变更限额时同时核对授权、服务与代理。模板尚未据此部署，不能用代理上限推断当前环境的可用容量。
 
 ## 待提供项
 

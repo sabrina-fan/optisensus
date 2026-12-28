@@ -83,7 +83,7 @@ async function main() {
       new Set(owners.values()).size +
       ' 项，' +
       passed +
-      ' 条测试。原版对照另跑 pnpm migration:gate。' +
+      ' 条测试。原版对照仅在取得单项授权后另跑 pnpm migration:gate。' +
       path,
   )
 }

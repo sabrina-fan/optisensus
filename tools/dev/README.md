@@ -45,9 +45,9 @@ export OPTISENSUS_DEPTH_PYTHON="$PWD/.venv/bin/python"
 | `pnpm test` | 并行运行契约与 React 测试、媒体验证及 Python 测试。契约组先生成并编译类型。 |
 | `pnpm test:python` | pytest 串行运行，适合当前小规模用例。 |
 | `pnpm test:python:parallel` | pytest-xdist 使用两个进程。新增测试应隔离临时目录和外部资源。 |
-| `pnpm verify` | 同步 Python 环境后并行执行 doctor、check、Python 严格检查、Knip、public:check 和迁移机制自测。通过后并行执行接口兼容性检查、架构报告、测试和[迁移回放与 Chromium 验收](../migration/README.md)。每组等待全部任务结束，任一失败会阻断后续步骤。成功时只显示摘要与日志路径，失败保留尾部诊断；完整日志见 `.cache/verify/<ID>/run.log`。 |
+| `pnpm verify` | 同步 Python 环境后并行执行 doctor、check、Python 严格检查、Knip、public:check 和迁移机制自测。通过后并行执行接口兼容性检查、架构报告、测试和[迁移对照与 Chromium 验收](../migration/README.md)。离线迁移不回放原版；原版对照仅在取得单项授权后另跑 `pnpm migration:gate`。每组等待全部任务结束，任一失败会阻断后续步骤。成功时只显示摘要与日志路径，失败保留尾部诊断；完整日志见 `.cache/verify/<ID>/run.log`。 |
 | `pnpm audit:all` | 并行联网审计 Node 与 Python 的生产及开发依赖。pip-audit 使用 uv 按锁文件创建的独立环境。发现漏洞或任一审计未完成都会失败。 |
-| `pnpm e2e` | 重新生成迁移报告并执行离线浏览器场景，包含回放和机制自测。 |
+| `pnpm e2e` | 重新生成迁移报告并执行离线浏览器场景，包含新版对照和机制自测，默认不回放原版。 |
 | `pnpm test:containers` | 本机隔离容器的 PostgreSQL 事务、表访问隔离和 Redis 测试控制键夹具检查，不使用业务数据库；Redis 仅作测试夹具，不参与生产队列。 |
 
 ### 社区规则与格式化
@@ -245,7 +245,7 @@ Python 的 `# type: ignore`、`# ty: ignore`、`# pyright: ignore` 和常见 Pyr
 - `tools/dev/assets.json` 按文件分别 gzip 后求和。当前只覆盖本地播放器，预算暂定 4096 字节。应用构建产物落地后按路由登记首屏 JS、CSS 和共享块，重新核定预算并验证生产构建。
 - 架构报告保留最近 30 次本机扫描，按目录展示直接和间接调用方。目录内文件按无向引用分组，独立组多可能意味着职责分散。公共目录超过 20 个文件或 5 组时提醒。维护性问题按文件、规则、消息和出现次数与 tools/dev/debt.json 比较，超出存量即阻断架构检查和完整验证。消除旧问题后同步评审缩减基线。
 - `pnpm perf` 逐项预热，再串行各测 5 次 Node 原生脚本入口。有暂存源码时额外测实际提交检查。目标为日常 300、架构及提交各 500、常规测试 1000、完整验证 4000 毫秒以内。相对上次中位数增加超过 20% 且增加超过 50 毫秒时提示回退。再运行 `pnpm architecture` 刷新报告。耗时受负载与缓存影响，超时或执行失败不会被计作成功。
-- `pnpm knip` 使用本地 Turbo 缓存，`pnpm unused:check` 直接重跑。完整验证仅在同一进程内复用通过的当前依赖图、Import Linter 与 TS 检查，核对输入指纹。原始快照在版本与工作区检查通过后复用静态索引，分析器、锁文件或快照变化时重建或阻断。原版样例每次重放。工具与业务验收范围见 [ADR 0001](../../docs/adr/0001-architecture-checks.md)。
+- `pnpm knip` 使用本地 Turbo 缓存，`pnpm unused:check` 直接重跑。完整验证仅在同一进程内复用通过的当前依赖图、Import Linter 与 TS 检查，核对输入指纹。原始快照在版本与工作区检查通过后复用静态索引，分析器、锁文件或快照变化时重建或阻断。原版样例默认不回放，仅在取得单项授权后执行。工具与业务验收范围见 [ADR 0001](../../docs/adr/0001-architecture-checks.md)。
 
 ## 性能核对
 
