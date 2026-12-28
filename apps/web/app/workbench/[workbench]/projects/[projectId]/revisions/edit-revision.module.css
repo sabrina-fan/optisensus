@@ -207,3 +207,28 @@
     grid-template-columns: 1fr;
   }
 }
+
+.visionScope {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: var(--os-radius-md);
+  background: var(--os-color-surface-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.visionScope ol {
+  margin: 0;
+  padding-left: 22px;
+}
+.annotationFields {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

@@ -1,3 +1,4 @@
+import { readFile, rm } from 'node:fs/promises'
 import { loginQa } from './support/qa-cy-editor-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -60,6 +61,7 @@ test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, a
     const page = await browser.newPage({ viewport: { width: 1440, height: 1040 } })
     const blocked: string[] = []
     await blockExternal(page, services.webBase, blocked, [services.platformOrigin, services.apiBase])
+    await setCapability(page, false)
     await loginAndOpen(page, services)
     const model = await verifyPatchSelection(page)
     await t.test('JPEG 编码期间跳转，保留点击时的播放器时间和标签', async () => {
@@ -105,7 +107,7 @@ test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, a
     assert.deepEqual(blocked, [])
   } finally {
     await browser?.close()
-    await services.close()
+    await closeRevisionServices(services)
   }
 })
 
@@ -173,4 +175,154 @@ async function verifyFrameChoice(page: Page) {
   await expect(send).not.toBeChecked()
   await send.check()
   await send.locator('../..').screenshot({ path: '../../.cache/cyrevise34/frame-consent.png' })
+}
+
+test('CY-007 视觉改片先发勾选的批注图，再自动附当前版本', { timeout: 180000 }, async () => {
+  const services = await startEditRevisionWebServices(true)
+  let browser: Browser | undefined
+  try {
+    browser = await chromium.launch({ executablePath: chromiumPathForTests() })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1040 } })
+    const blocked: string[] = []
+    await blockExternal(page, services.webBase, blocked, [services.platformOrigin, services.apiBase])
+    await setCapability(page, true)
+    await loginAndOpen(page, services)
+    await page.route('**/patches/generate', (route) =>
+      route.fulfill({
+        status: 403,
+        json: { code: 'FORBIDDEN', message: '合成撤权' },
+      }),
+    )
+    await verifyAutomaticVision(page)
+    await verifyMixed(page, services)
+    await verifyOtherStages(page)
+    assert.deepEqual(blocked, [])
+  } finally {
+    await browser?.close()
+    await closeRevisionServices(services)
+  }
+})
+
+async function checkVisionRequest(page: Page, ids: string[], vision: boolean) {
+  const [sent] = await Promise.all([
+    page.waitForRequest('**/patches/generate'),
+    page.getByTestId('rev-generate-patch-button').click(),
+  ])
+  const body = sent.postDataJSON() as Record<string, unknown>
+  assert.equal(body.inputVersion, 2)
+  assert.equal(body.expectedRevision, 1)
+  assert.deepEqual(body.annotationIds, ids)
+  assert.equal('includeCurrentFrames' in body, false)
+  if (vision) assert.equal(body.visionMode, 'original')
+  else assert.equal('visionMode' in body, false)
+  await expect(page.getByTestId('rev-error')).toBeVisible()
+  await expect(page.getByTestId('rev-generate-patch-button')).toBeEnabled()
+}
+
+async function verifyAutomaticVision(page: Page) {
+  const vision = page.getByRole('checkbox', { name: '启用视觉改片' })
+  await expect(vision).toBeVisible()
+  await expect(vision).not.toBeChecked()
+  await page.getByTestId('rev-patch-prompt-input').fill('请调整当前标题')
+  await checkVisionRequest(page, [], false)
+  await vision.check()
+  const summary = page.getByTestId('rev-vision-scope')
+  await expect(summary).toContainText('12%、50%、88%')
+  await summary.screenshot({ path: '../../.cache/cy007-vision/auto.png' })
+  const model = page.getByTestId('rev-model-select')
+  await model.selectOption('recipe-patch-default')
+  await expect(vision).toHaveCount(0)
+  await model.selectOption('recipe-patch-selected')
+  await expect(vision).not.toBeChecked()
+  await vision.check()
+  await checkVisionRequest(page, [], true)
+  await expect(vision).not.toBeChecked()
+  await expect(page.getByTestId('rev-patch-card')).toHaveCount(0)
+}
+
+async function setCapability(page: Page, enabled: boolean, stage?: string) {
+  await page.route('**/edits/*/{revisions,annotations}', async (route) => {
+    const response = await route.fetch()
+    const json = (await response.json()) as {
+      workspace: { patchVisionVersion?: number; edit: { stage: string } }
+    }
+    if (json.workspace) {
+      if (stage) json.workspace.edit.stage = stage
+      if (enabled) json.workspace.patchVisionVersion = 1
+      else delete json.workspace.patchVisionVersion
+    }
+    await route.fulfill({ response, json })
+  })
+}
+
+async function verifyMixed(page: Page, services: EditRevisionWebServices) {
+  await page.getByTestId('rev-attach-frame-job').click()
+  const picker = page.getByLabel('添加静图')
+  await expect(picker).toBeVisible()
+  await picker.setInputFiles({
+    name: '示例.png',
+    mimeType: 'image/png',
+    buffer: await readFile(services.replacementPngPath),
+  })
+  await expect(page.getByTestId('rev-draft-chip')).toHaveCount(2)
+  const input = page.getByTestId('rev-annotation-input')
+  await input.fill('参考旧图和排版 ' + (await input.inputValue()))
+  const [save] = await Promise.all([
+    page.waitForRequest('**/annotations'),
+    page.getByTestId('rev-save-annotation-button').click(),
+  ])
+  const { attachments } = save.postDataJSON() as { attachments: Record<string, unknown>[] }
+  assert.equal(attachments[1]?.kind, 'static')
+  assert.ok(!('seconds' in attachments[1]) && !('sourceVersionId' in attachments[1]))
+  const rows = page.getByTestId('rev-saved-annotation')
+  await expect(rows).toHaveCount(1)
+  const oldId = await rows.getAttribute('data-annotation-id')
+  await page.getByTestId('rev-player-video').evaluate(async (node) => {
+    const video = node as HTMLVideoElement
+    const ready = new Promise<void>((resolve) =>
+      video.addEventListener('seeked', () => resolve(), { once: true }),
+    )
+    video.currentTime = 1.235
+    await ready
+  })
+  await page.getByTestId('rev-capture-button').click()
+  await expect(page.getByTestId('rev-draft-chip')).toHaveCount(1)
+  await input.fill('本版标题 ' + (await input.inputValue()))
+  await page.getByTestId('rev-save-annotation-button').click()
+  await expect(rows).toHaveCount(2)
+  const currentId = await rows.filter({ hasText: '本版标题' }).getAttribute('data-annotation-id')
+  assert.ok(oldId && currentId)
+  const vision = page.getByRole('checkbox', { name: '启用视觉改片' })
+  await page.getByRole('checkbox', { name: /历史截图、静图/ }).check()
+  await vision.check()
+  await page.getByRole('checkbox', { name: /当前截图/ }).check()
+  await expect(vision).not.toBeChecked()
+  await checkVisionRequest(page, [oldId, currentId], false)
+  await vision.check()
+  const scope = page.getByTestId('rev-vision-scope')
+  await expect(scope).toContainText('手选 3 张，再自动附当前成片')
+  await expect(scope.getByRole('listitem')).toHaveText([/历史截图/, /静图 · 示例.png$/, /当前截图/])
+  await scope.locator('..').screenshot({ path: '../../.cache/cy007-vision/mixed.png' })
+  await page.getByTestId('rev-patch-panel').screenshot({ path: '../../.cache/cy007-vision/panel.png' })
+  await checkVisionRequest(page, [oldId, currentId], true)
+  await expect(vision).not.toBeChecked()
+}
+
+async function verifyOtherStages(page: Page) {
+  for (const [stage, label] of [
+    ['screenshots', '自动附当前排版图 1 张'],
+    ['sample', '自动附当前样片 3 帧（12%、50%、88%）'],
+  ] as const) {
+    await setCapability(page, true, stage)
+    await page.reload()
+    const vision = page.getByRole('checkbox', { name: '启用视觉改片' })
+    await expect(vision).not.toBeChecked()
+    await vision.check()
+    await expect(page.getByTestId('rev-vision-scope')).toContainText(label)
+  }
+}
+
+async function closeRevisionServices(services: EditRevisionWebServices) {
+  await services.close()
+  await rm(services.replacementPngPath, { force: true })
 }

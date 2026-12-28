@@ -76,10 +76,18 @@ export type CreateAnnotationRequest = {
   }[]
 }
 
+function attachmentDimensions(att: CreateAnnotationRequest['attachments'][number]) {
+  if (att.kind === 'frame_job') return {}
+  return {
+    ...(att.width === undefined ? {} : { width: att.width }),
+    ...(att.height === undefined ? {} : { height: att.height }),
+  }
+}
+
 function toAttachmentPayload(
   att: CreateAnnotationRequest['attachments'][number],
 ): CreateAnnotationRequest['attachments'][number] {
-  const includeDimensions = att.kind !== 'frame_job'
+  const seconds = att.kind === 'static' ? undefined : att.seconds
   return {
     id: att.id,
     kind: att.kind,
@@ -87,9 +95,8 @@ function toAttachmentPayload(
     ...(att.assetId === undefined ? {} : { assetId: att.assetId }),
     ...(att.versionId === undefined ? {} : { versionId: att.versionId }),
     ...(att.sourceVersionId === undefined ? {} : { sourceVersionId: att.sourceVersionId }),
-    ...(att.seconds === undefined ? {} : { seconds: att.seconds }),
-    ...(!includeDimensions || att.width === undefined ? {} : { width: att.width }),
-    ...(!includeDimensions || att.height === undefined ? {} : { height: att.height }),
+    ...(seconds === undefined ? {} : { seconds }),
+    ...attachmentDimensions(att),
   }
 }
 
@@ -124,6 +131,7 @@ export type GeneratePatchRequest = {
   parameters?: Record<string, unknown>
   prompt: string
   includeCurrentFrames?: true
+  visionMode?: 'original'
   annotationIds: string[]
   expectedRevision: number
   expectedFlowVersion: number

@@ -78,8 +78,8 @@ export function DraftAttachmentsBar({
           data-testid="rev-draft-chip"
           data-seq={String(att.sequence)}
         >
-          <span>{att.label}</span>
-          <span>{att.marker}</span>
+          <span>{att.kind === 'static' ? '静图 · ' + att.fileName : att.label}</span>
+          {att.kind !== 'static' && <span>{att.marker}</span>}
           {att.isHistorical ? <span className={styles.tagHistorical}>历史定位</span> : null}
           <button
             type="button"
@@ -161,7 +161,10 @@ function SavedAnnotationItem({
         </div>
       </div>
       <p className={styles.annotationBody} data-testid="rev-saved-annotation-body">
-        {ann.body}
+        {ann.attachments.reduce(
+          (text, image) => (image.kind === 'static' ? text.replace(image.marker, '') : text),
+          ann.body,
+        )}
       </p>
       <div className={styles.chipList}>
         {ann.attachments.map((att) => (
@@ -173,8 +176,8 @@ function SavedAnnotationItem({
             data-width={String(att.width)}
             data-height={String(att.height)}
           >
-            <span>{att.label}</span>
-            <span>{att.marker}</span>
+            <span>{att.kind === 'static' ? '静图 · ' + att.fileName : att.label}</span>
+            {att.kind !== 'static' && <span>{att.marker}</span>}
             <button
               type="button"
               className="os-button os-button--ghost"

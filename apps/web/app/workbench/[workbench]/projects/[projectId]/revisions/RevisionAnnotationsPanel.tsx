@@ -30,6 +30,7 @@ import {
   SavedAnnotationsList,
   TargetSelectors,
 } from './RevisionAnnotationsSections.tsx'
+import { hasOriginalVision } from './RevisionPatchVision.tsx'
 import styles from './edit-revision.module.css'
 
 type Props = {
@@ -99,12 +100,14 @@ function makeFrameJobItem(
 }
 
 async function captureVideoAttachment(
-  video: HTMLVideoElement,
+  video: HTMLVideoElement | null,
   workspaceId: string,
   projectId: string,
   sequence: number,
   currentTargetVer: string,
 ): Promise<DraftAttachmentItem> {
+  if (!video || video.readyState < 2 || !video.videoWidth || video.seeking)
+    throw new Error('播放器画面尚未加载完成，请稍后重试')
   const dims = screenshotDimensions(video.videoWidth, video.videoHeight, 0)
   const rawSeconds = String(Number(video.currentTime.toFixed(3)))
   const savedSeconds = fixedSecondsOf(rawSeconds)
@@ -136,6 +139,39 @@ async function captureVideoAttachment(
   }
 }
 
+async function staticImage(
+  file: File,
+  workspaceId: string,
+  projectId: string,
+  sequence: number,
+): Promise<DraftAttachmentItem> {
+  if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5000000)
+    throw new Error('请选择不超过 5 MB 的 PNG 或 JPEG 静图')
+  const bitmap = await createImageBitmap(file)
+  const { width, height } = bitmap
+  bitmap.close()
+  if (width * height > 24000000) throw new Error('静图不得超过 2400 万像素')
+  const uploaded = await uploadProjectImage(workspaceId, projectId, {
+    bytes: file,
+    fileName: file.name,
+    name: file.name,
+    contentType: file.type,
+  })
+  return {
+    ...uploaded,
+    id: 'static-' + crypto.randomUUID(),
+    kind: 'static',
+    sequence,
+    width,
+    height,
+    label: uploaded.fileName,
+    marker: '',
+    seconds: '0.000',
+    savedSeconds: '0.000',
+    isHistorical: false,
+  }
+}
+
 function useAnnotationDraft(props: Props) {
   const { workspaceId, projectId, data, onSaveAnnotation, onNotice, onError } = props
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -156,28 +192,28 @@ function useAnnotationDraft(props: Props) {
     })
     onNotice(`已附历史取帧（仅作定位）：${item.marker}`)
   }
-  const capture = async () => {
-    const video = videoRef.current
-    if (!video || video.readyState < 2 || !video.videoWidth || video.seeking)
-      return onError('播放器画面尚未加载完成，请稍后重试')
+  const capture = async (file?: File) => {
     if (draft.attachments.length >= 3) return onError('每条批注最多绑定 3 张附件')
     setCapturing(true)
     try {
-      const item = await captureVideoAttachment(
-        video,
-        workspaceId,
-        projectId,
-        draft.attachments.length + 1,
-        activeVideoVersionOf(data),
-      )
+      const sequence = draft.attachments.length + 1
+      const item = file
+        ? await staticImage(file, workspaceId, projectId, sequence)
+        : await captureVideoAttachment(
+            videoRef.current,
+            workspaceId,
+            projectId,
+            sequence,
+            activeVideoVersionOf(data),
+          )
       persist({
         ...draft,
-        body: insertMarkerIntoBody(draft.body, item.marker),
+        body: file ? draft.body : insertMarkerIntoBody(draft.body, item.marker),
         attachments: [...draft.attachments, item],
       })
-      onNotice(`已从播放器附图：${item.marker}`)
+      onNotice(file ? '已添加静图，保存后可在改片时勾选此批注' : `已从播放器附图：${item.marker}`)
     } catch (error) {
-      onError(error instanceof Error ? error.message : '播放器附图失败')
+      onError(error instanceof Error ? error.message : '附图失败')
     } finally {
       setCapturing(false)
     }
@@ -195,7 +231,52 @@ function useAnnotationDraft(props: Props) {
   return { videoRef, draft, capturing, persist, attachJob, capture, submit }
 }
 
-function AnnotationFormBody({ props, s }: { props: Props; s: ReturnType<typeof useAnnotationDraft> }) {
+type AnnotationFields = { props: Props; s: ReturnType<typeof useAnnotationDraft> }
+
+function AnnotationInput({ props, s }: AnnotationFields) {
+  const { data, canWrite, busy } = props
+  const allowStatic = canWrite && hasOriginalVision(data)
+  return (
+    <>
+      {' '}
+      <label className={styles.field}>
+        <span>批注内容（自动绑定 [cy-frame] 标记）</span>
+        <textarea
+          rows={3}
+          onPaste={(event) => {
+            const file = event.clipboardData.files[0]
+            if (allowStatic && !busy && file) {
+              event.preventDefault()
+              void s.capture(file)
+            }
+          }}
+          value={s.draft.body}
+          disabled={!canWrite}
+          onChange={(e) => s.persist({ ...s.draft, body: e.target.value })}
+          placeholder="描述问题位置与修改要求，移除附件会同步清理对应标记"
+          data-testid="rev-annotation-input"
+        />
+      </label>
+      {allowStatic && (
+        <label className={styles.field}>
+          <span>添加静图（也可粘贴至批注，PNG / JPEG，每张最多 5 MB）</span>
+          <input
+            type="file"
+            accept="image/png,image/jpeg"
+            disabled={busy !== null || s.draft.attachments.length >= 3}
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void s.capture(file)
+            }}
+          />
+        </label>
+      )}
+    </>
+  )
+}
+
+function AnnotationFormBody({ props, s }: AnnotationFields) {
   const { data, canWrite, busy, conflictPrompt, onCancelConflict } = props
   const saveDisabled = !canWrite || busy !== null || s.draft.body.trim().length === 0
   return (
@@ -206,17 +287,7 @@ function AnnotationFormBody({ props, s }: { props: Props; s: ReturnType<typeof u
         targetFlowVersion={s.draft.targetFlowVersion}
         onChange={(r, f) => s.persist({ ...s.draft, targetRevision: r, targetFlowVersion: f })}
       />
-      <label className={styles.field}>
-        <span>批注内容（自动绑定 [cy-frame] 标记）</span>
-        <textarea
-          rows={3}
-          value={s.draft.body}
-          disabled={!canWrite}
-          onChange={(e) => s.persist({ ...s.draft, body: e.target.value })}
-          placeholder="描述问题位置与修改要求，移除附件会同步清理对应标记"
-          data-testid="rev-annotation-input"
-        />
-      </label>
+      <AnnotationInput props={props} s={s} />
       <DraftAttachmentsBar
         attachments={s.draft.attachments}
         onRemove={(id) => s.persist(removeDraftAttachment(s.draft, id))}
@@ -266,13 +337,15 @@ export function RevisionAnnotationsPanel(props: Props) {
         busy={busy}
         onCapture={() => void s.capture()}
       />
-      <FrameJobsSection
-        jobs={data.completedFrameJobs}
-        canWrite={canWrite}
-        busy={busy}
-        onAttach={s.attachJob}
-      />
-      <AnnotationFormBody props={props} s={s} />
+      <fieldset className={styles.annotationFields} disabled={s.capturing}>
+        <FrameJobsSection
+          jobs={data.completedFrameJobs}
+          canWrite={canWrite}
+          busy={busy}
+          onAttach={s.attachJob}
+        />
+        <AnnotationFormBody props={props} s={s} />
+      </fieldset>
       <h3>已保存批注</h3>
       <SavedAnnotationsList
         annotations={data.annotations}
