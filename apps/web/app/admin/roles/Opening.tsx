@@ -1,3 +1,4 @@
+import { MemberIdentity } from './MemberIdentity.tsx'
 import { DefinitionTarget } from './DefinitionTarget.tsx'
 import { workbenchNames } from '../../../lib/workbench-names.ts'
 import { id, labels, role, rows, type Bench } from './access.ts'
@@ -6,7 +7,7 @@ import { Submit } from './Submit.tsx'
 import styles from './roles.module.css'
 
 type Target = { space: string; workbench: Bench; platform: boolean; entitlementId: string }
-function Scope({ scope }: { scope: Target }) {
+function Scope(scope: Target) {
   return (
     <>
       <input type="hidden" name="space" value={scope.space} />
@@ -16,23 +17,43 @@ function Scope({ scope }: { scope: Target }) {
     </>
   )
 }
-function Assignment({ scope, member }: { scope: Target; member?: Record<string, unknown> }) {
-  const current = member ? role(member.role) : undefined
-  const user = member ? id(member.userId) : undefined
-  if (!scope.platform && current === 'admin')
+function RoleSelect({
+  platform,
+  current,
+}: {
+  platform: boolean
+  current: ReturnType<typeof role> | undefined
+}) {
+  return (
+    <label>
+      个人角色
+      <select name="role" defaultValue={current ?? 'viewer'}>
+        <option value="viewer">{labels.viewer}</option>
+        <option value="member">{labels.member}</option>
+        {platform && <option value="admin">{labels.admin}</option>}
+        {current && <option value="remove">撤销权限</option>}
+      </select>
+    </label>
+  )
+}
+function Assignment({ member, ...scope }: Target & { member?: Record<string, unknown> }) {
+  const account =
+    member && ({ userId: id(member.userId), name: member.name, role: role(member.role) } as const)
+  if (account && !scope.platform && account.role === 'admin')
     return (
       <div className={styles.item}>
-        <code>{user}</code>工作台管理员
+        <MemberIdentity userId={account.userId} name={account.name} />
+        工作台管理员
       </div>
     )
   return (
-    <form action={update} data-user={user}>
-      <Scope scope={scope} />
+    <form action={update} data-user={account?.userId}>
+      <Scope {...scope} />
       <input type="hidden" name="action" value="assign" />
-      {user ? (
+      {account ? (
         <>
-          <input type="hidden" name="userId" value={user} />
-          <code>{user}</code>
+          <input type="hidden" name="userId" value={account.userId} />
+          <MemberIdentity userId={account.userId} name={account.name} />
         </>
       ) : (
         <label>
@@ -40,16 +61,8 @@ function Assignment({ scope, member }: { scope: Target; member?: Record<string, 
           <input type="email" name="email" required />
         </label>
       )}
-      <label>
-        个人角色
-        <select name="role" defaultValue={current ?? 'viewer'}>
-          <option value="viewer">{labels.viewer}</option>
-          <option value="member">{labels.member}</option>
-          {scope.platform && <option value="admin">{labels.admin}</option>}
-          {member && <option value="remove">撤销权限</option>}
-        </select>
-      </label>
-      <Submit label={member ? '保存角色' : '授予权限'} />
+      <RoleSelect platform={scope.platform} current={account?.role} />
+      <Submit label={account ? '保存角色' : '授予权限'} />
     </form>
   )
 }
@@ -63,7 +76,7 @@ export function Opening({ row, platform, space, workbench }: Props) {
       </h2>
       {platform && (
         <form action={update}>
-          <Scope scope={scope} />
+          <Scope {...scope} />
           <input type="hidden" name="action" value="opening" />
           <span>{row ? '已开通' : '未开通'}</span>
           <Submit
@@ -77,11 +90,11 @@ export function Opening({ row, platform, space, workbench }: Props) {
           {platform && (
             <>
               <DefinitionTarget space={space} workbench={workbench} />
-              <Assignment scope={scope} />
+              <Assignment {...scope} />
             </>
           )}
           {rows(row.members).map((member) => (
-            <Assignment key={id(member.userId) + role(member.role)} member={member} scope={scope} />
+            <Assignment key={id(member.userId) + role(member.role)} member={member} {...scope} />
           ))}
           {!platform && (
             <a
