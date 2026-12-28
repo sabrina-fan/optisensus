@@ -887,6 +887,12 @@ model BudgetAccount {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
+  feeCurrency            String?  @map("fee_currency")
+  limitAmountCny         Decimal? @map("limit_amount_cny") @db.Decimal(18, 6)
+  reservedAmountCny      Decimal? @map("reserved_amount_cny") @db.Decimal(18, 6)
+  settledAmountCny       Decimal? @map("settled_amount_cny") @db.Decimal(18, 6)
+  reversedAmountCny      Decimal? @map("reversed_amount_cny") @db.Decimal(18, 6)
+
   @@unique([workspaceId, ownerNamespace, workbench, userId, model, unit], map: "budget_accounts_scope_user_model_unit_key")
   @@index([workspaceId, ownerNamespace, workbench, userId], map: "budget_accounts_scope_user_idx")
   @@map("budget_accounts")
@@ -920,6 +926,9 @@ model PricingRuleTerm {
   multiplierNumerator   BigInt   @map("multiplier_numerator")
   multiplierDenominator BigInt   @map("multiplier_denominator")
   createdAt             DateTime @default(now()) @map("created_at")
+
+  feeCurrency            String?  @map("fee_currency")
+  estimateAmountCny      Decimal? @map("estimate_amount_cny") @db.Decimal(18, 6)
 
   @@unique([ruleId, unit])
   @@map("pricing_rule_terms")
@@ -956,6 +965,12 @@ model BudgetReservation {
   settledAt             DateTime? @map("settled_at")
   releasedAt            DateTime? @map("released_at")
 
+  feeCurrency            String?  @map("fee_currency")
+  estimatedAmountCny     Decimal? @map("estimated_amount_cny") @db.Decimal(18, 6)
+  settledAmountCny       Decimal? @map("settled_amount_cny") @db.Decimal(18, 6)
+  reversedAmountCny      Decimal? @map("reversed_amount_cny") @db.Decimal(18, 6)
+  measuredQuantityCny    Decimal? @map("measured_quantity_cny") @db.Decimal(18, 6)
+
   @@unique([taskId, unit])
   @@index([accountId, status])
   @@index([workspaceId, ownerNamespace, workbench, userId, taskId], map: "budget_reservations_scope_user_task_idx")
@@ -983,6 +998,11 @@ model LedgerEntry {
   idempotencyKey String   @map("idempotency_key")
   reason         String?
   createdAt      DateTime @default(now()) @map("created_at")
+
+  feeCurrency            String?  @map("fee_currency")
+  reservedDeltaCny       Decimal? @map("reserved_delta_cny") @db.Decimal(18, 6)
+  settledDeltaCny        Decimal? @map("settled_delta_cny") @db.Decimal(18, 6)
+  reversedDeltaCny       Decimal? @map("reversed_delta_cny") @db.Decimal(18, 6)
 
   @@unique([accountId, idempotencyKey])
   @@index([workspaceId, ownerNamespace, workbench, userId, taskId], map: "ledger_entries_scope_user_task_idx")
@@ -1210,6 +1230,10 @@ model JmTask {
   updatedAt        DateTime @updatedAt @map("updated_at")
   deletedAt        DateTime? @map("deleted_at")
   deletedByUserId  String?  @map("deleted_by_user_id")
+
+  feeCurrency            String?  @map("fee_currency")
+  budgetCny              Decimal? @map("budget_cny") @db.Decimal(18, 6)
+  spentCny               Decimal? @map("spent_cny") @db.Decimal(18, 6)
 
   @@index([workspaceId, ownerNamespace, workbench, projectId])
   @@index([workspaceId, ownerNamespace, workbench, projectId, deletedAt])
@@ -3195,6 +3219,10 @@ model JmTaskRound {
   createdByUserId String   @map("created_by_user_id")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
+
+  feeCurrency            String?  @map("fee_currency")
+  budgetCny              Decimal? @map("budget_cny") @db.Decimal(18, 6)
+  spentCny               Decimal? @map("spent_cny") @db.Decimal(18, 6)
 
   @@unique([taskId, roundNumber], map: "jm_task_rounds_task_round_unique")
   @@unique([taskId, requestKey], map: "jm_task_rounds_task_request_key_unique")

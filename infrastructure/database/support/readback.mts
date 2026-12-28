@@ -1,3 +1,4 @@
+import { Decimal } from '@prisma/client/runtime/client'
 import assert from 'node:assert/strict'
 import {
   OWNERSHIP,
@@ -44,11 +45,40 @@ export function expectedTotal(batch: SyntheticBatch): number {
   return Object.values(expectedTableCounts(batch)).reduce((total, count) => total + count, 0)
 }
 
+const cnyFields: Record<string, string[]> = {
+  budget_accounts: ['limitAmount', 'reservedAmount', 'settledAmount', 'reversedAmount'],
+  pricing_rule_terms: ['estimateAmount'],
+  budget_reservations: ['estimatedAmount', 'settledAmount', 'reversedAmount', 'measuredQuantity'],
+  ledger_entries: ['reservedDelta', 'settledDelta', 'reversedDelta'],
+  jm_tasks: ['budget', 'spent'],
+  jm_task_rounds: ['budget', 'spent'],
+}
+
+function expectedRow(table: string, row: Row): Row {
+  const expected = normalizeRow(row)
+  for (const field of cnyFields[table] ?? []) {
+    const value = row[field]
+    const key = field + 'Cny'
+    if (row.feeCurrency !== 'CNY' || value === null) {
+      expected[key] = null
+      continue
+    }
+    assert.ok(typeof value === 'bigint' || typeof value === 'number')
+    const micros = BigInt(value)
+    const digits = String(micros < 0n ? -micros : micros).padStart(7, '0')
+    expected[key] = (micros < 0n ? '-' : '') + digits.slice(0, -6) + '.' + digits.slice(-6)
+  }
+  return expected
+}
+
 function normalizeRow(row: Row): Row {
   const normalized: Row = {}
   for (const key of Object.keys(row).sort()) {
     const value = row[key]
-    normalized[key] = value instanceof Date ? value.toISOString() : value
+    if (key.endsWith('Cny') && value !== null) {
+      assert.ok(value instanceof Decimal)
+      normalized[key] = value.toFixed(6)
+    } else normalized[key] = value instanceof Date ? value.toISOString() : value
   }
   return normalized
 }
@@ -67,7 +97,7 @@ export async function assertSeededReadback(db: RuntimeDatabase, batch: Synthetic
     assert.equal(await delegate.count(), expected.length, `行数不符 ${label}`)
     assert.deepEqual(
       actual.map(normalizeRow).sort(byId),
-      expected.map(normalizeRow).sort(byId),
+      expected.map((row) => expectedRow(entry.table, row)).sort(byId),
       `记录内容不符 ${label}`,
     )
   }
