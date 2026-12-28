@@ -4,7 +4,7 @@ import { ModelContext } from './ModelLibrary.tsx'
 import type { attachModel } from './library-model.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { DirectorSave, writeBlocks, type SaveOptions, type WriteBlock } from './director-save.ts'
-import { directorWriter, openDraft, validateFixtures, type DirectorDraft } from './director-draft.ts'
+import { enterDraft, validateFixtures, type DirectorDraft } from './director-draft.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { MovieNode } from './MoviePanel.tsx'
 import { CaptureNodeCard } from './CanvasPanel.tsx'
@@ -49,11 +49,10 @@ function openDirector(canvas: CanvasProject, selected?: string): LabDocument {
   return opened
 }
 
-type StageProps = Props &
-  SaveOptions & {
-    onClose: (saved: boolean) => void
-    blocked: WriteBlock | null
-  }
+type StageProps = SaveOptions & {
+  onClose: (saved: boolean) => void
+  blocked: WriteBlock | null
+}
 function coordinatedCapture(writer: DirectorSave, controller: ReturnType<typeof useDirectorLab>) {
   const capture: typeof controller.actions.capture = async (mode) => {
     writer.pause(true)
@@ -106,22 +105,23 @@ function useCanvasStage(props: StageProps) {
   const library = {
     workspaceId,
     userId: props.userId,
-    disabled: !!blocked || controller.loading || controller.capturing || adding,
+    disabled: !canvas.document || !!blocked || controller.loading || controller.capturing || adding,
     insert,
   }
   const state = controller.captureState
   const stale = state.text.startsWith('已保存') && status.dirty
+  const reason = canvas.document ? controller.captureBlockedReason : '请联网返回画布后取景'
   const controls = {
     ...controller,
     capturing: controller.capturing || adding,
     actions: { ...controller.actions, capture },
     captureState: stale ? { state: 'idle' as const, text: '工程有新修改' } : state,
-    captureBlockedReason: blocked === null ? controller.captureBlockedReason : writeBlocks[blocked],
+    captureBlockedReason: blocked === null ? reason : writeBlocks[blocked],
     closeStage: () => writer.close(onClose),
   }
   return { controls, writer, status, library }
 }
-function CanvasStage(props: StageProps) {
+export function CanvasStage(props: StageProps) {
   const { controls, writer, status, library } = useCanvasStage(props)
   const notice = (
     <SaveNotice
@@ -203,6 +203,8 @@ function useDirectorReturn(workspaceId: string, canvasId: string) {
 function useStageEntry(props: Props) {
   const { panel, entry, remember, follow } = useDirectorReturn(props.workspaceId, props.canvas.id)
   const [draft, setDraft] = useState<{ userId: string; draft: DirectorDraft } | null>(null)
+  const active = useRef<DirectorDraft | null>(null)
+  useLayoutEffect(() => () => active.current?.release(), [])
   const [opening, setOpening] = useState(false)
   // The parent keys this component by workspace, canvas and version.
   const [blocked, setBlocked] = useState<WriteBlock | null>(null)
@@ -216,12 +218,14 @@ function useStageEntry(props: Props) {
       setError('')
       setOpening(true)
       const initial = openDirector(canvas, id)
-      const userId = await directorWriter(props.workspaceId)
-      if (!userId) {
+      const next = await enterDraft(initial, props.workspaceId, canvas.id)
+      if (!next) {
         setBlocked(403)
         return
       }
-      setDraft({ userId, draft: openDraft(initial, [userId, props.workspaceId, canvas.id]) })
+      if (!button.isConnected) return next.draft.release()
+      active.current = next.draft
+      setDraft(next)
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
@@ -230,13 +234,17 @@ function useStageEntry(props: Props) {
   }
   function close(saved: boolean) {
     if (saved) follow(draft?.draft.document.directorId)
+    active.current?.release()
     setDraft(null)
     if (blocked === 412) setBlocked(null)
     if (saved || blocked === 412) void onSaved()
   }
   function onBlock(code: WriteBlock, hide: boolean) {
     setBlocked(code)
-    if (hide) setDraft(null)
+    if (hide) {
+      active.current?.release()
+      setDraft(null)
+    }
   }
   return { panel, entry, draft, opening, blocked, error, open, close, onBlock }
 }

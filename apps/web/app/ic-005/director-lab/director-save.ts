@@ -1,4 +1,5 @@
 import { openCanvas, saveCanvasDocument, type CanvasProject } from '../../../lib/canvas-archive-client.ts'
+import { rememberWriter, watchAccess } from './director-offline.ts'
 import { errorMessage } from './capture.ts'
 import { asRecord } from '../../../lib/canvas-archive-wire.ts'
 import { directorUser, directorWriter, type DirectorDraft } from './director-draft.ts'
@@ -10,7 +11,7 @@ export const writeBlocks = {
 }
 export type WriteBlock = keyof typeof writeBlocks
 export type SaveOptions = {
-  canvas: CanvasProject
+  canvas: Pick<CanvasProject, 'id' | 'version'> & Partial<Pick<CanvasProject, 'document'>>
   workspaceId: string
   userId: string
   draft: DirectorDraft
@@ -37,6 +38,7 @@ function payload(canvas: CanvasProject, { nodes, edges, media }: LabDocument) {
 type Status = { text: string; retry: boolean; version: number; dirty: boolean }
 export class DirectorSave {
   private version: number
+  private remote?: CanvasProject
   private current: LabDocument
   private confirmed?: LabDocument
   private pending: { document: LabDocument; shot: boolean } | undefined
@@ -77,16 +79,24 @@ export class DirectorSave {
     if (!result.ok) this.fail(result.error)
     const remote = result.value
     if (remote.id !== canvas.id || remote.status !== 'active') this.block(403)
+    this.remote = remote
     if (remote.version === this.version) return
     if (remote.version !== this.version + 1) this.block(412)
     this.confirmReceipt(remote)
   }
 
+  private document(next: LabDocument) {
+    const { canvas, draft } = this.options
+    if (canvas.document)
+      return { ...canvas.document, nodes: next.nodes, edges: next.edges, media: next.media }
+    if (!this.remote) throw new Error('请先联网核对画布')
+    return payload(this.remote, draft.merge(next, this.remote.document))
+  }
+
   private confirmReceipt(remote: CanvasProject) {
-    const { canvas } = this.options
     // 只有回读确认的同一修改才能消除丢回执状态。不得据此重放截图。
     const previous = this.pending?.document ?? this.current
-    if (this.pending?.shot || canonical(remote.document) !== canonical(payload(canvas, previous)))
+    if (this.pending?.shot || canonical(remote.document) !== canonical(this.document(previous)))
       this.block(412)
     this.accept(previous)
   }
@@ -94,7 +104,10 @@ export class DirectorSave {
   private fail(error: { status: number; message: string }): never {
     if (error.status === 413) throw new Error('画布文档超过大小限制，无法继续追加截图')
     if (error.status === 412) this.block(412)
-    if ([401, 403, 404].includes(error.status)) this.block(403)
+    if ([401, 403, 404].includes(error.status)) {
+      rememberWriter(this.options.workspaceId, null)
+      this.block(403)
+    }
     throw new Error(error.message)
   }
 
@@ -134,7 +147,7 @@ export class DirectorSave {
     if (this.stopped || this.confirmed === next) return
     this.check = true
     this.pending = { document: next, shot }
-    const saved = await saveCanvasDocument(workspaceId, canvas.id, this.version, payload(canvas, next))
+    const saved = await saveCanvasDocument(workspaceId, canvas.id, this.version, this.document(next))
     if (!saved.ok) this.fail(saved.error)
     if (saved.value.id !== canvas.id || saved.value.version !== this.version + 1)
       throw new Error('画布版本不匹配')
@@ -201,7 +214,7 @@ export class DirectorSave {
       if (this.check) await this.reconcile()
       const { canvas, workspaceId } = this.options
       if (this.stopped) throw new Error('画布已关闭')
-      const saved = await saveCanvasDocument(workspaceId, canvas.id, this.version, payload(canvas, next), [
+      const saved = await saveCanvasDocument(workspaceId, canvas.id, this.version, this.document(next), [
         declaration,
       ])
       if (!saved.ok) this.fail(saved.error)
@@ -245,9 +258,14 @@ export class DirectorSave {
     this.stopped = false
     if (this.dirty) this.schedule()
     else this.show(this.options.draft.warning || '编辑后自动保存')
+    const unwatch = watchAccess(this.options.workspaceId, this.options.userId, () => {
+      this.blocked = 403
+      this.options.onBlock(403, true)
+    })
     window.addEventListener('online', this.online)
     window.addEventListener('offline', this.offline)
     return () => {
+      unwatch()
       this.stopped = true
       window.clearTimeout(this.timer)
       window.removeEventListener('online', this.online)
