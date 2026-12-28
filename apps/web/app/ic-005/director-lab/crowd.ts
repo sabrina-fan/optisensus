@@ -1,7 +1,7 @@
-import { UE_ACTOR } from './fixtures.ts'
+import { createSampler, type Appearance } from './crowd-style.ts'
 import { OBJECT_PALETTE, type DirectorProject, type Vec3 } from './model.ts'
 import { itemKey } from './object-actions.ts'
-import { ensureFixtureAsset, mutateProject } from './project.ts'
+import { mutateProject } from './project.ts'
 
 export const layouts = { grid: '矩形', circle: '圆形', arc: '弧形', queue: '队列' }
 export type Layout = keyof typeof layouts
@@ -50,14 +50,15 @@ export function crowdPositions(project: DirectorProject, options: LayoutOptions)
   })
 }
 
-export function addCrowd(project: DirectorProject, options: LayoutOptions) {
+export function addCrowd(project: DirectorProject, options: LayoutOptions, style: Appearance) {
   const positions = crowdPositions(project, options)
   const groupId = crypto.randomUUID()
   const selection: string[] = []
   const next = mutateProject(project, (draft) => {
-    const asset = ensureFixtureAsset(draft, UE_ACTOR)
+    const sample = createSampler(style)
     const start = draft.objects.length
     positions.forEach((position, i) => {
+      const { asset, height } = sample(draft)
       const member = {
         id: 'crowd_' + groupId + '_' + i,
         groupId,
@@ -65,7 +66,7 @@ export function addCrowd(project: DirectorProject, options: LayoutOptions) {
         assetId: asset.id,
         visible: true,
         color: OBJECT_PALETTE[(start + i) % OBJECT_PALETTE.length]!,
-        transform: { position, rotation: [0, 0, 0] as Vec3, scale: [1, 1, 1] as Vec3 },
+        transform: { position, rotation: [0, 0, 0] as Vec3, scale: [height, height, height] as Vec3 },
       }
       draft.objects.push(member)
       selection.push(itemKey(member))

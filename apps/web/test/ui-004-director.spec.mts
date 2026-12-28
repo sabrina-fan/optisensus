@@ -328,3 +328,17 @@ test('IC-DIR/05 四种群众阵列实时布局，取消、过界不写，确认�
     await page.getByTestId('director-stage-canvas').screenshot({ path: info.outputPath('six.png') })
   })
 })
+
+for (const scenario of ['整组与单人', '随机结果', '近上限'] as const) {
+  test('IC-DIR/05 群众' + scenario + '保存重开与取景', async ({ page }, info) => {
+    const { checkCrowd } = await import('./support/ic-dir-crowd.mts')
+    const loads: number[] = []
+    page.on('response', (res) => {
+      if (new URL(res.url()).pathname === '/api/ic/director/actor') loads.push(res.status())
+    })
+    await openObjects(page, async () => {
+      await checkCrowd(page, scenario, () => reopenObjects(page), info)
+      expect(loads).toEqual([200, 200])
+    })
+  })
+}

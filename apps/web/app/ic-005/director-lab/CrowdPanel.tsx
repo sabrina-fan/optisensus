@@ -1,4 +1,6 @@
 'use client'
+import { StyleFields, BatchControls } from './CrowdStyle.tsx'
+import { defaultLook, validHeight } from './crowd-style.ts'
 import { useState } from 'react'
 import { crowdPositions, layouts, type Layout, type LayoutOptions } from './crowd.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
@@ -8,7 +10,8 @@ import css from './Crowd.module.css'
 
 type Props = { controller: DirectorLabController }
 
-function preview(project: DirectorProject, options: LayoutOptions) {
+function preview(project: DirectorProject, options: LayoutOptions, height: number) {
+  if (!validHeight(height)) return { error: '身高倍率须在 0.5 至 2 之间' }
   try {
     return { points: crowdPositions(project, options) }
   } catch (error) {
@@ -78,6 +81,7 @@ function LayoutFields({ layout, fields, set }: { layout: Layout; fields: Fields;
 }
 
 function CrowdForm({ controller, close }: Props & { close: () => void }) {
+  const [look, setLook] = useState(defaultLook)
   const [layout, setLayout] = useState<Layout>('grid')
   const [fields, set] = useState<Fields>({ rows: '3', columns: '3', count: '9', spacing: '1.2' })
   const options = {
@@ -87,7 +91,7 @@ function CrowdForm({ controller, close }: Props & { close: () => void }) {
     count: Number(fields.count),
     spacing: Number(fields.spacing),
   }
-  const { points, error } = preview(controller.project, options)
+  const { points, error } = preview(controller.project, options, look.height)
   return (
     <section className={css.panel} data-testid="crowd-form" aria-label="群众阵列">
       <div className={css.form}>
@@ -106,6 +110,7 @@ function CrowdForm({ controller, close }: Props & { close: () => void }) {
           </select>
         </label>
         <LayoutFields layout={layout} fields={fields} set={set} />
+        <StyleFields look={look} set={setLook} />
         <div className={styles.buttonRow}>
           <button type="button" className={styles.secondaryButton} onClick={close}>
             取消阵列
@@ -115,7 +120,7 @@ function CrowdForm({ controller, close }: Props & { close: () => void }) {
             className={styles.primaryButton}
             disabled={!points}
             onClick={() => {
-              if (controller.actions.createCrowd(options)) close()
+              if (controller.actions.createCrowd(options, look)) close()
             }}
           >
             确认添加群众
@@ -137,6 +142,7 @@ export function CrowdPanel({ controller }: Props) {
   const [open, setOpen] = useState(false)
   return (
     <div className={css.container} inert={controller.loading || controller.capturing}>
+      {!open && <BatchControls controller={controller} />}
       {open ? (
         <CrowdForm controller={controller} close={() => setOpen(false)} />
       ) : (

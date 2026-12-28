@@ -37,3 +37,22 @@
   border-radius: 8px;
   fill: #75ccff;
 }
+.fields select {
+  min-width: 0;
+  width: 100%;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.choices input[type='number'] {
+  width: 72px;
+}
