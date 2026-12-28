@@ -1,0 +1,170 @@
+{
+  "status": "ok",
+  "testRunId": "cny-1228-a09",
+  "target": "local-synthetic",
+  "startedAt": "2026-12-28T05:25:51.507Z",
+  "durationMs": 41571,
+  "failures": [],
+  "sourceSha256": "da57ac71d3ba26ce677acedeac6fb21f6fefc1aa819af8103d6a1f6fa3bff3d0",
+  "business": "b124abaea53c1c394b403c0f25e23fef28fe5bf9",
+  "platform": "2a2aa682fccf94ba10156c96b8d56bbbdda28c7c",
+  "isolated": true,
+  "refusals": [
+    {
+      "name": "target_production_prepare",
+      "expectedCode": "PRODUCTION_TARGET_REJECTED",
+      "code": "PRODUCTION_TARGET_REJECTED",
+      "rejected": true
+    },
+    {
+      "name": "run_id_missing_prepare",
+      "expectedCode": "RUN_ID_REQUIRED",
+      "code": "RUN_ID_REQUIRED",
+      "rejected": true
+    },
+    {
+      "name": "run_id_invalid_prepare",
+      "expectedCode": "RUN_ID_INVALID",
+      "code": "RUN_ID_INVALID",
+      "rejected": true
+    },
+    {
+      "name": "cleanup_evidence_missing_argument",
+      "expectedCode": "EVIDENCE_REQUIRED",
+      "code": "EVIDENCE_REQUIRED",
+      "rejected": true
+    },
+    {
+      "name": "cleanup_evidence_missing_file",
+      "expectedCode": "EVIDENCE_MISSING",
+      "code": "EVIDENCE_MISSING",
+      "rejected": true
+    },
+    {
+      "name": "cleanup_evidence_mismatch",
+      "expectedCode": "EVIDENCE_MISMATCH",
+      "code": "EVIDENCE_MISMATCH",
+      "rejected": true
+    },
+    {
+      "name": "cleanup_target_production",
+      "expectedCode": "PRODUCTION_TARGET_REJECTED",
+      "code": "PRODUCTION_TARGET_REJECTED",
+      "rejected": true
+    },
+    {
+      "name": "run_target_production",
+      "expectedCode": "PRODUCTION_TARGET_REJECTED",
+      "code": "PRODUCTION_TARGET_REJECTED",
+      "rejected": true
+    }
+  ],
+  "browser": {
+    "status": "ok",
+    "blockedExternalHosts": []
+  },
+  "a": {
+    "summary": {
+      "testRunId": "cny-1228-a09-a",
+      "databaseExists": false,
+      "controlsPass": true,
+      "runtimeCleaned": true,
+      "runtimeStatus": "ok",
+      "remaining": {
+        "executions": 0,
+        "platformRecords": 0,
+        "storageRows": 0,
+        "files": 0,
+        "redisKeys": 0
+      },
+      "storageFiles": 0,
+      "tmpFiles": 0,
+      "started": false
+    },
+    "removed": {
+      "runtime": {
+        "records": 190,
+        "storageRows": 21,
+        "files": 5,
+        "redisKeys": 3
+      },
+      "businessDatabaseDropped": true
+    },
+    "secondAlreadyClean": true,
+    "stopped": [
+      "web",
+      "businessWorker",
+      "businessApi",
+      "platformWorker",
+      "platformApi"
+    ],
+    "replay": {
+      "reused": true,
+      "countsUnchanged": true,
+      "portsStable": true,
+      "databaseStable": true,
+      "runtimeStable": true
+    },
+    "identity": {
+      "replaySameExecution": true,
+      "secondAppDistinctExecution": true,
+      "ownReadStatus": 200,
+      "crossReadStatuses": {
+        "secondReadsPrimary": 403,
+        "primaryReadsSecond": 403
+      }
+    }
+  },
+  "b": {
+    "summary": {
+      "testRunId": "cny-1228-a09-b",
+      "databaseExists": false,
+      "controlsPass": true,
+      "runtimeCleaned": true,
+      "runtimeStatus": "ok",
+      "remaining": {
+        "executions": 0,
+        "platformRecords": 0,
+        "storageRows": 0,
+        "files": 0,
+        "redisKeys": 0
+      },
+      "storageFiles": 0,
+      "tmpFiles": 0,
+      "started": false
+    },
+    "removed": {
+      "runtime": {
+        "records": 151,
+        "storageRows": 10,
+        "files": 3,
+        "redisKeys": 3
+      },
+      "businessDatabaseDropped": true
+    },
+    "secondAlreadyClean": true,
+    "stopped": [
+      "web",
+      "businessWorker",
+      "businessApi",
+      "platformWorker",
+      "platformApi"
+    ],
+    "replay": {
+      "reused": true,
+      "countsUnchanged": true,
+      "portsStable": true,
+      "databaseStable": true,
+      "runtimeStable": true
+    },
+    "identity": {
+      "replaySameExecution": true,
+      "secondAppDistinctExecution": true,
+      "ownReadStatus": 200,
+      "crossReadStatuses": {
+        "secondReadsPrimary": 403,
+        "primaryReadsSecond": 403
+      }
+    }
+  }
+}

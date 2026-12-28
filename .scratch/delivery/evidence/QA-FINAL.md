@@ -194,3 +194,13 @@ IC-011 另在临时库以正式 API 和 Worker 复测。换素材 ID 或写入�
 - API 使用 Node 单工执行 ic-data-access、cy-data、bundle-http、cy-bundle-freeze，12/12 通过。Python 的 tools/bundle_scan 和 tools/bundle_release 为 57 项及 65 个子例通过。
 - apps/web 目录使用 Playwright 单工，禁止更新基线。ic-data、ic-data-catalog、cy-data、jm-data 共 7/7。bundle-admin、bundle-publish、ui-bundle-role 共 19/19，含管理页模拟错误、真实业务 HTTP、子进程隔离及启动失败回收，未将所有用例计作双仓实联。
 - 实测截图见[画布资料目录](qa-final-1228/ic-catalog.png)、[工程卡片快照](qa-final-1228/cy-hub.png)与[即梦服装副本](qa-final-1228/jm-wardrobe.png)。
+
+### 双仓主树复验（2026-12-28 UTC）
+
+业务 `b124abae`，中台 `2a2aa682`。本次复核使用临时库、合成账号和本机模拟供应商。真实服务、未获批的素材、权限改造后的独立体验复审及 AGY 终审仍待完成。
+
+- 主树执行 `pnpm test:integration run --target local-synthetic`，指定两仓根目录及独立工作、证据目录。[cny-1228-a09 脱敏记录](qa-final-1228/integration-a09.json)含提交、原报告摘要与回收数量。41.571 秒，双批重复准备计数不变，同应用同键复用，跨应用独立，两向越权读取均为 403。8 个误指按预期拒绝，浏览器无外部请求被拦截。10 个服务正常停止，两批二次清理均已空，控制样本保留。
+- `pnpm contract:compare` 十份一致。独立树首次按默认相邻路径找不到中台，指定同版 platform 目录后通过，双仓主树按默认目录复跑通过。中台检查可从业务仓运行 `pnpm --dir ../tc-agent-runtime platform:check`、SDK 27/27、API 的 usage、models-s、execution-media.e2e 三组 41/41，API 与媒体 Worker 均构建通过。
+- 业务 `pnpm check`、类型检查、`pnpm test`、`pnpm formal`、`pnpm architecture --fitness` 均通过。架构 37 项，新增债务 0，重复片段 2254 对，新增重复率不可比。主树 `pnpm verify full` 记录 `7f986cb6004149cd8507a6a11d0bf1c0`，74/78 匹配，CY-017～020 待定，16 条原版样例回放。另附早一版 `e62e258c` 的[逐号严格验收](qa-final-1228/strict-all-e62e258c.json)，74 项共 653 条样例。此项须在最终锁版后重跑。
+- Playwright 单工复测 4/4。普通成员直达资料发布页返回工作空间，不请求管理批次。同账号跨三台授权及会话降级通过。工作流在缺预算账户、无定价、余额不足时均未派单，管理员经 API 配置后，同一运行完成预览、审批与样片，见[缺账户](qa-final-1228/workflow-missing.png)与[恢复后](qa-final-1228/workflow-completed.png)。另验[画布助手自动回退](QA-AI.md#ic-010-显式自动回退)。工作流使用合成媒体回执，未验证管理网页开户。
+- 主树设置 `OPTISENSUS_RUNTIME_ROOT` 为中台主树绝对路径，执行 `pnpm --filter @optisensus/api test:qa`，73 项通过，0 项失败。真实 COS 和百炼文本调用两项跳过。取消后可补登记的正式结果仍按 MP-002 保留，见[授权复用反例](QA-RUNTIME.md#20-取消与补登记共用写入授权2026-12-28-utc)。

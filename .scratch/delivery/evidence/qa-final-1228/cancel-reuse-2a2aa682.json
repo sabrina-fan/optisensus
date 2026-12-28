@@ -1,0 +1,287 @@
+{
+  "platform": "2a2aa682fccf94ba10156c96b8d56bbbdda28c7c",
+  "test": "MP-002 and MP-003 write grant reuse after cancellation",
+  "environment": "local synthetic",
+  "batches": [
+    {
+      "batch": 1,
+      "logSha256": "ca16c37b129784eec0c1b8437d9f33ccf5730c59541aaa13ee5475bb95ffae60",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 2,
+      "logSha256": "445067dfc29988eb6af157d8a6989a4023419226a6819002ce662e8c84516cf0",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 3,
+      "logSha256": "7dcb15380d6ae6a87408acf1d9518c3c02f0a42d8a9dccbb2fe752fc215eff61",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 4,
+      "logSha256": "b6064b075bfbf3adaca120e6a35ef3c0a272fa6819c6dafe446fb3a6219f1d9c",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 5,
+      "logSha256": "01811df1d50342ba949c98de31e29f1321ea890f9b74064be713cafff46bd4af",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 6,
+      "logSha256": "ed228248d288b064beb6819051230da5f75c67b516d79fa6bb867c5fa66f36a1",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 7,
+      "logSha256": "6fa4be418802d581ea23404dce93c7c802e55fed4d3f4c85473293f0d82062fb",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 8,
+      "logSha256": "49cac4f2906595a312aa4c2b59f6e69868d222fe47f61937fc050d6d983c3c41",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 9,
+      "logSha256": "f0edca85f999f705ce553f813ff29a55e4cf67c489eac9397c6814849a97333a",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 10,
+      "logSha256": "1cf790b8b034c4fd49fdc81ea24bd6951bd8c89558f6421b5afd117776640d2b",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 11,
+      "logSha256": "bfb3d6fd76f4c7bf4fa6e808b2cac1fb19b33758fe89571fc09b3282c27207cf",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 12,
+      "logSha256": "1da978ea56bd0b4bef85057f43a88d3d068974ec88b096a68362e21ef005634f",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 13,
+      "logSha256": "efc56646590def9625accf4f93ce2a97e5b6f3bc3ff353f45140c74b68df310d",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 14,
+      "logSha256": "8d259d0103c85833eafeddb34dddcb9745d279a46ddcc21dbd7e6b595580ffa9",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 15,
+      "logSha256": "1e76455f49bd30257a8c80895953d011ce7ef85ba08db7b3b0666bc278370b21",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 16,
+      "logSha256": "303af3ca420e97553f8f7b8a3d964c3380d3614697f5770d428832015a8e00ad",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 17,
+      "logSha256": "3907b36395b8593d20139a7c91678e35c90ba06da3505dff1d5a154297f7736a",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 18,
+      "logSha256": "000a48795d2885f1a7f9ce2d8195ef11061fded49842680f97aeb398cef7b1cd",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 19,
+      "logSha256": "3557a41f5d9186754e540ed51c929306833aafe0b2bf085aa972732d8d11a932",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    },
+    {
+      "batch": 20,
+      "logSha256": "993f698406d35f3acbf97fb313d59328e989144b7e7b900276e67f351fe6ccac",
+      "cancelled": 2,
+      "sharedGrantOutcomes": [
+        "cancelled",
+        "succeeded"
+      ],
+      "day31ResultBytes": [
+        34512,
+        34737
+      ],
+      "recovery": 201
+    }
+  ]
+}
