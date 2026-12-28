@@ -2,6 +2,7 @@ import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 import { canvasBase, canvasDoc } from './support/canvas-assistant-http.mts'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 import assert from 'node:assert/strict'
+import { runHistoryLimits } from './support/ic-010-history-limits.mts'
 import { after, test } from 'node:test'
 import {
   apiCall,
@@ -15,7 +16,8 @@ import {
 } from './support/canvas-assistant-http.mts'
 import { editBody, runBody, startAssistantSuite } from './support/canvas-assistant-suite.mts'
 
-const { harness, initial: sc } = await startAssistantSuite()
+const suite = await startAssistantSuite()
+const { harness, initial: sc } = suite
 after(() => harness.close())
 const history = (id: string, body: Record<string, unknown>) =>
   apiCall(harness, sc, assistantPath(sc.group, id, '/history'), { method: 'POST', body })
@@ -93,7 +95,8 @@ test('IC-010 超预算保留连续完整轮次，旧原文分页可读，不产�
   type Page = { turns: { question: string; number: number }[]; earlier: string; contextStart: number }
   const latest = first.body as Page
   assert.equal(latest.turns.at(-1)?.number, 26)
-  assert.equal(latest.contextStart, 17)
+  // 三册正文与授权约束按 JSON 文本计入 128 KiB，3980 个雪字的输入最多容纳七轮（含本轮）。
+  assert.equal(latest.contextStart, 20)
   const early = await history(id, { ...query, turnKey: latest.earlier })
   assert.equal(early.status, 200)
   assert.deepEqual(
@@ -107,10 +110,14 @@ test('IC-010 超预算保留连续完整轮次，旧原文分页可读，不产�
     input: { historyRange: { start: number; end: number }; messages: { role: string; content: string }[] }
   }
   assert.deepEqual(last.expectedModel, { modelId: 'vendor-l-canvas-chat-v1', configVersion: 1 })
-  assert.deepEqual(last.input.historyRange, { start: 1, end: 19 })
+  const bytes = (text: string) => Buffer.byteLength(JSON.stringify(text)) - 2
+  const used = last.input.messages.reduce((sum, message) => sum + bytes(message.content), 0)
+  assert.ok(used <= 128 * 1024)
+  assert.ok(used + bytes(expected[18]!) > 128 * 1024)
+  assert.deepEqual(last.input.historyRange, { start: 1, end: 13 })
   assert.deepEqual(
     last.input.messages.filter((m) => m.role === 'user').map((m) => m.content),
-    expected.slice(16),
+    expected.slice(19),
   )
   assert.deepEqual(await listChanges(harness, sc, id), [])
 })
@@ -214,3 +221,5 @@ test('IC-010 从编辑切回只读，显式回放配对的原生工具历史且�
   assert.equal((next.messages[3] as { name?: string }).name, 'update_text_node')
   assert.deepEqual(await listChanges(harness, sc, id), proposals)
 })
+
+test('IC-010 纯手册超窗仍受 128 KiB 上限保护且无模型或提案', () => runHistoryLimits(suite))

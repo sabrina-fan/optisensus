@@ -1,3 +1,4 @@
+import { summaryEditSystem } from './ic-010-parity-prompt.mts'
 import { dialogOutput } from './ica-dialog-output.mts'
 import { cameraPanoramaDocument } from './support/canvas-camera-panorama-fixture.mts'
 import assert from 'node:assert/strict'
@@ -138,7 +139,8 @@ for (const mode of ['native', 'json']) {
     assert.equal(messages.at(-2)?.content, reply)
     assert.equal(messages.at(-1)?.role, 'tool')
     assert.match(messages.at(-1)!.content, /合成笔记/u)
-    assert.doesNotMatch(JSON.stringify(messages), /第二段|text-2|edge-1/u)
+    assert.deepEqual(messages[0], { role: 'system', content: summaryEditSystem })
+    assert.doesNotMatch(JSON.stringify(messages.slice(1)), /第二段|text-2|edge-1/u)
     assert.deepEqual((await runAssistant(harness, sc, id, body)).body, result.body)
     assert.equal(harness.simulator.requests.slice(start).filter((r) => r.method === 'POST').length, 2)
     assert.equal((await listChanges(harness, sc, id)).length, 1)

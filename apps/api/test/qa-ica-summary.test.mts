@@ -38,11 +38,12 @@ function posts(start: number) {
         },
     )
 }
-async function longDialog() {
+// 单笔检查点场景保留十轮完整长原文，近期六轮与三册正文和 48000 字节检查点同窗。
+async function longDialog(fullLength = false) {
   const { id } = await createAssistantCanvas(harness, sc)
   for (let i = 1; i <= 16; i++) {
     const r = await runAssistant(harness, sc, id, {
-      ...runBody(undefined, profileKey, '雪夜' + i + '号' + '雪'.repeat(3980)),
+      ...runBody(undefined, profileKey, '雪夜' + i + '号' + '雪'.repeat(fullLength || i <= 10 ? 3980 : 2000)),
       idempotencyKey: 's' + i,
       ...(i > 1 ? { previousTurnKey: 's' + (i - 1) } : {}),
     })
@@ -85,13 +86,8 @@ test('IC-010 长期检查点仅压超窗完整轮次，丢回执查单，回看�
     method: 'POST',
     body: { profileKey, ...model, canvasVersion: 1, turnKey: 's17' },
   })
-  const earlier = (history.body as { earlier: string }).earlier
-  assert.equal(earlier, 's1')
-  const first = await apiCall(harness, sc, assistantPath(sc.group, id, '/history'), {
-    method: 'POST',
-    body: { profileKey, ...model, canvasVersion: 1, turnKey: earlier },
-  })
-  assert.match(first.text, /雪夜1号/u)
+  assert.equal((history.body as { turns: unknown[] }).turns.length, 17)
+  assert.match(history.text, /雪夜1号/u)
   assert.match(history.text, /"checkpointThrough":10/u)
   assert.doesNotMatch(history.text, /【旧检查点】|invocationId/u)
   assert.equal((await runAssistant(harness, sc, id, { ...request, compression: undefined })).status, 400)
@@ -348,4 +344,33 @@ test('IC-010 摘要已计量后档案不可用，停止主调用，恢复授权�
   assert.equal(summaries.length, 1)
   assert.equal(summaries[0]?.usage.totalTokens, 6)
   assert.ok(sim.invocation(sc.group.namespace, summaries[0]!.invocationId))
+})
+
+test('IC-010 两笔检查点逐段归档后仍能翻页回看首轮原文', async () => {
+  const id = await longDialog(true)
+  const start = sim.requests.length
+  const r = await runAssistant(harness, sc, id, request)
+  assert.equal(r.status, 200)
+  const calls = posts(start)
+  assert.equal(calls.length, 3)
+  assert.match(calls[0]!.input.messages[1]!.content, /雪夜1号[\s\S]*雪夜10号/u)
+  assert.doesNotMatch(calls[0]!.input.messages[1]!.content, /雪夜11号/u)
+  const second = calls[1]!.input.messages[1]!.content
+  assert.match(second, /【旧检查点】\nsynthetic:[\s\S]*雪夜11号[\s\S]*雪夜13号/u)
+  assert.doesNotMatch(second, /雪夜10号|雪夜14号/u)
+  const history = await apiCall(harness, sc, assistantPath(sc.group, id, '/history'), {
+    method: 'POST',
+    body: { profileKey, ...model, canvasVersion: 1, turnKey: 's17' },
+  })
+  assert.equal(history.status, 200)
+  assert.match(history.text, /"checkpointThrough":13/u)
+  const earlier = (history.body as { earlier: string }).earlier
+  assert.equal(earlier, 's1')
+  const first = await apiCall(harness, sc, assistantPath(sc.group, id, '/history'), {
+    method: 'POST',
+    body: { profileKey, ...model, canvasVersion: 1, turnKey: earlier },
+  })
+  assert.match(first.text, /雪夜1号/u)
+  assert.deepEqual((await runAssistant(harness, sc, id, request)).body, r.body)
+  assert.equal(posts(start).length, 3)
 })

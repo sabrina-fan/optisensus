@@ -12,7 +12,6 @@ import type { Mp005Simulator } from './mp-005-simulator.mts'
 import { SIM005_VERSION, type SimRequestRecord } from './mp-005-simulator-types.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
-import { system } from '../ic-010-parity-prompt.mts'
 
 export type JsonRecord = Record<string, unknown>
 
@@ -28,7 +27,7 @@ export const GET_NODE_TOOL = {
     required: ['nodeId'],
   },
 }
-export const NO_GRANT_SYSTEM = system.replace('本轮授权工具：get_node\n', '本轮授权工具：无\n')
+export { noGrantSystem as NO_GRANT_SYSTEM } from '../ic-010-parity-prompt.mts'
 
 const REDACTIONS = {
   keys: [

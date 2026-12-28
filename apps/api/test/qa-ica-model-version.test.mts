@@ -1,12 +1,13 @@
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
-import { system } from './ic-010-parity-prompt.mts'
+import { noGrantSystem } from './ic-010-parity-prompt.mts'
 import { createHash } from 'node:crypto'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import { usagePath, type SummaryView } from './support/budgeted-call-http-fixtures.mts'
 import { channel } from 'node:diagnostics_channel'
 import type { IncomingMessage } from 'node:http'
 import { after, test } from 'node:test'
+import { runHistoryLong } from './support/ic-010-history-long.mts'
 import assert from 'node:assert/strict'
 import {
   createAssistantCanvas,
@@ -17,7 +18,8 @@ import {
 import { startAssistantSuite, runBody } from './support/canvas-assistant-suite.mts'
 import { invocationOf, submitBody } from './support/mp-005-test-support.mts'
 
-const { harness, next } = await startAssistantSuite()
+const suite = await startAssistantSuite()
+const { harness, next } = suite
 after(() => harness.close())
 const sim = harness.simulator
 const endpoint = '/v1/models/invocations'
@@ -199,12 +201,13 @@ for (const media of [false, true]) {
     },
   )
 }
+// 三册正文约 44 KiB。保留前十轮长归档和最近六轮短消息，单笔检查点路径仍覆盖完整计费与重放。
 async function withArchive() {
   const base = await scenario()
   for (let i = 1; i <= 16; i++) {
     const response = await base.send({
       ...base.payload,
-      ...runBody(undefined, base.profileKey, '夜'.repeat(3980) + i),
+      ...runBody(undefined, base.profileKey, '夜'.repeat(i <= 10 ? 3980 : 2000) + i),
       idempotencyKey: 'winter' + i,
       ...(i === 1 ? {} : { previousTurnKey: 'winter' + (i - 1) }),
     })
@@ -359,7 +362,7 @@ test('IC-010 工作空间文本指令在助手与检查点前，历史和摘要�
   )
   assert.deepEqual(main!.input.messages[0], {
     role: 'system',
-    content: prefix + system.replace('授权工具：get_node', '授权工具：无'),
+    content: prefix + noGrantSystem,
   })
   await configureText(sc, '下一轮使用')
   await harness.restart()
@@ -390,3 +393,5 @@ for (const lost of [1, 2]) {
     await checkBill(lost)
   })
 }
+
+test('IC-010 长上下文跨两笔检查点，逐笔计量且重放无新调用', () => runHistoryLong(suite))

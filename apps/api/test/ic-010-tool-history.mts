@@ -119,7 +119,7 @@ function assertContinuation(continuation: ReturnType<typeof normalizedModelReque
   })
   assert.equal(
     modelRequestFingerprint(continuation, id),
-    '910eea92b906800f81b1ba52e95449e0e09b8bafe176f15e8f603aabd5a47f8e',
+    '14fe674673121be2f4db59ab3f578d310c10590094442ad9ff2b658134a5da4a',
   )
 }
 
@@ -149,7 +149,7 @@ function assertResumedHistory(resumedRequest: ReturnType<typeof normalizedModelR
   })
   assert.equal(
     modelRequestFingerprint(resumedRequest, id),
-    '1c093da85f42a92bbd6087fbc62e1182bc09c2c44d3235887eb2a0c0a0e40aab',
+    'ef6645cb7d89957b5ae869709301bebf2d11dda1b2eb555ac8a56c2f9fe9c36d',
   )
 }
 
