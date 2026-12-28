@@ -111,7 +111,13 @@ function Track({
   const positions = new Set(keys.map((k) => k.frame))
   return (
     <div className={style.track}>
-      <button type="button" aria-pressed={active} onClick={() => choose()} title={item.name}>
+      <button
+        type="button"
+        aria-label={item.name + ' · 分镜轨道'}
+        aria-pressed={active}
+        onClick={() => choose()}
+        title={item.name}
+      >
         {item.name}
       </button>
       <div className={style.rail}>

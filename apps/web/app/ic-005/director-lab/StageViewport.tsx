@@ -2,7 +2,7 @@
 
 import { pointerSelection } from './viewport-pick.ts'
 import { useExpandedViewport, ViewTools } from './ViewTools.tsx'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { beginGesture, gesturePatch, orbitPoint, wheelPatch, type CameraGesture } from './camera-controls.ts'
 import { cameraTarget } from './camera-target.ts'
 import { previewCanvasSize, runtimeMeshes } from './capture.ts'
@@ -178,10 +178,13 @@ type FrameProps = {
   plan: CapturePlan | null
   overview: boolean
 }
+function frameStyle(width: number, height: number) {
+  return { '--frame-aspect': width / height, '--preview-width': width + 'px' } as CSSProperties
+}
+
 function ViewportFrame(props: FrameProps) {
   const { controller, width, height, plan, overview, thirds } = props
   const { project, runtime, setRenderError } = controller
-  const frameStyle = useMemo(() => ({ '--frame-aspect': width / height }) as CSSProperties, [width, height])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   useViewportControls(canvasRef, controller)
 
@@ -212,16 +215,18 @@ function ViewportFrame(props: FrameProps) {
   }, [project, runtime, overview, width, height, setRenderError, controller.panorama, thirds])
 
   return (
-    <div className={styles.canvasFrame} style={frameStyle}>
-      <canvas
-        ref={canvasRef}
-        className={styles.stageCanvas}
-        data-testid="director-stage-canvas"
-        width={width}
-        height={height}
-        aria-label={overview ? '导演台视角预览' : '当前机位取景预览'}
-        title={overview ? '拖动可切到当前机位取景' : '拖动旋转 · Shift 或右键拖动平移 · 滚轮缩放'}
-      />
+    <div className={styles.canvasFrame} style={frameStyle(width, height)}>
+      <div className={styles.frameMask} data-testid="director-frame-mask">
+        <canvas
+          ref={canvasRef}
+          className={styles.stageCanvas}
+          data-testid="director-stage-canvas"
+          width={width}
+          height={height}
+          aria-label={overview ? '导演台视角预览' : '当前机位取景预览'}
+          title={overview ? '拖动可切到当前机位取景' : '拖动旋转 · Shift 或右键拖动平移 · 滚轮缩放'}
+        />
+      </div>
       <span className={styles.frameTag} data-testid="director-stage-badge">
         {overview ? '导演台视角' : '机位取景'}
       </span>

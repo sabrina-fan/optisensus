@@ -123,17 +123,8 @@ async function checkFormats(page: Page) {
   await expect(page.getByLabel('全景图水平旋转')).toHaveValue('0')
 }
 
-test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构图和写回一致', { timeout: 90000 }, async (t) => {
-  const { DirectorLabHarness } = await import('./support/ic-005-director-lab-harness.mts')
-  const harness = await DirectorLabHarness.start()
-  t.after(() => harness.close())
-  const { context, page, blocked } = await harness.openPage()
-  t.after(() => context.close())
+async function checkDirections(page: Page, press: (name: string) => Promise<void>) {
   const by = (id: string) => page.getByTestId(id)
-  await expect(by('director-lab')).toHaveAttribute('data-hydrated', 'true')
-  await by('director-open').click()
-  await expect(by('director-stage')).toHaveAttribute('data-ready', 'true')
-  const press = (name: string) => page.getByRole('button', { name, exact: true }).click({ timeout: 4000 })
   for (const [name, pitch, yaw] of [
     ['后', 0, 180],
     ['左', 0, 90],
@@ -146,6 +137,30 @@ test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构�
     await expect(by('camera-rotation-x')).toHaveValue(String(pitch))
     await expect(by('camera-rotation-y')).toHaveValue(String(yaw))
   }
+}
+
+async function checkFrameMask(page: Page) {
+  const mask = page.getByTestId('director-frame-mask')
+  await expect(mask).toBeVisible()
+  const bounds = await mask.boundingBox()
+  const frame = await page.getByTestId('director-stage-canvas').boundingBox()
+  assert.ok(bounds && frame)
+  for (const key of ['x', 'y', 'width', 'height'] as const) assert.ok(Math.abs(bounds[key] - frame[key]) < 1)
+  assert.notEqual(await mask.evaluate((el) => getComputedStyle(el).boxShadow), 'none')
+}
+
+test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构图和写回一致', { timeout: 90000 }, async (t) => {
+  const { DirectorLabHarness } = await import('./support/ic-005-director-lab-harness.mts')
+  const harness = await DirectorLabHarness.start()
+  t.after(() => harness.close())
+  const { context, page, blocked } = await harness.openPage()
+  t.after(() => context.close())
+  const by = (id: string) => page.getByTestId(id)
+  await expect(by('director-lab')).toHaveAttribute('data-hydrated', 'true')
+  await by('director-open').click()
+  await expect(by('director-stage')).toHaveAttribute('data-ready', 'true')
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click({ timeout: 4000 })
+  await checkDirections(page, press)
   const canvas = by('director-stage-canvas')
   const snapshot = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL())
   const rotation = await by('camera-spec').textContent()
@@ -155,6 +170,7 @@ test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构�
   await expect(by('graph-summary')).toHaveAttribute('data-shots', '1')
   await press('进入全屏')
   await expect(by('director-viewport')).toHaveAttribute('data-expanded', 'true')
+  await checkFrameMask(page)
   const wide = await canvas.boundingBox()
   assert.ok(wide && Math.abs(wide.width / wide.height - 16 / 9) < 0.005)
   assert.equal(
@@ -176,6 +192,7 @@ test('IC-DIR-VIEW 六面方向、全屏与九宫格只改变预览，横竖构�
   await press('九宫格')
   await press('进入全屏')
   await expect(by('director-viewport')).toHaveAttribute('data-expanded', 'true')
+  await checkFrameMask(page)
   const rect = await canvas.boundingBox()
   assert.ok(rect && Math.abs(rect.width / rect.height - 9 / 16) < 0.005)
   await page.screenshot({ path: harness.screenshotPath('view-portrait.png') })
