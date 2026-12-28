@@ -274,3 +274,35 @@ test('MP-005 真实百炼三字段用量可解析并走通调用，未知字段�
     )
   }
 })
+
+test('MP-CNY 模型查单向旧客户端无损返回费用，币种、精度及双字段冲突拒绝', async () => {
+  const full = await baselineInvocation('cny-fee-1', 'chat-valid')
+  const fetchUsage = (usage: Record<string, unknown>) => {
+    harness.simulator.overrideNext(200, {
+      contractVersion: SIM005_VERSION,
+      traceId: 'trace-override-01',
+      invocation: { ...full, usage },
+    })
+    return getInvocation(full.invocationId)
+  }
+  const providerFeeCny = { currency: 'CNY', amount: '3.256800' }
+  const legacy = { inputTokens: 4, providerFeeMicros: 3256800 }
+  for (const usage of [
+    { inputTokens: 4, providerFeeCny },
+    { ...legacy, providerFeeCny },
+  ]) {
+    assert.deepEqual(invocationOf(await fetchUsage(usage), 200).usage, legacy)
+  }
+  assert.deepEqual(invocationOf(await fetchUsage({ inputTokens: 4, providerFeeCny: null }), 200).usage, {
+    inputTokens: 4,
+  })
+  for (const usage of [
+    { providerFeeCny, providerFeeMicros: 3256801 },
+    { providerFeeCny: null, providerFeeMicros: 0 },
+    { providerFeeCny: { currency: 'USD', amount: '1' } },
+    { providerFeeCny: { currency: 'CNY', amount: '1.0000001' } },
+    { providerFeeCny: { currency: 'CNY', amount: '9007199254.740992' } },
+  ]) {
+    assertApiError(await fetchUsage(usage), 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
+  }
+})

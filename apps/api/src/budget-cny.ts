@@ -1,5 +1,5 @@
 import type { BudgetReservationRecord, BudgetAccountRecord, LedgerEntryRecord } from './budget-records.js'
-import { formatCny, formatCnyDelta, readCnyMicros } from './cny.js'
+import { formatCny, formatCnyDelta, readCnyMicros } from './cny.ts'
 
 export const FEE_UNIT = 'provider_fee_micros'
 

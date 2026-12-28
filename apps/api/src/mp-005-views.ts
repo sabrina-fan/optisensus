@@ -1,3 +1,4 @@
+import { legacyMicros } from './budget-cny.ts'
 import { parseGenerationConfigView, type ModelGenerationConfigView } from './mp-005-generation-view.ts'
 import { MP005_CONTRACT, MP005_PATTERNS, isJsonValue, isRecord } from './mp-005-contract.js'
 
@@ -323,13 +324,22 @@ function isUsageKey(value: string): value is UsageKey {
 
 function parseUsageView(value: unknown): ModelUsageView | undefined {
   if (!isRecord(value)) return undefined
-  if (Object.keys(value).some((key) => !isUsageKey(key))) return undefined
+  if (Object.keys(value).some((key) => key !== 'providerFeeCny' && !isUsageKey(key))) return undefined
   const usage: ModelUsageView = {}
   for (const key of usageKeys) {
     if (!Object.hasOwn(value, key)) continue
     const parsed = parseNonNegativeInt(value[key])
     if (parsed === undefined) return undefined
     usage[key] = parsed
+  }
+  if (Object.hasOwn(value, 'providerFeeCny')) {
+    try {
+      const micros = legacyMicros(value.providerFeeCny, usage.providerFeeMicros)
+      if (micros !== null) usage.providerFeeMicros = micros
+    } catch (error) {
+      if (error instanceof RangeError) return undefined
+      throw error
+    }
   }
   return usage
 }
