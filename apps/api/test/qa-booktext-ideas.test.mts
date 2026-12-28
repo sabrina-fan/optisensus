@@ -137,8 +137,9 @@ async function ideaSelectionFixture(t: TestContext) {
   })
   assert.equal(price.status, 201, price.text)
   await select(defaults)
+  const post = (body: Record<string, unknown>) => generateIdeas(ctx, group, id, body)
   const send = (idempotencyKey: string, key?: string) =>
-    generateIdeas(ctx, group, id, { mode: 'ai', idempotencyKey, ...(key && { profileKey: key }) })
+    post({ mode: 'ai', idempotencyKey, ...(key && { profileKey: key }) })
   const usage = async () => {
     const response = await ctx.client.request(root + '/usage/summary', { cookie })
     assert.equal(response.status, 200, response.text)
@@ -154,7 +155,7 @@ async function ideaSelectionFixture(t: TestContext) {
     })
     assert.equal(funded.status, 200, funded.text)
   }
-  return { group, simulator, submissions, profileKey, other, defaults, select, send, usage, fund }
+  return { group, simulator, submissions, profileKey, other, defaults, select, send, post, usage, fund }
 }
 
 test('CY-011 AI 选题采用本台用途默认值，单次指定其他档案不带入这些参数', async (t) => {
@@ -187,4 +188,48 @@ test('CY-011 AI 选题采用本台用途默认值，单次指定其他档案不�
   studioDetailOf(await send('override', other))
   assert.equal(submissions[2]?.profileKey, other)
   assert.deepEqual(submissions[2]?.parameters, {})
+})
+
+test('SH-004/CY-011 兜底标志只接受 AI 旧默认，等价省略档案，同键重放不新增用量', async (t) => {
+  const { group, simulator, submissions, profileKey, other, defaults, select, send, post, usage, fund } =
+    await ideaSelectionFixture(t)
+  await fund()
+  const request = { mode: 'ai', profileKey: other, profileFallback: true, idempotencyKey: 'first-config' }
+  for (const body of [
+    ...[false, 0, 1, 'true', null, {}, []].map((profileFallback) => ({ ...request, profileFallback })),
+    { mode: 'ai', profileFallback: true },
+    { ...request, mode: 'local' },
+    { ...request, profileKey },
+    { ...request, parameters: defaults },
+  ]) {
+    assertError(await post(body), 400, 'INVALID_BOOK_INPUT')
+  }
+  simulator.setAuthorization(group.namespace, profileKey, 'revoked', null)
+  assertError(await post(request), 403, 'MODEL_AUTHORIZATION_REVOKED')
+  assert.equal(submissions.length, 0)
+  assert.equal(simulator.operations.length, 0)
+  simulator.setAuthorization(group.namespace, profileKey, 'active', null)
+  const original = studioDetailOf(await post(request))
+  assert.equal(submissions.length, 1)
+  assert.equal(submissions[0]?.profileKey, profileKey)
+  assert.deepEqual(submissions[0]?.parameters, defaults)
+  const entries = await usage()
+  assert.ok(entries.length > 0)
+  const replay = studioDetailOf(await send(request.idempotencyKey))
+  assert.deepEqual(replay.ideas, original.ideas)
+  // 同键回放会再次请求网关，但只受理一次。换档冲突在业务端拒绝。
+  assert.equal(submissions.length, 2)
+  // 每次 HTTP 请求有独立追踪号，业务上下文和提交内容必须保持一致。
+  type Wire = (typeof submissions)[number] & { context: { traceId: string } }
+  const first = submissions[0] as Wire
+  const second = submissions[1] as Wire
+  assert.notEqual(second.context.traceId, first.context.traceId)
+  assert.deepEqual(second, { ...first, context: { ...first.context, traceId: second.context.traceId } })
+  assert.equal(simulator.operations.length, 1)
+  assert.deepEqual(await usage(), entries)
+  await select({}, other)
+  assertError(await post(request), 409, 'LEDGER_IDEMPOTENCY_CONFLICT')
+  assert.equal(simulator.operations.length, 1)
+  assert.equal(submissions.length, 2)
+  assert.deepEqual(await usage(), entries)
 })

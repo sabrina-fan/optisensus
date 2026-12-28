@@ -68,8 +68,8 @@ function useGeneration({ base, bookId, researchRun, busy, canWrite, run }: Props
         setOrder({ ...order, key })
         const result = await generateStudioIdeas(base, bookId, {
           mode: 'ai',
-          // 已配置时由服务端按当前工作台解析档案和参数，未配置保留旧请求格式。
-          ...(!configured && { profileKey: 'book-ideas-default' }),
+          // 网页读到空配置后仍可能发生首配，旧默认值仅作兜底。
+          ...(!configured && { profileKey: 'book-ideas-default', profileFallback: true }),
           idempotencyKey: key,
           ...(researchRun && { researchRun }),
         })

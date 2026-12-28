@@ -89,7 +89,7 @@ async function prepare(page: Page, r: EditorRuntime, model: Awaited<ReturnType<t
   return { api, ns, user, workspaceId, sim, url, id: book.id, reply: model.reply }
 }
 
-test('CY-011 只用本书已保存调研轮次出稿，失败重放、引用与选稿重开', async ({ page }) => {
+async function withResearch(page: Page, check: (ctx: Context) => Promise<void>) {
   const model = await researchModel()
   const r = await startEditorRuntime({ extraRoutes: model.routes, batchLabel: 'cyresearch' }).catch(
     async (error) => {
@@ -101,6 +101,19 @@ test('CY-011 只用本书已保存调研轮次出稿，失败重放、引用与�
   try {
     await blockExternal(page, r.web.base, blocked)
     const ctx = await prepare(page, r, model)
+    await check(ctx)
+    expect(blocked).toEqual([])
+  } finally {
+    try {
+      await closeParts(r)
+    } finally {
+      await model.close()
+    }
+  }
+}
+
+test('CY-011 只用本书已保存调研轮次出稿，失败重放、引用与选稿重开', async ({ page }) => {
+  await withResearch(page, async (ctx) => {
     await page.getByTestId('book-studio-ideas-mode').selectOption('ai')
     const picker = page.getByLabel('选题参考范围')
     await expect(picker).toBeVisible()
@@ -114,14 +127,7 @@ test('CY-011 只用本书已保存调研轮次出稿，失败重放、引用与�
     await anotherBook(page, ctx)
     await configuredIdeas(page, ctx)
     await readOnly(page, ctx)
-    expect(blocked).toEqual([])
-  } finally {
-    try {
-      await closeParts(r)
-    } finally {
-      await model.close()
-    }
-  }
+  })
 })
 
 type Context = Awaited<ReturnType<typeof prepare>>
@@ -300,3 +306,60 @@ async function configuredIdeas(page: Page, ctx: Context) {
     .getByTestId('book-studio-ideas-panel')
     .screenshot({ path: test.info().outputPath('selection.png') })
 }
+
+test('SH-004/CY-011 网页读到空配置后管理员首配，选题按到达时的本台档案提交', async ({ page }) => {
+  await withResearch(page, async (ctx) => {
+    const { sim, ns, workspaceId, url } = ctx
+    const selected = 'ideas-first-selection'
+    seedLProfile(sim, ns, {
+      profileKey: selected,
+      modelId,
+      purpose: 'book.ideas',
+      parameters: { reasoning_effort: { type: 'enum', enum: ['low', 'xhigh'] } },
+    })
+    sim.publish(ns, selected, {})
+    const base = '/api/workbench/workspaces/' + workspaceId + '/workbenches/cy'
+    const endpoint = new URL(base + '/books/' + ctx.id + '/ideas', url)
+    const selection = new URL(base + '/models/selections/book.ideas', url)
+    const defaultParameters = { reasoning_effort: 'xhigh' }
+    await page.getByTestId('book-studio-ideas-mode').selectOption('ai')
+    await page.getByLabel('选题参考范围').selectOption(run)
+    ctx.reply(JSON.stringify({ ideas: syntheticIdeas() }))
+    const lookup = page.waitForResponse(
+      (res) =>
+        res.url() === new URL(base + '/models/selections', url).href && res.request().method() === 'GET',
+    )
+    let configured = false
+    await page.route(
+      endpoint.href,
+      async (route) => {
+        expect(route.request().method()).toBe('POST')
+        expect(route.request().postDataJSON()).toMatchObject({ mode: 'ai', profileKey, researchRun: run })
+        const before = await lookup
+        expect(before.status()).toBe(200)
+        expect(await before.json()).toMatchObject({ selections: [] })
+        expect(sim.operations).toHaveLength(0)
+        const saved = await page.request.put(selection.href, {
+          data: { profileKey: selected, defaultParameters },
+        })
+        expect(saved.status()).toBe(200)
+        configured = true
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    const response = await submitIdeas(page)
+    expect(configured).toBe(true)
+    expect(response.request().postDataJSON()).toMatchObject({ profileFallback: true })
+    expect(response.status()).toBe(200)
+    const submissions = sim.requests.filter(
+      (req) => req.method === 'POST' && req.path.endsWith('/invocations'),
+    )
+    expect(submissions).toHaveLength(1)
+    expect(submissions[0]?.body).toMatchObject({ profileKey: selected, parameters: defaultParameters })
+    await expect(page.getByTestId('book-studio-idea')).toHaveCount(3)
+    await page
+      .getByTestId('book-studio-ideas-panel')
+      .screenshot({ path: test.info().outputPath('first-config.png') })
+  })
+})

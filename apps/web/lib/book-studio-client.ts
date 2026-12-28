@@ -303,7 +303,13 @@ export function generateStudioIdeas(
   bookId: string,
   body:
     | { mode: 'local' }
-    | { mode: 'ai'; researchRun?: string; profileKey?: string; idempotencyKey?: string },
+    | {
+        mode: 'ai'
+        researchRun?: string
+        profileKey?: string
+        profileFallback?: true
+        idempotencyKey?: string
+      },
 ): Promise<StudioBookDetail> {
   return mutateBook(base, bookId, '/ideas', jsonInit('POST', body), '生成稿件失败')
 }
