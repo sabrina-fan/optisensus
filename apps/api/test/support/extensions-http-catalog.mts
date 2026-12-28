@@ -27,7 +27,7 @@ function assertWorkbenchList(
 ): void {
   assert.equal(body.status, 'ok')
   assert.equal(body.workbench, workbench)
-  assert.equal(body.role, 'owner')
+  assert.equal(body.role, 'admin')
   assert.equal(body.canWrite, true)
   assert.deepEqual(namesOf(body), expectedNames)
   assertDescriptorsExposeMetadataOnly(body)

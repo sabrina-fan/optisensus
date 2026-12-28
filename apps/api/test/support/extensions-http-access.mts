@@ -12,7 +12,12 @@ import {
   listOutputsBody,
 } from './extensions-http-flow.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
-import { grantEntitlement, removeMember, revokeEntitlement } from './permissions-http-flow.mts'
+import {
+  grantEntitlement,
+  removeMember,
+  revokeEntitlement,
+  updateMemberRole,
+} from './permissions-http-flow.mts'
 
 const filmGrain = { kind: 'effect', name: 'effect.film-grain', version: '1.0.0' } as const
 const filmGrainInput = { videoVersionId: 'video-1', intensity: 0.5 }
@@ -150,15 +155,19 @@ export async function verifyRevocationIsolation(ctx: FlowContext, data: Extensio
   const member = data.accounts.member.cookie
   const owner = data.accounts.icOwner.cookie
   const ws = data.workspaces.ic
+  const oldId = await invokeFilmGrain(ctx, member, ws, 'ic')
   const before = await listOutputsBody(ctx, member, ws, 'ic')
   const oldIds = before.outputs.map((entry) => entry.outputId)
-  assert.ok(oldIds.length > 0)
+  assert.ok(oldIds.includes(oldId))
   await revokeEntitlement(ctx, owner, ws, 'ic')
   await verifyRevokedAccessDenied(ctx, data, [data.namespaces.ic, ...oldIds.map(() => 'out_')])
 
   const freshNamespace = await grantEntitlement(ctx, owner, ws, 'ic')
   assert.notEqual(freshNamespace, data.namespaces.ic)
+  await verifyRevokedAccessDenied(ctx, data, [freshNamespace, data.namespaces.ic, ...oldIds])
+  await updateMemberRole(ctx, owner, ws, data.accounts.member.userId, 'member')
   const listed = await discoverBody(ctx, member, ws, 'ic')
+  assert.equal(listed.role, 'member')
   assert.equal(listed.extensions.length, 4)
   const freshOutputs = await listOutputsBody(ctx, member, ws, 'ic')
   assert.deepEqual(freshOutputs.outputs, [])

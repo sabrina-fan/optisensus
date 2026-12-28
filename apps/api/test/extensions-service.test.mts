@@ -127,7 +127,7 @@ test('服务注册示例扩展并按种类与输入输出发现和执行', async
   })
   assert.equal(filtered.status, 'ok')
   assert.equal(filtered.workbench, 'ic')
-  assert.equal(filtered.role, 'owner')
+  assert.equal(filtered.role, 'admin')
   assert.equal(filtered.canWrite, true)
   assert.deepEqual(
     filtered.extensions.map((extension) => extension.name),
@@ -186,6 +186,21 @@ test('三种工作台按授权发现与执行，越权工作台与只读角色�
       return true
     },
   )
+})
+
+test('同一成员按各台开通记录分别取得管理员、普通和只读权限', async () => {
+  const { service } = createExtensionServiceFixture([
+    multiIcScope,
+    { ...multiCyScope, role: 'member' },
+    { ...multiIcScope, workbench: 'jm', ownerNamespace: 'ns_multi_jm', role: 'viewer' },
+  ])
+  const discover = (workbench: string) => listExtensions(service, 'ws_multi', workbench, 'user-multi')
+  const ic = await discover('ic')
+  const cy = await discover('cy')
+  const jm = await discover('jm')
+  assert.deepEqual([ic.role, cy.role, jm.role], ['admin', 'member', 'viewer'])
+  assert.deepEqual([ic.canWrite, cy.canWrite, jm.canWrite], [true, true, false])
+  assert.deepEqual(jm.extensions, [])
 })
 
 test('未开通工作台与跨工作台访问统一拒绝且不泄露内部字段', async () => {

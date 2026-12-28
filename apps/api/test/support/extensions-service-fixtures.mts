@@ -35,13 +35,14 @@ const silentGuard: ExtensionGuardPort = {
   log: () => undefined,
 }
 
-function membershipView(scope: ExtensionScopeSeed | undefined, workspaceId: string, userId: string) {
-  if (!scope) return null
+function membershipView(scopes: readonly ExtensionScopeSeed[], workspaceId: string, userId: string) {
+  const openings = scopes.filter((scope) => scope.workspaceId === workspaceId && scope.userId === userId)
+  if (openings.length === 0) return null
   return {
     id: `mem_${workspaceId}_${userId}`,
     workspaceId,
     userId,
-    grants: { [`ent_${scope.ownerNamespace}`]: scope.role },
+    grants: Object.fromEntries(openings.map((scope) => [`ent_${scope.ownerNamespace}`, scope.role])),
   }
 }
 
@@ -62,12 +63,7 @@ function entitlementView(scope: ExtensionScopeSeed | undefined, workspaceId: str
 
 function fakeStore(scopes: readonly ExtensionScopeSeed[]): ExtensionScopeStore {
   return {
-    membershipFor: async (workspaceId: string, userId: string) =>
-      membershipView(
-        scopes.find((scope) => scope.workspaceId === workspaceId && scope.userId === userId),
-        workspaceId,
-        userId,
-      ),
+    membershipFor: async (workspaceId: string, userId: string) => membershipView(scopes, workspaceId, userId),
     workspaceById: async (workspaceId: string) => workspaceView(workspaceId, scopes),
     entitlementFor: async (workspaceId: string, workbench: string) =>
       entitlementView(
