@@ -1,6 +1,7 @@
-import type { BusinessModels } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
 import { snapshotDigest } from './canonical.js'
 import { PersonalAssetError } from './errors.js'
+import { lockPersonalScope } from './store-locks.js'
 import { writeReceipt } from './store-receipt.js'
 import { readActiveEntries, readState } from './store-snapshot.js'
 import { receiptOfState, scopeWhere } from './store-records.js'
@@ -49,7 +50,7 @@ async function removeEntry(
   scope: PersonalAssetScope,
   entry: PersonalAssetRecord,
   now: Date,
-): Promise<void> {
+): Promise<string[]> {
   const where = scopeWhere(scope)
   await tx.personalAsset.updateMany({
     where: { ...where, id: entry.id, status: 'active' },
@@ -59,7 +60,8 @@ async function removeEntry(
     where: { ...where, entryId: entry.id, state: 'active' },
     data: { state: 'released', updatedAt: now },
   })
-  await releaseEntryHolds(tx, scope, entry, now)
+  const released = await releaseEntryHolds(tx, scope, entry, now)
+  return released.map((row) => row.id)
 }
 
 export type SyncResult = {
@@ -69,10 +71,11 @@ export type SyncResult = {
   missing: string[]
   receipt: PersonalAssetReceipt
   state: PersonalAssetSyncStateRecord | null
+  outboxIds: string[]
 }
 
 export async function applySyncOp(
-  client: { $transaction<T>(fn: (tx: BusinessModels) => Promise<T>): Promise<T> },
+  client: { $transaction<T>(fn: (tx: BusinessTransaction) => Promise<T>): Promise<T> },
   input: {
     scope: PersonalAssetScope
     edits: Array<{ entryId: string; patch: PersonalAssetEntryPatch }>
@@ -82,11 +85,13 @@ export async function applySyncOp(
   },
 ): Promise<SyncResult> {
   return client.$transaction(async (tx) => {
+    await lockPersonalScope(tx, input.scope)
     const before = await readActiveEntries(tx, input.scope)
     const byId = new Map(before.map((entry) => [entry.id, entry]))
     const edited: string[] = []
     const removed: string[] = []
     const missing: string[] = []
+    const outboxIds: string[] = []
     for (const edit of input.edits) {
       const entry = byId.get(edit.entryId)
       if (!entry) {
@@ -100,7 +105,7 @@ export async function applySyncOp(
       const entry = byId.get(entryId)
       if (!entry || entry.status !== 'active') continue
       if (removed.includes(entryId)) continue
-      await removeEntry(tx, input.scope, entry, input.now)
+      outboxIds.push(...(await removeEntry(tx, input.scope, entry, input.now)))
       removed.push(entryId)
     }
     if (edited.length === 0 && removed.length === 0) {
@@ -113,11 +118,12 @@ export async function applySyncOp(
         missing,
         receipt: receiptOfState(state, snapshot.digest, snapshot.entryCount),
         state,
+        outboxIds,
       }
     }
     const entries = await readActiveEntries(tx, input.scope)
     const { receipt, state } = await writeReceipt(tx, input.scope, entries, input.now, input.receiptId)
-    return { entries, edited, removed, missing, receipt, state }
+    return { entries, edited, removed, missing, receipt, state, outboxIds }
   })
 }
 
@@ -129,7 +135,7 @@ export type UpdateEntryResult = {
 }
 
 export async function updateEntryOp(
-  client: { $transaction<T>(fn: (tx: BusinessModels) => Promise<T>): Promise<T> },
+  client: { $transaction<T>(fn: (tx: BusinessTransaction) => Promise<T>): Promise<T> },
   input: {
     scope: PersonalAssetScope
     entryId: string
@@ -139,6 +145,7 @@ export async function updateEntryOp(
   },
 ): Promise<UpdateEntryResult | null> {
   return client.$transaction(async (tx) => {
+    await lockPersonalScope(tx, input.scope)
     const before = await readActiveEntries(tx, input.scope)
     const entry = before.find((candidate) => candidate.id === input.entryId)
     if (!entry) return null

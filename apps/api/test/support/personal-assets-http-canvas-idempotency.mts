@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto'
 import type { CanvasDocument } from '../../src/canvas/index.ts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
-import { createCanvas, openCanvas, type CanvasProjectView } from './canvas-http-client.mts'
+import { copyCanvas, createCanvas, openCanvas, type CanvasProjectView } from './canvas-http-client.mts'
 import {
   bindingOf,
   canvasNode,
   codeOf,
   createEntry,
   groupOf,
+  hasCanvasPersonalHold,
   listedEntry,
   projectAssetCount,
   saveDocument,
@@ -69,7 +70,7 @@ async function assertConcurrentWritesAreIdempotent(
   ctx: FlowContext,
   env: ApiHttpTestEnvironment,
   fixture: IdempotencyFixture,
-): Promise<void> {
+): Promise<CanvasProjectView> {
   const request = {
     group: fixture.group,
     canvasId: fixture.canvas.id,
@@ -89,14 +90,17 @@ async function assertConcurrentWritesAreIdempotent(
   assert.equal((await listedEntry(ctx, fixture.group, fixture.imageEntryId))?.references.length, 1)
   const storedImage = firstSaved.document.nodes.find((node) => node.id === fixture.imageNodeId)!
   const binding = bindingOf(storedImage)
-  assert.deepEqual(env.platform.activeHolds(binding.versionId), [
-    `canvas-personal:${fixture.canvas.id}:${storedImage.id}`,
-  ])
+  assert.equal(
+    hasCanvasPersonalHold(env.platform, binding.versionId, fixture.canvas.id, storedImage.id),
+    true,
+  )
+  assert.equal(env.platform.activeHolds(binding.versionId).length, 1)
   const requestCount = env.platform.requests.length
   const replay = savedCanvas(await saveDocument(ctx, request))
   assert.deepEqual(replay, firstSaved)
   assert.equal(env.platform.requests.length, requestCount)
   assert.equal(await projectAssetCount(env, fixture.group, fixture.canvas.id), 1)
+  return firstSaved
 }
 
 async function assertVersionConflicts(ctx: FlowContext, fixture: IdempotencyFixture): Promise<void> {
@@ -127,6 +131,54 @@ async function assertVersionConflicts(ctx: FlowContext, fixture: IdempotencyFixt
   })
   assert.equal(requestConflict.status, 412, requestConflict.text)
   assert.equal(codeOf(requestConflict), 'CANVAS_VERSION_CONFLICT')
+}
+
+async function assertCopyAndConcurrentEdits(
+  ctx: FlowContext,
+  { group, canvas }: IdempotencyFixture,
+  firstSaved: CanvasProjectView,
+): Promise<void> {
+  const beforeCopy = await openCanvas(ctx, group, canvas.id)
+  assert.equal(beforeCopy.updatedAt, firstSaved.updatedAt)
+  const copied = await copyCanvas(ctx, group, {
+    canvasId: canvas.id,
+    expectedVersion: beforeCopy.version,
+    name: '并发插入幂等副本',
+  })
+  assert.notEqual(copied.id, canvas.id)
+  const afterCopy = await openCanvas(ctx, group, canvas.id)
+  assert.equal(afterCopy.updatedAt, beforeCopy.updatedAt)
+  assert.equal(afterCopy.version, beforeCopy.version)
+
+  const movedDocument = (x: number) => ({
+    ...afterCopy.document,
+    nodes: afterCopy.document.nodes.map((node, index) =>
+      index === 0 ? { ...node, position: { ...node.position, x } } : node,
+    ),
+  })
+  const [writeA, writeB] = await Promise.all([
+    saveDocument(ctx, {
+      group,
+      canvasId: canvas.id,
+      expectedVersion: afterCopy.version,
+      document: movedDocument(120),
+    }),
+    saveDocument(ctx, {
+      group,
+      canvasId: canvas.id,
+      expectedVersion: afterCopy.version,
+      document: movedDocument(240),
+    }),
+  ])
+  const winnerResponse = writeA.status === 200 ? writeA : writeB
+  const loserResponse = writeA.status === 200 ? writeB : writeA
+  const winner = savedCanvas(winnerResponse)
+  assert.equal(loserResponse.status, 412, loserResponse.text)
+  assert.equal(codeOf(loserResponse), 'CANVAS_VERSION_CONFLICT')
+  const afterConcurrent = await openCanvas(ctx, group, canvas.id)
+  assert.equal(afterConcurrent.version, winner.version)
+  assert.equal(afterConcurrent.updatedAt, winner.updatedAt)
+  assert.deepEqual(afterConcurrent.document, winner.document)
 }
 
 async function assertForgedImportDoesNotLeakBeforeValidSave(
@@ -169,7 +221,8 @@ export async function runCanvasIdempotencyScenario(
   workspace: IcWorkspace,
 ): Promise<void> {
   const fixture = await createIdempotencyFixture(ctx, workspace)
-  await assertConcurrentWritesAreIdempotent(ctx, env, fixture)
+  const firstSaved = await assertConcurrentWritesAreIdempotent(ctx, env, fixture)
   await assertVersionConflicts(ctx, fixture)
+  await assertCopyAndConcurrentEdits(ctx, fixture, firstSaved)
   await assertForgedImportDoesNotLeakBeforeValidSave(ctx, env, fixture)
 }

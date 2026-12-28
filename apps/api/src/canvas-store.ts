@@ -90,7 +90,7 @@ export type CanvasStore = {
     hooks: CanvasLockedSaveHooks<State>,
   ): Promise<CanvasProject>
   copy(input: CanvasCopyInput): Promise<CanvasProject>
-  softDelete(input: CanvasDeleteInput): Promise<CanvasProjectSummary>
+  softDelete(input: CanvasDeleteInput, onDeleted?: OnSaved): Promise<CanvasProjectSummary>
   importPackage(input: CanvasImportInput): Promise<CanvasProject[]>
   importArchive(input: CanvasImportArchiveInput): Promise<CanvasProject[]>
   exportPackage(input: CanvasExportInput): Promise<CanvasExportPackage>
@@ -185,7 +185,7 @@ async function copyCanvas(
   const expectedVersion = parseExpectedVersion(input.expectedVersion)
   const name = parseProjectName(input.name)
   return canvasClient.$transaction(async (transaction) => {
-    await lockActiveRow(transaction, projectId)
+    await lockActiveRow(transaction, scope, projectId)
     const source = await activeRow(transaction, scope, projectId)
     if (versionField(source) !== expectedVersion) {
       throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
@@ -202,19 +202,25 @@ async function copyCanvas(
 async function softDeleteCanvas(
   canvasClient: ConnectedBusinessClient,
   input: CanvasDeleteInput,
+  onDeleted?: OnSaved,
 ): Promise<CanvasProjectSummary> {
   const scope = checkedScope(input.scope)
   const projectId = parseProjectId(input.projectId)
   const expectedVersion = parseExpectedVersion(input.expectedVersion)
-  const row = await updateActiveRow(canvasClient, { scope, projectId, expectedVersion }, () => {
-    const now = new Date()
-    return {
-      status: 'deleted',
-      deletedAt: now,
-      updatedAt: now,
-      version: expectedVersion + 1,
-    }
-  })
+  const row = await updateActiveRow(
+    canvasClient,
+    { scope, projectId, expectedVersion },
+    () => {
+      const now = new Date()
+      return {
+        status: 'deleted',
+        deletedAt: now,
+        updatedAt: now,
+        version: expectedVersion + 1,
+      }
+    },
+    onDeleted,
+  )
   return summaryView(row)
 }
 
@@ -327,7 +333,7 @@ export async function connectCanvasStore(canvasUrl: string): Promise<CanvasStore
     saveDocument: (input, onSaved) => saveCanvasDocument(canvasClient, input, onSaved),
     saveDocumentLocked: (input, hooks) => saveCanvasDocumentLocked(canvasClient, input, hooks),
     copy: (input) => copyCanvas(canvasClient, input),
-    softDelete: (input) => softDeleteCanvas(canvasClient, input),
+    softDelete: (input, onDeleted) => softDeleteCanvas(canvasClient, input, onDeleted),
     importPackage: (input) => importCanvasPackage(canvasClient, input),
     importArchive: (input) => importCanvasArchive(canvasClient, input),
     exportPackage: (input) => exportCanvasPackage(canvasClient, input),

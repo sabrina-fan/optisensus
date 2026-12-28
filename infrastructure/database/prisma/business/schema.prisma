@@ -1608,6 +1608,7 @@ model PersonalAssetReference {
   target         String
   holderId       String   @unique @map("holder_id")
   state          String   @default("active")
+  generation     Int      @default(1)
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 

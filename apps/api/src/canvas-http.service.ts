@@ -10,10 +10,14 @@ import { importCanvasArchive as runCanvasArchiveImport } from './canvas-archive-
 import { captureCanvasFrame as runCanvasFrameCapture } from './canvas-frame-capture.js'
 import { previewCanvasMedia } from './canvas-archive-preview.js'
 import { prepareCanvasArchiveImport } from './canvas-http-archive.ts'
+import { saveCanvasDocumentWithPersonalAssets } from './canvas-personal-import.ts'
 import {
-  cleanupDeletedCanvasReferences,
-  saveCanvasDocumentWithPersonalAssets,
-} from './canvas-personal-import.ts'
+  canvasDeleteRelease,
+  drainCanvasReleasesBestEffort,
+  releaseCanvasResourcesInTransaction,
+  writeCanvasPersonalReceiptsInTransaction,
+  type CanvasResourceRelease,
+} from './canvas-resource-release.ts'
 import {
   parseCaptureCanvasFrameBody,
   parseCanvasDeriveBody,
@@ -212,26 +216,52 @@ export class CanvasService {
     return this.withScope(route, 'delete_canvas', true, async (scope) => {
       const input = this.parse(parseDeleteCanvasBody(body), scope, 'delete_canvas')
       const store = await this.database.store()
-      const current = await store.open({ scope: canvasScopeOf(scope), projectId: canvasId })
-      const canvas = await store.softDelete({
-        scope: canvasScopeOf(scope),
-        projectId: canvasId,
-        expectedVersion: input.expectedVersion,
-      })
-      await cleanupDeletedCanvasReferences({
-        scope: {
-          workspaceId: scope.workspaceId,
-          ownerNamespace: scope.ownerNamespace,
-          workbench: 'ic',
-          userId: scope.userId,
+      let release: CanvasResourceRelease | undefined
+      const canvas = await store.softDelete(
+        {
+          scope: canvasScopeOf(scope),
+          projectId: canvasId,
+          expectedVersion: input.expectedVersion,
         },
-        canvasId,
-        document: current.document,
-        assetStore: await this.assets.store(),
-        personalStore: await this.personal.store(),
-        platform: this.platform(),
-        caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
-      })
+        async (transaction) => {
+          const now = new Date()
+          release = await releaseCanvasResourcesInTransaction(
+            transaction,
+            {
+              canvasId,
+              workspaceId: scope.workspaceId,
+              ownerNamespace: scope.ownerNamespace,
+              workbench: 'ic',
+              now,
+            },
+            canvasDeleteRelease(canvasId),
+          )
+          await writeCanvasPersonalReceiptsInTransaction(
+            transaction,
+            {
+              canvasId,
+              workspaceId: scope.workspaceId,
+              ownerNamespace: scope.ownerNamespace,
+              workbench: 'ic',
+            },
+            release.personalUsers,
+            now,
+          )
+        },
+      )
+      await drainCanvasReleasesBestEffort(
+        {
+          assetStore: await this.assets.store(),
+          platform: this.platform(),
+          caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
+          scope: {
+            workspaceId: scope.workspaceId,
+            ownerNamespace: scope.ownerNamespace,
+            workbench: 'ic',
+          },
+        },
+        release,
+      )
       this.audit(scope, 'delete_canvas', canvas.id, canvas.version)
       return { status: 200, body: { status: 'ok', canvas } }
     })

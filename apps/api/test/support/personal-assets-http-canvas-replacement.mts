@@ -8,6 +8,7 @@ import {
   canvasNode,
   createEntry,
   groupOf,
+  hasCanvasPersonalHold,
   listedEntry,
   mediaCopies,
   projectReference,
@@ -94,16 +95,20 @@ async function assertHeldReferences(
     assert.equal((await projectReference(env, fixture.group, fixture.canvas.id, binding))?.state, 'active')
   }
   assert.equal(
-    env.platform.isHeld(
+    hasCanvasPersonalHold(
+      env.platform,
       fixture.imageBinding.versionId,
-      `canvas-personal:${fixture.canvas.id}:${fixture.storedImage.id}`,
+      fixture.canvas.id,
+      fixture.storedImage.id,
     ),
     true,
   )
   assert.equal(
-    env.platform.isHeld(
+    hasCanvasPersonalHold(
+      env.platform,
       fixture.audioBinding.versionId,
-      `canvas-personal:${fixture.canvas.id}:${fixture.storedAudio.id}`,
+      fixture.canvas.id,
+      fixture.storedAudio.id,
     ),
     true,
   )
@@ -152,9 +157,11 @@ async function assertCopiesRetainSourceReference(
     'active',
   )
   assert.equal(
-    env.platform.isHeld(
+    hasCanvasPersonalHold(
+      env.platform,
       fixture.imageBinding.versionId,
-      `canvas-personal:${fixture.canvas.id}:${fixture.storedImage.id}`,
+      fixture.canvas.id,
+      fixture.storedImage.id,
     ),
     true,
   )
@@ -184,10 +191,7 @@ async function assertClearReleasesLastUse(
   assert.equal(cleared.version, 5)
   for (const { binding, nodeId } of owners) {
     assert.equal((await projectReference(env, fixture.group, fixture.canvas.id, binding))?.state, 'released')
-    assert.equal(
-      env.platform.isHeld(binding.versionId, `canvas-personal:${fixture.canvas.id}:${nodeId}`),
-      false,
-    )
+    assert.equal(hasCanvasPersonalHold(env.platform, binding.versionId, fixture.canvas.id, nodeId), false)
   }
 }
 

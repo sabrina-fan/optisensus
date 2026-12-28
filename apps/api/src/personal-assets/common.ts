@@ -43,6 +43,7 @@ export function entryHolder(entryId: string): string {
   return `personal-entry:${entryId}`
 }
 
-export function referenceHolder(referenceId: string): string {
-  return `personal-ref:${referenceId}`
+export function referenceHolder(referenceId: string, generation = 1): string {
+  if (generation <= 1) return `personal-ref:${referenceId}`
+  return `personal-ref:${referenceId}:g${generation}:${randomUUID().slice(0, 8)}`
 }

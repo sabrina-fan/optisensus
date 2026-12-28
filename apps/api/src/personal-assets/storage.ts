@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { AccessError } from '../access-policy.js'
 import type {
   PlatformAssetsClient,
@@ -14,6 +15,7 @@ import {
 } from '../platform-upload.js'
 import { sha256Hex } from './canonical.js'
 import { PersonalAssetError } from './errors.js'
+import type { PersonalOutboxClaimInput, PersonalOutboxResultOptions } from './store.js'
 import type {
   PersonalAssetFileRecord,
   PersonalAssetHoldOutboxRecord,
@@ -25,8 +27,10 @@ const UPLOAD_TIMEOUT_MS = 10000
 
 export type PersonalOutboxStore = {
   pendingOutbox(scope: PersonalAssetScope): Promise<PersonalAssetHoldOutboxRecord[]>
-  markOutboxDone(outboxId: string): Promise<void>
-  markOutboxAttempt(outboxId: string): Promise<void>
+  claimOutboxLease(input: PersonalOutboxClaimInput): Promise<PersonalAssetHoldOutboxRecord | null>
+  isActiveHolder(scope: PersonalAssetScope, holderId: string, platformVersionId: string): Promise<boolean>
+  markOutboxDone(outboxId: string, options?: PersonalOutboxResultOptions): Promise<boolean>
+  releaseOutboxLease(outboxId: string, owner: string, token?: string | null): Promise<void>
 }
 
 function mappedError(error: unknown): PersonalAssetError {
@@ -173,6 +177,19 @@ export async function releasePersonalHoldQuietly(
   await platform.releaseHold(caller, versionId, holderId).catch(() => undefined)
 }
 
+export async function releasePersonalHold(
+  platform: PlatformAssetsClient,
+  caller: PlatformCaller,
+  versionId: string,
+  holderId: string,
+): Promise<void> {
+  try {
+    await platform.releaseHold(caller, versionId, holderId)
+  } catch (error) {
+    throw mappedError(error)
+  }
+}
+
 export async function fetchPersonalVersionBytes(
   platform: PlatformAssetsClient,
   caller: PlatformCaller,
@@ -208,17 +225,79 @@ export async function drainPersonalOutbox(
   caller: PlatformCaller,
   store: PersonalOutboxStore,
   scope: PersonalAssetScope,
+  options: { readonly outboxIds?: readonly string[]; readonly ignoreBackoff?: boolean } = {},
 ): Promise<{ drained: number; pending: number }> {
-  const rows = await store.pendingOutbox(scope)
+  const ids = options.outboxIds === undefined ? undefined : [...new Set(options.outboxIds)]
+  const rows = ids === undefined ? await store.pendingOutbox(scope) : ids.map((id) => ({ id }))
+  const owner = `personal-drain:${randomUUID()}`
   let drained = 0
   let pending = 0
   for (const row of rows) {
+    const now = new Date()
+    const claimed = await store.claimOutboxLease({
+      scope,
+      id: row.id,
+      owner,
+      now,
+      expiresAt: new Date(now.getTime() + 30_000),
+      ignoreBackoff: options.ignoreBackoff ?? false,
+    })
+    if (!claimed) {
+      pending += 1
+      continue
+    }
+    const fence = { owner, token: claimed.leaseToken ?? null }
     try {
-      await platform.releaseHold(caller, row.platformVersionId, row.holderId)
-      await store.markOutboxDone(row.id)
-      drained += 1
+      if (!(await store.isActiveHolder(scope, claimed.holderId, claimed.platformVersionId))) {
+        await platform.releaseHold(caller, claimed.platformVersionId, claimed.holderId)
+      }
+      const done = await store.markOutboxDone(claimed.id, { fence })
+      if (done) drained += 1
+      else pending += 1
     } catch {
-      await store.markOutboxAttempt(row.id)
+      await store.releaseOutboxLease(claimed.id, owner, claimed.leaseToken).catch(() => undefined)
+      pending += 1
+    }
+  }
+  return { drained, pending }
+}
+
+export async function settlePersonalOutboxes(
+  store: PersonalOutboxStore,
+  scope: PersonalAssetScope,
+  outboxIds: readonly string[],
+): Promise<{ drained: number; pending: number }> {
+  const owner = `personal-settle:${randomUUID()}`
+  let drained = 0
+  let pending = 0
+  for (const outboxId of new Set(outboxIds)) {
+    const now = new Date()
+    let claimed: Awaited<ReturnType<PersonalOutboxStore['claimOutboxLease']>>
+    try {
+      claimed = await store.claimOutboxLease({
+        scope,
+        id: outboxId,
+        owner,
+        now,
+        expiresAt: new Date(now.getTime() + 30_000),
+        ignoreBackoff: true,
+      })
+    } catch {
+      pending += 1
+      continue
+    }
+    if (!claimed) {
+      pending += 1
+      continue
+    }
+    try {
+      const done = await store.markOutboxDone(claimed.id, {
+        fence: { owner, token: claimed.leaseToken ?? null },
+      })
+      if (done) drained += 1
+      else pending += 1
+    } catch {
+      await store.releaseOutboxLease(claimed.id, owner, claimed.leaseToken).catch(() => undefined)
       pending += 1
     }
   }

@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels } from '@optisensus/database'
-import type { PersonalAssetRecord, PersonalAssetScope } from './types.js'
+import type { PersonalAssetHoldOutboxRecord, PersonalAssetRecord, PersonalAssetScope } from './types.js'
 
 export async function insertReleaseOutbox(
   client: BusinessModels,
-  scope: PersonalAssetScope,
+  scope: Pick<PersonalAssetScope, 'workspaceId' | 'ownerNamespace'>,
   platformVersionId: string,
   holderId: string,
   now: Date,
-): Promise<void> {
+): Promise<PersonalAssetHoldOutboxRecord> {
+  const id = `obx_${randomUUID()}`
   await client.assetHoldOutbox.create({
     data: {
-      id: `obx_${randomUUID()}`,
+      id,
       workspaceId: scope.workspaceId,
       ownerNamespace: scope.ownerNamespace,
       platformVersionId,
@@ -24,6 +25,13 @@ export async function insertReleaseOutbox(
       completedAt: null,
     },
   })
+  return {
+    id,
+    platformVersionId,
+    holderId,
+    leaseOwner: null,
+    leaseToken: null,
+  }
 }
 
 export async function releaseEntryHolds(
@@ -31,13 +39,17 @@ export async function releaseEntryHolds(
   scope: PersonalAssetScope,
   entry: PersonalAssetRecord,
   now: Date,
-): Promise<void> {
+): Promise<PersonalAssetHoldOutboxRecord[]> {
+  const rows: PersonalAssetHoldOutboxRecord[] = []
   if (entry.assetVersionId) {
-    await insertReleaseOutbox(client, scope, entry.assetVersionId, `personal-entry:${entry.id}`, now)
+    rows.push(
+      await insertReleaseOutbox(client, scope, entry.assetVersionId, `personal-entry:${entry.id}`, now),
+    )
   }
   for (const reference of entry.references) {
     if (reference.assetVersionId) {
-      await insertReleaseOutbox(client, scope, reference.assetVersionId, reference.holderId, now)
+      rows.push(await insertReleaseOutbox(client, scope, reference.assetVersionId, reference.holderId, now))
     }
   }
+  return rows
 }

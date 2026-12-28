@@ -19,6 +19,7 @@ export type OnSaved = (tx: Pick<BusinessTransaction, '$queryRaw'>) => Promise<vo
 type CanvasLockedDocumentSave = {
   current: CanvasProject
   persist(document: unknown): Promise<CanvasProject>
+  runInTransaction<T>(run: (transaction: BusinessTransaction) => Promise<T>): Promise<T>
 }
 
 export type CanvasLockedSaveHooks<State> = {
@@ -43,8 +44,22 @@ function transactionWithOptions<T>(
   return transaction(run, options)
 }
 
-export async function lockActiveRow(transaction: BusinessTransaction, projectId: string): Promise<void> {
-  await transaction.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`canvas:${projectId}`})::bigint)::text)`
+export async function lockActiveRow(
+  transaction: BusinessTransaction,
+  scope: CanvasScope,
+  projectId: string,
+): Promise<void> {
+  const [locked] = await transaction.$queryRaw<{ column1: boolean | null }[]>`
+    VALUES (business.lock_canvas_project(${JSON.stringify({
+      canvasId: projectId,
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: scope.workbench,
+    })}::jsonb))
+  `
+  if (locked?.column1 !== true) {
+    throw new CanvasError('CANVAS_PROJECT_NOT_FOUND', '画布项目不存在')
+  }
 }
 
 export async function activeRow(
@@ -66,7 +81,7 @@ export async function updateActiveRow(
   onSaved?: OnSaved,
 ): Promise<Row> {
   return canvasClient.$transaction(async (transaction) => {
-    await lockActiveRow(transaction, projectId)
+    await lockActiveRow(transaction, scope, projectId)
     const existing = await activeRow(transaction, scope, projectId)
     if (versionField(existing) !== expectedVersion) {
       throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
@@ -97,11 +112,12 @@ export async function saveCanvasDocumentLocked<State>(
     return await transactionWithOptions(
       canvasClient,
       async (transaction) => {
-        await lockActiveRow(transaction, projectId)
+        await lockActiveRow(transaction, scope, projectId)
         const row = await activeRow(transaction, scope, projectId)
         const current = projectView(row)
         const locked: CanvasLockedDocumentSave = {
           current,
+          runInTransaction: (run) => run(transaction),
           async persist(document) {
             if (versionField(row) !== expectedVersion) {
               throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')

@@ -1,20 +1,12 @@
 import type { BusinessModels } from '@optisensus/database'
 import type {
   PersonalAssetFileRecord,
-  PersonalAssetHoldOutboxRecord,
   PersonalAssetRecord,
   PersonalAssetReferenceRecord,
   PersonalAssetScope,
   PersonalAssetSyncStateRecord,
 } from './types.js'
-import {
-  scopeWhere,
-  toEntryRecord,
-  toFileRecord,
-  toOutboxRecord,
-  toReferenceRecord,
-  toStateRecord,
-} from './store-records.js'
+import { scopeWhere, toEntryRecord, toFileRecord, toReferenceRecord, toStateRecord } from './store-records.js'
 
 function groupReferences(rows: Record<string, unknown>[]): Map<string, PersonalAssetReferenceRecord[]> {
   const grouped = new Map<string, PersonalAssetReferenceRecord[]>()
@@ -91,19 +83,4 @@ export async function readState(
 ): Promise<PersonalAssetSyncStateRecord | null> {
   const row = await client.personalAssetSyncState.findFirst({ where: scopeWhere(scope) })
   return row ? toStateRecord(row) : null
-}
-
-export async function pendingOutboxRows(
-  client: BusinessModels,
-  scope: PersonalAssetScope,
-): Promise<PersonalAssetHoldOutboxRecord[]> {
-  const rows = await client.assetHoldOutbox.findMany({
-    where: {
-      workspaceId: scope.workspaceId,
-      ownerNamespace: scope.ownerNamespace,
-      status: 'pending',
-    },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  })
-  return rows.map(toOutboxRecord)
 }

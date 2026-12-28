@@ -3,6 +3,12 @@ import { isDeepStrictEqual } from 'node:util'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import { CanvasError, parseCanvasDocument, type CanvasDocument, type CanvasProject } from '../canvas/index.js'
 import {
+  canvasDocumentRelease,
+  releaseCanvasResourcesInTransaction,
+  writeCanvasPersonalReceiptsInTransaction,
+  type CanvasResourceRelease,
+} from '../canvas-resource-release.js'
+import {
   assertChangeWithinAllowedNodes,
   assistantFail,
   type AssistantChangeStatus,
@@ -41,8 +47,12 @@ export type ConfirmChangeInput = ChangeTargetInput & {
   expectedVersion?: number
   adoptSuggestedTitle?: true
   checkMedia?: CheckMediaAccess
+  onCommitted?: (release: CanvasResourceRelease) => Promise<void>
 }
-export type UndoChangeInput = ChangeTargetInput & { expectedVersion?: number }
+export type UndoChangeInput = ChangeTargetInput & {
+  expectedVersion?: number
+  onCommitted?: (release: CanvasResourceRelease) => Promise<void>
+}
 
 function changeDataFrom(document: unknown): CanvasDocument {
   try {
@@ -225,7 +235,8 @@ export async function confirmChangeRecord(
   client: ConnectedBusinessClient,
   input: ConfirmChangeInput,
 ): Promise<{ change: AssistantChangeView; canvas: CanvasProject }> {
-  return client.$transaction(async (transaction) => {
+  let released: CanvasResourceRelease | undefined
+  const result = await client.$transaction(async (transaction) => {
     const existing = await changeRow(transaction, input)
     if (existing.status !== 'pending') {
       return assistantFail('ASSISTANT_CHANGE_STATE_CONFLICT', '只有待确认的变更可以确认')
@@ -265,15 +276,41 @@ export async function confirmChangeRecord(
       expectedStatus: 'pending',
       data: { status: 'applied', appliedVersion: baseVersion + 1, confirmedAt: now, updatedAt: now },
     })
+    const release = await releaseCanvasResourcesInTransaction(
+      transaction,
+      {
+        canvasId: input.canvasId,
+        workspaceId: input.scope.workspaceId,
+        ownerNamespace: input.scope.ownerNamespace,
+        workbench: 'ic',
+        now,
+      },
+      canvasDocumentRelease(input.canvasId, beforeDocument, afterDocument),
+    )
+    await writeCanvasPersonalReceiptsInTransaction(
+      transaction,
+      {
+        canvasId: input.canvasId,
+        workspaceId: input.scope.workspaceId,
+        ownerNamespace: input.scope.ownerNamespace,
+        workbench: 'ic',
+      },
+      release.personalUsers,
+      now,
+    )
+    released = release
     return { change, canvas: updatedCanvas }
   })
+  if (released) await input.onCommitted?.(released).catch(() => undefined)
+  return result
 }
 
 export async function undoChangeRecord(
   client: ConnectedBusinessClient,
   input: UndoChangeInput,
 ): Promise<{ change: AssistantChangeView; canvas: CanvasProject }> {
-  return client.$transaction(async (transaction) => {
+  let released: CanvasResourceRelease | undefined
+  const result = await client.$transaction(async (transaction) => {
     const existing = await changeRow(transaction, input)
     if (existing.status !== 'applied') {
       return assistantFail('ASSISTANT_CHANGE_STATE_CONFLICT', '只有已确认的变更可以撤销')
@@ -283,9 +320,11 @@ export async function undoChangeRecord(
       return assistantFail('ASSISTANT_CHANGE_STALE', '画布已继续变化，无法撤销该变更')
     }
     const canvas = await activeCanvas(transaction, input)
+    const afterDocument = changeDataFrom(existing.afterDocument)
+    const beforeDocument = changeDataFrom(existing.beforeDocument)
     if (
       versionField(canvas) !== appliedVersion ||
-      !isDeepStrictEqual(changeDataFrom(canvas.document), changeDataFrom(existing.afterDocument))
+      !isDeepStrictEqual(changeDataFrom(canvas.document), afterDocument)
     ) {
       return assistantFail('ASSISTANT_CHANGE_STALE', '画布已继续变化，无法撤销该变更')
     }
@@ -293,7 +332,7 @@ export async function undoChangeRecord(
       ...input,
       existing: canvas,
       expectedVersion: appliedVersion,
-      document: existing.beforeDocument,
+      document: beforeDocument,
       name: await restoredTitle(transaction, input, existing, canvas),
     })
     const now = new Date()
@@ -303,8 +342,33 @@ export async function undoChangeRecord(
       expectedStatus: 'applied',
       data: { status: 'undone', undoneAt: now, updatedAt: now },
     })
+    const release = await releaseCanvasResourcesInTransaction(
+      transaction,
+      {
+        canvasId: input.canvasId,
+        workspaceId: input.scope.workspaceId,
+        ownerNamespace: input.scope.ownerNamespace,
+        workbench: 'ic',
+        now,
+      },
+      canvasDocumentRelease(input.canvasId, afterDocument, beforeDocument),
+    )
+    await writeCanvasPersonalReceiptsInTransaction(
+      transaction,
+      {
+        canvasId: input.canvasId,
+        workspaceId: input.scope.workspaceId,
+        ownerNamespace: input.scope.ownerNamespace,
+        workbench: 'ic',
+      },
+      release.personalUsers,
+      now,
+    )
+    released = release
     return { change, canvas: updatedCanvas }
   })
+  if (released) await input.onCommitted?.(released).catch(() => undefined)
+  return result
 }
 
 export async function rejectChangeRecord(

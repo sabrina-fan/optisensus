@@ -10,6 +10,7 @@ import {
   codeOf,
   createEntry,
   groupOf,
+  hasCanvasPersonalHold,
   listedEntry,
   previewMedia,
   projectAssetCount,
@@ -88,10 +89,7 @@ async function createValidationFixture(
   assert.equal(personalReference.target, `canvas:${canvas.id}:node:${imageNode.id}`)
   assert.equal(env.platform.isHeld(image.assetVersionId!, `personal-entry:${image.id}`), true)
   assert.equal(env.platform.isHeld(image.assetVersionId!, `personal-ref:${personalReference.id}`), true)
-  assert.equal(
-    env.platform.isHeld(projectBinding.versionId, `canvas-personal:${canvas.id}:${storedImage.id}`),
-    true,
-  )
+  assert.equal(hasCanvasPersonalHold(env.platform, projectBinding.versionId, canvas.id, storedImage.id), true)
   return { group, canvas, saved, text, image, storedImage, projectBinding, personalReference, png }
 }
 
@@ -200,9 +198,11 @@ async function assertPersonalDeletion(
     false,
   )
   assert.equal(
-    env.platform.isHeld(
+    hasCanvasPersonalHold(
+      env.platform,
       fixture.projectBinding.versionId,
-      `canvas-personal:${fixture.canvas.id}:${fixture.storedImage.id}`,
+      fixture.canvas.id,
+      fixture.storedImage.id,
     ),
     true,
   )
@@ -239,9 +239,11 @@ export async function runCanvasValidationAndDeleteScenario(
     'released',
   )
   assert.equal(
-    env.platform.isHeld(
+    hasCanvasPersonalHold(
+      env.platform,
       fixture.projectBinding.versionId,
-      `canvas-personal:${fixture.canvas.id}:${fixture.storedImage.id}`,
+      fixture.canvas.id,
+      fixture.storedImage.id,
     ),
     false,
   )

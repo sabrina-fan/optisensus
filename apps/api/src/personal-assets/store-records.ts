@@ -93,6 +93,7 @@ export function toReferenceRecord(row: Row): PersonalAssetReferenceRecord {
     state: text(row, 'state'),
     assetVersionId: optionalText(row, 'assetVersionId'),
     holderId: text(row, 'holderId'),
+    generation: Math.max(1, numberValue(row, 'generation')),
     createdAt: dateText(row, 'createdAt'),
     updatedAt: dateText(row, 'updatedAt'),
   }
@@ -138,6 +139,8 @@ export function toOutboxRecord(row: Row): PersonalAssetHoldOutboxRecord {
     id: text(row, 'id'),
     platformVersionId: text(row, 'platformVersionId'),
     holderId: text(row, 'holderId'),
+    leaseOwner: optionalText(row, 'leaseOwner'),
+    leaseToken: optionalText(row, 'leaseToken'),
   }
 }
 

@@ -10,6 +10,7 @@ import {
   codeOf,
   createEntry,
   groupOf,
+  hasCanvasPersonalHold,
   listedEntry,
   previewMedia,
   projectReference,
@@ -161,9 +162,11 @@ async function assertMemberRemovalReleasesReferences(
     false,
   )
   assert.equal(
-    env.platform.isHeld(
+    hasCanvasPersonalHold(
+      env.platform,
       fixture.imageBinding.versionId,
-      `canvas-personal:${fixture.canvas.id}:${fixture.storedImage.id}`,
+      fixture.canvas.id,
+      fixture.storedImage.id,
     ),
     false,
   )

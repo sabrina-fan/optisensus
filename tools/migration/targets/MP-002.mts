@@ -50,7 +50,7 @@ function holdPorts({ caller, holder, version, response }: Hold) {
     reselect: string[] = [],
     done: string[] = [],
     retry: unknown[] = []
-  const scope = { workspaceId: 'ws7', ownerNamespace: caller.ownerNamespace }
+  const scope = { workspaceId: 'ws7', ownerNamespace: caller.ownerNamespace, workbench: 'ic' as const }
   const fields = {
     ...scope,
     holderId: holder,
@@ -84,6 +84,9 @@ function holdPorts({ caller, holder, version, response }: Hold) {
     async markOutboxAttempt(id, options) {
       retry.push([id, options?.errorCode])
       return true
+    },
+    async holderIsActive() {
+      throw new Error('unexpected active holder check')
     },
   }
   const platform: AssetOutboxDrainDeps['platform'] = {

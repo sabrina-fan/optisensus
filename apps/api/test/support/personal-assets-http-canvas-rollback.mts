@@ -1,3 +1,5 @@
+import { databaseAdminUrl } from '@optisensus/database'
+import { installIc011ReceiptFailureTrigger } from '../../../../infrastructure/database/support/ic011-resource-release-probe.mts'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import type { CanvasNode } from '../../src/canvas/index.ts'
@@ -9,6 +11,7 @@ import {
   codeOf,
   createEntry,
   groupOf,
+  hasCanvasPersonalHold,
   listedEntry,
   projectAssetCount,
   saveDocument,
@@ -66,7 +69,7 @@ async function assertEveryFaultRollsBack(
     assert.deepEqual(await openCanvas(ctx, fixture.group, fixture.canvas.id), fixture.canvas)
     assert.deepEqual((await listedEntry(ctx, fixture.group, fixture.imageEntryId))?.references, [])
     assert.equal(
-      env.platform.isHeld(fixture.imageVersionId, `canvas-personal:${fixture.canvas.id}:${node.id}`),
+      hasCanvasPersonalHold(env.platform, fixture.imageVersionId, fixture.canvas.id, node.id),
       false,
     )
     assert.deepEqual(env.platform.activeHolds(fixture.imageVersionId), [
@@ -86,6 +89,53 @@ async function assertEveryFaultRollsBack(
   }
   assert.ok(lastAttempt)
   return lastAttempt
+}
+
+async function assertReceiptFailureRollsBack(
+  ctx: FlowContext,
+  env: ApiHttpTestEnvironment,
+  { group, canvas, imageEntryId, imageVersionId }: RollbackFixture,
+  attempt: RetryAttempt,
+): Promise<void> {
+  const { platform } = env
+  const adminUrl = databaseAdminUrl(env.container.adminUrl, env.space.database)
+  const holdEventStart = platform.holdEvents.length
+  const dropReceiptTrigger = await installIc011ReceiptFailureTrigger(adminUrl, group.account.userId)
+  let receiptFailed
+  try {
+    receiptFailed = await saveDocument(ctx, {
+      group,
+      canvasId: canvas.id,
+      expectedVersion: canvas.version,
+      document: { ...canvas.document, nodes: [attempt.node] },
+      imports: attempt.imports,
+    })
+  } finally {
+    await dropReceiptTrigger()
+  }
+  assert.ok(receiptFailed.status >= 500, receiptFailed.text)
+  assert.deepEqual(await openCanvas(ctx, group, canvas.id), canvas)
+  assert.deepEqual((await listedEntry(ctx, group, imageEntryId))?.references, [])
+  assert.deepEqual(platform.activeHolds(imageVersionId), [`personal-entry:${imageEntryId}`])
+  const acquiredDuringFailure = platform.holdEvents
+    .slice(holdEventStart)
+    .filter(
+      (event) =>
+        event.action === 'acquire' && event.ownerNamespace === group.namespace && event.outcome === 'active',
+    )
+  assert.ok(acquiredDuringFailure.length >= 2)
+  for (const event of acquiredDuringFailure) {
+    assert.equal(platform.isHeld(event.versionId, event.holderId), false)
+  }
+  assert.equal(
+    await withAssetStore(env, async (store) => {
+      const assets = await store.assetsForProject(canvas.id, group.workspaceId, group.namespace)
+      const pending = await store.pendingOutbox(group.workspaceId, group.namespace)
+      assert.equal(pending.length, 0)
+      return assets.length
+    }),
+    0,
+  )
 }
 
 async function assertRetryAndReplay(
@@ -119,5 +169,6 @@ export async function runCanvasRollbackScenario(
 ): Promise<void> {
   const fixture = await createRollbackFixture(ctx, workspace)
   const attempt = await assertEveryFaultRollsBack(ctx, env, fixture)
+  await assertReceiptFailureRollsBack(ctx, env, fixture, attempt)
   await assertRetryAndReplay(ctx, env, fixture, attempt)
 }

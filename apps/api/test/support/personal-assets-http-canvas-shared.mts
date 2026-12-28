@@ -1,3 +1,4 @@
+import type { AssetsPlatformStub } from './assets-platform-stub.mts'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import type { AssetStore } from '../../src/asset-store.ts'
@@ -72,6 +73,18 @@ export function bindingOf(node: CanvasNode): AssetBinding {
   const binding = value as Partial<AssetBinding>
   assert.ok(binding.assetId && binding.versionLinkId && binding.referenceId && binding.versionId)
   return binding as AssetBinding
+}
+
+export function hasCanvasPersonalHold(
+  platform: AssetsPlatformStub,
+  versionId: string,
+  canvasId: string,
+  nodeId: string,
+): boolean {
+  const prefix = `canvas-personal:${canvasId}:${nodeId}:`
+  return platform
+    .activeHolds(versionId)
+    .some((holderId) => holderId.startsWith(prefix) && /^[0-9a-f]{8}$/.test(holderId.slice(prefix.length)))
 }
 
 export function codeOf(response: ApiResponse): string {

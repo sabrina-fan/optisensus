@@ -9,6 +9,7 @@ import {
   canvasNode,
   createEntry,
   groupOf,
+  hasCanvasPersonalHold,
   listedEntry,
   saveDocument,
   savedCanvas,
@@ -136,10 +137,7 @@ function assertStoredNodes(fixture: InsertFixture, platform: AssetsPlatformStub)
     assert.ok(media)
     assert.equal(media.sha256, entry.file?.sha256)
     assert.equal(media.bytes, entry.file?.byteSize)
-    assert.equal(
-      platform.isHeld(reference.versionId, `canvas-personal:${fixture.canvas.id}:${node.id}`),
-      true,
-    )
+    assert.equal(hasCanvasPersonalHold(platform, reference.versionId, fixture.canvas.id, node.id), true)
   }
 }
 

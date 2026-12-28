@@ -321,6 +321,7 @@ export class AssetKernel {
       caller: this.caller(context),
       workspaceId: context.workspace.id,
       ownerNamespace: context.entitlement.ownerNamespace,
+      workbench: context.entitlement.workbench,
     }
   }
 
