@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium, expect, type Browser, type Page } from '@playwright/test'
 import { owner, create, directorServices, type Owner } from './ic-005-services.mts'
+import { observeActor } from './ic-dir-actor.mts'
 import { openProject } from './ic-005-migration.mts'
 import { fbx, materialPixels } from './ic-005-color-panels.mts'
 
@@ -46,6 +47,13 @@ test('IC-DIR-ASSET 主动保存个人模型，换设备插入独立项目副本'
     // Isolate the project copy from the separately licensed built-in mannequin.
     await next.getByRole('button', { name: '删除所选', exact: true }).click()
     await expect(next.getByTestId('director-stage')).toHaveAttribute('data-objects', '0')
+    // Removing the actor has its own autosave. Separate that revision from the import.
+    await expect(next.getByTestId('director-save-status')).toContainText('已保存')
+    const before = await fetch(user.base + '/' + copy.id, { headers: user.headers })
+    const empty = parseCanvas(asRecord(await before.json())?.canvas)
+    assert.ok(empty)
+    assert.equal(empty.version, copy.version + 1)
+    assert.equal(empty.document.media.length, 0)
     await next.getByTestId('director-open-library').click()
     await next.getByRole('button', { name: '添加到工程' }).click()
     await expect(next.getByTestId('director-library-status')).toContainText('已添加项目副本')
@@ -54,7 +62,7 @@ test('IC-DIR-ASSET 主动保存个人模型，换设备插入独立项目副本'
     const result = await fetch(user.base + '/' + copy.id, { headers: user.headers })
     const saved = parseCanvas(asRecord(await result.json())?.canvas)
     assert.ok(saved)
-    assert.equal(saved.version, copy.version + 1)
+    assert.equal(saved.version, empty.version + 1)
     assert.equal(saved.document.media.length, 1)
     assert.equal(saved.document.nodes[1]?.type, 'model')
     versions.add(asRecord(saved.document.nodes[1]?.metadata.assetReference)?.versionId)
@@ -196,6 +204,7 @@ for (const format of ['obj', 'fbx'])
       await page.context().close()
       await create(user, '贴图复用', false)
       const copy = await openProject(browser, services.webBase, user, '贴图复用')
+      const verifyLoad = observeActor(copy)
       await copy.getByTestId('canvas-director-new').click()
       await copy.getByTestId('director-open-library').click()
       await copy.route(
@@ -211,5 +220,34 @@ for (const format of ['obj', 'fbx'])
       await copy
         .getByTestId('director-stage')
         .screenshot({ path: resolve(root, '.cache/dir-asset/texture-' + format + '.png') })
+      if (process.env.OPTISENSUS_DIRECTOR_UE_GLB) {
+        await verifyLoad()
+        await verifyMixedScene(copy, user, services.webBase, browser, format)
+      }
     },
   )
+
+async function verifyMixedScene(page: Page, user: Owner, base: string, browser: Browser, format: string) {
+  await page.getByTestId('director-edit-object').selectOption('char_1')
+  await page.getByTestId('director-joint-angle').fill('32')
+  await page.getByTestId('director-capture').click()
+  await expect(page.getByTestId('director-capture-status')).toContainText('已写回')
+  await page.context().close()
+
+  const next = await openProject(browser, base, user, '贴图复用')
+  const image = 'graph-image-director-shot-1'
+  await expect(next.getByTestId(image)).toBeVisible()
+  const colors = await materialPixels(next, image)
+  assert.ok(colors.red > 300 && colors.green > 300)
+  const verifyLoad = observeActor(next)
+  await next.getByTestId('canvas-director-director-1').click()
+  await expect(next.getByTestId('director-capture')).toBeEnabled()
+  await next.getByTestId('director-edit-object').selectOption('char_1')
+  await expect(next.getByTestId('director-joint-angle')).toHaveValue('32')
+  await expect(next.getByTestId('director-stage')).toHaveAttribute('data-objects', '2')
+  await expect(next.getByTestId('director-asset-asset_local_1')).toHaveAttribute('data-status', 'ready')
+  await next
+    .getByTestId('director-stage-canvas')
+    .screenshot({ path: resolve(root, '.cache/dir-asset/mixed-' + format + '.png') })
+  await verifyLoad()
+}

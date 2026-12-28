@@ -168,7 +168,7 @@ export function useAssetRuntime(
     }
     runtimeRef.current = snapshot
     setAttempt((n) => n + 1)
-    retry()
+    if (Object.values(actors).some((actor) => actor.status === 'error')) retry()
   }
   return { runtime: combined, markReady, retry: retryLoads }
 }

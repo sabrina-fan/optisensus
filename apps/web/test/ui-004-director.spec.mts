@@ -332,13 +332,19 @@ test('IC-DIR/05 四种群众阵列实时布局，取消、过界不写，确认�
 for (const scenario of ['整组与单人', '随机结果', '近上限'] as const) {
   test('IC-DIR/05 群众' + scenario + '保存重开与取景', async ({ page }, info) => {
     const { checkCrowd } = await import('./support/ic-dir-crowd.mts')
-    const loads: number[] = []
-    page.on('response', (res) => {
-      if (new URL(res.url()).pathname === '/api/ic/director/actor') loads.push(res.status())
-    })
+    const { observeActor } = await import('./support/ic-dir-actor.mts')
+    const verifyLoad = observeActor(page)
     await openObjects(page, async () => {
-      await checkCrowd(page, scenario, () => reopenObjects(page), info)
-      expect(loads).toEqual([200, 200])
+      await checkCrowd(
+        page,
+        scenario,
+        async () => {
+          await verifyLoad()
+          await reopenObjects(page)
+        },
+        info,
+      )
+      await verifyLoad()
     })
   })
 }
