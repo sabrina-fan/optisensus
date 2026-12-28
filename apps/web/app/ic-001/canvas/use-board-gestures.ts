@@ -194,7 +194,9 @@ function movePointer(e: SurfaceEvent, drag: Drag | null, b: Board) {
   if (b.link) b.setLink({ ...b.link, point: screenToWorld(b.view, point) })
   if (!drag || e.pointerId !== drag.pointer) return
   const delta = { x: point.x - drag.origin.x, y: point.y - drag.origin.y }
-  if (Math.hypot(delta.x, delta.y) > 3) drag.update(delta, false)
+  if (Math.hypot(delta.x, delta.y) <= 3) return
+  if (!e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId)
+  drag.update(delta, false)
 }
 function finishPointer(e: SurfaceEvent, drag: Drag | null, b: Board, connected?: () => void) {
   endLink(e, b, connected)
@@ -253,7 +255,9 @@ function pointerStart(
       b.select([])
     }
     cancel()
-    e.currentTarget.setPointerCapture(e.pointerId)
+    // Preserve the native click target until movement makes this a drag.
+    const target = node ? e.target : e.currentTarget
+    target.setPointerCapture(e.pointerId)
     drag.current = { origin, pointer: e.pointerId, update, revert }
   }
 }
