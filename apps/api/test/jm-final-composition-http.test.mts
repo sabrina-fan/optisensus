@@ -60,3 +60,12 @@ test('JM-014 低清首段合成后换高清首段，接口值、归档、预览�
     return jmContext()
   })
 })
+
+test('JM-WATERMARK 保留原片标识须有素材授权，重启后不伪造无水印权益', async () => {
+  assert.ok(env.modelsSimulator)
+  const { runWatermark } = await import('./support/jm-watermark.mts')
+  await runWatermark(jmContext(), env.platform, env.modelsSimulator, async () => {
+    await env.restart()
+    return jmContext()
+  })
+})

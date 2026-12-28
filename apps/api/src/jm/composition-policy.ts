@@ -23,9 +23,11 @@ export function compositionFormat(firstWidth: number) {
 
 export type JmComposeInput = {
   expectedVersion: number
-  licenseAuthorized: true
   watermarkErase: false
-}
+} & (
+  | { licenseAuthorized: true }
+  | { licenseAuthorized: false; watermarkMode: 'preserve'; materialAuthorized: true }
+)
 
 export type JmFinalReadGrantInput = { purpose: 'preview' | 'transfer' }
 
@@ -44,6 +46,7 @@ export type JmCompositionPolicyView = {
   license: {
     provider: string
     officialWatermarkFreeRequired: boolean
+    preserveOriginalAllowed: true
     watermarkEraseDefault: boolean
     watermarkEraseEnabled: boolean
     note: string
@@ -62,9 +65,10 @@ export function compositionPolicyView(firstWidth?: number): JmCompositionPolicyV
     license: {
       provider: 'jimeng',
       officialWatermarkFreeRequired: true,
+      preserveOriginalAllowed: true,
       watermarkEraseDefault: false,
       watermarkEraseEnabled: false,
-      note: '成片使用官方无水印授权的即梦产物，默认不启用 delogo 擦除水印',
+      note: '有素材使用授权即可原样合成，保留渠道标识。仅声明官方无水印时需相应权益。默认不启用且不支持 delogo 擦除水印。',
     },
     limitations: [
       '按段落顺序逐段拼接当前生效的分段视频',
@@ -76,7 +80,13 @@ export function compositionPolicyView(firstWidth?: number): JmCompositionPolicyV
 }
 
 function composeShape(record: Record<string, unknown>): JmParsed<null> {
-  const shape = checkAllowed(record, ['expectedVersion', 'licenseAuthorized', 'watermarkErase'])
+  const shape = checkAllowed(record, [
+    'expectedVersion',
+    'licenseAuthorized',
+    'watermarkErase',
+    'watermarkMode',
+    'materialAuthorized',
+  ])
   if (!shape.ok) return invalid(shape.tampered)
   const expectedVersion = record.expectedVersion
   if (typeof expectedVersion !== 'number' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
@@ -96,6 +106,22 @@ export function parseComposeBody(body: unknown): JmParsed<JmComposeInput> {
   if (!shape.ok) return shape
   if (record.watermarkErase === true) {
     return failure(false, 'JM_WATERMARK_ERASE_FORBIDDEN', '默认不启用 delogo 擦除水印')
+  }
+  if (record.watermarkMode !== undefined || record.materialAuthorized !== undefined) {
+    if (record.watermarkMode !== 'preserve' || record.licenseAuthorized !== false) return invalid()
+    if (record.materialAuthorized !== true) {
+      return failure(false, 'JM_MATERIAL_LICENSE_REQUIRED', '请确认有权使用当前片段进行合成')
+    }
+    return {
+      ok: true,
+      value: {
+        expectedVersion: record.expectedVersion as number,
+        licenseAuthorized: false,
+        watermarkMode: 'preserve',
+        materialAuthorized: true,
+        watermarkErase: false,
+      },
+    }
   }
   if (record.licenseAuthorized !== true) {
     return failure(false, 'JM_WATERMARK_LICENSE_REQUIRED', '请先确认使用官方无水印授权的即梦产物')

@@ -120,7 +120,7 @@ export async function composeFinalVideo(
     deps,
     context,
     task,
-    expectedVersion: input.expectedVersion,
+    authorization: input,
     compositionId,
     versionNumber,
     media,
