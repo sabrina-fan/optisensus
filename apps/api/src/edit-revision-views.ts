@@ -183,13 +183,10 @@ function modelProfileView(profile: ModelCapabilityView): Record<string, unknown>
   }
 }
 
+import { displayChoices } from './edit-approval/display.js'
 function layoutChoices(flow: EditApprovalFlowRecord) {
-  if (flow.stage !== 'screenshots' || flow.screenshotMode !== 'layouts') return {}
-  return {
-    layoutChoices: flow.state.candidates.flatMap((c) =>
-      c.kind === 'layout' ? [{ slot: c.slot, name: c.name }] : [],
-    ),
-  }
+  if (flow.stage !== 'screenshots') return {}
+  return { layoutChoices: displayChoices(flow.state) }
 }
 
 export function workspaceView(input: {

@@ -164,6 +164,7 @@ export function rechooseCandidates(
   const approvals = invalidateActiveApprovals(flow.state.approvals, actorUserId, now, reason, nextVersion)
   const state: EditApprovalState = {
     ...flow.state,
+    manualFrames: {},
     candidates: next.candidates,
     seen: next.seen,
     layoutRound: next.layoutRound,

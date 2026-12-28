@@ -63,6 +63,7 @@ function frameIndices(edit: EditApprovalView): number[] {
 async function createReferenceEditScenario(
   label: string,
   seed: number,
+  output?: { width: number; height: number; fps: number; frames: number },
 ): Promise<{
   scenario: ReferenceScenario
   analysis: AnalysisView
@@ -84,7 +85,7 @@ async function createReferenceEditScenario(
   const target: EditApprovalTarget = { group: scenario.group, project: scenario.project }
   const asset = await uploadAnimationImage(ctx, target)
   const template = await createAnimationTemplate(ctx, scenario.group, '参考审批动画')
-  const snapshot = await createSnapshotFrom(ctx, target, asset, template)
+  const snapshot = await createSnapshotFrom(ctx, target, asset, template, output)
   const edit = await createLayoutFlow(ctx, target, snapshot.snapshotId, proposal.proposalId)
   return { scenario, analysis, proposal, edit }
 }
@@ -233,4 +234,53 @@ test('参考模式换三套跳过已查看关键帧组合', async () => {
     [...first].sort((left, right) => left - right),
   )
   assert.ok(second.events.at(-1)?.detail.candidateIds)
+})
+
+import { configureMedia } from './support/edit-revision-auto-frames.mts'
+import { revReq } from './support/edit-revision-http-flow.mts'
+import { configureTestModelBudget } from './support/model-budget-test-api.mts'
+import { openingIdFor } from './support/permissions-http-flow.mts'
+test('CY-LAYOUT-FRAME 参考模式共用一个动画输出，三次取帧不同且拒绝过期手选', async () => {
+  const { scenario, edit } = await createReferenceEditScenario('frames', 14, {
+    width: 160,
+    height: 90,
+    fps: 2,
+    frames: 20,
+  })
+  const { group, project } = scenario
+  await configureTestModelBudget(env.base, group.account, {
+    workspaceId: group.workspaceId,
+    entitlementId: openingIdFor(group.namespace),
+    workbench: 'cy',
+    operation: 'media.frame',
+    model: 'frame-model-studio',
+    taskKind: 'clip_frame',
+  })
+  const request = (slot: string, more = {}) =>
+    revReq(ctx, { group, project }, edit.editId, '/layout-preview', {
+      method: 'POST',
+      body: { expectedFlowVersion: 1, slot, ...more },
+    })
+  const first = await request('A')
+  assert.equal(first.status, 200, first.text.slice(0, 180))
+  const { renderId, outputVersionId } = first.body as { renderId: string; outputVersionId: string }
+  const points = configureMedia(env.simulator!, outputVersionId, 'render', 10000)
+  const digests = new Set<string>()
+  for (const slot of ['A', 'B', 'C']) {
+    assert.deepEqual((await request(slot)).body, first.body)
+    const view = await request(slot, { renderId })
+    assert.equal(view.status, 200, view.text.slice(0, 200))
+    digests.add((view.body as { layoutPreview: { sha256: string } }).layoutPreview.sha256)
+  }
+  assert.equal(digests.size, 3)
+  assert.equal(new Set(points).size, 3)
+  assert.equal((await request('A', { setFrame: 19 })).status, 409)
+  const changes = await Promise.all([request('A', { setFrame: 0 }), request('C', { setFrame: 19 })])
+  assert.deepEqual(
+    changes.map((r) => r.status).sort((a, b) => a - b),
+    [200, 409],
+  )
+  assert.equal((await request('A', { renderId })).status, 409)
+  assert.equal((await request('A', { setFrame: 1 })).status, 409)
+  assert.equal(points.length, 3)
 })

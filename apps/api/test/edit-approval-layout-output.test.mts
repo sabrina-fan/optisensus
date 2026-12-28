@@ -199,3 +199,21 @@ test('受限配方拒绝非法排版，渲染清单不能替换已确认色板�
     ])
   }
 })
+
+import { displayFrame } from '../src/edit-approval/display.ts'
+test('CY-LAYOUT-FRAME 转场和字幕未就位时跳过中点，指定帧与手选优先', () => {
+  const span = { start: 10, end: 90 }
+  const timed = {
+    ...span,
+    stable: [
+      { start: 22, end: 33 },
+      { start: 60, end: 86 },
+    ],
+  }
+  assert.equal(displayFrame(span).frame, 50)
+  assert.equal(displayFrame(timed).frame, 73)
+  assert.equal(displayFrame({ ...timed, proposal: 90 }).frame, 73)
+  assert.equal(displayFrame({ ...timed, proposal: 15 }).frame, 15)
+  assert.equal(displayFrame({ ...timed, proposal: 15, manual: 89 }).frame, 89)
+  assert.throws(() => displayFrame({ ...span, manual: 90 }), /重新选择/u)
+})

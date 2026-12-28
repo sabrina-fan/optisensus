@@ -58,6 +58,7 @@ export type EditBinding = {
   proposalTitle: string
   proposalKind: 'layouts' | 'reference'
   proposalLayoutKey: LayoutKey
+  proposalFrame?: number
   referencePalette?: string[]
   analysisId: string | null
   referenceInterval: ReferenceInterval | null
@@ -108,6 +109,7 @@ export type SampleRange = {
 }
 
 export type LockedScreenshotSnapshot = {
+  manualFrames?: Record<string, number>
   formatVersion: 1
   mode: EditScreenshotMode
   approvedVersion: number
@@ -171,6 +173,7 @@ export type RenderArtifact = {
 }
 
 export type EditApprovalState = {
+  manualFrames?: Record<string, number>
   formatVersion: 1
   title: string
   screenshotMode: EditScreenshotMode

@@ -23,6 +23,7 @@ export type LayoutOption = {
 type ProposalCitation = { frameIndex: number; note: string }
 
 export type ProposalContent = {
+  frame?: number
   title: string
   summary: string
   layoutKey: LayoutKey

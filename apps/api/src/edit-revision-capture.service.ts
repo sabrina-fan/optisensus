@@ -18,7 +18,12 @@ export class EditRevisionCaptureService {
   ) {}
 
   async auto(
-    request: { scope: EditApprovalHttpScope; route: EditApprovalRoute; layout?: 'prepare' | 'existing' },
+    request: {
+      scope: EditApprovalHttpScope
+      route: EditApprovalRoute
+      frame?: number
+      layout?: 'prepare' | 'existing'
+    },
     artifact: RenderArtifact,
     check: () => Promise<void>,
   ) {
@@ -45,7 +50,7 @@ export class EditRevisionCaptureService {
     })
     if (result.kind !== 'found') unavailable('无法核验当前视频')
     const probe = result.value
-    const all = framePlans(probe, artifact)
+    const all = framePlans(probe, artifact, request.frame)
     const plans = request.layout ? all.slice(1, 2) : all
     const store = await this.database.store()
     const images = []

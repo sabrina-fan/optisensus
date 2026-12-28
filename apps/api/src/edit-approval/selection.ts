@@ -57,6 +57,7 @@ function lockedDraft(
   const state = flow.state
   return {
     formatVersion: 1,
+    ...(state.manualFrames ? { manualFrames: state.manualFrames } : {}),
     mode: state.screenshotMode,
     approvedVersion: flow.version,
     lockedAt: now,
