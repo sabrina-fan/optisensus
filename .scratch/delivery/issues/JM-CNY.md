@@ -10,7 +10,13 @@
 
 **范围决定**　[API 人民币计费](../cny-decision.md)
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　t17c 负责 API，t17g 负责 Web，t4r 负责联测
+
+**复用核对**　沿用 c430ea88 的逐段准入和 bbc4c8c8 的积分隔离。人民币费用只认原单实扣。
+
+**写入文件**　Optisensus/apps/api/src/jm/budget-estimate.ts、Optisensus/apps/api/src/jm/budget-settle.ops.ts、Optisensus/apps/web/app/workbench/[workbench]/projects/[projectId]/narration/NarrationBudgetPanel.tsx、Optisensus/.scratch/delivery/evidence/JM-CNY.md
 
 **归属与依据**　Optisensus 负责 JM-009/010 业务接口、预算视图与 UI-006。对照原版生成控制、credit_estimate.py、server.py 和确认稿 598d2f2a。复用已验逐段核额与现有网页积分改动，先核对 c430ea88 的合入情况。与 [MP-COST](MP-COST.md) 按冻结样例并行，最终签收须双仓贯通。
 

@@ -8,7 +8,13 @@
 
 **范围决定**　[API 人民币计费](../cny-decision.md)
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　t4r 与 t17b
+
+**复用核对**　复用统一用量、调用人授权和预算预留。计价与逐单凭证区分处理，见 [分组记录](../evidence/MP-COST.md)。
+
+**写入文件**　tc-agent-runtime/platform/database/src/model-cost.ts、tc-agent-runtime/platform/api/src/models/http.ts、Optisensus/apps/api/src/model-cost.ts、Optisensus/apps/api/src/budget-model-cost.ts、Optisensus/tools/formal/ModelCost.smt2、Optisensus/.scratch/delivery/evidence/MP-COST.md
 
 **归属与依据**　承接 MP-005 和 JM-009。tc-agent-runtime 负责价目、用量、账单匹配和计量，Optisensus 消费统一结果。先跑通 Seedance 视频，IC、CY、JM 同类调用共用规则。与 JM-CNY 并行，沿用 MP-CNY 样例和契约。
 
