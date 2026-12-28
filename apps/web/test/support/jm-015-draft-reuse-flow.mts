@@ -39,6 +39,7 @@ export const DRAFT_NAME = 'JM-015 任务A未保存草稿名'
 
 export async function setupJm015ReuseState(): Promise<Jm015ReuseState> {
   const services = await startNarrationWebServices({
+    budgetProtocol: 'legacy',
     screenshotDir: '.scratch/delivery/evidence/JM-015',
     label: 'JM-015 草稿模板复用与复制换装',
     batch: 'jm015web',

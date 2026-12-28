@@ -1,3 +1,4 @@
+import { useJmCny } from './JmMoney.tsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   errorMessageOf,
@@ -222,7 +223,8 @@ export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetS
   const { currentTask } = options
   const { budget, budgetLoading, loadBudget, conflict } = useBudgetQuote(options, capEdit)
   useEffect(() => setCapEdit(null), [currentTask?.id])
-  const saved = budgetFields(currentTask)
+  const fields = budgetFields(currentTask)
+  const saved = { ...fields, budgetCny: useJmCny() ? (fields.budgetCny ?? '') : undefined }
   const budgetCapDraft = capEdit ?? saved
   const ctx: MutationCtx = {
     ...options,
@@ -235,7 +237,13 @@ export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetS
     budgetCapDraft,
     budgetLoading,
     setBudgetCapDraft: (value) =>
-      setCapEdit(value.budget === saved.budget && value.creditBudget === saved.creditBudget ? null : value),
+      setCapEdit(
+        value.budget === saved.budget &&
+          value.budgetCny === saved.budgetCny &&
+          value.creditBudget === saved.creditBudget
+          ? null
+          : value,
+      ),
     ...budgetHandlers(ctx, loadBudget, budgetCapDraft),
   }
 }

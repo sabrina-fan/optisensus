@@ -1,4 +1,7 @@
 'use client'
+import { cnyIssue, SegmentCosts } from './JmCosts.tsx'
+import { yuan } from '../../../../../../lib/jm-cny.ts'
+import { useJmCny } from './JmMoney.tsx'
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { plannedCredits, segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
@@ -82,12 +85,33 @@ function CostItems({ items }: { items: string[] }) {
   ))
 }
 
-export function useSegmentPrice(task: JmTask, index: number, generation: NarrationGenerationState) {
+type SegmentPrice = { ready: boolean; authorized: boolean; message: ReactNode; pendingBill?: boolean }
+export function useSegmentPrice(
+  task: JmTask,
+  index: number,
+  generation: NarrationGenerationState,
+): SegmentPrice {
+  const cny = useJmCny()
   const { budget, reason } = useContext(PricingContext)
   const issue = reason ?? priceIssue(budget, generation, task)
   if (issue) return { ready: false, authorized: false, message: issue }
   const row = budget?.rows.find((entry) => entry.index === index)
   if (!budget || !row) return { ready: false, authorized: true, message: '暂无本段报价，请刷新费用估算。' }
+  if (cny) {
+    const block = cnyIssue(budget, row)
+    return {
+      pendingBill:
+        row.state === 'review_required' || row.cost_state === 'pending' || row.cost_state === 'conflict',
+      ready: !block,
+      authorized: !block,
+      message: (
+        <>
+          {block ?? '本段可提交'} · 任务可用 {yuan(budget.available_amount_cny)}
+          <SegmentCosts item={row} />
+        </>
+      ),
+    }
+  }
   return segmentPrice(task, budget, row)
 }
 
@@ -111,8 +135,10 @@ function segmentPrice(task: JmTask, budget: BudgetView, row: BudgetView['rows'][
 }
 
 export function CostSummary({ task }: { task: JmTask | null }) {
+  const cny = useJmCny()
   const { budget, reason } = useContext(PricingContext)
   if (!task) return null
+  if (cny) return <CnySummary task={task} budget={reason ? null : budget} />
   const quote =
     !reason && budget?.pricing_status === 'configured' && budget.rows.length > 0
       ? budget.estimated_total
@@ -128,4 +154,37 @@ export function CostSummary({ task }: { task: JmTask | null }) {
       />
     </small>
   )
+}
+
+function CnySummary({ task, budget }: { task: JmTask; budget: BudgetView | null }) {
+  return (
+    <small data-testid="jm-cost-summary">
+      {!budget ? (
+        '待核价'
+      ) : (
+        <CostItems
+          items={[
+            '预计 ' + yuan(budget.estimated_total_cny),
+            '预留 ' + yuan(budget.reserved_total_cny),
+            '任务可用 ' + yuan(budget.available_amount_cny),
+          ]}
+        />
+      )}{' '}
+      · {task.libraryName ?? '未套用人物与音色'}
+    </small>
+  )
+}
+
+export function useAuthorizedBudget(budget: BudgetView | null) {
+  const { reason } = useContext(PricingContext)
+  const cny = useJmCny()
+  // 保留历史预留与对账事实，当前授权失效后不能继续展示或使用本次报价。
+  if (!budget || !cny || !reason) return budget
+  return {
+    ...budget,
+    estimated_total_cny: null,
+    estimated_remaining_cny: null,
+    shortfall_cny: null,
+    rows: budget.rows.map((row) => ({ ...row, estimated_amount_cny: null, can_reserve: false })),
+  }
 }

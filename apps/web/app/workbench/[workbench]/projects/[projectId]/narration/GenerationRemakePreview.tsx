@@ -1,4 +1,5 @@
 'use client'
+import { useJmCny } from './JmMoney.tsx'
 
 import type {
   JmRemakeBlocker,
@@ -40,6 +41,7 @@ function RemakeHeader({ preview }: { preview: JmRemakePreview }) {
 
 function RemakePricing({ preview }: { preview: JmRemakePreview }) {
   const index = preview.segmentIndex
+  const cny = useJmCny()
   const cost = preview.cost
   return (
     <>
@@ -51,10 +53,10 @@ function RemakePricing({ preview }: { preview: JmRemakePreview }) {
         }
         data-pricing-status={cost.pricingStatus}
       >
-        {remakeCostText(cost)}
+        {remakeCostText(cost, cny)}
       </p>
       <p className={styles.metaText} data-testid={`narration-remake-budget-${index}`}>
-        {remakeBudgetText(cost)}
+        {remakeBudgetText(cost, cny)}
       </p>
       <p className={styles.metaText} data-testid={`narration-remake-plan-${index}`}>
         {remakePlanText(preview.plan, preview.model)}
@@ -236,6 +238,7 @@ function RemakeActions(props: {
 
 export function GenerationRemakePreview(props: GenerationRemakePreviewProps) {
   const { preview, action, working, canWrite, onConfirm, onCancel } = props
+  const cny = useJmCny()
   const index = preview.segmentIndex
   return (
     <section
@@ -259,6 +262,7 @@ export function GenerationRemakePreview(props: GenerationRemakePreviewProps) {
         working={working}
         canWrite={canWrite}
         eligible={
+          (!cny || preview.cost.currency === 'CNY') &&
           preview.eligible &&
           preview.cost.pricingStatus === 'configured' &&
           preview.cost.additionalEstimatedAmount !== null

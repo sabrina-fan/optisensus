@@ -1,3 +1,4 @@
+import { useJmCny } from './JmMoney.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { fetchJmGeneration, jmGenerationErrorInfo } from '../../../../../../lib/jm-generation-client.ts'
 import type { JmGenerationView, JmRemakePreview } from '../../../../../../lib/jm-generation-types.ts'
@@ -100,6 +101,7 @@ function useGenerationActions(
   }, [dataState.data?.taskVersion])
 
   const deps: GenerationActionDeps = {
+    cny: useJmCny(),
     options,
     dataState: {
       data: dataState.data,

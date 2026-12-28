@@ -1,3 +1,4 @@
+import { useJmCny } from './JmMoney.tsx'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import { budgetFields, formFromTask, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
@@ -56,6 +57,7 @@ function applyBudgetTask(core: ReturnType<typeof useEditorCore>, task: JmTask | 
   const saved = budgetFields(task)
   core.setForm((form) => ({
     ...form,
+    budgetCny: form.budgetCny === before.budgetCny ? saved.budgetCny : form.budgetCny,
     budget: form.budget === before.budget ? saved.budget : form.budget,
     creditBudget: form.creditBudget === before.creditBudget ? saved.creditBudget : form.creditBudget,
   }))
@@ -63,7 +65,7 @@ function applyBudgetTask(core: ReturnType<typeof useEditorCore>, task: JmTask | 
 
 export function useNarrationEditor(options: NarrationEditorOptions): NarrationEditorState {
   const core = useEditorCore(options)
-  const context: EditorContext = { ...options, ...core }
+  const context: EditorContext = { ...options, ...core, cny: useJmCny() }
   const budgetState = useNarrationBudget({
     ...options,
     currentTask: core.currentTask,

@@ -1,3 +1,4 @@
+import { cnyFromMicros } from '../../lib/cny.ts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { expect, type Page, type Response } from '@playwright/test'
@@ -107,18 +108,23 @@ function generationPath(services: NarrationWebServices, taskId: string, suffix =
   return `${taskBase(services)}/${taskId}/generation${suffix}`
 }
 
-export async function seedGenerationWebUsage(services: NarrationWebServices): Promise<void> {
+export async function seedGenerationWebUsage(
+  services: NarrationWebServices,
+  options?: { limit: number; ratePerSecond: number },
+): Promise<void> {
   for (const model of new Set([WEB_GEN_MODEL_ID, WEB_GEN_ASYNC_MODEL_ID])) {
     const budget = await ownerApi(services, 'PUT', `${workspaceBase(services)}/usage/budgets`, {
       userId: services.ownerUserId,
       model,
       unit: 'provider_fee_micros',
-      limitAmount: WEB_GEN_ACCOUNT_LIMIT,
+      ...(options
+        ? { limitAmountCny: cnyFromMicros(options.limit) }
+        : { limitAmount: WEB_GEN_ACCOUNT_LIMIT }),
     })
     assert.equal(budget.status, 200, `设置生成模型预算失败: ${budget.text}\n${services.apiOutput()}`)
     for (const [taskKind, estimateAmount] of [
-      ['jm_video_720p', WEB_GEN_RATE_720],
-      ['jm_video_480p', WEB_GEN_RATE_480],
+      ['jm_video_720p', options?.ratePerSecond ?? WEB_GEN_RATE_720],
+      ['jm_video_480p', options?.ratePerSecond ?? WEB_GEN_RATE_480],
     ] as const) {
       const rule = await ownerApi(services, 'POST', `${workspaceBase(services)}/usage/pricing-rules`, {
         taskKind,
@@ -128,6 +134,7 @@ export async function seedGenerationWebUsage(services: NarrationWebServices): Pr
           {
             unit: 'provider_fee_micros',
             estimateAmount,
+            ...(options ? { estimateAmountCny: cnyFromMicros(estimateAmount) } : {}),
             multiplierNumerator: 1,
             multiplierDenominator: 1,
           },
@@ -235,6 +242,7 @@ export async function createGenerationTaskViaApi(
   services: NarrationWebServices,
   input: {
     name: string
+    budgetCny?: string
     segments: { text: string; duration: number }[]
     profileKey: string
     modelParameters?: Record<string, unknown>
@@ -246,7 +254,9 @@ export async function createGenerationTaskViaApi(
     script: input.segments.map((segment) => segment.text).join('\n'),
     scene: 'JM-010 合成场景',
     speed: 4,
-    budget: 5000,
+    ...(input.budgetCny !== undefined
+      ? { budget_cny: { currency: 'CNY', amount: input.budgetCny } }
+      : { budget: 5000 }),
     segments: input.segments,
     modelProfileKey: input.profileKey,
     modelParameters: input.modelParameters
