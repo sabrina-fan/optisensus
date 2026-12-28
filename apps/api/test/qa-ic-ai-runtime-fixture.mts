@@ -154,7 +154,7 @@ export async function startQaAiRuntime() {
   const credentialKey = randomBytes(32).toString('hex')
   await startPlatformServices({ setup: s, gateway, credentialKey, admin })
   const { client, group, ctx } = await createAccountContext(s)
-  await publishProfile({
+  const authorize = await publishProfile({
     setup: s,
     group,
     admin,
@@ -162,7 +162,7 @@ export async function startQaAiRuntime() {
     vendorSecret: vendor.secret,
   })
   await configureRuntimeBudget(s, group)
-  return buildRuntime({ setup: s, client, group, ctx, vendor, gateway, credentialKey })
+  return { authorize, ...buildRuntime({ setup: s, client, group, ctx, vendor, gateway, credentialKey }) }
 }
 
 export type QaAiRuntime = Awaited<ReturnType<typeof startQaAiRuntime>>

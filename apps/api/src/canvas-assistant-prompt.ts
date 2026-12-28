@@ -169,7 +169,9 @@ function instructions(
   state: DialogExtras['agentState'],
 ) {
   const protocol =
-    input.toolMode && hasTools ? '使用本轮指定的 JSON 工具协议。' : '优先使用模型原生 Tool Calling。'
+    (input.toolMode === 'structured-json' || input.toolMode === 'prompt-json') && hasTools
+      ? '使用本轮指定的 JSON 工具协议。'
+      : '优先使用模型原生 Tool Calling。'
   const selected = context?.nodes.filter((node) => context.selectedNodeIds.includes(node.id)) ?? []
   const defaults = input.systemSkill
     ? []

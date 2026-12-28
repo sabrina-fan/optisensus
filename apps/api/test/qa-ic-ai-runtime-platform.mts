@@ -209,7 +209,7 @@ export async function publishProfile(input: {
   readonly admin: AdminKey
   readonly vendorEndpoint: string
   readonly vendorSecret: string
-}): Promise<void> {
+}) {
   const post = adminPost({ setup: input.setup, group: input.group, admin: input.admin })
   await post(
     'credentials',
@@ -223,7 +223,11 @@ export async function publishProfile(input: {
   )
   await post('profiles', profileBody(input.vendorEndpoint), 201)
   await post('profiles/' + QA_IC_AI_PROFILE + '/publish', {}, 201)
-  await post('profiles/' + QA_IC_AI_PROFILE + '/authorization', { state: 'active' })
+  const authorize = async (state: 'active' | 'revoked') => {
+    await post('profiles/' + QA_IC_AI_PROFILE + '/authorization', { state })
+  }
+  await authorize('active')
+  return authorize
 }
 
 export async function configureRuntimeBudget(s: QaLoadSetup, group: SyntheticGroup): Promise<void> {

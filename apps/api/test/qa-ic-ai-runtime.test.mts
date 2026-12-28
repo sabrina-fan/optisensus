@@ -1,3 +1,16 @@
+import {
+  autoProfile,
+  autoNativeCall,
+  autoEdit,
+  autoRestricted,
+  autoError,
+  runAutoScenario,
+  autoBudget,
+  autoFailed,
+  autoPlain,
+  autoHistory,
+  autoRevoke,
+} from './qa-ic-ai-runtime-auto.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { startQaAiRuntime, type QaAiRuntime } from './qa-ic-ai-runtime-fixture.mts'
@@ -34,3 +47,18 @@ test('IC-010 百炼原生回退信号拒绝且同键重试不重复送单或计�
 test('IC-010 撤销画布助手授权后新请求与原单重放均被拒绝且无出站', async (t) => {
   await runRevokeScenario(runtime, (line) => t.diagnostic(line))
 })
+
+test('IC-010 自动模式按专用信号切换协议一次，独立计量并重放原单', async () => {
+  await runAutoScenario(runtime)
+})
+test('自动模式保留同轮原生工具结果及后续历史', () => autoHistory(runtime))
+test('自动模式首笔返回前撤权不再出站', () => autoRevoke(runtime))
+test('自动模式第二笔失败原键重查不重发', () => autoFailed(runtime))
+test('自动模式示例正文与无授权信号不触发切换', () => autoPlain(runtime))
+test('自动模式第二笔预算不足不出站', () => autoBudget(runtime))
+test('自动模式切换后持续约束工具和节点范围', () => autoRestricted(runtime))
+test('自动模式原生错误中含信号不重发', () => autoError(runtime))
+test('自动模式原生信号伴随合法调用仍按原生继续，信号不写历史', () => autoNativeCall(runtime))
+test('自动模式写入回退和同键重放只生成一个待确认提案', () => autoEdit(runtime))
+
+test('自动模式中台撤销档案后拒绝下一笔及成功重放', () => autoProfile(runtime))

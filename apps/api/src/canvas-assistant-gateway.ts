@@ -11,6 +11,7 @@ import type { turnTools } from './canvas-assistant/turn-scope.js'
 import { checkModel } from './canvas-assistant/turn-history.js'
 
 export type AssistantAuditInput = {
+  id?: string
   action: string
   outcome: 'ok' | 'denied' | 'error'
   grantId?: string
@@ -123,15 +124,28 @@ function connection(gateway: PlatformGatewayService, scope: AssistantScope) {
   const caller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
   return { client, traceId, caller }
 }
+async function currentProfile(deps: GatewayDependencies, scope: AssistantScope) {
+  const { client, traceId, caller } = connection(deps.gateway, scope)
+  const profiles = await client.listCapabilities(caller, { purpose: 'text.generate' }, traceId)
+  const profile = profiles.find((item) => item.profileKey === deps.input.profileKey)
+  if (
+    deps.input.toolMode === 'auto' &&
+    (!profile?.available ||
+      profile.purpose !== 'text.generate' ||
+      !profile.capabilities.includes('text.generate'))
+  )
+    return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '当前档案未授权文本生成')
+  return profile
+}
+
 export async function requireProfile(
   deps: GatewayDependencies,
   scope: AssistantScope,
   model: ModelInvocationInput['expectedModel'],
   operation: 'read' | 'submit' = 'submit',
 ) {
-  const { client, traceId, caller } = connection(deps.gateway, scope)
-  const profiles = await client.listCapabilities(caller, { purpose: 'text.generate' }, traceId)
-  const profile = profiles.find((item) => item.profileKey === deps.input.profileKey)
+  const profile = await currentProfile(deps, scope)
+  if (!model && profile && deps.input.toolMode === 'auto') return profile
   if (!model || !profile?.available || profile.modelId !== model.modelId)
     return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '模型未授权或型号已变化')
   if (operation === 'submit') requireVersion(model, profile)

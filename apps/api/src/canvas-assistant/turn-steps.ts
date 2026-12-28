@@ -1,4 +1,4 @@
-import { invocationOptions, jsonProtocol } from './tool-mode.js'
+import { invocationOptions, jsonProtocol, type ToolMode } from './tool-mode.js'
 import { isDialogTool } from './dialog-tools.js'
 import {
   beginRequest,
@@ -17,6 +17,7 @@ import { assertCanvasContext, instructedSystem } from './context-budget.js'
 import { selectCanvasHistory } from './history-window.js'
 import {
   auditPlanFailure,
+  requireProfile,
   invokeModel,
   failInvocation,
   validateInvocation,
@@ -24,7 +25,12 @@ import {
 } from '../canvas-assistant-gateway.js'
 import { assistantPrompt, protocol, nextMessages } from '../canvas-assistant-prompt.js'
 import { digest } from './turn-key.js'
-import { parseAssistantStep, type ParsedOutput } from '../canvas-assistant-output.js'
+import {
+  fallbackSignal,
+  parseAutoStep,
+  parseAssistantStep,
+  type ParsedOutput,
+} from '../canvas-assistant-output.js'
 import { assistantFail } from './errors.js'
 import { loadActiveGrant, recheck, type AssistantRunDeps, type TurnInput } from './turn-session.js'
 
@@ -54,16 +60,18 @@ async function planCalls(
   }
 }
 
-async function prepareStepRun(deps: AssistantRunDeps, turn: TurnInput, prior: Prior) {
-  const { scope, grant, canvas, key, fingerprint } = turn
-  if (!deps.input.idempotencyKey && grant?.allowedTools.some(isDialogTool))
-    return assistantFail('INVALID_ASSISTANT_INPUT', '会话工具需要请求键')
-  const options = invocationOptions(deps.input.toolMode, turn.tools)
-  const agentState = resumeDialog(deps.input, prior.dialog)
+function stepProtocol(
+  deps: AssistantRunDeps,
+  turn: TurnInput,
+  agentState: ReturnType<typeof resumeDialog>,
+  mode: ToolMode,
+) {
+  const { canvas, grant } = turn
+  const options = invocationOptions(mode, turn.tools)
   const prompt = assistantPrompt(
     canvas,
     grant,
-    deps.input,
+    { ...deps.input, toolMode: mode },
     turn.tools.map((tool) => tool.name),
     {
       state: agentState,
@@ -76,11 +84,26 @@ async function prepareStepRun(deps: AssistantRunDeps, turn: TurnInput, prior: Pr
     },
   )
   const [base, message] = prompt.messages
-  const system = { ...base, content: base.content + options.guidance }
+  const fallback =
+    deps.input.toolMode === 'auto' && grant && options.tools
+      ? '\n若确需使用本轮工具却无法发起原生调用，请单独返回 ' + fallbackSignal + '。能直接回答时正常作答。'
+      : ''
+  const system = { ...base, content: base.content + options.guidance + fallback }
   const current = { ...message, content: message.content + dialogContext(agentState) }
+  const budgetSystem = { ...system, content: instructedSystem(system.content, deps.instruction) }
+  return { ...options, prompt, system, current, budgetSystem, mode }
+}
+
+async function prepareStepRun(deps: AssistantRunDeps, turn: TurnInput, prior: Prior) {
+  const { scope, grant, key, fingerprint } = turn
+  if (!deps.input.idempotencyKey && grant?.allowedTools.some(isDialogTool))
+    return assistantFail('INVALID_ASSISTANT_INPUT', '会话工具需要请求键')
+  const agentState = resumeDialog(deps.input, prior.dialog)
+  const mode = deps.input.toolMode === 'auto' ? 'native' : (deps.input.toolMode ?? 'native')
+  const options = stepProtocol(deps, turn, agentState, mode)
+  const { budgetSystem, current } = options
   const recovery = await beginRequest(deps, turn, prior.dialog)
   const runtime = { scope, recovery, key: key.id, fingerprint, recheck: () => recheck(deps, turn) }
-  const budgetSystem = { ...system, content: instructedSystem(system.content, deps.instruction) }
   const retained = selectCanvasHistory(
     prior,
     [budgetSystem],
@@ -90,7 +113,7 @@ async function prepareStepRun(deps: AssistantRunDeps, turn: TurnInput, prior: Pr
   )
   const memory = createMemory(deps, runtime, prior)
   await memory.prepare()
-  return { ...options, prompt, system, current, recovery, budgetSystem, retained, memory, agentState }
+  return { ...options, recovery, retained, memory, agentState }
 }
 
 async function stepMessages(
@@ -118,12 +141,25 @@ async function stepMessages(
   return { context, historyRange, active: next }
 }
 
-async function performStep(
+type StepFrame = { step: number; selected: Awaited<ReturnType<typeof stepMessages>> }
+
+async function pinProfile(deps: AssistantRunDeps, turn: TurnInput, prior: Prior, prepared: Prepared) {
+  const profile = await requireProfile(
+    deps,
+    turn.scope,
+    prior.model,
+    prepared.recovery === 'initial' ? 'submit' : 'read',
+  )
+  prior.model ??= { modelId: profile.modelId, configVersion: profile.configVersion }
+  return profile
+}
+
+async function invokeStep(
   deps: AssistantRunDeps,
   turn: TurnInput,
   prior: Prior,
   prepared: Prepared,
-  frame: { step: number; selected: Awaited<ReturnType<typeof stepMessages>> },
+  frame: StepFrame,
 ) {
   const { scope, grant, canvas, key, fingerprint } = turn
   const { tools, system, recovery } = prepared
@@ -131,21 +167,68 @@ async function performStep(
     step,
     selected: { context, historyRange, active },
   } = frame
-  if (deps.skill) await recheck(deps, turn)
+  const auto = deps.input.toolMode === 'auto'
+  if (deps.skill || auto) await recheck(deps, turn)
   else await loadActiveGrant(deps, scope)
-  const stepKey = 'asst-' + digest([key.id, fingerprint, canvas.version, step])
+  const identity = [key.id, fingerprint, canvas.version, step]
+  if (auto) identity.push(prepared.mode)
+  const stepKey = 'asst-' + digest(identity)
+  const checkedProfile = auto ? await pinProfile(deps, turn, prior, prepared) : undefined
   const invocation = await invokeModel(deps, scope, {
     tools,
     responseFormat: prepared.responseFormat,
     historyRange,
     idempotencyKey: stepKey,
+    ...(checkedProfile && { checkedProfile }),
     messages: [system, ...context, ...prior.messages, ...active],
     expectedModel: prior.model,
     recovery,
   })
+  if (auto) await auditStep(deps, turn, invocation, step, prepared.mode)
   await validateInvocation(deps, grant, prior.model, invocation)
   prior.model ??= { modelId: invocation.modelId, configVersion: invocation.configVersion }
-  const parsed = parseAssistantStep(invocation.output, step, turn.tools.length > 0, deps.input.toolMode)
+  return invocation
+}
+
+async function auditStep(
+  deps: AssistantRunDeps,
+  turn: TurnInput,
+  invocation: InvocationLike,
+  step: number,
+  mode: ToolMode,
+) {
+  const { grant } = turn
+  await deps.auditSafe({
+    id: 'aud_' + digest([turn.key.id, invocation.invocationId]),
+    action: 'assistant.model',
+    outcome: invocation.status === 'succeeded' && !invocation.error ? 'ok' : 'error',
+    ...(grant && { grantId: grant.id }),
+    details: {
+      invocationId: invocation.invocationId,
+      profileKey: invocation.profileKey,
+      modelId: invocation.modelId,
+      step,
+      mode,
+    },
+  })
+}
+
+async function performStep(
+  deps: AssistantRunDeps,
+  turn: TurnInput,
+  prior: Prior,
+  prepared: Prepared,
+  frame: StepFrame,
+) {
+  const invocation = await invokeStep(deps, turn, prior, prepared, frame)
+  const { grant } = turn
+  const { step } = frame
+  const auto = deps.input.toolMode === 'auto'
+  if (auto && invocation.error)
+    return failInvocation(deps, grant, invocation, invocation.error.code, '模型调用未成功')
+  const decode = auto ? parseAutoStep : parseAssistantStep
+  const parsed = decode(invocation.output, step, turn.tools.length > 0, prepared.mode)
+  if (parsed === null) return null
   if (!parsed) return failInvocation(deps, grant, invocation, 'invalid_response', '模型输出格式不合法')
   if (deps.skill || (deps.input.toolMode && grant)) await recheck(deps, turn)
   const plan = await planCalls(turn, deps, parsed, invocation)
@@ -167,15 +250,22 @@ function recordStep(
 
 export async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Prior) {
   const prepared = await prepareStepRun(deps, turn, prior)
-  const { prompt, current, retained, memory, guidance } = prepared
+  const { prompt, current, retained, memory } = prepared
   const transcript: Record<string, unknown>[] = [{ role: 'user', content: prompt.user }]
   const results: PlanResult['results'] = []
   const toolInvocationIds: string[] = []
   const seen = new Set<string>()
   let active: Record<string, unknown>[] = [current]
-  for (let step = 0; step < 12; step++) {
+  let step = 0
+  while (step < 12) {
     const selected = await stepMessages(deps, prior, prepared, transcript, active)
-    const { invocation, parsed, plan } = await performStep(deps, turn, prior, prepared, { step, selected })
+    const result = await performStep(deps, turn, prior, prepared, { step, selected })
+    if (!result) {
+      Object.assign(prepared, stepProtocol(deps, turn, prepared.agentState, 'structured-json'))
+      continue
+    }
+    step++
+    const { invocation, parsed, plan } = result
     const completed = recordStep(prepared, transcript, parsed, plan)
     results.push(...plan.results)
     toolInvocationIds.push(...plan.results.map(() => invocation.invocationId))
@@ -204,7 +294,9 @@ export async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: P
       )
     seen.add(signature)
     // 仅发送时复用本轮已裁剪的首条消息，历史与压缩输入仍用原始 transcript。
-    active = guidance ? [current, ...transcript.slice(1)] : nextMessages(transcript, last, prompt.context)
+    active = prepared.guidance
+      ? [current, ...transcript.slice(1)]
+      : nextMessages(transcript, last, prompt.context)
   }
   return assistantFail('ASSISTANT_INVOCATION_FAILED', '工具调用超过步数上限')
 }

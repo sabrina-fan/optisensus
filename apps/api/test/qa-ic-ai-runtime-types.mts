@@ -7,6 +7,7 @@ export type JsonRecord = Record<string, unknown>
 export type VendorReply = {
   readonly id?: string
   readonly status?: number
+  readonly beforeReply?: () => Promise<void>
   readonly body: JsonRecord
 }
 
@@ -40,6 +41,7 @@ export type BusinessSummary = {
     readonly settledAmount: number
   }[]
   readonly reservations: {
+    readonly updatedAt: string
     readonly id: string
     readonly taskId: string
     readonly accountId: string

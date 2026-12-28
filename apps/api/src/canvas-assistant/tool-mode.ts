@@ -6,14 +6,14 @@ import { assistantFail } from './errors.js'
 import type { AssistantToolContext } from './types.js'
 import type { turnTools } from './turn-scope.js'
 
-export type ToolMode = 'native' | 'structured-json' | 'prompt-json'
+export type ToolMode = 'auto' | 'native' | 'structured-json' | 'prompt-json'
 
 export function validMode(mode: unknown): mode is ToolMode {
-  return mode === 'native' || mode === 'structured-json' || mode === 'prompt-json'
+  return mode === 'auto' || mode === 'native' || mode === 'structured-json' || mode === 'prompt-json'
 }
 
 export function invocationOptions(mode: ToolMode | undefined, definitions: ReturnType<typeof turnTools>) {
-  if (!mode || mode === 'native' || !definitions.length)
+  if (!mode || mode === 'auto' || mode === 'native' || !definitions.length)
     return { tools: definitions.length ? definitions : undefined, guidance: '', responseFormat: undefined }
   const schema = {
     type: 'object',
