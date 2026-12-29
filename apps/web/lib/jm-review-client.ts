@@ -1,3 +1,4 @@
+import { withNarrationAccess } from './narration-access.ts'
 import { UploadPartError } from './upload-grant.ts'
 import { uploadJmParts } from './jm-upload-part.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
@@ -87,7 +88,7 @@ async function request<T>(
   parse: Parser<T>,
   invalidMessage: string,
 ): Promise<T> {
-  const { status, payload } = await send(path, method, body)
+  const { status, payload } = await withNarrationAccess(path, method, () => send(path, method, body))
   const parsed = parse(payload)
   if (parsed === undefined) {
     throw new JmReviewClientError('JM_SEGMENT_REVIEW_RESPONSE_INVALID', invalidMessage, status)

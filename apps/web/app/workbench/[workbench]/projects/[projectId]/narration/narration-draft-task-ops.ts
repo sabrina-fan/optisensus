@@ -1,6 +1,7 @@
 import { formFromTask } from '../../../../../../lib/narration-form.ts'
 import {
   draftStorageKey,
+  legacyDraftStorageKey,
   editorBaselineOf,
   newerDraft,
   readLocalDraft,
@@ -125,7 +126,8 @@ export async function openTaskDraft(
   try {
     const [task, serverDraft] = await fetchOpenData(opts, taskId)
     if (runtime.openSeq !== seq) return
-    const localKey = draftStorageKey(opts.workspaceId, opts.projectId, task.id, task.round_key)
+    removeLocalDraft(legacyDraftStorageKey(opts.workspaceId, opts.projectId, task.id, task.round_key))
+    const localKey = draftStorageKey(opts.actor, opts.workspaceId, opts.projectId, task.id, task.round_key)
     const candidate = newerDraft(
       draftForTask(serverDraft, task),
       draftForTask(readLocalDraft(localKey), task),
@@ -158,7 +160,7 @@ export async function afterExplicitSaveDraft(
   setters.setConflict(false)
   runtime.restoredPrompts = null
   const opts = optionsRef.current
-  removeLocalDraft(draftStorageKey(opts.workspaceId, opts.projectId, task.id, task.round_key))
+  removeLocalDraft(draftStorageKey(opts.actor, opts.workspaceId, opts.projectId, task.id, task.round_key))
   runtime.active = null
   if (!hadDraft) {
     setters.setStatus('idle')
@@ -206,7 +208,7 @@ export function discardConflictDraft(
   const task = opts.currentTask
   const draft = runtime.conflict
   if (!task || !draft) return
-  removeLocalDraft(draftStorageKey(opts.workspaceId, opts.projectId, task.id, task.round_key))
+  removeLocalDraft(draftStorageKey(opts.actor, opts.workspaceId, opts.projectId, task.id, task.round_key))
   runtime.conflict = null
   setConflict(false)
   runtime.active = null

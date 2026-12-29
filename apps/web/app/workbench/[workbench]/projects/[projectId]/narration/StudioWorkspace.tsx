@@ -3,7 +3,13 @@
 import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { ProjectChange, ProjectChangeBusy } from './project-change.ts'
 import { useStudioEntry } from './use-studio-entry.ts'
-import { useState } from 'react'
+import { narrationProjectPath } from '../../../../../../lib/narration-client.ts'
+import {
+  bindNarrationAccess,
+  narrationAccess,
+  type AccessLoss,
+} from '../../../../../../lib/narration-access.ts'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import type { NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import { LibraryManager } from './LibraryManager.tsx'
@@ -217,25 +223,101 @@ function WorkspaceContent(props: ContentProps) {
   )
 }
 
-export function StudioWorkspace({
-  returnScope,
-  workspaceId,
-  projectId,
-  children,
-  projectNavigation,
-  canWrite,
-}: {
+type StudioProps = {
+  actor: string
   returnScope: string | null
   workspaceId: string
   projectId: string
   projectNavigation?: React.ReactNode
   children: React.ReactNode
   canWrite: boolean
-}) {
+}
+
+const recovery = {
+  expired: ['登录已失效', '请重新登录后再打开项目。', '重新登录'],
+  denied: ['无法访问此项目', '请联系项目管理员恢复权限，再重新检查。', '重新检查权限'],
+  changed: ['登录账号已切换', '请按当前账号的权限重新打开项目。', '按当前账号重新加载'],
+} as const
+
+function AccessNotice({ reason }: { reason: AccessLoss }) {
+  const [title, description, action] = recovery[reason]
+  const actions = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    actions.current?.querySelector<HTMLElement>('button, a')?.focus()
+  }, [])
+  return (
+    <section className={studio.main}>
+      <div className={studio.viewer} role="alert">
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+      <div className={styles.actions} ref={actions}>
+        {reason === 'expired' ? (
+          <a className={styles.primaryButton} href="/login">
+            {action}
+          </a>
+        ) : (
+          <button type="button" className={styles.primaryButton} onClick={() => window.location.reload()}>
+            {action}
+          </button>
+        )}
+        <a className={styles.ghostButton} href="/workbench">
+          返回工作台
+        </a>
+      </div>
+    </section>
+  )
+}
+
+export function StudioWorkspace(props: StudioProps) {
+  const { workspaceId, projectId, actor } = props
+  const [loss, setLoss] = useState<AccessLoss | null>(null)
+  const [temporary, setTemporary] = useState(false)
+  useLayoutEffect(() => {
+    const access = narrationAccess(actor, setLoss)
+    const release = bindNarrationAccess(narrationProjectPath(workspaceId, projectId), access)
+    const check = () => {
+      void access.check().then(
+        () => setTemporary(false),
+        () => setTemporary(true),
+      )
+    }
+    window.addEventListener('focus', check)
+    return () => {
+      window.removeEventListener('focus', check)
+      release()
+    }
+  }, [workspaceId, projectId, actor])
+  if (loss) return <AccessNotice reason={loss} />
+  return (
+    <>
+      {temporary && (
+        <p role="alert">
+          暂时无法核对账号，已保留当前内容。{' '}
+          <button type="button" className={styles.ghostButton} onClick={() => window.location.reload()}>
+            重新检查账号
+          </button>
+        </p>
+      )}
+      <ActiveWorkspace {...props} />
+    </>
+  )
+}
+
+function ActiveWorkspace({
+  actor,
+  returnScope,
+  workspaceId,
+  projectId,
+  children,
+  projectNavigation,
+  canWrite,
+}: StudioProps) {
   const data = useNarrationData(workspaceId, projectId)
   const [notice, setNotice] = useState<NarrationNotice | null>(null)
   const models = data.models?.models ?? []
   const editor = useNarrationEditor({
+    actor,
     returnScope,
     workspaceId,
     projectId,

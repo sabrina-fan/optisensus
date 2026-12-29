@@ -10,6 +10,7 @@ import { useNarrationSegmentation, type NarrationSegmentationState } from './use
 
 export type NarrationEditorOptions = {
   returnScope: string | null
+  actor: string
   workspaceId: string
   projectId: string
   models: readonly ModelCapability[]
@@ -62,6 +63,7 @@ export function useEditorCore(options: NarrationEditorOptions): EditorCoreState 
     onPersisted,
   })
   const draft = useNarrationDraft({
+    actor: options.actor,
     workspaceId: options.workspaceId,
     projectId: options.projectId,
     models: options.models,

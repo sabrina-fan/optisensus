@@ -1,3 +1,4 @@
+import { withNarrationAccess } from './narration-access.ts'
 import { tailBindingHint } from './jm-generation-remake-parse.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import { parseErrorEnvelope } from './narration-parse.ts'
@@ -107,7 +108,7 @@ async function request<T>(
   parse: Parser<T>,
   invalidMessage: string,
 ): Promise<T> {
-  const { status, payload } = await send(path, method, body)
+  const { status, payload } = await withNarrationAccess(path, method, () => send(path, method, body))
   const parsed = parse(payload)
   if (parsed === undefined) {
     throw new JmGenerationClientError('JM_GENERATION_RESPONSE_INVALID', invalidMessage, status)

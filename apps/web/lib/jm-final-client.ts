@@ -1,3 +1,4 @@
+import { withNarrationAccess } from './narration-access.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import { parseErrorEnvelope } from './model-settings-envelopes.ts'
 import {
@@ -55,7 +56,7 @@ interface RequestOptions<T> {
   invalidMessage: string
 }
 
-async function request<T>(options: RequestOptions<T>): Promise<T> {
+async function send(options: RequestOptions<unknown>) {
   let response: Response
   try {
     response = await fetch(options.path, requestInit(options.method, options.body))
@@ -64,13 +65,14 @@ async function request<T>(options: RequestOptions<T>): Promise<T> {
   }
   const payload: JsonRecord | undefined = await readJsonRecord(response)
   if (!response.ok) throw requestFailure(payload, response.status, options.fallback)
+  return { status: response.status, payload }
+}
+
+async function request<T>(options: RequestOptions<T>): Promise<T> {
+  const { status, payload } = await withNarrationAccess(options.path, options.method, () => send(options))
   const parsed = options.parse(payload)
   if (parsed === undefined) {
-    throw new JmFinalClientError(
-      'JM_FINAL_COMPOSITION_RESPONSE_INVALID',
-      options.invalidMessage,
-      response.status,
-    )
+    throw new JmFinalClientError('JM_FINAL_COMPOSITION_RESPONSE_INVALID', options.invalidMessage, status)
   }
   return parsed
 }

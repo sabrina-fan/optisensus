@@ -1,3 +1,4 @@
+import { NarrationClientError, withNarrationAccess } from './narration-access.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import {
   parseErrorEnvelope,
@@ -33,18 +34,6 @@ import type {
   NarrationSegmentInput,
   NarrationUpdatePayload,
 } from './narration-types.ts'
-
-class NarrationClientError extends Error {
-  override readonly name = 'NarrationClientError'
-  readonly code: string
-  readonly status: number
-
-  constructor(code: string, message: string, status: number) {
-    super(message)
-    this.code = code
-    this.status = status
-  }
-}
 
 export type Parser<T> = (payload: unknown) => T | undefined
 
@@ -122,7 +111,7 @@ export async function requestNarration<T>(
   parse: Parser<T>,
   invalidMessage: string,
 ): Promise<T> {
-  const { status, payload } = await send(path, method, body)
+  const { status, payload } = await withNarrationAccess(path, method, () => send(path, method, body))
   const parsed = parse(payload)
   if (parsed === undefined) {
     throw new NarrationClientError('NARRATION_RESPONSE_INVALID', invalidMessage, status)
