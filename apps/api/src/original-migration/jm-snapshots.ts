@@ -1,10 +1,11 @@
 import { basename } from 'node:path'
 import { type JmJsonObject, type JmPurpose, type JmShootingMode, type JmTaskRecord } from '../jm/types.ts'
 import { type AdapterContext, type AdapterMapping } from './adapter-types.ts'
+import { sanitizedRecord } from './jm-project-content.ts'
 import { referenceDigest } from './adapter-util.ts'
 import { readVerifiedSourceFile } from './catalog.ts'
 import { type CatalogFile } from './catalog-types.ts'
-import { jmTaskId, jmTaskScope } from './jm-ids.ts'
+import type { JmProjectScope } from '../jm-store-types.ts'
 import {
   dateOr,
   deterministicId,
@@ -13,7 +14,6 @@ import {
   isRecord,
   recordArray,
   safeFieldPath,
-  sanitizeValue,
   sha256,
   text,
 } from './util.ts'
@@ -75,20 +75,6 @@ export function primarySnapshot(snapshots: readonly TaskSnapshot[]): TaskSnapsho
   return (
     [...snapshots].sort((left, right) => snapshotRank(right).localeCompare(snapshotRank(left)))[0] ?? null
   )
-}
-
-export function sanitizedRecord(value: unknown, path: string, unmapped: string[]): JsonObject {
-  const sanitized = sanitizeValue(value)
-  unmapped.push(...sanitized.excludedFields.map((field) => `${path}.${field}`))
-  if (!isRecord(sanitized.value)) return {}
-  const result: JsonObject = { ...sanitized.value }
-  for (const key of ['budget', 'spent', 'cost']) {
-    if (key in result) {
-      delete result[key]
-      unmapped.push(`${path}.${key}`)
-    }
-  }
-  return result
 }
 
 const TIMING_KEYS = new Set(['source', 'total_seconds', 'segments', 'speech_rate'])
@@ -168,9 +154,10 @@ function expectedSecondsOf(value: unknown, unmapped: string[]): number | null {
 }
 
 function sanitizedSegments(snapshot: TaskSnapshot, unmapped: string[]): JmJsonObject[] {
-  return recordArray(snapshot.data.segments).map(
-    (segment, index) => sanitizedRecord(segment, `segments[${index}]`, unmapped) as unknown as JmJsonObject,
-  )
+  return recordArray(snapshot.data.segments).map((segment, index) => {
+    const path = `segments[${index}]`
+    return sanitizedRecord(segment, path, unmapped) as JmJsonObject
+  })
 }
 
 function purposeOf(value: unknown): JmPurpose {
@@ -208,7 +195,12 @@ const mappedKeys = new Set([
   'output',
   'finished_file',
 ])
-export function taskInput(context: AdapterContext, snapshot: TaskSnapshot, unmapped: string[]) {
+export function taskInput(
+  context: AdapterContext,
+  snapshot: TaskSnapshot,
+  unmapped: string[],
+  destination: { id: string; scope: JmProjectScope },
+) {
   const data = snapshot.data
   const timing = normalizedTiming(data.timing, unmapped)
   const paceProfile = normalizedPaceProfile(data.pace_profile, unmapped)
@@ -217,8 +209,7 @@ export function taskInput(context: AdapterContext, snapshot: TaskSnapshot, unmap
     if (key in data) unmapped.push(`task.${key}`)
   }
   return {
-    id: jmTaskId(snapshot.sourceTaskId),
-    scope: jmTaskScope(context, snapshot.sourceTaskId),
+    ...destination,
     name: text(data.name, snapshot.sourceTaskId),
     kind: purposeOf(data.production_mode),
     script: text(data.script, ''),
@@ -249,7 +240,8 @@ export function taskInput(context: AdapterContext, snapshot: TaskSnapshot, unmap
 
 export function resolveUnitFile(files: readonly CatalogFile[], reference: string): CatalogFile | null {
   const name = basename(reference.replaceAll('\\', '/'))
-  return files.find((file) => file.name === name) ?? null
+  const matches = files.filter((file) => file.name === name)
+  return matches.length === 1 ? matches[0]! : null
 }
 
 function resolveTaskReference(
