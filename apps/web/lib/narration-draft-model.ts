@@ -78,13 +78,23 @@ export function snapshotFromState(input: {
   }
 }
 
-export function draftStorageKey(
+export function legacyDraftStorageKey(
   workspaceId: string,
   projectId: string,
   taskId: string,
   roundKey: string,
 ): string {
   return `${STORAGE_PREFIX}:${workspaceId}:${projectId}:${taskId}:${roundKey}`
+}
+
+export function draftStorageKey(
+  actor: string,
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  roundKey: string,
+): string {
+  return `${STORAGE_PREFIX}:${encodeURIComponent(actor)}:${workspaceId}:${projectId}:${taskId}:${roundKey}`
 }
 
 function localDraftOf(value: unknown): ParsedNarrationDraft | undefined {

@@ -1,3 +1,4 @@
+import { withNarrationAccess } from './narration-access.ts'
 import { uploadJmParts } from './jm-upload-part.ts'
 import { directGrant, invalidGrant, UploadPartError } from './upload-grant.ts'
 import { uploadRecovery, verifiedPartNumbers } from './upload-recovery.ts'
@@ -94,7 +95,7 @@ async function request<T>(
   parse: Parser<T>,
   invalidMessage: string,
 ): Promise<T> {
-  const { status, payload } = await send(path, method, body)
+  const { status, payload } = await withNarrationAccess(path, method, () => send(path, method, body))
   const parsed = parse(payload)
   if (parsed === undefined) {
     throw new JmTranscriptionClientError('JM_TRANSCRIPTION_RESPONSE_INVALID', invalidMessage, status)

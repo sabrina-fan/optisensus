@@ -9,24 +9,34 @@ import {
   restoreConflictDraft,
 } from './narration-draft-task-ops.ts'
 import {
+  cancelDraftTimer,
   createDraftRuntime,
   flushPendingDraft,
   hasDraftRuntime,
   persistDirtyDraft,
   resetDraftRuntime,
-  type DraftRuntime,
   type NarrationDraftController,
   type NarrationDraftOptions,
 } from './narration-draft-runtime.ts'
 
 export type { NarrationDraftController, NarrationDraftOptions } from './narration-draft-runtime.ts'
 
+function useDraftRuntime() {
+  const [runtime] = useState(createDraftRuntime)
+  useEffect(
+    () => () => {
+      runtime.openSeq++
+      cancelDraftTimer(runtime)
+    },
+    [runtime],
+  )
+  return runtime
+}
+
 export function useNarrationDraft(options: NarrationDraftOptions): NarrationDraftController {
   const latest = useRef(options)
   latest.current = options
-  const runtimeRef = useRef<DraftRuntime | null>(null)
-  if (runtimeRef.current === null) runtimeRef.current = createDraftRuntime()
-  const runtime = runtimeRef.current
+  const runtime = useDraftRuntime()
   const [status, setStatus] = useState<NarrationDraftState>('idle')
   const [conflict, setConflict] = useState(false)
   const [dirtyTick, setDirtyTick] = useState(0)

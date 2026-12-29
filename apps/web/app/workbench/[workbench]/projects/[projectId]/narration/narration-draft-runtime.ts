@@ -3,6 +3,7 @@ import type { ModelCapability } from '../../../../../../lib/model-settings-model
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import {
   draftStorageKey,
+  legacyDraftStorageKey,
   editorBaselineOf,
   removeLocalDraft,
   writeLocalDraft,
@@ -42,6 +43,7 @@ type DraftSegmentationBridge = {
 }
 
 export type NarrationDraftOptions = {
+  actor: string
   workspaceId: string
   projectId: string
   models: readonly ModelCapability[]
@@ -219,7 +221,14 @@ export function markDraftLocal(
   input: DraftLocalInput,
 ): PendingDraft {
   const { task, snapshot, baseline, editedAt, checkpoint } = input
-  const localKey = draftStorageKey(options.workspaceId, options.projectId, task.id, task.round_key)
+  removeLocalDraft(legacyDraftStorageKey(options.workspaceId, options.projectId, task.id, task.round_key))
+  const localKey = draftStorageKey(
+    options.actor,
+    options.workspaceId,
+    options.projectId,
+    task.id,
+    task.round_key,
+  )
   const local = parsedDraftOf({
     taskId: task.id,
     roundKey: task.round_key,
@@ -276,7 +285,14 @@ export function clearDraftOnServer(
     editedAt,
     checkpoint,
   })
-  const localKey = draftStorageKey(options.workspaceId, options.projectId, task.id, task.round_key)
+  removeLocalDraft(legacyDraftStorageKey(options.workspaceId, options.projectId, task.id, task.round_key))
+  const localKey = draftStorageKey(
+    options.actor,
+    options.workspaceId,
+    options.projectId,
+    task.id,
+    task.round_key,
+  )
   writeLocalDraft(localKey, { ...cleared, pending: false })
   return enqueueDraftSave(runtime, options, task.id, {
     task: task.id,
