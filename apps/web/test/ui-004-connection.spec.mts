@@ -1,5 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { inviteMember, acceptInvitation } from './support/permissions-web-api.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+} from '../../api/test/support/permissions-http-flow.mts'
 import { login, withAssistant } from './support/qa-ica-browser.mts'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -71,16 +75,11 @@ test('IC-003 本体与端口校验一致，空白选定后才一次创建节点�
     await expect(edges).toHaveCount(1)
     await page.screenshot({ path: info.outputPath('saved.png') })
     await narrowMenu(page, info.outputPath('dark-390.png'))
-    const { group: reader } = await h.scenario('viewer')
-    const invite = await inviteMember(
-      h.base,
-      group.account.cookie,
-      group.workspaceId,
-      reader.account.email,
-      'viewer',
-    )
-    await acceptInvitation(h.base, reader.account.cookie, invite)
-    await login(page, origin, reader.account.cookie)
+    const ctx = h.context()
+    const reader = await createActiveAccount(ctx, 'wire-viewer@example.test', '连线查看者')
+    const invite = await inviteMember(ctx, group.account.cookie, group.workspaceId, reader.email, 'viewer')
+    await acceptInvitation(ctx, reader.cookie, invite)
+    await login(page, origin, reader.cookie)
     await page.reload()
     await expect(page.getByTestId('board-status')).toContainText('只读')
     await expect(nodes.first().getByLabel('输出端口')).toBeDisabled()
