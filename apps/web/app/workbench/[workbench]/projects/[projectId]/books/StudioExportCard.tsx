@@ -24,6 +24,16 @@ function ExportHeader({ entry }: { entry: StudioExport }) {
 
 type ExportWithCreation = StudioExport & { creation?: CreationExportMeta }
 
+function MotionSummary({ creation }: { creation: CreationExportMeta }) {
+  if (!creation.motionCount) return null
+  return (
+    <p className={styles.hint}>
+      镜头效果 {creation.motionCount} 处 · {creation.motionNames?.join('、')}
+      {creation.motionIds?.length ? ' · ' + creation.motionIds.join('、') : null}
+    </p>
+  )
+}
+
 function ExportCreation({ entry }: { entry: ExportWithCreation }) {
   const creation = entry.creation
   if (creation === undefined) return null
@@ -45,11 +55,7 @@ function ExportCreation({ entry }: { entry: ExportWithCreation }) {
         版式 {creation.layout} {creation.layoutName} · 随机种子 {creation.seed} · 切镜节奏{' '}
         {creation.rhythm.length} 段
       </p>
-      {creation.motionCount ? (
-        <p className={styles.hint}>
-          镜头效果 {creation.motionCount} 处 · {creation.motionNames?.join('、')}
-        </p>
-      ) : null}
+      <MotionSummary creation={creation} />
       <p className={styles.hint}>匹配原因：{creation.reason}</p>
       {creation.brief ? <p className={styles.hint}>自由创作要求：{creation.brief}</p> : null}
       {creation.batchId ? (

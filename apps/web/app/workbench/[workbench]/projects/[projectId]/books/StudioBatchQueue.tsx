@@ -1,0 +1,150 @@
+'use client'
+import type { CreationCatalog } from '../../../../../../lib/book-studio-creation-client.ts'
+import type { CreationBatchController } from './useStudioCreation.ts'
+import { styleLabelOf } from './studio-creation-model.ts'
+import styles from './book-studio.module.css'
+
+function Rotation({
+  request,
+  index,
+  catalog,
+}: {
+  request: Record<string, unknown>
+  index: number
+  catalog: CreationCatalog
+}) {
+  const ids = request.styleIds
+  if (request.mode !== 'pick' || !Array.isArray(ids) || !ids.length) return null
+  const key: unknown = ids[index % ids.length]
+  const style = catalog.styles.find((item) => item.id === key)
+  return (
+    <strong className={styles.rotation}>
+      {style ? '本条使用 ' + styleLabelOf(catalog, style.id) : '风格不可用，请移除后重选'}
+    </strong>
+  )
+}
+
+function BatchQueue({
+  batch,
+  busy,
+  catalog,
+}: {
+  catalog: CreationCatalog
+  batch: CreationBatchController
+  busy: boolean
+}) {
+  return (
+    <ol className={styles.creationBatchQueue} data-testid="creation-batch-queue">
+      {batch.entries.map((entry, index) => (
+        <li
+          key={entry.key}
+          data-testid="creation-batch-item"
+          data-index={index + 1}
+          data-mode={typeof entry.request.mode === 'string' ? entry.request.mode : ''}
+          data-draft-id={entry.draftId}
+        >
+          <span>
+            {index + 1}. {entry.label}
+            <Rotation catalog={catalog} request={entry.request} index={index} />
+          </span>
+          <button
+            type="button"
+            className={styles.smallButton}
+            data-testid="creation-batch-remove"
+            disabled={busy}
+            onClick={() => batch.remove(entry.key)}
+          >
+            移除
+          </button>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function BatchControls({
+  batch,
+  busy,
+  locked,
+  onAdd,
+  onSubmit,
+}: {
+  batch: CreationBatchController
+  busy: boolean
+  locked: boolean
+  onAdd: () => void
+  onSubmit: () => void
+}) {
+  return (
+    <div className={styles.creationActions}>
+      <button
+        type="button"
+        data-testid="creation-batch-add"
+        disabled={locked || batch.entries.length >= 30}
+        onClick={onAdd}
+      >
+        加入批量队列
+      </button>
+      <button
+        type="button"
+        data-testid="creation-batch-clear"
+        disabled={busy || batch.entries.length === 0}
+        onClick={batch.clear}
+      >
+        清空队列
+      </button>
+      <button
+        type="button"
+        data-testid="creation-batch-submit"
+        disabled={locked || batch.entries.length === 0}
+        onClick={onSubmit}
+      >
+        {busy ? '批量处理中…' : '提交批量创作'}
+      </button>
+    </div>
+  )
+}
+
+export function BatchPanel({
+  batch,
+  catalog,
+  busy,
+  locked,
+  onAdd,
+  onSubmit,
+}: {
+  batch: CreationBatchController
+  catalog: CreationCatalog
+  busy: boolean
+  locked: boolean
+  onAdd: () => void
+  onSubmit: () => void
+}) {
+  return (
+    <div className={styles.creationBatch} data-testid="creation-batch">
+      <div className={styles.creationBlockHead}>
+        <strong>批量创作（最多 30 条）</strong>
+        <span data-testid="creation-batch-count">队列 {batch.entries.length}/30</span>
+      </div>
+      {batch.entries.length === 0 ? (
+        <p className={styles.note} data-testid="creation-batch-empty">
+          按当前草稿和风格入队。自由创作需逐条确认。
+        </p>
+      ) : (
+        <BatchQueue catalog={catalog} batch={batch} busy={busy} />
+      )}
+      <BatchControls batch={batch} busy={busy} locked={locked} onAdd={onAdd} onSubmit={onSubmit} />
+      <label className={styles.checkLine}>
+        <input
+          type="checkbox"
+          data-testid="creation-batch-enroll"
+          checked={batch.enroll}
+          disabled={busy}
+          onChange={(event) => batch.setEnroll(event.target.checked)}
+        />
+        <span>完成后自动加入工程剪辑（保留成片、摘要与批次顺序）</span>
+      </label>
+      <p className={styles.hint}>批量共 {catalog.styles.length} 款风格图鉴，指定风格按队列内选择顺序轮换。</p>
+    </div>
+  )
+}

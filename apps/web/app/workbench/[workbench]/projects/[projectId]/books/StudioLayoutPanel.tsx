@@ -15,10 +15,12 @@ function SceneList({ scenes, fps }: { scenes: StudioScene[]; fps: number }) {
           data-motion={scene.motion}
           data-page={scene.page}
         >
-          <strong>{scene.title}</strong>
+          <strong>
+            第 {scene.page} 页 · {scene.title}
+          </strong>
           <span>
             {secondsOf(scene.from, fps)}–{secondsOf(scene.to, fps)} · {scene.motion}
-            {scene.motionCue ? ' · 叠加 ' + scene.motionCue.name : null}
+            {scene.motionCue ? ' · 叠加 ' + scene.motionCue.name + ' · ' + scene.motionCue.id : null}
           </span>
         </li>
       ))}
