@@ -15,6 +15,7 @@ import {
   indexSnapshots,
   taskOutcomes,
 } from './jm-snapshots.ts'
+import { withJmHistoryCost } from './jm-history-cost.ts'
 import { mapLibraryToTask, runJmLibraryAdapter } from './jm-library.ts'
 
 async function mapDrafts(input: {
@@ -220,8 +221,8 @@ async function runJmOutputAdapter(context: AdapterContext): Promise<AdapterResul
 }
 
 export async function runJmAdapter(context: AdapterContext): Promise<AdapterResult> {
-  if (context.unit.kind === 'jm-task') return runJmTaskAdapter(context)
+  if (context.unit.kind === 'jm-task') return withJmHistoryCost(context, runJmTaskAdapter)
   if (context.unit.kind === 'jm-library') return runJmLibraryAdapter(context)
   if (context.unit.kind === 'jm-output') return runJmOutputAdapter(context)
-  return runJmAuxiliaryAdapter(context)
+  return withJmHistoryCost(context, runJmAuxiliaryAdapter)
 }
