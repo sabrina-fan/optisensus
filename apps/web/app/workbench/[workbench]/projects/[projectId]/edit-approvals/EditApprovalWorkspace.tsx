@@ -1,4 +1,5 @@
 'use client'
+import { useSearchParams } from 'next/navigation.js'
 import { ReloadReview } from '../reference-proposals/ReloadReview.tsx'
 
 import { useEffect, useRef } from 'react'
@@ -108,7 +109,9 @@ function Candidates({ state, detail, canWrite }: Pick<DetailProps, 'state' | 'de
   )
 }
 function ReviewTools({ detail, canWrite, workspaceId, projectId }: Omit<DetailProps, 'state'>) {
-  const revisionsHref = `/workbench/cy/projects/${encodeURIComponent(projectId)}/revisions?workspaceId=${encodeURIComponent(workspaceId)}&editId=${encodeURIComponent(detail.editId)}`
+  const params = new URLSearchParams({ workspaceId, editId: detail.editId })
+  if (useSearchParams().get('studio') === '1') params.set('studio', '1')
+  const revisionsHref = '/workbench/cy/projects/' + encodeURIComponent(projectId) + '/revisions?' + params
   return (
     <div className={styles.tools}>
       <a href="#edit-flows">切换流程</a>
@@ -214,10 +217,12 @@ function useStageFocus(detail: EditApprovalDetail | null) {
   useEffect(() => {
     const changed = stage && previous.current !== stage
     previous.current = stage
-    if (!changed || !panel.current || panel.current.getBoundingClientRect().top >= 0) return
+    if (!changed || !panel.current) return
+    const returning = new URLSearchParams(location.search).get('editId') === detail?.editId
+    if (!returning && panel.current.getBoundingClientRect().top >= 0) return
     panel.current.focus({ preventScroll: true })
     panel.current.scrollIntoView({ block: 'start' })
-  }, [stage])
+  }, [stage, detail?.editId])
   return panel
 }
 
@@ -286,6 +291,20 @@ function WorkspaceTop({
   )
 }
 
+function useSelectedFlow(id: string | undefined, empty: boolean) {
+  const last = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!id && !(empty && last.current)) return
+    const url = new URL(location.href)
+    if (last.current || url.searchParams.has('editId')) {
+      if (id) url.searchParams.set('editId', id)
+      else url.searchParams.delete('editId')
+      if (url.href !== location.href) history.replaceState(history.state, '', url)
+    }
+    last.current = id
+  }, [id, empty])
+}
+
 export function EditApprovalWorkspace({
   workspaceId,
   projectId,
@@ -297,6 +316,7 @@ export function EditApprovalWorkspace({
 }) {
   const base = editApprovalBasePath(workspaceId, projectId)
   const state = useEditApprovalWorkspace(base)
+  useSelectedFlow(state.detail?.editId, state.flows.length === 0)
   return (
     <div className={styles.page} data-testid="edit-approvals-workspace" data-can-write={String(canWrite)}>
       <WorkspaceMessages state={state} canWrite={canWrite} />

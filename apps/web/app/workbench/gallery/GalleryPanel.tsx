@@ -1,5 +1,7 @@
 'use client'
 import { CyBundlePicker } from './CyBundlePicker.tsx'
+import type { BundleResource } from '../../../lib/bundles.ts'
+import css from './styles.module.css'
 import { saveStyle } from './cy-assets.ts'
 
 import { useEffect, useState } from 'react'
@@ -51,7 +53,6 @@ function GalleryProjectSelect({
           ))}
         </select>
       </label>
-      <p className="gallery-hint">历史成片与风格任务按所选项目隔离；图鉴条目与模板仅属于当前 CY 工作台。</p>
     </div>
   )
 }
@@ -91,7 +92,64 @@ function GalleryProject({
   )
 }
 
-function GalleryBody({ detail, projectId }: { detail: WorkbenchDetail; projectId: string }) {
+export type ReferenceTarget = {
+  quick: boolean
+  projectId: string
+  busy: boolean
+  apply: (item: BundleResource) => Promise<string>
+}
+type PanelProps = { detail: WorkbenchDetail; target?: ReferenceTarget | undefined }
+function StyleTools({
+  detail,
+  projectId,
+  state,
+  target,
+}: PanelProps & { projectId: string; state: ReturnType<typeof useGalleryCatalog> }) {
+  const ws = detail.workspace.id
+  const manager = detail.canConfigure ?? true
+  const writable = detail.projects.some((p) => p.id === projectId && p.canWrite)
+  const href = '/workbench/cy/projects/' + encodeURIComponent(projectId) + '/animation?'
+  return (
+    <CyBundlePicker
+      workspaceId={ws}
+      kind="cy-style"
+      disabled={state.loading || !!state.busyKey}
+      links={(item) =>
+        item.payload.kind !== 'engine' && writable ? (
+          <a
+            href={href + new URLSearchParams({ workspaceId: ws, cyStyle: item.id })}
+            target="_blank"
+            rel="noopener"
+          >
+            在代码动画中使用 ↗
+          </a>
+        ) : null
+      }
+      actions={(item) => {
+        const actions = []
+        if (
+          writable &&
+          target?.projectId === projectId &&
+          item.payload.referenceAllowed === true &&
+          item.media.some((m) => m.key === 'preview' && m.contentType === 'video/mp4')
+        ) {
+          actions.push({ label: '用样片作参考', apply: target.apply, disabled: target.busy })
+        }
+        if (writable && manager && item.payload.kind !== 'engine')
+          actions.push({
+            label: '另存为图鉴模板',
+            apply: async (r: BundleResource) => {
+              const t = await saveStyle(ws, r)
+              state.acceptTemplate(t)
+              return '已另存 ' + t.name
+            },
+          })
+        return actions
+      }}
+    />
+  )
+}
+function GalleryBody({ detail, projectId, target }: PanelProps & { projectId: string }) {
   const base = galleryBasePath(detail.workspace.id)
   const projectBase = galleryProjectBasePath(base, projectId)
   const state = useGalleryCatalog(base)
@@ -100,24 +158,11 @@ function GalleryBody({ detail, projectId }: { detail: WorkbenchDetail; projectId
   const manageTemplates = canWrite && (detail.canConfigure ?? true)
   return (
     <>
-      <CyBundlePicker
-        workspaceId={detail.workspace.id}
-        kind="cy-style"
-        disabled={!manageTemplates || state.loading || !!state.busyKey}
-        actions={(item) =>
-          item.payload.kind === 'engine'
-            ? []
-            : [
-                {
-                  label: '另存为图鉴模板',
-                  apply: async (r) => {
-                    const t = await saveStyle(detail.workspace.id, r)
-                    state.acceptTemplate(t)
-                    return '已另存 ' + t.name
-                  },
-                },
-              ]
-        }
+      <StyleTools
+        state={state}
+        detail={detail}
+        projectId={target?.quick ? target.projectId : projectId}
+        target={target}
       />
       <GalleryNoticeBar state={state} />
       {!canWrite ? (
@@ -146,29 +191,15 @@ function GalleryBody({ detail, projectId }: { detail: WorkbenchDetail; projectId
   )
 }
 
-export function GalleryPanel({ detail }: { detail: WorkbenchDetail }) {
-  const [projectId, setProjectId] = useState(detail.projects[0]?.id ?? '')
+export function GalleryPanel({ detail, target }: PanelProps) {
+  const [projectId, setProjectId] = useState(target?.projectId ?? detail.projects[0]?.id ?? '')
   useEffect(() => {
     if (!detail.projects.some((project) => project.id === projectId)) {
       setProjectId(detail.projects[0]?.id ?? '')
     }
   }, [detail.projects, projectId])
   return (
-    <section
-      className="os-card workbench-card gallery-card"
-      data-testid="gallery-panel"
-      data-workbench={detail.workbench}
-    >
-      <div className="section-head gallery-panel-head">
-        <div>
-          <p className="eyebrow">GALLERY · 风格图鉴</p>
-          <h2>风格图鉴与授权模板</h2>
-          <p className="lede">
-            区分示意封面与可引用样片；模板带封面、预览、版本和授权信息；同批逐条绑定图鉴或历史成片并回读。
-          </p>
-        </div>
-        <span className="gallery-auth-badge">授权快照 · 版本冻结</span>
-      </div>
+    <section className={css.management} data-testid="gallery-panel" data-workbench={detail.workbench}>
       {detail.projects.length === 0 ? (
         <>
           <CyBundlePicker workspaceId={detail.workspace.id} kind="cy-style" />
@@ -179,7 +210,7 @@ export function GalleryPanel({ detail }: { detail: WorkbenchDetail }) {
       ) : (
         <>
           <GalleryProjectSelect detail={detail} projectId={projectId} onProjectChange={setProjectId} />
-          <GalleryBody key={detail.workspace.id} detail={detail} projectId={projectId} />
+          <GalleryBody target={target} key={detail.workspace.id} detail={detail} projectId={projectId} />
         </>
       )}
     </section>

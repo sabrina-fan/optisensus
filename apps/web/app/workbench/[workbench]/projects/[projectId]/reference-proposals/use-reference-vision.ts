@@ -112,7 +112,7 @@ function useStudies(base: string, modelsBase: string) {
     setModels([])
     setError('')
     Promise.all([
-      fetchModelCapabilities(modelsBase, 'text.generate'),
+      fetchModelCapabilities(modelsBase, 'text.generate').catch(() => []),
       visionRequest(base, ''),
       currentCyActor(),
     ])
@@ -154,17 +154,7 @@ function useStudies(base: string, modelsBase: string) {
   }
 }
 
-export function useVision(base: string, modelsBase: string, assets: ReferenceVideoAsset[]) {
-  const state = useStudies(base, modelsBase)
-  const { draft, sessions, selected, models, busy, error } = state
-  const { setDraft, setSessions, setSelected, setBusy, setError } = state
-  const video = choose(assets, draft.video),
-    ref = choose(assets, draft.reference)
-  const model = models.find((p) => p.profileKey === draft.profileKey)
-  const startSeconds = Number(draft.start),
-    endSeconds = Number(draft.end)
-  const valid = validInterval(draft)
-  const ready = !!state.actor && !busy && !!video && !!ref && !!model && valid && draft.ack
+function studyActions({ draft, sessions, setDraft, setSelected, setError }: ReturnType<typeof useStudies>) {
   function update(patch: Partial<typeof blank>) {
     setDraft({ ...draft, ack: false, ...patch })
     if (!('ack' in patch)) setSelected(null)
@@ -176,8 +166,21 @@ export function useVision(base: string, modelsBase: string, assets: ReferenceVid
     setDraft(item ? restored(item) : blank)
     setError('')
   }
+  return { select, update }
+}
+export function useVision(base: string, modelsBase: string, assets: ReferenceVideoAsset[]) {
+  const state = useStudies(base, modelsBase)
+  const { draft, sessions, selected, models, busy, error } = state
+  const { setDraft, setSessions, setSelected, setBusy, setError } = state
+  const video = choose(assets, draft.video),
+    ref = choose(assets, draft.reference)
+  const model = models.find((p) => p.profileKey === draft.profileKey)
+  const startSeconds = Number(draft.start),
+    endSeconds = Number(draft.end)
+  const valid = validInterval(draft)
+  const ready = !!state.actor && !busy && !!video && !!ref && !!model && valid && draft.ack
   const submit = async () => {
-    if (!ready || !model) return
+    if (!ready || !model) return false
     setBusy(true)
     setError('')
     try {
@@ -196,14 +199,29 @@ export function useVision(base: string, modelsBase: string, assets: ReferenceVid
       const saved = await submitStudy(state.actor, base, body)
       setSessions([saved, ...sessions.filter((s) => s.id !== saved.id)].slice(0, 20))
       setSelected(saved)
+      return true
     } catch (e) {
       setError(referenceErrorText(e, '图文研究失败'))
+      return false
     } finally {
       setBusy(false)
       setDraft({ ...draft, ack: false })
     }
   }
-  return { draft, selected, sessions, models, model, busy, ready, valid, error, submit, select, update }
+  return {
+    actor: state.actor,
+    draft,
+    selected,
+    sessions,
+    models,
+    model,
+    busy,
+    ready,
+    valid,
+    error,
+    submit,
+    ...studyActions(state),
+  }
 }
 export type VisionState = ReturnType<typeof useVision>
 
