@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { deliveryBasePath } from '../../lib/delivery-model.ts'
 import { asRecord, readJsonRecord } from '../../lib/identity-client.ts'
 import type { ProjectSummary, WorkbenchKind } from '../../lib/workbench-model.ts'
-import { ProjectCover } from './ProjectCover.tsx'
+import { StudioMark } from './StudioPoster.tsx'
 import styles from './home.module.css'
 
 type Props = { workspaceId: string; kind: WorkbenchKind; project: ProjectSummary }
@@ -85,7 +85,7 @@ export function ProjectThumbnail({ workspaceId, kind, project }: Props) {
     <span className={styles.thumb} ref={ref}>
       {typeof value === 'string' ? (
         <>
-          <ProjectCover kind={kind} name={project.name} />
+          <StudioMark kind={kind} />
           <span>{value}</span>
         </>
       ) : (

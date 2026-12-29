@@ -52,15 +52,20 @@ test('UI-UX-ALL 三宽双主题作品封面优先，调整布局不重复读取�
   const home = page.getByTestId('workbench-page')
   await expect(home.getByRole('link', { name: '海岸影像合成画布' })).toBeVisible()
   await expect(home.getByText('加载预览')).toHaveCount(0)
-  const cover = home.getByTestId('project-list').first().locator('svg,img').first()
+  const project = home.getByTestId('project-list').first().getByRole('link').first()
+  const canvas = home.getByRole('link', { name: '海岸影像合成画布' })
   for (const width of [1440, 820, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
       await page.screenshot({ path: '../../.cache/ux-home-1229/home-' + width + '-' + colorScheme + '.png' })
-      await expect.soft(cover).toBeInViewport({ ratio: 0.5 })
-      expect.soft((await cover.boundingBox())!.width).toBeGreaterThan(140)
+      await expect.soft(project).toBeInViewport({ ratio: 0.5 })
+      expect.soft((await project.boundingBox())!.width).toBeGreaterThan(140)
+      expect.soft((await project.boundingBox())!.height).toBeLessThan(95)
+      const box = (await canvas.boundingBox())!
+      expect.soft(box.height).toBeGreaterThanOrEqual(44)
+      if (width === 390) expect.soft(box.y).toBeLessThan(415)
     }
   }
   expect(calls.filter((call) => call.endsWith('/canvases'))).toEqual([

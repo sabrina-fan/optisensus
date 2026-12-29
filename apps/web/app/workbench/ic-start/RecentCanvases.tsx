@@ -30,6 +30,21 @@ function CanvasLinks({ workspaceId }: { workspaceId: string }) {
             key={id}
             href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: id })}
           >
+            <svg
+              aria-hidden="true"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="4" />
+              <path d="M8 8h4v4h4M8 16h4v-4" />
+              <circle cx="8" cy="8" r="1" />
+              <circle cx="8" cy="16" r="1" />
+              <circle cx="16" cy="12" r="1" />
+            </svg>
             <span>{name}</span>
             <span aria-hidden="true">↗</span>
           </a>
