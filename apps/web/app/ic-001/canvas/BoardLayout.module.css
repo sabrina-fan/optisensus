@@ -1,3 +1,23 @@
+/* CanvasStudio 的 stage 决定可用宽高。工作区占第一行，状态栏独占第二行。 */
+.frame {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  isolation: isolate;
+}
+@media (max-height: 640px) {
+  .frame {
+    min-height: min-content;
+    --board-track: minmax(240px, 1fr);
+  }
+}
+@media (max-height: 640px) and (max-width: 340px) {
+  .frame {
+    --board-track: minmax(260px, calc(100svh - var(--board-start) - 115px));
+  }
+}
+
 /* 保持原有工具栏与画布行高，状态栏仍在编辑区之外。 */
 .frame > div {
   display: grid;
