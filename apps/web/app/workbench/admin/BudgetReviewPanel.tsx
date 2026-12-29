@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useClientActionLifecycle } from '../../../lib/client-action-lifecycle.ts'
-import { usageText, usageUnit, type UsageAmount } from '../../../lib/usage-amount.ts'
+import { type UsageAmount } from '../../../lib/usage-amount.ts'
 import styles from '../settings/models/SettingsPrimitives.module.css'
 import { BudgetReviewForm } from './BudgetReviewForm.tsx'
 import {
+  lineUnit,
+  lineText,
   decisions,
   states,
   getReview,
@@ -23,7 +25,7 @@ const messages = {
   denied: '权限或访问范围已变更，请刷新管理页。',
   conflict: '记录或预算发生冲突，请重新加载后核对。',
   rejected: '请求被拒绝，请重新加载并检查处理依据与数量。',
-  invalid: '返回的记录无法核对，请重新加载。',
+  invalid: '返回的记录无法核对，请检查归属、单位与数值后重新加载。',
   unavailable: '暂时无法读取待核记录，请重新加载。',
 }
 
@@ -35,11 +37,11 @@ function Quantities({ detail }: { detail: Detail }) {
   return (
     <div className={local.columns}>
       {detail.rows.map((row) => {
-        const text = (value: UsageAmount) => (value === null ? '未知' : usageText(row.unit, value))
+        const text = (value: UsageAmount) => lineText(row, value)
         const settled = ['settled', 'reversed'].includes(row.status)
         return (
           <div key={row.id}>
-            <strong>{usageUnit(row.unit)}</strong>
+            <strong>{lineUnit(row)}</strong>
             <div>
               预估 {text(row.estimatedAmount)} · 实测 {text(row.measuredQuantity)}
             </div>

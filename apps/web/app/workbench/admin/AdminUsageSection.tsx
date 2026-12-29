@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { BudgetReviewPanel } from './BudgetReviewPanel.tsx'
 import { displayAccount } from '../../../lib/usage-units.ts'
-import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
+import { feeUnit, usageText, usageUnit, type UsageAmount } from '../../../lib/usage-amount.ts'
 
 import { fetchAdminUsageSummary } from '../../../lib/admin-console-client.ts'
 import type { UsageLedgerEntry, UsageReservation, UsageSummary } from '../../../lib/integration-types.ts'
@@ -36,6 +36,16 @@ function UsageAccounts({ accounts }: { accounts: readonly ReturnType<typeof disp
   )
 }
 
+function knownCurrency(unit: string, amount: UsageAmount) {
+  return unit !== feeUnit || (amount !== null && typeof amount === 'object')
+}
+function summaryUnit(unit: string, amount: UsageAmount) {
+  return knownCurrency(unit, amount) ? usageUnit(unit) : '供应商费用（币种未知）'
+}
+function summaryText(unit: string, amount: UsageAmount) {
+  return knownCurrency(unit, amount) ? usageText(unit, amount) : '待核对'
+}
+
 function UsageReservations({ reservations }: { reservations: readonly UsageReservation[] }) {
   if (reservations.length === 0) {
     return (
@@ -53,11 +63,11 @@ function UsageReservations({ reservations }: { reservations: readonly UsageReser
           data-unit={reservation.unit}
           data-status={reservation.status}
         >
-          <strong>{usageUnit(reservation.unit)}</strong> 状态 {reservation.status} · 预估{' '}
-          {usageText(reservation.unit, reservation.estimatedAmount)} · 结算{' '}
-          {usageText(reservation.unit, reservation.settledAmount)} · 冲正{' '}
-          {usageText(reservation.unit, reservation.reversedAmount)} · 实测{' '}
-          {usageText(reservation.unit, reservation.measuredQuantity)}
+          <strong>{summaryUnit(reservation.unit, reservation.estimatedAmount)}</strong> 状态{' '}
+          {reservation.status} · 预估 {summaryText(reservation.unit, reservation.estimatedAmount)} · 结算{' '}
+          {summaryText(reservation.unit, reservation.settledAmount)} · 冲正{' '}
+          {summaryText(reservation.unit, reservation.reversedAmount)} · 实测{' '}
+          {summaryText(reservation.unit, reservation.measuredQuantity)}
         </li>
       ))}
     </ul>
@@ -65,11 +75,11 @@ function UsageReservations({ reservations }: { reservations: readonly UsageReser
 }
 
 const ledgerColumns: [string, (entry: UsageLedgerEntry) => string][] = [
-  ['单位', (entry) => usageUnit(entry.unit)],
+  ['单位', (entry) => summaryUnit(entry.unit, entry.reservedDelta)],
   ['类型', (entry) => entry.kind],
-  ['预占增量', (entry) => usageText(entry.unit, entry.reservedDelta)],
-  ['结算增量', (entry) => usageText(entry.unit, entry.settledDelta)],
-  ['冲正增量', (entry) => usageText(entry.unit, entry.reversedDelta)],
+  ['预占增量', (entry) => summaryText(entry.unit, entry.reservedDelta)],
+  ['结算增量', (entry) => summaryText(entry.unit, entry.settledDelta)],
+  ['冲正增量', (entry) => summaryText(entry.unit, entry.reversedDelta)],
   ['原因', (entry) => entry.reason ?? '—'],
 ]
 
