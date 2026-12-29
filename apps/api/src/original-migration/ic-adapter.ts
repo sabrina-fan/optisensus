@@ -235,7 +235,7 @@ async function sqliteTargets(
   }
   for (const item of await importCompleteCanvases(context, valid, source.bindingKey))
     add(item, 'COMPLETE_CANVAS_IMPORTED')
-  for (const item of workflows.targets) add(item, 'LEGACY_PAYLOAD_PRESERVED')
+  for (const item of workflows.targets) add(item, 'WORKFLOW_LEGACY_DEFINITION_RETAINED')
   for (const item of prompts.targets) add(item, 'LEGACY_PROMPT_MAPPED')
   return { targets, mappings }
 }
@@ -249,7 +249,17 @@ async function sqliteResult(context: AdapterContext, data: SqliteRows): Promise<
   const unmapped = [...workflows.unmapped, ...prompts.unmapped, ...assets.excluded]
   const { targets, mappings } = await sqliteTargets(context, valid, data)
   const reasons = ['CANVAS_CANDIDATES_PRESERVED', 'MISSING_MEDIA_NOT_FABRICATED', ...data.source.reasons]
-  if (workflows.targets.length < 3 || prompts.targets.length < 1) reasons.push('PARTIAL_DOMAIN_MAPPING')
+  if (workflows.targets.length) reasons.push('WORKFLOW_LEGACY_DEFINITION_RETAINED')
+  if (
+    workflows.count &&
+    context.deps.access &&
+    !context.projectMappings.some(
+      (m) => m.workbench === 'ic' && m.sourceKind === 'ic-sqlite' && m.sourceProjectId === context.unit.id,
+    )
+  )
+    reasons.push('WORKFLOW_PROJECT_MAPPING_MISSING')
+  if (workflows.targets.length < workflows.count || prompts.targets.length < prompts.count)
+    reasons.push('PARTIAL_DOMAIN_MAPPING')
   return {
     status: 'raw_preserved',
     metrics: {
@@ -261,7 +271,9 @@ async function sqliteResult(context: AdapterContext, data: SqliteRows): Promise<
         ['nodes', valid.reduce((total, row) => total + row.nodes, 0)],
         ['connections', valid.reduce((total, row) => total + row.connections, 0)],
         ['missing_reference_keys', missing.length],
-        ['workflows_mapped', workflows.targets.length],
+        ['workflows_source', workflows.count],
+        ['workflows_retained', workflows.targets.length],
+        ['workflows_mapped', 0],
         ['prompts_mapped', prompts.targets.length],
         ['asset_entries', assets.count],
       ]),
