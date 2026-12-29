@@ -56,27 +56,6 @@
   margin: 0;
   font-weight: 600;
 }
-.columns {
-  display: grid;
-  grid-template-columns: clamp(320px, 37%, 480px) minmax(0, 1fr);
-  padding-block: 18px;
-}
-.rail,
-.body {
-  min-width: 0;
-}
-.rail {
-  padding-right: 22px;
-  border-right: 1px solid var(--os-color-border);
-}
-.body {
-  padding-left: 24px;
-}
-.history {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--os-color-border);
-}
 @container workspace (max-width: 980px) {
   .context {
     order: 1;
@@ -98,22 +77,6 @@
   }
   .actions a {
     padding-inline: 6px;
-  }
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-    padding-block: 12px;
-  }
-  .rail {
-    display: contents;
-  }
-  .history {
-    order: 1;
-    margin: 0;
-  }
-  .body {
-    padding: 16px 0 0;
-    border-top: 1px solid var(--os-color-border);
   }
 }
 
