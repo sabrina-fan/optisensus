@@ -1,0 +1,70 @@
+.mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+.mode strong {
+  color: var(--os-color-accent);
+  font-size: 13px;
+}
+.vector,
+.reference {
+  display: grid;
+  grid-template-columns: minmax(68px, auto) repeat(3, minmax(0, 1fr));
+  gap: 4px 8px;
+  align-items: center;
+  max-inline-size: 34rem;
+  font-variant-numeric: tabular-nums;
+}
+.vector label {
+  min-width: 0;
+}
+.vector label input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 32px;
+  border-color: var(--os-color-border-strong);
+  color: var(--os-color-text);
+  font-size: 14px;
+}
+.reference {
+  max-inline-size: none;
+  grid-column: 1/-1;
+  grid-template-columns: subgrid;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.reference input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 0 0 0 7px;
+  box-sizing: border-box;
+}
+.editor label input[type='range'] {
+  margin-inline: 0;
+}
+:global([data-theme='dark'])
+  .editor
+  :is(.vector, .controls)
+  label
+  :is(input[type], select, select[data-testid]),
+:global([data-theme='dark']) .editor .controls button[type='button'] {
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+  border-color: var(--os-color-border-strong);
+}
+@media (pointer: coarse) {
+  .vector label input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

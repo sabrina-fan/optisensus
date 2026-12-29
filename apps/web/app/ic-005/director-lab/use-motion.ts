@@ -35,6 +35,7 @@ export function useMotion(base: DirectorProject) {
     return () => cancelAnimationFrame(id)
   }, [anchor, frames, loop, playing])
   return {
+    base,
     auto,
     setAuto,
     frame,
