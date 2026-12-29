@@ -158,3 +158,7 @@ export function useReceiptTarget(index: number) {
   }, [active])
   return { ref: row, 'aria-current': active ? ('true' as const) : undefined }
 }
+
+export function useToolOpen(tool: Tool) {
+  return useContext(Tools)?.selected?.tool === tool
+}

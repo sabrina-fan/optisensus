@@ -1,3 +1,5 @@
+import { useToolOpen } from './StudioTool.tsx'
+import { PresetPreview } from './PresetPreview.tsx'
 import { useState } from 'react'
 import type { BundleResource, BundleSummary } from '../../../../../../lib/bundles.ts'
 import {
@@ -5,9 +7,7 @@ import {
   directory,
   groups,
   imageURL,
-  locked,
   sceneOf,
-  tourInfo,
   type Group,
   type PresetEditor,
   type PresetClient,
@@ -15,102 +15,6 @@ import {
 import { useDirectory, usePreview } from './use-jm-presets.ts'
 import styles from './jm-presets.module.css'
 
-type PreviewProps = {
-  editor: PresetEditor
-  row: BundleResource
-  client: PresetClient
-  onArea: (position: number) => void
-}
-function TourDescription({ editor, row, onArea }: PreviewProps) {
-  const info = tourInfo(editor, row.key)
-  const [position, setPosition] = useState(0)
-  if (!info) return <p>当前目录暂无对应区域。</p>
-  const { destination, look, theme, style } = info
-  const { tour, form } = editor
-  const current = form.tourSettings
-  const ready = current.theme === theme && current.style === style && current.route === 'theme'
-  const segment = tour.planRows[position]
-  const usable = segment?.theme === theme && ready && !locked(editor) && !tour.detailLoading
-  return (
-    <>
-      <p>{look.description}</p>
-      <p>{destination.description}</p>
-      <p>{[...new Set([destination.ambience, destination.sound])].join(' · ')}</p>
-      <p>可选服装　{destination.outfits.map((k) => tour.catalog?.outfits[k]).join('、')}</p>
-      {row.visibility === 'shared' && (
-        <>
-          <p>选用将设为指定主题路线和此风格。保存并分段后，可将区域用于分镜。</p>
-          {tour.planRows.length > 0 && (
-            <div className={styles.bar}>
-              <select
-                aria-label="应用到分段"
-                value={position}
-                onChange={(e) => setPosition(Number(e.target.value))}
-              >
-                {tour.planRows.map((_, i) => (
-                  <option key={i} value={i}>
-                    第 {i + 1} 段
-                  </option>
-                ))}
-              </select>
-              <button type="button" disabled={!usable} onClick={() => onArea(position)}>
-                设为本段区域
-              </button>
-              <span>将重置本段动线、切镜和搭配，请保存带看路线。</span>
-            </div>
-          )}
-        </>
-      )}
-    </>
-  )
-}
-function SceneDetails({ row }: { row: BundleResource }) {
-  const fields = {
-    posture: '姿态',
-    spatial_rules: '空间',
-    lighting: '光线',
-    natural_detail: '自然变化',
-    ambience: '环境声',
-    exterior_label: '车外环境',
-  }
-  if (row.kind !== 'jm-scene') return null
-  return (
-    <details>
-      <summary>查看场景细节</summary>
-      {Object.entries(fields).map(([key, title]) => {
-        const value = row.payload[key]
-        return typeof value === 'string' ? (
-          <p key={key}>
-            {title}　{value}
-          </p>
-        ) : null
-      })}
-    </details>
-  )
-}
-function Description(props: PreviewProps) {
-  const { row, editor, client } = props
-  const data = row.payload
-  const label = caption(editor, row)
-  return (
-    <div className={styles.info}>
-      <img src={imageURL(client, row)} alt={label} />
-      <div>
-        <strong>{label}</strong>
-        {row.visibility === 'shared' && <> · v{row.version}</>}
-        {row.kind === 'jm-tour' ? (
-          <TourDescription {...props} />
-        ) : (
-          <>
-            <p>{[data.category, data.tags].filter((x) => typeof x === 'string').join(' · ')}</p>
-            {typeof data.description === 'string' && <p>{data.description}</p>}
-            <SceneDetails row={row} />
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
 function SceneCamera({
   editor,
   scene,
@@ -166,6 +70,7 @@ function matches({
   return directory(rows, group).filter((row) => {
     if (group === 'jm-camera' && row.key === 'camera-car-side' && scene?.payload.context !== 'vehicle')
       return false
+    if (group === 'jm-camera' && editor.form.kind === 'tour' && row.key !== 'camera-selfie') return false
     const { category, haystack } = lookup(row)
     return (!filter || category === filter) && haystack.includes(query.trim())
   })
@@ -214,7 +119,7 @@ function Browser({ editor, group }: { editor: PresetEditor; group: Group }) {
         </button>
         <span>{loading ? '正在读取…' : `共 ${available.length} 项`}</span>
       </div>
-      {group === 'jm-scene' && (
+      {group === 'jm-scene' && editor.form.kind === 'narration' && (
         <SceneCamera editor={editor} scene={scene} rows={directory(rows, 'jm-camera')} client={client} />
       )}
       {!loading && !error && !available.length && <p>没有匹配的预设。已保存的任务内容保持不变。</p>}
@@ -238,11 +143,12 @@ function Results({
   const selected = available.find((r) => r.id === view.selected?.id) ? view.selected : undefined
   return (
     <>
-      <div className={styles.grid}>
+      <div className={styles.grid} role="group" aria-label="预设缩略图">
         {available.map((row) => (
           <button
             type="button"
             key={row.id}
+            data-preset={row.key}
             disabled={view.busy}
             aria-pressed={selected?.id === row.id}
             onClick={() => void view.read(row)}
@@ -253,51 +159,41 @@ function Results({
         ))}
       </div>
       {(view.error || error) && <p role="alert">{view.error || error}</p>}
-      {selected && (
-        <>
-          <Description
-            onArea={(position) => void view.read(selected, position)}
-            row={selected}
-            editor={editor}
-            client={client}
-          />
-          {selected.visibility === 'shared' && (
-            <button
-              type="button"
-              disabled={view.busy || locked(editor)}
-              onClick={() => void view.read(selected, true)}
-            >
-              选用并留存此版本
-            </button>
-          )}
-        </>
-      )}
+      {selected && <PresetPreview row={selected} editor={editor} client={client} view={view} />}
       {view.message && <p role="status">{view.message}</p>}
     </>
   )
 }
 export function JmPresetLibrary(editor: PresetEditor) {
+  const drawer = useToolOpen('presets')
   const [open, setOpen] = useState(false)
   const tour = editor.form.kind === 'tour'
   const [group, setGroup] = useState<Group>(tour ? 'jm-tour' : 'jm-scene')
   const tabs: Group[] = tour
-    ? ['jm-tour', 'jm-wardrobe', 'copy']
+    ? ['jm-tour', 'jm-wardrobe', 'jm-scene', 'jm-camera', 'copy']
     : ['jm-scene', 'jm-wardrobe', 'jm-camera', 'copy']
   return (
     <details
       data-testid="jm-presets"
       className={styles.library}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
+      open={drawer || open}
+      onToggle={(e) => {
+        if (!drawer) setOpen(e.currentTarget.open)
+      }}
     >
-      <summary>打开预设库</summary>
-      {open && (
+      <summary hidden={drawer}>打开预设库</summary>
+      {(open || drawer) && (
         <>
-          <p>示意图仅供选款，选用后会在我的资料保留副本，不替换人物与音色。</p>
-          {editor.wardrobe && <p>当前服装　{editor.wardrobe}</p>}
+          {editor.wardrobe && (
+            <details>
+              <summary>当前服装</summary>
+              <p>{editor.wardrobe}</p>
+            </details>
+          )}
           {editor.currentTask?.tour.frozen_segments.length ? (
             <p>本轮已有提交记录，仅可查看。换装换景请重新制作。</p>
           ) : null}
-          <div className={styles.bar}>
+          <div className={styles.tabs}>
             {tabs.map((k) => (
               <button key={k} type="button" aria-pressed={group === k} onClick={() => setGroup(k)}>
                 {groups[k]}

@@ -14,6 +14,8 @@ export type PresetEditor = {
   wardrobe: string
   tour: TourEditorState
   onFieldChange: (field: keyof NarrationForm, value: string) => void
+  promptDrafts: Record<number, string>
+  onPromptDraftChange: (index: number, value: string) => void
   onWardrobeChange: (value: string) => void
   onShootingModeChange: (mode: JmShootingMode) => void
   onTourFieldChange: (field: TourSettingsField, value: string | boolean) => void

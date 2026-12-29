@@ -1,8 +1,8 @@
+import { segmentChange } from './jm-preset-segment.ts'
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { bundleClient, type BundleResource, type BundleSummary } from '../../../../../../lib/bundles.ts'
 import {
   applyPreset,
-  applyArea,
   directory,
   locked,
   validPreview,
@@ -93,15 +93,15 @@ export function usePreview(client: PresetClient, editor: PresetEditor) {
     },
     [],
   )
-  function clear() {
+  function clear(keepSelection = false) {
     ticket.current++
-    setSelected(undefined)
+    if (!keepSelection) setSelected(undefined)
     setMessage('')
     setError('')
     setBusy(false)
   }
   async function read(row: BundleSummary, apply: boolean | number = false) {
-    clear()
+    clear(apply !== false)
     const request = ticket.current
     setBusy(true)
     try {
@@ -109,14 +109,13 @@ export function usePreview(client: PresetClient, editor: PresetEditor) {
       if (ticket.current !== request) return
       if (apply !== false) {
         requireCurrent(editor, latest.current, detail)
+        const change =
+          typeof apply === 'number' ? segmentChange(editor, detail, apply) : () => applyPreset(editor, detail)
         await client.copy(detail.id, 'jm-' + detail.id)
         if (ticket.current !== request) return
         requireCurrent(editor, latest.current, detail)
-        if (typeof apply === 'number') applyArea(latest.current, detail, apply)
-        else applyPreset(latest.current, detail)
-        setMessage(
-          typeof apply === 'number' ? '已选用该区域，请保存带看路线。' : '已选用，原版已留存。请保存草稿。',
-        )
+        change()
+        setMessage(successMessage(editor, apply))
       }
       setSelected(detail)
     } catch (e) {
@@ -134,9 +133,16 @@ function requireCurrent(editor: PresetEditor, current: PresetEditor, detail: Bun
     locked(current) ||
     editor.tour.planRows !== current.tour.planRows ||
     editor.form !== current.form ||
+    editor.promptDrafts !== current.promptDrafts ||
     editor.wardrobe !== current.wardrobe ||
     editor.shootingMode !== current.shootingMode ||
-    current.currentTask?.version !== editor.currentTask?.version
+    current.currentTask !== editor.currentTask
   )
     throw new Error('任务已变化，请重新选择。')
+}
+
+function successMessage(editor: PresetEditor, apply: true | number) {
+  if (apply === true) return '已选用并留存此版本，请保存任务。'
+  const action = editor.form.kind === 'tour' ? '保存带看路线' : '保存全部修改'
+  return '已选用 · 第 ' + (apply + 1) + ' 段，请' + action + '。'
 }
