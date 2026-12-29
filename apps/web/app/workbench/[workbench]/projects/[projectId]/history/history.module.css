@@ -282,13 +282,26 @@
 }
 
 .accessBox {
-  padding: 12px 14px;
   display: grid;
-  gap: 10px;
-  border: 1px solid var(--os-color-accent);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  gap: 8px;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.accessBox time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.accessBox a {
+  max-width: 100%;
+  white-space: normal;
+}
+.accessBox .facts {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.accessBox .facts > div {
+  grid-template-columns: 5em minmax(0, 1fr);
 }
 
 .videoFrame {
