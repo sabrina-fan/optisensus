@@ -13,12 +13,6 @@
   gap: 10px 18px;
   flex-wrap: wrap;
 }
-.bar a {
-  color: var(--os-color-accent);
-  font-weight: 650;
-  text-underline-offset: 4px;
-  padding: 8px 0;
-}
 .picker :is(button, a, select, summary):focus-visible {
   outline: 2px solid var(--os-color-focus);
   outline-offset: 3px;
@@ -60,8 +54,33 @@
   color: var(--os-color-accent);
   cursor: pointer;
 }
+.shotsActive {
+  row-gap: 0;
+}
+.shotsActive li {
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  row-gap: 0;
+}
+.shotsActive li > span {
+  flex-basis: 10rem;
+  font-variant-numeric: tabular-nums;
+}
+.shotsActive label {
+  min-height: 44px;
+  cursor: pointer;
+}
+.shotsActive label:has(:disabled) {
+  cursor: default;
+}
+.shotsActive input:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
+}
 .shotsActive li[aria-current='true'] {
-  box-shadow: inset 3px 0 var(--os-color-accent);
-  padding-inline-start: 0.7rem;
   background: var(--os-color-accent-soft);
+}
+.shotsActive li[aria-current='true'] strong {
+  text-decoration: underline var(--os-color-accent) 2px;
+  text-underline-offset: 4px;
 }
