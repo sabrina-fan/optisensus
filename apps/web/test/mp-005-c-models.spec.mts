@@ -110,12 +110,24 @@ test.afterAll(async () => {
   await services?.close()
 })
 
-test('MP-005-C 工作空间所有者仅见共享只读目录并维护本工作台选择，越权写共享目录被拒', async ({ page }) => {
+async function verifyAdminCatalog(page: Page) {
+  await page.goto(`${services.webBase}/workbench/admin?workspaceId=${services.workspaceId}`, {
+    waitUntil: 'networkidle',
+  })
+  await page.getByTestId('admin-section-tab-models').click()
+  await expect(page.getByTestId('admin-models-section')).toBeVisible()
+  await expect(page.getByTestId('admin-models-profiles')).toBeVisible()
+  await expect(page.getByTestId('admin-model-credentials')).toHaveCount(0)
+  await shot(page, '04-admin-console-models-readonly.png')
+}
+
+test('MP-005-C 工作台管理员仅见共享只读目录并维护本工作台选择，越权写共享目录被拒', async ({ page }) => {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   const traffic = recordTraffic(page)
   await loginAs(page, services)
-  await openModelSettingsDirect(page, services, 'ic', 'owner')
+  await openModelSettingsDirect(page, services, 'ic', 'admin')
+  await expect(page.getByTestId('model-settings-role')).toHaveText('工作台管理员')
 
   await expect(page.getByTestId('shared-catalog-readonly-notice')).toBeVisible()
   await expect(page.getByTestId('model-selection-panel')).toBeVisible()
@@ -164,14 +176,7 @@ test('MP-005-C 工作空间所有者仅见共享只读目录并维护本工作�
   ).toHaveAttribute('data-available', 'true')
   await shot(page, '03-owner-cy-shared-catalog-isolated-selection.png')
 
-  await page.goto(`${services.webBase}/workbench/admin?workspaceId=${services.workspaceId}`, {
-    waitUntil: 'networkidle',
-  })
-  await page.getByTestId('admin-section-tab-models').click()
-  await expect(page.getByTestId('admin-models-section')).toBeVisible()
-  await expect(page.getByTestId('admin-models-profiles')).toBeVisible()
-  await expect(page.getByTestId('admin-model-credentials')).toHaveCount(0)
-  await shot(page, '04-admin-console-models-readonly.png')
+  await verifyAdminCatalog(page)
 
   await assertNoSecretLeak(page, traffic, services)
   expect(blocked).toEqual([])

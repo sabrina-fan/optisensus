@@ -1,30 +1,36 @@
-.page > :global(.head) {
-  margin-bottom: 4px;
+.page {
+  min-width: 0;
+  color: var(--os-color-text);
 }
 
-.page > :global(.head) :global(.lede) {
-  max-width: 68ch;
+:global(.os-main):has(.page) {
+  max-width: 1360px;
 }
 
-.meta {
-  display: grid;
-  gap: 0;
-  margin: 16px 0 0;
-}
-
+.header,
+.header > div,
+.meta,
 .meta > div {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.header {
+  justify-content: space-between;
+}
+.header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.meta {
+  margin: 12px 0 0;
+  gap: 6px 24px;
+}
+.meta > div {
+  gap: 4px 8px;
   align-items: baseline;
-  padding: 9px 0;
-  border-top: 1px solid var(--os-color-border);
 }
-
-.meta > div:last-child {
-  border-bottom: 1px solid var(--os-color-border);
-}
-
 .meta dt {
   margin: 0;
   font-size: 12px;
@@ -109,15 +115,12 @@
 }
 
 @media (max-width: 720px) {
-  .meta > div {
-    grid-template-columns: 84px minmax(0, 1fr);
-    padding: 8px 0;
+  .meta {
+    gap: 4px 14px;
   }
 
   .switcher {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 6px;
+    gap: 6px 10px;
   }
 
   .switcherLink {

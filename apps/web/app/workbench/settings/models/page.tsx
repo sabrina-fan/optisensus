@@ -162,7 +162,8 @@ function Switcher({
               data-workbench={item.workbench}
               aria-current={active ? 'page' : undefined}
             >
-              {item.workspaceName} · {item.label}
+              {workspaces.length > 1 && item.workspaceName + ' · '}
+              {item.label}
               <small>{item.workbench}</small>
             </a>
           )
@@ -196,7 +197,7 @@ function SettingsMeta({ detail }: { detail: WorkbenchDetail }) {
         <dt>配置权限</dt>
         <dd data-testid="model-settings-permission" data-can-manage={String(canManage)}>
           {canManage
-            ? '可维护本台选择与业务参数；共享目录仅平台管理员可改'
+            ? '可维护本台默认模型与业务参数'
             : `仅可选择授权模型（${permissionLabel(detail.canWrite)}）`}
         </dd>
       </div>
@@ -221,38 +222,36 @@ function WorkbenchSettingsView({
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className={`os-card workbench-card detail-card ${pageStyles.page}`}
+        className={pageStyles.page}
         data-testid="model-settings-page"
         data-workspace-id={detail.workspace.id}
         data-workbench={detail.workbench}
         data-role={detail.role}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">WORKBENCH · 系统设置</p>
+        <ModelSettingsPanel
+          key={JSON.stringify([detail.workspace.id, detail.workbench, detail.role, detail.canWrite])}
+          detail={detail}
+        >
+          <header className={pageStyles.header}>
             <h1>模型配置</h1>
-            <p className="lede">
-              查看已授权模型，维护本台默认选择与业务参数。共享目录、凭据与版本发布由平台管理员维护，页面不展示任何密钥。
-            </p>
-          </div>
-          <div className="detail-header-actions">
-            {platformAdmin && (
-              <a className="os-button os-button--secondary" href="/admin/prices">
-                视频估价
+            <div>
+              {platformAdmin && (
+                <a className="os-button os-button--secondary" href="/admin/prices">
+                  视频估价
+                </a>
+              )}
+              <a
+                className="os-button os-button--ghost"
+                href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
+                data-testid="model-settings-back"
+              >
+                返回工作台
               </a>
-            )}
-            <a
-              className="os-button os-button--ghost"
-              href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-              data-testid="model-settings-back"
-            >
-              返回工作台
-            </a>
-          </div>
-        </div>
-        <SettingsMeta detail={detail} />
-        <Switcher workspaces={workspaces} selected={selected} />
-        <ModelSettingsPanel detail={detail} />
+            </div>
+          </header>
+          <SettingsMeta detail={detail} />
+          <Switcher workspaces={workspaces} selected={selected} />
+        </ModelSettingsPanel>
       </section>
     </WorkbenchShell>
   )

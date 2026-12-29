@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { WorkspaceLayout } from '../../layouts/WorkspaceLayout.tsx'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   fetchModelCapabilities,
   fetchModelSelections,
@@ -9,7 +10,7 @@ import {
 import type { ModelCapability, ModelWorkbenchSelection } from '../../../../lib/model-settings-model.ts'
 import { canConfigure, roleLabel, type WorkbenchDetail } from '../../../../lib/workbench-model.ts'
 import { IcSystemPromptsPanel } from './IcSystemPromptsPanel.tsx'
-import { ModelMemberPanel } from './ModelMemberPanel.tsx'
+import { useMemberPanel } from './ModelMemberPanel.tsx'
 import { ModelSelectionPanel } from './ModelSelectionPanel.tsx'
 import styles from './ModelSettingsPanel.module.css'
 import { errorMessage, type ModelNotice } from './model-settings-ui.ts'
@@ -28,36 +29,31 @@ async function loadModelSettings(base: string): Promise<LoadedData> {
 }
 
 function PanelHeader({
-  detail,
   capabilityCount,
   loading,
   onRefresh,
 }: {
-  detail: WorkbenchDetail
   capabilityCount: number
   loading: boolean
   onRefresh: () => void
 }) {
   return (
     <div className={styles.panelHeader}>
-      <div>
+      <div className={styles.row}>
         <h2>配置与调用</h2>
         <p className={styles.metaText} data-testid="model-settings-summary">
-          {detail.workspace.name} · {detail.label}（{detail.workbench}）· {roleLabel(detail)} · 可用配置{' '}
-          {capabilityCount} 项
+          模型配置 {capabilityCount} 项
         </p>
       </div>
-      <div className={styles.row}>
-        <button
-          className={styles.button}
-          data-testid="model-settings-refresh"
-          type="button"
-          disabled={loading}
-          onClick={onRefresh}
-        >
-          {loading ? '刷新中…' : '刷新配置'}
-        </button>
-      </div>
+      <button
+        className={styles.button}
+        data-testid="model-settings-refresh"
+        type="button"
+        disabled={loading}
+        onClick={onRefresh}
+      >
+        {loading ? '刷新中…' : '刷新配置'}
+      </button>
     </div>
   )
 }
@@ -77,6 +73,8 @@ function NoticeBanner({ notice }: { notice: ModelNotice | null }) {
 }
 
 function useModelSettingsData(base: string) {
+  const [refresh, setRefresh] = useState(0)
+  const [notice, setNotice] = useState<ModelNotice | null>(null)
   const [data, setData] = useState<LoadedData>({ capabilities: [], selections: [] })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -109,17 +107,19 @@ function useModelSettingsData(base: string) {
 
   async function manualRefresh(): Promise<void> {
     setLoading(true)
+    setRefresh((value) => value + 1)
     try {
       await refreshData()
+      setNotice({ tone: 'ok', text: '已刷新模型配置' })
     } catch (error) {
       setLoadError(errorMessage(error))
-      throw error
+      setNotice(null)
     } finally {
       setLoading(false)
     }
   }
 
-  return { data, loading, loadError, refreshData, manualRefresh }
+  return { data, loading, loadError, refreshData, manualRefresh, refresh, notice, setNotice }
 }
 
 function PanelBody({
@@ -161,67 +161,59 @@ function PanelBody({
           ，仅可选择已授权模型；工作台默认选择由本台管理员维护，越权修改会被服务端拒绝。
         </p>
       )}
-      <ModelMemberPanel
-        base={base}
-        capabilities={data.capabilities}
-        selections={data.selections}
-        canWrite={detail.canWrite}
-        onNotice={setNotice}
-        onRefresh={refreshData}
-      />
     </>
   )
 }
 
-export function ModelSettingsPanel({ detail }: { detail: WorkbenchDetail }) {
+export function ModelSettingsPanel({ detail, children }: { detail: WorkbenchDetail; children: ReactNode }) {
   const base = modelSettingsBase(detail.workspace.id, detail.workbench)
   const canManage = canConfigure(detail)
   const state = useModelSettingsData(base)
-  const [refresh, setRefresh] = useState(0)
-  const [notice, setNotice] = useState<ModelNotice | null>(null)
-
-  async function manualRefresh(): Promise<void> {
-    try {
-      setRefresh((value) => value + 1)
-      await state.manualRefresh()
-      setNotice({ tone: 'ok', text: '已刷新模型配置' })
-    } catch (error) {
-      setNotice({ tone: 'error', text: errorMessage(error) })
-    }
-  }
-
+  const { refresh, notice, setNotice } = state
+  const member = useMemberPanel({
+    base,
+    ...state.data,
+    canWrite: detail.canWrite,
+    onNotice: setNotice,
+    onRefresh: state.refreshData,
+  })
   return (
-    <section
-      className={`${styles.panel} ${styles.settingsPanel}`}
-      data-testid="model-settings-panel"
-      data-role={detail.role}
-    >
-      <PanelHeader
-        detail={detail}
-        capabilityCount={state.data.capabilities.length}
-        loading={state.loading}
-        onRefresh={() => {
-          void manualRefresh()
-        }}
-      />
-      <NoticeBanner notice={notice} />
-      {state.loadError ? (
-        <p className={styles.noticeError} data-testid="model-settings-error" role="alert">
-          {state.loadError}
-        </p>
-      ) : null}
-      {detail.workbench === 'ic' ? (
-        <IcSystemPromptsPanel key={`${base}:${detail.role}:${refresh}`} base={base} canManage={canManage} />
-      ) : null}
-      <PanelBody
-        detail={detail}
-        base={base}
-        canManage={canManage}
-        data={state.data}
-        loading={state.loading}
-        refreshData={state.refreshData}
-        setNotice={setNotice}
-      />
+    <section className={styles.settingsPanel} data-testid="model-settings-panel" data-role={detail.role}>
+      <WorkspaceLayout
+        variant="management"
+        label="模型设置"
+        navigation={<div>{children}</div>}
+        toolbar={
+          <PanelHeader
+            capabilityCount={state.data.capabilities.length}
+            loading={state.loading}
+            onRefresh={() => {
+              void state.manualRefresh()
+            }}
+          />
+        }
+        {...(member.inspector ? { inspector: member.inspector } : {})}
+      >
+        <NoticeBanner notice={notice} />
+        {state.loadError ? (
+          <p className={styles.noticeError} data-testid="model-settings-error" role="alert">
+            {state.loadError}
+          </p>
+        ) : null}
+        {detail.workbench === 'ic' ? (
+          <IcSystemPromptsPanel key={`${base}:${detail.role}:${refresh}`} base={base} canManage={canManage} />
+        ) : null}
+        <PanelBody
+          detail={detail}
+          base={base}
+          canManage={canManage}
+          data={state.data}
+          loading={state.loading}
+          refreshData={state.refreshData}
+          setNotice={setNotice}
+        />
+        {member.list}
+      </WorkspaceLayout>
     </section>
   )
 }

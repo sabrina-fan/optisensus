@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { fetchModelInvocation } from '../../../../lib/model-settings-client.ts'
 import {
   initialMemberValues,
@@ -166,12 +166,45 @@ function MemberSectionHead({
   )
 }
 
-export function ModelMemberPanel(props: Props) {
+function MemberList({
+  selection,
+  busy,
+  selections,
+  onRefresh,
+  onSelect,
+}: {
+  selection: ReturnType<typeof useMemberSelection>
+  busy: boolean
+  selections: readonly ModelWorkbenchSelection[]
+  onRefresh: () => void
+  onSelect: (profile: ModelCapability) => void
+}) {
+  const defaultKeys = useMemo(() => selections.map((item) => item.profileKey), [selections])
+  return (
+    <section className={styles.section} data-testid="model-member-panel">
+      <MemberSectionHead
+        purposes={selection.purposes}
+        selection={selection}
+        busy={busy}
+        onRefresh={onRefresh}
+      />
+      <CapabilityList
+        profiles={selection.visible}
+        defaultKeys={defaultKeys}
+        selectedKey={selection.selectedKey}
+        disabled={busy}
+        onSelect={onSelect}
+      />
+    </section>
+  )
+}
+
+export function useMemberPanel(props: Props) {
   const { base, capabilities, selections = [], canWrite, onNotice, onRefresh } = props
   const selection = useMemberSelection(capabilities)
   const history = useInvocationHistory(base, onNotice)
   const [busy, setBusy] = useState(false)
-  const defaultKeys = selections.map((item) => item.profileKey)
+  const [open, setOpen] = useState(false)
 
   async function refreshCapabilities(): Promise<void> {
     setBusy(true)
@@ -184,43 +217,45 @@ export function ModelMemberPanel(props: Props) {
     }
   }
 
-  return (
-    <section className={styles.section} data-testid="model-member-panel">
-      <MemberSectionHead
-        purposes={selection.purposes}
-        selection={selection}
-        busy={busy}
-        onRefresh={() => {
-          void refreshCapabilities()
-        }}
-      />
-      <CapabilityList
-        profiles={selection.visible}
-        defaultKeys={defaultKeys}
-        selectedKey={selection.selectedKey}
-        disabled={busy}
-        onSelect={selection.selectProfile}
-      />
-      <InvocationForm
-        base={base}
-        selected={selection.selected}
-        canWrite={canWrite}
-        busy={busy}
-        values={selection.values}
-        inputText={selection.inputText}
-        onValueChange={selection.setValue}
-        onInputChange={selection.setInputText}
-        onSubmit={history.recordInvocation}
-        onNotice={onNotice}
-        onBusyChange={setBusy}
-      />
-      <InvocationHistory
-        invocations={history.invocations}
-        refreshingId={history.refreshingId}
-        onRefresh={(invocationId) => {
-          void history.refreshInvocation(invocationId)
-        }}
-      />
-    </section>
+  const list = (
+    <MemberList
+      selection={selection}
+      busy={busy}
+      selections={selections}
+      onRefresh={() => void refreshCapabilities()}
+      onSelect={(profile) => {
+        selection.selectProfile(profile)
+        setOpen(true)
+      }}
+    />
   )
+  if (!selection.selectedKey && !history.invocations.length) return { list }
+  const inspector = {
+    label: '调用详情',
+    open,
+    onOpenChange: setOpen,
+    children: (
+      <div className={styles.details}>
+        <InvocationForm
+          base={base}
+          selected={selection.selected}
+          canWrite={canWrite}
+          busy={busy}
+          values={selection.values}
+          inputText={selection.inputText}
+          onValueChange={selection.setValue}
+          onInputChange={selection.setInputText}
+          onSubmit={history.recordInvocation}
+          onNotice={onNotice}
+          onBusyChange={setBusy}
+        />
+        <InvocationHistory
+          invocations={history.invocations}
+          refreshingId={history.refreshingId}
+          onRefresh={(id) => void history.refreshInvocation(id)}
+        />
+      </div>
+    ),
+  }
+  return { list, inspector }
 }
