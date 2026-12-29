@@ -112,6 +112,28 @@ test('IC-001 合成十二镜头的键鼠选择、取消与缩略图', async ({ p
     await capture(page, 'open')
     await cancellation(page, nodes)
     await priority(page, nodes)
+    const original = await geometry(nodes)
+    await thumbnails(nodes)
+    await nodes.nth(8).locator('img').click({ timeout: 3000 })
+    await expect(nodes.nth(8)).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('Escape')
+    await capture(page, 'thumbnails')
+    await checkAudio(page, nodes.nth(7))
+    // 适应画布会改变持久化视口，先保存，再检查点选没有产生新改动。
+    const save = page.getByTestId('board-save')
+    await save.click()
+    await expect(save).toBeDisabled()
+    for (const node of await nodes.all()) {
+      if ((await node.getAttribute('data-kind')) === 'audio') continue
+      await node.click({ timeout: 2500 })
+      await expect(node).toHaveAttribute('data-selected', 'true', { timeout: 1000 })
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await page.keyboard.press('Escape')
+    }
+    await expect(page.getByTestId('board-edge')).toHaveCount(11)
+    await expect(page.getByTestId('board-save')).toBeDisabled()
+    expect(await geometry(nodes)).toEqual(original)
+    await dropOnBlank(page, nodes)
     expect(blocked).toEqual([])
   } finally {
     await s.close()
@@ -123,13 +145,17 @@ async function cancellation(page: Page, nodes: Locator) {
   const first = await nodes.first().boundingBox()
   if (!first) throw new Error('缺少首镜头')
   const { x, y } = first
+  await expect(nodes.nth(1)).toHaveAttribute('data-selected', 'true')
   await page.mouse.move(x - 14, y - 12)
   await page.mouse.down()
   await page.mouse.move(x + 255, y + 110, { steps: 6 })
   await page.keyboard.press('Escape')
   await page.mouse.up()
-  await count(page, 0)
+  await expect.soft(nodes.nth(1)).toHaveAttribute('data-selected', 'true', { timeout: 500 })
   await expect(board).toBeFocused()
+  await page.keyboard.press('Escape')
+  await count(page, 0)
+  await reverseTool(page, x, y)
   const port = nodes.first().getByLabel('输出端口')
   await port.hover()
   await page.mouse.down()
@@ -166,4 +192,88 @@ async function priority(page: Page, nodes: Locator) {
   await expect(page.getByTestId('board-save')).toBeDisabled()
   await page.keyboard.press('Escape')
   await count(page, 0)
+}
+
+function geometry(nodes: Locator) {
+  return nodes.evaluateAll((items) =>
+    items.map((item) => {
+      const { left, top, width, height } = (item as HTMLElement).style
+      return { left, top, width, height }
+    }),
+  )
+}
+
+async function thumbnails(nodes: Locator) {
+  for (const node of (await nodes.all()).slice(8)) {
+    const box = await node.boundingBox()
+    const input = await node.getByLabel('输入端口').first().boundingBox()
+    const output = await node.getByLabel('输出端口').first().boundingBox()
+    const image = await node.locator('img').boundingBox({ timeout: 3000 })
+    console.log({ box, input, output, image })
+    if (!box || !input || !output || !image) throw new Error('应显示缩略图与两端口')
+    expect.soft(input.x + input.width).toBeLessThanOrEqual(output.x)
+    expect.soft(image.height).toBeGreaterThanOrEqual(box.height * 0.7)
+    expect.soft(image.width).toBeGreaterThanOrEqual(box.width * 0.7)
+  }
+}
+
+async function checkAudio(page: Page, node: Locator) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: '适应画布' }).click()
+  await expect(node).toBeInViewport()
+  await capture(page, 'audio')
+  const edit = node.locator('header button')
+  await edit.click({ timeout: 3500 })
+  await expect(page.getByRole('dialog', { name: '节点属性' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const output = node.getByLabel('输出端口')
+  await output.click({ timeout: 3000 })
+  await expect(page.getByTestId('link-preview')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('link-preview')).toHaveCount(0)
+  await expect(page.getByTestId('board-edge')).toHaveCount(11)
+  await expect(page.getByRole('button', { name: '撤销', exact: true })).toBeDisabled()
+}
+
+async function reverseTool(page: Page, x: number, y: number) {
+  const board = page.getByTestId('board')
+  const pan = page.getByRole('button', { name: '平移', exact: true })
+  await pan.click()
+  await page.keyboard.press('Escape')
+  await expect(board).toBeFocused()
+  const view = await board.getAttribute('data-view')
+  await page.keyboard.down('Space')
+  await page.mouse.move(x - 14, y - 12)
+  await page.mouse.down()
+  await page.mouse.move(x + 165, y + 106, { steps: 6 })
+  await page.mouse.up()
+  await page.keyboard.up('Space')
+  await count(page, 1)
+  expect.soft(await board.getAttribute('data-view')).toBe(view)
+  await pan.click()
+  await page.keyboard.press('Escape')
+}
+
+async function dropOnBlank(page: Page, nodes: Locator) {
+  const surface = page.getByTestId('board')
+  for (const width of [768, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.getByRole('button', { name: '适应画布' }).click()
+    const area = await surface.boundingBox()
+    if (!area) throw new Error('画布未显示')
+    const point = { x: area.x + area.width / 2, y: area.y + area.height / 4 }
+    await nodes.nth(7).getByLabel('输出端口').hover()
+    await page.mouse.down()
+    await page.mouse.move(point.x, point.y, { steps: 10 })
+    expect(await surface.evaluate((el, p) => document.elementFromPoint(p.x, p.y) === el, point)).toBe(true)
+    await page.mouse.up()
+    const menu = page.getByRole('dialog', { name: '引用该节点生成' })
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await capture(page, 'blank-' + width)
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(nodes).toHaveCount(12)
+    await expect(page.getByTestId('board-edge')).toHaveCount(11)
+  }
 }

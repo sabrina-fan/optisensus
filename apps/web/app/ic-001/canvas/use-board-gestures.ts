@@ -120,6 +120,12 @@ export function useGestures(b: Board) {
     setMenu,
   }
   const cancel = () => cancelGesture(b, view)
+  function escape() {
+    // 正在操作时先恢复手势开始前的选择，空闲时才清选。
+    if (!drag.current && !b.link && !menu && !wiring) b.select([])
+    cancel()
+    b.surface.current?.focus({ preventScroll: true })
+  }
   function mode(link: boolean, panMode: boolean) {
     cancel()
     setPan(panMode)
@@ -129,7 +135,7 @@ export function useGestures(b: Board) {
     b,
     drag,
     { show, showBox, cancel },
-    (button) => pan || space.current || button === 1,
+    (button) => pan !== space.current || button === 1,
   )
   return {
     pan,
@@ -144,7 +150,7 @@ export function useGestures(b: Board) {
     down: (e: SurfaceEvent) => beginGesture(b, view, down, e),
     move: (e: SurfaceEvent) => moveGesture(view, b, e),
     up: (e: SurfaceEvent) => endGesture(view, b, e),
-    key: (e: KeyboardEvent) => keyAction(e, b, space, cancel),
+    key: (e: KeyboardEvent) => keyAction(e, b, space, escape),
     release: () => {
       space.current = false
     },
@@ -307,18 +313,21 @@ function endLink(e: SurfaceEvent, b: Board, connected?: () => void) {
   b.offer({ source: { ...b.link, point }, anchor: { x: e.clientX, y: e.clientY } })
 }
 
-function keyAction(e: KeyboardEvent, b: Board, space: { current: boolean }, cancel: () => void) {
-  if (e.defaultPrevented || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
-  if (
-    e.target instanceof Element &&
-    e.target.closest('input,textarea,select,[contenteditable],dialog,[data-panel]')
+function ownsKeyboardInput(e: KeyboardEvent) {
+  return (
+    e.defaultPrevented ||
+    e.nativeEvent.isComposing ||
+    e.nativeEvent.keyCode === 229 ||
+    (e.target instanceof Element &&
+      !!e.target.closest('input,textarea,select,[contenteditable],dialog,[data-panel]'))
   )
-    return
+}
+
+function keyAction(e: KeyboardEvent, b: Board, space: { current: boolean }, escape: () => void) {
+  if (ownsKeyboardInput(e)) return
   if (e.key === 'Escape') {
     e.preventDefault()
-    cancel()
-    b.select([])
-    b.surface.current?.focus({ preventScroll: true })
+    escape()
     return
   }
   if (e.key === ' ' && e.target === e.currentTarget) {
