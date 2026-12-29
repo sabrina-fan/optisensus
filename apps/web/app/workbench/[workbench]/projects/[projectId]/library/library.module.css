@@ -1,7 +1,5 @@
 .page {
-  margin-top: 22px;
-  display: grid;
-  gap: 18px;
+  --workspace-rail: 360px;
   min-width: 0;
 }
 
@@ -408,12 +406,8 @@
 .collection {
   min-width: 0;
 }
-.page {
-  align-items: start;
-  margin-top: 0;
-}
-.page > :not(section, .collection) {
-  grid-column: 1/-1;
+.selection {
+  composes: panel;
 }
 .links {
   display: none;
@@ -482,19 +476,11 @@
 .sceneRow {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-@media (min-width: 1160px) {
-  .page {
-    grid-template-columns: minmax(0, 1fr) 360px;
-    gap: 24px;
-  }
-  .page > section {
-    border-left: 1px solid var(--os-color-border);
-    padding-left: 24px;
-  }
-  .page > section .fields {
+@container workspace (width > 940px) {
+  .selection .fields {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
-  .page > section .fields > :nth-child(3) {
+  .selection .fields > :nth-child(3) {
     grid-column: 1/-1;
   }
 }
@@ -508,12 +494,6 @@
     padding-block: 8px;
     color: var(--os-color-accent);
     text-decoration: none;
-  }
-  .page {
-    gap: 0;
-  }
-  .page > section {
-    border-top: 1px solid var(--os-color-border);
   }
 }
 @media (max-width: 760px) {
@@ -577,9 +557,15 @@
 }
 
 @media (max-width: 760px) {
+  .collection .field {
+    gap: 3px;
+  }
+  .collection .itemCard {
+    padding-block: 10px;
+  }
   .collection .panel {
-    padding-block: 8px;
-    gap: 8px;
+    padding-block: 2px 6px;
+    gap: 6px;
   }
   .collection .importRow {
     gap: 8px;
