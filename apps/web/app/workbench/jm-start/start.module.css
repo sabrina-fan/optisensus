@@ -29,8 +29,14 @@
 .navigation :is(a, button, select):focus-visible {
   outline-color: var(--jm-light);
 }
-.picker {
+.selection {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.picker {
+  width: 100%;
+  text-overflow: ellipsis;
   background: var(--jm-dark);
   color: var(--jm-light);
   border: 1px solid color-mix(in srgb, var(--jm-light) 42%, transparent);
@@ -55,6 +61,8 @@
   text-underline-offset: 4px;
 }
 .tools {
+  container-type: inline-size;
+  align-items: flex-end;
   color: var(--os-color-text-muted);
   gap: 16px;
 }
@@ -74,6 +82,17 @@
 .open small {
   color: var(--os-color-success);
   font-size: inherit;
+}
+@container (max-width: 32rem) {
+  .open {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .open small {
+    align-content: center;
+    min-height: 36px;
+  }
 }
 .management {
   container-type: inline-size;

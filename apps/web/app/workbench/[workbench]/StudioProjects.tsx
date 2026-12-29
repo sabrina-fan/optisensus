@@ -23,6 +23,11 @@ const actions = {
 function ProjectLinks({ detail, project }: { detail: WorkbenchDetail; project: ProjectSummary }) {
   const { workbench, workspace } = detail
   const projectId = project.id
+  function accessibleName(label: string, action: string) {
+    if (workbench !== 'jm') return undefined
+    const access = project.canWrite && detail.canWrite ? action : '只读查看'
+    return label + ' · ' + project.name + ' ' + access
+  }
   const extra = creationLinks(workbench, workspace.id, projectId)
   const href = (tool: string) =>
     '/workbench/' +
@@ -38,22 +43,18 @@ function ProjectLinks({ detail, project }: { detail: WorkbenchDetail; project: P
       {actions[workbench].map(([path, label, id]) => (
         <a
           key={path}
-          aria-label={
-            workbench === 'jm'
-              ? label +
-                ' · ' +
-                project.name +
-                ' ' +
-                (project.canWrite && detail.canWrite ? '打开制作台' : '只读查看')
-              : undefined
-          }
+          aria-label={accessibleName(label, '打开制作台')}
           href={path === 'frame-jobs' ? cyProjectLink(workspace.id, projectId, path) : href(path)}
           data-testid={'detail-' + id + '-link'}
         >
           {label}
         </a>
       ))}
-      <a href={href('workflows')} data-testid="detail-workflow-link">
+      <a
+        aria-label={accessibleName('创作工作流', '打开工作流')}
+        href={href('workflows')}
+        data-testid="detail-workflow-link"
+      >
         创作工作流
       </a>
       {extra.length > 0 && (
