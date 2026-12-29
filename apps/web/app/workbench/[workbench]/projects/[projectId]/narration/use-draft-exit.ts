@@ -11,9 +11,14 @@ function hasChanges({ form, wardrobe, shootingMode }: Draft) {
 
 type Snapshot = { active: Draft | null; others: Draft[] }
 
-// 仅在原标签页后退或前进时取回。取消离开不会触发 pagehide。
+// 选择器每次切换都创建新历史条目。首页沿用项目槽，独立制作台与任务深链仍按条目隔离。
+function isProjectHome() {
+  return location.pathname === '/workbench/jm' && !new URLSearchParams(location.search).get('taskId')
+}
+
 function slot(scope: string) {
-  return 'jm-new:' + scope + ':' + (window.navigation?.currentEntry?.key ?? location.href)
+  const entry = isProjectHome() ? 'picker' : (window.navigation?.currentEntry?.key ?? location.href)
+  return 'jm-new:' + scope + ':' + entry
 }
 
 function take(scope: string): Snapshot | null {
@@ -23,7 +28,7 @@ function take(scope: string): Snapshot | null {
     if (!raw) return null
     sessionStorage.removeItem(key)
     const [visit] = performance.getEntriesByType('navigation')
-    if (!(visit && 'type' in visit && visit.type === 'back_forward')) return null
+    if (!isProjectHome() && !(visit && 'type' in visit && visit.type === 'back_forward')) return null
     const parsed = JSON.parse(raw) as Snapshot
     return Array.isArray(parsed.others) ? parsed : null
   } catch {
