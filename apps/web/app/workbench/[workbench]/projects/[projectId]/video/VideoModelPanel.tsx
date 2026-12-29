@@ -13,6 +13,13 @@ import { MissingModelNotice, ModelSelector, NoModelsPanel, ReadonlyNote } from '
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import styles from './video.module.css'
 
+function ratioLabel(ratio: string) {
+  if (ratio === 'adaptive') return '自适应'
+  if (ratio === '16:9') return '横屏 16:9'
+  if (ratio === '9:16') return '竖屏 9:16'
+  return ratio
+}
+
 function ParameterFields({
   policy,
   draft,
@@ -74,7 +81,7 @@ function AspectRatioField({
       >
         {ratios.map((ratio) => (
           <option key={ratio} value={ratio}>
-            {ratio === 'adaptive' ? '自适应（adaptive）' : ratio}
+            {ratioLabel(ratio)}
           </option>
         ))}
       </select>
@@ -95,7 +102,9 @@ function CountField({
 }) {
   return (
     <label className={styles.field} data-testid="video-field-count">
-      <span className={styles.fieldLabel}>生成数量</span>
+      <span className={styles.fieldLabel}>
+        生成数量<small>最多 {maxCount} 个</small>
+      </span>
       <input
         className={styles.input}
         data-testid="video-count"
@@ -107,7 +116,6 @@ function CountField({
         disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
       />
-      <span className={styles.fieldHint}>最多 {maxCount} 个</span>
     </label>
   )
 }
@@ -215,19 +223,7 @@ function ReferenceSection({
   return (
     <div className={styles.sectionBlock} data-testid="video-reference-section">
       <div className={styles.subHead}>
-        <div>
-          <h3>
-            参考素材{' '}
-            <small>
-              {draft.references.length} / {policy.maxReferences}
-            </small>
-          </h3>
-          <p className={styles.metaText}>
-            {policy.resolutions &&
-              policy.roles.includes('first_frame') &&
-              '首尾帧需选自适应比例，不可与普通参考混用。'}
-          </p>
-        </div>
+        <ReferenceTitle policy={policy} draft={draft} />
         <button
           type="button"
           className={styles.ghostButton}
@@ -380,5 +376,23 @@ export function VideoModelPanel({ state, canWrite }: { state: VideoWorkspaceCont
       {policy ? <SelectedModelInfo policy={policy} /> : <MissingModelNotice />}
       {ready && <GenerationSettings state={state} policy={policy} draft={draft} disabled={disabled} />}
     </section>
+  )
+}
+
+function ReferenceTitle({ policy, draft }: Pick<ModelFields, 'policy' | 'draft'>) {
+  return (
+    <div>
+      <h3>
+        参考素材{' '}
+        <small>
+          {draft.references.length} / {policy.maxReferences}
+        </small>
+      </h3>
+      <p className={styles.metaText}>
+        {policy.resolutions &&
+          policy.roles.includes('first_frame') &&
+          '首尾帧需选自适应比例，不可与普通参考混用。'}
+      </p>
+    </div>
   )
 }

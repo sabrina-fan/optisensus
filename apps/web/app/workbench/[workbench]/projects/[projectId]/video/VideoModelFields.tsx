@@ -59,6 +59,7 @@ function EnumField({ name, field, label, hint, value, disabled, onChange }: Fiel
       <span className={styles.fieldLabel}>
         {label}
         {field.required ? <span className={styles.requiredMark}> *</span> : null}
+        <small>{hint}</small>
       </span>
       <select
         className={styles.select}
@@ -74,8 +75,32 @@ function EnumField({ name, field, label, hint, value, disabled, onChange }: Fiel
           </option>
         ))}
       </select>
-      <span className={styles.fieldHint}>{hint}</span>
     </label>
+  )
+}
+
+function DurationField(props: FieldProps) {
+  const options = props.field.enum ?? []
+  const stops = options.filter((value) => /^[1-9]\d*$/u.test(value)).sort((a, b) => Number(a) - Number(b))
+  const index = stops.indexOf(String(props.value))
+  if (stops.length < 2) return <EnumField {...props} />
+  return (
+    <div className={styles.duration}>
+      <EnumField {...props} />
+      <input
+        aria-label="时长档位"
+        type="range"
+        min={0}
+        max={stops.length - 1}
+        disabled={props.disabled || index < 0}
+        value={Math.max(index, 0)}
+        aria-valuetext={index < 0 ? '未选择时长' : stops[index] + ' 秒'}
+        onChange={(event) => {
+          const next = stops[event.target.valueAsNumber]
+          if (next) props.onChange(next)
+        }}
+      />
+    </div>
   )
 }
 
@@ -90,7 +115,7 @@ function LongTextField({ name, field, label, hint, value, disabled, onChange }: 
       <textarea
         className={styles.textarea}
         data-testid={`video-param-${name}`}
-        rows={name === 'prompt' ? 4 : 2}
+        rows={name === 'prompt' ? 2 : 1}
         value={typeof value === 'string' ? value : ''}
         disabled={disabled}
         placeholder={name === 'prompt' ? '描述画面主体、动作、镜头与光线…' : undefined}
@@ -164,6 +189,8 @@ export function ParameterField({
     onChange,
   }
   if (field.type === 'boolean') return <CheckboxField {...props} />
+  if (field.type === 'enum' && (name === 'duration' || name === 'durationSec'))
+    return <DurationField {...props} />
   if (field.type === 'enum') return <EnumField {...props} />
   if (isLongTextField(name, field)) return <LongTextField {...props} />
   return <ScalarField {...props} />

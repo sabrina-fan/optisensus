@@ -79,12 +79,13 @@ export function RegisteredResult({
         <strong>{registration.assetName}</strong>
         <span className={styles.badge}>v{version.versionNumber}</span>
       </div>
-      <p className={styles.resultFile}>
-        <code>{version.fileName}</code> · {formatByteSize(version.byteSize)} · {version.contentType}
-      </p>
       {artifactSummary && <p className={styles.resultMeta}>{artifactSummary}</p>}
       <details className={styles.resultMeta}>
         <summary>资产与版本信息</summary>
+        <p className={styles.resultFile}>
+          <code>{version.fileName}</code> · {formatByteSize(version.byteSize)} · {version.contentType}
+        </p>
+
         <p>
           资产 <code>{registration.assetId}</code> · 版本 <code>{version.versionId}</code>
         </p>
@@ -120,9 +121,10 @@ export function PreviewPanel({ preview, onClose }: { preview: VideoPreview; onCl
       <div className={styles.subHead}>
         <div>
           <h3>视频播放</h3>
-          <p className={styles.metaText} data-testid="video-preview-name">
+          <details className={styles.metaText} data-testid="video-preview-name">
+            <summary>文件与版本</summary>
             {preview.fileName} · 版本 <code>{preview.versionId}</code>
-          </p>
+          </details>
         </div>
         <button
           type="button"

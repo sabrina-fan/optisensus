@@ -291,9 +291,6 @@
   float: right;
 }
 .actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
   background: var(--os-color-bg);
   padding-bottom: max(10px, env(safe-area-inset-bottom));
   display: flex;
@@ -602,13 +599,6 @@
   }
 }
 @media (max-width: 620px) {
-  .actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-  .actions .metaText {
-    flex: auto;
-  }
   .taskHead,
   .resultHead {
     flex-wrap: wrap;
@@ -619,4 +609,121 @@
   .page :is(input, select, textarea) {
     font-size: 16px;
   }
+}
+.layout {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-top: 6px;
+}
+.layout button {
+  font: inherit;
+  font-size: 13px;
+  min-height: 36px;
+  padding-inline: 14px;
+  background: transparent;
+  border: 0;
+  color: var(--os-color-text-muted);
+  cursor: pointer;
+  border-radius: var(--os-radius-sm);
+}
+.layout button[aria-pressed='true'] {
+  color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+  font-weight: 600;
+}
+.page[data-layout='bottom'] > div:has(.results) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.page[data-layout='bottom'] > div:has(.results) > div {
+  padding: 0;
+  border: none;
+}
+.page[data-layout='bottom'] > div > div:has(> .results) {
+  order: -1;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.page[data-layout='bottom'] .empty svg {
+  max-height: 130px;
+}
+@container workspace (min-width: 760px) {
+  .page[data-layout='bottom'] .panel:has(.formGrid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .page[data-layout='bottom'] .formGrid {
+    grid-column: 1/-1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .page[data-layout='bottom'] .formGrid :is(.twoColumns, .field:has(textarea)) {
+    grid-column: span 2;
+  }
+  .page[data-layout='bottom'] .panel > :is(.actions, .errorList, .readonlyNote) {
+    grid-column: 1/-1;
+  }
+}
+.duration input[type='range'] {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--os-color-accent);
+  margin: 0;
+}
+
+.page[data-layout='side'] :is(.panel:has(.formGrid), .formGrid, .twoColumns, .sectionBlock) {
+  gap: 8px;
+}
+.page[data-layout='side'] .sectionBlock {
+  padding-top: 0;
+  border: none;
+}
+.page[data-layout='side'] .textarea {
+  min-height: 42px;
+  padding-block: 6px;
+}
+.duration {
+  display: grid;
+  grid-template-columns: minmax(76px, 2fr) minmax(44px, 3fr);
+  gap: 8px;
+  align-items: center;
+}
+.duration .select {
+  padding-inline: 4px;
+}
+.duration .field {
+  display: contents;
+}
+.duration .fieldLabel {
+  grid-column: 1/-1;
+}
+
+.page[data-layout='side'] .actions {
+  padding-top: 6px;
+  gap: 6px;
+}
+.page[data-layout='side'] .actions .metaText {
+  font-size: 12px;
+  flex-basis: 130px;
+}
+
+.page[data-layout='side'] .sectionBlock:has(> select) {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 8px;
+}
+.page[data-layout='side'] .sectionBlock:has(> select) .subHead {
+  display: contents;
+}
+.page[data-layout='side']
+  .sectionBlock:has(> select)
+  :is(.subHead > div, .referenceList, span[role='status']) {
+  grid-column: 1/-1;
+}
+.sectionBlock .subHead h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.layout button:hover {
+  color: var(--os-color-text);
 }

@@ -56,8 +56,11 @@ export function ModelSelector({
       >
         {policies.map((policy) => (
           <option key={policy.profile.profileKey} value={policy.profile.profileKey}>
-            {policy.profile.displayName}（{policy.profile.profileKey}）·{' '}
-            {videoModelStatusText(policy.profile)}
+            {policy.profile.displayName}
+            {policies.some(
+              (other) => other !== policy && other.profile.displayName === policy.profile.displayName,
+            ) && '（' + policy.profile.profileKey + '）'}{' '}
+            · {videoModelStatusText(policy.profile)}
           </option>
         ))}
       </select>

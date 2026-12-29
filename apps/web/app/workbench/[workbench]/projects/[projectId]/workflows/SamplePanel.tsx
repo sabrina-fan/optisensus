@@ -12,10 +12,13 @@ function inputSummary(sample: WorkflowSample): string {
     .join('、')
 }
 
-function stepSummary(step: SampleStep): string {
+function stepSummary(step: SampleStep, steps: SampleStep[]): string {
   const kind = step.type === 'confirm' ? '确认门' : '执行任务'
-  const dep = step.dependsOn.length > 0 ? ` · 依赖 ${step.dependsOn.join('、')}` : ' · 无上游依赖'
-  return `${kind} · ${step.action}${dep}`
+  const dep =
+    step.dependsOn.length > 0
+      ? ` · 依赖 ${step.dependsOn.map((id) => steps.find((item) => item.id === id)?.title ?? id).join('、')}`
+      : ' · 无上游依赖'
+  return `${kind}${dep}`
 }
 
 function DefinitionSteps({ steps }: { steps: SampleStep[] }) {
@@ -31,7 +34,7 @@ function DefinitionSteps({ steps }: { steps: SampleStep[] }) {
           <span className={styles.stepIndex}>{index + 1}</span>
           <div>
             <strong>{step.title}</strong>
-            <small>{stepSummary(step)}</small>
+            <small>{stepSummary(step, steps)}</small>
           </div>
         </li>
       ))}
@@ -57,12 +60,13 @@ function SampleActions({
     <div className={styles.sampleActions}>
       <ActionButton
         label="新建样例并运行"
+        variant={canWrite ? 'primary' : 'ghost'}
         testId="workflow-start-run"
         busy={busy === 'start'}
         disabled={locked}
         onClick={onStart}
       />
-      <details open className={styles.advanced}>
+      <details open={canWrite} className={styles.advanced}>
         <summary>高级验证</summary>
         <div>
           <ActionButton
@@ -145,13 +149,7 @@ export function SamplePanel({
             .join('、') || '无'}
         </span>
       </div>
-      <details className={styles.definition}>
-        <summary>编排与依赖</summary>
-        <p className={styles.eyebrow}>{sample.label} · 样例编排</p>
-        <p className={styles.panelNote}>{sample.description}</p>
-        <p className={styles.panelNote}>输入字段 · {inputSummary(sample) || '无'}</p>
-        <DefinitionSteps steps={sample.definition.steps} />
-      </details>
+      <SampleDefinition sample={sample} />
       <SampleActions
         canWrite={canWrite && canCreate}
         busy={busy}
@@ -161,5 +159,26 @@ export function SamplePanel({
       />
       <SampleAccess canWrite={canWrite} canCreate={canCreate} />
     </section>
+  )
+}
+
+function SampleDefinition({ sample }: { sample: WorkflowSample }) {
+  return (
+    <details className={styles.definition}>
+      <summary>编排与依赖</summary>
+
+      <p className={styles.panelNote}>{sample.description}</p>
+      <DefinitionSteps steps={sample.definition.steps} />
+      <details>
+        <summary>字段与动作标识</summary>
+        <p className={styles.panelNote}>{sample.label} · 样例编排</p>
+        <p className={styles.panelNote}>输入字段 · {inputSummary(sample) || '无'}</p>
+        {sample.definition.steps.map((step) => (
+          <p key={step.id} className={styles.panelNote}>
+            {step.title} · {step.id} · {step.action}
+          </p>
+        ))}
+      </details>
+    </details>
   )
 }
