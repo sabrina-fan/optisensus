@@ -3,6 +3,7 @@
 import type { StudioAudio, StudioDraft, StudioLock } from '../../../../../../lib/book-studio-client.ts'
 import { secondsOf } from './book-studio-format.ts'
 import styles from './book-studio.module.css'
+import previewStyles from './preview.module.css'
 
 function UploadAudioField({ busy, onUpload }: { busy: string | null; onUpload: (file: File) => void }) {
   return (
@@ -26,7 +27,7 @@ function UploadAudioField({ busy, onUpload }: { busy: string | null; onUpload: (
 function AudioCard({ audio }: { audio: StudioAudio }) {
   return (
     <div
-      className={styles.audioCard}
+      className={previewStyles.audioCard}
       data-testid="book-studio-audio"
       data-version-id={audio.versionId}
       data-duration={audio.duration}
@@ -36,7 +37,7 @@ function AudioCard({ audio }: { audio: StudioAudio }) {
       <span>
         {audio.fileName} · {audio.duration.toFixed(1)} 秒 · {audio.contentType}
       </span>
-      <code className={styles.hash}>sha256 {audio.sha256.slice(0, 16)}…</code>
+      <code className={previewStyles.hash}>sha256 {audio.sha256.slice(0, 16)}…</code>
     </div>
   )
 }
@@ -44,7 +45,7 @@ function AudioCard({ audio }: { audio: StudioAudio }) {
 function LockSummary({ locked }: { locked: StudioLock }) {
   return (
     <div
-      className={styles.lockCard}
+      className={previewStyles.lockCard}
       data-testid="book-studio-locked-summary"
       data-match={locked.match}
       data-captions={locked.captions.length}
@@ -58,7 +59,7 @@ function LockSummary({ locked }: { locked: StudioLock }) {
         匹配度 {(locked.match * 100).toFixed(1)}% · 时长 {locked.duration.toFixed(1)} 秒 · {locked.frames} 帧
         · {locked.fps} fps · {locked.captions.length} 条字幕
       </span>
-      <code className={styles.hash}>
+      <code className={previewStyles.hash}>
         脚本 {locked.scriptHash.slice(0, 12)}… · 配音 {locked.audioHash.slice(0, 12)}…
       </code>
     </div>
@@ -67,7 +68,7 @@ function LockSummary({ locked }: { locked: StudioLock }) {
 
 function CaptionList({ locked }: { locked: StudioLock }) {
   return (
-    <ul className={styles.captionList} data-testid="book-studio-captions">
+    <ul className={previewStyles.captionList} data-testid="book-studio-captions">
       {locked.captions.map((caption, index) => (
         <li
           key={`${caption.from}-${index}`}
@@ -75,7 +76,7 @@ function CaptionList({ locked }: { locked: StudioLock }) {
           data-from={caption.from}
           data-to={caption.to}
         >
-          <span className={styles.time}>
+          <span className={previewStyles.time}>
             {secondsOf(caption.from, locked.fps)}–{secondsOf(caption.to, locked.fps)}
           </span>
           <span>{caption.text}</span>

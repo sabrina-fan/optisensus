@@ -8,6 +8,8 @@ import { useState, useMemo, useId } from 'react'
 import type { CreationCatalog, CreationModeId } from '../../../../../../lib/book-studio-creation-client.ts'
 import { BillingCard, ModelSummary } from './StudioCreationBilling.tsx'
 import styles from './book-studio.module.css'
+import creationStyles from './creation.module.css'
+import statusStyles from './status.module.css'
 
 export function ModeTabs({
   catalog,
@@ -23,14 +25,14 @@ export function ModeTabs({
   const hint = useId()
   return (
     <>
-      <div className={styles.creationModes} data-testid="creation-modes">
+      <div className={creationStyles.creationModes} data-testid="creation-modes">
         {catalog.modes.map((entry) => {
           const active = entry.id === mode
           return (
             <button
               key={entry.id}
               type="button"
-              className={styles.creationMode}
+              className={styles.tab}
               data-testid={`creation-mode-${entry.id}`}
               data-active={String(active)}
               title={entry.description}
@@ -66,7 +68,7 @@ function StyleOption({
 }) {
   return (
     <label
-      className={styles.styleOption}
+      className={creationStyles.styleOption}
       data-testid={`creation-style-${style.id}`}
       data-selected={String(position > 0)}
     >
@@ -118,7 +120,7 @@ function useStyleFilters(catalog: CreationCatalog) {
 function StyleFilters({ filters, total }: { filters: ReturnType<typeof useStyleFilters>; total: number }) {
   const { query, setQuery, layout, setLayout, library, setLibrary, layouts, libraries, visible } = filters
   return (
-    <div className={styles.filters}>
+    <div className={creationStyles.filters}>
       <input
         type="search"
         className="os-input"
@@ -182,13 +184,13 @@ function StyleList({
   const covers = useCovers(workspaceId, catalog)
   const films = useMemo(() => bookFilms(book), [book])
   return (
-    <div className={styles.styleGrid}>
+    <div className={creationStyles.styleGrid}>
       {visible.map((style) => {
         const position = selected.indexOf(style.id) + 1
         const row = covers?.get(style.id)
         const film = films.get(style.id)
         return (
-          <div key={style.id} className={styles.choice}>
+          <div key={style.id} className={creationStyles.choice}>
             <StyleOption
               style={style}
               position={position}
@@ -211,7 +213,7 @@ function StyleList({
 
 function SelectionOrder({ selected, catalog, disabled, onToggle }: StylePickerProps) {
   return (
-    <ol className={styles.selectionOrder} aria-label="风格选择顺序">
+    <ol className={creationStyles.selectionOrder} aria-label="风格选择顺序">
       {selected.map((id, index) => (
         <li key={id}>
           <button
@@ -234,8 +236,8 @@ export function StylePicker(props: StylePickerProps) {
   const limit = Math.min(catalog.styles.length, catalog.maxStyles)
   const allSelected = limit > 0 && selected.length === limit
   return (
-    <div className={styles.creationBlock} data-testid="creation-style-picker">
-      <div className={styles.creationBlockHead}>
+    <div className={styles.block} data-testid="creation-style-picker">
+      <div className={styles.blockHead}>
         <strong>指定风格（1～{catalog.maxStyles} 款）</strong>
         <span data-testid="creation-style-count">
           已选 {selected.length}/{catalog.maxStyles}
@@ -261,7 +263,7 @@ export function StylePicker(props: StylePickerProps) {
 function UnavailableSources({ catalog }: { catalog: CreationCatalog }) {
   if (catalog.unavailableSources.length === 0) return null
   return (
-    <div className={styles.creationUnavailable} data-testid="creation-unavailable-sources">
+    <div className={statusStyles.unavailable} data-testid="creation-unavailable-sources">
       <strong>暂不可延续的历史成片</strong>
       <ul>
         {catalog.unavailableSources.map((entry) => (
@@ -286,7 +288,7 @@ export function FollowPicker({
   onChoose: (exportId: string) => void
 }) {
   return (
-    <div className={styles.creationBlock} data-testid="creation-follow-picker">
+    <div className={styles.block} data-testid="creation-follow-picker">
       <label className={styles.field}>
         <span>历史成片（仅限本书）</span>
         <select
@@ -334,7 +336,7 @@ export function FreeControls({
 }) {
   const briefLength = Array.from(brief).length
   return (
-    <div className={styles.creationFree} data-testid="creation-free-fields">
+    <div className={styles.stack} data-testid="creation-free-fields">
       <label className={styles.field}>
         <span>自由创作要求（选填，最多 500 字）</span>
         <textarea
@@ -373,9 +375,9 @@ export function FreeSummary({ catalog, profileKey }: { catalog: CreationCatalog;
   const model = catalog.freeModels.find((entry) => entry.profileKey === profileKey)
   const modelsError = catalog.freeModelsError
   return (
-    <div className={styles.creationFreeSummary} data-testid="creation-free-summary">
+    <div className={styles.stack} data-testid="creation-free-summary">
       {modelsError ? (
-        <p className={styles.error} data-testid="creation-free-models-error">
+        <p className={statusStyles.warning} data-testid="creation-free-models-error">
           自由创作模型不可用：{modelsError.message}（{modelsError.code}）
         </p>
       ) : null}

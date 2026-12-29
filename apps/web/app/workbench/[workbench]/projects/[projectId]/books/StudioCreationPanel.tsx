@@ -16,6 +16,7 @@ import {
   type CreationFeedbackController,
 } from './useStudioCreation.ts'
 import styles from './book-studio.module.css'
+import statusStyles from './status.module.css'
 
 function CreationMessages({
   catalogState,
@@ -30,7 +31,7 @@ function CreationMessages({
   return (
     <>
       {error ? (
-        <p className={styles.error} data-testid="creation-error">
+        <p className={statusStyles.warning} data-testid="creation-error">
           {error}
         </p>
       ) : null}

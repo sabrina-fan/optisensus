@@ -11,6 +11,8 @@ import { modeLabelOf } from './studio-creation-model.ts'
 import type { CreationBatchStateController } from './useStudioCreationBatchState.ts'
 import type { CreationActionsController } from './useStudioCreationActions.ts'
 import styles from './book-studio.module.css'
+import batchStyles from './batch.module.css'
+import statusStyles from './status.module.css'
 
 const BATCH_STATUS_LABEL: Record<CreationBatch['status'], string> = {
   running: '处理中',
@@ -47,7 +49,7 @@ function BatchCounts({ summary }: { summary: CreationBatchSummary }) {
     ['retried', '已补交', summary.retried],
   ]
   return (
-    <div className={styles.batchCounts}>
+    <div className={batchStyles.batchCounts}>
       {entries.map(([key, label, value]) => (
         <span key={key} data-testid={`creation-batch-${key}`}>
           {label} {value}
@@ -68,7 +70,7 @@ function BatchMetrics({ summary }: { summary: CreationBatchSummary }) {
   const concurrency = summary.concurrency
   const reserved = `${concurrency.peakReservedBytes}/${concurrency.diskBudgetBytes} 字节`
   return (
-    <div className={styles.batchMetrics} data-testid="creation-batch-metrics">
+    <div className={batchStyles.batchMetrics} data-testid="creation-batch-metrics">
       <span>
         并发上限 {concurrency.maxParallel} · 峰值在跑 {concurrency.peakActive} · 峰值排队{' '}
         {concurrency.peakQueued} · 峰值预留 {reserved}
@@ -91,7 +93,7 @@ function enrollTextOf(item: CreationBatchItem): string {
 function ItemError({ item }: { item: CreationBatchItem }) {
   if (item.status !== 'failed') return null
   return (
-    <span className={styles.pairingAmbiguous} data-testid="creation-batch-item-error">
+    <span className={batchStyles.pairingAmbiguous} data-testid="creation-batch-item-error">
       {item.errorCode ?? '未知错误'}
       {item.stage ? ` · 阶段 ${item.stage}` : ''}
       {item.errorMessage ? ` · ${item.errorMessage}` : ''}
@@ -157,8 +159,8 @@ function ItemRetryButton({
 
 function BatchItemRow({ item, catalog, locked, onRetry }: ItemRowProps) {
   return (
-    <li className={styles.batchItem} {...itemDataOf(item)}>
-      <div className={styles.pairingRowHead}>
+    <li className={styles.record} {...itemDataOf(item)}>
+      <div className={`${styles.cardHead} ${batchStyles.rowHead}`}>
         <strong>{itemTitleOf(item, catalog)}</strong>
         {item.status === 'failed' ? (
           <ItemRetryButton index={item.index} locked={locked} onRetry={onRetry} />
@@ -185,7 +187,7 @@ function BatchItems({
   onRetry: (index: number) => void
 }) {
   return (
-    <ol className={styles.batchItems} data-testid="creation-batch-items">
+    <ol className={batchStyles.batchItems} data-testid="creation-batch-items">
       {batch.items.map((item) => (
         <BatchItemRow
           key={`${batch.id}:${item.index}`}
@@ -216,11 +218,18 @@ function BatchActions({
   const active = batch?.status === 'running'
   return (
     <div className={styles.creationActions}>
-      <button type="button" data-testid="creation-batch-refresh" disabled={loading} onClick={onRefresh}>
+      <button
+        type="button"
+        className="os-button os-button--secondary"
+        data-testid="creation-batch-refresh"
+        disabled={loading}
+        onClick={onRefresh}
+      >
         {loading ? '刷新中…' : '刷新批次与状态'}
       </button>
       <button
         type="button"
+        className="os-button os-button--secondary"
         data-testid="creation-batch-retry-failed"
         disabled={locked || active || failed === 0}
         onClick={onRetryFailed}
@@ -238,7 +247,7 @@ function BatchStatusLine({ status }: { status: CreationBatchStatus | null }) {
     .join(' · ')
   return (
     <details
-      className={styles.batchMetrics}
+      className={batchStyles.batchMetrics}
       data-testid="creation-batch-status"
       data-work-temp-files={status.workTempFiles}
     >
@@ -264,8 +273,8 @@ export function StudioCreationBatchView(props: BatchViewProps) {
   const batch = batchState.batch
   const locked = !canWrite || busy
   return (
-    <section className={styles.creationRuns} data-testid="creation-batch-view">
-      <div className={styles.creationBlockHead}>
+    <section className={statusStyles.creationRunList} data-testid="creation-batch-view">
+      <div className={styles.blockHead}>
         <strong>
           最近批次{batch ? ` ${batch.id}` : ''}
           {batch ? ` · ${BATCH_STATUS_LABEL[batch.status] ?? batch.status}` : ''}
@@ -281,7 +290,7 @@ export function StudioCreationBatchView(props: BatchViewProps) {
       ) : null}
       {batch ? (
         <div
-          className={styles.batchSummary}
+          className={styles.record}
           data-testid="creation-batch-summary"
           data-batch-id={batch.id}
           data-status={batch.status}

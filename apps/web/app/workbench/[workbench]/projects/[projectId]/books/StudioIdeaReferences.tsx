@@ -22,6 +22,8 @@ import { categoryLabel, errorText } from './book-studio-format.ts'
 import type { ReferenceScope } from './StudioReferences.tsx'
 import type { StudioRun } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
+import copyStyles from './manuscript.module.css'
+import statusStyles from './status.module.css'
 
 type Props = {
   base: string
@@ -34,12 +36,12 @@ type Props = {
 
 function ReferenceRecord({ entry }: { entry: StudioReference }) {
   return (
-    <article className={styles.ideaCard}>
+    <article className={copyStyles.ideaCard}>
       <div className={styles.cardHead}>
         <strong>{entry.account}</strong>
-        <span className={styles.badge}>{entry.source}</span>
+        <span className={copyStyles.badge}>{entry.source}</span>
       </div>
-      <p className={styles.scriptPreview}>{entry.caption}</p>
+      <p className={copyStyles.scriptPreview}>{entry.caption}</p>
       <p className={styles.hint}>
         {categoryLabel(entry.category)} · {entry.created}{' '}
         {entry.researchRun && '· 调研轮次 ' + entry.researchRun} {entry.video ? '· 已关联视频' : ''}
@@ -163,7 +165,7 @@ type RegistrationState = ReturnType<typeof useRegistration>
 function MainFields({ fields, change, version, setVersion, videos, failed }: RegistrationState) {
   return (
     <>
-      <div className={styles.referenceGrid}>
+      <div className={copyStyles.referenceGrid}>
         <label className={styles.field}>
           参考账号
           <input required value={fields.account} onChange={(e) => change('account', e.target.value)} />
@@ -206,9 +208,9 @@ function MainFields({ fields, change, version, setVersion, videos, failed }: Reg
 
 function ExtraFields({ fields, change, message }: RegistrationState) {
   return (
-    <details open={Boolean(message)} className={styles.referenceExtra}>
+    <details open={Boolean(message)} className={copyStyles.referenceExtra}>
       <summary>补充信息（选填）</summary>
-      <div className={styles.referenceGrid}>
+      <div className={copyStyles.referenceGrid}>
         {extraFields.map(([key, label]) => (
           <label key={key} className={styles.field}>
             {label}
@@ -248,7 +250,7 @@ function Registration(props: Props) {
           </span>
         ) : null}
         {error ? (
-          <span className={styles.error} role="alert">
+          <span className={statusStyles.warning} role="alert">
             {error} 本次未导入，请修改原表单或重新导入。
           </span>
         ) : null}
@@ -256,12 +258,12 @@ function Registration(props: Props) {
       <MainFields {...state} />
       <ExtraFields {...state} />
       {state.issue && !error ? (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={statusStyles.warning}>
           {state.issue}
         </p>
       ) : null}
       {state.duplicate ? (
-        <p className={styles.warning}>账号和文案已登记。确认后将替换原记录，包括补充信息和视频关联。</p>
+        <p className={statusStyles.warning}>账号和文案已登记。确认后将替换原记录，包括补充信息和视频关联。</p>
       ) : null}
       {needsVideo ? (
         <div className={styles.actions}>
@@ -283,7 +285,7 @@ export function StudioIdeaReferences(props: Props) {
   const [open, setOpen] = useState(false)
   const entries = props.book.references ?? []
   return (
-    <div className={`${styles.subPanel} ${styles.references}`} data-testid="book-idea-references">
+    <div className={styles.subPanel} data-testid="book-idea-references">
       <div className={styles.cardHead}>
         <button className="os-button" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           选题参考 · {entries.length} 条

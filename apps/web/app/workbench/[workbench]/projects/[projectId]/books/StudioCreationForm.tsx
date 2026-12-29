@@ -12,6 +12,8 @@ import type {
 } from './useStudioCreation.ts'
 import type { CreationActionsController } from './useStudioCreationActions.ts'
 import styles from './book-studio.module.css'
+import batchStyles from './batch.module.css'
+import statusStyles from './status.module.css'
 
 type CreationFormProps = {
   workspaceId: string
@@ -41,7 +43,7 @@ function PlanPreview({ plan, catalog }: { plan: CreationPlan | null; catalog: Cr
   if (plan === null) return null
   return (
     <div
-      className={styles.creationPlan}
+      className={statusStyles.creationPlan}
       data-testid="creation-plan-result"
       data-mode={plan.mode}
       data-style-id={plan.styleId}
@@ -94,7 +96,7 @@ function CreationDraftRow({
   onSelect: (draftId: string) => void
 }) {
   return (
-    <div className={styles.creationDraftRow}>
+    <div className={batchStyles.creationDraftRow}>
       <label className={styles.field}>
         <span>制作草稿</span>
         <select
@@ -184,12 +186,18 @@ function CreationActions({
   const submitLabel = mode === 'free' ? '准备自由创作' : '开始创作'
   return (
     <div className={styles.creationActions}>
-      <button type="button" data-testid="creation-plan" disabled={locked} onClick={actions.runPlan}>
+      <button
+        type="button"
+        className="os-button os-button--secondary"
+        data-testid="creation-plan"
+        disabled={locked}
+        onClick={actions.runPlan}
+      >
         {busy === 'plan' ? '生成计划中…' : '预览创作计划'}
       </button>
       <button
         type="button"
-        className={styles.primaryButton}
+        className="os-button os-button--primary"
         data-testid="creation-submit"
         disabled={locked}
         onClick={actions.submitSingle}
@@ -206,7 +214,7 @@ export function StudioCreationForm(props: CreationFormProps) {
   const locked = !canWrite || busy
   return (
     <div
-      className={styles.creationForm}
+      className={batchStyles.creationForm}
       data-testid="creation-form"
       data-mode={selection.mode}
       data-can-write={String(canWrite)}

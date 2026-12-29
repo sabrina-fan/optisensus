@@ -3,6 +3,7 @@
 import type { StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import { StudioExportCard } from './StudioExportCard.tsx'
 import styles from './book-studio.module.css'
+import previewStyles from './preview.module.css'
 
 // 书架与草稿异步加载，首次解析地址时浏览器可能还找不到锚点。
 function focusFilmHistory(panel: HTMLDivElement | null) {
@@ -105,7 +106,7 @@ export function StudioPublishPanel({
           尚未生成成片。
         </p>
       ) : (
-        <div className={styles.exportList} data-testid="book-studio-exports">
+        <div className={previewStyles.exportList} data-testid="book-studio-exports">
           {[...draft.exports].reverse().map((entry) => (
             <StudioExportCard
               key={JSON.stringify([

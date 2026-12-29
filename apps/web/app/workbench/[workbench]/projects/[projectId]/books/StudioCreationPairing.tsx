@@ -13,6 +13,8 @@ import {
   type PairingChoiceOverride,
 } from './useStudioCreationPairing.ts'
 import styles from './book-studio.module.css'
+import batchStyles from './batch.module.css'
+import statusStyles from './status.module.css'
 
 const KIND_LABEL: Record<CreationPairingKind, string> = {
   audio: '配音',
@@ -49,7 +51,7 @@ function PairingFileInput({
 }) {
   const label = KIND_LABEL[kind]
   return (
-    <label className={styles.pairingInput}>
+    <label className={styles.fileField}>
       <span>＋ 选择{label}</span>
       <small>已选 {count} 个</small>
       <input
@@ -81,7 +83,7 @@ function PairingInputs({
 }) {
   const total = pairing.files.audio.length + pairing.files.script.length + pairing.files.insert.length
   return (
-    <div className={styles.pairingInputs}>
+    <div className={batchStyles.pairingInputs}>
       {(['audio', 'script', 'insert'] as const).map((kind) => (
         <PairingFileInput
           key={kind}
@@ -107,7 +109,7 @@ function PairingInputs({
 function PairingCounts({ pairing }: { pairing: CreationPairingResult }) {
   const { counts } = pairing
   return (
-    <div className={styles.pairingCounts} data-testid="creation-pair-counts">
+    <div className={batchStyles.pairingCounts} data-testid="creation-pair-counts">
       <span data-testid="creation-pair-accepted">
         接收 {counts.accepted}/{counts.maxItems} 条
       </span>
@@ -121,7 +123,7 @@ function PairingCounts({ pairing }: { pairing: CreationPairingResult }) {
 function PairingRejections({ pairing }: { pairing: CreationPairingResult }) {
   if (pairing.rejected.length === 0) return null
   return (
-    <div className={styles.pairingWarning} data-testid="creation-pair-rejected">
+    <div className={statusStyles.unavailable} data-testid="creation-pair-rejected">
       <strong>已拒绝 {pairing.rejected.length} 个文件</strong>
       <ul>
         {pairing.rejected.map((entry) => (
@@ -205,7 +207,7 @@ function PairingSidePicker(props: SidePickerProps) {
   const label = KIND_LABEL[kind]
   return (
     <div
-      className={styles.pairingSide}
+      className={batchStyles.pairingSide}
       data-testid={`creation-pair-${kind}`}
       data-status={side.status}
       data-source={side.source}
@@ -225,7 +227,7 @@ function PairingSidePicker(props: SidePickerProps) {
         </select>
       </label>
       <span
-        className={side.status === 'ambiguous' ? styles.pairingAmbiguous : styles.hint}
+        className={side.status === 'ambiguous' ? batchStyles.pairingAmbiguous : styles.hint}
         data-testid={`creation-pair-${kind}-status`}
       >
         {statusTextOf(side, label)}
@@ -244,14 +246,14 @@ function PairingRow({ row, pairing, disabled }: PairingRowProps) {
   const ambiguous = row.script.status === 'ambiguous' || row.insert.status === 'ambiguous'
   return (
     <li
-      className={styles.pairingRow}
+      className={styles.record}
       data-testid="creation-pair-row"
       data-audio-id={row.audioId}
       data-script-status={row.script.status}
       data-insert-status={row.insert.status}
       data-ambiguous={String(ambiguous)}
     >
-      <div className={styles.pairingRowHead}>
+      <div className={`${styles.cardHead} ${batchStyles.rowHead}`}>
         <strong>
           第 {row.index + 1} 条 · {row.audioName}
         </strong>
@@ -298,7 +300,7 @@ function PairingRows({ pairing, disabled }: { pairing: CreationPairingController
     )
   }
   return (
-    <ol className={styles.pairingList} data-testid="creation-pair-list">
+    <ol className={batchStyles.batchItems} data-testid="creation-pair-list">
       {result.rows.map((row, index) => (
         <PairingRow key={row.audioId} row={{ ...row, index }} pairing={pairing} disabled={disabled} />
       ))}
@@ -319,12 +321,12 @@ export function StudioCreationPairing({
   const disabled = !canWrite || pairing.busy
   return (
     <section
-      className={styles.creationBatch}
+      className={styles.block}
       data-testid="creation-pairing"
       data-busy={String(pairing.busy)}
       data-can-write={String(canWrite)}
     >
-      <div className={styles.creationBlockHead}>
+      <div className={`${styles.cardHead} ${batchStyles.batchHead}`}>
         <strong>批量配对（配音 × 文案 × 截图）</strong>
         <span className={styles.hint}>同名优先，其次去前导零后的唯一编号；歧义必须由你明确选择</span>
       </div>
@@ -335,7 +337,7 @@ export function StudioCreationPairing({
         onClear={pairing.clear}
       />
       {pairing.error ? (
-        <p className={styles.error} data-testid="creation-pair-error">
+        <p className={statusStyles.warning} data-testid="creation-pair-error">
           {pairing.error}
         </p>
       ) : null}

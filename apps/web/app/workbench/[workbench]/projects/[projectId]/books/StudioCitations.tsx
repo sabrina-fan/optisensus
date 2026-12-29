@@ -1,5 +1,5 @@
 import type { StudioBookDetail, StudioIdea } from '../../../../../../lib/book-studio-client.ts'
-import styles from './book-studio.module.css'
+import copyStyles from './manuscript.module.css'
 
 export function StudioCitations({
   book,
@@ -11,7 +11,7 @@ export function StudioCitations({
   if (!source.referenceIds.length) return null
   const { researchRun } = source
   return (
-    <details className={styles.referenceExtra}>
+    <details className={copyStyles.referenceExtra}>
       <summary>
         引用参考 · {source.referenceIds.length} 条{researchRun && ' · 调研轮次 ' + researchRun}
       </summary>
@@ -20,7 +20,7 @@ export function StudioCitations({
           (row) => row.id === id && (!researchRun || row.researchRun === researchRun),
         )
         return (
-          <p className={styles.scriptPreview} key={index}>
+          <p className={copyStyles.scriptPreview} key={index}>
             {entry ? entry.account + ' · ' + entry.caption : '参考记录不可用'}
           </p>
         )

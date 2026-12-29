@@ -3,10 +3,12 @@
 import type { StudioDraft, StudioLayout, StudioScene } from '../../../../../../lib/book-studio-client.ts'
 import { layoutLabel, secondsOf } from './book-studio-format.ts'
 import styles from './book-studio.module.css'
+import previewStyles from './preview.module.css'
+import statusStyles from './status.module.css'
 
 function SceneList({ scenes, fps }: { scenes: StudioScene[]; fps: number }) {
   return (
-    <ol className={styles.sceneList} data-testid="book-studio-scenes">
+    <ol className={previewStyles.sceneList} data-testid="book-studio-scenes">
       {scenes.map((scene, index) => (
         <li
           key={scene.id}
@@ -48,7 +50,7 @@ function LayoutCard({
 }) {
   return (
     <article
-      className={styles.layoutCard}
+      className={previewStyles.layoutCard}
       data-testid="book-studio-layout"
       data-option={layout.option}
       data-selected={String(selected)}
@@ -56,17 +58,17 @@ function LayoutCard({
     >
       {layout.previewUrl ? (
         <img
-          className={styles.layoutPreview}
+          className={previewStyles.layoutPreview}
           data-testid="book-studio-layout-preview"
           data-option={layout.option}
           src={layout.previewUrl}
           alt={`${layout.label}预览`}
         />
       ) : (
-        <div className={styles.previewFallback}>暂无预览图</div>
+        <div className={previewStyles.previewFallback}>暂无预览图</div>
       )}
       <strong>{layout.label}</strong>
-      <div className={styles.swatches}>
+      <div className={previewStyles.swatches}>
         <span style={{ background: layout.palette.bg }} title="背景" />
         <span style={{ background: layout.palette.ink }} title="正文" />
         <span style={{ background: layout.palette.accent }} title="强调" />
@@ -101,7 +103,7 @@ function LayoutsGrid({
   onChoose: (option: number) => void
 }) {
   return (
-    <div className={styles.layoutGrid} data-testid="book-studio-layouts">
+    <div className={previewStyles.layoutGrid} data-testid="book-studio-layouts">
       {draft.layouts.map((layout) => (
         <LayoutCard
           key={`${layout.option}-${draft.layoutVersion ?? ''}`}
@@ -153,7 +155,7 @@ function ChoiceSummary({ draft, layout }: { draft: StudioDraft; layout: StudioLa
   const scene = draft.scenes.find(({ from, to }) => from <= layout.frame && layout.frame < to)
   const fps = draft.locked?.fps
   return (
-    <p className={styles.choiceSummary} data-testid="book-studio-choice-summary" aria-live="polite">
+    <p className={previewStyles.choiceSummary} data-testid="book-studio-choice-summary" aria-live="polite">
       <strong>{layout.label}</strong>
       <span>稿件 v{draft.revision}</span>
       {scene && <span>第 {scene.page} 页</span>}
@@ -185,7 +187,7 @@ function ApproveBar({
   }
   return (
     <>
-      <div className={styles.approval}>
+      <div className={previewStyles.approval}>
         {chosenLayout && <ChoiceSummary draft={draft} layout={chosenLayout} />}
         <button
           type="button"
@@ -199,7 +201,7 @@ function ApproveBar({
       </div>
       {draft.approved ? (
         <p
-          className={styles.approvedNote}
+          className={statusStyles.approvedNote}
           data-testid="book-studio-approved"
           data-option={draft.approved.option}
           data-revision={draft.approved.revision}
@@ -248,7 +250,7 @@ export function LayoutPanel({
         onGenerate={onGenerate}
       />
       {layoutStale ? (
-        <p className={styles.warning} data-testid="book-studio-layout-stale">
+        <p className={statusStyles.warning} data-testid="book-studio-layout-stale">
           文案或配音已变化，原排版预览与确认已失效，请重新生成排版。
         </p>
       ) : null}

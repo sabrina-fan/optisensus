@@ -1,0 +1,149 @@
+.creationModes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  border-bottom: 1px solid var(--os-color-border);
+}
+
+.creationModes > button {
+  padding: 0.7rem 0.15rem;
+}
+
+.creationModes strong {
+  font-size: var(--os-text-caption);
+}
+
+.styleGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 0 1.2rem;
+  max-height: 22rem;
+  overflow: auto;
+  padding: 0.25rem;
+}
+
+.styleOption {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 0.6rem;
+  border-block-end: 1px solid var(--os-color-border);
+  font-size: 0.87rem;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.styleOption input {
+  accent-color: var(--os-color-accent);
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+}
+
+.styleOption strong,
+.styleOption small {
+  display: block;
+}
+
+.styleOption small {
+  color: var(--os-color-text-muted);
+  font-size: 0.78rem;
+}
+
+.styleOption[data-selected='true'] {
+  border-color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+}
+
+.styleOption[data-selected='true'] small {
+  color: inherit;
+}
+
+.filters {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+}
+
+.filters input {
+  flex: 2 1 15rem;
+}
+
+.filters select {
+  flex: 1 1 9rem;
+}
+
+.choice,
+.styleOption > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.styleCover {
+  min-height: 4.5rem;
+  flex: 0 0 35%;
+}
+
+.styleCover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+
+.styleFilm {
+  display: grid;
+  gap: 0.4rem;
+  padding-block: 0.5rem;
+  color: var(--os-color-text-muted);
+}
+
+.styleFilm video {
+  max-height: 14rem;
+  width: 100%;
+}
+
+.nativeSample {
+  flex: 0 0 4rem;
+  aspect-ratio: 9 / 16;
+  background: url('./book-styles.jpg') no-repeat;
+  background-size: 600% 600%;
+}
+
+.selectionOrder {
+  display: flex;
+  overflow-x: auto;
+  gap: 0.75rem;
+  padding: 0.25rem;
+  margin: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.selectionOrder button {
+  background: none;
+  border: 0;
+  padding: 0.5rem 0.25rem;
+  white-space: nowrap;
+  color: var(--os-color-accent);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.selectionOrder button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .styleOption {
+    transition:
+      background-color var(--os-motion-fast) var(--os-ease),
+      color var(--os-motion-fast) var(--os-ease);
+  }
+  .styleOption:not([data-selected='true']):hover {
+    background: var(--os-color-surface);
+  }
+}
