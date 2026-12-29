@@ -7,6 +7,7 @@ import { workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import { useEffect, useState } from 'react'
 import { BoardDeriveScope } from './BoardDerive.tsx'
 import { CanvasStudio } from './CanvasStudio.tsx'
+import { CanvasSources } from './BoardTools.tsx'
 import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
@@ -148,14 +149,16 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
           library={<CanvasPanels {...props} dirty={dirty} browsing={browsing} />}
         >
           {active && (
-            <CanvasBoard
-              key={active.id + ':' + active.version}
-              canvas={active}
-              cyHref={editingHref(props)}
-              state={controller}
-              changed={changed}
-              layers={layers}
-            />
+            <CanvasSources key={workspaceId + ':' + active.id} state={controller}>
+              <CanvasBoard
+                key={active.id + ':' + active.version}
+                canvas={active}
+                cyHref={editingHref(props)}
+                state={controller}
+                changed={changed}
+                layers={layers}
+              />
+            </CanvasSources>
           )}
         </CanvasStudio>
       </BoardDeriveScope>

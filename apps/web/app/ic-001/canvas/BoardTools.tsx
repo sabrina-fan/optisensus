@@ -4,7 +4,19 @@ import { PersonalAssetsPanel } from '../../workbench/personal-assets/PersonalAss
 import { DraftPanel } from '../../workbench/draft/DraftPanel.tsx'
 import type { PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
 import { useToolPopup } from './use-tool-popup.ts'
-import { useRef, useState, type RefObject } from 'react'
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+  type ReactNode,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { asRecord, readJsonRecord, type JsonRecord } from '../../../lib/identity-client.ts'
+import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { creationLinks, workspaceTools } from '../../workbench/[workbench]/project-links.ts'
 import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import type { Board } from './use-board.ts'
@@ -30,7 +42,6 @@ export function CreativeLinks({
   )
 }
 function CreativeActions({ state, b, cyHref }: CreativeProps) {
-  const [source, set] = useState<'assets' | 'prompts' | 'delivery' | 'drafts' | null>(null)
   const workspace = state.activeWorkspace
   if (!workspace) return null
   const query = '?workspaceId=' + encodeURIComponent(workspace.id)
@@ -44,12 +55,7 @@ function CreativeActions({ state, b, cyHref }: CreativeProps) {
           </a>
         ))}
       {cyHref && <a href={cyHref}>工程剪辑 · 选择 CY 项目</a>}
-      {workspace.detail && (
-        <>
-          <CreativeSourceButtons source={source} onSelect={set} />
-          <CreativeSourceContent source={source} state={state} board={b} />
-        </>
-      )}
+      {workspace.detail && <SourcePicker board={b} detail={workspace.detail} />}
       <CreativeProjectLinks projects={workspace.projects} workspaceId={workspace.id} query={query} />
       {!workspace.projects?.length && <p>视频创作、图片工作流和脚本视频需要先建立项目。</p>}
       <a href={'/workbench/ic' + query}>工作台项目</a>
@@ -57,62 +63,165 @@ function CreativeActions({ state, b, cyHref }: CreativeProps) {
   )
 }
 
-type CreativeSource = 'assets' | 'prompts' | 'delivery' | 'drafts' | null
+const sources = [
+  ['assets', '我的素材'],
+  ['prompts', '提示词库'],
+  ['delivery', '交付归档'],
+  ['drafts', '离线草稿'],
+] as const
+type Source = (typeof sources)[number][0]
+type SourceScope = {
+  board: RefObject<Board | null>
+  visit: (source: Source, actor: string) => HTMLDivElement | null
+  clear: () => void
+}
+const SourceContext = createContext<SourceScope | null>(null)
 
-function CreativeSourceButtons({
-  source,
-  onSelect,
+// Only attach the selected panel. A visited form belongs to this canvas, even when
+// saving the board replaces its version or the creator closes the tools menu.
+export function CanvasSources({
+  children,
+  state,
 }: {
-  source: CreativeSource
-  onSelect: (next: CreativeSource) => void
+  children: ReactNode
+  state: CanvasWorkspaceController
 }) {
-  const entries: Array<[Exclude<CreativeSource, null>, string]> = [
-    ['assets', '我的素材'],
-    ['prompts', '提示词库'],
-    ['delivery', '交付归档'],
-    ['drafts', '离线草稿'],
-  ]
+  const board = useRef<Board | null>(null)
+  const actor = useRef<string | null>(null)
+  const [panels, setPanels] = useState(new Map<Source, HTMLDivElement>())
+  const detail = state.activeWorkspace?.detail
+  const scope = useMemo<SourceScope>(
+    () => ({
+      board,
+      clear() {
+        setPanels(new Map())
+      },
+      visit(source, user) {
+        if (actor.current && actor.current !== user) return null
+        actor.current = user
+        const existing = panels.get(source)
+        if (existing) return existing
+        const host = document.createElement('div')
+        setPanels(new Map(panels).set(source, host))
+        return host
+      },
+    }),
+    [panels],
+  )
+  function insert(entry: PersonalAssetEntryView) {
+    board.current?.insertPersonal(entry)
+  }
+  return (
+    <SourceContext.Provider value={scope}>
+      {children}
+      {detail &&
+        Array.from(panels, ([source, host]) =>
+          createPortal(
+            <SourcePanel
+              source={source}
+              detail={detail}
+              insert={state.canWrite && !state.busy ? insert : undefined}
+            />,
+            host,
+            source,
+          ),
+        )}
+    </SourceContext.Provider>
+  )
+}
+
+async function sourceActor(detail: WorkbenchDetail, signal: AbortSignal) {
+  const options = { cache: 'no-store', signal } as const
+  const base = '/api/workbench/workspaces/' + encodeURIComponent(detail.workspace.id)
+  const [session, access] = await Promise.all([
+    fetch('/api/auth/get-session', options),
+    fetch(base + '/workbenches/ic/projects', options),
+  ])
+  if ([access, session].some((r) => r.status === 401 || r.status === 403 || r.status === 404)) return null
+  if (!access.ok || !session.ok) return undefined
+  const scope = await readJsonRecord(access)
+  const user = asRecord((await readJsonRecord(session))?.user)
+  if (!matchesAccess(scope, detail)) return null
+  return typeof user?.id === 'string' ? user.id : null
+}
+
+function matchesAccess(scope: JsonRecord | undefined, detail: WorkbenchDetail) {
+  return (
+    scope?.status === 'ok' &&
+    asRecord(scope.workspace)?.id === detail.workspace.id &&
+    scope.entitlementId === detail.entitlementId &&
+    scope.role === detail.role &&
+    scope.canWrite === detail.canWrite &&
+    scope.canConfigure === detail.canConfigure
+  )
+}
+
+function SourcePicker({ board, detail }: { board: Board; detail: WorkbenchDetail }) {
+  const scope = useContext(SourceContext)!
+  const [active, show] = useState<Source | null>(null)
+  const [error, report] = useState('')
+  const slot = useRef<HTMLDivElement>(null)
+  const pending = useRef<AbortController | null>(null)
+  const current = scope.board
+  useLayoutEffect(() => {
+    current.current = board
+    return () => {
+      current.current = null
+    }
+  }, [current, board])
+  useLayoutEffect(() => () => pending.current?.abort(), [])
+  async function choose(source: Source) {
+    pending.current?.abort()
+    slot.current?.replaceChildren()
+    report('')
+    show(null)
+    if (active === source) return
+    const request = new AbortController()
+    pending.current = request
+    const actor = await sourceActor(
+      detail,
+      AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+    ).catch(() => undefined)
+    if (request.signal.aborted) return
+    if (actor === undefined) {
+      report('无法核对权限，请重试。')
+      return
+    }
+    const host = actor && scope.visit(source, actor)
+    if (!host) {
+      scope.clear()
+      report('账号或权限已变化，请刷新画布。')
+      return
+    }
+    slot.current?.append(host)
+    show(source)
+  }
   return (
     <>
-      {entries.map(([key, label]) => (
-        <button
-          key={key}
-          aria-expanded={source === key}
-          onClick={() => onSelect(source === key ? null : key)}
-        >
+      {sources.map(([key, label]) => (
+        <button key={key} type="button" aria-expanded={active === key} onClick={() => void choose(key)}>
           {label}
         </button>
       ))}
+      {error && <p role="alert">{error}</p>}
+      <div ref={slot} />
     </>
   )
 }
 
-function CreativeSourceContent({
+function SourcePanel({
   source,
-  state,
-  board,
+  detail,
+  insert,
 }: {
-  source: CreativeSource
-  state: CanvasWorkspaceController
-  board: Board
+  source: Source
+  detail: WorkbenchDetail
+  insert: ((entry: PersonalAssetEntryView) => void) | undefined
 }) {
-  if (!state.activeWorkspace?.detail) return null
-  if (source === 'delivery') return <DeliveryPanel detail={state.activeWorkspace.detail} />
-  if (source === 'prompts') return <PromptPanel detail={state.activeWorkspace.detail} />
-  if (source === 'drafts') return <DraftPanel detail={state.activeWorkspace.detail} />
-  if (source !== 'assets') return null
-  return (
-    <PersonalAssetsPanel
-      detail={state.activeWorkspace.detail}
-      onInsert={
-        state.canWrite && !board.locked
-          ? (entry: PersonalAssetEntryView) => {
-              board.insertPersonal(entry)
-            }
-          : undefined
-      }
-    />
-  )
+  if (source === 'delivery') return <DeliveryPanel detail={detail} />
+  if (source === 'prompts') return <PromptPanel detail={detail} />
+  if (source === 'drafts') return <DraftPanel detail={detail} />
+  return <PersonalAssetsPanel detail={detail} onInsert={insert} />
 }
 
 function CreativeProjectLinks({
