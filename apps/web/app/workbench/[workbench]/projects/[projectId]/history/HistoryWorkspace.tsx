@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { FormMessage } from '@optisensus/ui'
 import { projectHistoryBasePath } from '../../../../../../lib/project-history-client.ts'
 import type { ProjectHistoryList } from '../../../../../../lib/project-history-types.ts'
@@ -14,7 +15,7 @@ import styles from './history.module.css'
 function WorkspaceMessages({ state, canWrite }: { state: HistoryWorkspaceState; canWrite: boolean }) {
   return (
     <>
-      {state.error ? (
+      {state.error && !state.deleteTarget ? (
         <FormMessage kind="error" testId="history-error">
           {state.error}
         </FormMessage>
@@ -88,11 +89,18 @@ function HistoryListBody({
   canWrite: boolean
   handlers: HistoryEntryHandlers
 }) {
-  if (state.loadingList && !state.list) {
+  if (state.loadingList) {
     return (
       <p className={styles.note} data-testid="history-loading">
         正在加载历史成片版本…
       </p>
+    )
+  }
+  if (!state.list && state.error) {
+    return (
+      <button type="button" className="os-button os-button--secondary" onClick={state.retryList}>
+        重新加载版本
+      </button>
     )
   }
   if (!state.list || state.list.entries.length === 0) {
@@ -143,11 +151,10 @@ function HistoryListPanel({
     <section className={styles.panel} data-testid="history-list-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>{state.query.deleted ? '已删除回收区' : '历史成片版本'}</p>
-          <h2>版本列表</h2>
+          <h2>{state.query.deleted ? '回收区' : '有效版本'}</h2>
         </div>
         <span className={styles.badge} data-testid="history-total">
-          {state.list?.total ?? 0} 个版本
+          {state.loadingList ? '正在加载' : state.list ? state.list.total + ' 个版本' : '未加载'}
         </span>
       </div>
       <HistoryListBody state={state} now={now} canWrite={canWrite} handlers={handlers} />
@@ -191,6 +198,14 @@ export function HistoryWorkspace({ workspaceId, projectId, canWrite }: HistoryPr
   const state = useHistoryWorkspace(base)
   const now = new Date()
   const handlers = buildHandlers(state)
+  const previous = useRef(state.busy)
+  const results = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const finished = previous.current
+    previous.current = state.busy
+    if (!finished || state.busy || state.deleteTarget || document.activeElement !== document.body) return
+    if (/^(delete|restore):/u.test(finished)) results.current?.focus()
+  }, [state.busy, state.deleteTarget])
   return (
     <div className={styles.page} data-testid="history-workspace" data-can-write={String(canWrite)}>
       <WorkspaceMessages state={state} canWrite={canWrite} />
@@ -202,7 +217,15 @@ export function HistoryWorkspace({ workspaceId, projectId, canWrite }: HistoryPr
         onSearch={state.search}
         onDeleted={state.setDeleted}
       />
-      <div className={styles.columns}>
+      <div
+        ref={results}
+        className={styles.columns}
+        role="tabpanel"
+        id="history-results"
+        tabIndex={0}
+        aria-busy={state.loadingList}
+        aria-labelledby={state.query.deleted ? 'history-filter-deleted' : 'history-filter-active'}
+      >
         <HistoryListPanel state={state} now={now} canWrite={canWrite} handlers={handlers} />
         <HistoryDetailPanel
           detail={state.detail}
@@ -217,6 +240,7 @@ export function HistoryWorkspace({ workspaceId, projectId, canWrite }: HistoryPr
       </div>
       {state.deleteTarget ? (
         <HistoryDeleteDialog
+          error={state.error}
           target={state.deleteTarget}
           busy={state.busy}
           onCancel={state.cancelDelete}

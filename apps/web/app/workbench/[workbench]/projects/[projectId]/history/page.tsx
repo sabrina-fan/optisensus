@@ -159,13 +159,9 @@ function HistoryPageView({
       >
         <div className="head">
           <div>
-            <p className="eyebrow">CY · 版本历史与回收</p>
-            <h1>版本历史与回收 · 暂停续作与历史成片</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：按版本查找历史成片，生成限时预览或下载链接；删除后移入回收区并保留 60
-              天，到期前可恢复并比对原片摘要，仍被引用的对象到期清理会先跳过。
-            </p>
+            <p className="eyebrow">CY · {project.name}</p>
+            <h1>历史成片</h1>
+            <p className="lede">预览、下载或引用已确认的成片。删除后可在 60 天内恢复。</p>
           </div>
           <div className={styles.actions}>
             <a
@@ -184,14 +180,18 @@ function HistoryPageView({
             </a>
           </div>
         </div>
-        <HistoryMeta detail={detail} project={project} />
+        <details className={styles.info}>
+          <summary>项目与权限 · {permissionLabel(project.canWrite)}</summary>
+          <HistoryMeta detail={detail} project={project} />
+        </details>
         <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="history" />
         <HistoryWorkspace
+          key={project.id + detail.workspace.id}
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}
         />
-        <details className="os-card workbench-card" data-testid="history-drafts-section">
+        <details className={styles.drafts} data-testid="history-drafts-section">
           <summary>离线草稿与恢复</summary>
           <DraftPanel detail={detail} />
         </details>

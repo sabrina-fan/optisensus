@@ -1,0 +1,131 @@
+import { test, expect, type Page } from '@playwright/test'
+import { blockExternal } from './support/identity-web-support.mts'
+import {
+  startEditApprovalWebServices,
+  type EditApprovalWebServices,
+} from './support/cy-006-edit-approval-web-services.mts'
+
+async function approve(page: Page, s: EditApprovalWebServices) {
+  const url =
+    s.apiBase +
+    '/v1/workbench/workspaces/' +
+    s.workspaceId +
+    '/workbenches/cy/projects/' +
+    s.projectId +
+    '/edits'
+  const post = async (path: string, data: object) => {
+    const res = await page.request.post(url + path, {
+      headers: { cookie: s.cookie },
+      data,
+      maxRedirects: 0,
+      timeout: 60000,
+    })
+    expect(res.ok(), await res.text()).toBe(true)
+    return ((await res.json()) as { edit: { editId: string; stage: string } }).edit
+  }
+  const edit = await post('', { animationSnapshotId: s.snapshotId, proposalId: s.proposalId })
+  const path = '/' + edit.editId + '/approvals'
+  expect((await post(path, { stage: 'screenshots', version: 1, slot: 'C' })).stage).toBe('sample')
+  expect((await post(path, { stage: 'sample', version: 2 })).stage).toBe('final')
+}
+
+async function capture(page: Page, name: string) {
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({
+        colorScheme,
+        reducedMotion: colorScheme === 'dark' ? 'reduce' : 'no-preference',
+      })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await page.screenshot({
+        path: test.info().outputPath(name + '-' + width + '-' + colorScheme + '.png'),
+        fullPage: name !== 'dialog',
+        animations: 'disabled',
+      })
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+    }
+  }
+}
+
+async function tabs(page: Page) {
+  const active = page.getByTestId('history-filter-active')
+  const deleted = page.getByTestId('history-filter-deleted')
+  await page.getByTestId('history-select-entry').click()
+  await expect(page.getByTestId('history-detail-reference-count')).toBeVisible()
+  const search = page.getByTestId('history-search-input')
+  await search.fill('还未提交')
+  await active.press('ArrowRight')
+  await expect(deleted).toBeFocused()
+  await expect(deleted).toHaveAttribute('aria-selected', 'true')
+  await expect(active).toHaveAttribute('tabindex', '-1')
+  await expect(search).toHaveValue('')
+  await expect(page.getByTestId('history-detail-empty')).toBeVisible()
+  await expect(page.getByTestId('history-empty')).toContainText('回收区')
+  await deleted.press('Home')
+  await expect(active).toBeFocused()
+  await active.press('End')
+  await expect(deleted).toBeFocused()
+  await deleted.press('ArrowLeft')
+  await expect(active).toBeFocused()
+  await expect(page.getByTestId('history-entry')).toHaveCount(1)
+  await search.fill('查无此片')
+  await search.press('Enter')
+  await expect(page.getByTestId('history-empty')).toBeVisible()
+  await expect(search).toBeFocused()
+  await page.getByTestId('history-search-reset').click()
+  await expect(page.getByTestId('history-entry')).toHaveCount(1)
+}
+async function recycle(page: Page) {
+  const remove = page.getByTestId('history-delete-button')
+  const confirm = page.getByTestId('history-delete-confirm')
+  await remove.click()
+  await capture(page, 'dialog')
+  await expect(page.getByTestId('history-delete-cancel')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('history-delete-dialog')).toHaveCount(0)
+  await expect(remove).toBeFocused()
+  await remove.click()
+  await confirm.click()
+  await expect(page.getByTestId('history-notice')).toContainText('已移入回收区')
+  await expect(page.getByRole('tabpanel')).toBeFocused()
+  await page.getByTestId('history-filter-deleted').click()
+  await page.getByTestId('history-restore-button').click()
+  await expect(page.getByTestId('history-notice')).toContainText('已从回收区恢复')
+  await expect(page.getByRole('tabpanel')).toBeFocused()
+  await page.getByTestId('history-filter-active').click()
+  await page.getByTestId('history-create-download').click()
+  await expect(page.getByTestId('history-download-link')).toBeVisible()
+}
+test('CY-008 · 版本筛选、回收确认与恢复下载保持焦点和版本一致', async ({ page }) => {
+  const s = await startEditApprovalWebServices()
+  const blocked: string[] = []
+  try {
+    await blockExternal(page, s.webBase, blocked, [new URL(s.platform.url).origin, new URL(s.apiBase).origin])
+    await page.goto(s.webBase + '/login')
+    await page.getByTestId('login-email').fill(s.email)
+    await page.getByTestId('login-password').fill(s.password)
+    await page.getByTestId('login-submit').click()
+    await expect(page).toHaveURL(/\/workbench$/u)
+    await page.goto(
+      s.webBase + '/workbench/cy/projects/' + s.projectId + '/history?workspaceId=' + s.workspaceId,
+    )
+    await expect(page.getByTestId('history-empty')).toBeVisible()
+    await page.getByText('离线草稿与恢复', { exact: true }).click()
+    await capture(page, 'empty')
+    await approve(page, s)
+    await page.reload()
+    await expect(page.getByTestId('history-entry')).toHaveCount(1)
+    const writes: string[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST') writes.push(new URL(r.url()).pathname.split('/').at(-1)!)
+    })
+    await capture(page, 'active')
+    await tabs(page)
+    await recycle(page)
+    expect(writes).toEqual(['recycle', 'restore', 'access'])
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { historyRetentionHint } from '../../../../../../lib/project-history-model.ts'
 import type { ProjectHistoryList } from '../../../../../../lib/project-history-types.ts'
 import styles from './history.module.css'
@@ -21,30 +21,42 @@ function FilterTabs({
   disabled: boolean
   onDeleted: (deleted: boolean) => void
 }) {
+  function navigate(event: KeyboardEvent<HTMLButtonElement>) {
+    const { key, currentTarget } = event
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return
+    event.preventDefault()
+    const next = key === 'Home' ? false : key === 'End' ? true : !deleted
+    if (next === deleted) return
+    const sibling = next ? currentTarget.nextElementSibling : currentTarget.previousElementSibling
+    if (sibling instanceof HTMLButtonElement) sibling.focus()
+    onDeleted(next)
+  }
   return (
     <div className={styles.tabs} role="tablist" aria-label="历史成片筛选">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={!deleted}
-        className={!deleted ? styles.tabActive : styles.tab}
-        data-testid="history-filter-active"
-        disabled={disabled}
-        onClick={() => onDeleted(false)}
-      >
-        有效历史
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={deleted}
-        className={deleted ? styles.tabActive : styles.tab}
-        data-testid="history-filter-deleted"
-        disabled={disabled}
-        onClick={() => onDeleted(true)}
-      >
-        已删除回收区
-      </button>
+      {['有效历史', '已删除回收区'].map((name, index) => {
+        const selected = deleted === (index === 1)
+        const id = index === 1 ? 'history-filter-deleted' : 'history-filter-active'
+        return (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={id}
+            data-testid={id}
+            aria-controls="history-results"
+            aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
+            className={selected ? styles.tabActive : styles.tab}
+            disabled={disabled}
+            onKeyDown={navigate}
+            onClick={() => {
+              if (!selected) onDeleted(index === 1)
+            }}
+          >
+            {name}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -109,6 +121,10 @@ function useSearchForm(
     const latest = versionOptionsOf(list, applied.version)
     setVersions((current) => [...new Set([...current, ...latest])].sort((left, right) => right - left))
   }, [list, applied.version])
+  useEffect(() => {
+    setQuery(applied.query)
+    setVersion(applied.version)
+  }, [applied.query, applied.version])
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     onSearch({ query, version })
@@ -163,10 +179,17 @@ export function HistorySearchBar({
     <section className={styles.panel} data-testid="history-search-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>按版本查找与回收区</p>
-          <h2>版本历史筛选</h2>
+          <h2>查找成片</h2>
         </div>
-        <FilterTabs deleted={applied.deleted} disabled={busy} onDeleted={onDeleted} />
+        <FilterTabs
+          deleted={applied.deleted}
+          disabled={busy}
+          onDeleted={(deleted) => {
+            form.setQuery(applied.query)
+            form.setVersion(applied.version)
+            onDeleted(deleted)
+          }}
+        />
       </div>
       <p className={styles.hint} data-testid="history-retention-hint">
         {historyRetentionHint(list?.retentionDays ?? 60)}

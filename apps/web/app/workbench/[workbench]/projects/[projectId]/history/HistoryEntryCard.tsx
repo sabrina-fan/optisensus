@@ -61,36 +61,50 @@ function EntryHeader({
 
 function EntryFacts({ entry }: { entry: ProjectHistoryEntry }) {
   return (
-    <dl className={styles.facts}>
-      <div>
-        <dt>成片</dt>
-        <dd>
-          {entry.fileName} · {historyOutputSummary(entry)}
-        </dd>
-      </div>
-      <div>
-        <dt>原片摘要</dt>
-        <dd title={entry.outputSha256}>
-          {historyDigestShort(entry.outputSha256)} · 确认记录 {entry.sourceApprovalId ?? '—'}
-        </dd>
-      </div>
-      <div>
-        <dt>来源流程</dt>
-        <dd>
-          {entry.sourceEditId} · v{entry.sourceFlowVersion} · 渲染 {entry.renderId}
-        </dd>
-      </div>
-      <div>
-        <dt>到期</dt>
-        <dd data-testid="history-entry-expiry">{historyExpiryFact(entry)}</dd>
-      </div>
-      <div>
-        <dt>引用</dt>
-        <dd data-testid="history-entry-reference-count">
-          {historyReferenceCountLabel(entry.activeReferenceCount)}
-        </dd>
-      </div>
-    </dl>
+    <>
+      {' '}
+      <dl className={styles.facts}>
+        <div>
+          <dt>成片</dt>
+          <dd>
+            {entry.fileName} · {historyOutputSummary(entry)}
+          </dd>
+        </div>
+        <div>
+          <dt>到期</dt>
+          <dd data-testid="history-entry-expiry">{historyExpiryFact(entry)}</dd>
+        </div>
+        <div>
+          <dt>引用</dt>
+          <dd data-testid="history-entry-reference-count">
+            {historyReferenceCountLabel(entry.activeReferenceCount)}
+          </dd>
+        </div>
+      </dl>
+      <details className={styles.info}>
+        <summary>来源与摘要 · {historyDigestShort(entry.outputSha256)}</summary>
+        <dl className={styles.facts}>
+          <div>
+            <dt>原片摘要</dt>
+            <dd>{entry.outputSha256}</dd>
+          </div>
+          <div>
+            <dt>确认记录</dt>
+            <dd>{entry.sourceApprovalId ?? '—'}</dd>
+          </div>
+          <div>
+            <dt>来源流程</dt>
+            <dd>
+              {entry.sourceEditId} · v{entry.sourceFlowVersion}
+            </dd>
+          </div>
+          <div>
+            <dt>渲染</dt>
+            <dd>{entry.renderId}</dd>
+          </div>
+        </dl>
+      </details>
+    </>
   )
 }
 
