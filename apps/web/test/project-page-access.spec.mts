@@ -31,6 +31,7 @@ function authorization(session: string) {
     canConfigure: admin,
     canManageMembers: admin,
     canWrite: role !== 'viewer',
+    projects: session === 'unlisted' ? [] : [{ ...project, canWrite: admin }],
   }
 }
 
@@ -41,6 +42,21 @@ function reply(path: string, cookie: string | undefined) {
   if (session === 'list-down') return [503, {}] as const
   const workspaces = session === 'platform' ? [] : [{ ...workspace, workbenches: [authorization(session)] }]
   return [200, { status: 'ok', workspaces }] as const
+}
+
+function changedGrant(session: string) {
+  switch (session) {
+    case 'changed-role':
+      return { role: 'admin' }
+    case 'changed-members':
+      return { canManageMembers: true }
+    case 'changed-configure':
+      return { canConfigure: true }
+    case 'changed-write':
+      return { canWrite: true }
+    default:
+      return {}
+  }
 }
 
 function projectReply(session: string) {
@@ -56,8 +72,15 @@ function projectReply(session: string) {
       status: 'ok',
       workspace: selected,
       ...bench,
+      ...changedGrant(session),
       entitlementId,
-      projects: [{ ...project, canWrite: session === 'admin' }],
+      projects: [
+        {
+          ...project,
+          version: session === 'changed-version' ? 2 : 1,
+          canWrite: session === 'admin' || session === 'changed-project',
+        },
+      ],
     },
   ] as const
 }
@@ -252,4 +275,95 @@ test('同一会话撤权后刷新不复用上次列表', async ({ page, site }) 
   await page.reload()
   await expect(page.getByTestId('book-studio-denied')).toBeVisible()
   expect(site.requests).toEqual([list])
+})
+
+const routes = [
+  ['cy', 'edit-approvals', '&studio=1'],
+  ['cy', 'reference-proposals', ''],
+  ['cy', 'library', '&bookId=1234567890abcdef'],
+  ['cy', 'revisions', '&editId=edit%3A9&studio=1'],
+  ['cy', 'frame-jobs', '&studio=1'],
+] as const
+
+test('续批 CY 审批素材与取帧保留项目和返回链接，每次只读一份授权', async ({ page, site }) => {
+  for (const [bench, tool, query] of routes) {
+    await page.context().addCookies([{ name: 'better-auth.session_token', value: bench, url: site.url }])
+    site.requests.length = 0
+    await page.goto(
+      site.url + '/workbench/' + bench + '/projects/film/' + tool + '?workspaceId=space' + query,
+    )
+    await expect(page.locator('[data-project-id="film"][data-workspace-id="space"]')).toHaveAttribute(
+      'data-can-write',
+      'false',
+    )
+    if (tool === 'revisions') {
+      await expect(page.getByTestId('revisions-page')).toHaveAttribute('data-edit-id', 'edit:9')
+      await expect(page.getByTestId('back-to-edit-approvals')).toHaveAttribute(
+        'href',
+        '/workbench/cy/projects/film/edit-approvals?workspaceId=space&editId=edit%3A9&studio=1',
+      )
+    } else {
+      await expect(page.getByTestId('back-to-workbench')).toHaveAttribute(
+        'href',
+        '/workbench/' + bench + '?workspaceId=space',
+      )
+    }
+    expect
+      .soft(site.requests.sort(), bench + '/' + tool)
+      .toEqual([list, projects.replace('/cy/', '/' + bench + '/')].sort())
+  }
+})
+
+test('列表和详情授权错配时拒绝项目，不回退到其他空间', async ({ page, site }) => {
+  for (const session of [
+    'changed-version',
+    'changed-role',
+    'changed-members',
+    'changed-configure',
+    'changed-write',
+    'changed-project',
+    'unlisted',
+  ]) {
+    await page.context().addCookies([{ name: 'better-auth.session_token', value: session, url: site.url }])
+    await page.goto(site.url + '/workbench/cy/projects/film/edit-approvals?workspaceId=space')
+    expect.soft(await page.getByTestId('edit-approvals-denied').count(), session).toBe(1)
+    expect.soft(await page.getByTestId('edit-approvals-page').count(), session).toBe(0)
+  }
+})
+
+test('取帧工作室回到历史，普通入口保留版本和任务号，素材库保留图书编号', async ({ page, site }) => {
+  await page.context().addCookies([{ name: 'better-auth.session_token', value: 'admin', url: site.url }])
+  const projectUrl = site.url + '/workbench/cy/projects/film/'
+  await page.goto(projectUrl + 'frame-jobs?workspaceId=space&studio=1')
+  const history = page.getByTestId('frame-history-mode-toggle')
+  await expect(history).toHaveAttribute('href', '#frame-history')
+  await history.press('Enter')
+  await expect(page.locator('#frame-history')).toBeFocused()
+  await expect(page).toHaveURL(/#frame-history$/u)
+  const task = page.waitForRequest((request) => request.url().endsWith('/frame-jobs/record-1'), {
+    timeout: 5000,
+  })
+  await page.goto(projectUrl + 'frame-jobs?workspaceId=space&jobId=record-1&version=v2')
+  await task
+  await expect(page.getByTestId('frame-version-v2')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('frame-jobs-page')).toHaveAttribute('data-project-revision', '1')
+  await page.goto(projectUrl + 'library?workspaceId=space&bookId=1234567890abcdef')
+  await expect(page.getByTestId('selection-book-id')).toHaveValue('1234567890abcdef')
+})
+
+test('改片缺编号回到审批工作室，审批与参考片项目导航复焦', async ({ page, site }) => {
+  await page.context().addCookies([{ name: 'better-auth.session_token', value: 'viewer', url: site.url }])
+  await page.goto(site.url + '/workbench/cy/projects/film/revisions?workspaceId=space&studio=1')
+  await expect(page.getByTestId('revisions-missing-edit')).toBeVisible()
+  await page.getByTestId('back-to-approvals').press('Enter')
+  await expect(page).toHaveURL(
+    site.url + '/workbench/cy/projects/film/edit-approvals?workspaceId=space&studio=1',
+  )
+  const button = page.getByRole('button', { name: /项目导航/u })
+  await button.press('Enter')
+  await page.getByRole('link', { name: '参考片研究' }).press('Enter')
+  await expect(page.getByTestId('reference-page')).toBeVisible()
+  await button.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(button).toBeFocused()
 })

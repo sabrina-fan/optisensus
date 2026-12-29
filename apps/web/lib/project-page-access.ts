@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation.js'
 import { cookies } from 'next/headers.js'
 import { readSessionCookie, resolveBusinessApiBase } from './api-base.ts'
 import { buildShellNavigation, workbenchNavigationKey } from './shell-navigation.ts'
-import { loadWorkbenchContext, type WorkbenchDetailResult } from './workbench-access.ts'
-import type { ProjectSummary, WorkbenchDetail, WorkspaceEntry } from './workbench-model.ts'
+import { loadWorkbenchContext } from './workbench-access.ts'
+import type { ProjectSummary, WorkbenchDetail, WorkspaceEntry, WorkbenchEntry } from './workbench-model.ts'
 
 type ProjectRoute = { workbench: string; projectId: string }
 
@@ -14,23 +14,38 @@ export type ProjectPageProps = {
 
 export type ProjectPageContext = {
   detail: WorkbenchDetail
-  project: Pick<ProjectSummary, 'id' | 'name' | 'canWrite'>
+  project: Pick<ProjectSummary, 'id' | 'name' | 'canWrite' | 'version'>
   activeKey: string
   navigation: ReturnType<typeof buildShellNavigation>
 }
 
 type ProjectPageResult =
-  | Exclude<WorkbenchDetailResult, { kind: 'data' | 'redirect' }>
+  | { kind: 'denied' }
+  | { kind: 'unavailable'; source: 'configuration' | 'service'; message: string }
   | { kind: 'ready'; context: ProjectPageContext }
 
-function matchesGrant(selected: WorkspaceEntry, detail: WorkbenchDetail, workbench: string) {
-  const grant = selected.workbenches.find((item) => item.workbench === detail.workbench)
+function matchesGrant(grant: WorkbenchEntry, detail: WorkbenchDetail) {
   return (
-    detail.workbench === workbench &&
-    selected.id === detail.workspace.id &&
-    grant !== undefined &&
-    grant.entitlementId === detail.entitlementId
+    grant.entitlementId === detail.entitlementId &&
+    grant.role === detail.role &&
+    grant.canWrite === detail.canWrite &&
+    grant.canConfigure === detail.canConfigure &&
+    grant.canManageMembers === detail.canManageMembers
   )
+}
+
+function matchesProject(grant: WorkbenchEntry, project: ProjectSummary) {
+  const listed = grant.projects.find((item) => item.id === project.id)
+  if (!listed || listed.version !== project.version || listed.canWrite !== project.canWrite) return false
+  return !project.canWrite || (grant.canWrite && grant.role !== 'viewer')
+}
+
+function authorizedProject(selected: WorkspaceEntry, detail: WorkbenchDetail, route: ProjectRoute) {
+  if (detail.workbench !== route.workbench || selected.id !== detail.workspace.id) return
+  const grant = selected.workbenches.find((item) => item.workbench === route.workbench)
+  if (!grant || !matchesGrant(grant, detail)) return
+  const project = detail.projects.find((item) => item.id === route.projectId)
+  return project && matchesProject(grant, project) ? project : undefined
 }
 
 export async function loadProjectPage(
@@ -41,7 +56,8 @@ export async function loadProjectPage(
   const cookie = readSessionCookie(await cookies())
   if (!cookie) redirect('/login')
   const baseUrl = resolveBusinessApiBase()
-  if (!baseUrl) return { kind: 'unavailable', message: '业务服务配置错误，请稍后重试' }
+  if (!baseUrl)
+    return { kind: 'unavailable', source: 'configuration', message: '业务服务配置错误，请稍后重试' }
   const access = await loadWorkbenchContext(
     baseUrl,
     cookie,
@@ -49,22 +65,18 @@ export async function loadProjectPage(
     typeof workspaceId === 'string' ? workspaceId : undefined,
   )
   if (access.kind === 'redirect') redirect(access.to)
-  if (access.kind !== 'data') return access
+  if (access.kind === 'unavailable') return { ...access, source: 'service' }
+  if (access.kind === 'denied') return access
   const detail = access.data
-  if (
-    (scope !== 'any' && detail.workbench !== scope) ||
-    !matchesGrant(access.selected, detail, params.workbench)
-  ) {
-    return { kind: 'denied' }
-  }
-  const project = detail.projects.find((item) => item.id === params.projectId)
+  if (scope !== 'any' && detail.workbench !== scope) return { kind: 'denied' }
+  const project = authorizedProject(access.selected, detail, params)
   if (!project) return { kind: 'denied' }
   return {
     kind: 'ready',
     context: {
       activeKey: workbenchNavigationKey(detail.workspace.id, detail.workbench),
       detail,
-      project: { id: project.id, name: project.name, canWrite: project.canWrite },
+      project: { id: project.id, name: project.name, canWrite: project.canWrite, version: project.version },
       navigation: buildShellNavigation(access.workspaces),
     },
   }

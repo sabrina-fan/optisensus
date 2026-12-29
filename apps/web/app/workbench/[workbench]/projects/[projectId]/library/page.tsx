@@ -2,14 +2,14 @@ import layout from './copy-layout.module.css'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
-import { cookies } from 'next/headers.js'
-import { redirect } from 'next/navigation.js'
-import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib/api-base.ts'
 import { frameJobsBasePath } from '../../../../../../lib/frame-jobs-model.ts'
 import { libraryBasePath } from '../../../../../../lib/library-client.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
-import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
+import {
+  loadProjectPage,
+  type ProjectPageProps,
+  type ProjectPageContext,
+} from '../../../../../../lib/project-page-access.ts'
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { LibraryWorkspace } from './LibraryWorkspace.tsx'
@@ -22,21 +22,9 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic'
 
 type PageProps = {
-  params: Promise<{ workbench: string; projectId: string }>
+  params: ProjectPageProps['params']
   searchParams: Promise<{ workspaceId?: string | string[]; bookId?: string | string[] }>
 }
-
-type LoadedLibraryPage =
-  | { kind: 'redirect'; to: string }
-  | { kind: 'unavailable'; message: string }
-  | { kind: 'denied' }
-  | {
-      kind: 'ready'
-      detail: WorkbenchDetail
-      project: { id: string; name: string; canWrite: boolean }
-      navigation: ReturnType<typeof buildShellNavigation>
-      initialBookId: string
-    }
 
 function queryString(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined
@@ -47,59 +35,12 @@ function initialBookIdOf(query: { bookId?: string | string[] | undefined }): str
   return value !== undefined && /^[0-9a-f]{16}$/u.test(value) ? value : ''
 }
 
-async function loadCyAccess(
-  baseUrl: string,
-  cookie: string,
-  workbench: string,
-  workspaceId: string | undefined,
-) {
-  const access = await loadWorkbenchAccess(baseUrl, cookie, workbench, workspaceId)
-  if (access.kind !== 'data') return access
-  return access.data.workbench === 'cy' ? access : ({ kind: 'denied' } as const)
-}
-
-type PageQuery = { workspaceId?: string | string[] | undefined; bookId?: string | string[] | undefined }
-
-async function resolveLibraryPage(
-  params: { workbench: string; projectId: string },
-  query: PageQuery,
-): Promise<LoadedLibraryPage> {
-  const cookie = readSessionCookie(await cookies())
-  if (!cookie) return { kind: 'redirect', to: '/login' }
-  const baseUrl = resolveBusinessApiBase()
-  if (!baseUrl) return { kind: 'unavailable', message: '业务服务配置错误，请稍后重试' }
-  const access = await loadCyAccess(baseUrl, cookie, params.workbench, queryString(query.workspaceId))
-  if (access.kind === 'redirect' || access.kind === 'unavailable' || access.kind === 'denied') return access
-  const project = access.data.projects.find((entry) => entry.id === params.projectId)
-  if (!project) return { kind: 'denied' }
-  const listed = await loadWorkspaceList(baseUrl, cookie)
-  if (listed.kind === 'redirect') return listed
-  const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
-  return {
-    kind: 'ready',
-    detail: access.data,
-    project: { id: project.id, name: project.name, canWrite: project.canWrite },
-    navigation,
-    initialBookId: initialBookIdOf(query),
-  }
-}
-
 export default async function LibraryPage({ params, searchParams }: PageProps) {
-  const loaded = await resolveLibraryPage(await params, await searchParams)
-  if (loaded.kind === 'redirect') {
-    redirect(loaded.to)
-    return null
-  }
+  const query = await searchParams
+  const loaded = await loadProjectPage(await params, query.workspaceId, 'cy')
   if (loaded.kind === 'denied') return <LibraryDenied />
   if (loaded.kind === 'unavailable') return <LibraryUnavailable message={loaded.message} />
-  return (
-    <LibraryPageView
-      detail={loaded.detail}
-      project={loaded.project}
-      navigation={loaded.navigation}
-      initialBookId={loaded.initialBookId}
-    />
-  )
+  return <LibraryPageView {...loaded.context} initialBookId={initialBookIdOf(query)} />
 }
 
 function LibraryDenied() {
@@ -167,20 +108,14 @@ function LibraryPageView({
   detail,
   project,
   navigation,
+  activeKey,
   initialBookId,
-}: {
-  detail: WorkbenchDetail
-  project: { id: string; name: string; canWrite: boolean }
-  navigation: ReturnType<typeof buildShellNavigation>
+}: ProjectPageContext & {
   initialBookId: string
 }) {
   const base = libraryBasePath(detail.workspace.id, project.id)
   return (
-    <WorkbenchShell
-      mainClassName={layout.main}
-      navigation={navigation}
-      activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}
-    >
+    <WorkbenchShell mainClassName={layout.main} navigation={navigation} activeKey={activeKey}>
       <section
         className={`os-card workbench-card detail-card ${layout.shell}`}
         data-testid="library-page"
