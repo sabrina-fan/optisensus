@@ -43,6 +43,7 @@ function PolicyNote() {
 
 function panelStatusText(data: NarrationGenerationState['data'], loading: boolean): string {
   if (!data) return loading ? '正在加载生成状态…' : '尚未加载生成状态'
+  if (data.activeJimeng && data.stopped) return '后续派发已停止 · 即梦原单不可取消'
   const state = data.stopped
     ? data.activeAttemptId
       ? '已停止后续提交，原单仍待确认'

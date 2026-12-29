@@ -12,6 +12,7 @@ import {
 } from './support/jm-010-generation-jm008-helpers.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import {
+  assertSubmitBlocked,
   requestsOf,
   tourBase,
   narrationBase,
@@ -29,6 +30,7 @@ import {
   currentTask,
   generationResponseOf,
   submitOperations,
+  stopGeneration,
 } from './support/jm-010-generation-fixtures.mts'
 import {
   mutateGenerationRecord,
@@ -292,4 +294,76 @@ test('单段准入：已结算首段可用剩余500微元重做，预览不重�
   assert.equal(after.rows[0]?.pause_reason, 'TASK_BUDGET_EXCEEDED')
   assert.equal(after.reconciliation.balanced, true)
   assert.equal(submitOperations(base), 2)
+})
+
+import { invocationView } from './support/mp-005-simulator-model.mts'
+
+async function localPending(key: string, lost: boolean) {
+  const base = await narrationBase(env, key, { profileKey: GENERATION_ASYNC_PROFILE })
+  const pending = attemptOfAttempt(await submitCurrent(base, 1, key))
+  const invocation = base.models.invocation(base.group.namespace, pending.invocationId!)!
+  invocation.provider = 'jimeng'
+  const attemptId = pending.attemptId
+  await mutateGenerationRecord(env, base.task.id, attemptId, (r) => ({
+    ...r,
+    provider: 'jimeng',
+    ...(lost
+      ? {
+          status: 'submitting' as const,
+          invocationId: null,
+          providerRequestId: null,
+          submitLeaseUntil: Date.now() + 60000,
+        }
+      : {}),
+  }))
+  const refresh = async () => attemptOfAttempt(await refreshGeneration(base, { attemptId }))
+  return { base, attemptId, invocation, refresh }
+}
+
+test('OPT-JIMENG B2 停止后原单暂缺保留预留，找回只结算一次', async () => {
+  const { base, attemptId, invocation, refresh } = await localPending('local-stop', true)
+  assert.equal(generationResponseOf(await stopGeneration(base, {})).generation.activeJimeng, true)
+  await mutateGenerationRecord(env, base.task.id, attemptId, (r) => ({ ...r, submitLeaseUntil: 0 }))
+  base.models.failNextLookup(404, 'MODEL_INVOCATION_NOT_FOUND')
+  assert.equal((await refresh()).status, 'uncertain')
+  const held = await readBudget(base)
+  assert.equal(held.requests[0]?.status, 'review_required')
+  assert.equal(held.reserved_total, 500)
+  await assertSubmitBlocked(base, 2, 'local-stop-next', 409, 'JM_GENERATION_STOPPED')
+  assert.equal((await refresh()).invocationId, invocation.id)
+  const completed = await refresh()
+  assert.equal(completed.status, 'stopped')
+  assert.ok(completed.artifact)
+  await refresh()
+  const final = await readBudget(base)
+  assert.equal(final.actual_spent_total, 80)
+  assert.equal(final.reserved_total, 0)
+  assert.deepEqual(
+    final.ledger_entries.filter((e) => ['settle', 'release'].includes(e.kind)).map((e) => e.kind),
+    ['settle'],
+  )
+  assert.equal(submitOperations(base), 1)
+  assert.equal(base.models.requests.filter((r) => r.path.endsWith('/cancel')).length, 0)
+  assert.equal(generationOf(await getGeneration(base)).stopped, true)
+})
+
+test('OPT-JIMENG R2 仅在登录状态变化时增加版本', async () => {
+  const { base, invocation, refresh } = await localPending('local-login', false)
+  const version = async () => (await currentTask(base)).version
+  const check = async (login: boolean) => {
+    const error = login ? { code: 'JIMENG_NEED_LOGIN', retryable: false } : null
+    base.models.overrideNext(200, {
+      contractVersion: '0.8.0',
+      traceId: 'fixture',
+      invocation: { ...invocationView(invocation), error },
+    })
+    assert.equal((await refresh()).errorCode, error?.code ?? null)
+    return version()
+  }
+  const initial = await version()
+  const waiting = await check(true)
+  assert.equal(waiting, initial + 1)
+  assert.equal(await check(true), waiting)
+  assert.equal(await check(false), waiting + 1)
+  assert.equal(await check(false), waiting + 1)
 })

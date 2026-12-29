@@ -100,6 +100,7 @@ export type JmGenerationView = {
   stopped: boolean
   stoppedAt: string | null
   stopReason: string | null
+  activeJimeng?: true
   activeAttemptId: string | null
   attempts: JmGenerationAttempt[]
 }

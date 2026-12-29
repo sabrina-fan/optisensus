@@ -50,6 +50,7 @@ export type JmGenerationView = {
   stopped: boolean
   stoppedAt: string | null
   stopReason: string | null
+  activeJimeng?: true
   activeAttemptId: string | null
   attempts: JmGenerationAttemptView[]
 }
@@ -146,6 +147,7 @@ export function generationView(task: JmTaskRecord, state: JmGenerationState): Jm
     stopped: state.stoppedAt !== null,
     stoppedAt: state.stoppedAt,
     stopReason: state.stopReason,
+    ...(active?.provider === 'jimeng' ? { activeJimeng: true } : {}),
     activeAttemptId: active?.attemptId ?? null,
     attempts: state.records.map((r) => attemptView(r, task)),
   }

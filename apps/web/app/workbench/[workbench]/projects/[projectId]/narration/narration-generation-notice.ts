@@ -142,7 +142,8 @@ export function failureNotice(status: number, message: string): NarrationGenerat
   }
 }
 
-export function stopNotice(stopReason: string | null): NarrationGenerationNotice {
+export function stopNotice(stopReason: string | null, activeJimeng = false): NarrationGenerationNotice {
+  if (activeJimeng) return { tone: 'ok', text: '已停止后续提交，已提交的即梦任务不可取消，请继续查询原单。' }
   return {
     tone: 'ok',
     text: stopReason ? `已停止生成（${stopReason}），后续段不会再派发` : '已停止生成，后续段不会再派发',

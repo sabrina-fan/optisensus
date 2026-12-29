@@ -157,6 +157,9 @@ function NodeForm(props: FormProps) {
   return (
     <div className={styles.fieldGroup}>
       <ModelSelect state={state} />
+      {state.profile?.provider === 'jimeng' && (
+        <p>本机即梦单机通道，非高可用。供应商不支持撤销，提交后不可取消。</p>
+      )}
       <NodePromptField
         {...props}
         projectId={state.projectId}

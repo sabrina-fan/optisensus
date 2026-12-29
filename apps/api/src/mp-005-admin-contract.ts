@@ -263,7 +263,7 @@ function parseOptionalGeneration(
   value: Record<string, unknown>,
 ): ModelGenerationConfigInput | null | undefined {
   if (value.generation === undefined) return null
-  return parseGenerationConfigInput(value.generation)
+  return parseGenerationConfigInput(value.generation, value.provider)
 }
 
 export function parseProfileConfigInput(value: unknown): ModelProfileConfigInput | undefined {

@@ -122,12 +122,19 @@ function parseGenerationConfigParts(value: Record<string, unknown>) {
   }
 }
 
-export function parseGenerationConfigInput(value: unknown): ModelGenerationConfigInput | undefined {
+export function parseGenerationConfigInput(
+  value: unknown,
+  provider?: unknown,
+): ModelGenerationConfigInput | undefined {
   if (!isGenerationConfigShape(value)) return undefined
   const parts = parseGenerationConfigParts(value)
   const lists = [parts.kinds, parts.aspectRatios, parts.resolutions, parts.referenceRoles, parts.workflows]
   if (lists.some((item) => item === undefined)) return undefined
-  if (!isIntInRange(parts.maxCount, 1, 10) || !isIntInRange(parts.maxReferences, 0, 8)) return undefined
+  if (
+    !isIntInRange(parts.maxCount, 1, 10) ||
+    !isIntInRange(parts.maxReferences, 0, provider === 'jimeng' ? 12 : 8)
+  )
+    return undefined
   return {
     kinds: parts.kinds as ModelGenerationKind[],
     aspectRatios: parts.aspectRatios as string[],

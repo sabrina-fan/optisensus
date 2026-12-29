@@ -69,6 +69,10 @@ function historyView(order: VideoOrder) {
     invocationId,
     state,
     invocationStatus,
+    ...(order.provider === 'jimeng' ? { cancellable: false } : {}),
+    ...(order.provider === 'jimeng' && order.statusReason === 'JIMENG_NEED_LOGIN'
+      ? { statusReason: 'JIMENG_NEED_LOGIN' }
+      : {}),
     fee: videoFee(order),
   }
 }
@@ -176,6 +180,8 @@ export class VideoOrderApi {
     const store = await this.budgeted.videoOrders()
     const handle = await store.byInvocation(owner, id).catch(mapBudgetError)
     if (!handle) missing()
+    if (cancel && handle.video.provider === 'jimeng')
+      accessFail('MODEL_CANCEL_UNSUPPORTED', '本机即梦通道不可取消', 422, 'jimeng_not_cancellable')
     const caller = { actorId: owner.userId, ownerNamespace: owner.scope.ownerNamespace }
     const client = this.gateway.forModel(owner.scope, owner.userId),
       trace = modelTrace()

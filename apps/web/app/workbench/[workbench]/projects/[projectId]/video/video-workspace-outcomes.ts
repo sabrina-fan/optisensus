@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import {
+  jimengIssue,
   applyVideoSubmitResult,
   type VideoFailureInfo,
 } from '../../../../../../lib/video-generation-tasks.ts'
@@ -20,6 +21,8 @@ export function nowIso(): string {
 }
 
 function submitResultNotice(result: VideoSubmitResult): VideoNotice {
+  const issue = jimengIssue(result.invocation)
+  if (issue) return { tone: 'error', text: issue.message }
   if (result.invocation.status === 'succeeded') {
     return {
       tone: 'ok',

@@ -327,11 +327,13 @@ export async function videoHistory(path: string) {
       throw invalidResponse(status)
     return {
       taskId: row.taskId,
+      cancellable: row.cancellable !== false,
       model: row.model,
       idempotencyKey: row.idempotencyKey,
       fee: parseVideoFee(row.fee),
       invocationId: typeof row.invocationId === 'string' ? row.invocationId : null,
       status: String(row.invocationStatus ?? row.state),
+      waitingLogin: waitingForLogin(row),
       operation:
         row.operation === 'video.generate' ? ('video.generate' as const) : ('media.generate' as const),
     }
@@ -384,4 +386,12 @@ export function videoClientErrorOf(
 export function videoFailureInfoOf(error: unknown): VideoTaskError & { status?: number } {
   const clientError = videoClientErrorOf(error)
   return { code: clientError.code, message: clientError.message, status: clientError.status }
+}
+
+function waitingForLogin(row: JsonRecord) {
+  return (
+    row.cancellable === false &&
+    row.statusReason === 'JIMENG_NEED_LOGIN' &&
+    (row.invocationStatus === 'pending' || row.invocationStatus === 'running')
+  )
 }

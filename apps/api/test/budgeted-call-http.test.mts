@@ -1,4 +1,4 @@
-import { videoScenario, cny } from './support/video-order-loopback.mts'
+import { videoScenario, cny, videoEndpoint, checkLocalHistory } from './support/video-order-loopback.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -385,21 +385,4 @@ test('IC 和 CY 项目视频公开入口要求服务端确认，失联恢复与�
   }
 })
 
-function videoEndpoint(f: Awaited<ReturnType<typeof videoScenario>>) {
-  const wb = f.scope.workbench
-  const { workspaceId, projectId } = f.scope
-  const base =
-    '/v1/workbench/workspaces/' +
-    workspaceId +
-    '/workbenches/' +
-    wb +
-    '/projects/' +
-    projectId +
-    '/models/generate'
-  return (suffix: string, body?: unknown) =>
-    harness.request(base + suffix, {
-      cookie: f.sc.group.account.cookie,
-      method: body ? 'POST' : 'GET',
-      body,
-    })
-}
+test('OPT-JIMENG R3 独立账单仅公开登录原因并随恢复清除', checkLocalHistory)

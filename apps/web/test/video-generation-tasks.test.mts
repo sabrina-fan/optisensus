@@ -7,6 +7,8 @@ import {
   applyVideoSubmitResult,
   createSubmittingTask,
   newVideoIdempotencyKey,
+  needsOriginalOrder,
+  identifyOriginalProvider,
   parseVideoTasks,
   pollingVideoTasks,
   recoverableVideoTasks,
@@ -224,4 +226,65 @@ test('视频账单只从当前登录主体读取，浏览器任务缓存不保�
   const data = serializeVideoTasks([{ ...task, fee }])
   assert.ok(!data.includes('private-version'))
   assert.deepEqual(parseVideoTasks(data), [task])
+})
+
+test('OPT-JIMENG 登录与未知结果保留原单，不进入失败重提', () => {
+  const task = createdTask()
+  const pending = applyVideoSubmitResult(
+    task,
+    submitResult({
+      invocation: invocation({
+        provider: 'jimeng',
+        status: 'pending',
+        error: { code: 'JIMENG_NEED_LOGIN', retryable: false },
+      }),
+    }),
+    task.updatedAt,
+  )
+  assert.match(pending.error?.message ?? '', /等待本机重新登录/u)
+  const unknown = applyVideoCollectResult(
+    pending,
+    submitResult({ invocation: invocation({ provider: 'jimeng', status: 'unknown', error: null }) }),
+    task.updatedAt,
+  )
+  assert.match(unknown.error?.message ?? '', /人工确认/u)
+  assert.equal(unknown.status, 'pending')
+  assert.deepEqual(recoverableVideoTasks([unknown]), [])
+  assert.throws(() => retryVideoTask(unknown, task.updatedAt))
+})
+
+test('OPT-JIMENG 提交前原模型身份可重开，丢回执时禁止新键，明确拒绝后可重试', () => {
+  const task = createdTask()
+  task.provider = 'jimeng'
+  task.request.expectedModel = { modelId: 'seedance2.0mini', configVersion: 2 }
+  const [saved] = parseVideoTasks(serializeVideoTasks([task]))
+  assert.deepEqual(saved, task)
+  assert.equal(needsOriginalOrder(saved!), true)
+  const failed = (status: number) =>
+    applyVideoSubmitFailure(
+      saved!,
+      { status, code: 'VIDEO_RESPONSE_INVALID', message: '合成' },
+      task.createdAt,
+    )
+  for (const status of [0, 200, 503]) {
+    const recovered = parseVideoTasks(serializeVideoTasks([failed(status)]))[0]!
+    assert.equal(needsOriginalOrder(recovered), true)
+    assert.throws(() => retryVideoTask(recovered, task.createdAt), /请查询原单/u)
+  }
+  assert.equal(needsOriginalOrder(failed(422)), false)
+  assert.equal(retryVideoTask(failed(422), task.createdAt).provider, 'jimeng')
+})
+
+test('OPT-JIMENG 旧缓存只按同一已发布档案和原版本识别，切换模型不能解除保护', () => {
+  const task = createdTask()
+  const policy = fullPolicy()
+  const local = { ...policy.profile, provider: 'jimeng', modelId: 'seedance2.0mini' }
+  task.request.expectedModel = { modelId: local.modelId, configVersion: local.configVersion }
+  const pinned = identifyOriginalProvider(task, [local])
+  assert.equal(needsOriginalOrder(pinned), true)
+  assert.equal(needsOriginalOrder(identifyOriginalProvider(pinned, [policy.profile])), true)
+  assert.equal(
+    identifyOriginalProvider(task, [{ ...local, configVersion: local.configVersion + 1 }]).provider,
+    undefined,
+  )
 })

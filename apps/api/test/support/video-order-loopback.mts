@@ -191,3 +191,99 @@ function videoBody(modelId: string) {
     count: 1,
   }
 }
+
+export function videoEndpoint(f: Awaited<ReturnType<typeof videoScenario>>) {
+  const wb = f.scope.workbench
+  const { workspaceId, projectId } = f.scope
+  const base =
+    '/v1/workbench/workspaces/' +
+    workspaceId +
+    '/workbenches/' +
+    wb +
+    '/projects/' +
+    projectId +
+    '/models/generate'
+  return (suffix: string, body?: unknown) =>
+    harness.request(base + suffix, {
+      cookie: f.sc.group.account.cookie,
+      method: body ? 'POST' : 'GET',
+      body,
+    })
+}
+
+import { requireProfile } from './mp-005-simulator-state.mts'
+import type { TestContext } from 'node:test'
+export async function checkLocalHistory(t: TestContext) {
+  const f = await localScenario(t)
+  const send = videoEndpoint(f)
+  const body = { ...f.body, aspectRatio: '16:9', parameters: { prompt: '合成海景', durationSec: 6 } }
+  const quote = await send('/video/quote', body)
+  assert.equal(quote.status, 200, quote.text)
+  const result = await send('', {
+    ...body,
+    confirmation: (quote.body as { quote: { confirmation: string } }).quote.confirmation,
+  })
+  assert.equal(result.status, 202, result.text)
+  const invocation = [...f.state.invocations.values()][0]!
+  for (const waiting of [true, false]) {
+    invocation.error = waiting ? { code: 'JIMENG_NEED_LOGIN', retryable: false } : null
+    invocation.status = waiting ? 'pending' : 'running'
+    const recovered = await send('/video/recover', {
+      operation: purpose,
+      idempotencyKey: body.idempotencyKey,
+    })
+    assert.equal(recovered.status, 200, recovered.text)
+    const history = await send('/video/orders')
+    assert.equal(history.status, 200, history.text)
+    assert.doesNotMatch(
+      history.text,
+      /fake-login-marker|credential|retryable|synthetic-secret|providerRequestId/iu,
+    )
+    const row = (history.body as { orders: Record<string, unknown>[] }).orders[0]!
+    assert.equal(row.cancellable, false)
+    assert.equal(row.invocationStatus, invocation.status)
+    assert.equal(row.statusReason, waiting ? 'JIMENG_NEED_LOGIN' : undefined)
+  }
+}
+
+async function localScenario(t: TestContext) {
+  const modelId = 'seedance2.0mini'
+  const f = await videoScenario('ic', modelId)
+  t.after(() => f.close())
+  const ownerNamespace = f.scope.ownerNamespace
+  const config = requireProfile(f.state, ownerNamespace, profileKey).versions[0]!.config
+  seedCredential(f.state, ownerNamespace, { alias: 'fake-login-marker', provider: 'jimeng' })
+  config.provider = 'jimeng'
+  config.credentialAlias = 'fake-login-marker'
+  config.providerOptions.async = true
+  config.parameters = {
+    prompt: { type: 'string', required: true },
+    durationSec: { type: 'integer', required: true, min: 4, max: 15 },
+  }
+  Object.assign(config.generation!, { resolutions: ['720p'], modes: ['text2video'] })
+  await f.configure()
+  const address = f.server.address()
+  assert.ok(address && typeof address === 'object')
+  const grant = {
+    environment: 'test',
+    tenantId: identityConfig.tenantId,
+    ownerNamespace,
+    profileKey,
+    purpose,
+    modelId,
+    configVersion: 1,
+    watermark: true,
+    portraitRights: true,
+    accountTerms: true,
+    webConfirmation: true,
+  }
+  harness.setEnv({
+    TC_PLATFORM_BASE_URL: 'http://127.0.0.1:' + address.port,
+    OPTISENSUS_JIMENG_APPROVAL: JSON.stringify(grant),
+  })
+  t.after(() =>
+    harness.setEnv({ TC_PLATFORM_BASE_URL: harness.simulator.url, OPTISENSUS_JIMENG_APPROVAL: undefined }),
+  )
+  await harness.restart()
+  return f
+}

@@ -108,6 +108,7 @@ export type GenerationView = {
   stopped: boolean
   stoppedAt: string | null
   stopReason: string | null
+  activeJimeng?: true
   activeAttemptId: string | null
   attempts: GenerationAttemptView[]
 }

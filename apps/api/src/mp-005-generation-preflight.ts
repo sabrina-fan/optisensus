@@ -1,3 +1,4 @@
+import { isVideoAdapter } from './mp-005-video-preflight.ts'
 import { videoSceneFailure } from './mp-005-video-preflight.ts'
 import {
   MP005_GENERATION_KINDS,
@@ -309,6 +310,7 @@ function buildPlan(
 }
 
 function profileFailure(profile: ModelCapabilityView, submission: ModelGenerationSubmission, video: boolean) {
+  if (profile.provider === 'jimeng' && submission.kind !== 'video') return combinationUnsupported()
   const unavailable = modelUnavailable(profile)
   if (unavailable !== undefined) return unavailable
   const expected = submission.expectedModel
@@ -319,7 +321,7 @@ function profileFailure(profile: ModelCapabilityView, submission: ModelGeneratio
 }
 
 function usesVideoAdapter(profile: ModelCapabilityView, submission: ModelGenerationSubmission) {
-  return submission.kind === 'video' && (profile.provider === 'seedance' || profile.provider === 'happywan')
+  return submission.kind === 'video' && isVideoAdapter(profile.provider)
 }
 
 function videoFailure(

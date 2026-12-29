@@ -359,3 +359,40 @@ test('面板选项仅覆盖已发布字段，预检后按原值完整提交', ti
   await assert.rejects(client.runNodes({ ...run, videoOptions }), /watermark/u)
   assert.equal(stub.posts.length, 1)
 })
+
+test('OPT-JIMENG 画布按非直连档案选择分辨率和时长，拒绝未发布档位', timeout, () => {
+  const run = scenario('video')
+  const plan = planNode(run.canvas.document, run.nodeId, '山风')
+  const profile = {
+    ...run.profile,
+    provider: 'jimeng',
+    modelId: 'seedance2.0mini',
+    parameters: {
+      prompt: { type: 'string' as const, required: false },
+      durationSec: { type: 'integer' as const, required: false, min: 5, max: 7, default: 6 },
+    },
+    generation: {
+      kinds: ['video'],
+      workflows: [],
+      referenceRoles: [],
+      maxCount: 1,
+      maxReferences: 0,
+      aspectRatios: ['9:16'],
+      resolutions: ['720p'],
+      modes: ['text2video'],
+    },
+  }
+  const request = (meta: Body) => nodeRequest(plan, meta, profile)
+  assert.deepEqual(request({ vquality: '720' }), {
+    purpose: 'media.generate',
+    profileKey: 'demo',
+    kind: 'video',
+    count: 1,
+    parameters: { prompt: '山风', durationSec: 6 },
+    resolution: '720p',
+    aspectRatio: '9:16',
+    references: [],
+  })
+  for (const meta of [{ seconds: 8 }, { vquality: '1080' }, { mode: 'draft' }, { size: '1:1' }, { count: 2 }])
+    assert.throws(() => request(meta))
+})

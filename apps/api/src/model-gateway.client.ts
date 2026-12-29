@@ -1,3 +1,4 @@
+import { scopedVideoCatalog } from './jimeng-catalog.ts'
 import { readModelCost, readModelQuote, type ModelCost, type ModelQuote } from './model-cost.js'
 import { modelStreamIdle } from './model-stream-idle.js'
 import { AccessError } from './access-policy.js'
@@ -106,7 +107,8 @@ export class ModelGatewayClient {
     })
     const profiles = result.status === 200 ? parseCapabilitiesResponse(result.payload) : undefined
     if (profiles === undefined) responseInvalid()
-    return profiles
+    const { environment, config } = this.transport.contextOf(caller)
+    return scopedVideoCatalog(profiles, environment, config.tenantId, caller.ownerNamespace)
   }
 
   async submitInvocation(

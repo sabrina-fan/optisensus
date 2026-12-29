@@ -54,7 +54,11 @@ export function invocationMatches(record: JmGenerationRecord, invocation: ModelI
   if (invocation.purpose !== JM_MODEL_PURPOSE) return false
   if (invocation.profileKey !== record.profileKey) return false
   if (invocation.configVersion !== record.configVersion) return false
+  if ((record.provider ?? invocation.provider) !== invocation.provider) return false
   if (invocation.modelId !== record.modelId) return false
+  return sameInvocationIds(record, invocation)
+}
+function sameInvocationIds(record: JmGenerationRecord, invocation: ModelInvocationView) {
   if (record.invocationId !== null && invocation.invocationId !== record.invocationId) return false
   return (
     record.providerRequestId === null ||
@@ -97,4 +101,14 @@ export function budgetCanResume(task: JmTaskRecord, record: JmGenerationRecord):
     request.resolution === record.resolution &&
     request.aspectRatio === record.aspectRatio
   )
+}
+
+export function samePendingInvocation(record: JmGenerationRecord, invocation: ModelInvocationView): boolean {
+  if (invocation.status !== 'pending' && invocation.status !== 'running') return false
+  if (record.status !== invocation.status) return false
+  if (record.errorCode !== (invocation.error?.code === 'JIMENG_NEED_LOGIN' ? 'JIMENG_NEED_LOGIN' : null))
+    return false
+  if (!record.invocationId || !invocationMatches(record, invocation)) return false
+  const provider = invocation.providerRequestId ?? record.providerRequestId
+  return record.providerRequestId === provider
 }

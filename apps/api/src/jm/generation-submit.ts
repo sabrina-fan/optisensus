@@ -140,6 +140,7 @@ function newAttemptRecord(input: {
     baseVersionId,
     profileKey: model.profileKey,
     configVersion: model.configVersion,
+    provider: model.provider,
     modelId: model.modelId,
     resolution: plan.resolution,
     aspectRatio: plan.aspectRatio,

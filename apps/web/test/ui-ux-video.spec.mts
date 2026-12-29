@@ -207,3 +207,135 @@ async function checkAmounts(page: Page, row: Locator) {
       .toEqual([])
   }
 }
+
+test('OPT-JIMENG 单机通道展示登录和未知回执，只允许查原单', async ({ page }) => {
+  const { profile, tasks } = jimengFixture()
+  let phase = 'login'
+  await page.route('**/models/generate/video/orders', (route) =>
+    route.fulfill({
+      json: {
+        status: 'ok',
+        orders: [
+          {
+            taskId: 'synthetic',
+            model: profile.modelId,
+            idempotencyKey: 'local-pending',
+            invocationId: 'inv_pending',
+            invocationStatus: phase === 'login' ? 'pending' : phase,
+            ...(phase === 'login' ? { statusReason: 'JIMENG_NEED_LOGIN' } : {}),
+            cancellable: false,
+            fee: {
+              source: 'unknown',
+              priceVersion: 'local',
+              estimate: null,
+              gross: null,
+              refunded: 0,
+              net: null,
+              review: null,
+            },
+          },
+        ],
+      },
+    }),
+  )
+  const target = await project(services, 'ic', 'jimeng')
+  await blockExternal(page, services.webBase, services.blocked, [services.assets.url])
+  await loginBrowserAccount(page, services.webBase, target.email)
+  await page.route(services.webBase + '/api/workbench/**/models/capabilities?*', (route) =>
+    route.fulfill({ json: { status: 'ok', profiles: [profile] } }),
+  )
+  const url = new URL(target.url)
+  const key = videoTasksStorageKey(url.searchParams.get('workspaceId')!, url.pathname.split('/').at(-2)!)
+  await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [key, serializeVideoTasks(tasks)])
+  await page.setViewportSize({ width: 1440, height: 1080 })
+  await page.goto(target.url)
+  await expect(page.getByText(/单机通道，非高可用.*不可取消/u)).toBeVisible()
+  await expect(page.getByTestId('video-task-status')).toHaveText(['待人工确认', '等待登录'])
+  await expect(page.getByTestId('video-task-panel')).toContainText('人工确认')
+  await expect(page.getByTestId('video-task-panel')).toContainText('等待本机重新登录')
+  await expect(page.getByTestId('video-task-retry')).toHaveCount(0)
+  await expect(page.getByTestId('video-submit')).toBeDisabled()
+  await expect(page.getByText('本机即梦通道不支持撤销，提交后不可取消。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '取消生成' })).toHaveCount(0)
+  const billRow = page.locator('article').filter({ hasText: '本机即梦通道不支持撤销' })
+  await expect(billRow.locator('strong')).toContainText('等待登录')
+  await page.screenshot({ path: '../../.cache/jimeng.png', fullPage: true })
+  phase = 'running'
+  await page.getByText('刷新账单').click()
+  await expect(billRow.locator('strong')).toContainText('生成中')
+  phase = 'unknown'
+  await page.getByText('刷新账单').click()
+  await expect(billRow).toContainText('需人工确认')
+})
+
+import { fullCapabilities, invocation, submitResult } from './support/video-generation-fixtures.mts'
+import {
+  createSubmittingTask,
+  applyVideoSubmitResult,
+  serializeVideoTasks,
+  videoTasksStorageKey,
+} from '../lib/video-generation-tasks.ts'
+const localProfile = {
+  ...fullCapabilities({
+    displayName: '即梦 2.0 Mini',
+    provider: 'jimeng',
+    modelId: 'seedance2.0mini',
+    capabilities: ['media.generate'],
+    parameters: {
+      prompt: { type: 'string', required: false },
+      durationSec: { type: 'integer', required: false, min: 4, max: 15, default: 6 },
+    },
+  }),
+  generation: {
+    kinds: ['video'],
+    referenceRoles: [],
+    maxCount: 1,
+    maxReferences: 0,
+    workflows: [],
+    resolutions: ['720p'],
+    aspectRatios: ['9:16'],
+    modes: ['text2video'],
+  },
+}
+function jimengFixture() {
+  const profile = localProfile
+  const now = '2026-12-28T12:00:00.000Z'
+  const tasks = ['unknown', 'pending'].map((status) => {
+    const task = createSubmittingTask({
+      profileDisplayName: profile.displayName,
+      now,
+      request: {
+        purpose: 'media.generate',
+        kind: 'video',
+        profileKey: profile.profileKey,
+        idempotencyKey: 'local-' + status,
+        parameters: { prompt: '合成山景', durationSec: 6 },
+        aspectRatio: '9:16',
+        resolution: '720p',
+        references: [],
+        count: 1,
+      },
+    })
+    return applyVideoSubmitResult(
+      task,
+      submitResult({
+        generation: null,
+        registered: [],
+        invocation: invocation({
+          provider: 'jimeng',
+          invocationId: 'inv_' + status,
+          modelId: profile.modelId,
+          status,
+          usage: null,
+          completedAt: null,
+          error: status === 'pending' ? { code: 'JIMENG_NEED_LOGIN', retryable: false } : null,
+        }),
+      }),
+      now,
+    )
+  })
+  return { profile, tasks }
+}
+
+import { checkLostLocal } from './support/jimeng-lost.mts'
+test('OPT-JIMENG B1 丢回执刷新换模只允许恢复原单', async ({ page }) => checkLostLocal(page, services))

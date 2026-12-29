@@ -373,3 +373,6 @@ test('IC-008 原单重放跳过新单预检，不因当前档案收窄而拒绝�
     simulator.publish(fx.ns, 'seedance-video', { generation: SEEDANCE_VIDEO_GENERATION })
   }
 })
+
+import { checkJimengPreflight } from './support/jimeng-video.mts'
+test('OPT-JIMENG 只接受已发布模式与参数，纯文本、首帧和混合引用分别校验', checkJimengPreflight)

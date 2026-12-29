@@ -5,6 +5,7 @@ import { startWebPlatformCombined } from './web-platform-combined.mts'
 import { withJmBill, type Bill } from './jm-cny-gateway.mts'
 import { configureWebModelBudget } from './model-budget-web-api.mts'
 import {
+  permissionApiRequest,
   createSessionAccount,
   createWorkspace,
   grantEntitlement,
@@ -68,12 +69,12 @@ export async function project(services: WebServices, workbench: 'ic' | 'cy', ter
   bill.refund = null
   bill.orderKey = (subject) => modelSimulator.invocation(ns, subject)?.idempotencyKey
   const estimateAmount = 100
-  const fund = () =>
+  const fund = (budgetModel = model) =>
     configureWebModelBudget(apiBase, owner, {
       workspaceId,
       workbench,
       operation: 'media.generate',
-      model,
+      model: budgetModel,
       limitAmountCny: { currency: 'CNY', amount: '1.000000' },
       terms: [
         {
@@ -88,7 +89,18 @@ export async function project(services: WebServices, workbench: 'ic' | 'cy', ter
     email,
     ns,
     fund,
+    usage: () => readUsage(apiBase, workspaceId, workbench, owner.cookie),
     url:
       services.webBase + '/workbench/' + workbench + '/projects/' + id + '/video?workspaceId=' + workspaceId,
   }
+}
+
+async function readUsage(apiBase: string, workspaceId: string, workbench: string, cookie: string) {
+  const r = await permissionApiRequest(
+    apiBase,
+    '/v1/workbench/workspaces/' + workspaceId + '/workbenches/' + workbench + '/usage/summary',
+    { cookie: cookie },
+  )
+  if (r.status !== 200) throw new Error('用量查询失败 ' + r.status)
+  return r.body as import('../../../api/test/support/budgeted-call-http-fixtures.mts').SummaryView
 }

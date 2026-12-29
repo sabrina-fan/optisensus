@@ -271,6 +271,7 @@ function parseTask(value: unknown): VideoTaskRecord | undefined {
     createdAt: record.createdAt as string,
     updatedAt: record.updatedAt as string,
     status,
+    ...(typeof record.provider === 'string' ? { provider: record.provider } : {}),
     profileDisplayName: record.profileDisplayName as string,
     request: parts.request,
     replayed: record.replayed,

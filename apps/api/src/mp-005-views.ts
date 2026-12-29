@@ -1,3 +1,4 @@
+import { parseCredits, type CreditObservation } from './jimeng-credits.ts'
 import { chatFields, type ChatModes } from './mp-005-chat.ts'
 import { formatCny, type Cny } from './cny.ts'
 import { legacyMicros } from './budget-cny.ts'
@@ -55,9 +56,9 @@ type ModelInvocationStatus =
 
 type ModelStreamState = { complete: boolean; chunkCount: number }
 
-type ModelInvocationErrorView = { code: string; retryable: boolean }
+type ModelInvocationErrorView = { code: string; retryable: boolean; reason?: string }
 
-export type ModelUsageView = {
+export type ModelUsageView = CreditObservation & {
   inputTokens?: number
   outputTokens?: number
   totalTokens?: number
@@ -271,7 +272,7 @@ export function parseProfileFeatures(
 ): Pick<ModelCapabilityView, 'chatModes' | 'generation'> | undefined {
   const chat = chatFields(value)
   if (!chat || value.generation === undefined) return chat
-  const generation = parseGenerationConfigView(value.generation)
+  const generation = parseGenerationConfigView(value.generation, value.provider)
   return generation && { generation }
 }
 
@@ -322,18 +323,26 @@ function parseErrorView(value: unknown): ModelInvocationErrorView | undefined {
   const fields = {
     code: parseString(value.code, 1, 128),
     retryable: parseBoolean(value.retryable),
+    ...(value.reason === undefined ? {} : { reason: parseString(value.reason, 0, 160) }),
   }
   return defined(fields) ? fields : undefined
 }
 
 const usageKeys = ['inputTokens', 'outputTokens', 'totalTokens', 'audioMs', 'providerFeeMicros'] as const
 
-const allowedUsageKeys = new Set<string>([...usageKeys, 'providerFeeCny'])
+const allowedUsageKeys = new Set<string>([
+  ...usageKeys,
+  'providerFeeCny',
+  'creditCount',
+  'creditSource',
+  'creditToProviderFeeMicros',
+])
 
 function parseUsageView(value: unknown): ModelUsageView | undefined {
   if (!isRecord(value)) return undefined
   if (Object.keys(value).some((key) => !allowedUsageKeys.has(key))) return undefined
-  const usage: ModelUsageView = {}
+  const usage: ModelUsageView | undefined = parseCredits(value)
+  if (!usage) return undefined
   for (const key of usageKeys) {
     if (!Object.hasOwn(value, key)) continue
     const parsed = parseNonNegativeInt(value[key])

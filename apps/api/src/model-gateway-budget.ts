@@ -1,3 +1,4 @@
+import { isJimengModel } from './jimeng-catalog.ts'
 import { businessProtocol } from './model-gateway-protocol.js'
 import { pricedRequest } from './model-price-binding.js'
 import { matchesModelReceipt, missingInvocation, unreceiptedModelRequest } from './budgeted-call-reconcile.js'
@@ -183,6 +184,13 @@ function authorizedRetry(
       return await replay.submitInvocation(caller, request, trace)
     } catch (error) {
       if (!missingInvocation(error)) throw error
+      // 已丢回执的即梦调用只能按原键查询。旧预留仅记录模型 ID。
+      if (
+        handle.video
+          ? handle.video.provider === 'jimeng'
+          : handle.reservations.some((row) => isJimengModel(row.model))
+      )
+        throw error
       if (
         handle.reservations.some((row) => row.metadata?.modelInvocationId || row.usageId || row.executionId)
       )

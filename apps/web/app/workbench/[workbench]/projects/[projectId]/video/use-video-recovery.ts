@@ -8,7 +8,11 @@ import {
   submitVideoGeneration,
   videoFailureInfoOf,
 } from '../../../../../../lib/video-generation-client.ts'
-import { applyVideoSubmitFailure, retryVideoTask } from '../../../../../../lib/video-generation-tasks.ts'
+import {
+  applyVideoSubmitFailure,
+  needsOriginalOrder,
+  retryVideoTask,
+} from '../../../../../../lib/video-generation-tasks.ts'
 import type { VideoTaskRecord } from '../../../../../../lib/video-generation-types.ts'
 import { applySubmissionOutcome, nowIso } from './video-workspace-outcomes.ts'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
@@ -45,7 +49,13 @@ export function useVideoRecover(
       applySubmissionOutcome({ replaceTask, setNotice, reloadAssets }, task.id, result)
     } catch (caught) {
       const failure = videoFailureInfoOf(caught)
-      replaceTask(task.id, (current) => applyVideoSubmitFailure(current, failure, nowIso()))
+      replaceTask(task.id, (current) =>
+        applyVideoSubmitFailure(
+          current,
+          needsOriginalOrder(current) ? { ...failure, status: 0 } : failure,
+          nowIso(),
+        ),
+      )
       setNotice({
         tone: 'error',
         text: `恢复提交未完成：${failure.message}。仍保留同一幂等键，可再次恢复，不会重复扣费。`,
@@ -70,9 +80,10 @@ export function useVideoRetry(
 ): VideoRetryAction {
   const { workspaceId, projectId, canWrite, busyKey, setBusyKey, setNotice, inFlightRef } = session
   const { reloadAssets } = catalog
-  const { replaceTask, persistTasks, tasksRef } = store
+  const { replaceTask, addTask, tasksRef } = store
   const retryTask = async (task: VideoTaskRecord): Promise<void> => {
     if (!canWrite || busyKey !== null || inFlightRef.current.has(task.id)) return
+    if (tasksRef.current.some(needsOriginalOrder)) return
     inFlightRef.current.add(task.id)
     setBusyKey(`task:${task.id}:retry`)
     setNotice(null)
@@ -80,11 +91,12 @@ export function useVideoRetry(
     try {
       const profile = catalog.policies.find((p) => p.profile.profileKey === task.request.profileKey)?.profile
       if (!profile) throw new Error('原模型档案不可用')
+      retried.provider = profile.provider
       retried.request.expectedModel = { modelId: profile.modelId, configVersion: profile.configVersion }
       const path = videoPath(workspaceId, projectId, session.workbench)
       await preflightVideoGeneration(workspaceId, projectId, retried.request, session.workbench)
       const confirmation = await confirmVideoGeneration(path, retried.request)
-      persistTasks([retried, ...tasksRef.current])
+      addTask(retried)
       const result = await submitVideoGeneration(path, retried.request, confirmation)
       applySubmissionOutcome({ replaceTask, setNotice, reloadAssets }, retried.id, result)
     } catch (caught) {

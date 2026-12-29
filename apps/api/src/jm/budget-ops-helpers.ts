@@ -132,6 +132,8 @@ export async function assertSendModel(
   task: JmTaskRecord,
   record: JmGenerationRecord,
 ): Promise<void> {
+  if (record.provider === 'jimeng' && task.generationState?.stoppedAt)
+    throw new JmError('JM_GENERATION_STOPPED', '任务已停止，不能继续派发')
   const profile = await requireLiveModel(deps, context, task)
   if (
     profile.profileKey !== record.profileKey ||

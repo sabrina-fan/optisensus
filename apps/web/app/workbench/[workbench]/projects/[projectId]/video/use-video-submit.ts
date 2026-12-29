@@ -14,6 +14,7 @@ import {
   applyVideoSubmitFailure,
   createSubmittingTask,
   newVideoIdempotencyKey,
+  needsOriginalOrder,
 } from '../../../../../../lib/video-generation-tasks.ts'
 import { applySubmissionOutcome, nowIso, submitErrorNotice } from './video-workspace-outcomes.ts'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
@@ -74,17 +75,16 @@ export function useVideoSubmit(
   form: VideoFormState,
   store: VideoTaskStore,
 ): VideoSubmitAction {
-  const { workspaceId, projectId, canWrite, busyKey, setBusyKey, setNotice } = session
+  const { workspaceId, projectId, setBusyKey, setNotice } = session
   const { draft, selectedPolicy, assets, reloadAssets } = catalog
   const ic = useIcGenerationPrompt(session.workbench === 'ic' ? workspaceId : '', 'video')
   const system = session.workbench === 'ic' ? ic : { ...ic, value: '', verify: async () => {} }
   const wire = wirePreview(draft, selectedPolicy, system)
   const { setFormErrors } = form
-  const { tasksRef, persistTasks, replaceTask } = store
+  const { addTask, replaceTask } = store
   const submit = async (): Promise<void> => {
-    if (!canWrite || draft === null || selectedPolicy === undefined || busyKey !== null) return
-    if (session.inFlightRef.current.has('submit')) return
-    if (rejectUnreadySubmit(system, form, session)) return
+    if (draft === null || selectedPolicy === undefined) return
+    if (blocked(store, session) || rejectUnreadySubmit(system, form, session)) return
     const idempotencyKey = newVideoIdempotencyKey()
     const validation = validateVideoDraft(selectedPolicy, draft, assets, idempotencyKey, system.value)
     if (!validation.ok) {
@@ -105,12 +105,13 @@ export function useVideoSubmit(
       const confirmation = await confirmVideoGeneration(path, body)
       await system.verify()
       const task = createSubmittingTask({
+        provider: selectedPolicy.profile.provider,
         request: body,
         profileDisplayName: selectedPolicy.profile.displayName,
         now: nowIso(),
       })
+      addTask(task)
       taskId = task.id
-      persistTasks([task, ...tasksRef.current])
       const result = await submitVideoGeneration(path, task.request, confirmation)
       applySubmissionOutcome({ replaceTask, setNotice, reloadAssets }, task.id, result)
     } catch (caught) {
@@ -133,4 +134,14 @@ function fail({ replaceTask }: VideoTaskStore, { setNotice }: VideoSession, task
   const failure = videoFailureInfoOf(caught)
   replaceTask(taskId, (task) => applyVideoSubmitFailure(task, failure, nowIso()))
   setNotice(submitErrorNotice(failure))
+}
+
+function blocked(store: VideoTaskStore, session: VideoSession) {
+  return (
+    !session.canWrite ||
+    session.busyKey !== null ||
+    !store.tasksLoaded ||
+    store.tasksRef.current.some(needsOriginalOrder) ||
+    session.inFlightRef.current.has('submit')
+  )
 }

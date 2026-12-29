@@ -144,6 +144,7 @@ export function projectVideoOrders(deps: Dependencies, owner: VideoOwner) {
         confirmation: signature(deps.secret, proof),
         available,
         priceVersion: proof.priceVersion,
+        ...(proof.provider === 'jimeng' ? { cancellable: false } : {}),
         source: proof.source ?? 'provider',
         estimate: proof.estimate,
         overrunRisk: proof.estimate === null,
@@ -177,6 +178,8 @@ export function projectVideoOrders(deps: Dependencies, owner: VideoOwner) {
       const { orders, intent, caller, trace } = await prepare(deps, owner, body)
       const handle = await orders.find(intent).catch(mapBudgetError)
       if (!handle?.video.invocationId || handle.video.state !== 'accepted') videoConflict()
+      if (handle.video.provider === 'jimeng')
+        accessFail('MODEL_CANCEL_UNSUPPORTED', '本机即梦通道不可取消', 422, 'jimeng_not_cancellable')
       const invocation = await client.cancelInvocation(caller, handle.video.invocationId, trace)
       await budgeted
         .wrapInvocationResponse({ handle, invocation, readDetail: detailReader(client, caller, trace) })

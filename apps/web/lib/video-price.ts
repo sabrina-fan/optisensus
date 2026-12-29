@@ -2,7 +2,7 @@ import { asRecord } from './identity-client.ts'
 
 export type VideoWorkbench = 'ic' | 'cy'
 type Price = { source: 'admin' | 'provider' | 'unknown'; estimate: number | null; priceVersion: string }
-export type VideoQuote = Price & { confirmation: string; available: number }
+export type VideoQuote = Price & { confirmation: string; available: number; cancellable?: false }
 export type VideoFee = Price & {
   overBudget?: boolean
   gross: number | null
@@ -34,7 +34,12 @@ export function parseVideoQuote(input: unknown): VideoQuote {
     r.available === 0
   )
     invalid()
-  return { ...priceOf(r), confirmation: r.confirmation, available: r.available }
+  return {
+    ...priceOf(r),
+    ...(r.cancellable === false ? { cancellable: false as const } : {}),
+    confirmation: r.confirmation,
+    available: r.available,
+  }
 }
 function isReview(value: unknown): value is string | null {
   return value === null || typeof value === 'string'
@@ -88,7 +93,9 @@ export function confirmVideo(quote: VideoQuote, profile: string, resolution?: st
     yuan(quote.available) +
     '。' +
     (quote.estimate === null ? '本次不预留人民币额度。' : '') +
-    '最终按实际账单结算，取消也可能产生费用。'
+    (quote.cancellable === false
+      ? '本机即梦不支持撤销，提交后不可取消。最终按实际账单结算。'
+      : '最终按实际账单结算，取消也可能产生费用。')
   const cancel = document.createElement('button'),
     submit = document.createElement('button')
   cancel.className = 'os-button os-button--ghost'

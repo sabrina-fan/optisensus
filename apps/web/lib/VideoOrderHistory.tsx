@@ -137,7 +137,7 @@ function History({ path, workspaceId, projectId, workbench, onReceipt }: Props &
       {rows.map((row) => (
         <article key={row.taskId}>
           <strong>
-            {row.model} · {statuses[row.status] ?? '待核'}
+            {row.model} · {orderStatus(row)}
           </strong>
           <p>{row.status === 'rejected' ? '未受理，预留已撤销' : <VideoFeeLine fee={row.fee} />}</p>
           <OrderDetails key={row.invocationId ?? row.taskId} row={row} />
@@ -146,7 +146,12 @@ function History({ path, workspaceId, projectId, workbench, onReceipt }: Props &
               查询原单
             </button>
           )}
-          {row.invocationId && ['running', 'pending', 'accepted'].includes(row.status) && (
+          {!row.cancellable && (
+            <p>
+              本机即梦通道不支持撤销，提交后不可取消。{row.status === 'unknown' && '结果不明，需人工确认。'}
+            </p>
+          )}
+          {row.cancellable && row.invocationId && ['running', 'pending', 'accepted'].includes(row.status) && (
             <button type="button" disabled={busy} onClick={() => void check(row, true)}>
               取消生成
             </button>
@@ -155,4 +160,10 @@ function History({ path, workspaceId, projectId, workbench, onReceipt }: Props &
       ))}
     </details>
   )
+}
+
+function orderStatus(row: Entry) {
+  if (row.waitingLogin) return '等待登录'
+  if (!row.cancellable && ['interrupted', 'unknown'].includes(row.status)) return '待人工确认'
+  return statuses[row.status] ?? '待核'
 }

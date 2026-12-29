@@ -244,3 +244,39 @@ test('视频预览显示管理员估价、明确零价与未知风险，退款�
     /实扣.*12.*退款.*3.*净额.*9/u,
   )
 })
+
+test('OPT-JIMENG 刷新后首帧模式按档案比例提交，未发布文生模式不能空投', () => {
+  const profile = {
+    ...fullCapabilities({
+      provider: 'jimeng',
+      modelId: 'seedance2.0mini',
+      capabilities: ['media.generate'],
+      parameters: {
+        prompt: { type: 'string', required: false },
+        durationSec: { type: 'integer', required: true, min: 4, max: 7, default: 6 },
+      },
+    }),
+    generation: {
+      kinds: ['video'],
+      workflows: [],
+      referenceRoles: ['first_frame'],
+      maxCount: 1,
+      maxReferences: 1,
+      aspectRatios: ['9:16'],
+      resolutions: ['720p'],
+      modes: ['image2video'],
+    },
+  }
+  const policy = deriveVideoPolicy(profile)
+  assert.ok(policy)
+  const draft = initialVideoDraft(policy)
+  draft.parameterValues.prompt = '合成'
+  draft.parameterValues.resolution = '720p'
+  assert.equal(validateVideoDraft(policy, draft, ASSETS, 'text').ok, false)
+  draft.references = [{ role: 'first_frame', assetId: ASSETS[0]!.id, id: 'first' }]
+  const result = validateVideoDraft(policy, draft, ASSETS, 'image')
+  assert.ok(result.ok, JSON.stringify(result))
+  assert.equal(result.body.aspectRatio, '9:16')
+  const invalid = { ...profile, generation: { ...profile.generation, modes: ['session'] } }
+  assert.equal(deriveVideoPolicy(invalid), undefined)
+})

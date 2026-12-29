@@ -1,3 +1,4 @@
+import { isVideoAdapter } from '../mp-005-video-preflight.ts'
 import { preflightGeneration } from '../mp-005-generation-preflight.ts'
 import type { ModelGenerationConfigView } from '../mp-005-generation-view.ts'
 import type { ModelCapabilityView } from '../mp-005-views.ts'
@@ -10,8 +11,12 @@ import type { JmTaskRecord } from './types.ts'
 const requiredRatio = segmentGenerationProfile('tour', 1, {}).aspectRatio
 
 // 目录无任务上下文。两种任务都必须能同时携带人物与声音，档位按具体分段再核对。
-export function supportsJmVideo({ generation }: ModelCapabilityView): boolean {
+export function supportsJmVideo({ generation, provider }: ModelCapabilityView): boolean {
+  if (provider === 'jimeng' && !generation?.modes?.includes('multimodal2video')) return false
   if (!generation) return true
+  return supportsReferences(generation)
+}
+function supportsReferences(generation: ModelGenerationConfigView) {
   return (
     generation.kinds.includes('video') &&
     generation.aspectRatios.includes(requiredRatio) &&
@@ -47,6 +52,7 @@ export function assertVideoRows(
   for (const row of rows) {
     const pending = ['draft', 'released', 'cancelled'].includes(row.state)
     if (segmentIndex === undefined ? pending : row.index === segmentIndex) {
+      assertDuration(model, row)
       assertVideoSegment(model.generation, row.profile.resolution, minimumReferences(task, row.index))
     }
   }
@@ -65,10 +71,11 @@ function assertVideoSegment(
 type Scene = Pick<JmGenerationRecord, 'resolution' | 'aspectRatio' | 'references' | 'parameters'>
 
 export function assertVideoPlan(model: ModelCapabilityView, scene: Scene, key: string) {
+  if (model.provider === 'jimeng') assertJmVideo(model)
   const { generation } = model
   if (!generation) return
   // 其他适配器在旧档案中使用 video.generate 能力，不要求通用网关的 generation.* 标签。
-  if (model.provider !== 'seedance' && model.provider !== 'happywan') {
+  if (!isVideoAdapter(model.provider)) {
     assertJmVideo(model)
     assertVideoSegment(generation, scene.resolution, scene.references.length)
     if (scene.references.some((ref) => !generation.referenceRoles.includes(ref.role)))
@@ -110,4 +117,13 @@ export function assertReserveVideo(
   assertVideoSegment(model.generation, resolution, minimumReferences(task, index))
   const record = task.generationState?.records.find((entry) => entry.budgetRequestKey === key)
   if (record) assertVideoPlan(model, record, record.modelIdempotencyKey)
+}
+
+function assertDuration(model: ModelCapabilityView, row: JmBudgetRowView) {
+  const field = model.parameters.durationSec
+  if (
+    field?.type === 'integer' &&
+    (row.duration < (field.min ?? 0) || row.duration > (field.max ?? Infinity))
+  )
+    unsupported('本段时长超出所选模型档案范围')
 }

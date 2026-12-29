@@ -402,3 +402,6 @@ test('JM-WATERMARK 同项目新任务显式选 Seedance，旧 HappyWan 单按原
     [GENERATION_ASYNC_PROFILE, GENERATION_PROFILE, GENERATION_PROFILE],
   )
 })
+
+import { checkJimengPlan } from './support/jimeng-video.mts'
+test('OPT-JIMENG 口播提交仅携带档案声明的参数，不支持的模式和超时长均拒绝', checkJimengPlan)

@@ -1,5 +1,6 @@
 'use client'
 
+import { needsOriginalOrder } from '../../../../../../lib/video-generation-tasks.ts'
 import { ActionButton } from '@optisensus/ui'
 import { ProjectReferences } from './ProjectReferences.tsx'
 import { CameraFields } from '../../../../../ic-004/panorama-lab/CameraFields.tsx'
@@ -11,6 +12,8 @@ import type {
 } from '../../../../../../lib/video-generation-types.ts'
 import { ModelAccess, ParameterField, ReferenceRows, SelectedModelInfo } from './VideoModelFields.tsx'
 import {
+  FormErrors,
+  ratioLabel,
   ReferenceTitle,
   MissingModelNotice,
   ModelSelector,
@@ -19,13 +22,6 @@ import {
 } from './VideoModelHeader.tsx'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import styles from './video.module.css'
-
-function ratioLabel(ratio: string) {
-  if (ratio === 'adaptive') return '自适应'
-  if (ratio === '16:9') return '横屏 16:9'
-  if (ratio === '9:16') return '竖屏 9:16'
-  return ratio
-}
 
 function ParameterFields({
   policy,
@@ -261,26 +257,6 @@ function ReferenceSection({
   )
 }
 
-function FormErrors({ errors }: { errors: readonly string[] }) {
-  if (errors.length === 0) return null
-  if (errors.length === 1 && errors[0] === '已取消本次提交，未发起生成') {
-    return (
-      <p role="status" className={styles.metaText}>
-        {errors[0]}
-      </p>
-    )
-  }
-  return (
-    <ul role="alert" className={styles.errorList} data-testid="video-form-errors">
-      {errors.map((message, index) => (
-        <li key={`${index}-${message}`} data-testid="video-form-error">
-          {message}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 export function videoPanelSlots(state: VideoWorkspaceController, canWrite: boolean) {
   const { selectedPolicy, loading, loadError, draft } = state
   if (loading || loadError || !state.policies.length) return {}
@@ -295,7 +271,11 @@ export function videoPanelSlots(state: VideoWorkspaceController, canWrite: boole
     ...inspection,
     cost: canWrite && (
       <span className={styles.metaText}>
-        {available ? '确认费用后才提交，取消也可能产生费用。' : '此模型暂不可用，请切换模型。'}
+        {selectedPolicy.profile.provider === 'jimeng'
+          ? '本机即梦 · 单机通道，非高可用。供应商不支持撤销，提交后不可取消。'
+          : available
+            ? '确认费用后才提交，取消也可能产生费用。'
+            : '此模型暂不可用，请切换模型。'}
       </span>
     ),
     actions: <SubmitVideo state={state} canWrite={canWrite} available={available} />,
@@ -312,6 +292,7 @@ function SubmitVideo({
   available: boolean
 }) {
   const { busyKey, wire } = state
+  const blocked = state.tasks.some(needsOriginalOrder)
   return (
     <ActionButton
       className={styles.primaryButton}
@@ -319,7 +300,7 @@ function SubmitVideo({
       busyLabel="处理中…"
       busy={busyKey !== null}
       testId="video-submit"
-      disabled={!canWrite || busyKey !== null || !wire.ready || !available}
+      disabled={!canWrite || busyKey !== null || !wire.ready || !available || blocked}
       onClickCapture={(event) => event.currentTarget.focus({ preventScroll: true })}
       onClick={() => void state.submit()}
     />

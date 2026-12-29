@@ -1,7 +1,11 @@
 'use client'
 
 import { VideoFeeLine } from '../../../../../../lib/VideoOrderHistory.tsx'
-import { recoverableVideoTasks } from '../../../../../../lib/video-generation-tasks.ts'
+import {
+  jimengIssue,
+  needsOriginalOrder,
+  recoverableVideoTasks,
+} from '../../../../../../lib/video-generation-tasks.ts'
 import {
   VIDEO_REFERENCE_ROLE_LABELS,
   VIDEO_TASK_STATUS_LABELS,
@@ -12,6 +16,7 @@ import { RegisteredResult } from './VideoTaskResultParts.tsx'
 import styles from './video.module.css'
 
 type TaskCallbacks = {
+  blocked: boolean
   onRecover: (task: VideoTaskRecord) => void
   onRetry: (task: VideoTaskRecord) => void
   onCollect: (task: VideoTaskRecord) => void
@@ -40,7 +45,7 @@ function TaskStatusLine({ task }: { task: VideoTaskRecord }) {
         data-testid="video-task-status"
         data-status={task.status}
       >
-        {VIDEO_TASK_STATUS_LABELS[task.status]}
+        {taskStatusLabel(task)}
       </span>
       <span>{task.profileDisplayName}</span>
       <span>
@@ -204,6 +209,7 @@ function hasPendingInvocation(task: VideoTaskRecord): boolean {
 }
 
 function retryable(task: VideoTaskRecord): boolean {
+  if (task.invocation && jimengIssue(task.invocation)) return false
   return task.status === 'failed' || task.status === 'cancelled'
 }
 
@@ -221,11 +227,11 @@ function TaskActions({
   canWrite: boolean
   busyKey: string | null
   onRecover: (task: VideoTaskRecord) => void
-  onRetry: (task: VideoTaskRecord) => void
+  onRetry: ((task: VideoTaskRecord) => void) | undefined
   onCollect: (task: VideoTaskRecord) => void
 }) {
   const canCollect = hasPendingInvocation(task)
-  const canRetry = retryable(task)
+  const canRetry = onRetry && retryable(task)
   if (!recoverable && !canCollect && !canRetry) return null
   return (
     <div className={styles.taskActions}>
@@ -274,7 +280,7 @@ function VideoTaskItem({
         canWrite={canWrite}
         busyKey={busyKey}
         onRecover={callbacks.onRecover}
-        onRetry={callbacks.onRetry}
+        onRetry={callbacks.blocked ? undefined : callbacks.onRetry}
         onCollect={callbacks.onCollect}
       />
       {task.registered.length > 0 ? (
@@ -363,7 +369,8 @@ export function VideoTaskPanel({
   onPlay: (task: VideoTaskRecord, registration: VideoRegistration) => void
   onDownload: (registration: VideoRegistration) => void
 }) {
-  const callbacks: TaskCallbacks = { onRecover, onRetry, onCollect, onPlay, onDownload }
+  const blocked = tasks.some(needsOriginalOrder)
+  const callbacks: TaskCallbacks = { onRecover, onRetry, onCollect, onPlay, onDownload, blocked }
   return (
     <section className={styles.panel} data-testid="video-task-panel">
       <div className={styles.panelHead}>
@@ -375,7 +382,16 @@ export function VideoTaskPanel({
           {tasks.length} 个任务
         </span>
       </div>
+      {blocked && <p>即梦原单尚未确认，请先核对原单，勿重复提交或换模。</p>}
       <TaskList tasks={tasks} canWrite={canWrite} busyKey={busyKey} callbacks={callbacks} />
     </section>
   )
+}
+
+function taskStatusLabel(task: VideoTaskRecord) {
+  const code = task.invocation && jimengIssue(task.invocation)?.code
+  if (code === 'JIMENG_UNKNOWN') return '待人工确认'
+  if (code === 'JIMENG_NEED_LOGIN') return '等待登录'
+  if (code === 'JIMENG_VIDEO_UNAVAILABLE') return '等待归档'
+  return VIDEO_TASK_STATUS_LABELS[task.status]
 }

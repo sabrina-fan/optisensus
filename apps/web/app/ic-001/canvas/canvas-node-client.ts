@@ -14,6 +14,9 @@ import {
 } from '../../../lib/model-settings-client.ts'
 import { parseInvocationSubmitEnvelope } from '../../../lib/model-settings-envelopes.ts'
 import type { ModelCapability, ModelInvocation } from '../../../lib/model-settings-types.ts'
+import { fetchVideoCreationModels } from '../../../lib/video-generation-client.ts'
+import { deriveVideoPolicy } from '../../../lib/video-generation-model.ts'
+import { jimengIssue } from '../../../lib/video-generation-tasks.ts'
 import { nodeVideo } from './canvas-node-video.ts'
 import { appendTextResult, field, planNode, textTargetCount } from './canvas-node-plan.ts'
 import { nodePurpose, nodeRequest, type VideoOptions } from './canvas-node-request.ts'
@@ -55,7 +58,9 @@ export async function nodeProfiles(workspaceId: string, kind: string) {
   const profiles: ImageProfile[] =
     kind === 'image'
       ? await imageProfiles(workspaceId)
-      : await fetchModelCapabilities(modelSettingsBase(workspaceId, 'ic'), purpose)
+      : kind === 'video'
+        ? await fetchVideoCreationModels(workspaceId)
+        : await fetchModelCapabilities(modelSettingsBase(workspaceId, 'ic'), purpose)
   return profiles.filter(
     (p) =>
       p.purpose === purpose &&
@@ -63,7 +68,9 @@ export async function nodeProfiles(workspaceId: string, kind: string) {
       p.authorization.authorized &&
       p.authorization.state === 'active' &&
       (p.authorization.expiresAt === null || Date.parse(p.authorization.expiresAt) > Date.now()) &&
-      (purpose !== 'media.generate' || p.capabilities.includes('generation.' + kind)),
+      (kind === 'video'
+        ? !!deriveVideoPolicy(p)
+        : purpose !== 'media.generate' || p.capabilities.includes('generation.' + kind)),
   )
 }
 
@@ -90,7 +97,11 @@ function receipt(invocation: ModelInvocation, profile: ModelCapability, id: stri
     (id && id !== invocation.invocationId)
   )
     throw new Error('模型或任务回执不匹配')
-  return { id: invocation.invocationId, status: invocation.status, output: invocation.error?.code ?? output }
+  return {
+    id: invocation.invocationId,
+    status: invocation.status,
+    output: receiptText(invocation, output),
+  }
 }
 
 async function synthesize(base: string, body: Record<string, unknown>, id: string | null) {
@@ -415,4 +426,8 @@ export function nodeErrorMessage(error: unknown) {
   if (!(error instanceof Error)) return '节点生成失败'
   const code = field(asRecord(error)?.code)
   return code ? code + ' · ' + error.message : error.message
+}
+
+function receiptText(invocation: ModelInvocation, output: string) {
+  return jimengIssue(invocation)?.message ?? invocation.error?.code ?? output
 }
