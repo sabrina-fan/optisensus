@@ -104,10 +104,7 @@ function AttachmentItem({
         <strong data-testid="studio-attachment-label">
           序 {entry.sequence} · {entry.label} · {entry.kind === 'current' ? '当前帧截图' : '静态附图'}
         </strong>
-        <span className={styles.mono} data-testid="studio-attachment-detail">
-          {entry.contentType} · {entry.byteSize} 字节 · {entry.width}×{entry.height} · {entry.versionId}
-        </span>
-        <code data-testid="studio-attachment-marker">{entry.marker}</code>
+        <AttachmentDetails entry={entry} />
         <button
           type="button"
           className={styles.linkButton}
@@ -137,11 +134,7 @@ function AttachmentsSummary({
           可以先添加参考图，再附上当前帧。
         </p>
       ) : null}
-      {current ? (
-        <p className={styles.note} data-testid="studio-current-summary">
-          当前帧：{current.label} · {current.marker} · {current.width}×{current.height}
-        </p>
-      ) : (
+      {!current && (
         <p className={styles.warning} data-testid="studio-current-missing">
           提交前请附上当前帧。
         </p>
@@ -193,5 +186,19 @@ export function AttachmentsPanel(props: AttachmentsPanelProps) {
       </ul>
       <AttachmentsSummary attachments={props.attachments} current={current} />
     </section>
+  )
+}
+
+function AttachmentDetails({ entry }: { entry: StudioAttachment }) {
+  return (
+    <details>
+      <summary>图片规格与标记</summary>
+      <span className={styles.mono} data-testid="studio-attachment-detail">
+        {entry.contentType} · {entry.byteSize} 字节 · {entry.width}×{entry.height} · {entry.versionId}
+      </span>
+      <div data-testid={entry.kind === 'current' ? 'studio-current-summary' : undefined}>
+        <code data-testid="studio-attachment-marker">{entry.marker}</code>
+      </div>
+    </details>
   )
 }

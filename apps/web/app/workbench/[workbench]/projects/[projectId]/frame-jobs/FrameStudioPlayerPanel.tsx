@@ -19,6 +19,7 @@ import styles from './frame-studio.module.css'
 import type { FrameProofState, SourceSelection } from './frame-studio-workspace-model.ts'
 
 export type PlayerPanelProps = FrameControls & {
+  children?: React.ReactNode
   canWrite: boolean
   selectedSource: SourceSelection | null
   base: string
@@ -167,7 +168,7 @@ function LocateControls(props: LocateControlsProps) {
       </label>
       <button
         type="button"
-        className={styles.primaryButton}
+        className={styles.secondaryButton}
         data-testid="studio-locate"
         disabled={disabled}
         onClick={onLocate}
@@ -303,6 +304,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
           <VideoInfo {...props} />
         </div>
         <LocateControls {...props} />
+        {props.children}
       </div>
     </section>
   )

@@ -179,8 +179,9 @@ function AttachmentControls({
           data-count={draft.attachments.length}
           data-limit={FRAME_MAX_ATTACHMENTS}
         >
-          已附 {draft.attachments.length} / {FRAME_MAX_ATTACHMENTS} 张（本轮附上当前帧后共{' '}
-          {Math.min(draft.attachments.length + 1, FRAME_MAX_ATTACHMENTS)} 张）
+          已附 {draft.attachments.length} / {FRAME_MAX_ATTACHMENTS} 张
+          {draft.attachments.length < FRAME_MAX_ATTACHMENTS &&
+            `（附上当前帧后共 ${draft.attachments.length + 1} 张）`}
         </strong>
         <button
           type="button"
@@ -237,7 +238,11 @@ function SubmitRow({
     <div className={styles.submitRow}>
       {blockedReason !== 'none' ? (
         <p className={styles.warning} data-testid="frame-attach-blocked" data-reason={blockedReason}>
-          {blockedMessage}
+          {blockedReason === 'attachment_limit' ? (
+            <span data-testid="frame-attachment-limit-message">{blockedMessage}</span>
+          ) : (
+            blockedMessage
+          )}
         </p>
       ) : null}
       <button
@@ -326,11 +331,6 @@ export function FrameComposer({
         }
         onRemove={(attachmentId) => dispatchDraft({ type: 'remove_attachment', attachmentId })}
       />
-      {draft.attachments.length >= FRAME_MAX_ATTACHMENTS ? (
-        <p className={styles.warning} data-testid="frame-attachment-limit-message">
-          图片已满 3 张：阻止新建取帧任务，请先主动移除一张再重新附图。
-        </p>
-      ) : null}
       <SubmitRow
         busy={busy}
         disabled={!canWrite || blockedReason !== 'none'}

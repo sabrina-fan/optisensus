@@ -120,6 +120,13 @@ function JobIdentity({ job }: { job: FrameJobView }) {
           <code data-testid="frame-execution-id">{job.executionId ?? '未关联（未受理或未知）'}</code>
         </dd>
       </div>
+    </dl>
+  )
+}
+
+function ExecutionDetails({ job }: { job: FrameJobView }) {
+  return (
+    <dl className={styles.meta}>
       <div>
         <dt>任务状态</dt>
         <dd>
@@ -185,7 +192,7 @@ function JobActions({
       {canWrite && (
         <button
           type="button"
-          className={styles.primaryButton}
+          className={styles.secondaryButton}
           data-testid="frame-reconcile"
           disabled={busy !== null}
           onClick={onReconcile}
@@ -228,21 +235,29 @@ export function FrameJobCard({
     >
       <StatusHeader job={job} replayed={replayed} />
       <progress aria-hidden="true" value={job.progress} max={100} />
-      <JobActions busy={busy} canWrite={canWrite} onReconcile={onReconcile} />
-      <StreamState status={streamStatus} error={streamError} />
+      <div className={styles.jobTools}>
+        <JobActions busy={busy} canWrite={canWrite} onReconcile={onReconcile} />
+        <StreamState status={streamStatus} error={streamError} />
+      </div>
       <PendingVerification job={job} canWrite={canWrite} />
       <ErrorDetails error={job.error} />
       <OutputSection job={job} />
       <JobIdentity job={job} />
-      <details className={styles.parameters}>
-        <summary>来源版本与时间映射</summary>
-        <SourceAndTimingSection job={job} />
-      </details>
-      <UsageSection job={job} />
-      <details className={styles.parameters}>
-        <summary>查看对账明细</summary>
-        <ReconciliationSection job={job} />
-      </details>
+      <div className={styles.disclosures}>
+        <details className={styles.parameters}>
+          <summary>来源版本与时间映射</summary>
+          <SourceAndTimingSection job={job} />
+        </details>
+        <details className={styles.parameters}>
+          <summary>执行记录与用量</summary>
+          <ExecutionDetails job={job} />
+          <UsageSection job={job} />
+        </details>
+        <details className={styles.parameters}>
+          <summary>查看对账明细</summary>
+          <ReconciliationSection job={job} />
+        </details>
+      </div>
     </article>
   )
 }

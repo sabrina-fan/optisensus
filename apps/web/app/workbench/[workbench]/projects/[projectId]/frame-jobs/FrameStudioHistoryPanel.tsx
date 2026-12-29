@@ -64,12 +64,17 @@ function HistoryItem({
     >
       <div>
         <strong>
-          {job.jobId} · {jobStatusLabel(job)}
+          {meta.displayName} · {jobStatusLabel(job)}
         </strong>
         <span className={styles.mono}>
-          版本 {job.source.versionId} · {meta.displayName} · 请求 {meta.requestPts} · 附{' '}
-          {meta.attachmentCount} 张
+          请求 PTS {meta.requestPts} · 附图 {meta.attachmentCount} 张
         </span>
+        <details>
+          <summary>任务号与版本</summary>
+          <p className={styles.mono}>
+            {job.jobId} · 版本 {job.source.versionId}
+          </p>
+        </details>
       </div>
       <button
         type="button"

@@ -103,7 +103,19 @@ function StudioPlayerSection({ view }: { view: StudioWorkspaceView }) {
       videoError={parts.player.videoError}
       onAttachCurrent={flow.handlers.attachCurrent}
       attachDisabledReason={derived.attachDisabledReason}
-    />
+    >
+      {view.canWrite && (
+        <SubmitPanel
+          attachments={parts.attachments.attachmentState.items}
+          previewUrls={parts.attachments.attachmentPreviews}
+          hasJob={Boolean(parts.jobs.activeJob)}
+          submitBusy={parts.jobs.submitBusy}
+          submitDisabledReason={derived.submitDisabledReason}
+          attachmentValidation={derived.attachmentValidation}
+          onSubmit={flow.handlers.submit}
+        />
+      )}
+    </PlayerPanel>
   )
 }
 
@@ -128,13 +140,6 @@ function StudioAttachmentSection({ view }: { view: StudioWorkspaceView }) {
           {parts.attachments.attachmentError}
         </p>
       ) : null}
-      <SubmitPanel
-        attachments={attachments}
-        submitBusy={parts.jobs.submitBusy}
-        submitDisabledReason={derived.submitDisabledReason}
-        attachmentValidation={derived.attachmentValidation}
-        onSubmit={flow.handlers.submit}
-      />
     </>
   )
 }

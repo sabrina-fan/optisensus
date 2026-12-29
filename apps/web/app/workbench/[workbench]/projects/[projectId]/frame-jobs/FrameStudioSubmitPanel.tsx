@@ -6,6 +6,8 @@ import type { AttachmentFailure } from '../../../../../../lib/frame-studio-attac
 
 export type SubmitPanelProps = {
   attachments: readonly StudioAttachment[]
+  previewUrls: Readonly<Record<string, string>>
+  hasJob: boolean
   submitBusy: boolean
   submitDisabledReason: string
   attachmentValidation: AttachmentFailure | undefined
@@ -14,18 +16,17 @@ export type SubmitPanelProps = {
 
 export function SubmitPanel({
   attachments,
+  previewUrls,
+  hasJob,
   submitBusy,
   submitDisabledReason,
   attachmentValidation,
   onSubmit,
 }: SubmitPanelProps) {
   return (
-    <section className={styles.panel} data-testid="studio-submit-panel">
+    <section className={styles.submitBar} data-testid="studio-submit-panel">
       <div className={styles.panelHead}>
-        <div>
-          <h2>提交取帧</h2>
-          <p className={styles.note}>提交前请核对视频版本、帧位置和附图顺序。</p>
-        </div>
+        <AttachmentStrip attachments={attachments} previewUrls={previewUrls} />
         <button
           type="button"
           className={styles.primaryButton}
@@ -42,7 +43,7 @@ export function SubmitPanel({
         </p>
       ) : (
         <p className={styles.okText} data-testid="studio-submit-ready">
-          画面和附图已核对，可以提交。
+          请核对视频版本、帧位置和附图顺序。
         </p>
       )}
       {attachmentValidation ? (
@@ -54,6 +55,23 @@ export function SubmitPanel({
           {attachmentValidation.message}
         </p>
       ) : null}
+      <div className={styles.buttonRow}>
+        <AttachmentEvidence attachments={attachments} />
+        {hasJob && (
+          <a className={styles.linkButton} href="#frame-current-job">
+            查看当前任务
+          </a>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function AttachmentEvidence({ attachments }: Pick<SubmitPanelProps, 'attachments'>) {
+  if (!attachments.length) return null
+  return (
+    <details>
+      <summary>核对附图标记</summary>
       <ul className={styles.evidenceList} data-testid="studio-submit-evidence">
         {attachments.map((entry) => (
           <li key={entry.id}>
@@ -61,6 +79,27 @@ export function SubmitPanel({
           </li>
         ))}
       </ul>
-    </section>
+    </details>
+  )
+}
+
+function AttachmentStrip({
+  attachments,
+  previewUrls,
+}: Pick<SubmitPanelProps, 'attachments' | 'previewUrls'>) {
+  return (
+    <div className={styles.submitStrip}>
+      <strong>附图 {attachments.length} 张</strong>
+      {attachments.map((entry) =>
+        previewUrls[entry.id] ? (
+          <img
+            key={entry.id}
+            src={previewUrls[entry.id]}
+            alt={`第 ${entry.sequence} 张 · ${entry.label}`}
+            title={entry.label}
+          />
+        ) : null,
+      )}
+    </div>
   )
 }

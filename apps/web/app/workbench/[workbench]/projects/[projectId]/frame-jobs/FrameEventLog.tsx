@@ -50,21 +50,16 @@ function EventItem({ event }: { event: FrameJobEvent }) {
 export function FrameEventLog({ events }: { events: readonly FrameJobEvent[] }) {
   const lastSeq = events.at(-1)?.seq ?? 0
   return (
-    <section className={styles.panel} data-testid="frame-event-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <h2>任务动态</h2>
-          <p className={styles.note}>
-            断线后自动同步 · 最新序号 #
-            <span data-testid="frame-event-cursor" data-last-seq={lastSeq}>
-              {lastSeq}
-            </span>
-          </p>
-        </div>
-        <span className={styles.countBadge} data-testid="frame-event-count">
-          {events.length} 条
+    <details className={styles.parameters} data-testid="frame-event-panel">
+      <summary>
+        任务动态 · <span data-testid="frame-event-count">{events.length} 条</span>
+      </summary>
+      <p className={styles.note}>
+        断线后自动同步 · 最新序号 #
+        <span data-testid="frame-event-cursor" data-last-seq={lastSeq}>
+          {lastSeq}
         </span>
-      </div>
+      </p>
       {events.length === 0 ? (
         <p className={styles.note} data-testid="frame-event-empty">
           提交或找回任务后，可在这里查看进度变化。
@@ -76,6 +71,6 @@ export function FrameEventLog({ events }: { events: readonly FrameJobEvent[] }) 
           ))}
         </ol>
       )}
-    </section>
+    </details>
   )
 }
