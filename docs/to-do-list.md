@@ -16,6 +16,8 @@
 
 **剩余两票**　[全站界面整改](../.scratch/delivery/issues/UI-UX-ALL.md) 与 [QA-FINAL](../.scratch/delivery/issues/QA-FINAL.md) 进行中。按[确认范围](../.scratch/delivery/ux-scope-decision.md)，MP-VAD 与 QA-PARITY 已完成开发验收，部分短音效损失另列后续优化。
 
+**本轮复验**　按[验证约定](validation-policy.md)核对即梦口播和 CY 知识视频两个样板，先展示同任务原件实图，再决定是否推广。用户另行授权的历史导出与安装包分账，逐件登记直接导入、映射、复用、缺件和原样保留的结果。新旧币种、取消后写入授权、原始导出与双仓锁版的进度见[交付记录](../.scratch/delivery/evidence/QA-FINAL.md#candidate-1229)。
+
 **原包数据决定**　以三份原始安装包为本次导入范围，教程跟练包另列。先由 [DATA-001](../.scratch/delivery/issues/DATA-001.md) 核定归属，再并行处理[无限画布](../.scratch/delivery/issues/IC-DATA.md)、[CY·Studio](../.scratch/delivery/issues/CY-DATA.md)、[即梦](../.scratch/delivery/issues/JM-DATA.md)，由 QA-FINAL 签收。随包业务信息默认供所有已开通对应工作台的员工使用，包括工程、文案、模板和成片。仅明确的个人素材归原使用者，混合工程先去除私人内容，存疑或缺授权的部分暂不发布。新建个人副本和后续作品权限不变。复用已有历史工程导入和模板版本能力。 CY·Studio 本次[排除 11 个声音文件](../.scratch/delivery/evidence/CY-DATA.md#cy-omit-11)，保留 1,468 项共享候选。
 
 **架构整改与交付评审（2026-12-26）**　[首次评审](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-20261226.md)、[第三轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R3-20261226.md)与[第四轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R4-20261226.md)认可工作台与中台分工。[第六轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R6-20261226.md)核对故障恢复与计量，[第七轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R7-20261226.md)复查并发、身份隔离、请求体和费用。[第八轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R8-20261226.md)发现的即梦结算和语音只读越权已修复，记录包含跨实例取消、三台找回原单和个人用量权限复测。[终审与增量复审](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-FINAL-20261226.md)以 Optisensus `83615034` 和 tc-agent-runtime `b1dc0579` 为送审快照，5/5 阻断已关闭，复审当时无新增架构级阻断。此后两仓已更新，旧结论只适用于上述版本。[2026-12-28 锁版终审](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-FINAL-20261228.md)已核对业务 `bb1a2da0` 与中台 `bd1ab027`，未发现新增 P0/P1，结论限于该版本的代码与架构。

@@ -8,13 +8,13 @@
 
 **Status:** in-progress
 
-**负责人**　主线程 t4r
+**负责人**　主线程 t192
 
 **复用核对**　沿用双仓锁版门禁与历史审查，按新增全站界面范围进行增量复核。
 
 **写入文件**　Optisensus/.scratch/delivery/issues/QA-FINAL.md、Optisensus/.scratch/delivery/evidence/QA-FINAL.md
 
-**当前判定**　配音范围已明确。待 [UI-UX-ALL](UI-UX-ALL.md) 合入后复跑受影响门禁、锁定新版并复审。人工清单另行签收。
+**当前判定**　配音范围已明确。预算待核、弃用写入授权和五项业务修复已在本地合入，见[候选复验](../evidence/QA-FINAL.md#candidate-1229)。原始导出迁移与 [UI-UX-ALL](UI-UX-ALL.md) 尚在集成。双仓统一锁版后执行全量门禁与 AGY 架构终审，修正采纳项后复审。人工清单另行签收。
 
 **原任务归属**　QA-FINAL
 
@@ -29,6 +29,8 @@
 **前次锁版与 AGY 终审**　[查看 bb1a2da0 × bd1ab027 最终门禁、容器回收审计与代码架构通过结论](../evidence/QA-FINAL.md#final-lock-bb1a2da0)。
 
 ## 验收标准
+
+- [ ] 复验三台原始导出的授权范围、来源摘要、逐项去向、缺件和历史单位，对照原始数量与回读结果。验证重复执行、损坏检测、按批次回退及他人后续修改保护。旧凭据不进入新系统，余额与费用未经核准不入活账。
 
 - [ ] 开发评审核对 [UI-UX-ALL](UI-UX-ALL.md) 逐页整改与新增功能复验记录。全部开发完成后统一提交[人工验收清单](../human-acceptance.md)，正式发布与人工签字分别记录。
 
