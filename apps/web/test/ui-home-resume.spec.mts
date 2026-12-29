@@ -1,3 +1,4 @@
+import { checkDeletedCanvasReturn, checkLegacyProjectReturn } from './support/ui-home-return.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -236,6 +237,10 @@ test('UI-003 已在首页主动点别处或指针打开项目，返回不重复�
   await expect(page).toHaveURL(url)
   await page.goBack({ waitUntil: 'networkidle' })
   await expect(link).not.toBeFocused()
+  await page.goForward()
+  await expect(page).toHaveURL(url)
+  await page.goBack({ waitUntil: 'networkidle' })
+  await expect(link).not.toBeFocused()
   await page.goto(home, { waitUntil: 'networkidle' })
   await expect(link).not.toBeFocused()
 })
@@ -352,6 +357,14 @@ test('UI-003 最近画布等授权列表返回再归焦，等待中移焦后不�
     if (move) await expect(link).not.toBeFocused()
     else await expect(link).toBeFocused()
   }
+})
+
+test('UI-UX-ALL 已打开画布项目被删除后，返回不把焦点转交给同名项目', async ({ page }) => {
+  await checkDeletedCanvasReturn(page, services, data)
+})
+
+test('UI-UX-ALL 无 Navigation API 键盘返回精确归焦，刷新与鼠标往返不抢焦', async ({ page }) => {
+  await checkLegacyProjectReturn(page, services, data)
 })
 
 test('UI-003 画布后退时换号不继承焦点，撤权不显示入口或请求列表', async ({ page }) => {
