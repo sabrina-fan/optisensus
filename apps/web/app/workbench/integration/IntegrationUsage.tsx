@@ -75,7 +75,7 @@ function LedgerTable({ entries }: { entries: readonly UsageLedgerEntry[] }) {
 export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined }) {
   const accounts = usage?.accounts.map(displayAccount) ?? []
   return (
-    <section className="integration-section" data-testid="integration-ledger">
+    <section className="integration-section integration-usage" data-testid="integration-ledger">
       <div className="section-head">
         <div>
           <h2>用量与账本</h2>
@@ -110,7 +110,9 @@ export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined })
               </ul>
             </div>
           </div>
-          <LedgerTable entries={usage.ledgerEntries} />
+          <div role="region" aria-label="账本明细" tabIndex={0}>
+            <LedgerTable entries={usage.ledgerEntries} />
+          </div>
         </>
       )}
     </section>

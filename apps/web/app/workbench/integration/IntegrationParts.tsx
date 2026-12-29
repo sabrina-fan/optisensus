@@ -63,7 +63,7 @@ function versionTestId(versionNumber: number): string {
   return `integration-version-v${versionNumber}`
 }
 
-function VersionCard({ version, current }: { version: VersionView; current: boolean }) {
+function VersionRow({ version, current }: { version: VersionView; current: boolean }) {
   return (
     <article
       className={current ? 'integration-version integration-version--current' : 'integration-version'}
@@ -79,7 +79,7 @@ function VersionCard({ version, current }: { version: VersionView; current: bool
       <code className="integration-code">{version.versionId}</code>
       <p>sha256 · {version.sha256}</p>
       <p>
-        {version.byteSize} 字节 · {version.contentType}
+        <span>{version.byteSize} 字节</span> · {version.contentType}
       </p>
     </article>
   )
@@ -101,7 +101,7 @@ function AssetDetailView({ detail }: { detail: NonNullable<AssetPanelData['detai
       </div>
       <div className="integration-versions" data-testid="integration-versions">
         {versions.map((version) => (
-          <VersionCard key={version.versionId} version={version} current={version.versionId === currentId} />
+          <VersionRow key={version.versionId} version={version} current={version.versionId === currentId} />
         ))}
       </div>
     </div>
@@ -137,12 +137,7 @@ export function AssetSection({ state }: { state: AssetViewState }) {
   }
   return (
     <section className="integration-section" data-testid="integration-asset-section">
-      <div className="section-head">
-        <div>
-          <h2>合成样片 · 同名异版</h2>
-          <p className="lede">同一资产保留两个不同内容哈希的合成版本，用于联调与回归核对。</p>
-        </div>
-      </div>
+      <h2>样片版本</h2>
       <AssetDetailView detail={detail} />
     </section>
   )
@@ -165,7 +160,7 @@ function TaskButtons({
     <div className="integration-actions">
       <button
         type="button"
-        className="os-button"
+        className={canReconcile ? 'os-button' : 'os-button os-button--primary'}
         data-testid="integration-create-task"
         onClick={onCreate}
         disabled={busy || !canCreate}
@@ -174,7 +169,7 @@ function TaskButtons({
       </button>
       <button
         type="button"
-        className="os-button"
+        className={canReconcile ? 'os-button os-button--primary' : 'os-button'}
         data-testid="integration-reconcile"
         onClick={onReconcile}
         disabled={busy || !canReconcile}
@@ -196,78 +191,39 @@ function taskField(task: TaskSummary | undefined, key: keyof TaskSummary): strin
   return typeof value === 'string' ? value : ''
 }
 
-function TaskFields({ task }: { task: TaskSummary }) {
-  return (
-    <dl className="meta compact integration-task-meta">
-      <div>
-        <dt>任务 ID</dt>
-        <dd>
-          <code data-testid="integration-task-id">{task.id}</code>
-        </dd>
-      </div>
-      <div>
-        <dt>任务状态</dt>
-        <dd data-testid="integration-task-status" data-status={task.status}>
-          {task.status}
-        </dd>
-      </div>
-      <div>
-        <dt>执行 ID</dt>
-        <dd>
-          <code data-testid="integration-execution-id">{displayText(task.executionId)}</code>
-        </dd>
-      </div>
-      <div>
-        <dt>用量 ID</dt>
-        <dd>
-          <code data-testid="integration-usage-id">{displayText(task.usageId)}</code>
-        </dd>
-      </div>
-      <div>
-        <dt>进度</dt>
-        <dd data-testid="integration-progress">{`${task.progress}%`}</dd>
-      </div>
-    </dl>
-  )
-}
-
-function TaskPlaceholder() {
-  return (
-    <dl className="meta compact integration-task-meta">
-      <div>
-        <dt>任务 ID</dt>
-        <dd>
-          <code data-testid="integration-task-id">—</code>
-        </dd>
-      </div>
-      <div>
-        <dt>任务状态</dt>
-        <dd data-testid="integration-task-status" data-status="">
-          未创建
-        </dd>
-      </div>
-      <div>
-        <dt>执行 ID</dt>
-        <dd>
-          <code data-testid="integration-execution-id">—</code>
-        </dd>
-      </div>
-      <div>
-        <dt>用量 ID</dt>
-        <dd>
-          <code data-testid="integration-usage-id">—</code>
-        </dd>
-      </div>
-      <div>
-        <dt>进度</dt>
-        <dd data-testid="integration-progress">—</dd>
-      </div>
-    </dl>
-  )
-}
-
 function TaskMeta({ task }: { task: TaskSummary | undefined }) {
-  return task ? <TaskFields task={task} /> : <TaskPlaceholder />
+  return (
+    <dl className="meta compact integration-task-meta">
+      <div>
+        <dt>任务 ID</dt>
+        <dd>
+          <code data-testid="integration-task-id">{displayText(task?.id)}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>任务状态</dt>
+        <dd data-testid="integration-task-status" data-status={task?.status ?? ''}>
+          {task?.status ?? '未创建'}
+        </dd>
+      </div>
+      <div>
+        <dt>执行 ID</dt>
+        <dd>
+          <code data-testid="integration-execution-id">{displayText(task?.executionId)}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>用量 ID</dt>
+        <dd>
+          <code data-testid="integration-usage-id">{displayText(task?.usageId)}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>进度</dt>
+        <dd data-testid="integration-progress">{task ? `${task.progress}%` : '—'}</dd>
+      </div>
+    </dl>
+  )
 }
 
 function ledgerCountOf(usage: UsageSummary | undefined): number {
@@ -330,13 +286,8 @@ export function TaskPanel({
   onReconcile: () => void
 }) {
   return (
-    <section className="integration-section" data-testid="integration-task-section">
-      <div className="section-head">
-        <div>
-          <h2>合成任务与对账</h2>
-          <p className="lede">仅调用本机业务 API 与本机模拟供应商，不连接真实模型或付费任务。</p>
-        </div>
-      </div>
+    <section className="integration-section integration-task" data-testid="integration-task-section">
+      <h2>合成任务与对账</h2>
       <TaskButtons
         busy={busy}
         canCreate={canCreate}

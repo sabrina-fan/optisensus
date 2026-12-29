@@ -1,0 +1,37 @@
+.preview {
+  width: 100%;
+}
+.preview h1 {
+  font-size: 20px;
+}
+.preview nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.preview nav a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--os-color-text-muted);
+  text-decoration: none;
+}
+.preview nav a:is([aria-current], :hover, :focus-visible) {
+  color: var(--os-color-accent);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.preview nav a[aria-current] {
+  font-weight: 600;
+}
+.preview :global(.os-state) {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.preview :global(.os-button) {
+  min-height: 44px;
+}

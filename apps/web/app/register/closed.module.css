@@ -1,0 +1,11 @@
+:global(.os-auth-card):has(.login) {
+  max-width: 440px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.login {
+  margin-top: 24px;
+  min-height: 44px;
+}

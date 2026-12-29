@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './status.module.css'
 import { ActionButton, AppShell } from '@optisensus/ui'
 import { useCallback, useEffect, useState } from 'react'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../lib/shell-config.ts'
@@ -26,6 +27,8 @@ type View = {
   title: string
   message: string
 }
+
+const emptyStatus: StatusPayload = {}
 
 const loading: View = {
   state: 'loading',
@@ -189,28 +192,12 @@ async function readStatus(): Promise<{ view: View; body: StatusPayload }> {
   return { view: describe(body), body }
 }
 
-function StatusHeader({ view }: { view: View }) {
-  return (
-    <header className="head">
-      <div>
-        <p className="eyebrow">OPTISENSUS / SERVICE CHECK</p>
-        <h1 id="page-title">两仓服务就绪检查</h1>
-        <p className="lede">
-          从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。
-        </p>
-      </div>
-      <span className={`badge badge-${view.state}`}>{view.title}</span>
-    </header>
-  )
-}
-
 function StatusPanel({ view, checking, onRetry }: { view: View; checking: boolean; onRetry: () => void }) {
   return (
-    <div className={`status status-${view.state}`} data-state={view.state}>
-      <div className="status-main">
+    <div className={styles.result} data-state={view.state}>
+      <div className={styles.summary}>
         {view.state === 'loading' ? <span className="os-spinner status-spinner" aria-hidden="true" /> : null}
-        <div className="status-copy" aria-live="polite">
-          <span className="label">当前状态</span>
+        <div className={styles.copy} aria-live="polite">
           <strong data-testid="service-status" data-state={view.state}>
             {view.title}
           </strong>
@@ -232,7 +219,7 @@ function StatusPanel({ view, checking, onRetry }: { view: View; checking: boolea
 
 function StatusMeta({ body, ready }: { body: StatusPayload; ready: boolean }) {
   return (
-    <dl className="meta">
+    <dl className={styles.details}>
       <div>
         <dt>traceId</dt>
         <dd>
@@ -259,7 +246,7 @@ function StatusMeta({ body, ready }: { body: StatusPayload; ready: boolean }) {
 
 export default function Home() {
   const [view, setView] = useState<View>(loading)
-  const [body, setBody] = useState<StatusPayload>({})
+  const [body, setBody] = useState(emptyStatus)
   const [checking, setChecking] = useState(true)
 
   const check = useCallback(async () => {
@@ -270,7 +257,7 @@ export default function Home() {
       setBody(result.body)
       setView(result.view)
     } catch {
-      setBody({})
+      setBody(emptyStatus)
       setView(responseInvalid)
     } finally {
       setChecking(false)
@@ -283,8 +270,8 @@ export default function Home() {
 
   return (
     <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="service-check-shell">
-      <section className="os-card service-card" aria-labelledby="page-title">
-        <StatusHeader view={view} />
+      <section className={styles.check} aria-labelledby="page-title">
+        <h1 id="page-title">两仓服务就绪检查</h1>
         <StatusPanel
           view={view}
           checking={checking}
@@ -292,7 +279,7 @@ export default function Home() {
             void check()
           }}
         />
-        <StatusMeta body={body} ready={view.state === 'ready'} />
+        <StatusMeta body={checking ? emptyStatus : body} ready={view.state === 'ready'} />
       </section>
     </AppShell>
   )

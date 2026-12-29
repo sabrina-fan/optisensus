@@ -1,3 +1,4 @@
+import { auditAuxiliaryPages } from './support/ui-auxiliary.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
 import { freePort, startOnPort } from '../../../tools/dev/services-harness.mts'
@@ -186,6 +187,13 @@ test('BASE-008 成功后账本首次读取失败，保留同一任务预占并�
     await retry.click()
     await expect(result).toHaveAttribute('data-ledger-count', '4')
     await expect(page.getByText(/账本暂不可读/)).toHaveCount(0)
+    expect(posts).toEqual(['tasks', 'reconcile', 'reconcile'])
+  })
+})
+
+test('UI-UX-ALL 联调账本、服务检查、状态预览与注册关闭的三宽键盘路径', async ({ page }) => {
+  await withIntegration(page, async ({ result, url, posts }) => {
+    await auditAuxiliaryPages(page, result, url)
     expect(posts).toEqual(['tasks', 'reconcile', 'reconcile'])
   })
 })

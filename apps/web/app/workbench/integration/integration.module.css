@@ -1,0 +1,140 @@
+.integration {
+  max-width: 1100px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px 40px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.integration header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+}
+.integration h1 {
+  margin: 0;
+}
+.integration header span {
+  color: var(--os-color-accent);
+  font-size: 14px;
+}
+.integration header p {
+  margin: 0;
+  width: 100%;
+  color: var(--os-color-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.integration :global(.integration-section) {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.integration :global(.meta) {
+  display: grid;
+  margin: 0;
+  gap: 8px;
+  align-content: start;
+}
+.integration :global(.meta) > div {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.integration :global(.meta) dt {
+  font-size: 13px;
+  font-weight: 500;
+}
+.integration code {
+  padding: 0;
+  background: transparent;
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+}
+.integration
+  :is(
+    :global(.integration-asset),
+    :global(.integration-result),
+    :global(.integration-version),
+    :global(.integration-list) li,
+    div[data-unit]
+  ) {
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  font-size: 14px;
+}
+.integration :global(.integration-asset) {
+  margin-top: 8px;
+}
+.integration :global(.integration-version) p {
+  font-size: 13px;
+}
+.integration :global(.integration-version) p span {
+  white-space: nowrap;
+}
+.integration :global(.integration-versions),
+.integration :global(.integration-two-col) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+.integration :global(.integration-versions) {
+  gap: 18px;
+}
+.integration :global(.integration-actions) button {
+  min-height: 44px;
+}
+.integration :global(.integration-list) li {
+  font-size: 13px;
+  gap: 4px 12px;
+  line-height: 1.6;
+}
+.integration :global(.integration-list) strong {
+  width: 100%;
+}
+.integration :global(.integration-list) {
+  gap: 14px;
+}
+.integration div[data-unit] {
+  margin-block: 16px;
+}
+.integration :global(.integration-usage),
+.integration :global(.integration-task) {
+  padding-top: 20px;
+  border-top: 1px solid var(--os-color-border);
+}
+.integration :global(.integration-usage) {
+  margin-top: 24px;
+}
+.integration [role='region'] {
+  margin-top: 20px;
+  overflow-x: auto;
+}
+.integration table {
+  margin: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.integration :is(th, td):nth-child(n + 3):nth-child(-n + 5) {
+  text-align: right;
+}
+.integration [role='region']:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+@media (width >= 960px) {
+  .integration {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .integration header,
+  .integration :global(.integration-task) {
+    grid-column: 1/-1;
+  }
+}
