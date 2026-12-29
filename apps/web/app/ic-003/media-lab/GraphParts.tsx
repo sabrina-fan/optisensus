@@ -13,7 +13,7 @@ function PortSelect(props: {
   onChange: (value: string) => void
 }) {
   return (
-    <label className={styles.field}>
+    <label className={`${styles.field} ${styles.portField}`}>
       <span>{props.label}</span>
       <select
         className={styles.select}
