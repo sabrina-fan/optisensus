@@ -23,7 +23,7 @@ function saveHint(state: ManuscriptWorkspaceState): string {
   return `当前草稿基于最新修订 ${current}，保存将新增修订 ${current + 1}，旧修订仍完整保留。`
 }
 
-function SaveActions({ state }: { state: ManuscriptWorkspaceState }) {
+export function SaveActions({ state }: { state: ManuscriptWorkspaceState }) {
   const { draft } = state
   return (
     <section className={styles.panel} data-testid="manuscript-save-panel">
@@ -57,7 +57,6 @@ export function ManuscriptDraftPanel({ state }: { state: ManuscriptWorkspaceStat
       {state.draft.analyzed && <ManuscriptCueEditor state={state} />}
       <ManuscriptInsertionEditor state={state} />
       {state.timeline && <ManuscriptPlanPreview state={state} />}
-      {state.draft.source && <SaveActions state={state} />}
     </div>
   )
 }

@@ -4,20 +4,14 @@ import { FormMessage } from '@optisensus/ui'
 import { editorBasePath } from '../../../../../../lib/editor-client.ts'
 import { manuscriptBasePath } from '../../../../../../lib/manuscript-client.ts'
 import { previewBasePath } from '../../../../../../lib/preview-client.ts'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { ManuscriptDetailPanel } from './ManuscriptDetailPanel.tsx'
-import { ManuscriptDraftPanel } from './ManuscriptDraftPanel.tsx'
+import { ManuscriptDraftPanel, SaveActions } from './ManuscriptDraftPanel.tsx'
 import { ManuscriptHistoryPanel } from './ManuscriptHistoryPanel.tsx'
 import { useManuscriptWorkspace } from './use-manuscript-workspace.ts'
 import styles from './manuscript.module.css'
 
-function WorkspaceMessages({
-  state,
-  canWrite,
-}: {
-  state: ReturnType<typeof useManuscriptWorkspace>
-  canWrite: boolean
-}) {
-  const initialized = state.documents.manuscript?.initialized === true
+function WorkspaceMessages({ state }: { state: ReturnType<typeof useManuscriptWorkspace> }) {
   return (
     <>
       {state.documents.loadError ? (
@@ -59,13 +53,6 @@ function WorkspaceMessages({
           {state.notice}
         </FormMessage>
       ) : null}
-      {!canWrite ? (
-        <p className={styles.readonlyNote} data-testid="manuscript-readonly-note">
-          {initialized
-            ? '当前账号为只读成员：可查看原稿段落、标点核对、字幕与帧顺序，不能导入、自动匹配或保存修订。'
-            : '当前账号为只读成员，暂无已保存的原稿修订。'}
-        </p>
-      ) : null}
     </>
   )
 }
@@ -96,26 +83,38 @@ function WorkspaceBody({
 }) {
   const manuscript = state.documents.manuscript
   if (!manuscript) return null
-  const showHistory = manuscript.initialized
+  const inspector = manuscript.initialized
+    ? {
+        label: canWrite ? '修订历史与详情' : '修订历史',
+        children: (
+          <div className={styles.column}>
+            <ManuscriptHistoryPanel state={state} />
+            {canWrite && <ManuscriptDetailPanel state={state} />}
+          </div>
+        ),
+      }
+    : null
   return (
-    <>
-      <div className={styles.layout} data-history={showHistory}>
-        <div className={styles.column}>
-          {canWrite ? (
-            <ManuscriptDraftPanel state={state} />
-          ) : (
-            <section className={styles.panel} data-testid="manuscript-readonly-panel">
-              <h2>只读查看</h2>
-              <p className={styles.note}>当前账号没有编辑权限，仅展示已保存的原稿修订与帧顺序。</p>
-            </section>
-          )}
-        </div>
-        <div className={styles.column}>
-          {showHistory ? <ManuscriptHistoryPanel state={state} /> : null}
+    <WorkspaceLayout
+      variant="editor"
+      label="原稿校对"
+      toolbar={<StatusBar state={state} />}
+      {...(inspector && { inspector })}
+      actions={canWrite && state.draft.source && <SaveActions state={state} />}
+    >
+      {canWrite ? (
+        <ManuscriptDraftPanel state={state} />
+      ) : (
+        <div className={styles.column} data-testid="manuscript-readonly-panel">
+          <p className={styles.readonlyNote} data-testid="manuscript-readonly-note">
+            {manuscript.initialized
+              ? '当前账号为只读成员：可查看原稿段落、标点核对、字幕与帧顺序，不能导入、自动匹配或保存修订。'
+              : '当前账号为只读成员，暂无已保存的原稿修订。'}
+          </p>
           <ManuscriptDetailPanel state={state} />
         </div>
-      </div>
-    </>
+      )}
+    </WorkspaceLayout>
   )
 }
 
@@ -134,18 +133,13 @@ export function ManuscriptWorkspace({
   const state = useManuscriptWorkspace(base, editorBase, assetsBase)
   return (
     <div className={styles.page} data-testid="manuscript-workspace" data-can-write={String(canWrite)}>
-      <WorkspaceMessages state={state} canWrite={canWrite} />
+      <WorkspaceMessages state={state} />
       {state.documents.loading && !state.documents.manuscript ? (
         <p className={styles.note} data-testid="manuscript-loading">
           正在加载原稿修订、工程时间线与图片素材…
         </p>
       ) : null}
-      {state.documents.manuscript ? (
-        <>
-          <StatusBar state={state} />
-          <WorkspaceBody state={state} canWrite={canWrite} />
-        </>
-      ) : null}
+      <WorkspaceBody state={state} canWrite={canWrite} />
     </div>
   )
 }

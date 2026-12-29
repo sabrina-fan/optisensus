@@ -22,7 +22,10 @@ import {
   type UploadedAsset,
 } from './editor-web-infra.mts'
 
-const manuscriptScreenshotDir = resolve(root, '.scratch/delivery/evidence/cy-013')
+const manuscriptScreenshotDir = resolve(
+  root,
+  process.env.CY013_SCREENSHOT_DIR ?? '.scratch/delivery/evidence/cy-013',
+)
 
 export type ManuscriptWebServices = {
   apiBase: string
