@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   extensionLabel,
+  manageableEntries,
   parseAdminExtensionsPayload,
   parseAdminLogsPayload,
   parseAdminSettingsPayload,
@@ -273,4 +274,48 @@ test('管理后台导航仅对逐台工作台管理员追加入口', () => {
   assert.deepEqual(admin[1], base[1])
   assert.equal(admin[2]!.workbenches.length, 2)
   assert.equal(adminNavigationHref('ws space'), '/workbench/admin?workspaceId=ws%20space')
+})
+
+test('混合角色只筛出可管理的工作台，不把只读或普通成员台当管理入口', () => {
+  const mixed: WorkspaceEntry = {
+    id: 'ws-mixed',
+    name: '混合角色空间',
+    workbenches: [
+      {
+        workbench: 'ic',
+        label: 'IC 工作台',
+        role: 'viewer',
+        entitlementId: 'ent-ic',
+        canConfigure: false,
+        canManageMembers: false,
+        canWrite: false,
+        projects: [],
+      },
+      {
+        workbench: 'cy',
+        label: 'CY 工作台',
+        role: 'admin',
+        entitlementId: 'ent-cy',
+        canConfigure: true,
+        canManageMembers: true,
+        canWrite: true,
+        projects: [],
+      },
+      {
+        workbench: 'jm',
+        label: 'JM 工作台',
+        role: 'member',
+        entitlementId: 'ent-jm',
+        canConfigure: false,
+        canManageMembers: false,
+        canWrite: true,
+        projects: [],
+      },
+    ],
+  }
+  assert.deepEqual(
+    manageableEntries(mixed).map((entry) => entry.workbench),
+    ['cy'],
+  )
+  assert.deepEqual(manageableEntries({ workbenches: [] }), [])
 })

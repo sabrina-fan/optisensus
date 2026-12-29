@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { AdminConsoleTarget } from '../../../lib/admin-console-model.ts'
 import { ROLE_LABELS } from '../../../lib/workbench-model.ts'
 import styles from '../settings/models/ModelSettingsPanel.module.css'
+import adminStyles from './admin-console.module.css'
 import { AdminLogsSection } from './AdminLogsSection.tsx'
 import { AdminModelsSection } from './AdminModelsSection.tsx'
 import { AdminSettingsSection } from './AdminSettingsSection.tsx'
@@ -36,6 +37,70 @@ function AdminPanelHeader({ target, onRefresh }: { target: AdminConsoleTarget; o
   )
 }
 
+function WorkspaceScope({
+  workspaceId,
+  workspaceName,
+  refreshToken,
+  onSaved,
+}: {
+  workspaceId: string
+  workspaceName: string
+  refreshToken: number
+  onSaved: () => void
+}) {
+  return (
+    <div
+      className={adminStyles.group}
+      data-testid="admin-workspace-sections"
+      role="group"
+      aria-label="工作空间级管理"
+    >
+      <p className={adminStyles.scopeLabel}>空间级：成员与工作空间设置</p>
+      <AdminUsersSection workspaceId={workspaceId} refreshToken={refreshToken} />
+      <AdminSettingsSection
+        workspaceId={workspaceId}
+        workspaceName={workspaceName}
+        refreshToken={refreshToken}
+        onSaved={onSaved}
+      />
+    </div>
+  )
+}
+
+function WorkbenchScope({ target, refreshToken }: { target: AdminConsoleTarget; refreshToken: number }) {
+  const label = target.workbenchLabel ?? target.workbench ?? '当前工作台'
+  return (
+    <div
+      className={adminStyles.group}
+      data-testid="admin-workbench-sections"
+      role="group"
+      aria-label={`${label}工作台级管理`}
+    >
+      <p className={adminStyles.scopeLabel}>工作台级：{label} 的模型、技能、用量与日志</p>
+      <AdminModelsSection
+        workspaceId={target.workspaceId}
+        workbench={target.workbench}
+        refreshToken={refreshToken}
+      />
+      <AdminSkillsSection
+        workspaceId={target.workspaceId}
+        workbench={target.workbench}
+        refreshToken={refreshToken}
+      />
+      <AdminUsageSection
+        workspaceId={target.workspaceId}
+        workbench={target.workbench}
+        refreshToken={refreshToken}
+      />
+      <AdminLogsSection
+        workspaceId={target.workspaceId}
+        workbench={target.workbench}
+        refreshToken={refreshToken}
+      />
+    </div>
+  )
+}
+
 export function AdminConsolePanel({ target }: { target: AdminConsoleTarget }) {
   const router = useRouter()
   const [refreshToken, setRefreshToken] = useState(0)
@@ -61,33 +126,13 @@ export function AdminConsolePanel({ target }: { target: AdminConsoleTarget }) {
     >
       <AdminPanelHeader target={target} onRefresh={refreshAll} />
       <AdminNoticeBanner notice={notice} testId="admin-notice" />
-      <AdminUsersSection workspaceId={target.workspaceId} refreshToken={refreshToken} />
-      <AdminSettingsSection
+      <WorkspaceScope
         workspaceId={target.workspaceId}
         workspaceName={target.workspaceName}
         refreshToken={refreshToken}
         onSaved={handleSaved}
       />
-      <AdminModelsSection
-        workspaceId={target.workspaceId}
-        workbench={target.workbench}
-        refreshToken={refreshToken}
-      />
-      <AdminSkillsSection
-        workspaceId={target.workspaceId}
-        workbench={target.workbench}
-        refreshToken={refreshToken}
-      />
-      <AdminUsageSection
-        workspaceId={target.workspaceId}
-        workbench={target.workbench}
-        refreshToken={refreshToken}
-      />
-      <AdminLogsSection
-        workspaceId={target.workspaceId}
-        workbench={target.workbench}
-        refreshToken={refreshToken}
-      />
+      <WorkbenchScope target={target} refreshToken={refreshToken} />
     </section>
   )
 }
