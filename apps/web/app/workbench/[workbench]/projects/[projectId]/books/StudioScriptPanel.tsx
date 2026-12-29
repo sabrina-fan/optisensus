@@ -7,7 +7,7 @@ import styles from './book-studio.module.css'
 function ScriptHeader({ draft }: { draft: StudioDraft }) {
   return (
     <div className={styles.cardHead}>
-      <div>
+      <div className={styles.scriptHeading}>
         <label className={styles.manuscript}>
           <input
             aria-label="标题"
@@ -17,7 +17,6 @@ function ScriptHeader({ draft }: { draft: StudioDraft }) {
             aria-readonly="true"
           />
         </label>
-
         <p className={styles.hint}>
           当前修订 v{draft.revision} · {stageLabel(draft.stage)} · 引用书页{' '}
           {draft.pageRefs.length > 0 ? draft.pageRefs.join('、') : '无'}
@@ -47,6 +46,7 @@ function ScriptFields({
     <>
       <label className={styles.manuscript}>
         <textarea
+          id="studio-script"
           aria-label="口播文案"
           data-testid="book-studio-script-input"
           rows={6}

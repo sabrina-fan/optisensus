@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StudioIdeaGeneration } from './StudioIdeaGeneration.tsx'
 import { StudioCitations } from './StudioCitations.tsx'
 import {
@@ -40,7 +40,7 @@ function IdeaCard({
         <div>
           <strong>{idea.title}</strong>
           <p className={styles.hint}>
-            {idea.generator} · {categoryLabel(idea.category)} · 引用书页{' '}
+            {categoryLabel(idea.category)} · 引用书页{' '}
             {idea.pageRefs.length > 0 ? idea.pageRefs.join('、') : '无'}
           </p>
         </div>
@@ -166,9 +166,26 @@ type IdeasProps = {
   run: StudioRun
 }
 
+function useDraftFocus(book: StudioBookDetail, busy: string | null) {
+  const pending = useRef<{ book: StudioBookDetail; ideaId: string } | null>(null)
+  useEffect(() => {
+    if (busy || !pending.current) return
+    const request = pending.current
+    pending.current = null
+    if (request.book === book || request.book.id !== book.id) return
+    const active = book.drafts.find((draft) => draft.id === book.activeDraft)
+    if (active?.ideaId === request.ideaId && document.activeElement === document.body) {
+      document.getElementById('studio-script')?.focus()
+    }
+  }, [book, busy])
+  return pending
+}
+
 export function StudioIdeasPanel(props: IdeasProps) {
   const { base, book, mode, onModeChange, busy, canWrite, run } = props
+  const pending = useDraftFocus(book, busy)
   const select = (ideaId: string): void => {
+    pending.current = { book, ideaId }
     void run('select', () => selectStudioIdea(base, book.id, ideaId), '稿件已加入制作草稿。', {
       selectActive: true,
     })

@@ -3,8 +3,13 @@ import { openAnimation, createSnapshotOne, renderPreview } from './support/cy-00
 import { expect, test, type Page } from '@playwright/test'
 import { corruptPdf } from '../../api/test/support/book-pdf-fixture.mts'
 import { blockExternal } from './support/identity-web-support.mts'
-import { openStudio, startStudioWebServices, uploadPdf } from './support/cy-011-book-studio-flow.mts'
-import { prepareDraft } from './support/cy-015-book-studio-batch-flow.mts'
+import {
+  openStudio,
+  startStudioWebServices,
+  uploadAudio,
+  uploadPdf,
+} from './support/cy-011-book-studio-flow.mts'
+import { STUDIO_SCRIPT } from '../../api/test/support/book-studio-fixture.mts'
 
 async function capture(page: Page, name: string, anchor?: string) {
   for (const width of [390, 768, 1440]) {
@@ -28,6 +33,21 @@ async function capture(page: Page, name: string, anchor?: string) {
   }
 }
 
+async function editDraft(page: Page) {
+  const by = (id: string) => page.getByTestId(id)
+  await by('book-studio-generate-ideas').click()
+  const pick = by('book-studio-select-idea').first()
+  await pick.press('Enter')
+  await expect(by('book-studio-draft')).toBeVisible()
+  await expect.soft(by('book-studio-script-input')).toBeFocused({ timeout: 1500 })
+  await by('book-studio-script-input').fill(STUDIO_SCRIPT)
+  await by('book-studio-category-select').selectOption('mixed')
+  await by('book-studio-save-draft').click()
+  await expect(by('book-studio-draft')).toHaveAttribute('data-revision', '1')
+  await uploadAudio(page)
+  await expect(by('book-studio-draft')).toHaveAttribute('data-revision', '2')
+}
+
 test('CY-011/012/015 从选书到改稿、选款和批量，损坏文件不替换当前书稿', async ({ page }) => {
   const s = await startStudioWebServices()
   const blocked: string[] = []
@@ -40,7 +60,7 @@ test('CY-011/012/015 从选书到改稿、选款和批量，损坏文件不替�
     await uploadPdf(page)
     await capture(page, 'shelf')
     await expect.soft(by('book-studio-generate-ideas')).toBeInViewport({ timeout: 1000 })
-    await prepareDraft(page)
+    await editDraft(page)
     await capture(page, 'draft')
     const script = by('book-studio-script-input')
     await expect.soft(script).toBeInViewport({ timeout: 1000 })

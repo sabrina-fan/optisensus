@@ -964,6 +964,9 @@
   padding-top: 1.25rem;
   border-top: 1px solid var(--os-color-border);
 }
+.scriptHeading {
+  flex: 1 1 18rem;
+}
 .manuscript {
   display: grid;
   min-width: 0;
@@ -1025,6 +1028,10 @@
   }
 }
 @container (max-width:520px) {
+  .pageGrid {
+    grid-auto-columns: 100%;
+    gap: 1rem;
+  }
   .layoutGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.35rem;
