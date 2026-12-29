@@ -9,8 +9,15 @@
   color: var(--os-color-text);
   background: var(--os-color-bg);
 }
+/* A direct link or browser search can reveal the other pane before focus enters.
+   While editing, inner controls must never scroll the studio horizontally. */
+.studio:not(:focus-within) {
+  overflow: hidden;
+  scroll-snap-type: x mandatory;
+}
 .stage,
 .rail {
+  scroll-snap-align: start;
   grid-row: 1;
   min-width: 0;
   min-height: 0;

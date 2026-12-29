@@ -2,7 +2,15 @@
 
 import { ModelContext } from './ModelLibrary.tsx'
 import type { attachModel } from './library-model.ts'
-import { useLayoutEffect, useRef, useState } from 'react'
+import {
+  createContext,
+  useContext,
+  useImperativeHandle,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { DirectorSave, writeBlocks, type SaveOptions, type WriteBlock } from './director-save.ts'
 import { enterDraft, validateFixtures, type DirectorDraft } from './director-draft.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
@@ -16,6 +24,9 @@ import { actorEndpoint } from './ue-loader.ts'
 import type { LabDocument } from './model.ts'
 import { useDirectorLab } from './use-director-lab.ts'
 import styles from './DirectorLab.module.css'
+
+export type OpenDirector = (origin: HTMLElement, id: string, report: (text: string) => void) => void
+export const DirectorEntry = createContext<RefObject<OpenDirector | null> | null>(null)
 
 type Props = {
   canvas: CanvasProject
@@ -176,21 +187,29 @@ function SaveNotice({
 function useDirectorReturn(workspaceId: string, canvasId: string) {
   const entry = (id: string) => JSON.stringify([workspaceId, canvasId, id])
   const panel = useRef<HTMLElement>(null)
-  const trigger = useRef<HTMLButtonElement | null>(null)
+  const trigger = useRef<HTMLElement | null>(null)
   const savedDirector = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
     const section = panel.current!
     return () => {
       const parent = section.parentElement
       const id = savedDirector.current
-      if (!id || !parent || document.activeElement !== trigger.current) return
+      const origin = trigger.current
+      if (!id || !parent || !origin || (origin.isConnected && document.activeElement !== origin)) return
       queueMicrotask(() => {
         if (!parent.isConnected || document.activeElement !== document.body) return
-        parent.querySelector<HTMLElement>('[data-director-entry="' + CSS.escape(id) + '"]')?.focus()
+        const entry = parent.querySelector<HTMLElement>('[data-director-entry="' + CSS.escape(id) + '"]')
+        if (!entry) return
+        const node = origin.dataset.node
+        if (!node) return entry.focus()
+        parent
+          .closest('[data-workspace-id]')
+          ?.querySelector<HTMLElement>('article[data-node="' + CSS.escape(node) + '"]')
+          ?.focus({ preventScroll: true })
       })
     }
   }, [])
-  function remember(button: HTMLButtonElement) {
+  function remember(button: HTMLElement) {
     trigger.current = button
     savedDirector.current = undefined
   }
@@ -198,6 +217,15 @@ function useDirectorReturn(workspaceId: string, canvasId: string) {
     savedDirector.current = id ? entry(id) : undefined
   }
   return { panel, entry, remember, follow }
+}
+
+function abandoned(panel: RefObject<HTMLElement | null>, button: HTMLElement) {
+  return (
+    !panel.current ||
+    !button.isConnected ||
+    !!panel.current.closest('[inert]') ||
+    (!!button.dataset.node && document.activeElement !== button)
+  )
 }
 
 function useStageEntry(props: Props) {
@@ -209,29 +237,36 @@ function useStageEntry(props: Props) {
   // The parent keys this component by workspace, canvas and version.
   const [blocked, setBlocked] = useState<WriteBlock | null>(null)
   const [error, setError] = useState('')
-  const { canvas, onSaved } = props
+  const { canvas, onSaved, disabled } = props
 
-  const open = async (button: HTMLButtonElement, id?: string) => {
-    if (opening) return
+  const unavailable = opening || disabled || draft
+  const open = async (button: HTMLElement, id?: string, report: (text: string) => void = setError) => {
+    if (blocked) return report(writeBlocks[blocked])
+    if (unavailable) return
     remember(button)
     try {
       setError('')
       setOpening(true)
+      button.setAttribute('aria-busy', 'true')
       const initial = openDirector(canvas, id)
       const next = await enterDraft(initial, props.workspaceId, canvas.id)
+      if (abandoned(panel, button)) return next?.draft.release()
       if (!next) {
+        report(writeBlocks[403])
         setBlocked(403)
         return
       }
-      if (!button.isConnected) return next.draft.release()
       active.current = next.draft
       setDraft(next)
     } catch (cause) {
-      setError(errorMessage(cause))
+      if (abandoned(panel, button)) return
+      report(errorMessage(cause))
     } finally {
+      button.setAttribute('aria-busy', 'false')
       setOpening(false)
     }
   }
+  useImperativeHandle(useContext(DirectorEntry), () => open)
   function close(saved: boolean) {
     if (saved) follow(draft?.draft.document.directorId)
     active.current?.release()
