@@ -616,3 +616,21 @@
     max-width: none;
   }
 }
+.reader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.reader .mainColumn,
+.reader .sideColumn {
+  grid-area: auto;
+}
+@media (min-width: 1001px) {
+  .reader {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 36%);
+    align-items: start;
+  }
+  .reader .mainColumn {
+    grid-column: 1/-1;
+  }
+}

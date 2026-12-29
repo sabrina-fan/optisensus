@@ -143,14 +143,14 @@ function JobIdentity({ job }: { job: FrameJobView }) {
   )
 }
 
-function PendingVerification({ job }: { job: FrameJobView }) {
+function PendingVerification({ job, canWrite }: { job: FrameJobView; canWrite: boolean }) {
   if (job.status !== 'awaiting_verification' && job.status !== 'dispatching') return null
   return (
     <div className={styles.reviewBox} data-testid="frame-awaiting-verification">
       <strong>待核对</strong>
       <p>
-        未确认平台是否已受理或执行。系统不会因 404、超时或进程重启另发新单；请稍后点击“查单 /
-        刷新进度”，或按同一业务号恢复原单。
+        未确认平台是否已受理或执行。系统不会因 404、超时或进程重启另发新单。
+        {canWrite ? '请稍后点击“查单 / 刷新进度”，或按同一业务号恢复原单。' : '请稍后查看原单进度。'}
       </p>
     </div>
   )
@@ -182,16 +182,18 @@ function JobActions({
 }) {
   return (
     <div className={styles.actionsRow}>
-      <button
-        type="button"
-        className={styles.primaryButton}
-        data-testid="frame-reconcile"
-        disabled={busy !== null || !canWrite}
-        onClick={onReconcile}
-      >
-        {busy === 'reconcile' ? '查单中…' : '查单 / 刷新进度'}
-      </button>
-      {!canWrite ? <span className={styles.note}>只读成员可查看原单，不能新建或执行查单。</span> : null}
+      {canWrite && (
+        <button
+          type="button"
+          className={styles.primaryButton}
+          data-testid="frame-reconcile"
+          disabled={busy !== null}
+          onClick={onReconcile}
+        >
+          {busy === 'reconcile' ? '查单中…' : '查单 / 刷新进度'}
+        </button>
+      )}
+      {!canWrite ? <span className={styles.note}>只读 · 可核对本单结果与任务动态。</span> : null}
     </div>
   )
 }
@@ -213,15 +215,7 @@ export function FrameJobCard({
   canWrite: boolean
   onReconcile: () => void
 }) {
-  if (!job) {
-    return (
-      <section className={styles.panel} data-testid="frame-job-empty">
-        <h2>当前任务</h2>
-        <p className={styles.note}>提交当前帧或选择最近的任务后，可在这里查看结果。</p>
-        <StreamState status={streamStatus} error={streamError} />
-      </section>
-    )
-  }
+  if (!job) return null
   return (
     <article
       className={styles.panel}
@@ -236,13 +230,19 @@ export function FrameJobCard({
       <progress aria-hidden="true" value={job.progress} max={100} />
       <JobActions busy={busy} canWrite={canWrite} onReconcile={onReconcile} />
       <StreamState status={streamStatus} error={streamError} />
-      <PendingVerification job={job} />
+      <PendingVerification job={job} canWrite={canWrite} />
       <ErrorDetails error={job.error} />
-      <JobIdentity job={job} />
-      <SourceAndTimingSection job={job} />
       <OutputSection job={job} />
+      <JobIdentity job={job} />
+      <details className={styles.parameters}>
+        <summary>来源版本与时间映射</summary>
+        <SourceAndTimingSection job={job} />
+      </details>
       <UsageSection job={job} />
-      <ReconciliationSection job={job} />
+      <details className={styles.parameters}>
+        <summary>查看对账明细</summary>
+        <ReconciliationSection job={job} />
+      </details>
     </article>
   )
 }

@@ -240,9 +240,6 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
         onCancel={props.onCancel}
         onRetry={props.onRetry}
       />
-      <JobIntent job={job} />
-      {job.output ? <OutputBox output={job.output} /> : null}
-      <Reservations job={job} />
       <PreviewBox
         preview={props.preview}
         previewBusy={props.previewBusy}
@@ -252,6 +249,9 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
         onReloadPreview={props.onReloadPreview}
         onRevokePreview={props.onRevokePreview}
       />
+      {job.output ? <OutputBox output={job.output} /> : null}
+      <JobIntent job={job} />
+      <Reservations job={job} />
       <EventsBox events={props.events} />
     </section>
   )

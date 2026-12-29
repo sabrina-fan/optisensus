@@ -81,6 +81,7 @@ function StudioPlayerSection({ view }: { view: StudioWorkspaceView }) {
   const { parts, derived, core, flow } = view
   return (
     <PlayerPanel
+      canWrite={view.canWrite}
       selectedSource={derived.currentSource}
       base={view.base}
       videoRef={parts.player.videoRef}
@@ -142,7 +143,7 @@ export function StudioEditorColumn({ view }: { view: StudioWorkspaceView }) {
   return (
     <div className={styles.mainColumn}>
       <StudioPlayerSection view={view} />
-      <StudioAttachmentSection view={view} />
+      {view.canWrite && <StudioAttachmentSection view={view} />}
     </div>
   )
 }
@@ -151,22 +152,25 @@ export function StudioResultColumn({ view }: { view: StudioWorkspaceView }) {
   const { jobs } = view.parts
   return (
     <div className={styles.sideColumn}>
-      <JobDetailPanel
-        job={jobs.activeJob}
-        events={jobs.events}
-        preview={jobs.preview}
-        previewBusy={jobs.previewBusy}
-        canWrite={view.canWrite}
-        lifecycleBusy={jobs.lifecycleBusy}
-        onIssuePreview={view.flow.handlers.issuePreview}
-        onRefreshPreview={view.flow.handlers.refreshPreview}
-        onReloadPreview={view.flow.handlers.reloadPreview}
-        onRevokePreview={view.flow.handlers.revokePreview}
-        onRenew={view.flow.handlers.renew}
-        onCancel={view.flow.handlers.cancel}
-        onRetry={view.flow.handlers.retry}
-      />
+      {(view.canWrite || jobs.activeJob) && (
+        <JobDetailPanel
+          job={jobs.activeJob}
+          events={jobs.events}
+          preview={jobs.preview}
+          previewBusy={jobs.previewBusy}
+          canWrite={view.canWrite}
+          lifecycleBusy={jobs.lifecycleBusy}
+          onIssuePreview={view.flow.handlers.issuePreview}
+          onRefreshPreview={view.flow.handlers.refreshPreview}
+          onReloadPreview={view.flow.handlers.reloadPreview}
+          onRevokePreview={view.flow.handlers.revokePreview}
+          onRenew={view.flow.handlers.renew}
+          onCancel={view.flow.handlers.cancel}
+          onRetry={view.flow.handlers.retry}
+        />
+      )}
       <HistoryPanel
+        canWrite={view.canWrite}
         jobs={jobs.history}
         activeJobId={jobs.activeJob?.jobId ?? ''}
         busy={jobs.historyBusy || jobs.submitBusy}

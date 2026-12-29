@@ -115,6 +115,7 @@ function HistoryList({
 }
 
 export function FrameJobHistory({
+  canWrite,
   history,
   activeJobId,
   busy,
@@ -127,14 +128,19 @@ export function FrameJobHistory({
   busy: string | null
   onLoad: (jobId: string) => void
   onRecover: (query: string) => void
+  canWrite: boolean
   onRefresh: () => void
 }) {
   return (
     <section className={styles.panel} data-testid="frame-history-panel">
       <div className={styles.panelHead}>
         <div>
-          <h2>找回任务</h2>
-          <p className={styles.note}>选择最近的任务，或输入编号查找。</p>
+          <h2>{canWrite ? '找回任务' : '取帧记录'}</h2>
+          <p className={styles.note}>
+            {canWrite
+              ? '选择最近的任务，或输入编号查找。'
+              : '只读 · 输入业务号或任务号查看进度与结果，也可选择下方的历史任务。'}
+          </p>
         </div>
         <button
           type="button"
@@ -147,7 +153,11 @@ export function FrameJobHistory({
         </button>
       </div>
       <RecoveryForm busy={busy} onRecover={onRecover} />
-      <HistoryList history={history} activeJobId={activeJobId} disabled={busy !== null} onLoad={onLoad} />
+      {busy === 'history' && !history.length ? (
+        <p role="status">正在读取取帧记录…</p>
+      ) : (
+        <HistoryList history={history} activeJobId={activeJobId} disabled={busy !== null} onLoad={onLoad} />
+      )}
     </section>
   )
 }

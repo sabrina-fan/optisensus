@@ -280,6 +280,18 @@ function DraftSummary({ versionKey }: { versionKey: FrameVersionKey }) {
   )
 }
 
+type FrameComposerProps = {
+  draft: FrameDraft
+  dispatchDraft: Dispatch<FrameDraftAction>
+  projectRevision: number
+  canWrite: boolean
+  busy: string | null
+  blockedReason: string
+  blockedMessage: string
+  attempt: FrameAttemptView | null
+  onSubmit: () => void
+}
+
 export function FrameComposer({
   draft,
   dispatchDraft,
@@ -290,17 +302,7 @@ export function FrameComposer({
   blockedMessage,
   attempt,
   onSubmit,
-}: {
-  draft: FrameDraft
-  dispatchDraft: Dispatch<FrameDraftAction>
-  projectRevision: number
-  canWrite: boolean
-  busy: string | null
-  blockedReason: string
-  blockedMessage: string
-  attempt: FrameAttemptView | null
-  onSubmit: () => void
-}) {
+}: FrameComposerProps) {
   const controlsDisabled = busy !== null || !canWrite
   return (
     <section className={styles.panel} data-testid="frame-composer">
@@ -311,7 +313,10 @@ export function FrameComposer({
           if (!controlsDisabled) dispatchDraft({ type: 'set_version', versionKey })
         }}
       />
-      <RequestMeta projectRevision={projectRevision} versionKey={draft.versionKey} />
+      <details className={styles.parameters}>
+        <summary>取帧参数与版本</summary>
+        <RequestMeta projectRevision={projectRevision} versionKey={draft.versionKey} />
+      </details>
       <AttachmentControls
         draft={draft}
         disabled={controlsDisabled}

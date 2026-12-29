@@ -131,7 +131,7 @@ function PreviewMeta({ preview }: { preview: PreviewView }) {
 export function PreviewBox(props: PreviewBoxProps) {
   return (
     <div className={styles.previewBox} data-testid="studio-preview-panel">
-      <h3>结果预览（需重新鉴权，历史结果不串版本）</h3>
+      <h3>结果预览</h3>
       <PreviewActions
         previewBusy={props.previewBusy}
         previewAllowed={props.previewAllowed}

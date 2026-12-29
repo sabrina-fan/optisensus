@@ -441,11 +441,20 @@
 }
 
 .recoveryForm {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: end;
 }
 
+.recoveryForm .field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.recoveryForm button {
+  flex: 1 0 auto;
+  max-width: 10rem;
+}
 .historyList {
   display: grid;
   gap: 8px;
@@ -557,4 +566,13 @@
   .grid {
     grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
   }
+}
+.parameters summary {
+  cursor: pointer;
+  padding-block: 10px;
+  font-size: 14px;
+  color: var(--os-color-accent);
+}
+.parameters[open] summary {
+  margin-bottom: 6px;
 }
