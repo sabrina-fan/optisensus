@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { ProjectChange, ProjectChangeBusy } from './project-change.ts'
 import { useStudioEntry } from './use-studio-entry.ts'
 import { useState } from 'react'
@@ -186,8 +187,11 @@ function WorkspaceContent(props: ContentProps) {
   )
   return (
     <div className={styles.page} data-testid="narration-workspace">
-      <div className={styles.layout}>
-        <TaskSidebar {...props} />
+      <WorkspaceLayout
+        variant="editor"
+        label="稿件与分镜"
+        tools={{ label: '任务与项目', children: <TaskSidebar {...props} /> }}
+      >
         <div className={studio.main}>
           {props.children}
           <NoticeBar notice={notice} />
@@ -208,7 +212,7 @@ function WorkspaceContent(props: ContentProps) {
           </div>
           {browsing && modelPanel}
         </div>
-      </div>
+      </WorkspaceLayout>
     </div>
   )
 }

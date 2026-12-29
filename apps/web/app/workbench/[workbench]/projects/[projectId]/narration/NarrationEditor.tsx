@@ -263,6 +263,7 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
       </StoryboardPreview>
       <section className={studio.cast} id="jm-cast">
         <LibraryFields
+          canWrite={props.canWrite}
           libraries={libraries}
           form={form}
           currentTask={props.currentTask}

@@ -81,3 +81,58 @@ test('JM · 语速与模板保留输入和焦点，Tab 双向跳过未展开的�
     expect(h.modelSimulator.requests.filter((r) => r.method === 'POST')).toEqual([])
   })
 })
+
+test('JM · 编辑区换宽保持单实例、选区和草稿，人物音色按需打开并原位返回', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await enter(page, h, origin)
+    const script = page.getByTestId('narration-task-script')
+    const copy = '海岸晨光。沿台阶前往山顶，迎接新的一天。'
+    await script.fill(copy)
+    const toggle = page.getByRole('button', { name: '选择人物与音色', exact: true })
+    const library = page.getByTestId('narration-library-select')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(library).toHaveCount(0)
+    await toggle.press('Enter')
+    await expect(library).toBeVisible()
+    await toggle.press('Tab')
+    await expect(library).toBeFocused()
+    await library.press('Escape')
+    await expect(toggle).toBeFocused()
+    await expect(library).toBeHidden()
+    await expect(page.getByTestId('narration-task-media')).toBeVisible()
+    const original = await library.elementHandle()
+    const rail = page.getByRole('region', { name: '任务与项目' })
+    const newTask = rail.getByTestId('narration-task-new')
+    await expect(newTask).toBeVisible()
+    const trigger = await newTask.elementHandle()
+    await script.focus()
+    await script.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 6))
+    for (const width of [1440, 1180, 820, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await expect(
+        page.getByRole('region', { name: '稿件与分镜' }).getByTestId('narration-task-script'),
+      ).toHaveValue(copy)
+      await expect(script).toBeFocused()
+      expect(
+        await script.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd]),
+      ).toEqual([2, 6])
+      await expect(library).toHaveCount(1)
+      expect(await original?.evaluate((el) => el.isConnected)).toBe(true)
+      await expect(newTask).toBeVisible()
+      expect(await trigger?.evaluate((el) => el.isConnected)).toBe(true)
+      const bounds = (await newTask.boundingBox())!
+      const editor = (await script.boundingBox())!
+      if (width > 940) expect(bounds.x + bounds.width).toBeLessThanOrEqual(editor.x)
+      else expect(bounds.y + bounds.height).toBeLessThanOrEqual(editor.y)
+      if (width > 940) await expect(library).toBeVisible()
+      else await expect(library).toBeHidden()
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme })
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+        await picture(page, 'editor-' + width + '-' + colorScheme)
+      }
+    }
+    expect(h.modelSimulator.requests.filter((r) => r.method === 'POST')).toEqual([])
+  })
+})
