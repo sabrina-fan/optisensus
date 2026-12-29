@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { writeFile, readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { cleanupSandboxScratch, createSandboxScratch } from '../src/render/scratch.ts'
 import { createSandboxJob } from '../src/render/sandbox-runtime.ts'
 import { buildSandboxEnv } from '../src/render/sandbox-policy.ts'
@@ -171,6 +172,80 @@ async function assertOffsetRejected(input: VoicePlanInput, samples: Map<string, 
   samples.set('source', await readFile(offset))
   await assert.rejects(planVoiceScenes(input), /起点/)
 }
+
+async function assertThreeTrackMix(input: VoicePlanInput) {
+  const { workDir, ctx } = input
+  const plan = await planVoiceScenes(input)
+  assert.deepEqual(
+    plan.scenes[0]?.dub?.audit.backgrounds.map((artifact) => artifact.platformVersionId),
+    ['background', 'sfx'],
+  )
+  const path = await mixAudio({ voices: plan.scenes, workDir, ctx }, '6')
+  const pcm = execFileSync(
+    ctx.deps.ffmpegPath,
+    ['-v', 'error', '-i', path, '-ac', '1', '-ar', '48000', '-f', 's16le', '-'],
+    { timeout: 8000, maxBuffer: 16_000_000 },
+  )
+  const amplitude = (hz: number) => {
+    let sum = 0
+    for (let index = 0; index < 4800; index++)
+      sum += pcm.readInt16LE((48000 + index) * 2) * Math.sin((2 * Math.PI * hz * index) / 48000)
+    return (2 * sum) / 4800
+  }
+  const levels = { voice: amplitude(800), music: amplitude(1200), sfx: amplitude(1600) }
+  assert.ok(Math.abs(levels.voice - 4095 / Math.SQRT2) < 80, JSON.stringify(levels))
+  assert.ok(Math.abs(levels.music - 3276) < 80, JSON.stringify(levels))
+  assert.ok(Math.abs(levels.sfx - 3276) < 80, JSON.stringify(levels))
+  assert.equal(pcm.length, 6 * 48000 * 2)
+}
+
+test('Narrate 三轨分离同时校验并保留音乐与音效，再叠加新配音', async () => {
+  const scratch = await createSandboxScratch()
+  try {
+    const { workDir, tmpDir, homeDir, configDir, cacheDir } = scratch
+    const ctx = {
+      deps: resolveTools(undefined),
+      env: buildSandboxEnv({ tmpDir, homeDir, configDir, cacheDir }),
+      deadline: Date.now() + 45000,
+      job: createSandboxJob(scratch),
+    }
+    const samples = await makeSamples(workDir, ctx)
+    const fixture = voiceFixture(workDir, ctx, samples)
+    fixture.settings.mode = 'separate'
+    fixture.settings.scene = 'Narrate'
+    await assertThreeTrackMix(fixture.input)
+  } finally {
+    await cleanupSandboxScratch(scratch)
+  }
+})
+
+test('Narrate 三轨任一背景摘要不符时拒绝整段混音', async () => {
+  const scratch = await createSandboxScratch()
+  try {
+    const { workDir, tmpDir, homeDir, configDir, cacheDir } = scratch
+    const ctx = {
+      deps: resolveTools(undefined),
+      env: buildSandboxEnv({ tmpDir, homeDir, configDir, cacheDir }),
+      deadline: Date.now() + 45000,
+      job: createSandboxJob(scratch),
+    }
+    const samples = await makeSamples(workDir, ctx)
+    const fixture = voiceFixture(workDir, ctx, samples)
+    fixture.settings.mode = 'separate'
+    fixture.settings.scene = 'Narrate'
+    const download = fixture.input.platform.downloadInput.bind(fixture.input.platform)
+    fixture.input.platform.downloadInput = async (caller, versionId, code) => {
+      const downloaded = await download(caller, versionId, code)
+      return versionId === 'sfx'
+        ? { ...downloaded, version: { ...downloaded.version, sha256: 'f'.repeat(64) } }
+        : downloaded
+    }
+    await assert.rejects(planVoiceScenes(fixture.input), /分离背景轨不可用/)
+    assert.equal(existsSync(join(workDir, 'soundtrack.wav')), false)
+  } finally {
+    await cleanupSandboxScratch(scratch)
+  }
+})
 
 test('六秒原版区间和分离混音进入成片轨，实录原速', async () => {
   const scratch = await createSandboxScratch()
