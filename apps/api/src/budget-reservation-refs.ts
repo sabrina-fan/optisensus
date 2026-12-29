@@ -7,6 +7,8 @@ import { ledgerScope, toReservation, type BudgetReservationRecord } from './budg
 import { budgetOps, requireScopedReservations, type ReservationScope } from './budget-lifecycle.js'
 import {
   firstAttempt,
+  matchesSpeechRejection,
+  modelReceiptUpdate,
   lostModelReceipt,
   referenceMismatch,
   speechTenant,
@@ -14,7 +16,7 @@ import {
   type SpeechOrder,
   type SpeechScope,
 } from './budget-reservation-policy.js'
-import { projectWhere } from './usage-store-policy.js'
+import { summaryWhere } from './usage-store-policy.js'
 import { budgetReviewListResult, groupReviewCases, reviewPosition } from './usage-review-queue.js'
 import type {
   BudgetReviewDetailInput,
@@ -25,24 +27,33 @@ import type {
 
 export type { ModelBinding, SpeechOrder }
 
-export async function rowsForReview(
+async function reviewRows(client: BusinessModels, where: Record<string, unknown>) {
+  return (
+    await client.budgetReservation.findMany({
+      where,
+      orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
+    })
+  ).map(toReservation)
+}
+
+export function rowsForReview(
   client: BusinessModels,
   scope: LedgerScope,
   projectId: string,
   reviewId: string,
-): Promise<BudgetReservationRecord[]> {
-  return (
-    await client.budgetReservation.findMany({
-      where: {
-        reviewId,
-        workspaceId: scope.workspaceId,
-        ownerNamespace: scope.ownerNamespace,
-        workbench: scope.workbench,
-        projectId,
-      },
-      orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
-    })
-  ).map(toReservation)
+) {
+  return findReviewRows(client, { ...scope, projectId, reviewId })
+}
+
+export function findReviewRows(client: BusinessModels, input: BudgetReviewDetailInput) {
+  const { workspaceId, ownerNamespace, workbench, projectId, reviewId } = input
+  return reviewRows(client, {
+    workspaceId,
+    ownerNamespace,
+    workbench,
+    reviewId,
+    ...(projectId === undefined ? {} : { projectId }),
+  })
 }
 
 export async function listBudgetReviews(
@@ -50,40 +61,8 @@ export async function listBudgetReviews(
   input: BudgetReviewListInput,
 ): Promise<BudgetReviewListResult> {
   const position = reviewPosition(input)
-  const rows = (
-    await client.budgetReservation.findMany({
-      where: {
-        reviewId: { not: null },
-        workspaceId: input.workspaceId,
-        ownerNamespace: input.ownerNamespace,
-        workbench: input.workbench,
-        ...projectWhere(input),
-        ...(input.taskId === undefined ? {} : { taskId: input.taskId }),
-        ...(input.userId === undefined ? {} : { userId: input.userId }),
-        ...(input.model === undefined ? {} : { model: input.model }),
-      },
-      orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
-    })
-  ).map(toReservation)
+  const rows = await reviewRows(client, { ...summaryWhere(input), reviewId: { not: null } })
   return budgetReviewListResult(input, groupReviewCases(rows), position)
-}
-
-export async function findReviewRows(
-  client: BusinessModels,
-  input: BudgetReviewDetailInput,
-): Promise<BudgetReservationRecord[]> {
-  if (input.projectId !== undefined) return rowsForReview(client, input, input.projectId, input.reviewId)
-  return (
-    await client.budgetReservation.findMany({
-      where: {
-        reviewId: input.reviewId,
-        workspaceId: input.workspaceId,
-        ownerNamespace: input.ownerNamespace,
-        workbench: input.workbench,
-      },
-      orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
-    })
-  ).map(toReservation)
 }
 
 type ReceiptReferences = {
@@ -298,15 +277,9 @@ async function bindSubmittedSpeech(
   input: SpeechOrder,
   rows: BudgetReservationRecord[],
 ) {
-  const { rejection, submittedTaskId, orderKey } = input
+  const { submittedTaskId, orderKey } = input
   if (!submittedTaskId) return rows
-  const rejected = Boolean(
-    rejection &&
-    orderKey.startsWith('speech_synthesis:') &&
-    input.usageId === null &&
-    rows.every((row) => row.model === rejection.model && row.userId === rejection.userId) &&
-    (await unboundAttempts(tx, rows))?.length === 1,
-  )
+  const rejected = matchesSpeechRejection(input, rows) && (await unboundAttempts(tx, rows))?.length === 1
   await persistSpeechOrder(tx, rows, orderKey, rejected)
   if (!rejected && rows.some((row) => row.metadata?.speechOrder !== orderKey))
     await refreshEvidence(tx, rows, new Date())
@@ -384,19 +357,11 @@ export async function bindModelReceipt(
   let changed = false
   for (const row of rows) {
     const metadata = receiptMetadata(row, input)
-    if (row.status !== 'reserved') continue
-    const executionId = row.executionId ?? input.executionId
-    const usageId = row.usageId ?? input.usageId
-    if (
-      executionId === row.executionId &&
-      usageId === row.usageId &&
-      metadata.modelInvocationId === row.metadata?.modelInvocationId &&
-      metadata.modelRequestDigest === row.metadata?.modelRequestDigest
-    )
-      continue
+    const data = modelReceiptUpdate(row, input, metadata)
+    if (!data) continue
     await tx.budgetReservation.updateMany({
       where: { id: row.id, status: 'reserved' },
-      data: { metadata, executionId, usageId, updatedAt: input.now },
+      data,
     })
     changed = true
   }

@@ -141,7 +141,7 @@ async function assertSensitiveAuditRejected(
     ['basis', 'token=synthetic-secret'],
   ] as const) {
     const response = await h.usage(sc, 'POST', `/reviews/${pending.reviewId}/actions`, {
-      ...reviewActionBody(sc, sc.project.id, 'review', `sensitive-${field}-${value.length}`),
+      ...reviewActionBody(sc, 'review', `sensitive-${field}-${value.length}`),
       [field]: value,
     })
     bodyOf(response, 400)
@@ -194,7 +194,7 @@ async function assertReleaseAndReplay(
   sc: TaskScenario,
   pending: PendingReview,
 ): Promise<void> {
-  const releaseBody = reviewActionBody(sc, sc.project.id, 'release', 'budget-release-action-1', undefined, 2)
+  const releaseBody = reviewActionBody(sc, 'release', 'budget-release-action-1', undefined, 2)
   const released = bodyOf(
     await applyReviewAction(h, sc, pending.reviewId, releaseBody, 'trace-budget-review-release'),
     200,
@@ -220,7 +220,7 @@ async function assertReleaseAndReplay(
     sc,
     'POST',
     `/reviews/${pending.reviewId}/actions`,
-    reviewActionBody(sc, sc.project.id, 'review', 'budget-review-after-release', undefined, 3),
+    reviewActionBody(sc, 'review', 'budget-review-after-release', undefined, 3),
   )
   bodyOf(afterRelease, 409)
   assert.equal((afterRelease.body as { code: string }).code, 'BUDGET_REVIEW_CONFLICT')
@@ -235,7 +235,7 @@ async function manualReleaseScenario(h: TaskHarness): Promise<void> {
   })
   const initial = await reviewDetail(h, sc, pending.reviewId)
   await assertSensitiveAuditRejected(h, sc, pending, initial.ledgerEntries.length)
-  const reviewBody = reviewActionBody(sc, sc.project.id, 'review', 'budget-review-action-1')
+  const reviewBody = reviewActionBody(sc, 'review', 'budget-review-action-1')
   await assertManualReviewAndReplay(h, sc, pending, reviewBody, 'trace-budget-review-001')
   await assertReleaseAndReplay(h, sc, pending)
 }
@@ -256,7 +256,7 @@ async function assertZeroSettlement(h: TaskHarness, u: UsageClient, sc: TaskScen
       sc,
       'POST',
       `/reviews/${zero.reviewId}/actions`,
-      reviewActionBody(sc, sc.project.id, 'settle', 'review-zero-settle-1', zeroAmounts),
+      reviewActionBody(sc, 'settle', 'review-zero-settle-1', zeroAmounts),
     ),
     200,
   ) as unknown as ReviewActionResult
@@ -283,7 +283,7 @@ async function assertOverLimitRollback(h: TaskHarness, u: UsageClient, sc: TaskS
     sc,
     'POST',
     `/reviews/${over.reviewId}/actions`,
-    reviewActionBody(sc, sc.project.id, 'settle', 'review-over-limit-settle-1', overAmounts),
+    reviewActionBody(sc, 'settle', 'review-over-limit-settle-1', overAmounts),
   )
   bodyOf(overResponse, 409)
   assert.equal((overResponse.body as { code: string }).code, 'BUDGET_EXCEEDED')
@@ -304,7 +304,7 @@ async function assertOverLimitRollback(h: TaskHarness, u: UsageClient, sc: TaskS
       sc,
       'POST',
       `/reviews/${over.reviewId}/actions`,
-      reviewActionBody(sc, sc.project.id, 'settle', 'review-over-limit-retry-1', retryAmounts),
+      reviewActionBody(sc, 'settle', 'review-over-limit-retry-1', retryAmounts),
     ),
     200,
   ) as unknown as ReviewActionResult
