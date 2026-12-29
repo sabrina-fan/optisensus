@@ -1,9 +1,9 @@
 .library {
   padding: 14px;
-  border: 1px solid #b8d5d2;
+  border: 1px solid var(--os-color-border);
   border-radius: 12px;
-  background: #f6faf9;
-  color: #1b3741;
+  background: var(--os-color-surface-raised);
+  color: var(--os-color-text);
   font-size: 14px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -18,10 +18,10 @@
 .library button,
 .library select,
 .library input {
-  background: white;
+  background: var(--os-color-surface);
   color: inherit;
   padding: 6px 10px;
-  border: 1px solid #abc9c8;
+  border: 1px solid var(--os-color-border-strong);
   border-radius: 8px;
   font: inherit;
   max-width: 100%;
@@ -34,9 +34,9 @@
 }
 .library button[aria-pressed='true'],
 .library button:hover:enabled {
-  border-color: #176963;
-  background: #dcf3eb;
-  color: #08544d;
+  border-color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
 }
 .bar {
   display: flex;
@@ -58,7 +58,7 @@
   object-fit: contain;
   aspect-ratio: 16/10;
   width: 100%;
-  background: #eef4f3;
+  background: var(--os-color-surface-muted);
   border-radius: 5px;
 }
 .info {
@@ -68,7 +68,7 @@
   margin: 14px 0;
 }
 .library [role='alert'] {
-  color: #a32216;
+  color: var(--os-color-danger);
 }
 @media (max-width: 640px) {
   .info {
