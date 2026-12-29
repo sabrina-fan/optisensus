@@ -9,6 +9,10 @@ import { StudioMark } from './StudioPoster.tsx'
 import { workbenchNames } from '../../lib/workbench-names.ts'
 import styles from './home.module.css'
 
+export function studioPermission(entry: WorkbenchEntry) {
+  return (entry.entitlementId ? roleLabel(entry) + ' · ' : '') + permissionLabel(entry.canWrite)
+}
+
 export function StudioTools({ workspace, entry }: { workspace: WorkspaceEntry; entry: WorkbenchEntry }) {
   const { workbench, canWrite } = entry
   const workspaceId = workspace.id
@@ -30,9 +34,12 @@ export function StudioTools({ workspace, entry }: { workspace: WorkspaceEntry; e
           >
             {entry.label}
           </span>
-          <span data-testid="workbench-permission" data-can-write={String(canWrite)}>
-            {entry.entitlementId ? roleLabel(entry) + ' · ' : ''}
-            {permissionLabel(canWrite)}
+          <span
+            className={styles.permission}
+            data-testid="workbench-permission"
+            data-can-write={String(canWrite)}
+          >
+            {studioPermission(entry)}
           </span>
         </span>
         <span aria-hidden="true">↗</span>
@@ -41,9 +48,11 @@ export function StudioTools({ workspace, entry }: { workspace: WorkspaceEntry; e
         {entry.canManageMembers && (
           <a
             className="os-button os-button--ghost"
+            title="成员管理"
+            aria-label="成员管理"
             href={'/admin/roles?space=' + query + '&only=' + workbench}
           >
-            成员管理
+            <MembersIcon />
           </a>
         )}
         <div className={styles.creation}>
@@ -58,5 +67,23 @@ export function StudioTools({ workspace, entry }: { workspace: WorkspaceEntry; e
         </div>
       </div>
     </div>
+  )
+}
+
+function MembersIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+    >
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 20v-1a7 5 0 0 1 14 0v1M16 4a4 4 0 0 1 0 8m2 3q4 1 4 5" />
+    </svg>
   )
 }

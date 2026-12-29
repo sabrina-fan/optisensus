@@ -21,17 +21,27 @@ function markProject(value?: string) {
   window.history.replaceState(state, '')
 }
 
-function returnedEntry() {
+function currentKey() {
+  return window.navigation?.currentEntry?.key ?? window.location.href
+}
+
+function returnedKey() {
+  if (!window.navigation?.currentEntry) {
+    // 旧浏览器由当前 history.state 隔离条目，刷新和直接访问不接管焦点。
+    const [visit] = performance.getEntriesByType('navigation')
+    return visit && 'type' in visit && visit.type === 'back_forward' ? currentKey() : null
+  }
   const { activation, currentEntry } = window.navigation
-  if (activation?.navigationType !== 'traverse' || !currentEntry) return null
-  return activation.from?.index === currentEntry.index + 1 ? currentEntry : null
+  return activation?.navigationType === 'traverse' && activation.from?.index === currentEntry.index + 1
+    ? currentEntry.key
+    : null
 }
 
 function restoreProject(list: HTMLElement, userId: string) {
   const marker: unknown = asRecord(window.history.state)?.projectReturn
   if (typeof marker !== 'string') return
 
-  const entryKey = returnedEntry()?.key
+  const entryKey = returnedKey()
   if (!entryKey || document.activeElement !== document.body) return markProject()
 
   const events = new AbortController()
@@ -45,11 +55,7 @@ function restoreProject(list: HTMLElement, userId: string) {
     if (asRecord(window.history.state)?.projectReturn === marker) markProject()
   }
   const restore = () => {
-    if (
-      window.navigation.currentEntry?.key !== entryKey ||
-      asRecord(window.history.state)?.projectReturn !== marker
-    )
-      return stop()
+    if (currentKey() !== entryKey || asRecord(window.history.state)?.projectReturn !== marker) return stop()
     if (document.activeElement !== document.body) return cancel()
     for (const link of list.querySelectorAll<HTMLAnchorElement>(projectLink)) {
       if (marker === fingerprint(entryKey, userId, link)) {
@@ -91,15 +97,14 @@ export function useProjectReturn(userId: string) {
   const ref = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const list = ref.current
-    if (!list || !window.navigation) return
+    if (!list) return
     const stop = restoreProject(list, userId)
 
     const remember = (event: MouseEvent) => {
       if (!isPlainClick(event)) return
       const link = activatedProject(event, list)
-      const entry = window.navigation.currentEntry
-      if (entry && link) {
-        markProject(fingerprint(entry.key, userId, link))
+      if (link) {
+        markProject(fingerprint(currentKey(), userId, link))
       } else if (asRecord(window.history.state)?.projectReturn) {
         markProject()
       }
