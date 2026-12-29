@@ -71,7 +71,6 @@ function TaskItem({
         disabled={busy}
         onClick={() => onOpen(task.id)}
       >
-        <span className={studio.cover} aria-hidden="true" />
         <span className={studio.info}>
           <strong>{task.name}</strong>
           <span>
@@ -99,7 +98,6 @@ function TaskPanelHeader({ canWrite, busy, onNew, tasks }: NarrationTaskListProp
   return (
     <>
       <header className={studio.title}>
-        <small>DREAM · STUDIO</small>
         <h1>即梦工作台</h1>
       </header>
       <button
@@ -109,10 +107,10 @@ function TaskPanelHeader({ canWrite, busy, onNew, tasks }: NarrationTaskListProp
         disabled={busy || !canWrite}
         onClick={onNew}
       >
-        <span aria-hidden="true">＋</span> 新建口播任务
+        <span aria-hidden="true">＋</span> 新建任务
       </button>
       <div className={studio.count}>
-        口播任务 <span>{tasks.length}</span>
+        全部任务 <span>{tasks.length}</span>
       </div>
     </>
   )
@@ -164,7 +162,7 @@ function TaskItems({
   if (tasks.length === 0) {
     return (
       <p className={studio.empty} data-testid="narration-task-empty">
-        当前项目还没有口播任务草稿。
+        暂无任务
       </p>
     )
   }

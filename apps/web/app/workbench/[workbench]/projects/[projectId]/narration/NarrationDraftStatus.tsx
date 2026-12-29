@@ -4,12 +4,12 @@ import type { NarrationDraftController } from './use-narration-draft.ts'
 import styles from './narration.module.css'
 
 function DraftMessage({ state }: { state: NarrationDraftController['status'] }): string {
-  if (state === 'pending') return '未保存草稿已本地暂存，正在备份…'
-  if (state === 'backed_up') return '未保存草稿已备份（未写入正式任务）'
-  if (state === 'restored') return '已恢复未保存草稿（未写入正式任务）'
-  if (state === 'saved') return '未保存草稿已清除（正式任务已更新）'
+  if (state === 'pending') return '草稿备份中…'
+  if (state === 'backed_up') return '已备份 · 未写入正式任务'
+  if (state === 'restored') return '已恢复草稿 · 未写入正式任务'
+  if (state === 'saved') return '已保存到任务'
   if (state === 'conflict') return '检测到草稿与当前任务版本不一致，尚未覆盖当前表单或正式任务。'
-  return '编辑内容会自动暂存为草稿，显式保存后才更新正式任务。'
+  return '自动暂存草稿'
 }
 
 export function NarrationDraftStatus({ draft }: { draft: NarrationDraftController }) {

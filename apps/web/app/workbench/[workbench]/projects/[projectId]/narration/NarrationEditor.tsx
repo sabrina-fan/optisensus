@@ -39,6 +39,7 @@ import type { ReferenceEditorState } from './use-reference-state.ts'
 import type { TourEditorState } from './use-tour-state.ts'
 import type { SegmentDraft } from './use-narration-segmentation.ts'
 import studio from './studio.module.css'
+import { FilmScreen } from './StudioFilm.tsx'
 import { StoryboardPreview } from './StoryboardPreview.tsx'
 import styles from './narration.module.css'
 
@@ -115,10 +116,9 @@ function budgetLabel({ currentTask, form }: NarrationEditorProps, cny: boolean) 
 function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
   const task = props.currentTask
   return (
-    <section className={studio.card}>
-      <small className={studio.overline}>Run</small>
+    <section className={studio.run}>
       <div className={studio.row}>
-        <h2>生成与复核</h2>
+        <h2>生成费用</h2>
         <span className={styles.badge}>{task ? '已保存 v' + task.version : '草稿'}</span>
       </div>
       <div className={studio.row}>
@@ -137,7 +137,7 @@ function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: 
       >
         检查素材与授权
       </button>
-      <small>{task ? '仅检查已保存版本，分段生成前需确认费用。' : '保存草稿后可检查授权和报价。'}</small>
+      <small>{task ? '仅检查已保存版本 · 生成前确认费用' : '保存后可检查授权和报价'}</small>
       <div className={studio.row}>
         <ToolButton tool="generation">分段生成</ToolButton>
         <ToolButton tool="review" />
@@ -306,32 +306,31 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
       <div className={studio.column}>
         <ModeFields {...fields} />
         <ScriptFields {...fields} />
-        <section className={studio.card} id="jm-cast">
-          <small className={studio.overline}>Cast</small>
-          <h2>人物与音色</h2>
-          <LibraryFields
-            libraries={libraries}
-            form={form}
-            currentTask={props.currentTask}
-            selectedLibrary={selectedLibrary}
-            disabled={disabled || props.references.locked}
-            onFieldChange={props.onFieldChange}
-            onApplyLibrary={props.onApplyLibrary}
-          />
-        </section>
       </div>
-      <div className={studio.column}>
-        <StoryboardPreview
-          key={currentTask?.id ?? 'new'}
-          tour={form.kind === 'tour'}
-          script={form.script}
-          savedScript={currentTask?.script}
-          drafts={props.segmentDrafts}
-          speed={Number(form.speed)}
-        >
-          <RunPanel props={props} disabled={disabled} />
-        </StoryboardPreview>
-      </div>
+      <StoryboardPreview
+        key={currentTask?.id ?? 'new'}
+        tour={form.kind === 'tour'}
+        script={form.script}
+        savedScript={currentTask?.script}
+        drafts={props.segmentDrafts}
+        disabled={disabled}
+        onChange={props.onSegmentFieldChange}
+        onSave={props.onSaveSegments}
+        speed={Number(form.speed)}
+      >
+        <RunPanel props={props} disabled={disabled} />
+      </StoryboardPreview>
+      <section className={studio.cast} id="jm-cast">
+        <LibraryFields
+          libraries={libraries}
+          form={form}
+          currentTask={props.currentTask}
+          selectedLibrary={selectedLibrary}
+          disabled={disabled || props.references.locked}
+          onFieldChange={props.onFieldChange}
+          onApplyLibrary={props.onApplyLibrary}
+        />
+      </section>
     </div>
   )
 }
@@ -389,25 +388,27 @@ export function NarrationEditor(props: NarrationEditorProps) {
       models={props.models}
       profile={props.form.modelProfileKey}
     >
-      <StudioTools taskId={props.currentTask?.id}>
-        <section className={studio.editor} data-testid="narration-editor">
-          <EditorHeader props={props} disabled={disabled} />
-          <StudioDesk props={props} disabled={disabled} />
-          <EditorFields {...props} disabled={disabled} />
-          <StudioTool tool="round">
-            <TaskRoundPanel
-              workspaceId={props.workspaceId}
-              projectId={props.projectId}
-              currentTask={props.currentTask}
-              canWrite={props.canWrite}
-              busy={props.busy}
-              setNotice={props.setNotice}
-              onRestarted={props.onRestartTask}
-              onTaskSynced={props.onSyncTaskTemplate}
-            />
-          </StudioTool>
-        </section>
-      </StudioTools>
+      <FilmScreen>
+        <StudioTools taskId={props.currentTask?.id}>
+          <section className={studio.editor} data-testid="narration-editor">
+            <EditorHeader props={props} disabled={disabled} />
+            <StudioDesk props={props} disabled={disabled} />
+            <EditorFields {...props} disabled={disabled} />
+            <StudioTool tool="round">
+              <TaskRoundPanel
+                workspaceId={props.workspaceId}
+                projectId={props.projectId}
+                currentTask={props.currentTask}
+                canWrite={props.canWrite}
+                busy={props.busy}
+                setNotice={props.setNotice}
+                onRestarted={props.onRestartTask}
+                onTaskSynced={props.onSyncTaskTemplate}
+              />
+            </StudioTool>
+          </section>
+        </StudioTools>
+      </FilmScreen>
     </GenerationPricing>
   )
 }

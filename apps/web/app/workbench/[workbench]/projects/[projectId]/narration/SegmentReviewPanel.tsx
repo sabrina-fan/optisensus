@@ -12,20 +12,6 @@ import {
   type SegmentReviewState,
 } from './use-segment-review.ts'
 
-function PanelHeading() {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <p className={styles.eyebrow}>语音与片段复核</p>
-        <h2>台词、音高和静音复核</h2>
-        <p className={styles.metaText}>
-          复核结论与试听确认绑定片段版本；异常只提示人工试听，不自动判定身份，也不会自动付费重做。
-        </p>
-      </div>
-    </div>
-  )
-}
-
 function ReadonlyNote({ canWrite }: { canWrite: boolean }) {
   if (canWrite) return null
   return (
@@ -41,13 +27,16 @@ function PanelPolicy({ data }: { data: JmSegmentReviewsState | null }) {
     : '-40 dB / 1500 ms（不套用 CY 口播剪辑规则）'
   return (
     <div className={styles.policyBox} data-testid="segment-review-policy">
-      <p>静音检测使用即梦工作台长静音规则：{silenceText}。</p>
-      <p>
-        漏词判定在服务端用 OpenCC 统一繁简后对照参考台词与本段识别文本，并评估覆盖率、尾段完整性与长停顿。
-      </p>
-      <p>
-        音高只在服务端对比音色参考与可用首段音区，明显偏差仅提示对比试听，不自动判定身份，也不会自动付费重做。
-      </p>
+      <details>
+        <summary>台词、音高与静音检测规则</summary>
+        <p>静音检测使用即梦工作台长静音规则：{silenceText}。</p>
+        <p>
+          漏词判定在服务端用 OpenCC 统一繁简后对照参考台词与本段识别文本，并评估覆盖率、尾段完整性与长停顿。
+        </p>
+        <p>
+          音高只在服务端对比音色参考与可用首段音区，明显偏差仅提示对比试听，不自动判定身份，也不会自动付费重做。
+        </p>
+      </details>
       <p className={styles.metaText}>
         {data?.policy.note ?? '本地识别初筛；口型、音色及识别歧义仍需试听检查'}
       </p>
@@ -284,7 +273,6 @@ function TaskReviewPanel(props: SegmentReviewPanelProps) {
       data-testid="segment-review-panel"
       data-can-write={props.canWrite ? 'true' : 'false'}
     >
-      <PanelHeading />
       <ReadonlyNote canWrite={props.canWrite} />
       {props.currentTask ? (
         <PanelBody

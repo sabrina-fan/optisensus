@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { SegmentDraft } from './use-narration-segmentation.ts'
 import { ToolButton } from './StudioTool.tsx'
 import css from './stage.module.css'
+import { FilmSlot } from './StudioFilm.tsx'
 import studio from './studio.module.css'
 
 type Props = {
@@ -11,6 +12,9 @@ type Props = {
   savedScript: string | undefined
   drafts: readonly SegmentDraft[]
   tour: boolean
+  disabled: boolean
+  onChange: (index: number, field: keyof SegmentDraft, value: string) => void
+  onSave: () => void
   speed: number
   children: ReactNode
 }
@@ -48,75 +52,95 @@ function Frame({ reading, tour }: { reading: ReturnType<typeof useReading>; tour
   const { playing, text, active, lines, toggle } = reading
   return (
     <section aria-label="分镜预览" className={css.stage}>
-      <small className={studio.overline}>Preview</small>
-      <header>
-        <h2>分镜预览</h2>
-        <small>{tour ? '场景带看' : '连续口播'} · 台词示意</small>
-      </header>
+      <FilmSlot />
       <div className={css.frame}>
-        <span className={css.framing} aria-hidden="true" />
-        <button
-          type="button"
-          disabled={!lines.length}
-          className={css.play}
-          onClick={toggle}
-          aria-label={playing ? '暂停分镜台词' : '播放分镜台词'}
-        >
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <path fill="currentColor" d={playing ? 'M4 3h3v12H4zM11 3h3v12h-3z' : 'M5 2L16 9L5 16Z'} />
-          </svg>
-        </button>
+        <small>{tour ? '场景带看' : '连续口播'} · 台词预览</small>
         <p key={active} aria-live="polite" data-testid="jm-preview-line">
-          {text || '输入台词后预览'}
+          {text || (lines.length ? '空白台词' : '等待输入文案')}
         </p>
+        <footer>
+          <span>{lines.length ? active + 1 + ' / ' + lines.length : '未分段'}</span>
+          {lines.length > 0 && (
+            <button type="button" onClick={toggle} aria-label={playing ? '暂停分镜台词' : '播放分镜台词'}>
+              {playing ? '暂停' : '按时长试读'}
+            </button>
+          )}
+        </footer>
       </div>
     </section>
   )
 }
 
-export function StoryboardPreview(props: Props) {
-  const reading = useReading(props)
+function Cues({ props, reading }: { props: Props; reading: ReturnType<typeof useReading> }) {
   const { lines, active, select, planned } = reading
   return (
+    <div className={css.cues} role="group" aria-label="分段台词">
+      {lines.map((text, index) => {
+        const number = String(index + 1).padStart(2, '0')
+        const draft = planned ? props.drafts[index] : null
+        return (
+          <div key={index} className={css.cue}>
+            <button
+              type="button"
+              id={index === 0 ? 'jm-first-line' : undefined}
+              aria-label={`预览第 ${index + 1} 段：${number} ${text || '空白台词'}`}
+              aria-pressed={index === active}
+              onClick={() => select(index)}
+            >
+              <b>{number}</b>
+              {!draft && <span>{text}</span>}
+            </button>
+            {draft && (
+              <textarea
+                rows={1}
+                aria-label={`分镜 ${number} 台词`}
+                value={draft.text}
+                disabled={props.disabled}
+                onFocus={() => select(index)}
+                onChange={(event) => props.onChange(index, 'text', event.target.value)}
+              />
+            )}
+            <small>{draft ? draft.duration + ' 秒' : text.length + ' 字'}</small>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export function StoryboardPreview(props: Props) {
+  const reading = useReading(props)
+  const { lines, active, planned } = reading
+  return (
     <>
-      <Frame reading={reading} tour={props.tour} />
-      {props.children}
-      <section className={css.stage}>
-        <small className={studio.overline}>Segments</small>
+      <section className={css.sheet}>
         <header>
-          <h2>分段台词</h2>
-          <small>
-            {planned ? '分段编辑稿' : '按行预览'} · {lines.length} 段
-          </small>
-        </header>
-        <div className={css.cues} role="group" aria-label="分段台词">
-          {lines.map((text, index) => {
-            const number = String(index + 1).padStart(2, '0')
-            const line = text || '空白台词'
-            return (
-              <button
-                key={index}
-                type="button"
-                id={index === 0 ? 'jm-first-line' : undefined}
-                aria-label={`预览第 ${index + 1} 段：${number} ${line}`}
-                aria-pressed={index === active}
-                onClick={() => select(index)}
-              >
-                <b>{number}</b>
-                <span>{line}</span>
+          <h2>
+            分镜{' '}
+            <small>
+              {lines.length} 段{planned ? ' · 编辑稿' : ''}
+            </small>
+          </h2>
+          <div className={studio.row}>
+            {planned && (
+              <button type="button" className={css.save} disabled={props.disabled} onClick={props.onSave}>
+                保存分镜
               </button>
-            )
-          })}
-        </div>
-        <div className={studio.row}>
-          <ToolButton tool="segments">编辑分段与时长</ToolButton>
-          {planned ? (
-            <ToolButton tool="generation" index={active + 1}>
-              第 {active + 1} 段回执
-            </ToolButton>
-          ) : null}
-        </div>
+            )}
+            <ToolButton tool="segments">编辑分段与时长</ToolButton>
+            {planned ? (
+              <ToolButton tool="generation" index={active + 1}>
+                第 {active + 1} 段回执
+              </ToolButton>
+            ) : null}
+          </div>
+        </header>
+        <Cues props={props} reading={reading} />
       </section>
+      <aside className={css.inspector}>
+        <Frame reading={reading} tour={props.tour} />
+        {props.children}
+      </aside>
     </>
   )
 }

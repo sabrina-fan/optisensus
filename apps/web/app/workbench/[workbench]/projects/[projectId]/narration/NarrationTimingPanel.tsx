@@ -162,15 +162,11 @@ function TimingControls({
 
 function TimingHeader({ currentTask }: { currentTask: JmTask | null }) {
   const profile = currentTask?.pace_profile ?? null
+  if (!profile) return null
   return (
-    <div className={styles.subHead}>
-      <h3>语速校准与均衡分段</h3>
-      {profile ? (
-        <span className={styles.okBadge} data-testid="narration-pace-badge">
-          {currentTask?.speed === profile.speed ? '已校准' : '已测量，未应用'}
-        </span>
-      ) : null}
-    </div>
+    <span className={styles.okBadge} data-testid="narration-pace-badge">
+      {currentTask?.speed === profile.speed ? '已校准' : '已测量，未应用'}
+    </span>
   )
 }
 
