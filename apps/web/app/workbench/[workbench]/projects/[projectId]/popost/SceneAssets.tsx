@@ -1,4 +1,13 @@
-import { createContext, useCallback, useMemo, useContext, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useContext,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { fetchVideoAssets } from '../../../../../../lib/video-generation-client.ts'
 import type { VideoAsset } from '../../../../../../lib/video-generation-types.ts'
 import styles from './popost.module.css'
@@ -25,19 +34,38 @@ function useProjectCatalog(scope: Scope) {
   const [assets, setAssets] = useState<VideoAsset[]>()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const request = useRef(0)
+  const loadingRef = useRef(false)
+  useEffect(() => {
+    request.current += 1
+    loadingRef.current = false
+    setAssets(undefined)
+    setError('')
+    setLoading(false)
+    return () => {
+      request.current += 1
+      loadingRef.current = false
+    }
+  }, [scope.projectId, scope.workspaceId])
   const load = useCallback(async () => {
-    if (loading) return
+    if (loadingRef.current) return
+    loadingRef.current = true
+    const token = ++request.current
     setError('')
     setLoading(true)
     try {
       const rows = await fetchVideoAssets(scope.workspaceId, scope.projectId)
+      if (request.current !== token) return
       setAssets(rows.filter((item) => item.status === 'active'))
     } catch {
-      setError('项目素材加载失败，请重试。')
+      if (request.current === token) setError('项目素材加载失败，请重试。')
     } finally {
-      setLoading(false)
+      if (request.current === token) {
+        loadingRef.current = false
+        setLoading(false)
+      }
     }
-  }, [loading, scope])
+  }, [scope.projectId, scope.workspaceId])
   return { assets, load, error, loading }
 }
 type Catalog = ReturnType<typeof useProjectCatalog>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { scriptVideoErrorText, stopScriptTasks } from '../../../../../../lib/script-video-client.ts'
 import type { ScriptVideoWorkspaceController } from './use-script-video-workspace.ts'
 import styles from './script-video.module.css'
@@ -15,17 +15,32 @@ function StopControls({
   requested,
 }: Batch & { base: string; requested: boolean }) {
   const [state, setState] = useState<'idle' | 'sending' | 'requested'>('idle')
+  const sending = useRef(false)
+  const active = useRef(true)
   const stopping = requested || state === 'requested'
   const [error, setError] = useState('')
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+      sending.current = false
+    }
+  }, [])
   async function stop() {
+    if (sending.current || stopping) return
+    sending.current = true
     setState('sending')
     setError('')
     try {
       await stopScriptTasks(base, copyId, { version, requestKey })
-      setState('requested')
+      if (active.current) setState('requested')
     } catch (cause) {
-      setError(scriptVideoErrorText(cause, '停止请求未送达，请重试。'))
-      setState('idle')
+      if (active.current) {
+        setError(scriptVideoErrorText(cause, '停止请求未送达，请重试。'))
+        setState('idle')
+      }
+    } finally {
+      sending.current = false
     }
   }
   return (

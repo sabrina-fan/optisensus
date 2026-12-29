@@ -11,13 +11,13 @@ import { useSource } from './use-source.ts'
 type Push = (href: string) => void
 
 function saveCanvas(project: Project, state: DraftController, canvasId: string): Promise<void> {
-  const { draft, items, action, reload, show } = state
+  const { draft, items, action, reload } = state
   const source = draft.source
   const plan = draft.plan
   if (!source || !plan) return Promise.resolve()
   const result = draft.task?.result
   const canvas = items.canvases.find((item) => item.id === canvasId)
-  return action('正在写入画布', async () => {
+  return action('正在写入画布', async (operation) => {
     const response = await post<{ canvas: { name: string } }>(project, 'canvas', {
       ...plan,
       source,
@@ -25,9 +25,10 @@ function saveCanvas(project: Project, state: DraftController, canvasId: string):
       expectedVersion: canvas?.version,
       result: result && { assetId: result.assetId, versionId: result.version.versionId },
     })
-    show('已写入画布 · ' + response.canvas.name)
-    await reload()
-  })
+    if (!operation.isActive()) return
+    operation.show('已写入画布 · ' + response.canvas.name)
+    await reload(operation.isActive)
+  }).then(() => undefined)
 }
 
 function openPopostHandoff(project: Project, state: DraftController, push: Push): void {

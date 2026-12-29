@@ -1,17 +1,23 @@
 'use client'
 
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   PopostApiError,
+  fetchPlaybackBlob,
   fetchPopostDetail,
   fetchPopostEngines,
   fetchPopostProjects,
   parseErrorText,
 } from '../../../../../../lib/popost-client.ts'
 import { draftOfDetail, requestKeyOf } from '../../../../../../lib/popost-model.ts'
+import type { PopostRender } from '../../../../../../lib/popost-types.ts'
 import { pendingPopostDraft } from '../../../../../../lib/hypit-popost-handoff.ts'
 import { authorizeTransfer, TransferAccessError, type Transfer } from './handoff-access.ts'
-import { createPopostActions, type PopostWorkspaceCore } from './popost-workspace-actions.ts'
+import {
+  createPopostActions,
+  type PopostOperation,
+  type PopostWorkspaceCore,
+} from './popost-workspace-actions.ts'
 import {
   initialWorkspaceState,
   latestInspectable,
@@ -99,58 +105,223 @@ function loadHandoffAction(name: string): PopostWorkspaceState['action'] {
   }
 }
 
-function usePopostCore(base: string, transfer: Transfer | null): PopostWorkspaceCore {
+function failureState(current: PopostWorkspaceState, error: unknown, label: string): PopostWorkspaceState {
+  const { code, message } = parseErrorText(error)
+  const transferDenied = error instanceof TransferAccessError
+  const accessDenied =
+    transferDenied || (error instanceof PopostApiError && [401, 403].includes(error.status))
+  return {
+    ...(transferDenied ? { ...initialWorkspaceState(), loading: false, error: message } : current),
+    mutedChoice: accessDenied ? null : current.mutedChoice,
+    action: { state: 'failed', label, message, code },
+  }
+}
+
+function usePopostStore() {
   const [state, setState] = useState<PopostWorkspaceState>(initialWorkspaceState)
   const stateRef = useRef(state)
-  stateRef.current = state
   const createKey = useRef(requestKeyOf('create'))
   const mounted = useRef(false)
+  const scope = useRef(0)
+  const operation = useRef(0)
+  const operationSequence = useRef(0)
+
+  const commit = useCallback(
+    (
+      update: SetStateAction<PopostWorkspaceState>,
+      expectedScope = scope.current,
+      expectedOperation: number | null = null,
+    ): boolean => {
+      if (!mounted.current || expectedScope !== scope.current) return false
+      if (expectedOperation !== null && operation.current !== expectedOperation) return false
+      const previous = stateRef.current
+      const next = typeof update === 'function' ? update(previous) : update
+      if (next === previous) return false
+      stateRef.current = next
+      setState(next)
+      return true
+    },
+    [],
+  )
+
+  return {
+    state,
+    stateRef,
+    createKey,
+    mounted,
+    scope,
+    operation,
+    operationSequence,
+    commit,
+  }
+}
+
+type PopostStore = ReturnType<typeof usePopostStore>
+type PopostPreviewStore = Pick<PopostStore, 'commit' | 'mounted' | 'scope'>
+
+function revokePreviewUrl(urlRef: { current: string | null }, sequence: { current: number }): void {
+  sequence.current += 1
+  if (!urlRef.current) return
+  URL.revokeObjectURL(urlRef.current)
+  urlRef.current = null
+}
+
+function commitPreviewBlob(input: {
+  blobUrl: string
+  expectedScope: number
+  sequence: number
+  isActive: () => boolean
+  previewUrlRef: { current: string | null }
+  previewSequence: { current: number }
+  store: PopostPreviewStore
+}): void {
+  const { blobUrl, expectedScope, sequence, isActive, previewUrlRef, previewSequence, store } = input
+  if (
+    !isActive() ||
+    !store.mounted.current ||
+    store.scope.current !== expectedScope ||
+    previewSequence.current !== sequence
+  ) {
+    URL.revokeObjectURL(blobUrl)
+    return
+  }
+  const previous = previewUrlRef.current
+  previewUrlRef.current = blobUrl
+  store.commit((current) => ({ ...current, previewUrl: blobUrl }), expectedScope)
+  if (previous && previous !== blobUrl) URL.revokeObjectURL(previous)
+}
+
+function usePopostPreview(
+  commit: PopostStore['commit'],
+  mounted: PopostStore['mounted'],
+  scope: PopostStore['scope'],
+) {
   const previewUrlRef = useRef<string | null>(null)
-  useEffect(() => {
-    mounted.current = true
-    let cancelled = false
-    void loadPopostInitial(base, transfer, setState, () => cancelled)
-    return () => {
-      cancelled = true
-      mounted.current = false
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current)
-        previewUrlRef.current = null
+  const previewSequence = useRef(0)
+
+  const revokePreview = useCallback(() => {
+    revokePreviewUrl(previewUrlRef, previewSequence)
+  }, [])
+
+  const clearPreview = useCallback(() => {
+    revokePreview()
+    commit((current) => (current.previewUrl ? { ...current, previewUrl: null } : current))
+  }, [commit, revokePreview])
+
+  const loadPreview = useCallback(
+    async (render: PopostRender, isActive: () => boolean) => {
+      const url = render.playback?.url
+      if (!url) return
+      const expectedScope = scope.current
+      const sequence = ++previewSequence.current
+      try {
+        const blobUrl = await fetchPlaybackBlob(url)
+        commitPreviewBlob({
+          blobUrl,
+          expectedScope,
+          sequence,
+          isActive,
+          previewUrlRef,
+          previewSequence,
+          store: { commit, mounted, scope },
+        })
+      } catch {
+        // 预览读取失败保留占位，不阻断渲染记录核对。
       }
+    },
+    [commit, mounted, scope],
+  )
+
+  return { revokePreview, clearPreview, loadPreview }
+}
+
+function usePopostInitialLoad(
+  base: string,
+  transfer: Transfer | null,
+  store: PopostStore,
+  revokePreview: () => void,
+) {
+  const { commit, mounted, operation, scope } = store
+
+  useEffect(() => {
+    const expectedScope = ++scope.current
+    mounted.current = true
+    const cancelled = () => !mounted.current || scope.current !== expectedScope
+    void loadPopostInitial(base, transfer, (update) => commit(update, expectedScope), cancelled)
+    return () => {
+      if (!cancelled()) {
+        mounted.current = false
+        scope.current += 1
+      }
+      operation.current = 0
+      revokePreview()
     }
-  }, [base, transfer])
-  async function run(label: string, task: () => Promise<string>): Promise<boolean> {
-    setState((current) => ({
-      ...current,
-      action: { state: 'running', label, message: `正在${label}…`, code: null },
-    }))
+  }, [base, commit, mounted, operation, revokePreview, scope, transfer])
+}
+
+function usePopostRunner(base: string, transfer: Transfer | null, store: PopostStore) {
+  const { stateRef, mounted, scope, operation, operationSequence, commit } = store
+  async function run(label: string, task: (current: PopostOperation) => Promise<string>): Promise<boolean> {
+    if (!mounted.current || operation.current !== 0) return false
+    const expectedScope = scope.current
+    const token = ++operationSequence.current
+    operation.current = token
+    commit(
+      (current) => ({
+        ...current,
+        action: { state: 'running', label, message: `正在${label}…`, code: null },
+      }),
+      expectedScope,
+      token,
+    )
+    const active: PopostOperation = {
+      isActive: () => mounted.current && scope.current === expectedScope && operation.current === token,
+      read: () => stateRef.current,
+      setState: (update) => commit(update, expectedScope, token),
+    }
     try {
-      const active = stateRef.current.transfer
-      if (transfer && active) await authorizeTransfer(transfer, active.version)
-      if (!mounted.current) return false
-      const message = await task()
-      setState((current) => ({
+      const pending = stateRef.current.transfer
+      if (transfer && pending) await authorizeTransfer(transfer, pending.version)
+      if (!active.isActive()) return false
+      const message = await task(active)
+      if (!active.isActive()) return false
+      active.setState((current) => ({
         ...current,
         action: { state: 'succeeded', label, message, code: null },
       }))
       return true
     } catch (error) {
-      const { code, message } = parseErrorText(error)
-      setState((current) => ({
-        ...(error instanceof TransferAccessError
-          ? { ...initialWorkspaceState(), loading: false, error: message }
-          : current),
-        mutedChoice:
-          error instanceof TransferAccessError ||
-          (error instanceof PopostApiError && [401, 403].includes(error.status))
-            ? null
-            : current.mutedChoice,
-        action: { state: 'failed', label, message, code },
-      }))
+      if (!active.isActive()) return false
+      active.setState((current) => failureState(current, error, label))
       return false
+    } finally {
+      if (operation.current === token) operation.current = 0
     }
   }
-  return { base, state, stateRef, setState, createKey, previewUrlRef, run }
+
+  return run
+}
+
+function usePopostCore(base: string, transfer: Transfer | null): PopostWorkspaceCore {
+  const store = usePopostStore()
+  const { state, stateRef, createKey, commit, mounted, scope } = store
+  const { revokePreview, clearPreview, loadPreview } = usePopostPreview(commit, mounted, scope)
+  usePopostInitialLoad(base, transfer, store, revokePreview)
+  const run = usePopostRunner(base, transfer, store)
+
+  return {
+    base,
+    state,
+    read: () => stateRef.current,
+    setState: (update) => commit(update),
+    createRequestKey: () => createKey.current,
+    resetCreateRequestKey: () => {
+      createKey.current = requestKeyOf('create')
+    },
+    clearPreview,
+    loadPreview,
+    run,
+  }
 }
 
 // 交接页面可能在另一标签页退出后从后台或往返缓存重新出现。

@@ -109,6 +109,7 @@ function ScriptVideoPageView({ detail, project, navigation, activeKey }: Project
           </div>
         </header>
         <ScriptVideoWorkspace
+          key={`${detail.workspace.id}:${project.id}`}
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}

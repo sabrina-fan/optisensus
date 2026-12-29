@@ -266,7 +266,6 @@
 
 .buttonSmall {
   padding: 5px 10px;
-  font-size: 13px;
   background: var(--os-color-surface-raised);
   color: var(--os-color-text);
   border-color: var(--os-color-border);
@@ -298,8 +297,6 @@
 
 .copyList {
   list-style: none;
-  margin: 0;
-  padding: 0;
   display: grid;
   gap: 8px;
 }

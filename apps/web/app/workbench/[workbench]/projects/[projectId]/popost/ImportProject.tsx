@@ -70,34 +70,51 @@ function useCatalog(workspace: string) {
   const [selected, setSelected] = useState<Selection>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
+  const request = useRef(0)
+  const pendingRef = useRef(false)
   useEffect(() => {
     let active = true
+    const token = ++request.current
+    pendingRef.current = false
+    setItems(undefined)
+    setSelected(undefined)
+    setPending('')
+    setError('')
     void bundleClient(workspace, 'ic')
       .list()
       .then(
         (result) => {
-          if (!active) return
+          if (!active || request.current !== token) return
           if (!result.canWrite) setError('当前账号没有导入权限。')
           else setItems(result.items.filter(supported))
         },
         (e) => {
-          if (active) setError(errorMessage(e))
+          if (active && request.current === token) setError(errorMessage(e))
         },
       )
     return () => {
       active = false
+      request.current += 1
+      pendingRef.current = false
     }
   }, [workspace])
   async function choose(item: BundleSummary) {
+    if (pendingRef.current) return
+    pendingRef.current = true
+    const token = ++request.current
     setPending(item.id)
     setSelected(undefined)
     setError('')
     try {
-      setSelected(await readProject(workspace, item))
+      const selection = await readProject(workspace, item)
+      if (token === request.current) setSelected(selection)
     } catch (e) {
-      setError(errorMessage(e))
+      if (token === request.current) setError(errorMessage(e))
     } finally {
-      setPending('')
+      if (token === request.current) {
+        pendingRef.current = false
+        setPending('')
+      }
     }
   }
   return { items, selected, error, pending, choose }

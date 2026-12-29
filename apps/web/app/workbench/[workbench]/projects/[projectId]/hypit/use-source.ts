@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { post, type Catalog, type Project, type Source } from '../../../../../../lib/hypit.ts'
 import {
   personalAssetsBasePath,
@@ -12,7 +12,7 @@ import { isPendingTask, type DraftController } from './use-draft.ts'
 
 const MAX_SOURCE_BYTES = 100 * 1024 * 1024
 
-export type SourceReplacement =
+type SourceReplacement =
   | { kind: 'file'; file: File }
   | { kind: 'link'; url: string }
   | { kind: 'project'; assetId: string; versionId: string }
@@ -79,28 +79,39 @@ async function resolveReplacement(
 export function useSource(project: Project, state: DraftController) {
   const { draft, items, patch, action, reload, show } = state
   const [pendingReplace, setPendingReplace] = useState<SourceReplacement | null>(null)
+  const pendingReplaceRef = useRef<SourceReplacement | null>(null)
+
+  function updatePending(replacement: SourceReplacement | null) {
+    pendingReplaceRef.current = replacement
+    setPendingReplace(replacement)
+  }
+
+  useEffect(() => {
+    updatePending(null)
+  }, [project.projectId, project.storageKey, project.workspaceId])
 
   function replaceSource(replacement: SourceReplacement) {
     const messages = replacementMessage(replacement)
-    return action(messages.running, async () => {
+    return action(messages.running, async (operation) => {
       const resolved = await resolveReplacement(project, replacement, items)
-      patch({ source: resolved.source, plan: null, task: null, run: '' })
-      if (resolved.refresh) await reload()
-      show(messages.done)
+      if (!operation.isActive()) return
+      operation.patch({ source: resolved.source, plan: null, task: null, run: '' })
+      if (resolved.refresh) await reload(operation.isActive)
+      operation.show(messages.done)
     })
   }
 
   function requestSource(replacement: SourceReplacement): Promise<void> {
-    if (state.busy || isPendingTask(draft)) return Promise.resolve()
-    if (!draft.plan) return replaceSource(replacement)
-    setPendingReplace(replacement)
+    if (state.isBusy() || pendingReplaceRef.current || isPendingTask(draft)) return Promise.resolve()
+    if (!draft.plan) return replaceSource(replacement).then(() => undefined)
+    updatePending(replacement)
     return Promise.resolve()
   }
 
   function confirmReplace(): Promise<void> {
-    const replacement = pendingReplace
-    setPendingReplace(null)
-    return replacement ? replaceSource(replacement) : Promise.resolve()
+    const replacement = pendingReplaceRef.current
+    updatePending(null)
+    return replacement ? replaceSource(replacement).then(() => undefined) : Promise.resolve()
   }
 
   function removeSource() {
@@ -112,7 +123,7 @@ export function useSource(project: Project, state: DraftController) {
     pendingReplace,
     requestSource,
     confirmReplace,
-    cancelReplace: () => setPendingReplace(null),
+    cancelReplace: () => updatePending(null),
     removeSource,
   }
 }

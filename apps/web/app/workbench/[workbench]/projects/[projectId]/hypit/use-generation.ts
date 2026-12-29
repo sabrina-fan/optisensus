@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { requestVideo, type Project } from '../../../../../../lib/hypit.ts'
+import { requestVideo, type Draft, type Project } from '../../../../../../lib/hypit.ts'
 import {
   collectVideoGeneration,
   fetchVideoReadGrant,
@@ -11,6 +11,10 @@ import {
   recoverVideoGeneration,
   videoClientErrorOf,
 } from '../../../../../../lib/video-generation-client.ts'
+import type {
+  VideoGenerationRequestBody,
+  VideoGenerationResult,
+} from '../../../../../../lib/video-generation-types.ts'
 import { isPendingTask, type DraftController } from './use-draft.ts'
 
 type QueryContext = {
@@ -19,63 +23,103 @@ type QueryContext = {
   start: boolean
   runId: number
   runRef: { current: number }
+  scope: number
   track: (value: boolean) => void
 }
 
-async function runGenerationQuery({ project, state, start, runId, runRef, track }: QueryContext) {
-  const { draft, items, patch, action, show } = state
-  await action(start ? '正在提交视频' : '正在查询视频', async () => {
-    const previous = start ? null : draft.task
-    const request = start ? requestVideo(draft, items) : (previous?.request ?? requestVideo(draft, items))
-    const path = videoPath(project.workspaceId, project.projectId)
-    const send = async () => {
-      const confirmation = await confirmVideoGeneration(path, request)
-      if (runId !== runRef.current) throw new Error('已停止生成')
-      patch({ task: { request, status: 'submitting' } })
-      return submitVideoGeneration(path, request, confirmation)
-    }
-    const response = await (
-      previous
-        ? previous.id
-          ? collectVideoGeneration(project.workspaceId, project.projectId, previous.id)
-          : recoverVideoGeneration(path, request)
-        : send()
-    ).catch((error: unknown) => {
-      const failure = videoClientErrorOf(error)
-      if (!previous && runId === runRef.current && failure.status >= 400 && failure.status < 500)
-        patch({ task: null })
-      throw failure
-    })
-    if (runId !== runRef.current) return
-    const { status, invocationId: id } = response.invocation
-    patch({ task: { id, status, request, result: response.registered[0] } })
-    track(['running', 'pending'].includes(status))
-    show('视频任务 · ' + status)
-  })
+type GenerationOperation = Parameters<Parameters<DraftController['action']>[1]>[0]
+type GenerationResponse = Awaited<ReturnType<typeof collectVideoGeneration>>
+
+function isCurrentGeneration(query: QueryContext, operation: GenerationOperation): boolean {
+  return (
+    query.runId === query.runRef.current && query.state.isScopeCurrent(query.scope) && operation.isActive()
+  )
 }
 
-export function useGeneration(project: Project, state: DraftController) {
-  const { draft, patch, show, busy } = state
-  const [tracking, track] = useState(false)
-  const [poll, setPoll] = useState(0)
-  const runRef = useRef(0)
-  const queryRef = useRef<(start: boolean) => Promise<void>>(async () => undefined)
-  const task = draft.task
-
-  async function query(start: boolean) {
-    const runId = ++runRef.current
-    await runGenerationQuery({ project, state, start, runId, runRef, track })
+async function requestGenerationResponse(
+  query: QueryContext,
+  operation: GenerationOperation,
+  previous: Draft['task'],
+  request: VideoGenerationRequestBody,
+): Promise<GenerationResponse | null> {
+  const { project } = query
+  const path = videoPath(project.workspaceId, project.projectId)
+  try {
+    if (previous) {
+      return previous.id
+        ? collectVideoGeneration(project.workspaceId, project.projectId, previous.id)
+        : recoverVideoGeneration(path, request)
+    }
+    const confirmation = await confirmVideoGeneration(path, request)
+    if (!isCurrentGeneration(query, operation)) throw new Error('已停止生成')
+    operation.patch({ task: { request, status: 'submitting' } })
+    return submitVideoGeneration(path, request, confirmation)
+  } catch (error) {
+    const failure = videoClientErrorOf(error)
+    if (!isCurrentGeneration(query, operation)) return null
+    if (!previous && failure.status >= 400 && failure.status < 500) operation.patch({ task: null })
+    throw failure
   }
-  queryRef.current = query
+}
 
+async function runGenerationQuery(query: QueryContext, operation: GenerationOperation): Promise<void> {
+  const draft = operation.read()
+  const previous = query.start ? null : draft.task
+  const request = previous?.request ?? requestVideo(draft, query.state.items)
+  const response = await requestGenerationResponse(query, operation, previous, request)
+  if (!response || !isCurrentGeneration(query, operation)) return
+  const { status, invocationId: id } = response.invocation
+  operation.patch({ task: { id, status, request, result: response.registered[0] } })
+  query.track(['running', 'pending'].includes(status))
+  operation.show('视频任务 · ' + status)
+}
+
+function useGenerationScopeInvalidation(project: Project, runRef: { current: number }) {
+  useEffect(
+    () => () => {
+      runRef.current += 1
+    },
+    [project.projectId, project.storageKey, project.workspaceId, runRef],
+  )
+}
+
+function useGenerationPolling(
+  tracking: boolean,
+  taskId: string | undefined,
+  busy: boolean,
+  queryRef: { current: (start: boolean) => Promise<void> },
+) {
+  const [poll, setPoll] = useState(0)
   useEffect(() => {
-    if (!tracking || !task?.id || busy) return
+    if (!tracking || !taskId || busy) return
     const timer = setTimeout(() => {
       setPoll((value) => value + 1)
       void queryRef.current(false)
     }, 5000)
     return () => clearTimeout(timer)
-  }, [tracking, task?.id, busy, poll])
+  }, [tracking, taskId, busy, poll, queryRef])
+}
+
+export function useGeneration(project: Project, state: DraftController) {
+  const { draft, patch, show, busy } = state
+  const [tracking, track] = useState(false)
+  const runRef = useRef(0)
+  const queryRef = useRef<(start: boolean) => Promise<void>>(async () => undefined)
+  const task = draft.task
+
+  async function query(start: boolean) {
+    if (state.isBusy()) return
+    const scope = state.captureScope()
+    const runId = ++runRef.current
+    const query = { project, state, start, runId, runRef, scope, track }
+    await state.action(start ? '正在提交视频' : '正在查询视频', (operation) =>
+      runGenerationQuery(query, operation),
+    )
+  }
+  queryRef.current = query
+
+  useGenerationScopeInvalidation(project, runRef)
+  useGenerationPolling(tracking, task?.id, busy, queryRef)
 
   function stop() {
     runRef.current += 1
@@ -91,15 +135,24 @@ export function useGeneration(project: Project, state: DraftController) {
   }
 
   return {
-    videoReceipt(
-      key: string,
-      result: import('../../../../../../lib/video-generation-types.ts').VideoGenerationResult,
-    ) {
-      if (task?.request.idempotencyKey !== key) return
+    videoReceipt(key: string, result: VideoGenerationResult) {
+      const scope = state.captureScope()
+      if (!state.isScopeCurrent(scope)) return
+      const currentTask = state.read().task
+      if (currentTask?.request.idempotencyKey !== key) return
       runRef.current += 1
       const { status, invocationId: id } = result.invocation
-      patch({ task: { request: task.request, id, status, result: result.registered[0] } })
-      track(['running', 'pending'].includes(status))
+      const updated = state.update(
+        (current) =>
+          current.task?.request.idempotencyKey === key
+            ? {
+                ...current,
+                task: { request: current.task.request, id, status, result: result.registered[0] },
+              }
+            : current,
+        scope,
+      )
+      if (updated && state.isScopeCurrent(scope)) track(['running', 'pending'].includes(status))
     },
     tracking,
     taskPending: isPendingTask(draft),
@@ -110,9 +163,9 @@ export function useGeneration(project: Project, state: DraftController) {
     download: () => download(project, state),
   }
 }
-function download(project: Project, { draft: { task }, action, show }: DraftController) {
-  return action('申请下载授权', async () => {
-    const output = task?.result
+function download(project: Project, { action }: DraftController) {
+  return action('申请下载授权', async (operation) => {
+    const output = operation.read().task?.result
     if (!output) return
     const grant = await fetchVideoReadGrant(
       project.workspaceId,
@@ -121,11 +174,12 @@ function download(project: Project, { draft: { task }, action, show }: DraftCont
       output.version.versionId,
       'transfer',
     )
+    if (!operation.isActive()) return
     const link = document.createElement('a')
     link.href = grant.url
     link.download = output.version.fileName
     link.rel = 'noreferrer'
     link.click()
-    show('已请求下载')
+    operation.show('已请求下载')
   })
 }
