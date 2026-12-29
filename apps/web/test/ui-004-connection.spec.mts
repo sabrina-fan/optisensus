@@ -95,7 +95,20 @@ async function narrowMenu(page: Page, path: string) {
     await page.setViewportSize({ width, height: 844 })
     await page.getByRole('button', { name: '适应画布' }).click()
     await page.evaluate(() => window.scrollTo(0, 55))
-    const point = { x: width - 60, y: 575 }
+    const surface = page.getByTestId('board')
+    // At 768px the original y=575 may now lie on the saved audio node.
+    const point = await surface.evaluate((board, x) => {
+      const { top, bottom } = board.getBoundingClientRect()
+      for (let delta = 0; delta < bottom - top; delta += 24) {
+        for (const y of [575 + delta, 575 - delta]) {
+          if (document.elementFromPoint(x, y) === board) return { x, y }
+        }
+      }
+      throw new Error('画布右侧没有可供连线的空白位置，x=' + x)
+    }, width - 60)
+    expect(
+      await surface.evaluate((board, { x, y }) => document.elementFromPoint(x, y) === board, point),
+    ).toBe(true)
     const nodes = page.getByTestId('board-node')
     await link(page, nodes.first(), point)
     const menu = page.getByRole('dialog', { name: '引用该节点生成' })
