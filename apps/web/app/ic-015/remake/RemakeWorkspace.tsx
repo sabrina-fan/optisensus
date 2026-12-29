@@ -1,6 +1,7 @@
 'use client'
 
 import type { RemakeWorkspaceOption } from '../../../lib/remake-types.ts'
+import { ProjectImport } from './ui-ux-remake-import.tsx'
 import { RemakeHeader, RemakeToolbar } from './RemakeToolbar.tsx'
 import {
   RemakeWorkspaceMain,
@@ -28,6 +29,7 @@ export function RemakeWorkspace({
       data-can-write={String(state.canWrite)}
     >
       <RemakeHeader />
+      <ProjectImport workspaceId={workspaceId} />
       <RemakeToolbar
         workspaces={workspaces}
         workspaceId={workspaceId}
