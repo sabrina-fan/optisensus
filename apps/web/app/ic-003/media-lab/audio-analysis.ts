@@ -1,4 +1,4 @@
-export type BeepOffsetResult = {
+type BeepOffsetResult = {
   offsetMs: number
   offsetsMs: number[]
   peakTimes: number[]

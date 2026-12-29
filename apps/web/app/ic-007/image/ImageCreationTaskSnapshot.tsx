@@ -1,6 +1,6 @@
 import type { ImageCreationTask } from '../../../lib/image-creation-types.ts'
 import { formatTaskTime } from './image-creation-ui-helpers.ts'
-import styles from './ImageCreation.module.css'
+import styles from './ImageCreationTasks.module.css'
 
 function SnapshotReferences({ task }: { task: ImageCreationTask }) {
   const refs = task.snapshot.references

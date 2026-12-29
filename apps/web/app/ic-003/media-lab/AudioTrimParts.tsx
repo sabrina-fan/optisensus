@@ -5,7 +5,8 @@ import { audioTrimOutputText, type AudioTrimOutputState, type TrimRange } from '
 import { FIXTURES } from './document.ts'
 import { RangeTimeline } from './RangeTimeline.tsx'
 import { WaveformCanvas } from './WaveformCanvas.tsx'
-import styles from './MediaLab.module.css'
+import styles from './AudioTrimPanel.module.css'
+import timelineStyles from './RangeTimeline.module.css'
 
 export type PanelFeedback = { state: 'ok' | 'error' | 'idle'; text: string }
 
@@ -39,7 +40,7 @@ function AudioTrimTimeline(props: {
             peaks={props.peaks}
             progressPct={progressPct}
             rangePct={rangePct}
-            className={styles.timelineWaveform}
+            className={timelineStyles.timelineWaveform}
           />
         }
       />

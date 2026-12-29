@@ -193,3 +193,42 @@ test('视频裁剪、CFR30 逐帧核对、共享时间轴与音画偏移（本�
     await context.close()
   }
 })
+
+test('视频裁剪：重复点击确认只创建一个派生节点和一条来源连线', { timeout: 60000 }, async () => {
+  const active = activeHarness()
+  const { context, page, blocked } = await active.openPage()
+  try {
+    await switchMode(page, 'video')
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="video-panel"]')?.getAttribute('data-ready') === 'true',
+      undefined,
+      { timeout: 30000 },
+    )
+    await waitAttr(page, 'video-trim-selection', 'end', '2.00')
+
+    const confirm = page.getByTestId('video-trim-confirm')
+    await confirm.evaluate((element) => {
+      const button = element as HTMLButtonElement
+      button.click()
+      button.click()
+    })
+    await waitText(page, 'video-status', '已创建派生视频节点 video-trim-1')
+    assert.equal(await confirm.isDisabled(), true)
+    assert.equal(await page.getByTestId('graph-node-video-trim-1').count(), 1)
+    assert.equal(await page.getByTestId('graph-edge-edge-video-trim-1').count(), 1)
+    assert.equal(await attr(page, 'graph-summary', 'nodes'), '6')
+    assert.equal(await attr(page, 'graph-summary', 'edges'), '1')
+    const graph = await page.evaluate(
+      () =>
+        JSON.parse(sessionStorage.getItem('ic-003:media-lab:graph:v1') ?? '{}') as {
+          nodes?: { id: string }[]
+          edges?: { id: string }[]
+        },
+    )
+    assert.equal(graph.nodes?.filter((node) => node.id === 'video-trim-1').length, 1)
+    assert.equal(graph.edges?.filter((edge) => edge.id === 'edge-video-trim-1').length, 1)
+    assert.deepEqual(blocked, [])
+  } finally {
+    await context.close()
+  }
+})

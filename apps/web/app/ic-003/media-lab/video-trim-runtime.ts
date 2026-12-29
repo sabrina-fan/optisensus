@@ -9,7 +9,7 @@ export function fullVideoRange(duration: number, fps = VIDEO_FPS): TrimRange {
   return { start: 0, end: Math.min(duration, frames / fps) }
 }
 
-export type VideoFrameSummary = {
+type VideoFrameSummary = {
   range: FrameRange
   durationSeconds: number
   text: string

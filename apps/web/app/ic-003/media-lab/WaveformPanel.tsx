@@ -9,7 +9,7 @@ import { formatSeconds } from './timing.ts'
 import { useWaveform } from './use-waveform.ts'
 import { WaveformCanvas } from './WaveformCanvas.tsx'
 import type { WaveformState, WaveformStatus } from './waveform.ts'
-import styles from './MediaLab.module.css'
+import styles from './WaveformPanel.module.css'
 
 type WaveformSource = 'audio' | 'audioAlt'
 

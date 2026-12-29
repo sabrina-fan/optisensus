@@ -1,0 +1,112 @@
+.panel {
+  composes: panel from './MediaLab.module.css';
+}
+
+.row {
+  composes: row from './MediaLab.module.css';
+}
+
+.button {
+  composes: button from './MediaLab.module.css';
+}
+
+.primaryButton {
+  composes: primaryButton from './MediaLab.module.css';
+}
+
+.field {
+  composes: field from './MediaLab.module.css';
+}
+
+.input {
+  composes: input from './MediaLab.module.css';
+}
+
+.status {
+  composes: status from './MediaLab.module.css';
+}
+
+.muted {
+  composes: muted from './MediaLab.module.css';
+}
+
+.maskLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  gap: 16px 22px;
+  align-items: start;
+  margin-top: 10px;
+}
+
+.maskLayout > * {
+  min-width: 0;
+}
+
+.maskRail {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.maskRail .row {
+  margin-top: 0;
+}
+
+.maskRail .status {
+  margin-top: 0;
+}
+
+.maskViewport {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 420px;
+  min-height: 200px;
+  padding: 10px;
+  overflow: auto;
+  background: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
+}
+
+.maskStage {
+  position: relative;
+  flex: 0 0 auto;
+  background: var(--os-color-surface-raised);
+}
+
+.maskImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.maskCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.markedPreview {
+  display: block;
+  max-width: 200px;
+  margin-top: 6px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+}
+
+@media (max-width: 720px) {
+  .maskLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .maskViewport {
+    max-height: 300px;
+    min-height: 160px;
+  }
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from '@playwright/test'
-import { attr, switchMode, waitAttr } from './support/ic-003-media-lab-harness.mts'
+import { attr, switchMode, text, waitAttr, waitText } from './support/ic-003-media-lab-harness.mts'
 import { installMediaLab } from './support/ic-003-media-lab-runner.mts'
 
 const activeHarness = installMediaLab()
@@ -121,6 +121,56 @@ test('媒体六种模式在变宽与换肤时保留焦点、选区和本机预�
     assert.equal(await preview.evaluate((el, previous) => el === previous, original), true)
     assert.equal(await attr(page, 'timing-panel', 'start'), '0.50')
     assert.equal(await attr(page, 'timing-panel', 'end'), '1.50')
+    assert.deepEqual(blocked, [])
+  } finally {
+    await context.close()
+  }
+})
+
+test('媒体实验室：初始空态、延迟加载与解码失败保持可恢复', { timeout: 60000 }, async () => {
+  const active = activeHarness()
+  const { page, context, blocked } = await active.openPage()
+  try {
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="media-lab"]')?.getAttribute('data-ready') === 'true',
+    )
+    assert.match(await text(page, 'graph-summary'), /节点 5 · 连线 0 · 媒体 3/)
+    assert.match((await page.getByTestId('graph-panel').textContent()) ?? '', /暂无连线/)
+    assert.equal(await page.getByTestId('graph-node-audio-trim-1').count(), 0)
+    assert.equal(await page.getByTestId('graph-node-video-trim-1').count(), 0)
+
+    await switchMode(page, 'mask')
+    await waitText(page, 'mask-image-size', '200 × 120 px')
+    assert.equal(await attr(page, 'mask-pixel-count', 'count'), '0')
+    assert.equal(await page.getByTestId('mask-marked').count(), 0)
+    assert.equal(await text(page, 'mask-status'), '尚未生成合成预览')
+    assert.equal(await page.getByTestId('mask-undo').isDisabled(), true)
+    assert.equal(await page.getByTestId('mask-redo').isDisabled(), true)
+
+    let release: (() => void) | undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const altRequests = { media: 0, fetch: 0 }
+    await page.route('**/ic-003/fixtures/pace-alt.wav', async (route) => {
+      if (route.request().resourceType() === 'media') altRequests.media += 1
+      else altRequests.fetch += 1
+      await gate
+      await route.abort('failed')
+    })
+    await switchMode(page, 'waveform')
+    await waitAttr(page, 'waveform-panel', 'state', 'ready')
+    await page.getByTestId('waveform-switch').click()
+    await waitAttr(page, 'waveform-panel', 'state', 'loading')
+    assert.match(await text(page, 'waveform-status'), /正在解码合成音频波形/)
+    assert.equal(await page.getByTestId('waveform-play').isDisabled(), true)
+    assert.equal(await attr(page, 'waveform-bars', 'count'), '0')
+    assert.ok(release)
+    release()
+    await waitAttr(page, 'waveform-panel', 'state', 'error')
+    assert.match(await text(page, 'waveform-status'), /波形加载失败/)
+    assert.equal(await attr(page, 'waveform-bars', 'count'), '0')
+    assert.deepEqual(altRequests, { media: 1, fetch: 1 })
     assert.deepEqual(blocked, [])
   } finally {
     await context.close()

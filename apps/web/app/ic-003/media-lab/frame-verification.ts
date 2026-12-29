@@ -3,7 +3,7 @@ import { decodeFrameMarker, FRAME_MARKER_LAYOUT } from './frame-marker.ts'
 import { trimFrameRange, type FrameRange } from './timing.ts'
 import type { TrimRange } from './audio-trim-runtime.ts'
 
-export type FrameVerification = {
+type FrameVerification = {
   frameRange: FrameRange
   expected: number[]
   observed: number[]

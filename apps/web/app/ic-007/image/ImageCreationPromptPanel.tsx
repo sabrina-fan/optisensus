@@ -3,7 +3,7 @@
 import { PromptPicker } from '../../workbench/prompts/PromptPicker.tsx'
 import { CameraFields } from '../../ic-004/panorama-lab/CameraFields.tsx'
 import type { ImageCreationController } from './use-image-creation-workspace.ts'
-import styles from './ImageCreation.module.css'
+import styles from './ImageCreationEditor.module.css'
 
 export function ImageCreationPromptPanel({ controller }: { controller: ImageCreationController }) {
   const disabled = !controller.canWrite || controller.busy

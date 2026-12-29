@@ -2,7 +2,7 @@
 
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useRangeTimeline } from './range-timeline-hook.ts'
-import styles from './MediaLab.module.css'
+import styles from './RangeTimeline.module.css'
 
 type RangeTimelineProps = {
   testId: string
@@ -12,6 +12,7 @@ type RangeTimelineProps = {
   current: number
   minSpan?: number
   graphic?: ReactNode
+  className?: string | undefined
   onRangeChange: (next: { start: number; end: number }) => void
   onSeek?: (time: number) => void
 }
@@ -77,7 +78,7 @@ export function RangeTimeline(props: RangeTimelineProps) {
   return (
     <div
       ref={trackRef}
-      className={styles.timeline}
+      className={props.className === undefined ? styles.timeline : `${styles.timeline} ${props.className}`}
       data-testid={props.testId}
       onPointerDown={(event) => beginDrag('playhead', event)}
     >

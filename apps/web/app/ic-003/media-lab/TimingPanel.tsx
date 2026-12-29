@@ -6,7 +6,7 @@ import type { TrimRange } from './audio-trim-runtime.ts'
 import { PanelHeader, PanelHint } from './PanelChrome.tsx'
 import { selectionTimeline, type SelectionTimeline } from './timing.ts'
 import { useTimingMeasure, type OffsetMeasureState } from './use-timing-measure.ts'
-import styles from './MediaLab.module.css'
+import styles from './TimingPanel.module.css'
 
 const SUBTITLES = [
   { start: 0.25, end: 0.9, text: '合成字幕一' },

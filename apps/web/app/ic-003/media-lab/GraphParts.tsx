@@ -3,7 +3,7 @@
 import { metadataSummary, type PortOption } from './graph-actions.ts'
 import type { LabDocument, LabEdge, LabNode } from './model.ts'
 import type { PanelFeedback } from './AudioTrimParts.tsx'
-import styles from './MediaLab.module.css'
+import styles from './GraphPanel.module.css'
 
 function PortSelect(props: {
   label: string

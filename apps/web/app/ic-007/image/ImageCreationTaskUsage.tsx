@@ -1,6 +1,6 @@
 import { ModelFee } from '../../../lib/model-fee.tsx'
 import type { ImageCreationTask } from '../../../lib/image-creation-types.ts'
-import styles from './ImageCreation.module.css'
+import styles from './ImageCreationTasks.module.css'
 
 export function ImageCreationTaskUsage({ task }: { task: ImageCreationTask }) {
   const usage = task.usage

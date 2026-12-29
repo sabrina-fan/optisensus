@@ -6,7 +6,7 @@ import { MASK_SOURCE_LABEL } from './mask-drawing.ts'
 import { MaskBrushTools, MaskPreviewTools, MaskReadouts, MaskStageView, MaskZoomTools } from './MaskParts.tsx'
 import { PanelHeader, PanelHint } from './PanelChrome.tsx'
 import { useMaskController } from './use-mask-controller.ts'
-import styles from './MediaLab.module.css'
+import styles from './MaskPanel.module.css'
 
 export function MaskPanel() {
   const controller = useMaskController()

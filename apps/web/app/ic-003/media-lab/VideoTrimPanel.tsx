@@ -12,7 +12,7 @@ import {
   VideoTimelineBlock,
 } from './VideoTrimParts.tsx'
 import { useVideoTrimPanelState, type VideoTrimPanelProps } from './use-video-trim.ts'
-import styles from './MediaLab.module.css'
+import styles from './VideoTrimPanel.module.css'
 
 type VideoPanelState = ReturnType<typeof useVideoTrimPanelState>
 

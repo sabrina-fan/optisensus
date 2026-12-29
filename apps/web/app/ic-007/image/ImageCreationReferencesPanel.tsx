@@ -3,7 +3,7 @@
 import type { ChangeEvent } from 'react'
 import type { ImageCreationAsset, ImageCreationReference } from '../../../lib/image-creation-types.ts'
 import type { ImageCreationController } from './use-image-creation-workspace.ts'
-import styles from './ImageCreation.module.css'
+import styles from './ImageCreationReferences.module.css'
 
 function UploadControl({ controller, disabled }: { controller: ImageCreationController; disabled: boolean }) {
   function onChange(event: ChangeEvent<HTMLInputElement>): void {

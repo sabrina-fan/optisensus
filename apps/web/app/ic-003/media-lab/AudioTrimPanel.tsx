@@ -10,7 +10,7 @@ import { FIXTURES } from './document.ts'
 import { PanelHeader, PanelHint } from './PanelChrome.tsx'
 import { useWaveform } from './use-waveform.ts'
 import { useAudioTrimActions, useAudioTrimJob, useTrimPlayback, useTrimSelection } from './use-audio-trim.ts'
-import styles from './MediaLab.module.css'
+import styles from './AudioTrimPanel.module.css'
 
 function AudioTrimHeader({ duration }: { duration: number }) {
   return (
