@@ -1,12 +1,5 @@
 .board {
   composes: frame from './BoardLayout.module.css';
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-columns: minmax(0, 1fr);
-  height: max(610px, calc(100svh - var(--board-start, var(--os-topbar-height))));
-  position: relative;
-  isolation: isolate;
-  margin: -24px calc(50% - 50vw) 32px;
   color: var(--os-color-text);
   background: var(--os-color-bg);
   font-size: 14px;
@@ -75,7 +68,6 @@
 .board footer {
   font-size: 12px;
   color: var(--os-color-text-muted);
-  min-height: 40px;
 }
 .surface {
   position: relative;
@@ -87,18 +79,6 @@
 }
 .surface[data-pan='true'] {
   cursor: grab;
-}
-.surface[data-bg='lines'] {
-  background-image:
-    linear-gradient(to right, var(--os-color-border) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--os-color-border) 1px, transparent 1px);
-}
-.surface[data-bg='dots'] {
-  background-image: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--os-color-border-strong) 65%, transparent) 1px,
-    transparent 1.1px
-  );
 }
 .world,
 .edges {
@@ -940,11 +920,6 @@ dialog.menu strong {
 
 /* Short viewports include browser zoom. Keep both docks above the fold. */
 @media (max-height: 640px) {
-  .board {
-    height: calc(100svh - var(--board-start, var(--os-topbar-height)));
-    min-height: min-content;
-    --board-track: minmax(240px, 1fr);
-  }
   .surface {
     min-height: 0;
   }
@@ -1036,10 +1011,6 @@ dialog.menu strong {
   }
 }
 @media (max-height: 640px) and (max-width: 340px) {
-  .board {
-    height: auto;
-    --board-track: minmax(260px, calc(100svh - var(--board-start) - 115px));
-  }
   .rail button {
     min-height: 26px;
     padding: 2px;
