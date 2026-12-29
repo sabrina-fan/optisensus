@@ -38,7 +38,7 @@ import { createOriginalMigrationFixture } from './original-migration-fixtures.mt
 import type { LocalObjectStorePlatform as LocalObjectStorePlatformType } from '../src/original-migration/index.ts'
 
 import type { MigrationReport } from '../src/original-migration/index.ts'
-import { assertFirstImport, assertRollbackReport } from './support/original-migration-report.mts'
+import { assertFirstImport, assertRollbackReport, holdRows } from './support/original-migration-report.mts'
 
 async function businessRowDigests(adminUrl: string, database: string): Promise<Record<string, string>> {
   const summary = await summarizeSpace(adminUrl, database)
@@ -178,7 +178,7 @@ async function checkRepeatAndVerify(
   assert.equal(platform.holdCount(), holdsAfterFirst)
   assert.deepEqual(await readRows(), rowsAfterFirst)
 
-  return { verified, loadJmTasks, tasksAfterFirst, holdsAfterFirst }
+  return { verified, loadJmTasks, tasksAfterFirst, holdsAfterFirst, readRows }
 }
 
 async function editTargets(verified: MigrationReport, { request, deps: { canvas, prompts, jm } }: Scenario) {
@@ -218,6 +218,10 @@ async function editTargets(verified: MigrationReport, { request, deps: { canvas,
   const createdLibraryId = verified.mappings.find(
     (mapping) => mapping.targetKind === 'jm_library' && mapping.status === 'created',
   )!.targetId
+  const defaultId = verified.mappings.find(
+    (row) => row.targetKind === 'jm_library' && row.targetId !== createdLibraryId,
+  )!.targetId
+  await jm.setDefaultLibrary(jmScope, defaultId, new Date())
   const modifiedLibrary = await jm.renameLibrary(createdLibraryId, 'user-edited-library', jmScope, new Date())
   return {
     canvasScope,
@@ -230,6 +234,7 @@ async function editTargets(verified: MigrationReport, { request, deps: { canvas,
     modifiedCanvas,
     modifiedPrompt,
     modifiedLibrary,
+    defaultId,
   }
 }
 
@@ -269,6 +274,7 @@ async function assertEditsPreserved({ canvas, prompts, jm }: Scenario['deps'], e
     modifiedPrompt,
     modifiedLibrary,
   } = edits
+  assert.equal((await jm.settingsFor(jmScope))?.defaultLibraryId, edits.defaultId)
   const canvasAfter = await canvas.open({ scope: canvasScope, projectId: modifiedCanvasId })
   assert.equal(canvasAfter.name, modifiedCanvas.name)
   assert.equal(canvasAfter.version, modifiedCanvas.version)
@@ -281,22 +287,69 @@ async function assertEditsPreserved({ canvas, prompts, jm }: Scenario['deps'], e
   await assert.rejects(canvas.open({ scope: canvasScope, projectId: removedCanvasId }))
 }
 
+type Previous = Awaited<ReturnType<typeof checkRepeatAndVerify>>
+
+async function jmState(scenario: Scenario, previous: Previous) {
+  const {
+    request,
+    deps: { jm },
+  } = scenario
+  const scope = {
+    workspaceId: request.scope.workspaceId,
+    ownerNamespace: request.scope.ownerNamespaces.jm,
+    workbench: 'jm' as const,
+  }
+  const tasks = await previous.loadJmTasks()
+  assert.deepEqual(tasks, previous.tasksAfterFirst)
+  const linked = tasks.filter((t) => t.libraryId !== null)
+  assert.equal(linked.length, 4)
+  const ids = new Set(linked.map((t) => t.libraryId))
+  assert.equal(ids.size, 2)
+  const libraryIds = previous.verified.mappings
+    .filter((row) => row.targetKind === 'jm_library')
+    .map((row) => row.targetId)
+  assert.equal(libraryIds.length, 3)
+  for (const id of libraryIds) assert.equal((await jm.libraryById(id, scope))?.status, 'active')
+  for (const task of linked) {
+    assert.ok(libraryIds.includes(task.libraryId!))
+    const media = await jm.taskMediaFor(task.id, { ...scope, projectId: task.projectId })
+    assert.deepEqual(media.map((m) => m.role).sort(), ['person', 'voice'])
+    for (const item of media) {
+      assert.equal(item.sourceLibraryId, task.libraryId)
+      const asset = await jm.assetFor(task.libraryId!, item.role, scope)
+      assert.equal(item.platformVersionId, asset?.platformVersionId)
+      assert.equal(item.sha256, asset?.sha256)
+    }
+  }
+  const rows = Object.entries(await previous.readRows()).filter(([key]) => key.startsWith('business.jm_'))
+  assert.ok(rows.some(([key]) => key === 'business.jm_library_settings'))
+  return { rows, holds: holdRows(request.paths.objectStoreDir) }
+}
+
 async function checkRollback(
   scenario: Scenario,
   first: MigrationReport,
-  previous: Awaited<ReturnType<typeof checkRepeatAndVerify>>,
+  previous: Previous,
+  edited: boolean,
 ) {
   const { request, deps } = scenario
   const { platform } = deps
-  const { verified, loadJmTasks, tasksAfterFirst, holdsAfterFirst } = previous
-  const edits = await editTargets(verified, scenario)
-  assertEvidence(first, request, edits)
-  const rolledBack = await runOriginalMigration('rollback', request, deps)
-  assertRollbackReport(rolledBack, edits, holdsAfterFirst)
-  assert.equal(platform.holdCount(), holdsAfterFirst)
-  assert.equal(platform.batchHoldCount(first.batchId), holdsAfterFirst)
-  await assertEditsPreserved(deps, edits)
-  assert.deepEqual(await loadJmTasks(), tasksAfterFirst)
+  const { verified, holdsAfterFirst, tasksAfterFirst } = previous
+  const edits = edited ? await editTargets(verified, scenario) : null
+  if (edits) assertEvidence(first, request, edits)
+  const before = await jmState(scenario, previous)
+  assert.equal(before.holds.length, holdsAfterFirst)
+  let prior: MigrationReport['rollback']
+  for (let pass = 0; pass < 2; pass++) {
+    const rolledBack = await runOriginalMigration('rollback', request, deps)
+    assert.deepEqual(await jmState(scenario, previous), before)
+    assertRollbackReport(rolledBack, edits, holdsAfterFirst, tasksAfterFirst)
+    if (pass === 1) assert.deepEqual(rolledBack.rollback, prior)
+    prior = rolledBack.rollback
+    assert.equal(platform.holdCount(), holdsAfterFirst)
+    assert.equal(platform.batchHoldCount(first.batchId), holdsAfterFirst)
+    if (edits) await assertEditsPreserved(deps, edits)
+  }
   const ledger = new MigrationLedger(request.paths.ledgerFile)
   try {
     assert.equal(ledger.getBatch(first.batchId)?.status, 'rolled_back')
@@ -305,7 +358,7 @@ async function checkRollback(
   }
 }
 
-test('合成矩阵隔离导入、幂等、回滚与隐私报告', { timeout: 180_000 }, async () => {
+async function runMatrix(edited: boolean) {
   const root = await mkdtemp(join(tmpdir(), 'optisensus-original-migration-integration-'))
   const fixture = await createOriginalMigrationFixture(join(root, 'source'))
   const cache = join(root, 'cache')
@@ -333,7 +386,7 @@ test('合成矩阵隔离导入、幂等、回滚与隐私报告', { timeout: 180
     const previous = await checkRepeatAndVerify(scenario, first, () =>
       businessRowDigests(adminUrl, space.database),
     )
-    await checkRollback(scenario, first, previous)
+    await checkRollback(scenario, first, previous, edited)
     assert.deepEqual(await readFile(sourceZip), originalZip)
   } finally {
     await Promise.allSettled(stores.map((store) => store.disconnect()))
@@ -341,4 +394,10 @@ test('合成矩阵隔离导入、幂等、回滚与隐私报告', { timeout: 180
     await container.stop().catch(() => undefined)
     await rm(root, { recursive: true, force: true })
   }
-})
+}
+test('合成矩阵隔离导入、幂等、回滚与隐私报告', { timeout: 180_000 }, () => runMatrix(true))
+test(
+  '同一 967 文件矩阵无后改，仅移除 9 画布和 1 提示词，两次回滚保留全部 JM 关联',
+  { timeout: 180_000 },
+  () => runMatrix(false),
+)

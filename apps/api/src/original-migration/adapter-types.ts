@@ -102,7 +102,8 @@ export type MigrationDeps = {
     | 'claimOutboxLease'
     | 'markOutboxDone'
     | 'releaseOutboxLease'
-    | 'deleteLibrary'
+    | 'settingsFor'
+    | 'taskByIdInWorkspace'
   >
   readonly workflows?: Pick<WorkflowStore, 'createWorkflow' | 'findWorkflow'>
   readonly prompts?: Pick<

@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import type { MigrationReport } from '../../src/original-migration/index.ts'
 const expectedMetrics = {
@@ -183,21 +185,73 @@ export function assertFirstImport(first: MigrationReport, root: string) {
   assertMappings(first)
 }
 
+export function holdRows(objectStoreDir: string) {
+  const db = new DatabaseSync(join(objectStoreDir, 'object-store.sqlite'), {
+    readOnly: true,
+  })
+  try {
+    return db.prepare('SELECT * FROM [holds] ORDER BY version_id, holder_id').all()
+  } finally {
+    db.close()
+  }
+}
+
+function assertTargetCounts(
+  rollback: NonNullable<MigrationReport['rollback']>,
+  edited: boolean,
+  tasks: readonly { libraryId: string | null }[],
+) {
+  const removed = rollback.targets.filter((target) => target.status === 'removed')
+  const libraries = rollback.targets.filter((target) => target.kind === 'jm_library')
+  assert.equal(libraries.length, 3)
+  for (const library of libraries) {
+    assert.equal(library.status, 'retained')
+    assert.ok(library.reasonCodes.includes('JM_LIBRARY_NO_ATOMIC_DELETE'))
+  }
+  for (const task of tasks) {
+    if (task.libraryId)
+      assert.ok(
+        rollback.targets
+          .find((row) => row.id === task.libraryId)
+          ?.reasonCodes.includes('JM_LIBRARY_HAS_TASK_REFERENCES'),
+      )
+  }
+  if (edited) {
+    // 一幅画布、提示词和素材库已改，另一个库已设为默认。仅余八幅画布可移除。
+    assert.equal(rollback.removed, 8)
+    assert.equal(rollback.retained, 44)
+    assert.deepEqual(
+      removed.map((row) => row.kind),
+      Array<string>(8).fill('canvas_project'),
+    )
+  } else {
+    // 原件未改，四条任务关联仍有效，十笔移除只能是九幅画布和一条提示词。
+    assert.equal(rollback.removed, 10)
+    assert.equal(rollback.retained, 42)
+    assert.deepEqual(removed.map((row) => row.kind).sort(), [
+      ...Array<string>(9).fill('canvas_project'),
+      'prompt',
+    ])
+  }
+  assert.equal(rollback.targets.filter((row) => row.status === 'retained').length, rollback.retained)
+}
+
 export function assertRollbackReport(
   rolledBack: MigrationReport,
-  edits: {
+  edits: null | {
+    defaultId: string
     modifiedCanvasId: string
     removedCanvasId: string
     createdPromptId: string
     createdLibraryId: string
   },
   holdsAfterFirst: number,
+  tasks: readonly { libraryId: string | null }[],
 ) {
   assert.equal(rolledBack.command, 'rollback')
   const { rollback } = rolledBack
   assert.ok(rollback)
-  assert.equal(rollback.removed, 10)
-  assert.equal(rollback.retained, 42)
+  assertTargetCounts(rollback, edits !== null, tasks)
   assert.equal(rollback.releasedObjects, 0)
   assert.equal(rollback.retainedHolds, holdsAfterFirst)
   assert.ok(
@@ -208,21 +262,29 @@ export function assertRollbackReport(
         target.reasonCodes.includes('TARGET_POLICY_RETAINED'),
     ),
   )
-  for (const [kind, id] of [
-    ['canvas_project', edits.modifiedCanvasId],
-    ['prompt', edits.createdPromptId],
-    ['jm_library', edits.createdLibraryId],
-  ] as const) {
+  if (edits) {
+    assert.ok(
+      rollback.targets
+        .find((row) => row.id === edits.defaultId)
+        ?.reasonCodes.includes('JM_LIBRARY_IS_DEFAULT'),
+    )
+    for (const [kind, id] of [
+      ['canvas_project', edits.modifiedCanvasId],
+      ['prompt', edits.createdPromptId],
+      ['jm_library', edits.createdLibraryId],
+    ] as const) {
+      assert.equal(
+        rollback.targets.find((target) => target.kind === kind && target.id === id)?.reasonCodes[0],
+        'TARGET_MODIFIED_AFTER_MIGRATION',
+      )
+    }
     assert.equal(
-      rollback.targets.find((target) => target.kind === kind && target.id === id)?.reasonCodes[0],
-      'TARGET_MODIFIED_AFTER_MIGRATION',
+      rollback.targets.find(
+        (target) => target.kind === 'canvas_project' && target.id === edits.removedCanvasId,
+      )?.status,
+      'removed',
     )
   }
-  assert.equal(
-    rollback.targets.find((target) => target.kind === 'canvas_project' && target.id === edits.removedCanvasId)
-      ?.status,
-    'removed',
-  )
   assert.equal(rolledBack.checks.find((check) => check.id === 'rollback_objects_released')?.status, 'skipped')
   assert.equal(rolledBack.checks.find((check) => check.id === 'rollback_holds_preserved')?.status, 'passed')
 }
