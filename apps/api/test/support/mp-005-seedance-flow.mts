@@ -1,6 +1,6 @@
+import { sha256 } from './mp-005-simulator-params.mts'
 import { SIM005_VERSION } from './mp-005-simulator-types.mts'
 import assert from 'node:assert/strict'
-import type { ApiResponse } from './identity-http-client.mts'
 import * as flow from './mp-005-generation-flow.mts'
 import * as gen from './mp-005-generation-asserts.mts'
 import type { SimOperation, SimRequestRecord } from './mp-005-simulator-types.mts'
@@ -77,7 +77,9 @@ export function seedanceRequest(
     kind: 'video',
     aspectRatio: '9:16',
     resolution: '720p',
-    references: SEGMENT_REFS,
+    references: SEGMENT_REFS.map((ref) =>
+      ref.role.endsWith('_frame') ? { ...ref, role: 'reference' } : ref,
+    ),
     parameters: { prompt: '合成分段视频', durationSec: 5 },
     ...overrides,
   })
@@ -102,7 +104,12 @@ export async function submitSeedanceRequest(
 ): Promise<flow.GenerationResponse> {
   const requestsBefore = fx.harness.simulator.requests.length
   const response = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, request), 202)
-  gen.assertSubmitBody(gen.submitRecord(fx, requestsBefore), fx, {
+  const records = fx.harness.simulator.requests.slice(requestsBefore)
+  const record = assertDispatch(records, String(request.idempotencyKey), 0)
+  assert.partialDeepStrictEqual(record.body, {
+    expectedModel: request.expectedModel,
+  })
+  gen.assertSubmitBody(record, fx, {
     profileKey: request.profileKey as string,
     idempotencyKey: request.idempotencyKey as string,
     parameters: request.parameters as Record<string, unknown>,
@@ -226,7 +233,14 @@ export async function assertSeedanceReplay(
 ): Promise<void> {
   const operations = fx.harness.simulator.operations.length
   const holds = gen.heldRequestCount(fx)
+  const start = fx.harness.simulator.requests.length
   const replay = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, request), 200)
+  const records = fx.harness.simulator.requests.slice(start)
+  assert.equal(submitRecords(records).length, 0)
+  assert.deepEqual(
+    lookupRecords(records).map((r) => r.search),
+    ['?idempotencyKey=' + String(request.idempotencyKey)],
+  )
   assert.equal(replay.replayed, true)
   assert.equal(replay.invocation.invocationId, response.invocation.invocationId)
   assert.equal(replay.invocation.providerRequestId, response.invocation.providerRequestId)
@@ -237,24 +251,20 @@ export async function assertSeedanceReplay(
   assert.equal(gen.heldRequestCount(fx), holds)
 }
 
-export function cancelGenerated(fx: flow.GenerationFixture, invocationId: string): Promise<ApiResponse> {
-  return fx.harness.api(fx.sc, `/invocations/${encodeURIComponent(invocationId)}/cancel`, {
-    method: 'POST',
-    body: {},
-  })
-}
-
 export function submitRecords(records: readonly SimRequestRecord[]): SimRequestRecord[] {
   return records.filter((record) => record.method === 'POST' && record.path === '/v1/models/invocations')
 }
 
-export function lookupRecords(records: readonly SimRequestRecord[]): SimRequestRecord[] {
+function lookupRecords(records: readonly SimRequestRecord[]): SimRequestRecord[] {
   return records.filter(
     (record) => record.method === 'GET' && record.path === '/v1/models/invocations/lookup',
   )
 }
 
-export function unknownLookupBody(request: Record<string, unknown>): Record<string, unknown> {
+export function unknownLookupBody(
+  request: Record<string, unknown>,
+  submitted: SimRequestRecord,
+): Record<string, unknown> {
   const now = '2026-12-24T00:00:00.000Z'
   return {
     contractVersion: SIM005_VERSION,
@@ -270,7 +280,7 @@ export function unknownLookupBody(request: Record<string, unknown>): Record<stri
       modelId: 'vendor-l-seedance-async-v1',
       credentialAlias: 'vendor-seedance',
       parameters: request.parameters,
-      inputDigest: 'a'.repeat(64),
+      inputDigest: sha256((submitted.body as { input: unknown }).input),
       providerRequestId: 'provider-unknown-42',
       cancelRequested: false,
       output: null,
@@ -282,4 +292,23 @@ export function unknownLookupBody(request: Record<string, unknown>): Record<stri
       completedAt: null,
     },
   }
+}
+
+export function assertDispatch(records: readonly SimRequestRecord[], key: string, recoveries: number) {
+  const submits = submitRecords(records)
+  assert.equal(submits.length, 1)
+  const [sent] = submits
+  assert.ok(sent)
+  assert.partialDeepStrictEqual(sent.body, { idempotencyKey: key, expectedPriceVersion: 'known-1' })
+  const index = records.indexOf(sent)
+  const search = '?idempotencyKey=' + key
+  assert.deepEqual(
+    lookupRecords(records.slice(0, index)).map((r) => r.search),
+    [search],
+  )
+  assert.deepEqual(
+    lookupRecords(records.slice(index + 1)).map((r) => r.search),
+    Array.from({ length: recoveries }, () => search),
+  )
+  return sent
 }
