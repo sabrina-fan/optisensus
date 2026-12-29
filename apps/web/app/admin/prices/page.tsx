@@ -3,8 +3,8 @@ import { AppShell } from '@optisensus/ui'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { parsePriceHistory, pricesPath } from '../../../lib/model-settings-prices.ts'
 import { read, rows } from '../roles/access.ts'
-import styles from '../roles/roles.module.css'
-import local from './prices.module.css'
+import controls from './PriceControls.module.css'
+import styles from './PricePage.module.css'
 import { PriceEditor } from './PriceEditor.tsx'
 
 export const metadata: Metadata = {
@@ -28,7 +28,7 @@ export default async function PricePage({
       ? parsePriceHistory(await read(pricesPath + '?profileKey=' + encodeURIComponent(key)), key)
       : undefined
   const toolbar = (
-    <div className={local.toolbar}>
+    <div className={styles.toolbar}>
       <header>
         <h1>视频估价</h1>
         <a href="/admin/roles">返回平台管理</a>
@@ -49,10 +49,10 @@ export default async function PricePage({
     </div>
   )
   return (
-    <AppShell mainClassName={local.main} brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY}>
-      <div className={styles.page + ' ' + local.prices}>
+    <AppShell mainClassName={styles.main} brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY}>
+      <div className={styles.page}>
         <PriceEditor
-          key={JSON.stringify([key, history?.profileVersion, history?.prices.length])}
+          key={JSON.stringify([key, history?.profileVersion])}
           history={history}
           toolbar={toolbar}
         />
@@ -72,7 +72,7 @@ function ProfileSearch({
     (p) => p.publishedVersion && (p.purpose === 'media.generate' || p.purpose === 'video.generate'),
   )
   return (
-    <form className={styles.form + ' ' + local.query} method="get">
+    <form className={controls.form + ' ' + styles.query} method="get">
       <label>
         档案标识
         <input

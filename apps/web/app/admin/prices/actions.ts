@@ -13,7 +13,8 @@ export async function saveEstimate(data: FormData) {
     return /^\d+$/u.test(raw) ? Number(raw) : null
   }
   const enabled = text('enabled')
-  if (enabled !== 'true' && enabled !== 'false') return { ok: false, message: '启停状态无效。' }
+  if (enabled !== 'true' && enabled !== 'false')
+    return { ok: false, kind: 'invalid' as const, message: '启停状态无效。' }
   const result = await request(pricesPath, {
     profileKey: text('profileKey'),
     modelId: text('modelId'),
@@ -32,12 +33,29 @@ export async function saveEstimate(data: FormData) {
     enabled: enabled === 'true',
   })
   if (result?.ok && result.data?.priceVersion === text('priceVersion'))
-    return { ok: true, message: '已保存价格版本 ' + text('priceVersion') }
+    return { ok: true, kind: 'saved' as const, message: '已保存价格版本 ' + text('priceVersion') }
   return failure(result?.status)
 }
 function failure(status: number | undefined) {
-  if (status === 409) return { ok: false, message: '版本、生效时间、档案或账户上限冲突，请重新查询后核对。' }
-  if (status === 400) return { ok: false, message: '请检查规格、版本、金额、单位和生效时间。' }
-  if (status === 401 || status === 403) return { ok: false, message: '请重新登录并确认平台管理权限。' }
-  return { ok: false, message: '未能确认保存结果。请先查询版本，再决定是否重试。' }
+  if (status === 409)
+    return {
+      ok: false,
+      kind: 'conflict' as const,
+      message: '版本、生效时间、档案或账户上限冲突，请重新查询后核对。',
+    }
+  if (status === 400)
+    return {
+      ok: false,
+      kind: 'invalid' as const,
+      message: '请检查规格、版本、金额、单位和生效时间。',
+    }
+  if (status === 401)
+    return { ok: false, kind: 'unauthenticated' as const, message: '请重新登录并确认平台管理权限。' }
+  if (status === 403)
+    return { ok: false, kind: 'forbidden' as const, message: '请重新登录并确认平台管理权限。' }
+  return {
+    ok: false,
+    kind: 'uncertain' as const,
+    message: '未能确认保存结果。请先查询版本，再决定是否重试。',
+  }
 }

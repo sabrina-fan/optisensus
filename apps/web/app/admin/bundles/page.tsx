@@ -1,7 +1,8 @@
 import { WorkbenchShell } from '../../workbench/WorkbenchShell.tsx'
 import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import { buildShellNavigation } from '../../../lib/shell-navigation.ts'
-import styles from './Bundles.module.css'
+import pageStyles from './BundlesPage.module.css'
+import styles from './BundleWorkspace.module.css'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
@@ -29,7 +30,7 @@ export default async function BundlePage() {
       activeKey="bundles"
       user={{ name, email }}
     >
-      <section className={styles.page}>
+      <section className={pageStyles.page}>
         <header className={styles.head}>
           <h1>资料发布</h1>
           <a href="/admin/roles" className="os-button os-button--ghost">

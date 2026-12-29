@@ -1,60 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { labels, sources, type Report, type Batch } from '../../../lib/bundle-admin.ts'
-import styles from './Bundles.module.css'
-export function heading(batch: Batch) {
-  return sources[batch.source] + ' · 版本 ' + batch.version
-}
-export function binding(report: Report) {
-  if (report.targetUserId === undefined) return '个人绑定信息未提供'
-  return report.targetUserId ? '个人绑定账号：' + report.targetUserId : '未绑定账号，个人资料暂缓。'
-}
-const statusLabels = new Map([
-  ['active', '已发布'],
-  ['withdrawn', '已撤回'],
-  ['superseded', '历史版本'],
-  ['failed', '失败'],
-  ['shared', '工作台共享'],
-  ['personal', '个人专用'],
-  ['excluded', '排除'],
-  ['hold', '待核实'],
-  ['held', '待核实'],
-])
-export function stateName(status: string) {
-  return statusLabels.get(status) ?? (/^[-.\w]{1,48}$/u.test(status) ? status : '状态待核实')
-}
-function reasonText(reason: string) {
-  switch (reason) {
-    case 'approved':
-      return '审核通过'
-    case 'rights':
-      return '使用许可待核实'
-    case 'mixed':
-      return '含个人资料，暂缓共享'
-    case 'sensitive':
-      return '含敏感内容'
-    case 'media_unavailable':
-      return '媒体缺失或校验未通过'
-    case 'unbound':
-      return '未绑定账号'
-    case 'cache':
-      return '缓存文件'
-    case 'missing_media':
-      return '缺少媒体'
-    default:
-      return reason || '—'
-  }
-}
-export function Counts({ batch }: { batch: Batch }) {
-  return (
-    <div className={styles.counts}>
-      {Object.entries(labels).map(([key, label]) => (
-        <span key={key} className={key === 'failed' && batch.counts.failed ? styles.failed : undefined}>
-          {label} {batch.counts[key as keyof typeof labels]}
-        </span>
-      ))}
-    </div>
-  )
-}
+import type { Report } from '../../../lib/bundle-admin.ts'
+import { batchHeading, bindingText, reasonText, stateName } from './bundle-format.ts'
+import { BundleCounts } from './BundleCounts.tsx'
+import styles from './BundleWorkspace.module.css'
+import reportStyles from './BundleReport.module.css'
+
 export function BundleReport({
   report,
   history,
@@ -70,20 +20,21 @@ export function BundleReport({
   }, [report])
   return (
     <section>
-      <div className={styles.head}>
+      <div className={styles.head + ' ' + styles.reportHead}>
         <h2 ref={title} tabIndex={-1}>
-          {heading(report)}
+          {batchHeading(report)}
         </h2>
         <span className={styles.state}>{history ? stateName(report.status) : '预检结果'}</span>
         {children}
       </div>
-      <p className={styles.meta}>{binding(report)}</p>
+      <p className={styles.meta}>{bindingText(report)}</p>
       <code className={styles.code}>{report.release}</code>
-      <Counts batch={report} />
+      <BundleCounts batch={report} className={styles.reportCounts} />
       <ReviewRows key={report.release} report={report} />
     </section>
   )
 }
+
 function ReviewRows({ report }: { report: Report }) {
   const [filter, setFilter] = useState('')
   const [page, setPage] = useState(0)
@@ -91,7 +42,7 @@ function ReviewRows({ report }: { report: Report }) {
   const size = 30
   return (
     <>
-      <div className={styles.actions}>
+      <div className={styles.reportActions}>
         <label className={styles.field}>
           审核去向
           <select
@@ -137,9 +88,10 @@ function ReviewRows({ report }: { report: Report }) {
     </>
   )
 }
+
 function Rows({ rows }: { rows: Report['rows'] }) {
   return (
-    <table className={styles.table} aria-label="逐项审核结果">
+    <table className={reportStyles.table} aria-label="逐项审核结果">
       <thead>
         <tr>
           <th>资源标识</th>
