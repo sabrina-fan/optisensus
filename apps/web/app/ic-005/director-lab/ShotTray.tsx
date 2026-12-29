@@ -64,26 +64,8 @@ function StageButtons({ tray, disabled }: { tray: DirectorLabController['tray'];
 
 export function ShotTray({ controller, disabled }: { controller: DirectorLabController; disabled: boolean }) {
   const tray = controller.tray
-  const [zoom, setZoom] = useState<string | null>(null)
-  const [selection, setSelection] = useState<string[]>([])
-  const section = useRef<HTMLElement>(null)
-  const destination = useRef<string | null>(null)
-  useLayoutEffect(() => {
-    if (!destination.current) return
-    section.current?.querySelector<HTMLButtonElement>(destination.current)?.focus()
-    destination.current = null
-  })
-  function remove(index: number) {
-    const shot = tray.shots[index]
-    if (!shot) return
-    const adjacent = tray.shots[index + 1] ?? tray.shots[index - 1]
-    destination.current = adjacent ? `[data-shot="${adjacent.id}"]` : 'button:enabled'
-    setSelection(selection.filter((id) => id !== shot.id))
-    tray.remove(shot.id)
-  }
-  const selected = tray.shots.filter((shot) => selection.includes(shot.id))
-  const focused = tray.shots.find((shot) => shot.id === zoom)
-
+  const { section, destination, selected, selection, setSelection, focused, setZoom, remove } =
+    useShotList(tray)
   return (
     <section aria-label="截图暂存" ref={section} className={styles.tray + ' ' + css.queue}>
       <StageButtons tray={tray} disabled={disabled} />
@@ -115,27 +97,16 @@ export function ShotTray({ controller, disabled }: { controller: DirectorLabCont
             remove={remove}
             busy={controller.capturing}
           />
-          <div className={styles.buttonRow}>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              disabled={disabled || !selected.length}
-              onClick={() => void tray.write(selected)}
-            >
-              写回所选（{selected.length}）
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              disabled={controller.capturing}
-              onClick={() => {
-                destination.current = '[data-undo]'
-                tray.remove()
-              }}
-            >
-              清空暂存
-            </button>
-          </div>
+          <SelectionActions
+            tray={tray}
+            selected={selected}
+            disabled={disabled}
+            busy={controller.capturing}
+            clear={() => {
+              destination.current = '[data-undo]'
+              tray.remove()
+            }}
+          />
         </>
       )}
       {focused && <Zoom shot={focused} close={() => setZoom(null)} />}
@@ -189,6 +160,60 @@ function ShotList({
           </button>
         </div>
       ))}
+    </div>
+  )
+}
+
+function useShotList(tray: DirectorLabController['tray']) {
+  const [zoom, setZoom] = useState<string | null>(null)
+  const [selection, setSelection] = useState<string[]>([])
+  const section = useRef<HTMLElement>(null)
+  const destination = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!destination.current) return
+    section.current?.querySelector<HTMLButtonElement>(destination.current)?.focus()
+    destination.current = null
+  })
+  function remove(index: number) {
+    const shot = tray.shots[index]
+    if (!shot) return
+    const adjacent = tray.shots[index + 1] ?? tray.shots[index - 1]
+    destination.current = adjacent ? `[data-shot="${adjacent.id}"]` : 'button:enabled'
+    setSelection(selection.filter((id) => id !== shot.id))
+    tray.remove(shot.id)
+  }
+  const selected = tray.shots.filter((shot) => selection.includes(shot.id))
+  const focused = tray.shots.find((shot) => shot.id === zoom)
+
+  return { section, destination, selected, selection, setSelection, focused, setZoom, remove }
+}
+
+function SelectionActions({
+  tray,
+  selected,
+  disabled,
+  busy,
+  clear,
+}: {
+  tray: DirectorLabController['tray']
+  selected: PendingShot[]
+  disabled: boolean
+  busy: boolean
+  clear: () => void
+}) {
+  return (
+    <div className={styles.buttonRow}>
+      <button
+        type="button"
+        className={styles.primaryButton}
+        disabled={disabled || !selected.length}
+        onClick={() => void tray.write(selected)}
+      >
+        写回所选（{selected.length}）
+      </button>
+      <button type="button" className={styles.secondaryButton} disabled={busy} onClick={clear}>
+        清空暂存
+      </button>
     </div>
   )
 }

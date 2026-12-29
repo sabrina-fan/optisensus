@@ -53,10 +53,47 @@ function useTrayOperation({ busy, setBusy, status }: Controls) {
   }
 }
 
-export function useShotTray(options: CaptureOptions, controls: Controls) {
-  const { project, persistent, runtime, loadFailure, sourceContext } = options
+function useTraySession(controls: Controls, persistent: PersistentDocument) {
   const [cleared, setCleared] = useState<PendingShot[]>([])
   const [shots, setShots] = useState<PendingShot[]>([])
+  function requestClose(close: () => void, blockedReason: string | null) {
+    if (controls.busy.current) return
+    if (shots.length && blockedReason !== writeBlocks[403]) {
+      if (
+        !window.confirm(`还有 ${shots.length} 张截图未写回。退出将清空暂存，已写回的图片会保留。确认退出？`)
+      )
+        return
+    }
+    close()
+    // 独立实验室关闭舞台后仍保留控制器。画布则由外层处理未保存确认和卸载。
+    if (!persistent.documentRef.current.directorId) {
+      setShots([])
+      setCleared([])
+    }
+  }
+  function remove(id?: string) {
+    if (controls.busy.current) return
+    if (!id) setCleared(shots)
+    const remaining = id ? shots.filter((s) => s.id !== id) : []
+    setShots(remaining)
+    controls.status({
+      state: 'idle',
+      text: remaining.length ? `暂存中还有 ${remaining.length} 张截图` : '暂无截图待写回',
+    })
+  }
+  function undoClear() {
+    if (controls.busy.current || shots.length || !cleared.length) return
+    setShots(cleared)
+    setCleared([])
+    controls.status({ state: 'idle', text: `已恢复 ${cleared.length} 张暂存图` })
+  }
+  return { shots, setShots, setCleared, clearedCount: cleared.length, undoClear, requestClose, remove }
+}
+
+export function useShotTray(options: CaptureOptions, controls: Controls) {
+  const { project, persistent, runtime, loadFailure, sourceContext } = options
+  const session = useTraySession(controls, persistent)
+  const { shots, setShots, setCleared } = session
   const current = useRef<AbortController | null>(null)
   const operate = useTrayOperation(controls)
   useEffect(() => () => current.current?.abort(), [])
@@ -92,45 +129,14 @@ export function useShotTray(options: CaptureOptions, controls: Controls) {
       setShots((prior) => prior.filter((shot) => !chosen.has(shot.id)))
       return '已写回 ' + selected.length + ' 张截图'
     })
-  function requestClose(close: () => void, blockedReason: string | null) {
-    if (controls.busy.current) return
-    if (shots.length && blockedReason !== writeBlocks[403]) {
-      if (
-        !window.confirm(`还有 ${shots.length} 张截图未写回。退出将清空暂存，已写回的图片会保留。确认退出？`)
-      )
-        return
-    }
-    close()
-    // 独立实验室关闭舞台后仍保留控制器。画布则由外层处理未保存确认和卸载。
-    if (!persistent.documentRef.current.directorId) {
-      setShots([])
-      setCleared([])
-    }
-  }
-  function remove(id?: string) {
-    if (controls.busy.current) return
-    if (!id) setCleared(shots)
-    const remaining = id ? shots.filter((s) => s.id !== id) : []
-    setShots(remaining)
-    controls.status({
-      state: 'idle',
-      text: remaining.length ? `暂存中还有 ${remaining.length} 张截图` : '暂无截图待写回',
-    })
-  }
-  function undoClear() {
-    if (controls.busy.current || shots.length || !cleared.length) return
-    setShots(cleared)
-    setCleared([])
-    controls.status({ state: 'idle', text: `已恢复 ${cleared.length} 张暂存图` })
-  }
   return {
     shots,
-    clearedCount: cleared.length,
-    undoClear,
-    requestClose,
+    clearedCount: session.clearedCount,
+    undoClear: session.undoClear,
+    requestClose: session.requestClose,
     write,
     stage,
-    remove,
+    remove: session.remove,
     canCancel: !!current.current,
     cancel: () => current.current?.abort(),
   }
