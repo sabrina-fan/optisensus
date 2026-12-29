@@ -2,7 +2,8 @@
 import { useSearchParams } from 'next/navigation.js'
 import { ReloadReview } from '../reference-proposals/ReloadReview.tsx'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { FormMessage } from '@optisensus/ui'
 import { editorBasePath } from '../../../../../../lib/editor-client.ts'
 import { editApprovalBasePath } from '../../../../../../lib/edit-approval-client.ts'
@@ -91,6 +92,7 @@ function DetailHeader({ detail }: { detail: EditApprovalDetail }) {
 }
 
 type DetailProps = {
+  showFlows: () => void
   state: ReturnType<typeof useEditApprovalWorkspace>
   detail: EditApprovalDetail
   canWrite: boolean
@@ -108,13 +110,15 @@ function Candidates({ state, detail, canWrite }: Pick<DetailProps, 'state' | 'de
     />
   )
 }
-function ReviewTools({ detail, canWrite, workspaceId, projectId }: Omit<DetailProps, 'state'>) {
+function ReviewTools({ detail, canWrite, workspaceId, projectId, showFlows }: Omit<DetailProps, 'state'>) {
   const params = new URLSearchParams({ workspaceId, editId: detail.editId })
   if (useSearchParams().get('studio') === '1') params.set('studio', '1')
   const revisionsHref = '/workbench/cy/projects/' + encodeURIComponent(projectId) + '/revisions?' + params
   return (
     <div className={styles.tools}>
-      <a href="#edit-flows">切换流程</a>
+      <a href="#edit-flows" onClick={showFlows}>
+        切换流程
+      </a>
       {canWrite && <a href="#edit-create">新建审批</a>}
       <a id="cy-selected-revisions" href={revisionsHref} data-testid="edit-open-revisions-link">
         {canWrite ? '取帧批注与改片' : '查看批注与改片记录'}
@@ -122,13 +126,14 @@ function ReviewTools({ detail, canWrite, workspaceId, projectId }: Omit<DetailPr
     </div>
   )
 }
-function DetailBody({ state, detail, canWrite, workspaceId, projectId }: DetailProps) {
+function DetailBody({ state, ...tools }: DetailProps) {
+  const { detail, canWrite, workspaceId, projectId } = tools
   const writable = canWrite && detail.paused !== true
   const candidates = <Candidates state={state} detail={detail} canWrite={canWrite} />
   return (
     <>
       <DetailHeader detail={detail} />
-      <ReviewTools detail={detail} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
+      <ReviewTools {...tools} />
       {detail.stage !== 'screenshots' && <EditArtifactsPanel sample={detail.sample} final={detail.final} />}
       {detail.stage === 'screenshots' && candidates}
       {writable && detail.stage === 'screenshots' && (
@@ -179,25 +184,11 @@ function DetailBody({ state, detail, canWrite, workspaceId, projectId }: DetailP
   )
 }
 
-type DetailContentProps = {
-  state: ReturnType<typeof useEditApprovalWorkspace>
-  canWrite: boolean
-  workspaceId: string
-  projectId: string
-}
+type ReviewProps = Omit<DetailProps, 'detail'>
 
-function DetailContent({ state, canWrite, workspaceId, projectId }: DetailContentProps) {
-  if (state.detail) {
-    return (
-      <DetailBody
-        state={state}
-        detail={state.detail}
-        canWrite={canWrite}
-        workspaceId={workspaceId}
-        projectId={projectId}
-      />
-    )
-  }
+function DetailContent(props: ReviewProps) {
+  const { state } = props
+  if (state.detail) return <DetailBody {...props} detail={state.detail} />
   if (state.detailLoading) {
     return (
       <p className={styles.note} data-testid="edit-detail-loading">
@@ -228,17 +219,8 @@ function useStageFocus(detail: EditApprovalDetail | null) {
   return panel
 }
 
-function DetailSection({
-  state,
-  canWrite,
-  workspaceId,
-  projectId,
-}: {
-  state: ReturnType<typeof useEditApprovalWorkspace>
-  canWrite: boolean
-  workspaceId: string
-  projectId: string
-}) {
+function DetailSection(props: ReviewProps) {
+  const { state } = props
   const panel = useStageFocus(state.detail)
   return (
     <section
@@ -252,46 +234,59 @@ function DetailSection({
       data-mode={state.detail?.screenshotMode ?? ''}
       data-paused={String(state.detail?.paused === true)}
     >
-      <DetailContent state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
+      <DetailContent {...props} />
     </section>
   )
 }
 
-function WorkspaceTop({
-  state,
-  canWrite,
-  workspaceId,
-  projectId,
-}: {
-  state: ReturnType<typeof useEditApprovalWorkspace>
-  canWrite: boolean
-  workspaceId: string
-  projectId: string
-}) {
+function ReviewLayout({ state, canWrite, workspaceId, projectId }: Omit<ReviewProps, 'showFlows'>) {
+  const [open, setOpen] = useState(true)
   return (
-    <div className={canWrite ? styles.topGrid : styles.stack}>
-      {canWrite && (
-        <div id="edit-create" tabIndex={-1} className={styles.stack}>
-          <EditCreatePanel
-            preview={state.flows.length === 0}
-            options={state.options}
-            busy={state.busy}
+    <WorkspaceLayout
+      variant="browser"
+      label="审批画面与确认"
+      toolbar={<WorkspaceMessages state={state} canWrite={canWrite} />}
+      inspector={{
+        label: '审批流程',
+        open,
+        onOpenChange: setOpen,
+        children: (
+          <EditFlowList
+            flows={state.flows}
+            selectedId={state.selectedId}
+            busy={state.detailLoading ? 'detail' : state.busy}
+            onRemove={canWrite ? state.remove : undefined}
+            onSelect={state.select}
+          />
+        ),
+      }}
+    >
+      <div className={styles.stack}>
+        {(canWrite || state.flows.length > 0) && (
+          <DetailSection
+            state={state}
             canWrite={canWrite}
-            onCreate={(input) => void state.create(input)}
-            base={editApprovalBasePath(workspaceId, projectId)}
             workspaceId={workspaceId}
             projectId={projectId}
+            showFlows={() => setOpen(true)}
           />
-        </div>
-      )}
-      <EditFlowList
-        flows={state.flows}
-        selectedId={state.selectedId}
-        busy={state.detailLoading ? 'detail' : state.busy}
-        onRemove={canWrite ? state.remove : undefined}
-        onSelect={state.select}
-      />
-    </div>
+        )}
+        {canWrite && (
+          <div id="edit-create" tabIndex={-1} className={styles.stack}>
+            <EditCreatePanel
+              preview={state.flows.length === 0}
+              options={state.options}
+              busy={state.busy}
+              canWrite={canWrite}
+              onCreate={(input) => void state.create(input)}
+              base={editApprovalBasePath(workspaceId, projectId)}
+              workspaceId={workspaceId}
+              projectId={projectId}
+            />
+          </div>
+        )}
+      </div>
+    </WorkspaceLayout>
   )
 }
 
@@ -323,25 +318,17 @@ export function EditApprovalWorkspace({
   useSelectedFlow(state.detail?.editId, state.flows.length === 0)
   return (
     <div className={styles.page} data-testid="edit-approvals-workspace" data-can-write={String(canWrite)}>
-      <WorkspaceMessages state={state} canWrite={canWrite} />
       {state.loading && !state.options ? (
-        <p className={styles.note} data-testid="edit-approvals-loading">
-          正在加载可用快照、同源提案与审批流程…
-        </p>
-      ) : (
         <>
-          <SnapshotInputs key={base} workspaceId={workspaceId} projectId={projectId} options={state.options}>
-            {(canWrite || state.flows.length > 0) && (
-              <DetailSection
-                state={state}
-                canWrite={canWrite}
-                workspaceId={workspaceId}
-                projectId={projectId}
-              />
-            )}
-            <WorkspaceTop state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
-          </SnapshotInputs>
+          <WorkspaceMessages state={state} canWrite={canWrite} />
+          <p className={styles.note} data-testid="edit-approvals-loading">
+            正在加载可用快照、同源提案与审批流程…
+          </p>
         </>
+      ) : (
+        <SnapshotInputs key={base} workspaceId={workspaceId} projectId={projectId} options={state.options}>
+          <ReviewLayout state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
+        </SnapshotInputs>
       )}
     </div>
   )

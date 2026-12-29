@@ -73,7 +73,17 @@ export function EditFlowList({
   onRemove: ((flow: EditApprovalSummary) => Promise<void>) | undefined
 }) {
   return (
-    <section id="edit-flows" tabIndex={-1} className={styles.panel} data-testid="edit-flow-list">
+    <section
+      onKeyDown={(event) => {
+        // 原生弹窗自行处理 Escape，避免同时收起外层流程列表。
+        if (event.key === 'Escape' && event.target instanceof Element && event.target.closest('dialog'))
+          event.stopPropagation()
+      }}
+      id="edit-flows"
+      tabIndex={-1}
+      className={styles.panel}
+      data-testid="edit-flow-list"
+    >
       <div className={styles.panelHead}>
         <div>
           <h2>流程列表</h2>

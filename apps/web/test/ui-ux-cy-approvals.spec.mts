@@ -101,6 +101,7 @@ test('CY-006 普通与工作室首屏可以直接选版并回到项目导航', a
     await create.click()
     const layouts = page.getByTestId('edit-layout-preview')
     await expect(layouts).toHaveCount(3)
+    await inspectFlows(page)
     await matrix(page, 'layouts')
     await expect.soft(layouts.first()).toBeInViewport({ ratio: 1, timeout: 1000 })
     await expect
@@ -206,4 +207,40 @@ async function studioClip(s: Awaited<ReturnType<typeof startReferenceWebServices
     category: 'video',
     purpose: 'source',
   })
+}
+
+async function inspectFlows(page: Page) {
+  const review = page.getByRole('region', { name: '审批画面与确认' })
+  await expect(review.getByTestId('edit-layout-preview')).toHaveCount(3)
+  const flows = page.getByRole('button', { name: '审批流程', exact: true })
+  const list = page.getByTestId('edit-flow-list')
+  await expect(list).toBeVisible()
+  const selected = list.getByRole('button', { pressed: true })
+  const id = await selected.getAttribute('data-edit-id')
+  const calls: string[] = []
+  page.on('request', record)
+  function record(r: import('@playwright/test').Request) {
+    if (['xhr', 'fetch'].includes(r.resourceType())) calls.push(r.method() + ' ' + r.url())
+  }
+  await flows.press('Enter')
+  await expect(list).toBeHidden()
+  await review.getByRole('link', { name: '切换流程' }).press('Enter')
+  await expect(list).toBeFocused()
+  const remove = list.getByRole('button', { name: '移除任务' })
+  await remove.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(remove).toBeFocused()
+  await expect(list).toBeVisible()
+  await selected.press('Escape')
+  await expect(flows).toBeFocused()
+  await expect(list).toBeHidden()
+  await flows.press('Space')
+  await expect(selected).toHaveAttribute('data-edit-id', id!)
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await expect(list).toBeVisible()
+  await expect(flows).toBeHidden()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(selected).toHaveAttribute('data-edit-id', id!)
+  page.off('request', record)
+  expect(calls).toEqual([])
 }
