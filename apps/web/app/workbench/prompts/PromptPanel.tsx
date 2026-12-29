@@ -14,10 +14,11 @@ function PromptPanelHeader({ controller }: { controller: ReturnType<typeof usePr
   return (
     <div className={styles.header}>
       <div>
-        <p className={styles.eyebrow}>INFINITE CANVAS · 提示词库</p>
-        <h2>提示词分类、检索与生成快照</h2>
+        <h2>提示词库</h2>
         <p className={styles.hint}>
-          系统分类由本台管理员维护，其他分类由成员协作。保存快照不会调用模型。生图时可从提示词库填入正文。
+          {controller.canWrite
+            ? '系统分类由管理员维护。加入我的素材后，个人副本独立保存。'
+            : '只读模式，可搜索提示词和查看快照。'}
         </p>
       </div>
       <span className={styles.countBadge} data-testid="prompt-summary">
@@ -55,12 +56,17 @@ function WorkspacePrompts({ detail }: { detail: WorkbenchDetail }) {
       data-can-write={String(detail.canWrite)}
     >
       <PromptPanelHeader controller={controller} />
+      <nav aria-label="提示词库快捷操作" className={styles.jump}>
+        <a href="#prompt-categories">分类</a>
+        {controller.canWrite && <a href="#prompt-editor">编写提示词</a>}
+        <a href="#prompt-history">查看快照</a>
+      </nav>
       <PromptNoticeBar controller={controller} />
       <div className={styles.layout}>
         <div className={styles.column}>
-          <PromptCategoryBar controller={controller} />
           <PromptSearchBar controller={controller} />
           <PromptEntryList controller={controller} />
+          <PromptCategoryBar controller={controller} />
         </div>
         <div className={styles.column}>
           <PromptEntryForm controller={controller} />

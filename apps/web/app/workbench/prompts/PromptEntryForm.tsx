@@ -1,16 +1,22 @@
 'use client'
 
+import { useRef, useEffect } from 'react'
 import { usePromptEntryForm, type PromptEntryFormState } from './use-prompt-entry-form.ts'
 import type { PromptController } from './use-prompt-controller.ts'
 import styles from './PromptPanel.module.css'
 
 function EntryFormBasics({ form, disabled }: { form: PromptEntryFormState; disabled: boolean }) {
+  const title = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (form.editing) title.current?.focus()
+  }, [form.editing])
   return (
     <div className={styles.formGrid}>
       <label className={styles.field}>
         <span>标题</span>
         <input
           className={styles.input}
+          ref={title}
           data-testid="prompt-form-title"
           value={form.title}
           onChange={(event) => form.setTitle(event.target.value)}
@@ -74,6 +80,8 @@ export function PromptEntryForm({ controller }: { controller: PromptController }
   return (
     <form
       className={styles.block}
+      id="prompt-editor"
+      tabIndex={-1}
       data-testid="prompt-entry-form"
       onSubmit={(event) => void form.submit(event)}
     >
@@ -92,6 +100,9 @@ export function PromptEntryForm({ controller }: { controller: PromptController }
           </button>
         ) : null}
       </div>
+      {controller.canWrite && form.categories.length === 0 && (
+        <p className={styles.hint}>请先新建分类，再保存提示词。</p>
+      )}
       <EntryFormBasics form={form} disabled={disabled} />
       <EntryFormContent form={form} disabled={disabled} />
       <button

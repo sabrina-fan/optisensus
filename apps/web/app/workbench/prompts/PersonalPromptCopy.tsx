@@ -37,12 +37,12 @@ export function PersonalPromptCopy({ workspaceId, entry, category }: CopyProps) 
     setBusy(result.ok)
     locked.current = result.ok
     const note = tags.length !== entry.tags.length || !label ? '超限标签或分类保留在来源信息中。' : ''
-    setMessage(result.ok ? '已加入我的素材，点击“刷新素材”查看独立副本。' + note : result.message)
+    setMessage(result.ok ? '已加入我的素材。刷新素材即可查看独立副本。' + note : result.message)
   }
   return (
     <>
       <button type="button" className={styles.smallButton} disabled={busy} onClick={() => void copy()}>
-        加入我的素材
+        {busy && !message ? '正在保存…' : '加入我的素材'}
       </button>
       {message && <span role="status">{message}</span>}
     </>

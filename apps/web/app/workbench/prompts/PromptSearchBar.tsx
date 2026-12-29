@@ -40,8 +40,9 @@ export function PromptSearchBar({ controller }: { controller: PromptController }
       <form className={styles.inlineForm} data-testid="prompt-search-form" onSubmit={submit}>
         <input
           className={styles.input}
+          aria-label="搜索标题或正文"
           data-testid="prompt-search-keyword"
-          placeholder="按标题或正文关键字搜索"
+          placeholder="搜索标题或正文"
           value={controller.filterApi.keywordDraft}
           onChange={(event) => controller.filterApi.setKeywordDraft(event.target.value)}
         />

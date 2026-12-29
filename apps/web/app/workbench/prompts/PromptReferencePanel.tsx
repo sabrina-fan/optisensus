@@ -72,16 +72,14 @@ function ReadbackDetail({ reference }: { reference: PromptReferenceView }) {
 export function PromptReferencePanel({ controller }: { controller: PromptController }) {
   const { references, readback, loading } = controller.references
   return (
-    <div className={styles.block} data-testid="prompt-reference-panel">
+    <div className={styles.block} id="prompt-history" tabIndex={-1} data-testid="prompt-reference-panel">
       <div className={styles.blockHead}>
         <h3>生成引用快照</h3>
         <span className={styles.countBadge} data-testid="prompt-reference-count">
           {references.length} 份快照
         </span>
       </div>
-      <p className={styles.hint}>
-        每次生成保存当时提示词文本、版本与生成参数；之后编辑或删除提示词都不会改变已保存快照。
-      </p>
+      <p className={styles.hint}>编辑或删除提示词后，已保存的正文、版本与参数保持不变。</p>
       {loading ? (
         <p className={styles.empty} data-testid="prompt-reference-loading">
           正在读取生成引用快照…

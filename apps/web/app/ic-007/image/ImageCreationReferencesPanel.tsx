@@ -32,7 +32,7 @@ function UploadControl({ controller, disabled }: { controller: ImageCreationCont
         data-state={controller.upload.state}
         data-code={controller.upload.code}
       >
-        {controller.upload.message || '可上传图片素材，上传后自动加入当前项目参考图'}
+        {controller.upload.message || '上传后自动选作本次参考图。'}
       </div>
     </div>
   )
@@ -139,7 +139,7 @@ function SelectedReferences({
   if (refs.length === 0) {
     return (
       <p className={styles.emptyInline} data-testid="image-selected-reference-empty">
-        尚未选择参考图。可上传或从当前项目图片素材中选择，最多 8 张。
+        未选择参考图，将根据提示词生成。
       </p>
     )
   }
@@ -160,7 +160,7 @@ function SelectedReferences({
 export function ImageCreationReferencesPanel({ controller }: { controller: ImageCreationController }) {
   const disabled = !controller.canWrite || controller.busy
   return (
-    <section className={styles.panel}>
+    <section id="references" tabIndex={-1} className={styles.panel}>
       <div className={styles.panelHeader}>
         <h2>参考图</h2>
         <span className={styles.toolbarTag} data-testid="image-reference-count">
@@ -169,7 +169,7 @@ export function ImageCreationReferencesPanel({ controller }: { controller: Image
       </div>
       <UploadControl controller={controller} disabled={disabled} />
       <SelectedReferences controller={controller} disabled={disabled} />
-      <h3 className={styles.subHeading}>当前项目可用图片素材</h3>
+      <h3 className={styles.subHeading}>项目图片</h3>
       <AssetList controller={controller} disabled={disabled} />
     </section>
   )

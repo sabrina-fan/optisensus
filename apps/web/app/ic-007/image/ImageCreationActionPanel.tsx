@@ -30,18 +30,16 @@ export function ImageCreationActionPanel({ controller }: { controller: ImageCrea
   const plan = imageOrderPlan(parseImageCount(draft.countInput) ?? 0, limit)
   return (
     <section className={styles.panel}>
-      <div className={styles.panelHeader}>
-        <h2>派发与预检</h2>
-        <span className={styles.toolbarTag}>统一模型网关</span>
+      <div className={styles.order}>
+        <a className={styles.back} href="#references">
+          参考图 · {draft.references.length}/8
+        </a>
+        {plan ? <span data-testid="image-order-summary">{plan.summary}</span> : null}
       </div>
-      <p className={styles.fieldHint}>
-        提示词、参考图、比例和数量随每次请求保留；非法数量、缺失提示词或不属于当前项目的参考图会在派发前拦截。
-      </p>
-      {plan ? <p data-testid="image-order-summary">{plan.summary}</p> : null}
       {controller.system.error ? <p role="alert">{controller.system.error}</p> : null}
       {controller.preview ? (
         <div>
-          下发文本
+          实际提交的提示词
           <p data-testid="image-wire-prompt" className={styles.snapshotPrompt}>
             {controller.preview}
           </p>
@@ -62,11 +60,12 @@ export function ImageCreationActionPanel({ controller }: { controller: ImageCrea
       )}
       <div
         className={styles.statusBanner}
+        role="status"
         data-testid="image-creation-status"
         data-state={action.state}
         data-code={action.code}
       >
-        {action.message || '填写提示词、模型、比例、数量与参考图后开始生成'}
+        {action.message || '生成会使用工作空间预算，费用以用量回执为准。'}
       </div>
     </section>
   )
