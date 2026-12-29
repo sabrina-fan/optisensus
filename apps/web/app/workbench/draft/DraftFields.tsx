@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './Draft.module.css'
 import type { DraftAssetOption } from '../../../lib/draft-model.ts'
 import { DraftRefPicker } from './DraftRefPicker.tsx'
 
@@ -13,7 +14,7 @@ type DraftFieldProps = {
 
 function DraftTitleField({ label, testId, value, disabled, onChange }: DraftFieldProps) {
   return (
-    <label className="gallery-field">
+    <label className={styles.field}>
       <span>{label}</span>
       <input
         className="os-input"
@@ -29,10 +30,10 @@ function DraftTitleField({ label, testId, value, disabled, onChange }: DraftFiel
 
 function DraftBodyField({ label, testId, value, disabled, onChange }: DraftFieldProps) {
   return (
-    <label className="gallery-field">
+    <label className={styles.field}>
       <span>{label}</span>
       <textarea
-        className="os-input draft-textarea"
+        className={`os-input ${styles.textarea}`}
         data-testid={testId}
         value={value}
         rows={4}
@@ -97,7 +98,7 @@ export function DraftFormActions({
   label: string
 }) {
   return (
-    <div className="gallery-form-actions">
+    <div className={styles.formActions}>
       <button
         type="submit"
         className="os-button os-button--secondary"

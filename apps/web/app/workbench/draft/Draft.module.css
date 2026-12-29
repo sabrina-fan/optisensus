@@ -1,3 +1,221 @@
+.empty {
+  composes: empty from '../CatalogParts.module.css';
+}
+
+.sectionHead {
+  composes: sectionHead from '../CatalogParts.module.css';
+}
+
+.formActions {
+  composes: formActions from '../CatalogParts.module.css';
+}
+
+.cardList {
+  composes: cardList from '../CatalogParts.module.css';
+}
+
+.field {
+  composes: field from '../CatalogParts.module.css';
+}
+
+/* ENG-OFF 离线草稿、待确认引用与授权暂停 */
+
+.create {
+  padding: 16px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-muted);
+}
+
+.create h4,
+.versionForm h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.textarea {
+  min-height: 88px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.55;
+}
+
+.refPicker {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface);
+  min-width: 0;
+}
+
+.refPicker legend {
+  padding: 0 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.refOptionList {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.refOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.listItem {
+  padding: 0;
+  overflow: hidden;
+}
+
+.openButton {
+  width: 100%;
+  padding: 12px 14px;
+  display: grid;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.openButton:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.listItem[data-selected='true'] {
+  border-color: var(--os-color-info-border);
+  background: var(--os-color-info-bg);
+}
+
+.listMeta {
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.detailHead {
+  align-items: flex-start;
+}
+
+.detailHead h3 {
+  margin: 0;
+}
+
+.auth {
+  padding: 12px 14px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-muted);
+}
+
+.authLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+.pause,
+.gateNote {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--os-radius-xs);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pause {
+  border: 1px solid var(--os-color-warning-border);
+  background: var(--os-color-warning-bg);
+  color: var(--os-color-warning);
+}
+
+.gateNote {
+  border: 1px solid var(--os-color-info-border);
+  background: var(--os-color-info-bg);
+  color: var(--os-color-info);
+}
+
+.actionRow {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.refCard {
+  min-width: 0;
+}
+
+.refMeta {
+  overflow-wrap: anywhere;
+}
+
+.refActions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.grantResult {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-success-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-success-bg);
+  color: var(--os-color-success);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.grantResult p {
+  margin: 4px 0;
+}
+
+.grantLink {
+  color: inherit;
+  font-weight: 700;
+}
+
+.versionText {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.versionForm {
+  margin-top: 18px;
+}
+
+.renderCard {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .refActions :global(.os-button) {
+    width: 100%;
+  }
+}
+
 .panel[data-workbench] {
   display: grid;
   container-type: inline-size;
@@ -38,7 +256,7 @@
 }
 .panel .column section + section,
 .column > form + section,
-.column form:global(.draft-version-form) {
+.column form.versionForm {
   border-top: 1px solid var(--os-color-border);
   margin-top: 12px;
   padding-top: 12px;
@@ -60,12 +278,12 @@
   padding: 0;
   background: none;
 }
-.panel :global(.gallery-empty) {
+.panel .empty {
   border: 0;
   padding: 0;
   margin: 4px 0;
 }
-.panel :global(.gallery-section-head) {
+.panel .sectionHead {
   align-items: baseline;
   margin: 0 0 6px;
 }
@@ -74,7 +292,7 @@
   color: var(--os-color-accent);
   font-size: 12px;
 }
-.panel :global(.gallery-form-actions) {
+.panel .formActions {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
@@ -85,27 +303,27 @@
   min-height: 34px;
   font-size: 13px;
 }
-.panel :global(.draft-auth) {
+.panel .auth {
   background: none;
 }
-.panel :global(.draft-action-row) {
+.panel .actionRow {
   margin-top: 8px;
 }
-.column :global(.draft-list-item) {
+.column .listItem {
   overflow: visible;
   background: transparent;
 }
-.panel :global(.draft-open-button) {
+.panel .openButton {
   display: grid;
   justify-content: stretch;
   white-space: normal;
   padding: 10px;
 }
-.panel :global(.draft-open-button)[aria-current] {
+.panel .openButton[aria-current] {
   box-shadow: inset 3px 0 var(--os-color-accent);
   background: var(--os-color-accent-soft);
 }
-.panel :global(.gallery-card-list) {
+.panel .cardList {
   gap: 0;
 }
 .panel li + li {
@@ -114,22 +332,22 @@
 .panel li:is([data-version], [data-state]) {
   padding-block: 10px;
 }
-.panel :global(.draft-version-text) {
+.panel .versionText {
   font-size: 15px;
   line-height: 1.7;
 }
-.panel :global(.draft-ref-option-list) {
+.panel .refOptionList {
   max-height: 12rem;
   overflow: auto;
   padding: 4px;
 }
-.panel :global(.draft-ref-option-list) li {
+.panel .refOptionList li {
   border: 0;
 }
-.panel :global(.draft-textarea) {
+.panel .textarea {
   min-height: 70px;
 }
-.panel :global(.draft-create) textarea {
+.panel .create textarea {
   height: 74px;
 }
 @container (min-width: 670px) {
@@ -143,26 +361,26 @@
 }
 
 @container (max-width:669px) {
-  .column :global(.draft-create) {
+  .column .create {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
   }
-  .column :global(.draft-create) :is(h4, label) {
+  .column .create :is(h4, label) {
     grid-column: 1/-1;
   }
-  .column :global(.draft-create) :global(.gallery-field) {
+  .column .create .field {
     display: grid;
     grid-template-columns: 54px minmax(0, 1fr);
     align-items: center;
   }
-  .column :global(.draft-create) :global(.os-input) {
+  .column .create :global(.os-input) {
     padding: 6px 8px;
     min-height: 36px;
   }
-  .column :global(.draft-create) textarea {
+  .column .create textarea {
     height: 58px;
   }
-  .column :global(.draft-create) :global(.gallery-form-actions) {
+  .column .create .formActions {
     margin-bottom: 3px;
   }
 }

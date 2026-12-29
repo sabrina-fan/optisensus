@@ -1,5 +1,7 @@
 'use client'
 
+import styles from './Draft.module.css'
+import parts from '../CatalogParts.module.css'
 import type { DraftAssetOption } from '../../../lib/draft-model.ts'
 
 function DraftRefOptionRow({
@@ -21,7 +23,7 @@ function DraftRefOptionRow({
 }) {
   return (
     <li>
-      <label className="draft-ref-option">
+      <label className={styles.refOption}>
         <input
           type="checkbox"
           data-testid={testId}
@@ -53,15 +55,15 @@ export function DraftRefPicker({
   const knownIds = new Set(assets.map((asset) => asset.assetId))
   const extraIds = selected.filter((assetId) => !knownIds.has(assetId))
   return (
-    <fieldset className="draft-ref-picker" data-testid={`${testId}-picker`}>
+    <fieldset className={styles.refPicker} data-testid={`${testId}-picker`}>
       <legend>引用素材</legend>
-      {assets.length > 0 ? <p className="gallery-hint">离线新增的引用需在恢复后补登。</p> : null}
+      {assets.length > 0 ? <p className={parts.hint}>离线新增的引用需在恢复后补登。</p> : null}
       {assets.length === 0 && extraIds.length === 0 ? (
-        <p className="gallery-empty" data-testid={`${testId}-empty`}>
+        <p className={styles.empty} data-testid={`${testId}-empty`}>
           当前项目暂无可引用素材。
         </p>
       ) : (
-        <ul className="draft-ref-option-list">
+        <ul className={styles.refOptionList}>
           {assets.map((asset) => (
             <DraftRefOptionRow
               key={asset.assetId}

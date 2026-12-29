@@ -1,5 +1,7 @@
 'use client'
 
+import styles from './Draft.module.css'
+import parts from '../CatalogParts.module.css'
 import {
   draftStatusLabel,
   type DraftAssetOption,
@@ -16,17 +18,17 @@ import { DraftVersionForm } from './DraftVersionForm.tsx'
 
 function DetailHeader({ draft }: { draft: DraftView }) {
   return (
-    <div className="gallery-section-head draft-detail-head">
+    <div className={`${styles.sectionHead} ${styles.detailHead}`}>
       <div>
         <h3 data-testid="draft-current-title">{draft.title}</h3>
-        <p className="gallery-meta" data-testid="draft-current-summary">
+        <p className={parts.meta} data-testid="draft-current-summary">
           状态：{draftStatusLabel(draft.status)} · 当前版本 {draft.currentVersion} · 已发布版本{' '}
           {draft.publishedVersion ?? '未发布'}
         </p>
       </div>
       <details>
         <summary>草稿编号</summary>
-        <code className="gallery-code" data-testid="draft-id">
+        <code className={parts.code} data-testid="draft-id">
           {draft.draftId}
         </code>
       </details>
@@ -54,7 +56,6 @@ export function DraftDetail({
     actions.grant(draft.draftId, referenceId, kind)
   return (
     <section
-      className="draft-detail"
       data-testid="draft-detail"
       data-draft-id={draft.draftId}
       data-status={draft.status}
