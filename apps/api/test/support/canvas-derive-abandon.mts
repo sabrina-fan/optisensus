@@ -9,7 +9,7 @@ import { assertCanvasFailure, canvasPath, openCanvas } from './canvas-http-clien
 import { startPlatformGateway } from './platform-gateway.mts'
 import { previewContext } from './preview-http-flow.mts'
 
-async function abandonEndpoint(t: TestContext) {
+async function abandonEndpoint(t: TestContext, receipts: object[]) {
   const requests: string[] = []
   const server = createServer((req, res) => {
     let body = ''
@@ -28,6 +28,10 @@ async function abandonEndpoint(t: TestContext) {
         reclaimAfter: new Date(Date.now() + 60000).toISOString(),
       }
       res.setHeader('content-type', 'application/json')
+      if (receipts.length) {
+        res.end(JSON.stringify({ write: { writeId, retentionClass: 'result', ...receipts.shift() } }))
+        return
+      }
       if (requests.length === 1) {
         res.statusCode = 503
         res.end(JSON.stringify({ code: 'PLATFORM_UNAVAILABLE', message: 'private-upstream-error' }))
@@ -48,7 +52,7 @@ async function abandonEndpoint(t: TestContext) {
   return { requests, target: 'http://127.0.0.1:' + address.port }
 }
 
-async function setup(t: TestContext) {
+async function setup(t: TestContext, receipts: object[]) {
   const extraEnv: Record<string, string> = {}
   const env = await startApiHttpTestEnvironment({
     batch: 'icabandon',
@@ -57,7 +61,7 @@ async function setup(t: TestContext) {
     extraEnv,
   })
   t.after(() => env.stop())
-  const endpoint = await abandonEndpoint(t)
+  const endpoint = await abandonEndpoint(t, receipts)
   const gateway = await startPlatformGateway({
     routes: [
       { prefix: '/v3/', target: env.simulator!.url },
@@ -76,8 +80,8 @@ async function setup(t: TestContext) {
   return { env, store, requests: endpoint.requests }
 }
 
-async function pending(t: TestContext) {
-  const { env, store, requests } = await setup(t)
+async function pending(t: TestContext, receipts: object[] = []) {
+  const { env, store, requests } = await setup(t, receipts)
   const { actor, canvas, sim, versionId } = await archiveSource(env, previewContext(env), 'abandon')
   const scope = {
     workspaceId: actor.workspaceId,
@@ -152,9 +156,28 @@ async function conflictingTransfer(t: TestContext) {
   )
 }
 
+type Pending = Awaited<ReturnType<typeof pending>>
+
+async function replayConcurrently(send: Pending['send']) {
+  const replies = await Promise.all([send(), send()])
+  assert.ok(replies.some((r) => r.status === 409))
+  for (const reply of replies)
+    if (reply.status !== 202) assertCanvasFailure(reply, 409, 'CANVAS_DERIVE_CANCELLED')
+}
+
+async function assertReleasedOnce({ store, id, events, sim, env }: Pending, holds: number) {
+  assert.deepEqual(
+    (await store.listReservations(id)).map((r) => [r.status, r.settledAmount]),
+    [['released', 0]],
+  )
+  assert.equal((await events()).filter((e) => e.type === 'task.budget_released').length, 1)
+  assert.equal(sim.submissionsFor(id).length, 1)
+  assert.equal(env.platform.holdEvents.length, holds)
+}
+
 async function releasedCancellation(t: TestContext) {
-  const { send, requests, env, store, sim, execution, actor, canvas, events, writeId, id, scope } =
-    await pending(t)
+  const context = await pending(t)
+  const { send, requests, env, store, sim, execution, actor, canvas, events, writeId, id, scope } = context
   const holds = env.platform.holdEvents.length
   sim.cancel(execution.executionId)
   execution.usageState = 'reserved'
@@ -173,10 +196,7 @@ async function releasedCancellation(t: TestContext) {
   await env.restart()
   await cancelled()
   assert.deepEqual(requests, [expected, expected])
-  const replies = await Promise.all([send(), send()])
-  assert.ok(replies.some((r) => r.status === 409))
-  for (const reply of replies)
-    if (reply.status !== 202) assertCanvasFailure(reply, 409, 'CANVAS_DERIVE_CANCELLED')
+  await replayConcurrently(send)
   await cancelled()
   assert.deepEqual(requests, [expected, expected, expected])
   const audit = (await events()).filter((e) => e.type === 'canvas.derive.abandon')
@@ -191,17 +211,60 @@ async function releasedCancellation(t: TestContext) {
       { state: 'confirmed' },
     ],
   )
-  assert.deepEqual(
-    (await store.listReservations(id)).map((r) => [r.status, r.settledAmount]),
-    [['released', 0]],
-  )
-  assert.equal((await events()).filter((e) => e.type === 'task.budget_released').length, 1)
-  assert.equal(sim.submissionsFor(id).length, 1)
-  assert.equal(env.platform.holdEvents.length, holds)
+  await assertReleasedOnce(context, holds)
   assert.deepEqual(await openCanvas(previewContext(env), actor, canvas.id), canvas)
 }
 
+async function reclaimedCancellation(t: TestContext) {
+  const abandonedAt = '2026-12-29T00:00:00Z'
+  const reclaimAfter = '2026-12-29T00:05:00Z'
+  const abandoned = { status: 'abandoned', abandonedAt, reclaimAfter }
+  const expired = { ...abandoned, status: 'expired', reclaimedAt: reclaimAfter }
+  const invalid = [
+    { status: 'abandoned', abandonedAt },
+    { ...abandoned, reclaimedAt: reclaimAfter },
+    { ...abandoned, reclaimAfter: abandonedAt, abandonedAt: '2026-12-29T00:00:00.000001Z' },
+    { status: 'expired' },
+    { status: 'expired', reclaimedAt: reclaimAfter },
+    { ...expired, reclaimAfter: undefined },
+    { ...expired, reclaimedAt: undefined },
+    { ...expired, abandonedAt: '2026-02-30T00:00:00Z' },
+    { ...expired, reclaimAfter: '2026-12-29T00:03:00' },
+    { ...expired, reclaimedAt: abandonedAt },
+    { ...expired, writeId: 'foreign' },
+    { ...expired, retentionClass: 'temporary' },
+    { ...expired, versionId: 'registered' },
+  ]
+  const context = await pending(t, [...invalid, expired])
+  const { send, requests, env, sim, execution, events, writeId } = context
+  const holds = env.platform.holdEvents.length
+  sim.cancel(execution.executionId)
+  const audit = async () =>
+    (await events()).filter((e) => e.type === 'canvas.derive.abandon').map((e) => e.payload)
+  const cancelled = async () => assertCanvasFailure(await send(), 409, 'CANVAS_DERIVE_CANCELLED')
+  for (const [index, receipt] of invalid.entries()) {
+    await cancelled()
+    assert.equal(requests.length, index + 1)
+    assert.deepEqual((await audit()).at(-1), { state: 'deferred' }, JSON.stringify(receipt))
+  }
+  await env.restart()
+  await replayConcurrently(send)
+  await env.restart()
+  await cancelled()
+  assert.deepEqual(
+    requests,
+    Array(invalid.length + 1).fill('POST /v1/storage/write-grants/' + writeId + '/abandon {}'),
+  )
+  assert.deepEqual(await audit(), [
+    ...invalid.flatMap(() => [{ state: 'attempt' }, { state: 'deferred' }]),
+    { state: 'attempt' },
+    { state: 'confirmed' },
+  ])
+  await assertReleasedOnce(context, holds)
+}
+
 export function registerWriteAbandonTests() {
+  test('BPA-21 IC-003 仅原单完整放弃证据可确认退役回执，重启并发重放不重复弃用', reclaimedCancellation)
   test('BPA-21 IC-003 原授权证据冲突时即使确认取消也不弃用', conflictingTransfer)
   test('BPA-21 IC-003 取消须等用量释放，异常后仅原单重放可重试，确认后不重发', releasedCancellation)
 }

@@ -79,18 +79,40 @@ async function stillAuthorized(input: DeriveInput, task: TaskRecord) {
   )
 }
 
+const timestamp =
+  /^(\d{4}-\d{2}-\d{2})T((?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)(?:\.(\d{1,9}))?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/iu
+
+function receiptTime(value: unknown) {
+  if (typeof value !== 'string') return
+  const match = timestamp.exec(value)
+  if (!match) return
+  const [, date, time, fraction = '', zone] = match
+  // Date.parse 会把越界日滚入下个月，且只保留毫秒。
+  const day = new Date(date + 'T00:00:00Z')
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== date) return
+  const millis = Date.parse(date + 'T' + time + zone)
+  if (!Number.isFinite(millis)) return
+  return BigInt(millis) * 1_000_000n + BigInt(fraction.padEnd(9, '0'))
+}
+
 async function abandon(input: DeriveInput, task: TaskRecord, writeId: string) {
   const caller = { ownerNamespace: task.ownerNamespace, actorId: task.createdByUserId }
-  const { write } = await input.platform.request('POST', MP002_PATHS.writeAbandon(writeId), caller, {})
-  return (
-    isRecord(write) &&
-    write.writeId === writeId &&
-    write.status === 'abandoned' &&
-    write.retentionClass === 'result' &&
-    write.versionId === undefined &&
-    typeof write.abandonedAt === 'string' &&
-    Number.isFinite(Date.parse(write.abandonedAt))
-  )
+  const receipt = await input.platform.request('POST', MP002_PATHS.writeAbandon(writeId), caller, {})
+  const { write } = receipt
+  if (Object.keys(receipt).length !== 1 || !isRecord(write)) return false
+  if (write.writeId !== writeId || write.retentionClass !== 'result' || 'versionId' in write) return false
+  return validLifecycle(write)
+}
+
+function validLifecycle(write: Record<string, unknown>) {
+  const abandoned = receiptTime(write.abandonedAt)
+  const due = receiptTime(write.reclaimAfter)
+  if (abandoned === undefined || due === undefined || abandoned > due) return false
+  if (write.status === 'abandoned') return Object.keys(write).length === 5
+  // 回收后的幂等回执只确认曾放弃，不推断物理删除。
+  if (write.status !== 'expired' || Object.keys(write).length !== 6) return false
+  const reclaimed = receiptTime(write.reclaimedAt)
+  return reclaimed !== undefined && due <= reclaimed
 }
 
 export async function reconcileCancelledWrite(input: DeriveInput, lease: DeriveLease) {
