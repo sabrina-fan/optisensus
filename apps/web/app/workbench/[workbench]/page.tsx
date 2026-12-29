@@ -1,4 +1,5 @@
 import { AppShell, StateView } from '@optisensus/ui'
+import { createHash } from 'node:crypto'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
@@ -13,8 +14,8 @@ import { JmStart } from '../jm-start/JmStart.tsx'
 import jm from '../jm-start/start.module.css'
 import { IcStart } from '../ic-start/IcStart.tsx'
 import { loadWorkbench } from '../workbench-session.ts'
-import { WorkbenchShell } from '../WorkbenchShell.tsx'
 import { workbenchNames } from '../project-links.ts'
+import { WorkbenchAccessGuard } from './WorkbenchAccessGuard.tsx'
 import { StudioProjects } from './StudioProjects.tsx'
 import { StudioEntries } from './StudioEntries.tsx'
 import layout from './studio-detail.module.css'
@@ -55,6 +56,7 @@ export default async function WorkbenchDetailPage({ params, searchParams }: Page
   return (
     <WorkbenchDetailView
       scope={result.scope}
+      actor={result.actor}
       projectId={projectId}
       detail={result.data}
       navigation={buildShellNavigation(result.workspaces)}
@@ -71,10 +73,23 @@ async function loadStudio(
   const context = await loadWorkbenchContext(baseUrl, cookie, workbench, workspaceId)
   if (context.kind !== 'data') return context
   const detail = context.data
-  const session = detail.workbench === 'cy' ? undefined : await loadWorkbench(baseUrl, cookie)
-  if (session && session.kind !== 'data') return session
-  const scope = JSON.stringify([session?.data.user.id, detail.workspace.id, detail.workbench])
-  return { ...context, scope }
+  const session = await loadWorkbench(baseUrl, cookie)
+  if (session.kind !== 'data') return session
+  const actor = createHash('sha256').update(session.data.user.id).digest('hex')
+  const scope = JSON.stringify([
+    actor,
+    detail.workspace.id,
+    detail.workbench,
+    detail.entitlementId,
+    detail.role,
+    detail.canWrite,
+    detail.canConfigure,
+    detail.canManageMembers,
+    detail.projects
+      .map((project) => [project.id, project.canWrite] as const)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
+  ])
+  return { ...context, actor, scope }
 }
 
 const backToOverview = [
@@ -194,20 +209,24 @@ function jmSelection(detail: WorkbenchDetail, projectId: string | undefined) {
 
 function WorkbenchDetailView({
   scope,
+  actor,
   projectId,
   detail,
   navigation,
 }: {
   detail: WorkbenchDetail
   scope: string
+  actor: string
   projectId: string | undefined
   navigation: ReturnType<typeof buildShellNavigation>
 }) {
   const ordered = recentFirst(detail)
   const { selected, unavailable, managementId } = jmSelection(ordered, projectId)
   return (
-    <WorkbenchShell
+    <WorkbenchAccessGuard
       key={scope}
+      actor={actor}
+      detail={ordered}
       navigation={navigation}
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
@@ -231,6 +250,6 @@ function WorkbenchDetailView({
         </StudioEntries>
         <BundleShelf detail={detail} />
       </section>
-    </WorkbenchShell>
+    </WorkbenchAccessGuard>
   )
 }
