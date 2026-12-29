@@ -30,7 +30,12 @@ export function bundleBookStyle(row: BookBundleRow, now: Date) {
   if (row.sourceKey.length > 64 || /^(?:CY|STY|BOOK|FREE)-/u.test(row.sourceKey)) return undefined
   const { library, kind, family, note } = payload
   const style = parseStyle({ name: row.title, library, kind, family, note })
-  return style && libraries.has(style.library) ? style : undefined
+  if (!style || !libraries.has(style.library)) return undefined
+  const referenceAllowed =
+    payload.referenceAllowed === true &&
+    typeof payload.previewSource === 'string' &&
+    ['source', 'native', 'official', 'catalog'].includes(payload.previewSource)
+  return { ...style, referenceAllowed }
 }
 
 export type BookBundleRow = { sourceKey: string; title: string; payload: unknown }

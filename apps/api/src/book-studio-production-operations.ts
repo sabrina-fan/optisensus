@@ -289,7 +289,7 @@ async function prepareFinalBundle(input: FinalBundleInput) {
     palette,
     audioBytes,
   })
-  const { srtBytes, zipBytes } = exportBundle(input.draft, input.bookId, palette, audioBytes)
+  const { srtBytes, zipBytes } = exportBundle(input.draft, input.bookId, palette, audioBytes, pages?.slots)
   const now = new Date()
   const exportId = `final-${randomHexId()}`
   const names = exportNames(input.draft)

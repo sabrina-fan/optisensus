@@ -1,6 +1,11 @@
 export type CreationMode = 'smart' | 'random' | 'pick' | 'follow' | 'free'
 
 export type CreationStyle = {
+  adaptation?: {
+    basis: 'name' | 'family' | 'note' | 'fallback'
+    referenceAllowed: boolean
+    sharedCount: number
+  }
   library?: string
   id: string
   name: string
