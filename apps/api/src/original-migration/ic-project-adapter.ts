@@ -24,7 +24,7 @@ import {
 import { savePopost, type ProjectStore } from './ic-project-popost.ts'
 import { sha256 } from './util.ts'
 
-export type IcProjectStores = {
+type IcProjectStores = {
   projectId: string
   access: Pick<AccessStore, 'projectFor' | 'membershipFor' | 'entitlementFor'>
   bundles: Pick<ImportsStore['bundles'], 'list' | 'item' | 'copy'>

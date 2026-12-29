@@ -128,8 +128,7 @@ async function environment(t: TestContext) {
   return { root, store, platform, paths }
 }
 function injected(adapter: ReturnType<typeof createIcPersonalAdapter>) {
-  // d872497d 尚未编目个人 ZIP。合成样例目录只含个人 ZIP 和专测数据库。
-  return { adapters: { 'raw-file': adapter, 'ic-sqlite': adapter, 'ic-personal-zip': adapter } }
+  return { adapters: { 'ic-sqlite': adapter, 'ic-personal-zip': adapter } }
 }
 
 test('MIG-003 九包与 SQLite 逐项守恒、回读、重跑及用户隔离', { timeout: 180000 }, async (t) => {
@@ -139,7 +138,8 @@ test('MIG-003 九包与 SQLite 逐项守恒、回读、重跑及用户隔离', {
   const request = { scope, paths, sources: [source] }
   const adapter = createIcPersonalAdapter(store)
   const options = injected(adapter)
-  const apply = () => runOriginalMigration('apply', request, { platform }, options)
+  const deps = { platform, personalAssets: store }
+  const apply = () => runOriginalMigration('apply', request, deps, options)
   const first = await apply()
   const snapshot = await store.snapshot(scope)
   assert.equal(snapshot.entries.length, 50)
@@ -147,9 +147,10 @@ test('MIG-003 九包与 SQLite 逐项守恒、回读、重跑及用户隔离', {
   assert.equal(first.thisRun.targetsCandidate, 0)
   assert.equal(first.summary.missingReferences, 2)
   checkCounts(first)
-  const verified = await runOriginalMigration('verify', request, { platform }, options)
+  const verified = await runOriginalMigration('verify', request, deps, options)
   assert.equal(verified.thisRun.targetsCreated, 0)
   assert.ok(verified.checks.every((check) => check.status !== 'failed'))
+  assert.equal(verified.checks.find((check) => check.id === 'target_personal_assets')?.actual, 50)
   assert.equal(platform.holdCount(), 1)
   assert.equal(platform.versionCount(), 1)
   const file = snapshot.entries.find((e) => e.kind === 'video')?.file

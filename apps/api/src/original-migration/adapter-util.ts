@@ -78,10 +78,6 @@ export function metrics(entries: readonly (readonly [string, number])[]): Migrat
   return Object.fromEntries(entries.filter(([, value]) => Number.isFinite(value)))
 }
 
-export function addMetric(metrics: MigrationMetrics, key: string, amount: number): MigrationMetrics {
-  return { ...metrics, [key]: (metrics[key] ?? 0) + amount }
-}
-
 export function manifestFile(unit: CatalogUnit): CatalogFile {
   const file = unit.manifest ?? unit.files[0]
   if (file === undefined) throw new Error('MIGRATION_UNIT_EMPTY')

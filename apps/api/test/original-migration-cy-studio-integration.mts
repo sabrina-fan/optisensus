@@ -178,19 +178,15 @@ async function exercise(root: string, stores: Stores) {
     },
   })
   const options = { adapters: { 'cy-studio-project': adapter, 'cy-job': adapter } }
+  const deps = { platform, ...stores }
   try {
-    const denied = await runOriginalMigration(
-      'apply',
-      { ...request, batchId: 'denied' },
-      { platform },
-      options,
-    )
+    const denied = await runOriginalMigration('apply', { ...request, batchId: 'denied' }, deps, options)
     assert.equal(denied.thisRun.targetsCreated, 0)
     assert.equal(denied.thisRun.rejected, 15)
     for (const id of ['prj_history', 'prj_second', 'prj_first'])
       await stores.access.createProject({ ...target, id, name: '授权测试' })
     const run = (action: 'apply' | 'verify' | 'rollback') =>
-      runOriginalMigration(action, request, { platform }, options)
+      runOriginalMigration(action, request, deps, options)
     const first = await run('apply')
     assert.deepEqual(first.failures, [])
     assert.equal(first.thisRun.targetsCreated, 3)
@@ -204,10 +200,12 @@ async function exercise(root: string, stores: Stores) {
     const again = await run('apply')
     assert.equal(again.thisRun.targetsCreated, 0)
     assert.equal(again.thisRun.targetsReused, 3)
+    const verified = await run('verify')
     assert.equal(
-      (await run('verify')).checks.every((check) => check.status === 'passed'),
+      verified.checks.every((check) => check.status === 'passed'),
       true,
     )
+    assert.equal(verified.checks.find((check) => check.id === 'target_cy_studio_imports')?.actual, 3)
     const rolled = await run('rollback')
     assert.equal(rolled.rollback?.removed, 0)
     await verifyStored(stores, first, artifacts)
