@@ -1,8 +1,15 @@
-import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
-import { basename, dirname, extname, relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { constants } from 'node:fs'
+import { lstat, mkdtemp, open, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { CatalogFile, CatalogResult, CatalogUnit } from './catalog-types.ts'
+import type {
+  CatalogFile,
+  CatalogResult,
+  CatalogUnit,
+  SourceIdentity,
+  SourceRootIdentity,
+} from './catalog-types.ts'
 import { sqliteMainTables } from './local-sqlite.ts'
 import type { MigrationSourceKind, MigrationWorkbench } from './types.ts'
 import {
@@ -47,7 +54,7 @@ function unitId(kind: string, files: readonly CatalogFile[]): string {
 }
 
 function workbenchOf(kind: MigrationSourceKind): MigrationWorkbench {
-  if (kind === 'ic-zip' || kind === 'ic-sqlite') return 'ic'
+  if (kind === 'ic-zip' || kind === 'ic-sqlite' || kind === 'ic-personal-zip') return 'ic'
   if (kind === 'cy-book-dir' || kind === 'cy-studio-project' || kind === 'cy-job') return 'cy'
   if (kind === 'jm-task' || kind === 'jm-library' || kind === 'jm-output' || kind === 'jm-auxiliary')
     return 'jm'
@@ -82,9 +89,138 @@ function contentCredentialBearing(file: CatalogFile, data: Buffer, parsed: unkno
   return false
 }
 
+function isSameOrInside(child: string, parent: string): boolean {
+  const rel = relative(parent, child)
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+}
+
+function sourceErrorCode(error: unknown): string | null {
+  if (error instanceof Error && /^SOURCE_[A-Z0-9_]+$/u.test(error.message)) return error.message
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    if ((error as { code?: unknown }).code === 'ELOOP') return 'SOURCE_FILE_SYMLINK'
+  }
+  return null
+}
+
+function identityOf(info: {
+  readonly dev: bigint
+  readonly ino: bigint
+  readonly size: bigint
+  readonly mtimeNs: bigint
+  readonly ctimeNs: bigint
+}): SourceIdentity {
+  return {
+    dev: String(info.dev),
+    ino: String(info.ino),
+    size: Number(info.size),
+    mtimeNs: String(info.mtimeNs),
+    ctimeNs: String(info.ctimeNs),
+  }
+}
+
+async function captureSourceRoot(root: string): Promise<{
+  sourceRoot: string
+  sourceRootIdentity: SourceRootIdentity
+}> {
+  const requested = await lstat(root, { bigint: true })
+  if (requested.isSymbolicLink()) throw new Error('SOURCE_ROOT_SYMLINK_REJECTED')
+  if (!requested.isDirectory()) throw new Error('SOURCE_ROOT_NOT_DIRECTORY')
+  const sourceRoot = await realpath(root)
+  const info = await lstat(sourceRoot, { bigint: true })
+  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error('SOURCE_ROOT_CHANGED')
+  return { sourceRoot, sourceRootIdentity: { dev: String(info.dev), ino: String(info.ino) } }
+}
+
+async function verifySourceRoot(sourceRoot: string, identity: SourceRootIdentity): Promise<void> {
+  const info = await lstat(sourceRoot, { bigint: true }).catch(() => null)
+  if (
+    info === null ||
+    info.isSymbolicLink() ||
+    !info.isDirectory() ||
+    String(info.dev) !== identity.dev ||
+    String(info.ino) !== identity.ino
+  ) {
+    throw new Error('SOURCE_ROOT_CHANGED')
+  }
+  if ((await realpath(sourceRoot).catch(() => null)) !== sourceRoot) throw new Error('SOURCE_ROOT_CHANGED')
+}
+
+async function openSourceFile(input: {
+  absolutePath: string
+  sourceRoot: string
+  sourceRootIdentity: SourceRootIdentity
+  expected?: SourceIdentity | null
+}): Promise<{ bytes: Buffer; identity: SourceIdentity; canonicalPath: string }> {
+  const { absolutePath, sourceRoot, sourceRootIdentity, expected } = input
+  await verifySourceRoot(sourceRoot, sourceRootIdentity)
+  const before = await lstat(absolutePath, { bigint: true }).catch(() => null)
+  if (before === null) throw new Error('SOURCE_FILE_UNAVAILABLE')
+  if (before.isSymbolicLink()) throw new Error('SOURCE_FILE_SYMLINK')
+  if (!before.isFile()) throw new Error('SOURCE_FILE_NOT_REGULAR')
+  const parent = await realpath(dirname(absolutePath)).catch(() => null)
+  if (parent === null || !isSameOrInside(parent, sourceRoot)) throw new Error('SOURCE_PATH_ESCAPED')
+  const canonicalPath = await realpath(absolutePath).catch(() => null)
+  if (canonicalPath === null || !isSameOrInside(canonicalPath, sourceRoot)) {
+    throw new Error('SOURCE_PATH_ESCAPED')
+  }
+  const handle = await open(absolutePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)).catch(
+    (error: unknown) => {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ELOOP') {
+        throw new Error('SOURCE_FILE_SYMLINK')
+      }
+      throw new Error('SOURCE_FILE_UNAVAILABLE')
+    },
+  )
+  try {
+    const info = await handle.stat({ bigint: true })
+    if (!info.isFile()) throw new Error('SOURCE_FILE_NOT_REGULAR')
+    const identity = identityOf(info)
+    if (
+      expected !== undefined &&
+      expected !== null &&
+      (identity.dev !== expected.dev ||
+        identity.ino !== expected.ino ||
+        identity.size !== expected.size ||
+        identity.mtimeNs !== expected.mtimeNs ||
+        identity.ctimeNs !== expected.ctimeNs)
+    ) {
+      throw new Error('SOURCE_FILE_CHANGED')
+    }
+    const bytes = await handle.readFile()
+    if (bytes.byteLength !== identity.size) throw new Error('SOURCE_FILE_CHANGED')
+    await verifySourceRoot(sourceRoot, sourceRootIdentity)
+    const afterParent = await realpath(dirname(absolutePath)).catch(() => null)
+    const afterCanonical = await realpath(absolutePath).catch(() => null)
+    if (afterParent !== parent || afterCanonical !== canonicalPath) {
+      throw new Error('SOURCE_FILE_CHANGED')
+    }
+    return { bytes, identity, canonicalPath }
+  } finally {
+    await handle.close()
+  }
+}
+
+export async function readVerifiedSourceFile(file: CatalogFile): Promise<Buffer> {
+  if (file.rejectedCode !== null || file.identity === null || file.canonicalPath === null) {
+    throw new Error('SOURCE_FILE_REJECTED')
+  }
+  const opened = await openSourceFile({
+    absolutePath: file.absolutePath,
+    sourceRoot: file.sourceRoot,
+    sourceRootIdentity: file.sourceRootIdentity,
+    expected: file.identity,
+  })
+  if (opened.bytes.byteLength !== file.bytes || sha256(opened.bytes) !== file.digest) {
+    throw new Error('SOURCE_FILE_CHANGED')
+  }
+  return opened.bytes
+}
+
 async function walkFile(
   absolutePath: string,
   relativePath: string,
+  sourceRoot: string,
+  sourceRootIdentity: SourceRootIdentity,
   symbolic: boolean,
 ): Promise<{ file: CatalogFile; data: Buffer | null; parsed: unknown }> {
   const name = basename(absolutePath)
@@ -95,6 +231,10 @@ async function walkFile(
       file: {
         sourceKey,
         absolutePath,
+        canonicalPath: null,
+        sourceRoot,
+        sourceRootIdentity,
+        identity: null,
         relativePath,
         name,
         kind: 'raw-file',
@@ -108,7 +248,33 @@ async function walkFile(
       parsed: undefined,
     }
   }
-  const data = await readFile(absolutePath)
+  let opened: { bytes: Buffer; identity: SourceIdentity; canonicalPath: string }
+  try {
+    opened = await openSourceFile({ absolutePath, sourceRoot, sourceRootIdentity })
+  } catch (error) {
+    const code = sourceErrorCode(error) ?? 'SOURCE_FILE_UNAVAILABLE'
+    return {
+      file: {
+        sourceKey,
+        absolutePath,
+        canonicalPath: null,
+        sourceRoot,
+        sourceRootIdentity,
+        identity: null,
+        relativePath,
+        name,
+        kind: 'raw-file',
+        digest: sha256(`rejected\u0000${code}\u0000${relativePath}`),
+        bytes: 0,
+        extension,
+        credentialBearing: false,
+        rejectedCode: code,
+      },
+      data: null,
+      parsed: undefined,
+    }
+  }
+  const data = opened.bytes
   let parsed: unknown
   if (extension === 'json') {
     try {
@@ -120,6 +286,10 @@ async function walkFile(
   const base: CatalogFile = {
     sourceKey,
     absolutePath,
+    canonicalPath: opened.canonicalPath,
+    sourceRoot,
+    sourceRootIdentity,
+    identity: opened.identity,
     relativePath,
     name,
     kind: kindOfFile(name),
@@ -138,6 +308,8 @@ async function walkFile(
 
 async function walkDirectory(
   root: string,
+  sourceRoot: string,
+  sourceRootIdentity: SourceRootIdentity,
   current: string,
   output: { files: CatalogFile[]; parsed: Map<string, unknown> },
 ): Promise<void> {
@@ -147,11 +319,17 @@ async function walkDirectory(
     const absolutePath = resolve(current, entry.name)
     const relativePath = relative(root, absolutePath).replaceAll(sep, '/')
     if (entry.isDirectory()) {
-      await walkDirectory(root, absolutePath, output)
+      await walkDirectory(root, sourceRoot, sourceRootIdentity, absolutePath, output)
       continue
     }
     if (!entry.isFile() && !entry.isSymbolicLink()) continue
-    const scanned = await walkFile(absolutePath, relativePath, entry.isSymbolicLink())
+    const scanned = await walkFile(
+      absolutePath,
+      relativePath,
+      sourceRoot,
+      sourceRootIdentity,
+      entry.isSymbolicLink(),
+    )
     output.files.push(scanned.file)
     if (scanned.parsed !== undefined) output.parsed.set(scanned.file.sourceKey, scanned.parsed)
   }
@@ -165,17 +343,26 @@ async function collectSources(sources: readonly string[]): Promise<{
   const parsed = new Map<string, unknown>()
   const seen = new Set<string>()
   for (const [index, source] of sources.entries()) {
-    const absolute = await realpath(resolve(source))
-    const info = await lstat(absolute)
-    if (info.isDirectory()) {
+    const requested = resolve(source)
+    const requestedInfo = await lstat(requested, { bigint: true })
+    if (requestedInfo.isSymbolicLink()) throw new Error('MIGRATION_SOURCE_SYMLINK_REJECTED')
+    if (requestedInfo.isDirectory()) {
+      const root = await captureSourceRoot(requested)
       const collected: { files: CatalogFile[]; parsed: Map<string, unknown> } = {
         files: [],
         parsed: new Map(),
       }
-      await walkDirectory(absolute, absolute, collected)
+      await walkDirectory(
+        root.sourceRoot,
+        root.sourceRoot,
+        root.sourceRootIdentity,
+        root.sourceRoot,
+        collected,
+      )
       for (const file of collected.files) {
-        if (seen.has(file.absolutePath)) continue
-        seen.add(file.absolutePath)
+        const identity = file.canonicalPath ?? file.absolutePath
+        if (seen.has(identity)) continue
+        seen.add(identity)
         const sourceKey = sourceKeyOf('source', `${index}:${file.relativePath}`)
         const value = collected.parsed.get(file.sourceKey)
         files.push({ ...file, sourceKey })
@@ -183,9 +370,19 @@ async function collectSources(sources: readonly string[]): Promise<{
       }
       continue
     }
-    const scanned = await walkFile(absolute, `${index}:${basename(absolute)}`, info.isSymbolicLink())
-    if (seen.has(absolute)) continue
-    seen.add(absolute)
+    if (!requestedInfo.isFile()) throw new Error('MIGRATION_SOURCE_UNAVAILABLE')
+    const absolute = await realpath(requested)
+    const root = await captureSourceRoot(dirname(absolute))
+    const scanned = await walkFile(
+      absolute,
+      `${index}:${basename(absolute)}`,
+      root.sourceRoot,
+      root.sourceRootIdentity,
+      false,
+    )
+    const identity = scanned.file.canonicalPath ?? scanned.file.absolutePath
+    if (seen.has(identity)) continue
+    seen.add(identity)
     files.push(scanned.file)
     if (scanned.parsed !== undefined) parsed.set(scanned.file.sourceKey, scanned.parsed)
   }
@@ -300,13 +497,14 @@ function candidatesOf(files: readonly CatalogFile[], parsed: JsonCatalog): Candi
   )
 }
 
-function isSqlite(file: CatalogFile, data: Buffer): boolean {
+async function isSqlite(file: CatalogFile, data: Buffer): Promise<boolean> {
   if (data.subarray(0, 16).toString('ascii') !== 'SQLite format 3\u0000') return false
+  if (file.rejectedCode !== null) return false
+  const temporary = await mkdtemp(join(tmpdir(), 'optisensus-original-migration-sqlite-'))
   try {
-    const url = pathToFileURL(file.absolutePath)
-    url.searchParams.set('mode', 'ro')
-    url.searchParams.set('immutable', '1')
-    const db = new DatabaseSync(url, { readOnly: true })
+    const copy = join(temporary, 'source.sqlite')
+    await writeFile(copy, data, { mode: 0o600, flag: 'wx' })
+    const db = new DatabaseSync(copy, { readOnly: true })
     try {
       const names = sqliteMainTables(db)
       return names.has('canvas_projects') && names.has('creative_workflows')
@@ -315,10 +513,29 @@ function isSqlite(file: CatalogFile, data: Buffer): boolean {
     }
   } catch {
     return false
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
   }
 }
 
 function zipKind(members: Map<string, Buffer>): MigrationSourceKind {
+  const personalAssets = members.get('assets.json')
+  if (personalAssets !== undefined) {
+    try {
+      const parsed = JSON.parse(personalAssets.toString('utf8')) as unknown
+      if (
+        isRecord(parsed) &&
+        parsed.app === 'infinite-canvas' &&
+        parsed.version === 1 &&
+        Array.isArray(parsed.assets) &&
+        Array.isArray(parsed.files)
+      ) {
+        return 'ic-personal-zip'
+      }
+    } catch {
+      // Fall through to the other archive recognizers.
+    }
+  }
   if (members.has('projects.json')) return 'ic-zip'
   if (members.has('project/data.json')) return 'cy-book-dir'
   if (members.has('social-studio-project.json')) return 'popost-zip'
@@ -393,10 +610,31 @@ export async function catalogSources(sources: readonly string[]): Promise<Catalo
   }
   for (const file of collected.files) {
     if (claimed.has(file.sourceKey)) continue
-    const data = await readFile(file.absolutePath).catch(() => Buffer.alloc(0))
+    if (file.rejectedCode !== null) {
+      units.push(makeUnit('raw-file', [file], dirname(file.absolutePath), file))
+      claimed.add(file.sourceKey)
+      continue
+    }
+    let data: Buffer
+    try {
+      data = await readVerifiedSourceFile(file)
+    } catch (error) {
+      const rejected = {
+        ...file,
+        digest: sha256(
+          `rejected\u0000${sourceErrorCode(error) ?? 'SOURCE_FILE_CHANGED'}\u0000${file.relativePath}`,
+        ),
+        bytes: 0,
+        identity: null,
+        rejectedCode: sourceErrorCode(error) ?? 'SOURCE_FILE_CHANGED',
+      }
+      units.push(makeUnit('raw-file', [rejected], dirname(rejected.absolutePath), rejected))
+      claimed.add(file.sourceKey)
+      continue
+    }
     if (file.extension === 'zip') {
       units.push(await zipUnit(file, data))
-    } else if (isSqlite(file, data)) {
+    } else if (await isSqlite(file, data)) {
       units.push(makeUnit('ic-sqlite', [{ ...file, kind: 'ic-sqlite' }], dirname(file.absolutePath), file))
     } else {
       const kind = standaloneKind(file)

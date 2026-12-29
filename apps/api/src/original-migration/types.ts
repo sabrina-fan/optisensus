@@ -7,6 +7,7 @@ export type MigrationWorkbench = 'ic' | 'cy' | 'jm' | 'script-video' | 'popost' 
 export type MigrationSourceKind =
   | 'ic-zip'
   | 'ic-sqlite'
+  | 'ic-personal-zip'
   | 'cy-book-dir'
   | 'cy-studio-project'
   | 'cy-job'
@@ -20,6 +21,15 @@ export type MigrationSourceKind =
   | 'remake-zip'
   | 'remake-media'
   | 'raw-file'
+
+export type MigrationProjectWorkbench = 'ic' | 'cy' | 'jm'
+
+export type MigrationProjectMapping = {
+  readonly workbench: MigrationProjectWorkbench
+  readonly sourceKind: MigrationSourceKind
+  readonly sourceProjectId: string
+  readonly projectId: string
+}
 
 export type MigrationDisposition =
   | 'mapped'
@@ -114,6 +124,7 @@ export type MigrationRollbackTarget = {
   readonly id: string
   readonly status: 'removed' | 'retained'
   readonly reasonCodes: readonly string[]
+  readonly sourceKeys: readonly string[]
 }
 
 export type MigrationRollbackReport = {
@@ -180,6 +191,7 @@ export type MigrationRequest = {
   readonly scope: MigrationScope
   readonly paths: MigrationPaths
   readonly batchId?: string
+  readonly projectMappings?: readonly MigrationProjectMapping[]
 }
 
 export type BatchStatus = 'planned' | 'applying' | 'applied' | 'partial' | 'rolled_back' | 'verified'
@@ -191,6 +203,7 @@ export type BatchRecord = {
   readonly workspaceId: string
   readonly ownerNamespace: string
   readonly userId: string
+  readonly scopeFingerprint: string | null
   readonly createdAt: string
   readonly updatedAt: string
 }

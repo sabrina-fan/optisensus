@@ -9,7 +9,7 @@ import {
   type RuntimeModule,
 } from '@optisensus/database'
 import type { AccessStore } from '../access-store.ts'
-import type { MigrationScope } from './types.ts'
+import { ownerNamespaceFor, type MigrationProjectMapping, type MigrationScope } from './types.ts'
 
 const REQUIRED_DATABASE_MODULES: readonly RuntimeModule[] = [
   'identity',
@@ -233,6 +233,48 @@ export async function validateMigrationAccessScope(input: {
   }
   if (!Object.values(resolved).includes(scope.ownerNamespace)) safeError('MIGRATION_SCOPE_NAMESPACE_INVALID')
   return { ...scope, ownerNamespaces: resolved }
+}
+
+const PROJECT_SOURCE_WORKBENCH: Readonly<Record<string, 'ic' | 'cy' | 'jm'>> = {
+  'ic-zip': 'ic',
+  'ic-sqlite': 'ic',
+  'cy-book-dir': 'cy',
+  'cy-studio-project': 'cy',
+  'cy-job': 'cy',
+  'jm-task': 'jm',
+  'script-video': 'ic',
+}
+
+export async function validateMigrationProjectMappings(input: {
+  readonly access?: Pick<AccessStore, 'projectFor'> | undefined
+  readonly scope: MigrationScope
+  readonly mappings?: readonly MigrationProjectMapping[] | undefined
+}): Promise<void> {
+  const mappings = input.mappings ?? []
+  if (mappings.length === 0) return
+  if (input.access === undefined) safeError('MIGRATION_PROJECT_ACCESS_UNAVAILABLE')
+  const sourceTargets = new Map<string, string>()
+  for (const mapping of mappings) {
+    if (!['ic', 'cy', 'jm'].includes(mapping.workbench)) safeError('MIGRATION_PROJECT_MAPPING_INVALID')
+    if (mapping.sourceProjectId.length === 0 || mapping.projectId.length === 0) {
+      safeError('MIGRATION_PROJECT_MAPPING_INVALID')
+    }
+    const expectedWorkbench = PROJECT_SOURCE_WORKBENCH[mapping.sourceKind]
+    if (expectedWorkbench !== undefined && expectedWorkbench !== mapping.workbench) {
+      safeError('MIGRATION_PROJECT_MAPPING_INVALID')
+    }
+    const sourceKey = `${mapping.workbench}\u0000${mapping.sourceKind}\u0000${mapping.sourceProjectId}`
+    const prior = sourceTargets.get(sourceKey)
+    if (prior !== undefined && prior !== mapping.projectId) {
+      safeError('MIGRATION_PROJECT_MAPPING_CONFLICT')
+    }
+    sourceTargets.set(sourceKey, mapping.projectId)
+    const ownerNamespace = ownerNamespaceFor(input.scope, mapping.workbench)
+    const project = await input.access
+      .projectFor(input.scope.workspaceId, mapping.workbench, ownerNamespace, mapping.projectId)
+      .catch(() => null)
+    if (project === null) safeError('MIGRATION_PROJECT_NOT_AUTHORIZED')
+  }
 }
 
 function isSameOrInside(child: string, parent: string): boolean {

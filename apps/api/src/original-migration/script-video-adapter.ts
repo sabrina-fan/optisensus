@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import type {
   GraphEdge,
   GraphNode,
@@ -8,6 +7,7 @@ import type {
 } from '../script-video/types.ts'
 import type { AdapterContext, AdapterMapping, AdapterResult } from './adapter-types.ts'
 import { manifestFile, metrics, preservedResult, safeErrorCode, target } from './adapter-util.ts'
+import { readVerifiedSourceFile } from './catalog.ts'
 import { ownerNamespaceFor, type MigrationTarget } from './types.ts'
 import { deterministicId, digestJson, isRecord, recordArray, sanitizeValue, sha256, text } from './util.ts'
 
@@ -98,7 +98,7 @@ function mappedTopLevelFields(): Set<string> {
 
 export async function runScriptVideoAdapter(context: AdapterContext): Promise<AdapterResult> {
   const file = manifestFile(context.unit)
-  const data = parseObject(await readFile(file.absolutePath))
+  const data = parseObject(await readVerifiedSourceFile(file))
   if (data === null || !isRecord(data.project)) {
     return preservedResult({
       unit: context.unit,

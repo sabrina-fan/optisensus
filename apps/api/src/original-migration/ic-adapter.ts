@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { parseCanvasArchiveProjects } from '../canvas-archive-package.ts'
@@ -18,6 +18,7 @@ import {
   safeErrorCode,
   target,
 } from './adapter-util.ts'
+import { readVerifiedSourceFile } from './catalog.ts'
 import { ownerNamespaceFor, type MigrationTarget } from './types.ts'
 import { deterministicId, digestJson, isRecord, safeFieldPath, sanitizeValue, sha256, text } from './util.ts'
 
@@ -450,7 +451,7 @@ function assetDataSummary(db: DatabaseSync): {
 
 async function importIcZip(context: AdapterContext): Promise<AdapterResult> {
   const file = fileOf(context.unit)
-  const bytes = await readFile(file.absolutePath)
+  const bytes = await readVerifiedSourceFile(file)
   const parsed = parseImportArchive(bytes, {
     workbench: 'ic',
     fileName: 'archive.zip',
@@ -585,7 +586,7 @@ async function importIcZip(context: AdapterContext): Promise<AdapterResult> {
 
 async function importIcSqlite(context: AdapterContext): Promise<AdapterResult> {
   const file = fileOf(context.unit)
-  const bytes = await readFile(file.absolutePath)
+  const bytes = await readVerifiedSourceFile(file)
   const temporary = await mkdtemp(join(context.paths.objectStoreDir, 'sqlite-'))
   const copy = join(temporary, 'source.sqlite')
   let db: DatabaseSync | undefined
