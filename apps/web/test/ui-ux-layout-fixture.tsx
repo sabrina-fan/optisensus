@@ -1,5 +1,6 @@
 import { useWorkspacePanelActive } from '../app/workbench/blocks/WorkspacePanel.tsx'
 import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
+import { HistoryExample } from './ui-ux-layout-history.tsx'
 import { SwitchExample } from './ui-ux-layout-switch.tsx'
 import { createRoot } from 'react-dom/client'
 import '@optisensus/ui/tokens.css'
@@ -390,7 +391,7 @@ function Example() {
   const sample = samples[scene as keyof typeof samples]
   return (
     <main className={lab.root}>
-      <WorkspaceLayout {...sample} />
+      {scene === 'history' ? <HistoryExample /> : <WorkspaceLayout {...sample} />}
     </main>
   )
 }
