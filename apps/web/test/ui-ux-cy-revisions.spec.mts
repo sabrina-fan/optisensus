@@ -101,7 +101,7 @@ test('CY-007 · 从审批进入，批注和改片各提交一次，重开保留�
       (route) => route.fulfill({ status: 503, json: { message: '服务暂不可用' } }),
       { times: 1 },
     )
-    await page.goto(url + '&editId=' + s.editId)
+    await page.goto(url + '&editId=' + s.editId + '&studio=1&unused=omit')
     await expect(page.getByTestId('rev-error')).toBeVisible()
     const retry = page.getByRole('button', { name: '重新加载改片', exact: true })
     await expect(retry).toBeVisible()
@@ -142,6 +142,11 @@ async function verifyRevisionNavigation(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(current).toBeInViewport({ ratio: 0.99 })
   const approval = nav.getByRole('link', { name: '截图与样片审批' })
+  await expect
+    .soft(approval)
+    .toHaveAttribute('href', (await page.getByTestId('back-to-edit-approvals').getAttribute('href'))!, {
+      timeout: 700,
+    })
   await approval.focus()
   await page.keyboard.press('Tab')
   await expect(current).toBeFocused()

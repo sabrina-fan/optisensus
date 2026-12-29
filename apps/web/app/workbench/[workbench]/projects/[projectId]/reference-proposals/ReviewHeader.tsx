@@ -1,6 +1,6 @@
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
-import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
-import styles from './reference.module.css'
+import { ReviewNavigation } from './ReviewNavigation.tsx'
+import styles from './review-header.module.css'
 import entry from '../../../../cy-start/entry.module.css'
 
 type Props = {
@@ -15,7 +15,7 @@ export function ReviewHeader({ detail, project, current }: Props) {
   const workspace = detail.workspace
   const query = new URLSearchParams({ workspaceId: workspace.id })
   return (
-    <header className={entry.header + ' ' + styles.reviewBar}>
+    <header className={styles.reviewBar}>
       <a className={entry.back} href={'/workbench/cy?' + query} data-testid="back-to-workbench">
         ← 工作台
       </a>
@@ -31,7 +31,7 @@ export function ReviewHeader({ detail, project, current }: Props) {
       <span className={entry.access} data-testid={prefix + '-permission'} data-can-write={project.canWrite}>
         {permissionLabel(project.canWrite)}
       </span>
-      <div className={entry.actions + ' ' + styles.reviewActions}>
+      <div className={styles.reviewActions}>
         {approval ? (
           <a
             data-testid="edit-history-link"
@@ -45,12 +45,7 @@ export function ReviewHeader({ detail, project, current }: Props) {
             <a href="#proposals">提案</a>
           </>
         )}
-        <button type="button" popoverTarget="cy-review-tools">
-          项目导航 ⌄
-        </button>
-        <div className={entry.menu} id="cy-review-tools" popover="auto">
-          <CyProjectNav workspaceId={workspace.id} projectId={project.id} current={current} />
-        </div>
+        <ReviewNavigation workspaceId={workspace.id} projectId={project.id} current={current} />
       </div>
     </header>
   )
