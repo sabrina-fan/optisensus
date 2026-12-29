@@ -10,6 +10,8 @@ import type { DirectorLabController } from './use-director-lab.ts'
 import { modelInputs, readModel, saveModel, attachModel } from './library-model.ts'
 import { directorWriter } from './director-draft.ts'
 import { errorMessage } from './capture.ts'
+import { BundleClientError, bundleClient, type BundleResource } from '../../../lib/bundles.ts'
+import { UE_BUNDLE_MODEL, UE_BUNDLE_MODEL_FILE, ueBundleModelOf } from '../../../lib/ue-bundle-model.ts'
 import styles from './DirectorLab.module.css'
 
 type Library = {
@@ -22,9 +24,30 @@ export const ModelContext = createContext<Library | null>(null)
 type Action = () => Promise<void>
 type Run = (action: Action, message: string) => void
 
+async function sharedModels(scope: Library): Promise<BundleResource[]> {
+  const client = bundleClient(scope.workspaceId, 'ic')
+  let listing: Awaited<ReturnType<typeof client.list>>
+  try {
+    listing = await client.list()
+  } catch (error) {
+    if (error instanceof BundleClientError && error.status === 503) return []
+    throw error
+  }
+  const candidates = listing.items.filter(
+    (row) =>
+      row.source === 'ic' &&
+      row.kind === 'ic-model' &&
+      row.visibility === 'shared' &&
+      row.key === UE_BUNDLE_MODEL.key,
+  )
+  const rows = await Promise.all(candidates.map((row) => client.detail(row.id)))
+  return rows.filter((row) => ueBundleModelOf(row) !== undefined)
+}
+
 function useLibrary(scope: Library) {
   const base = personalAssetsBasePath(scope.workspaceId)
   const [entries, setEntries] = useState<PersonalAssetEntryView[]>([])
+  const [shared, setShared] = useState<BundleResource[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const active = useRef(false)
@@ -32,14 +55,16 @@ function useLibrary(scope: Library) {
   async function authorize() {
     if ((await directorWriter(scope.workspaceId)) !== scope.userId) {
       setEntries([])
+      setShared([])
       throw new Error('账号或权限已变化，请重新打开画布')
     }
   }
   async function reload() {
-    const result = await listPersonalAssets(base)
+    const [result, models] = await Promise.all([listPersonalAssets(base), sharedModels(scope)])
     if (!result.ok) throw new Error(result.message)
     await authorize()
     setEntries(result.data.entries.filter((e) => e.kind === 'model'))
+    setShared(models)
     setVisible(true)
   }
   async function perform(action: Action, success: string) {
@@ -60,7 +85,7 @@ function useLibrary(scope: Library) {
     }
   }
   const run: Run = (action, success) => void perform(action, success)
-  return { base, entries, run, message, visible, busy: busy || scope.disabled }
+  return { base, entries, shared, run, message, visible, busy: busy || scope.disabled }
 }
 
 type RowProps = { entry: PersonalAssetEntryView; library: ReturnType<typeof useLibrary>; add: Action }
@@ -123,9 +148,73 @@ function ModelRow({ entry, library, add }: RowProps) {
   )
 }
 
+function SharedModelRow({
+  row,
+  workspaceId,
+  busy,
+  add,
+}: {
+  row: BundleResource
+  workspaceId: string
+  busy: boolean
+  add: () => void
+}) {
+  return (
+    <li className={styles.assetRow} data-testid="director-shared-model">
+      <div>
+        <strong>{UE_BUNDLE_MODEL.title}</strong> · {UE_BUNDLE_MODEL.author}
+        <p className={styles.muted}>
+          {UE_BUNDLE_MODEL.license} · {UE_BUNDLE_MODEL.bytes} 字节 · GLB
+        </p>
+        <p className={styles.muted}>{UE_BUNDLE_MODEL.usage}</p>
+        <p className={styles.muted}>
+          SHA-256 <span className={styles.mono}>{UE_BUNDLE_MODEL.sha256}</span>
+        </p>
+        <div className={styles.buttonRow}>
+          <button className={styles.secondaryButton} type="button" disabled={busy} onClick={add}>
+            添加到工程
+          </button>
+          <a
+            className={styles.secondaryButton}
+            href={bundleClient(workspaceId, 'ic').mediaURL(row.id, 'model')}
+            download={UE_BUNDLE_MODEL_FILE}
+          >
+            受控原件
+          </a>
+        </div>
+      </div>
+    </li>
+  )
+}
+
+function LibraryToggle({
+  visible,
+  busy,
+  disabled,
+  run,
+}: {
+  visible: boolean
+  busy: boolean
+  disabled: boolean
+  run: Run
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.secondaryButton}
+      data-testid="director-open-library"
+      disabled={disabled}
+      aria-disabled={busy}
+      onClick={() => run(async () => {}, '已刷新我的模型')}
+    >
+      {visible ? '刷新我的模型' : '我的素材 · 三维模型'}
+    </button>
+  )
+}
+
 function LibraryPanel({ controller, scope }: { controller: DirectorLabController; scope: Library }) {
   const library = useLibrary(scope)
-  const { base, run, busy, message, entries, visible } = library
+  const { base, run, busy, message, entries, shared, visible } = library
   async function add(entry: PersonalAssetEntryView) {
     await readModel(base, entry)
     await scope.insert(attachModel(controller.document, entry))
@@ -133,16 +222,7 @@ function LibraryPanel({ controller, scope }: { controller: DirectorLabController
   return (
     <section aria-label="我的三维模型">
       <div className={styles.buttonRow}>
-        <button
-          type="button"
-          className={styles.secondaryButton}
-          data-testid="director-open-library"
-          disabled={scope.disabled}
-          aria-disabled={busy}
-          onClick={() => run(async () => {}, '已刷新我的模型')}
-        >
-          {visible ? '刷新我的模型' : '我的素材 · 三维模型'}
-        </button>
+        <LibraryToggle visible={visible} busy={busy} disabled={scope.disabled} run={run} />
         {controller.project.assets.map((asset) => {
           const mesh = controller.runtime[asset.id]?.mesh
           if (!mesh || !modelInputs.has(mesh) || asset.sourceRef || asset.source !== 'local') return null
@@ -168,13 +248,23 @@ function LibraryPanel({ controller, scope }: { controller: DirectorLabController
       )}
       {visible && (
         <ul className={styles.assetList}>
-          {entries.length === 0 ? (
-            <li>还没有保存的三维模型</li>
-          ) : (
-            entries.map((entry) => (
-              <ModelRow key={entry.id} entry={entry} library={library} add={() => add(entry)} />
-            ))
-          )}
+          {shared.map((row) => (
+            <SharedModelRow
+              key={row.id}
+              row={row}
+              workspaceId={scope.workspaceId}
+              busy={busy}
+              add={() =>
+                run(async () => {
+                  controller.actions.addCharacter()
+                }, '已添加到工程')
+              }
+            />
+          ))}
+          {entries.map((entry) => (
+            <ModelRow key={entry.id} entry={entry} library={library} add={() => add(entry)} />
+          ))}
+          {shared.length === 0 && entries.length === 0 && <li>还没有保存的三维模型</li>}
         </ul>
       )}
     </section>

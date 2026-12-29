@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from tools.bundle_release import ic
+from tools.bundle_release import ic, ic_catalog
 from tools.bundle_release.__main__ import main
 from tools.bundle_release.prepare import ReleasePlan, plan
 from tools.bundle_scan import scan
@@ -55,7 +55,7 @@ class CatalogTest(TestCase):
             for name, value in data.items():
                 member = zipfile.ZipInfo(name)
                 member.create_system = 3
-                out.writestr(member, json.dumps(value))
+                out.writestr(member, value if isinstance(value, bytes) else json.dumps(value))
         pin = hashlib.sha256(path.read_bytes()).hexdigest()
         pins = patch.dict("tools.bundle_scan.reader.PINS", {"ic": pin})
         pins.start()
@@ -105,6 +105,56 @@ class CatalogTest(TestCase):
         self.assertNotEqual(main([*args, *extra]), 0)
         self.assertEqual(json.loads(rejected.read_text())["reason"], "release_changed")
         self.assertFalse(dest.exists())
+
+    def test_pinned_ue_mannequin_is_a_shared_model_with_license_metadata(self) -> None:
+        model = b"glTF" + b"synthetic-ue-mannequin"
+        pin = hashlib.sha256(model).hexdigest()
+        other = "InfiniteCanvas/web/public/director/models/other.glb"
+        with (
+            patch.object(ic_catalog, "UE_MODEL_BYTES", len(model)),
+            patch.object(ic_catalog, "UE_MODEL_SHA256", pin),
+        ):
+            rows = json.loads(
+                self.preview(self.fixture({ic_catalog.UE_MODEL_PATH: model, other: model})).manifest
+            )["items"]
+            wrong = json.loads(
+                self.preview(self.fixture({ic_catalog.UE_MODEL_PATH: model + b"changed"})).manifest
+            )["items"]
+        models = [row for row in rows if row["kind"] == "ic-model"]
+        self.assertEqual(len(models), 1)
+        shared = models[0]
+        self.assertEqual(shared["visibility"], "shared")
+        self.assertEqual(shared["title"], "UE 人偶（重拓扑）")
+        self.assertEqual(shared["media"][0]["contentType"], "model/gltf-binary")
+        self.assertEqual(shared["media"][0]["bytes"], len(model))
+        self.assertEqual(shared["media"][0]["sha256"], pin)
+        metadata = shared["payload"]["model"]
+        self.assertEqual(metadata["key"], "ue-mannequin-retopology")
+        self.assertEqual(metadata["author"], "William Luque")
+        self.assertEqual(metadata["license"], "Sketchfab Standard License")
+        self.assertIn("sketchfab.com/3d-models/ue-mannequin-retopology-", metadata["source"])
+        self.assertIn("仅限经授权的公司内部导演台使用", metadata["usage"])
+        other_rows = [row for row in rows if row["sources"] != shared["sources"]]
+        self.assertTrue(all(row["visibility"] != "shared" for row in other_rows))
+        self.assertEqual(wrong[0]["visibility"], "hold")
+        self.assertEqual(wrong[0]["reason"], "model_integrity")
+
+    def test_real_ue_mannequin_pin_and_license_are_fixed(self) -> None:
+        self.assertEqual(
+            ic_catalog.UE_MODEL_PATH,
+            "InfiniteCanvas/web/public/director/models/ue-mannequin-retopology.glb",
+        )
+        self.assertEqual(ic_catalog.UE_MODEL_BYTES, 750464)
+        self.assertEqual(
+            ic_catalog.UE_MODEL_SHA256,
+            "5622c6150467fb96ff70d30eb3393286131c8523feaa3b78f80515d499cb1a14",
+        )
+        self.assertEqual(ic_catalog.UE_MODEL_META["author"], "William Luque")
+        self.assertEqual(ic_catalog.UE_MODEL_META["license"], "Sketchfab Standard License")
+        self.assertEqual(
+            ic_catalog.UE_MODEL_META["usage"],
+            "仅限经授权的公司内部导演台使用。模型由受控服务提供，禁止独立分发。",
+        )
 
     def test_unsafe_fields_never_appear_as_display_metadata(self) -> None:
         denied = [

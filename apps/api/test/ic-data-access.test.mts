@@ -31,6 +31,21 @@ const owner = await createSyntheticGroup(ctx, 'ic-data-owner', 'ic')
 const peer = await createSyntheticGroup(ctx, 'ic-data-peer', 'ic')
 
 const image = files.asset(pixel, 'file-0')
+const ueBytes = Buffer.from('glTF' + 'synthetic-ue-mannequin')
+const ueMedia = files.asset(ueBytes, 'model', 'shared', 'model/gltf-binary')
+const ueModel = {
+  key: 'ue-mannequin-retopology',
+  title: 'UE 人偶（重拓扑）',
+  author: 'William Luque',
+  source: 'https://sketchfab.com/3d-models/ue-mannequin-retopology-5394d9f894374a2ab7c57a21929ce4c2',
+  license: 'Sketchfab Standard License',
+  licenseUrl: 'https://sketchfab.com/licenses',
+  usage: '仅限经授权的公司内部导演台使用。模型由受控服务提供，禁止独立分发。',
+  mimeType: 'model/gltf-binary',
+  bytes: ueMedia.bytes,
+  sha256: ueMedia.sha256,
+  version: 1,
+}
 const shape = { position: { x: 0, y: 0 }, width: 320, height: 220 }
 const date = '2026-12-23T00:00:00.000Z'
 const project = {
@@ -61,7 +76,12 @@ const file = {
 const payload = { project, files: [file], timeSource: 'original' }
 const release = files.release([
   { ...bundleItem('demo', [image]), kind: 'ic-canvas', title: project.title, payload },
-  { ...bundleItem('model', [], 'hold'), kind: 'ic-license', reason: 'standalone_license', payload: {} },
+  {
+    ...bundleItem('ue-mannequin-retopology', [ueMedia]),
+    kind: 'ic-model',
+    title: 'UE 人偶（重拓扑）',
+    payload: { labels: { model: 'UE 人偶（重拓扑）' }, model: ueModel },
+  },
 ])
 
 function admin(path: string, body: object) {
@@ -80,7 +100,8 @@ function request(group: SyntheticGroup, suffix = '', body?: object, range?: stri
 }
 
 type Summary = { id: string; kind: string; visibility: string }
-type Item = Summary & { payload: typeof payload }
+type ModelMedia = { key: string; visibility: string; contentType: string; sha256: string; bytes: number }
+type Item = Summary & { payload: Record<string, unknown>; media: ModelMedia[] }
 
 async function shelf(group: SyntheticGroup) {
   const res = await request(group)
@@ -102,19 +123,56 @@ async function publish() {
     counts: unknown
     rows: { key: string; status: string; reason: string }[]
   }
-  const model = rows.find((r) => r.key === 'model')
-  assert.equal(model?.status, 'held')
-  assert.equal(model?.reason, 'standalone_license')
-  assert.deepEqual(counts, { discovered: 2, shared: 1, personal: 0, held: 1, failed: 0, excluded: 0 })
+  const model = rows.find((r) => r.key === 'ue-mannequin-retopology')
+  assert.equal(model?.status, 'shared')
+  assert.equal(model?.reason, 'approved')
+  assert.deepEqual(counts, { discovered: 2, shared: 2, personal: 0, held: 0, failed: 0, excluded: 0 })
   const args = { release, digest, targetUserId: null }
   assert.equal((await admin('/publish', args)).status, 201)
   assert.equal((await admin('/publish', args)).status, 200)
   const { items } = await shelf(owner)
   assert.deepEqual(
     items.map((i) => [i.kind, i.visibility]),
-    [['ic-canvas', 'shared']],
+    [
+      ['ic-canvas', 'shared'],
+      ['ic-model', 'shared'],
+    ],
   )
-  return '/' + items[0]!.id
+  return {
+    canvas: '/' + items.find((i) => i.kind === 'ic-canvas')!.id,
+    model: '/' + items.find((i) => i.kind === 'ic-model')!.id,
+  }
+}
+
+async function checkModel(group: SyntheticGroup, path: string) {
+  const detail = await item(group, path)
+  assert.equal(detail.kind, 'ic-model')
+  assert.equal(detail.visibility, 'shared')
+  assert.deepEqual((detail.payload as { labels: unknown }).labels, { model: 'UE 人偶（重拓扑）' })
+  assert.deepEqual((detail.payload as { model: unknown }).model, ueModel)
+  assert.deepEqual(detail.media, [ueMedia])
+  const text = JSON.stringify(detail)
+  assert.ok(!text.includes('InfiniteCanvas/web/public/'))
+  assert.ok(!text.includes('/Users/'))
+  const media = await request(group, path + '/media/model')
+  assert.equal(media.status, 200, media.text)
+  assert.deepEqual(media.bytes, ueBytes)
+  assert.equal(media.headers.get('content-type'), 'model/gltf-binary')
+  assert.equal(media.headers.get('content-length'), String(ueBytes.length))
+  assert.equal(media.headers.get('accept-ranges'), 'bytes')
+  assert.match(media.headers.get('cache-control') ?? '', /no-store/u)
+  assert.equal(media.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(media.headers.get('cross-origin-resource-policy'), 'same-origin')
+  assert.match(media.headers.get('content-security-policy') ?? '', /sandbox/u)
+  const part = await request(group, path + '/media/model', undefined, 'bytes=0-7')
+  assert.equal(part.status, 206)
+  assert.deepEqual(part.bytes, ueBytes.subarray(0, 8))
+  assert.equal(part.headers.get('content-length'), '8')
+  assert.equal(part.headers.get('content-range'), `bytes 0-7/${ueBytes.length}`)
+  const beyond = await request(group, path + '/media/model', undefined, `bytes=${ueBytes.length}-`)
+  assert.equal(beyond.status, 416)
+  assert.equal(beyond.headers.get('content-range'), `bytes */${ueBytes.length}`)
+  assert.equal((await request(group, path + '/media/model', undefined, 'bytes=0-1,4-5')).status, 416)
 }
 
 async function inviteViewer() {
@@ -129,7 +187,7 @@ async function inviteViewer() {
   return { ...owner, account: peer.account }
 }
 
-async function checkCopies(path: string, viewer: SyntheticGroup) {
+async function checkCopies(path: string, viewer: SyntheticGroup, modelPath: string) {
   const copy = { requestId: 'copy-demo' }
   const a = await item(owner, path + '/copy', copy)
   const b = await item(peer, path + '/copy', copy)
@@ -138,10 +196,7 @@ async function checkCopies(path: string, viewer: SyntheticGroup) {
   assert.equal(b.visibility, 'copy')
   const visible = await shelf(viewer)
   assert.equal(visible.canWrite, false)
-  assert.deepEqual(
-    visible.items.map((row) => '/' + row.id),
-    [path],
-  )
+  assert.deepEqual(visible.items.map((row) => '/' + row.id).sort(), [path, modelPath].sort())
   assert.deepEqual(await item(owner, path + '/copy', copy), a)
   assert.equal((await item(viewer, path)).visibility, 'shared')
   assertRoleForbidden(await request(viewer, path + '/copy', copy))
@@ -156,10 +211,18 @@ async function checkCopies(path: string, viewer: SyntheticGroup) {
   return '/' + a.id
 }
 
-async function revoke(path: string, copy: string, viewer: SyntheticGroup) {
+async function revoke(path: string, modelPath: string, copy: string, viewer: SyntheticGroup) {
   await revokeEntitlement(ctx, owner.account.cookie, owner.workspaceId, 'ic')
   for (const group of [owner, viewer]) {
-    for (const suffix of ['', path, path + '/media/file-0', copy, copy + '/media/file-0']) {
+    for (const suffix of [
+      '',
+      path,
+      path + '/media/file-0',
+      modelPath,
+      modelPath + '/media/model',
+      copy,
+      copy + '/media/file-0',
+    ]) {
       assertWorkbenchForbidden(await request(group, suffix), [project.title, image.sha256])
     }
     assertWorkbenchForbidden(await request(group, path + '/media/file-0', undefined, 'bytes=0-7'))
@@ -169,6 +232,7 @@ async function revoke(path: string, copy: string, viewer: SyntheticGroup) {
     )
   }
   assert.deepEqual((await item(peer, path)).payload, payload)
+  await checkModel(peer, modelPath)
 }
 
 async function readArchive(group: SyntheticGroup, path: string) {
@@ -225,9 +289,10 @@ async function checkOwnership(path: string, viewer: SyntheticGroup) {
   return { mine, theirs, bytes }
 }
 
-async function withdraw(path: string, theirs: CanvasProjectView) {
+async function withdraw(path: string, modelPath: string, theirs: CanvasProjectView) {
   assert.equal((await admin('/' + release + '/withdraw', {})).status, 200)
-  for (const suffix of [path, path + '/media/file-0']) assert.equal((await request(peer, suffix)).status, 404)
+  for (const suffix of [path, path + '/media/file-0', modelPath, modelPath + '/media/model'])
+    assert.equal((await request(peer, suffix)).status, 404)
   assert.equal((await request(peer, path + '/copy', { requestId: 'withdrawn' })).status, 404)
   const exported = await exportArchive(ctx, peer, theirs.id)
   assert.equal(exported.status, 200)
@@ -240,14 +305,36 @@ async function withdraw(path: string, theirs: CanvasProjectView) {
 }
 
 test('IC-DATA 两员工共享只读原件，个人副本按员工与空间隔离，撤权后拒绝访问，撤回后合法画布仍可导出再导入', async () => {
-  const path = await publish()
+  const { canvas: path, model: modelPath } = await publish()
+  await checkModel(owner, modelPath)
+  await checkModel(peer, modelPath)
+  assert.equal(
+    (
+      await ctx.client.request(
+        '/v1/workbench/workspaces/' +
+          owner.workspaceId +
+          '/workbenches/ic/bundles' +
+          modelPath +
+          '/media/model',
+      )
+    ).status,
+    401,
+  )
+  const cy = await createSyntheticGroup(ctx, 'ic-data-cy', 'cy')
+  assertWorkbenchForbidden(await request(cy, modelPath))
+  const cyShelf = await ctx.client.request(
+    '/v1/workbench/workspaces/' + cy.workspaceId + '/workbenches/cy/bundles',
+    { cookie: cy.account.cookie },
+  )
+  assert.equal(cyShelf.status, 200, cyShelf.text)
+  assert.ok(!JSON.stringify(cyShelf.body).includes(ueModel.sha256))
   const viewer = await inviteViewer()
-  const copy = await checkCopies(path, viewer)
+  const copy = await checkCopies(path, viewer, modelPath)
   const { mine, theirs, bytes } = await checkOwnership(path, viewer)
-  await revoke(path, copy, viewer)
+  await revoke(path, modelPath, copy, viewer)
   for (const group of [owner, viewer]) {
     assertWorkbenchForbidden(await exportArchive(ctx, group, mine.id), [mine.name])
     assertWorkbenchForbidden(await requestArchiveImport(ctx, group, bytes))
   }
-  await withdraw(path, theirs)
+  await withdraw(path, modelPath, theirs)
 })
