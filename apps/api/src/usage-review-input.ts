@@ -15,7 +15,7 @@ import type {
   UsageReviewQuery,
 } from './usage-review-types.js'
 
-const LIST_KEYS = ['projectId', 'taskId', 'userId', 'model', 'status', 'limit']
+const LIST_KEYS = ['projectId', 'taskId', 'userId', 'model', 'status', 'limit', 'cursor']
 const DETAIL_KEYS = ['projectId']
 const ACTION_KEYS = [
   'expectedVersion',
@@ -53,6 +53,9 @@ function reviewLimitOf(value: unknown): number {
 
 export function parseUsageReviewQuery(query: unknown): UsageReviewQuery {
   const fields = exactFields(query ?? {}, LIST_KEYS, [])
+  const cursor = fields.cursor
+  if (cursor !== undefined && (typeof cursor !== 'string' || !/^[A-Za-z0-9_-]{1,512}$/u.test(cursor)))
+    failure('INVALID_INPUT')
   return {
     ...(fields.projectId === undefined ? {} : { projectId: projectScopeOf(fields.projectId) }),
     ...(fields.taskId === undefined ? {} : { taskId: identifierOf(fields.taskId) }),
@@ -60,6 +63,7 @@ export function parseUsageReviewQuery(query: unknown): UsageReviewQuery {
     ...(fields.model === undefined ? {} : { model: identifierOf(fields.model) }),
     status: statusFilterOf(fields.status),
     limit: reviewLimitOf(fields.limit),
+    ...(cursor === undefined ? {} : { cursor }),
   }
 }
 

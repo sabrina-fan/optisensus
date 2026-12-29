@@ -9,6 +9,7 @@ export type UsageReviewQuery = {
   readonly model?: string
   readonly status: ReviewStatusFilter
   readonly limit: number
+  readonly cursor?: string
 }
 
 export type UsageReviewDetailQuery = {

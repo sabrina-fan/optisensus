@@ -127,6 +127,7 @@ export type BudgetReviewListResult = {
   readonly status: 'ok'
   readonly scope: LedgerScope
   readonly filters: UsageReviewQuery
+  readonly nextCursor: string | null
   readonly counts: {
     readonly total: number
     readonly byStatus: Readonly<Record<BudgetReviewStatus, number>>

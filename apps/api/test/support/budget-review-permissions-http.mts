@@ -235,10 +235,24 @@ export async function checkReviewPrivacy(
   assert.deepEqual(shared.accounts, [])
   assert.doesNotMatch(JSON.stringify(shared), /private-admin-/u)
   assert.equal((await usageAs(collaborator.cookie, sc, 'GET', path)).status, 404)
+  const list = '/reviews?model=budget-review-visibility&status=all&limit=1'
+  const adminPage = bodyOf(await h.usage(sc, 'GET', list), 200)
+  assert.equal(typeof adminPage.nextCursor, 'string')
+  const foreignCursor = list + '&cursor=' + encodeURIComponent(String(adminPage.nextCursor))
+  bodyOf(await usageAs(collaborator.cookie, sc, 'GET', foreignCursor), 400)
+  const empty = bodyOf(await usageAs(collaborator.cookie, sc, 'GET', list), 200)
+  assert.deepEqual(empty.reviews, [])
+  assert.equal(empty.nextCursor, null)
   const paths = [path, '/summary', '/summary?taskId=visible-review-cy']
   const read = (url: string) => usageAs(member.cookie, sc, 'GET', url)
+  const mine = bodyOf(await read(list), 200)
+  assert.equal(typeof mine.nextCursor, 'string')
+  const continuation = list + '&cursor=' + encodeURIComponent(String(mine.nextCursor))
   for (const role of ['member', 'viewer'] as const) {
     if (role === 'viewer') await change(sc, member.userId, role)
+    const page = bodyOf(await read(continuation), 200)
+    assert.equal((page.reviews as unknown[]).length, 1)
+    assert.equal(page.nextCursor, null)
     for (const url of paths) {
       const data = bodyOf(await read(url), 200)
       assert.ok((data.ledgerEntries as { kind: string }[]).some((row) => row.kind === 'release'))
@@ -246,6 +260,6 @@ export async function checkReviewPrivacy(
     }
   }
   await change(sc, member.userId, null)
-  for (const url of [...paths, '/reviews']) assert.equal((await read(url)).status, 403)
+  for (const url of [...paths, '/reviews', continuation]) assert.equal((await read(url)).status, 403)
   assert.deepEqual(bodyOf(await h.usage(sc, 'GET', path), 200), admin)
 }

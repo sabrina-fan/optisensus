@@ -15,7 +15,7 @@ import {
   type SpeechScope,
 } from './budget-reservation-policy.js'
 import { projectWhere } from './usage-store-policy.js'
-import { budgetReviewListResult, groupReviewCases } from './usage-review-queue.js'
+import { budgetReviewListResult, groupReviewCases, reviewPosition } from './usage-review-queue.js'
 import type {
   BudgetReviewDetailInput,
   BudgetReviewListInput,
@@ -49,6 +49,7 @@ export async function listBudgetReviews(
   client: BusinessModels,
   input: BudgetReviewListInput,
 ): Promise<BudgetReviewListResult> {
+  const position = reviewPosition(input)
   const rows = (
     await client.budgetReservation.findMany({
       where: {
@@ -64,7 +65,7 @@ export async function listBudgetReviews(
       orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
     })
   ).map(toReservation)
-  return budgetReviewListResult(input, groupReviewCases(rows))
+  return budgetReviewListResult(input, groupReviewCases(rows), position)
 }
 
 export async function findReviewRows(
