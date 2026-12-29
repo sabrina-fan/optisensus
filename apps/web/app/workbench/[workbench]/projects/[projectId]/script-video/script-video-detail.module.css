@@ -163,8 +163,7 @@
   gap: 12px;
 }
 
-.taskItem,
-.renderCard {
+.taskItem {
   display: grid;
   gap: 8px;
   padding: 12px 14px;
@@ -200,22 +199,23 @@
   overflow-wrap: anywhere;
 }
 
-.manifest {
-  display: grid;
-  gap: 4px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: var(--os-color-surface-raised);
-  border: 1px solid var(--os-color-border);
-}
-
+.renderCard,
 .archiveBox {
   display: grid;
+  min-width: 0;
   gap: 8px;
-  padding: 10px;
-  border-radius: 6px;
-  background: var(--os-color-surface-raised);
-  border: 1px solid var(--os-color-border);
+  overflow-wrap: anywhere;
+}
+
+.renderCard + .renderCard {
+  border-top: 1px solid var(--os-color-border);
+  padding-top: 16px;
+}
+
+.archiveBox details {
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .archiveItems {
@@ -317,7 +317,6 @@
 }
 @media (max-width: 760px) {
   .settings,
-  .renderCard,
   .taskItem {
     padding: 10px;
   }

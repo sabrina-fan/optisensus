@@ -65,7 +65,11 @@ export function RendersPanel({
       <div className={styles.panelHead}>
         <div>
           <h2>渲染与下载</h2>
-          <p className={styles.small}>使用已保存的版本渲染 MP4，归档后可获取短时下载授权。</p>
+          <p className={styles.small}>
+            {canWrite
+              ? '使用已保存的版本渲染 MP4，归档后可获取短时下载授权。'
+              : '归档完成的成片可申请短时下载授权。'}
+          </p>
         </div>
         <button
           type="button"
