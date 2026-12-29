@@ -42,6 +42,10 @@ function usePickerSearch(workspaceId: string) {
 function PickerList({ workspaceId, disabled, onSelect }: Props) {
   const { query, result, failed, search, categories } = usePickerSearch(workspaceId)
   const input = useRef<HTMLInputElement>(null)
+  function retry() {
+    input.current?.focus()
+    search({ ...query })
+  }
   useEffect(() => {
     input.current?.focus()
   }, [])
@@ -78,7 +82,7 @@ function PickerList({ workspaceId, disabled, onSelect }: Props) {
         </select>
       </div>
       {failed ? (
-        <button type="button" className={styles.dangerButton} onClick={() => search({ ...query })}>
+        <button type="button" className={styles.dangerButton} onClick={retry}>
           读取失败，重试
         </button>
       ) : !result ? (

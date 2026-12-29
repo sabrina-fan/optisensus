@@ -519,7 +519,7 @@
   font-size: 14px;
   line-height: 1.55;
   background: var(--os-color-surface);
-  border-left: 3px solid var(--os-color-warning);
+  border: 1px solid var(--os-color-warning);
   border-radius: 8px;
   color: var(--os-color-text-muted);
 }
@@ -784,6 +784,14 @@
   .references {
     border: 0;
   }
+  .page :is(select, input:not([type='checkbox']), textarea) {
+    font-size: 16px;
+  }
+  .modes label:has(input[type='checkbox']) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
   .page .textarea {
     height: 120px;
   }
@@ -798,7 +806,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .panel,
   .statusBanner:not([data-state='idle']) {
     animation: arrive 180ms ease-out;
   }

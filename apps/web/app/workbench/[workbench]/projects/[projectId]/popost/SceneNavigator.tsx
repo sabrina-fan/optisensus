@@ -1,3 +1,4 @@
+import { useRef, useLayoutEffect } from 'react'
 import type { PopostSpec } from '../../../../../../lib/popost-types.ts'
 import styles from './popost.module.css'
 
@@ -10,6 +11,16 @@ export function SceneNavigator({
   active: number
   select: (index: number) => void
 }) {
+  const strip = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const row = strip.current
+    const item = row?.children[active]
+    if (!row || !item) return
+    const bounds = row.getBoundingClientRect()
+    const selected = item.getBoundingClientRect()
+    if (selected.left < bounds.left) row.scrollLeft += selected.left - bounds.left - 4
+    else if (selected.right > bounds.right) row.scrollLeft += selected.right - bounds.right + 4
+  }, [active])
   const last = scenes.length - 1
   const moves = new Map([
     ['ArrowLeft', Math.max(0, active - 1)],
@@ -18,7 +29,7 @@ export function SceneNavigator({
     ['End', last],
   ])
   return (
-    <div role="group" aria-label="选择分镜" className={styles.strip}>
+    <div ref={strip} role="group" aria-label="选择分镜" className={styles.strip}>
       {scenes.map((scene, index) => (
         <button
           type="button"

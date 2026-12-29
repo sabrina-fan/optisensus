@@ -26,7 +26,7 @@ function SourceUpload({ state, disabled }: { state: StudioController; disabled: 
       onDragLeave={() => setDragging(false)}
       onDrop={dropped}
     >
-      <span>＋ 上传、拖放或粘贴视频 · 最大 100 MB</span>
+      <span>上传视频</span>
       <input
         type="file"
         aria-label="上传视频"
@@ -108,12 +108,12 @@ export function SourcePanel({ state, disabled }: { state: StudioController; disa
 function SourceTools({ state, disabled }: { state: StudioController; disabled: boolean }) {
   return (
     <>
-      {' '}
       <div className={styles.sources}>
         <PopostAction state={state} disabled={disabled} />
         <SourceUpload state={state} disabled={disabled} />
         <a href="#hypit-analysis-title">分析设置</a>
       </div>
+      <small>可拖放或粘贴视频，最大 100 MB</small>
       <div className={styles.linkRow}>
         <SourceLink state={state} disabled={disabled} />
       </div>

@@ -60,11 +60,9 @@
 }
 .dropzone {
   border: 1px dashed var(--os-color-border-strong);
-  border-radius: 12px;
-  padding: 14px;
   transition:
     border-color 160ms ease,
-    background 160ms ease;
+    background-color 160ms ease;
 }
 .dropzone[data-dragging='true'] {
   border-color: var(--os-color-accent);
@@ -404,9 +402,19 @@
 .linkRow {
   align-items: end;
 }
-.linkRow label,
-.sources .dropzone {
+.linkRow label {
   flex: 1 1 190px;
+}
+.sources .dropzone {
+  flex: 1 0 80px;
+}
+.sources a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.sources + small {
+  margin-top: -6px;
 }
 .panel .dropzone {
   position: relative;

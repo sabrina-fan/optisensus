@@ -2,7 +2,7 @@
 
 import { VideoDub, type EditorProps } from './VideoDub.tsx'
 import { SceneNavigator } from './SceneNavigator.tsx'
-import { useState, useRef } from 'react'
+import { useState, useRef, useLayoutEffect, useCallback } from 'react'
 import { ImportProject } from './ImportProject.tsx'
 import { SceneProof } from './SceneProof.tsx'
 import { shortDigest } from '../../../../../../lib/popost-model.ts'
@@ -101,16 +101,20 @@ function SceneList({
   active: number
 }) {
   const list = useRef<HTMLDivElement>(null)
-  function jump(index: number) {
-    select(index)
+  const revealActive = useCallback(() => {
     const container = list.current
-    const item = container?.children[index]
-    if (container && item)
-      container.scrollTop += item.getBoundingClientRect().top - container.getBoundingClientRect().top
+    const item = container?.children[active]
+    if (!container || !item || item.contains(document.activeElement)) return
+    container.scrollTop += item.getBoundingClientRect().top - container.getBoundingClientRect().top
+  }, [active])
+  useLayoutEffect(revealActive, [revealActive])
+  function navigate(index: number) {
+    if (index === active) revealActive()
+    else select(index)
   }
   return (
     <>
-      <SceneNavigator scenes={spec.scenes} active={active} select={jump} />
+      <SceneNavigator scenes={spec.scenes} active={active} select={navigate} />
       <div ref={list} className={styles.sceneList}>
         {spec.scenes.map((scene, index) => (
           <SceneFields

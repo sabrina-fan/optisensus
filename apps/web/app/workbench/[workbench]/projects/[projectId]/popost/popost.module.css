@@ -505,6 +505,7 @@
       background-color 0.15s ease,
       border-color 0.15s ease;
   }
+  .proof .copy,
   .surface details[open] > :not(summary) {
     animation: inspect 0.16s ease-out;
   }
@@ -698,6 +699,20 @@
   }
   .copy p {
     margin-bottom: 0;
+  }
+  .edit .buttonRow button,
+  .proof .smallButton,
+  .edit .smallButton,
+  .edit .panelHead a,
+  .strip button.scenePick {
+    min-height: 40px;
+  }
+  .edit .panelHead a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .edit {
+    gap: 10px;
   }
   .edit .buttonRow button {
     padding-inline: 7px;
