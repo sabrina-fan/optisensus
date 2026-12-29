@@ -1,4 +1,5 @@
 'use client'
+import styles from './roles.module.css'
 import { useEffect, useRef, useState } from 'react'
 import { workbenchNames } from '../../../lib/workbench-names.ts'
 import { loadLimits, saveBudget } from './workflow-budget-actions.ts'
@@ -16,9 +17,10 @@ type Target = { scope: Scope; member: Member }
 type Review = (change: Change) => void
 export function WorkflowBudget({ scope, members }: { scope: Scope; members: Member[] }) {
   const [selected, setSelected] = useState('')
+  const labels = memberLabels(members)
   const member = members.find((m) => m.userId === selected)
   return (
-    <details data-testid="workflow-budget">
+    <details className={styles.budget} data-testid="workflow-budget">
       <summary>工作流预算与定价</summary>
       <p>
         {workbenchNames[scope.workbench]} · {model} · media.frame
@@ -28,9 +30,9 @@ export function WorkflowBudget({ scope, members }: { scope: Scope; members: Memb
         运行成员
         <select value={member?.userId ?? ''} onChange={(e) => setSelected(e.target.value)}>
           <option value="">请选择本台可创作成员</option>
-          {members.map((m) => (
+          {members.map((m, index) => (
             <option key={m.userId} value={m.userId}>
-              {m.name} {m.userId}
+              {labels[index]}
             </option>
           ))}
         </select>
@@ -39,6 +41,44 @@ export function WorkflowBudget({ scope, members }: { scope: Scope; members: Memb
     </details>
   )
 }
+function memberLabels(members: Member[]) {
+  const suffixes = members.map((member) => member.userId.slice(-6))
+  const unique = new Set(suffixes).size === members.length
+  return members.map(({ name }, index) => {
+    const chars = Array.from(name.trim() || '未命名')
+    const short = chars.length > 7 ? chars.slice(0, 6).join('') + '…' : chars.join('')
+    const suffix = unique ? suffixes[index] : String(index + 1) + ' · ' + suffixes[index]
+    return short + ' · ' + suffix
+  })
+}
+
+function MemberDetails({ member }: { member: Member }) {
+  const [feedback, setFeedback] = useState('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(member.userId)
+      setFeedback('已复制')
+    } catch {
+      setFeedback('复制失败，请手动选择上方编号。')
+    }
+  }
+  return (
+    <details className={styles.identifier}>
+      <summary>查看完整成员编号</summary>
+      <div>
+        <span>
+          {member.name}
+          <code>{member.userId}</code>
+        </span>
+        <button type="button" className="os-button os-button--secondary" onClick={() => void copy()}>
+          复制编号
+        </button>
+        <span aria-live="polite">{feedback}</span>
+      </div>
+    </details>
+  )
+}
+
 function useBudget({ scope, member }: Target) {
   const [state, setState] = useState<Awaited<ReturnType<typeof loadLimits>>>()
   const [pending, setPending] = useState<Change | null>(null)
@@ -80,16 +120,25 @@ function useBudget({ scope, member }: Target) {
 }
 function MemberBudget({ scope, member }: Target) {
   const { state, pending, busy, published, setPending, confirm } = useBudget({ scope, member })
+  const origin = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!pending) {
+      origin.current?.focus()
+      origin.current = null
+    }
+  }, [pending])
+  function review(change: Change) {
+    if (document.activeElement instanceof HTMLElement) origin.current = document.activeElement
+    setPending(change)
+  }
   if (!state) return <p>正在核对本台授权与账户…</p>
   if ('error' in state) return <p role="alert">{state.error}</p>
   return (
     <>
-      <p>
-        {member.name} · {member.userId}
-      </p>
+      <MemberDetails member={member} />
       {state.message && <p role="status">{state.message}</p>}
       {published.length > 0 && <p>本次已发布任务 · {published.join('、')}</p>}
-      {pending ? (
+      {pending && (
         <Confirmation
           pending={pending}
           busy={busy}
@@ -97,9 +146,10 @@ function MemberBudget({ scope, member }: Target) {
           confirm={confirm}
           cancel={() => setPending(null)}
         />
-      ) : (
-        <BudgetForms limits={state.limits} scope={scope} review={setPending} />
       )}
+      <div hidden={!!pending}>
+        <BudgetForms key={state.message} limits={state.limits} scope={scope} review={review} />
+      </div>
     </>
   )
 }
@@ -113,6 +163,7 @@ function BudgetForms({ limits, scope, review }: { limits: Limits; scope: Scope; 
       )
       return
     }
+    setError('')
     review(change)
   }
   return (
@@ -134,6 +185,7 @@ function Account({ kind, submit }: { kind: 'fee' | 'time'; submit: Review }) {
     <>
       <p>尚未开通{label}账户</p>
       <form
+        className={styles.form}
         onSubmit={(e) => {
           e.preventDefault()
           submit({ kind, value: field(new FormData(e.currentTarget), 'amount') })
@@ -162,6 +214,7 @@ function Pricing({ scope, submit }: { scope: Scope; submit: Review }) {
         结算。不显示历史定价，请先核实是否需要发布新版本。
       </p>
       <form
+        className={styles.form}
         onSubmit={(e) => {
           e.preventDefault()
           const form = new FormData(e.currentTarget)
@@ -199,6 +252,10 @@ function Pricing({ scope, submit }: { scope: Scope; submit: Review }) {
   )
 }
 
+function focusCancel(button: HTMLButtonElement | null) {
+  button?.focus()
+}
+
 function Confirmation({
   pending,
   busy,
@@ -214,6 +271,10 @@ function Confirmation({
 }) {
   return (
     <form
+      className={styles.form}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !busy) cancel()
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         void confirm()
@@ -229,7 +290,8 @@ function Confirmation({
         className="os-button os-button--secondary"
         disabled={busy}
         type="button"
-        onClick={() => cancel()}
+        ref={focusCancel}
+        onClick={cancel}
       >
         取消
       </button>

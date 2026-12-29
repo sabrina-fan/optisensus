@@ -25,15 +25,12 @@ export default async function PricePage({
       : undefined
   return (
     <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY}>
-      <div className={styles.page + ' ' + local.page}>
+      <div className={styles.page + ' ' + local.prices}>
         <header>
           <h1>视频估价</h1>
           <a href="/admin/roles">返回平台管理</a>
         </header>
         <section>
-          <p>
-            优先使用供应商报价，包括明确的零元报价。仅在渠道与规格匹配且供应商未报价时使用管理员估价。两者都缺时费用未知，最终以实际账单为准。
-          </p>
           {catalog ? (
             <ProfileSearch catalog={catalog} profileKey={key} />
           ) : (
@@ -42,6 +39,9 @@ export default async function PricePage({
           {catalog && profileKey && !history && (
             <p role="alert">无法读取价格，请确认档案已发布且支持视频生成，或稍后重试。</p>
           )}
+          <p>
+            供应商报价优先，含零元。未报价时采用渠道和规格匹配的管理员估价。两者都缺时费用未知，以实际账单为准。
+          </p>
         </section>
         {history && (
           <PriceEditor
@@ -61,13 +61,11 @@ function ProfileSearch({
   catalog: Record<string, unknown>
   profileKey: string
 }) {
-  const profiles = catalog
-    ? rows(catalog.profiles).filter(
-        (p) => p.publishedVersion && (p.purpose === 'media.generate' || p.purpose === 'video.generate'),
-      )
-    : []
+  const profiles = rows(catalog.profiles).filter(
+    (p) => p.publishedVersion && (p.purpose === 'media.generate' || p.purpose === 'video.generate'),
+  )
   return (
-    <form method="get">
+    <form className={styles.form + ' ' + local.query} method="get">
       <label>
         档案标识
         <input

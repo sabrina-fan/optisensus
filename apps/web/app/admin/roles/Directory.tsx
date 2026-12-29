@@ -5,14 +5,21 @@ import { Submit } from './Submit.tsx'
 import styles from './roles.module.css'
 
 function Administrator({ grant }: { grant: boolean }) {
+  const action = grant ? 'grant' : 'revoke'
   const label = grant ? '任命平台管理员' : '撤销平台管理员'
   return (
-    <form action={update} aria-label={label}>
-      <input type="hidden" name="action" value={grant ? 'grant' : 'revoke'} />
-      <label>
-        账号邮箱
-        <input required type="email" name="email" />
-      </label>
+    <form
+      className={styles.form + ' ' + styles.administrator}
+      data-action={action}
+      action={update}
+      aria-label={label}
+    >
+      <input type="hidden" name="action" value={action} />
+      <div>
+        <label htmlFor={action}>{grant ? '任命对象的账号邮箱' : '撤销对象的账号邮箱'}</label>
+        <p id={action + '-risk'}>{grant ? '将获得平台管理权' : '将失去平台管理权'}并退出登录。</p>
+      </div>
+      <input id={action} aria-describedby={action + '-risk'} required type="email" name="email" />
       <Submit label={label} warning={label + '会使目标账号退出登录，确认继续？'} />
     </form>
   )
@@ -25,7 +32,7 @@ function Accounts() {
       <Administrator grant />
       <Administrator grant={false} />
       <h3>创建账号</h3>
-      <form action={update}>
+      <form className={styles.form} action={update}>
         <input type="hidden" name="action" value="user" />
         <label>
           姓名
@@ -49,15 +56,13 @@ export async function Directory() {
   if (!result) return <p role="alert">无法获取空间列表，请刷新重试。</p>
   return (
     <>
-      <a className={styles.item} href="/admin/prices">
-        视频估价
-      </a>
+      <a href="/admin/prices">视频估价</a>
       <Accounts />
       <ResetRequests />
       <section>
         <h2>工作空间</h2>
         <p>新空间需要先开通工作台，再逐台授予个人权限。</p>
-        <form action={update}>
+        <form className={styles.form} action={update}>
           <input type="hidden" name="action" value="space" />
           <label>
             空间名称

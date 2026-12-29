@@ -1,38 +1,43 @@
 .page {
-  width: min(100%, 880px);
+  width: min(100%, 960px);
   margin: auto;
   display: grid;
-  gap: 18px;
-  min-width: 0;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
   color: var(--os-color-text);
   overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
-.page :is(section, details) {
-  padding: clamp(14px, 3vw, 24px);
-  border: 1px solid var(--os-color-border);
-  border-radius: 16px;
-  background: var(--os-color-surface);
-  min-width: 0;
-}
-.page :is(h1, h2, h3, p) {
-  margin: 0 0 12px;
+.page :where(h1, h2, h3, p) {
+  margin: 0;
 }
 .page h1 {
-  font-size: clamp(22px, 5vw, 32px);
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.25;
 }
-.page h2 {
-  font-size: 19px;
+.page h2,
+.page summary {
+  font-size: 18px;
+  font-weight: 650;
+}
+.page h3 {
+  font-size: 16px;
+  margin-top: 20px;
 }
 .page summary {
   cursor: pointer;
-  font-weight: 600;
+  padding: 8px 0;
 }
-.page p {
+.page :where(p) {
   color: var(--os-color-text-muted);
+  font-size: 14px;
   line-height: 1.6;
+  margin-top: 6px;
 }
-.page :is(form, header),
-.item {
+.page :where(header),
+.item,
+.form {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -40,63 +45,195 @@
   flex-wrap: wrap;
   min-width: 0;
 }
-.page form,
-.item {
-  padding: 14px 0;
+.page > section,
+.page > details {
   border-top: 1px solid var(--os-color-border);
+  padding-top: 18px;
 }
-.page form {
+.page > details {
+  padding-top: 10px;
+}
+.page > header + a {
+  justify-self: start;
+}
+.form {
+  margin-top: 12px;
   align-items: end;
 }
-.page label {
-  display: grid;
-  gap: 5px;
+.item,
+.member {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--os-color-border);
+}
+.item > *,
+.form > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.item > strong {
   flex: 1;
-  min-width: min(180px, 100%);
+}
+.item > span {
+  white-space: nowrap;
+}
+.form label,
+.item label,
+.budget > label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 145px;
+  min-width: 0;
   font-size: 14px;
 }
-.page input:not([type='hidden'], [type='checkbox']),
-.page select {
-  padding: 9px 10px;
+.form :is(input, select),
+.item input,
+.budget > label select {
+  padding: 8px 10px;
   min-width: 0;
   width: 100%;
-  border-radius: 8px;
-  border: 1px solid var(--os-color-border);
-  background: var(--os-color-surface-muted);
-  color: inherit;
+  height: var(--os-control-height);
+  border-radius: var(--os-radius-sm);
+  border: 1px solid var(--os-color-border-strong);
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
   font: inherit;
 }
-.page .check {
-  display: block;
+.form input::placeholder {
+  color: var(--os-color-text-subtle);
 }
-.page code {
-  font-size: 12px;
+.form input[readonly] {
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border);
 }
 .page a {
   color: var(--os-color-accent);
+  text-underline-offset: 3px;
+  font-size: 14px;
+}
+.page :focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
 }
 .page [role='alert'] {
   color: var(--os-color-danger);
 }
-@media (max-width: 560px) {
-  .page form > *:not(input) {
-    width: 100%;
-    flex: auto;
-  }
-  .page {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.page [role='status'] {
+  color: var(--os-color-success);
 }
-
+.assignment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 26%) auto;
+}
 .identity {
   display: grid;
-  gap: 5px;
-  min-width: 0;
-  max-width: 100%;
-  justify-items: start;
+  gap: 3px;
+  align-self: center;
 }
 .identity code {
-  max-width: 100%;
   white-space: normal;
+  background: none;
+  padding: 0;
   color: var(--os-color-text-muted);
+  font-size: 13px;
+}
+.models {
+  display: inline-block;
+  margin-top: 18px;
+}
+.opening {
+  margin: 0;
+  align-items: center;
+}
+.opening span {
+  font-size: 14px;
+  color: var(--os-color-text-muted);
+}
+.budget {
+  margin: 12px 0 20px;
+}
+.budget > label,
+.budget form + p {
+  margin-top: 16px;
+}
+.budget form > p {
+  width: 100%;
+  color: var(--os-color-text);
+}
+.budget form {
+  justify-content: flex-start;
+}
+@media (max-width: 600px) {
+  .page {
+    gap: 18px;
+  }
+  .form {
+    gap: 10px;
+  }
+  .form label {
+    flex-basis: 100%;
+  }
+  .assignment {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .assignment > .identity,
+  .assignment > label:first-of-type:not(.identity + label) {
+    grid-column: 1/-1;
+  }
+  .form :is(input, select),
+  .budget > label select {
+    font-size: 16px;
+  }
+}
+.administrator {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 17em minmax(0, 1fr) auto;
+  margin-top: 20px;
+  font-size: 14px;
+}
+.administrator label {
+  font-weight: 650;
+  font-size: 16px;
+}
+.administrator p {
+  margin-top: 2px;
+}
+.administrator[data-action='revoke'] :is(label, button) {
+  color: var(--os-color-danger);
+}
+.administrator[data-action='revoke'] button {
+  border-color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+}
+.administrator[data-action='revoke'] button:hover:not(:disabled) {
+  background: var(--os-color-danger-border);
+}
+.identifier summary {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--os-color-accent);
+}
+.identifier > div {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 14px;
+  padding-bottom: 8px;
+}
+.identifier code {
+  display: block;
+  padding: 0;
+  background: none;
+  user-select: all;
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .administrator {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .administrator > div {
+    grid-column: 1/-1;
+  }
 }
