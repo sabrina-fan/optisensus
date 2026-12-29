@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { asRecord, type JsonRecord } from '../../lib/identity-client.ts'
 
 type WorkbenchData = {
@@ -32,7 +33,7 @@ function parseWorkbench(payload: unknown): WorkbenchData | undefined {
   return user && entry ? { user, entry, ordinaryUser: account?.role === 'user' } : undefined
 }
 
-export async function loadWorkbench(baseUrl: string, cookie: string): Promise<LoadResult> {
+async function requestWorkbench(baseUrl: string, cookie: string): Promise<LoadResult> {
   let status = 0
   let payload: unknown
   try {
@@ -55,3 +56,6 @@ export async function loadWorkbench(baseUrl: string, cookie: string): Promise<Lo
   const data = status === 200 ? parseWorkbench(payload) : undefined
   return data ? { kind: 'data', data } : { kind: 'unavailable', message: '工作台暂时无法进入，请稍后重试' }
 }
+
+// 同一次服务端渲染中，布局与页面共享同一次会话读取。
+export const loadWorkbench = cache(requestWorkbench)
