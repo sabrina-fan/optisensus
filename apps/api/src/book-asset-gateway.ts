@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessError, accessFail } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
+import { drainAssetOutboxRow } from './asset-outbox-drain.js'
 import { assetLibraryHolderId, referenceHolderId, type UploadIntentRecord } from './asset-records.js'
 import { AssetStoreConflict, type AssetStore } from './asset-store.js'
 import {
@@ -372,30 +373,12 @@ export class BookAssetGateway {
     return this.fetchSourceBytes(grant.url, source)
   }
 
-  private async drainOutbox(
-    assetStore: AssetStore,
-    platform: PlatformAssetsClient,
-    caller: PlatformCaller,
-    workspaceId: string,
-    ownerNamespace: string,
-  ): Promise<void> {
-    const rows = await assetStore.pendingOutbox(workspaceId, ownerNamespace)
-    for (const row of rows) {
-      try {
-        await platform.releaseHold(caller, row.platformVersionId, row.holderId)
-        await assetStore.markOutboxDone(row.id)
-      } catch {
-        await assetStore.markOutboxAttempt(row.id)
-      }
-    }
-  }
-
   async discardSource(context: BookGatewayContext, source: BookSourceRecord): Promise<void> {
     const assetStore = await this.assets.store()
     const platform = this.platform()
     const caller = this.callerOf(context)
     const { workspaceId, ownerNamespace } = context.scope
-    await assetStore.markAssetDeleted({
+    const deleted = await assetStore.markAssetDeleted({
       workspaceId,
       ownerNamespace,
       assetId: source.assetId,
@@ -404,7 +387,7 @@ export class BookAssetGateway {
       platformVersionId: source.versionId,
       holderId: assetLibraryHolderId(source.assetId),
     })
-    await assetStore.releaseReference({
+    const released = await assetStore.releaseReference({
       referenceId: source.referenceId,
       assetId: source.assetId,
       projectId: context.bookId,
@@ -412,6 +395,23 @@ export class BookAssetGateway {
       ownerNamespace,
       outboxId: `obx_${randomUUID()}`,
     })
-    await this.drainOutbox(assetStore, platform, caller, workspaceId, ownerNamespace)
+    const owner = `book-discard:${randomUUID()}`
+    const deps = { assetStore, platform, caller, ...context.scope }
+    for (const target of [deleted?.outbox, released?.outbox]) {
+      if (!target) continue
+      const now = new Date()
+      const expiresAt = new Date(now.getTime() + this.timeoutMs() + 30_000)
+      const { id, holderId } = target
+      const platformVersionId = source.versionId
+      const row = await assetStore.claimOutboxLease(id, owner, now, expiresAt, {
+        where: { workspaceId, ownerNamespace, operation: 'release', platformVersionId, holderId },
+      })
+      if (!row) continue
+      try {
+        await drainAssetOutboxRow(deps, row)
+      } finally {
+        await assetStore.releaseOutboxLease(row.id, owner, row.leaseToken).catch(() => undefined)
+      }
+    }
   }
 }
