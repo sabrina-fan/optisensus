@@ -1,0 +1,58 @@
+.board {
+  composes: frame from './BoardLayout.module.css';
+  composes: controlScope;
+  color: var(--os-color-text);
+  background: var(--os-color-bg);
+  font-size: 14px;
+  --board-line: 1px solid var(--os-color-border);
+  --board-lift: 0 5px 18px #15213814, 0 2px 4px #1521380a;
+}
+/* 组件根节点组合 controlScope，保证控件基础规则始终先于各自的局部覆盖。 */
+.controlScope :is(button, a, select) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  padding: 7px 10px;
+  min-height: 34px;
+  border-radius: 9px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.controlScope :is(button, a, select):hover,
+.controlScope [aria-pressed='true'] {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+.controlScope button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+.controlScope :focus-visible {
+  outline: 3px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+.controlScope .primary,
+.controlScope :global(.os-button--primary) {
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+}
+.controlScope :global(.os-button--primary):hover:not(:disabled) {
+  background: var(--os-color-accent-hover);
+  color: var(--os-color-on-accent);
+}
+.board > footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  flex-wrap: wrap;
+  border-bottom: var(--board-line);
+  background: var(--os-color-surface);
+  font-size: 12px;
+  color: var(--os-color-text-muted);
+}

@@ -1,0 +1,120 @@
+/* 节点圆角统一由 CanvasStudio 的 stage 规则按普通节点与分组设置。 */
+.node {
+  position: absolute;
+  pointer-events: auto;
+  cursor: grab;
+  padding: 9px 12px;
+  --tint: var(--os-color-accent);
+  display: flex;
+  flex-direction: column;
+  background: var(--os-color-surface);
+  border: var(--board-line);
+  box-shadow: var(--board-lift);
+  color: var(--os-color-text);
+}
+.node:active {
+  cursor: grabbing;
+}
+.node[data-selected='true'] {
+  outline: 2px solid var(--tint);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--tint) 14%, transparent);
+}
+.node[data-dim='true']:not(:hover, :focus-within) {
+  opacity: 0.35;
+}
+.node header {
+  display: flex;
+  gap: var(--os-space-2);
+  align-items: center;
+  flex-shrink: 0;
+  margin-bottom: 5px;
+}
+.node header i {
+  display: grid;
+  place-items: center;
+  font: 600 15px system-ui;
+  color: white;
+  width: 26px;
+  height: 26px;
+  background: var(--tint);
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+.node strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.node small {
+  color: var(--tint);
+  font-weight: 600;
+  white-space: nowrap;
+}
+:global([data-theme='light']) .node header small {
+  color: var(--os-color-accent-soft-text);
+}
+.node header button {
+  margin-left: auto;
+  padding: var(--os-space-1);
+  min-height: 28px;
+  color: var(--os-color-text-muted);
+}
+.node p {
+  color: var(--os-color-text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  line-height: 1.7;
+  font-size: 16px;
+  margin: 8px 0;
+}
+.node :is(img, video, audio) {
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  margin: auto;
+  flex: 1;
+}
+.node .port {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  transform: translate(-50%, -50%);
+  padding: 0;
+}
+.port::before {
+  transform: translateX(var(--port-shift)) scale(var(--port-scale));
+  content: '';
+  height: 13px;
+  width: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--os-color-surface);
+  background: var(--tint);
+  box-shadow: 0 0 0 1px var(--tint);
+}
+.hover {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  right: 4px;
+  visibility: hidden;
+  display: flex;
+  background: var(--os-color-surface);
+  border-radius: var(--os-radius-sm);
+  box-shadow: var(--board-lift);
+}
+.node:is(:hover, :focus-within, [data-selected='true']) .hover {
+  visibility: visible;
+}
+.hover::before {
+  content: '';
+  position: absolute;
+  inset: 100% 0 -6px;
+}
+.node audio {
+  max-height: 46px;
+}
+.node img,
+.node video {
+  background: var(--os-color-surface-muted);
+}

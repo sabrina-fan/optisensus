@@ -1,0 +1,136 @@
+/* 工具栏始终位于 CanvasStudio 的 stage 中，禁止折行由 stage 层统一控制。 */
+.bar {
+  composes: controlScope from './Board01Base.module.css';
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-bottom: var(--board-line);
+  background: var(--os-color-surface);
+}
+.bar strong {
+  font-size: 15px;
+  max-width: 32ch;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin-right: 6px;
+}
+.bar button {
+  gap: 6px;
+  font-size: 13px;
+}
+.count {
+  margin-right: auto;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+.palette {
+  display: flex;
+}
+.menu {
+  position: absolute;
+  padding: 5px;
+  display: flex;
+  gap: 2px;
+  align-items: stretch;
+  flex-direction: column;
+  min-width: 168px;
+  z-index: 2;
+  background: var(--os-color-surface);
+  border: var(--board-line);
+  border-radius: 15px;
+  box-shadow: var(--board-lift);
+  color: var(--os-color-text);
+}
+.menu .palette button {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.palette button::before {
+  content: '+';
+  color: var(--os-color-accent);
+  margin-right: var(--os-space-1);
+}
+.palette button[data-kind]::before {
+  display: inline-grid;
+  place-items: center;
+  background: var(--chip);
+  color: white;
+  border-radius: 5px;
+  width: 19px;
+  height: 19px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  content: attr(data-icon);
+}
+.palette [data-kind='text'] {
+  --chip: #a15602;
+}
+.palette [data-kind='image'] {
+  --chip: #b03e25;
+}
+.palette [data-kind='video'] {
+  --chip: #aa275d;
+}
+.palette [data-kind='audio'] {
+  --chip: #006d65;
+}
+.palette [data-kind='panorama'] {
+  --chip: #4255ad;
+}
+.palette [data-kind='director'] {
+  --chip: #176d47;
+}
+.palette [data-kind='config'] {
+  --chip: #764786;
+}
+.menu .palette {
+  flex-direction: column;
+}
+dialog.menu {
+  width: 184px;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 10px;
+}
+dialog.menu strong {
+  padding: 6px 10px;
+}
+.links {
+  position: absolute;
+  right: 12px;
+  top: 54px;
+  padding: 5px;
+  display: flex;
+  gap: 2px;
+  align-items: stretch;
+  flex-direction: column;
+  min-width: 168px;
+  max-width: min(600px, calc(100% - 24px));
+  max-height: 70vh;
+  overflow: auto;
+  z-index: 2;
+  background: var(--os-color-surface);
+  border: var(--board-line);
+  border-radius: 15px;
+  box-shadow: var(--board-lift);
+  color: var(--os-color-text);
+}
+.links section {
+  display: grid;
+  padding: 10px;
+  border-top: var(--board-line);
+}
+.links > * {
+  flex-shrink: 0;
+}
+.links :is(input, select, fieldset, section, div) {
+  min-width: 0;
+  max-width: 100%;
+}
+.links [data-canvas-source='delivery'] > section {
+  display: block;
+  overflow: auto;
+}
