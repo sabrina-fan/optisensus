@@ -54,6 +54,7 @@ function technicalText(content: HTMLElement) {
 }
 
 export function TechnicalDetails({ user, selection, detail, task, usage }: Props) {
+  const [open, setOpen] = useState(false)
   const content = useRef<HTMLDivElement>(null)
   const [feedback, setFeedback] = useState('')
   async function copy() {
@@ -66,7 +67,13 @@ export function TechnicalDetails({ user, selection, detail, task, usage }: Props
     }
   }
   return (
-    <details className={styles.technical} onToggle={() => setFeedback('')}>
+    <details
+      className={styles.technical}
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open)
+        setFeedback('')
+      }}
+    >
       <summary>技术详情</summary>
       <button type="button" className="os-button" onClick={() => void copy()}>
         复制技术详情
@@ -76,9 +83,9 @@ export function TechnicalDetails({ user, selection, detail, task, usage }: Props
         <h3>身份与任务</h3>
         <p>用户 ID · {user.id}</p>
         <IntegrationMeta user={user} selection={selection} />
-        <TaskIdentifiers task={task} />
-        {detail && <VersionDetails detail={detail} />}
-        {usage && <RawUsage usage={usage} />}
+        {open && <TaskIdentifiers task={task} />}
+        {open && detail && <VersionDetails detail={detail} />}
+        {usage && <RawUsage usage={usage} open={open} />}
       </div>
     </details>
   )

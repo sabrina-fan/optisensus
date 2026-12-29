@@ -1,10 +1,10 @@
+import { BudgetUnitTotals } from '../BudgetUnitTotals.tsx'
+import styles from './integration.module.css'
 import { decimalFromMicros } from '../../../lib/cny.ts'
 import { feeUnit } from '../../../lib/usage-amount.ts'
 import { budgetTotalsByUnit, unitLabel, unknownFeeLabel, displayAccount } from '../../../lib/usage-units.ts'
 import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
 import type { UsageLedgerEntry, UsageReservation, UsageSummary } from '../../../lib/integration-types.ts'
-
-import { BudgetUnitTotals } from '../BudgetUnitTotals.tsx'
 
 function AccountRow({ account }: { account: ReturnType<typeof displayAccount> }) {
   return (
@@ -55,13 +55,13 @@ function LedgerRow({ entry }: { entry: UsageLedgerEntry }) {
 function LedgerTable({ entries }: { entries: readonly UsageLedgerEntry[] }) {
   if (entries.length === 0) {
     return (
-      <p className="integration-empty" data-testid="integration-ledger-empty">
+      <p className={styles.empty} data-testid="integration-ledger-empty">
         尚无账本记录。
       </p>
     )
   }
   return (
-    <table className="integration-table" data-testid="integration-ledger-table">
+    <table data-testid="integration-ledger-table">
       <thead>
         <tr>
           <th>单位</th>
@@ -84,15 +84,15 @@ function LedgerTable({ entries }: { entries: readonly UsageLedgerEntry[] }) {
 export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined }) {
   const accounts = usage?.accounts.map(displayAccount) ?? []
   return (
-    <section className="integration-section integration-usage" data-testid="integration-ledger">
-      <div className="integration-current">
+    <section className={styles.usage} data-testid="integration-ledger">
+      <div className={styles.current}>
         <h2>用量与账本</h2>
         <span data-testid="integration-ledger-badge">
           <span data-testid="integration-ledger-count">{usage?.counts.ledgerEntries ?? 0}</span> 条记录
         </span>
       </div>
       {!usage ? (
-        <p className="integration-empty" data-testid="integration-ledger-pending">
+        <p className={styles.empty} data-testid="integration-ledger-pending">
           任务结算后显示用量与账本。
         </p>
       ) : (
@@ -109,7 +109,7 @@ export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined })
 
 function KeyAmounts({ accounts }: { accounts: ReturnType<typeof displayAccount>[] }) {
   return (
-    <div className="integration-amounts">
+    <div className={styles.amounts}>
       {budgetTotalsByUnit(accounts).map((row) => {
         const fee = row.unit === feeUnit
         const amount = (value: bigint | null) => {
@@ -141,23 +141,25 @@ function KeyAmounts({ accounts }: { accounts: ReturnType<typeof displayAccount>[
   )
 }
 
-export function RawUsage({ usage }: { usage: UsageSummary }) {
+export function RawUsage({ usage, open }: { usage: UsageSummary; open: boolean }) {
   const accounts = usage.accounts.map(displayAccount)
   return (
     <>
       <BudgetUnitTotals showCny accounts={accounts} testPrefix="integration-total" />
-      <div className="integration-two-col">
-        <div>
-          <h3>预算账户</h3>
-          <ul className="integration-list" data-testid="integration-accounts">
-            {accounts.map((account) => (
-              <AccountRow key={account.id} account={account} />
-            ))}
-          </ul>
-        </div>
+      <div className={styles.columns}>
+        {open && (
+          <div>
+            <h3>预算账户</h3>
+            <ul className={styles.list} data-testid="integration-accounts">
+              {accounts.map((account) => (
+                <AccountRow key={account.id} account={account} />
+              ))}
+            </ul>
+          </div>
+        )}
         <div>
           <h3>预占记录</h3>
-          <ul className="integration-list" data-testid="integration-reservations">
+          <ul className={styles.list} data-testid="integration-reservations">
             {usage.reservations.map((reservation) => (
               <ReservationRow key={reservation.id} reservation={reservation} />
             ))}

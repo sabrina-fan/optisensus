@@ -1,3 +1,4 @@
+import styles from './integration.module.css'
 import type { AssetPanelData, TaskSummary, UsageSummary } from '../../../lib/integration-types.ts'
 import type { ProjectSummary, WorkbenchEntry, WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { IntegrationUsage } from './IntegrationUsage.tsx'
@@ -25,7 +26,7 @@ export function IntegrationMeta({
 }) {
   const { workspace, workbench, project } = selection
   return (
-    <dl className="meta integration-meta">
+    <dl className={styles.meta}>
       <div>
         <dt>当前身份</dt>
         <dd data-testid="integration-identity" data-user-id={user.id}>
@@ -59,19 +60,22 @@ function AssetDetailView({ detail }: { detail: NonNullable<AssetPanelData['detai
   const currentId = reference?.versionId ?? asset.currentVersion?.versionId
   return (
     <div data-testid="integration-asset" data-asset-id={asset.id}>
-      <span data-testid="integration-versions">
+      <div className={styles.versions} data-testid="integration-versions">
         {versions.map((version) => (
-          <span
+          <details
             key={version.versionId}
             data-testid={'integration-version-v' + version.versionNumber}
             data-version-id={version.versionId}
             data-version-number={version.versionNumber}
           >
-            {asset.name} v{version.versionNumber}
-            {version.versionId === currentId ? '（当前引用）' : ' '}
-          </span>
+            <summary>
+              {asset.name} v{version.versionNumber}
+              {version.versionId === currentId ? '（当前引用）' : ' '}
+            </summary>
+            <code>{version.sha256}</code>
+          </details>
         ))}
-      </span>
+      </div>
     </div>
   )
 }
@@ -79,15 +83,15 @@ function AssetDetailView({ detail }: { detail: NonNullable<AssetPanelData['detai
 export function AssetSection({ state }: { state: AssetViewState }) {
   if (state.loading) {
     return (
-      <section className="integration-section" data-testid="integration-asset-section">
+      <section data-testid="integration-asset-section">
         <p data-testid="integration-asset-loading">正在加载合成样片…</p>
       </section>
     )
   }
   if (state.error) {
     return (
-      <section className="integration-section" data-testid="integration-asset-section">
-        <p className="integration-error" data-testid="integration-asset-error" role="alert">
+      <section data-testid="integration-asset-section">
+        <p className={styles.error} data-testid="integration-asset-error" role="alert">
           {state.error}
         </p>
       </section>
@@ -96,15 +100,15 @@ export function AssetSection({ state }: { state: AssetViewState }) {
   const detail = state.data?.detail
   if (!detail) {
     return (
-      <section className="integration-section" data-testid="integration-asset-section">
-        <p className="integration-empty" data-testid="integration-asset-empty">
+      <section data-testid="integration-asset-section">
+        <p className={styles.empty} data-testid="integration-asset-empty">
           当前项目暂无合成样片。
         </p>
       </section>
     )
   }
   return (
-    <section className="integration-section" data-testid="integration-asset-section">
+    <section data-testid="integration-asset-section">
       <AssetDetailView detail={detail} />
     </section>
   )
@@ -124,7 +128,7 @@ function TaskButtons({
   onReconcile: () => void
 }) {
   return (
-    <div className="integration-actions">
+    <div className={styles.actions}>
       <button
         type="button"
         className={canReconcile ? 'os-button' : 'os-button os-button--primary'}
@@ -143,7 +147,7 @@ function TaskButtons({
       >
         对账与结算
       </button>
-      {busy ? <span className="integration-busy">处理中…</span> : null}
+      {busy ? <span className={styles.busy}>处理中…</span> : null}
     </div>
   )
 }
@@ -160,7 +164,7 @@ function taskField(task: TaskSummary | undefined, key: keyof TaskSummary): strin
 
 export function TaskIdentifiers({ task }: { task: TaskSummary | undefined }) {
   return (
-    <dl className="meta">
+    <dl className={styles.meta}>
       <div>
         <dt>任务状态</dt>
         <dd>{displayText(task?.status)}</dd>
@@ -214,7 +218,7 @@ function TaskPanelLayout({
 }) {
   return (
     <div
-      className="integration-result"
+      className={styles.result}
       data-testid="integration-result"
       data-busy={busy ? 'true' : 'false'}
       data-status={taskField(task, 'status')}
@@ -228,7 +232,7 @@ function TaskPanelLayout({
       </strong>
       <span data-testid="integration-progress">{task ? `${task.progress}%` : '—'}</span>
       {error ? (
-        <p className="integration-error" data-testid="integration-error" role="alert">
+        <p className={styles.error} data-testid="integration-error" role="alert">
           {error}
         </p>
       ) : null}
@@ -256,8 +260,8 @@ export function TaskPanel({
   onReconcile: () => void
 }) {
   return (
-    <section className="integration-section integration-task" data-testid="integration-task-section">
-      <div className="integration-current">
+    <section className={styles.task} data-testid="integration-task-section">
+      <div className={styles.current}>
         <h2>合成任务与对账</h2>
         <TaskPanelLayout task={task} usage={usage} busy={busy} error={error} />
       </div>

@@ -279,7 +279,10 @@ export default function Home() {
             void check()
           }}
         />
-        <StatusMeta body={checking ? emptyStatus : body} ready={view.state === 'ready'} />
+        <details className={styles.diagnostics}>
+          <summary>技术详情</summary>
+          <StatusMeta body={checking ? emptyStatus : body} ready={view.state === 'ready'} />
+        </details>
       </section>
     </AppShell>
   )
