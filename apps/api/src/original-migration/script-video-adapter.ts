@@ -4,11 +4,13 @@ import type {
   ScriptRow,
   ScriptSettings,
   ScriptSnapshot,
+  ScriptVideoCopyRecord,
+  ScriptVideoVersionRecord,
 } from '../script-video/types.ts'
-import type { AdapterContext, AdapterMapping, AdapterResult } from './adapter-types.ts'
+import type { AdapterContext, AdapterResult } from './adapter-types.ts'
 import { manifestFile, metrics, preservedResult, safeErrorCode, target } from './adapter-util.ts'
 import { readVerifiedSourceFile } from './catalog.ts'
-import { ownerNamespaceFor, type MigrationTarget } from './types.ts'
+import { ownerNamespaceFor } from './types.ts'
 import { deterministicId, digestJson, isRecord, recordArray, sanitizeValue, sha256, text } from './util.ts'
 
 type JsonObject = Record<string, unknown>
@@ -92,32 +94,30 @@ function normalizedGraph(
   return { rows, nodes, edges }
 }
 
-function mappedTopLevelFields(): Set<string> {
-  return new Set(['id', 'title', 'createdAt', 'updatedAt', 'nodes', 'connections'])
-}
+const mappedFields = new Set(['id', 'title', 'createdAt', 'updatedAt', 'nodes', 'connections'])
 
-export async function runScriptVideoAdapter(context: AdapterContext): Promise<AdapterResult> {
-  const file = manifestFile(context.unit)
-  const data = parseObject(await readVerifiedSourceFile(file))
-  if (data === null || !isRecord(data.project)) {
-    return preservedResult({
-      unit: context.unit,
-      reasonCodes: ['SCRIPT_VIDEO_UNPARSEABLE', 'ORIGINAL_RETAINED'],
-    })
-  }
-  const project = data.project
+function unmappedFields(data: JsonObject, project: JsonObject) {
   const unmapped: string[] = []
-  const mappedFields = mappedTopLevelFields()
   for (const key of Object.keys(project)) if (!mappedFields.has(key)) unmapped.push(`project.${key}`)
   for (const key of Object.keys(data)) if (key !== 'project' && key !== 'files') unmapped.push(key)
-  const graph = normalizedGraph(project, unmapped)
+  return unmapped
+}
+
+type ScriptCopy = { copy: ScriptVideoCopyRecord; version: ScriptVideoVersionRecord }
+
+function prepareCopy(
+  context: AdapterContext,
+  sourceKey: string,
+  project: JsonObject,
+  rows: ScriptRow[],
+): ScriptCopy {
   const settings = defaultSettings()
-  const name = text(project.title, `legacy-script-video-${file.sourceKey.slice(4, 12)}`)
+  const name = text(project.title, `legacy-script-video-${sourceKey.slice(4, 12)}`)
   const snapshot: ScriptSnapshot = {
     format: 'optisensus.script-video@1',
     name,
     sourceExampleId: null,
-    rows: graph.rows,
+    rows,
     settings,
   }
   const snapshotDigest = digestJson(snapshot)
@@ -125,73 +125,63 @@ export async function runScriptVideoAdapter(context: AdapterContext): Promise<Ad
     workspaceId: context.scope.workspaceId,
     ownerNamespace: ownerNamespaceFor(context.scope, 'ic'),
     workbench: 'ic' as const,
-    projectId: deterministicId('prj', sha256(`script-video-project:${file.sourceKey}`), 24),
+    projectId: deterministicId('prj', sha256(`script-video-project:${sourceKey}`), 24),
     ownerUserId: context.scope.userId,
   }
-  const copyId = deterministicId('svc', sha256(`script-video-copy:${file.sourceKey}`), 24)
+  const copyId = deterministicId('svc', sha256(`script-video-copy:${sourceKey}`), 24)
   const createdAt = text(project.createdAt, context.now.toISOString())
   const updatedAt = text(project.updatedAt, createdAt)
-  const store = context.deps.scriptVideo
-  const mappings: AdapterMapping[] = []
-  const targets: MigrationTarget[] = []
-  let status: 'created' | 'reused' | 'candidate' = 'candidate'
-  if (store !== undefined) {
-    try {
-      const existing = await store.findCopy(scope, copyId)
-      const existingVersion = existing === null ? null : await store.findVersion(scope, copyId, 1)
-      if (existing === null) {
-        await store.createCopyWithVersion(
-          {
-            id: copyId,
-            scope,
-            requestKey: `legacy-script-video:${file.sourceKey}`,
-            requestHash: snapshotDigest,
-            sourceExampleId: null,
-            name,
-            latestVersion: 1,
-            createdByUserId: context.scope.userId,
-            createdAt,
-            updatedAt,
-          },
-          {
-            id: deterministicId('svv', sha256(`${copyId}:1`), 24),
-            scope,
-            copyId,
-            version: 1,
-            name,
-            sourceExampleId: null,
-            snapshot,
-            snapshotDigest,
-            createdByUserId: context.scope.userId,
-            createdAt,
-          },
-        )
-        status = 'created'
-      } else if (existingVersion?.snapshotDigest === snapshotDigest) {
-        status = 'reused'
-      } else {
-        unmapped.push('script_video_existing_target_differs')
-      }
-    } catch (error) {
-      unmapped.push(`script_video_write_${safeErrorCode(error)}`)
+  const copy: ScriptVideoCopyRecord = {
+    id: copyId,
+    scope,
+    requestKey: `legacy-script-video:${sourceKey}`,
+    requestHash: snapshotDigest,
+    sourceExampleId: null,
+    name,
+    latestVersion: 1,
+    createdByUserId: context.scope.userId,
+    createdAt,
+    updatedAt,
+  }
+  const version: ScriptVideoVersionRecord = {
+    id: deterministicId('svv', sha256(`${copyId}:1`), 24),
+    scope,
+    copyId,
+    version: 1,
+    name,
+    sourceExampleId: null,
+    snapshot,
+    snapshotDigest,
+    createdByUserId: context.scope.userId,
+    createdAt,
+  }
+  return { copy, version }
+}
+
+async function saveCopy(
+  store: AdapterContext['deps']['scriptVideo'],
+  { copy, version }: ScriptCopy,
+  unmapped: string[],
+): Promise<'created' | 'reused' | 'candidate'> {
+  if (!store) return 'candidate'
+  try {
+    const existing = await store.findCopy(copy.scope, copy.id)
+    if (existing === null) {
+      await store.createCopyWithVersion(copy, version)
+      return 'created'
     }
+    const first = await store.findVersion(copy.scope, copy.id, 1)
+    if (first?.snapshotDigest === version.snapshotDigest) return 'reused'
+    unmapped.push('script_video_existing_target_differs')
+  } catch (error) {
+    unmapped.push(`script_video_write_${safeErrorCode(error)}`)
   }
-  if (status !== 'candidate') {
-    mappings.push({
-      sourceKey: file.sourceKey,
-      targetKind: 'script_video_copy',
-      targetId: copyId,
-      status,
-      reasonCodes: ['SCRIPT_VIDEO_MAPPED', 'ORIGINAL_TOPOLOGY_PRESERVED'],
-    })
-    targets.push(target('script_video_copy', copyId, status, 'retained'))
-  }
-  const manifestMedia = Array.isArray(data.files) ? data.files.length : 0
-  const mediaFiles = context.unit.files.filter((entry) =>
-    ['mp4', 'mov', 'png', 'jpg', 'jpeg', 'webp'].includes(entry.extension),
-  ).length
-  const fileOutcomes = context.unit.files.map((entry) => {
-    if (entry.sourceKey === file.sourceKey && status !== 'candidate') {
+  return 'candidate'
+}
+
+function outcomes(context: AdapterContext, manifestKey: string, copyId: string | undefined) {
+  return context.unit.files.map((entry) => {
+    if (entry.sourceKey === manifestKey && copyId !== undefined) {
       return {
         sourceKey: entry.sourceKey,
         disposition: 'mapped' as const,
@@ -206,8 +196,31 @@ export async function runScriptVideoAdapter(context: AdapterContext): Promise<Ad
       reasonCodes: ['MEDIA_OR_ATTACHMENT_PRESERVED'],
     }
   })
+}
+
+export async function runScriptVideoAdapter(context: AdapterContext): Promise<AdapterResult> {
+  const file = manifestFile(context.unit)
+  const data = parseObject(await readVerifiedSourceFile(file))
+  if (data === null || !isRecord(data.project)) {
+    return preservedResult({
+      unit: context.unit,
+      reasonCodes: ['SCRIPT_VIDEO_UNPARSEABLE', 'ORIGINAL_RETAINED'],
+    })
+  }
+  const project = data.project
+  const unmapped = unmappedFields(data, project)
+  const graph = normalizedGraph(project, unmapped)
+  const records = prepareCopy(context, file.sourceKey, project, graph.rows)
+  const status = await saveCopy(context.deps.scriptVideo, records, unmapped)
+  const copyId = records.copy.id
+  const mapped = status !== 'candidate'
+  const reasonCodes = ['SCRIPT_VIDEO_MAPPED', 'ORIGINAL_TOPOLOGY_PRESERVED']
+  const manifestMedia = Array.isArray(data.files) ? data.files.length : 0
+  const mediaFiles = context.unit.files.filter((entry) =>
+    ['mp4', 'mov', 'png', 'jpg', 'jpeg', 'webp'].includes(entry.extension),
+  ).length
   return {
-    status: status === 'candidate' ? 'raw_preserved' : 'mapped',
+    status: mapped ? 'mapped' : 'raw_preserved',
     metrics: metrics([
       ['projects', 1],
       ['nodes', graph.nodes.length],
@@ -216,12 +229,22 @@ export async function runScriptVideoAdapter(context: AdapterContext): Promise<Ad
       ['manifest_media', manifestMedia],
       ['media_files', mediaFiles],
     ]),
-    targets,
-    mappings,
-    fileOutcomes,
+    targets: mapped ? [target('script_video_copy', copyId, status, 'retained')] : [],
+    mappings: mapped
+      ? [
+          {
+            sourceKey: file.sourceKey,
+            targetKind: 'script_video_copy',
+            targetId: copyId,
+            status,
+            reasonCodes: [...reasonCodes],
+          },
+        ]
+      : [],
+    fileOutcomes: outcomes(context, file.sourceKey, mapped ? copyId : undefined),
     missingReferenceDigests: [],
     unmappedFields: [...new Set(unmapped)].sort(),
-    reasonCodes: ['SCRIPT_VIDEO_MAPPED', 'ORIGINAL_TOPOLOGY_PRESERVED'],
+    reasonCodes,
     originalPreserved: true,
   }
 }
