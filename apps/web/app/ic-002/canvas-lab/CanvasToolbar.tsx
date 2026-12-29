@@ -29,11 +29,9 @@ type ToolbarButtonProps = {
 }
 
 function ToolbarButton(props: ToolbarButtonProps) {
-  const className = props.active === true ? styles.buttonActive : styles.button
   return (
     <button
       type="button"
-      className={className}
       data-testid={props.testId}
       aria-pressed={props.active}
       disabled={props.disabled}

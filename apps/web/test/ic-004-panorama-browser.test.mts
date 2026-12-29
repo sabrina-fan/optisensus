@@ -121,6 +121,11 @@ test('摄像机面板：逐项编辑机型、镜头、焦距、光圈与提示�
   const active = activeHarness()
   const { context, page, blocked } = await active.openPage()
   try {
+    const primary = await page.getByTestId('panorama-canvas').boundingBox()
+    assert.ok(
+      primary && primary.y >= 0 && primary.y < page.viewportSize()!.height * 0.25,
+      '首屏直接显示工作区',
+    )
     await verifyCameraEditing(page)
     await applyView(page, '90', '0', '60')
     await waitView(page, 90, 0, 60)
