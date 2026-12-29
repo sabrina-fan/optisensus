@@ -1,3 +1,4 @@
+import { loadWorkbench } from '../../workbench/workbench-session.ts'
 import { roleLabel } from '../../../lib/workbench-model.ts'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -85,12 +86,14 @@ export default async function CanvasArchivePage({ searchParams }: CanvasPageProp
       <CanvasNotice testId="canvas-archive-unavailable" title="画布项目暂不可用" message={listed.message} />
     )
   }
-  return renderLibrary(listed.kind === 'denied' ? [] : listed.data, await searchParams)
+  return renderLibrary(listed.kind === 'denied' ? [] : listed.data, await searchParams, baseUrl, cookie)
 }
 
-function renderLibrary(
+async function renderLibrary(
   entries: readonly WorkspaceEntry[],
   { workspaceId, canvasId }: Awaited<CanvasPageProps['searchParams']>,
+  baseUrl: string,
+  cookie: string,
 ) {
   if (
     canvasId !== undefined &&
@@ -116,9 +119,19 @@ function renderLibrary(
       />
     )
   }
+  const session = await loadWorkbench(baseUrl, cookie)
+  if (session.kind === 'redirect') redirect(session.to)
+  if (session.kind !== 'data') {
+    return (
+      <CanvasNotice testId="canvas-archive-unavailable" title="画布项目暂不可用" message={session.message} />
+    )
+  }
+  const { id, name, email } = session.data.user
+  const identity = { id, name, email }
   return (
     <CanvasArchiveWorkbench
-      key={JSON.stringify([workspaceId, canvasId])}
+      key={JSON.stringify([id, workspaceId, canvasId])}
+      user={identity}
       navigation={buildShellNavigation(entries)}
       workspaces={workspaces}
       canvasId={canvasId}
