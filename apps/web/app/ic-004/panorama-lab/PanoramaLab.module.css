@@ -3,7 +3,6 @@
   overflow-wrap: anywhere;
 }
 .panel + .panel,
-.transferGrid,
 .footer {
   margin-top: 28px;
   padding-top: 20px;
@@ -25,9 +24,6 @@
 .panelHeader,
 .cameraCardTop {
   justify-content: space-between;
-}
-.panelHeader {
-  margin-bottom: 14px;
 }
 .panelHeader h1,
 .panelTitle {
@@ -55,7 +51,6 @@
 .panelHint {
   margin: -4px 0 16px;
 }
-.panoramaGrid,
 .controlsColumn,
 .transferGrid,
 .cameraGrid,
@@ -64,9 +59,9 @@
   gap: 20px;
   align-items: start;
 }
-.panoramaGrid {
-  grid-template-columns: minmax(0, 1fr) minmax(325px, 30%);
-  gap: 28px;
+.panel {
+  --workspace-rail: min(68%, calc(100% - 365px));
+  --workspace-gap: 18px;
 }
 .viewerFrame,
 .controlBlock,
@@ -165,6 +160,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .transferGrid {
+  width: 100%;
   gap: 28px;
 }
 .jsonBox,
@@ -239,16 +235,12 @@
 .code {
   font-size: 0.8125rem;
 }
-@media (min-width: 1000px) {
+@container workspace (width > 940px) {
   .controlsColumn {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 999px) {
-  .panoramaGrid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
   .cameraGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

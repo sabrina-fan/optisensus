@@ -188,6 +188,14 @@ test('IC-004 视频选用非默认机身、镜头、焦距和光圈，网关收�
   const runtime = await setupVideoRuntime()
   t.after(() => runtime.close())
   const verify = setupProfile(runtime, 'video')
+  const amount = { currency: 'CNY' as const, amount: '0.000080' }
+  runtime.services.modelSimulator.setModelCost({
+    profileKey: 'ic-camera',
+    priceVersion: 'test-video-price-v1',
+    estimatedCny: amount,
+    calculatedCny: amount,
+    chargedCny: amount,
+  })
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } })
@@ -207,6 +215,8 @@ test('IC-004 视频选用非默认机身、镜头、焦距和光圈，网关收�
   assert.equal(modelRequests(runtime.services.modelSimulator, 'media.generate').length, 0)
   await fillPrompt(page, raw)
   await page.getByTestId('video-submit').click()
+  await expect(page.getByTestId('video-cost-confirm')).toContainText('渠道报价 ¥0.00008')
+  await page.getByRole('button', { name: '确认生成', exact: true }).click()
   await expect(page.getByTestId('video-task-status')).toHaveAttribute('data-status', 'succeeded', {
     timeout: 15000,
   })
@@ -216,6 +226,8 @@ test('IC-004 视频选用非默认机身、镜头、焦距和光圈，网关收�
   await page.screenshot({ path: fileURLToPath(new URL('video.png', shots)), fullPage: true })
   await page.getByLabel('启用镜头附词').uncheck()
   await page.getByTestId('video-submit').click()
+  await expect(page.getByTestId('video-cost-confirm')).toContainText('渠道报价 ¥0.00008')
+  await page.getByRole('button', { name: '确认生成', exact: true }).click()
   await expect(page.getByTestId('video-task-status')).toHaveCount(2)
   await expect(page.locator('[data-testid="video-task-status"][data-status="succeeded"]')).toHaveCount(2)
   verify(2, subject)

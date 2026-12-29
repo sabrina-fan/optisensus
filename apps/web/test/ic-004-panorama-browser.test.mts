@@ -137,6 +137,7 @@ test('摄像机面板：逐项编辑机型、镜头、焦距、光圈与提示�
       path: active.screenshotPath('panorama-lab.png'),
       fullPage: true,
     })
+    await active.verifyWorkspace(page)
     assert.deepEqual(blocked, [])
   } finally {
     await context.close()

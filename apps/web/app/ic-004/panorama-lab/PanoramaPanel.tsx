@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import { PanoramaSourceRow } from './PanoramaSourceRow.tsx'
 import { PanoramaTransfer } from './PanoramaTransfer.tsx'
 import { PanoramaViewInputs } from './PanoramaViewInputs.tsx'
@@ -10,6 +11,18 @@ import styles from './PanoramaLab.module.css'
 
 export function PanoramaPanel() {
   const session = usePanoramaSession()
+  const preview = {
+    label: '全景预览',
+    children: (
+      <PanoramaViewer
+        source={session.source}
+        view={session.view}
+        onViewChange={(next) => {
+          session.applyView(next)
+        }}
+      />
+    ),
+  }
   return (
     <section
       className={styles.panel}
@@ -20,18 +33,20 @@ export function PanoramaPanel() {
       data-fov={session.view.fov}
       data-hydrated={session.hydrated ? 'true' : 'false'}
     >
-      <div className={styles.panelHeader}>
-        <h1>全景图与镜头</h1>
-        <span className={styles.muted}>拖拽旋转 · 滚轮缩放 · 视角按图源保存在本机</span>
-      </div>
-      <div className={styles.panoramaGrid}>
-        <PanoramaViewer
-          source={session.source}
-          view={session.view}
-          onViewChange={(next) => {
-            session.applyView(next)
-          }}
-        />
+      <WorkspaceLayout
+        variant="editor"
+        label="图源与视角"
+        tools={preview}
+        toolbar={
+          <header className={styles.panelHeader}>
+            <h1>全景图与镜头</h1>
+            <span className={styles.muted}>拖拽旋转 · 滚轮缩放 · 视角按图源保存在本机</span>
+          </header>
+        }
+        actions={
+          <PanoramaTransfer source={session.source} view={session.view} onImported={session.adoptImported} />
+        }
+      >
         <div className={styles.controlsColumn}>
           <PanoramaSourceRow
             source={session.source}
@@ -46,8 +61,7 @@ export function PanoramaPanel() {
             }}
           />
         </div>
-      </div>
-      <PanoramaTransfer source={session.source} view={session.view} onImported={session.adoptImported} />
+      </WorkspaceLayout>
     </section>
   )
 }

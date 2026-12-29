@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,6 +49,45 @@ export class PanoramaHarness {
 
   fixturePath(name: string): string {
     return resolve(webDir, 'public/ic-004/fixtures', name)
+  }
+
+  async verifyWorkspace(page: Page) {
+    const preview = page.getByRole('region', { name: '全景预览' })
+    const controls = page.getByRole('region', { name: '图源与视角' })
+    const canvas = page.getByTestId('panorama-canvas')
+    const original = await canvas.elementHandle()
+    const input = page.getByTestId('view-yaw-input')
+    await input.fill('108')
+    for (const width of [390, 820, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await page.waitForFunction((theme) => document.documentElement.dataset.theme === theme, colorScheme)
+        await page.evaluate(async () => {
+          await document.fonts.ready
+          window.scrollTo(0, 0)
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        })
+        assert.equal(await preview.getByTestId('panorama-canvas').count(), 1)
+        assert.equal(await controls.getByTestId('view-apply').count(), 1)
+        assert.ok(await original?.evaluate((el) => el.isConnected))
+        assert.ok(await input.evaluate((el) => document.activeElement === el))
+        assert.equal(await input.inputValue(), '108')
+        assert.equal(await attr(page, 'panorama-panel', 'yaw'), '90')
+        assert.equal(await attr(page, 'camera-panel', 'focal'), '65')
+        const image = await canvas.boundingBox()
+        const params = await controls.boundingBox()
+        assert.ok(image && params)
+        if (width === 1440) assert.ok(image.width > params.width && image.x + image.width <= params.x)
+        else assert.ok(image.y + image.height <= params.y)
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+        await page.screenshot({
+          path: this.screenshotPath('editor-' + width + '-' + colorScheme + '.png'),
+          fullPage: true,
+          animations: 'disabled',
+        })
+      }
+    }
   }
 
   screenshotPath(name: string): string {

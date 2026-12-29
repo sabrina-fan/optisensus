@@ -352,7 +352,12 @@ main.lab {
   min-width: 4ch;
   text-align: center;
 }
-.clipboardPanel,
+.feedback {
+  width: 100%;
+}
+.clipboardPanel {
+  padding: 0 14px 12px;
+}
 .shortcutsPanel {
   padding: 12px 18px;
   border-block-start: 1px solid var(--os-color-border);
@@ -441,7 +446,7 @@ main.lab {
 }
 
 .status {
-  margin: 0 18px 4px;
+  margin: 0 14px 4px;
   font-size: 0.875rem;
   line-height: 1.45;
   color: var(--os-color-accent-soft-text);
@@ -460,7 +465,7 @@ main.lab {
 }
 
 .footnote {
-  margin: 0 18px;
+  margin: 0 14px;
   font-size: 0.8125rem;
   color: var(--os-color-accent-soft-text);
 }
