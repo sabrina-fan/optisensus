@@ -104,6 +104,8 @@ function operations(
 function reviewOperations(store: TaskStore, scope: import('../src/task-records.ts').TaskScope) {
   return {
     detail: (reviewId: string) => store.getBudgetReview({ ...scope, reviewId }),
+    evidence: (taskId: string, reason: string, executionId: string | null, now: Date) =>
+      store.markBudgetReview(taskId, scope, reason, { executionId, usageId: null, now }),
     bindRefs: (taskId: string, executionId: string, usageId: string) =>
       store.bindReservationReferences(taskId, scope, { executionId, usageId, now: new Date() }),
     markReview: (taskId: string, executionId: string, usageId: string) =>
@@ -266,4 +268,26 @@ test('待核对账在已结算与预留之和超过安全整数时仍准确抵�
   const result = await fixture.detail(reviewId)
   assert.equal(result.accounts[0]?.availableAmount, 0)
   assert.equal(result.reconciliation.consistent, true)
+})
+
+test('BPA-06 同一毫秒补齐待核引用和更换原因推进版本，重复证据无副作用', async (t) => {
+  const f = await ledger(t, 'review-evidence', 50)
+  const task = 'review-evidence'
+  const now = new Date()
+  await f.reserve(task)
+  await f.evidence(task, 'usage_reference_missing', null, now)
+  const first = (await f.read()).reservations[0]!
+  assert.equal(first.reviewVersion, 1)
+  await f.evidence(task, 'usage_reference_missing', 'exec-1', now)
+  const changed = await f.read()
+  assert.ok(changed.reservations.every((row) => row.reviewVersion === 2 && row.executionId === 'exec-1'))
+  await f.evidence(task, 'usage_reference_missing', 'exec-1', now)
+  assert.deepEqual(await f.read(), changed)
+  await f.evidence(task, 'usage_reference_mismatch', 'exec-1', now)
+  assert.ok((await f.read()).reservations.every((row) => row.reviewVersion === 3))
+  await f.bindRefs(task, 'exec-1', 'use-1')
+  const bound = await f.read()
+  assert.ok(bound.reservations.every((row) => row.reviewVersion === 4))
+  await f.bindRefs(task, 'exec-1', 'use-1')
+  assert.deepEqual(await f.read(), bound)
 })

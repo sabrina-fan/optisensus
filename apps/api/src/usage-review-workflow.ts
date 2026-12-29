@@ -277,6 +277,9 @@ async function runReviewTransaction(
   const existing = await db.findAction(tx, rows[0]!.taskId, input.idempotencyKey)
   if (existing !== null) return replayReviewAction(existing, input.actorUserId, requestDigest)
   const before = snapshotGroup(rows, input.reviewId)
+  if (before.version !== input.expectedVersion) {
+    throw new TaskError('BUDGET_REVIEW_CONFLICT', '核对依据已更新，请刷新后再确认')
+  }
   const plan: ReviewActionPlan = {
     actionId: `braction_${randomUUID()}`,
     reason: input.reason,
@@ -303,7 +306,7 @@ async function finishAction(
   if (snapshot.views.reconciliation.consistent !== true) {
     throw new TaskError('BUDGET_ACCOUNT_INCONSISTENT', '预算待核处置后汇总不一致')
   }
-  if (snapshot.state.status !== plan.nextStatus) {
+  if (snapshot.state.status !== plan.nextStatus || snapshot.state.version !== plan.beforeVersion + 1) {
     throw new TaskError('BUDGET_REVIEW_CONFLICT', '预算待核状态转换结果不一致')
   }
   const payload = reviewActionPayload({

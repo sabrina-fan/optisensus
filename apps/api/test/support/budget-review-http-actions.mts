@@ -144,9 +144,14 @@ async function settleApproved(h: TaskHarness, sc: TaskScenario, fixture: SettleF
 }
 
 async function reversePartially(h: TaskHarness, sc: TaskScenario, fixture: SettleFixture) {
-  const body = reviewActionBody(sc, sc.project.id, 'reverse', 'review-reverse-partial-1', [
-    { reservationId: fixture.feeId, amount: 100 },
-  ])
+  const body = reviewActionBody(
+    sc,
+    sc.project.id,
+    'reverse',
+    'review-reverse-partial-1',
+    [{ reservationId: fixture.feeId, amount: 100 }],
+    2,
+  )
   const response = await applyReviewAction(
     h,
     sc,
@@ -164,10 +169,17 @@ async function reversePartially(h: TaskHarness, sc: TaskScenario, fixture: Settl
 }
 
 async function reverseRemaining(h: TaskHarness, sc: TaskScenario, fixture: SettleFixture): Promise<void> {
-  const body = reviewActionBody(sc, sc.project.id, 'reverse', 'review-reverse-full-1', [
-    { reservationId: fixture.feeId, amount: 350 },
-    { reservationId: fixture.durationId, amount: 1200 },
-  ])
+  const body = reviewActionBody(
+    sc,
+    sc.project.id,
+    'reverse',
+    'review-reverse-full-1',
+    [
+      { reservationId: fixture.feeId, amount: 350 },
+      { reservationId: fixture.durationId, amount: 1200 },
+    ],
+    3,
+  )
   const response = await h.usage(sc, 'POST', `/reviews/${fixture.pending.reviewId}/actions`, body)
   const remaining = bodyOf(response, 200) as unknown as ReviewActionResult
   assert.equal(remaining.review.status, 'reversed')
@@ -189,9 +201,14 @@ async function assertOverReversalRejected(
     sc,
     'POST',
     `/reviews/${fixture.pending.reviewId}/actions`,
-    reviewActionBody(sc, sc.project.id, 'reverse', 'review-reverse-over-1', [
-      { reservationId: fixture.feeId, amount: 1 },
-    ]),
+    reviewActionBody(
+      sc,
+      sc.project.id,
+      'reverse',
+      'review-reverse-over-1',
+      [{ reservationId: fixture.feeId, amount: 1 }],
+      4,
+    ),
   )
   bodyOf(over, 409)
   assert.equal((over.body as { code: string }).code, 'REVERSAL_EXCEEDS_SETTLED')
@@ -214,3 +231,38 @@ export const actionReviewScenarios: readonly (readonly [string, (h: TaskHarness)
   ['同一待核项并发同键只生效一次，不同处置并发仅一个成功', concurrencyScenario],
   ['按批准金额结算后支持分次与全额冲正，超可冲正额明确拒绝', reversalScenario],
 ]
+
+export async function checkReviewVersion(h: TaskHarness) {
+  const sc = await h.scenario('ic')
+  const pending = await createPendingReview(h, usageClient(h), sc, {
+    model: 'version-model',
+    taskKind: 'version_frame',
+    intentKey: 'version-review',
+  })
+  const read = () => reviewDetail(h, sc, pending.reviewId)
+  const submit = (body: unknown) => h.usage(sc, 'POST', '/reviews/' + pending.reviewId + '/actions', body)
+  const initial = await read()
+  const expectedVersion = initial.review.version
+  const review = { ...reviewActionBody(sc, sc.project.id, 'review', 'manual-confirm'), expectedVersion }
+  for (const version of [undefined, 0, -1, 1.5, '1', null, Number.MAX_SAFE_INTEGER + 1]) {
+    bodyOf(await submit({ ...review, expectedVersion: version }), 400)
+  }
+  assert.deepEqual(await read(), initial)
+  const result = bodyOf(await submit(review), 200)
+  const confirmed = await read()
+  assert.equal(confirmed.review.version, expectedVersion + 1)
+  const stale = { ...review, action: 'release', idempotencyKey: 'stale-release' }
+  for (const body of [
+    stale,
+    { ...review, expectedVersion: confirmed.review.version },
+    { ...review, basis: 'changed' },
+  ]) {
+    assert.equal(bodyOf(await submit(body), 409).code, 'BUDGET_REVIEW_CONFLICT')
+  }
+  assert.deepEqual(await read(), confirmed)
+  bodyOf(await submit({ ...stale, expectedVersion: confirmed.review.version }), 200)
+  const closed = await read()
+  assert.equal(closed.review.status, 'released')
+  assert.deepEqual(bodyOf(await submit(review), 200), { ...result, replayed: true })
+  assert.deepEqual(await read(), closed)
+}

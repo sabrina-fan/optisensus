@@ -339,6 +339,7 @@ export class UsageService {
         ...(parsed.entitlementId === undefined ? {} : { entitlementId: parsed.entitlementId }),
         projectId,
         reviewId,
+        expectedVersion: parsed.expectedVersion,
         action: parsed.action,
         reason: parsed.reason,
         basis: parsed.basis,

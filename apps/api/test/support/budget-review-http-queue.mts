@@ -194,7 +194,7 @@ async function assertReleaseAndReplay(
   sc: TaskScenario,
   pending: PendingReview,
 ): Promise<void> {
-  const releaseBody = reviewActionBody(sc, sc.project.id, 'release', 'budget-release-action-1')
+  const releaseBody = reviewActionBody(sc, sc.project.id, 'release', 'budget-release-action-1', undefined, 2)
   const released = bodyOf(
     await applyReviewAction(h, sc, pending.reviewId, releaseBody, 'trace-budget-review-release'),
     200,
@@ -220,7 +220,7 @@ async function assertReleaseAndReplay(
     sc,
     'POST',
     `/reviews/${pending.reviewId}/actions`,
-    reviewActionBody(sc, sc.project.id, 'review', 'budget-review-after-release'),
+    reviewActionBody(sc, sc.project.id, 'review', 'budget-review-after-release', undefined, 3),
   )
   bodyOf(afterRelease, 409)
   assert.equal((afterRelease.body as { code: string }).code, 'BUDGET_REVIEW_CONFLICT')

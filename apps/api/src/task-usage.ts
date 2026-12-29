@@ -163,7 +163,13 @@ async function commitSettlement(
     if (events.some((event) => eventMatches(event, 'task.budget_settled'))) return
     if (
       decision.kind === 'review' &&
-      events.some((event) => eventMatches(event, 'task.budget_review_required', decision.reason))
+      events.some((event) => eventMatches(event, 'task.budget_review_required', decision.reason)) &&
+      (await tx.listReservations(task.id)).every(
+        (row) =>
+          row.reviewReason === decision.reason &&
+          row.executionId === fresh.executionId &&
+          row.usageId === fresh.usageId,
+      )
     ) {
       return
     }

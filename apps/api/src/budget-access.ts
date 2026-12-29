@@ -318,8 +318,9 @@ export async function openOrRefreshReviewCase(
   rows: readonly BudgetReservationRecord[],
   reason: string,
   now: Date,
+  evidenceChanged = false,
 ): Promise<boolean> {
-  const plan = budgetReviewOpenPlan(rows, reason, now)
+  const plan = budgetReviewOpenPlan(rows, reason, now, evidenceChanged)
   if (plan === null) return false
   const changedActive = await client.budgetReservation.updateMany({
     where: {

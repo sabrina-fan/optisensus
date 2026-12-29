@@ -58,6 +58,7 @@ async function assertRoleDenied(
     await usageAs(identity.cookie, sc, 'POST', `/reviews/${reviewId}/actions`, {
       entitlementId: openingIdFor(sc.group.namespace),
       projectId: sc.project.id,
+      expectedVersion: 1,
       action: 'release',
       reason: 'member_release_forbidden',
       basis: 'permissions_test',
@@ -81,6 +82,7 @@ async function assertCrossScopeDenied(
   const crossProject = await h.usage(sc, 'POST', `/reviews/${reviewId}/actions`, {
     entitlementId: openingIdFor(sc.group.namespace),
     projectId: other.project.id,
+    expectedVersion: 1,
     action: 'release',
     reason: 'cross_project_release',
     basis: 'permissions_test',
@@ -215,6 +217,7 @@ export async function checkReviewPrivacy(
   const body = {
     entitlementId: openingIdFor(sc.group.namespace),
     projectId: sc.project.id,
+    expectedVersion: 1,
     action: 'release',
     reason: 'private-admin-reason',
     basis: 'private-admin-basis',
