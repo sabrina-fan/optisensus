@@ -57,6 +57,26 @@ const statuses: Record<string, string> = {
   rejected: '未受理',
   submitting: '受理待核',
 }
+const feeGroup = {
+  display: 'inline-block',
+  maxWidth: '100%',
+  whiteSpace: 'pre-wrap',
+  fontVariantNumeric: 'tabular-nums',
+} as const
+const selectNumber = { userSelect: 'all' } as const
+export function VideoFeeLine({ fee }: { fee: Entry['fee'] }) {
+  const parts = videoFeeText(fee).split(' · ')
+  return (
+    <>
+      {parts.map((part, index) => (
+        <span key={part} style={feeGroup}>
+          {part}
+          {index < parts.length - 1 ? ' · ' : ''}
+        </span>
+      ))}
+    </>
+  )
+}
 export function VideoOrderHistory(props: Props) {
   const path = videoPath(props.workspaceId, props.projectId, props.workbench)
   return <History key={path} {...props} path={path} />
@@ -76,7 +96,7 @@ function OrderDetails({ row }: { row: Entry }) {
     <details>
       <summary>账单详情</summary>
       <small>
-        账单编号 <code>{number}</code>
+        账单编号 <code style={selectNumber}>{number}</code>
       </small>
       <small>价格版本 {row.fee.priceVersion}</small>
       <button type="button" onClick={() => void copy()}>
@@ -119,7 +139,7 @@ function History({ path, workspaceId, projectId, workbench, onReceipt }: Props &
           <strong>
             {row.model} · {statuses[row.status] ?? '待核'}
           </strong>
-          <p>{row.status === 'rejected' ? '未受理，预留已撤销' : videoFeeText(row.fee)}</p>
+          <p>{row.status === 'rejected' ? '未受理，预留已撤销' : <VideoFeeLine fee={row.fee} />}</p>
           <OrderDetails key={row.invocationId ?? row.taskId} row={row} />
           {row.status !== 'rejected' && (
             <button type="button" disabled={busy} onClick={() => void check(row)}>

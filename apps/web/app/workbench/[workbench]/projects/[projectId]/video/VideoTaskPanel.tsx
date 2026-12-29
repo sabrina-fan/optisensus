@@ -1,6 +1,6 @@
 'use client'
 
-import { videoFeeText } from '../../../../../../lib/video-price.ts'
+import { VideoFeeLine } from '../../../../../../lib/VideoOrderHistory.tsx'
 import { recoverableVideoTasks } from '../../../../../../lib/video-generation-tasks.ts'
 import {
   VIDEO_REFERENCE_ROLE_LABELS,
@@ -70,7 +70,7 @@ function TaskFee({ task }: { task: VideoTaskRecord }) {
     <p
       className={task.fee.estimate === null || task.fee.overBudget ? styles.readonlyNote : styles.taskDetail}
     >
-      {videoFeeText(task.fee)}
+      <VideoFeeLine fee={task.fee} />
     </p>
   )
 }

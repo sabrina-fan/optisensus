@@ -1,3 +1,4 @@
+import { screenSizes } from './support/ui-ux-block-sizes.mts'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { fillPrompt, selectModel } from './support/ic-008-video-flow.mts'
 import { submitInvocationsOf } from './support/ic-008-video-runtime.mts'
@@ -134,4 +135,75 @@ async function verifyCopy(page: Page, bill: Locator) {
   await bill.getByRole('button', { name: '复制账单编号' }).click()
   await expect(bill.getByRole('status')).toHaveText('已复制')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await number.innerText())
+}
+
+test('账单在窄屏与字体回退时保留长编号，费用标签与金额同一行', async ({ page }) => {
+  const target = await project(services, 'ic', 'numbers')
+  await blockExternal(page, services.webBase, services.blocked, [services.assets.url])
+  await loginBrowserAccount(page, services.webBase, target.email)
+  const taskId = 'task-' + '9'.repeat(100)
+  const model = '镜头修复 Video 2.1 ' + 'WideName'.repeat(14)
+  const fee = {
+    source: 'admin',
+    estimate: 1234567890,
+    gross: 803456789,
+    refunded: 12000000,
+    net: 791456789,
+    priceVersion: 'synthetic-only',
+    review: null,
+  }
+  await page.route('**/models/generate/video/orders', (route) =>
+    route.fulfill({
+      json: {
+        status: 'ok',
+        orders: [{ taskId, model, state: 'succeeded', idempotencyKey: 'synthetic', fee }],
+      },
+    }),
+  )
+  await page.goto(target.url)
+  const row = page.locator('article').filter({ hasText: taskId })
+  await expect(row).toContainText(model + ' · 已完成')
+  await expect(row.locator('code')).toBeHidden()
+  await row.locator('summary').press('Enter')
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+    })
+    document.documentElement.style.setProperty('--os-font-sans', '"Missing Synthetic Face", sans-serif')
+  })
+  await row.getByRole('button', { name: '复制账单编号' }).press('Enter')
+  await expect(row.getByRole('status')).toContainText('手动')
+  await expect(row.locator('code')).toHaveText(taskId)
+  await checkAmounts(page, row)
+  expect(services.blocked).toEqual([])
+})
+
+async function checkAmounts(page: Page, row: Locator) {
+  const phrases = ['管理员估价 ¥1234.56789', '实扣 ¥803.456789', '累计退款 ¥12.00', '净额 ¥791.456789']
+  const line = row.locator('p')
+  await expect(line).toHaveText(phrases.join(' · '))
+  for await (const { width, colorScheme } of screenSizes(page)) {
+    await row.screenshot({ path: test.info().outputPath('bill-' + width + '-' + colorScheme + '.png') })
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    expect
+      .soft(
+        await line.evaluate((element, items) => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+          const split: string[] = []
+          while (walker.nextNode()) {
+            const node = walker.currentNode
+            for (const item of items) {
+              const start = node.textContent?.indexOf(item) ?? -1
+              if (start < 0) continue
+              const range = new Range()
+              range.setStart(node, start)
+              range.setEnd(node, start + item.length)
+              if (range.getBoundingClientRect().height > 25) split.push(item)
+            }
+          }
+          return split
+        }, phrases),
+      )
+      .toEqual([])
+  }
 }
