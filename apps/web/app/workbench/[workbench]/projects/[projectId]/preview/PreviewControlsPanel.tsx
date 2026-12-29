@@ -5,66 +5,61 @@ import { mappingText } from '../../../../../../lib/preview-model.ts'
 import styles from './preview.module.css'
 import type { MapFailure } from './preview-error.ts'
 
-function AssetSelectField({
-  assets,
-  assetId,
-  onSelect,
-}: {
-  assets: PreviewAssetSummary[]
-  assetId: string
-  onSelect: (assetId: string) => void
-}) {
-  return (
-    <label className={styles.field}>
-      <span>素材</span>
-      <select
-        data-testid="preview-asset-select"
-        value={assetId}
-        onChange={(event) => onSelect(event.target.value)}
-      >
-        {assets.map((asset) => (
-          <option key={asset.id} value={asset.id}>
-            {asset.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
-export function PreviewControls({
+export function PreviewSource({
   assets,
   assetId,
   versionId,
-  canWrite,
-  busy,
   onSelect,
-  onEnsure,
 }: {
   assets: PreviewAssetSummary[]
   assetId: string
   versionId: string
+  onSelect: (assetId: string) => void
+}) {
+  const current = assets.find((asset) => asset.id === assetId)?.currentVersion
+  return (
+    <div className={styles.source}>
+      <label className={styles.field}>
+        <span>原片素材</span>
+        <select
+          data-testid="preview-asset-select"
+          value={assetId}
+          disabled={!assets.length}
+          onChange={(event) => onSelect(event.target.value)}
+        >
+          {!assets.length && <option value="">暂无可选素材</option>}
+          {assets.map((asset) => (
+            <option key={asset.id} value={asset.id}>
+              {asset.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <details className={styles.note} data-testid="preview-version-info">
+        <summary>{current && current.versionId === versionId ? current.fileName : '素材版本'} </summary>
+        <span>{versionId || '无可用版本'}</span>
+      </details>
+    </div>
+  )
+}
+
+export function PreviewControls({
+  versionId,
+  canWrite,
+  busy,
+  onEnsure,
+}: {
+  versionId: string
   canWrite: boolean
   busy: boolean
-  onSelect: (assetId: string) => void
   onEnsure: () => void
 }) {
-  const selected = assets.find((asset) => asset.id === assetId)
   return (
-    <section className={styles.panel} data-testid="preview-controls">
-      <div>
-        <p className={styles.eyebrow}>浏览器预览</p>
-        <h2>原片与低清代理</h2>
-      </div>
-      <AssetSelectField assets={assets} assetId={assetId} onSelect={onSelect} />
-      <p className={styles.note} data-testid="preview-version-info">
-        版本：{selected?.currentVersion?.fileName ?? '未选择'} ·{' '}
-        {selected?.currentVersion?.versionId ?? '无可用版本'}
-      </p>
+    <div className={styles.actions} data-testid="preview-controls">
       {canWrite ? (
         <button
           type="button"
-          className="os-button"
+          className="os-button os-button--primary"
           data-testid="preview-ensure"
           disabled={busy || versionId === ''}
           onClick={onEnsure}
@@ -77,7 +72,7 @@ export function PreviewControls({
       <p className={styles.guarantee} data-testid="preview-export-guarantee">
         正式导出只读取原版本，代理仅用于浏览器预览。
       </p>
-    </section>
+    </div>
   )
 }
 
@@ -135,10 +130,8 @@ export function PreviewMappingPanel({
 }) {
   return (
     <section className={styles.panel} data-testid="preview-map-panel">
-      <h2>预览时间映射到原片</h2>
-      <p className={styles.note}>
-        按源片时间基与首帧偏移映射，不依赖平均帧率；落入缺帧区间或越界会明确拒绝。
-      </p>
+      <h2>原片定位</h2>
+      <p className={styles.note}>按原片时基定位，自动检查缺帧与越界。</p>
       <div className={styles.toolbar}>
         <label className={styles.field}>
           <span>预览时间（秒）</span>

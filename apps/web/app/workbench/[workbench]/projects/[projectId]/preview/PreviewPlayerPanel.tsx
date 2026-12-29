@@ -44,11 +44,24 @@ function TechnicalSpecs({ preview }: { preview: ReadyPreview }) {
           {preview.cache.scopeHash.slice(0, 12)}… · 到期 {preview.cache.expiresAt ?? ''}
         </dd>
       </div>
+      <div>
+        <dt>导出隔离</dt>
+        <dd
+          className={styles.guarantee}
+          data-testid="preview-export-note"
+          data-uses-original={String(preview.export.usesOriginal)}
+          data-original-version={preview.export.sourceVersionId}
+          data-proxy-version={preview.export.proxyVersionId ?? ''}
+        >
+          {preview.export.message} 原版本：{preview.export.sourceVersionId}；代理版本：
+          {preview.export.proxyVersionId ?? ''}
+        </dd>
+      </div>
     </>
   )
 }
 
-function CoverageAndExportSpecs({ preview }: { preview: ReadyPreview }) {
+function CoverageSpecs({ preview }: { preview: ReadyPreview }) {
   const messages = coverageMessages(preview.coverage)
   return (
     <>
@@ -73,19 +86,6 @@ function CoverageAndExportSpecs({ preview }: { preview: ReadyPreview }) {
               ))}
             </ul>
           )}
-        </dd>
-      </div>
-      <div>
-        <dt>导出隔离</dt>
-        <dd
-          className={styles.guarantee}
-          data-testid="preview-export-note"
-          data-uses-original={String(preview.export.usesOriginal)}
-          data-original-version={preview.export.sourceVersionId}
-          data-proxy-version={preview.export.proxyVersionId ?? ''}
-        >
-          {preview.export.message} 原版本：{preview.export.sourceVersionId}；代理版本：
-          {preview.export.proxyVersionId ?? ''}
         </dd>
       </div>
     </>
@@ -117,6 +117,7 @@ export function PreviewPlayer({ preview }: { preview: PreviewView }) {
         </span>
       </div>
       <video
+        aria-label="代理视频"
         className={styles.video}
         data-testid="preview-video"
         data-src={preview.playback.url}
@@ -128,9 +129,14 @@ export function PreviewPlayer({ preview }: { preview: PreviewView }) {
         onLoadedMetadata={() => setMetadataReady(true)}
       />
       <dl className={styles.specs}>
-        <TechnicalSpecs preview={preview} />
-        <CoverageAndExportSpecs preview={preview} />
+        <CoverageSpecs preview={preview} />
       </dl>
+      <details>
+        <summary>原片与代理参数、导出和授权</summary>
+        <dl className={styles.specs}>
+          <TechnicalSpecs preview={preview} />
+        </dl>
+      </details>
     </section>
   )
 }
