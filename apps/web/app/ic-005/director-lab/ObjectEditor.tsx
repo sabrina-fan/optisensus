@@ -5,6 +5,8 @@ import { poses, bodies, controls, limit, readSpec, type Spec } from './ue-contro
 import { angles } from './ue-poses.ts'
 import type { DirectorObject, DirectorAsset, Vec3 } from './model.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
+import values from './ObjectEditor.module.css'
+import { itemKey } from './object-actions.ts'
 import css from './Objects.module.css'
 import styles from './DirectorLab.module.css'
 
@@ -12,14 +14,18 @@ const fields = { position: '位置', rotation: '旋转 °', scale: '缩放' }
 function VectorInput({
   field,
   value,
+  mode,
+  comparison,
   change,
 }: {
   field: keyof DirectorObject['transform']
   value: Vec3
+  mode: string
+  comparison: { label: string; value: Vec3; sampled: boolean } | undefined
   change: (next: Vec3) => void
 }) {
   return (
-    <div className={styles.vecRow}>
+    <div className={values.vector}>
       <span className={styles.vecTitle}>{fields[field]}</span>
       {['x', 'y', 'z'].map((axis, i) => (
         <label className={styles.numberField} key={axis}>
@@ -28,8 +34,9 @@ function VectorInput({
             type="number"
             step={field === 'rotation' ? 5 : 0.1}
             min={field === 'scale' ? 0.01 : undefined}
+            aria-label={mode + fields[field] + axis.toUpperCase()}
             value={value[i]}
-            data-testid={'director-' + field + '-' + axis}
+            data-testid={(comparison?.sampled ? 'director-base-' : 'director-') + field + '-' + axis}
             onChange={(event) => {
               const n = event.currentTarget.valueAsNumber
               if (!Number.isFinite(n) || (field === 'scale' && n <= 0)) return
@@ -40,6 +47,22 @@ function VectorInput({
           />
         </label>
       ))}
+      {comparison && (
+        <div className={values.reference} role="group" aria-label={fields[field] + comparison.label}>
+          <span>{comparison.label}</span>
+          {comparison.value.map((n, i) => (
+            <input
+              key={i}
+              readOnly
+              tabIndex={-1}
+              value={n}
+              title={String(n)}
+              data-testid={(comparison.sampled ? 'director-' : 'director-base-') + field + '-' + 'xyz'[i]}
+              aria-label={comparison.label + fields[field] + 'XYZ'[i]}
+            />
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -49,7 +72,10 @@ export function ObjectEditor({ controller }: { controller: DirectorLabController
   const { selection, selectObject: setSelected } = actions
   const object = project.objects.find((o) => 'object:' + o.id === selection[0])
   return (
-    <div className={styles.cameraFields} inert={controller.loading || controller.capturing}>
+    <div
+      className={styles.cameraFields + ' ' + values.editor}
+      inert={controller.loading || controller.capturing}
+    >
       <div className={styles.numberRow}>
         <label className={styles.numberField}>
           编辑对象
@@ -79,10 +105,13 @@ function Properties({ controller, object }: { controller: DirectorLabController;
   const { project, actions } = controller
   const asset = project.assets.find((a) => a.id === object.assetId)
   if (!asset) return null
-  const { transform, id } = object
+  const { id } = object
   const spec = actorSpec(asset)
   return (
-    <fieldset className={styles.cameraFields + ' ' + css.properties} disabled={object.locked}>
+    <fieldset
+      className={styles.cameraFields + ' ' + css.properties + ' ' + values.controls}
+      disabled={object.locked}
+    >
       <div className={styles.numberRow}>
         {spec && <PoseFields actions={actions} id={id} spec={spec} />}{' '}
         <label className={styles.numberField}>
@@ -106,17 +135,50 @@ function Properties({ controller, object }: { controller: DirectorLabController;
         )}
       </div>
       {spec && <JointEditor id={id} actions={actions} spec={spec} />}
+      <TransformFields controller={controller} object={object} />
+    </fieldset>
+  )
+}
+function TransformFields({
+  controller,
+  object,
+}: {
+  controller: DirectorLabController
+  object: DirectorObject
+}) {
+  const { motion, actions } = controller
+  const { auto, frame, base } = motion
+  const original = base.objects.find((o) => o.id === object.id)!
+  const transform = (auto ? object : original).transform
+  const other = (auto ? original : object).transform
+  const tracked = new Set(base.timeline?.keys.filter((k) => k.target === itemKey(object)).map((k) => k.field))
+  const mode = auto ? '自动关键帧' : '基础值'
+  return (
+    <>
+      {(auto || tracked.size > 0) && (
+        <div className={values.mode}>
+          <strong>{mode}</strong>
+          <span>{auto ? '编辑第 ' + frame + ' 帧' : '取景按轨道采样，不改关键帧'}</span>
+        </div>
+      )}
       {(['position', 'rotation', 'scale'] as const).map((field) => (
         <VectorInput
           key={field}
           field={field}
           value={transform[field]}
-          change={(next) => actions.editObject(id, { transform: { ...transform, [field]: next } })}
+          mode={auto ? '第 ' + frame + ' 帧' : mode}
+          comparison={
+            tracked.has(field)
+              ? { sampled: !auto, label: auto ? '基础值' : '采样 ' + frame + ' 帧', value: other[field] }
+              : undefined
+          }
+          change={(next) => actions.editObject(object.id, { transform: { ...transform, [field]: next } })}
         />
       ))}
-    </fieldset>
+    </>
   )
 }
+
 type PoseProps = { actions: DirectorLabController['actions']; id: string; spec: Spec }
 function PoseFields({ actions, id, spec }: PoseProps) {
   return (

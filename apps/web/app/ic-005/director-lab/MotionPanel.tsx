@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { DirectorLabController } from './use-director-lab.ts'
 import { curves, type Field, type Key } from './model.ts'
 import { channels, editKey, defaultTimeline, valueAt } from './motion.ts'
-import { itemKey, type Item } from './object-actions.ts'
+import { itemKey, sceneItems, type Item } from './object-actions.ts'
 import { mutateProject } from './project.ts'
 import type { Vec3 } from './model.ts'
 import style from './MotionPanel.module.css'
@@ -161,27 +161,29 @@ function KeyEditor({
   const [numbers, setNumbers] = useState((typeof value === 'number' ? [value] : value).map(String))
   const apply = keyEdit(c, item, field, point, { numbers, to })
   return (
-    <div className={style.row}>
-      {numbers.map((n, i) => {
-        const axis = ['X', 'Y', 'Z'][i]
-        return (
-          <label key={axis}>
-            {field === 'fov' ? '°' : axis}{' '}
-            <input
-              type="number"
-              step="any"
-              aria-label={'关键帧' + labels[field] + (field === 'fov' ? '' : axis)}
-              value={n}
-              onChange={(e) => setNumbers(numbers.map((x, j) => (i === j ? e.target.value : x)))}
-            />
-          </label>
-        )
-      })}
-      <button type="button" disabled={item.locked} onClick={() => apply('set')}>
-        {point ? '更新关键帧' : '添加关键帧'}
-      </button>
+    <div className={style.editor}>
+      <div className={style.row}>
+        {numbers.map((n, i) => {
+          const axis = ['X', 'Y', 'Z'][i]
+          return (
+            <label key={axis}>
+              {field === 'fov' ? '°' : axis}{' '}
+              <input
+                type="number"
+                step="any"
+                aria-label={'关键帧' + labels[field] + (field === 'fov' ? '' : axis)}
+                value={n}
+                onChange={(e) => setNumbers(numbers.map((x, j) => (i === j ? e.target.value : x)))}
+              />
+            </label>
+          )
+        })}
+        <button type="button" className={style.apply} disabled={item.locked} onClick={() => apply('set')}>
+          {point ? '更新关键帧' : '添加关键帧'}
+        </button>
+      </div>
       {point && (
-        <>
+        <div className={style.row}>
           <label>
             目标帧{' '}
             <input type="number" min={0} max={m.frames} value={to} onChange={(e) => setTo(e.target.value)} />
@@ -195,8 +197,25 @@ function KeyEditor({
           <button type="button" disabled={item.locked} onClick={() => apply('delete')}>
             删除关键帧
           </button>
-        </>
+        </div>
       )}
+    </div>
+  )
+}
+
+function TrackValues({ controller: c, item, field }: Props & { item: Item; field: Field }) {
+  const id = itemKey(item)
+  const base = c.motion.base
+  if (!base.timeline?.keys.some((k) => k.target === id && k.field === field)) return null
+  const original = sceneItems(base).find((i) => itemKey(i) === id)!
+  function format(source: Item) {
+    const value = valueAt(source, field)
+    return (typeof value === 'number' ? [value] : value).map((n) => Number(n.toFixed(5))).join(' / ')
+  }
+  return (
+    <div className={style.readout}>
+      <span>基础值 {format(original)}</span>
+      <strong>当前采样 {format(item)}</strong>
     </div>
   )
 }
@@ -204,7 +223,7 @@ function KeyEditor({
 export function MotionPanel({ controller: c }: Props) {
   const { project: p, motion: m } = c
   const [selected, setSelected] = useState<Field>('position')
-  const items = [...p.objects, ...p.cameras]
+  const items = sceneItems(p)
   const item = items.find((i) => itemKey(i) === c.actions.selection[0]) ?? items[0]!
   const fields = channels(item)
   const field = fields.find((f) => f === selected) ?? 'position'
@@ -239,6 +258,7 @@ export function MotionPanel({ controller: c }: Props) {
         ))}
       </div>
       <ChannelOptions controller={c} item={item} field={field} onField={setSelected} point={point} />
+      <TrackValues controller={c} item={item} field={field} />
       {!m.playing && (
         <KeyEditor
           key={JSON.stringify([itemKey(item), field, m.frame, valueAt(item, field)])}
@@ -248,11 +268,7 @@ export function MotionPanel({ controller: c }: Props) {
           point={point}
         />
       )}
-      <small>
-        {m.auto
-          ? '调整对象或机位时仅记录当前帧发生变化的属性。'
-          : '选中轨道，拖动播放头，输入数值并添加关键帧。速度控制到达该帧的过程。'}
-      </small>
+      <small>{m.auto ? '自动记录当前帧有变化的属性。' : '手动更新关键帧。速度控制到达该帧的过程。'}</small>
     </section>
   )
 }
@@ -309,8 +325,8 @@ function ChannelOptions({
   const fields = channels(item)
   return (
     <div className={style.row}>
-      <strong>
-        {item.name} · 第 {m.frame} 帧
+      <strong className={style.current}>
+        {item.name} <span>第 {m.frame} 帧</span>
       </strong>
       <label>
         属性{' '}
