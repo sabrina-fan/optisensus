@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   fetchReferenceAnalysis,
   fetchReferenceOverview,
@@ -21,8 +21,9 @@ import type {
 import { fetchModelCapabilities } from '../../../../../../lib/model-settings-client.ts'
 import type { ModelCapability } from '../../../../../../lib/model-settings-types.ts'
 import { fetchPreviewAssets } from '../../../../../../lib/preview-client.ts'
+import type { ReferenceRequestControl } from './reference-request-control.ts'
 
-export type ReferenceWorkspaceState = {
+type ReferenceWorkspaceState = {
   overview: ReferenceOverview | null
   assets: ReferenceVideoAsset[]
   profiles: ModelCapability[]
@@ -143,26 +144,45 @@ function matchingAnalysis(state: ReferenceWorkspaceState) {
   return current ? analysis : null
 }
 
-export function useReferenceDocuments(base: string, assetsBase: string, modelsBase: string) {
+export function useReferenceDocuments(
+  base: string,
+  assetsBase: string,
+  modelsBase: string,
+  control: ReferenceRequestControl,
+) {
   const [state, setState] = useState<ReferenceWorkspaceState>(initialState)
+  const scopeKey = JSON.stringify([base, assetsBase, modelsBase])
+  const inFlightLoadRef = useRef<{ scopeKey: string; token: number; promise: Promise<void> } | null>(null)
   const patch = useCallback((changes: Partial<ReferenceWorkspaceState>) => {
     setState((previous) => ({ ...previous, ...changes }))
   }, [])
 
-  const load = useCallback(async () => {
+  const load = useCallback((): Promise<void> => {
+    const pending = inFlightLoadRef.current
+    if (pending?.scopeKey === scopeKey) return pending.promise
+    const token = control.nextSequence()
     setState((previous) => ({ ...previous, loading: true, loadError: null }))
-    try {
-      const resources = await fetchResources(base, assetsBase, modelsBase)
-      const analysis = await loadCurrentAnalysis(base, resources.overview)
-      setState((previous) => applyLoaded(previous, { ...resources, analysis }))
-    } catch (cause) {
-      setState((previous) => ({
-        ...previous,
-        loading: false,
-        loadError: referenceErrorText(cause, '参考片研究加载失败'),
-      }))
-    }
-  }, [base, assetsBase, modelsBase])
+    const promise = (async () => {
+      try {
+        const resources = await fetchResources(base, assetsBase, modelsBase)
+        if (!control.isLatestSequence(token)) return
+        const analysis = await loadCurrentAnalysis(base, resources.overview)
+        if (!control.isLatestSequence(token)) return
+        setState((previous) => applyLoaded(previous, { ...resources, analysis }))
+      } catch (cause) {
+        if (!control.isLatestSequence(token)) return
+        setState((previous) => ({
+          ...previous,
+          loading: false,
+          loadError: referenceErrorText(cause, '参考片研究加载失败'),
+        }))
+      } finally {
+        if (inFlightLoadRef.current?.token === token) inFlightLoadRef.current = null
+      }
+    })()
+    inFlightLoadRef.current = { scopeKey, token, promise }
+    return promise
+  }, [assetsBase, base, control, modelsBase, scopeKey])
 
   useEffect(() => {
     void load()

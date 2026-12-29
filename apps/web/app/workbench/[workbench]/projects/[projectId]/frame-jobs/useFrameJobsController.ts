@@ -13,6 +13,29 @@ import { createFrameJobsRuntime, type FrameJobsRuntime } from './frame-jobs-runt
 
 export type { FrameAttemptView, FrameStreamStatus } from './frame-jobs-controller-types.ts'
 
+function useFrameJobsLifecycle(
+  runtime: FrameJobsRuntime,
+  options: FrameControllerOptions,
+  scopeKey: string,
+  draftOperationId: string,
+) {
+  const lastScopeRef = useRef(scopeKey)
+  useEffect(() => {
+    const currentAttempt = runtime.core.attemptRef
+    if (currentAttempt && currentAttempt.operationId !== draftOperationId) runtime.core.clearAttempt()
+  }, [draftOperationId, runtime])
+  useEffect(() => {
+    const scopeChanged = lastScopeRef.current !== scopeKey
+    lastScopeRef.current = scopeKey
+    runtime.core.mount()
+    if (scopeChanged) runtime.core.resetForScope()
+    void runtime.recovery.loadHistory()
+    const targetJobId = options.initialJobId || readLastJobId(options.projectId)
+    if (targetJobId) void runtime.recovery.loadJobById(targetJobId, true)
+    return () => runtime.core.unmount()
+  }, [options.initialJobId, options.projectId, runtime, scopeKey])
+}
+
 export function useFrameJobsController(options: FrameControllerOptions) {
   const [draft, dispatchDraftRaw] = useReducer(frameDraftReducer, options.initialVersion, createFrameDraft)
   const [state, setState] = useState<FrameViewState>(INITIAL_FRAME_VIEW)
@@ -25,24 +48,13 @@ export function useFrameJobsController(options: FrameControllerOptions) {
       dispatchDraftRaw,
       setState,
     })
+  } else {
+    runtimeRef.current.core.updateOptions(options)
   }
   const runtime = runtimeRef.current
-  const { initialJobId, projectId } = options
-
-  useEffect(() => {
-    const currentAttempt = runtime.core.attemptRef
-    if (currentAttempt && currentAttempt.operationId !== draft.operationId) {
-      runtime.core.clearAttempt()
-    }
-  }, [draft.operationId, runtime])
-
-  useEffect(() => {
-    runtime.core.mount()
-    void runtime.recovery.loadHistory()
-    const targetJobId = initialJobId || readLastJobId(projectId)
-    if (targetJobId) void runtime.recovery.loadJobById(targetJobId, true)
-    return () => runtime.core.unmount()
-  }, [initialJobId, projectId, runtime])
+  const { base, projectId } = options
+  const scopeKey = `${base}|${projectId}`
+  useFrameJobsLifecycle(runtime, options, scopeKey, draft.operationId)
 
   const attachReason = attachBlockReason({
     attachmentsCount: draft.attachments.length,

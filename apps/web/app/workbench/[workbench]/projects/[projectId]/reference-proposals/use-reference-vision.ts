@@ -12,6 +12,7 @@ import {
   visionRequest,
 } from '../../../../../../lib/reference-proposal-client.ts'
 import { asRecord } from '../../../../../../lib/identity-client.ts'
+import { useReferenceRequestControl, type ReferenceRequestControl } from './reference-request-control.ts'
 
 type Motion = {
   from: number
@@ -94,7 +95,7 @@ function choose(assets: ReferenceVideoAsset[], key: string) {
   return found ? { assetId: found.assetId, versionId: found.versionId } : null
 }
 
-function useStudies(base: string, modelsBase: string) {
+function useStudies(base: string, modelsBase: string, control: ReferenceRequestControl) {
   const [actor, setActor] = useState('')
   const [draft, setDraft] = useState(blank)
   const [sessions, setSessions] = useState<Session[]>([])
@@ -104,6 +105,7 @@ function useStudies(base: string, modelsBase: string) {
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
+    const token = control.nextSequence()
     setBusy(true)
     setActor('')
     setSelected(null)
@@ -117,7 +119,7 @@ function useStudies(base: string, modelsBase: string) {
       currentCyActor(),
     ])
       .then(([profiles, history, user]) => {
-        if (!active) return
+        if (!active || !control.isLatestSequence(token)) return
         if (!Array.isArray(history.sessions)) throw new Error('历史记录响应异常')
         const entries = history.sessions.map(parseSession)
         setActor(user)
@@ -129,15 +131,15 @@ function useStudies(base: string, modelsBase: string) {
         }
       })
       .catch((e: unknown) => {
-        if (active) setError(referenceErrorText(e, '图文研究加载失败'))
+        if (active && control.isLatestSequence(token)) setError(referenceErrorText(e, '图文研究加载失败'))
       })
       .finally(() => {
-        if (active) setBusy(false)
+        if (active && control.isLatestSequence(token)) setBusy(false)
       })
     return () => {
       active = false
     }
-  }, [base, modelsBase])
+  }, [base, control, modelsBase])
   return {
     actor,
     draft,
@@ -168,10 +170,59 @@ function studyActions({ sessions, setDraft, setSelected, setError }: ReturnType<
   }
   return { select, update }
 }
+
+type StudySubmission = {
+  readonly base: string
+  readonly control: ReferenceRequestControl
+  readonly state: ReturnType<typeof useStudies>
+  readonly video: Source
+  readonly ref: Source
+  readonly model: ModelCapability
+  readonly startSeconds: number
+  readonly endSeconds: number
+}
+
+async function submitStudyDraft(input: StudySubmission): Promise<boolean> {
+  const { base, control, state, video, ref, model, startSeconds, endSeconds } = input
+  const { draft, selected, setDraft, setSessions, setSelected, setBusy, setError } = state
+  const lease = control.begin()
+  if (!lease) return false
+  setBusy(true)
+  setError('')
+  try {
+    const body = {
+      command: selected ? 'rechoose' : 'start',
+      profileKey: model.profileKey,
+      video,
+      reference: { ...ref, startSeconds, endSeconds },
+      draft: {
+        ack: true,
+        script: draft.script,
+        configVersion: model.configVersion,
+        parentId: selected?.id ?? null,
+      },
+    }
+    const saved = await submitStudy(state.actor, base, body)
+    if (!control.isCurrent(lease)) return false
+    setSessions((current) => [saved, ...current.filter((s) => s.id !== saved.id)].slice(0, 20))
+    setSelected(saved)
+    return true
+  } catch (e) {
+    if (control.isCurrent(lease)) setError(referenceErrorText(e, '图文研究失败'))
+    return false
+  } finally {
+    if (control.isCurrent(lease)) {
+      setBusy(false)
+      setDraft((current) => ({ ...current, ack: false }))
+      control.finish(lease)
+    }
+  }
+}
+
 export function useVision(base: string, modelsBase: string, assets: ReferenceVideoAsset[]) {
-  const state = useStudies(base, modelsBase)
+  const control = useReferenceRequestControl(JSON.stringify([base, modelsBase]))
+  const state = useStudies(base, modelsBase, control)
   const { draft, sessions, selected, models, busy, error } = state
-  const { setDraft, setSessions, setSelected, setBusy, setError } = state
   const video = choose(assets, draft.video),
     ref = choose(assets, draft.reference)
   const model = models.find((p) => p.profileKey === draft.profileKey)
@@ -179,35 +230,10 @@ export function useVision(base: string, modelsBase: string, assets: ReferenceVid
     endSeconds = Number(draft.end)
   const valid = validInterval(draft)
   const ready = !!state.actor && !busy && !!video && !!ref && !!model && valid && draft.ack
-  const submit = async () => {
-    if (!ready || !model) return false
-    setBusy(true)
-    setError('')
-    try {
-      const body = {
-        command: selected ? 'rechoose' : 'start',
-        profileKey: model.profileKey,
-        video,
-        reference: { ...ref, startSeconds, endSeconds },
-        draft: {
-          ack: true,
-          script: draft.script,
-          configVersion: model.configVersion,
-          parentId: selected?.id ?? null,
-        },
-      }
-      const saved = await submitStudy(state.actor, base, body)
-      setSessions([saved, ...sessions.filter((s) => s.id !== saved.id)].slice(0, 20))
-      setSelected(saved)
-      return true
-    } catch (e) {
-      setError(referenceErrorText(e, '图文研究失败'))
-      return false
-    } finally {
-      setBusy(false)
-      setDraft({ ...draft, ack: false })
-    }
-  }
+  const submit = () =>
+    ready && model && video && ref
+      ? submitStudyDraft({ base, control, state, video, ref, model, startSeconds, endSeconds })
+      : Promise.resolve(false)
   return {
     actor: state.actor,
     draft,

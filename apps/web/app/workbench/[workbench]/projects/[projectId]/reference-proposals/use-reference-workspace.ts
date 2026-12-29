@@ -2,10 +2,12 @@
 
 import { useReferenceActions } from './use-reference-actions.ts'
 import { useReferenceDocuments } from './use-reference-documents.ts'
+import { useReferenceRequestControl } from './reference-request-control.ts'
 
 export function useReferenceWorkspace(base: string, assetsBase: string, modelsBase: string) {
-  const documents = useReferenceDocuments(base, assetsBase, modelsBase)
-  const actions = useReferenceActions(base, documents)
+  const control = useReferenceRequestControl(JSON.stringify([base, assetsBase, modelsBase]))
+  const documents = useReferenceDocuments(base, assetsBase, modelsBase, control)
+  const actions = useReferenceActions(base, documents, control)
   return { ...documents, ...actions }
 }
 

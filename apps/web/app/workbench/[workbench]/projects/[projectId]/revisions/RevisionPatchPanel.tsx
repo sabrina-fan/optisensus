@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { uploadProjectImage } from '../../../../../../lib/edit-revision-client.ts'
 import {
   resolvePatchTemplateSelection,
@@ -14,6 +14,7 @@ import {
   ReplacementAssetPicker,
 } from './RevisionPatchSections.tsx'
 import { useFrameChoice } from './RevisionPatchVision.tsx'
+import { useEditRevisionRequestControl } from './edit-revision-request-control.ts'
 import type { PatchGenerateInput } from './use-edit-revision-workspace.ts'
 import styles from './edit-revision.module.css'
 
@@ -38,6 +39,7 @@ function parseReplacementKey(value: string): { assetId: string; versionId: strin
 function useReplacementUploader(
   workspaceId: string,
   projectId: string,
+  requestScope: string,
   onNotice: (m: string) => void,
   onError: (m: string) => void,
 ) {
@@ -48,10 +50,16 @@ function useReplacementUploader(
     versionId: string
     fileName: string
   } | null>(null)
+  const requestControl = useEditRevisionRequestControl(requestScope)
+  useEffect(() => {
+    setUploading(false)
+  }, [requestScope])
   const handleUpload = async (file: File | undefined) => {
     if (!file) return
     if (file.type !== 'image/png' && file.type !== 'image/jpeg')
       return onError('替换素材仅支持 PNG 或 JPEG 图片')
+    const lease = requestControl.begin()
+    if (!lease) return
     setUploading(true)
     try {
       const up = await uploadProjectImage(workspaceId, projectId, {
@@ -60,13 +68,19 @@ function useReplacementUploader(
         contentType: file.type,
         name: `替换素材 ${file.name}`,
       })
+      if (!requestControl.isCurrent(lease)) return
       setUploadedAsset({ assetId: up.assetId, versionId: up.versionId, fileName: up.fileName })
       setReplacementKey(`${up.assetId}:${up.versionId}`)
       onNotice(`已上传替换素材：${up.fileName}`)
     } catch (error) {
-      onError(error instanceof Error ? error.message : '替换素材上传失败')
+      if (requestControl.isCurrent(lease)) {
+        onError(error instanceof Error ? error.message : '替换素材上传失败')
+      }
     } finally {
-      setUploading(false)
+      if (requestControl.isCurrent(lease)) {
+        setUploading(false)
+        requestControl.finish(lease)
+      }
     }
   }
   const reset = () => {
@@ -92,6 +106,54 @@ function usePatchTemplate(data: RevisionWorkspaceData) {
   return { templateId, templateVersion, changeTemplate }
 }
 
+function replacementScope(workspaceId: string, projectId: string, data: RevisionWorkspaceData) {
+  return JSON.stringify([
+    workspaceId,
+    projectId,
+    data.edit.editId,
+    data.edit.version,
+    data.currentRevision.revision,
+  ])
+}
+
+type PatchSubmitterInput = {
+  readonly onGenerate: Props['onGenerate']
+  readonly onNotice: (message: string) => void
+  readonly frames: ReturnType<typeof useFrameChoice>
+  readonly uploader: ReturnType<typeof useReplacementUploader>
+  readonly templateId: string
+  readonly templateVersion: number
+  readonly profileKey: string
+  readonly prompt: string
+  readonly selectedAnnotations: string[]
+  readonly setPrompt: Dispatch<SetStateAction<string>>
+}
+
+function createPatchSubmitter(input: PatchSubmitterInput) {
+  const { onGenerate, onNotice, frames, uploader, templateId, templateVersion, profileKey, prompt } = input
+  return async () => {
+    const ok = await onGenerate({
+      templateId,
+      templateVersion,
+      profileKey,
+      prompt,
+      annotationIds: input.selectedAnnotations,
+      ...frames.fields,
+      replacementAsset: parseReplacementKey(uploader.replacementKey),
+    })
+    if (!ok) {
+      if ('visionMode' in frames.fields && frames.fields.visionMode) {
+        frames.clear()
+        onNotice('视觉授权已清除。如需重试相同请求，请重新勾选视觉改片。')
+      }
+      return
+    }
+    input.setPrompt((current) => (current === prompt ? '' : current))
+    frames.clear()
+    uploader.reset()
+  }
+}
+
 function usePatchDraft(props: Props) {
   const { workspaceId, projectId, data, onGenerate, onNotice, onError } = props
   const [chosen, setProfileKey] = useState<string | null>(null)
@@ -103,28 +165,25 @@ function usePatchDraft(props: Props) {
   const [prompt, setPrompt] = useState('')
   const [selectedAnnotations, setSelectedAnnotations] = useState<string[]>([])
   const frames = useFrameChoice(props, profileKey, selectedAnnotations)
-  const uploader = useReplacementUploader(workspaceId, projectId, onNotice, onError)
-  const submit = async () => {
-    const ok = await onGenerate({
-      templateId,
-      templateVersion,
-      profileKey,
-      prompt,
-      annotationIds: selectedAnnotations,
-      ...frames.fields,
-      replacementAsset: parseReplacementKey(uploader.replacementKey),
-    })
-    if (!ok) {
-      if ('visionMode' in frames.fields && frames.fields.visionMode) {
-        frames.clear()
-        onNotice('视觉授权已清除。如需重试相同请求，请重新勾选视觉改片。')
-      }
-      return
-    }
-    setPrompt((current) => (current === prompt ? '' : current))
-    frames.clear()
-    uploader.reset()
-  }
+  const uploader = useReplacementUploader(
+    workspaceId,
+    projectId,
+    replacementScope(workspaceId, projectId, data),
+    onNotice,
+    onError,
+  )
+  const submit = createPatchSubmitter({
+    onGenerate,
+    onNotice,
+    frames,
+    uploader,
+    templateId,
+    templateVersion,
+    profileKey,
+    prompt,
+    selectedAnnotations,
+    setPrompt,
+  })
   const toggleAnnotation = (id: string, checked: boolean) => {
     frames.clear()
     setSelectedAnnotations((prev) => (checked ? [...prev, id] : prev.filter((item) => item !== id)))

@@ -8,6 +8,7 @@ import { applyChoice, forgetChoice, recoverChoice } from './gallery-reference.ts
 import { ReferenceVision } from './ReferenceVision.tsx'
 import { useVision, type VisionState } from './use-reference-vision.ts'
 import type { ReferenceWorkspaceController } from './use-reference-workspace.ts'
+import { useReferenceRequestControl } from './reference-request-control.ts'
 import css from './reference.module.css'
 
 type Props = {
@@ -39,46 +40,80 @@ function withSelection(vision: VisionState, busy: boolean, clear: () => void) {
     },
   }
 }
-function useSelection(props: Props, vision: VisionState) {
-  const { state, assetsBase, projectId, detail } = props
-  const workspaceId = detail.workspace.id
-  const { actor } = vision
-  const scope = { actor, projectId, workspaceId, assetsBase }
-  const [choice, set] = useState('')
-  const [pending, wait] = useState(false)
-  const ready = props.canWrite && !!state.overview && !!actor
-  const [restored, done] = useState(false)
+
+type ChoiceRecoveryInput = {
+  readonly state: ReferenceWorkspaceController
+  readonly vision: VisionState
+  readonly scope: { actor: string; projectId: string; workspaceId: string; assetsBase: string }
+  readonly scopeKey: string
+  readonly ready: boolean
+  readonly requestControl: ReturnType<typeof useReferenceRequestControl>
+  readonly setChoice: (next: string) => void
+}
+
+function useChoiceRecovery(input: ChoiceRecoveryInput) {
+  const { state, vision, scope, scopeKey, ready, requestControl, setChoice } = input
+  const { actor, projectId, workspaceId, assetsBase } = scope
+  const [restoredFor, setRestoredFor] = useState<string | null>(null)
+  const restored = restoredFor === scopeKey
   function accept(result: Omit<Choice, 'temporary'>) {
     state.patch({ assets: result.assets, selectedAssetKey: result.key, error: null, notice: null })
     vision.update({ reference: result.key })
-    set('图鉴 · ' + result.title + ' · v' + result.version + '　已选作参考片')
+    setChoice('图鉴 · ' + result.title + ' · v' + result.version + '　已选作参考片')
+    setRestoredFor(scopeKey)
   }
   const restore = useEffectEvent((result: Awaited<ReturnType<typeof recoverChoice>> | undefined) => {
     if (result) accept(result)
     if (result === undefined) {
       if (state.overview?.state.kind === 'no-reference') state.patch({ selectedAssetKey: '' })
-      set('上次的图鉴样片已不可用，请重新选择。')
+      setChoice('上次的图鉴样片已不可用，请重新选择。')
     }
   })
   useEffect(() => {
     if (!ready || restored) return
     let active = true
+    const token = requestControl.nextSequence()
     void recoverChoice({ workspaceId, projectId, actor, assetsBase })
       .then(
         (result) => {
-          if (active) restore(result)
+          if (active && requestControl.isLatestSequence(token)) restore(result)
         },
         () => {
-          if (active) restore(undefined)
+          if (active && requestControl.isLatestSequence(token)) restore(undefined)
         },
       )
       .finally(() => {
-        if (active) done(true)
+        if (active && requestControl.isLatestSequence(token)) setRestoredFor(scopeKey)
       })
     return () => {
       active = false
     }
-  }, [actor, workspaceId, projectId, assetsBase, ready, restored])
+  }, [actor, assetsBase, projectId, ready, requestControl, restored, scopeKey, workspaceId])
+  return { restored, accept }
+}
+
+function useSelection(props: Props, vision: VisionState) {
+  const { state, assetsBase, projectId, detail } = props
+  const workspaceId = detail.workspace.id
+  const { actor } = vision
+  const scope = { actor, projectId, workspaceId, assetsBase }
+  const scopeKey = JSON.stringify([actor, projectId, workspaceId, assetsBase])
+  const requestControl = useReferenceRequestControl(scopeKey)
+  const [choice, set] = useState('')
+  const [pending, wait] = useState(false)
+  const ready = props.canWrite && !!state.overview && !!actor
+  const { restored, accept } = useChoiceRecovery({
+    state,
+    vision,
+    scope,
+    scopeKey,
+    ready,
+    requestControl,
+    setChoice: set,
+  })
+  useEffect(() => {
+    wait(false)
+  }, [scopeKey])
   function clear() {
     forgetChoice(scope, vision.draft.reference)
     set('')
@@ -88,13 +123,19 @@ function useSelection(props: Props, vision: VisionState) {
     : vision
   async function apply(item: BundleResource) {
     if (study.busy || !props.canWrite) throw new Error('当前不可更换参考片')
+    const lease = requestControl.begin()
+    if (!lease) throw new Error('当前不可更换参考片')
     wait(true)
     try {
       const result = await applyChoice(scope, item)
+      if (!requestControl.isCurrent(lease)) throw new Error('当前范围已变更，请重新选择参考片')
       accept(result)
       if (result.temporary) set('图鉴 · ' + result.title + ' 已选用，浏览器未保存选择。')
     } finally {
-      wait(false)
+      if (requestControl.isCurrent(lease)) {
+        wait(false)
+        requestControl.finish(lease)
+      }
     }
   }
   return { study, choice, apply, pending }

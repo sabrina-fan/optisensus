@@ -128,10 +128,15 @@ export class FrameStreamOps {
   }
 
   private streamLoop = async (jobId: string, token: number): Promise<void> => {
+    const retryController = new AbortController()
+    this.core.streamRetryAbortRef = retryController
     while (this.shouldContinue(jobId, token)) {
       const outcome = await this.consumeOnce(jobId, token)
       if (outcome === 'stop') break
-      await wait(350)
+      await wait(350, retryController.signal)
+    }
+    if (this.core.streamRetryAbortRef === retryController) {
+      this.core.streamRetryAbortRef = null
     }
     this.finishStream(jobId, token)
   }
@@ -194,13 +199,25 @@ export class FrameStreamOps {
       core.patch({ actionError: localError('只读成员不能执行查单操作。', 'READ_ONLY') })
       return
     }
-    core.patch({ busy: 'reconcile', actionError: null })
+    const scopeEpoch = core.scopeEpoch
+    const activationRef = core.activationRef
+    const reconcileToken = core.nextReconcileRequest()
+    const busyToken = core.beginBusy('reconcile')
+    core.patch({ actionError: null })
     const result: FrameClientResult<{ job: FrameJobView }> = await reconcileFrameJobRequest(
       core.options.base,
       current.jobId,
     )
-    if (!core.mountedRef) return
-    core.patch({ busy: null })
+    if (
+      !core.isCurrent(scopeEpoch) ||
+      activationRef !== core.activationRef ||
+      reconcileToken !== core.reconcileRequestRef ||
+      core.jobRef?.jobId !== current.jobId
+    ) {
+      core.endBusy('reconcile', busyToken)
+      return
+    }
+    core.endBusy('reconcile', busyToken)
     if (!result.ok) {
       core.patch({ actionError: result.error })
       return

@@ -7,7 +7,7 @@ import {
 } from '../../../../../../lib/edit-approval-original-client.ts'
 import type { EditReferenceInterval } from '../../../../../../lib/edit-approval-types.ts'
 
-export type OriginalInput = {
+type OriginalInput = {
   version: 1
   assetId: string
   versionId: string
@@ -98,22 +98,28 @@ export function usePreviewResource(base: string, selected: EditOriginalChoice | 
   return { duration, setDuration, previewUrl, setPreviewUrl, expiresAt, setExpiresAt, message, setMessage }
 }
 
-async function renewPreview(
-  base: string,
-  selected: EditOriginalChoice,
-  resource: PreviewResource,
-  refs: VideoRefs,
-  input: { play: boolean; range: EditReferenceInterval | null },
-) {
-  const { play, range } = input
+type RenewPreviewInput = {
+  readonly base: string
+  readonly selected: EditOriginalChoice
+  readonly resource: PreviewResource
+  readonly refs: VideoRefs
+  readonly play: boolean
+  readonly range: EditReferenceInterval | null
+  readonly isCurrent: () => boolean
+}
+
+async function renewPreview(input: RenewPreviewInput) {
+  const { base, selected, resource, refs, play, range, isCurrent } = input
   refs.renewOnPlay.current = play
   refs.requestedRange.current = range
   resource.setMessage(null)
   try {
     const grant = await fetchEditApprovalOriginalPreview(base, selected)
+    if (!isCurrent()) return
     resource.setPreviewUrl(grant.url)
     resource.setExpiresAt(Date.parse(grant.expiresAt))
   } catch {
+    if (!isCurrent()) return
     refs.renewOnPlay.current = false
     resource.setMessage('预览授权不可用，请重新选择原片。')
   }
@@ -158,21 +164,43 @@ export function useOriginalVideo(
   resource: PreviewResource,
 ) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
+  const mountedRef = useRef(true)
+  const requestSeqRef = useRef(0)
   const refs: VideoRefs = {
     renewOnPlay: useRef(false),
     stoppedAt: useRef<number | null>(null),
     requestedRange: useRef<EditReferenceInterval | null>(null),
   }
   useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      requestSeqRef.current += 1
+    }
+  }, [])
+  useEffect(() => {
+    requestSeqRef.current += 1
     refs.renewOnPlay.current = false
     refs.stoppedAt.current = null
     refs.requestedRange.current = null
   }, [selected?.id, refs.renewOnPlay, refs.requestedRange, refs.stoppedAt])
+  const renew = (range: EditReferenceInterval | null, play: boolean) => {
+    if (!selected) return
+    const requestSeq = ++requestSeqRef.current
+    const isCurrent = () =>
+      mountedRef.current &&
+      requestSeqRef.current === requestSeq &&
+      selectedRef.current?.id === selected.id &&
+      selectedRef.current?.versionId === selected.versionId
+    void renewPreview({ base, selected, resource, refs, play, range, isCurrent })
+  }
   const play = (range: EditReferenceInterval | null, rangeError: string | null) => {
     const video = videoRef.current
     if (!video || resource.duration === null || rangeError || !selected) return
     if (resource.expiresAt <= Date.now()) {
-      void renewPreview(base, selected, resource, refs, { play: true, range })
+      renew(range, true)
       return
     }
     beginPlayback(video, range, refs, resource.setMessage)
@@ -181,8 +209,7 @@ export function useOriginalVideo(
     restorePreview(event.currentTarget, resource, refs)
   const onTimeUpdate = (event: React.SyntheticEvent<HTMLVideoElement>) => stopAtEnd(event, refs.stoppedAt)
   const onError = () => {
-    if (selected && resource.previewUrl)
-      void renewPreview(base, selected, resource, refs, { play: false, range: null })
+    if (selected && resource.previewUrl) renew(null, false)
   }
   return { videoRef, play, onLoadedMetadata, onTimeUpdate, onError }
 }

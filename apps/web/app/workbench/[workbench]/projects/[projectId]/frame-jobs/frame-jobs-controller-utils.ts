@@ -40,8 +40,17 @@ export function upsertHistory(list: readonly FrameJobView[], job: FrameJobView):
   return [job, ...rest].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)).slice(0, 20)
 }
 
-export function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+export function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const finish = (): void => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', finish)
+      resolve()
+    }
+    const timer = setTimeout(finish, ms)
+    signal?.addEventListener('abort', finish, { once: true })
+  })
 }
 
 export function isJobStale(jobId: string, job: FrameJobView | null): boolean {

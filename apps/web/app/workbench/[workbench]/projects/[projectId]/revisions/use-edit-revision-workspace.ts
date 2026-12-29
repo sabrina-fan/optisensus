@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   EditRevisionApiError,
   applyRevisionPatch,
@@ -16,6 +16,10 @@ import {
 import { currentCyActor } from '../../../../../../lib/cy-attempt.ts'
 import { submitRevisionDraft } from '../../../../../../lib/edit-revision-retry.ts'
 import type { RevisionWorkspaceData } from '../../../../../../lib/edit-revision-types.ts'
+import {
+  useEditRevisionRequestControl,
+  type EditRevisionRequestControl,
+} from './edit-revision-request-control.ts'
 
 type Runner = (
   label: string,
@@ -24,40 +28,62 @@ type Runner = (
   fallbackText: string,
 ) => Promise<boolean>
 
+type RevisionRunnerSetters = {
+  readonly setData: (next: RevisionWorkspaceData) => void
+  readonly setBusy: (next: string | null) => void
+  readonly setError: (next: string) => void
+  readonly setNotice: (next: string) => void
+  readonly setConflictPrompt: (next: boolean) => void
+}
+
 export type PatchGenerateInput = Omit<
   GeneratePatchRequest,
   'inputVersion' | 'expectedRevision' | 'expectedFlowVersion' | 'idempotencyKey' | 'parameters'
 >
 
-function useRevisionRunner(
-  setData: (next: RevisionWorkspaceData) => void,
-  setBusy: (next: string | null) => void,
-  setError: (next: string) => void,
-  setNotice: (next: string) => void,
-  setConflictPrompt: (next: boolean) => void,
-): Runner {
+function applyRunnerResult(
+  result: RevisionWorkspaceData | { workspace: RevisionWorkspaceData; notice: string },
+  label: string,
+  successText: string,
+  setters: RevisionRunnerSetters,
+): void {
+  setters.setData('workspace' in result ? result.workspace : result)
+  if (label === 'annotation') setters.setConflictPrompt(false)
+  setters.setNotice('notice' in result ? result.notice : successText)
+}
+
+function markRevisionConflict(cause: unknown, setters: RevisionRunnerSetters): void {
+  if (cause instanceof EditRevisionApiError && cause.code === 'EDIT_REVISION_VERSION_CONFLICT') {
+    setters.setConflictPrompt(true)
+  }
+}
+
+function useRevisionRunner(control: EditRevisionRequestControl, setters: RevisionRunnerSetters): Runner {
   return useCallback<Runner>(
     async (label, action, successText, fallbackText) => {
-      setBusy(label)
-      setError('')
-      setNotice('')
+      const lease = control.begin()
+      if (!lease) return false
+      setters.setBusy(label)
+      setters.setError('')
+      setters.setNotice('')
       try {
         const result = await action()
-        setData('workspace' in result ? result.workspace : result)
-        if (label === 'annotation') setConflictPrompt(false)
-        setNotice('notice' in result ? result.notice : successText)
+        if (!control.isCurrent(lease)) return false
+        applyRunnerResult(result, label, successText, setters)
         return true
       } catch (cause) {
-        if (cause instanceof EditRevisionApiError && cause.code === 'EDIT_REVISION_VERSION_CONFLICT') {
-          setConflictPrompt(true)
-        }
-        setError(revisionErrorText(cause, fallbackText))
+        if (!control.isCurrent(lease)) return false
+        markRevisionConflict(cause, setters)
+        setters.setError(revisionErrorText(cause, fallbackText))
         return false
       } finally {
-        setBusy(null)
+        if (control.isCurrent(lease)) {
+          setters.setBusy(null)
+          control.finish(lease)
+        }
       }
     },
-    [setBusy, setConflictPrompt, setData, setError, setNotice],
+    [control, setters],
   )
 }
 
@@ -128,6 +154,38 @@ function usePatchActions(base: string, data: RevisionWorkspaceData | null, run: 
   return { generatePatch, applyPatch, rejectPatch, undo }
 }
 
+function useRevisionWorkspaceLoader(
+  base: string,
+  control: EditRevisionRequestControl,
+  setters: {
+    readonly setData: (next: RevisionWorkspaceData) => void
+    readonly setActor: (next: string) => void
+    readonly setLoading: (next: boolean) => void
+    readonly setError: (next: string) => void
+  },
+) {
+  const { setData, setActor, setLoading, setError } = setters
+  useEffect(() => {
+    const token = control.nextSequence()
+    setLoading(true)
+    setError('')
+    void Promise.all([currentCyActor(), fetchRevisionWorkspace(base)])
+      .then(([user, workspace]) => {
+        if (!control.isLatestSequence(token)) return
+        setActor(user)
+        setData(workspace)
+      })
+      .catch((cause) => {
+        if (control.isLatestSequence(token)) {
+          setError(revisionErrorText(cause, '加载工作区失败'))
+        }
+      })
+      .finally(() => {
+        if (control.isLatestSequence(token)) setLoading(false)
+      })
+  }, [base, control, setActor, setData, setError, setLoading])
+}
+
 export function useEditRevisionWorkspace(base: string) {
   const [data, setData] = useState<RevisionWorkspaceData | null>(null)
   const [actor, setActor] = useState('')
@@ -136,20 +194,13 @@ export function useEditRevisionWorkspace(base: string) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [conflictPrompt, setConflictPrompt] = useState(false)
-
-  useEffect(() => {
-    setLoading(true)
-    setError('')
-    void Promise.all([currentCyActor(), fetchRevisionWorkspace(base)])
-      .then(([user, workspace]) => {
-        setActor(user)
-        setData(workspace)
-      })
-      .catch((cause) => setError(revisionErrorText(cause, '加载工作区失败')))
-      .finally(() => setLoading(false))
-  }, [base])
-
-  const run = useRevisionRunner(setData, setBusy, setError, setNotice, setConflictPrompt)
+  const control = useEditRevisionRequestControl(base)
+  const setters = useMemo(
+    () => ({ setData, setBusy, setError, setNotice, setConflictPrompt }),
+    [setBusy, setConflictPrompt, setData, setError, setNotice],
+  )
+  useRevisionWorkspaceLoader(base, control, { setData, setActor, setLoading, setError })
+  const run = useRevisionRunner(control, setters)
   const saveAnnotation = useCallback(
     (input: CreateAnnotationRequest) =>
       run(

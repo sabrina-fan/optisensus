@@ -66,6 +66,7 @@ function EditPageView({ detail, project, navigation, activeKey }: ProjectPageCon
       >
         <ReviewHeader detail={detail} project={project} current="edit-approvals" />
         <EditApprovalWorkspace
+          key={`${detail.workspace.id}:${project.id}`}
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}

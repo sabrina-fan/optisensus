@@ -28,7 +28,7 @@ function useStudioView(env: StudioWorkspaceEnv): StudioWorkspaceView {
   const derived = useStudioDerived(parts, canWrite)
   const core = useStudioCoreActions(parts, env)
   const flow = useStudioFlowActions(parts, derived, env, core)
-  useStudioEffects(parts, derived, core, flow)
+  useStudioEffects(parts, derived, core, flow, env)
   return { parts, derived, core, flow, base, canWrite }
 }
 

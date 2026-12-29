@@ -62,14 +62,7 @@ function RevisionWorkspaceBody({ workspaceId, projectId, data, canWrite, state }
     label: '修订与审批记录',
     open: historyOpen,
     onOpenChange: setHistoryOpen,
-    children: (
-      <RevisionHistoryPanel
-        data={data}
-        canWrite={canWrite}
-        busy={state.busy}
-        onUndo={(reason) => void state.undo(reason)}
-      />
-    ),
+    children: <RevisionHistoryPanel data={data} canWrite={canWrite} busy={state.busy} onUndo={state.undo} />,
   }
   return (
     <WorkspaceLayout

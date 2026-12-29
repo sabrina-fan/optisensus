@@ -66,7 +66,7 @@ function ReferencePageView({ detail, project, navigation, activeKey }: ProjectPa
       >
         <ReviewHeader detail={detail} project={project} current="reference-proposals" />
         <ReferenceWorkspace
-          key={project.id}
+          key={`${detail.workspace.id}:${project.id}`}
           detail={detail}
           workspaceId={detail.workspace.id}
           projectId={project.id}
