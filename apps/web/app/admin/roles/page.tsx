@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation.js'
 import { AppShell } from '@optisensus/ui'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
@@ -5,6 +6,10 @@ import { bench, id, identifier } from './access.ts'
 import { Directory } from './Directory.tsx'
 import { Space } from './Space.tsx'
 import styles from './roles.module.css'
+
+export const metadata: Metadata = {
+  title: '平台权限管理 · Optisensus',
+}
 
 const messages = new Map([
   ['protected', '必须保留至少一名有效平台管理员。'],

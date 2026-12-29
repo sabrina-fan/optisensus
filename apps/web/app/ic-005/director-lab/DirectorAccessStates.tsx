@@ -1,6 +1,43 @@
+import type { DirectorAccess, DirectorSession } from '../../../lib/ic-director-access.ts'
 import { DirectorStatusPage } from './DirectorStatusPage.tsx'
 
 const DENIED_TITLE = '无法进入三维导演台'
+
+export function DirectorAccessNotice({
+  access,
+  workspaceId,
+  canvasId,
+  retryHref,
+}: {
+  access: Exclude<DirectorAccess, { kind: 'allowed' }>
+  workspaceId: string
+  canvasId: string
+  retryHref: string
+}) {
+  if (access.kind === 'login') return <DirectorSessionExpired />
+  if (access.kind === 'change-password') return <DirectorPasswordChangeRequired />
+  if (access.kind === 'unavailable') return <DirectorPermissionUnavailable retryHref={retryHref} />
+  return <DirectorCanvasAccessDenied canvasHref={canvasAccessHref(workspaceId, canvasId)} />
+}
+
+export function DirectorSessionNotice({
+  session,
+  retryHref,
+}: {
+  session: Exclude<DirectorSession, { kind: 'ok' }>
+  retryHref: string
+}) {
+  return session.kind === 'login' ? (
+    <DirectorSessionExpired />
+  ) : (
+    <DirectorPermissionUnavailable retryHref={retryHref} />
+  )
+}
+
+function canvasAccessHref(workspaceId: string, canvasId: string) {
+  const query = new URLSearchParams({ workspaceId, canvasId })
+  return `/ic-001/canvas?${query.toString()}`
+}
 
 export function DirectorLoginRequired() {
   return (
@@ -40,6 +77,18 @@ export function DirectorCanvasAccessDenied({ canvasHref }: { canvasHref: string 
         { label: '打开画布项目管理', href: canvasHref, tone: 'primary' },
         { label: '返回工作空间总览', href: '/workbench' },
       ]}
+    />
+  )
+}
+
+export function DirectorPasswordChangeRequired() {
+  return (
+    <DirectorStatusPage
+      kind="forbidden"
+      testId="director-lab-password-change"
+      title="请先修改初始密码"
+      prompt="当前账号需先修改密码，完成后才能进入三维导演台。"
+      actions={[{ label: '设置新密码', href: '/change-password', tone: 'primary' }]}
     />
   )
 }
