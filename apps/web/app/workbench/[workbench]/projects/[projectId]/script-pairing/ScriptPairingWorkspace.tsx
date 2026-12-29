@@ -30,7 +30,7 @@ function WorkspaceMessages({ state, canWrite }: { state: WorkspaceState; canWrit
       ) : null}
       {!canWrite ? (
         <p className={styles.readonlyNote} data-testid="pairing-readonly-note">
-          只读成员可查看配对、底稿与校订结果。
+          可查看已有配对、底稿和校订结果。需补充原片或文案，请联系可写成员。
         </p>
       ) : null}
     </>
@@ -40,7 +40,9 @@ function WorkspaceMessages({ state, canWrite }: { state: WorkspaceState; canWrit
 function WorkspaceToolbar({ state, canWrite }: { state: WorkspaceState; canWrite: boolean }) {
   return (
     <div className={styles.boardTools}>
-      {state.board && <PairingUploadPanel uploads={state.uploads} canWrite={canWrite} busy={state.busy} />}
+      {canWrite && state.board && (
+        <PairingUploadPanel uploads={state.uploads} canWrite={canWrite} busy={state.busy} />
+      )}
       <p className={styles.note}>
         原片 {state.board?.videos.length ?? 0} · 文案 {state.board?.scripts.length ?? 0} · 未配对{' '}
         {state.board?.unmatchedScripts.length ?? 0}

@@ -272,6 +272,21 @@ function Review({ state, disabled }: { state: SpokenState; disabled: boolean }) 
   )
 }
 
+function SpokenStatus({ state, canWrite }: { state: SpokenState; canWrite: boolean }) {
+  return (
+    <>
+      {state.hint ? (
+        <p className={styles.note}>{!canWrite && !state.source ? '暂无口播底稿。' : state.hint}</p>
+      ) : null}
+      {state.error ? (
+        <p className={styles.warning} role="alert">
+          {state.error}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
 export function AnimationSpoken(props: Props) {
   const state = useSpoken(props)
   const { source, busy } = state
@@ -308,14 +323,10 @@ export function AnimationSpoken(props: Props) {
         </nav>
       </div>
       <Draft state={state} />
-      {state.hint ? <p className={styles.note}>{state.hint}</p> : null}
-      {state.error ? (
-        <p className={styles.warning} role="alert">
-          {state.error}
-        </p>
-      ) : null}
-
-      <Controls state={state} props={props} applied={applied} disabled={disabled} />
+      <SpokenStatus state={state} canWrite={props.canWrite} />
+      {(props.canWrite || source) && (
+        <Controls state={state} props={props} applied={applied} disabled={disabled} />
+      )}
       <Review state={state} disabled={disabled} />
       {source ? <SpokenPreview key={source.active.revision} active={source.active} project={props} /> : null}
     </section>

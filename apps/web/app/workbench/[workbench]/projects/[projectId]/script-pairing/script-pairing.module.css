@@ -92,11 +92,8 @@
 
 .readonlyNote {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
   color: var(--os-color-text-muted);
-  font-size: 13px;
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 

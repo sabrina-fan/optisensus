@@ -81,6 +81,7 @@ type Props = {
 }
 export function BundleAnimation({ workspaceId, projectId, canWrite, state, selection }: Props) {
   const [title, set] = useState('')
+  if (!canWrite) return <CyBundlePicker workspaceId={workspaceId} kind="cy-style" disabled />
   return (
     <CyBundlePicker
       workspaceId={workspaceId}

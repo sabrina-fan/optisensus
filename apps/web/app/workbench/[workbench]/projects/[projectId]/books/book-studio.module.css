@@ -54,11 +54,8 @@
 
 .readonlyNote {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
   color: var(--os-color-text-muted);
-  font-size: 13px;
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 
@@ -363,8 +360,7 @@
   overflow: auto;
 }
 
-.captionList li,
-.sceneList li {
+.captionList li {
   display: flex;
   align-items: baseline;
   gap: 10px;
@@ -374,9 +370,42 @@
   font-size: 12.5px;
 }
 
-.sceneList li {
-  justify-content: space-between;
+.sceneList li,
+.approval,
+.choiceSummary {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.sceneList li,
+.approval {
+  justify-content: space-between;
+}
+
+.sceneList li > span,
+.choiceSummary span {
+  color: var(--os-color-text-muted);
+}
+
+.choiceSummary {
+  margin: 0;
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.unit,
+.choiceSummary span {
+  white-space: nowrap;
+}
+
+.approval {
+  gap: 0.625rem;
+  padding-top: 0.5rem;
 }
 
 .time {
@@ -396,13 +425,13 @@
   display: grid;
   min-width: 0;
   gap: 0.6rem;
-  align-content: start;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
   padding: 0.3rem;
 }
 
 .layoutCard[data-selected='true'] {
-  outline: 2px solid var(--os-color-accent);
-  border-radius: var(--os-radius-xs);
+  color: var(--os-color-accent);
 }
 
 .layoutCard[data-approved='true'] {
@@ -413,9 +442,8 @@
   width: 100%;
   aspect-ratio: 9 / 16;
   object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid var(--os-color-border);
-  background: #111e2b;
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-muted);
 }
 
 .previewFallback {
@@ -1071,6 +1099,8 @@
   flex: 1 1 9rem;
 }
 .creationBatchQueue button {
+  min-height: 2.75rem;
+  font-size: 0.875rem;
   flex-shrink: 0;
 }
 .batchMetrics span {

@@ -103,7 +103,7 @@ export function AudioPanel({
       <div className={styles.cardHead}>
         <div>
           <h3>配音与逐词字幕对齐</h3>
-          <p className={styles.hint}>上传完整配音，按口播时间锁定文案和字幕。</p>
+          {canWrite && <p className={styles.hint}>上传完整配音，按口播时间锁定文案和字幕。</p>}
         </div>
       </div>
       {canWrite ? <UploadAudioField busy={busy} onUpload={onUploadAudio} /> : null}

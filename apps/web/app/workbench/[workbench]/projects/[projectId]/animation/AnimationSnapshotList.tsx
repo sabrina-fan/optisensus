@@ -36,13 +36,30 @@ function SnapshotListHeader({
   )
 }
 
+function SnapshotSummary({ snapshot }: { snapshot: AnimationSnapshotView }) {
+  return (
+    <>
+      <span className={styles.snapshotTitle}>{snapshot.title}</span>
+      <span className={styles.snapshotMeta}>
+        模板「{snapshot.template.name}」v{snapshot.template.version} · {snapshot.recipe.label} ·{' '}
+        {snapshot.timeline.width}×{snapshot.timeline.height} @ {snapshot.timeline.fps}fps ·{' '}
+        <span className={styles.frameCount}>{snapshot.timeline.frames} 帧</span>
+      </span>
+      <span className={styles.snapshotDigest}>
+        摘要 {shortDigest(snapshot.snapshotDigest, 16)} · {formatTimestamp(snapshot.createdAt)}
+      </span>
+    </>
+  )
+}
 export function AnimationSnapshotList({
+  canWrite,
   snapshots,
   selectedId,
   busy,
   onSelect,
   onRefresh,
 }: {
+  canWrite: boolean
   snapshots: readonly AnimationSnapshotView[]
   selectedId: string
   busy: string | null
@@ -54,7 +71,7 @@ export function AnimationSnapshotList({
       <SnapshotListHeader count={snapshots.length} busy={busy} onRefresh={onRefresh} />
       {snapshots.length === 0 ? (
         <p className={styles.note} data-testid="animation-snapshot-empty">
-          创建快照后可预览和正式渲染。
+          {canWrite ? '创建快照后可预览和正式渲染。' : '暂无快照。成员发布后可刷新查看。'}
         </p>
       ) : null}
       <ol className={styles.snapshotList} data-testid="animation-snapshot-list">
@@ -78,15 +95,7 @@ export function AnimationSnapshotList({
                 data-active={String(active)}
                 onClick={() => onSelect(snapshot.snapshotId)}
               >
-                <span className={styles.snapshotTitle}>{snapshot.title}</span>
-                <span className={styles.snapshotMeta}>
-                  模板「{snapshot.template.name}」v{snapshot.template.version} · {snapshot.recipe.label} ·{' '}
-                  {snapshot.timeline.width}×{snapshot.timeline.height} @ {snapshot.timeline.fps}fps ·{' '}
-                  {snapshot.timeline.frames} 帧
-                </span>
-                <span className={styles.snapshotDigest}>
-                  摘要 {shortDigest(snapshot.snapshotDigest, 16)} · {formatTimestamp(snapshot.createdAt)}
-                </span>
+                <SnapshotSummary snapshot={snapshot} />
               </button>
             </li>
           )

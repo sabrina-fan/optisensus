@@ -19,6 +19,7 @@ import type { ConsistencyState } from './use-animation-consistency.ts'
 import styles from './animation.module.css'
 
 type DetailProps = {
+  source: React.ReactNode
   detail: AnimationSnapshotDetail
   preview: AnimationRenderView | undefined
   final: AnimationRenderView | undefined
@@ -48,13 +49,6 @@ function SnapshotFields({ snapshot }: { snapshot: AnimationSnapshotView }) {
         <dt>效果与字体</dt>
         <dd>
           动效 {snapshot.effect} · 字体 {snapshot.font.family} · 音频 {snapshot.audio.mode}
-        </dd>
-      </div>
-      <div>
-        <dt>时间轴</dt>
-        <dd data-testid="animation-snapshot-timeline">
-          {snapshot.timeline.width}×{snapshot.timeline.height} @ {snapshot.timeline.fps}fps ·{' '}
-          {snapshot.timeline.frames} 帧 · {formatDuration(snapshot.timeline.durationSeconds)}
         </dd>
       </div>
       <div>
@@ -122,11 +116,23 @@ function DetailHead({ snapshot }: { snapshot: AnimationSnapshotView }) {
     <div className={styles.panelHead}>
       <div>
         <h2 data-testid="animation-snapshot-title">{snapshot.title}</h2>
-        <p className={styles.note}>
-          {snapshot.recipe.label} · {formatTimestamp(snapshot.createdAt)}
-        </p>
+        <div className={styles.renderMeta}>
+          <span>模板 v{snapshot.template.version}</span>
+          <span data-testid="animation-snapshot-timeline">
+            <span>
+              {snapshot.timeline.width}×{snapshot.timeline.height} @ {snapshot.timeline.fps}fps
+            </span>{' '}
+            ·{' '}
+            <span>
+              {snapshot.timeline.frames} 帧 · {formatDuration(snapshot.timeline.durationSeconds)}
+            </span>
+          </span>
+        </div>
         <details>
           <summary>核对模板与输入快照</summary>
+          <p className={styles.note}>
+            {snapshot.recipe.label} · {formatTimestamp(snapshot.createdAt)}
+          </p>
           <p>
             快照 <code>{snapshot.snapshotId}</code>
           </p>
@@ -146,7 +152,6 @@ function DetailHead({ snapshot }: { snapshot: AnimationSnapshotView }) {
           <SnapshotFields snapshot={snapshot} />
         </details>
       </div>
-      <span className={styles.badge}>模板 v{snapshot.template.version}</span>
     </div>
   )
 }
@@ -173,6 +178,7 @@ function detailAttrs(
 }
 
 export function AnimationSnapshotDetail({
+  source,
   detail,
   preview,
   final,
@@ -196,6 +202,7 @@ export function AnimationSnapshotDetail({
       data-testid="animation-snapshot-detail"
       {...detailAttrs(snapshot, preview, final, consistency)}
     >
+      {source}
       <div className={styles.renderTools}>
         <DetailHead snapshot={snapshot} />
         <DetailActions busy={busy} canWrite={canWrite} onRender={onRender} />

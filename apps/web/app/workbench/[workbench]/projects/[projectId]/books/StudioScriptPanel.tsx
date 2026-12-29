@@ -104,18 +104,22 @@ export function ScriptPanel({
         canWrite={canWrite}
         busy={busy}
       />
-      <p className={styles.hint}>改稿或更换配音后需重新对齐和确认排版，原音频与历史成片保留。</p>
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className="os-button os-button--primary"
-          data-testid="book-studio-save-draft"
-          disabled={busy !== null || !canWrite}
-          onClick={onSave}
-        >
-          {busy === 'save' ? '保存中…' : '保存文案'}
-        </button>
-      </div>
+      {canWrite && (
+        <>
+          <p className={styles.hint}>改稿或更换配音后需重新对齐和确认排版，原音频与历史成片保留。</p>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className="os-button os-button--primary"
+              data-testid="book-studio-save-draft"
+              disabled={busy !== null || !canWrite}
+              onClick={onSave}
+            >
+              {busy === 'save' ? '保存中…' : '保存文案'}
+            </button>
+          </div>
+        </>
+      )}
       {draft.alignmentNotice ? (
         <p className={styles.warning} data-testid="book-studio-alignment-notice" role="status">
           {draft.alignmentNotice}

@@ -33,7 +33,7 @@ export function StudioStatusMessages({
       ) : null}
       {!canWrite ? (
         <p className={styles.readonlyNote} data-testid="book-studio-readonly-note">
-          当前账号为只读成员：可查看书页、稿件、排版预览和成片记录，不能导入、改稿、确认或发布。
+          可查看书页、稿件和历史成片。需要导入或修改，请联系可写成员。
         </p>
       ) : null}
     </>

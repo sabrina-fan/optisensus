@@ -115,7 +115,14 @@ export function AnimationCreatePanel({
   canWrite: boolean
   onCreate: () => Promise<void>
 }) {
-  const buttonDisabled = !canWrite || busy !== null || !selection.request
+  if (!canWrite)
+    return selection.request ? (
+      <details>
+        <summary>查看模板与图片</summary>
+        <SelectionFields selection={selection} busy={busy} />
+      </details>
+    ) : null
+  const buttonDisabled = busy !== null || !selection.request
   return (
     <section className={styles.panel} data-testid="animation-create-panel">
       <AvailabilityWarnings selection={selection} />
