@@ -233,10 +233,10 @@
   .studio {
     grid-template-columns: 100% 100%;
   }
-  .studio[data-rail-active='false'] .stage {
+  .studio:not([data-rail-active]) .stage {
     grid-column: 1;
   }
-  .studio[data-rail-active='false'] .rail {
+  .studio:not([data-rail-active]) .rail {
     grid-column: 2;
   }
 }
