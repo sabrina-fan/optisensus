@@ -16,6 +16,7 @@ import type { EditorPauseTrimAnalysisView } from '../../../../../../lib/editor-t
 import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import { SpokenPreview } from './SpokenPreview.tsx'
 import styles from './animation.module.css'
+import toolStyles from './animation-tools.module.css'
 
 type Props = SpokenProject & { canWrite: boolean }
 
@@ -121,11 +122,11 @@ function Suggestions({
   if (!analysis.cutPoints.length) return <p className={styles.note}>未发现可收紧的长气口，保留原片。</p>
   return (
     <>
-      <div className={styles.spokenCuts}>
+      <div className={toolStyles.spokenCuts}>
         {analysis.cutPoints.map((c) => {
           const blocked = c.status !== 'pending' || c.reasons.length > 0
           return (
-            <label key={c.id} className={styles.spokenCheck}>
+            <label key={c.id} className={toolStyles.spokenCheck}>
               <input
                 type="checkbox"
                 disabled={disabled || blocked}
@@ -188,7 +189,7 @@ function Draft({ state }: { state: ReturnType<typeof useSpoken> }) {
         </span>
       </div>
       {review ? (
-        <div className={styles.spokenText} tabIndex={0} aria-label="口播底稿">
+        <div className={toolStyles.spokenText} tabIndex={0} aria-label="口播底稿">
           {review.sentences.join('\n')}
         </div>
       ) : null}
@@ -212,7 +213,7 @@ function Controls({
   const { busy } = state
   return (
     <div className={styles.actions}>
-      <label className={styles.spokenCheck}>
+      <label className={toolStyles.spokenCheck}>
         <input
           type="checkbox"
           checked={applied || state.trim}
@@ -294,11 +295,11 @@ export function AnimationSpoken(props: Props) {
   const disabled = !props.canWrite || busy || !source || applied
   return (
     <section className={styles.panel} data-testid="spoken-panel" aria-label="口播原片" aria-busy={busy}>
-      <div className={styles.spokenHead}>
+      <div className={toolStyles.spokenHead}>
         <div>
           <h2>
             <a
-              className={styles.pairLink}
+              className={toolStyles.pairLink}
               href={cyProjectLink(props.workspaceId, props.projectId, 'script-pairing')}
             >
               口播原片与文案配对 ↗

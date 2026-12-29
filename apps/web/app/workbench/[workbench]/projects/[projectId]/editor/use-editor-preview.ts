@@ -41,22 +41,41 @@ function usePreviewProxy(assetsBase: string, sourceId: string, sourceVersionId: 
   const [preview, setPreview] = useState<PreviewView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const requestRef = useRef(0)
+  const inFlightKeyRef = useRef<string | null>(null)
+  const targetKey = `${assetsBase}\u0000${sourceId}\u0000${sourceVersionId}`
   const ensure = useCallback(() => {
-    if (!canEnsure) return
+    if (!canEnsure || inFlightKeyRef.current === targetKey) return
+    const request = ++requestRef.current
+    inFlightKeyRef.current = targetKey
     setBusy(true)
     setError(null)
     ensurePreviewProxy(assetsBase, sourceId, sourceVersionId)
-      .then((response) => setPreview(response.preview))
+      .then((response) => {
+        if (requestRef.current === request) setPreview(response.preview)
+      })
       .catch((cause: unknown) => {
+        if (requestRef.current !== request) return
         setPreview(null)
         setError(errorMessageOf(cause, '预览代理生成失败'))
       })
-      .finally(() => setBusy(false))
-  }, [assetsBase, canEnsure, sourceId, sourceVersionId])
+      .finally(() => {
+        if (requestRef.current !== request) return
+        inFlightKeyRef.current = null
+        setBusy(false)
+      })
+  }, [assetsBase, canEnsure, sourceId, sourceVersionId, targetKey])
   useEffect(() => {
+    requestRef.current += 1
+    inFlightKeyRef.current = null
     setPreview(null)
     setError(null)
+    setBusy(false)
     if (canEnsure) ensure()
+    return () => {
+      requestRef.current += 1
+      inFlightKeyRef.current = null
+    }
   }, [canEnsure, ensure])
   return { preview, error, busy, ensure }
 }

@@ -14,6 +14,7 @@ import type { SoundPreviewCue } from '../../../../../../lib/sound-draft-types.ts
 import type { SoundProfile, SoundSnapshot } from '../../../../../../lib/sound-types.ts'
 import type { EditorSoundState } from './use-editor-sound.ts'
 import styles from './editor.module.css'
+import sound from './editor-sound.module.css'
 
 function SoundActionRow({
   action,
@@ -48,7 +49,7 @@ function SoundActionRow({
       data-asset-id={action.asset?.assetId ?? ''}
       data-version-id={action.asset?.versionId ?? ''}
     >
-      <span className={styles.soundRowMain}>
+      <span className={sound.soundRowMain}>
         <strong>{action.label}</strong> · 帧 {action.frame}（{formatSeconds(action.timeSeconds)}）· 镜头{' '}
         {action.shotIndex + 1} · {stateLabel}
         {active ? ` · ${formatDb(gain)}` : ''}
@@ -123,7 +124,7 @@ function SoundCueList({ cues, profile }: { cues: SoundPreviewCue[]; profile: Sou
               data-builtin={String(cue.builtin)}
               data-soft-eligible={String(cue.softEligible)}
             >
-              <span className={styles.soundRowMain}>
+              <span className={sound.soundRowMain}>
                 帧 {cue.frame} · {formatSeconds(cue.timeSeconds)}（{soundProfileLabel(profile)}）· sample{' '}
                 {cue.sampleStart} · {cue.label} · {formatDb(cue.gainDb)}
               </span>
@@ -169,7 +170,7 @@ function SoundRevisionList({ state }: { state: EditorSoundState }) {
               data-editor-revision={summary.editorRevision}
               data-active={String(summary.revision === current)}
             >
-              <span className={styles.soundRowMain}>
+              <span className={sound.soundRowMain}>
                 <strong>修订 {summary.revision}</strong> · {summary.profileLabel}模式 · 生效{' '}
                 {summary.activeCueCount}/{summary.actionCount} · 外部 {summary.externalCount}
               </span>

@@ -1,7 +1,7 @@
 'use client'
 
 import type { AnimationCheckView } from '../../../../../../lib/animation-model.ts'
-import styles from './animation.module.css'
+import styles from './animation-render.module.css'
 
 export function AnimationChecks({
   listTestId,

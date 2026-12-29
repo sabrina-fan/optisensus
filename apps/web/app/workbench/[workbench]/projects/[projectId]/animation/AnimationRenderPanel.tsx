@@ -14,6 +14,7 @@ import {
 import type { AnimationRenderView } from '../../../../../../lib/animation-types.ts'
 import { AnimationChecks } from './AnimationChecks.tsx'
 import styles from './animation.module.css'
+import renderStyles from './animation-render.module.css'
 
 function RenderHeader({
   mode,
@@ -30,7 +31,7 @@ function RenderHeader({
 }) {
   const label = animationModeLabel(mode)
   return (
-    <div className={styles.panelHead}>
+    <div className={renderStyles.renderHeader}>
       <div>
         <h3>{label}渲染</h3>
       </div>
@@ -64,10 +65,10 @@ function RenderVideo({ mode, render }: { mode: 'preview' | 'final'; render: Anim
     )
   }
   return (
-    <div className={styles.videoFrame}>
+    <div className={renderStyles.videoFrame}>
       <video
         key={`${render.renderId}:${render.playback.expiresAt}`}
-        className={styles.video}
+        className={renderStyles.video}
         data-testid={`animation-${mode}-video`}
         data-render-id={render.renderId}
         data-output-sha256={render.outputSha256}
@@ -104,7 +105,7 @@ function ManifestFacts({ render }: { render: AnimationRenderView }) {
   const manifest = render.manifest
   const sandboxOk = sandboxClean(manifest.sandbox.runtime)
   return (
-    <p className={styles.manifestLine}>
+    <p className={renderStyles.manifestLine}>
       渲染清单 {passedCheckCount(manifest.checks)}/{checkCount(manifest.checks)} 项 · 配方版本{' '}
       {manifest.versions.recipe} · 模板 {manifest.versions.template} · 引擎 {manifest.versions.engine} · 沙箱{' '}
       {sandboxOk ? '已清理且输入不变' : '存在异常'} · 字体 {fontText(manifest.font)} · 许可{' '}
@@ -117,7 +118,7 @@ type FrozenTemplateRef = { templateId: string; version: number }
 
 function RenderFacts({ mode, render }: { mode: 'preview' | 'final'; render: AnimationRenderView }) {
   return (
-    <dl className={styles.renderFacts}>
+    <dl className={renderStyles.renderFacts}>
       <div>
         <dt>输出文件</dt>
         <dd>
@@ -171,7 +172,7 @@ function RenderVerification({
   const total = checkCount(verification.checks)
   return (
     <div
-      className={verification.ok ? styles.verifyBox : styles.verifyBoxFail}
+      className={verification.ok ? renderStyles.verifyBox : renderStyles.verifyBoxFail}
       data-testid={`animation-${mode}-verification`}
       data-ok={String(verification.ok)}
       data-mode={mode}
@@ -192,7 +193,7 @@ function RenderVerification({
       data-check-count={total}
       data-passed-count={passed}
     >
-      <div className={styles.verifyHead}>
+      <div className={renderStyles.verifyHead}>
         <strong data-testid={`animation-${mode}-verification-summary`}>
           {verificationSummary(verification)}
         </strong>
@@ -200,7 +201,7 @@ function RenderVerification({
       </div>
       <details open={!verification.ok}>
         <summary>渲染清单与核对项</summary>
-        <p className={styles.renderMeta} data-testid={`animation-${mode}-meta`}>
+        <p className={renderStyles.renderMeta} data-testid={`animation-${mode}-meta`}>
           渲染 {shortDigest(render.renderId, 16)} · 模板 {render.template.id}@{render.template.version} · 引擎{' '}
           {render.manifest.engine} · 音频 {render.output.audio.mode}
         </p>
@@ -234,7 +235,7 @@ export function AnimationRenderPanel({
   const label = animationModeLabel(mode)
   return (
     <section
-      className={styles.renderPanel}
+      className={renderStyles.renderPanel}
       data-testid={`animation-${mode}-panel`}
       data-mode={mode}
       data-has-render={String(render !== undefined)}

@@ -24,6 +24,20 @@ type LoadedCollections = {
   snapshots: AnimationSnapshotView[]
 }
 
+export async function loadAnimationWorkspaceData(
+  base: string,
+  templatesBase: string,
+  assetsBase: string,
+): Promise<LoadedCollections> {
+  const [recipes, templates, assets, snapshots] = await Promise.all([
+    fetchAnimationRecipes(base),
+    fetchAnimationTemplates(templatesBase),
+    fetchPreviewAssets(assetsBase),
+    fetchAnimationSnapshots(base),
+  ])
+  return { recipes, templates, assets, snapshots }
+}
+
 function useAnimationInitialLoad(
   base: string,
   templatesBase: string,
@@ -35,14 +49,9 @@ function useAnimationInitialLoad(
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    Promise.all([
-      fetchAnimationRecipes(base),
-      fetchAnimationTemplates(templatesBase),
-      fetchPreviewAssets(assetsBase),
-      fetchAnimationSnapshots(base),
-    ])
-      .then(([recipes, templates, assets, snapshots]) => {
-        if (!cancelled) onLoaded({ recipes, templates, assets, snapshots })
+    loadAnimationWorkspaceData(base, templatesBase, assetsBase)
+      .then((data) => {
+        if (!cancelled) onLoaded(data)
       })
       .catch((cause: unknown) => {
         if (!cancelled) onError(animationErrorText(cause, '代码动画加载失败'))
@@ -53,7 +62,7 @@ function useAnimationInitialLoad(
     return () => {
       cancelled = true
     }
-  }, [base, templatesBase, assetsBase])
+  }, [base, templatesBase, assetsBase, onLoaded, onError])
   return loading
 }
 
@@ -61,6 +70,13 @@ function useAnimationDetailLoader(base: string, onError: (message: string) => vo
   const [detail, setDetail] = useState<AnimationSnapshotDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const requestRef = useRef(0)
+
+  useEffect(
+    () => () => {
+      requestRef.current += 1
+    },
+    [],
+  )
 
   const load = useCallback(
     async (snapshotId: string): Promise<boolean> => {
@@ -97,11 +113,8 @@ export function useAnimationDocuments(base: string, templatesBase: string, asset
   const [notice, setNotice] = useState<string | null>(null)
   const { detail, setDetail, detailLoading, load } = useAnimationDetailLoader(base, setError)
 
-  const loading = useAnimationInitialLoad(
-    base,
-    templatesBase,
-    assetsBase,
-    (data) => {
+  const onLoaded = useCallback(
+    (data: LoadedCollections) => {
       setRecipes(data.recipes)
       setTemplates(data.templates)
       setAssets(data.assets)
@@ -112,8 +125,10 @@ export function useAnimationDocuments(base: string, templatesBase: string, asset
       setSelectedId(newest.snapshotId)
       void load(newest.snapshotId)
     },
-    setLoadError,
+    [load],
   )
+
+  const loading = useAnimationInitialLoad(base, templatesBase, assetsBase, onLoaded, setLoadError)
 
   return {
     recipes,

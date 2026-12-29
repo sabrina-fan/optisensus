@@ -6,6 +6,7 @@ import type { SoundAudioOption, SoundExternalDraft } from '../../../../../../lib
 import type { SoundSnapshot } from '../../../../../../lib/sound-types.ts'
 import type { EditorSoundState } from './use-editor-sound.ts'
 import styles from './editor.module.css'
+import sound from './editor-sound.module.css'
 
 function assetKeyOf(asset: SoundAudioOption): string {
   return `${asset.id}:${asset.versionId}`
@@ -85,7 +86,7 @@ function ExternalTargetFields({
 }) {
   return (
     <>
-      <label className={styles.compactField}>
+      <label className={sound.compactField}>
         动作点
         <select
           value={form.actionId}
@@ -101,7 +102,7 @@ function ExternalTargetFields({
           ))}
         </select>
       </label>
-      <label className={styles.compactField}>
+      <label className={sound.compactField}>
         音频素材
         <select
           value={form.assetKey}
@@ -123,7 +124,7 @@ function ExternalTargetFields({
 function ExternalRightsFields({ form, disabled }: { form: ExternalFormState; disabled: boolean }) {
   return (
     <>
-      <label className={styles.compactField}>
+      <label className={sound.compactField}>
         来源
         <input
           type="text"
@@ -134,11 +135,11 @@ function ExternalRightsFields({ form, disabled }: { form: ExternalFormState; dis
           onChange={(event) => form.setSource(event.target.value)}
         />
       </label>
-      <label className={styles.compactField}>
+      <label className={sound.compactField}>
         授权
         {licenseSelect(form.license, disabled, 'editor-sound-external-license', form.setLicense)}
       </label>
-      <label className={styles.compactField}>
+      <label className={sound.compactField}>
         作者（可选）
         <input
           type="text"
@@ -185,7 +186,7 @@ function ExternalForm({
     )
   }
   return (
-    <div className={styles.soundExternalForm}>
+    <div className={sound.soundExternalForm}>
       <ExternalTargetFields form={form} plan={plan} audioOptions={audioOptions} disabled={disabled} />
       <ExternalRightsFields form={form} disabled={disabled} />
       <button
@@ -213,8 +214,8 @@ function ExternalRowFields({
   onRemove: () => void
 }) {
   return (
-    <div className={styles.soundExternalFields}>
-      <label className={styles.compactField}>
+    <div className={sound.soundExternalFields}>
+      <label className={sound.compactField}>
         来源
         <input
           type="text"
@@ -224,13 +225,13 @@ function ExternalRowFields({
           onChange={(event) => onPatch({ source: event.target.value })}
         />
       </label>
-      <label className={styles.compactField}>
+      <label className={sound.compactField}>
         授权
         {licenseSelect(entry.license, disabled, 'editor-sound-external-item-license', (value) =>
           onPatch({ license: value }),
         )}
       </label>
-      <label className={styles.compactField}>
+      <label className={sound.compactField}>
         作者
         <input
           type="text"
@@ -267,7 +268,7 @@ function ExternalRow({
   const disabled = !canWrite || state.busy !== null
   return (
     <li
-      className={styles.soundExternalItem}
+      className={sound.soundExternalItem}
       data-testid="editor-sound-external-item"
       data-action-id={entry.actionId}
       data-asset-id={entry.assetId}
@@ -277,7 +278,7 @@ function ExternalRow({
       data-author={entry.author}
       data-file-name={entry.fileName}
     >
-      <div className={styles.soundRowMain}>
+      <div className={sound.soundRowMain}>
         <strong>{actionLabel(plan, entry.actionId)}</strong> · {entry.fileName || '音频素材'} ·{' '}
         {entry.contentType} · {formatByteSize(entry.byteSize)} · SHA-256{' '}
         <code>{shortDigest(entry.sha256, 12)}</code>
@@ -306,7 +307,7 @@ export function EditorSoundExternal({
   const entries = state.draft.externalSounds
   const countLabel = useMemo(() => `外部音效登记（${entries.length}）`, [entries.length])
   return (
-    <div className={styles.soundExternalBlock} data-testid="editor-sound-external">
+    <div className={sound.soundExternalBlock} data-testid="editor-sound-external">
       <div className={styles.listHead}>
         <span className={styles.fieldLabel}>{countLabel}</span>
         <span className={styles.hint} data-testid="editor-sound-license-hint">

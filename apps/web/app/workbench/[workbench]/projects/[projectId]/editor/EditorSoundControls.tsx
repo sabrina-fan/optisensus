@@ -5,6 +5,7 @@ import { formatSeconds, soundProfileDescription } from '../../../../../../lib/so
 import type { SoundProfile, SoundSnapshot } from '../../../../../../lib/sound-types.ts'
 import type { EditorSoundState } from './use-editor-sound.ts'
 import styles from './editor.module.css'
+import sound from './editor-sound.module.css'
 import picker from './sound-picker.module.css'
 export function SoundModePanel({ state, plan }: { state: EditorSoundState; plan: SoundSnapshot }) {
   const disabled = state.busy !== null
@@ -92,11 +93,11 @@ export function SoundShotList({
               data-to-frame={shot.toFrame}
               data-muted={String(muted)}
             >
-              <span className={styles.soundRowMain}>
+              <span className={sound.soundRowMain}>
                 <strong>镜头 {shot.index + 1}</strong> · 帧 {shot.fromFrame}-{shot.toFrame} ·{' '}
                 {formatSeconds(shot.startSeconds)}-{formatSeconds(shot.endSeconds)}
               </span>
-              <label className={styles.soundToggle}>
+              <label className={sound.soundToggle}>
                 <input
                   type="checkbox"
                   data-testid="editor-sound-shot-toggle"

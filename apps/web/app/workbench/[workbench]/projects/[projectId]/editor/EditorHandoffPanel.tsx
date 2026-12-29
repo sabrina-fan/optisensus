@@ -15,6 +15,7 @@ import { HandoffHistory, HandoffResultNotice } from './EditorHandoffHistory.tsx'
 import type { EditorDeliveryState } from './use-editor-delivery.ts'
 import { EditorPanelHeader } from './EditorPanelHeader.tsx'
 import styles from './editor.module.css'
+import delivery from './editor-delivery.module.css'
 
 function HandoffFormFields({
   form,
@@ -30,7 +31,7 @@ function HandoffFormFields({
   return (
     <>
       <HandoffSelectFields form={form} videos={videos} selectedId={selectedId} onPatch={onPatch} />
-      <div className={styles.deliveryGrid}>
+      <div className={delivery.deliveryGrid}>
         <HandoffTaskFields form={form} onPatch={onPatch} />
         <HandoffMetaFields form={form} onPatch={onPatch} />
       </div>
@@ -49,7 +50,7 @@ function HandoffFailure({
   if (!localError && !failure) return null
   return (
     <div
-      className={styles.deliveryError}
+      className={styles.errorAlert}
       role="alert"
       data-testid="editor-handoff-error"
       data-code={failure?.code ?? 'VALIDATION'}
@@ -82,7 +83,7 @@ function HandoffForm({
     )
   return (
     <form
-      className={styles.deliveryForm}
+      className={delivery.deliveryForm}
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit()

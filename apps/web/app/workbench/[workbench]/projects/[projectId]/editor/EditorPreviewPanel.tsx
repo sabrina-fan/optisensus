@@ -22,6 +22,8 @@ import { useEditorGrants } from './use-editor-grants.ts'
 import type { useEditorPreview } from './use-editor-preview.ts'
 import room from './room.module.css'
 import styles from './editor.module.css'
+import pauseStyles from './editor-pause.module.css'
+import previewStyles from './editor-preview.module.css'
 
 function PreviewHeader({
   detail,
@@ -71,7 +73,7 @@ function PreviewHeader({
 function AudioAndSource({ detail }: { detail: EditorRevisionDetail }) {
   const { source, audio } = detail.snapshot
   return (
-    <dl className={styles.inspectList}>
+    <dl className={previewStyles.inspectList}>
       <div>
         <dt>源素材</dt>
         <dd data-testid="editor-preview-source" data-asset-id={source.asset.assetId}>
@@ -143,7 +145,7 @@ function PausePreview({ preview }: { preview: EditorPreview }) {
       data-enabled={String(pause.enabled)}
     >
       <span className={styles.fieldLabel}>停顿剪辑结果</span>
-      <p className={styles.pauseSummary} data-testid="editor-preview-pause-summary">
+      <p className={pauseStyles.pauseSummary} data-testid="editor-preview-pause-summary">
         {pauseTrimSummaryLabel(pause)}
       </p>
       {pause.enabled && pause.cuts.length === 0 ? (
@@ -152,11 +154,11 @@ function PausePreview({ preview }: { preview: EditorPreview }) {
         </p>
       ) : null}
       {pause.cuts.length > 0 ? (
-        <ul className={styles.pauseCuts} data-testid="editor-preview-pause-cuts">
+        <ul className={pauseStyles.pauseCuts} data-testid="editor-preview-pause-cuts">
           {pause.cuts.map((cut, index) => (
             <li
               key={cut.id}
-              className={styles.pauseCut}
+              className={pauseStyles.pauseCut}
               data-testid="editor-preview-pause-cut"
               data-id={cut.id}
               data-from-frame={cut.fromFrame}
@@ -195,7 +197,7 @@ function SubtitlePositionList({
         {subtitles.map((subtitle) => (
           <li
             key={subtitle.id}
-            className={styles.pauseCut}
+            className={pauseStyles.pauseCut}
             data-testid="editor-preview-subtitle-position"
             data-id={subtitle.id}
             data-from-frame={subtitle.fromFrame}
@@ -328,7 +330,7 @@ function PreviewNotices({
 function PreviewWarnings({ warnings }: { warnings: readonly string[] }) {
   if (warnings.length === 0) return null
   return (
-    <ul className={styles.warnings} data-testid="editor-preview-warnings">
+    <ul className={previewStyles.warnings} data-testid="editor-preview-warnings">
       {warnings.map((warning) => (
         <li key={warning}>{warning}</li>
       ))}
@@ -344,7 +346,7 @@ export function EditorInspection({ detail }: { detail: EditorRevisionDetail }) {
         {detail.summary.description} · {secondsLabel(detail.preview.durationSeconds)} · {detail.preview.width}
         ×{detail.preview.height}
       </p>
-      <div className={styles.previewColumns}>
+      <div className={previewStyles.previewColumns}>
         <AudioAndSource detail={detail} />
         <SegmentList preview={detail.preview} />
       </div>

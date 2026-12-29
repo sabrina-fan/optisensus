@@ -25,8 +25,12 @@ export function useEditorGrants(assetsBase: string, detail: EditorRevisionDetail
 
   useEffect(() => {
     const missing = refs.filter((ref) => !(ref.key in urls))
-    if (missing.length === 0) return
+    if (missing.length === 0) {
+      setError(null)
+      return
+    }
     let cancelled = false
+    setError(null)
     Promise.all(
       missing.map(async (ref) => ({
         key: ref.key,

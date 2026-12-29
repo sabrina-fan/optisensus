@@ -1,0 +1,84 @@
+.deliveryField {
+  composes: field from './editor.module.css';
+}
+
+.deliveryForm :is(input, select) {
+  max-width: 100%;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+.deliveryForm .deliveryField {
+  min-width: 0;
+}
+.deliveryForm {
+  display: grid;
+  gap: 12px;
+}
+
+.deliveryGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.noticeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.noticeRow a:global(.os-button--primary) {
+  color: var(--os-color-on-accent);
+  max-width: 100%;
+  white-space: normal;
+}
+.handoffLinks a {
+  color: var(--os-color-accent);
+  text-underline-offset: 4px;
+}
+.listTitle {
+  margin: 0;
+  font-size: 14px;
+}
+
+.historyContent {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.handoffLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.exportItems {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.exportItem {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .deliveryGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
