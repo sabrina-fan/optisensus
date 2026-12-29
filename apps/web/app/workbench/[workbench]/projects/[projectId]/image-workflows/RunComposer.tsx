@@ -137,9 +137,9 @@ function BindingSummary({ binding }: { binding: ImageWorkflowBinding }) {
       <span>
         当前绑定：{binding.templateName} · 模板 v{binding.templateVersion}
       </span>
-      <span className={styles.hashLine}>
-        快照哈希 <code>{binding.templateSnapshotHash}</code>
-      </span>
+      <details className={styles.hashLine}>
+        <summary>模板版本详情</summary>快照哈希 <code>{binding.templateSnapshotHash}</code>
+      </details>
     </div>
   )
 }
@@ -188,10 +188,13 @@ function ComposerActions({
           {wf.state.busy === 'run' ? '提交运行中…' : label}
         </button>
       </div>
-      <p className={styles.panelNote}>
-        {minimum} 至 8 项 · 幂等键{' '}
-        <code data-testid="image-workflow-idempotency-key">{wf.state.idempotencyKey}</code>
-      </p>
+      <div className={styles.panelNote}>
+        {minimum} 至 8 项 · 生成可能消耗模型额度
+        <details>
+          <summary>本次请求标识</summary>
+          <code data-testid="image-workflow-idempotency-key">{wf.state.idempotencyKey}</code>
+        </details>
+      </div>
     </div>
   )
 }
@@ -238,17 +241,12 @@ export function RunComposer({
   return (
     <section className={styles.panel} data-testid="image-workflow-composer">
       <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>图片工作流 · 系列可先预览</p>
-          <h2>提交图片工作流运行</h2>
-          <p className={styles.panelNote}>每一项按冻结的模板快照渲染提示词，并复用模型网关生成与归档版本。</p>
-        </div>
+        <h2>创作参数</h2>
       </div>
-      {canWrite ? <Planning key={wf.state.selectedBindingId} wf={wf} binding={binding} /> : null}
       {binding ? <BindingSummary binding={binding} /> : null}
       {!binding ? (
         <p className={styles.emptyNote} data-testid="image-workflow-composer-empty">
-          尚未选择绑定；请先在上方绑定模板与配置节点。
+          请选择已绑定的模板。
         </p>
       ) : null}
       {binding && wf.state.templateDetail === null ? (
@@ -273,6 +271,7 @@ export function RunComposer({
           <ComposerActions wf={wf} canWrite={canWrite} binding={binding} count={wf.state.draftItems.length} />
         </>
       ) : null}
+      {canWrite ? <Planning key={wf.state.selectedBindingId} wf={wf} binding={binding} /> : null}
     </section>
   )
 }

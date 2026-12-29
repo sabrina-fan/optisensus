@@ -118,6 +118,22 @@ function ItemActions({
   )
 }
 
+function ArchiveDetails({ item }: { item: ImageWorkflowItem }) {
+  return (
+    <details>
+      <summary>参数、调用与归档版本</summary>{' '}
+      <span className={styles.itemMuted} data-testid="image-workflow-run-item-variables">
+        变量 {JSON.stringify(item.variables)}
+      </span>
+      <ItemInvocation item={item} />
+      <div className={styles.archiveBlock}>
+        <span className={styles.miniLabel}>归档版本</span>
+        <ItemArchive item={item} />
+      </div>
+    </details>
+  )
+}
+
 function RunItemCard({
   wf,
   item,
@@ -142,9 +158,6 @@ function RunItemCard({
           <strong>
             第 {item.position + 1} 项 · {item.label || '未命名'}
           </strong>
-          <span className={styles.itemMuted} data-testid="image-workflow-run-item-variables">
-            变量 {JSON.stringify(item.variables)}
-          </span>
         </div>
         <span
           className={styles.statusPill}
@@ -160,11 +173,7 @@ function RunItemCard({
           {typeof item.parameters.prompt === 'string' ? item.parameters.prompt : item.prompt}
         </span>
       </p>
-      <ItemInvocation item={item} />
-      <div className={styles.archiveBlock}>
-        <span className={styles.miniLabel}>归档版本</span>
-        <ItemArchive item={item} />
-      </div>
+      <ArchiveDetails item={item} />
       {item.error ? (
         <div
           className={styles.itemError}
@@ -253,7 +262,6 @@ function RunDetailHead({
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>运行详情 · {run.runId}</p>
         <h2>
           批量运行状态{' '}
           <span
@@ -321,7 +329,11 @@ function RunDetailBody({
   return (
     <>
       <RunDetailHead wf={wf} run={run} canWrite={canWrite} />
-      <RunVersionInfo run={run} />
+      <details>
+        <summary>运行与版本详情</summary>
+        <code>{run.runId}</code>
+        <RunVersionInfo run={run} />
+      </details>
       <RunProgress run={run} />
       <ul className={styles.runItems} data-testid="image-workflow-run-items">
         {run.items.map((item) => (

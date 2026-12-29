@@ -454,10 +454,6 @@
   gap: 8px;
 }
 
-.card {
-  max-width: 1320px;
-}
-
 .dub {
   display: grid;
   gap: 12px;
@@ -474,4 +470,304 @@
 .fieldWide input::placeholder {
   color: var(--os-color-text-muted);
   opacity: 1;
+}
+
+.surface {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  min-width: 0;
+  font: 14px/1.55 var(--os-font-sans);
+  color: var(--os-color-text);
+  overflow-wrap: anywhere;
+  accent-color: var(--os-color-accent);
+}
+.surface * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  padding: 8px 0 15px;
+  border-bottom: 1px solid var(--os-color-border);
+  font-size: 13px;
+  color: var(--os-color-text-muted);
+}
+.bar h1 {
+  color: var(--os-color-text);
+  font-size: clamp(20px, 2vw, 25px);
+  margin: 0;
+  line-height: 1.35;
+}
+.bar a {
+  color: var(--os-color-accent);
+  text-underline-offset: 4px;
+  padding-block: 4px;
+}
+.bar a:first-of-type {
+  margin-left: auto;
+}
+.surface :focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+.surface summary {
+  cursor: pointer;
+  color: var(--os-color-accent);
+  padding-block: 6px;
+}
+.surface :is(button, select):enabled {
+  cursor: pointer;
+}
+.surface button:enabled:hover {
+  box-shadow: 0 0 0 1px var(--os-color-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .surface button {
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+  .surface details[open] > :not(summary) {
+    animation: inspect 0.16s ease-out;
+  }
+}
+@keyframes inspect {
+  from {
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 760px) {
+  .bar {
+    gap: 5px 12px;
+    padding: 4px 0 10px;
+  }
+  .bar a:first-of-type {
+    margin-left: 0;
+  }
+  .bar h1 {
+    margin-right: auto;
+  }
+}
+
+.scope {
+  display: flex;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.scope dt {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.scope dd {
+  margin: 0;
+}
+@media (max-width: 1000px) {
+  .scope {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+.page {
+  margin-top: 16px;
+  gap: 0;
+}
+.page .panel {
+  padding: 18px 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
+  border-radius: 0;
+}
+.page .panel:has(> .proof) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(285px, 1fr);
+  gap: 16px 32px;
+  padding-top: 0;
+  border-top: 0;
+  align-items: start;
+}
+.edit {
+  display: grid;
+  gap: 14px;
+  grid-area: 1/1;
+}
+.save {
+  grid-column: 1;
+  display: grid;
+  gap: 8px;
+}
+.proof {
+  grid-area: 1 / 2 / 3 / 3;
+  display: grid;
+  gap: 10px;
+  align-self: start;
+  position: sticky;
+  top: 78px;
+}
+.proof .sceneHead {
+  font-size: 13px;
+}
+.stage {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  min-height: 300px;
+  background: var(--os-color-surface-muted);
+  padding: clamp(16px, 2.3vw, 36px);
+}
+.sheet {
+  aspect-ratio: var(--ratio);
+  width: min(100%, calc(var(--ratio) * 46vh));
+  padding: 9%;
+  background: var(--os-color-surface-raised);
+  color: var(--os-color-text);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  justify-content: space-between;
+  overflow: auto;
+  min-height: 170px;
+  max-height: 50vh;
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--os-color-text) 8%, transparent);
+}
+.folio {
+  font-weight: 650;
+  border-bottom: 2px solid var(--os-color-accent);
+  padding-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--os-color-accent);
+}
+.copy strong {
+  font-family: serif;
+  font-size: clamp(23px, 2.2vw, 36px);
+  line-height: 1.3;
+}
+.copy p {
+  margin: 10px 0;
+  white-space: pre-wrap;
+  line-height: 1.75;
+}
+.page .sceneList {
+  gap: 0;
+  max-height: 44vh;
+  overflow-y: auto;
+  scroll-padding-block: 10px;
+}
+.page .sceneCard,
+.page .manifestScene,
+.page .engineItem,
+.page .engineBlocked,
+.page .renderItem,
+.page .renderItemSelected,
+.page .projectItem,
+.page .projectItemActive {
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
+  padding: 12px 6px;
+  border-radius: 0;
+  background: none;
+}
+.page .sceneCard[data-active='true'],
+.page .renderItemSelected,
+.page .projectItemActive {
+  box-shadow: inset 3px 0 var(--os-color-accent);
+  padding-left: 14px;
+}
+.page .sceneCard {
+  display: grid;
+  gap: 8px;
+}
+.scenePick {
+  background: transparent;
+  border: 0;
+  color: var(--os-color-text);
+  font: inherit;
+  font-weight: 650;
+  padding: 4px;
+}
+.scenePick[aria-pressed='true'] {
+  color: var(--os-color-accent);
+}
+.page .fieldGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.page .field input,
+.page .fieldWide input,
+.page .field select {
+  font-size: 14px;
+}
+.page .field input:not(:focus),
+.page .fieldWide input:not(:focus) {
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--os-color-border-strong);
+  border-radius: 0;
+  padding-inline: 2px;
+}
+.page .previewArea,
+.page .empty {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.page .previewEmpty {
+  padding: 4px 0;
+}
+.page .engineBlocked {
+  color: var(--os-color-warning);
+}
+.page .topGrid {
+  gap: 28px;
+}
+@media (max-width: 760px) {
+  .page .panel:has(> .proof) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .proof {
+    position: static;
+    align-self: stretch;
+    gap: 6px;
+  }
+  .stage {
+    padding: 10px;
+    min-height: 0;
+  }
+  .sheet {
+    height: 172px;
+    max-width: 100%;
+    padding: 12px;
+    gap: 6px;
+    width: auto;
+    max-height: 172px;
+    aspect-ratio: auto;
+    justify-self: stretch;
+  }
+  .copy strong {
+    font-size: 20px;
+  }
+  .copy p {
+    margin-bottom: 0;
+  }
+  .edit .buttonRow button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .page .sceneList {
+    max-height: 420px;
+  }
+  .page .fieldGrid {
+    gap: 8px;
+  }
 }

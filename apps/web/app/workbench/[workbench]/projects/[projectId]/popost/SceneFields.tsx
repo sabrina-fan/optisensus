@@ -124,14 +124,24 @@ export function SceneFields({
   scene,
   index,
   disabled,
+  active,
+  select,
   canRemove,
   onChange,
   onRemove,
-}: SceneEditorProps & { canRemove: boolean; onRemove: () => void }) {
+}: SceneEditorProps & { canRemove: boolean; onRemove: () => void; active: boolean; select: () => void }) {
   return (
-    <article className={styles.sceneCard} data-testid="popost-scene-item" data-index={index}>
+    <article
+      className={styles.sceneCard}
+      data-active={active}
+      onFocus={select}
+      data-testid="popost-scene-item"
+      data-index={index}
+    >
       <header className={styles.sceneHead}>
-        <strong>镜头 {index + 1}</strong>
+        <button type="button" className={styles.scenePick} aria-pressed={active} onClick={select}>
+          镜头 {index + 1}
+        </button>
         <button
           type="button"
           className={styles.smallButton}

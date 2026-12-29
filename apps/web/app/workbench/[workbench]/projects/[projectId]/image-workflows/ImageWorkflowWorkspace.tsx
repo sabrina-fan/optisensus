@@ -76,7 +76,7 @@ export function ImageWorkflowWorkspace({
         </p>
       )}
       {wf.state.loading ? null : (
-        <div className={styles.layout}>
+        <div className={styles.layout} data-bound={Boolean(binding && canWrite)}>
           <div className={styles.column}>
             <BindingPanel wf={wf} canWrite={canWrite && canConfigure} />
             <RunHistory

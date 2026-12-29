@@ -60,7 +60,7 @@ function ProjectWorkspace({
             </p>
           ) : null}
           <TransferNotice controller={controller} />
-          <ProjectPanel controller={controller} />
+
           <SceneEditorPanel
             controller={controller}
             scope={scope}
@@ -68,7 +68,10 @@ function ProjectWorkspace({
             options={options}
             onBusy={setUploading}
           />
-          <RenderPanel controller={controller} dirty={dirty} blocked={options.issues.length > 0} />
+          <div className={styles.output}>
+            <RenderPanel controller={controller} dirty={dirty} blocked={options.issues.length > 0} />
+            <ProjectPanel controller={controller} />
+          </div>
         </>
       ) : null}
     </div>
@@ -80,7 +83,7 @@ function TransferNotice({ controller }: { controller: ReturnType<typeof usePopos
   if (!state.transfer || state.detail) return null
   return (
     <div className={styles.buttonRow}>
-      <span>刷新后可在本标签页恢复交接文案、首镜正文和原片版本。其他编排请手动创建工程保存。</span>
+      <span>已接收文案与参考片。其他修改请创建工程保存。</span>
       <button type="button" className={styles.buttonGhost} disabled={state.busy} onClick={controller.discard}>
         丢弃交接草稿
       </button>

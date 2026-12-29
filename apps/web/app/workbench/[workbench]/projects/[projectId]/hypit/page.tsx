@@ -1,3 +1,4 @@
+import styles from './studio.module.css'
 import { hypitSessionKey } from '../../../../../../lib/hypit-session.ts'
 import { cookies } from 'next/headers.js'
 import { redirect, notFound } from 'next/navigation.js'
@@ -31,22 +32,15 @@ export default async function HypitPage(props: Props) {
   const key = hypitSessionKey(cookie, workspaceId, projectId)
   return (
     <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(workspaceId, 'ic')}>
-      <section className="os-card workbench-card detail-card">
-        <div className="head">
-          <div>
-            <p className="eyebrow">{project.name}</p>
-            <h1>Hypit 视频复刻</h1>
-            <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(workspaceId) + '#ic-data'}>
-              浏览随包创作资料
-            </a>
-          </div>
-          <a
-            className="os-button os-button--ghost"
-            href={'/workbench/ic?workspaceId=' + encodeURIComponent(workspaceId)}
-          >
-            返回工作台
+      <section className={styles.surface}>
+        <header className={styles.bar}>
+          <h1>Hypit 视频复刻</h1>
+          <span>{project.name}</span>
+          <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(workspaceId) + '#ic-data'}>
+            浏览随包创作资料
           </a>
-        </div>
+          <a href={'/workbench/ic?workspaceId=' + encodeURIComponent(workspaceId)}>返回工作台</a>
+        </header>
         <Studio
           key={key}
           storageKey={key}
