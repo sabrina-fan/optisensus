@@ -14,7 +14,7 @@ import {
 
 type JsonObject = Record<string, unknown>
 
-async function writeScriptVideo(root: string): Promise<void> {
+export async function writeScriptVideo(root: string): Promise<void> {
   const directory = 'script-video'
   const nodes: JsonObject[] = []
   for (let index = 1; index <= 4; index += 1) {

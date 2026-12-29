@@ -1,4 +1,5 @@
 import type { CatalogUnit } from './catalog-types.ts'
+import { verifyIcWorkflowHistory } from './ic-workflow-history.ts'
 import { verifyJmHistoryCosts } from './jm-history-cost.ts'
 import type { MigrationDeps } from './adapter-types.ts'
 import { ArtifactStore } from './artifact-store.ts'
@@ -66,7 +67,8 @@ async function verifyCommand(input: {
 }): Promise<MigrationReport> {
   const { ledger, artifacts, batch, request, deps } = input
   const base = await buildReport({ ledger, artifacts, batch, command: 'verify', request, deps })
-  const report = await verifyJmHistoryCosts(artifacts, request.scope, base)
+  const costs = await verifyJmHistoryCosts(artifacts, request.scope, base)
+  const report = await verifyIcWorkflowHistory(artifacts, request.scope, costs)
   const failed = report.checks.some((check) => check.status === 'failed') || report.failures.length > 0
   if (batch.status !== 'rolled_back') ledger.setBatchStatus(batch.id, failed ? 'partial' : 'verified')
   return report
@@ -118,7 +120,8 @@ async function runCatalogCommand(input: {
 
 function requirePlannedUnit(unit: CatalogUnit | undefined, mapping: MigrationProjectMapping) {
   const workbench = unit?.workbench
-  const target = workbench === 'remake' || workbench === 'popost' ? 'ic' : workbench
+  const target =
+    workbench === 'script-video' || workbench === 'remake' || workbench === 'popost' ? 'ic' : workbench
   if (
     !unit ||
     target !== mapping.workbench ||

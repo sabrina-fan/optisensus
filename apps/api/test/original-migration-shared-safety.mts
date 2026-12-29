@@ -130,13 +130,8 @@ async function assertAutomaticBatchKeys(input: {
 }
 
 test('批次作用域指纹隔离自动键、显式键、全部读命令与旧记录', { timeout: 180_000 }, async (t) => {
-  const root = await temporaryDirectory(t)
-  const source = await sourceFile(root)
-  const paths = pathsOf(root)
-  const platform = new LocalObjectStorePlatform(paths.objectStoreDir)
-  t.after(() => platform.close())
-  const deps = { platform } as MigrationDeps
-  const scope = baseScope()
+  const { root, source, paths, platform, scope } = await safetyFixture(t)
+  const deps = { platform }
   const request: MigrationRequest = { sources: [source], scope, paths, batchId: 'mig_scope_guard' }
   const planned = await runOriginalMigration('plan', request, deps)
   assert.equal(planned.batchId, request.batchId)
@@ -201,24 +196,12 @@ async function uploadVersion(
   return completed.version.versionId
 }
 
-function personalScope(scope: MigrationScope) {
-  return {
-    userId: scope.userId,
-    workspaceId: scope.workspaceId,
-    ownerNamespace: scope.ownerNamespace,
-    workbench: 'ic' as const,
-  }
-}
-
-function matchesPersonalScope(
-  actual: { userId: string; workspaceId: string; ownerNamespace: string; workbench: string },
-  expected: ReturnType<typeof personalScope>,
-): boolean {
+function matchesPersonalScope(actual: PersonalAssetScope, expected: MigrationScope): boolean {
   return (
     actual.userId === expected.userId &&
     actual.workspaceId === expected.workspaceId &&
     actual.ownerNamespace === expected.ownerNamespace &&
-    actual.workbench === expected.workbench
+    actual.workbench === 'ic'
   )
 }
 
@@ -227,10 +210,9 @@ function personalStore(input: {
   entries: Map<string, PersonalAssetRecord>
   removed: string[]
 }): MigrationPersonalAssetStore {
-  const expected = personalScope(input.scope)
   return {
     entry: async (scope: PersonalAssetScope, entryId: string) =>
-      matchesPersonalScope(scope, expected) ? (input.entries.get(entryId) ?? null) : null,
+      matchesPersonalScope(scope, input.scope) ? (input.entries.get(entryId) ?? null) : null,
     createEntries: async () => {
       throw new Error('UNEXPECTED_CREATE_ENTRIES')
     },
@@ -238,7 +220,7 @@ function personalStore(input: {
       throw new Error('UNEXPECTED_SYNC')
     },
     removeIfUnchanged: async ({ scope, entryId }: Parameters<PersonalAssetCompareAndRemove>[0]) => {
-      if (!matchesPersonalScope(scope, expected) || !input.entries.has(entryId)) return { removed: false }
+      if (!matchesPersonalScope(scope, input.scope) || !input.entries.has(entryId)) return { removed: false }
       input.entries.delete(entryId)
       input.removed.push(entryId)
       return { removed: true }
@@ -295,7 +277,7 @@ function targetReason(report: MigrationReport, id: string): string {
   return target.reasonCodes[0] ?? ''
 }
 
-async function personalFixture(t: TestContext) {
+async function safetyFixture(t: TestContext) {
   const root = await temporaryDirectory(t)
   const source = await sourceFile(root)
   const originalBytes = await readFile(join(source, 'note.txt'))
@@ -303,7 +285,7 @@ async function personalFixture(t: TestContext) {
   const platform = new LocalObjectStorePlatform(paths.objectStoreDir)
   t.after(() => platform.close())
   const scope = baseScope()
-  return { source, originalBytes, paths, platform, scope }
+  return { root, source, originalBytes, paths, platform, scope }
 }
 
 async function mixedPersonalSetup(input: {
@@ -348,8 +330,19 @@ async function mixedPersonalSetup(input: {
   return { entries, removed, deps, request, options }
 }
 
+test('校验覆盖跨批复用的个人资产，原条目缺失不得算通过', async (t) => {
+  const { entries, deps, request, options } = await mixedPersonalSetup(await safetyFixture(t))
+  await runOriginalMigration('apply', request, deps, options)
+  entries.delete('entry-reused')
+  const result = await runOriginalMigration('verify', request, deps, options)
+  const check = result.checks.find((item) => item.id === 'target_personal_assets')
+  assert.equal(check?.status, 'failed')
+  assert.equal(check?.expected, 4)
+  assert.equal(check?.actual, 3)
+})
+
 test('个人资产回滚只删本批 created 且未改无引用项，后改、活动引用与复用保留', async (t) => {
-  const { source, originalBytes, paths, platform, scope } = await personalFixture(t)
+  const { source, originalBytes, paths, platform, scope } = await safetyFixture(t)
   const { entries, removed, deps, request, options } = await mixedPersonalSetup({
     source,
     paths,
@@ -389,7 +382,7 @@ test('个人资产回滚只删本批 created 且未改无引用项，后改、�
 })
 
 test('个人资产删除后释放持有失败时保留持有且不误报已移除', async (t) => {
-  const { source, paths, platform, scope } = await personalFixture(t)
+  const { source, paths, platform, scope } = await safetyFixture(t)
   const versionId = await uploadVersion(platform, scope, 'held.mp4', Buffer.from('synthetic-held'))
   const entries = new Map([['entry-held', personalEntry({ id: 'entry-held', assetVersionId: versionId })]])
   const removed: string[] = []

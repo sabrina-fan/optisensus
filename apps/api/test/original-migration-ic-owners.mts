@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-const { LocalObjectStorePlatform, runOriginalMigration } = (await import(
+const { ArtifactStore, LocalObjectStorePlatform, runOriginalMigration } = (await import(
   new URL('../dist/original-migration/index.js', import.meta.url).href
 )) as typeof import('../src/original-migration/index.ts')
 const scope = { workspaceId: 'synthetic-workspace', ownerNamespace: 'synthetic-ic', userId: 'destination' }
@@ -197,7 +197,6 @@ async function stores(t: TestContext) {
     throw err
   })
   const { connectCanvasStore } = (await load('canvas-store')) as typeof import('../src/canvas-store.ts')
-  const { connectWorkflowStore } = (await load('workflow-store')) as typeof import('../src/workflow-store.ts')
   const { connectPromptStore } = (await load('prompt-store')) as typeof import('../src/prompt-store.ts')
   const { connectPersonalAssetStore } = (await load(
     'personal-assets/store',
@@ -212,34 +211,48 @@ async function stores(t: TestContext) {
   })
   const canvas = await connectCanvasStore(e.OPTISENSUS_CANVAS_DATABASE_URL!)
   connections.push(canvas)
-  const workflows = await connectWorkflowStore(e.OPTISENSUS_WORKFLOWS_DATABASE_URL!)
-  connections.push(workflows)
   const prompts = await connectPromptStore(e.OPTISENSUS_CANVAS_DATABASE_URL!)
   connections.push(prompts)
   const personalAssets = await connectPersonalAssetStore(e.OPTISENSUS_ASSETS_DATABASE_URL!)
   connections.push(personalAssets)
-  return { canvas, prompts, workflows, personalAssets }
+  return { canvas, prompts, personalAssets }
 }
 async function verifyRows(
   db: Awaited<ReturnType<typeof stores>>,
   result: Awaited<ReturnType<typeof runOriginalMigration>>,
   i: number,
 ) {
-  const { sha256, deterministicId } = (await load(
-    'original-migration/util',
-  )) as typeof import('../src/original-migration/util.ts')
   const id = (kind: string) => result.mappings.find((m) => m.targetKind === kind)!.targetId
   const s = { workspaceId: scope.workspaceId, ownerNamespace: scope.ownerNamespace, workbench: 'ic' as const }
   const project = await db.canvas.open({ scope: s, projectId: id('canvas_project') })
   assert.equal(project?.document.nodes.length, i + 1)
   const prompt = await db.prompts.getPrompt({ scope: { ...s, canManage: false }, promptId: id('prompt') })
   assert.equal(prompt.promptText, 'private-' + i)
-  const version = await db.workflows.findVersion(
-    { ...s, projectId: deterministicId('prj', sha256('ic-workflows'), 20) },
-    id('workflow'),
-    1,
-  )
-  assert.deepEqual(version?.definitionJson, { kind: 'canvas-nodes', inputs: [], steps: [], legacy: { i } })
+}
+async function verifyHistory(
+  result: Awaited<ReturnType<typeof runOriginalMigration>>,
+  dir: string,
+  targets: (typeof scope)[],
+  i: number,
+  sourceDigest: string,
+) {
+  const u = result.units[0]!
+  const s = targets[i]!
+  const { readIcWorkflowHistory } = (await load(
+    'original-migration/ic-workflow-history',
+  )) as typeof import('../src/original-migration/ic-workflow-history.ts')
+  const artifacts = new ArtifactStore(dir)
+  assert.equal(result.thisRun.targetsCreated, 2, JSON.stringify(u.metrics))
+  const retained = u.targets.filter((t) => t.status === 'retained' && t.kind === 'ic_workflow_history')
+  assert.equal(retained.length, 1)
+  assert.equal(result.thisRun.targetsCreated + retained.length, 3)
+  assert.equal(u.metrics.workflows_retained, 1)
+  assert.equal(u.metrics.workflows_mapped, 0)
+  const read = (owner: typeof scope) => readIcWorkflowHistory(artifacts, owner, result, retained[0]!.id)
+  const entry = await read(s)
+  assert.equal(entry.sourceDigest, sourceDigest)
+  assert.deepEqual(entry.definition, { i })
+  await assert.rejects(read(targets[1 - i]!), /SCOPE_INVALID/)
 }
 test('双户同源同项目号分别落库、回读、重入零新增，撤权后不写入', async (t) => {
   const { request, platform, sourceDigest } = await fixture(t)
@@ -260,7 +273,7 @@ test('双户同源同项目号分别落库、回读、重入零新增，撤权�
     const u = result.units[0]!
     assert.equal(u.metrics.asset_entries, i + 1)
     assert.equal(u.metrics.ic_rows_retained, 4)
-    assert.equal(result.thisRun.targetsCreated, 3, JSON.stringify(u.metrics))
+    await verifyHistory(result, request.paths.artifactsDir, targets, i, sourceDigest)
     assert.doesNotMatch(JSON.stringify(result), /source-alpha|source-beta|destination|private-/)
     for (const m of result.mappings) {
       assert.ok(!ids.has(m.targetId))

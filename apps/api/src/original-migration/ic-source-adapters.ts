@@ -24,7 +24,8 @@ function combine(context: AdapterContext, projects: AdapterResult, personal: Ada
   // SQLite 的完整清点已经包含 user_configs。个人分支只读取配置行，不能再累加或覆盖完整清点。
   const metrics = { ...personal.metrics, ...projects.metrics }
   const reasonCodes = [...new Set([...projects.reasonCodes, ...personal.reasonCodes])]
-  const failed = projectFailed(projects) || personal.status === 'rejected'
+  const failed =
+    projectFailed(projects) || personal.status === 'rejected' || !personal.metrics.ic_owner_mapped
   const status = failed ? 'rejected' : 'raw_preserved'
   return {
     status,

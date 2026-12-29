@@ -239,9 +239,15 @@ export function unitDigest(unit: CatalogUnit): string {
 }
 
 function assertCommandAllowed(command: MigrationCommand, existing: BatchRecord | null) {
-  if (command === 'plan' || command === 'apply') return
+  if (command === 'plan') return
+  if (command === 'apply') {
+    if (existing?.status === 'rolled_back') throw new Error('MIGRATION_BATCH_ROLLED_BACK')
+    return
+  }
   if (existing === null) throw new Error('MIGRATION_BATCH_NOT_FOUND')
-  if (command !== 'report' && existing.status === 'planned') throw new Error('MIGRATION_BATCH_NOT_APPLIED')
+  if (command === 'report') return
+  if (existing.status === 'planned') throw new Error('MIGRATION_BATCH_NOT_APPLIED')
+  if (command === 'verify' && existing.status === 'applying') throw new Error('MIGRATION_BATCH_INCOMPLETE')
 }
 
 export function ensureBatch(input: {
