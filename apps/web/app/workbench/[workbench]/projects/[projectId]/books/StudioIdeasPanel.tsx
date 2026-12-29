@@ -177,10 +177,9 @@ export function StudioIdeasPanel(props: IdeasProps) {
     <section className={styles.panel} id="ideas" tabIndex={-1} data-testid="book-studio-ideas-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>按书页选稿</p>
-          <h2>生成稿件与选择草稿</h2>
-          <p className={styles.note}>
-            基础稿从第 4 页起筛选足够正文和实操步骤的书页；AI 选稿以书页为依据，可参考本书最近 10 条登记。
+          <h2>选题与稿件</h2>
+          <p className={styles.hint}>
+            {mode === 'ai' ? '可参考本书最近 10 条登记。' : '从第 4 页起选取正文与实操步骤。'}
           </p>
         </div>
         <IdeasActions
@@ -197,7 +196,7 @@ export function StudioIdeasPanel(props: IdeasProps) {
       <StudioIdeaReferences key={book.id} {...props} />
       {book.ideas.length === 0 ? (
         <p className={styles.note} data-testid="book-studio-no-ideas">
-          还没有候选稿件，请先生成稿件。
+          {canWrite ? '生成稿件后，选择一篇开始配音与选镜。' : '暂无候选稿件。'}
         </p>
       ) : (
         <div className={styles.ideaList}>

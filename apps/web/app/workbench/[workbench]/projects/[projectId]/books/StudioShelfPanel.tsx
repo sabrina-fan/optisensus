@@ -8,25 +8,28 @@ import styles from './book-studio.module.css'
 function BookSummary({ book }: { book: StudioBookDetail }) {
   return (
     <div id="book-pages" tabIndex={-1} className={styles.bookMeta} data-testid="book-studio-book">
-      <div>
+      <div className={shelf.metadata}>
         <h3 data-testid="book-studio-book-title">{book.title}</h3>
         <p className={styles.hint}>
           {book.author || '未知作者'} · {book.pageCount} 页 · 版本 {book.version} · 原文件 {book.originalName}
         </p>
       </div>
-      <div className={styles.pageGrid}>
-        {book.pages.map((page) => (
-          <article
-            key={page.page}
-            className={styles.pageCard}
-            data-testid="book-studio-page"
-            data-page={page.page}
-          >
-            <strong>第 {page.page} 页</strong>
-            <p>{page.excerpt || '（该页未提取到文字）'}</p>
-          </article>
-        ))}
-      </div>
+      <details className={shelf.pages} key={book.id} open={book.drafts.length === 0}>
+        <summary>书页摘录</summary>
+        <div className={styles.pageGrid}>
+          {book.pages.map((page) => (
+            <article
+              key={page.page}
+              className={styles.pageCard}
+              data-testid="book-studio-page"
+              data-page={page.page}
+            >
+              <strong>第 {page.page} 页</strong>
+              <p>{page.excerpt || '（该页未提取到文字）'}</p>
+            </article>
+          ))}
+        </div>
+      </details>
     </div>
   )
 }
@@ -64,7 +67,7 @@ function BookCovers({
             <strong>{entry.title}</strong>
             <small>{entry.author}</small>
           </span>
-          <strong>{entry.title}</strong>
+          <span className={shelf.caption}>{entry.label}</span>
           {entry.distinction && <small className={shelf.distinction}>{entry.distinction}</small>}
           {entry.imported && <small>{entry.imported}</small>}
           <small>
@@ -80,8 +83,8 @@ function ShelfToolbar({ books, bookId, busy, canWrite, onSelectBook, onUploadPdf
   return (
     <div className={shelf.toolbar}>
       <label className={styles.field}>
-        <span>当前图书</span>
         <select
+          aria-label="当前图书"
           data-testid="book-studio-book-select"
           value={bookId}
           disabled={busy !== null}
@@ -137,10 +140,16 @@ export function StudioShelfPanel({
 }) {
   const cards = shelfCards(books)
   return (
-    <section className={shelf.library} id="shelf" tabIndex={-1} data-testid="book-studio-shelf-panel">
+    <section
+      className={shelf.library}
+      data-editing={Boolean(book?.drafts.length)}
+      id="shelf"
+      tabIndex={-1}
+      data-testid="book-studio-shelf-panel"
+    >
       <div className={shelf.heading}>
         <h2>
-          <small>BOOKSHELF　/　{books.length} 本</small>选择要制作的书
+          {book ? '已导入' : '书架'} <small>{books.length} 本</small>
         </h2>
         <ShelfToolbar
           books={cards}
@@ -151,14 +160,16 @@ export function StudioShelfPanel({
           onUploadPdf={onUploadPdf}
         />
       </div>
-      <BookCovers books={cards} bookId={book?.id ?? ''} busy={busy} onSelectBook={onSelectBook} />
-      {book ? (
-        <BookSummary book={book} />
-      ) : !loading && books.length === 0 ? (
-        <p className={styles.note} data-testid="book-studio-empty">
-          书架暂无图书，请先导入可提取文字的图书 PDF。
-        </p>
-      ) : null}
+      <div className={shelf.spread}>
+        <BookCovers books={cards} bookId={book?.id ?? ''} busy={busy} onSelectBook={onSelectBook} />
+        {book ? (
+          <BookSummary book={book} />
+        ) : !loading && books.length === 0 ? (
+          <p className={styles.note} data-testid="book-studio-empty">
+            {canWrite ? '导入含文字的 PDF，开始选稿。' : '书架暂无图书。'}
+          </p>
+        ) : null}
+      </div>
     </section>
   )
 }

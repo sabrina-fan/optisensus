@@ -17,21 +17,6 @@ import {
 } from './useStudioCreation.ts'
 import styles from './book-studio.module.css'
 
-function CreationHeader() {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <p className={styles.eyebrow}>图书创作模式</p>
-        <h2>五种图书创作模式与沙箱校验</h2>
-        <p className={styles.note}>
-          一键与批量均支持自由创作、智能匹配、全库随机、指定风格与爆款延续。指定风格按 1～30
-          款边界匹配；爆款延续仅选择同一本书历史成片并换新配音与素材；自由创作先展示模型与计费条件，用户确认后才在无网一次性沙箱中打包渲染。
-        </p>
-      </div>
-    </div>
-  )
-}
-
 function CreationMessages({
   catalogState,
   feedback,
@@ -142,7 +127,7 @@ export function StudioCreationPanel({ base, book, draft, canWrite, onApplyBook }
       data-mode={selection.mode}
       data-can-write={String(canWrite)}
     >
-      <CreationHeader />
+      <h2>创作与批量出片</h2>
       {!canWrite ? (
         <p className={styles.note} data-testid="creation-readonly">
           当前角色为只读，可查看创作模式、计划与历史记录，不能提交或确认自由创作。
