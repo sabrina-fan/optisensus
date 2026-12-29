@@ -2,9 +2,8 @@
   display: grid;
   grid-template-columns: clamp(272px, 20.5vw, 324px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  overflow: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+  /* Keep focus and scrollIntoView within each pane, including during a pointer click. */
+  overflow: clip;
   height: 100%;
   width: 100%;
   color: var(--os-color-text);
@@ -234,10 +233,10 @@
   .studio {
     grid-template-columns: 100% 100%;
   }
-  .stage {
+  .studio:not([data-rail-active]) .stage {
     grid-column: 1;
   }
-  .rail {
+  .studio:not([data-rail-active]) .rail {
     grid-column: 2;
   }
 }

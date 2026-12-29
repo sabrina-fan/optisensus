@@ -9,6 +9,8 @@ import styles from './CanvasArchive.module.css'
 import shelf from './BundleShelf.module.css'
 
 type Options = {
+  canvasId: string | undefined
+  canWrite: boolean
   workspace: string
   projects: readonly CanvasProjectOption[]
   disabled: boolean
@@ -57,7 +59,15 @@ function Materials({ row, workspace }: { row: BundleResource; workspace: string 
   )
 }
 
-function Content({ row, workspace }: { row: BundleResource; workspace: string }) {
+function DirectorLink({ workspace, canvasId, canWrite, disabled }: Options) {
+  if (!canWrite) return <p>只读画布无法进入导演台编辑。</p>
+  if (disabled) return <p>画布处理中，请稍后打开导演台。</p>
+  if (!canvasId) return <p>请先选择或新建画布，再打开导演台。</p>
+  const query = new URLSearchParams({ workspaceId: workspace, canvasId })
+  return <a href={'/ic-005/director-lab?' + query.toString()}>查看导演台</a>
+}
+function Content({ row, options }: { row: BundleResource; options: Options }) {
+  const { workspace } = options
   const project = asRecord(row.payload.project)
   const docs = asRecord(row.payload.documents)
   return (
@@ -87,7 +97,7 @@ function Content({ row, workspace }: { row: BundleResource; workspace: string })
         </>
       )}
       {typeof row.payload.referenceStatus === 'string' && <p>{row.payload.referenceStatus}</p>}
-      {row.kind === 'ic-director' && <a href="/ic-005/director-lab">查看导演台</a>}
+      {row.kind === 'ic-director' && <DirectorLink {...options} />}
       {row.kind === 'ic-directory' && <p>内部检索，仅列元数据。未载入模板代码、音效或字体文件。</p>}
       {docs &&
         Object.entries(docs).map(([title, content]) => (
@@ -240,7 +250,7 @@ export function BundleShelf(options: Options) {
               )}
               <Related row={row} items={items} busy={busy} select={select} />
               <BundleDraft key={row.id} {...options} row={row} />
-              <Content row={row} workspace={workspace} />
+              <Content row={row} options={options} />
             </>
           )}
         </div>

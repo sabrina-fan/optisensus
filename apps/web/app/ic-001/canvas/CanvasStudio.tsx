@@ -97,9 +97,7 @@ function useStudioNavigation(activeId: StudioProps['activeId'], startInLibrary: 
   const [section, select] = useState('canvas-layers')
   useLayoutEffect(() => {
     if (!activeId) return
-    const root = deck.current
-    if (!root) return
-    root.scrollLeft = 0
+    deck.current?.removeAttribute('data-rail-active')
     const pane = dock.current
     if (!pane) return
     const section = startInLibrary ? 'canvas-library' : 'canvas-layers'
@@ -107,15 +105,10 @@ function useStudioNavigation(activeId: StudioProps['activeId'], startInLibrary: 
     if (target) pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top
     select(section)
   }, [activeId, startInLibrary])
-  useLayoutEffect(() => {
-    if (compact && deck.current) deck.current.scrollLeft = 0
-  }, [compact])
 
   function back() {
-    const root = deck.current
-    if (!root) return
-    root.scrollLeft = 0
-    root.querySelector<HTMLElement>('[aria-label="无限画布编辑区"]')?.focus({ preventScroll: true })
+    deck.current?.removeAttribute('data-rail-active')
+    deck.current?.querySelector<HTMLElement>('[aria-label="无限画布编辑区"]')?.focus({ preventScroll: true })
   }
 
   function escape(event: React.KeyboardEvent) {
@@ -140,12 +133,20 @@ export function CanvasStudio({ activeId, startInLibrary, dirty, children, librar
         id="canvas-stage"
         onFocusCapture={({ currentTarget, target }) => {
           // Layer controls are rendered through a portal outside the stage.
-          if (currentTarget.contains(target) && deck.current) deck.current.scrollLeft = 0
+          // Reveal the stage before the focused node measures its visible area.
+          if (currentTarget.contains(target)) deck.current?.removeAttribute('data-rail-active')
         }}
       >
         {children}
       </div>
-      <div data-studio-rail className={styles.rail} onFocusCapture={() => collapse(false)}>
+      <div
+        data-studio-rail
+        className={styles.rail}
+        onFocusCapture={() => {
+          collapse(false)
+          deck.current?.setAttribute('data-rail-active', '')
+        }}
+      >
         <SidebarNav
           section={section}
           dirty={dirty}

@@ -19,7 +19,7 @@ import { BoardInspector } from './BoardInspector.tsx'
 import { Rail, Jump } from './BoardToolbar.tsx'
 import styles from './Board.module.css'
 
-type Props = { canvas: CanvasProject; state: CanvasWorkspaceController }
+type Props = { cyHref: string | undefined; canvas: CanvasProject; state: CanvasWorkspaceController }
 type Gestures = ReturnType<typeof useGestures>
 function Zoom({ b, fit }: { b: Board; fit: () => void }) {
   const zoom = (factor: number) => {
@@ -148,7 +148,7 @@ function Surface({ b, edit, workspace }: SurfaceProps) {
   )
 }
 
-function Bar({ b, state, canvas }: { b: Board } & Props) {
+function Bar({ b, state, canvas, cyHref }: { b: Board } & Props) {
   const { links, assistant, tools, trigger, show, open, dismiss } = usePanels()
   return (
     <>
@@ -197,23 +197,15 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
           保存画布
         </button>
       </div>
-      {links && <CreativeLinks state={state} b={b} trigger={tools} close={() => show(false)} />}
+      {links && (
+        <CreativeLinks cyHref={cyHref} state={state} b={b} trigger={tools} close={() => show(false)} />
+      )}
       {assistant && <BoardAssistant state={state} canvas={canvas} dirty={b.dirty} close={dismiss} />}
     </>
   )
 }
 
-export function CanvasBoard({
-  canvas,
-  state,
-  changed,
-  layers,
-}: Props & { layers: HTMLDivElement | null; changed: (v: boolean) => void }) {
-  const board = useBoardSpace()
-  const b = useBoard(canvas.document, !state.canWrite || state.busy !== null)
-  const [id, edit] = useState('')
-  const node = b.current.nodes.find((n) => n.id === id)
-  const dirty = state.canWrite && b.dirty
+function useUnsavedChanges(dirty: boolean, changed: (dirty: boolean) => void) {
   useEffect(() => {
     changed(dirty)
     if (!dirty) return
@@ -223,6 +215,27 @@ export function CanvasBoard({
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty, changed])
+}
+
+function boardStatus(canWrite: boolean, dirty: boolean) {
+  if (!canWrite) return '只读'
+  return dirty ? '有未保存的修改' : '已保存'
+}
+
+export function CanvasBoard({
+  canvas,
+  state,
+  changed,
+  cyHref,
+  layers,
+}: Props & { layers: HTMLDivElement | null; changed: (v: boolean) => void }) {
+  const board = useBoardSpace()
+  const b = useBoard(canvas.document, !state.canWrite || state.busy !== null)
+  const [id, edit] = useState('')
+  const node = b.current.nodes.find((n) => n.id === id)
+  const [draftChanged, markDraft] = useState(false)
+  const dirty = state.canWrite && (b.dirty || draftChanged)
+  useUnsavedChanges(dirty, changed)
   function shortcut(e: React.KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
       e.preventDefault()
@@ -231,16 +244,30 @@ export function CanvasBoard({
   }
   const status = state.collection.actionState
   return (
-    <section ref={board} className={styles.board} onKeyDown={shortcut}>
+    <section
+      ref={board}
+      className={styles.board}
+      onKeyDown={shortcut}
+      onChangeCapture={node ? () => markDraft(true) : undefined}
+    >
       <LayerBrowser board={b} slot={layers} />
-      <Bar b={b} state={state} canvas={canvas} />
+      <Bar cyHref={cyHref} b={b} state={state} canvas={canvas} />
       <Surface b={b} edit={edit} workspace={state.activeWorkspace} />
       {b.pending && !b.locked && <ConnectionMenu b={b} anchor={b.pending.anchor} />}
       <footer role="status" data-testid="board-status">
-        {state.canWrite ? (dirty ? '有未保存的修改' : '已保存') : '只读'} · v{canvas.version}　
+        {boardStatus(state.canWrite, dirty)} · v{canvas.version}　
         {status.state === 'error' ? status.message : b.message}
       </footer>
-      {node && <BoardInspector node={node} b={b} close={() => edit('')} />}
+      {node && (
+        <BoardInspector
+          node={node}
+          b={b}
+          close={() => {
+            markDraft(false)
+            edit('')
+          }}
+        />
+      )}
     </section>
   )
 }

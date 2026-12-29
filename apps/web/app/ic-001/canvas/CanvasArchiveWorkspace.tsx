@@ -7,6 +7,7 @@ import { workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import { useEffect, useState } from 'react'
 import { BoardDeriveScope } from './BoardDerive.tsx'
 import { CanvasStudio } from './CanvasStudio.tsx'
+import { CanvasSources } from './BoardTools.tsx'
 import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
@@ -120,6 +121,11 @@ function CanvasPanels(
   )
 }
 
+function editingHref({ navigation, workspaceId }: CanvasArchiveWorkspaceProps) {
+  const group = navigation?.find((item) => item.id === workspaceId)
+  return group?.workbenches.find((item) => item.key === workbenchNavigationKey(workspaceId, 'cy'))?.href
+}
+
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
   const { workspaceId, controller } = props
   const [dirty, changed] = useState(false)
@@ -143,13 +149,16 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
           library={<CanvasPanels {...props} dirty={dirty} browsing={browsing} />}
         >
           {active && (
-            <CanvasBoard
-              key={active.id + ':' + active.version}
-              canvas={active}
-              state={controller}
-              changed={changed}
-              layers={layers}
-            />
+            <CanvasSources key={workspaceId + ':' + active.id} state={controller}>
+              <CanvasBoard
+                key={active.id + ':' + active.version}
+                canvas={active}
+                cyHref={editingHref(props)}
+                state={controller}
+                changed={changed}
+                layers={layers}
+              />
+            </CanvasSources>
           )}
         </CanvasStudio>
       </BoardDeriveScope>
@@ -221,6 +230,8 @@ function CanvasLibrary(
         state={controller}
       />
       <BundleShelf
+        canvasId={collection.detailLoading ? undefined : collection.canvas?.id}
+        canWrite={controller.canWrite}
         workspace={workspaceId}
         projects={projects}
         disabled={!controller.canWrite || controller.busy !== null}
