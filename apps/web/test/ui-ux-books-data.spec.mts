@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { bundleFixture, bundleItem } from '../../api/test/support/bundle-fixtures.mts'
+import { bundleFixture, bundleItem, pixel } from '../../api/test/support/bundle-fixtures.mts'
 import {
   chromiumPathForTests,
   ffmpegPathForTests,
@@ -24,12 +24,14 @@ import {
 import { prepareDraft } from './support/cy-015-book-studio-batch-flow.mts'
 import { renderPreview } from './support/cy-003-animation-flow.mts'
 
+import { keyboardPair, unmatchInsert, awayAndBack, changeAccess } from './support/ui-ux-books-cover.mts'
+
 const opus = 'OPUS-001'
 const studio = 'STUDIO-L01'
 const effect = 'SHOTCRAFT-BlindsSlice'
 const hub = 'HUB-SWISS-GRID'
-async function synthetic(files: ReturnType<typeof bundleFixture>) {
-  const poster = files.asset(await generateReplacementPng(), 'poster')
+async function synthetic(files: ReturnType<typeof bundleFixture>, version = 1) {
+  const poster = files.asset(version === 1 ? await generateReplacementPng() : pixel, 'poster')
   function entry(key: string, title: string, library: string) {
     return {
       ...bundleItem(key, key === hub ? [] : [poster]),
@@ -53,7 +55,7 @@ async function synthetic(files: ReturnType<typeof bundleFixture>) {
       entry(effect, '合成切条', 'shotcraft'),
       entry(hub, '合成网格', 'hub'),
     ],
-    1,
+    version,
     undefined,
     'cy',
   )
@@ -91,12 +93,18 @@ async function animationAccount(root: string) {
     throw e
   }
 }
-type Flow = (page: Page, withdraw: () => Promise<void>, animation: string) => Promise<void>
+type Flow = (
+  page: Page,
+  withdraw: () => Promise<void>,
+  animation: string,
+  apiBase: string,
+  replace: () => Promise<void>,
+) => Promise<void>
 async function exercise(page: Page, mode: 'books' | 'animation', run: Flow) {
   page.setDefaultTimeout(12000)
   const files = bundleFixture()
   try {
-    const release = await synthetic(files)
+    let release = await synthetic(files)
     const s =
       mode === 'books'
         ? await startStudioWebServices({ apiEnv: { OPTISENSUS_BUNDLE_ROOT: files.root } })
@@ -104,11 +112,14 @@ async function exercise(page: Page, mode: 'books' | 'animation', run: Flow) {
     try {
       const post = (path: string, body: object) =>
         permissionApiRequest(s.apiBase, '/v1/admin/bundles/' + path, { method: 'POST', body, admin: true })
-      const pre = await post('preflight', { release })
-      expect(pre.body.counts, JSON.stringify(pre.body.rows)).toMatchObject({ shared: 4, failed: 0 })
-      expect((await post('publish', { release, digest: pre.body.digest, targetUserId: null })).status).toBe(
-        201,
-      )
+      async function publish(release: string) {
+        const pre = await post('preflight', { release })
+        expect(pre.body.counts, JSON.stringify(pre.body.rows)).toMatchObject({ shared: 4, failed: 0 })
+        expect((await post('publish', { release, digest: pre.body.digest, targetUserId: null })).status).toBe(
+          201,
+        )
+      }
+      await publish(release)
       const blocked: string[] = []
       await blockExternal(page, new URL(s.webBase).origin, blocked, s.allowedOrigins)
       if ('cookie' in s) await login(page, s.webBase, s.cookie)
@@ -117,6 +128,11 @@ async function exercise(page: Page, mode: 'books' | 'animation', run: Flow) {
         page,
         async () => expect((await post(release + '/withdraw', {})).status).toBe(200),
         s.webBase + '/workbench/cy/projects/' + s.projectId + '/animation?workspaceId=' + s.workspaceId,
+        s.apiBase,
+        async () => {
+          release = await synthetic(files, 2)
+          await publish(release)
+        },
       )
       expect(blocked).toEqual([])
     } finally {
@@ -329,5 +345,43 @@ test('CY-DATA 动画封面与配色快照独立保存', async ({ page }) => {
       await expect(by('animation-snapshot-asset')).toHaveAttribute('data-sha256', sha!)
       await expect(by('animation-template-document')).toContainText('试排 ' + key)
     }
+  })
+})
+
+test('CY-DATA 图书封面回滚、撤架与配对键盘', async ({ page }) => {
+  test.setTimeout(245000)
+  await exercise(page, 'books', async (page, withdraw, _url, apiBase, replace) => {
+    await uploadPdf(page)
+    const by = (id: string) => page.getByTestId(id)
+    await evidence(page, 'book-studio-book-select')
+    await page.setViewportSize({ width: 390, height: 900 })
+    await expect.soft
+      .poll(() => by('book-studio-book-select').evaluate((el) => el.clientWidth), { timeout: 1000 })
+      .toBeGreaterThanOrEqual(150)
+    await keyboardPair(page)
+    await evidence(page, 'creation-pairing')
+    await unmatchInsert(page)
+    await by('creation-mode-pick').click()
+    await by('creation-style-search').fill(opus)
+    await awayAndBack(page, opus)
+    await evidence(page, 'creation-style-' + opus)
+    const first = await by('book-studio-book-select').inputValue()
+    await uploadPdf(page)
+    await expect(by('book-studio-book-select')).not.toHaveValue(first)
+    await by('creation-mode-pick').click()
+    await expect.soft(by('creation-pair-row')).toHaveCount(0, { timeout: 1200 })
+    await expect.soft(by('creation-style-count')).toHaveText('已选 0/30', { timeout: 1200 })
+    const original = page.url()
+    await changeAccess(page, opus, apiBase, replace)
+    await evidence(page, 'creation-style-picker')
+    const option = by('creation-style-' + opus)
+    await withdraw()
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect.soft(option.getByRole('img')).toHaveCount(0, { timeout: 2000 })
+    await page.reload()
+    await expect(by('book-studio-denied')).toBeVisible()
+    await page.goto(original)
+    await by('creation-mode-pick').click()
+    await expect(option).toHaveCount(0)
   })
 })

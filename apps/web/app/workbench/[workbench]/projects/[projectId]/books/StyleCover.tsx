@@ -27,24 +27,34 @@ function indexCovers(items: BundleSummary[]) {
 }
 
 export function useCovers(workspaceId: string, catalog: CreationCatalog) {
-  const [rows, setRows] = useState<Covers>()
-  const needed = catalog.styles.some((s) => !/^(?:STY|BOOK|CY)-/u.test(s.id))
+  const { styles: choices } = catalog
+  const [snapshot, setSnapshot] = useState<{ workspaceId: string; choices: typeof choices; rows: Covers }>()
   useEffect(() => {
-    if (!needed) return
-    let live = true
-    void bundleClient(workspaceId, 'cy')
-      .list()
-      .then(({ items }) => {
-        if (live) setRows(indexCovers(items))
-      })
-      .catch(() => {
-        if (live) setRows(new Map())
-      })
-    return () => {
-      live = false
+    if (!choices.some((s) => !/^(?:STY|BOOK|CY)-/u.test(s.id))) return
+    let generation = 0
+    function refresh() {
+      const current = ++generation
+      setSnapshot(undefined)
+      if (document.hidden) return
+      void bundleClient(workspaceId, 'cy')
+        .list()
+        .then(({ items }) => {
+          if (current === generation) setSnapshot({ workspaceId, choices, rows: indexCovers(items) })
+        })
+        .catch(() => {
+          if (current === generation) setSnapshot({ workspaceId, choices, rows: new Map() })
+        })
     }
-  }, [workspaceId, needed])
-  return rows
+    refresh()
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      generation++
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [workspaceId, choices])
+  return snapshot?.workspaceId === workspaceId && snapshot.choices === choices ? snapshot.rows : undefined
 }
 
 export function bookFilms(book: StudioBookDetail) {
@@ -67,6 +77,7 @@ async function loadCover(workspaceId: string, row: BundleSummary, style: Style) 
     item.key !== style.id ||
     item.title !== style.name ||
     item.version !== row.version ||
+    item.revision !== row.revision ||
     item.payload.kind !== 'style' ||
     item.payload.library !== style.library
   )
@@ -78,42 +89,57 @@ async function loadCover(workspaceId: string, row: BundleSummary, style: Style) 
 
 type Props = { workspaceId: string; style: Style; row: BundleSummary }
 
-export function StyleCover({ workspaceId, style, row }: Props) {
-  const ref = useRef<HTMLSpanElement>(null)
+function VisibleCover({ workspaceId, style, row }: Props) {
   const [url, setUrl] = useState<string | null>()
   useEffect(() => {
-    let live = true
+    let active = true
     let src = ''
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return
-      observer.disconnect()
-      void loadCover(workspaceId, row, style)
-        .then((blob) => {
-          if (!live) return
-          if (!blob) return setUrl(null)
-          src = URL.createObjectURL(blob)
-          setUrl(src)
-        })
-        .catch(() => {
-          if (live) setUrl(null)
-        })
-    })
-    if (ref.current) observer.observe(ref.current)
+    void loadCover(workspaceId, row, style)
+      .then((blob) => {
+        if (!active) return
+        if (!blob) return setUrl(null)
+        src = URL.createObjectURL(blob)
+        setUrl(src)
+      })
+      .catch(() => {
+        if (active) setUrl(null)
+      })
     return () => {
-      live = false
-      observer.disconnect()
+      active = false
       if (src) URL.revokeObjectURL(src)
     }
   }, [workspaceId, row, style])
+  if (!url) return <small>{url === null ? '封面不可用' : '读取封面…'}</small>
+  return (
+    <>
+      <img
+        src={url}
+        alt={style.id + ' 封面'}
+        onError={() => {
+          URL.revokeObjectURL(url)
+          setUrl(null)
+        }}
+      />
+      <small>图鉴封面 · v{row.version}</small>
+    </>
+  )
+}
+
+export function StyleCover(props: Props) {
+  const { workspaceId, row } = props
+  const ref = useRef<HTMLSpanElement>(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      setVisible(entries.at(-1)?.isIntersecting === true)
+    })
+    if (ref.current) observer.observe(ref.current)
+    return () => observer.disconnect()
+  }, [])
   return (
     <span ref={ref} className={styles.styleCover}>
-      {url ? (
-        <>
-          <img src={url} alt={style.id + ' 封面'} onError={() => setUrl(null)} />
-          <small>图鉴封面 · v{row.version}</small>
-        </>
-      ) : (
-        <small>{url === null ? '封面不可用' : '读取封面…'}</small>
+      {visible && (
+        <VisibleCover key={[workspaceId, row.id, row.version, row.revision].join(':')} {...props} />
       )}
     </span>
   )
