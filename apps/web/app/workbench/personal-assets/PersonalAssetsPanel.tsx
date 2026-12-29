@@ -25,7 +25,7 @@ function PanelNotice({ notice }: { notice: ReturnType<typeof usePersonalAssetsSt
   const reference = notice.tone === 'success' && /^(已登记引用|已移除引用)「(.+)」(.*)$/u.exec(notice.text)
   return (
     <div
-      className={`personal-notice personal-notice--${notice.tone}`}
+      className={styles.notice}
       data-testid="personal-assets-notice"
       data-tone={notice.tone}
       role={notice.tone === 'error' ? 'alert' : 'status'}
@@ -73,7 +73,7 @@ function LibraryHeader({
       </header>
       {!failed && <PanelNotice notice={notice} />}
       {!canWrite ? (
-        <p className="personal-readonly" data-testid="personal-assets-readonly">
+        <p className={styles.readonly} data-testid="personal-assets-readonly">
           当前为只读角色，可查看素材、核对回执和导出。
         </p>
       ) : null}

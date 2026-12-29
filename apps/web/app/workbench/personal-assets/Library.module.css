@@ -1,3 +1,272 @@
+.receipt {
+  composes: codeScope from '../ArchiveParts.module.css';
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px 14px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--os-color-info-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-info-bg);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.receiptField {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.receiptField > span:first-child {
+  color: var(--os-color-text-muted);
+  font-weight: 600;
+}
+
+.receiptDigest,
+.exportSummary {
+  grid-column: 1 / -1;
+}
+
+.receipt code,
+.meta code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.notice {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--os-radius-sm);
+  border: 1px solid var(--os-color-border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.notice[data-tone='success'] {
+  border-color: var(--os-color-info-border);
+  background: var(--os-color-info-bg);
+}
+
+.notice[data-tone='error'] {
+  border-color: var(--os-color-danger-border, #d9534f);
+  background: var(--os-color-danger-bg, #fdf1f1);
+}
+
+.readonly {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--os-radius-sm);
+  border: 1px dashed var(--os-color-border);
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.toolbarGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fileButton {
+  position: relative;
+  cursor: pointer;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fileButton:has(input:disabled) {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.createForm,
+.editForm {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+}
+
+.createRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterField {
+  min-width: 0;
+}
+
+/* AssetBrowser 把素材类型放在条目上。只标记类型文字，不影响预览和选中框。 */
+.library [data-kind] > header > span,
+.library [data-kind] > header > label > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--os-color-border);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--kind-bg, var(--os-color-surface-muted));
+  color: var(--kind-text, var(--os-color-text));
+}
+.library [data-kind='text'] {
+  --kind-bg: var(--os-color-info-bg);
+  --kind-text: var(--os-color-info);
+}
+.library [data-kind='image'] {
+  --kind-bg: var(--os-color-success-bg);
+  --kind-text: var(--os-color-success);
+}
+.library [data-kind='video'] {
+  --kind-bg: var(--os-color-warning-bg);
+  --kind-text: var(--os-color-warning);
+}
+.library [data-kind='audio'] {
+  --kind-bg: var(--os-color-accent-soft);
+  --kind-text: var(--os-color-accent-soft-text);
+}
+
+.miniButton {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.danger {
+  color: var(--os-color-danger);
+  border-color: var(--os-color-danger-border);
+}
+
+.previewMedia,
+.previewImage {
+  display: block;
+  width: 100%;
+  max-height: 210px;
+  border-radius: var(--os-radius-xs);
+  background: #111;
+  object-fit: contain;
+}
+
+.previewAudio {
+  width: 100%;
+}
+
+.previewWait,
+.previewError {
+  margin: 0;
+  padding: 9px 10px;
+  border-radius: var(--os-radius-xs);
+  border: 1px dashed var(--os-color-border);
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+
+.previewError {
+  color: var(--os-color-danger);
+  border-color: var(--os-color-danger-border);
+}
+
+.meta {
+  composes: codeScope from '../ArchiveParts.module.css';
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.metaRow {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.metaRow > span:first-child {
+  color: var(--os-color-text-muted);
+}
+
+.content {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface-muted, #f6f7f9);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.references {
+  display: grid;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--os-color-border);
+}
+
+.referenceList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.referenceItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 7px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-xs);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.referenceForm {
+  display: flex;
+  gap: 6px;
+}
+
+.referenceForm :global(.os-input) {
+  flex: 1;
+  min-width: 0;
+}
+
 .library[data-workbench] {
   width: 100vw;
   container-type: inline-size;
@@ -29,13 +298,13 @@
   color: var(--os-color-accent);
   line-height: 2;
 }
-.library :global(.personal-toolbar),
-.library :global(.personal-toolbar-group) {
+.library .toolbar,
+.library .toolbarGroup {
   margin: 0;
   gap: 2px;
   justify-content: start;
 }
-.library :global(.personal-toolbar-group) {
+.library .toolbarGroup {
   display: contents;
 }
 .library :global(.os-button) {
@@ -43,25 +312,25 @@
   padding: 5px 8px;
   min-height: 34px;
 }
-.library :global(.personal-file-button):focus-within {
+.library .fileButton:focus-within {
   outline: 2px solid var(--os-color-focus);
 }
-.library :global(.personal-danger) {
+.library .danger {
   color: var(--os-color-danger);
 }
-.library :global(.personal-create-form),
-.library :global(.personal-edit-form) {
+.library .createForm,
+.library .editForm {
   margin: 0;
   padding: 0;
   gap: 6px;
   background: none;
   border: 0;
 }
-.library :global(.personal-create-form) {
+.library .createForm {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
 }
-.library :global(.personal-create-row) {
+.library .createRow {
   margin: 0;
   grid-column: 1/-1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -78,54 +347,54 @@
   font-size: 13px;
   background: var(--os-color-surface-muted);
 }
-.library :global(.personal-preview-image) {
+.library .previewImage {
   height: auto;
 }
-.library :global(.personal-references) {
+.library .references {
   border: 0;
   padding: 0;
 }
-.library :global(.personal-reference-form) {
+.library .referenceForm {
   flex-wrap: wrap;
 }
-.library :global(.personal-notice) {
+.library .notice {
   margin: 0;
   padding: 5px 8px;
 }
-.library :global(.personal-toolbar) :global(.os-button) {
+.library .toolbar :global(.os-button) {
   padding-inline: 6px;
 }
 .library button[hidden] {
   display: none;
 }
-.library :global(.personal-content) {
+.library .content {
   background: none;
   padding: 0;
   font-size: 14px;
   line-height: 1.6;
 }
-.library :global(.personal-reference-item) {
+.library .referenceItem {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   padding: 0;
   border: 0;
 }
-.library :global(.personal-reference-item) details {
+.library .referenceItem details {
   grid-area: 1/1;
 }
-.library :global(.personal-reference-item) details[open] {
+.library .referenceItem details[open] {
   grid-column: 1/-1;
 }
-.library :global(.personal-reference-item) summary {
+.library .referenceItem summary {
   line-height: 34px;
   width: fit-content;
   max-width: calc(100cqi - 72px);
 }
-.library :global(.personal-reference-item) > button {
+.library .referenceItem > button {
   grid-area: 1/2;
   align-self: start;
 }
-.library :global(.personal-notice--success) {
+.library .notice[data-tone='success'] {
   background: none;
   color: var(--os-color-text-muted);
   border: none;
@@ -133,14 +402,14 @@
 }
 
 @container (max-width: 225px) {
-  .library :global(.personal-meta-row) {
+  .library .metaRow {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
-  .library :global(.personal-reference-item) > button {
+  .library .referenceItem > button {
     padding-inline: 3px;
   }
-  .library :global(.personal-reference-item) summary {
+  .library .referenceItem summary {
     max-width: calc(100cqi - 58px);
   }
 }

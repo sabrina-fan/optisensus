@@ -1,12 +1,13 @@
 'use client'
 
+import styles from './Library.module.css'
 import { useRef, type FormEvent } from 'react'
 import { parseTagInput } from '../../../lib/personal-assets-model.ts'
 import type { PersonalAssetsDraft } from '../../../lib/personal-assets-state.ts'
 
 function CreateMetaFields() {
   return (
-    <div className="personal-create-row">
+    <div className={styles.createRow}>
       <label className="os-field">
         <span>文字标题</span>
         <input
@@ -70,7 +71,7 @@ export function PersonalAssetsCreateForm({
     <details ref={disclosure}>
       <summary data-testid="personal-create-toggle">新建文字</summary>
       <form
-        className="personal-create-form"
+        className={styles.createForm}
         data-testid="personal-create-form"
         onSubmit={(event) => void submit(event)}
       >
@@ -78,14 +79,14 @@ export function PersonalAssetsCreateForm({
         <label className="os-field">
           <span>内容</span>
           <textarea
-            className="os-input personal-textarea"
+            className={`os-input ${styles.textarea}`}
             data-testid="personal-create-content"
             name="content"
             rows={1}
             placeholder="输入文字素材内容"
           />
         </label>
-        <div className="personal-form-actions">
+        <div className={styles.formActions}>
           <button className="os-button" type="submit" data-testid="personal-create-submit" disabled={busy}>
             {busy ? '保存中…' : '保存文字素材'}
           </button>

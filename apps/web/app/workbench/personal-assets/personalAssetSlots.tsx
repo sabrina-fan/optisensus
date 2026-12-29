@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './Library.module.css'
 import type { PersonalAssetEntryView, PersonalAssetKind } from '../../../lib/personal-assets-model.ts'
 import type { usePersonalAssetsState } from '../../../lib/personal-assets-state.ts'
 import type { AssetSlots } from '../asset-browser/index.ts'
@@ -68,7 +69,7 @@ export function personalAssetSlots(
         )}
         {edit}
         <button
-          className="os-button os-button--ghost personal-danger"
+          className={`os-button os-button--ghost ${styles.danger}`}
           type="button"
           data-testid="personal-asset-delete"
           disabled={busy}
