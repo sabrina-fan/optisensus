@@ -53,12 +53,7 @@ function RenderHeader({ version }: { version: number | null }) {
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>预览、整片渲染与打包下载</p>
-        <h2>场景预览与成片渲染</h2>
-        <p className={styles.small}>
-          预览与整片复用同一场景编排与授权旁白；整片输出 ZIP 包含 movie.mp4、页面图、项目 HTML/清单与
-          manifest.json。
-        </p>
+        <h2>预览与导出</h2>
       </div>
       <span className={styles.badgeMuted}>{version === null ? '未选择工程' : `当前 v${version}`}</span>
     </div>
@@ -123,16 +118,14 @@ function PreviewArea({ controller }: { controller: PopostWorkspaceController }) 
         />
       ) : (
         <div className={styles.previewEmpty} data-testid="popost-preview-empty">
-          <strong>暂无预览画面</strong>
-          <span className={styles.small}>
-            点击「生成预览」渲染联系表，核对中文、镜头、时长与引擎许可后，再渲染整片并打包。
-          </span>
+          <span className={styles.small}>保存工程后可生成完整预览，检查画面和旁白。</span>
         </div>
       )}
       {state.previewRenderId ? (
-        <p className={styles.small} data-testid="popost-preview-meta">
-          当前预览记录：{state.previewRenderId}
-        </p>
+        <details className={styles.small} data-testid="popost-preview-meta">
+          <summary>预览记录</summary>
+          {state.previewRenderId}
+        </details>
       ) : null}
     </div>
   )
@@ -167,7 +160,7 @@ function GrantPanel({ controller }: { controller: PopostWorkspaceController }) {
           <p className={styles.eyebrow}>短时下载授权</p>
           <h3>{grant.fileName}</h3>
           <p className={styles.small}>
-            sha256 {grant.sha256} · {formatBytes(grant.bytes)} · 用途 {grant.purpose} · 到期 {grant.expiresAt}
+            {formatBytes(grant.bytes)} · 用途 {grant.purpose} · 到期 {grant.expiresAt}
           </p>
         </div>
         <a
@@ -182,7 +175,8 @@ function GrantPanel({ controller }: { controller: PopostWorkspaceController }) {
         </a>
       </div>
       <p className={styles.small} data-testid="popost-grant-digest">
-        成片摘要 {shortDigest(grant.sha256, 20)} · 版本 {grant.versionId}
+        成片摘要 {shortDigest(grant.sha256, 20)}
+        <span title={grant.sha256}> · 版本 {grant.versionId}</span>
       </p>
     </div>
   )

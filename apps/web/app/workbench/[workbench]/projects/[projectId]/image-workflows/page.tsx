@@ -1,3 +1,4 @@
+import styles from './image-workflows.module.css'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -17,7 +18,7 @@ import { ImageWorkflowWorkspace } from './ImageWorkflowWorkspace.tsx'
 
 export const metadata: Metadata = {
   title: '图片工作流 · Optisensus',
-  description: '将图片工作流模板绑定到画布配置节点，批量运行至少两项并查看版本、进度、归档、查单与取消。',
+  description: '将图片工作流模板绑定到画布配置节点，生成图片并查看版本、进度、归档、查单与取消。',
 }
 
 export const dynamic = 'force-dynamic'
@@ -129,7 +130,7 @@ function ImageWorkflowsPageMeta({
   project: { id: string; name: string; canWrite: boolean }
 }) {
   return (
-    <dl className="meta">
+    <dl className={styles.scope}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="image-workflows-workspace-name">{detail.workspace.name}</dd>
@@ -166,31 +167,23 @@ function ImageWorkflowsPageView({
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className="os-card workbench-card detail-card"
+        className={styles.surface}
         data-testid="image-workflows-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-workbench={detail.workbench}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">{detail.workbench.toUpperCase()} · 图片工作流</p>
-            <h1>图片工作流</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：将模板绑定到画布配置节点，批量运行至少两项图片工作流，固定模板版本与快照哈希，查看进度与归档，异步查单和取消单项不覆盖已成功项。
-            </p>
-          </div>
+        <header className={styles.bar}>
+          <h1>图片工作流</h1>
+          <ImageWorkflowsPageMeta detail={detail} project={project} />
           <a
-            className="os-button os-button--ghost back-link"
             href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
             data-testid="back-to-workbench"
           >
             返回工作台
           </a>
-        </div>
-        <ImageWorkflowsPageMeta detail={detail} project={project} />
+        </header>
         <ImageWorkflowWorkspace
           key={base}
           base={base}
