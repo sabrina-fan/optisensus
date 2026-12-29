@@ -116,15 +116,6 @@
   outline-offset: 3px;
 }
 @media (max-width: 720px) {
-  .shell > nav {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-padding-inline: 6px;
-    padding-inline: 5px;
-  }
-  .shell > nav a {
-    white-space: nowrap;
-  }
   .meta {
     display: flex;
     gap: 6px 16px;

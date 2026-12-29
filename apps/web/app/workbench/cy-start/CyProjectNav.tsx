@@ -1,3 +1,5 @@
+'use client'
+
 import { cyProjectLink, modules, type CyTool } from './cy-links.ts'
 import styles from './project.module.css'
 
@@ -12,6 +14,27 @@ const tools = [
   ['edit-approvals', '截图与样片审批'],
 ] as const
 
+// 浏览器可能只露出聚焦链接的一部分。只滚动导航自身，不移动页面或抢焦点。
+function reveal(nav: HTMLElement, link: Element | null) {
+  if (!link || nav.scrollWidth <= nav.clientWidth) return
+  const bounds = nav.getBoundingClientRect()
+  const item = link.getBoundingClientRect()
+  const inset = parseFloat(getComputedStyle(nav).paddingInlineStart)
+  const start = item.left - bounds.left - inset
+  const end = item.right - bounds.right + inset
+  if (start < 0) nav.scrollLeft += Math.floor(start)
+  else if (end > 0) nav.scrollLeft += Math.ceil(end)
+}
+
+function followSelection(nav: HTMLElement | null) {
+  if (!nav) return
+  const observer = new ResizeObserver(() => {
+    reveal(nav, nav.querySelector('a:focus') ?? nav.querySelector('[aria-current]'))
+  })
+  observer.observe(nav)
+  return () => observer.disconnect()
+}
+
 export function CyProjectNav({
   workspaceId,
   projectId,
@@ -22,7 +45,12 @@ export function CyProjectNav({
   current: CyTool
 }) {
   return (
-    <nav className={styles.tools} aria-label="项目导航">
+    <nav
+      ref={followSelection}
+      onFocus={(event) => reveal(event.currentTarget, event.target)}
+      className={styles.tools}
+      aria-label="项目导航"
+    >
       {tools.map(([tool, title]) => (
         <a
           key={tool}
