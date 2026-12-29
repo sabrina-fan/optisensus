@@ -23,6 +23,10 @@ type Scope = {
   projects: readonly Choice[]
 }
 export type ProjectNavigationProps = Scope & {
+  /** 保存或路由过渡期间传 true。会使尚未完成的确认失效。 */
+  busy?: boolean
+  /** 业务上不可切换，不表示正在保存。 */
+  disabled?: boolean
   /** 在域内核对最新脏稿和版本。保存未完成、拒绝或取消返回 false。 */
   beforeSwitch: (change: ProjectChange) => boolean | Promise<boolean>
   /** 只在放行后执行。域负责原路由、查询串、锚点及服务端鉴权。 */
@@ -32,6 +36,7 @@ export type ProjectNavigationProps = Scope & {
 }
 type Navigation = Scope & {
   pending: boolean
+  disabled: boolean
   error: boolean
   requestSwitch: (projectId: string) => Promise<boolean>
 }
@@ -53,91 +58,121 @@ function sameScope(a: Scope, b: Scope) {
   )
 }
 
-function canSwitch(scope: Scope, target: string) {
+function locked(props: ProjectNavigationProps) {
+  return Boolean(props.busy || props.disabled)
+}
+function canSwitch(scope: ProjectNavigationProps, target: string, switching = false) {
   return (
+    (switching || !locked(scope)) &&
     target !== scope.current.projectId &&
     available(scope, target) &&
     available(scope, scope.current.projectId)
   )
 }
 function restoreFocus(origin: Element | null, fallback: ProjectNavigationProps['returnFocus']) {
-  if (origin instanceof HTMLElement && origin.isConnected && origin.checkVisibility()) origin.focus()
-  else fallback?.current?.focus()
+  if (origin instanceof HTMLElement && origin.isConnected && origin.checkVisibility()) {
+    origin.focus({ preventScroll: true })
+    if (document.activeElement === origin) return
+  }
+  fallback?.current?.focus({ preventScroll: true })
 }
 
-function useSwitch(props: ProjectNavigationProps) {
+function useSwitchState(props: ProjectNavigationProps) {
   const latest = useRef(props)
-  const active = useRef<ProjectChange | null>(null)
+  const active = useRef<{ target: string; switching: boolean } | null>(null)
+  const refocus = useRef<Element | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
   useLayoutEffect(() => {
     if (
       !sameScope(latest.current, props) ||
-      (active.current &&
-        (!available(props, active.current.to.projectId) || !available(props, props.current.projectId)))
+      (active.current && !canSwitch(props, active.current.target, active.current.switching))
     ) {
+      refocus.current = null
       active.current = null
       setPending(false)
       setError(false)
     }
     latest.current = props
   }, [props])
+  // 原生 disabled 期间无法聚焦，等 React 提交解锁后再返回。
+  useLayoutEffect(() => {
+    if (!pending && refocus.current) {
+      restoreFocus(refocus.current, props.returnFocus)
+      refocus.current = null
+    }
+  }, [pending, props.returnFocus])
   useLayoutEffect(
     () => () => {
       active.current = null
     },
     [],
   )
-  const requestSwitch = useCallback(async (projectId: string) => {
-    const source = latest.current
-    if (active.current || !canSwitch(source, projectId)) return false
-    const origin = document.activeElement
-    const change = { from: source.current, to: { ...source.current, projectId } }
-    active.current = change
-    setPending(true)
-    setError(false)
-    try {
-      const approved = await source.beforeSwitch(change)
-      if (active.current !== change) return false
-      if (!approved) {
-        restoreFocus(origin, latest.current.returnFocus)
+  return { latest, active, refocus, pending, setPending, error, setError }
+}
+
+function useSwitch(props: ProjectNavigationProps) {
+  const { latest, active, refocus, pending, setPending, error, setError } = useSwitchState(props)
+  const requestSwitch = useCallback(
+    async (projectId: string) => {
+      const source = latest.current
+      if (active.current || !canSwitch(source, projectId)) return false
+      const href = window.location.href
+      const origin = document.activeElement
+      const change = { from: source.current, to: { ...source.current, projectId } }
+      const attempt = { target: projectId, switching: false }
+      active.current = attempt
+      setPending(true)
+      setError(false)
+      try {
+        const approved = await source.beforeSwitch(change)
+        if (active.current !== attempt || window.location.href !== href) return false
+        if (!approved) {
+          refocus.current = origin
+          return false
+        }
+        // 外部保存可打断确认，不能解除已发起的路由锁。
+        attempt.switching = true
+        await latest.current.onSwitch(change)
+        return true
+      } catch {
+        if (active.current === attempt) {
+          setError(true)
+          refocus.current = origin
+        }
         return false
+      } finally {
+        if (active.current === attempt) {
+          active.current = null
+          setPending(false)
+        }
       }
-      await latest.current.onSwitch(change)
-      return true
-    } catch {
-      if (active.current === change) {
-        setError(true)
-        restoreFocus(origin, latest.current.returnFocus)
-      }
-      return false
-    } finally {
-      if (active.current === change) {
-        active.current = null
-        setPending(false)
-      }
-    }
-  }, [])
-  return { pending, error, requestSwitch }
+    },
+    [active, latest, refocus, setPending, setError],
+  )
+  return { pending: pending || Boolean(props.busy), disabled: pending || locked(props), error, requestSwitch }
 }
 export function ProjectNavigationProvider(props: ProjectNavigationProps) {
   const { current, projects, scopeKey, children } = props
-  const { pending, error, requestSwitch } = useSwitch(props)
+  const { pending, disabled, error, requestSwitch } = useSwitch(props)
   const navigation = useMemo(
-    () => ({ current, projects, scopeKey, pending, error, requestSwitch }),
-    [current, projects, scopeKey, pending, error, requestSwitch],
+    () => ({ current, projects, scopeKey, pending, disabled, error, requestSwitch }),
+    [current, projects, scopeKey, pending, disabled, error, requestSwitch],
   )
   return <Context.Provider value={navigation}>{children}</Context.Provider>
 }
 export function ProjectNavigation({ children }: { children?: ReactNode }) {
-  const { current, projects, requestSwitch, pending, error } = useProjectNavigation()
+  const { current, projects, requestSwitch, pending, disabled, error } = useProjectNavigation()
   const selected = projects.find((project) => project.id === current.projectId)
   if (!selected) return null
   return (
     <nav aria-label="项目导航" className={styles.navigation} aria-busy={pending}>
       <select
         aria-label="当前项目"
-        aria-disabled={pending}
+        title={selected.name}
+        disabled={disabled}
+        aria-busy={pending}
+        aria-disabled={disabled}
         value={current.projectId}
         onChange={(e) => void requestSwitch(e.currentTarget.value)}
       >
