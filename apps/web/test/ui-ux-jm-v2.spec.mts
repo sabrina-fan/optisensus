@@ -9,8 +9,8 @@ import { flowAdminRequest } from '../../api/test/support/platform-admin-http.mts
 import { expect, test, type Page } from '@playwright/test'
 import { login, withAssistant, type Harness } from './support/qa-ica-browser.mts'
 
-async function studioUrl(page: Page, h: Harness, origin: string) {
-  const { group, project } = await h.scenario('jm-style', 'jm')
+async function studioUrl(page: Page, h: Harness, origin: string, label = 'jm-style') {
+  const { group, project } = await h.scenario(label, 'jm')
   await login(page, origin, group.account.cookie)
   return origin + '/workbench/jm/projects/' + project.id + '/narration?workspaceId=' + group.workspaceId
 }
@@ -165,13 +165,10 @@ test('JM 制作台 · 图库示意加载后键盘直达服装，切换尺寸和�
 
 test('JM 窄屏长稿 · 删空中断试读，粘贴新稿不自动播放', async ({ page }) => {
   await withAssistant(page, async (h, origin) => {
-    const sc = await h.scenario('jm-style', 'jm')
-    await login(page, origin, sc.group.account.cookie)
+    const url = await studioUrl(page, h, origin)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto(
-      origin + '/workbench/jm/projects/' + sc.project.id + '/narration?workspaceId=' + sc.group.workspaceId,
-    )
+    await page.goto(url)
     const script = page.getByTestId('narration-task-script')
     await expect(page.getByTestId('narration-loading')).toHaveCount(0)
     await script.fill('清晨\n' + '穿过薄雾，走近SeasideStudio2026。'.repeat(30))
@@ -304,11 +301,8 @@ test('JM 新稿离开保护 · 取消跨项目整页导航保留输入，不自�
 
 test('JM 工具目录 · 空稿收起，按键打开设置后返回，抽屉沿用输入', async ({ page }) => {
   await withAssistant(page, async (h, origin) => {
-    const sc = await h.scenario('jm-coast-view-2026-summer-garden-trip', 'jm')
-    await login(page, origin, sc.group.account.cookie)
-    await page.goto(
-      origin + '/workbench/jm/projects/' + sc.project.id + '/narration?workspaceId=' + sc.group.workspaceId,
-    )
+    const url = await studioUrl(page, h, origin, 'jm-coast-view-2026-summer-garden-trip')
+    await page.goto(url)
     await expect(page.getByTestId('narration-loading')).toHaveCount(0)
     const tools = page.getByRole('region', { name: '制作工具' })
     const nav = page.getByRole('navigation', { name: '工具目录' })
@@ -367,5 +361,53 @@ test('JM 草稿返回 · 确认切项目后后退、工作台链接返回只恢�
     await expect(field).toHaveValue(copy)
     expect(dialogs).toEqual(['beforeunload', 'beforeunload'])
     expect(posts).toEqual([])
+  })
+})
+
+test('JM 项目选择器 · 直接往返恢复各项目新稿，保存后不复活旧稿', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const { group, project } = await h.scenario('jm-picker-return', 'jm')
+    const other = await createProject(h.base, group.account.cookie, group.workspaceId, 'jm', '海角')
+    await login(page, origin, group.account.cookie)
+    const base = origin + '/workbench/jm?workspaceId=' + group.workspaceId
+    await page.goto(base + '&projectId=' + project.id)
+    const picker = page.getByRole('combobox', { name: '当前项目' })
+    const field = page.getByTestId('narration-task-script')
+    const title = page.getByTestId('narration-task-name')
+    const posts: string[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().includes('/jm/')) posts.push(r.url())
+    })
+    page.on('dialog', (d) => d.accept())
+    async function switchTo(id: string) {
+      await picker.selectOption(id)
+      await expect(page).toHaveURL(base + '&projectId=' + id)
+      await expect(picker).toHaveValue(id)
+      await expect(page.getByTestId('narration-loading')).toHaveCount(0)
+    }
+    const a = '海岸线旁边，是清晨的码头'
+    const b = '午后沿石阶上山。'
+    await title.fill('码头')
+    await field.pressSequentially(a)
+    await switchTo(other.id)
+    await expect(field).toHaveValue('')
+    await expect(title).toHaveValue('')
+    await page.getByRole('button', { name: '新建带看' }).click()
+    await field.pressSequentially(b)
+    await switchTo(project.id)
+    await expect(field).toHaveValue(a)
+    await expect(title).toHaveValue('码头')
+    await page.screenshot({ path: test.info().outputPath('picker-return.png'), animations: 'disabled' })
+    expect(posts).toEqual([])
+    await page.getByTestId('narration-task-save').click()
+    await expect(page.getByTestId('narration-task-version')).toHaveText('v1')
+    await switchTo(other.id)
+    await expect(field).toHaveValue(b)
+    await expect(page.getByRole('radio', { name: '场景带看' })).toBeChecked()
+    await switchTo(project.id)
+    await expect(field).toHaveValue('')
+    await expect(page.getByTestId('narration-task-item')).toContainText('码头')
+    expect(posts).toHaveLength(1)
+    expect(h.modelSimulator.requests.filter((r) => r.method === 'POST')).toEqual([])
   })
 })

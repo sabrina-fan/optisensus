@@ -1,3 +1,4 @@
+import type { BeforeProjectChange } from './project-change.ts'
 import { useNewDrafts } from './use-studio-entry.ts'
 import { useJmCny } from './JmMoney.tsx'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
@@ -24,6 +25,7 @@ export type NarrationEditorState = NarrationSegmentationState &
     currentTask: JmTask | null
     busy: boolean
     formError: string | null
+    beforeProjectChange: BeforeProjectChange
     startNew: (kind: NarrationForm['kind']) => void
     openTask: (taskId: string) => void
     save: () => void
