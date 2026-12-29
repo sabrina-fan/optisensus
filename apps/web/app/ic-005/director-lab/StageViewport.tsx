@@ -197,10 +197,8 @@ function frameStyle(width: number, height: number) {
   return { '--frame-aspect': width / height } as CSSProperties
 }
 
-function ViewportFrame(props: FrameProps) {
-  const { controller, width, height, plan, overview, thirds } = props
+function usePreviewCanvas({ controller, width, height, overview, thirds }: FrameProps) {
   const { project, runtime, setRenderError } = controller
-  const active = project.cameras.find((c) => c.id === project.activeCameraId)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const dragging = useViewportControls(canvasRef, controller)
 
@@ -231,6 +229,14 @@ function ViewportFrame(props: FrameProps) {
     }
   }, [project, runtime, overview, width, height, setRenderError, controller.panorama, thirds, dragging])
 
+  return canvasRef
+}
+
+function ViewportFrame(props: FrameProps) {
+  const { controller, width, height, plan, overview } = props
+  const { project } = controller
+  const active = project.cameras.find((c) => c.id === project.activeCameraId)
+  const canvasRef = usePreviewCanvas(props)
   return (
     <div className={styles.canvasFrame} style={frameStyle(width, height)}>
       <div className={styles.frameMask} data-testid="director-frame-mask">
