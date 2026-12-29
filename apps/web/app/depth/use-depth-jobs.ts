@@ -1,11 +1,17 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import {
+  ClientActionFailure,
+  useClientActionLifecycle,
+  type ClientActionController,
+} from '../../lib/client-action-lifecycle.ts'
 import { cancelDepthJob, listDepthJobs, reconcileDepthJob, submitDepthJob } from '../../lib/depth-client.ts'
 import type { DepthFailure, DepthJob, DepthSubmitInput } from '../../lib/depth-types.ts'
 import { IDLE_DEPTH_STATUS, statusOfJob, type DepthStatusLine } from './depth-job-model.ts'
 
 type DepthBusyKind = 'list' | 'submit' | 'reconcile' | 'cancel' | null
+type DepthActionActivity = Exclude<DepthBusyKind, null>
 
 export type UseDepthJobsOptions = {
   readonly workspaceId: string
@@ -13,19 +19,6 @@ export type UseDepthJobsOptions = {
   readonly projectId: string
   readonly canWrite: boolean
   readonly onSettled?: (job: DepthJob) => void | Promise<void>
-}
-
-type ActionContext = {
-  readonly workspaceId: string
-  readonly workbench: string
-  readonly projectId: string
-  readonly canWrite: boolean
-  readonly busy: DepthBusyKind
-  readonly reload: (preferFirst: boolean) => Promise<void>
-  readonly setBusy: (value: DepthBusyKind) => void
-  readonly setStatus: (line: DepthStatusLine) => void
-  readonly saveJob: (job: DepthJob) => void
-  readonly notifySettled: (job: DepthJob) => Promise<void>
 }
 
 type ListDeps = {
@@ -40,6 +33,27 @@ type ActionDeps = ListDeps & {
   readonly setSelectedJobId: Dispatch<SetStateAction<string | null>>
   readonly reload: (preferFirst: boolean) => Promise<void>
   readonly onSettled?: (job: DepthJob) => void | Promise<void>
+}
+
+type DepthActionRequest<Value> = {
+  readonly activity: DepthActionActivity
+  readonly loading?: string | undefined
+  readonly failurePrefix: string
+  readonly work: () => Promise<{ ok: true; value: Value } | { ok: false; error: DepthFailure }>
+  readonly commit?: ((value: Value) => void | Promise<void>) | undefined
+  readonly afterFailure?: (() => Promise<void>) | undefined
+}
+
+type DepthActionRuntime = Omit<ActionDeps, 'onSettled'> & {
+  readonly lifecycle: ClientActionController<DepthActionActivity, DepthStatusLine>
+  readonly setStatus: Dispatch<SetStateAction<DepthStatusLine>>
+  readonly onSettledRef: { current: ((job: DepthJob) => void | Promise<void>) | undefined }
+}
+
+const NETWORK_FAILURE: DepthFailure = {
+  status: 0,
+  code: 'DEPTH_NETWORK_ERROR',
+  message: '网络异常，请稍后重试',
 }
 
 function failureLine(prefix: string, error: DepthFailure): DepthStatusLine {
@@ -66,148 +80,191 @@ function nextSelectedId(
   return jobs[0]?.id ?? null
 }
 
+function saveDepthJob(runtime: DepthActionRuntime, job: DepthJob): void {
+  runtime.setJobs((current) => upsertJob(current, job))
+  runtime.setSelectedJobId(job.id)
+}
+
+async function notifyDepthSettled(runtime: DepthActionRuntime, job: DepthJob): Promise<void> {
+  if (job.status !== 'succeeded' || job.trigger !== 'canvas') return
+  try {
+    await runtime.onSettledRef.current?.(job)
+  } catch {
+    // 画布刷新失败由父级状态展示，深度结果已成功落库。
+  }
+}
+
+function runDepthAction<Value>(
+  runtime: DepthActionRuntime,
+  request: DepthActionRequest<Value>,
+): Promise<void> {
+  const loading = request.loading
+  return runtime.lifecycle
+    .run({
+      activity: request.activity,
+      onStart:
+        loading === undefined ? undefined : () => runtime.setStatus({ state: 'loading', message: loading }),
+      execute: async () => {
+        const result = await request.work()
+        if (!result.ok) {
+          throw new ClientActionFailure(failureLine(request.failurePrefix, result.error))
+        }
+        return result.value
+      },
+      onSuccess: request.commit,
+      failureOf: (error) => {
+        const failure =
+          error instanceof ClientActionFailure
+            ? (error.failure as DepthStatusLine)
+            : failureLine(request.failurePrefix, NETWORK_FAILURE)
+        return failure
+      },
+      onFailure: async (failure) => {
+        runtime.setStatus(failure)
+        await request.afterFailure?.()
+      },
+    })
+    .then(() => undefined)
+}
+
+function submitDepthAction(runtime: DepthActionRuntime, input: DepthSubmitInput): Promise<void> {
+  if (!runtime.canWrite || runtime.projectId.length === 0) return Promise.resolve()
+  return runDepthAction(runtime, {
+    activity: 'submit',
+    loading: '正在提交深度任务…',
+    failurePrefix: '提交深度任务失败',
+    work: () => submitDepthJob(runtime.workspaceId, runtime.workbench, runtime.projectId, input),
+    commit: async (result) => {
+      const { job } = result
+      saveDepthJob(runtime, job)
+      const prefix = result.replayed ? '任务已重放；' : ''
+      runtime.setStatus(statusOfJob(job, prefix))
+      await notifyDepthSettled(runtime, job)
+    },
+    afterFailure: () => runtime.reload(true),
+  })
+}
+
+function reconcileDepthAction(runtime: DepthActionRuntime, jobId: string): Promise<void> {
+  if (!runtime.canWrite || runtime.projectId.length === 0) return Promise.resolve()
+  return runDepthAction(runtime, {
+    activity: 'reconcile',
+    loading: '正在协调深度任务状态…',
+    failurePrefix: '刷新深度任务状态失败',
+    work: () => reconcileDepthJob(runtime.workspaceId, runtime.workbench, runtime.projectId, jobId),
+    commit: async (job) => {
+      saveDepthJob(runtime, job)
+      runtime.setStatus(statusOfJob(job))
+      await notifyDepthSettled(runtime, job)
+    },
+  })
+}
+
+function cancelDepthAction(runtime: DepthActionRuntime, jobId: string): Promise<void> {
+  if (!runtime.canWrite || runtime.projectId.length === 0) return Promise.resolve()
+  return runDepthAction(runtime, {
+    activity: 'cancel',
+    loading: '正在取消深度任务…',
+    failurePrefix: '取消深度任务失败',
+    work: () => cancelDepthJob(runtime.workspaceId, runtime.workbench, runtime.projectId, jobId),
+    commit: (job) => {
+      saveDepthJob(runtime, job)
+      runtime.setStatus(statusOfJob(job))
+    },
+  })
+}
+
+function refreshDepthAction(runtime: DepthActionRuntime): Promise<void> {
+  return runtime.lifecycle
+    .run({
+      activity: 'list',
+      execute: async () => {
+        await runtime.reload(false)
+      },
+      failureOf: () => failureLine('刷新深度任务失败', NETWORK_FAILURE),
+    })
+    .then(() => undefined)
+}
+
 function useDepthJobList(deps: ListDeps) {
   const { workspaceId, workbench, projectId } = deps
   const [jobs, setJobs] = useState<DepthJob[]>([])
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
-  const [listLoading, setListLoading] = useState(false)
-  const [listError, setListError] = useState<string | null>(null)
+  const scopeKey = JSON.stringify([workspaceId, workbench, projectId])
+  const lifecycle = useClientActionLifecycle<string, never, string>(scopeKey)
+  const { cancel, restart } = lifecycle
   const reload = useCallback(
     async (preferFirst: boolean): Promise<void> => {
-      setListError(null)
       if (projectId.length === 0) {
+        cancel()
         setJobs([])
         setSelectedJobId(null)
-        setListLoading(false)
         return
       }
-      setListLoading(true)
-      try {
-        const result = await listDepthJobs(workspaceId, workbench, projectId)
-        if (!result.ok) {
-          setListError(result.error.message)
-          return
-        }
-        setJobs(result.value)
-        setSelectedJobId((current) => nextSelectedId(current, preferFirst, result.value))
-      } finally {
-        setListLoading(false)
-      }
+      await restart({
+        execute: () => listDepthJobs(workspaceId, workbench, projectId),
+        failureOf: (error) =>
+          error instanceof ClientActionFailure ? String(error.failure) : NETWORK_FAILURE.message,
+        onSuccess: (result) => {
+          if (!result.ok) throw new ClientActionFailure(result.error.message)
+          setJobs(result.value)
+          setSelectedJobId((current) => nextSelectedId(current, preferFirst, result.value))
+        },
+      })
     },
-    [workspaceId, workbench, projectId],
+    [cancel, projectId, restart, workbench, workspaceId],
   )
   useEffect(() => {
+    setJobs([])
     setSelectedJobId(null)
     void reload(false)
   }, [reload])
   const selectedJob = jobs.find((job) => job.id === selectedJobId) ?? null
-  return { jobs, setJobs, selectedJob, selectedJobId, setSelectedJobId, listLoading, listError, reload }
-}
-
-function readyToWrite(ctx: ActionContext): boolean {
-  return ctx.canWrite && ctx.busy === null && ctx.projectId.length > 0
-}
-
-async function runSubmit(ctx: ActionContext, input: DepthSubmitInput): Promise<void> {
-  if (!readyToWrite(ctx)) return
-  ctx.setBusy('submit')
-  ctx.setStatus({ state: 'loading', message: '正在提交深度任务…' })
-  try {
-    const result = await submitDepthJob(ctx.workspaceId, ctx.workbench, ctx.projectId, input)
-    if (!result.ok) {
-      ctx.setStatus(failureLine('提交深度任务失败', result.error))
-      await ctx.reload(true)
-      return
-    }
-    const job = result.value.job
-    ctx.saveJob(job)
-    const prefix = result.value.replayed ? '任务已重放；' : ''
-    ctx.setStatus(statusOfJob(job, prefix))
-    await ctx.notifySettled(job)
-  } finally {
-    ctx.setBusy(null)
-  }
-}
-
-async function runReconcile(ctx: ActionContext, jobId: string): Promise<void> {
-  if (!readyToWrite(ctx)) return
-  ctx.setBusy('reconcile')
-  ctx.setStatus({ state: 'loading', message: '正在协调深度任务状态…' })
-  try {
-    const result = await reconcileDepthJob(ctx.workspaceId, ctx.workbench, ctx.projectId, jobId)
-    if (!result.ok) {
-      ctx.setStatus(failureLine('刷新深度任务状态失败', result.error))
-      return
-    }
-    ctx.saveJob(result.value)
-    ctx.setStatus(statusOfJob(result.value))
-    await ctx.notifySettled(result.value)
-  } finally {
-    ctx.setBusy(null)
-  }
-}
-
-async function runCancel(ctx: ActionContext, jobId: string): Promise<void> {
-  if (!readyToWrite(ctx)) return
-  ctx.setBusy('cancel')
-  ctx.setStatus({ state: 'loading', message: '正在取消深度任务…' })
-  try {
-    const result = await cancelDepthJob(ctx.workspaceId, ctx.workbench, ctx.projectId, jobId)
-    if (!result.ok) {
-      ctx.setStatus(failureLine('取消深度任务失败', result.error))
-      return
-    }
-    ctx.saveJob(result.value)
-    ctx.setStatus(statusOfJob(result.value))
-  } finally {
-    ctx.setBusy(null)
-  }
-}
-
-async function runRefresh(ctx: ActionContext): Promise<void> {
-  if (ctx.busy !== null) return
-  ctx.setBusy('list')
-  try {
-    await ctx.reload(false)
-  } finally {
-    ctx.setBusy(null)
+  return {
+    jobs,
+    setJobs,
+    selectedJob,
+    selectedJobId,
+    setSelectedJobId,
+    listLoading: lifecycle.busy,
+    listError: lifecycle.error,
+    reload,
   }
 }
 
 function useDepthJobActions(deps: ActionDeps) {
-  const { setJobs, setSelectedJobId, onSettled } = deps
-  const [busy, setBusy] = useState<DepthBusyKind>(null)
+  const { workspaceId, workbench, projectId, canWrite, setJobs, setSelectedJobId, reload, onSettled } = deps
+  const scopeKey = JSON.stringify([workspaceId, workbench, projectId, canWrite])
+  const lifecycle = useClientActionLifecycle<string, DepthActionActivity, DepthStatusLine>(scopeKey)
   const [status, setStatus] = useState<DepthStatusLine>(IDLE_DEPTH_STATUS)
+  const [statusScope, setStatusScope] = useState(scopeKey)
+  if (statusScope !== scopeKey) {
+    setStatusScope(scopeKey)
+    setStatus(IDLE_DEPTH_STATUS)
+  }
   const onSettledRef = useRef(onSettled)
   useEffect(() => {
     onSettledRef.current = onSettled
   }, [onSettled])
-  const notifySettled = async (job: DepthJob): Promise<void> => {
-    if (job.status !== 'succeeded' || job.trigger !== 'canvas') return
-    try {
-      await onSettledRef.current?.(job)
-    } catch {
-      // 画布刷新失败由父级状态展示，深度结果已成功落库。
-    }
-  }
-  const ctx: ActionContext = {
-    ...deps,
-    busy,
-    setBusy,
+  const runtime: DepthActionRuntime = {
+    workspaceId,
+    workbench,
+    projectId,
+    canWrite,
+    setJobs,
+    setSelectedJobId,
+    reload,
+    onSettledRef,
+    lifecycle,
     setStatus,
-    saveJob: (job) => {
-      setJobs((current) => upsertJob(current, job))
-      setSelectedJobId(job.id)
-    },
-    notifySettled,
   }
   return {
-    busy,
+    busy: lifecycle.busy ? lifecycle.activity : null,
     status,
-    submit: (input: DepthSubmitInput) => runSubmit(ctx, input),
-    reconcile: (jobId: string) => runReconcile(ctx, jobId),
-    cancel: (jobId: string) => runCancel(ctx, jobId),
-    refresh: () => runRefresh(ctx),
+    submit: (input: DepthSubmitInput) => submitDepthAction(runtime, input),
+    reconcile: (jobId: string) => reconcileDepthAction(runtime, jobId),
+    cancel: (jobId: string) => cancelDepthAction(runtime, jobId),
+    refresh: () => refreshDepthAction(runtime),
   }
 }
 

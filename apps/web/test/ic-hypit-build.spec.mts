@@ -8,6 +8,16 @@ import { readFileSync } from 'node:fs'
 import { fixturePath } from '../../api/test/support/hypit-fixtures.mts'
 import { withAssistant } from './support/qa-ica-browser.mts'
 import { openBoard } from './support/hypit-board.mts'
+import { captureClientActionLayouts } from './support/client-action-lifecycle-evidence.mts'
+
+async function applyTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if ((await page.locator('html').getAttribute('data-theme')) === theme) return
+    await page.getByTestId('theme-toggle').first().click()
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+}
+
 test('IC-013 校验通过后独立预检', async ({ page }) => {
   await withAssistant(page, async (h, origin) => {
     const { field, ask, grant, project, canvas, workspace, reopen } = await openBoard(page, h, origin)
@@ -267,6 +277,11 @@ async function verifyDownload(page: Page, f: Fixture) {
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await card.screenshot({ path: resolve('../../.cache/hypit-web/published.png') })
+  await captureClientActionLayouts(page, {
+    targetTestId: 'hypit-build',
+    filenamePrefix: 'hypit',
+    applyTheme,
+  })
   const event = page.waitForEvent('download', { timeout: 7000 })
   await click('下载 MP4')
   const download = await event
