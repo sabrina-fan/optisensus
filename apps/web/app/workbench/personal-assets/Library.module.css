@@ -144,3 +144,70 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.library :global(.personal-toolbar) :global(.os-button) {
+  padding-inline: 6px;
+}
+.library button[hidden] {
+  display: none;
+}
+.library :global(.personal-kind) {
+  background: none;
+  color: var(--os-color-text-muted);
+  border: 0;
+  padding: 0;
+  font-weight: 400;
+  font-size: 12px;
+}
+.library :global(.personal-card-title) {
+  flex-basis: 84px;
+  line-height: 1.5;
+}
+.library :global(.personal-content) {
+  background: none;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.library :global(.personal-reference-item) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0;
+  border: 0;
+}
+.library :global(.personal-reference-item) details {
+  grid-area: 1/1;
+}
+.library :global(.personal-reference-item) details[open] {
+  grid-column: 1/-1;
+}
+.library :global(.personal-reference-item) summary {
+  line-height: 34px;
+  width: fit-content;
+  max-width: calc(100cqi - 80px);
+}
+.library :global(.personal-reference-item) > button {
+  grid-area: 1/2;
+  align-self: start;
+}
+.library :global(.personal-notice--success) {
+  background: none;
+  color: var(--os-color-text-muted);
+  border: none;
+  padding: 0;
+}
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  font-size: 12px;
+  color: var(--os-color-text-muted);
+}
+.value code {
+  width: 100%;
+  background: none;
+  color: var(--os-color-text);
+  padding: 0;
+  user-select: all;
+  line-height: 1.5;
+}
