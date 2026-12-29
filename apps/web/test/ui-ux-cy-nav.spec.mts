@@ -79,12 +79,42 @@ async function verifyRing(link: Locator, route: string) {
   expect.soft(metrics.clearance, route + ' ' + metrics.label).toBeGreaterThanOrEqual(metrics.ring)
 }
 
-async function walk(page: Page, route: string) {
+async function openNavigation(page: Page, route: string) {
   const popup = routes.indexOf(route) < 3
   if (popup) {
+    const back = page.getByTestId('back-to-workbench')
+    const history = page.getByRole('link', { name: '历史成片', exact: true })
+    const left = await back.boundingBox()
+    const right = await history.boundingBox()
+    if (!left || !right) throw new Error('缺少工作台或历史成片入口')
+    expect.soft(Math.abs(left.y - right.y)).toBeLessThan(10)
+    expect.soft(right.x).toBeGreaterThan(left.x + left.width)
+    await capture(page, route + '-entry')
     await tabTo(page, trigger(page))
     await page.keyboard.press('Enter')
   }
+  if (!popup && route !== 'frame-jobs')
+    await expect.soft(page.locator('main .head .eyebrow')).toBeHidden({ timeout: 300 })
+  return popup
+}
+
+async function tabAcross(page: Page, links: Locator, route: string) {
+  await tabTo(page, links.first())
+  for (const i of labels.keys()) {
+    if (i) await page.keyboard.press('Tab')
+    await expect(links.nth(i)).toBeFocused()
+    await verifyRing(links.nth(i), route)
+    if (route === 'frame-jobs' && [6, 9].includes(i)) await capture(page, route + i)
+  }
+  for (let i = labels.length - 2; i >= 0; i--) {
+    await page.keyboard.press('Shift+Tab')
+    await expect(links.nth(i)).toBeFocused()
+    await verifyRing(links.nth(i), route + ' reverse')
+  }
+}
+
+async function walk(page: Page, route: string) {
+  const popup = await openNavigation(page, route)
   const nav = menu(page)
   const links = nav.getByRole('link')
   await expect(links).toHaveText(labels)
@@ -94,18 +124,7 @@ async function walk(page: Page, route: string) {
   await expect(current).toHaveText(label)
   await expect.soft(current).toBeInViewport({ ratio: 0.99, timeout: 500 })
   await capture(page, route)
-  await tabTo(page, links.first())
-  for (const i of labels.keys()) {
-    if (i) await page.keyboard.press('Tab')
-    await expect(links.nth(i)).toBeFocused()
-    await verifyRing(links.nth(i), route)
-    if (route === 'frame-jobs' && [6, 9].includes(i)) await capture(page, route + i)
-  }
-  for (let i = 8; i >= 0; i--) {
-    await page.keyboard.press('Shift+Tab')
-    await expect(links.nth(i)).toBeFocused()
-    await verifyRing(links.nth(i), route + ' reverse')
-  }
+  await tabAcross(page, links, route)
   if (popup) {
     await page.keyboard.press('Escape')
     await expect(trigger(page)).toBeFocused()
@@ -134,7 +153,9 @@ test('CY 项目入口真实 Tab 与逆向回焦、取帧及保存重开', async 
     await expect(page.getByTestId('frame-history-mode-toggle')).toBeVisible()
     await walk(page, 'frame-jobs')
     for (const route of routes.filter((r) => r !== 'frame-jobs')) {
-      await page.goto(editor.replace('/editor?', '/' + route + '?'))
+      if (!(await menu(page).isVisible())) await trigger(page).tap()
+      await menu(page).getByRole('link').nth(routes.indexOf(route)).tap()
+      await expect(page).toHaveURL(editor.replace('/editor?', '/' + route + '?'))
       await walk(page, route)
     }
     await touchReopen(page, editor)
@@ -149,6 +170,35 @@ async function touchReopen(page: Page, editor: string) {
   await expect(page).toHaveURL(editor)
   await waitReadyPreview(page)
   await expect(page.getByTestId('editor-current-revision')).toHaveAttribute('data-revision', '0')
+  const draft = page.getByTestId('editor-draft-subtitle-text').first()
+  await expect
+    .poll(() =>
+      page.getByTestId('editor-preview-video').evaluate((el) => (el as HTMLVideoElement).readyState),
+    )
+    .toBeGreaterThanOrEqual(2)
+  await draft.fill('重排不丢改稿')
+  const original = await draft.elementHandle()
+  const calls: string[] = []
+  page.on('request', (request) => {
+    if (['fetch', 'xhr'].includes(request.resourceType()))
+      calls.push(request.method() + ' ' + new URL(request.url()).pathname)
+  })
+  await resizeAndToggle(page)
+  expect(calls).toEqual([])
+  expect(await draft.evaluate((el, previous) => el === previous, original)).toBe(true)
+  await expect(draft).toHaveValue('重排不丢改稿')
+  await page.getByTestId('editor-save').tap()
+  await expect(page.getByTestId('editor-current-revision')).toHaveAttribute('data-revision', '1')
+  await page.getByRole('link', { name: '历史成片', exact: true }).tap()
+  await menu(page).getByRole('link', { name: '工程剪辑' }).tap()
+  await expect(draft).toHaveValue('重排不丢改稿')
+  await expect(page.getByTestId('editor-current-revision')).toHaveAttribute('data-revision', '1')
+  await trigger(page).tap()
+  await menu(page).getByRole('link', { name: '取帧批注' }).tap()
+  await expect(page).toHaveURL(/frame-jobs.*studio=1/u)
+}
+
+async function resizeAndToggle(page: Page) {
   for (const [width, height] of [
     [390, 844],
     [820, 960],
@@ -158,6 +208,9 @@ async function touchReopen(page: Page, editor: string) {
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: width === 390 ? 'reduce' : 'no-preference' })
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      if (width === 390)
+        expect.soft((await page.getByTestId('editor-preview-stage').boundingBox())?.y).toBeLessThan(205)
       await capture(page, 'editor-' + width + colorScheme)
       await trigger(page).tap()
       await expect(menu(page)).toBeVisible()
@@ -166,7 +219,4 @@ async function touchReopen(page: Page, editor: string) {
       await expect(trigger(page)).toBeFocused()
     }
   }
-  await trigger(page).tap()
-  await menu(page).getByRole('link', { name: '取帧批注' }).tap()
-  await expect(page).toHaveURL(/frame-jobs.*studio=1/u)
 }
