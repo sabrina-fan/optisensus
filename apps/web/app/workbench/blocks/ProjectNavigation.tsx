@@ -8,10 +8,10 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from 'react'
 import type { ProjectSummary, WorkbenchKind } from '../../../lib/workbench-model.ts'
-import styles from './WorkspaceBlocks.module.css'
 
 export type ProjectLocation = Readonly<{ workspaceId: string; workbench: WorkbenchKind; projectId: string }>
 export type ProjectChange = Readonly<{ from: ProjectLocation; to: ProjectLocation }>
@@ -22,7 +22,7 @@ type Scope = {
   current: ProjectLocation
   projects: readonly Choice[]
 }
-export type ProjectNavigationProps = Scope & {
+type ProjectNavigationProps = Scope & {
   /** 保存或路由过渡期间传 true。会使尚未完成的确认失效。 */
   busy?: boolean
   /** 业务上不可切换，不表示正在保存。 */
@@ -161,35 +161,39 @@ export function ProjectNavigationProvider(props: ProjectNavigationProps) {
   )
   return <Context.Provider value={navigation}>{children}</Context.Provider>
 }
-export function ProjectNavigation({ children }: { children?: ReactNode }) {
-  const { current, projects, requestSwitch, pending, disabled, error } = useProjectNavigation()
-  const selected = projects.find((project) => project.id === current.projectId)
-  if (!selected) return null
+type ProjectSelectProps = Pick<
+  Navigation,
+  'current' | 'projects' | 'pending' | 'disabled' | 'requestSwitch'
+> & {
+  ref?: Ref<HTMLSelectElement>
+  className?: string | undefined
+}
+export function ProjectSelect({
+  ref,
+  current,
+  projects,
+  pending,
+  disabled,
+  requestSwitch,
+  className,
+}: ProjectSelectProps) {
   return (
-    <nav aria-label="项目导航" className={styles.navigation} aria-busy={pending}>
-      <select
-        aria-label="当前项目"
-        title={selected.name}
-        disabled={disabled}
-        aria-busy={pending}
-        aria-disabled={disabled}
-        value={current.projectId}
-        onChange={(e) => void requestSwitch(e.currentTarget.value)}
-      >
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
-      {selected.name.length > 14 && (
-        <details key={selected.id}>
-          <summary>完整项目名</summary>
-          {selected.name}
-        </details>
-      )}
-      {children}
-      {error && <span role="alert">切换失败，请核对草稿和当前项目后重试。</span>}
-    </nav>
+    <select
+      ref={ref}
+      aria-label="当前项目"
+      title={projects.find((project) => project.id === current.projectId)?.name}
+      disabled={disabled}
+      aria-busy={pending}
+      aria-disabled={disabled}
+      className={className}
+      value={current.projectId}
+      onChange={(e) => void requestSwitch(e.currentTarget.value)}
+    >
+      {projects.map((project) => (
+        <option key={project.id} value={project.id}>
+          {project.name}
+        </option>
+      ))}
+    </select>
   )
 }

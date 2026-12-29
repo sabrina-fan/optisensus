@@ -22,7 +22,10 @@ type Common = {
 type Creation = Common &
   (
     | { assets?: WorkspacePanelProps; tools?: never }
-    | { tools: WorkspacePanelProps & { placement?: 'before' | 'after' | 'bottom' }; assets?: never }
+    | {
+        tools: Pick<WorkspacePanelProps, 'label' | 'children'> & { placement?: 'before' | 'after' | 'bottom' }
+        assets?: never
+      }
   )
 /** IC 无限画布、节点工作流。主区编排节点与连线，素材和属性分居两侧。
  * 窄屏按需展开，保存与退出留在工具栏。快捷键归画布，取消拖动恢复选区，关闭工具回焦来源节点。 */
@@ -40,7 +43,7 @@ export type BrowserLayoutProps = Common & { variant: 'browser'; filters?: Worksp
  * 输入前标明影响，取消保留原值并回焦，提交期间由域锁定，异常先核对原记录。 */
 export type ManagementLayoutProps = Common & { variant: 'management' }
 
-export type WorkspaceLayoutProps =
+type WorkspaceLayoutProps =
   | CanvasLayoutProps
   | EditorLayoutProps
   | TimelineLayoutProps

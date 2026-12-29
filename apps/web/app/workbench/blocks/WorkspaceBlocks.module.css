@@ -102,25 +102,3 @@
   padding: 0;
   margin: 0;
 }
-.navigation {
-  composes: row;
-  overflow-wrap: anywhere;
-}
-.navigation select {
-  min-height: var(--os-control-height);
-  max-width: min(100%, 24rem);
-  min-width: 0;
-  font: inherit;
-  color: var(--os-color-text);
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-border-strong);
-  border-radius: var(--os-radius-sm);
-  padding-inline: 10px;
-}
-.navigation summary {
-  cursor: pointer;
-  color: var(--os-color-accent);
-}
-.navigation [role='alert'] {
-  color: var(--os-color-danger);
-}

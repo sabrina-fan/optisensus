@@ -1,14 +1,18 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation.js'
-import { useRef, useTransition } from 'react'
+import { useRef, useTransition, type Ref } from 'react'
 import type { ProjectSummary } from '../../../lib/workbench-model.ts'
 import {
   type BeforeProjectChange,
   useBeforeProjectChange,
   useProjectChangeBusy,
 } from '../[workbench]/projects/[projectId]/narration/project-change.ts'
-import { ProjectNavigationProvider, useProjectNavigation } from '../blocks/ProjectNavigation.tsx'
+import {
+  ProjectNavigationProvider,
+  ProjectSelect,
+  useProjectNavigation,
+} from '../blocks/ProjectNavigation.tsx'
 import styles from './start.module.css'
 
 export type ProjectPickerProps = {
@@ -48,32 +52,24 @@ export function ProjectPicker({ current, projects, onBeforeProjectChange }: Proj
       }
       onSwitch={({ to }) => startTransition(() => router.push(projectHref(to.projectId)))}
     >
-      <ProjectSelect ref={picker} />
+      <JmProjectSelect ref={picker} />
     </ProjectNavigationProvider>
   )
 }
 
-function ProjectSelect({ ref }: { ref: React.Ref<HTMLSelectElement> }) {
+function JmProjectSelect({ ref }: { ref: Ref<HTMLSelectElement> }) {
   const { current, projects, pending, disabled, error, requestSwitch } = useProjectNavigation()
   return (
     <div className={styles.selection}>
-      <select
+      <ProjectSelect
         ref={ref}
-        aria-label="当前项目"
+        current={current}
+        projects={projects}
+        pending={pending}
         disabled={disabled}
-        aria-busy={pending}
-        aria-disabled={disabled}
+        requestSwitch={requestSwitch}
         className={styles.picker}
-        title={projects.find((project) => project.id === current.projectId)?.name}
-        value={current.projectId}
-        onChange={(event) => void requestSwitch(event.currentTarget.value)}
-      >
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
+      />
       {error && <span role="alert">切换失败，请重试</span>}
     </div>
   )
