@@ -15,6 +15,17 @@ function entry() {
   return window.navigation?.currentEntry?.key ?? location.href
 }
 
+// 标签页暂存的旧稿没有币种，不能沿用旧数或补入新稿的人民币默认值。
+function restoreBudgets(snapshot: Snapshot) {
+  for (const draft of [snapshot.active, ...snapshot.others]) {
+    if (!draft) continue
+    const form: NarrationForm & { budget?: unknown } = draft.form
+    delete form.budget
+    if (typeof form.budgetCny !== 'string') form.budgetCny = ''
+  }
+  return snapshot
+}
+
 function takeHistory(key: string): Snapshot | null {
   const raw = sessionStorage.getItem(key)
   if (!raw) return null
@@ -56,7 +67,7 @@ export function draftNavigation(scope: string, workspaceId: string, projectId: s
   function take(): Snapshot | null {
     try {
       const local = home() ? null : takeHistory(prefix + entry())
-      if (local) return local
+      if (local) return restoreBudgets(local)
       const raw = sessionStorage.getItem(picker)
       if (!raw) return null
       const saved = JSON.parse(raw) as Stored
@@ -68,7 +79,7 @@ export function draftNavigation(scope: string, workspaceId: string, projectId: s
         linked = true
       }
       sessionStorage.removeItem(picker)
-      return saved
+      return restoreBudgets(saved)
     } catch {
       return null
     }

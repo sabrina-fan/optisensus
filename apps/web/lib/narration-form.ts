@@ -15,8 +15,7 @@ export type NarrationForm = {
   script: string
   scene: string
   speed: string
-  budget: string
-  budgetCny?: string | undefined
+  budgetCny: string
   creditBudget: string | undefined
   durationSource: JmDurationSource
   expectedSeconds: string
@@ -41,7 +40,7 @@ export function emptyNarrationForm(): NarrationForm {
     script: '',
     scene: '',
     speed: '6.3',
-    budget: '100',
+    budgetCny: '100',
     creditBudget: '600',
     durationSource: 'auto',
     expectedSeconds: '',
@@ -156,26 +155,25 @@ function parseTaskName(raw: string): NarrationFormResult<string> {
   return { ok: true, value: name }
 }
 
-export type BudgetFields = Pick<NarrationForm, 'budget' | 'creditBudget' | 'budgetCny'>
+export type BudgetFields = Pick<NarrationForm, 'creditBudget' | 'budgetCny'>
 
 export function budgetFields(task: JmTask | null): BudgetFields {
   return {
-    budget: String(task?.budget ?? ''),
-    ...(task?.budget_cny !== undefined ? { budgetCny: inputYuan(task.budget_cny) } : {}),
+    budgetCny: inputYuan(task?.budget_cny),
     creditBudget: task?.credit_budget == null ? undefined : String(task.credit_budget),
   }
 }
 
-export function parseBudget(raw: string, unit: '微元' | '积分' = '微元'): NarrationFormResult<number> {
+function parseCredits(raw: string): NarrationFormResult<number> {
   const text = raw.trim()
-  if (!text) return { ok: false, message: unit === '积分' ? '请填写积分上限' : '请填写预算' }
+  if (!text) return { ok: false, message: '请填写积分上限' }
   const value = Number(text)
   // 转成 Number 后，小数尾数可能因精度限制消失。
   if (value < 1 || !/^\d+(?:\.0+)?$/u.test(text)) {
-    return { ok: false, message: '请输入大于 0 的整数，单位为' + unit }
+    return { ok: false, message: '请输入大于 0 的整数，单位为积分' }
   }
   if (!Number.isSafeInteger(value)) {
-    return { ok: false, message: `预算不能超过 ${Number.MAX_SAFE_INTEGER} ` + unit }
+    return { ok: false, message: `预算不能超过 ${Number.MAX_SAFE_INTEGER} 积分` }
   }
   return { ok: true, value }
 }
@@ -184,12 +182,12 @@ export function parseBudgetFields(
   fields: BudgetFields,
   existing?: number | null,
 ): NarrationFormResult<BudgetInput> {
-  const fee = fields.budgetCny === undefined ? parseBudget(fields.budget) : parseYuan(fields.budgetCny)
+  const fee = parseYuan(fields.budgetCny)
   if (!fee.ok) return fee
-  const amount = typeof fee.value === 'number' ? { budget: fee.value } : { budget_cny: fee.value }
+  const amount = { budget_cny: fee.value }
   if (fields.creditBudget === undefined || (existing != null && fields.creditBudget === String(existing)))
     return { ok: true, value: amount }
-  const points = parseBudget(fields.creditBudget, '积分')
+  const points = parseCredits(fields.creditBudget)
   if (!points.ok) return points
   return { ok: true, value: { ...amount, credit_budget: points.value } }
 }
@@ -283,7 +281,6 @@ export function samePaceForm(form: NarrationForm, saved: NarrationForm): boolean
     'durationSource',
     'name',
     'scene',
-    'budget',
     'budgetCny',
     'creditBudget',
     'modelProfileKey',

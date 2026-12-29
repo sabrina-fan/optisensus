@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
 import { useLatestRequest } from './use-latest-request.ts'
 import {
@@ -10,7 +10,7 @@ import {
 } from '../../../../../../lib/narration-client.ts'
 import { budgetFields, parseBudgetFields, type BudgetFields } from '../../../../../../lib/narration-form.ts'
 import type { JmTaskBudgetMutationResult } from '../../../../../../lib/narration-budget-types.ts'
-import { roundSpending, type BudgetView } from '../../../../../../lib/narration-spending.ts'
+import type { BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 
 export type NarrationBudgetState = {
@@ -233,14 +233,7 @@ function useBudgetQuote(options: BudgetHookOptions, capEdit: BudgetFields | null
   }, [taskId, taskVersion, round, loadBudget, requests])
 
   const { snapshot, conflict } = selectQuote(quote, options)
-  const budget = useMemo(
-    () =>
-      snapshot && {
-        ...snapshot.budget,
-        spending: roundSpending(snapshot.task.spent, snapshot.budget),
-      },
-    [snapshot],
-  )
+  const budget = snapshot?.budget ?? null
   function acceptQuote(result: JmTaskBudgetMutationResult) {
     if (result.task.id !== taskId || result.task.projectId !== projectId)
       throw new Error('报价与当前任务不一致，请重新打开任务。')
@@ -258,8 +251,7 @@ export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetS
   const { currentTask } = options
   const { budget, budgetLoading, loadBudget, conflict, acceptQuote } = useBudgetQuote(options, capEdit)
   useEffect(() => setCapEdit(null), [currentTask?.id])
-  const fields = budgetFields(currentTask)
-  const saved = { ...fields, budgetCny: fields.budgetCny ?? '' }
+  const saved = budgetFields(currentTask)
   const budgetCapDraft = capEdit ?? saved
   const ctx: MutationCtx = {
     ...options,
@@ -275,11 +267,7 @@ export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetS
     budgetLoading,
     setBudgetCapDraft: (value) =>
       setCapEdit(
-        value.budget === saved.budget &&
-          value.budgetCny === saved.budgetCny &&
-          value.creditBudget === saved.creditBudget
-          ? null
-          : value,
+        value.budgetCny === saved.budgetCny && value.creditBudget === saved.creditBudget ? null : value,
       ),
     refreshBudget: () => refreshBudget(ctx, loadBudget),
     saveBudgetCap: () => saveBudgetCap(ctx, budgetCapDraft),
