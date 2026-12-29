@@ -9,7 +9,7 @@
 }
 .panel {
   width: 36rem;
-  background: var(--os-color-bg);
+  background: var(--os-color-surface);
   gap: 12px;
   box-sizing: border-box;
 }
@@ -65,12 +65,28 @@
   align-content: start;
 }
 .block {
-  padding: clamp(12px, 2vw, 18px);
-  border: 1px solid var(--os-color-border);
-  border-radius: 14px;
-  background: var(--os-color-surface-raised);
+  padding: 14px 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
   color: var(--os-color-text);
 }
+.panel .column,
+.panel .layout {
+  gap: 0;
+}
+.picker .block {
+  border-block: 1px solid var(--os-color-border);
+}
+.panel .header > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.panel .header h2 {
+  font-size: 17px;
+}
+
 .picker .block {
   margin-block: 10px;
 }
@@ -180,12 +196,11 @@
 .noticeOk,
 .noticeError,
 .error {
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 6px 0;
 }
 .empty,
 .readonlyNote {
-  background: var(--os-color-surface-muted);
+  background: transparent;
 }
 .noticeOk {
   color: var(--os-color-success);
@@ -206,15 +221,56 @@
 .entrySelected,
 .readback,
 .referenceItem {
-  padding: 12px;
-  gap: 8px;
-  border-radius: 10px;
-  border: 1px solid var(--os-color-border);
-  background: var(--os-color-surface);
+  padding: 10px 0;
+  gap: 6px;
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
 }
 .entrySelected {
-  border-color: var(--os-color-accent);
+  padding-left: 12px;
+  box-shadow: inset 3px 0 var(--os-color-accent);
 }
+.panel .actions button,
+.panel .categoryRow button,
+.panel .tagRow button,
+.panel .tagButton,
+.panel .tagActive {
+  border: 0;
+  padding: 4px 6px;
+  min-height: 32px;
+}
+.panel .actions button:enabled:not(.dangerButton) {
+  color: var(--os-color-accent);
+}
+.picker .entry .smallButton {
+  justify-self: start;
+  min-width: 100px;
+}
+.panel .tag,
+.panel .codeTag,
+.panel .versionTag,
+.panel .statusTag,
+.panel .countBadge {
+  background: none;
+  padding: 0;
+  color: var(--os-color-text-muted);
+}
+.panel .categoryList,
+.panel .entryList {
+  gap: 0;
+}
+.panel .categoryRow {
+  border-top: 1px solid var(--os-color-border);
+  padding: 6px 0;
+}
+.panel .categoryRow .statusTag {
+  margin-left: auto;
+}
+.panel .column:first-child > .block:first-child {
+  border: 0;
+  padding-top: 0;
+}
+
 .entryText,
 .params {
   white-space: pre-wrap;
@@ -284,4 +340,20 @@
 /* 节点模型选项可能撑宽所在网格，选词操作仍需留在画布两侧内边距之间。 */
 textarea + .picker {
   max-inline-size: min(100%, 100vw - 6rem);
+}
+
+.snapshot summary {
+  padding: 12px 0;
+  cursor: pointer;
+  color: var(--os-color-accent);
+  font-weight: 600;
+  border-top: 1px solid var(--os-color-border);
+}
+.snapshot .block {
+  border: 0;
+  padding-top: 0;
+}
+.actions [role='status'] {
+  color: var(--os-color-text-muted);
+  font-size: 13px;
 }

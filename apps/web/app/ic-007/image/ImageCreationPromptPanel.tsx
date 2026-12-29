@@ -11,7 +11,7 @@ export function ImageCreationPromptPanel({ controller }: { controller: ImageCrea
     <section className={styles.panel}>
       <div className={styles.promptHead}>
         <h2>
-          <label htmlFor="image-prompt">生图提示词</label>
+          <label htmlFor="image-prompt">提示词</label>
         </h2>
         <PromptPicker
           key={JSON.stringify([controller.workspaceId, controller.projectId])}
@@ -24,7 +24,7 @@ export function ImageCreationPromptPanel({ controller }: { controller: ImageCrea
         id="image-prompt"
         className={styles.textarea}
         data-testid="image-prompt-input"
-        rows={3}
+        rows={5}
         value={controller.draft.prompt}
         onChange={(event) => controller.updateDraft({ prompt: event.target.value })}
         placeholder="描述画面主体、风格、构图、光线和用途"

@@ -15,11 +15,7 @@ function PromptPanelHeader({ controller }: { controller: ReturnType<typeof usePr
     <div className={styles.header}>
       <div>
         <h2>提示词库</h2>
-        <p className={styles.hint}>
-          {controller.canWrite
-            ? '系统分类由管理员维护。加入我的素材后，个人副本独立保存。'
-            : '只读模式，可搜索提示词和查看快照。'}
-        </p>
+        {!controller.canWrite && <span className={styles.hint}>只读</span>}
       </div>
       <span className={styles.countBadge} data-testid="prompt-summary">
         {controller.entries.result.total} 条提示词 · {controller.references.references.length} 份快照
@@ -69,8 +65,13 @@ function WorkspacePrompts({ detail }: { detail: WorkbenchDetail }) {
           <PromptCategoryBar controller={controller} />
         </div>
         <div className={styles.column}>
-          <PromptEntryForm controller={controller} />
-          <PromptGenerationPanel controller={controller} />
+          <div hidden={!controller.canWrite}>
+            <PromptEntryForm controller={controller} />
+            <details className={styles.snapshot} open={Boolean(controller.selectedPrompt)}>
+              <summary>保存参数快照</summary>
+              <PromptGenerationPanel controller={controller} />
+            </details>
+          </div>
           <PromptReferencePanel controller={controller} />
         </div>
       </div>

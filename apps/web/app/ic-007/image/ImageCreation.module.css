@@ -1,20 +1,20 @@
 .page {
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 24px 16px 56px;
+  max-width: 1560px;
+  min-height: 100vh;
+  margin: auto;
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
   font-family: var(--os-font-sans);
   overflow-wrap: anywhere;
-  color: var(--os-color-text);
-  background: var(--os-color-bg);
+  --pad: clamp(16px, 2vw, 32px);
 }
-
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  gap: 10px;
   flex-wrap: wrap;
+  padding: 14px var(--pad);
+  gap: 12px 24px;
+  border-bottom: 1px solid var(--os-color-border);
 }
 
 .eyebrow {
@@ -26,7 +26,7 @@
 
 .header h1 {
   margin: 0;
-  font-size: 26px;
+  font-size: 21px;
   line-height: 1.25;
 }
 
@@ -43,12 +43,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  margin-bottom: 14px;
-  padding: 12px 14px;
-  background: var(--os-color-surface-raised);
-  border: 1px solid var(--os-color-border);
-  border-radius: 14px;
+  gap: 12px 20px;
+  flex: 1;
+}
+.toolbar .button {
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  color: var(--os-color-accent);
+}
+.toolbar .select {
+  max-width: min(16vw, 260px);
+  padding: 6px 8px;
+}
+.toolbar .badgeWritable {
+  margin-left: auto;
 }
 
 .toolbarField,
@@ -236,30 +245,39 @@
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(360px, 42%) minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: clamp(350px, 32vw, 456px) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   align-items: start;
 }
-
-@media (max-width: 800px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .sidebar,
+.references {
+  grid-column: 1;
+  min-width: 0;
+  padding: 0 var(--pad);
+}
 .mainColumn {
-  display: grid;
-  gap: 14px;
+  grid-area: 1 / 2 / 3 / 3;
+  min-width: 0;
+  padding: 0 var(--pad) 48px;
+  background: var(--os-color-bg);
+  border-left: 1px solid var(--os-color-border);
+  align-self: stretch;
+}
+.panel,
+.references {
+  padding-block: 18px;
   min-width: 0;
 }
-
-.panel {
-  min-width: 0;
-  padding: 16px;
-  background: var(--os-color-surface-raised);
-  border: 1px solid var(--os-color-border);
-  border-radius: 14px;
+.panel + .panel,
+.references {
+  border-top: 1px solid var(--os-color-border);
+}
+.sidebar .panel + .panel {
+  padding-top: 14px;
+}
+.references h2 {
+  font-size: 16px;
+  margin: 0;
 }
 
 .panelHeader {
@@ -323,23 +341,27 @@
 }
 
 .referenceAsset,
-.referenceAssetSelected {
+.referenceAssetSelected,
+.referenceChip {
   display: grid;
-  gap: 2px;
-  width: 100%;
-  padding: 7px 9px;
+  align-items: center;
+  gap: 4px 8px;
   text-align: left;
-  font: inherit;
-  border-radius: 6px;
-  cursor: pointer;
-  border: 1px solid var(--os-color-border-strong);
-  background: var(--os-color-surface);
+  padding: 10px 4px;
   color: var(--os-color-text);
+  font: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--os-color-border);
 }
-
+.referenceAsset,
 .referenceAssetSelected {
-  border-color: var(--os-color-accent);
-  background: var(--os-color-info-bg);
+  width: 100%;
+  cursor: pointer;
+}
+.referenceAssetSelected {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
 }
 
 .referenceAsset:disabled,
@@ -368,16 +390,8 @@
 }
 
 .referenceChip {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 8px;
-  align-items: center;
-  padding: 6px 8px;
-  border: 1px dashed var(--os-color-border-strong);
-  border-radius: 6px;
-  background: var(--os-color-surface);
 }
-
 .referenceChip .referenceAssetMeta {
   grid-column: 1;
 }
@@ -396,26 +410,28 @@
 
 .taskList {
   display: grid;
-  gap: 8px;
+  max-height: 32vh;
+  overflow: auto;
+  padding: 4px;
 }
-
 .taskItem,
 .taskItemSelected {
-  display: grid;
-  gap: 5px;
-  width: 100%;
-  padding: 9px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 18px;
+  background: transparent;
+  padding: 12px 10px;
   text-align: left;
   font: inherit;
-  border: 1px solid var(--os-color-border);
-  border-radius: 7px;
-  background: var(--os-color-surface);
   cursor: pointer;
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
 }
-
 .taskItemSelected {
-  border-color: var(--os-color-accent);
-  background: var(--os-color-info-bg);
+  box-shadow: inset 3px 0 var(--os-color-accent);
+  background: var(--os-color-accent-soft);
 }
 
 .taskPrompt {
@@ -500,10 +516,10 @@
   justify-items: start;
   margin-top: 12px;
   padding: 10px;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.55;
   background: var(--os-color-surface);
-  border: 1px dashed var(--os-color-border-strong);
+  border-left: 3px solid var(--os-color-warning);
   border-radius: 8px;
   color: var(--os-color-text-muted);
 }
@@ -518,16 +534,61 @@
 
 .artifactList {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 20px;
 }
-
-.artifactCard {
+.work {
+  display: flex;
+  align-items: center;
+  align-content: start;
+  flex-wrap: wrap;
+  gap: 10px;
   min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--os-color-border);
-  border-radius: 8px;
+}
+.work:has(canvas) {
+  grid-column: 1/-1;
+}
+.artifactCard,
+.work > div:has(canvas),
+.work > [data-testid='mask-editor'] {
+  flex-basis: 100%;
+}
+.work > div:has(canvas[aria-label='已归档成图']) {
+  display: contents;
+}
+.work canvas[aria-label='已归档成图'] {
+  order: -1;
+  width: 100%;
+  max-height: 54vh;
+  object-fit: contain;
   background: var(--os-color-surface);
+  margin: 0;
+}
+.work button:enabled {
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+  border-color: var(--os-color-accent);
+}
+.work button:enabled:hover {
+  background: var(--os-color-accent-hover);
+}
+.work [role='alert'] {
+  color: var(--os-color-danger);
+}
+.archive,
+.inspector {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.inspector {
+  border-top: 1px solid var(--os-color-border);
+  padding-top: 14px;
+  margin-top: 18px;
+}
+.page summary {
+  cursor: pointer;
+  color: var(--os-color-accent);
+  font-weight: 600;
 }
 
 .artifactHeader {
@@ -622,75 +683,120 @@
   border: 0;
   padding: 0;
 }
+
 .preview {
-  color: var(--os-color-accent);
   display: grid;
+  place-content: center;
   justify-items: center;
-  text-align: center;
-  align-content: center;
-  min-height: clamp(230px, 44vh, 450px);
-  background: var(--os-color-surface);
-  border-radius: 12px;
-}
-.preview svg {
-  width: min(66%, 320px);
-  border-radius: 10px;
-  margin-bottom: 22px;
-  background: var(--os-color-accent-soft);
+  gap: 16px;
+  color: var(--os-color-text-muted);
+  min-height: clamp(300px, 58vh, 660px);
 }
 .preview h2 {
-  color: var(--os-color-text);
-  font-size: 19px;
+  font-weight: 500;
+  font-size: 15px;
 }
-.preview p {
+.page .uploadStatus:empty {
+  display: none;
+}
+.uploadRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.page .textarea {
+  font-size: 16px;
+  padding: 12px;
+  line-height: 1.65;
+  background: var(--os-color-surface-raised);
+}
+.page .toolbarTag,
+.page .countVerified,
+.page .badgeWritable,
+.page .archiveBadge {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--os-color-text-muted);
+  font-weight: 500;
+}
+.page .countVerified {
   font-size: 14px;
 }
-.taskList {
-  max-height: 36vh;
-  overflow: auto;
-  padding: 4px;
+.page .statusBanner[data-state='idle'] {
+  font-size: 12px;
 }
-@media (max-width: 800px) {
-  .page {
-    padding: 14px 10px 36px;
+@media (max-width: 1100px) {
+  .header {
+    gap: 8px 18px;
   }
-  .header h1 {
-    font-size: 22px;
+  .toolbar {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .header .back {
+    margin-left: auto;
+  }
+  .toolbar .select {
+    max-width: 19vw;
+  }
+}
+@media (max-width: 760px) {
+  .layout {
+    display: block;
   }
   .header {
-    margin-bottom: 10px;
+    padding-block: 10px;
+  }
+  .header h1 {
+    font-size: 21px;
   }
   .toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    padding: 10px;
-    margin-bottom: 10px;
+    gap: 4px 12px;
   }
   .toolbarField {
     display: grid;
     gap: 4px;
-    font-size: 13px;
+    font-size: 12px;
   }
   .toolbar .select {
     max-width: 100%;
     width: 100%;
   }
   .toolbar .button {
-    font-size: 13px;
-    padding-inline: 6px;
+    justify-self: end;
   }
-  .toolbar span {
-    justify-self: start;
+  .toolbar .badgeWritable {
+    margin: 0;
   }
-  .panel {
-    padding: 12px;
-  }
-  .sidebar,
   .mainColumn {
-    gap: 10px;
+    border-left: 0;
+    border-block: 1px solid var(--os-color-border);
+    padding-bottom: 0;
+  }
+  .panel,
+  .references {
+    padding-block: 12px;
+  }
+  .references {
+    border: 0;
+  }
+  .page .textarea {
+    height: 120px;
+  }
+  .preview {
+    min-height: 120px;
+    gap: 8px;
+  }
+  .preview svg {
+    width: 32px;
+    height: 32px;
   }
 }
+
 @media (prefers-reduced-motion: no-preference) {
   .panel,
   .statusBanner:not([data-state='idle']) {
@@ -711,19 +817,50 @@
 .header .eyebrow {
   flex-basis: 100%;
 }
-.fileInput::file-selector-button {
-  font: inherit;
-  padding: 8px 12px;
-  color: var(--os-color-text);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-border-strong);
-  border-radius: 8px;
-  margin-right: 10px;
+
+.uploadButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--os-color-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.uploadButton:focus-within {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+.uploadButton:has(:disabled) {
+  color: var(--os-color-text-muted);
+}
+.uploadButton .fileInput {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
   cursor: pointer;
 }
-.badgeWritable,
-.toolbarTag {
-  background: var(--os-color-accent-soft);
-  color: var(--os-color-accent-soft-text);
-  border-color: var(--os-color-border);
+.uploadButton .fileInput:disabled {
+  cursor: not-allowed;
+}
+.uploadButton:hover {
+  text-decoration: underline;
+}
+.uploadRow {
+  max-width: 100%;
+}
+.sidebar .statusBanner[data-state='success'] {
+  background: none;
+  padding: 0;
+  border: 0;
+}
+.mainColumn .work button:enabled {
+  font-size: 14px;
+}
+.work > div:has(canvas[aria-label='已归档成图']) button:enabled {
+  background: none;
+  border-color: var(--os-color-border-strong);
+  color: var(--os-color-text);
 }

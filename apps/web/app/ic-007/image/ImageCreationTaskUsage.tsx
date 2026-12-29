@@ -7,7 +7,7 @@ export function ImageCreationTaskUsage({ task }: { task: ImageCreationTask }) {
   if (usage === null || usage === undefined) {
     return (
       <section className={styles.detailBlock} data-testid="image-task-usage" data-state="empty">
-        <h3>人民币费用与 token 用量</h3>
+        <h3>用量与费用</h3>
         <p className={styles.emptyInline}>暂无用量回执</p>
       </section>
     )
@@ -22,7 +22,7 @@ export function ImageCreationTaskUsage({ task }: { task: ImageCreationTask }) {
       data-total-tokens={usage.totalTokens}
       data-fee-micros={usage.providerFeeMicros}
     >
-      <h3>人民币费用与 token 用量</h3>
+      <h3>用量与费用</h3>
       <dl className={styles.usageGrid}>
         <div>
           <dt>输入 token</dt>

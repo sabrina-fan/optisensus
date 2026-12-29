@@ -139,7 +139,7 @@ export function PromptEntryList({ controller }: { controller: PromptController }
   return (
     <div className={styles.block} data-testid="prompt-list-block">
       <div className={styles.blockHead}>
-        <h3>提示词列表</h3>
+        <h3>搜索结果</h3>
         <span className={styles.countBadge} data-testid="prompt-list-total">
           {total} 条 · 分类 {controller.entries.result.categories.join('、') || '无'}
         </span>
@@ -150,7 +150,7 @@ export function PromptEntryList({ controller }: { controller: PromptController }
         </p>
       ) : items.length === 0 ? (
         <p className={styles.empty} data-testid="prompt-list-empty">
-          当前筛选下没有提示词，调整关键字、分类或标签筛选。
+          没有匹配的提示词
         </p>
       ) : (
         <ul className={styles.entryList} data-testid="prompt-list">

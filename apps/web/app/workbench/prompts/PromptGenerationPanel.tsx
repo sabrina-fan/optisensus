@@ -111,7 +111,6 @@ export function PromptGenerationPanel({ controller }: { controller: PromptContro
       onSubmit={(event) => void submit(event)}
     >
       <div className={styles.blockHead}>
-        <h3>生成快照</h3>
         <span className={styles.countBadge} data-testid="prompt-gen-target">
           {controller.selectedPrompt
             ? `${controller.selectedPrompt.title}（v${controller.selectedPrompt.version}）`

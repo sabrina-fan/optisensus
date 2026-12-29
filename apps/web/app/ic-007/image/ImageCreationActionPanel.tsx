@@ -34,6 +34,11 @@ export function ImageCreationActionPanel({ controller }: { controller: ImageCrea
         <a className={styles.back} href="#references">
           参考图 · {draft.references.length}/8
         </a>
+        {controller.tasks.length > 0 && (
+          <a className={styles.back} href="#results">
+            查看作品
+          </a>
+        )}
         {plan ? <span data-testid="image-order-summary">{plan.summary}</span> : null}
       </div>
       {controller.system.error ? <p role="alert">{controller.system.error}</p> : null}
@@ -65,7 +70,7 @@ export function ImageCreationActionPanel({ controller }: { controller: ImageCrea
         data-state={action.state}
         data-code={action.code}
       >
-        {action.message || '生成会使用工作空间预算，费用以用量回执为准。'}
+        {action.message || '使用工作空间预算，按实际用量计费。'}
       </div>
     </section>
   )

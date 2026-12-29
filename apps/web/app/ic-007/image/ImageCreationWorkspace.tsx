@@ -31,20 +31,21 @@ export function ImageCreationWorkspace({
       data-project-id={controller.projectId}
       data-can-write={String(controller.canWrite)}
     >
-      <ImageCreationHeader />
-      <ImageCreationToolbar controller={controller} onWorkspaceChange={onWorkspaceChange} />
+      <ImageCreationHeader>
+        <ImageCreationToolbar controller={controller} onWorkspaceChange={onWorkspaceChange} />
+      </ImageCreationHeader>
       <ImageCreationNotices controller={controller} />
       <div className={styles.layout}>
         <aside className={styles.sidebar}>
           <ImageCreationPromptPanel controller={controller} />
           <ImageCreationOptionsPanel controller={controller} />
           <ImageCreationActionPanel controller={controller} />
-          <ImageCreationReferencesPanel controller={controller} />
         </aside>
-        <section className={styles.mainColumn}>
-          <ImageCreationTaskList controller={controller} />
+        <section id="results" tabIndex={-1} className={styles.mainColumn}>
           <ImageCreationTaskDetail controller={controller} />
+          <ImageCreationTaskList controller={controller} />
         </section>
+        <ImageCreationReferencesPanel controller={controller} />
       </div>
     </main>
   )
