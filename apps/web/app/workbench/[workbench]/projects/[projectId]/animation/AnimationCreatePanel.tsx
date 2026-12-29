@@ -52,7 +52,7 @@ function SelectionFields({ selection, busy }: { selection: SelectionState; busy:
   return (
     <div className={styles.selectGrid}>
       <label className={styles.field}>
-        编辑风格模板（自动取最新版本）
+        风格模板 · 最新版本
         <select
           value={selection.templateId}
           disabled={disabled || selection.activeTemplates.length === 0}
@@ -68,7 +68,7 @@ function SelectionFields({ selection, busy }: { selection: SelectionState; busy:
         </select>
       </label>
       <label className={styles.field}>
-        图片素材（冻结当前版本）
+        图片素材
         <select
           value={selection.assetKey}
           disabled={disabled || selection.assetOptions.length === 0}
@@ -115,28 +115,14 @@ export function AnimationCreatePanel({
   canWrite: boolean
   onCreate: () => Promise<void>
 }) {
-  const template = selection.selectedTemplate
-  const asset = selection.selectedAsset
   const buttonDisabled = !canWrite || busy !== null || !selection.request
   return (
     <section className={styles.panel} data-testid="animation-create-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>参数快照</p>
-          <h2>创建冻结快照</h2>
-          <p className={styles.note}>
-            快照会冻结模板版本、模板内容摘要、素材版本与时间线参数；之后修改或停用模板都不改变既有快照与旧结果。
-          </p>
-        </div>
-      </div>
       <AvailabilityWarnings selection={selection} />
       <SelectionFields selection={selection} busy={busy} />
       <OutputFields output={selection.output} busy={busy} onPatch={selection.patchOutput} />
       <div className={styles.summaryRow}>
         <span data-testid="animation-output-summary">{outputSummary(selection.output)}</span>
-        <span className={styles.hint}>
-          模板 {template?.name ?? '—'} v{template?.latestVersion ?? '—'} · 素材 {asset?.name ?? '—'}
-        </span>
       </div>
       <div className={styles.actions}>
         <button
@@ -148,7 +134,7 @@ export function AnimationCreatePanel({
         >
           {busy === 'creating' ? '创建中…' : '创建参数快照'}
         </button>
-        <span className={styles.hint}>创建后自动选中新快照，可分别生成预览与正式渲染。</span>
+        <span className={styles.hint}>锁定模板、素材版本与时间线。</span>
       </div>
     </section>
   )

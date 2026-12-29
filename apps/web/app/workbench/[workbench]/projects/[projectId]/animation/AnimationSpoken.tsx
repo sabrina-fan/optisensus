@@ -281,7 +281,6 @@ export function AnimationSpoken(props: Props) {
     <section className={styles.panel} data-testid="spoken-panel" aria-label="口播原片" aria-busy={busy}>
       <div className={styles.spokenHead}>
         <div>
-          <p className={styles.eyebrow}>Script / 01</p>
           <h2>
             <a
               className={styles.pairLink}
