@@ -61,6 +61,31 @@ export function VideoOrderHistory(props: Props) {
   const path = videoPath(props.workspaceId, props.projectId, props.workbench)
   return <History key={path} {...props} path={path} />
 }
+function OrderDetails({ row }: { row: Entry }) {
+  const number = row.invocationId ?? row.taskId
+  const [feedback, setFeedback] = useState('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(number)
+      setFeedback('已复制')
+    } catch {
+      setFeedback('请手动选择并复制上方编号')
+    }
+  }
+  return (
+    <details>
+      <summary>账单详情</summary>
+      <small>
+        账单编号 <code>{number}</code>
+      </small>
+      <small>价格版本 {row.fee.priceVersion}</small>
+      <button type="button" onClick={() => void copy()}>
+        复制账单编号
+      </button>
+      <span role="status">{feedback}</span>
+    </details>
+  )
+}
 function History({ path, workspaceId, projectId, workbench, onReceipt }: Props & { path: string }) {
   const { rows, error, reload } = useOrders(path)
   const [busy, setBusy] = useState(false)
@@ -94,10 +119,8 @@ function History({ path, workspaceId, projectId, workbench, onReceipt }: Props &
           <strong>
             {row.model} · {statuses[row.status] ?? '待核'}
           </strong>
-          <small>
-            {row.invocationId ?? row.taskId} · {row.fee.priceVersion}
-          </small>
           <p>{row.status === 'rejected' ? '未受理，预留已撤销' : videoFeeText(row.fee)}</p>
+          <OrderDetails key={row.invocationId ?? row.taskId} row={row} />
           {row.status !== 'rejected' && (
             <button type="button" disabled={busy} onClick={() => void check(row)}>
               查询原单

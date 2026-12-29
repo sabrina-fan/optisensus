@@ -20,6 +20,8 @@ export type VideoPreview = {
   url: string
 }
 
+export type ProjectReference = { assetId: string; role: VideoReferenceRole }
+
 export type VideoWorkspaceController = {
   applyReceipt: (
     key: string,
@@ -44,7 +46,7 @@ export type VideoWorkspaceController = {
   setParameter: (name: string, value: string | boolean) => void
   setAspectRatio: (value: string) => void
   setCount: (value: number) => void
-  addReference: () => void
+  addReference: (choice?: ProjectReference) => void
   setReferenceRole: (id: string, role: VideoReferenceRole) => void
   setReferenceAsset: (id: string, assetId: string) => void
   removeReference: (id: string) => void
