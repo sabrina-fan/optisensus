@@ -18,6 +18,7 @@ import { runScriptVideoAdapter } from './script-video-adapter.ts'
 import {
   ownerNamespaceFor,
   type BatchRecord,
+  type MigrationCommand,
   type MigrationDisposition,
   type MigrationFileReport,
   type MigrationProjectMapping,
@@ -81,6 +82,7 @@ function normalizedProjectMappings(
       workbench: mapping.workbench,
       sourceKind: mapping.sourceKind,
       sourceProjectId: mapping.sourceProjectId,
+      ...(mapping.sourceDigest !== undefined && { sourceDigest: mapping.sourceDigest }),
       projectId: mapping.projectId,
     }))
     .sort((left, right) =>
@@ -90,7 +92,7 @@ function normalizedProjectMappings(
     )
 }
 
-export function scopeFingerprintOf(request: MigrationRequest): string {
+function scopeFingerprintOf(request: MigrationRequest): string {
   return digestJson({
     workspaceId: request.scope.workspaceId,
     ownerNamespace: request.scope.ownerNamespace,
@@ -101,6 +103,7 @@ export function scopeFingerprintOf(request: MigrationRequest): string {
       jm: ownerNamespaceFor(request.scope, 'jm'),
     },
     projectMappings: normalizedProjectMappings(request.projectMappings),
+    icOwnerMapDigest: request.icOwnerMapDigest,
   })
 }
 
@@ -223,7 +226,7 @@ function plannedFile(file: CatalogFile): MigrationFileReport {
   }
 }
 
-export function plannedFiles(files: readonly CatalogFile[]): MigrationFileReport[] {
+function plannedFiles(files: readonly CatalogFile[]): MigrationFileReport[] {
   return files.map(plannedFile)
 }
 
@@ -235,18 +238,25 @@ export function unitDigest(unit: CatalogUnit): string {
   )
 }
 
+function assertCommandAllowed(command: MigrationCommand, existing: BatchRecord | null) {
+  if (command === 'plan' || command === 'apply') return
+  if (existing === null) throw new Error('MIGRATION_BATCH_NOT_FOUND')
+  if (command !== 'report' && existing.status === 'planned') throw new Error('MIGRATION_BATCH_NOT_APPLIED')
+}
+
 export function ensureBatch(input: {
   ledger: MigrationLedger
   request: MigrationRequest
   sourceDigest: string
   files: readonly CatalogFile[]
-  replacePlan: boolean
+  command: MigrationCommand
 }): BatchRecord {
-  const { ledger, request, sourceDigest, files, replacePlan } = input
+  const { ledger, request, sourceDigest, files, command } = input
   const id = batchIdFor(request, sourceDigest)
   const existing = ledger.getBatch(id)
   const scopeFingerprint = scopeFingerprintOf(request)
   if (existing !== null) assertBatchScope(existing, request, sourceDigest, scopeFingerprint)
+  assertCommandAllowed(command, existing)
   const batch =
     existing ??
     ledger.createBatch({
@@ -257,7 +267,7 @@ export function ensureBatch(input: {
       userId: request.scope.userId,
       scopeFingerprint,
     })
-  if (replacePlan || (existing === null && ledger.listItems(id).length === 0)) {
+  if ((command === 'plan' && batch.status === 'planned') || existing === null) {
     ledger.replacePlan({ batchId: id, files: plannedFiles(files), artifacts: [] })
   }
   return batch

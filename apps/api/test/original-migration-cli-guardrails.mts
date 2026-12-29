@@ -1,33 +1,13 @@
+import { cleanEnv, cliArgs, runCli } from './original-migration-cli-support.mts'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
 import { link, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { adminSqlExecute, provisionTestSpace, syntheticBatch } from '@optisensus/database'
 import { startTestPostgres } from '../../../infrastructure/database/support/container.mts'
 import { createRolePasswords } from '../../../infrastructure/database/support/passwords.mts'
 import { syntheticDatabaseName } from './support/identity-http-fixtures.mts'
-
-const root = fileURLToPath(new URL('../../../', import.meta.url))
-const cliPath = join(root, 'tools/original-data-migration/cli.mts')
-
-function cleanEnv(overrides: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv {
-  return {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('OPTISENSUS_'))),
-    NODE_ENV: process.env.NODE_ENV ?? 'test',
-    ...overrides,
-  }
-}
-
-function runCli(args: readonly string[], env: NodeJS.ProcessEnv) {
-  return spawnSync(process.execPath, [cliPath, ...args], {
-    encoding: 'utf8',
-    env,
-    timeout: 90_000,
-  })
-}
 
 function guardrailUrls(secret: string): Record<string, string> {
   const base = `127.0.0.1:55432/optisensus_test_guard`
@@ -40,29 +20,6 @@ function guardrailUrls(secret: string): Record<string, string> {
     OPTISENSUS_JM_DATABASE_URL: `postgresql://jm_app:${secret}@${base}`,
     OPTISENSUS_WORKFLOWS_DATABASE_URL: `postgresql://workflows_app:${secret}@${base}`,
   }
-}
-
-function cliArgs(
-  command: string,
-  source: string,
-  cache: string,
-  scope: { workspaceId: string; ownerNamespace: string; userId: string },
-  extra: readonly string[] = [],
-): string[] {
-  return [
-    command,
-    '--source',
-    source,
-    '--workspace-id',
-    scope.workspaceId,
-    '--owner-namespace',
-    scope.ownerNamespace,
-    '--user-id',
-    scope.userId,
-    '--cache-dir',
-    cache,
-    ...extra,
-  ]
 }
 
 async function sourceWithSecret(rootDir: string): Promise<{ source: string; secret: string }> {

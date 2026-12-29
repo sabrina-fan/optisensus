@@ -69,21 +69,3 @@ export async function validateMigrationProjectMappings(input: {
     await assertAuthorizedProject(input.access, input.scope, mapping)
   }
 }
-
-export function migrationProjectIdFor(
-  mappings: readonly MigrationProjectMapping[] | undefined,
-  input: {
-    readonly workbench: MigrationProjectMapping['workbench']
-    readonly sourceKind: MigrationSourceKind
-    readonly sourceProjectId: string
-  },
-): string | null {
-  return (
-    mappings?.find(
-      (mapping) =>
-        mapping.workbench === input.workbench &&
-        mapping.sourceKind === input.sourceKind &&
-        mapping.sourceProjectId === input.sourceProjectId,
-    )?.projectId ?? null
-  )
-}

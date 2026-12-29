@@ -1,3 +1,4 @@
+import { icOwnerDigest, type IcSourceBinding } from './ic-binding-file.ts'
 import {
   type Table,
   type SourceTable,
@@ -17,20 +18,9 @@ import { preservedResult } from './adapter-util.ts'
 import { ownerNamespaceFor } from './types.ts'
 import { digestJson } from './util.ts'
 
-export type IcSourceBinding = {
-  readonly sourceDigest: string
-  readonly ownerDigest: string
-  readonly workspaceId: string
-  readonly ownerNamespace: string
-  readonly userId: string
-}
 export type IcSourcePolicy = {
   readonly bindings: readonly IcSourceBinding[]
   readonly access: Pick<AccessStore, 'membershipFor' | 'entitlementFor'>
-}
-
-export function icOwnerDigest(sourceDigest: string, sourceOwnerId: string) {
-  return digestJson(['ic-owner-v1', sourceDigest, sourceOwnerId])
 }
 
 function sourceTables(db: DatabaseSync) {

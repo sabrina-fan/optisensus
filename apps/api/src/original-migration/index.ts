@@ -1,3 +1,7 @@
+export { readIcSourceBindings, icSourceDigest } from './ic-binding-file.ts'
+export type { IcSourceBinding } from './ic-binding-file.ts'
+export { createIcSourceAdapters } from './ic-source-adapters.ts'
+export { createProjectAdapters } from './project-adapters.ts'
 export {
   assertVerifiedSourceHandleUnchanged,
   catalogSources,

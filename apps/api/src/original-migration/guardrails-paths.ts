@@ -4,6 +4,7 @@ import { safeError } from './guardrails-common.ts'
 
 export type MigrationPathIsolation = {
   readonly sources: readonly string[]
+  readonly ownerMap?: string
   readonly cacheDir?: string
   readonly ledgerFile: string
   readonly artifactsDir: string
@@ -181,6 +182,11 @@ async function assertOutputsIsolated(
 export async function assertMigrationPathsIsolated(input: MigrationPathIsolation): Promise<void> {
   if (input.sources.length === 0) safeError('MIGRATION_SOURCE_REQUIRED')
   const sources = await Promise.all(input.sources.map(canonicalExistingSource))
+  if (input.ownerMap !== undefined) {
+    const mapping = await canonicalExistingSource(input.ownerMap)
+    assertNoOverlap(sources, [mapping], 'MIGRATION_MAPPING_OVERLAPS_SOURCE')
+    sources.push(mapping)
+  }
   const targets = await canonicalTargets(input)
   await rejectTargetSymlinks(input)
   assertNoOverlap(

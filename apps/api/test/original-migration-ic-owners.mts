@@ -89,8 +89,8 @@ const { createIcPersonalAdapter } = (await load(
   'original-migration/ic-personal-adapter',
 )) as typeof import('../src/original-migration/ic-personal-adapter.ts')
 const { icOwnerDigest } = (await load(
-  'original-migration/ic-source-identity',
-)) as typeof import('../src/original-migration/ic-source-identity.ts')
+  'original-migration/ic-binding-file',
+)) as typeof import('../src/original-migration/ic-binding-file.ts')
 function binding(sourceDigest: string, owner = owners[1]!, target = scope) {
   return { ...target, sourceDigest, ownerDigest: icOwnerDigest(sourceDigest, owner) }
 }

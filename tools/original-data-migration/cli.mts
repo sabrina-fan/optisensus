@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
+import { parseArgs, requestedScope, type Parsed } from './options.mts'
 import { markdownOf } from './report-markdown.mts'
 import type {
   LocalObjectStorePlatform as LocalObjectStorePlatformType,
@@ -9,10 +10,16 @@ import type {
   MigrationDeps,
   MigrationReport,
   MigrationScope,
+  IcSourceBinding,
+  MigrationRunOptions,
 } from '../../apps/api/src/original-migration/index.ts'
 
 const {
   LocalObjectStorePlatform,
+  createProjectAdapters,
+  createIcSourceAdapters,
+  readIcSourceBindings,
+  icSourceDigest,
   assertMigrationPathsIsolated,
   probeMigrationDatabaseEnv,
   runOriginalMigration,
@@ -49,21 +56,13 @@ const { connectWorkflowStore } = (await import(
   new URL('../../apps/api/dist/workflow-store.js', import.meta.url).href
 )) as typeof import('../../apps/api/src/workflow-store.ts')
 
-type Parsed = {
-  command: MigrationCommand | null
-  sources: string[]
-  cacheDir: string
-  workspaceId: string
-  ownerNamespace: string
-  userId: string
-  batchId?: string
-  output?: string
-  markdown?: string
-  json: boolean
-  help: boolean
-}
+const { connectPersonalAssetStore } = (await import(
+  new URL('../../apps/api/dist/personal-assets/store.js', import.meta.url).href
+)) as typeof import('../../apps/api/src/personal-assets/store.ts')
+const { connectImportsStore } = (await import(
+  new URL('../../apps/api/dist/imports-store.js', import.meta.url).href
+)) as typeof import('../../apps/api/src/imports-store.ts')
 
-const COMMANDS = new Set<MigrationCommand>(['plan', 'apply', 'verify', 'rollback', 'report'])
 const MUTATING_COMMANDS = new Set<MigrationCommand>(['apply', 'verify', 'rollback'])
 
 function usage(): string {
@@ -72,6 +71,8 @@ function usage(): string {
     '  node tools/original-data-migration/cli.mts <plan|apply|verify|rollback|report>',
     '    --source <path> [--source <path>...]',
     '    --workspace-id <id> --owner-namespace <namespace> --user-id <id>',
+    '    [--workbench-namespace <ic|cy|jm>=<namespace>] [--ic-owner-map <private-file>]',
+    '    [--project-target <source-kind>:<plan-unit-id>:<source-digest>=<project-id>]',
     '    [--cache-dir <private-dir>] [--batch-id <id>] [--output <json>] [--markdown <md>] [--json]',
     '',
     'plan and report never connect to business databases. apply, verify and rollback require',
@@ -79,55 +80,6 @@ function usage(): string {
     'All OPTISENSUS_*_DATABASE_URL values must point to the same test database with runtime roles.',
     'Original source paths are read-only. Outputs, archives and object stores must not overlap sources.',
   ].join('\n')
-}
-
-function commandOf(raw: string | undefined): MigrationCommand | null {
-  return raw !== undefined && COMMANDS.has(raw as MigrationCommand) ? (raw as MigrationCommand) : null
-}
-
-function applyValueFlag(parsed: Parsed, flag: string, value: string): void {
-  if (flag === '--source') parsed.sources.push(value)
-  else if (flag === '--cache-dir') parsed.cacheDir = value
-  else if (flag === '--workspace-id') parsed.workspaceId = value
-  else if (flag === '--owner-namespace') parsed.ownerNamespace = value
-  else if (flag === '--user-id') parsed.userId = value
-  else if (flag === '--batch-id') parsed.batchId = value
-  else if (flag === '--output') parsed.output = value
-  else if (flag === '--markdown') parsed.markdown = value
-  else throw new Error('INVALID_ARGUMENT')
-}
-
-function isHelpFlag(flag: string | undefined): boolean {
-  return flag === '--help' || flag === '-h'
-}
-
-function parseArgs(argv: readonly string[]): Parsed {
-  const help = argv.some(isHelpFlag)
-  const parsed: Parsed = {
-    command: commandOf(argv[0]),
-    sources: [],
-    cacheDir: '.cache/original-data-migration-1229/run',
-    workspaceId: '',
-    ownerNamespace: '',
-    userId: '',
-    json: false,
-    help,
-  }
-  for (let index = 1; index < argv.length; index += 1) {
-    const flag = argv[index]
-    if (flag === undefined) continue
-    if (isHelpFlag(flag)) continue
-    if (flag === '--json') {
-      parsed.json = true
-      continue
-    }
-    const value = argv[index + 1]
-    if (value === undefined || value.startsWith('--')) throw new Error('INVALID_ARGUMENT')
-    applyValueFlag(parsed, flag, value)
-    index += 1
-  }
-  if (!help && parsed.command === null) throw new Error('INVALID_COMMAND')
-  return parsed
 }
 
 function envUrl(name: string): string | undefined {
@@ -149,9 +101,10 @@ type DatabaseUrls = {
   books: string
   jm: string
   workflows: string
+  imports: string | undefined
 }
 
-function databaseUrls(): DatabaseUrls {
+function databaseUrls(requiresImports: boolean): DatabaseUrls {
   return {
     identity: requiredEnvUrl('OPTISENSUS_IDENTITY_DATABASE_URL'),
     project: requiredEnvUrl('OPTISENSUS_PROJECT_DATABASE_URL'),
@@ -160,6 +113,9 @@ function databaseUrls(): DatabaseUrls {
     books: requiredEnvUrl('OPTISENSUS_BOOKS_DATABASE_URL'),
     jm: requiredEnvUrl('OPTISENSUS_JM_DATABASE_URL'),
     workflows: requiredEnvUrl('OPTISENSUS_WORKFLOWS_DATABASE_URL'),
+    imports: requiresImports
+      ? requiredEnvUrl('OPTISENSUS_IMPORTS_DATABASE_URL')
+      : envUrl('OPTISENSUS_IMPORTS_DATABASE_URL'),
   }
 }
 
@@ -190,10 +146,26 @@ async function connectMigrationStores(urls: DatabaseUrls) {
     closers.push(scriptVideo)
     const popost = await connectPopostStore(urls.project)
     closers.push(popost)
+    const personalAssets = await connectPersonalAssetStore(urls.assets)
+    closers.push(personalAssets)
+    const imports = urls.imports ? await connectImportsStore(urls.imports) : undefined
+    if (imports) closers.push(imports)
     return {
       access,
       closers,
-      stores: { access, canvas, asset, books, jm, workflows, prompts, scriptVideo, popost },
+      stores: {
+        access,
+        canvas,
+        asset,
+        books,
+        jm,
+        workflows,
+        prompts,
+        scriptVideo,
+        popost,
+        personalAssets,
+        ...(imports && { imports }),
+      },
     }
   } catch (error) {
     await disconnectStores(closers)
@@ -204,18 +176,23 @@ async function connectMigrationStores(urls: DatabaseUrls) {
 async function depsForMutation(
   scope: MigrationScope,
   platform: LocalObjectStorePlatformType,
-): Promise<{
-  deps: MigrationDeps
-  scope: MigrationScope
-  close: () => Promise<void>
-}> {
+  bindings: readonly IcSourceBinding[],
+  requiresImports: boolean,
+): Promise<ConnectedMigration> {
   const spec = validateMigrationDatabaseEnv(process.env)
   await probeMigrationDatabaseEnv(spec)
-  const connected = await connectMigrationStores(databaseUrls())
+  const connected = await connectMigrationStores(databaseUrls(requiresImports))
   try {
     const resolvedScope = await validateMigrationAccessScope({ access: connected.access, scope })
+    const { access, imports, popost, personalAssets } = connected.stores
     return {
       deps: { platform, ...connected.stores },
+      options: {
+        adapters: {
+          ...createIcSourceAdapters(personalAssets, { access, bindings }),
+          ...(imports && createProjectAdapters({ access, imports, popost })),
+        },
+      },
       scope: resolvedScope,
       close: () => disconnectStores(connected.closers),
     }
@@ -239,26 +216,21 @@ async function writeOptional(path: string | undefined, content: string): Promise
 }
 
 type ConnectedMigration = {
+  options?: MigrationRunOptions
   deps: MigrationDeps
   scope: MigrationScope
   close: () => Promise<void>
-}
-
-function requestedScope(args: Parsed): MigrationScope {
-  return {
-    workspaceId: args.workspaceId,
-    ownerNamespace: args.ownerNamespace,
-    userId: args.userId,
-  }
 }
 
 async function connectionFor(
   args: Parsed,
   command: MigrationCommand,
   platform: LocalObjectStorePlatformType,
+  bindings: readonly IcSourceBinding[],
 ): Promise<ConnectedMigration> {
   const scope = requestedScope(args)
-  if (MUTATING_COMMANDS.has(command)) return depsForMutation(scope, platform)
+  if (MUTATING_COMMANDS.has(command))
+    return depsForMutation(scope, platform, bindings, args.projectMappings.length > 0)
   return { deps: { platform }, scope, close: async () => undefined }
 }
 
@@ -268,17 +240,21 @@ async function executeMigration(
   paths: { ledgerFile: string; artifactsDir: string; objectStoreDir: string },
   platform: LocalObjectStorePlatformType,
 ): Promise<MigrationReport> {
-  const connected = await connectionFor(args, command, platform)
+  const bindings = args.icOwnerMap ? await readIcSourceBindings(args.icOwnerMap) : []
+  const connected = await connectionFor(args, command, platform, bindings)
   try {
     return await runOriginalMigration(
       command,
       {
         sources: args.sources,
         scope: connected.scope,
+        projectMappings: args.projectMappings,
+        ...(args.icOwnerMap && { icOwnerMapDigest: icSourceDigest(bindings) }),
         paths,
         ...(args.batchId === undefined ? {} : { batchId: args.batchId }),
       },
       connected.deps,
+      connected.options,
     )
   } finally {
     await connected.close()
@@ -326,6 +302,7 @@ async function main(): Promise<void> {
     sources: args.sources,
     cacheDir,
     ...paths,
+    ...(args.icOwnerMap && { ownerMap: args.icOwnerMap }),
     ...(args.output === undefined ? {} : { output: args.output }),
     ...(args.markdown === undefined ? {} : { markdown: args.markdown }),
   })
@@ -333,6 +310,12 @@ async function main(): Promise<void> {
   try {
     const report = await executeMigration(args, command, paths, platform)
     await emitReport(args, report)
+    if (
+      command === 'verify' &&
+      (report.failures.length || report.checks.some((check) => check.status === 'failed'))
+    ) {
+      process.exitCode = 1
+    }
   } finally {
     platform.close()
   }

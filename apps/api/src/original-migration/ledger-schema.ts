@@ -5,7 +5,6 @@ import type {
   BatchRecord,
   BatchStatus,
   MigrationDisposition,
-  MigrationMappingReport,
   MigrationSourceKind,
   MigrationTargetStatus,
   RollbackResult,
@@ -183,7 +182,7 @@ export function numberOf(row: Row, key: string): number {
   throw new Error(`ledger field ${key} is invalid`)
 }
 
-export function stringsOf(json: string): string[] {
+function stringsOf(json: string): string[] {
   const parsed = JSON.parse(json) as unknown
   return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
 }
@@ -263,5 +262,3 @@ export function rollbackResultOf(row: Row): RollbackResult {
     createdAt: stringOf(row, 'created_at'),
   }
 }
-
-export type MappingRecord = MigrationMappingReport

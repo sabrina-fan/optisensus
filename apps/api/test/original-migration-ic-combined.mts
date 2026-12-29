@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { dualSource } from './support/original-migration-ic-dual.mts'
 import { test, type TestContext } from 'node:test'
 import { provisionTestSpace, syntheticBatch } from '@optisensus/database'
 import { startTestPostgres } from '../../../infrastructure/database/support/container.mts'
@@ -21,44 +21,11 @@ const { runOriginalMigration, LocalObjectStorePlatform } = (await load(
   'original-migration/index',
 )) as typeof import('../src/original-migration/index.ts')
 const { icOwnerDigest } = (await load(
-  'original-migration/ic-source-identity',
-)) as typeof import('../src/original-migration/ic-source-identity.ts')
+  'original-migration/ic-binding-file',
+)) as typeof import('../src/original-migration/ic-binding-file.ts')
 const { createIcSourceAdapters } = (await load(
   'original-migration/ic-source-adapters',
 )) as typeof import('../src/original-migration/ic-source-adapters.ts')
-
-function dualSource(path: string) {
-  const db = new DatabaseSync(path)
-  try {
-    db.exec(`CREATE TABLE [canvas_projects](id TEXT,user_id TEXT,project_data TEXT,created_at TEXT,updated_at TEXT,deleted_at TEXT);
- CREATE TABLE [creative_workflows](id TEXT,owner_user_id TEXT);
- CREATE TABLE [user_configs](user_id TEXT,asset_data TEXT);`)
-    for (const user of ['other', 'chosen']) {
-      const nodes = [
-        {
-          id: 'node',
-          type: 'text',
-          title: 'synthetic',
-          position: { x: 0, y: 0 },
-          width: 280,
-          height: 160,
-          metadata: { content: user },
-        },
-      ]
-      const assets = [
-        { kind: 'text', title: 'synthetic', data: { content: 'private-' + user } },
-        { kind: 'video', title: 'missing', data: { storageKey: 'absent' } },
-      ]
-      db.prepare("INSERT INTO [canvas_projects] VALUES ('same',?,?,NULL,NULL,NULL)").run(
-        user,
-        JSON.stringify({ nodes }),
-      )
-      db.prepare('INSERT INTO [user_configs] VALUES (?,?)').run(user, JSON.stringify({ assets }))
-    }
-  } finally {
-    db.close()
-  }
-}
 
 async function setup(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), 'ic-combined-'))

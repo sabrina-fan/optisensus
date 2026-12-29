@@ -2,8 +2,23 @@ import { constants, lstatSync, type BigIntStats } from 'node:fs'
 import { lstat, open, realpath, type FileHandle } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { isIdentifierValue, isSha256Hex, tryDecodeUtf8 } from '../imports/util.ts'
-import type { IcSourceBinding } from './ic-source-identity.ts'
-import { isRecord } from './util.ts'
+import { digestJson, isRecord } from './util.ts'
+
+export type IcSourceBinding = {
+  readonly sourceDigest: string
+  readonly ownerDigest: string
+  readonly workspaceId: string
+  readonly ownerNamespace: string
+  readonly userId: string
+}
+
+export function icOwnerDigest(sourceDigest: string, sourceOwnerId: string) {
+  return digestJson(['ic-owner-v1', sourceDigest, sourceOwnerId])
+}
+
+export function icSourceDigest(bindings: readonly IcSourceBinding[]) {
+  return digestJson(normalizedIcSourceBindings(bindings))
+}
 
 const maxBytes = 1024 * 1024
 const fields = ['sourceDigest', 'ownerDigest', 'workspaceId', 'ownerNamespace', 'userId'] as const

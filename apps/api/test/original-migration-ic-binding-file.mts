@@ -4,7 +4,7 @@ import { link, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import type { IcSourceBinding } from '../src/original-migration/ic-source-identity.ts'
+import type { IcSourceBinding } from '../src/original-migration/ic-binding-file.ts'
 
 const { readIcSourceBindings, normalizedIcSourceBindings } = (await import(
   new URL('../dist/original-migration/ic-binding-file.js', import.meta.url).href

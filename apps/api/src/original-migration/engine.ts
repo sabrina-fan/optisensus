@@ -1,15 +1,22 @@
+import type { CatalogUnit } from './catalog-types.ts'
 import { verifyJmHistoryCosts } from './jm-history-cost.ts'
 import type { MigrationDeps } from './adapter-types.ts'
 import { ArtifactStore } from './artifact-store.ts'
 import { catalogSources } from './catalog.ts'
 import { applyBatch } from './engine-apply.ts'
-import { batchIdFor, ensureBatch, plannedUnitReport } from './engine-batch.ts'
+import { batchIdFor, ensureBatch, plannedUnitReport, unitDigest } from './engine-batch.ts'
 import { buildReport } from './engine-report.ts'
 import { rollbackBatch } from './engine-rollback.ts'
 import type { MigrationRunOptions } from './engine-types.ts'
 import { assertMigrationPathsIsolated, validateMigrationProjectMappings } from './guardrails.ts'
 import { MigrationLedger } from './ledger.ts'
-import type { BatchRecord, MigrationCommand, MigrationRequest, MigrationReport } from './types.ts'
+import type {
+  BatchRecord,
+  MigrationCommand,
+  MigrationRequest,
+  MigrationReport,
+  MigrationProjectMapping,
+} from './types.ts'
 
 export type { MigrationRunOptions } from './engine-types.ts'
 
@@ -98,7 +105,7 @@ async function runCatalogCommand(input: {
 }): Promise<MigrationReport> {
   const { command, request, deps, options, catalog, ledger, artifacts, batch } = input
   if (command === 'plan') {
-    ledger.saveUnits(batch.id, catalog.units.map(plannedUnitReport))
+    if (batch.status === 'planned') ledger.saveUnits(batch.id, catalog.units.map(plannedUnitReport))
     return buildReport({ ledger, artifacts, batch, command, request, deps })
   }
   if (command === 'report') return buildReport({ ledger, artifacts, batch, command, request, deps })
@@ -107,6 +114,34 @@ async function runCatalogCommand(input: {
   }
   if (command === 'verify') return verifyCommand({ ledger, artifacts, batch, request, deps })
   return rollbackCommand({ ledger, artifacts, batch, request, deps })
+}
+
+function requirePlannedUnit(unit: CatalogUnit | undefined, mapping: MigrationProjectMapping) {
+  const workbench = unit?.workbench
+  const target = workbench === 'remake' || workbench === 'popost' ? 'ic' : workbench
+  if (
+    !unit ||
+    target !== mapping.workbench ||
+    unit.kind !== mapping.sourceKind ||
+    unitDigest(unit) !== mapping.sourceDigest
+  )
+    throw new Error('MIGRATION_PROJECT_SOURCE_MISMATCH')
+  return unit
+}
+
+function validateSources(request: MigrationRequest, catalog: Awaited<ReturnType<typeof catalogSources>>) {
+  const units = new Map(catalog.units.map((unit) => [unit.id, unit]))
+  const mapped = new Set<string>()
+  const cyDestinations = new Set<string>()
+  for (const mapping of request.projectMappings ?? []) {
+    if (mapping.sourceDigest === undefined) continue
+    const unit = requirePlannedUnit(units.get(mapping.sourceProjectId), mapping)
+    if (mapped.has(unit.id)) throw new Error('MIGRATION_PROJECT_MAPPING_CONFLICT')
+    mapped.add(unit.id)
+    if (mapping.workbench !== 'cy') continue
+    if (cyDestinations.has(mapping.projectId)) throw new Error('MIGRATION_PROJECT_TARGET_CONFLICT')
+    cyDestinations.add(mapping.projectId)
+  }
 }
 
 export async function runOriginalMigration(
@@ -129,6 +164,7 @@ export async function runOriginalMigration(
     })
   }
   const catalog = await catalogSources(request.sources)
+  validateSources(request, catalog)
   const ledger = new MigrationLedger(request.paths.ledgerFile)
   const artifacts = new ArtifactStore(request.paths.artifactsDir)
   deps.platform.beginBatch(request.batchId ?? batchIdFor(request, catalog.sourceDigest))
@@ -138,9 +174,7 @@ export async function runOriginalMigration(
       request,
       sourceDigest: catalog.sourceDigest,
       files: catalog.files,
-      replacePlan:
-        command === 'plan' &&
-        ledger.getBatch(batchIdFor(request, catalog.sourceDigest))?.status === 'planned',
+      command,
     })
     return await runCatalogCommand({ command, request, deps, options, catalog, ledger, artifacts, batch })
   } finally {

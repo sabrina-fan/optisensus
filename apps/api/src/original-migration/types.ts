@@ -28,6 +28,7 @@ export type MigrationProjectMapping = {
   readonly workbench: MigrationProjectWorkbench
   readonly sourceKind: MigrationSourceKind
   readonly sourceProjectId: string
+  readonly sourceDigest?: string
   readonly projectId: string
 }
 
@@ -192,6 +193,7 @@ export type MigrationRequest = {
   readonly paths: MigrationPaths
   readonly batchId?: string
   readonly projectMappings?: readonly MigrationProjectMapping[]
+  readonly icOwnerMapDigest?: string
 }
 
 export type BatchStatus = 'planned' | 'applying' | 'applied' | 'partial' | 'rolled_back' | 'verified'
