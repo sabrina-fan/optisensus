@@ -333,6 +333,7 @@ function parseGeneration(value: unknown): JmGenerationView | undefined {
     stopped: record.stopped,
     stoppedAt,
     stopReason,
+    ...(record.activeJimeng === true ? { activeJimeng: true } : {}),
     activeAttemptId,
     attempts,
   }

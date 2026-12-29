@@ -102,3 +102,13 @@ export function budgetCanResume(task: JmTaskRecord, record: JmGenerationRecord):
     request.aspectRatio === record.aspectRatio
   )
 }
+
+export function samePendingInvocation(record: JmGenerationRecord, invocation: ModelInvocationView): boolean {
+  if (invocation.status !== 'pending' && invocation.status !== 'running') return false
+  if (record.status !== invocation.status) return false
+  if (record.errorCode !== (invocation.error?.code === 'JIMENG_NEED_LOGIN' ? 'JIMENG_NEED_LOGIN' : null))
+    return false
+  if (!record.invocationId || !invocationMatches(record, invocation)) return false
+  const provider = invocation.providerRequestId ?? record.providerRequestId
+  return record.providerRequestId === provider
+}

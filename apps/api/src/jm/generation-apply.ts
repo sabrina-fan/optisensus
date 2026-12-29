@@ -10,7 +10,7 @@ import type { JmTaskGenerationTx } from '../jm-store-generation-types.ts'
 import { terminalPlatformIntent, reviewBudgetIntent } from './budget-receipt.ts'
 import { JmError, JmStoreConflictError } from './errors.ts'
 import { processRecordBudgetIntent } from './generation-budget-intent.ts'
-import { invocationMatches } from './generation-reconcile-context.ts'
+import { invocationMatches, samePendingInvocation } from './generation-reconcile-context.ts'
 import { nextBoundTailState } from './generation-tail.ts'
 import {
   isGenerationActive,
@@ -373,7 +373,7 @@ export async function applyInvocationResult(input: {
     const state = stateOf(task)
     const record = recordOfAttempt(state, attemptId)
     if (!record) throw new JmError('JM_GENERATION_NOT_FOUND', '未找到对应的生成记录')
-    if (!isGenerationActive(record.status)) return { record }
+    if (!isGenerationActive(record.status) || samePendingInvocation(record, invocation)) return { record }
     const result = await applyInvocationStatus({
       deps,
       context,

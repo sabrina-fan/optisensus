@@ -1,12 +1,12 @@
 import type { PlatformCaller } from '../platform-assets.client.js'
-import type { ModelInvocationView } from '../mp-005-views.js'
+
 import { JmError } from './errors.js'
 import { applyInvocationResult } from './generation-apply.js'
 import { errorInfo } from './generation-budget.js'
 import {
   budgetCanResume,
   errorMessageOf,
-  invocationMatches,
+  samePendingInvocation,
   isNotFound,
   loadOutcome,
   originalContextOf,
@@ -165,6 +165,11 @@ function ownsSubmission(record: JmGenerationRecord, deadline: number, now: Date)
   return record.status === 'submitting' && record.submitLeaseUntil === deadline && deadline > now.getTime()
 }
 
+// 派发前会持久化预留金额（含零额）。此后即梦查无原单也无法证明未受理。
+function canFinishStopped(record: JmGenerationRecord) {
+  return record.provider !== 'jimeng' || record.reservedAmount === null
+}
+
 async function reconcileSubmitting(input: ReconcileInput): Promise<ReconcileOutcome> {
   const { deps, task, record, attemptId, context, original } = input
   const claimed = await claimSubmission(input)
@@ -174,13 +179,14 @@ async function reconcileSubmitting(input: ReconcileInput): Promise<ReconcileOutc
   if (outcome === 'not_found') {
     const fresh = await loadOutcome(deps, context, task.id, attemptId)
     if (!ownsSubmission(fresh.record, claimed, deps.now())) return fresh
-    if (fresh.state.stoppedAt !== null || fresh.record.stopRequested) {
+    const stopped = fresh.state.stoppedAt !== null || fresh.record.stopRequested
+    if (stopped && canFinishStopped(fresh.record)) {
       await stopUnacceptedSubmission({ deps, task, record, context: original })
     } else if (fresh.record.provider === 'jimeng') {
       await markUncertainAndReview({
         deps,
-        task,
-        record,
+        task: fresh.task,
+        record: fresh.record,
         context: original,
         code: 'MODEL_INVOCATION_UNKNOWN',
         message: '即梦结果不明，需人工确认，请勿重提或换模',
@@ -217,15 +223,6 @@ async function reconcileWithoutInvocationId(input: ReconcileInput): Promise<Reco
     return loadOutcome(deps, context, task.id, attemptId)
   }
   return reconcileSubmitting(input)
-}
-
-function samePendingInvocation(record: JmGenerationRecord, invocation: ModelInvocationView): boolean {
-  if (invocation.status !== 'pending' && invocation.status !== 'running') return false
-  if (record.status !== invocation.status) return false
-  if (record.errorCode !== null || invocation.error?.code === 'JIMENG_NEED_LOGIN') return false
-  if (!invocationMatches(record, invocation)) return false
-  const provider = invocation.providerRequestId ?? record.providerRequestId
-  return record.providerRequestId === provider
 }
 
 async function markGetFailure(input: {

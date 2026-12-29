@@ -145,7 +145,7 @@ export function runStop(deps: GenerationActionDeps): void {
     .then(async (result) => {
       deps.dataState.setData(result.generation)
       deps.setStopReason('')
-      deps.setNotice(stopNotice(result.generation.stopReason))
+      deps.setNotice(stopNotice(result.generation.stopReason, result.generation.activeJimeng))
       await syncChanged(deps.options)
     })
     .catch((error: unknown) => failAction(deps, error))
