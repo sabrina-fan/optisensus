@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page, type Request } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { login } from './support/qa-ica-browser.mts'
 import {
@@ -108,8 +108,46 @@ async function isolated(page: Page) {
   await expect(page.getByTestId('narration-task-save')).toHaveCount(0)
 }
 
-test('项目撤权后同时收起任务、分镜和费用，手动恢复只读', async ({ page }) => {
-  const check = await enter(page, s.viewerCookie)
+async function expectRevokedProjectGone(page: Page) {
+  await isolated(page)
+  await expect(page.getByTestId('narration-workspace')).toHaveCount(0)
+  await expect(page.getByRole('combobox', { name: '当前项目', exact: true })).toHaveCount(0)
+  await expect(page.getByText('JM-001 口播项目', { exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('narration-budget-status')).toHaveCount(0)
+  await expect(page.getByTestId('narration-budget-actual-total')).toHaveCount(0)
+}
+
+async function checkDeniedNavigation(page: Page) {
+  const denied = page.getByTestId('workbench-access-denied')
+  await expect(denied.getByRole('heading', { name: '无权访问该工作台', exact: true })).toBeVisible()
+  const retry = denied.getByRole('button', { name: '重新检查权限', exact: true })
+  const overview = denied.getByRole('link', { name: '返回工作空间总览', exact: true })
+  await expect(retry).toBeFocused()
+  await expect(overview).toHaveAttribute('href', '/workbench')
+  await matrix(page, 'denied', retry)
+  await page.keyboard.press('Tab')
+  await expect(overview).toBeFocused()
+  // 中键在新标签验证落点，保留原拒绝页验证反向回焦和手动复核。
+  const [home] = await Promise.all([
+    page.context().waitForEvent('page', { timeout: 8000 }),
+    overview.click({ button: 'middle' }),
+  ])
+  try {
+    await expect(home).toHaveURL(s.webBase + '/workbench')
+    await expect(home.getByRole('heading', { name: '创作空间', exact: true })).toBeVisible()
+    await expect(home.getByTestId('workbench-user')).toContainText(s.viewerEmail)
+    await expect(home.locator('[data-workspace-id="' + s.workspaceId + '"]')).toHaveCount(0)
+    await home.screenshot({ path: test.info().outputPath('overview.png') })
+  } finally {
+    await home.close()
+  }
+  await expect(overview).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(retry).toBeFocused()
+  return retry
+}
+
+async function openReadOnlyTask(page: Page) {
   const legacy = await getJm015Task(s, first)
   const legacyKey = [
     'optisensus.jm.editor-draft.v1',
@@ -125,6 +163,39 @@ test('项目撤权后同时收起任务、分镜和费用，手动恢复只读',
   await expect(field).toBeDisabled()
   await expect(page.getByTestId('jm-cost-summary')).toHaveCount(1)
   await expect(page.getByTestId('narration-budget-status')).toHaveCount(1)
+  return field
+}
+
+async function navigateWithoutApiCalls(page: Page) {
+  const navigationRequests: string[] = []
+  const trackNavigation = (request: Request) => {
+    const path = new URL(request.url()).pathname
+    if (request.method() !== 'GET' || path.startsWith('/api/')) navigationRequests.push(path)
+  }
+  page.context().on('request', trackNavigation)
+  try {
+    const retry = await checkDeniedNavigation(page)
+    expect(navigationRequests).toEqual([])
+    return retry
+  } finally {
+    page.context().off('request', trackNavigation)
+  }
+}
+
+function taskReads(round: 1 | 2) {
+  return {
+    'jm/tasks': round,
+    'jm/tasks/A': round,
+    'jm/tasks/A/draft': round,
+    'jm/tasks/A/budget': round,
+    'jm/tasks/B': 1,
+    'jm/tasks/B/draft': 1,
+  }
+}
+
+test('项目撤权后同时收起任务、分镜和费用，手动恢复只读', async ({ page }) => {
+  const check = await enter(page, s.viewerCookie)
+  const field = await openReadOnlyTask(page)
   await removeMember(s.apiBase, s.ownerCookie, s.workspaceId, s.viewerUserId)
   const task = page.waitForResponse('**/jm/tasks/' + second)
   const draft = page.waitForResponse('**/jm/tasks/' + second + '/draft')
@@ -138,22 +209,23 @@ test('项目撤权后同时收起任务、分镜和费用，手动恢复只读',
     await page.getByTestId('jm-cost-summary').count(),
   )
   await page.screenshot({ path: test.info().outputPath('revoked.png') })
-  await isolated(page)
-  const retry = page.getByRole('button', { name: '重新检查权限' })
-  await expect(retry).toBeFocused()
-  await matrix(page, 'denied', retry)
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('link', { name: '返回工作台', exact: true })).toBeFocused()
-  await page.keyboard.press('Shift+Tab')
+  await expectRevokedProjectGone(page)
+  const retry = await navigateWithoutApiCalls(page)
   const invite = await inviteMember(s.apiBase, s.ownerCookie, s.workspaceId, s.viewerEmail, 'viewer')
   await acceptInvitation(s.apiBase, s.viewerCookie, invite)
   await expect(retry).toBeFocused()
-  await isolated(page)
-  check({ 'jm/tasks': 1, 'jm/tasks/A': 1, 'jm/tasks/A/budget': 1, 'jm/tasks/B': 1, 'jm/tasks/B/draft': 1 })
+  await expectRevokedProjectGone(page)
+  check(taskReads(1))
   await page.keyboard.press('Enter')
   await item(page, first).click()
   await expect(field).toBeDisabled()
-  check({ 'jm/tasks': 2, 'jm/tasks/A': 2, 'jm/tasks/B': 1, 'jm/tasks/B/draft': 1 })
+  await expect(page.getByText('只读查看', { exact: true })).toBeVisible()
+  await expect(field).toHaveValue('清晨第7段，潮水漫过沙滩。')
+  await expect(page.getByTestId('narration-task-save')).toBeDisabled()
+  await expect(page.getByTestId('jm-cost-summary')).toHaveCount(1)
+  await expect(page.getByTestId('narration-budget-status')).toHaveCount(1)
+  await page.screenshot({ path: test.info().outputPath('restored.png') })
+  check(taskReads(2))
 })
 
 test('旧账号的任务成功回执不得覆盖新会话', async ({ page }) => {
