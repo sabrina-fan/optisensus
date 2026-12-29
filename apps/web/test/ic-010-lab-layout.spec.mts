@@ -1,3 +1,5 @@
+import { screenSizes } from './support/ui-ux-block-sizes.mts'
+import { fullCapabilities } from './support/video-generation-fixtures.mts'
 import { expect, type Page } from '@playwright/test'
 import { test } from './support/project-page-site.mts'
 import { syntheticCanvasDocument } from '../app/ic-010/assistant-lab/assistant-types.ts'
@@ -81,4 +83,120 @@ test('IC-010 长名换行，窄屏可直接写消息，键盘查看节点后返�
   await page.addStyleTag({ content: '*{font-family:monospace !important}' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   expect(state.writes).toBe(0)
+})
+
+async function mockLabTurn(page: Page) {
+  await page.route('**/assistant/history', (r) => r.fulfill({ json: { status: 'ok', sessions: [] } }))
+  await page.route('**/models/system-prompts', (r) => r.fulfill({ json: { status: 'ok', skillOptions: [] } }))
+  const profile = fullCapabilities({
+    profileKey: 'lab-chat',
+    purpose: 'text.generate',
+    modelId: 'chat-01',
+    capabilities: ['text.generate'],
+    parameters: {},
+  })
+  await page.route('**/models/capabilities?*', (r) =>
+    r.fulfill({ json: { status: 'ok', profiles: [profile] } }),
+  )
+  const grant = {
+    id: 'lab-read',
+    canvasId: 'scene',
+    allowedTools: ['get_canvas_summary'],
+    allowedNodeIds: [],
+    status: 'active',
+    revision: 1,
+    createdAt: date,
+    updatedAt: date,
+    revokedAt: null,
+  }
+  for (const [name, items] of Object.entries({ grants: [grant], audit: [], changes: [] })) {
+    await page.route('**/assistant/' + name, (r) => r.fulfill({ json: { status: 'ok', [name]: items } }))
+  }
+  const reply =
+    '第一幕 · 码头\n雾慢慢散开。\n\n' + '镜头从船头移向岸边。Scene-0123\n'.repeat(22) + 'A'.repeat(120)
+  await page.route('**/assistant/run', (r) => {
+    expect(r.request().postDataJSON()).toMatchObject({ grantId: grant.id })
+    return r.fulfill({
+      json: {
+        status: 'ok',
+        reply,
+        invocation: {
+          invocationId: 'demo',
+          status: 'ok',
+          provider: 'local',
+          modelId: profile.modelId,
+          profileKey: profile.profileKey,
+          usage: { totalTokens: 72 },
+        },
+        toolResults: [{ name: 'get_canvas_summary', callId: 'summary', kind: 'read', result: {} }],
+        change: null,
+        canvasVersion: 1,
+      },
+    })
+  })
+  return reply
+}
+
+test('IC-010 画布与对话可独立定位，长答保留分段，工具结果与技术详情不重复提交', async ({ page, site }) => {
+  const reply = await mockLabTurn(page)
+  const stats = await open(page, site.url)
+  const field = (key: string) => page.getByTestId(key)
+  await field('grant-select').selectOption('lab-read', { timeout: 4000 })
+  await field('assistant-message').fill('总结画布')
+  await expect(field('model-capability-meta')).toContainText('lab-chat')
+  await expect(page.getByText(/本轮允许摘要/)).toContainText('可能扣费')
+  await expect(field('assistant-run')).toBeEnabled()
+  const before = stats.writes
+  await field('assistant-run').press('Enter')
+  await expect(field('run-reply')).toHaveText(reply, { timeout: 4000 })
+  await expect(field('tool-results')).toContainText('get_canvas_summary')
+  await expect(field('run-invocation')).toContainText('72 tokens')
+  const tech = field('assistant-tech-details').locator('summary')
+  await tech.press('Enter')
+  await expect(field('assistant-tech-details')).toContainText('text.generate')
+  await tech.press('Space')
+  await expect(tech).toBeFocused()
+  expect.soft(await field('run-reply').innerText()).toBe(reply)
+  await expect
+    .soft(page.getByRole('region', { name: '画布与节点' }).getByTestId('canvas-refresh'))
+    .toBeVisible({ timeout: 700 })
+  await expect
+    .soft(page.getByRole('region', { name: '助手对话与结果' }).getByTestId('run-form'))
+    .toBeVisible({ timeout: 700 })
+  for await (const { width, colorScheme } of screenSizes(page)) {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.screenshot({ path: test.info().outputPath('lab-' + width + '-' + colorScheme + '.png') })
+    await field('run-result').screenshot({
+      path: test.info().outputPath('answer-' + width + '-' + colorScheme + '.png'),
+    })
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    expect.soft(await field('run-result').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  expect(stats.writes - before).toBe(1)
+})
+
+test('IC-010 从验收页进入同空间画布，键盘切换助手功能保留未发消息', async ({ page, site }) => {
+  await mockLabTurn(page)
+  await open(page, site.url)
+  const link = page.getByRole('link', { name: '进入画布项目' })
+  await expect(link).toHaveAttribute('href', '/ic-001/canvas?workspaceId=space')
+  await link.press('Enter')
+  await page.getByRole('button', { name: '画布助手', exact: true }).press('Enter', { timeout: 5000 })
+  const input = page.getByTestId('assistant-message')
+  await expect(page.getByTestId('model-profile-select')).toHaveValue('lab-chat')
+  await input.fill('画布内未发消息')
+  const runs: string[] = []
+  page.on('request', (r) => {
+    if (r.url().endsWith('/assistant/run')) runs.push(r.url())
+  })
+  for (const key of ['grant', 'change', 'audit', 'chat']) {
+    const tab = page.getByTestId('assistant-tab-' + key)
+    await tab.press('Enter')
+    await expect(tab).toHaveAttribute('aria-pressed', 'true')
+    await expect(tab).toBeFocused()
+    await expect(page.getByTestId('assistant-' + (key === 'chat' ? 'run' : key) + '-panel')).toBeVisible()
+  }
+  await expect(input).toHaveValue('画布内未发消息')
+  await expect(page.getByTestId('assistant-options-toggle')).toBeVisible()
+  expect(runs).toEqual([])
 })
