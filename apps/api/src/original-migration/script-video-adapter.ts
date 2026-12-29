@@ -1,3 +1,6 @@
+import { canWriteRole } from '../access-policy.ts'
+import { forOpening } from '../access-records.ts'
+import type { AccessStore } from '../access-store.ts'
 import type {
   GraphEdge,
   GraphNode,
@@ -8,7 +11,14 @@ import type {
   ScriptVideoVersionRecord,
 } from '../script-video/types.ts'
 import type { AdapterContext, AdapterResult } from './adapter-types.ts'
-import { manifestFile, metrics, preservedResult, safeErrorCode, target } from './adapter-util.ts'
+import {
+  manifestFile,
+  metrics,
+  preservedResult,
+  rejectedResult,
+  safeErrorCode,
+  target,
+} from './adapter-util.ts'
 import { readVerifiedSourceFile } from './catalog.ts'
 import { ownerNamespaceFor } from './types.ts'
 import { deterministicId, digestJson, isRecord, recordArray, sanitizeValue, sha256, text } from './util.ts'
@@ -103,21 +113,67 @@ function unmappedFields(data: JsonObject, project: JsonObject) {
   return unmapped
 }
 
+type Access = AdapterContext['deps']['access']
+
+function hasGrants(
+  access: Access,
+): access is NonNullable<Access> & Pick<AccessStore, 'entitlementFor' | 'membershipFor'> {
+  return access !== undefined && 'entitlementFor' in access && 'membershipFor' in access
+}
+
+async function writable({ scope, deps: { access } }: AdapterContext, projectId: string) {
+  if (!hasGrants(access)) return false
+  const { workspaceId, userId } = scope
+  const namespace = ownerNamespaceFor(scope, 'ic')
+  const grant = await access.entitlementFor(workspaceId, 'ic')
+  if (grant?.ownerNamespace !== namespace) return false
+  const member = forOpening(await access.membershipFor(workspaceId, userId), grant)
+  if (!member || !canWriteRole(member.role)) return false
+  return (await access.projectFor(workspaceId, 'ic', namespace, projectId))?.id === projectId
+}
+
+async function destination(context: AdapterContext): Promise<string | undefined | AdapterResult> {
+  const { unit, projectMappings, deps } = context
+  if (!deps.access && !projectMappings.length) return undefined
+  const matches = projectMappings.filter(
+    (m) => m.sourceProjectId === unit.id && m.sourceKind === unit.kind && m.workbench === 'ic',
+  )
+  if (!matches.length)
+    return preservedResult({ unit, reasonCodes: ['PROJECT_MAPPING_MISSING', 'ORIGINAL_RETAINED'] })
+  const projectId = matches[0]!.projectId
+  if (matches.length !== 1 || !projectId.trim())
+    return rejectedResult({ unit, reasonCodes: ['PROJECT_MAPPING_INVALID', 'ORIGINAL_RETAINED'] })
+  if (!(await writable(context, projectId)))
+    return rejectedResult({ unit, reasonCodes: ['IC_WRITE_DENIED', 'ORIGINAL_RETAINED'] })
+  return projectId
+}
+
+function sourceHash(context: AdapterContext) {
+  return digestJson(
+    context.unit.files
+      .map(({ sourceKey, digest }) => ({ sourceKey, digest }))
+      .sort((a, b) => a.sourceKey.localeCompare(b.sourceKey)),
+  )
+}
+
 type ScriptCopy = { copy: ScriptVideoCopyRecord; version: ScriptVideoVersionRecord }
 
 function prepareCopy(
   context: AdapterContext,
   sourceKey: string,
   project: JsonObject,
-  rows: ScriptRow[],
+  graph: ReturnType<typeof normalizedGraph>,
+  projectId: string | undefined,
 ): ScriptCopy {
   const settings = defaultSettings()
+  const prompts = new Set(graph.nodes.filter((n) => n.role === 'prompt').map((n) => n.content))
+  if (projectId && prompts.size === 1) settings.shootingRequirements = [...prompts][0]!
   const name = text(project.title, `legacy-script-video-${sourceKey.slice(4, 12)}`)
   const snapshot: ScriptSnapshot = {
     format: 'optisensus.script-video@1',
     name,
     sourceExampleId: null,
-    rows,
+    rows: graph.rows,
     settings,
   }
   const snapshotDigest = digestJson(snapshot)
@@ -125,17 +181,18 @@ function prepareCopy(
     workspaceId: context.scope.workspaceId,
     ownerNamespace: ownerNamespaceFor(context.scope, 'ic'),
     workbench: 'ic' as const,
-    projectId: deterministicId('prj', sha256(`script-video-project:${sourceKey}`), 24),
+    projectId: projectId ?? deterministicId('prj', sha256(`script-video-project:${sourceKey}`), 24),
     ownerUserId: context.scope.userId,
   }
-  const copyId = deterministicId('svc', sha256(`script-video-copy:${sourceKey}`), 24)
+  const identity = projectId ? digestJson({ scope, sourceKey }) : sourceKey
+  const copyId = deterministicId('svc', sha256(`script-video-copy:${identity}`), 24)
   const createdAt = text(project.createdAt, context.now.toISOString())
   const updatedAt = text(project.updatedAt, createdAt)
   const copy: ScriptVideoCopyRecord = {
     id: copyId,
     scope,
     requestKey: `legacy-script-video:${sourceKey}`,
-    requestHash: snapshotDigest,
+    requestHash: projectId ? sourceHash(context) : snapshotDigest,
     sourceExampleId: null,
     name,
     latestVersion: 1,
@@ -162,7 +219,7 @@ async function saveCopy(
   store: AdapterContext['deps']['scriptVideo'],
   { copy, version }: ScriptCopy,
   unmapped: string[],
-): Promise<'created' | 'reused' | 'candidate'> {
+): Promise<'created' | 'reused' | 'candidate' | 'conflict'> {
   if (!store) return 'candidate'
   try {
     const existing = await store.findCopy(copy.scope, copy.id)
@@ -171,17 +228,24 @@ async function saveCopy(
       return 'created'
     }
     const first = await store.findVersion(copy.scope, copy.id, 1)
-    if (first?.snapshotDigest === version.snapshotDigest) return 'reused'
+    if (
+      existing.requestKey === copy.requestKey &&
+      existing.requestHash === copy.requestHash &&
+      first?.snapshotDigest === version.snapshotDigest &&
+      digestJson(first.snapshot) === version.snapshotDigest
+    )
+      return 'reused'
     unmapped.push('script_video_existing_target_differs')
+    return 'conflict'
   } catch (error) {
     unmapped.push(`script_video_write_${safeErrorCode(error)}`)
   }
   return 'candidate'
 }
 
-function outcomes(context: AdapterContext, manifestKey: string, copyId: string | undefined) {
+function outcomes(context: AdapterContext, manifestKey: string, copyId: string) {
   return context.unit.files.map((entry) => {
-    if (entry.sourceKey === manifestKey && copyId !== undefined) {
+    if (entry.sourceKey === manifestKey) {
       return {
         sourceKey: entry.sourceKey,
         disposition: 'mapped' as const,
@@ -198,6 +262,21 @@ function outcomes(context: AdapterContext, manifestKey: string, copyId: string |
   })
 }
 
+function scriptMetrics(context: AdapterContext, data: JsonObject, graph: ReturnType<typeof normalizedGraph>) {
+  const manifestMedia = Array.isArray(data.files) ? data.files.length : 0
+  const mediaFiles = context.unit.files.filter((entry) =>
+    ['mp4', 'mov', 'png', 'jpg', 'jpeg', 'webp'].includes(entry.extension),
+  ).length
+  return metrics([
+    ['projects', 1],
+    ['nodes', graph.nodes.length],
+    ['connections', graph.edges.length],
+    ['rows', graph.rows.length],
+    ['manifest_media', manifestMedia],
+    ['media_files', mediaFiles],
+  ])
+}
+
 export async function runScriptVideoAdapter(context: AdapterContext): Promise<AdapterResult> {
   const file = manifestFile(context.unit)
   const data = parseObject(await readVerifiedSourceFile(file))
@@ -210,40 +289,36 @@ export async function runScriptVideoAdapter(context: AdapterContext): Promise<Ad
   const project = data.project
   const unmapped = unmappedFields(data, project)
   const graph = normalizedGraph(project, unmapped)
-  const records = prepareCopy(context, file.sourceKey, project, graph.rows)
+  const projectId = await destination(context)
+  if (typeof projectId === 'object') return projectId
+  const records = prepareCopy(context, file.sourceKey, project, graph, projectId)
   const status = await saveCopy(context.deps.scriptVideo, records, unmapped)
   const copyId = records.copy.id
-  const mapped = status !== 'candidate'
+  const counts = scriptMetrics(context, data, graph)
+  const unmappedFieldsList = [...new Set(unmapped)].sort()
+  if (status === 'conflict' || status === 'candidate') {
+    return preservedResult({
+      unit: context.unit,
+      metrics: counts,
+      unmappedFields: unmappedFieldsList,
+      reasonCodes: [
+        status === 'conflict' ? 'SCRIPT_VIDEO_TARGET_CONFLICT' : 'SCRIPT_VIDEO_NOT_MAPPED',
+        'ORIGINAL_RETAINED',
+      ],
+    })
+  }
   const reasonCodes = ['SCRIPT_VIDEO_MAPPED', 'ORIGINAL_TOPOLOGY_PRESERVED']
-  const manifestMedia = Array.isArray(data.files) ? data.files.length : 0
-  const mediaFiles = context.unit.files.filter((entry) =>
-    ['mp4', 'mov', 'png', 'jpg', 'jpeg', 'webp'].includes(entry.extension),
-  ).length
+  if (projectId) reasonCodes.push('SCRIPT_VIDEO_PREVIEW_REBUILT_FROM_ROWS')
   return {
-    status: mapped ? 'mapped' : 'raw_preserved',
-    metrics: metrics([
-      ['projects', 1],
-      ['nodes', graph.nodes.length],
-      ['connections', graph.edges.length],
-      ['rows', graph.rows.length],
-      ['manifest_media', manifestMedia],
-      ['media_files', mediaFiles],
-    ]),
-    targets: mapped ? [target('script_video_copy', copyId, status, 'retained')] : [],
-    mappings: mapped
-      ? [
-          {
-            sourceKey: file.sourceKey,
-            targetKind: 'script_video_copy',
-            targetId: copyId,
-            status,
-            reasonCodes: [...reasonCodes],
-          },
-        ]
-      : [],
-    fileOutcomes: outcomes(context, file.sourceKey, mapped ? copyId : undefined),
+    status: 'mapped',
+    metrics: counts,
+    targets: [target('script_video_copy', copyId, status, 'retained')],
+    mappings: [
+      { sourceKey: file.sourceKey, targetKind: 'script_video_copy', targetId: copyId, status, reasonCodes },
+    ],
+    fileOutcomes: outcomes(context, file.sourceKey, copyId),
     missingReferenceDigests: [],
-    unmappedFields: [...new Set(unmapped)].sort(),
+    unmappedFields: unmappedFieldsList,
     reasonCodes,
     originalPreserved: true,
   }
