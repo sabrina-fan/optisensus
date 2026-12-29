@@ -32,7 +32,7 @@ const TERM_KEYS = [
   'multiplierDenominator',
 ]
 const REVERSAL_KEYS = ['entitlementId', 'reservationId', 'amount', 'amountCny', 'reason', 'idempotencyKey']
-const SUMMARY_KEYS = ['userId', 'model', 'unit', 'taskId', 'projectId']
+const SUMMARY_KEYS = ['userId', 'model', 'unit', 'taskId', 'projectId', 'pageSize', 'cursor']
 export type BudgetAccountInput = {
   readonly userId: string
   readonly model: string
@@ -61,6 +61,8 @@ export type ReversalInput = {
 }
 
 export type UsageSummaryQuery = {
+  readonly pageSize?: number
+  readonly cursor?: string
   readonly userId?: string
   readonly model?: string
   readonly unit?: UsageUnit
@@ -159,9 +161,18 @@ export function parseReversalBody(body: unknown): ReversalInput {
   }
 }
 
+function summaryPagination({ pageSize, cursor }: Record<string, unknown>) {
+  if (pageSize === undefined && cursor === undefined) return {}
+  if (typeof pageSize !== 'string' || !/^(?:[1-9]|1[0-9]|20)$/u.test(pageSize)) failure('INVALID_INPUT')
+  if (cursor !== undefined && (typeof cursor !== 'string' || !/^[A-Za-z0-9_-]{1,1024}$/u.test(cursor)))
+    failure('INVALID_INPUT')
+  return { pageSize: Number(pageSize), ...(cursor === undefined ? {} : { cursor }) }
+}
+
 export function parseUsageSummaryQuery(query: unknown): UsageSummaryQuery {
   const fields = exactFields(query ?? {}, SUMMARY_KEYS, [])
   return {
+    ...summaryPagination(fields),
     ...(fields.userId === undefined ? {} : { userId: identifierOf(fields.userId) }),
     ...(fields.model === undefined ? {} : { model: identifierOf(fields.model) }),
     ...(fields.unit === undefined ? {} : { unit: unitOf(fields.unit) }),
@@ -202,12 +213,14 @@ export function budgetSummaryView(
     status: 'ok',
     scope,
     filters,
-    ...budgetTotals(summary.accounts),
-    counts: {
-      accounts: summary.accounts.length,
-      reservations: summary.reservations.length,
-      ledgerEntries: summary.ledgerEntries.length,
-    },
+    ...(summary.page ?? {
+      ...budgetTotals(summary.accounts),
+      counts: {
+        accounts: summary.accounts.length,
+        reservations: summary.reservations.length,
+        ledgerEntries: summary.ledgerEntries.length,
+      },
+    }),
     accounts: summary.accounts.map(accountView),
     reservations: summary.reservations.map(reservationView),
     ledgerEntries: summary.ledgerEntries.map(ledgerEntryView),

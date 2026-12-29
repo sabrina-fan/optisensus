@@ -1,3 +1,4 @@
+import { summaryPage } from './usage-summary-page.js'
 import type { BusinessTransaction } from '@optisensus/database'
 import type { VideoOwner, VideoOrder, VideoPrice } from './video-order-types.js'
 import { accessFail } from './access-policy.js'
@@ -371,48 +372,39 @@ export async function closeReviewCase(
   return true
 }
 
-async function summaryAccounts(
-  client: BusinessModels,
-  filter: BudgetSummaryFilter,
-  scoped: Record<string, unknown>,
-): Promise<BudgetAccountRecord[]> {
-  const accountFilter = summaryAccountFilter(filter)
-  if (filter.taskId !== undefined || filter.projectId !== undefined) {
-    const linked = await client.budgetReservation.findMany({ where: scoped, select: { accountId: true } })
-    const ids = [...new Set(linked.map((row) => String(row.accountId)))]
-    if (ids.length === 0) return []
-    const linkedRows = await client.budgetAccount.findMany({
-      where: { ...accountFilter, id: { in: ids } },
-      orderBy: SUMMARY_ACCOUNT_ORDER,
-    })
-    return linkedRows.map(toAccount)
-  }
-  const rows = await client.budgetAccount.findMany({
-    where: accountFilter,
-    orderBy: SUMMARY_ACCOUNT_ORDER,
-  })
-  return rows.map(toAccount)
-}
-
 export async function budgetSummary(
   client: BusinessModels,
   filter: BudgetSummaryFilter,
 ): Promise<BudgetSummary> {
-  const scoped = summaryWhere(filter)
-  const [accounts, reservationRows, ledgerRows] = await Promise.all([
-    summaryAccounts(client, filter, scoped),
-    client.budgetReservation.findMany({
-      where: scoped,
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    }),
-    client.ledgerEntry.findMany({
-      where: scoped,
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    }),
+  if (filter.page)
+    return summaryPage(
+      {
+        accounts: (args) => client.budgetAccount.findMany(args),
+        reservations: (args) => client.budgetReservation.findMany(args),
+        entries: (args) => client.ledgerEntry.findMany(args),
+        countReservations: (where) => client.budgetReservation.count({ where }),
+        countEntries: (where) => client.ledgerEntry.count({ where }),
+      },
+      filter,
+      filter.page,
+    )
+  const where = summaryWhere(filter)
+  const orderBy = [{ createdAt: 'asc' }, { id: 'asc' }]
+  const [reservations, ledger] = await Promise.all([
+    client.budgetReservation.findMany({ where, orderBy }),
+    client.ledgerEntry.findMany({ where, orderBy }),
   ])
+  const linked = filter.taskId !== undefined || filter.projectId !== undefined
+  const accounts = await client.budgetAccount.findMany({
+    where: {
+      ...summaryAccountFilter(filter),
+      ...(linked && { id: { in: [...new Set(reservations.map((row) => String(row.accountId)))] } }),
+    },
+    orderBy: SUMMARY_ACCOUNT_ORDER,
+  })
   return {
-    accounts,
-    reservations: reservationRows.map(toReservation),
-    ledgerEntries: ledgerRows.map(toLedgerEntry),
+    accounts: accounts.map(toAccount),
+    reservations: reservations.map(toReservation),
+    ledgerEntries: ledger.map(toLedgerEntry),
   }
 }
