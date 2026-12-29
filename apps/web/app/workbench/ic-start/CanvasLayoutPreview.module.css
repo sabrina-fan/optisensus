@@ -1,0 +1,16 @@
+.preview {
+  display: block;
+  inline-size: 4rem;
+  max-inline-size: 100%;
+  block-size: auto;
+  pointer-events: none;
+  color: var(--os-color-accent);
+  background: var(--os-color-surface-muted);
+  border-radius: var(--os-radius-md);
+  stroke: currentColor;
+  stroke-width: 24;
+}
+.preview rect {
+  fill: currentColor;
+  fill-opacity: 0.2;
+}

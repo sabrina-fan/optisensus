@@ -1,4 +1,11 @@
+// 1600 × 1000 视图中的 [左, 上, 宽, 高] 与节点下标对。
+export type CanvasLayout = {
+  nodes: [number, number, number, number][]
+  edges: [number, number][]
+}
+
 export type CanvasProjectSummary = {
+  layout?: CanvasLayout
   id: string
   name: string
   version: number

@@ -6,6 +6,8 @@ import type {
   CanvasFailure,
   CanvasProject,
   CanvasProjectSummary,
+  CanvasLayout,
+  CanvasResult,
 } from './canvas-archive-types.ts'
 
 export function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -43,10 +45,48 @@ function hasSummaryFields(record: Record<string, unknown>): boolean {
   return checks.every((check) => check(record))
 }
 
-export function parseSummary(value: unknown): CanvasProjectSummary | undefined {
+function tuple(value: unknown, size: number): value is number[] {
+  return (
+    Array.isArray(value) && value.length === size && value.every((v) => Number.isSafeInteger(v) && v >= 0)
+  )
+}
+
+function validEdge(edge: unknown, count: number): edge is [number, number] {
+  return tuple(edge, 2) && edge.every((i) => i < count)
+}
+
+function parseRects(values: unknown[]) {
+  const nodes: CanvasLayout['nodes'] = []
+  for (const node of values) {
+    if (!tuple(node, 4)) return
+    const [x, y, w, h] = node as CanvasLayout['nodes'][number]
+    if (!w || !h || x + w > 1600 || y + h > 1000) return
+    nodes.push([x, y, w, h])
+  }
+  return nodes
+}
+
+function parseLayout(value: unknown): CanvasLayout | undefined {
+  const data = asRecord(value)
+  if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) return
+  if (!data.nodes.length || data.nodes.length > 64 || data.edges.length > 96) return
+  const nodes = parseRects(data.nodes)
+  if (!nodes) return
+  const edges: CanvasLayout['edges'] = []
+  for (const edge of data.edges) {
+    if (!validEdge(edge, nodes.length)) return
+    edges.push([edge[0], edge[1]])
+  }
+  return { nodes, edges }
+}
+
+export function parseSummary(value: unknown, includeLayout = false): CanvasProjectSummary | undefined {
   const record = asRecord(value)
   if (!record || !hasSummaryFields(record)) return undefined
+  const layout =
+    includeLayout && record.status === 'active' && record.deletedAt === null && parseLayout(record.layout)
   return {
+    ...(layout ? { layout } : {}),
     id: record.id as string,
     name: record.name as string,
     version: record.version as number,
@@ -55,6 +95,20 @@ export function parseSummary(value: unknown): CanvasProjectSummary | undefined {
     updatedAt: record.updatedAt as string,
     deletedAt: record.deletedAt as string | null,
   }
+}
+
+export function parseSummaries(
+  items: unknown[],
+  status: number,
+  includeLayout: boolean,
+): CanvasResult<CanvasProjectSummary[]> {
+  const summaries: CanvasProjectSummary[] = []
+  for (const item of items) {
+    const summary = parseSummary(item, includeLayout)
+    if (!summary) return invalidResponse(status)
+    summaries.push(summary)
+  }
+  return { ok: true, value: summaries }
 }
 
 function isBackgroundMode(value: unknown): value is CanvasBackgroundMode {
