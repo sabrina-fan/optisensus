@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../lib/api-base.ts'
+import authStyles from '../../lib/auth-shell.module.css'
 import { ChangePasswordForm } from './ChangePasswordForm.tsx'
 
 export const metadata: Metadata = {
@@ -44,9 +45,11 @@ export default async function ChangePasswordPage() {
     return null
   }
   return (
-    <ChangePasswordForm
-      email={sessionUser.email}
-      mustChangePassword={sessionUser.mustChangePassword === true}
-    />
+    <div className={authStyles.page}>
+      <ChangePasswordForm
+        email={sessionUser.email}
+        mustChangePassword={sessionUser.mustChangePassword === true}
+      />
+    </div>
   )
 }

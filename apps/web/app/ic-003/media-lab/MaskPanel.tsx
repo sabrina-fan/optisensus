@@ -12,7 +12,7 @@ export function MaskPanel() {
   return (
     <section className={styles.panel} data-testid="mask-panel" data-source={controller.source}>
       <PanelHeader
-        title="3. 蒙版绘制、擦除与合成预览"
+        title="蒙版绘制与预览"
         meta={
           <>
             底图：<span data-testid="mask-image-name">{MASK_SOURCE_LABEL[controller.source]}</span> ·{' '}
@@ -27,7 +27,7 @@ export function MaskPanel() {
       </PanelHint>
       <div className={styles.maskLayout}>
         <MaskStageView controller={controller} />
-        <div>
+        <div className={styles.maskRail}>
           <MaskZoomTools controller={controller} />
           <MaskBrushTools controller={controller} />
           <MaskPreviewTools controller={controller} />

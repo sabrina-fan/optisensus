@@ -1,16 +1,16 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { AuthField, AuthShell, AuthSubmit, FormMessage } from '../../lib/auth-ui.tsx'
+import { AuthField, AuthShell, AuthSubmit, FormMessage, useAuthBusy } from '../../lib/auth-ui.tsx'
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<'idle' | 'accepted' | 'error'>('idle')
-  const [busy, setBusy] = useState(false)
+  const { busy, start, stop } = useAuthBusy()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setBusy(true)
+    if (!start()) return
     try {
       const response = await fetch('/api/auth/forgot-password', {
         method: 'POST',
@@ -23,7 +23,7 @@ export function ForgotPasswordForm() {
     } catch {
       setStatus('error')
     } finally {
-      setBusy(false)
+      stop()
     }
   }
 

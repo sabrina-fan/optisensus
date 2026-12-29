@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import authStyles from '../../lib/auth-shell.module.css'
 import { ResetPasswordForm } from './ResetPasswordForm.tsx'
 
 export const metadata: Metadata = {
@@ -15,5 +16,9 @@ export default async function ResetPasswordPage({
 }) {
   const params = await searchParams
   const token = typeof params.token === 'string' ? params.token : ''
-  return <ResetPasswordForm token={token} />
+  return (
+    <div className={authStyles.page}>
+      <ResetPasswordForm token={token} />
+    </div>
+  )
 }

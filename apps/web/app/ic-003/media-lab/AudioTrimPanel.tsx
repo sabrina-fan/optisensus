@@ -31,7 +31,7 @@ export function AudioTrimPanel(props: {
       data-duration={duration}
     >
       <PanelHeader
-        title="4. 音频裁剪（真实 PCM 切片）"
+        title="音频裁剪"
         meta={`pace-sample.wav · ${duration > 0 ? `${duration.toFixed(2)} s` : '解码中…'}`}
       />
       <PanelHint>

@@ -90,7 +90,7 @@ function TimingSubtitles(props: { timeline: SelectionTimeline }) {
 
 function OffsetReader(props: { measure: OffsetMeasureState; onRun: () => void }) {
   return (
-    <div>
+    <div className={styles.offsetBox}>
       <button
         type="button"
         className={styles.primaryButton}
@@ -122,22 +122,26 @@ export function TimingPanel(props: { duration: number; selection: TrimRange }) {
       data-start={props.selection.start.toFixed(2)}
       data-end={props.selection.end.toFixed(2)}
     >
-      <PanelHeader title="6. CFR30 帧区间、音频窗口、字幕与音画偏移" meta="选区与视频裁剪共享" />
+      <PanelHeader title="时间轴与偏移" meta="选区与视频裁剪共享" />
       <PanelHint>
         半开帧区间按 ceil(start×30−ε) 与 ceil(end×30−ε) 计算；音频采样窗口为
         round(t×48000)；字幕按选区平移裁剪；偏移测量使用合成视频 0.25/0.75/1.25 s 的三处提示音。
       </PanelHint>
-      {safe.ok ? (
-        <>
-          <TimingNumbers timeline={safe.timeline} />
-          <TimingSubtitles timeline={safe.timeline} />
-        </>
-      ) : (
-        <p className={styles.status} data-testid="timing-invalid" data-state="error">
-          时间轴无效：{safe.reason}
-        </p>
-      )}
-      <OffsetReader measure={measure} onRun={() => void run()} />
+      <div className={styles.timingLayout}>
+        <div className={styles.timingMetrics}>
+          {safe.ok ? (
+            <>
+              <TimingNumbers timeline={safe.timeline} />
+              <TimingSubtitles timeline={safe.timeline} />
+            </>
+          ) : (
+            <p className={styles.status} data-testid="timing-invalid" data-state="error">
+              时间轴无效：{safe.reason}
+            </p>
+          )}
+        </div>
+        <OffsetReader measure={measure} onRun={() => void run()} />
+      </div>
     </section>
   )
 }

@@ -2,7 +2,7 @@ import { expect, test, type Locator } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginAs } from './support/sh-004-models-web-flow.mts'
 import { startModelWebServices } from './support/sh-004-models-web-services.mts'
-import { openAdminFromOverview, seedAdminFixtures } from './support/ic-012-admin-flow.mts'
+import { openAdminFromOverview, openAdminSection, seedAdminFixtures } from './support/ic-012-admin-flow.mts'
 import { startFrameWebServices } from './support/frame-jobs-web-services.mts'
 import { loginBrowserAccount } from './support/permissions-web-browser.mts'
 import { openFrameJobs } from './support/frame-jobs-web-fixtures.mts'
@@ -116,19 +116,25 @@ test('MP-CNY 管理后台用量按人民币展示双字段，保留未知与冲�
     await blockExternal(page, services.webBase, blocked)
     await loginAs(page, services)
     await openAdminFromOverview(page, services)
+    await openAdminSection(page, 'usage')
     const panel = page.getByTestId('admin-usage-section')
     await expect(panel.getByTestId('admin-usage-cny-limit')).toHaveText('0.100000 元')
+    await openAdminSection(page, 'skills')
     await expect(page.getByTestId('admin-extension-row')).toHaveCount(4)
+    await openAdminSection(page, 'usage')
     await panel.screenshot({ path: test.info().outputPath('local.png') })
     await page.route('**/usage/summary', (route) => route.fulfill({ json: bill }))
     await page.reload()
+    await openAdminSection(page, 'skills')
+    await expect(page.getByTestId('admin-extension-row')).toHaveCount(4)
+    await openAdminSection(page, 'models')
+    await expect(page.getByTestId('admin-model-profile-row')).toHaveCount(1)
+    await openAdminSection(page, 'usage')
     await expect(panel.getByTestId('admin-usage-cny-limit')).toHaveText('100.000000 元')
     await expect(panel.getByTestId('admin-usage-cny-available')).toHaveText('91.743200 元')
     await expect(panel.getByTestId('admin-usage-reservation-row')).toContainText('实测 待核对')
     await expect(panel.getByTestId('admin-usage-ledger-row')).toContainText('-0.000001 元')
     await expect(panel.getByTestId('admin-usage-cny-settled')).toHaveText('3.256800 元')
-    await expect(page.getByTestId('admin-extension-row')).toHaveCount(4)
-    await expect(page.getByTestId('admin-model-profile-row')).toHaveCount(1)
     await expect(panel.getByTestId('admin-usage-reservation-row')).toContainText('冲正 0.000000 元')
     expect(await panel.innerText()).not.toMatch(/微元|积分|micros/u)
     for (const width of [1180, 360]) {

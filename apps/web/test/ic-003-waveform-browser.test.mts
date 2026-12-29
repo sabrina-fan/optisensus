@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { attr, text, waitAttr } from './support/ic-003-media-lab-harness.mts'
+import { attr, switchMode, text, waitAttr } from './support/ic-003-media-lab-harness.mts'
 import { installMediaLab } from './support/ic-003-media-lab-runner.mts'
 
 const activeHarness = installMediaLab()
@@ -9,6 +9,7 @@ test('波形：合成音频解码 64 柱、点击定位播放，切换来源立�
   const active = activeHarness()
   const { context, page, blocked } = await active.openPage()
   try {
+    await switchMode(page, 'waveform')
     await waitAttr(page, 'waveform-panel', 'state', 'ready')
     assert.equal(await text(page, 'waveform-duration'), '3.20 s')
     assert.equal(await attr(page, 'waveform-bars', 'count'), '64')

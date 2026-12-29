@@ -114,7 +114,7 @@ export function IcSystemPromptsPanel({ base, canManage }: { base: string; canMan
         <h3>无限画布系统提示词</h3>
         <span className={styles.badge}>{canManage ? '工作空间设置' : '只读'}</span>
       </div>
-      <p className={styles.hint}>本工作空间的成员可查看。留空使用默认设置，工作流助手保留内置指令。</p>
+      <p className={styles.hint}>本空间成员可查看；留空使用默认设置，工作流助手保留内置指令。</p>
       {error ? (
         <p className={styles.noticeError} role="alert">
           {error}

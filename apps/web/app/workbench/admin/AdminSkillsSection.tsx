@@ -130,7 +130,7 @@ function SkillsHeader({ data }: { data: SkillsData }) {
   return (
     <AdminSectionHeader
       title="技能与提示词"
-      description="复用提示词库与扩展注册表，展示提示词条目与当前工作台可用扩展。"
+      description="提示词库条目与当前工作台已注册扩展。"
       badge={
         <span className={styles.countBadge} data-testid="admin-skills-count">
           {data.prompts.length} 提示词 · {data.extensions.length} 扩展

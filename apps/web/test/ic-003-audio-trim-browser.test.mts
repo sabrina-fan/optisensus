@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from '@playwright/test'
-import { attr, dragBy, text, waitAttr, waitText } from './support/ic-003-media-lab-harness.mts'
+import { attr, dragBy, switchMode, text, waitAttr, waitText } from './support/ic-003-media-lab-harness.mts'
 import { installMediaLab } from './support/ic-003-media-lab-runner.mts'
 
 const activeHarness = installMediaLab()
@@ -123,7 +123,7 @@ async function verifyAudioOutput(page: Page): Promise<void> {
 
   assert.equal(await page.getByTestId('graph-node-audio-trim-1').count(), 1)
   assert.equal(await page.getByTestId('graph-edge-edge-audio-trim-1').count(), 1)
-  await page.getByTestId('graph-media-audio:trim-1').waitFor()
+  await page.getByTestId('graph-media-audio:trim-1').waitFor({ state: 'attached' })
   const trimNode = await text(page, 'graph-node-audio-trim-1')
   assert.match(trimNode, /PCM 裁剪/)
   assert.match(trimNode, /来源:audio:pace/)
@@ -154,14 +154,18 @@ async function verifyReopenedTrim(page: Page, screenshot: string) {
   assert.equal(await page.getByTestId('graph-node-audio-trim-1').count(), 1)
   assert.equal(await page.getByTestId('audio-trim-confirm').isDisabled(), true)
   await page.getByTestId('audio-trim-panel').screenshot({ path: screenshot })
+  await switchMode(page, 'graph')
   await page.getByTestId('graph-delete-audio-trim-1').click()
   await waitAttr(page, 'graph-delete-result', 'state', 'ok')
   await output.waitFor({ state: 'detached', timeout: 2000 })
+  await switchMode(page, 'audio')
   assert.equal(await page.getByTestId('audio-trim-confirm').isEnabled(), true)
   await page.getByTestId('audio-trim-confirm').click()
+  await switchMode(page, 'graph')
   await page.getByTestId('graph-node-audio-trim-1').waitFor({ timeout: 5000 })
   await page.reload()
   await page.getByTestId('graph-node-audio-trim-1').waitFor({ timeout: 5000 })
+  await switchMode(page, 'audio')
   await waitAttr(page, 'audio-trim-panel', 'state', 'ready')
   assert.equal(await page.getByTestId('audio-trim-confirm').isDisabled(), true)
   await output.waitFor({ timeout: 3000 })
@@ -176,6 +180,7 @@ async function verifyReopenedTrim(page: Page, screenshot: string) {
     sessionStorage.setItem(key, JSON.stringify(graph))
   })
   await page.reload()
+  await switchMode(page, 'audio')
   await waitText(page, 'audio-trim-status', '裁剪音频与已保存的版本不一致')
   assert.equal(await output.count(), 0)
 }
@@ -184,6 +189,7 @@ test('音频裁剪：拖动选区与有限播放，取消保留原片，确认�
   const active = activeHarness()
   const { context, page, blocked } = await active.openPage()
   try {
+    await switchMode(page, 'audio')
     await verifyAudioCancelAndSelection(page)
     await verifyAudioPlayback(page)
     await verifyAudioOutput(page)

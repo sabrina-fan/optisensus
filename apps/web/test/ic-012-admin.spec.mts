@@ -6,6 +6,7 @@ import {
   assertAdminModels,
   assertOwnerSections,
   openAdminFromOverview,
+  openAdminSection,
   seedAdminFixtures,
   switchAdminWorkbench,
   updateSettingsViaUi,
@@ -41,6 +42,7 @@ test('工作台管理员从总览进入管理后台查看各区块并更新设�
 
   await switchAdminWorkbench(page, 'cy')
   await assertAdminModels(page, 'cy')
+  await openAdminSection(page, 'skills')
   await expect(page.getByTestId('admin-prompt-skip')).toBeVisible()
   await adminWebScreenshot(page, '02-admin-console-cy.png')
   await switchAdminWorkbench(page, 'ic')

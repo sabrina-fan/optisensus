@@ -16,7 +16,7 @@ export function GraphPanel(props: GraphPanelProps) {
   return (
     <section className={styles.panel} data-testid="graph-panel">
       <PanelHeader
-        title="1. 媒体节点、端口与连线"
+        title="节点与端口"
         meta={
           <span
             data-testid="graph-summary"

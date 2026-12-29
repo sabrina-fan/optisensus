@@ -153,9 +153,7 @@ function MemberSectionHead({
     <div className={styles.sectionHead}>
       <div>
         <h3>选择授权模型并调用</h3>
-        <p className={styles.hint}>
-          普通成员只能看到并选择当前工作台已发布且已授权的模型配置。未授权、已停用或授权失效的配置会直接禁用并提示原因。
-        </p>
+        <p className={styles.hint}>仅显示当前工作台已发布且已授权的模型；不可用项会禁用并说明原因。</p>
       </div>
       <MemberToolbar
         purposes={purposes}

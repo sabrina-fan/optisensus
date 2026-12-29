@@ -1,7 +1,7 @@
 'use client'
 
 import { ActionButton, AuthScreen, FormMessage as SharedFormMessage, TextField } from '@optisensus/ui'
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { AUTH_BRAND } from './shell-config.ts'
 
 export function AuthShell({
@@ -90,4 +90,20 @@ export function AuthSubmit({
       testId={testId}
     />
   )
+}
+
+export function useAuthBusy() {
+  const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
+  function start(): boolean {
+    if (inFlight.current) return false
+    inFlight.current = true
+    setBusy(true)
+    return true
+  }
+  function stop(): void {
+    inFlight.current = false
+    setBusy(false)
+  }
+  return { busy, start, stop }
 }

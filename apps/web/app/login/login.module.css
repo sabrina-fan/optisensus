@@ -79,7 +79,7 @@
 @media (max-width: 860px) {
   .login {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(200px, 0.8fr) auto;
+    grid-template-rows: auto minmax(170px, 30dvh) auto;
     grid-template-areas: 'bar' 'artwork' 'form';
   }
 }

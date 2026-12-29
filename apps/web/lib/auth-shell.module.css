@@ -1,0 +1,90 @@
+.page {
+  min-height: 100dvh;
+  background: var(--os-color-surface);
+  --serif: 'Iowan Old Style', Palatino, 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
+}
+
+.page :global(.os-skip-link:focus) {
+  top: 60px;
+}
+
+.page :global(.os-auth-shell) {
+  min-height: 100dvh;
+  background:
+    radial-gradient(
+      90% 70% at 100% 0%,
+      color-mix(in srgb, var(--os-color-accent) 9%, transparent),
+      transparent 55%
+    ),
+    var(--os-color-surface);
+}
+
+.page :global(.os-auth-topbar) {
+  max-width: none;
+  min-height: 52px;
+  padding: 5px 22px;
+  background: var(--os-color-topbar);
+  border-bottom: 1px solid var(--os-color-border);
+}
+
+.page :global(.os-auth-main) {
+  align-items: center;
+  padding: clamp(24px, 6vw, 72px);
+}
+
+.page :global(.os-auth-card) {
+  width: min(380px, 100%);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.page :global(.os-auth-card .os-eyebrow) {
+  margin: 0;
+}
+
+.page :global(.os-auth-card h1) {
+  margin: 10px 0 6px;
+  font: 500 28px/1.15 var(--serif);
+}
+
+.page :global(.os-auth-card .os-lede) {
+  max-width: 46ch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--os-color-text-muted);
+}
+
+.page :global(.os-auth-card .os-lede strong) {
+  color: var(--os-color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.page :global(.auth-form) {
+  margin-top: 18px;
+  gap: 14px;
+}
+
+.page :global(.os-field) {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.page :global(.auth-links) {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .page :global(.os-auth-topbar) {
+    padding: 5px 16px;
+  }
+
+  .page :global(.os-auth-card h1) {
+    font-size: 26px;
+  }
+}

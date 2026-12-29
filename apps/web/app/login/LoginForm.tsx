@@ -2,7 +2,7 @@
 
 import { StateView } from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
-import { AuthField, AuthShell, AuthSubmit, FormMessage } from '../../lib/auth-ui.tsx'
+import { AuthField, AuthShell, AuthSubmit, FormMessage, useAuthBusy } from '../../lib/auth-ui.tsx'
 import { asRecord, readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 
 function SessionExpiredNotice() {
@@ -23,11 +23,11 @@ export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { busy, start, stop } = useAuthBusy()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setBusy(true)
+    if (!start()) return
     setError('')
     try {
       const response = await fetch('/api/auth/sign-in/email', {
@@ -39,7 +39,6 @@ export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean
       })
       const payload = await readJsonRecord(response)
       if (!response.ok) {
-        setBusy(false)
         setError(safeErrorMessage(payload, '邮箱或密码错误'))
         return
       }
@@ -47,7 +46,8 @@ export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean
       window.location.replace(user?.mustChangePassword === true ? '/change-password' : '/login/complete')
     } catch {
       setError('业务服务暂不可用，请稍后重试')
-      setBusy(false)
+    } finally {
+      stop()
     }
   }
 

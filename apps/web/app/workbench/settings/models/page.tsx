@@ -21,6 +21,7 @@ import {
 } from '../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../WorkbenchShell.tsx'
 import { ModelSettingsPanel } from './ModelSettingsPanel.tsx'
+import pageStyles from './ModelSettingsPage.module.css'
 
 export const metadata: Metadata = {
   title: '模型配置 · Optisensus',
@@ -138,23 +139,23 @@ function Switcher({
     })),
   )
   if (items.length === 0) {
-    return <p className="model-settings-switcher-empty">当前账号暂无可用工作台。</p>
+    return <p className={pageStyles.switcherEmpty}>当前账号暂无可用工作台。</p>
   }
   return (
     <nav
-      className="model-settings-switcher"
+      className={pageStyles.switcher}
       data-testid="model-settings-workbench-switcher"
       aria-label="选择工作台"
     >
-      <span className="model-settings-switcher-label">切换工作空间 / 工作台</span>
-      <div className="model-settings-switcher-links">
+      <span className={pageStyles.switcherLabel}>切换工作台</span>
+      <div className={pageStyles.switcherLinks}>
         {items.map((item) => {
           const active = item.workspaceId === selected.workspaceId && item.workbench === selected.workbench
           const href = `/workbench/settings/models?workspaceId=${encodeURIComponent(item.workspaceId)}&workbench=${item.workbench}`
           return (
             <a
               key={`${item.workspaceId}:${item.workbench}`}
-              className="model-settings-switcher-link"
+              className={pageStyles.switcherLink}
               href={href}
               data-testid="model-settings-workbench-link"
               data-workspace-id={item.workspaceId}
@@ -174,7 +175,7 @@ function Switcher({
 function SettingsMeta({ detail }: { detail: WorkbenchDetail }) {
   const canManage = canConfigure(detail)
   return (
-    <dl className="meta">
+    <dl className={pageStyles.meta}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="model-settings-workspace">{detail.workspace.name}</dd>
@@ -195,7 +196,7 @@ function SettingsMeta({ detail }: { detail: WorkbenchDetail }) {
         <dt>配置权限</dt>
         <dd data-testid="model-settings-permission" data-can-manage={String(canManage)}>
           {canManage
-            ? '可维护本工作台选择与业务参数（共享目录仅限平台管理员）'
+            ? '可维护本台选择与业务参数；共享目录仅平台管理员可改'
             : `仅可选择授权模型（${permissionLabel(detail.canWrite)}）`}
         </dd>
       </div>
@@ -220,7 +221,7 @@ function WorkbenchSettingsView({
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className="os-card workbench-card detail-card"
+        className={`os-card workbench-card detail-card ${pageStyles.page}`}
         data-testid="model-settings-page"
         data-workspace-id={detail.workspace.id}
         data-workbench={detail.workbench}
@@ -231,7 +232,7 @@ function WorkbenchSettingsView({
             <p className="eyebrow">WORKBENCH · 系统设置</p>
             <h1>模型配置</h1>
             <p className="lede">
-              查看当前工作台已授权的共享模型，维护本工作台默认选择及允许的业务参数。共享模型目录、凭据与版本发布由平台管理员统一维护，页面与接口响应不包含任何密钥。
+              查看已授权模型，维护本台默认选择与业务参数。共享目录、凭据与版本发布由平台管理员维护，页面不展示任何密钥。
             </p>
           </div>
           <div className="detail-header-actions">

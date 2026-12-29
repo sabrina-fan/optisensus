@@ -140,7 +140,7 @@ export function AdminSettingsSection({
     <section className={styles.section} data-testid="admin-settings-section">
       <AdminSectionHeader
         title="工作空间设置"
-        description="更新工作空间名称；变更写入访问审计与可观测性审计记录。"
+        description="更新工作空间名称；变更写入审计并同步导航。"
         badge={<span className={styles.countBadge}>{workbenches.length} 个工作台</span>}
       />
       {editor.state.loading && !editor.state.data ? (

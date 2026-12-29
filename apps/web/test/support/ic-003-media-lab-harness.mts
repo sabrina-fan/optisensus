@@ -107,6 +107,16 @@ export async function waitText(page: Page, testId: string, part: string, timeout
   )
 }
 
+export type LabMode = 'graph' | 'waveform' | 'mask' | 'audio' | 'video' | 'timing'
+
+export async function switchMode(page: Page, mode: LabMode): Promise<void> {
+  await page.waitForFunction(
+    () => document.querySelector('[data-testid="media-lab"]')?.getAttribute('data-ready') === 'true',
+  )
+  await page.getByTestId(`media-mode-${mode}`).click()
+  await page.getByTestId(`media-panel-${mode}`).waitFor({ state: 'visible' })
+}
+
 export async function dragBy(page: Page, handleTestId: string, dx: number, dy = 0): Promise<void> {
   const handle = page.getByTestId(handleTestId)
   const box = await handle.boundingBox()

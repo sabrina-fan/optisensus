@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { AuthField, AuthShell, AuthSubmit, FormMessage } from '../../lib/auth-ui.tsx'
+import { AuthField, AuthShell, AuthSubmit, FormMessage, useAuthBusy } from '../../lib/auth-ui.tsx'
 import { readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 
 export function ChangePasswordForm({
@@ -15,11 +15,11 @@ export function ChangePasswordForm({
   const [newPassword, setNewPassword] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const { busy, start, stop } = useAuthBusy()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setBusy(true)
+    if (!start()) return
     setError('')
     try {
       const failure = await submitNewPassword(currentPassword, newPassword)
@@ -33,7 +33,7 @@ export function ChangePasswordForm({
     } catch {
       setError('业务服务暂不可用，请稍后重试')
     } finally {
-      setBusy(false)
+      stop()
     }
   }
 

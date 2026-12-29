@@ -167,6 +167,7 @@ test('MP-005-C 工作空间所有者仅见共享只读目录并维护本工作�
   await page.goto(`${services.webBase}/workbench/admin?workspaceId=${services.workspaceId}`, {
     waitUntil: 'networkidle',
   })
+  await page.getByTestId('admin-section-tab-models').click()
   await expect(page.getByTestId('admin-models-section')).toBeVisible()
   await expect(page.getByTestId('admin-models-profiles')).toBeVisible()
   await expect(page.getByTestId('admin-model-credentials')).toHaveCount(0)
