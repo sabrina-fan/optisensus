@@ -1,5 +1,7 @@
 'use client'
 
+import { useRef } from 'react'
+import { useSelectionController } from './useSelectionController.ts'
 import { FormMessage } from '@optisensus/ui'
 import { LibraryItems } from './LibraryItems.tsx'
 import { LocalSelection } from './LocalSelection.tsx'
@@ -19,6 +21,8 @@ export function LibraryWorkspace({
   initialBookId: string
 }) {
   const data = useLibraryData(base)
+  const controller = useSelectionController(base, initialBookId)
+  const bookField = useRef<HTMLInputElement>(null)
   return (
     <div className={styles.page} data-testid="library-workspace">
       {data.loadError ? (
@@ -27,24 +31,51 @@ export function LibraryWorkspace({
         </FormMessage>
       ) : null}
       {data.loading ? <p className={styles.panelNote}>正在加载项目素材集…</p> : null}
-      <LocalSelection base={base} options={data.options} canWrite={canWrite} onItemsChanged={data.refresh} />
-      <LibraryItems
-        frameBase={frameBase}
-        items={data.items}
-        options={data.options}
-        canWrite={canWrite}
-        busyItemId={data.busyItemId}
-        onDelete={(itemId) => {
-          void data.remove(itemId)
-        }}
-      />
+      <MediaLinks count={data.items.length} />
+      <div className={styles.collection}>
+        <LocalSelection
+          base={base}
+          options={data.options}
+          canWrite={canWrite}
+          onItemsChanged={data.refresh}
+        />
+        <LibraryItems
+          frameBase={frameBase}
+          items={data.items}
+          options={data.options}
+          canWrite={canWrite}
+          busyItemId={data.busyItemId}
+          onFill={(item) => {
+            controller.setForm((form) => ({
+              ...form,
+              bookId: item.bookId ?? form.bookId,
+              purpose: item.purpose,
+            }))
+            bookField.current?.focus()
+            bookField.current?.scrollIntoView({ block: 'center' })
+          }}
+          onDelete={(itemId) => {
+            void data.remove(itemId)
+          }}
+        />
+      </div>
       <SelectionPanel
-        base={base}
+        controller={controller}
+        bookField={bookField}
         items={data.items}
         options={data.options}
         canWrite={canWrite}
-        initialBookId={initialBookId}
       />
     </div>
+  )
+}
+
+function MediaLinks({ count }: { count: number }) {
+  return (
+    <nav aria-label="素材操作" className={styles.links}>
+      <a href="#import-media">导入素材</a>
+      <a href="#library-items">项目素材（{count}）</a>
+      <a href="#auto-select">自动选镜</a>
+    </nav>
   )
 }

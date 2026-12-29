@@ -1,3 +1,4 @@
+import layout from './copy-layout.module.css'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -143,7 +144,7 @@ function LibraryPageMeta({
   project: { id: string; name: string; canWrite: boolean }
 }) {
   return (
-    <dl className="meta">
+    <dl className={layout.context}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="library-workspace-name">{detail.workspace.name}</dd>
@@ -175,23 +176,20 @@ function LibraryPageView({
 }) {
   const base = libraryBasePath(detail.workspace.id, project.id)
   return (
-    <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
+    <WorkbenchShell
+      mainClassName={layout.main}
+      navigation={navigation}
+      activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}
+    >
       <section
-        className="os-card workbench-card detail-card"
+        className={`os-card workbench-card detail-card ${layout.shell}`}
         data-testid="library-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">CY · 本地素材与自动选镜</p>
-            <h1>本地素材与自动选镜</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：选择本机文件或文件夹按需上传，重新选择时比对变更，并按图书、用途与分类自动选镜。
-            </p>
-          </div>
+        <header className={layout.heading}>
+          <h1>素材库</h1>
           <a
             className="os-button os-button--ghost back-link"
             href={`/workbench/cy?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
@@ -199,7 +197,7 @@ function LibraryPageView({
           >
             返回工作台
           </a>
-        </div>
+        </header>
         <LibraryPageMeta detail={detail} project={project} />
         <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="library" />
         <LibraryWorkspace

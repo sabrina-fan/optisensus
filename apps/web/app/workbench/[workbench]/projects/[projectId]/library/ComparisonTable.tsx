@@ -195,9 +195,17 @@ export function ComparisonTable(props: {
 }) {
   return (
     <>
-      <ComparisonSummary comparison={props.comparison} />
-      <ComparisonRows {...props} />
-      <IgnoredRows comparison={props.comparison} />
+      <details
+        open={
+          props.comparison.counts.added + props.comparison.counts.changed + props.comparison.counts.ignored >
+          0
+        }
+      >
+        <summary>比对明细 · {props.comparison.files.length} 项</summary>
+        <ComparisonSummary comparison={props.comparison} />
+        <ComparisonRows {...props} />
+        <IgnoredRows comparison={props.comparison} />
+      </details>
     </>
   )
 }

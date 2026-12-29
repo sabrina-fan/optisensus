@@ -1,0 +1,129 @@
+.main:global(.os-main) {
+  max-width: 1380px;
+  padding: clamp(10px, 1.6vw, 24px);
+}
+.shell:global(.detail-card) {
+  max-width: none;
+  min-width: 0;
+  padding: clamp(14px, 1.55vw, 24px);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.heading,
+.context,
+.context > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.heading {
+  justify-content: space-between;
+}
+.heading h1 {
+  margin: 0;
+  font-size: clamp(23px, 2.2vw, 32px);
+  letter-spacing: -0.02em;
+}
+.context {
+  margin: 12px 0 0;
+  gap: 6px 20px;
+  font-size: 13px;
+}
+.context dd {
+  margin: 0;
+  font-weight: 600;
+}
+.context dt {
+  color: var(--os-color-text-muted);
+}
+.shell :is(button, input, textarea, select, summary, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
+}
+.shell :is(button, input, textarea, select) {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.shell :is(input, textarea)::placeholder {
+  color: var(--os-color-text-muted);
+  opacity: 1;
+}
+.shell :is(summary, button:enabled, select:enabled) {
+  cursor: pointer;
+}
+.shell summary {
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--os-color-accent);
+  font-weight: 600;
+}
+.shell :is(section, input, textarea, summary) {
+  scroll-margin-top: 84px;
+}
+.shell :is(button:enabled, summary):hover {
+  border-color: var(--os-color-accent);
+}
+@media (max-width: 760px) {
+  .shell > nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    padding-inline: 4px;
+    margin-block: 10px;
+    scroll-padding-inline: 8px;
+  }
+  .shell > nav a {
+    flex: none;
+  }
+  .shell h2 {
+    font-size: 16px;
+  }
+  .shell :is(button, select, input:not([type='checkbox'], [type='file'])) {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell :is(button, select, summary, a) {
+    transition:
+      background-color 150ms,
+      border-color 150ms;
+  }
+  .shell details[open] > :not(summary) {
+    animation: reveal 150ms ease-out;
+  }
+  .shell button:enabled:active {
+    transform: translateY(1px);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+.shell:global(.detail-card) {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  padding: 6px;
+}
+.shell > nav {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+  margin-block: 12px;
+  padding: 8px 4px;
+  gap: 4px;
+}
+.shell > nav a {
+  flex: none;
+  border-radius: 4px;
+}
+.shell > nav a:not([aria-current]) {
+  border-color: transparent;
+}
+.shell .context {
+  margin-top: 6px;
+}

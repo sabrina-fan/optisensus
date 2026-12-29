@@ -8,21 +8,6 @@ import { selectedCountOf } from './local-selection-model.ts'
 import styles from './library.module.css'
 import { useLocalSelection } from './useLocalSelectionState.ts'
 
-function LocalSelectionHeader({ comparing }: { comparing: boolean }) {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <h2>1. 选择本机文件或文件夹</h2>
-        <p className={styles.panelNote}>
-          在网页选择本机文件或整个文件夹，先按相对路径与 SHA-256
-          比对项目素材集；只有勾选的新增或变更文件才会上传。
-        </p>
-      </div>
-      {comparing ? <span className="count-badge">正在计算摘要并比对…</span> : null}
-    </div>
-  )
-}
-
 function LocalFilePickers({ onFiles }: { onFiles: (files: File[]) => void }) {
   const directoryRef = useRef<HTMLInputElement | null>(null)
 
@@ -62,9 +47,6 @@ function LocalFilePickers({ onFiles }: { onFiles: (files: File[]) => void }) {
           onChange={choose}
         />
       </label>
-      <span className={styles.muted}>
-        支持 mp4、mov、m4v、webm、png、jpg、jpeg、webp，单个文件不超过 300MB。
-      </span>
     </div>
   )
 }
@@ -104,7 +86,7 @@ function UploadSettings({
           data-testid="upload-book-id"
           value={bookId}
           maxLength={16}
-          placeholder="16 位十六进制，如 abcdef0123456789"
+          placeholder="16 位十六进制"
           onChange={(event) => onBookId(event.target.value)}
         />
       </label>
@@ -174,20 +156,31 @@ export function LocalSelection({
   const selectedCount = selectedCountOf(state.comparison, state.selected)
   const busy = state.comparing || state.uploading
   return (
-    <section className={styles.panel} data-testid="local-selection-panel">
-      <LocalSelectionHeader comparing={state.comparing} />
-      <LocalFilePickers
-        onFiles={(files) => {
-          void state.chooseFiles(files)
-        }}
-      />
-      <UploadSettings
-        options={options}
-        purpose={state.purpose}
-        bookId={state.bookId}
-        onPurpose={state.setPurpose}
-        onBookId={state.setBookId}
-      />
+    <section className={styles.panel} id="import-media" tabIndex={-1} data-testid="local-selection-panel">
+      <div className={styles.importRow}>
+        <LocalFilePickers
+          onFiles={(files) => {
+            void state.chooseFiles(files)
+          }}
+        />
+        <UploadSettings
+          options={options}
+          purpose={state.purpose}
+          bookId={state.bookId}
+          onPurpose={state.setPurpose}
+          onBookId={state.setBookId}
+        />
+        <UploadActions
+          canWrite={canWrite}
+          disabled={busy}
+          uploading={state.uploading}
+          selectedCount={selectedCount}
+          onUpload={() => {
+            void state.uploadSelected()
+          }}
+        />
+      </div>
+      {state.comparing && <span role="status">正在比对…</span>}
       <LocalFeedback error={state.error} notice={state.notice} />
       {state.comparison ? (
         <ComparisonTable
@@ -201,18 +194,9 @@ export function LocalSelection({
         />
       ) : (
         <p className={styles.panelNote} data-testid="local-empty">
-          尚未选择文件。选择后会显示新增、变更、未变、移除与忽略项。
+          MP4、MOV、M4V、WebM、PNG、JPG、JPEG、WebP · 单个文件上限 300 MB
         </p>
       )}
-      <UploadActions
-        canWrite={canWrite}
-        disabled={busy}
-        uploading={state.uploading}
-        selectedCount={selectedCount}
-        onUpload={() => {
-          void state.uploadSelected()
-        }}
-      />
     </section>
   )
 }
