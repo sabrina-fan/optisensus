@@ -84,7 +84,7 @@ export function EditFlowList({
       </div>
       {flows.length === 0 ? (
         <p className={styles.note} data-testid="edit-list-empty">
-          新建审批后，流程会出现在这里。
+          {onRemove ? '新建审批后，流程会出现在这里。' : '这个项目还没有审批流程。'}
         </p>
       ) : (
         <ul className={styles.list}>

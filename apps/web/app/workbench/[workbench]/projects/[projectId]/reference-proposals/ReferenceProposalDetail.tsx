@@ -32,27 +32,22 @@ function DetailActions({
           当前启用
         </span>
       ) : null}
-      <button
-        type="button"
-        className="os-button os-button--primary"
-        data-testid="reference-activate"
-        disabled={disabled}
-        onClick={() => void onActivate(proposal.proposalId)}
-      >
-        {proposal.isActive ? '已启用' : '启用此提案'}
-      </button>
+      {canWrite && (
+        <button
+          type="button"
+          className="os-button os-button--primary"
+          data-testid="reference-activate"
+          disabled={disabled}
+          onClick={() => void onActivate(proposal.proposalId)}
+        >
+          {proposal.isActive ? '已启用' : '启用此提案'}
+        </button>
+      )}
     </div>
   )
 }
 
-export function ReferenceProposalDetail({
-  proposal,
-  layouts,
-  busy,
-  canWrite,
-  onSave,
-  onActivate,
-}: {
+type DetailProps = {
   proposal: ReferenceProposal | null
   layouts: ReferenceLayoutOption[]
   busy: boolean
@@ -63,7 +58,15 @@ export function ReferenceProposalDetail({
     changes: Partial<ReferenceProposalContent>,
   ) => Promise<void>
   onActivate: (proposalId: string) => Promise<void>
-}) {
+}
+export function ReferenceProposalDetail({
+  proposal,
+  layouts,
+  busy,
+  canWrite,
+  onSave,
+  onActivate,
+}: DetailProps) {
   if (!proposal) return null
   return (
     <section
@@ -87,21 +90,55 @@ export function ReferenceProposalDetail({
       </div>
       {!proposal.matchesCurrentSource ? (
         <p className={styles.warning} data-testid="reference-stale-note">
-          该提案绑定的参考片来源与当前来源不一致，不可启用以避免冒用新来源；请基于当前参考片重新分析并生成提案。
+          该提案绑定的参考片来源与当前来源不一致，不可启用。
+          {canWrite && '请基于当前参考片重新分析并生成提案。'}
         </p>
       ) : null}
       <ReferenceProposalSource proposal={proposal} />
       <ReferenceModelTrace proposal={proposal} />
       <ReferenceCitationList proposal={proposal} />
-      <ReferenceProposalEditor
-        key={`${proposal.proposalId}:${proposal.revision}`}
-        proposal={proposal}
-        layouts={layouts}
-        busy={busy}
-        canWrite={canWrite}
-        onSave={onSave}
-      />
+      {canWrite ? (
+        <ReferenceProposalEditor
+          key={`${proposal.proposalId}:${proposal.revision}`}
+          proposal={proposal}
+          layouts={layouts}
+          busy={busy}
+          canWrite={canWrite}
+          onSave={onSave}
+        />
+      ) : (
+        <ProposalFacts content={proposal.content} layouts={layouts} />
+      )}
       <ReferenceProposalHistory proposal={proposal} />
     </section>
+  )
+}
+
+function ProposalFacts({
+  content,
+  layouts,
+}: {
+  content: ReferenceProposalContent
+  layouts: ReferenceLayoutOption[]
+}) {
+  return (
+    <dl className={styles.facts}>
+      <div>
+        <dt>当前排版</dt>
+        <dd>{layouts.find((l) => l.key === content.layoutKey)?.name ?? content.layoutKey}</dd>
+      </div>
+      <div>
+        <dt>配色</dt>
+        <dd>{content.palette.join(' / ')}</dd>
+      </div>
+      <div>
+        <dt>字体</dt>
+        <dd>{content.typography}</dd>
+      </div>
+      <div>
+        <dt>动效</dt>
+        <dd>{content.motionNotes.join('；')}</dd>
+      </div>
+    </dl>
   )
 }

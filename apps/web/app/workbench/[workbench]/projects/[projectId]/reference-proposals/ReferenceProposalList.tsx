@@ -23,11 +23,13 @@ function ProposalTags({ proposal }: { proposal: ReferenceProposal }) {
 }
 
 export function ReferenceProposalList({
+  canWrite,
   proposals,
   selectedId,
   busy,
   onSelect,
 }: {
+  canWrite: boolean
   proposals: ReferenceProposal[]
   selectedId: string | null
   busy: string | null
@@ -36,16 +38,16 @@ export function ReferenceProposalList({
   return (
     <section id="proposals" tabIndex={-1} className={styles.panel} data-testid="reference-proposal-panel">
       <div className={styles.panelHead}>
-        <div>
-          <h2>提案列表</h2>
-        </div>
+        <h2>提案列表</h2>
         <span className={styles.badge} data-testid="reference-proposal-count">
           {proposals.length} 份提案
         </span>
       </div>
       {proposals.length === 0 ? (
         <p className={styles.note} data-testid="reference-proposal-empty">
-          暂无风格提案。无参考片时可选择排版方案；有参考片时先分析区间再经模型网关生成。
+          {canWrite
+            ? '暂无风格提案。无参考片时可选择排版方案；有参考片时先分析区间再经模型网关生成。'
+            : '这个项目还没有风格提案。'}
         </p>
       ) : (
         <ul className={styles.proposalList}>

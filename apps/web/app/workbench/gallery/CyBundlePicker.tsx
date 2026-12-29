@@ -6,7 +6,12 @@ import { bundleClient, type BundleSummary, type BundleResource } from '../../../
 import { projectEditorHref } from '../../../lib/editor-delivery-model.ts'
 import styles from './cy-bundle.module.css'
 
-type Action = { label: string; apply: (item: BundleResource) => Promise<string>; disabled?: boolean }
+type Action = {
+  secondary?: boolean
+  label: string
+  apply: (item: BundleResource) => Promise<string>
+  disabled?: boolean
+}
 type Props = {
   workspaceId: string
   kind: 'cy-style' | 'cy-sound' | 'cy-guide'
@@ -282,7 +287,7 @@ function Selected({ props, state }: { props: Props; state: PickerState }) {
           {controls}
           {actions(item).map((a) => (
             <button
-              className="os-button os-button--primary"
+              className={a.secondary ? 'os-button os-button--secondary' : 'os-button os-button--primary'}
               type="button"
               key={a.label}
               disabled={a.disabled}

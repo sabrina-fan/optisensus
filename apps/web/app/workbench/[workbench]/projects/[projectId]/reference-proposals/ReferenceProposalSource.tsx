@@ -3,6 +3,7 @@
 import { referenceSecondsLabel } from '../../../../../../lib/reference-proposal-model.ts'
 import type { ReferenceProposal } from '../../../../../../lib/reference-proposal-types.ts'
 import { ReferenceVerification } from './ReferenceVerification.tsx'
+import { referenceAssetLabel } from './reference-asset-label.ts'
 import styles from './reference.module.css'
 
 export function ReferenceProposalSource({ proposal }: { proposal: ReferenceProposal }) {
@@ -37,9 +38,7 @@ export function ReferenceProposalSource({ proposal }: { proposal: ReferencePropo
       <dl className={styles.facts}>
         <div>
           <dt>参考片</dt>
-          <dd>
-            {source.source.name} · {source.source.fileName}
-          </dd>
+          <dd>{referenceAssetLabel(source.source)}</dd>
         </div>
         <div>
           <dt>分析区间</dt>

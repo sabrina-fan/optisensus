@@ -36,10 +36,12 @@ function SourceDetail({ detail }: { detail: Record<string, unknown> }) {
 }
 
 export function ReferenceCurrentSource({
+  canWrite,
   overview,
   busy,
   onRefresh,
 }: {
+  canWrite: boolean
   overview: ReferenceOverview
   busy: boolean
   onRefresh: () => Promise<void>
@@ -47,6 +49,8 @@ export function ReferenceCurrentSource({
   const { state } = overview
   return (
     <section
+      id={canWrite ? undefined : 'reference-interval'}
+      tabIndex={-1}
       className={styles.panel}
       data-testid="reference-current-source"
       data-kind={state.kind}
@@ -60,6 +64,8 @@ export function ReferenceCurrentSource({
           <div className={styles.note}>
             {state.kind === 'reference' ? (
               <SourceDetail detail={state.detail} />
+            ) : !canWrite ? (
+              '暂无区间关键帧。'
             ) : (
               '无参考片时展示多套排版供选择；选择视频参考片后按区间提取关键帧并生成风格提案。'
             )}

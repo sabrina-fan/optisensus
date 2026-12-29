@@ -46,7 +46,7 @@ function useSelection(props: Props, vision: VisionState) {
   const scope = { actor, projectId, workspaceId, assetsBase }
   const [choice, set] = useState('')
   const [pending, wait] = useState(false)
-  const ready = !!state.overview && !!actor
+  const ready = props.canWrite && !!state.overview && !!actor
   const [restored, done] = useState(false)
   function accept(result: Omit<Choice, 'temporary'>) {
     state.patch({ assets: result.assets, selectedAssetKey: result.key, error: null, notice: null })
@@ -83,7 +83,9 @@ function useSelection(props: Props, vision: VisionState) {
     forgetChoice(scope, vision.draft.reference)
     set('')
   }
-  const study = withSelection(vision, vision.busy || pending || (ready && !restored), clear)
+  const study = props.canWrite
+    ? withSelection(vision, vision.busy || pending || (ready && !restored), clear)
+    : vision
   async function apply(item: BundleResource) {
     if (study.busy || !props.canWrite) throw new Error('当前不可更换参考片')
     wait(true)

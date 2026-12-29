@@ -152,7 +152,8 @@ function ReferenceButtons({
   canWrite: boolean
   handlers: HistoryEntryHandlers
 }) {
-  const disabled = !canWrite || blocked
+  if (!canWrite) return null
+  const disabled = blocked
   return (
     <>
       <button

@@ -127,6 +127,9 @@ async function useSample(page: Page) {
   await gallery.getByRole('button', { name: '用样片作参考' }).click()
   await expect(choice).toHaveValue(/.+:.+/u, { timeout: 20000 })
   const asset = await choice.inputValue()
+  for (const selector of [choice, page.getByTestId('reference-asset-select')]) {
+    await expect(selector.locator('option:checked')).toHaveText('OPUS-001-v1.mp4')
+  }
   await expect(page.getByTestId('reference-asset-select')).toHaveValue(asset)
   await expect(vision.getByLabel('口播文案')).toHaveValue('保留原片旁白')
   await expect(vision.getByRole('checkbox')).not.toBeChecked()

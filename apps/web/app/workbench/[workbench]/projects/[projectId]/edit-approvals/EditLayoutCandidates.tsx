@@ -83,7 +83,7 @@ function LayoutCard({
   candidate: EditLayoutCandidate
   locked: boolean
   disabled: boolean
-  onChoose: (slot: EditLayoutSlot) => void
+  onChoose: ((slot: EditLayoutSlot) => void) | undefined
 }) {
   return (
     <article
@@ -111,17 +111,19 @@ function LayoutCard({
       ) : (
         <p className={styles.hint}>暂无画面</p>
       )}
-      <button
-        type="button"
-        className="os-button os-button--primary"
-        data-testid="edit-select-layout"
-        data-slot={candidate.slot}
-        data-layout-key={candidate.layoutKey}
-        disabled={disabled || !preview || !candidate.boxes}
-        onClick={() => onChoose(candidate.slot)}
-      >
-        {locked ? '重新确认并生成新样片' : '确认此画面并生成样片'}
-      </button>
+      {onChoose && (
+        <button
+          type="button"
+          className="os-button os-button--primary"
+          data-testid="edit-select-layout"
+          data-slot={candidate.slot}
+          data-layout-key={candidate.layoutKey}
+          disabled={disabled || !preview || !candidate.boxes}
+          onClick={() => onChoose(candidate.slot)}
+        >
+          {locked ? '重新确认并生成新样片' : '确认此画面并生成样片'}
+        </button>
+      )}
       <details className={styles.note}>
         <summary>排版参数</summary>
         {candidate.description}
@@ -168,7 +170,7 @@ export function EditLayoutCandidates({
             candidate={candidate}
             locked={lockedSlot === candidate.slot}
             disabled={disabled}
-            onChoose={onChoose}
+            onChoose={canWrite ? onChoose : undefined}
           />
         ))}
       </div>

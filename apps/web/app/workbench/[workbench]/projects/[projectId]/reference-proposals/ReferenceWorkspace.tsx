@@ -9,7 +9,7 @@ import {
 } from '../../../../../../lib/reference-proposal-client.ts'
 import { ReferenceStudio } from './ReferenceStudio.tsx'
 import type { WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
-import { ReferenceAnalyzePanel } from './ReferenceAnalyzePanel.tsx'
+import { AssetField, ReferenceAnalyzePanel } from './ReferenceAnalyzePanel.tsx'
 import { ReferenceCurrentSource } from './ReferenceCurrentSource.tsx'
 import { ReferenceFramesPanel } from './ReferenceFramesPanel.tsx'
 import { ReferenceLayoutPanel } from './ReferenceLayoutPanel.tsx'
@@ -44,7 +44,7 @@ function WorkspaceMessages({
       ) : null}
       {!canWrite ? (
         <p className={styles.readonlyNote} data-testid="reference-readonly-note">
-          当前账号为只读成员：可查看排版、参考片分析、关键帧、提案与追溯信息，不能分析、编辑或启用提案。
+          只读模式，可浏览研究记录、关键帧与提案。
         </p>
       ) : null}
     </>
@@ -63,11 +63,17 @@ function WorkspaceBody({
   const overview = state.overview
   return (
     <>
-      <ReferenceCurrentSource overview={overview} busy={busy} onRefresh={state.refresh} />
+      <ReferenceCurrentSource canWrite={canWrite} overview={overview} busy={busy} onRefresh={state.refresh} />
       <div className={styles.columns}>
         <div className={styles.stack}>
-          <ReferenceAnalyzePanel state={state} canWrite={canWrite} />
-          <ReferenceFramesPanel analysis={state.selectedAnalysis} />
+          {canWrite ? (
+            <ReferenceAnalyzePanel state={state} canWrite={canWrite} />
+          ) : (
+            state.assets.length > 1 && <AssetField state={state} busy={busy} />
+          )}
+          {canWrite || state.selectedAnalysis ? (
+            <ReferenceFramesPanel analysis={state.selectedAnalysis} />
+          ) : null}
           {overview.state.kind === 'no-reference' ? (
             <ReferenceLayoutPanel
               layouts={overview.layouts}
@@ -78,6 +84,7 @@ function WorkspaceBody({
           ) : null}
         </div>
         <ReferenceProposalList
+          canWrite={canWrite}
           proposals={overview.proposals}
           selectedId={state.selectedProposalId}
           busy={state.busy}

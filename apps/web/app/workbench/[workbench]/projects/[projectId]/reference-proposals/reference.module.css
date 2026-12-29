@@ -447,12 +447,26 @@
 .visionStrip {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  gap: 12px 8px;
+}
+.visionEvidence:has(> .visionStrip) {
+  container-type: inline-size;
+}
+@container (max-width: 30rem) {
+  .visionStrip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 17rem) {
+  .visionStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .visionStrip figure {
   margin: 0;
   min-width: 0;
-  font-size: 12px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
   color: var(--os-color-text-muted);
   text-align: center;
 }
@@ -465,16 +479,26 @@
   margin-bottom: 5px;
   background: var(--os-color-surface-muted);
 }
+.visionEvidence > .facts {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 0.875rem;
+}
+.visionEvidence > .facts > div {
+  grid-template-columns: 3em minmax(0, 1fr);
+  font-size: inherit;
+}
 .visionMotion {
   display: flex;
   gap: 16px;
   font-size: 13px;
   line-height: 1.6;
-  border-left: 3px solid var(--os-color-accent);
-  padding-left: 12px;
+  align-items: baseline;
 }
 .visionMotion strong {
-  min-width: 95px;
+  flex: none;
+  max-width: 100%;
   font-variant-numeric: tabular-nums;
 }
 @container (max-width: 680px) {

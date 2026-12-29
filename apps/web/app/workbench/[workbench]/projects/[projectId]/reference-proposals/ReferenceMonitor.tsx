@@ -53,19 +53,29 @@ function Player({ base, asset }: { base: string; asset: ReferenceVideoAsset }) {
   )
 }
 
-type MonitorProps = { base: string; assets: ReferenceVideoAsset[]; video: string; reference: string }
+type MonitorProps = {
+  canWrite: boolean
+  base: string
+  assets: ReferenceVideoAsset[]
+  video: string
+  reference: string
+}
 function monitorSource(video: string, reference: string, original: boolean) {
   const both = Boolean(video && reference && video !== reference)
   return { both, key: both && original ? video : reference || video }
 }
-export function ReferenceMonitor({ base, assets, video, reference }: MonitorProps) {
+export function ReferenceMonitor({ canWrite, base, assets, video, reference }: MonitorProps) {
   const [original, showOriginal] = useState(false)
   const { both, key } = monitorSource(video, reference, original)
   const asset = key ? assets.find((a) => referenceAssetKey(a) === key) : assets[0]
   if (!asset)
     return (
       <p className={styles.note}>
-        {key ? '所选版本不可用，请重新选片。' : '项目中暂无视频，可先从素材库添加。'}
+        {!canWrite
+          ? '当前视频版本不可用。'
+          : key
+            ? '所选版本不可用，请重新选片。'
+            : '项目中暂无视频，可先从素材库添加。'}
       </p>
     )
   return (
