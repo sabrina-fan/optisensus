@@ -1,4 +1,3 @@
-import { narrationPresetAccess } from './narration-access.ts'
 import { asRecord, readJsonRecord, type JsonRecord } from './identity-client.ts'
 import type { WorkbenchKind } from './workbench-model.ts'
 
@@ -72,12 +71,13 @@ export class BundleClientError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly response?: Response,
   ) {
     super(message)
     this.name = 'BundleClientError'
   }
 }
-async function request(path: string, body?: object) {
+async function send(path: string, body?: object) {
   const res = await fetch(path, {
     cache: 'no-store',
     redirect: 'error',
@@ -87,26 +87,12 @@ async function request(path: string, body?: object) {
       ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
       : {}),
   })
-  if (!res.ok) throw new BundleClientError(res.status, errorText(res.status))
+  if (!res.ok) throw new BundleClientError(res.status, errorText(res.status), res)
   return (await readJsonRecord(res)) ?? invalid()
 }
 export function bundleClient(workspaceId: string, workbench: WorkbenchKind) {
   const base =
     '/api/workbench/workspaces/' + encodeURIComponent(workspaceId) + '/workbenches/' + workbench + '/bundles'
-  async function send(url: string, body?: object) {
-    const access = workbench === 'jm' ? narrationPresetAccess(workspaceId) : undefined
-    access?.ensureActive()
-    const result = await request(url, body).catch(async (error: unknown) => {
-      if (access && error instanceof BundleClientError) {
-        if (error.status === 401) access.stop('expired')
-        if (error.status === 403) await access.verify()
-      }
-      throw error
-    })
-    if (access && (body || url === base)) await access.check()
-    access?.ensureActive()
-    return result
-  }
   const path = (id: string) => base + '/' + itemId(id)
   return {
     async list() {

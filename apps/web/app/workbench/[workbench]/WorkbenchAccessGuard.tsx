@@ -6,6 +6,7 @@ import { asRecord, readJsonRecord } from '../../../lib/identity-client.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { sha256HexOf } from '../../../lib/upload-stream.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { recordWorkbenchReview } from '../../../lib/workbench-review.ts'
 import { snapshotLoss } from './workbench-access-snapshot.ts'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 
@@ -217,7 +218,11 @@ function createAccessChecker(
     try {
       const body = await readJsonRecord(response.clone())
       if (body?.code === 'WORKBENCH_FORBIDDEN') stop('denied')
-      else if (!state.stopped) await check()
+      else if (!state.stopped) {
+        const revision = state.revision
+        const current = () => !state.stopped && revision === state.revision
+        if ((await check()) === null && current()) recordWorkbenchReview(response, { actor, detail, current })
+      }
     } catch {
       stop('unavailable')
     } finally {

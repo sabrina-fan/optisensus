@@ -151,3 +151,43 @@ test('JM 资料仍可见时项目复核失败不留存，明确撤权后移除�
     await cleared(page)
   })
 })
+
+test('JM 预设切宽与主题保留选择和手稿，无额外资料与授权请求', async ({ page }) => {
+  const paths: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path === '/api/workbench' || path.endsWith('/jm/tasks') || path.includes('/bundles'))
+      paths.push(
+        request.method() +
+          ' ' +
+          path
+            .replace(/.*\/bundles/u, 'bundles')
+            .replace(/bnd_[\da-f-]+/u, 'id')
+            .replace(/.*\/jm\/tasks/u, 'tasks'),
+      )
+  })
+  await exercise(page, async () => {
+    await expect(page.locator('img[src*="/bundles/"]')).toHaveCount(2)
+    await page.locator('img[src*="/bundles/"]').evaluateAll(async (nodes) => {
+      await Promise.all(nodes.map((node) => (node as HTMLImageElement).decode()))
+    })
+    const apply = await openPresets(page)
+    await expect(apply).toBeEnabled()
+    const initial = paths.slice()
+    for (const width of [390, 820, 1440]) {
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.emulateMedia({ colorScheme })
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+        await expect(apply).toBeEnabled()
+        await expect(page.getByTestId('narration-task-script')).toHaveValue('未保存的手稿')
+        await page.screenshot({
+          path: test.info().outputPath(width + '-' + colorScheme + '.png'),
+          animations: 'disabled',
+        })
+      }
+    }
+    console.log('preset requests', paths)
+    expect(paths).toEqual(initial)
+  })
+})

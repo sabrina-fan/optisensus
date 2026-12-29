@@ -258,7 +258,11 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
         onSave={props.onSaveSegments}
         speed={Number(form.speed)}
       >
-        <StudioLooks workspaceId={props.workspaceId} tour={form.kind === 'tour'} />
+        <StudioLooks
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          tour={form.kind === 'tour'}
+        />
         <RunPanel props={props} disabled={disabled} />
       </StoryboardPreview>
       <section className={studio.cast} id="jm-cast">

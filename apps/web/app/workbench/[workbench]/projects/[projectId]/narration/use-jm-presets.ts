@@ -1,8 +1,8 @@
-import { narrationPresetAccess } from '../../../../../../lib/narration-access.ts'
+import { jmPresetClient, type PresetRequests } from './jm-preset-requests.ts'
 import { segmentChange } from './jm-preset-segment.ts'
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { useLatestRequest } from './use-latest-request.ts'
-import { bundleClient, type BundleResource, type BundleSummary } from '../../../../../../lib/bundles.ts'
+import type { BundleResource, BundleSummary } from '../../../../../../lib/bundles.ts'
 import {
   applyPreset,
   directory,
@@ -17,7 +17,7 @@ import {
 function reason(error: unknown) {
   return error instanceof Error ? error.message : '预设读取失败，请重试。'
 }
-async function metadata(client: PresetClient, rows: BundleSummary[], cancelled: () => boolean) {
+async function metadata(client: PresetRequests, rows: BundleSummary[], cancelled: () => boolean) {
   const loaded: BundleResource[] = []
   let next = 0
   async function worker() {
@@ -33,7 +33,10 @@ async function metadata(client: PresetClient, rows: BundleSummary[], cancelled: 
   return loaded.filter(Boolean)
 }
 export function useDirectory(editor: PresetEditor, group: Group) {
-  const client = useMemo(() => bundleClient(editor.workspaceId, 'jm'), [editor.workspaceId])
+  const client = useMemo(
+    () => jmPresetClient(editor.workspaceId, editor.projectId),
+    [editor.workspaceId, editor.projectId],
+  )
   const [rows, setRows] = useState<BundleSummary[]>([])
   const [details, setDetails] = useState<BundleResource[]>([])
   const [loading, setLoading] = useState(true)
@@ -41,7 +44,6 @@ export function useDirectory(editor: PresetEditor, group: Group) {
   const [epoch, reload] = useState(0)
   const requests = useLatestRequest()
   useEffect(() => {
-    const access = narrationPresetAccess(editor.workspaceId)
     const ticket = requests.begin()
     const current = () => requests.isCurrent(ticket)
     setRows([])
@@ -49,19 +51,20 @@ export function useDirectory(editor: PresetEditor, group: Group) {
     setLoading(true)
     setError('')
     void client
-      .list()
-      .then(async ({ items }) => {
-        if (!current()) return
-        const type = group === 'jm-camera' ? 'jm-scene' : group
-        const data =
-          type === 'jm-scene' || type === 'jm-wardrobe'
-            ? await metadata(client, directory(items, type), () => !current())
-            : []
-        if (!current()) return
-        await access?.verify()
-        if (!current()) return
-        setDetails(data)
-        setRows(items)
+      .run(async (batch) => {
+        const result = await batch.directory(async (items) => {
+          if (!current()) return
+          const type = group === 'jm-camera' ? 'jm-scene' : group
+          const data =
+            type === 'jm-scene' || type === 'jm-wardrobe'
+              ? await metadata(batch, directory(items, type), () => !current())
+              : []
+          if (!current()) return
+          return { items, data }
+        })
+        if (!current() || !result) return
+        setDetails(result.data)
+        setRows(result.items)
       })
       .catch((e) => {
         if (current()) setError(reason(e))
@@ -72,15 +75,11 @@ export function useDirectory(editor: PresetEditor, group: Group) {
     return () => {
       requests.invalidate()
     }
-  }, [client, group, epoch, requests, editor.workspaceId])
+  }, [client, group, epoch, requests])
   return { client, rows, details, loading, error, refresh: () => reload((x) => x + 1) }
 }
 
-async function preview(
-  client: PresetClient,
-  row: BundleSummary,
-  access: ReturnType<typeof narrationPresetAccess>,
-) {
+async function preview(client: PresetRequests, row: BundleSummary) {
   const detail = await client.detail(row.id)
   if (!validPreview(detail)) throw new Error('缺少有效示意图，请联系管理员。')
   const image = new Image()
@@ -90,7 +89,7 @@ async function preview(
     () => true,
     () => false,
   )
-  await access?.verify()
+  await client.verify()
   if (!decoded) throw new Error('示意图缺失或已下架。')
   return detail
 }
@@ -113,23 +112,26 @@ export function usePreview(client: PresetClient, editor: PresetEditor) {
   }
   async function read(row: BundleSummary, apply: boolean | number = false) {
     clear(apply !== false)
-    const access = narrationPresetAccess(editor.workspaceId)
     const request = requests.begin()
     setBusy(true)
     try {
-      const detail = await preview(client, row, access)
-      if (!requests.isCurrent(request)) return
-      if (apply !== false) {
-        requireCurrent(editor, latest.current, detail)
-        const change =
-          typeof apply === 'number' ? segmentChange(editor, detail, apply) : () => applyPreset(editor, detail)
-        await client.copy(detail.id, 'jm-' + detail.id)
+      await client.run(async (batch) => {
+        const detail = await preview(batch, row)
         if (!requests.isCurrent(request)) return
-        requireCurrent(editor, latest.current, detail)
-        change()
-        setMessage(successMessage(editor, apply))
-      }
-      setSelected(detail)
+        if (apply !== false) {
+          requireCurrent(editor, latest.current, detail)
+          const change =
+            typeof apply === 'number'
+              ? segmentChange(editor, detail, apply)
+              : () => applyPreset(editor, detail)
+          await batch.copy(detail.id)
+          if (!requests.isCurrent(request)) return
+          requireCurrent(editor, latest.current, detail)
+          change()
+          setMessage(successMessage(editor, apply))
+        }
+        setSelected(detail)
+      })
     } catch (e) {
       if (requests.isCurrent(request)) setError(reason(e))
     } finally {
