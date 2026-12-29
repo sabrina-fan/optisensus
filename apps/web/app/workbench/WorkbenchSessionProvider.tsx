@@ -13,14 +13,18 @@ import {
   useSessionRevalidation,
   type ScopeCheck,
   type Access,
-  type WorkbenchSessionUser,
   type SessionSource,
 } from './use-session-revalidation.ts'
+import {
+  sessionIdentity,
+  type SessionIdentity,
+  type WorkbenchSessionUser,
+} from '../../lib/workbench-session-identity.ts'
 
-export type { WorkbenchSessionUser } from './use-session-revalidation.ts'
+export type { WorkbenchSessionUser } from '../../lib/workbench-session-identity.ts'
 
 type WorkbenchSessionValue = {
-  user: WorkbenchSessionUser | null
+  user: SessionIdentity | null
   access: Access
   scope: RefObject<ScopeCheck | null>
 }
@@ -98,11 +102,12 @@ export function WorkbenchSessionProvider({
   initialUser,
   children,
 }: {
-  initialUser: WorkbenchSessionUser | null
+  initialUser: SessionIdentity | WorkbenchSessionUser | null
   children: ReactNode
 }) {
   const scope = useRef<ScopeCheck | null>(null)
-  const { user, access } = useSessionRevalidation(initialUser, scope, legacySource)
+  const identity = initialUser && 'id' in initialUser ? sessionIdentity(initialUser) : initialUser
+  const { user, access } = useSessionRevalidation(identity, scope, legacySource)
   const value = useMemo(() => ({ user, access, scope }), [user, access])
   return <WorkbenchSessionContext.Provider value={value}>{children}</WorkbenchSessionContext.Provider>
 }
