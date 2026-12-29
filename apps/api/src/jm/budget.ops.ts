@@ -1,5 +1,11 @@
 import { legacyMicros } from '../budget-cny.ts'
-import { videoBudget, quoteDigest } from './video-quote.ts'
+import {
+  videoBudget,
+  quoteDigest,
+  plannedQuote,
+  conflictsWithLocalPrice,
+  quoteConflict,
+} from './video-quote.ts'
 import { quoteVersion } from './generation-invocation.ts'
 import { assertBudgetUnit, quoteAmount, displayFee } from './money.ts'
 import { assertReserveVideo } from './model-video.ts'
@@ -114,8 +120,14 @@ async function prepareFreshReserve(
   const local = resolvePricingRuleForProfile(rules, model.modelId, profile.resolution)
   const quote = await quoteVersion(deps, context, task, input.idempotencyKey)
   const base = quoteSignature(task, segment, profile, local)
+  // 手动预留没有生成记录，按预览规格核对本地价，仍使用原预留签名。
+  const preview =
+    !quote && local
+      ? await plannedQuote(deps, context, task, { index: input.segmentIndex, quote_signature: base })
+      : null
   const signature = quote ? quoteDigest(base, quote) : base
-  const { pricing, estimatedAmount, rule } = resolveCharge(local, quote, durationSec, input, signature)
+  assertReserveQuote(input, signature, quote ?? preview, local, durationSec)
+  const { pricing, estimatedAmount, rule } = resolveCharge(local, quote, durationSec)
   if (quote && taskBudgetUsed(task) >= task.budget)
     throw new JmError('JM_TASK_BUDGET_EXCEEDED', '任务额度已耗尽')
   const shortfall = reservationShortfall(task.budget, taskBudgetUsed(task), estimatedAmount)
@@ -229,15 +241,24 @@ export async function reserveSegmentBudget(
   return finishBudgetOutcome(deps, context, result)
 }
 
+function assertReserveQuote(
+  input: ReserveBudgetBodyInput,
+  signature: string,
+  current: Awaited<ReturnType<typeof quoteVersion>>,
+  local: ReturnType<typeof resolvePricingRuleForProfile>,
+  duration: number,
+) {
+  if (input.expectedQuoteSignature && input.expectedQuoteSignature !== signature)
+    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '分段或价格已变，请重新核价')
+  if (current && conflictsWithLocalPrice(current, local?.ratePerSecond ?? null, duration))
+    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', quoteConflict)
+}
+
 function resolveCharge(
   local: ReturnType<typeof resolvePricingRuleForProfile>,
   quote: Awaited<ReturnType<typeof quoteVersion>>,
   duration: number,
-  input: ReserveBudgetBodyInput,
-  signature: string,
 ) {
-  if (input.expectedQuoteSignature && input.expectedQuoteSignature !== signature)
-    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '分段或价格已变，请重新核价')
   if (!quote) {
     if (!local) throw new JmError('JM_PRICING_RULE_MISSING', '缺少平台价目规则')
     return {
@@ -247,8 +268,6 @@ function resolveCharge(
     }
   }
   const amount = legacyMicros(quote.estimatedCny, undefined)
-  if (!quote.priceSource && local && amount !== quoteAmount(local.ratePerSecond, duration))
-    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '平台报价与分段估价不一致，请重新核价')
   const rule = {
     id: 'video:' + quote.priceVersion,
     feeCurrency: 'CNY' as const,

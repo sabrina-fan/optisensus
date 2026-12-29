@@ -9,11 +9,13 @@ import {
   segmentationBase,
   createSegTask,
   legacyLongBody,
+  SCRIPT_LONG,
   planTask,
   updateTaskOf,
   getTaskOf,
 } from './support/jm-005-http-flow.mts'
-import { taskOf, assertJmError } from './support/jm-http-flow.mts'
+import { createReadyLibrary } from './support/jm-http-fixtures.mts'
+import { applyLibrary, taskOf, assertJmError } from './support/jm-http-flow.mts'
 
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
@@ -165,3 +167,49 @@ test('已上传对标视频按实际时长分段，换片重规划，损坏不�
     ['/v1/speech/analyses'],
   )
 })
+
+for (const kind of ['narration', 'tour'] as const) {
+  for (const operation of ['plan', 'pace']) {
+    test(`JM-005 ${kind} ${operation} 同段数重切拒绝串词并保留旧稿`, async () => {
+      const base = await baseOf(`carry-${kind}-${operation}`)
+      const segments = [SCRIPT_LONG.slice(0, 110), SCRIPT_LONG.slice(110)].map((text) => ({
+        text,
+        duration: 20,
+      }))
+      const created = taskOf(await createSegTask(base, legacyLongBody({ kind, segments })), 201)
+      let task = created
+      if (operation === 'pace') {
+        const library = await createReadyLibrary(base.ctx, base.group, { purpose: kind, seed: 78 })
+        task = taskOf(
+          await applyLibrary(base.ctx, base.group, base.project.id, created.id, { libraryId: library.id }),
+          200,
+        )
+      }
+      const { id, name, scene, script, speed, budget } = task
+      const edited = taskOf(
+        await updateTaskOf(base, id, {
+          name,
+          scene,
+          script,
+          speed,
+          budget,
+          expectedVersion: task.version,
+          prompt_edits: [{ index: 1, text: '原镜头' }],
+        }),
+        200,
+      )
+      assert.equal(edited.segments.length, 2)
+      assert.equal(edited.segments[0]?.prompt, '原镜头')
+      const apply = operation === 'pace' ? calibrateTask : planTask
+      assertJmError(
+        await apply(base, id, { expectedVersion: edited.version }),
+        base.group,
+        422,
+        'JM_SEGMENTS_INVALID',
+      )
+      const current = taskOf(await getTaskOf(base, id), 200)
+      assert.equal(current.speed, speed)
+      assert.deepEqual(current.segments, edited.segments)
+    })
+  }
+}

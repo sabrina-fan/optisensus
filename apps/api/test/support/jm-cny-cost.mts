@@ -1,6 +1,6 @@
 import { openingIdFor } from './permissions-http-flow.mts'
 import { isRecord } from '../../src/mp-005-contract-base.ts'
-import { jmSend, jmTaskPath } from './jm-http-flow.mts'
+import { assertJmError, jmSend, jmTaskPath } from './jm-http-flow.mts'
 import { currentTask, type GenerationBase } from './jm-010-generation-fixtures.mts'
 import { restartPayload, roundResponseOf } from './jm-015-round-support.mts'
 import assert from 'node:assert/strict'
@@ -23,7 +23,8 @@ import {
   refreshGeneration,
   submitOperations,
 } from './jm-010-generation-fixtures.mts'
-import { seedJmPricingRules } from './jm-009-http-fixtures.mts'
+import { previewOf, previewRemake, remakeGeneration } from './jm-011-recovery-fixtures.mts'
+import { reserveBudget, seedJmPricingRules } from './jm-009-http-fixtures.mts'
 
 const yuan = (amount: string) => ({ currency: 'CNY', amount })
 class LocalCost {
@@ -31,6 +32,7 @@ class LocalCost {
   confirmed = false
   priceVersion = 'jm-test-price'
   estimate = '5.000000'
+  priceSource?: 'provider' | 'admin' | 'unknown'
   quoteKey = ''
   submittedVersion = ''
   duration = 0
@@ -85,7 +87,11 @@ class LocalCost {
       JSON.stringify({
         contractVersion: data.contractVersion,
         traceId: data.context.traceId,
-        quote: { estimatedCny: yuan(this.estimate), priceVersion: this.priceVersion },
+        quote: {
+          estimatedCny: this.priceSource === 'unknown' ? null : yuan(this.estimate),
+          priceVersion: this.priceVersion,
+          priceSource: this.priceSource,
+        },
       }),
     )
   }
@@ -118,9 +124,43 @@ class LocalCost {
     upstream.end(body)
   }
 }
+async function checkQuoteConflict(base: GenerationBase, cost: LocalCost) {
+  cost.estimate = '5.000001'
+  const blocked = await readBudget(base)
+  assert.partialDeepStrictEqual(blocked, {
+    paused: true,
+    pause_message: '平台报价与分段估价不一致，请重新核价',
+    rows: [{ index: 1, can_reserve: false, pricing_status: 'unverified', estimated_amount_cny: null }],
+  })
+  assert.ok(!('video_signature' in blocked.rows[0]!))
+  await assertSubmitBlocked(base, 1, 'jm-cny-conflict', 409, 'JM_BUDGET_REQUEST_CONFLICT')
+  const reserve = await reserveBudget({ ...base, simulator: base.models }, base.task.id, {
+    segmentIndex: 1,
+    idempotencyKey: 'jm-cny-conflict-reserve',
+  })
+  assertJmError(reserve, base.group, 409, 'JM_BUDGET_REQUEST_CONFLICT')
+  const refreshed = await readBudget(base)
+  assert.deepEqual(refreshed.requests, [])
+  assert.equal(refreshed.reserved_total, 0)
+  assert.equal(refreshed.rows[0]!.can_reserve, false)
+  for (const priceSource of ['provider', 'admin', 'unknown'] as const) {
+    cost.priceSource = priceSource
+    const view = await readBudget(base)
+    const estimated = priceSource === 'unknown' ? null : yuan('5.000001')
+    assert.partialDeepStrictEqual(view, {
+      rows: [{ index: 1, price_source: priceSource, can_reserve: true, estimated_amount_cny: estimated }],
+    })
+    assert.ok('video_signature' in view.rows[0]!)
+  }
+  delete cost.priceSource
+  assert.equal(submitOperations(base), 0)
+  cost.estimate = '5.000000'
+}
+
 async function runScenario(env: ApiHttpTestEnvironment, cost: LocalCost) {
   const base = await narrationBase(env, 'jm-cost', { cny: true, pricing: false, account: 0 })
   await configure(base, GENERATION_MODEL_ID)
+  await checkQuoteConflict(base, cost)
   const result = generationResponseOf(await submitCurrent(base, 1, 'jm-cny-generate'))
   assert.equal(cost.submittedVersion, 'jm-test-price')
   assert.equal(cost.duration, 5)
@@ -155,6 +195,17 @@ async function runScenario(env: ApiHttpTestEnvironment, cost: LocalCost) {
   })
   assert.equal(submitOperations(base), 1)
   cost.estimate = '5.000001'
+  const preview = previewOf(await previewRemake(base, 1))
+  assert.equal(preview.eligible, false)
+  assert.equal(preview.cost.pricingStatus, 'unverified')
+  assert.ok(preview.blockers.some((b) => b.code === 'JM_PRICING_RULE_MISSING'))
+  const confirmation = await remakeGeneration(base, {
+    segmentIndex: 1,
+    expectedVersion: preview.taskVersion,
+    previewSignature: preview.previewSignature,
+    idempotencyKey: 'jm-cost-conflict-remake',
+  })
+  assert.equal(confirmation.status, 409, confirmation.text)
   const stale = await replaceCurrent(base, 1, 'jm-cost-stale')
   assert.equal(stale.status, 409, stale.text)
   assert.equal(submitOperations(base), 1)

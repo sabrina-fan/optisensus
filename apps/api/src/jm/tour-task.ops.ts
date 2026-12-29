@@ -16,7 +16,7 @@ import { readTourData } from './tour/segment-model.ts'
 import type { TourPlanRow, TourRouteSource, TourSettings } from './tour/types.ts'
 import type { JmSegment, JmTaskRecord } from './types.ts'
 import type { JmTourOperationKind, JmTourRouteVersionRecord } from './tour-records.ts'
-import { carryPromptOverrides, refreshSegmentPrompts } from './prompt-edits.ts'
+import { prepareTaskPrompts, type PromptChangeRecord } from './prompt-edits.ts'
 
 export const JM_TOUR_LOCKED_MESSAGE = '本轮已有生成或提交记录，请先在当前任务重新制作；原视频和记录会保留'
 
@@ -302,6 +302,7 @@ export function prepareTourCreate(input: {
 }
 
 export type BuiltTourTaskUpdate = {
+  changes: PromptChangeRecord[]
   segments: JmSegment[]
   tourSettings: TourSettings
   tour?: JmTourUpdateStoreInput
@@ -314,6 +315,7 @@ function segmentsDiffer(before: readonly JmSegment[], after: readonly JmSegment[
 }
 
 export type TourTaskUpdatePlan = {
+  promptEdits?: unknown
   mode: 'update' | 'plan' | 'segments'
   source: TourRouteSource
   kind: JmTourOperationKind
@@ -348,6 +350,14 @@ function updateChanged(
   )
 }
 
+function unchangedRoute(task: JmTaskRecord, tourSettings: TourSettings, edits: unknown): BuiltTourTaskUpdate {
+  const prompts =
+    edits === undefined
+      ? { segments: task.segments, changes: [] }
+      : prepareTaskPrompts(task, task.segments, edits)
+  return { ...prompts, tourSettings, routeChanged: false }
+}
+
 export async function buildTourTaskUpdate(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -369,7 +379,7 @@ export async function buildTourTaskUpdate(
   const baseSegments = plan.mode === 'update' && !plan.segmentsProvided ? task.segments : proposed
   const segmentsChanged = segmentsChangedFor(task, plan, baseSegments)
   if (!updateChanged(task, plan, settingsChanged, segmentsChanged)) {
-    return { segments: task.segments, tourSettings: nextSettings, routeChanged: false }
+    return unchangedRoute(task, nextSettings, plan.promptEdits)
   }
   const nextSegments = prepareTourSegments({
     task,
@@ -381,22 +391,19 @@ export async function buildTourTaskUpdate(
     segmentsChanged,
     source: plan.source,
   })
-  const refreshedSegments = refreshSegmentPrompts({
-    ...task,
-    tourSettings: nextSettings,
-    script: plan.nextScript,
-    segments: carryPromptOverrides(task.segments, nextSegments),
-  })
+  // Snapshot the same validated prompts that the task will persist.
+  const promptTask = { ...task, tourSettings: nextSettings, script: plan.nextScript, segments: nextSegments }
+  const prompts = prepareTaskPrompts(promptTask, task.segments, plan.promptEdits)
   const previous = await latestTourRouteVersion(deps, context, task.id)
   const tour = tourUpdateDescriptor({
     task,
     nextSettings,
     nextScript: plan.nextScript,
-    nextSegments: refreshedSegments,
+    nextSegments: prompts.segments,
     source: plan.source,
     kind: plan.kind,
     previous,
     userId: context.userId,
   })
-  return { segments: refreshedSegments, tourSettings: nextSettings, tour, routeChanged: true }
+  return { ...prompts, tourSettings: nextSettings, tour, routeChanged: true }
 }
