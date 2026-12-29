@@ -9,8 +9,6 @@ import type {
   VideoTaskRecord,
 } from '../../../../../../lib/video-generation-types.ts'
 
-export const VIDEO_POLL_INTERVAL_MS = 5000
-
 export type VideoPreview = {
   taskId: string
   index: number

@@ -16,7 +16,8 @@ import {
   type VideoReferenceDraft,
   type VideoReferenceRole,
 } from '../../../../../../lib/video-generation-types.ts'
-import styles from './video.module.css'
+import shared from './video.module.css'
+import styles from './video-model.module.css'
 
 type FieldProps = {
   name: string
@@ -55,7 +56,7 @@ function CheckboxField({ name, label, hint, value, disabled, onChange }: FieldPr
 
 function EnumField({ name, field, label, hint, value, disabled, onChange }: FieldProps) {
   return (
-    <label className={styles.field} data-testid={`video-field-${name}`}>
+    <label className={styles.field} data-video-field="" data-testid={`video-field-${name}`}>
       <span className={styles.fieldLabel}>
         {label}
         {field.required ? <span className={styles.requiredMark}> *</span> : null}
@@ -106,7 +107,7 @@ function DurationField(props: FieldProps) {
 
 function LongTextField({ name, field, label, hint, value, disabled, onChange }: FieldProps) {
   return (
-    <label className={styles.field} data-testid={`video-field-${name}`}>
+    <label className={styles.field} data-video-field="" data-testid={`video-field-${name}`}>
       <span className={styles.fieldLabel}>
         {label}
         {field.required ? <span className={styles.requiredMark}> *</span> : null}
@@ -128,7 +129,7 @@ function LongTextField({ name, field, label, hint, value, disabled, onChange }: 
 function ScalarField({ name, field, label, hint, value, disabled, onChange }: FieldProps) {
   const inputType = field.type === 'number' || field.type === 'integer' ? 'number' : 'text'
   return (
-    <label className={styles.field} data-testid={`video-field-${name}`}>
+    <label className={styles.field} data-video-field="" data-testid={`video-field-${name}`}>
       <span className={styles.fieldLabel}>
         {label}
         {field.required ? <span className={styles.requiredMark}> *</span> : null}
@@ -201,7 +202,7 @@ export function ModelAccess({ policy }: { policy: VideoModelPolicy }) {
     <span className={styles.access}>
       {' '}
       <span
-        className={policy.profile.available ? styles.okBadge : styles.dangerBadge}
+        className={policy.profile.available ? shared.okBadge : shared.dangerBadge}
         data-testid="video-model-status"
         data-available={String(policy.profile.available)}
       >
@@ -222,7 +223,8 @@ export function SelectedModelInfo({ policy, showAccess }: { policy: VideoModelPo
     <details className={styles.modelInfo} data-testid="video-model-info">
       <summary>模型能力 {showAccess && <ModelAccess policy={policy} />}</summary>
       <p className={styles.selectedLine}>
-        当前模型：{policy.profile.displayName}（<code>{policy.profile.profileKey}</code>）· 配置 v
+        当前模型：{policy.profile.displayName}（
+        <code className={shared.codeText}>{policy.profile.profileKey}</code>）· 配置 v
         {policy.profile.configVersion} · {policy.profile.provider} / {policy.profile.modelId}
       </p>
       <p className={styles.modelMetaLine}>
@@ -250,7 +252,7 @@ function ReferenceRoleField({
   onRoleChange: (id: string, role: VideoReferenceRole) => void
 }) {
   return (
-    <label className={styles.field}>
+    <label className={styles.field} data-video-field="">
       <span className={styles.fieldLabel}>参考角色 {index + 1}</span>
       <select
         className={styles.select}
@@ -284,7 +286,7 @@ function ReferenceAssetField({
   onAssetChange: (id: string, assetId: string) => void
 }) {
   return (
-    <label className={styles.field}>
+    <label className={styles.field} data-video-field="">
       <span className={styles.fieldLabel}>项目素材</span>
       <select
         className={styles.select}
@@ -328,6 +330,7 @@ function ReferenceRow({
   return (
     <li
       className={styles.referenceRow}
+      data-video-reference-row=""
       data-testid="video-reference-row"
       data-index={index}
       data-role={reference.role}
@@ -349,7 +352,7 @@ function ReferenceRow({
       />
       <button
         type="button"
-        className={styles.ghostButton}
+        className={shared.ghostButton}
         aria-label={`移除参考输入 ${index + 1}`}
         data-testid="video-reference-remove"
         data-index={index}
@@ -381,7 +384,7 @@ export function ReferenceRows({
 }) {
   if (!draft.references.length) return null
   return (
-    <ul className={styles.referenceList} data-testid="video-references">
+    <ul className={styles.referenceList} data-video-reference-list="" data-testid="video-references">
       {draft.references.map((reference, index) => (
         <ReferenceRow
           key={reference.id}

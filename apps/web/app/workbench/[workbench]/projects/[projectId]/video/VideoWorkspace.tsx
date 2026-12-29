@@ -1,130 +1,30 @@
 'use client'
-import { ActionButton } from '@optisensus/ui'
-import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
-import { PreviewPanel } from './VideoTaskResultParts.tsx'
-import { useLayoutEffect, useRef, useState } from 'react'
-import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
 
-import type { VideoNotice } from '../../../../../../lib/video-generation-types.ts'
-import styles from './video.module.css'
+import { useLayoutEffect, useRef } from 'react'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
+import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
+import { PreviewPanel } from './VideoTaskResultParts.tsx'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import { useVideoWorkspace } from './use-video-workspace.ts'
-import { ReadonlyModel, VideoModelPanel, videoPanelSlots } from './VideoModelPanel.tsx'
 import { VideoTaskPanel } from './VideoTaskPanel.tsx'
-
-function NoticeBar({ notice }: { notice: VideoNotice | null }) {
-  if (!notice) return null
-  return (
-    <p
-      className={notice.tone === 'ok' ? styles.noticeOk : styles.noticeError}
-      role={notice.tone === 'ok' ? 'status' : 'alert'}
-      data-testid="video-notice"
-      data-tone={notice.tone}
-    >
-      {notice.text}
-    </p>
-  )
-}
-
-function LoadStatus({
-  loading,
-  error,
-  onRetry,
-}: {
-  loading: boolean
-  error: string | null
-  onRetry: () => void | Promise<void>
-}) {
-  return (
-    <>
-      {loading ? (
-        <p role="status" className={styles.panel} data-testid="video-loading">
-          正在加载授权视频模型与项目素材…
-        </p>
-      ) : null}
-      {error ? (
-        <div role="alert" className={styles.loadError} data-testid="video-load-error">
-          <span>{error}</span>
-          <ActionButton label="重新加载" variant="secondary" testId="video-load-retry" onClick={onRetry} />
-        </div>
-      ) : null}
-    </>
-  )
-}
-
-function VideoEditor({ state, canWrite }: { state: VideoWorkspaceController; canWrite: boolean }) {
-  const retrying = useRef(false)
-  const editor = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (!retrying.current || state.loading) return
-    retrying.current = false
-    const area = editor.current
-    if (!area || document.activeElement !== document.body) return
-    const field = area.querySelector<HTMLElement>('textarea:enabled, select:enabled, button:enabled, summary')
-    const target = field ?? area
-    target.focus()
-  }, [state.loading, state.loadError])
-  function retry() {
-    if (retrying.current) return
-    retrying.current = true
-    return state.reload()
-  }
-  return (
-    <div ref={editor} tabIndex={-1}>
-      {state.loading || state.loadError ? (
-        <LoadStatus loading={state.loading} error={state.loadError} onRetry={retry} />
-      ) : canWrite || !state.policies.length ? (
-        <VideoModelPanel state={state} canWrite={canWrite} />
-      ) : (
-        <ReadonlyModel state={state} />
-      )}
-    </div>
-  )
-}
-
-type Layout = 'side' | 'bottom'
-const layoutKey = 'optisensus:project-video:layout'
-function LayoutPicker({ layout, change }: { layout: Layout; change: (layout: Layout) => void }) {
-  return (
-    <div className={styles.layout} role="group" aria-label="生成参数位置">
-      {(['side', 'bottom'] as const).map((value) => (
-        <button
-          type="button"
-          key={value}
-          aria-pressed={layout === value}
-          onClick={() => {
-            change(value)
-            try {
-              localStorage.setItem(layoutKey, value)
-            } catch {
-              /* 存储受限时仅在当前页切换。 */
-            }
-          }}
-        >
-          {value === 'side' ? '侧边' : '底部'}
-        </button>
-      ))}
-    </div>
-  )
-}
-function useLayout() {
-  const [layout, change] = useState<Layout>('side')
-  useLayoutEffect(() => {
-    try {
-      if (localStorage.getItem(layoutKey) === 'bottom') change('bottom')
-    } catch {
-      /* 默认侧边 */
-    }
-  }, [])
-  return { layout, change }
-}
+import { videoPanelSlots } from './VideoModelPanel.tsx'
+import {
+  LayoutPicker,
+  NoticeBar,
+  VideoEditor,
+  useVideoLayout,
+  type VideoLayout,
+} from './VideoWorkspaceChrome.tsx'
+import styles from './video.module.css'
 
 type WorkspaceProps = {
   workspaceId: string
   projectId: string
   canWrite: boolean
   workbench: 'ic' | 'cy'
+  storageScope?: string
 }
+
 function useVideoFocus(state: VideoWorkspaceController) {
   const trigger = useRef<HTMLButtonElement | null>(null)
   const playback = useRef<HTMLButtonElement | null>(null)
@@ -145,9 +45,20 @@ function useVideoFocus(state: VideoWorkspaceController) {
   return { trigger, playback, player }
 }
 
-export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: WorkspaceProps) {
-  const picker = useLayout()
-  const state = useVideoWorkspace(workspaceId, projectId, canWrite, workbench)
+type ContentProps = Omit<WorkspaceProps, 'storageScope'> & {
+  storageScope: string
+  picker: { layout: VideoLayout; change: (layout: VideoLayout) => void }
+}
+
+function VideoWorkspaceContent({
+  workspaceId,
+  projectId,
+  canWrite,
+  workbench,
+  storageScope,
+  picker,
+}: ContentProps) {
+  const state = useVideoWorkspace(workspaceId, projectId, canWrite, workbench, storageScope)
   const { trigger, playback, player } = useVideoFocus(state)
   return (
     <div
@@ -197,5 +108,27 @@ export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: 
         </div>
       </WorkspaceLayout>
     </div>
+  )
+}
+
+export function VideoWorkspace({
+  workspaceId,
+  projectId,
+  canWrite,
+  workbench,
+  storageScope = 'browser',
+}: WorkspaceProps) {
+  const picker = useVideoLayout()
+  const workspaceKey = JSON.stringify([workbench, workspaceId, projectId, storageScope])
+  return (
+    <VideoWorkspaceContent
+      key={workspaceKey}
+      workspaceId={workspaceId}
+      projectId={projectId}
+      canWrite={canWrite}
+      workbench={workbench}
+      storageScope={storageScope}
+      picker={picker}
+    />
   )
 }

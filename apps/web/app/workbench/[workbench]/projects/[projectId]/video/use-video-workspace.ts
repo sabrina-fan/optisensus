@@ -1,11 +1,12 @@
 'use client'
 
+import { useCallback } from 'react'
 import {
   applyVideoCollectResult,
   videoTasksStorageKey,
 } from '../../../../../../lib/video-generation-tasks.ts'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
-import { collectResultNotice } from './video-workspace-outcomes.ts'
+import { collectResultNotice, nowIso, receiptWouldRegress } from './video-workspace-outcomes.ts'
 import { useVideoCatalog } from './use-video-catalog.ts'
 import { useVideoCollect } from './use-video-collect.ts'
 import { useVideoForm } from './use-video-form.ts'
@@ -20,11 +21,13 @@ export function useVideoWorkspace(
   projectId: string,
   canWrite: boolean,
   workbench: 'ic' | 'cy',
+  storageScope: string,
 ): VideoWorkspaceController {
   const session = useVideoSession(workspaceId, projectId, canWrite, workbench)
   const catalog = useVideoCatalog(workspaceId, projectId, workbench)
   const store = useVideoTaskStore(
     (workbench === 'cy' ? 'cy:' : '') + videoTasksStorageKey(workspaceId, projectId),
+    storageScope,
     catalog.models,
   )
   const form = useVideoForm(catalog, session)
@@ -33,6 +36,30 @@ export function useVideoWorkspace(
   const retry = useVideoRetry(session, catalog, store)
   const collect = useVideoCollect(session, catalog, store)
   const results = useVideoResults(session)
+  const { isActive, canWriteCurrent } = session
+  const { tasksRef, beginTaskRequest, replaceTask } = store
+  const { reloadAssets } = catalog
+  const { setNotice } = session
+  const applyReceipt = useCallback(
+    (key: string, result: Parameters<VideoWorkspaceController['applyReceipt']>[1]) => {
+      if (!isActive() || !canWriteCurrent()) return
+      const task = tasksRef.current.find((entry) => entry.idempotencyKey === key)
+      if (task && receiptWouldRegress(task, result)) return
+      if (task) {
+        const token = beginTaskRequest(task.id)
+        if (token < 0) return
+        const applied = replaceTask(
+          task.id,
+          (current) => applyVideoCollectResult(current, result, nowIso()),
+          token,
+        )
+        if (!applied) return
+      }
+      setNotice(collectResultNotice(result.invocation.status))
+      if (result.registered.length) void reloadAssets()
+    },
+    [isActive, canWriteCurrent, tasksRef, beginTaskRequest, replaceTask, setNotice, reloadAssets],
+  )
   return {
     ...catalog.publicState,
     ...form.publicState,
@@ -43,15 +70,7 @@ export function useVideoWorkspace(
     ...collect.publicState,
     ...results.publicState,
     tasks: store.tasks,
-    applyReceipt(key, result) {
-      session.setNotice(collectResultNotice(result.invocation.status))
-      const task = store.tasksRef.current.find((t) => t.idempotencyKey === key)
-      if (task)
-        store.replaceTask(task.id, (current) =>
-          applyVideoCollectResult(current, result, new Date().toISOString()),
-        )
-      if (result.registered.length) void catalog.reloadAssets()
-    },
+    applyReceipt,
     notice: session.notice,
     busyKey: session.busyKey,
   }

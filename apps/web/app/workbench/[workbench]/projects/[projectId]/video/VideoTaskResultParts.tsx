@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react'
 import { formatByteSize, formatDurationMs } from '../../../../../../lib/video-generation-model.ts'
 import type { VideoRegistration, VideoTaskRecord } from '../../../../../../lib/video-generation-types.ts'
 import type { VideoPreview } from './video-workspace-types.ts'
-import styles from './video.module.css'
+import shared from './video.module.css'
+import styles from './video-task.module.css'
 
 function taskArtifactSummary(task: VideoTaskRecord, index: number): string | null {
   const artifact = task.generation?.artifacts.find((entry) => entry.index === index)
@@ -30,7 +31,7 @@ function ResultActions({
     <div className={styles.resultActions}>
       <button
         type="button"
-        className={styles.ghostButton}
+        className={shared.ghostButton}
         data-testid="video-result-play"
         data-index={registration.index}
         disabled={busy}
@@ -40,7 +41,7 @@ function ResultActions({
       </button>
       <button
         type="button"
-        className={styles.ghostButton}
+        className={shared.ghostButton}
         data-testid="video-result-download"
         data-index={registration.index}
         disabled={busy}
@@ -77,20 +78,25 @@ export function RegisteredResult({
     >
       <div className={styles.resultHead}>
         <strong>{registration.assetName}</strong>
-        <span className={styles.badge}>v{version.versionNumber}</span>
+        <span className={shared.badge}>v{version.versionNumber}</span>
       </div>
       {artifactSummary && <p className={styles.resultMeta}>{artifactSummary}</p>}
       <details className={styles.resultMeta}>
         <summary>资产与版本信息</summary>
         <p className={styles.resultFile}>
-          <code>{version.fileName}</code> · {formatByteSize(version.byteSize)} · {version.contentType}
+          <code className={shared.codeText}>{version.fileName}</code> · {formatByteSize(version.byteSize)} ·{' '}
+          {version.contentType}
         </p>
 
         <p>
-          资产 <code>{registration.assetId}</code> · 版本 <code>{version.versionId}</code>
+          资产 <code className={shared.codeText}>{registration.assetId}</code> · 版本{' '}
+          <code className={shared.codeText}>{version.versionId}</code>
         </p>
         <p className={styles.resultMeta}>
-          SHA-256 <code title={version.sha256}>{version.sha256.slice(0, 16)}…</code>
+          SHA-256{' '}
+          <code className={shared.codeText} title={version.sha256}>
+            {version.sha256.slice(0, 16)}…
+          </code>
         </p>
       </details>
       <ResultActions
@@ -116,19 +122,20 @@ export function PreviewPanel({ preview, onClose }: { preview: VideoPreview; onCl
         if (event.key === 'Escape' && !document.fullscreenElement) onClose()
       }}
       className={styles.previewPanel}
+      data-video-preview-panel=""
       data-testid="video-preview-panel"
     >
-      <div className={styles.subHead}>
+      <div className={shared.subHead}>
         <div>
           <h3>视频播放</h3>
-          <details className={styles.metaText} data-testid="video-preview-name">
+          <details className={shared.metaText} data-testid="video-preview-name">
             <summary>文件与版本</summary>
-            {preview.fileName} · 版本 <code>{preview.versionId}</code>
+            {preview.fileName} · 版本 <code className={shared.codeText}>{preview.versionId}</code>
           </details>
         </div>
         <button
           type="button"
-          className={styles.ghostButton}
+          className={shared.ghostButton}
           ref={close}
           data-testid="video-preview-close"
           onClick={onClose}

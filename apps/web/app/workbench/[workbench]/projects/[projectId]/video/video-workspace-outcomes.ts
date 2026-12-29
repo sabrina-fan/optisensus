@@ -5,13 +5,14 @@ import {
   type VideoFailureInfo,
 } from '../../../../../../lib/video-generation-tasks.ts'
 import type {
+  VideoGenerationResult,
   VideoNotice,
   VideoSubmitResult,
   VideoTaskRecord,
 } from '../../../../../../lib/video-generation-types.ts'
 
-export type SubmissionOutcomeDeps = {
-  replaceTask: (taskId: string, update: (task: VideoTaskRecord) => VideoTaskRecord) => void
+type SubmissionOutcomeDeps = {
+  replaceTask: (taskId: string, update: (task: VideoTaskRecord) => VideoTaskRecord, token?: number) => boolean
   setNotice: Dispatch<SetStateAction<VideoNotice | null>>
   reloadAssets: () => Promise<void>
 }
@@ -64,12 +65,32 @@ export function collectResultNotice(status: string): VideoNotice | null {
   return null
 }
 
+const TERMINAL_STATUSES = new Set(['succeeded', 'failed', 'cancelled'])
+
+function receiptTimeOrder(current: string, next: string): number | null {
+  const currentTime = Date.parse(current)
+  const nextTime = Date.parse(next)
+  if (!Number.isFinite(currentTime) || !Number.isFinite(nextTime)) return null
+  return Math.sign(nextTime - currentTime)
+}
+
+// 同一任务可能同时从任务面板与账单原单更新，旧回执不得把已完成结果退回生成中。
+export function receiptWouldRegress(task: VideoTaskRecord, result: VideoGenerationResult): boolean {
+  if (!task.invocation) return false
+  const order = receiptTimeOrder(task.invocation.updatedAt, result.invocation.updatedAt)
+  if (order === -1) return true
+  if (order === 1) return false
+  return TERMINAL_STATUSES.has(task.status) && !TERMINAL_STATUSES.has(result.invocation.status)
+}
+
 export function applySubmissionOutcome(
   deps: SubmissionOutcomeDeps,
   taskId: string,
   result: VideoSubmitResult,
-): void {
-  deps.replaceTask(taskId, (task) => applyVideoSubmitResult(task, result, nowIso()))
+  token?: number,
+): boolean {
+  if (!deps.replaceTask(taskId, (task) => applyVideoSubmitResult(task, result, nowIso()), token)) return false
   deps.setNotice(submitResultNotice(result))
   if (result.invocation.status === 'succeeded') void deps.reloadAssets()
+  return true
 }

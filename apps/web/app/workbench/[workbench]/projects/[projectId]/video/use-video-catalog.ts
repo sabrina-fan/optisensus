@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import {
   fetchVideoAssets,
@@ -14,6 +14,7 @@ import type {
   VideoModelPolicy,
 } from '../../../../../../lib/video-generation-types.ts'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
+import { awaitWithSignal, throwIfAborted } from './video-request-control.ts'
 
 export type VideoCatalog = {
   models: ModelCapability[]
@@ -27,6 +28,35 @@ export type VideoCatalog = {
     VideoWorkspaceController,
     'loading' | 'loadError' | 'models' | 'policies' | 'selectedPolicy' | 'assets' | 'draft' | 'reload'
   >
+}
+
+type CatalogState = {
+  scopeKey: string
+  models: ModelCapability[]
+  assets: VideoAsset[]
+  draft: VideoFormDraft | null
+  loading: boolean
+  loadError: string | null
+}
+
+type CatalogSupport = {
+  setState: Dispatch<SetStateAction<CatalogState>>
+  scopeRef: { current: string }
+  activeRef: { current: boolean }
+  reloadSequenceRef: { current: number }
+  assetSequenceRef: { current: number }
+  reloadAbortRef: { current: AbortController | null }
+}
+
+function invalidateCatalogRequests(support: CatalogSupport): void {
+  support.activeRef.current = false
+  support.reloadSequenceRef.current += 1
+  support.assetSequenceRef.current += 1
+  support.reloadAbortRef.current?.abort()
+}
+
+function emptyCatalog(scopeKey: string, loading = true): CatalogState {
+  return { scopeKey, models: [], assets: [], draft: null, loading, loadError: null }
 }
 
 function pickInitialPolicy(policies: readonly VideoModelPolicy[]): VideoModelPolicy | undefined {
@@ -61,41 +91,150 @@ async function loadCatalog(
   return { models, assets, policies: videoPoliciesOf(models) }
 }
 
+function useCatalogState(scopeKey: string): { state: CatalogState; support: CatalogSupport } {
+  const [state, setState] = useState<CatalogState>(() => emptyCatalog(scopeKey))
+  const scopeRef = useRef(scopeKey)
+  scopeRef.current = scopeKey
+  const activeRef = useRef(true)
+  const reloadSequenceRef = useRef(0)
+  const assetSequenceRef = useRef(0)
+  const reloadAbortRef = useRef<AbortController | null>(null)
+  const support = useMemo(
+    () => ({ setState, scopeRef, activeRef, reloadSequenceRef, assetSequenceRef, reloadAbortRef }),
+    [setState],
+  )
+  useEffect(() => {
+    activeRef.current = true
+    return () => invalidateCatalogRequests(support)
+  }, [support])
+  return { state, support }
+}
+
+function startCatalogReload(
+  support: CatalogSupport,
+  requestScope: string,
+  controller: AbortController,
+): number {
+  const sequence = ++support.reloadSequenceRef.current
+  support.reloadAbortRef.current?.abort()
+  support.reloadAbortRef.current = controller
+  support.setState((current) =>
+    current.scopeKey === requestScope
+      ? { ...current, loading: true, loadError: null }
+      : emptyCatalog(requestScope),
+  )
+  return sequence
+}
+
+function catalogRequestIsCurrent(support: CatalogSupport, requestScope: string, sequence: number): boolean {
+  return (
+    support.activeRef.current &&
+    sequence === support.reloadSequenceRef.current &&
+    support.scopeRef.current === requestScope
+  )
+}
+
+function applyLoadedCatalog(
+  support: CatalogSupport,
+  requestScope: string,
+  loaded: Awaited<ReturnType<typeof loadCatalog>>,
+): void {
+  support.setState((current) => ({
+    scopeKey: requestScope,
+    models: loaded.models,
+    assets: loaded.assets,
+    draft: draftAfterReload(current.scopeKey === requestScope ? current.draft : null, loaded.policies),
+    loading: false,
+    loadError: null,
+  }))
+}
+
+function reportCatalogFailure(support: CatalogSupport, requestScope: string, caught: unknown): void {
+  const message = videoClientErrorOf(caught, '视频创作数据加载失败，请稍后重试').message
+  support.setState((current) =>
+    current.scopeKey === requestScope
+      ? { ...current, loading: false, loadError: message }
+      : { ...emptyCatalog(requestScope, false), loadError: message },
+  )
+}
+
+function useCatalogReload(
+  support: CatalogSupport,
+  scopeKey: string,
+  workspaceId: string,
+  projectId: string,
+  wb: 'ic' | 'cy',
+) {
+  const reload = useCallback(async () => {
+    const requestScope = scopeKey
+    const controller = new AbortController()
+    const sequence = startCatalogReload(support, requestScope, controller)
+    try {
+      const loaded = await awaitWithSignal(loadCatalog(workspaceId, projectId, wb), controller.signal)
+      throwIfAborted(controller.signal)
+      if (!catalogRequestIsCurrent(support, requestScope, sequence)) return
+      applyLoadedCatalog(support, requestScope, loaded)
+    } catch (caught) {
+      if (controller.signal.aborted || !catalogRequestIsCurrent(support, requestScope, sequence)) return
+      reportCatalogFailure(support, requestScope, caught)
+    }
+  }, [projectId, scopeKey, support, wb, workspaceId])
+
+  useEffect(() => {
+    void reload()
+  }, [reload])
+  return reload
+}
+
+function useAssetReloader(
+  support: CatalogSupport,
+  scopeKey: string,
+  workspaceId: string,
+  projectId: string,
+  wb: 'ic' | 'cy',
+) {
+  const reloadAssets = useCallback(async () => {
+    const sequence = ++support.assetSequenceRef.current
+    const requestScope = scopeKey
+    try {
+      const assets = await fetchVideoAssets(workspaceId, projectId, wb)
+      if (
+        !support.activeRef.current ||
+        sequence !== support.assetSequenceRef.current ||
+        support.scopeRef.current !== requestScope
+      )
+        return
+      support.setState((current) => (current.scopeKey === requestScope ? { ...current, assets } : current))
+    } catch {
+      // 成功后刷新素材列表失败不影响已归档结果展示
+    }
+  }, [projectId, scopeKey, support, wb, workspaceId])
+  return reloadAssets
+}
+
 export function useVideoCatalog(workspaceId: string, projectId: string, wb: 'ic' | 'cy'): VideoCatalog {
-  const [models, setModels] = useState<ModelCapability[]>([])
-  const [assets, setAssets] = useState<VideoAsset[]>([])
-  const [draft, setDraft] = useState<VideoFormDraft | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const scopeKey = JSON.stringify([wb, workspaceId, projectId])
+  const { state, support } = useCatalogState(scopeKey)
+  const reload = useCatalogReload(support, scopeKey, workspaceId, projectId, wb)
+  const reloadAssets = useAssetReloader(support, scopeKey, workspaceId, projectId, wb)
+  const setDraft = useCallback<Dispatch<SetStateAction<VideoFormDraft | null>>>(
+    (action) => {
+      support.setState((current) => {
+        const base =
+          current.scopeKey === support.scopeRef.current ? current : emptyCatalog(support.scopeRef.current)
+        const draft = typeof action === 'function' ? action(base.draft) : action
+        return draft === base.draft ? base : { ...base, draft }
+      })
+    },
+    [support],
+  )
+  const visible = state.scopeKey === scopeKey ? state : emptyCatalog(scopeKey)
+  const { models, assets, draft, loading, loadError } = visible
   const policies = useMemo(() => videoPoliciesOf(models), [models])
   const selectedPolicy = useMemo(
     () => policies.find((policy) => policy.profile.profileKey === draft?.profileKey),
     [policies, draft?.profileKey],
   )
-  const reloadAssets = useCallback(async () => {
-    try {
-      setAssets(await fetchVideoAssets(workspaceId, projectId, wb))
-    } catch {
-      // 成功后刷新素材列表失败不影响已归档结果展示
-    }
-  }, [workspaceId, projectId, wb])
-  const reload = useCallback(async () => {
-    setLoading(true)
-    setLoadError(null)
-    try {
-      const loaded = await loadCatalog(workspaceId, projectId, wb)
-      setModels(loaded.models)
-      setAssets(loaded.assets)
-      setDraft((current) => draftAfterReload(current, loaded.policies))
-    } catch (caught) {
-      setLoadError(videoClientErrorOf(caught, '视频创作数据加载失败，请稍后重试').message)
-    } finally {
-      setLoading(false)
-    }
-  }, [workspaceId, projectId, wb])
-  useEffect(() => {
-    void reload()
-  }, [reload])
   const publicState = {
     loading,
     loadError,
