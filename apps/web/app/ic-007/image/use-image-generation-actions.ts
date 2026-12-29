@@ -29,7 +29,7 @@ import type { ImageActionStatus } from './image-creation-ui-types.ts'
 type StoreTask = (task: ImageCreationTask) => void
 type SetAction = (status: ImageActionStatus) => void
 
-export type ImageGenerationBindings = {
+type ImageGenerationBindings = {
   storageScope: string
   workspaceId: string
   projectId: string
@@ -140,34 +140,36 @@ export function createStoreTask(
 function startGenerate(
   bound: ImageGenerationBindings,
   confirm: (request: ImageCreationRequest, version: number) => void,
-): void {
+): Promise<void> | undefined {
   if (bound.canWrite !== true || bound.projectId === '') {
     bound.setAction(blockedStatus('IMAGE_READONLY', '当前账号不可写入该项目，无法派发生成'))
-    return
+    return undefined
   }
   if (bound.system.value === undefined) {
     bound.setAction(
       blockedStatus('IMAGE_SYSTEM_PROMPT_UNAVAILABLE', bound.system.error ?? '正在读取系统提示词，请稍候'),
     )
-    return
+    return undefined
   }
   const validation = validateImageCreation(bound.draft, bound.capabilities, bound.assets, bound.system.value)
   if (!validation.ok) {
     bound.setAction(blockedStatus(validation.error.code, validation.error.message))
-    return
+    return undefined
   }
   const single = splitProfile(bound.capabilities, validation.request.profileKey, validation.request.count)
   if (single) {
     confirm({ ...validation.request, modelId: single.modelId }, single.configVersion)
-    return
+    return undefined
   }
   const taskId = nextLocalId('task')
   const idempotencyKey = nextLocalId('idem')
-  void runSubmit(
+  return runSubmit(
     bound,
     { taskId, idempotencyKey, snapshot: validation.request },
     '正在经统一模型网关生成图片…',
-  ).catch((e: Error) => bound.setAction(blockedStatus('IMAGE_REQUEST_BLOCKED', e.message)))
+  )
+    .then(() => undefined)
+    .catch((e: Error) => bound.setAction(blockedStatus('IMAGE_REQUEST_BLOCKED', e.message)))
 }
 
 async function collectTask(bound: ImageGenerationBindings, task: ImageCreationTask): Promise<void> {
@@ -284,7 +286,18 @@ function useSplit(bound: ImageGenerationBindings) {
     splitPlan: plan,
     confirmSplit: confirm,
     cancelSplit: () => setPlan(undefined),
-    handleGenerate: () => startGenerate(bound, (request, version) => setPlan({ request, version })),
+    handleGenerate: () => {
+      if (running.current) return
+      running.current = true
+      const pending = startGenerate(bound, (request, version) => setPlan({ request, version }))
+      if (pending === undefined) {
+        running.current = false
+        return
+      }
+      void pending.finally(() => {
+        running.current = false
+      })
+    },
   }
 }
 

@@ -4,7 +4,7 @@ import { slicePcmWav, type WavSliceResult } from './wav.ts'
 
 export type TrimRange = { start: number; end: number }
 
-export type TrimmedWav = {
+type TrimmedWav = {
   slice: WavSliceResult
   sha256: string
   sourceBytes: number

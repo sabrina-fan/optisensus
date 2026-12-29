@@ -14,7 +14,7 @@ type SubtitleCue = {
   text: string
 }
 
-export type SelectionTimelineInput = {
+type SelectionTimelineInput = {
   start: number
   end: number
   fps: number
@@ -61,7 +61,7 @@ function roundMillis(value: number): number {
   return Math.round(value * 1000) / 1000
 }
 
-export type TrimRangeValue = { start: number; end: number }
+type TrimRangeValue = { start: number; end: number }
 
 export type TrimInputResult = { ok: true; range: TrimRangeValue } | { ok: false; reason: string }
 

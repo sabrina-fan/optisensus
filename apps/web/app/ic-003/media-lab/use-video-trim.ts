@@ -166,13 +166,18 @@ function applyVideoTrim(
 
 function useVideoTrimJob(committed: boolean, onDerive: (input: DeriveInput) => DeriveResult) {
   const [status, setStatus] = useState<VideoFeedback>(READY_STATUS)
+  const submitted = useRef(committed)
   useEffect(() => {
+    submitted.current = committed
     if (!committed) setStatus(READY_STATUS)
   }, [committed])
   const clearStatus = useCallback(() => setStatus(READY_STATUS), [])
   const confirm = useCallback(
     (range: TrimRange, duration: number) => {
-      setStatus(applyVideoTrim(onDerive, range, duration))
+      if (submitted.current) return
+      const feedback = applyVideoTrim(onDerive, range, duration)
+      if (feedback.state === 'ok') submitted.current = true
+      setStatus(feedback)
     },
     [onDerive],
   )

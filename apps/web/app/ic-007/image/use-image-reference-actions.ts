@@ -13,7 +13,7 @@ import type { ImageUploadStatus } from './image-creation-ui-types.ts'
 
 const MAX_REFERENCES = 8
 
-export type ImageReferenceBindings = {
+type ImageReferenceBindings = {
   workspaceId: string
   projectId: string
   taskId: string | null

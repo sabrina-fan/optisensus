@@ -3,7 +3,7 @@
 import { imageOrderPlan } from '../../../lib/image-order-plan.ts'
 import { parseImageCount } from '../../../lib/image-creation-model.ts'
 import type { ImageCreationController } from './use-image-creation-workspace.ts'
-import styles from './ImageCreation.module.css'
+import styles from './ImageCreationEditor.module.css'
 
 function generateLabel(controller: ImageCreationController): string {
   if (controller.action.state === 'working') return '生成中…'

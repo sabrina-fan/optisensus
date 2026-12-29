@@ -1,0 +1,167 @@
+.panel {
+  composes: panel from './MediaLab.module.css';
+}
+
+.row {
+  composes: row from './MediaLab.module.css';
+}
+
+.field {
+  composes: field from './MediaLab.module.css';
+}
+
+.select {
+  composes: select from './MediaLab.module.css';
+}
+
+.button {
+  composes: button from './MediaLab.module.css';
+}
+
+.primaryButton {
+  composes: primaryButton from './MediaLab.module.css';
+}
+
+.dangerButton {
+  composes: dangerButton from './MediaLab.module.css';
+}
+
+.badge {
+  composes: badge from './MediaLab.module.css';
+}
+
+.mono {
+  composes: mono from './MediaLab.module.css';
+}
+
+.status {
+  composes: status from './MediaLab.module.css';
+}
+
+.muted {
+  composes: muted from './MediaLab.module.css';
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px 28px;
+  align-items: start;
+}
+
+.columns > div {
+  min-width: 0;
+}
+
+.connectBar {
+  margin: 8px 0 12px;
+}
+
+.connectBar .row {
+  margin-top: 0;
+}
+
+.connectBar .status {
+  margin-top: 8px;
+}
+
+.portField {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.portField .select {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.listHeading {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--os-color-text);
+}
+
+.cardList {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.panel .card {
+  min-width: 0;
+  padding: 10px 0;
+  font-size: 13px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--os-color-border);
+  border-radius: 0;
+}
+
+.panel .card:last-child {
+  border-bottom: 0;
+}
+
+.cardTop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.cardTop > strong,
+.cardTop > span:first-child {
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.cardTop strong {
+  font-weight: 600;
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.panel .cardActions button:is(.button, .dangerButton) {
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+.panel .card .muted {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .panel .row > .field.portField {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .panel .portField .select {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .panel .cardActions button:is(.button, .dangerButton) {
+    min-height: 40px;
+    padding: 7px 10px;
+  }
+}

@@ -202,3 +202,56 @@ test('音频裁剪：拖动选区与有限播放，取消保留原片，确认�
     await context.close()
   }
 })
+
+test('音频裁剪：确认期间禁用重复点击，只读取原片一次并派生一次', { timeout: 60000 }, async () => {
+  const active = activeHarness()
+  const { context, page, blocked } = await active.openPage()
+  let release: (() => void) | undefined
+  try {
+    await switchMode(page, 'audio')
+    await waitAttr(page, 'audio-trim-panel', 'state', 'ready')
+    await waitAttr(page, 'audio-trim-selection', 'end', '3.20')
+
+    let inputReads = 0
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/ic-003/fixtures/pace-sample.wav', async (route) => {
+      inputReads += 1
+      await gate
+      await route.continue()
+    })
+
+    const confirm = page.getByTestId('audio-trim-confirm')
+    await confirm.evaluate((element) => {
+      const button = element as HTMLButtonElement
+      button.click()
+      button.click()
+    })
+    await waitText(page, 'audio-trim-status', '正在本机裁剪合成音频')
+    assert.equal(await confirm.isDisabled(), true)
+    assert.equal(inputReads, 1)
+
+    assert.ok(release)
+    release()
+    await waitText(page, 'audio-trim-status', '已生成裁剪音频 audio-trim-1', 15000)
+    assert.equal(inputReads, 1)
+    assert.equal(await page.getByTestId('graph-node-audio-trim-1').count(), 1)
+    assert.equal(await page.getByTestId('graph-edge-edge-audio-trim-1').count(), 1)
+    assert.equal(await attr(page, 'graph-summary', 'nodes'), '6')
+    assert.equal(await attr(page, 'graph-summary', 'edges'), '1')
+    const graph = await page.evaluate(
+      () =>
+        JSON.parse(sessionStorage.getItem('ic-003:media-lab:graph:v1') ?? '{}') as {
+          nodes?: { id: string }[]
+          edges?: { id: string }[]
+        },
+    )
+    assert.equal(graph.nodes?.filter((node) => node.id === 'audio-trim-1').length, 1)
+    assert.equal(graph.edges?.filter((edge) => edge.id === 'edge-audio-trim-1').length, 1)
+    assert.deepEqual(blocked, [])
+  } finally {
+    release?.()
+    await context.close()
+  }
+})

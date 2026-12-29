@@ -7,7 +7,7 @@ import { PanelHeader, PanelHint } from './PanelChrome.tsx'
 import { RangeTimeline } from './RangeTimeline.tsx'
 import type { VerifyFeedback, VideoFeedback } from './use-video-trim.ts'
 import { safeVideoFrameSummary } from './video-trim-runtime.ts'
-import styles from './MediaLab.module.css'
+import styles from './VideoTrimPanel.module.css'
 
 export function VideoPreview(props: {
   videoRef: RefObject<HTMLVideoElement | null>
@@ -79,6 +79,7 @@ export function VideoTimelineBlock(props: {
     <>
       <RangeTimeline
         testId="video-trim-timeline"
+        className={styles.videoTimeline}
         duration={props.duration}
         start={props.range.start}
         end={props.range.end}

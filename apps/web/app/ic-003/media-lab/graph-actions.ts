@@ -98,7 +98,7 @@ export function deleteMessage(result: DeleteResult): string {
   return parts.join('\n')
 }
 
-export type SplitOutcome = { ok: boolean; text: string }
+type SplitOutcome = { ok: boolean; text: string }
 
 export async function extractVideoAudio(
   source: LabNode,

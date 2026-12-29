@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { clamp, dragTrimRange } from './timing.ts'
 
-export type DragMode = 'start' | 'end' | 'move' | 'playhead'
+type DragMode = 'start' | 'end' | 'move' | 'playhead'
 
 type RangeTimelineOptions = {
   duration: number

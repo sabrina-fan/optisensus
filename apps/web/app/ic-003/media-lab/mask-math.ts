@@ -1,4 +1,4 @@
-export type CanvasRectLike = {
+type CanvasRectLike = {
   left: number
   top: number
   width: number

@@ -7,7 +7,7 @@ export type LabConnectionInput = {
   toPortId?: string
 }
 
-export type ResolvedConnection =
+type ResolvedConnection =
   | { ok: true; fromNode: LabNode; fromPort: LabPort; toNode: LabNode; toPort: LabPort }
   | { ok: false; reason: string }
 

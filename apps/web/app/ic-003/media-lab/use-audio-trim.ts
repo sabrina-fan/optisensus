@@ -11,7 +11,7 @@ import type { LabNode } from './model.ts'
 import type { DeriveInput, DeriveResult } from './document-ops.ts'
 import { clamp, normalizeTrimRange, validateTrimInput, type TrimInputResult } from './timing.ts'
 
-export type TrimFeedback = { state: 'ok' | 'error' | 'idle'; text: string }
+type TrimFeedback = { state: 'ok' | 'error' | 'idle'; text: string }
 
 const READY_STATUS: TrimFeedback = {
   state: 'idle',
@@ -214,15 +214,19 @@ export function useAudioTrimJob(
   const [status, setStatus] = useState<TrimFeedback>(READY_STATUS)
   const { output, setOutput } = useTrimOutput(node, digest, setStatus)
   const [busy, setBusy] = useState(false)
+  const running = useRef(false)
   const committed = node !== undefined
   const confirm = useCallback(
     async (range: TrimRange) => {
+      if (running.current || committed) return
+      running.current = true
       setBusy(true)
       setStatus({ state: 'idle', text: '正在本机裁剪合成音频…' })
       const result = await performAudioTrim(range, onDerive)
       if (!result.ok) {
         setStatus({ state: 'error', text: `裁剪失败：${result.reason}` })
         setBusy(false)
+        running.current = false
         return
       }
       setOutput(result.output)
@@ -231,8 +235,9 @@ export function useAudioTrimJob(
         text: `已生成裁剪音频 audio-trim-1：${result.output.sampleCount} 采样；原始音频 audio-1 与 media:audio:pace 保留`,
       })
       setBusy(false)
+      running.current = false
     },
-    [onDerive],
+    [committed, onDerive, setOutput],
   )
   const cancel = () => {
     setStatus(

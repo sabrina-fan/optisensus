@@ -7,7 +7,7 @@ import {
 } from '../../../lib/image-creation-model.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import type { ImageCreationController } from './use-image-creation-workspace.ts'
-import styles from './ImageCreation.module.css'
+import styles from './ImageCreationEditor.module.css'
 
 function profileLabel(profile: ModelCapability): string {
   const status = profile.available ? '' : '（不可用）'

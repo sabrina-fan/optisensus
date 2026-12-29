@@ -14,7 +14,7 @@ import {
 } from './mask-actions.ts'
 import { MASK_SOURCE_IMAGE, MASK_SOURCE_LABEL, clampBrushSize, type Probe } from './mask-drawing.ts'
 import type { MaskContext } from './use-mask-controller.ts'
-import styles from './MediaLab.module.css'
+import styles from './MaskPanel.module.css'
 
 export function MaskStageView(props: { controller: MaskContext }) {
   const controller = props.controller

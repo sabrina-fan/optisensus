@@ -3,7 +3,7 @@
 import type { ImageCreationTask } from '../../../lib/image-creation-types.ts'
 import type { ImageCreationController } from './use-image-creation-workspace.ts'
 import { formatTaskTime, shortPrompt, taskStatusLabel } from './image-creation-ui-helpers.ts'
-import styles from './ImageCreation.module.css'
+import styles from './ImageCreationTasks.module.css'
 
 function TaskItem({
   task,

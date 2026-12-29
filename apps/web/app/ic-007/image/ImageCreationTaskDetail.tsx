@@ -8,7 +8,7 @@ import { ImageCreationTaskInvocation } from './ImageCreationTaskInvocation.tsx'
 import { ImageCreationTaskResult } from './ImageCreationTaskResult.tsx'
 import { ImageCreationTaskSnapshot } from './ImageCreationTaskSnapshot.tsx'
 import { ImageCreationTaskUsage } from './ImageCreationTaskUsage.tsx'
-import styles from './ImageCreation.module.css'
+import styles from './ImageCreationTasks.module.css'
 
 function TaskError({ task }: { task: ImageCreationTask }) {
   if (!task.error) return null

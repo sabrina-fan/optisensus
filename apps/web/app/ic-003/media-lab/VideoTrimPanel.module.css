@@ -1,0 +1,111 @@
+.panel {
+  composes: panel from './MediaLab.module.css';
+}
+
+.row {
+  composes: row from './MediaLab.module.css';
+}
+
+.inputRow {
+  composes: inputRow from './MediaLab.module.css';
+}
+
+.actionRow {
+  composes: actionRow from './MediaLab.module.css';
+}
+
+.field {
+  composes: field from './MediaLab.module.css';
+}
+
+.input {
+  composes: input from './MediaLab.module.css';
+}
+
+.button {
+  composes: button from './MediaLab.module.css';
+}
+
+.primaryButton {
+  composes: primaryButton from './MediaLab.module.css';
+}
+
+.badge {
+  composes: badge from './MediaLab.module.css';
+}
+
+.mono {
+  composes: mono from './MediaLab.module.css';
+}
+
+.status {
+  composes: status from './MediaLab.module.css';
+}
+
+.muted {
+  composes: muted from './MediaLab.module.css';
+}
+
+.videoStage {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.videoRail {
+  min-width: 0;
+}
+
+.videoRail .videoTimeline {
+  margin-top: 0;
+}
+
+.videoPreview {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
+}
+
+.videoTrackGraphic {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--os-color-accent-soft) 0,
+    var(--os-color-accent-soft) 18px,
+    transparent 18px,
+    transparent 36px
+  );
+  border-radius: calc(var(--os-radius-md) - 1px);
+}
+
+.resultInfo {
+  display: block;
+  padding: 8px 10px;
+  margin: 10px 0 0;
+  font-family: var(--os-font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-muted);
+  border-left: 3px solid var(--os-color-accent);
+  border-radius: var(--os-radius-sm);
+}
+
+.noteText {
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  .videoStage {
+    justify-items: stretch;
+  }
+
+  .videoRail .videoTimeline {
+    margin-top: 4px;
+  }
+}

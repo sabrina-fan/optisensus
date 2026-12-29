@@ -10,7 +10,7 @@ import {
 } from './GraphParts.tsx'
 import { PanelHeader, PanelHint } from './PanelChrome.tsx'
 import { useGraphPanel, type GraphPanelProps } from './use-graph-panel.ts'
-import styles from './MediaLab.module.css'
+import styles from './GraphPanel.module.css'
 
 export function GraphPanel(props: GraphPanelProps) {
   const panel = useGraphPanel(props)

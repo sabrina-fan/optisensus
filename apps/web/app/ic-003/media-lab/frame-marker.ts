@@ -11,7 +11,7 @@ export const FRAME_MARKER_LAYOUT = {
   brightThreshold: 128,
 } as const
 
-export type FrameMarkerResult = { ok: true; frameIndex: number } | { ok: false; reason: string }
+type FrameMarkerResult = { ok: true; frameIndex: number } | { ok: false; reason: string }
 
 function cellBit(width: number, rgba: ArrayLike<number>, cell: number): number {
   const layout = FRAME_MARKER_LAYOUT

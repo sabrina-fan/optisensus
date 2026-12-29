@@ -1,5 +1,5 @@
 import type { ImageCreationTask } from '../../../lib/image-creation-types.ts'
-import styles from './ImageCreation.module.css'
+import styles from './ImageCreationTasks.module.css'
 
 export function ImageCreationTaskInvocation({ task }: { task: ImageCreationTask }) {
   const invocation = task.invocation

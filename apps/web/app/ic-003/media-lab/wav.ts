@@ -1,4 +1,4 @@
-export type PcmWavInfo = {
+type PcmWavInfo = {
   sampleRate: number
   channels: number
   bitsPerSample: number

@@ -1,0 +1,56 @@
+.panel {
+  composes: panel from './MediaLab.module.css';
+}
+
+.row {
+  composes: row from './MediaLab.module.css';
+}
+
+.button {
+  composes: button from './MediaLab.module.css';
+}
+
+.primaryButton {
+  composes: primaryButton from './MediaLab.module.css';
+}
+
+.muted {
+  composes: muted from './MediaLab.module.css';
+}
+
+.badge {
+  composes: badge from './MediaLab.module.css';
+}
+
+.status {
+  composes: status from './MediaLab.module.css';
+}
+
+.waveformWrap {
+  width: 100%;
+  height: 176px;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
+}
+
+.waveformWrap:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+
+.waveformCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .waveformWrap {
+    height: 140px;
+  }
+}
