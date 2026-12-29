@@ -122,6 +122,25 @@ function ScalarField({ name, field, label, hint, value, disabled, onChange }: Fi
   )
 }
 
+function fieldHint(field: ModelParameterField) {
+  const required = field.required ? '必填' : '可选'
+  if (field.type === 'boolean' && typeof field.default === 'boolean')
+    return required + (field.default ? ' · 默认开启' : ' · 默认关闭')
+  if (field.type === 'enum' && typeof field.default === 'string') return required + ' · 默认 ' + field.default
+  return textHint(field, required)
+}
+
+function textHint(field: ModelParameterField, required: string) {
+  if (
+    field.type === 'string' &&
+    field.minLength === undefined &&
+    field.maxLength !== undefined &&
+    field.default === undefined
+  )
+    return required + ' · 最多 ' + field.maxLength + ' 个字符'
+  return parameterFieldHint(field)
+}
+
 export function ParameterField({
   name,
   field,
@@ -139,7 +158,7 @@ export function ParameterField({
     name,
     field,
     label: parameterFieldLabel(name),
-    hint: parameterFieldHint(field),
+    hint: fieldHint(field),
     value,
     disabled,
     onChange,
@@ -157,7 +176,8 @@ export function SelectedModelInfo({ policy }: { policy: VideoModelPolicy }) {
       : policy.roles.map((role) => VIDEO_REFERENCE_ROLE_LABELS[role]).join(' / ')
   const ratios = policy.aspectRatios.length === 0 ? '未声明' : policy.aspectRatios.join(' / ')
   return (
-    <div className={styles.modelInfo} data-testid="video-model-info">
+    <details className={styles.modelInfo} data-testid="video-model-info">
+      <summary>模型能力与授权</summary>
       <p className={styles.selectedLine}>
         当前模型：{policy.profile.displayName}（<code>{policy.profile.profileKey}</code>）· 配置 v
         {policy.profile.configVersion} · {policy.profile.provider} / {policy.profile.modelId}
@@ -177,7 +197,7 @@ export function SelectedModelInfo({ policy }: { policy: VideoModelPolicy }) {
         <span>比例：{ratios}</span>
         <span>声音参数：{policy.supportsAudio ? '支持' : '不支持'}</span>
       </p>
-    </div>
+    </details>
   )
 }
 
@@ -295,6 +315,7 @@ function ReferenceRow({
       <button
         type="button"
         className={styles.ghostButton}
+        aria-label={`移除参考输入 ${index + 1}`}
         data-testid="video-reference-remove"
         data-index={index}
         disabled={disabled}
@@ -326,7 +347,7 @@ export function ReferenceRows({
   if (draft.references.length === 0) {
     return (
       <p className={styles.metaText} data-testid="video-reference-empty">
-        尚未添加参考输入。首帧、尾帧、参考视频与参考音频均按当前模型能力校验。
+        可从项目素材中选择参考，角色由当前模型决定。
       </p>
     )
   }

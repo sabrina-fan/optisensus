@@ -8,6 +8,7 @@ import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
 import { permissionLabel, roleLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
+import styles from './studio.module.css'
 import { VideoWorkspace } from './VideoWorkspace.tsx'
 
 export const metadata: Metadata = {
@@ -128,7 +129,7 @@ function VideoPageMeta({
   project: { id: string; name: string; canWrite: boolean }
 }) {
   return (
-    <dl className="meta">
+    <dl className={styles.meta}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="video-workspace-name">{detail.workspace.name}</dd>
@@ -167,7 +168,7 @@ function VideoPageView({
   return (
     <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, wb)}>
       <section
-        className="os-card workbench-card detail-card"
+        className={styles.studio}
         data-testid="video-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
@@ -175,18 +176,13 @@ function VideoPageView({
         data-role={detail.role}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
+        <header className={styles.header}>
           <div>
-            <p className="eyebrow">项目视频创作</p>
             <h1>AI 视频创作</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：按授权视频模型能力提交提示词、比例、声音与参考输入，回片归档为版本化视频资产。
-            </p>
+            <VideoPageMeta detail={detail} project={project} />
           </div>
           <VideoNavigation wb={wb} query={query} project={project} />
-        </div>
-        <VideoPageMeta detail={detail} project={project} />
+        </header>
         <VideoWorkspace
           workbench={wb}
           workspaceId={detail.workspace.id}
@@ -200,7 +196,10 @@ function VideoPageView({
 
 function VideoNavigation({ wb, query, project }: { wb: string; query: string; project: { id: string } }) {
   return (
-    <div className="detail-header-actions">
+    <div className={styles.links}>
+      <a className={styles.jump} href="#video-results">
+        查看任务
+      </a>
       {wb === 'ic' && (
         <a
           className="os-button os-button--ghost"

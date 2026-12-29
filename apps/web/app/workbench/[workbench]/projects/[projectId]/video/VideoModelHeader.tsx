@@ -9,12 +9,12 @@ export function NoModelsPanel() {
     <section className={styles.panel} data-testid="video-model-panel">
       <div className={styles.panelHead}>
         <div>
-          <h2>按能力生成视频</h2>
-          <p className={styles.metaText}>表单仅展示当前账号已获授权且声明视频生成能力的模型。</p>
+          <h2>生成参数</h2>
+          <p className={styles.metaText}>这里只显示已授权的视频模型。</p>
         </div>
       </div>
       <p className={styles.readonlyNote} data-testid="video-no-models">
-        当前工作空间没有可用的视频生成模型，请确认已授权视频档案，且比例、分辨率、参考角色和数量声明完整有效。
+        暂无可用的视频模型。请联系管理员检查模型授权和视频参数配置。
       </p>
     </section>
   )
@@ -24,13 +24,10 @@ export function PanelHeader({ count }: { count: number }) {
   return (
     <div className={styles.panelHead}>
       <div>
-        <h2>按能力生成视频</h2>
-        <p className={styles.metaText}>
-          提示词、比例、时长、声音与参考输入均由模型能力与参数定义驱动；提交前先校验并预检，再以幂等键提交生成。
-        </p>
+        <h2>生成参数</h2>
       </div>
       <span className={styles.badge} data-testid="video-model-count">
-        {count} 个视频模型
+        {count} 个模型
       </span>
     </div>
   )
