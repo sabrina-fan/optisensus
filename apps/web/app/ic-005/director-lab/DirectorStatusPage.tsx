@@ -22,6 +22,33 @@ type DirectorStatusPageProps = {
   testId: string
 }
 
+type StatusCopyProps = {
+  kind: DirectorStatusKind
+  title: string
+  prompt?: string | undefined
+  detail?: string | undefined
+  actions: readonly DirectorStatusAction[]
+}
+
+function StageLock() {
+  return (
+    <g fill="none" strokeOpacity="0.82">
+      <path d="M-10 -3v-7a10 10 0 0 1 20 0v7" />
+      <rect x="-16" y="-3" width="32" height="25" rx="6" fill="currentColor" fillOpacity="0.12" />
+      <path d="M0 8v6" />
+    </g>
+  )
+}
+
+function StageDiamond() {
+  return (
+    <g fill="none" strokeOpacity="0.7">
+      <path d="M0 -32L27 -16v32L0 32 -27 16v-32z" fill="currentColor" fillOpacity="0.1" />
+      <path d="M0 -32v64M-27 -16L0 0l27 -16" strokeOpacity="0.55" />
+    </g>
+  )
+}
+
 function DirectorStageArt({ kind }: { kind: DirectorStatusKind }) {
   const quiet = kind === 'empty' || kind === 'loading'
   const locked = kind === 'forbidden' || kind === 'unavailable'
@@ -60,20 +87,62 @@ function DirectorStageArt({ kind }: { kind: DirectorStatusKind }) {
           strokeOpacity={quiet ? 0.42 : 0.72}
           strokeDasharray={quiet ? '6 9' : undefined}
         />
-        {locked ? (
-          <g fill="none" strokeOpacity="0.82">
-            <path d="M-10 -3v-7a10 10 0 0 1 20 0v7" />
-            <rect x="-16" y="-3" width="32" height="25" rx="6" fill="currentColor" fillOpacity="0.12" />
-            <path d="M0 8v6" />
-          </g>
-        ) : (
-          <g fill="none" strokeOpacity="0.7">
-            <path d="M0 -32L27 -16v32L0 32 -27 16v-32z" fill="currentColor" fillOpacity="0.1" />
-            <path d="M0 -32v64M-27 -16L0 0l27 -16" strokeOpacity="0.55" />
-          </g>
-        )}
+        {locked ? <StageLock /> : <StageDiamond />}
       </g>
     </svg>
+  )
+}
+
+function StatusAction({ action }: { action: DirectorStatusAction }) {
+  const className = `os-button os-button--${action.tone ?? 'secondary'} ${styles.action}`
+  if (action.onClick) {
+    return (
+      <button type="button" className={className} onClick={action.onClick} data-testid={action.testId}>
+        {action.label}
+      </button>
+    )
+  }
+  return (
+    <a className={className} href={action.href} data-testid={action.testId}>
+      {action.label}
+    </a>
+  )
+}
+
+function StatusCopy({ kind, title, prompt, detail, actions }: StatusCopyProps) {
+  const busy = kind === 'loading'
+  const alert = kind === 'forbidden' || kind === 'unavailable'
+  return (
+    <div className={styles.copy}>
+      <div className={styles.eyebrowRow}>
+        <p className={styles.eyebrow}>三维导演台</p>
+        {busy ? <span className={styles.spinner} role="presentation" aria-hidden="true" /> : null}
+      </div>
+      <h1 id="director-status-title" className={styles.title}>
+        {title}
+      </h1>
+      {prompt ? (
+        <p className={styles.prompt} role={alert ? 'alert' : undefined}>
+          {prompt}
+        </p>
+      ) : null}
+      {detail ? (
+        <p
+          className={styles.detail}
+          role={busy ? 'status' : undefined}
+          aria-live={busy ? 'polite' : undefined}
+        >
+          {detail}
+        </p>
+      ) : null}
+      {actions.length > 0 ? (
+        <div className={styles.actions}>
+          {actions.map((action) => (
+            <StatusAction key={action.href + action.label} action={action} />
+          ))}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -86,7 +155,6 @@ export function DirectorStatusPage({
   brandHref,
   testId,
 }: DirectorStatusPageProps) {
-  const busy = kind === 'loading'
   const brand = brandHref ? { ...PUBLIC_BRAND, href: brandHref } : PUBLIC_BRAND
   return (
     <AppShell brand={brand} offlineCopy={SHELL_OFFLINE_COPY} testId={`${testId}-shell`}>
@@ -94,67 +162,12 @@ export function DirectorStatusPage({
         <section
           className={styles.card}
           aria-labelledby="director-status-title"
-          aria-busy={busy || undefined}
+          aria-busy={kind === 'loading' || undefined}
         >
           <div className={styles.visual}>
             <DirectorStageArt kind={kind} />
           </div>
-          <div className={styles.copy}>
-            <div className={styles.eyebrowRow}>
-              <p className={styles.eyebrow}>三维导演台</p>
-              {busy ? <span className={styles.spinner} role="presentation" aria-hidden="true" /> : null}
-            </div>
-            <h1 id="director-status-title" className={styles.title}>
-              {title}
-            </h1>
-            {prompt ? (
-              <p
-                className={styles.prompt}
-                role={kind === 'forbidden' || kind === 'unavailable' ? 'alert' : undefined}
-              >
-                {prompt}
-              </p>
-            ) : null}
-            {detail ? (
-              <p
-                className={styles.detail}
-                role={busy ? 'status' : undefined}
-                aria-live={busy ? 'polite' : undefined}
-              >
-                {detail}
-              </p>
-            ) : null}
-            {actions.length > 0 ? (
-              <div className={styles.actions}>
-                {actions.map((action) => {
-                  const className = `os-button os-button--${action.tone ?? 'secondary'} ${styles.action}`
-                  if (action.onClick) {
-                    return (
-                      <button
-                        key={action.label}
-                        type="button"
-                        className={className}
-                        onClick={action.onClick}
-                        data-testid={action.testId}
-                      >
-                        {action.label}
-                      </button>
-                    )
-                  }
-                  return (
-                    <a
-                      key={action.href + action.label}
-                      className={className}
-                      href={action.href}
-                      data-testid={action.testId}
-                    >
-                      {action.label}
-                    </a>
-                  )
-                })}
-              </div>
-            ) : null}
-          </div>
+          <StatusCopy kind={kind} title={title} prompt={prompt} detail={detail} actions={actions} />
         </section>
       </div>
     </AppShell>
