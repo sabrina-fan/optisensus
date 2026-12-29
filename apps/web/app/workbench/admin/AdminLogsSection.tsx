@@ -53,7 +53,7 @@ function LogsTable({ logs }: { logs: readonly AdminLogRow[] }) {
     )
   }
   return (
-    <div className={styles.tableWrap}>
+    <div className={styles.tableWrap} role="region" aria-label="运行与审计日志表格" tabIndex={0}>
       <table className={styles.table} data-testid="admin-logs-table">
         <thead>
           <tr>

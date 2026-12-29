@@ -123,6 +123,7 @@ function UploadForm() {
       <input
         className={styles.fileInput}
         type="file"
+        aria-label="选择本地视频文件"
         data-testid="hypit-upload-input"
         onChange={(event) => void upload.onFileChange(event)}
         disabled={upload.busy}

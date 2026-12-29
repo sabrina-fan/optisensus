@@ -51,7 +51,7 @@ function PromptsBlock({
           暂无提示词条目。
         </p>
       ) : (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} role="region" aria-label="提示词表格" tabIndex={0}>
           <table className={styles.table} data-testid="admin-prompts-table">
             <thead>
               <tr>
@@ -91,7 +91,7 @@ function ExtensionsTable({ extensions }: { extensions: readonly AdminExtensionVi
     )
   }
   return (
-    <div className={styles.tableWrap}>
+    <div className={styles.tableWrap} role="region" aria-label="扩展表格" tabIndex={0}>
       <table className={styles.table} data-testid="admin-extensions-table">
         <thead>
           <tr>

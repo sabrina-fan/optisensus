@@ -36,7 +36,7 @@ function UsersTable({ users }: { users: readonly AdminUserRow[] }) {
     )
   }
   return (
-    <div className={styles.tableWrap}>
+    <div className={styles.tableWrap} role="region" aria-label="用户与角色表格" tabIndex={0}>
       <table className={styles.table} data-testid="admin-users-table">
         <thead>
           <tr>

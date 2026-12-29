@@ -42,7 +42,7 @@ function AuthorizedModelsTable({
   }
   const defaults = new Set(selections.map((item) => item.profileKey))
   return (
-    <div className={styles.tableWrap}>
+    <div className={styles.tableWrap} role="region" aria-label="已授权模型表格" tabIndex={0}>
       <table className={styles.table} data-testid="admin-models-profiles">
         <thead>
           <tr>
