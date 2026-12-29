@@ -3,6 +3,53 @@ import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
 import { GET } from '../app/api/status/route.ts'
+import { verifyPlatformTokenBoundary } from './support/identity-web-support.mts'
+import { startWebPlatformCombined } from './support/web-platform-combined.mts'
+
+test('本地组合中台 /ready 与身份探测', async (t) => {
+  t.mock.property(process, 'env', { ...process.env, TC_PLATFORM_API_ENTRY: '' })
+  const platform = await startWebPlatformCombined()
+  t.after(platform.close)
+  const url = `${platform.url}/ready`
+  const traceId = randomUUID().toUpperCase()
+
+  await t.test('GET 原样回显合法追踪 ID', async () => {
+    const response = await fetch(url, { headers: { 'X-Trace-Id': traceId } })
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), { status: 'ready', workerReady: true, traceId })
+  })
+
+  for (const [name, headers] of [
+    ['缺失', new Headers()],
+    ['非法', new Headers({ 'X-Trace-Id': 'invalid' })],
+    [
+      '重复',
+      new Headers([
+        ['X-Trace-Id', traceId],
+        ['X-Trace-Id', traceId],
+      ]),
+    ],
+  ] as const) {
+    await t.test(`GET 拒绝${name}的追踪 ID`, async () => {
+      const response = await fetch(url, { headers })
+      assert.equal(response.status, 400)
+      assert.deepEqual(await response.json(), {
+        code: 'INVALID_TRACE_ID',
+        message: 'X-Trace-Id 须为 UUID',
+        retryable: false,
+      })
+    })
+  }
+
+  await t.test('POST 优先返回 405', async () => {
+    const response = await fetch(url, { method: 'POST' })
+    assert.equal(response.status, 405)
+  })
+
+  await t.test('身份探测接受有效签名并拒绝无效凭据', async () => {
+    await verifyPlatformTokenBoundary(platform.url)
+  })
+})
 
 type UpstreamReply = { status: number; contentType?: string; body: string }
 

@@ -110,6 +110,25 @@ function traceIdFrom(request: IncomingMessage): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
+const traceIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function sendReadiness(request: IncomingMessage, response: ServerResponse): void {
+  if (request.method !== 'GET') {
+    sendPlatform(response, 405, { code: 'METHOD_NOT_ALLOWED' })
+    return
+  }
+  const traceId = traceIdFrom(request)
+  if (!traceId || !traceIdPattern.test(traceId)) {
+    sendPlatform(response, 400, {
+      code: 'INVALID_TRACE_ID',
+      message: 'X-Trace-Id 须为 UUID',
+      retryable: false,
+    })
+    return
+  }
+  sendPlatform(response, 200, { status: 'ready', workerReady: true, traceId })
+}
+
 function probeResponse(claims: Record<string, unknown>, traceId: string | undefined) {
   return {
     status: 'ok',
@@ -129,8 +148,12 @@ function probeResponse(claims: Record<string, unknown>, traceId: string | undefi
   }
 }
 
-function probeHandler(config: PlatformSupportConfig, observations: ProbeObservation[]) {
+function platformHandler(config: PlatformSupportConfig, observations: ProbeObservation[]) {
   return (request: IncomingMessage, response: ServerResponse): void => {
+    if (request.url === '/ready') {
+      sendReadiness(request, response)
+      return
+    }
     if (request.method !== 'GET' || request.url !== '/v1/identity/probe') {
       sendPlatform(response, 404, { code: 'NOT_FOUND' })
       return
@@ -165,7 +188,7 @@ async function listenLocal(server: Server): Promise<string> {
 
 async function startLocalPlatform(config: PlatformSupportConfig): Promise<PlatformSupport> {
   const observations: ProbeObservation[] = []
-  const server = createServer(probeHandler(config, observations))
+  const server = createServer(platformHandler(config, observations))
   const url = await listenLocal(server)
   return {
     url,
