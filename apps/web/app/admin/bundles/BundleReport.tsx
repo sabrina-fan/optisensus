@@ -1,10 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { labels, sources, type Report, type Batch } from '../../../lib/bundle-admin.ts'
-import styles from '../../workbench/settings/models/ModelSettingsPanel.module.css'
-import { AdminSectionHeader } from '../../workbench/admin/AdminShared.tsx'
-
-const sectionStyle = { minWidth: 0 }
-const keyStyle = { overflowWrap: 'anywhere' } as const
+import styles from './Bundles.module.css'
 export function heading(batch: Batch) {
   return sources[batch.source] + ' · 版本 ' + batch.version
 }
@@ -48,26 +44,43 @@ function reasonText(reason: string) {
       return reason || '—'
   }
 }
-export function BundleReport({ report, history }: { report: Report; history: boolean }) {
+export function Counts({ batch }: { batch: Batch }) {
   return (
-    <section className={styles.section} style={sectionStyle}>
-      <AdminSectionHeader
-        title={heading(report)}
-        description={binding(report)}
-        badge={<span className={styles.badge}>{history ? stateName(report.status) : '预检结果'}</span>}
-      />
-      <code className={styles.code}>{report.release}</code>
-      <div className={styles.row}>
-        {Object.entries(labels).map(([key, label]) => (
-          <span
-            key={key}
-            className={key === 'failed' && report.counts.failed ? styles.dangerBadge : styles.countBadge}
-          >
-            {label} {report.counts[key as keyof typeof labels]}
-          </span>
-        ))}
+    <div className={styles.counts}>
+      {Object.entries(labels).map(([key, label]) => (
+        <span key={key} className={key === 'failed' && batch.counts.failed ? styles.failed : undefined}>
+          {label} {batch.counts[key as keyof typeof labels]}
+        </span>
+      ))}
+    </div>
+  )
+}
+export function BundleReport({
+  report,
+  history,
+  children,
+}: {
+  report: Report
+  history: boolean
+  children: ReactNode
+}) {
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    title.current?.focus()
+  }, [report])
+  return (
+    <section>
+      <div className={styles.head}>
+        <h2 ref={title} tabIndex={-1}>
+          {heading(report)}
+        </h2>
+        <span className={styles.state}>{history ? stateName(report.status) : '预检结果'}</span>
+        {children}
       </div>
-      <ReviewRows report={report} />
+      <p className={styles.meta}>{binding(report)}</p>
+      <code className={styles.code}>{report.release}</code>
+      <Counts batch={report} />
+      <ReviewRows key={report.release} report={report} />
     </section>
   )
 }
@@ -82,7 +95,7 @@ function ReviewRows({ report }: { report: Report }) {
         <label className={styles.field}>
           审核去向
           <select
-            className={styles.select}
+            className="os-input"
             value={filter}
             onChange={(e) => {
               setFilter(e.target.value)
@@ -97,17 +110,21 @@ function ReviewRows({ report }: { report: Report }) {
             ))}
           </select>
         </label>
-        <span className={styles.metaText}>共 {rows.length} 项</span>
+        <span className={styles.meta}>共 {rows.length} 项</span>
         {rows.length > size && (
           <>
-            <button className={styles.smallButton} disabled={!page} onClick={() => setPage(page - 1)}>
+            <button
+              className="os-button os-button--secondary"
+              disabled={!page}
+              onClick={() => setPage(page - 1)}
+            >
               上一页
             </button>
             <span>
               {page + 1} / {Math.ceil(rows.length / size)}
             </span>
             <button
-              className={styles.smallButton}
+              className="os-button os-button--secondary"
               disabled={(page + 1) * size >= rows.length}
               onClick={() => setPage(page + 1)}
             >
@@ -122,25 +139,23 @@ function ReviewRows({ report }: { report: Report }) {
 }
 function Rows({ rows }: { rows: Report['rows'] }) {
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.table} aria-label="逐项审核结果">
-        <thead>
-          <tr>
-            <th>资源标识</th>
-            <th>状态</th>
-            <th>原因</th>
+    <table className={styles.table} aria-label="逐项审核结果">
+      <thead>
+        <tr>
+          <th>资源标识</th>
+          <th>状态</th>
+          <th>原因</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={r.key + '-' + i}>
+            <td>{r.key}</td>
+            <td>{stateName(r.status)}</td>
+            <td>{reasonText(r.reason)}</td>
           </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.key + '-' + i}>
-              <td style={keyStyle}>{r.key}</td>
-              <td>{stateName(r.status)}</td>
-              <td>{reasonText(r.reason)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   )
 }

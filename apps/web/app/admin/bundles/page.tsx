@@ -1,9 +1,11 @@
-import { AppShell } from '@optisensus/ui'
+import { WorkbenchShell } from '../../workbench/WorkbenchShell.tsx'
+import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
+import { buildShellNavigation } from '../../../lib/shell-navigation.ts'
+import styles from './Bundles.module.css'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
 import { loadWorkbench } from '../../workbench/workbench-session.ts'
-import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { BundlePanel } from './BundlePanel.tsx'
 
 export const metadata = {
@@ -18,21 +20,25 @@ export default async function BundlePage() {
   const session = await loadWorkbench(base, cookie)
   if (session.kind === 'redirect') redirect(session.to)
   if (session.kind !== 'data' || !session.data.user.platformAdmin) redirect('/workbench')
+  const spaces = await loadWorkspaceList(base, cookie)
+  if (spaces.kind === 'redirect') redirect(spaces.to)
+  const { name, email } = session.data.user
   return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY}>
-      <section className="os-card workbench-card detail-card">
-        <div className="head">
-          <div>
-            <p className="eyebrow">平台管理</p>
-            <h1>资料发布</h1>
-            <p className="lede">仅处理运维已清点并审批的批次。预检不会发布资料或产生费用。</p>
-          </div>
-          <a className="os-button os-button--ghost" href="/workbench">
-            返回工作空间总览
+    <WorkbenchShell
+      navigation={buildShellNavigation(spaces.kind === 'data' ? spaces.data : [])}
+      activeKey="bundles"
+      user={{ name, email }}
+    >
+      <section className={styles.page}>
+        <header className={styles.head}>
+          <h1>资料发布</h1>
+          <a href="/admin/roles" className="os-button os-button--ghost">
+            返回平台管理
           </a>
-        </div>
+        </header>
+        <p className={styles.meta}>仅处理运维已清点并审批的批次。预检不会发布资料或产生费用。</p>
         <BundlePanel />
       </section>
-    </AppShell>
+    </WorkbenchShell>
   )
 }
