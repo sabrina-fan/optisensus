@@ -124,7 +124,7 @@ export function DraftAuthBar({
   const authorization = draft.authorization
   return (
     <section
-      className="gallery-section draft-auth"
+      className="draft-auth"
       data-testid="draft-authorization"
       data-state={authorization.state}
       data-playback-paused={String(authorization.playbackPaused)}

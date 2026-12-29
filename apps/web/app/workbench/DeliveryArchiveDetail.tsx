@@ -91,12 +91,9 @@ function DeliveryDetailHeader({
   return (
     <div className="section-head delivery-detail-head">
       <div>
-        <p className="eyebrow">ARCHIVE · {archive.archiveDate}</p>
-        <h3>{statusLabel(archive.status)}</h3>
-        <p className="lede">
-          归档标识：<code>{archive.archiveKey ?? '未设置'}</code> · 清单摘要：{' '}
-          <code data-testid="delivery-manifest-sha">{archive.manifestSha256 ?? '尚未生成'}</code>
-        </p>
+        <h3>
+          {archive.archiveDate} · {statusLabel(archive.status)}
+        </h3>
       </div>
       <div className="delivery-detail-actions">
         {archive.status === 'partial_failure' && canWrite ? (
@@ -169,7 +166,7 @@ export function DeliveryArchiveDetail({
         onRetry={onRetry}
         onDownloadManifest={onDownloadManifest}
       />
-      <DeliveryManifestBanner archive={archive} />
+
       <ul className="delivery-item-list">
         {archive.items.map((item) => (
           <DeliveryItemRow
@@ -183,6 +180,11 @@ export function DeliveryArchiveDetail({
           />
         ))}
       </ul>
+      <DeliveryManifestBanner archive={archive} />
+      <p className="delivery-hint">
+        归档标识：<code>{archive.archiveKey ?? '未设置'}</code> · 清单摘要：{' '}
+        <code data-testid="delivery-manifest-sha">{archive.manifestSha256 ?? '尚未生成'}</code>
+      </p>
     </section>
   )
 }

@@ -62,12 +62,12 @@ export function DraftVersionForm({
 
   return (
     <form
-      className="gallery-form-block draft-version-form"
+      className="draft-version-form"
       data-testid="draft-version-form"
       onSubmit={(event) => void submit(event)}
     >
       <h4>保存新版本</h4>
-      <p className="gallery-hint">修改文字或重新选择素材后保存会生成新版本，历史版本继续保留。</p>
+
       <DraftFormFields
         labels={DRAFT_VERSION_LABELS}
         values={{ title, text, selected }}

@@ -37,7 +37,7 @@ function DeliveryFormInputs({
         />
       </label>
       <label className="os-field">
-        <span>归档标识（可选，用于幂等重试）</span>
+        <span>归档标识（可选）</span>
         <input
           className="os-input"
           data-testid="delivery-key-input"
@@ -49,7 +49,7 @@ function DeliveryFormInputs({
         />
       </label>
       <label className="os-field delivery-file-field">
-        <span>选择作品文件（仅在本机内存读取，不写入本机目录）</span>
+        <span>选择作品文件</span>
         <input
           className="os-input"
           data-testid="delivery-file-input"
@@ -149,7 +149,6 @@ function DeliveryFormFooter({ error, disabled, busy }: { error: string; disabled
         >
           {busy ? '正在归档并校验…' : '归档到云端并生成清单'}
         </button>
-        <span className="delivery-hint">上传完成后由浏览器按需显式下载，不会自动写入本机目录。</span>
       </div>
     </>
   )
