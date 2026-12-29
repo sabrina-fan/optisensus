@@ -151,13 +151,19 @@ test('UI-004 只读员工可续看指定画布，撤权后刷新不可见', asyn
 })
 
 // 仅挂载卡片。列表、详情和会话全部走正式 Web 路由。
-async function mountCard(page: Page, id: string) {
+async function mountCard(page: Page, id: string, full = false) {
   const entry = fileURLToPath(new URL('./recent-fixture.tsx', import.meta.url))
   const source = `
  import {createRoot} from 'react-dom/client'
  import {RecentCanvases} from '../app/workbench/ic-start/RecentCanvases.tsx'
+ import {useRecentCanvases} from '../app/workbench/ic-start/useRecentCanvases.ts'
+ function Directory({workspaceId}) {
+   const {recent} = useRecentCanvases(workspaceId)
+   return Array.isArray(recent) ? <ol>{recent.map(item=><li key={item.id}>{item.name}</li>)}</ol> : <output>{recent}</output>
+ }
+ const View = location.pathname.endsWith('/full') ? Directory : RecentCanvases
  const root=createRoot(document.body)
- const show=workspaceId=>root.render(<RecentCanvases workspaceId={workspaceId}/>)
+ const show=workspaceId=>root.render(<View workspaceId={workspaceId}/>)
  window.addEventListener('switch-space',e=>show(e.detail))
  show(${JSON.stringify(id)})`
   const result = await build({
@@ -180,7 +186,8 @@ async function mountCard(page: Page, id: string) {
   const js = result.output.find((item) => item.type === 'chunk')
   const css = result.output.find((item) => item.type === 'asset' && item.fileName.endsWith('.css'))
   if (!js || css?.type !== 'asset') throw Error('缺少卡片样式或脚本')
-  await page.route(url, (route) =>
+  const fixture = full ? url + '/full' : url
+  await page.route(fixture, (route) =>
     route.fulfill({
       contentType: 'text/html',
       body:
@@ -190,7 +197,7 @@ async function mountCard(page: Page, id: string) {
     }),
   )
   await page.route(url + '.js', (route) => route.fulfill({ contentType: 'text/javascript', body: js.code }))
-  await page.goto(url)
+  await page.goto(fixture)
 }
 
 test('UI-003 最近画布只请求本空间摘要，按最近修改排序，空空间和切换不串项', async ({ page }) => {
@@ -281,4 +288,22 @@ test('UI-004 无参数画布库保留空间切换', async ({ page }) => {
     await select.selectOption(space)
     await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', canvas)
   }
+})
+
+test('UI-UX-ALL 完整目录和首页各只读一次，首页保留最近三项', async ({ page }) => {
+  const api = services.apiBase
+  const id = await createWorkspace(api, owner.email, '四幅画布')
+  await grantEntitlement(api, owner.cookie, id, 'ic')
+  for (const name of ['晨', '午', '暮', '夜']) await create(id, name)
+  const calls: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/ic/canvas/' + id + '/canvases')) calls.push(request.method())
+  })
+  await mountCard(page, id, true)
+  await expect(page.getByRole('listitem')).toHaveText(['夜', '暮', '午', '晨'])
+  await mountCard(page, id)
+  const links = page.getByRole('region', { name: '最近画布' }).getByRole('link')
+  await expect(links).toHaveCount(3)
+  await expect(links).toContainText(['夜', '暮', '午'])
+  expect(calls).toEqual(['GET', 'GET'])
 })

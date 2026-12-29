@@ -48,7 +48,7 @@
 .labels {
   display: grid;
   gap: 4px;
-  grid-template-rows: repeat(3, 26px);
+  grid-template-rows: repeat(3, 21px) 28px;
   padding-top: 34px;
   font-size: 0.78rem;
   align-items: center;
@@ -78,10 +78,10 @@
 .audio {
   position: relative;
   overflow: hidden;
-  height: 26px;
+  height: 21px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  line-height: 26px;
+  line-height: 21px;
   font-size: 0.76rem;
   border-radius: 3px;
   background: repeating-linear-gradient(
@@ -106,7 +106,7 @@
   background: color-mix(in srgb, var(--os-color-focus) 22%, var(--os-color-surface));
   border-inline: 1px solid var(--os-color-focus);
   text-align: center;
-  line-height: 26px;
+  line-height: 21px;
   text-overflow: ellipsis;
   padding-inline: 7px;
 }
@@ -296,4 +296,38 @@
   .bar strong {
     order: -1;
   }
+}
+.effects {
+  position: relative;
+  background: var(--os-color-surface-muted);
+  color: var(--os-color-text-muted);
+  line-height: 28px;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+.effects span {
+  padding-inline: 9px;
+}
+.effects button {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  font: bold 16px/1 var(--os-font-sans);
+  padding: 0;
+  border-radius: 50%;
+  color: var(--os-color-text);
+  background: var(--os-color-accent-soft);
+}
+.effects button[data-muted='true'] {
+  background: var(--os-color-surface);
+  border-style: dashed;
+}
+.effects button[aria-current='true'],
+.effects button[aria-current='true']:hover:not(:disabled) {
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+  z-index: 1;
+}
+.effects button:focus-visible {
+  z-index: 2;
 }

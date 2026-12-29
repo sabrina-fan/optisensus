@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+import styles from './DeliveryArchive.module.css'
 import {
   formatBytes,
   grantExpired,
@@ -91,12 +93,9 @@ function DeliveryDetailHeader({
   return (
     <div className="section-head delivery-detail-head">
       <div>
-        <p className="eyebrow">ARCHIVE · {archive.archiveDate}</p>
-        <h3>{statusLabel(archive.status)}</h3>
-        <p className="lede">
-          归档标识：<code>{archive.archiveKey ?? '未设置'}</code> · 清单摘要：{' '}
-          <code data-testid="delivery-manifest-sha">{archive.manifestSha256 ?? '尚未生成'}</code>
-        </p>
+        <h3>
+          {archive.archiveDate} · {statusLabel(archive.status)}
+        </h3>
       </div>
       <div className="delivery-detail-actions">
         {archive.status === 'partial_failure' && canWrite ? (
@@ -143,6 +142,33 @@ function DeliveryManifestBanner({ archive }: { archive: DeliveryArchiveView }) {
   )
 }
 
+function ManifestDigest({ digest }: { digest: string }) {
+  const [message, setMessage] = useState('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(digest)
+      setMessage('已复制')
+    } catch {
+      setMessage('请选中校验码手动复制')
+    }
+  }
+  return (
+    <details className={styles.digest}>
+      <summary>
+        清单校验码 <code data-testid="delivery-manifest-sha">{digest}</code>
+      </summary>
+      <button
+        className="os-button os-button--small os-button--ghost"
+        type="button"
+        onClick={() => void copy()}
+      >
+        复制 SHA-256
+      </button>
+      <span role="status">{message}</span>
+    </details>
+  )
+}
+
 export function DeliveryArchiveDetail({
   archive,
   canWrite,
@@ -169,7 +195,7 @@ export function DeliveryArchiveDetail({
         onRetry={onRetry}
         onDownloadManifest={onDownloadManifest}
       />
-      <DeliveryManifestBanner archive={archive} />
+
       <ul className="delivery-item-list">
         {archive.items.map((item) => (
           <DeliveryItemRow
@@ -183,6 +209,15 @@ export function DeliveryArchiveDetail({
           />
         ))}
       </ul>
+      <DeliveryManifestBanner archive={archive} />
+      {archive.archiveKey ? (
+        <p className="delivery-hint">
+          归档标识 <code>{archive.archiveKey}</code>
+        </p>
+      ) : null}
+      {archive.manifestSha256 ? (
+        <ManifestDigest key={archive.manifestSha256} digest={archive.manifestSha256} />
+      ) : null}
     </section>
   )
 }

@@ -162,11 +162,6 @@
   gap: 14px;
   flex-wrap: wrap;
 }
-.previewHead > div:first-child {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
 .previewHead span {
   color: var(--os-color-text-muted);
   font-size: 13px;
@@ -330,43 +325,17 @@
   width: 100%;
   max-width: 1480px;
   margin-inline: auto;
-  min-width: 0;
   font: 14px/1.55 var(--os-font-sans);
   color: var(--os-color-text);
-  overflow-wrap: anywhere;
   accent-color: var(--os-color-accent);
 }
 .surface * {
   box-sizing: border-box;
   min-width: 0;
 }
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 8px 18px;
-  flex-wrap: wrap;
-  padding: 8px 0 15px;
-  border-bottom: 1px solid var(--os-color-border);
-  font-size: 13px;
-  color: var(--os-color-text-muted);
-}
-.bar h1 {
-  color: var(--os-color-text);
-  font-size: clamp(20px, 2vw, 25px);
-  margin: 0;
-  line-height: 1.35;
-}
-.bar a {
+.surface a {
   color: var(--os-color-accent);
   text-underline-offset: 4px;
-  padding-block: 4px;
-}
-.bar a:first-of-type {
-  margin-left: auto;
-}
-.surface :focus-visible {
-  outline: 2px solid var(--os-color-focus);
-  outline-offset: 2px;
 }
 .surface summary {
   cursor: pointer;
@@ -394,19 +363,6 @@
     transform: translateY(-3px);
   }
 }
-@media (max-width: 760px) {
-  .bar {
-    gap: 5px 12px;
-    padding: 4px 0 10px;
-  }
-  .bar a:first-of-type {
-    margin-left: 0;
-  }
-  .bar h1 {
-    margin-right: auto;
-  }
-}
-
 .source {
   display: grid;
   gap: 4px;
@@ -423,6 +379,7 @@
   overflow: hidden;
 }
 .previewHead > div:first-child {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

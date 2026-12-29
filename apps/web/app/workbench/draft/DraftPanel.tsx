@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { ArchiveProjectSelect, useArchiveProject } from '../DeliveryArchiveProject.tsx'
+import styles from './Draft.module.css'
 import { createDraftActions } from '../../../lib/draft-actions.ts'
 import { draftAssetsPath, draftBasePath } from '../../../lib/draft-model.ts'
 import { useDraftLoad, useDraftStore } from '../../../lib/draft-store.ts'
@@ -23,53 +24,6 @@ function DraftNoticeBar({ notice }: { notice: ReturnType<typeof useDraftStore>['
   )
 }
 
-function DraftProjectSelect({
-  detail,
-  projectId,
-  onProjectChange,
-}: {
-  detail: WorkbenchDetail
-  projectId: string
-  onProjectChange: (projectId: string) => void
-}) {
-  return (
-    <div className="gallery-project-bar">
-      <label className="os-field gallery-project-field">
-        <span>草稿所属项目</span>
-        <select
-          className="os-input"
-          data-testid="draft-project-select"
-          value={projectId}
-          onChange={(event) => onProjectChange(event.target.value)}
-        >
-          {detail.projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}（{project.canWrite ? '可读写' : '只读'}）
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="gallery-hint">草稿、版本、引用与发布记录按当前项目隔离；中台中断时仍可从业务库回读。</p>
-    </div>
-  )
-}
-
-function DraftEmptyDetail() {
-  return (
-    <section className="gallery-section">
-      <div className="gallery-section-head">
-        <div>
-          <h3>草稿详情</h3>
-          <p className="gallery-hint">选择左侧草稿后查看当前版本、引用状态与历史。</p>
-        </div>
-      </div>
-      <p className="gallery-empty" data-testid="draft-detail-empty">
-        尚未选择草稿。
-      </p>
-    </section>
-  )
-}
-
 function DraftWorkspaceColumns({
   store,
   actions,
@@ -81,8 +35,8 @@ function DraftWorkspaceColumns({
 }) {
   const selected = store.selected
   return (
-    <div className="gallery-layout">
-      <div className="gallery-column">
+    <div className={styles.columns}>
+      <div className={styles.column}>
         <DraftCreateForm
           assets={store.assets}
           canWrite={canWrite}
@@ -106,7 +60,7 @@ function DraftWorkspaceColumns({
           />
         )}
       </div>
-      <div className="gallery-column">
+      <div className={styles.column}>
         {selected ? (
           <DraftDetail
             key={selected.draftId}
@@ -117,9 +71,9 @@ function DraftWorkspaceColumns({
             grant={store.grant}
             actions={actions}
           />
-        ) : (
-          <DraftEmptyDetail />
-        )}
+        ) : store.drafts.length ? (
+          <p data-testid="draft-detail-empty">选择草稿查看版本。</p>
+        ) : null}
       </div>
     </div>
   )
@@ -135,13 +89,7 @@ function DraftWorkspace({ detail, projectId }: { detail: WorkbenchDetail; projec
   const canWrite = project?.canWrite ?? false
   return (
     <>
-      <DraftNoticeBar notice={store.notice} />
-      {!canWrite ? (
-        <p className="gallery-readonly" data-testid="draft-readonly-note">
-          当前项目为只读：可查看草稿历史、版本与引用状态，不能新建、编辑、补登、重新授权或发布。
-        </p>
-      ) : null}
-      <div className="draft-toolbar">
+      <div className={styles.refresh}>
         <button
           type="button"
           className="os-button os-button--small os-button--ghost"
@@ -149,48 +97,41 @@ function DraftWorkspace({ detail, projectId }: { detail: WorkbenchDetail; projec
           disabled={store.busyKey !== undefined}
           onClick={() => void actions.refresh()}
         >
-          {store.busyKey === 'refresh' ? '正在刷新…' : '刷新业务库状态'}
+          {store.busyKey === 'refresh' ? '正在刷新…' : '刷新草稿'}
         </button>
-        <span className="gallery-hint">刷新会回读草稿列表、授权过期状态与当前版本引用。</span>
       </div>
+      {!canWrite ? (
+        <p className="gallery-readonly" data-testid="draft-readonly-note">
+          当前项目为只读，可查看草稿、版本和引用。
+        </p>
+      ) : null}
+      <DraftNoticeBar notice={store.notice} />
       <DraftWorkspaceColumns store={store} actions={actions} canWrite={canWrite} />
     </>
   )
 }
 
 export function DraftPanel({ detail }: { detail: WorkbenchDetail }) {
-  const [projectId, setProjectId] = useState(detail.projects[0]?.id ?? '')
-  useEffect(() => {
-    if (!detail.projects.some((project) => project.id === projectId)) {
-      setProjectId(detail.projects[0]?.id ?? '')
-    }
-  }, [detail.projects, projectId])
+  const { projectId, onProjectChange } = useArchiveProject(detail)
   return (
     <section
-      className="os-card workbench-card gallery-card draft-card"
+      className={styles.panel}
       data-testid="draft-panel"
       data-workbench={detail.workbench}
+      aria-label="离线草稿"
     >
-      <div className="section-head gallery-panel-head">
-        <div>
-          <p className="eyebrow">DRAFT · 离线草稿</p>
-          <h2>中台中断时保存草稿</h2>
-          <p className="lede">
-            断开中台后可保存文字与已持有引用，新增引用标记待确认；恢复后经 Outbox
-            幂等补登并重新授权，未确认引用不发布渲染。
-          </p>
-        </div>
-        <div className="draft-head-actions">
-          <span className="gallery-auth-badge">短时授权 · 过期暂停</span>
-        </div>
-      </div>
       {detail.projects.length === 0 ? (
         <p className="gallery-empty" data-testid="draft-no-projects">
           该工作台暂无项目，创建项目后即可保存离线草稿。
         </p>
       ) : (
         <>
-          <DraftProjectSelect detail={detail} projectId={projectId} onProjectChange={setProjectId} />
+          <ArchiveProjectSelect
+            area="draft"
+            detail={detail}
+            projectId={projectId}
+            onProjectChange={onProjectChange}
+          />
           <DraftWorkspace
             key={JSON.stringify([
               detail.workspace.id,

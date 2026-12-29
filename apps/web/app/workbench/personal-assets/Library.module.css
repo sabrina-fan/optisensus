@@ -61,8 +61,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
 }
-.library :global(.personal-create-row),
-.library :global(.personal-filters) {
+.library :global(.personal-create-row) {
   margin: 0;
   grid-column: 1/-1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -79,13 +78,32 @@
   font-size: 13px;
   background: var(--os-color-surface-muted);
 }
-.library :global(.personal-filters) {
-  padding-block: 8px;
+.tools {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 6px;
+  padding-block: 6px;
   border-top: 1px solid var(--os-color-border);
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr);
 }
-.library :global(.personal-filter-keyword) {
-  grid-column: auto;
+.tools details[open] {
+  grid-column: 1/-1;
+}
+.tools summary {
+  font-size: 13px;
+  padding: 4px 0;
+}
+.tools :global(.personal-filters) {
+  display: contents;
+}
+.tools :global(.personal-filters) > label {
+  grid-column: 3;
+}
+.tools:not(:has(details:not([open]))) :global(.personal-filters) > label {
+  grid-column: 2/-1;
+}
+.tools :global(.os-input) {
+  width: 100%;
 }
 .library :global(.personal-assets-list) {
   grid-template-columns: minmax(0, 1fr);
@@ -124,17 +142,5 @@
 @container (max-width: 470px) {
   .library article {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .library :global(.personal-filters) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .library :global(.personal-filter-keyword) {
-    grid-column: 1/-1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .library :global(.personal-filter-keyword) input {
-    flex: 1;
   }
 }

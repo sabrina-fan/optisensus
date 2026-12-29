@@ -142,7 +142,9 @@ export function AnalysisPanel({ state }: { state: StudioController }) {
   const { draft, patch } = state
   return (
     <section className={styles.panel} aria-labelledby="hypit-analysis-title">
-      <h2 id="hypit-analysis-title">分析设置</h2>
+      <h2 tabIndex={-1} id="hypit-analysis-title">
+        分析设置
+      </h2>
       <ChoiceSelect
         label="抽帧间隔"
         value={draft.mode}

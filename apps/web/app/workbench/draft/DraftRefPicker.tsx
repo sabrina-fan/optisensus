@@ -54,8 +54,8 @@ export function DraftRefPicker({
   const extraIds = selected.filter((assetId) => !knownIds.has(assetId))
   return (
     <fieldset className="draft-ref-picker" data-testid={`${testId}-picker`}>
-      <legend>选择已持有或可引用的素材</legend>
-      <p className="gallery-hint">断开中台时新增引用会标为待确认；已持有引用可直接随草稿保存供离线浏览。</p>
+      <legend>引用素材</legend>
+      {assets.length > 0 ? <p className="gallery-hint">离线新增的引用需在恢复后补登。</p> : null}
       {assets.length === 0 && extraIds.length === 0 ? (
         <p className="gallery-empty" data-testid={`${testId}-empty`}>
           当前项目暂无可引用素材。

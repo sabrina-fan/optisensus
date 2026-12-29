@@ -223,7 +223,9 @@
   cursor: pointer;
   border-radius: var(--os-radius-sm);
   border: 1px solid var(--os-color-border);
-  transition: background 120ms ease, border-color 120ms ease;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
 }
 
 .primaryButton {
@@ -298,16 +300,21 @@
   line-height: 1.5;
 }
 
-.confirmDialog {
+.confirmDialog::backdrop {
+  background: color-mix(in srgb, black 40%, transparent);
+}
+.confirmDialog[open] {
+  width: min(420px, calc(100% - 32px));
+  margin: auto;
   display: grid;
   gap: 10px;
-  padding: 10px 12px;
-  color: var(--os-color-warning);
-  background: var(--os-color-warning-bg);
-  border: 1px solid var(--os-color-warning-border);
+  padding: 20px;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-raised);
+  border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-sm);
-  font-size: 12.5px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 .confirmDialog p {

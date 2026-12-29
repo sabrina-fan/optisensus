@@ -1,10 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { VideoDub, type EditorProps } from './VideoDub.tsx'
+import { SceneNavigator } from './SceneNavigator.tsx'
+import { useState, useRef } from 'react'
 import { ImportProject } from './ImportProject.tsx'
 import { SceneProof } from './SceneProof.tsx'
-import { DubFields, DubUpload, type useDubOptions } from '../../../../../ic-015/remake/DubFields.tsx'
-import { defaultDub } from '../../../../../../lib/ic-dub.ts'
 import { shortDigest } from '../../../../../../lib/popost-model.ts'
 import type { PopostSpec, PopostVersionSummary } from '../../../../../../lib/popost-types.ts'
 import { SceneAssets } from './SceneAssets.tsx'
@@ -30,6 +30,7 @@ function EditorHead({
         <h2>分镜编辑</h2>
       </div>
       <ImportProject workspace={workspace} controller={controller} onLoad={onLoad} />
+      <a href="#popost-projects">最近工程</a>
       <span className={styles.badgeMuted}>{latestVersion ? 'v' + latestVersion : '未保存'}</span>
     </div>
   )
@@ -99,22 +100,33 @@ function SceneList({
   select: (index: number) => void
   active: number
 }) {
+  const list = useRef<HTMLDivElement>(null)
+  function jump(index: number) {
+    select(index)
+    const container = list.current
+    const item = container?.children[index]
+    if (container && item)
+      container.scrollTop += item.getBoundingClientRect().top - container.getBoundingClientRect().top
+  }
   return (
-    <div className={styles.sceneList}>
-      {spec.scenes.map((scene, index) => (
-        <SceneFields
-          key={index}
-          active={index === active}
-          select={() => select(index)}
-          scene={scene}
-          index={index}
-          disabled={disabled}
-          canRemove={spec.scenes.length > 1}
-          onChange={(patch) => controller.actions.updateScene(index, patch)}
-          onRemove={() => controller.actions.removeScene(index)}
-        />
-      ))}
-    </div>
+    <>
+      <SceneNavigator scenes={spec.scenes} active={active} select={jump} />
+      <div ref={list} className={styles.sceneList}>
+        {spec.scenes.map((scene, index) => (
+          <SceneFields
+            key={index}
+            active={index === active}
+            select={() => select(index)}
+            scene={scene}
+            index={index}
+            disabled={disabled}
+            canRemove={spec.scenes.length > 1}
+            onChange={(patch) => controller.actions.updateScene(index, patch)}
+            onRemove={() => controller.actions.removeScene(index)}
+          />
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -180,101 +192,6 @@ function VersionHistory({
           v{entry.version} · 快照 {shortDigest(entry.snapshotDigest, 12)}
         </span>
       ))}
-    </div>
-  )
-}
-
-type EditorProps = {
-  controller: PopostWorkspaceController
-  scope: { workspaceId: string; projectId: string }
-  options: ReturnType<typeof useDubOptions>
-  dubDraft: Parameters<typeof useDubOptions>[1]
-  onBusy: (v: boolean) => void
-}
-
-type DubProps = EditorProps & { disabled: boolean; badReference: boolean }
-function ReferenceFields({
-  controller,
-  scope,
-  onBusy,
-  disabled,
-  badReference,
-  dub,
-}: DubProps & { dub: NonNullable<PopostSpec['dub']> }) {
-  return (
-    <>
-      {' '}
-      <div className={styles.fieldGrid}>
-        <label className={styles.field}>
-          参考片版本 ID
-          <input
-            value={dub.sourceVersionId}
-            disabled={disabled}
-            onChange={(e) => controller.actions.updateDub({ ...dub, sourceVersionId: e.target.value.trim() })}
-          />
-        </label>
-        <DubUpload
-          scope={scope}
-          reference
-          label="上传参考片"
-          onBusy={onBusy}
-          disabled={disabled}
-          onChange={(id) => controller.actions.updateDub({ ...dub, sourceVersionId: id })}
-        />
-      </div>
-      {badReference && <p className={styles.errorLine}>请上传与分镜总时长一致的参考片，或填写素材版本。</p>}
-    </>
-  )
-}
-
-function VideoDub(props: DubProps) {
-  const { controller, scope, options, dubDraft, onBusy, disabled } = props
-  const spec = controller.state.draft.spec
-  const dub = spec.dub
-  return (
-    <div data-testid="popost-dub" className={styles.dub}>
-      <label className={styles.checkbox}>
-        <input
-          type="checkbox"
-          checked={!!dub}
-          disabled={disabled}
-          onChange={(e) =>
-            controller.actions.updateDub(
-              e.target.checked ? { ...defaultDub(), volume: 100, sourceVersionId: '' } : undefined,
-            )
-          }
-        />
-        按参考片换配音
-      </label>
-      {dub && dubDraft && (
-        <>
-          <ReferenceFields {...props} dub={dub} />
-          <DubFields
-            options={options}
-            draft={dubDraft}
-            disabled={disabled}
-            hasAudio
-            onChange={(p) => {
-              if (p.voice) controller.actions.updateVoice(p.voice)
-              else controller.actions.updateDub({ ...dub, ...p.dub, volume: p.volume ?? dub.volume })
-            }}
-          />
-          <div className={styles.fieldGrid}>
-            {spec.scenes.map((scene, index) => (
-              <DubUpload
-                key={index}
-                scope={scope}
-                label={
-                  '第 ' + (index + 1) + ' 镜实录' + (scene.audioVersionId ? ' · ' + scene.audioVersionId : '')
-                }
-                onBusy={onBusy}
-                disabled={disabled}
-                onChange={(id) => controller.actions.updateScene(index, { audioVersionId: id })}
-              />
-            ))}
-          </div>
-        </>
-      )}
     </div>
   )
 }
