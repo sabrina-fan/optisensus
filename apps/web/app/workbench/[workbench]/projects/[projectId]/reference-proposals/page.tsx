@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { ReviewHeader } from './ReviewHeader.tsx'
 import entry from '../../../../cy-start/entry.module.css'
 import { AppShell, StateView } from '@optisensus/ui'
@@ -24,7 +25,15 @@ export default async function ReferencePage({ params, searchParams }: ProjectPag
   const query = await searchParams
   const loaded = await loadProjectPage(await params, query.workspaceId, 'cy')
   if (loaded.kind === 'denied') return <ReferenceDenied />
-  if (loaded.kind === 'unavailable') return <ReferenceUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="reference-unavailable"
+        eyebrow="CY · 参考片研究"
+        title="参考片研究暂不可用"
+        message={loaded.message}
+      />
+    )
   return <ReferencePageView {...loaded.context} />
 }
 
@@ -38,23 +47,6 @@ function ReferenceDenied() {
           eyebrow="CY · 参考片研究"
           title="无权访问参考片研究"
           description="参考片研究仅属于 CY 工作台，项目不存在或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function ReferenceUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="reference-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="reference-unavailable"
-          eyebrow="CY · 参考片研究"
-          title="参考片研究暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

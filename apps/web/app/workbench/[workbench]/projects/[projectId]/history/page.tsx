@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -24,7 +25,15 @@ export const dynamic = 'force-dynamic'
 export default async function ProjectHistoryPage({ params, searchParams }: ProjectPageProps) {
   const loaded = await loadProjectPage(await params, (await searchParams).workspaceId, 'cy')
   if (loaded.kind === 'denied') return <HistoryDenied />
-  if (loaded.kind === 'unavailable') return <HistoryUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="history-unavailable"
+        eyebrow="CY · 版本历史与回收"
+        title="版本历史与回收暂不可用"
+        message={loaded.message}
+      />
+    )
   return <HistoryPageView {...loaded.context} />
 }
 
@@ -38,23 +47,6 @@ function HistoryDenied() {
           eyebrow="CY · 版本历史与回收"
           title="无权访问版本历史与回收"
           description="该功能仅属于 CY 工作台，项目不存在或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function HistoryUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="history-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="history-unavailable"
-          eyebrow="CY · 版本历史与回收"
-          title="版本历史与回收暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

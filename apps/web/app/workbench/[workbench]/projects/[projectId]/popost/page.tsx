@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import {
   requireProjectSession,
   loadProjectForSession,
@@ -54,7 +55,15 @@ export default async function PopostPage({ params, searchParams }: PopostPagePro
   const session = await requireProjectSession()
   const loaded = await loadProjectForSession(session, await params, query.workspaceId, 'ic')
   if (loaded.kind === 'denied') return <PopostDenied />
-  if (loaded.kind === 'unavailable') return <PopostUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="popost-unavailable"
+        eyebrow="IC · Popost 场景渲染与打包"
+        title="场景创作暂不可用"
+        message={loaded.message}
+      />
+    )
   const { detail, project } = loaded.context
   const handoff = session.baseUrl
     ? await handoffScope(session.baseUrl, query, session.cookie, detail.workspace.id, project.id)
@@ -72,23 +81,6 @@ function PopostDenied() {
           eyebrow="IC · Popost 场景渲染与打包"
           title="无权访问场景创作"
           description="Popost 场景创作仅属于 IC 工作台，项目不存在或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function PopostUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="popost-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="popost-unavailable"
-          eyebrow="IC · Popost 场景渲染与打包"
-          title="场景创作暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

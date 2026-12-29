@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { CyProjectHeader } from '../../../../cy-start/CyProjectHeader.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -22,7 +23,15 @@ export const dynamic = 'force-dynamic'
 export default async function BookStudioPage({ params, searchParams }: ProjectPageProps) {
   const loaded = await loadProjectPage(await params, (await searchParams).workspaceId, 'cy')
   if (loaded.kind === 'denied') return <BookStudioDenied />
-  if (loaded.kind === 'unavailable') return <BookStudioUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="book-studio-unavailable"
+        eyebrow="CY · 图书工作室"
+        title="图书工作室暂不可用"
+        message={loaded.message}
+      />
+    )
   return <BookStudioPageView {...loaded.context} />
 }
 
@@ -36,23 +45,6 @@ function BookStudioDenied() {
           eyebrow="CY · 图书工作室"
           title="无权访问该图书工作室"
           description="图书工作室仅属于 CY 工作台，项目不存在或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function BookStudioUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="book-studio-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="book-studio-unavailable"
-          eyebrow="CY · 图书工作室"
-          title="图书工作室暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

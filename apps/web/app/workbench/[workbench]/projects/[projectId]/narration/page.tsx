@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { createHash } from 'node:crypto'
 import { JmMoney } from './JmMoney.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
@@ -28,7 +29,15 @@ export default async function NarrationPage({ params, searchParams }: ProjectPag
   const session = await requireProjectSession()
   const loaded = await loadProjectForSession(session, await params, query.workspaceId, 'jm')
   if (loaded.kind === 'denied') return <NarrationDenied />
-  if (loaded.kind === 'unavailable') return <NarrationUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="narration-unavailable"
+        eyebrow="JM · 即梦自动生成工作台"
+        title="口播任务暂不可用"
+        message={loaded.message}
+      />
+    )
   const { detail, project } = loaded.context
   const sessionKey = createHash('sha256')
     .update(JSON.stringify(['jm', session.cookie, detail.workspace.id, project.id]))
@@ -46,23 +55,6 @@ function NarrationDenied() {
           eyebrow="JM · 即梦自动生成工作台"
           title="无权访问该项目的口播任务"
           description="项目不存在，或当前账号未被授予该即梦项目的访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function NarrationUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="narration-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="narration-unavailable"
-          eyebrow="JM · 即梦自动生成工作台"
-          title="口播任务暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

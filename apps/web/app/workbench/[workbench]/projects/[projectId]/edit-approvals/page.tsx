@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { ReviewHeader } from '../reference-proposals/ReviewHeader.tsx'
 import entry from '../../../../cy-start/entry.module.css'
 import { AppShell, StateView } from '@optisensus/ui'
@@ -24,7 +25,15 @@ export default async function EditApprovalsPage({ params, searchParams }: Projec
   const query = await searchParams
   const loaded = await loadProjectPage(await params, query.workspaceId, 'cy')
   if (loaded.kind === 'denied') return <EditDenied />
-  if (loaded.kind === 'unavailable') return <EditUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="edit-approvals-unavailable"
+        eyebrow="CY · 截图与样片审批"
+        title="截图与样片审批暂不可用"
+        message={loaded.message}
+      />
+    )
   return <EditPageView {...loaded.context} />
 }
 
@@ -38,23 +47,6 @@ function EditDenied() {
           eyebrow="CY · 截图与样片审批"
           title="无权访问截图与样片审批"
           description="该功能仅属于 CY 工作台，项目不存在或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function EditUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="edit-approvals-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="edit-approvals-unavailable"
-          eyebrow="CY · 截图与样片审批"
-          title="截图与样片审批暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
@@ -24,7 +25,15 @@ export default async function VideoPage({ params, searchParams }: ProjectPagePro
   const query = await searchParams
   const loaded = await loadProjectPage(await params, query.workspaceId, 'video')
   if (loaded.kind === 'denied') return <VideoDenied />
-  if (loaded.kind === 'unavailable') return <VideoUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="video-unavailable"
+        eyebrow="项目视频创作"
+        title="AI 视频创作暂不可用"
+        message={loaded.message}
+      />
+    )
   return <VideoPageView {...loaded.context} />
 }
 
@@ -38,23 +47,6 @@ function VideoDenied() {
           eyebrow="项目视频创作"
           title="无权访问该项目的 AI 视频创作"
           description="项目不存在，或当前账号未被授予该项目的访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function VideoUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="video-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="video-unavailable"
-          eyebrow="项目视频创作"
-          title="AI 视频创作暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>
