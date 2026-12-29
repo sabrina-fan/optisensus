@@ -1,5 +1,10 @@
+import type { Metadata } from 'next'
 import { FramePlayer } from '../FramePlayer.tsx'
 import { PREVIEW_SCENARIOS, buildPreviewConfig, parsePreviewScenario } from '../samples.ts'
+
+export const metadata: Metadata = {
+  title: '取帧播放器定位预览 · Optisensus',
+}
 
 export const dynamic = 'force-dynamic'
 

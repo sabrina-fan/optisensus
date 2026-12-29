@@ -1,7 +1,12 @@
+import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../lib/api-base.ts'
 import { ChangePasswordForm } from './ChangePasswordForm.tsx'
+
+export const metadata: Metadata = {
+  title: '设置新密码 · Optisensus',
+}
 
 export const dynamic = 'force-dynamic'
 

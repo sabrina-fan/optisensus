@@ -1,13 +1,12 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { readSessionCookie } from '../../../lib/api-base.ts'
-import { canRenderActor, validDirectorId, directorLabUser } from '../../../lib/ic-director-access.ts'
+import { directorAccess, directorSession, validDirectorId } from '../../../lib/ic-director-access.ts'
 import {
-  DirectorCanvasAccessDenied,
+  DirectorAccessNotice,
   DirectorCanvasLinkInvalid,
   DirectorLoginRequired,
-  DirectorPermissionUnavailable,
-  DirectorSessionExpired,
+  DirectorSessionNotice,
 } from './DirectorAccessStates.tsx'
 import { DirectorLab } from './DirectorLab.tsx'
 import { STORAGE_KEY } from './model.ts'
@@ -24,12 +23,9 @@ function text(value: QueryValue): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-function withQuery(path: string, workspaceId: string | undefined, canvasId: string | undefined): string {
-  const query = new URLSearchParams()
-  if (workspaceId) query.set('workspaceId', workspaceId)
-  if (canvasId) query.set('canvasId', canvasId)
-  const value = query.toString()
-  return value ? `${path}?${value}` : path
+function withQuery(path: string, workspaceId: string, canvasId: string): string {
+  const query = new URLSearchParams({ workspaceId, canvasId })
+  return `${path}?${query.toString()}`
 }
 
 export default async function DirectorLabPage({
@@ -43,17 +39,31 @@ export default async function DirectorLabPage({
   const cookie = readSessionCookie(await cookies())
   if (!cookie) return <DirectorLoginRequired />
   if (!validDirectorId(workspaceId) || !validDirectorId(canvasId)) return <DirectorCanvasLinkInvalid />
+  const retryHref = withQuery('/ic-005/director-lab', workspaceId, canvasId)
   try {
-    if (!(await canRenderActor(cookie, workspaceId, canvasId))) {
-      return <DirectorCanvasAccessDenied canvasHref={withQuery('/ic-001/canvas', workspaceId, canvasId)} />
+    const access = await directorAccess(cookie, workspaceId, canvasId)
+    if (access.kind !== 'allowed') {
+      return (
+        <DirectorAccessNotice
+          access={access}
+          workspaceId={workspaceId}
+          canvasId={canvasId}
+          retryHref={retryHref}
+        />
+      )
     }
-    const actor = await directorLabUser(cookie)
-    if (!actor) return <DirectorSessionExpired />
-    const scope = STORAGE_KEY + ':' + JSON.stringify([actor, workspaceId, canvasId])
+    const session = await directorSession(cookie)
+    if (session.kind !== 'ok') return <DirectorSessionNotice session={session} retryHref={retryHref} />
+    const scope = STORAGE_KEY + ':' + JSON.stringify([session.userId, workspaceId, canvasId])
     return <DirectorLab key={scope} scope={scope} workspaceId={workspaceId} canvasId={canvasId} />
   } catch {
     return (
-      <DirectorPermissionUnavailable retryHref={withQuery('/ic-005/director-lab', workspaceId, canvasId)} />
+      <DirectorAccessNotice
+        access={{ kind: 'unavailable' }}
+        workspaceId={workspaceId}
+        canvasId={canvasId}
+        retryHref={retryHref}
+      />
     )
   }
 }

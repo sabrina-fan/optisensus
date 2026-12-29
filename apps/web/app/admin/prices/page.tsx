@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { AppShell } from '@optisensus/ui'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { parsePriceHistory, pricesPath } from '../../../lib/model-settings-prices.ts'
@@ -5,6 +6,10 @@ import { read, rows } from '../roles/access.ts'
 import styles from '../roles/roles.module.css'
 import local from './prices.module.css'
 import { PriceEditor } from './PriceEditor.tsx'
+
+export const metadata: Metadata = {
+  title: '视频估价 · Optisensus',
+}
 
 export default async function PricePage({
   searchParams,
