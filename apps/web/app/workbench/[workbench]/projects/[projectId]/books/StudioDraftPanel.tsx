@@ -12,6 +12,7 @@ import { StudioPublishPanel } from './StudioPublishPanel.tsx'
 import { ScriptPanel } from './StudioScriptPanel.tsx'
 import type { StudioRun } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
+import copyStyles from './manuscript.module.css'
 
 type EditorForm = {
   script: string
@@ -32,12 +33,12 @@ function DraftTabs({
   onSelect: (draftId: string) => void
 }) {
   return (
-    <div className={styles.draftTabs} data-testid="book-studio-drafts">
+    <div className={copyStyles.draftTabs} data-testid="book-studio-drafts">
       {drafts.map((entry) => (
         <button
           key={entry.id}
           type="button"
-          className={styles.draftTab}
+          className={styles.tab}
           data-testid="book-studio-draft-tab"
           data-draft-id={entry.id}
           data-active={String(entry.id === activeId)}
@@ -168,7 +169,7 @@ function DraftEditor(props: DraftEditorProps) {
   const chosenLayout = chosenLayoutOf(draft, form.chosenOption)
   return (
     <div
-      className={styles.draftBody}
+      className={copyStyles.draftBody}
       data-testid="book-studio-draft"
       data-draft-id={draft.id}
       data-revision={draft.revision}
@@ -227,7 +228,7 @@ export function StudioDraftPanel({ scope, onSelectDraft, draft, ...editor }: Dra
       tabIndex={-1}
       data-testid="book-studio-drafts-panel"
     >
-      <div className={styles.panelHead}>
+      <div className={styles.cardHead}>
         {book.drafts.length > 1 || !draft ? (
           <DraftTabs drafts={book.drafts} activeId={draft?.id ?? null} onSelect={onSelectDraft} />
         ) : (

@@ -12,6 +12,7 @@ import { runModeSummary, sandboxEvidenceLines, statusLabelOf } from './studio-cr
 import type { CreationBatchController, CreationFeedbackController } from './useStudioCreation.ts'
 import type { CreationActionsController } from './useStudioCreationActions.ts'
 import styles from './book-studio.module.css'
+import statusStyles from './status.module.css'
 
 type RunsProps = {
   runs: CreationRun[]
@@ -63,7 +64,7 @@ function PendingConfirmButton({
   return (
     <button
       type="button"
-      className={styles.primaryButton}
+      className="os-button os-button--primary"
       data-testid="creation-pending-confirm"
       disabled={disabled}
       onClick={onConfirm}
@@ -93,7 +94,7 @@ function PendingConfirmation({
   const modelName = run.model?.displayName ?? '未知模型'
   const confirmedAt = confirmation.confirmedAt ?? '未确认'
   return (
-    <div className={styles.creationPending} data-testid="creation-pending-confirmation" data-run-id={run.id}>
+    <div className={styles.block} data-testid="creation-pending-confirmation" data-run-id={run.id}>
       <strong>待确认：{modelName} · 确认后才调用模型并渲染</strong>
       {run.model ? <ModelSummary model={run.model} testId="creation-pending-model" /> : null}
       <BillingCard billing={run.billing} testId="creation-pending-billing" />
@@ -120,7 +121,7 @@ function RunFailure({ run }: { run: CreationRun }) {
   const render = recordOf(run.render)
   const message = typeof render?.errorMessage === 'string' ? render.errorMessage : ''
   return (
-    <p className={styles.error} data-testid="creation-run-failure">
+    <p className={statusStyles.warning} data-testid="creation-run-failure">
       失败代码：{run.errorCode ?? '未知'}
       {message ? ` · ${message}` : ''}
     </p>
@@ -132,7 +133,7 @@ function FreeEvidence({ run }: { run: CreationRun }) {
   const lines = sandboxEvidenceLines(freeMetaOf(run))
   if (lines.length === 0) return null
   return (
-    <div className={styles.creationEvidence} data-testid="creation-run-evidence" data-run-id={run.id}>
+    <div className={statusStyles.evidence} data-testid="creation-run-evidence" data-run-id={run.id}>
       {lines.map((line, index) => (
         <span key={index}>{line}</span>
       ))}
@@ -196,7 +197,7 @@ function RunCard({
 }) {
   return (
     <article
-      className={styles.creationRun}
+      className={styles.record}
       data-testid="creation-run"
       data-run-id={run.id}
       data-mode={run.mode}
@@ -205,7 +206,7 @@ function RunCard({
       data-batch-id={run.batchId ?? ''}
       data-batch-index={run.batchIndex ?? ''}
     >
-      <div className={styles.creationRunHead}>
+      <div className={`${styles.cardHead} ${statusStyles.runHead}`}>
         <strong>
           {runModeSummary(run, catalog)} · {statusLabelOf(run.status)}
         </strong>
@@ -239,8 +240,8 @@ export function StudioCreationRuns(props: RunsProps) {
   const { runs, catalog, batch, feedback, canWrite, actions } = props
   const ordered = [...runs].reverse()
   return (
-    <div className={styles.creationRuns} data-testid="creation-runs">
-      <div className={styles.creationBlockHead}>
+    <div className={statusStyles.creationRunList} data-testid="creation-runs">
+      <div className={styles.blockHead}>
         <strong>创作记录</strong>
         <span data-testid="creation-runs-count">共 {ordered.length} 条</span>
       </div>
@@ -249,7 +250,7 @@ export function StudioCreationRuns(props: RunsProps) {
           还没有创作记录。这里会显示单条与批量制作任务。
         </p>
       ) : (
-        <div className={styles.creationRunList}>
+        <div className={statusStyles.creationRunList}>
           {ordered.map((run) => (
             <RunCard
               key={run.id}

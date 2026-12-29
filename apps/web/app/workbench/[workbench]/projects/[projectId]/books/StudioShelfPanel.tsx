@@ -7,7 +7,7 @@ import styles from './book-studio.module.css'
 
 function BookSummary({ book }: { book: StudioBookDetail }) {
   return (
-    <div id="book-pages" tabIndex={-1} className={styles.bookMeta} data-testid="book-studio-book">
+    <div id="book-pages" tabIndex={-1} className={shelf.bookMeta} data-testid="book-studio-book">
       <div className={shelf.metadata}>
         <h3 data-testid="book-studio-book-title">{book.title}</h3>
         <p className={styles.hint}>
@@ -16,11 +16,11 @@ function BookSummary({ book }: { book: StudioBookDetail }) {
       </div>
       <details className={shelf.pages} key={book.id} open={book.drafts.length === 0}>
         <summary>书页摘录</summary>
-        <div className={styles.pageGrid}>
+        <div className={shelf.pageGrid}>
           {book.pages.map((page) => (
             <article
               key={page.page}
-              className={styles.pageCard}
+              className={shelf.pageCard}
               data-testid="book-studio-page"
               data-page={page.page}
             >

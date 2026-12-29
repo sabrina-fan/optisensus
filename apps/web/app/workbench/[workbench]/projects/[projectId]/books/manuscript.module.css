@@ -1,0 +1,133 @@
+.ideaList {
+  display: grid;
+  gap: var(--os-space-3);
+}
+
+.ideaCard {
+  display: grid;
+  gap: 0.6rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--os-color-border);
+}
+
+.ideaCard strong {
+  font-size: 15px;
+}
+
+.badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scriptPreview {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-muted);
+  font-size: var(--os-text-caption);
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--os-space-3);
+  flex-wrap: wrap;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--os-color-surface-muted);
+  color: var(--os-color-text-muted);
+  font-size: 11.5px;
+}
+
+.draftTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+}
+
+.draftBody {
+  --workspace-gap: clamp(1.5rem, 4cqi, 4rem);
+  --workspace-rail: calc((100% - var(--workspace-gap)) / 2);
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.referenceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: var(--os-space-3);
+}
+
+.referenceExtra summary {
+  cursor: pointer;
+  font-size: var(--os-text-caption);
+  color: var(--os-color-text-muted);
+}
+
+.referenceExtra[open] summary {
+  margin-bottom: 10px;
+}
+
+.referenceExtra > .referenceGrid > label:last-child {
+  grid-column: 1 / -1;
+}
+
+.scriptHeading {
+  flex: 1 1 18rem;
+}
+
+.manuscript {
+  display: grid;
+  min-width: 0;
+}
+
+.manuscript input,
+.manuscript textarea {
+  min-width: 0;
+  border: none;
+  color: var(--os-color-text);
+  font: 500 1.28rem/1.55 var(--os-font-serif);
+  background: none;
+  width: 100%;
+  padding: 0;
+}
+
+.manuscript textarea {
+  padding: 1rem 1.25rem;
+  background: var(--os-color-surface);
+  resize: vertical;
+  font-size: 1.1rem;
+  line-height: 1.9;
+  border-radius: var(--os-radius-xs);
+}
+
+.draftTabs > button {
+  padding: 0.6rem 0;
+  font: inherit;
+  text-align: left;
+}
+
+.draftTabs > button[data-active='true'] {
+  font-weight: 650;
+}

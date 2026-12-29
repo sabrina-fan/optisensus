@@ -3,12 +3,14 @@
 import { STUDIO_CATEGORIES, type StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import { stageLabel } from './book-studio-format.ts'
 import styles from './book-studio.module.css'
+import copyStyles from './manuscript.module.css'
+import statusStyles from './status.module.css'
 
 function ScriptHeader({ draft }: { draft: StudioDraft }) {
   return (
     <div className={styles.cardHead}>
-      <div className={styles.scriptHeading}>
-        <label className={styles.manuscript}>
+      <div className={copyStyles.scriptHeading}>
+        <label className={copyStyles.manuscript}>
           <input
             aria-label="标题"
             data-testid="book-studio-title-input"
@@ -22,7 +24,7 @@ function ScriptHeader({ draft }: { draft: StudioDraft }) {
           {draft.pageRefs.length > 0 ? draft.pageRefs.join('、') : '无'}
         </p>
       </div>
-      <span className={styles.badge}>{draft.locked ? '已锁定快照' : '待锁定'}</span>
+      <span className={copyStyles.badge}>{draft.locked ? '已锁定快照' : '待锁定'}</span>
     </div>
   )
 }
@@ -44,7 +46,7 @@ function ScriptFields({
 }) {
   return (
     <>
-      <label className={styles.manuscript}>
+      <label className={copyStyles.manuscript}>
         <textarea
           id="studio-script"
           aria-label="口播文案"
@@ -121,7 +123,7 @@ export function ScriptPanel({
         </>
       )}
       {draft.alignmentNotice ? (
-        <p className={styles.warning} data-testid="book-studio-alignment-notice" role="status">
+        <p className={statusStyles.warning} data-testid="book-studio-alignment-notice" role="status">
           {draft.alignmentNotice}
         </p>
       ) : null}

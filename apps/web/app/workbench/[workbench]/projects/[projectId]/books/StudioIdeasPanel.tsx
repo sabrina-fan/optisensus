@@ -14,6 +14,7 @@ import type { ReferenceScope } from './StudioReferences.tsx'
 import { categoryLabel } from './book-studio-format.ts'
 import type { StudioRun } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
+import copyStyles from './manuscript.module.css'
 
 function IdeaCard({
   book,
@@ -30,7 +31,7 @@ function IdeaCard({
 }) {
   return (
     <article
-      className={styles.ideaCard}
+      className={copyStyles.ideaCard}
       data-testid="book-studio-idea"
       data-idea-id={idea.id}
       data-generator={idea.generator}
@@ -44,15 +45,15 @@ function IdeaCard({
             {idea.pageRefs.length > 0 ? idea.pageRefs.join('、') : '无'}
           </p>
         </div>
-        <span className={styles.badge}>{idea.generator}</span>
+        <span className={copyStyles.badge}>{idea.generator}</span>
       </div>
-      <p className={styles.scriptPreview}>{idea.script}</p>
+      <p className={copyStyles.scriptPreview}>{idea.script}</p>
       <p className={styles.hint}>{idea.adaptation}</p>
       <StudioCitations book={book} source={idea} />
-      <div className={styles.cardFoot}>
-        <span className={styles.tags}>
+      <div className={copyStyles.cardFoot}>
+        <span className={copyStyles.tags}>
           {idea.tags.map((tag) => (
-            <span key={tag} className={styles.tag}>
+            <span key={tag} className={copyStyles.tag}>
               {tag}
             </span>
           ))}
@@ -192,7 +193,7 @@ export function StudioIdeasPanel(props: IdeasProps) {
   }
   return (
     <section className={styles.panel} id="ideas" tabIndex={-1} data-testid="book-studio-ideas-panel">
-      <div className={styles.panelHead}>
+      <div className={styles.cardHead}>
         <div>
           <h2>选题与稿件</h2>
           <p className={styles.hint}>
@@ -216,7 +217,7 @@ export function StudioIdeasPanel(props: IdeasProps) {
           {canWrite ? '生成稿件后，选择一篇开始配音与选镜。' : '暂无候选稿件。'}
         </p>
       ) : (
-        <div className={styles.ideaList}>
+        <div className={copyStyles.ideaList}>
           {book.ideas.map((idea) => (
             <IdeaCard
               book={book}

@@ -6,10 +6,12 @@ import { StudioFilmPlayback, type FilmScope } from './StudioFilmPlayback.tsx'
 import { layoutLabel } from './book-studio-format.ts'
 import { modeNameOf, sandboxEvidenceLines } from './studio-creation-model.ts'
 import styles from './book-studio.module.css'
+import previewStyles from './preview.module.css'
+import statusStyles from './status.module.css'
 
 function ExportHeader({ entry }: { entry: StudioExport }) {
   return (
-    <div className={styles.exportHead}>
+    <div className={previewStyles.exportHead}>
       <div>
         <strong>{entry.file}</strong>
         <p className={styles.hint}>
@@ -40,7 +42,7 @@ function ExportCreation({ entry }: { entry: ExportWithCreation }) {
   const freeLines = sandboxEvidenceLines(creation.free)
   return (
     <div
-      className={styles.exportCreation}
+      className={statusStyles.exportCreation}
       data-testid="book-studio-export-creation"
       data-run-id={creation.runId}
       data-mode={creation.mode}
@@ -70,7 +72,7 @@ function ExportCreation({ entry }: { entry: ExportWithCreation }) {
         </p>
       ) : null}
       {freeLines.length > 0 ? (
-        <div className={styles.exportEvidence} data-testid="book-studio-export-evidence">
+        <div className={statusStyles.evidence} data-testid="book-studio-export-evidence">
           {freeLines.map((line, index) => (
             <span key={index}>{line}</span>
           ))}
@@ -83,7 +85,7 @@ function ExportCreation({ entry }: { entry: ExportWithCreation }) {
 export function StudioExportCard({ entry, scope }: { entry: StudioExport; scope: FilmScope }) {
   return (
     <article
-      className={styles.exportCard}
+      className={styles.record}
       data-testid="book-studio-export"
       data-export-id={entry.id}
       data-revision={entry.revision}

@@ -2,6 +2,7 @@
 
 import { FormMessage } from '@optisensus/ui'
 import styles from './book-studio.module.css'
+import statusStyles from './status.module.css'
 
 export function StudioStatusMessages({
   loading,
@@ -32,7 +33,7 @@ export function StudioStatusMessages({
         </FormMessage>
       ) : null}
       {!canWrite ? (
-        <p className={styles.readonlyNote} data-testid="book-studio-readonly-note">
+        <p className={statusStyles.readonlyNote} data-testid="book-studio-readonly-note">
           可查看书页、稿件和历史成片。需要导入或修改，请联系可写成员。
         </p>
       ) : null}

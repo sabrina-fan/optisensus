@@ -8,11 +8,12 @@ import {
   showsBillingTerms,
 } from './studio-creation-model.ts'
 import styles from './book-studio.module.css'
+import statusStyles from './status.module.css'
 
 export function ModelSummary({ model, testId }: { model: CreationModel; testId?: string }) {
   const expires = model.authorization.expiresAt
   return (
-    <div className={styles.creationModelInfo} data-testid={testId}>
+    <div className={statusStyles.terms} data-testid={testId}>
       <strong>
         {model.displayName}（{model.modelId}）
       </strong>
@@ -24,7 +25,7 @@ export function ModelSummary({ model, testId }: { model: CreationModel; testId?:
         {expires ? ` · 有效期至 ${expires}` : ''}
       </span>
       {model.unavailableReason ? (
-        <span className={styles.error}>不可用原因：{model.unavailableReason}</span>
+        <span className={statusStyles.warning}>不可用原因：{model.unavailableReason}</span>
       ) : null}
     </div>
   )
@@ -47,7 +48,7 @@ export function BillingCard({
   const description = billingDescription(billing)
   const legacy = showsBillingTerms(billing) ? legacyBillingTerms(billing.terms) : []
   return (
-    <div className={styles.creationBilling} data-testid={testId}>
+    <div className={statusStyles.terms} data-testid={testId}>
       <strong>计费条件：{description}</strong>
       <span>
         任务类型 {billing.taskKind} · 操作 {billing.operation} · 模型 {billing.model}

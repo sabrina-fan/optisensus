@@ -4,6 +4,7 @@ import type { CreationCatalog } from '../../../../../../lib/book-studio-creation
 import type { CreationBatchController } from './useStudioCreation.ts'
 import { styleLabelOf } from './studio-creation-model.ts'
 import styles from './book-studio.module.css'
+import batchStyles from './batch.module.css'
 
 function Rotation({
   request,
@@ -19,7 +20,7 @@ function Rotation({
   const key: unknown = ids[index % ids.length]
   const style = catalog.styles.find((item) => item.id === key)
   return (
-    <strong className={styles.rotation}>
+    <strong className={batchStyles.rotation}>
       {style ? '本条使用 ' + styleLabelOf(catalog, style.id) : '风格不可用，请移除后重选'}
     </strong>
   )
@@ -37,7 +38,7 @@ function BatchQueue({
   busy: boolean
 }) {
   return (
-    <ol className={styles.creationBatchQueue} data-testid="creation-batch-queue">
+    <ol className={batchStyles.creationBatchQueue} data-testid="creation-batch-queue">
       {batch.entries.map((entry, index) => (
         <li
           key={entry.key}
@@ -88,6 +89,7 @@ function BatchControls({
       <button
         type="button"
         ref={addRef}
+        className="os-button os-button--secondary"
         data-testid="creation-batch-add"
         disabled={locked || batch.entries.length >= 30}
         onClick={onAdd}
@@ -96,6 +98,7 @@ function BatchControls({
       </button>
       <button
         type="button"
+        className="os-button os-button--secondary"
         data-testid="creation-batch-clear"
         disabled={busy || batch.entries.length === 0}
         onClick={onClear}
@@ -104,6 +107,7 @@ function BatchControls({
       </button>
       <button
         type="button"
+        className="os-button os-button--secondary"
         data-testid="creation-batch-submit"
         disabled={locked || batch.entries.length === 0}
         onClick={onSubmit}
@@ -162,10 +166,10 @@ export function BatchPanel({
       id="queue"
       tabIndex={-1}
       aria-labelledby="queue-title"
-      className={styles.creationBatch}
+      className={`${styles.block} ${batchStyles.queue}`}
       data-testid="creation-batch"
     >
-      <div className={styles.creationBlockHead}>
+      <div className={`${styles.cardHead} ${batchStyles.batchHead}`}>
         <strong id="queue-title">批量创作（最多 30 条）</strong>
         <span data-testid="creation-batch-count">队列 {batch.entries.length}/30</span>
       </div>

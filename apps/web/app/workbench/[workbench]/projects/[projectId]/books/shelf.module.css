@@ -3,6 +3,7 @@
   gap: 0.55rem;
   min-width: 0;
 }
+
 .heading,
 .toolbar {
   display: flex;
@@ -12,24 +13,29 @@
   justify-content: space-between;
   min-width: 0;
 }
+
 .heading h2 {
   font: 600 1rem/1.5 var(--os-font-sans);
   margin: 0;
 }
+
 .heading h2 small {
   color: var(--os-color-text-muted);
   font: 400 0.86rem/1.5 var(--os-font-sans);
 }
+
 .toolbar label {
   max-width: 100%;
   min-width: 0;
 }
+
 .toolbar label select {
   min-height: 2.75rem;
   font-size: 0.9rem;
   max-width: 100%;
   min-width: 0;
 }
+
 .importPdf {
   position: relative;
   padding: 0.65rem 1rem;
@@ -39,10 +45,12 @@
   font-size: 0.88rem;
   overflow: hidden;
 }
+
 .importPdf:focus-within {
   outline: 3px solid var(--os-color-focus);
   outline-offset: 3px;
 }
+
 .importPdf input {
   position: absolute;
   inset: 0;
@@ -51,9 +59,11 @@
   opacity: 0;
   cursor: pointer;
 }
+
 .importPdf:has(:disabled) {
   opacity: 0.65;
 }
+
 .covers {
   display: flex;
   overflow-x: auto;
@@ -62,6 +72,7 @@
   padding: 0.5rem;
   scroll-snap-type: x proximity;
 }
+
 .covers button {
   display: grid;
   align-content: start;
@@ -77,6 +88,7 @@
   overflow-wrap: anywhere;
   scroll-snap-align: start;
 }
+
 .binding {
   display: flex;
   flex-direction: column;
@@ -96,6 +108,7 @@
   border-radius: 4px 10px 10px 4px;
   box-shadow: 0 0.85rem 1.25rem -1rem #160d05b3;
 }
+
 .binding:before {
   content: '';
   position: absolute;
@@ -106,32 +119,37 @@
   background: #ecba70;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
 }
+
 .binding strong {
-  font:
-    500 clamp(1rem, 1.5cqi, 1.2rem)/1.35 'Songti SC',
-    serif;
+  font: 500 clamp(1rem, 1.5cqi, 1.2rem)/1.35 var(--os-font-serif);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
 .covers button:nth-child(3n + 2) .binding {
   filter: hue-rotate(85deg);
 }
+
 .covers button:nth-child(3n) .binding {
   filter: hue-rotate(155deg);
 }
+
 .covers button > small {
   color: var(--os-color-text-muted);
 }
+
 .covers button > .distinction {
   color: var(--os-color-accent);
   font-weight: 600;
 }
+
 .covers button[aria-pressed='true'] .binding {
   outline: 2px solid var(--os-color-accent);
   outline-offset: 3px;
 }
+
 @media (prefers-reduced-motion: no-preference) {
   .binding {
     transition: transform var(--os-motion-normal) var(--os-ease);
@@ -146,32 +164,41 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 1.2rem;
 }
+
 .spread:has(.pages) {
   grid-template-columns: minmax(0, min(30%, 18rem)) minmax(0, 1fr);
   align-items: center;
 }
+
 .spread:has(.pages[open]) .covers:has(button:only-child) {
   max-width: 9rem;
 }
-.spread:has(.pages[open]):has(button:only-child) {
+
+.spread:has(.pages[open]):has(.covers > button:only-child) {
   grid-template-columns: 9rem minmax(0, 1fr);
 }
+
 .binding small {
   font-size: 0.7rem;
 }
+
 .pages {
   min-width: 0;
 }
+
 .pages summary {
+  cursor: pointer;
   color: var(--os-color-accent);
   font-size: 0.85rem;
 }
+
 .covers:empty {
   display: none;
 }
+
 @container (max-width:630px) {
   .spread:has(.pages),
-  .spread:has(.pages[open]):has(button:only-child) {
+  .spread:has(.pages[open]):has(.covers > button:only-child) {
     grid-template-columns: 7.6rem minmax(0, 1fr);
     gap: 0.6rem;
   }
@@ -197,6 +224,7 @@
 .caption {
   display: none;
 }
+
 .spread:has(.pages:not([open])) {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 1rem;
@@ -232,5 +260,54 @@
   }
   .toolbar label:first-child {
     flex: 1 1 8rem;
+  }
+}
+
+.bookMeta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  align-content: center;
+  gap: 0.55rem;
+}
+
+.bookMeta h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.pageGrid {
+  display: grid;
+  gap: 1.3rem;
+  grid-auto-flow: column;
+  grid-auto-columns: min(19rem, 88%);
+  overflow: auto;
+  padding-block: 1rem;
+  scroll-snap-type: x proximity;
+}
+
+.pageCard {
+  scroll-snap-align: start;
+  padding-inline-end: 1rem;
+  border-inline-end: 1px solid var(--os-color-border);
+}
+
+.pageCard strong {
+  font-size: 12px;
+  color: var(--os-color-accent);
+}
+
+.pageCard p {
+  margin: 0.35rem 0 0;
+  font: 400 0.96rem/1.7 var(--os-font-serif);
+  white-space: pre-wrap;
+  max-height: 9rem;
+  overflow: auto;
+}
+
+@container (max-width: 520px) {
+  .pageGrid {
+    grid-auto-columns: 100%;
+    gap: 1rem;
   }
 }

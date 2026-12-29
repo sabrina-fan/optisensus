@@ -8,7 +8,7 @@ import type {
   CreationExportMeta,
 } from '../../../../../../lib/book-studio-creation-client.ts'
 import type { StudioBookDetail, StudioExport } from '../../../../../../lib/book-studio-client.ts'
-import styles from './book-studio.module.css'
+import creationStyles from './creation.module.css'
 
 type Style = CreationCatalog['styles'][number]
 type Film = StudioExport & { creation?: CreationExportMeta }
@@ -137,7 +137,7 @@ export function StyleCover(props: Props) {
     return () => observer.disconnect()
   }, [])
   return (
-    <span ref={ref} className={styles.styleCover}>
+    <span ref={ref} className={creationStyles.styleCover}>
       {visible && (
         <VisibleCover key={[workspaceId, row.id, row.version, row.revision].join(':')} {...props} />
       )}
@@ -154,7 +154,7 @@ export function StyleFilm({ film, style }: { film: Film; style: Style }) {
   )
     return null
   return (
-    <div className={styles.styleFilm}>
+    <div className={creationStyles.styleFilm}>
       {failed ? (
         <small>成片预览不可用，请刷新</small>
       ) : (

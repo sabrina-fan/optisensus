@@ -1,5 +1,5 @@
 import type { CreationCatalog } from '../../../../../../lib/book-studio-creation-client.ts'
-import styles from './book-studio.module.css'
+import creationStyles from './creation.module.css'
 
 // 本仓 buildBookHtml 用同一份合成书稿渲染的第 96 帧，六列。配色或版式变化后不再套用旧样张。
 const samples: Record<string, readonly [number, string, number]> = {
@@ -51,7 +51,7 @@ export function NativeStyleSample({ style }: { style: CreationCatalog['styles'][
     <span
       role="img"
       aria-label={style.name + ' 版式样张'}
-      className={styles.nativeSample}
+      className={creationStyles.nativeSample}
       style={positions[index]}
     />
   )

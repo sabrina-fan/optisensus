@@ -5,6 +5,7 @@ import { openStudioBook, type StudioExport } from '../../../../../../lib/book-st
 import { asRecord } from '../../../../../../lib/identity-client.ts'
 import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
 import styles from './book-studio.module.css'
+import previewStyles from './preview.module.css'
 
 export type FilmScope = { base: string; bookId: string; draftId: string }
 
@@ -67,7 +68,7 @@ function FilmPlayer({ entry, onError }: { entry: StudioExport; onError: () => vo
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
         onError={onError}
-        className={styles.film}
+        className={previewStyles.film}
         data-testid="book-studio-film"
         data-revision={entry.revision}
         data-option={entry.motionCheck.palette}
@@ -130,11 +131,11 @@ function FilmDownload({ scope, entry }: { scope: FilmScope; entry: StudioExport 
 
 function ExportLinks({ entry, scope }: { entry: StudioExport; scope: FilmScope }) {
   return (
-    <div className={styles.exportLinks}>
+    <div className={previewStyles.exportLinks}>
       <FilmDownload entry={entry} scope={scope} />
       {entry.playbackUrl ? (
         <a
-          className={styles.link}
+          className={previewStyles.link}
           data-testid="book-studio-film-link"
           href={entry.playbackUrl}
           target="_blank"
@@ -145,7 +146,7 @@ function ExportLinks({ entry, scope }: { entry: StudioExport; scope: FilmScope }
       ) : null}
       {entry.srtUrl ? (
         <a
-          className={styles.link}
+          className={previewStyles.link}
           data-testid="book-studio-srt-link"
           href={entry.srtUrl}
           download={entry.srt}
@@ -155,7 +156,7 @@ function ExportLinks({ entry, scope }: { entry: StudioExport; scope: FilmScope }
       ) : null}
       {entry.projectUrl ? (
         <a
-          className={styles.link}
+          className={previewStyles.link}
           data-testid="book-studio-project-link"
           href={entry.projectUrl}
           download={entry.project}
