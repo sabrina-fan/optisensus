@@ -1,4 +1,5 @@
-import { bundleClient, type BundleResource, type BundleSummary } from '../../../../../../lib/bundles.ts'
+import type { jmPresetClient } from './jm-preset-requests.ts'
+import type { BundleResource, BundleSummary } from '../../../../../../lib/bundles.ts'
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import type { JmShootingMode, JmTask, JmTaskPrompts } from '../../../../../../lib/narration-types.ts'
@@ -6,6 +7,7 @@ import type { TourEditorState } from './use-tour-state.ts'
 
 export type PresetEditor = {
   workspaceId: string
+  projectId: string
   form: NarrationForm
   currentTask: JmTask | null
   prompts: JmTaskPrompts | null
@@ -20,7 +22,7 @@ export type PresetEditor = {
   onShootingModeChange: (mode: JmShootingMode) => void
   onTourFieldChange: (field: TourSettingsField, value: string | boolean) => void
 }
-export type PresetClient = ReturnType<typeof bundleClient>
+export type PresetClient = ReturnType<typeof jmPresetClient>
 export const groups = {
   'jm-scene': '场景',
   'jm-tour': '带看',
@@ -39,7 +41,7 @@ export function directory(rows: BundleSummary[], group: Group) {
       (group === 'copy' ? row.visibility === 'copy' : row.visibility === 'shared' && row.kind === group),
   )
 }
-export function imageURL(client: PresetClient, row: BundleSummary) {
+export function imageURL(client: Pick<PresetClient, 'mediaURL'>, row: BundleSummary) {
   return client.mediaURL(row.id, 'preview')
 }
 export function tourInfo(editor: PresetEditor, key: string) {
