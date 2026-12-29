@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, type RefObject } from 'react'
+import { useMemo, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { ResizablePanel } from '@optisensus/ui'
 import studio from './rail.module.css'
 import type { JmTaskSummary, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
@@ -20,7 +20,7 @@ function TaskDeleteButton({
   return (
     <button
       className={studio.remove}
-      aria-label={'删除任务 ' + task.name}
+      aria-label={'删除任务 ' + task.name + '，任务 ID ' + task.id}
       title="移入回收站"
       type="button"
       data-testid="narration-task-delete"
@@ -37,12 +37,12 @@ function TaskDeleteButton({
           strokeLinejoin="round"
         />
       </svg>
-      <span className={studio.sr}>删除</span>
     </button>
   )
 }
 
 function TaskItem({
+  code,
   task,
   active,
   canWrite,
@@ -50,6 +50,7 @@ function TaskItem({
   onOpen,
   onRequestDelete,
 }: {
+  code: string
   task: JmTaskSummary
   active: boolean
   canWrite: boolean
@@ -74,7 +75,11 @@ function TaskItem({
         <span className={studio.info}>
           <strong>{task.name}</strong>
           <span>
-            {task.kind === 'tour' ? '场景带看' : '连续口播'} · v{task.version}
+            {task.kind === 'tour' ? '场景带看' : '连续口播'} · v{task.version}{' '}
+            <bdi aria-hidden="true" className={studio.code}>
+              #{code}
+            </bdi>
+            <span className={studio.sr}>任务 ID {task.id}</span>
           </span>
         </span>
         <span className={studio.sr}>
@@ -153,6 +158,7 @@ function TaskTools({
 }
 
 function TaskItems({
+  codes,
   tasks,
   activeTaskId,
   canWrite,
@@ -160,6 +166,7 @@ function TaskItems({
   onOpen,
   onRequestDelete,
 }: {
+  codes: ReadonlyMap<string, string>
   tasks: readonly JmTaskSummary[]
   activeTaskId: string | null
   canWrite: boolean
@@ -179,6 +186,7 @@ function TaskItems({
       {tasks.map((task) => (
         <TaskItem
           key={task.id}
+          code={codes.get(task.id) ?? task.id}
           task={task}
           active={activeTaskId === task.id}
           canWrite={canWrite}
@@ -258,16 +266,78 @@ function TaskListExtra(props: TaskListExtraProps & TrashFocus) {
   )
 }
 
+function taskCodes(tasks: readonly JmTaskSummary[]) {
+  const codes = new Map<string, string>()
+  const seen = new Map<string, string>()
+  for (const { id } of tasks) {
+    const suffix = id.slice(-6)
+    const other = seen.get(suffix)
+    if (other) codes.set(other, other)
+    codes.set(id, other ? id : suffix)
+    seen.set(suffix, id)
+  }
+  return codes
+}
+
+function shouldIgnoreEscape({ target, currentTarget }: KeyboardEvent<HTMLDivElement>) {
+  return (
+    !(target instanceof HTMLElement) ||
+    !currentTarget.contains(target) ||
+    target.isContentEditable ||
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    (target instanceof HTMLButtonElement && target.disabled)
+  )
+}
+
+function listKeyboard(
+  { pending, trashOpen, onToggleTrash }: NarrationTaskListProps,
+  trashButton: TrashFocus['trashButton'],
+) {
+  return (event: KeyboardEvent<HTMLDivElement>, collapse: () => void) => {
+    if (
+      event.key !== 'Escape' ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.nativeEvent.keyCode === 229 ||
+      event.repeat ||
+      shouldIgnoreEscape(event)
+    )
+      return
+    event.preventDefault()
+    event.stopPropagation()
+    if (pending) return
+    if (trashOpen) {
+      onToggleTrash()
+      trashButton.current?.focus()
+    } else collapse()
+  }
+}
+
 export function NarrationTaskList(props: NarrationTaskListProps) {
   const trashButton = useRef<HTMLButtonElement>(null)
-  const { tasks, trash, activeTaskId, canWrite, busy, trashOpen, onOpen } = props
+  const { tasks, trash, activeTaskId, canWrite, busy, trashOpen, onOpen, pending } = props
+  const codes = useMemo(() => taskCodes(tasks), [tasks])
+  const confirmation = useMemo(() => {
+    if (pending?.kind !== 'delete') return pending
+    const { task } = pending
+    return { ...pending, task: { ...task, name: task.name + ' #' + (codes.get(task.id) ?? task.id) } }
+  }, [pending, codes])
   return (
-    <ResizablePanel title="任务侧栏" defaultWidth={252} minWidth={205} maxWidth={330}>
+    <ResizablePanel
+      onContentKeyDown={listKeyboard(props, trashButton)}
+      title="任务侧栏"
+      defaultWidth={252}
+      minWidth={205}
+      maxWidth={330}
+    >
       <aside className={studio.sidebar} data-testid="narration-task-panel">
         {props.projectNavigation}
         <TaskPanelHeader {...props} />
         <div className={studio.scroll}>
           <TaskItems
+            codes={codes}
             tasks={tasks}
             activeTaskId={activeTaskId}
             canWrite={canWrite}
@@ -285,7 +355,7 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
             canWrite={canWrite}
             busy={busy}
             trashOpen={trashOpen}
-            pending={props.pending}
+            pending={confirmation}
             onRequestRestore={props.onRequestRestore}
             onRequestPurge={props.onRequestPurge}
             onConfirm={props.onConfirm}
