@@ -14,10 +14,9 @@
 }
 .empty {
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 1rem;
-  min-height: 42dvh;
+  justify-items: start;
+  gap: 0.65rem;
+  padding-block: 1.5rem;
 }
 .empty p,
 .settings h2,
@@ -287,4 +286,22 @@
   .desk > :global(.os-panel)[data-side='left'] > header {
     font-size: 0.7rem;
   }
+}
+
+.desk[data-review='true'] {
+  block-size: auto;
+}
+.desk[data-review='true'] .monitor {
+  padding-block: 0.75rem;
+}
+.desk[data-review='true'] .info h2 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.proxy a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--os-color-accent);
+  font-size: 0.875rem;
 }

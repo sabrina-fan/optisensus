@@ -36,7 +36,9 @@ export function PreviewSource({
         </select>
       </label>
       <details className={styles.note} data-testid="preview-version-info">
-        <summary>{current && current.versionId === versionId ? current.fileName : '素材版本'} </summary>
+        <summary>
+          素材版本{current && current.versionId === versionId ? ' · ' + current.fileName : ''}
+        </summary>
         <span>{versionId || '无可用版本'}</span>
       </details>
     </div>
@@ -54,24 +56,18 @@ export function PreviewControls({
   busy: boolean
   onEnsure: () => void
 }) {
+  if (!canWrite) return null
   return (
     <div className={styles.actions} data-testid="preview-controls">
-      {canWrite ? (
-        <button
-          type="button"
-          className="os-button os-button--primary"
-          data-testid="preview-ensure"
-          disabled={busy || versionId === ''}
-          onClick={onEnsure}
-        >
-          {busy ? '正在准备代理…' : '生成或复用预览代理'}
-        </button>
-      ) : (
-        <p className={styles.warning}>只读成员可查看与映射已有预览，但不能生成或清理代理。</p>
-      )}
-      <p className={styles.guarantee} data-testid="preview-export-guarantee">
-        正式导出只读取原版本，代理仅用于浏览器预览。
-      </p>
+      <button
+        type="button"
+        className="os-button os-button--primary"
+        data-testid="preview-ensure"
+        disabled={busy || versionId === ''}
+        onClick={onEnsure}
+      >
+        {busy ? '正在准备…' : '生成或复用代理'}
+      </button>
     </div>
   )
 }

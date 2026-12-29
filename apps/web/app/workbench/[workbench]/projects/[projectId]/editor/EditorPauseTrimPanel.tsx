@@ -31,16 +31,18 @@ function PauseStatus({
         : '已关闭 · 保留全片与全部原音轨'
   return (
     <div className={styles.pauseHead}>
-      <label className={styles.pauseToggle}>
-        <input
-          type="checkbox"
-          checked={pause.draft.enabled}
-          disabled={!canWrite || busy}
-          data-testid="editor-pause-toggle"
-          onChange={(event) => void pause.toggle(event.currentTarget.checked)}
-        />
-        <span>开启按停顿剪辑口播</span>
-      </label>
+      {canWrite && (
+        <label className={styles.pauseToggle}>
+          <input
+            type="checkbox"
+            checked={pause.draft.enabled}
+            disabled={busy}
+            data-testid="editor-pause-toggle"
+            onChange={(event) => void pause.toggle(event.currentTarget.checked)}
+          />
+          <span>开启按停顿剪辑口播</span>
+        </label>
+      )}
       <span
         className={styles.pauseStatus}
         data-testid="editor-pause-status"
@@ -252,9 +254,11 @@ export function EditorPauseTrimPanel({
     >
       <div className={styles.pauseIntro}>
         <span className={styles.fieldLabel}>按停顿剪辑口播</span>
-        <p className={styles.note}>
-          默认关闭：保留全片与全部原音轨。开启后按服务端静音区间与人声证据生成可复核剪辑点；未确认或不确定的静音不会应用，也不会吞掉字幕或替换时段。
-        </p>
+        {canWrite && (
+          <p className={styles.note}>
+            默认关闭：保留全片与全部原音轨。开启后按服务端静音区间与人声证据生成可复核剪辑点；未确认或不确定的静音不会应用，也不会吞掉字幕或替换时段。
+          </p>
+        )}
       </div>
       <PauseStatus pause={pause} canWrite={canWrite} busy={busy} />
       {canWrite && pause.draft.enabled && pause.analysis && !pause.loading ? (
@@ -278,11 +282,7 @@ export function EditorPauseTrimPanel({
           {pause.error}
         </div>
       ) : null}
-      {!canWrite ? (
-        <p className={styles.note} data-testid="editor-pause-readonly">
-          只读权限：可查看已保存的停顿剪辑摘要，不能开启分析或勾选确认剪辑点。
-        </p>
-      ) : null}
+
       {pause.draft.enabled ? <PauseCuts pause={pause} canWrite={canWrite} busy={busy} /> : null}
     </div>
   )

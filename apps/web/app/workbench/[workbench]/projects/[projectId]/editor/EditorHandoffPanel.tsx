@@ -76,7 +76,7 @@ function HandoffForm({
   if (!videos.length)
     return (
       <p className={styles.note} data-testid="editor-handoff-no-video">
-        请先在素材库上传源成片。
+        选好源成片后可交接到新工程。
       </p>
     )
   return (
@@ -103,7 +103,7 @@ function HandoffForm({
   )
 }
 
-function HandoffPanelHead() {
+function HandoffPanelHead({ canWrite }: { canWrite: boolean }) {
   return (
     <div className={styles.panelHead}>
       <div>
@@ -111,7 +111,7 @@ function HandoffPanelHead() {
           ↑ 返回剪辑台
         </a>
         <h2>工程交接</h2>
-        <p className={styles.note}>自动剪辑或图书草稿将生成新工程，同一来源版本可复用。</p>
+        {canWrite && <p className={styles.note}>自动剪辑或图书草稿将生成新工程，同一来源版本可复用。</p>}
       </div>
     </div>
   )
@@ -147,7 +147,7 @@ export function EditorHandoffPanel({
   }
   return (
     <section className={styles.panel} id="handoff" tabIndex={-1} data-testid="editor-handoff-panel">
-      <HandoffPanelHead />
+      <HandoffPanelHead canWrite={canWrite} />
       {canWrite ? (
         <HandoffForm
           form={form}
@@ -159,7 +159,7 @@ export function EditorHandoffPanel({
         />
       ) : (
         <p className={styles.readonlyNote} data-testid="editor-handoff-readonly">
-          只读权限：不能发起交接，仍可查看交接记录与打开目标工程。
+          可从交接记录打开目标工程。
         </p>
       )}
       <HandoffFailure localError={localError} failure={state.handoff.error} />
