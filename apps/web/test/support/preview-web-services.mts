@@ -49,7 +49,7 @@ import {
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
 const execFileAsync = promisify(execFile)
-const screenshotDir = resolve(root, '.scratch/delivery/evidence/sh-002-p')
+const screenshotDir = resolve(root, process.env.SH002_SCREENSHOT_DIR ?? '.scratch/delivery/evidence/sh-002-p')
 
 export type PreviewWebServices = {
   apiBase: string

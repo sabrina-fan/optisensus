@@ -9,11 +9,13 @@ export function PreviewSource({
   assets,
   assetId,
   versionId,
+  selectRef,
   onSelect,
 }: {
   assets: PreviewAssetSummary[]
   assetId: string
   versionId: string
+  selectRef: (node: HTMLSelectElement | null) => void
   onSelect: (assetId: string) => void
 }) {
   const current = assets.find((asset) => asset.id === assetId)?.currentVersion
@@ -22,6 +24,7 @@ export function PreviewSource({
       <label className={styles.field}>
         <span>原片素材</span>
         <select
+          ref={selectRef}
           data-testid="preview-asset-select"
           value={assetId}
           disabled={!assets.length}

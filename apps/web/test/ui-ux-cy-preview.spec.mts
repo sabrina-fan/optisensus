@@ -1,6 +1,8 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
-import { startEditorWebServices } from './support/editor-web-services.mts'
+import { assignMemberByEmail, createSessionAccount, removeMember } from './support/permissions-web-api.mts'
+import { login } from './support/qa-ica-browser.mts'
+import { startEditorWebServices, type EditorWebServices } from './support/editor-web-services.mts'
 import { openEditor } from './support/cy-001-editor-flow.mts'
 import { deferred } from '../../api/test/support/worker-platform-proxy.mts'
 
@@ -63,10 +65,72 @@ test('CY 代理预览首屏保留选片与播放，失败就地恢复且不重�
       timeout: 20000,
     })
     await expect(page.getByTestId('preview-error')).toHaveCount(0)
-    await inspect(page, info, 'preview')
+    await checkPlayback(page, info)
+    await checkReader(page, s)
     expect(blocked).toEqual([])
   } finally {
     gate.resolve()
     await s.close()
   }
 })
+
+async function checkPlayback(page: Page, info: TestInfo) {
+  const video = page.getByTestId('preview-video')
+  const position = await video.evaluate(async (node) => {
+    const media = node as HTMLVideoElement
+    await media.play()
+    await new Promise<void>((resolve) => {
+      function onTime() {
+        if (media.currentTime < 0.35) return
+        media.removeEventListener('timeupdate', onTime)
+        media.pause()
+        resolve()
+      }
+      media.addEventListener('timeupdate', onTime)
+    })
+    return media.currentTime
+  })
+  const calls: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/assets')) calls.push(request.method() + ' ' + request.url())
+  })
+  await inspect(page, info, 'preview')
+  await expect(page.locator('[data-layout="browser"]')).toHaveCount(1)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const toggle = page.getByRole('button', { name: '帧映射与缓存' })
+  await toggle.press('Enter')
+  const time = page.getByTestId('preview-map-seconds')
+  await time.fill('0.25')
+  await time.press('Escape')
+  await expect(toggle).toBeFocused()
+  await expect(time).toBeHidden()
+  await toggle.press('Enter')
+  await expect(time).toHaveValue('0.25')
+  await expect(video).toHaveJSProperty('currentTime', position)
+  expect(calls).toEqual([])
+}
+
+async function checkReader(page: Page, s: EditorWebServices) {
+  const viewer = await createSessionAccount(s.apiBase, 'preview-reader@example.test', '预览只读')
+  const id = await assignMemberByEmail(s.apiBase, s.workspaceId, viewer.email, 'viewer')
+  await login(page, s.webBase, viewer.cookie)
+  const calls: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/assets/')) calls.push(new URL(r.url()).pathname)
+  })
+  await page.reload()
+  const open = page.getByRole('button', { name: '查看原片' })
+  await expect(open).toBeVisible()
+  await expect(page.getByTestId('preview-ensure')).toHaveCount(0)
+  await expect(page.getByTestId('preview-cleanup')).toHaveCount(0)
+  expect(calls).toEqual([])
+  await open.press('Enter')
+  await expect(page.getByTestId('preview-original')).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await expect(page.getByTestId('preview-original')).toBeVisible()
+  await removeMember(s.apiBase, s.cookie, s.workspaceId, id)
+  await page.reload()
+  await expect(page.getByTestId('preview-denied')).toBeVisible()
+  await expect(page.getByTestId('preview-workspace')).toHaveCount(0)
+  expect(calls).toEqual([expect.stringMatching(/\/read-grants$/u)])
+}

@@ -1,5 +1,7 @@
 'use client'
 
+import { useRef, type ReactNode } from 'react'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { useParams, useSearchParams } from 'next/navigation.js'
 import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import { FormMessage } from '@optisensus/ui'
@@ -65,40 +67,85 @@ function PreviewSession({
   canWrite,
   assetId,
   versionId,
+  source,
+  original,
 }: {
   base: string
   canWrite: boolean
   assetId: string
   versionId: string
+  source: ReactNode
+  original: ReactNode
 }) {
   const state = usePreviewWorkspace(base, canWrite, assetId, versionId)
+  const tools =
+    canWrite && versionId
+      ? {
+          label: '帧映射与缓存',
+          children: <PreviewTools state={state} canWrite={canWrite} />,
+        }
+      : null
   return (
-    <>
-      <PreviewControls
-        versionId={versionId}
-        canWrite={canWrite}
-        busy={state.busy}
-        onEnsure={state.runEnsure}
-      />
-      <div className={styles.stage} data-testid="preview-status" data-state={state.preview?.state ?? 'idle'}>
-        {state.error && (
-          <FormMessage kind="error" testId="preview-error">
-            {state.error}
-          </FormMessage>
-        )}
-        {state.preview ? (
-          <PreviewPlayer preview={state.preview} />
-        ) : (
-          <PreviewNotice state={state} canWrite={canWrite} versionId={versionId} />
-        )}
-        <ExportNote />
-      </div>
-      {versionId && (canWrite || state.preview) && <PreviewSidePanels state={state} canWrite={canWrite} />}
-    </>
+    <WorkspaceLayout
+      variant="browser"
+      label="素材预览"
+      toolbar={
+        <div className={styles.selection}>
+          {source}
+          <PreviewControls
+            versionId={versionId}
+            canWrite={canWrite}
+            busy={state.busy}
+            onEnsure={state.runEnsure}
+          />
+        </div>
+      }
+      {...(tools && { inspector: tools })}
+    >
+      <PreviewStage state={state} original={original} canWrite={canWrite} versionId={versionId} />
+    </WorkspaceLayout>
   )
 }
 
-function PreviewSidePanels({ state, canWrite }: { state: WorkspaceState; canWrite: boolean }) {
+function PreviewStage({
+  state,
+  original,
+  canWrite,
+  versionId,
+}: {
+  state: WorkspaceState
+  original: ReactNode
+  canWrite: boolean
+  versionId: string
+}) {
+  return (
+    <div className={styles.stage} data-testid="preview-status" data-state={state.preview?.state ?? 'idle'}>
+      {state.error && (
+        <FormMessage kind="error" testId="preview-error">
+          {state.error}
+        </FormMessage>
+      )}
+      {original ??
+        (state.preview ? (
+          <PreviewPlayer preview={state.preview} />
+        ) : (
+          <PreviewNotice state={state} canWrite={canWrite} versionId={versionId} />
+        ))}
+      <ExportNote />
+      {state.preview && (
+        <PreviewLeasePanel
+          preview={state.preview}
+          leaseMessage={state.leaseMessage}
+          busy={state.busy}
+          canWrite={canWrite}
+          onRelease={state.runRelease}
+        />
+      )}
+    </div>
+  )
+}
+
+function PreviewTools({ state, canWrite }: { state: WorkspaceState; canWrite: boolean }) {
   return (
     <div className={styles.column}>
       <PreviewMappingPanel
@@ -110,15 +157,6 @@ function PreviewSidePanels({ state, canWrite }: { state: WorkspaceState; canWrit
         onSeconds={state.setMapInput}
         onSubmit={state.runMap}
       />
-      {state.preview ? (
-        <PreviewLeasePanel
-          preview={state.preview}
-          leaseMessage={state.leaseMessage}
-          busy={state.busy}
-          canWrite={canWrite}
-          onRelease={state.runRelease}
-        />
-      ) : null}
       <PreviewCleanupPanel
         canWrite={canWrite}
         busy={state.busy}
@@ -146,6 +184,7 @@ export function PreviewWorkspace({
     initialAssetId,
     initialVersionId,
   )
+  const refocus = useRef(false)
   const selected = assets.find((asset) => asset.id === assetId)
   return (
     <div className={styles.page} data-testid="preview-workspace">
@@ -154,30 +193,37 @@ export function PreviewWorkspace({
           {loadError}
         </FormMessage>
       )}
-      <div className={styles.layout}>
-        <PreviewSource assets={assets} assetId={assetId} versionId={versionId} onSelect={selectAsset} />
-        {!canWrite && selected && versionId ? (
-          <div className={styles.stage} data-testid="preview-status" data-state="idle">
-            <OriginalMedia
-              key={JSON.stringify([base, assetId, versionId])}
-              base={base}
-              asset={selected}
-              versionId={versionId}
-            >
-              <LibraryLink canWrite={false} />
-            </OriginalMedia>
-            <ExportNote />
-          </div>
-        ) : (
-          <PreviewSession
-            key={JSON.stringify([base, assetId, versionId])}
-            base={base}
-            canWrite={canWrite}
+      <PreviewSession
+        key={JSON.stringify([base, canWrite, assetId, versionId])}
+        base={base}
+        canWrite={canWrite}
+        assetId={assetId}
+        versionId={versionId}
+        source={
+          <PreviewSource
+            assets={assets}
             assetId={assetId}
             versionId={versionId}
+            selectRef={(node) => {
+              if (node && refocus.current) {
+                refocus.current = false
+                node.focus({ preventScroll: true })
+              }
+            }}
+            onSelect={(id) => {
+              refocus.current = true
+              selectAsset(id)
+            }}
           />
-        )}
-      </div>
+        }
+        original={
+          !canWrite && selected && versionId ? (
+            <OriginalMedia base={base} asset={selected} versionId={versionId}>
+              <LibraryLink canWrite={false} />
+            </OriginalMedia>
+          ) : null
+        }
+      />
     </div>
   )
 }
