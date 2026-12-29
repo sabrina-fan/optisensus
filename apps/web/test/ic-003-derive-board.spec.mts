@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { inviteMember, acceptInvitation } from './support/permissions-web-api.mts'
+import { inviteMember, acceptInvitation } from '../../api/test/support/permissions-http-flow.mts'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { resolve } from 'node:path'
 import type { CanvasProject, CanvasDeriveInput } from '../lib/canvas-archive-client.ts'
@@ -170,14 +170,15 @@ test('IC-003 查看者和未保存的画布不能发单，切换工作空间隔�
   await withAssistant(page, async (h, origin) => {
     const { group } = await h.scenario('owner')
     const { group: reader } = await h.scenario('reader')
+    const ctx = h.context()
     const invitation = await inviteMember(
-      h.base,
+      ctx,
       group.account.cookie,
       group.workspaceId,
       reader.account.email,
       'viewer',
     )
-    await acceptInvitation(h.base, reader.account.cookie, invitation)
+    await acceptInvitation(ctx, reader.account.cookie, invitation)
     const { posts, serve, canvas } = simulate()
     await page.route(origin + '/api/ic/canvas/*/canvases**', serve)
     const url = origin + '/ic-001/canvas?workspaceId='
