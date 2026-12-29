@@ -23,14 +23,10 @@ function RemakeSourceSummary(props: { target: RemakeTarget; resolved: ResolvedDe
   const assetId = resolved?.assetId ?? ''
   const versionId = resolved?.versionId ?? ''
   return (
-    <dl className={styles.targetGrid} data-testid="depth-target-summary">
+    <dl className={styles.targetGrid}>
       <div>
         <dt>参考片</dt>
         <dd data-testid="depth-target-reference">{target.referenceId}</dd>
-      </div>
-      <div>
-        <dt>锁定源</dt>
-        <dd data-testid="depth-target-source-label">{target.sourceLabel}</dd>
       </div>
       <div>
         <dt>素材</dt>
@@ -55,7 +51,7 @@ function CanvasSourceSummary(props: { target: SourceTarget; resolved: ResolvedDe
   const sourceNodeId = resolved?.trigger === 'canvas' ? resolved.sourceNodeId : undefined
   const source = target.sources.find((item) => item.nodeId === sourceNodeId)
   return (
-    <dl className={styles.targetGrid} data-testid="depth-target-summary">
+    <dl className={styles.targetGrid}>
       <div>
         <dt>画布</dt>
         <dd className={styles.mono} data-testid="depth-target-canvas">
@@ -112,7 +108,10 @@ function SourceSelect(props: {
       >
         {target.sources.map((source) => (
           <option key={source.nodeId} value={source.nodeId}>
-            {source.nodeId} · {source.title}
+            {source.title}
+            {target.sources.some((item) => item.title === source.title && item.nodeId !== source.nodeId)
+              ? ' · ' + source.nodeId.slice(-8)
+              : ''}
           </option>
         ))}
       </select>
@@ -141,7 +140,8 @@ function JobListItem(props: { job: DepthJob; selected: boolean; onSelect: (jobId
           {job.profileKey} · {jobLabelOf(job)}
         </span>
         <span className={styles.jobMeta}>
-          {job.trigger} · {job.frameCount} 帧 · {job.frameIntervalMs} ms · {job.id}
+          {job.trigger === 'canvas' ? '画布' : '复刻'} · {job.frameCount} 帧 · {job.frameIntervalMs} 毫秒 ·{' '}
+          {new Date(job.createdAt).toLocaleString('zh-CN')}
         </span>
       </button>
     </li>
@@ -181,7 +181,7 @@ export function JobList(props: {
           {props.error}
         </p>
       ) : null}
-      {!props.loading && props.jobs.length === 0 ? (
+      {!props.loading && !props.error && props.jobs.length === 0 ? (
         <p className={styles.empty} data-testid="depth-no-jobs">
           当前项目暂无深度任务。
         </p>
@@ -210,6 +210,7 @@ export function ActionRow(props: {
   onCancel: () => void
 }) {
   const { canWrite, busy, selectedJob } = props
+  if (!selectedJob && canWrite) return null
   const pending = selectedJob?.status === 'pending'
   return (
     <div className={styles.actionRow}>
@@ -220,7 +221,7 @@ export function ActionRow(props: {
         onClick={props.onReconcile}
         disabled={!canWrite || busy || !pending}
       >
-        协调确认（刷新任务状态）
+        刷新任务状态
       </button>
       <button
         type="button"
@@ -245,7 +246,6 @@ export function PanelHeader(props: { heading: string; hint: string }) {
     <>
       <div className={styles.panelHeader}>
         <h3>{props.heading}</h3>
-        <span className={styles.tag}>统一轨迹实现 · MP-005-D</span>
       </div>
       <p className={styles.hint}>{props.hint}</p>
     </>
@@ -273,7 +273,6 @@ export function TargetInputs(props: TargetProps) {
   const formDisabled = !canWrite || busy || projectId.length === 0
   return (
     <>
-      <SourceSummary target={target} resolved={resolved} />
       {target.trigger === 'canvas' ? (
         <SourceSelect
           target={target}
@@ -281,13 +280,22 @@ export function TargetInputs(props: TargetProps) {
           disabled={!canWrite || busy}
           onChange={props.onSourceChange}
         />
-      ) : null}
+      ) : (
+        <p className={styles.sourceField}>
+          参考片 <strong data-testid="depth-target-source-label">{target.sourceLabel}</strong>
+        </p>
+      )}
+      <details className={styles.diagnostics} data-testid="depth-target-summary">
+        <summary>来源与版本详情</summary>
+        <p>项目 {projectId || '未选择'} · 统一轨迹实现 · MP-005-D</p>
+        <SourceSummary target={target} resolved={resolved} />
+      </details>
       <DepthMode key={props.scope} {...props} formDisabled={formDisabled} />
     </>
   )
 }
 
-export function StatusLine(props: { status: DepthStatusLine; hint: string }) {
+export function StatusLine(props: { status: DepthStatusLine }) {
   const { status } = props
   return (
     <p
@@ -299,7 +307,7 @@ export function StatusLine(props: { status: DepthStatusLine; hint: string }) {
       role={status.state === 'error' ? 'alert' : undefined}
       aria-live="polite"
     >
-      {status.message || props.hint}
+      {status.state === 'success' ? '深度处理完成，可查看视频和轨迹。' : status.message}
     </p>
   )
 }
@@ -309,11 +317,12 @@ export function DetailSlot(props: {
   workbench: string
   projectId: string
   job: DepthJob | null
+  children?: React.ReactNode
 }) {
   if (!props.job) {
     return (
       <p className={styles.muted} data-testid="depth-no-selected">
-        提交或选择深度任务查看完整轨迹、深度视频与写回状态。
+        提交或选择任务后可查看结果。
       </p>
     )
   }
@@ -323,7 +332,9 @@ export function DetailSlot(props: {
       workbench={props.workbench}
       projectId={props.projectId}
       job={props.job}
-    />
+    >
+      {props.children}
+    </DepthJobDetail>
   )
 }
 

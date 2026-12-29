@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import type { DepthJob, DepthJobResult, DepthTrajectory } from '../../lib/depth-types.ts'
 import { useDepthVideo } from './use-depth-video.ts'
 import styles from './DepthJobPanel.module.css'
@@ -95,6 +96,30 @@ function TrajectoryTable(props: { trajectory: DepthTrajectory }) {
   )
 }
 
+function VideoPreview({ url }: { url: string | undefined }) {
+  const [unavailable, setUnavailable] = useState(false)
+  return (
+    <>
+      <video
+        className={styles.video}
+        data-testid="depth-video-preview"
+        aria-label="深度视频预览"
+        data-ready={!unavailable}
+        controls
+        preload="metadata"
+        src={url}
+        hidden={unavailable}
+        onError={() => setUnavailable(true)}
+      />
+      {unavailable && (
+        <p role="status" className={styles.hint}>
+          浏览器无法预览此视频，可下载后在本机播放。
+        </p>
+      )}
+    </>
+  )
+}
+
 function DepthVideoView(props: { workspaceId: string; workbench: string; projectId: string; job: DepthJob }) {
   const { workspaceId, workbench, projectId, job } = props
   const video = useDepthVideo(workspaceId, workbench, projectId, job)
@@ -123,25 +148,22 @@ function DepthVideoView(props: { workspaceId: string; workbench: string; project
       data-sha256={video.sha256}
       data-bytes={String(video.bytes ?? '')}
     >
-      <video
-        className={styles.video}
-        data-testid="depth-video-preview"
-        data-ready="true"
-        controls
-        preload="metadata"
-        src={video.url}
-      />
+      <VideoPreview key={video.url} url={video.url} />
       <a
         className={styles.button}
         data-testid="depth-video-download"
         href={video.url}
         download={video.fileName}
       >
-        下载深度视频（{video.fileName}）
+        下载深度视频
       </a>
-      <p className={styles.mono} data-testid="depth-video-meta">
-        {video.frames} 帧 · {video.intervalMs} ms · {video.bytes} B · sha256 {video.sha256}
-      </p>
+      <details className={styles.diagnostics}>
+        <summary>视频文件详情</summary>
+        <p className={styles.mono} data-testid="depth-video-meta">
+          {video.fileName} ·{video.frames} 帧 · {video.intervalMs} ms · {video.bytes} B · sha256{' '}
+          {video.sha256}
+        </p>
+      </details>
     </div>
   )
 }
@@ -173,14 +195,14 @@ export function DepthResultPanel(props: {
       data-video-frame-count={String(result.depthVideo.frameCount)}
     >
       <h4>完整深度轨迹与视频</h4>
-      <ResultSummary result={result} />
-      <TrajectoryTable trajectory={result.trajectory} />
       <DepthVideoView
         workspaceId={props.workspaceId}
         workbench={props.workbench}
         projectId={props.projectId}
         job={job}
       />
+      <ResultSummary result={result} />
+      <TrajectoryTable trajectory={result.trajectory} />
     </section>
   )
 }

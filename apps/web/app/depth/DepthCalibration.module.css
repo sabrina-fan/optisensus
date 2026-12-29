@@ -30,9 +30,9 @@
   font: inherit;
   border-radius: 7px;
   padding: 7px 10px;
-  border: 1px solid #9cacbc;
-  background: #f4f7fb;
-  color: #163957;
+  border: 1px solid var(--os-color-border-strong);
+  background: var(--os-color-surface-raised);
+  color: var(--os-color-text);
 }
 .kit button,
 .switches button {
@@ -46,13 +46,13 @@
 .kit .send,
 .kit [aria-pressed='true'],
 .switches [aria-pressed='true'] {
-  background: #1558a5;
-  color: white;
-  border-color: #1558a5;
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+  border-color: var(--os-color-accent);
 }
 .kit .scrub {
   width: 100%;
-  accent-color: #1558a5;
+  accent-color: var(--os-color-accent);
 }
 .picture {
   position: relative;
@@ -83,22 +83,15 @@
 .far {
   background: #164d9b;
 }
-:global([data-theme='dark']) .kit :is(input, button, select):not([aria-pressed='true'], .send),
-:global([data-theme='dark']) .switches button:not([aria-pressed='true']) {
-  background: #20324b;
-  color: #ebf4ff;
-  border-color: #647995;
-}
-
 .kit label:has(.local) {
   position: relative;
   cursor: pointer;
-  border: 1px dashed #859bbb;
+  border: 1px dashed var(--os-color-border-strong);
   padding: 7px 10px;
   border-radius: 7px;
 }
 .kit label:has(.local:focus-visible) {
-  outline: 2px solid #3988f8;
+  outline: 2px solid var(--os-color-focus);
 }
 .kit .local {
   position: absolute;
@@ -114,8 +107,21 @@
   place-items: center;
 }
 .kit [role='alert'] {
-  color: #ae2b1c;
+  color: var(--os-color-danger);
 }
-:global([data-theme='dark']) .kit [role='alert'] {
-  color: #ffbeae;
+
+.switches {
+  gap: 4px;
+  padding: 4px;
+  background: var(--os-color-surface-muted);
+  border-radius: 9px;
+  margin: 10px 0 12px;
+}
+.switches button {
+  flex: 1 1 auto;
+  min-height: 36px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 13px;
+  padding: 6px;
 }

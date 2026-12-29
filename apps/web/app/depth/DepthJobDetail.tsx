@@ -42,18 +42,18 @@ function outcomeMessageOf(job: DepthJob): string {
   return `失败：${message || '未生成完整轨迹与回写'}（${code}）`
 }
 
-function OutcomeBox({ job }: { job: DepthJob }) {
+function OutcomeBox({ job, children }: { job: DepthJob; children?: React.ReactNode }) {
   return (
-    <p
-      className={job.status === 'pending' ? styles.pendingBox : styles.errorBox}
+    <div
+      className={children ? undefined : job.status === 'pending' ? styles.pendingBox : styles.errorBox}
       data-testid="depth-job-outcome"
       data-state={job.status}
       data-code={job.error?.code ?? ''}
       data-status={job.error?.status === undefined ? '' : String(job.error.status)}
       data-reason={job.error?.reason ?? ''}
     >
-      {outcomeMessageOf(job)}
-    </p>
+      {children || outcomeMessageOf(job)}
+    </div>
   )
 }
 
@@ -176,16 +176,26 @@ function DepthDetailHeader({ job }: { job: DepthJob }) {
           {statusLabelOf(job)}
         </span>
       </div>
-      <p className={styles.mono} data-testid="depth-job-id">
-        {job.id} · {job.trigger} · {job.profileKey}
-      </p>
-      <p
-        className={styles.writeback}
-        data-testid="depth-writeback-status"
-        data-status={writebackStatusOf(job)}
-      >
-        {writebackTextOf(job)}
-      </p>
+      {writebackStatusOf(job) === 'written' ? (
+        <details className={styles.diagnostics}>
+          <summary>已回写画布 · 查看版本</summary>
+          <p
+            className={styles.writeback}
+            data-testid="depth-writeback-status"
+            data-status={writebackStatusOf(job)}
+          >
+            {writebackTextOf(job)}
+          </p>
+        </details>
+      ) : (
+        <p
+          className={styles.writeback}
+          data-testid="depth-writeback-status"
+          data-status={writebackStatusOf(job)}
+        >
+          {writebackTextOf(job)}
+        </p>
+      )}
     </>
   )
 }
@@ -195,6 +205,7 @@ export function DepthJobDetail(props: {
   workbench: string
   projectId: string
   job: DepthJob
+  children?: React.ReactNode
 }) {
   const { job } = props
   const result = job.status === 'succeeded' && hasCompleteTrajectory(job) ? job.result : null
@@ -218,11 +229,6 @@ export function DepthJobDetail(props: {
       data-writeback-status={writebackStatusOf(job)}
     >
       <DepthDetailHeader job={job} />
-      <dl className={styles.detailGrid}>
-        <SourceCells job={job} />
-        <TimingCells job={job} />
-      </dl>
-      <InvocationList job={job} />
       {result ? (
         <DepthResultPanel
           workspaceId={props.workspaceId}
@@ -232,8 +238,19 @@ export function DepthJobDetail(props: {
           result={result}
         />
       ) : (
-        <OutcomeBox job={job} />
+        <OutcomeBox job={job}>{props.children}</OutcomeBox>
       )}
+      <details key={job.id} className={styles.diagnostics}>
+        <summary>任务与调用详情</summary>
+        <p className={styles.mono} data-testid="depth-job-id">
+          {job.id} · {job.trigger} · {job.profileKey}
+        </p>
+        <dl className={styles.detailGrid}>
+          <SourceCells job={job} />
+          <TimingCells job={job} />
+        </dl>
+        <InvocationList job={job} />
+      </details>
     </section>
   )
 }
