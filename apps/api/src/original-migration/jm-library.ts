@@ -1,3 +1,4 @@
+import { parseCreateUploadBody } from '../jm/policy.ts'
 import { randomUUID } from 'node:crypto'
 import { type JmMediaRole, type JmTaskRecord, libraryMediaHolderId, taskMediaHolderId } from '../jm/types.ts'
 import { uploadMediaVersion } from '../imports-upload.ts'
@@ -12,7 +13,8 @@ import {
 } from './adapter-util.ts'
 import { readVerifiedSourceFile } from './catalog.ts'
 import { type CatalogFile } from './catalog-types.ts'
-import { jmLibraryId, mediaTypeForExtension, roleOf, jmScope, jmTaskScope } from './jm-ids.ts'
+import { importedLibraryId, referencedLibraryId, needsProjectMapping } from './jm-project-target.ts'
+import { mediaTypeForExtension, roleOf, jmScope } from './jm-ids.ts'
 import { ownerNamespaceFor, type MigrationTarget } from './types.ts'
 import { dateOr, deterministicId, isRecord, sha256, text } from './util.ts'
 import { type TaskSnapshot, type JsonObject, jsonObject, resolveUnitFile } from './jm-snapshots.ts'
@@ -49,14 +51,16 @@ export async function mapLibraryToTask(
   context: AdapterContext,
   snapshot: TaskSnapshot,
   task: JmTaskRecord,
+  preserveExisting: boolean,
 ): Promise<boolean> {
   const store = context.deps.jm
-  const sourceLibraryId = typeof snapshot.data.library_id === 'string' ? snapshot.data.library_id : null
-  if (store === undefined || sourceLibraryId === null) return false
+  const sourceLibraryId = snapshot.data.library_id
+  if (store === undefined || typeof sourceLibraryId !== 'string') return false
 
   const libraryScope = jmScope(context)
-  const taskScope = jmTaskScope(context, snapshot.sourceTaskId)
-  const libraryId = jmLibraryId(sourceLibraryId)
+  const taskScope = { ...libraryScope, projectId: task.projectId }
+  const libraryId = await referencedLibraryId(context, sourceLibraryId)
+  if (!libraryId) return false
   const library = await store.libraryById(libraryId, libraryScope)
   if (library === null) return false
 
@@ -68,7 +72,6 @@ export async function mapLibraryToTask(
   const currentMedia = await store.taskMediaFor(task.id, taskScope)
   const alreadyApplied =
     task.libraryId === libraryId &&
-    task.libraryName === library.name &&
     task.materialRevision === materialRevision &&
     media.every((item) =>
       currentMedia.some(
@@ -78,6 +81,7 @@ export async function mapLibraryToTask(
           row.sha256 === item.sha256,
       ),
     )
+  if (preserveExisting) return alreadyApplied
   await reconcileTaskMediaOutbox(context, task.id, currentMedia)
   if (alreadyApplied) return true
   await store.applyLibraryToTask({
@@ -90,9 +94,7 @@ export async function mapLibraryToTask(
     libraryRevision: library.assetRevision,
     materialRevision,
     media,
-    scope: {
-      ...taskScope,
-    },
+    scope: taskScope,
     now: context.now,
   })
   return true
@@ -148,7 +150,7 @@ async function ensureLibrary(context: AdapterContext, sourceLibraryId: string, d
   const store = context.deps.jm
   if (store === undefined) throw new Error('JM_STORE_UNAVAILABLE')
   const scope = jmScope(context)
-  const id = jmLibraryId(sourceLibraryId)
+  const id = importedLibraryId(context, sourceLibraryId, manifestFile(context.unit))
   const existing = await store.libraryById(id, scope)
   if (existing !== null) return { library: existing, created: false }
   const library = await store.createLibrary({
@@ -163,6 +165,12 @@ async function ensureLibrary(context: AdapterContext, sourceLibraryId: string, d
   return { library, created: true }
 }
 
+function libraryUpload(file: CatalogFile, role: JmMediaRole, contentType: string) {
+  const parsed = parseCreateUploadBody({ role, fileName: file.name, contentType, byteSize: file.bytes })
+  if (!parsed.ok) throw new Error('JM_LIBRARY_ASSET_INVALID')
+  return parsed.value
+}
+
 async function mapLibraryAsset(input: {
   context: AdapterContext
   libraryId: string
@@ -173,21 +181,13 @@ async function mapLibraryAsset(input: {
   const store = context.deps.jm
   if (store === undefined) throw new Error('JM_STORE_UNAVAILABLE')
   const scope = jmScope(context)
-  const bytes = await readVerifiedSourceFile(file)
-  const digest = sha256(bytes)
+  const digest = file.digest
   const existingAsset = await store.assetFor(libraryId, role, scope)
-  if (existingAsset !== null && existingAsset.sha256 === digest) return 'reused'
+  if (existingAsset?.sha256 === digest) return 'reused'
+  if (existingAsset && needsProjectMapping(context)) throw new Error('JM_LIBRARY_ASSET_CONFLICT')
   const contentType = mediaTypeForExtension(file.extension)
-  const caller = mediaCaller(context)
-  const uploaded = await uploadMediaVersion(
-    context.deps.platform,
-    caller,
-    { name: file.name, mimeType: contentType, bytes: bytes.byteLength, sha256: digest, data: bytes },
-    context.deps.platform.uploadPart,
-    { retentionClass: 'original' },
-  )
-  const holderId = libraryMediaHolderId(libraryId, role)
-  await context.deps.platform.acquireHold(caller, uploaded.platformVersionId, holderId)
+  const { fileName } = libraryUpload(file, role, contentType)
+  const bytes = await readVerifiedSourceFile(file)
   const uploadId = deterministicId('jmu', sha256(`${libraryId}:${role}:${digest}`), 24)
   const existingUpload = await store.uploadById(uploadId, libraryId, scope)
   const upload =
@@ -196,20 +196,29 @@ async function mapLibraryAsset(input: {
       id: uploadId,
       libraryId,
       role,
-      fileName: file.name,
+      fileName,
       contentType,
       byteSize: bytes.byteLength,
       scope,
       createdByUserId: context.scope.userId,
       now: context.now,
     }))
-  if (upload.status === 'registered' && existingAsset?.sha256 !== digest)
-    throw new Error('JM_UPLOAD_REGISTERED_WITHOUT_ASSET')
+  if (upload.status === 'registered') throw new Error('JM_UPLOAD_REGISTERED_WITHOUT_ASSET')
+  const caller = mediaCaller(context)
+  const uploaded = await uploadMediaVersion(
+    context.deps.platform,
+    caller,
+    { name: fileName, mimeType: contentType, bytes: bytes.byteLength, sha256: digest, data: bytes },
+    context.deps.platform.uploadPart,
+    { retentionClass: 'original' },
+  )
+  const holderId = libraryMediaHolderId(libraryId, role)
+  await context.deps.platform.acquireHold(caller, uploaded.platformVersionId, holderId)
   await store.completeLibraryAsset({
     uploadId,
     libraryId,
     role,
-    fileName: file.name,
+    fileName,
     contentType,
     byteSize: bytes.byteLength,
     sha256: digest,
@@ -234,7 +243,6 @@ async function mapAssets(context: AdapterContext, libraryId: string, assets: Jso
       missing.push(referenceDigest(value))
       continue
     }
-    matchedFiles.add(assetFile.sourceKey)
     try {
       const status = await mapLibraryAsset({
         context,
@@ -243,6 +251,7 @@ async function mapAssets(context: AdapterContext, libraryId: string, assets: Jso
         file: assetFile,
       })
 
+      matchedFiles.add(assetFile.sourceKey)
       mappings.push({
         sourceKey: assetFile.sourceKey,
         targetKind: 'jm_library_asset',

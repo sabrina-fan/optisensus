@@ -2,7 +2,8 @@ import { type JmJsonObject, type JmTaskRecord } from '../jm/types.ts'
 import { type AdapterContext, type AdapterMapping, type AdapterResult } from './adapter-types.ts'
 import { metrics, preservedResult, safeErrorCode, target } from './adapter-util.ts'
 import { readVerifiedSourceFile } from './catalog.ts'
-import { jmDraftId, jmTaskId, jmTaskScope } from './jm-ids.ts'
+import type { CatalogFile } from './catalog-types.ts'
+import { jmDraftId, jmScope } from './jm-ids.ts'
 import { type MigrationTarget } from './types.ts'
 import { dateOr, finiteNonNegative, finitePositive, recordArray, text } from './util.ts'
 import {
@@ -10,67 +11,107 @@ import {
   jsonObject,
   taskSnapshots,
   primarySnapshot,
-  sanitizedRecord,
   taskInput,
   indexSnapshots,
   taskOutcomes,
 } from './jm-snapshots.ts'
+import { sanitizedRecord } from './jm-project-content.ts'
+import { jmProjectTarget, needsProjectMapping } from './jm-project-target.ts'
 import { withJmHistoryCost } from './jm-history-cost.ts'
 import { mapLibraryToTask, runJmLibraryAdapter } from './jm-library.ts'
 
-async function mapDrafts(input: {
+type TaskMapping = {
   context: AdapterContext
   task: JmTaskRecord
-  sourceTaskId: string
+  primary: TaskSnapshot
+  preserveExisting: boolean
   unmapped: string[]
-}): Promise<{ mappings: AdapterMapping[]; targets: MigrationTarget[] }> {
-  const { context, task, sourceTaskId, unmapped } = input
+}
+
+async function readDraft(input: TaskMapping, file: CatalogFile) {
+  const { task, unmapped } = input
+  const data = jsonObject(await readVerifiedSourceFile(file))
+  if (data === null) {
+    unmapped.push('editor_draft_unparseable')
+    return null
+  }
+  if (!needsProjectMapping(input.context)) return data
+  if (data.task !== undefined && data.task !== input.primary.sourceTaskId) {
+    unmapped.push('editor_draft_task_mismatch')
+    return null
+  }
+  const round = data.round_key ?? data.round
+  if (round && round !== task.roundKey && round !== input.primary.roundKey) {
+    unmapped.push('editor_draft_round_mismatch')
+    return null
+  }
+  return data
+}
+
+async function mapDraft(
+  input: TaskMapping,
+  file: CatalogFile,
+  store: NonNullable<AdapterContext['deps']['jm']>,
+) {
+  const { task, context, unmapped } = input
+  const scope = { ...jmScope(context), projectId: task.projectId }
+  const data = await readDraft(input, file)
+  if (!data) return null
+  const checkpoint = text(data.checkpoint, `checkpoint-${file.digest.slice(0, 16)}`)
+
+  const existing = await store.draftByCheckpoint(task.id, checkpoint, scope)
+  const draftId = jmDraftId(task.id, checkpoint, file.digest)
+
+  if (!existing && input.preserveExisting) {
+    unmapped.push('editor_draft_existing_task_preserved')
+    return null
+  }
+  const record =
+    existing ??
+    (await store.createDraft({
+      id: draftId,
+      taskId: task.id,
+      scope,
+      roundKey: needsProjectMapping(context) ? task.roundKey : text(data.round, task.roundKey),
+      version: finitePositive(data.version, 1),
+      baseline: text(data.baseline, ''),
+      snapshot: sanitizedRecord(data.snapshot, 'editor_draft.snapshot', unmapped) as unknown as JmJsonObject,
+      pending: data.pending === true,
+      editedAt: finiteNonNegative(data.edited_at, 0),
+      checkpoint,
+      savedAt: dateOr(data.saved_at, context.now),
+      createdByUserId: context.scope.userId,
+      now: context.now,
+    }))
+
+  if (record.id !== draftId) {
+    unmapped.push('editor_draft_checkpoint_conflict')
+    return null
+  }
+  return { id: record.id, status: existing === null ? ('created' as const) : ('reused' as const) }
+}
+
+async function mapDrafts(
+  input: TaskMapping,
+): Promise<{ mappings: AdapterMapping[]; targets: MigrationTarget[] }> {
+  const { context, unmapped } = input
   const store = context.deps.jm
   if (store === undefined) return { mappings: [], targets: [] }
   const mappings: AdapterMapping[] = []
   const targets: MigrationTarget[] = []
 
-  const scope = jmTaskScope(context, sourceTaskId)
   for (const file of context.unit.files.filter((entry) => entry.name === '编辑草稿.json')) {
-    const data = jsonObject(await readVerifiedSourceFile(file))
-    if (data === null) {
-      unmapped.push('editor_draft_unparseable')
-      continue
-    }
-    const checkpoint = text(data.checkpoint, `checkpoint-${file.digest.slice(0, 16)}`)
     try {
-      const existing = await store.draftByCheckpoint(task.id, checkpoint, scope)
-      const draftId = jmDraftId(task.id, checkpoint, file.digest)
-      const record =
-        existing ??
-        (await store.createDraft({
-          id: draftId,
-          taskId: task.id,
-          scope,
-          roundKey: text(data.round, task.roundKey),
-          version: finitePositive(data.version, 1),
-          baseline: text(data.baseline, ''),
-          snapshot: sanitizedRecord(
-            data.snapshot,
-            'editor_draft.snapshot',
-            unmapped,
-          ) as unknown as JmJsonObject,
-          pending: data.pending === true,
-          editedAt: finiteNonNegative(data.edited_at, 0),
-          checkpoint,
-          savedAt: dateOr(data.saved_at, context.now),
-          createdByUserId: context.scope.userId,
-          now: context.now,
-        }))
-
+      const draft = await mapDraft(input, file, store)
+      if (!draft) continue
       mappings.push({
         sourceKey: file.sourceKey,
         targetKind: 'jm_editor_draft',
-        targetId: record.id,
-        status: existing === null ? 'created' : 'reused',
+        targetId: draft.id,
+        status: draft.status,
         reasonCodes: ['EDITOR_DRAFT_MAPPED', 'PENDING_DOES_NOT_OVERWRITE_TASK'],
       })
-      targets.push(target('jm_editor_draft', record.id, existing === null ? 'created' : 'reused', 'retained'))
+      targets.push(target('jm_editor_draft', draft.id, draft.status, 'retained'))
     } catch (error) {
       unmapped.push(`editor_draft_write_${safeErrorCode(error)}`)
     }
@@ -128,15 +169,19 @@ async function runJmTaskAdapter(context: AdapterContext): Promise<AdapterResult>
     })
   }
   const unmapped: string[] = []
-  const mappings: AdapterMapping[] = []
-  const targets: MigrationTarget[] = []
 
-  const scope = jmTaskScope(context, primary.sourceTaskId)
-  let task = await store.taskById(jmTaskId(primary.sourceTaskId), scope)
+  const destination = await jmProjectTarget(context, primary.sourceTaskId)
+  if (!destination)
+    return preservedResult({
+      unit: context.unit,
+      reasonCodes: ['PROJECT_MAPPING_MISSING', 'ORIGINAL_RETAINED'],
+    })
+  const values = taskInput(context, primary, unmapped, destination)
+  let task = await store.taskById(destination.id, destination.scope)
   const created = task === null
   if (task === null) {
     try {
-      task = await store.createTask(taskInput(context, primary, unmapped))
+      task = await store.createTask(values)
     } catch (error) {
       return preservedResult({
         unit: context.unit,
@@ -145,6 +190,21 @@ async function runJmTaskAdapter(context: AdapterContext): Promise<AdapterResult>
       })
     }
   }
+  return mappedTask(
+    { context, primary, task, unmapped, preserveExisting: !created && needsProjectMapping(context) },
+    snapshots,
+    created,
+  )
+}
+
+async function mappedTask(
+  input: TaskMapping,
+  snapshots: TaskSnapshot[],
+  created: boolean,
+): Promise<AdapterResult> {
+  const { context, primary, task, unmapped, preserveExisting } = input
+  const mappings: AdapterMapping[] = []
+  const targets: MigrationTarget[] = []
   mappings.push({
     sourceKey: primary.file.sourceKey,
     targetKind: 'jm_task',
@@ -155,11 +215,12 @@ async function runJmTaskAdapter(context: AdapterContext): Promise<AdapterResult>
   targets.push(target('jm_task', task.id, created ? 'created' : 'reused', 'retained'))
   let libraryApplied = false
   try {
-    libraryApplied = await mapLibraryToTask(context, primary, task)
+    libraryApplied = await mapLibraryToTask(context, primary, task, preserveExisting)
+    if (primary.data.library_id && !libraryApplied) unmapped.push('task.library_id')
   } catch (error) {
     unmapped.push(`library_apply_${safeErrorCode(error)}`)
   }
-  const drafts = await mapDrafts({ context, task, sourceTaskId: primary.sourceTaskId, unmapped })
+  const drafts = await mapDrafts(input)
   mappings.push(...drafts.mappings)
   targets.push(...drafts.targets)
 
@@ -173,7 +234,12 @@ async function runJmTaskAdapter(context: AdapterContext): Promise<AdapterResult>
     fileOutcomes: taskOutcomes(context, primary, task.id),
     missingReferenceDigests: [...new Set(index.missing)].sort(),
     unmappedFields: [...new Set(unmapped)].sort(),
-    reasonCodes: ['JM_TASK_MAPPED', 'HISTORICAL_BUDGET_NOT_WRITTEN', 'ORIGINAL_PRESERVED'],
+    reasonCodes: [
+      'JM_TASK_MAPPED',
+      'HISTORICAL_BUDGET_NOT_WRITTEN',
+      'NO_AUTOMATIC_RESUME',
+      'ORIGINAL_PRESERVED',
+    ],
     originalPreserved: true,
   }
 }
