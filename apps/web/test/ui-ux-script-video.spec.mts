@@ -65,7 +65,13 @@ async function matrix(page: Page, stage: string) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
       const key = stage + '-' + width + '-' + colorScheme
       await capture(page, key)
-      if (stage === 'example') await verifyGraph(page, key)
+      if (stage === 'example') {
+        await verifyGraph(page, key)
+        if (width === 390)
+          await expect
+            .soft(page.getByTestId('script-video-example-scripts'))
+            .toBeInViewport({ ratio: 0.5, timeout: 700 })
+      }
     }
   }
 }

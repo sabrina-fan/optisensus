@@ -78,6 +78,7 @@ async function choose(page: Page) {
   await page.getByText('读取失败，重试').click()
   const picker = page.getByTestId('prompt-picker')
   await expect(picker).toContainText('清晨的薄雾')
+  await expect(picker.getByLabel('搜索提示词')).toBeFocused()
   await picker.getByLabel('筛选分类').selectOption('scene')
   await picker.getByLabel('搜索提示词').fill('不存在')
   await expect(picker).toContainText('没有符合条件的提示词')

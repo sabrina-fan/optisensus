@@ -6,10 +6,8 @@
 .rowSetting {
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  padding-block: 12px;
+  border-top: 1px solid var(--os-color-border);
 }
 
 .rowSettingHead,
@@ -70,10 +68,6 @@
 .graph {
   display: grid;
   gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
 }
 
 .graphHead {
@@ -90,15 +84,15 @@
   padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 0;
 }
 
 .nodeCard {
-  padding: 8px 10px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-raised);
   min-width: 0;
+  padding: 10px 12px;
+  background: var(--os-color-surface);
+  display: grid;
+  gap: 4px;
 }
 
 .nodeTitle {
@@ -114,17 +108,16 @@
   flex-shrink: 0;
 }
 .nodeMeta {
-  margin-top: 2px;
-  font-size: 13px;
+  margin-left: 22px;
   color: var(--os-color-text-muted);
   overflow-wrap: anywhere;
 }
 
 .nodeContent {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--os-color-text-muted);
+  margin: 0 0 0 22px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--os-color-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -138,13 +131,10 @@
 }
 
 .edgeItem {
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: var(--os-color-surface-raised);
-  border: 1px solid var(--os-color-border);
   font-size: 13px;
   color: var(--os-color-text-muted);
   overflow-wrap: anywhere;
+  padding-block: 6px;
 }
 
 .warningList {
@@ -280,12 +270,8 @@
   white-space: nowrap;
   display: inline-block;
 }
-.nodeCard {
-  display: grid;
-  gap: 3px;
-}
 .nodeCard[data-node-role='video'] {
-  border-inline-start: 4px solid var(--os-color-accent);
+  background: var(--os-color-accent-soft);
 }
 .nodeMeta,
 .edgeItem {
@@ -300,9 +286,6 @@
 .edgeItem span:last-child {
   grid-column: 1/-1;
   color: var(--os-color-accent-soft-text);
-}
-.nodeContent {
-  line-height: 1.6;
 }
 .checkboxRow {
   min-height: 38px;
@@ -333,7 +316,6 @@
   border-color: var(--os-color-accent);
 }
 @media (max-width: 760px) {
-  .graph,
   .settings,
   .renderCard,
   .taskItem {

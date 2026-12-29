@@ -61,15 +61,6 @@
   overflow-wrap: anywhere;
 }
 
-.eyebrow {
-  margin: 0 0 4px;
-  color: var(--os-color-accent);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .topGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -92,13 +83,11 @@
 
 .panel,
 .exampleDetail {
-  padding: 18px 20px;
+  padding: 16px 0 0;
   display: grid;
   gap: 14px;
   min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
-  background: var(--os-color-surface-raised);
+  border-top: 1px solid var(--os-color-border);
 }
 
 .panelHead,
@@ -169,18 +158,19 @@
   width: 100%;
   display: grid;
   gap: 4px;
-  padding: 10px 12px;
+  padding: 8px;
   text-align: left;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
   cursor: pointer;
   color: inherit;
 }
 
 .exampleItemActive,
 .copyItemActive {
-  border-color: var(--os-color-accent);
+  color: var(--os-color-accent-soft-text);
   background: var(--os-color-accent-soft);
 }
 
@@ -190,8 +180,6 @@
 }
 
 .exampleDetail {
-  display: grid;
-  gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 18px;
@@ -301,10 +289,6 @@
 .empty,
 .emptyPreview {
   margin: 0;
-  padding: 14px;
-  border: 1px dashed var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
   color: var(--os-color-text-muted);
   font-size: 13px;
   line-height: 1.55;
@@ -485,8 +469,8 @@
 @media (max-width: 760px) {
   .panel,
   .exampleDetail {
-    padding: 14px;
-    gap: 12px;
+    padding: 12px 0 0;
+    gap: 10px;
   }
   .header h1 {
     font-size: 22px;
@@ -501,17 +485,17 @@
   .page {
     gap: 10px;
   }
+  .inlineForm .input {
+    flex-basis: 13.5rem;
+  }
   .inlineForm button {
-    width: 100%;
+    flex: 1 0 auto;
   }
   .card :is(input, select, textarea) {
     font-size: 16px;
   }
   .card :is(button, select, input:not([type='checkbox'])) {
     min-height: 44px;
-  }
-  .empty {
-    padding: 8px;
   }
 }
 
@@ -531,4 +515,34 @@
   .readonlyTextarea {
     min-height: 336px;
   }
+}
+
+.topGrid .panel {
+  gap: 8px;
+}
+.topGrid :is(.badge, .badgeMuted) {
+  padding: 0;
+  background: transparent;
+}
+.topGrid .panelHead {
+  align-items: center;
+}
+.topGrid :is(.copyName, strong) {
+  font-size: 14px;
+}
+.topGrid :is(.exampleItem, .exampleItemActive) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.topGrid .copyName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.copyItemActive .copyName,
+.copyItem:focus-visible .copyName {
+  white-space: normal;
 }

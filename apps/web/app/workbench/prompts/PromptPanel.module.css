@@ -357,3 +357,29 @@ textarea + .picker {
   color: var(--os-color-text-muted);
   font-size: 13px;
 }
+
+@media (max-width: 760px) {
+  .picker .input,
+  .panel .input,
+  .panel .textarea {
+    font-size: 16px;
+  }
+  .picker button,
+  .panel .actions button,
+  .panel .jump a {
+    min-height: 40px;
+  }
+  .panel .jump a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .picker .inlineForm {
+    gap: 8px;
+  }
+  .picker .inlineForm input {
+    flex: 2 1 10rem;
+  }
+  .picker .inlineForm select {
+    flex: 1 1 7rem;
+  }
+}

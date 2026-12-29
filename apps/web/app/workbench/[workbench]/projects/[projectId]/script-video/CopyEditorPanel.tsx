@@ -22,10 +22,9 @@ function VersionHistory({
   return (
     <div className={styles.detailHead}>
       <div>
-        <p className={styles.eyebrow}>个人副本</p>
         <h2>{detail.copy.name}</h2>
         <p className={styles.small}>
-          当前版本{' '}
+          个人副本 · 当前版本{' '}
           <strong
             data-testid="script-video-version"
             data-version={detail.copy.latestVersion}
@@ -33,11 +32,13 @@ function VersionHistory({
           >
             v{detail.copy.latestVersion}
           </strong>{' '}
-          · 快照 {shortDigest(detail.version.snapshotDigest, 16)}
-          {detail.copy.sourceExampleId ? ` · 来源示例 ${detail.copy.sourceExampleId}` : ''}
         </p>
         <details>
           <summary>版本记录</summary>
+          <p className={styles.small}>
+            快照 {shortDigest(detail.version.snapshotDigest, 16)}
+            {detail.copy.sourceExampleId ? ` · 来源示例 ${detail.copy.sourceExampleId}` : ''}
+          </p>
           <ul className={styles.versionList} data-testid="script-video-versions">
             {detail.versions.map((version) => (
               <li

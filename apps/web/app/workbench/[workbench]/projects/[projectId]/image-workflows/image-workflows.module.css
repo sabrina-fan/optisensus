@@ -74,12 +74,10 @@
 
 .noticeBanner {
   margin: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--os-color-success);
-  border-radius: var(--os-radius-md);
-  background: var(--os-color-success-bg);
+  padding-block: 6px;
   color: var(--os-color-success);
   font-size: 13px;
+  line-height: 1.5;
 }
 
 .readonlyNote {
@@ -606,6 +604,10 @@
   width: fit-content;
 }
 @container workspace (max-width: 680px) {
+  .page .smallButton,
+  .page .smallButtonDanger {
+    min-height: 40px;
+  }
   .bound div:has(> .column) {
     order: -1;
     padding: 0;
