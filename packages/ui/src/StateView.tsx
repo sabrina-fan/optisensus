@@ -1,6 +1,18 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { ActionButton } from './Form.tsx'
+
+export type TechnicalDetailsProps = { summary?: string; children: ReactNode }
+export function TechnicalDetails({ summary = '技术详情', children }: TechnicalDetailsProps) {
+  const [expanded, setExpanded] = useState(false)
+  return (
+    <details className="os-technical" onToggle={(e) => setExpanded(e.currentTarget.open)}>
+      <summary>{summary}</summary>
+      {expanded && <div>{children}</div>}
+    </details>
+  )
+}
 
 export type StateKind =
   | 'loading'
@@ -34,6 +46,9 @@ export type StateViewProps = {
   description?: ReactNode
   eyebrow?: string | undefined
   actions?: readonly StateAction[] | undefined
+  onRetry?: (() => void | Promise<void>) | undefined
+  retryLabel?: string | undefined
+  details?: ReactNode
   progress?: StateProgress | undefined
   testId?: string | undefined
   compact?: boolean | undefined
@@ -125,41 +140,58 @@ function StateActionItem({ action }: { action: StateAction }) {
   const content = actionContent(action)
   if (action.href) {
     return (
-      <a className={buttonClass} href={action.href} data-testid={action.testId}>
+      <a
+        className={buttonClass}
+        href={action.disabled || action.busy ? undefined : action.href}
+        aria-disabled={action.disabled || action.busy || undefined}
+        data-testid={action.testId}
+      >
         {content}
       </a>
     )
   }
   return (
-    <button
-      type="button"
-      className={buttonClass}
+    <ActionButton
+      label={action.label}
+      variant={action.tone ?? 'secondary'}
       onClick={action.onClick}
-      disabled={action.disabled || action.busy}
-      data-testid={action.testId}
-    >
-      {content}
-    </button>
+      disabled={action.disabled}
+      busy={action.busy}
+      busyLabel={action.busyLabel}
+      testId={action.testId}
+    />
   )
 }
 
-function StateActions({ actions }: { actions?: readonly StateAction[] | undefined }) {
-  if (!actions || actions.length === 0) return null
+function StateActions({
+  actions,
+  onRetry,
+  retryLabel = '重试',
+  details,
+}: Pick<StateViewProps, 'actions' | 'onRetry' | 'retryLabel' | 'details'>) {
   return (
-    <div className="os-state-actions">
-      {actions.map((action, index) => (
-        <StateActionItem key={`${action.label}-${index}`} action={action} />
-      ))}
-    </div>
+    <>
+      {actions?.length || onRetry ? (
+        <div className="os-state-actions">
+          {actions?.map((action, index) => (
+            <StateActionItem key={action.label + '-' + index} action={action} />
+          ))}
+          {onRetry && <ActionButton variant="secondary" label={retryLabel} onClick={onRetry} />}
+        </div>
+      ) : null}
+      {details != null && <TechnicalDetails>{details}</TechnicalDetails>}
+    </>
   )
 }
-
 export function StateView({
   kind,
   title,
   description,
   eyebrow,
   actions,
+  onRetry,
+  retryLabel,
+  details,
   progress,
   testId,
   compact = false,
@@ -184,7 +216,7 @@ export function StateView({
         {description ? <div className="os-state-description">{description}</div> : null}
         {kind === 'in-progress' ? <StateProgressView progress={progress} title={title} /> : null}
         {children ? <div className="os-state-extra">{children}</div> : null}
-        <StateActions actions={actions} />
+        <StateActions actions={actions} onRetry={onRetry} retryLabel={retryLabel} details={details} />
       </div>
     </section>
   )

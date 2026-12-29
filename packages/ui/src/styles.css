@@ -435,7 +435,9 @@ dd {
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition:
     box-shadow var(--os-motion-fast) var(--os-ease),
@@ -511,10 +513,11 @@ dd {
 }
 
 .os-field {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 7px;
   color: var(--os-color-text-muted);
-  font-size: 13px;
+  font-size: var(--os-text-caption);
   font-weight: 700;
 }
 
@@ -527,7 +530,7 @@ dd {
   background: var(--os-color-surface);
   color: var(--os-color-text);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--os-text-control);
   font-weight: 500;
 }
 
@@ -1212,5 +1215,152 @@ dd {
   }
   .os-button:not(:disabled):hover {
     transform: none;
+  }
+}
+
+.os-field,
+.os-input,
+.os-state-body,
+.os-technical {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.os-input {
+  max-width: 100%;
+  caret-color: var(--os-color-accent);
+}
+textarea.os-input {
+  resize: vertical;
+  line-height: var(--os-leading-body);
+}
+.os-input[aria-invalid='true'] {
+  border-color: var(--os-color-danger);
+}
+.os-input:disabled {
+  color: var(--os-color-text-muted);
+  background: var(--os-color-surface-muted);
+  cursor: not-allowed;
+}
+.os-field-note {
+  font-size: var(--os-text-caption);
+  font-weight: 400;
+}
+.os-field-note[role='alert'] {
+  color: var(--os-color-danger);
+}
+.os-technical {
+  margin-block-start: var(--os-space-3);
+  font: 400 var(--os-text-caption)/var(--os-leading-body) var(--os-font-sans);
+}
+.os-technical summary {
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+  padding-block: var(--os-space-2);
+}
+.os-technical > div {
+  font-family: var(--os-font-mono);
+  white-space: pre-wrap;
+  user-select: text;
+  font-variant-numeric: tabular-nums;
+}
+.os-state-actions [aria-disabled='true'] {
+  cursor: not-allowed;
+}
+.os-layer {
+  --os-layer-space: clamp(var(--os-space-4), 4vw, var(--os-space-6));
+  position: fixed;
+  width: min(32rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: none;
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+  box-shadow: var(--os-shadow-card);
+  border-radius: var(--os-radius-md);
+  font: 400 var(--os-text-body)/var(--os-leading-body) var(--os-font-sans);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.os-layer::backdrop {
+  background: var(--os-color-scrim);
+}
+.os-layer-content {
+  padding: 0 var(--os-layer-space) var(--os-layer-space);
+  min-height: 100%;
+}
+.os-layer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--os-space-3);
+  padding-block: var(--os-space-4);
+}
+.os-layer-head h2 {
+  font-size: var(--os-text-heading);
+  line-height: var(--os-leading-tight);
+  margin: 0;
+}
+.os-layer-head button {
+  flex-shrink: 0;
+}
+.os-layer--drawer {
+  margin: 0 0 0 auto;
+  width: min(28rem, 100%);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  --os-enter: translateX(12px);
+}
+.os-layer--drawer[data-side='left'] {
+  margin: 0 auto 0 0;
+  --os-enter: translateX(-12px);
+}
+.os-layer--menu {
+  margin: 0;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  border-radius: var(--os-radius-sm);
+  box-shadow: var(--os-shadow-soft);
+}
+.os-layer--menu::backdrop {
+  background: transparent;
+}
+.os-menu {
+  padding: var(--os-space-1);
+  min-width: min(10rem, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.os-menu button {
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--os-text-control);
+  text-align: start;
+  padding: var(--os-space-2) var(--os-space-3);
+  border: 0;
+  border-radius: var(--os-radius-xs);
+  min-height: var(--os-control-height);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.os-menu button:disabled {
+  color: var(--os-color-text-muted);
+  cursor: not-allowed;
+}
+.os-menu button:enabled:is(:hover, :focus-visible) {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .os-layer[open] {
+    animation: os-layer-in var(--os-motion-fast) var(--os-ease);
+  }
+}
+@keyframes os-layer-in {
+  from {
+    transform: var(--os-enter, translateY(5px));
   }
 }

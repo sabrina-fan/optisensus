@@ -11,6 +11,10 @@ export {
   ActionButton,
   FormMessage,
   TextField,
+  SelectField,
+  TextAreaField,
+  type SelectFieldProps,
+  type TextAreaFieldProps,
   type ActionButtonProps,
   type FormMessageProps,
   type TextFieldProps,
@@ -18,6 +22,8 @@ export {
 export { OfflineBanner, type OfflineCopy } from './OfflineBanner.tsx'
 export {
   StateView,
+  TechnicalDetails,
+  type TechnicalDetailsProps,
   type StateAction,
   type StateKind,
   type StateProgress,
@@ -37,3 +43,13 @@ export {
   type ThemePreference,
 } from './theme.ts'
 export { ResizablePanel, type ResizablePanelProps } from './ResizablePanel.tsx'
+export {
+  Dialog,
+  Drawer,
+  Menu,
+  type CloseReason,
+  type DialogProps,
+  type DrawerProps,
+  type MenuProps,
+  type MenuItem,
+} from './Overlay.tsx'

@@ -99,3 +99,21 @@
   --os-shadow-soft: 0 12px 28px rgba(0, 0, 0, 0.35);
   --os-shadow-button: 0 8px 18px rgba(0, 0, 0, 0.3);
 }
+
+/* 字体与节奏与主题无关，颜色继续由 data-theme 解析。 */
+:root {
+  --os-font-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  --os-text-caption: 0.8125rem;
+  --os-text-control: 0.9375rem;
+  --os-text-body: 1rem;
+  --os-text-heading: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+  --os-leading-tight: 1.3;
+  --os-leading-body: 1.6;
+  --os-space-1: 4px;
+  --os-space-2: 8px;
+  --os-space-3: 12px;
+  --os-space-4: 16px;
+  --os-space-5: 20px;
+  --os-space-6: 24px;
+  --os-space-8: 32px;
+}
