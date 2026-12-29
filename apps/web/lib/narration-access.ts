@@ -13,9 +13,9 @@ export function narrationAccess(actorFingerprint: string, onLoss: (reason: Acces
   function ensureActive() {
     if (!active) throw new Error('当前项目会话已结束')
   }
-  async function check() {
+  async function snapshot(path: string) {
     ensureActive()
-    const response = await fetch('/api/workbench', {
+    const response = await fetch(path, {
       cache: 'no-store',
       credentials: 'same-origin',
       signal: AbortSignal.timeout(5000),
@@ -23,13 +23,34 @@ export function narrationAccess(actorFingerprint: string, onLoss: (reason: Acces
     if (response.status === 401) stop('expired')
     if (response.status === 403) stop('denied')
     ensureActive()
+    return response
+  }
+  async function check() {
+    const response = await snapshot('/api/workbench')
     const current = asRecord((await readJsonRecord(response))?.user)?.id
     if (!response.ok || typeof current !== 'string' || !current)
       throw new Error('暂时无法核对账号，请稍后重试')
     if (sha256HexOf(new TextEncoder().encode(current)) !== actorFingerprint) stop('changed')
     ensureActive()
   }
+  let checking: Promise<void> | undefined
+  function checkProject(project: string) {
+    ensureActive()
+    // 并发目录请求可能一起被拒绝。只合并在途核验，不缓存授权结果。
+    checking ??= verifyProject(project).finally(() => {
+      checking = undefined
+    })
+    return checking
+  }
+  async function verifyProject(project: string) {
+    const response = await snapshot(project + '/tasks')
+    const payload = await readJsonRecord(response)
+    await check()
+    if (!response.ok || payload?.status !== 'ok' || !Array.isArray(payload.tasks))
+      throw new Error('暂时无法核对项目访问权限，请稍后重试')
+  }
   return {
+    checkProject,
     check,
     stop,
     ensureActive,
@@ -48,6 +69,19 @@ export function bindNarrationAccess(projectPath: string, access: Access) {
     access.close()
     if (mounted.get(projectPath) === access) mounted.delete(projectPath)
   }
+}
+
+// 资料 URL 只含工作空间。发起操作时绑定当前制作台，迟到回执不能重新查找新会话。
+export function narrationPresetAccess(workspaceId: string) {
+  const prefix = '/api/workbench/workspaces/' + encodeURIComponent(workspaceId) + '/workbenches/jm/projects/'
+  for (const [project, access] of mounted) {
+    if (project.startsWith(prefix))
+      return {
+        ...access,
+        verify: () => access.checkProject(project),
+      }
+  }
+  return undefined
 }
 
 function accessForRequest(path: string) {
