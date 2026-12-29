@@ -423,6 +423,7 @@
 }
 .importRow {
   display: flex;
+  gap: 8px 14px;
   align-items: center;
   flex-wrap: wrap;
 }
