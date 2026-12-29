@@ -1,0 +1,130 @@
+.cameraRow {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: center;
+}
+.cameraList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.cameraItem,
+.cameraActive {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--os-color-accent-soft-text);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-accent-soft);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.cameraActive {
+  background: var(--os-color-accent-soft);
+  box-shadow: inset 3px 0 0 #2f7ff0;
+}
+
+.loadGrid,
+.cameraFields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vecRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  align-items: center;
+}
+
+.vecTitle {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--os-color-accent-soft-text);
+}
+
+.numberRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.numberField {
+  max-width: 100%;
+  min-width: 0;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--os-color-text-muted);
+}
+
+.numberField input,
+.numberField select {
+  width: 74px;
+  min-height: 32px;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--os-color-accent-soft-text);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-accent-soft);
+  border-radius: 6px;
+}
+
+.numberField select {
+  width: auto;
+  max-width: 100%;
+  min-width: 88px;
+}
+
+.jointRow {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jointRow select {
+  min-width: 116px;
+}
+.jointRow label:nth-child(2) {
+  flex: 1;
+  min-width: 120px;
+}
+.jointRow input[type='range'] {
+  width: 100%;
+  padding: 0;
+  min-height: 28px;
+}
+
+.panoramaEditor {
+  margin-top: 8px;
+}
+
+.panoramaStrip {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  border: 1px solid var(--os-color-accent-soft);
+  border-radius: 7px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.panoramaStrip:active {
+  cursor: grabbing;
+}

@@ -1,0 +1,134 @@
+.loadStatusBox {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-accent-soft);
+  border-radius: 7px;
+}
+
+.loadStatusBox[data-state='idle'] {
+  display: none;
+}
+.loadStatusBox strong {
+  font-size: 12px;
+  color: var(--os-color-accent-soft-text);
+}
+
+.failureBox {
+  composes: fail from '../../lab-warm.module.css';
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border: 1px solid var(--os-color-danger-border);
+  border-radius: 7px;
+}
+
+.badge {
+  composes: badge from '../../lab-warm.module.css';
+  align-self: flex-start;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.badgeOk {
+  composes: ok from '../../lab-warm.module.css';
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+}
+
+.badgeWait {
+  composes: warn from '../../lab-warm.module.css';
+}
+
+.badgeError {
+  composes: fail from '../../lab-warm.module.css';
+}
+.badgeWait,
+.badgeError {
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+}
+
+.guardBlocked,
+.guardClear {
+  margin: 8px 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  border-radius: 7px;
+}
+
+.guardBlocked {
+  composes: fail from '../../lab-warm.module.css';
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border: 1px solid var(--os-color-danger-border);
+}
+
+.guardClear {
+  composes: ok from '../../lab-warm.module.css';
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+  border: 1px solid var(--os-color-success-border);
+}
+
+.captureStatus {
+  margin-top: 8px;
+  padding: 7px 9px;
+  font-size: 12px;
+  color: var(--os-color-accent-soft-text);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-accent-soft);
+  border-radius: 7px;
+  word-break: break-word;
+}
+
+.loadStatusBox[data-state='error'],
+.captureStatus[data-state='error'] {
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border-color: var(--os-color-danger-border);
+}
+
+.loadStatusBox[data-state='ok'],
+.captureStatus[data-state='ok'] {
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+  border-color: var(--os-color-success-border);
+}
+
+.loadStatusBox[data-state='loading'],
+.captureStatus[data-state='working'] {
+  color: var(--os-color-warning);
+  background: var(--os-color-warning-bg);
+  border-color: var(--os-color-warning-border);
+}
+
+.lastCapture {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 9px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--os-color-accent-soft-text);
+  background: var(--os-color-accent-soft);
+  border: 1px solid var(--os-color-accent-soft);
+  border-radius: 7px;
+}
+
+.lastCapture strong {
+  font-size: 12px;
+}

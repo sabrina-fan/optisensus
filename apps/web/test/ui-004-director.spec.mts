@@ -98,6 +98,14 @@ test('IC-005 导演台隔离背景导出，循环焦点，返回原入口', asyn
   })
 })
 
+async function expectSelection(page: Page, text: string) {
+  const stage = page.getByTestId('director-stage')
+  await expect(stage.locator('header').getByText(text, { exact: true })).toBeVisible()
+  await expect(
+    stage.getByRole('complementary', { name: '场景与素材' }).getByText(text, { exact: true }),
+  ).toBeVisible()
+}
+
 async function openObjects(page: Page, run: () => Promise<void>) {
   await withAssistant(page, async (h, origin) => {
     const { group } = await h.scenario('objects')
@@ -190,7 +198,7 @@ test('IC-DIR/07 视口与列表同步，混合组移动、锁定和隐藏随工�
     await button('隐藏所选').click()
     await reopenObjects(page)
     await by('director-object-char_1').getByRole('button').click()
-    await expect(page.getByText('已选 2 项', { exact: true })).toBeVisible()
+    await expectSelection(page, '已选 2 项')
     await expect(by('director-object-char_1')).toContainText('隐藏')
     await expect(by('director-object-' + box)).toContainText('锁定')
     await expect(by('director-object-' + box)).toContainText('合成展台')
@@ -321,7 +329,7 @@ test('IC-DIR/05 四种群众阵列实时布局，取消、过界不写，确认�
     await confirm.click()
     await expect(stage).toHaveAttribute('data-objects', '7')
     await expect(stage).toHaveAttribute('data-revision', String(Number(revision) + 1))
-    await expect(page.getByText('已选 6 项', { exact: true })).toBeVisible()
+    await expectSelection(page, '已选 6 项')
     await expect(preview).toHaveCount(0)
     await expect(page.getByTestId('director-position-x')).toHaveValue('-1')
     await expect(page.getByTestId('director-position-z')).toHaveValue('1.5')

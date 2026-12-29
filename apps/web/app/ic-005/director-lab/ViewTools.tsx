@@ -6,7 +6,7 @@ import { beginGesture, orbitPoint } from './camera-controls.ts'
 import { cameraBasis } from './math.ts'
 import type { DirectorCamera, Vec3 } from './model.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
-import styles from './DirectorLab.module.css'
+import styles from './StageViewport.module.css'
 
 const faces = [
   ['前', 0, 0, 0, 0, 1],

@@ -107,7 +107,7 @@ function Entry({ controller, item }: { item: Item } & Props) {
   const hidden = 'visible' in item ? !item.visible : item.markerHidden
   return (
     <li
-      className={styles.objectRow}
+      className={css.objectRow}
       data-testid={'director-object-' + ('fov' in item ? 'camera-' : '') + item.id}
       data-asset-id={asset?.id}
     >
@@ -160,7 +160,7 @@ export function ObjectManager({ controller }: Props) {
         onChange={(event) => search(event.target.value)}
       />
       <Controls items={selected} apply={controller.actions.changeSelection} />
-      <ul className={styles.objectList}>
+      <ul className={css.objectList}>
         {found.map((item) => (
           <Entry key={itemKey(item)} item={item} controller={controller} />
         ))}

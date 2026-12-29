@@ -8,6 +8,8 @@ import layout from './StageLayout.module.css'
 import type { DirectorAsset } from './model.ts'
 import type { LoadStatus } from './use-model-load-actions.ts'
 import type { ControllerActions, DirectorLabController } from './use-director-lab.ts'
+import inspector from './StageInspector.module.css'
+import feedback from './StageFeedback.module.css'
 import styles from './DirectorLab.module.css'
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -43,10 +45,10 @@ function AssetRow({ controller, asset }: { controller: DirectorLabController; as
   const info = assetStatus(controller, asset)
   const badgeClass =
     info.status === 'ready'
-      ? styles.badgeOk
+      ? feedback.badgeOk
       : info.status === 'loading'
-        ? styles.badgeWait
-        : styles.badgeError
+        ? feedback.badgeWait
+        : feedback.badgeError
   return (
     <li
       className={styles.assetRow}
@@ -61,7 +63,7 @@ function AssetRow({ controller, asset }: { controller: DirectorLabController; as
       <div>
         <strong>{asset.name}</strong> <AssetDescription asset={asset} />
       </div>
-      <span className={`${styles.badge} ${badgeClass}`} data-testid={`director-asset-status-${asset.id}`}>
+      <span className={`${feedback.badge} ${badgeClass}`} data-testid={`director-asset-status-${asset.id}`}>
         {info.text}
         {info.status === 'error' &&
           (asset.source === 'builtin' || asset.sourceRef?.startsWith('project-model:')) && (
@@ -85,7 +87,7 @@ function LoadStatusBox({ status }: { status: LoadStatus }) {
           : '模型加载'
   return (
     <div
-      className={styles.loadStatusBox}
+      className={feedback.loadStatusBox}
       data-testid="director-load-status"
       data-state={status.state}
       role="status"
@@ -154,7 +156,7 @@ function LoadButtons(props: { loading: boolean; actions: ControllerActions }) {
 
 function LoadFailure({ failure, onClear }: { failure: string; onClear: () => void }) {
   return (
-    <div className={styles.failureBox} data-testid="director-load-failure" role="alert">
+    <div className={feedback.failureBox} data-testid="director-load-failure" role="alert">
       <span>模型加载失败已阻止取景写回：{failure}</span>
       <button
         type="button"
@@ -170,7 +172,7 @@ function LoadFailure({ failure, onClear }: { failure: string; onClear: () => voi
 
 function LoadControls({ controller }: { controller: DirectorLabController }) {
   return (
-    <div className={styles.loadGrid}>
+    <div className={inspector.loadGrid}>
       <LoadStatusBox status={controller.loadStatus} />
       <LoadButtons loading={controller.loading} actions={controller.actions} />
       {controller.loadFailure !== null && (

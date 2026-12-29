@@ -10,7 +10,7 @@ import { cameraCapturePlan, type CapturePlan } from './project.ts'
 import { releaseCrowdDrag } from './draw-models.ts'
 import { renderDirectorPreview } from './renderer.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
-import styles from './DirectorLab.module.css'
+import styles from './StageViewport.module.css'
 
 function previewSpec(
   project: DirectorLabController['project'],

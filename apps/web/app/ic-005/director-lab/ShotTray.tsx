@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { DirectorLabController } from './use-director-lab.ts'
 import type { PendingShot } from './staged-shots.ts'
-import css from './ShotTrayFocus.module.css'
+import css from './ShotTray.module.css'
 import styles from './DirectorLab.module.css'
 
 function Zoom({ shot, close }: { shot: PendingShot; close: () => void }) {
@@ -14,7 +14,7 @@ function Zoom({ shot, close }: { shot: PendingShot; close: () => void }) {
   }, [])
   return (
     <dialog
-      className={styles.zoom + ' ' + css.preview}
+      className={css.preview}
       aria-label="放大暂存图"
       data-testid="pending-preview"
       ref={dialog}
@@ -67,7 +67,7 @@ export function ShotTray({ controller, disabled }: { controller: DirectorLabCont
   const { section, destination, selected, selection, setSelection, focused, setZoom, remove } =
     useShotList(tray)
   return (
-    <section aria-label="截图暂存" ref={section} className={styles.tray + ' ' + css.queue}>
+    <section aria-label="截图暂存" ref={section} className={css.queue}>
       <StageButtons tray={tray} disabled={disabled} />
       {tray.clearedCount > 0 && (
         <div className={styles.buttonRow}>
@@ -132,7 +132,7 @@ function ShotList({
   const toggle = (id: string) =>
     setSelection(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id])
   return (
-    <div className={styles.shotList}>
+    <div className={css.shotList}>
       {tray.shots.map((shot, index) => (
         <div key={shot.id} data-testid="pending-shot" data-sha256={shot.input.sha256}>
           <button
