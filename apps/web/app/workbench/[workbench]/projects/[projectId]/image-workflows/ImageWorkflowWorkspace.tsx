@@ -12,7 +12,7 @@ import {
   useImageWorkflowWorkspace,
   type ImageWorkflowController,
 } from './image-workflow-state.ts'
-import { WorkspaceColumns } from '../../../../blocks/WorkspaceBlocks.tsx'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import styles from './image-workflows.module.css'
 
 function Feedback({ wf }: { wf: ImageWorkflowController }) {
@@ -93,15 +93,13 @@ export function ImageWorkflowWorkspace({
   )
 }
 
-function WorkflowContent({
-  wf,
-  canWrite,
-  canConfigure,
-}: {
+type WorkflowContentProps = {
   wf: ImageWorkflowController
   canWrite: boolean
   canConfigure: boolean
-}) {
+}
+
+function WorkflowContent({ wf, canWrite, canConfigure }: WorkflowContentProps) {
   const binding = selectedBindingOf(wf.state)
   const run = activeRunOf(wf.state)
   const canBind = canWrite && canConfigure
@@ -121,34 +119,38 @@ function WorkflowContent({
       {canWrite && bindings}
     </BindingPanel>
   )
-  if (!canWrite)
+  if (canWrite) {
+    const placement = binding ? 'after' : 'before'
+    const tools = { label: '模板与画布', children: settings, placement } as const
+    const inspector = { label: '运行记录', children: history }
     return (
-      <div className={styles.viewer}>
-        <WorkspaceColumns
-          tools={
-            <div className={styles.column}>
-              {history}
-              {bindings}
-            </div>
-          }
-        >
-          <div className={styles.column}>
-            {!run && <h2>运行结果</h2>}
-            {detail}
-            {binding && composer}
-          </div>
-        </WorkspaceColumns>
-        {settings}
-      </div>
-    )
-  return (
-    <div className={binding ? styles.bound : undefined}>
-      <WorkspaceColumns tools={settings} history={history}>
+      <WorkspaceLayout variant="canvas" label="图片工作流编辑" tools={tools} inspector={inspector}>
         <div className={styles.column}>
           {composer}
           {detail}
         </div>
-      </WorkspaceColumns>
-    </div>
+      </WorkspaceLayout>
+    )
+  }
+  const tools = {
+    label: '记录与绑定',
+    children: (
+      <div className={styles.column}>
+        {history}
+        {bindings}
+      </div>
+    ),
+  }
+  return (
+    <>
+      <WorkspaceLayout variant="canvas" label="图片工作流成果" tools={tools}>
+        <div className={styles.column}>
+          {!run && <h2>运行结果</h2>}
+          {detail}
+          {binding && composer}
+        </div>
+      </WorkspaceLayout>
+      <div className={styles.viewer}>{settings}</div>
+    </>
   )
 }

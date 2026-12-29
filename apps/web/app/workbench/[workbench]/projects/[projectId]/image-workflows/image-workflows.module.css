@@ -593,7 +593,7 @@
   gap: 4px 12px;
 }
 .composerItem .formGrid {
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
 }
 .formGrid :is(select, input, textarea) {
   width: 100%;
@@ -607,11 +607,6 @@
   .page .smallButton,
   .page .smallButtonDanger {
     min-height: 40px;
-  }
-  .bound div:has(> .column) {
-    order: -1;
-    padding: 0;
-    border: 0;
   }
   .page {
     margin-top: 12px;
@@ -640,11 +635,11 @@
   padding-top: 16px;
   border-top: 1px solid var(--os-color-border);
 }
-.viewer .column > h2 {
+.column > h2 {
   font-size: 18px;
   margin: 0;
 }
-.viewer .listBlock {
+.column > .listBlock {
   padding-top: 14px;
 }
 .viewer > .panel .formGrid {
