@@ -5,6 +5,7 @@ import { manageCanvas } from '../../../lib/canvas-archive-client.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { UpdatedTime } from '../[workbench]/StudioEntries.tsx'
 import { workspaceTools } from '../[workbench]/project-links.ts'
+import { CanvasLayoutPreview } from './CanvasLayoutPreview.tsx'
 import { useRecentCanvases } from './useRecentCanvases.ts'
 import styles from './library.module.css'
 
@@ -86,12 +87,15 @@ function CanvasList({
   if (!recent.length) return <p>暂无画布</p>
   return (
     <ul>
-      {recent.map(({ id, name, updatedAt, version }) => (
-        <li key={id}>
-          <a href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: id })}>
-            <strong>{name}</strong>
-            <small>版本 {version}</small>
-            <UpdatedTime value={updatedAt} />
+      {recent.map((canvas) => (
+        <li key={canvas.id}>
+          <a href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: canvas.id })}>
+            <CanvasLayoutPreview canvas={canvas} />
+            <div className={styles.caption}>
+              <strong>{canvas.name}</strong>
+              <small>版本 {canvas.version}</small>
+              <UpdatedTime value={canvas.updatedAt} />
+            </div>
             <span>打开</span>
           </a>
         </li>

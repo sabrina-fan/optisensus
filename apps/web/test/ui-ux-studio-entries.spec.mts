@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { canvasFixtureDocument } from '../../api/test/support/canvas-http-fixture.mts'
 import { loginBrowserAccount } from './support/permissions-web-browser.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
@@ -28,10 +29,15 @@ test.beforeAll(async () => {
     for (const name of ['沿岸公路', '海风来信']) await createProject(api, owner.cookie, space, bench, name)
   }
   for (const name of ['深海序章', '日落分镜', '潮间带', '灯塔手稿']) {
+    const document = name === '灯塔手稿' || name === '日落分镜' ? canvasFixtureDocument() : undefined
+    document?.nodes.forEach((node, i) => {
+      const columns = name === '灯塔手稿' ? 3 : 2
+      node.position = { x: (i % columns) * 600, y: Math.floor(i / columns) * 440 }
+    })
     const created = await permissionApiRequest(
       api,
       '/v1/workbench/workspaces/' + space + '/workbenches/ic/canvases',
-      { method: 'POST', cookie: owner.cookie, body: { name } },
+      { method: 'POST', cookie: owner.cookie, body: { name, document } },
     )
     expect(created.status).toBe(201)
     if (name === '潮间带') target = (created.body.canvas as { id: string }).id
@@ -194,5 +200,33 @@ test('画布与项目更新时间按同一浏览器时区显示', async ({ page 
       }),
     )
     await expect(time).toHaveText(expected)
+  }
+})
+
+test('只从目录展示已存节点关系，空稿无缩略图，按作品打开', async ({ page }) => {
+  const reads: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/api/ic/canvas/')) reads.push(new URL(r.url()).pathname)
+  })
+  await page.goto(detail('ic'))
+  const saved = page.getByRole('link', { name: /灯塔手稿/ })
+  await expect(saved.locator('svg')).toBeVisible()
+  await expect(saved.locator('line')).toHaveCount(2)
+  await expect(page.getByRole('link', { name: /深海序章/ }).locator('svg,img')).toHaveCount(0)
+  expect(reads).toEqual(['/api/ic/canvas/' + space + '/canvases'])
+  await saved.press('Enter')
+  await expect(page.getByTestId('board-node')).toHaveCount(6)
+  await expect(page.getByTestId('canvas-name-input')).toHaveValue('灯塔手稿')
+  const board = page.getByTestId('board')
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(board).toBeInViewport({ ratio: 0.9 })
+    const box = await board.boundingBox()
+    expect(box!.width).toBeGreaterThan(width * 0.6)
+    expect(box!.height).toBeGreaterThan(422)
+    await page.screenshot({
+      path: test.info().outputPath('opened-' + width + '.png'),
+      animations: 'disabled',
+    })
   }
 })
