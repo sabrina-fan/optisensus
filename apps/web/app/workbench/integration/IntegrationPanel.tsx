@@ -2,6 +2,7 @@
 
 import styles from './integration.module.css'
 
+import { TechnicalDetails } from './TechnicalDetails.tsx'
 import { SettlementCheck } from './SettlementCheck.tsx'
 import { useRouter } from 'next/navigation.js'
 import { useEffect, useState } from 'react'
@@ -24,7 +25,6 @@ import type { ProjectSummary, WorkbenchEntry, WorkspaceEntry } from '../../../li
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 import {
   AssetSection,
-  IntegrationMeta,
   TaskPanel,
   type AssetViewState,
   type IntegrationSelection,
@@ -204,8 +204,12 @@ function IntegrationBody({ selection, user }: { selection: IntegrationSelection;
   const flow = useTaskFlow(selection, assetState.data?.detail, router)
   return (
     <>
-      <IntegrationMeta user={user} selection={selection} />
-      <AssetSection state={assetState} />
+      <div className={styles.context}>
+        <span>
+          {user.name} · {selection.project.name}
+        </span>
+        <AssetSection state={assetState} />
+      </div>
       <TaskPanel
         task={flow.task}
         usage={flow.usage}
@@ -228,6 +232,13 @@ function IntegrationBody({ selection, user }: { selection: IntegrationSelection;
             />
           )}
       </TaskPanel>
+      <TechnicalDetails
+        user={user}
+        selection={selection}
+        detail={assetState.data?.detail}
+        task={flow.task}
+        usage={flow.usage}
+      />
     </>
   )
 }
@@ -259,8 +270,7 @@ export function IntegrationPanel({
       >
         <header>
           <h1>本地合成联调入口</h1>
-          <span>{selection ? '已就绪' : '待准备'}</span>
-          <p>仅使用本机合成数据、测试存储和模拟供应商，不连接生产服务或付费任务。</p>
+          <span>{selection ? '本机模拟 · 不计费' : '待准备'}</span>
         </header>
         {selection ? (
           <IntegrationBody

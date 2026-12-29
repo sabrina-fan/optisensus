@@ -1,4 +1,6 @@
-import { displayAccount } from '../../../lib/usage-units.ts'
+import { decimalFromMicros } from '../../../lib/cny.ts'
+import { feeUnit } from '../../../lib/usage-amount.ts'
+import { budgetTotalsByUnit, unitLabel, unknownFeeLabel, displayAccount } from '../../../lib/usage-units.ts'
 import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
 import type { UsageLedgerEntry, UsageReservation, UsageSummary } from '../../../lib/integration-types.ts'
 
@@ -30,11 +32,18 @@ function ReservationRow({ reservation }: { reservation: UsageReservation }) {
   )
 }
 
+const ledgerLabels = new Map([
+  ['reserve', '预占'],
+  ['settle', '结算'],
+  ['reverse', '冲正'],
+  ['release', '释放'],
+])
+
 function LedgerRow({ entry }: { entry: UsageLedgerEntry }) {
   return (
     <tr data-testid="integration-ledger-row" data-unit={entry.unit} data-kind={entry.kind}>
-      <td>{usageUnit(entry.unit)}</td>
-      <td>{entry.kind}</td>
+      <td>{entry.unit === feeUnit ? '供应商费用' : unitLabel(entry.unit)}</td>
+      <td>{ledgerLabels.get(entry.kind) ?? entry.kind}</td>
       <td>{usageText(entry.unit, entry.reservedDelta)}</td>
       <td>{usageText(entry.unit, entry.settledDelta)}</td>
       <td>{usageText(entry.unit, entry.reversedDelta)}</td>
@@ -76,13 +85,10 @@ export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined })
   const accounts = usage?.accounts.map(displayAccount) ?? []
   return (
     <section className="integration-section integration-usage" data-testid="integration-ledger">
-      <div className="section-head">
-        <div>
-          <h2>用量与账本</h2>
-          <p className="lede">预算账户、预占与结算账本均来自本机合成业务库。</p>
-        </div>
-        <span className="count-badge" data-testid="integration-ledger-badge">
-          {usage?.counts.ledgerEntries ?? 0} 条账本
+      <div className="integration-current">
+        <h2>用量与账本</h2>
+        <span data-testid="integration-ledger-badge">
+          <span data-testid="integration-ledger-count">{usage?.counts.ledgerEntries ?? 0}</span> 条记录
         </span>
       </div>
       {!usage ? (
@@ -91,30 +97,73 @@ export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined })
         </p>
       ) : (
         <>
-          <BudgetUnitTotals showCny accounts={accounts} testPrefix="integration-total" />
-          <div className="integration-two-col">
-            <div>
-              <h3>预算账户</h3>
-              <ul className="integration-list" data-testid="integration-accounts">
-                {accounts.map((account) => (
-                  <AccountRow key={account.id} account={account} />
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h3>预占记录</h3>
-              <ul className="integration-list" data-testid="integration-reservations">
-                {usage.reservations.map((reservation) => (
-                  <ReservationRow key={reservation.id} reservation={reservation} />
-                ))}
-              </ul>
-            </div>
-          </div>
+          <KeyAmounts accounts={accounts} />
           <div role="region" aria-label="账本明细" tabIndex={0}>
             <LedgerTable entries={usage.ledgerEntries} />
           </div>
         </>
       )}
     </section>
+  )
+}
+
+function KeyAmounts({ accounts }: { accounts: ReturnType<typeof displayAccount>[] }) {
+  return (
+    <div className="integration-amounts">
+      {budgetTotalsByUnit(accounts).map((row) => {
+        const fee = row.unit === feeUnit
+        const amount = (value: bigint | null) => {
+          if (value === null) return '待核对'
+          return fee ? decimalFromMicros(value) + ' 元' : value.toString()
+        }
+        const label = row.unknownCurrency ? unknownFeeLabel : fee ? '供应商费用' : unitLabel(row.unit)
+        return (
+          <div key={label}>
+            <strong>{label}</strong>
+            <dl>
+              <div>
+                <dt>已预占</dt>
+                <dd>{amount(row.reservedAmount)}</dd>
+              </div>
+              <div>
+                <dt>已结算</dt>
+                <dd>{amount(row.settledAmount)}</dd>
+              </div>
+              <div>
+                <dt>可用</dt>
+                <dd>{amount(row.availableAmount)}</dd>
+              </div>
+            </dl>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export function RawUsage({ usage }: { usage: UsageSummary }) {
+  const accounts = usage.accounts.map(displayAccount)
+  return (
+    <>
+      <BudgetUnitTotals showCny accounts={accounts} testPrefix="integration-total" />
+      <div className="integration-two-col">
+        <div>
+          <h3>预算账户</h3>
+          <ul className="integration-list" data-testid="integration-accounts">
+            {accounts.map((account) => (
+              <AccountRow key={account.id} account={account} />
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3>预占记录</h3>
+          <ul className="integration-list" data-testid="integration-reservations">
+            {usage.reservations.map((reservation) => (
+              <ReservationRow key={reservation.id} reservation={reservation} />
+            ))}
+          </ul>
+        </div>
+      </div>
+    </>
   )
 }

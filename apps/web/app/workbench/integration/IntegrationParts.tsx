@@ -1,9 +1,4 @@
-import type {
-  AssetPanelData,
-  TaskSummary,
-  UsageSummary,
-  VersionView,
-} from '../../../lib/integration-types.ts'
+import type { AssetPanelData, TaskSummary, UsageSummary } from '../../../lib/integration-types.ts'
 import type { ProjectSummary, WorkbenchEntry, WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { IntegrationUsage } from './IntegrationUsage.tsx'
 
@@ -59,51 +54,24 @@ export function IntegrationMeta({
   )
 }
 
-function versionTestId(versionNumber: number): string {
-  return `integration-version-v${versionNumber}`
-}
-
-function VersionRow({ version, current }: { version: VersionView; current: boolean }) {
-  return (
-    <article
-      className={current ? 'integration-version integration-version--current' : 'integration-version'}
-      data-testid={versionTestId(version.versionNumber)}
-      data-version-id={version.versionId}
-      data-version-number={version.versionNumber}
-    >
-      <div className="integration-version-head">
-        <strong>v{version.versionNumber}</strong>
-        <span>{version.fileName}</span>
-        {current ? <span className="permission-badge">当前引用</span> : null}
-      </div>
-      <code className="integration-code">{version.versionId}</code>
-      <p>sha256 · {version.sha256}</p>
-      <p>
-        <span>{version.byteSize} 字节</span> · {version.contentType}
-      </p>
-    </article>
-  )
-}
-
 function AssetDetailView({ detail }: { detail: NonNullable<AssetPanelData['detail']> }) {
   const { asset, versions, reference } = detail
   const currentId = reference?.versionId ?? asset.currentVersion?.versionId
   return (
-    <div className="integration-asset" data-testid="integration-asset" data-asset-id={asset.id}>
-      <div className="integration-asset-head">
-        <div>
-          <h3>{asset.name}</h3>
-          <p className="lede">
-            {asset.category} · {asset.purpose} · 状态 {asset.status}
-          </p>
-        </div>
-        <span className="count-badge">{versions.length} 个版本</span>
-      </div>
-      <div className="integration-versions" data-testid="integration-versions">
+    <div data-testid="integration-asset" data-asset-id={asset.id}>
+      <span data-testid="integration-versions">
         {versions.map((version) => (
-          <VersionRow key={version.versionId} version={version} current={version.versionId === currentId} />
+          <span
+            key={version.versionId}
+            data-testid={'integration-version-v' + version.versionNumber}
+            data-version-id={version.versionId}
+            data-version-number={version.versionNumber}
+          >
+            {asset.name} v{version.versionNumber}
+            {version.versionId === currentId ? '（当前引用）' : ' '}
+          </span>
         ))}
-      </div>
+      </span>
     </div>
   )
 }
@@ -137,7 +105,6 @@ export function AssetSection({ state }: { state: AssetViewState }) {
   }
   return (
     <section className="integration-section" data-testid="integration-asset-section">
-      <h2>样片版本</h2>
       <AssetDetailView detail={detail} />
     </section>
   )
@@ -191,19 +158,17 @@ function taskField(task: TaskSummary | undefined, key: keyof TaskSummary): strin
   return typeof value === 'string' ? value : ''
 }
 
-function TaskMeta({ task }: { task: TaskSummary | undefined }) {
+export function TaskIdentifiers({ task }: { task: TaskSummary | undefined }) {
   return (
-    <dl className="meta compact integration-task-meta">
+    <dl className="meta">
+      <div>
+        <dt>任务状态</dt>
+        <dd>{displayText(task?.status)}</dd>
+      </div>
       <div>
         <dt>任务 ID</dt>
         <dd>
           <code data-testid="integration-task-id">{displayText(task?.id)}</code>
-        </dd>
-      </div>
-      <div>
-        <dt>任务状态</dt>
-        <dd data-testid="integration-task-status" data-status={task?.status ?? ''}>
-          {task?.status ?? '未创建'}
         </dd>
       </div>
       <div>
@@ -218,10 +183,6 @@ function TaskMeta({ task }: { task: TaskSummary | undefined }) {
           <code data-testid="integration-usage-id">{displayText(task?.usageId)}</code>
         </dd>
       </div>
-      <div>
-        <dt>进度</dt>
-        <dd data-testid="integration-progress">{task ? `${task.progress}%` : '—'}</dd>
-      </div>
     </dl>
   )
 }
@@ -229,6 +190,16 @@ function TaskMeta({ task }: { task: TaskSummary | undefined }) {
 function ledgerCountOf(usage: UsageSummary | undefined): number {
   return usage ? usage.counts.ledgerEntries : 0
 }
+
+const taskLabels = new Map([
+  ['accepted', '已受理'],
+  ['running', '运行中'],
+  ['queued', '排队中'],
+  ['succeeded', '已成功'],
+  ['failed', '失败'],
+  ['canceled', '已取消'],
+  ['cancelled', '已取消'],
+])
 
 function TaskPanelLayout({
   task,
@@ -252,11 +223,10 @@ function TaskPanelLayout({
       data-task-id={taskField(task, 'id')}
       data-execution-id={taskField(task, 'executionId')}
     >
-      <TaskMeta task={task} />
-      <p className="integration-ledger-count">
-        账本条数：
-        <strong data-testid="integration-ledger-count">{ledgerCountOf(usage)}</strong>
-      </p>
+      <strong data-testid="integration-task-status" data-status={task?.status ?? ''}>
+        {task ? (taskLabels.get(task.status) ?? task.status) : '未创建'}
+      </strong>
+      <span data-testid="integration-progress">{task ? `${task.progress}%` : '—'}</span>
       {error ? (
         <p className="integration-error" data-testid="integration-error" role="alert">
           {error}
@@ -287,7 +257,10 @@ export function TaskPanel({
 }) {
   return (
     <section className="integration-section integration-task" data-testid="integration-task-section">
-      <h2>合成任务与对账</h2>
+      <div className="integration-current">
+        <h2>合成任务与对账</h2>
+        <TaskPanelLayout task={task} usage={usage} busy={busy} error={error} />
+      </div>
       <TaskButtons
         busy={busy}
         canCreate={canCreate}
@@ -295,7 +268,6 @@ export function TaskPanel({
         onCreate={onCreate}
         onReconcile={onReconcile}
       />
-      <TaskPanelLayout task={task} usage={usage} busy={busy} error={error} />
       {children}
       <IntegrationUsage usage={usage} />
     </section>
