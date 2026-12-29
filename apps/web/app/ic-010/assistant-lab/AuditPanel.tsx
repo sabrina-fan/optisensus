@@ -9,6 +9,7 @@ type Props = {
   workspaceId: string
   canvasId: string
   refreshKey: number
+  embedded?: boolean | undefined
 }
 
 function AuditRow({ item }: { item: AssistantAudit }) {
@@ -36,10 +37,15 @@ function AuditRow({ item }: { item: AssistantAudit }) {
   )
 }
 
-function AuditPanelHeader(props: { count: number; deniedCount: number; onRefresh: () => void }) {
+function AuditPanelHeader(props: {
+  count: number
+  deniedCount: number
+  onRefresh: () => void
+  embedded?: boolean | undefined
+}) {
   return (
     <div className={styles.panelHeader}>
-      <h2 className={styles.panelTitle}>5. 审计记录</h2>
+      <h2 className={styles.panelTitle}>{props.embedded ? '审计记录' : '5. 审计记录'}</h2>
       <span className={styles.muted} data-testid="audit-summary">
         共 {props.count} 条 · 拒绝/失败 {props.deniedCount} 条
       </span>
@@ -50,7 +56,7 @@ function AuditPanelHeader(props: { count: number; deniedCount: number; onRefresh
   )
 }
 
-export function AuditPanel({ workspaceId, canvasId, refreshKey }: Props) {
+export function AuditPanel({ workspaceId, canvasId, refreshKey, embedded }: Props) {
   const [audit, setAudit] = useState<AssistantAudit[]>([])
   const [error, setError] = useState<string | null>(null)
   const [manualRefresh, setManualRefresh] = useState(0)
@@ -82,11 +88,13 @@ export function AuditPanel({ workspaceId, canvasId, refreshKey }: Props) {
       <AuditPanelHeader
         count={audit.length}
         deniedCount={deniedCount}
+        embedded={embedded}
         onRefresh={() => setManualRefresh((value) => value + 1)}
       />
       <p className={styles.hint}>
-        授权创建与撤销、助手调用、工具执行、变更确认/拒绝/撤销和 MCP
-        拒绝均追加审计记录；不记录令牌、密钥和模型正文。
+        {embedded
+          ? '授权、调用、变更与拒绝都会留痕；不记录令牌、密钥或对话正文。'
+          : '授权创建与撤销、助手调用、工具执行、变更确认/拒绝/撤销和 MCP 拒绝均追加审计记录；不记录令牌、密钥和模型正文。'}
       </p>
       {error ? (
         <p className={styles.errorBanner} role="alert" data-testid="audit-error">

@@ -484,12 +484,137 @@
   right: 8px;
   top: 64px;
   z-index: 4;
+  width: min(400px, calc(100vw - 16px));
   max-width: calc(100% - 16px);
   box-shadow: var(--lift);
   border-radius: 16px;
 }
-.assistant > section {
+.assistantPanel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: min(680px, calc(100svh - 165px));
   max-height: calc(100svh - 165px);
+  overflow: hidden;
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: 16px;
+}
+.assistantBar {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 14px;
+  background: var(--os-color-surface-raised);
+  border-bottom: 1px solid var(--os-color-border);
+}
+.assistantHeading {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.assistant .assistantTitle {
+  flex: none;
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", "Noto Serif SC", serif;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--os-color-text);
+}
+.assistantTabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  background: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-border);
+  border-radius: 999px;
+}
+.assistant .assistantTab {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--os-color-text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.assistant .assistantTab:hover {
+  color: var(--os-color-text);
+}
+.assistant .assistantTab[aria-pressed="true"] {
+  color: var(--os-color-on-accent);
+  background: var(--os-color-accent);
+  border-color: var(--os-color-accent);
+}
+.assistant .assistantClose {
+  flex: none;
+  min-width: 44px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.assistant .assistantClose:hover {
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border-strong);
+}
+.assistantBody {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--os-color-surface);
+}
+.assistant .assistantNotice {
+  flex: none;
+  margin: 8px 12px 0;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: var(--os-color-warning);
+  background: var(--os-color-warning-bg);
+  border: 1px solid var(--os-color-warning-border);
+  border-radius: var(--os-radius-sm);
+}
+.assistantView {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  background: var(--os-color-surface);
+}
+.assistantView[hidden] {
+  display: none;
+}
+.assistantViewChat {
+  padding: 0;
+  overflow: hidden;
+}
+.assistant .assistantView > section {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 .assistant :is(section, fieldset, div, select, input, textarea) {
   min-width: 0;
@@ -507,6 +632,9 @@
 .assistant button {
   white-space: normal;
   border: var(--line);
+}
+.assistant .assistantClose {
+  border: 1px solid var(--os-color-border);
 }
 @media (max-width: 800px) {
   .assistant {

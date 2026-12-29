@@ -46,6 +46,7 @@ test('IC-013 校验通过后独立预检', async ({ page }) => {
     await reopen()
     await recover(page, mock)
     await verifyDownload(page, mock)
+    await page.getByTestId('assistant-tab-grant').click()
     await field('grant-revoke-' + grantId).click({ timeout: 5000 })
     await expect(field('hypit-build')).toHaveCount(0)
   })

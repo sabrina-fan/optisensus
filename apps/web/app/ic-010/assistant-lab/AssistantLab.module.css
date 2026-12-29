@@ -417,6 +417,25 @@
   min-width: 0;
 }
 
+.techDetails {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--os-color-text-muted);
+}
+.techDetails summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+  color: var(--os-color-text-muted);
+}
+.techDetails p {
+  margin: 4px 0;
+  line-height: 1.55;
+  color: var(--os-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
 /* Warm redesign layer */
 .lab,
 .player {
@@ -788,5 +807,310 @@
 @media (max-width: 720px) {
   .lab .columns {
     grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Embedded chat-first assistant */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.embeddedPanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--os-color-surface);
+  border: 0;
+  border-radius: 0;
+}
+.chatStream {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px 14px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--os-color-surface);
+}
+.chatEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 250px;
+  margin: auto;
+  padding: 20px 8px;
+  text-align: center;
+}
+.emptyGlyph {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-raised);
+  border: 1px solid var(--os-color-border);
+  border-radius: 13px;
+  box-shadow: var(--os-shadow-soft);
+}
+.embeddedPanel .chatEmpty h3 {
+  margin: 4px 0 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", "Noto Serif SC", serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--os-color-text);
+}
+.embeddedPanel .chatEmpty p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--os-color-text-muted);
+}
+.chatTurns {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.chatTurn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.chatMeta {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--os-color-text-muted);
+}
+.embeddedPanel .chatQuestion {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--os-color-text);
+}
+.embeddedPanel .chatAnswer {
+  margin: 0;
+  padding: 8px 11px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-muted);
+  border-radius: 4px 12px 12px 12px;
+}
+.embeddedPanel .chatError {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border: 1px solid var(--os-color-danger-border);
+  border-radius: var(--os-radius-sm);
+}
+.embeddedPanel .reply {
+  margin: 0;
+}
+.embeddedPanel .reply > .card {
+  padding: 10px 12px;
+  background: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-border);
+  border-radius: 12px;
+}
+.embeddedPanel .composerWrap {
+  flex: none;
+  background: var(--os-color-surface);
+  border-top: 1px solid var(--os-color-border);
+}
+.embeddedPanel .optionsSheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 250px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-muted);
+  border-bottom: 1px solid var(--os-color-border);
+}
+.embeddedPanel .optionsSheet[hidden] {
+  display: none;
+}
+.embeddedPanel .optionFields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.embeddedPanel .optionsSheet .field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.embeddedPanel .optionsSheet .select {
+  max-width: 100%;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.embeddedPanel .optionsSheet .hint,
+.embeddedPanel .optionsSheet .muted {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.embeddedPanel .composer {
+  margin: 0;
+  padding: 10px 12px 12px;
+  background: var(--os-color-surface);
+}
+.embeddedPanel .composerBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 8px;
+  background: var(--os-color-surface-raised);
+  border: 1px solid var(--os-color-border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(53, 42, 32, 0.06);
+}
+.embeddedPanel .composerBox:focus-within {
+  border-color: var(--os-color-focus);
+  box-shadow: 0 0 0 1px var(--os-color-focus);
+}
+.embeddedPanel .composerInput {
+  width: 100%;
+  min-height: 54px;
+  max-height: 132px;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--os-color-text);
+  resize: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+}
+.embeddedPanel .composerInput:focus-visible {
+  outline: none;
+}
+.embeddedPanel .composerInput::placeholder {
+  color: var(--os-color-text-muted);
+  opacity: 1;
+}
+.composerRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.embeddedPanel .chipField {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.embeddedPanel .chipSelect {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 22px 4px 9px;
+  overflow: hidden;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: 999px;
+}
+.embeddedPanel .chipSelect:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 1px;
+}
+.embeddedPanel .paramsButton {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--os-color-text-muted);
+  background: transparent;
+  border: 1px solid var(--os-color-border);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.embeddedPanel .paramsButton[aria-expanded="true"] {
+  color: var(--os-color-text);
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border-strong);
+}
+.embeddedPanel .sendButton {
+  flex: none;
+  min-width: 48px;
+  min-height: 32px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--os-color-on-accent);
+  background: var(--os-color-accent);
+  border: 1px solid var(--os-color-accent);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.embeddedPanel .sendButton:hover:not(:disabled) {
+  background: var(--os-color-accent-hover);
+  border-color: var(--os-color-accent-hover);
+}
+.embeddedPanel .sendButton:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.embeddedPanel .chipGrant {
+  margin: 7px 2px 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--os-color-text-muted);
+  overflow-wrap: anywhere;
+}
+.embeddedPanel .chipGrant .mono {
+  font-size: 11px;
+  color: var(--os-color-text);
+}
+.embeddedPanel .modelMeta {
+  margin: 5px 2px 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--os-color-text-muted);
+  overflow-wrap: anywhere;
+}
+.embeddedPanel .composerHint {
+  margin: 6px 2px 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--os-color-text-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .embeddedPanel *,
+  .embeddedPanel *::before,
+  .embeddedPanel *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -2,7 +2,7 @@ import { DialogInteraction } from './DialogInteraction.tsx'
 import { useEffect, useRef } from 'react'
 import type { useRunExecution } from './use-run-panel.ts'
 import styles from './AssistantLab.module.css'
-function DialogControls({ state }: { state: ReturnType<typeof useRunExecution> }) {
+export function DialogControls({ state }: { state: ReturnType<typeof useRunExecution> }) {
   const { dialog, running } = state
   return (
     <>
@@ -44,7 +44,7 @@ function DialogControls({ state }: { state: ReturnType<typeof useRunExecution> }
   )
 }
 
-function SummaryOption({ state }: { state: ReturnType<typeof useRunExecution> }) {
+export function SummaryOption({ state }: { state: ReturnType<typeof useRunExecution> }) {
   const { summary, dialog, result } = state
   const through = dialog.checkpointThrough
   return (
