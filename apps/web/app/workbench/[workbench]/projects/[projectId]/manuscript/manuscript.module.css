@@ -479,3 +479,22 @@
 .sourceMeta summary {
   padding: 0;
 }
+
+/* 只调整紧邻原稿工作区的项目导航，保留原链接顺序和焦点间距。 */
+nav[aria-label='项目导航']:has(+ .page) {
+  flex-wrap: wrap;
+  padding-inline: 6px;
+  gap: 4px;
+}
+
+@media (max-width: 980px) {
+  nav[aria-label='项目导航']:has(+ .page) > a {
+    padding-inline: 0.25rem;
+  }
+}
+
+@media (max-width: 600px) {
+  nav[aria-label='项目导航']:has(+ .page) > a {
+    padding-inline: 0.5rem;
+  }
+}
