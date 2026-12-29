@@ -1,9 +1,7 @@
 import { CyProjectHeader } from '../../../../cy-start/CyProjectHeader.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation.js'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
 import {
   loadProjectPage,
   type ProjectPageContext,
@@ -23,13 +21,9 @@ export const dynamic = 'force-dynamic'
 
 export default async function BookStudioPage({ params, searchParams }: ProjectPageProps) {
   const loaded = await loadProjectPage(await params, (await searchParams).workspaceId, 'cy')
-  if (loaded.kind === 'redirect') {
-    redirect(loaded.to)
-    return null
-  }
   if (loaded.kind === 'denied') return <BookStudioDenied />
   if (loaded.kind === 'unavailable') return <BookStudioUnavailable message={loaded.message} />
-  return <BookStudioPageView detail={loaded.detail} project={loaded.project} navigation={loaded.navigation} />
+  return <BookStudioPageView {...loaded.context} />
 }
 
 function BookStudioDenied() {
@@ -66,9 +60,9 @@ function BookStudioUnavailable({ message }: { message: string }) {
   )
 }
 
-function BookStudioPageView({ detail, project, navigation }: ProjectPageContext) {
+function BookStudioPageView({ detail, project, navigation, activeKey }: ProjectPageContext) {
   return (
-    <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
+    <WorkbenchShell navigation={navigation} activeKey={activeKey}>
       <section
         className={styles.entry}
         data-testid="book-studio-page-shell"

@@ -1,9 +1,7 @@
 import { CyProjectHeader } from '../../../../cy-start/CyProjectHeader.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation.js'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
 import {
   loadProjectPage,
   type ProjectPageContext,
@@ -25,13 +23,9 @@ export const dynamic = 'force-dynamic'
 
 export default async function EditorPage({ params, searchParams }: ProjectPageProps) {
   const loaded = await loadProjectPage(await params, (await searchParams).workspaceId, 'cy')
-  if (loaded.kind === 'redirect') {
-    redirect(loaded.to)
-    return null
-  }
   if (loaded.kind === 'denied') return <EditorDenied />
   if (loaded.kind === 'unavailable') return <EditorUnavailable message={loaded.message} />
-  return <EditorPageView detail={loaded.detail} project={loaded.project} navigation={loaded.navigation} />
+  return <EditorPageView {...loaded.context} />
 }
 
 function EditorDenied() {
@@ -68,9 +62,9 @@ function EditorUnavailable({ message }: { message: string }) {
   )
 }
 
-function EditorPageView({ detail, project, navigation }: ProjectPageContext) {
+function EditorPageView({ detail, project, navigation, activeKey }: ProjectPageContext) {
   return (
-    <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
+    <WorkbenchShell navigation={navigation} activeKey={activeKey}>
       <section
         className={`${styles.entry} ${room.cut}`}
         data-mode="cut"

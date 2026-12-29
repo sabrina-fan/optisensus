@@ -1,9 +1,7 @@
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation.js'
 import { previewBasePath } from '../../../../../../lib/preview-client.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
 import {
   loadProjectPage,
   type ProjectPageContext,
@@ -37,19 +35,13 @@ function queryString(value: string | string[] | undefined): string | undefined {
 export default async function PreviewPage({ params, searchParams }: PageProps) {
   const query = await searchParams
   const loaded = await loadProjectPage(await params, queryString(query.workspaceId), 'any')
-  if (loaded.kind === 'redirect') {
-    redirect(loaded.to)
-    return null
-  }
   if (loaded.kind === 'denied') return <PreviewDenied />
   if (loaded.kind === 'unavailable') {
     return <PreviewUnavailable message={loaded.message} />
   }
   return (
     <PreviewPageView
-      detail={loaded.detail}
-      project={loaded.project}
-      navigation={loaded.navigation}
+      {...loaded.context}
       initialAssetId={queryString(query.assetId) ?? ''}
       initialVersionId={queryString(query.versionId) ?? ''}
     />
@@ -121,6 +113,7 @@ function PreviewPageView({
   detail,
   project,
   navigation,
+  activeKey,
   initialAssetId,
   initialVersionId,
 }: ProjectPageContext & {
@@ -129,10 +122,7 @@ function PreviewPageView({
 }) {
   const base = previewBasePath(detail.workspace.id, detail.workbench, project.id)
   return (
-    <WorkbenchShell
-      navigation={navigation}
-      activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
-    >
+    <WorkbenchShell navigation={navigation} activeKey={activeKey}>
       <section
         className={styles.viewer}
         data-testid="preview-page"

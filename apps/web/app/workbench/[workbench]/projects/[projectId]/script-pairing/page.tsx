@@ -2,9 +2,7 @@ import layout from '../library/copy-layout.module.css'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation.js'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
 import {
   loadProjectPage,
   type ProjectPageContext,
@@ -24,15 +22,9 @@ export const dynamic = 'force-dynamic'
 
 export default async function ScriptPairingPage({ params, searchParams }: ProjectPageProps) {
   const loaded = await loadProjectPage(await params, (await searchParams).workspaceId, 'cy')
-  if (loaded.kind === 'redirect') {
-    redirect(loaded.to)
-    return null
-  }
   if (loaded.kind === 'denied') return <ScriptPairingDenied />
   if (loaded.kind === 'unavailable') return <ScriptPairingUnavailable message={loaded.message} />
-  return (
-    <ScriptPairingPageView detail={loaded.detail} project={loaded.project} navigation={loaded.navigation} />
-  )
+  return <ScriptPairingPageView {...loaded.context} />
 }
 
 function ScriptPairingDenied() {
@@ -96,13 +88,9 @@ function ScriptPairingPageMeta({
   )
 }
 
-function ScriptPairingPageView({ detail, project, navigation }: ProjectPageContext) {
+function ScriptPairingPageView({ detail, project, navigation, activeKey }: ProjectPageContext) {
   return (
-    <WorkbenchShell
-      mainClassName={layout.main}
-      navigation={navigation}
-      activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}
-    >
+    <WorkbenchShell mainClassName={layout.main} navigation={navigation} activeKey={activeKey}>
       <section
         className={`os-card workbench-card detail-card ${layout.shell}`}
         data-testid="script-pairing-page"

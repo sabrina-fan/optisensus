@@ -20,16 +20,11 @@ const entry = {
   projects: [project],
 }
 
-function reply(path: string, cookie: string | undefined) {
-  const session = cookie?.split('=')[1]
-  if (!session || session === 'expired') return [401, {}] as const
-  if (session === 'reset' && path !== list) return [403, { code: 'PASSWORD_CHANGE_REQUIRED' }] as const
-  if (session === 'platform') return [200, { status: 'ok', workspaces: [] }] as const
-  if (session === 'list-down' && path === list) return [503, {}] as const
+function authorization(session: string) {
   const admin = session === 'admin'
   const role = admin ? 'admin' : session === 'member' ? 'member' : 'viewer'
   const workbench = session === 'ic' || session === 'jm' ? session : 'cy'
-  const bench = {
+  return {
     ...entry,
     workbench,
     role,
@@ -37,16 +32,33 @@ function reply(path: string, cookie: string | undefined) {
     canManageMembers: admin,
     canWrite: role !== 'viewer',
   }
-  if (path === list)
-    return [200, { status: 'ok', workspaces: [{ ...workspace, workbenches: [bench] }] }] as const
-  if (session === 'revoked') return [403, {}] as const
+}
+
+function reply(path: string, cookie: string | undefined) {
+  const session = cookie?.split('=')[1]
+  if (!session || session === 'expired') return [401, {}] as const
+  if (path !== list) return projectReply(session)
+  if (session === 'list-down') return [503, {}] as const
+  const workspaces = session === 'platform' ? [] : [{ ...workspace, workbenches: [authorization(session)] }]
+  return [200, { status: 'ok', workspaces }] as const
+}
+
+function projectReply(session: string) {
+  if (session === 'reset') return [403, { code: 'PASSWORD_CHANGE_REQUIRED' }] as const
+  if (session === 'revoked' || session === 'platform') return [403, {}] as const
   if (session === 'down') return [503, {}] as const
-  if (session === 'wrong-grant')
-    return [200, { status: 'ok', workspace, ...bench, entitlementId: 'other' }] as const
+  const bench = authorization(session)
   const selected = session === 'wrong-space' ? { ...workspace, id: 'other' } : workspace
+  const entitlementId = session === 'wrong-grant' ? 'other' : bench.entitlementId
   return [
     200,
-    { status: 'ok', workspace: selected, ...bench, projects: [{ ...project, canWrite: admin }] },
+    {
+      status: 'ok',
+      workspace: selected,
+      ...bench,
+      entitlementId,
+      projects: [{ ...project, canWrite: session === 'admin' }],
+    },
   ] as const
 }
 
@@ -133,6 +145,10 @@ test('CY 项目直达只读一次授权列表，保留项目权限和工作台�
       'href',
       '/workbench/cy?workspaceId=space',
     )
+    await expect(page.locator('a[data-nav-workbench][aria-current="page"]:visible')).toHaveAttribute(
+      'href',
+      '/workbench/cy?workspaceId=space',
+    )
     expect.soft(site.requests.sort(), tool).toEqual([list, projects].sort())
   }
   const menu = page.getByRole('button', { name: /项目导航/u })
@@ -179,6 +195,10 @@ test('直达预览保留当前台和素材版本，CY 专页不接收其他台�
     const prefix = site.url + '/workbench/' + bench + '/projects/film/'
     site.requests.length = 0
     await page.goto(prefix + 'preview?workspaceId=space&assetId=clip&versionId=v9')
+    await expect(page.locator('a[data-nav-workbench][aria-current="page"]:visible')).toHaveAttribute(
+      'href',
+      '/workbench/' + bench + '?workspaceId=space',
+    )
     await expect(page.getByTestId('preview-version-info')).toContainText('v9')
     await expect(page.getByTestId('back-to-workbench')).toHaveAttribute(
       'href',

@@ -1,8 +1,9 @@
+import { redirect } from 'next/navigation.js'
 import { cookies } from 'next/headers.js'
 import { readSessionCookie, resolveBusinessApiBase } from './api-base.ts'
-import { buildShellNavigation } from './shell-navigation.ts'
+import { buildShellNavigation, workbenchNavigationKey } from './shell-navigation.ts'
 import { loadWorkbenchContext, type WorkbenchDetailResult } from './workbench-access.ts'
-import type { ProjectSummary, WorkbenchDetail } from './workbench-model.ts'
+import type { ProjectSummary, WorkbenchDetail, WorkspaceEntry } from './workbench-model.ts'
 
 type ProjectRoute = { workbench: string; projectId: string }
 
@@ -14,12 +15,23 @@ export type ProjectPageProps = {
 export type ProjectPageContext = {
   detail: WorkbenchDetail
   project: Pick<ProjectSummary, 'id' | 'name' | 'canWrite'>
+  activeKey: string
   navigation: ReturnType<typeof buildShellNavigation>
 }
 
 type ProjectPageResult =
-  | Exclude<WorkbenchDetailResult, { kind: 'data' }>
-  | ({ kind: 'ready' } & ProjectPageContext)
+  | Exclude<WorkbenchDetailResult, { kind: 'data' | 'redirect' }>
+  | { kind: 'ready'; context: ProjectPageContext }
+
+function matchesGrant(selected: WorkspaceEntry, detail: WorkbenchDetail, workbench: string) {
+  const grant = selected.workbenches.find((item) => item.workbench === detail.workbench)
+  return (
+    detail.workbench === workbench &&
+    selected.id === detail.workspace.id &&
+    grant !== undefined &&
+    grant.entitlementId === detail.entitlementId
+  )
+}
 
 export async function loadProjectPage(
   params: ProjectRoute,
@@ -27,7 +39,7 @@ export async function loadProjectPage(
   scope: 'cy' | 'any',
 ): Promise<ProjectPageResult> {
   const cookie = readSessionCookie(await cookies())
-  if (!cookie) return { kind: 'redirect', to: '/login' }
+  if (!cookie) redirect('/login')
   const baseUrl = resolveBusinessApiBase()
   if (!baseUrl) return { kind: 'unavailable', message: '业务服务配置错误，请稍后重试' }
   const access = await loadWorkbenchContext(
@@ -36,23 +48,24 @@ export async function loadProjectPage(
     params.workbench,
     typeof workspaceId === 'string' ? workspaceId : undefined,
   )
+  if (access.kind === 'redirect') redirect(access.to)
   if (access.kind !== 'data') return access
   const detail = access.data
   if (
     (scope !== 'any' && detail.workbench !== scope) ||
-    detail.workbench !== params.workbench ||
-    detail.workspace.id !== access.selected.id
+    !matchesGrant(access.selected, detail, params.workbench)
   ) {
     return { kind: 'denied' }
   }
-  const grant = access.selected.workbenches.find((item) => item.workbench === detail.workbench)
-  if (!grant || grant.entitlementId !== detail.entitlementId) return { kind: 'denied' }
   const project = detail.projects.find((item) => item.id === params.projectId)
   if (!project) return { kind: 'denied' }
   return {
     kind: 'ready',
-    detail,
-    project: { id: project.id, name: project.name, canWrite: project.canWrite },
-    navigation: buildShellNavigation(access.workspaces),
+    context: {
+      activeKey: workbenchNavigationKey(detail.workspace.id, detail.workbench),
+      detail,
+      project: { id: project.id, name: project.name, canWrite: project.canWrite },
+      navigation: buildShellNavigation(access.workspaces),
+    },
   }
 }
