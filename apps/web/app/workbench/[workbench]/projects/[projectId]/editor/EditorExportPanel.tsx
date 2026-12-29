@@ -17,6 +17,7 @@ import type {
 import type { EditorDeliveryState } from './use-editor-delivery.ts'
 import { EditorPanelHeader } from './EditorPanelHeader.tsx'
 import styles from './editor.module.css'
+import delivery from './editor-delivery.module.css'
 
 function compactTime(iso: string): string {
   return iso.slice(0, 19).replace('T', ' ')
@@ -84,7 +85,7 @@ function ExportItemRow({
   const shaText = item.sha256 ? ` · SHA-256 ${item.sha256.slice(0, 12)}…` : ''
   return (
     <li
-      className={styles.exportItem}
+      className={delivery.exportItem}
       data-testid="editor-export-item"
       data-export-id={exported.id}
       data-item-id={item.id}
@@ -103,7 +104,7 @@ function ExportItemRow({
         类型 {item.contentType} · 大小 {formatByteSize(item.byteSize)} · 尝试 {item.attemptCount} 次{shaText}
       </p>
       {item.status === 'failed' ? (
-        <p className={styles.exportError} data-testid="editor-export-item-error">
+        <p className={styles.errorText} data-testid="editor-export-item-error">
           {item.errorMessage ?? '导出项处理失败'}
           {item.errorCode ? `（${item.errorCode}）` : ''}
         </p>
@@ -130,7 +131,7 @@ function ExportRecordCard({
       data-export-id={exported.id}
       data-revision={exported.revision}
     >
-      <div className={styles.historyContent}>
+      <div className={delivery.historyContent}>
         <div className={styles.historyTop}>
           <strong>修订 {exported.revision} · 导出记录</strong>
           <span className={styles.historyTime}>{compactTime(exported.createdAt)}</span>
@@ -140,7 +141,7 @@ function ExportRecordCard({
           {exported.summary.description} · {exported.summary.subtitleCount} 条字幕 ·{' '}
           {exported.summary.replacementCount} 处替换
         </p>
-        <ul className={styles.exportItems}>
+        <ul className={delivery.exportItems}>
           {exported.items.map((item) => (
             <ExportItemRow key={item.id} exported={exported} item={item} state={state} canWrite={canWrite} />
           ))}
@@ -156,7 +157,7 @@ function ExportMessages({ state }: { state: EditorDeliveryState }) {
     <>
       {error ? (
         <div
-          className={styles.deliveryError}
+          className={styles.errorAlert}
           role="alert"
           data-testid="editor-export-error"
           data-code={error.code}
@@ -181,7 +182,7 @@ function ExportHistory({ state, canWrite }: { state: EditorDeliveryState; canWri
   return (
     <div className={styles.listBlock}>
       <div className={styles.listHead}>
-        <h3 className={styles.listTitle}>导出历史</h3>
+        <h3 className={delivery.listTitle}>导出历史</h3>
         <span className={styles.hint} data-testid="editor-export-count">
           共 {state.exports.length} 条导出
         </span>

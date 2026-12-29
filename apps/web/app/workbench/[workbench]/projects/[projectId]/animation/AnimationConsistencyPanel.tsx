@@ -12,6 +12,7 @@ import type { AnimationConsistency, AnimationRenderView } from '../../../../../.
 import { AnimationChecks } from './AnimationChecks.tsx'
 import type { ConsistencyState } from './use-animation-consistency.ts'
 import styles from './animation.module.css'
+import renderStyles from './animation-render.module.css'
 
 function ComparisonCard({
   label,
@@ -23,19 +24,19 @@ function ComparisonCard({
   render: AnimationRenderView
 }) {
   return (
-    <div className={styles.compareCard} data-testid={testId}>
+    <div className={renderStyles.compareCard} data-testid={testId}>
       <span className={styles.eyebrow}>{label}</span>
-      <p className={styles.compareLine}>
+      <p className={renderStyles.compareLine}>
         渲染 <code>{render.renderId}</code>
       </p>
-      <p className={styles.compareLine}>
+      <p className={renderStyles.compareLine}>
         输出摘要 <code>{render.outputSha256}</code>
       </p>
-      <p className={styles.compareLine}>
+      <p className={renderStyles.compareLine}>
         版本 <code>{render.outputVersionId}</code> · {formatByteSize(render.outputBytes)} · 模板{' '}
         {render.template.id}@{render.template.version}
       </p>
-      <p className={styles.compareLine}>
+      <p className={renderStyles.compareLine}>
         时间轴 {render.manifest.output.width}×{render.manifest.output.height} @ {render.manifest.output.fps}
         fps · {render.manifest.output.frames} 帧
       </p>
@@ -94,7 +95,7 @@ function ConsistencyBody({
           itemTestId="animation-consistency-check"
           checks={consistencyChecksOf(consistency)}
         />
-        <div className={styles.compareGrid}>
+        <div className={renderStyles.compareGrid}>
           <ComparisonCard label="预览对照" testId="animation-consistency-preview" render={preview} />
           <ComparisonCard label="正式对照" testId="animation-consistency-final" render={final} />
         </div>
@@ -186,7 +187,7 @@ export function AnimationConsistencyPanel({
   const canCheck = preview !== undefined && final !== undefined && busy === null
   return (
     <section
-      className={styles.consistencyPanel}
+      className={renderStyles.consistencyPanel}
       data-testid="animation-consistency"
       data-state={state}
       {...consistencyAttrs(consistency, preview, final)}

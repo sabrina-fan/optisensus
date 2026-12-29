@@ -3,6 +3,7 @@
 import { formatTimestamp, recipeBadge, shortDigest } from '../../../../../../lib/animation-model.ts'
 import type { AnimationSnapshotView } from '../../../../../../lib/animation-types.ts'
 import styles from './animation.module.css'
+import snapshotStyles from './animation-snapshot.module.css'
 
 function SnapshotListHeader({
   count,
@@ -39,13 +40,13 @@ function SnapshotListHeader({
 function SnapshotSummary({ snapshot }: { snapshot: AnimationSnapshotView }) {
   return (
     <>
-      <span className={styles.snapshotTitle}>{snapshot.title}</span>
-      <span className={styles.snapshotMeta}>
+      <span className={snapshotStyles.snapshotTitle}>{snapshot.title}</span>
+      <span className={snapshotStyles.snapshotMeta}>
         模板「{snapshot.template.name}」v{snapshot.template.version} · {snapshot.recipe.label} ·{' '}
         {snapshot.timeline.width}×{snapshot.timeline.height} @ {snapshot.timeline.fps}fps ·{' '}
-        <span className={styles.frameCount}>{snapshot.timeline.frames} 帧</span>
+        <span className={snapshotStyles.frameCount}>{snapshot.timeline.frames} 帧</span>
       </span>
-      <span className={styles.snapshotDigest}>
+      <span className={snapshotStyles.snapshotDigest}>
         摘要 {shortDigest(snapshot.snapshotDigest, 16)} · {formatTimestamp(snapshot.createdAt)}
       </span>
     </>
@@ -74,14 +75,14 @@ export function AnimationSnapshotList({
           {canWrite ? '创建快照后可预览和正式渲染。' : '暂无快照。成员发布后可刷新查看。'}
         </p>
       ) : null}
-      <ol className={styles.snapshotList} data-testid="animation-snapshot-list">
+      <ol className={snapshotStyles.snapshotList} data-testid="animation-snapshot-list">
         {snapshots.map((snapshot) => {
           const active = snapshot.snapshotId === selectedId
           return (
             <li key={snapshot.snapshotId}>
               <button
                 type="button"
-                className={active ? styles.snapshotItemActive : styles.snapshotItem}
+                className={active ? snapshotStyles.snapshotItemActive : snapshotStyles.snapshotItem}
                 data-testid="animation-snapshot-item"
                 data-snapshot-id={snapshot.snapshotId}
                 data-digest={snapshot.snapshotDigest}

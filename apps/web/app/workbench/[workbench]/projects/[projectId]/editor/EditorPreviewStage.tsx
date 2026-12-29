@@ -5,7 +5,7 @@ import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts
 import type { useEditorGrants } from './use-editor-grants.ts'
 import type { useEditorPreview } from './use-editor-preview.ts'
 import room from './room.module.css'
-import styles from './editor.module.css'
+import styles from './editor-preview.module.css'
 
 type PreviewState = ReturnType<typeof useEditorPreview>
 type GrantState = ReturnType<typeof useEditorGrants>

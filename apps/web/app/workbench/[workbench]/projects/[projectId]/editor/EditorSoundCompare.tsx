@@ -4,6 +4,7 @@ import { formatDb, shortDigest, soundProfileLabel } from '../../../../../../lib/
 import type { SoundComparison } from '../../../../../../lib/sound-types.ts'
 import type { EditorSoundState } from './use-editor-sound.ts'
 import styles from './editor.module.css'
+import sound from './editor-sound.module.css'
 
 const CHECK_LABELS: Record<string, string> = {
   videoFramesEqual: '画面帧一致',
@@ -65,7 +66,7 @@ function CompareShots({ comparison }: { comparison: SoundComparison }) {
           data-diff-fraction={shot.diffFraction}
           data-correlation={shot.correlation}
         >
-          <span className={styles.soundRowMain}>
+          <span className={sound.soundRowMain}>
             镜头 {shot.index + 1}（帧 {shot.fromFrame}-{shot.toFrame}）· 差异 RMS{' '}
             {formatDb(shot.diffRmsDb, 2)} · 差异占比 {(shot.diffFraction * 100).toFixed(3)}% · 相关度{' '}
             {shot.correlation.toFixed(6)}
@@ -99,7 +100,7 @@ function CompareResult({ comparison }: { comparison: SoundComparison }) {
   const flags = compareFlagsOf(comparison)
   return (
     <div
-      className={styles.soundReport}
+      className={sound.soundReport}
       data-testid="editor-sound-compare"
       data-ok={String(comparison.ok)}
       data-left-export-id={comparison.leftExportId}
@@ -185,7 +186,7 @@ export function EditorSoundCompare({ state }: { state: EditorSoundState }) {
   const disabled = state.busy !== null
   const canCompare = state.exports.length >= 2 && state.leftExportId !== '' && state.rightExportId !== ''
   return (
-    <section className={styles.soundSection} data-testid="editor-sound-compare-section">
+    <section className={sound.soundSection} data-testid="editor-sound-compare-section">
       <div className={styles.panelHead}>
         <div>
           <p className={styles.eyebrow}>两版导出对比</p>
@@ -201,7 +202,7 @@ export function EditorSoundCompare({ state }: { state: EditorSoundState }) {
           至少导出两版混音后可对比（例如自动模式与仅关闭首镜音效的两版）。
         </p>
       ) : (
-        <div className={styles.soundCompareControls}>
+        <div className={sound.soundCompareControls}>
           <label className={styles.field}>
             左侧版本
             <CompareSelect

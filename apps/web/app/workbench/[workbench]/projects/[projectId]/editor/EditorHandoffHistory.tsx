@@ -10,6 +10,7 @@ import {
 import type { HandoffView } from '../../../../../../lib/editor-delivery-types.ts'
 import type { EditorDeliveryState } from './use-editor-delivery.ts'
 import styles from './editor.module.css'
+import delivery from './editor-delivery.module.css'
 
 export function HandoffResultNotice({
   workspaceId,
@@ -20,7 +21,7 @@ export function HandoffResultNotice({
 }) {
   return (
     <div
-      className={`os-form-message os-form-message--success form-success ${styles.noticeRow}`}
+      className={`os-form-message os-form-message--success form-success ${delivery.noticeRow}`}
       role="status"
       data-testid="editor-handoff-notice"
       data-reused={String(notice.reused)}
@@ -77,13 +78,13 @@ function HandoffRow({ workspaceId, handoff }: { workspaceId: string; handoff: Ha
       data-source-version={handoff.sourceVersion}
       data-target-project-id={handoff.targetProjectId}
     >
-      <div className={styles.historyContent}>
+      <div className={delivery.historyContent}>
         <div className={styles.historyTop}>
           <strong>{handoff.sourceTitle}</strong>
           <span className={styles.badge}>{deliverySourceKindLabel(handoff.sourceKind)}</span>
         </div>
         <HandoffRowMeta handoff={handoff} />
-        <div className={styles.handoffLinks}>
+        <div className={delivery.handoffLinks}>
           <a
             href={projectEditorHref(workspaceId, handoff.targetProjectId)}
             data-testid="editor-handoff-item-target-link"
@@ -110,7 +111,7 @@ export function HandoffHistory({ workspaceId, state }: { workspaceId: string; st
   return (
     <div className={styles.listBlock}>
       <div className={styles.listHead}>
-        <h3 className={styles.listTitle}>交接工程记录</h3>
+        <h3 className={delivery.listTitle}>交接工程记录</h3>
         <span className={styles.hint} data-testid="editor-handoff-count">
           共 {state.handoffs.length} 条
         </span>

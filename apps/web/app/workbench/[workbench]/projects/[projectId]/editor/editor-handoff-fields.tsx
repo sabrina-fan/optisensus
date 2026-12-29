@@ -3,6 +3,7 @@
 import type { EditorAssetOption } from '../../../../../../lib/editor-model.ts'
 import type { DeliverySourceKind, HandoffForm } from '../../../../../../lib/editor-delivery-types.ts'
 import styles from './editor.module.css'
+import delivery from './editor-delivery.module.css'
 
 type InputFieldProps = {
   label: string
@@ -14,7 +15,7 @@ type InputFieldProps = {
 
 function InputField({ label, testId, value, onChange, placeholder }: InputFieldProps) {
   return (
-    <label className={styles.field}>
+    <label className={delivery.deliveryField}>
       <span>{label}</span>
       <input
         type="text"
@@ -37,7 +38,7 @@ type NumberFieldProps = {
 
 function NumberField({ label, testId, value, onChange, step }: NumberFieldProps) {
   return (
-    <label className={styles.field}>
+    <label className={delivery.deliveryField}>
       <span>{label}</span>
       <input
         type="number"
@@ -79,8 +80,8 @@ export function HandoffSelectFields({
   onPatch: Patch
 }) {
   return (
-    <div className={styles.deliveryGrid}>
-      <label className={styles.field}>
+    <div className={delivery.deliveryGrid}>
+      <label className={delivery.deliveryField}>
         <span>来源类型</span>
         <select
           value={form.sourceKind}
@@ -91,7 +92,7 @@ export function HandoffSelectFields({
           <option value="book-draft">图书草稿（book-draft）</option>
         </select>
       </label>
-      <label className={styles.field}>
+      <label className={delivery.deliveryField}>
         <span>源成片视频素材</span>
         <select
           value={selectedId}

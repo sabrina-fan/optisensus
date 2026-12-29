@@ -14,6 +14,7 @@ import type { PreviewAssetSummary } from '../../../../../../lib/preview-model.ts
 import { draftFromSnapshot, pauseTrimDraftFromSnapshot } from '../../../../../../lib/editor-model.ts'
 import { useEditorDraft } from './use-editor-draft.ts'
 import { useEditorPauseTrim } from './use-editor-pause-trim.ts'
+import { useLatestRequest, useSingleFlight, type SingleFlight } from './use-request-controls.ts'
 
 function errorMessageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback
@@ -96,112 +97,185 @@ type EditorActivity = ReturnType<typeof useEditorActivity>
 function useRevisionView(base: string, docs: EditorDocuments, activity: EditorActivity) {
   const { editor, setViewDetail } = docs
   const { setBusy, setError } = activity
+  const latest = useLatestRequest()
+  const { begin, invalidate, isCurrent } = latest
   const selectRevision = useCallback(
     (revision: number) => {
       const active = editor ? editor.active : null
       if (active && active.revision === revision) {
+        invalidate()
         setViewDetail(active)
+        setBusy(false)
+        setError(null)
         return
       }
+      const request = begin()
       setBusy(true)
+      setError(null)
       fetchEditorRevision(base, revision)
         .then((detail) => {
+          if (!isCurrent(request)) return
           setViewDetail(detail)
           setError(null)
         })
-        .catch((cause: unknown) => setError(errorMessageOf(cause, '工程修订加载失败')))
-        .finally(() => setBusy(false))
+        .catch((cause: unknown) => {
+          if (isCurrent(request)) setError(errorMessageOf(cause, '工程修订加载失败'))
+        })
+        .finally(() => {
+          if (isCurrent(request)) setBusy(false)
+        })
     },
-    [base, editor, setViewDetail, setBusy, setError],
+    [base, editor, setViewDetail, setBusy, setError, begin, invalidate, isCurrent],
   )
   const viewLatest = useCallback(() => {
+    invalidate()
     setViewDetail(editor ? editor.active : null)
-  }, [editor, setViewDetail])
-  return { selectRevision, viewLatest }
+    setBusy(false)
+    setError(null)
+  }, [editor, setViewDetail, setBusy, setError, invalidate])
+  return { selectRevision, viewLatest, invalidate }
 }
 
-function useEditorReload(
-  base: string,
-  docs: EditorDocuments,
-  assets: EditorAssets,
-  activity: EditorActivity,
-) {
+function useEditorReload(input: {
+  base: string
+  docs: EditorDocuments
+  assets: EditorAssets
+  activity: EditorActivity
+  invalidateView: () => void
+  singleFlight: SingleFlight
+}) {
+  const { base, docs, assets, activity, invalidateView, singleFlight } = input
   const { reloadAssets } = assets
   const { setEditor, setViewDetail, setEpoch } = docs
   const { setBusy, setError, setNotice, setConflict } = activity
-  return useCallback(() => {
-    setBusy(true)
-    return Promise.all([fetchEditorState(base), reloadAssets()])
-      .then(([state]) => {
-        setEditor(state)
-        setViewDetail(state.active)
-        setError(null)
-        setConflict(null)
-        setNotice('已重新加载最新修订。')
-        setEpoch((value) => value + 1)
-        return true
-      })
-      .catch((cause: unknown) => {
-        setError(errorMessageOf(cause, '工程剪辑重新加载失败'))
-        return false
-      })
-      .finally(() => setBusy(false))
-  }, [base, reloadAssets, setEditor, setViewDetail, setEpoch, setBusy, setError, setNotice, setConflict])
-}
-
-function useEditorInitialize(base: string, docs: EditorDocuments, activity: EditorActivity) {
-  const { setEditor, setViewDetail, setEpoch } = docs
-  const { setBusy, setError, setNotice, setConflict } = activity
   return useCallback(
-    async (form: InitEditorForm, source: { id: string; versionId: string }): Promise<boolean> => {
-      setBusy(true)
-      setError(null)
-      setConflict(null)
-      setNotice(null)
-      try {
-        const state = await initializeEditor(base, form, source)
-        setEditor(state)
-        setViewDetail(state.active)
-        setNotice('时间线已初始化，已保存初版修订 0。')
-        setEpoch((value) => value + 1)
-        return true
-      } catch (cause) {
-        setError(selectionError(cause, '初始化'))
-        return false
-      } finally {
-        setBusy(false)
-      }
-    },
-    [base, setEditor, setViewDetail, setEpoch, setBusy, setError, setNotice, setConflict],
+    () =>
+      singleFlight(async () => {
+        invalidateView()
+        setBusy(true)
+        try {
+          const [state] = await Promise.all([fetchEditorState(base), reloadAssets()])
+          setEditor(state)
+          setViewDetail(state.active)
+          setError(null)
+          setConflict(null)
+          setNotice('已重新加载最新修订。')
+          setEpoch((value) => value + 1)
+          return true
+        } catch (cause) {
+          setError(errorMessageOf(cause, '工程剪辑重新加载失败'))
+          return false
+        } finally {
+          setBusy(false)
+        }
+      }, false),
+    [
+      base,
+      reloadAssets,
+      invalidateView,
+      singleFlight,
+      setEditor,
+      setViewDetail,
+      setEpoch,
+      setBusy,
+      setError,
+      setNotice,
+      setConflict,
+    ],
   )
 }
 
-function useEditorSave(base: string, docs: EditorDocuments, activity: EditorActivity) {
+function useEditorInitialize(
+  base: string,
+  docs: EditorDocuments,
+  activity: EditorActivity,
+  invalidateView: () => void,
+  singleFlight: SingleFlight,
+) {
   const { setEditor, setViewDetail, setEpoch } = docs
   const { setBusy, setError, setNotice, setConflict } = activity
   return useCallback(
-    async (payload: Parameters<typeof saveEditorDraft>[1]): Promise<boolean> => {
-      setBusy(true)
-      setError(null)
-      setConflict(null)
-      setNotice(null)
-      try {
-        const state = await saveEditorDraft(base, payload)
-        setEditor(state)
-        setViewDetail(state.active)
-        setNotice(`已另存为修订 ${state.currentRevision ?? ''}，旧修订仍保留。`)
-        setEpoch((value) => value + 1)
-        return true
-      } catch (cause) {
-        const message = selectionError(cause, '另存修订')
-        setError(message)
-        if (isStaleError(cause)) setConflict(message)
-        return false
-      } finally {
-        setBusy(false)
-      }
-    },
-    [base, setEditor, setViewDetail, setEpoch, setBusy, setError, setNotice, setConflict],
+    (form: InitEditorForm, source: { id: string; versionId: string }): Promise<boolean> =>
+      singleFlight(async () => {
+        invalidateView()
+        setBusy(true)
+        setError(null)
+        setConflict(null)
+        setNotice(null)
+        try {
+          const state = await initializeEditor(base, form, source)
+          setEditor(state)
+          setViewDetail(state.active)
+          setNotice('时间线已初始化，已保存初版修订 0。')
+          setEpoch((value) => value + 1)
+          return true
+        } catch (cause) {
+          setError(selectionError(cause, '初始化'))
+          return false
+        } finally {
+          setBusy(false)
+        }
+      }, false),
+    [
+      base,
+      invalidateView,
+      singleFlight,
+      setEditor,
+      setViewDetail,
+      setEpoch,
+      setBusy,
+      setError,
+      setNotice,
+      setConflict,
+    ],
+  )
+}
+
+function useEditorSave(
+  base: string,
+  docs: EditorDocuments,
+  activity: EditorActivity,
+  invalidateView: () => void,
+  singleFlight: SingleFlight,
+) {
+  const { setEditor, setViewDetail, setEpoch } = docs
+  const { setBusy, setError, setNotice, setConflict } = activity
+  return useCallback(
+    (payload: Parameters<typeof saveEditorDraft>[1]): Promise<boolean> =>
+      singleFlight(async () => {
+        invalidateView()
+        setBusy(true)
+        setError(null)
+        setConflict(null)
+        setNotice(null)
+        try {
+          const state = await saveEditorDraft(base, payload)
+          setEditor(state)
+          setViewDetail(state.active)
+          setNotice(`已另存为修订 ${state.currentRevision ?? ''}，旧修订仍保留。`)
+          setEpoch((value) => value + 1)
+          return true
+        } catch (cause) {
+          const message = selectionError(cause, '另存修订')
+          setError(message)
+          if (isStaleError(cause)) setConflict(message)
+          return false
+        } finally {
+          setBusy(false)
+        }
+      }, false),
+    [
+      base,
+      invalidateView,
+      singleFlight,
+      setEditor,
+      setViewDetail,
+      setEpoch,
+      setBusy,
+      setError,
+      setNotice,
+      setConflict,
+    ],
   )
 }
 
@@ -220,13 +294,19 @@ function hasChanges(detail: EditorRevisionDetail, state: ReturnType<typeof useRe
   )
 }
 
-function useWorkingDraft(base: string, docs: EditorDocuments, activity: EditorActivity) {
+function useWorkingDraft(
+  base: string,
+  docs: EditorDocuments,
+  activity: EditorActivity,
+  invalidateView: () => void,
+  singleFlight: SingleFlight,
+) {
   const latest = docs.editor?.active ?? null
   const [copy, setCopy] = useState<EditorRevisionDetail | null>(null)
   const [held, hold] = useState<{ detail: EditorRevisionDetail; epoch: number } | null>(null)
   const original = useRevisionDraft(base, held?.detail ?? latest, held?.epoch ?? docs.epoch)
   const branch = useRevisionDraft(base, copy, 0)
-  const save = useEditorSave(base, docs, activity)
+  const save = useEditorSave(base, docs, activity, invalidateView, singleFlight)
   const discardCopy = () => {
     setCopy(null)
     docs.setViewDetail(latest)
@@ -263,10 +343,11 @@ export function useEditorWorkspace(base: string, assetsBase: string) {
   const docs = useEditorDocuments(base)
   const assets = useEditorAssets(assetsBase)
   const activity = useEditorActivity()
-  const { selectRevision, viewLatest } = useRevisionView(base, docs, activity)
-  const reload = useEditorReload(base, docs, assets, activity)
-  const initialize = useEditorInitialize(base, docs, activity)
-  const working = useWorkingDraft(base, docs, activity)
+  const singleFlight = useSingleFlight()
+  const { selectRevision, viewLatest, invalidate: invalidateView } = useRevisionView(base, docs, activity)
+  const reload = useEditorReload({ base, docs, assets, activity, invalidateView, singleFlight })
+  const initialize = useEditorInitialize(base, docs, activity, invalidateView, singleFlight)
+  const working = useWorkingDraft(base, docs, activity, invalidateView, singleFlight)
   return {
     editor: docs.editor,
     viewDetail: docs.viewDetail,

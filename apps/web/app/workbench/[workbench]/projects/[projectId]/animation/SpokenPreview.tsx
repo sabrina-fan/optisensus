@@ -4,6 +4,7 @@ import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts
 import { previewBasePath } from '../../../../../../lib/preview-client.ts'
 import type { SpokenProject } from '../../../../../../lib/animation-spoken.ts'
 import styles from './animation.module.css'
+import toolStyles from './animation-tools.module.css'
 
 function useCutPlayback(active: EditorRevisionDetail, url: string) {
   const { source, pauseTrim } = active.snapshot
@@ -59,7 +60,7 @@ export function SpokenPreview({ project, active }: { project: SpokenProject; act
     <>
       {url ? (
         <video
-          className={styles.spokenVideo}
+          className={toolStyles.spokenVideo}
           ref={video}
           controls
           playsInline

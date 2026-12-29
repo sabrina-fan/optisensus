@@ -13,6 +13,13 @@ export function useAnimationConsistency(base: string) {
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
 
+  useEffect(
+    () => () => {
+      requestRef.current += 1
+    },
+    [],
+  )
+
   const load = useCallback(
     async (snapshotId: string) => {
       const request = ++requestRef.current

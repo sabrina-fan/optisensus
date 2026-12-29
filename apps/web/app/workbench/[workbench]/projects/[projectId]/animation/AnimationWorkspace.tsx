@@ -17,6 +17,7 @@ import { AnimationSnapshotList } from './AnimationSnapshotList.tsx'
 import { useAnimationSelection } from './use-animation-selection.ts'
 import { useAnimationWorkspace } from './use-animation-workspace.ts'
 import styles from './animation.module.css'
+import snapshotStyles from './animation-snapshot.module.css'
 
 function WorkspaceMessages({
   state,
@@ -103,7 +104,7 @@ function AnimationSource({
   library: string
 }) {
   return (
-    <figure className={styles.source} data-theme="dark" aria-label="输入素材预览">
+    <figure className={snapshotStyles.source} data-theme="dark" aria-label="输入素材预览">
       <figcaption>
         <span>
           {frozen && '快照素材 · '}
@@ -147,7 +148,7 @@ function SnapshotStage({
   const showSource = canWrite || Boolean(asset)
   if (!showSource && !state.detailLoading) return null
   const source = (
-    <div className={state.preview || state.final ? styles.thumbnail : undefined}>
+    <div className={state.preview || state.final ? snapshotStyles.thumbnail : undefined}>
       <AnimationSource asset={asset} base={assetsBase} library={library} frozen={!!frozen} />
     </div>
   )
@@ -169,7 +170,7 @@ function SnapshotTools({ state, selection, canWrite, assetsBase, library }: Desk
   return (
     <ResizablePanel title="快照与渲染" side="right" defaultWidth={400}>
       {different && (canWrite || edited) && (
-        <div className={styles.thumbnail}>
+        <div className={snapshotStyles.thumbnail}>
           <AnimationSource asset={edited} base={assetsBase} library={library} frozen={false} />
         </div>
       )}
@@ -197,7 +198,11 @@ type WorkspaceProps = {
   canWrite: boolean
 }
 
-export function AnimationWorkspace({ workspaceId, projectId, canWrite }: WorkspaceProps) {
+export function AnimationWorkspace(props: WorkspaceProps) {
+  return <ProjectAnimation key={animationBasePath(props.workspaceId, props.projectId)} {...props} />
+}
+
+function ProjectAnimation({ workspaceId, projectId, canWrite }: WorkspaceProps) {
   const base = animationBasePath(workspaceId, projectId)
   const templatesBase = animationTemplatesBasePath(workspaceId)
   const assetsBase = previewBasePath(workspaceId, 'cy', projectId)
@@ -221,7 +226,7 @@ export function AnimationWorkspace({ workspaceId, projectId, canWrite }: Workspa
       >
         <SnapshotStage {...desk} sound={sounds.shortcut} />
       </WorkspaceLayout>
-      <AnimationSpoken key={base} workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
+      <AnimationSpoken workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
       <AnimationRecipePanel recipes={state.recipes} />
       <BundleAnimation {...{ workspaceId, projectId, state, selection, canWrite }} />
       {sounds.picker}

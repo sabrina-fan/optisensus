@@ -1,12 +1,10 @@
 'use client'
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, type MutableRefObject } from 'react'
 import {
   animationErrorText,
   createAnimationSnapshot,
-  fetchAnimationRecipes,
   fetchAnimationSnapshots,
-  fetchAnimationTemplates,
   renderAnimationSnapshot,
   verifyAnimationRenderResult,
 } from '../../../../../../lib/animation-client.ts'
@@ -17,9 +15,8 @@ import {
   type CreateSnapshotRequest,
 } from '../../../../../../lib/animation-model.ts'
 import type { AnimationRenderView } from '../../../../../../lib/animation-types.ts'
-import { fetchPreviewAssets } from '../../../../../../lib/preview-client.ts'
 import type { AnimationConsistencyController } from './use-animation-consistency.ts'
-import type { AnimationDocumentsController } from './use-animation-store.ts'
+import { loadAnimationWorkspaceData, type AnimationDocumentsController } from './use-animation-store.ts'
 
 export type AnimationMode = 'preview' | 'final'
 
@@ -81,42 +78,60 @@ export function useSnapshotCreation(
   )
 }
 
-export function useAnimationRenderActions(base: string, docs: AnimationDocumentsController) {
-  const inFlight = useRef(false)
-  const { selectedId, setBusy, setError, setNotice, setDetail, loadDetail } = docs
-
-  const render = useCallback(
+function useAnimationRenderAction(
+  base: string,
+  docs: AnimationDocumentsController,
+  inFlight: MutableRefObject<boolean>,
+  selectedIdRef: MutableRefObject<string>,
+) {
+  const { selectedId, setBusy, setError, setNotice, loadDetail } = docs
+  return useCallback(
     async (mode: AnimationMode) => {
       if (!selectedId || inFlight.current) return
+      const targetId = selectedId
       inFlight.current = true
       setBusy(mode)
       setError(null)
       setNotice(null)
       try {
-        const result = await renderAnimationSnapshot(base, selectedId, mode)
-        await loadDetail(selectedId)
+        const result = await renderAnimationSnapshot(base, targetId, mode)
+        if (selectedIdRef.current !== targetId) return
+        await loadDetail(targetId)
+        if (selectedIdRef.current !== targetId) return
         setNotice(renderResultNotice(mode, result.verification))
       } catch (cause) {
-        setError(animationErrorText(cause, mode === 'preview' ? '动画预览渲染失败' : '动画正式渲染失败'))
+        if (selectedIdRef.current === targetId) {
+          setError(animationErrorText(cause, mode === 'preview' ? '动画预览渲染失败' : '动画正式渲染失败'))
+        }
       } finally {
         inFlight.current = false
         setBusy(null)
       }
     },
-    [base, selectedId, setBusy, setError, setNotice, loadDetail],
+    [base, selectedId, setBusy, setError, setNotice, loadDetail, inFlight, selectedIdRef],
   )
+}
 
-  const verify = useCallback(
+function useAnimationVerifyAction(
+  base: string,
+  docs: AnimationDocumentsController,
+  inFlight: MutableRefObject<boolean>,
+  selectedIdRef: MutableRefObject<string>,
+) {
+  const { setBusy, setError, setNotice, setDetail } = docs
+  return useCallback(
     async (target: AnimationRenderView) => {
       if (inFlight.current) return
+      const targetSnapshotId = target.snapshotId
       inFlight.current = true
       setBusy(`verify-${target.mode}`)
       setError(null)
       setNotice(null)
       try {
         const verification = await verifyAnimationRenderResult(base, target.renderId)
+        if (selectedIdRef.current !== targetSnapshotId) return
         setDetail((current) =>
-          current
+          current?.snapshot.snapshotId === targetSnapshotId
             ? {
                 ...current,
                 renders: current.renders.map((entry) =>
@@ -127,26 +142,25 @@ export function useAnimationRenderActions(base: string, docs: AnimationDocuments
         )
         setNotice(verifyResultNotice(target.mode, verification))
       } catch (cause) {
-        setError(animationErrorText(cause, '动画渲染结果核对失败'))
+        if (selectedIdRef.current === targetSnapshotId) {
+          setError(animationErrorText(cause, '动画渲染结果核对失败'))
+        }
       } finally {
         inFlight.current = false
         setBusy(null)
       }
     },
-    [base, setBusy, setError, setNotice, setDetail],
+    [base, setBusy, setError, setNotice, setDetail, inFlight, selectedIdRef],
   )
-
-  return { render, verify }
 }
 
-async function loadWorkspaceData(base: string, templatesBase: string, assetsBase: string) {
-  const [recipes, templates, assets, snapshots] = await Promise.all([
-    fetchAnimationRecipes(base),
-    fetchAnimationTemplates(templatesBase),
-    fetchPreviewAssets(assetsBase),
-    fetchAnimationSnapshots(base),
-  ])
-  return { recipes, templates, assets, snapshots }
+export function useAnimationRenderActions(base: string, docs: AnimationDocumentsController) {
+  const inFlight = useRef(false)
+  const selectedIdRef = useRef(docs.selectedId)
+  selectedIdRef.current = docs.selectedId
+  const render = useAnimationRenderAction(base, docs, inFlight, selectedIdRef)
+  const verify = useAnimationVerifyAction(base, docs, inFlight, selectedIdRef)
+  return { render, verify }
 }
 
 function nextSelectedSnapshotId(
@@ -161,28 +175,33 @@ type RefreshInput = {
   base: string
   templatesBase: string
   assetsBase: string
-  selectedId: string
+  getSelectedId: () => string
   docs: AnimationDocumentsController
   reset: () => void
 }
 
 async function runRefresh(input: RefreshInput): Promise<void> {
-  const { base, templatesBase, assetsBase, selectedId, docs, reset } = input
+  const { base, templatesBase, assetsBase, getSelectedId, docs, reset } = input
   docs.setBusy('refreshing')
   docs.setError(null)
   docs.setNotice(null)
   try {
-    const { recipes, templates, assets, snapshots } = await loadWorkspaceData(base, templatesBase, assetsBase)
+    const { recipes, templates, assets, snapshots } = await loadAnimationWorkspaceData(
+      base,
+      templatesBase,
+      assetsBase,
+    )
     docs.setRecipes(recipes)
     docs.setTemplates(templates)
     docs.setAssets(assets)
     docs.setSnapshots(snapshots)
     docs.setLoadError(null)
+    const selectedId = getSelectedId()
     const nextId = nextSelectedSnapshotId(snapshots, selectedId)
     docs.setSelectedId(nextId)
     reset()
+    if (nextId !== selectedId) docs.setDetail(null)
     if (nextId) await docs.loadDetail(nextId)
-    else docs.setDetail(null)
     docs.setNotice('已刷新配方、模板、素材与快照。')
   } catch (cause) {
     docs.setError(animationErrorText(cause, '代码动画刷新失败'))
@@ -200,16 +219,25 @@ export function useAnimationRefresh(
 ) {
   const inFlight = useRef(false)
   const { selectedId } = docs
+  const selectedIdRef = useRef(selectedId)
+  selectedIdRef.current = selectedId
   const reset = consistency.reset
   return useCallback(async () => {
     if (inFlight.current) return
     inFlight.current = true
     try {
-      await runRefresh({ base, templatesBase, assetsBase, selectedId, docs, reset })
+      await runRefresh({
+        base,
+        templatesBase,
+        assetsBase,
+        getSelectedId: () => selectedIdRef.current,
+        docs,
+        reset,
+      })
     } finally {
       inFlight.current = false
     }
-  }, [base, templatesBase, assetsBase, selectedId, docs, reset])
+  }, [base, templatesBase, assetsBase, docs, reset])
 }
 
 export function useConsistencyRunner(

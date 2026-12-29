@@ -12,6 +12,7 @@ import {
 import type { SoundExportRecord, SoundVerification } from '../../../../../../lib/sound-types.ts'
 import type { EditorSoundState } from './use-editor-sound.ts'
 import styles from './editor.module.css'
+import sound from './editor-sound.module.css'
 
 function mutedShotsOf(exported: SoundExportRecord): number[] {
   return exported.result.shots.filter((shot) => shot.muted).map((shot) => shot.index)
@@ -76,7 +77,7 @@ function ExportListItem({
   const mix = result.mix
   return (
     <li
-      className={styles.soundExportItem}
+      className={sound.soundExportItem}
       data-testid="editor-sound-export-item"
       data-export-id={exported.id}
       data-revision={exported.revision}
@@ -127,9 +128,9 @@ function ExportList({ state }: { state: EditorSoundState }) {
 
 function ExportPlayer({ exported }: { exported: SoundExportRecord }) {
   return (
-    <div className={styles.soundPlayer}>
+    <div className={sound.soundPlayer}>
       <video
-        className={styles.soundVideo}
+        className={sound.soundVideo}
         data-testid="editor-sound-export-video"
         data-export-id={exported.id}
         data-src={exported.playback.url}
@@ -150,7 +151,7 @@ function ExportOutput({ exported }: { exported: SoundExportRecord }) {
   const { output, frames } = exported.result
   return (
     <div
-      className={styles.soundReport}
+      className={sound.soundReport}
       data-testid="editor-sound-export-output"
       data-video-codec={output.video.codec}
       data-video-frame-count={output.video.frameCount}
@@ -188,7 +189,7 @@ function ExportMix({ exported }: { exported: SoundExportRecord }) {
   const mix = exported.result.mix
   return (
     <div
-      className={styles.soundReport}
+      className={sound.soundReport}
       data-testid="editor-sound-export-mix"
       data-voice-rms-db={mix.voice.rmsDb}
       data-music-rms-db={mix.music.rmsDb}
@@ -261,7 +262,7 @@ function ExportMixCues({ exported }: { exported: SoundExportRecord }) {
               data-source={cue.source}
               data-license={cue.license}
             >
-              <span className={styles.soundRowMain}>
+              <span className={sound.soundRowMain}>
                 帧 {cue.frame} · sample {cue.sampleStart} · 增益 {formatDb(cue.appliedGainDb)} · 渲染{' '}
                 {cue.renderedSamples} samples · 本地避让 {formatDb(cue.localDuckDb, 1)}
               </span>
@@ -282,7 +283,7 @@ function ExportVerification({ state, exported }: { state: EditorSoundState; expo
   const total = Object.keys(verification.checks).length
   return (
     <div
-      className={styles.soundVerification}
+      className={sound.soundVerification}
       data-testid="editor-sound-export-verification"
       data-ok={String(verification.ok)}
       data-check-count={total}
@@ -317,7 +318,7 @@ function ExportDetail({ state }: { state: EditorSoundState }) {
   if (!exported) return null
   return (
     <div
-      className={styles.soundExportDetail}
+      className={sound.soundExportDetail}
       data-testid="editor-sound-export-detail"
       data-export-id={exported.id}
       data-revision={exported.revision}
@@ -344,7 +345,7 @@ function ExportDetail({ state }: { state: EditorSoundState }) {
 
 export function EditorSoundExports({ state }: { state: EditorSoundState }) {
   return (
-    <section className={styles.soundSection} data-testid="editor-sound-exports">
+    <section className={sound.soundSection} data-testid="editor-sound-exports">
       <div className={styles.panelHead}>
         <div>
           <p className={styles.eyebrow}>服务端混音导出</p>

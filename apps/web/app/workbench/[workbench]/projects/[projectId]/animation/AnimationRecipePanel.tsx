@@ -4,11 +4,12 @@ import { TechnicalDetails } from '@optisensus/ui'
 import { formatByteSize } from '../../../../../../lib/animation-model.ts'
 import type { AnimationRecipeView } from '../../../../../../lib/animation-types.ts'
 import styles from './animation.module.css'
+import snapshotStyles from './animation-snapshot.module.css'
 
 function RecipeFacts({ recipe }: { recipe: AnimationRecipeView }) {
   const limits = recipe.limits
   return (
-    <dl className={styles.inlineMeta}>
+    <dl className={snapshotStyles.inlineMeta}>
       <div>
         <dt>引擎</dt>
         <dd>{recipe.engine}</dd>
@@ -63,11 +64,11 @@ export function AnimationRecipePanel({ recipes }: { recipes: readonly AnimationR
         </div>
         <span className={styles.badge}>{recipes.length} 个已授权</span>
       </div>
-      <div className={styles.recipeList} data-testid="animation-recipe-list">
+      <div className={snapshotStyles.recipeList} data-testid="animation-recipe-list">
         {recipes.map((recipe) => (
           <article
             key={`${recipe.id}@${recipe.version}`}
-            className={styles.recipeItem}
+            className={snapshotStyles.recipeItem}
             data-testid="animation-recipe-item"
             data-recipe-id={recipe.id}
             data-recipe-version={recipe.version}
@@ -76,11 +77,11 @@ export function AnimationRecipePanel({ recipes }: { recipes: readonly AnimationR
             data-template={`${recipe.renderTemplate.id}@${recipe.renderTemplate.version}`}
             data-audio={recipe.audio.mode}
           >
-            <div className={styles.itemHead}>
+            <div className={snapshotStyles.itemHead}>
               <h3>
-                {recipe.label} <span className={styles.versionTag}>v{recipe.version}</span>
+                {recipe.label} <span className={snapshotStyles.versionTag}>v{recipe.version}</span>
               </h3>
-              <code className={styles.codeTag}>
+              <code className={snapshotStyles.codeTag}>
                 {recipe.id}@{recipe.version}
               </code>
             </div>

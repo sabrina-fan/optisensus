@@ -9,6 +9,7 @@ import {
 import type { EditorPauseTrimCutPoint, EditorPauseTrimEvidence } from '../../../../../../lib/editor-types.ts'
 import type { EditorPauseTrimState } from './use-editor-pause-trim.ts'
 import styles from './editor.module.css'
+import pauseStyles from './editor-pause.module.css'
 
 function PauseStatus({
   pause,
@@ -30,9 +31,9 @@ function PauseStatus({
         ? `已开启 · 分析 ${pause.draft.analysisId ?? '—'}`
         : '已关闭 · 保留全片与全部原音轨'
   return (
-    <div className={styles.pauseHead}>
+    <div className={pauseStyles.pauseHead}>
       {canWrite && (
-        <label className={styles.pauseToggle}>
+        <label className={pauseStyles.pauseToggle}>
           <input
             type="checkbox"
             checked={pause.draft.enabled}
@@ -44,7 +45,7 @@ function PauseStatus({
         </label>
       )}
       <span
-        className={styles.pauseStatus}
+        className={pauseStyles.pauseStatus}
         data-testid="editor-pause-status"
         data-state={state}
         data-enabled={String(pause.draft.enabled)}
@@ -67,14 +68,14 @@ function IntervalList({
   testId: string
 }) {
   return (
-    <div className={styles.pauseBlock}>
+    <div className={pauseStyles.pauseBlock}>
       <span className={styles.fieldLabel}>
         {label}（{intervals.length} 段{totalMs === undefined ? '' : `，共 ${totalMs}ms`}）
       </span>
       {intervals.length === 0 ? (
         <span className={styles.emptyNote}>无</span>
       ) : (
-        <ul className={styles.pauseIntervals} data-testid={testId}>
+        <ul className={pauseStyles.pauseIntervals} data-testid={testId}>
           {intervals.map((interval, index) => (
             <li key={`${interval.beginMs}-${interval.endMs}-${index}`}>{pauseIntervalLabel(interval)}</li>
           ))}
@@ -87,7 +88,7 @@ function IntervalList({
 function PauseEvidence({ evidence }: { evidence: EditorPauseTrimEvidence }) {
   const comparison = evidence.voiceComparison
   return (
-    <div className={styles.pauseEvidence} data-testid="editor-pause-evidence">
+    <div className={pauseStyles.pauseEvidence} data-testid="editor-pause-evidence">
       <IntervalList
         label="静音区间"
         intervals={evidence.silence.intervals}
@@ -107,7 +108,7 @@ function PauseEvidence({ evidence }: { evidence: EditorPauseTrimEvidence }) {
         testId="editor-pause-local-voice-interval"
       />
       <div
-        className={comparison.consistent ? styles.pauseCompareOk : styles.warning}
+        className={comparison.consistent ? pauseStyles.pauseCompareOk : styles.warning}
         data-testid="editor-pause-comparison"
         data-consistent={String(comparison.consistent)}
       >
@@ -125,7 +126,7 @@ function PauseEvidence({ evidence }: { evidence: EditorPauseTrimEvidence }) {
           ；不确定的剪辑点不会应用。
         </p>
       ) : (
-        <p className={styles.pauseCompareOk} data-testid="editor-pause-review">
+        <p className={pauseStyles.pauseCompareOk} data-testid="editor-pause-review">
           分析证据无需人工复核。
         </p>
       )}
@@ -149,7 +150,7 @@ function PauseCutRow({
   const blocked = cut.status !== 'pending' || cut.reasons.length > 0
   return (
     <li
-      className={styles.pauseCut}
+      className={pauseStyles.pauseCut}
       data-testid="editor-pause-cut"
       data-id={cut.id}
       data-status={cut.status}
@@ -157,7 +158,7 @@ function PauseCutRow({
       data-to-frame={cut.toFrame}
       data-reasons={cut.reasons.join(',')}
     >
-      <label className={styles.pauseCutHead}>
+      <label className={pauseStyles.pauseCutHead}>
         <input
           type="checkbox"
           checked={checked}
@@ -176,7 +177,7 @@ function PauseCutRow({
         应用后移除 {cut.toFrame - cut.fromFrame} 帧
       </p>
       {cut.reasons.length > 0 ? (
-        <p className={styles.exportError} data-testid="editor-pause-cut-reasons">
+        <p className={styles.errorText} data-testid="editor-pause-cut-reasons">
           {cut.reasons.map((reason) => pauseCutReasonLabel(reason)).join('、')}
         </p>
       ) : null}
@@ -204,7 +205,7 @@ function PauseCuts({
   if (!analysis) return null
   const cuts = analysis.cutPoints
   return (
-    <div className={styles.pauseCutsBlock}>
+    <div className={pauseStyles.pauseCutsBlock}>
       <div className={styles.listHead}>
         <span className={styles.fieldLabel}>可复核停顿剪辑点（仅勾选且待确认的剪辑点会应用）</span>
         <span className={styles.hint} data-testid="editor-pause-cut-count">
@@ -220,7 +221,7 @@ function PauseCuts({
           未找到可复核的停顿剪辑点，保存时保留全片与全部原音轨。
         </p>
       ) : (
-        <ul className={styles.pauseCuts} data-testid="editor-pause-cuts">
+        <ul className={pauseStyles.pauseCuts} data-testid="editor-pause-cuts">
           {cuts.map((cut, index) => (
             <PauseCutRow
               key={cut.id}
@@ -248,11 +249,11 @@ export function EditorPauseTrimPanel({
 }) {
   return (
     <div
-      className={styles.pausePanel}
+      className={pauseStyles.pausePanel}
       data-testid="editor-pause-panel"
       data-enabled={String(pause.draft.enabled)}
     >
-      <div className={styles.pauseIntro}>
+      <div className={pauseStyles.pauseIntro}>
         <span className={styles.fieldLabel}>按停顿剪辑口播</span>
         {canWrite && (
           <p className={styles.note}>
@@ -278,7 +279,7 @@ export function EditorPauseTrimPanel({
         </button>
       ) : null}
       {pause.error ? (
-        <div className={styles.deliveryError} role="alert" data-testid="editor-pause-error">
+        <div className={styles.errorAlert} role="alert" data-testid="editor-pause-error">
           {pause.error}
         </div>
       ) : null}

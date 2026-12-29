@@ -17,6 +17,8 @@ import { AnimationConsistencyPanel } from './AnimationConsistencyPanel.tsx'
 import { AnimationRenderPanel } from './AnimationRenderPanel.tsx'
 import type { ConsistencyState } from './use-animation-consistency.ts'
 import styles from './animation.module.css'
+import renderStyles from './animation-render.module.css'
+import snapshotStyles from './animation-snapshot.module.css'
 
 type DetailProps = {
   sound: React.ReactNode
@@ -38,7 +40,7 @@ function SnapshotFields({ snapshot }: { snapshot: AnimationSnapshotView }) {
   const asset = snapshot.input.asset
   const doc = snapshot.template.snapshot
   return (
-    <dl className={styles.facts}>
+    <dl className={snapshotStyles.facts}>
       <div>
         <dt>授权配方</dt>
         <dd data-testid="animation-snapshot-recipe">
@@ -88,7 +90,7 @@ function DetailActions({
 }) {
   const disabled = !canWrite || busy !== null
   return (
-    <div className={styles.actions}>
+    <div className={snapshotStyles.renderToolActions}>
       <button
         type="button"
         className="os-button os-button--primary"
@@ -117,10 +119,10 @@ function DetailActions({
 
 function DetailHead({ snapshot }: { snapshot: AnimationSnapshotView }) {
   return (
-    <div className={styles.panelHead}>
+    <div className={snapshotStyles.renderToolHead}>
       <div>
         <h2 data-testid="animation-snapshot-title">{snapshot.title}</h2>
-        <div className={styles.renderMeta}>
+        <div className={renderStyles.renderMeta}>
           <span>模板 v{snapshot.template.version}</span>
           <span data-testid="animation-snapshot-timeline">
             <span>
@@ -141,7 +143,7 @@ function DetailHead({ snapshot }: { snapshot: AnimationSnapshotView }) {
             快照 <code>{snapshot.snapshotId}</code>
           </p>
           <p
-            className={styles.freezeLine}
+            className={snapshotStyles.freezeLine}
             data-testid="animation-template-freeze"
             data-template-id={snapshot.template.templateId}
             data-template-version={snapshot.template.version}
@@ -150,7 +152,7 @@ function DetailHead({ snapshot }: { snapshot: AnimationSnapshotView }) {
             模板「{snapshot.template.name}」v{snapshot.template.version} 已冻结 · 模板摘要{' '}
             <code>{snapshot.template.snapshotHash}</code>
           </p>
-          <p className={styles.digestLine}>
+          <p className={snapshotStyles.digestLine}>
             快照摘要 <code data-testid="animation-snapshot-digest">{snapshot.snapshotDigest}</code>
           </p>
           <SnapshotFields snapshot={snapshot} />
@@ -208,11 +210,11 @@ export function AnimationSnapshotDetail({
       {...detailAttrs(snapshot, preview, final, consistency)}
     >
       {source}
-      <div className={styles.renderTools}>
+      <div className={snapshotStyles.renderTools}>
         <DetailHead snapshot={snapshot} />
         <DetailActions sound={sound} busy={busy} canWrite={canWrite} onRender={onRender} />
       </div>
-      <div className={styles.renderGrid}>
+      <div className={renderStyles.renderGrid}>
         {(['preview', 'final'] as const).map((mode) => (
           <AnimationRenderPanel
             key={mode}
