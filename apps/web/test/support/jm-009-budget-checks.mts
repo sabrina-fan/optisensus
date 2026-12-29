@@ -8,8 +8,8 @@ function tasks(s: NarrationWebServices) {
 
 export async function rejectZero(page: Page, services: NarrationWebServices, taskId: string) {
   const response = await ownerApi(services, 'PUT', tasks(services) + '/' + taskId + '/budget', {
-    expectedVersion: 1,
-    budget: 0,
+    expectedVersion: 2,
+    budget_cny: { currency: 'CNY', amount: '0.000000' },
   })
   expect(response.status).toBe(422)
   expect(response.body.code).toBe('JM_BUDGET_INVALID')
@@ -22,7 +22,7 @@ export async function createCapTask(services: NarrationWebServices) {
     kind: 'narration',
     name: '海风播报',
     script: '到海边散步。',
-    budget: 731,
+    budget_cny: { currency: 'CNY', amount: '0.000731' },
     speed: 6.3,
   })
   expect(created.status).toBe(201)
@@ -61,13 +61,13 @@ export async function checkBudgetInput(page: Page, services: NarrationWebService
   page.on('request', (r) => {
     if (r.method() === 'PUT' && r.url().endsWith('/budget')) writes.push(r.postDataJSON())
   })
-  await page.getByRole('button', { name: '预算 731 微元' }).click()
+  await page.getByRole('button', { name: 'API 预算 0.000731 元' }).click()
   await expect(input).toBeEnabled()
-  for (const raw of ['1.0000000000000001', '0', '-1', '1.5', '', '9007199254740992']) {
+  for (const raw of ['1.0000000000000001', '0', '-1', '0.0000001', '', '9007199254.740992']) {
     await input.fill(raw)
     await button.click()
-    await expect(panel.getByRole('alert')).toContainText(
-      raw === '' ? '填写预算' : raw === '9007199254740992' ? '9007199254740991' : '大于 0',
+    await expect(panel.getByRole('alert')).toHaveText(
+      '人民币预算须大于 0，最多 6 位小数，且不超过 9007199254.740991 元',
     )
     await expect(input).toHaveValue(raw)
     await expect(version).toHaveText('v1')
@@ -75,17 +75,17 @@ export async function checkBudgetInput(page: Page, services: NarrationWebService
   }
   expect(await getTaskViaApi(services, taskId)).toMatchObject({ budget: 731, version: 1 })
   await captureDrawer(page, 'invalid')
-  await input.fill('1')
+  await input.fill('0.000001')
   await expect(panel.getByRole('alert')).toHaveCount(0)
   await saveOnce(page, taskId)
   await expect(version).toHaveText('v2')
   await expect(button).toBeEnabled()
-  await input.fill(String(Number.MAX_SAFE_INTEGER))
+  await input.fill('9007199254.740991')
   await button.click()
   await expect(version).toHaveText('v3')
   expect(writes).toEqual([
-    { budget: 1, expectedVersion: 1 },
-    { budget: Number.MAX_SAFE_INTEGER, expectedVersion: 2 },
+    { budget_cny: { currency: 'CNY', amount: '0.000001' }, expectedVersion: 1 },
+    { budget_cny: { currency: 'CNY', amount: '9007199254.740991' }, expectedVersion: 2 },
   ])
   expect(await getTaskViaApi(services, taskId)).toMatchObject({ budget: Number.MAX_SAFE_INTEGER, version: 3 })
 }

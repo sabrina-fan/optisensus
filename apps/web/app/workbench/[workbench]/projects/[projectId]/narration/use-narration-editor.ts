@@ -1,6 +1,5 @@
 import type { BeforeProjectChange } from './project-change.ts'
 import { useNewDrafts } from './use-studio-entry.ts'
-import { useJmCny } from './JmMoney.tsx'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import { budgetFields, formFromTask, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
@@ -64,7 +63,7 @@ function applyBudgetTask(core: ReturnType<typeof useEditorCore>, task: JmTask | 
 
 export function useNarrationEditor(options: NarrationEditorOptions): NarrationEditorState {
   const core = useEditorCore(options)
-  const context: EditorContext = { ...options, ...core, cny: useJmCny() }
+  const context: EditorContext = { ...options, ...core }
   const budgetState = useNarrationBudget({
     ...options,
     authoring: core.authoring,

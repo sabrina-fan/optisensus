@@ -228,6 +228,27 @@ async function assertReferencesLocked(page: Page): Promise<void> {
   await expect(page.getByTestId('narration-task-restart')).toBeEnabled()
 }
 
+// 参考重新确认后，第二段从平台价目切到渠道原单报价。其余所有金额、账本、派单和版本不变。
+function assertReconfirmed(
+  before: Awaited<ReturnType<typeof generationEffects>>,
+  after: Awaited<ReturnType<typeof generationEffects>>,
+) {
+  const initial = before.budget.rows[1]!
+  const row = after.budget.rows[1]!
+  assert.equal(initial.price_version, null)
+  assert.equal(initial.basis, '按平台价目 v1（480p 0.000050 元/秒 × 6 秒）估算，提交前重新核价')
+  assert.deepEqual(initial.estimated_amount_cny, { currency: 'CNY', amount: '0.000300' })
+  assert.equal(typeof row.video_signature, 'string')
+  assert.match(String(row.video_signature), /^[a-f0-9]{64}$/u)
+  const expected = structuredClone(before)
+  Object.assign(expected.budget.rows[1]!, {
+    basis: '渠道报价，按实际账单结算',
+    price_source: 'provider',
+    price_version: 'jm-web-v1',
+    video_signature: row.video_signature,
+  })
+  assert.deepEqual(after, expected)
+}
 export async function runGenerationReferenceReconfirmWebScenario(
   page: Page,
   services: NarrationWebServices,
@@ -274,7 +295,7 @@ export async function runGenerationReferenceReconfirmWebScenario(
 
   await reconfirmThroughUi(page, taskId, Number(first.version))
   await assertReferencesLocked(page)
-  assert.deepEqual(await generationEffects(services, taskId), ready)
+  assertReconfirmed(ready, await generationEffects(services, taskId))
   const confirmedState = await getReferenceStateApi(services, taskId)
   assert.deepEqual(confirmedState.pending_reconfirm_segment_indexes, [])
   await page.getByTestId('jm-reference-reconfirm').scrollIntoViewIfNeeded()

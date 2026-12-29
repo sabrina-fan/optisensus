@@ -1,3 +1,4 @@
+import { videoBill } from './support/jm-cny-gateway.mts'
 import assert from 'node:assert/strict'
 import { expect, test } from '@playwright/test'
 import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
@@ -49,7 +50,7 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
-    budgetProtocol: 'legacy',
+    bill: videoBill(),
     screenshotDir:
       process.env.JM_PROGRESS_EVIDENCE === '1'
         ? '.cache/jm-progress/legacy10'
@@ -186,7 +187,13 @@ test('只读成员可查看生成记录、供应商任务号与版本，但所�
   await expect(page.getByTestId('narration-generation-stop-reason')).toBeDisabled()
   await expect(page.getByTestId('narration-generation-replace-1')).toBeDisabled()
   await expect(page.getByTestId('narration-generation-submit-2')).toBeDisabled()
-  await expect(page.getByTestId('narration-generation-refresh-1')).toHaveCount(0)
+  const checkBill = page.getByTestId('narration-generation-refresh-1')
+  await expect(checkBill).toHaveCount(1)
+  await expect(checkBill).toHaveText('查单')
+  await expect(checkBill).toBeDisabled()
+  await expect(
+    page.getByTestId('jm-price-1').getByText('供应商实扣 0.000080 元', { exact: true }),
+  ).toHaveCount(1)
   const writes = traffic.requests.filter(
     (request) => request.url.includes('/api/workbench/') && request.method !== 'GET',
   )

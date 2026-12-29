@@ -58,7 +58,6 @@ export type NarrationWebServices = NarrationAccounts & {
 
 export type NarrationWebServiceOptions = {
   bill?: Bill
-  budgetProtocol?: 'legacy' | 'CNY'
   screenshotDir?: string
   label?: string
   batch?: string
@@ -131,11 +130,11 @@ async function startApi(
   return { process: started.running, base: bindWebApi(started.port, started.running.child) }
 }
 
-async function startWeb(webPort: number, apiBase: string, label: string, protocol = 'CNY'): Promise<Started> {
+async function startWeb(webPort: number, apiBase: string, label: string): Promise<Started> {
   const running = await startOnPort(webPort, {
     args: [webEntry],
     cwd: webDir,
-    env: (port) => ({ ...webEnv(port, apiBase), OPTISENSUS_JM_BUDGET_PROTOCOL: protocol }),
+    env: (port) => webEnv(port, apiBase),
     health: (port) => `http://127.0.0.1:${port}/api/health`,
     label: `${label} Web`,
   })
@@ -258,8 +257,10 @@ export async function startNarrationWebServices(
     })
     const webPort = await freePort()
     api = await startApi(space, gateway.url, webPort, label)
-    web = await startWeb(webPort, api.base, label, options.budgetProtocol)
+    web = await startWeb(webPort, api.base, label)
     const owner = await prepareNarrationAccounts(api.base, simulator, options)
+    if (options.bill?.perSecond)
+      options.bill.orderKey = (subject) => simulator.invocation(owner.namespace, subject)?.idempotencyKey
     const apiProcess = api.process
     const screenshot = async (page: Page, name: string): Promise<void> => {
       await mkdir(screenshotDir, { recursive: true })

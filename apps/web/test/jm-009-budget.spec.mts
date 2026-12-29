@@ -1,3 +1,5 @@
+import { cnyFromMicros } from '../lib/cny.ts'
+import { videoBill } from './support/jm-cny-gateway.mts'
 import { budgetEntitlementId } from './support/model-budget-web-api.mts'
 import {
   captureDrawer,
@@ -27,7 +29,6 @@ import {
   WEB_GEN_PROFILE,
   getBudgetViaApi,
   getTaskViaApi,
-  ownerApi,
   submitGenerationViaApi,
 } from './support/jm-010-generation-web-flow.mts'
 import { clickAndAwait } from './support/sh-004-models-web-flow.mts'
@@ -39,13 +40,14 @@ const SCRIPT =
   '修改分段时长或模型参数后必须重新报价，并且旧报价签名不能再继续提交预留。' +
   '当额度不足或回执异常待核对时，系统必须暂停下一次付费提交并保持账本一致。'
 
+const bill = videoBill()
 let services: NarrationWebServices
 
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
-    budgetProtocol: 'legacy',
+    bill,
     screenshotDir: test.info().outputPath('budget'),
     label: 'JM-009',
     batch: 'jm009web',
@@ -80,6 +82,7 @@ async function seedPricingRules(page: Page): Promise<void> {
           {
             unit: 'provider_fee_micros',
             estimateAmount,
+            estimateAmountCny: cnyFromMicros(estimateAmount),
             multiplierNumerator: 1,
             multiplierDenominator: 1,
           },
@@ -109,7 +112,7 @@ async function createAndVerifyBudgetPaused(page: Page): Promise<string> {
   await page.getByTestId('narration-task-script').fill(SCRIPT)
   await page.getByTestId('narration-task-scene').fill('安静的米色客厅')
   await page.getByTestId('narration-task-speed').fill('4')
-  await page.getByTestId('narration-task-budget').fill('1')
+  await page.getByTestId('narration-task-budget').fill('0.000001')
   await page.getByTestId('narration-duration-source').selectOption('text')
   await page.getByTestId('narration-expected-seconds').fill('38')
   await page.getByTestId('narration-model-select').selectOption('video-primary')
@@ -119,29 +122,26 @@ async function createAndVerifyBudgetPaused(page: Page): Promise<string> {
   const taskId = await page.getByTestId('narration-task-item').first().getAttribute('data-task-id')
   expect(taskId).toBeTruthy()
   await expect(page.getByTestId('narration-budget-panel')).toBeVisible()
-  await expect(page.getByTestId('narration-budget-status')).toContainText('已暂停')
+  await expect(page.getByTestId('narration-budget-status')).toHaveText('暂无可提交分段')
+  await expect(page.getByTestId('narration-budget-reserve-1')).toBeDisabled()
+  await expect(page.getByTestId('narration-budget-estimated-total')).toHaveText('预估总计 费用待核对')
   await page.getByTestId('narration-budget-panel').scrollIntoViewIfNeeded()
   await services.screenshot(page, '01-unverified-pricing-paused.png')
 
   await seedPricingRules(page)
+  await page.getByTestId('narration-library-select').selectOption(services.authorizedLibraryId)
+  await clickAndAwait(page, page.getByTestId('narration-apply-library'), 'POST', '/apply-library', 200)
   await clickAndAwait(page, page.getByTestId('narration-budget-refresh'), 'GET', '/budget', 200)
   await expect(page.getByTestId('narration-budget-row-1')).toContainText('720p')
   await expect(page.getByTestId('narration-budget-row-2')).toContainText('480p')
-  await expect(page.getByTestId('narration-budget-shortfall')).not.toHaveText('差额 0')
+  await expect(page.getByTestId('narration-budget-shortfall')).toHaveText('差额 0.000603 元')
+  await expect(page.getByTestId('narration-budget-shortfall')).not.toHaveText('差额 0.000000 元')
   await expect(page.getByTestId('narration-budget-reserve-1')).toBeDisabled()
   await services.screenshot(page, '02-shortfall-paused-v1.png')
   return taskId!
 }
 
 async function submitRealBudgetGeneration(taskId: string) {
-  await getTaskViaApi(services, taskId)
-  const applied = await ownerApi(
-    services,
-    'POST',
-    `/v1/workbench/workspaces/${services.workspaceId}/workbenches/jm/projects/${services.projectId}/jm/tasks/${taskId}/apply-library`,
-    { libraryId: services.authorizedLibraryId },
-  )
-  expect(applied.status, applied.text).toBe(200)
   const attempt = await submitGenerationViaApi(services, taskId, 1, 'web-jm-009-gen-1')
   expect(attempt.status).toBe('succeeded')
   expect(attempt.providerRequestId).toBeTruthy()
@@ -155,32 +155,39 @@ async function verifyRequoteReserveReleaseAndSettle(page: Page, taskId: string):
   await expectNotice(page, 'error', '大于 0')
 
   // Raise task budget to 1200 -> shortfall clears.
-  await page.getByTestId('narration-budget-cap-input').fill('1200')
+  await page.getByTestId('narration-budget-cap-input').fill('0.0012')
   await clickAndAwait(page, page.getByTestId('narration-budget-cap-save'), 'PUT', '/budget', 200)
-  await expect(page.getByTestId('narration-budget-shortfall')).toContainText('差额 0')
-  await expect(page.getByTestId('narration-budget-status')).toContainText('可提交')
+  await expect(page.getByTestId('narration-budget-shortfall')).toHaveText('差额 0.000000 元')
+  await expect(page.getByTestId('narration-budget-status')).toHaveText('按段核对，可提交符合条件的分段')
   await services.screenshot(page, '03-budget-raised-v2.png')
 
   // Modify segment durations to 10s / 10s -> re-quote updates to 200 / 90.
   await page.getByTestId('narration-segment-duration-0').fill('10')
   await page.getByTestId('narration-segment-duration-1').fill('10')
   await clickAndAwait(page, page.getByTestId('narration-segments-save'), 'PUT', '/segments', 200)
-  await expect(page.getByTestId('narration-budget-row-1')).toContainText('200')
-  await expect(page.getByTestId('narration-budget-row-2')).toContainText('90')
+  await expect(
+    page.getByTestId('narration-budget-row-1').getByText('渠道报价 · 预计 0.000200 元', { exact: true }),
+  ).toHaveCount(1)
+  await expect(
+    page.getByTestId('narration-budget-row-2').getByText('预计 0.000090 元', { exact: true }),
+  ).toHaveCount(1)
 
   // Reserve segment 1 -> separated reserved=200, actual=0.
   await clickAndAwait(page, page.getByTestId('narration-budget-reserve-1'), 'POST', '/budget/reserve', 200)
-  await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('200')
-  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('0')
+  await expect(page.getByTestId('narration-budget-reserved-total')).toHaveText('已预留 0.000200 元')
+  await expect(page.getByTestId('narration-budget-actual-total')).toHaveText('账本净额 0.000000 元')
   await expect(page.getByTestId('narration-budget-reconcile')).toContainText('已对账')
   await services.screenshot(page, '04-segment-reserved-v4.png')
-  const summary = page.locator('small').filter({ hasText: '已花费' })
+  const summary = page.getByTestId('jm-cost-summary')
   await summary.screenshot({ path: services.screenshotDir + '/reserved-summary.png' })
-  await expect(summary).toContainText('本轮占用 200 微元')
-  await expect(summary).toContainText('已预留 200 微元')
-  await expect(summary).toContainText('净实耗 0 微元')
-  await expect(summary).toContainText('旧支出 0 微元')
-  await expect(summary).toContainText('已花费 0 微元')
+  await expect(summary).toHaveText(
+    /^预计 0\.000290 元 · 预留 0\.000200 元 · 任务可用 0\.001000 元 · 口播授权素材$/u,
+  )
+  expect(await getTaskViaApi(services, taskId)).toMatchObject({ spent: 200, spent_cny: cnyFromMicros(200) })
+  expect(await getBudgetViaApi(services, taskId)).toMatchObject({
+    reserved_total: 200,
+    actual_spent_total: 0,
+  })
   const original = page.viewportSize()!
   await page.setViewportSize({ width: 320, height: 568 })
   await expect(summary).toBeVisible()
@@ -192,11 +199,19 @@ async function verifyRequoteReserveReleaseAndSettle(page: Page, taskId: string):
   const releaseBtn = page.locator('[data-testid^="narration-budget-release-"]').first()
   const requestId = (await releaseBtn.getAttribute('data-testid'))!.replace('narration-budget-release-', '')
   await clickAndAwait(page, releaseBtn, 'POST', '/release', 200)
-  await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('0')
-  await expect(summary).toContainText('本轮占用 0 微元')
+  await expect(page.getByTestId('narration-budget-reserved-total')).toHaveText('已预留 0.000000 元')
+  await expect(summary).toHaveText(
+    /^预计 0\.000290 元 · 预留 0\.000000 元 · 任务可用 0\.001200 元 · 口播授权素材$/u,
+  )
   await expect(page.getByTestId('narration-budget-reconcile')).toContainText('已对账')
   expect(requestId.length).toBeGreaterThan(0)
 
+  expect(await getTaskViaApi(services, taskId)).toMatchObject({ spent: 0, spent_cny: cnyFromMicros(0) })
+  await verifySettlement(page, taskId)
+}
+
+async function verifySettlement(page: Page, taskId: string) {
+  const summary = page.getByTestId('jm-cost-summary')
   // Submit a real generation via local simulator receipt, then refresh UI to verify Web/API consistency.
   const attempt = await submitRealBudgetGeneration(taskId)
   const budget = await getBudgetViaApi(services, taskId)
@@ -207,13 +222,14 @@ async function verifyRequoteReserveReleaseAndSettle(page: Page, taskId: string):
   expect(budget.reserved_total).toBe(0)
   expect(budget.reconciliation.balanced).toBe(true)
   await clickAndAwait(page, page.getByTestId('narration-budget-refresh'), 'GET', '/budget', 200)
-  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('80')
-  await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('0')
+  await expect(page.getByTestId('narration-budget-actual-total')).toHaveText('账本净额 0.000080 元')
+  await expect(page.getByTestId('narration-budget-reserved-total')).toHaveText('已预留 0.000000 元')
   await expect(page.getByTestId('narration-budget-reconcile')).toContainText('已对账')
   await services.screenshot(page, '05-settled-reconciled-v6.png')
-  await expect(summary).toContainText('已花费 80 微元')
-  await expect(summary).toContainText('已预留 0 微元')
-  await expect(summary).toContainText('净实耗 80 微元')
+  expect(await getTaskViaApi(services, taskId)).toMatchObject({ spent: 80, spent_cny: cnyFromMicros(80) })
+  await expect(summary).toHaveText(
+    /^预计 0\.000170 元 · 预留 0\.000000 元 · 任务可用 0\.001120 元 · 口播授权素材$/u,
+  )
   await summary.screenshot({ path: services.screenshotDir + '/settled-summary.png' })
   expect(attempt.providerRequestId).toBeTruthy()
 }
@@ -242,9 +258,11 @@ test('只读成员可查看预算预估、预留、实耗与对账明细，全�
   const taskId = await item.getAttribute('data-task-id')
   expect(taskId).toBeTruthy()
   await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
-  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('80')
+  await expect(page.getByTestId('narration-budget-actual-total')).toHaveText('账本净额 0.000080 元')
   await expect(page.getByTestId('narration-budget-cap-input')).toBeDisabled()
-  await expect(page.getByTestId('jm-cost-summary')).toContainText('已花费 80 微元')
+  await expect(page.getByTestId('jm-cost-summary')).toHaveText(
+    /^预计 0\.000170 元 · 预留 0\.000000 元 · 任务可用 0\.001120 元 · 口播授权素材$/u,
+  )
   await expect(page.getByTestId('narration-budget-cap-save')).toBeDisabled()
   await expect(page.getByTestId('narration-budget-reserve-2')).toBeDisabled()
   const writes = traffic.requests.filter(
@@ -274,27 +292,29 @@ test('供应商费用待核对时保留预留，内部账本平衡不代表结�
     profileKey: WEB_GEN_PROFILE,
     segments: [{ text: '海风吹过树梢。', duration: 5 }],
   })
+  bill.confirmed = false
   services.simulator.setNextUsageOverride({ state: 'unknown', feeUnknown: true })
   const attempt = await submitGenerationViaApi(services, taskId, 1, 'jm009-fee-pending')
   const { blocked } = await openOwner(page)
   await page.locator(`[data-task-id="${taskId}"][data-testid="narration-task-item"]`).click()
-  await page.getByRole('button', { name: '预算 5000 微元' }).click()
+  await page.getByRole('button', { name: 'API 预算 0.005000 元' }).click()
   const status = page.getByTestId('narration-budget-status')
   const review = page.getByTestId('narration-budget-review')
-  await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('500')
-  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('0')
+  await expect(page.getByTestId('narration-budget-reserved-total')).toHaveText('已预留 0.000500 元')
+  await expect(page.getByTestId('narration-budget-actual-total')).toHaveText('账本净额 0.000000 元')
   await expect(review).toContainText('供应商费用待核对')
-  await expect(review).toContainText('500 微元')
-  await expect(status).not.toContainText('可提交')
+  await expect(review).toHaveText('供应商费用待核对。当前共预留 0.000500 元，待核费用尚未计入实耗。')
+  await expect(status).toHaveText('暂无可提交分段')
   await expect(page.getByTestId('narration-budget-reconcile')).toContainText('内部账本已对账')
   await expect(page.getByTestId('narration-budget-reserve-1')).toBeDisabled()
   await captureDrawer(page, 'pending')
   const invocation = services.simulator.invocation(services.namespace, attempt.invocationId!)
+  bill.confirmed = true
   services.simulator.setUsageOverride(invocation!.usageId, undefined)
   await getGenerationViaApi(services, taskId)
   await clickAndAwait(page, page.getByTestId('narration-budget-refresh'), 'GET', '/budget', 200)
-  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('80')
-  await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('0')
+  await expect(page.getByTestId('narration-budget-actual-total')).toHaveText('账本净额 0.000080 元')
+  await expect(page.getByTestId('narration-budget-reserved-total')).toHaveText('已预留 0.000000 元')
   await expect(review).toHaveCount(0)
   expect(blocked).toEqual([])
 })

@@ -1,3 +1,4 @@
+import { decimalFromMicros } from '../../lib/cny.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { once } from 'node:events'
 import { asRecord } from '../../lib/identity-client.ts'
@@ -7,6 +8,7 @@ const amount = (amount: string) => ({ currency: 'CNY', amount })
 const version = 'jm-web-v1'
 type Price = { source: 'admin' | 'provider' | 'unknown'; estimate: string | null; charge: string }
 export type Bill = {
+  perSecond?: boolean
   quoteVersion?: string
   refund?: string | null
   prices?: Record<string, Price>
@@ -16,6 +18,21 @@ export type Bill = {
   submitted: string[]
   priceVersion: string
 }
+// 按合成视频价目报价，供应商回执每单确认 0.000080 元。
+export function videoBill(): Bill {
+  return { perSecond: true, confirmed: true, submitted: [], priceVersion: version }
+}
+
+function videoPrice(data: Record<string, unknown>): Price {
+  const resolution = asRecord(asRecord(data.input)?.generation)?.resolution
+  const duration = asRecord(data.parameters)?.durationSec
+  const primary = asRecord(data.expectedModel)?.modelId === 'synthetic-video-v1'
+  const rate = primary ? (resolution === '480p' ? 9 : 20) : resolution === '480p' ? 50 : 100
+  if (typeof duration !== 'number') throw new Error('缺少报价时长')
+  const seconds = duration
+  return { source: 'provider', estimate: decimalFromMicros(BigInt(rate * seconds)), charge: '0.000080' }
+}
+
 function record(raw: Buffer) {
   const value = asRecord(JSON.parse(raw.toString()))
   if (!value) throw new Error('缺少模型请求')
@@ -81,7 +98,9 @@ function replyQuote(
   data: Record<string, unknown>,
   key: string,
 ) {
-  const price = bill.prices?.[String(asRecord(asRecord(data.input)?.generation)?.resolution)]
+  const price = bill.perSecond
+    ? videoPrice(data)
+    : bill.prices?.[String(asRecord(asRecord(data.input)?.generation)?.resolution)]
   quoted.set(key, price)
   res.setHeader('content-type', 'application/json')
   res.end(
@@ -135,6 +154,7 @@ function sendCost(
   price?: Price,
 ) {
   const quote = quoteOf(bill, price)
+  if (bill.perSecond && !price) throw new Error('缺少原单报价')
   const charge = amount(price?.charge ?? '3.250000')
   res.setHeader('content-type', 'application/json')
   res.end(

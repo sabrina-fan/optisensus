@@ -142,9 +142,7 @@ export async function seedGenerationWebUsage(
       userId: services.ownerUserId,
       model,
       unit: 'provider_fee_micros',
-      ...(options
-        ? { limitAmountCny: cnyFromMicros(options.limit) }
-        : { limitAmount: WEB_GEN_ACCOUNT_LIMIT }),
+      limitAmountCny: cnyFromMicros(options?.limit ?? WEB_GEN_ACCOUNT_LIMIT),
     })
     assert.equal(budget.status, 200, `设置生成模型预算失败: ${budget.text}\n${services.apiOutput()}`)
     for (const [taskKind, estimateAmount] of [
@@ -160,7 +158,7 @@ export async function seedGenerationWebUsage(
           {
             unit: 'provider_fee_micros',
             estimateAmount,
-            ...(options ? { estimateAmountCny: cnyFromMicros(estimateAmount) } : {}),
+            estimateAmountCny: cnyFromMicros(estimateAmount),
             multiplierNumerator: 1,
             multiplierDenominator: 1,
           },
@@ -195,6 +193,7 @@ export async function getGenerationViaApi(
 }
 
 export type BudgetSummary = {
+  rows: Record<string, unknown>[]
   ledger_entries: { kind: string; reserved_delta: number; settled_delta: number; reversed_delta: number }[]
   actual_spent_total: number
   reserved_total: number
@@ -282,9 +281,7 @@ export async function createGenerationTaskViaApi(
     script: input.segments.map((segment) => segment.text).join('\n'),
     scene: 'JM-010 合成场景',
     speed: 4,
-    ...(input.budgetCny !== undefined
-      ? { budget_cny: { currency: 'CNY', amount: input.budgetCny } }
-      : { budget: 5000 }),
+    budget_cny: { currency: 'CNY', amount: input.budgetCny ?? '0.005000' },
     segments: input.segments,
     modelProfileKey: input.profileKey,
     modelParameters: input.modelParameters
@@ -353,7 +350,7 @@ export async function createGenerationTaskViaUi(
   await page.getByTestId('narration-task-script').fill(tasks.script)
   await page.getByTestId('narration-task-scene').fill('安静的米色客厅')
   await page.getByTestId('narration-task-speed').fill('4')
-  await page.getByTestId('narration-task-budget').fill('5000')
+  await page.getByTestId('narration-task-budget').fill('0.005')
   await page.getByTestId('narration-model-select').selectOption(WEB_GEN_PROFILE)
   await page.getByTestId('model-param-prompt').fill('合成默认提示')
   await page.getByTestId('model-param-durationSec').fill('5')

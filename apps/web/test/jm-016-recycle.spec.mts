@@ -23,7 +23,6 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
-    budgetProtocol: 'legacy',
     screenshotDir: '.scratch/delivery/evidence/JM-016',
     label: 'JM-016',
     batch: 'jm016web',
@@ -110,7 +109,21 @@ async function deleteToTrash(page: Page, taskId: string, services: NarrationWebS
   await expect(deletedEntry).toBeVisible()
   await expect(deletedEntry).toHaveAttribute('data-version', '4')
   await expect(deletedEntry).toContainText('合成口播任务一（修订）')
-  await expect(deletedEntry).toContainText('预算 450')
+  await expect(deletedEntry.locator('p').first()).toHaveText(
+    /^删除时间 \S+ · 预算 费用待核对 · 已用 费用待核对$/u,
+  )
+  const trash = await page.request.get(
+    services.webBase +
+      '/api/workbench/workspaces/' +
+      services.workspaceId +
+      '/workbenches/jm/projects/' +
+      services.projectId +
+      '/jm/tasks/trash',
+  )
+  expect(trash.status()).toBe(200)
+  expect(await trash.json()).toMatchObject({
+    tasks: [{ id: taskId, summary: { budget: 450_000_000, spent: 0 } }],
+  })
   await expect(deletedEntry.locator('[data-testid="narration-trash-trace"]')).toHaveCount(1)
   await expect(
     deletedEntry.locator('[data-testid="narration-trash-trace"][data-action="deleted"]'),

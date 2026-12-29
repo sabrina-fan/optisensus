@@ -26,7 +26,7 @@ let services: NarrationWebServices
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
-  services = await startNarrationWebServices({ budgetProtocol: 'legacy' })
+  services = await startNarrationWebServices()
 })
 
 test.afterAll(async () => {
@@ -55,7 +55,7 @@ test('零预算拒绝保存，再次进入同类新稿保留未保存输入', as
   await page.getByTestId('narration-task-budget').fill('0')
   await page.getByTestId('narration-task-save').click()
   const error = page.getByTestId('narration-form-error')
-  await expect(error).toContainText('大于 0 的整数')
+  await expect(error).toHaveText('人民币预算须大于 0，最多 6 位小数，且不超过 9007199254.740991 元')
   await expect(page.getByTestId('narration-task-version')).toHaveText('未保存')
   await expect(page.getByTestId('narration-task-script')).toHaveValue('清晨的公园刚刚开门。')
   expect(writes).toEqual([])
@@ -100,4 +100,31 @@ test('只读角色可查看授权模型与任务但不能编辑或发起生成�
   await narrationWebScreenshot(page, '08-viewer-readonly.png')
   await assertNoSecretLeak(page, traffic, services)
   expect(blocked).toEqual([])
+})
+
+test('旧账户缺币种时不标人民币，金额与计数单位隔离', async ({ page }) => {
+  await page.route('**/jm/models*', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as { budget: { accounts: Record<string, unknown>[] } }
+    const fee = body.budget.accounts.find((a) => a.unit === 'provider_fee_micros')!
+    expect(fee.limit_amount_cny).toEqual({ currency: 'CNY', amount: '5.000000' })
+    for (const key of Object.keys(fee)) if (key.endsWith('_cny')) delete fee[key]
+    await route.fulfill({ response, json: body })
+  })
+  const { blocked, writes } = await openDraftPage(page)
+  const budget = page.getByTestId('narration-budget')
+  const row = budget.locator('[data-testid="narration-budget-account"][data-unit="provider_fee_micros"]')
+  await expect(row.locator('strong')).toHaveText('供应商费用（币种待核对）')
+  await expect(row.locator('span')).toHaveText([
+    '可用 待核对',
+    '总额 待核对',
+    '已结算 待核对',
+    '预留 待核对',
+    '冲正 待核对',
+  ])
+  await expect(budget.getByTestId('narration-budget-unknown-limit')).toHaveText('待核对')
+  await expect(budget.getByTestId('narration-budget-limit')).toHaveText('120,000')
+  await expect(budget).not.toContainText(/微元|人民币|5,000,000|5\.000000 元/u)
+  expect(blocked).toEqual([])
+  expect(writes).toEqual([])
 })

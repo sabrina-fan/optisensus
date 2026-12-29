@@ -1,3 +1,4 @@
+import { videoBill } from './support/jm-cny-gateway.mts'
 import { verifyDraftSave } from './jm-draft-save-flow.mts'
 import { asRecord } from '../lib/identity-client.ts'
 import { loginNarration } from './support/jm-001-narration-web-flow.mts'
@@ -212,7 +213,7 @@ const studio = test.extend<{ s: web.NarrationWebServices; bundle: { page: Page; 
     const blocked: string[] = []
     let s: web.NarrationWebServices | undefined
     try {
-      s = await web.startNarrationWebServices({ ...media, budgetProtocol: 'legacy' })
+      s = await web.startNarrationWebServices({ ...media, bill: videoBill() })
       await blockExternal(page, s.webBase, blocked, [s.assetsBase])
       await use(s)
       expect(blocked).toEqual([])
@@ -281,6 +282,8 @@ async function verifySubmission(page: Page, s: web.NarrationWebServices) {
   await steps.extractTailFrameForSecondSegment(page, s, id, panel, one)
   await steps.submitSecondNarrationSegment(page, s, id)
   expect(submitted(s)).toEqual([unchanged, expected])
+  await expect(page.getByTestId('narration-budget-actual-total')).toHaveText('账本净额 0.000160 元')
+  await expect(page.getByTestId('narration-budget-reserved-total')).toHaveText('已预留 0.000000 元')
 }
 
 const gatewayCase = 'JM-DATA 模拟网关收到第二段三项预设，首段不变，选款与重开零派单'
