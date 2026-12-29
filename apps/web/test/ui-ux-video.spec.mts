@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { fillPrompt, selectModel } from './support/ic-008-video-flow.mts'
 import { submitInvocationsOf } from './support/ic-008-video-runtime.mts'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -109,6 +109,29 @@ for (const wb of ['ic', 'cy'] as const) {
     await expect(page.getByTestId('video-task-panel')).toBeInViewport()
     await expect(bill).toBeVisible()
     await snapshot(page, wb + '-mobile-order', true)
+    await verifyCopy(page, bill)
+    await snapshot(page, wb + '-copy', true)
     expect(submitInvocationsOf(services.modelSimulator, start)).toHaveLength(1)
   })
+}
+
+async function verifyCopy(page: Page, bill: Locator) {
+  await page.evaluate(() => {
+    let copied = ''
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value: string) => {
+          copied = value
+        },
+        readText: async () => copied,
+      },
+    })
+  })
+  const number = bill.locator('code')
+  await expect(number).toBeHidden()
+  await bill.getByText('账单详情', { exact: true }).press('Enter', { timeout: 3000 })
+  await expect(number).toBeVisible()
+  await bill.getByRole('button', { name: '复制账单编号' }).click()
+  await expect(bill.getByRole('status')).toHaveText('已复制')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await number.innerText())
 }
