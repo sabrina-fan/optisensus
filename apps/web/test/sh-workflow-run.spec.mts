@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { expectBudgetFailure } from './sh-workflow-budget-flow.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startWorkflowWebServices } from './support/sh-005-workflow-web-services.mts'
 import {
@@ -21,18 +22,15 @@ import {
   type Target,
 } from './sh-workflow-run-fixture.mts'
 
-async function missing(page: Page, ctx: Context, target: Target) {
-  const prior = ctx.s.simulator.executions.size
-  await publish(page, ctx, target)
-  await page.getByRole('button', { name: '运行已发布版本' }).click()
-  await expectRunStatus(page, 'failed')
-  const failed = page.getByTestId('workflow-run')
-  await expect(failed).toContainText('BUDGET_ACCOUNT_MISSING')
-  expect(ctx.s.simulator.executions.size).toBe(prior)
-  await expect(page.getByTestId('workflow-failure-banner')).toContainText('工作台管理员')
-  const id = await failed.getAttribute('data-run-id')
-  expect(id).toBeTruthy()
-  return id!
+function budgetTarget(ctx: Context, target: Target) {
+  return {
+    s: ctx.s,
+    wb: target.workbench,
+    workflows: target.workflows,
+    version: target.workbench === 'cy' ? 2 : 1,
+    executions: ctx.s.simulator.executions.size,
+    summary: () => usage(ctx, target),
+  }
 }
 
 test('SH-ROLES 逐台授权后独立配置预算，成员完成已发布工作流', async ({ page }) => {
@@ -53,19 +51,16 @@ test('SH-ROLES 逐台授权后独立配置预算，成员完成已发布工作�
 
 async function openBudget(page: Page, ctx: Context) {
   const { s } = ctx
-  const id = await missing(page, ctx, ctx.cy)
+  const target = budgetTarget(ctx, ctx.cy)
+  await publish(page, ctx, ctx.cy)
+  const id = await expectBudgetFailure(page, target, 'BUDGET_ACCOUNT_MISSING')
   expect(await usage(ctx, ctx.cy)).toMatchObject({ accounts: [], reservations: [], ledgerEntries: [] })
   await page.getByTestId('workflow-run').screenshot({ path: test.info().outputPath('missing.png') })
   await fund(ctx, ctx.cy, 10)
-  await resumeRun(page, id)
-  await expect(page.getByTestId('workflow-run')).toContainText('PRICING_RULE_MISSING')
-  await expect(page.getByTestId('workflow-failure-banner')).toContainText('配置任务定价')
+  await expectBudgetFailure(page, target, 'PRICING_RULE_MISSING', id)
   await price(ctx, ctx.cy)
-  await resumeRun(page, id)
-  await expect(page.getByTestId('workflow-run')).toContainText('BUDGET_EXCEEDED')
-  await expect(page.getByTestId('workflow-failure-banner')).toContainText('可用额度')
+  await expectBudgetFailure(page, target, 'BUDGET_EXCEEDED', id)
   expect(s.simulator.executions.size).toBe(0)
-  expect(await usage(ctx, ctx.cy)).toMatchObject({ reservations: [], ledgerEntries: [] })
   await fund(ctx, ctx.cy, 10000)
   await resumeRun(page, id)
   await expectRunStatus(page, 'waiting')
@@ -177,7 +172,9 @@ async function denyChanges(page: Page, ctx: Context, id: string) {
 
 async function runCanvas(page: Page, ctx: Context) {
   const { ic } = ctx
-  const id = await missing(page, ctx, ic)
+  const target = budgetTarget(ctx, ic)
+  await publish(page, ctx, ic)
+  const id = await expectBudgetFailure(page, target, 'BUDGET_ACCOUNT_MISSING')
   await fund(ctx, ic, 10000)
   await price(ctx, ic)
   await resumeRun(page, id)
