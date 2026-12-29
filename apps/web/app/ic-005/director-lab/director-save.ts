@@ -116,7 +116,9 @@ export class DirectorSave {
     this.confirmed = next
     this.pending = undefined
     this.check = false
-    if (next !== this.current && !shot) {
+    // 写回回执先于调用方提交文档。先推进当前快照，让等待中的自动保存识别并丢弃旧稿。
+    if (shot) this.current = next
+    if (next !== this.current) {
       this.local = this.options.draft.save(this.current, this.version)
       this.schedule()
       return
