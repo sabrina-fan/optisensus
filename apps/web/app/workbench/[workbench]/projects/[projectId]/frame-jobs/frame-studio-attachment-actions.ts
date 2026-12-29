@@ -1,6 +1,6 @@
 'use client'
 
-import type { ClipboardEvent, RefObject } from 'react'
+import { useEffect, useRef, type ClipboardEvent, type RefObject } from 'react'
 import type { StudioDisplay } from '../../../../../../lib/frame-studio-api.ts'
 import {
   MAX_STUDIO_ATTACHMENT_BYTES,
@@ -29,6 +29,7 @@ import type { StudioAttachmentStateValue } from './frame-studio-workspace-state.
 type AttachmentActionContext = {
   readonly state: StudioAttachmentStateValue
   readonly setNoticeSafe: (message: string) => void
+  readonly getCurrentSource: (() => SourceSelection | null) | null
 }
 
 type PreparedStaticFile =
@@ -147,6 +148,12 @@ type StaticFileCommit = {
   readonly sourceFirstPts: number
 }
 
+type StaticFileBatchInput = {
+  readonly currentSource: SourceSelection | null
+  readonly point: FrameMediaTime | null
+  readonly sourceFirstPts: number
+}
+
 function commitStaticFile(
   ctx: AttachmentActionContext,
   file: File,
@@ -179,6 +186,39 @@ function commitStaticFile(
   ctx.setNoticeSafe(`已添加静态附图：${attempted.item.label} · ${attempted.item.marker}`)
 }
 
+function currentSourceMatches(
+  ctx: AttachmentActionContext,
+  currentSource: SourceSelection | null,
+): currentSource is SourceSelection {
+  const activeSource = ctx.getCurrentSource ? ctx.getCurrentSource() : currentSource
+  return !!currentSource && activeSource?.versionId === currentSource.versionId
+}
+
+async function addOneStaticFile(
+  ctx: AttachmentActionContext,
+  file: File,
+  input: StaticFileBatchInput,
+): Promise<'continue' | 'stop'> {
+  const currentSource = input.currentSource
+  if (!currentSourceMatches(ctx, currentSource)) {
+    ctx.state.setAttachmentError('请先核对源视频版本，再添加静态附图')
+    return 'stop'
+  }
+  const prepared = await prepareStaticFile(file)
+  if (!prepared.ok) {
+    ctx.state.setAttachmentError(prepared.message)
+    return 'continue'
+  }
+  if (!currentSourceMatches(ctx, currentSource)) return 'stop'
+  commitStaticFile(
+    ctx,
+    file,
+    { currentSource, point: input.point, sourceFirstPts: input.sourceFirstPts },
+    prepared,
+  )
+  return 'continue'
+}
+
 async function addStaticFiles(
   ctx: AttachmentActionContext,
   files: readonly File[],
@@ -191,16 +231,8 @@ async function addStaticFiles(
   ctx.state.setAttachmentError('')
   try {
     for (const file of files) {
-      if (!currentSource) {
-        ctx.state.setAttachmentError('请先核对源视频版本，再添加静态附图')
-        break
-      }
-      const prepared = await prepareStaticFile(file)
-      if (!prepared.ok) {
-        ctx.state.setAttachmentError(prepared.message)
-        continue
-      }
-      commitStaticFile(ctx, file, { currentSource, point, sourceFirstPts }, prepared)
+      const outcome = await addOneStaticFile(ctx, file, { currentSource, point, sourceFirstPts })
+      if (outcome === 'stop') break
     }
   } finally {
     ctx.state.attachmentBusyRef.current = false
@@ -283,6 +315,8 @@ async function attachCurrent(ctx: AttachmentActionContext, input: StaticFileCont
     }
     const shot = await createJpegBytes(captured.video, dims.width, dims.height)
     const sha = await sha256Hex(shot.bytes.buffer as ArrayBuffer)
+    if (ctx.getCurrentSource && ctx.getCurrentSource()?.versionId !== captured.selectedSource.versionId)
+      return
     commitCurrentAttachment(ctx, { shot, ...captured, sha })
   } catch (error) {
     ctx.state.setAttachmentError(error instanceof Error ? error.message : '截取当前帧失败')
@@ -340,8 +374,17 @@ function commitCurrentAttachment(
 export function useStudioAttachmentActions(
   attachments: StudioAttachmentStateValue,
   setNoticeSafe: (message: string) => void,
+  getCurrentSource?: () => SourceSelection | null,
 ) {
-  const ctx: AttachmentActionContext = { state: attachments, setNoticeSafe }
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+  const currentSource = getCurrentSource ? () => (mountedRef.current ? getCurrentSource() : null) : null
+  const ctx: AttachmentActionContext = { state: attachments, setNoticeSafe, getCurrentSource: currentSource }
   return {
     attachmentState: attachments.attachmentState,
     currentAttachmentPointRef: attachments.currentAttachmentPointRef,

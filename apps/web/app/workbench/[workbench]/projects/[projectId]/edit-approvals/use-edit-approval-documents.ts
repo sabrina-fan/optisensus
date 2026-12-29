@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   editApprovalErrorText,
   fetchEditApprovalDetail,
@@ -15,6 +15,7 @@ import type {
   EditApprovalSummary,
   EditResumeSummary,
 } from '../../../../../../lib/edit-approval-types.ts'
+import type { EditApprovalRequestControl } from './edit-approval-request-control.ts'
 
 export type EditApprovalDocuments = {
   options: EditApprovalOptions | null
@@ -122,23 +123,86 @@ function useInitialWorkspace(base: string, input: InitialInput): void {
   }, [base, setLoading, setOptions, setFlows, setLoadError, loadDetail])
 }
 
-async function runRefresh(base: string, selectedId: string | null, actions: RefreshActions): Promise<void> {
+function nextSelectedId(flows: readonly EditApprovalSummary[], selectedId: string | null): string | null {
+  const current = flows.find((entry) => entry.editId === selectedId)
+  return current?.editId ?? flows.at(-1)?.editId ?? null
+}
+
+async function runRefresh(
+  base: string,
+  selectedId: string | null,
+  actions: RefreshActions,
+  control: EditApprovalRequestControl,
+): Promise<void> {
+  const lease = control.beginMutation('refresh')
+  if (!lease) return
   actions.setBusy('refresh')
   actions.setError(null)
   actions.setNotice(null)
   try {
     const data = await loadWorkspace(base)
+    if (!control.isCurrent(lease)) return
     actions.setOptions(data.options)
     actions.setFlows(data.flows)
-    const nextId =
-      data.flows.find((entry) => entry.editId === selectedId)?.editId ?? data.flows.at(-1)?.editId ?? null
+    const nextId = nextSelectedId(data.flows, selectedId)
     actions.setSelectedId(nextId)
     if (nextId) await actions.loadDetail(base, nextId)
     actions.setNotice('已刷新审批选项与流程列表。')
   } catch (cause) {
-    actions.setError(editApprovalErrorText(cause, '审批流程刷新失败'))
+    if (control.isCurrent(lease)) {
+      actions.setError(editApprovalErrorText(cause, '审批流程刷新失败'))
+    }
   } finally {
-    actions.setBusy(null)
+    if (control.isCurrent(lease)) {
+      actions.setBusy(null)
+      control.finishMutation(lease)
+    }
+  }
+}
+
+function selectAfterRemoval(
+  state: DocumentState,
+  flow: EditApprovalSummary,
+  remaining: readonly EditApprovalSummary[],
+): string | null {
+  if (state.selectedId !== flow.editId) return state.selectedId
+  state.setResume(null)
+  state.setDetail(null)
+  const index = state.flows.findIndex((entry) => entry.editId === flow.editId)
+  return remaining[index]?.editId ?? remaining.at(-1)?.editId ?? null
+}
+
+async function removeFlow(
+  base: string,
+  flow: EditApprovalSummary,
+  state: DocumentState,
+  loadDetail: (targetBase: string, editId: string) => Promise<void>,
+  control: EditApprovalRequestControl,
+): Promise<void> {
+  const lease = control.beginMutation('remove')
+  if (!lease) return
+  state.setBusy('remove')
+  state.setError(null)
+  state.setNotice(null)
+  try {
+    await removeEditTask(base, flow)
+    if (!control.isCurrent(lease)) return
+    const remaining = state.flows.filter((entry) => entry.editId !== flow.editId)
+    const nextId = selectAfterRemoval(state, flow, remaining)
+    state.setFlows(remaining)
+    if (state.selectedId === flow.editId) {
+      state.setSelectedId(nextId)
+      if (nextId) await loadDetail(base, nextId)
+    }
+    state.setNotice('任务已移除，素材和已导出的成片已保留。')
+  } catch (cause) {
+    if (!control.isCurrent(lease)) return
+    throw cause
+  } finally {
+    if (control.isCurrent(lease)) {
+      state.setBusy(null)
+      control.finishMutation(lease)
+    }
   }
 }
 
@@ -180,24 +244,40 @@ function useDocumentState(): DocumentState {
   }
 }
 
-function useDetailLoader(state: DocumentState) {
+function useDetailLoader(state: DocumentState, control: EditApprovalRequestControl) {
   const { setDetail, setSelectedId, setDetailLoading, setError, setResume } = state
+  const inFlightRef = useRef<{
+    base: string
+    editId: string
+    token: number
+    promise: Promise<void>
+  } | null>(null)
   return useCallback(
     async (targetBase: string, editId: string) => {
+      const pending = inFlightRef.current
+      if (pending?.base === targetBase && pending.editId === editId) return pending.promise
+      const token = control.nextDetail()
       setDetailLoading(true)
       setError(null)
       setResume(null)
-      try {
-        const loaded = await fetchEditApprovalDetail(targetBase, editId)
-        setDetail(loaded)
-        setSelectedId(loaded.editId)
-      } catch (cause) {
-        setError(editApprovalErrorText(cause, '审批流程详情加载失败'))
-      } finally {
-        setDetailLoading(false)
-      }
+      const promise = (async () => {
+        try {
+          const loaded = await fetchEditApprovalDetail(targetBase, editId)
+          if (!control.isLatestDetail(token)) return
+          setDetail(loaded)
+          setSelectedId(loaded.editId)
+        } catch (cause) {
+          if (!control.isLatestDetail(token)) return
+          setError(editApprovalErrorText(cause, '审批流程详情加载失败'))
+        } finally {
+          if (control.isLatestDetail(token)) setDetailLoading(false)
+          if (inFlightRef.current?.token === token) inFlightRef.current = null
+        }
+      })()
+      inFlightRef.current = { base: targetBase, editId, token, promise }
+      return promise
     },
-    [setDetail, setSelectedId, setDetailLoading, setError, setResume],
+    [control, setDetail, setSelectedId, setDetailLoading, setError, setResume],
   )
 }
 
@@ -242,15 +322,19 @@ function useRefreshAction(
   base: string,
   state: DocumentState,
   loadDetail: (targetBase: string, editId: string) => Promise<void>,
+  control: EditApprovalRequestControl,
 ) {
   return useCallback(() => {
-    void runRefresh(base, state.selectedId, { ...state, loadDetail })
-  }, [base, state, loadDetail])
+    void runRefresh(base, state.selectedId, { ...state, loadDetail }, control)
+  }, [base, control, state, loadDetail])
 }
 
-export function useEditApprovalDocuments(base: string): EditApprovalDocuments {
+export function useEditApprovalDocuments(
+  base: string,
+  control: EditApprovalRequestControl,
+): EditApprovalDocuments {
   const state = useDocumentState()
-  const loadDetail = useDetailLoader(state)
+  const loadDetail = useDetailLoader(state, control)
   const applyDetail = useApplyDetail(state)
   useInitialWorkspace(base, {
     setLoading: state.setLoading,
@@ -260,7 +344,7 @@ export function useEditApprovalDocuments(base: string): EditApprovalDocuments {
     loadDetail,
   })
   const select = useSelectAction(base, state, loadDetail)
-  const refresh = useRefreshAction(base, state, loadDetail)
+  const refresh = useRefreshAction(base, state, loadDetail, control)
   return {
     options: state.options,
     flows: state.flows,
@@ -281,27 +365,7 @@ export function useEditApprovalDocuments(base: string): EditApprovalDocuments {
       state.setLoadError(null)
       select(id)
     },
-    async remove(flow) {
-      state.setBusy('remove')
-      state.setError(null)
-      state.setNotice(null)
-      try {
-        await removeEditTask(base, flow)
-        const remaining = state.flows.filter((entry) => entry.editId !== flow.editId)
-        state.setFlows(remaining)
-        if (state.selectedId === flow.editId) {
-          state.setResume(null)
-          state.setDetail(null)
-          const index = state.flows.findIndex((entry) => entry.editId === flow.editId)
-          const next = remaining[index] ?? remaining.at(-1)
-          state.setSelectedId(next?.editId ?? null)
-          if (next) await loadDetail(base, next.editId)
-        }
-        state.setNotice('任务已移除，素材和已导出的成片已保留。')
-      } finally {
-        state.setBusy(null)
-      }
-    },
+    remove: (flow) => removeFlow(base, flow, state, loadDetail, control),
     refresh,
     applyDetail,
   }

@@ -57,7 +57,7 @@ export class FrameSubmitOps {
     core.attemptBodyRef = body
     const attempt: FrameAttemptView = { operationId: draft.operationId, intentKey, state: 'unknown' }
     core.attemptRef = attempt
-    core.patch({ attempt: null, busy: 'submit', actionError: null, notice: '' })
+    core.patch({ attempt: null, actionError: null, notice: '' })
     return { attempt, body }
   }
 
@@ -75,10 +75,14 @@ export class FrameSubmitOps {
     core.patch({ busy: null, actionError: error })
   }
 
-  private handleSuccess = async (data: {
-    readonly job: FrameJobView
-    readonly replayed: boolean
-  }): Promise<void> => {
+  private handleSuccess = async (
+    data: {
+      readonly job: FrameJobView
+      readonly replayed: boolean
+    },
+    scopeEpoch: number,
+    submitBusyToken: number,
+  ): Promise<void> => {
     const core = this.core
     const created = data.job
     core.clearAttempt()
@@ -90,10 +94,23 @@ export class FrameSubmitOps {
       ? `已按业务号找回原单 ${created.jobId}，未重复创建。`
       : `已提交取帧任务 ${created.jobId}。`
     this.recovery.activateJob(created, data.replayed, message)
-    core.patch({ busy: 'reconcile' })
-    const reconciled = await reconcileFrameJobRequest(core.options.base, created.jobId)
-    if (!core.mountedRef) return
-    core.patch({ busy: null })
+    core.endBusy('submit', submitBusyToken)
+    const reconcileToken = core.beginBusy('reconcile')
+    let reconciled: Awaited<ReturnType<typeof reconcileFrameJobRequest>>
+    try {
+      reconciled = await reconcileFrameJobRequest(core.options.base, created.jobId)
+    } catch {
+      if (core.isCurrent(scopeEpoch)) {
+        core.endBusy('reconcile', reconcileToken)
+        core.patch({
+          actionError: localError('任务已创建，但进度核对暂不可用，请稍后查单。', 'RECONCILE_FAILED'),
+        })
+      }
+      return
+    }
+    if (!core.isCurrent(scopeEpoch)) return
+    core.endBusy('reconcile', reconcileToken)
+    if (core.jobRef?.jobId !== created.jobId) return
     if (!reconciled.ok) {
       core.patch({ actionError: reconciled.error })
       return
@@ -111,14 +128,32 @@ export class FrameSubmitOps {
       return
     }
     core.inFlightSubmitRef = true
-    const { attempt, body } = this.prepareAttempt()
-    const result = await createFrameJobRequest(core.options.base, body)
-    core.inFlightSubmitRef = false
-    if (!core.mountedRef) return
-    if (!result.ok) {
-      this.handleFailure(attempt, result.error)
-      return
+    const scopeEpoch = core.scopeEpoch
+    const busyToken = core.beginBusy('submit')
+    let attempt: FrameAttemptView | null = null
+    try {
+      const prepared = this.prepareAttempt()
+      attempt = prepared.attempt
+      const result = await createFrameJobRequest(core.options.base, prepared.body)
+      if (!core.isCurrent(scopeEpoch)) return
+      if (!result.ok) {
+        this.handleFailure(attempt, result.error)
+        return
+      }
+      await this.handleSuccess(result.data, scopeEpoch, busyToken)
+    } catch {
+      if (attempt && core.isCurrent(scopeEpoch)) {
+        core.setAttempt({
+          ...attempt,
+          message: '网络中断或响应丢失，结果待核对；可按同一业务号重试或找回原单。',
+        })
+        core.patch({
+          actionError: localError('取帧任务提交暂不可用，请按原请求重试或找回原单。', 'SUBMIT_FAILED'),
+        })
+      }
+    } finally {
+      core.inFlightSubmitRef = false
+      core.endBusy('submit', busyToken)
     }
-    await this.handleSuccess(result.data)
   }
 }

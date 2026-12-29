@@ -151,7 +151,11 @@ function buildHandlers(input: HandlerInput) {
 }
 
 export function useStudioCoreActions(parts: StudioStateParts, env: StudioWorkspaceEnv) {
-  const attachmentActions = useStudioAttachmentActions(parts.attachments, parts.notice.setNoticeSafe)
+  const attachmentActions = useStudioAttachmentActions(
+    parts.attachments,
+    parts.notice.setNoticeSafe,
+    () => parts.source.selectedSourceRef.current,
+  )
   const locateDeps: LocateActionDeps = {
     base: env.base,
     source: parts.source,
@@ -224,6 +228,7 @@ export function useStudioEffects(
   derived: StudioDerived,
   core: StudioCoreActions,
   flow: StudioFlowActions,
+  env: StudioWorkspaceEnv,
 ) {
   useStudioObservationEffect(parts.player, derived.versionId)
   useStudioProofEffect({
@@ -235,6 +240,7 @@ export function useStudioEffects(
     readinessState: parts.source.readiness?.readiness.state,
   })
   useStudioMountEffect({
+    scopeKey: `${env.base}|${env.workspaceId}|${env.projectId}`,
     refreshAssets: () => core.sourceActions.refreshAssets(),
     refreshHistory: () => flow.jobActions.refreshHistory(),
     restorePending: (isMounted: () => boolean) => core.uploadActions.restorePending(isMounted),

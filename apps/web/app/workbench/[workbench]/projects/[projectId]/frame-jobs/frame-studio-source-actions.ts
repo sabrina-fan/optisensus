@@ -12,6 +12,7 @@ import type { StudioSourceKind } from '../../../../../../lib/frame-studio-job.ts
 import { displaySecondsToSourcePoint } from '../../../../../../lib/frame-studio-rational.ts'
 import { resolveProbePoint } from '../../../../../../lib/frame-studio-frame-table.ts'
 import type { StudioAttachmentActions } from './frame-studio-attachment-actions.ts'
+import { useStudioRequestGuard } from './frame-studio-request-control.ts'
 import { kindLabel, type SourceSelection } from './frame-studio-workspace-model.ts'
 import type {
   StudioJobState,
@@ -20,7 +21,7 @@ import type {
   StudioSourceState,
 } from './frame-studio-workspace-state.ts'
 
-export type SourceActionDeps = {
+type SourceActionDeps = {
   readonly base: string
   readonly source: StudioSourceState
   readonly player: StudioPlayerState
@@ -46,6 +47,8 @@ function buildSelection(
 }
 
 function resetPlayerForSelection(player: StudioPlayerState): void {
+  player.locateTokenRef.current += 1
+  player.setLocatingBusy(false)
   player.setMapping(null)
   player.setPoint(null)
   player.setMappingError('')
@@ -83,10 +86,16 @@ function failedReadiness(
 async function verifyDefaultPoint(
   deps: SourceActionDeps,
   payload: StudioReadinessResponse,
-  asset: StudioAsset,
-  version: StudioAssetVersion,
-  kind: StudioSourceKind,
+  target: {
+    readonly asset: StudioAsset
+    readonly version: StudioAssetVersion
+    readonly kind: StudioSourceKind
+    readonly guard: ReturnType<typeof useStudioRequestGuard>
+    readonly token: number
+  },
 ): Promise<void> {
+  const { asset, version, kind, guard, token } = target
+  if (!guard.isLatest('source', token)) return
   deps.source.setReadiness(payload)
   const baseProbe = payload.probe ?? payload.readiness.probe ?? null
   if (!baseProbe) {
@@ -106,6 +115,7 @@ async function verifyDefaultPoint(
   }
   deps.player.setMapping(resolved.mapping)
   deps.player.setPoint(checkPoint.point)
+  if (!guard.isLatest('source', token)) return
   const verified = await evaluateSourceReadiness(deps.base, {
     kind: 'version',
     assetId: asset.id,
@@ -113,6 +123,7 @@ async function verifyDefaultPoint(
     mapping: resolved.mapping,
     requestPoint: checkPoint.point,
   })
+  if (!guard.isLatest('source', token)) return
   if (!verified.ok) {
     deps.source.setReadinessError(verified.error)
     deps.notice.setActionError(verified.error)
@@ -127,9 +138,13 @@ async function selectSourceVersion(
   asset: StudioAsset,
   version: StudioAssetVersion,
   kind: StudioSourceKind,
+  guard: ReturnType<typeof useStudioRequestGuard>,
 ): Promise<void> {
+  const token = guard.next('source')
   const previous = deps.source.selectedSource
-  deps.source.setSelectedSource(buildSelection(asset, version, kind))
+  const selection = buildSelection(asset, version, kind)
+  deps.source.selectedSourceRef.current = selection
+  deps.source.setSelectedSource(selection)
   deps.source.setSourceBusy(true)
   deps.notice.setActionError(null)
   deps.source.setReadinessError(null)
@@ -141,22 +156,31 @@ async function selectSourceVersion(
     assetId: asset.id,
     versionId: version.versionId,
   })
+  if (!guard.isLatest('source', token)) return
   deps.source.setSourceBusy(false)
   if (!baseResult.ok) {
     deps.source.setReadinessError(baseResult.error)
     deps.notice.setActionError(baseResult.error)
     return
   }
-  await verifyDefaultPoint(deps, baseResult.data, asset, version, kind)
+  await verifyDefaultPoint(deps, baseResult.data, { asset, version, kind, guard, token })
 }
 
-async function refreshAssets(deps: SourceActionDeps): Promise<void> {
+async function refreshAssets(
+  deps: SourceActionDeps,
+  guard: ReturnType<typeof useStudioRequestGuard>,
+): Promise<void> {
+  const token = guard.next('assets')
   const result = await listStudioAssets(deps.base)
+  if (!guard.isLatest('assets', token)) return
   if (result.ok) deps.source.setAssets(result.data)
   else deps.notice.setActionError(result.error)
 }
 
-async function handleCheckAsset(deps: SourceActionDeps): Promise<void> {
+async function handleCheckAsset(
+  deps: SourceActionDeps,
+  guard: ReturnType<typeof useStudioRequestGuard>,
+): Promise<void> {
   const asset = deps.source.assets.find((entry) => entry.id === deps.source.selectedAssetId)
   if (!asset || !asset.currentVersion) {
     deps.notice.setActionError({
@@ -167,7 +191,7 @@ async function handleCheckAsset(deps: SourceActionDeps): Promise<void> {
     })
     return
   }
-  await selectSourceVersion(deps, asset, asset.currentVersion, deps.source.sourceKind)
+  await selectSourceVersion(deps, asset, asset.currentVersion, deps.source.sourceKind, guard)
 }
 
 function handleSourceKindChange(deps: SourceActionDeps, kind: StudioSourceKind): void {
@@ -176,12 +200,13 @@ function handleSourceKindChange(deps: SourceActionDeps, kind: StudioSourceKind):
 }
 
 export function useStudioSourceActions(deps: SourceActionDeps) {
+  const guard = useStudioRequestGuard(deps.base)
   return {
-    refreshAssets: () => refreshAssets(deps),
+    refreshAssets: () => refreshAssets(deps, guard),
     handleSourceKindChange: (kind: StudioSourceKind) => handleSourceKindChange(deps, kind),
     selectSourceVersion: (asset: StudioAsset, version: StudioAssetVersion, kind: StudioSourceKind) =>
-      selectSourceVersion(deps, asset, version, kind),
-    handleCheckAsset: () => handleCheckAsset(deps),
+      selectSourceVersion(deps, asset, version, kind, guard),
+    handleCheckAsset: () => handleCheckAsset(deps, guard),
   }
 }
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import {
   cancelStudioJob,
   renewStudioJobAuthorization,
@@ -16,9 +16,10 @@ import {
   needsAuthorizationRenewal,
   TERMINAL_STATUSES,
 } from './frame-studio-workspace-model.ts'
+import { useStudioRequestGuard } from './frame-studio-request-control.ts'
 import type { StudioJobState, StudioNoticeState } from './frame-studio-workspace-state.ts'
 
-export type LifecycleActionDeps = {
+type LifecycleActionDeps = {
   readonly base: string
   readonly canWrite: boolean
   readonly jobs: StudioJobState
@@ -44,7 +45,8 @@ async function renewAuthorization(
   deps: LifecycleActionDeps,
   job: StudioJobView,
   mode: LifecycleMode,
-): Promise<void> {
+  guard: ReturnType<typeof useStudioRequestGuard>,
+): Promise<boolean> {
   if (!deps.canWrite) {
     deps.notice.setActionError({
       status: 403,
@@ -52,21 +54,33 @@ async function renewAuthorization(
       message: '只读成员不能续签任务授权',
       network: false,
     })
-    return
+    return false
   }
+  const lease = guard.begin('lifecycle')
+  if (!lease) return false
   deps.jobs.setLifecycleBusy('renew')
   deps.notice.setActionError(null)
-  const expiresAt = authorizationExpiryIso()
-  const result = await renewStudioJobAuthorization(deps.base, job.jobId, expiresAt)
-  deps.jobs.setLifecycleBusy(null)
-  if (!result.ok) {
-    deps.notice.setActionError(result.error)
-    return
+  try {
+    const expiresAt = authorizationExpiryIso()
+    const result = await renewStudioJobAuthorization(deps.base, job.jobId, expiresAt)
+    if (!guard.isCurrent(lease)) return false
+    if (!result.ok) {
+      deps.notice.setActionError(result.error)
+      return true
+    }
+    const renewed = result.data.job
+    applyJobUpdate(deps, renewed)
+    if (deps.jobs.activeJobIdRef.current === renewed.jobId) {
+      deps.notice.setNoticeSafe(renewalNotice(expiresAt, mode))
+    }
+    void deps.pollJob(renewed.jobId)
+    return true
+  } finally {
+    if (guard.isCurrent(lease)) {
+      deps.jobs.setLifecycleBusy(null)
+      guard.finish(lease)
+    }
   }
-  const renewed = result.data.job
-  applyJobUpdate(deps, renewed)
-  deps.notice.setNoticeSafe(renewalNotice(expiresAt, mode))
-  void deps.pollJob(renewed.jobId)
 }
 
 function cancelNotice(updated: StudioJobView): string {
@@ -82,9 +96,9 @@ function cancelNotice(updated: StudioJobView): string {
   return '取消中：已记录取消意图，等待平台权威终态确认。'
 }
 
-async function cancelTask(deps: LifecycleActionDeps): Promise<void> {
+function cancellableJob(deps: LifecycleActionDeps): StudioJobView | null {
   const job = deps.jobs.activeJob
-  if (!job) return
+  if (!job) return null
   if (!deps.canWrite) {
     deps.notice.setActionError({
       status: 403,
@@ -92,24 +106,47 @@ async function cancelTask(deps: LifecycleActionDeps): Promise<void> {
       message: '只读成员不能取消任务',
       network: false,
     })
-    return
+    return null
   }
-  if (TERMINAL_STATUSES.has(job.status) || isTerminalConflict(job) || isCancelling(job)) return
-  deps.jobs.setLifecycleBusy('cancel')
-  deps.notice.setActionError(null)
-  const result = await cancelStudioJob(deps.base, job.jobId)
-  deps.jobs.setLifecycleBusy(null)
-  if (!result.ok) {
-    deps.notice.setActionError(result.error)
-    return
-  }
-  const updated = result.data.job
-  applyJobUpdate(deps, updated)
-  deps.notice.setNoticeSafe(cancelNotice(updated))
-  void deps.pollJob(updated.jobId)
+  if (TERMINAL_STATUSES.has(job.status) || isTerminalConflict(job) || isCancelling(job)) return null
+  return job
 }
 
-async function retryFailedTask(deps: LifecycleActionDeps): Promise<void> {
+async function cancelTask(
+  deps: LifecycleActionDeps,
+  guard: ReturnType<typeof useStudioRequestGuard>,
+): Promise<void> {
+  const job = cancellableJob(deps)
+  if (!job) return
+  const lease = guard.begin('lifecycle')
+  if (!lease) return
+  deps.jobs.setLifecycleBusy('cancel')
+  deps.notice.setActionError(null)
+  try {
+    const result = await cancelStudioJob(deps.base, job.jobId)
+    if (!guard.isCurrent(lease)) return
+    if (!result.ok) {
+      deps.notice.setActionError(result.error)
+      return
+    }
+    const updated = result.data.job
+    applyJobUpdate(deps, updated)
+    if (deps.jobs.activeJobIdRef.current === updated.jobId) {
+      deps.notice.setNoticeSafe(cancelNotice(updated))
+    }
+    void deps.pollJob(updated.jobId)
+  } finally {
+    if (guard.isCurrent(lease)) {
+      deps.jobs.setLifecycleBusy(null)
+      guard.finish(lease)
+    }
+  }
+}
+
+async function retryFailedTask(
+  deps: LifecycleActionDeps,
+  guard: ReturnType<typeof useStudioRequestGuard>,
+): Promise<void> {
   const job = deps.jobs.activeJob
   if (!job || job.status !== 'failed') return
   if (!deps.canWrite) {
@@ -121,30 +158,41 @@ async function retryFailedTask(deps: LifecycleActionDeps): Promise<void> {
     })
     return
   }
+  const lease = guard.begin('lifecycle')
+  if (!lease) return
   deps.jobs.setLifecycleBusy('retry')
   deps.notice.setActionError(null)
-  const intentKey = newStudioIntentKey()
-  const result = await retryStudioJob(deps.base, job.jobId, {
-    intentKey,
-    authorizationExpiresAt: authorizationExpiryIso(),
-  })
-  deps.jobs.setLifecycleBusy(null)
-  if (!result.ok) {
-    deps.notice.setActionError(result.error)
-    return
+  try {
+    const intentKey = newStudioIntentKey()
+    const result = await retryStudioJob(deps.base, job.jobId, {
+      intentKey,
+      authorizationExpiresAt: authorizationExpiryIso(),
+    })
+    if (!guard.isCurrent(lease)) return
+    if (!result.ok) {
+      deps.notice.setActionError(result.error)
+      return
+    }
+    const next = result.data.job
+    if (deps.jobs.activeJobIdRef.current === job.jobId) {
+      deps.jobs.activeJobIdRef.current = next.jobId
+      deps.jobs.setActiveJob(next)
+      deps.jobs.setEvents([])
+      deps.jobs.setPreview(null)
+      deps.notice.setNoticeSafe(
+        result.data.replayed
+          ? `已按同一业务号找回手动重试新单 ${next.jobId}；原失败单 ${job.jobId} 证据保留。`
+          : `已由原失败单 ${job.jobId} 手动重试生成新单 ${next.jobId}；原失败证据与预留释放记录保留。`,
+      )
+    }
+    deps.jobs.setHistory((previous) => mergeStudioHistory(previous, next))
+    void deps.pollJob(next.jobId)
+  } finally {
+    if (guard.isCurrent(lease)) {
+      deps.jobs.setLifecycleBusy(null)
+      guard.finish(lease)
+    }
   }
-  const next = result.data.job
-  deps.jobs.activeJobIdRef.current = next.jobId
-  deps.jobs.setActiveJob(next)
-  deps.jobs.setEvents([])
-  deps.jobs.setPreview(null)
-  deps.jobs.setHistory((previous) => mergeStudioHistory(previous, next))
-  deps.notice.setNoticeSafe(
-    result.data.replayed
-      ? `已按同一业务号找回手动重试新单 ${next.jobId}；原失败单 ${job.jobId} 证据保留。`
-      : `已由原失败单 ${job.jobId} 手动重试生成新单 ${next.jobId}；原失败证据与预留释放记录保留。`,
-  )
-  void deps.pollJob(next.jobId)
 }
 
 function autoRenewKey(job: StudioJobView): string {
@@ -153,6 +201,19 @@ function autoRenewKey(job: StudioJobView): string {
 
 export function useStudioLifecycleActions(deps: LifecycleActionDeps) {
   const attemptedRef = useRef(new Set<string>())
+  const guard = useStudioRequestGuard(`${deps.base}|${deps.canWrite}`)
+  const setLifecycleBusy = deps.jobs.setLifecycleBusy
+  const renewAutomatically = useEffectEvent((job: StudioJobView) => {
+    void renewAuthorization(deps, job, 'auto', guard)
+  })
+
+  useEffect(() => {
+    attemptedRef.current.clear()
+  }, [deps.base])
+
+  useEffect(() => {
+    if (!deps.canWrite) setLifecycleBusy(null)
+  }, [deps.canWrite, setLifecycleBusy])
 
   useEffect(() => {
     const job = deps.jobs.activeJob
@@ -163,7 +224,7 @@ export function useStudioLifecycleActions(deps: LifecycleActionDeps) {
     const key = autoRenewKey(job)
     if (attemptedRef.current.has(key)) return
     attemptedRef.current.add(key)
-    void renewAuthorization(deps, job, 'auto')
+    renewAutomatically(job)
   }, [deps.jobs.activeJob, deps.canWrite])
 
   return {
@@ -171,10 +232,10 @@ export function useStudioLifecycleActions(deps: LifecycleActionDeps) {
       const job = deps.jobs.activeJob
       if (!job) return
       attemptedRef.current.delete(autoRenewKey(job))
-      void renewAuthorization(deps, job, 'manual')
+      void renewAuthorization(deps, job, 'manual', guard)
     },
-    handleCancel: () => void cancelTask(deps),
-    handleRetry: () => void retryFailedTask(deps),
+    handleCancel: () => void cancelTask(deps, guard),
+    handleRetry: () => void retryFailedTask(deps, guard),
   }
 }
 

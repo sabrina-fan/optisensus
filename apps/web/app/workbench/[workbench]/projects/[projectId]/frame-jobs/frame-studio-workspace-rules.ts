@@ -12,7 +12,7 @@ import {
 import type { FrameMapping, FrameMediaTime } from '../../../../../../lib/frame-studio-rational.ts'
 import type { FrameProofState, SourceSelection } from './frame-studio-workspace-model.ts'
 
-export type AttachRuleInput = {
+type AttachRuleInput = {
   readonly canWrite: boolean
   readonly attachmentCount: number
   readonly selectedSource: SourceSelection | null
@@ -35,7 +35,7 @@ export function attachDisabledReasonOf(input: AttachRuleInput): string {
   return ''
 }
 
-export type SubmitRuleInput = {
+type SubmitRuleInput = {
   readonly canWrite: boolean
   readonly processing: boolean
   readonly selectedSource: SourceSelection | null

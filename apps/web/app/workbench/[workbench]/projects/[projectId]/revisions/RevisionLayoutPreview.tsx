@@ -1,7 +1,8 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { prepareLayout } from '../../../../../../lib/edit-revision-client.ts'
 import type { RevisionWorkspaceData } from '../../../../../../lib/edit-revision-types.ts'
+import { useEditRevisionRequestControl } from './edit-revision-request-control.ts'
 import styles from './edit-revision.module.css'
 
 type Result = Awaited<ReturnType<typeof prepareLayout>>
@@ -16,29 +17,46 @@ export function useLayoutPreview(
   const [pending, setPending] = useState(false)
   const [error, showError] = useState('')
   const key = JSON.stringify([base, edit.version, edit.animationSnapshotDigest, slot])
+  const requestControl = useEditRevisionRequestControl(key)
+  useEffect(() => {
+    setPending(false)
+    showError('')
+  }, [key])
   const current = result?.key === key ? result : null
   const choices = edit.stage === 'screenshots' ? edit.layoutChoices : undefined
   const reset = (value: string) => {
+    requestControl.invalidate()
     clear()
     choose(value)
     setResult(null)
     showError('')
   }
   const prepare = async () => {
-    reset(slot)
+    const lease = requestControl.begin()
+    if (!lease) return
+    clear()
+    setResult(null)
+    showError('')
     setPending(true)
     try {
       const value = await prepareLayout(base, edit.version, slot)
+      if (!requestControl.isCurrent(lease)) return
       const image = new Image()
       image.src = value.previewUrl
       await image.decode().catch(() => {
-        throw new Error('预览图片无法加载，请重新生成')
+        if (requestControl.isCurrent(lease)) throw new Error('预览图片无法加载，请重新生成')
       })
+      if (!requestControl.isCurrent(lease)) return
       setResult({ ...value, key })
     } catch (e) {
-      showError(e instanceof Error ? e.message : '生成预览失败')
+      if (requestControl.isCurrent(lease)) {
+        showError(e instanceof Error ? e.message : '生成预览失败')
+      }
     } finally {
-      setPending(false)
+      if (requestControl.isCurrent(lease)) {
+        setPending(false)
+        requestControl.finish(lease)
+      }
     }
   }
   const control = choices?.length ? (

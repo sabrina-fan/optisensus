@@ -24,16 +24,25 @@ import {
   isVideoType,
   type UploadFlowState,
 } from './frame-studio-workspace-model.ts'
+import { useStudioRequestGuard } from './frame-studio-request-control.ts'
 import type { StudioSourceActions } from './frame-studio-source-actions.ts'
 import type { StudioNoticeState, StudioSourceState } from './frame-studio-workspace-state.ts'
+import { restorePendingUpload } from './frame-studio-upload-restore.ts'
 
-export type UploadActionDeps = {
+type UploadActionDeps = {
   readonly base: string
   readonly workspaceId: string
   readonly projectId: string
   readonly source: StudioSourceState
   readonly notice: StudioNoticeState
   readonly sourceActions: StudioSourceActions
+}
+
+type UploadAttempt = {
+  readonly deps: UploadActionDeps
+  readonly file: File
+  readonly record: PendingUploadRecord
+  readonly isCurrent: () => boolean
 }
 
 function writePending(deps: UploadActionDeps, record: PendingUploadRecord | null): void {
@@ -49,11 +58,11 @@ function savingFlow(upload: StudioUpload, record: PendingUploadRecord, message: 
 }
 
 async function beginUpload(
-  deps: UploadActionDeps,
+  attempt: UploadAttempt,
   upload: StudioUpload,
-  record: PendingUploadRecord,
   resume: boolean,
 ): Promise<StudioUpload> {
+  const { deps, record, isCurrent } = attempt
   deps.source.setSourceBusy(true)
   deps.notice.setActionError(null)
   deps.source.setUploadFlow({
@@ -66,7 +75,7 @@ async function beginUpload(
     kind: 'upload',
     uploadId: upload.uploadId,
   })
-  if (partialReadiness.ok && !resume) deps.source.setReadiness(partialReadiness.data)
+  if (isCurrent() && partialReadiness.ok && !resume) deps.source.setReadiness(partialReadiness.data)
   return upload
 }
 
@@ -80,12 +89,12 @@ function uploadPlanValid(upload: StudioUpload, file: File): boolean {
 }
 
 async function uploadOnePart(
-  deps: UploadActionDeps,
+  attempt: UploadAttempt,
   latest: StudioUpload,
-  record: PendingUploadRecord,
-  file: File,
   partNumber: number,
 ): Promise<boolean> {
+  const { deps, file, record, isCurrent } = attempt
+  if (!isCurrent()) return false
   const range = partRange(record.byteSize, latest.partSizeBytes, partNumber)
   const slice = file.slice(range.start, range.end)
   deps.source.setUploadFlow({
@@ -95,6 +104,7 @@ async function uploadOnePart(
     message: `上传第 ${partNumber}/${latest.partCount} 片`,
   })
   const uploaded = await uploadStudioPart(deps.base, latest, partNumber, slice)
+  if (!isCurrent()) return false
   if (!uploaded.ok) {
     const pendingState = failedFlow(
       latest,
@@ -107,7 +117,7 @@ async function uploadOnePart(
     writePending(deps, record)
     deps.notice.setActionError(uploaded.error)
     const view = await evaluateSourceReadiness(deps.base, { kind: 'upload', uploadId: latest.uploadId })
-    if (view.ok) deps.source.setReadiness(view.data)
+    if (isCurrent() && view.ok) deps.source.setReadiness(view.data)
     return false
   }
   Object.assign(latest, {
@@ -117,15 +127,12 @@ async function uploadOnePart(
   })
   deps.source.setUploadFlow(savingFlow(latest, record, `第 ${partNumber} 片已完成`))
   const race = await evaluateSourceReadiness(deps.base, { kind: 'upload', uploadId: latest.uploadId })
-  if (race.ok) deps.source.setReadiness(race.data)
+  if (isCurrent() && race.ok) deps.source.setReadiness(race.data)
   return true
 }
 
-async function completeUploadFlow(
-  deps: UploadActionDeps,
-  latest: StudioUpload,
-  record: PendingUploadRecord,
-): Promise<void> {
+async function completeUploadFlow(attempt: UploadAttempt, latest: StudioUpload): Promise<void> {
+  const { deps, record, isCurrent } = attempt
   deps.source.setUploadFlow({
     upload: latest,
     record,
@@ -140,6 +147,7 @@ async function completeUploadFlow(
     purpose: 'source',
     ...(asNewVersion ? { assetId: deps.source.selectedAssetId } : {}),
   })
+  if (!isCurrent()) return
   if (!complete.ok) {
     const pendingState = failedFlow(latest, record, `登记版本失败：${errorText(complete.error)}`)
     deps.source.setPendingUpload(pendingState)
@@ -156,9 +164,11 @@ async function completeUploadFlow(
   deps.source.setUploadFlow(savingFlow(doneUpload, record, `已登记版本 ${completed.version.versionId}`))
   deps.source.setSelectedAssetId(completed.asset.id)
   await deps.sourceActions.refreshAssets()
+  if (!isCurrent()) return
   deps.source.setSourceBusy(false)
   const kind: StudioSourceKind = deps.source.sourceKind
   await deps.sourceActions.selectSourceVersion(completed.asset, completed.version, kind)
+  if (!isCurrent()) return
   deps.source.setUploadFlow({
     upload: doneUpload,
     record,
@@ -178,17 +188,17 @@ async function verifiedParts(upload: StudioUpload, file: File) {
 }
 
 async function runUploadAttempt(
-  deps: UploadActionDeps,
+  attempt: UploadAttempt,
   upload: StudioUpload,
-  file: File,
-  record: PendingUploadRecord,
   resume: boolean,
 ): Promise<void> {
+  const { deps, file, record, isCurrent } = attempt
   if (
     !uploadPlanValid(upload, file) ||
     record.contentType !== upload.contentType ||
     !(await verifiedParts(upload, file))
   ) {
+    if (!isCurrent()) return
     deps.source.setSourceBusy(false)
     deps.notice.setActionError({
       status: 502,
@@ -198,17 +208,19 @@ async function runUploadAttempt(
     })
     return
   }
-  const latest = await beginUpload(deps, upload, record, resume)
+  if (!isCurrent()) return
+  const latest = await beginUpload(attempt, upload, resume)
+  if (!isCurrent()) return
   const missing = missingPartNumbers(latest)
   for (const partNumber of missing) {
-    if (deps.source.uploadCancelRef.current) return
-    const succeeded = await uploadOnePart(deps, latest, record, file, partNumber)
+    if (!isCurrent()) return
+    const succeeded = await uploadOnePart(attempt, latest, partNumber)
     if (!succeeded) return
   }
-  await completeUploadFlow(deps, latest, record)
+  await completeUploadFlow(attempt, latest)
 }
 
-async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
+async function handleStartUpload(deps: UploadActionDeps, isCurrent: () => boolean): Promise<void> {
   const file = deps.source.selectedFile
   if (!file) {
     deps.notice.setActionError({
@@ -230,11 +242,13 @@ async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
     return
   }
   const sha256 = await sha256OfBlob(file)
+  if (!isCurrent()) return
   const created = await createStudioUpload(deps.base, {
     fileName: file.name,
     contentType,
     byteSize: file.size,
   })
+  if (!isCurrent()) return
   if (!created.ok) {
     deps.notice.setActionError(created.error)
     return
@@ -251,20 +265,10 @@ async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
   }
   writePending(deps, record)
   deps.source.setPendingUpload({ upload, record, status: 'uploading', message: '上传会话已创建' })
-  await runUploadAttempt(deps, upload, file, record, false)
+  await runUploadAttempt({ deps, file, record, isCurrent }, upload, false)
 }
 
-async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
-  const file = deps.source.selectedFile
-  if (!file) {
-    deps.notice.setActionError({
-      status: 400,
-      code: 'FILE_REQUIRED',
-      message: '请重选同一文件以续传',
-      network: false,
-    })
-    return
-  }
+function resumeRecordOf(deps: UploadActionDeps, file: File): PendingUploadRecord | null {
   const record =
     deps.source.pendingUpload?.record ??
     readPendingUpload(window.localStorage, deps.workspaceId, deps.projectId)
@@ -275,7 +279,7 @@ async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
       message: '当前没有待续传上传',
       network: false,
     })
-    return
+    return null
   }
   if (file.name !== record.fileName || file.size !== record.byteSize) {
     deps.notice.setActionError({
@@ -284,9 +288,19 @@ async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
       message: '所选文件与待续传上传不一致，请选同一文件',
       network: false,
     })
-    return
+    return null
   }
+  return record
+}
+
+async function pendingResumeUpload(
+  deps: UploadActionDeps,
+  file: File,
+  record: PendingUploadRecord,
+  isCurrent: () => boolean,
+): Promise<StudioUpload | null> {
   const sha256 = await sha256OfBlob(file)
+  if (!isCurrent()) return null
   if (sha256 !== record.sha256) {
     deps.notice.setActionError({
       status: 400,
@@ -294,12 +308,13 @@ async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
       message: '文件摘要与待续传上传不一致，不能写入其他对象',
       network: false,
     })
-    return
+    return null
   }
   const fetched = await getStudioUpload(deps.base, record.uploadId, record.direct)
+  if (!isCurrent()) return null
   if (!fetched.ok) {
     deps.notice.setActionError(fetched.error)
-    return
+    return null
   }
   const upload = fetched.data.upload
   if (upload.status !== 'pending') {
@@ -309,9 +324,27 @@ async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
       message: '该上传已结束，不能续传',
       network: false,
     })
+    return null
+  }
+  return upload
+}
+
+async function handleResumeUpload(deps: UploadActionDeps, isCurrent: () => boolean): Promise<void> {
+  const file = deps.source.selectedFile
+  if (!file) {
+    deps.notice.setActionError({
+      status: 400,
+      code: 'FILE_REQUIRED',
+      message: '请重选同一文件以续传',
+      network: false,
+    })
     return
   }
-  await runUploadAttempt(deps, upload, file, record, true)
+  const record = resumeRecordOf(deps, file)
+  if (!record) return
+  const upload = await pendingResumeUpload(deps, file, record, isCurrent)
+  if (!upload) return
+  await runUploadAttempt({ deps, file, record, isCurrent }, upload, true)
 }
 
 function handleFileSelected(deps: UploadActionDeps, event: ChangeEvent<HTMLInputElement>): void {
@@ -320,52 +353,27 @@ function handleFileSelected(deps: UploadActionDeps, event: ChangeEvent<HTMLInput
   deps.notice.setActionError(null)
 }
 
-async function restorePendingUpload(deps: UploadActionDeps, isMounted: () => boolean): Promise<void> {
-  const record = readPendingUpload(window.localStorage, deps.workspaceId, deps.projectId)
-  if (!record) return
-  const result = await getStudioUpload(deps.base, record.uploadId)
-  if (!isMounted()) return
-  if (!result.ok) {
-    writePending(deps, null)
-    deps.source.setUploadFlow({
-      upload: {
-        uploadId: record.uploadId,
-        status: 'failed',
-        fileName: record.fileName,
-        contentType: record.contentType,
-        byteSize: record.byteSize,
-        partSizeBytes: 0,
-        partCount: 0,
-        uploadedParts: [],
-        expiresAt: '',
-      },
-      record,
-      status: 'failed',
-      message: errorText(result.error),
-    })
-    return
-  }
-  const upload = result.data.upload
-  if (upload.status === 'pending') {
-    deps.source.setPendingUpload({ upload, record, status: 'partial', message: '已加载待续传会话' })
-    deps.source.setUploadFlow({
-      upload,
-      record,
-      status: 'partial',
-      message: `可续传同一上传 ${upload.uploadId}`,
-    })
-    deps.notice.setNoticeSafe(`发现未完成上传 ${upload.uploadId}：重选同一文件后可续签续传`)
-  } else {
-    deps.source.setPendingUpload(null)
-  }
-}
-
 export function useStudioUploadActions(deps: UploadActionDeps) {
+  const guard = useStudioRequestGuard(`${deps.base}|${deps.workspaceId}|${deps.projectId}`)
+  const run = async (action: (isCurrent: () => boolean) => Promise<void>): Promise<void> => {
+    const lease = guard.begin('upload')
+    if (!lease) return
+    guard.next('restore')
+    const isCurrent = (): boolean => guard.isCurrent(lease)
+    try {
+      await action(isCurrent)
+    } finally {
+      if (isCurrent()) guard.finish(lease)
+    }
+  }
   return {
-    restorePending: (isMounted: () => boolean) => restorePendingUpload(deps, isMounted),
+    restorePending: (isMounted: () => boolean) => {
+      const token = guard.next('restore')
+      return restorePendingUpload(deps, isMounted, () => guard.isLatest('restore', token))
+    },
     handleFileSelected: (event: ChangeEvent<HTMLInputElement>) => handleFileSelected(deps, event),
-    handleStartUpload: () => handleStartUpload(deps),
-    handleResumeUpload: () => handleResumeUpload(deps),
+    handleStartUpload: () => run((isCurrent) => handleStartUpload(deps, isCurrent)),
+    handleResumeUpload: () => run((isCurrent) => handleResumeUpload(deps, isCurrent)),
   }
 }
 

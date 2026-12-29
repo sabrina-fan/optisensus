@@ -178,7 +178,7 @@ export default async function EditRevisionsPage(props: PageProps) {
         <RevisionsHeader back={ctx.back} detail={ctx.detail} project={ctx.project} />
         <CyProjectNav workspaceId={ctx.detail.workspace.id} projectId={ctx.project.id} current="revisions" />
         <EditRevisionWorkspace
-          key={ctx.editId + ctx.project.id}
+          key={`${ctx.detail.workspace.id}:${ctx.project.id}:${ctx.editId}`}
           workspaceId={ctx.detail.workspace.id}
           projectId={ctx.project.id}
           editId={ctx.editId}

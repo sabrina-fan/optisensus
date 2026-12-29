@@ -11,7 +11,6 @@
 }
 
 .panel {
-  padding: 18px 20px;
   display: grid;
   gap: 14px;
   min-width: 0;
@@ -24,9 +23,7 @@
 .subHead,
 .jobHead {
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 14px;
   min-width: 0;
 }
 

@@ -46,7 +46,8 @@ export function useStudioSourceState() {
   const [uploadFlow, setUploadFlow] = useState<UploadFlowState | null>(null)
   const [pendingUpload, setPendingUpload] = useState<UploadFlowState | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const uploadCancelRef = useRef(false)
+  const selectedSourceRef = useRef<SourceSelection | null>(selectedSource)
+  selectedSourceRef.current = selectedSource
   return {
     assets,
     setAssets,
@@ -71,7 +72,7 @@ export function useStudioSourceState() {
     pendingUpload,
     setPendingUpload,
     fileInputRef,
-    uploadCancelRef,
+    selectedSourceRef,
   }
 }
 

@@ -190,6 +190,7 @@ function FrameJobsPageView({
         ) : null}
         {studio ? (
           <FrameStudioWorkspace
+            key={`${detail.workspace.id}:${project.id}`}
             base={base}
             workspaceId={detail.workspace.id}
             projectId={project.id}
@@ -198,6 +199,7 @@ function FrameJobsPageView({
           />
         ) : (
           <FrameJobsWorkspace
+            key={`${detail.workspace.id}:${project.id}`}
             base={base}
             projectId={project.id}
             projectRevision={project.version}

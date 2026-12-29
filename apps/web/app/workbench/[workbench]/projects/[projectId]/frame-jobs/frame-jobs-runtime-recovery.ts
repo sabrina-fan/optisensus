@@ -36,24 +36,39 @@ export class FrameRecoveryOps {
     void this.stream.hydrateAndStream(next.jobId)
   }
 
-  private reconcileAfterRecover = async (jobId: string, job: FrameJobView): Promise<void> => {
+  private reconcileAfterRecover = async (
+    jobId: string,
+    job: FrameJobView,
+    scopeEpoch: number,
+    activationRef: string,
+  ): Promise<void> => {
     const core = this.core
     if (!core.options.canWrite || isTerminalStatus(job.status)) return
-    core.patch({ busy: 'reconcile' })
+    const reconcileToken = core.beginBusy('reconcile')
     const reconciled = await reconcileFrameJobRequest(core.options.base, jobId)
-    if (!core.mountedRef) return
-    core.patch({ busy: null })
+    if (core.isCurrent(scopeEpoch)) core.endBusy('reconcile', reconcileToken)
+    if (!core.isCurrent(scopeEpoch) || core.activationRef !== activationRef || core.jobRef?.jobId !== jobId)
+      return
     if (!reconciled.ok) return
     core.applyJob(reconciled.data.job)
     this.stream.afterReconciledJob(reconciled.data.job)
   }
 
-  loadJobById = async (jobId: string, autoReconcile: boolean): Promise<void> => {
+  private loadJobByIdWithToken = async (
+    jobId: string,
+    autoReconcile: boolean,
+    token: number,
+  ): Promise<void> => {
     const core = this.core
-    core.patch({ busy: 'load', actionError: null })
+    const scopeEpoch = core.scopeEpoch
+    const busyToken = core.beginBusy('load')
+    core.patch({ actionError: null })
     const result = await getFrameJobRequest(core.options.base, jobId)
-    if (!core.mountedRef) return
-    core.patch({ busy: null })
+    if (!core.isCurrent(scopeEpoch) || token !== core.jobRequestRef) {
+      core.endBusy('load', busyToken)
+      return
+    }
+    core.endBusy('load', busyToken)
     if (!result.ok) {
       const error =
         result.error.status === 404
@@ -63,19 +78,31 @@ export class FrameRecoveryOps {
       return
     }
     this.activateJob(result.data.job, false, `已找回取帧任务 ${jobId}。`)
-    if (autoReconcile) await this.reconcileAfterRecover(jobId, result.data.job)
+    if (autoReconcile) {
+      await this.reconcileAfterRecover(jobId, result.data.job, scopeEpoch, core.activationRef)
+    }
   }
 
-  private findByIntentKey = async (value: string): Promise<FrameJobView | undefined> => {
+  loadJobById = async (jobId: string, autoReconcile: boolean): Promise<void> => {
+    await this.loadJobByIdWithToken(jobId, autoReconcile, this.core.nextJobRequest())
+  }
+
+  private findByIntentKey = async (value: string, token: number): Promise<FrameJobView | undefined> => {
     const core = this.core
-    core.patch({ busy: 'load', actionError: null })
+    const scopeEpoch = core.scopeEpoch
+    const busyToken = core.beginBusy('load')
+    core.patch({ actionError: null })
     const listed = await listFrameJobsRequest(core.options.base)
-    if (!core.mountedRef) return undefined
-    core.patch({ busy: null })
+    if (!core.isCurrent(scopeEpoch) || token !== core.jobRequestRef) {
+      core.endBusy('load', busyToken)
+      return undefined
+    }
+    core.endBusy('load', busyToken)
     if (!listed.ok) {
       core.patch({ actionError: listed.error })
       return undefined
     }
+    core.nextHistoryRequest()
     core.patch({ history: listed.data.slice(0, 20) })
     const found = listed.data.find((entry) => entry.intentKey === value)
     if (!found) {
@@ -91,22 +118,29 @@ export class FrameRecoveryOps {
       this.core.patch({ actionError: localError('请输入业务号或任务号。', 'INVALID_INPUT') })
       return
     }
+    const token = this.core.nextJobRequest()
     if (value.startsWith('tsk_')) {
-      await this.loadJobById(value, true)
+      await this.loadJobByIdWithToken(value, true, token)
       return
     }
-    const found = await this.findByIntentKey(value)
+    const found = await this.findByIntentKey(value, token)
     if (!found) return
+    if (!this.core.isCurrent(this.core.scopeEpoch) || token !== this.core.jobRequestRef) return
     this.activateJob(found, true, `已按业务号 ${value} 找回原单 ${found.jobId}。`)
-    await this.reconcileAfterRecover(found.jobId, found)
+    await this.reconcileAfterRecover(found.jobId, found, this.core.scopeEpoch, this.core.activationRef)
   }
 
   loadHistory = async (): Promise<void> => {
     const core = this.core
-    core.update((previous) => (previous.busy === null ? { ...previous, busy: 'history' } : previous))
+    const scopeEpoch = core.scopeEpoch
+    const token = core.nextHistoryRequest()
+    const busyToken = core.beginBusyIfIdle('history')
     const result = await listFrameJobsRequest(core.options.base)
-    if (!core.mountedRef) return
-    core.update((previous) => (previous.busy === 'history' ? { ...previous, busy: null } : previous))
+    if (!core.isCurrent(scopeEpoch) || token !== core.historyRequestRef) {
+      if (busyToken !== null) core.endBusy('history', busyToken)
+      return
+    }
+    if (busyToken !== null) core.endBusy('history', busyToken)
     if (result.ok) core.patch({ history: result.data.slice(0, 20) })
     else if (!result.error.network) core.patch({ actionError: result.error })
   }

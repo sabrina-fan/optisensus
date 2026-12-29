@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
 import { formatIso, revisionActionLabel, shortDigest } from '../../../../../../lib/edit-revision-model.ts'
 import type { RevisionWorkspaceData } from '../../../../../../lib/edit-revision-types.ts'
+import { useRevisionUndoInput } from './revision-undo-input.ts'
 import styles from './edit-revision.module.css'
 
 function RevisionListItem({
@@ -99,9 +99,9 @@ function UndoControls({
   canWrite: boolean
   canUndo: boolean
   busy: string | null
-  onUndo: (reason: string) => void
+  onUndo: (reason: string) => Promise<boolean>
 }) {
-  const [reason, setReason] = useState('')
+  const { reason, setReason, undo } = useRevisionUndoInput(onUndo)
   return (
     <>
       <label className={styles.field}>
@@ -123,10 +123,7 @@ function UndoControls({
           type="button"
           className="os-button os-button--ghost"
           disabled={!canWrite || !canUndo || busy !== null}
-          onClick={() => {
-            onUndo(reason)
-            setReason('')
-          }}
+          onClick={() => void undo()}
           data-testid="rev-undo-button"
         >
           {busy === 'undo' ? '正在撤销…' : '撤销上一修订'}
@@ -145,7 +142,7 @@ export function RevisionHistoryPanel({
   data: RevisionWorkspaceData
   canWrite: boolean
   busy: string | null
-  onUndo: (reason: string) => void
+  onUndo: (reason: string) => Promise<boolean>
 }) {
   const canUndo = data.revisions.length > 1 && data.currentRevision.parentRevision !== null
   return (

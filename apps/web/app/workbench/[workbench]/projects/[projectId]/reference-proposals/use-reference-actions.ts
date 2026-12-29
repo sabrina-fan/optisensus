@@ -13,22 +13,44 @@ import {
 import { layoutNameOf } from '../../../../../../lib/reference-proposal-model.ts'
 import type { ReferenceProposalContent } from '../../../../../../lib/reference-proposal-types.ts'
 import type { ReferenceDocumentsController } from './use-reference-documents.ts'
+import type { ReferenceRequestControl } from './reference-request-control.ts'
 
-type RunTask = (label: string, task: () => Promise<string>, fallback: string) => Promise<void>
+type DocumentPatch = Parameters<ReferenceDocumentsController['patch']>[0]
+type TaskResult = { readonly changes: DocumentPatch; readonly notice: string }
+type RunTask = (
+  label: string,
+  task: (isCurrent: () => boolean) => Promise<TaskResult | null>,
+  fallback: string,
+) => Promise<void>
 
-function useReferenceTaskRunner(docs: ReferenceDocumentsController): RunTask {
+function useReferenceTaskRunner(
+  docs: ReferenceDocumentsController,
+  control: ReferenceRequestControl,
+): RunTask {
   const setState = docs.patch
   return useCallback(
-    async (label: string, task: () => Promise<string>, fallback: string) => {
-      setState({ busy: label, error: null, notice: null })
+    async (label, task, fallback) => {
+      const lease = control.begin()
+      if (!lease) return
+      setState({ busy: label, loading: false, error: null, notice: null })
+      let settled = false
       try {
-        const notice = await task()
-        setState({ busy: null, notice })
+        const result = await task(() => control.isCurrent(lease))
+        if (!control.isCurrent(lease) || !result) return
+        settled = true
+        setState({ ...result.changes, busy: null, notice: result.notice })
       } catch (cause) {
+        if (!control.isCurrent(lease)) return
+        settled = true
         setState({ busy: null, error: referenceErrorText(cause, fallback) })
+      } finally {
+        if (control.isCurrent(lease)) {
+          if (!settled) setState({ busy: null })
+          control.finish(lease)
+        }
       }
     },
-    [setState],
+    [control, setState],
   )
 }
 
@@ -55,7 +77,7 @@ function useReferenceAnalyzer(base: string, docs: ReferenceDocumentsController, 
       }
       await run(
         'analyzing',
-        async () => {
+        async (isCurrent) => {
           const analysis = await analyzeReference(base, {
             ...(sampling ? { sampling } : {}),
             assetId: asset.assetId,
@@ -63,15 +85,19 @@ function useReferenceAnalyzer(base: string, docs: ReferenceDocumentsController, 
             startSeconds: start,
             endSeconds: end,
           })
+          if (!isCurrent()) return null
           const overview = await fetchReferenceOverview(base)
-          patch({
-            overview,
-            selectedAnalysis: analysis,
-            selectedProposalId: null,
-            startSeconds: String(analysis.interval.startSeconds),
-            endSeconds: String(analysis.interval.endSeconds),
-          })
-          return `已分析 ${analysis.source.fileName} 的 ${analysis.interval.startSeconds}–${analysis.interval.endSeconds} 秒区间，提取 ${analysis.frameCount} 张关键帧。`
+          if (!isCurrent()) return null
+          return {
+            changes: {
+              overview,
+              selectedAnalysis: analysis,
+              selectedProposalId: null,
+              startSeconds: String(analysis.interval.startSeconds),
+              endSeconds: String(analysis.interval.endSeconds),
+            },
+            notice: `已分析 ${analysis.source.fileName} 的 ${analysis.interval.startSeconds}–${analysis.interval.endSeconds} 秒区间，提取 ${analysis.frameCount} 张关键帧。`,
+          }
         },
         '参考片区间分析失败',
       )
@@ -81,21 +107,24 @@ function useReferenceAnalyzer(base: string, docs: ReferenceDocumentsController, 
 }
 
 function useLayoutCreator(base: string, docs: ReferenceDocumentsController, run: RunTask) {
-  const patch = docs.patch
   return useCallback(
     async (layoutKey: string) => {
       await run(
         'layout',
-        async () => {
+        async (isCurrent) => {
           const proposal = await createReferenceLayoutProposal(base, { layoutKey })
+          if (!isCurrent()) return null
           const overview = await fetchReferenceOverview(base)
-          patch({ overview, selectedProposalId: proposal.proposalId })
-          return `已基于「${layoutNameOf(overview.layouts, layoutKey)}」生成排版提案，可编辑后启用。`
+          if (!isCurrent()) return null
+          return {
+            changes: { overview, selectedProposalId: proposal.proposalId },
+            notice: `已基于「${layoutNameOf(overview.layouts, layoutKey)}」生成排版提案，可编辑后启用。`,
+          }
         },
         '排版提案生成失败',
       )
     },
-    [base, patch, run],
+    [base, run],
   )
 }
 
@@ -113,11 +142,15 @@ function useProposalGenerator(base: string, docs: ReferenceDocumentsController, 
     }
     await run(
       'proposal',
-      async () => {
+      async (isCurrent) => {
         const proposal = await createReferenceProposal(base, selectedAnalysis.analysisId, { profileKey })
+        if (!isCurrent()) return null
         const overview = await fetchReferenceOverview(base)
-        patch({ overview, selectedProposalId: proposal.proposalId })
-        return '已通过统一模型网关生成风格提案，可编辑后启用。'
+        if (!isCurrent()) return null
+        return {
+          changes: { overview, selectedProposalId: proposal.proposalId },
+          notice: '已通过统一模型网关生成风格提案，可编辑后启用。',
+        }
       },
       '参考片风格提案生成失败',
     )
@@ -125,43 +158,53 @@ function useProposalGenerator(base: string, docs: ReferenceDocumentsController, 
 }
 
 function useProposalEditor(base: string, docs: ReferenceDocumentsController, run: RunTask) {
-  const patch = docs.patch
   return useCallback(
     async (proposalId: string, expectedRevision: number, changes: Partial<ReferenceProposalContent>) =>
       run(
         'saving',
-        async () => {
+        async (isCurrent) => {
           const updated = await editReferenceProposal(base, proposalId, { expectedRevision, changes })
+          if (!isCurrent()) return null
           const overview = await fetchReferenceOverview(base)
-          patch({ overview, selectedProposalId: updated.proposalId })
-          return `已保存风格提案修订 v${updated.revision}，原始提案与历史版本保留。`
+          if (!isCurrent()) return null
+          return {
+            changes: { overview, selectedProposalId: updated.proposalId },
+            notice: `已保存风格提案修订 v${updated.revision}，原始提案与历史版本保留。`,
+          }
         },
         '风格提案保存失败',
       ),
-    [base, patch, run],
+    [base, run],
   )
 }
 
 function useProposalActivator(base: string, docs: ReferenceDocumentsController, run: RunTask) {
-  const patch = docs.patch
   return useCallback(
     async (proposalId: string) =>
       run(
         'activating',
-        async () => {
+        async (isCurrent) => {
           const updated = await activateReferenceProposal(base, proposalId)
+          if (!isCurrent()) return null
           const overview = await fetchReferenceOverview(base)
-          patch({ overview, selectedProposalId: updated.proposalId })
-          return `已启用「${updated.content.title}」。`
+          if (!isCurrent()) return null
+          return {
+            changes: { overview, selectedProposalId: updated.proposalId },
+            notice: `已启用「${updated.content.title}」。`,
+          }
         },
         '风格提案启用失败',
       ),
-    [base, patch, run],
+    [base, run],
   )
 }
 
-export function useReferenceActions(base: string, docs: ReferenceDocumentsController) {
-  const run = useReferenceTaskRunner(docs)
+export function useReferenceActions(
+  base: string,
+  docs: ReferenceDocumentsController,
+  control: ReferenceRequestControl,
+) {
+  const run = useReferenceTaskRunner(docs, control)
   const analyze = useReferenceAnalyzer(base, docs, run)
   const createLayout = useLayoutCreator(base, docs, run)
   const generateProposal = useProposalGenerator(base, docs, run)
