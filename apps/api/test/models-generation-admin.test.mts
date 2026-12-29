@@ -53,11 +53,15 @@ async function assertCustomGenerationRejections(): Promise<void> {
     { aspectRatio: '16:9' },
   ]
   for (const [index, overrides] of cases.entries()) {
-    const rejected = await flow.postGeneration(
-      fx,
-      fx.projectA.id,
-      flow.generationBody(`gen-custom-reject-${index}`, { profileKey: 'generation-custom', ...overrides }),
-    )
+    const request = flow.generationBody(`gen-custom-reject-${index}`, {
+      profileKey: 'generation-custom',
+      ...overrides,
+    })
+    if (request.kind === 'video') {
+      await gen.assertUnsupportedVideo(fx, request, 'vendor-l-generation-custom-v1')
+      continue
+    }
+    const rejected = await flow.postGeneration(fx, fx.projectA.id, request)
     assertApiError(rejected, 422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', '模型不支持该生成参数组合')
   }
   assert.equal(fx.harness.simulator.operations.length, operationsAfter)

@@ -7,6 +7,7 @@ import {
 } from '../../../../infrastructure/database/support/mp-005-assets.mts'
 import {
   holdRequests,
+  postGeneration,
   releaseHoldRequests,
   type GeneratedRegistrationView,
   type GenerationArtifactView,
@@ -15,6 +16,30 @@ import {
   type GenerationResponse,
 } from './mp-005-generation-flow.mts'
 import type { SimRequestRecord } from './mp-005-simulator-types.mts'
+import { assertApiError } from './mp-005-test-support.mts'
+import { projectModelsPath } from './mp-005-harness.mts'
+
+export async function assertUnsupportedVideo(
+  fx: GenerationFixture,
+  request: Record<string, unknown>,
+  modelId: string,
+) {
+  const { harness, sc, projectA } = fx
+  const before = harness.simulator.requests.length
+  const unconfirmed = await postGeneration(fx, projectA.id, request)
+  assertApiError(unconfirmed, 409, 'PRICE_CHANGED', '请先核对并确认视频费用')
+  assert.equal(harness.simulator.requests.length, before)
+  const quote = await harness.request(projectModelsPath(sc, projectA.id, '/generate/video/quote'), {
+    method: 'POST',
+    cookie: sc.group.account.cookie,
+    body: { ...request, expectedModel: { modelId, configVersion: 1 } },
+  })
+  assertApiError(quote, 422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', '模型不支持该生成参数组合')
+  assert.equal(harness.simulator.requests.length, before + 1)
+  const lookup = harness.simulator.requests[before]!
+  assert.equal(lookup.method, 'GET')
+  assert.match(lookup.path, /^\/v1\/models\/capabilities/u)
+}
 
 export type ArtifactExpectation = {
   readonly projectId: string

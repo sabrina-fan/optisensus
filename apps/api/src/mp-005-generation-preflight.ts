@@ -234,12 +234,12 @@ function referencesFailure(
   profile: ModelCapabilityView,
   submission: ModelGenerationSubmission,
   mediaTypes: readonly string[],
-  videoConfig?: ModelCapabilityView['generation'],
+  generation?: ModelCapabilityView['generation'],
 ): GenerationPreflightResult | undefined {
   const references = submission.references
-  const limit = videoConfig?.maxReferences ?? maxReferencesOf(profile.capabilities)
+  const limit = generation?.maxReferences ?? maxReferencesOf(profile.capabilities)
   if (references.length > limit) return combinationUnsupported()
-  const roles = videoConfig ? new Set(videoConfig.referenceRoles) : allowedRolesOf(profile.capabilities)
+  const roles = generation ? new Set(generation.referenceRoles) : allowedRolesOf(profile.capabilities)
   const singletons = new Set<ModelGenerationReferenceRole>()
   for (const [index, reference] of references.entries()) {
     const mediaType = mediaTypes[index]
@@ -249,6 +249,34 @@ function referencesFailure(
     }
   }
   return undefined
+}
+
+function supportedImageReferences(submission: ModelGenerationSubmission, types: readonly string[]) {
+  return (
+    submission.references.every(
+      (ref) => ref.role === 'reference' && ref.assetUri === undefined && ref.realPerson === undefined,
+    ) && types.every((type) => ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(type))
+  )
+}
+
+// 百炼的图片档案只在 parameters 中声明提示词，比例、张数和参考能力由 generation 发布。
+function bailianImageFailure(
+  profile: ModelCapabilityView,
+  submission: ModelGenerationSubmission,
+  mediaTypes: readonly string[],
+) {
+  const config = profile.generation
+  const { aspectRatio, resolution, workflow } = submission
+  if (
+    !config?.kinds.includes('image') ||
+    (submission.count ?? 1) > config.maxCount ||
+    (aspectRatio !== undefined && !config.aspectRatios.includes(aspectRatio)) ||
+    resolution !== undefined ||
+    workflow !== undefined ||
+    !supportedImageReferences(submission, mediaTypes)
+  )
+    return combinationUnsupported()
+  return referencesFailure(profile, submission, mediaTypes, config)
 }
 
 function countFailure(
@@ -336,6 +364,25 @@ function videoFailure(
   return combinationUnsupported()
 }
 
+function sceneFailure(
+  profile: ModelCapabilityView,
+  submission: ModelGenerationSubmission,
+  mediaTypes: readonly string[],
+  parameters: Record<string, unknown>,
+  context: 'preflight' | 'video-order',
+) {
+  if (usesVideoAdapter(profile, submission)) {
+    const reason = videoSceneFailure(profile, submission, mediaTypes, parameters)
+    if (reason) return videoFailure(reason, profile, context)
+    return referencesFailure(profile, submission, mediaTypes, profile.generation)
+  }
+  if (profile.provider === 'bailian' && submission.kind === 'image') {
+    if (typeof parameters.prompt !== 'string' || !parameters.prompt.trim()) return invalidParameters()
+    return bailianImageFailure(profile, submission, mediaTypes)
+  }
+  return optionsFailure(profile, submission) ?? referencesFailure(profile, submission, mediaTypes)
+}
+
 export function preflightGeneration(
   profile: ModelCapabilityView,
   submission: ModelGenerationSubmission,
@@ -348,19 +395,6 @@ export function preflightGeneration(
   const parameters = normalizePreflightParameters(profile.parameters, submission.parameters)
   if (parameters === undefined) return invalidParameters()
   if (mediaTypes.length !== submission.references.length) return combinationUnsupported()
-  if (video) {
-    const reason = videoSceneFailure(profile, submission, mediaTypes, parameters)
-    if (reason) return videoFailure(reason, profile, context)
-  } else {
-    const options = optionsFailure(profile, submission)
-    if (options !== undefined) return options
-  }
-  const references = referencesFailure(
-    profile,
-    submission,
-    mediaTypes,
-    video ? profile.generation : undefined,
-  )
-  if (references !== undefined) return references
-  return buildPlan(profile, submission, mediaTypes, parameters)
+  const unsupported = sceneFailure(profile, submission, mediaTypes, parameters, context)
+  return unsupported ?? buildPlan(profile, submission, mediaTypes, parameters)
 }

@@ -3,6 +3,9 @@ import { after, before, test } from 'node:test'
 import { invalidInputBody } from './support/permissions-http-flow.mts'
 import * as flow from './support/mp-005-generation-flow.mts'
 import * as gen from './support/mp-005-generation-asserts.mts'
+import { projectModelsPath } from './support/mp-005-harness.mts'
+import { seedLProfile } from './support/mp-005-l-fixtures.mts'
+import { usagePath, type SummaryView } from './support/budgeted-call-http-fixtures.mts'
 import { assertApiError, assertNoInternalLeak } from './support/mp-005-test-support.mts'
 
 let fx: flow.GenerationFixture
@@ -103,6 +106,12 @@ function combinationCases(): [string, Record<string, unknown>][] {
 
 async function assertUnsupportedCombinations(): Promise<void> {
   for (const [key, request] of combinationCases()) {
+    // IC 视频在核价时校验组合，未确认的直接提交必须更早拒绝。
+    if (request.kind === 'video') {
+      const modelId = request.profileKey === 'image-default' ? 'vendor-l-image-v1' : 'vendor-l-video-v1'
+      await gen.assertUnsupportedVideo(fx, request, modelId)
+      continue
+    }
     const before = fx.harness.simulator.requests.length
     const response = await flow.postGeneration(fx, fx.projectA.id, request)
     assertApiError(response, 422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', '模型不支持该生成参数组合')
@@ -191,6 +200,115 @@ before(async () => {
 after(async () => {
   await fx?.close()
 })
+
+function seedBailianImage(profileKey: string) {
+  seedLProfile(fx.harness.simulator, fx.ns, {
+    profileKey,
+    provider: 'bailian',
+    credentialAlias: 'image-bailian',
+    modelId: 'qwen-image-3.0',
+    purpose: 'media.generate',
+    capabilities: ['generation.image'],
+    parameters: { prompt: { type: 'string', required: true } },
+    generation: {
+      kinds: ['image'],
+      aspectRatios: ['1:1', '9:16'],
+      resolutions: [],
+      workflows: [],
+      maxCount: 2,
+      maxReferences: 1,
+      referenceRoles: ['reference'],
+    },
+  })
+}
+
+async function imageUsage() {
+  const summary = await fx.harness.request(usagePath(fx.sc, '/summary'), {
+    cookie: fx.sc.group.account.cookie,
+  })
+  assert.equal(summary.status, 200, summary.text)
+  const { ledgerEntries, reservations } = summary.body as SummaryView
+  return { ledgerEntries, reservations }
+}
+
+test('IC-007 百炼图片按已发布的比例、张数和参考范围预检，成功和拒绝均不派单', async () => {
+  const profileKey = 'image-bailian-published'
+  const parameters = { prompt: '几何教具' }
+  const { simulator } = fx.harness
+  seedBailianImage(profileKey)
+  const initialUsage = await imageUsage()
+  const before = simulator.requests.length
+  const operations = simulator.operations.length
+  const image = ref('reference', flow.GEN_IMAGE_OWNER, flow.GEN_IMAGE_OWNER_VERSION)
+  const check = (options: Record<string, unknown>) =>
+    fx.harness.request(projectModelsPath(fx.sc, fx.projectA.id, '/generate/preflight'), {
+      method: 'POST',
+      cookie: fx.sc.group.account.cookie,
+      body: body('gen-bailian-check', { profileKey, parameters, aspectRatio: '1:1', ...options }),
+    })
+  for (const [aspectRatio, count, references] of [
+    ['1:1', 1, []],
+    ['9:16', 2, [image]],
+  ] as const) {
+    const ok = await check({ aspectRatio, count, references })
+    assert.equal(ok.status, 200, ok.text)
+    assert.deepEqual(ok.body, {
+      status: 'ok',
+      preflight: {
+        profileKey,
+        configVersion: 1,
+        kind: 'image',
+        parameters,
+        aspectRatio,
+        count,
+        references: references.map((item) => ({ ...item, mediaType: 'image/png' })),
+      },
+    })
+  }
+  await assertBailianRejections(check)
+  assert.equal(simulator.operations.length, operations)
+  assert.ok(
+    simulator.requests
+      .slice(before)
+      .every((r) => r.method === 'GET' && r.path.startsWith('/v1/models/capabilities')),
+  )
+  assert.deepEqual(await imageUsage(), initialUsage)
+})
+
+async function assertBailianRejections(
+  check: (options: Record<string, unknown>) => ReturnType<typeof flow.postGeneration>,
+) {
+  const image = ref('reference', flow.GEN_IMAGE_OWNER, flow.GEN_IMAGE_OWNER_VERSION)
+  for (const options of [
+    { aspectRatio: '4:3' },
+    { count: 3 },
+    { resolution: '720p' },
+    { references: [image, image] },
+    { workflow: { key: 'upscale', version: 'v1' } },
+    { references: [{ ...image, role: 'mask' }] },
+    { references: [{ ...image, realPerson: true }] },
+    { references: [ref('reference', flow.GEN_VIDEO, flow.GEN_VIDEO_VERSION)] },
+  ]) {
+    assertApiError(
+      await check(options),
+      422,
+      'MODEL_GENERATION_COMBINATION_UNSUPPORTED',
+      '模型不支持该生成参数组合',
+    )
+  }
+  assertApiError(
+    await check({ parameters: { prompt: ' ' } }),
+    400,
+    'MODEL_INVALID_PARAMETERS',
+    '模型参数不合法',
+  )
+  assertApiError(
+    await check({ expectedModel: { modelId: 'qwen-image-3.0', configVersion: 2 } }),
+    409,
+    'MODEL_CONFIG_CHANGED',
+    '模型配置已更新，请重新核价',
+  )
+}
 
 test('MP-005-I 拒绝不支持的生成参数形态、组合与未授权参考素材', async () => {
   const assetsBefore = await gen.projectAssetCount(fx, fx.projectA.id)
