@@ -9,15 +9,25 @@
 }
 .entry {
   margin-bottom: 16px;
+  justify-content: flex-end;
   font-size: 14px;
 }
-.entry > span,
 .dialog p,
 .dialog footer span,
 .catalog h3 {
   color: var(--os-color-text-muted);
   font-size: 13px;
   line-height: 1.6;
+}
+.entry strong {
+  margin-right: auto;
+}
+.tabs button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tabs + .tabs {
+  margin-top: 8px;
 }
 .dialog {
   box-sizing: border-box;
@@ -169,9 +179,6 @@
   .columns {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-  }
-  .entry > span {
-    flex-basis: 100%;
   }
   .dialog header {
     padding: 8px 14px;

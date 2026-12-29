@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { bundleFixture, bundleItem } from '../../api/test/support/bundle-fixtures.mts'
 import { harnessAdminSession } from '../../api/test/support/platform-admin-http.mts'
 import { login, withAssistant, type Harness } from './support/qa-ica-browser.mts'
@@ -37,6 +37,22 @@ async function publish(page: Page, h: Harness, origin: string, release: string) 
   await expect(page.getByRole('status')).toContainText('已发布')
 }
 
+async function verifyDraft(page: Page, dialog: Locator) {
+  const reads: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/bundles')) reads.push(r.url())
+  })
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(dialog.getByRole('button', { name: /02.*灯火/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(dialog.getByLabel('镜头标题')).toHaveValue('灯火')
+  }
+  expect(reads).toEqual([])
+  page.once('dialog', (prompt) => void prompt.dismiss())
+  await page.keyboard.press('Escape')
+  await expect(dialog.getByLabel('镜头标题')).toHaveValue('灯火')
+}
+
 test('IC-015 正式逐镜入口导入工程、编辑并重开副本，保留原映射且不调用模型', async ({ page }, info) => {
   const files = bundleFixture()
   try {
@@ -60,14 +76,21 @@ test('IC-015 正式逐镜入口导入工程、编辑并重开副本，保留原�
         const dialog = page.getByRole('dialog', { name: '逐镜复刻工程' })
         await dialog.getByRole('button', { name: '沿河漫步' }).click()
         await expect(dialog.getByText(/摘要与工程记录不一致/)).toBeVisible()
+        const second = dialog.getByRole('button', { name: /02.*入夜/ })
+        await second.click()
+        await dialog.getByRole('button', { name: '上一镜' }).click()
+        await expect(dialog.getByLabel('镜头标题')).toHaveValue('清晨')
+        await dialog.getByRole('button', { name: '下一镜' }).click()
         await dialog.getByRole('button', { name: '导入为可编辑副本' }).click()
         await expect(dialog.getByText(/已导入.*1/)).toBeVisible()
-        await dialog.getByRole('button', { name: /02.*入夜/ }).click()
+        await expect(second).toHaveAttribute('aria-pressed', 'true')
         await dialog.getByLabel('镜头标题').fill('灯火')
+        await verifyDraft(page, dialog)
         await dialog.getByRole('button', { name: '保存副本' }).click()
         await expect(dialog.getByText(/已保存.*2/)).toBeVisible()
         await page.reload()
-        await open.click()
+        await page.getByRole('button', { name: '最近工程', exact: true }).click()
+        await expect(dialog.getByRole('heading', { level: 3 }).first()).toContainText('我的副本')
         await dialog.getByRole('button', { name: /沿河漫步.*副本/ }).click()
         await dialog.getByRole('button', { name: /02.*灯火/ }).click()
         await expect(dialog.getByLabel('镜头标题')).toHaveValue('灯火')

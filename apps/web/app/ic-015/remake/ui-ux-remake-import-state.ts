@@ -66,6 +66,7 @@ export function useImport(workspaceId: string) {
   const { project, setProject, dirty, setDirty, operation, allowed, setAllowed, edit } = useDraft()
   const { run, discard, setMessage, busy, message, error } = operation
   const request = useRef('')
+  const [index, setIndex] = useState(0)
   async function list() {
     const result = await client.list()
     setAllowed(result.canWrite)
@@ -77,6 +78,7 @@ export function useImport(workspaceId: string) {
       const next = readProject(await client.detail(id))
       request.current = ''
       setProject(next)
+      setIndex(0)
       setDirty(false)
     })
   }
@@ -98,6 +100,8 @@ export function useImport(workspaceId: string) {
     })
   }
   return {
+    index,
+    setIndex,
     items,
     project,
     allowed,

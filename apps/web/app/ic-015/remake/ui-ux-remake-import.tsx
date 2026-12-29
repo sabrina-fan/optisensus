@@ -1,19 +1,20 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { asRecord } from '../../../lib/identity-client.ts'
-import { bundleClient } from '../../../lib/bundles.ts'
-import type { Project } from './ui-ux-remake-import-model.ts'
+import { Preview, ShotPicker, Shots } from './ui-ux-remake-import-editor.tsx'
 import { useImport } from './ui-ux-remake-import-state.ts'
 import base from './Remake.module.css'
 import css from './ui-ux-remake-import.module.css'
 
 type State = ReturnType<typeof useImport>
 
-function Catalog({ state }: { state: State }) {
+type Entry = 'shared' | 'copy'
+
+function Catalog({ state, entry }: { state: State; entry: Entry }) {
+  const groups: Entry[] = entry === 'shared' ? ['shared', 'copy'] : ['copy', 'shared']
   return (
     <aside className={css.catalog} aria-label="工程列表">
-      {(['shared', 'copy'] as const).map((mode) => {
+      {groups.map((mode) => {
         const rows = state.items.filter((i) => i.visibility === mode)
         return (
           <section key={mode}>
@@ -38,99 +39,6 @@ function Catalog({ state }: { state: State }) {
         刷新列表
       </button>
     </aside>
-  )
-}
-
-function Preview({ project, workspaceId }: { project: Project; workspaceId: string }) {
-  const { row, review } = project
-  const labels = asRecord(row.payload.labels)
-  const videos = row.media.filter((m) => m.contentType === 'video/mp4')
-  const original = videos.find((v) => v.sha256 === review.fileHash)
-  const [key, setKey] = useState(original?.key ?? '')
-  const selected = videos.find((m) => m.key === key)
-  const label = (id: string) => (typeof labels?.[id] === 'string' ? labels[id] : id)
-  return (
-    <div className={css.preview}>
-      {selected ? (
-        <video
-          key={key}
-          controls
-          playsInline
-          preload="metadata"
-          aria-label="工程视频预览"
-          src={bundleClient(workspaceId, 'ic').mediaURL(row.id, key)}
-        />
-      ) : (
-        <p>暂无匹配的复核成片</p>
-      )}
-      {videos.length > 0 && (
-        <label>
-          预览素材
-          <select value={key} onChange={(e) => setKey(e.target.value)}>
-            {!original && <option value="">选择素材</option>}
-            {videos.map((v) => (
-              <option key={v.key} value={v.key}>
-                {v === original ? '复核成片 · ' : ''}
-                {label(v.key)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <p>预览来自原包，编辑文案不会重新生成视频。</p>
-      {typeof row.payload.referenceStatus === 'string' && (
-        <p className={css.notice}>{row.payload.referenceStatus}</p>
-      )}
-    </div>
-  )
-}
-
-function Shots({ state, project }: { state: State; project: Project }) {
-  const [index, setIndex] = useState(0)
-  const shot = project.scenes[index]!
-  const readOnly = project.row.visibility !== 'copy' || !state.allowed
-  return (
-    <div className={css.shots}>
-      <div className={css.tabs}>
-        {project.scenes.map((s, i) => (
-          <button key={i} aria-pressed={index === i} onClick={() => setIndex(i)}>
-            {String(i + 1).padStart(2, '0')} · {s.heading || '未命名'}
-          </button>
-        ))}
-      </div>
-      <p>
-        {shot.start} – {shot.end} 帧 · {shot.camera}
-      </p>
-      <label>
-        镜头标题
-        <input
-          value={shot.heading}
-          readOnly={readOnly}
-          disabled={state.busy}
-          onChange={(e) => state.edit(index, 'heading', e.target.value)}
-        />
-      </label>
-      <label>
-        画面文案
-        <textarea
-          rows={3}
-          value={shot.body}
-          readOnly={readOnly}
-          disabled={state.busy}
-          onChange={(e) => state.edit(index, 'body', e.target.value)}
-        />
-      </label>
-      <label>
-        旁白
-        <textarea
-          rows={2}
-          value={shot.narration}
-          readOnly={readOnly}
-          disabled={state.busy}
-          onChange={(e) => state.edit(index, 'narration', e.target.value)}
-        />
-      </label>
-    </div>
   )
 }
 
@@ -177,15 +85,18 @@ function Content({ state, workspaceId }: { state: State; workspaceId: string }) 
         {typeof p.review.score === 'number' && ' · 原包复核分 ' + Math.round(p.review.score * 100)}
       </p>
       <div className={css.columns}>
-        <Preview project={p} workspaceId={workspaceId} key={p.row.id} />
-        <Shots state={state} project={p} key={'shots-' + p.row.id} />
+        <div>
+          <Preview project={p} workspaceId={workspaceId} key={p.row.id} />
+          <ShotPicker state={state} project={p} />
+        </div>
+        <Shots state={state} project={p} />
       </div>
       <Actions state={state} shared={shared} />
     </section>
   )
 }
 
-function Window({ workspaceId, close }: { workspaceId: string; close: () => void }) {
+function Window({ workspaceId, entry, close }: { workspaceId: string; entry: Entry; close: () => void }) {
   const state = useImport(workspaceId)
   const dialog = useRef<HTMLDialogElement>(null)
   function dismiss() {
@@ -221,7 +132,7 @@ function Window({ workspaceId, close }: { workspaceId: string; close: () => void
         </p>
       )}
       <div className={css.grid}>
-        <Catalog state={state} />
+        <Catalog state={state} entry={entry} />
         <Content state={state} workspaceId={workspaceId} />
       </div>
     </dialog>
@@ -229,15 +140,19 @@ function Window({ workspaceId, close }: { workspaceId: string; close: () => void
 }
 
 export function ProjectImport({ workspaceId }: { workspaceId: string }) {
-  const [open, setOpen] = useState(false)
+  const [entry, setEntry] = useState<Entry | null>(null)
   return (
     <div className={css.entry}>
       <strong>逐镜复刻</strong>
-      <button className={base.button} onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <button className={base.button} onClick={() => setEntry('shared')} aria-haspopup="dialog">
         导入工程
       </button>
-      <span>预览共享成片，编辑自己的分镜副本</span>
-      {open && <Window workspaceId={workspaceId} close={() => setOpen(false)} />}
+      <button className={base.button} onClick={() => setEntry('copy')} aria-haspopup="dialog">
+        最近工程
+      </button>
+      {entry && (
+        <Window key={workspaceId} entry={entry} workspaceId={workspaceId} close={() => setEntry(null)} />
+      )}
     </div>
   )
 }
