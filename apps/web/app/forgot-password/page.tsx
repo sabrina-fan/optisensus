@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import authStyles from '../../lib/auth-shell.module.css'
 import { ForgotPasswordForm } from './ForgotPasswordForm.tsx'
 
 export const metadata: Metadata = {
@@ -9,5 +10,9 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic'
 
 export default function ForgotPasswordPage() {
-  return <ForgotPasswordForm />
+  return (
+    <div className={authStyles.page}>
+      <ForgotPasswordForm />
+    </div>
+  )
 }

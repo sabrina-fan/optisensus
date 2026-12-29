@@ -1,18 +1,18 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { AuthField, AuthShell, AuthSubmit, FormMessage } from '../../lib/auth-ui.tsx'
+import { AuthField, AuthShell, AuthSubmit, FormMessage, useAuthBusy } from '../../lib/auth-ui.tsx'
 import { readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const [newPassword, setNewPassword] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const { busy, start, stop } = useAuthBusy()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setBusy(true)
+    if (!start()) return
     setError('')
     try {
       const response = await fetch('/api/auth/reset-password', {
@@ -32,7 +32,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     } catch {
       setError('业务服务暂不可用，请稍后重试')
     } finally {
-      setBusy(false)
+      stop()
     }
   }
 
@@ -57,9 +57,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
           onSubmit={submit}
         />
       )}
-      <p className="auth-links">
-        <a href="/login">返回登录</a>
-      </p>
+      {!success ? (
+        <p className="auth-links">
+          <a href="/login">返回登录</a>
+        </p>
+      ) : null}
     </AuthShell>
   )
 }
