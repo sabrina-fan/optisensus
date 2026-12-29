@@ -5,7 +5,7 @@ export function ImageCreationTaskInvocation({ task }: { task: ImageCreationTask 
   const invocation = task.invocation
   return (
     <section className={styles.detailBlock} data-testid="image-task-invocation">
-      <h3>统一模型网关调用</h3>
+      <h3>模型请求</h3>
       <dl className={styles.kvGrid}>
         <div>
           <dt>调用单号</dt>

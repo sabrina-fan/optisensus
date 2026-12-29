@@ -12,7 +12,7 @@ import styles from './ImageCreation.module.css'
 
 export const metadata: Metadata = {
   title: 'AI 图片创作 · 比例、数量与参考图 · Optisensus',
-  description: '在无限画布项目中保留提示词与参考图，经统一模型网关生成并核对张数、归档与用量。',
+  description: '用提示词和参考图创作图片，查看生成记录与用量。',
 }
 
 export const dynamic = 'force-dynamic'
@@ -21,7 +21,7 @@ function CreationNotice({ testId, title, message }: { testId: string; title: str
   return (
     <main className={styles.page} data-testid={testId}>
       <header className={styles.header}>
-        <p className={styles.eyebrow}>IC-007 · AI 图片创作</p>
+        <p className={styles.eyebrow}>AI 图片创作</p>
         <h1>{title}</h1>
         <p className={styles.lede}>{message}</p>
       </header>

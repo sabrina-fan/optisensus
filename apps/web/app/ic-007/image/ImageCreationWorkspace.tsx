@@ -38,8 +38,8 @@ export function ImageCreationWorkspace({
         <aside className={styles.sidebar}>
           <ImageCreationPromptPanel controller={controller} />
           <ImageCreationOptionsPanel controller={controller} />
-          <ImageCreationReferencesPanel controller={controller} />
           <ImageCreationActionPanel controller={controller} />
+          <ImageCreationReferencesPanel controller={controller} />
         </aside>
         <section className={styles.mainColumn}>
           <ImageCreationTaskList controller={controller} />

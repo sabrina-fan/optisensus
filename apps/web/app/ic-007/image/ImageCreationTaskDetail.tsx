@@ -50,7 +50,16 @@ export function ImageCreationTaskDetail({ controller }: { controller: ImageCreat
   if (!task) {
     return (
       <section className={styles.panel} data-testid="image-task-no-selection">
-        <p className={styles.emptyInline}>提交生成后可在此查看请求快照、实际张数、归档与用量。</p>
+        <div className={styles.preview}>
+          <svg viewBox="0 0 320 180" aria-hidden="true">
+            <circle cx="221" cy="56" r="27" fill="currentColor" opacity=".75" />
+            <path d="M0 113 77 52 132 99 168 70 255 129 320 104V180H0Z" fill="currentColor" opacity=".22" />
+            <path d="M0 141Q84 98 156 125T320 89V180H0Z" fill="currentColor" opacity=".36" />
+            <path d="M0 158Q89 128 182 149T320 123V180H0Z" fill="currentColor" opacity=".55" />
+          </svg>
+          <h2>图片预览</h2>
+          <p className={styles.emptyInline}>选择一条生成记录，查看图片和创作参数。</p>
+        </div>
       </section>
     )
   }

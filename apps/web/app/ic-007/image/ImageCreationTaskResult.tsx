@@ -60,7 +60,7 @@ export function ImageCreationTaskResult({
   const expected = task.snapshot.count
   return (
     <section className={styles.detailBlock} data-testid="image-task-result">
-      <h3>实际结果核对与归档</h3>
+      <h3>生成结果与归档</h3>
       <div
         className={styles.countVerified}
         data-testid="image-result-count"

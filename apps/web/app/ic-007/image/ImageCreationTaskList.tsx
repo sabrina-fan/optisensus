@@ -47,12 +47,12 @@ export function ImageCreationTaskList({ controller }: { controller: ImageCreatio
   return (
     <section className={styles.panel} data-testid="image-task-list">
       <div className={styles.panelHeader}>
-        <h2>生成历史与恢复</h2>
+        <h2>生成记录</h2>
         <span className={styles.toolbarTag}>{tasks.length} 条</span>
       </div>
       {tasks.length === 0 ? (
         <p className={styles.emptyInline} data-testid="image-task-empty">
-          尚无生成任务。提交后在此保留请求快照、实际张数核对、归档与用量，刷新页面仍可恢复。
+          还没有生成记录。刷新后可继续查看任务进度和用量。
         </p>
       ) : (
         <div className={styles.taskList}>

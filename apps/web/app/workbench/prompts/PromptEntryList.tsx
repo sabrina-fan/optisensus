@@ -14,6 +14,7 @@ function EntryActions({ entry, controller }: { entry: PromptEntryView; controlle
       <button
         type="button"
         className={styles.smallButton}
+        aria-pressed={controller.selectedPrompt?.id === entry.id}
         data-testid="prompt-select"
         data-prompt-id={entry.id}
         onClick={() => controller.selectPrompt(entry)}

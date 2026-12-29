@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useId } from 'react'
 import { listPromptEntries, type PromptListResult } from '../../../lib/prompt-library-client.ts'
 import styles from './PromptPanel.module.css'
 
@@ -9,12 +9,19 @@ type Props = { workspaceId: string; disabled: boolean; onSelect: (text: string) 
 function usePickerSearch(workspaceId: string) {
   const [query, setQuery] = useState({ keyword: '', category: '', page: 1 })
   const [result, setResult] = useState<PromptListResult>()
+  const [categories, setCategories] = useState<readonly string[]>([])
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let live = true
     listPromptEntries(workspaceId, { ...query, pageSize: 5 }).then(
       (value) => {
-        if (live) setResult(value)
+        if (!live) return
+        setResult(value)
+        setCategories((previous) =>
+          query.category || query.keyword
+            ? [...new Set([...previous, ...value.categories])]
+            : value.categories,
+        )
       },
       () => {
         if (live) setFailed(true)
@@ -29,18 +36,29 @@ function usePickerSearch(workspaceId: string) {
     setFailed(false)
     setQuery(next)
   }
-  return { query, result, failed, search }
+  return { query, result, failed, search, categories }
 }
 
 function PickerList({ workspaceId, disabled, onSelect }: Props) {
-  const { query, result, failed, search } = usePickerSearch(workspaceId)
+  const { query, result, failed, search, categories } = usePickerSearch(workspaceId)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    input.current?.focus()
+  }, [])
   return (
     <div className={styles.block} data-testid="prompt-picker">
-      <p className={styles.hint}>填入将替换当前正文，不会自动生成。</p>
+      <p className={styles.hint}>填入会替换正文，其他设置不变。按 Esc 返回，不会自动生成。</p>
       <div className={styles.inlineForm}>
         <input
           className={styles.input}
-          placeholder="搜索提示词"
+          ref={input}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              event.stopPropagation()
+            }
+          }}
+          placeholder="搜索标题或正文"
           aria-label="搜索提示词"
           value={query.keyword}
           onChange={(e) => search({ ...query, keyword: e.target.value, page: 1 })}
@@ -52,7 +70,7 @@ function PickerList({ workspaceId, disabled, onSelect }: Props) {
           onChange={(e) => search({ ...query, category: e.target.value, page: 1 })}
         >
           <option value="">全部分类</option>
-          {result?.categories.map((code) => (
+          {categories.map((code) => (
             <option key={code} value={code}>
               {code}
             </option>
@@ -60,11 +78,11 @@ function PickerList({ workspaceId, disabled, onSelect }: Props) {
         </select>
       </div>
       {failed ? (
-        <button type="button" onClick={() => search({ ...query })}>
+        <button type="button" className={styles.dangerButton} onClick={() => search({ ...query })}>
           读取失败，重试
         </button>
       ) : !result ? (
-        <span>读取中…</span>
+        <span role="status">读取中…</span>
       ) : (
         <PickerResults
           result={result}
@@ -85,7 +103,11 @@ function PickerResults({
 }: Omit<Props, 'workspaceId'> & { result: PromptListResult; go: (page: number) => void }) {
   return (
     <>
-      {result.items.length === 0 && <span>没有符合条件的提示词</span>}
+      {result.items.length === 0 && (
+        <p className={styles.empty} role="status">
+          没有符合条件的提示词。可切换分类，或直接编写正文。
+        </p>
+      )}
       {result.items.map((entry) => (
         <div key={entry.id} className={styles.entry}>
           <strong>
@@ -120,25 +142,43 @@ function PickerResults({
 
 export function PromptPicker(props: Props) {
   const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const id = useId()
+  function close() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
   return (
-    <div>
+    <div
+      className={styles.picker}
+      onKeyDown={(event) => {
+        if (!open || event.key !== 'Escape' || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        event.stopPropagation()
+        close()
+      }}
+    >
       <button
         type="button"
         className={styles.smallButton}
         disabled={props.disabled}
+        ref={trigger}
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        aria-controls={open ? id : undefined}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         {open ? '收起提示词库' : '从提示词库选择'}
       </button>
       {open && (
-        <PickerList
-          {...props}
-          onSelect={(text) => {
-            props.onSelect(text)
-            setOpen(false)
-          }}
-        />
+        <div id={id}>
+          <PickerList
+            {...props}
+            onSelect={(text) => {
+              props.onSelect(text)
+              close()
+            }}
+          />
+        </div>
       )}
     </div>
   )

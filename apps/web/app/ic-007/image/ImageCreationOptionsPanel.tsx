@@ -56,9 +56,8 @@ function ProfileMeta({
   controller: ImageCreationController
   profile: ModelCapability | undefined
 }) {
-  if (controller.capabilitiesLoading) return <p className={styles.fieldHint}>正在读取模型能力与参数声明…</p>
-  if (!profile)
-    return <p className={styles.fieldHint}>没有声明 generation.image 能力的 media.generate 模型。</p>
+  if (controller.capabilitiesLoading) return <p className={styles.fieldHint}>正在读取模型…</p>
+  if (!profile) return <p className={styles.fieldHint}>暂无可用的生图模型，请联系管理员配置。</p>
   const hasPrompt = profile.parameters.prompt?.type === 'string'
   return (
     <div
@@ -74,7 +73,7 @@ function ProfileMeta({
       ) : null}
       {!hasPrompt ? (
         <span className={styles.warningText} data-testid="image-profile-prompt-warning">
-          该模型未声明字符串 prompt 参数，派发前会拦截
+          该模型未声明字符串 prompt 参数，请换用其他模型。
         </span>
       ) : null}
     </div>
@@ -128,9 +127,6 @@ export function ImageCreationOptionsPanel({ controller }: { controller: ImageCre
   const disabled = !controller.canWrite || controller.busy
   return (
     <section className={styles.panel}>
-      <div className={styles.panelHeader}>
-        <h2>模型、比例与数量</h2>
-      </div>
       <ModelSelect controller={controller} profiles={profiles} disabled={disabled} />
       <ProfileMeta controller={controller} profile={profile} />
       <div className={styles.optionsGrid}>

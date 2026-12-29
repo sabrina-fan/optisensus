@@ -15,6 +15,28 @@ function CategoryCreateForm({ controller }: { controller: PromptController }) {
   }
   return <CategoryFields controller={controller} />
 }
+function SystemCategory({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label>
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />{' '}
+      系统分类
+    </label>
+  )
+}
+
 function CategoryFields({ controller }: { controller: PromptController }) {
   const [system, setSystem] = useState(false)
   const [code, setCode] = useState('')
@@ -37,6 +59,7 @@ function CategoryFields({ controller }: { controller: PromptController }) {
     >
       <input
         className={styles.input}
+        aria-label="分类编码"
         data-testid="prompt-category-code"
         placeholder="分类编码，如 scene"
         value={code}
@@ -46,6 +69,7 @@ function CategoryFields({ controller }: { controller: PromptController }) {
       />
       <input
         className={styles.input}
+        aria-label="分类名称"
         data-testid="prompt-category-name"
         placeholder="分类名称"
         value={name}
@@ -53,17 +77,7 @@ function CategoryFields({ controller }: { controller: PromptController }) {
         disabled={busy}
         required
       />
-      {controller.canManage && (
-        <label>
-          <input
-            type="checkbox"
-            checked={system}
-            disabled={busy}
-            onChange={(e) => setSystem(e.target.checked)}
-          />
-          系统分类
-        </label>
-      )}
+      {controller.canManage && <SystemCategory checked={system} disabled={busy} onChange={setSystem} />}
       <button
         type="submit"
         className={styles.primaryButton}
@@ -125,7 +139,7 @@ function CategoryItem({
 export function PromptCategoryBar({ controller }: { controller: PromptController }) {
   const allActive = controller.filterApi.filters.category === undefined
   return (
-    <div className={styles.block} data-testid="prompt-category-bar">
+    <div className={styles.block} id="prompt-categories" tabIndex={-1} data-testid="prompt-category-bar">
       <div className={styles.blockHead}>
         <h3>提示词分类</h3>
         <span className={styles.countBadge}>{controller.categories.categories.length} 个分类</span>

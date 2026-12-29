@@ -87,7 +87,7 @@ function ToolbarStatus({ controller }: { controller: ImageCreationController }) 
         data-testid="image-permission"
         data-can-write={String(canWrite)}
       >
-        {activeWorkspace ? `${activeWorkspace.role} · ${canWrite ? '可生成与归档' : '只读'}` : '—'}
+        {activeWorkspace ? `${activeWorkspace.role} · ${canWrite ? '可生成' : '只读'}` : '—'}
       </span>
       <button
         type="button"
@@ -98,9 +98,6 @@ function ToolbarStatus({ controller }: { controller: ImageCreationController }) 
       >
         刷新项目与模型
       </button>
-      <a className={styles.button} href="/workbench">
-        返回工作空间总览
-      </a>
     </>
   )
 }

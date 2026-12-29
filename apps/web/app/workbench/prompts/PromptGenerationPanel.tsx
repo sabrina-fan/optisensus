@@ -111,13 +111,14 @@ export function PromptGenerationPanel({ controller }: { controller: PromptContro
       onSubmit={(event) => void submit(event)}
     >
       <div className={styles.blockHead}>
-        <h3>生成时文本快照</h3>
+        <h3>生成快照</h3>
         <span className={styles.countBadge} data-testid="prompt-gen-target">
           {controller.selectedPrompt
             ? `${controller.selectedPrompt.title}（v${controller.selectedPrompt.version}）`
             : '尚未选择提示词'}
         </span>
       </div>
+      <p className={styles.hint}>保存选中的正文与参数，不会调用模型。</p>
       <GenerationFields disabled={disabled} />
       {error ? (
         <p className={styles.error} data-testid="prompt-gen-error" role="alert">
