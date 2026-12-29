@@ -216,7 +216,7 @@ function useDirectorReturn(workspaceId: string, canvasId: string) {
   function follow(id?: string) {
     savedDirector.current = id ? entry(id) : undefined
   }
-  return { panel, entry, remember, follow }
+  return { panel, entry, remember, follow, trigger }
 }
 
 function abandoned(panel: RefObject<HTMLElement | null>, button: HTMLElement) {
@@ -229,13 +229,21 @@ function abandoned(panel: RefObject<HTMLElement | null>, button: HTMLElement) {
 }
 
 function useStageEntry(props: Props) {
-  const { panel, entry, remember, follow } = useDirectorReturn(props.workspaceId, props.canvas.id)
+  const { panel, entry, remember, follow, trigger } = useDirectorReturn(props.workspaceId, props.canvas.id)
   const [draft, setDraft] = useState<{ userId: string; draft: DirectorDraft } | null>(null)
   const active = useRef<DirectorDraft | null>(null)
   useLayoutEffect(() => () => active.current?.release(), [])
   const [opening, setOpening] = useState(false)
   // The parent keys this component by workspace, canvas and version.
   const [blocked, setBlocked] = useState<WriteBlock | null>(null)
+  const restoreFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!restoreFocus.current || draft) return
+    restoreFocus.current = false
+    const origin = trigger.current
+    if (origin?.isConnected && origin.dataset.node) origin.focus({ preventScroll: true })
+    else panel.current?.querySelector<HTMLElement>('[role="alert"]')?.focus()
+  }, [draft, panel, trigger])
   const [error, setError] = useState('')
   const { canvas, onSaved, disabled } = props
 
@@ -277,6 +285,7 @@ function useStageEntry(props: Props) {
   function onBlock(code: WriteBlock, hide: boolean) {
     setBlocked(code)
     if (hide) {
+      restoreFocus.current = true
       active.current?.release()
       setDraft(null)
     }
@@ -318,7 +327,11 @@ export function CanvasDirectors(props: Props) {
           </button>
         ))}
       </div>
-      {!draft && blocked !== null && <p role="alert">{writeBlocks[blocked]}</p>}
+      {!draft && blocked !== null && (
+        <p role="alert" tabIndex={-1}>
+          {writeBlocks[blocked]}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {canvas.document.nodes
         .filter((n) => n.type === 'video' && n.metadata.derivedKind === 'director-movie')

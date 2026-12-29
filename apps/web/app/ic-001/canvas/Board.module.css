@@ -319,7 +319,7 @@
   top: 54px;
   max-height: 70vh;
   overflow: auto;
-  max-width: calc(100% - 24px);
+  max-width: min(600px, calc(100% - 24px));
 }
 .links section {
   display: grid;
@@ -769,14 +769,11 @@
 .surface[data-wiring='true'] .node {
   cursor: crosshair;
 }
-.links {
-  max-width: min(600px, calc(100% - 24px));
-}
 .links :is(input, select, fieldset, section, div) {
   min-width: 0;
   max-width: 100%;
 }
-.links [data-testid='delivery-panel'] {
+.links [data-canvas-source='delivery'] > section {
   display: block;
   overflow: auto;
 }

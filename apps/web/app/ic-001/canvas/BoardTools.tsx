@@ -103,6 +103,7 @@ const sources = [
 type Source = (typeof sources)[number][0]
 type SourceScope = {
   board: RefObject<Board | null>
+  retained: (source: Source) => boolean
   visit: (source: Source, actor: string) => HTMLDivElement | null
   clear: () => void
 }
@@ -127,12 +128,14 @@ export function CanvasSources({
       clear() {
         setPanels(new Map())
       },
+      retained: (source) => panels.has(source),
       visit(source, user) {
         if (actor.current && actor.current !== user) return null
         actor.current = user
         const existing = panels.get(source)
         if (existing) return existing
         const host = document.createElement('div')
+        host.dataset.canvasSource = source
         setPanels(new Map(panels).set(source, host))
         return host
       },
@@ -161,25 +164,44 @@ export function CanvasSources({
   )
 }
 
-async function sourceActor(detail: WorkbenchDetail, signal: AbortSignal) {
+async function sourceActor(detail: WorkbenchDetail, signal: AbortSignal, retained: boolean) {
   const options = { cache: 'no-store', signal } as const
   const base = '/api/workbench/workspaces/' + encodeURIComponent(detail.workspace.id)
-  const [session, access] = await Promise.all([
-    fetch('/api/auth/get-session', options),
-    fetch(base + '/workbenches/ic/projects', options),
-  ])
-  if ([access, session].some((r) => r.status === 401 || r.status === 403 || r.status === 404)) return null
-  if (!access.ok || !session.ok) return undefined
-  const scope = await readJsonRecord(access)
+  const access = await fetch(base + '/workbenches/ic/projects', options)
+  if ([401, 403, 404].includes(access.status)) return null
+  if (!access.ok) return undefined
+  if (!matchesAccess(await readJsonRecord(access), detail)) return null
+  // 已访问的面板含本地输入。项目回执可能在撤权后才抵达，重新挂回前核对当前授权和身份。
+  if (retained && !(await currentGrant(detail, signal))) return null
+  const session = await fetch('/api/auth/get-session', options)
+  if ([401, 403, 404].includes(session.status)) return null
+  if (!session.ok) return undefined
   const user = asRecord((await readJsonRecord(session))?.user)
-  if (!matchesAccess(scope, detail)) return null
   return typeof user?.id === 'string' ? user.id : null
+}
+
+async function currentGrant(detail: WorkbenchDetail, signal: AbortSignal) {
+  const response = await fetch('/api/workbench/workbenches', { cache: 'no-store', signal })
+  if ([401, 403, 404].includes(response.status)) return false
+  if (!response.ok) throw new Error('无法核对权限')
+  const spaces = (await readJsonRecord(response))?.workspaces
+  const space = Array.isArray(spaces) && spaces.map(asRecord).find((item) => item?.id === detail.workspace.id)
+  const entries = space && space.workbenches
+  return (
+    Array.isArray(entries) &&
+    entries.map(asRecord).some((item) => item?.workbench === 'ic' && matchesGrant(item, detail))
+  )
 }
 
 function matchesAccess(scope: JsonRecord | undefined, detail: WorkbenchDetail) {
   return (
     scope?.status === 'ok' &&
     asRecord(scope.workspace)?.id === detail.workspace.id &&
+    matchesGrant(scope, detail)
+  )
+}
+function matchesGrant(scope: JsonRecord, detail: WorkbenchDetail) {
+  return (
     scope.entitlementId === detail.entitlementId &&
     scope.role === detail.role &&
     scope.canWrite === detail.canWrite &&
@@ -212,6 +234,7 @@ function SourcePicker({ board, detail }: { board: Board; detail: WorkbenchDetail
     const actor = await sourceActor(
       detail,
       AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+      scope.retained(source),
     ).catch(() => undefined)
     if (request.signal.aborted) return
     if (actor === undefined) {
