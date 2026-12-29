@@ -164,3 +164,14 @@
 - 复跑 `popost-dub-media`、`popost-dub`、`popost-vad`、`mp-vad/offline`、`mp-vad-mix-synthetic`、`mp-vad-quality` 六份定向测试全部通过；`apps/api` 类型检查、`pnpm check` 与 `pnpm architecture --fitness`（37 项，新增债务 0）通过。
 
 该补证只确认本地三轨接线、校验、混音电平与失败边界，不改变供应商真实三轨回执与语音内短音效质量尚未通过的结论。MP-VAD 与 QA-PARITY 的阻断状态不变。
+
+## 2026-12-29 · 三轨成片与双轨历史回执复验
+
+业务基线 `700a74ed`，中台 `bd1ab027`。本次仅更新测试与记录，产品代码仍与锁版一致。前次三轨夹具共用原人声与新配音，音效为连续音，摘要反例只覆盖音效。本轮将四类信号分开，令模拟回执按音效、原人声、音乐的顺序返回。
+
+- 离线合成的 Narrate、Drama、Game 分别经配音规划、混音和工程包导出，核对六秒 180 帧、底轨与包内 MP4 一致性。分别解码 PCM 与成片 AAC 的左右声道，在 500、1121、2191、5000 ms 取 10 ms 窗，核对新配音、持续背景、语音内和停顿各一次 12 ms 音效及原人声隔离。AAC 的增益和残留容差仅用于本组合成信号。
+- 旧夹具在 500 ms 检出本应不存在的连续音效。首次短窗计算忽略绝对相位，改按采样位置计算后通过。另将原人声混入背景作为负对照，在 500 ms 检出 400 Hz 振幅 3276.60，断言如期失败。两次独立篡改音乐轨和音效轨的版本摘要均拒绝，未生成底轨。
+- 九份定向测试 52/52 通过，无跳过。复跑命令为 `node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/{popost-dub-media,popost-dub,popost-vad,mp-vad/offline,mp-vad-mix-synthetic,mp-vad-quality,mp-vad-mix-archive,remake-plan-media,api-test-registry}.test.mts`。
+- 复用真实双轨归档，校验同源四份摘要。两轮质量门禁均退出 1，输出逐字节一致。语音内短音效左、右增益为 0.12646、0.12932，停顿为 0.76381、0.76403。独立真值正控约 0.80001。历史 Narrate 诊断文件缺正式成功回执，未用于签收。
+
+本机记录在 `.cache/vad-accept-700a74ed/`，含 `red.log`、`test.log`、`leak.log`、`suite-final.log` 与 `replay-final.json`。技术阻断保留，未新增外发或付费。

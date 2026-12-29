@@ -19,7 +19,6 @@ export async function makeSamples(workDir: string, ctx: VoicePlanInput['ctx']) {
     ['source', 400],
     ['record', 800],
     ['background', 1200],
-    ['sfx', 1600],
   ] as const) {
     const path = join(workDir, id + '.wav')
     execFileSync(
@@ -68,16 +67,16 @@ function samplePlatform(samples: Samples) {
 }
 
 function mediaToolOutput(tool: Record<string, unknown>, samples: Samples) {
-  const roles =
+  const roles: [string, string][] =
     tool.scene === 'Audio' || tool.scene === 'Music'
       ? [
           ['voice', 'record'],
           ['background', 'background'],
         ]
       : [
-          ['voice', 'record'],
-          ['music', 'background'],
           ['sfx', 'sfx'],
+          ['voice', 'original'],
+          ['music', 'background'],
         ]
   return {
     kind: tool.kind,
@@ -89,10 +88,10 @@ function mediaToolOutput(tool: Record<string, unknown>, samples: Samples) {
           tracks: roles.map(([role, id]) => ({
             role,
             artifact: {
-              platformVersionId: id!,
-              digest: sha256Hex(samples.get(id!)!),
+              platformVersionId: id,
+              digest: sha256Hex(samples.get(id)!),
               mediaType: 'audio/wav',
-              byteSize: samples.get(id!)!.length,
+              byteSize: samples.get(id)!.length,
             },
           })),
         }
