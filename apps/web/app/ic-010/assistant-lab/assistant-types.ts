@@ -8,7 +8,7 @@ export type AssistantWorkspaceOption = {
   canWrite: boolean
 }
 
-export type AssistantToolOption = {
+type AssistantToolOption = {
   name: string
   label: string
   kind: 'read' | 'write'

@@ -117,7 +117,7 @@ function GrantSelect(props: {
   )
 }
 
-export type ComposerData = {
+type ComposerData = {
   capabilities: readonly ModelCapability[]
   profileKey: string
   activeGrants: readonly AssistantGrant[]
@@ -128,7 +128,7 @@ export type ComposerData = {
   inputDisabled: boolean
 }
 
-export type ComposerHandlers = {
+type ComposerHandlers = {
   onProfileChange: (value: string) => void
   onGrantChange: (value: string) => void
   onMessageChange: (value: string) => void

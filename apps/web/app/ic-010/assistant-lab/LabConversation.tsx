@@ -11,26 +11,10 @@ import { ToolModeField } from './ToolModeField.tsx'
 import { TurnScopeFields } from './TurnScopeFields.tsx'
 import type { AssistantRunProps } from './run-panel-types.ts'
 import { useMediaChat } from './use-media-chat.ts'
-import { useRunExecution, type useRunPanelState } from './use-run-panel.ts'
+import { useAssistantConversationRun, type useRunExecution, type useRunPanelState } from './use-run-panel.ts'
 import styles from './AssistantLab.module.css'
 
 type ConversationProps = AssistantRunProps & { settings: ReturnType<typeof useRunPanelState> }
-
-function useConversationExecution(props: ConversationProps) {
-  const { canvas, canWrite, settings } = props
-  return useRunExecution({
-    workspaceId: props.workspaceId,
-    canvasId: canvas?.id ?? '',
-    canvasVersion: canvas?.version ?? 0,
-    profile: settings.profile,
-    selectedGrantId: settings.selectedGrantId,
-    grant: settings.media ? undefined : settings.grant,
-    canWrite,
-    canvas,
-    readable: settings.readable,
-    onMutated: props.onMutated,
-  })
-}
 
 function TurnContext({
   state,
@@ -91,7 +75,7 @@ function ConversationForm(props: {
 
 export function LabConversation(props: ConversationProps) {
   const { canvas, settings } = props
-  const execution = useConversationExecution(props)
+  const execution = useAssistantConversationRun(props, settings)
   return (
     <section className={styles.panel} data-testid="assistant-run-panel">
       <div className={styles.panelHeader}>
