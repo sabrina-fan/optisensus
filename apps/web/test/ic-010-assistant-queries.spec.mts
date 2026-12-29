@@ -62,8 +62,11 @@ test('IC-010 普通助手可授权查生成档案和两个任务别名，仅读�
     await loginAssistantOwner(page, s)
     await openAssistantLab(page, s)
     const field = (id: string) => page.getByTestId(id)
+    await page.getByText('节点与连线', { exact: true }).click()
     await expect(field('canvas-node-sample')).toBeVisible()
-    for (const name of ['get_generation_config', 'get_generation_task', 'get_media_task_status']) {
+    await field('canvas-node-sample').screenshot({ path: '../../.cache/ic-010-query-node.png' })
+    const queries = ['get_generation_config', 'get_generation_task', 'get_media_task_status']
+    for (const name of queries) {
       const input = field('grant-tool-' + name)
       await expect(input).toBeVisible()
       await expect(input).not.toBeChecked()
@@ -87,6 +90,8 @@ test('IC-010 普通助手可授权查生成档案和两个任务别名，仅读�
     await field('assistant-message').fill('可以生成多长的视频？查询合成视频是否已经生成。')
     await references.screenshot({ path: '../../.cache/ic-010-query-references.png' })
     await field('assistant-run').click()
+    await expect(field('tool-results').getByRole('listitem')).toHaveCount(queries.length)
+    await expect(field('tool-results').getByRole('listitem')).toContainText(queries)
     await expect(field('tool-result-0')).toContainText('720p')
     await expect(field('tool-result-0')).toContainText('音频不可用')
     for (const i of [1, 2]) await expect(field('tool-result-' + i)).toContainText('未生成')
