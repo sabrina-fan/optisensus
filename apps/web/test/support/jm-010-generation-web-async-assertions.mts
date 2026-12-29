@@ -36,7 +36,13 @@ export async function assertAsyncSucceededPanel(
   await expect(artifact).toHaveAttribute('data-height', '1280')
   await expect(artifact).toHaveAttribute('data-platform-version-id', succeeded.artifact!.platformVersionId)
   await expect(page.getByTestId('narration-generation-provider-1')).toContainText(pending.providerRequestId!)
-  await expect(page.getByTestId('narration-generation-refresh-1')).toHaveCount(0)
+  const checkBill = page.getByTestId('narration-generation-refresh-1')
+  await expect(checkBill).toHaveCount(1)
+  await expect(checkBill).toHaveText('查单')
+  await expect(checkBill).toBeEnabled()
+  await expect(
+    page.getByTestId('jm-price-1').getByText('供应商实扣 0.000080 元', { exact: true }),
+  ).toHaveCount(1)
   await expect(page.getByTestId('narration-generation-replace-1')).toBeEnabled()
   await expect(page.getByTestId('narration-generation-notice')).toHaveAttribute('data-tone', 'ok')
   await expect(page.getByTestId('narration-generation-notice')).toContainText('查单成功')

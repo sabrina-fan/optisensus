@@ -1,3 +1,4 @@
+import { videoBill } from './support/jm-cny-gateway.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { clickAndAwait } from './support/sh-004-models-web-flow.mts'
 import { syntheticClip } from '../../api/test/support/jm-014-composition-media.mts'
@@ -57,6 +58,9 @@ async function writeScript(page: Page) {
     )
   await page.getByTestId('narration-task-save').click()
   await expect(page.getByTestId('narration-task-version')).toHaveText('v1')
+  await expect(page.getByTestId('narration-task-budget')).toHaveValue('100')
+  await expect(page.getByTestId('narration-budget-actual-total')).toHaveText('账本净额 0.000000 元')
+  await expect(page.getByTestId('narration-budget-estimated-total')).toHaveText('预估总计 费用待核对')
   await expect(page.getByTestId('narration-task-item').filter({ hasText: '风从海面吹来' })).toHaveAttribute(
     'aria-current',
     'true',
@@ -153,7 +157,7 @@ async function checkViewer(page: Page, s: NarrationWebServices, taskId: string) 
 }
 test('JM-001/008/014 · 口播与带看同屏编辑，只有已合成作品可预览成片', async ({ page }) => {
   const s = await startNarrationWebServices({
-    budgetProtocol: 'legacy',
+    bill: videoBill(),
     screenshotDir: test.info().outputDir,
     media: true,
   })

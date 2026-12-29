@@ -87,7 +87,13 @@ export async function assertFirstGeneratedPanel(page: Page, attempt1: JmGenerati
   await expect(page.getByTestId('narration-generation-notice')).toContainText('v1')
   await expect(page.getByTestId('narration-generation-replace-1')).toBeEnabled()
   await expect(page.getByTestId('narration-generation-submit-1')).toHaveCount(0)
-  await expect(page.getByTestId('narration-generation-refresh-1')).toHaveCount(0)
+  const checkBill = page.getByTestId('narration-generation-refresh-1')
+  await expect(checkBill).toHaveCount(1)
+  await expect(checkBill).toHaveText('查单')
+  await expect(checkBill).toBeEnabled()
+  await expect(
+    page.getByTestId('jm-price-1').getByText('供应商实扣 0.000080 元', { exact: true }),
+  ).toHaveCount(1)
 }
 
 export async function assertWebApiFirstSegment(

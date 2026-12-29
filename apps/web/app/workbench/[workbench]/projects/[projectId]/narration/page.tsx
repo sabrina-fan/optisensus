@@ -1,6 +1,5 @@
 import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { createHash } from 'node:crypto'
-import { JmMoney } from './JmMoney.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
@@ -141,17 +140,15 @@ function NarrationPageView({ detail, project, navigation, activeKey }: ProjectPa
         data-role={detail.role}
         data-can-write={String(project.canWrite)}
       >
-        <JmMoney cny={process.env.OPTISENSUS_JM_BUDGET_PROTOCOL !== 'legacy'}>
-          <NarrationWorkspace
-            key={JSON.stringify([detail.workspace.id, project.id])}
-            workspaceId={detail.workspace.id}
-            projectId={project.id}
-            canWrite={project.canWrite}
-            panels={<NarrationPanels detail={detail} />}
-          >
-            <NarrationPageHeader detail={detail} project={project} query={query} />
-          </NarrationWorkspace>
-        </JmMoney>
+        <NarrationWorkspace
+          key={JSON.stringify([detail.workspace.id, project.id])}
+          workspaceId={detail.workspace.id}
+          projectId={project.id}
+          canWrite={project.canWrite}
+          panels={<NarrationPanels detail={detail} />}
+        >
+          <NarrationPageHeader detail={detail} project={project} query={query} />
+        </NarrationWorkspace>
       </section>
     </WorkbenchShell>
   )

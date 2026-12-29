@@ -1,3 +1,4 @@
+import { videoBill } from './support/jm-cny-gateway.mts'
 import { verifyRecovery } from './support/ui-006-recovery.mts'
 import { verifyBudgetConflict, verifyLateBudget } from './support/jm-009-refresh.mts'
 import {
@@ -46,7 +47,7 @@ let services: NarrationWebServices
 const dir = '../../.cache/ui-006'
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
-    budgetProtocol: 'legacy',
+    bill: videoBill(),
     screenshotDir: '.cache/ui-006',
     batch: 'ui006jm',
     label: 'UI-006',
@@ -169,21 +170,25 @@ test('报价缺失或模型撤权不可提交，恢复后按当前版本确认�
   await page.getByTestId('narration-budget-refresh').click()
   await expect(submit).toBeEnabled()
   await expect(submit).toContainText('确认费用')
-  await expect(page.getByTestId('jm-price-1')).toContainText('微元')
+  await expect(
+    page.getByTestId('jm-price-1').getByText('渠道报价 · 预计 0.000500 元', { exact: true }),
+  ).toHaveCount(1)
   const cap = page.getByTestId('narration-budget-cap-input')
-  await cap.fill('1')
+  await cap.fill('0.000001')
   await page.getByTestId('narration-budget-cap-save').click()
-  await expect(page.getByTestId('jm-price-1')).toContainText('预算')
+  await expect(page.getByTestId('jm-price-1')).toHaveText(
+    /^本段任务预算不足 · 任务可用 0\.000001 元渠道报价/u,
+  )
   await expect(submit).toBeDisabled()
   await expect(page.getByTestId('narration-task-script')).toHaveValue('沿着山谷向前走。')
-  await cap.fill('5000')
+  await cap.fill('0.005')
   await page.getByTestId('narration-budget-cap-save').click()
   await expect(submit).toBeEnabled()
   services.simulator.setAuthorization(services.namespace, WEB_GEN_PROFILE, 'revoked', null)
   try {
     await page.getByTestId('narration-models-refresh').click()
     await expect(page.getByTestId('narration-selected-model-warning')).toContainText('已撤销')
-    await expect(page.getByTestId('jm-price-1')).not.toContainText('微元')
+    await expect(page.getByTestId('jm-price-1')).not.toContainText(/微元|\d+(?:\.\d+)? 元/u)
     await expect(submit).toBeDisabled()
     await expect(page.getByTestId('narration-task-script')).toHaveValue('沿着山谷向前走。')
     await page.screenshot({ path: dir + '/revoked.png' })

@@ -1,6 +1,5 @@
 'use client'
 import { yuan } from '../../../../../../lib/jm-cny.ts'
-import { useJmCny } from './JmMoney.tsx'
 
 import { useState } from 'react'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
@@ -211,18 +210,8 @@ function AppearanceCopyRecord(props: { copy: AppearanceCopy; onOpenTask: (taskId
         </button>
       </div>
       <p className={styles.metaText} data-testid="jm-appearance-copy-budget">
-        {useJmCny() ? (
-          <>
-            源预算 {yuan(copy.budget.sourceBudgetCny)} · 源已花费 {yuan(copy.budget.sourceSpentCny)} ·
-            目标预算 {yuan(copy.budget.targetBudgetCny)} · 目标已花费 {yuan(copy.budget.targetSpentCny)}{' '}
-            ·{' '}
-          </>
-        ) : (
-          <>
-            源预算 {copy.budget.sourceBudget} · 源已花费 {copy.budget.sourceSpent} · 目标预算{' '}
-            {copy.budget.targetBudget} · 目标已花费 {copy.budget.targetSpent} ·{' '}
-          </>
-        )}
+        源预算 {yuan(copy.budget.sourceBudgetCny)} · 源已花费 {yuan(copy.budget.sourceSpentCny)} · 目标预算{' '}
+        {yuan(copy.budget.targetBudgetCny)} · 目标已花费 {yuan(copy.budget.targetSpentCny)} ·{' '}
         {appearanceRelationLabel(copy.budget.relation)}
       </p>
       <AppearanceCopyPromptHistory history={copy.promptHistory} />

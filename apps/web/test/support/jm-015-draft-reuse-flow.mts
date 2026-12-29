@@ -39,7 +39,6 @@ export const DRAFT_NAME = 'JM-015 任务A未保存草稿名'
 
 export async function setupJm015ReuseState(): Promise<Jm015ReuseState> {
   const services = await startNarrationWebServices({
-    budgetProtocol: 'legacy',
     screenshotDir: '.scratch/delivery/evidence/JM-015',
     label: 'JM-015 草稿模板复用与复制换装',
     batch: 'jm015web',
@@ -53,7 +52,7 @@ export async function setupJm015ReuseState(): Promise<Jm015ReuseState> {
     script: `${SEG_A0}${SEG_A1}`,
     scene: 'JM-015 合成场景A',
     speed: 2,
-    budget: 300,
+    budget_cny: { currency: 'CNY', amount: '0.000300' },
     segments: [
       { index: 1, text: SEG_A0, duration: 6, status: 'draft', cost: 0, file: null },
       { index: 2, text: SEG_A1, duration: 7, status: 'draft', cost: 0, file: null },
@@ -65,7 +64,7 @@ export async function setupJm015ReuseState(): Promise<Jm015ReuseState> {
     script: SEG_B0,
     scene: 'JM-015 合成场景B',
     speed: 1.5,
-    budget: 150,
+    budget_cny: { currency: 'CNY', amount: '0.000150' },
     segments: [{ index: 1, text: SEG_B0, duration: 5, status: 'draft', cost: 0, file: null }],
   })
   const taskD = await createJm015Task(services, {
@@ -73,6 +72,7 @@ export async function setupJm015ReuseState(): Promise<Jm015ReuseState> {
     script: SEG_D0,
     scene: 'JM-015 合成场景D',
     speed: 1,
+    // 历史任务已有支出却无币种，界面不能将原值当成人民币。
     budget: 200,
     spent: 50,
     segments: [{ index: 1, text: SEG_D0, duration: 5, status: 'draft', cost: 0, file: null }],
@@ -287,7 +287,7 @@ export async function runBudgetHistoryScenario(
   await expect(item).toHaveAttribute('data-budget', '200')
   await expect(item).toHaveAttribute('data-spent', '50')
   await expect(item).toHaveAttribute('data-authorized', 'true')
-  await expect(item).toContainText('预算 200 · 支出 50 · 已授权计费')
+  await expect(item).toContainText('预算 费用待核对 · 支出 费用待核对 · 已授权计费')
   const exportedDownload = await downloadJm015Json(page, page.getByTestId('narration-export-script'))
   assertJm015SafeExport(exportedDownload.text, services)
   const budgetSummary = exportedDownload.data.budget_summary as {

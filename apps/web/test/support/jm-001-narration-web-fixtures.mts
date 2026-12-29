@@ -214,7 +214,14 @@ async function setBudget(
   apiBase: string,
   cookie: string,
   workspaceId: string,
-  input: { entitlementId: string; userId: string; model: string; unit: string; limitAmount: number },
+  input: {
+    entitlementId: string
+    userId: string
+    model: string
+    unit: string
+    limitAmount?: number
+    limitAmountCny?: { currency: 'CNY'; amount: string }
+  },
 ): Promise<void> {
   const response = await permissionApiRequest(
     apiBase,
@@ -329,7 +336,7 @@ export async function prepareNarrationAccounts(
     userId: account.userId,
     model: 'synthetic-video-v1',
     unit: 'provider_fee_micros',
-    limitAmount: 5_000_000,
+    limitAmountCny: { currency: 'CNY', amount: '5.000000' },
   })
   await setBudget(apiBase, account.cookie, workspaceId, {
     entitlementId,

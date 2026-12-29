@@ -1,7 +1,7 @@
 'use client'
 import { cnyFromMicros } from '../../../../../../lib/cny.ts'
+import { unknownFeeLabel } from '../../../../../../lib/usage-units.ts'
 import { feeUnit, usageText, usageUnit } from '../../../../../../lib/usage-amount.ts'
-import { useJmCny } from './JmMoney.tsx'
 
 import { useState } from 'react'
 import { BudgetUnitTotals } from '../../../../BudgetUnitTotals.tsx'
@@ -73,8 +73,13 @@ function ModelCard({ model }: { model: ModelCapability }) {
 }
 
 function BudgetAccountRow({ account }: { account: JmBudget['accounts'][number] }) {
-  const cny = useJmCny() && account.unit === feeUnit
-  const display = cny
+  const fee = account.unit === feeUnit
+  const label = fee
+    ? account.currency === 'CNY'
+      ? usageUnit(account.unit)
+      : unknownFeeLabel
+    : unitLabel(account.unit)
+  const display = fee
     ? (n: number) => usageText(account.unit, account.currency === 'CNY' ? n : null)
     : formatAmount
   return (
@@ -85,7 +90,7 @@ function BudgetAccountRow({ account }: { account: JmBudget['accounts'][number] }
       data-model={account.model}
     >
       <div>
-        <strong>{cny ? usageUnit(account.unit) : unitLabel(account.unit)}</strong>
+        <strong>{label}</strong>
         <code>{account.model}</code>
       </div>
       <div className={styles.budgetAmounts}>
@@ -100,9 +105,8 @@ function BudgetAccountRow({ account }: { account: JmBudget['accounts'][number] }
 }
 
 function BudgetBlock({ budget }: { budget: JmBudget | null }) {
-  const cny = useJmCny()
   const accounts = budget?.accounts ?? []
-  const totals = cny ? accounts.map(accountAmounts) : accounts
+  const totals = accounts.map(accountAmounts)
   return (
     <section className={styles.budgetPanel} data-testid="narration-budget">
       <div className={styles.subHead}>
@@ -111,7 +115,7 @@ function BudgetBlock({ budget }: { budget: JmBudget | null }) {
       </div>
       {budget ? (
         <>
-          <BudgetUnitTotals showCny={cny} accounts={totals} testPrefix="narration-budget" groupDigits />
+          <BudgetUnitTotals showCny accounts={totals} testPrefix="narration-budget" groupDigits />
           {budget.accounts.length === 0 ? (
             <p className={styles.metaText} data-testid="narration-budget-empty">
               当前身份尚未配置预算额度。

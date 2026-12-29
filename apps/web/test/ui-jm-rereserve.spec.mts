@@ -1,3 +1,4 @@
+import { videoBill } from './support/jm-cny-gateway.mts'
 import { asRecord } from '../lib/identity-client.ts'
 import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -88,14 +89,14 @@ async function verifyReservations(page: Page, services: NarrationWebServices, id
   )
   const first = await submit()
   expect(first.replayed).toBe(false)
-  await expect(total).toContainText('已预留 500')
+  await expect(total).toHaveText('已预留 0.000500 元')
   await expect(release).toBeEnabled()
   await release.press('Space')
   await expect(page.getByText(/已取消并释放预留/).first()).toBeVisible()
-  await expect(total).toContainText('已预留 0')
+  await expect(total).toHaveText('已预留 0.000000 元')
   await page.getByTestId('narration-budget-refresh').click()
   const next = await submit()
-  await expect(total).toContainText('已预留 500')
+  await expect(total).toHaveText('已预留 0.000500 元')
   const budget = await generation.getBudgetViaApi(services, id)
 
   await capture(page)
@@ -114,7 +115,7 @@ async function verifyReservations(page: Page, services: NarrationWebServices, id
   await expect(reserve).toBeDisabled()
   await expect(release).toBeEnabled()
   await release.press('Space')
-  await expect(total).toContainText('已预留 0')
+  await expect(total).toHaveText('已预留 0.000000 元')
   dropNextReceipt()
   await expect(reserve).toBeEnabled()
   await reserve.dblclick()
@@ -123,7 +124,7 @@ async function verifyReservations(page: Page, services: NarrationWebServices, id
   expect(keys[2]).not.toBe(next.key)
   const retry = await submit()
   expect(retry).toEqual({ key: keys[2], replayed: true })
-  await expect(total).toContainText('已预留 500')
+  await expect(total).toHaveText('已预留 0.000500 元')
   const final = await generation.getBudgetViaApi(services, id)
   expect(final.requests.map((r) => r.status).sort()).toEqual(['cancelled', 'cancelled', 'reserved'])
   expect(final.account?.reserved_amount).toBe(500)
@@ -144,7 +145,7 @@ async function verifyReservations(page: Page, services: NarrationWebServices, id
 
 test('JM-009 同版释放后再预留只占一次额度', async ({ page }) => {
   const services = await startNarrationWebServices({
-    budgetProtocol: 'legacy',
+    bill: videoBill(),
     screenshotDir: test.info().outputPath('budget'),
     label: 'JM-009',
     batch: 'jm009again',
@@ -165,7 +166,9 @@ test('JM-009 同版释放后再预留只占一次额度', async ({ page }) => {
     await loginNarration(page, services)
     await openNarrationPage(page, services, true)
     await generation.openGenerationTask(page, services, id)
-    await page.getByRole('button', { name: /预算 5000 微元/ }).click()
+    await expect(page.getByTestId('narration-page')).not.toContainText('微元')
+    await expect(page.getByTestId('narration-task-budget')).toHaveAccessibleName(/人民币/)
+    await page.getByRole('button', { name: 'API 预算 0.005000 元' }).click()
     const evidence = await verifyReservations(page, services, id, version)
     expect(blocked).toEqual([])
     await test.info().attach('ledger.json', {

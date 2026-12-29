@@ -33,7 +33,6 @@ const FORM_TEXT_FIELDS: readonly (readonly [key: string, max: number])[] = [
   ['script', MAX_DRAFT_TEXT],
   ['scene', 20_000],
   ['speed', 64],
-  ['budget', 64],
   ['expectedSeconds', 64],
   ['libraryId', 128],
   ['modelProfileKey', 128],
@@ -42,6 +41,8 @@ const FORM_TEXT_FIELDS: readonly (readonly [key: string, max: number])[] = [
 function hasFormTexts(
   record: Record<string, unknown>,
 ): record is Record<string, unknown> & { creditBudget?: string } {
+  if (record.budgetCny === undefined && record.budget === undefined) return false
+  if (record.budget !== undefined && !isText(record.budget, 64)) return false
   if (record.budgetCny !== undefined && !isText(record.budgetCny, 64)) return false
   if (record.creditBudget !== undefined && !isText(record.creditBudget, 64)) return false
   return FORM_TEXT_FIELDS.every(([key, max]) => isText(record[key], max))
@@ -70,8 +71,8 @@ function parseForm(value: unknown): NarrationForm | undefined {
     script: record.script as string,
     scene: record.scene as string,
     speed: record.speed as string,
-    budget: record.budget as string,
-    ...(typeof record.budgetCny === 'string' ? { budgetCny: record.budgetCny } : {}),
+    // 旧草稿只有未标币种的 budget，恢复文案后由用户明确填写人民币金额。
+    budgetCny: typeof record.budgetCny === 'string' ? record.budgetCny : '',
     creditBudget: record.creditBudget,
     durationSource,
     expectedSeconds: record.expectedSeconds as string,

@@ -22,7 +22,7 @@ export type NarrationEditorOptions = {
   reloadModels?: () => Promise<unknown>
 }
 
-export type EditorContext = EditorCoreState & NarrationEditorOptions & { cny: boolean }
+export type EditorContext = EditorCoreState & NarrationEditorOptions
 export type EditorCoreState = {
   authoring: AuthoringScope
   form: NarrationForm

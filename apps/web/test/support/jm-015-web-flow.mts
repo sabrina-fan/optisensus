@@ -62,7 +62,7 @@ export async function createJm015Task(
     script: 'JM-015 合成口播文案',
     scene: 'JM-015 合成场景',
     speed: 1,
-    budget: 100,
+    ...(input.budget_cny ? {} : { budget: 100 }),
     ...input,
   })
   assert.equal(response.status, 201, `创建 JM-015 任务失败: ${response.text}`)

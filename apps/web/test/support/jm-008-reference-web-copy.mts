@@ -84,7 +84,7 @@ async function createAppearanceCopy(
   expect(copiedTaskId).not.toBe(sourceTaskId)
   await expect(copyItem).toHaveAttribute('data-source-task-id', sourceTaskId)
   await expect(copyItem.getByTestId('jm-appearance-copy-budget')).toHaveText(
-    '源预算 300 · 源已花费 0 · 目标预算 300 · 目标已花费 0 · 复制不计费（copied_without_charge）',
+    '源预算 300.000000 元 · 源已花费 0.000000 元 · 目标预算 300.000000 元 · 目标已花费 0.000000 元 · 复制不计费（copied_without_charge）',
   )
   const copyPromptHistory = copyItem.getByTestId('jm-appearance-copy-prompt-history').locator('li')
   await expect(copyPromptHistory).toHaveCount(1)
@@ -114,7 +114,7 @@ async function verifyAppearanceCopyTaskApi(
   expect(copyTask.version).toBe(1)
   expect(copyTask.kind).toBe('tour')
   expect(copyTask.name).toBe(COPY_TASK_NAME)
-  expect(copyTask.budget).toBe(300)
+  expect(copyTask.budget).toBe(300_000_000)
   expect(copyTask.spent).toBe(0)
   const copiedSegments = listAt(copyTask, 'segments').map((entry) => asObject(entry, 'segment'))
   expect(copiedSegments).toHaveLength(3)
@@ -191,9 +191,13 @@ async function verifyAppearanceCopyRecord(input: {
   expect(textOf(copyRecord, 'source_task_id')).toBe(input.sourceTaskId)
   expect(textOf(copyRecord, 'target_task_id')).toBe(input.copiedTaskId)
   expect(asObject(copyRecord.budget, 'copyBudget')).toEqual({
-    source_budget: 300,
+    source_budget_cny: { currency: 'CNY', amount: '300.000000' },
+    source_spent_cny: { currency: 'CNY', amount: '0.000000' },
+    target_budget_cny: { currency: 'CNY', amount: '300.000000' },
+    target_spent_cny: { currency: 'CNY', amount: '0.000000' },
+    source_budget: 300_000_000,
     source_spent: 0,
-    target_budget: 300,
+    target_budget: 300_000_000,
     target_spent: 0,
     relation: 'copied_without_charge',
   })
@@ -269,7 +273,7 @@ async function verifySourceUnchangedAndOpen(
   expect(listAt(sourceRefs, 'appearance_copies')).toHaveLength(0)
   const sourceTask = await getNarrationTaskApi(input.services, input.sourceTaskId)
   expect(sourceTask.version).toBe(13)
-  expect(sourceTask.budget).toBe(300)
+  expect(sourceTask.budget).toBe(300_000_000)
   expect(sourceTask.spent).toBe(0)
   const sourcePersonHistory = listAt(asObject(input.sourceRoles.person, 'source person'), 'history').map(
     (entry) => textOf(asObject(entry, 'entry'), 'event'),
