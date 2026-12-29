@@ -98,7 +98,7 @@ async function setup(t: TestContext) {
     false,
   )
   assert.equal(review.entries.length, items.length)
-  const { bundles, access, popost } = await connectStores(t)
+  const { bundles, access, popost, imports } = await connectStores(t)
   const scope = { workspaceId: 'ws_icmig', ownerNamespace: 'ns_icmig', userId: 'ic-user' }
   const { workspaceId, ownerNamespace, userId } = scope
   const projectId = 'prj_' + randomUUID()
@@ -120,7 +120,21 @@ async function setup(t: TestContext) {
   const adapters = createIcProjectAdapters({ access, projectId, popost, bundles })
   const apply = () => runOriginalMigration('apply', request, deps, { adapters })
   const owner = { workspaceId, ownerNamespace, workbench, ownerUserId: userId, projectId }
-  return { apply, owner, scope, workbench, bundles, popost, access, request, deps, adapters, source, root }
+  return {
+    apply,
+    owner,
+    scope,
+    workbench,
+    bundles,
+    popost,
+    access,
+    request,
+    deps,
+    adapters,
+    source,
+    root,
+    imports,
+  }
 }
 test('MIG-010 仅将核过媒体和授权的工程落库，重复导入保留编辑', { timeout: 160000 }, async (t) => {
   const { apply, owner, scope, workbench, bundles, popost, access, request, deps, adapters, source } =
@@ -224,7 +238,7 @@ async function connectStores(t: TestContext) {
   const popost = await connectPopostStore(env.OPTISENSUS_PROJECT_DATABASE_URL!)
   stores.push(popost)
   const bundles = imports.bundles
-  return { bundles, access, popost }
+  return { bundles, access, popost, imports }
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>
@@ -295,4 +309,62 @@ test('MIG-010 错摘要、缺成员和未审核文档只保留原件，跨空间
   assert.ok(!JSON.stringify(report).includes('未审核'))
   assert.deepEqual(await popost.listProjects(owner), [])
   assert.ok((await bundles.list({ ...scope, workbench })).every((row) => row.visibility === 'shared'))
+})
+
+test('MIG-010 组合工厂仅按明确 IC 映射写入，分项目回读并复用', { timeout: 160000 }, async (t) => {
+  const { request, deps, owner, scope, workbench, bundles, access, popost, imports } = await setup(t)
+  const { createProjectAdapters } = (await load(
+    'original-migration/project-adapters',
+  )) as typeof import('../src/original-migration/project-adapters.ts')
+  const adapters = createProjectAdapters({ access, imports, popost })
+  const plan = await runOriginalMigration('plan', request, deps)
+  const alternate = { ...owner, projectId: 'prj_' + randomUUID() }
+  await access.createProject({
+    id: alternate.projectId,
+    workspaceId: scope.workspaceId,
+    ownerNamespace: scope.ownerNamespace,
+    workbench,
+    name: '另一工程',
+  })
+  const mappings = plan.units.map((unit) => ({
+    workbench,
+    sourceKind: unit.kind,
+    sourceProjectId: unit.id,
+    projectId: owner.projectId,
+  }))
+  const firstZip = mappings.find((m) => m.sourceKind === 'popost-zip')!
+  firstZip.projectId = alternate.projectId
+  const apply = (projectMappings: typeof mappings) =>
+    runOriginalMigration('apply', { ...request, projectMappings }, deps, { adapters })
+  const candidates = await apply([])
+  assert.equal(candidates.thisRun.targetsCandidate, 3)
+  assert.equal(candidates.thisRun.targetsCreated, 0)
+  assert.equal(candidates.summary.rawPreserved, 6)
+  await assert.rejects(apply([{ ...firstZip, projectId: 'unknown' }]), /MIGRATION_PROJECT_NOT_AUTHORIZED/u)
+  await access.setGrants(scope.workspaceId, scope.userId, { grant: 'viewer' })
+  const denied = await apply(mappings)
+  assert.equal(denied.thisRun.rejected, 6)
+  assert.deepEqual(await popost.listProjects(owner), [])
+  assert.deepEqual(await popost.listProjects(alternate), [])
+  const user = { ...scope, workbench }
+  assert.ok((await bundles.list(user)).every((r) => r.visibility === 'shared'))
+  await access.setGrants(scope.workspaceId, scope.userId, { grant: 'member' })
+  const first = await apply(mappings)
+  assert.deepEqual(first.failures, [])
+  assert.equal(first.thisRun.targetsCreated, 3)
+  assert.equal(first.summary.mapped, 6)
+  const again = await apply(mappings)
+  assert.equal(again.thisRun.targetsCreated, 0)
+  for (const project of [owner, alternate]) {
+    const rows = await popost.listProjects(project)
+    assert.equal(rows.length, 1)
+    const id = rows[0]!.id
+    const unit = first.units.find((u) => u.targets.some((item) => item.id === id))
+    assert.equal(mappings.find((m) => m.sourceProjectId === unit?.id)?.projectId, project.projectId)
+    assert.equal((await popost.findVersion(project, id, 1))?.snapshot.spec.voice.enabled, false)
+    assert.deepEqual(await popost.listRenders(project, id), [])
+  }
+  const copies = (await bundles.list(user)).filter((r) => r.visibility === 'copy')
+  assert.equal(copies.length, 1)
+  assert.equal((await bundles.item(user, copies[0]!.id)).revision, 1)
 })
