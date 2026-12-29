@@ -64,16 +64,16 @@ function SelectionRow({
 }) {
   return (
     <tr data-testid="model-selection-row" data-purpose={item.purpose} data-profile-key={item.profileKey}>
-      <td>
+      <td data-label="用途">
         <code className={styles.code}>{item.purpose}</code>
       </td>
-      <td>
+      <td data-label="默认模型档案">
         <code className={styles.code}>{item.profileKey}</code>
       </td>
-      <td>
+      <td data-label="默认业务参数">
         <code className={styles.code}>{JSON.stringify(item.defaultParameters)}</code>
       </td>
-      <td>
+      <td data-label="操作">
         <button
           type="button"
           className={styles.smallButton}
@@ -161,7 +161,7 @@ function SelectionSelects({
         </select>
       </label>
       <label className={`${styles.field} ${styles.grow}`}>
-        <span>本工作台默认模型（仅已授权可用项）</span>
+        <span>默认模型（仅已授权项）</span>
         <select
           className={styles.select}
           data-testid="model-selection-profile"
@@ -336,9 +336,9 @@ export function ModelSelectionPanel({ base, capabilities, selections, onRefresh,
     <section className={styles.section} data-testid="model-selection-panel">
       <div className={styles.sectionHead}>
         <div>
-          <h3>本工作台模型选择与业务参数</h3>
+          <h3>本工作台默认模型与参数</h3>
           <p className={styles.hint} data-testid="shared-catalog-readonly-notice">
-            共享模型目录、凭据与版本发布由平台管理员统一维护。有配置权限的管理员可在此为本工作台选择已授权模型并配置允许的业务参数默认值，不可写入共享目录。
+            共享模型目录、凭据与版本发布由平台管理员维护；此处只选择本工作台默认模型与允许的业务参数，不修改共享目录。
           </p>
         </div>
       </div>

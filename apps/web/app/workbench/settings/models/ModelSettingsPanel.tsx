@@ -41,8 +41,7 @@ function PanelHeader({
   return (
     <div className={styles.panelHeader}>
       <div>
-        <p className={styles.eyebrow}>SYSTEM SETTINGS · 模型接入</p>
-        <h2>模型配置</h2>
+        <h2>配置与调用</h2>
         <p className={styles.metaText} data-testid="model-settings-summary">
           {detail.workspace.name} · {detail.label}（{detail.workbench}）· {roleLabel(detail)} · 可用配置{' '}
           {capabilityCount} 项
@@ -159,7 +158,7 @@ function PanelBody({
       ) : (
         <p className={styles.hint} data-testid="model-settings-role-hint">
           当前角色为{roleLabel(detail)}
-          ，仅可查看并选择已授权的模型配置；工作台默认选择需本台管理员维护，共享模型目录仅限平台管理员维护。越权修改会被服务端拒绝并记录审计。
+          ，仅可选择已授权模型；工作台默认选择由本台管理员维护，越权修改会被服务端拒绝。
         </p>
       )}
       <ModelMemberPanel
@@ -192,7 +191,11 @@ export function ModelSettingsPanel({ detail }: { detail: WorkbenchDetail }) {
   }
 
   return (
-    <section className={styles.panel} data-testid="model-settings-panel" data-role={detail.role}>
+    <section
+      className={`${styles.panel} ${styles.settingsPanel}`}
+      data-testid="model-settings-panel"
+      data-role={detail.role}
+    >
       <PanelHeader
         detail={detail}
         capabilityCount={state.data.capabilities.length}

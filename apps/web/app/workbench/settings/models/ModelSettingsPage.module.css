@@ -1,0 +1,127 @@
+.page > :global(.head) {
+  margin-bottom: 4px;
+}
+
+.page > :global(.head) :global(.lede) {
+  max-width: 68ch;
+}
+
+.meta {
+  display: grid;
+  gap: 0;
+  margin: 16px 0 0;
+}
+
+.meta > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid var(--os-color-border);
+}
+
+.meta > div:last-child {
+  border-bottom: 1px solid var(--os-color-border);
+}
+
+.meta dt {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--os-color-text-muted);
+}
+
+.meta dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.switcherLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--os-color-text-muted);
+  white-space: nowrap;
+}
+
+.switcherLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.switcherLink {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--os-color-text);
+  text-decoration: none;
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+}
+
+.switcherLink:hover {
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border-strong);
+}
+
+.switcherLink[aria-current='page'] {
+  color: var(--os-color-accent-soft-text);
+  background: var(--os-color-accent-soft);
+  border-color: var(--os-color-accent);
+}
+
+.switcherLink small {
+  font-family: var(--os-font-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--os-color-text-muted);
+}
+
+.switcherLink[aria-current='page'] small {
+  color: var(--os-color-accent-soft-text);
+}
+
+.switcherEmpty {
+  margin: 14px 0;
+  font-size: 13px;
+  color: var(--os-color-text-muted);
+}
+
+@media (max-width: 720px) {
+  .meta > div {
+    grid-template-columns: 84px minmax(0, 1fr);
+    padding: 8px 0;
+  }
+
+  .switcher {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .switcherLink {
+    min-height: 44px;
+    align-items: center;
+  }
+}

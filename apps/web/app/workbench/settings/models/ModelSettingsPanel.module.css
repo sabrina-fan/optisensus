@@ -399,3 +399,284 @@
     min-width: 560px;
   }
 }
+
+/* Settings page: one flat surface, hairline section rhythm (Operate mode). */
+.settingsPanel {
+  gap: 0;
+  margin-top: 14px;
+  padding: 0;
+  color: var(--os-color-text);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.settingsPanel .panelHeader {
+  align-items: center;
+  padding: 14px 0 12px;
+  border-top: 1px solid var(--os-color-border);
+}
+
+.settingsPanel .panelHeader h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.settingsPanel .panelHeader > div {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.settingsPanel .panelHeader > .row {
+  flex-shrink: 0;
+}
+
+.settingsPanel .panelHeader .metaText {
+  margin-top: 3px;
+}
+
+.settingsPanel > .section {
+  gap: 10px;
+  margin: 0;
+  padding: 16px 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
+  border-radius: 0;
+}
+
+.settingsPanel .section .section {
+  gap: 8px;
+  margin-top: 2px;
+  padding: 14px 0 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
+  border-radius: 0;
+}
+
+.settingsPanel .section h3 {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.settingsPanel .sectionHead {
+  gap: 6px 12px;
+}
+
+.settingsPanel .sectionHead > div {
+  min-width: 0;
+}
+
+.settingsPanel .hint,
+.settingsPanel .metaText {
+  line-height: 1.55;
+}
+
+.settingsPanel .card,
+.settingsPanel .profileCard {
+  gap: 10px;
+  padding: 14px 0 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
+  border-radius: 0;
+}
+
+.settingsPanel .option,
+.settingsPanel .versionItem,
+.settingsPanel .invocationItem {
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.settingsPanel .option + .option,
+.settingsPanel .versionItem + .versionItem,
+.settingsPanel .invocationItem + .invocationItem {
+  border-top: 1px solid var(--os-color-border);
+}
+
+.settingsPanel .list {
+  gap: 0;
+}
+
+.settingsPanel .list > :first-child {
+  padding-top: 0;
+}
+
+.settingsPanel .invocationItem {
+  gap: 8px;
+}
+
+.settingsPanel .grid {
+  gap: 10px 12px;
+}
+
+.settingsPanel .tableWrap {
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+}
+
+.settingsPanel .table {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.settingsPanel .table th {
+  padding: 7px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--os-color-surface-muted);
+  white-space: nowrap;
+}
+
+.settingsPanel .table td {
+  padding: 8px 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.settingsPanel .table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.settingsPanel .table tbody tr:hover td {
+  background: var(--os-color-surface-muted);
+}
+
+.settingsPanel .code {
+  padding: 2px 5px;
+  font-size: 11.5px;
+}
+
+.settingsPanel .inlineForm {
+  gap: 8px 10px;
+  align-items: flex-end;
+}
+
+.settingsPanel .input,
+.settingsPanel .select {
+  font-size: 13px;
+}
+
+.settingsPanel .textarea {
+  min-height: 76px;
+}
+
+@media (max-width: 720px) {
+  .settingsPanel .panelHeader {
+    align-items: flex-start;
+    padding-top: 12px;
+  }
+
+  .settingsPanel > .section {
+    padding: 14px 0;
+  }
+
+  .settingsPanel .section .section {
+    padding-top: 12px;
+  }
+
+  .settingsPanel .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settingsPanel .textarea {
+    min-height: 64px;
+  }
+
+  .settingsPanel .button,
+  .settingsPanel .primaryButton,
+  .settingsPanel .dangerButton {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .settingsPanel .tableWrap {
+    overflow-x: visible;
+  }
+
+  .settingsPanel .table thead {
+    display: none;
+  }
+
+  .settingsPanel .table {
+    min-width: 0;
+  }
+
+  .settingsPanel .table,
+  .settingsPanel .table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .settingsPanel .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    align-items: center;
+    padding: 10px;
+    border-bottom: 1px solid var(--os-color-border);
+  }
+
+  .settingsPanel .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .settingsPanel .table td {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: baseline;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .settingsPanel .table td::before {
+    content: attr(data-label);
+    flex: 0 0 84px;
+    font-size: 11px;
+    color: var(--os-color-text-muted);
+  }
+
+  .settingsPanel .table td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .settingsPanel .table td:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .settingsPanel .table td:nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .settingsPanel .table td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .settingsPanel .table td:nth-child(4)::before {
+    display: none;
+  }
+
+  .settingsPanel .table tbody tr:hover td {
+    background: transparent;
+  }
+
+  .settingsPanel .table td .smallButton {
+    min-height: 36px;
+    padding: 4px 10px;
+  }
+}
