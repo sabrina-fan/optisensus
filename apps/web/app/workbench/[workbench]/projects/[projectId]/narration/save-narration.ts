@@ -16,24 +16,34 @@ import { planRowsFromDetail } from '../../../../../../lib/narration-tour-form.ts
 import { buildMergedUpdatePayload } from '../../../../../../lib/narration-save-merge.ts'
 import { saveTourAndReadBack } from '../../../../../../lib/narration-tour-actions.ts'
 import { initialAppearance } from './jm-presets.ts'
+import type { AuthoringLease } from './authoring-scope.ts'
+
 async function persistSavedTask(
   context: EditorContext,
   taskBefore: JmTask | null,
   hadDraft: boolean,
-  request: () => Promise<JmTask>,
+  request: (lease: AuthoringLease) => Promise<JmTask>,
 ): Promise<void> {
+  const lease = context.authoring.begin('editor-save', true)
+  if (!lease) return
   context.setBusy(true)
   try {
-    const task = await request()
+    const task = await request(lease)
+    if (!context.authoring.isActive(lease)) return
+    context.authoring.transitionTask(lease, task)
     context.setCurrentTask(task)
     context.setForm(formFromTask(task, context.models))
     await context.draft.afterExplicitSave(task, taskBefore !== null && hadDraft)
+    if (!context.authoring.isActive(lease)) return
     await context.reloadTasks().catch(() => undefined)
+    if (!context.authoring.isActive(lease)) return
     context.setNotice({ tone: 'ok', text: `草稿已保存（v${task.version}）` })
   } catch (error) {
-    context.setNotice({ tone: 'error', text: errorMessageOf(error) })
+    if (context.authoring.isActive(lease)) {
+      context.setNotice({ tone: 'error', text: errorMessageOf(error) })
+    }
   } finally {
-    context.setBusy(false)
+    if (context.authoring.finish(lease)) context.setBusy(false)
   }
 }
 
@@ -109,7 +119,7 @@ async function updateDraft(
     tour.savePlan()
     return
   }
-  await persistSavedTask(context, taskBefore, hadDraft, async () => {
+  await persistSavedTask(context, taskBefore, hadDraft, async (lease) => {
     const update = (expectedVersion: number) =>
       updateNarrationTask(context.workspaceId, context.projectId, taskBefore.id, {
         ...payload,
@@ -123,11 +133,14 @@ async function updateDraft(
       tour_settings: context.form.tourSettings,
       plan: tour.planRows,
     })
+    if (!context.authoring.isActive(lease)) return saved.task
     try {
       return await update(saved.task.version)
     } catch (error) {
-      tour.acceptSavedPlan(saved.task, saved.tour)
-      restorePending(context, saved.task, payload)
+      if (context.authoring.isActive(lease)) {
+        tour.acceptSavedPlan(saved.task, saved.tour)
+        restorePending(context, saved.task, payload)
+      }
       throw new Error('路线已保存，任务其他修改未保存。' + errorMessageOf(error))
     }
   })

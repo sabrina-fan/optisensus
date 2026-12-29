@@ -1,5 +1,8 @@
 import { useGenerationProgress } from './use-generation-progress.ts'
 import { useJmCny } from './JmMoney.tsx'
+import { useAuthoringScope } from './use-authoring-scope.ts'
+import { useLatestResource } from './use-latest-request.ts'
+import type { AuthoringTarget } from './authoring-scope.ts'
 import { useEffect, useRef, useState } from 'react'
 import { fetchJmGeneration, jmGenerationErrorInfo } from '../../../../../../lib/jm-generation-client.ts'
 import type { JmGenerationView, JmRemakePreview } from '../../../../../../lib/jm-generation-types.ts'
@@ -36,95 +39,85 @@ export type NarrationGenerationState = {
 }
 
 function useGenerationData(workspaceId: string, projectId: string, taskId: string, taskVersion: number) {
-  const [data, setData] = useState<JmGenerationView | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [reloadToken, setReloadToken] = useState(0)
-  useEffect(() => {
-    if (taskId.length === 0) {
-      setData(null)
-      setError(null)
-      setLoading(false)
-      return
-    }
-    let active = true
-    setData((previous) => (previous?.taskId === taskId ? previous : null))
-    setLoading(true)
-    setError(null)
-    fetchJmGeneration(workspaceId, projectId, taskId)
-      .then((loaded) => {
-        if (active) setData(loaded)
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(jmGenerationErrorInfo(cause).message)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [workspaceId, projectId, taskId, taskVersion, reloadToken])
-  return {
-    data,
-    setData,
-    loading,
-    error,
-    reload: () => setReloadToken((value) => value + 1),
-  }
+  return useLatestResource<JmGenerationView | null>({
+    target: taskId ? [workspaceId, projectId, taskId].join('\0') : null,
+    revision: taskVersion,
+    initial: null,
+    resetOnTargetChange: true,
+    errorOf: (cause) => jmGenerationErrorInfo(cause).message,
+    load: () => fetchJmGeneration(workspaceId, projectId, taskId),
+  })
 }
 
-function useGenerationActions(
-  options: GenerationOptions,
-  dataState: ReturnType<typeof useGenerationData>,
-  taskId: string,
-) {
+function useGenerationLocalState(taskId: string, roundKey: string, loadedVersion: number | undefined) {
   const [notice, setNotice] = useState<NarrationGenerationNotice | null>(null)
   const [action, setAction] = useState<string | null>(null)
   const [stopReason, setStopReason] = useState('')
   const [remakePreview, setRemakePreview] = useState<JmRemakePreview | null>(null)
-  const keysRef = useRef(new Map<string, string>())
-
   useEffect(() => {
     setNotice(null)
     setAction(null)
     setStopReason('')
     setRemakePreview(null)
-  }, [taskId])
-
+  }, [roundKey, taskId])
   useEffect(() => {
     setRemakePreview((current) => {
-      if (current === null) return null
-      const version = dataState.data?.taskVersion
-      return version !== undefined && current.taskVersion !== version ? null : current
+      if (current === null || loadedVersion === undefined) return current
+      return current.taskVersion !== loadedVersion ? null : current
     })
-  }, [dataState.data?.taskVersion])
+  }, [loadedVersion])
+  return { notice, setNotice, action, setAction, stopReason, setStopReason, remakePreview, setRemakePreview }
+}
 
+function generationContext(options: GenerationOptions) {
+  const task = options.currentTask
+  const taskId = task?.id ?? ''
+  const taskVersion = task?.version ?? 0
+  const roundKey = task?.round_key ?? ''
+  const scopeTarget: AuthoringTarget = {
+    workspaceId: options.workspaceId,
+    projectId: options.projectId,
+    taskId: taskId || null,
+    taskVersion,
+    roundKey: task?.round_key ?? null,
+  }
+  return { taskId, taskVersion, roundKey, scopeTarget }
+}
+
+function useGenerationActions(
+  options: GenerationOptions,
+  dataState: ReturnType<typeof useGenerationData>,
+  context: ReturnType<typeof generationContext>,
+  scope: ReturnType<typeof useAuthoringScope>,
+) {
+  const { taskId, roundKey } = context
+  const local = useGenerationLocalState(taskId, roundKey, dataState.data?.taskVersion)
+  const keysRef = useRef(new Map<string, string>())
   const deps: GenerationActionDeps = {
     cny: useJmCny(),
     options,
     dataState: {
-      data: dataState.data,
+      data: dataState.data?.taskId === taskId ? dataState.data : null,
       setData: (view) => dataState.setData(view),
       reload: dataState.reload,
     },
     taskId,
+    scope,
     keys: keysRef.current,
-    action,
-    stopReason,
-    setNotice,
-    setAction,
-    setStopReason,
-    setRemakePreview,
+    action: local.action,
+    stopReason: local.stopReason,
+    setNotice: local.setNotice,
+    setAction: local.setAction,
+    setStopReason: local.setStopReason,
+    setRemakePreview: local.setRemakePreview,
   }
-
   const progress = useGenerationProgress(deps, dataState.loading)
   return {
-    notice,
-    action: progress.checking ? 'checking' : action,
-    stopReason,
-    remakePreview,
-    setStopReason,
+    notice: local.notice,
+    action: progress.checking ? 'checking' : local.action,
+    stopReason: local.stopReason,
+    remakePreview: local.remakePreview,
+    setStopReason: local.setStopReason,
     submit: (segmentIndex: number, priceVersion?: string) =>
       runSubmit(deps, 'generate', segmentIndex, priceVersion),
     replace: (segmentIndex: number, priceVersion?: string) =>
@@ -140,10 +133,11 @@ function useGenerationActions(
 }
 
 export function useNarrationGeneration(options: GenerationOptions): NarrationGenerationState {
-  const taskId = options.currentTask?.id ?? ''
-  const taskVersion = options.currentTask?.version ?? 0
+  const context = generationContext(options)
+  const { taskId, taskVersion } = context
+  const scope = useAuthoringScope(context.scopeTarget)
   const dataState = useGenerationData(options.workspaceId, options.projectId, taskId, taskVersion)
-  const controller = useGenerationActions(options, dataState, taskId)
+  const controller = useGenerationActions(options, dataState, context, scope)
   return {
     data: dataState.data?.taskId === taskId ? dataState.data : null,
     loading: dataState.loading,

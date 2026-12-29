@@ -1,5 +1,5 @@
 import { benchmarkNetwork } from './support/jm-004-direct-upload.mts'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { configureNarrationSpeechBudget } from './support/jm-001-narration-web-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginNarration, recordNarrationTraffic } from './support/jm-001-narration-web-flow.mts'
@@ -104,6 +104,61 @@ async function openDirectUpload(page: Page) {
   return { id, events, blocked }
 }
 
+async function rejectInvalidRenewal(
+  page: Page,
+  choose: (last?: string) => Promise<void>,
+  error: Locator,
+  events: string[],
+  invalid: 'proxy' | 'digest',
+) {
+  await page.route(
+    '**/benchmark/uploads/*/grant',
+    async (route) => {
+      const response = await route.fetch({ maxRedirects: 0 })
+      expect(response.status()).toBe(200)
+      const json = (await response.json()) as {
+        upload: { uploadedParts: { sha256: string }[]; uploadGrant: { url: string } }
+      }
+      if (invalid === 'digest') {
+        json.upload.uploadGrant.url =
+          'https://jm004.test/v1/cos/grants/sample?sig=synthetic&transport=cos-direct-v1'
+        json.upload.uploadedParts[0]!.sha256 = '0'.repeat(64)
+      }
+      events.push('renew')
+      await route.fulfill({ response, json })
+    },
+    { times: 1 },
+  )
+  await choose()
+  await expect(error).toContainText(invalid === 'proxy' ? '上传授权无效' : '已上传的分片与所选文件不符')
+  expect(events.splice(0)).toEqual(['renew'])
+}
+
+async function switchAccountAndReopen(
+  page: Page,
+  id: string,
+  choose: (last?: string) => Promise<void>,
+  events: string[],
+) {
+  const cookies = await page.context().cookies(services.webBase)
+  const session = cookies.find((cookie) => cookie.name === 'better-auth.session_token')!
+  await page
+    .context()
+    .addCookies([{ ...session, value: services.viewerCookie.slice(session.name.length + 1) }])
+  const checked = page.waitForResponse(
+    (response) => response.url().endsWith('/api/workbench') && response.request().method() === 'GET',
+  )
+  await choose()
+  await checked
+  await expect(page.getByRole('heading', { name: '登录账号已切换' })).toBeVisible()
+  expect(events).toEqual([])
+  await page.context().addCookies([session])
+  await page.reload({ waitUntil: 'networkidle' })
+  const reopened = page.waitForResponse((response) => response.url().endsWith('/' + id + '/transcription'))
+  await page.locator(`[data-testid="narration-task-item"][data-task-id="${id}"]`).click()
+  expect((await reopened).status()).toBe(200)
+}
+
 test('JM-004 对标视频直传中断，刷新后显式重选只补缺片', async ({ page }) => {
   const { id, events, blocked } = await openDirectUpload(page)
   const file = { name: 'resume.mp4', mimeType: 'video/mp4', buffer: Buffer.from('12345678abcdefgh!') }
@@ -206,7 +261,7 @@ test('JM-004 对标上传核实身份时防连点，切换任务后忽略迟到�
 })
 
 test('JM-004 对标续传拒绝代理降级和错误摘要，换账号或同名异件不复用', async ({ page }) => {
-  const { events, blocked } = await openDirectUpload(page)
+  const { id, events, blocked } = await openDirectUpload(page)
   const choose = (last = '!') =>
     page.getByTestId('transcription-file-input').setInputFiles({
       name: 'boundary.mp4',
@@ -217,28 +272,8 @@ test('JM-004 对标续传拒绝代理降级和错误摘要，换账号或同名�
   await choose()
   await expect(error).toContainText('存储服务暂不可用')
   events.length = 0
-  for (const invalid of ['proxy', 'digest']) {
-    await page.route(
-      '**/benchmark/uploads/*/grant',
-      async (route) => {
-        const response = await route.fetch({ maxRedirects: 0 })
-        expect(response.status()).toBe(200)
-        const json = (await response.json()) as {
-          upload: { uploadedParts: { sha256: string }[]; uploadGrant: { url: string } }
-        }
-        if (invalid === 'digest') {
-          json.upload.uploadGrant.url =
-            'https://jm004.test/v1/cos/grants/sample?sig=synthetic&transport=cos-direct-v1'
-          json.upload.uploadedParts[0]!.sha256 = '0'.repeat(64)
-        }
-        events.push('renew')
-        await route.fulfill({ response, json })
-      },
-      { times: 1 },
-    )
-    await choose()
-    await expect(error).toContainText(invalid === 'proxy' ? '上传授权无效' : '已上传的分片与所选文件不符')
-    expect(events.splice(0)).toEqual(['renew'])
+  for (const invalid of ['proxy', 'digest'] as const) {
+    await rejectInvalidRenewal(page, choose, error, events, invalid)
   }
   await page.route(
     '**/api/auth/get-session',
@@ -248,17 +283,7 @@ test('JM-004 对标续传拒绝代理降级和错误摘要，换账号或同名�
   await choose()
   await expect(error).toContainText('无法确认当前账号')
   expect(events).toEqual([])
-  const cookies = await page.context().cookies(services.webBase)
-  const session = cookies.find((c) => c.name === 'better-auth.session_token')!
-  await page
-    .context()
-    .addCookies([{ ...session, value: services.viewerCookie.slice(session.name.length + 1) }])
-  const denied = page.waitForResponse((r) => r.url().endsWith('/benchmark/uploads'))
-  await choose()
-  expect((await denied).status()).toBe(403)
-  await expect(error).toBeVisible()
-  expect(events.splice(0)).toEqual(['uploads'])
-  await page.context().addCookies([session])
+  await switchAccountAndReopen(page, id, choose, events)
   await choose('?')
   await expect(page.getByTestId('transcription-benchmark')).toContainText('boundary.mp4')
   expect(events).toEqual(['uploads', 'prepare1', 'put1', 'prepare2', 'put2', 'prepare3', 'put3', 'complete'])

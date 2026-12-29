@@ -18,6 +18,7 @@ import {
   initialMemberValues,
   type ModelCapability,
 } from '../../../../../../lib/model-settings-model.ts'
+import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
 
 export type SegmentReviewNotice = {
   tone: 'ok' | 'error'
@@ -51,6 +52,7 @@ export type SegmentReviewRuntime = {
   workspaceId: string
   projectId: string
   taskId: string
+  scope: AuthoringScope
   canWrite: boolean
   busy: boolean
   data: JmSegmentReviewsState | null
@@ -70,7 +72,13 @@ const DEFAULT_PARAMETERS_ERROR = '语音转写模型默认参数不完整，请�
 const NO_MODEL_ERROR = '没有可用的语音复核模型，请先在模型设置中检查授权。'
 
 function actionBlocked(runtime: SegmentReviewRuntime): boolean {
-  return !runtime.canWrite || runtime.busy || runtime.action !== null || runtime.upload !== null
+  return (
+    !runtime.canWrite ||
+    runtime.busy ||
+    runtime.action !== null ||
+    runtime.upload !== null ||
+    runtime.scope.busy
+  )
 }
 
 function defaultParametersOf(profile: ModelCapability): Record<string, unknown> | null {
@@ -188,29 +196,39 @@ export async function runReviewAction(runtime: SegmentReviewRuntime, index: numb
     runtime.setNotice(prepared.notice)
     return
   }
-  runtime.setAction(`review-${index}`)
-  runtime.setNotice(null)
-  try {
-    const result = await startSegmentReview(
-      runtime.workspaceId,
-      runtime.projectId,
-      runtime.taskId,
-      index,
-      prepared.payload,
-    )
-    if (result.state.taskId !== runtime.taskId) throw new Error('复核响应与当前任务不符。')
-    runtime.setData(result.state)
-    const segment = result.state.segments[index]
-    const outcome = reviewResultOf(index, result.review, segment)
-    runtime.setNotice(outcome.notice)
-    if (outcome.changed) await runtime.onChanged()
-    runtime.setConfirmFor(null)
-  } catch (cause: unknown) {
-    const info = reviewErrorInfo(cause)
-    runtime.setNotice({ tone: 'error', text: `第${index + 1}段复核失败：${info.message}` })
-  } finally {
-    runtime.setAction(null)
-  }
+  await runAuthoringTask({
+    scope: runtime.scope,
+    key: `review-${index}`,
+    exclusive: true,
+    start: () => {
+      runtime.setAction(`review-${index}`)
+      runtime.setNotice(null)
+    },
+    work: async () => {
+      const result = await startSegmentReview(
+        runtime.workspaceId,
+        runtime.projectId,
+        runtime.taskId,
+        index,
+        prepared.payload,
+      )
+      if (result.state.taskId !== runtime.taskId) throw new Error('复核响应与当前任务不符。')
+      return result
+    },
+    success: async (result, lease) => {
+      runtime.setData(result.state)
+      const segment = result.state.segments[index]
+      const outcome = reviewResultOf(index, result.review, segment)
+      runtime.setNotice(outcome.notice)
+      if (outcome.changed) await runtime.onChanged()
+      if (runtime.scope.isActive(lease)) runtime.setConfirmFor(null)
+    },
+    failure: (cause) => {
+      const info = reviewErrorInfo(cause)
+      runtime.setNotice({ tone: 'error', text: `第${index + 1}段复核失败：${info.message}` })
+    },
+    finish: () => runtime.setAction(null),
+  })
 }
 
 export async function runConfirmAction(
@@ -219,33 +237,35 @@ export async function runConfirmAction(
 ): Promise<void> {
   const { index, versionId } = target
   if (actionBlocked(runtime) || runtime.data?.segments[index]?.activeVersionId !== versionId) return
-  runtime.setAction(`confirm-${index}`)
-  runtime.setNotice(null)
-  try {
-    const state = await confirmSegmentVersion(
-      runtime.workspaceId,
-      runtime.projectId,
-      runtime.taskId,
-      index,
-      versionId,
-    )
-    runtime.setData(state)
-    runtime.setConfirmFor(null)
-    runtime.setNotice({
-      tone: 'ok',
-      text: `已记录第${index + 1}段试听确认，绑定当前片段版本。`,
-    })
-    await runtime.onChanged()
-  } catch (cause: unknown) {
-    const info = reviewErrorInfo(cause)
-    runtime.setNotice({ tone: 'error', text: `第${index + 1}段确认失败：${info.message}` })
-    if (info.code === 'JM_TASK_CONFLICT' || info.code === 'JM_SEGMENT_VERSION_NOT_FOUND') {
+  await runAuthoringTask({
+    scope: runtime.scope,
+    key: `confirm-${index}`,
+    exclusive: true,
+    start: () => {
+      runtime.setAction(`confirm-${index}`)
+      runtime.setNotice(null)
+    },
+    work: () =>
+      confirmSegmentVersion(runtime.workspaceId, runtime.projectId, runtime.taskId, index, versionId),
+    success: async (state) => {
+      runtime.setData(state)
       runtime.setConfirmFor(null)
+      runtime.setNotice({
+        tone: 'ok',
+        text: `已记录第${index + 1}段试听确认，绑定当前片段版本。`,
+      })
       await runtime.onChanged()
-    }
-  } finally {
-    runtime.setAction(null)
-  }
+    },
+    failure: async (cause) => {
+      const info = reviewErrorInfo(cause)
+      runtime.setNotice({ tone: 'error', text: `第${index + 1}段确认失败：${info.message}` })
+      if (info.code === 'JM_TASK_CONFLICT' || info.code === 'JM_SEGMENT_VERSION_NOT_FOUND') {
+        runtime.setConfirmFor(null)
+        await runtime.onChanged()
+      }
+    },
+    finish: () => runtime.setAction(null),
+  })
 }
 
 function uploadFailureNotice(error: unknown): SegmentReviewNotice {
@@ -268,33 +288,43 @@ export async function runUploadAction(
   file: File,
 ): Promise<void> {
   if (actionBlocked(runtime)) return
-  runtime.setAction(`upload-${index}`)
-  runtime.setUpload({ index, completed: 0, total: 0 })
-  runtime.setNotice(null)
-  try {
-    const state = await uploadSegmentClip({
-      workspaceId: runtime.workspaceId,
-      projectId: runtime.projectId,
-      taskId: runtime.taskId,
-      index,
-      file,
-      onProgress: (completed, total) => runtime.setUpload({ index, completed, total }),
-    })
-    runtime.setData(state)
-    runtime.setConfirmFor((current) => (current?.index === index ? null : current))
-    runtime.setPreview((current) => (current?.index === index ? null : current))
-    const versionNumber = state.segments[index]?.versionNumber
-    runtime.setNotice({
-      tone: 'ok',
-      text: `第${index + 1}段已导入新片段${versionNumber ? `（v${versionNumber}）` : ''}，请重新复核并试听确认。`,
-    })
-    await runtime.onChanged()
-  } catch (cause: unknown) {
-    runtime.setNotice(uploadFailureNotice(cause))
-  } finally {
-    runtime.setUpload(null)
-    runtime.setAction(null)
-  }
+  await runAuthoringTask({
+    scope: runtime.scope,
+    key: `upload-${index}`,
+    exclusive: true,
+    start: () => {
+      runtime.setAction(`upload-${index}`)
+      runtime.setUpload({ index, completed: 0, total: 0 })
+      runtime.setNotice(null)
+    },
+    work: (lease) =>
+      uploadSegmentClip({
+        workspaceId: runtime.workspaceId,
+        projectId: runtime.projectId,
+        taskId: runtime.taskId,
+        index,
+        file,
+        onProgress: (completed, total) => {
+          if (runtime.scope.isActive(lease)) runtime.setUpload({ index, completed, total })
+        },
+      }),
+    success: async (state) => {
+      runtime.setData(state)
+      runtime.setConfirmFor((current) => (current?.index === index ? null : current))
+      runtime.setPreview((current) => (current?.index === index ? null : current))
+      const versionNumber = state.segments[index]?.versionNumber
+      runtime.setNotice({
+        tone: 'ok',
+        text: `第${index + 1}段已导入新片段${versionNumber ? `（v${versionNumber}）` : ''}，请重新复核并试听确认。`,
+      })
+      await runtime.onChanged()
+    },
+    failure: (cause) => runtime.setNotice(uploadFailureNotice(cause)),
+    finish: () => {
+      runtime.setUpload(null)
+      runtime.setAction(null)
+    },
+  })
 }
 
 export async function runRestoreAction(
@@ -303,31 +333,33 @@ export async function runRestoreAction(
   versionId: string,
 ): Promise<void> {
   if (actionBlocked(runtime)) return
-  runtime.setAction(`restore-${index}`)
-  runtime.setNotice(null)
-  try {
-    const state = await restoreSegmentVersion(
-      runtime.workspaceId,
-      runtime.projectId,
-      runtime.taskId,
-      index,
-      versionId,
-    )
-    runtime.setData(state)
-    runtime.setConfirmFor((current) => (current?.index === index ? null : current))
-    runtime.setPreview((current) => (current?.index === index ? null : current))
-    const versionNumber = state.segments[index]?.versionNumber
-    runtime.setNotice({
-      tone: 'ok',
-      text: `第${index + 1}段已恢复历史版本${versionNumber ? ` v${versionNumber}` : ''}，复核与确认历史仍保留。`,
-    })
-    await runtime.onChanged()
-  } catch (cause: unknown) {
-    const info = reviewErrorInfo(cause)
-    runtime.setNotice({ tone: 'error', text: `第${index + 1}段恢复失败：${info.message}` })
-  } finally {
-    runtime.setAction(null)
-  }
+  await runAuthoringTask({
+    scope: runtime.scope,
+    key: `restore-${index}`,
+    exclusive: true,
+    start: () => {
+      runtime.setAction(`restore-${index}`)
+      runtime.setNotice(null)
+    },
+    work: () =>
+      restoreSegmentVersion(runtime.workspaceId, runtime.projectId, runtime.taskId, index, versionId),
+    success: async (state) => {
+      runtime.setData(state)
+      runtime.setConfirmFor((current) => (current?.index === index ? null : current))
+      runtime.setPreview((current) => (current?.index === index ? null : current))
+      const versionNumber = state.segments[index]?.versionNumber
+      runtime.setNotice({
+        tone: 'ok',
+        text: `第${index + 1}段已恢复历史版本${versionNumber ? ` v${versionNumber}` : ''}，复核与确认历史仍保留。`,
+      })
+      await runtime.onChanged()
+    },
+    failure: (cause) => {
+      const info = reviewErrorInfo(cause)
+      runtime.setNotice({ tone: 'error', text: `第${index + 1}段恢复失败：${info.message}` })
+    },
+    finish: () => runtime.setAction(null),
+  })
 }
 
 export async function runPreviewAction(
@@ -335,33 +367,35 @@ export async function runPreviewAction(
   index: number,
   versionId?: string,
 ): Promise<void> {
-  if (runtime.action !== null || runtime.upload !== null) return
+  if (runtime.action !== null || runtime.upload !== null || runtime.scope.busy) return
   const segment = runtime.data?.segments[index]
   if (!segment) return
   const targetId = versionId ?? segment.activeVersionId
   if (!targetId) return
-  runtime.setAction(`preview-${index}`)
-  runtime.setNotice(null)
-  try {
-    const grant = await issueSegmentPreviewGrant(
-      runtime.workspaceId,
-      runtime.projectId,
-      runtime.taskId,
-      index,
-      targetId,
-    )
-    const version = segment.versions.find((entry) => entry.versionId === targetId)
-    runtime.setConfirmFor(null)
-    runtime.setPreview({
-      index,
-      versionId: targetId,
-      versionNumber: version?.versionNumber ?? null,
-      url: grant.url,
-    })
-  } catch (cause: unknown) {
-    const info = reviewErrorInfo(cause)
-    runtime.setNotice({ tone: 'error', text: `第${index + 1}段试听授权失败：${info.message}` })
-  } finally {
-    runtime.setAction(null)
-  }
+  await runAuthoringTask({
+    scope: runtime.scope,
+    key: `preview-${index}`,
+    exclusive: true,
+    start: () => {
+      runtime.setAction(`preview-${index}`)
+      runtime.setNotice(null)
+    },
+    work: () =>
+      issueSegmentPreviewGrant(runtime.workspaceId, runtime.projectId, runtime.taskId, index, targetId),
+    success: (grant) => {
+      const version = segment.versions.find((entry) => entry.versionId === targetId)
+      runtime.setConfirmFor(null)
+      runtime.setPreview({
+        index,
+        versionId: targetId,
+        versionNumber: version?.versionNumber ?? null,
+        url: grant.url,
+      })
+    },
+    failure: (cause) => {
+      const info = reviewErrorInfo(cause)
+      runtime.setNotice({ tone: 'error', text: `第${index + 1}段试听授权失败：${info.message}` })
+    },
+    finish: () => runtime.setAction(null),
+  })
 }

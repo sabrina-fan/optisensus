@@ -67,6 +67,7 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
   const context: EditorContext = { ...options, ...core, cny: useJmCny() }
   const budgetState = useNarrationBudget({
     ...options,
+    authoring: core.authoring,
     currentTask: core.currentTask,
     busy: core.busy,
     hasDraft: core.draft.hasDraft,
@@ -81,6 +82,7 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
   })
   const tour = useTourState({
     ...options,
+    authoring: core.authoring,
     currentTask: core.currentTask,
     form: core.form,
     busy: core.busy,
@@ -90,6 +92,7 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
   })
   const contextHandlers = buildEditorHandlers(context, tour)
   const references = useReferenceState({
+    authoring: core.authoring,
     workspaceId: options.workspaceId,
     projectId: options.projectId,
     currentTask: core.currentTask,

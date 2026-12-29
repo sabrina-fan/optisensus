@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
 import {
   deleteNarrationTask,
@@ -13,6 +13,8 @@ import type {
   JmTaskTrashEntry,
   NarrationNotice,
 } from '../../../../../../lib/narration-types.ts'
+import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
+import { useAuthoringScope } from './use-authoring-scope.ts'
 
 export type RecyclePending =
   | { kind: 'delete'; task: JmTaskSummary }
@@ -43,6 +45,7 @@ export type NarrationRecycleState = {
 }
 
 type RecycleContext = NarrationRecycleOptions & {
+  scope: AuthoringScope
   pending: RecyclePending | null
   recycleBusy: boolean
   setPending: (pending: RecyclePending | null) => void
@@ -59,40 +62,48 @@ function purgeMessage(name: string, result: JmPurgeResult): string {
   )
 }
 
-async function runDelete(context: RecycleContext, task: JmTaskSummary): Promise<void> {
+async function runDelete(context: RecycleContext, task: JmTaskSummary): Promise<NarrationNotice> {
   const entry = await deleteNarrationTask(context.workspaceId, context.projectId, task.id, task.version)
   context.clearDeletedTask(task.id)
   await Promise.all([context.reloadTasks(), context.reloadTrash()]).catch(() => undefined)
-  context.setNotice({ tone: 'ok', text: `任务「${task.name}」已移入回收站（v${entry.version}）` })
+  return { tone: 'ok', text: `任务「${task.name}」已移入回收站（v${entry.version}）` }
 }
 
-async function runRestore(context: RecycleContext, entry: JmTaskTrashEntry): Promise<void> {
+async function runRestore(context: RecycleContext, entry: JmTaskTrashEntry): Promise<NarrationNotice> {
   const task = await restoreNarrationTask(context.workspaceId, context.projectId, entry.id, entry.version)
   await Promise.all([context.reloadTasks(), context.reloadTrash()]).catch(() => undefined)
-  context.setNotice({ tone: 'ok', text: `已恢复口播任务「${task.name}」（v${task.version}）` })
+  return { tone: 'ok', text: `已恢复口播任务「${task.name}」（v${task.version}）` }
 }
 
-async function runPurge(context: RecycleContext, entry: JmTaskTrashEntry): Promise<void> {
+async function runPurge(context: RecycleContext, entry: JmTaskTrashEntry): Promise<NarrationNotice> {
   const result = await purgeNarrationTask(context.workspaceId, context.projectId, entry.id, entry.version)
   await Promise.all([context.reloadTasks(), context.reloadTrash()]).catch(() => undefined)
-  context.setNotice({ tone: 'ok', text: purgeMessage(entry.name, result) })
+  return { tone: 'ok', text: purgeMessage(entry.name, result) }
 }
 
 async function executePending(context: RecycleContext): Promise<void> {
   const pending = context.pending
-  if (!pending || !context.canWrite || context.busy || context.recycleBusy) return
-  context.setNotice(null)
-  context.setRecycleBusy(true)
-  try {
-    if (pending.kind === 'delete') await runDelete(context, pending.task)
-    else if (pending.kind === 'restore') await runRestore(context, pending.entry)
-    else await runPurge(context, pending.entry)
-    context.setPending(null)
-  } catch (error) {
-    context.setNotice({ tone: 'error', text: errorMessageOf(error) })
-  } finally {
-    context.setRecycleBusy(false)
-  }
+  if (!pending || !context.canWrite || context.busy || context.recycleBusy || context.scope.busy) return
+  await runAuthoringTask({
+    scope: context.scope,
+    key: `recycle-${pending.kind}`,
+    exclusive: true,
+    start: () => {
+      context.setNotice(null)
+      context.setRecycleBusy(true)
+    },
+    work: () => {
+      if (pending.kind === 'delete') return runDelete(context, pending.task)
+      if (pending.kind === 'restore') return runRestore(context, pending.entry)
+      return runPurge(context, pending.entry)
+    },
+    success: (notice) => {
+      context.setPending(null)
+      context.setNotice(notice)
+    },
+    failure: (error) => context.setNotice({ tone: 'error', text: errorMessageOf(error) }),
+    finish: () => context.setRecycleBusy(false),
+  })
 }
 
 function guardRequest(
@@ -100,7 +111,7 @@ function guardRequest(
   next: RecyclePending,
   setPending: (pending: RecyclePending | null) => void,
 ): void {
-  if (!context.canWrite || context.busy || context.recycleBusy) return
+  if (!context.canWrite || context.busy || context.recycleBusy || context.scope.busy) return
   context.setNotice(null)
   setPending(next)
 }
@@ -109,20 +120,32 @@ export function useNarrationRecycle(options: NarrationRecycleOptions): Narration
   const [trashOpen, setTrashOpen] = useState(false)
   const [pending, setPending] = useState<RecyclePending | null>(null)
   const [recycleBusy, setRecycleBusy] = useState(false)
-  const context: RecycleContext = { ...options, pending, recycleBusy, setPending, setRecycleBusy }
+  const scope = useAuthoringScope({ workspaceId: options.workspaceId, projectId: options.projectId })
+  useEffect(() => {
+    setPending(null)
+    setRecycleBusy(false)
+  }, [options.workspaceId, options.projectId])
+  const context: RecycleContext = {
+    ...options,
+    scope,
+    pending,
+    recycleBusy,
+    setPending,
+    setRecycleBusy,
+  }
   return {
     trashOpen,
     pending,
     recycleBusy,
     toggleTrash: () => {
-      if (pending?.kind === 'purge' && !recycleBusy) setPending(null)
+      if (pending?.kind === 'purge' && !recycleBusy && !scope.busy) setPending(null)
       setTrashOpen((open) => !open)
     },
     requestDelete: (task) => guardRequest(context, { kind: 'delete', task }, setPending),
     requestRestore: (entry) => guardRequest(context, { kind: 'restore', entry }, setPending),
     requestPurge: (entry) => guardRequest(context, { kind: 'purge', entry }, setPending),
     cancelConfirm: () => {
-      if (recycleBusy) return
+      if (recycleBusy || scope.busy) return
       setPending(null)
     },
     confirmRecycle: () => void executePending(context),

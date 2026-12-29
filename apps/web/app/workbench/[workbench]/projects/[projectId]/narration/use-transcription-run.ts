@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   startTranscription,
   transcriptionErrorMessage,
 } from '../../../../../../lib/jm-transcription-client.ts'
 import type { SpeechTranscriptionModelState } from './use-speech-transcription-model.ts'
 import type { JmTranscriptionView } from '../../../../../../lib/jm-transcription-types.ts'
+import { runAuthoringTask } from './authoring-scope.ts'
+import { useAuthoringScope } from './use-authoring-scope.ts'
 
 export type TranscriptionRunState = {
   starting: boolean
@@ -16,6 +18,7 @@ export function useTranscriptionRun(input: {
   workspaceId: string
   projectId: string
   taskId: string
+  roundKey?: string | null
   canWrite: boolean
   model: SpeechTranscriptionModelState
   applyTranscription: (view: JmTranscriptionView) => void
@@ -23,6 +26,16 @@ export function useTranscriptionRun(input: {
 }): TranscriptionRunState {
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const authoring = useAuthoringScope({
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+    taskId: input.taskId || null,
+    roundKey: input.roundKey ?? null,
+  })
+  useEffect(() => {
+    setStarting(false)
+    setError(null)
+  }, [input.roundKey, input.taskId])
 
   const start = (): void => {
     if (!input.canWrite) {
@@ -38,18 +51,22 @@ export function useTranscriptionRun(input: {
       setError(payload.message)
       return
     }
-    setError(null)
-    setStarting(true)
-    startTranscription(input.workspaceId, input.projectId, input.taskId, payload.value)
-      .then((view) => {
-        setStarting(false)
+    void runAuthoringTask({
+      scope: authoring,
+      key: 'transcription-start',
+      exclusive: true,
+      start: () => {
+        setError(null)
+        setStarting(true)
+      },
+      work: () => startTranscription(input.workspaceId, input.projectId, input.taskId, payload.value),
+      success: (view) => {
         input.applyTranscription(view)
         if (view.status === 'succeeded') input.onSucceeded?.()
-      })
-      .catch((cause: unknown) => {
-        setStarting(false)
-        setError(transcriptionErrorMessage(cause))
-      })
+      },
+      failure: (cause) => setError(transcriptionErrorMessage(cause)),
+      finish: () => setStarting(false),
+    })
   }
 
   return { starting, error, start }

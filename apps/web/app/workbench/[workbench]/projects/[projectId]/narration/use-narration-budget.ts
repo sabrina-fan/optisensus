@@ -1,5 +1,7 @@
 import { useJmCny } from './JmMoney.tsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
+import { useLatestRequest } from './use-latest-request.ts'
 import {
   errorMessageOf,
   fetchNarrationBudget,
@@ -25,6 +27,7 @@ export type NarrationBudgetState = {
 }
 
 type BudgetHookOptions = {
+  authoring: AuthoringScope
   workspaceId: string
   projectId: string
   currentTask: JmTask | null
@@ -46,83 +49,90 @@ type MutationCtx = BudgetHookOptions & {
 
 async function runBudgetMutation(
   ctx: MutationCtx,
+  key: string,
   action: () => Promise<JmTaskBudgetMutationResult>,
   messageOf: (result: JmTaskBudgetMutationResult) => string,
   syncCap = false,
 ): Promise<void> {
-  ctx.setNotice(null)
-  ctx.setBusy(true)
-  try {
-    const result = await action()
-    ctx.setCurrentTask(result.task)
-    if (syncCap) ctx.resetCap()
-    await ctx.reloadTasks().catch(() => undefined)
-    await ctx.reloadModels?.().catch(() => undefined)
-    ctx.setNotice({ tone: 'ok', text: messageOf(result) })
-  } catch (error) {
-    ctx.setNotice({ tone: 'error', text: errorMessageOf(error) })
-  } finally {
-    ctx.setBusy(false)
-  }
+  await runAuthoringTask({
+    scope: ctx.authoring,
+    key: `budget:${key}`,
+    exclusive: true,
+    start: () => {
+      ctx.setNotice(null)
+      ctx.setBusy(true)
+    },
+    work: action,
+    success: async (result, lease) => {
+      ctx.setCurrentTask(result.task)
+      if (syncCap) ctx.resetCap()
+      await ctx.reloadTasks().catch(() => undefined)
+      if (!ctx.authoring.isActive(lease)) return
+      await ctx.reloadModels?.().catch(() => undefined)
+      if (!ctx.authoring.isActive(lease)) return
+      ctx.setNotice({ tone: 'ok', text: messageOf(result) })
+    },
+    failure: (error) => ctx.setNotice({ tone: 'error', text: errorMessageOf(error) }),
+    finish: () => ctx.setBusy(false),
+  })
 }
 
-function budgetHandlers(
-  ctx: MutationCtx,
-  loadBudget: (targetId: string) => Promise<void>,
-  budgetCapDraft: BudgetFields,
-) {
-  const { workspaceId, projectId, currentTask, canWrite, reloadModels } = ctx
-  return {
-    refreshBudget: () => {
-      if (!currentTask) return
-      void loadBudget(currentTask.id)
-      void reloadModels?.().catch(() => undefined)
-    },
-    saveBudgetCap: () => {
-      if (!canWrite || !currentTask || ctx.busy) return
-      const parsed = parseBudgetFields(budgetCapDraft, currentTask.credit_budget)
-      if (!parsed.ok) return ctx.setNotice({ tone: 'error', text: parsed.message })
-      void runBudgetMutation(
-        ctx,
-        () =>
-          updateNarrationBudgetCap(workspaceId, projectId, currentTask.id, {
-            expectedVersion: currentTask.version,
-            ...parsed.value,
-          }),
-        (r) => `任务预算已更新（v${r.task.version}）`,
-        true,
-      )
-    },
-    reserveSegment: (segmentIndex: number, quoteSignature: string) => {
-      if (!canWrite || !currentTask) return
-      const key = `web-${currentTask.id}-s${segmentIndex}-v${currentTask.version}`
-      void runBudgetMutation(
-        ctx,
-        () =>
-          reserveNarrationSegmentBudget(workspaceId, projectId, currentTask.id, {
-            segmentIndex,
-            idempotencyKey: key,
-            expectedQuoteSignature: quoteSignature,
-          }),
-        (r) =>
-          r.replayed
-            ? '已命中原预留请求，未重复占额'
-            : `已预留第 ${segmentIndex} 段额度（v${r.task.version}）`,
-      )
-    },
-    releaseBudgetRequest: (requestId: string) => {
-      if (!canWrite || !currentTask) return
-      void runBudgetMutation(
-        ctx,
-        () =>
-          releaseNarrationSegmentBudget(workspaceId, projectId, currentTask.id, requestId, {
-            reason: 'cancelled_before_submit',
-            kind: 'cancelled',
-          }),
-        (r) => (r.replayed ? '预留已释放' : `已取消并释放预留（v${r.task.version}）`),
-      )
-    },
-  }
+function refreshBudget(ctx: MutationCtx, loadBudget: (targetId: string) => Promise<void>): void {
+  const { currentTask, reloadModels } = ctx
+  if (!currentTask) return
+  void loadBudget(currentTask.id)
+  void reloadModels?.().catch(() => undefined)
+}
+
+function saveBudgetCap(ctx: MutationCtx, budgetCapDraft: BudgetFields): void {
+  const { workspaceId, projectId, currentTask, canWrite } = ctx
+  if (!canWrite || !currentTask || ctx.busy) return
+  const parsed = parseBudgetFields(budgetCapDraft, currentTask.credit_budget)
+  if (!parsed.ok) return ctx.setNotice({ tone: 'error', text: parsed.message })
+  void runBudgetMutation(
+    ctx,
+    'cap',
+    () =>
+      updateNarrationBudgetCap(workspaceId, projectId, currentTask.id, {
+        expectedVersion: currentTask.version,
+        ...parsed.value,
+      }),
+    (r) => `任务预算已更新（v${r.task.version}）`,
+    true,
+  )
+}
+
+function reserveSegmentBudget(ctx: MutationCtx, segmentIndex: number, quoteSignature: string): void {
+  const { workspaceId, projectId, currentTask, canWrite } = ctx
+  if (!canWrite || !currentTask || ctx.busy) return
+  const key = `web-${currentTask.id}-s${segmentIndex}-v${currentTask.version}`
+  void runBudgetMutation(
+    ctx,
+    `reserve-${segmentIndex}`,
+    () =>
+      reserveNarrationSegmentBudget(workspaceId, projectId, currentTask.id, {
+        segmentIndex,
+        idempotencyKey: key,
+        expectedQuoteSignature: quoteSignature,
+      }),
+    (r) =>
+      r.replayed ? '已命中原预留请求，未重复占额' : `已预留第 ${segmentIndex} 段额度（v${r.task.version}）`,
+  )
+}
+
+function releaseSegmentBudget(ctx: MutationCtx, requestId: string): void {
+  const { workspaceId, projectId, currentTask, canWrite } = ctx
+  if (!canWrite || !currentTask || ctx.busy) return
+  void runBudgetMutation(
+    ctx,
+    `release-${requestId}`,
+    () =>
+      releaseNarrationSegmentBudget(workspaceId, projectId, currentTask.id, requestId, {
+        reason: 'cancelled_before_submit',
+        kind: 'cancelled',
+      }),
+    (r) => (r.replayed ? '预留已释放' : `已取消并释放预留（v${r.task.version}）`),
+  )
 }
 
 type BudgetEditor = { options: BudgetHookOptions; capEdit: BudgetFields | null }
@@ -166,36 +176,36 @@ function useBudgetQuote(options: BudgetHookOptions, capEdit: BudgetFields | null
   const taskId = currentTask?.id ?? null
   const taskVersion = currentTask?.version ?? 0
   const round = currentTask?.round_key
-  const sequence = useRef(0)
+  const requests = useLatestRequest()
   const latest = useRef({ options, capEdit })
   latest.current = { options, capEdit }
 
   const loadBudget = useCallback(
     async (targetId: string): Promise<void> => {
-      const request = ++sequence.current
+      const ticket = requests.begin()
       setBudgetLoading(true)
       setQuote(null)
       try {
         const result = await fetchNarrationBudget(workspaceId, projectId, targetId)
-        if (request !== sequence.current) return
+        if (!requests.isCurrent(ticket)) return
         if (result.task.id !== targetId || result.task.projectId !== projectId)
           throw new Error('报价与当前任务不一致，请重新打开任务。')
-        if (latest.current.options.workspaceId !== workspaceId) return
+        if (
+          latest.current.options.workspaceId !== workspaceId ||
+          !latest.current.options.authoring.isTask(targetId)
+        )
+          return
         if (!reconcileQuote(latest.current, result.task)) return
         setQuote({ ...result, workspaceId })
       } catch (error) {
-        if (request !== sequence.current) return
+        if (!requests.isCurrent(ticket)) return
         setNotice({ tone: 'error', text: errorMessageOf(error) })
       } finally {
-        if (request === sequence.current) setBudgetLoading(false)
+        if (requests.isCurrent(ticket)) setBudgetLoading(false)
       }
     },
-    [workspaceId, projectId, setNotice],
+    [requests, workspaceId, projectId, setNotice],
   )
-
-  const invalidate = useCallback(() => {
-    sequence.current++
-  }, [])
   useEffect(() => {
     if (!taskId) {
       setBudgetLoading(false)
@@ -203,8 +213,8 @@ function useBudgetQuote(options: BudgetHookOptions, capEdit: BudgetFields | null
       return
     }
     void loadBudget(taskId)
-    return invalidate
-  }, [taskId, taskVersion, round, loadBudget, invalidate])
+    return () => requests.invalidate()
+  }, [taskId, taskVersion, round, loadBudget, requests])
 
   const { snapshot, conflict } = selectQuote(quote, options)
   const budget = useMemo(
@@ -244,6 +254,9 @@ export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetS
           ? null
           : value,
       ),
-    ...budgetHandlers(ctx, loadBudget, budgetCapDraft),
+    refreshBudget: () => refreshBudget(ctx, loadBudget),
+    saveBudgetCap: () => saveBudgetCap(ctx, budgetCapDraft),
+    reserveSegment: (segmentIndex, quoteSignature) => reserveSegmentBudget(ctx, segmentIndex, quoteSignature),
+    releaseBudgetRequest: (requestId) => releaseSegmentBudget(ctx, requestId),
   }
 }

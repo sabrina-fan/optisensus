@@ -2,6 +2,8 @@
 
 import { cameraRow, fixedCamera } from './tour-camera.ts'
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
+import { useLatestRequest } from './use-latest-request.ts'
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
 import {
   optimizeTourAndReadBack,
@@ -49,6 +51,7 @@ export type TourEditorState = {
 }
 
 export type TourStateOptions = {
+  authoring: AuthoringScope
   workspaceId: string
   projectId: string
   currentTask: JmTask | null
@@ -84,21 +87,22 @@ function useTourCatalog(
   const [catalog, setCatalog] = useState<TourCatalog | null>(null)
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const needed = requested && !catalog
+  const requests = useLatestRequest()
   useEffect(() => {
     if (!needed) return
-    let cancelled = false
     setCatalogError(null)
+    const ticket = requests.begin()
     fetchTourCatalog(workspaceId, projectId)
       .then((value) => {
-        if (!cancelled) setCatalog(value)
+        if (requests.isCurrent(ticket)) setCatalog(value)
       })
       .catch((error: unknown) => {
-        if (!cancelled) setCatalogError(errorMessageOf(error))
+        if (requests.isCurrent(ticket)) setCatalogError(errorMessageOf(error))
       })
     return () => {
-      cancelled = true
+      requests.invalidate()
     }
-  }, [needed, workspaceId, projectId])
+  }, [needed, workspaceId, projectId, requests])
   return { catalog, catalogError }
 }
 
@@ -139,10 +143,9 @@ function useTourDetail(workspaceId: string, projectId: string, currentTask: JmTa
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const requests = useLatestRequest()
   const { taskId, version, kind } = tourDetailTarget(currentTask)
-  const loadedSetters: LoadedTourSetters = { setDetail, setPlanRows, setLastResult, setLoadedKey }
   useEffect(() => {
-    let cancelled = false
     if (!taskId || kind !== 'tour') {
       setDetail(null)
       setPlanRows([])
@@ -150,33 +153,33 @@ function useTourDetail(workspaceId: string, projectId: string, currentTask: JmTa
       setLoadedKey(null)
       setError(null)
       setLoading(false)
-      return () => {
-        cancelled = true
-      }
+      return
     }
     const key = `${taskId}:${version}`
     if (loadedKey === key) {
-      return () => {
-        cancelled = true
-      }
+      return
     }
+    const ticket = requests.begin()
     setLoading(true)
     setError(null)
     fetchTourDetail(workspaceId, projectId, taskId)
       .then((result) => {
-        if (cancelled) return
-        applyLoadedTour(loadedSetters, result.tour, key)
+        if (!requests.isCurrent(ticket)) return
+        setDetail(result.tour)
+        setPlanRows(planRowsFromDetail(result.tour))
+        setLastResult(resultFromDetail(result.tour))
+        setLoadedKey(key)
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setError(errorMessageOf(caught))
+        if (requests.isCurrent(ticket)) setError(errorMessageOf(caught))
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (requests.isCurrent(ticket)) setLoading(false)
       })
     return () => {
-      cancelled = true
+      requests.invalidate()
     }
-  }, [workspaceId, projectId, taskId, version, kind, loadedKey])
+  }, [workspaceId, projectId, taskId, version, kind, loadedKey, requests])
   return {
     detail,
     setDetail,
@@ -236,23 +239,29 @@ function writeResultOf(
 async function runTourAction({ options, state, kind, action }: TourActionRunner): Promise<void> {
   const task = options.currentTask
   if (!task || !options.canWrite || options.busy) return
-  options.setNotice(null)
-  options.setBusy(true)
-  try {
-    const result = await action(task)
-    state.setDetail(result.tour)
-    state.setPlanRows(planRowsFromDetail(result.tour))
-    state.setLastResult(writeResultOf(kind, result))
-    state.setLoadedKey(`${result.task.id}:${result.task.version}`)
-    options.setForm((previous) => syncTourForm(previous, result.task))
-    options.setCurrentTask(result.task)
-    await options.reloadTasks().catch(() => undefined)
-    options.setNotice({ tone: 'ok', text: tourSuccessNotice(kind, result) })
-  } catch (error) {
-    options.setNotice({ tone: 'error', text: errorMessageOf(error) })
-  } finally {
-    options.setBusy(false)
-  }
+  await runAuthoringTask({
+    scope: options.authoring,
+    key: `tour-${kind}`,
+    exclusive: true,
+    start: () => {
+      options.setNotice(null)
+      options.setBusy(true)
+    },
+    work: () => action(task),
+    success: async (result, lease) => {
+      state.setDetail(result.tour)
+      state.setPlanRows(planRowsFromDetail(result.tour))
+      state.setLastResult(writeResultOf(kind, result))
+      state.setLoadedKey(`${result.task.id}:${result.task.version}`)
+      options.setForm((previous) => syncTourForm(previous, result.task))
+      options.setCurrentTask(result.task)
+      await options.reloadTasks().catch(() => undefined)
+      if (!options.authoring.isActive(lease)) return
+      options.setNotice({ tone: 'ok', text: tourSuccessNotice(kind, result) })
+    },
+    failure: (error) => options.setNotice({ tone: 'error', text: errorMessageOf(error) }),
+    finish: () => options.setBusy(false),
+  })
 }
 
 type PlanGuard = { state: 'silent' } | { state: 'error'; message: string } | { state: 'ok'; task: JmTask }

@@ -2,7 +2,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
 import type { JmLibraries, JmLibrary, JmRole } from '../../../../../../lib/narration-types.ts'
+import { runAuthoringTask } from './authoring-scope.ts'
 import { libraryApi } from './library-client.ts'
+import { useAuthoringScope } from './use-authoring-scope.ts'
+import { useLatestRequest } from './use-latest-request.ts'
 import styles from './narration.module.css'
 import css from './library.module.css'
 
@@ -54,24 +57,44 @@ function useManager(props: Props) {
   const [id, select] = useState('')
   const [trash, setTrash] = useState<{ id: string; name: string }[]>([])
   const api = libraryApi(props.workspaceId)
-  async function run(action: LibraryAction) {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
-      await action()
-    } catch (caught) {
-      setError(errorMessageOf(caught))
-    } finally {
-      setBusy(false)
-    }
+  const authoring = useAuthoringScope({
+    workspaceId: props.workspaceId,
+    projectId: props.projectId,
+  })
+  function run(action: LibraryAction) {
+    void runAuthoringTask({
+      scope: authoring,
+      key: 'library-manager',
+      exclusive: true,
+      start: () => {
+        setBusy(true)
+        setError('')
+      },
+      work: action,
+      failure: (caught) => setError(errorMessageOf(caught)),
+      finish: () => setBusy(false),
+    })
   }
   function save(action: LibraryAction) {
-    void run(async () => {
-      const result = await action()
-      const [items] = await Promise.all([api.trash(), props.reload()])
-      setTrash(items)
-      if (typeof result === 'string') select(result)
+    void runAuthoringTask({
+      scope: authoring,
+      key: 'library-manager',
+      exclusive: true,
+      start: () => {
+        setBusy(true)
+        setError('')
+      },
+      work: async () => {
+        const result = await action()
+        const [items] = await Promise.all([api.trash(), props.reload()])
+        return { items, result }
+      },
+      success: ({ items, result }) => {
+        setTrash(items)
+        if (typeof result === 'string') select(result)
+      },
+      failure: (caught) => setError(errorMessageOf(caught)),
+      finish: () => setBusy(false),
     })
   }
   return { api, busy, error, id, select, trash, run, save, setTrash, setError }
@@ -81,22 +104,23 @@ function LibraryDialog(props: Props & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const manager = useManager(props)
   const { busy, error, setTrash, setError } = manager
+  const requests = useLatestRequest()
 
   useEffect(() => {
     dialog.current?.showModal()
-    let cancelled = false
+    const ticket = requests.begin()
     void libraryApi(props.workspaceId)
       .trash()
       .then((items) => {
-        if (!cancelled) setTrash(items)
+        if (requests.isCurrent(ticket)) setTrash(items)
       })
       .catch((reason: unknown) => {
-        if (!cancelled) setError(errorMessageOf(reason))
+        if (requests.isCurrent(ticket)) setError(errorMessageOf(reason))
       })
     return () => {
-      cancelled = true
+      requests.invalidate()
     }
-  }, [props.workspaceId, setTrash, setError])
+  }, [props.workspaceId, requests, setTrash, setError])
   return (
     <dialog
       className={css.dialog}

@@ -6,8 +6,10 @@ import { referenceReconfirmNotice } from '../../../../../../lib/jm-reference-for
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import type { ReferenceStorage } from './use-reference-storage.ts'
+import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
 
 type ReconfirmActionOptions = {
+  authoring: AuthoringScope
   workspaceId: string
   projectId: string
   currentTask: JmTask | null
@@ -19,28 +21,55 @@ type ReconfirmActionOptions = {
 }
 
 export function useReferenceReconfirmAction(storage: ReferenceStorage, options: ReconfirmActionOptions) {
-  const { workspaceId, projectId, currentTask, canWrite, setBusy, setNotice, reloadTasks, onTaskChanged } =
-    options
+  const {
+    authoring,
+    workspaceId,
+    projectId,
+    currentTask,
+    canWrite,
+    setBusy,
+    setNotice,
+    reloadTasks,
+    onTaskChanged,
+  } = options
   return useCallback(() => {
     if (!canWrite || !currentTask) return
     const task = currentTask
-    setNotice(null)
-    storage.setReconfirmError(null)
-    setBusy(true)
-    void reconfirmReferences(workspaceId, projectId, task.id, { expectedVersion: task.version })
-      .then(async (result) => {
+    void runAuthoringTask({
+      scope: authoring,
+      key: 'reference-reconfirm',
+      exclusive: true,
+      start: () => {
+        setNotice(null)
+        storage.setReconfirmError(null)
+        setBusy(true)
+      },
+      work: () => reconfirmReferences(workspaceId, projectId, task.id, { expectedVersion: task.version }),
+      success: async (result, lease) => {
         storage.setState(result.state)
         await onTaskChanged()
+        if (!authoring.isActive(lease)) return
         await reloadTasks().catch(() => undefined)
+        if (!authoring.isActive(lease)) return
         setNotice({ tone: 'ok', text: referenceReconfirmNotice(result) })
-      })
-      .catch((reconfirmError: unknown) => {
+      },
+      failure: (reconfirmError) => {
         const message = errorMessageOf(reconfirmError)
         storage.setReconfirmError(message)
         setNotice({ tone: 'error', text: message })
-      })
-      .finally(() => {
-        setBusy(false)
-      })
-  }, [canWrite, currentTask, onTaskChanged, projectId, reloadTasks, setBusy, setNotice, storage, workspaceId])
+      },
+      finish: () => setBusy(false),
+    })
+  }, [
+    authoring,
+    canWrite,
+    currentTask,
+    onTaskChanged,
+    projectId,
+    reloadTasks,
+    setBusy,
+    setNotice,
+    storage,
+    workspaceId,
+  ])
 }

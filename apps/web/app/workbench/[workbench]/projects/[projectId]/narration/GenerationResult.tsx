@@ -2,6 +2,8 @@
 import { useState } from 'react'
 import { issueSegmentPreviewGrant } from '../../../../../../lib/jm-review-client.ts'
 import type { JmGenerationView } from '../../../../../../lib/jm-generation-types.ts'
+import { runAuthoringTask } from './authoring-scope.ts'
+import { useAuthoringScope } from './use-authoring-scope.ts'
 import styles from './narration.module.css'
 
 const playerStyle = { maxWidth: '100%', maxHeight: '50vh' }
@@ -34,23 +36,29 @@ function Preview({
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  async function open() {
-    setBusy(true)
-    setUrl('')
-    setFailed(false)
-    try {
-      const grant = await issueSegmentPreviewGrant(workspaceId, projectId, taskId, segment - 1, version)
-      if (grant.versionId !== asset || grant.purpose !== 'preview') throw new Error()
-      setUrl(grant.url)
-    } catch {
-      setFailed(true)
-    } finally {
-      setBusy(false)
-    }
+  const authoring = useAuthoringScope({ workspaceId, projectId, taskId })
+  function open() {
+    void runAuthoringTask({
+      scope: authoring,
+      key: `generation-preview-${taskId}`,
+      exclusive: true,
+      start: () => {
+        setBusy(true)
+        setUrl('')
+        setFailed(false)
+      },
+      work: () => issueSegmentPreviewGrant(workspaceId, projectId, taskId, segment - 1, version),
+      success: (grant) => {
+        if (grant.versionId !== asset || grant.purpose !== 'preview') throw new Error()
+        setUrl(grant.url)
+      },
+      failure: () => setFailed(true),
+      finish: () => setBusy(false),
+    })
   }
   return (
     <div className={styles.sectionBlock}>
-      <button type="button" className={styles.ghostButton} onClick={() => void open()} disabled={busy}>
+      <button type="button" className={styles.ghostButton} onClick={open} disabled={busy}>
         查看第{segment}段成片
       </button>
       {failed && <p role="alert">暂时无法打开成片，请核对权限后重试。</p>}

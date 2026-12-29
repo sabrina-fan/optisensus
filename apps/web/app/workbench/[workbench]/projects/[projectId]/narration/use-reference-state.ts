@@ -10,6 +10,7 @@ import type {
   WardrobeExtractionResult,
 } from '../../../../../../lib/jm-reference-types.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import type { AuthoringScope } from './authoring-scope.ts'
 import { useReferenceCopyAction } from './use-reference-copy.ts'
 import { useReferenceLoad } from './use-reference-load.ts'
 import { useReferenceNotices } from './use-reference-notices.ts'
@@ -19,6 +20,7 @@ import { useReferenceStorage, type RoleErrors } from './use-reference-storage.ts
 import { useReferenceWardrobeActions } from './use-reference-wardrobe-actions.ts'
 
 export type ReferenceEditorOptions = {
+  authoring: AuthoringScope
   workspaceId: string
   projectId: string
   currentTask: JmTask | null

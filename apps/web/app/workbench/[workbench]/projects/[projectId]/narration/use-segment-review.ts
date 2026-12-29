@@ -1,9 +1,12 @@
 import { useCurrentTail } from './use-current-tail.ts'
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { fetchModelCapabilities, modelSettingsBase } from '../../../../../../lib/model-settings-client.ts'
 import { fetchSegmentReviews, reviewErrorInfo } from '../../../../../../lib/jm-review-client.ts'
 import type { JmSegmentReviewsState } from '../../../../../../lib/jm-review-types.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
+import { useLatestRequest } from './use-latest-request.ts'
+import { useAuthoringScope } from './use-authoring-scope.ts'
+import type { AuthoringScope, AuthoringTarget } from './authoring-scope.ts'
 import {
   openConfirmAction,
   runConfirmAction,
@@ -58,34 +61,51 @@ const EMPTY_MODELS: SegmentReviewModels = {
   error: null,
 }
 
+function segmentReviewContext(options: HookOptions) {
+  const task = options.currentTask
+  const taskId = task?.id ?? ''
+  const taskVersion = task?.version ?? 0
+  const roundKey = task?.round_key ?? ''
+  const scopeTarget: AuthoringTarget = {
+    workspaceId: options.workspaceId,
+    projectId: options.projectId,
+    taskId: taskId || null,
+    taskVersion,
+    roundKey: task?.round_key ?? null,
+  }
+  return { taskId, taskVersion, roundKey, scopeTarget }
+}
+
 function useSegmentReviewData(workspaceId: string, projectId: string, taskId: string, taskVersion: number) {
   const [data, setData] = useState<JmSegmentReviewsState | null>(null)
   const [loaded, setLoaded] = useState<{ taskVersion: number; reloadToken: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
+  const requests = useLatestRequest()
   useEffect(() => {
     if (taskId.length === 0) {
+      requests.invalidate()
       setData(null)
       setError(null)
       setLoaded(null)
       return
     }
-    let active = true
+    const ticket = requests.begin()
     setError(null)
     fetchSegmentReviews(workspaceId, projectId, taskId)
       .then((loaded) => {
-        if (active) setData(loaded)
+        if (requests.isCurrent(ticket)) setData(loaded)
       })
       .catch((cause: unknown) => {
-        if (active) setError(reviewErrorInfo(cause).message)
+        if (requests.isCurrent(ticket)) setError(reviewErrorInfo(cause).message)
       })
       .finally(() => {
-        if (active) setLoaded({ taskVersion, reloadToken })
+        if (requests.isCurrent(ticket)) setLoaded({ taskVersion, reloadToken })
       })
     return () => {
-      active = false
+      requests.invalidate()
     }
-  }, [workspaceId, projectId, taskId, taskVersion, reloadToken])
+  }, [workspaceId, projectId, taskId, taskVersion, reloadToken, requests])
   return {
     data,
     setData,
@@ -97,12 +117,14 @@ function useSegmentReviewData(workspaceId: string, projectId: string, taskId: st
 
 function useSegmentReviewModels(workspaceId: string, canWrite: boolean, taskId: string): SegmentReviewModels {
   const [models, setModels] = useState<SegmentReviewModels>(EMPTY_MODELS)
+  const requests = useLatestRequest()
   useEffect(() => {
     if (!canWrite || taskId.length === 0) {
+      requests.invalidate()
       setModels(EMPTY_MODELS)
       return
     }
-    let active = true
+    const ticket = requests.begin()
     setModels((current) => ({ ...current, loading: true, error: null }))
     const base = modelSettingsBase(workspaceId, 'jm')
     Promise.all([
@@ -110,7 +132,7 @@ function useSegmentReviewModels(workspaceId: string, canWrite: boolean, taskId: 
       fetchModelCapabilities(base, 'speech.analyze'),
     ])
       .then(([transcribeProfiles, analysisProfiles]) => {
-        if (!active) return
+        if (!requests.isCurrent(ticket)) return
         setModels({
           transcribe: transcribeProfiles.find((profile) => profile.available) ?? null,
           analysis: analysisProfiles.find((profile) => profile.available) ?? null,
@@ -119,7 +141,7 @@ function useSegmentReviewModels(workspaceId: string, canWrite: boolean, taskId: 
         })
       })
       .catch((cause: unknown) => {
-        if (!active) return
+        if (!requests.isCurrent(ticket)) return
         setModels({
           transcribe: null,
           analysis: null,
@@ -128,21 +150,24 @@ function useSegmentReviewModels(workspaceId: string, canWrite: boolean, taskId: 
         })
       })
     return () => {
-      active = false
+      requests.invalidate()
     }
-  }, [workspaceId, canWrite, taskId])
+  }, [workspaceId, canWrite, taskId, requests])
   return models
 }
 
-function useSegmentReviewController(
-  options: HookOptions,
-  taskId: string,
+function useSegmentReviewController(input: {
+  options: HookOptions
+  context: ReturnType<typeof segmentReviewContext>
+  scope: AuthoringScope
   dataState: {
     data: JmSegmentReviewsState | null
     setData: Dispatch<SetStateAction<JmSegmentReviewsState | null>>
-  },
-  models: SegmentReviewModels,
-) {
+  }
+  models: SegmentReviewModels
+}) {
+  const { options, context, scope, dataState, models } = input
+  const { taskId, roundKey } = context
   const [notice, setNotice] = useState<SegmentReviewNotice | null>(null)
   const [action, setAction] = useState<string | null>(null)
   const [upload, setUpload] = useState<SegmentUploadProgress | null>(null)
@@ -158,19 +183,20 @@ function useSegmentReviewController(
     }
   }, [options.canWrite, dataState.data, confirmFor])
   useEffect(() => {
-    if (taskId.length === 0) {
-      setNotice(null)
-      setConfirmFor(null)
-      setPreview(null)
-    }
-  }, [taskId])
+    setAction(null)
+    setUpload(null)
+    setNotice(null)
+    setConfirmFor(null)
+    setPreview(null)
+  }, [roundKey, taskId])
   const runtime: SegmentReviewRuntime = {
     workspaceId: options.workspaceId,
     projectId: options.projectId,
     taskId,
+    scope,
     canWrite: options.canWrite,
     busy: options.busy,
-    data: dataState.data,
+    data: dataState.data?.taskId === taskId ? dataState.data : null,
     models,
     action,
     upload,
@@ -185,18 +211,45 @@ function useSegmentReviewController(
   return { runtime, notice, action, upload, preview, confirmFor, setConfirmFor }
 }
 
+function segmentReviewActions(
+  runtime: SegmentReviewRuntime,
+  confirmFor: SegmentConfirmation | null,
+  setConfirmFor: Dispatch<SetStateAction<SegmentConfirmation | null>>,
+) {
+  return {
+    openConfirm: (index: number) => openConfirmAction(runtime, index),
+    cancelConfirm: () => setConfirmFor(null),
+    review: (index: number) => {
+      void runReviewAction(runtime, index)
+    },
+    confirm: (index: number) => {
+      const target = confirmFor
+      if (target?.index === index) void runConfirmAction(runtime, target)
+    },
+    uploadClip: (index: number, file: File) => {
+      void runUploadAction(runtime, index, file)
+    },
+    restore: (index: number, versionId: string) => {
+      void runRestoreAction(runtime, index, versionId)
+    },
+    previewVersion: (index: number, versionId?: string) => {
+      void runPreviewAction(runtime, index, versionId)
+    },
+  }
+}
+
 export function useSegmentReview(options: HookOptions): SegmentReviewState {
-  const taskId = options.currentTask?.id ?? ''
-  const taskVersion = options.currentTask?.version ?? 0
+  const context = segmentReviewContext(options)
+  const { taskId, taskVersion } = context
+  const scope = useAuthoringScope(context.scopeTarget)
   const dataState = useSegmentReviewData(options.workspaceId, options.projectId, taskId, taskVersion)
   const models = useSegmentReviewModels(options.workspaceId, options.canWrite, taskId)
-  const controller = useSegmentReviewController(options, taskId, dataState, models)
+  const controller = useSegmentReviewController({ options, context, scope, dataState, models })
   const runtime = controller.runtime
-  const submitting = useRef(false)
   const bindTail = useCurrentTail(runtime, options.currentTask)
   return {
     bindTail: dataState.error ? null : bindTail,
-    data: dataState.data,
+    data: dataState.data?.taskId === taskId ? dataState.data : null,
     loading: dataState.loading,
     error: dataState.error,
     reload: dataState.reload,
@@ -206,27 +259,6 @@ export function useSegmentReview(options: HookOptions): SegmentReviewState {
     models,
     preview: controller.preview,
     confirmFor: controller.confirmFor,
-    openConfirm: (index) => openConfirmAction(runtime, index),
-    cancelConfirm: () => controller.setConfirmFor(null),
-    review: (index) => {
-      if (submitting.current) return
-      submitting.current = true
-      void runReviewAction(runtime, index).finally(() => {
-        submitting.current = false
-      })
-    },
-    confirm: (index) => {
-      const target = controller.confirmFor
-      if (target?.index === index) void runConfirmAction(runtime, target)
-    },
-    uploadClip: (index, file) => {
-      void runUploadAction(runtime, index, file)
-    },
-    restore: (index, versionId) => {
-      void runRestoreAction(runtime, index, versionId)
-    },
-    previewVersion: (index, versionId) => {
-      void runPreviewAction(runtime, index, versionId)
-    },
+    ...segmentReviewActions(runtime, controller.confirmFor, controller.setConfirmFor),
   }
 }

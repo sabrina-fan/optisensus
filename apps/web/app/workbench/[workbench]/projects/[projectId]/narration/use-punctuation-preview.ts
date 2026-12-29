@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   fetchPunctuationPreview,
   transcriptionErrorMessage,
 } from '../../../../../../lib/jm-transcription-client.ts'
 import type { JmPunctuationPreview } from '../../../../../../lib/jm-transcription-types.ts'
+import { runAuthoringTask } from './authoring-scope.ts'
+import { useAuthoringScope } from './use-authoring-scope.ts'
 
 export type PunctuationPreviewState = {
   busy: boolean
@@ -25,6 +27,7 @@ export function usePunctuationPreview(input: {
   workspaceId: string
   projectId: string
   taskId: string
+  roundKey?: string | null
   canWrite: boolean
   script: string
   onScriptChange: (value: string) => void
@@ -33,6 +36,18 @@ export function usePunctuationPreview(input: {
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<JmPunctuationPreview | null>(null)
+  const authoring = useAuthoringScope({
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+    taskId: input.taskId || null,
+    roundKey: input.roundKey ?? null,
+  })
+  useEffect(() => {
+    setBusy(false)
+    setMessage(null)
+    setError(null)
+    setResult(null)
+  }, [input.roundKey, input.taskId])
 
   const run = (): void => {
     if (!input.canWrite) {
@@ -43,20 +58,24 @@ export function usePunctuationPreview(input: {
       setError('请先保存口播任务草稿再补全标点')
       return
     }
-    setBusy(true)
-    setError(null)
-    setMessage(null)
-    fetchPunctuationPreview(input.workspaceId, input.projectId, input.taskId, input.script)
-      .then((preview) => {
-        setBusy(false)
+    void runAuthoringTask({
+      scope: authoring,
+      key: 'punctuation-preview',
+      exclusive: true,
+      start: () => {
+        setBusy(true)
+        setError(null)
+        setMessage(null)
+      },
+      work: () => fetchPunctuationPreview(input.workspaceId, input.projectId, input.taskId, input.script),
+      success: (preview) => {
         setResult(preview)
         if (preview.changed) input.onScriptChange(preview.text)
         setMessage(previewMessage(preview))
-      })
-      .catch((cause: unknown) => {
-        setBusy(false)
-        setError(transcriptionErrorMessage(cause))
-      })
+      },
+      failure: (cause) => setError(transcriptionErrorMessage(cause)),
+      finish: () => setBusy(false),
+    })
   }
 
   return { busy, message, error, result, run }
