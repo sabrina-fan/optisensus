@@ -1,5 +1,6 @@
 'use client'
 import { useMemo, useEffect, useRef, useState } from 'react'
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import { LayerBrowser, ShowLayers } from './CanvasStudio.tsx'
 import { useBoardClipboard } from './board-clipboard.ts'
 import { ConnectionMenu } from './ConnectionMenu.tsx'
@@ -252,23 +253,34 @@ export function CanvasBoard({
       onChangeCapture={node ? () => markDraft(true) : undefined}
     >
       <LayerBrowser board={b} slot={layers} />
-      <Bar cyHref={cyHref} b={b} state={state} canvas={canvas} />
-      <Surface b={b} edit={edit} workspace={state.activeWorkspace} />
-      {b.pending && !b.locked && <ConnectionMenu b={b} anchor={b.pending.anchor} />}
+      <WorkspaceLayout
+        variant="canvas"
+        label="无限画布工作区"
+        toolbar={<Bar cyHref={cyHref} b={b} state={state} canvas={canvas} />}
+        {...(node && {
+          inspector: {
+            label: '节点检查器',
+            open: true,
+            children: (
+              <BoardInspector
+                node={node}
+                b={b}
+                close={() => {
+                  markDraft(false)
+                  edit('')
+                }}
+              />
+            ),
+          },
+        })}
+      >
+        <Surface b={b} edit={edit} workspace={state.activeWorkspace} />
+        {b.pending && !b.locked && <ConnectionMenu b={b} anchor={b.pending.anchor} />}
+      </WorkspaceLayout>
       <footer role="status" data-testid="board-status">
         {boardStatus(state.canWrite, dirty)} · v{canvas.version}　
         {status.state === 'error' ? status.message : b.message}
       </footer>
-      {node && (
-        <BoardInspector
-          node={node}
-          b={b}
-          close={() => {
-            markDraft(false)
-            edit('')
-          }}
-        />
-      )}
     </section>
   )
 }

@@ -1,0 +1,36 @@
+/* 保持原有工具栏与画布行高，状态栏仍在编辑区之外。 */
+.frame > div {
+  display: grid;
+  overflow-wrap: inherit;
+  font-variant-numeric: inherit;
+}
+.frame > div > [data-layout='canvas'] {
+  display: grid;
+  grid-template-rows: auto var(--board-track, minmax(500px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  line-height: inherit;
+}
+.frame section:has(> [data-bg]) {
+  display: grid;
+  padding: 0;
+  overflow: visible;
+}
+.frame > div > [data-layout] :where(button, a, summary, textarea, select, input, [tabindex]) {
+  scroll-margin-block: 0;
+}
+
+/* 节点已触发原生模态检查器，不能再占侧栏宽度或添加第二个展开入口。 */
+.frame [data-layout='canvas'] [data-overlay='true'] {
+  position: absolute;
+  padding: 0;
+  border: 0;
+}
+.frame [data-overlay='true'] > button {
+  display: none;
+}
+.frame [data-overlay='true'] > section {
+  position: static;
+  padding: 0;
+  box-shadow: none;
+}
