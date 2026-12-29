@@ -1,4 +1,5 @@
 'use client'
+import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
 
 import { ActionButton, FormMessage } from '@optisensus/ui'
 import type { LibraryItem, LibraryJob, LibraryOptions } from '../../../../../../lib/library-types.ts'
@@ -196,12 +197,14 @@ function JobList({
 }
 
 export function SelectionPanel({
+  workspaceId,
   controller,
   bookField,
   items,
   options,
   canWrite,
 }: {
+  workspaceId: string
   controller: ReturnType<typeof useSelectionController>
   items: readonly LibraryItem[]
   bookField: RefObject<HTMLInputElement | null>
@@ -218,6 +221,7 @@ export function SelectionPanel({
   return (
     <section className={styles.panel} id="auto-select" tabIndex={-1} data-testid="selection-panel">
       <SelectionHeader />
+      <CyBundlePicker workspaceId={workspaceId} kind="cy-guide" />
       <SelectionConfigFields bookField={bookField} form={controller.form} options={options} onPatch={patch} />
       <SelectionTimingFields form={controller.form} matched={matched} onPatch={patch} />
       <SelectionSceneEditor scenes={controller.scenes} onChange={controller.setScenes} />

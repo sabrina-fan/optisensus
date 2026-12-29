@@ -9,17 +9,14 @@ import { SelectionPanel } from './SelectionPanel.tsx'
 import styles from './library.module.css'
 import { useLibraryData } from './useLibraryData.ts'
 
-export function LibraryWorkspace({
-  frameBase,
-  base,
-  canWrite,
-  initialBookId,
-}: {
+type LibraryProps = {
+  workspaceId: string
   frameBase: string
   base: string
   canWrite: boolean
   initialBookId: string
-}) {
+}
+export function LibraryWorkspace({ workspaceId, frameBase, base, canWrite, initialBookId }: LibraryProps) {
   const data = useLibraryData(base)
   const controller = useSelectionController(base, initialBookId)
   const bookField = useRef<HTMLInputElement>(null)
@@ -40,6 +37,8 @@ export function LibraryWorkspace({
           onItemsChanged={data.refresh}
         />
         <LibraryItems
+          refresh={data.refresh}
+          loading={data.loading}
           frameBase={frameBase}
           items={data.items}
           options={data.options}
@@ -60,6 +59,7 @@ export function LibraryWorkspace({
         />
       </div>
       <SelectionPanel
+        workspaceId={workspaceId}
         controller={controller}
         bookField={bookField}
         items={data.items}

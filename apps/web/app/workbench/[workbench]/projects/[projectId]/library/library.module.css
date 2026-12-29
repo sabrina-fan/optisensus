@@ -578,7 +578,7 @@
 
 @media (max-width: 760px) {
   .panel + .panel .fields {
-    grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
   .panel + .panel .fields > :first-child {
@@ -586,5 +586,11 @@
   }
   .panel + .panel .field select {
     padding-inline: 4px;
+  }
+}
+
+@media (min-width: 761px) {
+  .panel + .panel .fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

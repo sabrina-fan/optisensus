@@ -1,4 +1,5 @@
 'use client'
+import { SoundModePanel, SoundShotList } from './EditorSoundControls.tsx'
 import { BundleSound } from './BundleSound.tsx'
 
 import { FormMessage } from '@optisensus/ui'
@@ -24,9 +25,6 @@ function SoundPanelHead({ state }: { state: EditorSoundState }) {
         <p className={styles.note}>关闭动作音效仍保留口播和配乐。</p>
       </div>
       <div className={styles.headActions}>
-        <span className={styles.badge} data-testid="editor-sound-exporter">
-          服务端 FFmpeg
-        </span>
         <button
           type="button"
           className="os-button os-button--ghost"
@@ -93,31 +91,10 @@ function SoundPanelActions({ state, canWrite }: { state: EditorSoundState; canWr
         {state.busy === 'export' ? '导出中…' : '导出当前音效修订'}
       </button>
       <span className={styles.hint} data-testid="editor-sound-action-hint">
-        导出使用已保存修订 {latest ?? '—'}；草稿修改请先保存。
+        <span data-testid="editor-sound-exporter">服务端 FFmpeg</span> · 导出修订 {latest ?? '—'}
+        ，请先保存修改。
       </span>
     </div>
-  )
-}
-
-function SoundPanelReady({
-  state,
-  plan,
-  audioOptions,
-  canWrite,
-}: {
-  state: EditorSoundState
-  plan: NonNullable<EditorSoundState['plan']>
-  audioOptions: ReturnType<typeof soundAudioOptions>
-  canWrite: boolean
-}) {
-  return (
-    <>
-      <EditorSoundPlan state={state} plan={plan} />
-      <EditorSoundExternal state={state} plan={plan} audioOptions={audioOptions} canWrite={canWrite} />
-      <SoundPanelActions state={state} canWrite={canWrite} />
-      <EditorSoundExports state={state} />
-      <EditorSoundCompare state={state} />
-    </>
   )
 }
 
@@ -125,22 +102,47 @@ function SoundPanelBody({
   state,
   audioOptions,
   canWrite,
+  workspaceId,
+  projectId,
 }: {
   state: EditorSoundState
   audioOptions: ReturnType<typeof soundAudioOptions>
   canWrite: boolean
+  workspaceId: string
+  projectId: string
 }) {
-  if (state.plan) {
-    return <SoundPanelReady state={state} plan={state.plan} audioOptions={audioOptions} canWrite={canWrite} />
-  }
-  if (!state.sound) return null
+  const plan = state.plan
+  if (!plan)
+    return (
+      <>
+        <SoundPanelMessages state={state} canWrite={canWrite} />
+        {state.loading && (
+          <p className={styles.note} data-testid="editor-sound-loading">
+            正在加载动作音效、配乐与导出记录…
+          </p>
+        )}
+        {state.sound && (
+          <p className={styles.note} data-testid="editor-sound-no-plan">
+            工程时间线尚未初始化，暂无可编排的动作音效与配乐。
+          </p>
+        )}
+      </>
+    )
   return (
-    <p className={styles.note} data-testid="editor-sound-no-plan">
-      工程时间线尚未初始化，暂无可编排的动作音效与配乐。
-    </p>
+    <>
+      <SoundModePanel state={state} plan={plan} />
+      <BundleSound {...{ workspaceId, projectId, state, canWrite }} />
+      <SoundShotList state={state} plan={plan} canWrite={canWrite} />
+      <SoundPanelActions state={state} canWrite={canWrite} />
+      <SoundPanelMessages state={state} canWrite={canWrite} />
+      <EditorSoundPlan state={state} plan={plan} />
+      <EditorSoundExternal state={state} plan={plan} audioOptions={audioOptions} canWrite={canWrite} />
+
+      <EditorSoundExports state={state} />
+      <EditorSoundCompare state={state} />
+    </>
   )
 }
-
 export function EditorSoundPanel({
   workspaceId,
   projectId,
@@ -172,14 +174,13 @@ export function EditorSoundPanel({
       data-export-count={state.exports.length}
     >
       <SoundPanelHead state={state} />
-      <BundleSound {...{ workspaceId, projectId, state, canWrite }} />
-      <SoundPanelMessages state={state} canWrite={canWrite} />
-      {state.loading && !state.sound ? (
-        <p className={styles.note} data-testid="editor-sound-loading">
-          正在加载动作音效、配乐与导出记录…
-        </p>
-      ) : null}
-      <SoundPanelBody state={state} audioOptions={audioOptions} canWrite={canWrite} />
+      <SoundPanelBody
+        state={state}
+        audioOptions={audioOptions}
+        canWrite={canWrite}
+        workspaceId={workspaceId}
+        projectId={projectId}
+      />
     </section>
   )
 }

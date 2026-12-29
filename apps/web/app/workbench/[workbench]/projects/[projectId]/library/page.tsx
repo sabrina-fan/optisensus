@@ -201,6 +201,7 @@ function LibraryPageView({
         <LibraryPageMeta detail={detail} project={project} />
         <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="library" />
         <LibraryWorkspace
+          workspaceId={detail.workspace.id}
           key={base}
           frameBase={frameJobsBasePath(detail.workspace.id, project.id)}
           base={base}
