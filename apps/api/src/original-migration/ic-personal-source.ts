@@ -1,9 +1,8 @@
-import { DatabaseSync } from 'node:sqlite'
 import { parseAssetPackage } from '../personal-assets/package.ts'
 import { parseCreateEntryBody, parsePackageFile, type CreateEntryInput } from '../personal-assets/policy.ts'
 import { MAX_PACKAGE_BYTES } from '../personal-assets/zip.ts'
 import { referenceDigest } from './adapter-util.ts'
-import { sqliteMainTables } from './local-sqlite.ts'
+import type { IcSelection } from './ic-source-identity.ts'
 import { digestJson, isRecord, sanitizeValue, sha256, type JsonRecord } from './util.ts'
 import { readZip } from './zip.ts'
 
@@ -154,21 +153,11 @@ export function personalZip(bytes: Buffer): PersonalSource {
   }
 }
 
-export function personalSqlite(bytes: Buffer, userId: string): PersonalSource {
-  const db = new DatabaseSync(':memory:')
-  try {
-    db.deserialize(bytes)
-    db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON')
-    if (!sqliteMainTables(db).has('user_configs')) throw new Error('NO_CONFIG')
-    const rows = db
-      .prepare('SELECT asset_data FROM [user_configs] WHERE CAST(user_id AS TEXT)=? LIMIT 2')
-      .all(userId)
-    const value = rows[0]?.asset_data
-    if (rows.length !== 1 || typeof value !== 'string') throw new Error('OWNER_UNRESOLVED')
-    const m: unknown = JSON.parse(value)
-    if (!isRecord(m) || !Array.isArray(m.assets)) throw new Error('INVALID_MANIFEST')
-    return { items: convert(m.assets, new Map()), split: false, unmatched: 0 }
-  } finally {
-    db.close()
-  }
+export function personalSqlite(owner: IcSelection): PersonalSource {
+  const rows = owner.read('user_configs')
+  const value = rows[0]?.asset_data
+  if (rows.length !== 1 || typeof value !== 'string') throw new Error('OWNER_UNRESOLVED')
+  const m: unknown = JSON.parse(value)
+  if (!isRecord(m) || !Array.isArray(m.assets)) throw new Error('INVALID_MANIFEST')
+  return { items: convert(m.assets, new Map()), split: false, unmatched: 0 }
 }

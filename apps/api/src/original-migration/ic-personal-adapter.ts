@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+import { selectIcOwner, type IcSourcePolicy } from './ic-source-identity.ts'
 import type { Adapter, AdapterContext, AdapterResult, AdapterMapping } from './adapter-types.ts'
 import { fileOutcomes, manifestFile, preservedResult, rejectedResult, target } from './adapter-util.ts'
 import { personalSqlite, personalZip, type PersonalSource } from './ic-personal-source.ts'
@@ -33,6 +35,7 @@ async function migrate(
   context: AdapterContext,
   store: PersonalStore,
   source: PersonalSource,
+  bindingKey?: string,
 ): Promise<AdapterResult> {
   const metrics = summary(source)
   const scope = personalScope(context)
@@ -40,6 +43,8 @@ async function migrate(
   const missing: string[] = []
   const grouped = new Map<string, AdapterMapping>()
   const { sourceKey } = manifestFile(context.unit)
+  const entryId = (identity: string) =>
+    deterministicId('cae', digestJson(bindingKey ? [scope, bindingKey, identity] : [scope, identity]), 40)
   for (const [i, item] of source.items.entries()) {
     const ordinal = 'PERSONAL_ITEM_' + (i + 1)
     if ('reason' in item) {
@@ -51,7 +56,7 @@ async function migrate(
       else metrics.personal_invalid++
       continue
     }
-    const id = deterministicId('cae', digestJson([scope, item.identity]), 40)
+    const id = entryId(item.identity)
     const prior = grouped.get(id)
     if (prior) {
       metrics.personal_duplicate++
@@ -84,7 +89,45 @@ async function migrate(
   }
 }
 
-export function createIcPersonalAdapter(store: PersonalStore): Adapter {
+async function fromSqlite(
+  context: AdapterContext,
+  store: PersonalStore,
+  data: Buffer,
+  policy?: IcSourcePolicy,
+): Promise<AdapterResult> {
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.deserialize(data)
+    const owner = await selectIcOwner(db, context, policy, true)
+    if ('retained' in owner) return owner.retained
+    const { selection } = owner
+    let source: PersonalSource
+    try {
+      source = personalSqlite(selection)
+    } catch {
+      return preservedResult({
+        unit: context.unit,
+        metrics: selection.counts,
+        reasonCodes: ['PERSONAL_OWNER_UNRESOLVED', ...selection.reasons],
+      })
+    }
+    const result = await migrate(context, store, source, selection.bindingKey)
+    const reasonCodes = [...result.reasonCodes, ...selection.reasons]
+    const status =
+      selection.counts.ic_rows_retained && result.status === 'mapped' ? 'raw_preserved' : result.status
+    return {
+      ...result,
+      status,
+      metrics: policy ? { ...result.metrics, ...selection.counts } : result.metrics,
+      reasonCodes,
+      fileOutcomes: fileOutcomes(context.unit, status, reasonCodes),
+    }
+  } finally {
+    db.close()
+  }
+}
+
+export function createIcPersonalAdapter(store: PersonalStore, policy?: IcSourcePolicy): Adapter {
   return async (context) => {
     const { unit, artifacts } = context
     const file = manifestFile(unit)
@@ -97,15 +140,12 @@ export function createIcPersonalAdapter(store: PersonalStore): Adapter {
       storageKind: 'raw',
     })
     if (!sourceValid(data, file)) return rejectedResult({ unit, reasonCodes: ['PERSONAL_SOURCE_CHANGED'] })
+    if (unit.kind === 'ic-sqlite') return fromSqlite(context, store, data, policy)
     let source: PersonalSource
     try {
-      source = unit.kind === 'ic-sqlite' ? personalSqlite(data, context.scope.userId) : personalZip(data)
-    } catch (error) {
-      const reason =
-        error instanceof Error && error.message === 'OWNER_UNRESOLVED'
-          ? 'PERSONAL_OWNER_UNRESOLVED'
-          : 'PERSONAL_UNSUPPORTED_SOURCE'
-      return preservedResult({ unit, reasonCodes: [reason] })
+      source = personalZip(data)
+    } catch {
+      return preservedResult({ unit, reasonCodes: ['PERSONAL_UNSUPPORTED_SOURCE'] })
     }
     return migrate(context, store, source)
   }
