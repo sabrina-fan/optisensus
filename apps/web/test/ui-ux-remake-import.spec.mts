@@ -1,22 +1,29 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { syntheticVideo } from '../../api/test/support/jm-008-reference-http-media.mts'
 import { bundleFixture, bundleItem } from '../../api/test/support/bundle-fixtures.mts'
 import { harnessAdminSession } from '../../api/test/support/platform-admin-http.mts'
 import { login, withAssistant, type Harness } from './support/qa-ica-browser.mts'
 
 function sample(files: ReturnType<typeof bundleFixture>) {
+  const video = files.asset(
+    syntheticVideo({ width: 320, height: 180, seconds: 4, color: 'teal' }),
+    'clip',
+    'shared',
+    'video/mp4',
+  )
   const scenes = ['清晨', '入夜'].map((heading) => ({ heading, body: '沿河行走', seconds: 2 }))
   const shots = [0, 60].map((start) => ({ start, end: start + 60, camera: '推近' }))
   return files.release([
     {
-      ...bundleItem('walk'),
+      ...bundleItem('walk', [video]),
       kind: 'ic-remake',
       title: '沿河漫步',
       payload: {
         referenceStatus: '目录原片仅供对照，摘要与工程记录不一致。',
         documents: {
           'canvas.json': { scenes, ratio: '16:9' },
-          'remake-map.json': { fps: 30, frames: 120, shots },
-          'remake-review.json': { checked: true, score: 0.8 },
+          'remake-map.json': { fps: 30, frames: 120, shots, sound: { waveform: [0, 0.1, 0.4, 0.2, 0] } },
+          'remake-review.json': { checked: true, score: 0.8, fileHash: video.sha256 },
         },
       },
     },
@@ -37,16 +44,47 @@ async function publish(page: Page, h: Harness, origin: string, release: string) 
   await expect(page.getByRole('status')).toContainText('已发布')
 }
 
-async function verifyDraft(page: Page, dialog: Locator) {
+async function verifyTiming(dialog: Locator) {
+  const video = dialog.locator('video')
+  await expect(dialog.getByRole('slider', { name: '逐镜时间轴' })).toBeVisible()
+  await expect(dialog.getByLabel('工程记录波形')).toBeVisible()
+  await expect(dialog.locator('nav canvas:visible')).toHaveCount(2)
+  await dialog.getByRole('button', { name: /02.*入夜/ }).click()
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(2)
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.currentTime = 0.5
+  })
+  await expect(dialog.getByLabel('镜头标题')).toHaveValue('清晨')
+  await expect(dialog.getByRole('button', { name: /02.*入夜/ }).locator('canvas')).toBeVisible()
+  await video.evaluate(async (v: HTMLVideoElement) => {
+    v.currentTime = 1.8
+    await v.play()
+  })
+  await expect(dialog.getByLabel('镜头标题')).toHaveValue('入夜')
+  await video.evaluate((v: HTMLVideoElement) => v.pause())
+}
+
+async function verifyDraft(page: Page, dialog: Locator, info: TestInfo) {
+  const slider = dialog.getByRole('slider', { name: '逐镜时间轴' })
+  await slider.press('Home')
+  await expect(dialog.getByLabel('镜头标题')).toHaveValue('清晨')
+  await slider.press('End')
+  await expect(dialog.getByLabel('镜头标题')).toHaveValue('灯火')
   const reads: string[] = []
   page.on('request', (r) => {
     if (r.url().includes('/bundles')) reads.push(r.url())
   })
-  for (const width of [390, 768, 1440]) {
-    await page.setViewportSize({ width, height: 900 })
-    await expect(dialog.getByRole('button', { name: /02.*灯火/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(dialog.getByLabel('镜头标题')).toHaveValue('灯火')
-  }
+  await expect(dialog.locator('nav canvas:visible')).toHaveCount(2)
+  for (const theme of ['light', 'dark'] as const)
+    for (const width of [390, 768, 1440]) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
+      await page.setViewportSize({ width, height: 900 })
+      await expect(dialog.getByRole('button', { name: /02.*灯火/ })).toHaveAttribute('aria-pressed', 'true')
+      await expect(dialog.getByLabel('镜头标题')).toHaveValue('灯火')
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      await dialog.evaluate((e) => (e.scrollTop = 0))
+      await page.screenshot({ path: info.outputPath(theme + width + '.png') })
+    }
   expect(reads).toEqual([])
   page.once('dialog', (prompt) => void prompt.dismiss())
   await page.keyboard.press('Escape')
@@ -77,6 +115,7 @@ test('IC-015 正式逐镜入口导入工程、编辑并重开副本，保留原�
         await dialog.getByRole('button', { name: '沿河漫步' }).click()
         await expect(dialog.getByText(/摘要与工程记录不一致/)).toBeVisible()
         const second = dialog.getByRole('button', { name: /02.*入夜/ })
+        await verifyTiming(dialog)
         await second.click()
         await dialog.getByRole('button', { name: '上一镜' }).click()
         await expect(dialog.getByLabel('镜头标题')).toHaveValue('清晨')
@@ -84,8 +123,10 @@ test('IC-015 正式逐镜入口导入工程、编辑并重开副本，保留原�
         await dialog.getByRole('button', { name: '导入为可编辑副本' }).click()
         await expect(dialog.getByText(/已导入.*1/)).toBeVisible()
         await expect(second).toHaveAttribute('aria-pressed', 'true')
+        await expect(dialog.locator('nav canvas:visible')).toHaveCount(2)
         await dialog.getByLabel('镜头标题').fill('灯火')
-        await verifyDraft(page, dialog)
+        await verifyDraft(page, dialog, info)
+        await page.screenshot({ path: info.outputPath('draft.png') })
         await dialog.getByRole('button', { name: '保存副本' }).click()
         await expect(dialog.getByText(/已保存.*2/)).toBeVisible()
         await page.reload()
