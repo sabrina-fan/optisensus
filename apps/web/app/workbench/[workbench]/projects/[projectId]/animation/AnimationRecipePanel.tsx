@@ -57,8 +57,7 @@ export function AnimationRecipePanel({ recipes }: { recipes: readonly AnimationR
     <section className={styles.panel} data-testid="animation-recipe-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>授权白名单</p>
-          <h2>声明式动画配方</h2>
+          <h2>动画配方</h2>
           <p className={styles.note}>只有配方、动效、字体和音频均获授权，才可创建快照并渲染。</p>
         </div>
         <span className={styles.badge}>{recipes.length} 个已授权</span>

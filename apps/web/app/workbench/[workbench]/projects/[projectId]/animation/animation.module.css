@@ -1,20 +1,10 @@
-.card {
-  max-width: 1240px;
-}
-
 .page {
   container-type: inline-size;
-  margin-top: 22px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   display: grid;
   gap: 16px;
   min-width: 0;
-}
-
-.topGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
-  gap: 18px;
-  align-items: start;
 }
 
 .stack {
@@ -24,20 +14,18 @@
 }
 
 .panel {
-  padding: 18px 20px;
   display: grid;
-  gap: 14px;
+  gap: 0.8rem;
   min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
-  background: var(--os-color-surface-raised);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .panelHead {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .panelHead > div {
@@ -128,12 +116,10 @@
 }
 
 .recipeItem {
-  padding: 12px 14px;
   display: grid;
-  gap: 8px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
+  gap: 0.6rem;
+  padding-block: 0.9rem;
+  border-top: 1px solid var(--os-color-border);
 }
 
 .itemHead {
@@ -194,14 +180,14 @@
 
 .selectGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 0.8rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .fieldGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 0.7rem;
 }
 
 .field {
@@ -231,13 +217,10 @@
 .summaryRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 14px;
-  padding: 9px 12px;
-  border: 1px dashed var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  font-size: 12.5px;
+  gap: 0.5rem;
+  color: var(--os-color-text-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .actions {
@@ -258,14 +241,14 @@
 .snapshotItem,
 .snapshotItemActive {
   width: 100%;
-  padding: 10px 12px;
+  padding: 0.8rem;
   display: grid;
-  gap: 4px;
+  gap: 0.35rem;
   text-align: left;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
-  color: var(--os-color-text);
+  border: none;
+  border-inline-start: 3px solid transparent;
+  background: none;
+  color: inherit;
   cursor: pointer;
   font: inherit;
 }
@@ -273,7 +256,6 @@
 .snapshotItemActive {
   border-color: var(--os-color-accent);
   background: var(--os-color-accent-soft);
-  box-shadow: inset 3px 0 0 var(--os-color-accent);
 }
 
 .snapshotTitle {
@@ -345,33 +327,31 @@
 
 .renderGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
   align-items: start;
 }
 
 .renderPanel {
-  padding: 14px 16px;
   display: grid;
-  gap: 10px;
+  gap: 0.55rem;
   min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  border-block-start: 1px solid var(--os-color-border);
+  padding-block-start: 0.65rem;
 }
 
 .videoFrame {
-  border-radius: var(--os-radius-sm);
+  border-radius: var(--os-radius-xs);
   overflow: hidden;
-  background: #0b0d12;
-  border: 1px solid var(--os-color-border);
+  background: var(--os-color-text);
 }
 
 .video {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #0b0d12;
+  aspect-ratio: 16/9;
+  max-height: 52vh;
+  background: #100f0e;
 }
 
 .renderMeta,
@@ -385,12 +365,8 @@
 
 .verifyBox,
 .verifyBoxFail {
-  padding: 12px;
   display: grid;
-  gap: 9px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
+  gap: 0.4rem;
 }
 
 .verifyBoxFail {
@@ -467,12 +443,10 @@
 }
 
 .consistencyPanel {
-  padding: 14px 16px;
   display: grid;
-  gap: 10px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
+  gap: 0.45rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--os-color-border);
 }
 
 .consistencyPanel[data-state='ok'] {
@@ -486,13 +460,10 @@
 }
 
 .compareCard {
-  padding: 10px 12px;
   display: grid;
-  gap: 4px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  gap: 0.4rem;
   min-width: 0;
+  padding-block: 0.6rem;
 }
 
 .compareLine {
@@ -502,47 +473,151 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 980px) {
-  .topGrid,
-  .renderGrid,
-  .compareGrid,
-  .selectGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fieldGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.page > .panel {
+  border-block-start: 1px solid var(--os-color-border);
+  padding-block-start: 1.25rem;
 }
-
+.page :global(.os-panel) {
+  border: 0;
+  border-left: 1px solid var(--os-color-border);
+  border-radius: 0;
+  background: none;
+}
+.page :global(.os-panel-content) .panel {
+  padding: 0.25rem 0.5rem 0.75rem;
+}
+.page :global(.os-panel-content) .panel + .panel {
+  border-top: 1px solid var(--os-color-border);
+  padding-top: 0.8rem;
+}
+.page summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  color: var(--os-color-accent);
+  padding-block: 0.35rem;
+}
+.page :is(summary, a, button, select, input):focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+.stack {
+  container-type: inline-size;
+}
+.renderTools {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.renderTools > .actions {
+  flex: 1 1 16rem;
+  max-width: 21rem;
+}
+.renderTools > .panelHead {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.renderTools .panelHead > div {
+  flex: 1 1 11rem;
+}
+.renderTools details[open] {
+  max-height: 18rem;
+  overflow: auto;
+}
+.renderTools details[open] code {
+  white-space: pre-wrap;
+}
+.renderPanel[data-has-render='false'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+.renderPanel[data-has-render='false'] .panelHead {
+  gap: 0.6rem;
+}
+.renderPanel[data-has-render='true'] {
+  grid-row: 1;
+}
+.renderGrid:has(> [data-has-render='true'] + [data-has-render='true']) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .source {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.6rem;
   margin: 0;
-  background: #1f1813;
-  padding: 1rem;
-  color: #fdf4e7;
-  border-radius: var(--os-radius-md);
+  background: var(--os-color-bg);
+  padding: 0.8rem;
+  color: var(--os-color-text);
+  border-radius: var(--os-radius-sm);
 }
 .source figcaption {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 0.5rem;
   font-size: 0.85rem;
 }
 .source a {
   color: inherit;
+  flex-shrink: 0;
 }
 .source > span {
   width: 100%;
+  aspect-ratio: 16/9;
+  max-height: 54vh;
 }
-.source img {
+.source > p {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  min-height: clamp(10rem, 31vw, 24rem);
+  color: var(--os-color-text-muted);
+}
+.source > span img {
   object-fit: contain;
 }
-
+.thumbnail .source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem;
+  align-items: center;
+  padding: 0.45rem 0.75rem;
+}
+.thumbnail figcaption {
+  display: grid;
+  justify-content: start;
+}
+@container (max-width:900px) {
+  .page :global(.os-panel) {
+    border-left: 0;
+    border-top: 1px solid var(--os-color-border);
+  }
+}
+@container (max-width:640px) {
+  .renderGrid:has(> [data-has-render='true'] + [data-has-render='true']),
+  .compareGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .renderPanel[data-has-render='true'] {
+    grid-row: auto;
+  }
+  .renderPanel[data-has-render='false'] {
+    order: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .snapshotItem,
+  .snapshotItemActive {
+    transition:
+      background-color var(--os-motion-fast) var(--os-ease),
+      border-color var(--os-motion-fast) var(--os-ease);
+  }
+  .snapshotItem:hover {
+    background: var(--os-color-surface);
+  }
+}
 .spokenHead,
 .spokenCheck {
   display: flex;

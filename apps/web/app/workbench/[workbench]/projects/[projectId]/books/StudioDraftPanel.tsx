@@ -200,27 +200,14 @@ function DraftEditor(props: DraftEditorProps) {
   )
 }
 
-export function StudioDraftPanel({
-  scope,
-  base,
-  book,
-  draft,
-  busy,
-  canWrite,
-  run,
-  form,
-  onSelectDraft,
-}: {
-  base: string
-  book: StudioBookDetail
+type DraftPanelProps = Omit<DraftEditorProps, 'draft'> & {
   scope: ReferenceScope
   draft: StudioDraft | null
-  busy: string | null
-  canWrite: boolean
-  run: StudioRun
-  form: EditorForm
   onSelectDraft: (draftId: string) => void
-}) {
+}
+
+export function StudioDraftPanel({ scope, onSelectDraft, draft, ...editor }: DraftPanelProps) {
+  const { book, base, busy, canWrite, run } = editor
   if (!book.drafts.length) return null
   return (
     <section
@@ -248,17 +235,7 @@ export function StudioDraftPanel({
           />
         )}
       </div>
-      {draft ? (
-        <DraftEditor
-          base={base}
-          book={book}
-          draft={draft}
-          busy={busy}
-          canWrite={canWrite}
-          run={run}
-          form={form}
-        />
-      ) : null}
+      {draft && <DraftEditor {...editor} draft={draft} />}
     </section>
   )
 }

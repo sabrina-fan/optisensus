@@ -1,3 +1,5 @@
+import { startAnimationWebServices } from './support/animation-web-services.mts'
+import { openAnimation, createSnapshotOne, renderPreview } from './support/cy-003-animation-flow.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { corruptPdf } from '../../api/test/support/book-pdf-fixture.mts'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -74,6 +76,56 @@ test('CY-011/012/015 从选书到改稿、选款和批量，损坏文件不替�
     await by('creation-batch-remove').click()
     await expect(by('creation-batch-item')).toHaveCount(0)
     await expect(script).toHaveValue(text)
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+test('CY-003 素材和快照渲染在首屏，编辑下一版时保留可播放预览', async ({ page }) => {
+  const s = await startAnimationWebServices()
+  const blocked: string[] = []
+  try {
+    await blockExternal(page, new URL(s.webBase).origin, blocked, [new URL(s.platform.url).origin])
+    await openAnimation(page, s)
+    const by = (id: string) => page.getByTestId('animation-' + id)
+    const image = page.getByRole('figure', { name: '输入素材预览' }).locator('img')
+    await expect(image).toBeVisible()
+    await capture(page, 'source')
+    await expect.soft(image).toBeInViewport({ ratio: 0.9, timeout: 1000 })
+    await expect.soft(by('create-snapshot')).toBeInViewport({ timeout: 1000 })
+    const { digest } = await createSnapshotOne(page, s)
+    await expect(image).toBeVisible()
+    await capture(page, 'snapshot')
+    const sha = await renderPreview(page)
+    await capture(page, 'preview')
+    await expect.soft(by('preview-video')).toBeInViewport({ ratio: 0.8, timeout: 1000 })
+    await by('frames').fill('4')
+    await expect(by('output-summary')).toContainText('4 帧')
+    await expect(by('snapshot-detail')).toHaveAttribute('data-snapshot-digest', digest)
+    await expect(by('snapshot-timeline')).toContainText('2 帧')
+    await expect(by('snapshot-item')).toHaveCount(1)
+    await capture(page, 'edit')
+    await page.getByRole('button', { name: '折叠快照与渲染' }).press('Enter')
+    await expect(by('snapshot-panel')).toBeHidden()
+    await expect(by('preview-video')).toBeVisible()
+    await page.getByRole('button', { name: '展开快照与渲染' }).press('Enter')
+    await expect(by('frames')).toHaveValue('4')
+    await page.route(
+      '**/animations/recipes',
+      (route) => route.fulfill({ status: 503, json: { message: '配方暂不可用' } }),
+      { times: 1 },
+    )
+    await by('refresh').click()
+    await expect(by('error')).toBeVisible()
+    await expect(by('preview-video')).toHaveAttribute('data-output-sha256', sha)
+    await capture(page, 'refresh-error')
+    await by('refresh').press('Enter')
+    await expect(by('notice')).toContainText('已刷新')
+    await expect(by('error')).toHaveCount(0)
+    await expect(by('frames')).toHaveValue('4')
+    await expect(by('snapshot-detail')).toHaveAttribute('data-snapshot-digest', digest)
+    await expect(by('preview-video')).toHaveAttribute('data-output-sha256', sha)
     expect(blocked).toEqual([])
   } finally {
     await s.close()

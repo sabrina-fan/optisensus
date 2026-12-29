@@ -139,6 +139,7 @@ export function StudioShelfPanel({
   onUploadPdf: (file: File) => void
 }) {
   const cards = shelfCards(books)
+  const bookId = book?.id ?? ''
   return (
     <section
       className={shelf.library}
@@ -153,7 +154,7 @@ export function StudioShelfPanel({
         </h2>
         <ShelfToolbar
           books={cards}
-          bookId={book?.id ?? ''}
+          bookId={bookId}
           busy={busy}
           canWrite={canWrite}
           onSelectBook={onSelectBook}
@@ -161,7 +162,7 @@ export function StudioShelfPanel({
         />
       </div>
       <div className={shelf.spread}>
-        <BookCovers books={cards} bookId={book?.id ?? ''} busy={busy} onSelectBook={onSelectBook} />
+        <BookCovers books={cards} bookId={bookId} busy={busy} onSelectBook={onSelectBook} />
         {book ? (
           <BookSummary book={book} />
         ) : !loading && books.length === 0 ? (

@@ -173,6 +173,9 @@
     grid-template-columns: 7.6rem minmax(0, 1fr);
     gap: 0.6rem;
   }
+  .binding {
+    padding: 0.45rem;
+  }
   .covers button {
     flex-basis: 6rem;
   }
