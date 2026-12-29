@@ -1,9 +1,7 @@
 .page {
   container-type: inline-size;
-  overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.6;
-  font-variant-numeric: tabular-nums;
 }
 .page :is(h1, h2, h3, p) {
   margin: 0;
@@ -42,7 +40,7 @@
   margin-block: 4px 10px;
 }
 .inlineForm {
-  margin-block: 22px 32px;
+  margin-block: 18px 8px;
   align-items: flex-end;
   gap: 10px;
 }
@@ -70,13 +68,6 @@
 }
 .page p[role='alert'] {
   margin-bottom: 16px;
-}
-.split {
-  display: grid;
-  gap: 32px;
-}
-.split > section {
-  min-width: 0;
 }
 .state {
   margin-right: auto;
@@ -140,6 +131,9 @@ section > .actions {
 .table td:first-child {
   font: 13px/1.65 var(--os-font-mono);
 }
+.records {
+  container-type: inline-size;
+}
 .record {
   padding: 10px 0 18px;
 }
@@ -200,16 +194,12 @@ section > .actions {
     transform: translateY(6px);
   }
 }
-@container (min-width: 860px) {
-  .split {
-    grid-template-columns: minmax(0, 1fr) 34%;
+@container workspace (max-width: 940px) {
+  .inspected {
+    display: none;
   }
-  .split .record .counts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .split .records {
-    border-left: 1px solid var(--os-color-border);
-    padding-left: 22px;
+  .records .head:has(.inspected) {
+    justify-content: flex-end;
   }
 }
 @container (max-width: 580px) {
@@ -232,6 +222,6 @@ section > .actions {
     width: 26%;
   }
   .inlineForm {
-    margin-block: 16px 24px;
+    margin-block: 16px 4px;
   }
 }
