@@ -6,7 +6,8 @@ import { bookStudioBasePath } from '../../../../../../lib/book-studio-client.ts'
 import { StudioCreationPanel } from './StudioCreationPanel.tsx'
 import { StudioDraftPanel } from './StudioDraftPanel.tsx'
 import { StudioIdeasPanel } from './StudioIdeasPanel.tsx'
-import { StudioShelfPanel } from './StudioShelfPanel.tsx'
+import { StudioOverview } from './StudioOverview.tsx'
+import { StudioBookSwitcher, StudioShelfPanel } from './StudioShelfPanel.tsx'
 import { StudioStatusMessages } from './StudioStatusMessages.tsx'
 import { useBookStudio } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
@@ -20,37 +21,62 @@ function StudioResources({ scope }: Pick<ContentProps, 'scope'>) {
     </>
   )
 }
-function BookSteps({ hasDraft }: { hasDraft: boolean }) {
+function BookShelf({ state, canWrite }: { state: ReturnType<typeof useBookStudio>; canWrite: boolean }) {
+  const { shelf, uploadPdf } = state
   return (
-    <nav aria-label="图书工作室" className={styles.steps}>
-      <a href="#shelf">书架</a>
-      <a href="#ideas">选题与稿件</a>
-      {hasDraft && <a href="#draft">配音与选镜</a>}
-      <a href="#queue">批量队列</a>
-      {hasDraft && <a href="#films">图书出片历史</a>}
-    </nav>
+    <StudioShelfPanel
+      books={shelf.books}
+      book={shelf.book}
+      loading={shelf.loading}
+      busy={shelf.busy}
+      canWrite={canWrite}
+      onSelectBook={(bookId) => void shelf.loadBook(bookId, 'book')}
+      onUploadPdf={(file) => void uploadPdf(file)}
+    />
   )
 }
 
-function BookShelf({ state, canWrite }: { state: ReturnType<typeof useBookStudio>; canWrite: boolean }) {
-  const { shelf, form, uploadPdf } = state
+type StudioPanelsProps = {
+  base: string
+  canWrite: boolean
+  scope: ContentProps['scope']
+  state: ReturnType<typeof useBookStudio>
+}
+
+function StudioProjectPanels({ base, canWrite, scope, state }: StudioPanelsProps) {
+  const { shelf, form, run, selectDraft } = state
+  if (!shelf.book) return null
   return (
     <>
-      <StudioStatusMessages
-        loading={shelf.loading}
-        error={shelf.error}
-        notice={shelf.notice}
-        canWrite={canWrite}
-      />
-      {shelf.book && <BookSteps hasDraft={Boolean(form.draft)} />}
-      <StudioShelfPanel
-        books={shelf.books}
+      <StudioDraftPanel
+        scope={scope}
+        base={base}
         book={shelf.book}
-        loading={shelf.loading}
+        draft={form.draft}
         busy={shelf.busy}
         canWrite={canWrite}
-        onSelectBook={(bookId) => void shelf.loadBook(bookId, 'book')}
-        onUploadPdf={(file) => void uploadPdf(file)}
+        run={run}
+        form={form}
+        onSelectDraft={selectDraft}
+      />
+      <StudioIdeasPanel
+        scope={scope}
+        base={base}
+        book={shelf.book}
+        mode={shelf.mode}
+        onModeChange={shelf.setMode}
+        busy={shelf.busy}
+        canWrite={canWrite}
+        run={run}
+      />
+      <StudioCreationPanel
+        key={shelf.book.id}
+        workspaceId={scope.workspaceId}
+        base={base}
+        book={shelf.book}
+        draft={form.draft}
+        canWrite={canWrite}
+        onApplyBook={shelf.applyBook}
       />
     </>
   )
@@ -58,7 +84,7 @@ function BookShelf({ state, canWrite }: { state: ReturnType<typeof useBookStudio
 
 function BookStudioContent({ base, canWrite, scope }: ContentProps) {
   const state = useBookStudio(base, canWrite)
-  const { shelf, form, run, selectDraft } = state
+  const { shelf, form } = state
   return (
     <div
       className={styles.page}
@@ -66,41 +92,28 @@ function BookStudioContent({ base, canWrite, scope }: ContentProps) {
       data-can-write={String(canWrite)}
       data-busy={shelf.busy ?? ''}
     >
-      <BookShelf state={state} canWrite={canWrite} />
-      {shelf.book ? (
-        <>
-          <StudioDraftPanel
-            scope={scope}
-            base={base}
-            book={shelf.book}
-            draft={form.draft}
+      <StudioStatusMessages
+        loading={shelf.loading}
+        error={shelf.error}
+        notice={shelf.notice}
+        canWrite={canWrite}
+      />
+      <StudioOverview
+        book={shelf.book}
+        draft={form.draft}
+        canWrite={canWrite}
+        bookSwitcher={
+          <StudioBookSwitcher
+            books={shelf.books}
+            bookId={shelf.book?.id ?? ''}
+            loading={shelf.loading}
             busy={shelf.busy}
-            canWrite={canWrite}
-            run={run}
-            form={form}
-            onSelectDraft={selectDraft}
+            onSelectBook={(bookId) => void shelf.loadBook(bookId, 'book')}
           />
-          <StudioIdeasPanel
-            scope={scope}
-            base={base}
-            book={shelf.book}
-            mode={shelf.mode}
-            onModeChange={shelf.setMode}
-            busy={shelf.busy}
-            canWrite={canWrite}
-            run={run}
-          />
-          <StudioCreationPanel
-            key={shelf.book.id}
-            workspaceId={scope.workspaceId}
-            base={base}
-            book={shelf.book}
-            draft={form.draft}
-            canWrite={canWrite}
-            onApplyBook={shelf.applyBook}
-          />
-        </>
-      ) : null}
+        }
+        shelf={<BookShelf state={state} canWrite={canWrite} />}
+      />
+      <StudioProjectPanels base={base} canWrite={canWrite} scope={scope} state={state} />
       <StudioResources scope={scope} />
     </div>
   )

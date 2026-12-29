@@ -147,9 +147,14 @@ function ReferenceFields(props: Props) {
 export function StudioReferences(props: Props) {
   const [open, setOpen] = useState(false)
   return (
-    <section className={styles.subPanel} data-testid="book-visual-reference">
+    <section className={styles.referenceBar} data-testid="book-visual-reference">
       <div className={styles.cardHead}>
-        <button className="os-button" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button
+          className={`os-button ${styles.referenceToggle}`}
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           视觉参考
         </button>
         <span className={styles.note}>

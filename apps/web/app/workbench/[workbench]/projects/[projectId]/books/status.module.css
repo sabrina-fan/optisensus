@@ -8,22 +8,23 @@
 .warning,
 .unavailable {
   margin: 0;
-  padding: 10px 12px;
+  padding: 0.7rem 0.8rem;
   border: 1px solid var(--os-color-warning-border);
-  border-radius: var(--os-radius-sm);
+  border-radius: var(--os-radius-md);
   background: var(--os-color-warning-bg);
   color: var(--os-color-warning);
-  font-size: 12.5px;
+  font-size: 0.8rem;
   line-height: 1.6;
 }
 
 .approvedNote {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--os-radius-sm);
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--os-color-accent-border);
+  border-radius: var(--os-radius-md);
   background: var(--os-color-accent-soft);
   color: var(--os-color-accent-soft-text);
-  font-size: 12.5px;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
@@ -40,11 +41,11 @@
 .terms {
   display: grid;
   gap: var(--os-space-1);
-  padding: 10px 12px;
+  padding: 0.75rem 0.85rem;
   border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
-  font-size: 12px;
+  border-radius: var(--os-radius-md);
+  background: var(--os-color-surface-muted);
+  font-size: 0.78rem;
   line-height: 1.55;
 }
 
@@ -58,12 +59,12 @@
 }
 
 .creationPlan {
-  padding: 12px 14px;
+  padding: 0.85rem 0.95rem;
   border: 1px solid var(--os-color-accent);
-  border-radius: var(--os-radius-sm);
+  border-radius: var(--os-radius-md);
   background: var(--os-color-accent-soft);
   color: var(--os-color-accent-soft-text);
-  font-size: 12.5px;
+  font-size: 0.8rem;
   line-height: 1.55;
 }
 
@@ -79,12 +80,12 @@
 
 .exportCreation {
   display: grid;
-  gap: var(--os-space-1);
-  padding: 10px 12px;
-  border-left: 3px solid var(--os-color-accent);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
-  font-size: 12px;
+  gap: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
+  background: var(--os-color-surface);
+  font-size: 0.78rem;
   line-height: 1.55;
 }
 
@@ -112,10 +113,11 @@
 }
 
 .evidence {
-  padding: 10px 12px;
-  border-radius: var(--os-radius-sm);
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
   background: var(--os-color-surface-muted);
   color: var(--os-color-text-muted);
-  font-size: 11.5px;
+  font-size: 0.73rem;
   line-height: 1.55;
 }

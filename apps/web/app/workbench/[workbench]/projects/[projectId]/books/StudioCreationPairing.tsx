@@ -321,7 +321,7 @@ export function StudioCreationPairing({
   const disabled = !canWrite || pairing.busy
   return (
     <section
-      className={styles.block}
+      className={`${styles.block} ${styles.pairingCard}`}
       data-testid="creation-pairing"
       data-busy={String(pairing.busy)}
       data-can-write={String(canWrite)}

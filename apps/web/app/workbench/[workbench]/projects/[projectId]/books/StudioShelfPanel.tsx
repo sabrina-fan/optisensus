@@ -3,34 +3,38 @@
 import type { StudioBookDetail, StudioBookSummary } from '../../../../../../lib/book-studio-client.ts'
 import { shelfCards } from './book-studio-format.ts'
 import shelf from './shelf.module.css'
-import styles from './book-studio.module.css'
 
-function BookSummary({ book }: { book: StudioBookDetail }) {
+type SwitcherProps = {
+  books: StudioBookSummary[]
+  bookId: string
+  loading: boolean
+  busy: string | null
+  onSelectBook: (bookId: string) => void
+}
+
+export function StudioBookSwitcher({ books, bookId, loading, busy, onSelectBook }: SwitcherProps) {
+  const cards = shelfCards(books)
   return (
-    <div id="book-pages" tabIndex={-1} className={shelf.bookMeta} data-testid="book-studio-book">
-      <div className={shelf.metadata}>
-        <h3 data-testid="book-studio-book-title">{book.title}</h3>
-        <p className={styles.hint}>
-          {book.author || '未知作者'} · {book.pageCount} 页 · 版本 {book.version} · 原文件 {book.originalName}
-        </p>
-      </div>
-      <details className={shelf.pages} key={book.id} open={book.drafts.length === 0}>
-        <summary>书页摘录</summary>
-        <div className={shelf.pageGrid}>
-          {book.pages.map((page) => (
-            <article
-              key={page.page}
-              className={shelf.pageCard}
-              data-testid="book-studio-page"
-              data-page={page.page}
-            >
-              <strong>第 {page.page} 页</strong>
-              <p>{page.excerpt || '（该页未提取到文字）'}</p>
-            </article>
-          ))}
-        </div>
-      </details>
-    </div>
+    <label className={shelf.switcher} title="切换当前图书">
+      <span aria-hidden="true">{cards.length > 0 ? '换书' : '选书'}</span>
+      <select
+        aria-label="当前图书"
+        data-testid="book-studio-book-select"
+        value={bookId}
+        disabled={busy !== null}
+        onChange={(event) => {
+          const nextId = event.target.value
+          if (nextId) onSelectBook(nextId)
+        }}
+      >
+        <option value="">{loading && !cards.length ? '正在加载…' : '请选择图书'}</option>
+        {cards.map((entry) => (
+          <option key={entry.id} value={entry.id}>
+            {entry.label}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 
@@ -50,12 +54,13 @@ function BookCovers({
   onSelectBook,
 }: Pick<ShelfControls, 'books' | 'bookId' | 'busy' | 'onSelectBook'>) {
   return (
-    <div className={shelf.covers}>
-      {books.map((entry) => (
+    <div className={shelf.covers} aria-label="书架">
+      {books.map((entry, index) => (
         <button
           type="button"
           key={entry.id}
           aria-label={'打开图书 ' + entry.label}
+          title={entry.label}
           aria-pressed={bookId === entry.id}
           disabled={busy !== null}
           onClick={() => {
@@ -63,72 +68,87 @@ function BookCovers({
             else onSelectBook(entry.id)
           }}
         >
-          <span className={shelf.binding}>
-            <strong>{entry.title}</strong>
-            <small>{entry.author}</small>
+          <span className={shelf.binding} aria-hidden="true">
+            <span className={shelf.folio}>{String(index + 1).padStart(2, '0')}</span>
           </span>
-          <span className={shelf.caption}>{entry.label}</span>
-          {entry.distinction && <small className={shelf.distinction}>{entry.distinction}</small>}
-          {entry.imported && <small>{entry.imported}</small>}
-          <small>
-            {entry.pageCount} 页 · 版本 {entry.version}
-          </small>
         </button>
       ))}
     </div>
   )
 }
 
-function ShelfToolbar({
+function ImportPdf({
+  busy,
+  canWrite,
+  onUploadPdf,
+}: Pick<ShelfControls, 'busy' | 'canWrite' | 'onUploadPdf'>) {
+  if (!canWrite) return null
+  return (
+    <label className={shelf.importPdf}>
+      <span>导入 PDF</span>
+      <input
+        type="file"
+        accept="application/pdf,.pdf"
+        data-testid="book-studio-pdf-input"
+        disabled={busy !== null}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) onUploadPdf(file)
+        }}
+      />
+    </label>
+  )
+}
+
+function BookDetail({
+  book,
   books,
-  bookId,
   busy,
   canWrite,
   onSelectBook,
   onUploadPdf,
-  loading,
-}: ShelfControls & { loading: boolean }) {
-  if (!canWrite && !books.length) return null
+}: Pick<ShelfControls, 'books' | 'busy' | 'canWrite' | 'onSelectBook' | 'onUploadPdf'> & {
+  book: StudioBookDetail
+}) {
   return (
-    <div className={shelf.toolbar}>
-      <label className={styles.field}>
-        <select
-          aria-label="当前图书"
-          data-testid="book-studio-book-select"
-          value={bookId}
-          disabled={busy !== null}
-          onChange={(event) => {
-            const nextId = event.target.value
-            if (nextId) onSelectBook(nextId)
-          }}
-        >
-          <option value="">
-            {loading && !books.length ? '正在加载…' : books.length === 0 ? '书架暂无图书' : '请选择图书'}
-          </option>
-          {books.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.label}
-            </option>
+    <details
+      id="book-pages"
+      tabIndex={-1}
+      className={shelf.bookDetail}
+      data-testid="book-studio-book"
+      open={book.drafts.length === 0}
+    >
+      <summary>书页摘录</summary>
+      <div className={shelf.detailBody}>
+        <div className={shelf.drawerActions}>
+          <BookCovers books={books} bookId={book.id} busy={busy} onSelectBook={onSelectBook} />
+          <ImportPdf busy={busy} canWrite={canWrite} onUploadPdf={onUploadPdf} />
+        </div>
+        <div className={shelf.metadata}>
+          <h3 data-testid="book-studio-book-title">{book.title}</h3>
+          <p className={shelf.facts}>
+            <span>{book.author || '未知作者'}</span>
+            <span>{book.pageCount} 页</span>
+            <span>{book.drafts.length} 份稿件</span>
+          </p>
+          <p className={shelf.original}>原文件 {book.originalName}</p>
+        </div>
+        <div className={shelf.pageGrid}>
+          {book.pages.map((page) => (
+            <article
+              key={page.page}
+              className={shelf.pageCard}
+              data-testid="book-studio-page"
+              data-page={page.page}
+            >
+              <strong>第 {page.page} 页</strong>
+              <p>{page.excerpt || '（该页未提取到文字）'}</p>
+            </article>
           ))}
-        </select>
-      </label>
-      {canWrite ? (
-        <label className={shelf.importPdf}>
-          <span>＋ 导入 PDF</span>
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            data-testid="book-studio-pdf-input"
-            disabled={busy !== null}
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file) onUploadPdf(file)
-            }}
-          />
-        </label>
-      ) : null}
-    </div>
+        </div>
+      </div>
+    </details>
   )
 }
 
@@ -150,39 +170,34 @@ export function StudioShelfPanel({
   onUploadPdf: (file: File) => void
 }) {
   const cards = shelfCards(books)
-  const bookId = book?.id ?? ''
   return (
     <section
       className={shelf.library}
       data-editing={Boolean(book?.drafts.length)}
+      data-empty={String(!book)}
       id="shelf"
       tabIndex={-1}
       data-testid="book-studio-shelf-panel"
     >
-      <div className={shelf.heading}>
-        <h2>
-          {book ? '已导入' : '书架'} {!loading && <small>{books.length} 本</small>}
-        </h2>
-        <ShelfToolbar
-          loading={loading}
+      {book ? (
+        <BookDetail
+          book={book}
           books={cards}
-          bookId={bookId}
           busy={busy}
           canWrite={canWrite}
           onSelectBook={onSelectBook}
           onUploadPdf={onUploadPdf}
         />
-      </div>
-      <div className={shelf.spread}>
-        <BookCovers books={cards} bookId={bookId} busy={busy} onSelectBook={onSelectBook} />
-        {book ? (
-          <BookSummary book={book} />
-        ) : !loading && books.length === 0 ? (
-          <p className={styles.note} data-testid="book-studio-empty">
-            {canWrite ? '导入含文字的 PDF，开始选稿。' : '书架暂无图书。'}
-          </p>
-        ) : null}
-      </div>
+      ) : (
+        <div className={shelf.emptyRow}>
+          {!loading ? (
+            <p className={shelf.emptyNote} data-testid="book-studio-empty">
+              {canWrite ? '导入含文字的 PDF，开始选稿。' : '书架暂无图书。'}
+            </p>
+          ) : null}
+          <ImportPdf busy={busy} canWrite={canWrite} onUploadPdf={onUploadPdf} />
+        </div>
+      )}
     </section>
   )
 }

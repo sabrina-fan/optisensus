@@ -85,7 +85,7 @@ function ExportCreation({ entry }: { entry: ExportWithCreation }) {
 export function StudioExportCard({ entry, scope }: { entry: StudioExport; scope: FilmScope }) {
   return (
     <article
-      className={styles.record}
+      className={`${styles.record} ${styles.exportCard}`}
       data-testid="book-studio-export"
       data-export-id={entry.id}
       data-revision={entry.revision}
