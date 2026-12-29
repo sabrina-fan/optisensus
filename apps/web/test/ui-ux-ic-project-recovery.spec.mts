@@ -34,6 +34,32 @@ async function shots(page: Page, stage: string, target: Locator, hidden: Locator
   }
 }
 
+async function openSharedWorkflowLayout(page: Page) {
+  const surface = page.getByTestId('image-workflows-page')
+  await expect(surface).toHaveCSS('container-type', 'inline-size')
+  const layout = page.locator('[data-mode="embedded"][data-layout="canvas"]')
+  await expect(layout).toHaveCount(1)
+  await expect(layout).toHaveAttribute('data-scroll', 'shared')
+  await expect(layout).toHaveAttribute('data-container', 'none')
+  const assets = layout.getByRole('region', { name: '模板与画布' })
+  const assetPanel = assets.locator('..')
+  await expect(assets).toBeVisible()
+  await expect(assetPanel).toHaveAttribute('data-collapsible', 'false')
+  await expect(assetPanel).toHaveAttribute('data-presentation', 'inline')
+  await expect(layout.getByRole('button', { name: '模板与画布', exact: true })).toHaveCount(0)
+  const main = layout.locator('[data-workspace-main]')
+  expect(await main.evaluate((el) => getComputedStyle(el).overflowY)).toBe('visible')
+  const assetsNode = await assetPanel.elementHandle()
+  if (!assetsNode) throw new Error('常驻模板区未挂载')
+  return {
+    assets,
+    assetPanel,
+    assetsNode,
+    template: page.getByTestId('image-workflow-template-select'),
+    error: page.getByTestId('image-workflow-error'),
+  }
+}
+
 test('只读工作流初次加载失败不显示虚假空历史，键盘重试只重读一次', async ({ page }) => {
   const blocked: string[] = []
   const s = await startImageWorkflowWebServices()
@@ -74,7 +100,9 @@ test('只读工作流初次加载失败不显示虚假空历史，键盘重试�
     await expect(page).toHaveURL(before)
     await expect(page.getByTestId('image-workflow-run-empty')).toBeVisible()
     await expect(page.getByTestId('image-workflow-error')).toBeHidden()
-    await expect(page.getByTestId('image-workflow-bind-button')).toBeDisabled()
+    await expect(page.getByTestId('image-workflow-bind-button')).toHaveCount(0)
+    await expect(page.getByTestId('image-workflow-bindings')).toHaveCount(0)
+    await expect(page.getByTestId('image-workflow-composer')).toHaveCount(0)
     expect(reads).toBe(2)
     expect([...writes, ...blocked]).toEqual([])
   } finally {
@@ -90,14 +118,15 @@ test('画布切换宽度与键盘查看运行记录保留编辑选区、绑定�
     await login(page, s)
     await page.setViewportSize({ width: 390, height: 900 })
     await openImageWorkflowsPage(page, s)
-    const template = page.getByTestId('image-workflow-template-select')
-    const error = page.getByTestId('image-workflow-error')
+    const { assetPanel, assetsNode, template, error } = await openSharedWorkflowLayout(page)
     await shots(page, 'unbound', template, error)
     await page.setViewportSize({ width: 820, height: 900 })
     await expect(template).toBeInViewport()
     const node = await template.elementHandle()
     await page.setViewportSize({ width: 1180, height: 760 })
     await bindConfigNodeInUi(page, { ...s.syncTemplate, ...s.syncCanvas, templateName: s.syncTemplate.name })
+    await expect(assetPanel).toHaveAttribute('data-narrow-placement', 'after')
+    expect(await assetsNode.evaluate((el) => el.isConnected)).toBe(true)
     await fillRunItem(page, 0, '海岸灯塔', { subject: '海边的白色灯塔' })
     const history = page.getByTestId('image-workflow-run-history')
     await expect(history).toBeVisible()

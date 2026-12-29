@@ -76,6 +76,7 @@ function ItemActions({
   canWrite: boolean
   busy: boolean
 }) {
+  if (!canWrite) return null
   if (item.status === 'failed')
     return (
       <button
@@ -276,15 +277,17 @@ function RunDetailHead({
           创建 {timeText(run.createdAt)} · 完成 {timeText(run.completedAt)}
         </p>
       </div>
-      <button
-        type="button"
-        className={styles.smallButton}
-        data-testid="image-workflow-refresh-button"
-        disabled={locked}
-        onClick={wf.refreshActive}
-      >
-        {wf.state.busy === 'refresh' ? '刷新中…' : '刷新查单'}
-      </button>
+      {canWrite ? (
+        <button
+          type="button"
+          className={styles.smallButton}
+          data-testid="image-workflow-refresh-button"
+          disabled={locked}
+          onClick={wf.refreshActive}
+        >
+          {wf.state.busy === 'refresh' ? '刷新中…' : '刷新查单'}
+        </button>
+      ) : null}
     </div>
   )
 }

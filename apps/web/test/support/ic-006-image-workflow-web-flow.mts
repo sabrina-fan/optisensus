@@ -70,7 +70,9 @@ async function assertImageWorkflowsPage(page: Page, services: ImageWorkflowWebSe
   await expect(container).toHaveAttribute('data-workspace-id', services.workspaceId)
   await expect(container).toHaveAttribute('data-project-id', services.projectId)
   await expect(page.getByTestId('image-workflow-workspace')).toBeVisible()
-  await expect(page.getByTestId('image-workflow-template-select')).toBeVisible()
+  await expect(
+    page.getByTestId('image-workflow-template-select').or(page.getByTestId('image-workflow-readonly-note')),
+  ).toBeVisible()
 }
 
 export async function openFromWorkbenchDetail(page: Page, services: ImageWorkflowWebServices): Promise<void> {

@@ -152,6 +152,10 @@ test('图片工作流首屏编辑已绑定项目，检查版本不派单', async
     await blockExternal(page, s.webBase, blocked)
     await login(page, s)
     await openImageWorkflowsPage(page, s)
+    const layout = page.locator('[data-mode="embedded"][data-layout="canvas"]')
+    await expect(layout).toHaveAttribute('data-scroll', 'shared')
+    await expect(layout.getByRole('region', { name: '模板与画布' })).toBeVisible()
+    await expect(layout.getByRole('button', { name: '模板与画布', exact: true })).toHaveCount(0)
     await bindConfigNodeInUi(page, { ...s.syncTemplate, ...s.syncCanvas, templateName: s.syncTemplate.name })
     await fillRunItem(page, 0, '海岸', { subject: '海边的白色灯塔' })
     const writes = watch(page)
@@ -232,10 +236,21 @@ test('只读项目未绑定模板时不引导绑定或运行', async ({ page }) 
     await login(page, s, s.viewerEmail)
     const writes = watch(page)
     await openImageWorkflowsPage(page, s)
+    const layout = page.locator('[data-mode="embedded"][data-layout="canvas"]')
+    await expect(layout).toHaveAttribute('data-scroll', 'shared')
+    const assets = layout.getByRole('region', { name: '记录与绑定' })
+    await expect(assets).toBeVisible()
+    await expect(assets.locator('..')).toHaveAttribute('data-collapsible', 'false')
+    await expect(layout.getByRole('button', { name: '记录与绑定', exact: true })).toHaveCount(0)
+    const main = layout.locator('[data-workspace-main]')
+    expect(await main.evaluate((el) => getComputedStyle(el).overflowY)).toBe('visible')
     await expect(page.getByTestId('image-workflow-readonly-note')).toBeVisible()
     await expect(page.getByTestId('image-workflow-binding-empty')).toBeVisible()
     await expect(page.getByTestId('image-workflow-error')).toHaveCount(0)
-    await expect(page.getByTestId('image-workflow-bind-button')).toBeDisabled()
+    await expect(page.getByRole('heading', { name: '模板与画布（只读）' })).toHaveCount(0)
+    for (const id of ['template-select', 'canvas-select', 'node-select', 'bind-button', 'bindings']) {
+      await expect(page.getByTestId('image-workflow-' + id)).toHaveCount(0)
+    }
     await shots(page, 'viewer-image-workflows', page.getByRole('heading', { level: 1 }))
     expect(await page.locator('body').innerText()).not.toMatch(/请先选择模板|请选择目标画布|请选择已绑定/)
     expect([...writes, ...blocked]).toEqual([])
@@ -245,13 +260,9 @@ test('只读项目未绑定模板时不引导绑定或运行', async ({ page }) 
 })
 
 async function expectReadOnlyOrder(page: Page) {
-  const config = page.getByTestId('image-workflow-template-select')
-  await expect(config).toBeVisible()
-  const top = await config.evaluate((el) => el.getBoundingClientRect().top)
   for (const id of ['run-history', 'binding-empty', 'run-empty-detail']) {
     const content = page.getByTestId('image-workflow-' + id)
     await expect.soft(content).toBeInViewport({ ratio: 1, timeout: 600 })
-    expect.soft(await content.evaluate((el) => el.getBoundingClientRect().bottom), id).toBeLessThan(top)
   }
 }
 
@@ -263,7 +274,7 @@ test('图片工作流撤销编辑权后仍可用键盘查看已绑定版本', as
     const role = async (value: string) => assignMemberByEmail(s.apiBase, s.workspaceId, s.viewerEmail, value)
     await login(page, s, s.viewerEmail)
     await openImageWorkflowsPage(page, s)
-    await expect(page.getByTestId('image-workflow-bind-button')).toBeDisabled()
+    await expect(page.getByTestId('image-workflow-bind-button')).toHaveCount(0)
     await role('admin')
     await page.reload({ waitUntil: 'networkidle' })
     const source = { ...s.syncTemplate, ...s.syncCanvas, templateName: s.syncTemplate.name }
@@ -275,11 +286,23 @@ test('图片工作流撤销编辑权后仍可用键盘查看已绑定版本', as
     await role('viewer')
     await page.reload({ waitUntil: 'networkidle' })
     await expect(page.getByTestId('image-workflow-readonly-note')).toBeVisible()
-    await expect(input).toBeDisabled()
-    await expect(input).not.toHaveValue('撤权前的临时草稿')
-    for (const id of ['template-select', 'canvas-select', 'node-select', 'bind-button', 'run-button']) {
-      await expect(page.getByTestId('image-workflow-' + id)).toBeDisabled()
+    await expect(input).toHaveCount(0)
+    for (const id of [
+      'template-select',
+      'canvas-select',
+      'node-select',
+      'bind-button',
+      'bindings',
+      'composer',
+      'run-button',
+      'refresh-button',
+      'item-check-button',
+      'item-cancel-button',
+    ]) {
+      await expect(page.getByTestId('image-workflow-' + id)).toHaveCount(0)
     }
+    await expect(page.getByTestId('image-workflow-binding-item')).toHaveCount(1)
+    await expect(page.getByTestId('image-workflow-run-history-item')).toHaveCount(1)
     const selected = page.getByTestId('image-workflow-binding-item').first()
     await shots(page, 'revoked-workflow', selected)
     for (const width of [390, 820, 1440]) {

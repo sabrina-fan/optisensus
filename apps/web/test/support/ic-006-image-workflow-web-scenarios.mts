@@ -292,34 +292,27 @@ export async function runBindingErrorScenario(page: Page, services: ImageWorkflo
   await imageWorkflowScreenshot(page, '04-binding-error.png')
 }
 
-async function expectAllDisabled(page: Page, testId: string, minimum = 1): Promise<void> {
-  const buttons = page.getByTestId(testId)
-  const count = await buttons.count()
-  assert.ok(count >= minimum, `${testId} 应至少存在 ${minimum} 个，实际 ${count}`)
-  for (const button of await buttons.all()) {
-    await expect(button).toBeDisabled()
-  }
-}
-
 export async function runViewerScenario(page: Page, services: ImageWorkflowWebServices): Promise<void> {
   await login(page, services, services.viewerEmail)
   await openImageWorkflowsPage(page, services)
   await expect(page.getByTestId('image-workflows-page')).toHaveAttribute('data-can-write', 'false')
   await expect(page.getByTestId('image-workflow-readonly-note')).toBeVisible()
-  await expect(page.getByTestId('image-workflow-template-select')).toBeDisabled()
-  await expect(page.getByTestId('image-workflow-canvas-select')).toBeDisabled()
-  await expect(page.getByTestId('image-workflow-node-select')).toBeDisabled()
+  await expect(page.getByTestId('image-workflow-bindings')).toHaveCount(0)
+  await expect(page.getByTestId('image-workflow-composer')).toHaveCount(0)
   for (const testId of [
+    'image-workflow-template-select',
+    'image-workflow-canvas-select',
+    'image-workflow-node-select',
     'image-workflow-bind-button',
-    'image-workflow-add-item',
     'image-workflow-run-button',
     'image-workflow-refresh-button',
-    'image-workflow-remove-item-0',
     'image-workflow-item-check-button',
     'image-workflow-item-cancel-button',
   ]) {
-    await expectAllDisabled(page, testId)
+    await expect(page.getByTestId(testId)).toHaveCount(0)
   }
+  await expect(page.getByTestId('image-workflow-binding-item').first()).toBeVisible()
+  await expect(page.getByTestId('image-workflow-run-history-item').first()).toBeVisible()
   await expect(page.getByTestId('image-workflow-run-detail')).toHaveAttribute('data-run-status', 'partial')
   await expect(page.locator('[data-testid="image-workflow-run-item-registered"]')).toHaveCount(1)
   await imageWorkflowScreenshot(page, '05-viewer-readonly.png')

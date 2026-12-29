@@ -44,7 +44,7 @@ test('IC-006 非法配置节点绑定被服务端拒绝且前端显示错误且�
   expect(blocked).toEqual([])
 })
 
-test('IC-006 只读成员可查看绑定运行归档但写操作按钮全部禁用', async ({ page }) => {
+test('IC-006 只读成员只查看绑定摘要与运行历史且不渲染写操作', async ({ page }) => {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   await runViewerScenario(page, services)
