@@ -129,7 +129,11 @@ export function PairingModelPanel({
           {fields}
         </>
       ) : (
-        <details>
+        <details
+          onToggle={(event) => {
+            if (event.currentTarget.open) model.inspect()
+          }}
+        >
           <summary>查看转写设置</summary>
           {fields}
         </details>

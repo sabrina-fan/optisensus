@@ -68,7 +68,7 @@ export function ScriptPairingWorkspace({
   projectId: string
   canWrite: boolean
 }) {
-  const state = useScriptPairingWorkspace(workspaceId, projectId)
+  const state = useScriptPairingWorkspace(workspaceId, projectId, canWrite)
   const board = state.board
   return (
     <div className={styles.page} data-testid="script-pairing-workspace" data-can-write={String(canWrite)}>

@@ -229,11 +229,18 @@ test('CY 只读先查看项目素材和配稿，保留本机比对且无上传�
     await expect(by('selection-panel')).not.toContainText('准备选镜')
     await expect(by('upload-purpose')).toHaveCount(0)
     await expect.soft(by('filter-book-id')).toBeInViewport({ timeout: 500 })
+    let reads = 0
+    reader.on('request', (request) => {
+      const url = new URL(request.url())
+      if (url.pathname.endsWith('/capabilities') && url.searchParams.get('purpose') === 'speech.transcribe')
+        reads++
+    })
     await reader.goto(base.replace('/library?', '/script-pairing?') + '&studio=1')
     await expect(by('pairing-video-empty')).toBeVisible()
     await inspect(reader, 'script-pairing', 'read-pair')
     await expect.soft(by('pairing-upload-panel')).toHaveCount(0, { timeout: 500 })
     await expect.soft(by('pairing-video-empty')).not.toContainText('导入', { timeout: 500 })
+    await inspectReadOnlyModel(reader, () => reads)
     await readExisting(page, reader, base, services)
     await readPairing(page, reader, base)
     expect(blocked).toEqual([])
@@ -242,6 +249,28 @@ test('CY 只读先查看项目素材和配稿，保留本机比对且无上传�
     await services.close()
   }
 })
+
+async function inspectReadOnlyModel(reader: Page, reads: () => number) {
+  const panel = reader.getByTestId('pairing-model-panel')
+  const toggle = panel.getByText('查看转写设置', { exact: true })
+  await expect(toggle).toBeVisible()
+  expect(reads()).toBe(0)
+  await toggle.press('Enter')
+  await expect.poll(reads).toBe(1)
+  await expect(panel.getByTestId('pairing-model-loading')).toHaveCount(0)
+  await expect(panel.locator('input:enabled, select:enabled, button:enabled')).toHaveCount(0)
+  for (const width of [390, 820, 1440]) {
+    await toggle.press('Space')
+    await reader.setViewportSize({ width, height: 844 })
+    await toggle.press('Enter')
+    await expect(toggle).toBeFocused()
+    await expect(panel.locator('details').first()).toHaveJSProperty('open', true)
+    expect(reads()).toBe(1)
+  }
+  await toggle.press('Space')
+  await expect(panel.locator('details').first()).toHaveJSProperty('open', false)
+  expect(reads()).toBe(1)
+}
 
 async function readExisting(
   owner: Page,
