@@ -53,22 +53,3 @@ export function ProjectContext({ prefix, workspace, project, role, permission }:
     </dl>
   )
 }
-
-export type WorkspaceColumnsProps = {
-  tools: ReactNode
-  children: ReactNode
-  history?: ReactNode
-}
-
-// 窄屏先显示工作内容再显示历史，保留相同的节点与输入焦点。
-export function WorkspaceColumns({ tools, children, history }: WorkspaceColumnsProps) {
-  return (
-    <div className={styles.columns}>
-      <div className={styles.rail}>
-        {tools}
-        {history && <div className={styles.history}>{history}</div>}
-      </div>
-      <div className={styles.body}>{children}</div>
-    </div>
-  )
-}
