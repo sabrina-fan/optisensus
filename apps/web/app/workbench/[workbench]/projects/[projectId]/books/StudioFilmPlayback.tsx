@@ -1,13 +1,14 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { openStudioBook, type StudioExport } from '../../../../../../lib/book-studio-client.ts'
+import { useEffect, useRef, useState } from 'react'
+import type { StudioExport } from '../../../../../../lib/book-studio-client.ts'
 import { asRecord } from '../../../../../../lib/identity-client.ts'
-import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
+import { useWorkbenchSession } from '../../../../WorkbenchSessionProvider.tsx'
+import { downloadExport, readExport, type DownloadKind, type FilmScope } from './studio-export-download.ts'
 import styles from './book-studio.module.css'
 import previewStyles from './preview.module.css'
 
-export type FilmScope = { base: string; bookId: string; draftId: string }
+export type { FilmScope } from './studio-export-download.ts'
 
 function validAudioSize(size: unknown) {
   return typeof size === 'number' && Number.isInteger(size) && size > 0 && size <= 100_000_000
@@ -23,18 +24,6 @@ function hasOriginalVoice(entry: StudioExport) {
     validAudioSize(source.byteSize) &&
     typeof source.contentType === 'string' &&
     source.contentType.startsWith('audio/')
-  )
-}
-
-async function readPlayback({ base, bookId, draftId }: FilmScope, entry: StudioExport) {
-  const book = await openStudioBook(base, bookId)
-  if (book.id !== bookId) return null
-  const draft = book.drafts.find((item) => item.id === draftId)
-  return (
-    draft?.exports.find(
-      (item) =>
-        item.id === entry.id && item.filmVersionId === entry.filmVersionId && item.sha256 === entry.sha256,
-    )?.playbackUrl ?? null
   )
 }
 
@@ -81,48 +70,66 @@ function FilmPlayer({ entry, onError }: { entry: StudioExport; onError: () => vo
   )
 }
 
-function FilmDownload({ scope, entry }: { scope: FilmScope; entry: StudioExport }) {
+type DownloadProps = { scope: FilmScope; entry: StudioExport; kind: DownloadKind }
+
+function useExportDownload({ scope, entry, kind }: DownloadProps) {
+  const session = useWorkbenchSession()
+  const account = useRef(session?.user?.accountKey).current
   const [state, setState] = useState<'ready' | 'pending' | 'failed'>('ready')
-  const pending = useRef(false)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
   async function download() {
     if (pending.current) return
-    pending.current = true
+    const request = new AbortController()
+    pending.current = request
     setState('pending')
     try {
-      const url = await readPlayback(scope, entry)
-      if (!url) throw new Error('未获成片授权')
-      const response = await fetch(url, { cache: 'no-store', credentials: 'omit' })
-      if (!response.ok) throw new Error('成片获取失败')
-      const file = await response.blob()
-      if ((await sha256OfBlob(file)) !== entry.sha256) throw new Error('成片校验失败')
-      const link = document.createElement('a')
-      link.download = entry.file
-      link.href = URL.createObjectURL(file)
-      try {
-        link.click()
-      } finally {
-        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-      }
+      if (!account || session?.user?.accountKey !== account) throw new Error('请重新登录')
+      await downloadExport(scope, entry, kind, account, request.signal)
       setState('ready')
     } catch {
-      setState('failed')
+      if (!request.signal.aborted) setState('failed')
     } finally {
-      pending.current = false
+      pending.current = null
     }
   }
+  return { state, download }
+}
+
+function ExportDownload(props: DownloadProps) {
+  const { entry, kind } = props
+  const { state, download } = useExportDownload(props)
+  const busy = state === 'pending'
+  const label = kind === 'srt' ? '字幕' : kind === 'project' ? '工程' : 'MP4'
   return (
     <>
-      <button
-        type="button"
-        className="os-button os-button--secondary"
-        disabled={state === 'pending'}
-        onClick={() => void download()}
-      >
-        {state === 'pending' ? '正在下载…' : '下载 MP4'}
-      </button>
+      {kind === 'film' ? (
+        <button
+          type="button"
+          className="os-button os-button--secondary"
+          disabled={busy}
+          onClick={() => void download()}
+        >
+          {busy ? '正在下载…' : '下载 MP4'}
+        </button>
+      ) : (
+        <a
+          className={previewStyles.link}
+          data-testid={'book-studio-' + kind + '-link'}
+          href={(kind === 'srt' ? entry.srtUrl : entry.projectUrl) ?? undefined}
+          download={entry[kind]}
+          aria-disabled={busy}
+          onClick={(event) => {
+            event.preventDefault()
+            void download()
+          }}
+        >
+          {busy ? '正在下载…' : '下载' + label + ' ' + entry[kind]}
+        </a>
+      )}
       {state === 'failed' && (
         <p className={styles.note} role="alert">
-          下载失败，请检查访问权限或稍后重试。
+          {label}下载失败，请检查访问权限或稍后重试。
         </p>
       )}
     </>
@@ -132,7 +139,7 @@ function FilmDownload({ scope, entry }: { scope: FilmScope; entry: StudioExport 
 function ExportLinks({ entry, scope }: { entry: StudioExport; scope: FilmScope }) {
   return (
     <div className={previewStyles.exportLinks}>
-      <FilmDownload entry={entry} scope={scope} />
+      <ExportDownload kind="film" entry={entry} scope={scope} />
       {entry.playbackUrl ? (
         <a
           className={previewStyles.link}
@@ -144,26 +151,8 @@ function ExportLinks({ entry, scope }: { entry: StudioExport; scope: FilmScope }
           打开成片
         </a>
       ) : null}
-      {entry.srtUrl ? (
-        <a
-          className={previewStyles.link}
-          data-testid="book-studio-srt-link"
-          href={entry.srtUrl}
-          download={entry.srt}
-        >
-          下载字幕 {entry.srt}
-        </a>
-      ) : null}
-      {entry.projectUrl ? (
-        <a
-          className={previewStyles.link}
-          data-testid="book-studio-project-link"
-          href={entry.projectUrl}
-          download={entry.project}
-        >
-          下载工程 {entry.project}
-        </a>
-      ) : null}
+      {entry.srtUrl && <ExportDownload kind="srt" entry={entry} scope={scope} />}
+      {entry.projectUrl && <ExportDownload kind="project" entry={entry} scope={scope} />}
     </div>
   )
 }
@@ -175,7 +164,7 @@ export function StudioFilmPlayback({ entry, scope }: { entry: StudioExport; scop
   async function retry() {
     setLoading(true)
     try {
-      const next = await readPlayback(scope, entry)
+      const next = (await readExport(scope, entry))?.playbackUrl ?? null
       setUrl(next)
       setFailed(!next)
     } catch {
