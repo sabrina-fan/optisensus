@@ -166,7 +166,7 @@ export function PreviewSection({
   const outcome = state.outcome
   const ready = state.status === 'ready' && outcome !== undefined && outcome.gate.ok
   return (
-    <section className={styles.previewPanel} aria-label="中文合成预览" data-testid="hypit-preview-panel">
+    <section aria-label="中文合成预览" data-testid="hypit-preview-panel">
       {ready ? (
         <div className={styles.previewLayout}>
           <PreviewStage outcome={outcome} frame={frame} />

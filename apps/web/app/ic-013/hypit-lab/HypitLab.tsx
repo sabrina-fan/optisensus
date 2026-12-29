@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import { CompileSection, OutcomeView } from './CompileSection.tsx'
 import { ExportSection } from './ExportSection.tsx'
 import { LicenseSection } from './LicenseSection.tsx'
@@ -45,21 +46,29 @@ export function HypitLab() {
   const lab = useCompileLab()
   return (
     <main className={styles.lab} data-testid="hypit-lab" data-hydrated="true">
-      <LabHeader />
-      <div className={styles.workspace}>
-        <CompileSection
-          scenario={lab.scenario}
-          state={lab.state}
-          onScenario={lab.chooseScenario}
-          onCompile={() => void lab.compile()}
-        />
+      <WorkspaceLayout
+        variant="editor"
+        label="预览与清单导出"
+        navigation={<LabHeader />}
+        tools={{
+          label: '编译预检',
+          children: (
+            <CompileSection
+              scenario={lab.scenario}
+              state={lab.state}
+              onScenario={lab.chooseScenario}
+              onCompile={() => void lab.compile()}
+            />
+          ),
+        }}
+      >
         <PreviewSection state={lab.state} frame={lab.frame} onFrameChange={lab.setFrame} />
         <ExportSection
           state={lab.state}
           exportState={lab.exportState}
           onExport={() => void lab.exportPackage()}
         />
-      </div>
+      </WorkspaceLayout>
       <OutcomeView state={lab.state} />
       <SourceSection />
       <MediaSection />

@@ -277,16 +277,34 @@ async function verifyTwoTracks(page: Page, screenshotPath: string): Promise<void
 
 async function verifyFrameOnResize(page: Page) {
   const original = page.viewportSize()!
+  const results = page.getByRole('region', { name: '预览与清单导出', exact: true })
+  assert.equal(await results.getByTestId('hypit-preview').isVisible(), true)
+  assert.equal(await results.getByTestId('hypit-export').isEnabled(), true)
+  const tools = page.getByRole('region', { name: '编译预检', exact: true })
+  assert.equal(await tools.getByTestId('hypit-compile-check').isVisible(), true)
   const frame = page.getByTestId('hypit-preview-frame')
   const next = String(Number(await frame.inputValue()) + 1)
   await frame.press('ArrowRight')
   await waitAttr(page, 'hypit-preview', 'frame', next)
   for (const width of [390, 820, 1440]) {
     await page.setViewportSize({ width, height: 844 })
-    assert.equal(await frame.inputValue(), next)
-    assert.equal(await attr(page, 'hypit-preview', 'scenario'), 'two-tracks')
-    assert.equal(await attr(page, 'hypit-preview', 'frame'), next)
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme })
+      await page.waitForFunction((theme) => document.documentElement.dataset.theme === theme, colorScheme, {
+        timeout: 3000,
+      })
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.screenshot({
+        path: activeHarness().screenshotPath(`preflight-${width}-${colorScheme}.png`),
+        animations: 'disabled',
+        fullPage: true,
+      })
+      assert.equal(await frame.evaluate((el) => el === document.activeElement), true)
+      assert.equal(await frame.inputValue(), next)
+      assert.equal(await attr(page, 'hypit-preview', 'scenario'), 'two-tracks')
+      assert.equal(await attr(page, 'hypit-preview', 'frame'), next)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    }
   }
   await page.setViewportSize(original)
 }
