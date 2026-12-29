@@ -316,6 +316,7 @@ export function SceneEditorPanel(props: EditorProps) {
         {spec.format === 'video' && <VideoDub {...props} disabled={disabled} badReference={badReference} />}
         {!dub && (
           <VoiceFields
+            toggle={controller.actions.toggleNarration}
             voice={spec.voice}
             disabled={disabled}
             onChange={(patch) => controller.actions.updateVoice(patch)}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import {
+  PopostApiError,
   fetchPopostDetail,
   fetchPopostEngines,
   fetchPopostProjects,
@@ -139,6 +140,11 @@ function usePopostCore(base: string, transfer: Transfer | null): PopostWorkspace
         ...(error instanceof TransferAccessError
           ? { ...initialWorkspaceState(), loading: false, error: message }
           : current),
+        mutedChoice:
+          error instanceof TransferAccessError ||
+          (error instanceof PopostApiError && [401, 403].includes(error.status))
+            ? null
+            : current.mutedChoice,
         action: { state: 'failed', label, message, code },
       }))
       return false
@@ -197,6 +203,9 @@ export function usePopostWorkspace(
   const core = usePopostCore(base, transfer)
   const actions = createPopostActions(core)
   const { state, setState } = core
+  useEffect(() => {
+    if (!canWrite) setState((current) => (current.mutedChoice ? { ...current, mutedChoice: null } : current))
+  }, [canWrite, setState])
   const active = state.detail ? null : state.transfer
   const checking = useTransferVisibility(transfer, active, base)
   useEffect(() => {
