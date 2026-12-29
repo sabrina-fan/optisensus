@@ -6,7 +6,7 @@ import {
   type PersonalAssetFileView,
 } from '../../../lib/personal-assets-model.ts'
 
-import { CopyValue } from './CopyValue.tsx'
+import { CopyValue } from '../asset-browser/index.ts'
 
 function formatDuration(durationMs: number): string {
   return `${(durationMs / 1000).toFixed(2)} 秒`

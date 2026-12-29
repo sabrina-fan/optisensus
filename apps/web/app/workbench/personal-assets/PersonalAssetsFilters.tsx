@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { PersonalAssetEntryView, PersonalAssetsFilter } from '../../../lib/personal-assets-model.ts'
 
 type FilterOption = { value: string; label: string }
@@ -63,7 +63,7 @@ type FilterProps = {
   onChange: (next: PersonalAssetsFilter) => void
 }
 
-function FilterOptions({ entries, filter, onChange }: FilterProps) {
+export function PersonalAssetsFilters({ entries, filter, onChange }: FilterProps) {
   const categories = useMemo(
     () => uniqueSorted(entries.map((entry) => entry.category)).map(option),
     [entries],
@@ -95,38 +95,6 @@ function FilterOptions({ entries, filter, onChange }: FilterProps) {
         options={tags}
         onChange={(value) => onChange({ ...filter, tag: value })}
       />
-    </div>
-  )
-}
-
-export function PersonalAssetsFilters(props: FilterProps) {
-  const { filter, onChange } = props
-  const [expanded, setExpanded] = useState(false)
-  const active = [filter.kind, filter.category, filter.tag].filter(Boolean).length
-  return (
-    <div className="personal-filters" data-testid="personal-assets-filters">
-      <button
-        type="button"
-        className="os-button os-button--ghost"
-        data-testid="personal-filter-toggle"
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-      >
-        {expanded ? '收起筛选' : '筛选'}
-        {active > 0 ? ` · ${active}` : ''}
-      </button>
-      <label className="personal-filter-field">
-        <input
-          type="search"
-          aria-label="关键词"
-          className="os-input"
-          data-testid="personal-search-input"
-          value={filter.keyword}
-          placeholder="搜索素材"
-          onChange={(event) => onChange({ ...filter, keyword: event.target.value })}
-        />
-      </label>
-      {expanded ? <FilterOptions {...props} /> : null}
     </div>
   )
 }
