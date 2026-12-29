@@ -1,9 +1,10 @@
 'use client'
 
+import { useMemo } from 'react'
 import { StateView } from '@optisensus/ui'
 import { BindingList } from './BindingList.tsx'
 import { BindingPanel } from './BindingPanel.tsx'
-import { RunComposer } from './RunComposer.tsx'
+import { BindingSummary, RunComposer } from './RunComposer.tsx'
 import { RunDetail } from './RunDetail.tsx'
 import { RunHistory } from './RunHistory.tsx'
 import {
@@ -13,6 +14,7 @@ import {
   type ImageWorkflowController,
 } from './image-workflow-state.ts'
 import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
+import type { WorkspacePanelProps } from '../../../../blocks/WorkspacePanel.tsx'
 import styles from './image-workflows.module.css'
 
 function Feedback({ wf }: { wf: ImageWorkflowController }) {
@@ -100,57 +102,99 @@ type WorkflowContentProps = {
 }
 
 function WorkflowContent({ wf, canWrite, canConfigure }: WorkflowContentProps) {
+  return canWrite ? (
+    <WritableWorkflow wf={wf} canWrite={canWrite} canConfigure={canConfigure} />
+  ) : (
+    <ReadonlyWorkflow wf={wf} />
+  )
+}
+
+function WritableWorkflow({ wf, canWrite, canConfigure }: Required<WorkflowContentProps>) {
+  const { assets, inspector, main } = useMemo(
+    () => writableContent(wf, canWrite, canConfigure),
+    [wf, canWrite, canConfigure],
+  )
+  return (
+    <WorkspaceLayout
+      variant="canvas"
+      mode="embedded"
+      scroll="shared"
+      label="图片工作流编辑"
+      assets={assets}
+      inspector={inspector}
+    >
+      {main}
+    </WorkspaceLayout>
+  )
+}
+
+function writableContent(wf: ImageWorkflowController, canWrite: boolean, canConfigure: boolean) {
   const binding = selectedBindingOf(wf.state)
   const run = activeRunOf(wf.state)
   const canBind = canWrite && canConfigure
   const bindings = <BindingList wf={wf} canBind={canBind} />
-  const history = (
+  const history = workflowHistory(wf, run)
+  const assets: WorkspacePanelProps = {
+    label: '模板与画布',
+    children: (
+      <BindingPanel wf={wf} canWrite={canBind}>
+        {canWrite && bindings}
+      </BindingPanel>
+    ),
+    collapsible: false,
+    narrowPlacement: binding ? 'after' : 'before',
+  }
+  const inspector: WorkspacePanelProps = { label: '运行记录', children: history }
+  const main = (
+    <div className={styles.column}>
+      <RunComposer wf={wf} canWrite={canWrite} binding={binding} />
+      <RunDetail wf={wf} run={run} canWrite={canWrite} />
+    </div>
+  )
+  return { assets, inspector, main }
+}
+
+function ReadonlyWorkflow({ wf }: Pick<WorkflowContentProps, 'wf'>) {
+  const { assets, main } = useMemo(() => readonlyContent(wf), [wf])
+  return (
+    <WorkspaceLayout variant="canvas" mode="embedded" scroll="shared" label="图片工作流成果" assets={assets}>
+      {main}
+    </WorkspaceLayout>
+  )
+}
+
+function readonlyContent(wf: ImageWorkflowController) {
+  const binding = selectedBindingOf(wf.state)
+  const run = activeRunOf(wf.state)
+  const history = workflowHistory(wf, run)
+  const assets: WorkspacePanelProps = {
+    label: '记录与绑定',
+    children: (
+      <div className={styles.column}>
+        {history}
+        <BindingList wf={wf} canBind={false} />
+      </div>
+    ),
+    collapsible: false,
+    narrowPlacement: 'before',
+  }
+  const main = (
+    <div className={styles.column}>
+      {!run && <h2>运行结果</h2>}
+      <RunDetail wf={wf} run={run} canWrite={false} />
+      {binding && <BindingSummary binding={binding} />}
+    </div>
+  )
+  return { assets, main }
+}
+
+function workflowHistory(wf: ImageWorkflowController, run: ReturnType<typeof activeRunOf>) {
+  return (
     <RunHistory
       runs={wf.state.runs}
       activeRunId={run?.runId ?? null}
       busy={wf.state.busy !== null}
       onSelect={wf.selectRun}
     />
-  )
-  const detail = <RunDetail wf={wf} run={run} canWrite={canWrite} />
-  const composer = <RunComposer wf={wf} canWrite={canWrite} binding={binding} />
-  const settings = (
-    <BindingPanel wf={wf} canWrite={canBind}>
-      {canWrite && bindings}
-    </BindingPanel>
-  )
-  if (canWrite) {
-    const placement = binding ? 'after' : 'before'
-    const tools = { label: '模板与画布', children: settings, placement } as const
-    const inspector = { label: '运行记录', children: history }
-    return (
-      <WorkspaceLayout variant="canvas" label="图片工作流编辑" tools={tools} inspector={inspector}>
-        <div className={styles.column}>
-          {composer}
-          {detail}
-        </div>
-      </WorkspaceLayout>
-    )
-  }
-  const tools = {
-    label: '记录与绑定',
-    children: (
-      <div className={styles.column}>
-        {history}
-        {bindings}
-      </div>
-    ),
-  }
-  return (
-    <>
-      <WorkspaceLayout variant="canvas" label="图片工作流成果" tools={tools}>
-        <div className={styles.column}>
-          {!run && <h2>运行结果</h2>}
-          {detail}
-          {binding && composer}
-        </div>
-      </WorkspaceLayout>
-      <div className={styles.viewer}>{settings}</div>
-    </>
   )
 }

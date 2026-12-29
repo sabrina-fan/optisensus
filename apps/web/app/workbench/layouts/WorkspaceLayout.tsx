@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { HTMLAttributes, ReactNode } from 'react'
 import { StateView, type StateViewProps } from '@optisensus/ui'
 import { WorkspacePanel, type WorkspacePanelProps } from '../blocks/WorkspacePanel.tsx'
 import blocks from '../blocks/WorkspaceBlocks.module.css'
@@ -15,8 +15,19 @@ type Common = {
   actions?: ReactNode
   /** 首次进入或阻断态。撤权时替换整个项目，标题和操作只传安全内容。 */
   state?: StateViewProps | undefined
-  /** 嵌入已有滚动页用 flow。viewport 预留壳高，可由父级指定 --workspace-height。 */
-  scroll?: 'flow' | 'viewport'
+  /** flow 沿用文档滚动；viewport 固定壳高；shared 取消列内滚动，交给外层统一滚动。 */
+  scroll?: 'flow' | 'viewport' | 'shared'
+  /** workspace 保留旧外包语义；embedded 由调用方控制外围字体、间距、容器与滚动。 */
+  mode?: 'workspace' | 'embedded'
+  /** 主槽位 landmark。workspace 默认 region，embedded 默认 none。 */
+  mainLandmark?: 'region' | 'none'
+  /** workspace 兼容容器或显式关闭；embedded 默认不创建容器。 */
+  containerQuery?: 'workspace' | 'none'
+  /** 合并到布局根节点；className 与框架合并，其余属性原样透传。 */
+  rootProps?: WorkspaceRootProps
+}
+export type WorkspaceRootProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
+  [key: `data-${string}`]: string | number | boolean | undefined
 }
 // tools 与折叠素材共用左栏。before/after 指窄屏相对主区的顺序，bottom 是用户显式选择的全宽底部模式。
 type Creation = Common &
@@ -50,51 +61,128 @@ type WorkspaceLayoutProps =
   | BrowserLayoutProps
   | ManagementLayoutProps
 
+type LayoutMode = NonNullable<Common['mode']>
+type LayoutScroll = NonNullable<Common['scroll']>
+type MainLandmark = NonNullable<Common['mainLandmark']>
+type ContainerQuery = NonNullable<Common['containerQuery']>
+
+type LayoutSettings = {
+  mode: LayoutMode
+  scroll: LayoutScroll
+  landmark: MainLandmark
+  container: ContainerQuery
+}
+
+function layoutSettings(props: Pick<Common, 'mode' | 'scroll' | 'mainLandmark' | 'containerQuery'>) {
+  const mode = props.mode ?? 'workspace'
+  const legacyWorkspace = mode === 'workspace'
+  return {
+    mode,
+    scroll: props.scroll ?? 'flow',
+    landmark: props.mainLandmark ?? (legacyWorkspace ? 'region' : 'none'),
+    container: props.containerQuery ?? (legacyWorkspace ? 'workspace' : 'none'),
+  } satisfies LayoutSettings
+}
+
+function layoutRootClass(mode: LayoutMode, container: ContainerQuery, callerClassName?: string) {
+  const classes = [mode === 'workspace' ? blocks.workspace : styles.embedded]
+  if (mode === 'workspace' && container === 'none') classes.push(styles.noWorkspaceContainer)
+  if (mode === 'embedded' && container === 'workspace') classes.push(styles.workspaceContainer)
+  if (callerClassName) classes.push(callerClassName)
+  return classes.join(' ')
+}
+
+function MainSlot({
+  landmark,
+  label,
+  children,
+}: {
+  landmark: MainLandmark
+  label: string
+  children: ReactNode
+}) {
+  if (landmark === 'region') {
+    return (
+      <section className={styles.main} aria-label={label} data-workspace-main="">
+        {children}
+      </section>
+    )
+  }
+  return (
+    <div className={styles.main} data-workspace-main="">
+      {children}
+    </div>
+  )
+}
+
+function PlayerSlot({ layout }: { layout: WorkspaceLayoutProps }) {
+  const player = 'player' in layout ? layout.player : undefined
+  if (!present(player)) return null
+  return (
+    <section className={styles.player} aria-label="播放器">
+      {player}
+    </section>
+  )
+}
+
+function TimelineSlot({ layout }: { layout: WorkspaceLayoutProps }) {
+  if (layout.variant !== 'timeline') return null
+  return (
+    <section tabIndex={0} className={styles.timeline} aria-label="时间线">
+      {layout.timeline}
+    </section>
+  )
+}
+
+function InspectorSlot({
+  inspector,
+  variant,
+}: {
+  inspector?: WorkspacePanelProps | undefined
+  variant: WorkspaceLayoutProps['variant']
+}) {
+  if (!inspector) return null
+  return (
+    <WorkspacePanel
+      {...inspector}
+      overlay={variant === 'canvas' || variant === 'timeline'}
+      narrowPlacement={inspector.narrowPlacement ?? 'after'}
+    />
+  )
+}
+
 /**
  * 切换 variant 时保持组件和业务 key 不变。空态、加载和错误可在单个插槽使用 StateView。
  * 刷新中保留 children，重试只重读。权限、草稿、锁、确认和焦点返回由触发操作的域持有。
  */
 export function WorkspaceLayout(props: WorkspaceLayoutProps) {
-  const {
-    navigation,
-    toolbar,
-    children,
-    label,
-    inspector,
-    cost,
-    actions,
-    state,
-    scroll = 'flow',
-    variant,
-  } = props
-  if (state) return <StateView compact {...state} />
+  if (props.state) return <StateView compact {...props.state} />
+  const layout = layoutSettings(props)
+  const { className: callerClassName, ...rootAttributes } = props.rootProps ?? {}
+  const rootClass = layoutRootClass(layout.mode, layout.container, callerClassName)
   return (
-    <div className={blocks.workspace}>
-      <div className={styles.frame} data-layout={variant} data-scroll={scroll}>
-        {navigation}
-        {toolbar}
-        <div className={styles.content}>
+    <div {...rootAttributes} className={rootClass} data-mode={layout.mode} data-container={layout.container}>
+      <div
+        className={styles.frame}
+        data-layout={props.variant}
+        data-scroll={layout.scroll}
+        data-mode={layout.mode}
+        data-container={layout.container}
+      >
+        {props.navigation}
+        {props.toolbar}
+        <div className={styles.content} data-workspace-content="">
           {sidePanel(props)}
           <div className={styles.stage}>
-            {'player' in props && present(props.player) && (
-              <section className={styles.player} aria-label="播放器">
-                {props.player}
-              </section>
-            )}
-            <section className={styles.main} aria-label={label}>
-              {children}
-            </section>
-            {variant === 'timeline' && (
-              <section tabIndex={0} className={styles.timeline} aria-label="时间线">
-                {props.timeline}
-              </section>
-            )}
+            <PlayerSlot layout={props} />
+            <MainSlot landmark={layout.landmark} label={props.label}>
+              {props.children}
+            </MainSlot>
+            <TimelineSlot layout={props} />
           </div>
-          {inspector && (
-            <WorkspacePanel {...inspector} overlay={variant === 'canvas' || variant === 'timeline'} />
-          )}
+          <InspectorSlot inspector={props.inspector} variant={props.variant} />
         </div>
-        <Operations cost={cost} actions={actions} />
+        <Operations cost={props.cost} actions={props.actions} />
       </div>
     </div>
   )
@@ -110,7 +198,15 @@ function sidePanel(props: WorkspaceLayoutProps) {
     )
   }
   const side = props.variant === 'browser' ? props.filters : 'assets' in props ? props.assets : undefined
-  return side && <WorkspacePanel {...side} overlay={props.variant === 'canvas'} />
+  return (
+    side && (
+      <WorkspacePanel
+        {...side}
+        overlay={props.variant === 'canvas'}
+        narrowPlacement={side.narrowPlacement ?? 'before'}
+      />
+    )
+  )
 }
 
 function present(node: ReactNode) {

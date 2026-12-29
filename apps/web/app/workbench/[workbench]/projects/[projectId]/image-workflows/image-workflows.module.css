@@ -3,6 +3,8 @@
   display: grid;
   gap: 16px;
   min-width: 0;
+  --workspace-gap: 16px;
+  --workspace-main-padding: 5px;
 }
 
 .column {
@@ -512,6 +514,17 @@
   font: 14px/1.55 var(--os-font-sans);
   color: var(--os-color-text);
   accent-color: var(--os-color-accent);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  container: workspace / inline-size;
+}
+.surface :where(button, a, summary, textarea, select, input, [tabindex]) {
+  scroll-margin-block: calc(var(--os-topbar-height) + 18px);
+}
+.surface :is(button, a, summary, textarea, select, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
 }
 .surface * {
   box-sizing: border-box;
@@ -613,6 +626,11 @@
     gap: 10px;
   }
 }
+@container workspace (max-width: 940px) {
+  .page {
+    --workspace-gap: 8px;
+  }
+}
 .composerItem .field input:not(:focus) {
   background: transparent;
   border-color: transparent;
@@ -631,20 +649,10 @@
   }
 }
 
-.viewer > .panel {
-  padding-top: 16px;
-  border-top: 1px solid var(--os-color-border);
-}
 .column > h2 {
   font-size: 18px;
   margin: 0;
 }
 .column > .listBlock {
   padding-top: 14px;
-}
-.viewer > .panel .formGrid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-}
-.viewer .formActions {
-  grid-column: 1/-1;
 }

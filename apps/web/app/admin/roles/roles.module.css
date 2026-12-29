@@ -1,13 +1,12 @@
 .page {
   width: min(100%, 960px);
   margin: auto;
-  display: grid;
-  gap: 24px;
-  grid-template-columns: minmax(0, 1fr);
+  --workspace-frame-gap: 12px;
   color: var(--os-color-text);
   overflow-wrap: anywhere;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
+  accent-color: var(--os-color-accent);
 }
 .page :where(h1, h2, h3, p) {
   margin: 0;
@@ -45,16 +44,16 @@
   flex-wrap: wrap;
   min-width: 0;
 }
-.page > section,
-.page > details {
+.body > section,
+.body > details {
   border-top: 1px solid var(--os-color-border);
   padding-top: 18px;
 }
-.page > details {
+.body > details {
   padding-top: 10px;
 }
-.page > header + a,
-.page > a:first-child {
+.body > header + a,
+.body > a:first-child {
   justify-self: start;
 }
 .head {
@@ -62,7 +61,13 @@
 }
 .head,
 .body {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
   font-size: var(--os-text-body);
+}
+.body {
+  padding-block: 5px;
 }
 .form {
   margin-top: 12px;
@@ -172,7 +177,8 @@
   justify-content: flex-start;
 }
 @media (max-width: 600px) {
-  .page {
+  .head,
+  .body {
     gap: 18px;
   }
   .form {

@@ -131,7 +131,7 @@ function ComposerItem({
   )
 }
 
-function BindingSummary({ binding }: { binding: ImageWorkflowBinding }) {
+export function BindingSummary({ binding }: { binding: ImageWorkflowBinding }) {
   return (
     <div className={styles.selectionSummary} data-testid="image-workflow-composer-binding">
       <span>

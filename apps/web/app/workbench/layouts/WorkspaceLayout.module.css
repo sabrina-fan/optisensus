@@ -7,6 +7,21 @@
   font-size: var(--os-text-control, 14px);
   line-height: var(--os-leading-body, 1.5);
 }
+.frame[data-mode='embedded'] {
+  gap: var(--workspace-frame-gap, 0px);
+  accent-color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.embedded {
+  min-width: 0;
+}
+.workspaceContainer {
+  container: workspace / inline-size;
+}
+.noWorkspaceContainer.noWorkspaceContainer {
+  container: none;
+}
 .frame[data-scroll='viewport'] {
   block-size: var(--workspace-height, calc(100dvh - var(--os-topbar-height)));
   min-block-size: 20rem;
@@ -18,6 +33,9 @@
   min-height: 0;
   gap: var(--workspace-gap, var(--os-space-4, 16px));
   flex: 1 1 auto;
+}
+.frame[data-mode='embedded'] .content {
+  gap: var(--workspace-gap, 0px);
 }
 .content > :not(.stage) {
   flex: 0 0 var(--workspace-rail, clamp(196px, 21%, 320px));
@@ -43,14 +61,121 @@
   overflow: auto;
   scroll-padding: 5px;
 }
+.frame[data-mode='embedded'] :is(.main, .player, .timeline) {
+  padding: var(--workspace-main-padding, 0px);
+  scroll-padding: 0;
+}
+.frame[data-mode='embedded']:is([data-scroll='flow'], [data-scroll='shared']) :is(.main, .player, .timeline) {
+  overflow: visible;
+}
 .frame[data-layout='canvas'] .stage {
   align-content: stretch;
 }
 .frame[data-layout='editor'] .stage:has(.player) {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
+.frame[data-scroll='viewport'] .content > * {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+}
+.frame[data-scroll='shared'] :is(.main, .player, .timeline),
+.frame[data-scroll='shared'] .content > * {
+  overflow: visible;
+}
+.operations {
+  composes: row from '../blocks/WorkspaceBlocks.module.css';
+  justify-content: flex-end;
+  flex: none;
+  gap: 8px 12px;
+  padding: 10px 4px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--os-color-border);
+}
+.cost {
+  margin-inline-end: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+
+/* 无 container 的嵌入场景以视口回退；若外层另有 workspace 容器，后面的容器规则优先。 */
+@media (width > 940px) {
+  .frame[data-container='none'] .content > :is(.tools, [data-workspace-panel][data-collapsible='false']):first-child {
+    flex-basis: var(--workspace-rail, clamp(320px, 34%, 480px));
+  }
+  .frame[data-container='none'] .content:has(> .tools[data-placement='bottom']) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: var(--workspace-rail, clamp(196px, 21%, 320px));
+    reading-flow: grid-rows;
+  }
+  .frame[data-container='none'] .tools[data-placement='bottom'] {
+    grid-row: 2;
+  }
+  .frame[data-container='none'] .tools[data-placement='bottom'] ~ :last-child:not(.stage) {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .frame[data-container='none'][data-layout='browser'] .content > :first-child:not(.stage) {
+    flex-basis: 190px;
+  }
+  .frame[data-container='none'][data-layout='management'] .content > :last-child:not(.stage) {
+    flex-basis: 32%;
+  }
+}
+@media (max-width: 940px) {
+  .frame[data-container='none'] .content:has(> .tools) {
+    reading-flow: flex-visual;
+  }
+  .frame[data-container='none'] .content:has(> [data-workspace-panel]) {
+    reading-flow: flex-visual;
+  }
+  .frame[data-container='none'] .tools:not([data-placement='before']) + .stage {
+    order: -1;
+  }
+  .frame[data-container='none'] .content > [data-workspace-panel][data-narrow-placement='before'] {
+    order: -1;
+  }
+  .frame[data-container='none'] .content > [data-workspace-panel][data-narrow-placement='after'] {
+    order: 1;
+  }
+  .frame[data-container='none'] .content {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .frame[data-container='none'][data-mode='embedded'] .content {
+    gap: var(--workspace-gap, 0px);
+  }
+  .frame[data-container='none'] .content > :not(.stage) {
+    flex: 0 0 auto;
+  }
+  .frame[data-container='none'][data-scroll='viewport'] .content {
+    overflow: auto;
+  }
+  .frame[data-container='none'][data-scroll='viewport'] .content > * {
+    overflow: visible;
+  }
+  .frame[data-container='none'][data-layout='management'][data-scroll='viewport'] .stage {
+    flex: 1;
+    min-height: 8rem;
+    overflow: auto;
+  }
+  .frame[data-container='none'] .stage {
+    flex: 1 0 auto;
+  }
+}
+@media (max-width: 620px) {
+  .frame[data-container='none'][data-mode='workspace'] {
+    gap: 6px;
+  }
+  .frame[data-container='none'][data-layout='editor'] .stage:has(.player) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @container workspace (width > 940px) {
-  .content > .tools {
+  .content > :is(.tools, [data-workspace-panel][data-collapsible='false']):first-child {
     flex-basis: var(--workspace-rail, clamp(320px, 34%, 480px));
   }
   .content:has(> .tools[data-placement='bottom']) {
@@ -73,32 +198,21 @@
     flex-basis: 32%;
   }
 }
-.frame[data-scroll='viewport'] .content > * {
-  overflow: auto;
-  overscroll-behavior: contain;
-  scroll-padding-block: 8px;
-}
-.operations {
-  composes: row from '../blocks/WorkspaceBlocks.module.css';
-  justify-content: flex-end;
-  flex: none;
-  gap: 8px 12px;
-  padding: 10px 4px max(10px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--os-color-border);
-}
-.cost {
-  margin-inline-end: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px;
-}
 @container workspace (max-width:940px) {
   .content:has(> .tools) {
     reading-flow: flex-visual;
   }
+  .content:has(> [data-workspace-panel]) {
+    reading-flow: flex-visual;
+  }
   .tools:not([data-placement='before']) + .stage {
     order: -1;
+  }
+  .content > [data-workspace-panel][data-narrow-placement='before'] {
+    order: -1;
+  }
+  .content > [data-workspace-panel][data-narrow-placement='after'] {
+    order: 1;
   }
   .content {
     flex-direction: column;
@@ -123,7 +237,7 @@
   }
 }
 @container workspace (max-width:620px) {
-  .frame {
+  .frame[data-mode='workspace'] {
     gap: 6px;
   }
   .frame[data-layout='editor'] .stage:has(.player) {

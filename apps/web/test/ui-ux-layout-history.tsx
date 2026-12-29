@@ -9,6 +9,8 @@ export function HistoryExample() {
   const inspector = useMemo(
     () => ({
       label: '版本详情',
+      presentation: 'inline' as const,
+      narrowPlacement: 'after' as const,
       open,
       triggerRef,
       onOpenChange(next: boolean) {

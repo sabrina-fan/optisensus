@@ -36,6 +36,40 @@
 .fields {
   min-width: 0;
 }
+
+@media (max-width: 940px) {
+  .panel:is(:first-child, :last-child) {
+    border: 0;
+    padding: 0;
+  }
+  .toggle {
+    display: flex;
+  }
+  .toggle[aria-expanded='false'] + .fields {
+    display: none;
+  }
+  .panel[data-overlay='true'] {
+    position: relative;
+  }
+  .panel[data-overlay='true'] .fields {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    max-block-size: min(36dvh, 20rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+    background: var(--os-color-surface);
+    box-shadow: var(--os-shadow-soft);
+  }
+  .panel[data-overlay='true']:first-child .fields {
+    inset-block-start: 100%;
+  }
+  .panel[data-overlay='true']:last-child .fields {
+    inset-block-end: 100%;
+  }
+}
+
 @container workspace (max-width: 940px) {
   .panel:is(:first-child, :last-child) {
     border: 0;
@@ -67,4 +101,13 @@
   .panel[data-overlay='true']:last-child .fields {
     inset-block-end: 100%;
   }
+}
+
+.panel[data-collapsible='false'],
+.panel[data-collapsible='false']:is(:first-child, :last-child) {
+  border: 0;
+  padding: 5px;
+}
+.panel[data-collapsible='false'] .fields {
+  display: block;
 }

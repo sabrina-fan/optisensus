@@ -23,9 +23,16 @@ async function addSession(page: Page, cookie: string): Promise<void> {
 }
 
 async function assertLayout(page: Page, title: string) {
+  const root = page.getByTestId('admin-roles-layout')
+  await expect(root).toBeVisible()
+  await expect(root).toHaveAttribute('data-mode', 'embedded')
+  await expect(root).toHaveAttribute('data-container', 'none')
+  expect(await root.evaluate((el) => getComputedStyle(el).containerType)).toBe('normal')
   const layout = page.locator('[data-layout="management"]')
   await expect(layout).toBeVisible()
   await expect(layout).toHaveAttribute('data-scroll', 'flow')
+  await expect(layout).toHaveAttribute('data-mode', 'embedded')
+  await expect(layout).toHaveAttribute('data-container', 'none')
   await expect(layout.getByRole('heading', { level: 1, name: title })).toBeVisible()
   const region = layout.getByRole('region', { name: title })
   await expect(region).toBeVisible()

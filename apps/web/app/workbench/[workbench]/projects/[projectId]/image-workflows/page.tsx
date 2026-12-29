@@ -1,6 +1,5 @@
 import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { ProjectToolbar, ProjectContext } from '../../../../blocks/WorkspaceBlocks.tsx'
-import blocks from '../../../../blocks/WorkspaceBlocks.module.css'
 import styles from './image-workflows.module.css'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -67,7 +66,7 @@ function ImageWorkflowsPageView({ detail, project, navigation, activeKey }: Proj
   return (
     <WorkbenchShell navigation={navigation} activeKey={activeKey}>
       <section
-        className={blocks.workspace + ' ' + styles.surface}
+        className={styles.surface}
         data-testid="image-workflows-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}

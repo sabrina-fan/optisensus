@@ -1,6 +1,6 @@
-import { useWorkspacePanelActive } from '../app/workbench/blocks/WorkspacePanel.tsx'
-import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
+import { useRef, useState, useCallback, useMemo, type CSSProperties } from 'react'
 import { HistoryExample } from './ui-ux-layout-history.tsx'
+import { FoundationExample, isFoundationScene, usePanelProbe } from './ui-ux-layout-foundation-fixture.tsx'
 import { SwitchExample } from './ui-ux-layout-switch.tsx'
 import { createRoot } from 'react-dom/client'
 import '@optisensus/ui/tokens.css'
@@ -17,6 +17,7 @@ import {
 import blocks from '../app/workbench/blocks/WorkspaceBlocks.module.css'
 import lab from '../app/lab-warm.module.css'
 const title = '山谷来信 · 第三幕'
+const nodeListStyle: CSSProperties = { maxHeight: 96, overflow: 'auto' }
 const tools = (
   <>
     <h2>素材</h2>
@@ -248,29 +249,11 @@ function Continuous() {
 }
 
 const scene = document.body.dataset.scene ?? 'editor'
-function Probe({ read, listen }: { read: () => void; listen: (value: number) => void }) {
-  const active = useWorkspacePanelActive()
-  useEffect(() => read(), [read])
-  useEffect(() => {
-    if (!active) return
-    listen(1)
-    return () => listen(0)
-  }, [active, listen])
-  return (
-    <label>
-      素材名称
-      <input />
-    </label>
-  )
-}
 function ActivityExample() {
   const [reads, setReads] = useState(0)
   const [listening, listen] = useState(0)
   const read = useCallback(() => setReads((value) => value + 1), [])
-  const panel = useMemo(
-    () => ({ label: '选择素材', children: <Probe read={read} listen={listen} /> }),
-    [read],
-  )
+  const panel = usePanelProbe('选择素材', read, listen)
   return (
     <WorkspaceLayout
       variant="canvas"
@@ -342,7 +325,7 @@ function FlowExample() {
             模板名称
             <input defaultValue="山谷来信" />
           </label>
-          <div aria-label="节点列表" role="region" style={{ maxHeight: 96, overflow: 'auto' }}>
+          <div aria-label="节点列表" role="region" style={nodeListStyle}>
             {Array.from({ length: 20 }, (_, i) => (
               <div key={i}>画布节点 {i + 1}</div>
             ))}
@@ -381,7 +364,9 @@ function FlowExample() {
     </main>
   )
 }
+
 function Example() {
+  if (isFoundationScene(scene)) return <FoundationExample scene={scene} art={art} />
   if (scene === 'flow') return <FlowExample />
   if (scene === 'preview') return <PreviewExample />
   if (scene === 'activity') return <ActivityExample />

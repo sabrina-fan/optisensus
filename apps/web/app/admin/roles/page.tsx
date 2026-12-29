@@ -20,6 +20,10 @@ const messages = new Map([
   ['failed', '未能确认更改，请先核对当前状态和输入。'],
   ['done', '更改已保存。'],
 ])
+const pageRootProps = {
+  className: styles.page,
+  'data-testid': 'admin-roles-layout',
+} as const
 type Query = { space?: string; only?: string; notice?: string }
 function validate({ space, only }: Query) {
   if (space !== undefined && !identifier(space)) notFound()
@@ -35,7 +39,7 @@ function PageHeader({
   notice: string | undefined
 }) {
   return (
-    <div className={styles.page + ' ' + styles.head}>
+    <div className={styles.head}>
       <header>
         <h1>{title}</h1>
         <a href="/workbench">返回创作空间</a>
@@ -54,10 +58,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
     <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY}>
       <WorkspaceLayout
         variant="management"
+        mode="embedded"
+        mainLandmark="region"
+        scroll="flow"
         label={title}
+        rootProps={pageRootProps}
         toolbar={<PageHeader title={title} message={message} notice={notice} />}
       >
-        <div className={styles.page + ' ' + styles.body}>
+        <div className={styles.body}>
           {space ? <Space space={id(space)} only={only ? bench(only) : undefined} /> : <Directory />}
         </div>
       </WorkspaceLayout>
