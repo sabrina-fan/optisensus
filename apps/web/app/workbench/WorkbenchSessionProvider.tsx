@@ -13,7 +13,7 @@ type WorkbenchSessionValue = { user: WorkbenchSessionUser | null }
 type WorkbenchSessionState = { key: string; user: WorkbenchSessionUser | null }
 type BrowserFetch = typeof window.fetch
 type KeyRef = { current: string }
-type CommitSession = (key: string, next: WorkbenchSessionUser | null) => void
+type CommitSession = (key: string, next: WorkbenchSessionUser | null, revision: number) => void
 type SessionControl = { active: boolean; checking: boolean; revision: number }
 type SessionBridge = {
   guard: { current: BrowserFetch | undefined }
@@ -76,15 +76,19 @@ function sessionRequestInit(): RequestInit {
   }
 }
 
-function observeSessionResponse(response: Response, key: string, commit: CommitSession) {
-  void responseUser(response).then((next) => commit(key, next))
+function observeSessionResponse(response: Response, key: string, revision: number, commit: CommitSession) {
+  void responseUser(response).then((next) => commit(key, next, revision))
 }
 
 function restoreBrowserFetch() {
   if (pristineFetch && window.fetch !== pristineFetch) window.fetch = pristineFetch
 }
 
-function installSessionBridge(initialKeyRef: KeyRef, commit: CommitSession): SessionBridge {
+function installSessionBridge(
+  state: SessionControl,
+  initialKeyRef: KeyRef,
+  commit: CommitSession,
+): SessionBridge {
   const guard: { current: BrowserFetch | undefined } = { current: undefined }
   if (!pristineFetch || window.fetch !== pristineFetch) {
     guard.current = window.fetch
@@ -96,8 +100,9 @@ function installSessionBridge(initialKeyRef: KeyRef, commit: CommitSession): Ses
     if (!isSessionRequest(input, init)) return baseFetch(input, init)
     if (pending) return pending.then((response) => response.clone())
     const key = initialKeyRef.current
+    const revision = ++state.revision
     const source = baseFetch(input, init).then((response) => {
-      observeSessionResponse(response.clone(), key, commit)
+      observeSessionResponse(response.clone(), key, revision, commit)
       return response
     })
     pending = source
@@ -122,14 +127,15 @@ async function runSessionCheck(
   bridge.guard.current = undefined
   state.checking = true
   const key = initialKeyRef.current
-  const revision = ++state.revision
+  let revision = 0
   try {
+    if (!bridge.observed) revision = ++state.revision
     const response = await window.fetch(SESSION_PATH, sessionRequestInit())
     if (bridge.observed) return
     const next = await responseUser(response)
-    if (revision === state.revision) commit(key, next)
+    commit(key, next, revision)
   } catch {
-    if (!bridge.observed && revision === state.revision) commit(key, null)
+    if (!bridge.observed) commit(key, null, revision)
   } finally {
     state.checking = false
   }
@@ -168,12 +174,11 @@ export function WorkbenchSessionProvider({
 
   useEffect(() => {
     const state: SessionControl = { active: true, checking: false, revision: 0 }
-    const commit: CommitSession = (key, next) => {
-      if (!state.active || key !== initialKeyRef.current) return
-      state.revision += 1
+    const commit: CommitSession = (key, next, revision) => {
+      if (!state.active || key !== initialKeyRef.current || revision !== state.revision) return
       setSession({ key, user: next })
     }
-    const bridge = installSessionBridge(initialKeyRef, commit)
+    const bridge = installSessionBridge(state, initialKeyRef, commit)
     const check = () => void runSessionCheck(state, bridge, initialKeyRef, commit)
     const stopListening = listenForSessionRevalidation(check)
     return () => {
