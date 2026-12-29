@@ -34,10 +34,9 @@ export function ReferenceProposalList({
   onSelect: (proposalId: string) => void
 }) {
   return (
-    <section className={styles.panel} data-testid="reference-proposal-panel">
+    <section id="proposals" tabIndex={-1} className={styles.panel} data-testid="reference-proposal-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>风格提案</p>
           <h2>提案列表</h2>
         </div>
         <span className={styles.badge} data-testid="reference-proposal-count">

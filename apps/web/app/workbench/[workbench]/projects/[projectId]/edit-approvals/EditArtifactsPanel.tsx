@@ -1,5 +1,7 @@
 'use client'
+import { ReloadReview } from '../reference-proposals/ReloadReview.tsx'
 
+import { useState } from 'react'
 import {
   artifactSummary,
   editTimestamp,
@@ -10,10 +12,12 @@ import styles from './edit-approval.module.css'
 
 function ArtifactVideo({ kind, artifact }: { kind: 'sample' | 'final'; artifact: EditRenderArtifact }) {
   const testId = kind === 'sample' ? 'edit-sample-video' : 'edit-final-video'
-  if (!artifact.playback) {
+  const [failed, setFailed] = useState('')
+  if (!artifact.playback || failed === artifact.playback.url) {
     return (
       <p className={styles.warning} data-testid={`${testId}-no-playback`}>
-        播放授权暂不可用，请刷新后重试。
+        播放授权暂不可用。
+        <ReloadReview />
       </p>
     )
   }
@@ -26,6 +30,7 @@ function ArtifactVideo({ kind, artifact }: { kind: 'sample' | 'final'; artifact:
         data-render-id={artifact.renderId}
         data-output-sha256={artifact.outputSha256}
         src={artifact.playback.url}
+        onError={() => setFailed(artifact.playback?.url ?? '')}
         controls
         playsInline
         preload="metadata"
@@ -111,7 +116,10 @@ function ArtifactBlock({
       <h3>{title}</h3>
       <ArtifactVideo kind={kind} artifact={artifact} />
       {artifact.subtitleSrt !== undefined && <SubtitleDownload title={title} text={artifact.subtitleSrt} />}
-      <ArtifactFacts kind={kind} artifact={artifact} />
+      <details>
+        <summary>核对结果与渲染记录</summary>
+        <ArtifactFacts kind={kind} artifact={artifact} />
+      </details>
     </article>
   )
 }
@@ -124,21 +132,14 @@ export function EditArtifactsPanel({
   final: EditRenderArtifact | null
 }) {
   return (
-    <section className={styles.panel} data-testid="edit-artifacts-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>渲染与成片</p>
-          <h2>样片与成片</h2>
-        </div>
-        <span className={styles.badge}>{final ? '成片已生成' : sample ? '样片待确认' : '待生成样片'}</span>
-      </div>
+    <section className={styles.artifacts} data-testid="edit-artifacts-panel">
       {!sample && !final ? (
         <p className={styles.note} data-testid="edit-artifacts-empty">
-          尚未生成样片。确认画面截图后将按锁定的动画快照渲染约 10 秒样片并核对 17 项结果。
+          确认画面后生成样片。
         </p>
       ) : null}
-      {sample ? <ArtifactBlock kind="sample" title="样片" artifact={sample} /> : null}
       {final ? <ArtifactBlock kind="final" title="成片" artifact={final} /> : null}
+      {sample ? <ArtifactBlock kind="sample" title="样片" artifact={sample} /> : null}
     </section>
   )
 }

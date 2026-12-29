@@ -137,7 +137,6 @@ export function EditApprovalControls({
     <section className={styles.panel} data-testid="edit-controls-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>审批操作</p>
           <h2>阶段确认与变更</h2>
         </div>
         <span className={styles.badge} data-testid="edit-current-version">

@@ -163,14 +163,16 @@ export function ReferenceAnalyzePanel({
 }) {
   const busy = state.busy !== null
   return (
-    <section className={styles.panel} data-testid="reference-analyze-panel">
+    <section
+      id="reference-interval"
+      tabIndex={-1}
+      className={styles.panel}
+      data-testid="reference-analyze-panel"
+    >
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>参考片研究</p>
           <h2>指定区间分析与关键帧</h2>
-          <p className={styles.note}>
-            区间先做边界预检，实测时长后再次核对；无效区间不会探测取图，也不会替换当前来源。
-          </p>
+          <p className={styles.note}>无效区间不会替换当前来源。</p>
         </div>
       </div>
       <AssetField state={state} busy={busy} />

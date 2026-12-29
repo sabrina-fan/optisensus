@@ -1,8 +1,7 @@
 'use client'
+import { ReloadReview } from '../reference-proposals/ReloadReview.tsx'
 
-import { useEffect, useState } from 'react'
-import { requestEditorAssetReadUrl } from '../../../../../../lib/editor-client.ts'
-import { useSnapshotInput } from './EditCreatePanel.tsx'
+import { usePreview, type Preview } from './SnapshotInputs.tsx'
 import type { EditLayoutCandidate, EditLayoutSlot } from '../../../../../../lib/edit-approval-types.ts'
 import styles from './edit-approval.module.css'
 
@@ -35,43 +34,6 @@ function LayoutFacts({ candidate }: { candidate: EditLayoutCandidate }) {
       </div>
     </dl>
   )
-}
-
-type Preview = { url: string; title: string; aspectRatio: number }
-function usePreview(snapshotId: string, digest: string) {
-  const { snapshot, assetsBase } = useSnapshotInput(snapshotId, digest)
-  const asset = snapshot?.input.asset
-  const [image, setImage] = useState<{ url: string; digest: string } | null>(null)
-  useEffect(() => {
-    if (!asset) return
-    let cancelled = false
-    async function loadImage(url: string) {
-      const image = new Image()
-      image.src = url
-      await image.decode()
-      return url
-    }
-    void requestEditorAssetReadUrl(assetsBase, asset.assetId, asset.versionId)
-      .then(loadImage)
-      .then(
-        (url) => {
-          if (!cancelled) setImage({ url, digest })
-        },
-        () => {
-          if (!cancelled) setImage(null)
-        },
-      )
-    return () => {
-      cancelled = true
-    }
-  }, [assetsBase, asset, digest])
-  return snapshot && image?.digest === digest
-    ? {
-        url: image.url,
-        title: snapshot.title,
-        aspectRatio: snapshot.timeline.width / snapshot.timeline.height,
-      }
-    : null
 }
 
 function boxStyle([left, top, width, height]: number[]) {
@@ -134,7 +96,10 @@ function LayoutCard({
       data-locked={String(locked)}
     >
       <div className={styles.candidateHead}>
-        <span className={styles.slotBadge}>{candidate.slot}</span>
+        <h3>
+          {candidate.slot}　{candidate.name}
+        </h3>
+        <LayoutSwatches palette={candidate.palette} />
         {locked ? (
           <span className={styles.tagActive} data-testid="edit-candidate-locked">
             已锁定
@@ -144,14 +109,8 @@ function LayoutCard({
       {preview && candidate.boxes ? (
         <LayoutPreview candidate={candidate} preview={preview} />
       ) : (
-        <p className={styles.hint}>素材预览暂不可用</p>
+        <p className={styles.hint}>暂无画面</p>
       )}
-      <LayoutSwatches palette={candidate.palette} />
-      <div>
-        <h3>{candidate.name}</h3>
-        <p className={styles.note}>{candidate.description}</p>
-      </div>
-      <LayoutFacts candidate={candidate} />
       <button
         type="button"
         className="os-button os-button--primary"
@@ -163,6 +122,11 @@ function LayoutCard({
       >
         {locked ? '重新确认并生成新样片' : '确认此画面并生成样片'}
       </button>
+      <details className={styles.note}>
+        <summary>排版参数</summary>
+        {candidate.description}
+        <LayoutFacts candidate={candidate} />
+      </details>
     </article>
   )
 }
@@ -189,17 +153,25 @@ export function EditLayoutCandidates({
   const preview = usePreview(snapshotId, digest)
   const disabled = !canWrite || busy !== null || stage !== 'screenshots'
   return (
-    <div className={styles.candidateGrid}>
-      {candidates.map((candidate) => (
-        <LayoutCard
-          key={candidate.id}
-          preview={preview}
-          candidate={candidate}
-          locked={lockedSlot === candidate.slot}
-          disabled={disabled}
-          onChoose={onChoose}
-        />
-      ))}
-    </div>
+    <>
+      {preview === false && (
+        <p className={styles.warning} role="status">
+          素材预览暂不可用，请检查授权。
+          <ReloadReview />
+        </p>
+      )}
+      <div className={styles.candidateGrid}>
+        {candidates.map((candidate) => (
+          <LayoutCard
+            key={candidate.id}
+            preview={preview || null}
+            candidate={candidate}
+            locked={lockedSlot === candidate.slot}
+            disabled={disabled}
+            onChoose={onChoose}
+          />
+        ))}
+      </div>
+    </>
   )
 }

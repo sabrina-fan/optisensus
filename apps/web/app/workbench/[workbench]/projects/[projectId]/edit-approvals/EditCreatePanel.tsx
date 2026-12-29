@@ -1,9 +1,6 @@
 'use client'
-
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { animationBasePath, fetchAnimationSnapshots } from '../../../../../../lib/animation-client.ts'
-import type { AnimationSnapshotView } from '../../../../../../lib/animation-types.ts'
-import { referenceVideoAssetsPath } from '../../../../../../lib/reference-proposal-client.ts'
+import { useEffect, useState } from 'react'
+import { useSnapshotInput, usePreview } from './SnapshotInputs.tsx'
 import {
   defaultCreateSelection,
   editModeLabel,
@@ -17,48 +14,6 @@ import type {
 } from '../../../../../../lib/edit-approval-types.ts'
 import { OriginalSourcePanel } from './OriginalSourcePanel.tsx'
 import styles from './edit-approval.module.css'
-
-type Inputs = { assetsBase: string; snapshots: AnimationSnapshotView[] | null }
-const InputsContext = createContext<Inputs>({ assetsBase: '', snapshots: null })
-
-export function SnapshotInputs({
-  workspaceId,
-  projectId,
-  options,
-  children,
-}: {
-  workspaceId: string
-  projectId: string
-  options: EditApprovalOptions | null
-  children: ReactNode
-}) {
-  const [snapshots, setSnapshots] = useState<AnimationSnapshotView[] | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    void fetchAnimationSnapshots(animationBasePath(workspaceId, projectId)).then(
-      (rows) => {
-        if (!cancelled) setSnapshots(rows)
-      },
-      () => {
-        if (!cancelled) setSnapshots([])
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [workspaceId, projectId, options])
-  const value = useMemo(
-    () => ({ assetsBase: referenceVideoAssetsPath(workspaceId, projectId), snapshots }),
-    [workspaceId, projectId, snapshots],
-  )
-  return <InputsContext.Provider value={value}>{children}</InputsContext.Provider>
-}
-
-export function useSnapshotInput(id: string, digest: string | undefined) {
-  const { assetsBase, snapshots } = useContext(InputsContext)
-  const snapshot = snapshots?.find((row) => row.snapshotId === id && row.snapshotDigest === digest)
-  return { assetsBase, snapshot, loading: snapshots === null }
-}
 
 function useCreateSelection(options: EditApprovalOptions | null) {
   const [snapshotId, setSnapshotId] = useState('')
@@ -155,7 +110,9 @@ function ProposalSelect({
         disabled={disabled || proposals.length === 0}
         onChange={(event) => onChange(event.target.value)}
       >
-        {!value ? <option value="">提案不可用或版本已变，请重新选择</option> : null}
+        {!value ? (
+          <option value="">{proposals.length ? '提案已变，请重新选择' : '暂无可用提案'}</option>
+        ) : null}
         {proposals.map((entry) => (
           <option key={entry.proposalId} value={entry.proposalId} disabled={!entry.matchesCurrentSource}>
             {proposalOptionText(entry)}
@@ -168,19 +125,17 @@ function ProposalSelect({
 
 function CreateIntro() {
   return (
-    <>
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>新建审批</p>
-          <h2>创建画面与样片审批流程</h2>
-        </div>
-        <span className={styles.badge}>分步确认</span>
-      </div>
-      <p className={styles.note}>
-        绑定动画参数快照与当前同源风格提案，先确认画面截图生成样片，再确认样片生成可追溯成片。
-      </p>
-    </>
+    <div className={styles.panelHead}>
+      <h2>新建审批</h2>
+      <span className={styles.hint}>画面 → 样片 → 成片</span>
+    </div>
   )
+}
+
+function SourceImage({ id, digest, name }: { id: string; digest: string; name: string }) {
+  const image = usePreview(id, digest)
+  if (image === false) return <span role="status">暂时无法预览，请检查素材授权。</span>
+  return image ? <img className={styles.source} src={image.url} alt={'样片素材 · ' + name} /> : null
 }
 
 function useBoundSelection(
@@ -194,7 +149,7 @@ function useBoundSelection(
     snapshot &&
     options?.proposals.some((row) => row.proposalId === selection.proposalId && row.matchesCurrentSource),
   )
-  return { ready, asset, loading }
+  return { ready, asset, loading, snapshot }
 }
 type CreateSelection = ReturnType<typeof useCreateSelection>
 type OriginalSelection = NonNullable<CreateEditFlowInput['original']>
@@ -223,7 +178,17 @@ function CreateTypeSelect({
   )
 }
 
+function sourceLabel(binding: ReturnType<typeof useBoundSelection>, originalMode: boolean) {
+  const { asset, loading } = binding
+  return asset
+    ? `${originalMode ? '叠层动画素材' : '样片素材'} · ${asset.fileName}`
+    : loading
+      ? '正在核对素材…'
+      : '请先在代码动画中保存带素材的快照。'
+}
+
 function CreateSelectionFields({
+  preview,
   options,
   selection,
   disabled,
@@ -234,14 +199,10 @@ function CreateSelectionFields({
   selection: CreateSelection
   disabled: boolean
   originalMode: boolean
+  preview: boolean
   binding: ReturnType<typeof useBoundSelection>
 }) {
-  const { asset, loading } = binding
-  const assetLabel = asset
-    ? `${originalMode ? '叠层动画素材' : '样片素材'} · ${asset.fileName}`
-    : loading
-      ? '正在核对素材…'
-      : '没有匹配的素材快照，请刷新或重新选择。'
+  const { asset } = binding
   return (
     <>
       <div className={styles.fieldGrid}>
@@ -258,14 +219,26 @@ function CreateSelectionFields({
           onChange={selection.setProposalId}
         />
       </div>
-      <p className={styles.note} data-testid="edit-input-asset">
-        {assetLabel}
-      </p>
-      {asset && (
-        <details className={styles.note}>
-          <summary>核验素材版本</summary>版本编号：{asset.versionId} · 文件摘要（SHA-256）：{asset.sha256}
-        </details>
-      )}
+      <div className={styles.sourceLine}>
+        {preview && binding.snapshot && asset && (
+          <SourceImage
+            key={binding.snapshot.snapshotDigest}
+            id={selection.snapshotId}
+            digest={binding.snapshot.snapshotDigest}
+            name={asset.fileName}
+          />
+        )}
+        <div>
+          <p className={styles.note} data-testid="edit-input-asset">
+            {sourceLabel(binding, originalMode)}
+          </p>
+          {asset && (
+            <details className={styles.note}>
+              <summary>核验素材版本</summary>版本编号：{asset.versionId} · 文件摘要（SHA-256）：{asset.sha256}
+            </details>
+          )}
+        </div>
+      </div>
     </>
   )
 }
@@ -323,12 +296,13 @@ function CardCreateAction({
       >
         {busy === 'create' ? '正在创建流程…' : '创建审批流程'}
       </button>
-      <span className={styles.hint}>快照与提案将冻结到流程；后续换版或换提案会使旧确认失效。</span>
+      <span className={styles.hint}>换版或更换提案后，需重新确认。</span>
     </div>
   )
 }
 
 export function EditCreatePanel({
+  preview,
   options,
   busy,
   canWrite,
@@ -337,6 +311,7 @@ export function EditCreatePanel({
   workspaceId,
   projectId,
 }: {
+  preview: boolean
   options: EditApprovalOptions | null
   busy: string | null
   canWrite: boolean
@@ -362,6 +337,7 @@ export function EditCreatePanel({
       <CreateIntro />
       <CreateTypeSelect originalMode={originalMode} disabled={disabled} onChange={setOriginalMode} />
       <CreateSelectionFields
+        preview={preview && !originalMode}
         options={options}
         selection={selection}
         disabled={disabled}

@@ -1,10 +1,11 @@
 'use client'
+import { ReloadReview } from '../reference-proposals/ReloadReview.tsx'
 
+import { useEffect, useRef } from 'react'
 import { FormMessage } from '@optisensus/ui'
 import { editorBasePath } from '../../../../../../lib/editor-client.ts'
 import { editApprovalBasePath } from '../../../../../../lib/edit-approval-client.ts'
 import {
-  editModeLabel,
   editSecondsLabel,
   editStageLabel,
   resumeSummaryText,
@@ -15,7 +16,8 @@ import { EditApprovalControls } from './EditApprovalControls.tsx'
 import { EditArtifactsPanel } from './EditArtifactsPanel.tsx'
 import { LayoutDisplay } from './LayoutDisplay.tsx'
 import { EditCandidatesPanel } from './EditCandidatesPanel.tsx'
-import { EditCreatePanel, SnapshotInputs } from './EditCreatePanel.tsx'
+import { SnapshotInputs } from './SnapshotInputs.tsx'
+import { EditCreatePanel } from './EditCreatePanel.tsx'
 import { EditFlowList } from './EditFlowList.tsx'
 import { EditPausePanel } from './EditPausePanel.tsx'
 import { EditTracePanel } from './EditTracePanel.tsx'
@@ -33,7 +35,7 @@ function WorkspaceMessages({
     <>
       {state.loadError ? (
         <FormMessage kind="error" testId="edit-load-error">
-          {state.loadError}
+          {state.loadError} <ReloadReview />
         </FormMessage>
       ) : null}
       {state.error ? (
@@ -42,9 +44,9 @@ function WorkspaceMessages({
         </FormMessage>
       ) : null}
       {state.notice ? (
-        <FormMessage kind="success" testId="edit-notice">
+        <p className={styles.notice} role="status" data-testid="edit-notice">
           {state.notice}
-        </FormMessage>
+        </p>
       ) : null}
       {state.resume ? (
         <FormMessage kind="success" testId="edit-resume-summary">
@@ -66,9 +68,6 @@ function DetailHeader({ detail }: { detail: EditApprovalDetail }) {
   return (
     <div className={styles.detailHead}>
       <div>
-        <p className={styles.eyebrow}>
-          {editModeLabel(detail.screenshotMode)} · {editStageLabel(detail.stage)}
-        </p>
         <h2 data-testid="edit-detail-title">{detail.title}</h2>
         {original?.editorRevision !== undefined && (
           <p className={styles.lockedLine} data-testid="edit-bound-revision">
@@ -77,10 +76,11 @@ function DetailHeader({ detail }: { detail: EditApprovalDetail }) {
             {editSecondsLabel(original.sampleRange.endSeconds)}
           </p>
         )}
-        <p className={styles.note}>
+        <details className={styles.note}>
+          <summary>快照与提案</summary>
           快照 {detail.animationTitle}（{shortEditDigest(detail.animationSnapshotDigest)}） · 提案{' '}
-          {detail.proposalTitle}（v{detail.proposalRevision}） · 流程 v{detail.version}
-        </p>
+          {detail.proposalTitle}（v{detail.proposalRevision}）
+        </details>
       </div>
       <span className={styles.badge} data-testid="edit-detail-stage" data-stage={detail.stage}>
         {editStageLabel(detail.stage)} · v{detail.version}
@@ -96,47 +96,52 @@ type DetailProps = {
   workspaceId: string
   projectId: string
 }
-function DetailBody({ state, detail, canWrite, workspaceId, projectId }: DetailProps) {
+function Candidates({ state, detail, canWrite }: Pick<DetailProps, 'state' | 'detail' | 'canWrite'>) {
+  return (
+    <EditCandidatesPanel
+      detail={detail}
+      busy={state.busy}
+      canWrite={canWrite}
+      onChooseLayout={(slot) => void state.confirmScreenshots({ slot })}
+      onConfirmFrames={(frameIndices) => void state.confirmScreenshots({ frameIndices })}
+    />
+  )
+}
+function ReviewTools({ detail, canWrite, workspaceId, projectId }: Omit<DetailProps, 'state'>) {
   const revisionsHref = `/workbench/cy/projects/${encodeURIComponent(projectId)}/revisions?workspaceId=${encodeURIComponent(workspaceId)}&editId=${encodeURIComponent(detail.editId)}`
+  return (
+    <div className={styles.tools}>
+      <a href="#edit-flows">切换流程</a>
+      {canWrite && <a href="#edit-create">新建审批</a>}
+      <a href={revisionsHref} data-testid="edit-open-revisions-link">
+        取帧批注与改片
+      </a>
+    </div>
+  )
+}
+function DetailBody({ state, detail, canWrite, workspaceId, projectId }: DetailProps) {
   const writable = canWrite && detail.paused !== true
+  const candidates = <Candidates state={state} detail={detail} canWrite={writable} />
   return (
     <>
       <DetailHeader detail={detail} />
-      <p className={styles.note}>
-        <a className="os-button os-button--ghost" href={revisionsHref} data-testid="edit-open-revisions-link">
-          取帧批注与改片
-        </a>
-      </p>
+      <ReviewTools detail={detail} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
+      {detail.stage !== 'screenshots' && <EditArtifactsPanel sample={detail.sample} final={detail.final} />}
+      {detail.stage === 'screenshots' && candidates}
+      {writable && detail.stage === 'screenshots' && (
+        <LayoutDisplay
+          key={detail.editId + ':' + detail.version}
+          detail={detail}
+          workspaceId={workspaceId}
+          projectId={projectId}
+          refresh={state.refresh}
+          busy={!!state.busy}
+        />
+      )}
       <div className={styles.detailColumns}>
         <div className={styles.stack}>
-          {writable && detail.stage === 'screenshots' && (
-            <LayoutDisplay
-              key={detail.editId + ':' + detail.version}
-              detail={detail}
-              workspaceId={workspaceId}
-              projectId={projectId}
-              refresh={state.refresh}
-              busy={!!state.busy}
-            />
-          )}
-          <EditCandidatesPanel
-            detail={detail}
-            busy={state.busy}
-            canWrite={writable}
-            onChooseLayout={(slot) => void state.confirmScreenshots({ slot })}
-            onConfirmFrames={(frameIndices) => void state.confirmScreenshots({ frameIndices })}
-          />
-          <EditArtifactsPanel sample={detail.sample} final={detail.final} />
-        </div>
-        <div className={styles.stack}>
-          <EditPausePanel
-            detail={detail}
-            busy={state.busy}
-            canWrite={canWrite}
-            onPause={(choice) => void state.pause(choice)}
-            onResume={() => void state.resumeFlow()}
-          />
           <EditApprovalControls
+            key={detail.editId}
             editorBase={editorBasePath(workspaceId, projectId)}
             detail={detail}
             options={state.options}
@@ -148,9 +153,23 @@ function DetailBody({ state, detail, canWrite, workspaceId, projectId }: DetailP
             onRevoke={(reason) => void state.revoke(reason)}
             onRevise={(choice) => void state.revise(choice)}
           />
+        </div>
+        <div className={styles.stack}>
+          <EditPausePanel
+            detail={detail}
+            busy={state.busy}
+            canWrite={canWrite}
+            onPause={(choice) => void state.pause(choice)}
+            onResume={() => void state.resumeFlow()}
+          />
           <EditTracePanel detail={detail} />
         </div>
       </div>
+      {detail.stage !== 'screenshots' ? (
+        candidates
+      ) : (
+        <EditArtifactsPanel sample={detail.sample} final={detail.final} />
+      )}
     </>
   )
 }
@@ -183,9 +202,23 @@ function DetailContent({ state, canWrite, workspaceId, projectId }: DetailConten
   }
   return (
     <p className={styles.note} data-testid="edit-detail-empty">
-      选择左侧审批流程或创建一个新流程，查看候选画面、锁定快照、样片、成片与确认追溯。
+      暂无待审画面。
     </p>
   )
+}
+
+function useStageFocus(detail: EditApprovalDetail | null) {
+  const panel = useRef<HTMLElement>(null)
+  const stage = detail && detail.editId + ':' + detail.stage + ':' + detail.layoutRound
+  const previous = useRef(stage)
+  useEffect(() => {
+    const changed = stage && previous.current !== stage
+    previous.current = stage
+    if (!changed || !panel.current || panel.current.getBoundingClientRect().top >= 0) return
+    panel.current.focus({ preventScroll: true })
+    panel.current.scrollIntoView({ block: 'start' })
+  }, [stage])
+  return panel
 }
 
 function DetailSection({
@@ -199,9 +232,12 @@ function DetailSection({
   workspaceId: string
   projectId: string
 }) {
+  const panel = useStageFocus(state.detail)
   return (
     <section
-      className={styles.panel}
+      ref={panel}
+      tabIndex={-1}
+      className={state.detail ? styles.panel : styles.empty}
       data-testid="edit-detail"
       data-edit-id={state.detail?.editId ?? ''}
       data-stage={state.detail?.stage ?? ''}
@@ -227,8 +263,9 @@ function WorkspaceTop({
 }) {
   return (
     <div className={styles.topGrid}>
-      <div className={styles.stack}>
+      <div id="edit-create" tabIndex={-1} className={styles.stack}>
         <EditCreatePanel
+          preview={state.flows.length === 0}
           options={state.options}
           busy={state.busy}
           canWrite={canWrite}
@@ -270,13 +307,13 @@ export function EditApprovalWorkspace({
       ) : (
         <>
           <SnapshotInputs key={base} workspaceId={workspaceId} projectId={projectId} options={state.options}>
-            <WorkspaceTop state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
             <DetailSection
               state={state}
               canWrite={canWrite}
               workspaceId={workspaceId}
               projectId={projectId}
             />
+            <WorkspaceTop state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
           </SnapshotInputs>
         </>
       )}

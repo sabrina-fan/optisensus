@@ -50,7 +50,7 @@ function FrameItem({ choice, result, busy, preview, save }: ItemProps) {
           alt={slot + ' 实际排版图'}
         />
       )}
-      <label>
+      <label className={styles.field}>
         展示帧（{start}–{end - 1}）
         <input
           type="number"
@@ -121,16 +121,18 @@ export function LayoutDisplay({ detail, workspaceId, projectId, refresh, busy }:
     })
   }
   return (
-    <section data-testid="layout-display" className={styles.stack}>
-      <h3>排版展示帧</h3>
-      <p>帧号从 0 开始。保存换帧后请重新预览。首次取帧计量，不调用 AI。</p>
-      <button
-        className="os-button"
-        disabled={busy || pending}
-        onClick={() => void run(() => preview(choices))}
-      >
-        生成三张排版图
-      </button>
+    <section data-testid="layout-display" className={styles.display}>
+      <div className={styles.actions}>
+        <h3>展示帧</h3>
+        <span className={styles.hint}>从 0 编号，换帧后重新预览。首次取帧计量，不调用 AI。</span>
+        <button
+          className="os-button"
+          disabled={busy || pending}
+          onClick={() => void run(() => preview(choices))}
+        >
+          生成三张排版图
+        </button>
+      </div>
       {pending && <p role="status">正在处理展示帧…</p>}
       {message && <p role="alert">{message}</p>}
       {choices.map((c) => (

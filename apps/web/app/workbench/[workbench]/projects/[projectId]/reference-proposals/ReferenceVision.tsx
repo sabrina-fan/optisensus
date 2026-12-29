@@ -6,6 +6,7 @@ import { visionRequest } from '../../../../../../lib/reference-proposal-client.t
 import { referenceAssetKey, referenceSecondsLabel } from '../../../../../../lib/reference-proposal-model.ts'
 import type { ReferenceVideoAsset } from '../../../../../../lib/reference-proposal-types.ts'
 import { useVision, type VisionState, type Session } from './use-reference-vision.ts'
+import { ReferenceMonitor } from './ReferenceMonitor.tsx'
 import styles from './reference.module.css'
 
 function Strip({ base, id }: { base: string; id: string }) {
@@ -97,7 +98,7 @@ function Inputs({ assets, state }: { assets: ReferenceVideoAsset[]; state: Visio
   const { draft, update } = state
   return (
     <>
-      <div className={styles.fieldGrid}>
+      <div className={styles.visionInputs}>
         {(['video', 'reference'] as const).map((name) => (
           <label key={name} className={styles.field}>
             {name === 'video' ? '原片视频' : '参考视频'}
@@ -145,11 +146,13 @@ function Inputs({ assets, state }: { assets: ReferenceVideoAsset[]; state: Visio
 
 export function ReferenceVision({
   base,
+  assetsBase,
   modelsBase,
   assets,
   canWrite,
 }: {
   base: string
+  assetsBase: string
   modelsBase: string
   assets: ReferenceVideoAsset[]
   canWrite: boolean
@@ -165,19 +168,18 @@ export function ReferenceVision({
         </p>
       ) : null}
       <div className={styles.visionGrid}>
+        <div className={styles.visionEvidence}>
+          <ReferenceMonitor
+            base={assetsBase}
+            assets={assets}
+            video={state.draft.video}
+            reference={state.draft.reference}
+          />
+          {state.selected && <Evidence session={state.selected} base={base} />}
+        </div>
         <fieldset className={styles.visionForm} disabled={state.busy || !canWrite}>
           <Inputs assets={assets} state={state} />
         </fieldset>
-        {state.selected ? (
-          <Evidence session={state.selected} base={base} />
-        ) : (
-          <div className={styles.visionEmpty}>
-            <h3>参考片研究结果</h3>
-            <p className={styles.note}>
-              分析完成后可在这里查看关键帧、风格与运动证据，或从历史记录中继续研究。
-            </p>
-          </div>
-        )}
       </div>
     </section>
   )
@@ -236,9 +238,8 @@ function VisionHeader({ state }: { state: VisionState }) {
   return (
     <div className={styles.visionHead}>
       <div>
-        <p className={styles.eyebrow}>图文研究</p>
-        <h2>对照原片与参考片</h2>
-        <p className={styles.note}>先看原片 3 帧和参考片 5 帧，再按需补帧，分析构图、文字与运动。</p>
+        <h2>双片对照</h2>
+        <p className={styles.note}>原片 3 帧 · 参考片 5 帧，按需补帧。</p>
       </div>
       <label className={styles.field}>
         研究历史
