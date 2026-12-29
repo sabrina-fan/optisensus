@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import { RECIPE_SCENARIOS } from './recipe-scenarios.ts'
 import {
   evaluateRecipeScenario,
@@ -133,8 +134,16 @@ export function RecipePreflightSection({ approvals }: { approvals: LabApprovals 
   const scene = useMemo(() => describeScene(selected, approvals), [selected, approvals])
   return (
     <section className={styles.workbench} aria-label="固定配方预检" data-testid="render-recipe-section">
-      <ScenarioButtons selected={selected} onSelect={setSelected} />
-      <ResultPanel scene={scene} />
+      <WorkspaceLayout
+        variant="editor"
+        label="配方预检结果"
+        tools={{
+          label: '配方选择',
+          children: <ScenarioButtons selected={selected} onSelect={setSelected} />,
+        }}
+      >
+        <ResultPanel scene={scene} />
+      </WorkspaceLayout>
     </section>
   )
 }

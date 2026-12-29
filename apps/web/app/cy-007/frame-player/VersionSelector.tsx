@@ -70,7 +70,7 @@ function VersionSwitchBar({
   )
 }
 
-function VersionMarkers({ versions }: { versions: MediaVersion[] }) {
+export function VersionMarkers({ versions }: { versions: MediaVersion[] }) {
   return (
     <div>
       <span className={styles.label}>同屏版本标记</span>
@@ -85,35 +85,29 @@ function VersionMarkers({ versions }: { versions: MediaVersion[] }) {
   )
 }
 
-function CurrentVersionSummary({ selection }: { selection: SelectionResult }) {
+export function CurrentVersionSummary({ selection }: { selection: Extract<SelectionResult, { ok: true }> }) {
   return (
-    <section className={styles.section} aria-label="当前版本">
-      {selection.ok ? (
-        <dl className={styles.meta} data-testid="current-version">
-          <div>
-            <dt>当前文件</dt>
-            <dd data-testid="current-filename">{selection.version.filename}</dd>
-          </div>
-          <div>
-            <dt>版本标记</dt>
-            <dd data-testid="current-marker">{selection.version.marker}</dd>
-          </div>
-          <div>
-            <dt>类型 / 修订</dt>
-            <dd>
-              {KIND_LABEL[selection.version.kind]} · 修订 {selection.version.revision}
-            </dd>
-          </div>
-          <div>
-            <dt>选择依据</dt>
-            <dd data-testid="current-reason">{selectionReasonLabel(selection.reason)}</dd>
-          </div>
-        </dl>
-      ) : (
-        <p className={styles.alert} role="alert" data-testid="selection-prompt">
-          {selection.userPrompt}
-        </p>
-      )}
+    <section aria-label="当前版本">
+      <dl className={styles.meta} data-testid="current-version">
+        <div>
+          <dt>当前文件</dt>
+          <dd data-testid="current-filename">{selection.version.filename}</dd>
+        </div>
+        <div>
+          <dt>版本标记</dt>
+          <dd data-testid="current-marker">{selection.version.marker}</dd>
+        </div>
+        <div>
+          <dt>类型 / 修订</dt>
+          <dd>
+            {KIND_LABEL[selection.version.kind]} · 修订 {selection.version.revision}
+          </dd>
+        </div>
+        <div>
+          <dt>选择依据</dt>
+          <dd data-testid="current-reason">{selectionReasonLabel(selection.reason)}</dd>
+        </div>
+      </dl>
     </section>
   )
 }
@@ -129,18 +123,14 @@ export function VersionSelector({
     .filter((candidate) => candidate.slot === 'output')
     .sort((left, right) => left.order - right.order)
   return (
-    <>
-      <section className={styles.section} aria-label="版本切换">
-        <VersionSwitchBar
-          outputCandidates={outputCandidates}
-          entry={entry}
-          selection={selection}
-          onSelectMain={onSelectMain}
-          onSelectOutput={onSelectOutput}
-        />
-        <VersionMarkers versions={config.versions} />
-      </section>
-      <CurrentVersionSummary selection={selection} />
-    </>
+    <section className={styles.switcher} aria-label="版本切换">
+      <VersionSwitchBar
+        outputCandidates={outputCandidates}
+        entry={entry}
+        selection={selection}
+        onSelectMain={onSelectMain}
+        onSelectOutput={onSelectOutput}
+      />
+    </section>
   )
 }

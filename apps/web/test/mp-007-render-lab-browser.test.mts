@@ -75,6 +75,9 @@ async function verifyScenarioOnResize(page: Page) {
     assert.equal(await attr(page, 'render-recipe-result', 'executed'), 'false')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
   }
+  const result = page.getByRole('region', { name: '配方预检结果' })
+  assert.equal(await result.getByTestId('render-recipe-result').isVisible(), true)
+  assert.equal(await button.evaluate((el) => el === document.activeElement), true)
   await page.setViewportSize(original)
 }
 
@@ -185,6 +188,7 @@ test('许可门禁、可注入批准、固定配方预检、AST 白名单与沙�
     await verifyBlockedScenarios(page, active.screenshotPath('04-recipe-remotion-blocked.png'))
     await verifyInjectedRemotionPreflight(page)
     await verifyAstGuard(page, active.screenshotPath('05-ast-whitelist.png'))
+    await verifySectionKeys(page)
     await verifySandboxPolicy(page, active.screenshotPath('06-sandbox-policy.png'))
     await page.screenshot({
       path: active.screenshotPath('00-render-lab-overview.png'),
@@ -196,3 +200,19 @@ test('许可门禁、可注入批准、固定配方预检、AST 白名单与沙�
     await active.close()
   }
 })
+
+async function verifySectionKeys(page: Page) {
+  const nav = page.getByRole('navigation', { name: '实验室工具' })
+  const source = await page.getByTestId('render-ast-source').inputValue()
+  for (const [name, id] of [
+    ['引擎许可', 'license'],
+    ['AST 检查', 'ast'],
+    ['沙箱策略', 'sandbox'],
+  ] as const) {
+    await nav.getByRole('link', { name }).press('Enter')
+    await page.locator('#' + id + ':focus').waitFor({ timeout: 3000 })
+  }
+  assert.equal(await page.getByTestId('render-ast-source').inputValue(), source)
+  assert.equal(await attr(page, 'render-ast-result', 'state'), 'rejected')
+  assert.equal(await attr(page, 'render-recipe-result', 'executed'), 'false')
+}
