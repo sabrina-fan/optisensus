@@ -106,7 +106,7 @@ type FilterProps = {
 function FilterBar(props: FilterProps) {
   return (
     <>
-      <div className={styles.fields}>
+      <div className={[styles.fields, styles.filters].join(' ')}>
         <label className={styles.field}>
           搜索素材或文件名
           <input
@@ -225,7 +225,11 @@ export function LibraryItems({
       />
       {visible.length === 0 ? (
         <p className={styles.panelNote} data-testid="library-items-empty">
-          {items.length === 0 ? '项目中还没有素材，先在上方选择本机文件并上传。' : '没有符合筛选条件的素材。'}
+          {items.length
+            ? '没有符合筛选条件的素材。'
+            : canWrite
+              ? '项目中还没有素材，先在上方选择本机文件并上传。'
+              : '项目暂无素材。成员添加后，可刷新查看。'}
         </p>
       ) : (
         <div className={styles.itemGrid}>
