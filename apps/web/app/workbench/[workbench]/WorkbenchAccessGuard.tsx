@@ -2,32 +2,22 @@
 
 import { AppShell, StateView, type ShellWorkspaceGroup, type StateAction } from '@optisensus/ui'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { asRecord, readJsonRecord, type JsonRecord } from '../../../lib/identity-client.ts'
+import { asRecord, readJsonRecord } from '../../../lib/identity-client.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { sha256HexOf } from '../../../lib/upload-stream.ts'
-import type { WorkbenchDetail, WorkbenchRole } from '../../../lib/workbench-model.ts'
+import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { snapshotLoss } from './workbench-access-snapshot.ts'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 
 type AccessLoss = 'expired' | 'denied' | 'changed' | 'permissions' | 'unavailable'
 type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 type StopAccess = (reason: AccessLoss) => void
 
-type SnapshotBase = {
-  workbench: WorkbenchDetail['workbench']
-  workspaceId: string
-  entitlementId: string
-  role: WorkbenchRole
-  canWrite: boolean
-  canConfigure: boolean
-  canManageMembers: boolean
-}
-
-type AccessSnapshot = SnapshotBase & { projects: Map<string, boolean> }
 type AccessChecker = {
   check: () => Promise<AccessLoss | null>
-  observe: (response: Response, path: string, method: string) => void
+  observe: (response: Response, path: string, method: string) => Promise<void>
 }
-type GuardState = { stopped: boolean }
+type GuardState = { stopped: boolean; revision: number; reviewing: number }
 type FetchContext = { fetch: Fetch; detail: WorkbenchDetail; checker: AccessChecker; state: GuardState }
 
 type LossCopy = {
@@ -82,78 +72,6 @@ const lossCopy: Record<AccessLoss, LossCopy> = {
     description: '暂时无法核对工作台权限，旧内容已隐藏。请稍后重试。',
     action: '重试',
   },
-}
-
-function isRole(value: unknown): value is WorkbenchRole {
-  return value === 'admin' || value === 'member' || value === 'viewer'
-}
-
-function isWorkbench(value: unknown): value is WorkbenchDetail['workbench'] {
-  return value === 'ic' || value === 'cy' || value === 'jm'
-}
-
-function parseScopeBase(body: JsonRecord): SnapshotBase | undefined {
-  const workspace = asRecord(body.workspace)
-  if (!workspace) return undefined
-  const { workbench, entitlementId, role, canWrite, canConfigure, canManageMembers } = body
-  if (typeof workspace.id !== 'string') return undefined
-  if (!isWorkbench(workbench)) return undefined
-  if (typeof entitlementId !== 'string') return undefined
-  if (!isRole(role)) return undefined
-  if (typeof canWrite !== 'boolean') return undefined
-  if (typeof canConfigure !== 'boolean') return undefined
-  if (typeof canManageMembers !== 'boolean') return undefined
-  return {
-    workbench,
-    workspaceId: workspace.id,
-    entitlementId,
-    role,
-    canWrite,
-    canConfigure,
-    canManageMembers,
-  }
-}
-
-function parseProject(value: unknown, projects: Map<string, boolean>) {
-  const project = asRecord(value)
-  if (!project) return false
-  if (typeof project.id !== 'string') return false
-  if (typeof project.canWrite !== 'boolean') return false
-  if (projects.has(project.id)) return false
-  projects.set(project.id, project.canWrite)
-  return true
-}
-
-function parseProjects(value: unknown) {
-  if (!Array.isArray(value)) return undefined
-  const projects = new Map<string, boolean>()
-  for (const row of value) if (!parseProject(row, projects)) return undefined
-  return projects
-}
-
-function parseSnapshot(payload: unknown): AccessSnapshot | undefined {
-  const body = asRecord(payload)
-  if (!body || body.status !== 'ok') return undefined
-  const base = parseScopeBase(body)
-  if (!base) return undefined
-  const projects = parseProjects(body.projects)
-  if (!projects) return undefined
-  return { ...base, projects }
-}
-
-function matchesSnapshot(current: AccessSnapshot, detail: WorkbenchDetail) {
-  if (
-    current.workbench !== detail.workbench ||
-    current.workspaceId !== detail.workspace.id ||
-    current.entitlementId !== detail.entitlementId ||
-    current.role !== detail.role ||
-    current.canWrite !== detail.canWrite ||
-    current.canConfigure !== detail.canConfigure ||
-    current.canManageMembers !== detail.canManageMembers ||
-    current.projects.size !== detail.projects.length
-  )
-    return false
-  return detail.projects.every((project) => current.projects.get(project.id) === project.canWrite)
 }
 
 function workbenchPath(detail: WorkbenchDetail) {
@@ -245,9 +163,7 @@ async function verifyScope(nativeFetch: Fetch, detail: WorkbenchDetail): Promise
     const loss = statusLoss(response.status, true)
     if (loss) return loss
     if (!response.ok) return 'unavailable'
-    const snapshot = parseSnapshot(await readJsonRecord(response))
-    if (!snapshot) return 'unavailable'
-    return matchesSnapshot(snapshot, detail) ? null : 'permissions'
+    return snapshotLoss(await readJsonRecord(response), detail)
   } catch {
     return 'unavailable'
   }
@@ -266,9 +182,8 @@ async function inspectSessionResponse(response: Response, actor: string, stop: S
 }
 
 async function inspectDetailResponse(response: Response, detail: WorkbenchDetail, stop: StopAccess) {
-  const snapshot = parseSnapshot(await readJsonRecord(response.clone()))
-  if (!snapshot) stop('unavailable')
-  else if (!matchesSnapshot(snapshot, detail)) stop('permissions')
+  const reason = snapshotLoss(await readJsonRecord(response.clone()), detail)
+  if (reason) stop(reason)
 }
 
 function createAccessChecker(
@@ -276,6 +191,7 @@ function createAccessChecker(
   actor: string,
   detail: WorkbenchDetail,
   stop: StopAccess,
+  state: GuardState,
 ): AccessChecker {
   const detailRequest = workbenchPath(detail)
   let pending: Promise<AccessLoss | null> | undefined
@@ -293,7 +209,24 @@ function createAccessChecker(
     pending = current
     return current
   }
-  const observe = (response: Response, path: string, method: string) => {
+  // 单项资料、角色和项目拒绝不能证明整台失权。旧的写前检查不能跨过这次拒绝。
+  async function review(response: Response) {
+    state.revision++
+    if (!state.reviewing) pending = undefined
+    state.reviewing++
+    try {
+      const body = await readJsonRecord(response.clone())
+      if (body?.code === 'WORKBENCH_FORBIDDEN') stop('denied')
+      else if (!state.stopped) await check()
+    } catch {
+      stop('unavailable')
+    } finally {
+      state.reviewing--
+    }
+  }
+  const observe = async (response: Response, path: string, method: string) => {
+    const authoritative = method === 'GET' && (path === '/api/workbench' || path === detailRequest)
+    if (response.status === 403 && !authoritative) return review(response)
     const loss = statusLoss(response.status, path === detailRequest)
     if (loss) {
       stop(loss)
@@ -311,36 +244,31 @@ function createAccessChecker(
   return { check, observe }
 }
 
-function guardFetch(input: RequestInfo | URL, init: RequestInit | undefined, context: FetchContext) {
+async function guardFetch(input: RequestInfo | URL, init: RequestInit | undefined, context: FetchContext) {
   const { fetch: nativeFetch, detail, checker, state } = context
   const path = pathOf(input)
   if (!path || !relevantPath(path, detail)) return nativeFetch(input, init)
-  if (state.stopped) return Promise.reject(cancelled())
+  if (state.stopped) throw cancelled()
   const method = methodOf(input, init)
-  if (method === 'GET' || method === 'HEAD') {
-    return nativeFetch(input, init).then((response) => {
-      checker.observe(response, path, method)
-      return response
-    })
+  if (method !== 'GET' && method !== 'HEAD') {
+    if (state.reviewing) throw cancelled()
+    const revision = state.revision
+    const reason = await checker.check()
+    if (reason || state.stopped || revision !== state.revision) throw cancelled()
   }
-  return checker.check().then((reason) => {
-    if (reason || state.stopped) throw cancelled()
-    return nativeFetch(input, init).then((response) => {
-      checker.observe(response, path, method)
-      return response
-    })
-  })
+  const response = await nativeFetch(input, init)
+  await checker.observe(response, path, method)
+  return response
 }
 
 function installAccessGuard(nativeFetch: Fetch, actor: string, detail: WorkbenchDetail, onLoss: StopAccess) {
-  const state: GuardState = { stopped: false }
-  let active = true
+  const state: GuardState = { stopped: false, revision: 0, reviewing: 0 }
   const stop = (reason: AccessLoss) => {
-    if (!active || state.stopped) return
+    if (state.stopped) return
     state.stopped = true
     onLoss(reason)
   }
-  const checker = createAccessChecker(nativeFetch, actor, detail, stop)
+  const checker = createAccessChecker(nativeFetch, actor, detail, stop, state)
   const context: FetchContext = { fetch: nativeFetch, detail, checker, state }
   const guarded: Fetch = (input, init) => guardFetch(input, init, context)
   window.fetch = guarded
@@ -355,7 +283,7 @@ function installAccessGuard(nativeFetch: Fetch, actor: string, detail: Workbench
   document.addEventListener('visibilitychange', onVisibility)
   recheck()
   return () => {
-    active = false
+    state.stopped = true
     window.removeEventListener('focus', recheck)
     window.removeEventListener('pageshow', recheck)
     document.removeEventListener('visibilitychange', onVisibility)
