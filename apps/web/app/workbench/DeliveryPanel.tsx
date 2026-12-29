@@ -17,7 +17,7 @@ function DeliveryNoticeBar({ state }: { state: DeliveryPanelState }) {
   if (!state.notice) return null
   return (
     <p
-      className={`delivery-notice delivery-notice--${state.notice.tone}`}
+      className={styles.notice}
       data-testid="delivery-notice"
       data-tone={state.notice.tone}
       role={state.notice.tone === 'error' ? 'alert' : 'status'}
@@ -42,12 +42,12 @@ function DeliveryCreateColumn({
 }) {
   return (
     <div className={styles.create}>
-      <div className="delivery-column-head">
+      <div className={styles.columnHead}>
         <h3>创建交付归档</h3>
-        <span className="delivery-kinds-hint">{config.kinds.map((entry) => entry.label).join(' / ')}</span>
+        <span className={styles.kindsHint}>{config.kinds.map((entry) => entry.label).join(' / ')}</span>
       </div>
       {!canWrite ? (
-        <p className="delivery-readonly" data-testid="delivery-readonly-note">
+        <p className={styles.readonly} data-testid="delivery-readonly-note">
           当前角色为只读：可查看归档、清单与授权下载，不能创建归档或补传失败项。
         </p>
       ) : null}
@@ -65,14 +65,14 @@ function DeliveryCreateColumn({
 function DeliveryHistoryColumn({ state, canWrite }: { state: DeliveryPanelState; canWrite: boolean }) {
   return (
     <div className={styles.history}>
-      <div className="delivery-column-head">
+      <div className={styles.columnHead}>
         <h3>归档记录</h3>
         <span className="count-badge" data-testid="delivery-archive-count">
           {state.archives.length} 份归档
         </span>
       </div>
       {state.loading ? (
-        <p className="delivery-empty" data-testid="delivery-loading">
+        <p className={styles.empty} data-testid="delivery-loading">
           正在读取交付归档…
         </p>
       ) : (
@@ -93,7 +93,7 @@ function DeliveryHistoryColumn({ state, canWrite }: { state: DeliveryPanelState;
           onDownloadManifest={(archive) => void state.downloadManifest(archive)}
         />
       ) : state.archives.length ? (
-        <p className="delivery-detail-placeholder" data-testid="delivery-detail-placeholder">
+        <p className={styles.detailPlaceholder} data-testid="delivery-detail-placeholder">
           选择归档以查看清单。
         </p>
       ) : null}
@@ -149,7 +149,7 @@ export function DeliveryPanel({ detail }: { detail: WorkbenchDetail }) {
   return (
     <section className={styles.panel} data-testid="delivery-panel" data-workbench={detail.workbench}>
       {detail.projects.length === 0 ? (
-        <p className="delivery-empty" data-testid="delivery-no-projects">
+        <p className={styles.empty} data-testid="delivery-no-projects">
           该工作台暂无项目，创建项目后即可按日期归档作品并生成交付清单。
         </p>
       ) : (
