@@ -287,3 +287,18 @@ test('IC-008 连点核价只打开一次确认，取消保留长提示词', asyn
   expect(quotes).toHaveLength(1)
   expect([...posts, ...blocked]).toEqual([])
 })
+
+test('IC-008 帧率标清中文单位并保留模型声明的数字输入', async ({ page }) => {
+  const { checks, quotes, posts, blocked } = await setup(page)
+  const parameters = { ...profile.parameters, fps: { type: 'integer', required: false, min: 1, max: 60 } }
+  await page.route('**/models/capabilities**', (route) =>
+    route.fulfill({ json: { status: 'ok', profiles: [{ ...profile, parameters }] } }),
+  )
+  await page.reload()
+  const fps = page.getByTestId('video-param-fps')
+  await expect(fps).toHaveAccessibleName(/帧率（帧\/秒）/u)
+  await fps.fill('24')
+  await fps.press('ArrowUp')
+  await expect(fps).toHaveValue('25')
+  expect([...checks, ...quotes, ...posts, ...blocked]).toEqual([])
+})
